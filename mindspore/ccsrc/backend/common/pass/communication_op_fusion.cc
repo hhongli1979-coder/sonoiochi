@@ -15,19 +15,21 @@
  */
 #include "backend/common/pass/communication_op_fusion.h"
 
-#include <vector>
-#include <set>
 #include <memory>
+#include <set>
+#include <vector>
 
-#include "utils/hash_map.h"
-#include "ir/graph_utils.h"
-#include "mindspore/core/ops/core_ops.h"
-#include "include/backend/kernel_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "kernel/kernel_build_info.h"
+#include "include/backend/kernel_info.h"
 #include "include/backend/optimizer/helper.h"
+#include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
+#include "ir/graph_utils.h"
+#include "kernel/kernel_build_info.h"
+#include "ops/framework_ops.h"
+#include "ops/sequence_ops.h"
+#include "utils/hash_map.h"
+#include "ir/manager.h"
 
 namespace mindspore {
 namespace opt {
@@ -135,7 +137,7 @@ bool CommunicationOpFusion::GetSplitSegments(const CommunicationOpInfo &communic
   size_t communication_op_node_size = communication_op_info.communication_op_nodes.size();
   MS_LOG(INFO) << "graph " << op_name_ << " node size " << communication_op_node_size;
 
-  if (op_name_ == kHcomSendOpName || op_name_ == kReceiveOpName) {
+  if (op_name_ == kSendOpName || op_name_ == kReceiveOpName) {
     if (communication_op_node_size == 0) {
       return false;
     }
@@ -463,6 +465,24 @@ bool CommunicationOpFusion::DoFusion(const FuncGraphPtr &func_graph, const Commu
       tuple_getitem->set_abstract(communication_op_node_item->abstract());
       if (kernel_graph->IsInternalOutput(communication_op_node_item, 0)) {
         kernel_graph->ReplaceInternalOutput(communication_op_node_item, new_communication_op, 0, LongToSize(offset));
+      }
+      if (parallel::ParallelContext::GetInstance()->get_frontend_scheduling()) {
+        auto &users = manager->node_users()[communication_op_node_item];
+        for (auto &node : users) {
+          auto cnode = node.first->cast<CNodePtr>();
+          if (cnode->HasAttr("comp_comm_scheduling_depend")) {
+            MS_LOG(INFO) << "Start EdgeRemove: AllReduce to comp_comm_scheduling_depend";
+            std::vector<AnfNodePtr> depend_inputs{NewValueNode(prim::kPrimDepend), cnode->input(2)->cast<CNodePtr>()};
+            auto depend_node = cnode->func_graph()->NewCNode(depend_inputs);
+            depend_node->set_abstract(cnode->input(1)->cast<CNodePtr>()->abstract()->Clone());
+            depend_node->AddAttr("comp_comm_scheduling_depend", MakeValue(true));
+            MS_EXCEPTION_IF_NULL(depend_node);
+            if (!manager->Replace(cnode, depend_node)) {
+              MS_LOG(INTERNAL_EXCEPTION) << "Manager replace node failed";
+            }
+            MS_LOG(INFO) << "End EdgeRemove: AllReduce to comp_comm_scheduling_depend";
+          }
+        }
       }
       if (!manager->Replace(communication_op_node_item, tuple_getitem)) {
         MS_LOG(INTERNAL_EXCEPTION) << "Manager replace node failed";

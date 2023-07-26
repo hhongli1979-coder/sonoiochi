@@ -24,6 +24,9 @@
 #include <set>
 #include <string>
 #include "kernel/kernel.h"
+#include "ops/structure_op_name.h"
+#include "ops/nn_op_name.h"
+#include "ops/framework_op_name.h"
 namespace mindspore {
 namespace kernel {
 constexpr auto kLibAicpuKernelSoName = "libaicpu_kernels.so";
@@ -37,6 +40,7 @@ constexpr auto kCTCLossV2Grad = "CTCLossV2Grad";
 constexpr auto kGetNext = "GetNext";
 constexpr auto kPrint = "Print";
 constexpr auto kPack = "Pack";
+constexpr auto kCumMax = "CumMax";
 constexpr auto kCumSum = "CumSum";
 constexpr auto kCumProd = "CumProd";
 constexpr auto kMeshgrid = "Meshgrid";
@@ -66,10 +70,12 @@ constexpr auto kStridedSliceV2Grad = "StridedSliceV2Grad";
 constexpr auto kEditDistance = "EditDistance";
 constexpr auto kGatherD = "GatherD";
 constexpr auto kGather = "Gather";
+constexpr auto kReverseSequence = "ReverseSequence";
 constexpr auto kHistogram = "Histogram";
 constexpr auto kIdentity = "Identity";
 constexpr auto kIdentityN = "IdentityN";
 constexpr auto kIndexPut = "IndexPut";
+constexpr auto kInplaceIndexAdd = "InplaceIndexAdd";
 constexpr auto kConcatOffset = "ConcatOffset";
 constexpr auto kConcatOffsetV1 = "ConcatOffsetV1";
 constexpr auto kRandomChoiceWithMask = "RandomChoiceWithMask";
@@ -88,7 +94,6 @@ constexpr auto kDropout3D = "Dropout3D";
 constexpr auto kNonMaxSuppressionV3 = "NonMaxSuppressionV3";
 constexpr auto kMaskedSelect = "MaskedSelect";
 constexpr auto kMaskedSelectGrad = "MaskedSelectGrad";
-constexpr auto kMaskedScatter = "MaskedScatter";
 constexpr auto kDynamicStitch = "DynamicStitch";
 constexpr auto kSort = "Sort";
 constexpr auto kSearchSorted = "SearchSorted";
@@ -152,6 +157,7 @@ constexpr auto kGridSampler3D = "GridSampler3D";
 constexpr auto kGridSampler3DGrad = "GridSampler3DGrad";
 constexpr auto kScatterNdMax = "ScatterNdMax";
 constexpr auto kScatterNdMin = "ScatterNdMin";
+constexpr auto kScatterAddWithAxis = "ScatterAddWithAxis";
 constexpr auto kTril = "Tril";
 constexpr auto kSub = "Sub";
 constexpr auto kDiv = "Div";
@@ -181,6 +187,7 @@ constexpr auto kAddcdiv = "Addcdiv";
 constexpr auto kAddcmul = "Addcmul";
 constexpr auto kAdd = "Add";
 constexpr auto kTriu = "Triu";
+constexpr auto kUniform = "Uniform";
 constexpr auto kUniformCandidateSampler = "UniformCandidateSampler";
 constexpr auto kExpand = "Expand";
 constexpr auto kExpandDims = "ExpandDims";
@@ -205,7 +212,6 @@ constexpr auto kFmax = "Fmax";
 constexpr auto kGLU = "GLU";
 constexpr auto kFmin = "Fmin";
 constexpr auto kFillV2 = "FillV2";
-constexpr auto kFillDiagonal = "FillDiagonal";
 constexpr auto kArgmax = "Argmax";
 constexpr auto kArgmin = "Argmin";
 constexpr auto kResizeV2 = "ResizeV2";
@@ -229,11 +235,12 @@ constexpr auto kMaskedFill = "MaskedFill";
 constexpr auto kDeformableOffsets = "DeformableOffsets";
 constexpr auto kDeformableOffsetsGrad = "DeformableOffsetsGrad";
 constexpr auto kAffineGrid = "AffineGrid";
+constexpr auto kSTFT = "STFT";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kMaskedFill,
-                                          kMaskedScatter,
                                           kGather,
+                                          kSTFT,
                                           kGreater,
                                           kDynamicStitch,
                                           kSort,
@@ -243,6 +250,7 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kSparseSegmentSum,
                                           kAdaptiveMaxPool2D,
                                           kResizeBilinear,
+                                          kReverseSequence,
                                           kRandpermV2,
                                           kResizeBilinearGrad,
                                           kTensorScatterElements,
@@ -253,11 +261,11 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kIsNan,
                                           kLogMatrixDeterminant,
                                           kCross,
-                                          kFillDiagonal,
                                           kGridSampler2D,
                                           kGridSampler2DGrad,
                                           kGridSampler3D,
                                           kGridSampler3DGrad,
+                                          kScatterAddWithAxis,
                                           kScatterNdMax,
                                           kScatterNdMin,
                                           kTril,
@@ -268,7 +276,9 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kNotEqual,
                                           kConjugateTranspose,
                                           kCheckNumerics,
+                                          kCumMax,
                                           kCumSum,
+                                          kInplaceIndexAdd,
                                           kLog1p,
                                           kRsqrt,
                                           kSquare,
@@ -319,14 +329,12 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kReservoirReplayBufferPush,
                                               kReservoirReplayBufferSample,
                                               kReservoirReplayBufferDestroy,
-                                              kGatherDGradV2,
                                               kConcatOffset,
                                               kSequenceAdd,
                                               kSequenceAddN,
                                               kSequenceAddOffset,
                                               kSequenceConcat,
                                               kSequenceStack,
-                                              kSliceGrad,
                                               kRandomShuffle,
                                               kRange,
                                               kQuantDTypeCast,
@@ -334,6 +342,7 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kReshape,
                                               kFlatten,
                                               kSqueeze,
+                                              kUniform,
                                               kUniformCandidateSampler,
                                               kExpandDims,
                                               kCast};

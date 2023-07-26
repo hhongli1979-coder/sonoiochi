@@ -52,9 +52,9 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
     return forward_executor_;
   }
 
-  bool DisablePyTraceAsync(const FrontendOpRunInfoPtr &op_run_info) const;
   void StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info) const;
-  py::object RunOpAsync(const py::args &args) const;
+  // Generate stub tensor and dispatch async task.
+  py::object RunOpStub(const py::args &args) const;
   py::object RealRunOp(const py::args &args) const;
   py::object CallConstantFolding(const py::args &args) const;
   bool grad_flag() const;
@@ -69,7 +69,7 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   py::object Run() const;
   void GradNet(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
                const py::object &grad_position, const py::args &args) const;
-  py::object GradMsFunction(const py::object &out, const py::args &args) const;
+  py::object GradJit(const py::object &out, const py::args &args) const;
   void SetDynamicInput(const py::object &cell) const;
 
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
@@ -80,7 +80,7 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   void SetLazyBuild(bool enable) const;
   bool IsFirstCell() const;
   void WorkerJoin();
-  void SetMsFunctionCompileStatus(bool is_compiling, const std::string &phase) const;
+  void SetJitCompileStatus(bool is_compiling, const std::string &phase) const;
 
  private:
   PyNativeExecutor() = default;

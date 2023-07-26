@@ -46,8 +46,9 @@ class MedianGpuKernelMod : public NativeGpuKernelMod {
     if (!global_median_) {
       output1_addr = GetDeviceAddress<S>(outputs, 1);
     }
-    Median(input_addr, output0_addr, output1_addr, input_shape_, axis_, global_median_,
-           reinterpret_cast<cudaStream_t>(stream_ptr));
+    auto status = Median(input_addr, output0_addr, output1_addr, input_shape_, axis_, global_median_,
+                         reinterpret_cast<cudaStream_t>(stream_ptr));
+    CHECK_CUDA_STATUS(status, kernel_name_);
     return true;
   }
 
@@ -62,6 +63,10 @@ class MedianGpuKernelMod : public NativeGpuKernelMod {
     if (inputs.size() != kMedianInputsNum || outputs.size() > kMedianOutputsNum) {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "', input and output size should be " << kMedianInputsNum << " and "
                     << kMedianOutputsNum << ", but got " << inputs.size() << " and " << outputs.size();
+      return false;
+    }
+    if (kernel_ptr->get_ignore_nan()) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the attribute ignore_nan is not supported on GPU yet.";
       return false;
     }
     global_median_ = kernel_ptr->get_global_median();

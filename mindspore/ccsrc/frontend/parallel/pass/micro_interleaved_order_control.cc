@@ -23,7 +23,7 @@
 #include <queue>
 #include <unordered_map>
 #include <utility>
-#include "mindspore/core/ops/core_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/step_parallel.h"
 
@@ -295,6 +295,9 @@ void MicroInterleavedOrderControl(const FuncGraphPtr &graph) {
     return;
   }
   if (!parallel::ParallelContext::GetInstance()->enable_micro_interleaved()) {
+    return;
+  }
+  if (!parallel::ParallelContext::GetInstance()->get_micro_scheduling()) {
     return;
   }
   MS_EXCEPTION_IF_NULL(graph);

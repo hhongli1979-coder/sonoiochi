@@ -16,9 +16,9 @@
 
 #ifndef MINDSPORE_CORE_OPS_SEQUENCE_ADDN_H_
 #define MINDSPORE_CORE_OPS_SEQUENCE_ADDN_H_
+#include "mindspore/core/ops/sequence_ops.h"
 
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -27,7 +27,7 @@ class MIND_API SequenceAddN : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SequenceAddN);
   /// \brief Constructor.
-  SequenceAddN() : BaseOperator(prim::kSequenceAddN) {}
+  SequenceAddN() : BaseOperator(kSequenceAddNOpName) {}
   /// \brief Init function.
   void Init() const {}
 };

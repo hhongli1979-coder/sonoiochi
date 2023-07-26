@@ -41,6 +41,7 @@ from mindspore.common.parameter import Parameter
 from mindspore.common import mutable
 from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore._checkparam import is_stub_tensor
+from mindspore.ops._tracefunc import _PackSourceBuilder
 from .namespace import Namespace, CellNamespace, ClosureNamespace, ClassMemberNamespace, ClassAttrNamespace
 from .resources import parse_object_map, ops_symbol_map, convert_object_map, convert_class_to_function_map, trope_ns
 from .resources import SYMBOL_UNDEFINE
@@ -160,7 +161,6 @@ _modules_from_mindspore = (
 )
 
 _global_params = {}
-_local_value_nodes = {}
 
 
 def _convert_map():
@@ -472,8 +472,14 @@ def create_instance(cls_type, params=None):
     return obj
 
 
-def convert_class_to_function(cls_str):
+def convert_class_to_function(cls_str, cls_obj):
     """Convert class to function."""
+    if issubclass(cls_obj, (Parameter, ops.MultitypeFuncGraph)):
+        raise ValueError(f"Failed to compile in GRAPH_MODE because creating {cls_str} instances is not " \
+                         f"supported in 'construct' or @jit decorated function. Try to create {cls_str} " \
+                         f"instances external such as initialized in the method '__init__' before assigning. " \
+                         f"For more details, please refer to " \
+                         f"https://www.mindspore.cn/docs/zh-CN/master/design/dynamic_graph_and_static_graph.html \n")
     return convert_class_to_function_map.get(cls_str)
 
 
@@ -597,6 +603,16 @@ def get_adapter_tensor_attr(name):
     if name in methods:
         return getattr(cls, name), False
     return None, False
+
+
+def is_adapter_tensor_class(cls):
+    """Check if cls is adapter tensor type."""
+    return cls in (Tensor, ms_adapter_registry.tensor)
+
+
+def is_adapter_parameter_class(cls):
+    """Check if cls is adapter parameter type."""
+    return cls in (Parameter, ms_adapter_registry.parameter)
 
 
 def get_ms_class_name(cls):
@@ -807,9 +823,6 @@ def eval_script(exp_str, params):
         logger.debug(error_info)
         raise e
 
-    # Convert set to tuple.
-    if isinstance(res, set):
-        return tuple(res)
     return res
 
 
@@ -841,25 +854,6 @@ def get_global_params():
     """Get the global parameter."""
     logger.debug(f'get global_dict: {_global_params}')
     return _global_params
-
-
-def set_local_variable(name, value):
-    """Set the local variable with name and value."""
-    _local_value_nodes[name] = value
-
-
-def get_local_variable(name):
-    """Get the local variable according name."""
-    return _local_value_nodes.get(name)
-
-
-def _jit_fallback_generate_list(key_name, list_value):
-    "Generate list object."
-    list_obj = get_local_variable(key_name)
-    # Need to clear current object, in case the same make_list is called multiple times.
-    list_obj.clear()
-    list_obj.extend(list_value)
-    return list_obj
 
 
 def get_dtype(name: str):
@@ -1002,6 +996,11 @@ def get_const_round(obj):
     return round(obj)
 
 
+def get_const_len(obj):
+    """get the length of const object."""
+    return len(obj)
+
+
 class Parser:
     """
     Parser python code to ast tree.
@@ -1015,6 +1014,7 @@ class Parser:
 
     def __init__(self, fn: (types.FunctionType, types.MethodType), parse_method=None) -> None:
         self.fn = inspect.unwrap(fn.__func__ if isinstance(fn, types.MethodType) else fn)
+        self.pack_builder = _PackSourceBuilder(fn) if hasattr(fn, "pack_fn") else None
         self.parse_method = parse_method
         self.line_offset = 0
         self.filename: str = self.fn.__code__.co_filename
@@ -1123,6 +1123,8 @@ class Parser:
                     len(original_src.split('\n')[0]) - len(src.split('\n')[0])
                 logger.debug("Get source: %s", src)
                 try:
+                    if self.pack_builder:
+                        src = self.pack_builder.get_code_source()
                     ast_tokens = asttokens.ASTTokens(src, parse=True)
                 except IndentationError as idt_err:
                     idt_err.filename = self.filename

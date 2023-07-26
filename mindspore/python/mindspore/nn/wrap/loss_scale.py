@@ -89,8 +89,8 @@ class DynamicLossScaleUpdateCell(Cell):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, Parameter, nn
-        >>> import mindspore.ops as ops
+        >>> import mindspore
+        >>> from mindspore import Tensor, Parameter, nn, ops
         >>>
         >>> class Net(nn.Cell):
         ...     def __init__(self, in_features, out_features):
@@ -143,6 +143,13 @@ class DynamicLossScaleUpdateCell(Cell):
 
         Returns:
             float, the loss scale value.
+
+        Examples:
+            >>> from mindspore import nn
+            >>> manager = nn.DynamicLossScaleUpdateCell(loss_scale_value=212, scale_factor=2, scale_window=1000)
+            >>> output = manager.get_loss_scale()
+            >>> print(output)
+            212
         """
         return self.loss_scale_value
 
@@ -187,6 +194,7 @@ class FixedLossScaleUpdateCell(Cell):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore
         >>> from mindspore import Tensor, Parameter, nn, ops
         >>>
         >>> class Net(nn.Cell):
@@ -222,6 +230,13 @@ class FixedLossScaleUpdateCell(Cell):
 
         Returns:
             float, the loss scale value.
+
+        Examples:
+            >>> from mindspore import nn
+            >>> manager = nn.FixedLossScaleUpdateCell(loss_scale_value=212)
+            >>> output = manager.get_loss_scale()
+            >>> print(output)
+            212
         """
         return self.loss_scale_value
 
@@ -266,7 +281,6 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         >>> import numpy as np
         >>> import mindspore
         >>> from mindspore import Tensor, Parameter, nn, ops
-        >>> from mindspore import dtype as mstype
         >>>
         >>> class Net(nn.Cell):
         ...     def __init__(self, in_features, out_features):
@@ -282,14 +296,21 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         >>> size, in_features, out_features = 16, 16, 10
         >>> #1) when the type of scale_sense is Cell:
         >>> net = Net(in_features, out_features)
-        >>> loss = nn.MSELoss()
+        >>> loss_fn = nn.MSELoss()
         >>> optimizer = nn.Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
-        >>> net_with_loss = nn.WithLossCell(net, loss)
-        >>> manager = nn.DynamicLossScaleUpdateCell(loss_scale_value=2**12, scale_factor=2, scale_window=1000)
-        >>> train_network = nn.TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_sense=manager)
+        >>> net_with_loss = nn.WithLossCell(net, loss_fn)
         >>> input = Tensor(np.ones([out_features, in_features]), mindspore.float32)
         >>> labels = Tensor(np.ones([out_features,]), mindspore.float32)
-        >>> output = train_network(input, labels)
+        >>> loss = net_with_loss(input, labels)
+        >>> manager = nn.DynamicLossScaleUpdateCell(loss_scale_value=2**12, scale_factor=2, scale_window=1000)
+        >>> train_network = nn.TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_sense=manager)
+        >>> status = Tensor([0] * 8, mindspore.int32)
+        >>> scaling_sens = train_network.scale_sense
+        >>> scaling_sens_filled = ops.ones_like(loss) * ops.cast(scaling_sens, ops.dtype(loss))
+        >>> grads = train_network.grad(train_network.network, train_network.weights)(input, labels, scaling_sens_filled)
+        >>> grads = train_network.grad_reducer(grads)
+        >>> cond = train_network.get_overflow_status(status, grads)
+        >>> overflow = train_network.process_loss_scale(cond)
         >>>
         >>> #2) when the type of scale_sense is Tensor:
         >>> net = Net(in_features, out_features)
@@ -298,12 +319,14 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         >>> net_with_loss = nn.WithLossCell(net, loss)
         >>> inputs = Tensor(np.ones([size, in_features]).astype(np.float32))
         >>> label = Tensor(np.zeros([size, out_features]).astype(np.float32))
-        >>> scaling_sens = Tensor([1024], dtype=mstype.float32)
+        >>> scaling_sens = Tensor([1024], dtype=mindspore.float32)
         >>> train_network = nn.TrainOneStepWithLossScaleCell(net_with_loss, optimizer, scale_sense=scaling_sens)
+        >>> scaling_sens = Tensor([1], dtype=mstype.float32)
+        >>> train_network.set_sense_scale(scaling_sens)
         >>> output = train_network(inputs, label)
         >>>
         >>> # update scaling sens and train the network
-        >>> scaling_sens = Tensor([1], dtype=mstype.float32)
+        >>> scaling_sens = Tensor([1], dtype=mindspore.float32)
         >>> train_network.set_sense_scale(scaling_sens)
         >>> output = train_network(inputs, label)
     """

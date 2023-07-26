@@ -36,6 +36,7 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace runtime {
@@ -214,6 +215,7 @@ class ActorDispatcher {
   static void set_is_multi_thread_execution(bool is_multi_thread_execution) {
     is_multi_thread_execution_ = is_multi_thread_execution;
   }
+  static bool is_multi_thread_execution() { return is_multi_thread_execution_; }
 
   static bool is_memory_allocation_sync() { return is_memory_allocation_sync_; }
   static void set_is_memory_allocation_sync(bool is_memory_allocation_sync) {

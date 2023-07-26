@@ -63,6 +63,9 @@
 #include "tools/optimizer/format/to_nhwc_format.h"
 #include "tools/optimizer/format/to_nchw_format.h"
 #include "tools/converter/quantizer/quantization_optimizer.h"
+#include "tools/converter/anf_transform_for_ge.h"
+#include "tools/converter/adapter/acl/common/acl_types_utils.h"
+#include "src/extendrt/delegate/plugin/ascend_ge_executor_plugin.h"
 
 namespace mindspore {
 namespace lite {
@@ -137,6 +140,10 @@ FuncGraphPtr ConverterFuncGraph::Load(const std::shared_ptr<ConverterPara> &para
 void SetIsGraphDynamicShapeAttr(const FuncGraphPtr &func_graph) {
   bool dyn_shape_value = false;
   for (auto input : func_graph->get_inputs()) {
+    if (input->Shape() == nullptr) {
+      MS_LOG(WARNING) << "input shape is nullptr!";
+      continue;
+    }
     if (input->Shape()->IsDynamic()) {
       dyn_shape_value = true;
     }
@@ -311,6 +318,61 @@ void SetInputParameterAbstractName(const FuncGraphPtr &func_graph) {
   }
 }
 
+STATUS ConverterFuncGraph::OptimizeForGE(const std::shared_ptr<ConverterPara> &param, FuncGraphPtr func_graph) {
+  AnfTransformForGe transform;
+  auto status = transform.Transform(func_graph, param);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Transform anf graph for ge failed.";
+    return status;
+  }
+  auto ret = RunGeAoeOptimize(param, func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Failed to Run GE Aoe Optimize";
+    return ret;
+  }
+  return RET_OK;
+}
+
+STATUS ConverterFuncGraph::RunGeAoeOptimize(const std::shared_ptr<ConverterPara> &param, FuncGraphPtr func_graph) {
+  if (param->model_file.empty()) {
+    MS_LOG(INFO) << "Call from Model::Build, skip Aoe optimize";
+    return RET_OK;
+  }
+  bool run_aoe = !param->aclModelOptionCfgParam.aoe_mode.empty();
+  if (!run_aoe) {
+    auto sec_it = param->config_infos.find(kAoeGlobalOptionsSection);
+    if (sec_it != param->config_infos.end()) {
+      auto &options = sec_it->second;
+      auto option_it = options.find("job_type");
+      if (option_it != options.end()) {
+        run_aoe = true;
+      }
+    }
+  }
+  if (!run_aoe) {
+    MS_LOG(INFO) << "Aoe tuning option is not found in config";
+    return RET_OK;
+  }
+  if (param->device.find("Ascend") == std::string::npos) {
+    MS_LOG(ERROR) << "Converter optimize should be ascend_oriented when provider is ge";
+    return RET_ERROR;
+  }
+  if (!AscendGeExecutorPlugin::GetInstance().Register()) {
+    MS_LOG(ERROR) << "Failed to register ge pass plugin";
+    return RET_ERROR;
+  }
+  auto context = lite::acl::AsModelContext(param->aclModelOptionCfgParam, param->provider);
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "Failed to converter ascend options to Model Context";
+    return RET_ERROR;
+  }
+  if (!AscendGeExecutorPlugin::GetInstance().AoeTuning(func_graph, context, param->config_infos)) {
+    MS_LOG(ERROR) << "Failed to call AoeTuning";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 STATUS ConverterFuncGraph::Optimize(const std::shared_ptr<ConverterPara> &param, FuncGraphPtr func_graph) {
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "funcGraph is nullptr";
@@ -340,6 +402,10 @@ STATUS ConverterFuncGraph::Optimize(const std::shared_ptr<ConverterPara> &param,
       return status;
     }
     return RET_OK;
+  }
+
+  if (param->provider == "ge") {
+    return OptimizeForGE(param, func_graph);
   }
   std::vector<std::string> output_names;
   auto status = UnifyFuncGraphForInfer(param, func_graph, &output_names);

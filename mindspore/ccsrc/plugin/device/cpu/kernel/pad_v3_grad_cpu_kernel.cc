@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/pad_v3_grad_cpu_kernel.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "mindspore/core/ops/op_name.h"
 #include "mindspore/core/ops/grad/pad_v3_grad.h"
@@ -293,6 +294,8 @@ std::vector<std::pair<KernelAttr, PadV3GradCpuKernelMod::SelectFunc>> PadV3GradC
    &PadV3GradCpuKernelMod::LaunchKernel<std::complex<float>, int64_t>},
   {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeComplex128),
    &PadV3GradCpuKernelMod::LaunchKernel<std::complex<double>, int64_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+   &PadV3GradCpuKernelMod::LaunchKernel<bool, int64_t>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
    &PadV3GradCpuKernelMod::LaunchKernel<float16, int32_t>},
   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
@@ -318,7 +321,9 @@ std::vector<std::pair<KernelAttr, PadV3GradCpuKernelMod::SelectFunc>> PadV3GradC
   {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeComplex64),
    &PadV3GradCpuKernelMod::LaunchKernel<std::complex<float>, int32_t>},
   {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeComplex128),
-   &PadV3GradCpuKernelMod::LaunchKernel<std::complex<double>, int32_t>}};
+   &PadV3GradCpuKernelMod::LaunchKernel<std::complex<double>, int32_t>},
+  {KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+   &PadV3GradCpuKernelMod::LaunchKernel<bool, int32_t>}};
 
 std::vector<KernelAttr> PadV3GradCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

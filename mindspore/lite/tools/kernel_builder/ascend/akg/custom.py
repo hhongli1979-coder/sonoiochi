@@ -279,6 +279,7 @@ class MatMul(OpInfer):
         return ["FRACTAL_NZ,FRACTAL_NZ,FRACTAL_NZ"]
 
     def nd_infer(self, sh0, sh1, trans_a, trans_b):
+        """infer shape with nd format"""
         if len(sh0) != len(sh1):
             raise ValueError("For '{}', input shape '{}' and '{}' are not supported".format(self.name, sh0, sh1))
         m = sh0[-2] if not trans_a else sh0[-1]
@@ -375,6 +376,8 @@ class ReduceSum(OpInfer):
                     new_axis.append(i)
             self.set_attr("axis", new_axis)
             self.output_desc[0]["shape"] = self._reduced_shape(cur_shape, new_axis, self.get_attr("keep_dims"))
+        else:
+            self.output_desc[0]["shape"] = self.output_desc[0]["ori_shape"]
 
     def infer_ori_shape(self):
         shape = self.input_desc[0]["ori_shape"]

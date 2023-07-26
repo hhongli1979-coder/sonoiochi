@@ -19,6 +19,8 @@
 #include <algorithm>
 #include <memory>
 #include <vector>
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/math_ops.h"
 #include "include/backend/optimizer/helper.h"
 #include "ir/anf.h"
 #include "tools/converter/quantizer/quant_param_holder.h"
@@ -117,7 +119,7 @@ kernel::KernelExec *GetKernelExec(std::vector<Tensor *> inputs, std::vector<Tens
     return nullptr;
   }
   MS_CHECK_TRUE_MSG(parameter != nullptr, nullptr, "parameter is nullptr");
-  parameter->thread_num_ = 1;
+  parameter->thread_num_ = context->thread_num_;
   ret = KernelInferShape(inputs, *outputs, parameter);
   if (ret != lite::RET_OK && (ret != lite::RET_INFER_INVALID || !IsInferInRunning(cnode))) {
     if (parameter->destroy_func_ != nullptr) {

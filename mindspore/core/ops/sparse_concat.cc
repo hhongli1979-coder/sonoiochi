@@ -14,18 +14,19 @@
  * limitations under the License.
  */
 
-#include <string>
+#include "ops/sparse_concat.h"
 #include <algorithm>
-#include <memory>
 #include <map>
+#include <memory>
 #include <set>
+#include <string>
 #include <vector>
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/sparse_ops.h"
 #include "ops/op_name.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/ops/primitive_infer_map.h"
-#include "mindapi/src/helper.h"
-#include "ops/sparse_concat.h"
 
 namespace mindspore {
 namespace ops {
@@ -131,7 +132,6 @@ abstract::TupleShapePtr SparseConcatInferShape(const PrimitivePtr &primitive,
   size_t values_expect_rank = 1;
   size_t shapes_expect_rank = 1;
   int64_t ConcatNum = SizeToLong(inputs_indices.size());
-  (void)primitive->AddAttr("N", MakeValue(ConcatNum));
 
   (void)CheckAndConvertUtils::CheckInteger("indices' num", ConcatNum, kGreaterThan, kNumOne, prim_name);
   (void)CheckAndConvertUtils::CheckInteger("indices' num and values' num", ConcatNum, kEqual,

@@ -1,6 +1,7 @@
 #!/bin/bash
 source ./scripts/base_functions.sh
 version=1.6.1
+echo "Running mslite test script : run_net_train.sh"
 
 # Run Export on x86 platform and create output test files:
 docker_image=mindspore_build:210301
@@ -48,7 +49,7 @@ function Run_Converter() {
     mkdir -p ${ms_models_path}
 
     cur_timestamp=$((`date '+%s'`*1000+10#`date '+%N'`/1000000))
-    fail_status_file=${cur_timestamp}.log
+    fail_status_file=${x86_path}/mindspore-lite-${version}-linux-x64/${cur_timestamp}.log
     echo '0' > ${fail_status_file}
 
     # parallel processing

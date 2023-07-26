@@ -33,9 +33,6 @@ constexpr auto kWeightQuantParam = "weight_quant_param";
 constexpr auto kMixedBitWeightQuantParam = "mixed_bit_weight_quant_param";
 constexpr auto kDataPreprocessParam = "data_preprocess_param";
 constexpr auto kRegistry = "registry";
-constexpr auto kAclOptionParam = "acl_option_cfg_param";
-constexpr auto kAclInitOptionParam = "acl_init_options";
-constexpr auto kAclBuildOptionParam = "acl_build_options";
 constexpr auto kMicroParam = "micro_param";
 constexpr auto kCpuOptionParam = "cpu_option_cfg_param";
 constexpr auto kCustomOppPath = "custom_opp_path";
@@ -213,32 +210,27 @@ void SetDynParams(const std::shared_ptr<mindspore::ConverterPara> &param,
 void ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::ConverterPara> &param,
                                             const std::map<std::string, std::string> &ascend_map) {
   std::string ascend_string = "";
-  if (!(ascend_string = FindInAscendMap("input_format", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.input_format = ascend_string;
-  }
-  if (!(ascend_string = FindInAscendMap("precision_mode", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.precision_mode = ascend_string;
-  }
-  if (!(ascend_string = FindInAscendMap("op_select_impl_mode", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.op_select_impl_mode = ascend_string;
-  }
-  if (!(ascend_string = FindInAscendMap("fusion_switch_config_file_path", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.fusion_switch_config_file_path = ascend_string;
-  }
-  if (!(ascend_string = FindInAscendMap("buffer_optimize", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.buffer_optimize = ascend_string;
-  }
-  if (!(ascend_string = FindInAscendMap("insert_op_config_file_path", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.insert_op_config_file_path = ascend_string;
-  }
-  if (!(ascend_string = FindInAscendMap("om_file_path", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.om_file_path = ascend_string;
-  }
-  if (!(ascend_string = FindInAscendMap("aoe_mode", ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.aoe_mode = ascend_string;
-  }
-  if (!(ascend_string = FindInAscendMap(kDumpModelNameKey, ascend_map)).empty()) {
-    param->aclModelOptionCfgParam.dump_model_name = ascend_string;
+  auto set_option = [&ascend_map](const std::string &key, std::string *option) {
+    auto it = ascend_map.find(key);
+    if (it != ascend_map.end() && !it->second.empty()) {
+      *option = it->second;
+    }
+  };
+  set_option("input_format", &param->aclModelOptionCfgParam.input_format);
+  set_option("precision_mode", &param->aclModelOptionCfgParam.precision_mode);
+  set_option("op_select_impl_mode", &param->aclModelOptionCfgParam.op_select_impl_mode);
+  set_option("fusion_switch_config_file_path", &param->aclModelOptionCfgParam.fusion_switch_config_file_path);
+  set_option("buffer_optimize", &param->aclModelOptionCfgParam.buffer_optimize);
+  set_option("insert_op_config_file_path", &param->aclModelOptionCfgParam.insert_op_config_file_path);
+  set_option("om_file_path", &param->aclModelOptionCfgParam.om_file_path);
+  set_option("aoe_mode", &param->aclModelOptionCfgParam.aoe_mode);
+  set_option(kDumpModelNameKey, &param->aclModelOptionCfgParam.dump_model_name);
+  set_option("provider", &param->provider);
+
+  if (!(ascend_string = FindInAscendMap(kPluginCustomOps, ascend_map)).empty()) {
+    param->ascendGeOptionCfg.plugin_custom_ops = ascend_string;
+  } else if (!(ascend_string = FindInAscendMap(kEnableCustomOp, ascend_map)).empty()) {
+    param->ascendGeOptionCfg.plugin_custom_ops = ascend_string;
   }
 
   auto it = ascend_map.find("input_shape");
@@ -423,6 +415,7 @@ int ConfigFileParser::ParseCommonQuantString(const std::map<std::string, std::ma
       {"skip_quant_node", common_quant_string_.skip_quant_node},
       {"debug_info_save_path", common_quant_string_.debug_info_save_path},
       {"enable_encode", common_quant_string_.enable_encode},
+      {"workspace", common_quant_string_.workspace},
     };
     return SetMapData(map, parse_map, kCommonQuantParam);
   }
@@ -433,9 +426,10 @@ int ConfigFileParser::ParseMixedBitQuantString(const std::map<std::string, std::
   if (maps.find(kMixedBitWeightQuantParam) != maps.end()) {
     const auto &map = maps.at(kMixedBitWeightQuantParam);
     std::map<std::string, std::string &> parse_map{
-      {"init_scale", mixed_bit_quant_string_.init_scale},   {"auto_tune", mixed_bit_quant_string_.auto_tune},
-      {"use_cv_data", mixed_bit_quant_string_.use_cv_data}, {"max_iterations", mixed_bit_quant_string_.max_iterations},
-      {"workspace", mixed_bit_quant_string_.workspace},
+      {"init_scale", mixed_bit_quant_string_.init_scale},
+      {"auto_tune", mixed_bit_quant_string_.auto_tune},
+      {"use_cv_data", mixed_bit_quant_string_.use_cv_data},
+      {"max_iterations", mixed_bit_quant_string_.max_iterations},
     };
     return SetMapData(map, parse_map, kMixedBitWeightQuantParam);
   }
@@ -485,6 +479,7 @@ int ConfigFileParser::ParseAclOptionCfgString(const std::map<std::string, std::m
       {"buffer_optimize", acl_option_cfg_string_.buffer_optimize},
       {"insert_op_config_file_path", acl_option_cfg_string_.insert_op_config_file_path},
       {"dynamic_image_size", acl_option_cfg_string_.dynamic_image_size},
+      {"dynamic_dims", acl_option_cfg_string_.dynamic_dims},
       {"aoe_mode", acl_option_cfg_string_.aoe_mode},
       {"custom_opp_path", acl_option_cfg_string_.custom_opp_path}};
     auto ret = SetMapData(map, parse_map, kAclOptionParam);
@@ -570,6 +565,7 @@ int ConfigFileParser::ParseAscendQuantString(const std::map<std::string, std::ma
     const auto &map = maps.at(kAscendQuantParam);
     std::map<std::string, std::string &> parse_map{
       {"mode", ascend_quant_string_.mode},
+      {"ascend_backend", ascend_quant_string_.ascend_backend},
     };
     return SetMapData(map, parse_map, kAscendQuantParam);
   }

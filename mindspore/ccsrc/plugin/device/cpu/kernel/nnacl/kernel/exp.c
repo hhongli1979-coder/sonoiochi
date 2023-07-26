@@ -19,12 +19,18 @@
 #include "nnacl/exp_parameter.h"
 #include "nnacl/op_base.h"
 #include "nnacl/fp32/exp_fp32.h"
-#include "nnacl/kernel/base_kernel.h"
+#include "nnacl/kernel/default_kernel_base.h"
+#include "nnacl/tensor_c_utils.h"
 #ifdef ENABLE_FP16
 #include "nnacl/fp16/exp_fp16.h"
 #endif
 
-int exp_resize(struct KernelBase *self) {
+int ExpRunImpl(void *cdata, int task_id, float l, float r) {
+  ExpStruct *exp = (ExpStruct *)cdata;
+  return exp->Exp(exp->base_.in_[FIRST_INPUT]->data_, exp->base_.out_[OUTPUT_INDEX]->data_, exp, task_id);
+}
+
+int ExpResize(struct KernelBase *self) {
   ExpStruct *exp = (ExpStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(exp);
   ExpParameter *param = (ExpParameter *)exp->base_.param_;
@@ -33,7 +39,7 @@ int exp_resize(struct KernelBase *self) {
   return NNACL_OK;
 }
 
-int exp_prepare(struct KernelBase *self) {
+int ExpPrepare(struct KernelBase *self) {
   ExpStruct *exp = (ExpStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(exp);
   ExpParameter *param = (ExpParameter *)exp->base_.param_;
@@ -55,27 +61,21 @@ int exp_prepare(struct KernelBase *self) {
   return NNACL_OK;
 }
 
-int exp_do_compute(void *cdata, int task_id, float l, float r) {
-  ExpStruct *exp = (ExpStruct *)cdata;
-  NNACL_CHECK_NULL_RETURN_ERR(exp);
-  return exp->ExpCompute(exp->base_.in_[0]->data_, exp->base_.out_[0]->data_, exp, task_id);
-}
-
-int exp_compute(struct KernelBase *self) {
-  return self->env_->parallel_launch(self->env_->thread_pool_, exp_do_compute, self, self->thread_nr_);
+int ExpCompute(struct KernelBase *self) {
+  return self->env_->ParallelLaunch(self->env_->thread_pool_, ExpRunImpl, self, self->thread_nr_);
 }
 
 KernelBase *CreateExp(OpParameter *param, int data_type) {
   ExpStruct *exp = (ExpStruct *)malloc(sizeof(ExpStruct));
   NNACL_MALLOC_CHECK_NULL_RETURN_NULL(exp);
-  exp->base_.prepare = exp_prepare;
-  exp->base_.resize = exp_resize;
-  exp->base_.release = base_kernel_release;
-  exp->base_.compute = exp_compute;
-  exp->ExpCompute = ExpFusionFp32;
+  exp->base_.Prepare = ExpPrepare;
+  exp->base_.Resize = ExpResize;
+  exp->base_.Release = DefaultRelease;
+  exp->base_.Compute = ExpCompute;
+  exp->Exp = ExpFusionFp32;
 #ifdef ENABLE_FP16
   if (data_type == kNumberTypeFloat16) {
-    exp->ExpCompute = ExpFusionFp16;
+    exp->Exp = ExpFusionFp16;
   }
 #endif
   return (KernelBase *)exp;

@@ -15,7 +15,8 @@
  */
 #include "backend/common/graph_kernel/raise_reduction_precision.h"
 #include <memory>
-#include "mindspore/core/ops/core_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "include/common/utils/utils.h"
 #include "include/backend/optimizer/helper.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
@@ -26,6 +27,10 @@
 #include "include/backend/kernel_info.h"
 
 namespace mindspore::graphkernel {
+namespace {
+constexpr auto kPatternOpaque = "Opaque";
+}
+
 bool RaiseReductionPrecision::IsFp16ReduceSum(const AnfNodePtr &node) const {
   return IsPrimitiveCNode(node, prim::kPrimReduceSum) && AnfAlgo::GetInputDeviceDataType(node, 0) == kNumberTypeFloat16;
 }
@@ -47,13 +52,13 @@ AnfNodePtr RaiseReductionPrecision::CreateReduceSum(const AnfNodePtr &node, cons
   cnode->set_input(1, input);
   cnode->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat32, GetShape(node)));
   kernel::KernelBuildInfo::KernelBuildInfoBuilder info_builder;
-  info_builder.SetInputsFormat({AnfAlgo::GetInputFormat(node, 0)});
-  info_builder.SetInputsDeviceType({kFloat32->type_id()});
+  info_builder.SetInputsFormat({AnfAlgo::GetInputFormat(node, 0), AnfAlgo::GetInputFormat(node, 1)});
+  info_builder.SetInputsDeviceType({kFloat32->type_id(), kInt64->type_id()});
   info_builder.SetOutputsFormat({AnfAlgo::GetOutputFormat(node, 0)});
   info_builder.SetOutputsDeviceType({kFloat32->type_id()});
   info_builder.SetProcessor(AnfAlgo::GetProcessor(node));
   info_builder.SetKernelType(KernelType::AKG_KERNEL);
-  info_builder.SetFusionType(kernel::kPatternOpaque);
+  info_builder.SetFusionType(kPatternOpaque);
   AnfAlgo::SetSelectKernelBuildInfo(info_builder.Build(), cnode.get());
   return node;
 }

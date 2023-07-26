@@ -27,6 +27,7 @@ not_in_ = base.MultitypeFuncGraph("not_in", True)
 "not_in_" is a multi type func graph object which will determine if a not in b.
 using ".register" decorator
 """
+not_in_.set_need_raise()
 
 
 @not_in_.register("Number", "Tuple")

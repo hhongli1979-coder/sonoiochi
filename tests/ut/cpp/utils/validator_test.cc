@@ -17,13 +17,13 @@
 #include <string>
 #include "common/common_test.h"
 
+#include "ops/arithmetic_op_name.h"
 #include "utils/log_adapter.h"
-#include "pipeline/jit/validator.h"
-#include "pipeline/jit/parse/parse.h"
+#include "pipeline/jit/ps/validator.h"
+#include "pipeline/jit/ps/parse/parse.h"
 #include "ir/manager.h"
-#include "pipeline/jit/static_analysis/prim.h"
+#include "pipeline/jit/ps/static_analysis/prim.h"
 #include "frontend/operator/ops.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace validator {
@@ -36,7 +36,7 @@ class TestValidator : public UT::Common {
 };
 
 TEST_F(TestValidator, ValidateOperation01) {
-  auto node = NewValueNode(std::make_shared<Primitive>(prim::kScalarAdd));
+  auto node = NewValueNode(std::make_shared<Primitive>(kScalarAddOpName));
   ValidateOperation(node);
   // normally, the above statement should not exit, so expected the following statement execute
   EXPECT_TRUE(true);

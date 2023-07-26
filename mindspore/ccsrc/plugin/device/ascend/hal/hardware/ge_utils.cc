@@ -15,7 +15,9 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
+
 #include <tuple>
+#include <utility>
 #include "include/transform/graph_ir/types.h"
 #include "include/transform/graph_ir/utils.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -60,16 +62,20 @@ bool IsGeTrain() {
 
 std::string GetGraphName(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
-  std::string name;
-  if (kg == nullptr) {
-    name = graph->ToString();
+  if (common::IsEnableRefMode()) {
+    return graph->ToString();
   } else {
-    FuncGraphPtr origin_graph = kg->GetFuncGraph();
-    MS_EXCEPTION_IF_NULL(origin_graph);
-    name = origin_graph->ToString();
+    KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
+    std::string name;
+    if (kg == nullptr) {
+      name = graph->ToString();
+    } else {
+      FuncGraphPtr origin_graph = kg->GetFuncGraph();
+      MS_EXCEPTION_IF_NULL(origin_graph);
+      name = origin_graph->ToString();
+    }
+    return name;
   }
-  return name;
 }
 
 OptionMap GetComputeGraphOptions(const ShapeArray &input_shapes, bool is_dynamic_shape) {
@@ -83,6 +89,46 @@ OptionMap GetComputeGraphOptions(const ShapeArray &input_shapes, bool is_dynamic
   (void)options.emplace("ge.exec.dynamicGraphExecuteMode", "dynamic_execute");
   (void)options.emplace("ge.exec.dataInputsShapeRange", ShapesToString(input_shapes));
   return options;
+}
+
+void GetComputeGraphReuseOptions(const FuncGraphPtr &graph, OptionMap *option) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(option);
+  auto enable_io_reuse = common::GetEnv("MS_ENABLE_IO_REUSE");
+  auto enable_fea_refreshable = common::GetEnv("MS_FEA_REFRESHABLE");
+  if (enable_io_reuse != "1" || enable_fea_refreshable != "1" || !common::IsEnableRefMode()) {
+    return;
+  }
+  auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
+  if (!outputs.empty()) {
+    std::string value;
+    for (size_t i = 0; i < outputs.size(); ++i) {
+      auto output = outputs[i];
+      const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
+      auto &output_node = output_with_index.first;
+      MS_EXCEPTION_IF_NULL(output_node);
+      // Parameter and value can not been reused.
+      if (output_node->isa<Parameter>() || output_node->isa<ValueNode>()) {
+        MS_LOG(INFO) << "Output is parameter or value node, not support reuse, index is: " << i;
+        continue;
+      }
+      (void)value.append(std::to_string(i));
+      (void)value.append(",");
+    }
+    if (!value.empty()) {
+      value.pop_back();
+      MS_LOG(INFO) << "key: ge.exec.outputReuseMemIndexes, value: " << value << ",Graph name: " << graph->ToString();
+      (void)option->insert(std::make_pair("ge.exec.outputReuseMemIndexes", value));
+    }
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (graph->has_flag(transform::kGraphFlagHasGetNext) || !ms_context->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK)) {
+    MS_LOG(INFO) << "key: ge.exec.inputReuseMemIndexes, value: 0."
+                 << ", Graph name: " << graph->ToString();
+    (void)option->insert(std::make_pair("ge.exec.inputReuseMemIndexes", "0"));
+  }
 }
 
 bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map, bool export_air) {
@@ -103,16 +149,23 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   }
 
   auto graph_name = GetGraphName(anf_graph);
-  KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(anf_graph);
-  if (kg != nullptr) {
-    graph_name = kg->GetFuncGraph()->ToString();
+  if (!common::IsEnableRefMode()) {
+    KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(anf_graph);
+    if (kg != nullptr) {
+      graph_name = kg->GetFuncGraph()->ToString();
+    }
   }
   std::string init_graph = "init_subgraph." + graph_name;
   std::string checkpoint_name = "save." + graph_name;
-  const auto options = GetComputeGraphOptions(converter->input_shapes(), converter->dynamic_shape_inputs());
+  auto options = GetComputeGraphOptions(converter->input_shapes(), converter->dynamic_shape_inputs());
+  GetComputeGraphReuseOptions(anf_graph, &options);
   MS_LOG(INFO) << "Set options of compute graph: " << graph_name << " to " << MapToString(options);
   (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter), options);
-  (void)transform::AddGraph(init_graph, transform::GetInitGraph(converter));
+  if (common::IsEnableRefMode()) {
+    (void)transform::AddGraph(init_graph, converter->GetInitGraph());
+  } else {
+    (void)transform::AddGraph(init_graph, transform::GetInitGraph(converter));
+  }
   (void)transform::AddGraph(BROADCAST_GRAPH_NAME, transform::GetBroadcastGraph(converter));
 
   transform::Status ret = transform::AddGraph(checkpoint_name, transform::GetSaveCheckpointGraph(converter));
@@ -120,6 +173,7 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
     transform::SetAnfGraph(checkpoint_name, anf_graph);
   }
 
+  transform::AddOptimizeGraph(graph_name);
   return true;
 }
 }  // namespace ascend

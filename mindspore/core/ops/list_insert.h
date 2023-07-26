@@ -16,9 +16,9 @@
 
 #ifndef MINDSPORE_CORE_OPS_LIST_INSERT_H_
 #define MINDSPORE_CORE_OPS_LIST_INSERT_H_
+#include "mindspore/core/ops/sequence_ops.h"
 
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -27,7 +27,7 @@ class MIND_API ListInsert : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ListInsert);
   /// \brief Constructor.
-  ListInsert() : BaseOperator(prim::kListInsert) { InitIOName({"input_data", "index", "target"}, {"output_data"}); }
+  ListInsert() : BaseOperator(kListInsertOpName) { InitIOName({"input_data", "index", "target"}, {"output_data"}); }
   /// \brief Init function.
   void Init() const {}
 };

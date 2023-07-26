@@ -135,7 +135,6 @@ def test_fallback_add_meta_3():
     assert np.allclose(ret.asnumpy(), Tensor([5, 6, 7]).asnumpy())
 
 
-@pytest.mark.skip(reason="List object can not pass PyExecute output.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -191,7 +190,7 @@ def test_fallback_add_meta_5():
     assert ret == (Tensor(1), Tensor(2), Tensor(3), Tensor(4), Tensor(5))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -300,7 +299,6 @@ def test_fallback_compare_meta():
     assert not ret
 
 
-@pytest.mark.skip(reason="inferred as float64 but got int64 at the backend.")
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -335,7 +333,6 @@ def test_fallback_compare_meta_2():
     assert ret == [True, True, True, True]
 
 
-@pytest.mark.skip(reason="List object can not pass PyExecute output.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -391,7 +388,6 @@ def test_fallback_getitem_meta_2():
     assert ret == (2, 3)
 
 
-@pytest.mark.skip(reason="inferred as float64 but got int64 at the backend.")
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -639,7 +635,6 @@ def test_fallback_meta_fg_not_support_type_floordiv():
     assert "unsupported operand type" in str(err.value)
 
 
-@pytest.mark.skip(reason="list is converted to tuple before fallback")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -660,7 +655,7 @@ def test_fallback_meta_fg_not_support_type_greater_equal_1():
     net = InnerClass()
     with pytest.raises(TypeError) as err:
         net()
-    assert "unsupported operand type" in str(err.value)
+    assert "'>=' not supported between instances of 'list' and 'tuple'." in str(err.value)
 
 
 @pytest.mark.level0

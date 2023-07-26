@@ -20,6 +20,10 @@
 #include <vector>
 #include <algorithm>
 #include <unordered_set>
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/comparison_ops.h"
 #include "src/common/primitive_t_utils.h"
 #include "tools/common/node_util.h"
 #include "tools/common/tensor_util.h"
@@ -39,8 +43,45 @@
 
 namespace mindspore {
 namespace opt {
-static const std::unordered_set<schema::PrimitiveType> kNNACLToOpsInfer = {schema::PrimitiveType_Abs,
-                                                                           schema::PrimitiveType_Resize};
+static const std::unordered_set<PrimitivePtr> kNNACLToOpsInfer = {
+  // arithmetic_self
+  prim::kPrimAbs,
+  prim::kPrimCos,
+  prim::kPrimLog,
+  prim::kPrimLog1p,
+  prim::kPrimSquare,
+  prim::kPrimSqrt,
+  prim::kPrimRsqrt,
+  prim::kPrimSin,
+  prim::kPrimLogicalNot,
+  prim::kPrimFloor,
+  prim::kPrimCeil,
+  prim::kPrimRound,
+  prim::kPrimNeg,
+  prim::kPrimReciprocal,
+  prim::kPrimErf,
+  // arithmetic
+  prim::kPrimFloorDiv,
+  prim::kPrimFloorMod,
+  prim::kPrimLogicalAnd,
+  prim::kPrimLogicalOr,
+  prim::kPrimMaximum,
+  prim::kPrimMinimum,
+  prim::kPrimMod,
+  prim::kPrimSquaredDifference,
+  // tuple op
+  prim::kPrimTupleGetItem,
+  prim::kPrimMakeTuple,
+  prim::kPrimMakeTupleV2,
+  // format op
+  prim::kPrimResize,
+
+  prim::kPrimActivation,
+  prim::kPrimActivationGrad,
+  prim::kPrimArgMaxFusion,
+  prim::kPrimArgMinFusion,
+};
+
 namespace {
 constexpr int kInputChannal = 3;
 constexpr size_t INITIAL_SIZE = 1024;
@@ -77,7 +118,7 @@ STATUS ConvertAbstract(const AbstractBasePtr &src_abs, AbstractBasePtr *dst_abs,
   *dst_abs = src_abs;
   if (change) {
     if (ConvertAbstractFormatShape(*dst_abs, perm) != RET_OK) {
-      MS_LOG(ERROR) << "ConvertAbstract failed";
+      MS_LOG(ERROR) << "ConvertAbstractFormatShape failed";
       return lite::RET_ERROR;
     }
   }
@@ -96,17 +137,13 @@ STATUS ConvertAbstract(const AbstractBasePtr &src_abs, AbstractBasePtr *dst_abs,
 }
 }  // namespace
 
-bool NodeInferShape::JudgeOpSupportInfer(const CNodePtr &cnode) {
-  MS_ASSERT(cnode != nullptr);
+bool JudgeOpSupportNNACLInfer(const CNodePtr &cnode) {
+  MS_CHECK_TRUE_MSG(cnode != nullptr, false, "cnode is nullptr.");
   if (CheckPrimitiveType(cnode, prim::kPrimCustom)) {
     return true;
   }
   auto prim_t = lite::GetPrimitiveT(cnode->input(0));
   if (prim_t == nullptr) {
-    return false;
-  }
-
-  if (kNNACLToOpsInfer.find(prim_t->value.type) != kNNACLToOpsInfer.end()) {
     return false;
   }
   auto parameter_gen =
@@ -118,33 +155,47 @@ bool NodeInferShape::JudgeOpSupportInfer(const CNodePtr &cnode) {
   return true;
 }
 
+bool JudgeOpSupportOpsInfer(const CNodePtr &cnode) {
+  MS_CHECK_TRUE_MSG(cnode != nullptr, false, "cnode is nullptr.");
+  for (const auto &type : kNNACLToOpsInfer) {
+    if (CheckPrimitiveType(cnode, type)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool NodeInferShape::JudgeOpSupportInfer(const CNodePtr &cnode) {
+  return JudgeOpSupportOpsInfer(cnode) || JudgeOpSupportNNACLInfer(cnode);
+}
+
 STATUS NodeInferShape::InferShapeByNNACL(const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
   auto anf_prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
   if (anf_prim == nullptr) {
-    MS_LOG(DEBUG) << "primitive is nullptr";
+    MS_LOG(DEBUG) << cnode->fullname_with_scope() << "'s cnode primitive is nullptr";
     return lite::RET_ERROR;
   }
   (void)anf_prim->AddAttr(kInferDone, MakeValue<bool>(false));
   std::vector<TensorPtr> inputs_ptr;
   if (LiteTensorExtractor::GetCNodeInputTensors(cnode, &inputs_ptr, fmk_type_, train_flag_, false) != lite::RET_OK) {
-    MS_LOG(ERROR) << "get inputs failed.";
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " get inputs failed.";
     return lite::RET_ERROR;
   }
   std::vector<TensorPtr> outputs_ptr;
   if (LiteTensorExtractor::GetCNodeOutputTensors(cnode, &outputs_ptr, train_flag_) != lite::RET_OK) {
-    MS_LOG(ERROR) << "get outputs failed.";
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " get outputs failed.";
     return lite::RET_ERROR;
   }
   auto prim_t = lite::GetPrimitiveT(cnode->input(0));
   if (prim_t == nullptr) {
-    MS_LOG(DEBUG) << "prim_t is nullptr";
+    MS_LOG(DEBUG) << cnode->fullname_with_scope() << " get lite prim_t is nullptr";
     return lite::RET_ERROR;
   }
   flatbuffers::FlatBufferBuilder fbb(INITIAL_SIZE);
   auto prim = lite::ConvertToPrimitive(prim_t.get(), &fbb);
   if (prim == nullptr) {
-    MS_LOG(ERROR) << "get primitive failed.";
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " get primitive failed.";
     fbb.Clear();
     return lite::RET_ERROR;
   }
@@ -165,7 +216,7 @@ STATUS NodeInferShape::InferShapeByNNACL(const CNodePtr &cnode) {
     }
     auto parameter = parameter_gen(prim);
     if (parameter == nullptr) {
-      MS_LOG(ERROR) << "parameter is nullptr.";
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " generate nullptr lite op parameter.";
       fbb.Clear();
       return lite::RET_ERROR;
     }
@@ -185,11 +236,11 @@ STATUS NodeInferShape::InferShapeByNNACL(const CNodePtr &cnode) {
     auto set_status = SetCNodeAbstract(cnode, outputs, ret);
     (void)anf_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(inputs[0]->format()));
     if (set_status != lite::RET_OK) {
-      MS_LOG(ERROR) << "set CNode abstract failed: " << cnode->fullname_with_scope();
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " set CNode abstract failed.";
       return set_status;
     }
   } else {
-    MS_LOG(WARNING) << "infer shape failed.";
+    MS_LOG(WARNING) << "InferShapeByNNACL for op: " << cnode->fullname_with_scope() << " failed.";
   }
   std::vector<int64_t> outputs_format;
   (void)std::transform(outputs.begin(), outputs.end(), std::back_inserter(outputs_format),
@@ -200,12 +251,14 @@ STATUS NodeInferShape::InferShapeByNNACL(const CNodePtr &cnode) {
 
 STATUS NodeInferShape::InferShape(const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
-  auto cur_op_can_infer = JudgeOpSupportInfer(cnode);
   STATUS status;
-  if (cur_op_can_infer) {
+  if (JudgeOpSupportOpsInfer(cnode)) {
+    status = InferShapeByOps(cnode, true);
+  } else if (JudgeOpSupportNNACLInfer(cnode)) {
     status = InferShapeByNNACL(cnode);
   } else {
-    status = InferShapeByOps(cnode, true);
+    MS_LOG(ERROR) << "Unsupported node: " << cnode->fullname_with_scope() << " for infershape.";
+    return RET_ERROR;
   }
   return status;
 }
@@ -260,7 +313,7 @@ STATUS NodeInferShape::ConvertAbstractListToNCOrNH(const CNodePtr &cnode, Abstra
 }
 
 STATUS NodeInferShape::SetCNodeAbstractByConvert(const CNodePtr &cnode, const AbstractBasePtr &result, STATUS infer_ret,
-                                                 bool change, FormatTransNodeType perm) {
+                                                 bool change, FormatTransNodeType perm, const Format &format) {
   AbstractBasePtr abs = result;
   if (abs == nullptr) {
     abs = cnode->abstract();
@@ -333,7 +386,7 @@ STATUS NodeInferShape::SetCNodeAbstractByConvert(const CNodePtr &cnode, const Ab
     return lite::RET_ERROR;
   }
 
-  std::vector<int64_t> outputs_format(output_size, NHWC);
+  std::vector<int64_t> outputs_format(output_size, format);
   auto anf_prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
   if (anf_prim == nullptr) {
     MS_LOG(ERROR) << "primitive is nullptr";
@@ -348,19 +401,19 @@ STATUS NodeInferShape::InferShapeByOps(const CNodePtr &cnode, bool invalid) {
   STATUS infer_ret = RET_OK;
   AbstractBasePtrList abs_list;
   if (LiteTensorExtractor::GetCNodeInputAbstractLists(cnode, &abs_list) != RET_OK) {
-    MS_LOG(ERROR) << "GetCNodeInputAbstractLists failed.";
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " GetCNodeInputAbstractLists failed.";
     return lite::RET_ERROR;
   }
 
   auto anf_prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
   if (anf_prim == nullptr) {
-    MS_LOG(ERROR) << "primitive is nullptr";
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " primitive is nullptr";
     return lite::RET_ERROR;
   }
   (void)anf_prim->AddAttr(kInferDone, MakeValue<bool>(false));
 
   if (LiteTensorExtractor::GetCNodeConstInputToAbstract(cnode, abs_list, fmk_type_, train_flag_) != RET_OK) {
-    MS_LOG(ERROR) << "GetCNodeConstInputToAbstract failed.";
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " GetCNodeConstInputToAbstract failed.";
     return RET_ERROR;
   }
   Format ori_format = Format::NHWC;
@@ -370,7 +423,7 @@ STATUS NodeInferShape::InferShapeByOps(const CNodePtr &cnode, bool invalid) {
   bool changed = false;
   if (ori_format == Format::NHWC) {
     if (ConvertAbstractListToNCOrNH(cnode, abs_list, kNHWC2NCHW, &changed) != RET_OK) {
-      MS_LOG(ERROR) << "ConvertAbstractToNCOrNH failed.";
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " ConvertAbstractToNCOrNH failed.";
       return RET_ERROR;
     }
   }
@@ -380,20 +433,19 @@ STATUS NodeInferShape::InferShapeByOps(const CNodePtr &cnode, bool invalid) {
     infer_ret = OpsInferShape(anf_prim, abs_list, &result, invalid);
   } catch (const std::exception &e) {
     std::cout << e.what() << std::endl;
-    infer_ret = lite::RET_INFER_INVALID;
+    MS_LOG(WARNING) << "InferShapeByOps for op: " << cnode->fullname_with_scope() << " failed.";
+    throw;
   }
   (void)anf_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(static_cast<int64_t>(ori_format)));
   if (infer_ret == lite::RET_OK) {
     (void)anf_prim->AddAttr(kInferDone, MakeValue<bool>(true));
-  }
-  if (infer_ret == lite::RET_OK || infer_ret == lite::RET_INFER_INVALID) {
-    auto set_status = SetCNodeAbstractByConvert(cnode, result, infer_ret, changed, kNCHW2NHWC);
+    auto input_format = NHWC;
+    (void)opt::DetermineCertainVarInputFormat(cnode, 1, &input_format);
+    auto set_status = SetCNodeAbstractByConvert(cnode, result, infer_ret, changed, kNCHW2NHWC, input_format);
     if (set_status != lite::RET_OK) {
-      MS_LOG(ERROR) << "SetCNodeAbstractByConvert failed: " << cnode->fullname_with_scope();
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " SetCNodeAbstractByConvert failed.";
       return set_status;
     }
-  } else {
-    MS_LOG(WARNING) << "OpsInferShape failed.";
   }
 
   return infer_ret;
@@ -409,7 +461,7 @@ std::vector<int> NodeInferShape::GetInputShape(const CNodePtr &cnode, size_t ind
   CNodePtr base_node = cnode;
   size_t position = index;
   if (CheckPrimitiveType(cnode->input(index), prim::kPrimMakeTuple) ||
-      CheckPrimitiveType(cnode->input(index), kPrimMakeTupleV2)) {
+      CheckPrimitiveType(cnode->input(index), prim::kPrimMakeTupleV2)) {
     base_node = cnode->input(index)->cast<CNodePtr>();
     position = 1;
   }

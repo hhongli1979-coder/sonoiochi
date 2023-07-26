@@ -16,17 +16,18 @@
 
 #ifndef MINDSPORE_CORE_OPS_SCALAR_BOOL_H_
 #define MINDSPORE_CORE_OPS_SCALAR_BOOL_H_
+#include "mindspore/core/ops/comparison_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
+constexpr auto kNameScalarBool = "ScalarBool";
 /// \brief ScalarBool op is used to calculate the input true or false.
 class MIND_API ScalarBool : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ScalarBool);
   /// \brief Constructor.
-  ScalarBool() : BaseOperator(prim::kScalarBool) {}
+  ScalarBool() : BaseOperator(kNameScalarBool) {}
   /// \brief Init.
   void Init() const {}
 };

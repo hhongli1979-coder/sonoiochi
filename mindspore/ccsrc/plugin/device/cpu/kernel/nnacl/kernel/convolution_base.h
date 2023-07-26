@@ -21,6 +21,7 @@
 #include "nnacl/tensor_c.h"
 #include "nnacl/kernel.h"
 #include "nnacl/conv_parameter.h"
+#include "nnacl/tensor_c_utils.h"
 
 #define ConvMinBlock 1
 
@@ -35,8 +36,8 @@ typedef struct ConvolutionBaseStruct {
 
   void *packed_weight_;
   void *bias_data_;
-  void *origin_weight_;  // do not free
-  void *origin_bias_;    // do not free
+  void *origin_weight_;  // do not Free
+  void *origin_bias_;    // do not Free
 
   void (*init_global_variable_)(struct ConvolutionBaseStruct *conv_im2col);
   int (*malloc_weight_bias_)(struct ConvolutionBaseStruct *conv_base);
@@ -44,9 +45,9 @@ typedef struct ConvolutionBaseStruct {
   int (*run_impl_)(struct ConvolutionBaseStruct *conv, int task_id);
 
   bool is_sharing_pack_;
-  void *pack_weight_manager_;
-  void (*free_by_sharing_weight_)(void *manager, void *tensor_data);
-  void *(*get_pack_data_by_sharing_weight_)(void *manager, const void *tensor_data, const size_t size, bool *is_packed);
+  void *shaing_manager_;
+  void (*free_sharing_weight_)(void *manager, void *tensor_data);
+  void *(*get_sharing_weight_)(void *manager, const void *tensor_data, const size_t size, bool *is_packed);
 } ConvolutionBaseStruct;
 
 int ConvBaseUpdateParamInfo(ConvComputeParam *compute, ConvParameter *conv_param);

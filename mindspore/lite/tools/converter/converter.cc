@@ -57,7 +57,7 @@
 #include "tools/common/parse_config_utils.h"
 #include "tools/converter/converter_packed_node.h"
 #include "tools/converter/config_parser/cpu_option_param_parser.h"
-#include "ir/func_graph_cloner.h"
+#include "tools/converter/export_model.h"
 
 namespace mindspore {
 std::map<std::string, Format> StrToEnumFormatMap = {{"NHWC", Format::NHWC}, {"NCHW", Format::NCHW}};
@@ -442,6 +442,7 @@ int ConverterImpl::InitConfigParam(const std::shared_ptr<ConverterPara> &param,
 int ConverterImpl::ParseParam(lite::ConfigFileParser *config_parser, const std::shared_ptr<ConverterPara> &param,
                               const std::map<int, std::map<std::string, std::string>> *model_param_infos,
                               const std::map<std::string, std::map<std::string, std::string>> maps) {
+  param->config_infos = maps;
   auto ret = RET_OK;
   if (model_param_infos->empty()) {
     ret =
@@ -1127,7 +1128,8 @@ int ConverterImpl::SaveMindIRModel(FuncGraphPtr graph, const std::shared_ptr<Con
     new_param->fmk_type = converter::kFmkTypeMs;
     new_param->save_type = kMindIR;
 
-    auto mirror_graph = BasicClone(graph, true);
+    std::map<FuncGraphPtr, FuncGraphPtr> cloned_func_graph;
+    auto mirror_graph = lite::CloneFuncGraph(graph, new_param, &cloned_func_graph);
     if (mirror_graph == nullptr) {
       MS_LOG(ERROR) << "Mirror graph is nullptr";
       return RET_ERROR;
@@ -1157,7 +1159,11 @@ int RunConverter(const std::shared_ptr<ConverterPara> &param, void **model_data,
   param->aclModelOptionCfgParam.offline = !not_save;
   int status = RET_OK;
   ConverterImpl converter_impl;
-  status = converter_impl.Convert(param, model_data, data_size, not_save);
+  try {
+    status = converter_impl.Convert(param, model_data, data_size, not_save);
+  } catch (const std::exception &e) {
+    status = RET_ERROR;
+  }
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Convert model failed";
     NotSupportOp::GetInstance()->PrintOps();

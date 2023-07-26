@@ -17,8 +17,8 @@
 #ifndef MINDSPORE_CORE_OPS_LIST_INPLACE_POP_H_
 #define MINDSPORE_CORE_OPS_LIST_INPLACE_POP_H_
 
+#include "mindspore/core/ops/sequence_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -27,7 +27,7 @@ class MIND_API ListInplacePop : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ListInplacePop);
   /// \brief Constructor.
-  ListInplacePop() : BaseOperator(prim::kListInplacePop) {
+  ListInplacePop() : BaseOperator(kListInplacePopOpName) {
     InitIOName({"input_data", "target_index"}, {"output_data"});
   }
   /// \brief Init function.

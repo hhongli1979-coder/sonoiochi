@@ -86,6 +86,9 @@ static const char *const kInnerModelIDKey = "inner_model_id";
 static const char *const kInnerRunnerIDKey = "inner_runner_id";
 static const char *const kInnerNumaIDKey = "inner_numa_id";
 static const char *const kInnerWorkerNumKey = "inner_worker_num";
+
+// common context
+static const char *const kCommonContextSection = "common_context";
 // gpu context
 static const char *const kGPUContextSection = "gpu_context";
 static const char *const kInputShapeKey = "input_shape";
@@ -103,9 +106,15 @@ static const char *const kGeVariableMemoryMaxSize = "ge_variable_memory_max_size
 static const char *const kGeGraphMemoryMaxSize = "ge_graph_memory_max_size";
 static const char *const kGraphCompilerCacheDirKey = "model_cache_dir";
 static const char *const kModifyMixList = "mixprecision_list_path";
+static const char *const kEnableCustomOp = "enable_custom_op";
+static const char *const kPluginCustomOps = "plugin_custom_ops";
+static const char *const kAoeMode = "aoe_mode";
+static const char *const kProvider = "provider";
+static const char *const kAscendProviderGe = "ge";
 // ge options
 static const char *const kGeSessionOptionsSection = "ge_session_options";
 static const char *const kGeGraphOptionsSection = "ge_graph_options";
+static const char *const kGeGlobalOptionsSection = "ge_global_options";
 // distributed infer
 static const char *const kRankTableFilePathKey = "rank_table_file";
 // transformer
@@ -113,6 +122,16 @@ static const char *const kTransformerSection = "transformer_context";
 static const char *const kEncoderInputKey = "encoder_input";
 static const char *const kDecoderInputKey = "decoder_input";
 static const char *const kFfnFp16Key = "ffn_fp16";
+// lite inner group
+static const char *const kLiteInnerGroupSection = "lite_inner_group";
+static const char *const kLiteInnerGroupId = "group_id";
+// aoe section
+static const char *const kAoeGlobalOptionsSection = "aoe_global_options";
+static const char *const kAoeTuningOptionsSection = "aoe_tuning_options";
+// acl options
+static const char *const kAclOptionParam = "acl_option_cfg_param";
+static const char *const kAclInitOptionParam = "acl_init_options";
+static const char *const kAclBuildOptionParam = "acl_build_options";
 }  // namespace lite
 }  // namespace mindspore
 

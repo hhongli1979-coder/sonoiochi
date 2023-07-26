@@ -15,11 +15,12 @@
  */
 
 #include "ops/unstack.h"
-#include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
-#include "abstract/utils.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "abstract/utils.h"
 #include "mindapi/src/helper.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -46,13 +47,12 @@ bool IsDynamicOutputs(const std::vector<int64_t> &x_shape, const PrimitivePtr &p
     return true;
   }
   auto rank = x_shape.size();
-  (void)CheckAndConvertUtils::CheckInteger("x_rank", rank, kGreaterEqual, 1, primitive->name());
+  (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(rank), kGreaterEqual, 1, primitive->name());
   auto axis = GetUnstackAxis(x_shape, primitive);
   return x_shape[axis] == -1;
 }
 
-TypePtr UnstackInferType(const std::vector<AbstractBasePtr> &input_args, const std::string &prim_name,
-                         int64_t output_num) {
+TypePtr UnstackInferType(const std::vector<AbstractBasePtr> &input_args, int64_t output_num) {
   auto type = input_args[kInputIndex0]->BuildType();
   std::vector<TypePtr> type_tuple;
   for (int64_t i = 0; i < output_num; ++i) {
@@ -76,7 +76,7 @@ BaseShapePtr UnstackInferShape(const std::vector<int64_t> &x_shape, size_t axis)
 AbstractBasePtr UnstackInferInner(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kUnstackInputsNum, prim_name);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kUnstackInputsNum, prim_name);
   auto type = input_args[kInputIndex0]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", type, common_valid_types_with_complex_and_bool,
                                                    prim_name);
@@ -86,7 +86,7 @@ AbstractBasePtr UnstackInferInner(const PrimitivePtr &primitive, const std::vect
     auto output_num = x_shape[unstack_axis];
     (void)CheckAndConvertUtils::CheckInteger("output_num", output_num, kGreaterThan, 0, prim_name);
     (void)primitive->AddAttr(kAttrNum, MakeValue(output_num));
-    auto output_type = UnstackInferType(input_args, prim_name, output_num);
+    auto output_type = UnstackInferType(input_args, output_num);
     auto output_shape = UnstackInferShape(x_shape, unstack_axis);
     return abstract::MakeAbstract(output_shape, output_type);
   }
@@ -96,13 +96,15 @@ AbstractBasePtr UnstackInferInner(const PrimitivePtr &primitive, const std::vect
     shape = std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
   } else {  // the axis corresponding dim equals -1
     auto unstack_axis = GetUnstackAxis(x_shape, primitive);
-    shape = UnstackInferShape(x_shape, unstack_axis);
+    auto temp_shape = x_shape;
+    (void)temp_shape.erase(temp_shape.begin() + SizeToLong(unstack_axis));
+    shape = std::make_shared<abstract::Shape>(temp_shape);
   }
-  auto output = std::make_shared<abstract::AbstractTensor>(type, shape);
+  auto dtype = type->cast<TensorTypePtr>()->element();
+  auto output = std::make_shared<abstract::AbstractTensor>(dtype, shape);
   AbstractBasePtrList output_list = {output};
   auto output_abs_tuple = std::make_shared<abstract::AbstractTuple>(output_list);
-  output_abs_tuple->set_dynamic_len(true);
-  output_abs_tuple->set_dynamic_len_element_abs(output);
+  output_abs_tuple->CheckAndConvertToDynamicLenSequence();
   return output_abs_tuple;
 }
 }  // namespace

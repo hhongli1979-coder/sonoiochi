@@ -243,10 +243,10 @@ build_akg() {
     if [[ "X$USE_LLVM" == "Xon" ]]; then
         graph_kernel_cfg="-DAKG_USE_LLVM=ON ${graph_kernel_cfg}"
         AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DUSE_LLVM=ON"
-        if [[ ("X${MSLITE_GPU_BACKEND}" == "Xtensorrt") && $1 == "x86_64" ]]; then
-            AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DUSE_CUDA=ON"
-            graph_kernel_cfg="-DAKG_USE_CUDA=ON ${graph_kernel_cfg}"
-        fi
+    fi
+    if [[ ("X${MSLITE_GPU_BACKEND}" == "Xtensorrt") && $1 == "x86_64" ]]; then
+        AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DUSE_CUDA=ON"
+        graph_kernel_cfg="-DAKG_USE_CUDA=ON ${graph_kernel_cfg}"
     fi
     if [[ ("X${MSLITE_ENABLE_ACL}" == "Xon") ]]; then
         AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DENABLE_D=ON"
@@ -390,7 +390,7 @@ build_lite() {
       CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
     fi
 
-    BRANCH_NAME=nnie_3516_master_dev
+    BRANCH_NAME=nnie_3516_master_dev2
     if [[ ("${MSLITE_REGISTRY_DEVICE}" == "Hi3516D" || "${TOOLCHAIN_NAME}" == "himix200") && "${local_lite_platform}" == "arm32" ]]; then
       TOOLCHAIN_NAME="himix200"
       MSLITE_REGISTRY_DEVICE=Hi3516D
@@ -447,6 +447,10 @@ build_lite() {
       else
         # CPU : Android-aarch32
         checkndk
+        if [ -n "${MS_CCACHE_PATH}" ]; then
+          echo "use ${MS_CCACHE_PATH} to speed up compilation."
+          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DANDROID_CCACHE=${MS_CCACHE_PATH}"
+        fi
         export PATH=${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin:${ANDROID_NDK}/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64/bin:${PATH}
         CMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=full"
@@ -496,6 +500,10 @@ build_lite() {
         else
           # CPU/GPU : Android-aarch64
           checkndk
+          if [ -n "${MS_CCACHE_PATH}" ]; then
+            echo "use ${MS_CCACHE_PATH} to speed up compilation."
+            LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DANDROID_CCACHE=${MS_CCACHE_PATH}"
+          fi
           export PATH=${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin:${ANDROID_NDK}/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64/bin:${PATH}
           CMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake
           LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DANDROID_NATIVE_API_LEVEL=19 -DANDROID_NDK=${ANDROID_NDK} -DANDROID_ABI=arm64-v8a -DANDROID_TOOLCHAIN_NAME=aarch64-linux-android-clang -DANDROID_STL=${MSLITE_ANDROID_STL}"
@@ -573,8 +581,14 @@ build_lite() {
         fi
       fi
       make package
+      local package_wheel=${MSLITE_ENABLE_PACKAGE_WHEEL}
+      if [[ ("${MSLITE_ENABLE_CLOUD_FUSION_INFERENCE}" == "on") || ("${MSLITE_ENABLE_CLOUD_INFERENCE}" == "on") || ("${MSLITE_ENABLE_SERVER_INFERENCE}" == "on") ]] && [[ ${MSLITE_ENABLE_PACKAGE_WHEEL} == "" ]]; then
+        package_wheel=on
+      fi
       if [[ "${local_lite_platform}" == "x86_64" && "X$CMAKE_TOOLCHAIN_FILE" == "X" ]]; then
-        build_python_wheel_package "x86_64"
+        if [[ "${package_wheel}" == "on" ]]; then
+          build_python_wheel_package "x86_64"
+        fi
         if [ "${JAVA_HOME}" ]; then
           echo -e "\e[31mJAVA_HOME=$JAVA_HOME  \e[0m"
           build_lite_jni_and_jar "${CMAKE_ARGS}" "x86_64"
@@ -583,7 +597,9 @@ build_lite() {
             echo -e "\e[31mIf you want to compile the JAR package, please set $JAVA_HOME. For example: export JAVA_HOME=/usr/lib/jvm/java-1.8.0-openjdk-amd64 \e[0m"
         fi
       elif [[ "${local_lite_platform}" == "arm64" ]] && [[ "${machine}" == "aarch64" ]]; then
-        build_python_wheel_package "aarch64"
+        if [[ "${package_wheel}" == "on" ]]; then
+          build_python_wheel_package "aarch64"
+        fi
         if [ "${JAVA_HOME}" ]; then
           echo -e "\e[31mJAVA_HOME=$JAVA_HOME  \e[0m"
           build_lite_jni_and_jar "${CMAKE_ARGS}" "aarch64"
@@ -606,8 +622,16 @@ build_lite() {
           cp ${BASEPATH}/mindspore/lite/build/schema/model_generated.h ${schema_path}
           cp ${BASEPATH}/mindspore/lite/build/schema/ops_generated.h ${schema_path}
           cp ${BASEPATH}/mindspore/lite/build/schema/ops_types_generated.h ${schema_path}
-          local protobuf_arm_lib=${BASEPATH}/mindspore/lite/build/_deps/protobuf_arm-src/_build/libprotobuf-lite.a
-          if [ -e "$protobuf_arm_lib" ]; then
+          if [[ "${MSLITE_ENABLE_COREML}" == "ON" || "${MSLITE_ENABLE_COREML}" == "on" ]]; then
+            local protobuf_arm_lib=${BASEPATH}/mindspore/lite/build/_deps/protobuf_arm-src/_build/libprotobuf-lite.a
+            if [ ! -e "$protobuf_arm_lib" ]; then
+              local protobuf_arm_libpath=$(grep protobuf_arm_LIBPATH ${BASEPATH}/mindspore/lite/build/CMakeCache.txt | cut -d'=' -f2)
+              protobuf_arm_lib="${protobuf_arm_libpath}/libprotobuf-lite.a"
+            fi
+            if [ ! -e "$protobuf_arm_lib" ]; then
+              echo "failed to find libprotobuf-lite.a to build ios package"
+              exit 1
+            fi
             mkdir -p ${BASEPATH}/output/mindspore-lite.framework/third_party/protobuf
             cp $protobuf_arm_lib ${BASEPATH}/output/mindspore-lite.framework/third_party/protobuf/
           fi
@@ -692,6 +716,10 @@ build_lite_arm64_and_jni() {
     # build jni so
     [ -n "${BASEPATH}" ] && rm -rf java/jni && mkdir -pv java/jni
     cd java/jni
+    if [ -n "${MS_CCACHE_PATH}" ]; then
+      echo "use ${MS_CCACHE_PATH} to speed up compilation."
+      ARM64_CMAKE_ARGS="$ARM64_CMAKE_ARGS -DANDROID_CCACHE=${MS_CCACHE_PATH}"
+    fi
     cmake ${ARM64_CMAKE_ARGS} -DSUPPORT_TRAIN=${is_train} -DPLATFORM_ARM64=on  \
           -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"      \
           -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="arm64-v8a" -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang"  \
@@ -750,6 +778,10 @@ build_lite_arm32_and_jni() {
     # build jni so
     [ -n "${BASEPATH}" ] && rm -rf java/jni && mkdir -pv java/jni
     cd java/jni
+    if [ -n "${MS_CCACHE_PATH}" ]; then
+      echo "use ${MS_CCACHE_PATH} to speed up compilation."
+      ARM32_CMAKE_ARGS="$ARM32_CMAKE_ARGS -DANDROID_CCACHE=${MS_CCACHE_PATH}"
+    fi
     cmake ${ARM32_CMAKE_ARGS} -DSUPPORT_TRAIN=${is_train} -DPLATFORM_ARM32=on \
           -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK}/build/cmake/android.toolchain.cmake" -DANDROID_NATIVE_API_LEVEL="19"      \
           -DANDROID_NDK="${ANDROID_NDK}" -DANDROID_ABI="armeabi-v7a" -DANDROID_TOOLCHAIN_NAME="aarch64-linux-android-clang"  \
@@ -799,20 +831,24 @@ build_aar() {
     local minddata_so=${LITE_JAVA_PATH}/java/app/libs/arm64-v8a/libminddata-lite.so
     if [ -e "${minddata_so}" ]; then
       cp ${LITE_JAVA_PATH}/java/app/build/outputs/aar/mindspore-lite.aar ${BASEPATH}/output/mindspore-lite-full-${VERSION_STR}.aar
-      sha256sum ${BASEPATH}/output/mindspore-lite-full-${VERSION_STR}.aar > ${BASEPATH}/output/mindspore-lite-full-${VERSION_STR}.aar.sha256
+      cd ${BASEPATH}/output
+      sha256sum mindspore-lite-full-${VERSION_STR}.aar > mindspore-lite-full-${VERSION_STR}.aar.sha256
     else
       cp ${LITE_JAVA_PATH}/java/app/build/outputs/aar/mindspore-lite.aar ${BASEPATH}/output/mindspore-lite-${VERSION_STR}.aar
-      sha256sum ${BASEPATH}/output/mindspore-lite-${VERSION_STR}.aar > ${BASEPATH}/output/mindspore-lite-${VERSION_STR}.aar.sha256
+      cd ${BASEPATH}/output
+      sha256sum mindspore-lite-${VERSION_STR}.aar > mindspore-lite-${VERSION_STR}.aar.sha256
     fi
 }
 
 update_submodule()
 {
-  git submodule update --init graphengine
-  cd "${BASEPATH}/graphengine"
-  git submodule update --init 910/metadef
+  if [[ "${MSLITE_ENABLE_ACL}" == "on" ]] || [[ "${AOS_SDK}" ]]; then
+    git submodule update --init graphengine
+    cd "${BASEPATH}/graphengine"
+    git submodule update --init 910/metadef
+  fi
   cd "${BASEPATH}"
-  if [[ ("X$ENABLE_AKG" == "Xon" && ("${MSLITE_ENABLE_CLOUD_FUSION_INFERENCE}" == "on") || ("${MSLITE_ENABLE_CLOUD_INFERENCE}" == "on")) ]]; then
+  if [[ ("X$ENABLE_AKG" == "Xon" && (("${MSLITE_ENABLE_CLOUD_FUSION_INFERENCE}" == "on") || ("${MSLITE_ENABLE_CLOUD_INFERENCE}" == "on"))) ]]; then
     if [[ ("${MSLITE_ENABLE_ACL}" == "on") ]]; then
       git submodule update --init akg
     else
@@ -922,9 +958,8 @@ fi
 
 INSTALL_PREFIX=${BASEPATH}/output/tmp
 LITE_JAVA_PATH=${BASEPATH}/mindspore/lite/java
-if [[ "${MSLITE_ENABLE_ACL}" == "on" ]] || [[ "${AOS_SDK}" ]]; then
-    update_submodule
-fi
+
+update_submodule
 
 CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_VERBOSE=${ENABLE_VERBOSE}"
 if [[ "${DEBUG_MODE}" == "on" ]]; then

@@ -482,7 +482,7 @@ class SymbolTree(Observer, Observable):
             return []
         if real_node.get_node_type() == NodeType.Output:
             return []
-        return self._topo_mgr.get_node_users(real_node)
+        return TopoManager.get_node_users(real_node)
 
     def before(self, node_or_name: Union[Node, str]) -> Position:
         """
@@ -565,9 +565,12 @@ class SymbolTree(Observer, Observable):
             An instance of node which has been inserted into SymbolTree.
 
         Raises:
+            ValueError: Node in the SymbolTree is inserted into SymbolTree again.
             RuntimeError: If 'position' is not in current SymbolTree.
             RuntimeError: If corresponding ast node is not an ast.Assign when 'insert_to_ast' is True.
         """
+        if node in self.nodes():
+            raise ValueError(f"Node in the SymbolTree cannot be inserted into SymbolTree again: {node.get_name()}")
         if position is not None and hasattr(position.node, "container"):
             cellcontainer = getattr(position.node, "container")
             index = cellcontainer.node_list.index(position.node)
@@ -862,6 +865,7 @@ class SymbolTree(Observer, Observable):
         self._topo_mgr.on_update_arg_by_node(real_dst_node, arg_idx, real_src_node, out_idx)
 
     def unique_name(self, name: str):
+        """Get a unique name in the symboltree"""
         return self._target_namer.get_name(name)
 
     def set_node_target(self, node: Union[Node, str], index: int, target: Union[ScopedValue, str]):
@@ -892,15 +896,7 @@ class SymbolTree(Observer, Observable):
         self._topo_mgr.on_update_target(node, index, old_target, target)
 
     def print_node_tabulate(self):
-        try:
-            from tabulate import tabulate
-        except ImportError:
-            print("`print_tabular` relies on the library `tabulate`, "
-                  "which could not be found on this machine. Run `pip "
-                  "install tabulate` to install the library.")
-        node_specs = [[n.get_node_type(), n.get_name(), n.get_targets(), n.get_args(), n.get_kwargs()]
-                      for n in self.nodes()]
-        print(tabulate(node_specs, headers=['node type', 'name', 'target', 'args', 'kwargs']))
+        print(self._topo_mgr.dump())
 
     def dump(self):
         """Dump graph."""
@@ -1270,6 +1266,8 @@ class SymbolTree(Observer, Observable):
                 i += 1
         if not tmp_module:
             logger.error(f"load module {tmp_module_name} failed.")
+        # Save new module to sys.modules to support inspect.getsource().
+        sys.modules[tmp_module_name] = tmp_module
         network_cls = getattr(tmp_module, self._opt_cls_name)
         if network_cls is None:
             raise RuntimeError("Can not find network class:", self._opt_cls_name)

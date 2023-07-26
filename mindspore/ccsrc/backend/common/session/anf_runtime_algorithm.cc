@@ -20,8 +20,13 @@
 #include <map>
 #include <set>
 #include <functional>
+#include "ops/ascend_op_name.h"
+#include "ops/math_op_name.h"
+#include "ops/lite_op_name.h"
+#include "ops/structure_ops.h"
+#include "ops/sequence_ops.h"
+#include "ops/framework_ops.h"
 #include "ir/anf.h"
-#include "mindspore/core/ops/core_ops.h"
 #include "utils/shape_utils.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/parallel_context.h"
@@ -33,7 +38,7 @@
 #include "kernel/kernel.h"
 #include "kernel/kernel_build_info.h"
 #include "runtime/device/ms_device_shape_transfer.h"
-#include "pipeline/jit/static_analysis/static_analysis.h"
+#include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
@@ -51,6 +56,7 @@ constexpr char kDisableKernelBackoff[] = "MS_DISABLE_KERNEL_BACKOFF";
 namespace {
 constexpr size_t kReturnDataIndex = 1;
 constexpr size_t kSwitchTrueBranchIndex = 2;
+constexpr auto kPatternUnknown = "";
 
 std::string PrintKernelFormatAndType(const std::string &fmt, const TypeId &type, const std::vector<int64_t> &shape) {
   std::ostringstream buffer;
@@ -564,6 +570,30 @@ KernelObjectType AnfRuntimeAlgorithm::GetOutputKernelObjectType(const AnfNodePtr
   return output_kernel_obj_types[output_idx];
 }
 
+std::vector<KernelObjectType> AnfRuntimeAlgorithm::GetOutputElementsKernelObjectTypes(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto build_info = kernel_info->select_kernel_build_info();
+  if (build_info == nullptr) {
+    MS_LOG(EXCEPTION) << "Empty build info for node:" << node->fullname_with_scope()
+                      << ", debug name:" << node->DebugString();
+  }
+  return build_info->GetAllOutputElementsKernelObjectTypes();
+}
+
+bool AnfRuntimeAlgorithm::GetValid(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto build_info = kernel_info->select_kernel_build_info();
+  if (build_info == nullptr) {
+    MS_LOG(EXCEPTION) << "Empty build info for node:" << node->fullname_with_scope()
+                      << ", debug name:" << node->DebugString();
+  }
+  return build_info->valid();
+}
+
 bool AnfRuntimeAlgorithm::IsRealSquenceOutput(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   std::vector<KernelObjectType> objects = GetOutputKernelObjectTypes(node);
@@ -687,6 +717,28 @@ std::string AnfRuntimeAlgorithm::GetOutputReshapeType(const AnfNodePtr &node, si
     return "";
   }
   return build_info->GetOutputReshapeType(output_idx);
+}
+
+std::vector<std::string> AnfRuntimeAlgorithm::GetAllInputReshapeType(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto build_info = kernel_info->select_kernel_build_info();
+  if (build_info == nullptr || build_info->IsInputDefaultPadding()) {
+    return {};
+  }
+  return build_info->GetAllInputReshapeType();
+}
+
+std::vector<std::string> AnfRuntimeAlgorithm::GetAllOutputReshapeType(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto build_info = kernel_info->select_kernel_build_info();
+  if (build_info == nullptr || build_info->IsOutputDefaultPadding()) {
+    return {};
+  }
+  return build_info->GetAllOutputReshapeType();
 }
 
 TypeId AnfRuntimeAlgorithm::GetOutputDeviceDataType(const AnfNodePtr &node, size_t output_idx) {
@@ -930,6 +982,27 @@ void AnfRuntimeAlgorithm::SetCoreType(const AnfNodePtr &node, const std::string 
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), node.get());
 }
 
+std::string AnfRuntimeAlgorithm::GetCoreType(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!AnfUtils::IsRealKernel(node)) {
+    return "";
+  }
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto build_info = kernel_info->select_kernel_build_info();
+  MS_EXCEPTION_IF_NULL(build_info);
+  return build_info->core_type();
+}
+
+kernel::OpType AnfRuntimeAlgorithm::GetOpType(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto build_info = kernel_info->select_kernel_build_info();
+  MS_EXCEPTION_IF_NULL(build_info);
+  return build_info->op_type();
+}
+
 void AnfRuntimeAlgorithm::SetOutputDataDesc(const AnfNodePtr &node, const std::vector<nlohmann::json> &desc) {
   MS_EXCEPTION_IF_NULL(node);
   auto builder =
@@ -967,7 +1040,7 @@ std::string AnfRuntimeAlgorithm::GetFusionType(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto build_info = kernel_info->select_kernel_build_info();
   if (build_info == nullptr) {
-    return kernel::kPatternUnknown;
+    return kPatternUnknown;
   }
   return build_info->fusion_type();
 }
@@ -1515,6 +1588,11 @@ void AnfRuntimeAlgorithm::CacheAddrForAtomicClean(const AnfNodePtr &node, kernel
 
 void AnfRuntimeAlgorithm::UpdateGraphValidRefPair(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
+
+  if (graph->memory_managed_by_ge()) {
+    return;
+  }
+
   const auto &origin_ref_map = graph->GetRefMap();
   std::map<AnfWithOutIndex, AnfWithOutIndex> new_ref_map;
   for (const auto &node : graph->execution_order()) {
@@ -2185,5 +2263,28 @@ void AnfRuntimeAlgorithm::UpdateValueNodeShape(const AnfNodePtr &node) {
   MS_LOG(INFO) << "Set abstract for node:" << node->DebugString() << "from:" << node->abstract()->ToString()
                << " to:" << abstract_tuple->ToString();
   node->set_abstract(abstract_tuple);
+}
+
+bool AnfRuntimeAlgorithm::HasSelectKernelBuildInfo(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  if (kernel_info == nullptr) {
+    return false;
+  }
+  auto build_info = kernel_info->select_kernel_build_info();
+  if (build_info == nullptr) {
+    return false;
+  }
+  return true;
+}
+
+bool AnfRuntimeAlgorithm::NeedEraseCache(const PrimitivePtr &prim) {
+  MS_EXCEPTION_IF_NULL(prim);
+  if (!prim->HasAttr(kRandomCache)) {
+    return false;
+  }
+  auto random_cache_value = prim->GetAttr(kRandomCache);
+  MS_EXCEPTION_IF_NULL(random_cache_value);
+  return !GetValue<bool>(random_cache_value);
 }
 }  // namespace mindspore::session

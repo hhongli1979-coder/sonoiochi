@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
+#include "ops/parallel_concat.h"
 #include <map>
 #include <string>
-#include "ops/parallel_concat.h"
-#include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -38,8 +39,6 @@ abstract::ShapePtr ParallelConcatInferShape(const PrimitivePtr &primitive,
   }
   (void)CheckAndConvertUtils::CheckInteger("concat element num", SizeToLong(elements.size()), kGreaterEqual, 1,
                                            prim_name);
-  (void)primitive->AddAttr("N", MakeValue(SizeToLong(elements.size())));
-  (void)primitive->AddAttr("inputNums", MakeValue(SizeToLong(elements.size())));
 
   for (size_t i = 0; i < elements.size(); ++i) {
     auto shape_map_i = CheckAndConvertUtils::ConvertShapePtrToShapeMap(elements[i]->BuildShape());

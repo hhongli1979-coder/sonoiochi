@@ -20,6 +20,13 @@
 #include <utility>
 #include <queue>
 
+#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/nn_optimizer_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "utils/hash_map.h"
 #include "ir/func_graph.h"
 #include "frontend/operator/ops.h"
@@ -139,8 +146,10 @@ void RunSwitchNodeReplace(const FuncGraphManagerPtr &manager, std::vector<std::p
     if (IsPrimitiveCNode(item.second, prim::kPrimReturn)) {
       func_graph->set_output(item.second->cast<CNodePtr>()->input(1));
     } else if (!manager->Replace(item.first, item.second)) {
+      constexpr auto kDebugStrDepth = 2;
       MS_LOG(INTERNAL_EXCEPTION) << "TransformGraphDependNode replace node failed original:"
-                                 << item.first->DebugString(2) << " to new: " << item.second->DebugString(2);
+                                 << item.first->DebugString(kDebugStrDepth)
+                                 << " to new: " << item.second->DebugString(kDebugStrDepth);
     }
   }
 }

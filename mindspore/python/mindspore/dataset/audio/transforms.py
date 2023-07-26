@@ -90,11 +90,16 @@ class AllpassBiquad(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
-        >>> transforms = [audio.AllpassBiquad(44100, 200.0)]
+        >>> transforms = [ds.audio.AllpassBiquad(44100, 200.0)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_allpass_biquad
@@ -146,12 +151,18 @@ class AmplitudeToDB(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>> from mindspore.dataset.audio import ScaleType
         >>>
         >>> waveform = np.random.random([1, 400 // 2 + 1, 30])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.AmplitudeToDB(stype=ScaleType.POWER)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_amplitude_to_db
@@ -182,11 +193,17 @@ class Angle(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[1.43, 5.434], [23.54, 89.38]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Angle()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     def parse(self):
@@ -229,11 +246,17 @@ class BandBiquad(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.BandBiquad(44100, 200.0)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_band_biquad
@@ -290,11 +313,17 @@ class BandpassBiquad(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.BandpassBiquad(44100, 200.0)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_bandpass_biquad
@@ -346,11 +375,17 @@ class BandrejectBiquad(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03],[9.246826171875e-03, 1.0894775390625e-02]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.BandrejectBiquad(44100, 200.0)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_bandreject_biquad
@@ -400,11 +435,17 @@ class BassBiquad(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.BassBiquad(44100, 100.0)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_bass_biquad
@@ -446,10 +487,15 @@ class Biquad(TensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> biquad_op = audio.Biquad(0.01, 0.02, 0.13, 1, 0.12, 0.3)
         >>> waveform_filtered = biquad_op(waveform)
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_biquad
@@ -487,11 +533,17 @@ class ComplexNorm(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.random([2, 4, 2])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.ComplexNorm()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_complex_norm
@@ -547,12 +599,18 @@ class ComputeDeltas(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>> from mindspore.dataset.audio import BorderType
         >>>
         >>> waveform = np.random.random([1, 400 // 2 + 1, 30])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.ComputeDeltas(win_length=7, pad_mode=BorderType.EDGE)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_compute_deltas
@@ -591,11 +649,17 @@ class Contrast(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Contrast()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_contrast
@@ -624,11 +688,17 @@ class DBToAmplitude(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.DBToAmplitude(0.5, 0.5)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_db_to_amplitude
@@ -661,11 +731,17 @@ class DCShift(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([0.60, 0.97, -1.04, -1.26, 0.97, 0.91, 0.48, 0.93])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.DCShift(0.5, 0.02)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_dc_shift
@@ -697,11 +773,17 @@ class DeemphBiquad(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.DeemphBiquad(44100)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_deemph_biquad
@@ -746,12 +828,18 @@ class DetectPitchFrequency(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[0.716064e-03, 5.347656e-03, 6.246826e-03, 2.089477e-02, 7.138305e-02],
         ...                      [4.156616e-02, 1.394653e-02, 3.550292e-02, 0.614379e-02, 3.840209e-02]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.DetectPitchFrequency(30, 0.1, 3, 5, 25)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_detect_pitch_frequency
@@ -797,11 +885,17 @@ class Dither(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[1, 2, 3], [4, 5, 6]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Dither()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_dither
@@ -839,11 +933,17 @@ class EqualizerBiquad(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.EqualizerBiquad(44100, 1500, 5.5, 0.7)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_equalizer_biquad
@@ -894,12 +994,18 @@ class Fade(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>> from mindspore.dataset.audio import FadeShape
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03, 9.246826171875e-03, 1.0894775390625e-02]])
         >>> dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Fade(fade_in_len=3, fade_out_len=2, fade_shape=FadeShape.LINEAR)]
         >>> dataset = dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_fade
@@ -936,6 +1042,8 @@ class Filtfilt(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> a_coeffs = [0.1, 0.2, 0.3]
@@ -943,6 +1051,10 @@ class Filtfilt(AudioTensorOperation):
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Filtfilt(a_coeffs, b_coeffs)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_lfilter
@@ -1006,11 +1118,17 @@ class Flanger(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Flanger(44100)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_flanger
@@ -1066,11 +1184,17 @@ class FrequencyMasking(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.random([1, 3, 2])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.FrequencyMasking(freq_mask_param=1)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
 
     .. image:: frequency_masking_original.png
 
@@ -1105,11 +1229,17 @@ class Gain(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Gain(1.2)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_gain
@@ -1169,11 +1299,17 @@ class GriffinLim(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.random([201, 6])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.GriffinLim(n_fft=400)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_griffin_lim
@@ -1220,11 +1356,17 @@ class HighpassBiquad(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.HighpassBiquad(44100, 1500, 0.7)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_highpass_biquad
@@ -1284,11 +1426,17 @@ class InverseMelScale(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.randn(2, 2, 3, 2)
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.InverseMelScale(20, 3, 16000, 0, 8000, 10)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_inverse_mel_scale
@@ -1362,12 +1510,18 @@ class InverseSpectrogram(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[[0.8236, 0.2049, 0.3335], [0.5933, 0.9911, 0.2482],
         ...                      [0.3007, 0.9054, 0.7598], [0.5394, 0.2842, 0.5634], [0.6363, 0.2226, 0.2288]]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.InverseSpectrogram(1, 400, 400, 200)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_inverse_spectrogram
@@ -1451,6 +1605,10 @@ class LFCC(AudioTensorOperation):
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.LFCC()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_lfcc
@@ -1512,6 +1670,8 @@ class LFilter(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[2.716064453125e-03, 6.34765625e-03], [9.246826171875e-03, 1.0894775390625e-02]])
         >>> a_coeffs = [0.1, 0.2, 0.3]
@@ -1519,6 +1679,10 @@ class LFilter(AudioTensorOperation):
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.LFilter(a_coeffs, b_coeffs)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_lfilter
@@ -1566,12 +1730,18 @@ class LowpassBiquad(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[0.8236, 0.2049, 0.3335], [0.5933, 0.9911, 0.2482],
         ...                      [0.3007, 0.9054, 0.7598], [0.5394, 0.2842, 0.5634], [0.6363, 0.2226, 0.2288]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.LowpassBiquad(4000, 1500, 0.7)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_lowpass_biquad
@@ -1600,11 +1770,17 @@ class Magphase(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.random([2, 4, 2])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Magphase()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_magphase
@@ -1636,11 +1812,17 @@ class MaskAlongAxis(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.random([1, 20, 20])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.MaskAlongAxis(0, 10, 0.5, 1)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_mask_along_axis
@@ -1681,11 +1863,17 @@ class MaskAlongAxisIID(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform= np.random.random([1, 20, 20])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.MaskAlongAxisIID(5, 0.5, 2)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_mask_along_axis_iid
@@ -1741,12 +1929,18 @@ class MelScale(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[0.8236, 0.2049, 0.3335], [0.5933, 0.9911, 0.2482],
         ...                      [0.3007, 0.9054, 0.7598], [0.5394, 0.2842, 0.5634], [0.6363, 0.2226, 0.2288]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.MelScale(4000, 1500, 0.7)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_mel_scale
@@ -1832,6 +2026,8 @@ class MelSpectrogram(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> from mindspore.dataset.audio import WindowType, BorderType, NormType, MelType
         >>>
@@ -1842,6 +2038,10 @@ class MelSpectrogram(AudioTensorOperation):
         ...                                    normalized=False, center=True, pad_mode=BorderType.REFLECT, \
         ...                                    onesided=True, norm=NormType.SLANEY,  mel_scale=MelType.HTK)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_mel_spectrogram
@@ -1917,12 +2117,18 @@ class MFCC(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[0.8236, 0.2049, 0.3335], [0.5933, 0.9911, 0.2482],
         ...                      [0.3007, 0.9054, 0.7598], [0.5394, 0.2842, 0.5634], [0.6363, 0.2226, 0.2288]])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.MFCC(4000, 1500, 2)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_mfcc
@@ -1980,11 +2186,17 @@ class MuLawDecoding(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.random([1, 3, 4])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.MuLawDecoding()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_mu_law_coding
@@ -2012,11 +2224,17 @@ class MuLawEncoding(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.random([1, 3, 4])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.MuLawEncoding()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_mu_law_coding
@@ -2052,11 +2270,17 @@ class Overdrive(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float32)
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Overdrive()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_overdrive
@@ -2108,11 +2332,17 @@ class Phaser(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float32)
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Phaser(44100)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_phaser
@@ -2151,12 +2381,18 @@ class PhaseVocoder(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.random([2, 44, 10, 2])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> phase_advance = np.random.random([44, 1])
         >>> transforms = [audio.PhaseVocoder(rate=2, phase_advance=phase_advance)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_phase_vocoder
@@ -2212,6 +2448,10 @@ class PitchShift(AudioTensorOperation):
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.PitchShift(sample_rate=16000,n_steps=4)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_pitch_shift
@@ -2270,6 +2510,8 @@ class Resample(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>> from mindspore.dataset.audio import ResampleMethod
         >>>
         >>> waveform = np.random.random([1, 30])
@@ -2278,6 +2520,10 @@ class Resample(AudioTensorOperation):
         ...                              resample_method=ResampleMethod.SINC_INTERPOLATION,
         ...                              lowpass_filter_width=6, rolloff=0.99, beta=None)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_resample
@@ -2316,11 +2562,17 @@ class RiaaBiquad(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float64)
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.RiaaBiquad(44100)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_riaa_biquad
@@ -2357,11 +2609,17 @@ class SlidingWindowCmn(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[[1, 2, 3], [4, 5, 6]]], dtype=np.float64)
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.SlidingWindowCmn()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_sliding_window_cmn
@@ -2417,11 +2675,17 @@ class SpectralCentroid(TensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.random([5, 10, 20])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.SpectralCentroid(44100)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_spectral_centroid
@@ -2484,11 +2748,17 @@ class Spectrogram(TensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.random([5, 10, 20])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Spectrogram()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_spectrogram
@@ -2545,11 +2815,17 @@ class TimeMasking(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.random([4, 3, 2])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.TimeMasking(time_mask_param=1)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
 
     .. image:: time_masking_original.png
 
@@ -2597,11 +2873,17 @@ class TimeStretch(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.random([44, 10, 2])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.TimeStretch()]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
 
     .. image:: time_stretch_rate1.5.png
 
@@ -2651,11 +2933,17 @@ class TrebleBiquad(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.array([[1, 2, 3], [4, 5, 6]], dtype=np.float64)
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.TrebleBiquad(44100, 200.0)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_treble_biquad
@@ -2751,11 +3039,17 @@ class Vad(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>>
         >>> waveform = np.random.random([2, 1000])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Vad(sample_rate=600)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_vad
@@ -2819,12 +3113,18 @@ class Vol(AudioTensorOperation):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> import mindspore.dataset.audio as audio
         >>> from mindspore.dataset.audio import GainType
         >>>
         >>> waveform = np.random.random([20, 30])
         >>> numpy_slices_dataset = ds.NumpySlicesDataset(data=waveform, column_names=["audio"])
         >>> transforms = [audio.Vol(gain=10, gain_type=GainType.DB)]
         >>> numpy_slices_dataset = numpy_slices_dataset.map(operations=transforms, input_columns=["audio"])
+
+    Tutorial Examples:
+        - `Illustration of audio transforms
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/audio_gallery.html>`_
     """
 
     @check_vol

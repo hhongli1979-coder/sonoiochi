@@ -105,6 +105,23 @@ bool VectorReplace(std::vector<T> *vec, T srcElement, T dstElement) {
 }
 
 template <typename T>
+std::string ShapeVectorToStr(const std::vector<T> &shape) {
+  std::ostringstream oss;
+  bool first_dim = true;
+  oss << "[";
+  for (auto &x : shape) {
+    if (!first_dim) {
+      oss << ", ";
+    } else {
+      first_dim = false;
+    }
+    oss << x;
+  }
+  oss << "]";
+  return oss.str();
+}
+
+template <typename T>
 bool CommonCheckTensorType(const std::vector<T *> &tensors, size_t index, TypeId input_type) {
   if (tensors.at(index) == nullptr) {
     MS_LOG(ERROR) << "Tensors index: " << index << " is a nullptr";
@@ -183,6 +200,7 @@ inline bool StartsWithPrefix(const std::string &source, const std::string &prefi
 std::vector<std::string> StrSplit(const std::string &str, const std::string &pattern);
 
 bool ConvertStrToInt(const std::string &str, int *value);
+bool ConvertStrToInt(const std::string &str, int64_t *value);
 
 bool ParseShapeStr(const std::string &shape_str, std::vector<int64_t> *shape_ptr);
 

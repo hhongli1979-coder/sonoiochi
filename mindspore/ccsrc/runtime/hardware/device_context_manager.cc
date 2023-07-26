@@ -483,6 +483,13 @@ void DeviceContextManager::BindDeviceCtx() const {
   }
 }
 
+namespace {
+bool IsNotAscend(const std::string &device_name) {
+  static const std::set<std::string> dev = {kCPUDevice, kGPUDevice};
+  return dev.find(device_name) != dev.end();
+}
+}  // namespace
+
 DeviceContext *DeviceContextManager::GetOrCreateDeviceContext(const DeviceContextKey &device_context_key,
                                                               string jit_level /* ="" */) {
   std::string device_context_key_str = device_context_key.ToString();
@@ -490,8 +497,7 @@ DeviceContext *DeviceContextManager::GetOrCreateDeviceContext(const DeviceContex
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice &&
-      ms_context->backend_policy() == "ge" && (jit_level == kAttrJitLevelO3 || jit_level == "")) {
+  if (!IsNotAscend(name) && ms_context->backend_policy() == "ge" && (jit_level == kAttrJitLevelO3 || jit_level == "")) {
     name = "GE";
     device_context_key_str = "GE_0";
   }
@@ -500,9 +506,6 @@ DeviceContext *DeviceContextManager::GetOrCreateDeviceContext(const DeviceContex
     return device_context_iter->second.get();
   }
 
-  if (ms_context->IsDefaultDeviceTarget()) {
-    MS_LOG(INFO) << "No context.device_target set, use " << name << " as default.";
-  }
   std::shared_ptr<DeviceContext> device_context;
   auto creator_iter = device_context_creators_.find(name);
   if (creator_iter != device_context_creators_.end()) {

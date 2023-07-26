@@ -16,14 +16,13 @@
 
 #include "ops/fractional_avg_pool.h"
 
-#include <set>
 #include <cmath>
+#include <set>
 
-#include "utils/check_convert_utils.h"
-#include "abstract/ops/primitive_infer_map.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "abstract/utils.h"
 #include "base/base.h"
 #include "ir/anf.h"
@@ -33,13 +32,14 @@
 #include "ir/value.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/conv_pool_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -90,10 +90,10 @@ abstract::TupleShapePtr FractionalAvgPoolInferShape(const PrimitivePtr &primitiv
 
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(x_shape.size()), kEqual, x_rank, op_name);
   std::vector<int64_t> out_shape(x_rank);
-  for (int i = 0; i < x_rank; ++i) {
-    out_shape[IntToSize(i)] = x_shape[i] == abstract::Shape::kShapeDimAny
-                                ? abstract::Shape::kShapeDimAny
-                                : static_cast<int64_t>(std::floor(x_shape[IntToSize(i)] / pooling_ratio[IntToSize(i)]));
+  for (size_t i = 0; i < x_shape.size(); ++i) {
+    out_shape[i] = x_shape[i] == abstract::Shape::kShapeDimAny
+                     ? abstract::Shape::kShapeDimAny
+                     : static_cast<int64_t>(std::floor(x_shape[i] / pooling_ratio[i]));
   }
   int64_t row = out_shape[kInputIndex1] != abstract::Shape::kShapeDimAny ? out_shape[kInputIndex1] + 1
                                                                          : abstract::Shape::kShapeDimAny;

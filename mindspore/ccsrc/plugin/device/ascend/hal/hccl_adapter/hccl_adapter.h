@@ -99,7 +99,7 @@ class HcclAdapter {
 
   bool IsSameServer(const std::vector<uint32_t> &rank_ids) const;
 
-  string GetHcomGroup(const string &original_group, const std::vector<uint32_t> &rank_ids) const;
+  string GetHcomGroup(const CNodePtr &cnode) const;
 
  private:
   HcclAdapter() = default;
@@ -119,6 +119,7 @@ class HcclAdapter {
   HcclMode GetCurrentHcclMode() const;
   void CheckExcutionMode() const;
   static std::string GetHcclModeString(HcclMode hccl_mode);
+  string DoGetHcomGroup(const string &original_group, const std::vector<uint32_t> &rank_ids) const;
 
   void *plugin_handle_ = nullptr;
 
@@ -126,6 +127,7 @@ class HcclAdapter {
   FinalizeHcomGraphAdapterFunObj finalize_hcom_graph_adapter_ = nullptr;
   GetHcclKernelInfoStoreFunObj get_hccl_kernel_info_store_ = nullptr;
   GetAllKernelBuilderFunObj get_all_kernel_builder_ = nullptr;
+  HcomDestroyFunObj hcom_destroy_ = nullptr;
 
   HcclCommInitClusterInfoFunObj init_hccl_comm_ = nullptr;
   HcclCommDestroyFunObj finalize_hccl_comm_ = nullptr;

@@ -15,7 +15,8 @@
  */
 
 #include "nnacl/kernel/reshape.h"
-#include "nnacl/kernel/base_kernel.h"
+#include "nnacl/kernel/default_kernel_base.h"
+#include "nnacl/tensor_c_utils.h"
 
 int kMinCostPerThread = 16384;
 
@@ -33,7 +34,7 @@ int ParallelReshape(void *param, int task_id, float l, float r) {
   return NNACL_OK;
 }
 
-int reshape_resize(struct KernelBase *self) {
+int ReshapeResize(struct KernelBase *self) {
   NNACL_CHECK_NULL_RETURN_ERR(self);
   ReshapeStruct *reshape = (ReshapeStruct *)self;
   reshape->total_size_ = GetSize(self->in_[0]);
@@ -53,17 +54,17 @@ int reshape_resize(struct KernelBase *self) {
   return NNACL_OK;
 }
 
-int reshape_compute(struct KernelBase *self) {
-  return self->env_->parallel_launch(self->env_->thread_pool_, ParallelReshape, self, self->thread_nr_);
+int ReshapeCompute(struct KernelBase *self) {
+  return self->env_->ParallelLaunch(self->env_->thread_pool_, ParallelReshape, self, self->thread_nr_);
 }
 
 KernelBase *CreateReshape(OpParameter *param, int data_type) {
   ReshapeStruct *reshape = (ReshapeStruct *)malloc(sizeof(ReshapeStruct));
   NNACL_MALLOC_CHECK_NULL_RETURN_NULL(reshape);
-  reshape->base_.release = base_kernel_release;
-  reshape->base_.prepare = base_kernel_prepare_one_input;
-  reshape->base_.resize = reshape_resize;
-  reshape->base_.compute = reshape_compute;
+  reshape->base_.Release = DefaultRelease;
+  reshape->base_.Prepare = DefaultPrepare1In1Out;
+  reshape->base_.Resize = ReshapeResize;
+  reshape->base_.Compute = ReshapeCompute;
   return (KernelBase *)reshape;
 }
 

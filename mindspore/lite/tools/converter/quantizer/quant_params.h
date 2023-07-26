@@ -17,12 +17,15 @@
 #ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAMS_H_
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAMS_H_
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
-#include <set>
+#include "mindspore/core/ops/lite_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "schema/inner/model_generated.h"
-#include "ops/core_ops.h"
 #include "src/common/quant_utils.h"
+
 namespace mindspore::lite::quant {
 enum WeightQuantType {
   FIXED_BIT_PER_CHANNEL = 0,
@@ -63,6 +66,7 @@ constexpr auto kNarrowRangeList = "narrow_range_list";
 constexpr auto kDstDtypeList = "dst_dtype_list";
 constexpr auto kRoundTypeList = "round_type_list";
 constexpr auto kMultiplierList = "multiplier_list";
+constexpr auto kChannelAxis = "channel_axis";
 constexpr float kBinarySearchStep = 2.0;
 
 const std::set<PrimitivePtr> kHasBiasOperator = {prim::kPrimConv2DFusion,    prim::kPrimConv2dTransposeFusion,
@@ -90,6 +94,14 @@ enum TargetDevice {
   NVGPU,
   DSP,
   ASCEND,
+};
+
+enum AscendBackend {
+  ASCEND_ALL,  // no special backend
+  ASCEND310,
+  ASCEND710,
+  ASCEND910A,
+  ASCEND910B,
 };
 
 enum DebugMode {
@@ -140,6 +152,7 @@ struct CommonQuantParam {
   std::set<std::string> skip_quant_node;
   int thread_num = 4;
   bool enable_encode = true;
+  std::string workspace;  // support for model larger than 2G
 };
 
 struct WeightQuantParam {
@@ -155,7 +168,6 @@ struct MixedBitWeightQuantParam {
   bool auto_tune = false;
   bool use_cv_data = false;
   int max_iterations = kMinIterations;
-  std::string workspace;  // only for model larger than 2G
 };
 
 struct FullQuantParam {
@@ -171,6 +183,7 @@ struct TransformQuantParam {
 
 struct AscendQuantParam {
   AscendQuantMode mode = NONE;
+  AscendBackend ascend_backend = ASCEND_ALL;
 };
 
 struct DynamicQuantParam {

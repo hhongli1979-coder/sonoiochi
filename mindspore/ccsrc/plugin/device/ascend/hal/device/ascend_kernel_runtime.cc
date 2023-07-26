@@ -21,6 +21,8 @@
 #include <utility>
 #include <algorithm>
 #include <set>
+#include "ops/ascend_op_name.h"
+#include "ops/other_ops.h"
 #include "include/common/utils/signal_util.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "utils/ms_context.h"
@@ -42,6 +44,8 @@
 #include "kernel/oplib/op_info_utils.h"
 #include "common/plugin/opp_so_manager.h"
 #ifndef ENABLE_SECURITY
+#include "toolchain/prof_api.h"
+#include "include/backend/debug/profiler/profiling.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
 #endif
@@ -70,8 +74,7 @@
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
 
-#include "include/backend/debug/profiler/profiling.h"
-#include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 #include "plugin/device/ascend/hal/common/platform_info_util.h"
 #ifndef ENABLE_SECURITY
 using mindspore::device::ascend::ProfilingManager;
@@ -111,6 +114,59 @@ void AscendEnableDynamicRuntimeCache(const session::KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(kernel_info);
     auto runtime_cache = kernel_info->runtime_cache();
     runtime_cache.runtime_cache().set_is_valid(true);
+  }
+}
+
+void WriteEvent(const CNodePtr &cnode, std::ofstream *ofs) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(ofs);
+  if (common::AnfAlgo::HasNodeAttr(kAttrEventId, cnode)) {
+    *ofs << common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId) << ", ";
+  } else {
+    *ofs << ", ";
+  }
+}
+
+void WriteLabel(const CNodePtr &cnode, std::ofstream *ofs) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(ofs);
+  if (common::AnfAlgo::HasNodeAttr(kAttrLabelIndex, cnode)) {
+    *ofs << common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrLabelIndex) << ", ";
+  } else if (common::AnfAlgo::HasNodeAttr(kAttrLabelSwitchList, cnode)) {
+    auto label_list = common::AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(cnode, kAttrLabelSwitchList);
+    std::string label_str = "\"";
+    for (size_t i = 0; i < label_list.size(); ++i) {
+      label_str += std::to_string(label_list[i]) + (i + 1 < label_list.size() ? ", " : "\", ");
+    }
+    *ofs << label_str;
+  } else {
+    *ofs << ", ";
+  }
+}
+
+void WriteActiveStream(const CNodePtr &cnode, std::ofstream *ofs) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(ofs);
+  std::string active_stream_str;
+  if (common::AnfAlgo::HasNodeAttr(kAttrActiveStreamList, cnode)) {
+    auto stream_list = common::AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(cnode, kAttrActiveStreamList);
+    active_stream_str = "\"";
+    for (size_t j = 0; j < stream_list.size(); ++j) {
+      active_stream_str += std::to_string(stream_list[j]) + (j + 1 < stream_list.size() ? ", " : "\", ");
+    }
+    *ofs << active_stream_str;
+  } else {
+    *ofs << ", ";
+  }
+}
+
+void WriteGroup(const CNodePtr &cnode, std::ofstream *ofs) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(ofs);
+  if (AnfAlgo::GetKernelType(cnode) == HCCL_KERNEL && common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
+    *ofs << common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup) << ", ";
+  } else {
+    *ofs << ", ";
   }
 }
 }  // namespace
@@ -580,6 +636,12 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
   ModelRunner::Instance().LoadDavinciModel(device_id_, model_iter->first, model_iter->first, model_iter->second);
 
 #ifndef ENABLE_SECURITY
+  if (ProfilingManager::GetInstance().IsProfilingInitialized()) {
+    ProfilingUtils::GetGraphNodes(graph);
+  }
+#endif
+
+#ifndef ENABLE_SECURITY
   std::function<void *()> model_handle =
     std::bind(&ModelRunner::GetModelHandle, &ModelRunner::Instance(), model_iter->first);
   DistributeDebugTask(graph, NOT_NULL(model_handle));
@@ -600,27 +662,6 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
   }
 
 #ifndef ENABLE_SECURITY
-  if (ProfilingManager::GetInstance().IsProfilingInitialized()) {
-    auto task_ids = ModelRunner::Instance().GetTaskIdList(model_iter->first);
-    auto stream_ids = ModelRunner::Instance().GetStreamIdList(model_iter->first);
-    uint32_t rt_model_id = 0;
-    rtModel_t rt_model_handle = ModelRunner::Instance().GetModelHandle(model_iter->first);
-    rtError_t rt_model_ret = rtModelGetId(rt_model_handle, &rt_model_id);
-    if (rt_model_ret != RT_ERROR_NONE) {
-      MS_LOG(WARNING) << "[profiler] Call rt api rtModelGetId failed, ret: " << rt_model_ret;
-    } else {
-      MS_LOG(INFO) << "[profiler] Call rt api rtModelGetId success, rt_model_id: " << rt_model_id;
-    }
-    // Report data directly if profiling is start
-    if (ProfilingUtils::ValidComputeGraph(graph)) {
-      if (ProfilingManager::GetInstance().IsProfilingStart()) {
-        ProfilingUtils::ReportProfilingData(task_ids, stream_ids, graph.graph_id(), rt_model_id);
-      } else {
-        // Cache data and save when profiling is start
-        ProfilingUtils::SetReportProfilingData(task_ids, stream_ids, graph.graph_id(), rt_model_id);
-      }
-    }
-  }
   LaunchDataDump(graph.graph_id());
 #endif
 
@@ -738,12 +779,20 @@ std::pair<CNodePtr, std::string> AscendKernelRuntime::GetErrorNodeInfo(uint32_t 
 }
 
 std::string AscendKernelRuntime::GetDumpPath(const std::string &suffix) {
-  uint32_t rank_id = 0;
+  std::string rank_id_str;
   auto inst = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
   if (inst->parallel_mode() != parallel::kStandalone) {
+    uint32_t rank_id = 0;
     if (!CommManager::GetInstance().GetRankID(kHcclWorldGroup, &rank_id)) {
       MS_LOG(WARNING) << "Get rank id failed, now using the default value 0.";
+    }
+    rank_id_str = std::to_string(rank_id);
+  } else {
+    rank_id_str = common::GetEnv(kRankID);
+    if (rank_id_str.empty()) {
+      MS_LOG(WARNING) << "Environment variable 'RANK_ID' is empty, using the default value: 0";
+      rank_id_str = "0";
     }
   }
 
@@ -752,9 +801,9 @@ std::string AscendKernelRuntime::GetDumpPath(const std::string &suffix) {
   if (ms_om_path.empty()) {
     MS_LOG(WARNING) << "The environment variable 'MS_OM_PATH' is not set, the files will save to the process local "
                     << "path, as ./rank_id/" + suffix + "/...";
-    path = "./rank_" + std::to_string(rank_id) + "/" + suffix;
+    path = "./rank_" + rank_id_str + "/" + suffix;
   } else {
-    path = ms_om_path + "/rank_" + std::to_string(rank_id) + "/" + suffix;
+    path = ms_om_path + "/rank_" + rank_id_str + "/" + suffix;
   }
   return path;
 }
@@ -831,7 +880,7 @@ void AscendKernelRuntime::DumpDebugInfoFile(const session::KernelGraph &graph) {
   ofs << "Index, Op Name, Stream ID (MindSpore), Stream ID (Runtime), Task ID (Runtime), Event ID (MindSpore), "
       << "Label ID (MindSpore), Active Stream ID (MindSpore), Group Name" << std::endl;
   for (size_t i = 0; i < graph.execution_order().size(); ++i) {
-    CNodePtr cur_cnode_ptr = graph.execution_order()[i];
+    const CNodePtr &cur_cnode_ptr = graph.execution_order()[i];
     MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
     ofs << i << ", ";
     ofs << cur_cnode_ptr->UniqueName() << ", ";
@@ -848,44 +897,14 @@ void AscendKernelRuntime::DumpDebugInfoFile(const session::KernelGraph &graph) {
     } else {
       ofs << "NOT FOUND, NOT FOUND, ";
     }
-    if (common::AnfAlgo::HasNodeAttr(kAttrEventId, cur_cnode_ptr)) {
-      ofs << common::AnfAlgo::GetNodeAttr<uint32_t>(cur_cnode_ptr, kAttrEventId) << ", ";
-    } else {
-      ofs << ", ";
-    }
-    if (common::AnfAlgo::HasNodeAttr(kAttrLabelIndex, cur_cnode_ptr)) {
-      ofs << common::AnfAlgo::GetNodeAttr<uint32_t>(cur_cnode_ptr, kAttrLabelIndex) << ", ";
-    } else if (common::AnfAlgo::HasNodeAttr(kAttrLabelSwitchList, cur_cnode_ptr)) {
-      auto label_list = common::AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(cur_cnode_ptr, kAttrLabelSwitchList);
-      std::string label_str = "\"";
-      for (size_t j = 0; j < label_list.size(); ++j) {
-        label_str += std::to_string(label_list[j]) + (j + 1 < label_list.size() ? ", " : "\", ");
-      }
-      ofs << label_str;
-    } else {
-      ofs << ", ";
-    }
+    WriteEvent(cur_cnode_ptr, &ofs);
+    WriteLabel(cur_cnode_ptr, &ofs);
+    WriteActiveStream(cur_cnode_ptr, &ofs);
+    WriteGroup(cur_cnode_ptr, &ofs);
 
-    std::string active_stream_str;
-    if (common::AnfAlgo::HasNodeAttr(kAttrActiveStreamList, cur_cnode_ptr)) {
-      auto stream_list = common::AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(cur_cnode_ptr, kAttrActiveStreamList);
-      active_stream_str = "\"";
-      for (size_t j = 0; j < stream_list.size(); ++j) {
-        active_stream_str += std::to_string(stream_list[j]) + (j + 1 < stream_list.size() ? ", " : "\", ");
-      }
-      ofs << active_stream_str;
-    } else {
-      ofs << ", ";
-    }
-
-    if (AnfAlgo::GetKernelType(cur_cnode_ptr) == HCCL_KERNEL &&
-        common::AnfAlgo::HasNodeAttr(kAttrGroup, cur_cnode_ptr)) {
-      ofs << common::AnfAlgo::GetNodeAttr<std::string>(cur_cnode_ptr, kAttrGroup) << ", ";
-    } else {
-      ofs << ", ";
-    }
     ofs << std::endl;
   }
+  MS_LOG(ERROR) << "Execute order has saved at " << file;
 }
 #endif
 
@@ -1084,7 +1103,7 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
   for (size_t i = 0; i < kernels.size(); ++i) {
     auto &kernel = kernels[i];
     MS_EXCEPTION_IF_NULL(kernel);
-    if (common::AnfAlgo::GetCNodeName(kernel) == kDynamicAtomicAddrCleanOpName) {
+    if (common::AnfAlgo::GetCNodeName(kernel) == kMemSetOpName) {
       continue;
     }
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);

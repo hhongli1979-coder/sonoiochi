@@ -1,4 +1,3 @@
-
 /**
  * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
@@ -23,12 +22,15 @@
 #include <functional>
 #include <unordered_map>
 
+#include "ops/ascend_op_name.h"
+#include "ops/structure_op_name.h"
+#include "ops/framework_op_name.h"
+#include "ops/sequence_ops.h"
 #include "utils/hash_map.h"
 #include "ops/primitive_c.h"
 #include "ir/manager.h"
 #include "abstract/utils.h"
 #include "kernel/common_utils.h"
-#include "mindspore/core/ops/core_ops.h"
 #include "base/base_ref_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/config_manager.h"
@@ -206,6 +208,12 @@ bool NeedDiscardTensorProperties(const std::string &op_device_target,
   return true;
 }
 
+bool AclSupportFormat(const std::string &format) {
+  static const std::set<std::string> default_support = {kOpFormat_DEFAULT, kOpFormat_ND,    kOpFormat_NCHW,
+                                                        kOpFormat_NHWC,    kOpFormat_NDHWC, kOpFormat_NCDHW};
+  return default_support.find(format) != default_support.end();
+}
+
 ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, const tensor::TensorPtr &input_tensor,
                                      const BackendOpRunInfoPtr &op_run_info, int64_t tensor_mask) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -224,10 +232,15 @@ ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, 
     TypeId param_init_data_type = common::AnfAlgo::IsParameterWeight(param) ? kTypeUnknown : input_tensor->data_type();
     kernel_build_info_builder->SetOutputsDeviceType(std::vector<TypeId>{param_init_data_type});
   } else {
-    kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{device_address->format()});
     kernel_build_info_builder->SetOutputsDeviceType(std::vector<TypeId>{device_address->type_id()});
     kernel_build_info_builder->SetOutputsReshapeType({input_tensor->padding_type()});
-    AnfAlgo::SetOutputAddr(device_address, 0, param.get());
+    if (op_run_info->base_op_run_info.use_dynamic_shape_process && !AclSupportFormat(device_address->format())) {
+      kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{kOpFormat_DEFAULT});
+      AnfAlgo::SetOutputAddr(nullptr, 0, param.get());
+    } else {
+      kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{device_address->format()});
+      AnfAlgo::SetOutputAddr(device_address, 0, param.get());
+    }
   }
   if (input_tensor->isa<tensor::MapTensor>()) {
     auto map_tensor = input_tensor->cast<tensor::MapTensorPtr>();
@@ -494,7 +507,7 @@ void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto parallel_mode = parallel_context->parallel_mode();
-  bool is_parallel_forward_ms_function =
+  bool is_parallel_forward_jit =
     !graph->has_flag(kFlagIsPynativeBpropGraph) &&
     (parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel);
   for (const auto &input_node : graph->input_nodes()) {
@@ -513,7 +526,7 @@ void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector
       bool is_dynamic = param->Shape()->IsDynamic();
       // Dynamic shape feed mode, shape is dynamic but max shape is ()
       if (!is_dynamic || !param_shape.empty()) {
-        if (!is_parallel_forward_ms_function && input_shape.size() != param_shape.size()) {
+        if (!is_parallel_forward_jit && input_shape.size() != param_shape.size()) {
           // Infer shape is -2, which indicates that the shape cannot be infer currently
           if (param_shape.size() == 1 && param_shape[0] == kInvalidShape) {
             parameter_index->emplace(param, index++);
@@ -528,8 +541,7 @@ void SessionBasic::GetParameterIndex(const KernelGraph *graph, const std::vector
                             << ") are different, input index: " << index << ", parameter: " << param->DebugString();
         }
         for (size_t i = 0; i < input_shape.size(); i += 1) {
-          if (input_shape[i] < 0 ||
-              (!is_parallel_forward_ms_function && input_shape[i] != param_shape[i] && !is_dynamic)) {
+          if (input_shape[i] < 0 || (!is_parallel_forward_jit && input_shape[i] != param_shape[i] && !is_dynamic)) {
             MS_LOG(EXCEPTION) << "Input tensor shape(" << input_shape << ") and parameter shape(" << param_shape
                               << ") are different, input index: " << index << ", parameter: " << param->DebugString();
           }
@@ -626,6 +638,9 @@ void SessionBasic::ReleaseForwardOpOutput(const std::vector<tensor::TensorPtr> &
                                           std::map<std::string, size_t> *forward_op_output_tensor_id) const {
   MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
   for (const auto &tensor : input_tensors) {
+    if (!tensor->is_forward_output()) {
+      continue;
+    }
     auto it = forward_op_output_tensor_id->find(tensor->id());
     if (it != forward_op_output_tensor_id->end()) {
       if (--(it->second) == 0) {
@@ -1564,6 +1579,11 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
   }
   for (auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
+
+    if (graph->memory_managed_by_ge()) {
+      continue;
+    }
+
     std::string name = "graph_build." + std::to_string(graph->graph_id());
     DumpGraphParams dump_params = {true, static_cast<int>(kWholeStack)};
     (void)mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, name, graph, dump_params, ".ir;.pb");

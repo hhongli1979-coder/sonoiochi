@@ -21,12 +21,15 @@
 #include <map>
 #include <set>
 #include <deque>
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "utils/hash_set.h"
 #include "include/common/utils/utils.h"
 #include "base/base_ref.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "mindspore/core/ops/core_ops.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/backend/kernel_info.h"
@@ -37,6 +40,7 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace opt {
@@ -936,8 +940,8 @@ AbstractBasePtrList RectifyAbstractFromTupleInputStructural(const ValuePtr &tupl
       (void)rectifyed_abs_list.emplace_back(RectifyEmptyTupleAbstract(item));
     }
     std::vector<size_t> list_start_vec;
-    std::transform(list_start.begin(), list_start.end(), std::back_inserter(list_start_vec),
-                   [](const ValuePtr val) { return GetValue<size_t>(val); });
+    (void)std::transform(list_start.begin(), list_start.end(), std::back_inserter(list_start_vec),
+                         [](const ValuePtr val) { return GetValue<size_t>(val); });
     auto [abs, offset] = RectifyAbstractFromStructuralAttr(item, input_abstract, list_start_vec, input_index);
     input_index += offset;
     (void)rectifyed_abs_list.emplace_back(abs);
@@ -1172,6 +1176,8 @@ void GetPrimitiveChangeInfo(const PrimitivePtr &prim, std::string *me_name, bool
 void CppInferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args_spec_list, const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(prim);
   MS_EXCEPTION_IF_NULL(cnode);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelInferInner,
+                                     prim->name(), true);
   AbstractBasePtr out_abs;
   auto old_abs = cnode->abstract();
   MS_EXCEPTION_IF_NULL(old_abs);

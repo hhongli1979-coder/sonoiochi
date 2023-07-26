@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -90,6 +90,22 @@ Status AmplitudeToDB(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
   return Status::OK();
 }
 
+/// \brief Use custom thread pools.
+/// \param task: Lambda functions to be processed.
+/// \param input_size: Size of the input.
+/// \param block_size: Customized size for each thread processing.
+/// \return Status code.
+Status AudioParallelLaunch(const std::function<void(size_t, size_t, size_t, size_t)> &task, size_t input_size,
+                           float block_size);
+
+/// \brief Compute the thread nums.
+/// \param input_size: Size of the input.
+/// \param block_size: Customized size for each thread processing.
+/// \param task_num: The final calculated number of threads.
+/// \param once_compute_size: The final calculated size for each thread processing.
+/// \return Status code.
+Status CountThreadNums(size_t input_size, float block_size, size_t *task_num, size_t *once_compute_size);
+
 /// \brief Calculate the angles of the complex numbers.
 /// \param input/output: Tensor of shape <..., time>.
 template <typename T>
@@ -97,21 +113,41 @@ Status Angle(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outp
   TensorShape shape = input->shape();
   std::vector output_shape = shape.AsVector();
   output_shape.pop_back();
-  std::shared_ptr<Tensor> output_tensor;
-  std::vector<T> out;
-  T o;
-  T x;
-  T y;
-  for (auto itr = input->begin<T>(); itr != input->end<T>(); itr++) {
-    x = static_cast<T>(*itr);
-    itr++;
-    y = static_cast<T>(*itr);
-    o = std::atan2(y, x);
-    (void)out.emplace_back(o);
-  }
-  // Generate multidimensional results corresponding to input
-  Tensor::CreateFromVector(out, TensorShape{output_shape}, &output_tensor);
-  *output = output_tensor;
+  std::shared_ptr<Tensor> out;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape(output_shape), input->type(), &out));
+
+  std::vector<std::thread> threads;
+  size_t input_size = input->Size();
+  float block_size = 30000;
+  auto task = [&input, &out, &input_size](size_t start, size_t end, size_t num, size_t task_num) {
+    T o;
+    T x;
+    T y;
+
+    if ((task_num - num) == 1) {
+      end = input_size;
+    }
+
+    auto itr_start = input->begin<T>();
+    itr_start += start;
+    auto itr_end = input->begin<T>();
+    itr_end += end;
+    auto itr_out = out->begin<T>();
+    size_t offset = start / TWO;
+    itr_out += offset;
+
+    // calculate norm, using: .pow(2.).sum(-1).pow(0.5 * power)
+    for (auto itr = itr_start; itr != itr_end; itr++) {
+      x = *itr;
+      itr++;
+      y = *itr;
+      o = std::atan2(y, x);
+      *itr_out = o;
+      itr_out++;
+    }
+  };
+  RETURN_IF_NOT_OK(AudioParallelLaunch(task, input_size, block_size));
+  *output = out;
   return Status::OK();
 }
 
@@ -140,27 +176,6 @@ Status Biquad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
   return LFilter(input, output, a_coeffs, b_coeffs, true);
 }
 
-Status CountThreadNums(size_t input_size, float block_size, size_t *task_num, size_t *once_compute_size);
-
-template <typename T>
-void ContrastImpl(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out, T enhancement_amount_value,
-                  size_t start, size_t end) {
-  auto itr_out = (*out)->begin<T>();
-  itr_out += start;
-  auto tmp_start = input->begin<T>();
-  tmp_start += start;
-  auto tmp_end = input->begin<T>();
-  tmp_end += end;
-
-  for (auto itr_in = tmp_start; itr_in != tmp_end; itr_in++) {
-    // PI / 2 is half of the constant PI
-    T temp1 = static_cast<T>(*itr_in) * (PI / TWO);
-    T temp2 = enhancement_amount_value * std::sin(temp1 * 4);
-    *itr_out = std::sin(temp1 + temp2);
-    itr_out++;
-  }
-}
-
 /// \brief Apply contrast effect.
 /// \param input/output: Tensor of shape <..., time>.
 /// \param enhancement_amount: controls the amount of the enhancement.
@@ -174,24 +189,31 @@ Status Contrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
   RETURN_IF_NOT_OK(Tensor::CreateEmpty(output_shape, input->type(), &out));
 
   // Get the thread num and once compute size.
-  size_t task_num = 0;
-  size_t once_compute_size = 0;
   float block_size = 6000;
   size_t input_size = input->Size();
-  RETURN_IF_NOT_OK(CountThreadNums(input_size, block_size, &task_num, &once_compute_size));
 
-  // Multi-threaded parallel computing.
-  std::vector<std::thread> workers = std::vector<std::thread>(task_num);
-  for (int i = 0; i < task_num; i++) {
-    size_t start = i * once_compute_size;
-    size_t end = (start + once_compute_size) > input_size ? input_size : (start + once_compute_size);
-    workers[i] = std::thread(ContrastImpl<T>, input, &out, enhancement_amount_value, start, end);
-  }
+  auto task = [&input, &out, &input_size, &enhancement_amount_value](size_t start, size_t end, size_t num,
+                                                                     size_t task_num) {
+    if ((task_num - num) == 1) {
+      end = input_size;
+    }
 
-  for (int j = 0; j < task_num; j++) {
-    workers[j].join();
-  }
+    auto itr_out = out->begin<T>();
+    itr_out += start;
+    auto tmp_start = input->begin<T>();
+    tmp_start += start;
+    auto tmp_end = input->begin<T>();
+    tmp_end += end;
 
+    for (auto itr_in = tmp_start; itr_in != tmp_end; itr_in++) {
+      // PI / 2 is half of the constant PI
+      T temp1 = (*itr_in) * (PI / TWO);
+      T temp2 = enhancement_amount_value * std::sin(temp1 * 4);
+      *itr_out = std::sin(temp1 + temp2);
+      itr_out++;
+    }
+  };
+  RETURN_IF_NOT_OK(AudioParallelLaunch(task, input_size, block_size));
   *output = out;
   return Status::OK();
 }
@@ -598,39 +620,41 @@ Status MelScale(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
   TensorShape input_shape = input->shape();
   TensorShape input_reshape({input->Size() / input_shape[-1] / input_shape[-2], input_shape[-2], input_shape[-1]});
   RETURN_IF_NOT_OK(input->Reshape(input_reshape));
-  // gen freq bin mat
-  std::shared_ptr<Tensor> freq_bin_mat;
-  RETURN_IF_NOT_OK(CreateFbanks<T>(&freq_bin_mat, n_stft, f_min, f_max, n_mels, sample_rate, norm, mel_type));
-  auto data_ptr = &*freq_bin_mat->begin<T>();
-  Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> matrix_fb(data_ptr, n_mels, n_stft);
 
-  // input vector
-  std::vector<T> in_vect(input->Size());
-  size_t ind = 0;
-  for (auto itr = input->begin<T>(); itr != input->end<T>(); itr++, ind++) {
-    in_vect[ind] = (*itr);
-  }
   int rows = input_reshape[1];
   int cols = input_reshape[2];
-
-  std::vector<T> mel_specgram;
-
-  for (int c = 0; c < input_reshape[0]; c++) {
-    std::vector<T> mat_c = std::vector<T>(in_vect.begin() + rows * cols * c, in_vect.begin() + rows * cols * (c + 1));
-    Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> matrix_c(mat_c.data(), cols, rows);
-    Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> mat_res = (matrix_c * matrix_fb.transpose());
-    std::vector<T> vec_c(mat_res.data(), mat_res.data() + mat_res.size());
-    mel_specgram.insert(mel_specgram.end(), vec_c.begin(), vec_c.end());
-  }
 
   // unpack
   std::vector<int64_t> out_shape_vec = input_shape.AsVector();
   out_shape_vec[input_shape.Size() - 1] = cols;
   out_shape_vec[input_shape.Size() - TWO] = n_mels;
   TensorShape output_shape(out_shape_vec);
-  std::shared_ptr<Tensor> out;
-  RETURN_IF_NOT_OK(Tensor::CreateFromVector(mel_specgram, output_shape, &out));
-  *output = out;
+
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(output_shape, input->type(), output));
+  if (n_mels == 0) {
+    return Status::OK();
+  }
+  auto out_in = (*output)->GetMutableBuffer();
+  size_t t_size = sizeof(T);
+
+  // gen freq bin mat
+  std::shared_ptr<Tensor> freq_bin_mat;
+  RETURN_IF_NOT_OK(CreateFbanks<T>(&freq_bin_mat, n_stft, f_min, f_max, n_mels, sample_rate, norm, mel_type));
+  auto data_ptr = &*freq_bin_mat->begin<T>();
+  Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> matrix_fb(data_ptr, n_mels, n_stft);
+  auto matrix_fb_t = matrix_fb.transpose();
+
+  for (size_t c = 0; c < input_reshape[0]; c++) {
+    Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> matrix_c(
+      static_cast<T *>(&*input->begin<T>() + rows * cols * c), cols, rows);
+    auto mat_res = matrix_c * matrix_fb_t;
+    size_t mat_res_size = mat_res.size() * t_size;
+    size_t offset = mat_res_size * c;
+    int ret_code =
+      memcpy_s(reinterpret_cast<void *>(out_in + offset), mat_res_size, mat_res.eval().data(), mat_res_size);
+    CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy data into std::vector.");
+  }
+
   return Status::OK();
 }
 

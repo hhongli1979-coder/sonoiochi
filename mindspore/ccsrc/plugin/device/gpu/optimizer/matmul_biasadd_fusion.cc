@@ -19,6 +19,9 @@
 #include <vector>
 #include <string>
 
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
@@ -91,7 +94,7 @@ const AnfNodePtr MatMulBiasAddFusion::Process(const FuncGraphPtr &graph, const A
   load_bias->set_abstract(bias_input->abstract());
 
   // Fused into a FusedMatMulBiasAdd operator.
-  auto prim = std::make_shared<Primitive>(kFusedMatMulBiasAddName);
+  auto prim = std::make_shared<Primitive>(kFusedMatMulBiasAddOpName);
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_value = NewValueNode(prim);
   std::vector<AnfNodePtr> inputs = {prim_value, x_input, load_w, load_bias};

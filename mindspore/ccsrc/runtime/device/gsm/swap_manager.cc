@@ -22,6 +22,7 @@
 
 #include "include/common/utils/offload_context.h"
 #include "utils/file_utils.h"
+#include "utils/temp_file_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -29,6 +30,7 @@ constexpr char kLinuxAioLibName[] = "libaio_plugin.so";
 constexpr char kLinuxAioInstanceFuncName[] = "get_aio_instance";
 constexpr size_t kFirstSizeLevel = 0xFFFFFFFFFFFFFFFF << 24;  // 16M
 constexpr size_t kSizeLevelNum = 8;
+constexpr size_t kSwapMemAlignSize = 512;
 
 SwappableTensorCandidates::CandidateIter::CandidateIter(mindspore::device::SwappableTensorCandidates *candidates)
     : swappable_tensors_(candidates->swappable_tensors_),
@@ -68,7 +70,7 @@ void SwappableTensorCandidates::CandidateIter::Next() {
       continue;
     }
     if (current_candidate.first.lock() == nullptr) {
-      all_swappable_tensors_.erase(current_candidate.second);
+      (void)all_swappable_tensors_.erase(current_candidate.second);
       current_candidate.second = nullptr;
       null_index_.at(current_size_level_).push(current_candidate_idx_);
       valid_idx = next_idx();
@@ -126,10 +128,10 @@ void SwappableTensorCandidates::Add(const DeviceAddressPtr &candidate) {
   if (candidate == nullptr) {
     return;
   }
-  all_swappable_tensors_.insert(candidate.get());
+  (void)all_swappable_tensors_.insert(candidate.get());
   const auto size_level = GetSizeLevel(candidate->GetSize());
   if (null_index_[size_level].empty()) {
-    swappable_tensors_[size_level].emplace_back(std::make_pair(candidate, candidate.get()));
+    (void)swappable_tensors_[size_level].emplace_back(std::make_pair(candidate, candidate.get()));
     return;
   }
   const auto idx = null_index_[size_level].front();
@@ -152,6 +154,7 @@ SwapManager::SwapManager(size_t stream_id, mindspore::device::DynamicMemPoolBest
     max_file_size_ = offload_context->offload_disk_size();
   }
   candidates_.Init(size_level_num_);
+  (void)FileUtils::CreateNotExistDirs(offload_context->offload_path(), true);
 }
 
 template <class Input, class Output>
@@ -195,12 +198,14 @@ bool SwapManager::SwapOutTemp(const std::pair<DeviceAddressStatus, StorageType> 
     if (candidate->status() == DeviceAddressStatus::kInDevice && candidate->GetPtr() == nullptr) {
       return false;
     }
-    candidate->MoveTo(swap_out_to, false, kDefaultStreamIndex);
+    if (!candidate->MoveTo(swap_out_to, false, kDefaultStreamIndex)) {
+      return false;
+    }
     (*output) = (this->*allocate_func)(input);
     return success(*output);
   };
   auto lower_bound_candidate = candidates_.GetLowerBoundCandidate(total_size);
-  if (swap_temp_func(lower_bound_candidate)) {
+  if (lower_bound_candidate != nullptr && swap_temp_func(lower_bound_candidate)) {
     return true;
   }
   for (auto iter = candidates_.Begin(); !iter.IsEnd(); iter.Next()) {
@@ -214,7 +219,7 @@ bool SwapManager::SwapOutTemp(const std::pair<DeviceAddressStatus, StorageType> 
 
 void *SwapManager::AllocDeviceMemorySimply(const size_t &size) {
   MS_EXCEPTION_IF_NULL(device_memory_pool_);
-  return device_memory_pool_->AllocTensorMem(size);
+  return device_memory_pool_->AllocTensorMem(size + kSwapMemAlignSize);
 }
 
 void *SwapManager::AllocDeviceMemory(size_t size) {
@@ -293,6 +298,7 @@ bool SwapManager::CreateFile(const std::string &file_name, size_t file_size) {
   }
   current_used_file_size_ += file_size;
   file_size_[file_name] = file_size;
+  TempFileManager::GetInstance().Register(file_name);
   return io_handle_->CreateSwapFile(file_name);
 }
 
@@ -305,6 +311,7 @@ bool SwapManager::DeleteFile(const std::string &file_name) {
     current_used_file_size_ -= iter->second;
     iter->second = 0;
   }
+  TempFileManager::GetInstance().UnRegister(file_name);
   return io_handle_->DeleteSwapFile(file_name);
 }
 
@@ -357,26 +364,34 @@ void SwapManager::AddSwappingTensor(const mindspore::device::DeviceAddress *devi
 }
 
 void SwapManager::SetSwappableBeforeMemAllocate(const std::vector<DeviceAddress *> &inputs,
-                                                const std::vector<DeviceAddress *> &outputs) {
+                                                const std::vector<DeviceAddress *> &outputs) const {
   for (const auto &device_address : inputs) {
-    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address == nullptr) {
+      continue;
+    }
     device_address->set_swappable(false);
   }
   for (const auto &device_address : outputs) {
-    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address == nullptr) {
+      continue;
+    }
     device_address->set_swappable(false);
   }
 }
 
 void SwapManager::SetSwappableBeforeMemFree(const std::vector<DeviceAddress *> &inputs,
                                             const std::vector<DeviceAddress *> &outputs,
-                                            const mindspore::device::KernelInfo *kernel_info) {
+                                            const mindspore::device::KernelInfo *kernel_info) const {
   for (const auto &device_address : inputs) {
-    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address == nullptr) {
+      continue;
+    }
     device_address->set_swappable(true);
   }
   for (const auto &device_address : outputs) {
-    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address == nullptr) {
+      continue;
+    }
     device_address->set_swappable(true);
   }
   for (const auto &out_in : kernel_info->out_in_ref_map()) {

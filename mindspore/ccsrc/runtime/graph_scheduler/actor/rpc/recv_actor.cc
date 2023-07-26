@@ -21,6 +21,7 @@
 #include <functional>
 #include <condition_variable>
 #include "proto/topology.pb.h"
+#include "kernel/framework_utils.h"
 #include "plugin/device/cpu/kernel/rpc/rpc_recv_kernel.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"
@@ -202,6 +203,7 @@ bool RecvActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) co
 void RecvActor::EraseInput(const OpContext<DeviceTensor> *context) {
   MS_EXCEPTION_IF_NULL(context);
   KernelActor::EraseInput(context);
+
   if (input_op_inter_process_.count(context->sequential_num_) != 0) {
     (void)input_op_inter_process_.erase(context->sequential_num_);
   }

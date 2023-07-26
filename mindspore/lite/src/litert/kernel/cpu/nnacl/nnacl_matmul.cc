@@ -17,7 +17,7 @@
 #include "nnacl/nnacl_matmul.h"
 #include "nnacl/nnacl_manager.h"
 #include "include/errorcode.h"
-#include "nnacl/kernel/matmul_f32_base.h"
+#include "nnacl/kernel/matmul_base.h"
 #include "nnacl/cxx_utils.h"
 #include "src/litert/pack_weight_manager.h"
 #if defined(PARALLEL_INFERENCE) && defined(ENABLE_MINDRT)
@@ -35,16 +35,17 @@ int MatmulKernel::Prepare() {
     return RET_ERROR;
   }
 
-  MatmulFp32Struct *matmul = reinterpret_cast<MatmulFp32Struct *>(kernel_);
-  matmul->pack_weight_manager_ = lite::PackWeightManager::GetInstance();
-  matmul->get_pack_data_by_sharing_weight_ = nnacl::DefaultGetSharingPackData;
-  matmul->free_by_sharing_weight_ = nnacl::DefaultFreeSharingPackData;
+  MatmulStruct *matmul = reinterpret_cast<MatmulStruct *>(kernel_);
+  matmul->shaing_manager_ = lite::PackWeightManager::GetInstance();
+  matmul->get_sharing_weight_ = nnacl::DefaultGetSharingPackData;
+  matmul->free_sharing_weight_ = nnacl::DefaultFreeSharingPackData;
   matmul->is_sharing_pack_ = true;
   matmul->infer_shape_ = InferShapeDone();
   matmul->a_const_ = in_tensors_[FIRST_INPUT]->IsConst() && !op_parameter_->is_train_session_;
   matmul->b_const_ = in_tensors_[SECOND_INPUT]->IsConst() && !op_parameter_->is_train_session_;
-  int ret = kernel_->prepare(kernel_);
+  int ret = kernel_->Prepare(kernel_);
   if (ret != RET_OK) {
+    MS_LOG(ERROR) << "NNACL matmul/fc prepare failed. Kernel: " << name() << ", ret: " << ret;
     return ret;
   }
 
@@ -56,7 +57,7 @@ int MatmulKernel::Prepare() {
 
 int MatmulKernel::ReSize() {
   CHECK_NULL_RETURN(kernel_);
-  MatmulFp32Struct *matmul = reinterpret_cast<MatmulFp32Struct *>(kernel_);
+  MatmulStruct *matmul = reinterpret_cast<MatmulStruct *>(kernel_);
 
   matmul->model_thread_nr_ = kernel_->thread_nr_;
 #if defined(PARALLEL_INFERENCE) && defined(ENABLE_MINDRT)
@@ -65,14 +66,17 @@ int MatmulKernel::ReSize() {
 #endif
 
   UpdateTensorC();
-  auto ret = kernel_->resize(kernel_);
+  auto ret = kernel_->Resize(kernel_);
+  if (ret != NNACL_OK) {
+    MS_LOG(ERROR) << "NNACL matmul/fc resize failed. Kernel: " << name() << ", ret: " << ret;
+  }
   set_workspace_size(kernel_->work_size_);
   return ret;
 }
 
 int MatmulKernel::PreparePackedWeight(const lite::Tensor *tensor) {
   CHECK_NULL_RETURN(kernel_);
-  MatmulFp32Struct *matmul = reinterpret_cast<MatmulFp32Struct *>(kernel_);
+  MatmulStruct *matmul = reinterpret_cast<MatmulStruct *>(kernel_);
   matmul->weight_is_packed_ = true;
   return RET_OK;
 }

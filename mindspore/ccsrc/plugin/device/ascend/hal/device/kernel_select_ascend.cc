@@ -26,6 +26,14 @@
 #include <tuple>
 #include <algorithm>
 #include <functional>
+#include "ops/ascend_op_name.h"
+#include "ops/nn_optimizer_op_name.h"
+#include "ops/math_op_name.h"
+#include "ops/conv_pool_ops.h"
+#include "ops/other_ops.h"
+#include "ops/nn_ops.h"
+#include "ops/array_ops.h"
+#include "ops/framework_ops.h"
 #include "plugin/device/ascend/kernel/kernel_query.h"
 #include "kernel/oplib/oplib.h"
 #include "kernel/oplib/super_bar.h"
@@ -37,10 +45,11 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "frontend/operator/ops.h"
 #include "utils/trace_base.h"
-#include "mindspore/core/ops/op_name.h"
+#include "ops/op_name.h"
 #include "kernel/common_utils.h"
 #include "kernel/kernel_build_info.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
+#include "include/backend/debug/profiler/profiling.h"
 
 namespace mindspore {
 namespace device {
@@ -52,6 +61,7 @@ const OriginTypeConverter kDefaultOriginTypeConverter = [](const TypeId &origin_
 constexpr int kWeightUnInitScore = 1;
 constexpr int kWeightInitScore = 2;
 constexpr int kFeatureMapBaseScore = 10;
+constexpr auto kPatternOpaque = "Opaque";
 constexpr auto kPriChoosenFormat = "pri_format";
 constexpr auto kOriSelectFormat = "ori_select_format";
 constexpr auto kForceFp32Strategy = "force_fp32";
@@ -102,7 +112,7 @@ bool IsCubeKernel(const CNodePtr &node) {
     kConv3DBackpropInputDOpName, kConv3DTransposeOpName, kConv3DTransposeDOpName,
     // conv dw
     kConv2DBackpropFilterOpName, kConv2DBackpropFilterDOpName, kDepthwiseConv2DBackpropFilterOpName,
-    kDepthwiseConv2DBackpropDFilterOpName, kConv3DBackpropFilterOpName, kConv3DBackpropFilterDOpName};
+    kDepthwiseConv2DBackpropFilterDOpName, kConv3DBackpropFilterOpName, kConv3DBackpropFilterDOpName};
 
   auto op_name = common::AnfAlgo::GetCNodeName(node);
   return kCubeKernelSet.find(op_name) != kCubeKernelSet.end();
@@ -624,6 +634,7 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
   }
   auto selected_kernel_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
   MS_EXCEPTION_IF_NULL(selected_kernel_info);
+  static std::unordered_map<tensor::Tensor *, TypeId> format_type;
   if (AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown || force_fresh) {
     if (IsValueNode<tensor::Tensor>(real_input_node)) {
       auto host_tensor_ptr = GetValueNode<tensor::TensorPtr>(real_input_node);
@@ -631,12 +642,23 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
       std::vector<string> format = {host_tensor_ptr->device_info().host_format_};
       output_format = format[0] == kOpFormat_DEFAULT ? output_format : format;
       builder->SetOutputsFormat(output_format);
+      auto iter = format_type.find(host_tensor_ptr.get());
+      if (iter != format_type.end()) {
+        std::vector<TypeId> output_type = {iter->second};
+        builder->SetOutputsDeviceType(output_type);
+        AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
+      } else {
+        std::vector<TypeId> output_type = {selected_kernel_info->GetInputDeviceType(input_index)};
+        builder->SetOutputsDeviceType(output_type);
+        AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
+        format_type[host_tensor_ptr.get()] = output_type[0];
+      }
     } else {
       builder->SetOutputsFormat(output_format);
+      std::vector<TypeId> output_type = {common::AnfAlgo::GetOutputInferDataType(real_input_node, 0)};
+      builder->SetOutputsDeviceType(output_type);
+      AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
     }
-    std::vector<TypeId> output_type = {common::AnfAlgo::GetOutputInferDataType(real_input_node, 0)};
-    builder->SetOutputsDeviceType(output_type);
-    AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
   }
 }
 
@@ -763,7 +785,7 @@ KernelSelectStatus SelectCustomKernelInfo(const CNodePtr &kernel_node, KernelTyp
   auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
   builder->SetKernelType(*kernel_type);
   builder->SetProcessor(kernel::Processor::AICORE);
-  builder->SetFusionType(kernel::kPatternOpaque);
+  builder->SetFusionType(kPatternOpaque);
   builder->SetOpPattern(kernel::OpPattern::kCommonPattern);
   // set inputs info
   std::vector<TypeId> inputs_device_type;
@@ -1383,6 +1405,7 @@ void SetAscendKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
 // check whether the node has completed the operator selection. If not, the operator
 // selection needs to be performed to set kernel info.
 void SelectKernelInfoAfterKernelSelect(const std::vector<CNodePtr> &nodes) {
+  profiler::CollectHostInfo("Ascend", "Operator Compilation", "SelectKernelInfo", 0, 0, 0);
   // Check whether the node has completed kernel selection.
   for (const auto &node : nodes) {
     auto kernel_info = AnfAlgo::GetSelectKernelBuildInfo(node);
@@ -1398,6 +1421,7 @@ void SelectKernelInfoAfterKernelSelect(const std::vector<CNodePtr> &nodes) {
       HandleKernelSelectFailure(graph, node, failure_info);
     }
   }
+  profiler::CollectHostInfo("Ascend", "Operator Compilation", "SelectKernelInfo", 0, 0, 1);
 }
 
 void HandleKernelSelectFailure(const KernelGraphPtr &graph, const CNodePtr &node,

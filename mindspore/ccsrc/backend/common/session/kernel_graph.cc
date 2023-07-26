@@ -15,22 +15,27 @@
  */
 #include "include/backend/kernel_graph.h"
 #include <algorithm>
+#include <exception>
 #include <queue>
 #include <set>
-#include <exception>
-#include "utils/hash_set.h"
-#include "mindspore/core/ops/core_ops.h"
-#include "include/common/utils/utils.h"
-#include "utils/check_convert_utils.h"
-#include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/backend/kernel_info.h"
-#include "kernel/kernel_build_info.h"
-#include "runtime/device/kernel_runtime_manager.h"
-#include "kernel/common_utils.h"
-#include "include/backend/optimizer/helper.h"
-#include "utils/anf_utils.h"
 #include "backend/common/session/exec_order_builder.h"
+#include "include/backend/anf_runtime_algorithm.h"
+#include "include/backend/kernel_info.h"
+#include "include/backend/optimizer/helper.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
+#include "kernel/kernel_build_info.h"
+#include "ops/array_ops.h"
+#include "ops/framework_ops.h"
+#include "ops/nn_optimizer_ops.h"
+#include "ops/other_ops.h"
+#include "ops/sequence_ops.h"
+#include "runtime/device/kernel_runtime_manager.h"
+#include "utils/anf_utils.h"
+#include "utils/check_convert_utils.h"
+#include "utils/hash_set.h"
 
 namespace mindspore {
 namespace session {
@@ -38,7 +43,8 @@ namespace {
 constexpr auto kIsFeatureMapOutput = "IsFeatureMapOutput";
 constexpr auto kIsFeatureMapInputList = "IsFeatureMapInputList";
 constexpr size_t k5dDims = 5;
-const std::set<std::string> kOpAssignKernelNameList = {prim::kAssign, prim::kAssignAdd, prim::kAssignSub};
+const std::set<std::string> kOpAssignKernelNameList = {mindspore::kAssignOpName, mindspore::kAssignAddOpName,
+                                                       mindspore::kAssignSubOpName};
 
 std::vector<AnfNodePtr> GetCallRealOutputs(const AnfNodePtr &call_node) {
   auto item_with_index =
@@ -1346,6 +1352,10 @@ bool KernelGraph::IsDatasetGraph() const {
 }
 
 std::string KernelGraph::ToString() const { return std::string("kernel_graph_").append(std::to_string(graph_id_)); }
+
+bool KernelGraph::FrontendNodeExistInFrontBackendMap(const AnfNodePtr &frontend_anf) {
+  return front_backend_anf_map_.find(frontend_anf) != front_backend_anf_map_.end();
+}
 
 bool KernelGraph::IsChildGraphResult(const AnfNodePtr &node) {
   std::vector<AnfNodePtr> child_graph_results;

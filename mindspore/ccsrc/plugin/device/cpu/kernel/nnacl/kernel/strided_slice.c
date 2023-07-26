@@ -20,7 +20,8 @@
 #include "nnacl/op_base.h"
 #include "nnacl/fp32/strided_slice_fp32.h"
 #include "nnacl/kernel/reshape.h"
-#include "nnacl/kernel/base_kernel.h"
+#include "nnacl/kernel/default_kernel_base.h"
+#include "nnacl/tensor_c_utils.h"
 
 #define MinStridedSlicePerThread 16384
 
@@ -80,8 +81,8 @@ int StridedSliceFastRun(StridedSliceStruct *strided_slice) {
 
   NNACL_CHECK_NULL_RETURN_ERR(strided_slice->base_.in_[FIRST_INPUT]->data_);
   NNACL_CHECK_NULL_RETURN_ERR(strided_slice->base_.in_[OUTPUT_INDEX]->data_);
-  return strided_slice->base_.env_->parallel_launch(strided_slice->base_.env_->thread_pool_, StridedSliceFaseRun,
-                                                    strided_slice, strided_slice->base_.thread_nr_);
+  return strided_slice->base_.env_->ParallelLaunch(strided_slice->base_.env_->thread_pool_, StridedSliceFaseRun,
+                                                   strided_slice, strided_slice->base_.thread_nr_);
 }
 
 bool StridedSliceMatchInOutShapeEqualPattern(StridedSliceStruct *strided_slice) {
@@ -129,7 +130,7 @@ int StridedSliceSoftCopyInputToOutput(StridedSliceStruct *strided_slice) {
   NNACL_CHECK_FALSE(total_size == 0, NNACL_STRIDED_SLICE_INVALID_DATA_SIZE);
 
   strided_slice->base_.thread_nr_ =
-    MSMIN((size_t)(strided_slice->base_.thread_nr_), UP_DIV(total_size, MinStridedSlicePerThread));
+    NNACL_MIN(strided_slice->base_.thread_nr_, UP_DIV(total_size, MinStridedSlicePerThread));
   if (strided_slice->base_.thread_nr_ < 1) {
     strided_slice->base_.thread_nr_ = 1;
   }
@@ -148,8 +149,8 @@ int StridedSliceSoftCopyInputToOutput(StridedSliceStruct *strided_slice) {
     reshape.block_size_ = block_size;
     reshape.total_size_ = total_size;
     reshape.base_.thread_nr_ = strided_slice->base_.thread_nr_;
-    return strided_slice->base_.env_->parallel_launch(strided_slice->base_.env_->thread_pool_, ParallelReshape,
-                                                      &reshape, strided_slice->base_.thread_nr_);
+    return strided_slice->base_.env_->ParallelLaunch(strided_slice->base_.env_->thread_pool_, ParallelReshape, &reshape,
+                                                     strided_slice->base_.thread_nr_);
   }
   return NNACL_OK;
 }
@@ -173,7 +174,7 @@ bool StridedSliceMatchFastPattern(StridedSliceStruct *strided_slice) {
   int axis_list_size = 0;
   for (size_t i = 0; i < in_tensor->shape_size_; i++) {
     if (in_tensor->shape_[i] != out_tensor->shape_[i]) {
-      axis_list[axis_list_size++] = i;
+      axis_list[axis_list_size++] = (int)i;
     }
   }
   if (axis_list_size == 1) {
@@ -192,10 +193,10 @@ void StridedSliceInitFastRunParam(StridedSliceStruct *strided_slice) {
   strided_slice->outer_ = 1;
   strided_slice->inner_ = 1;
   for (int i = 0; i < strided_slice->split_axis_; ++i) {
-    strided_slice->outer_ *= in_shape[i];
+    strided_slice->outer_ *= (size_t)in_shape[i];
   }
   for (size_t i = (size_t)strided_slice->split_axis_ + 1; i < input_tenspr->shape_size_; i++) {
-    strided_slice->inner_ *= in_shape[i];
+    strided_slice->inner_ *= (size_t)in_shape[i];
   }
 
   if (strided_slice->outer_ == 1) {
@@ -206,17 +207,17 @@ void StridedSliceInitFastRunParam(StridedSliceStruct *strided_slice) {
     strided_slice->parallel_on_outer_ = true;
   }
 
-  strided_slice->base_.thread_nr_ = strided_slice->base_.update_thread_(
+  strided_slice->base_.thread_nr_ = strided_slice->base_.UpdateThread(
     TC_TYPE(PrimType_StridedSlice, strided_slice->parallel_on_outer_), 1, 1,
     GetElementNum(strided_slice->base_.out_[OUTPUT_INDEX]), strided_slice->base_.thread_nr_);
 
   strided_slice->cal_num_per_thread_ =
     strided_slice->parallel_on_split_axis_
       ? UP_DIV(out_shape[strided_slice->split_axis_], strided_slice->base_.thread_nr_)
-      : UP_DIV(strided_slice->outer_, strided_slice->base_.thread_nr_);
+      : UP_DIV((int)strided_slice->outer_, strided_slice->base_.thread_nr_);
 }
 
-int strided_slice_resize(KernelBase *self) {
+int StridedSliceResize(KernelBase *self) {
   StridedSliceStruct *strided_slice = (StridedSliceStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(strided_slice);
 
@@ -244,7 +245,7 @@ int strided_slice_resize(KernelBase *self) {
   return NNACL_OK;
 }
 
-int strided_slice_compute(KernelBase *self) {
+int StridedSliceCompute(KernelBase *self) {
   StridedSliceStruct *strided_slice = (StridedSliceStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(strided_slice);
 
@@ -262,10 +263,10 @@ KernelBase *CreateStridedSlice(OpParameter *param, int data_type) {
   StridedSliceStruct *strided_slice = (StridedSliceStruct *)malloc(sizeof(StridedSliceStruct));
   NNACL_CHECK_NULL_RETURN_NULL(strided_slice);
   strided_slice->data_type_ = data_type;
-  strided_slice->base_.release = base_kernel_release;
-  strided_slice->base_.prepare = base_kernel_prepare_one_input;
-  strided_slice->base_.resize = strided_slice_resize;
-  strided_slice->base_.compute = strided_slice_compute;
+  strided_slice->base_.Release = DefaultRelease;
+  strided_slice->base_.Prepare = DefaultPrepare1In1Out;
+  strided_slice->base_.Resize = StridedSliceResize;
+  strided_slice->base_.Compute = StridedSliceCompute;
   return (KernelBase *)strided_slice;
 }
 

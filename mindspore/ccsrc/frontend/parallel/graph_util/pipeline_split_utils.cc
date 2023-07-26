@@ -14,21 +14,24 @@
  * limitations under the License.
  */
 
-#include <memory>
-#include <list>
-#include <set>
-#include <queue>
-#include <algorithm>
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
-#include "frontend/parallel/graph_util/generate_graph.h"
-#include "mindspore/core/ops/core_ops.h"
-#include "ir/value.h"
-#include "frontend/parallel/ops_info/ops_utils.h"
+#include <algorithm>
+#include <list>
+#include <memory>
+#include <queue>
+#include <set>
 #include "frontend/parallel/device_manager.h"
-#include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/graph_util/generate_graph.h"
+#include "frontend/parallel/graph_util/node_info.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "frontend/parallel/graph_util/node_info.h"
+#include "include/common/utils/parallel_context.h"
+#include "ir/value.h"
+#include "ops/array_ops.h"
+#include "ops/framework_ops.h"
+#include "ops/other_ops.h"
+#include "ops/sequence_ops.h"
 #include "utils/parallel_node_check.h"
 
 namespace mindspore {
@@ -70,7 +73,7 @@ static ValuePtr GetReceiveMicro(const CNodePtr &cnode) {
   while (!que.empty()) {
     auto front = que.front();
     que.pop();
-    visited.insert(front);
+    (void)(visited.insert(front));
     for (size_t i = 1; i < front->inputs().size(); ++i) {
       auto input = front->input(i);
       if (!input->isa<CNode>()) {
@@ -129,7 +132,58 @@ static bool IsValidNode(const AnfNodePtr &node, const AnfNodePtr &return_node, c
                      });
 }
 
+// judge if the graph call specified grad nodes, the specified grad nodes is in grad_graph
+// search if call specified grad nodes according to dfs
+static bool CallGradNodes(const FuncGraphPtr &graph, const FuncGraphPtr &grad_graph,
+                          std::set<FuncGraphPtr> *const visit) {
+  if (visit->find(graph) != visit->end()) {
+    return false;
+  }
+  if (graph == grad_graph) {
+    return true;
+  }
+  (void)(visit->insert(graph));
+  const auto &cnodes = graph->GetOrderedCnodes();
+  for (const auto &cnode : cnodes) {
+    const auto &abs = cnode->input(0)->abstract();
+    if (!abs || !abs->isa<abstract::AbstractFunction>()) {
+      continue;
+    }
+    const auto &abs_func = abs->cast<abstract::AbstractFunctionPtr>();
+    if (!abs_func->isa<abstract::FuncGraphAbstractClosure>()) {
+      continue;
+    }
+    const auto &abs_func_graph = abs->cast<abstract::FuncGraphAbstractClosurePtr>();
+    auto fg = abs_func_graph->func_graph();
+    if (fg && fg == grad_graph) {
+      return true;
+    }
+    if (CallGradNodes(fg, grad_graph, visit)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static FuncGraphPtr FindGradGraph(const FuncGraphPtr &root) {
+  const auto &nodes = DeepScopedGraphSearch(root->get_return());
+  for (const auto &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    const auto &cnode = node->cast<CNodePtr>();
+    if (cnode->HasPrimalAttr(PARAMETER_START_SHARE_CELL) && cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      const auto &grad_graph = cnode->func_graph();
+      MS_LOG(INFO) << "The specified grad nodes is in graph " << grad_graph->ToString();
+      return grad_graph;
+    }
+  }
+  MS_LOG(EXCEPTION) << "Stage0: The grad graph has not been found in lazy inline mode.";
+  return nullptr;
+}
+
 static void SetParameterStartForCellShare(const FuncGraphPtr &root) {
+  MS_EXCEPTION_IF_NULL(root);
   auto share_cell = EnableShareCell();
   if (!share_cell) {
     return;
@@ -137,58 +191,60 @@ static void SetParameterStartForCellShare(const FuncGraphPtr &root) {
   if (!IsFirstStage()) {
     return;
   }
-  FuncGraphPtr grad_main_graph;
-  auto nodes = DeepScopedGraphSearch(root->get_return());
-  for (auto &node : nodes) {
-    if (!node->isa<CNode>()) {
-      continue;
-    }
-    auto cnode = node->cast<CNodePtr>();
-    if (cnode->HasPrimalAttr(PARAMETER_START_SHARE_CELL) && cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
-      grad_main_graph = cnode->func_graph();
-      break;
-    }
-  }
+  FuncGraphPtr grad_graph = FindGradGraph(root);
+  MS_EXCEPTION_IF_NULL(grad_graph);
   const auto &manager = root->manager();
   auto node_user_map = manager->node_users();
   auto all_nodes = root->GetOrderedCnodes();
+  std::set<FuncGraphPtr> call_grad_nodes;
+  bool has_find = false;
   for (auto &node : all_nodes) {
     // if cnode is a call_backward node
     if (!IsPrimitiveCNode(node->input(0), prim::kPrimTupleGetItem)) {
       continue;
     }
     const auto &abs = node->input(0)->abstract();
-    if (abs == nullptr || !abs->isa<abstract::AbstractFunction>()) {
+    if (!abs || !abs->isa<abstract::AbstractFunction>()) {
       continue;
     }
     const auto &abs_func = abs->cast<abstract::AbstractFunctionPtr>();
-    if (abs_func->isa<abstract::FuncGraphAbstractClosure>()) {
-      const auto &abs_func_graph = abs->cast<abstract::FuncGraphAbstractClosurePtr>();
-      auto fg = abs_func_graph->func_graph();
-      if (fg != nullptr && fg == grad_main_graph) {
-        auto micro = GetReceiveMicro(node);
-        MS_EXCEPTION_IF_NULL(micro);
-        auto node_abs = node->abstract();
-        if (node_abs->isa<abstract::AbstractTuple>()) {
-          CNodePtr next = nullptr;
-          const auto &users = node_user_map[node];
-          for (const auto &user : users) {
-            const auto &cuser = user.first->cast<CNodePtr>();
-            MS_EXCEPTION_IF_NULL(cuser);
-            if (IsPrimitiveCNode(cuser, prim::kPrimTupleGetItem) &&
-                IsValidNode(cuser, root->get_return(), node_user_map)) {
-              next = cuser;
-              break;
-            }
-          }
-          node->set_user_data<AnfNode>(CALL_BACKWARD_END_NEXT, next);
-        }
-        node->AddPrimalAttr(MICRO, micro);
-        node->AddPrimalAttr(PARAMETER_START, micro);
-      }
+    if (!abs_func->isa<abstract::FuncGraphAbstractClosure>()) {
+      continue;
     }
+    std::set<FuncGraphPtr> visit;
+    const auto &abs_func_graph = abs->cast<abstract::FuncGraphAbstractClosurePtr>();
+    auto fg = abs_func_graph->func_graph();
+    if (!fg || (call_grad_nodes.find(fg) == call_grad_nodes.end() && !CallGradNodes(fg, grad_graph, &visit))) {
+      continue;
+    }
+    if (call_grad_nodes.find(fg) == call_grad_nodes.end()) {
+      (void)(call_grad_nodes.insert(fg));
+    }
+    auto micro = GetReceiveMicro(node);
+    MS_EXCEPTION_IF_NULL(micro);
+    auto node_abs = node->abstract();
+    if (node_abs->isa<abstract::AbstractTuple>()) {
+      CNodePtr next = nullptr;
+      const auto &users = node_user_map[node];
+      for (const auto &user : users) {
+        const auto &cuser = user.first->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(cuser);
+        if (IsPrimitiveCNode(cuser, prim::kPrimTupleGetItem) && IsValidNode(cuser, root->get_return(), node_user_map)) {
+          next = cuser;
+          break;
+        }
+      }
+      node->set_user_data<AnfNode>(CALL_BACKWARD_END_NEXT, next);
+    }
+    has_find = true;
+    node->AddPrimalAttr(MICRO, micro);
+    node->AddPrimalAttr(PARAMETER_START, micro);
   }
-  return;
+  if (!has_find) {
+    MS_LOG(EXCEPTION) << "Stage0: The backward end flag has not been marked in lazy inline mode.";
+  } else {
+    MS_LOG(INFO) << "Stage0: The backward end flag has been marked in lazy inline mode.";
+  }
 }
 
 AnfNodePtr FindAccuGrad(const CNodePtr &cnode) {
@@ -377,18 +433,16 @@ AnfNodePtr FindGradAccuParameter(const std::vector<AnfNodePtr> &parameters, cons
 
 // If the graph likes the followings:
 // 1. MicroStepAllGather->MirrorMicro->load, we need to visit the param after the load
-std::vector<std::pair<AnfNodePtr, int>> FindNextNode(const std::pair<AnfNodePtr, int> &node_ptr) {
-  MS_EXCEPTION_IF_NULL(node_ptr.first->func_graph());
-  MS_EXCEPTION_IF_NULL(node_ptr.first->func_graph()->manager());
-  auto node_users_map = node_ptr.first->func_graph()->manager()->node_users();
+std::vector<std::pair<AnfNodePtr, int>> FindNextNode(const std::pair<AnfNodePtr, int> &node_ptr,
+                                                     const NodeUsersMap &node_users_map) {
   std::vector<std::pair<AnfNodePtr, int>> to_be_visited_set;
-  if (!IsPrimitiveCNode(node_ptr.first, prim::kPrimMirrorMicroStep) &&
-      !IsPrimitiveCNode(node_ptr.first, prim::kPrimMicroStepAllGather) &&
-      !IsPrimitiveCNode(node_ptr.first, prim::kPrimLoad)) {
+  if (!IsSomePrimitiveList(
+        node_ptr.first->cast<CNodePtr>(),
+        {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name(), prim::kPrimLoad->name()})) {
     (void)to_be_visited_set.emplace_back(node_ptr);
     return to_be_visited_set;
   }
-  auto node_set = node_users_map[node_ptr.first];
+  auto node_set = node_users_map.at(node_ptr.first);
   std::queue<std::pair<std::shared_ptr<AnfNode>, int>> visited;
   for (auto &node_user : node_set) {
     visited.push(node_user);
@@ -396,12 +450,12 @@ std::vector<std::pair<AnfNodePtr, int>> FindNextNode(const std::pair<AnfNodePtr,
   while (visited.size() >= 1) {
     auto node = visited.front();
     visited.pop();
-    if (!IsPrimitiveCNode(node.first, prim::kPrimMirrorMicroStep) &&
-        !IsPrimitiveCNode(node.first, prim::kPrimMicroStepAllGather) &&
-        !IsPrimitiveCNode(node.first, prim::kPrimLoad)) {
+    if (!IsSomePrimitiveList(
+          node.first->cast<CNodePtr>(),
+          {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name(), prim::kPrimLoad->name()})) {
       (void)to_be_visited_set.emplace_back(node);
     } else {
-      auto next_node_set = node_users_map[node.first];
+      auto next_node_set = node_users_map.at(node.first);
       for (auto &node_user : next_node_set) {
         visited.push(node_user);
       }
@@ -417,11 +471,11 @@ std::set<std::pair<AnfNodePtr, int>> FuncNodeUsersSet(const AnfNodePtr &paramete
   auto node_users = node_users_map[parameter];
   std::set<std::pair<AnfNodePtr, int>> all_node_users;
   for (auto &n_pair : node_users) {
-    auto users_skip_virtual_nodes = FindNextNode(n_pair);
+    auto users_skip_virtual_nodes = FindNextNode(n_pair, node_users_map);
     for (const auto &node_pair : users_skip_virtual_nodes) {
       auto func_node_users = FuncGraphNodeUsers(node_pair);
       if (func_node_users.empty()) {
-        all_node_users.insert(node_pair);
+        (void)all_node_users.insert(node_pair);
         continue;
       }
       for (const auto &func_node_user : func_node_users) {
@@ -486,7 +540,13 @@ void AddVirtualAssignAdd(const FuncGraphPtr &root) {
       if (IsPrimitiveCNode(temp_node.first, prim::kPrimCast)) {
         temp_node = *node_users_map[temp_node.first].begin();
       }
-      auto node_set = FindNextNode(temp_node);
+      if (!IsSomePrimitiveList(
+            temp_node.first->cast<CNodePtr>(),
+            {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name(), prim::kPrimLoad->name()})) {
+        InsertVirtualAssignAdd(temp_node, root->manager(), accu_parameter, node_users_map);
+        continue;
+      }
+      auto node_set = FindNextNode(temp_node, node_users_map);
       for (auto &node_user : node_set) {
         InsertVirtualAssignAdd(node_user, root->manager(), accu_parameter, node_users_map);
       }
@@ -860,10 +920,8 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
   int64_t slice_index = 0;
   auto all_nodes = DeepScopedGraphSearch(root->get_return());
   for (auto &node : all_nodes) {
-    if (!node->isa<CNode>()) {
-      continue;
-    }
-    if (IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+    if (!node->isa<CNode>() || IsPrimitiveCNode(node, prim::kPrimDepend) ||
+        IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
       continue;
     }
     auto prim = GetCNodePrimitive(node);
@@ -893,20 +951,21 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
       if (prim->HasAttr(PARAMETER_MICRO)) {
         allreduce_params->push_back(node);
       }
-    } else {
-      if (cnode->HasPrimalAttr(PIPELINE_BEGIN)) {
-        if (IsPrimitiveCNode(cnode, prim::kPrimStridedSlice)) {
-          cnode->AddPrimalAttr(SLICE_INDEX, MakeValue(slice_index));
-          slice_index += 1;
-        }
-        forward_start->push_back(node);
+      continue;
+    }
+    // the return of cnode->HasPrimalAttr(kPrimalAttrForwardNodeName) is false.
+    if (cnode->HasPrimalAttr(PIPELINE_BEGIN)) {
+      if (IsPrimitiveCNode(cnode, prim::kPrimStridedSlice)) {
+        cnode->AddPrimalAttr(SLICE_INDEX, MakeValue(slice_index));
+        slice_index += 1;
       }
-      if (cnode->HasPrimalAttr(PIPELINE_END)) {
-        forward_end->push_back(node);
-      }
-      if (cnode->HasPrimalAttr(PIPELINE_PARAM)) {
-        forward_params->push_back(node);
-      }
+      forward_start->push_back(node);
+    }
+    if (cnode->HasPrimalAttr(PIPELINE_END)) {
+      forward_end->push_back(node);
+    }
+    if (cnode->HasPrimalAttr(PIPELINE_PARAM)) {
+      forward_params->push_back(node);
     }
   }
   std::sort((*backward_start).begin(), (*backward_start).end(), CompFunc);
@@ -992,7 +1051,8 @@ void Reorder(const FuncGraphPtr &root) {
     if (!node->isa<CNode>()) {
       continue;
     }
-    if (IsSomePrimitive(node->cast<CNodePtr>(), kNPUClearFloatStatusOpName)) {
+    if (IsSomePrimitive(node->cast<CNodePtr>(), kNPUClearFloatStatusOpName) ||
+        IsSomePrimitive(node->cast<CNodePtr>(), kNPUClearFloatStatusV2OpName)) {
       InsertDepend(node, forward_end.front(), manager, root);
       break;
     }

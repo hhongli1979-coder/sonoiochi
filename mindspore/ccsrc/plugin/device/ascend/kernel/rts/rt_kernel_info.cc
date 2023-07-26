@@ -17,6 +17,8 @@
 #include "plugin/device/ascend/kernel/rts/rt_kernel_info.h"
 #include <unordered_map>
 #include <algorithm>
+#include "ops/ascend_op_name.h"
+#include "ops/other_op_name.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -83,7 +85,7 @@ void GetRtKelInfo(const CNodePtr &kernel_node,
     kernel_build_info_builder->SetOutputsDeviceType({TypeId::kObjectTypeUMonad});
     kernel_build_info_builder->SetOutputsKernelObjectType({KernelObjectType::TENSOR});
     // set other info
-    kernel_build_info_builder->SetFusionType(kernel::kPatternOpaque);
+    kernel_build_info_builder->SetFusionType(kPatternOpaque);
     kernel_build_info_builder->SetProcessor(kernel::Processor::AICORE);
     kernel_build_info_builder->SetKernelType(KernelType::RT_KERNEL);
     kernel_info_list->push_back(kernel_build_info_builder->Build());

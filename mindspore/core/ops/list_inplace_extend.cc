@@ -16,22 +16,22 @@
 
 #include "ops/list_inplace_extend.h"
 
-#include <vector>
-#include <string>
-#include <memory>
 #include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
 
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/primitive.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/sequence_ops.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -81,7 +81,7 @@ AbstractBasePtr ListInplaceExtendInfer(const abstract::AnalysisEnginePtr &, cons
       if (target_shape_vec.size() == 1) {
         (void)new_element_shape.emplace_back(1);
       } else {
-        std::copy(target_shape_vec.begin() + 1, target_shape_vec.end(), std::back_inserter(new_element_shape));
+        (void)std::copy(target_shape_vec.begin() + 1, target_shape_vec.end(), std::back_inserter(new_element_shape));
       }
       auto new_element_abs =
         abstract::MakeAbstractTensor(std::make_shared<abstract::Shape>(new_element_shape), target_abs->BuildType());
@@ -92,9 +92,7 @@ AbstractBasePtr ListInplaceExtendInfer(const abstract::AnalysisEnginePtr &, cons
   }
   abstract::AbstractListPtr ret = std::make_shared<abstract::AbstractList>(new_elements);
 
-  if (!data_abs->has_list_py_obj()) {
-    MS_LOG(ERROR) << "Missing python object for list inplace Extend.";
-  } else {
+  if (data_abs->has_list_py_obj()) {
     ret = AbstractBroaden(ret)->cast<abstract::AbstractListPtr>();
     ret->set_list_user_data(data_abs->list_user_data());
   }

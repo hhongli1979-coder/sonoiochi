@@ -19,6 +19,11 @@
 #include <vector>
 #include <memory>
 #include <map>
+#include "ops/math_op_name.h"
+#include "ops/sequence_ops.h"
+#include "ops/nn_optimizer_ops.h"
+#include "ops/nn_ops.h"
+#include "ops/framework_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/convert_utils.h"
 using std::vector;

@@ -16,22 +16,21 @@
 #ifndef MINDSPORE_CORE_OPS_SHAPE_CALC_H_
 #define MINDSPORE_CORE_OPS_SHAPE_CALC_H_
 
-#include <vector>
 #include <memory>
+#include <vector>
 #include "ir/anf.h"
-#include "ops/base_operator.h"
-#include "mindapi/base/macros.h"
 #include "ir/functor.h"
-#include "include/common/utils/utils.h"
+#include "mindapi/base/macros.h"
+#include "ops/base_operator.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kAttrValueDepend = "value_depend";
-
+constexpr auto kNameShapeCalc = "ShapeCalc";
 class MIND_API ShapeCalc : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ShapeCalc);
-  ShapeCalc() : BaseOperator(kShapeCalc) { InitIOName({"inputs"}, {"outputs"}); }
+  ShapeCalc() : BaseOperator(kNameShapeCalc) { InitIOName({"inputs"}, {"outputs"}); }
 
   ShapeCalcFunctorPtr get_functor() const;
   std::vector<int64_t> get_value_depend() const;

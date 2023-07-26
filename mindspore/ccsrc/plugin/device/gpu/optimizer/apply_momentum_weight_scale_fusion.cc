@@ -19,6 +19,11 @@
 #include <vector>
 #include <string>
 
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/nn_optimizer_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
@@ -118,7 +123,7 @@ const AnfNodePtr ApplyMomentumWeightDecayScaleFusion::Process(const FuncGraphPtr
   MS_EXCEPTION_IF_NULL(momentum);
   MS_EXCEPTION_IF_NULL(monad_state);
 
-  auto prim = std::make_shared<Primitive>(kFusedWeightScaleApplyMomentum);
+  auto prim = std::make_shared<Primitive>(kFusedWeightScaleApplyMomentumOpName);
   MS_EXCEPTION_IF_NULL(prim);
   auto gradient = GetCastInput(cast_gradient);
   MS_EXCEPTION_IF_NULL(gradient);

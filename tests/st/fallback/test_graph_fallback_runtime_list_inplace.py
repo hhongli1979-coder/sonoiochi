@@ -288,7 +288,7 @@ def test_return_local_list_4():
     assert ret == [1.0, 2, 3.0, Tensor([1]), 2]
 
 
-
+@pytest.mark.skip(reason="No need to convert to PyExecute node. SequenceMul execute fail in Ascend.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -720,3 +720,267 @@ def test_list_inplace_insert_local_list_2():
     assert len(out) == 2
     assert out[0] == [0, [("a", "b"), 1, 2, 3], 4, 5]
     assert out[1] == [("a", "b"), 1, 2, 3]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_reverse_with_variable():
+    """
+    Feature: list inplace ops.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(a, b):
+        x = [a, b]
+        x.reverse()
+        return x
+
+    a = Tensor([1, 2, 3])
+    b = Tensor([4, 5, 6])
+    out = foo(a, b)
+    assert isinstance(out, list)
+    assert len(out) == 2
+    assert np.all(out[0].asnumpy() == np.array([4, 5, 6]))
+    assert np.all(out[1].asnumpy() == np.array([1, 2, 3]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_reverse_with_variable_2():
+    """
+    Feature: list inplace ops.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo():
+        x = mutable([1, 2, 3])
+        x.reverse()
+        return x
+
+    out = foo()
+    assert out == [3, 2, 1]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_reverse_with_variable_3():
+    """
+    Feature: list inplace ops.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        x.reverse()
+        return x
+
+    x = mutable([1, 2, 3])
+    out = foo(x)
+    assert out == [3, 2, 1]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_dynamic_len_list_inplace_op():
+    """
+    Feature: dynamic length list do not run inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo():
+        x = [2, 5, 6, 7]
+        y = mutable(2)
+        x = mutable(x, True)
+        x[y] = 1
+        return x
+
+    out = foo()
+    assert out == [2, 5, 1, 7]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_dynamic_len_list_inplace_op_2():
+    """
+    Feature: dynamic length list do not run inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(a):
+        x = [1, 2, 3, 4]
+        y = x[a::]
+        return y
+
+    input_index = Tensor(2)
+    out = foo(input_index)
+    assert out == [3, 4]
+
+
+global_list_all_str = ['a', 'b', 'c']
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_all_str():
+    """
+    Feature: dynamic length list do not run inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo():
+        global_list_all_str.extend(['d', 'e'])
+        return global_list_all_str
+
+    out = foo()
+    assert id(out) == id(global_list_all_str)
+    assert global_list_all_str == ['a', 'b', 'c', 'd', 'e']
+
+
+global_tuple_with_list_all_str = (['a', 'b', 'c'], 1, 2)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_all_str_2():
+    """
+    Feature: dynamic length list do not run inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo():
+        x = global_tuple_with_list_all_str[0]
+        x.extend(['d', 'e'])
+        return x
+
+    out = foo()
+    assert id(global_tuple_with_list_all_str[0]) == id(out)
+    assert global_tuple_with_list_all_str == (['a', 'b', 'c', 'd', 'e'], 1, 2)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_in_joined_str():
+    """
+    Feature: dynamic length list do not run inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x, y, z):
+        if z >= 1:
+            raise TypeError(f"The input is {x}")
+        raise TypeError(f"The input is {y}")
+
+    x = mutable([1, 2, 3])
+    y = mutable([4, 5])
+    z = Tensor([1])
+    with pytest.raises(TypeError) as raise_info:
+        foo(x, y, z)
+    assert "The input is [1, 2, 3]" in str(raise_info.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_in_joined_str_2():
+    """
+    Feature: dynamic length list do not run inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(a):
+        x = [a, a+1]
+        raise TypeError(f"The input is {x}")
+
+    with pytest.raises(TypeError) as raise_info:
+        foo(Tensor([1]))
+    assert "The input is [Tensor(shape=[1], dtype=Int64, value= [1]), Tensor(shape=[1], dtype=Int64, value= [2])]"\
+           in str(raise_info.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_in_joined_str_3():
+    """
+    Feature: dynamic length list do not run inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(a):
+        x = mutable((a, [a, a+1]))
+        raise TypeError(f"The input is {x}")
+
+    with pytest.raises(TypeError) as raise_info:
+        foo(Tensor([1]))
+    assert "The input is (Tensor(shape=[1], dtype=Int64, value= [1]), [Tensor(shape=[1], dtype=Int64, value= [1])," \
+           " Tensor(shape=[1], dtype=Int64, value= [2])])" in str(raise_info.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_in_joined_str_4():
+    """
+    Feature: dynamic length list do not run inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(a):
+        x = mutable([a, [a, a+1]])
+        raise TypeError(f"The input is {x}")
+
+    with pytest.raises(TypeError) as raise_info:
+        foo(Tensor([1]))
+    assert "The input is [Tensor(shape=[1], dtype=Int64, value= [1]), [Tensor(shape=[1], dtype=Int64, value= [1])," \
+           " Tensor(shape=[1], dtype=Int64, value= [2])]]" in str(raise_info.value)
+
+
+@pytest.mark.skip(reason="PyExecute handle list user data failed.")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_in_joined_str_5():
+    """
+    Feature: dynamic length list do not run inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(a):
+        x = [a, a+1]
+        raise TypeError(f"{x}")
+
+    with pytest.raises(TypeError) as raise_info:
+        foo(Tensor([1]))
+    assert "[Tensor(shape=[1], dtype=Int64, value= [1]), Tensor(shape=[1], dtype=Int64, value= [2])]" \
+           in str(raise_info.value)

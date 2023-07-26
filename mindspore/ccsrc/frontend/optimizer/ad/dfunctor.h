@@ -27,14 +27,14 @@
 #include <unordered_map>
 
 #include "utils/hash_map.h"
+#include "mindspore/core/ops/sequence_ops.h"
 #include "ir/anf.h"
 #include "ir/meta_func_graph.h"
 #include "ir/func_graph_cloner.h"
-#include "pipeline/jit/resource.h"
+#include "pipeline/jit/ps/resource.h"
 #include "frontend/optimizer/ad/adjoint.h"
-#include "frontend/optimizer/ad/pynative_dfunctor.h"
 #include "frontend/operator/ops.h"
-#include "pipeline/jit/debug/trace.h"
+#include "pipeline/jit/ps/debug/trace.h"
 #include "include/common/utils/utils.h"
 
 namespace mindspore {
@@ -245,6 +245,10 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
 
   if constexpr (std::is_same<T, PrimitivePtr>::value) {
     PrimitivePtr primitive = primal;
+    auto prim_recompute_attr = primitive->GetAttr(kAttrRecompute);
+    if (prim_recompute_attr != nullptr && prim_recompute_attr->isa<BoolImm>() && GetValue<bool>(prim_recompute_attr)) {
+      cloned_bprop_fg->set_flag(FUNC_GRAPH_RECOMPUTE_GRAD_GRAPH, true);
+    }
     TransformArgsForPrimitive(mng, cloned_bprop_fg, primal, outer, &transf_args);
     (void)transf_args.insert(transf_args.cbegin(), NewValueNode(primal));
   } else {

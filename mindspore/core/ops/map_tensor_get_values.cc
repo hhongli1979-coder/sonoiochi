@@ -15,28 +15,27 @@
  */
 #include "ops/map_tensor_get_values.h"
 
-#include <vector>
 #include <memory>
+#include <vector>
 
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "ir/anf.h"
 #include "ir/dtype/tensor_type.h"
 #include "mindapi/base/shape_vector.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/sparse_tensor_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(MapTensorGetValues, BaseOperator);
 
-abstract::ShapePtr MapTensorGetValuesInferShape(const PrimitivePtr &prim,
-                                                const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr MapTensorGetValuesInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   // Check argument abstracts.
   auto abs_map_tensor =
     CheckAndConvertUtils::CheckArgs<abstract::AbstractMapTensor>(kNameMapTensorGetValues, input_args, kInputIndex0);
@@ -51,7 +50,7 @@ abstract::ShapePtr MapTensorGetValuesInferShape(const PrimitivePtr &prim,
   return std::make_shared<abstract::Shape>(shape_vec);
 }
 
-TypePtr MapTensorGetValuesInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr MapTensorGetValuesInferType(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto abs_map_tensor =
     CheckAndConvertUtils::CheckArgs<abstract::AbstractMapTensor>(kNameMapTensorGetValues, input_args, kInputIndex0);
   auto map_tensor_type = abs_map_tensor->map_tensor_type();
@@ -60,7 +59,7 @@ TypePtr MapTensorGetValuesInferType(const PrimitivePtr &prim, const std::vector<
   return value_dtype;
 }
 
-AbstractBasePtr MapTensorGetValuesInfer(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+AbstractBasePtr MapTensorGetValuesInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   // Check number of arguments.

@@ -21,6 +21,10 @@
 #include <vector>
 #include <map>
 #include <set>
+#include "ops/nn_op_name.h"
+#include "ops/structure_ops.h"
+#include "ops/math_ops.h"
+#include "ops/array_ops.h"
 #include "mindspore/core/utils/anf_utils.h"
 #include "frontend/parallel/auto_parallel/costmodel.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
@@ -85,7 +89,7 @@ ValuePtr ConvertPrimToPrimPy(const PrimitivePtr &primc) {
   }
   auto new_prim = parallel::CreateOpInstance(attrs, primc->name(), "");
   MS_EXCEPTION_IF_NULL(new_prim);
-  (void)new_prim->cast_ptr<Primitive>()->SetAttrs(primc->attrs());
+  (void)new_prim->cast<PrimitivePtr>()->SetAttrs(primc->attrs());
   // prim can be cached when prim has no attrs
   constexpr size_t kOnlyIONames = 2;
   if ((primc->attrs().size() == kOnlyIONames) && primc->HasAttr("input_names") && primc->HasAttr("output_names")) {
@@ -160,25 +164,11 @@ AnfNodePtr TryExpandCNodeFE(const AnfNodePtr &node) {
   if (!graphkernel::CanExpandFallback(node)) {
     return nullptr;
   }
-  using graphkernel::InputToAttrDeco;
   auto primitive = GetCNodePrimitive(node);
   if (primitive == nullptr) {
     return nullptr;
   }
   auto expander = graphkernel::GetExpander(node);
-  std::map<std::string, graphkernel::ExpanderCreatorFuncList> creators = {
-    {prim::kPrimExpandDims->name(), {InputToAttrDeco::Creator}},
-    {prim::kPrimReshape->name(), {InputToAttrDeco::Creator}},
-    {prim::kPrimReduceMean->name(), {InputToAttrDeco::Creator}},
-    {prim::kPrimGather->name(), {InputToAttrDeco::Creator}},
-    {kTileOpName, {InputToAttrDeco::Creator}},
-    {kSliceOpName, {InputToAttrDeco::Creator}},
-  };
-  const auto &iter = creators.find(GetCNodePrimitive(node)->name());
-  if (iter != creators.end()) {
-    expander = graphkernel::WrapExpander(expander, iter->second);
-  }
-  expander = graphkernel::AttrToInputDeco::Creator(expander);
   expander = PrimToPrimPyDecorator::Creator(expander);
   auto new_node = expander->Run(node);
   auto expand_fg = GetCNodeFuncGraph(new_node);

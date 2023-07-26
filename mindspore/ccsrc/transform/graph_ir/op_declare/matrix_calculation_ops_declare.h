@@ -17,10 +17,10 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_MATRIX_CALCULATION_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_MATRIX_CALCULATION_OPS_DECLARE_H_
 
-#include "utils/hash_map.h"
-#include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
-#include "ops/matrix_calculation_ops.h"
+#include "inc/ops/matrix_calculation_ops.h"
+#include "transform/graph_ir/op_declare/op_declare_macro.h"
+#include "utils/hash_map.h"
 
 DECLARE_OP_ADAPTER(TensorScatterUpdate)
 DECLARE_OP_USE_OUTPUT(TensorScatterUpdate)
@@ -114,4 +114,7 @@ DECLARE_OP_USE_OUTPUT(TensorScatterAdd)
 
 DECLARE_OP_ADAPTER(Triu)
 DECLARE_OP_USE_OUTPUT(Triu)
+
+DECLARE_OP_ADAPTER(MatrixDiagV3)
+DECLARE_OP_USE_OUTPUT(MatrixDiagV3)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_MATRIX_CALCULATION_OPS_DECLARE_H_

@@ -15,11 +15,9 @@
  */
 #include "ops/sigmoid.h"
 
-#include <vector>
 #include <set>
+#include <vector>
 
-#include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -27,11 +25,14 @@
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
 #include "ir/primitive.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/lite_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "ops/op_utils.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -46,12 +47,6 @@ class SigmoidInfer : public abstract::OpInferBase {
     (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kGreaterEqual, 1,
                                              prim_name);
     (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
-
-    auto output_shape_ptr = input_args[0]->BuildShape();
-    auto output_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(output_shape_ptr)[kShape];
-    if (IsDynamic(output_shape)) {
-      return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
-    }
     return input_args[0]->BuildShape();
   }
 
@@ -60,8 +55,8 @@ class SigmoidInfer : public abstract::OpInferBase {
     auto prim_name = prim->name();
     (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, prim_name);
     auto x_dtype = input_args[0]->BuildType();
-    (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, common_valid_types_with_complex_and_bool,
-                                                     prim->name());
+    const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, valid_types, prim->name());
     return x_dtype;
   }
 };

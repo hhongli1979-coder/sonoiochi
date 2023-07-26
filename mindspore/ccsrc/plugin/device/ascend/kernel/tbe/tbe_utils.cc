@@ -40,7 +40,7 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
 #include "include/common/utils/json_operation_utils.h"
 #include "mindspore/ccsrc/include/common/debug/common.h"
-#include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 #include "mindspore/core/utils/file_utils.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 
@@ -133,10 +133,9 @@ std::string TbeUtils::GetOpDebugLevel() {
   auto env_level = common::GetEnv(kCOMPILER_OP_LEVEL);
   if (!env_level.empty()) {
     if (!TbeUtils::IsOneOf(value_ranges, std::stoul(env_level.c_str()))) {
-      MS_LOG(WARNING)
-        << "Invalid environment variable '" << kCOMPILER_OP_LEVEL << "': " << env_level
-        << ", the value should be in [0, 1, 2, 3, 4], now using the default value 3."
-           "Get more detail info at https://www.mindspore.cn/tutorials/experts/zh-CN/master/env/env_var_list.html";
+      MS_LOG(WARNING) << "Invalid environment variable '" << kCOMPILER_OP_LEVEL << "': " << env_level
+                      << ", the value should be in [0, 1, 2, 3, 4], now using the default value 3."
+                         "Get more detail info at https://www.mindspore.cn/docs/zh-CN/master/note/env_var_list.html";
     } else {
       op_debug_level = env_level;
     }
@@ -237,7 +236,7 @@ void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &inf
   }
   auto realpath = Common::CreatePrefixPath(path, true);
   if (!realpath.has_value()) {
-    MS_LOG(WARNING) << "Invalid environment variable '" << kCOMPILER_CACHE_PATH
+    MS_LOG(WARNING) << "Invalid environment variable '" << kCompilerCachePath
                     << "' and invalid arg compile_cache_path in context, the path is: " << realpath.value()
                     << ". Please check (1) whether the path exists, "
                     << "(2) whether the path has the access permission, (3) whether the path is too long. ";

@@ -22,6 +22,8 @@
 #include <map>
 #include <climits>
 
+#include "ops/structure_op_name.h"
+#include "ops/array_ops.h"
 #include "include/common/utils/utils.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_mod.h"
 #include "proto/tensor.pb.h"

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "backend/common/graph_kernel/core/transform_op_optimizer.h"
+
 #include <algorithm>
 #include <vector>
 #include <queue>
@@ -23,9 +24,11 @@
 #include <string>
 #include <tuple>
 #include <functional>
+
 #include "ir/graph_utils.h"
 #include "utils/anf_utils.h"
 #include "backend/common/graph_kernel/model/lite_graph.h"
+#include "backend/common/graph_kernel/model/graph_builder.h"
 #include "backend/common/graph_kernel/model/op_register.h"
 #include "backend/common/graph_kernel/core/graph_builder.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
@@ -210,6 +213,16 @@ class MinCut {
   std::vector<MinCutEdge> edges_;
   std::vector<Edge> original_edges_;
 };
+
+bool IsDynamicShapeGraph(const inner::LiteGraphPtr &litegraph) {
+  MS_EXCEPTION_IF_NULL(litegraph);
+  for (auto &op : litegraph->ops()) {
+    if (IsDynamic(op->shape)) {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
 using inner::LiteGraph;
@@ -250,7 +263,7 @@ bool TransformOp::IsTransformOp(const NodePtr &node) {
 
 bool TransformOp::NeedInsert(const NodePtr &input_node) const {
   // a trick, if the node's size of 1, it's not need to insert transform op.
-  return input_node->tensor_size() > 1;
+  return input_node->tensor_size() != 1;
 }
 
 FormatType TransformOp::GetFormatType(const std::string &fmt) {
@@ -258,8 +271,18 @@ FormatType TransformOp::GetFormatType(const std::string &fmt) {
   return fmt == format_a_ ? FormatType::kFormatA : FormatType::kFormatB;
 }
 
+void TransformOp::SetInput(const NodePtr &node, const NodePtr &input_node) { node->SetInputs({input_node}); }
+
 bool TransformOpCreator::IsTransOp(const NodePtr &node) const {
-  return node->NodeType() == NType::Primitive && node->As<PrimOp>()->op() == op_name_;
+  if (node->NodeType() == NType::Primitive) {
+    if (node->As<PrimOp>()->op() == op_name_) {
+      if (op_name_ == "Reshape") {
+        return node->format == node->input(0)->format;
+      }
+      return true;
+    }
+  }
+  return false;
 }
 
 class TransposeHandle : public TransformOp {
@@ -291,10 +314,25 @@ class TransposeHandle : public TransformOp {
       return nullptr;
     }
     auto op = inner::OpRegistry::Instance().NewOp(op_);
-    op->SetAttr("perm", MakeValue(perm));
+    auto perm_tensor = std::make_shared<tensor::Tensor>(perm, kInt64);
+    node_to_input_tensor_map_[op] = perm_tensor;
     op->SetAttr(kAttrDstFormat, MakeValue(dst_format));
     return op;
   }
+
+  void SetInput(const NodePtr &node, const NodePtr &input_node) override {
+    inner::GraphBuilder gb;
+    auto iter = node_to_input_tensor_map_.find(node);
+    if (iter == node_to_input_tensor_map_.end()) {
+      MS_LOG(EXCEPTION) << "Can't find input valueptr for node: " << node->ToString();
+    }
+    auto perm_tensor = iter->second;
+    auto perm_node = gb.Value(perm_tensor);
+    node->SetInputs({input_node, perm_node});
+  }
+
+ private:
+  std::map<NodePtr, tensor::TensorPtr> node_to_input_tensor_map_;
 };
 
 class LayoutTransformHandle : public TransformOp {
@@ -335,8 +373,20 @@ class ReshapeHandle : public TransformOp {
     auto op = inner::OpRegistry::Instance().NewOp(op_);
     auto out_format = trans_type == TransOpType::kTransAB ? format_b_ : format_a_;
     auto out_shape = DecodeShape(out_format);
-    op->SetAttr("shape", MakeValue(out_shape));
+    auto shape_tensor = std::make_shared<tensor::Tensor>(out_shape, kInt64);
+    node_to_input_tensor_map_[op] = shape_tensor;
     return op;
+  }
+
+  void SetInput(const NodePtr &node, const NodePtr &input_node) override {
+    inner::GraphBuilder gb;
+    auto iter = node_to_input_tensor_map_.find(node);
+    if (iter == node_to_input_tensor_map_.end()) {
+      MS_LOG(EXCEPTION) << "Can't find input valueptr for node: " << node->ToString();
+    }
+    auto shape_tensor = iter->second;
+    auto shape_node = gb.Value(shape_tensor);
+    node->SetInputs({input_node, shape_node});
   }
 
  private:
@@ -362,6 +412,8 @@ class ReshapeHandle : public TransformOp {
     }
     return res;
   }
+
+  std::map<NodePtr, tensor::TensorPtr> node_to_input_tensor_map_;
 };
 
 constexpr int kOutputIndex = -1;
@@ -405,13 +457,13 @@ class Mutator {
     }
     // for trans op or format-flexible op, visit node bidirectionally.
     for (auto &input : node->inputs()) {
-      if (input->NodeType() != NType::Value) {
+      if (input->NodeType() != NType::Tensor && input->NodeType() != NType::Scalar) {
         VisitNode(input, kOutputIndex);
       }
     }
     for (auto &user : node->users()) {
       for (auto user_idx : user.second) {
-        VisitNode(user.first->shared_from_this(), user_idx);
+        VisitNode(user.first->shared_from_this(), SizeToInt(user_idx));
       }
     }
   }
@@ -427,7 +479,7 @@ class Mutator {
       }
       if (node->NodeType() != NType::Parameter) {
         for (size_t i = 0; i < node->inputs().size(); i++) {
-          if (node->input(i)->NodeType() != NType::Value) {
+          if (node->input(i)->NodeType() != NType::Tensor && node->input(i)->NodeType() != NType::Scalar) {
             fmt_type[{node, i}] = op_handle_->GetFormatType(op_handle_->GetFormat(node->input(i)));
           }
         }
@@ -437,7 +489,7 @@ class Mutator {
     if (index < 0) {
       for (const auto &user : node->users()) {
         for (auto user_idx : user.second) {
-          VisitNode(user.first->shared_from_this(), user_idx);
+          VisitNode(user.first->shared_from_this(), SizeToInt(user_idx));
         }
       }
     }
@@ -550,7 +602,7 @@ class Mutator {
         continue;
       }
       input_node->ReplaceWith(trans_op);
-      trans_op->SetInputs({input_node});
+      op_handle_->SetInput(trans_op, input_node);
       MS_LOG(DEBUG) << "Inserted " << trans_op->debug_name() << " after " << input_node->debug_name();
     }
 
@@ -571,7 +623,7 @@ class Mutator {
           continue;
         }
         trans_op_cache[insert_edge.from] = trans_op;
-        trans_op->SetInputs({node_from});
+        op_handle_->SetInput(trans_op, node_from);
       }
       auto trans_op = trans_op_cache[insert_edge.from];
       if (ori_node_[insert_edge.to].second >= 0) {
@@ -615,7 +667,8 @@ class Mutator {
     }
     // check the input and output formats are all the same, except ConstValue.
     for (auto &inp : node->inputs()) {
-      if (inp->NodeType() != NType::Value && op_handle_->GetFormat(inp) != op_handle_->GetFormat(node)) {
+      if (inp->NodeType() != NType::Tensor && inp->NodeType() != NType::Scalar &&
+          op_handle_->GetFormat(inp) != op_handle_->GetFormat(node)) {
         return false;
       }
     }
@@ -629,7 +682,7 @@ class Mutator {
   std::set<NodePtr> flexible_ops_;
   std::set<NodePtr> trans_ops_;
   std::set<NodePtr> visited_;
-  std::map<NodePtr, std::set<size_t>> inflexible_ops_;  // no transop and no flexibleop, record the visit index.
+  std::map<NodePtr, std::set<int>> inflexible_ops_;  // no transop and no flexibleop, record the visit index.
 
   std::map<NodeWithIndex, FormatType> fmt_type;
   std::map<NodeWithIndex, size_t> node_id_;
@@ -643,7 +696,7 @@ bool TransformOpOptimizer::Process(const LiteGraphPtr &litegraph, const Transfor
   auto &ops = litegraph->ops();
   bool changed = false;
   auto check_is_trans_op = [&op_handle](const NodePtr &node) { return op_handle->IsTransformOp(node); };
-  size_t ori_trans_op_num = std::count_if(ops.begin(), ops.end(), check_is_trans_op);
+  size_t ori_trans_op_num = static_cast<size_t>(std::count_if(ops.begin(), ops.end(), check_is_trans_op));
   size_t new_trans_op_num = 0;
   std::set<NodePtr> nodes_may_change;
   for (auto &op : ops) {
@@ -687,6 +740,10 @@ std::vector<TransformOpPtr> TransformOpOptimizer::CreateOpHandles(const LiteGrap
   HashSet<size_t> handle_hash;
   std::vector<TransformOpPtr> handles;
   for (auto &creator : supported_ops_) {
+    if (creator.Name() == "Reshape" && IsDynamicShapeGraph(litegraph)) {
+      // skip dynamic shape
+      continue;
+    }
     for (auto &op : litegraph->ops()) {
       if (creator.IsTransOp(op)) {
         auto handle = creator.CreateHandle(op);
@@ -721,6 +778,7 @@ bool TransformOpOptimizer::Run(const FuncGraphPtr &func_graph) {
         new_funcgraph->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, node_name);
         auto cnode = node->cast<CNodePtr>();
         AnfNodePtrList inputs(cnode->inputs().begin() + 1, cnode->inputs().end());
+        (void)ConvertNonscalarTensorToParameter(new_funcgraph, &inputs);
         auto new_node = CreateNewFuseCNode(func_graph, new_funcgraph, inputs);
         (void)mng->Replace(node, new_node);
         mng->AddFuncGraph(new_funcgraph);

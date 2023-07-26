@@ -15,20 +15,21 @@
  */
 
 #include "nnacl/kernel/ones_like.h"
-#include "nnacl/kernel/base_kernel.h"
+#include "nnacl/kernel/default_kernel_base.h"
+#include "nnacl/tensor_c_utils.h"
 
 #define ApproximateOnesLike(output, data_size) \
   for (size_t i = 0; i < data_size; ++i) {     \
     output[i] = 1;                             \
   }
 
-int ones_like_compute(KernelBase *self) {
+int OnesLikeCompute(KernelBase *self) {
   NNACL_CHECK_NULL_RETURN_ERR(self);
   TensorC *output_tensor = self->out_[OUTPUT_INDEX];
   NNACL_CHECK_NULL_RETURN_ERR(output_tensor);
   void *output_ptr = output_tensor->data_;
   NNACL_CHECK_NULL_RETURN_ERR(output_ptr);
-  size_t num = GetElementNum(output_tensor);
+  size_t num = (size_t)GetElementNum(output_tensor);
 
   if (output_tensor->data_type_ == kNumberTypeFloat32) {
     float *output = (float *)output_ptr;
@@ -54,10 +55,10 @@ KernelBase *CreateOnesLike(OpParameter *param, int data_type) {
   OnesLikeStruct *ones_like = (OnesLikeStruct *)malloc(sizeof(OnesLikeStruct));
   NNACL_CHECK_NULL_RETURN_NULL(ones_like);
   ones_like->data_type_ = data_type;
-  ones_like->base_.release = base_kernel_release;
-  ones_like->base_.prepare = base_kernel_prepare_one_input;
-  ones_like->base_.resize = base_kernel_resize;
-  ones_like->base_.compute = ones_like_compute;
+  ones_like->base_.Release = DefaultRelease;
+  ones_like->base_.Prepare = DefaultPrepare1In1Out;
+  ones_like->base_.Resize = DefaultResize;
+  ones_like->base_.Compute = OnesLikeCompute;
   return (KernelBase *)ones_like;
 }
 

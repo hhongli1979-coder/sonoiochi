@@ -19,7 +19,6 @@ from functools import partial
 from itertools import compress
 
 import numpy as np
-from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.common.tensor import Tensor
@@ -114,7 +113,7 @@ def make_empty_slice():
     return slice(None, None, None)
 
 
-@constexpr
+@_primexpr
 def _deep_list(array_like, dim_size=None):
     """convert nested tuple/list mixtures to pure nested list"""
     if dim_size is not None:
@@ -156,7 +155,7 @@ def _deep_tensor_to_nparray(array_like):
     return array_like
 
 
-@constexpr
+@_primexpr
 def check_range(x, dim_size):
     if dim_size is None:
         return x
@@ -167,7 +166,7 @@ def check_range(x, dim_size):
     return x
 
 
-@constexpr
+@_primexpr
 def make_tensor(a, dtype=mstype.int64, data_shape=None, dim_size=None):
     """
     Converts the input to tensor.
@@ -194,6 +193,9 @@ def make_tensor(a, dtype=mstype.int64, data_shape=None, dim_size=None):
 
     if dim_size is not None:
         a = check_range(a, dim_size)
+
+    if isinstance(a, int):
+        return P.ScalarToTensor()(a, dtype)
 
     if isinstance(a, (list, tuple)):
         # Convert all tuple/nested tuples to lists
@@ -396,10 +398,16 @@ def slice2indices(input_slice, shape):
         return False
     ndim = len(shape)
     mesh = list()
-    grids = [P.Range()(P.Fill()(mstype.int64, (), start), P.Fill()(
-        mstype.int64, (), stop), P.Fill()(mstype.int64, (), step))]
-    grids += [P.Range()(Tensor(0, mstype.int64), P.Fill()(mstype.int64, (), dim_size),
-                        Tensor(1, mstype.int64)) for dim_size in shape[1:]]
+    range_op = P.Range()
+    cast_op = P.Cast()
+    grids = [
+        range_op(cast_op(start, mstype.int64), cast_op(stop, mstype.int64),
+                 cast_op(step, mstype.int64))
+    ]
+    grids += [
+        range_op(Tensor(0, mstype.int64), cast_op(dim_size, mstype.int64),
+                 Tensor(1, mstype.int64)) for dim_size in shape[1:]
+    ]
     for j, grid in enumerate(grids):
         mesh.append(P.Reshape()(grid, tuple(
             [grid.size if j == t else 1 for t in range(ndim)])))
@@ -541,7 +549,7 @@ def convert_scalar_to_tensor(data_shape, data_dtype, indices_shape, value, op_ty
         updates_shape = indices_shape + data_shape[1:]
     else:
         updates_shape = indices_shape[:-1] + data_shape[indices_shape[-1]:]
-    return P.Fill()(data_dtype, updates_shape, value)
+    return P.FillV2()(updates_shape, P.Cast()(value, data_dtype))
 
 
 def generate_updates_shape(data_shape, index_shape, op_type, is_dynamic):
@@ -863,11 +871,11 @@ def int_to_index(i, shape):
     _check(i, dim_size)
     i = (i + dim_size) % dim_size
     if len(shape) == 1:
-        return P.Fill()(mstype.int64, (1, 1), i)
+        return P.FillV2()((1, 1), P.Cast()(i, mstype.int64))
     mesh = list()
     ndim = len(shape) - 1
     for j, size in enumerate(shape[1:]):
-        grid = P.Range()(Tensor(0, mstype.int64), P.Fill()(mstype.int64, (), size), Tensor(1, mstype.int64))
+        grid = P.Range()(Tensor(0, mstype.int64), P.Cast()(size, mstype.int64), Tensor(1, mstype.int64))
         mesh.append(P.Reshape()(grid, tuple([size if j == t else 1 for t in range(ndim)])))
     shapes = map(P.Shape(), mesh)
     out_shape = infer_out_shape(*shapes)
@@ -875,7 +883,8 @@ def int_to_index(i, shape):
     for arr in mesh:
         mesh_arrays.append(P.BroadcastTo(out_shape)(arr))
     index = P.Stack(-1)(mesh_arrays)
-    return P.Concat(-1)((P.Fill()(mstype.int64, P.Shape()(index)[:-1] + (1,), i), index))
+    return P.Concat(-1)((P.FillV2()(P.Shape()(index)[:-1] + (1,),
+                                    P.Cast()(i, mstype.int64)), index))
 
 
 @constexpr
@@ -909,9 +918,6 @@ def real_axes(ndim_orig, ndim_out, axes_orig):
     axes = tuple(range(_diff))
     axes_orig = map(partial(operator.add, _diff), axes_orig)
     return axes + tuple(axes_orig)
-
-
-check_axis_valid_const = constexpr(validator.check_axis_valid)
 
 
 @_primexpr

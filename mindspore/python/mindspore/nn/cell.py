@@ -24,6 +24,7 @@ from types import FunctionType, MethodType
 import numpy
 
 from mindspore._checkparam import args_type_check
+from mindspore.common._auto_dynamic import is_auto_dynamic, convert_inputs_to_dynamic
 from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.common.hook_handle import HookHandle
@@ -32,7 +33,8 @@ from mindspore import context
 from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
-from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache
+from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache, \
+    _AutoIdentifyDynamicShape
 from mindspore.common.api import _generate_branch_control_input
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
@@ -42,9 +44,8 @@ from mindspore.ops.operations import _inner_ops as inner
 from mindspore.parallel.shard import Shard
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._decorator import deprecated
-from mindspore._checkparam import is_pack_tensor
 from mindspore._c_expression import PackExpander
-from mindspore.ops._packfunc import _convert_tensor
+from mindspore.ops._tracefunc import _convert_tensor, _SetMixedPrecision, PackFunc
 
 
 def _check_args(args):
@@ -158,6 +159,8 @@ class Cell(Cell_):
         self.to_float_fp16 = False
         self.ge_init = False
         self.ge_sync_data = False
+        self.auto_identify_dynamic_shape = _AutoIdentifyDynamicShape()
+
 
     def __getstate__(self):
         base = Cell_.__getstate__(self)
@@ -342,7 +345,7 @@ class Cell(Cell_):
         if '_params_list' in self.__dict__:
             params_list = self.__dict__['_params_list']
             if name in params_list:
-                return ParameterTuple(params_list[name])
+                return params_list[name]
         raise AttributeError("The '{}' object has no attribute '{}'.".format(type(self).__name__, name))
 
     def __del__(self):
@@ -378,7 +381,8 @@ class Cell(Cell_):
                 res.append(self._cast_mixed_precision_inputs(item, dst_type))
             elif isinstance(item, float):
                 res.append(self.cast(item, dst_type))
-            elif hasattr(item, "dtype") and item.dtype in {mstype.float16, mstype.float32, mstype.float64}:
+            elif hasattr(item, "dtype") and item.dtype in {mstype.float16, mstype.float32, mstype.float64} and \
+                item.dtype != dst_type:
                 res.append(self.cast(item, dst_type))
             else:
                 res.append(item)
@@ -433,7 +437,7 @@ class Cell(Cell_):
         if self._enable_forward_pre_hook:
             cast_inputs = self._run_forward_pre_hook(cast_inputs)
         if self._enable_backward_hook:
-            output = self._backward_hook_construct(*cast_inputs)
+            output = self._backward_hook_construct(*cast_inputs, **kwargs)
         elif hasattr(self, "_shard_fn"):
             output = self._shard_fn(*cast_inputs, **kwargs)
         else:
@@ -622,8 +626,8 @@ class Cell(Cell_):
             args = bound_arguments.args
             kwargs = bound_arguments.kwargs
 
-        if args and is_pack_tensor(args[0]):
-            return self._run_packfunc(*args, **kwargs)
+        if PackFunc.is_tracing():
+            return self._run_tracefunc(*args, **kwargs)
 
         self.check_names_and_refresh_name()
         # Run in Graph mode.
@@ -880,7 +884,7 @@ class Cell(Cell_):
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> from mindspore import nn, Tensor, context
+            >>> from mindspore import nn, Tensor
             >>>
             >>> class reluNet(nn.Cell):
             ...     def __init__(self):
@@ -927,9 +931,14 @@ class Cell(Cell_):
             args (tuple): Args of the Cell object.
             kwargs (dict): Kwargs of the Cell object.
         """
+        # this is used only for test
+        if is_auto_dynamic() and (self._dynamic_shape_inputs is None or self._dynamic_shape_inputs[0] is None):
+            self._dynamic_shape_inputs = convert_inputs_to_dynamic(*args)
+
         if self._dynamic_shape_inputs is None:
+            compile_args = self.auto_identify_dynamic_shape.auto_dynamic_generate_compile_args(args)
             _cell_graph_executor.compile(self, phase=self.phase,
-                                         jit_config_dict=self._jit_config_dict, *args, **kwargs)
+                                         jit_config_dict=self._jit_config_dict, *compile_args, **kwargs)
         else:
             self._check_compile_dynamic_shape(self._dynamic_shape_inputs, args)
             self.saved_dynamic_shape = self._dynamic_shape_inputs
@@ -1272,10 +1281,8 @@ class Cell(Cell_):
         for _, param in self.parameters_and_names(expand=expand):
             yield param
 
+    # pylint: disable=missing-docstring
     def check_names_and_refresh_name(self):
-        """
-        Check the names of cell parameters and try to refresh.
-        """
         if not hasattr(self, "_params"):
             return
         all_name = [i.name for i in dict(self.parameters_and_names()).values()]
@@ -1566,11 +1573,11 @@ class Cell(Cell_):
             >>> net = nn.Conv2d(120, 240, 4, has_bias=False, weight_init='normal')
             >>> net.to_float(mstype.float16)
             Conv2d<input_channels=120, output_channels=240, kernel_size=(4, 4), stride=(1, 1), pad_mode=same,
-            padding=0, dilation=(1, 1), group=1, has_bias=False, weight_init=normal, bias_init=zeros, format=NCHW>
+            padding=0, dilation=(1, 1), group=1, has_bias=False, weight_init=normal, bias_init=None, format=NCHW>
         """
         if dst_type not in (mstype.float16, mstype.float32):
-            raise ValueError("For 'to_float', the argument 'dst_type' must be float32 or float16, "
-                             "but got {}.".format(dst_type))
+            raise ValueError("For 'to_float', the argument 'dst_type' must be mstype.float32 or mstype.float16, "
+                             "but got type: {} and value: {}.".format(type(dst_type), dst_type))
         if dst_type == mstype.float16:
             self._set_mixed_precision_type_recursive(MixedPrecisionType.FP16)
             self.to_float_fp16 = True
@@ -1739,9 +1746,7 @@ class Cell(Cell_):
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> import mindspore.nn as nn
-            >>> from mindspore import Tensor
-            >>> from mindspore.ops import GradOperation
+            >>> from mindspore import Tensor, nn, ops
             >>> ms.set_context(mode=ms.PYNATIVE_MODE)
             >>> def forward_pre_hook_fn(cell_id, inputs):
             ...     print("forward inputs: ", inputs)
@@ -1756,7 +1761,7 @@ class Cell(Cell_):
             ...         x = x + x
             ...         x = self.mul(x, y)
             ...         return x
-            >>> grad = GradOperation(get_all=True)
+            >>> grad = ops.GradOperation(get_all=True)
             >>> net = Net()
             >>> output = grad(net)(Tensor(np.ones([1]).astype(np.float32)), Tensor(np.ones([1]).astype(np.float32)))
             forward inputs: (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]), Tensor(shape=[1],
@@ -1841,9 +1846,7 @@ class Cell(Cell_):
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> import mindspore.nn as nn
-            >>> from mindspore import Tensor
-            >>> from mindspore.ops import GradOperation
+            >>> from mindspore import Tensor, nn, ops
             >>> ms.set_context(mode=ms.PYNATIVE_MODE)
             >>> def forward_hook_fn(cell_id, inputs, output):
             ...     print("forward inputs: ", inputs)
@@ -1859,7 +1862,7 @@ class Cell(Cell_):
             ...         x = x + x
             ...         x = self.mul(x, y)
             ...         return x
-            >>> grad = GradOperation(get_all=True)
+            >>> grad = ops.GradOperation(get_all=True)
             >>> net = Net()
             >>> output = grad(net)(Tensor(np.ones([1]).astype(np.float32)), Tensor(np.ones([1]).astype(np.float32)))
             forward inputs: (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]), Tensor(shape=[1],
@@ -1943,9 +1946,7 @@ class Cell(Cell_):
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
-            >>> import mindspore.nn as nn
-            >>> from mindspore import Tensor
-            >>> from mindspore.ops import GradOperation
+            >>> from mindspore import Tensor, nn, ops
             >>> ms.set_context(mode=ms.PYNATIVE_MODE)
             >>> def backward_hook_fn(cell_id, grad_input, grad_output):
             ...     print("backward input: ", grad_input)
@@ -1961,7 +1962,7 @@ class Cell(Cell_):
             ...         x = x + x
             ...         x = self.relu(x)
             ...         return x
-            >>> grad = GradOperation(get_all=True)
+            >>> grad = ops.GradOperation(get_all=True)
             >>> net = Net()
             >>> output = grad(net)(Tensor(np.ones([1]).astype(np.float32)))
             backward input: (Tensor(shape=[1], dtype=Float32, value= [ 1.00000000e+00]),)
@@ -1987,12 +1988,13 @@ class Cell(Cell_):
             handle = HookHandle(self, backward_hook_key, "_cell_backward_hook")
         return handle
 
-    def _backward_hook_construct(self, *inputs):
+    def _backward_hook_construct(self, *inputs, **kwargs):
         """
         Backward hook construct method to replace original construct method.
 
         Args:
             inputs: The input objects of Cell object.
+            kwargs (dict): Dictionary of variable keyword parameters.
 
         Returns:
             - **outputs** - The output objects of Cell object.
@@ -2004,10 +2006,11 @@ class Cell(Cell_):
             inputs = self._cell_backward_hook(inputs)
         else:
             inputs = self._cell_backward_hook(*inputs)
+            inputs = (inputs,)
         if isinstance(inputs, tuple):
-            outputs = self.construct(*inputs)
+            outputs = self.construct(*inputs, **kwargs)
         else:
-            outputs = self.construct(inputs)
+            outputs = self.construct(inputs, **kwargs)
         outputs = self._cell_backward_hook(outputs)
         return outputs
 
@@ -2284,19 +2287,28 @@ class Cell(Cell_):
                         f"The {index + 1}th input of 'set_inputs' or tuple(list) in 'set_inputs' must be the same with "
                         f"network's input, but got set_inputs: {set_input} and network's input: {net_input}.")
 
-    def _run_packfunc(self, *args, **kwargs):
+    def _run_tracefunc(self, *args, **kwargs):
         """ Run Packed Cell in Pack."""
-        args = self.auto_cast_inputs(args)
-        if hasattr(self, "bprop"):
+        args = self._mixed_precision_cast(args)
+        if hasattr(self, "bprop") or hasattr(self, "_pipeline_stage") or self.get_flags():
             expander = PackExpander.get_instance()
-            args = expander.begin_graph(self, *args)
+            args = expander.begin_subgraph(self, *args)
             args = [_convert_tensor(a) for a in args]
             output = self._run_construct(args, kwargs)
-            ret = expander.end_graph(output)
+            ret = expander.end_subgraph(output)
             output = _convert_tensor(ret)
         else:
-            output = self._run_construct(args, kwargs)
+            with _SetMixedPrecision(self):
+                output = self._run_construct(args, kwargs)
         return output
+
+    def _mixed_precision_cast(self, inputs):
+        mixed_type = self.get_mixed_precision_type()
+        if mixed_type == MixedPrecisionType.NOTSET:
+            return inputs
+        cast_type = mstype.float16 if mixed_type == MixedPrecisionType.FP16 else mstype.float32
+        cast_inputs = self._cast_mixed_precision_inputs(inputs, cast_type)
+        return cast_inputs
 
 
 class GraphCell(Cell):

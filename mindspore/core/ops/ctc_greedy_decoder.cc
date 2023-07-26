@@ -16,13 +16,12 @@
 #include "ops/ctc_greedy_decoder.h"
 
 #include <map>
-#include <string>
 #include <memory>
+#include <string>
 
-#include "abstract/ops/primitive_infer_map.h"
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "abstract/param_validator.h"
 #include "base/base.h"
 #include "ir/anf.h"
@@ -31,12 +30,13 @@
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -83,13 +83,17 @@ class CTCGreedyDecoderInfer : public abstract::OpInferBase {
                                << "but now inputs batch_size: " << inputs_x_shape[1]
                                << " and sequence_length batch_size: " << sequence_length_shape[0] << ".";
     }
+    int64_t max_shape_value = IsDynamicRank(inputs_x_shape) ? -1 : inputs_x_shape[0] * inputs_x_shape[1];
+    ShapeVector decoded_indices_max_shape = {max_shape_value, 2};
+    ShapeVector decoded_values_max_shape = {max_shape_value};
     ShapeVector decoded_indices_shape = {-1, 2};
     ShapeVector decoded_values_shape = {-1};
     ShapeVector decoded_shape_shape = {2};
     ShapeVector log_probability_shape =
       IsDynamicRank(inputs_x_shape) ? ShapeVector{-1, 1} : ShapeVector{inputs_x_shape[1], 1};
-    auto decoded_indices_shape_ptr = std::make_shared<abstract::Shape>(decoded_indices_shape);
-    auto decoded_values_shape_ptr = std::make_shared<abstract::Shape>(decoded_values_shape);
+    auto decoded_indices_shape_ptr =
+      std::make_shared<abstract::Shape>(decoded_indices_shape, decoded_indices_max_shape);
+    auto decoded_values_shape_ptr = std::make_shared<abstract::Shape>(decoded_values_shape, decoded_values_max_shape);
     auto decoded_shape_shape_ptr = std::make_shared<abstract::Shape>(decoded_shape_shape);
     auto log_probability_shape_ptr = std::make_shared<abstract::Shape>(log_probability_shape);
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{

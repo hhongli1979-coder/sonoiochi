@@ -22,6 +22,7 @@
 namespace mindspore {
 namespace lite {
 namespace preprocess {
+#ifdef MSLITE_DEPS_OPENCV
 int ReadImage(const std::string &image_path, cv::Mat *image) {
   if (image == nullptr) {
     MS_LOG(ERROR) << "image is nullptr.";
@@ -128,6 +129,54 @@ int CenterCrop(cv::Mat *image, int width, int height) {
   return RET_OK;
 }
 
+int ImagePreProcess(const ImagePreProcessParam &image_preprocess_param, cv::Mat *image, void **data, size_t *size) {
+  if (image == nullptr || data == nullptr || size == nullptr) {
+    MS_LOG(ERROR) << "data or size is nullptr.";
+    return RET_NULL_PTR;
+  }
+  int ret;
+  if (image_preprocess_param.image_to_format_code != cv::COLOR_COLORCVT_MAX) {
+    ret = ConvertImageFormat(image, image_preprocess_param.image_to_format_code);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "convert image format failed.";
+      return ret;
+    }
+  }
+  // normalize_mean and normalize_std vector size must equal.
+  if (!image_preprocess_param.normalize_mean.empty() || !image_preprocess_param.normalize_std.empty()) {
+    ret = Normalize(image, image_preprocess_param.normalize_mean, image_preprocess_param.normalize_std);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "image normalize failed.";
+      return ret;
+    }
+  }
+
+  if (image_preprocess_param.resize_method != cv::INTER_MAX) {
+    ret = Resize(image, image_preprocess_param.resize_width, image_preprocess_param.resize_height,
+                 image_preprocess_param.resize_method);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "image reize failed.";
+      return ret;
+    }
+  }
+
+  if (image_preprocess_param.center_crop_height != -1 && image_preprocess_param.center_crop_width != -1) {
+    ret = CenterCrop(image, image_preprocess_param.center_crop_width, image_preprocess_param.center_crop_height);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "image center crop failed.";
+      return ret;
+    }
+  }
+
+  ret = GetMatData(*image, data, size);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Get mat data failed.";
+    return ret;
+  }
+  return RET_OK;
+}
+#endif
+
 int PreProcess(const preprocess::DataPreProcessParam &data_pre_process_param, const std::string &input_name,
                size_t image_index, mindspore::MSTensor *tensor) {
   if (tensor == nullptr) {
@@ -181,6 +230,9 @@ int PreProcess(const DataPreProcessParam &data_pre_process_param, const std::str
     return RET_INPUT_PARAM_INVALID;
   }
   auto data_path = data_pre_process_param.calibrate_path_vector.at(input_name).at(image_index);
+#ifndef MSLITE_DEPS_OPENCV
+  if (data_pre_process_param.input_type == BIN) {
+#else
   if (data_pre_process_param.input_type == IMAGE) {
     cv::Mat mat;
     auto ret = ReadImage(data_path, &mat);
@@ -194,6 +246,7 @@ int PreProcess(const DataPreProcessParam &data_pre_process_param, const std::str
       return ret;
     }
   } else if (data_pre_process_param.input_type == BIN) {
+#endif
     *data = ReadFile(data_path.c_str(), size);
     if (*data == nullptr || *size == 0) {
       MS_LOG(ERROR) << "ReadFile return nullptr";
@@ -202,53 +255,6 @@ int PreProcess(const DataPreProcessParam &data_pre_process_param, const std::str
   } else {
     MS_LOG(ERROR) << "INPUT ILLEGAL: input_type must be IMAGE|BIN.";
     return RET_ERROR;
-  }
-  return RET_OK;
-}
-
-int ImagePreProcess(const ImagePreProcessParam &image_preprocess_param, cv::Mat *image, void **data, size_t *size) {
-  if (image == nullptr || data == nullptr || size == nullptr) {
-    MS_LOG(ERROR) << "data or size is nullptr.";
-    return RET_NULL_PTR;
-  }
-  int ret;
-  if (image_preprocess_param.image_to_format_code != cv::COLOR_COLORCVT_MAX) {
-    ret = ConvertImageFormat(image, image_preprocess_param.image_to_format_code);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "convert image format failed.";
-      return ret;
-    }
-  }
-  // normalize_mean and normalize_std vector size must equal.
-  if (!image_preprocess_param.normalize_mean.empty() || !image_preprocess_param.normalize_std.empty()) {
-    ret = Normalize(image, image_preprocess_param.normalize_mean, image_preprocess_param.normalize_std);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "image normalize failed.";
-      return ret;
-    }
-  }
-
-  if (image_preprocess_param.resize_method != cv::INTER_MAX) {
-    ret = Resize(image, image_preprocess_param.resize_width, image_preprocess_param.resize_height,
-                 image_preprocess_param.resize_method);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "image reize failed.";
-      return ret;
-    }
-  }
-
-  if (image_preprocess_param.center_crop_height != -1 && image_preprocess_param.center_crop_width != -1) {
-    ret = CenterCrop(image, image_preprocess_param.center_crop_width, image_preprocess_param.center_crop_height);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "image center crop failed.";
-      return ret;
-    }
-  }
-
-  ret = GetMatData(*image, data, size);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Get mat data failed.";
-    return ret;
   }
   return RET_OK;
 }

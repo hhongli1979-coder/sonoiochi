@@ -15,17 +15,21 @@
  */
 
 #include "backend/graph_compiler/graph_partition.h"
-#include <string>
-#include <utility>
+#include <algorithm>
 #include <map>
 #include <queue>
-#include <stack>
 #include <set>
-#include <algorithm>
-#include "mindspore/core/ops/core_ops.h"
+#include <stack>
+#include <string>
+#include <utility>
 #include "include/common/utils/anfalgo.h"
-#include "utils/ms_context.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/structure_ops.h"
 #include "utils/anf_utils.h"
+#include "utils/ms_context.h"
 namespace mindspore {
 namespace compile {
 namespace {
@@ -627,7 +631,7 @@ bool GraphPartition::IsCut(const AnfNodePtr &node) {
     AnfNodePtr fn = inputs[0];
     if (!IsValueNode<Primitive>(fn)) {
       // Call node not cut in pynative control for dynamic shape
-      if (common::AnfAlgo::HasNodeAttr(kAttrMsFunctionCallNode, cnode)) {
+      if (common::AnfAlgo::HasNodeAttr(kAttrJitCallNode, cnode)) {
         return false;
       }
       return true;
@@ -641,7 +645,7 @@ bool GraphPartition::IsCut(const AnfNodePtr &node) {
           MS_EXCEPTION_IF_NULL(ms_context);
           ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_HOOK, true);
         }
-        if (backend_name_ == kMsConvert && prim->name() == prim::kPrimMakeTuple->name()) {
+        if ((backend_name_ == kMsConvert || backend_name_ == kGeVm) && prim->name() == prim::kPrimMakeTuple->name()) {
           if (inputs.size() <= 1) {
             return false;
           }

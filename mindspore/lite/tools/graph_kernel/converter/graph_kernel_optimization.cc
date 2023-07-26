@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,31 +15,35 @@
  */
 #include "tools/graph_kernel/converter/graph_kernel_optimization.h"
 
-#include <vector>
-#include <string>
 #include <memory>
+#include <string>
 #include <unordered_set>
-#include "ir/func_graph.h"
-#include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include <vector>
 #include "include/backend/optimizer/graph_optimizer.h"
+#include "ir/func_graph.h"
+#include "mindspore/core/ops/array_ops.h"
 
 #include "backend/common/graph_kernel/core/arithmetic_simplify.h"
+#include "backend/common/graph_kernel/core/convert_op_input_attr.h"
 #include "backend/common/graph_kernel/core/eliminate_redundant_output.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/core/shape_ops_splitter.h"
-#include "backend/common/graph_kernel/core/update_state_formatter.h"
 #include "backend/common/graph_kernel/core/transform_op_optimizer.h"
+#include "backend/common/graph_kernel/core/update_state_formatter.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "backend/common/graph_kernel/core/graph_kernel_op_combiner.h"
 
 #include "tools/graph_kernel/converter/akg/utils.h"
-#include "tools/graph_kernel/converter/kernel_builder.h"
+#include "tools/graph_kernel/converter/callback_impl.h"
 #include "tools/graph_kernel/converter/conv_tuning_expander.h"
+#include "tools/graph_kernel/converter/eliminate_maketuple_getitem.h"
 #include "tools/graph_kernel/converter/format_recognition.h"
 #include "tools/graph_kernel/converter/graph_kernel_cluster_lite.h"
 #include "tools/graph_kernel/converter/graph_kernel_expander_lite.h"
 #include "tools/graph_kernel/converter/graph_kernel_splitter_lite.h"
+#include "tools/graph_kernel/converter/kernel_builder.h"
 #include "tools/graph_kernel/converter/parameter_to_tensor.h"
-#include "tools/graph_kernel/converter/eliminate_maketuple_getitem.h"
-#include "tools/graph_kernel/converter/callback_impl.h"
+#include "tools/graph_kernel/converter/basic_op_infer_shape.h"
 
 namespace mindspore {
 namespace graphkernel {
@@ -66,6 +70,9 @@ GkPassManagerPtr GraphKernelOptimizer::PreProcess() const {
   // Recognize the formats for all CNodes
   pm->Add(std::make_shared<FormatRecognition>(), OptLevel_1);
 
+  // Dynamic infer shape
+  pm->Add(std::make_shared<DynOpInferShape>(), OptLevel_1, is_ascend);
+
   // Convert the const parameters to const tensors
   pm->Add(std::make_shared<ParameterToTensor>(), OptLevel_1, is_cpu);
   return pm;
@@ -75,6 +82,10 @@ GkPassManagerPtr GraphKernelOptimizer::Cluster() const {
   auto pm = std::make_shared<GraphKernelPassManagerLite>(kStageCluster, "cluster");
   // Expand complex basic kernels to composite kernels
   pm->Add(std::make_shared<GraphKernelExpanderLite>(), OptLevel_1);
+
+  // Combine supported parallel ops that with common inputs
+  pm->Add(std::make_shared<GraphKernelOpCombiner>(), OptLevel_3);
+
   pm->Add(std::make_shared<ConvTuningExpander>(), OptLevel_1, is_cpu);
 
   // Cluster basic kernels and composite kernels
@@ -101,7 +112,8 @@ GkPassManagerPtr GraphKernelOptimizer::Split() const {
   pm->Add(std::make_shared<ExtendOutputForUpdateState>(), OptLevel_1, is_cpu);
   std::vector<PrimitivePtr> duplicated_ops = {prim::kPrimReshape};
   pm->Add(std::make_shared<ShapeOpsSplitter>(duplicated_ops), OptLevel_1);
-
+  // add const inputs to attribute then eliminate those inputs for static kernels.
+  pm->Add(std::make_shared<GraphKernelInputToAttrConverter>(), OptLevel_1);
   // Split kernel according to costmodel
   pm->Add(std::make_shared<GraphKernelSplitterWithTuning>(), OptLevel_1);
 
@@ -191,17 +203,33 @@ void GraphKernelOptimizer::Run(const FuncGraphPtr &func_graph) {
   GkUtils::UpdateFuncGraphManager(mng, func_graph);
   (void)optimizer->Optimize(func_graph);
 }
+
+std::string UpdateFlags(const std::string &device, const std::string &graph_kernel_flags) {
+  std::string res = graph_kernel_flags;
+  if (device.find("Ascend") != std::string::npos &&
+      graph_kernel_flags.find("enable_dynamic_shape_fusion") == std::string::npos) {
+    res += " --enable_dynamic_shape_fusion";
+  }
+  return res;
+}
 }  // namespace graphkernel
 
 lite::STATUS GraphKernelOptimize(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param) {
 #ifndef Debug
   try {
 #endif
-    if (param != nullptr && !param->graphKernelParam.graph_kernel_flags.empty()) {
-      std::map<std::string, std::string> jit_config;
-      jit_config["graph_kernel_flags"] = param->graphKernelParam.graph_kernel_flags;
-      graphkernel::GraphKernelFlags::SaveJitConfig(jit_config);
+    if (param == nullptr) {
+      return lite::RET_OK;
     }
+    if (param->graphKernelParam.graph_kernel_flags.empty()) {
+      return lite::RET_OK;
+    }
+
+    std::map<std::string, std::string> jit_config;
+    jit_config["graph_kernel_flags"] =
+      graphkernel::UpdateFlags(param->device, param->graphKernelParam.graph_kernel_flags);
+    graphkernel::GraphKernelFlags::SaveJitConfig(jit_config);
+
     if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
       MS_LOG(INFO) << "Run graphkernel optimization begin.";
       graphkernel::GraphKernelOptimizer(param).Run(func_graph);

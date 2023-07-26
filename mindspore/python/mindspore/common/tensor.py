@@ -96,7 +96,6 @@ def tensor(input_data=None, dtype=None, shape=None, init=None, internal=False, c
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
         >>> import mindspore as ms
         >>> from mindspore import jit, tensor
         >>> @jit
@@ -143,6 +142,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     Note:
         The default value None of `input_data` works as a placeholder, it does not mean that we can create a NoneType
         Tensor.
+        Tensor with shape contains 0 is not fully tested and supported.
 
     Examples:
         >>> import numpy as np
@@ -209,6 +209,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                 validator.check_type_name('dtype', dtype, mstype.number_type +
                                           (mstype.bool_, mstype.string), "Tensor")
                 Tensor_.__init__(self, dtype, [-2])
+                logger.warning(f"For 'Tensor', if 'dtype' is not None, 'input_data', 'shape' "
+                               f"or 'init' must not be None.")
             else:
                 # If input data is numpy number, convert it to np array
                 if isinstance(input_data, np_types):
@@ -499,12 +501,30 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def size(self):
         """
         For details, please refer to :func:`mindspore.ops.size`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> output = x.size
+            >>> print(output)
+            4
         """
         return self._size
 
     @property
     def ndim(self):
-        """Return the number of tensor dimensions."""
+        """
+        Return the number of tensor dimensions.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> output = x.ndim
+            >>> print(output)
+            2
+        """
         return len(self._shape)
 
     @property
@@ -516,6 +536,15 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> output = x.H
+            >>> print(output)
+            [[1 3]
+            [2 4]]
         """
         if self.ndim != 2:
             raise ValueError(f"For tensor.H only support 2-D Tensor, but got {self.ndim}-D.")
@@ -526,27 +555,78 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     @property
     def has_init(self):
-        """Whether tensor is initialized."""
+        """
+        Whether tensor is initialized.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> output = x.has_init
+            >>> print(output)
+            False
+        """
         return self.init is not None
 
     @property
     def itemsize(self):
-        """Return the length of one tensor element in bytes."""
+        """
+        Return the length of one tensor element in bytes.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> output = x.itemsize
+            >>> print(output)
+            8
+        """
         return self._itemsize
 
     @property
     def strides(self):
-        """Return the tuple of bytes to step in each dimension when traversing a tensor."""
+        """
+        Return the tuple of bytes to step in each dimension when traversing a tensor.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> output = x.strides
+            >>> print(output)
+            (16, 8)
+        """
         return self._strides
 
     @property
     def nbytes(self):
-        """Return the total number of bytes taken by the tensor."""
+        """
+        Return the total number of bytes taken by the tensor.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> output = x.nbytes
+            >>> print(output)
+            32
+        """
         return self._nbytes
 
     @property
     def T(self):
-        """Return the transposed tensor."""
+        """
+        Return the transposed tensor.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> output = x.T
+            >>> print(output)
+            [[1 3]
+            [2 4]]
+        """
         return self.transpose()
 
     @staticmethod
@@ -645,6 +725,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         .. math::
             f(x)= \frac{1}{\pi} \frac{\sigma}{(x-median)^2 +\sigma^2}
 
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
         Args:
             median (float, optional): the location parameter, specifying the location
                 of the peak of the distribution. Default: 0.0.
@@ -653,6 +736,18 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         Returns:
             Tensor. A Tensor with the same type and shape of input.
+
+        Supported Platforms:
+            ``Ascend`` ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> x = mindspore.Tensor(np.zeros((1, 2)), dtype=mindspore.float32)
+            >>> x.cauchy()
+            Tensor(shape=[1, 2], dtype=Float32, value=
+            [[8.79836142e-01, 9.37541723e-01]])
+
         """
         self._init_check()
         out = tensor_operator_registry.get('cauchy')(list(self.shape), median, sigma)()
@@ -668,6 +763,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         where :math:`\mu`, :math:`\delta` is mean and standard deviation of  lognormal distribution respectively.
 
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
         Args:
             mean (float, optional): the mean of normal distribution. With float data type.
                 Default: 1.0.
@@ -676,6 +774,18 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         Returns:
             Tensor. A Tensor with the same type and shape of input.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> x = mindspore.Tensor(np.array([[1, 2], [3, 4]]), dtype=mindspore.float32)
+            >>> output = x.log_normal()
+            >>> print(output)
+            [[1.2788825 2.3305743]
+            [14.944194 0.16303174]]
         """
         self._init_check()
         return tensor_operator_registry.get('log_normal')(mean, std)(self)
@@ -689,6 +799,16 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         Returns:
             Tensor, Tensor that's been assigned.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor([1, 2, 3, 4])
+            >>> y = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> output = x.assign_value(y)
+            >>> print(x)
+            [[1 2]
+            [3 4]]
         """
         if is_stub_tensor(value):
             value = value.stub_sync()
@@ -714,7 +834,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Get the item at the specified index of the tensor.
 
         Note:
-            Tensor.item returns a Tensor scalar instead of a Python scalar.
+            Tensor.item returns a Tensor scalar instead of a Python scalar. And if the tensor is a Tensor scalar,
+            Tensor.item will return the numpy.ndarray.
 
         Args:
             index (Union[None, int, tuple(int)]): The index in Tensor. Default: ``None``.
@@ -729,12 +850,14 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
-            >>> import numpy as np
+            >>> import mindspore as ms
             >>> from mindspore import Tensor
-            >>> x = Tensor(np.array([[1,2,3],[4,5,6]], dtype=np.float32))
-            >>> x = x.item((0,1))
-            >>> print(x)
+            >>> x = Tensor([[1, 2, 3], [4, 5, 6]], ms.float32)
+            >>> print(x.item((0, 1)))
             2.0
+            >>> x = Tensor(1.2, ms.float32)
+            >>> print(x.item())
+            1.2
         """
         output = tensor_operator_registry.get('item')(self, index)
         return output
@@ -836,6 +959,20 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             Num of slice.
         """
         return self.slice_num_of_persistent_data_
+
+    def slice_scatter(self, src, axis=0, start=None, end=None, step=1):
+        """
+        For details, please refer to :func:`mindspore.ops.slice_scatter`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('slice_scatter')(self, src, axis, start, end, step)
+
+    def select_scatter(self, src, axis, index):
+        """
+        For details, please refer to :func:`mindspore.ops.select_scatter`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('select_scatter')(self, src, axis, index)
 
     def histc(self, bins=100, min=0., max=0.):
         """
@@ -1056,6 +1193,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
+            >>> from mindspore import Tensor
+            >>> from mindspore import dtype as mstype
             >>> a = Tensor([[1, 2, 3], [2, 3, 4]], mstype.float32)
             >>> b = Tensor([1, 1, 1, 1, 1, 1], mstype.float32)
             >>> output = a.view_as(b)
@@ -1326,6 +1465,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def floor_divide(self, other):
         """
         For details, please refer to :func:`mindspore.ops.floor_divide`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
         """
         self._init_check()
         return tensor_operator_registry.get('floor_divide')(self, other)
@@ -1407,6 +1549,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def logcumsumexp(self, axis):
         r"""
         For details, please refer to :func:`mindspore.ops.logcumsumexp`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
         """
         self._init_check()
         return tensor_operator_registry.get('logcumsumexp')(self, axis)
@@ -1981,6 +2126,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
             >>> output, index = x.argmax_with_value()
             >>> print(output, index)
@@ -2028,6 +2176,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
             >>> output, index = x.argmin_with_value()
             >>> print(output, index)
@@ -2350,15 +2501,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         `Tensor.fill` is deprecated, please use `ops.fill` instead.
         """
+        self._init_check()
         if value is None:
             if self.dtype not in (mstype.float16, mstype.float32, mstype.float64):
                 raise TypeError("For 'Tensor.fill', if the argument 'value' is None, the type of the original "
                                 "tensor must be float, but got {}.".format(self.dtype))
             value = Tensor(float('nan')).astype("float32")
             return tensor_operator_registry.get("tile")()(value, self.shape).astype(self.dtype)
-        if not isinstance(value, (int, float, bool)):
-            raise TypeError("For 'Tensor.fill', the type of the argument 'value' must be int, float or bool, "
-                            "but got {}.".format(type(value)))
         return tensor_operator_registry.get("fill")(self.dtype, self.shape, value)
 
     def fills(self, value):
@@ -2748,6 +2897,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         size += (last_dim_end,)
         res = tensor_operator_registry.get('tensor_slice')(res, begin, size)
         return res.astype(dtype)
+
+    def diagonal_scatter(self, src, offset=0, dim1=0, dim2=1):
+        r"""
+        For details, please refer to :func:`mindspore.ops.diagonal_scatter`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('diagonal_scatter')(self, src, offset, dim1, dim2)
 
     def trace(self, offset=0, axis1=0, axis2=1, dtype=None):
         """
@@ -3175,6 +3331,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> x = Tensor(np.random.randn(3, 3, 3, 3, 3, 3), mindspore.float32)
             >>> output = x.sum_to_size((1, 3, 1, 3))
             >>> print(output.shape)
@@ -3206,6 +3365,20 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         self._init_check()
         return tensor_operator_registry.get('nansum')(self, axis=axis, keepdims=keepdims, dtype=dtype)
+
+    def nanmean(self, axis=None, keepdims=False, *, dtype=None):
+        r"""
+        For details, please refer to :func:`mindspore.ops.nanmean`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('nanmean')(self, axis, keepdims, dtype=dtype)
+
+    def nanmedian(self, axis=-1, keepdims=False):
+        r"""
+        For details, please refer to :func:`mindspore.ops.nanmedian`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('nanmedian')(self, axis, keepdims)
 
     def repeat(self, repeats, axis=None):
         """
@@ -3446,6 +3619,29 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         self._init_check()
         return tensor_operator_registry.get('dense_to_sparse_csr')(self)
 
+    def tolist(self):
+        r"""
+        Convert a Tensor to List. If the input is Tensor scalar, a Python scalar will be returned.
+
+        Returns:
+            List or Python scalar.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> x = ms.Tensor([[1, 2, 3], [4, 5, 6]])
+            >>> out1 = x.tolist()
+            >>> print(out1)
+            [[1, 2, 3], [4, 5, 6]]
+            >>> out2 = x[0][0].tolist()
+            >>> print(out2)
+            1
+        """
+        self._init_check()
+        return self.asnumpy().tolist()
+
     def unbind(self, dim=0):
         r"""
         For details, please refer to :func:`mindspore.ops.unbind`.
@@ -3560,6 +3756,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def eigvals(self):
         r"""
         For details, please refer to :func:`mindspore.ops.eigvals`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
         """
         return tensor_operator_registry.get("eigvals")()(self)
 
@@ -3677,6 +3876,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> input_np = np.random.randn(2, 3, 4, 5).astype(np.float32)
             >>> input_x = Tensor(input_np)
             >>> dtype = mindspore.int32
@@ -3686,6 +3888,60 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         self._init_check()
         return tensor_operator_registry.get('to')()(self, dtype)
+
+    def type(self, dtype=None):
+        r"""
+        Change the dtype of the Tensor to the `dtype` . Return the type if `dtype` is ``None`` .
+
+        Args:
+            dtype (mindspore.dtype, optional): The specified dtype of output tensor. Default: ``None``.
+
+        Returns:
+            Tensor or str. If `dtype` is ``None`` , return a str, which describes the dtype of Tensor.
+            If `dtype` is not ``None`` , then return a Tensor, and the dtype of returned Tensor is `dtype` .
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor([[1.2, 2], [3.4, 4]], dtype=mindspore.float32)
+            >>> print(x.type())
+            Float32
+            >>> print(x.type(dtype=mindspore.int32))
+            [[1 2]
+             [3 4]]
+        """
+        self._init_check()
+        if dtype is None:
+            return str(self.dtype)
+        return self.astype(dtype)
+
+    def type_as(self, other):
+        r"""
+        Change the dtype of the Tensor to the dtype of `other`.
+
+        Args:
+            other (Tensor): The return tensor has the same dtype as `other`.
+
+        Returns:
+            Tensor, has the same dtype as `other`.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor([[1, 2], [3, 4]], dtype=mindspore.float32)
+            >>> y = Tensor([[1, 2], [3, 4]], dtype=mindspore.int32)
+            >>> x = x.type_as(y)
+            >>> print(x.dtype)
+            Int32
+        """
+        self._init_check()
+        return self.astype(other.dtype)
 
     def bool(self):
         r"""
@@ -3699,6 +3955,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> input_x = Tensor(np.ones([2,2]), mindspore.float32)
             >>> output = input_x.bool()
             >>> print(output.dtype)
@@ -3718,6 +3977,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> input_x = Tensor(np.ones([2,2]), mindspore.int32)
             >>> output = input_x.float()
             >>> print(output.dtype)
@@ -3737,6 +3999,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> input_x = Tensor(np.ones([2,2]), mindspore.int32)
             >>> output = input_x.half()
             >>> print(output.dtype)
@@ -3756,6 +4021,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> input_x = Tensor(np.ones([2,2]), mindspore.float32)
             >>> output = input_x.int()
             >>> print(output.dtype)
@@ -3775,6 +4043,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> input_x = Tensor(np.ones([2,2]), mindspore.int32)
             >>> output = input_x.long()
             >>> print(output.dtype)
@@ -3823,6 +4094,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def cholesky_solve(self, input2, upper=False):
         r"""
         For details, please refer to :func:`mindspore.ops.cholesky_solve`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
         """
         self._init_check()
         return tensor_operator_registry.get('cholesky_solve')(self, input2, upper)
@@ -3833,6 +4107,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         self._init_check()
         return tensor_operator_registry.get('conj')(self)
+
+    def count_nonzero(self, axis=(), keep_dims=False, dtype=mstype.int32):
+        r"""
+        For details, please refer to :func:`mindspore.ops.count_nonzero`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('count_nonzero')(self, axis, keep_dims, dtype)
 
     def cross(self, other, dim=None):
         r"""
@@ -4023,7 +4304,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         Examples:
             >>> import mindspore as ms
-            >>> from mindspore import Tensor
             >>> x = ms.Tensor([1, 2, 3], ms.int64)
             >>> y = ms.Tensor([1, 2, 3], ms.uint64)
             >>> output = x.is_signed()
@@ -4222,6 +4502,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
             >>> output = x.new_zeros((2, 2))
             >>> print(output)
@@ -4256,6 +4539,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
             >>> output = x.new_ones((2, 2))
             >>> print(output)
@@ -4351,6 +4637,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``GPU`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> x = Tensor(np.asarray(np.complex(1.3 + 0.4j)), mindspore.complex64)
             >>> output = x.imag()
             >>> print(output)
@@ -4383,6 +4672,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def lu_solve(self, LU_data, LU_pivots):
         r"""
         For details, please refer to :func:`mindspore.ops.lu_solve`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
         """
         self._init_check()
         return tensor_operator_registry.get('lu_solve')(self, LU_data, LU_pivots)
@@ -4408,10 +4700,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         r"""
         For details, please refer to :func:`mindspore.ops.ormqr`,
         Args `input2` and `input3` correspond to the args `tau` and `other` of :func:`mindspore.ops.ormqr`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-
         """
         self._init_check()
         return tensor_operator_registry.get('ormqr')(self, input2, input3, left, transpose)
@@ -4445,6 +4733,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> x = Tensor(np.array([1., 2., 3., 4.]), mindspore.float32)
             >>> mask = Tensor(np.array([True, True, False, True]), mindspore.bool_)
             >>> tensor = Tensor(np.array([5., 6., 7.]), mindspore.float32)
@@ -4492,6 +4783,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ``Ascend`` ``CPU``
 
         Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
             >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6]]).astype(np.int32))
             >>> values = Tensor(np.array([3]).astype(np.int32))
             >>> indices = [Tensor(np.array([0, 1, 1]).astype(np.int32)), Tensor(np.array([1, 2, 1]).astype(np.int32))]
@@ -4505,6 +4799,23 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_value_type('accumulate', accumulate, bool, 'Tensor.index_put')
         _index_put = tensor_operator_registry.get('index_put')(0 if accumulate is False else 1)
         return _index_put(self, values, indices)
+
+
+    def _offload(self):
+        r"""
+        Offload tensor parameter to host. Currently, only support for pynative mode.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> x = ms.Tensor([1, 2, 3], ms.int64)
+            >>> x._offload()
+        """
+        self._init_check()
+        return Tensor_._offload(self)
 
 
 def _vm_compare(*args):

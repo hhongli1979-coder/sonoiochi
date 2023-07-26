@@ -104,6 +104,14 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_RECOVERY,
   MS_CTX_ENABLE_GE_HETEROGENOUS,
   MS_CTX_DISABLE_FORMAT_TRANSFORM,
+  MS_CTX_RECOMPUTE_COMM_OVERLAP,
+  MS_CTX_GRAD_COMM_OVERLAP,
+  MS_CTX_ENABLE_TASK_OPT,
+  MS_CTX_INTERLEAVED_MATMUL_COMM,
+  MS_CTX_INTERLEAVED_LAYERNORM_COMM,
+  MS_CTX_ENABLE_COMPILE_CACHE,
+  MS_CTX_CONV_ALLOW_TF32,
+  MS_CTX_MATMUL_ALLOW_TF32,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
@@ -145,6 +153,8 @@ enum MsCtxParam : unsigned {
   MS_CTX_KERNEL_BUILD_SERVER_DIR,
   MS_CTX_ENV_CONFIG_PATH,
   MS_CTX_TUNE_MODE,
+  MS_CTX_AOE_TUNE_MODE,
+  MS_CTX_AOE_JOB_TYPE,
   MS_CTX_GRAPH_KERNEL_FLAGS,
   MS_CTX_INFER_PRECISION_MODE,  // GPU inference precision mode configured by Serving or Unify API.
   MS_CTX_DETERMINISTIC,
@@ -154,6 +164,9 @@ enum MsCtxParam : unsigned {
   MS_CTX_MATMUL_ALLOW_HF32,
   MS_CTX_CONV_ALLOW_HF32,
   MS_CTX_OP_PRECISION_MODE,
+  MS_CTX_CONV_FPROP_ALGO,
+  MS_CTX_CONV_DGRAD_ALGO,
+  MS_CTX_CONV_WGRAD_ALGO,
   MS_CTX_TYPE_STRING_END,
 
   // parameter numbers of each type
@@ -191,6 +204,7 @@ class MS_CORE_API MsContext {
   void SetDeviceTargetFromInner(const std::string &device_target);
   void SetDeviceTargetFromUser(const std::string &device_target);
   bool IsDefaultDeviceTarget() const;
+  bool IsSupportDevice(const std::string &device) const { return InitFuncMap().find(device) != InitFuncMap().end(); }
 
   void RegisterSetEnv(const EnvFunc &func);
   void RegisterCheckEnv(const EnvFunc &func);
@@ -227,6 +241,10 @@ class MS_CORE_API MsContext {
   void decrease_param(MsCtxParam) {
     MS_LOG(EXCEPTION) << "Need to implement " << __FUNCTION__ << " for type " << typeid(T).name() << ".";
   }
+
+  void ResetContext();  // Reset ms context. Only called in child process after fork occurs.
+  bool EnableAoeOnline() const;
+  bool EnableAoeOffline() const;
 
  private:
   void RefreshExecutionMode();

@@ -20,6 +20,15 @@
 #include <utility>
 #include <vector>
 #include <algorithm>
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/core/ops/nn_optimizer_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/lite_ops.h"
+#include "mindspore/core/ops/comparison_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
 #include "ops/tuple_get_item.h"
@@ -908,20 +917,10 @@ STATUS EncoderLayerFusion::CheckPattern(const FuncGraphPtr &func_graph, const Eq
       if (layrn3_prim->GetAttr(ops::kEpsilon) != nullptr) *eps3 = layrn3_prim->get_epsilon();
     }
   } else {
-    if (GetEps(equiv, eps1_, eps1) != RET_OK) {
-      MS_LOG(ERROR) << "not found eps1";
-      return RET_ERROR;
-    }
-
-    if (GetEps(equiv, eps2_, eps2) != RET_OK) {
-      MS_LOG(ERROR) << "not found eps2";
-      return RET_ERROR;
-    }
+    MS_CHECK_TRUE_MSG(GetEps(equiv, eps1_, eps1) == RET_OK, RET_ERROR, "not found eps1");
+    MS_CHECK_TRUE_MSG(GetEps(equiv, eps2_, eps2) == RET_OK, RET_ERROR, "not found eps2");
     if (is_layernorm_) {
-      if (GetEps(equiv, eps3_, eps3) != RET_OK) {
-        MS_LOG(ERROR) << "not found eps3";
-        return RET_ERROR;
-      }
+      MS_CHECK_TRUE_MSG(GetEps(equiv, eps3_, eps3) == RET_OK, RET_ERROR, "not found eps3");
     }
   }
   act_type_ = (is_position_bias_) ? ActType::ActType_Relu : ActType::ActType_Gelu;

@@ -16,8 +16,8 @@
 
 #ifndef MINDSPORE_CORE_OPS_TUPLE_TO_TENSOR_H_
 #define MINDSPORE_CORE_OPS_TUPLE_TO_TENSOR_H_
+#include "mindspore/core/ops/sequence_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -26,7 +26,7 @@ class MIND_API TupleToTensor : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(TupleToTensor);
   /// \brief Constructor.
-  TupleToTensor() : BaseOperator(prim::kTupleToTensor) { InitIOName({"input_tuple", "dtype"}, {"output_data"}); }
+  TupleToTensor() : BaseOperator(kTupleToTensorOpName) { InitIOName({"input_tuple", "dtype"}, {"output_data"}); }
   /// \brief Init.
   void Init() const {}
 };

@@ -17,9 +17,9 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_TRANSFORMATION_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_TRANSFORMATION_OPS_DECLARE_H_
 
-#include "utils/hash_map.h"
+#include "inc/ops/transformation_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
-#include "ops/transformation_ops.h"
+#include "utils/hash_map.h"
 
 DECLARE_OP_ADAPTER(ExtractImagePatches)
 DECLARE_OP_USE_OUTPUT(ExtractImagePatches)
@@ -68,4 +68,7 @@ DECLARE_OP_USE_OUTPUT(ExtractVolumePatches)
 
 DECLARE_OP_ADAPTER(BatchToSpaceND)
 DECLARE_OP_USE_OUTPUT(BatchToSpaceND)
+
+DECLARE_OP_ADAPTER(TfIdfVectorizer)
+DECLARE_OP_USE_OUTPUT(TfIdfVectorizer)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_TRANSFORMATION_OPS_DECLARE_H_

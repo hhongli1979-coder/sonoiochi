@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "frontend/expander/bprop/bprop_irbuilder.h"
+#include "ops/other_op_name.h"
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
@@ -85,16 +86,15 @@ REG_BPROP_BUILDER("_MirrorOperator").SetUnusedInputs({i0, i1}).SetBody([](const 
               {"fusion", ib->GetAttr("fusion")},
               {"no_eliminate", MakeValue(true)}};
   if (ib->GetAttr("parameter") != nullptr) {
-    attrs.insert({"parameter", ib->GetAttr("parameter")});
+    (void)attrs.insert({"parameter", ib->GetAttr("parameter")});
   }
+
   auto dx = ib->Emit(kAllReduceOpName, {dout}, attrs);
   auto ins_name = ib->GetInstanceName();
   auto primitive = GetCNodePrimitive(dx->get());
   primitive->set_instance_name("grad_mirror" + ins_name);
   if (mean_flag) {
-    auto float_one = ib->Emit("scalar_cast", {ib->Value(1.0), ib->EmitValue(ib->GetDtype(dx))});
-    auto num = ib->Emit("scalar_cast", {ib->Value(dev_num), ib->EmitValue(ib->GetDtype(dx))});
-    dx = ib->Mul(dx, ib->Cast(float_one / num, ib->GetDtype(dx)));
+    dx = ib->Mul(dx, ib->Tensor(1.0 / dev_num, ib->GetDtype(dx)));
   }
   return {dx};
 });

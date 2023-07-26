@@ -22,83 +22,70 @@
 #include <thread>
 #include <mutex>
 #include <string>
-#include <utility>
+#include <unordered_map>
 #include <condition_variable>
 
 #include "include/backend/visible.h"
 #include "runtime/pynative/async/task.h"
-#include "thread/hqueue.h"
 #ifndef USE_HQUEUE
 #define USE_HQUEUE
 #endif
 
 namespace mindspore {
 namespace pynative {
-/* Thread status */
-constexpr int kThreadBusy = 0;  // busy, the thread is running task
-constexpr int kThreadIdle = 1;  // idle, the thread is waiting
+enum kThreadWaitLevel : int {
+  kLevelUnknown = 0,
+  kLevelPython,
+  kLevelGrad,
+  kLevelFrontend,
+  kLevelBackend,
+  kLevelDevice,
+};
 // Create a new thread to execute the tasks in the queue sequentially.
 class BACKEND_EXPORT AsyncQueue {
  public:
-  explicit AsyncQueue(std::string name) : name_(std::move(name)) {}
+  explicit AsyncQueue(std::string name, kThreadWaitLevel wait_level);
   virtual ~AsyncQueue();
 
   // Add task to the end of the queue.
   void Push(const std::shared_ptr<AsyncTask> &task);
 
   // Wait for all async task finish executing.
-  virtual void Wait();
+  void Wait();
 
   // Check if the queue is empty.
-  virtual bool Empty();
+  bool Empty();
 
   // clear tasks of queue, and wait last task.
-  virtual void Clear();
+  void Clear();
 
   // When an exception occurs, the state needs to be reset.
   void Reset();
 
   // Thread join before the process exit.
-  virtual void WorkerJoin();
+  void WorkerJoin();
+
+  // Reinit resources after fork occurs.
+  void ReinitAfterFork();
 
  protected:
-  virtual void WorkerLoop();
+  void WorkerLoop();
   void SetThreadName() const;
 
-  std::shared_ptr<std::thread> worker_{nullptr};
+  std::unique_ptr<std::thread> worker_{nullptr};
   std::mutex task_mutex_;
-  std::condition_variable task_cond_var_;
+  std::unique_ptr<std::condition_variable> task_cond_var_{nullptr};
   std::string name_;
+  kThreadWaitLevel wait_level_;
+  inline static std::unordered_map<std::thread::id, kThreadWaitLevel> thread_id_to_wait_level_;
+  inline static std::mutex level_mutex_;
 
  private:
   void ClearTaskWithException();
 
-  std::queue<std::shared_ptr<AsyncTask>> tasks_;
+  std::queue<std::shared_ptr<AsyncTask>> tasks_queque_;
 };
 using AsyncQueuePtr = std::shared_ptr<AsyncQueue>;
-
-class BACKEND_EXPORT AsyncHqueue final : public AsyncQueue {
- public:
-  explicit AsyncHqueue(std::string name) : AsyncQueue(std::move(name)) {}
-  ~AsyncHqueue() override;
-
-  // Init resource
-  void Init();
-  void Push(AsyncTask *task);
-  void Wait() override;
-  bool Empty() override;
-  void WorkerJoin() override;
-
- private:
-  void WorkerLoop() override;
-
-  HQueue<AsyncTask> tasks_;
-  bool init_{false};
-  bool alive_{true};
-  std::atomic_int status_{kThreadBusy};
-  size_t spin_count_{0};
-};
-using AsyncHqueuePtr = std::shared_ptr<AsyncHqueue>;
 }  // namespace pynative
 }  // namespace mindspore
 

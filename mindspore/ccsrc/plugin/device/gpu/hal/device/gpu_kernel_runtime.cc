@@ -17,6 +17,8 @@
 #include <algorithm>
 #include <map>
 #include <chrono>
+#include "ops/framework_op_name.h"
+#include "ops/sequence_ops.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "plugin/device/gpu/hal/device/gpu_device_address.h"
 #include "plugin/device/gpu/hal/device/cuda_driver.h"
@@ -32,7 +34,7 @@
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "utils/ms_utils.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_manager.h"
-#include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_copy_manager.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "ir/dtype.h"
@@ -850,7 +852,8 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
   auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
 
-  if (profiler_inst->GetEnableFlag() && profiler::gpu::ProfilingUtils::IsFirstStep(graph->graph_id())) {
+  if (profiler_inst->GetEnableFlag() && profiler::gpu::ProfilingUtils::IsFirstStep(graph->graph_id()) &&
+      profiler_inst->GetOpTimeFlag()) {
     profiler::gpu::ProfilingTraceInfo profiling_trace =
       profiler::gpu::ProfilingUtils::GetProfilingTraceFromEnv(NOT_NULL(graph));
     profiler_inst->SetStepTraceOpName(profiling_trace);
@@ -858,7 +861,7 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
 #endif
   if (!profiling) {
 #ifndef ENABLE_SECURITY
-    if (profiler_inst->GetEnableFlag()) {
+    if (profiler_inst->GetEnableFlag() && profiler_inst->GetOpTimeFlag()) {
       profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), stream_);
     }
 #endif
@@ -872,7 +875,7 @@ void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph
       MS_LOG(EXCEPTION) << "Launch kernel failed: " << kernel->fullname_with_scope();
     }
 #ifndef ENABLE_SECURITY
-    if (profiler_inst->GetEnableFlag()) {
+    if (profiler_inst->GetEnableFlag() && profiler_inst->GetOpTimeFlag()) {
       profiler_inst->OpDataProducerEnd();
       if (profiler_inst->GetSyncEnableFlag()) {
         CHECK_OP_RET_WITH_ERROR(SyncStream(), "Profiler SyncStream failed.");
@@ -1209,7 +1212,7 @@ void GPUKernelRuntime::AllocCommunicationOpDynamicRes(const session::KernelGraph
   auto &kernels = graph->execution_order();
   for (auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
-    if (common::AnfAlgo::IsCommunicationOp(kernel) && common::AnfAlgo::GetCNodeName(kernel) != kHcomSendOpName &&
+    if (common::AnfAlgo::IsCommunicationOp(kernel) && common::AnfAlgo::GetCNodeName(kernel) != kSendOpName &&
         common::AnfAlgo::GetCNodeName(kernel) != kReceiveOpName) {
       AllocCommunicationOpInputDynamicRes(kernel);
     }

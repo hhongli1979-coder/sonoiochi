@@ -15,10 +15,6 @@
  */
 #include "kernel/graph_kernel/akg/akg_kernel_build.h"
 
-#include <sys/shm.h>
-#include <fcntl.h>
-#include <unistd.h>
-
 #include <chrono>
 #include <algorithm>
 #include <map>
@@ -28,13 +24,15 @@
 #include <utility>
 #include <vector>
 #include <iostream>
+#include "mindspore/core/ops/framework_ops.h"
 #include "ir/dtype.h"
 #include "ir/func_graph.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
-#include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 #include "kernel/graph_kernel/graph_kernel_json_generator.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/backend/debug/profiler/profiling.h"
 
 namespace mindspore {
 namespace kernel {

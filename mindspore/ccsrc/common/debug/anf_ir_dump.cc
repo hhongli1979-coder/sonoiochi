@@ -19,6 +19,7 @@
 #endif
 #include <fstream>
 #include <iomanip>
+#include "mindspore/core/ops/structure_ops.h"
 #include "utils/label.h"
 #include "utils/hash_map.h"
 #include "utils/symbolic.h"
@@ -31,7 +32,7 @@
 #include "include/common/debug/anf_dump_utils.h"
 #include "mindspore/core/utils/file_utils.h"
 #include "ir/meta_func_graph.h"
-#include "pipeline/jit/parse/resolve.h"
+#include "pipeline/jit/ps/parse/resolve.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/expander/bprop/bprop_meta_func_graph.h"
 #include "frontend/operator/composite/vmap.h"
@@ -264,8 +265,9 @@ std::string GetValueText(const FuncGraphPtr &func_graph, const ValuePtr &value,
   }
   if (CanUseDumpText(value)) {
     return value->DumpText();
+  } else {
+    return GetOtherValueText(value);
   }
-  return GetOtherValueText(value);
 }
 
 void PrintTupleNodeUsedFlags(std::ostringstream &buffer, const abstract::AbstractSequencePtr &sequence_abs) {
@@ -492,6 +494,9 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
     } else {
       auto input = op->cast<CNodePtr>();
       auto fg = input->func_graph();
+      if (fg == nullptr) {
+        MS_LOG(EXCEPTION) << "Get func graph nullptr, node " << node->DebugString();
+      }
       gsub->buffer << "$(@" << fg->ToString() << ":" << input->ToString() << ")";
     }
     if (!func_str.empty()) {
@@ -500,7 +505,11 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
   } else if (op->isa<ValueNode>()) {
     auto value = GetValueNode(op);
     if (value != nullptr) {
-      gsub->buffer << value->ToString();
+      if (value->isa<Primitive>()) {
+        gsub->buffer << value->ToString();
+      } else {
+        gsub->buffer << GetValueText(node->func_graph(), value, gsub);
+      }
     }
   } else {
     // It's Parameter.
@@ -623,7 +632,11 @@ void DumpAttrs(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std
     if (attr.second == nullptr) {
       gsub->buffer << "null";
     } else {
-      gsub->buffer << attr.second->ToString();
+      if (CanUseDumpText(attr.second)) {
+        gsub->buffer << attr.second->DumpText();
+      } else {
+        gsub->buffer << attr.second->ToString();
+      }
     }
   }
 }
@@ -824,14 +837,9 @@ void DumpCNode(const CNodePtr &node, const FuncGraphPtr &sub_graph, const Ordere
   // Print operands
   DumpOperands(node, para_map, gsub);
 
+  // Print operator attrs
   AnfNodePtr op = node->input(0);
-  if (op->isa<ValueNode>()) {
-    auto value = GetValueNode(op);
-    if (value != nullptr) {
-      auto value_string = GetValueText(node->func_graph(), value, gsub);
-      gsub->buffer << value_string;
-    }
-  }
+  DumpOperateAttrs(op, gsub);
 
   // Print cnode attrs
   DumpCNodeAttrs(node, gsub);

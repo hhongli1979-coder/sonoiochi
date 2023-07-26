@@ -344,14 +344,20 @@ void CodeMSModelBuildCommon(std::ofstream &ofs, const Configurator &config) {
 )RAW";
 }
 
-void CodeMSModelBuild(std::ofstream &ofs, const int model_index, const Configurator &config) {
+void CodeMSModelBuild(std::ofstream &ofs, const int model_index, const size_t weight_size, const Configurator &config) {
   ofs << "MSStatus MSModelBuild" << model_index
       << "(MSModelHandle model, const void *model_data, size_t data_size,\n"
          "                      const MSContextHandle model_context) {\n"
          "  if (model == NULL) {\n"
          "    return kMSStatusLiteParamInvalid;\n"
-         "  }\n"
-         "  MicroModel *micro_model = (MicroModel *)model;\n"
+         "  }\n";
+  if (config.changeable_weights_name().empty()) {
+    ofs << "  if (data_size != " << weight_size
+        << ") {\n"
+           "    return kMSStatusLiteInputParamInvalid;\n"
+           "  }\n";
+  }
+  ofs << "  MicroModel *micro_model = (MicroModel *)model;\n"
          "  int ret = MSModelCreate"
       << model_index
       << "(micro_model);\n"
@@ -496,7 +502,7 @@ void CodeMSModelPredict(std::ofstream &ofs, const std::unique_ptr<CoderContext> 
   }
   ofs << "};\n";
   ofs << "  bool out_type_changed[" << outputs_num << "] = {";
-  for (size_t i = 0; i < inputs_num; ++i) {
+  for (size_t i = 0; i < outputs_num; ++i) {
     ofs << "false, ";
   }
   ofs << "};\n";

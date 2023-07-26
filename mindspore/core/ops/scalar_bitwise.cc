@@ -14,17 +14,18 @@
  * limitations under the License.
  */
 
-#include <vector>
-#include <string>
 #include <memory>
+#include <string>
+#include <vector>
 
-#include "ops/op_utils.h"
 #include "abstract/ops/op_infer.h"
-#include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "mindapi/src/helper.h"
-#include "ops/scalar_bitwise_or.h"
+#include "mindspore/core/ops/arithmetic_ops.h"
+#include "ops/op_utils.h"
 #include "ops/scalar_bitwise_and.h"
+#include "ops/scalar_bitwise_or.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -34,7 +35,7 @@ T BitwiseImpl(const ValuePtr &x_value, const ValuePtr &y_value, const std::strin
   MS_EXCEPTION_IF_NULL(y_value);
   auto x = GetScalarValue<T>(op_name, x_value);
   auto y = GetScalarValue<T>(op_name, y_value);
-  if (op_name == prim::kScalarBitwiseAnd) {
+  if (op_name == mindspore::kScalarBitwiseAndOpName) {
     return x & y;
   } else {
     return x | y;

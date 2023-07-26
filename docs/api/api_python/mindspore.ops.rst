@@ -1,6 +1,8 @@
 mindspore.ops
 =============================
 
+动态shape的支持情况详见 `ops接口动态shape支持情况 <https://mindspore.cn/docs/zh-CN/master/note/dynamic_shape_func.html>`_ 。
+
 MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支持平台的变化信息请参考 `mindspore.ops API接口变更 <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/func_api_updates_cn.md>`_ 。
 
 神经网络层函数
@@ -395,6 +397,7 @@ Reduction函数
     mindspore.ops.adjoint
     mindspore.ops.cholesky
     mindspore.ops.cholesky_solve
+    mindspore.ops.cond
     mindspore.ops.batch_dot
     mindspore.ops.dot
     mindspore.ops.eig
@@ -408,7 +411,6 @@ Reduction函数
     mindspore.ops.lu_unpack
     mindspore.ops.matmul
     mindspore.ops.matrix_band_part
-    mindspore.ops.matrix_power
     mindspore.ops.matrix_solve
     mindspore.ops.matrix_band_part
     mindspore.ops.matrix_diag
@@ -428,6 +430,7 @@ Reduction函数
     mindspore.ops.slogdet
     mindspore.ops.qr
     mindspore.ops.trace
+    mindspore.ops.vander
 
 谱函数
 ^^^^^^^^^^^^^
@@ -519,6 +522,7 @@ Array操作
     mindspore.ops.diag
     mindspore.ops.diagflat
     mindspore.ops.diagonal
+    mindspore.ops.diagonal_scatter
     mindspore.ops.dyn_shape
     mindspore.ops.dsplit
     mindspore.ops.dstack
@@ -548,6 +552,8 @@ Array操作
     mindspore.ops.movedim
     mindspore.ops.narrow
     mindspore.ops.nan_to_num
+    mindspore.ops.nanmean
+    mindspore.ops.nanmedian
     mindspore.ops.nansum
     mindspore.ops.normal
     mindspore.ops.nonzero
@@ -565,11 +571,13 @@ Array操作
     mindspore.ops.scatter
     mindspore.ops.scatter_nd
     mindspore.ops.select
+    mindspore.ops.select_scatter
     mindspore.ops.sequence_mask
     mindspore.ops.shape
     mindspore.ops.shuffle
     mindspore.ops.size
     mindspore.ops.slice
+    mindspore.ops.slice_scatter
     mindspore.ops.sort
     mindspore.ops.space_to_batch_nd
     mindspore.ops.sparse_segment_mean
@@ -633,6 +641,7 @@ Array操作
 
     mindspore.ops.clip_by_global_norm
     mindspore.ops.clip_by_value
+    mindspore.ops.clip_by_norm
 
 Parameter操作函数
 --------------------

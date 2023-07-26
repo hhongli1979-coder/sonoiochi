@@ -17,15 +17,16 @@
 #include "ir/func_graph_cloner.h"
 #include <algorithm>
 #include <set>
-#include "ir/manager.h"
+
 #include "abstract/abstract_function.h"
+#include "ir/graph_utils.h"
+#include "ir/manager.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "utils/profile.h"
 #include "utils/ms_context.h"
-#include "ir/graph_utils.h"
 #include "utils/parallel_node_check.h"
-#include "mindspore/core/ops/core_ops.h"
+#include "utils/profile.h"
 #include "utils/trace_base.h"
 
 // namespace to support intermediate representation definition
@@ -214,7 +215,7 @@ void Cloner::CloneFuncGraphDefaultValues(const FuncGraphPtr &func_graph, const F
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(target_func_graph);
   for (auto &item : func_graph->parameter_default_value()) {
-    auto nodes = DeepLinkedGraphSearch(item.second);
+    auto nodes = TopoSort(item.second, SuccDeeperSimple);
     for (auto &node : nodes) {
       MS_EXCEPTION_IF_NULL(node);
       if (node->isa<CNode>()) {

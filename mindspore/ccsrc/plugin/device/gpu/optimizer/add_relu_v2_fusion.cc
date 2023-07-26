@@ -15,10 +15,11 @@
  */
 #include "plugin/device/gpu/optimizer/add_relu_v2_fusion.h"
 
-#include <memory>
 #include <vector>
 #include <string>
 
+#include "mindspore/core/ops/nn_optimizer_ops.h"
+#include "mindspore/core/ops/math_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
@@ -81,7 +82,7 @@ const AnfNodePtr AddReluV2Fusion::Process(const FuncGraphPtr &graph, const AnfNo
     return nullptr;
   }
 
-  auto prim = std::make_shared<Primitive>(kFusedAddReluV2Name);
+  auto prim = std::make_shared<Primitive>(kFusedAddReluV2OpName);
   MS_EXCEPTION_IF_NULL(prim);
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim), x1, x2};
   auto add_relu = graph->NewCNode(inputs);

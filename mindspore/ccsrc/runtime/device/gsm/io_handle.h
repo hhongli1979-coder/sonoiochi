@@ -53,16 +53,14 @@ class BACKEND_EXPORT IOHandle {
   bool DeleteSwapFile(const std::string &file_name) const;
   bool CreateSwapFile(const std::string &file_name) const;
   void LoadAio(const std::string &aio_shared_lib_name, const std::string &instance_func_name);
-  bool Read(const std::string &file_name, void *data, size_t byte_num);
-  bool Write(const std::string &file_name, const void *data, size_t byte_num);
-  bool ReadAsync(const std::string &file_name, void *data, size_t byte_num, AsyncIOToken *token);
-  bool WriteAsync(const std::string &file_name, const void *data, size_t byte_num, AsyncIOToken *token);
-  bool Wait(AsyncIOToken sync_token);
+  bool Read(const std::string &file_name, void *data, size_t byte_num) const;
+  bool Write(const std::string &file_name, const void *data, size_t byte_num) const;
+  bool ReadAsync(const std::string &file_name, void *data, size_t byte_num, AsyncIOToken *token) const;
+  bool WriteAsync(const std::string &file_name, const void *data, size_t byte_num, AsyncIOToken *token) const;
+  bool Wait(AsyncIOToken sync_token) const;
 
  private:
-  bool IsAligned(const void *data, size_t byte_num);
-
- private:
+  bool IsAligned(const void *data, size_t byte_num) const;
   AsyncIO *aio_{nullptr};
 };
 using IOHandlePtr = std::shared_ptr<IOHandle>;

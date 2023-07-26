@@ -20,6 +20,9 @@
 #include <algorithm>
 #include <tuple>
 #include <regex>
+#include "ops/structure_ops.h"
+#include "ops/sequence_ops.h"
+#include "ops/framework_ops.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "abstract/abstract_value.h"
@@ -31,11 +34,11 @@
 #include "utils/symbolic.h"
 #include "include/common/pybind_api/api_register.h"
 #include "ir/signature.h"
-#include "pipeline/jit/debug/trace.h"
+#include "pipeline/jit/ps/debug/trace.h"
 #include "utils/interpret_node_recorder.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
-#include "pipeline/jit/parse/resolve.h"
+#include "pipeline/jit/ps/parse/resolve.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -44,6 +47,7 @@ constexpr auto kStepDefault = 1;
 
 using mindspore::abstract::AbstractBase;
 using mindspore::abstract::AbstractBasePtr;
+using mindspore::abstract::AbstractClass;
 using mindspore::abstract::AbstractDictionary;
 using mindspore::abstract::AbstractDictionaryPtr;
 using mindspore::abstract::AbstractElementPair;
@@ -759,7 +763,7 @@ void GenerateFuncGraphByPosition(const FuncGraphPtr &fg, const AbstractTuplePtr 
     auto int_val = LongToSize(dyn_cast<Int64Imm>(val)->value());
     ++int_val;  // Ignore the env position.
     if (int_val >= tuple_arg->size()) {
-      MS_EXCEPTION(IndexError) << "The index " << (int_val - 1) << " is out of range [0, " << tuple_arg->size() << ").";
+      MS_EXCEPTION(IndexError) << "Position index " << (int_val - 1) << " is exceed input size.";
     }
     if (!CanGradArgument(tuple_arg, int_val)) {
       continue;
@@ -1151,7 +1155,12 @@ void CheckPrimBpropReturnSparse(const FuncGraphPtr &primal_graph) {
                    if (has_sparse_bprop_prim) {
                      return EXCLUDE;
                    }
-                   auto prim = GetCNodePrimitiveWithoutDoSignature(node);
+                   PrimitivePtr prim = nullptr;
+                   if (node->isa<CNode>()) {
+                     prim = GetCNodePrimitiveWithoutDoSignature(node);
+                   } else {
+                     prim = GetPrimitiveWithoutDoSignature(node);
+                   }
                    if (prim != nullptr) {
                      bool sparse_bprop = GetPrimitiveFlag(prim, GRAPH_FLAG_BPROP_RETURN_SPARSE);
                      if (sparse_bprop) {
@@ -1184,27 +1193,20 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
     weight_value_ = args_abs_list[weights_index];
   }
   MS_EXCEPTION_IF_NULL(fn_abs);
+  if (fn_abs->isa<AbstractClass>()) {
+    auto class_abs = dyn_cast<AbstractClass>(fn_abs);
+    auto class_val = class_abs->BuildValue();
+    MS_EXCEPTION_IF_NULL(class_val);
+    auto class_obj = class_val->cast<parse::MsClassObjectPtr>();
+    MS_EXCEPTION_IF_NULL(class_obj);
+    auto obj_name = std::regex_replace(class_obj->name(), std::regex("MsClassObject:"), "");
+    MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell' type "
+                      << "object, but got object with jit_class type" << obj_name << ".";
+  }
   AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(fn_abs);
   if (fn == nullptr) {
     MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
                       << args_abs_list[0]->ToString();
-  }
-  if (fn->isa<abstract::PartialAbstractClosure>()) {
-    auto partial_abs = fn->cast<abstract::PartialAbstractClosurePtr>();
-    const auto &args = partial_abs->args();
-    if (!args.empty()) {
-      auto value = args[0]->BuildValue();
-      MS_EXCEPTION_IF_NULL(value);
-      if (value->isa<parse::MsClassObject>()) {
-        auto value_obj = dyn_cast_ptr<parse::MsClassObject>(value);
-        MS_EXCEPTION_IF_NULL(value_obj);
-        auto obj_name = std::regex_replace(value_obj->name(), std::regex("MsClassObject:"), "");
-        MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell' type "
-                          << "object, but got object with jit_class type" << obj_name << ".\n'GradOperation' "
-                          << "does not support '__call__' magic methods as object.\nFor more details, "
-                          << "please refer to https://www.mindspore.cn/search?inputValue=Gradoperation";
-      }
-    }
   }
 
   // Waiting for implementation.
@@ -1464,7 +1466,7 @@ FuncGraphPtr VmapOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
   ValuePtr in_axes = CheckAxes(in_axes_arg, true, nparam, cell_size);
   ValuePtr out_axes = CheckAxes(out_axes_arg);
 
-  PrimitivePtr kprim_vmap = std::make_shared<Primitive>(prim::kVmap, kSideEffectPropagate);
+  PrimitivePtr kprim_vmap = std::make_shared<Primitive>(kVmapOpName, kSideEffectPropagate);
   kprim_vmap->set_attr("in_axes", in_axes);
   kprim_vmap->set_attr("out_axes", out_axes);
   kprim_vmap->set_attr("cell_size", MakeValue(cell_size));

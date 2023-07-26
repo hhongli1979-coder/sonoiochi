@@ -54,7 +54,8 @@ bool NLLLossCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
     MS_LOG(EXCEPTION) << "For " << kernel_name_
                       << ", the attr 'reduction' only support 'mean', 'sum' and 'none', but got " << reduction;
   }
-  nllloss_param_.reduction_type_ = pair->second;
+  reduction_type_ = pair->second;
+  ignore_index_ = static_cast<int32_t>(kernel_ptr->get_ignore_index());
   return true;
 }
 
@@ -89,16 +90,15 @@ bool NLLLossCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
     MS_LOG(EXCEPTION) << "Nllloss does not support null input";
   }
 
+  float total_loss = 0.0;
+  float tmp_total_weight = 0.0;
   for (int i = 0; i < nllloss_param_.batch_; i++) {
+    if (labels[i] == ignore_index_) {
+      continue;
+    }
     if (labels[i] < minLabelNum || labels[i] > nllloss_param_.class_num_) {
       MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', the label must in scope[0, C-1], but got" << labels[i];
     }
-  }
-
-  float total_loss = 0.0;
-  float tmp_total_weight = 0.0;
-  ReductionType reduction_type = nllloss_param_.reduction_type_;
-  for (int i = 0; i < nllloss_param_.batch_; i++) {
     if (!(labels[i] < nllloss_param_.class_num_)) {
       MS_EXCEPTION(ValueError) << "For '" << kernel_name_
                                << "', the labels should be smaller than the number of classes, but got " << labels[i];
@@ -108,15 +108,15 @@ bool NLLLossCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
     float n_loss = -logits[index] * n_weight;
     tmp_total_weight += n_weight;
     total_loss += n_loss;
-    if (reduction_type == Reduction_None) {
+    if (reduction_type_ == Reduction_None) {
       loss[i] = n_loss;
     }
   }
 
   *total_weight = tmp_total_weight;
-  if (reduction_type == Reduction_Sum) {
+  if (reduction_type_ == Reduction_Sum) {
     *loss = total_loss;
-  } else if (reduction_type == Reduction_Mean) {
+  } else if (reduction_type_ == Reduction_Mean) {
     *loss = total_loss / tmp_total_weight;
   }
   return true;

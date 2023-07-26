@@ -17,8 +17,8 @@
 #ifndef MINDSPORE_CORE_OPS_LIST_INPLACE_EXTEND_H
 #define MINDSPORE_CORE_OPS_LIST_INPLACE_EXTEND_H
 
+#include "mindspore/core/ops/sequence_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -27,7 +27,7 @@ class MIND_API ListInplaceExtend : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ListInplaceExtend);
   /// \brief Constructor.
-  ListInplaceExtend() : BaseOperator(prim::kListInplaceExtend) {
+  ListInplaceExtend() : BaseOperator(kListInplaceExtendOpName) {
     InitIOName({"input_data", "target_input"}, {"output_data"});
   }
   /// \brief Init function.

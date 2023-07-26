@@ -14,15 +14,16 @@
  * limitations under the License.
  */
 #include "ops/ragged_tensor_to_tensor.h"
+#include <algorithm>
+#include <functional>
+#include <map>
+#include <memory>
+#include <set>
 #include <string>
 #include <vector>
-#include <memory>
-#include <map>
-#include <functional>
-#include <algorithm>
-#include <set>
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "mindspore/core/ops/sparse_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -95,7 +96,6 @@ BaseShapePtr RaggedTensorToTensorInferShape(const PrimitivePtr &primitive,
     (void)CheckAndConvertUtils::CheckInteger("dimension of row_partition_tensors[" + std::to_string(i) + "]",
                                              SizeToLong(tensori_dim), kEqual, 1, prim_name);
   }
-  (void)primitive->AddAttr("num_row_partition_tensors", MakeValue(SizeToLong(tensors_size)));
   return std::make_shared<abstract::Shape>(output_shape);
 }
 

@@ -16,8 +16,8 @@
 
 #ifndef MINDSPORE_CORE_OPS_LIST_TO_TENSOR_H_
 #define MINDSPORE_CORE_OPS_LIST_TO_TENSOR_H_
+#include "mindspore/core/ops/sequence_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -26,7 +26,7 @@ class MIND_API ListToTensor : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ListToTensor);
   /// \brief Constructor.
-  ListToTensor() : BaseOperator(prim::kListToTensor) { InitIOName({"input_list", "dtype"}, {"output_data"}); }
+  ListToTensor() : BaseOperator(kListToTensorOpName) { InitIOName({"input_list", "dtype"}, {"output_data"}); }
   /// \brief Init.
   void Init() const {}
 };

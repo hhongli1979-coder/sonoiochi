@@ -16,20 +16,19 @@
 
 #include "ops/conv3d.h"
 
-#include <set>
-#include <map>
-#include <string>
 #include <algorithm>
 #include <iterator>
+#include <map>
 #include <memory>
+#include <set>
+#include <string>
 
-#include "utils/check_convert_utils.h"
-#include "abstract/dshape.h"
-#include "include/common/utils/utils.h"
 #include "abstract/abstract_value.h"
+#include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "base/base.h"
+#include "include/common/utils/utils.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
 #include "ir/primitive.h"
@@ -38,13 +37,15 @@
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/conv_pool_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -176,13 +177,19 @@ constexpr size_t kConv3DDilationNum = 3;
 constexpr size_t kConv3DStartIndex = 2;
 constexpr size_t kConv3DPaddingNum = 6;
 
-inline std::vector<int64_t> Conv3DCheckAttrIntOrTuple(const ValuePtr &attr, const size_t start_idx,
-                                                      const size_t num_element) {
+inline std::vector<int64_t> Conv3DCheckAttrIntOrTuple(const std::string &attrname, const ValuePtr &attr,
+                                                      const size_t start_idx, const size_t num_element) {
   std::vector<int64_t> result;
   MS_EXCEPTION_IF_NULL(attr);
   if (attr->isa<ValueTuple>()) {
     std::vector<ValuePtr> attr_vec = attr->cast<ValueTuplePtr>()->value();
     auto it_start = attr_vec.begin() + SizeToLong(start_idx);
+    if (start_idx + num_element > attr_vec.size()) {
+      MS_EXCEPTION(ValueError) << "For Conv3d attribute " << attrname
+                               << ", start_idx + num_element can't be larger than attr_vec size"
+                               << ", but got start_idx: " << start_idx << ", num_element: " << num_element
+                               << ", attr_vec size: " << attr_vec.size();
+    }
     (void)std::transform(it_start, it_start + SizeToLong(num_element), std::back_inserter(result),
                          [](const ValuePtr &e) -> int64_t { return GetValue<int64_t>(e); });
   } else {
@@ -205,13 +212,23 @@ inline bool Conv3DCheckShape(const std::string &op, const ShapeVector &shape) {
   }
   return true;
 }
+
+inline void Conv3dInferCheck(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  for (auto item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
+  const int64_t input_num = 2;
+  (void)CheckAndConvertUtils::CheckInteger("Conv3d infer check", SizeToLong(input_args.size()), kGreaterEqual,
+                                           input_num, primitive->name());
+}
 }  // namespace
 
 class Conv3DInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
-    MS_EXCEPTION_IF_NULL(primitive);
+    Conv3dInferCheck(primitive, input_args);
     auto prim_name = primitive->name();
     auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kIndex0]->BuildShape());
     auto w_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kIndex1]->BuildShape());
@@ -230,12 +247,12 @@ class Conv3DInfer : public abstract::OpInferBase {
       return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
     }
     std::vector<int64_t> kernel_size =
-      Conv3DCheckAttrIntOrTuple(primitive->GetAttr(kKernelSize), 0, kConv3DKernelSizeNum);
+      Conv3DCheckAttrIntOrTuple("kernel size", primitive->GetAttr(kKernelSize), 0, kConv3DKernelSizeNum);
     std::vector<int64_t> stride =
-      Conv3DCheckAttrIntOrTuple(primitive->GetAttr(kStrides), kConv3DStartIndex, kConv3DstrideNum);
+      Conv3DCheckAttrIntOrTuple("strides", primitive->GetAttr(kStrides), kConv3DStartIndex, kConv3DstrideNum);
     std::vector<int64_t> dilation =
-      Conv3DCheckAttrIntOrTuple(primitive->GetAttr(kDilations), kConv3DStartIndex, kConv3DDilationNum);
-    std::vector<int64_t> pad_list = Conv3DCheckAttrIntOrTuple(primitive->GetAttr(kPad), 0, kConv3DPaddingNum);
+      Conv3DCheckAttrIntOrTuple("dilations", primitive->GetAttr(kDilations), kConv3DStartIndex, kConv3DDilationNum);
+    std::vector<int64_t> pad_list = Conv3DCheckAttrIntOrTuple("pad", primitive->GetAttr(kPad), 0, kConv3DPaddingNum);
     int64_t pad_mode;
     CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr(kPadMode), &pad_mode);
 
@@ -290,6 +307,7 @@ class Conv3DInfer : public abstract::OpInferBase {
   }
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    Conv3dInferCheck(primitive, input_args);
     auto prim_name = primitive->name();
     const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
     auto x_dtype = input_args[0]->BuildType();
@@ -386,8 +404,12 @@ class Conv3DInfer : public abstract::OpInferBase {
         *w_out = 1 + (x_w + pad_left + pad_right - kernel_w - (kernel_w - 1) * (dilation_w - 1)) / stride_w;
       }
     }
-
-    CheckPadList(kernel_size, dilation, pad_list);
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+    if (is_ascend) {
+      CheckPadList(kernel_size, dilation, pad_list);
+    }
   }
 
   void CheckPadList(const std::vector<int64_t> &kernel_size, const std::vector<int64_t> &dilation,

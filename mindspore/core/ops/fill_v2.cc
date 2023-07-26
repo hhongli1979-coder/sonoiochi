@@ -22,8 +22,6 @@
 #include <vector>
 
 #include "abstract/abstract_value.h"
-#include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -36,13 +34,15 @@
 #include "ir/dtype/type.h"
 #include "ir/primitive.h"
 #include "mindapi/base/shape_vector.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "ops/op_name.h"
+#include "ops/op_utils.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -75,8 +75,8 @@ class MIND_API AGFillV2Infer : public abstract::OpInferBase {
     ShapeVector output_shape = GetShapeValue(primitive, input_args[0]);
     if (IsValueKnown(value_ptr)) {
       for (size_t i = 0; i < output_shape.size(); ++i) {
-        CheckAndConvertUtils::CheckInteger("the " + std::to_string(i) + "th dimension of input shape", output_shape[i],
-                                           kGreaterEqual, kDimZero, prim_name);
+        (void)CheckAndConvertUtils::CheckInteger("the " + std::to_string(i) + "th dimension of input shape",
+                                                 output_shape[i], kGreaterEqual, kDimZero, prim_name);
       }
     }
     output_shape = GetShapeValue(primitive, input_args[0]);
@@ -92,11 +92,11 @@ class MIND_API AGFillV2Infer : public abstract::OpInferBase {
     // Check the data type of the first input
     if (input1_type->isa<TensorType>()) {
       const std::set<TypePtr> input1_valid_types = {kInt32, kInt64};
-      (void)CheckAndConvertUtils::CheckTensorTypeValid("input1 datatype", input1_type, input1_valid_types, prim_name);
+      (void)CheckAndConvertUtils::CheckTensorTypeValid("shape", input1_type, input1_valid_types, prim_name);
     }
     // Check the data type of the second input and infer the data type of the output from the second input
-    (void)CheckAndConvertUtils::CheckTensorTypeValid("output datatype", input2_type,
-                                                     common_valid_types_with_complex_and_bool, prim_name);
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("y", input2_type, common_valid_types_with_complex_and_bool,
+                                                     prim_name);
 
     return input2_type;
   }

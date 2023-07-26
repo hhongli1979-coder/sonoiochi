@@ -54,9 +54,6 @@ int EyeGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vec
   auto out_shape = outputs.at(kIndex0)->GetDeviceShapeAdaptively();
   num_n_ = out_shape[kIndex0];
   num_m_ = out_shape[kIndex1];
-  if (num_n_ < 1) {
-    MS_EXCEPTION(ValueError) << "For Eye, n is " << num_n_ << ", but n should be greater than 0.";
-  }
   return 0;
 }
 
@@ -64,7 +61,8 @@ template <typename T>
 bool EyeGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &,
                                    const std::vector<kernel::AddressPtr> &outputs) {
   T *ouput_ptr = GetDeviceAddress<T>(outputs, kIndex0);
-  CudaEye(outputs[kIndex0]->size, num_n_, num_m_, ouput_ptr, reinterpret_cast<cudaStream_t>(stream_ptr_));
+  auto status = CudaEye(outputs[kIndex0]->size, num_n_, num_m_, ouput_ptr, reinterpret_cast<cudaStream_t>(stream_ptr_));
+  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 

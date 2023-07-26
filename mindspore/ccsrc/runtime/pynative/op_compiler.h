@@ -89,9 +89,9 @@ class BACKEND_EXPORT OpCompiler {
   // Accumulate a certain number of operators,
   // and then compile the operators in parallel to improve compilation efficiency.
   void BatchBuild(const std::vector<KernelGraphPtr> &graphs, const DeviceContext *device_context,
-                  bool is_dynamic_shape = false);
+                  bool is_dynamic_shape = false) const;
 
-  std::string GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_info, const PrimitivePtr &op_prim);
+  std::string GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_info, const PrimitivePtr &op_prim) const;
 
   // Clear anf resources before process exit.
   void ClearAllCache();
@@ -101,9 +101,9 @@ class BACKEND_EXPORT OpCompiler {
   ~OpCompiler() = default;
   DISABLE_COPY_AND_ASSIGN(OpCompiler);
   KernelGraphPtr GenerateKernelGraph(const session::BackendOpRunInfoPtr &op_run_info,
-                                     device::DeviceContext *device_context) const;
+                                     const device::DeviceContext *device_context) const;
 
-  void ConvertGraphToExecuteInfo(const OpCompilerInfoPtr &op_compiler_info);
+  void ConvertGraphToExecuteInfo(const OpCompilerInfoPtr &op_compiler_info) const;
   // All operators shared the same session.
   session::SessionPtr session_;
   mindspore::HashMap<mindspore::GraphInfo, OpCompilerInfoPtr> op_compiler_infos_;

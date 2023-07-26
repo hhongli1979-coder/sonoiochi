@@ -18,16 +18,16 @@
 
 #include <memory>
 #include <string>
+#include "mindspore/core/ops/sequence_ops.h"
 #include "pybind11/pybind11.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
-#include "mindspore/core/ops/core_ops.h"
 #include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
-#include "pipeline/jit/parse/parse_base.h"
-#include "pipeline/jit/parse/parse.h"
-#include "pipeline/jit/parse/resolve.h"
-#include "pipeline/jit/pipeline.h"
+#include "pipeline/jit/ps/parse/parse_base.h"
+#include "pipeline/jit/ps/parse/parse.h"
+#include "pipeline/jit/ps/parse/resolve.h"
+#include "pipeline/jit/ps/pipeline.h"
 #include "include/common/utils/python_adapter.h"
 #include "include/common/pybind_api/api_register.h"
 

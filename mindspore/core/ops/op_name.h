@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CORE_OPS_OP_NAME_H_
 #define MINDSPORE_CORE_OPS_OP_NAME_H_
 #include <cstddef>
-
 namespace mindspore::ops {
 constexpr auto kAlpha = "alpha";
 constexpr auto kActivation = "activation";
@@ -409,6 +408,8 @@ constexpr auto KCurrChunk = "curr_chunk";
 constexpr auto KCurrChunkIndex = "curr_chunk_index";
 constexpr auto KCurrBitCount = "curr_bit_count";
 constexpr auto KTableLog = "table_log";
+constexpr auto kIgnoreIndex = "ignore_index";
+constexpr auto kLiteQuantAttrName = "quant_params";
 
 constexpr size_t kInputIndex0 = 0;
 constexpr size_t kInputIndex1 = 1;

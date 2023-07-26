@@ -15,10 +15,12 @@
  */
 #include "ops/grad/pad_v3_grad.h"
 #include <set>
-#include "ops/op_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -92,7 +94,6 @@ abstract::ShapePtr PadV3GradInferShape(const PrimitivePtr &primitive, const std:
       }
     }
   }
-  primitive->set_attr("padding_switched", MakeValue(paddings_val));
 
   std::vector<int64_t> out_shape;
   if (paddings_size == SizeToLong(kPaddingsSizeTwo)) {
@@ -129,10 +130,18 @@ TypePtr PadV3GradInferType(const PrimitivePtr &prim, const std::vector<AbstractB
     MS_EXCEPTION_IF_NULL(item);
   }
   std::map<std::string, TypePtr> args = {{"x", input_args[0]->BuildType()}};
-  return CheckAndConvertUtils::CheckTensorTypeSame(args,
-                                                   {kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kUInt32, kUInt64,
-                                                    kFloat16, kFloat32, kFloat64, kComplex64, kComplex128},
-                                                   prim->name());
+  auto mode = GetValue<string>(prim->GetAttr("mode"));
+  if (mode == kConstant) {
+    return CheckAndConvertUtils::CheckTensorTypeSame(args,
+                                                     {kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kUInt32, kUInt64,
+                                                      kFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBool},
+                                                     prim->name());
+  } else {
+    return CheckAndConvertUtils::CheckTensorTypeSame(args,
+                                                     {kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kUInt32, kUInt64,
+                                                      kFloat16, kFloat32, kFloat64, kComplex64, kComplex128},
+                                                     prim->name());
+  }
 }
 }  // namespace
 
@@ -147,9 +156,6 @@ AbstractBasePtr PadV3GradInfer(const abstract::AnalysisEnginePtr &, const Primit
 
 bool PadV3Grad::get_paddings_contiguous() const { return GetValue<bool>(GetAttr("paddings_contiguous")); }
 std::string PadV3Grad::get_mode() const { return GetValue<string>(GetAttr("mode")); }
-std::vector<int64_t> PadV3Grad::get_paddings() const {
-  return GetValue<std::vector<int64_t>>(GetAttr("padding_switched"));
-}
 
 MIND_API_OPERATOR_NAME_IMPL(PadV3Grad, kNamePadV3Grad, BaseOperator);
 

@@ -16,13 +16,16 @@
 
 #include "src/extendrt/graph_compiler/compile_result_builder.h"
 #include <algorithm>
+#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "src/extendrt/graph_compiler/anfnode_tensor_adapter.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
-#include "ops/core_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "src/extendrt/utils/func_graph_utils.h"
 
 using AbstractBasePtr = mindspore::abstract::AbstractBasePtr;
 using AbstractTensorPtr = mindspore::abstract::AbstractTensorPtr;
@@ -36,10 +39,10 @@ StatusCode CompileResultBuilder::BuildInputs(const AnfNodePtrList &inputs) {
     MS_LOG(ERROR) << "Please don't call BuildOutputs twice.";
     return kLiteError;
   }
-  std::vector<std::unique_ptr<Tensor>> results;
+  std::vector<std::unique_ptr<InferTensor>> results;
   for (auto &input : inputs) {
     results.clear();
-    auto ret = CreateTensorsFromAbstract(input->abstract(), &results);
+    auto ret = CreateTensorsFromAbstract(input->abstract(), &results, compile_option_->graph_input_format);
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "Create tensors from abstract of segments input failed, input : "
                     << input->fullname_with_scope();
@@ -69,13 +72,14 @@ StatusCode CompileResultBuilder::BuildInputs(const AnfNodePtrList &inputs) {
   return kSuccess;
 }
 
-StatusCode CompileResultBuilder::BuildNodes(const GraphSegmentPtr &graph_segment) {
+StatusCode CompileResultBuilder::BuildNodes(const std::vector<AnfNodePtr> &nodes) {
   MS_ASSERT(graph_ != nullptr);
   if (graph_->NodeSize() > 0) {
     MS_LOG(ERROR) << "Please don't call BuildNodes twice.";
     return kLiteError;
   }
-  for (auto &node : graph_segment->nodes_) {
+
+  for (auto &node : nodes) {
     if (!utils::isa<CNodePtr>(node)) {
       continue;
     }
@@ -86,6 +90,10 @@ StatusCode CompileResultBuilder::BuildNodes(const GraphSegmentPtr &graph_segment
     }
   }
   return kSuccess;
+}
+
+StatusCode CompileResultBuilder::BuildNodes(const GraphSegmentPtr &graph_segment) {
+  return BuildNodes(graph_segment->nodes_);
 }
 
 StatusCode CompileResultBuilder::BuildOutputs(const AnfNodePtrList &outputs) {
@@ -115,11 +123,8 @@ StatusCode CompileResultBuilder::BuildOutputs(const AnfNodePtrList &outputs) {
   return kSuccess;
 }
 
-void CompileResultBuilder::IsolateTensor(Tensor *dst_tensor, const CompileNode *node, size_t index) {
-  if (node == nullptr || index >= node->OutputSize()) {
-    return;
-  }
-  auto *src_tensor = node->GetOutput(index);
+// Replace `dst_tensor` with `src_tensor`.
+void CompileResultBuilder::ReplaceTensor(InferTensor *dst_tensor, const InferTensor *src_tensor) {
   // used as inputs of other node
   auto &nodes = graph_->GetMutableNodes();
   for (auto &compile_node : nodes) {
@@ -129,16 +134,16 @@ void CompileResultBuilder::IsolateTensor(Tensor *dst_tensor, const CompileNode *
     compile_node->ReplaceInputTensor(dst_tensor, src_tensor);
   }
   // used as outputs of graph
-  auto &inputs = graph_->GetMutableInputs();
+  auto &outputs = graph_->GetMutableOutputs();
   std::replace_if(
-    inputs.begin(), inputs.end(), [&src_tensor](Tensor *ele) { return ele == src_tensor; }, dst_tensor);
+    outputs.begin(), outputs.end(), [&src_tensor](InferTensor *ele) { return ele == src_tensor; }, dst_tensor);
 }
 
 StatusCode CompileResultBuilder::RemoveMakeSeqNode() {
   auto &nodes = graph_->GetMutableNodes();
   for (auto iter = nodes.begin(); iter != nodes.end();) {
     auto &node = *iter;
-    if (node->GetType() != prim::kMakeTuple && node->GetType() != prim::kMakeList) {
+    if (node->GetType() != kMakeTupleOpName && node->GetType() != kMakeListOpName) {
       iter++;
       continue;
     }
@@ -150,7 +155,7 @@ StatusCode CompileResultBuilder::RemoveMakeSeqNode() {
       return kLiteError;
     }
     for (size_t i = 0; i < tensor_number; i++) {
-      IsolateTensor(node->GetInput(i), node, i);
+      ReplaceTensor(node->GetInput(i), node->GetOutput(i));
     }
     iter = nodes.erase(iter);
   }
@@ -161,7 +166,7 @@ StatusCode CompileResultBuilder::RemoveDependNode() {
   auto &nodes = graph_->GetMutableNodes();
   for (auto iter = nodes.begin(); iter != nodes.end();) {
     auto &node = *iter;
-    if (node->GetType() != prim::kDepend) {
+    if (node->GetType() != kDependOpName) {
       iter++;
       continue;
     }
@@ -175,7 +180,7 @@ StatusCode CompileResultBuilder::RemoveDependNode() {
       MS_LOG(ERROR) << "Depend node should has 1 outputs, but got " << node->OutputSize();
       return kLiteError;
     }
-    IsolateTensor(node->GetInput(0), node, 0);
+    ReplaceTensor(node->GetInput(0), node->GetOutput(0));
     iter = nodes.erase(iter);
   }
   return kSuccess;
@@ -185,8 +190,8 @@ StatusCode CompileResultBuilder::RemoveSeqGetItemNode() {
   auto &nodes = graph_->GetMutableNodes();
   for (auto iter = nodes.begin(); iter != nodes.end();) {
     auto &node = *iter;
-    if (node->GetType() != prim::kTupleGetItem && node->GetType() != prim::kListGetItem &&
-        node->GetType() != "array_getitem" && node->GetType() != prim::kSliceGetItem) {
+    if (node->GetType() != kTupleGetItemOpName && node->GetType() != kListGetItemOpName &&
+        node->GetType() != "array_getitem" && node->GetType() != kSliceGetItemOpName) {
       iter++;
       continue;
     }
@@ -195,17 +200,17 @@ StatusCode CompileResultBuilder::RemoveSeqGetItemNode() {
       MS_LOG(ERROR) << "GetItem node should has 1 outputs, but got " << node->OutputSize();
       return kLiteError;
     }
-    auto index_tensor = node->GetInput(1);
+    auto index_tensor = node->GetInput(node->GetInputs().size() - 1);
     if (index_tensor->data() == nullptr) {
       MS_LOG(ERROR) << "`index_tensor` of GetItem should be a const tensor, but has no data.";
       return kLiteError;
     }
     if (index_tensor->data_type() == kNumberTypeInt32) {
       auto idx = reinterpret_cast<int32_t *>(index_tensor->data())[0];
-      IsolateTensor(node->GetInput(idx), node, 0);
+      ReplaceTensor(node->GetInput(idx), node->GetOutput(0));
     } else if (index_tensor->data_type() == kNumberTypeInt64) {
       auto idx = reinterpret_cast<int64_t *>(index_tensor->data())[0];
-      IsolateTensor(node->GetInput(idx), node, 0);
+      ReplaceTensor(node->GetInput(idx), node->GetOutput(0));
     } else {
       MS_LOG(ERROR) << "`index_tensor` of GetItem should be a const tensor with int data type, but got "
                     << index_tensor->data_type();
@@ -238,7 +243,7 @@ StatusCode CompileResultBuilder::OptimizeGraph() {
 
 CompileResultPtr CompileResultBuilder::Build(const GraphSegmentPtr &graph_segment, const AnfNodePtrList &inputs,
                                              const AnfNodePtrList &outputs) {
-  graph_ = std::make_shared<CompileResult>(graph_format_);
+  graph_ = std::make_shared<CompileResult>();
   if (BuildInputs(inputs) != kSuccess) {
     MS_LOG(ERROR) << "Build graph inputs failed";
     return nullptr;
@@ -316,7 +321,7 @@ StatusCode CompileResultBuilder::AppendInputParameterToInputs(const ParameterPtr
   if (format_value != nullptr) {
     tensor_from_param->set_format(static_cast<Format>(GetValue<int64_t>(format_value)));
   } else {
-    tensor_from_param->set_format(graph_format_);
+    tensor_from_param->set_format(compile_option_->graph_format);
   }
   auto ret = graph_->AppendNodeInputTensor(compile_node, tensor_from_param);
   if (ret != kSuccess) {
@@ -345,7 +350,7 @@ StatusCode CompileResultBuilder::AppendInputValueNodeToInputs(const ValueNodePtr
   if (format_value != nullptr) {
     tensor_from_value->set_format(static_cast<Format>(GetValue<int64_t>(format_value)));
   } else {
-    tensor_from_value->set_format(graph_format_);
+    tensor_from_value->set_format(compile_option_->graph_format);
   }
   auto ret = graph_->AppendNodeInputTensor(compile_node, tensor_from_value);
   if (ret != kSuccess) {
@@ -395,7 +400,8 @@ StatusCode CompileResultBuilder::CreateAndAppendNode(const CNodePtr &cnode) {
 }
 
 StatusCode CompileResultBuilder::CreateTensorsFromAbstract(const AbstractBasePtr &abstract,
-                                                           std::vector<std::unique_ptr<Tensor>> *results) {
+                                                           std::vector<std::unique_ptr<InferTensor>> *results,
+                                                           Format format) {
   if (results == nullptr) {
     MS_LOG(ERROR) << "Result is nullptr.";
     return kLiteInputParamInvalid;
@@ -405,23 +411,23 @@ StatusCode CompileResultBuilder::CreateTensorsFromAbstract(const AbstractBasePtr
   if (utils::isa<AbstractSequencePtr>(abstract)) {
     auto elements = utils::cast<AbstractSequencePtr>(abstract)->elements();
     for (auto &element : elements) {
-      auto tensor = TensorAdapter::Convert2Tensor(element);
+      auto tensor = TensorAdapter::Convert2Tensor(element, "", format);
       if (tensor == nullptr) {
         MS_LOG(ERROR) << "Create tensor from abstract failed, abstract : " << element;
         return kLiteError;
       }
-      results->emplace_back(std::unique_ptr<Tensor>(tensor));
+      results->emplace_back(std::unique_ptr<InferTensor>(tensor));
     }
     return kSuccess;
   }
   // single output abstract
   if (utils::isa<AbstractTensorPtr>(abstract)) {
-    auto tensor = TensorAdapter::Convert2Tensor(abstract);
+    auto tensor = TensorAdapter::Convert2Tensor(abstract, "", format);
     if (tensor == nullptr) {
       MS_LOG(ERROR) << "Create tensor from abstract failed, abstract : " << abstract;
       return kLiteError;
     }
-    results->emplace_back(std::unique_ptr<Tensor>(tensor));
+    results->emplace_back(std::unique_ptr<InferTensor>(tensor));
     return kSuccess;
   }
   MS_LOG(ERROR) << "Unsupported abstract: " << abstract;
@@ -437,7 +443,7 @@ StatusCode CompileResultBuilder::BuildNodeOutputTensor(const CNodePtr &cnode, co
     MS_LOG(ERROR) << "Input compile_node is nullptr.";
     return kLiteInputParamInvalid;
   }
-  std::vector<std::unique_ptr<Tensor>> results;
+  std::vector<std::unique_ptr<InferTensor>> results;
   auto ret = CreateTensorsFromAbstract(cnode->abstract(), &results);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Create tensors from output abstract of cnode failed, cnode : " << cnode->fullname_with_scope();
@@ -457,6 +463,52 @@ StatusCode CompileResultBuilder::BuildNodeOutputTensor(const CNodePtr &cnode, co
     }
   }
   return kSuccess;
+}
+
+StatusCode CompileResultBuilder::BuildNodes(const FuncGraphPtr &func_graph) {
+  MS_ASSERT(func_graph != nullptr);
+  auto nodes = func_graph->TopoSort(func_graph->get_return());
+  if (nodes.empty()) {
+    MS_LOG(ERROR) << "There are no nodes in the graph";
+    return kLiteError;
+  }
+
+  return BuildNodes(nodes);
+}
+
+CompileResultPtr CompileResultBuilder::Build(const FuncGraphPtr &func_graph) {
+  graph_ = std::make_shared<CompileResult>();
+
+  if (BuildInputs(func_graph->get_inputs()) != kSuccess) {
+    MS_LOG(ERROR) << "Build graph inputs failed";
+    return nullptr;
+  }
+  if (BuildNodes(func_graph) != kSuccess) {
+    MS_LOG(ERROR) << "Build graph nodes failed";
+    return nullptr;
+  }
+
+  std::vector<AnfWithOutIndex> outputs_with_index;
+  FuncGraphUtils::GetFuncGraphOutputs(func_graph, &outputs_with_index);
+  AnfNodePtrList outputs;
+  outputs.resize(outputs_with_index.size());
+  for (auto &output : outputs_with_index) {
+    if (output.second >= outputs.size()) {
+      MS_LOG(ERROR) << "Build graph nodes failed";
+      return nullptr;
+    }
+    outputs[output.second] = output.first;
+  }
+  if (BuildOutputs(outputs) != kSuccess) {
+    MS_LOG(ERROR) << "Build graph outputs failed";
+    return nullptr;
+  }
+  if (OptimizeGraph() != kSuccess) {
+    MS_LOG(ERROR) << "Optimize graph failed";
+    return nullptr;
+  }
+  graph_->Assemble();
+  return graph_;
 }
 }  // namespace lite
 }  // namespace mindspore

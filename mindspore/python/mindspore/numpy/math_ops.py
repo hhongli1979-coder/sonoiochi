@@ -22,6 +22,7 @@ import itertools
 import sys
 from numpy import dtype as nptype
 
+import mindspore.ops as ops
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
@@ -148,7 +149,7 @@ def count_nonzero(x, axis=None, keepdims=False):
         return ZERO_TENSOR
     if axis is None:
         axis = ()
-    return C.count_nonzero(x=x, axis=axis, keep_dims=keepdims)
+    return ops.count_nonzero(x=x, axis=axis, keep_dims=keepdims)
 
 
 def clip(x, xmin, xmax, dtype=None):
@@ -483,12 +484,6 @@ def power(x1, x2, dtype=None):
         [ 1. 16.]
         [ 1. 16.]]
     """
-    int_list = [mstype.int8, mstype.int16, mstype.int32, mstype.int64, mstype.uint8, mstype.uint16, mstype.uint32,
-                mstype.uint64]
-    if x1.dtype not in int_list or x2.dtype not in int_list:
-        return _apply_tensor_op(F.tensor_pow, x1, x2, dtype=dtype)
-    if x2.min() < 0:
-        raise ValueError("Integers to negative integer powers are not allowed.")
     return _apply_tensor_op(F.tensor_pow, x1, x2, dtype=dtype)
 
 
@@ -885,7 +880,7 @@ def tensordot(a, b, axes=2):
     """
     if F.rank(a)*F.rank(b) == 0 and axes == 0:
         return F.tensor_mul(a, b)
-    return C.tensor_dot(a, b, axes)
+    return ops.tensor_dot(a, b, axes)
 
 
 def std(x, axis=None, ddof=0, keepdims=False):
@@ -4403,6 +4398,7 @@ def interp(x, xp, fp, left=None, right=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> xp = [1, 2, 3]
         >>> fp = [3, 2, 0]
         >>> print(np.interp([0, 1, 1.5, 2.72, 3.14], xp, fp))
@@ -5775,10 +5771,9 @@ def rint(x, dtype=None):
     Note:
         Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and `extobj` are
         not supported.
-        Ascend does not support dtype `float64` currently.
 
     Args:
-        x (Union[float, list, tuple, Tensor]): Input tensor.
+        x (Union[float, list, tuple, Tensor]): Input tensor of any dimension.
         dtype (:class:`mindspore.dtype`, optional): Default: ``None`` . Overrides the dtype of the
             output Tensor.
 

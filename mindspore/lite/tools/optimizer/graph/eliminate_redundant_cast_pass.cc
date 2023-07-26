@@ -15,6 +15,7 @@
  */
 #include <memory>
 #include "tools/optimizer/graph/eliminate_redundant_cast_pass.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "tools/optimizer/graph/infershape_pass.h"
 
 namespace mindspore::opt {
@@ -46,7 +47,7 @@ int EliminateRedundantCastPass::RemoveCastOp(const AnfNodePtr &anf_node, const F
 
 bool EliminateRedundantCastPass::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
-  auto infer_shape_pass = std::make_shared<InferShapePass>(this->fmk_type_, this->train_flag_, true);
+  auto infer_shape_pass = std::make_shared<InferShapePass>(this->fmk_type_, this->train_flag_);
   if (!infer_shape_pass->Run(func_graph)) {
     return true;
   }

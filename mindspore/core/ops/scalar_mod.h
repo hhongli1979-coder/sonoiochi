@@ -16,8 +16,8 @@
 
 #ifndef MINDSPORE_CORE_OPS_SCALAR_MOD_H_
 #define MINDSPORE_CORE_OPS_SCALAR_MOD_H_
+#include "mindspore/core/ops/arithmetic_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -26,7 +26,7 @@ class MIND_API ScalarMod : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ScalarMod);
   /// \brief Constructor.
-  ScalarMod() : BaseOperator(prim::kScalarMod) {}
+  ScalarMod() : BaseOperator(kScalarModOpName) {}
   /// \brief Init.
   void Init() const {}
 };

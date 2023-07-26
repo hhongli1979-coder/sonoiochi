@@ -13,14 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <vector>
-#include <string>
 #include <memory>
 #include <set>
+#include <string>
+#include <vector>
 
-#include "ops/list_to_tensor.h"
-#include "ops/tuple_to_tensor.h"
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
@@ -32,12 +29,16 @@
 #include "ir/dtype/type.h"
 #include "ir/primitive.h"
 #include "mindapi/base/shape_vector.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
 #include "ops/base_operator.h"
-#include "ops/core_ops.h"
+#include "ops/list_to_tensor.h"
 #include "ops/primitive_c.h"
+#include "ops/tuple_to_tensor.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -182,14 +183,14 @@ class SequenceToTensorInfer : public abstract::OpInferBase {
     }
     const std::set<TypePtr> valid_types = {kBool,   kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,
                                            kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
-    CheckAndConvertUtils::CheckSubClass("dtype", dst_type, valid_types, prim_name);
+    (void)CheckAndConvertUtils::CheckSubClass("dtype", dst_type, valid_types, prim_name);
     return dst_type;
   }
 
   ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
-    constexpr size_t input_len = 2;
+    constexpr int64_t input_len = 2;
     (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len,
                                              prim_name);
     auto elem = abstract::CheckArg<abstract::AbstractSequence>(prim_name, input_args, 0);

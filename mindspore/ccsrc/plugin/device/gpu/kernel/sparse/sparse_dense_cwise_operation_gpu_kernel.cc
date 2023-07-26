@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "mindspore/core/abstract/utils.h"
+#include "mindspore/core/ops/sparse_ops.h"
 #include "mindspore/core/ops/base_operator.h"
 #include "mindspore/core/ops/sparse_dense_cwise_add.h"
 #include "mindspore/core/ops/sparse_dense_cwise_div.h"
@@ -189,16 +190,17 @@ bool SparseDenseCwiseOperationGpuKernelMod::LaunchKernel(const std::vector<Addre
   }
   bool isNotNeedBcast_ = (dense_shape_ == sparse_shape || dense_num_ == 1);
   if (isNotNeedBcast_) {
-    CalSparseDenseCwiseOperationNoBcastCompute(op_func_type_, x1_indices, x1_values, x1_shape, x2, y, dimension_,
-                                               value_num_, dense_dims_, device_id_,
-                                               reinterpret_cast<cudaStream_t>(stream_ptr_));
+    auto status = CalSparseDenseCwiseOperationNoBcastCompute(op_func_type_, x1_indices, x1_values, x1_shape, x2, y,
+                                                             dimension_, value_num_, dense_dims_, device_id_,
+                                                             reinterpret_cast<cudaStream_t>(stream_ptr_));
+    CHECK_CUDA_STATUS(status, kernel_name_);
   } else if (dense_dims_ <= dimension_) {
     size_t offset_x = sparse_shape.size() - dense_shape_.size();
     for (size_t i = 0; i < dense_shape_.size(); ++i) {
-      i_[i + offset_x] = LongToSize(dense_shape_[i]);
+      i_[i + offset_x] = dense_shape_[i];
     }
     for (size_t j = 0; j < sparse_shape.size(); ++j) {
-      o_[j] = LongToSize(sparse_shape[j]);
+      o_[j] = sparse_shape[j];
     }
 
     for (int64_t i = dense_dims_ - 1; i >= 0; --i) {
@@ -212,8 +214,10 @@ bool SparseDenseCwiseOperationGpuKernelMod::LaunchKernel(const std::vector<Addre
       }
     }
 
-    CalSparseDenseCwiseOperationBcastCompute(op_func_type_, x1_indices, x1_values, x1_shape, x2, y, i_, o_, dimension_,
-                                             value_num_, device_id_, reinterpret_cast<cudaStream_t>(stream_ptr_));
+    auto status = CalSparseDenseCwiseOperationBcastCompute(op_func_type_, x1_indices, x1_values, x1_shape, x2, y, i_,
+                                                           o_, dimension_, value_num_, device_id_,
+                                                           reinterpret_cast<cudaStream_t>(stream_ptr_));
+    CHECK_CUDA_STATUS(status, kernel_name_);
   } else {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', dims of 'x2' should be smaller or equal to Number of"
                   << "elements of 'x1_shape'. Because broadcast direction can only be from dense to sparse."

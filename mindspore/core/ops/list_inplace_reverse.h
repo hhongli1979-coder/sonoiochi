@@ -17,8 +17,8 @@
 #ifndef MINDSPORE_CORE_OPS_LIST_INPLACE_REVERSE_H
 #define MINDSPORE_CORE_OPS_LIST_INPLACE_REVERSE_H
 
+#include "mindspore/core/ops/sequence_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -27,7 +27,7 @@ class MIND_API ListInplaceReverse : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ListInplaceReverse);
   /// \brief Constructor.
-  ListInplaceReverse() : BaseOperator(prim::kListInplaceReverse) { InitIOName({"input_data"}, {"output_data"}); }
+  ListInplaceReverse() : BaseOperator(kListInplaceReverseOpName) { InitIOName({"input_data"}, {"output_data"}); }
   /// \brief Init function.
   void Init() const {}
 };

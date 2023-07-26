@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <utility>
 #include <map>
+#include "mindspore/core/ops/math_ops.h"
 #include "nnacl/fp32/reduce_fp32.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/check_convert_utils.h"
@@ -108,12 +109,12 @@ void ReduceSum(const bool *in, bool *out, size_t start, size_t end, TransposeIte
   bool value = *out;
   if (iter != nullptr) {
     for (size_t i = start; i < end; i++) {
-      value |= in[iter->GetPos()];
+      value = value || in[iter->GetPos()];
       iter->GenNextPos();
     }
   } else {
     for (size_t i = start; i < end; i++) {
-      value |= in[i];
+      value = value || in[i];
     }
   }
   *out = value;

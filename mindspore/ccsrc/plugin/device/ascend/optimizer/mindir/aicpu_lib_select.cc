@@ -15,12 +15,27 @@
  */
 
 #include "plugin/device/ascend/optimizer/mindir/aicpu_lib_select.h"
-#include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
-#include <unordered_set>
 #include <string>
-#include "include/common/utils/utils.h"
+#include <unordered_set>
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ops/arithmetic_op_name.h"
+#include "ops/array_op_name.h"
+#include "ops/ascend_op_name.h"
+#include "ops/comparison_op_name.h"
+#include "ops/conv_pool_op_name.h"
+#include "ops/framework_op_name.h"
+#include "ops/image_op_name.h"
+#include "ops/lite_op_name.h"
+#include "ops/math_op_name.h"
+#include "ops/nn_op_name.h"
+#include "ops/nn_optimizer_op_name.h"
+#include "ops/other_op_name.h"
+#include "ops/random_op_name.h"
+#include "ops/sequence_op_name.h"
+#include "ops/sparse_op_name.h"
+#include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
 
 namespace mindspore {
 namespace opt {
@@ -29,23 +44,21 @@ static const std::unordered_set<std::string> kAICpuOpNames = {kDropoutGenMaskOpN
                                                               kEnvironSetOpName,
                                                               kEnvironGetOpName,
                                                               kEnvironDestroyAllOpName,
-                                                              kPriorityReplayBufferCreate,
-                                                              kPriorityReplayBufferPush,
-                                                              kPriorityReplayBufferSample,
-                                                              kPriorityReplayBufferUpdate,
-                                                              kPriorityReplayBufferDestroy,
-                                                              kReservoirReplayBufferCreate,
-                                                              kReservoirReplayBufferPush,
-                                                              kReservoirReplayBufferSample,
-                                                              kReservoirReplayBufferDestroy,
-                                                              kGatherDGradV2OpName,
+                                                              kPriorityReplayBufferCreateOpName,
+                                                              kPriorityReplayBufferPushOpName,
+                                                              kPriorityReplayBufferSampleOpName,
+                                                              kPriorityReplayBufferUpdateOpName,
+                                                              kPriorityReplayBufferDestroyOpName,
+                                                              kReservoirReplayBufferCreateOpName,
+                                                              kReservoirReplayBufferPushOpName,
+                                                              kReservoirReplayBufferSampleOpName,
+                                                              kReservoirReplayBufferDestroyOpName,
                                                               kConcatOffsetOpName,
                                                               kSequenceAddOpName,
                                                               kSequenceAddNOpName,
                                                               kSequenceAddOffsetOpName,
                                                               kSequenceConcatOpName,
                                                               kSequenceStackOpName,
-                                                              kSliceGradOpName,
                                                               kRandomShuffleOpName,
                                                               kRangeOpName,
                                                               kQuantDTypeCastOpName,
@@ -57,6 +70,7 @@ static const std::unordered_set<std::string> kAICpuOpNames = {kDropoutGenMaskOpN
                                                               kExpandDimsOpName,
                                                               kCastOpName};
 static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
+  mindspore::kSliceGradOpName,
   mindspore::kAdaptiveAvgPool2DOpName,
   mindspore::kAdaptiveAvgPool2DGradOpName,
   mindspore::kBucketizeOpName,
@@ -73,6 +87,7 @@ static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kComplexAbsOpName,
   mindspore::kConcatOpName,
   mindspore::kCosOpName,
+  mindspore::kCountNonZeroOpName,
   mindspore::kCumulativeLogsumexpOpName,
   mindspore::kCumProdOpName,
   mindspore::kExpandOpName,
@@ -80,9 +95,11 @@ static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kCSRSparseMatrixToSparseTensorOpName,
   mindspore::kDataFormatVecPermuteOpName,
   mindspore::kFillV2OpName,
+  mindspore::kFillDiagonalOpName,
   mindspore::kLogMatrixDeterminantOpName,
   mindspore::kMatrixSolveLsOpName,
   mindspore::kMedianOpName,
+  mindspore::kGatherDGradV2OpName,
   mindspore::kACosGradOpName,
   mindspore::kAcoshGradOpName,
   mindspore::kAdaptiveAvgPool3DOpName,
@@ -101,8 +118,8 @@ static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kArgMaxWithValueOpName,
   mindspore::kArgminOpName,
   mindspore::kArgMinWithValueOpName,
-  mindspore::KAsinGradOpName,
-  mindspore::KAsinhGradOpName,
+  mindspore::kAsinGradOpName,
+  mindspore::kAsinhGradOpName,
   mindspore::kAvgPoolV1OpName,
   mindspore::kAvgPoolGradV1OpName,
   mindspore::kNextAfterOpName,
@@ -111,11 +128,11 @@ static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kBatchMatMulOpName,
   mindspore::kCoalesceOpName,
   mindspore::kDepthToSpaceOpName,
-  mindspore::kDenseToDenseSetOperation,
+  mindspore::kDenseToDenseSetOperationOpName,
   mindspore::kCropAndResizeGradBoxesOpName,
   mindspore::kCropAndResizeGradImageOpName,
   mindspore::kDivOpName,
-  mindspore::kReluGradOpName,
+  mindspore::kReLUGradOpName,
   mindspore::kRightShiftOpName,
   mindspore::kNonDeterministicIntsOpName,
   mindspore::kMvlgammaOpName,
@@ -134,6 +151,8 @@ static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kMaxUnpool2DGradOpName,
   mindspore::kMaxUnpool3DOpName,
   mindspore::kMaxUnpool3DGradOpName,
+  mindspore::kMaskedFillOpName,
+  mindspore::kMaskedScatterOpName,
   mindspore::kDivNoNanOpName,
   mindspore::kRealOpName,
   mindspore::kIgammaOpName,
@@ -146,7 +165,7 @@ static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kSparseSegmentMeanWithNumSegmentsOpName,
   mindspore::kListDiffOpName,
   mindspore::kLogOpName,
-  mindspore::kTruncatedNormal,
+  mindspore::kTruncatedNormalOpName,
   mindspore::kTraceOpName,
   mindspore::kTraceGradOpName,
   mindspore::kTridiagonalSolveOpName,
@@ -262,6 +281,7 @@ static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kReciprocalGradOpName,
   mindspore::kReduceMeanOpName,
   mindspore::kReduceProdOpName,
+  mindspore::kReluOpName,
   mindspore::kReLUV3OpName,
   mindspore::kReverseV2OpName,
   mindspore::kRGBToHSVOpName,
@@ -290,7 +310,7 @@ static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kZerosLikeOpName,
   mindspore::kMatrixBandPartOpName,
   mindspore::kDenseToCSRSparseMatrixOpName,
-  mindspore::kDenseToSparseSetOperation,
+  mindspore::kDenseToSparseSetOperationOpName,
   mindspore::kDiagOpName,
   mindspore::kDiagonalOpName,
   mindspore::kDiagPartOpName,
@@ -348,7 +368,7 @@ static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kSparseToDenseV2OpName,
   mindspore::kTrilOpName,
   mindspore::kBernoulliOpName,
-  mindspore::kGluOpName,
+  mindspore::kGLUOpName,
   mindspore::kGluGradOpName,
   mindspore::kBesselI0OpName,
   mindspore::kRandomPoissonOpName,

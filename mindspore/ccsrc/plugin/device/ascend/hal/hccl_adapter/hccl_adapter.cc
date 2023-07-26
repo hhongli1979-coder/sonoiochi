@@ -30,6 +30,8 @@
 #include "plugin/device/ascend/hal/hccl_adapter/converter.h"
 #include "include/backend/distributed/constants.h"
 #include "include/common/utils/parallel_context.h"
+#include "include/common/utils/anfalgo.h"
+#include "ops/ascend_op_name.h"
 
 static constexpr const auto kHcclPluginFileName = "libhccl_plugin.so";
 static constexpr const auto kHcclDeployModeEnv = "DEPLOY_MODE";
@@ -132,6 +134,7 @@ void HcclAdapter::InitPlugin() {
   hccl_exec_enqueue_op_ = DlsymFuncObj(HcomExecEnqueueOperation, plugin_handle_);
   hccl_exec_enqueue_all_to_all_v_ = DlsymFuncObj(HcomExecEnqueueAllToAllV, plugin_handle_);
   launch_hccl_all_to_allv_ = DlsymFuncObj(HcclAlltoAllV, plugin_handle_);
+  hcom_destroy_ = DlsymFuncObj(HcomDestroy, plugin_handle_);
 }
 
 void HcclAdapter::FinalizePlugin() {
@@ -163,6 +166,7 @@ void HcclAdapter::FinalizePlugin() {
   hccl_exec_enqueue_op_ = nullptr;
   hccl_exec_enqueue_all_to_all_v_ = nullptr;
   launch_hccl_all_to_allv_ = nullptr;
+  hcom_destroy_ = nullptr;
   (void)dlclose(plugin_handle_);
   plugin_handle_ = nullptr;
 }
@@ -266,6 +270,9 @@ bool HcclAdapter::FinalizeHccl() {
   (void)FinalizeHcclExec();
   (void)FinalizeKernelInfoStore();
   (void)FinalizeHcclComm();
+  if (hcom_destroy_ != nullptr) {
+    hcom_destroy_();
+  }
   FinalizePlugin();
   init_flag_ = false;
   MS_LOG(INFO) << "Destroy hccl adapter success.";
@@ -651,7 +658,24 @@ bool HcclAdapter::IsSameServer(const std::vector<uint32_t> &rank_ids) const {
   return ((max - min < kDeviceNumOfServer) && (min / kDeviceNumOfServer == max / kDeviceNumOfServer));
 }
 
-string HcclAdapter::GetHcomGroup(const string &original_group, const std::vector<uint32_t> &rank_ids) const {
+string HcclAdapter::GetHcomGroup(const CNodePtr &cnode) const {
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
+    MS_LOG(EXCEPTION) << "Hcom node " << cnode->fullname_with_scope() << " has no group attribute.";
+  }
+
+  auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
+  auto rank_ids = common::AnfAlgo::HasNodeAttr(kAttrGroupRankIds, cnode)
+                    ? common::AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(cnode, kAttrGroupRankIds)
+                    : std::vector<uint32_t>();
+  auto new_group = DoGetHcomGroup(group_name, rank_ids);
+  MS_LOG(INFO) << "hcom node: " << cnode->fullname_with_scope() << ", old group: " << group_name
+               << ", new group: " << new_group;
+
+  return new_group;
+}
+
+string HcclAdapter::DoGetHcomGroup(const string &original_group, const std::vector<uint32_t> &rank_ids) const {
   string communi_parallel_mode = parallel::ParallelContext::GetInstance()->communi_parallel_mode();
   if (communi_parallel_mode == parallel::kAllGroupParallel) {
     return original_group;

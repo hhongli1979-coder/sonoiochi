@@ -16,9 +16,9 @@
 
 #ifndef MINDSPORE_CORE_OPS_SEQUENCE_MAX_MIN_H_
 #define MINDSPORE_CORE_OPS_SEQUENCE_MAX_MIN_H_
+#include "mindspore/core/ops/sequence_ops.h"
 
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -27,7 +27,7 @@ class MIND_API SequenceMax : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SequenceMax);
   /// \brief Constructor.
-  SequenceMax() : BaseOperator(prim::kSequenceMax) {}
+  SequenceMax() : BaseOperator(kSequenceMaxOpName) {}
   /// \brief Init function.
   void Init() const {}
 };
@@ -36,7 +36,7 @@ class MIND_API SequenceMin : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SequenceMin);
   /// \brief Constructor.
-  SequenceMin() : BaseOperator(prim::kSequenceMin) {}
+  SequenceMin() : BaseOperator(kSequenceMinOpName) {}
   /// \brief Init function.
   void Init() const {}
 };

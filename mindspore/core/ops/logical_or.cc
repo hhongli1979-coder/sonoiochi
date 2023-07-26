@@ -15,15 +15,16 @@
  */
 
 #include <map>
-#include <string>
-#include <set>
-#include <vector>
 #include <memory>
+#include <set>
+#include <string>
+#include <vector>
 
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/comparison_ops.h"
 #include "ops/logical_or.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -46,10 +47,10 @@ TypePtr LogicalOrInferType(const PrimitivePtr &prim, const std::vector<AbstractB
   string x_dtype_str = x_dtype->ToString();
   string y_dtype_str = y_dtype->ToString();
   if (!x_dtype->isa<TensorType>()) {
-    x_dtype_str = "Tensor" + x_dtype_str + "]";
+    x_dtype_str = "Tensor[" + x_dtype_str + "]";
   }
   if (!y_dtype->isa<TensorType>()) {
-    y_dtype_str = "Tensor" + y_dtype_str + "]";
+    y_dtype_str = "Tensor[" + y_dtype_str + "]";
   }
   if (x_dtype_str != kBool) {
     MS_EXCEPTION(TypeError) << buffer.str() << x_dtype->ToString() << ".";

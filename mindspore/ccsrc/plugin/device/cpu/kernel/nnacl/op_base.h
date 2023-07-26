@@ -125,11 +125,15 @@
 #define FOURTH_INPUT 3
 #define FIFTH_INPUT 4
 #define SIXTH_INPUT 5
-#define SEVEN_INPUT 6
+#define SEVENTH_INPUT 6
+#define EIGHTH_INPUT 7
+#define NINTH_INPUT 8
 
 #define ONE_TENSOR 1
 #define TWO_TENSOR 2
 #define THREE_TENSOR 3
+#define FOUR_TENSOR 4
+#define FIVE_TENSOR 5
 
 #define Index0 0
 #define Index1 1
@@ -196,6 +200,8 @@
 #define kDefaulLiteIosSpinCount 1
 #define DEFAULT_GROUP_NAME_LEN 101
 #define kValueThreshold6 6
+
+#define INVALID_SHAPE -1
 
 #define CLARGSINDEX0 0
 #define CLARGSINDEX1 1
@@ -551,6 +557,8 @@ enum PrimType {
   PrimType_Inner_DecoderLayer = 10008,
   PrimType_Inner_UsePastEmbedding = 10009,
   PrimType_Inner_CustomGru = 10010,
+  PrimType_Inner_CastGatherReduceFusion = 10011,
+  PrimType_Inner_ReduceConcatFusion = 10012,
   PrimType_InnerOpMax,
   PrimType_InnerOpMin = PrimType_Inner_ToFormat
 };
@@ -700,6 +708,19 @@ typedef enum PadType { Pad_pad, Pad_same, Pad_valid } PadType;
 typedef enum EltwiseType { Eltwise_PROD, Eltwise_SUM, Eltwise_MAXIMUM, Eltwise_UNKNOWN } EltwiseType;
 typedef enum RoundingMode { Rounding_No, Rounding_Away_from_zero, Rounding_Up } RoundingMode;
 
+typedef enum PaddingModeC {
+  PaddingMode_Constant,
+  PaddingMode_Reflect,
+  PaddingMode_Symmetric,
+  PaddingMode_Mode_Reserved,
+} PaddingModeC;
+
+typedef enum ElementwiseModeC {
+  Elementwise_Not = 0,
+  Elementwise_Per_Channel = 1,
+  Elementwise_Per_Num = 2
+} ElementwiseModeC;
+
 typedef enum QuantTypeC {
   Quant_None = 0,
   Quant_AwareTraining = 1,
@@ -712,13 +733,13 @@ typedef enum QuantTypeC {
   Quant_Max = Quant_QuantDynamic
 } QuantTypeC;
 
-typedef enum TensorCCategory {
+typedef enum TensorCategoryC {
   VarTensor,    // common tensor
   ConstTensor,  // const tensor
   ConstScalar,  // const scalar
   GraphInput,
   GraphOutput
-} TensorCCategory;
+} TensorCategoryC;
 
 typedef enum ReduceModeC {
   Reduce_Mean = 0,

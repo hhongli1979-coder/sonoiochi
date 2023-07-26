@@ -16,6 +16,8 @@
 
 #include "backend/common/pass/reduce_optimizer.h"
 #include <vector>
+#include "ops/math_op_name.h"
+#include "ops/array_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
 

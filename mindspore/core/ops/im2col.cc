@@ -20,12 +20,14 @@
 #include <set>
 #include <string>
 #include <vector>
-#include "utils/ms_context.h"
 #include "abstract/abstract_value.h"
-#include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/src/helper.h"
+#include "mindspore/core/ops/image_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
@@ -157,14 +159,6 @@ abstract::ShapePtr Im2ColInferShape(const PrimitivePtr &primitive, const std::ve
                              << "), but its components must be at least one.";
   }
 
-  // padding pads to 4 for tbe
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-    std::vector<int64_t> padding_pads{pads.front(), pads.front(), pads.back(), pads.back()};
-    (void)primitive->AddAttr(kPads, MakeValue(padding_pads));
-  }
-
   // current only support NCHW
   std::vector<int64_t> out_shape = {in_n, in_c, kernel_product, total_block};
   return std::make_shared<abstract::Shape>(out_shape);
@@ -174,7 +168,8 @@ TypePtr Im2ColInferType(const PrimitivePtr &primitive, const std::vector<Abstrac
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_type = input_args[kInputIndex0]->BuildType();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+  const std::set<TypePtr> valid_types = {kUInt8,   kInt8,    kInt16,   kInt32,     kInt64,
+                                         kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim_name);
   return x_type;
 }

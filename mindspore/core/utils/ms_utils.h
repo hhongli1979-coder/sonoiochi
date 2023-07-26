@@ -26,6 +26,7 @@
 #include <cmath>
 #include <chrono>
 #include <algorithm>
+#include <cctype>
 #include "mindapi/base/macros.h"
 namespace mindspore {
 class MSLogTime {
@@ -115,6 +116,9 @@ static inline bool UseMPI() {
   std::string ompi_command_env = GetEnv("OMPI_COMMAND");
   std::string pmix_rank_env = GetEnv("PMIX_RANK");
   if (!ompi_command_env.empty() && !pmix_rank_env.empty()) {
+    if (!GetEnv("MS_ROLE").empty()) {
+      return false;
+    }
     return true;
   }
   return false;
@@ -127,6 +131,8 @@ static inline bool UseDynamicCluster() {
 
 // UseDynamicCluster or UseMPI. If false, means use rank table file.
 static inline bool UseHostCollective() { return common::UseDynamicCluster() || common::UseMPI(); }
+
+static inline bool IsEnableRefMode() { return common::GetEnv("MS_ENABLE_REF_MODE") == "1"; }
 
 template <typename T>
 bool IsEqual(const T *a, const T *b) {

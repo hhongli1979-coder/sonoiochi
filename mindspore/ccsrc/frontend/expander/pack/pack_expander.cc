@@ -17,10 +17,13 @@
 
 #include <utility>
 #include <algorithm>
+#include <string>
+#include "mindspore/core/ops/sequence_ops.h"
 #include "ir/tensor.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "pipeline/jit/parse/data_converter.h"
-#include "pipeline/jit/static_analysis/prim.h"
+#include "pipeline/jit/ps/parse/data_converter.h"
+#include "pipeline/jit/ps/parse/resolve.h"
+#include "pipeline/jit/ps/static_analysis/prim.h"
 #include "frontend/operator/composite/do_signature.h"
 #include "frontend/operator/ops_front_infer_function.h"
 #include "include/common/utils/convert_utils_py.h"
@@ -33,25 +36,22 @@ AbstractBasePtr GetAbstract(const AnfNodePtr &node) {
   const auto &abs = node->abstract();
   if (abs == nullptr) {
     MS_EXCEPTION_IF_CHECK_FAIL(node->isa<ValueNode>(), node->ToString() + " has no abstract");
-    return node->cast<ValueNodePtr>()->value()->ToAbstract();
+    auto node_abs = node->cast<ValueNodePtr>()->value()->ToAbstract();
+    node->set_abstract(node_abs);
+    return node_abs;
   }
   return abs;
 }
 
-inline bool IsPackTensor(const py::object &arg) {
-  return py::hasattr(arg, stub::PY_ATTR_STUB) && py::isinstance<PackNode>(py::getattr(arg, stub::PY_ATTR_STUB));
-}
+inline bool IsPackTensor(const py::object &arg) { return py::hasattr(arg, "__pack__"); }
 
-inline bool IsHasValue(const ValuePtr &value) {
-  return (value != nullptr && !value->isa<ValueAny>() && !value->isa<None>());
-}
+inline bool IsHasValue(const ValuePtr &value) { return (value != nullptr && !value->isa<ValueAny>()); }
 
-template <typename T>
 bool IsTensorSequence(const py::object &arg) {
-  if (!py::isinstance<T>(arg)) {
+  if (!py::isinstance<py::tuple>(arg) && !py::isinstance<py::list>(arg)) {
     return false;
   }
-  T seq = py::cast<T>(arg);
+  py::tuple seq = py::cast<py::tuple>(arg);
   for (size_t i = 0; i < seq.size(); ++i) {
     if (IsPackTensor(seq[i]) || py::isinstance<tensor::Tensor>(seq[i])) {
       return true;
@@ -59,8 +59,6 @@ bool IsTensorSequence(const py::object &arg) {
   }
   return false;
 }
-
-inline int GetExecutionMode() { return MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE); }
 
 std::pair<AbstractBasePtr, ValuePtr> InferShapeAndValue(const PrimitivePtr &prim, const AbstractBasePtrList abs_list,
                                                         const bool &need_infer_value) {
@@ -78,6 +76,7 @@ std::pair<AbstractBasePtr, ValuePtr> InferShapeAndValue(const PrimitivePtr &prim
   }
   // Python InferShape and InferValue.
   if ((infer_res == nullptr || need_infer_value) && !IsHasValue(val)) {
+    py::gil_scoped_acquire acquire;
     auto prim_py = prim->cast<PrimitivePyPtr>();
     auto py_infer_args = PreparePyInputs(abs_list);
     if (infer_res == nullptr) {
@@ -102,6 +101,8 @@ std::pair<AbstractBasePtr, ValuePtr> InferShapeAndValue(const PrimitivePtr &prim
   return {infer_res, val};
 }
 }  // namespace
+
+bool PackExpander::is_pynative_mode;
 
 py::object PackNode::GetShape() const {
   auto base = node_->abstract()->BuildShape();
@@ -143,13 +144,15 @@ py::object PackExpander::BeginFuncGraph(const py::object &obj, const py::args &i
   auto up_graph = graphs_.top();
   auto graph = std::make_shared<FuncGraph>();
   graphs_.push(graph);
+  parse::data_converter::SetFuncGraphByCellObj(graph, obj);
+  parse::UpdateFuncGraphFlags(obj, graph, true);
   AnfNodePtrList node_inputs = {NewValueNode(graph)};
   auto args = py::cast<py::tuple>(inputs);
   py::tuple outputs(inputs.size());
   for (size_t i = 0; i < args.size(); ++i) {
     auto node = ConvertInput(args[i]);
     MS_EXCEPTION_IF_NULL(node);
-    node_inputs.emplace_back(node);
+    (void)node_inputs.emplace_back(node);
     outputs[i] = ConvertAbstractToParameter(node->abstract()->Clone());
   }
   auto node = up_graph->NewCNodeInOrder(node_inputs);
@@ -196,24 +199,24 @@ py::object PackExpander::ConvertCNodeToPython(const AnfNodePtr &node) const {
 py::object PackExpander::ConvertAbstractToParameter(const AbstractBasePtr &abs) const {
   auto val = abs->BuildValue();
   if (IsHasValue(val)) {
-    if (GetExecutionMode() == kGraphMode) {
+    if (!is_pynative_mode) {
       auto param = graphs_.top()->add_parameter();
       param->set_abstract(abs);
     }
     return ValueToPyData(val);
   } else if (abs->isa<abstract::AbstractSequence>()) {
-    auto abs_seq = abs->cast<abstract::AbstractSequencePtr>()->elements();
-    py::tuple tuple_node(abs_seq.size());
-    for (size_t i = 0; i < abs_seq.size(); ++i) {
-      tuple_node[i] = ConvertAbstractToParameter(abs_seq[i]);
-    }
-    return tuple_node;
-  } else if (abs->isa<abstract::AbstractNone>()) {
-    if (GetExecutionMode() == kGraphMode) {
+    if (!is_pynative_mode) {
       auto param = graphs_.top()->add_parameter();
       param->set_abstract(abs);
+      return ConvertCNodeToPython(param);
+    } else {
+      auto abs_seq = abs->cast<abstract::AbstractSequencePtr>()->elements();
+      py::tuple tuple_node(abs_seq.size());
+      for (size_t i = 0; i < abs_seq.size(); ++i) {
+        tuple_node[i] = ConvertAbstractToParameter(abs_seq[i]);
+      }
+      return tuple_node;
     }
-    return py::none();
   } else {
     if (!abs->isa<abstract::AbstractTensor>()) {
       MS_LOG(WARNING) << "Input should be Tensor, but get " << abs->ToString() << ".";
@@ -232,7 +235,7 @@ py::object PackExpander::Emit(const py::object &prim, const py::args &inputs) co
   for (size_t i = 0; i < inputs.size(); ++i) {
     auto node = ConvertInput(inputs[i]);
     MS_EXCEPTION_IF_NULL(node);
-    cnode_inputs.emplace_back(node);
+    (void)cnode_inputs.emplace_back(node);
   }
   auto cnode = EmitCNode(prim_py, cnode_inputs);
   return ConvertCNodeToPython(cnode);
@@ -270,31 +273,42 @@ AnfNodePtr PackExpander::CNodeInfer(const CNodePtr &cnode) const {
 
 AnfNodePtr PackExpander::EmitCNode(const PrimitivePtr &prim, const AnfNodePtrList &cnode_inputs) const {
   AbstractBasePtrList abs_list;
-  (void)std::transform(cnode_inputs.cbegin(), cnode_inputs.cend(), std::back_inserter(abs_list), GetAbstract);
+  {
+    py::gil_scoped_release release;
+    (void)std::transform(cnode_inputs.cbegin(), cnode_inputs.cend(), std::back_inserter(abs_list), GetAbstract);
+  }
   auto node = mindspore::prim::GenerateCNode(graphs_.top(), prim->name(), prim, abs_list, cnode_inputs);
-  auto cnode = node->cast<CNodePtr>();
-  node = CNodeInfer(cnode);
+  {
+    py::gil_scoped_release release;
+    auto cnode = node->cast<CNodePtr>();
+    node = CNodeInfer(cnode);
+  }
   return node;
 }
 
 AnfNodePtr PackExpander::ConvertInput(const py::object &arg) const {
-  auto ConvertSqeuenceInput = [&](const auto &tuple) -> AnfNodePtr {
+  if (IsTensorSequence(arg)) {
+    py::tuple tuple = py::cast<py::tuple>(arg);
     AnfNodePtrList cnode_inputs;
     for (size_t i = 0; i < tuple.size(); ++i) {
-      cnode_inputs.emplace_back(ConvertInput(tuple[i]));
+      (void)cnode_inputs.emplace_back(ConvertInput(tuple[i]));
+    }
+    if (py::hasattr(arg, "__parameter_tuple__")) {
+      return EmitCNode(prim::kPrimMakeTuple, std::move(cnode_inputs));
     }
     return EmitCNode(prim::kPrimMakeTuple, cnode_inputs);
-  };
-  if (IsTensorSequence<py::tuple>(arg)) {
-    return ConvertSqeuenceInput(py::cast<py::tuple>(arg));
-  }
-  if (IsTensorSequence<py::list>(arg)) {
-    return ConvertSqeuenceInput(py::cast<py::list>(arg));
-  }
-  // value
-  if (IsPackTensor(arg)) {
+  } else if (IsPackTensor(arg)) {
     py::object node = py::getattr(arg, stub::PY_ATTR_STUB);
     return node.cast<std::shared_ptr<PackNode>>()->Get();
+  } else if (py::hasattr(arg, "__parameter__") && py::isinstance<tensor::MetaTensor>(arg) && !is_pynative_mode) {
+    if (IsReuse()) {
+      auto param = graphs_.top()->add_parameter();
+      param->set_name(py::cast<std::string>(python_adapter::GetPyObjAttr(arg, "name")));
+      param->set_abstract(parse::GetParameterValue(arg)->ToAbstract());
+      return param;
+    } else {
+      return parse::ResolveParameterObj(graphs_.top(), arg);
+    }
   } else {
     auto val = parse::data_converter::PyDataToValue(arg);
     MS_EXCEPTION_IF_NULL(val);
@@ -303,6 +317,38 @@ AnfNodePtr PackExpander::ConvertInput(const py::object &arg) const {
     node->set_abstract(val->ToAbstract());
     return node;
   }
+}
+
+void PackExpander::SetMixedPrecisionFlagToGraph() const {
+  auto mixed_type = mix_precision_types_.top();
+  graphs_.top()->set_flag(GRAPH_FLAG_MIX_PRECISION_FP16, mixed_type == MixedPrecisionType::kFP16);
+  graphs_.top()->set_flag(GRAPH_FLAG_MIX_PRECISION_FP32, mixed_type == MixedPrecisionType::kFP32);
+}
+
+bool PackExpander::SetMixedPrecision(const py::object &obj) {
+  if (!py::isinstance<Cell>(obj)) {
+    return false;
+  }
+  auto cell = py::cast<CellPtr>(obj);
+  MS_EXCEPTION_IF_NULL(cell);
+  auto mixed_type = cell->GetMixedPrecisionType();
+  if (mixed_type != MixedPrecisionType::kNotSet &&
+      (mix_precision_types_.empty() || mixed_type != mix_precision_types_.top())) {
+    mix_precision_types_.push(mixed_type);
+    SetMixedPrecisionFlagToGraph();
+    return true;
+  }
+  return false;
+}
+
+void PackExpander::RecoverMixedPrecision() {
+  py::gil_scoped_release release;
+  mix_precision_types_.pop();
+  if (!mix_precision_types_.empty()) {
+    return SetMixedPrecisionFlagToGraph();
+  }
+  graphs_.top()->erase_flag(GRAPH_FLAG_MIX_PRECISION_FP16);
+  graphs_.top()->erase_flag(GRAPH_FLAG_MIX_PRECISION_FP32);
 }
 
 void RegPackExpanderPy(const py::module *m) {
@@ -314,8 +360,10 @@ void RegPackExpanderPy(const py::module *m) {
   (void)py::class_<PackExpander, std::shared_ptr<PackExpander>>(*m, "PackExpander")
     .def_static("get_instance", &PackExpander::Instance, "PackExpander get_instance.")
     .def("emit", &PackExpander::Emit, "emit op in current graph")
-    .def("begin_graph", &PackExpander::BeginFuncGraph, "begin graph in current graph")
-    .def("end_graph", &PackExpander::EndFuncGraph, "end graph in current graph");
+    .def("begin_subgraph", &PackExpander::BeginFuncGraph, "begin subgraph in current graph")
+    .def("end_subgraph", &PackExpander::EndFuncGraph, "end subgraph in current graph")
+    .def("set_mixed_precision", &PackExpander::SetMixedPrecision, "set mixed precision by python cell.")
+    .def("recover_mixed_precision", &PackExpander::RecoverMixedPrecision, "recover mixed precision.");
 }
 }  // namespace expander
 }  // namespace mindspore

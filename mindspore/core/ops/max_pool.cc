@@ -15,18 +15,16 @@
  */
 
 #include "ops/max_pool.h"
-#include <string>
 #include <algorithm>
-#include <memory>
-#include <vector>
 #include <map>
+#include <memory>
+#include <string>
+#include <vector>
 
-#include "utils/check_convert_utils.h"
-#include "abstract/ops/primitive_infer_map.h"
-#include "utils/ms_context.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "abstract/utils.h"
 #include "base/base.h"
 #include "ir/anf.h"
@@ -34,12 +32,14 @@
 #include "ir/value.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/conv_pool_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -78,8 +78,9 @@ int64_t CeilDiv(int64_t a, int64_t b) {
 void CheckOutshapeValid(const PrimitivePtr &primitive, const std::vector<int64_t> &out_shape,
                         const std::vector<int64_t> &in_shape, const std::vector<int64_t> &kernel_size,
                         const std::vector<int64_t> &strides) {
+  bool is_dynamic_shape = std::any_of(in_shape.begin(), in_shape.end(), [](int64_t in) { return in == -1; });
   for (auto out : out_shape) {
-    if (out <= 0 && out != -1) {
+    if (out <= 0 && !is_dynamic_shape) {
       MS_EXCEPTION(ValueError)
         << "For '" << primitive->name()
         << "', the each element of the output shape must be larger than 0, but got output shape: " << out_shape

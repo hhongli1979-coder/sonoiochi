@@ -14,7 +14,7 @@
 # ============================================================================
 """ test math ops """
 import functools
-
+import os
 import numpy as np
 
 import mindspore as ms
@@ -284,7 +284,6 @@ class NpuFloatNet(nn.Cell):
         self.alloc_status = P.NPUAllocFloatStatus()
         self.get_status = P.NPUGetFloatStatus()
         self.clear_status = P.NPUClearFloatStatus()
-        self.fill = P.Fill()
         self.shape_op = P.Shape()
         self.select = P.Select()
         self.less = P.Less()
@@ -303,7 +302,7 @@ class NpuFloatNet(nn.Cell):
         get_status = self.get_status(init)
         init = F.depend(init, get_status) # let reduce_sum depend on get_statusk
         flag_sum = self.reduce_sum(init, (0,))
-        base = self.cast(self.fill(self.dtype(res), self.shape_op(res), 0.0), self.dtype(flag_sum))
+        base = self.cast(F.fill(self.dtype(res), self.shape_op(res), 0.0), self.dtype(flag_sum))
         cond = self.less(base, flag_sum)
         out = self.select(cond, self.cast(base, self.dtype(res)), res)
         return out
@@ -314,11 +313,10 @@ class DiagNet(nn.Cell):
 
     def __init__(self):
         super(DiagNet, self).__init__()
-        self.fill = P.Fill()
         self.diag = P.Diag()
 
     def construct(self, x):
-        return x - self.diag(self.fill(mstype.float32, (3,), 1.0))
+        return x - self.diag(F.fill(mstype.float32, (3,), 1.0))
 
 
 class FmaxFunc(nn.Cell):
@@ -958,12 +956,12 @@ test_case_math_ops = [
     }),
     ('Addmv', {
         'block': AddmvFunc(),
-        'desc_inputs': [Tensor(np.array([1, 1])),
-                        Tensor(np.array([[1, 2, 1], [1, 1, 1]])),
-                        Tensor(np.array([1, 1, 1]))],
-        'desc_bprop': [Tensor(np.array([1, 1])),
-                       Tensor(np.array([[1, 2, 1], [1, 1, 1]])),
-                       Tensor(np.array([1, 1, 1]))],
+        'desc_inputs': [Tensor(np.array([1, 1], np.int32)),
+                        Tensor(np.array([[1, 2, 1], [1, 1, 1]], np.int32)),
+                        Tensor(np.array([1, 1, 1], np.int32))],
+        'desc_bprop': [Tensor(np.array([1, 1], np.int32)),
+                       Tensor(np.array([[1, 2, 1], [1, 1, 1]], np.int32)),
+                       Tensor(np.array([1, 1, 1], np.int32))],
     }),
     ('Exp2', {
         'block': Exp2Func(),
@@ -1057,6 +1055,7 @@ test_exec_case = functools.reduce(lambda x, y: x + y, test_case_lists)
 @mindspore_test(pipeline_for_compile_forward_ge_graph_for_case_by_case_config)
 def test_exec():
     context.set_context(mode=context.GRAPH_MODE)
+    os.environ['MS_AUTO_DYNAMIC_SHAPE_ENABLE'] = "0"
     return test_exec_case
 
 

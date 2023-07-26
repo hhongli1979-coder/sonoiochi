@@ -16,11 +16,10 @@
 
 #include "ops/iou.h"
 
-#include <set>
 #include <map>
 #include <memory>
+#include <set>
 
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
@@ -31,13 +30,14 @@
 #include "ir/dtype/number.h"
 #include "ir/primitive.h"
 #include "mindapi/base/shape_vector.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/image_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -46,8 +46,6 @@ constexpr int64_t kIOUInputNums = 2;
 constexpr size_t kIOUInputDims = 2;
 constexpr size_t kCoordinatesIndex = 1;
 constexpr int64_t kCoordinatesSize = 4;
-constexpr float kDefaultValue = 1.0;
-const char kEpsName[] = "eps";
 }  // namespace
 MIND_API_OPERATOR_IMPL(IOU, BaseOperator);
 class IOUInfer : public abstract::OpInferBase {
@@ -61,9 +59,6 @@ class IOUInfer : public abstract::OpInferBase {
     (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex0);
     (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex1);
 
-    if (primitive->GetAttr(kEpsName) == nullptr) {
-      primitive->set_attr(kEpsName, MakeValue(kDefaultValue));
-    }
     auto x_shape_ptr = input_args[kInputIndex0]->BuildShape();
     MS_EXCEPTION_IF_NULL(x_shape_ptr);
     auto y_shape_ptr = input_args[kInputIndex1]->BuildShape();

@@ -16,6 +16,8 @@
 
 #include "plugin/device/gpu/kernel/math/binary_ops_gpu_kernel.h"
 #include <memory>
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/comparison_ops.h"
 #include "plugin/device/gpu/kernel/math/broadcast_public.h"
 
 namespace mindspore {
@@ -88,7 +90,7 @@ bool BroadcastOptGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
   auto status = BinaryOpWithBroadcastCudaFunc<op, In0_t, In1_t, Out_t>(is_broadcast_, simplified_in0_shape_,
                                                                        simplified_in1_shape_, simplified_out_shape_,
                                                                        lhs, rhs, out, device_id_, cuda_stream_);
-  CHECK_CUDA_LAUNCH_STATUS(status, kernel_name_);
+  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 
@@ -219,7 +221,8 @@ std::map<std::string, std::vector<std::pair<KernelAttr, BroadcastOptGpuKernelMod
     {"FloorMod",
      {MS_REG_BROADCAST_OP_INT_TYPE(BinaryOpType::kFloorMod), MS_REG_BROADCAST_OP_FLOAT_TYPE(BinaryOpType::kFloorMod)}},
     {"FloorDiv",
-     {MS_REG_BROADCAST_OP_INT_TYPE(BinaryOpType::kFloorDiv), MS_REG_BROADCAST_OP_FLOAT_TYPE(BinaryOpType::kFloorDiv)}},
+     {MS_REG_BROADCAST_OP_BOOL_TYPE(BinaryOpType::kFloorDiv), MS_REG_BROADCAST_OP_INT_TYPE(BinaryOpType::kFloorDiv),
+      MS_REG_BROADCAST_OP_FLOAT_TYPE(BinaryOpType::kFloorDiv)}},
     {"Mod", {MS_REG_BROADCAST_OP_INT_TYPE(BinaryOpType::kMod), MS_REG_BROADCAST_OP_FLOAT_TYPE(BinaryOpType::kMod)}},
     {"Minimum",
      {MS_REG_BROADCAST_OP_BOOL_TYPE(BinaryOpType::kMinimum), MS_REG_BROADCAST_OP_INT_TYPE(BinaryOpType::kMinimum),
@@ -228,7 +231,9 @@ std::map<std::string, std::vector<std::pair<KernelAttr, BroadcastOptGpuKernelMod
      {MS_REG_BROADCAST_OP_BOOL_TYPE(BinaryOpType::kMaximum), MS_REG_BROADCAST_OP_INT_TYPE(BinaryOpType::kMaximum),
       MS_REG_BROADCAST_OP_FLOAT_TYPE(BinaryOpType::kMaximum)}},
     {"SquaredDifference",
-     {MS_REG_BROADCAST_OP_FLOAT_TYPE(BinaryOpType::kSquaredDifference),
+     {MS_REG_BROADCAST_OP_SAME_TYPE(BinaryOpType::kSquaredDifference, kNumberTypeInt32, int32_t),
+      MS_REG_BROADCAST_OP_SAME_TYPE(BinaryOpType::kSquaredDifference, kNumberTypeInt64, int64_t),
+      MS_REG_BROADCAST_OP_FLOAT_TYPE(BinaryOpType::kSquaredDifference),
       MS_REG_BROADCAST_OP_COMPLEX_TYPE(BinaryOpType::kSquaredDifference)}},
     {"TruncateDiv",
      {MS_REG_BROADCAST_OP_INT_TYPE(BinaryOpType::kTruncateDiv),

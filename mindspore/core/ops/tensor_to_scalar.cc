@@ -16,14 +16,13 @@
 
 #include "ops/tensor_to_scalar.h"
 
-#include <vector>
-#include <string>
 #include <memory>
+#include <string>
+#include <vector>
 
-#include "utils/check_convert_utils.h"
-#include "abstract/ops/op_infer.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
+#include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "base/base.h"
 #include "ir/anf.h"
@@ -31,12 +30,13 @@
 #include "ir/dtype/type.h"
 #include "ir/primitive.h"
 #include "mindapi/base/shape_vector.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/arithmetic_ops.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -52,7 +52,7 @@ class TensorToScalarInfer : public abstract::OpInferBase {
     auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(op_name, input_args, 0);
     MS_EXCEPTION_IF_NULL(shape_ptr);
     auto x_shape = shape_ptr->shape();
-    if (!x_shape.empty() && !IsDynamic(x_shape)) {
+    if (!x_shape.empty() && !IsDynamic(x_shape) && x_shape.size() != 1) {
       MS_EXCEPTION(ValueError) << "For Primitive[" << op_name << "], the input shape must be empty, but got " << x_shape
                                << ".";
     }

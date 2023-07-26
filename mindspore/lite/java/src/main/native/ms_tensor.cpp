@@ -62,6 +62,10 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_mindspore_MSTensor_getByteData(
     return env->NewByteArray(0);
   }
   auto *ms_tensor_ptr = static_cast<mindspore::MSTensor *>(pointer);
+  if (ms_tensor_ptr->Data() == nullptr) {
+      MS_LOG(INFO) << "Tensor data from java is nullptr";
+      return env->NewByteArray(0);
+  }
   auto *local_data = static_cast<jbyte *>(ms_tensor_ptr->MutableData());
   if (local_data == nullptr) {
     MS_LOG(DEBUG) << "Tensor has no data";
@@ -91,6 +95,11 @@ extern "C" JNIEXPORT jlongArray JNICALL Java_com_mindspore_MSTensor_getLongData(
   }
 
   auto *ms_tensor_ptr = static_cast<mindspore::MSTensor *>(pointer);
+
+  if (ms_tensor_ptr->Data() == nullptr) {
+      MS_LOG(INFO) << "Tensor data from java is nullptr";
+      return env->NewLongArray(0);
+  }
 
   auto *local_data = static_cast<jlong *>(ms_tensor_ptr->MutableData());
   if (local_data == nullptr) {
@@ -159,7 +168,14 @@ extern "C" JNIEXPORT jfloatArray JNICALL Java_com_mindspore_MSTensor_getFloatDat
   }
 
   auto *ms_tensor_ptr = static_cast<mindspore::MSTensor *>(pointer);
-
+  if (ms_tensor_ptr->Data() == nullptr) {
+      MS_LOG(INFO) << "Tensor data from java is nullptr";
+      return env->NewFloatArray(0);
+  }
+  if (ms_tensor_ptr->Data() == nullptr) {
+      MS_LOG(INFO) << "Tensor data from java is nullptr";
+      return env->NewFloatArray(0);
+  }
   auto *local_data = static_cast<jfloat *>(ms_tensor_ptr->MutableData());
   if (local_data == nullptr) {
     MS_LOG(DEBUG) << "Tensor has no data";
@@ -452,8 +468,8 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_mindspore_MSTensor_tensorName(JNIE
 }
 
 extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_MSTensor_createTensorByNative(JNIEnv *env, jobject thiz,
-                                                                                    jstring tensor_name, jint data_type,
-                                                                                    jintArray tensor_shape,
+jstring tensor_name, jint data_type,
+jintArray tensor_shape,
                                                                                     jobject buffer) {
   // check inputs
   if (buffer == nullptr || tensor_name == nullptr || tensor_shape == nullptr) {

@@ -16,9 +16,9 @@
 
 #ifndef MINDSPORE_CORE_OPS_PACKFUNC_H_
 #define MINDSPORE_CORE_OPS_PACKFUNC_H_
+#include "mindspore/core/ops/framework_ops.h"
 
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -27,7 +27,7 @@ class MIND_API PackFunc : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(PackFunc);
   /// \brief Constructor.
-  PackFunc() : BaseOperator(prim::kPackFunc) {}
+  PackFunc() : BaseOperator(kPackFuncOpName) {}
   /// \brief Init function.
   void Init() const {}
 };

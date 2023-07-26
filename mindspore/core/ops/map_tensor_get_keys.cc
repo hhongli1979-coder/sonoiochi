@@ -15,33 +15,32 @@
  */
 #include "ops/map_tensor_get_keys.h"
 
-#include <vector>
 #include <memory>
+#include <vector>
 
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "ir/anf.h"
 #include "ir/dtype/tensor_type.h"
 #include "mindapi/base/shape_vector.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/sparse_tensor_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(MapTensorGetKeys, BaseOperator);
 
-abstract::ShapePtr MapTensorGetKeysInferShape(const PrimitivePtr &prim,
-                                              const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr MapTensorGetKeysInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &) {
   ShapeVector shape_vec = {abstract::Shape::kShapeDimAny};
   return std::make_shared<abstract::Shape>(shape_vec);
 }
 
-TypePtr MapTensorGetKeysInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr MapTensorGetKeysInferType(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto abs_map_tensor =
     CheckAndConvertUtils::CheckArgs<abstract::AbstractMapTensor>(kNameMapTensorGetKeys, input_args, kInputIndex0);
   auto map_tensor_type = abs_map_tensor->map_tensor_type();
@@ -50,7 +49,7 @@ TypePtr MapTensorGetKeysInferType(const PrimitivePtr &prim, const std::vector<Ab
   return key_dtype;
 }
 
-AbstractBasePtr MapTensorGetKeysInfer(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+AbstractBasePtr MapTensorGetKeysInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   // Check number of arguments.

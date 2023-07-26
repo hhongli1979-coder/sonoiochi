@@ -17,12 +17,13 @@
 
 #include "ops/encoder_layer.h"
 
-#include "ops/primitive_c.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "ops/op_name.h"
-#include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "ops/op_name.h"
+#include "ops/primitive_c.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore::ops {
 MIND_API_OPERATOR_IMPL(EncoderLayer, BaseOperator);
@@ -62,7 +63,9 @@ void EncoderLayer::set_position_bias(bool position_bias) {
 void EncoderLayer::set_scale(float scale) { (void)this->AddAttr(kScale, api::MakeValue(scale)); }
 void EncoderLayer::set_layer_norm(bool layer_norm) { (void)this->AddAttr(kLayerNorm, api::MakeValue(layer_norm)); }
 
-void EncoderLayer::set_act_type(ActType act_type) { (void)this->AddAttr(kActivationType, api::MakeValue(act_type)); }
+void EncoderLayer::set_act_type(ActType act_type) {
+  (void)this->AddAttr(kActivationType, api::MakeValue(static_cast<int32_t>(act_type)));
+}
 void EncoderLayer::set_use_past(bool use_past) { (void)this->AddAttr(kUsePast, api::MakeValue(use_past)); }
 void EncoderLayer::set_query_layer(bool query_layer) { (void)this->AddAttr(kQueryLayer, api::MakeValue(query_layer)); }
 void EncoderLayer::set_moe(bool moe) { (void)this->AddAttr(kMoe, api::MakeValue(moe)); }
@@ -113,7 +116,7 @@ int64_t EncoderLayer::get_expert_offset_id() const {
 
 float EncoderLayer::get_capacity_factor() const {
   auto value_ptr = this->GetAttr(kCapacityFactor);
-  return GetValue<int64_t>(value_ptr);
+  return GetValue<float>(value_ptr);
 }
 
 bool EncoderLayer::get_position_bias() const {

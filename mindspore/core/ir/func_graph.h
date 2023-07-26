@@ -86,7 +86,6 @@ const char FUNC_GRAPH_FLAG_PRIMAL_OF_BPROP[] = "primal_of_bprop";
 const char FUNC_GRAPH_FLAG_SPARSE_BPROP[] = "sparse_bprop";
 const char FUNC_GRAPH_FLAG_NO_INLINE[] = "no_inline";
 const char FUNC_GRAPH_FLAG_CELL_REUSE[] = "cell_reuse";
-const char FUNC_GRAPH_FLAG_NEED_BACKEND_INLINE[] = "need_backend_inline";
 const char FUNC_GRAPH_FLAG_AFTER_BLOCK[] = "after_block";
 const char FUNC_GRAPH_FLAG_CORE[] = "core";
 const char FUNC_GRAPH_FLAG_K_GRAPH[] = "k_graph";
@@ -94,6 +93,7 @@ const char FUNC_GRAPH_ATTR_GRAPH_KERNEL[] = "graph_kernel";
 const char FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER[] = "spec_param";
 const char FUNC_GRAPH_OUTPUT_NO_RECOMPUTE[] = "output_no_recompute";
 const char FUNC_GRAPH_RECOMPUTE_K_GRAPH[] = "recompute_k_graph";
+const char FUNC_GRAPH_RECOMPUTE_GRAD_GRAPH[] = "recompute_grad_graph";
 const char FUNC_GRAPH_NOT_RECOMPUTE_K_GRAPH[] = "not_recompute_k_graph";
 const char FUNC_GRAPH_FLAG_FORCE_INLINE[] = "force_inline";
 const char FUNC_GRAPH_FLAG_DUMP[] = "dump";
@@ -112,7 +112,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   FuncGraph();
   explicit FuncGraph(GraphDebugInfoPtr &&debug_info);
-  ~FuncGraph() { subclass_destruct_flag_ = true; }
+  ~FuncGraph();
   MS_DECLARE_PARENT(FuncGraph, FuncGraphBase);
 
   void DoBreakLoop() override;
@@ -316,8 +316,8 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
                             const std::vector<AnfNodePtr> &specialized_parameter_list,
                             mindspore::HashMap<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
 
-  const std::vector<AnfNodePtr> &paramter_obj_nodes() const { return paramter_obj_nodes_; }
-  void add_parameter_obj_node(const AnfNodePtr &p) { paramter_obj_nodes_.push_back(p); }
+  const std::vector<AnfNodePtr> &parameter_obj_nodes() const { return parameter_obj_nodes_; }
+  void add_parameter_obj_node(const AnfNodePtr &p) { parameter_obj_nodes_.push_back(p); }
 
   mindspore::HashMap<std::string, ValuePtr> attrs_;
   mindspore::HashMap<std::string, FuncGraphTransform> transforms_;
@@ -422,7 +422,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   // Parameters of this function.
   std::vector<AnfNodePtr> parameters_;
-  std::vector<AnfNodePtr> paramter_obj_nodes_;
+  std::vector<AnfNodePtr> parameter_obj_nodes_;
 
   // Whether there is a *args and **kwargs, and count kw_only_args'number.
   bool has_vararg_;

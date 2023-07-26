@@ -18,9 +18,19 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include "ops/ascend_op_name.h"
+#include "ops/nn_optimizer_op_name.h"
+#include "ops/lite_op_name.h"
+#include "ops/structure_ops.h"
+#include "ops/sequence_ops.h"
+#include "ops/other_ops.h"
+#include "ops/nn_ops.h"
+#include "ops/math_ops.h"
+#include "ops/array_ops.h"
+#include "ops/arithmetic_ops.h"
+#include "ops/framework_ops.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
-#include "mindspore/core/ops/core_ops.h"
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
 #include "utils/trace_base.h"
@@ -39,7 +49,7 @@ namespace {
 constexpr size_t kNopNodeRealInputIndex = 1;
 
 const PrimitiveSet expand_prims = {prim::kPrimMakeTuple};
-const std::set<std::string> kNodeTupleOutSet = {prim::kMakeTuple, prim::kGetNext};
+const std::set<std::string> kNodeTupleOutSet = {kMakeTupleOpName, kGetNextOpName};
 
 void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index, std::vector<KernelWithIndex> *inputs) {
   MS_EXCEPTION_IF_NULL(node);
@@ -1113,7 +1123,7 @@ bool AnfAlgo::IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &t
 
 bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
   static const std::set<std::string> kCommunicationOpNames = {kAllReduceOpName,     kAllGatherOpName,  kBroadcastOpName,
-                                                              kReduceScatterOpName, kHcomSendOpName,   kReceiveOpName,
+                                                              kReduceScatterOpName, kSendOpName,       kReceiveOpName,
                                                               kAllToAllvOpName,     kMuxReceiveOpName, kMuxSendOpName};
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -1588,6 +1598,8 @@ ShapeVector AnfAlgo::GetOutputMaxShape(const AnfNodePtr &anf_node, size_t index)
     return GetShapeFromSequenceShape(sequeue_shape_ptr, index);
   } else if (shape->isa<abstract::NoShape>()) {
     return {};
+  } else if (shape->isa<abstract::DynamicSequenceShape>()) {
+    return {1};
   } else {
     MS_LOG(INTERNAL_EXCEPTION) << "Invalid shape type." << trace::DumpSourceLines(anf_node);
   }
@@ -1689,7 +1701,6 @@ bool AnfAlgo::IsHostKernel(const CNodePtr &kernel_node) {
   static const std::map<std::string, std::pair<size_t, size_t>> host_kernel_input_output_num = {
     {prim::kPrimDynamicShape->name(), {1, 1}},
     {prim::kPrimReshape->name(), {2, 1}},
-    {prim::kPrimDynamicBroadcastGradientArgs->name(), {2, 2}},
     {prim::kPrimTensorShape->name(), {1, 1}}};
 
   auto op_name = AnfAlgo::GetCNodeName(kernel_node);
@@ -1891,10 +1902,16 @@ AnfNodePtr AnfAlgo::GetTupleIndexes(const AnfNodePtr &node, std::vector<size_t> 
 }
 
 bool AnfAlgo::IsNopNode(const AnfNodePtr &node) {
-  static mindspore::HashSet<std::string> nop_nodes = {
-    prim::kPrimReshape->name(), kExpandDimsOpName,           prim::kPrimSqueeze->name(), prim::kPrimFlatten->name(),
-    kFlattenGradOpName,         prim::kPrimReformat->name(), prim::kTupleToTensor,       prim::kScalarToTensor,
-    prim::kTensorToTuple,       prim::kTensorToScalar};
+  static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(),
+                                                      kExpandDimsOpName,
+                                                      prim::kPrimSqueeze->name(),
+                                                      prim::kPrimFlatten->name(),
+                                                      kFlattenGradOpName,
+                                                      prim::kPrimReformat->name(),
+                                                      prim::kPrimTupleToTensor->name(),
+                                                      prim::kPrimScalarToTensor->name(),
+                                                      prim::kPrimTensorToTuple->name(),
+                                                      prim::kPrimTensorToScalar->name()};
   if (node == nullptr || !node->isa<CNode>()) {
     return false;
   }

@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-#ifdef ENABLE_AVX
+#if defined(ENABLE_AVX) || defined(ENABLE_ARM64)
 #include "nnacl/kernel/convolution_slidewindow.h"
 #include "nnacl/fp32/conv_depthwise_fp32.h"
 #include "nnacl/fp32/pack_fp32.h"
+#include "nnacl/tensor_c.h"
+#include "nnacl/tensor_c_utils.h"
 
 int ConvSWInitTmpBuffer(ConvolutionSWStruct *conv_sw) {
   TensorC *input_tensor = conv_sw->conv_.base_.in_[FIRST_INPUT];
@@ -33,7 +35,7 @@ int ConvSWInitTmpBuffer(ConvolutionSWStruct *conv_sw) {
     int input_bhw = compute->in_n_ * conv_sw->conv_.compute_.in_hw_;
     NNACL_CHECK_INT_MUL_NOT_OVERFLOW(input_bhw, ic_block_num * conv_sw->in_tile_, NNACL_ERR);
 
-    conv_sw->input_data_ = (float *)conv_sw->conv_.base_.env_->alloc(
+    conv_sw->input_data_ = (float *)conv_sw->conv_.base_.env_->Alloc(
       conv_sw->conv_.base_.env_->allocator_, input_bhw * ic_block_num * conv_sw->in_tile_ * sizeof(float));
     NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv_sw->input_data_);
 
@@ -52,7 +54,7 @@ int ConvSWInitTmpBuffer(ConvolutionSWStruct *conv_sw) {
     NNACL_CHECK_INT_MUL_NOT_OVERFLOW(compute->out_n_, compute->out_hw_, NNACL_ERR);
     int output_bhw = compute->out_n_ * compute->out_hw_;
     NNACL_CHECK_INT_MUL_NOT_OVERFLOW(output_bhw, oc_block_num * conv_sw->oc_tile_, NNACL_ERR);
-    conv_sw->output_data_ = (float *)conv_sw->conv_.base_.env_->alloc(
+    conv_sw->output_data_ = (float *)conv_sw->conv_.base_.env_->Alloc(
       conv_sw->conv_.base_.env_->allocator_, output_bhw * oc_block_num * conv_sw->oc_tile_ * sizeof(float));
     NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv_sw->output_data_);
   }
@@ -65,12 +67,12 @@ void ConvSWFreeTmpBuffer(ConvolutionSWStruct *conv_sw) {
   NNACL_CHECK_NULL_RETURN_VOID(conv_param);
 
   if (conv_sw->output_data_ != NULL && conv_sw->oc_res_ != 0) {
-    conv_sw->conv_.base_.env_->free(conv_sw->conv_.base_.env_->allocator_, conv_sw->output_data_);
+    conv_sw->conv_.base_.env_->Free(conv_sw->conv_.base_.env_->allocator_, conv_sw->output_data_);
     conv_sw->output_data_ = NULL;
   }
   if (conv_sw->input_data_ != NULL && conv_sw->ic_res_ != 0 && conv_param->kernel_w_ == 1 &&
       conv_param->kernel_h_ == 1) {
-    conv_sw->conv_.base_.env_->free(conv_sw->conv_.base_.env_->allocator_, conv_sw->input_data_);
+    conv_sw->conv_.base_.env_->Free(conv_sw->conv_.base_.env_->allocator_, conv_sw->input_data_);
     conv_sw->input_data_ = NULL;
   }
 }
@@ -106,11 +108,6 @@ int ConvSWMallocWeightBiasData(ConvolutionBaseStruct *conv) {
   int kernel_h = GetHeight(filter_tensor);
   int kernel_w = GetWidth(filter_tensor);
 
-  NNACL_CHECK_FALSE(input_channel <= 0, NNACL_ERR);
-  NNACL_CHECK_FALSE(output_channel <= 0, NNACL_ERR);
-  NNACL_CHECK_FALSE(kernel_h <= 0, NNACL_ERR);
-  NNACL_CHECK_FALSE(kernel_w <= 0, NNACL_ERR);
-
   conv_param->input_channel_ = input_channel;
   conv_param->output_channel_ = output_channel;
   int kernel_plane = kernel_h * kernel_w;
@@ -122,7 +119,8 @@ int ConvSWMallocWeightBiasData(ConvolutionBaseStruct *conv) {
   }
 
   if (conv_sw->conv_.base_.in_size_ == THREE_TENSOR) {
-    conv->bias_data_ = malloc(oc_block_num * conv_sw->oc_tile_ * sizeof(float));
+    int malloc_size = oc_block_num * conv_sw->oc_tile_ * sizeof(float);
+    conv->bias_data_ = conv->base_.env_->Alloc(conv->base_.env_->allocator_, malloc_size);
     NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv->bias_data_);
     memset(conv->bias_data_, 0, oc_block_num * conv_sw->oc_tile_ * sizeof(float));
   }
@@ -135,7 +133,7 @@ int ConvSWImpl(void *cdata, int task_id, float l, float r) {
   return conv_sw->conv_.run_impl_(&conv_sw->conv_, task_id);
 }
 
-int convolution_sw_compute(KernelBase *self) {
+int ConvolutionSWCompute(KernelBase *self) {
   ConvolutionSWStruct *conv_sw = (ConvolutionSWStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv_sw);
 
@@ -151,7 +149,7 @@ int convolution_sw_compute(KernelBase *self) {
     return ret;
   }
 
-  ret = self->env_->parallel_launch(self->env_->thread_pool_, ConvSWImpl, self, self->thread_nr_);
+  ret = self->env_->ParallelLaunch(self->env_->thread_pool_, ConvSWImpl, self, self->thread_nr_);
   if (ret != NNACL_OK) {
     ConvSWFreeTmpBuffer(conv_sw);
     return ret;
@@ -170,23 +168,18 @@ int convolution_sw_compute(KernelBase *self) {
   return NNACL_OK;
 }
 
-int convolution_sw_release(KernelBase *self) {
+int ConvolutionSWRelease(KernelBase *self) {
   ConvolutionBaseStruct *conv = (ConvolutionBaseStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv);
   ConvBaseRelease(conv);
   return NNACL_OK;
 }
 
-int convolution_sw_resize(KernelBase *self) {
+int ConvolutionSWResize(KernelBase *self) {
   ConvolutionSWStruct *conv_sw = (ConvolutionSWStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv_sw);
   ConvParameter *conv_param = (ConvParameter *)self->param_;
   NNACL_CHECK_NULL_RETURN_ERR(conv_param);
-
-  // is not 1x1 conv
-  if (!(conv_param->kernel_h_ == 1 && conv_param->kernel_w_ == 1)) {
-    conv_sw->conv_.out_format_ = self->out_[OUTPUT_INDEX]->format_;
-  }
 
   int ret = ConvBaseCheckResizeValid(&conv_sw->conv_);
   if (ret != NNACL_OK) {
@@ -202,7 +195,7 @@ int convolution_sw_resize(KernelBase *self) {
   return NNACL_OK;
 }
 
-int convolution_sw_prepare(KernelBase *self) {
+int ConvolutionSWPrepare(KernelBase *self) {
   ConvolutionSWStruct *conv_sw = (ConvolutionSWStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv_sw);
 
@@ -231,5 +224,4 @@ int convolution_sw_prepare(KernelBase *self) {
 
   return ConvBaseInitConvWeightBias(&conv_sw->conv_);
 }
-
 #endif

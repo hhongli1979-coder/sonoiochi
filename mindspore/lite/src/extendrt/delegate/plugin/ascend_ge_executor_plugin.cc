@@ -29,10 +29,7 @@ AscendGeExecutorPlugin::AscendGeExecutorPlugin() = default;
 AscendGeExecutorPlugin::~AscendGeExecutorPlugin() {
 #if !defined(_WIN32)
   MS_LOG(DEBUG) << "~AscendGeExecutorPlugin() begin.";
-  if (ge_plugin_impl_ != nullptr) {
-    delete ge_plugin_impl_;
-    ge_plugin_impl_ = nullptr;
-  }
+  ge_plugin_impl_ = nullptr;
   DLSoClose(handle_);
   MS_LOG(DEBUG) << "~AscendGeExecutorPlugin() end.";
 #endif
@@ -48,16 +45,16 @@ bool AscendGeExecutorPlugin::Register() {
   if (is_registered_) {
     return true;
   }
-  auto ret = DLSoPath({"libmindspore-lite.so", "_c_lite"}, kAscendGePluginSoName, &plugin_path_);
+  auto ret = DLSoPath({"libmindspore-lite.so", "_c_lite", "tools/converter/lib"}, kAscendGePluginSoName, &plugin_path_);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Get real path of " << kAscendGePluginSoName << " failed.";
     return false;
   }
-  MS_LOG(INFO) << "Find tensorrt plugin so success, path = " << plugin_path_;
+  MS_LOG(INFO) << "Find ascend ge plugin so success, path = " << plugin_path_;
   void *function = nullptr;
   ret = DLSoOpen(plugin_path_, kFunCreateAscendGePluginImpl, &handle_, &function);
   if (ret != kSuccess) {
-    MS_LOG(ERROR) << "DLSoOpen failed, so path: " << plugin_path_;
+    MS_LOG(ERROR) << "DLSoOpen failed, so path: " << plugin_path_ << ", err: " << ret.ToString();
     return false;
   }
   auto create_plugin_impl_func = reinterpret_cast<AscendGeExecutorPluginImplBase *(*)(void)>(function);
@@ -65,7 +62,7 @@ bool AscendGeExecutorPlugin::Register() {
     MS_LOG(ERROR) << "Cast " << kFunCreateAscendGePluginImpl << " failed.";
     return false;
   }
-  ge_plugin_impl_ = create_plugin_impl_func();
+  ge_plugin_impl_ = std::shared_ptr<AscendGeExecutorPluginImplBase>(create_plugin_impl_func());
   if (ge_plugin_impl_ == nullptr) {
     MS_LOG(ERROR) << "Create Ascend ge plugin implement failed.";
     return false;
@@ -76,29 +73,6 @@ bool AscendGeExecutorPlugin::Register() {
   return true;
 }
 
-Status AscendGeExecutorPlugin::InitializeGeContext(const std::shared_ptr<Context> &context,
-                                                   const ConfigInfos &config_info) {
-  Status ret = kSuccess;
-#if !defined(_WIN32)
-  if (!is_registered_ || ge_plugin_impl_ == nullptr) {
-    MS_LOG(ERROR) << "The Ascend ge executor is not registered.";
-    return kLiteError;
-  }
-  ret = ge_plugin_impl_->AscendGeDeviceContextInitialize(context, config_info);
-#endif
-  return ret;
-}
-
-void AscendGeExecutorPlugin::DestroyGeContext() {
-#if !defined(_WIN32)
-  if (!is_registered_ || ge_plugin_impl_ == nullptr) {
-    MS_LOG(ERROR) << "The Ascend ge executor is not registered.";
-    return;
-  }
-  ge_plugin_impl_->AscendGeDeviceContextDestroy();
-#endif
-}
-
 void AscendGeExecutorPlugin::AdaptGraph(FuncGraphPtr graph) {
   MS_ASSERT(graph != nullptr);
 #if !defined(_WIN32)
@@ -107,6 +81,20 @@ void AscendGeExecutorPlugin::AdaptGraph(FuncGraphPtr graph) {
     return;
   }
   (void)ge_plugin_impl_->AdaptGraph(graph);
+#endif
+}
+
+bool AscendGeExecutorPlugin::AoeTuning(const FuncGraphPtr &graph, const std::shared_ptr<mindspore::Context> &context,
+                                       const ConfigInfos &config_infos) {
+#if !defined(_WIN32)
+  if (!is_registered_ || ge_plugin_impl_ == nullptr) {
+    MS_LOG(ERROR) << "The Ascend ge executor is not registered.";
+    return false;
+  }
+  return ge_plugin_impl_->AoeTuning(graph, context, config_infos);
+#else
+  MS_LOG(ERROR) << "Not Support Windows";
+  return false;
 #endif
 }
 }  // namespace mindspore::lite

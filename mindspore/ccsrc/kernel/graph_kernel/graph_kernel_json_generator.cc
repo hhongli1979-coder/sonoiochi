@@ -19,12 +19,15 @@
 #include <set>
 #include <functional>
 #include <algorithm>
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "ir/func_graph.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
 #include "backend/common/graph_kernel/core/graph_builder.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "kernel/graph_kernel/graph_kernel_json_flags.h"
 #ifdef MSLITE_ENABLE_GRAPH_KERNEL
 #ifdef ENABLE_GPU
 #include <cuda.h>

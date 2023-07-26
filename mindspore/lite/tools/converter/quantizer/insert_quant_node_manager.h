@@ -58,7 +58,7 @@ class InsertQuantNodeManager {
   int InsertAscendDeQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
 
   int InsertAscendAntiQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t input_index,
-                                TypeId src_dtype, TypeId dst_dtype, int axis);
+                                TypeId src_dtype, TypeId dst_dtype, int axis, AscendBackend ascend_backend);
   int InsertTransposeNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t index);
 
   int AdjustTransposeNodeForMatMul(const FuncGraphPtr &func_graph);
@@ -73,6 +73,10 @@ class InsertQuantNodeManager {
   int NewDynamicQuantNode(const FuncGraphPtr &graph, const CNodePtr &cnode, bool activation_channel = false);
 
   int MarkDynamicQuantize(const CNodePtr &cnode);
+
+  int CalculateScaleZPNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t input_index,
+                           ParameterPtr *scales_node, ParameterPtr *zps_node, TypeId src_dtype, TypeId dst_dtype,
+                           int axis);
 
   int InsertDynamicQuantWithIndex(const FuncGraphPtr &graph, const CNodePtr &cnode, size_t index,
                                   bool activation_channel = true);
@@ -107,8 +111,6 @@ class InsertQuantNodeManager {
                                      bool set_quant_flag = true);
 
   ValueNodePtr NewQuantCastPrimitive(int src_type, int dst_type, const AnfNodePtr &input_node,
-                                     const CastNodeType &cast_node_type,
-                                     const std::vector<schema::QuantParamT> &input_quant_params,
                                      const std::vector<schema::QuantParamT> &output_quant_params, int axis = 0,
                                      bool set_quant_flag = true);
 
@@ -120,6 +122,8 @@ class InsertQuantNodeManager {
   CNodePtr NewMulNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_1, const AnfNodePtr &input_2);
 
   CNodePtr NewAddNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_1, const AnfNodePtr &input_2);
+
+  CNodePtr NewAscendAntiQuantCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, int dst_type);
 
   template <typename T>
   void Transpose2Dim(const T *in_data, T *out_data, const int *strides, const int *perm, const int *output_shape) {

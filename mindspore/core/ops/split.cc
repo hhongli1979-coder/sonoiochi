@@ -17,12 +17,10 @@
 #include <map>
 #include <set>
 
-#include "ops/split.h"
-#include "utils/check_convert_utils.h"
-#include "abstract/ops/primitive_infer_map.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "abstract/utils.h"
 #include "base/base.h"
 #include "ir/anf.h"
@@ -32,13 +30,16 @@
 #include "ir/value.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/math_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "ops/split.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -76,11 +77,6 @@ abstract::TupleShapePtr SplitInferShape(const PrimitivePtr &primitive, const std
                              << "] must be divisible by output_num = " << output_num_value << ", but got "
                              << x_shape[pos];
   }
-  std::vector<int64_t> size_splits;
-  for (int64_t i = 0; i < output_num_value; ++i) {
-    size_splits.push_back(x_shape[pos] / output_num_value);
-  }
-  (void)primitive->AddAttr("size_splits", MakeValue(size_splits));
   auto output_shape = x_shape;
   if (!x_shape_ptr->IsDynamic() || output_shape[pos] > 0) {
     output_shape[pos] = x_shape[pos] / output_num_value;

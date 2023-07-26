@@ -16,14 +16,13 @@
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
 
 #include <algorithm>
-#include <memory>
-#include <vector>
-#include <utility>
 #include <limits>
+#include <memory>
 #include <set>
-#include <unordered_set>
 #include <unordered_map>
-
+#include <unordered_set>
+#include <utility>
+#include <vector>
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
@@ -274,10 +273,15 @@ int64_t GetIntValue(const NodePtr &node) {
   auto real_node = node->get();
   MS_EXCEPTION_IF_NULL(real_node);
   if (real_node->isa<ValueNode>()) {
-    return AnfUtils::GetIntValue(real_node);
+    MS_EXCEPTION_IF_NULL(real_node->abstract());
+    if (real_node->abstract()->isa<abstract::AbstractTensor>()) {
+      auto value_node = real_node->cast<ValueNodePtr>();
+      auto t_vec = CheckAndConvertUtils::CheckTensorIntValue("tensor", value_node->value(), "bprop");
+      MS_EXCEPTION_IF_CHECK_FAIL(t_vec.size() >= kIndex1, "Get single tensor value failed");
+      return t_vec[kIndex0];
+    }
   }
-  MS_EXCEPTION_IF_NULL(real_node->abstract());
-  return AnfUtils::GetIntValue(real_node->abstract()->BuildValue());
+  return AnfUtils::GetIntValue(node->BuildValue());
 }
 
 std::vector<int64_t> GetIntList(const ValuePtr &value) {
@@ -293,12 +297,9 @@ std::vector<int64_t> GetIntList(const ValuePtr &value) {
 }
 
 std::vector<int64_t> GetIntList(const NodePtr &node) {
-  if (node->isa<ValueNode>()) {
-    auto value = node->get<ValueNodePtr>()->value();
-    return GetIntList(value);
-  }
-  MS_EXCEPTION_IF_NULL(node->abstract());
-  return GetIntList(node->abstract()->BuildValue());
+  auto value = node->BuildValue();
+  MS_EXCEPTION_IF_NULL(value);
+  return GetIntList(value);
 }
 
 NodePtrList BinopGradCommon(const BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
@@ -654,7 +655,7 @@ NodePtr ArgminOrArgmaxGrad(const BpropIRBuilder *ib, const NodePtr &x, const int
   auto out_0 = ib->TupleGetItem(new_out, 0);
   NodePtr depth = ib->Value<int64_t>(1);
   if (!x_shape.empty()) {
-    depth = ib->TupleGetItem(ib->Shape(x), x_axis);
+    depth = ib->TupleGetItem(ib->Shape(x), LongToSize(x_axis));
   }
   if (x_axis >= 0) {
     auto onehot_axis = x_axis;

@@ -108,7 +108,7 @@ class CeLU(Primitive):
         alpha (float, optional): The :math:`\alpha` value for the Celu formulation. Default: ``1.0`` .
 
     Inputs:
-        - **input_x** (Tensor) - Input Tensor.
+        - **input_x** (Tensor) - The input tensor with a dtype of float16 or float32.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
@@ -125,6 +125,10 @@ class CeLU(Primitive):
         >>> output = celu(input_x)
         >>> print(output)
         [-0.86466473 -0.63212055  1.          2.        ]
+        >>> input_x = Tensor(2.1, mindspore.float32)
+        >>> output = celu(input_x)
+        >>> print(output)
+        2.1
     """
 
     @prim_attr_register
@@ -434,7 +438,7 @@ class Softmax(Primitive):
 
     Inputs:
         - **logits** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
+          additional dimensions, with float16, float32 or float64(CPU, GPU) data type.
 
     Outputs:
         Tensor, with the same type and shape as the logits.
@@ -513,15 +517,14 @@ class Softplus(Primitive):
         \text{output} = \log(1 + \exp(\text{x}))
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
+        - **input_x** (Tensor) - Tensor of any dimension, with float16, float32 or float64(CPU, GPU) data type.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
 
     Raises:
         TypeError: If `input_x` is not a Tensor.
-        TypeError: If the dtype of `input_x` is neither float16 nor float32.
+        TypeError: If the dtype of `input_x` is not float16, float32 or float64.
 
     Supported Platforms:
         ``Ascend``  ``GPU`` ``CPU``
@@ -583,12 +586,10 @@ class ReLU(Primitive):
     Refer to :func:`mindspore.ops.relu` for more details.
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, data type is
-          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+        - **input_x** (Tensor) - Input Tensor of numeric types.
 
     Outputs:
-        Tensor of shape :math:`(N, *)`, with the same dtype and shape as the `input_x`.
+        Tensor, has the same dtype and shape as `input_x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -655,24 +656,13 @@ class Mish(PrimitiveWithInfer):
     r"""
     Computes MISH(A Self Regularized Non-Monotonic Neural Activation Function) of input tensors element-wise.
 
-    The function is shown as follows:
-
-    .. math::
-
-        \text{output} = x * \tanh(\log(1 + \exp(\text{x})))
-
-    See more details in `A Self Regularized Non-Monotonic Neural Activation Function
-    <https://arxiv.org/abs/1908.08681>`_.
+    Refer to :func:`mindspore.ops.mish` for more details.
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
+        - **x** (Tensor) - The input Tensor with float16, float32 or float64 data type.
 
     Outputs:
         Tensor, with the same type and shape as the `x`.
-
-    Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -686,6 +676,10 @@ class Mish(PrimitiveWithInfer):
         >>> output = mish(x)
         >>> print(output.shape)
         (2, 3)
+        >>> x = Tensor(2.1, mindspore.float32)
+        >>> output = mish(x)
+        >>> print(output)
+        2.050599
     """
 
     @prim_attr_register
@@ -751,7 +745,7 @@ class ReLU6(PrimitiveWithCheck):
     Refer to :func:`mindspore.ops.relu6` for more details.
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, with float16 or float32 data type.
+        - **input_x** (Tensor) - Input Tensor of float16 or float32 data type.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
@@ -890,8 +884,7 @@ class HSwish(Primitive):
     Refer to :func:`mindspore.ops.hardswish` for more details.
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions.
+        - **input_x** (Tensor) - The input Tensor.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
@@ -919,11 +912,11 @@ class HSwish(Primitive):
 class Sigmoid(Primitive):
     r"""
     Sigmoid activation function.
+
     Refer to :func:`mindspore.ops.sigmoid` for more details.
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of any dimension, the data type is
-          float16, float32, float64, complex64 or complex128.
+        - **input_x** (Tensor) - Tensor of any dimension.
 
     Outputs:
         Tensor, with the same type and shape as the input_x.
@@ -955,8 +948,7 @@ class HSigmoid(Primitive):
     Refer to :func:`mindspore.ops.hardsigmoid` for more details.
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions.
+        - **input_x** (Tensor) - The input Tensor.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
@@ -988,7 +980,7 @@ class Tanh(Primitive):
     Refer to :func:`mindspore.ops.tanh` for more details.
 
     Inputs:
-        - **input_x** (Tensor) - Input Tensor of any dimension, with float16 or float32 data type.
+        - **input_x** (Tensor) - Input Tensor of any dimension.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
@@ -1408,33 +1400,40 @@ class Conv2D(Primitive):
     2D convolution layer.
 
     Applies a 2D convolution over an input tensor which is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,
-    where :math:`N` is batch size, :math:`C` is channel number, :math:`H` is height, :math:`W` is width,
-    :math:`X_i` is
-    the :math:`i^{th}` input value and :math:`b_i` indicates the deviation value of the :math:`i^{th}` input value.
-    For each batch of shape :math:`(C_{in}, H_{in}, W_{in})`, the formula is defined as:
+    where :math:`N` is batch size, :math:`C` is channel number, :math:`H` is feature height, :math:`W` is feature width.
+
+    The output is calculated based on formula:
 
     .. math::
 
-        out_j = \sum_{i=0}^{C_{in} - 1} ccor(W_{ij}, X_i) + b_j,
+        \text{out}(N_i, C_{\text{out}_j}) = \text{bias}(C_{\text{out}_j}) +
+        \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{X}(N_i, k)})
 
-    where :math:`ccor` is the cross correlation operator, :math:`C_{in}` is the input channel number, :math:`j` ranges
-    from :math:`0` to :math:`C_{out} - 1`, :math:`W_{ij}` corresponds to the :math:`i`-th channel of the :math:`j`-th
-    filter and :math:`out_{j}` corresponds to the :math:`j`-th channel of the output. :math:`W_{ij}` is a slice
-    of kernel and it has shape :math:`(\text{kernel_size[0]}, \text{kernel_size[1]})`,
-    where :math:`\text{kernel_size[0]}` and :math:`\text{kernel_size[1]}` are the height and width of the
-    convolution kernel. The full kernel has shape
-    :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
-    where group is the group number to split the input in the channel dimension.
+    where :math:`bias` is the output channel bias, :math:`ccor` is
+    the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_,
+    , :math:`weight` is the convolution kernel value and :math:`X` represents the input feature map.
 
-    If the 'pad_mode' is set to be "pad", the output height and width will be
-    :math:`\left \lfloor{1 + \frac{H_{in} + \text{padding[0]} + \text{padding[1]} - \text{kernel_size[0]} -
-    (\text{kernel_size[0]} - 1) \times (\text{dilation[0]} - 1) }{\text{stride[0]}}} \right \rfloor` and
-    :math:`\left \lfloor{1 + \frac{W_{in} + \text{padding[2]} + \text{padding[3]} - \text{kernel_size[1]} -
-    (\text{kernel_size[1]} - 1) \times (\text{dilation[1]} - 1) }{\text{stride[1]}}} \right \rfloor` respectively.
-    Where :math:`dilation` is Spacing between kernel elements, :math:`stride` is The step length of each step,
-    :math:`padding` is zero-padding added to both sides of the input.
+    Here are the indices' meanings:
+    - :math:`i` corresponds to the batch number, ranging from 0 to N-1, where N is the batch size of the input.
 
-    The first introduction can be found in paper `Gradient Based Learning Applied to Document Recognition
+    - :math:`j` corresponds to the output channel, ranging from 0 to C_{out}-1, where C_{out} is the number of
+      output channels, which is also equal to the number of kernels.
+
+    - :math:`k` corresponds to the input channel, ranging from 0 to C_{in}-1, where C_{in} is the number of
+      input channels, which is also equal to the number of channels in the convolutional kernels.
+
+    Therefore, in the above formula, :math:`{bias}(C_{out_j})` represents the bias of the :math:`j`-th
+    output channel, :math:`{weight}(C_{out_j}, k)` represents the slice of the :math:`j`-th convolutional
+    kernel in the :math:`k`-th channel, and :math:`{X}(N_i, k)` represents the slice of the :math:`k`-th input
+    channel in the :math:`i`-th batch of the input feature map.
+
+    The shape of the convolutional kernel is given by :math:`(kernel_size[0], kernel_size[1])`,
+    where :math:`kernel_size[0]` and :math:`kernel_size[1]` are the height and width of the kernel, respectively.
+    If we consider the input and output channels as well as the `group` parameter, the complete kernel shape
+    will be :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
+    where `group` is the number of groups dividing `x`'s input channel when applying group convolution.
+
+    For more details about convolution layer, please refer to `Gradient Based Learning Applied to Document Recognition
     <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_.
 
     Note:
@@ -1442,48 +1441,63 @@ class Conv2D(Primitive):
         That is, when `group>1`, condition `in\_channels` = `out\_channels` = `group` must be satisfied.
 
     Args:
-        out_channel (int): The number of output channel :math:`C_{out}`.
-        kernel_size (Union[int, tuple[int]]): The data type is int or a tuple of 2 integers. Specifies the height
-            and width of the 2D convolution window. Single int means the value is for both the height and the width of
-            the kernel. A tuple of 2 ints means the first value is for the height and the other is for the
-            width of the kernel.
-        mode (int): Modes for different convolutions. The value is currently not used. Default: ``1`` .
-        pad_mode (str): Specifies padding mode. The optional values are
-            ``"same"`` , ``"valid"`` and ``"pad"`` . Default: ``"valid"`` .
+        out_channel (int): Specifies output channel :math:`C_{out}`.
+        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution kernel.
+            It can be a single int or a tuple of 2 integers. A single int means the value is for both the height
+            and the width. A tuple of 2 ints means the first value is for the height and the other is for the width.
+        mode (int, optional): Modes for different convolutions. The value is currently not used. Default: ``1`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
+            To see how different pad modes affect the output shape, please refer to
+            :class:`mindspore.nn.Conv2d` for more details.
 
-            - ``"same"``: Adopts the way of completion. The height and width of the output will be equal to
-              the input `x` divided by stride. The padding will be evenly calculated in top and bottom,
-              left and right possiblily.
-              Otherwise, the last extra padding will be calculated from the bottom and the right side.
+            - ``"same"``: Pad the input around its edges so that the shape of input and output
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
               If this mode is set, `pad` must be 0.
+            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad` must be 0.
+            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
+              in the height and width directions is determined by the `pad` parameter.
+              If this mode is set, `pad` must be greater than or equal to 0.
 
-            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output will be
-              returned without padding. Extra pixels will be discarded. If this mode is set, `pad` must be 0.
-
-            - ``"pad"``: Implicit paddings on both sides of the input `x`. The number of `pad` will be padded to the
-              input Tensor borders. `pad` must be greater than or equal to 0.
-        pad (Union(int, tuple[int])): Implicit paddings on both sides of the input `x`. If `pad` is one integer,
-                    the paddings of top, bottom, left and right are the same, equal to pad. If `pad` is a tuple
-                    with four integers, the paddings of top, bottom, left and right will be equal to pad[0],
-                    pad[1], pad[2], and pad[3] accordingly. Default: ``0`` .
-        stride (Union(int, tuple[int])): The distance of kernel moving, an int number that represents
-            the height and width of movement are both strides, or a tuple of two int numbers that
-            represent height and width of movement respectively. Default: ``1`` .
-        dilation (Union(int, tuple[int])): The data type is int or a tuple of 2 integers. Specifies the dilation rate
-                                      to use for dilated convolution. If set to be :math:`k > 1`, there will
-                                      be :math:`k - 1` pixels skipped for each sampling location. Its value must
-                                      be greater than or equal to 1 and bounded by the height and width of the
-                                      input `x`. Default: ``1`` .
-        group (int): Splits input into groups. Default: ``1`` .
-        data_format (str): The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` . Default: ``"NCHW"`` .
+        pad (Union(int, tuple[int]), optional): Specifies the amount of padding to apply on input
+            when `pad_mode` is set to ``"pad"``. It can be a single int or a tuple of 4 ints.
+            If `pad` is one integer, the paddings of top, bottom, left and right are the same, equal to `pad`.
+            If `pad` is a tuple with four integers, the paddings of top, bottom, left and right will be equal to pad[0],
+            pad[1], pad[2], and pad[3] accordingly. Default: ``0`` .
+        stride (Union(int, tuple[int]), optional): Specifies the stride of the convolution kernel's movement.
+            It can be a single int or a tuple of two or four ints. A single int means the stride is the same in
+            both the height and width directions. A tuple of two ints indicates the strides in the height and
+            width directions, respectively. For a tuple of four ints, the two ints correspond to (N, C) dimension
+            are treated as 1, and the two correspond to (H, W) dimensions is the step size in the height
+            and width directions respectively. Default: ``1`` .
+        dilation (Union(int, tuple[int]), optional): Specifies the dilation rate to use for dilated convolution.
+            It can be a single int or a tuple of 2 or 4 integers. A single int means the dilation size is the same
+            in both the height and width directions. A tuple of two ints represents the dilation size in
+            the height and width directions, respectively. For a tuple of four ints, the two ints correspond
+            to (N, C) dimension are treated as 1, and the two correspond to (H, W) dimensions is the
+            dilation size in the height and width directions respectively.
+            Assuming :math:`dilation=(d1, d2)`, the convolutional kernel samples the input with a
+            spacing of :math:`d1-1` elements in the height direction and :math:`d2-1` elements in the width direction.
+            The values in the height and width dimensions are in the ranges [1, H] and [1, W], respectively.
+            Default: ``1`` .
+        group (int, optional): Specifies the number of groups dividing `x`'s input channel when applying
+            group convolution. Default: ``1`` .
+        data_format (str, optional): The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` .
+            Default: ``"NCHW"`` .
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
-        - **weight** (Tensor) - Set size of kernel is :math:`(\text{kernel_size[0]}, \text{kernel_size[1]})`,
-          then the shape is :math:`(C_{out}, C_{in}, \text{kernel_size[0]}, \text{kernel_size[1]})`.
+        - **x** (Tensor) - Input tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or
+        :math:`(N, H_{in}, W_{in}, C_{in}, )` depending on `data_format` .
+        - **weight** (Tensor) - The convolutional kernel value, it should has shape
+          :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})` 。
 
     Outputs:
-        Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`.
+        Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`
+        or :math:`(N, H_{out}, W_{out}, C_{out}, )`.
 
     Raises:
         TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int nor a tuple.
@@ -1492,7 +1506,7 @@ class Conv2D(Primitive):
         ValueError: If `pad_mode` is not one of 'same', 'valid' or 'pad'.
         ValueError: If `pad` is a tuple whose length is not equal to 4.
         ValueError: If `pad_mode` it not equal to 'pad' and `pad` is not equal to (0, 0, 0, 0).
-        ValueError: If `data_format` is neither 'NCHW' nor 'NHWC'.
+        ValueError: If `data_format` is neither ``'NHWC'`` nor ``'NCHW'`` .
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1787,8 +1801,13 @@ class _Pool(PrimitiveWithInfer):
                 out_w = math.ceil(input_w / stride_w)
         out_shape = [batch, channel, out_h, out_w] if self.format == "NCHW" else [batch, out_h, out_w, channel]
 
-        for shape_value in out_shape:
-            if shape_value <= 0 and shape_value != -1:
+        is_dynamic_shape = False
+        for in_shape_val in x_shape_norm:
+            if in_shape_val == -1:
+                is_dynamic_shape = True
+
+        for out_shape_val in out_shape:
+            if out_shape_val <= 0 and not is_dynamic_shape:
                 raise ValueError(f"For '{self.name}', the each element of the output shape must be larger than 0, "
                                  f"but got output shape: {out_shape}. The input shape: {x_shape}, "
                                  f"kernel size: {self.kernel_size}, strides: {self.strides}."
@@ -1822,21 +1841,23 @@ class MaxPool(_Pool):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             not only the height of movement but also the width of movement, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: ``1`` .
-        pad_mode (str): The optional value of pad mode is ``"same"`` or ``"valid"`` .
-            Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The height and width of the output will be the same
-              as the input. The total number of padding will be calculated in horizontal and vertical
-              directions and evenly distributed to top, bottom, left and right if possible.
-              Otherwise, the last extra padding will be done from the bottom and the right side.
+            - ``"same"``: Pad the input around its edges so that the shape of input and output
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
+            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded.
 
-            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output
-              will be returned without padding. Extra pixels will be discarded.
         data_format (str) : The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` .
             Default: ``'NCHW'`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+          Supported dtypes: float16, float32, float64.
 
     Outputs:
         Tensor, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
@@ -1894,16 +1915,17 @@ class MaxPoolV1(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an integer that represents
             the height and width of movement are both strides, or a tuple of two integers that
             represent height and width of movement, respectively. Default: ``1`` .
-        pad_mode (str): The optional value for pad mode, is ``"same"`` or ``"valid"`` .
-            Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The height and width of the output will be the same
-              as the input. The number of padding will be calculated in horizontal and vertical
-              directions, and evenly distributed to top and bottom, left and right if possible.
-              Otherwise, the extra padding will be done from the bottom and the right side.
+            - ``"same"``: Pad the input around its edges so that the shape of input and output
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
+            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded.
 
-            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of the
-              output will be returned without padding. Extra pixels will be discarded.
         data_format (str) : The optional value for data format, is ``'NCHW'`` or ``'NHWC'`` .
             Default: ``'NCHW'`` .
 
@@ -2033,19 +2055,21 @@ class MaxPool3D(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             not only the depth, height of movement but also the width of movement,, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: ``1`` .
-        pad_mode (str): The optional value of pad mode is ``"SAME"`` , ``"VALID"`` or ``"PAD"`` .
-            Default: ``"VALID"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"SAME"`` , ``"VALID"`` or ``"PAD"`` . Default: ``"VALID"`` .
 
-            - ``"SAME"``: Adopts the way of completion. The height and width of the output will be the same
-              as the input. The total number of padding will be calculated in horizontal and vertical
-              directions and evenly distributed to top, bottom, left and right if possible.
-              Otherwise, the last extra padding will be done from the bottom and the right side.
-
-            - ``"VALID"``: Adopts the way of discarding. The possible largest height and width of output
-              will be returned without padding. Extra pixels will be discarded.
-
-            - ``"PAD"``: Implicit paddings on both sides of the input in depth, height and width. The number of
-              ``"PAD"`` will be padded to the input Tensor borders. "pad_list" must be greater than or equal to 0.
+            - ``"SAME"``: Pad the input around its depth/height/width dimension so that the shape of input and output
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally.  If the amount is even,
+              it isuniformly distributed around the input, if it is odd, the excess amount goes
+              to the front/right/bottom side.
+              If this mode is set, `pad_list` must be 0.
+            - ``"VALID"``: No padding is applied to the input, and the output returns the maximum
+              possible depth, height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad_list` must be 0.
+            - ``"PAD"``: Pad the input with a specified amount. In this mode, the amount of padding
+              in the depth, height and width dimension is determined by the `pad_list` parameter.
+              If this mode is set, `pad_list` must be greater than or equal to 0.
 
         pad_list (Union(int, tuple[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the
             paddings of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
@@ -2354,25 +2378,30 @@ class AvgPool(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: ``1`` .
-        pad_mode (str, optional): The optional value for pad mode, is ``'same'`` or ``'valid'`` .
-            Default: ``'valid'`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
-            - ``'same'``: The height and width of the output are the same as the input divided by 'strides'
-              and rounded up.
+            - ``"same"``: Pad the input around its edges so that the shape of input and output
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
+            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded.
 
-            - ``'valid'``: Returns the output of the valid calculation without filling. Redundant pixels that
-              do not satisfy the calculation will be discarded.
         data_format (str, optional): The format of input and output data. It should be ``'NHWC'`` or ``'NCHW'`` .
             Default: ``'NCHW'`` .
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+          Supported dtypes: float16, float32, float64.
 
     Outputs:
         Tensor, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Raises:
         TypeError: If `kernel_size` or `strides` is neither int nor tuple.
+        TypeError: If dtype of `x` is not  float16, float32 or float64.
         ValueError: If `kernel_size` or `strides` is less than 1.
         ValueError: If `pad_mode` is neither 'valid' nor 'same' with not case sensitive.
         ValueError: If `data_format` is neither 'NCHW' nor 'NHWC'.
@@ -2456,16 +2485,17 @@ class AvgPoolV1(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an integer that represents
             the height and width of movement are both strides, or a tuple of two integers that
             represent height and width of movement, respectively. Default: ``1`` .
-        pad_mode (str): The optional value for pad mode, should be one of ``"same"`` or ``"valid"`` .
-            Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The height and width of output will be the same as
-              the input. The total number of padding will be calculated horizontally and vertically,
-              and evenly distributed to top and bottom, left and right if possible.
-              Otherwise, the last extra padding will be done from bottom and right.
+            - ``"same"``: Pad the input around its edges so that the shape of input and output
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
+            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded.
 
-            - ``"valid"``: Adopts the way of discarding. The largest possible height and width of output
-              will be returned without padding. Extra pixels will be discarded.
         data_format (str): The format of input and output data. Should be ``'NHWC'`` or ``'NCHW'`` .
             Default: ``'NCHW'`` .
 
@@ -2713,8 +2743,21 @@ class Conv2DTranspose(Conv2DBackpropInput):
     Args:
         out_channel (int): The dimensionality of the output space.
         kernel_size (Union[int, tuple[int]]): The size of the convolution window.
-        pad_mode (str): Modes to fill padding. It could be ``"valid"`` , ``"same"`` , or ``"pad"`` .
-            Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
+
+            - ``"same"``: Pad the input around its edges so that the shape of input and output
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
+              If this mode is set, `pad` must be 0.
+            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad` must be 0.
+            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
+              in the height and width directions is determined by the `pad` parameter.
+              If this mode is set, `pad` must be greater than or equal to 0.
+
             Please refer to :class:`mindspore.nn.Conv2dTranspose` for more specifications about `pad_mode`.
         pad (Union[int, tuple[int]]): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the paddings
                     of top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers,
@@ -2795,7 +2838,6 @@ class BiasAdd(Primitive):
         TypeError: If `data_format` is not a str.
         ValueError: If value of `data_format` is not in the range of ['NHWC','NCHW','NCDHW'].
         TypeError: If `input_x` or `bias` is not a Tensor.
-        TypeError: If dtype of `input_x` or `bias` is neither float16 nor float32.
         TypeError: If dtype of `input_x` or `bias` is inconsistent.
         TypeError: If dimension of `input_x` is not in the range [2, 5].
 
@@ -2847,8 +2889,15 @@ class NLLLoss(Primitive):
         \end{array}\right.
 
     Args:
-        reduction (str): Apply specific reduction method to the output: ``"none"`` , ``"mean"`` , or ``"sum"`` .
-          Default: ``"mean"`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the weighted mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
+
+        ignore_index (int): Specifies a target value that is ignored
+            and does not contribute to the input gradient. Default: ``-100`` .
 
     Inputs:
         - **logits** (Tensor) - Input logits, with shape :math:`(N, C)`. Data type only supports float32 or float16.
@@ -2895,10 +2944,11 @@ class NLLLoss(Primitive):
     """
 
     @prim_attr_register
-    def __init__(self, reduction="mean"):
+    def __init__(self, reduction="mean", ignore_index=-100):
         """Initialize NLLLoss"""
         self.init_prim_io_names(inputs=['x', 'target', "weight"], outputs=['loss', 'total_weight'])
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
+        validator.check_value_type('ignore_index', ignore_index, [int], self.name)
 
 
 class SoftmaxCrossEntropyWithLogits(Primitive):
@@ -3098,7 +3148,7 @@ class ApplyMomentum(Primitive):
 
     Raises:
         TypeError: If the `use_locking` or `use_nesterov` is not a bool or `gradient_scale` is not a float.
-        RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
+        TypeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3156,13 +3206,15 @@ class SmoothL1Loss(Primitive):
         beta (float, optional): A parameter used to control the point where the function will change between
             L1 to L2 loss. The value should be greater than zero. Default: ``1.0`` .
         reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-            ``'sum'`` . Default: ``'none'`` .
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Inputs:
-        - **logits** (Tensor) - Tensor of shape :math:`(N, *)` where :math:`*` means, any number of
-          additional dimensions. Data type must be float16 or float32.
-        - **labels** (Tensor) - Ground truth data, tensor of shape :math:`(N, *)`,
-          same shape and dtype as the `logits`.
+        - **logits** (Tensor) - Input Tensor of any dimension. Data type must be float16, float32 or float64.
+        - **labels** (Tensor) - Ground truth data, has the same shape and dtype as the `logits`.
 
     Outputs:
         Tensor, loss float tensor, same shape and dtype as the `logits`.
@@ -3207,12 +3259,12 @@ class MultiMarginLoss(Primitive):
     Args:
         p (int, optional): The norm degree for pairwise distance. Should be 1 or 2. Default: ``1`` .
         margin (int, optional): A parameter to change pairwise distance. Default: ``1.0`` .
-        reduction (str, optional): Apply specific reduction method to the output: ``"none"`` ,
-            ``"mean"`` , ``"sum"`` . Default: ``"mean"`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
 
-            - ``"none"``: no reduction will be applied.
-            - ``"mean"``: the sum of the output will be divided by the number of elements in the output.
-            - ``"sum"``: the output will be summed.
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the weighted mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Inputs:
         - **inputs** (Tensor) - Input , with shape :math:`(N, C)`. Data type only support float32, float16
@@ -3266,8 +3318,12 @@ class SoftMarginLoss(Primitive):
     where :math:`x.nelement()` is the number of elements of x.
 
     Args:
-        reduction (str): Apply specific reduction method to the output: ``"none"`` , ``"mean"`` or ``"sum"`` .
-          Default: ``"mean"`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Inputs:
         - **logits** (Tensor) - Predict data. Data type must be float16 or float32.
@@ -3369,6 +3425,8 @@ class DataFormatDimMap(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor([0, 1, 2, 3], mindspore.int32)
         >>> dfdm = ops.DataFormatDimMap()
         >>> output = dfdm(input_x)
@@ -3412,7 +3470,7 @@ class RNNTLoss(PrimitiveWithInfer):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import ops
+        >>> from mindspore import ops, Tensor
         >>> B, T, U, V = 1, 2, 3, 5
         >>> blank = 0
         >>> acts = np.random.random((B, T, U, V)).astype(np.float32)
@@ -3746,11 +3804,11 @@ class LayerNorm(Primitive):
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, \ldots)`.
-          The input of LayerNorm.
+          The input of LayerNorm. Supported dtypes: float16, float32, float64.
         - **gamma** (Tensor) - Tensor of shape :math:`(P_0, \ldots, P_\text{begin_params_axis})`.
-          The learnable parameter :math:`\gamma` as the scale on norm.
+          The learnable parameter :math:`\gamma` as the scale on norm. Supported dtypes: float16, float32, float64.
         - **beta** (Tensor) - Tensor of shape :math:`(P_0, \ldots, P_\text{begin_params_axis})`.
-          The learnable parameter :math:`\beta` as the scale on norm.
+          The learnable parameter :math:`\beta` as the scale on norm. Supported dtypes: float16, float32, float64.
 
     Outputs:
         tuple[Tensor], tuple of 3 tensors, the normalized input and the updated parameters.
@@ -4031,10 +4089,8 @@ class OneHot(Primitive):
           Data type must be uint8, int32 or int64.
         - **depth** (int) - A scalar defining the depth of the one-hot dimension.
         - **on_value** (Tensor) - A value to fill in output when `indices[j] = i`.
-          Support uint8, uint16, uint32, uint64, int8, int16, int32, int64, float16, float32, float64,
-          bool, complex64, complex128.
         - **off_value** (Tensor) - A value to fill in output when `indices[j] != i`.
-          Has the same data type as `on_value`.
+          It has the same data type as `on_value`.
 
     Outputs:
         Tensor, one-hot tensor. Tensor of shape :math:`(X_0, \ldots, X_{axis}, \text{depth} ,X_{axis+1}, \ldots, X_n)`.
@@ -4219,7 +4275,7 @@ class GetNext(Primitive):
         >>> import mindspore
         >>> from mindspore import ops
         >>> from mindspore import dataset as ds
-        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore import dtype as mstype
         >>> data_path = "/path/to/MNIST_Data/train/"
         >>> train_dataset = ds.MnistDataset(data_path, num_samples=10)
         >>> dataset_helper = mindspore.DatasetHelper(train_dataset, dataset_sink_mode=True)
@@ -4471,8 +4527,12 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
     :math:`P_c>1` increases the recall, :math:`P_c<1` increases the precision.
 
     Args:
-        reduction (str): Type of reduction to be applied to loss. The optional values are ``'mean'`` , ``'sum'`` , and
-            ``'none'`` , not case sensitive. If ``'none'`` , do not perform reduction. Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the weighted mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Inputs:
         - **logits** (Tensor) - Input logits. Data type must be float16 or float32.
@@ -4641,7 +4701,7 @@ class PadV3(Primitive):
         >>> pad = Net(mode="reflect", paddings_contiguous=True)
         >>> output = pad(x)
         >>> print(output)
-        [[[1., 0., 1., 0.]]]
+        [[[1. 0. 1. 0.]]]
         >>> # case2: mode="constant", padding_contigous=False
         >>> class Net(nn.Cell):
         ...    def __init__(self, mode, paddings_contiguous):
@@ -4656,7 +4716,7 @@ class PadV3(Primitive):
         >>> pad = Net(mode="constant", paddings_contiguous=False)
         >>> output = pad(x)
         >>> print(output)
-        [[[1.5, 0., 1., 2., 1.5]]])
+        [[1.5 0. 1. 2. 1.5]]
     """
 
     @prim_attr_register
@@ -4674,8 +4734,14 @@ class MirrorPad(Primitive):
     Pads the input tensor according to the paddings and mode.
 
     Args:
-        mode (str): Specifies the padding mode. The optional values are ``'REFLECT'`` and ``'SYMMETRIC'`` .
+        mode (str, optional): An optional string specifying the pad method.
+            The optional values are ``'REFLECT'`` and ``'SYMMETRIC'`` .
             Default: ``'REFLECT'`` .
+
+            - ``'REFLECT'``: Reflect the value on the edge while omitting the last one.
+              For example, pad [1, 2, 3, 4] with 2 elements on both sides will result in [3, 2, 1, 2, 3, 4, 3, 2].
+            - ``'SYMMETRIC'``: Reflect the value on the edge while repeating the last one.
+              For example, pad [1, 2, 3, 4] with 2 elements on both sides will result in [2, 1, 1, 2, 3, 4, 4, 3].
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
@@ -4688,15 +4754,14 @@ class MirrorPad(Primitive):
           paddings[D, 0] and paddings[D, 1] must be no greater than input_x.dim_size(D)
           (or input_x.dim_size(D) - 1) if mode is SYMMETRIC (if REFLECT, respectively).
 
-
     Outputs:
         Tensor, the tensor after padding.
 
-        - If `mode` is "REFLECT", it uses a way of symmetrical copying through the axis of symmetry to fill in.
+        - If `mode` is ``'REFLECT'``, it uses a way of symmetrical copying through the axis of symmetry to fill in.
           If the `input_x` is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the
           `Outputs` is [[6,5,4,5,6,5,4], [3,2,1,2,3,2,1], [6,5,4,5,6,5,4], [9,8,7,8,9,8,7], [6,5,4,5,6,5,4]].
           For a more intuitive understanding, please see the example below.
-        - If `mode` is "SYMMETRIC", the filling method is similar to the "REFLECT". It is also copied
+        - If `mode` is ``'SYMMETRIC'``, the filling method is similar to the ``'REFLECT'``. It is also copied
           according to the symmetry axis, except that it includes the symmetry axis. If the `input_x`
           is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the `Outputs` is
           [[2,1,1,2,3,3,2], [2,1,1,2,3,3,2], [5,4,4,5,6,6,5], [8,7,7,8,9,9,8], [8,7,7,8,9,9,8]].
@@ -4749,7 +4814,7 @@ class MirrorPad(Primitive):
         self.mode = mode
 
 
-class ComputeAccidentalHits(PrimitiveWithCheck):
+class ComputeAccidentalHits(Primitive):
     r"""
     Compute accidental hits of sampled classes which match target classes.
 
@@ -4806,24 +4871,6 @@ class ComputeAccidentalHits(PrimitiveWithCheck):
         validator.check_value_type("num_true", num_true, [int], self.name)
         validator.check_number("num_true", num_true, 1, validator.GE, self.name)
         self.num_true = num_true
-
-    def check_shape(self, true_classes_shape, sampled_candidates_shape):
-        validator.check_int(len(true_classes_shape), 2, validator.EQ, 'dim of true_classes', self.name)
-        validator.check_int(len(sampled_candidates_shape), 1, validator.EQ, 'dim of sampled_candidates', self.name)
-        validator.check("true_classes shape[1]", true_classes_shape[1], "num_true",
-                        self.num_true, validator.EQ, self.name)
-
-        indices_len = -1
-        return (indices_len,), (indices_len,), (indices_len,)
-
-    def check_dtype(self, true_classes_type, sampled_candidates_type):
-        validator.check_subclass("true_classes_type", true_classes_type, mstype.tensor_type, self.name)
-        validator.check_subclass("sampled_candidates_type", sampled_candidates_type, mstype.tensor_type, self.name)
-        valid_types = (mstype.int32, mstype.int64)
-        validator.check_tensor_dtype_valid("true_classes_type", true_classes_type, valid_types, self.name)
-        validator.check_tensor_dtype_valid("sampled_candidates_type", sampled_candidates_type, valid_types, self.name)
-        weights_type = mstype.float32
-        return true_classes_type, true_classes_type, weights_type
 
 
 class ROIAlign(Primitive):
@@ -5049,7 +5096,7 @@ class AdamWeightDecay(Primitive):
         - **m** (Parameter) - The 1st moment vector in the updating formula,
           it should have the the shape as `var`. The data type can be float16 or float32.
         - **v** (Parameter) - The 2nd moment vector in the updating formula,
-          it should have the same shape and dtype as `m`.
+          it should have the same shape as `m`.
         - **lr** (float) - :math:`lr` in the updating formula. The paper suggested value is :math:`10^{-8}`,
           the data type should be float32.
         - **beta1** (float) - The exponential decay rate for the 1st moment estimations,
@@ -5060,7 +5107,7 @@ class AdamWeightDecay(Primitive):
           the data type should be float32.
         - **decay** (float) - The weight decay value, must be a scalar tensor with float32 data type.
           Default: ``0.0`` .
-        - **gradient** (Tensor) - Gradient, has the same shape and data type as `var`.
+        - **gradient** (Tensor) - Gradient, has the same shape as `var`.
 
     Outputs:
         Tuple of 3 Tensor, the updated parameters.
@@ -5773,8 +5820,12 @@ class BinaryCrossEntropy(Primitive):
         - The value of :math:`x` must range from 0 to 1.
 
     Args:
-        reduction (str): Specifies the reduction to be applied to the output.
-            Its value must be one of ``'none'`` , ``'mean'`` or ``'sum'`` . Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the weighted mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Inputs:
         - **logits** (Tensor) - The predictive value whose data type must be float16 or float32,
@@ -5851,10 +5902,10 @@ class ApplyAdaMax(Primitive):
     Inputs:
         - **var** (Parameter) - Variable to be updated. With float32 or float16 data type.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        - **m** (Parameter) - The 1st moment vector in the updating formula, has the same shape and type as `var`.
+        - **m** (Parameter) - The 1st moment vector in the updating formula, has the same shape as `var`.
           With float32 or float16 data type.
         - **v** (Parameter) - The 2nd moment vector in the updating formula. Mean square gradients
-          with the same shape and type as `var`. With float32 or float16 data type.
+          with the same shape as `var`. With float32 or float16 data type.
         - **beta1_power** (Union[Number, Tensor]) - :math:`beta_1^t` in the updating formula, must be a scalar.
           With float32 or float16 data type.
         - **lr** (Union[Number, Tensor]) - Learning rate, :math:`l` in the updating formula, must be a scalar.
@@ -5865,7 +5916,7 @@ class ApplyAdaMax(Primitive):
           must be a scalar. With float32 or float16 data type.
         - **epsilon** (Union[Number, Tensor]) - A small value added for numerical stability, must be a scalar.
           With float32 or float16 data type.
-        - **grad** (Tensor) - A tensor for gradient, has the same shape and type as `var`.
+        - **grad** (Tensor) - A tensor for gradient, has the same shape as `var`.
           With float32 or float16 data type.
 
     Outputs:
@@ -5880,7 +5931,7 @@ class ApplyAdaMax(Primitive):
                    float16 nor float32.
         TypeError: If `beta_power`, `lr`, `beta1`, `beta2` or `epsilon` is neither a Number nor a Tensor.
         TypeError: If `grad` is not a Tensor.
-        RuntimeError: If the data type of `var`, `m`, `v` and `grad` conversion of Parameter is not supported.
+        TypeError: If the data type of `var`, `m`, `v` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5984,7 +6035,7 @@ class ApplyAdadelta(Primitive):
         TypeError: If dtype of `var`, `accum`, `accum_update`, `lr`, `rho`, `epsilon` or `grad` is neither float16 nor
                    float32.
         TypeError: If `accum_update`, `lr`, `rho` or `epsilon` is neither a Number nor a Tensor.
-        RuntimeError: If the data type of `var`, `accum`, `accum_update` and `grad` conversion of Parameter
+        TypeError: If the data type of `var`, `accum`, `accum_update` and `grad` conversion of Parameter
                       is not supported.
 
     Supported Platforms:
@@ -6067,9 +6118,9 @@ class ApplyAdagrad(Primitive):
     Inputs:
         - **var** (Parameter) - Variable to be updated. With float or complex data type.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        - **accum** (Parameter) - Accumulation to be updated. The shape and data type must be the same as `var`.
+        - **accum** (Parameter) - Accumulation to be updated. The shape must be the same as `var`.
         - **lr** (Union[Number, Tensor]) - The learning rate value, must be a scalar. With float or complex data type.
-        - **grad** (Tensor) - A tensor for gradient. The shape and data type must be the same as `var`.
+        - **grad** (Tensor) - A tensor for gradient. The shape must be the same as `var`.
 
     Outputs:
         Tuple of 2 Tensors, the updated parameters.
@@ -6080,7 +6131,7 @@ class ApplyAdagrad(Primitive):
     Raises:
         TypeError: If dtype of `var`, `accum`, `lr` or `grad` is neither float nor complex.
         TypeError: If `lr` is neither a Number nor a Tensor.
-        RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
+        TypeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6154,10 +6205,10 @@ class ApplyAdagradV2(Primitive):
     Inputs:
         - **var** (Parameter) - Variable to be updated. With float16 or float32 data type.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        - **accum** (Parameter) - Accumulation to be updated. The shape and data type must be the same as `var`.
+        - **accum** (Parameter) - Accumulation to be updated. The shape must be the same as `var`.
         - **lr** (Union[Number, Tensor]) - The learning rate value, must be a float number or
           a scalar tensor with float16 or float32 data type.
-        - **grad** (Tensor) - A tensor for gradient. The shape and data type must be the same as `var`.
+        - **grad** (Tensor) - A tensor for gradient. The shape must be the same as `var`.
 
     Outputs:
         Tuple of 2 Tensors, the updated parameters.
@@ -6265,8 +6316,8 @@ class SparseApplyAdagradV2(Primitive):
     Inputs:
         - **var** (Parameter) - Variable to be updated. The data type must be float16 or float32.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        - **accum** (Parameter) - Accumulation to be updated. The shape and data type must be the same as `var`.
-        - **grad** (Tensor) - Gradients has the same data type as `var` and
+        - **accum** (Parameter) - Accumulation to be updated. The shape must be the same as `var`.
+        - **grad** (Tensor) - Gradients has the same shape as `var` and
           :math:`grad.shape[1:] = var.shape[1:]` if var.shape > 1.
         - **indices** (Tensor) - A vector of indices into the first dimension of `var` and `accum`.
           The type must be int32 and :math:`indices.shape[0] = grad.shape[0]`.
@@ -6374,7 +6425,7 @@ class ApplyProximalAdagrad(Primitive):
         TypeError: If dtype of `var`, `lr`, `l1` or `l2` is neither float16 nor float32.
         TypeError: If `lr`, `l1` or `l2` is neither a Number nor a Tensor.
         TypeError: If `grad` is not a Tensor.
-        RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
+        TypeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6451,14 +6502,14 @@ class SparseApplyProximalAdagrad(Primitive):
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. The data type must be float16 or float32.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        - **accum** (Parameter) - Variable tensor to be updated, has the same shape and dtype as `var`.
+        - **accum** (Parameter) - Variable tensor to be updated, has the same shape as `var`.
         - **lr** (Union[Number, Tensor]) - The learning rate value, must be a float number or
           a scalar tensor with float16 or float32 data type. It must be positive.
         - **l1** (Union[Number, Tensor]) - l1 regularization strength, must be a float number or
           a scalar tensor with float16 or float32 data type. It must be non-negative.
         - **l2** (Union[Number, Tensor]) - l2 regularization strength, must be a float number or
           a scalar tensor with float16 or float32 data type. It must be non-negative.
-        - **grad** (Tensor) - A tensor of the same type as `var` and
+        - **grad** (Tensor) - A tensor must meet with
           :math:`grad.shape[1:] = var.shape[1:]` if var.shape > 1.
         - **indices** (Tensor) - A tensor of indices in the first dimension of `var` and `accum`.
           If there are duplicates in `indices`, the behavior is undefined. Must be one of the
@@ -6552,14 +6603,14 @@ class ApplyAddSign(Primitive):
     Inputs:
         - **var** (Parameter) - Variable tensor to be updated. With float16, float32 or float64 data type.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        - **m** (Parameter) - Variable tensor to be updated, has the same shape and data type as `var`.
+        - **m** (Parameter) - Variable tensor to be updated, has the same data type as `var`.
         - **lr** (Union[Number, Tensor]) - The learning rate value, must be a scalar.
           With float16, float32 or float64 data type.
         - **alpha** (Union[Number, Tensor]) - Must be a scalar. With float16, float32 or float64 data type.
         - **sign_decay** (Union[Number, Tensor]) - Must be a scalar. With float16, float32 or float64 data type.
         - **beta** (Union[Number, Tensor]) - The exponential decay rate, must be a scalar.
           With float16, float32 or float64 data type.
-        - **grad** (Tensor) - A tensor of the same shape and data type as `var`, for the gradient.
+        - **grad** (Tensor) - A tensor of the same shape as `var`, for the gradient.
 
     Outputs:
         Tuple of 2 Tensors, the updated parameters.
@@ -6571,7 +6622,7 @@ class ApplyAddSign(Primitive):
         TypeError: If dtype of `var`, `lr`, `alpha`, `sign_decay` or `beta` is not float16, float32 or float64.
         TypeError: If `lr`, `alpha` or `sign_decay` is neither a Number nor a Tensor.
         TypeError: If `grad` is not a Tensor.
-        RuntimeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
+        TypeError: If the data type of `var`, `accum` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6653,7 +6704,7 @@ class ApplyPowerSign(Primitive):
         - **var** (Parameter) - Variable tensor to be updated. With float64, float32 or float16 data type.
           If data type of `var` is float16, all inputs must have the same data type as `var`.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        - **m** (Parameter) - Variable tensor to be updated, has the same shape and data type as `var`.
+        - **m** (Parameter) - Variable tensor to be updated, has the same shape as `var`.
         - **lr** (Union[Number, Tensor]) - The learning rate value, should be a scalar or Tensor
           with float64, float32 or float16 data type.
         - **logbase** (Union[Number, Tensor]) - Should be a scalar or Tensor with float64, float32 or float16 data type.
@@ -6661,7 +6712,7 @@ class ApplyPowerSign(Primitive):
           float16 data type.
         - **beta** (Union[Number, Tensor]) - The exponential decay rate, should be a scalar or Tensor
           with float64, float32 or float16 data type.
-        - **grad** (Tensor) - A tensor of the same shape and data type as `var`, for the gradient.
+        - **grad** (Tensor) - A tensor of the same shape as `var`, for the gradient.
 
     Outputs:
         Tuple of 2 Tensors, the updated parameters.
@@ -6744,7 +6795,7 @@ class ApplyGradientDescent(Primitive):
         - **var** (Parameter) - Variable tensor to be updated. With float32 or float16 data type.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         - **alpha** (Union[Number, Tensor]) - Scaling factor, must be a scalar. With float32 or float16 data type.
-        - **delta** (Tensor) - A tensor for the change, has the same shape and data type as `var`.
+        - **delta** (Tensor) - A tensor for the change, has the same shape as `var`.
 
     Outputs:
         Tensor, represents the updated `var`.
@@ -6753,7 +6804,7 @@ class ApplyGradientDescent(Primitive):
         TypeError: If dtype of `var` or `alpha` is neither float16 nor float32.
         TypeError: If `delta` is not a Tensor.
         TypeError: If `alpha` is neither a Number nor a Tensor.
-        RuntimeError: If the data type of `var` and `delta` conversion of Parameter is not supported.
+        TypeError: If the data type of `var` and `delta` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6826,7 +6877,7 @@ class ApplyProximalGradientDescent(Primitive):
         TypeError: If dtype of `var`, `alpha`, `l1` or `l2` is neither float16 nor float32.
         TypeError: If `alpha`, `l1` or `l2` is neither a Number nor a Tensor.
         TypeError: If `delta` is not a Tensor.
-        RuntimeError: If the data type of `var`, and `delta` conversion of Parameter is not supported.
+        TypeError: If the data type of `var`, and `delta` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6940,8 +6991,12 @@ class ApplyFtrl(Primitive):
     For more details, please refer to :class:`mindspore.nn.FTRL`.
 
     Note:
-        Currently, only positive numbers are supported on the Ascend platform,
-        and the calculation results for other scenarios are not defined.
+        - Currently, only positive numbers are supported on the Ascend platform,
+          and the calculation results for other scenarios are not defined.
+        - Inputs of `var`, `accum`, `linear` and `grad` comply with the implicit type conversion rules
+          to make the data types consistent.
+          If they have different data types, the lower priority data type will be converted to
+          the relatively highest priority data type.
 
     Args:
         use_locking (bool): Use locks for updating operation if ``True`` . Default: ``False`` .
@@ -6949,8 +7004,8 @@ class ApplyFtrl(Primitive):
     Inputs:
         - **var** (Parameter) - The variable to be updated. The data type must be float16 or float32.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        - **accum** (Parameter) - The accumulation to be updated, must be same shape and data type as `var`.
-        - **linear** (Parameter) - The linear coefficient to be updated, must be same shape and data type as `var`.
+        - **accum** (Parameter) - The accumulation to be updated, must be same shape as `var`.
+        - **linear** (Parameter) - The linear coefficient to be updated, must be same shape as `var`.
         - **grad** (Tensor) - Gradient. The data type must be float16 or float32.
         - **lr** (Union[Number, Tensor]) - The learning rate value, must be positive. Default: ``0.001`` .
           It must be a float number or a scalar tensor with float16 or float32 data type.
@@ -6971,9 +7026,9 @@ class ApplyFtrl(Primitive):
         TypeError: If dtype of `var`, `grad`, `lr`, `l1`, `l2` or `lr_power` is neither float16 nor float32.
         TypeError: If `lr`, `l1`, `l2` or `lr_power` is neither a Number nor a Tensor.
         TypeError: If `grad` is not a Tensor.
-        RuntimeError: If the parameter types of `var`, `accum` and `linear` are inconsistent.
-        RuntimeError: If the parameter types of `grad`, `lr`, `l1`, `l2`, `lr_power` are inconsistent with `var`
-                      and the precision is greater than `var`.
+        TypeError: If the parameter types of `var`, `accum` and `linear` are inconsistent.
+        TypeError: If the parameter types of `grad`, `lr`, `l1`, `l2`, `lr_power` are inconsistent with `var`
+            and the precision is greater than `var`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -7049,9 +7104,9 @@ class SparseApplyFtrl(Primitive):
     Inputs:
         - **var** (Parameter) - The variable to be updated. The data type must be float16 or float32.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        - **accum** (Parameter) - The accumulation to be updated, must be same data type and shape as `var`.
-        - **linear** (Parameter) - The linear coefficient to be updated, must be the same data type and shape as `var`.
-        - **grad** (Tensor) - A tensor of the same type as `var` and :math:`grad.shape[1:] = var.shape[1:]`
+        - **accum** (Parameter) - The accumulation to be updated, must be same shape as `var`.
+        - **linear** (Parameter) - The linear coefficient to be updated, must be the same shape as `var`.
+        - **grad** (Tensor) - A tensor must meet with :math:`grad.shape[1:] = var.shape[1:]`
           if var.shape > 1.
         - **indices** (Tensor) - A tensor of indices in the first dimension of `var` and `accum`.
           If there are duplicates in `indices`, the behavior is undefined.
@@ -7188,7 +7243,7 @@ class Dropout(PrimitiveWithCheck):
         Seed1 (int, optional): Seed1 value for random generating. Default: ``0`` .
 
     Inputs:
-        - **x** (Tensor) - The input of Dropout, a Tensor of any shape with data type of float16 or float32.
+        - **x** (Tensor) - The input Tensor of shape :math:`(*, N)`, with data type of float16, float32 or float64.
 
     Outputs:
         - **output** (Tensor) - With the same shape and data type as `x`.
@@ -7241,8 +7296,7 @@ class Dropout2D(PrimitiveWithInfer):
 
     Inputs:
         - **x** (Tensor) - A 4-D tensor with shape :math:`(N, C, H, W)`, where N is the batch size, C is the number
-          of channels, H is the feature height, and W is the feature width. The data type should be int8, int16, int32,
-          int64, float16 or float32.
+          of channels, H is the feature height, and W is the feature width.
 
     Outputs:
         - **output** (Tensor) - With the same shape and data type as `x`.
@@ -7250,7 +7304,6 @@ class Dropout2D(PrimitiveWithInfer):
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not int8, int16, int32, int64, float16, float32 or float64.
         TypeError: If the data type of `keep_prob` is not float.
         ValueError: If `keep_prob` is out of the range `[0.0, 1.0]`.
         ValueError: If `x` shape is not `4D`.
@@ -7296,7 +7349,6 @@ class Dropout3D(PrimitiveWithInfer):
     Inputs:
         - **x** (Tensor) - A 5-D tensor with shape :math:`(N, C, D, H, W)`, where N is the batch size, C is the number
           of channels, D is the feature depth, H is the feature height, and W is the feature width.
-          The data type should be int8, int16, int32, int64, float16 or float32.
 
     Outputs:
         - **output** (Tensor) - With the same shape and data type as `x`.
@@ -7930,21 +7982,22 @@ class AvgPool3D(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both strides, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: ``1`` .
-        pad_mode (str): The optional value for pad mode, is ``"same"`` , ``"valid"`` , ``"pad"`` .
-            Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The depth, height and width of the output will be the same
-              as the input. The total number of padding will be calculated in depth, horizontal and vertical
-              directions and evenly distributed to head and tail, top and bottom, left and right if possible.
-              Otherwise, the last extra padding will be done from the tail, bottom and the right side.
+            - ``"same"``: Pad the input around its depth/height/width dimension so that the shape of input and output
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally.  If the amount is even,
+              it isuniformly distributed around the input, if it is odd, the excess amount goes
+              to the front/right/bottom side.
               If this mode is set, `pad` must be 0.
+            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+              possible depth, height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad` must be 0.
+            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
+              in the depth, height and width dimension is determined by the `pad` parameter.
+              If this mode is set, `pad` must be greater than or equal to 0.
 
-            - ``"valid"``: Adopts the way of discarding. The possible largest depth, height and width of output
-              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
-              must be 0.
-
-            - pad: Implicit paddings on both sides of the input in depth, height, width. The number of `pad` will
-              be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
         pad (Union(int, tuple[int], list[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer,
             the paddings of head, tail, top, bottom, left and right are the same, equal to pad.
             If `pad` is a tuple of six integers, the padding of head, tail, top, bottom, left and right equal to
@@ -7959,7 +8012,7 @@ class AvgPool3D(Primitive):
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
-          Currently support float16 and float32 data type.
+          Currently support float16, float32 and float64 data type.
 
     Outputs:
         Tensor, with shape :math:`(N, C, D_{out}, H_{out}, W_{out})`. Has the same data type with `x`.
@@ -8067,21 +8120,21 @@ class Conv3D(Primitive):
         stride (Union[int, tuple[int]], optional): The distance of kernel moving, it can be an int number
             that represents the depth, height and width of movement or a tuple of three int numbers that
             represent depth, height and width movement respectively. Default: ``1`` .
-        pad_mode (str, optional): Specifies padding mode. The optional values are
-            ``"same"`` , ``"valid"`` and ``"pad"`` . Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The depth, height and width of the output will be equal to
-              the input `x` divided by stride. The padding will be evenly calculated in head and tail, top and bottom,
-              left and right directions possiblily.
-              Otherwise, the last extra padding will be calculated from the tail, bottom and the right side.
+            - ``"same"``: Pad the input around its depth/height/width dimension so that the shape of input and output
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally.  If the amount is even,
+              it isuniformly distributed around the input, if it is odd, the excess amount goes
+              to the front/right/bottom side.
               If this mode is set, `pad` must be 0.
-
-            - ``"valid"``: Adopts the way of discarding. The possible largest depth, height and width of output
-              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
-              must be 0.
-
-            - ``"pad"``: Implicit paddings on both sides of the input in depth, height and width. The number of `pad`
-              will be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
+            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+              possible depth, height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad` must be 0.
+            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
+              in the depth, height and width dimension is determined by the `pad` parameter.
+              If this mode is set, `pad` must be greater than or equal to 0.
 
         pad (Union(int, tuple[int]), optional): The pad value to be filled. Default: ``0`` .
             If `pad` is an integer, the paddings
@@ -8104,7 +8157,8 @@ class Conv3D(Primitive):
         - **weight** (Tensor) - Set size of kernel is :math:`(k_d, K_h, K_w)`, then the shape is
           :math:`(C_{out}, C_{in}/groups, k_d, K_h, K_w)`.
           Currently weight data type only support float16 and float32.
-        - **bias** (Tensor) - Tensor of shape :math:`C_{in}`. Currently, only support none.
+        - **bias** (Tensor) - Tensor of shape :math:`(C_{out})`. When bias is None, zeros will be used.
+          Default: ``None`` .
 
     Outputs:
         Tensor, the value that applied 3D convolution. The shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
@@ -8134,11 +8188,11 @@ class Conv3D(Primitive):
 
         .. math::
             \begin{array}{ll} \\
-                D_{out} = \left \lfloor{\frac{D_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times
+                D_{out} = \left \lfloor{\frac{D_{in} + pad[0] + pad[1] - (\text{dilation[0]} - 1) \times
                 \text{kernel_size[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\
-                H_{out} = \left \lfloor{\frac{H_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times
+                H_{out} = \left \lfloor{\frac{H_{in} + pad[2] + pad[3] - (\text{dilation[1]} - 1) \times
                 \text{kernel_size[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\
-                W_{out} = \left \lfloor{\frac{W_{in} + padding[4] + padding[5] - (\text{dilation[2]} - 1) \times
+                W_{out} = \left \lfloor{\frac{W_{in} + pad[4] + pad[5] - (\text{dilation[2]} - 1) \times
                 \text{kernel_size[2]} - 1 }{\text{stride[2]}} + 1} \right \rfloor \\
             \end{array}
 
@@ -8181,6 +8235,9 @@ class Conv3D(Primitive):
         """Initialize Conv3D"""
         self.init_prim_io_names(inputs=['x', 'w'], outputs=['output'])
         self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
+        if isinstance(kernel_size, int):
+            self.kernel_size = (kernel_size,) * 3
+        self.add_prim_attr('kernel_size', self.kernel_size)
         self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=False, ret_five=True)
         self.add_prim_attr('strides', self.stride)
         target = context.get_context("device_target")
@@ -8218,6 +8275,8 @@ class Conv3D(Primitive):
         validator.check_value_type("group", group, (int,), self.name)
         validator.check_int_range(group, 1, out_channel, validator.INC_BOTH, "group", self.name)
         device_target = context.get_context("device_target")
+        if self.out_channel % group != 0:
+            raise ValueError("The argument 'group' should be divisible by 'out_channel'")
         if device_target == "Ascend" and group != 1:
             raise ValueError("On Ascend platform, group = 1 must be satisfied.")
 
@@ -8234,8 +8293,22 @@ class Conv3DBackpropInput(Primitive):
         out_channel (int): The dimension of the output.
         kernel_size (Union[int, tuple[int]]): The kernel size of the 3D convolution.
         mode (int): Modes for different convolutions. Not currently used.
-        pad_mode (str): Modes to fill padding. It could be ``"valid"`` , ``"same"`` , or ``"pad"`` .
-                    Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
+
+            - ``"same"``: Pad the input around its depth/height/width dimension so that the shape of input and output
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally.  If the amount is even,
+              it isuniformly distributed around the input, if it is odd, the excess amount goes
+              to the front/right/bottom side.
+              If this mode is set, `pad` must be 0.
+            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+              possible depth, height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad` must be 0.
+            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
+              in the depth, height and width dimension is determined by the `pad` parameter.
+              If this mode is set, `pad` must be greater than or equal to 0.
+
         pad (Union(int, tuple[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the
                     paddings of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a
                     tuple of four integers, the padding of head, tail, top, bottom, left and right equal to pad[0],
@@ -8459,20 +8532,21 @@ class CTCLossV2(Primitive):
 
     Args:
         blank (int, optional): The blank label. Default: ``0`` .
-        reduction (str, optional): Apply specific reduction method to the output. Currently only support ``'none'`` ,
-            not case sensitive. Default: ``"none"`` .
+        reduction (str, optional): Apply specific reduction method to the output. Currently only support ``'none'``.
+            Default: ``'none'`` .
+
         zero_infinity (bool, optional): If loss is infinite, this parameter determines whether to set that loss
             and its correlated gradient to zero. Default: ``False`` .
 
     Inputs:
-        - **log_probs** (Tensor) - A tensor of shape :math:`(T, C, N)`, where :math:`T` is input length, :math:`N` is
-          batch size and :math:`C` is number of classes (including blank).
+        - **log_probs** (Tensor) - A tensor of shape :math:`(T, N, C)`, where :math:`T` is input length, :math:`N` is
+          batch size and :math:`C` is number of classes (including blank). Supported dtypes: float32, float64.
         - **targets** (Tensor) - A tensor of shape :math:`(N, S)`, where :math:`S` is max target length,
-          means the target sequences.
+          means the target sequences. Supported dtypes: int32, int64.
         - **input_lengths** (Union(Tuple, Tensor)) - A tuple or Tensor of shape :math:`(N)`.
-          It means the lengths of the input.
+          It means the lengths of the input. Supported dtypes: int32, int64.
         - **target_lengths** (Union(Tuple, Tensor)) - A tuple or Tensor of shape :math:`(N)`.
-          It means the lengths of the target.
+          It means the lengths of the target. Supported dtypes: int32, int64.
 
     Outputs:
         - **neg_log_likelihood** (Tensor) - A loss value which is differentiable with respect to each input node.
@@ -8606,6 +8680,9 @@ class Conv3DTranspose(Primitive):
         W_{out} = (W_{in} - 1) \times \text{stride}[2] - 2 \times \text{pad}[2] + \text{dilation}[2]
         \times (\text{kernel_size}[2] - 1) + \text{output_padding}[2] + 1
 
+    Note:
+        In Ascend, `group` must be equal to 1.
+
     Args:
         in_channel (int): The channel of the input x.
         out_channel (int): The channel of the weight x.
@@ -8614,34 +8691,37 @@ class Conv3DTranspose(Primitive):
             Single int means the value is for the depth, height and width of the kernel.
             A tuple of 3 ints means the first value is for the depth, the second value is for the height and the
             other is for the width of the kernel.
-        mode (int): Modes for different convolutions. Default is ``1`` . It is currently not used.
-        pad_mode (str): Specifies padding mode. The optional values are
-            ``"same"`` , ``"valid"`` , ``"pad"`` . Default: ``"valid"`` .
+        mode (int, optional): Modes for different convolutions. Default is ``1`` . It is currently not used.
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The depth, height and width of the output will be equal to
-              the input `x` divided by stride. The padding will be evenly calculated in head and tail, top and bottom,
-              left and right directions possiblily.
-              Otherwise, the last extra padding will be calculated from the tail, bottom and the right side.
+            - ``"same"``: Pad the input around its depth/height/width dimension so that the shape of input and output
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally.  If the amount is even,
+              it isuniformly distributed around the input, if it is odd, the excess amount goes
+              to the front/right/bottom side.
               If this mode is set, `pad` must be 0.
+            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+              possible depth, height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad` must be 0.
+            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
+              in the depth, height and width dimension is determined by the `pad` parameter.
+              If this mode is set, `pad` must be greater than or equal to 0.
 
-            - ``"valid"``: Adopts the way of discarding. The possible largest depth, height and width of output
-              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
-              and `output_padding` must be 0.
-
-            - ``"pad"``: Implicit paddings on both sides of the input in depth, height and width. The number of `pad`
-              will be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
-
-        pad (Union(int, tuple[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the paddings
-             of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six integers,
-             the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2], pad[3], pad[4]
-             and pad[5] correspondingly.
-        stride (Union(int, tuple[int])): The distance of kernel moving, an int number that represents
+        pad (Union(int, tuple[int]), optional): The pad value to be filled. Default: ``0`` . If `pad` is an integer,
+            the paddings of head, tail, top, bottom, left and right are the same, equal to pad.
+            If `pad` is a tuple of six integers, the padding of head, tail, top, bottom, left and right equal
+            to pad[0], pad[1], pad[2], pad[3], pad[4] and pad[5] correspondingly.
+        stride (Union(int, tuple[int]), optional): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both strides, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: ``1`` .
-        dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: ``1`` .
-        group (int): Splits input into groups. Default: ``1`` . Only 1 is currently supported.
-        output_padding (Union(int, tuple[int])): Add extra size to each dimension of the output. Default: ``0`` .
-        data_format (str): The optional value for data format. Currently only ``'NCDHW'`` is supported.
+        dilation (Union(int, tuple[int]), optional): Specifies the space to use between kernel elements.
+            Default: ``1`` .
+        group (int, optional): The number of groups into which the filter is divided. `in_channels`
+            and `out_channels` must be divisible by `group`. Default: ``1`` .
+        output_padding (Union(int, tuple[int]), optional): Add extra size to each dimension of the output.
+            Default: ``0`` .
+        data_format (str, optional): The optional value for data format. Currently only ``'NCDHW'`` is supported.
             Default: ``'NCDHW'``.
 
     Inputs:
@@ -8707,6 +8787,8 @@ class Conv3DTranspose(Primitive):
         self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
         self.add_prim_attr('out_channel', self.out_channel)
         self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
+        if isinstance(kernel_size, int):
+            self.kernel_size = (kernel_size,) * 3
         self.add_prim_attr('kernel_size', self.kernel_size)
         self.stride = _check_3d_int_or_tuple('stride', stride, self.name, allow_five=False,
                                              ret_five=True)
@@ -8736,8 +8818,16 @@ class Conv3DTranspose(Primitive):
         self.add_prim_attr('pad_list', self.pad_list)
         self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
         self.add_prim_attr('mode', self.mode)
-        self.group = validator.check_equal_int(group, 1, 'group', self.name)
+        validator.check_value_type("group", group, (int,), self.name)
+        validator.check_int_range(group, 1, out_channel, validator.INC_BOTH, "group", self.name)
+        if self.out_channel % group != 0:
+            raise ValueError("The argument 'group' should be divisible by 'out_channel'")
+        device_target = context.get_context("device_target")
+        if device_target == "Ascend" and group != 1:
+            raise ValueError("On Ascend platform, group = 1 must be satisfied.")
+        self.group = group
         self.add_prim_attr('groups', self.group)
+
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)
 
@@ -8796,14 +8886,17 @@ class Dilation2D(Primitive):
                                       each sampling location. Its value must be greater or equal to 1 and bounded by
                                       the height and width of the input `x`.
 
-        pad_mode (str, optional): Specifies padding mode. The optional values are
-            ``"same"`` , ``"valid"`` . Default: ``"same"`` . Both upper and lower case are supported.
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Adopts the way of completion. The height and width of the output will be the same as
-              the input `x`.
+            - ``"same"``: Pad the input around its edges so that the shape of input and output
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
+            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded.
 
-            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output will be
-              returned without padding. Extra pixels will be discarded.
         data_format (str, optional): The value for data format, only ``'NCHW'`` is supported at present.
             Default: ``"NCHW"`` .
 
@@ -8937,7 +9030,7 @@ class HShrink(Primitive):
         lambd (float, optional): The threshold :math:`\lambda` defined by the Hard Shrink formula. Default: ``0.5`` .
 
     Inputs:
-        - **input_x** (Tensor) - The input of HardShrink.
+        - **input_x** (Tensor) - The input of Hard Shrink with data type of float16 or float32.
 
     Outputs:
         Tensor, the same shape and data type as the input.
@@ -9001,10 +9094,10 @@ class ApplyAdagradDA(Primitive):
         - **var** (Parameter) - Variable to be updated. The data type must be float16 or float32.
           The shape is :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
         - **gradient_accumulator** (Parameter) - The dict of mutable tensor :math:`grad\_accum`. Must have the same
-          shape and dtype as `var`.
+          shape as `var`.
         - **gradient_squared_accumulator** (Parameter) - The dict of mutable tensor :math:`grad\_squared\_accum`.
-          Must have the same shape and dtype as `var`.
-        - **grad** (Tensor) - A tensor for gradient. Must have the same shape and dtype as `var`.
+          Must have the same shape as `var`.
+        - **grad** (Tensor) - A tensor for gradient. Must have the same shape as `var`.
         - **lr** ([Number, Tensor]) - Scaling factor. Must be a scalar. With float32 or float16 data type.
         - **l1** ([Number, Tensor]) -  L1 regularization. Must be a scalar. With float32 or float16 data type.
         - **l2** ([Number, Tensor]) -  L2 regularization. Must be a scalar. With float32 or float16 data type.
@@ -9420,8 +9513,8 @@ class MultilabelMarginLoss(Primitive):
             ``'sum'`` . Default: ``'mean'`` .
 
             - ``'none'``: no reduction will be applied.
-            - ``'mean'``: the sum of the output will be divided by the number of elements in the output.
-            - ``'sum'``: the output will be summed.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Inputs:
         - **x** (Tensor) - Predict data. Tensor of shape :math:`(C)` or :math:`(N, C)`, where :math:`N`
@@ -9470,6 +9563,19 @@ class ApplyAdamWithAmsgrad(Primitive):
             \hat v_t:=max(\hat v_{t-1}, v_t) \\
             var:=var-lr_t*m_t/(\sqrt{\hat v_t}+\epsilon) \\
         \end{array}
+
+    Inputs of `var`, `m`, `v`, `vhat` and `grad` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, the lower priority data type will be converted to
+    the relatively highest priority data type.
+
+    Inputs of `beta1_power`, `beta1`, `beta2` and `epsilon` comply with the implicit type conversion rules
+    to make the data types consistent.
+    If they have different data types, the lower priority data type will be converted to
+    the relatively highest priority data type.
+
+    However, note that there is no implicit type conversion rule between `var` and `beta1_power`;
+    the two sets of rules are independent of each other.
 
     Args:
         beta1 (float): A Tensor. Must have the same type as beta1_power. Momentum factor. Must be a scalar.
@@ -9569,16 +9675,9 @@ class ApplyAdamWithAmsgradV2(Primitive):
             var:=var-lr_t*m_t/(\sqrt{\hat v_t}+\epsilon) \\
         \end{array}
 
-    The inputs `var`, `m`, `v`, `vhat`, and `grad` are consistent with implicit type conversion rules,
+    All of the inputs are consistent with implicit type conversion rules,
     which ensure that the data types are the same. If they have different data types, the lower precision data type
     will be converted to the data type with relatively higher precision.
-
-    The inputs `beta1_power`, `beta1`, `beta2`, and `epsilon` are consistent with implicit type conversion rules,
-    which ensure that the data types are the same. If they have different data types, the lower precision data type
-    will be converted to the data type with relatively higher precision.
-
-    There is no implicit type conversion rule between `var` and `beta1_power`. The type conversion rules
-    for `var` and `beta1_power` are independent of each other.
 
     Args:
         use_locking (bool): If ``True`` , updating of the `var`, `m`, and `v` tensors will
@@ -9586,25 +9685,25 @@ class ApplyAdamWithAmsgradV2(Primitive):
             Default: ``False`` .
 
     Inputs:
-        - **var** (Parameter) - Variable to be updated. The data type can be float16 or float32.
+        - **var** (Parameter) - Variable to be updated. The data type can be float16, float32 or float64.
         - **m** (Parameter) - The 1st moment vector in the updating formula,
-          the shape and data type value should be the same as `var`.
+          the shape should be the same as `var`.
         - **v** (Parameter) - The 2nd moment vector in the updating formula,
-          the shape and data type value should be the same as `var`.
+          the shape should be the same as `var`.
         - **vhat** (Parameter) - :math:`\hat v_t` in the updating formula,
           the shape and data type value should be the same as `var`.
         - **beta1_power** (Union[float, Tensor]) - :math:`beta_1^t(\beta_1^{t})` in the updating formula,
-          with float16 or float32 data type.
+          with float16, float32 or float64 data type.
         - **beta2_power** (Union[float, Tensor]) - :math:`beta_2^t(\beta_2^{t})` in the updating formula,
-          with float16 or float32 data type.
-        - **lr** (Union[float, Tensor]) - Learning rate, with float16 or float32 data type.
+          with float16, float32 or float64 data type.
+        - **lr** (Union[float, Tensor]) - Learning rate, with float16, float32 or float64 data type.
         - **beta1** (Union[float, Tensor]) - Exponential decay rate of the first moment.
-          The data type can be float16 or float32.
+          The data type can be float16, float32 or float64.
         - **beta2** (Union[float, Tensor]) - Exponential decay rate of the second moment.
-          The data type can be float16 or float32.
+          The data type can be float16, float32 or float64.
         - **epsilon** (Union[float, Tensor]) - A value added to the denominator to ensure numerical stability.
-          The data type can be float16 or float32.
-        - **grad** (Tensor) - The gradient, has the same shape and data type as `var`.
+          The data type can be float16, float32 or float64.
+        - **grad** (Tensor) - The gradient, has the same shape as `var`.
 
     Outputs:
         Tuple of 4 Tensors, the updated parameters.
@@ -9617,43 +9716,43 @@ class ApplyAdamWithAmsgradV2(Primitive):
     Raises:
         TypeError: If `var`, `m`, `v`, `vhat` is not a Parameter.
         TypeError: If dtype of `var`, `m`, `v`, `vhat`, `beta1_power`, `beta2_power`,
-            `lr`, `beta1` , `beta2` , `epsilon` or `grad` is not float32 or float16.
+            `lr`, `beta1` , `beta2` , `epsilon` or `grad` is not float64, float32 or float16.
         RuntimeError: If the data type of `var`, `m`, `v` , `vhat` and `grad` conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-    >>> import mindspore.ops as ops
-    >>> import mindspore.nn as nn
-    >>> from mindspore import Tensor, Parameter
-    >>> import numpy as np
-    >>> class ApplyAdamWithAmsgradNet(nn.Cell):
-    ...     def __init__(self, use_locking=False):
-    ...         super(ApplyAdamWithAmsgradNet, self).__init__()
-    ...         self.apply_adam_with_amsgrad = ops.ApplyAdamWithAmsgradV2(use_locking)
-    ...         self.var = Parameter(Tensor(np.array([[0.2, 0.2], [0.2, 0.2]]).astype(np.float32)), name="var")
-    ...         self.m = Parameter(Tensor(np.array([[0.1, 0.2], [0.4, 0.3]]).astype(np.float32)), name="m")
-    ...         self.v = Parameter(Tensor(np.array([[0.2, 0.1], [0.3, 0.4]]).astype(np.float32)), name="v")
-    ...         self.vhat = Parameter(Tensor(np.array([[0.1, 0.2], [0.6, 0.2]]).astype(np.float32)), name="vhat")
-    ...         self.beta1 = 0.8
-    ...         self.beta2 = 0.999
-    ...         self.epsilon = 1e-8
-    ...         self.beta1_power = 0.9
-    ...         self.beta2_power = 0.999
-    ...         self.lr = 0.01
-    ...
-    ...     def construct(self, grad):
-    ...         out = self.apply_adam_with_amsgrad(self.var, self.m, self.v, self.vhat,
-    ...                                            self.beta1_power, self.beta2_power, self.lr, self.beta1, self.beta2,
-    ...                                            self.epsilon, grad)
-    ...         return out
-    >>> net = ApplyAdamWithAmsgradNet()
-    >>> grad = Tensor(np.array([[0.4, 0.2], [0.2, 0.3]]).astype(np.float32))
-    >>> output = net(grad)
-    >>> print(net.var.asnumpy())
-    [[0.19908068 0.1985858 ]
-    [0.19844867 0.19849943]]
+        >>> import mindspore.ops as ops
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor, Parameter
+        >>> import numpy as np
+        >>> class ApplyAdamWithAmsgradNet(nn.Cell):
+        ...     def __init__(self, use_locking=False):
+        ...         super(ApplyAdamWithAmsgradNet, self).__init__()
+        ...         self.apply_adam_with_amsgrad = ops.ApplyAdamWithAmsgradV2(use_locking)
+        ...         self.var = Parameter(Tensor(np.array([[0.2, 0.2], [0.2, 0.2]]).astype(np.float32)), name="var")
+        ...         self.m = Parameter(Tensor(np.array([[0.1, 0.2], [0.4, 0.3]]).astype(np.float32)), name="m")
+        ...         self.v = Parameter(Tensor(np.array([[0.2, 0.1], [0.3, 0.4]]).astype(np.float32)), name="v")
+        ...         self.vhat = Parameter(Tensor(np.array([[0.1, 0.2], [0.6, 0.2]]).astype(np.float32)), name="vhat")
+        ...         self.beta1 = 0.8
+        ...         self.beta2 = 0.999
+        ...         self.epsilon = 1e-8
+        ...         self.beta1_power = 0.9
+        ...         self.beta2_power = 0.999
+        ...         self.lr = 0.01
+        ...
+        ...     def construct(self, grad):
+        ...         out = self.apply_adam_with_amsgrad(self.var, self.m, self.v, self.vhat,
+        ...                                            self.beta1_power, self.beta2_power, self.lr,
+        ...                                            self.beta1, self.beta2, self.epsilon, grad)
+        ...         return out
+        >>> net = ApplyAdamWithAmsgradNet()
+        >>> grad = Tensor(np.array([[0.4, 0.2], [0.2, 0.3]]).astype(np.float32))
+        >>> output = net(grad)
+        >>> print(net.var.asnumpy())
+        [[0.19886853 0.1985858 ]
+        [0.19853032 0.19849943]]
     """
 
     __mindspore_signature__ = (
@@ -9661,12 +9760,12 @@ class ApplyAdamWithAmsgradV2(Primitive):
         sig.make_sig('m', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
         sig.make_sig('v', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
         sig.make_sig('vhat', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('beta1_power', dtype=sig.sig_dtype.T1),
-        sig.make_sig('beta2_power', dtype=sig.sig_dtype.T2),
-        sig.make_sig('lr', dtype=sig.sig_dtype.T3),
-        sig.make_sig('beta1', dtype=sig.sig_dtype.T1),
-        sig.make_sig('beta2', dtype=sig.sig_dtype.T1),
-        sig.make_sig('epsilon', dtype=sig.sig_dtype.T1),
+        sig.make_sig('beta1_power', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta2_power', dtype=sig.sig_dtype.T),
+        sig.make_sig('lr', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta1', dtype=sig.sig_dtype.T),
+        sig.make_sig('beta2', dtype=sig.sig_dtype.T),
+        sig.make_sig('epsilon', dtype=sig.sig_dtype.T),
         sig.make_sig('grad', dtype=sig.sig_dtype.T)
     )
 
@@ -9690,8 +9789,22 @@ class GridSampler3D(Primitive):
     Args:
         interpolation_mode (str, optional): An optional string specifying the interpolation method.
             The optional values are ``"bilinear"`` or ``"nearest"`` . Default: ``"bilinear"`` .
+
+            - ``"nearest"``: Nearest neighbor interpolation. Each output pixel is assigned the value of the
+              nearest input pixel. This method is simple and fast but can result in blocky or pixelated outputs.
+            - ``"bilinear"``: Bilinear interpolation. Each output pixel is a weighted average of the four nearest input
+              pixels, computed using bilinear interpolation. This method produces smoother results compared
+              to nearest neighbor interpolation.
+
         padding_mode (str, optional): An optional string specifying the pad method.
             The optional values are ``"zeros"`` , ``"border"`` or ``"reflection"`` . Default: ``"zeros"`` .
+            When the sampling grid is outside input's bounds, effects of various padding modes are as follows:
+
+            - ``"zeros"``: Pads the input tensor with zeros.
+            - ``"border"``: Pads the input tensor with the values of the pixels on the border of the tensor.
+            - ``"reflection"``: Pads the input tensor by reflecting the values of the pixels at the
+              boundary of the tensor.
+
         align_corners (bool, optional): An optional bool specifying alignment method. If set to ``True`` ,
             the extrema (-1 and 1) are considered as referring to
             the center points of the input’s corner pixels. If set to ``False`` , they are instead considered as
@@ -9699,8 +9812,8 @@ class GridSampler3D(Primitive):
             Default: ``False`` .
 
     Inputs:
-        - **input_x** (Tensor) - A 5-D tensor with dtype of float32 or float64 and shape of :math:`(N, C, D_{in},
-          H_{in}, W_{in})`.
+        - **input_x** (Tensor) - A 5-D tensor with dtype of float16, float32 or float64
+          and shape of :math:`(N, C, D_{in}, H_{in}, W_{in})`.
         - **grid** (Tensor) - A 5-D tensor whose dtype is the same as `input_x` and whose shape is :math:`(N, D_{out},
           H_{out}, W_{out}, 3)`.
 
@@ -9893,8 +10006,8 @@ class FractionalMaxPool3DWithFixedKsize(Primitive):
         >>> net = ops.FractionalMaxPool3DWithFixedKsize(ksize = ksize, output_shape = output_shape)
         >>> output, argmax = net(x, random_samples)
         >>> print(output)
-        >>> print(argmax)
         [[[[[13. 16.]]]]]
+        >>> print(argmax)
         [[[[[12 15]]]]]
     """
 
@@ -10174,8 +10287,12 @@ class TripletMarginLoss(Primitive):
         p (int, optional): The norm degree for pairwise distance. Default: ``2`` .
         eps (float, optional): Default: ``1e-6`` .
         swap (bool, optional): The distance swap. Default: ``False`` .
-        reduction (str, optional): Apply specific reduction method to the
-            output: ``"none"`` , ``"mean"`` , ``"sum"`` . Default: ``"mean"`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Inputs:
         - **x** (Tensor) - A sample randomly selected from the training set. Data type must be BasicType.
@@ -10293,10 +10410,19 @@ class GridSampler2D(Primitive):
     .. warning::
         This is an experimental API that is subject to change or deletion.
 
+    Refer to :func:`mindspore.ops.grid_sample` for more details.
+
     Args:
         interpolation_mode (str, optional): An optional string specifying the interpolation method.
             The optional values are
             ``"bilinear"`` or ``"nearest"`` . Default: ``"bilinear"`` .
+
+            - ``"nearest"``: Nearest neighbor interpolation. Each output pixel is assigned the value of the
+              nearest input pixel. This method is simple and fast but can result in blocky or pixelated outputs.
+            - ``"bilinear"``: Bilinear interpolation. Each output pixel is a weighted average of the four nearest input
+              pixels, computed using bilinear interpolation. This method produces smoother results compared
+              to nearest neighbor interpolation.
+
         padding_mode (str, optional): An optional string specifying the pad method.
             The optional values are ``"zeros"`` , ``"border"`` or ``"reflection"`` . Default: ``"zeros"`` .
             When the sampling grid is outside input's bounds, effects of various padding modes are as follows:
@@ -10311,7 +10437,7 @@ class GridSampler2D(Primitive):
             and output tensors are aligned. When set to ``False`` , it is not aligned. Default: ``False`` .
 
     Inputs:
-        - **input_x** (Tensor) - A 4-D tensor with dtype of float16 or float32 and shape of
+        - **input_x** (Tensor) - A 4-D tensor with dtype of float16, float32 or float64 and shape of
           :math:`(N, C, H_{in}, W_{in})`.
         - **grid** (Tensor) - A 4-D tensor whose dtype is the same as `input_x` and whose shape is
           :math:`(N, H_{out}, W_{out}, 2)`.
@@ -10320,17 +10446,6 @@ class GridSampler2D(Primitive):
 
     Outputs:
        A 4-D Tensor whose dtype is the same as `input_x` and whose shape is :math:`(N, C, H_{out}, W_{out})`.
-
-    Raises:
-        TypeError: If `input_x` or `grid` is not a Tensor.
-        TypeError: If the dtypes of `input_x` and `grid` are inconsistent.
-        TypeError: If the dtype of `input_x` or `grid` is not a valid type.
-        TypeError: If `align_corners` is not a boolean value.
-        ValueError: If the rank of `input_x` or `grid` is not equal to 4.
-        ValueError: If the first dimension of `input_x` is not equal to that of `grid`.
-        ValueError: If the forth dimension of `grid` is not equal to 2.
-        ValueError: If `interpolation_mode` is not "bilinear", "nearest" or a string value.
-        ValueError: If `padding_mode` is not "zeros", "border", "reflection" or a string value.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -10414,7 +10529,7 @@ class UpsampleNearest3D(Primitive):
     This operator scale up the volumetric input with specified `output_size` or `scales` factors, using nearest
     neighbor algorithm.
 
-    One of `output_size` or `scales` must be given, and can not be specified both.
+    One of `output_size` or `scales` must be given, and can not specified both at the same time.
 
     Inputs:
         - **x** (Tensor) - 5D tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
@@ -11017,6 +11132,9 @@ class MaxPoolWithArgmaxV2(Primitive):
         \text{output}(N_i, C_j, h, w) = \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
         \text{input}(N_i, C_j, s_0 \times h + m, s_1 \times w + n)
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         kernel_size (Union[int, tuple[int]]): The size of kernel used to take the maximum value and argmax
             value, is an int number that represents height and width of the kernel, or a tuple of
@@ -11118,18 +11236,23 @@ class Dense(Primitive):
     Applies dense connected operator for the input. The implement of the operation is as:
 
     .. math::
-        \text{output} = \text{x} * \text{w} + \text{b},
+        output = x * w + b,
 
-    where :math:`x` is the input tensor, :math:`\text{w}` is a weight matrix with the same data type as the :math:`x` ,
-    and :math:`\text{b}` is a bias vector with the same data type as the :math:`x` (only if has_bias is True).
+    where :math:`x` is the input tensor, :math:`w` is a weight matrix with the same data type as the :math:`x` ,
+    and :math:`b` is a bias vector with the same data type as the :math:`x` (only if `has_bias` is ``True``).
 
     Args:
-        has_bias (bool): Specifies whether the layer uses a bias vector :math:`\text{b}`. Default: True.
+        has_bias (bool, optional): Specifies whether the layer uses a bias vector :math:`b`. Default: ``True``.
 
     Inputs:
         - **x** (Union[Tensor, Parameter]) - The input tensor with data type of float16, float32 or float64.
+          The shape must meet the following requirement: :math:`len(x.shape)>1` .
         - **w** (Union[Tensor, Parameter]) - The weight tensor with data type of float16, float32 or float64.
+          The shape must meet the following requirements: :math:`len(w.shape)=2` . :math:`w.shape[0]=x.shape[-2]` ,
+          :math:`w.shape[1]=x.shape[-1]` .
         - **b** (Union[Tensor, Parameter]) - The bias tensor with data type of float16, float32 or float64.
+          If `has_bias` is ``True``, the shape must meet the following requirements: :math:`len(b.shape)=1` ,
+          :math:`b.shape[0]=x.shape[-2]` .
 
     Outputs:
         Tensor of shape :math:`(*x.shape[:-1], w.shape[0])`.
@@ -11138,14 +11261,15 @@ class Dense(Primitive):
         TypeError: If `has_bias` is not a bool.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore.ops.operations import nn_ops
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops, Parameter
         >>> x = Tensor(np.random.random((4, 5, 6, 7)).astype(np.float32))
         >>> weight = Parameter(np.random.random((6, 7)).astype(np.float32))
         >>> bias = Parameter(np.random.random((6,)).astype(np.float32))
-        >>> dense = nn_ops.Dense()
+        >>> dense = ops.Dense()
         >>> output = dense(x, weight, bias)
         >>> print(output.shape)
         (4, 5, 6, 6)
@@ -11158,3 +11282,56 @@ class Dense(Primitive):
         self.has_bias = has_bias
         self.has_bias = validator.check_bool(has_bias, "has_bias", "Dense")
         self.add_prim_attr("has_bias", self.has_bias)
+
+
+class WKV(Primitive):
+    r"""
+    The WKV computation is similar to AFT(Zhai et al., 2021), but W is now a channel-wise vector multiplied
+    by relative position rather than a pairwise matrix in AFT. We also introduce a vector U for separately
+    attending to the current token in order to compensate for potential degeneration of W.
+
+    Inputs:
+        - **w** (Tensor) - The time_first tensor with data type of float32.
+          Input tensor of shape :math:`(hidden_size,)`.
+        - **u** (Tensor]) - The time_decay tensor with data type of float32.
+          Input tensor of shape :math:`(hidden_size,)`.
+        - **k** (Tensor) - The key tensor with data type of float32.
+          Input tensor of shape :math:`(batch_size, seq_length, hidden_size)`.
+        - **v** (Tensor) - The value tensor with data type of float32.
+          Input tensor of shape :math:`(batch_size, seq_length, hidden_size)`.
+        - **sp** (Tensor) - The states_p tensor with data type of float32.
+          Input tensor of shape :math:`(batch_size, seq_length, hidden_size)`.
+        - **sq** (Tensor) - The states_q tensor with data type of float32.
+          Input tensor of shape :math:`(batch_size, hidden_size)`.
+        - **sm** (Tensor) - The states_m tensor with data type of float32.
+          Input tensor of shape :math:`(batch_size, hidden_size)`.
+
+    Outputs:
+        Tensor of shape :math:`(batch_size, seq_length, hidden_size)`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> from mindspore.ops.operations import nn_ops
+        >>> b = 32
+        >>> t = 2
+        >>> c = 128
+        >>> w = Tensor(np.random.randn(c).astype(np.float32))
+        >>> u = Tensor(np.random.randn(c).astype(np.float32))
+        >>> k = Tensor(np.random.randn(b, t, c).astype(np.float32))
+        >>> v = Tensor(np.random.randn(b, t, c).astype(np.float32))
+        >>> sp = Tensor(np.random.randn(b, c).astype(np.float32))
+        >>> sq = Tensor(np.random.randn(b, c).astype(np.float32))
+        >>> sm = Tensor(np.random.randn(b, c).astype(np.float32))
+        >>> dense = nn_ops.WKV()
+        >>> output = dense(w, u, k, v, sp, sq, sm)
+        >>> print(output[0].shape)
+        (32, 2, 128)
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize WKV."""
+        self.init_prim_io_names(inputs=["time_first", "time_decay", "key", "value", "sp", "sq", "sm"],
+                                outputs=["output", "out_sp", "out_sq", "out_sm"])

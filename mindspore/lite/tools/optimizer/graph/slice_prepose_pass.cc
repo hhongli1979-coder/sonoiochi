@@ -20,6 +20,9 @@
 #include <memory>
 #include <set>
 #include <algorithm>
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/lite_ops.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "ops/fusion/full_connection.h"
 #include "ops/reshape.h"
 #include "ops/fusion/slice_fusion.h"
@@ -112,7 +115,7 @@ bool IsScalarNode(const AnfNodePtr &nodePtr) {
     auto tensor = utils::cast<tensor::TensorPtr>(utils::cast<ParameterPtr>(nodePtr)->default_param());
     MS_ASSERT(tensor != nullptr);
     auto shape = tensor->shape();
-    if (lite::JudgeDynamicShape(shape)) {
+    if (shape.empty() || (shape.size() == 1 && shape[0] == 1)) {
       return true;
     }
   }

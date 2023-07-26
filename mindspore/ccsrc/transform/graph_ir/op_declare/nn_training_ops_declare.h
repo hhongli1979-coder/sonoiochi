@@ -17,9 +17,9 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NN_TRAINING_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NN_TRAINING_OPS_DECLARE_H_
 
-#include "utils/hash_map.h"
+#include "inc/ops/nn_training_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
-#include "ops/nn_training_ops.h"
+#include "utils/hash_map.h"
 
 DECLARE_OP_ADAPTER(ApplyAdam)
 DECLARE_OP_USE_OUTPUT(ApplyAdam)
@@ -100,6 +100,9 @@ DECLARE_OP_USE_OUTPUT(ApplyCenteredRMSProp)
 DECLARE_OP_ADAPTER(SparseApplyRMSProp)
 DECLARE_OP_USE_OUTPUT(SparseApplyRMSProp)
 
+DECLARE_OP_ADAPTER(SparseApplyRMSPropD)
+DECLARE_OP_USE_OUTPUT(SparseApplyRMSPropD)
+
 DECLARE_OP_ADAPTER(ApplyAdaMax)
 DECLARE_OP_USE_OUTPUT(ApplyAdaMax)
 
@@ -117,6 +120,9 @@ DECLARE_OP_USE_OUTPUT(ApplyKerasMomentum)
 
 DECLARE_OP_ADAPTER(ApplyAdamWithAmsgrad)
 DECLARE_OP_USE_OUTPUT(ApplyAdamWithAmsgrad)
+
+DECLARE_OP_ADAPTER(ApplyAdamWithAmsgradV2)
+DECLARE_OP_USE_OUTPUT(ApplyAdamWithAmsgradV2)
 
 DECLARE_OP_ADAPTER(ApplyAdamWithAmsgradD)
 DECLARE_OP_USE_OUTPUT(ApplyAdamWithAmsgradD)

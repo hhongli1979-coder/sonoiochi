@@ -18,7 +18,6 @@
 
 #include <set>
 
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
@@ -30,13 +29,14 @@
 #include "ir/primitive.h"
 #include "ir/tensor.h"
 #include "mindapi/base/shape_vector.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/conv_pool_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -72,7 +72,7 @@ abstract::ShapePtr AdaptiveAvgPool3DGradInferShape(const PrimitivePtr &primitive
     MS_EXCEPTION_IF_NULL(value_ptr);
     auto value = CheckAndConvertUtils::CheckTensorIntValue("origin input shape", value_ptr, prim_name);
     for (int64_t i = 0; i < orig_input_shape_shape[0]; ++i) {
-      output_shape[i] = value[i] > 0 ? value[i] : static_cast<size_t>(1);
+      output_shape[i] = value[i] > 0 ? value[i] : static_cast<int64_t>(1);
     }
     return std::make_shared<abstract::Shape>(output_shape);
   } else {

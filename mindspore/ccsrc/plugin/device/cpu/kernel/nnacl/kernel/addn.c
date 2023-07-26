@@ -16,7 +16,8 @@
 
 #include "nnacl/kernel/addn.h"
 #include "nnacl/fp32/add_fp32.h"
-#include "nnacl/kernel/base_kernel.h"
+#include "nnacl/tensor_c_utils.h"
+#include "nnacl/kernel/default_kernel_base.h"
 #ifdef ENABLE_FP16
 #include "nnacl/fp16/arithmetic_fp16.h"
 #endif
@@ -80,7 +81,7 @@ int AddNComputeNoParallel(AddNStruct *addn) {
   return NNACL_OK;
 }
 
-int addn_resize(struct KernelBase *self) {
+int AddnResize(struct KernelBase *self) {
   AddNStruct *addn = (AddNStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(addn);
 
@@ -89,7 +90,7 @@ int addn_resize(struct KernelBase *self) {
   return NNACL_OK;
 }
 
-int addn_compute(struct KernelBase *self) {
+int AddnCompute(struct KernelBase *self) {
   AddNStruct *addn = (AddNStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(addn);
 
@@ -111,7 +112,7 @@ int addn_compute(struct KernelBase *self) {
     }
   }
 
-  int ret = self->env_->parallel_launch(self->env_->thread_pool_, AddNLaunch, self, self->thread_nr_);
+  int ret = self->env_->ParallelLaunch(self->env_->thread_pool_, AddNLaunch, self, self->thread_nr_);
   if (ret != NNACL_OK) {
     return ret;
   }
@@ -120,7 +121,7 @@ int addn_compute(struct KernelBase *self) {
     addn->in1_addr_ = self->in_[i]->data_;
     NNACL_CHECK_NULL_RETURN_ERR(addn->in1_addr_);
     addn->in2_addr_ = addn->out_addr_;
-    ret = self->env_->parallel_launch(self->env_->thread_pool_, AddNLaunch, self, self->thread_nr_);
+    ret = self->env_->ParallelLaunch(self->env_->thread_pool_, AddNLaunch, self, self->thread_nr_);
     if (ret != NNACL_OK) {
       return ret;
     }
@@ -132,10 +133,10 @@ KernelBase *CreateAddN(OpParameter *param, int data_type) {
   AddNStruct *addn = (AddNStruct *)malloc(sizeof(AddNStruct));
   NNACL_MALLOC_CHECK_NULL_RETURN_NULL(addn);
   addn->data_type_ = data_type;
-  addn->base_.prepare = base_kernel_prepare_two_input;
-  addn->base_.resize = addn_resize;
-  addn->base_.release = base_kernel_release;
-  addn->base_.compute = addn_compute;
+  addn->base_.Prepare = DefaultPrepare1In1Out;
+  addn->base_.Resize = AddnResize;
+  addn->base_.Release = DefaultRelease;
+  addn->base_.Compute = AddnCompute;
   return (KernelBase *)addn;
 }
 

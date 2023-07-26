@@ -14,18 +14,26 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/buffer_fusion/conv2dbackprop_eltwise_eltwise_fusion_pass.h"
-#include <unordered_set>
 #include <string>
-#include "kernel/kernel_fusion.h"
+#include <unordered_set>
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "mindspore/core/ops/core_ops.h"
-#include "utils/ms_context.h"
-#include "plugin/device/ascend/optimizer/fusion_id_allocator.h"
+#include "kernel/kernel_fusion.h"
+#include "ops/array_op_name.h"
+#include "ops/conv_pool_ops.h"
+#include "ops/framework_ops.h"
+#include "ops/math_op_name.h"
+#include "ops/nn_optimizer_op_name.h"
 #include "plugin/device/ascend/hal/common/platform_info_util.h"
+#include "plugin/device/ascend/optimizer/fusion_id_allocator.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
+namespace {
+constexpr auto kPatternBroadcast = "Broadcast";
+}
+
 void Conv2DBackpropEltwiseEltwiseFusionPass::MatchConv2DBackpropInputEltwiseEltwise(
   const CNodePtr &cnode, const session::KernelGraph &kernel_graph, FusedNodeRecord *candidate_fusion) {
   MS_EXCEPTION_IF_NULL(cnode);
@@ -34,7 +42,7 @@ void Conv2DBackpropEltwiseEltwiseFusionPass::MatchConv2DBackpropInputEltwiseEltw
   auto eltwise_input = cnode->input(kIndex1);
   MS_EXCEPTION_IF_NULL(eltwise_input);
   const std::unordered_set<std::string> support_node_names{kAddNOpName, kAddOpName};
-  if (CheckDoubleInEltWiseNode(kernel_graph, eltwise_input, {kernel::kPatternElemWise, kernel::kPatternBroadcast}) &&
+  if (CheckDoubleInEltWiseNode(kernel_graph, eltwise_input, {kPatternElemWise, kPatternBroadcast}) &&
       support_node_names.find(common::AnfAlgo::GetCNodeName(eltwise_input)) != support_node_names.cend()) {
     (void)record.insert(eltwise_input);
   } else {
@@ -76,9 +84,8 @@ void Conv2DBackpropEltwiseEltwiseFusionPass::MatchSingleFusionPattern(const sess
     }
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    if (AnfAlgo::GetKernelType(cnode) == KernelType::TBE_KERNEL &&
-        AnfAlgo::GetFusionType(cnode) == kernel::kPatternElemWise &&
-        common::AnfAlgo::GetCNodeName(cnode) == kReluGradV2OpName) {
+    if (AnfAlgo::GetKernelType(cnode) == KernelType::TBE_KERNEL && AnfAlgo::GetFusionType(cnode) == kPatternElemWise &&
+        common::AnfAlgo::GetCNodeName(cnode) == kReLUGradV2OpName) {
       MatchConv2DBackpropInputEltwiseEltwise(cnode, kernel_graph, candidate_fusion);
     }
   }

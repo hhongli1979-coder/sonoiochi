@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-#include "mindspore/core/ops/sparse_apply_momentum.h"
 #include "plugin/device/gpu/kernel/nn/sparse_apply_momentum_gpu_kernel.h"
-#include <iostream>
 #include <algorithm>
+#include <iostream>
+#include "mindspore/core/ops/nn_optimizer_ops.h"
+#include "mindspore/core/ops/sparse_apply_momentum.h"
 
 namespace mindspore {
 namespace kernel {
@@ -121,14 +122,14 @@ int SparseApplyMomentumGpuKernelMod::Resize(const BaseOperatorPtr &base_operator
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', the shape of 'accum' must be the same as the shape of 'var', "
                      "but got the shape of 'accum': "
-                  << Vector2Str(accum_shape) << " and the shape of 'var': " << Vector2Str(var_shape);
+                  << accum_shape << " and the shape of 'var': " << var_shape;
     return KRET_RESIZE_FAILED;
   }
   if (!IsSameShape(var_shape, grad_shape)) {
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', the shape of 'grad' must be the same as the shape of 'var', "
                      "but got the shape of 'grad': "
-                  << Vector2Str(grad_shape) << " and the shape of 'var': " << Vector2Str(var_shape);
+                  << grad_shape << " and the shape of 'var': " << var_shape;
     return KRET_RESIZE_FAILED;
   }
   if (grad_shape[0] != indices_shape[0]) {
@@ -136,7 +137,7 @@ int SparseApplyMomentumGpuKernelMod::Resize(const BaseOperatorPtr &base_operator
       << "For '" << kernel_name_
       << "', the first element of shape of 'indices' must be the same as the first element of shape of 'grad', "
          "but got the shape of 'indices': "
-      << Vector2Str(indices_shape) << " and the shape of 'grad': " << Vector2Str(grad_shape);
+      << indices_shape << " and the shape of 'grad': " << grad_shape;
     return KRET_RESIZE_FAILED;
   }
 
@@ -186,10 +187,10 @@ bool SparseApplyMomentumGpuKernelMod::LaunchKernel(const std::vector<AddressPtr>
     }
   }
 
-  CalSparseApplyMomentum(input_elements_, indices_size_, var, accum, lr, grad, indices, momentum, use_nesterov_,
-                         indices_sort, rows_index, thready_pos, thready_pos_shrink, shrink_num, var_out, device_id_,
-                         reinterpret_cast<cudaStream_t>(cuda_stream_));
-
+  auto status = CalSparseApplyMomentum(input_elements_, indices_size_, var, accum, lr, grad, indices, momentum,
+                                       use_nesterov_, indices_sort, rows_index, thready_pos, thready_pos_shrink,
+                                       shrink_num, var_out, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 

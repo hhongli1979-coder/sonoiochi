@@ -15,19 +15,23 @@
  */
 
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_select.h"
+#include <algorithm>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <utility>
 #include <vector>
-#include <iterator>
-#include <algorithm>
+#include "include/backend/optimizer/helper.h"
+#include "ops/framework_ops.h"
+#include "ops/array_op_name.h"
+#include "ops/math_ops.h"
+#include "ops/nn_ops.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_property_checker.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_selector_creator.h"
-#include "include/backend/optimizer/helper.h"
 
 namespace mindspore::kernel {
 constexpr int64_t kDynamicInvalidNum = -1;
@@ -51,7 +55,9 @@ void TbeMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<Ke
     return;
   }
 
-  if (IsKernelDynamicImpl(kernel_node)) {
+  if (IsKernelDynamicImpl(kernel_node) &&
+      !(IsPrimitiveCNode(kernel_node, prim::kPrimSelect) &&
+        common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, 1) != kNumberTypeInt64)) {
     common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicImpl, MakeValue(true), kernel_node);
     if (tbe_selector.CheckOpSupported()) {
       return;
@@ -242,10 +248,20 @@ void TbeKernelSelect::FilterInvalidKernelInfo() {
 }
 
 bool TbeKernelSelect::FilterUnspportedMatMul(const KernelBuildInfoPtr &kernel_build_info) {
+  if (common::AnfAlgo::GetCNodeName(cnode_ptr_) != prim::kPrimMatMul->name()) {
+    return true;
+  }
+
+  // Drop MatMul with fp16xND due to its pool performance
+  auto output_dtype = kernel_build_info->GetOutputDeviceType(0);
+  auto output_format = kernel_build_info->GetOutputFormat(0);
+  if (output_dtype == TypeId::kNumberTypeFloat16 && output_format == kOpFormat_DEFAULT) {
+    return false;
+  }
+
   // A MatMul op is unsupported if it has a bias and bias is fp32
   // we need to filter it out or it will cause compile error.
-  if (common::AnfAlgo::GetCNodeName(cnode_ptr_) != prim::kPrimMatMul->name() ||
-      !common::AnfAlgo::IsDynamicShape(cnode_ptr_)) {
+  if (!common::AnfAlgo::IsDynamicShape(cnode_ptr_)) {
     return true;
   }
   const auto &input_dtypes = kernel_build_info->GetAllInputDeviceTypes();

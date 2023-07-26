@@ -15,26 +15,26 @@
  */
 
 #include "ops/grad/sparse_add_grad.h"
-#include <set>
-#include <map>
 #include <memory>
-#include <string>
 #include <vector>
-#include "utils/check_convert_utils.h"
-#include "abstract/ops/primitive_infer_map.h"
+#include <set>
+#include <string>
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
 #include "ir/primitive.h"
 #include "mindapi/base/shape_vector.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/sparse_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -131,10 +131,11 @@ class MIND_API SparseAddGradInfer : public abstract::OpInferBase {
     const std::set<TypePtr> indices_valid_types = {kInt64};
     const std::set<TypePtr> values_valid_types = {kInt8,    kInt16,   kInt32,     kInt64,
                                                   kFloat32, kFloat64, kComplex64, kComplex128};
-    CheckAndConvertUtils::CheckTensorTypeValid("backprop_val_grad", bvg->BuildType(), values_valid_types, name);
-    CheckAndConvertUtils::CheckTensorTypeValid("x1_indices", x1_indices->BuildType(), indices_valid_types, name);
-    CheckAndConvertUtils::CheckTensorTypeValid("x2_indices", x2_indices->BuildType(), indices_valid_types, name);
-    CheckAndConvertUtils::CheckTensorTypeValid("sum_indices", sum_indices->BuildType(), indices_valid_types, name);
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("backprop_val_grad", bvg->BuildType(), values_valid_types, name);
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("x1_indices", x1_indices->BuildType(), indices_valid_types, name);
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("x2_indices", x2_indices->BuildType(), indices_valid_types, name);
+    (void)CheckAndConvertUtils::CheckTensorTypeValid("sum_indices", sum_indices->BuildType(), indices_valid_types,
+                                                     name);
 
     auto type = bvg->BuildType();
     return std::make_shared<Tuple>(std::vector<TypePtr>{type, type});

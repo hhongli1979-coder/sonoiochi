@@ -20,17 +20,22 @@
 #include <memory>
 #include <string>
 
+#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "ir/anf.h"
 #include "utils/info.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/manager.h"
-#include "pipeline/jit/resource.h"
+#include "pipeline/jit/ps/resource.h"
 #include "frontend/optimizer/ad/adjoint.h"
 #include "frontend/operator/ops.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
-#include "pipeline/jit/action.h"
-#include "pipeline/jit/parse/resolve.h"
+#include "pipeline/jit/ps/action.h"
+#include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "include/common/debug/anf_ir_dump.h"
 
@@ -379,11 +384,7 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   }
   // Run in pynative mode, when @jit is used.
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    auto pynative_exec = pynative::PyNativeExecutor::GetInstance();
-    auto grad_exec = pynative_exec->grad_executor();
-    if (grad_exec->eliminate_forward()) {
-      PynativeDFunctor::ReplaceEquivdout(k_app, cnode_morph);
-    }
+    pynative::PyNativeExecutor::GetInstance()->grad_executor()->jit()->ProcessCnodeFromAdGrad(k_app, cnode_morph);
   }
 
   for (size_t i = 0; i < param_adjoints.size(); ++i) {
@@ -590,6 +591,15 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
   return nullptr;
 }
 
+bool StopGradientForScalar(const CNodePtr &cnode) {
+  auto grad_for_scalar = MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR);
+  if (grad_for_scalar) {
+    return false;
+  }
+  auto abs = cnode->abstract();
+  return abs != nullptr && abs->isa<abstract::AbstractScalar>();
+}
+
 // Construct representation graph for {CNode, Index} of Primitive.
 AnfNodePtr DFunctor::MapPrimitiveToK(const CNodePtr &primitive_user, size_t index) {
   auto primal = primitive_user->input(index);
@@ -601,15 +611,21 @@ AnfNodePtr DFunctor::MapPrimitiveToK(const CNodePtr &primitive_user, size_t inde
   auto value_node = primal->cast<ValueNodePtr>();
   auto prim = GetValueNode<PrimitivePtr>(value_node);
   if ((prim->Hash() == prim::kPrimStopGradient->Hash() && prim->name() == prim::kPrimStopGradient->name()) ||
-      (prim->Hash() == prim::kPrimUpdateState->Hash() && prim->name() == prim::kPrimUpdateState->name())) {
+      (prim->Hash() == prim::kPrimUpdateState->Hash() && prim->name() == prim::kPrimUpdateState->name()) ||
+      StopGradientForScalar(primitive_user)) {
     MS_LOG(DEBUG) << "Should stop gradient for " << prim->ToString();
     need_cut_ = true;
   }
   auto k_prim = g_k_prims.KPrimitive(primitive_user, value_node, resources_);
   if (k_prim != nullptr) {
     auto prim_recompute_attr = prim->GetAttr(kAttrRecompute);
-    if (prim_recompute_attr != nullptr && prim_recompute_attr->isa<BoolImm>() && !GetValue<bool>(prim_recompute_attr)) {
-      k_prim->set_flag(FUNC_GRAPH_NOT_RECOMPUTE_K_GRAPH, true);
+    if (prim_recompute_attr != nullptr && prim_recompute_attr->isa<BoolImm>()) {
+      auto recomputed = GetValue<bool>(prim_recompute_attr);
+      if (recomputed) {
+        k_prim->set_flag(FUNC_GRAPH_RECOMPUTE_K_GRAPH, true);
+      } else {
+        k_prim->set_flag(FUNC_GRAPH_NOT_RECOMPUTE_K_GRAPH, true);
+      }
     }
     return NewValueNode(k_prim);
   }
@@ -828,7 +844,7 @@ void DFunctor::BroadCastStopFlag() {
       if (cnode != nullptr && !cnode->stop_gradient()) {
         // Cut off the cnode only when it's not referred any more
         if (cnode->IsApply(prim::kPrimStopGradient) || cnode->IsApply(prim::kPrimUpdateState) ||
-            AllReferencesStopped(cnode)) {
+            AllReferencesStopped(cnode) || StopGradientForScalar(cnode)) {
           MS_LOG(DEBUG) << "Set stop gradient flag for " << cnode->ToString() << ".";
           cnode->set_stop_gradient(true);
           // The stop set changed, more cut required

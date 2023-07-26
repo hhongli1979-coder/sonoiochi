@@ -16,10 +16,9 @@
 
 #include "ops/grid_sampler_2d.h"
 
-#include <set>
 #include <map>
+#include <set>
 
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
@@ -33,12 +32,13 @@
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -122,11 +122,11 @@ bool GridSampler2D::get_align_corners() const {
   return GetValue<bool>(value_ptr);
 }
 
-void GridSampler2D::set_interpolation_mode(std::string interpolation_mode) {
+void GridSampler2D::set_interpolation_mode(const std::string &interpolation_mode) {
   (void)this->AddAttr("interpolation_mode", api::MakeValue(interpolation_mode));
 }
 
-void GridSampler2D::set_padding_mode(std::string padding_mode) {
+void GridSampler2D::set_padding_mode(const std::string &padding_mode) {
   (void)this->AddAttr(kPaddingMode, api::MakeValue(padding_mode));
 }
 

@@ -16,8 +16,13 @@
 
 #include "transform/graph_ir/op_declare/elewise_calculation_ops_declare.h"
 #include <memory>
-#include <vector>
 #include <string>
+#include <vector>
+#include "ops/ascend_op_name.h"
+#include "ops/array_ops.h"
+#include "ops/framework_ops.h"
+#include "ops/math_ops.h"
+#include "ops/nn_optimizer_ops.h"
 
 namespace mindspore::transform {
 INPUT_MAP(ClipByValue) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(clip_value_min)}, {3, INPUT_DESC(clip_value_max)}};
@@ -663,6 +668,7 @@ OUTPUT_MAP(ArgMin) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ArgMin, kArgMinOpName, ADPT_DESC(ArgMin))
 REG_ADPT_DESC(ArgMinD, kArgMinDOpName, ADPT_DESC(ArgMin))
 REG_ADPT_DESC(ArgMinV2, kArgminV2OpName, ADPT_DESC(ArgMin))
+REG_ADPT_DESC(Argmin, kArgminOpName, ADPT_DESC(ArgMin))
 
 // Threshold
 INPUT_MAP(Threshold) = {{1, INPUT_DESC(x)}};
@@ -674,13 +680,13 @@ REG_ADPT_DESC(Threshold, kNameThreshold, ADPT_DESC(Threshold))
 INPUT_MAP(Addcdiv) = {{1, INPUT_DESC(input_data)}, {2, INPUT_DESC(x1)}, {3, INPUT_DESC(x2)}, {4, INPUT_DESC(value)}};
 ATTR_MAP(Addcdiv) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Addcdiv) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Addcdiv, prim::kAddcdiv, ADPT_DESC(Addcdiv))
+REG_ADPT_DESC(Addcdiv, prim::kPrimAddcdiv->name(), ADPT_DESC(Addcdiv))
 
 // Addcmul
 INPUT_MAP(Addcmul) = {{1, INPUT_DESC(input_data)}, {2, INPUT_DESC(x1)}, {3, INPUT_DESC(x2)}, {4, INPUT_DESC(value)}};
 ATTR_MAP(Addcmul) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Addcmul) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Addcmul, prim::kAddcmul, ADPT_DESC(Addcmul))
+REG_ADPT_DESC(Addcmul, prim::kPrimAddcmul->name(), ADPT_DESC(Addcmul))
 
 // Lerp
 INPUT_MAP(Lerp) = {{1, INPUT_DESC(start)}, {2, INPUT_DESC(end)}, {3, INPUT_DESC(weight)}};
@@ -702,4 +708,16 @@ ATTR_MAP(CosineSimilarity) = {{"dim", ATTR_DESC(dim, AnyTraits<int64_t>())},
                               {"eps", ATTR_DESC(eps, AnyTraits<float>())}};
 OUTPUT_MAP(CosineSimilarity) = {{0, OUTPUT_DESC(output_y)}};
 REG_ADPT_DESC(CosineSimilarity, kNameCosineSimilarity, ADPT_DESC(CosineSimilarity))
+
+// LeftShift
+INPUT_MAP(LeftShift) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(y)}};
+ATTR_MAP(LeftShift) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(LeftShift) = {{0, OUTPUT_DESC(z)}};
+REG_ADPT_DESC(LeftShift, kNameLeftShift, ADPT_DESC(LeftShift))
+
+// RightShift
+INPUT_MAP(RightShift) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(y)}};
+ATTR_MAP(RightShift) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(RightShift) = {{0, OUTPUT_DESC(z)}};
+REG_ADPT_DESC(RightShift, kNameRightShift, ADPT_DESC(RightShift))
 }  // namespace mindspore::transform

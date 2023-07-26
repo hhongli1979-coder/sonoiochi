@@ -18,17 +18,18 @@
 #include "nnacl/fill_parameter.h"
 #include "nnacl/op_base.h"
 #include "nnacl/nnacl_common.h"
+#include "nnacl/tensor_c_utils.h"
 #include "nnacl/base/fill_base.h"
-#include "nnacl/kernel/base_kernel.h"
+#include "nnacl/kernel/default_kernel_base.h"
 #ifdef ENABLE_FP16
 #include "nnacl/fp16/fill_fp16.h"
 #endif
 
-int fill_resize(struct KernelBase *self) {
+int FillResize(struct KernelBase *self) {
   FillStruct *fill = (FillStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(fill);
-  fill->base_.thread_nr_ = fill->base_.update_thread_(TC_PTYPE(PrimType_Fill), 0, 1,
-                                                      GetSize(fill->base_.out_[OUTPUT_INDEX]), fill->base_.thread_nr_);
+  fill->base_.thread_nr_ = fill->base_.UpdateThread(TC_PTYPE(PrimType_Fill), 0, 1,
+                                                    GetSize(fill->base_.out_[OUTPUT_INDEX]), fill->base_.thread_nr_);
 
   NNACL_CHECK_NULL_RETURN_ERR(fill->base_.out_[OUTPUT_INDEX]);
   fill->data_size_ = (int)GetElementNum(fill->base_.out_[OUTPUT_INDEX]);
@@ -39,7 +40,7 @@ int fill_resize(struct KernelBase *self) {
   return NNACL_OK;
 }
 
-int fill_do_compute(void *cdata, int task_id, float l, float r) {
+int FillImpl(void *cdata, int task_id, float l, float r) {
   FillStruct *fill = (FillStruct *)cdata;
   NNACL_CHECK_NULL_RETURN_ERR(fill);
   NNACL_CHECK_INT_MUL_NOT_OVERFLOW(task_id, fill->thread_sz_stride_, NNACL_ERR);
@@ -68,7 +69,7 @@ int fill_do_compute(void *cdata, int task_id, float l, float r) {
   return ret;
 }
 
-int fill_compute(struct KernelBase *self) {
+int FillCompute(struct KernelBase *self) {
   FillStruct *fill = (FillStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(fill);
 
@@ -77,16 +78,16 @@ int fill_compute(struct KernelBase *self) {
   fill->out_ptr_ = (void *)fill->base_.out_[OUTPUT_INDEX]->data_;
   NNACL_CHECK_NULL_RETURN_ERR(fill->out_ptr_);
 
-  return self->env_->parallel_launch(self->env_->thread_pool_, fill_do_compute, fill, fill->base_.thread_nr_);
+  return self->env_->ParallelLaunch(self->env_->thread_pool_, FillImpl, fill, fill->base_.thread_nr_);
 }
 
 KernelBase *CreateFill(OpParameter *param, int data_type) {
   FillStruct *fill = (FillStruct *)malloc(sizeof(FillStruct));
   NNACL_MALLOC_CHECK_NULL_RETURN_NULL(fill);
-  fill->base_.prepare = base_kernel_prepare_two_input;
-  fill->base_.resize = fill_resize;
-  fill->base_.release = base_kernel_release;
-  fill->base_.compute = fill_compute;
+  fill->base_.Prepare = DefaultPrepare2In1Out;
+  fill->base_.Resize = FillResize;
+  fill->base_.Release = DefaultRelease;
+  fill->base_.Compute = FillCompute;
   return (KernelBase *)fill;
 }
 

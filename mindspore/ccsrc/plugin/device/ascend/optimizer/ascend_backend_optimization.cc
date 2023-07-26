@@ -197,6 +197,7 @@
 #include "plugin/device/ascend/optimizer/ge/reduce_axis_update.h"
 #include "plugin/device/ascend/optimizer/ge/clip_by_norm_fission.h"
 #include "plugin/device/ascend/optimizer/ge/lamb_fission.h"
+#include "plugin/device/ascend/optimizer/ge/squeeze_axis_ge.h"
 #include "plugin/device/ascend/optimizer/ge/convert_resize_nearest_neighbor_x_dtype.h"
 #include "plugin/device/ascend/optimizer/ge/convert_attr_to_input.h"
 #include "plugin/device/ascend/optimizer/ge/batchnorm_transform.h"
@@ -208,11 +209,14 @@
 #include "plugin/device/ascend/optimizer/ge/tensorshape_for_ge.h"
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/ascend/optimizer/ge/getnext_for_ge.h"
-#include "plugin/device/ascend/optimizer/ge/add_depend_for_all_gather.h"
+#include "plugin/device/ascend/optimizer/ge/hcom/add_depend_for_all_gather.h"
 #include "plugin/device/ascend/optimizer/ge/convert_data_depend_to_control_depend.h"
 #include "plugin/device/ascend/optimizer/ge/convert_condition_input_to_scalar.h"
 #include "plugin/device/ascend/optimizer/ge/maketuple_depend_remover.h"
 #include "plugin/device/ascend/optimizer/ge/hcom/add_parallel_group_for_hcom.h"
+#include "include/backend/debug/profiler/profiling.h"
+#include "plugin/device/ascend/optimizer/ge/all_to_all_v_for_ge.h"
+#include "plugin/device/ascend/optimizer/ge/expand_dims_for_batchnorm.h"
 
 namespace mindspore {
 namespace opt {
@@ -311,6 +315,7 @@ void AddAscendIRFusionPass(PassManager *ir_fusion_pm) {
 
 void AscendDataLayout(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_AscendDataLayout", 0, 0, 0);
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto data_layout_pm = std::make_shared<PassManager>("transop_pm");
   data_layout_pm->AddPass(std::make_shared<ReselectCallInlineFormat>());
@@ -345,11 +350,13 @@ void AscendDataLayout(const std::shared_ptr<session::KernelGraph> &kernel_graph)
   data_layout_pm->AddPass(std::make_shared<RemoveInternalOutputTransOp>());
   optimizer->AddPassManager(data_layout_pm);
   (void)optimizer->Optimize(kernel_graph);
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_AscendDataLayout", 0, 0, 1);
   kernel_graph->SetExecOrderByDefault();
 }
 
 void AscendMixPrecision(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_AscendMixPrecision", 0, 0, 0);
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto mixed_precision_pm = std::make_shared<PassManager>("cast_pm");
   mixed_precision_pm->AddPass(std::make_shared<InsertCast>());
@@ -373,11 +380,13 @@ void AscendMixPrecision(const std::shared_ptr<session::KernelGraph> &kernel_grap
   optimizer->AddPassManager(mixed_precision_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_AscendMixPrecision", 0, 0, 1);
 }
 
 void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Status record: start ascend ir fusion pass. graph id: " << kernel_graph->graph_id();
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_IRFusionOptimization", 0, 0, 0);
   PROF_START(ir_fusion);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -441,6 +450,7 @@ void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGrap
   }
 #endif
   PROF_END(ir_fusion);
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_IRFusionOptimization", 0, 0, 1);
   MS_LOG(INFO) << "Status record: end ascend ir fusion pass. graph id: " << kernel_graph->graph_id();
 }
 
@@ -452,6 +462,7 @@ void RunOpAscendBackendIRFusionOptimization(const std::shared_ptr<session::Kerne
     MS_LOG(INFO) << "IRFusion is not enable, skip";
     return;
   }
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_RunOpIRFusionOptimization", 0, 0, 0);
 #ifdef ENABLE_DUMP_IR
   if (context_ptr->CanDump(kIntroductory)) {
     DumpIR("hwopt_d_ir_fusion_before.ir", kernel_graph);
@@ -523,10 +534,12 @@ void RunOpAscendBackendIRFusionOptimization(const std::shared_ptr<session::Kerne
     DumpIR("hwopt_d_ir_fusion_after.ir", kernel_graph);
   }
 #endif
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_RunOpIRFusionOptimization", 0, 0, 1);
 }
 
 void RunOpAscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_RunOpOptimization", 0, 0, 0);
   // data layout optimization
   AscendDataLayout(kernel_graph);
   // mixed precision optimization
@@ -540,9 +553,11 @@ void RunOpAscendBackendOptimization(const std::shared_ptr<session::KernelGraph> 
   optimizer->AddPassManager(other_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_RunOpOptimization", 0, 0, 1);
 }
 
 void AscendAfterInlineOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_AfterInlineOptimization", 0, 0, 0);
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto after_inline_pm = std::make_shared<PassManager>("after_inline_pm");
   after_inline_pm->AddPass(std::make_shared<DropoutGenMaskFusion>());
@@ -567,11 +582,13 @@ void AscendAfterInlineOptimization(const std::shared_ptr<session::KernelGraph> &
   optimizer->AddPassManager(after_inline_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_AfterInlineOptimization", 0, 0, 1);
 }
 
 void AscendBackendOptimizeACL(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(DEBUG) << "Status record: start ascend backend optimize acl pass. graph id: " << kernel_graph->graph_id();
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_OptimizeACL", 0, 0, 0);
   PROF_START(ascend_backend_optimize_acl);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -584,10 +601,13 @@ void AscendBackendOptimizeACL(const std::shared_ptr<session::KernelGraph> &kerne
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto opt_acl_pm = std::make_shared<PassManager>("opt_acl_pm");
   opt_acl_pm->AddPass(std::make_shared<opt::LambFissionGe>());
+  opt_acl_pm->AddPass(std::make_shared<opt::SqueezeAxisGe>());
   opt_acl_pm->AddPass(std::make_shared<SeedAdapter>());
   opt_acl_pm->AddPass(std::make_shared<opt::AICpuLibSelectPass>());
   opt_acl_pm->AddPass(std::make_shared<opt::TransDependValueToInt32>());
   opt_acl_pm->AddPass(std::make_shared<opt::GetNextForGE>());
+  opt_acl_pm->AddPass(std::make_shared<SyncBnSplit>());
+  opt_acl_pm->AddPass(std::make_shared<SyncBnGradSplit>());
   optimizer->AddPassManager(opt_acl_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
@@ -598,6 +618,7 @@ void AscendBackendOptimizeACL(const std::shared_ptr<session::KernelGraph> &kerne
   }
 #endif
   PROF_END(ascend_backend_optimize_acl);
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_OptimizeACL", 0, 0, 1);
   MS_LOG(DEBUG) << "Status record: end ascend backend optimize acl pass. graph id: " << kernel_graph->graph_id();
 }
 
@@ -615,11 +636,13 @@ void AscendBackendOptimizeGE(const std::shared_ptr<session::KernelGraph> &kernel
 #endif
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto opt_ge_pm = std::make_shared<PassManager>("opt_ge_pm");
+  opt_ge_pm->AddPass(std::make_shared<opt::AllToAllvForGE>());
   opt_ge_pm->AddPass(std::make_shared<opt::AddDependForAllGather>());
   opt_ge_pm->AddPass(std::make_shared<ConvertCondInputToScalar>());
   opt_ge_pm->AddPass(std::make_shared<opt::ConvertDataDependToControlDepend>());
   opt_ge_pm->AddPass(std::make_shared<opt::MakeTupleDependRemover>());
   opt_ge_pm->AddPass(std::make_shared<opt::AddParallelGroupForHcom>());
+  opt_ge_pm->AddPass(std::make_shared<opt::ExpandDimsForBatchNorm>());
   optimizer->AddPassManager(opt_ge_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
@@ -637,6 +660,8 @@ void AscendBackendOptimizeACLAfterKernelSelect(const std::shared_ptr<session::Ke
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(DEBUG) << "Status record: start ascend backend optimize acl pass after kernel select. graph id: "
                 << kernel_graph->graph_id();
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_OptimizeACLAfterKernelSelect", 0, 0,
+                            0);
   PROF_START(ascend_backend_optimize_acl_after_kernel_select);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -663,6 +688,8 @@ void AscendBackendOptimizeACLAfterKernelSelect(const std::shared_ptr<session::Ke
   }
 #endif
   PROF_END(ascend_backend_optimize_acl_after_kernel_select);
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_OptimizeACLAfterKernelSelect", 0, 0,
+                            1);
   MS_LOG(DEBUG) << "Status record: end ascend backend optimize acl pass. graph id: " << kernel_graph->graph_id();
 }
 
@@ -670,6 +697,7 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Status record: start ascend backend(data layer & mix precision ...) pass. graph id: "
                << kernel_graph->graph_id();
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_Optimization", 0, 0, 0);
   PROF_START(ascend_backend_optimization);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -739,6 +767,7 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
   }
 #endif
   PROF_END(ascend_backend_optimization);
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_Optimization", 0, 0, 1);
   MS_LOG(INFO) << "Status record: end ascend backend(data layer & mix precision ...) pass. graph id: "
                << kernel_graph->graph_id();
 }
@@ -750,11 +779,11 @@ void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGrap
     MS_LOG(INFO) << "UBFusion is not enable, skip";
     return;
   }
-
   if (kernel_graph->is_dynamic_shape()) {
     MS_LOG(INFO) << "Dynamic shape skip fusion";
     return;
   }
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_UBFusionOptimization", 0, 0, 0);
   auto pre_build = common::GetEnv(kDisablePrebuildEnv);
   if (pre_build.empty() || (pre_build != "true" && pre_build != "True")) {
     auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
@@ -799,10 +828,12 @@ void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGrap
     DumpIR(file_name, kernel_graph);
   }
 #endif
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_UBFusionOptimization", 0, 0, 1);
 }
 
 PassManagerPtr GetAscendUnifyMindIRPassManager() {
   auto unify_mindir_pm = std::make_shared<opt::PassManager>("unify_mindir_pm");
+  unify_mindir_pm->AddPass(std::make_shared<opt::ReduceAxisUpdate>());
   unify_mindir_pm->AddPass(std::make_shared<HistogramFixedWidthFusion>());
   unify_mindir_pm->AddPass(std::make_shared<opt::ClipByNormFissionGe>());
   unify_mindir_pm->AddPass(std::make_shared<opt::GeTensorArrayAddFlowCond1>());
@@ -811,7 +842,6 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
   unify_mindir_pm->AddPass(std::make_shared<opt::GeTensorArrayPrepare>());
   unify_mindir_pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicGRUV2>());
   unify_mindir_pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicRNN>());
-  unify_mindir_pm->AddPass(std::make_shared<opt::ReduceAxisUpdate>());
   unify_mindir_pm->AddPass(std::make_shared<opt::SpaceToBatchNDAttrUpdate>());
   unify_mindir_pm->AddPass(std::make_shared<opt::BatchToSpaceNDAttrUpdate>());
   unify_mindir_pm->AddPass(std::make_shared<opt::FtrlUnifyOutput>());
@@ -862,11 +892,11 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
   unify_mindir_pm->AddPass(std::make_shared<BatchNorm2BNInfer>());
   unify_mindir_pm->AddPass(std::make_shared<BatchNormGrad2BNInferGrad>());
   unify_mindir_pm->AddPass(std::make_shared<BatchNormGradInferFission>());
-  unify_mindir_pm->AddPass(std::make_shared<opt::TensorShapeForGE>());
   unify_mindir_pm->AddPass(std::make_shared<TensorScatterAddFission>());
   unify_mindir_pm->AddPass(std::make_shared<TensorScatterSubFission>());
   unify_mindir_pm->AddPass(std::make_shared<TensorScatterMaxFission>());
   unify_mindir_pm->AddPass(std::make_shared<TensorScatterMinFission>());
+  unify_mindir_pm->AddPass(std::make_shared<opt::TensorShapeForGE>());
   // just rename primitive name
   unify_mindir_pm->AddPass(std::make_shared<opt::AscendMindIROpAdapter>());
 
@@ -876,6 +906,7 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
 }
 
 void AscendUnifyMindIR(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_UnifyMindIR", 0, 0, 0);
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -896,9 +927,11 @@ void AscendUnifyMindIR(const std::shared_ptr<session::KernelGraph> &kernel_graph
     DumpIR(file_name, kernel_graph);
   }
 #endif
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_UnifyMindIR", 0, 0, 1);
 }
 
 void AscendOpAdaptation(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_OpAdaptation", 0, 0, 0);
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -923,9 +956,11 @@ void AscendOpAdaptation(const std::shared_ptr<session::KernelGraph> &kernel_grap
     DumpIR(file_name, kernel_graph, true, kWholeStack);
   }
 #endif
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_OpAdaptation", 0, 0, 1);
 }
 
 void AscendUnfoldInputsForSpecialNodes(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_UnfoldInputsForSpecialNodes", 0, 0, 0);
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -952,6 +987,7 @@ void AscendUnfoldInputsForSpecialNodes(const std::shared_ptr<session::KernelGrap
     DumpIR(file_name, kernel_graph, true, kWholeStack);
   }
 #endif
+  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_UnfoldInputsForSpecialNodes", 0, 0, 1);
 }
 }  // namespace opt
 }  // namespace mindspore

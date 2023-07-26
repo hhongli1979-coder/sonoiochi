@@ -16,17 +16,18 @@
 
 #ifndef MINDSPORE_CORE_OPS_TENSOR_TO_TUPLE_H_
 #define MINDSPORE_CORE_OPS_TENSOR_TO_TUPLE_H_
+#include "mindspore/core/ops/sequence_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
+constexpr auto kNameTensorToTuple = "TensorToTuple";
 /// \brief TensorToTuple op is used to convert tensor to tuple.
 class MIND_API TensorToTuple : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(TensorToTuple);
   /// \brief Constructor.
-  TensorToTuple() : BaseOperator(prim::kTensorToTuple) { InitIOName({"input_tensor"}, {"output_data"}); }
+  TensorToTuple() : BaseOperator(kNameTensorToTuple) { InitIOName({"input_tensor"}, {"output_data"}); }
   /// \brief Init.
   void Init() const {}
 };

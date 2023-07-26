@@ -3,6 +3,8 @@ mindspore.ops.primitive
 
 可用于Cell的构造函数的算子。
 
+动态shape的支持情况详见 `算子动态shape支持情况 <https://mindspore.cn/docs/zh-CN/master/note/dynamic_shape_primitive.html>`_ 。
+
 算子级并行过程各算子的使用约束详见 `算子级并行使用约束 <https://www.mindspore.cn/docs/zh-CN/master/note/operator_list_parallel.html>`_ 。
 
 模块导入方法如下：
@@ -34,10 +36,6 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     :template: classtemplate.rst
 
     mindspore.ops.constexpr
-    mindspore.ops.custom_info_register
-    mindspore.ops.kernel
-    mindspore.ops.op_info_register
-    mindspore.ops.prim_attr_register
 
 神经网络层算子
 ----------------
@@ -58,6 +56,7 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.Conv3D
     mindspore.ops.Conv3DTranspose
     mindspore.ops.CTCGreedyDecoder
+    mindspore.ops.Dense
     mindspore.ops.Dropout
     mindspore.ops.Dropout2D
     mindspore.ops.Dropout3D
@@ -84,7 +83,6 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.ResizeBicubic
     mindspore.ops.ResizeBilinear
     mindspore.ops.ResizeNearestNeighbor
-    mindspore.ops.ResizeNearestNeighborV2
     mindspore.ops.UpsampleNearest3D
     mindspore.ops.UpsampleTrilinear3D
 
@@ -401,7 +399,6 @@ Reduction算子
     mindspore.ops.Ger
     mindspore.ops.MatMul
     mindspore.ops.MatrixInverse
-    mindspore.ops.MatrixPower
     mindspore.ops.Ormqr
     mindspore.ops.Orgqr
     mindspore.ops.Svd
@@ -548,7 +545,6 @@ Array操作
     mindspore.ops.StridedSlice
     mindspore.ops.TensorScatterAdd
     mindspore.ops.TensorScatterDiv
-    mindspore.ops.TensorScatterElements
     mindspore.ops.TensorScatterMax
     mindspore.ops.TensorScatterMin
     mindspore.ops.TensorScatterMul
@@ -710,6 +706,8 @@ Parameter操作算子
     :template: classtemplate.rst
 
     mindspore.ops.Custom
+    mindspore.ops.custom_info_register
+    mindspore.ops.kernel
 
 光谱算子
 ----------

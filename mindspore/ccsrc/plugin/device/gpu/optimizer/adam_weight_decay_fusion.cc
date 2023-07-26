@@ -19,6 +19,10 @@
 #include <vector>
 #include <string>
 
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/nn_optimizer_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
@@ -161,7 +165,7 @@ const AnfNodePtr AdamWeightDecayFusion::Process(const FuncGraphPtr &graph, const
   param->set_abstract(param_input->abstract());
 
   // Fused into a FusedAdamWeightDecay operator.
-  auto prim = std::make_shared<Primitive>(kFusedAdamWeightDecayName);
+  auto prim = std::make_shared<Primitive>(kFusedAdamWeightDecayOpName);
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_value = NewValueNode(prim);
   std::vector<AnfNodePtr> inputs = {

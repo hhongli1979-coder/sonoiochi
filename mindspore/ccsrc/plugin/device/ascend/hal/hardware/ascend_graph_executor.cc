@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/hal/hardware/ascend_graph_executor.h"
 #include <unordered_map>
 #include <algorithm>
+#include "mindspore/core/ops/other_ops.h"
 #include "include/common/utils/utils.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "include/backend/kernel_graph.h"
@@ -29,7 +30,9 @@
 #include "ir/anf.h"
 #include "kernel/oplib/oplib.h"
 #ifndef ENABLE_SECURITY
+#include "include/backend/debug/profiler/profiling.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
+#include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
 using mindspore::profiler::ascend::MemoryProfiling;
 #endif
 
@@ -235,21 +238,21 @@ void GenSeedAttrsMap(const CNodePtr &node, RandomNode *random_node) {
   MS_EXCEPTION_IF_NULL(op_info);
   auto attrs = op_info->attrs_ptr();
   for (const auto &attr : attrs) {
-    std::string attr_name = attr->name();
-    std::transform(attr_name.begin(), attr_name.end(), attr_name.begin(), ::tolower);
-    if (attr_name.find("seed") == std::string::npos) {
+    std::string lower_attr_name = attr->name();
+    (void)std::transform(lower_attr_name.begin(), lower_attr_name.end(), lower_attr_name.begin(), ::tolower);
+    if (lower_attr_name.find("seed") == std::string::npos) {
       continue;
     }
-    if (!common::AnfAlgo::HasNodeAttr(attr_name, node)) {
-      MS_LOG(EXCEPTION) << "Node(" << node->fullname_with_scope() << ") doesn't have attr(" << attr_name << ")."
+    if (!common::AnfAlgo::HasNodeAttr(attr->name(), node)) {
+      MS_LOG(EXCEPTION) << "Node(" << node->fullname_with_scope() << ") doesn't have attr(" << attr->name() << ")."
                         << trace::DumpSourceLines(node);
     }
     auto attr_value = common::AnfAlgo::GetNodeAttr<int64_t>(node, attr->name());
     if (attr_value == 0) {
-      MS_LOG(WARNING) << "Node " << node->fullname_with_scope() << " have attr " << attr_name << " value is "
+      MS_LOG(WARNING) << "Node " << node->fullname_with_scope() << " have attr " << attr->name() << " value is "
                       << attr_value << ", in this case the randomness cannot be fixed.";
     }
-    seed_attr[attr_name] = attr_value;
+    seed_attr[attr->name()] = attr_value;
   }
 }
 }  // namespace
@@ -277,10 +280,17 @@ bool AscendGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(INFO) << "Status record: start launch graph. graph id: " << kernel_graph->graph_id()
                << ", options:" << compile_options;
+  profiler::CollectHostInfo("Ascend", "RunGraph", "AscendRunGraph_" + kernel_graph->ToString(), 1, 0, 0);
   PROF_START(launch_graph);
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   runtime_instance_->SetContext();
   device::KernelAdjust::GetInstance().LoadDeviceLoopCtrlParameters(kernel_graph);
+
+#ifndef ENABLE_SECURITY
+  if (ProfilingManager::GetInstance().IsProfilingStart()) {
+    ProfilingUtils::RecordModelExecute(kernel_graph);
+  }
+#endif
   auto ret = ExecuteGraph(kernel_graph);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Run task for graph:" << kernel_graph->ToString()
@@ -290,7 +300,14 @@ bool AscendGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<
     MS_LOG(WARNING) << warning_message;
   }
   PROF_END(launch_graph);
+  profiler::CollectHostInfo("Ascend", "RunGraph", "AscendRunGraph_" + kernel_graph->ToString(), 1, 0, 1);
   MS_LOG(INFO) << "Status record: end launch graph. graph id: " << kernel_graph->graph_id();
+
+#ifndef ENABLE_SECURITY
+  if (ProfilingManager::GetInstance().IsProfilingStart()) {
+    ProfilingUtils::RecordModelExecute(kernel_graph);
+  }
+#endif
   return ret;
 }
 
@@ -329,6 +346,7 @@ void AscendGraphExecutor::UpdateExecOrder(const KernelGraphPtr &graph) const {
 
 void AscendGraphExecutor::AllocateGraphMemory(const NotNull<KernelGraphPtr> &root_graph) const {
   MS_LOG(INFO) << "Status record: start memory alloc. graph id: " << root_graph->graph_id();
+  profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "AscendPreprocess_AllocateGraphMemory", 0, 0, 0);
   PROF_START(graph_memory_alloc);
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   runtime_instance_->ClearGlobalIdleMem();
@@ -344,6 +362,7 @@ void AscendGraphExecutor::AllocateGraphMemory(const NotNull<KernelGraphPtr> &roo
   runtime_instance_->UpdateRefNodeOutputMem(*root_graph.get());
 
   PROF_END(graph_memory_alloc);
+  profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "AscendPreprocess_AllocateGraphMemory", 0, 0, 1);
   MS_LOG(INFO) << "Status record: end memory alloc. graph id: " << root_graph->graph_id()
                << ", Memory Statistics: " << device::ascend::AscendMemAdapter::GetInstance().DevMemStatistics();
   MS_LOG(INFO) << "The dynamic memory pool total size is: "
@@ -382,6 +401,7 @@ void AscendGraphExecutor::AssignInputMemory(const NotNull<KernelGraphPtr> &graph
 
 void AscendGraphExecutor::LoadModel(const NotNull<KernelGraphPtr> &root_graph) const {
   MS_LOG(INFO) << "Status record: start load model. graph id: " << root_graph->graph_id();
+  profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "AscendPreprocess_LoadModel", 0, 0, 0);
   PROF_START(load_model);
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   bool ret_ok = runtime_instance_->Load(*root_graph.get(), true);
@@ -389,6 +409,7 @@ void AscendGraphExecutor::LoadModel(const NotNull<KernelGraphPtr> &root_graph) c
     MS_LOG(EXCEPTION) << "Load task error!";
   }
   PROF_END(load_model);
+  profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "AscendPreprocess_LoadModel", 0, 0, 1);
   MS_LOG(INFO) << "Status record: end load model. graph id: " << root_graph->graph_id();
 }
 

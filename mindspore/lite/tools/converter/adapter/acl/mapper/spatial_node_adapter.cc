@@ -20,12 +20,12 @@
 #include <set>
 #include <memory>
 #include <string>
+#include "mindspore/core/ops/sequence_ops.h"
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/converter/adapter/acl/mapper/tbe_op_def.h"
 #include "tools/common/tensor_util.h"
 #include "include/errorcode.h"
 #include "base/base.h"
-#include "mindspore/core/ops/core_ops.h"
 #include "ops/concat.h"
 #include "ops/batch_norm.h"
 #include "ops/fused_batch_norm.h"
@@ -84,7 +84,7 @@ CNodePtr CreateTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &
 static STATUS AdapteNodeWithMultiOutputs(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                          const FuncGraphManagerPtr &manager) {
   std::string cnode_func_name = GetCNodeFuncName(cnode);
-  if (cnode_func_name == prim::kTupleGetItem) {
+  if (cnode_func_name == prim::kPrimTupleGetItem->name()) {
     return lite::RET_OK;
   }
 

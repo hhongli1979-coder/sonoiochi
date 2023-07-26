@@ -16,15 +16,14 @@
 
 #include "ops/roi_align.h"
 
-#include <set>
 #include <memory>
+#include <set>
 #include <vector>
 
-#include "abstract/ops/primitive_infer_map.h"
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
@@ -32,13 +31,14 @@
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -59,9 +59,8 @@ class ROIAlignInfer : public abstract::OpInferBase {
     if (IsDynamicRank(feature_shape)) {
       out_c = abstract::Shape::kShapeDimAny;
     } else {
-      constexpr int64_t kFeatureShapeSize = 4;
-      (void)CheckAndConvertUtils::CheckInteger("rank of feature shape", SizeToLong(feature_shape.size()), kLessEqual,
-                                               kFeatureShapeSize, op_name);
+      (void)CheckAndConvertUtils::CheckInRange("rank of feature shape", SizeToLong(feature_shape.size()), kIncludeBoth,
+                                               {1, 4}, op_name);
       out_c = feature_shape[kInputIndex1];
     }
     if (IsDynamicRank(rois_shape)) {
@@ -119,7 +118,7 @@ int64_t ROIAlign::get_pooled_height() const {
 }
 
 void ROIAlign::set_pooled_width(const int64_t pooled_width) {
-  (void)this->AddAttr(kPooledHeight, api::MakeValue(pooled_width));
+  (void)this->AddAttr(kPooledWidth, api::MakeValue(pooled_width));
 }
 
 int64_t ROIAlign::get_pooled_width() const {

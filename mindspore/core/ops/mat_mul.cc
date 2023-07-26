@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 
-#include <string>
 #include <memory>
+#include <string>
 #include <vector>
 
-#include "ops/mat_mul.h"
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
@@ -33,13 +31,15 @@
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/base/type_id.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "ops/mat_mul.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -98,8 +98,8 @@ class MatMulInfer : public abstract::OpInferBase {
     auto x_col = x_shp[(transpose_a ? 0 : 1)];
     auto y_row = y_shp[(transpose_b ? 1 : 0)];
     if (x_col != y_row && x_col >= 0 && y_row >= 0) {
-      MS_EXCEPTION(ValueError) << "MatMul shape error, got x_col: " << x_col << ", y_row: " << y_row
-                               << ". In MatMul x_col and y_row should be equal.";
+      MS_EXCEPTION(ValueError) << "For 'MatMul' the input dimensions must be equal, but got 'x1_col': " << x_col
+                               << " and 'x2_row': " << y_row << ".";
     }
 
     ShapeVector ret_shape;
@@ -116,11 +116,33 @@ class MatMulInfer : public abstract::OpInferBase {
   }
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    constexpr auto kMatMulInputNum = 2;
     auto op_name = primitive->name();
+    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual,
+                                             kMatMulInputNum, op_name);
     auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, 0);
+
+    MS_EXCEPTION_IF_NULL(x);
+    MS_EXCEPTION_IF_NULL(x->element());
+    MS_EXCEPTION_IF_NULL(x->element()->GetTypeTrack());
+    auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, 1);
+    MS_EXCEPTION_IF_NULL(y);
+    MS_EXCEPTION_IF_NULL(y->element());
+    MS_EXCEPTION_IF_NULL(y->element()->GetTypeTrack());
+
     TypePtr x_type = x->element()->GetTypeTrack();
     if (x_type->type_id() == TypeId::kNumberTypeInt8) {
       x_type = kInt32;
+    }
+    TypePtr y_type = y->element()->GetTypeTrack();
+    if (y_type->type_id() == TypeId::kNumberTypeInt8) {
+      y_type = kInt32;
+    }
+
+    if (x_type->type_id() != y_type->type_id()) {
+      MS_EXCEPTION(TypeError) << "For '" << op_name
+                              << "', the type of 'x2' should be same as 'x1', but got 'x1' with type Tensor["
+                              << x_type->ToString() << "] and 'x2' with type Tensor[" << y_type->ToString() << "].";
     }
     if (primitive->HasAttr("cast_type")) {
       auto out_type = primitive->GetAttr("cast_type");
@@ -130,6 +152,13 @@ class MatMulInfer : public abstract::OpInferBase {
       }
       x_type = out_type->cast<TypePtr>();
     }
+
+    const std::set valid_types = {kUInt8,   kInt16,   kInt32,     kInt64,     kFloat16,
+                                  kFloat32, kFloat64, kComplex64, kComplex128};
+    std::map<std::string, TypePtr> types;
+    (void)types.emplace("x", input_args[kInputIndex0]->BuildType());
+    (void)types.emplace("y", input_args[kInputIndex1]->BuildType());
+    (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
     return x_type;
   }
 };

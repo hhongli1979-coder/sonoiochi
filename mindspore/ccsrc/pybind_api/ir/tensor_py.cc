@@ -25,6 +25,7 @@
 #include "include/common/utils/python_adapter.h"
 #include "mindspore/ccsrc/include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "pybind_api/ir/tensor_index_py.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace tensor {
@@ -450,6 +451,7 @@ void TensorPy::FlushFromCache(const Tensor &tensor) {
 }
 
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
+  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kAsnumpy);
   {
     py::gil_scoped_release gil_release;
     if (tensor.NeedWait()) {
@@ -479,6 +481,17 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
   // Otherwise, create numpy array by buffer protocol.
   auto info = GetPyBufferInfo(tensor);
   return py::array(py::dtype(info), info.shape, info.strides, info.ptr, owner);
+}
+
+void TensorPy::Offload(const Tensor &tensor) {
+  py::gil_scoped_release gil_release;
+  if (tensor.NeedWait()) {
+    tensor.Wait();
+  }
+  tensor.data_sync();
+
+  // Release device address of graph output tensor.
+  const_cast<Tensor &>(tensor).set_device_address(nullptr);
 }
 
 py::array TensorPy::AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key, const int slice_index) {
@@ -802,6 +815,7 @@ void RegMetaTensor(const py::module *m) {
     .def("data_sync", &Tensor::data_sync)
     .def("__str__", &Tensor::ToString)
     .def("__repr__", &Tensor::ToStringRepr)
+    .def("_offload", &TensorPy::Offload)
     .def(py::pickle(
       [](const Tensor &t) {  // __getstate__
         /* Return a tuple that fully encodes the state of the object */

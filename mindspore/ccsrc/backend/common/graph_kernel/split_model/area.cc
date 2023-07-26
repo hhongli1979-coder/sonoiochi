@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,17 @@ namespace {
 EdgeRelation GetRelation(const PrimOpPtr &node, const NodePtr &input) {
   if (node->compute_type() != NodePattern::ELEMWISE) {
     return EdgeRelation::INJECTIVE;
+  }
+  if (node->inputs().size() == 1) {
+    // single input elemwise op has no broadcast
+    return EdgeRelation::INJECTIVE;
+  }
+  if (IsDynamic(input->shape)) {
+    if (std::all_of(node->inputs().begin(), node->inputs().end(),
+                    [input](const NodePtr &inp) { return inp == input; })) {
+      return EdgeRelation::INJECTIVE;
+    }
+    return EdgeRelation::BROADCAST;
   }
   // naively set the edge relation to "broadcast" if the result shape is not equal to the input shape.
   return (node->shape == input->shape) ? EdgeRelation::INJECTIVE : EdgeRelation::BROADCAST;

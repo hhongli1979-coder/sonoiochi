@@ -17,6 +17,8 @@
 #include <memory>
 #include <vector>
 #include <set>
+#include "ops/ascend_op_name.h"
+#include "ops/math_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/convert_utils.h"

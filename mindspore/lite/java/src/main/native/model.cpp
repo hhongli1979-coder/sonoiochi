@@ -210,69 +210,6 @@ extern "C" JNIEXPORT bool JNICALL Java_com_mindspore_Model_buildByPath(JNIEnv *e
   return true;
 }
 
-extern "C" JNIEXPORT jobject JNICALL Java_com_mindspore_Model_buildWithInc(JNIEnv *env, jclass clazz,
-                                                                           jstring model_path, jstring inc_model_path,
-                                                                           jint model_type, jlong context_ptr,
-                                                                           jstring config_file_path) {
-  jclass array_list = env->FindClass("java/util/ArrayList");
-  jmethodID array_list_construct = env->GetMethodID(array_list, "<init>", "()V");
-  jobject ret_arr = env->NewObject(array_list, array_list_construct);
-  jmethodID array_list_add = env->GetMethodID(array_list, "add", "(Ljava/lang/Object;)Z");
-
-  auto c_model_path = env->GetStringUTFChars(model_path, JNI_FALSE);
-  auto c_inc_model_path = env->GetStringUTFChars(inc_model_path, JNI_FALSE);
-  auto c_config_file_path = env->GetStringUTFChars(config_file_path, JNI_FALSE);
-  mindspore::ModelType c_model_type;
-  if (model_type >= static_cast<int>(mindspore::kMindIR) && model_type <= static_cast<int>(mindspore::kMindIR_Lite)) {
-    c_model_type = static_cast<mindspore::ModelType>(model_type);
-  } else {
-    MS_LOG(ERROR) << "Invalid model type : " << model_type;
-    env->DeleteLocalRef(array_list);
-    env->ReleaseStringUTFChars(model_path, c_model_path);
-    env->ReleaseStringUTFChars(model_path, c_inc_model_path);
-    env->ReleaseStringUTFChars(model_path, c_config_file_path);
-    return ret_arr;
-  }
-  auto *c_context_ptr = reinterpret_cast<mindspore::Context *>(context_ptr);
-  if (c_context_ptr == nullptr) {
-    MS_LOG(ERROR) << "Context pointer from java is nullptr";
-    env->DeleteLocalRef(array_list);
-    env->ReleaseStringUTFChars(model_path, c_model_path);
-    env->ReleaseStringUTFChars(model_path, c_inc_model_path);
-    env->ReleaseStringUTFChars(model_path, c_config_file_path);
-    return ret_arr;
-  }
-  auto context = std::make_shared<mindspore::Context>(*c_context_ptr);
-  mindspore::Status status;
-
-  auto models_vec = mindspore::Model::Build(c_model_path, c_inc_model_path, c_model_type, context, c_config_file_path);
-  if (models_vec.size() == 0) {
-    status = mindspore::kLiteError;
-  }
-
-  env->ReleaseStringUTFChars(model_path, c_model_path);
-  env->ReleaseStringUTFChars(model_path, c_inc_model_path);
-  env->ReleaseStringUTFChars(model_path, c_config_file_path);
-  if (status != mindspore::kSuccess) {
-    MS_LOG(ERROR) << "Error status " << static_cast<int>(status) << " during build of model";
-    return ret_arr;
-  }
-
-  jclass long_object = env->FindClass("java/lang/Long");
-  jmethodID long_object_construct = env->GetMethodID(long_object, "<init>", "(J)V");
-  for (auto model : models_vec) {
-    std::shared_ptr<mindspore::Model> *model_ptr = new std::shared_ptr<mindspore::Model>;
-    *model_ptr = model;
-    jobject model_addr = env->NewObject(long_object, long_object_construct, reinterpret_cast<jlong>(model_ptr));
-    env->CallBooleanMethod(ret_arr, array_list_add, model_addr);
-    env->DeleteLocalRef(model_addr);
-  }
-  env->DeleteLocalRef(array_list);
-  env->DeleteLocalRef(long_object);
-
-  return ret_arr;
-}
-
 jobject GetInOrOutTensors(JNIEnv *env, jobject thiz, jlong model_ptr, bool is_input) {
   jclass array_list = env->FindClass("java/util/ArrayList");
   jmethodID array_list_construct = env->GetMethodID(array_list, "<init>", "()V");
@@ -466,17 +403,72 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_Model_setTrainMode(JNIE
   return static_cast<jboolean>(status.IsOk());
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_Model_runStep(JNIEnv *env, jobject thiz, jlong model_ptr) {
-  jlong model_ptr_local = CheckAndConvertSharedPtrToPtr(env, thiz, model_ptr);
+static void give_ptr_back_to_java(JNIEnv *env,
+                           std::unique_ptr<void *[]> ptr_array,
+    std::vector<jarray> arr_inputs) {
+    auto input_size = static_cast<int> (arr_inputs.size());
+    for (int i = 0; i < input_size; i++) {
+        env->ReleasePrimitiveArrayCritical(arr_inputs[i], ptr_array[i], 0);
+        env->DeleteLocalRef(arr_inputs[i]);
+        ptr_array[i] = nullptr;
+        arr_inputs[i] = NULL;
+    }
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_Model_runStep(JNIEnv *env, jobject thiz,
+                                                                       jlong model_ptr,
+                                                                       jlongArray inputs,
+                                                                       jobjectArray buffer) {
+    jlong model_ptr_local = CheckAndConvertSharedPtrToPtr(env, thiz, model_ptr);
+    auto *pointer = reinterpret_cast<void *>(model_ptr_local);
+    if (pointer == nullptr) {
+        MS_LOG(ERROR) << "Model pointer from java is nullptr";
+        return (jboolean) false;
+    }
 
-  auto *pointer = reinterpret_cast<void *>(model_ptr_local);
-  if (pointer == nullptr) {
-    MS_LOG(ERROR) << "Model pointer from java is nullptr";
-    return (jboolean) false;
-  }
-  auto *lite_model_ptr = static_cast<mindspore::Model *>(pointer);
-  auto status = lite_model_ptr->RunStep(nullptr, nullptr);
-  return static_cast<jboolean>(status.IsOk());
+    auto input_size = static_cast<int>(env->GetArrayLength(inputs));
+    auto row = static_cast<int>(env->GetArrayLength(buffer));
+    if (row != input_size) {
+        MS_LOG(ERROR) << "Input data buffer size is not consistent with input tensor number";
+        return (jboolean) false;
+    }
+    jlong *input_data = env->GetLongArrayElements(inputs, nullptr);
+    if (input_data == nullptr) {
+        env->ReleaseLongArrayElements(inputs, input_data, JNI_ABORT);
+        MS_LOG(ERROR) << "Tensor pointer from java is nullptr";
+        return (jboolean) false;
+    }
+
+    std::unique_ptr<void *[]> ptr_array = std::make_unique<void *[]>(input_size);
+    for (int i = 0; i < input_size; i++) {
+        ptr_array[i] = nullptr;
+    }
+    std::vector<jarray> jarr_inputs;
+    for (int i = 0; i < input_size; i++) {
+        auto *tensor_pointer = reinterpret_cast<void *>(input_data[i]);
+        if (tensor_pointer == nullptr) {
+            MS_LOG(ERROR) << "Tensor pointer from java is nullptr";
+            env->ReleaseLongArrayElements(inputs, input_data, JNI_ABORT);
+            give_ptr_back_to_java(env, std::move(ptr_array), jarr_inputs);
+            return (jboolean) false;
+        }
+        auto &ms_tensor = *static_cast<mindspore::MSTensor *>(tensor_pointer);
+        jarray jarr = (jarray) env->GetObjectArrayElement(buffer, i);
+        jarr_inputs.push_back(jarr);
+        void *java_data = env->GetPrimitiveArrayCritical(jarr, nullptr);
+        ptr_array[i] = java_data;
+        if (java_data == nullptr) {
+            MS_LOG(ERROR) << "buffer pointer from java is nullptr";
+            env->ReleaseLongArrayElements(inputs, input_data, JNI_ABORT);
+            give_ptr_back_to_java(env, std::move(ptr_array), jarr_inputs);
+            return (jboolean) false;
+        }
+        ms_tensor.SetData(java_data, false);
+    }
+    env->ReleaseLongArrayElements(inputs, input_data, JNI_ABORT);
+    give_ptr_back_to_java(env, std::move(ptr_array), jarr_inputs);
+    auto *lite_model_ptr = static_cast<mindspore::Model *>(pointer);
+    auto status = lite_model_ptr->RunStep(nullptr, nullptr);
+    return static_cast<jboolean>(status.IsOk());
 }
 
 std::vector<mindspore::MSTensor> convertArrayToVector(JNIEnv *env, jlongArray inputs) {

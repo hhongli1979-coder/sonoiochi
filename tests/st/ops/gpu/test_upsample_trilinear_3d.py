@@ -37,23 +37,25 @@ class UpsampleTrilinear3DNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
-@pytest.mark.skip(reason="Have issues")
-def test_upsample_trilinear_3d_dynamic_shape():
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_upsample_trilinear_3d_dynamic_shape(mode):
     """
     Feature: Test UpsampleTrilinear3D op in gpu.
     Description: Test the ops in dynamic shape.
     Expectation: Expect correct shape result.
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
-    output_size = [2, 4, 4]
+    context.set_context(mode=mode, device_target='GPU')
     net = UpsampleTrilinear3DNet()
-    x_dyn = Tensor(shape=[None, 1, 1, 2, 2], dtype=ms.float32)
-    output_size_dyn = Tensor(shape=[None], dtype=ms.int32)
-    scales_dyn = Tensor(shape={None}, dtype=ms.float32)
-    net.set_inputs(x_dyn, output_size_dyn, scales_dyn)
-    x = Tensor(np.arange(1, 5, dtype=np.float32).reshape((1, 1, 1, 2, 2)))
-    output = net(x, output_size, None)
-    expect_shape = (1, 1, 2, 4, 4)
+    output_size = None
+    scales = [2., 2., 2.]
+    x = Tensor(
+        np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+                  16]).reshape([1, 1, 2, 2, 4]), ms.float32)
+    x_dyn = Tensor(shape=[None for _ in range(5)], dtype=ms.float32)
+    output = net(x, output_size, scales)
+    net.set_inputs(x_dyn, output_size, scales)
+    output = net(x, output_size, scales)
+    expect_shape = (1, 1, 4, 4, 8)
     assert expect_shape == output.asnumpy().shape
 
 
@@ -61,7 +63,6 @@ def test_upsample_trilinear_3d_dynamic_shape():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('data_type', [np.float16, np.float32])
-@pytest.mark.skip(reason="Have issues")
 def test_upsample_trilinear_3d_output_size(data_type):
     """
     Feature: UpsampleTrilinear3D
@@ -112,7 +113,6 @@ def test_upsample_trilinear_3d_output_size(data_type):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('data_type', [np.float16, np.float32])
-@pytest.mark.skip(reason="Have issues")
 def test_upsample_trilinear_3d_output_size_align_corners(data_type):
     """
     Feature: UpsampleTrilinear3D
@@ -163,7 +163,6 @@ def test_upsample_trilinear_3d_output_size_align_corners(data_type):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('data_type', [np.float16, np.float32])
-@pytest.mark.skip(reason="Have issues")
 def test_upsample_trilinear_3d_scales(data_type):
     """
     Feature: UpsampleTrilinear3D
@@ -217,7 +216,6 @@ def test_upsample_trilinear_3d_scales(data_type):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('data_type', [np.float16, np.float32])
-@pytest.mark.skip(reason="Have issues")
 def test_upsample_trilinear_3d_scales_align_corners(data_type):
     """
     Feature: UpsampleTrilinear3D
@@ -270,7 +268,6 @@ def test_upsample_trilinear_3d_scales_align_corners(data_type):
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-@pytest.mark.skip(reason="Have issues")
 def test_upsample_trilinear_3d_error():
     """
     Feature: UpsampleTrilinear3D
@@ -292,7 +289,7 @@ def test_upsample_trilinear_3d_error():
     with pytest.raises(TypeError):
         input_tensor = Tensor(np.ones((2, 2, 2, 2, 2), dtype=np.float32))
         net = UpsampleTrilinear3DNet()
-        net(input_tensor, [1, 2, 3], None)
+        net(input_tensor, None, [1, 2, 3])
 
     with pytest.raises(ValueError):
         input_tensor = Tensor(np.ones((2, 2, 2, 2, 2), dtype=np.float32))

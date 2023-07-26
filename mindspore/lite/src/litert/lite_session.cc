@@ -412,6 +412,8 @@ void LiteSession::InitGraphOutputTensorMap(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
   MS_ASSERT(this->output_tensor_map_.empty());
   auto graph_out_size = model->graph_.output_indices_.size();
+  this->output_vec_.reserve(graph_out_size);
+  this->output_tensor_names_.reserve(graph_out_size);
   for (size_t i = 0; i < graph_out_size; ++i) {
     size_t graph_out_index = model->graph_.output_indices_[i];
     MS_ASSERT(graph_out_index < this->tensors_.size());
@@ -427,6 +429,7 @@ void LiteSession::InitGraphOutputTensorMap(const lite::Model *model) {
       this->output_tensor_map_.insert(std::make_pair(std::to_string(graph_out_index), out_tensor));
       this->output_tensor_names_.emplace_back(std::to_string(graph_out_index));
     }
+    this->output_vec_.emplace_back(out_tensor);
   }
 }
 
@@ -574,6 +577,7 @@ int LiteSession::CompileGraph(Model *model) {
   } else {
     // Convert to abstract base model interface
     ret = ConvertTensors(model);
+    context_->set_schema_version(reinterpret_cast<LiteModel *>(model)->GetSchemaVersion());
   }
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvertTensors failed: " << ret;
@@ -602,6 +606,11 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
+  if (ms_context_->GetThreadNum() == 1 && !context_->IsCpuFloat16Enabled() && is_control_flow_) {
+    context_->DeleteThreadPool();
+    (void)context_->CreateThreadPool(is_control_flow_);
+  }
+
   infer_along_running_ = infer_along_running_ && !is_control_flow_ && !is_train_session_ && (is_infershape_ != RET_OK);
   InitGraphInOutTensorsMap(model);
 
@@ -857,6 +866,8 @@ int LiteSession::SetNonTaiCallSubgraphOutputInitRefCount() {
 
 std::vector<mindspore::lite::Tensor *> LiteSession::GetInputs() const { return this->input_vec_; }
 
+std::vector<mindspore::lite::Tensor *> LiteSession::GetOutputsVector() const { return this->output_vec_; }
+
 int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &after) {
   bool expected = false;
   if (!is_running_.compare_exchange_strong(expected, true)) {
@@ -1033,7 +1044,18 @@ int LiteSession::CreateTensorRTDelegate() {
 
 int LiteSession::CreateNPUDelegate() {
 #if SUPPORT_NPU
-  delegate_ = std::make_shared<NPUDelegate>(context_->GetDeviceInfo(DT_NPU).npu_device_info_);
+  std::string model_cache_dir;
+  if (config_info_ != nullptr) {
+    auto common_context_iter = config_info_->find(kCommonContextSection);
+    if (common_context_iter != config_info_->end()) {
+      auto common_context = common_context_iter->second;
+      auto model_cache_dir_iter = common_context.find(kGraphCompilerCacheDirKey);
+      if (model_cache_dir_iter != common_context.end()) {
+        model_cache_dir = model_cache_dir_iter->second;
+      }
+    }
+  }
+  delegate_ = std::make_shared<NPUDelegate>(context_->GetDeviceInfo(DT_NPU).npu_device_info_, model_cache_dir);
   if (delegate_ == nullptr) {
     MS_LOG(ERROR) << "New delegate_ failed";
     return RET_ERROR;
@@ -1351,7 +1373,7 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::KernelExec *> &kernels,
       if (kernel->subgraph_type() == kernel::kGpuFp16SubGraph || kernel->subgraph_type() == kernel::kGpuFp32SubGraph) {
 #if GPU_OPENCL
         auto sub_graph = reinterpret_cast<kernel::OpenCLSubGraph *>(kernel);
-        ret = sub_graph->ReSize(false);
+        ret = sub_graph->ReSize();
 #endif
       } else {
         auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
@@ -1534,7 +1556,7 @@ int LiteSession::PreCheck(Model *model) {
 int LiteSession::InitExecutor() {
   int ret;
 #ifdef ENABLE_MINDRT
-  if (ms_context_->GetThreadNum() == 1 && !context_->IsCpuFloat16Enabled()) {
+  if (ms_context_->GetThreadNum() == 1 && !context_->IsCpuFloat16Enabled() && !is_control_flow_) {
     executor_ = new (std::nothrow) Executor();
   } else {
     ret = IsolateOutputTensor();
@@ -1588,10 +1610,12 @@ int LiteSession::RuntimeAllocatorValid() {
     MS_LOG(DEBUG) << "Not support runtime allocator in runtime-infershape.";
     return RET_ERROR;
   }
+#ifdef ENABLE_MINDRT
   if (kernels_.size() != 1) {
     MS_LOG(DEBUG) << "Not support runtime allocator in random subgraph sort";
     return RET_ERROR;
   }
+#endif
 #ifdef ENABLE_ARM64
   MS_LOG(DEBUG) << "support runtime allocator.";
   return RET_OK;
@@ -1754,12 +1778,9 @@ int LiteSession::InitGPURuntime() {
   if (context_->IsDeviceTypeEnabled(DT_CPU)) {
     CpuBindMode cpu_bind_mode = context_->GetDeviceInfo(DT_CPU).cpu_device_info_.cpu_bind_mode_;
     ThreadPool *thread_pool = this->context_->thread_pool_;
-    if (thread_pool == nullptr) {
-      MS_LOG(ERROR) << "thread pool is nullptr";
-      is_running_.store(false);
-      return RET_NULL_PTR;
+    if (thread_pool != nullptr) {
+      thread_pool->SetProcessAffinity(static_cast<BindMode>(cpu_bind_mode));
     }
-    thread_pool->SetProcessAffinity(static_cast<BindMode>(cpu_bind_mode));
   }
 #if GPU_OPENCL
   if (this->context_->IsDeviceTypeEnabled(DT_GPU)) {
@@ -1796,7 +1817,9 @@ int LiteSession::InitGPURuntime() {
   // Setting the binding core will affect the opencl drive scheduling.
   if (context_->IsDeviceTypeEnabled(DT_CPU)) {
     ThreadPool *thread_pool = this->context_->thread_pool_;
-    thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
+    if (thread_pool != nullptr) {
+      thread_pool->SetProcessAffinity(static_cast<BindMode>(NO_BIND));
+    }
   }
   return RET_OK;
 }

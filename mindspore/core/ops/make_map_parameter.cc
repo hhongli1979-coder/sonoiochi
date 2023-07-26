@@ -15,10 +15,9 @@
  */
 #include "ops/make_map_parameter.h"
 
-#include <vector>
 #include <memory>
+#include <vector>
 
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -27,17 +26,17 @@
 #include "ir/tensor.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/type_id.h"
-#include "ops/core_ops.h"
-#include "ops/primitive_c.h"
-#include "utils/log_adapter.h"
 #include "mindapi/src/helper.h"
+#include "mindspore/core/ops/sparse_tensor_ops.h"
+#include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(MakeMapParameter, BaseOperator);
 
-abstract::ShapePtr MakeMapParameterInferShape(const PrimitivePtr &primitive,
-                                              const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr MakeMapParameterInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   // value_shape
   constexpr int64_t value_arg_index = 1;
   auto shape = input_args[value_arg_index]->GetShapeTrack();
@@ -51,7 +50,7 @@ abstract::ShapePtr MakeMapParameterInferShape(const PrimitivePtr &primitive,
   return std::make_shared<mindspore::abstract::Shape>(shape_vec);
 }
 
-TypePtr MakeMapParameterInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr MakeMapParameterInferType(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   constexpr int64_t key_arg_index = 0;
   constexpr int64_t value_arg_index = 1;
   auto key_type = input_args[key_arg_index]->GetTypeTrack();

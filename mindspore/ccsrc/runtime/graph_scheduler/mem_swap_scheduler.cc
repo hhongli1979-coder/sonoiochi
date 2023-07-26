@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,7 +33,7 @@ namespace mindspore {
 namespace runtime {
 constexpr size_t kFirstVirtualNode = 0;
 constexpr size_t kSecondVirtualNodeOffset = 1;
-constexpr char kOffloadTargetDDR[] = "cpu";
+constexpr char kOffloadTargetCPU[] = "cpu";
 constexpr char kOffloadTargetDisk[] = "disk";
 namespace {
 ControlActor *GetCtrlActor(const ControlNodeParserPtr &parser, const KernelGraphPtr &graph,
@@ -78,7 +78,7 @@ std::map<size_t, size_t> GetActionTensors(const std::shared_ptr<device::SwapActi
     MS_EXCEPTION_IF_NULL(tensor_info);
     std::vector<size_t> real_tensor_ids;
     if (tensor_info->fused_tensor_ids_.empty()) {
-      real_tensor_ids.emplace_back(tensor_info->tensor_id_);
+      (void)real_tensor_ids.emplace_back(tensor_info->tensor_id_);
     } else {
       real_tensor_ids = tensor_info->fused_tensor_ids_;
     }
@@ -96,16 +96,16 @@ std::map<size_t, size_t> GetActionTensors(const std::shared_ptr<device::SwapActi
       if (real_parameter_iter == real_parameters.end()) {
         const auto &output_addr = AnfAlgo::GetMutableOutputAddr(node, real_tensor_info->index_, false);
         tensor_indexes[real_tensor_id] = {fixed_device_address->size()};
-        fixed_device_address->emplace_back(output_addr.get());
+        (void)fixed_device_address->emplace_back(output_addr.get());
       } else {
         tensor_indexes[real_tensor_id] = {real_parameter_index->size()};
-        real_parameter_index->emplace_back(real_parameter_iter->second);
-        is_real_parameter.insert(real_tensor_id);
+        (void)real_parameter_index->emplace_back(real_parameter_iter->second);
+        (void)is_real_parameter.insert(real_tensor_id);
       }
     }
   }
   for (auto &tensor_index : tensor_indexes) {
-    if (is_real_parameter.count(tensor_index.first)) {
+    if (is_real_parameter.find(tensor_index.first) != is_real_parameter.end()) {
       tensor_index.second += fixed_device_address->size();
     }
   }
@@ -131,24 +131,25 @@ void GenActionIndexList(const std::map<size_t, size_t> &tensors_id_index_map,
     MS_EXCEPTION_IF_NULL(tensor_info);
     if (tensor_action->action_ == device::SwapActionType::kAllocHBM) {
       std::vector<size_t> indexes;
-      std::transform(tensor_info->fused_tensor_ids_.begin(), tensor_info->fused_tensor_ids_.end(),
-                     std::back_inserter(indexes), [&](size_t tensor_id) { return tensors_id_index_map.at(tensor_id); });
-      alloc_action_map.emplace_back(indexes);
+      (void)std::transform(tensor_info->fused_tensor_ids_.begin(), tensor_info->fused_tensor_ids_.end(),
+                           std::back_inserter(indexes),
+                           [&](size_t tensor_id) { return tensors_id_index_map.at(tensor_id); });
+      (void)alloc_action_map.emplace_back(indexes);
     } else if (tensor_action->action_ != device::SwapActionType::kUnDefined) {
       const auto tensor_id = tensor_info->tensor_id_;
-      move_action_map[tensor_action->action_].emplace_back(tensors_id_index_map.at(tensor_id));
+      (void)move_action_map[tensor_action->action_].emplace_back(tensors_id_index_map.at(tensor_id));
     } else {
       MS_LOG(EXCEPTION) << "Undefined swap action type.";
     }
   }
-  std::transform(alloc_action_map.begin(), alloc_action_map.end(), std::back_inserter(*actor_actions),
-                 [](const std::vector<size_t> &tensor_idxes) {
-                   return std::make_pair(device::SwapActionType::kAllocHBM, tensor_idxes);
-                 });
-  std::transform(move_action_map.begin(), move_action_map.end(), std::back_inserter(*actor_actions),
-                 [](const std::pair<device::SwapActionType, vector<size_t>> &action) {
-                   return std::make_pair(action.first, action.second);
-                 });
+  (void)std::transform(alloc_action_map.begin(), alloc_action_map.end(), std::back_inserter(*actor_actions),
+                       [](const std::vector<size_t> &tensor_idxes) {
+                         return std::make_pair(device::SwapActionType::kAllocHBM, tensor_idxes);
+                       });
+  (void)std::transform(move_action_map.begin(), move_action_map.end(), std::back_inserter(*actor_actions),
+                       [](const std::pair<device::SwapActionType, vector<size_t>> &action) {
+                         return std::make_pair(action.first, action.second);
+                       });
 }
 
 std::shared_ptr<device::SwapContext> GetSwapContext() {
@@ -159,16 +160,16 @@ std::shared_ptr<device::SwapContext> GetSwapContext() {
   const auto &swap_context = std::make_shared<device::SwapContext>();
   const auto max_hbm_size = context->get_param<float>(MS_CTX_MAX_DEVICE_MEMORY);
   swap_context->hbm_mem_size_ = FloatToSize(max_hbm_size * kGBToByte * offload_context->hbm_ratio());
-  swap_context->ddr_mem_size_ = static_cast<size_t>(offload_context->offload_ddr_size() * offload_context->ddr_ratio());
+  swap_context->cpu_mem_size_ = static_cast<size_t>(offload_context->offload_cpu_size() * offload_context->cpu_ratio());
   swap_context->disk_mem_size_ = offload_context->offload_disk_size();
-  MS_LOG(INFO) << "Hbm size:" << swap_context->hbm_mem_size_ << ", ddr size:" << swap_context->ddr_mem_size_
+  MS_LOG(INFO) << "Hbm size:" << swap_context->hbm_mem_size_ << ", cpu memory size:" << swap_context->cpu_mem_size_
                << ", disk size:" << swap_context->disk_mem_size_ << " to generate the offload strategy";
   if (!offload_context->auto_offload()) {
     const auto &offload_param = offload_context->offload_param();
-    swap_context->offload_param_to_ddr_ = (offload_param == kOffloadTargetDDR);
+    swap_context->offload_param_to_cpu_ = (offload_param == kOffloadTargetCPU);
     swap_context->offload_param_to_disk_ = (offload_param == kOffloadTargetDisk);
     const auto &offload_checkpoint = offload_context->offload_checkpoint();
-    swap_context->offload_checkpoint_to_ddr_ = (offload_checkpoint == kOffloadTargetDDR);
+    swap_context->offload_checkpoint_to_cpu_ = (offload_checkpoint == kOffloadTargetCPU);
     swap_context->offload_checkpoint_to_disk_ = (offload_checkpoint == kOffloadTargetDisk);
   }
   return swap_context;
@@ -195,13 +196,14 @@ void MemSwapScheduler::GetRealParameters(const KernelGraphPtr &graph, const Cont
     if (parser->IsControlFlowDataArrow(graph, input)) {
       const auto &front_node = GetFrontNodeByKernelGraph(input, graph.get());
       const size_t index = source_actor->FetchNodePosition(front_node);
-      real_parameters.insert({input, index});
+      (void)real_parameters.insert({input, index});
     }
   }
   real_parameters_[graph->graph_id()].swap(real_parameters);
 }
 
-void MemSwapScheduler::AddSwappableRootParameter(const mindspore::runtime::GraphCompilerInfo &graph_compiler_info) {
+void MemSwapScheduler::AddSwappableRootParameter(
+  const mindspore::runtime::GraphCompilerInfo &graph_compiler_info) const {
   DeviceContext *device_context = nullptr;
   std::shared_ptr<device::SwapManager> swap_manager = nullptr;
   for (const auto &context : graph_compiler_info.device_contexts_) {
@@ -237,7 +239,7 @@ void MemSwapScheduler::AddSwappableRootParameter(const mindspore::runtime::Graph
 
 void MemSwapScheduler::AddSwappableTensors(const mindspore::device::DeviceContext *device_context,
                                            const std::shared_ptr<device::SwapStrategy> &strategy,
-                                           const KernelGraphPtr &graph) {
+                                           const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(device_context);
   const auto &swap_manager = device_context->device_res_manager_->swap_manager();
   MS_EXCEPTION_IF_NULL(swap_manager);
@@ -302,7 +304,7 @@ void MemSwapScheduler::BuildSwapActorForGraph(const KernelGraphPtr &graph, const
     const string swap_actor_name = kMemSwapActorNamePrefix + std::to_string(swap_actor_num++);
     auto swap_actor = std::make_shared<MemorySwapActor>(swap_actor_name, recorder_aid_, kDefaultStreamIndex,
                                                         fixed_device_address, device_context, actor_actions);
-    actors->emplace_back(swap_actor);
+    (void)actors->emplace_back(swap_actor);
     // Link data arrow from EntranceActor to MemorySwapActor later in Link
     data_dependency_[graph_id][swap_actor].swap(real_parameter_index);
     action_actor_map_[graph_id][iter.first] = swap_actor;
@@ -372,6 +374,80 @@ AbstractActor *MemSwapScheduler::GetActorForLink(size_t id, const std::shared_pt
   return action_iter->second.get();
 }
 
+void MemSwapScheduler::LinkCtrlArrowForGraph(const std::shared_ptr<device::SwapStrategy> &strategy,
+                                             const mindspore::KernelGraphPtr &graph,
+                                             const mindspore::runtime::ControlNodeParserPtr &parser,
+                                             mindspore::runtime::ActorSet *actor_set) const {
+  MS_EXCEPTION_IF_NULL(strategy);
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(parser);
+  MS_EXCEPTION_IF_NULL(actor_set);
+  std::map<size_t, std::pair<size_t, size_t>> inplace_map;
+  const size_t node_num = strategy->nodes_.size() - 1;
+  for (const auto &iter : strategy->nodes_) {
+    const auto id = iter.first;
+    const auto &node = iter.second;
+    if (IsSkippedKernelActor(node)) {
+      inplace_map[id] = std::make_pair(id == 0 ? 1 : id - 1, id == node_num ? node_num - 1 : id + 1);
+    }
+  }
+  for (const auto &link : strategy->links_) {
+    MS_EXCEPTION_IF_NULL(link);
+    size_t from_id = link->from_;
+    const auto &from_iter = inplace_map.find(from_id);
+    if (from_iter != inplace_map.end()) {
+      from_id = from_iter->second.first;
+    }
+    const auto from_actor = GetActorForLink(from_id, strategy, graph, parser, actor_set);
+    MS_EXCEPTION_IF_NULL(from_actor);
+    size_t to_id = link->to_;
+    const auto &to_iter = inplace_map.find(to_id);
+    if (to_iter != inplace_map.end()) {
+      to_id = to_iter->second.second;
+    }
+    const auto to_actor = GetActorForLink(to_id, strategy, graph, parser, actor_set);
+    MS_EXCEPTION_IF_NULL(to_actor);
+    if (from_actor != to_actor) {
+      SchedulerHelper::AddControlArrow(from_actor, to_actor);
+    }
+  }
+}
+
+void MemSwapScheduler::LinkDataArrowForGraph(const std::shared_ptr<device::SwapStrategy> &strategy,
+                                             const KernelGraphPtr &graph, const ControlNodeParserPtr &parser) const {
+  ControlActor *source_actor = nullptr;
+  if (parser->IsCallInputKernelGraph(graph.get())) {
+    source_actor = GetCtrlActor(parser, graph, kStackActorNameSuffix);
+  } else {
+    source_actor = GetCtrlActor(parser, graph, kEntranceActorNameSuffix);
+  }
+  if (source_actor == nullptr) {
+    return;
+  }
+  const auto &action_actor_map = action_actor_map_.find(graph->graph_id());
+  if (action_actor_map == action_actor_map_.end()) {
+    return;
+  }
+  const auto &data_dependency = data_dependency_.find(graph->graph_id());
+  if (data_dependency == data_dependency_.end()) {
+    return;
+  }
+  for (const auto &action_iter : strategy->actions_) {
+    const auto &actor_iter = (action_actor_map->second).find(action_iter.first);
+    if (actor_iter == (action_actor_map->second).end()) {
+      continue;
+    }
+    const auto &data_dependency_iter = (data_dependency->second).find(actor_iter->second);
+    if (data_dependency_iter == (data_dependency->second).end()) {
+      continue;
+    }
+    for (size_t i = 0; i < data_dependency_iter->second.size(); ++i) {
+      const auto &output_index = data_dependency_iter->second[i];
+      SchedulerHelper::AddDataArrow(source_actor, actor_iter->second.get(), output_index, i);
+    }
+  }
+}
+
 void MemSwapScheduler::Link(const GraphCompilerInfo &graph_compiler_info, ActorSet *actor_set) const {
   MS_EXCEPTION_IF_NULL(actor_set);
   const auto &parser = graph_compiler_info.control_node_parser_;
@@ -381,46 +457,8 @@ void MemSwapScheduler::Link(const GraphCompilerInfo &graph_compiler_info, ActorS
       continue;
     }
     const auto &strategy = strategy_iter->second;
-    MS_EXCEPTION_IF_NULL(strategy);
-    for (const auto &link : strategy->links_) {
-      MS_EXCEPTION_IF_NULL(link);
-      const auto from_actor = GetActorForLink(link->from_, strategy, graph, parser, actor_set);
-      MS_EXCEPTION_IF_NULL(from_actor);
-      const auto to_actor = GetActorForLink(link->to_, strategy, graph, parser, actor_set);
-      MS_EXCEPTION_IF_NULL(to_actor);
-      SchedulerHelper::AddControlArrow(from_actor, to_actor);
-    }
-    ControlActor *source_actor = nullptr;
-    if (parser->IsCallInputKernelGraph(graph.get())) {
-      source_actor = GetCtrlActor(parser, graph, kStackActorNameSuffix);
-    } else {
-      source_actor = GetCtrlActor(parser, graph, kEntranceActorNameSuffix);
-    }
-    if (source_actor == nullptr) {
-      continue;
-    }
-    const auto &action_actor_map = action_actor_map_.find(graph->graph_id());
-    if (action_actor_map == action_actor_map_.end()) {
-      continue;
-    }
-    const auto &data_dependency = data_dependency_.find(graph->graph_id());
-    if (data_dependency == data_dependency_.end()) {
-      continue;
-    }
-    for (const auto &action_iter : strategy->actions_) {
-      const auto &actor_iter = (action_actor_map->second).find(action_iter.first);
-      if (actor_iter == (action_actor_map->second).end()) {
-        continue;
-      }
-      const auto &data_dependency_iter = (data_dependency->second).find(actor_iter->second);
-      if (data_dependency_iter == (data_dependency->second).end()) {
-        continue;
-      }
-      for (size_t i = 0; i < data_dependency_iter->second.size(); ++i) {
-        const auto &output_index = data_dependency_iter->second[i];
-        SchedulerHelper::AddDataArrow(source_actor, actor_iter->second.get(), output_index, i);
-      }
-    }
+    LinkCtrlArrowForGraph(strategy, graph, parser, actor_set);
+    LinkDataArrowForGraph(strategy, graph, parser);
   }
 }
 }  // namespace runtime

@@ -16,20 +16,19 @@
 
 #include "utils/check_convert_utils.h"
 
+#include <algorithm>
+#include <functional>
+#include <iterator>
+#include <map>
+#include <set>
+#include <typeinfo>
 #include <utility>
 #include <vector>
-#include <algorithm>
-#include <typeinfo>
-#include <functional>
-#include <set>
-#include <map>
-#include <iterator>
 
 #include "abstract/abstract_value.h"
-#include "ir/dtype/type.h"
-#include "ir/dtype/tensor_type.h"
 #include "ir/dtype.h"
-#include "utils/ms_context.h"
+#include "ir/dtype/tensor_type.h"
+#include "ir/dtype/type.h"
 #include "ir/primitive.h"
 #include "ir/scalar.h"
 #include "ir/tensor.h"
@@ -39,6 +38,7 @@
 #include "mindapi/base/types.h"
 #include "ops/op_name.h"
 #include "utils/convert_utils_base.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 static std::map<std::string, int64_t> DataFormatToEnumMap = {
@@ -160,7 +160,8 @@ static std::map<std::string, std::map<std::string, AttrConverterPair>> PrimAttrC
   {"Deconvolution", DataFormatMap},
   {"AvgPoolV2", DataFormatMap},
   {"MaxPoolV3", DataFormatMap},
-  {"FusedBatchNorm", DataFormatMap}};
+  {"FusedBatchNorm", DataFormatMap},
+  {"DeformableConv2d", DataFormatMap}};
 
 bool CheckAndConvertUtils::GetDataFormatEnumValue(const ValuePtr &value, int64_t *enum_value) {
   MS_EXCEPTION_IF_NULL(value);
@@ -873,6 +874,31 @@ TypePtr CheckAndConvertUtils::CheckSubClass(const std::string &type_name, const 
   MS_EXCEPTION(TypeError) << buffer.str();
 }
 
+TypePtr CheckAndConvertUtils::CheckSubClassWithMoreInfo(const std::string &type_name, const TypePtr &type,
+                                                        const std::string &more_info,
+                                                        const std::set<TypePtr> &template_types,
+                                                        const std::string &prim_name) {
+  if (CheckType(type, template_types)) {
+    return type;
+  }
+  std::ostringstream buffer;
+  buffer << "For primitive[" << prim_name << "], the input argument[" << type_name << "] " << more_info
+         << " must be a type of {";
+  std::set<string> order_set;
+  for (const auto &item : template_types) {
+    (void)order_set.emplace(item->ToString());
+  }
+  for (const auto &item : order_set) {
+    buffer << item;
+    if (item != *(--order_set.end())) {
+      buffer << ", ";
+    }
+  }
+  buffer << "}, but got " << type->ToString();
+  buffer << ".";
+  MS_EXCEPTION(TypeError) << buffer.str();
+}
+
 TypePtr CheckAndConvertUtils::CheckScalarOrTensorTypesSame(const std::map<std::string, TypePtr> &args,
                                                            const std::set<TypePtr> &valid_values,
                                                            const std::string &prim_name, bool allow_mix) {
@@ -938,6 +964,20 @@ TypePtr CheckAndConvertUtils::CheckTypeValid(const std::string &arg_name, const 
   return CheckSubClass(arg_name, arg_type, valid_type, prim_name);
 }
 
+TypePtr CheckAndConvertUtils::CheckTypeValidWithMoreInfo(const std::string &arg_name, const TypePtr &arg_type,
+                                                         const std::string &more_info,
+                                                         const std::set<TypePtr> &valid_type,
+                                                         const std::string &prim_name) {
+  if (valid_type.empty()) {
+    MS_EXCEPTION(ArgumentError) << "Trying to use the function to check a empty valid_type!";
+  }
+  MS_EXCEPTION_IF_NULL(arg_type);
+  if (arg_type->isa<TensorType>()) {
+    return CheckTensorTypeValid(arg_name, arg_type, valid_type, prim_name);
+  }
+  return CheckSubClassWithMoreInfo(arg_name, arg_type, more_info, valid_type, prim_name);
+}
+
 bool CheckAndConvertUtils::CheckIrAttrtoOpAttr(const std::string &op_type, const std::string &attr_name,
                                                ValuePtr *const value) {
   if (*value == nullptr) {
@@ -999,14 +1039,14 @@ std::vector<double> CheckAndConvertUtils::CheckTensorFloatValue(const std::strin
   size_t data_size = input_tensor->DataSize();
   auto tensor_type = input_tensor->Dtype();
   if (tensor_type->type_id() == kNumberTypeFloat32) {
-    auto data_c = reinterpret_cast<float *>(input_tensor->data_c());
+    auto data_c = static_cast<float *>(input_tensor->data_c());
     MS_EXCEPTION_IF_NULL(data_c);
     for (size_t i = 0; i < data_size; i++) {
       tensor_value.push_back(static_cast<double>(*data_c));
       ++data_c;
     }
   } else if (tensor_type->type_id() == kNumberTypeFloat64) {
-    auto tensor_data = reinterpret_cast<double *>(input_tensor->data_c());
+    auto tensor_data = static_cast<double *>(input_tensor->data_c());
     MS_EXCEPTION_IF_NULL(tensor_data);
     tensor_value = {tensor_data, tensor_data + data_size};
   } else {

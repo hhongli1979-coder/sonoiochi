@@ -16,14 +16,18 @@
 #include "plugin/device/gpu/optimizer/adam_fusion.h"
 
 #include <memory>
-#include <vector>
 #include <string>
+#include <vector>
 
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "ir/primitive.h"
-#include "include/common/utils/utils.h"
 #include "include/backend/optimizer/helper.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/primitive.h"
+#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/nn_optimizer_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
 
 namespace mindspore {
 namespace opt {
@@ -156,7 +160,7 @@ const AnfNodePtr AdamFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr
   param->set_abstract(param_input->abstract());
 
   // Fused into a FusedAdam operator.
-  auto prim = std::make_shared<Primitive>(kFusedAdamName);
+  auto prim = std::make_shared<Primitive>(kFusedAdamOpName);
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_value = NewValueNode(prim);
   std::vector<AnfNodePtr> inputs = {

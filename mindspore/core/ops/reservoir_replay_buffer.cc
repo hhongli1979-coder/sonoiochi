@@ -16,15 +16,15 @@
 
 #include "ops/reservoir_replay_buffer.h"
 
-#include <string>
 #include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 
-#include "abstract/ops/primitive_infer_map.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
 #include "ir/dtype/type.h"
@@ -33,11 +33,11 @@
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/other_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
 #include "utils/log_adapter.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -232,7 +232,7 @@ MIND_API_OPERATOR_IMPL(ReservoirReplayBufferSample, BaseOperator);
 MIND_API_OPERATOR_IMPL(ReservoirReplayBufferDestroy, BaseOperator);
 
 namespace {
-BaseShapePtr CommonInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
+BaseShapePtr CommonInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &) {
   const ShapeVector &shape = {1};
   BaseShapePtr out_shape = std::make_shared<abstract::Shape>(shape);
   return out_shape;

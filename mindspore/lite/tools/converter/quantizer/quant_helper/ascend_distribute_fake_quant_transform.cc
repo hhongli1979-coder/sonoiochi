@@ -19,40 +19,44 @@
 #include "tools/converter/quantizer/quant_helper/ascend_distribute_fake_quant_transform.h"
 #include <memory>
 #include <vector>
-#include "ops/tuple_get_item.h"
-#include "tools/converter/quantizer/quantize_util.h"
-#include "tools/optimizer/common/gllo_utils.h"
-#include "src/common/log_adapter.h"
-#include "tools/common/tensor_util.h"
-#include "src/common/utils.h"
+#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
+#include "include/backend/optimizer/graph_optimizer.h"
 #include "nnacl/op_base.h"
+#include "ops/tuple_get_item.h"
+#include "src/common/log_adapter.h"
 #include "src/common/log_util.h"
-#include "tools/optimizer/graph/redundant_op_remove_pass.h"
+#include "src/common/utils.h"
+#include "tools/common/tensor_util.h"
+#include "tools/converter/import/remove_public_primitive.h"
+#include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/quantizer/quant_helper/qat_transform.h"
 #include "tools/converter/quantizer/quant_helper/quant_node_pass.h"
-#include "tools/converter/quantizer/insert_quant_node_manager.h"
-#include "tools/optimizer/fusion/matmul_add_fusion.h"
-#include "include/backend/optimizer/graph_optimizer.h"
+#include "tools/converter/quantizer/quantize_util.h"
+#include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/common/pass_manager_extends.h"
-#include "tools/converter/import/remove_public_primitive.h"
+#include "tools/optimizer/fusion/matmul_add_fusion.h"
+#include "tools/optimizer/graph/redundant_op_remove_pass.h"
+#include "tools/converter/quantizer/weight_quantizer.h"
 
 namespace mindspore::lite::quant {
+namespace {
 constexpr int kMinIndex = 1;
 constexpr int kMaxIndex = 2;
+}  // namespace
 
 AscendDistributeFakeQuantTransform::~AscendDistributeFakeQuantTransform() {}
 
-int AscendDistributeFakeQuantTransform::CalQuantParam(const CNodePtr &cnode, const tensor::TensorPtr &min_value,
-                                                      const tensor::TensorPtr &max_value, int index) {
-  MS_CHECK_TRUE_RET(cnode != nullptr, false);
-  auto quant_param_holder = GetCNodeQuantHolder(cnode);
-  MS_CHECK_TRUE_MSG(quant_param_holder != nullptr, false, "Primitive quant param holder nullptr.");
-
+std::vector<schema::QuantParamT> AscendDistributeFakeQuantTransform::CalQuantParam(const tensor::TensorPtr &min_value,
+                                                                                   const tensor::TensorPtr &max_value) {
   std::vector<schema::QuantParamT> quant_params;
   // Ascend fake quant transform support PerLayer && PerChannel quant param
   if (min_value->ElementsNum() != max_value->ElementsNum()) {
     MS_LOG(ERROR) << "min value size not equal max value size";
-    return RET_ERROR;
+    return {};
   }
   int size = min_value->ElementsNum();
   auto min_data = reinterpret_cast<float *>(min_value->data_c());
@@ -62,37 +66,31 @@ int AscendDistributeFakeQuantTransform::CalQuantParam(const CNodePtr &cnode, con
     float real_max = *(max_data + i);
     schema::QuantParamT quant_param;
     int bit_num = k8Bit;
-    bool narrow_range = false;
+    bool symmetric = false;
 
-    MS_LOG(DEBUG) << "min: " << real_min << " max: " << real_max << " bit_num: " << bit_num << " narrow_range"
-                  << narrow_range;
-    auto ret = CalQuantizationParams(&quant_param, real_min, real_max, bit_num, narrow_range);
+    MS_LOG(DEBUG) << "min: " << real_min << " max: " << real_max << " bit_num: " << bit_num << " symmetric"
+                  << symmetric;
+    auto ret = CalQuantizationParams(&quant_param, real_min, real_max, bit_num, symmetric);
     if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Failed to calculate quant params, node name: " << cnode->fullname_with_scope();
-      return ret;
+      MS_LOG(ERROR) << "Failed to calculate quant params";
+      return {};
     }
     quant_params.push_back(quant_param);
   }
-
-  quant_param_holder->set_input_quant_param(index, quant_params);
-  quant_param_holder->set_quant_type(quant::QUANT_ALL);
-  return RET_OK;
+  return quant_params;
 }
 
-int AscendDistributeFakeQuantTransform::SetQuantParamWithFakeQuantNode(const CNodePtr &fake_quant_node,
-                                                                       const CNodePtr &current_node, int index) {
-  CHECK_NULL_RETURN(fake_quant_node);
-
+std::vector<schema::QuantParamT> AscendDistributeFakeQuantTransform::GetQuantParamWithFakeQuantNode(
+  const CNodePtr &fake_quant_node) {
   tensor::TensorPtr min_value;
   tensor::TensorPtr max_value;
-
   auto min_input = fake_quant_node->input(kMinIndex + kPrimOffset);
   if (utils::isa<ParameterPtr>(min_input) && min_input->cast<ParameterPtr>()->has_default() &&
       min_input->cast<ParameterPtr>()->default_param() != nullptr) {
     min_value = min_input->cast<ParameterPtr>()->default_param()->cast<tensor::TensorPtr>();
   } else {
     MS_LOG(ERROR) << "Quant param get min value failed";
-    return RET_ERROR;
+    return {};
   }
   auto max_input = fake_quant_node->input(kMaxIndex + kPrimOffset);
   if (utils::isa<ParameterPtr>(max_input) && max_input->cast<ParameterPtr>()->has_default() &&
@@ -100,21 +98,16 @@ int AscendDistributeFakeQuantTransform::SetQuantParamWithFakeQuantNode(const CNo
     max_value = max_input->cast<ParameterPtr>()->default_param()->cast<tensor::TensorPtr>();
   } else {
     MS_LOG(ERROR) << "Quant param get max value failed";
-    return RET_ERROR;
+    return {};
   }
-
-  auto ret = CalQuantParam(current_node, min_value, max_value, index);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Failed to cal quant param, node name: " << current_node->fullname_with_scope();
-    return ret;
-  }
-
-  return RET_OK;
+  auto quant_params = CalQuantParam(min_value, max_value);
+  return quant_params;
 }
 
 int AscendDistributeFakeQuantTransform::RemoveWeightRedundantNode(const FuncGraphPtr &func_graph,
                                                                   const CNodePtr &cnode) {
   auto manager = func_graph->manager();
+  CHECK_NULL_RETURN(manager);
   // Remove Weight Parameter-Cast Node
   auto weight_node = cnode->input(kWeightIndex + kPrimOffset);
   if (opt::CheckPrimitiveType(weight_node, prim::kPrimCast)) {
@@ -147,12 +140,98 @@ int AscendDistributeFakeQuantTransform::RemoveWeightRedundantNode(const FuncGrap
   return RET_OK;
 }
 
+int AscendDistributeFakeQuantTransform::SetWeightQuantParam(const FuncGraphPtr &func_graph) {
+  const std::set<PrimitivePtr> fake_quant_types = {prim::kPrimFakeQuantPerLayer, prim::kPrimFakeQuantPerChannel};
+  auto manager = func_graph->manager();
+  CHECK_NULL_RETURN(manager);
+  auto quant_node_pass = QuantNodePass(func_graph);
+  auto weight_quantizer = WeightQuantizer(param_);
+  for (auto &cnode : func_graph->GetOrderedCnodes()) {
+    auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+    CHECK_NULL_RETURN(primitive);
+    if (!CheckNodeInSet(cnode, fake_quant_types)) {
+      continue;
+    }
+    int index = 0;
+    auto input_node = cnode->input(index + kPrimOffset);
+    if (!utils::isa<ParameterPtr>(input_node)) {
+      continue;
+    }
+    // Store Quant Param
+    auto quant_params = GetQuantParamWithFakeQuantNode(cnode);
+    if (quant_params.empty()) {
+      MS_LOG(ERROR) << "Fail to get quantParam with fakeQuantNode.";
+      return RET_ERROR;
+    }
+
+    if (SetInputNodeQuantParam(cnode, kPrimOffset, quant_params) != RET_OK) {
+      MS_LOG(ERROR) << "Failed to set weight quant param.";
+      return RET_ERROR;
+    }
+
+    auto ret = ConvertCNodeFp16ToFp32(cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Fail to convert cnode fp16 to fp32";
+      return ret;
+    }
+    auto node_users = manager->node_users()[cnode];
+    if (node_users.empty()) {
+      MS_LOG(WARNING) << cnode->fullname_with_scope() << " cnode is isolated.";
+      continue;
+    }
+    // Save weight quant axis in quant param
+    tensor::TensorPtr input_tensor = quant::GetNodeTensor(input_node);
+    CHECK_NULL_RETURN(input_tensor);
+    auto quantization_params = input_tensor->quant_params();
+    if (quantization_params.empty()) {
+      MS_LOG(WARNING) << input_node->fullname_with_scope() << " quantization param is empty.";
+      return {};
+    }
+    auto quantization_param = quantization_params.front();
+    quantization_param->AddAttr(kChannelAxis, primitive->GetAttr(kChannelAxis));
+
+    // Remove FakeQuant Node
+    for (auto &node_user : node_users) {
+      manager->SetEdge(node_user.first, node_user.second, input_node);
+    }
+
+    const std::set<PrimitivePtr> support_weight_quant_types = {prim::kPrimMatMul, prim::kPrimBatchMatMul};
+    for (auto &node_user : node_users) {
+      auto matmul_cnode = node_user.first->cast<CNodePtr>();
+      if (!CheckNodeInSet(matmul_cnode, support_weight_quant_types)) {
+        MS_LOG(INFO) << cnode->fullname_with_scope() << " of type: " << primitive->name() << " dont need weight quant.";
+        continue;
+      }
+
+      auto idx = node_user.second;
+      ParameterPtr parameter;
+      tensor::TensorPtr weight;
+      GetParameterAndTensor(input_node, &parameter, &weight);
+      int preferred_dim = GetPreferredDim(matmul_cnode, idx - 1, ConvertShapeVectorToInt32(weight->shape()));
+
+      auto status = quant_node_pass.QuantFilter(parameter, weight, quant_params, preferred_dim);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "QuantFilter failed : " << status;
+        return status;
+      }
+      status = weight_quantizer.InsertAscendDequantNode(func_graph, matmul_cnode, parameter, idx, weight);
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "InsertAscendDequantNode failed : " << status;
+        return status;
+      }
+      break;
+    }
+  }
+  return RET_OK;
+}
+
 int AscendDistributeFakeQuantTransform::SetInputQuantParam(const FuncGraphPtr &func_graph) {
   const std::set<PrimitivePtr> support_gold_stick_quant_types = {prim::kPrimMatMul, prim::kPrimBatchMatMul};
   const std::set<PrimitivePtr> communication_types = {prim::kPrimStridedSlice, prim::kPrimAllGather,
                                                       prim::kPrimAllReduce, prim::kPrimSplit};
   const std::set<PrimitivePtr> fake_quant_types = {prim::kPrimFakeQuantPerLayer, prim::kPrimFakeQuantPerChannel};
   auto manager = func_graph->manager();
+  CHECK_NULL_RETURN(manager);
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
     auto op_name = cnode->fullname_with_scope();
     auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
@@ -205,12 +284,22 @@ int AscendDistributeFakeQuantTransform::SetInputQuantParam(const FuncGraphPtr &f
       cnode->AddAttr("origin_type", MakeValue(static_cast<int>(type_id)));
     }
 
-    ret = SetQuantParamWithFakeQuantNode(input_cnode, cnode, index);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Fail to Set QuantParam With FakeQuant node, node name: " << op_name;
-      return ret;
+    auto quant_params = GetQuantParamWithFakeQuantNode(input_cnode);
+    if (quant_params.empty()) {
+      MS_LOG(ERROR) << "Fail to get quantParam with fakeQuantNode.";
+      return RET_ERROR;
+    }
+
+    if (SetInputNodeQuantParam(input_cnode, 1, quant_params) != RET_OK) {
+      MS_LOG(ERROR) << "Failed to set input quant param.";
+      return RET_ERROR;
     }
     MS_LOG(INFO) << "CNode: " << cnode->fullname_with_scope() << " set input quant param";
+
+    // set cnode quant_type
+    auto cnode_primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+    MS_CHECK_TRUE_MSG(cnode_primitive != nullptr, RET_NULL_PTR, "Primitive is nullptr.");
+    cnode_primitive->AddAttr(quant::kQuantType, MakeValue(static_cast<int>(quant::QUANT_ALL)));
 
     MS_LOG(INFO) << "Remove FakeQuant Node: " << pre_cnode->fullname_with_scope();
     bool success = manager->Replace(input_node, input_cnode->input(kInputIndex + kPrimOffset));
@@ -265,11 +354,15 @@ int AscendDistributeFakeQuantTransform::MatMulWeightTranspose(const FuncGraphPtr
   lite::quant::InsertQuantNodeManager quant_manager;
   auto cnodes = func_graph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
-    auto quant_param_holder = GetCNodeQuantHolder(cnode);
-    if (quant_param_holder == nullptr) {
+    auto cnode_primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+    MS_CHECK_TRUE_MSG(cnode_primitive != nullptr, RET_NULL_PTR, "Primitive is nullptr.");
+    if (!cnode_primitive->HasAttr(quant::kQuantType)) {
       continue;
     }
-    auto quant_type = quant_param_holder->quant_type();
+    auto quant_type_attr = cnode_primitive->GetAttr(quant::kQuantType);
+    MS_CHECK_TRUE_MSG(quant_type_attr != nullptr, RET_NULL_PTR, "quant_type attr not exist.");
+    auto quant_type = static_cast<quant::QuantType>(GetValue<int32_t>(quant_type_attr));
+
     if (quant_type != quant::QUANT_WEIGHT && quant_type != quant::QUANT_ALL) {
       MS_LOG(DEBUG) << "Invalid quant type, dont need transpose weight.";
       continue;
@@ -311,6 +404,7 @@ int AscendDistributeFakeQuantTransform::DoSingleGraphAscendDistributeFakeQuantTr
 
   // Remove Load Node
   auto manager = func_graph->manager();
+  CHECK_NULL_RETURN(manager);
   auto node_list = TopoSort(func_graph->get_return());
   auto redundant_op_pass = std::make_shared<opt::RemoveRedundantOpPass>(false);
   for (auto &node : node_list) {
@@ -338,6 +432,16 @@ int AscendDistributeFakeQuantTransform::DoSingleGraphAscendDistributeFakeQuantTr
     return RET_ERROR;
   }
 
+  // Set Weight Node quant Param
+  if (param_->weightQuantParam.dequant_strategy == ON_THE_FLY) {
+    auto ret = SetWeightQuantParam(func_graph);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Fail to SetWeightQuantParam";
+      return ret;
+    }
+    return RET_OK;
+  }
+
   // Set input quant param
   auto ret = SetInputQuantParam(func_graph);
   if (ret != RET_OK) {
@@ -356,14 +460,14 @@ int AscendDistributeFakeQuantTransform::DoSingleGraphAscendDistributeFakeQuantTr
   std::set<PrimitivePtr> per_channel_primitive_types = {prim::kPrimMatMul, prim::kPrimBatchMatMul};
   ret = qat_transform.StaticWeightQuantInfo(func_graph, per_channel_primitive_types);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Static weight auant info failed.";
+    MS_LOG(ERROR) << "Static weight quantization info failed.";
     return RET_ERROR;
   }
 
   auto quant_node_pass = QuantNodePass(func_graph);
   ret = quant_node_pass.Quant();
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Run quant node pass failed.";
+    MS_LOG(ERROR) << "Run quantization node pass failed.";
     return ret;
   }
 

@@ -25,8 +25,11 @@
 #include <string>
 #include <queue>
 
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "utils/hash_map.h"
-#include "mindspore/core/ops/core_ops.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
@@ -292,7 +295,7 @@ void ForwardCommunication(OperatorVector forward_op, const CNodePtr &node) {
     }
     PrimitivePtr value_node_prim = GetValueNode<PrimitivePtr>(uses_cnode->input(0));
     MS_EXCEPTION_IF_NULL(value_node_prim);
-    if (value_node_prim->name() == prim::kTupleGetItem) {
+    if (value_node_prim->name() == prim::kPrimTupleGetItem->name()) {
       if (uses_set.size() > 1) {
         MS_LOG(EXCEPTION) << "Now only support one output, but got " << uses_set.size();
       }
@@ -550,6 +553,11 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
     return;
   }
 
+  if (op_info->name().find(STAND_ALONE) != std::string::npos) {
+    MS_LOG(INFO) << "Stand alone operator info no need to split tensor";
+    return;
+  }
+
   // If the shape of tensor is [] or [1], no need to split it.
   Shapes shapes = GetNodeShape(node);
   if (shapes.size() != 1) {
@@ -568,8 +576,12 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
 
   // extract tensor layout
   if (LongToSize(index - 1) >= op_info->inputs_tensor_info().size()) {
-    MS_LOG(EXCEPTION) << "The index is out of range, index is  " << (index - 1) << ", vector size is  "
-                      << op_info->inputs_tensor_info().size();
+    if (IsIgnoreSplitTensor(next_node, index - 1)) {
+      MS_LOG(INFO) << op_info->name() << ": no need to split tensor for index " << (index - 1);
+      return;
+    }
+    MS_LOG(EXCEPTION) << op_info->name() << ": The index is out of range, index is  " << (index - 1)
+                      << ", vector size is  " << op_info->inputs_tensor_info().size();
   }
   TensorInfo tensor_info = op_info->inputs_tensor_info()[LongToSize(index - 1)];
   TensorLayout tensor_layout = tensor_info.tensor_layout();
@@ -1409,6 +1421,9 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
   if (!enable_opt_shard) {
     return;
   }
+  if (ParameterIsCloned(parameter)) {
+    return;
+  }
 
   int32_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
   if (opt_shard_group.empty() &&
@@ -1704,7 +1719,7 @@ static std::shared_ptr<TensorLayout> FindNextLayout(const AnfNodePtr &cnode, boo
       *next_is_reshape = true;
       continue;
     }
-    if (IsPrimitiveCNode(use_apply, prim::kPrimDepend) && node_pair.second != 1) {
+    if (IsOneOfPrimitiveCNode(use_apply, {prim::kPrimDepend, prim::kPrimUpdateState}) && node_pair.second != 1) {
       continue;
     }
     if (IsPrimitiveCNode(use_apply, prim::kPrimMakeTuple)) {
@@ -1830,7 +1845,7 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node) {
   }
   ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
   PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
-  if (prim->name() == prim::kTupleGetItem) {
+  if (prim->name() == prim::kPrimTupleGetItem->name()) {
     auto tuple_index = GetTupleGetItemIndex(cnode);
     auto tuple_getitem_input = cnode->input(1)->cast<CNodePtr>();
     if (IsValueNode<FuncGraph>(tuple_getitem_input->input(0))) {
@@ -2179,7 +2194,7 @@ static std::vector<std::pair<CNodePtr, LossNodeInfo>> GetSensLossPairs(const Fun
     }
 
     auto expect_tuple_getitem_cnode = expect_tuple_getitem->cast<CNodePtr>();
-    if (!IsSomePrimitive(expect_tuple_getitem_cnode, prim::kTupleGetItem)) {
+    if (!IsSomePrimitive(expect_tuple_getitem_cnode, prim::kPrimTupleGetItem->name())) {
       continue;
     }
 
@@ -2810,7 +2825,7 @@ static void MoveMicroMirrorOutCallFunc(const FuncGraphPtr &root) {
     if (curr_param_iter == sub_graph_parameters.end()) {
       MS_LOG(EXCEPTION) << "Cannot find param " << param_anf_node->DebugString() << " in current sub_graph";
     }
-    size_t curr_param_index = curr_param_iter - sub_graph_parameters.begin();
+    size_t curr_param_index = static_cast<size_t>(curr_param_iter - sub_graph_parameters.begin());
     AnfNodePtr call_nodes_common_param_input = nullptr;
     FuncGraphPtr call_nodes_func_graph = nullptr;
     for (const auto &node_pair : call_cnodes_map) {
@@ -2844,7 +2859,7 @@ static void MoveMicroMirrorOutCallFunc(const FuncGraphPtr &root) {
     }
 
     // Remove MicroMirror in call_func
-    manager->Replace(micro_mirror, micro_mirror->input(kIndex1));
+    (void)manager->Replace(micro_mirror, micro_mirror->input(kIndex1));
   }
 }
 
@@ -2943,6 +2958,8 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   SetClonedTensorShapeForOptimizer(root);
 
   HandleAdaFactorOpt(root);
+
+  InsertUniformRealForTaggedNodes(manager, all_nodes);
 
   auto adasum_param_tensor_layout_map = AdaSumParamTensorLayout(root);
   bool is_apply_adasum = HandleAdaSum(root, all_nodes, &adasum_param_tensor_layout_map);

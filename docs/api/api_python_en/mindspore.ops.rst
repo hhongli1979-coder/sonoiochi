@@ -1,6 +1,8 @@
 mindspore.ops
 ==============
 
+For more information about dynamic shape support status, please refer to `Dynamic Shape Support Status of ops Interface <https://mindspore.cn/docs/en/master/note/dynamic_shape_func.html>`_ .
+
 Compared with the previous version, the added, deleted and supported platforms change information of `mindspore.ops` operators in MindSpore, please refer to the link `mindspore.ops API Interface Change <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/func_api_updates_en.md>`_.
 
 Neural Network Layer Functions
@@ -395,6 +397,7 @@ Linear Algebraic Functions
     mindspore.ops.adjoint
     mindspore.ops.cholesky
     mindspore.ops.cholesky_solve
+    mindspore.ops.cond
     mindspore.ops.batch_dot
     mindspore.ops.dot
     mindspore.ops.eig
@@ -408,7 +411,6 @@ Linear Algebraic Functions
     mindspore.ops.lu_unpack
     mindspore.ops.matmul
     mindspore.ops.matrix_band_part
-    mindspore.ops.matrix_power
     mindspore.ops.matrix_solve
     mindspore.ops.matrix_band_part
     mindspore.ops.matrix_diag
@@ -428,6 +430,7 @@ Linear Algebraic Functions
     mindspore.ops.slogdet
     mindspore.ops.qr
     mindspore.ops.trace
+    mindspore.ops.vander
 
 Spectral Functions
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -519,6 +522,7 @@ Array Operation
     mindspore.ops.diag
     mindspore.ops.diagflat
     mindspore.ops.diagonal
+    mindspore.ops.diagonal_scatter
     mindspore.ops.dyn_shape
     mindspore.ops.dsplit
     mindspore.ops.dstack
@@ -548,6 +552,8 @@ Array Operation
     mindspore.ops.moveaxis
     mindspore.ops.movedim
     mindspore.ops.nan_to_num
+    mindspore.ops.nanmean
+    mindspore.ops.nanmedian
     mindspore.ops.nansum
     mindspore.ops.normal
     mindspore.ops.nonzero
@@ -565,11 +571,13 @@ Array Operation
     mindspore.ops.scatter
     mindspore.ops.scatter_nd
     mindspore.ops.select
+    mindspore.ops.select_scatter
     mindspore.ops.sequence_mask
     mindspore.ops.shape
     mindspore.ops.shuffle
     mindspore.ops.size
     mindspore.ops.slice
+    mindspore.ops.slice_scatter
     mindspore.ops.sort
     mindspore.ops.space_to_batch_nd
     mindspore.ops.sparse_segment_mean
@@ -633,6 +641,7 @@ Gradient Clipping
 
     mindspore.ops.clip_by_global_norm
     mindspore.ops.clip_by_value
+    mindspore.ops.clip_by_norm
 
 Parameter Operation Functions
 -----------------------------

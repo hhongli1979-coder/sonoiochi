@@ -31,6 +31,7 @@ class ValueType(Enum):
     StringValue = 0
     IntValue = 1
     FloatValue = 2
+    NoneValue = 3
     # container type
     TupleValue = 20
     ListValue = 21
@@ -78,7 +79,11 @@ class ScopedValue:
         Examples:
             >>> from mindspore.rewrite import ScopedValue
             >>> variable = ScopedValue.create_variable_value(2)
+            >>> print(variable)
+            2
         """
+        if value is None:
+            return cls(ValueType.NoneValue, "", value)
         if isinstance(value, int):
             return cls(ValueType.IntValue, "", value)
         if isinstance(value, float):
@@ -117,6 +122,8 @@ class ScopedValue:
         Examples:
             >>> from mindspore.rewrite import ScopedValue
             >>> variable = ScopedValue.create_naming_value("conv", "self")
+            >>> print(variable)
+            self.conv
         """
         Validator.check_value_type("name", name, [str], "ScopedValue")
         Validator.check_value_type("scope", scope, [str], "ScopedValue")
@@ -142,7 +149,9 @@ class ScopedValue:
 
         Examples:
             >>> from mindspore.rewrite import ScopedValue
-            >>> variables = ScopedValue.create_name_values(["z", "z_1"], name="subnet")
+            >>> variables = ScopedValue.create_name_values(names=["z", "z_1"], scopes=["self", "self"])
+            >>> print(variables)
+            [self.z, self.z_1]
         """
         Validator.check_element_type_of_iterable("names", names, [str], "ScopedValue")
         if scopes is not None:

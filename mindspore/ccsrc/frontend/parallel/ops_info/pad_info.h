@@ -23,8 +23,8 @@
 
 #include "utils/hash_map.h"
 #include "ir/value.h"
-#include "frontend/parallel/auto_parallel/operator_costmodel.h"
 #include "frontend/parallel/ops_info/operator_info.h"
+#include "frontend/parallel/auto_parallel/operator_costmodel.h"
 #include "frontend/parallel/strategy.h"
 
 namespace mindspore {
@@ -45,8 +45,9 @@ class PadV3Info : public OperatorInfo {
   Status InferForwardCommunication() override { return SUCCESS; }
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
+  Status InferMirrorOps() override;
   std::string mode_;
-  size_t padding_dim_num_ = 1;
+  Shape paddings_flag_;  // if flag is 1, the dimension can not be split
 };
 }  // namespace parallel
 }  // namespace mindspore

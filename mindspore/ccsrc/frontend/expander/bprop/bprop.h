@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_FRONTEND_EXPANDER_BPROP_BPROP_H_
 
 #include <map>
+#include <set>
 #include <vector>
 #include <utility>
 #include <string>
@@ -28,33 +29,55 @@ namespace mindspore {
 namespace expander {
 namespace bprop {
 using UserType = mindspore::HashMap<AnfNodePtr, std::vector<std::pair<std::weak_ptr<CNode>, int>>>;
+struct UserMap {
+  UserType dout_user_;
+  UserType tuple_getitem_user_;
+};
 class BpropExpander {
  public:
-  BpropExpander() {}
-  BpropExpander(CNodePtrList *outputs, UserType *users) : outputs_(outputs), users_(users) {}
+  BpropExpander(CNodePtrList *outputs, UserMap *users) : outputs_(outputs), users_(users) {}
   ~BpropExpander() = default;
-  bool Run(const CNodePtr &cnode);
-  const mindspore::HashSet<size_t> &GetUnusedInputs(const string &op_name) const;
+  bool Run(const CNodePtr &cnode, const std::vector<ValuePtr> &input_values = {});
+  static const mindspore::HashSet<size_t> &GetUnusedInputs(const string &op_name);
 
  protected:
-  bool RunBprop(const CNodePtr &cnode);
-  void ExtractInputs(const CNodePtr &cnode, const BpropIRBuilder *ir_builder);
-  std::unique_ptr<BpropIRBuilder> CreateIRBuilder(const std::string &name, const CNodePtr &cnode) const;
-  const BpropHandle *GetBpropHandle(const std::string &name) const {
-    return BpropIRBuilderFactory::Instance().GetBuilder(name);
-  }
-  void PostProcess(const BpropIRBuilder *ir_builder) const;
+  bool RunBprop(const CNodePtr &cnode, const std::vector<ValuePtr> &input_values);
+  void PostProcess(const CNodePtr &cnode) const;
   void DumpResult(const std::string &name) const;
   NodePtrList input_nodes_;
-  // outputs_ must be CNodePtrList, but output_nodes_ may not necessary. output_nodes_ are used to
-  // create bprop func_graph in graph_mode.
   NodePtrList output_nodes_;
   CNodePtrList *outputs_{nullptr};
-  UserType *users_{nullptr};
+  UserMap *users_{nullptr};
 };
 
 bool ExpandBpropInGraphMode(const BpropHandle *handle, const PrimitivePtr &prim, const FuncGraphPtr &graph);
 
+class OpEnvManager {
+ public:
+  static bool UsePyBprop(const std::string &name) {
+    static const auto op_set = GetEnvSet();
+    return op_set.count(name) != 0;
+  }
+
+ private:
+  static std::set<std::string> GetEnvSet() {
+    auto env = common::GetEnv("MS_DEV_USE_PY_BPROP");
+    if (env.empty()) {
+      return {};
+    }
+    std::set<std::string> op_set;
+    std::stringstream ss(env);
+    std::string token;
+    std::ostringstream oss;
+    while (std::getline(ss, token, ',')) {
+      if (op_set.insert(token).second) {
+        oss << "\"" << token << "\",";
+      }
+    }
+    MS_LOG(INFO) << "Env \"MS_DEV_USE_PY_BPROP\" set ops: " << oss.str();
+    return op_set;
+  }
+};
 #ifdef _MSC_VER
 class WinBpropRegister {
  public:

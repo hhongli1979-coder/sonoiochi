@@ -53,15 +53,13 @@ tuple_to_tensor_ = TupleToTensor()
 tensor_to_tuple_ = TensorToTuple()
 cast_ = P.Cast()
 sigmoid_ = NN_OPS.Sigmoid()
-check_positive_int_const = constexpr(validator.check_positive_int)
-check_positive_int_sequence_const = constexpr(
-    validator.check_positive_int_sequence)
-check_positive_float_const = constexpr(validator.check_positive_float)
-check_positive_float_sequence_const = constexpr(
-    validator.check_positive_float_sequence)
+check_positive_int_const = validator.check_positive_int
+check_positive_int_sequence_const = validator.check_positive_int_sequence
+check_positive_float_const = validator.check_positive_float
+check_positive_float_sequence_const = validator.check_positive_float_sequence
 check_bool_const = constexpr(validator.check_bool)
-check_int_const = constexpr(validator.check_is_int)
-check_non_negative_float_const = constexpr(validator.check_non_negative_float)
+check_int_const = validator.check_is_int
+check_non_negative_float_const = validator.check_non_negative_float
 check_string_const = constexpr(validator.check_string)
 
 
@@ -121,6 +119,9 @@ def adaptive_avg_pool2d(input, output_size):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> # case 1: output_size=(None, 2)
         >>> input = Tensor(np.array([[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
         ...                            [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
@@ -198,6 +199,9 @@ def adaptive_avg_pool3d(input, output_size):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> # case 1: output_size=(3, 3, 4)
         >>> output_size=(3, 3, 4)
         >>> input_val = np.random.randn(4, 3, 5, 6, 7)
@@ -284,6 +288,9 @@ def avg_pool1d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
         >>> output = ops.avg_pool1d(input_x, kernel_size=6, stride=1)
         >>> print(output.shape)
@@ -323,7 +330,7 @@ def avg_pool1d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
     return input_x
 
 
-@constexpr
+@_primexpr
 def _check_avgpool_2d_kernel_size(kernel_size):
     """check and calculate the avgpool2d kernel_size"""
     if isinstance(kernel_size, int):
@@ -340,7 +347,7 @@ def _check_avgpool_2d_kernel_size(kernel_size):
     return kernel_size
 
 
-@constexpr
+@_primexpr
 def _check_avgpool_2d_stride(stride):
     """check and calculate the avgpool2d stride"""
     if isinstance(stride, int):
@@ -357,7 +364,7 @@ def _check_avgpool_2d_stride(stride):
     return stride
 
 
-@constexpr
+@_primexpr
 def _check_avgpool_2d_padding(padding):
     """check and calculate the avgpool2d padding"""
     if isinstance(padding, int):
@@ -374,7 +381,7 @@ def _check_avgpool_2d_padding(padding):
     return padding
 
 
-@constexpr
+@_primexpr
 def _check_avg_pool2d_type_and_value(ceil_mode, count_include_pad, divisor_override):
     """check the type of avgpool2d input"""
     validator.check_value_type('ceil_mode', ceil_mode, bool, 'avg_pool2d')
@@ -432,6 +439,9 @@ def avg_pool2d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), mindspore.float32)
         >>> output = ops.avg_pool2d(x, kernel_size=2, stride=1)
         >>> print(output)
@@ -537,6 +547,9 @@ def avg_pool3d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.arange(1 * 2 * 2 * 2 * 3).reshape((1, 2, 2, 2, 3)), mindspore.float16)
         >>> output = ops.avg_pool3d(input_x, kernel_size=2, stride=1)
         >>> print(output)
@@ -567,7 +580,7 @@ def is_ascend_backend():
     return context.get_context('device_target') == 'Ascend'
 
 
-@constexpr
+@_primexpr
 def _check_adaptive_max_pool1d_output_size(output_size):
     """Check the output_size value in adaptive_max_pool1d op."""
     validator.check_int(output_size, 1, validator.GE, "output_size", 'adaptive_max_pool1d')
@@ -607,6 +620,9 @@ def adaptive_max_pool1d(input, output_size):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
         >>> output = ops.adaptive_max_pool1d(input, output_size=2)
         >>> print(output.shape)
@@ -708,6 +724,9 @@ def adaptive_max_pool2d(input, output_size, return_indices=False):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> # case 1: output_size=(None, 2)
         >>> input = Tensor(np.array([[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
         ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
@@ -774,6 +793,8 @@ def adaptive_max_pool3d(input, output_size, return_indices=False):
         ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input = Tensor(np.arange(0,36).reshape((1, 3, 3, 4)).astype(np.float32))
         >>> output_size = (1, 1, 2)
         >>> output = ops.adaptive_max_pool3d(input, output_size, True)
@@ -849,6 +870,8 @@ def max_unpool1d(x, indices, kernel_size, stride=None, padding=0, output_size=No
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[2, 4, 6, 8]]).astype(np.float32))
         >>> indices = Tensor(np.array([[1, 3, 5, 7]]).astype(np.int64))
         >>> output = ops.max_unpool1d(x, indices, kernel_size =2, stride=2, padding=0)
@@ -970,6 +993,8 @@ def max_unpool2d(x, indices, kernel_size, stride=None, padding=0, output_size=No
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[[[0, 1], [8, 9]]]]).astype(np.float32))
         >>> indices = Tensor(np.array([[[[0, 1], [2, 3]]]]).astype(np.int64))
         >>> output = ops.max_unpool2d(x, indices, kernel_size=1, stride=1, padding=0)
@@ -1073,6 +1098,8 @@ def max_unpool3d(x, indices, kernel_size, stride=None, padding=0, output_size=No
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[[[[0, 1], [8, 9]]]]]).astype(np.float32))
         >>> indices= Tensor(np.array([[[[[0, 1], [2, 3]]]]]).astype(np.int64))
         >>> output = ops.max_unpool3d(x, indices, kernel_size=2, stride=1, padding=0)
@@ -1174,9 +1201,12 @@ def binary_cross_entropy_with_logits(logits, label, weight, pos_weight, reductio
         pos_weight (Tensor): A weight of positive examples. Must be a vector with length equal to the
           number of classes. It can be broadcast to a tensor with shape of `logits`.
           Data type must be float16 or float32.
-        reduction (str): Type of reduction to be applied to loss. The optional values
-             are ``'mean'`` , ``'sum'`` , and ``'none'`` ,
-             not case sensitive. If ``'none'`` , do not perform reduction. Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the weighted mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Returns:
         Tensor or Scalar, if `reduction` is 'none', it's a tensor with the same shape and type as input `logits`.
@@ -1193,6 +1223,9 @@ def binary_cross_entropy_with_logits(logits, label, weight, pos_weight, reductio
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> logits = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]), mindspore.float32)
         >>> label = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]), mindspore.float32)
         >>> weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
@@ -1207,14 +1240,14 @@ def binary_cross_entropy_with_logits(logits, label, weight, pos_weight, reductio
 
 
 def dropout(input, p=0.5, training=True, seed=None):
-    """
+    r"""
     During training, randomly zeroes some of the elements of the input tensor
-    with probability `p` from a Bernoulli distribution. It plays the role of
-    reducing neuron correlation and avoid overfitting. The meaning of probability
-    here is opposite to that in :class:`mindspore.ops.Dropout` and :class:`mindspore.nn.Dropout`.
+    with probability `p` from a Bernoulli distribution. It plays the role of reducing neuron correlation and
+    avoid overfitting. And the return will be multiplied by :math:`\frac{1}{1-p}` during training.
+    During the reasoning, this operation returns the same Tensor as the `x`.
 
     Args:
-        input (Tensor): The input of Dropout, a Tensor of any shape with data type of float16 or float32.
+        input (Tensor): The input Tensor of shape :math:`(*, N)`, with data type of float16, float32 or float64.
         p (float, optional): The dropping rate, between 0 and 1, e.g. p = 0.1,
             means dropping out 10% of input units. Default: ``0.5`` .
         training (bool): Apply dropout if is True. Default: ``True``.
@@ -1226,13 +1259,15 @@ def dropout(input, p=0.5, training=True, seed=None):
 
     Raises:
         TypeError: If `p` is not a float.
-        TypeError: If dtype of `input` is neither float16 nor float32.
+        TypeError: If dtype of `input` is not float16, float32 or float64.
         TypeError: If `input` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
         >>> input = Tensor(((20, 16), (50, 50)), mindspore.float32)
         >>> output = ops.dropout(input, p=0.5)
         >>> print(output.shape)
@@ -1278,6 +1313,9 @@ def celu(x, alpha=1.0):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([-2.0, -1.0, 1.0, 2.0]), mindspore.float32)
         >>> output = ops.celu(x, alpha=1.0)
         >>> print(output)
@@ -1327,6 +1365,9 @@ def dropout1d(input, p=0.5, training=True):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.random.randn(4, 3), mindspore.float32)
         >>> output = ops.dropout1d(input_x, 0.5)
         >>> print(output.shape)
@@ -1399,6 +1440,9 @@ def dropout2d(input, p=0.5, training=True):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input = Tensor(np.ones([2, 1, 2, 3]), mindspore.float32)
         >>> output = ops.dropout2d(input, 0.5)
         >>> print(output.shape)
@@ -1448,6 +1492,9 @@ def dropout3d(input, p=0.5, training=True):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input = Tensor(np.ones([2, 1, 2, 1, 2]), mindspore.float32)
         >>> output = ops.dropout3d(input, 0.5)
         >>> print(output.shape)
@@ -1485,6 +1532,9 @@ def fast_gelu(x):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> output = ops.fast_gelu(x)
         >>> print(output)
@@ -1494,7 +1544,7 @@ def fast_gelu(x):
     return fast_gelu_(x)
 
 
-@constexpr
+@_primexpr
 def _check_float_range_inc_neither(arg_value, lower_limit, upper_limit, arg_name=None, prim_name=None):
     """
     Method for checking whether input value is in float range inc neither.
@@ -1568,6 +1618,9 @@ def fractional_max_pool2d(input, kernel_size, output_size=None, output_ratio=Non
         ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
         >>> input = Tensor(np.array([0.3220, 0.9545, 0.7879, 0.0975, 0.3698,
         ...                            0.5135, 0.5740, 0.3435, 0.1895, 0.8764,
         ...                            0.9581, 0.4760, 0.9014, 0.8522, 0.3664,
@@ -1686,6 +1739,9 @@ def fractional_max_pool3d(input, kernel_size, output_size=None, output_ratio=Non
         ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
         >>> x = Tensor(np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
         ...            .reshape([1, 1, 2, 2, 4]), mstype.float32)
         >>> _random_samples = Tensor(np.array([0.7, 0.7, 0.7]).reshape([1, 1, 3]), mstype.float32)
@@ -1779,6 +1835,9 @@ def kl_div(logits, labels, reduction='mean'):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> logits = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
         >>> labels = Tensor(np.array([0., 1., 0.]), mindspore.float32)
         >>> output = mindspore.ops.kl_div(logits, labels, 'mean')
@@ -1836,6 +1895,9 @@ def hardshrink(x, lambd=0.5):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[ 0.5,  1,  2.0], [0.0533,0.0776,-2.1233]]), mindspore.float32)
         >>> output = ops.hardshrink(x)
         >>> print(output)
@@ -2054,12 +2116,15 @@ def hardswish(x):
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not supported.
+        TypeError: If dtype of `x` is not int or float.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
         >>> output = ops.hardswish(x)
         >>> print(output)
@@ -2159,6 +2224,7 @@ def interpolate(input,
         mode (str): The sampling algorithm.
             One of 'nearest', 'linear' (3D only), 'bilinear' (4D only), 'trilinear' (5D only), 'bicubic' (4D only),
             'area', 'nearest-exact'(3D and 4D). Default: ``"nearest"`` .
+
         align_corners (bool): If True, rescale input by :math:`(new\_height - 1) / (height - 1)`, which exactly
             aligns the corners of data and resized data. If False, rescale by :math:`new\_height / height`.
             Default: ``None`` .
@@ -2250,12 +2316,12 @@ def interpolate(input,
             t2 = Tensor([1], mstype.int32)
             size = F.concat([t1, t2])
             x = x.unsqueeze(-1)
-            x = _get_cache_prim(P.ResizeNearestNeighborV2)(data_format="NCHW")(
+            x = _get_cache_prim(P.ResizeNearestNeighborV2)()(
                 x, size)
             x = P.Squeeze(-1)(x)
         elif size is not None and x_rank == 4:
             size = seq.TupleToTensor()(size[:2], mstype.int32)
-            x = _get_cache_prim(P.ResizeNearestNeighborV2)(data_format="NCHW")(
+            x = _get_cache_prim(P.ResizeNearestNeighborV2)()(
                 x, size)
         else:
             x = _get_cache_prim(P.UpsampleNearest3D)()(x, size, scale_factor)
@@ -2301,7 +2367,6 @@ def interpolate(input,
             # For impl of nearest 3D use 4D.
             x = x.unsqueeze(-1)
             resize = _get_cache_prim(P.ResizeNearestNeighborV2)(
-                data_format="NCHW",
                 align_corners=False,
                 half_pixel_centers=True)
             x = resize(x, size)
@@ -2314,7 +2379,6 @@ def interpolate(input,
             else:
                 size = seq.ListToTensor()(size, mstype.int32)
             resize = _get_cache_prim(P.ResizeNearestNeighborV2)(
-                data_format="NCHW",
                 align_corners=False,
                 half_pixel_centers=True)
             x = resize(x, size)
@@ -2478,6 +2542,9 @@ def softsign(x):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([0, -1, 2, 30, -30]), mindspore.float32)
         >>> output = ops.softsign(x)
         >>> print(output)
@@ -2499,13 +2566,18 @@ def soft_margin_loss(input, target, reduction='mean'):
 
     where :math:`x.nelement()` is the number of elements of :math:`x`.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         input (Tensor): Predict data. Data type must be float16 or float32.
         target (Tensor): Ground truth data, with the same type and shape as `logits`.
-        reduction (str, optional): Implements the reduction method to the output with ``'none'`` , ``'mean'`` ,
-            or ``'sum'`` ,
-            respectively indicate that no calculation is specified, that the mean is used, and that is calculated
-            using summation. Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Outputs:
         Tensor or Scalar. If `reduction` is ``'none'``, its shape is the same as `logits`.
@@ -2521,6 +2593,9 @@ def soft_margin_loss(input, target, reduction='mean'):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> logits = Tensor(np.array([[0.3, 0.7], [0.5, 0.5]]), mindspore.float32)
         >>> labels = Tensor(np.array([[-1, 1], [1, -1]]), mindspore.float32)
         >>> output = ops.soft_margin_loss(logits, labels)
@@ -2565,6 +2640,9 @@ def softmax(x, axis=-1, *, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
         >>> output = ops.softmax(x)
         >>> print(output)
@@ -2613,6 +2691,9 @@ def softmin(x, axis=-1, *, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float16)
         >>> output = ops.softmin(x)
         >>> print(output)
@@ -2674,6 +2755,50 @@ def soft_shrink(input, lambd=0.5):
     logger.warning("`soft_shrink` is deprecated, please use `softshrink` instead.")
     soft_shrink_op = _get_cache_prim(P.SoftShrink)(lambd)
     return soft_shrink_op(input)
+
+
+def softplus(input, beta=1, threshold=20): # pylint:disable=redefined-outer-name
+    r"""
+    Applies softplus function to `input` element-wise.
+
+    The softplus function is shown as follows, x is the element of `input` :
+
+    .. math::
+
+        \text{output} = \frac{1}{beta}\log(1 + \exp(\text{beta * x}))
+
+    When :math:`input * beta > threshold`, the implementation converts to the linear function
+    to ensure numerical stability.
+
+    Args:
+        input (Tensor) - Tensor of any dimension, with float16, float32 or float64(CPU, GPU) data type.
+        beta (int, optional) - The :math:`\beta` value in softplus function. Default: ``1`` .
+        threshold (int, optional) - When :math:`input * beta > threshold`, converting softplus to a linear function.
+            Default: ``20`` .
+
+    Returns:
+        Tensor, with the same type and shape as the `input` .
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If the dtype of `input` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``Ascend``  ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor(np.array([0.1, 0.2, 30, 25]), mindspore.float32)
+        >>> output = ops.softplus(input)
+        >>> print(output)
+        [0.7443967 0.79813886 30. 25.]
+    """
+    softplus_op = _get_cache_prim(P.Softplus)()
+    scaling_input = beta * input
+    op_output = (1 / beta) * softplus_op(scaling_input)
+    return ops.select(input * beta > threshold, input, op_output)
 
 
 def silu(x):
@@ -2741,6 +2866,9 @@ def selu(input_x):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> output = ops.selu(input_x)
         >>> print(output)
@@ -2774,6 +2902,9 @@ def sigmoid(input):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
         >>> output = ops.sigmoid(input)
         >>> print(output)
@@ -2807,15 +2938,15 @@ def logsigmoid(x):
         ``Ascend`` ``GPU``  ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
         >>> output = ops.logsigmoid(x)
         >>> print(output)
         [-0.31326166 -0.12692806 -0.04858734]
     """
-    output = _get_cache_prim(P.Mul)()(x, -1)
-    output = _get_cache_prim(P.Exp)()(output)
-    output = _get_cache_prim(P.Add)()(output, 1)
-    output = _get_cache_prim(P.Reciprocal)()(output)
+    output = _get_cache_prim(P.Sigmoid)()(x)
     ret = _get_cache_prim(P.Log)()(output)
     return ret
 
@@ -2826,6 +2957,9 @@ def dense(input, weight, bias=None):
 
     .. math::
         output = input * weight^{T} + bias
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         input (Tensor): Input Tensor of shape :math:`(*, in\_channels)`,
@@ -2847,6 +2981,8 @@ def dense(input, weight, bias=None):
         ``Ascend`` ``GPU``  ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input = mindspore.Tensor([[-1., 1., 2.], [-3., -3., 1.]], mindspore.float32)
         >>> weight = mindspore.Tensor([[-2., -2., -2.], [0., -1., 0.]], mindspore.float32)
         >>> bias = mindspore.Tensor([0., 1.], mindspore.float32)
@@ -2867,6 +3003,7 @@ def dense(input, weight, bias=None):
 
 @_primexpr
 def check_dense_inputs_same_shape(input1_shape, input2_shape, prim_name=None):
+    """check bidense input Tensors' shape"""
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if input1_shape[:-1] != input2_shape[:-1]:
         raise ValueError(f"{msg_prefix} dimensions except the last of 'input1' must be same as 'input2', but got "
@@ -2879,6 +3016,9 @@ def bidense(input1, input2, weight, bias=None):
 
     .. math::
         output = input1^{T} weight input2 + bias
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         input1 (Tensor): Input Tensor of shape :math:`(*, in1\_channels)`,
@@ -2908,20 +3048,22 @@ def bidense(input1, input2, weight, bias=None):
         ``Ascend`` ``GPU``  ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
         >>> input1 = mindspore.Tensor([[-1.1283, 1.2603],
-        >>>                            [0.0214, 0.7801],
-        >>>                            [-1.2086, 1.2849]], mindspore.float32)
+        ...                            [0.0214, 0.7801],
+        ...                            [-1.2086, 1.2849]], mindspore.float32)
         >>> input2 = mindspore.Tensor([[-0.4631, 0.3238, 0.4201],
-        >>>                            [0.6215, -1.0910, -0.5757],
-        >>>                            [-0.7788, -0.0706, -0.7942]], mindspore.float32)
+        ...                            [0.6215, -1.0910, -0.5757],
+        ...                            [-0.7788, -0.0706, -0.7942]], mindspore.float32)
         >>> weight = mindspore.Tensor([[[-0.3132, 0.9271, 1.1010],
-        >>>                             [0.6555, -1.2162, -0.2987]],
-        >>>                            [[1.0458, 0.5886, 0.2523],
-        >>>                             [-1.3486, -0.8103, -0.2080]],
-        >>>                            [[1.1685, 0.5569, -0.3987],
-        >>>                             [-0.4265, -2.6295, 0.8535]],
-        >>>                            [[0.6948, -1.1288, -0.6978],
-        >>>                             [0.3511, 0.0609, -0.1122]]], mindspore.float32)
+        ...                             [0.6555, -1.2162, -0.2987]],
+        ...                            [[1.0458, 0.5886, 0.2523],
+        ...                             [-1.3486, -0.8103, -0.2080]],
+        ...                            [[1.1685, 0.5569, -0.3987],
+        ...                             [-0.4265, -2.6295, 0.8535]],
+        ...                            [[0.6948, -1.1288, -0.6978],
+        ...                             [0.3511, 0.0609, -0.1122]]], mindspore.float32)
         >>> output = ops.bidense(input1, input2, weight)
         >>> print(output)
         [[-2.0612743 0.5581219 0.22383511 0.8667302]
@@ -3026,6 +3168,9 @@ def deformable_conv2d(x, weight, offsets, kernel_size, strides, padding, bias=No
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
         >>> x = Tensor(np.ones((4, 3, 10, 10)), mstype.float32)
         >>> kh, kw = 3, 3
         >>> weight = Tensor(np.ones((5, 3, kh, kw)), mstype.float32)
@@ -3083,6 +3228,8 @@ def pdist(input, p=2.0):
         ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]).astype(np.float32))
         >>> y = ops.pdist(x, p=2.0)
         >>> print(y)
@@ -3092,7 +3239,7 @@ def pdist(input, p=2.0):
     return pdist_(input)
 
 
-@constexpr
+@_primexpr
 def _check_pad_inputs(padding):
     """check the input of pad"""
     if len(padding) % 2 != 0:
@@ -3257,12 +3404,10 @@ def relu(input):
         output one more Mask.
 
     Args:
-        input (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, data type is
-          `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+        input (Tensor): Input Tensor of numeric types.
 
     Returns:
-        Tensor of shape :math:`(N, *)`, with the same dtype and shape as the `input`.
+        Tensor, has the same dtype and shape as `input_x`.
 
     Raises:
         TypeError: If dtype of `input` is not a number.
@@ -3272,6 +3417,9 @@ def relu(input):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> output = ops.relu(input_x)
         >>> print(output)
@@ -3293,7 +3441,7 @@ def relu6(x):
     It returns :math:`\min(\max(0,x), 6)` element-wise.
 
     Args:
-        x (Tensor): Tensor of shape :math:`(N, *)` with float16 or float32 data type.
+        x (Tensor): Input Tensor of float16 or float32 data type.
 
     Returns:
         Tensor, with the same dtype and shape as the `x`.
@@ -3306,6 +3454,9 @@ def relu6(x):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> result = ops.relu6(input_x)
         >>> print(result)
@@ -3353,6 +3504,9 @@ def prelu(x, weight):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(-6, 6).reshape((2, 3, 2)), mindspore.float32)
         >>> weight = Tensor(np.array([0.1, 0.6, -0.3]), mindspore.float32)
         >>> output = ops.prelu(x, weight)
@@ -3403,6 +3557,9 @@ def rrelu(input, lower=1.0 / 8, upper=1.0 / 3):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[-1.0, 4.0], [2.0, 0]]), mindspore.float32)
         >>> output = ops.rrelu(x)
         >>> print(output)
@@ -3471,6 +3628,7 @@ def mirror_pad(input_x, paddings, mode):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor([[1,2,3], [4,5,6], [7,8,9]])
         >>> mode = "REFLECT"
         >>> paddings = Tensor([[1, 1], [2, 2]])
@@ -3558,8 +3716,13 @@ def cross_entropy(input, target, weight=None, ignore_index=-100, reduction='mean
             data type must be float16 or float32. Default: ``None`` .
         ignore_index (int): Specifies a target value that is ignored
             and does not contribute to the input gradient. Default: ``-100`` .
-        reduction (str):  Apply specific reduction method to the output: ``'none'`` , ``'mean'`` , or ``'sum'`` .
-            Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the weighted mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
+
         label_smoothing (float): Label smoothing values, a regularization tool used to prevent the model
             from overfitting when calculating Loss. The value range is [0.0, 1.0]. Default value: ``0.0`` .
 
@@ -3570,6 +3733,9 @@ def cross_entropy(input, target, weight=None, ignore_index=-100, reduction='mean
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> # Case 1: Indices labels
         >>> inputs = mindspore.Tensor(np.random.randn(3, 5), mindspore.float32)
         >>> target = mindspore.Tensor(np.array([1, 0, 4]), mindspore.int32)
@@ -3585,7 +3751,6 @@ def cross_entropy(input, target, weight=None, ignore_index=-100, reduction='mean
     check_int_const(ignore_index, 'ignore_index', "cross_entropy_loss")
     check_non_negative_float_const(label_smoothing, 'label_smoothing', "cross_entropy_loss")
     check_string_const(reduction, ['none', 'mean', 'sum'], 'reduction', "cross_entropy_loss")
-
     class_dim = 0 if input.ndim == 1 else 1
     if target.dtype in [mstype.float32, mstype.float16]:
         return _cross_entropy(input, target, class_dim, weight, reduction, label_smoothing)
@@ -3653,8 +3818,13 @@ def nll_loss(inputs, target, weight=None, ignore_index=-100, reduction='mean', l
             The data type must be float16 or float32. Default: ``None`` .
         ignore_index (int): Specifies a target value that is ignored
             and does not contribute to the input gradient. Default: ``-100`` .
-        reduction (str):  Apply specific reduction method to the output: ``'none'`` , ``'mean'`` , or ``'sum'`` .
-            Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the weighted mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
+
         label_smoothing (float): Label smoothing values, a regularization tool used to prevent the model
             from overfitting when calculating Loss. The value range is [0.0, 1.0]. Default value: ``0.0`` .
 
@@ -3665,7 +3835,9 @@ def nll_loss(inputs, target, weight=None, ignore_index=-100, reduction='mean', l
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> inputs = mindspore.Tensor(np.random.randn(3, 5), mindspore.float32)
         >>> target = mindspore.Tensor(np.array([1, 0, 4]), mindspore.int32)
         >>> output = ops.nll_loss(inputs, target)
@@ -3769,9 +3941,12 @@ def l1_loss(input, target, reduction='mean'):
         input (Tensor): Predicted value, Tensor of any dimension.
         target (Tensor): Target value, usually has the same shape as the `input`.
             If `input` and `target` have different shape, make sure they can broadcast to each other.
-        reduction (str, optional): Type of reduction to be applied to loss.
-            The optional value is ``"mean"`` , ``"sum"`` or
-            ``"none"`` . Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Returns:
         Tensor or Scalar, if `reduction` is "none", return a Tensor with same shape and dtype as `input`.
@@ -3786,6 +3961,8 @@ def l1_loss(input, target, reduction='mean'):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
         >>> x = ms.Tensor([[1, 2, 3], [4, 5, 6]], mstype.float32)
         >>> target = ms.Tensor([[6, 5, 4], [3, 2, 1]], mstype.float32)
         >>> output = ops.l1_loss(x, target, reduction="mean")
@@ -3834,8 +4011,12 @@ def smooth_l1_loss(input, target, beta=1.0, reduction='none'):
         target (Tensor): Ground truth data, tensor of shape :math:`(N, *)`, same shape and dtype as the `input`.
         beta (float): A parameter used to control the point where the function will change between
             L1 to L2 loss. The value should be greater than zero. Default: ``1.0`` .
-        reduction (str): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` or ``'sum'`` .
-            Default: ``'none'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Returns:
         Tensor, if `reduction` is 'none', then output is a tensor with the same shape as `input`.
@@ -3852,6 +4033,9 @@ def smooth_l1_loss(input, target, beta=1.0, reduction='none'):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> logits = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> labels = Tensor(np.array([1, 2, 2]), mindspore.float32)
         >>> output = ops.smooth_l1_loss(logits, labels)
@@ -3892,6 +4076,8 @@ def threshold(input, thr, value):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
         >>> inputs = mindspore.Tensor([0.0, 2, 3], mindspore.float32)
         >>> outputs = ops.threshold(inputs, 1, 100)
         >>> print(outputs)
@@ -3940,6 +4126,9 @@ def leaky_relu(input, alpha=0.2):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> print(ops.leaky_relu(x, alpha=0.2))
         [[-0.2  4.  -1.6]
@@ -3978,6 +4167,9 @@ def intopk(x1, x2, k):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x1 = Tensor(np.array([[1, 8, 5, 2, 7], [4, 9, 1, 3, 5]]), mindspore.float32)
         >>> x2 = Tensor(np.array([1, 3]), mindspore.int32)
         >>> output = ops.intopk(x1, x2, 3)
@@ -4011,11 +4203,15 @@ def log_softmax(logits, axis=-1):
         TypeError: If `axis` is not an int.
         TypeError: If dtype of `logits` is neither float16 nor float32.
         ValueError: If `axis` is not in range [-len(logits.shape), len(logits.shape)).
+        ValueError: If dimension of `logits` is less than 1.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> logits = Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
         >>> output = ops.log_softmax(logits)
         >>> print(output)
@@ -4060,6 +4256,9 @@ def lrn(x, depth_radius=5, bias=1.0, alpha=1.0, beta=0.5, norm_region="ACROSS_CH
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.array([[[[0.1], [0.2]],
         ...                       [[0.3], [0.4]]]]), mindspore.float32)
         >>> output = ops.lrn(input_x)
@@ -4087,29 +4286,35 @@ def mish(x):
     <https://arxiv.org/abs/1908.08681>`_.
 
     Args:
-        x (Tensor): Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-            additional dimensions, with float16 or float32 data type.
+        x (Tensor): The input Tensor with float16, float32 or float64 data type.
 
     Returns:
         Tensor, with the same type and shape as the `x`.
 
     Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> output = ops.mish(input_x)
         >>> print(output)
         [[-3.0340147e-01  3.9974129e+00 -2.68311895e-03]
          [ 1.9439590e+00  -3.3576239e-02 8.99999990e+00]]
+        >>> input_x = Tensor(2.1, mindspore.float32)
+        >>> output = ops.mish(input_x)
+        >>> print(output)
+        2.050599
     """
     return mish_(x)
 
 
-@constexpr
+@_primexpr
 def _check_value_type(arg_name, arg_value, valid_types, prim_name=None):
     """Checks whether a value is instance of some types."""
     return validator.check_value_type(arg_name, arg_value, valid_types, prim_name)
@@ -4189,6 +4394,17 @@ def margin_ranking_loss(input1, input2, target, margin=0.0, reduction='mean'):
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor, ops
+        >>> import numpy as np
+        >>> input1 = Tensor(np.array([0.3864, -2.4093, -1.4076]), ms.float32)
+        >>> input2 = Tensor(np.array([-0.6012, -1.6681, 1.2928]), ms.float32)
+        >>> target = ops.Sign()(Tensor(np.array([-2, -2, 3]), ms.float32))
+        >>> output = ops.margin_ranking_loss(input1, input2, target)
+        >>> print(output)
+        1.2293333
     """
     margin = _check_value_type("margin", margin, [float], "margin_ranking_loss")
     _check_is_tensor('input1', input1, "margin_ranking_loss")
@@ -4226,9 +4442,12 @@ def cosine_embedding_loss(input1, input2, target, margin=0.0, reduction="mean"):
         target (Tensor): Contains value 1 or -1. Suppose the shape of `input1` is
           :math:`(x_1, x_2, x_3, ..., x_R)`, then the shape of `target` must be :math:`(x_1, x_3, x_4, ..., x_R)`.
         margin (float, optional): Should be in [-1.0, 1.0]. Default: 0.0.
-        reduction (str, optional): Specifies which reduction to be applied to the output. It must be one of
-          ``"none"`` , ``"mean"`` , and ``"sum"`` ,
-          meaning no reduction, reduce mean and sum on output, respectively. Default: ``"mean"`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Returns:
         Tensor or Scalar, if `reduction` is "none", its shape is the same as `target`.
@@ -4243,6 +4462,9 @@ def cosine_embedding_loss(input1, input2, target, margin=0.0, reduction="mean"):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> intput1 = Tensor(np.array([[0.3, 0.8], [0.4, 0.3]]), mindspore.float32)
         >>> intput2 = Tensor(np.array([[0.4, 1.2], [-0.4, -0.9]]), mindspore.float32)
         >>> target = Tensor(np.array([1, -1]), mindspore.int32)
@@ -4333,6 +4555,9 @@ def max_pool3d(x, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=Fal
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(2 * 1 * 2 * 2 * 2).reshape((2, 1, 2, 2, 2)), mindspore.float32)
         >>> output_tensor, argmax = ops.max_pool3d(x, kernel_size=2, stride=1, padding=1, return_indices=True)
         >>> print(output_tensor.shape)
@@ -4374,14 +4599,24 @@ def grid_sample(input, grid, mode='bilinear', padding_mode='zeros', align_corner
 
     Args:
         input (Tensor): input with shape of :math:`(N, C, H_{in}, W_{in})` (4-D case) or :math:`(N, C, D_{in},
-            H_{in}, W_{in})` (5-D case) and dtype of float32 or float64.
+            H_{in}, W_{in})` (5-D case) and dtype of float16, float32 or float64.
         grid (Tensor): flow-field with shape of :math:`(N, H_{out}, W_{out}, 2)` (4-D case) or :math:`(N, D_{out},
             H_{out}, W_{out}, 3)` (5-D case) and same dtype as `input`.
         mode (str): An optional string specifying the interpolation method. The optional values are
-            'bilinear', 'nearest'. Default: ``'bilinear'`` . Note: `bicubic` is not supported yet. When
+            ``'bilinear'``, ``'nearest'``. Default: ``'bilinear'`` . Note: `bicubic` is not supported yet. When
             `mode="bilinear"` and the input is 5-D, the interpolation mode used internally will actually
             be trilinear. However, when the input is 4-D, the interpolation mode will legistimately be bilinear.
             Default: ``'bilinear'`` .
+
+            - ``'nearest'``: Nearest neighbor interpolation. Each output pixel is assigned the value of the
+              nearest input pixel. This method is simple and fast but can result in blocky or pixelated outputs.
+            - ``'bilinear'``: Bilinear interpolation. Each output pixel is a weighted average of the four nearest input
+              pixels, computed using bilinear interpolation. This method produces smoother results compared
+              to nearest neighbor interpolation.
+            - ``'trilinear'``: Trilinear interpolation. This is an extension of bilinear interpolation to 3D data.
+              It performs bilinear interpolation in the two spatial dimensions and linear interpolation along
+              the third dimension. It is commonly used for volume or 3D image interpolation.
+
         padding_mode (str): An optional string specifying the pad method. The optional values are "zeros", "border" or
             "reflection". Default: ``'zeros'`` .
         align_corners (bool): An optional bool. If set to `True`, the extrema (-1 and 1) are considered as referring to
@@ -4408,6 +4643,8 @@ def grid_sample(input, grid, mode='bilinear', padding_mode='zeros', align_corner
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.arange(16).reshape((2, 2, 2, 2)).astype(np.float32))
         >>> grid = Tensor(np.arange(0.2, 1, 0.1).reshape((2, 2, 1, 2)).astype(np.float32))
         >>> output = ops.grid_sample(input_x, grid, mode='bilinear', padding_mode='zeros',
@@ -4460,10 +4697,13 @@ def ctc_loss(log_probs, targets, input_lengths, target_lengths, blank=0, reducti
         input_lengths (Union(tuple, Tensor)): Lengths of the input. A tuple or Tensor of shape(N).
         target_lengths (Union(tuple, Tensor)): Lengths of the target. A tuple or Tensor of shape(N).
         blank (int, optional): The blank label. Default: ``0`` .
-        reduction (str, optional): Implements the reduction method to the output with
-            ``'none'`` , ``'mean'`` , or ``'sum'`` ,
-            respectively indicate that no calculation is specified, that the mean is used, and that is calculated
-            using summation. Default: ``"mean"`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
+
         zero_infinity (bool, optional): Whether to set infinite loss and correlation gradient to 0. Default: ``False`` .
 
     Returns:
@@ -4488,6 +4728,9 @@ def ctc_loss(log_probs, targets, input_lengths, target_lengths, blank=0, reducti
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> from mindspore import dtype as mstype
         >>> log_probs = Tensor(np.array([[[0.3, 0.6, 0.6]],
         ...                              [[0.9, 0.4, 0.2]]]).astype(np.float32))
         >>> targets = Tensor(np.array([[0, 1]]), mstype.int32)
@@ -4544,8 +4787,12 @@ def gaussian_nll_loss(x, target, var, full=False, eps=1e-6, reduction='mean'):
         full (bool, optional): Include the constant term in the loss calculation. When :math:`full=True`,
             the constant term will be :math:`const = 0.5*log(2\pi)`. Default: ``False``.
         eps (float, optional): Used to improve the stability of log function must be greater than 0. Default: ``1e-6`` .
-        reduction (str, optional): Apply specific reduction method to the
-            output: ``"none"``, ``"mean"``, or ``"sum"``. Default: ``'mean'``.
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Returns:
         Tensor or Tensor scalar, the computed loss depending on :math:`reduction`.
@@ -4617,9 +4864,30 @@ def gaussian_nll_loss(x, target, var, full=False, eps=1e-6, reduction='mean'):
 
 
 @_primexpr
-def _check_hinge_embedding_loss(shape, shape2, prim_name):
+def _check_hinge_embedding_loss(shape, shape2):
     if shape2 != shape:
-        raise ValueError(f"For '{prim_name}' the input tensor and the labels must have the same shape.")
+        raise ValueError(f"For 'HingeEmbeddingLoss' the input tensor and the labels must have the same shape.")
+
+
+@_primexpr
+def _check_hinge_embedding_loss_type(inputs_dtype, targets_dtype, inputs, targets, margin, reduction):
+    """Check hinge embedding loss type."""
+    if not isinstance(margin, (float, int)):
+        raise TypeError(f"For 'HingeEmbeddingLoss', 'margin' must be a float or int, but got {type(margin)}.")
+    if reduction not in ['none', 'mean', 'sum']:
+        raise ValueError(f"For 'HingeEmbeddingLoss', 'reduction' must be one of 'none', 'mean', 'sum',"
+                         f"but got {reduction}.")
+    if not isinstance(inputs, Tensor):
+        raise TypeError(f"For 'HingeEmbeddingLoss', the first input must be a Tensor, but got {type(inputs)}.")
+    if not isinstance(targets, Tensor):
+        raise TypeError(f"For 'HingeEmbeddingLoss', the second input must be a Tensor, but got {type(targets)}.")
+
+    if inputs_dtype not in mstype.float_type:
+        raise TypeError(f"For 'HingeEmbeddingLoss', the dtype of the first input must be float, but got "
+                        f"{inputs_dtype}.")
+    if targets_dtype not in mstype.float_type:
+        raise TypeError(f"For 'HingeEmbeddingLoss', the dtype of the second input must be float, but got "
+                        f"{targets_dtype}.")
 
 
 def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
@@ -4650,9 +4918,12 @@ def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
             Has the same shape as `inputs`, contains -1 or 1.
         margin (float, int): Threshold defined by Hinge Embedding Loss :math:`margin`.
             Represented as :math:`\Delta` in the formula. Default: ``1.0`` .
-        reduction (str): Specify the computing method to be applied to the outputs:
-            ``'none'`` , ``'mean'`` , or ``'sum'`` .
-            Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Returns:
         Tensor or Tensor scalar, the computed loss depending on :math:`reduction`.
@@ -4680,30 +4951,12 @@ def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
         >>> print(loss)
         0.16666666
     """
-    def _check(inputs_dtype):
-        targets_dtype = targets.dtype
-        if not isinstance(margin, (float, int)):
-            raise TypeError(f"For 'HingeEmbeddingLoss', 'margin' must be a float or int, but got {type(margin)}.")
-        if reduction not in ['none', 'mean', 'sum']:
-            raise ValueError(f"For 'HingeEmbeddingLoss', 'reduction' must be one of 'none', 'mean', 'sum',"
-                             f"but got {reduction}.")
-        if not isinstance(inputs, Tensor):
-            raise TypeError(f"For 'HingeEmbeddingLoss', the first input must be a Tensor, but got {type(inputs)}.")
-        if not isinstance(targets, Tensor):
-            raise TypeError(f"For 'HingeEmbeddingLoss', the second input must be a Tensor, but got {type(targets)}.")
-
-        if inputs_dtype not in mstype.float_type:
-            raise TypeError(f"For 'HingeEmbeddingLoss', the dtype of the first input must be float, but got "
-                            f"{inputs_dtype}.")
-        if targets_dtype not in mstype.float_type:
-            raise TypeError(f"For 'HingeEmbeddingLoss', the dtype of the second input must be float, but got "
-                            f"{targets_dtype}.")
-
     inputs_dtype = inputs.dtype
-    _check(inputs_dtype)
+    targets_dtype = targets.dtype
+    _check_hinge_embedding_loss_type(inputs_dtype, targets_dtype, inputs, targets, margin, reduction)
     _shape = inputs.shape
     _t_shape = targets.shape
-    _check_hinge_embedding_loss(_shape, _t_shape, 'HingeEmbeddingLoss')
+    _check_hinge_embedding_loss(_shape, _t_shape)
 
     min_val = Tensor(0, inputs_dtype)
     pos_index = targets > 0
@@ -4758,6 +5011,9 @@ def ctc_greedy_decoder(inputs, sequence_length, merge_repeated=True):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> inputs = Tensor(np.array([[[0.6, 0.4, 0.2], [0.8, 0.6, 0.3]],
         ...                           [[0.0, 0.6, 0.0], [0.5, 0.4, 0.5]]]), mindspore.float32)
         >>> sequence_length = Tensor(np.array([2, 2]), mindspore.int32)
@@ -4845,6 +5101,9 @@ def conv3d_transpose(inputs, weight, pad_mode='valid', padding=0, stride=1, dila
         TypeError: If data type of dout and weight is not float16.
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
         >>> dout = Tensor(np.ones([32, 16, 10, 32, 32]), mindspore.float16)
         >>> weight = Tensor(np.ones([16, 3, 4, 6, 2]), mindspore.float16)
         >>> output = conv3d_transpose(dout, weight)
@@ -4875,16 +5134,26 @@ def _manipulate_padding(padding, dim):
     return ms_padding
 
 
-def _manipulate_dilation(dilation, dim=1):
-    """convert 1d dilation to 2d"""
-    if isinstance(dilation, int):
-        return 1, dilation
-    if isinstance(dilation, (tuple, list)):
-        if len(dilation) != 1:
-            raise ValueError(f"For 'conv{dim}d', dilation must be a tuple/list with 1 element or int, \
-            but got {dilation}.")
-        return 1, dilation[0]
-    return dilation
+def _dim_manipulation(x, name):
+    """convert 1d dilation, stride, etc. to 2d"""
+    if isinstance(x, int):
+        if x <= 0:
+            raise ValueError(f"For 'conv1d', {name} must be a positive int, but got {x}.")
+        return 1, x
+    if isinstance(x, (tuple, list)):
+        if len(x) != 1:
+            raise ValueError(f"For 'conv1d', {name} must be a tuple/list with 1 element or int, but got {x}.")
+        if x[0] <= 0:
+            raise ValueError(f"For 'conv1d', elements in {name} must be positive int, but got {x}.")
+        return 1, x[0]
+    raise ValueError(f"For 'conv1d', {name} must be an int or a tuple/list with 1 element, but got {x}.")
+
+
+def _check_conv_iterable_lengths(iterable, dim, iter_name):
+    """check iterables lengths used in conv functions"""
+    if len(iterable) != dim:
+        raise ValueError(f"For 'conv{dim}d', the {iter_name} must be a int or a tuple/list with length {dim}, "
+                         f"but got {iterable}.")
 
 
 def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dilation=1, groups=1):
@@ -4946,9 +5215,9 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
 
             - pad: Implicit paddings on both sides of the input `x`. The number of `padding` will be padded to the input
               Tensor borders. `padding` must be greater than or equal to 0.
-        padding (Union(int, tuple[int]), optional): Implicit paddings on both sides of `input`, meaning the paddings of
-            left and right are the same, equal to padding or padding[0] when padding is a tuple of 1 integer.
-            Default: ``0`` .
+        padding (Union(int, tuple[int], list[int]), optional): Implicit paddings on both sides of `input`, meaning the
+            paddings of left and right are the same, equal to padding or padding[0] when padding is a tuple of
+            1 integer. Default: ``0`` .
         dilation (Union(int, tuple[int]), optional): Gaps between kernel elements. The data type is int or a tuple of
             1 integer. Specifies the dilation rate to use for dilated convolution. If set to be :math:`k > 1`,
             there will be :math:`k - 1` pixels skipped for each sampling location. Its value must be greater than or
@@ -4969,9 +5238,12 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         ValueError: If `pad_mode` is not equal to 'pad' and `padding` is greater than 0.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(64).reshape((4, 4, 4)), mindspore.float32)
         >>> weight = Tensor(np.arange(8).reshape((2, 2, 2)), mindspore.float32)
         >>> bias = Tensor([-0.12345, 2.7683], ms.float32)
@@ -4979,6 +5251,10 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         >>> print(output.shape)
         (4, 2, 5)
     """
+    if input.ndim != 3:
+        raise ValueError(f"For 'conv1d', the input must be a 3D Tensor, but got input of {input.ndim}D.")
+    if weight.ndim != 3:
+        raise ValueError(f"For 'conv1d', the weight must be a 3D Tensor, but got input of {weight.ndim}D.")
     _expand = _get_cache_prim(P.ExpandDims)()
     expanded_input = _expand(input, 2)
     sqz = _get_cache_prim(P.Squeeze)(2)
@@ -4993,8 +5269,15 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
             raise ValueError(f"For 'conv1d', padding must be a tuple or list with 1 element or int, but got {padding}.")
         padding = (0, 0, padding[0], padding[0])
     else:
-        raise ValueError(f"For 'conv1d', padding must be a tuple, list or int, but got {type(padding)}.")
-    dilation = _manipulate_dilation(dilation)
+        raise TypeError(f"For 'conv1d', padding must be a tuple, list or int, but got {type(padding)}.")
+    input_shape = input.shape
+    in_channel = input_shape[1]
+    if not (in_channel % groups == 0 and out_channel % groups == 0):
+        raise ValueError(f"The argument 'groups' should be divisible by 'in_channel' " \
+                         f"and 'out_channel', but got group:{groups}, in_channel:{in_channel}, " \
+                         f"out_channel:{out_channel}.")
+    dilation = _dim_manipulation(dilation, name='dilation')
+    stride = _dim_manipulation(stride, name='stride')
     conv = _get_cache_prim(P.Conv2D)(out_channel, kernel_size, 1, pad_mode, padding, stride, dilation, groups, "NCHW")
     conv_res = conv(expanded_input, expanded_weight)
     squeezed_conv_res = sqz(conv_res)
@@ -5002,6 +5285,9 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         return squeezed_conv_res
     if not isinstance(bias, Tensor):
         raise TypeError(f"For 'conv1d', the 'bias' must be a Tensor, but got {type(bias)}.")
+    if bias.shape[0] != out_channel:
+        raise ValueError(f"For 'conv1d', given weight of size {weight_shape}, expected bias to be 1-dimensional with " \
+                        f"{out_channel} elements, but got bias of size {bias.shape[0]} instead.")
     output = bias_add(squeezed_conv_res, bias)
     return output
 
@@ -5070,10 +5356,10 @@ def conv2d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
 
             - pad: Implicit paddings on both sides of the input `x`. The number of `padding` will be padded to the input
               Tensor borders. `padding` must be greater than or equal to 0.
-        padding (Union(int, tuple[int]), optional): Implicit paddings on both sides of the input `x`.
+        padding (Union(int, tuple[int], list[int]), optional): Implicit paddings on both sides of the input `x`.
             If `padding` is one integer, the paddings of top, bottom, left and right are the same, equal to padding.
-            If `padding` is a tuple with two integers, the padding of top adn bottom is padding[0], and the padding of
-            left and right is padding[1]. Default: ``0`` .
+            If `padding` is a tuple/list with 2 integers, the padding of top adn bottom is padding[0],
+            and the padding of left and right is padding[1]. Default: ``0`` .
         dilation (Union(int, tuple[int]), optional): Gaps between kernel elements.The data type is int or a tuple of
             2 integers. Specifies the dilation rate to use for dilated convolution. If set to be :math:`k > 1`,
             there will be :math:`k - 1` pixels skipped for each sampling location. Its value must
@@ -5090,29 +5376,45 @@ def conv2d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         ValueError: If  the shape of `bias` is not :math:`C_{out}` .
         ValueError: If `stride` or `dilation` is less than 1.
         ValueError: If `pad_mode` is not one of 'same', 'valid' or 'pad'.
-        ValueError: If `padding` is a tuple whose length is not equal to 2.
+        ValueError: If `padding` is a tuple/list whose length is not equal to 2.
         ValueError: If `pad_mode` is not equal to 'pad' and `padding` is greater than 0.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
         >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
         >>> output = ops.conv2d(x, weight)
         >>> print(output.shape)
         (10, 32, 30, 30)
     """
+    if isinstance(stride, (tuple, list)):
+        _check_conv_iterable_lengths(stride, dim=2, iter_name='stride')
+    if isinstance(dilation, (tuple, list)):
+        _check_conv_iterable_lengths(dilation, dim=2, iter_name='dilation')
     if isinstance(padding, (tuple, list)):
         padding = _manipulate_padding(padding, dim=2)
     weight_shape = weight.shape
     out_channel = weight_shape[0]
     kernel_size = weight_shape[2:4]
+    input_shape = input.shape
+    in_channel = input_shape[1]
+    if not (in_channel % groups == 0 and out_channel % groups == 0):
+        raise ValueError(f"The argument 'groups' should be divisible by 'in_channel' " \
+                         f"and 'out_channel', but got group:{groups}, in_channel:{in_channel}, " \
+                         f"out_channel:{out_channel}.")
     conv = _get_cache_prim(P.Conv2D)(out_channel, kernel_size, 1, pad_mode, padding, stride, dilation, groups, "NCHW")
     if bias is None:
         return conv(input, weight)
     if not isinstance(bias, Tensor):
         raise TypeError(f"For 'conv2d', the 'bias' must be a Tensor, but got {type(bias)}.")
+    if bias.shape[0] != out_channel:
+        raise ValueError(f"For 'conv2d', Given weight of size {weight_shape}, expected bias to be 1-dimensional with " \
+                        f"{out_channel} elements, but got bias of size {bias.shape[0]} instead.")
     conv_result = conv(input, weight)
     output = bias_add(conv_result, bias)
     return output
@@ -5133,19 +5435,22 @@ def hardsigmoid(input):
     where :math:`x_i` is an element of the input Tensor.
 
     Args:
-        input (Tensor): Hard Sigmoid input, with float16, float32 or float64 data type.
+        input (Tensor): The input Tensor.
 
     Returns:
         A Tensor whose dtype and shape are the same as `input`.
 
     Raises:
         TypeError: If `input` is not a Tensor.
-        TypeError: If dtype of `input` is not float16, float32 or float64.
+        TypeError: If dtype of `input` is not int or float.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([ -3.5,  0,  4.3]), mindspore.float32)
         >>> output = ops.hardsigmoid(x)
         >>> print(output)
@@ -5185,6 +5490,8 @@ def hardtanh(input, min_val=-1.0, max_val=1.0):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor([-1, -2, 0, 2, 1], mindspore.float16)
         >>> output = ops.hardtanh(x, min_val=-1.0, max_val=1.0)
         >>> print(output)
@@ -5234,9 +5541,13 @@ def huber_loss(input, target, reduction='mean', delta=1.0):
         target (Tensor): Target value, has same dtype and shape as the `input` in common cases.
             However, when the shape of `target` is different from the shape of `input`,
             and they should be broadcasted to each other.
-        reduction (str): Type of reduction to be applied to loss.
-            The optional values are ``'mean'`` , ``'sum'`` and ``'none'`` .
-            Default: ``'mean'``.
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
+
         delta (Union[int, float]): The threshold to change between two type of loss.
             The value must be greater than zero. Default: ``1.0`` .
 
@@ -5255,6 +5566,8 @@ def huber_loss(input, target, reduction='mean', delta=1.0):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor([1, 2, 10, 2], mindspore.float32)
         >>> target = Tensor([1, 5, 1, 20], mindspore.float32)
         >>> output = ops.huber_loss(x, target, reduction="mean", delta=2)
@@ -5314,6 +5627,9 @@ def adaptive_avg_pool1d(input, output_size):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
         >>> output = ops.adaptive_avg_pool1d(input, output_size=2)
         >>> print(output.shape)
@@ -5410,6 +5726,8 @@ def batch_norm(input_x, running_mean, running_var, weight, bias, training=False,
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor([[1.0, 2.0], [3.0, 4.0]], mindspore.float32)
         >>> running_mean = Tensor([0.5, 1.5], mindspore.float32)
         >>> running_var = Tensor([0.1, 0.2], mindspore.float32)
@@ -5446,6 +5764,9 @@ def bias_add(input_x, bias):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.arange(6).reshape((2, 3)), mindspore.float32)
         >>> bias = Tensor(np.random.random(3).reshape((3)), mindspore.float32)
         >>> output = ops.bias_add(input_x, bias)
@@ -5491,11 +5812,12 @@ def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
             the loss function
             will not consider any sample weights, and each sample will be treated as having equal importance
             when calculating the loss.
-        reduction (str, optional): Specify the protocol calculation method used to output the results.
-            Its value must be one of ``'none'`` , ``'mean'`` or ``'sum'`` ,
-            respectively indicate that no calculation method is
-            specified, using the average value for calculation, and using summation for calculation, not case-sensitive.
-            Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the weighted mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Returns:
         Tensor or Scalar. Returns Tensor that has the same dtype and shape as `logits` if `reduction` is 'none'.
@@ -5511,6 +5833,9 @@ def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> logits = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
         >>> labels = Tensor(np.array([0., 1., 0.]), mindspore.float32)
         >>> weight = Tensor(np.array([1, 2, 2]), mindspore.float32)
@@ -5582,9 +5907,9 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
             - pad: Implicit paddings on both sides of the input in depth, height and width. The number of `pad` will
               be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
 
-        padding (Union[int, tuple[int]], optional): The pad value to be filled. If `pad` is an integer,
+        padding (Union[int, tuple[int], list[int]], optional): The pad value to be filled. If `pad` is an integer,
             the paddings of head, tail, top, bottom, left and right are the same, equal to pad.
-            If `pad` is a tuple of 3 integers, the padding of head, tail, top, bottom,
+            If `pad` is a tuple/list of 3 integers, the padding of head, tail, top, bottom,
             left and right equal to pad[0], pad[0], pad[1], pad[1], pad[2] and pad[2] correspondingly. Default: ``0`` .
         dilation (Union[int, tuple[int]], optional): The data type is int or a tuple of 3 integers
             :math:`(dilation_d, dilation_h, dilation_w)`. Currently, dilation on depth only supports the case of 1
@@ -5638,13 +5963,16 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         ValueError: If the shape of `bias` is not :math:`C_{out}`.
         ValueError: If `stride` or `dilation` is less than 1.
         ValueError: If `pad_mode` is not one of 'same', 'valid' or 'pad'.
-        ValueError: If `padding` is a tuple whose length is not equal to 4.
+        ValueError: If `padding` is a tuple or list whose length is not equal to 3.
         ValueError: If `pad_mode` is not equal to 'pad' and `pad` is greater than 0.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.ones([16, 3, 10, 32, 32]), mindspore.float16)
         >>> weight = Tensor(np.ones([32, 3, 4, 3, 3]), mindspore.float16)
         >>> output = ops.conv3d(x, weight, pad_mode="same", padding=0, stride=1, dilation=1, groups=1)
@@ -5660,6 +5988,15 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
     weight_shape = weight.shape
     out_channel = weight_shape[0]
     kernel_size = weight_shape[2:5]
+    if isinstance(stride, (tuple, list)):
+        _check_conv_iterable_lengths(stride, dim=3, iter_name='stride')
+    if isinstance(dilation, (tuple, list)):
+        _check_conv_iterable_lengths(dilation, dim=3, iter_name='dilation')
+    input_shape = input.shape
+    in_channel = input_shape[1]
+    if not (in_channel % groups == 0 and out_channel % groups == 0):
+        raise ValueError("The argument 'groups' should be divisible by 'in_channel' " \
+                        "and 'out_channel'")
     if isinstance(padding, (list, tuple)):
         padding = _manipulate_padding(padding, dim=3)
     conv = _get_cache_prim(P.Conv3D)(out_channel, kernel_size, 1, pad_mode, padding, stride, dilation, groups, "NCDHW")
@@ -5672,7 +6009,7 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
     return output
 
 
-@constexpr
+@_primexpr
 def _check_positive_int(arg_value, arg_name=None, prim_name=None):
     validator.check_positive_int(arg_value, arg_name=arg_name, prim_name=prim_name)
 
@@ -5719,6 +6056,9 @@ def pixel_shuffle(input, upscale_factor):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import ops
         >>> input_x = np.arange(3 * 2 * 9 * 4 * 4).reshape((3, 2, 9, 4, 4))
         >>> input_x = mindspore.Tensor(input_x, mindspore.dtype.int32)
         >>> output = ops.pixel_shuffle(input_x, 3)
@@ -5781,6 +6121,9 @@ def pixel_unshuffle(input, downscale_factor):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = np.arange(8 * 8).reshape((1, 1, 8, 8))
         >>> input_x = mindspore.Tensor(input_x, mindspore.dtype.int32)
         >>> output = ops.pixel_unshuffle(input_x, 2)
@@ -5834,9 +6177,10 @@ def glu(x, axis=-1):
         TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import Tensor, ops
         >>> input = Tensor([[0.1,0.2,0.3,0.4],[0.5,0.6,0.7,0.8]])
         >>> output = ops.glu(input)
         >>> print(output)
@@ -5879,9 +6223,9 @@ def multi_margin_loss(input, target, p=1, margin=1, weight=None, reduction='mean
         reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
             ``'sum'`` . Default: ``'mean'`` .
 
-            - ``'none'`` : no reduction will be applied.
-            - ``'mean'`` : the sum of the output will be divided by the number of elements in the output.
-            - ``'sum'`` : the output will be summed.
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the weighted mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Returns:
         Tensor. If `reduction` is 'none', returns a Tensor with the same shape as `target`.
@@ -5903,6 +6247,9 @@ def multi_margin_loss(input, target, p=1, margin=1, weight=None, reduction='mean
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> inputs = Tensor(np.ones(shape=[3, 3]), mindspore.float32)
         >>> target = Tensor(np.array([1, 2, 1]), mindspore.int64)
         >>> weight = Tensor(np.array([1, 1, 1]), mindspore.float32)
@@ -5948,9 +6295,9 @@ def multilabel_margin_loss(input, target, reduction='mean'):
         reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
             ``'sum'`` . Default: ``'mean'`` .
 
-            - ``'none'`` : no reduction will be applied.
-            - ``'mean'`` : the sum of the output will be divided by the number of elements in the output.
-            - ``'sum'`` : the output will be summed.
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Returns:
         - **outputs** (Union[Tensor, Scalar]) - The loss of MultilabelMarginLoss. If `reduction` is "none", its shape
@@ -5968,6 +6315,9 @@ def multilabel_margin_loss(input, target, reduction='mean'):
         ``Ascend`` ``GPU``
 
     Examples:
+       >>> import mindspore
+       >>> import numpy as np
+       >>> from mindspore import Tensor, ops
        >>> inputs = Tensor(np.array([[0.1, 0.2, 0.4, 0.8], [0.2, 0.3, 0.5, 0.7]]), mindspore.float32)
        >>> target = Tensor(np.array([[1, 2, 0, 3], [2, 3, -1, 1]]), mindspore.int32)
        >>> output = ops.multilabel_margin_loss(inputs, target)
@@ -6005,9 +6355,12 @@ def multilabel_soft_margin_loss(input, target, weight=None, reduction='mean'):
         input (Tensor): A tensor of shape :math:`(N, C)` , where N is batch size and C is number of classes.
         target (Tensor): The label target Tensor which has the same shape as `input`.
         weight (Union[Tensor, int, float]): The manual rescaling weight given to each class. Default: ``None``.
-        reduction (str): Specifies which reduction to be applied to the output. It must be one of
-            ``'none'`` , ``'mean'`` , and ``'sum'`` , meaning no reduction, reduce mean and sum on output, respectively.
-            Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the weighted mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Returns:
         Tensor, the data type is the same as input, if the reduction is 'none',
@@ -6020,6 +6373,7 @@ def multilabel_soft_margin_loss(input, target, weight=None, reduction='mean'):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> from mindspore import Tensor, ops
         >>> input = Tensor([[0.3, 0.6, 0.6], [0.9, 0.4, 0.2]])
         >>> target = Tensor([[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]])
         >>> loss = ops.multilabel_soft_margin_loss(input, target, reduction='mean')
@@ -6091,6 +6445,9 @@ def elu(input_x, alpha=1.0):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
         >>> output = ops.elu(x)
         >>> print(output)
@@ -6138,6 +6495,8 @@ def gelu(input_x, approximate='none'):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor([1.0, 2.0, 3.0], mindspore.float32)
         >>> result = ops.gelu(x)
         >>> print(result)
@@ -6185,6 +6544,9 @@ def channel_shuffle(x, groups):
         ``Ascend`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> group = 2
         >>> x = Tensor(np.arange(1* 4 * 2 * 2).reshape(1, 4, 2, 2).astype(np.int16))
         >>> y = mindspore.ops.channel_shuffle(x, group)
@@ -6391,8 +6753,12 @@ def mse_loss(input, target, reduction='mean'):
         target (Tensor): The input label. Tensor of any dimension, same shape as the `input` in common cases.
             However, it supports that the shape of `input` is different from the shape of `target`
             and they should be broadcasted to each other.
-        reduction (str, optional): Type of reduction to be applied to loss.
-            The optional values are ``"mean"`` , ``"none"`` and ``"sum"`` . Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Returns:
         Tensor, loss of type float, the shape is zero if `reduction` is ``'mean'`` or ``'sum'`` ,
@@ -6406,6 +6772,9 @@ def mse_loss(input, target, reduction='mean'):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> logits = Tensor(np.array([1, 2, 3]), mindspore.float32)
         >>> labels = Tensor(np.array([[1, 1, 1], [1, 2, 2]]), mindspore.float32)
         >>> output = ops.mse_loss(logits, labels, reduction='none')
@@ -6435,16 +6804,11 @@ def mse_loss(input, target, reduction='mean'):
     if reduction == 'none':
         reduce_flag = False
 
-    limit = ops.fill(mstype.int32, (), len(x.shape))
-    perm = _get_cache_prim(P.Range)()(Tensor(0, mstype.int32),
-                                      limit,
-                                      Tensor(1, mstype.int32))
-
     if reduce_flag and average_flag:
-        x = _get_cache_prim(P.ReduceMean)()(x, perm)
+        x = _get_cache_prim(P.ReduceMean)()(x, _get_axis(x))
 
     if reduce_flag and not average_flag:
-        x = _get_cache_prim(P.ReduceSum)()(x, perm)
+        x = _get_cache_prim(P.ReduceSum)()(x, _get_axis(x))
 
     return _get_cache_prim(P.Cast)()(x, input_dtype)
 
@@ -6497,8 +6861,12 @@ def triplet_margin_loss(anchor, positive, negative, margin=1.0, p=2, eps=1e-06, 
         eps (float, optional): Add small value to avoid division by zero. Default: ``1e-06``.
         swap (bool, optional): The distance swap change the negative distance to the distance between positive
             sample and negative sample. Default: ``False`` .
-        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` , ``'sum'`` .
-            Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'``: no reduction will be applied.
+            - ``'mean'``: compute and return the mean of elements in the output.
+            - ``'sum'``: the outputelements will be summed.
 
     Returns:
         Tensor. If `reduction` is "none", its shape is :math:`(N)`. Otherwise, a scalar value will be returned.
@@ -6520,6 +6888,9 @@ def triplet_margin_loss(anchor, positive, negative, margin=1.0, p=2, eps=1e-06, 
         ``GPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> anchor = Tensor(np.array([[0.3, 0.7], [0.5, 0.5]]), mindspore.float32)
         >>> positive = Tensor(np.array([[0.4, 0.6], [0.4, 0.6]]), mindspore.float32)
         >>> negative = Tensor(np.array([[0.2, 0.9], [0.3, 0.7]]), mindspore.float32)
@@ -6620,7 +6991,7 @@ def _scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_ca
     return (output, attn)
 
 
-@constexpr
+@_primexpr
 def _check_qkv_shape(query_ndim, key_ndim, value_ndim):
     """Check the expected shape for `query, `key`, `value` and returns whether the input is batched."""
     # Shape check.
@@ -6643,7 +7014,7 @@ def _check_qkv_shape(query_ndim, key_ndim, value_ndim):
     return is_batched
 
 
-@constexpr
+@_primexpr
 def _check_kpm_shape(query_ndim, kmp_ndim):
     """check key_padding_mask shape"""
     if query_ndim == 3:
@@ -6657,7 +7028,7 @@ def _check_kpm_shape(query_ndim, kmp_ndim):
                              f"but got `key_padding_mask` with {kmp_ndim}D.")
 
 
-@constexpr
+@_primexpr
 def _check_attn_mask_shape(query_ndim, query_shape, key_shape, attn_mask_ndim,
                            attn_mask_shape, num_heads):
     """
@@ -6929,6 +7300,9 @@ def max_pool2d(x, kernel_size, stride=None, padding=0, dilation=1, return_indice
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.arange(20 * 16 * 50 * 32).reshape((20, 16, 50, 32)), mindspore.float32)
         >>> output_tensor, argmax = ops.max_pool2d(x, kernel_size=(3, 2), stride=(2, 1), return_indices=True)
         >>> print(output_tensor.shape)
@@ -6992,6 +7366,7 @@ __all__ = [
     'softsign',
     'softshrink',
     'soft_shrink',
+    'softplus',
     'selu',
     'silu',
     'soft_margin_loss',

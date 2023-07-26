@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,16 +30,42 @@ std::mutex cyl_bessel_mux_;
 
 // Compute the thread nums.
 Status CountThreadNums(size_t input_size, float block_size, size_t *task_num, size_t *once_compute_size) {
-  CHECK_FAIL_RETURN_UNEXPECTED(block_size != 0, "Invalid data, the value of 'block_size' should not be 0, but got 0.");
+  CHECK_FAIL_RETURN_UNEXPECTED(block_size > 0, "Invalid data, the value of 'block_size' should be greater than 0.");
   size_t audio_thread_num = 4;
   size_t thread_num =
     input_size < block_size * audio_thread_num ? std::ceil(input_size / block_size) : audio_thread_num;
   *once_compute_size = (input_size + thread_num - 1) / thread_num;
+  if (*once_compute_size % TWO == 1) {
+    *once_compute_size += 1;
+  }
   CHECK_FAIL_RETURN_UNEXPECTED((*once_compute_size) != 0,
                                "Invalid data, the value of 'once_compute_size' should not be 0, but got 0.");
   *task_num = input_size / (*once_compute_size);
   if (input_size % (*once_compute_size) != 0) {
     *task_num += 1;
+  }
+  return Status::OK();
+}
+
+Status AudioParallelLaunch(const std::function<void(size_t, size_t, size_t, size_t)> &task, size_t input_size,
+                           float block_size) {
+  std::vector<std::thread> threads;
+  size_t task_num = 0;
+  size_t once_compute_size = 0;
+  RETURN_IF_NOT_OK(CountThreadNums(input_size, block_size, &task_num, &once_compute_size));
+
+  for (size_t i = 0; i < task_num - 1; i++) {
+    size_t start = i * once_compute_size;
+    size_t end = start + once_compute_size;
+    threads.push_back(std::thread(task, start, end, i, task_num));
+  }
+
+  size_t start = (task_num - 1) * once_compute_size;
+  size_t end = input_size;
+  task(start, end, task_num - 1, task_num);
+
+  for (auto &thread : threads) {
+    thread.join();
   }
   return Status::OK();
 }
@@ -493,21 +519,38 @@ Status Norm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
   RETURN_IF_NOT_OK(
     ValidateTensorShape("ComplexNorm", input->IsComplex(), "<..., complex=2>", std::to_string(dim_back)));
   input_size.pop_back();
-  TensorShape out_shape = TensorShape(input_size);
-  RETURN_IF_NOT_OK(Tensor::CreateEmpty(out_shape, input->type(), output));
+  std::shared_ptr<Tensor> out;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape(input_size), input->type(), &out));
 
-  // calculate norm, using: .pow(2.).sum(-1).pow(0.5 * power)
-  auto itr_out = (*output)->begin<T>();
-  auto itr_in = input->begin<T>();
+  std::vector<std::thread> threads;
+  size_t count = input->Size();
+  float block_size = 30000;
 
-  for (; itr_out != (*output)->end<T>(); ++itr_out) {
-    auto a = static_cast<T>(*itr_in);
-    ++itr_in;
-    auto b = static_cast<T>(*itr_in);
-    ++itr_in;
-    auto res = pow(a, 2) + pow(b, 2);
-    *itr_out = static_cast<T>(pow(res, (0.5 * power)));
-  }
+  auto task = [&input, &out, &power, &count](size_t start, size_t end, size_t num, size_t task_num) {
+    if ((task_num - num) == 1) {
+      end = count;
+    }
+
+    auto itr_start = input->begin<T>();
+    itr_start += start;
+    auto itr_end = input->begin<T>();
+    itr_end += end;
+    auto itr_out = out->begin<T>();
+    size_t offset = start / TWO;
+    itr_out += offset;
+
+    // calculate norm, using: .pow(2.).sum(-1).pow(0.5 * power)
+    for (auto itr = itr_start; itr != itr_end; itr++) {
+      auto a = *itr;
+      ++itr;
+      auto b = *itr;
+      auto res = pow(a, TWO) + pow(b, TWO);
+      *itr_out = static_cast<T>(pow(res, (HALF * power)));
+      itr_out++;
+    }
+  };
+  RETURN_IF_NOT_OK(AudioParallelLaunch(task, count, block_size));
+  *output = out;
 
   return Status::OK();
 }

@@ -16,13 +16,12 @@
 
 #include "ops/grad/nllloss_grad.h"
 
-#include <sstream>
-#include <vector>
+#include <algorithm>
 #include <memory>
 #include <set>
-#include <algorithm>
+#include <sstream>
+#include <vector>
 
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
@@ -36,12 +35,13 @@
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/base/type_id.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -145,7 +145,10 @@ class NLLLossGradInfer : public abstract::OpInferBase {
   }
 };
 
-void NLLLossGrad::Init(const Reduction &reduction) { set_reduction(reduction); }
+void NLLLossGrad::Init(const Reduction &reduction, const int64_t ignore_index) {
+  set_reduction(reduction);
+  set_ignore_index(ignore_index);
+}
 
 void NLLLossGrad::set_reduction(const Reduction &reduction) {
   std::string reduce;
@@ -165,6 +168,12 @@ Reduction NLLLossGrad::get_reduction() const {
   CheckAndConvertUtils::GetReductionEnumValue(value_ptr, &reduction);
   return Reduction(reduction);
 }
+
+void NLLLossGrad::set_ignore_index(const int64_t ignore_index) {
+  (void)this->AddAttr(kIgnoreIndex, api::MakeValue(ignore_index));
+}
+
+int64_t NLLLossGrad::get_ignore_index() const { return GetValue<int64_t>(GetAttr(kIgnoreIndex)); }
 
 MIND_API_OPERATOR_IMPL(NLLLossGrad, BaseOperator);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(NLLLossGrad, prim::kPrimNLLLossGrad, NLLLossGradInfer, false);

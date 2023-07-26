@@ -15,6 +15,7 @@
  */
 #include "plugin/device/gpu/kernel/arrays/meshgrid_gpu_kernel.h"
 #include <algorithm>
+#include "mindspore/core/ops/math_ops.h"
 #include "mindspore/core/ops/meshgrid.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/binary_ops_impl.cuh"
 #include "plugin/device/gpu/kernel/math/broadcast_public.h"
@@ -58,6 +59,7 @@ int MeshgridGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
     return ret;
   }
 
+  input_shapes_.clear();
   input_size_ = 1;
   input_count_ = static_cast<size_t>(input_size_list_.size());
   for (size_t i = 0; i < input_count_; i++) {

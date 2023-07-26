@@ -32,6 +32,7 @@ from mindspore.common import Tensor, CSRTensor, COOTensor
 from mindspore.common import mutable
 from mindspore import ops
 from mindspore.ops.primitive import _primexpr
+from mindspore import _checkparam as validator
 
 slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
@@ -282,9 +283,19 @@ def _scalar_to_tensor(input_x):
     return ops.add(input_x, mutable(Tensor(0)))
 
 
+@_primexpr
+def _check_scalar_tensor_args(args):
+    """For the item, check that the index of the scalar tensor is set."""
+    if args not in ((None,), ()):
+        const_utils.raise_value_error("For item, the index of scalar Tensor should not be set.")
+
+
 def tensor_item(data, *args):
     """Tensor getitem by index whose dtype is int or tuple with int."""
     # transform a.item(tuple(int)) -> a.item(int1,int2...intN)
+    if data.ndim == 0:
+        _check_scalar_tensor_args(args)
+        return data
     if len(args) == 1 and isinstance(args[0], tuple):
         args = args[0]
 
@@ -675,7 +686,14 @@ def convert_tupleslice_to_tensor(tuple_index):
     return tuple(new_tuple_index)
 
 
-def judeg_tuple_index_dim(data, tuple_index):
+def judge_tuple_index_dim_check_error(index_dim, data_dim):
+    """raise IndexError when tuple_index's dim is invalid"""
+    if index_dim > data_dim:
+        raise IndexError(f"The dim of index cannot be greater than indexed data, but got "
+                         f"dim of index:{index_dim}, dim of data:{data_dim}")
+
+
+def judge_tuple_index_dim(data, tuple_index):
     """Judge whether tuple_index's dim is valid"""
     data_dim = data.ndim
     index_dim = 0
@@ -684,9 +702,7 @@ def judeg_tuple_index_dim(data, tuple_index):
             index_dim += index.ndim
         else:
             index_dim += 1
-    if index_dim > data_dim:
-        raise IndexError(f"The dim of index cannot be greater than indexed data, but got "
-                         f"dim of index:{index_dim}, dim of data:{data_dim}")
+    judge_tuple_index_dim_check_error(index_dim, data_dim)
 
 
 def tensor_index_by_tuple(data, tuple_index):
@@ -701,7 +717,7 @@ def tensor_index_by_tuple(data, tuple_index):
 
     min_data_dim, max_data_dim = 1, 8
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
-    judeg_tuple_index_dim(data, tuple_index)
+    judge_tuple_index_dim(data, tuple_index)
     indexes_types = hyper_map(toptypeof, tuple_index)
     contain_type = const_utils.tuple_index_type_cnt(indexes_types, op_name)
     if contain_type == const_utils.ALL_BASIC:
@@ -948,6 +964,15 @@ def _generate_indices_from_tuple_of_tensor(tuple_index, op_name):
     return indices
 
 
+def parse_check_slice_index(index_out, dim_size):
+    """ Parse and check slice index """
+    has_false = False
+    start, stop, step = const_utils.normalize_slice(index_out, dim_size)
+    if F.isconstant(start) and F.isconstant(stop) and F.isconstant(step):
+        has_false = const_utils.check_slice_empty(start, stop, step)
+    return has_false
+
+
 def _generate_indices_from_tuple(data, tuple_index, op_name, fancy_position):
     """Generate an indices tensor from a tuple that contains slice, int, ellipsis, tensor."""
     data_shape = F.shape(data)
@@ -978,8 +1003,7 @@ def _generate_indices_from_tuple(data, tuple_index, op_name, fancy_position):
             tuple_index_new += (tensor_index,)
             tensor_indexes.append(tensor_index)
         elif i in slice_positions:
-            start, stop, step = const_utils.normalize_slice(index, dim_size)
-            if const_utils.check_slice_empty(start, stop, step):
+            if parse_check_slice_index(index, dim_size):
                 return False
             slice_ele_list_index = const_utils.transform_slice_to_ele_list(index, dim_size)
             slice_shapes += (len(slice_ele_list_index),)
@@ -1102,11 +1126,16 @@ _tensor_index_setitem = _TensorIndexSetitem('tensor_index_setitem')
 
 
 def tensor_setitem_by_slice(self, index, value):
+    """Set a tensor item by slice."""
     indices, value_shape, start, stop, step, value = _tensor_index_setitem(
         self, index, value)
+    if start == stop:
+        return self
     value = F.broadcast_to(value, value_shape)
     if not const_utils.is_ascend() and step == 1:
-        return copy_slice(self, value, start, stop, step)
+        if isinstance(step, Tensor):
+            return copy_slice(self, value, start, stop, step)
+        return copy_slice(self, value, (start,), (stop,), (step,))
     return F.tensor_scatter_update(self, indices, value)
 
 
@@ -1491,8 +1520,8 @@ def remove_expanded_dims(tuple_index, data_shape, value):
         elif const_utils.is_slice(index_out):
             indices_out += (index_out,)
             not_expanded_dim += (True,)
-            start, stop, step = const_utils.normalize_slice(index_out, data_shape[cur_dim])
-            has_false = has_false or const_utils.check_slice_empty(start, stop, step)
+            has_false = has_false or parse_check_slice_index(
+                index_out, data_shape[cur_dim])
             cur_dim += 1
         elif isinstance(index_out, (Tensor, bool)):  # advanced index
             if idx_advanced == -1:
@@ -1564,7 +1593,7 @@ def reduce_(a, reduce_fn, cmp_fn=None, axis=None, keepdims=False, initial=None, 
     ndim = F.rank(a)
     if dtype is None:
         dtype = F.dtype(a)
-    axes = const_utils.check_axis_valid_const(axis, ndim)
+    axes = validator.check_axis_valid(axis, ndim)
     if initial is not None:
         if ((isinstance(initial, Tensor) and F.rank(initial) > 0) or
                 not isinstance(initial, (int, float, bool, Tensor))):
@@ -1588,12 +1617,11 @@ def reduce_(a, reduce_fn, cmp_fn=None, axis=None, keepdims=False, initial=None, 
         ndim_orig = F.rank(a)
         # broadcasts input tensors
         shape_out = const_utils.infer_out_shape(F.shape(where), F.shape(a), F.shape(initial))
-        broadcast_to = P.BroadcastTo(shape_out)
         where = where.astype(mstype.float32)
-        where = broadcast_to(where)
+        where = F.broadcast_to(where, shape_out)
         where = where.astype(mstype.bool_)
-        a = broadcast_to(a)
-        initial = broadcast_to(initial)
+        a = F.broadcast_to(a, shape_out)
+        initial = F.broadcast_to(initial, shape_out)
         a = F.select(where, a, initial)
         axes = const_utils.real_axes(ndim_orig, F.rank(a), axes)
 

@@ -33,6 +33,7 @@ _add_backward = base.MultitypeFuncGraph('add_backward')
 `_add_backward` is an metafuncgraph object which will add_backward two objects according to input type
 using ".register" decorator.
 """
+add.set_need_raise()
 
 
 class _TupleAdd(base.TupleAdd_):

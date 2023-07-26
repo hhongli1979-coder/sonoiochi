@@ -17,16 +17,17 @@
 #include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/predict_out_type_map.h"
-#include "pipeline/jit/debug/trace.h"
+#include "pipeline/jit/ps/debug/trace.h"
 #include "pybind_api/pybind_patch.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/pybind_api/api_register.h"
 #include "frontend/optimizer/ad/grad.h"
-#include "pipeline/jit/pass.h"
+#include "pipeline/jit/ps/pass.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_compiler.h"
-#include "pipeline/jit/parse/data_converter.h"
+#include "include/common/profiler.h"
+#include "pipeline/jit/ps/parse/data_converter.h"
 #include "ir/cell.h"
 #include "abstract/utils.h"
 #include "include/common/utils/stub_tensor.h"
@@ -73,7 +74,7 @@ T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Arg
 
 // Tensor may be used before the execution of the asynchronous task.
 void SetCallbackForInputTensor(const FrontendOpRunInfoPtr &op_run_info) {
-  for (auto &input : op_run_info->input_value) {
+  for (auto &input : op_run_info->op_grad_info->input_value) {
     MS_EXCEPTION_IF_NULL(input);
     if (input->isa<tensor::Tensor>()) {
       auto tensor = input->cast<tensor::TensorPtr>();
@@ -84,38 +85,30 @@ void SetCallbackForInputTensor(const FrontendOpRunInfoPtr &op_run_info) {
 }
 }  // namespace
 
-bool PyNativeExecutor::DisablePyTraceAsync(const FrontendOpRunInfoPtr &op_run_info) const {
-#if defined(ENABLE_TEST) || defined(__APPLE__)
-  return true;
-#else
-  const auto &op_prim = op_run_info->op_prim;
-  return forward_executor()->IsVmOp(op_run_info->base_op_run_info.op_name) || op_prim->name() == "Custom" ||
-         ScopedFallbackRunning::on() || !forward_executor()->enable_async();
-#endif
-}
-
 void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info) const {
   op_run_info->async_status.disable_mix_precision =
     (forward_executor()->IsFirstCell() || forward_executor()->CellNotSetMixedPrecision(op_run_info));
-  op_run_info->async_status.is_ms_function_compiling = forward_executor()->is_ms_function_compiling();
+  op_run_info->async_status.is_jit_compiling = forward_executor()->is_jit_compiling();
   op_run_info->async_status.custom_bprop_cell_count = grad_executor()->custom_bprop_cell_count();
 }
 
-py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
+py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
+  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args, true);
   SetCallbackForInputTensor(op_run_info);
 
   StoreAsyncStatus(op_run_info);
+  const auto &op_name = op_run_info->base_op_run_info.op_name;
   // 1. get top_type from Primitive::PredictOutputType
-  auto top_type = PredictOutTypeByName(op_run_info->base_op_run_info.op_name);
+  auto top_type = PredictOutTypeByName(op_name);
   // 2. if disable PyTraceAsync, return after infer(half-asynchronous) or run(synchronous mode)
-  if (DisablePyTraceAsync(op_run_info)) {
+  if (!forward_executor()->EnablePipeline(op_name)) {
     // Wait for async task finish
     forward_executor()->WaitForwardTask();
     PyNativeAlgo::Common::StubNodeToValue(op_run_info);
     // RunOp sync
     PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
-    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
+    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->real_out);
   }
   // 3. create top stub node
   auto node = stub::MakeTopNode(top_type);
@@ -123,7 +116,7 @@ py::object PyNativeExecutor::RunOpAsync(const py::args &args) const {
   GilReleaseWithCheck release_gil;
   // 4. set abstract and value in asynchronous thread after infer and run
   op_run_info->stub_output = node.second;
-  PyNativeExecutorTry(forward_executor()->RunOpSAsync, op_run_info);
+  forward_executor()->DispatchFrontendTask(op_run_info);
   // 5. return stub node
   return node.first;
 }
@@ -134,9 +127,9 @@ py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
   PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
   if (PyGILState_Check() == 0) {
     py::gil_scoped_acquire acquire;
-    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
+    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->real_out);
   } else {
-    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->out_value);
+    return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->real_out);
   }
 }
 
@@ -193,9 +186,14 @@ void PyNativeExecutor::Init() {
   grad_executor_ = std::make_shared<GradExecutor>(forward_executor_);
   grad_executor_->Init();
   forward_executor_->set_grad_executor(grad_executor_);
+  runtime::ProfilerAnalyzer::GetInstance().SetThreadIdToName(std::this_thread::get_id(), "Python");
 }
 
-void PyNativeExecutor::Sync() const { forward_executor()->Sync(); }
+void PyNativeExecutor::Sync() const {
+  forward_executor()->Sync();
+  runtime::ProfilerAnalyzer::GetInstance().EndStep();
+  runtime::ProfilerAnalyzer::GetInstance().StartStep();
+}
 
 void PyNativeExecutor::SetHookChanged(const py::object &cell) const {
   if (!py::isinstance<Cell>(cell)) {
@@ -242,17 +240,19 @@ void PyNativeExecutor::EndGraph(const py::object &obj, const py::object &out, co
 }
 
 py::object PyNativeExecutor::Run() const {
+  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunGradGraph);
   const auto &ret = PyNativeExecutorTry(grad_executor()->RunGraph);
   return ret;
 }
 
 void PyNativeExecutor::GradNet(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
                                const py::object &grad_position, const py::args &args) const {
+  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kCompileGradGraph);
   PyNativeExecutorTry(grad_executor()->GradGraph, grad, cell, weights, grad_position, args);
 }
 
-py::object PyNativeExecutor::GradMsFunction(const py::object &out, const py::args &args) const {
-  const auto &ret = grad_executor()->ms_function()->GradMsFunction(out, args);
+py::object PyNativeExecutor::GradJit(const py::object &out, const py::args &args) const {
+  const auto &ret = grad_executor()->jit()->GradJit(out, args);
   return ret;
 }
 
@@ -265,9 +265,9 @@ void PyNativeExecutor::WorkerJoin() {
   forward_executor_->WorkerJoin();
 }
 
-void PyNativeExecutor::SetMsFunctionCompileStatus(bool is_compiling, const std::string &phase) const {
-  forward_executor()->set_is_ms_function_compiling(is_compiling);
-  grad_executor()->ms_function()->set_graph_phase(phase);
+void PyNativeExecutor::SetJitCompileStatus(bool is_compiling, const std::string &phase) const {
+  forward_executor()->set_is_jit_compiling(is_compiling);
+  grad_executor()->jit()->set_graph_phase(phase);
 }
 
 void PyNativeExecutor::SetDynamicInput(const py::object &cell) const {
@@ -284,7 +284,7 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("new_graph", &PyNativeExecutor::NewGraph, "pynative new a graph.")
     .def("end_graph", &PyNativeExecutor::EndGraph, "pynative end a graph.")
     .def("check_run", &PyNativeExecutor::CheckAlreadyRun, "pynative check graph run before.")
-    .def("grad_ms_function", &PyNativeExecutor::GradMsFunction, "pynative grad for ms_function.")
+    .def("grad_jit", &PyNativeExecutor::GradJit, "pynative grad for jit.")
     .def("grad_net", &PyNativeExecutor::GradNet, "pynative grad graph.")
     .def("clear_res", &PyNativeExecutor::ClearRes, "pynative clear exception res.")
     .def("sync", &PyNativeExecutor::Sync, "pynative sync stream.")
@@ -302,10 +302,9 @@ void RegPyNativeExecutor(const py::module *m) {
          "set python executable path.")
     .def("set_kernel_build_server_dir", &PyNativeExecutor::set_kernel_build_server_dir,
          py::arg("kernel_build_server_dir") = py::str(""), "set kernel build server directory path.")
-    .def("set_ms_function_compile_status", &PyNativeExecutor::SetMsFunctionCompileStatus,
-         "set ms_funciton compile status.")
+    .def("set_jit_compile_status", &PyNativeExecutor::SetJitCompileStatus, "set jit compile status.")
     .def("real_run_op", &PyNativeExecutor::RealRunOp, "Run op pynatively.")
-    .def("run_op_async", &PyNativeExecutor::RunOpAsync, "run op asynchronously")
+    .def("run_op_async", &PyNativeExecutor::RunOpStub, "run op asynchronously")
     .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive");
 }
 }  // namespace mindspore::pynative

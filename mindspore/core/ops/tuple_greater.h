@@ -16,8 +16,8 @@
 
 #ifndef MINDSPORE_CORE_OPS_TUPLE_GREATER_H_
 #define MINDSPORE_CORE_OPS_TUPLE_GREATER_H_
+#include "mindspore/core/ops/sequence_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -26,7 +26,7 @@ class MIND_API tuple_greater_than : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(tuple_greater_than);
   /// \brief Constructor.
-  tuple_greater_than() : BaseOperator(prim::kTupleGreaterThan) {}
+  tuple_greater_than() : BaseOperator(kTupleGreaterThanOpName) {}
   /// \brief Init.
   void Init() const {}
 };
@@ -35,7 +35,7 @@ class MIND_API tuple_greater_equal : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(tuple_greater_equal);
   /// \brief Constructor.
-  tuple_greater_equal() : BaseOperator(prim::kTupleGreaterEqual) {}
+  tuple_greater_equal() : BaseOperator(kTupleGreaterEqualOpName) {}
   /// \brief Init.
   void Init() const {}
 };

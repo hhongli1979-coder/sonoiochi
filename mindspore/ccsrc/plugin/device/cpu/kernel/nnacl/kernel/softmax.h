@@ -29,11 +29,11 @@ typedef struct SoftmaxStruct {
   int out_plane_size_;
   void *sum_data_;
   TypeIdC data_type_;
+  int unit_;
 } SoftmaxStruct;
 
 int InitSoftmaxParam(SoftmaxStruct *softmax);
-int softmax_prepare(struct KernelBase *self);
-int softmax_release(struct KernelBase *self);
+int SoftmaxRelease(struct KernelBase *self);
 KernelBase *CreateSoftmax(OpParameter *param, int data_type);
 
 #endif  // NNACL_KERNEL_SOFTMAX_H_

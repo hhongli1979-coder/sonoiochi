@@ -95,6 +95,9 @@ class WithLossCell(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
         >>> # Define the network structure of LeNet5. Refer to
         >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> net = LeNet5()
@@ -126,6 +129,15 @@ class WithLossCell(Cell):
 
         Returns:
             Cell, the backbone network.
+
+        Examples:
+            >>> from mindspore import nn
+            >>> # Define the network structure of LeNet5. Refer to
+            >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+            >>> net = LeNet5()
+            >>> loss_fn = nn.SoftmaxCrossEntropyWithLogits(sparse=False)
+            >>> net_with_criterion = nn.WithLossCell(net, loss_fn)
+            >>> backbone = net_with_criterion.backbone_network
         """
         return self._backbone
 
@@ -161,6 +173,8 @@ class WithGradCell(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import nn
         >>> # Defined a network without loss function, taking LeNet5 as an example.
         >>> # Refer to https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> net = LeNet5()
@@ -235,7 +249,8 @@ class ForwardValueAndGrad(Cell):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, nn, common, ops, ParameterTuple, Parameter
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn, ops, ParameterTuple, Parameter
         >>>
         >>> class Net(nn.Cell):
         ...    def __init__(self):
@@ -314,7 +329,7 @@ class TrainOneStepCell(Cell):
         network (Cell): The training network. The network only supports single output.
         optimizer (Union[Cell]): Optimizer for updating the network parameters.
         sens (numbers.Number): The scaling number to be filled as the input of backpropagation. Default value is
-            ``1.0`` .
+            ``None`` , which is ``1.0`` .
         return_grad (bool): Whether to return gradient. If ``True``, it will return the gradient in the form of a dict
             while returning loss. The key of the dict is the parameter name corresponding to the gradient, and value
             is the gradient value. Default value is ``False`` .
@@ -332,6 +347,7 @@ class TrainOneStepCell(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.nn as nn
         >>> # Define the network structure of LeNet5. Refer to
         >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> net = LeNet5()
@@ -342,7 +358,7 @@ class TrainOneStepCell(Cell):
         >>> train_net = nn.TrainOneStepCell(loss_net, optim)
         >>>
         >>> #2) Using user-defined WithLossCell
-        >>> class MyWithLossCell(Cell):
+        >>> class MyWithLossCell(nn.Cell):
         ...    def __init__(self, backbone, loss_fn):
         ...        super(MyWithLossCell, self).__init__(auto_prefix=False)
         ...        self._backbone = backbone
@@ -360,14 +376,21 @@ class TrainOneStepCell(Cell):
         >>> train_net = nn.TrainOneStepCell(loss_net, optim)
     """
 
-    def __init__(self, network, optimizer, sens=1.0, return_grad=False):
+    def __init__(self, network, optimizer, sens=None, return_grad=False):
         super(TrainOneStepCell, self).__init__(auto_prefix=False)
         self.network = network
         self.network.set_grad()
         self.optimizer = optimizer
         self.weights = self.optimizer.parameters
         self.grad = C.GradOperation(get_by_list=True, sens_param=True)
+        self.grad_no_sens = C.GradOperation(get_by_list=True)
         self.sens = sens
+        if self.sens == 0:
+            raise ValueError("The input argument of 'sens' can not be 0.")
+        self.sense_flag = True
+        if self.sens is None:
+            self.sense_flag = False
+            self.sens = 1.0
         self.return_grad = return_grad
         if return_grad:
             self.weights_name = [i.name for i in self.optimizer.parameters]
@@ -395,9 +418,24 @@ class TrainOneStepCell(Cell):
             self._jit_config_dict = network.jit_config_dict
 
     def construct(self, *inputs):
+        if not self.sense_flag:
+            return self._no_sens_impl(*inputs)
         loss = self.network(*inputs)
         sens = F.fill(loss.dtype, loss.shape, self.sens)
         grads = self.grad(self.network, self.weights)(*inputs, sens)
+        grads = self.grad_reducer(grads)
+        loss = F.depend(loss, self.optimizer(grads))
+        if self.return_grad:
+            grad_with_param_name = {}
+            for index, value in enumerate(grads):
+                grad_with_param_name[self.weights_name[index]] = value
+            return loss, grad_with_param_name
+        return loss
+
+    def _no_sens_impl(self, *inputs):
+        """construct implementation when the 'sens' parameter is passed in."""
+        loss = self.network(*inputs)
+        grads = self.grad_no_sens(self.network, self.weights)(*inputs)
         grads = self.grad_reducer(grads)
         loss = F.depend(loss, self.optimizer(grads))
         if self.return_grad:
@@ -429,7 +467,7 @@ class GetNextSingleOp(Cell):
         >>> import mindspore
         >>> from mindspore import ops, nn
         >>> from mindspore import dataset as ds
-        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore import dtype as mstype
         >>>
         >>> data_path =  "/path/to/MNIST_Data/train/"
         >>> train_dataset = ds.MnistDataset(data_path, num_samples=10)
@@ -549,10 +587,11 @@ class MicroBatchInterleaved(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import mindspore.nn as nn
         >>> # Define the network structure of LeNet5. Refer to
         >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> net = LeNet5()
-        >>> net = MicroBatchInterleaved(net, 2)
+        >>> net = nn.MicroBatchInterleaved(net, 2)
     """
     def __init__(self, network, interleave_num=2):
         super(MicroBatchInterleaved, self).__init__(auto_prefix=False)
@@ -597,10 +636,11 @@ class PipelineCell(Cell):
         ``Ascend`` ``GPU``
 
     Examples:
+        >>> import mindspore.nn as nn
         >>> # Define the network structure of LeNet5. Refer to
         >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> net = LeNet5()
-        >>> net = PipelineCell(net, 4)
+        >>> net = nn.PipelineCell(net, 4)
     """
     def __init__(self, network, micro_size):
         super(PipelineCell, self).__init__(auto_prefix=False)
@@ -638,7 +678,7 @@ class _TrainPipelineAccuStepCell(TrainOneStepCell):
     """
     Wraps the network with an optimizer in pipeline mode.
     """
-    def __init__(self, network, optimizer, sens=1.0):
+    def __init__(self, network, optimizer, sens=None):
         super(_TrainPipelineAccuStepCell, self).__init__(network, optimizer, sens)
         self.accu_grads = self.weights.clone(prefix="accu_grads", init="zeros")
         self.hyper_map = ops.HyperMap()
@@ -647,10 +687,25 @@ class _TrainPipelineAccuStepCell(TrainOneStepCell):
             self._jit_config_dict = network.jit_config_dict
 
     def construct(self, *inputs):
-        weights = self.weights
+        if not self.sense_flag:
+            return self._no_sens_impl(*inputs)
         loss = self.network(*inputs)
-        sens = ops.Fill()(ops.DType()(loss), ops.Shape()(loss), self.sens)
-        grads = self.grad(self.network, weights)(*inputs, sens)
+        sens = ops.fill(ops.DType()(loss), ops.Shape()(loss), self.sens)
+        grads = self.grad(self.network, self.weights)(*inputs, sens)
+        accu_grads = ops.depend(self.accu_grads, grads)
+        if self.opt_shard:
+            succ = self.optimizer(grads)
+        else:
+            succ = self.optimizer(accu_grads)
+        loss = ops.depend(loss, succ)
+        clear = self.hyper_map(_pipeline_clear_grad, accu_grads, grads)
+        loss = ops.depend(loss, clear)
+        return loss
+
+    def _no_sens_impl(self, *inputs):
+        """construct implementation when the 'sens' parameter is passed in."""
+        loss = self.network(*inputs)
+        grads = self.grad_no_sens(self.network, self.weights)(*inputs)
         accu_grads = ops.depend(self.accu_grads, grads)
         if self.opt_shard:
             succ = self.optimizer(grads)
@@ -678,10 +733,11 @@ class VirtualDatasetCellTriple(Cell):
         backbone (Cell): The target network to wrap.
 
     Examples:
+        >>> import mindspore.nn as nn
         >>> # Define the network structure of LeNet5. Refer to
         >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> net = LeNet5()
-        >>> net = VirtualDatasetCellTriple(net)
+        >>> net = nn.VirtualDatasetCellTriple(net)
     """
 
     def __init__(self, backbone):
@@ -721,6 +777,7 @@ class WithEvalCell(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.nn as nn
         >>> # Define a forward network without loss function, taking LeNet5 as an example.
         >>> # Refer to https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> net = LeNet5()

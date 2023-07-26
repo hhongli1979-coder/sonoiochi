@@ -25,8 +25,11 @@
 #include <string>
 #include <utility>
 
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "utils/hash_map.h"
-#include "mindspore/core/ops/core_ops.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
 #include "include/common/utils/parallel_context.h"
@@ -43,9 +46,10 @@
 #include "include/common/utils/comm_manager.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
-#include "pipeline/jit/pipeline.h"
+#include "pipeline/jit/ps/pipeline.h"
 #include "mindspore/core/utils/parallel_node_check.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "mindspore/core/ops/nn_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -862,7 +866,7 @@ AnfNodePtr RefParameterToActualParameter(const AnfNodePtr &node) {
   if (curr_param_iter == sub_graph_parameters.end()) {
     MS_LOG(EXCEPTION) << "Cannot find param " << node_param_ptr->DebugString() << " in current sub_graph";
   }
-  size_t curr_param_index = curr_param_iter - sub_graph_parameters.begin();
+  size_t curr_param_index = static_cast<size_t>(curr_param_iter - sub_graph_parameters.begin());
   for (const auto &node_pair : call_cnodes_map) {
     if (!node_pair.first->first->isa<CNode>() || node_pair.first->second > 0) {
       continue;
@@ -1562,23 +1566,60 @@ std::shared_ptr<TensorLayout> CreateParameterLayout(const AnfNodePtr &node) {
   }
   CheckGlobalDeviceManager();
   int64_t dev_num = g_device_manager->stage_device_num();
+  MS_EXCEPTION_IF_ZERO("dev_num", dev_num);
   TensorLayout input_tensor_layout;
   // create input_shape
   Shapes inputs_shape = GetNodeShape(node);
   Shape input_shape_array = inputs_shape[0];
-  if (input_shape_array.empty()) {
-    MS_LOG(EXCEPTION) << "Don't support reshape a scalar parameter.";
-  }
-  // create tensor_map
-  size_t shape_size = input_shape_array.size();
-  TensorMap input_tensor_map_array(SizeToLong(shape_size) - 1, -1);
-  (void)input_tensor_map_array.insert(input_tensor_map_array.cbegin(), 0);
+
   // create dev_matrix
   Shape dev_matrix_array = {dev_num};
+
+  // create tensor_map
+  size_t shape_size = input_shape_array.size();
+  TensorMap input_tensor_map_array(shape_size, MAP_NONE);
+  if ((shape_size > 0) && (input_shape_array[0] % dev_num == 0)) {
+    input_tensor_map_array[0] = 0;  // shard parameter's first dimension when parameter->Reshape->Op
+  }
+
   if (input_tensor_layout.InitFromVector(dev_matrix_array, input_tensor_map_array, input_shape_array) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Create tensor layout for parameter failed.";
   }
   return std::make_shared<TensorLayout>(input_tensor_layout);
+}
+
+// temporary method for handling StandardNormal Insertion in opt graph
+void InsertUniformRealForTaggedNodes(const FuncGraphManagerPtr &manager, const std::vector<AnfNodePtr> &all_nodes) {
+  for (auto &node : all_nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto primitive = GetCNodePrimitive(node);
+    if (primitive == nullptr) {
+      continue;
+    }
+    if (common::AnfAlgo::IsCommunicationOp(node)) {
+      continue;
+    }
+    auto comm_prim = common::AnfAlgo::GetCNodePrimitive(node);
+    if (comm_prim->HasAttr("insert_rand")) {
+      MS_LOG(INFO) << "Insert UniformReal to node" << node->DebugString();
+      std::vector<AnfNodePtr> inputShape = {NewValueNode(prim::kPrimShape), node->cast<CNodePtr>()->input(kIndex1)};
+      auto inputShapeNode = node->func_graph()->NewCNode(inputShape);
+
+      std::vector<AnfNodePtr> uniformReal = {NewValueNode(prim::kPrimUniformReal), inputShapeNode->cast<AnfNodePtr>()};
+      auto uniformRealNode = node->func_graph()->NewCNode(uniformReal);
+
+      auto uniformRealPrim = GetCNodePrimitive(uniformRealNode);
+      auto attrs = uniformRealPrim->attrs();
+      attrs["seed"] = MakeValue<int64_t>(0);
+      attrs["seed2"] = MakeValue<int64_t>(0);
+      (void)uniformRealPrim->SetAttrs(attrs);
+
+      manager->SetEdge(node, 1, uniformRealNode);
+    }
+  }
 }
 }  // namespace parallel
 }  // namespace mindspore

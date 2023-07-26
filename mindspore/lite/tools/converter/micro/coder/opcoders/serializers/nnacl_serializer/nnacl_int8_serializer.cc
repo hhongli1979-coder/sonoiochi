@@ -138,16 +138,9 @@ void NNaclInt8Serializer::CodeStruct(const std::string &name, const int *list, i
   code << list[size - 1] << "};\n";
 }
 
-void NNaclInt8Serializer::CodeStruct(const std::string &name, const SliceParameter &slice_parameter) {
-  CodeBaseStruct("SliceParameter", name, slice_parameter.op_parameter_, ToString(slice_parameter.shape_),
-                 ToString(slice_parameter.begin_), ToString(slice_parameter.end_), ToString(slice_parameter.size_),
-                 slice_parameter.quant_arg_, slice_parameter.param_length_);
-}
-
-void NNaclInt8Serializer::CodeStruct(const std::string &name, const BatchNormParameter &batchnorm_parameter) {
-  CodeBaseStruct("BatchNormParameter", name, batchnorm_parameter.op_parameter_, batchnorm_parameter.epsilon_,
-                 batchnorm_parameter.momentum_, batchnorm_parameter.unit_, batchnorm_parameter.units_,
-                 batchnorm_parameter.channel_, batchnorm_parameter.fused_);
+void NNaclInt8Serializer::CodeStruct(const std::string &name, const BatchNormStruct &bn_struct) {
+  CodeBaseStruct<false>("BatchNormStruct", name, "{}", "{}", "{}", "{}", bn_struct.momentum_, bn_struct.unit_,
+                        bn_struct.channel_, bn_struct.epsilon_);
 }
 
 void NNaclInt8Serializer::CodeStruct(const std::string &name, const SoftmaxQuantArg &softmax_quant_parameter) {
@@ -259,11 +252,9 @@ void NNaclInt8Serializer::CodeStruct(const std::string &name, const LeakyReluQua
                  relu_quant_arg.input_dim_, relu_quant_arg.element_num, relu_quant_arg.thread_num_);
 }
 
-void NNaclInt8Serializer::CodeStruct(const std::string &name, const PadParameter &batchnorm_parameter) {
-  CodeBaseStruct("PadParameter", name, batchnorm_parameter.op_parameter_, ToString(batchnorm_parameter.paddings_),
-                 batchnorm_parameter.pad_mode_, batchnorm_parameter.constant_value_, batchnorm_parameter.padding_length,
-                 ToString(batchnorm_parameter.in_strides), ToString(batchnorm_parameter.out_strides),
-                 batchnorm_parameter.mirror_offset_, "{in_quant_args, out_quant_args, constant_value}");
+void NNaclInt8Serializer::CodeStruct(const std::string &name, const PadParameter &pad_parameter) {
+  CodeBaseStruct("PadParameter", name, pad_parameter.op_parameter_, ToString(pad_parameter.paddings_),
+                 pad_parameter.pad_mode_, pad_parameter.constant_value_, pad_parameter.padding_length);
 }
 
 void NNaclInt8Serializer::CodeStruct(const std::string &name, const GatherQuantArg &batchnorm_parameter) {

@@ -16,16 +16,17 @@
 
 #ifndef MINDSPORE_CORE_OPS_OP_UTILS_H
 #define MINDSPORE_CORE_OPS_OP_UTILS_H
-#include <string>
-#include <set>
-#include <vector>
 #include <algorithm>
-#include <memory>
 #include <climits>
-#include "abstract/ops/primitive_infer_map.h"
-#include "mindapi/base/shared_ptr.h"
-#include "mindapi/base/shape_vector.h"
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
 #include "./op_name.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindapi/base/shape_vector.h"
+#include "mindapi/base/shared_ptr.h"
+#include "mindspore/core/ops/math_ops.h"
 
 namespace mindspore::ops {
 const std::set<TypePtr> common_valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
@@ -42,6 +43,7 @@ const std::set<TypePtr> common_valid_types_with_complex_and_bool = {
   kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,     kUInt32,
   kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBool};
 
+const std::set<TypePtr> common_integral_types = {kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kUInt32, kUInt64};
 const std::set<TypePtr> common_float_types = {kFloat16, kFloat32, kFloat64};
 const std::set<TypePtr> all_types = {kBool,    kInt,     kInt8,    kInt16,     kInt32,     kInt64,
                                      kUInt,    kUInt8,   kUInt16,  kUInt32,    kUInt64,    kFloat,

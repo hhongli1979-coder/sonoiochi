@@ -34,6 +34,7 @@ using GeTensor = ::ge::Tensor;
 namespace mindspore {
 namespace transform {
 enum Status : int { SUCCESS = 0, FAILED, INVALID_ARGUMENT, ALREADY_EXISTS, NOT_FOUND };
+typedef enum { ALLOW_FP32_TO_FP16, FORCE_FP32 } AclPrecisionMode;
 
 using MeTensor = mindspore::tensor::Tensor;
 using MeTensorPtr = std::shared_ptr<MeTensor>;
@@ -80,9 +81,11 @@ struct DfGraphWrapper {
 
   std::string name_;
   int id_;
+  int times_{};
   DfGraphPtr graph_ptr_;
   OptionMap options_ = {};
   bool is_added_to_ge_session_ = false;
+  std::mutex mutex_;
 };
 
 using DfGraphWrapperPtr = std::shared_ptr<DfGraphWrapper>;

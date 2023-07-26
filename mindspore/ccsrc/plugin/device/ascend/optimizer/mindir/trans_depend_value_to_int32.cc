@@ -19,6 +19,8 @@
 #include <vector>
 #include <memory>
 
+#include "ops/conv_pool_op_name.h"
+#include "ops/array_op_name.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
@@ -73,7 +75,9 @@ const AnfNodePtr TransDependValueToInt32::Process(const FuncGraphPtr &func_graph
   // if node has depend value
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (AnfUtils::GetCNodeName(cnode) == kScatterNdOpName) {
+  static const std::set<std::string> kSkipNodeName = {kScatterNdOpName, kAdaptiveAvgPool2DGradOpName};
+  auto node_name = AnfUtils::GetCNodeName(cnode);
+  if (kSkipNodeName.find(node_name) != kSkipNodeName.end()) {
     return nullptr;
   }
   auto depend_set = abstract::GetValueDependArgIndices(cnode);

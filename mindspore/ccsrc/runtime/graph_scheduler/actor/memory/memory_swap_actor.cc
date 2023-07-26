@@ -66,7 +66,7 @@ std::vector<DeviceTensor *> MemorySwapActor::GetDeviceTensors(const std::vector<
       MS_LOG(EXCEPTION) << "Device tensor index[" << index << "] out of range[" << device_tensors_to_swap_.size()
                         << "].";
     }
-    device_tensors.emplace_back(device_tensors_to_swap_[index]);
+    (void)device_tensors.emplace_back(device_tensors_to_swap_[index]);
   }
   return device_tensors;
 }
@@ -82,15 +82,32 @@ void MemorySwapActor::AllocDeviceContinuousMem(const std::vector<DeviceTensor *>
   const auto &device_ptrs = device_contexts_[0]->device_res_manager_->AllocateContinuousMemory(size_list);
   for (size_t i = 0; i < device_tensors.size(); ++i) {
     MS_EXCEPTION_IF_NULL(device_tensors[i]);
-    device_tensors[i]->set_ptr(device_ptrs[i]);
+    // If data already exists in device, copy it to continuous memory and release the original data.
+    if (device_tensors[i]->status() == device::DeviceAddressStatus::kInDevice &&
+        device_tensors[i]->GetPtr() != nullptr) {
+      const auto original_ptr = device_tensors[i]->GetMutablePtr();
+      device_tensors[i]->set_ptr(device_ptrs[i]);
+      if (!device_tensors[i]->SyncDeviceToDevice(device_tensors[i]->host_shape(), device_tensors[i]->GetSize(),
+                                                 device_tensors[i]->type_id(), original_ptr,
+                                                 device_tensors[i]->format())) {
+        MS_LOG(EXCEPTION) << "Copy data for continuous memory failed, src addr: " << original_ptr << ", dst addr: "
+                          << ", size: " << device_tensors[i]->GetSize();
+      }
+      device_contexts_[0]->device_res_manager_->FreeMemory(original_ptr);
+    } else {
+      device_tensors[i]->set_ptr(device_ptrs[i]);
+    }
     device_tensors[i]->set_from_mem_pool(true);
   }
 }
 
-void MemorySwapActor::Swap(device::StorageType to, const std::vector<DeviceTensor *> &device_tensors) {
+void MemorySwapActor::Swap(OpContext<mindspore::runtime::DeviceTensor> *const context, device::StorageType to,
+                           const std::vector<DeviceTensor *> &device_tensors) {
   for (const auto &device_tensor : device_tensors) {
     MS_EXCEPTION_IF_NULL(device_tensor);
-    device_tensor->MoveTo(to, false, kDefaultStreamIndex);
+    if (!device_tensor->MoveTo(to, false, kDefaultStreamIndex)) {
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Swap tensor failed.");
+    }
   }
 }
 
@@ -111,7 +128,7 @@ void MemorySwapActor::Run(OpContext<mindspore::runtime::DeviceTensor> *const con
     if (action_type == device::SwapActionType::kAllocHBM) {
       AllocDeviceContinuousMem(device_tensors);
     } else if (action_type != device::SwapActionType::kUnDefined) {
-      Swap(swap_to_map[action_type], device_tensors);
+      Swap(context, swap_to_map[action_type], device_tensors);
     } else {
       MS_LOG(WARNING) << "Unknown swap action type, skip.";
     }

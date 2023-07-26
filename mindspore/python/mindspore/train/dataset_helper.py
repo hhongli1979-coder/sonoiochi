@@ -18,6 +18,7 @@ from __future__ import absolute_import
 import math
 
 from mindspore import _checkparam as Validator
+from mindspore.common._auto_dynamic import is_auto_dynamic, convert_new_shapes
 from mindspore.common.dtype import pytype_to_dtype
 from mindspore.common.api import _cell_graph_executor
 from mindspore.common._utils import is_shape_unknown
@@ -28,7 +29,6 @@ from mindspore.parallel._utils import _get_device_num, _get_global_rank, _need_t
     _to_full_shapes, _get_pipeline_stages
 from mindspore.parallel._ps_context import _is_role_sched
 from mindspore.ops import operations as P
-from mindspore._c_expression import _set_dataset_mode_config
 
 
 def _send_data(dataset, epoch_num):
@@ -66,6 +66,11 @@ def _dynamic_sink_exception_scenario(dataset_iter, is_dynamic):
 def _dynamic_sink_scenario(dataset, dataset_iter, is_dynamic):
     """Special scenario with dynamic shape and sink_size=1."""
     flag = False
+
+    # This is used only for test
+    if is_auto_dynamic():
+        return False
+
     if _dynamic_sink_data(dataset, dataset_iter) and not _dynamic_sink_exception_scenario(dataset_iter, is_dynamic):
         flag = True
 
@@ -115,6 +120,12 @@ def _generate_network_with_dataset(network, dataset_helper, queue_name):
     Generate new network with network and dataset info.
     """
     dataset_types, dataset_shapes = dataset_helper.types_shapes()
+
+    # This is used only for test
+    if is_auto_dynamic():
+        new_shapes = convert_new_shapes(dataset_shapes)
+        return _generate_dataset_sink_mode_net(network, new_shapes, dataset_types, queue_name)
+
     if network.get_inputs() and None not in network.get_inputs():
         _check_inputs(network.get_inputs(), dataset_shapes, dataset_types)
     elif context.get_context("mode") == context.PYNATIVE_MODE:
@@ -206,7 +217,6 @@ def connect_network_with_dataset(network, dataset_helper):
         >>> net = nn.Dense(10, 5)
         >>> net_with_get_next = ms.connect_network_with_dataset(net, dataset_helper)
     """
-    _set_dataset_mode_config('sink')
     dataset_iter = dataset_helper.iter
     dataset = dataset_iter.dataset
     aux = _get_dataset_aux(dataset)
@@ -216,6 +226,7 @@ def connect_network_with_dataset(network, dataset_helper):
             "The API 'connect_network_with_dataset' should be called in dataset sink mode.")
 
     if _is_role_sched():
+        network.add_flags(sink_mode=True)
         return network
 
     if not hasattr(aux, '__network__'):
@@ -245,6 +256,7 @@ def connect_network_with_dataset(network, dataset_helper):
             else:
                 aux.__network_manage__ = dict()
             aux.__network_manage__[key] = network
+        network.add_flags(sink_mode=True)
         return network
 
     if hasattr(aux, '__sink_network__'):
@@ -259,7 +271,7 @@ def connect_network_with_dataset(network, dataset_helper):
 
     if _dynamic_sink_data(dataset, dataset_iter) and _dynamic_sink_exception_scenario(dataset_iter, is_dynamic):
         dataset_helper.get_data_info()
-
+    network.add_flags(sink_mode=True)
     return network
 
 
@@ -377,15 +389,54 @@ class DatasetHelper:
         return self.iter.get_sink_size()
 
     def stop_send(self):
-        """Stop send data about data sink."""
+        """
+        Stop send data about data sink.
+
+        Examples:
+            >>> import mindspore as ms
+            >>> import numpy as np
+            >>> # Define a dataset pipeline
+            >>> def generator():
+            ...    for i in range(5):
+            ...        yield (np.ones((32, 10)),)
+            >>> train_dataset = ms.dataset.GeneratorDataset(generator, ["data"])
+            >>> dataset_helper = ms.DatasetHelper(train_dataset, dataset_sink_mode=True, sink_size=-1)
+            >>> dataset_helper.stop_send()
+        """
         self.iter.stop_send()
 
     def release(self):
-        """Free up resources about data sink."""
+        """
+        Free up resources about data sink.
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore as ms
+            >>> from mindspore import nn
+            >>> from mindspore import dataset as ds
+            >>>
+            >>> data = {"x": np.float32(np.random.rand(64, 10)), "y": np.random.randint(0, 5, (64,))}
+            >>> train_dataset = ds.NumpySlicesDataset(data=data).batch(32)
+            >>> set_helper = ms.DatasetHelper(train_dataset, dataset_sink_mode=False)
+            >>> set_helper.release()
+        """
         self.iter.release()
 
     def continue_send(self):
-        """Continue to send data to device at the beginning of epoch."""
+        """
+        Continue to send data to device at the beginning of epoch.
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore as ms
+            >>> from mindspore import nn
+            >>> from mindspore import dataset as ds
+            >>>
+            >>> data = {"x": np.float32(np.random.rand(64, 10)), "y": np.random.randint(0, 5, (64,))}
+            >>> train_dataset = ds.NumpySlicesDataset(data=data).batch(32)
+            >>> set_helper = ms.DatasetHelper(train_dataset, dataset_sink_mode=False)
+            >>> set_helper.continue_send()
+        """
         self.iter.continue_send()
 
     def _reset(self, step, epoch):

@@ -18,6 +18,8 @@
 #include <vector>
 #include <memory>
 
+#include "ops/sequence_ops.h"
+#include "ops/nn_ops.h"
 #include "plugin/device/ascend/optimizer/ir_fission/bn_split.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
@@ -172,6 +174,12 @@ CNodePtr SyncBnGradSplit::SyncBNGradSplitForTBE(const FuncGraphPtr &func_graph, 
 
   return CreateMakeTupleNode(
     func_graph, std::vector<AnfNodePtr>{bn_reduce_grad_outputs[0], allreduce_mul_outputs[0], allreduce_mul_outputs[1]});
+}
+
+std::vector<std::string> BnGradSplit::MustExistPrimitiveName() const {
+  std::vector<std::string> ret;
+  ret.emplace_back(prim::kPrimBatchNormGrad->name());
+  return ret;
 }
 
 const BaseRef BnGradSplit::DefinePattern() const {

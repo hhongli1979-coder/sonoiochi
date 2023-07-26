@@ -53,6 +53,8 @@ FuncGraph::FuncGraph(GraphDebugInfoPtr &&debug_info)
       stage_(-1),
       phase_(PhaseManager::GetInstance().phase()) {}
 
+FuncGraph::~FuncGraph() { subclass_destruct_flag_ = true; }
+
 void FuncGraph::DoBreakLoop() {
   if (attached_mng_cnt() > 0) {
     MS_LOG(INFO) << "Current Graph is holding by FuncGraphManager, can't DoBreakLoop now.";
@@ -63,7 +65,7 @@ void FuncGraph::DoBreakLoop() {
   used_forward_nodes_.clear();
   func_graph_cache_.clear();
   parameters_.clear();
-  paramter_obj_nodes_.clear();
+  parameter_obj_nodes_.clear();
   return_ = nullptr;
   set_dropped(true);
 }
@@ -140,6 +142,7 @@ ParameterPtr FuncGraph::AddFvParameter(const std::string &name, const ValuePtr &
   param->set_name(name);
   MS_EXCEPTION_IF_NULL(param->debug_info());
   param->debug_info()->set_name(name);
+  param->debug_info()->set_trace_info(nullptr);
   MS_EXCEPTION_IF_NULL(default_value);
   param->set_default_param(default_value);
   param->set_abstract(default_value->ToAbstract());

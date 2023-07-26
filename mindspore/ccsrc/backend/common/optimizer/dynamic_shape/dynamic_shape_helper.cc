@@ -23,15 +23,17 @@
 #include <vector>
 #include <map>
 #include <utility>
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "utils/anf_utils.h"
-#include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 #include "utils/ms_context.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace opt::dynamic_shape {
@@ -138,14 +140,23 @@ tensor::TensorPtr CreateTensorMem(const std::pair<AnfNodePtr, size_t> &input_nod
 tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
                                        const std::pair<AnfNodePtr, size_t> &input_node_with_index, bool skip_nop_node,
                                        void *args) {
+  MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(input_node_with_index.first);
   auto depended_value = CreateTensorMem(input_node_with_index);
+  if (IsPrimitiveCNode(input_node_with_index.first, prim::kPrimPyExecute)) {
+    MS_LOG(DEBUG) << "The input node is " << input_node_with_index.first->ToString()
+                  << ", use user data instead of address.";
+    return depended_value;
+  }
   // First use the data of args.
   if (args != nullptr) {
     auto input_device_address = reinterpret_cast<std::vector<device::DeviceAddress *> *>(args);
     if (i < input_device_address->size() && input_device_address->at(i) != nullptr) {
-      MS_EXCEPTION_IF_NULL(node);
+      uint64_t start_time = 0;
+      PROFILER_START(start_time);
       depended_value->data_sync_directly(input_device_address->at(i));
+      PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelInferDataSync,
+                   node->fullname_with_scope(), true);
       return depended_value;
     }
     MS_LOG(WARNING) << "There is no valid data for " << i << " input of " << node->DebugString() << ", "
@@ -159,7 +170,11 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
     // The second parameter must be false, otherwise the device address cannot be released and allocated, and the
     // address size will be wrong in the dynamic shape scenario.
     depended_value->set_device_address(output_addr, false);
+    uint64_t start_time = 0;
+    PROFILER_START(start_time);
     depended_value->data_sync();
+    PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelInferDataSync,
+                 node->fullname_with_scope(), true);
     return depended_value;
   }
 
@@ -188,7 +203,11 @@ tensor::TensorPtr GetDependValueTensor(const std::vector<device::DeviceAddressPt
     auto shape = output_addr->host_shape();
     auto tensor = std::make_shared<tensor::Tensor>(type, shape);
     tensor->set_device_address(output_addr, false);
+    uint64_t start_time = 0;
+    PROFILER_START(start_time);
     tensor->data_sync();
+    PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelInferDataSync,
+                 runtime::kDefaultOpName, true);
     return tensor;
   }
 
@@ -307,7 +326,7 @@ void InferShapeForGraph(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
       << args_spec_list.size() << " vs func_graph parameters: " << func_graph->parameters().size();
   }
   for (size_t i = 0; i < args_spec_list.size(); i++) {
-    node_abs_spec_map.emplace(func_graph->parameters()[i], args_spec_list[i]);
+    (void)node_abs_spec_map.emplace(func_graph->parameters()[i], args_spec_list[i]);
   }
   std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return());
   for (auto &node : nodes) {
@@ -325,13 +344,13 @@ void InferShapeForGraph(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
         auto input_node = prim_cnode->input(i);
         auto para_spec = node_abs_spec_map.find(input_node);
         if (para_spec != node_abs_spec_map.end()) {
-          cnode_args_spec_list.emplace_back(para_spec->second);
+          (void)cnode_args_spec_list.emplace_back(para_spec->second);
         } else {
-          cnode_args_spec_list.emplace_back(input_node->abstract());
+          (void)cnode_args_spec_list.emplace_back(input_node->abstract());
         }
       }
       opt::CppInferShape(cnode_primitive, cnode_args_spec_list, cnode);
-      node_abs_spec_map.emplace(node, cnode->abstract());
+      (void)node_abs_spec_map.emplace(node, cnode->abstract());
     } else {
       auto return_cnode = node->cast<CNodePtr>();
       auto return_spec = node_abs_spec_map.find(return_cnode->input(1));
@@ -433,7 +452,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
   }
 
   if (auto primitive = GetValueNode<PrimitivePtr>(inputs[0])) {
-    primitive->AddAttr(kAttrListStartIndex, MakeValue(list_start_index));
+    (void)primitive->AddAttr(kAttrListStartIndex, MakeValue(list_start_index));
     InferShapeForPrimitive(cnode, primitive, args_spec_list, has_py_execute_data);
   } else if (auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0])) {
     InferShapeForGraph(cnode, func_graph, args_spec_list);
@@ -441,14 +460,6 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
     MS_LOG(EXCEPTION) << "The first input of the cnode should be either a primitive or a function graph, but get: "
                       << inputs[0]->fullname_with_scope();
   }
-}
-
-inline bool IsCpuGpuKernelMod(kernel::KernelModType kernel_mod_type) {
-  return kernel_mod_type == kernel::KernelModType::NativeGpuKernelMod ||
-         kernel_mod_type == kernel::KernelModType::NativeCpuKernelMod ||
-         kernel_mod_type == kernel::KernelModType::DeprecatedNativeGpuKernelMod ||
-         kernel_mod_type == kernel::KernelModType::DeprecatedNativeCpuKernelMod ||
-         kernel_mod_type == kernel::KernelModType::DynamicAkgCpuKernelMod;
 }
 
 inline bool IsCpuKernelMod(kernel::KernelModType kernel_mod_type) {
@@ -485,6 +496,7 @@ AnfNodePtr GenInitNode(const AnfNodePtr &node) {
     if (args == nullptr) {
       args = std::make_shared<kernel::KernelArgs>();
     }
+    MS_LOG(DEBUG) << "resize for cnode:" << cnode->fullname_with_scope();
     if (kernel_mod->Resize(args->inputs, args->outputs, args->depend_tensor_map) ==
         static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
       MS_LOG(EXCEPTION) << "Node " << cnode->fullname_with_scope() << " Resize failed.";
@@ -502,17 +514,13 @@ void InferOp(const CNodePtr &cnode, void *args) {
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
   kernel::KernelArgs kernel_args;
+  MS_LOG(DEBUG) << "infer shape for node:" << cnode->fullname_with_scope();
   InferShape(cnode, &kernel_args.depend_tensor_map, args);
-  auto kernel_type = AnfAlgo::GetKernelType(cnode);
-  if (auto kernel_mod_type = kernel_mod->GetKernelModType();
-      (IsCpuGpuKernelMod(kernel_mod_type) || kernel_type == ACL_KERNEL)) {
-    auto update = kernel::AbstractArgsFromCNode(cnode);
-    update.depend_tensor_map = std::move(kernel_args.depend_tensor_map);
-    kernel::SetInputsByDependMap(update.depend_tensor_map, &update.inputs, IsCpuKernelMod(kernel_mod_type));
-    kernel::SetArgsToCNode(cnode, update);
-  } else {
-    kernel::SetArgsToCNode(cnode, kernel_args);
-  }
+  auto kernel_mod_type = kernel_mod->GetKernelModType();
+  auto update = kernel::AbstractArgsFromCNode(cnode);
+  update.depend_tensor_map = std::move(kernel_args.depend_tensor_map);
+  kernel::SetInputsByDependMap(update.depend_tensor_map, &update.inputs, IsCpuKernelMod(kernel_mod_type));
+  kernel::SetArgsToCNode(cnode, update);
 }
 
 void InferShape(std::map<uint32_t, tensor::TensorPtr> *depend_tensor_map,
@@ -562,6 +570,22 @@ void UpdateOutputDeviceShape(const std::vector<device::DeviceAddressPtr> &output
   }
 }
 
+kernel::KernelArgs GetKernelArgsForNode(const CNodePtr &cnode, const pynative::ExecuteKernelInfo &execute_kernel,
+                                        const kernel::KernelArgs &kernel_args) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+
+  UpdateOutputDeviceShape(execute_kernel.outputs_device_address_, cnode->abstract());
+
+  auto kernel_mod_type = kernel_mod->GetKernelModType();
+  auto update = kernel::AbstractArgsFromDeviceAddress(kernel_mod, execute_kernel.inputs_device_address_,
+                                                      execute_kernel.outputs_device_address_, cnode->abstract());
+  update.depend_tensor_map = kernel_args.depend_tensor_map;
+  kernel::SetInputsByDependMap(update.depend_tensor_map, &update.inputs, IsCpuKernelMod(kernel_mod_type));
+  return update;
+}
+
 kernel::KernelArgs InferOp(const CNodePtr &cnode, const pynative::ExecuteKernelInfo &execute_kernel,
                            const std::vector<tensor::TensorPtr> &input_tensors) {
   MS_EXCEPTION_IF_NULL(cnode);
@@ -570,19 +594,8 @@ kernel::KernelArgs InferOp(const CNodePtr &cnode, const pynative::ExecuteKernelI
 
   kernel::KernelArgs kernel_args;
   InferShape(&kernel_args.depend_tensor_map, execute_kernel, input_tensors);
-  UpdateOutputDeviceShape(execute_kernel.outputs_device_address_, cnode->abstract());
 
-  auto kernel_type = AnfAlgo::GetKernelType(cnode);
-  if (auto kernel_mod_type = kernel_mod->GetKernelModType();
-      (IsCpuGpuKernelMod(kernel_mod_type) || kernel_type == ACL_KERNEL)) {
-    auto update = kernel::AbstractArgsFromDeviceAddress(kernel_mod, execute_kernel.inputs_device_address_,
-                                                        execute_kernel.outputs_device_address_, cnode->abstract());
-    update.depend_tensor_map = std::move(kernel_args.depend_tensor_map);
-    kernel::SetInputsByDependMap(update.depend_tensor_map, &update.inputs, IsCpuKernelMod(kernel_mod_type));
-    return update;
-  } else {
-    return kernel_args;
-  }
+  return GetKernelArgsForNode(cnode, execute_kernel, kernel_args);
 }
 
 kernel::KernelArgs SetOpArgs(const CNodePtr &cnode, const pynative::ExecuteKernelInfo &execute_kernel,
@@ -602,19 +615,8 @@ kernel::KernelArgs SetOpArgs(const CNodePtr &cnode, const pynative::ExecuteKerne
       }
     }
   }
-  UpdateOutputDeviceShape(execute_kernel.outputs_device_address_, cnode->abstract());
 
-  auto kernel_type = AnfAlgo::GetKernelType(cnode);
-  if (auto kernel_mod_type = kernel_mod->GetKernelModType();
-      (IsCpuGpuKernelMod(kernel_mod_type) || kernel_type == ACL_KERNEL)) {
-    auto update = kernel::AbstractArgsFromDeviceAddress(kernel_mod, execute_kernel.inputs_device_address_,
-                                                        execute_kernel.outputs_device_address_, cnode->abstract());
-    update.depend_tensor_map = std::move(kernel_args.depend_tensor_map);
-    kernel::SetInputsByDependMap(update.depend_tensor_map, &update.inputs, IsCpuKernelMod(kernel_mod_type));
-    return update;
-  } else {
-    return kernel_args;
-  }
+  return GetKernelArgsForNode(cnode, execute_kernel, kernel_args);
 }
 
 CustomActorNodeManager &CustomActorNodeManager::Instance() {

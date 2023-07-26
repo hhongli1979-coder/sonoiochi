@@ -20,10 +20,12 @@
 #include <tuple>
 #include <string>
 
+#include "ops/ascend_op_name.h"
+#include "ops/math_ops.h"
+#include "ops/lite_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
-#include "mindspore/core/ops/core_ops.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/kernel_info.h"
 #include "utils/trace_base.h"

@@ -29,7 +29,64 @@ from ..operations import linalg_ops
 from .._primitive_cache import _get_cache_prim
 
 
-__all__ = ['eig', 'eigvals', 'geqrf', 'svd', 'pinv', 'qr']
+__all__ = ['cond', 'eig', 'eigvals', 'geqrf', 'svd', 'pinv', 'qr']
+
+
+def cond(A, p=None):
+    r"""
+    Returns the matrix norm or vector norm of a given tensor.
+
+    `p` is the calculation mode of norm. The following norm modes are supported.
+
+    ==========================  ================================ ==========================================
+    `p`                         norm for matrices                 norm for vectors
+    ==========================  ================================ ==========================================
+    ``None`` (default)          `2`-norm (see below)              `2`-norm (see below)
+    ``'fro'``                   Frobenius norm                    -- not supported --
+    ``'nuc'``                   nuclear norm                      -- not supported --
+    ``inf``                     :math:`max(sum(abs(x), dim=1))`   :math:`max(abs(x))`
+    ``-inf``                    :math:`min(sum(abs(x), dim=1))`   :math:`min(abs(x))`
+    ``0``                       -- not supported --               :math:`sum(x != 0)`
+    ``1``                       :math:`max(sum(abs(x), dim=0))`   as below
+    ``-1``                      :math:`min(sum(abs(x), dim=0))`   as below
+    ``2``                       largest singular value            as below
+    ``-2``                      smallest singular value           as below
+    other ``int`` or ``float``  -- not supported --               :math:`sum(abs(x)^{p})^{(1 / p)}`
+    ==========================  ================================ ==========================================
+
+    Note:
+        Currently, complex numbers are not supported.
+
+    Args:
+        A (Tensor): Tensor of shape :math:`(*, n)` or :math:`(*, m, n)` where * is zero or more batch dimensions.
+        p (Union[int, float, inf, -inf, 'fro', 'nuc'], optional): norm's mode. Refer to the table above for
+            behavior. Default: ``None``.
+
+    Returns:
+        Tensor, the result of norm calculation on the specified dimension, `dim`, has the same dtype as `A`.
+
+    Raises:
+        TypeError: If `A` is a vector and `p` is a str.
+        ValueError: If `A` is a matrices and `p` is not in valid mode.
+        ValueError: If `A` is a matrix and `p` is an integer that is not in [1, -1, 2, -2].
+
+    Supported Platforms:
+        ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> x = ms.Tensor([[1.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 1.0]])
+        >>> print(ms.ops.cond(x))
+        1.4142
+        >>> print(ms.ops.cond(x, 'fro'))
+        3.1622777
+    """
+    matrix_inverse = _get_cache_prim(P.MatrixInverse)(adjoint=False)
+    if p is None:
+        p = 2
+    norm_a = F.norm(A, p)
+    norm_inv_a = F.norm(matrix_inverse(A), p)
+    return norm_a * norm_inv_a
 
 
 def eig(A):
@@ -58,6 +115,9 @@ def eig(A):
         ``Ascend`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.array([[1.0, 0.0], [0.0, 2.0]]), mindspore.float32)
         >>> u, v = ops.eig(input_x)
         >>> print(u)
@@ -95,6 +155,7 @@ def eigvals(A):
     Examples:
         >>> import mindspore
         >>> from mindspore import Tensor, ops
+        >>> import numpy as np
         >>> input_x = Tensor(np.array([[1.0, 0.0], [0.0, 2.0]]), mindspore.float32)
         >>> u = ops.eigvals(input_x)
         >>> print(u)
@@ -283,9 +344,9 @@ def pinv(x, *, atol=None, rtol=None, hermitian=False):
             rtol = max(ops.Shape()(x)) * ops.Eps()(Tensor(1.0, x_dtype))
 
     if not inner.IsInstance()(rtol, mstype.tensor_type):
-        rtol = Tensor(rtol, mstype.float32)
+        rtol = F.cast(rtol, mstype.float32)
     if not inner.IsInstance()(atol, mstype.tensor_type):
-        atol = Tensor(atol, mstype.float32)
+        atol = F.cast(atol, mstype.float32)
 
     if not hermitian:
         s, u, v = linalg_ops.Svd()(x)
@@ -293,7 +354,7 @@ def pinv(x, *, atol=None, rtol=None, hermitian=False):
         threshold = ops.Maximum()(atol.expand_dims(-1), rtol.expand_dims(-1) * max_singular_val)
         condition = s > threshold
         reciprocal_s_before = ops.Reciprocal()(s).broadcast_to(condition.shape)
-        zero = ops.Zeros()(condition.shape, s.dtype)
+        zero = F.zeros(condition.shape, s.dtype)
         s_pseudoinv = ops.Select()(condition, reciprocal_s_before, zero)
         output = ops.matmul(v * s_pseudoinv.expand_dims(-2), _nd_transpose(ops.Conj()(u)))
     else:
@@ -303,7 +364,7 @@ def pinv(x, *, atol=None, rtol=None, hermitian=False):
         threshold = ops.Maximum()(atol.expand_dims(-1), rtol.expand_dims(-1) * max_singular_val)
         condition = s_abs > threshold
         reciprocal_s_before = ops.Reciprocal()(s)
-        zero = ops.Zeros()(condition.shape, s.dtype)
+        zero = F.zeros(condition.shape, s.dtype)
         s_pseudoinv = ops.Select()(condition, reciprocal_s_before, zero)
         output = ops.matmul(u * s_pseudoinv.expand_dims(-2), _nd_transpose(ops.Conj()(u)))
     return output

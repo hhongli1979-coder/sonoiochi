@@ -16,9 +16,9 @@
 
 #ifndef MINDSPORE_CORE_OPS_SEQUENCE_SLICE_SETITEM_H_
 #define MINDSPORE_CORE_OPS_SEQUENCE_SLICE_SETITEM_H_
+#include "mindspore/core/ops/sequence_ops.h"
 
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -27,7 +27,7 @@ class MIND_API SequenceSliceSetItem : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SequenceSliceSetItem);
   /// \brief Constructor.
-  SequenceSliceSetItem() : BaseOperator(prim::kSequenceSliceSetItem) {}
+  SequenceSliceSetItem() : BaseOperator(kSequenceSliceSetItemOpName) {}
   /// \brief Init function.
   void Init() const {}
 };

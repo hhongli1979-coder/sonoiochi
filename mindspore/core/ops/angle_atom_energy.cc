@@ -16,11 +16,10 @@
 
 #include "ops/angle_atom_energy.h"
 
-#include <set>
 #include <memory>
+#include <set>
 #include <vector>
 
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
@@ -32,13 +31,14 @@
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -48,8 +48,8 @@ class AngleAtomEnergyInfer : public abstract::OpInferBase {
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
     auto prim_name = primitive->name();
-    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, kInputNum,
-                                             prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual,
+                                             SizeToLong(kInputNum), prim_name);
     auto uint_crd_f_shape_ptr = input_args[kInputIndex0]->BuildShape();
     auto uint_crd_f_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(uint_crd_f_shape_ptr)[kShape];
     if (!IsDynamic(uint_crd_f_shape)) {
@@ -100,8 +100,8 @@ class AngleAtomEnergyInfer : public abstract::OpInferBase {
 
  private:
   static constexpr size_t kInputNum = 7;
-  static constexpr size_t kTwo = 2;
-  static constexpr size_t kThree = 3;
+  static constexpr int64_t kTwo = 2;
+  static constexpr int64_t kThree = 3;
 };
 
 void AngleAtomEnergy::Init(const int64_t angle_numbers) { this->set_angle_numbers(angle_numbers); }

@@ -52,7 +52,7 @@ int ConvWinoBaseMallocWeightBiasData(ConvolutionBaseStruct *conv) {
   size_t new_bias_size = UP_ROUND(conv->compute_.out_c_, C4NUM) * sizeof(float);
   if (conv->bias_data_ == NULL) {
     NNACL_CHECK_MALLOC_SIZE(new_bias_size);
-    conv->bias_data_ = conv->base_.env_->alloc(conv->base_.env_->allocator_, new_bias_size);
+    conv->bias_data_ = conv->base_.env_->Alloc(conv->base_.env_->allocator_, new_bias_size);
     NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv->bias_data_);
   }
   memset(conv->bias_data_, 0, new_bias_size);
@@ -64,23 +64,23 @@ void ConvWinoBaseFreeTmpBuffer(ConvolutionWinogradBaseStruct *winograd) {
   NNACL_CHECK_NULL_RETURN_VOID(env);
 
   if (winograd->trans_input_ != NULL) {
-    env->free(env->allocator_, winograd->trans_input_);
+    env->Free(env->allocator_, winograd->trans_input_);
     winograd->trans_input_ = NULL;
   }
   if (winograd->tmp_data_ != NULL) {
-    env->free(env->allocator_, winograd->tmp_data_);
+    env->Free(env->allocator_, winograd->tmp_data_);
     winograd->tmp_data_ = NULL;
   }
   if (winograd->gemm_out_ != NULL) {
-    env->free(env->allocator_, winograd->gemm_out_);
+    env->Free(env->allocator_, winograd->gemm_out_);
     winograd->gemm_out_ = NULL;
   }
   if (winograd->col_buffer_ != NULL) {
-    env->free(env->allocator_, winograd->col_buffer_);
+    env->Free(env->allocator_, winograd->col_buffer_);
     winograd->col_buffer_ = NULL;
   }
   if (winograd->opt_input_trans_ != NULL) {
-    env->free(env->allocator_, winograd->opt_input_trans_);
+    env->Free(env->allocator_, winograd->opt_input_trans_);
     winograd->opt_input_trans_ = NULL;
   }
 }
@@ -110,7 +110,7 @@ void ConvWinoBasePackWeight(ConvolutionBaseStruct *conv) {
   ConvWinoBaseWinogradFilterTransform(winograd, (float *)origin_weight);
 }
 
-int convolution_winograd_base_prepare(KernelBase *self) {
+int ConvolutionWinogradBasePrepare(KernelBase *self) {
   NNACL_CHECK_FALSE(self->in_size_ < TWO_TENSOR, NNACL_INPUT_TENSOR_ERROR);
   NNACL_CHECK_FALSE(self->out_size_ < ONE_TENSOR, NNACL_OUTPUT_TENSOR_ERROR);
 
@@ -149,7 +149,16 @@ int ConvoWinoBaseUpdateThreadNumProcess(ConvolutionWinogradBaseStruct *winograd)
 
   int update_thread = UP_DIV(UP_DIV(winograd->conv_.compute_.out_hw_, C12NUM), ConvMinBlock);
   winograd->conv_.base_.thread_nr_ = NNACL_MIN(update_thread, winograd->conv_.base_.thread_nr_);
+  return NNACL_OK;
+}
 
+int ConvoWinoBaseUpdateThread(ConvolutionWinogradBaseStruct *winograd) {
+#ifdef DYNAMIC_THREAD_DISTRIBUTE
+  ConvoWinoBaseUpdateThreadNumProcess(winograd);
+#else
+  KernelBase *base = &winograd->conv_.base_;
+  base->thread_nr_ = base->UpdateThread(TC_PTYPE(PrimType_Conv2DFusion), 0, 0, 0, base->thread_nr_);
+#endif
   return NNACL_OK;
 }
 
@@ -169,30 +178,27 @@ int ConvoWinoBaseInitTmpBuffer(ConvolutionWinogradBaseStruct *winograd) {
   ExecEnv *env = winograd->conv_.base_.env_;
   NNACL_CHECK_NULL_RETURN_ERR(env);
 
-  int thread_input_plane = winograd->conv_.base_.thread_nr_ * winograd->conv_.compute_.in_hw_;
+  int thread_input_plane = winograd->conv_.base_.thread_nr_ * winograd->input_unit_ * winograd->input_unit_;
   NNACL_CHECK_INT_MUL_NOT_OVERFLOW(winograd->tile_num_, thread_input_plane, NNACL_ERR);
   int total_thread_input_plane = winograd->tile_num_ * thread_input_plane;
-  NNACL_CHECK_INT_MUL_NOT_OVERFLOW(total_thread_input_plane, winograd->conv_.compute_.in_c_, NNACL_ERR);
   size_t tile_buffer_size = total_thread_input_plane * winograd->conv_.compute_.in_c_ * sizeof(float);
-  winograd->trans_input_ = (float *)env->alloc(env->allocator_, tile_buffer_size);
+  winograd->trans_input_ = (float *)env->Alloc(env->allocator_, tile_buffer_size);
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(winograd->trans_input_);
 
   int oc8 = UP_ROUND(winograd->conv_.compute_.out_c_, C8NUM);
-  NNACL_CHECK_INT_MUL_NOT_OVERFLOW(total_thread_input_plane, oc8, NNACL_ERR);
-  winograd->gemm_out_ = env->alloc(env->allocator_, total_thread_input_plane * oc8 * sizeof(float));
+  winograd->gemm_out_ = env->Alloc(env->allocator_, total_thread_input_plane * oc8 * sizeof(float));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(winograd->gemm_out_);
 
-  NNACL_CHECK_INT_MUL_NOT_OVERFLOW(winograd->tmp_data_tile_, thread_input_plane, NNACL_ERR);
-  winograd->tmp_data_ = env->alloc(env->allocator_, winograd->tmp_data_tile_ * thread_input_plane * sizeof(float));
+  winograd->tmp_data_ = env->Alloc(env->allocator_, winograd->tmp_data_tile_ * thread_input_plane * sizeof(float));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(winograd->tmp_data_);
 
-  winograd->col_buffer_ = env->alloc(env->allocator_, winograd->conv_.base_.thread_nr_ * winograd->tile_num_ *
+  winograd->col_buffer_ = env->Alloc(env->allocator_, winograd->conv_.base_.thread_nr_ * winograd->tile_num_ *
                                                         winograd->conv_.compute_.in_c_ * sizeof(float));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(winograd->col_buffer_);
 
   int tile = UP_ROUND(winograd->conv_.compute_.in_c_, winograd->tmp_data_tile_);
   NNACL_CHECK_INT_MUL_NOT_OVERFLOW(total_thread_input_plane, tile, NNACL_ERR);
-  winograd->opt_input_trans_ = env->alloc(env->allocator_, total_thread_input_plane * tile * sizeof(float));
+  winograd->opt_input_trans_ = env->Alloc(env->allocator_, total_thread_input_plane * tile * sizeof(float));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(winograd->opt_input_trans_);
 
   winograd->tmp_buffer_address_list_[Index0] = winograd->trans_input_;
@@ -236,7 +242,12 @@ int ConvWinoImpl(void *cdata, int task_id, float l, float r) {
   return conv->run_impl_(conv, task_id);
 }
 
-int convolution_winograd_base_resize(KernelBase *self) {
+void ConvWinoBaseUpdateParam(ConvParameter *param, ConvolutionWinogradBaseStruct *winograd) {
+  param->input_unit_ = winograd->input_unit_;
+  param->output_unit_ = winograd->output_unit_;
+}
+
+int ConvolutionWinogradBaseResize(KernelBase *self) {
   ConvolutionWinogradBaseStruct *winograd = (ConvolutionWinogradBaseStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(winograd);
 
@@ -250,7 +261,7 @@ int convolution_winograd_base_resize(KernelBase *self) {
     return ret;
   }
 
-  ret = ConvoWinoBaseUpdateThreadNumProcess(winograd);
+  ret = ConvoWinoBaseUpdateThread(winograd);
   if (ret != NNACL_OK) {
     return ret;
   }
@@ -260,11 +271,11 @@ int convolution_winograd_base_resize(KernelBase *self) {
     return ret;
   }
 
-  winograd->conv_.out_format_ = self->out_[OUTPUT_INDEX]->format_;
+  ConvWinoBaseUpdateParam((ConvParameter *)self->param_, winograd);
   return NNACL_OK;
 }
 
-int convolution_winograd_base_compute(KernelBase *self) {
+int ConvolutionWinogradBaseCompute(KernelBase *self) {
   ConvolutionWinogradBaseStruct *winograd = (ConvolutionWinogradBaseStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(winograd);
 
@@ -280,12 +291,12 @@ int convolution_winograd_base_compute(KernelBase *self) {
     return ret;
   }
 
-  ret = self->env_->parallel_launch(self->env_->thread_pool_, ConvWinoImpl, self, self->thread_nr_);
+  ret = self->env_->ParallelLaunch(self->env_->thread_pool_, ConvWinoImpl, self, self->thread_nr_);
   ConvWinoBaseFreeTmpBuffer(winograd);
   return ret;
 }
 
-int convolution_winograd_base_release(KernelBase *self) {
+int ConvolutionWinogradBaseRelease(KernelBase *self) {
   ConvolutionBaseStruct *conv = (ConvolutionBaseStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv);
   ConvBaseRelease(conv);
@@ -301,9 +312,9 @@ ConvolutionWinogradBaseStruct *CreateConvWinogradBase(ConvParameter *conv_param)
   winograd->config_input_output_ = ConvWinoBaseConfigInputOutput;
   winograd->conv_.init_global_variable_ = ConvWinoBaseInitGlobalVariable;
 
-  winograd->conv_.base_.prepare = convolution_winograd_base_prepare;
-  winograd->conv_.base_.resize = convolution_winograd_base_resize;
-  winograd->conv_.base_.release = convolution_winograd_base_release;
-  winograd->conv_.base_.compute = convolution_winograd_base_compute;
+  winograd->conv_.base_.Prepare = ConvolutionWinogradBasePrepare;
+  winograd->conv_.base_.Resize = ConvolutionWinogradBaseResize;
+  winograd->conv_.base_.Release = ConvolutionWinogradBaseRelease;
+  winograd->conv_.base_.Compute = ConvolutionWinogradBaseCompute;
   return (ConvolutionWinogradBaseStruct *)winograd;
 }

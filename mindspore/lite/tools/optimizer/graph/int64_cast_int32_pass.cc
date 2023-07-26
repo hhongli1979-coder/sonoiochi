@@ -18,8 +18,12 @@
 #include "tools/optimizer/graph/int64_cast_int32_pass.h"
 #include <vector>
 #include <memory>
+#include "mindspore/core/ops/comparison_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "ops/op_utils.h"
 #include "ops/cast.h"
+#include "ops/sequence_len.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/tensor.h"
 #include "src/common/log_adapter.h"
@@ -75,7 +79,8 @@ bool Int64CastInt32Pass::Run(const FuncGraphPtr &graph) {
       continue;
     }
     if (CheckPrimitiveType(node, prim::kPrimCast) || CheckPrimitiveType(node, prim::kPrimSplit) ||
-        CheckPrimitiveType(node, prim::kPrimGather) || CheckPrimitiveType(node, prim::kPrimCustom)) {
+        CheckPrimitiveType(node, prim::kPrimGather) || CheckPrimitiveType(node, prim::kPrimCustom) ||
+        CheckPrimitiveType(node, prim::kPrimTupleGetItem)) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
@@ -131,9 +136,6 @@ bool Int64CastInt32Pass::Run(const FuncGraphPtr &graph) {
         manager->AddEdge(cast_cnode, input_node);
         manager->AddEdge(cast_cnode, param_node);
 
-        // auto inputs = cnode->inputs();
-        // inputs[index] = cast_cnode;
-        // cnode->set_inputs(inputs);
         change_flag = true;
       }
     }

@@ -15,8 +15,10 @@
  */
 
 #include "ir/func_graph_cloner.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
-#include "pipeline/jit/pass.h"
+#include "pipeline/jit/ps/pass.h"
 
 namespace mindspore {
 namespace ad {
@@ -327,7 +329,7 @@ PrimBpropOptGraphLevel2InfoPtr PrimBpropOptimizer::PrimBpropOptStep2(
 
 FuncGraphPtr PrimBpropOptimizer::BpropGraphFinalOpt(const pipeline::ResourcePtr &res) const {
   MS_EXCEPTION_IF_NULL(res);
-  auto after_opt_bg = MsFunctionBpropGraphPass(res, false);
+  auto after_opt_bg = JitBpropGraphPass(res, false);
   return after_opt_bg;
 }
 

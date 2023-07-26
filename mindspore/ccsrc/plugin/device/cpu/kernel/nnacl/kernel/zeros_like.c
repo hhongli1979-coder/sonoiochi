@@ -15,10 +15,11 @@
  */
 
 #include "nnacl/kernel/zeros_like.h"
-#include "nnacl/kernel/base_kernel.h"
+#include "nnacl/kernel/default_kernel_base.h"
 #include "nnacl/common_func.h"
+#include "nnacl/tensor_c_utils.h"
 
-int zeros_like_compute(KernelBase *self) {
+int ZerosLikeCompute(KernelBase *self) {
   NNACL_CHECK_NULL_RETURN_ERR(self);
   TensorC *output = self->out_[OUTPUT_INDEX];
   NNACL_CHECK_NULL_RETURN_ERR(output);
@@ -30,10 +31,10 @@ int zeros_like_compute(KernelBase *self) {
 KernelBase *CreateZerosLike(OpParameter *param, int data_type) {
   ZerosLikeStruct *zeros_like = (ZerosLikeStruct *)malloc(sizeof(ZerosLikeStruct));
   NNACL_CHECK_NULL_RETURN_NULL(zeros_like);
-  zeros_like->base_.release = base_kernel_release;
-  zeros_like->base_.prepare = base_kernel_prepare_one_input;
-  zeros_like->base_.resize = base_kernel_resize;
-  zeros_like->base_.compute = zeros_like_compute;
+  zeros_like->base_.Release = DefaultRelease;
+  zeros_like->base_.Prepare = DefaultPrepare1In1Out;
+  zeros_like->base_.Resize = DefaultResize;
+  zeros_like->base_.Compute = ZerosLikeCompute;
   return (KernelBase *)zeros_like;
 }
 

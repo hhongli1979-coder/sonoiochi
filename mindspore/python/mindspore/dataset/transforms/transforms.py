@@ -222,6 +222,8 @@ class Compose(CompoundOperation):
     Examples:
         >>> import mindspore.dataset as ds
         >>> import mindspore.dataset.transforms as transforms
+        >>> import mindspore.dataset.vision as vision
+        >>>
         >>> # create a dataset that reads all files in dataset_dir with 8 threads
         >>> image_folder_dataset_dir = "/path/to/image_folder_dataset_directory"
         >>> image_folder_dataset = ds.ImageFolderDataset(image_folder_dataset_dir, num_parallel_workers=8)
@@ -271,17 +273,16 @@ class Compose(CompoundOperation):
         if all(hasattr(transform, "random") and not transform.random for transform in self.transforms):
             self.random = False
 
+    # pylint: disable=missing-docstring
     @staticmethod
     def decompose(operations):
-        """
-        Remove all compose operation from the given list of operations.
-
-        Args:
-            operations (list): list of transforms.
-
-        Returns:
-            list of operations without compose operations.
-        """
+        # Remove all compose operation from the given list of operations.
+        #
+        # Args:
+        #    operations (list): list of transforms.
+        #
+        # Returns:
+        #    list of operations without compose operations.
         new_operations = []
         for op in operations:
             if isinstance(op, Compose):
@@ -290,17 +291,16 @@ class Compose(CompoundOperation):
                 new_operations.append(op)
         return new_operations
 
+    # pylint: disable=missing-docstring
     @staticmethod
     def reduce(operations):
-        """
-        Wraps adjacent Python operations in a Compose to allow mixing of Python and C++ operations.
-
-        Args:
-            operations (list): list of tensor operations.
-
-        Returns:
-            list, the reduced list of operations.
-        """
+        # Wraps adjacent Python operations in a Compose to allow mixing of Python and C++ operations.
+        #
+        # Args:
+        #    operations (list): list of tensor operations.
+        #
+        # Returns:
+        #    list, the reduced list of operations.
         new_ops, start_ind, end_ind = [], 0, 0
         for i, op in enumerate(operations):
             if op.implementation == Implementation.C and not isinstance(op, FuncWrapper):
@@ -669,6 +669,7 @@ class RandomApply(CompoundOperation):
     Examples:
         >>> import mindspore.dataset as ds
         >>> import mindspore.dataset.transforms as transforms
+        >>> import mindspore.dataset.vision as vision
         >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> transforms_list = [vision.RandomHorizontalFlip(0.5),
@@ -723,6 +724,7 @@ class RandomChoice(CompoundOperation):
     Examples:
         >>> import mindspore.dataset as ds
         >>> import mindspore.dataset.transforms as transforms
+        >>> import mindspore.dataset.vision as vision
         >>> from mindspore.dataset.transforms import Compose
         >>>
         >>> transforms_list = [vision.RandomHorizontalFlip(0.5),

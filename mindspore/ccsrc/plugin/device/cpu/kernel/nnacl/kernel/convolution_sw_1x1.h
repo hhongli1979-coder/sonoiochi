@@ -24,13 +24,13 @@
 #include "nnacl/conv_parameter.h"
 #include "nnacl/kernel/convolution_base.h"
 #include "nnacl/matmul_parameter.h"
-#include "nnacl/kernel/matmul_base.h"
+#include "nnacl/kernel/matmul_struct.h"
 
 typedef struct ConvolutionSW1x1Struct {
   ConvolutionBaseStruct conv_;
-  MatmulFp32Struct *matmul_;
+  MatmulStruct *matmul_;
 } ConvolutionSW1x1Struct;
 
-ConvolutionBaseStruct *CreateConvolutionSW1x1(ConvParameter *conv_param);
+ConvolutionBaseStruct *CreateConvolutionSW1x1(ConvParameter *conv_param, bool input_const, bool weight_const);
 #endif
 #endif  // NNACL_KERNEL_CONVOLLUTION_SW_1X1_H_

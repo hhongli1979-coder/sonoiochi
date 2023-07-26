@@ -15,20 +15,23 @@
  */
 
 #include "plugin/device/cpu/optimizer/matmul_biasadd_fusion.h"
+#include <algorithm>
 #include <memory>
 #include <string>
-#include <vector>
 #include <utility>
-#include <algorithm>
-#include "include/backend/optimizer/helper.h"
-#include "plugin/factory/ms_factory.h"
-#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include <vector>
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
 #include "include/backend/kernel_graph.h"
+#include "include/backend/optimizer/helper.h"
+#include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
+#include "kernel/common_utils.h"
+#include "ops/nn_ops.h"
+#include "ops/math_op_name.h"
+#include "ops/ascend_op_name.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "plugin/factory/ms_factory.h"
 #include "utils/ms_context.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace opt {
@@ -48,7 +51,7 @@ AnfNodePtr MatMulBiasAddFusionCPU::CreateMatmulWithBias(const FuncGraphPtr &grap
   }
 
   std::vector<AnfNodePtr> inputs;
-  (void)inputs.emplace_back(NewValueNode(std::make_shared<Primitive>(kMatMulBiasAddFusionOpName)));
+  (void)inputs.emplace_back(NewValueNode(std::make_shared<Primitive>(kFusedMatMulBiasAddOpName)));
   (void)inputs.emplace_back(GetAnfNodeByVar(equiv, x0_));
   (void)inputs.emplace_back(GetAnfNodeByVar(equiv, x1_));
   (void)inputs.emplace_back(GetAnfNodeByVar(equiv, x2_));
@@ -59,7 +62,7 @@ AnfNodePtr MatMulBiasAddFusionCPU::CreateMatmulWithBias(const FuncGraphPtr &grap
   common::AnfAlgo::CopyNodeAttrs(matmul, new_node);
 
   auto prim = GetValueNode<PrimitivePtr>(new_node->input(0));
-  prim->AddAttr(kAttrWithBiasAdd, MakeValue(true));
+  (void)prim->AddAttr(kAttrWithBiasAdd, MakeValue(true));
   new_node->AddAttr(kAttrWithBiasAdd, MakeValue(true));
 
   return new_node;

@@ -84,7 +84,9 @@ include_directories(${TOP_DIR}/graphengine/910/metadef/inc/external)
 include_directories(${TOP_DIR}/graphengine/910/metadef/inc)
 include_directories(${TOP_DIR}/graphengine/910/inc)
 include_directories(${TOP_DIR}/graphengine/910/inc/external)
+include_directories(${TOP_DIR}/graphengine/910/third_party/fwkacllib)
 include_directories(${TOP_DIR}/graphengine/910/third_party/fwkacllib/inc)
+include_directories(${TOP_DIR}/graphengine/910/third_party/fwkacllib/inc/aoe)
 include_directories(${CCSRC_DIR})
 endif()
 
@@ -219,11 +221,12 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
         ${MINDDATA_DIR}/engine/opt/post/auto_worker_pass.cc
         ${MINDDATA_DIR}/engine/opt/pass.cc
         ${MINDDATA_DIR}/engine/perf/auto_tune.cc
-        ${MINDDATA_DIR}/engine/perf/profiling.cc
-        ${MINDDATA_DIR}/engine/perf/monitor.cc
-        ${MINDDATA_DIR}/engine/perf/device_queue_tracing.cc
         ${MINDDATA_DIR}/engine/perf/connector_size.cc
         ${MINDDATA_DIR}/engine/perf/dataset_iterator_tracing.cc
+        ${MINDDATA_DIR}/engine/perf/device_queue_tracing.cc
+        ${MINDDATA_DIR}/engine/perf/info_collector.cc
+        ${MINDDATA_DIR}/engine/perf/monitor.cc
+        ${MINDDATA_DIR}/engine/perf/profiling.cc
         ${MINDDATA_DIR}/engine/datasetops/source/sampler/sampler.cc
         ${MINDDATA_DIR}/engine/datasetops/source/sampler/subset_sampler.cc
         ${MINDDATA_DIR}/engine/datasetops/source/sampler/distributed_sampler.cc

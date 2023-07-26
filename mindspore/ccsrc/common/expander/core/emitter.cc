@@ -20,6 +20,10 @@
 #include <functional>
 #include <unordered_set>
 #include <utility>
+#include "ops/sequence_ops.h"
+#include "ops/math_ops.h"
+#include "ops/array_ops.h"
+#include "ops/framework_ops.h"
 #include "include/common/utils/convert_utils.h"
 #include "ir/functor.h"
 #include "ops/primitive_c.h"
@@ -33,16 +37,7 @@ namespace {
 std::pair<bool, std::vector<int64_t>> GetIntList(const NodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(node->get());
-  ValuePtr value_ptr = nullptr;
-  if (node->isa<ValueNode>()) {
-    value_ptr = node->get<ValueNodePtr>()->value();
-    MS_EXCEPTION_IF_NULL(value_ptr);
-  } else {
-    auto abstract = node->get()->abstract();
-    if (abstract != nullptr) {
-      value_ptr = abstract->BuildValue();
-    }
-  }
+  ValuePtr value_ptr = node->BuildValue();
   if (value_ptr != nullptr) {
     if (value_ptr->isa<ValueSequence>() || value_ptr->isa<Scalar>()) {
       return std::make_pair(true, CheckAndConvertUtils::CheckIntOrTupleInt("value", value_ptr, "GetIntList"));
@@ -65,19 +60,21 @@ ValuePtr CreateZeroScalar(const TypePtr &type) {
 }  // namespace
 
 NodePtr Emitter::Emit(const std::string &op_name, const NodePtrList &inputs, const DAttr &attrs) const {
-  const auto &op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
-  const auto iter = op_primc_fns.find(op_name);
-  PrimitivePtr primc = nullptr;
-  if (iter == op_primc_fns.end()) {
-    primc = std::make_shared<ops::PrimitiveC>(op_name);
-    (void)primc->SetAttrs(attrs);
-  } else {
-    primc = iter->second();
-    if (!attrs.empty()) {
-      for (auto &[k, v] : attrs) {
-        primc->set_attr(k, v);
-      }
+  auto &func = Emitter::primc_func_cache()[op_name];
+  if (func == nullptr) {
+    const auto &op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
+    const auto iter = op_primc_fns.find(op_name);
+    if (iter == op_primc_fns.end()) {
+      auto primc = std::make_shared<ops::PrimitiveC>(op_name);
+      (void)primc->SetAttrs(attrs);
+      return EmitOp(primc, inputs);
+    } else {
+      func = iter->second;
     }
+  }
+  auto primc = func();
+  for (auto &[k, v] : attrs) {
+    primc->set_attr(k, v);
   }
   return EmitOp(primc, inputs);
 }
@@ -129,15 +126,15 @@ NodePtr Emitter::Reshape(const NodePtr &node, const NodePtr &shape) const {
   MS_EXCEPTION_IF_NULL(node);
   auto [success, dst_shape] = GetIntList(shape);
   if (!success) {
-    return Emit(prim::kReshape, {node, shape});
+    return Emit(kReshapeOpName, {node, shape});
   }
   auto node_shape = node->shape();
   if (dst_shape.size() != node_shape.size()) {
-    return Emit(prim::kReshape, {node, shape});
+    return Emit(kReshapeOpName, {node, shape});
   }
   for (size_t i = 0; i < dst_shape.size(); ++i) {
     if (dst_shape[i] != node_shape[i] && dst_shape[i] != -1) {
-      return Emit(prim::kReshape, {node, shape});
+      return Emit(kReshapeOpName, {node, shape});
     }
   }
   return node;
@@ -198,7 +195,7 @@ NodePtr Emitter::ZerosLike(const NodePtr &node) const {
     auto v = value_node->value();
     MS_EXCEPTION_IF_NULL(v);
     if (v->isa<ValueSequence>()) {
-      return Emit(prim::kSequenceZerosLike, {node});
+      return Emit(kSequenceZerosLikeOpName, {node});
     } else if (v->isa<Scalar>()) {
       return EmitValue(CreateZeroScalar(v->type()));
     } else if (v->isa<Type>()) {
@@ -212,7 +209,7 @@ NodePtr Emitter::ZerosLike(const NodePtr &node) const {
   MS_EXCEPTION_IF_NULL(abs);
 
   if (abs->isa<abstract::AbstractTensor>()) {
-    return Emit(prim::kZerosLike, {node});
+    return Emit(kZerosLikeOpName, {node});
   } else if (abs->isa<abstract::AbstractMonad>() || abs->isa<abstract::AbstractType>() ||
              abs->isa<abstract::AbstractNone>()) {
     return node;
@@ -221,7 +218,7 @@ NodePtr Emitter::ZerosLike(const NodePtr &node) const {
     if (!sequence_abs->dynamic_len() && sequence_abs->empty()) {
       return node;
     }
-    return Emit(prim::kSequenceZerosLike, {node});
+    return Emit(kSequenceZerosLikeOpName, {node});
   } else if (abs->isa<abstract::AbstractScalar>()) {
     auto value = CreateZeroScalar(abs->BuildType());
     return EmitValue(value);
@@ -388,7 +385,7 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcFunctorPtr &functor, const NodePtr
       args[i] = inputs[i];
     }
   }
-  auto out = Emit(kShapeCalc, args, {{kAttrFunctor, functor}, {ops::kAttrValueDepend, MakeValue(value_depend)}});
+  auto out = Emit(kShapeCalcOpName, args, {{kAttrFunctor, functor}, {ops::kAttrValueDepend, MakeValue(value_depend)}});
   MS_EXCEPTION_IF_NULL(out);
   auto abs = out->abstract();
   MS_EXCEPTION_IF_NULL(abs);

@@ -16,9 +16,9 @@
 
 #ifndef MINDSPORE_CORE_OPS_SEQUENCE_LEN_H_
 #define MINDSPORE_CORE_OPS_SEQUENCE_LEN_H_
+#include "mindspore/core/ops/sequence_ops.h"
 
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -27,7 +27,7 @@ class MIND_API sequence_len : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(sequence_len);
   /// \brief Constructor.
-  sequence_len() : BaseOperator(prim::kSequenceLen) {}
+  sequence_len() : BaseOperator(kSequenceLenOpName) {}
   /// \brief Init function.
   void Init() const {}
 };

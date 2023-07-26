@@ -15,16 +15,18 @@
  */
 #include "backend/common/pass/common_subexpression_elimination.h"
 
-#include <memory>
-#include <vector>
 #include <map>
+#include <memory>
 #include <utility>
+#include <vector>
 #include "include/backend/kernel_info.h"
-#include "mindspore/core/ops/core_ops.h"
-#include "utils/ms_context.h"
-#include "include/common/utils/utils.h"
-#include "include/common/utils/anfalgo.h"
 #include "include/backend/optimizer/helper.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ops/array_op_name.h"
+#include "ops/framework_ops.h"
+#include "ops/sequence_ops.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
@@ -140,7 +142,10 @@ bool BackendCSE::CheckValueNode(const ValueNodePtr &main, const ValueNodePtr &no
   if (main_value->isa<Primitive>() && node_value->isa<Primitive>()) {
     return false;
   } else if (main_value->isa<tensor::Tensor>() && node_value->isa<tensor::Tensor>()) {
-    return (AbsOf(main) == AbsOf(node)) && CheckEqualKernelBuildInfo(main, node);
+    auto main_tensor = main_value->cast<tensor::TensorPtr>();
+    auto node_tensor = node_value->cast<tensor::TensorPtr>();
+    return (AbsOf(main) == AbsOf(node)) && CheckEqualKernelBuildInfo(main, node) &&
+           main_tensor->device_address() == node_tensor->device_address();
   }
   return (AbsOf(main) == AbsOf(node)) && (*main_value == *node_value);
 }

@@ -21,6 +21,7 @@
 #include "graph/def_types.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "utils/log_adapter.h"
+#include "ops/structure_op_name.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_kernel_runtime.h"
 #include "include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"
@@ -192,6 +193,11 @@ AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(chan
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
   device_id_ = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 
+  aclError ret = aclrtSetDevice(device_id_);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "Acl open device " << device_id_ << " failed.";
+  }
+
 #if defined(ENABLE_PYTHON) && !defined(ENABLE_ANDROID)
   // There is a python flag in MindSpore to recognize if the runtime env is python.
   // If we only use MD feature, python_env_flag will not set to true,
@@ -214,11 +220,13 @@ AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(chan
       }
       data_queue_capacity = env_capacity;
     }
-    MS_LOG(INFO) << "Select MBUF channel, the capacity of data queue is: " << data_queue_capacity;
+    // Create device channel
     acl_handle_ = acltdtCreateChannelWithCapacity(device_id_, channel_name_.c_str(), data_queue_capacity);
-    queue_type_ = "Ascend_MBUF";
-    if (acl_handle_ == nullptr) {
-      MS_LOG(INFO) << "Select the TDT channel.";
+    if (acl_handle_ != nullptr) {
+      MS_LOG(INFO) << "Select MBUF channel, the capacity of data queue is: " << data_queue_capacity;
+      queue_type_ = "Ascend_MBUF";
+    } else {
+      MS_LOG(INFO) << "Select TDT channel.";
       acl_handle_ = acltdtCreateChannel(device_id_, channel_name_.c_str());
       queue_type_ = "Ascend_TDT";
       if (acl_handle_ == nullptr) {
@@ -251,6 +259,10 @@ AscendTdtQueue::~AscendTdtQueue() {
   }
   if (DataQueueMgr::GetInstance().IsCreated(channel_name_)) {
     DataQueueMgr::GetInstance().Free(channel_name_);
+  }
+  aclError rt_ret = aclrtResetDevice(device_id_);
+  if (rt_ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "Reset device " << device_id_ << " failed.";
   }
 }
 
@@ -306,7 +318,7 @@ DataQueueStatus AscendTdtQueue::Push(std::vector<DataQueueItem> data) {
   }
   auto wingman = DataQueueMgr::GetInstance().GetDataQueue(channel_name_);
   if (wingman != nullptr && wingman->IsOpen() && !data.empty()) {
-    wingman->Push(data);
+    (void)wingman->Push(data);
   }
   return DataQueueStatus::SUCCESS;
 }

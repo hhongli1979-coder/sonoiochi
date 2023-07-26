@@ -15,13 +15,14 @@
  */
 
 #include "nnacl/kernel/unique.h"
-#include "nnacl/kernel/base_kernel.h"
+#include "nnacl/kernel/default_kernel_base.h"
 #include "nnacl/fp32/unique_fp32.h"
+#include "nnacl/tensor_c_utils.h"
 #ifdef ENABLE_FP16
 #include "nnacl/fp16/unique_fp16.h"
 #endif
 
-int unique_compute(KernelBase *self) {
+int UniqueCompute(KernelBase *self) {
   TensorC *input = self->in_[FIRST_INPUT];
   NNACL_CHECK_NULL_RETURN_ERR(input);
   TensorC *output0 = self->out_[Index0];
@@ -53,10 +54,10 @@ KernelBase *CreateUnique(OpParameter *param, int data_type) {
   UniqueStruct *unique = (UniqueStruct *)malloc(sizeof(UniqueStruct));
   NNACL_CHECK_NULL_RETURN_NULL(unique);
   unique->data_type_ = data_type;
-  unique->base_.release = base_kernel_release;
-  unique->base_.prepare = base_kernel_prepare_1in_2out;
-  unique->base_.resize = base_kernel_resize;
-  unique->base_.compute = unique_compute;
+  unique->base_.Release = DefaultRelease;
+  unique->base_.Prepare = DefaultPrepare1In2Out;
+  unique->base_.Resize = DefaultResize;
+  unique->base_.Compute = UniqueCompute;
   return (KernelBase *)unique;
 }
 

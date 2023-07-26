@@ -16,8 +16,8 @@
 
 #ifndef MINDSPORE_CORE_OPS_SCALAR_LE_H_
 #define MINDSPORE_CORE_OPS_SCALAR_LE_H_
+#include "mindspore/core/ops/comparison_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -26,7 +26,7 @@ class MIND_API scalar_le : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(scalar_le);
   /// \brief Constructor.
-  scalar_le() : BaseOperator(prim::kScalarLe) {}
+  scalar_le() : BaseOperator(kScalarLeOpName) {}
   /// \brief Init.
   void Init() const {}
 };

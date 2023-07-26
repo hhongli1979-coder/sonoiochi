@@ -17,6 +17,8 @@
 #include <limits>
 #include <vector>
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "ops/nn_op_name.h"
+#include "ops/array_op_name.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_dense_embedding_operation.h"
 
 namespace mindspore {
@@ -59,6 +61,7 @@ bool DeviceDenseEmbeddingOperation::CountCacheMissIds(int *batch_ids, const size
     if (in_device[i] || out_range[i]) {
       continue;
     }
+    (void)modified_ids_.insert(batch_ids[i]);
     bool need_swap_host_to_device = true;
     bool need_swap_device_to_host = true;
     int index = INVALID_INDEX_VALUE;

@@ -206,7 +206,9 @@ bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) co
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   BindDevice();
   SyncStream();
-  MoveToDevice(false);
+  if (!MoveToDevice(false)) {
+    MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
+  }
   CopyDeviceToHost(host_ptr, size);
   return true;
 }
@@ -215,7 +217,9 @@ bool AscendDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) co
   MS_EXCEPTION_IF_NULL(host_ptr);
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   BindDevice();
-  MoveToDevice(false);
+  if (!MoveToDevice(false)) {
+    MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
+  }
   CopyHostToDevice(host_ptr, size);
   return true;
 }
@@ -229,7 +233,9 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
   }
   BindDevice();
   SyncStream();
-  MoveToDevice(false);
+  if (!MoveToDevice(false)) {
+    MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
+  }
   bool sync_ok = false;
   ShapeVector host_shape = shape;
   if (host_shape.empty()) {
@@ -412,7 +418,9 @@ bool AscendDeviceAddress::SyncHostToDevice(const ShapeVector &shape, size_t size
     return true;
   }
   BindDevice();
-  MoveToDevice(false);
+  if (!MoveToDevice(false)) {
+    MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
+  }
   bool sync_ok = false;
   ShapeVector host_shape = shape;
   if (host_shape.empty()) {
@@ -424,12 +432,7 @@ bool AscendDeviceAddress::SyncHostToDevice(const ShapeVector &shape, size_t size
       CopyHostToDevice(host_ptr, size);
       sync_ok = true;
     } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
-      if (mem_offloaded()) {
-        DoubleToFloat(offload_ptr_, host_ptr, size_ / sizeof(float));
-        sync_ok = true;
-      } else {
-        sync_ok = Float64ToFloatAndSyncHostToDevice(ptr_, size_, host_ptr, size);
-      }
+      sync_ok = Float64ToFloatAndSyncHostToDevice(ptr_, size_, host_ptr, size);
     } else {
       auto shape_size = abstract::ShapeSize(host_shape);
       const trans::TypeIdArgs type_args{host_ptr, shape_size, type, type_id_, size};
@@ -492,7 +495,9 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) 
   MS_EXCEPTION_IF_NULL(src_device_addr);
   auto src_device_address = dynamic_cast<const AscendDeviceAddress *>(src_device_addr);
   MS_EXCEPTION_IF_NULL(src_device_address);
-  src_device_address->MoveToDevice(false);
+  if (!src_device_address->MoveToDevice(false)) {
+    MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
+  }
   if (format_ == src_device_address->format() && type_id_ == src_device_address->type_id()) {
     if (src_device_address->mem_offloaded()) {
       auto device_context = GetDeviceContext();
@@ -550,7 +555,9 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
   }
 
   BindDevice();
-  MoveToDevice(false);
+  if (!MoveToDevice(false)) {
+    MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
+  }
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -573,7 +580,9 @@ bool AscendDeviceAddress::AsyncHostToDevice(const ShapeVector & /* shape */, siz
                                             const void *host_ptr, size_t stream_id) const {
   MS_ERROR_IF_NULL(host_ptr);
   BindDevice();
-  MoveToDevice(false);
+  if (!MoveToDevice(false)) {
+    MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
+  }
   MS_ERROR_IF_NULL(ptr_);
   auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   if (stream == nullptr) {
@@ -593,7 +602,10 @@ bool AscendDeviceAddress::AsyncDeviceToHost(const ShapeVector & /* shape */, siz
                                             void *host_ptr, size_t stream_id) const {
   MS_ERROR_IF_NULL(host_ptr);
   BindDevice();
-  MoveToDevice(false);
+  if (!MoveToDevice(false)) {
+    MS_LOG(ERROR) << "Move data to device failed, check previous log for details.";
+    return false;
+  }
   MS_ERROR_IF_NULL(ptr_);
   const auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   MS_ERROR_IF_NULL(stream);

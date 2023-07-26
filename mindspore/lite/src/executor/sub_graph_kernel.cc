@@ -16,6 +16,7 @@
 
 #include "src/executor/sub_graph_kernel.h"
 #include <algorithm>
+#include <fstream>
 #include <queue>
 #include "src/tensor.h"
 #include "src/tensorlist.h"
@@ -23,17 +24,54 @@
 #include "src/litert/kernel/cpu/fp16/fp16_op_handler.h"
 #endif
 #include "src/common/version_manager.h"
-#include "src/litert/infer_manager.h"
 #include "src/common/tensor_util.h"
+#include "src/common/file_utils.h"
 #include "src/common/utils.h"
-#include "src/common/prim_inner.h"
 #include "src/litert/kernel_exec_util.h"
+#include "src/executor/sub_graph_kernel_drawer.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_INFER_ERR;
 using mindspore::lite::RET_INFER_INVALID;
 using mindspore::lite::RET_OK;
+
+void SubGraphKernel::Draw(const std::string &path, const std::string &file_name,
+                          const std::vector<schema::PrimitiveType> &mark_types) {
+#ifndef ENABLE_DUMP
+  MS_LOG(INFO) << "Dump is not enabled, please set env 'export MSLITE_ENABLE_DUMP=on' to enable dump.";
+#else
+  auto drawer = lite::SubGraphKernelGVGraph::Create(*this, mark_types);
+  if (drawer == nullptr) {
+    MS_LOG(ERROR) << "Create drawer failed.";
+    return;
+  }
+  auto write_path = lite::WriteStrToFile(path, file_name, drawer->Code());
+  if (write_path.empty()) {
+    MS_LOG(ERROR) << "Save dot to file failed.";
+  } else {
+    MS_LOG(INFO) << "Save dot to " << write_path << " successfully.";
+  }
+#endif
+}
+
+void SubGraphKernel::Draw(const std::string &path, const std::string &file_name, const lite::MarkFilter &filter) {
+#ifndef ENABLE_DUMP
+  MS_LOG(INFO) << "Dump is not enabled, please set env 'export MSLITE_ENABLE_DUMP=on' to enable dump.";
+#else
+  auto drawer = lite::SubGraphKernelGVGraph::Create(*this, filter);
+  if (drawer == nullptr) {
+    MS_LOG(ERROR) << "Create drawer failed.";
+    return;
+  }
+  auto write_path = lite::WriteStrToFile(path, file_name, drawer->Code());
+  if (write_path.empty()) {
+    MS_LOG(ERROR) << "Save dot to file failed.";
+  } else {
+    MS_LOG(INFO) << "Save dot to " << write_path << " successfully.";
+  }
+#endif
+}
 
 std::string SubGraphKernel::ToString() const {
   std::ostringstream oss;
@@ -79,6 +117,25 @@ int SubGraphKernel::Execute(const KernelCallBack &before, const KernelCallBack &
   return lite::RET_OK;
 }
 
+int SubGraphKernel::InferShape() {
+  int infer_ret = RET_OK;
+  for (auto kernel : nodes_) {
+    MS_ASSERT(kernel != nullptr);
+    auto ret = kernel->InferShape();
+    if (ret == RET_INFER_INVALID) {
+      MS_LOG(INFO) << "InferShape shouldn't be done before runtime, type:"
+                   << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(kernel->type()))
+                   << "flag set to false.";
+      infer_ret = RET_INFER_INVALID;
+    } else if (ret != RET_OK) {
+      MS_LOG(ERROR) << "InferShape failed, type: "
+                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(kernel->type()));
+      return RET_INFER_ERR;
+    }
+  }
+  return infer_ret;
+}
+
 int SubGraphKernel::ReSize() {
   for (auto kernel : nodes_) {
     MS_CHECK_FALSE_MSG(kernel == nullptr, RET_ERROR, "input kernel is nullptr.");
@@ -89,25 +146,7 @@ int SubGraphKernel::ReSize() {
     for (auto &output : outputs) {
       output->FreeData();
     }
-    auto ret = lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(), kernel->Context()->GetProviders(),
-                                      schema_version_, kernel->kernel());
-    if (ret == lite::RET_NOT_SUPPORT) {
-      auto parameter = kernel->op_parameter();
-      if (parameter == nullptr) {
-        MS_LOG(ERROR) << "kernel(" << kernel->name() << ")'s op_parameter is nullptr!";
-        return RET_ERROR;
-      }
-      // replace with custom op in the future.
-      if (parameter->type_ == static_cast<int>(PrimType::PrimType_Inner_Identity)) {
-        ret = kernel->ReSize();
-        if (ret != RET_OK) {
-          MS_LOG(ERROR) << "kernel " << kernel->name() << " resize fail!ret = " << ret;
-          return ret;
-        }
-        continue;
-      }
-      ret = lite::KernelInferShape(inputs, outputs, parameter, context_->allocator);
-    }
+    auto ret = kernel->InferShape();
     if (ret == RET_INFER_INVALID) {
       MS_LOG(INFO) << "InferShape shouldn't be done before runtime, type:"
                    << schema::EnumNamePrimitiveType(static_cast<schema::PrimitiveType>(kernel->type()))
@@ -533,11 +572,7 @@ void CpuFp16SubGraph::FreeOriginInputData() {
       }
     }
     // free data_store
-    if (this->context_->allocator != nullptr) {
-      this->context_->allocator->Free(data_store);
-    } else {
-      free(data_store);
-    }
+    free(data_store);
     data_store = nullptr;
   }
   this->origin_input_data_.clear();
@@ -557,21 +592,22 @@ int CpuFp16SubGraph::PreProcess() {
       auto tensor_own_data = tensor->own_data();
       tensor->set_data(nullptr);
       tensor->set_data_type(TypeId::kNumberTypeFloat16);
-      auto ret = tensor->MallocData();
-      if (RET_OK != ret) {
+      auto tmp_data = malloc(tensor->Size());
+      if (tmp_data == nullptr) {
         MS_LOG(ERROR) << "malloc data failed";
         this->FreeOriginInputData();
         return RET_ERROR;
       }
+      tensor->set_data(tmp_data);
       MS_ASSERT(tensor->data() != nullptr);
       Float32ToFloat16_fp16_handler(float32_data, tensor->data(), tensor->ElementsNum(), support_fp16_);
-      auto *data_store = DataStore::CreateDataStore(float32_data, tensor_own_data, tensor->allocator().get(),
-                                                    this->context_->allocator.get());
+      auto *data_store = DataStore::CreateDataStore(float32_data, tensor_own_data, tensor->allocator().get());
       if (data_store == nullptr) {
         MS_LOG(ERROR) << "Create DataStore failed";
         this->FreeOriginInputData();
         return RET_ERROR;
       }
+      tensor->set_allocator(nullptr);
       origin_input_data_.emplace_back(data_store);
     } else {
       origin_input_data_.emplace_back(nullptr);
@@ -602,8 +638,8 @@ int CpuFp16SubGraph::PostProcess() {
       MS_ASSERT(float16_data != nullptr);
       tensor->set_data(nullptr);
       tensor->set_data_type(TypeId::kNumberTypeFloat32);
-      auto ret = tensor->MallocData();
-      if (ret != RET_OK) {
+      auto tmp_data = malloc(tensor->Size());
+      if (tmp_data == nullptr) {
         MS_LOG(ERROR) << "malloc data failed";
         if (this->context_ != nullptr && this->context_->allocator != nullptr) {
           this->context_->allocator->Free(float16_data);
@@ -612,6 +648,7 @@ int CpuFp16SubGraph::PostProcess() {
         }
         return RET_ERROR;
       }
+      tensor->set_data(tmp_data);
       MS_ASSERT(tensor->data() != nullptr);
       Float16ToFloat32_fp16_handler(float16_data, tensor->data(), tensor->ElementsNum(), support_fp16_);
       if (tensor->allocator() != nullptr) {
@@ -619,6 +656,7 @@ int CpuFp16SubGraph::PostProcess() {
       } else {
         free(float16_data);
       }
+      tensor->set_allocator(nullptr);
     }
   }
   MS_ASSERT(this->origin_input_data_.size() == this->in_tensors().size());
@@ -629,7 +667,7 @@ int CpuFp16SubGraph::PostProcess() {
     if (tensor->data_type() == kNumberTypeFloat16 && origin_tensor_data != nullptr) {
       if (!origin_tensor_data->own_data_ || (tensor->data() != nullptr)) {
         MS_ASSERT(tensor != nullptr);
-        tensor->FreeData();
+        free(tensor->data());
         MS_ASSERT(origin_tensor_data->data_ != nullptr);
         tensor->set_data(origin_tensor_data->data_, origin_tensor_data->own_data_);
         tensor->set_data_type(kNumberTypeFloat32);

@@ -15,17 +15,15 @@
  */
 #include "ops/euclidean_norm.h"
 
+#include <algorithm>
+#include <memory>
 #include <set>
 #include <vector>
-#include <memory>
-#include <algorithm>
 
-#include "ops/op_utils.h"
-#include "abstract/ops/primitive_infer_map.h"
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "abstract/utils.h"
 #include "base/base.h"
 #include "ir/anf.h"
@@ -36,13 +34,15 @@
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/math_ops.h"
 #include "ops/op_name.h"
+#include "ops/op_utils.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -124,7 +124,6 @@ abstract::ShapePtr EuclideanNormInferShape(const PrimitivePtr &primitive,
     auto axes_value = input_args[kInputIndex1]->BuildValue();
     auto axes = CheckAndConvertUtils::CheckTensorIntValue("axes", axes_value, prim_name);
     CheckAndConvertUtils::CheckInRange("axes size", axes.size(), kIncludeLeft, {0, input_rank + 1}, prim_name);
-    (void)primitive->AddAttr("axes", MakeValue(axes));
     ReduceAxes(&output_shape, &axes, input_rank, keep_dims, primitive);
   } else {
     if (keep_dims) {
@@ -159,12 +158,6 @@ AbstractBasePtr EuclideanNormInfer(const abstract::AnalysisEnginePtr &, const Pr
   auto type = EuclideanNormInferType(primitive, input_args);
   auto shape = EuclideanNormInferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);
-}
-
-// use to calculate size in kernel
-std::vector<int64_t> EuclideanNorm::get_axes() const {
-  auto value_ptr = GetAttr("axes");
-  return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
 void EuclideanNorm::Init(const bool keep_dims) { this->set_keep_dims(keep_dims); }

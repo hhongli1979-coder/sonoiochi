@@ -377,9 +377,6 @@ int64_t ProcessStatus::GetMemoryCost(const std::string &key) const {
 #if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
   return kInvalid;
 #else
-  if (!kRecordMemoryFlag) {
-    return kInvalid;
-  }
 
   FILE *file = fopen(kProcessStatusFileName, "r");
   if (file == nullptr) {

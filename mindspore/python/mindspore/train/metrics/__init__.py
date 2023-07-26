@@ -104,6 +104,14 @@ def names():
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.train.names()
+        ['F1', 'acc', 'accuracy', 'auc', 'bleu_score', 'confusion_matrix', 'confusion_matrix_metric',
+        'cosine_similarity', 'dice', 'hausdorff_distance', 'loss', 'mae', 'mean_surface_distance', 'mase',
+        'occlusion_sensitivity', 'perplexity', 'recall', 'roc', 'root_mean_square_distance', 'top_1_accuracy',
+        'top_5_accuracy', 'topk']
     """
     return sorted(__factory__.keys())
 
@@ -125,8 +133,8 @@ def get_metric_fn(name, *args, **kwargs):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import nn
-        >>> metric = nn.get_metric_fn('precision', eval_type='classification')
+        >>> from mindspore.train import get_metric_fn
+        >>> metric = get_metric_fn('precision', eval_type='classification')
     """
     if name not in __factory__:
         raise KeyError(f"For 'get_metric_fn', unsupported metric {name}, please refer to official website "

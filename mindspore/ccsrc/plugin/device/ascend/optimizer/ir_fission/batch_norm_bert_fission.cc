@@ -17,6 +17,9 @@
 #include <vector>
 #include <memory>
 #include <algorithm>
+#include "ops/ascend_op_name.h"
+#include "ops/sequence_ops.h"
+#include "ops/nn_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/optimizer/helper.h"

@@ -16,17 +16,18 @@
 
 #ifndef MINDSPORE_CORE_OPS_SCALAR_LOG_H_
 #define MINDSPORE_CORE_OPS_SCALAR_LOG_H_
+#include "mindspore/core/ops/arithmetic_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
+constexpr auto kNameScalarLog = "ScalarLog";
 /// \brief ScalarDiv op is used to div between variable scalar.
 class MIND_API ScalarLog : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ScalarLog);
   /// \brief Constructor.
-  ScalarLog() : BaseOperator(prim::kScalarLog) {}
+  ScalarLog() : BaseOperator(kNameScalarLog) {}
   /// \brief Init.
   void Init() const {}
 };

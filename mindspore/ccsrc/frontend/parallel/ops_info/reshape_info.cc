@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include <utility>
+#include <functional>
 
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/device_matrix.h"
@@ -79,44 +80,127 @@ Status ReshapeInfo::InferMirrorOps() {
  */
 Status ReshapeInfo::InferForwardCommunication() { return SUCCESS; }
 
-/*
- * get shape input of Reshape Primitive
- * the result is saved in parameter_input_v_
- * not support -1
- */
-Status ReshapeInfo::GetParameterInput() {
-  if (input_value_[1] == nullptr) {
-    MS_LOG(ERROR) << name_ << ": input_value_[1] is nullptr.";
-    return FAILED;
+std::vector<int64_t> ReshapeInfo::GetInputShape(const AnfNodePtr &shape_input_node) {
+  MS_EXCEPTION_IF_NULL(shape_input_node);
+  Shape origin_dst_shape;
+  if (shape_input_node->isa<ValueNode>()) {
+    auto shape_input_value_node = shape_input_node->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(shape_input_value_node);
+    auto shape_input_value = shape_input_value_node->value();
+    MS_EXCEPTION_IF_NULL(shape_input_value);
+    origin_dst_shape = GetValue<std::vector<int64_t>>(shape_input_value);
+  } else if (IsPrimitiveCNode(shape_input_node, prim::kPrimMakeTuple)) {
+    auto shape_input_cnode = shape_input_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(shape_input_cnode);
+    for (size_t i = 1; i < shape_input_cnode->inputs().size(); ++i) {
+      auto input_node = shape_input_cnode->input(i);
+      MS_EXCEPTION_IF_NULL(input_node);
+      auto input_value_node = input_node->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(input_value_node);
+      origin_dst_shape.push_back(GetValue<int64_t>(input_value_node->value()));
+    }
+  } else if (IsPrimitiveCNode(shape_input_node, prim::kPrimShape)) {
+    // dynamic shape: the dst shape is Shape op
+    MS_EXCEPTION_IF_NULL(input_value_[1]);
+    origin_dst_shape = GetValue<std::vector<int64_t>>(input_value_[1]);
+    MS_LOG(INFO) << name_ << ": the input value is Shape op, dst shape is " << origin_dst_shape;
+  } else {
+    MS_LOG(EXCEPTION) << name_ << ": input shape must be either Tuple or MakeTuple cnode or Shape op, but got "
+                      << shape_input_node->fullname_with_scope();
   }
-  std::vector<ValuePtr> elements;
-  ValueTuplePtr dim_tuple = input_value_[1]->cast<ValueTuplePtr>();
-  if (dim_tuple == nullptr) {
-    MS_LOG(ERROR) << name_ << ": Input_value_[1] must be ValueTuplePtr.";
-    return FAILED;
+  return origin_dst_shape;
+}
+
+bool OnlyOneDimDynamicShape(const Shape &shape) { return (std::count(shape.cbegin(), shape.cend(), -1) == 1); }
+
+int64_t AccumulateShape(const Shape &shape) {
+  return std::accumulate(shape.cbegin(), shape.cend(), 1, std::multiplies<int64_t>());
+}
+
+size_t DynamicShapeIndex(const Shape &shape) {
+  if (!OnlyOneDimDynamicShape(shape)) {
+    MS_LOG(EXCEPTION) << "The shape is not one dim dynamic: " << shape;
   }
-  elements = dim_tuple->value();
-  if (elements.size() != outputs_shape_[0].size()) {
-    MS_LOG(ERROR) << name_ << ": Elements size must be equal to outputs shape[0] size.";
+
+  for (size_t i = 0; i < shape.size(); ++i) {
+    if (shape[i] == -1) {
+      return i;
+    }
+  }
+  return 0;
+}
+
+Status ReshapeInfo::ComputeReplaceOpForDynamicShape() {
+  RankList dev_list = stage_device_list();
+  TensorRedistribution tensor_redistribution(!is_generating_costs_, true);
+
+  TensorLayout fake_in;
+  TensorLayout fake_out;
+
+  // replace -1 shape to 1
+  Shape replace_shape_in = input_layout_.tensor_shape_origin().array();
+  Shape replace_shape_out = output_layout_.tensor_shape_origin().array();
+  (void)std::replace(replace_shape_in.begin(), replace_shape_in.end(), -1, 1);
+  (void)std::replace(replace_shape_out.begin(), replace_shape_out.end(), -1, 1);
+
+  if (fake_in.InitFromVector(input_layout_.device_arrangement_origin().array(),
+                             input_layout_.origin_tensor_map().array(), replace_shape_in) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": Fake tensor layout for input init failed, the old input layout is "
+                  << input_layout_.ToString() << ", the replace input shape is " << replace_shape_in;
     return FAILED;
   }
 
-  for (auto &element : elements) {
-    MS_EXCEPTION_IF_NULL(element);
-    if (element->isa<Int64Imm>()) {
-      int64_t axis = element->cast<Int64ImmPtr>()->value();
-      parameter_input_v_.push_back(axis);
-    } else {
-      MS_LOG(ERROR) << name_ << ": The value of axis must be int32.";
+  if (fake_out.InitFromVector(output_layout_.device_arrangement_origin().array(),
+                              output_layout_.origin_tensor_map().array(), replace_shape_out) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": Fake tensor layout for output init failed, the old output layout is "
+                  << output_layout_.ToString() << ", the replace output shape is " << replace_shape_out;
+    return FAILED;
+  }
+
+  if (tensor_redistribution.Init(fake_in, fake_out, dev_list) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": Redistribution init failed";
+    return FAILED;
+  }
+
+  // use static shape to infer redistribution operator list
+  RedistributionOpListPtr redistribution_oplist_ptr = tensor_redistribution.InferTensorRedistributionOperatorList();
+  if (redistribution_oplist_ptr == nullptr) {
+    MS_LOG(ERROR) << name_ << ": InferTensorRedistribution failed.";
+    return FAILED;
+  }
+  replace_op_ = redistribution_oplist_ptr->first;
+  replace_op_info_ = redistribution_oplist_ptr->second;
+
+  if (replace_op_.size() == 1 && replace_op_.front().first == RESHAPE) {
+    auto dst_shape = GetValue<std::vector<int64_t>>(replace_op_.front().second.second.front().first.second);
+    if (dst_shape.size() != output_layout_.tensor_shape_origin().array().size()) {
+      MS_LOG(ERROR) << name_ << ": The size of dst shape must equal to output origin shape, but the dst shape is"
+                    << dst_shape << ", output origin shape is " << output_layout_.tensor_shape_origin().array();
       return FAILED;
     }
+    size_t index = DynamicShapeIndex(output_layout_.tensor_shape_origin().array());  // find the dynamic dimension
+    dst_shape[index] = -1;                                                           // reset the dynamic dimension
+    replace_op_.front().second.second.front().first.second = MakeValue(dst_shape);
+    return SUCCESS;
   }
-  return SUCCESS;
+
+  MS_LOG(ERROR) << name_ << ": This sense is not supported, the input layout is " << input_layout_.ToString()
+                << ", the output layout is " << output_layout_.ToString();
+  return FAILED;
 }
 
 Status ReshapeInfo::ComputeReplaceOp() {
   RankList dev_list = stage_device_list();
   TensorRedistribution tensor_redistribution(!is_generating_costs_, true);
+
+  // handle dynamic shape
+  auto input_shape = input_layout_.tensor_shape_origin().array();
+  auto output_shape = output_layout_.tensor_shape_origin().array();
+  if (OnlyOneDimDynamicShape(input_shape) && OnlyOneDimDynamicShape(output_shape) &&
+      (AccumulateShape(input_shape) == AccumulateShape(output_shape))) {
+    return ComputeReplaceOpForDynamicShape();
+  }
+
   if (tensor_redistribution.Init(input_layout_, output_layout_, dev_list) == FAILED) {
     if (is_generating_costs_) {
       MS_LOG(DEBUG) << name_ << ": tensor_redistribution init failed.";
@@ -152,8 +236,7 @@ Status ReshapeInfo::ComputeReplaceOp() {
     int64_t shape_dim = 2;
     auto value = replace_op_.front().second.second.front().first.second;
     Shape dst_shape = GetValue<std::vector<int64_t>>(value);
-    Shape origin_dst_shape =
-      GetValue<std::vector<int64_t>>(cnode_->input(LongToSize(shape_dim))->cast<ValueNodePtr>()->value());
+    Shape origin_dst_shape = GetInputShape(cnode_->input(LongToSize(shape_dim)));
     if (dst_shape.size() == origin_dst_shape.size()) {
       for (size_t i = 0; i < dst_shape.size(); ++i) {
         if (origin_dst_shape[i] != dst_shape[i] && origin_dst_shape[i] != -1) {
@@ -300,11 +383,6 @@ void ReshapeInfo::InferTensorInfoByLayout() {
   inputs_tensor_info_.push_back(tensor_info_in);
   outputs_tensor_info_.push_back(tensor_info_out);
 }
-
-/*
- * compute parameter_input_v_ during this method
- */
-Status ReshapeInfo::GetAttrs() { return GetParameterInput(); }
 
 void ReshapeInfo::device_number() {
   dev_num_ = stage_device_size_;

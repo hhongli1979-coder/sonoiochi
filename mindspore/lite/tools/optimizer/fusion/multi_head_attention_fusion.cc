@@ -20,6 +20,11 @@
 #include <utility>
 #include <vector>
 #include <algorithm>
+#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/lite_ops.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
 #include "ops/tuple_get_item.h"
@@ -803,7 +808,7 @@ CNodePtr MultiHeadAttentionFusion::CreateOutputGetItem(const FuncGraphPtr &func_
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(node != nullptr);
   auto tuple_get_item_prim = std::make_shared<ops::TupleGetItem>();
-  auto get_item_value = NewValueNode(MakeValue<int>(item_index));
+  auto get_item_value = NewValueNode(MakeValue<int64_t>(item_index));
   if (tuple_get_item_prim == nullptr || get_item_value == nullptr) {
     MS_LOG(ERROR) << "NewValueNode is nullptr";
     return nullptr;

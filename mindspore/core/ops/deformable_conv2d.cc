@@ -16,11 +16,10 @@
 
 #include "ops/deformable_conv2d.h"
 
-#include <map>
-#include <set>
 #include <algorithm>
+#include <map>
 #include <memory>
-#include "utils/check_convert_utils.h"
+#include <set>
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
@@ -30,13 +29,14 @@
 #include "ir/value.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -86,8 +86,9 @@ abstract::ShapePtr DeformableConv2dInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
 
-  constexpr uint64_t input_size = 3;
-  (void)CheckAndConvertUtils::CheckInteger("input_args size", input_args.size(), kGreaterEqual, input_size, prim_name);
+  constexpr int64_t input_size = 3;
+  (void)CheckAndConvertUtils::CheckInteger("input_args size", static_cast<int64_t>(input_args.size()), kGreaterEqual,
+                                           input_size, prim_name);
   for (const auto &arg : input_args) {
     MS_EXCEPTION_IF_NULL(arg);
   }
@@ -185,9 +186,17 @@ void DeformableConv2d::Init(const std::vector<int64_t> &strides, const std::vect
   set_pads(pads);
   set_dilations(dilations);
   set_data_format(data_format);
+  set_groups(groups);
   set_deformable_groups(deformable_groups);
   set_modulated(modulated);
 }
+
+void DeformableConv2d::set_groups(int64_t groups) {
+  (void)AddAttr(kAttrGroups,
+                api::MakeValue(CheckAndConvertUtils::CheckInteger(kAttrGroups, groups, kGreaterThan, 0, name())));
+}
+
+int64_t DeformableConv2d::get_groups() const { return GetValue<int64_t>(GetAttr(kAttrGroups)); }
 
 void DeformableConv2d::set_strides(const std::vector<int64_t> &strides) {
   constexpr int64_t strides_num = 4;

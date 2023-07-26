@@ -15,6 +15,7 @@
  */
 
 #include "mindspore/core/ops/sparse_apply_adagrad_v2.h"
+#include "mindspore/core/ops/nn_optimizer_ops.h"
 #include "plugin/device/gpu/kernel/nn/sparse_apply_adagrad_v2_gpu_kernel.h"
 
 namespace mindspore {
@@ -89,7 +90,7 @@ int SparseApplyAdagradV2GpuKernelMod::Resize(const BaseOperatorPtr &base_operato
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', the shape of 'accum' must be the same as the shape of 'var', "
                      "but got the shape of 'accum': "
-                  << Vector2Str(accum_shape) << " and the shape of 'var': " << Vector2Str(var_shape);
+                  << accum_shape << " and the shape of 'var': " << var_shape;
     return KRET_RESIZE_FAILED;
   }
   if (var_shape.size() != grad_shape.size()) {
@@ -135,9 +136,10 @@ bool SparseApplyAdagradV2GpuKernelMod::LaunchKernel(const std::vector<AddressPtr
   auto var_out = reinterpret_cast<T *>(outputs[kVarIndex]->addr);
   auto accum_out = reinterpret_cast<T *>(outputs[kAccIndex]->addr);
 
-  CalSparseApplyAdagradV2(input_elements_, sizeof(S) / sizeof(int), lr_, epsilon_, update_slots_, grad, indices, var,
-                          accum, var_out, accum_out, reinterpret_cast<cudaStream_t>(cuda_stream_));
-
+  auto status =
+    CalSparseApplyAdagradV2(input_elements_, sizeof(S) / sizeof(int), lr_, epsilon_, update_slots_, grad, indices, var,
+                            accum, var_out, accum_out, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 

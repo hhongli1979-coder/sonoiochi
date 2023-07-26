@@ -42,7 +42,6 @@
 #include "tools/converter/quantizer/quant_params.h"
 #include "tools/converter/quantizer/mixed_bit_weight_quantization.h"
 #include "tools/common/string_util.h"
-#include "ops/core_ops.h"
 #include "ops/quant_dtype_cast.h"
 
 namespace mindspore::lite::quant {
@@ -113,7 +112,13 @@ std::vector<schema::QuantParamT> ConvertQuantizationParamToQuantParamT(const Qua
 
 std::vector<schema::QuantParamT> GetInputNodeQuantParam(const CNodePtr &cnode, size_t index,
                                                         size_t multi_ouput_index = 0);
+STATUS SetInputNodeQuantParam(const CNodePtr &cnode, size_t index, const std::vector<schema::QuantParamT> &quant_param);
+
 tensor::TensorPtr GetNodeTensor(const AnfNodePtr &node);
+
+int RemoveInputNodeQuantParam(const CNodePtr &cnode, size_t index);
+
+std::vector<schema::QuantParamT> CloneQuantParam(const std::vector<schema::QuantParamT> &src);
 
 template <typename T>
 int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,

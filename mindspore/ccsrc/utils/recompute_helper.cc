@@ -20,7 +20,10 @@
 #include <list>
 #include <string>
 #include <algorithm>
-#include "mindspore/core/ops/core_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/common/utils/utils.h"
 
 namespace mindspore {
@@ -38,6 +41,9 @@ bool IsBpropNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+    return IsBpropNode(node->cast<CNodePtr>()->input(1));
   }
   return node->fullname_with_scope().find(kGradientsFlag) == 0;
 }
@@ -186,30 +192,152 @@ void GetOriginRecomputeAndTargetNodes(const FuncGraphManagerPtr &mng,
   }
 }
 
+std::vector<AnfNodePtr> GetInputNodesWithFilter(const CNodePtr &node, std::function<bool(const AnfNodePtr &)> filter,
+                                                std::function<bool(const AnfNodePtr &)> push) {
+  auto func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::vector<AnfNodePtr> res;
+  std::queue<CNodePtr> cnode_queue;
+  cnode_queue.push(node);
+  while (!cnode_queue.empty()) {
+    auto queue_end = cnode_queue.front();
+    cnode_queue.pop();
+    auto input_nodes = queue_end->inputs();
+    bool is_filtered = false;
+    for (size_t i = 1; i < input_nodes.size(); ++i) {
+      if (push(input_nodes[i])) {
+        res.push_back(queue_end);
+        is_filtered = true;
+        break;
+      }
+    }
+    if (!is_filtered) {
+      for (size_t i = 1; i < input_nodes.size(); ++i) {
+        if (!input_nodes[i]->isa<CNode>()) {
+          continue;
+        }
+        if (filter(input_nodes[i])) {
+          continue;
+        }
+        cnode_queue.push(input_nodes[i]->cast<CNodePtr>());
+      }
+    }
+  }
+  return res;
+}
+
+void GetNewFirstTargetInputs(const std::vector<AnfNodePtr> &recompute_input_border_bprop_nodes,
+                             std::function<bool(const AnfNodePtr &)> push_func,
+                             std::vector<AnfNodePtr> *first_target_inputs) {
+  for (const auto &input_border_bprop_node : recompute_input_border_bprop_nodes) {
+    MS_LOG(INFO) << "input_border_bprop_node:" << input_border_bprop_node->DebugString()
+                 << ", the fullname:" << input_border_bprop_node->fullname_with_scope();
+    if (!input_border_bprop_node->isa<CNode>()) {
+      (void)(*first_target_inputs).emplace_back(input_border_bprop_node);
+      continue;
+    }
+    auto input_border_bprop_cnode = input_border_bprop_node->cast<CNodePtr>();
+    for (size_t k = 1; k < input_border_bprop_cnode->size(); ++k) {
+      if (!push_func(input_border_bprop_cnode->input(k))) {
+        continue;
+      }
+      (void)(*first_target_inputs).emplace_back(input_border_bprop_cnode->input(k));
+    }
+  }
+}
+
+bool HasTargetOrRecomputeInputs(const mindspore::HashSet<CNodePtr> &recomputed_origin_nodes,
+                                const mindspore::HashSet<CNodePtr> &target_nodes, const CNodePtr &node,
+                                mindspore::HashMap<AnfNodePtr, bool> *has_target_or_recompute_inputs_map) {
+  auto iter = has_target_or_recompute_inputs_map->find(node);
+  if (iter != has_target_or_recompute_inputs_map->end()) {
+    return iter->second;
+  }
+  if (recomputed_origin_nodes.find(node) != recomputed_origin_nodes.end()) {
+    (void)has_target_or_recompute_inputs_map->emplace(node, true);
+    return true;
+  }
+  if (target_nodes.find(node) != target_nodes.end()) {
+    (void)has_target_or_recompute_inputs_map->emplace(node, true);
+    return true;
+  }
+
+  if (IsBpropNode(node)) {
+    for (auto &input : node->inputs()) {
+      if (input->isa<CNode>() &&
+          HasTargetOrRecomputeInputs(recomputed_origin_nodes, target_nodes, input->cast<CNodePtr>(),
+                                     has_target_or_recompute_inputs_map)) {
+        (void)has_target_or_recompute_inputs_map->emplace(node, true);
+        return true;
+      }
+    }
+  }
+  (void)has_target_or_recompute_inputs_map->emplace(node, false);
+  return false;
+}
+
 std::vector<AnfNodePtr> GetFirstTargetInputs(const std::vector<CNodePtr> &origin_nodes_topological,
+                                             const mindspore::HashSet<CNodePtr> &max_recomputed_sub_graph,
                                              const mindspore::HashSet<CNodePtr> &recomputed_origin_nodes,
                                              const mindspore::HashSet<CNodePtr> &target_nodes) {
   std::vector<AnfNodePtr> first_target_inputs;
+  mindspore::HashMap<AnfNodePtr, bool> has_grad_inputs_map;
+  auto filt_func = [&](const AnfNodePtr &anode) {
+    if (!anode->isa<CNode>() || !anode->cast<CNodePtr>()->HasPrimalAttr(kPrimalAttrForwardUniqueId)) {
+      return true;
+    }
+    auto c_node = anode->cast<CNodePtr>();
+    auto forward_unique_id = GetValue<std::string>(c_node->GetPrimalAttr(kPrimalAttrForwardUniqueId));
+    return std::find_if(max_recomputed_sub_graph.begin(), max_recomputed_sub_graph.end(), [&](CNodePtr r_cnode) {
+             return r_cnode->HasPrimalAttr(kPrimalAttrUniqueId) &&
+                    GetValue<std::string>(r_cnode->GetPrimalAttr(kPrimalAttrUniqueId)) == forward_unique_id;
+           }) == max_recomputed_sub_graph.end();
+  };
+  auto push_func = [&](const AnfNodePtr &anode) {
+    if (!anode->isa<CNode>() || !anode->cast<CNodePtr>()->HasPrimalAttr(kPrimalAttrForwardUniqueId)) {
+      return false;
+    }
+    auto c_node = anode->cast<CNodePtr>();
+    auto forward_unique_id = GetValue<std::string>(c_node->GetPrimalAttr(kPrimalAttrForwardUniqueId));
+    return std::find_if(max_recomputed_sub_graph.begin(), max_recomputed_sub_graph.end(), [&](CNodePtr r_cnode) {
+             return r_cnode->HasPrimalAttr(kPrimalAttrUniqueId) &&
+                    GetValue<std::string>(r_cnode->GetPrimalAttr(kPrimalAttrUniqueId)) == forward_unique_id;
+           }) == max_recomputed_sub_graph.end();
+  };
   for (const auto &node : origin_nodes_topological) {
     MS_EXCEPTION_IF_NULL(node);
-    if (target_nodes.find(node) != target_nodes.end()) {
-      for (size_t i = 1; i < node->size(); ++i) {
-        auto input = node->input(i);
-        MS_EXCEPTION_IF_NULL(input);
-        if (!input->isa<CNode>()) {
+    if (target_nodes.find(node) == target_nodes.end()) {
+      continue;
+    }
+    for (size_t i = 1; i < node->size(); ++i) {
+      auto input = node->input(i);
+      MS_EXCEPTION_IF_NULL(input);
+      if (!input->isa<CNode>()) {
+        continue;
+      }
+      auto input_cnode = input->cast<CNodePtr>();
+      if (HasTargetOrRecomputeInputs(recomputed_origin_nodes, target_nodes, input_cnode, &has_grad_inputs_map)) {
+        continue;
+      }
+
+      for (size_t j = 1; j < input_cnode->size(); ++j) {
+        if (filt_func(input_cnode->input(j))) {
           continue;
         }
-        if (recomputed_origin_nodes.find(input->cast<CNodePtr>()) != recomputed_origin_nodes.end()) {
+        auto select_node = input_cnode->input(j)->cast<CNodePtr>();
+        auto recompute_input_border_bprop_nodes = GetInputNodesWithFilter(select_node, filt_func, push_func);
+        if (recompute_input_border_bprop_nodes.empty()) {
+          (void)first_target_inputs.emplace_back(input);
           continue;
         }
-        if (target_nodes.find(input->cast<CNodePtr>()) != target_nodes.end()) {
-          continue;
-        }
+        GetNewFirstTargetInputs(recompute_input_border_bprop_nodes, push_func, &first_target_inputs);
+      }
+      if (first_target_inputs.empty()) {
         (void)first_target_inputs.emplace_back(input);
       }
-      if (!first_target_inputs.empty()) {
-        break;
-      }
+    }
+    if (!first_target_inputs.empty()) {
+      break;
     }
   }
   return first_target_inputs;
@@ -330,7 +458,7 @@ CNodePtr CreateNewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &orig
                                  const std::vector<AnfNodePtr> &new_inputs) {
   auto recomputed_node = graph->NewCNode(new_inputs);
   MS_EXCEPTION_IF_NULL(recomputed_node);
-  recomputed_node->AddAttr("duplicated", MakeValue(true));
+  recomputed_node->AddAttr(kAttrDuplicated, MakeValue(true));
   recomputed_node->AddAttr(kAttrNeedCseAfterRecompute, MakeValue(true));
   recomputed_node->set_abstract(origin_node->abstract());
   recomputed_node->set_scope(origin_node->scope());
@@ -338,7 +466,11 @@ CNodePtr CreateNewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &orig
     recomputed_node->AddPrimalAttr(kAttrMicro, origin_node->GetPrimalAttr(kAttrMicro));
   }
   if (origin_node->HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)) {
-    recomputed_node->AddPrimalAttr(kAttrMicro, origin_node->GetPrimalAttr(kPrimalAttrForwardCommNodeUniqueId));
+    recomputed_node->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId,
+                                   origin_node->GetPrimalAttr(kPrimalAttrForwardCommNodeUniqueId));
+  }
+  if (origin_node->HasAttr(kAttrRecomputeSubGraph)) {
+    recomputed_node->AddAttr(kAttrRecomputeSubGraph, origin_node->GetAttr(kAttrRecomputeSubGraph));
   }
   static int64_t recompute_id = 0;
   ++recompute_id;
@@ -431,6 +563,7 @@ CNodePtr NewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &origin_nod
 void DuplicateRecomputedNodes(const FuncGraphPtr &graph, const mindspore::HashSet<CNodePtr> &target_nodes,
                               const mindspore::HashSet<CNodePtr> &origin_recomputed_nodes,
                               const std::vector<AnfNodePtr> &first_target_inputs,
+                              mindspore::HashMap<CNodePtr, CNodePtr> *origin_to_new_target_nodes,
                               mindspore::HashMap<CNodePtr, CNodePtr> *origin_to_recomputed_nodes) {
   MS_EXCEPTION_IF_NULL(graph);
   auto mng = graph->manager();
@@ -438,10 +571,8 @@ void DuplicateRecomputedNodes(const FuncGraphPtr &graph, const mindspore::HashSe
   for (const auto &target_node : target_nodes) {
     MS_EXCEPTION_IF_NULL(target_node);
     MS_LOG(DEBUG) << "Rebuild a new target_node " << target_node->DebugString() << " with the new recomputed input";
-    auto target_cnode = target_node->cast_ptr<CNode>();
-    MS_EXCEPTION_IF_NULL(target_cnode);
     std::vector<AnfNodePtr> new_target_inputs;
-    for (const auto &input : target_cnode->inputs()) {
+    for (const auto &input : target_node->inputs()) {
       MS_EXCEPTION_IF_NULL(input);
       if (!input->isa<CNode>()) {
         (void)new_target_inputs.emplace_back(input);
@@ -460,6 +591,7 @@ void DuplicateRecomputedNodes(const FuncGraphPtr &graph, const mindspore::HashSe
     new_target_node->AddAttr("target_grad", MakeValue(true));
     new_target_node->set_scope(target_node->scope());
     (void)mng->Replace(target_node, new_target_node);
+    (void)origin_to_new_target_nodes->emplace(target_node, new_target_node);
   }
 }
 }  // namespace mindspore

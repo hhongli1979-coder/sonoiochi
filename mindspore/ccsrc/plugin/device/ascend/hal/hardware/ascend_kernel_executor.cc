@@ -17,6 +17,8 @@
 #include "plugin/device/ascend/hal/hardware/ascend_kernel_executor.h"
 #include <algorithm>
 #include <utility>
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hardware/ascend_graph_optimization.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
@@ -29,6 +31,7 @@
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "acl/acl_rt.h"
 #include "plugin/device/ascend/hal/device/kernel_adjust.h"
+#include "include/common/profiler.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -44,6 +47,8 @@
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #include "include/backend/debug/data_dump/overflow_dumper.h"
+#include "include/backend/debug/profiler/profiling.h"
+#include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
 
 using Adx::AdxRegDumpProcessCallBack;
 using mindspore::device::ascend::ProfilingManager;
@@ -165,12 +170,14 @@ void AscendKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) cons
   SelectKernelInfoAfterKernelSelect(nodes);
 
   MS_LOG(INFO) << "Status record: start create kernel.";
+  profiler::CollectHostInfo("Ascend", "Operator Compilation", "CreateAscendKernel", 1, 0, 0);
   PROF_START(create_kernel);
   auto ret = device::ascend::KernelBuild(nodes);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Kernel build error.";
   }
   PROF_END(create_kernel);
+  profiler::CollectHostInfo("Ascend", "Operator Compilation", "CreateAscendKernel", 1, 0, 1);
   MS_LOG(INFO) << "Status record: end create kernel.";
 }
 
@@ -203,6 +210,7 @@ void AscendKernelExecutor::SetAtomicCleanToNodes(const KernelGraphPtr &graph,
 
 void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
+  profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "PreprocessBeforeRun", 1, 0, 0);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
 #ifdef ENABLE_DEBUGGER
@@ -216,6 +224,7 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
   } else {
     PreprocessBeforeRunGraph(kernel_graph);
   }
+  profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "PreprocessBeforeRun", 1, 0, 1);
 }
 
 void AscendKernelExecutor::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {
@@ -247,7 +256,7 @@ void AscendKernelExecutor::PreprocessBeforeRunGraph(const KernelGraphPtr &graph)
 
   const std::vector<CNodePtr> &kernels = graph->execution_order();
   for (const auto &kernel : kernels) {
-    common::AnfAlgo::SetNodeAttr(kFlagMSFunctionGraph, MakeValue(true), kernel);
+    common::AnfAlgo::SetNodeAttr(kFlagJitGraph, MakeValue(true), kernel);
   }
 
   PROF_END(preprocess_before_run_graph);
@@ -369,14 +378,13 @@ bool AscendKernelExecutor::GetKernelRealInputs(const CNodePtr &kernel, const vec
 bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
                                         const vector<AddressPtr> &workspace, const vector<AddressPtr> &outputs,
                                         size_t stream_id) const {
+  MS_EXCEPTION_IF_NULL(kernel);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto graph_id = AnfAlgo::GetGraphId(kernel.get());
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  KernelType kernel_type = AnfAlgo::GetKernelType(kernel);
-  MS_EXCEPTION_IF_NULL(kernel);
   (void)res_manager_->BindDeviceToCurrentThread(false);
 
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
   std::vector<AddressPtr> real_inputs;
   bool ret = GetKernelRealInputs(kernel, inputs, &real_inputs);
   if (!ret) {
@@ -399,8 +407,14 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     register_dumper->OpDebugRegisterForStream(kernel);
   }
 #endif
+#ifndef ENABLE_SECURITY
+  if (ProfilingManager::GetInstance().IsProfilingStart()) {
+    ProfilingUtils::InitReportNode(kernel);
+    ProfilingUtils::RecordLaunchTaskBegin(kernel->fullname_with_scope(), true);
+  }
+#endif
   bool is_dynamic_shape = common::AnfAlgo::IsDynamicShape(kernel);
-  if (!is_dynamic_shape || !(common::AnfAlgo::GetBooleanAttr(kernel, kFlagMSFunctionGraph))) {
+  if (!is_dynamic_shape || !(common::AnfAlgo::GetBooleanAttr(kernel, kFlagJitGraph))) {
     auto iter = node_atomics_persistent_cache_.find(kernel);
     if (iter != node_atomics_persistent_cache_.end()) {
       std::lock_guard<std::mutex> locker(launch_mutex_);
@@ -428,10 +442,8 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     }
   }
 #ifndef ENABLE_SECURITY
-  auto ascend_instance = profiler::ascend::AscendProfiler::GetInstance();
-  MS_EXCEPTION_IF_NULL(ascend_instance);
-  if (ProfilingManager::GetInstance().IsProfilingInitialized()) {
-    ascend_instance->GetNodeTaskIdStreamId(kernel, graph_id, UintToInt(device_id), kernel_type, kernel_mod->task_id());
+  if (ProfilingManager::GetInstance().IsProfilingStart()) {
+    ProfilingUtils::ReportTask(kernel->fullname_with_scope(), true);
   }
 #endif
 #ifdef ENABLE_DEBUGGER
@@ -440,7 +452,10 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     kernel_dumper->OpLoadDumpInfo(kernel);
   }
 #endif
-  return PySyncRuning();
+  auto sync_ret = PySyncRuning();
+  PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
+               kernel->fullname_with_scope(), false);
+  return sync_ret;
 }
 
 bool AscendKernelExecutor::LaunchAtomicClean(const CNodePtr &node, const std::vector<AddressPtr> &workspace,

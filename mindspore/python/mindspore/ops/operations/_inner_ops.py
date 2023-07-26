@@ -35,7 +35,7 @@ from mindspore.common.parameter import Parameter
 from mindspore.communication.management import GlobalComm
 from mindspore.common.api import _pynative_executor
 from mindspore.common._register_for_adapter import ms_adapter_registry
-
+from mindspore import ops
 
 # Bit operation
 bit_and = bit_and()
@@ -74,12 +74,11 @@ class ExtractImagePatches(Primitive):
             - valid: Means that the taken patch area must be completely covered in the original image.
 
     Inputs:
-        - **input_x** (Tensor) - A 4-D tensor whose shape is [in_batch, in_depth, in_row, in_col] and
-          data type is number.
+        - **input_x** (Tensor) - A 4-D tensor whose shape is :math:`(in_batch, in_depth, in_row, in_col)`.
 
     Outputs:
-        Tensor, a 4-D tensor whose data type is same as 'input_x',
-        and the shape is [out_batch, out_depth, out_row, out_col], Where the out_batch is the same as the in_batch
+        Tensor, a 4-D tensor whose data type is same as 'input_x', and the shape
+        is :math:`(out_batch, out_depth, out_row, out_col)`,where the out_batch is the same as the in_batch
         and
 
         .. math::
@@ -1419,6 +1418,7 @@ class DecodeImage(PrimitiveWithInfer):
 
     Examples:
     """
+
     @prim_attr_register
     def __init__(self, channels=0, dtype=mstype.uint8, expand_animations=False, _op_max_shape="8192,8192,3",
                  _op_max_size=[8000000]):
@@ -1468,7 +1468,7 @@ class DynamicBroadcastTo(Primitive):
     Inputs:
         - **input_x** (Tensor) - The input tensor. The data type should be one of the following types:
           float16, float32, int32, int8, uint8.
-          The shape is :math:`(N,*)` where :math:`*` means,any number of additional dimensions.
+          The shape is :math:`(N,*)` where :math:`*` means any number of additional dimensions.
         - **shape** (Tensor): The target shape to broadcast.
 
     Outputs:
@@ -1520,6 +1520,7 @@ class Cummin(Primitive):
         >>> print(output[1])
         [0 1 1 1 4 4]
     """
+
     @prim_attr_register
     def __init__(self, axis):
         """Initialize Cummin"""
@@ -1682,8 +1683,10 @@ class PartitionedCall(PrimitiveWithInfer):
 
     Examples:
     """
+
     @prim_attr_register
     def __init__(self, graph, executor_type=""):
+        super(PartitionedCall, self).__init__(self.__class__.__name__)
         self.add_prim_attr("executor_type", executor_type)
         self.graph = graph
 
@@ -1755,9 +1758,6 @@ class CellBackwardHook(PrimitiveWithInfer):
     def __call__(self, args):
         if not isinstance(args, tuple):
             args = (args,)
-        for arg in args:
-            if isinstance(arg, Parameter) and arg.has_init:
-                arg.init_data()
         return _run_op(self, self.name, args)
 
     def infer_shape(self, *inputs_shape):
@@ -2109,7 +2109,7 @@ class MixedPrecisionCast(Primitive):
     Examples:
         >>> import numpy as np
         >>> from mindspore import Tensor
-        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore import dtype as mstype
         >>> from mindspore.ops.operations import _inner_ops as inner
         >>> x = Tensor(np.ones([2, 3], dtype=np.float32))
         >>> out = inner.MixedPrecisionCast(mstype.float16, x)
@@ -2186,13 +2186,22 @@ class CheckBprop(PrimitiveWithInfer):
             raise ValueError(f"For {tips} the number of return values(gradients) must be equal to "
                              f"the number of input arguments except 'out' and 'dout', "
                              f"which is:{len(yshapes)} but got {len(xshapes)}.")
-        checking_range = len(yshapes)
-        for i in range(checking_range):
-            xshape = xshapes[i]
-            yshape = yshapes[i]
+
+        def shape_equal(shape1, shape2):
+            if len(shape1) != len(shape2):
+                return False
+            for shape_axis1, shape_axis2 in zip(shape1, shape2):
+                if shape_axis1 == -1 or shape_axis2 == -1:
+                    continue
+                if shape_axis1 != shape_axis2:
+                    return False
+            return True
+
+        for i, (xshape, yshape) in enumerate(zip(xshapes, yshapes)):
             if not xshape or not yshape:
                 continue
-            if xshape != yshape:
+
+            if not shape_equal(xshape, yshape):
                 raise ValueError(f"For {tips}, the {i}th return value(gradient of the {i}th argument) "
                                  f"should have the same shape as the {i}th argument, "
                                  f"which is:{yshape}, but got: {xshape}.")
@@ -2222,6 +2231,7 @@ class CheckBprop(PrimitiveWithInfer):
                                 f"should have the same dtype as the {i}th argument, "
                                 f"which is:{ydtype}, but got: {xdtype}.")
         return xdtypes
+
 
 check_bprop = CheckBprop()
 
@@ -2385,6 +2395,7 @@ class ConvertToAdapterTensor(Primitive):
         >>> print(x)
         [1 2 3]
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize"""
@@ -2392,6 +2403,7 @@ class ConvertToAdapterTensor(Primitive):
     def __call__(self, x):
         """Run in PyNative mode"""
         return ms_adapter_registry.tensor(x, cast_tensor=True)
+
 
 convert_to_adapter_tensor = ConvertToAdapterTensor()
 
@@ -2416,6 +2428,7 @@ class ConvertToMsTensor(Primitive):
         >>> print(x)
         [1 2 3]
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize"""
@@ -2424,7 +2437,8 @@ class ConvertToMsTensor(Primitive):
         """Run in PyNative mode"""
         if isinstance(x, StubTensor):
             return StubTensor(stub=x.stub, tensor=x.tensor)
-        return Tensor(x)
+        return ops.deepcopy(x)
+
 
 convert_to_ms_tensor = ConvertToMsTensor()
 
@@ -2471,6 +2485,7 @@ class IsParameter(PrimitiveWithInfer):
     """
         Check if input is `Parameter`
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize IsParameter"""

@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2022-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -122,6 +122,11 @@ def parse_pubilc_args(options):
             "The 'output_path' parameter of the environment variable MS_PROFILE_OPTIONS only supports absolute path, "
             f"it will be set to '{absolute_path}'.")
         options["output_path"] = absolute_path
+    if options.get("profile_framework") not in ["memory", "time", "all", None]:
+        logger.warning(
+            "The 'profile_framework' parameter of the environment variable MS_PROFILE_OPTIONS must be one of ['memory',"
+            " 'time', 'all', null], but got %s, it will be set to 'all'.", options.get("profile_framework"))
+        options['profile_framework'] = "all"
     return options
 
 
@@ -191,7 +196,8 @@ def combine_profile_options(profiling_options):
         "data_process": profiling_options.get("data_process", True),
         "timeline_limit": profiling_options.get("timeline_limit", 500),
         "parallel_strategy": profiling_options.get("parallel_strategy", True),
-        'op_time': profiling_options.get("op_time", True)
+        'op_time': profiling_options.get("op_time", True),
+        'profile_framework': profiling_options.get("profile_framework", "all")
     }
     combine_options = parse_profiling_args(config_options)
     if combine_options.get("start"):
@@ -243,7 +249,8 @@ def profiler_check_env():
              l2_cache=config.get("l2_cache", False),
              sync_enable=config.get("sync_enable", False),
              op_time=config.get("op_time", False),
-             timeline_limit=config.get("timeline_limit", 500))
+             timeline_limit=config.get("timeline_limit", 500),
+             profile_framework=config.get("profile_framework", "all"))
 
 
 profiler_check_env()

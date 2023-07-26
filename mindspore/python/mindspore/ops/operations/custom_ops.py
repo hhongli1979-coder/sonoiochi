@@ -117,7 +117,7 @@ def _compile_aot(file):
             v_major, v_mid, v_minor = _get_cuda_bare_metal_version()
             if v_major >= 11:
                 cmd += ["-gencode", "arch=compute_80,code=sm_80", "--expt-extended-lambda"]
-            elif v_major == 10 and not(v_mid >= 1 and v_minor >= 168):
+            elif v_major == 10 and not (v_mid >= 1 and v_minor >= 168):
                 logger.warning("The current version of nvcc, V{}.{}.{},  might have unfixed issues with std string, "
                                "which will lead to errors in aot custom op with attrs."
                                "The version higher than V10.1.168 is recommended".format(v_major, v_mid, v_minor))
@@ -444,6 +444,7 @@ class Custom(ops.PrimitiveWithInfer):
     tbe_path_checked = []  # Save paths for tbe functions which is safe to be imported as module.
     tbe_path_failed = []  # Save paths for tbe functions which fail to be imported as module.
     op_path_in_cache = []  # Save paths for op functions created in the cached.
+    custom_aot_warning = True  # Flag to enable warnings about custom aot path white list
 
     def __init__(self, func, out_shape=None, out_dtype=None, func_type="hybrid", bprop=None, reg_info=None):
         ops.PrimitiveWithInfer.__init__(self, "Custom")
@@ -460,6 +461,7 @@ class Custom(ops.PrimitiveWithInfer):
         self._func_compile_attrs = {}
         self._is_ms_kernel = False
 
+        self._check_platform()
         self._check_func()
         self._update_func_info(reg_info)
         self.add_prim_attr("func_name", self.func_name)
@@ -491,14 +493,7 @@ class Custom(ops.PrimitiveWithInfer):
         self._register_info(reg_info)
 
         if func_type == "akg":
-            self.add_prim_attr('func_source_str', self.func_source_str)
-            if "ir_builder" in self.func_source_str:
-                self.func_type = "ir_builder"
-            elif "compute" in self.func_source_str:
-                self.func_type = "tvm_compute"
-            else:
-                self.func_type = "hybrid"
-                self._hybrid_func_analyser()
+            self._set_akg_kernel_type()
 
         if not self.bprop and self.func_type == "hybrid":
             self._hybrid_autodiff(func_type)
@@ -568,6 +563,16 @@ class Custom(ops.PrimitiveWithInfer):
     def get_bprop(self):
         return self.bprop
 
+    def _set_akg_kernel_type(self):
+        self.add_prim_attr('func_source_str', self.func_source_str)
+        if "ir_builder" in self.func_source_str:
+            self.func_type = "ir_builder"
+        elif "compute" in self.func_source_str:
+            self.func_type = "tvm_compute"
+        else:
+            self.func_type = "hybrid"
+            self._hybrid_func_analyser()
+
     def _check_julia_func(self):
         """Check the validity of julia func"""
         if not isinstance(self.func, str):
@@ -584,6 +589,10 @@ class Custom(ops.PrimitiveWithInfer):
                 raise Exception("{}, function {} is not found in source file {}!"
                                 .format(self.log_prefix, func, source_file))
 
+    def _check_platform(self):
+        if platform.system() != 'Linux':
+            raise Exception("Custom op only supported on Linux platform currently.")
+
     def _check_func(self):
         """Check the validity of func_type and type of func"""
         if self.func_type not in self.supported_func_type:
@@ -599,6 +608,18 @@ class Custom(ops.PrimitiveWithInfer):
                     "{}, 'func' should be like 'file_name:func_name', but got {}".format(
                         self.log_prefix, self.func))
             file_path = os.path.abspath(file_name_list[0])
+            if os.environ.get('MS_CUSTOM_AOT_WHITE_LIST') is None:
+                if Custom.custom_aot_warning:
+                    logger.warning("{}, no white list is set and it might cause problems. "
+                                   "Set the legal path of the file in MS_CUSTOM_AOT_WHITE_LIST"
+                                   .format(self.log_prefix))
+                    Custom.custom_aot_warning = False
+            else:
+                legal_path = os.path.abspath(os.environ.get('MS_CUSTOM_AOT_WHITE_LIST'))
+                if legal_path not in file_path:
+                    raise TypeError(
+                        "{}, the legal path for the file is {}, but the file is {}".format(
+                            self.log_prefix, legal_path, file_path))
             if not file_path.endswith("so"):
                 file_path = _compile_aot(file_path)
                 self.func = file_path + ":" + file_name_list[1]
@@ -730,7 +751,7 @@ class Custom(ops.PrimitiveWithInfer):
                     continue
                 if isinstance(reg_info_item, str):
                     reg_info_item = json.loads(reg_info_item)
-                prefix = prefix + "_" + reg_info_item.get("op_name", "")
+                prefix = "_".join([prefix, reg_info_item.get("op_name", "")])
             self.uniq_name = prefix + "_" + self.func_name
         else:
             raise TypeError("For '{}', 'func' must be of type function or str, but got {}"
@@ -738,10 +759,11 @@ class Custom(ops.PrimitiveWithInfer):
 
     def _update_reg_attrs(self, reg_info):
         """Update op attrs in reg_info."""
+        output_name_list = []
         for _, item in enumerate(reg_info.get("outputs", [])):
-            output_name_list = []
             if isinstance(item, dict) and item.get("name"):
                 output_name_list.append(item.get("name"))
+        if output_name_list:
             self.add_prim_attr("output_names", output_name_list)
 
         if isinstance(reg_info.get("op_name"), str):
@@ -915,13 +937,13 @@ class Custom(ops.PrimitiveWithInfer):
 
         tensor_inputs = _get_value_list("inputs")
         attr = _get_value_list("attr")
-        # input_names include tensor input names and attr input names
-        input_names = []
-        # attr_names only includes attr input names
+        input_names = []  # include tensor input names and attr input names
         attr_names = []
+        pure_input_names = []
         for item in tensor_inputs:
             if isinstance(item, dict) and item.get("name") is not None:
                 input_names.append(item["name"])
+                pure_input_names.append(item["name"])
         # attr is converted from inputs only when graph mode or when inputs name is also in reg info
         attr_to_input_safe = bool(input_names) or context.get_context("mode") == ms.GRAPH_MODE
         for item in attr:
@@ -936,7 +958,7 @@ class Custom(ops.PrimitiveWithInfer):
                 if attr_to_input_safe and (self.func_type == "tbe" or item.get("value", None) is None):
                     input_names.append(item["name"])
                 attr_names.append(item["name"])
-        cur_attr = {"input_names": input_names, "attr_names": attr_names}
+        cur_attr = {"input_names": input_names, "attr_names": attr_names, "pure_input_names": pure_input_names}
         # If func does not have attr, save current attr.
         # Else, check if current attr is same as previous saved one.
         prev_attr_names = attr_names
@@ -985,7 +1007,12 @@ class Custom(ops.PrimitiveWithInfer):
 
     def _update_attr(self):
         """Add input_names, attr_names, primitive_target to primitive's attr."""
-        # add input_names, attr_names
+
+        def _add_prim_attr(key):
+            value = func_attr.get(key)
+            if value:
+                self.add_prim_attr(key, value)
+
         func_attr = {}
         if callable(self.func):
             inputs_num = len(inspect.signature(self.func).parameters)
@@ -994,12 +1021,9 @@ class Custom(ops.PrimitiveWithInfer):
         elif isinstance(self.func, str):
             func_attr = Custom.attr_dict.get(self.func)
         if isinstance(func_attr, dict):
-            input_names = func_attr.get("input_names")
-            attr_names = func_attr.get("attr_names")
-            if input_names:
-                self.add_prim_attr("input_names", input_names)
-            if attr_names:
-                self.add_prim_attr("attr_names", attr_names)
+            _add_prim_attr("input_names")
+            _add_prim_attr("attr_names")
+            _add_prim_attr("pure_input_names")
         self._add_prim_target()
         if callable(self.func) and callable(self.out_shape):
             if hasattr(self.out_shape, "type") and getattr(self.out_shape, "type") == "autodiff":

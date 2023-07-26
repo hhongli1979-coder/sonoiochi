@@ -21,6 +21,7 @@
 #include <memory>
 #include <utility>
 #include <map>
+#include <string>
 #include "plugin/device/ascend/kernel/bisheng/bisheng_kernel_mod.h"
 
 namespace mindspore {
@@ -39,6 +40,9 @@ class AddBishengKernel : public BiShengKernelMod {
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
   }
+
+  std::string GetOpName() override { return bisheng_name_; };
+  TilingFunc GetTilingFunc() override { return tiling_func_; };
 
  private:
   template <typename T>

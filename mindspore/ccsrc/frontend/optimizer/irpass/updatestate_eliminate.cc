@@ -21,6 +21,9 @@
 #include <set>
 #include <vector>
 
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/nn_optimizer_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer_caller.h"
@@ -817,7 +820,7 @@ bool UpdatestateDependEliminater::operator()(const FuncGraphPtr &func_graph, con
   auto manager = optimizer->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto &all_nodes = manager->all_nodes();
-  std::vector<AnfNodePtr> todo = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  auto todo = TopoSort(func_graph->get_return(), SuccDeeperSimple);
   for (auto &node : todo) {
     if (node == nullptr || !all_nodes.contains(node) || filter(node)) {
       continue;

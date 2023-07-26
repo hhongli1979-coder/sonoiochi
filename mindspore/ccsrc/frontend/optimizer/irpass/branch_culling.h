@@ -21,12 +21,15 @@
 #include <algorithm>
 
 #include "ir/func_graph.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/comparison_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "ir/func_graph_cloner.h"
 #include "frontend/optimizer/optimizer_caller.h"
 #include "ir/pattern_matcher.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/irpass.h"
-#include "pipeline/jit/parse/resolve.h"
+#include "pipeline/jit/ps/parse/resolve.h"
 
 namespace mindspore {
 namespace opt {
@@ -177,9 +180,9 @@ class ConvertSwitchReplacement {
   virtual ~ConvertSwitchReplacement() = default;
 
   bool operator()(const FuncGraphPtr &root, const OptimizerPtr &) const {
-    AnfNodePtr ret = root->get_return();
-    MS_EXCEPTION_IF_NULL(ret);
-    std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+    auto manager = root->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    auto all_nodes = manager->all_nodes();
 
     bool change = false;
     for (auto &node : all_nodes) {

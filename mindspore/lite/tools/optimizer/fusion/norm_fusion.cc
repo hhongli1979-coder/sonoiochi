@@ -18,6 +18,9 @@
 #include "tools/optimizer/fusion/norm_fusion.h"
 #include <algorithm>
 #include <memory>
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/lite_ops.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "ops/fusion/layer_norm_fusion.h"
 #include "ops/fusion/reduce_fusion.h"
 #include "mindspore/core/ops/instance_norm.h"
@@ -271,7 +274,7 @@ bool NormFusion::CheckPattern(const FuncGraphPtr &func_graph, const EquivPtr &eq
   if (gamma_shape != beta_shape) {
     return false;
   }
-  if (lite::JudgeDynamicShape(epsilon_shape)) {
+  if (epsilon_shape.empty() || (epsilon_shape.size() == 1 && epsilon_shape[0] == 1)) {
     MS_CHECK_TRUE_RET(epsilon_tensor->data_c() != nullptr, false);
     auto epsilon_data = reinterpret_cast<float *>(epsilon_tensor->data_c());
     *epsilon = epsilon_data[0];

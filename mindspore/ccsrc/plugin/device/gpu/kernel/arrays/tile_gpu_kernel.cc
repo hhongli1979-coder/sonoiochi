@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <map>
+#include "kernel/kernel_get_value.h"
 #include "plugin/device/gpu/kernel/arrays/tile_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 
@@ -26,7 +27,6 @@ constexpr size_t kInputNum = 2;
 constexpr size_t kTileOutputsNum = 1;
 constexpr size_t kIndex0 = 0;
 constexpr size_t kIndex1 = 1;
-constexpr size_t kMaxShapeSize = 8;
 }  // namespace
 bool TileGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                             const std::vector<KernelTensorPtr> &outputs) {
@@ -88,16 +88,10 @@ bool TileGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   if (is_null_input_) {
     return true;
   }
-  if (input_shape_.size() > kMaxShapeSize || input_shape_.size() > output_shape_.size()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', input shape can not be greater than default max size: " << kMaxShapeSize
-                      << " and output shape: " << output_shape_.size() << ", but got input shape "
-                      << input_shape_.size();
-  }
   T *input = GetDeviceAddress<T>(inputs, kIndex0);
   T *output = GetDeviceAddress<T>(outputs, kIndex0);
   auto status = CalTile(input_shape_, output_shape_, input, output, reinterpret_cast<cudaStream_t>(stream_ptr));
-  CHECK_CUDA_LAUNCH_STATUS(status, kernel_name_);
+  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 

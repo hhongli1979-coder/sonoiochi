@@ -49,7 +49,7 @@ mindspore.dataset
   可以将预处理完成的数据循环输出。
 
 数据处理Pipeline快速上手
-----------------------
+-------------------------
 
 如何快速使用Dataset Pipeline，可以将 `使用数据Pipeline加载 & 处理数据集 <https://www.mindspore.cn/docs/zh-CN/master/api_python/samples/dataset/dataset_gallery.html>`_ 下载到本地，按照顺序执行并观察输出结果。
 
@@ -167,17 +167,6 @@ mindspore.dataset
     mindspore.dataset.PaddedDataset
     mindspore.dataset.RandomDataset
 
-图
----
-
-.. mscnautosummary::
-    :toctree: dataset
-
-    mindspore.dataset.ArgoverseDataset
-    mindspore.dataset.Graph
-    mindspore.dataset.GraphData
-    mindspore.dataset.InMemoryGraphDataset
-
 采样器
 -------
 
@@ -233,6 +222,8 @@ config模块能够设置或获取数据处理的全局配置参数。
     mindspore.dataset.config.set_error_samples_mode
     mindspore.dataset.config.get_error_samples_mode
     mindspore.dataset.config.ErrorSamplesMode
+    mindspore.dataset.config.set_debug_mode
+    mindspore.dataset.config.get_debug_mode
 
 其他
 -----
@@ -251,6 +242,7 @@ config模块能够设置或获取数据处理的全局配置参数。
     mindspore.dataset.WaitedDSCallback
     mindspore.dataset.OutputFormat
     mindspore.dataset.compare
+    mindspore.dataset.debug.DebugHook
     mindspore.dataset.deserialize
     mindspore.dataset.serialize
     mindspore.dataset.show

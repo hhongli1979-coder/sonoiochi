@@ -17,9 +17,9 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_RANDOM_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_RANDOM_OPS_DECLARE_H_
 
-#include "utils/hash_map.h"
+#include "inc/ops/random_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
-#include "ops/random_ops.h"
+#include "utils/hash_map.h"
 
 DECLARE_OP_ADAPTER(DropOutGenMask)
 DECLARE_OP_USE_OUTPUT(DropOutGenMask)
@@ -44,4 +44,7 @@ DECLARE_OP_USE_OUTPUT(RandomStandardNormal)
 
 DECLARE_OP_ADAPTER(Multinomial)
 DECLARE_OP_USE_OUTPUT(Multinomial)
+
+DECLARE_OP_ADAPTER(Dropout)
+DECLARE_OP_USE_OUTPUT(Dropout)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_RANDOM_OPS_DECLARE_H_

@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 #include "ops/random_standard_normal.h"
+#include <memory>
 #include <set>
 #include <string>
-#include <memory>
-#include "ops/standard_normal.h"
-#include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
 #include "mindapi/src/helper.h"
+#include "mindspore/core/ops/random_ops.h"
+#include "ops/op_utils.h"
+#include "ops/standard_normal.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -119,7 +120,6 @@ TypePtr RandomStandardNormalInferType(const PrimitivePtr &primitive, const std::
                             << "', input must be a Int, a tuple, or a Tensor with all Int elements, but got: "
                             << input_args[kInputIndex0]->ToString() << ".";
   }
-  (void)primitive->AddAttr(kOutputDType, MakeValue(std::make_shared<TensorType>(kFloat32)));
   return std::make_shared<TensorType>(kFloat32);
 }
 }  // namespace

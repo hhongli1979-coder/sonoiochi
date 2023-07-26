@@ -553,7 +553,7 @@ def transpose(x, *axis):
         (3, 2, 1)
     """
     ndim = F.rank(x)
-    perm = check_transpose_axis_const(axis, ndim)
+    perm = validator.check_transpose_axis(axis, ndim)
     return F.transpose(x, perm)
 
 
@@ -761,6 +761,20 @@ def scatter(self, axis, index, src):
     Update the value in `src` to tensor according to the specified index.
     """
     return F.scatter(self, axis, index, src)
+
+
+def slice_scatter(input, src, axis=0, start=None, end=None, step=1):
+    r"""
+    Embeds the src into the input Tensor according to `axis`.
+    """
+    return F.slice_scatter(input, src, axis, start, end, step)
+
+
+def select_scatter(input, src, axis, index):
+    r"""
+    On the specified dimension `axis` of `input` , `src` is scattered into `input` on the specified `index` of `input` .
+    """
+    return F.select_scatter(input, src, axis, index)
 
 
 def swapaxes(input, axis0, axis1):
@@ -1295,7 +1309,7 @@ def permute(input, *axis):
     Permutes the dimensions of the input tensor according to input permutation.
     """
     ndim = F.rank(input)
-    perm = check_transpose_axis_const(axis, ndim)
+    perm = validator.check_transpose_axis(axis, ndim)
     return F.permute(input, perm)
 
 
@@ -1458,6 +1472,13 @@ def diagonal(x, offset=0, axis1=0, axis2=1):
     size += (last_dim_end,)
     res = F.tensor_slice(res, begin, size)
     return res.astype(dtype)
+
+
+def diagonal_scatter(input, src, offset, dim1=0, dim2=1):
+    r"""
+    Embed `src` into the diagonal of `input` according to the `dim1` and `dim2`.
+    """
+    return F.diagonal_scatter(input, src, offset, dim1, dim2)
 
 
 def digamma(input):
@@ -1709,6 +1730,22 @@ def take(x, indices, axis=None, mode='clip'):
     return res.reshape(shape_out)
 
 
+def ms_type(input, dtype=None):
+    r"""
+    Change the dtype of the Tensor to the `dtype` . Return the type if `dtype` is None.
+    """
+    if dtype is None:
+        return str(input.dtype)
+    return input.astype(dtype)
+
+
+def type_as(input, other):
+    r"""
+    Change the dtype of `input` to the dtype of `other`.
+    """
+    return input.astype(other.dtype)
+
+
 def _infer_out_shape(*shapes):
     """
     Returns shape of output after broadcasting. Raises ValueError if shapes cannot be broadcast.
@@ -1830,7 +1867,7 @@ def searchsorted(x, v, side='left', sorter=None):
     """
     def get_log2_size(size):
         """Get log2 size"""
-        log2_res = F.log2(F.cast(Tensor(size), mstype.float32))
+        log2_res = F.log2(F.cast(size, mstype.float32))
         ceil_res = F.ceil(log2_res)
         cast_res = F.cast(ceil_res, mstype.int64)
         return cast_res
@@ -1871,8 +1908,6 @@ def fill(x, value):
             const_utils.raise_type_error("If None is used as value, the original Tensor's dtype must be float.")
         value = nan_tensor
         return F.tile(value, x.shape).astype(x.dtype)
-    if not isinstance(value, (int, float, bool)):
-        const_utils.raise_type_error("input value must be a scalar.")
     return F.fill(x.dtype, x.shape, value)
 
 
@@ -2130,7 +2165,8 @@ def _check_sum_to_size(size, input_dim, shape_input):
 def _count_axes(size, input_shape, shape_input):
     """Count the sum axes for sum_to_size."""
     axes = []
-    for i, element in enumerate(size):
+    for i in range(len(size)):
+        element = size[i]
         if element != input_shape[i] and element == 1:
             axes.append(i)
         elif element != input_shape[i]:
@@ -2149,6 +2185,7 @@ def sum_to_size(input, *size):
     if len(size) < input.ndim:
         pre_axis = tuple(axis for axis in range(input.ndim - len(size)))
         input = input.sum(pre_axis)
+
     axes = _count_axes(size, input.shape, shape_input)
     if axes:
         return input.sum(tuple(axes), keepdims=True)
@@ -2160,6 +2197,21 @@ def nansum(input, axis=None, keepdims=False, *, dtype=None):
     Computes sum of all elements, treating NaNs as zero.
     """
     return F.nansum(input, axis=axis, keepdims=keepdims, dtype=dtype)
+
+
+def nanmean(input, axis=None, keepdims=False, *, dtype=None):
+    r"""
+    Computes the mean of input tensor, ignoring NaN.
+    """
+    return F.nanmean(input, axis, keepdims, dtype=dtype)
+
+
+def nanmedian(input, axis=-1, keepdims=False):
+    r"""
+    Computes the median and indices of input tensor, ignoring NaN.
+    If all elements in the specified dimensions are NaN, the result will be NaN.
+    """
+    return F.nanmedian(input, axis, keepdims)
 
 
 def repeat(x, repeats, axis=None):
@@ -2351,13 +2403,9 @@ def str_func(*data):
     if data_len == 0:
         return ''
     data = data[0]
-    if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
-        const_utils.raise_type_error(
-            "str() does not support sparse tensor input.")
-    if not F.isconstant(data):
-        const_utils.raise_type_error(
-            "str() does not support non-constant input.")
-    return cast_to_str(data)
+    if F.isconstant(data):
+        return cast_to_str(data)
+    return data.__str__()
 
 
 @constexpr
@@ -2378,7 +2426,7 @@ def bool_func(*data):
         tensor_shape_len = len(tensor_shape)
         if tensor_shape_len == 0 or (tensor_shape_len == 1 and tensor_shape[0] == 1):
             return F.scalar_cast(data, mstype.bool_)
-        const_utils.raise_value_error("The truth value of an array with more than one element is ambiguous.")
+        raise ValueError("The truth value of an array with more than one element is ambiguous.")
     if not F.isconstant(data):
         if hasattr(data, "__bool__"):
             return data.__bool__()
@@ -2386,7 +2434,7 @@ def bool_func(*data):
             return len(data) != 0
         return F.scalar_cast(data, mstype.bool_)
     if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
-        const_utils.raise_type_error("bool() does not support sparse tensor input.")
+        raise TypeError("bool() does not support sparse tensor input.")
     return cast_to_bool(data)
 
 
@@ -2780,6 +2828,9 @@ def floor(x):
 
 
 def floor_divide(input, other):
+    r"""
+    Divides the first input tensor by the second input tensor element-wise and round down to the closest integer.
+    """
     return F.floor_divide(input, other)
 
 
@@ -2898,6 +2949,13 @@ def to_coo(x):
     Please refer to tensor.py Tensor::to_coo(self) for more details.
     """
     return F.dense_to_sparse_coo(x)
+
+
+def tolist(x):
+    """
+    Convert a Tensor to List, if the input is Tensor scalar, Python scalar will be returned.
+    """
+    return x.asnumpy().tolist()
 
 
 @constexpr
@@ -3309,7 +3367,6 @@ def check_view_shape(x):
 
 
 check_astype_dtype_const = constexpr(validator.check_astype_dtype)
-check_transpose_axis_const = constexpr(validator.check_transpose_axis)
 max_ = constexpr(validator.max_)
 min_ = constexpr(validator.min_)
 expanded_shape = validator.expanded_shape
@@ -3860,6 +3917,13 @@ def cos(x):
     Computes cosine of input element-wise.
     """
     return F.cos(x)
+
+
+def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
+    r"""
+    For details, please refer to :func:`mindspore.ops.count_nonzero`.
+    """
+    return F.count_nonzero(x, axis, keep_dims, dtype)
 
 
 def cov(x, *, correction=1, fweights=None, aweights=None):

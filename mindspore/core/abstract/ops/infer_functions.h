@@ -22,7 +22,6 @@
 #include <memory>
 #include "abstract/abstract_value.h"
 #include "abstract/param_validator.h"
-#include "mindspore/core/ops/core_ops.h"
 #include "abstract/ops/primitive_infer_map.h"
 namespace mindspore {
 namespace abstract {
@@ -145,8 +144,6 @@ MIND_API AbstractBasePtr InferImplCacheSwapTable(const AnalysisEnginePtr &, cons
                                                  const AbstractBasePtrList &args_abs_list);
 MIND_API AbstractBasePtr InferImplUpdateCache(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                               const AbstractBasePtrList &args_abs_list);
-MIND_API AbstractBasePtr InferImplComputeAccidentalHits(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                        const AbstractBasePtrList &args_abs_list);
 MIND_API AbstractBasePtr InferImplPadAndShift(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                               const AbstractBasePtrList &args_abs_list);
 MIND_API AbstractBasePtr InferImplDynamicAssign(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

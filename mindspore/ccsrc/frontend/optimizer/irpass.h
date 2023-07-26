@@ -20,6 +20,8 @@
 #include <memory>
 
 #include "frontend/optimizer/optimizer.h"
+#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/anf_visitor.h"
 
@@ -166,9 +168,7 @@ class OptimizeIRPassLib {
 
   // Recompute
   SubstitutionPtr set_cell_output_no_recompute_;
-  SubstitutionPtr add_recompute_primal_;
   SubstitutionPtr remove_not_recompute_node_;
-  SubstitutionPtr add_recompute_depend_;
 };
 
 // the collection of irpass for resolve action

@@ -18,7 +18,19 @@
 
 #include <set>
 #include <string>
-
+#include "ops/array_op_name.h"
+#include "ops/ascend_op_name.h"
+#include "ops/conv_pool_op_name.h"
+#include "ops/framework_op_name.h"
+#include "ops/image_op_name.h"
+#include "ops/math_op_name.h"
+#include "ops/nn_op_name.h"
+#include "ops/nn_optimizer_op_name.h"
+#include "ops/other_op_name.h"
+#include "ops/random_op_name.h"
+#include "ops/sequence_op_name.h"
+#include "ops/sparse_op_name.h"
+#include "ops/structure_op_name.h"
 #include "utils/convert_utils_base.h"
 namespace mindspore {
 namespace {
@@ -102,29 +114,29 @@ bool IsOneOfOperator(const std::string &name) {
                                                         kApplyProximalAdagradDOpName,
                                                         kApplyProximalGradientDescentOpName,
                                                         kApplyRMSPropOpName,
-                                                        kApplyRMSPropDOpname,
+                                                        kApplyRMSPropDOpName,
                                                         kAdamApplyOneWithDecayOpName,
                                                         kAdamApplyOneWithDecayAssignOpName,
-                                                        kFusedAdamWeightDecayName,
-                                                        kAdamWeightDecayName,
-                                                        kFusedCastAdamWeightDecayName,
-                                                        kFusedAdamName,
-                                                        kFusedAdaFactorName,
-                                                        kFusedAdaFactorWithGlobalNormName,
-                                                        kFusedSparseAdamName,
+                                                        kFusedAdamWeightDecayOpName,
+                                                        kAdamWeightDecayOpName,
+                                                        kFusedCastAdamWeightDecayOpName,
+                                                        kFusedAdamOpName,
+                                                        kFusedAdaFactorOpName,
+                                                        kFusedAdaFactorWithGlobalNormOpName,
+                                                        kFusedSparseAdamOpName,
                                                         kFusedMulApplyMomentumOpName,
-                                                        kFusedWeightScaleApplyMomentum,
-                                                        kFusedScaleApplyMomentum,
+                                                        kFusedWeightScaleApplyMomentumOpName,
+                                                        kFusedScaleApplyMomentumOpName,
                                                         kApplyCenteredRMSPropOpName,
                                                         kApplyCenteredRMSPropDOpName,
-                                                        kFusedSparseFtrlName,
-                                                        kFusedSparseProximalAdagradName,
-                                                        kFusedSparseLazyAdamName,
+                                                        kFusedSparseFtrlOpName,
+                                                        kFusedSparseProximalAdagradOpName,
+                                                        kFusedSparseLazyAdamOpName,
                                                         kSparseApplyFtrlOpName,
                                                         kSparseApplyFtrlDOpName,
                                                         kSparseApplyFtrlV2OpName,
                                                         kSparseApplyFtrlV2DOpName,
-                                                        kSGDName,
+                                                        kSGDOpName,
                                                         kLARSUpdateOpName,
                                                         kLarsV2UpdateOpName,
                                                         kCombineWeightDecayScaleMomentumOpName,
@@ -160,11 +172,11 @@ bool IsOneOfComputeDepend(const std::string &name) {
                                                        kNonMaxSuppressionV3OpName,
                                                        kNonMaxSuppressionWithOverlapsOpName,
                                                        kCoalesceOpName,
-                                                       kTruncatedNormal,
-                                                       kNonDeterministicInts,
+                                                       kTruncatedNormalOpName,
+                                                       kNonDeterministicIntsOpName,
                                                        kFractionalAvgPoolGradOpName,
-                                                       kDenseToDenseSetOperation,
-                                                       kDenseToSparseSetOperation,
+                                                       kDenseToDenseSetOperationOpName,
+                                                       kDenseToSparseSetOperationOpName,
                                                        kSegmentMaxOpName,
                                                        kCSRSparseMatrixToSparseTensorOpName,
                                                        kSegmentMinOpName,
@@ -179,13 +191,19 @@ bool IsOneOfComputeDepend(const std::string &name) {
                                                        kSparseSparseMinimumOpName,
                                                        kSparseSparseMaximumOpName,
                                                        kRpcRecvOpName,
-                                                       kSparseFillEmptyRows,
+                                                       kSparseFillEmptyRowsOpName,
                                                        kSparseCrossOpName,
                                                        kAdaptiveMaxPool3DOpName,
                                                        kDynamicBroadcastGradientArgsOpName};
 
   auto iter = kComputeDepend.find(name);
   return iter != kComputeDepend.end();
+}
+
+bool IsOneOfUnsignedType(const TypeId &type_id) {
+  static const std::set<TypeId> unsigned_types{kNumberTypeUInt8, kNumberTypeUInt16, kNumberTypeUInt32,
+                                               kNumberTypeUInt64};
+  return unsigned_types.count(type_id) > 0;
 }
 
 bool IsOneOfHWSpecialFormat(const std::string &format) {
@@ -248,7 +266,7 @@ size_t GetSystemMemorySize(const std::string &key) {
       auto mem_size_begin_pos = line.find_last_of(" ", mem_size_end_pos - 1);
       if ((mem_size_end_pos != std::string::npos) && (mem_size_begin_pos != std::string::npos)) {
         auto mem_size_string = line.substr(mem_size_begin_pos, mem_size_end_pos - mem_size_begin_pos);
-        mem_size = LongToSize(std::atol(mem_size_string.c_str()));
+        mem_size = LongToSize(std::stol(mem_size_string));
       }
       break;
     }

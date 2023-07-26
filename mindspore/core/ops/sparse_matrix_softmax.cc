@@ -16,13 +16,14 @@
 
 #include "ops/sparse_matrix_softmax.h"
 
-#include <vector>
-#include <string>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "abstract/ops/primitive_infer_map.h"
 #include "abstract/param_validator.h"
 #include "mindapi/src/helper.h"
+#include "mindspore/core/ops/sparse_ops.h"
 #include "ops/op_name.h"
 #include "utils/check_convert_utils.h"
 
@@ -42,6 +43,10 @@ inline void CheckSparseMartrixShape(const size_t sparse_shape_size, const size_t
 
 abstract::TupleShapePtr SparseMatrixSoftmaxInferShape(const PrimitivePtr &primitive,
                                                       const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  const std::string op_name = primitive->name();
+  constexpr size_t kInputNum = 5;
+  mindspore::abstract::CheckArgsSize(op_name, input_args, kInputNum);
   auto dense_shape_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto batch_pointers_shape =

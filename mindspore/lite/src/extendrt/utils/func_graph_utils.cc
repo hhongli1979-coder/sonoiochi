@@ -22,6 +22,9 @@
 #include <memory>
 
 #include "src/extendrt/utils/func_graph_utils.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/common/utils/convert_utils.h"
 #include "mindspore/ccsrc/include/backend/optimizer/helper.h"
 
@@ -134,7 +137,7 @@ bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_ty
 }
 
 std::vector<common::KernelWithIndex> FuncGraphUtils::GetNodeInputs(const AnfNodePtr &anf_node) {
-  if (!anf_node) {
+  if (anf_node == nullptr) {
     return {};
   }
   if (!anf_node->isa<CNode>()) {
@@ -201,10 +204,16 @@ bool FuncGraphUtils::GetFuncGraphInputs(const FuncGraphPtr &func_graph, std::vec
 }
 
 bool FuncGraphUtils::GetFuncGraphOutputs(const FuncGraphPtr &func_graph, std::vector<AnfWithOutIndex> *outputs) {
-  if (!func_graph || !outputs) {
-    MS_LOG(ERROR) << "Input func_graph or outputs cannot be nullptr";
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "Input func_graph cannot be nullptr!";
     return false;
   }
+
+  if (outputs == nullptr) {
+    MS_LOG(ERROR) << "Outputs cannot be nullptr!";
+    return false;
+  }
+
   *outputs = GetNodeInputs(func_graph->get_return());
   return true;
 }
@@ -443,11 +452,7 @@ AnfNodePtr FuncGraphUtils::RefSubGraphNode(const FuncGraphPtr &fg, const AnfNode
   if (node->isa<ValueNode>() && !IsValueNode<FuncGraph>(node)) {
     eqv[node] = node;
   } else if (eqv.find(node) == eqv.end()) {
-    auto parameter = dyn_cast<Parameter>(node);
-    MS_EXCEPTION_IF_NULL(parameter);
-    if (!parameter->has_default()) {
-      inputs.push_back(node);
-    }
+    inputs.push_back(node);
     eqv[node] = fg->add_parameter();
     eqv[node]->set_abstract(node->abstract());
     eqv[node]->set_kernel_info(node->kernel_info_ptr());

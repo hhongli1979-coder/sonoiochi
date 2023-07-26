@@ -23,11 +23,13 @@
 #include <string>
 #include <utility>
 #include "ir/anf.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "ir/meta_func_graph.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/manager.h"
-#include "pipeline/jit/resource.h"
+#include "pipeline/jit/ps/resource.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/expander/bprop/bprop.h"
@@ -35,7 +37,7 @@
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
 #include "utils/info.h"
-#include "pipeline/jit/debug/trace.h"
+#include "pipeline/jit/ps/debug/trace.h"
 #include "utils/anf_utils.h"
 #include "frontend/optimizer/ad/bprop_utils.h"
 #include "frontend/expander/utils.h"

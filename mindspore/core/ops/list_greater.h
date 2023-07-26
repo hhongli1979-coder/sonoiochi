@@ -16,8 +16,8 @@
 
 #ifndef MINDSPORE_CORE_OPS_LIST_GREATER_H_
 #define MINDSPORE_CORE_OPS_LIST_GREATER_H_
+#include "mindspore/core/ops/sequence_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -26,7 +26,7 @@ class MIND_API list_greater_than : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(list_greater_than);
   /// \brief Constructor.
-  list_greater_than() : BaseOperator(prim::kListGreaterThan) {}
+  list_greater_than() : BaseOperator(kListGreaterThanOpName) {}
   /// \brief Init.
   void Init() const {}
 };
@@ -35,7 +35,7 @@ class MIND_API list_greater_equal : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(list_greater_equal);
   /// \brief Constructor.
-  list_greater_equal() : BaseOperator(prim::kListGreaterEqual) {}
+  list_greater_equal() : BaseOperator(kListGreaterEqualOpName) {}
   /// \brief Init.
   void Init() const {}
 };

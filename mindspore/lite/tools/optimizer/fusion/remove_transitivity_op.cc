@@ -17,6 +17,9 @@
 #define USE_DEPRECATED_API
 #include "tools/optimizer/fusion/remove_transitivity_op.h"
 #include <vector>
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/lite_ops.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "tools/optimizer/fusion/strided_slice_checker.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "ops/op_name.h"
@@ -104,7 +107,7 @@ int RemoveTransitivityOp::HandleConcat(const FuncGraphPtr &func_graph, const CNo
     return lite::RET_OK;
   }
   if (concat->size() != kInputSizeTwo || CheckPrimitiveType(concat->input(1), prim::kPrimMakeTuple) ||
-      CheckPrimitiveType(concat->input(1), kPrimMakeTupleV2) ||
+      CheckPrimitiveType(concat->input(1), prim::kPrimMakeTupleV2) ||
       CheckPrimitiveType(concat->input(1), prim::kPrimSplit)) {
     return lite::RET_OK;
   }

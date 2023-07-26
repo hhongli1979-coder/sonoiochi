@@ -17,11 +17,10 @@
 #ifndef MINDSPORE_CORE_OPS_REDUCE_FUSION_H_
 #define MINDSPORE_CORE_OPS_REDUCE_FUSION_H_
 #include <map>
-#include <vector>
-#include <string>
 #include <memory>
-#include "ops/reduce.h"
+#include <string>
 #include "mindapi/base/types.h"
+#include "ops/reduce.h"
 
 namespace mindspore {
 namespace ops {

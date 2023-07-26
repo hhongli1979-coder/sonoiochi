@@ -26,11 +26,9 @@
 typedef struct GroupConvolutionStruct {
   ConvolutionBaseStruct conv_base_;
   KernelBase **group_convs_;
+  ConvParameter new_conv_param_;
   TypeIdC data_type_;
-  int input_shape_[DIMENSION_4D];
-  int output_shape_[DIMENSION_4D];
-  int filter_shape_[DIMENSION_4D];
-  int bias_shape_[DIMENSION_1D];
+  int group_;
 
   void *origin_input_data_;
   void *origin_output_data_;
@@ -40,14 +38,12 @@ typedef struct GroupConvolutionStruct {
   float *sub_out_src_;
   float *sub_out_dst_;
 
-  int in_plane_;
-  int sub_in_channel_;
-  int ori_in_channel_;
-  int out_plane_;
-  int sub_out_channel_;
-  int ori_out_channel_;
+  int sub_in_c_;
+  int ori_in_c_;
+  int sub_out_c_;
+  int ori_out_c_;
 } GroupConvolutionStruct;
 
-KernelBase *CreateGroupConvolution(ConvParameter *conv_param);
+KernelBase *CreateGroupConvolution(ConvParameter *conv_param, TypeIdC data_type);
 
 #endif  // NNACL_KERNEL_GROUP_CONVOLUTION_H_

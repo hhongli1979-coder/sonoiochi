@@ -35,7 +35,7 @@ CustomAscendKernelMod::CustomAscendKernelMod()
     : load_model_(false), acl_options_(nullptr), model_infer_(nullptr), input_data_idx_(0) {}
 
 CustomAscendKernelMod::~CustomAscendKernelMod() {
-  if (load_model_) {
+  if (load_model_ || is_multi_model_sharing_mem_prepare_) {
     if (!model_infer_->Finalize()) {
       MS_LOG(ERROR) << "Model finalize failed.";
     }
@@ -165,8 +165,7 @@ int CustomAscendKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   }
 
   if (KernelMod::Resize(base_operator, inputs, outputs) != KRET_OK) {
-    MS_LOG(ERROR) << "Invalid inputs or output shapes.";
-    return lite::RET_ERROR;
+    MS_LOG(WARNING) << "Invalid inputs or output shapes.";
   }
 
   if (inputs.size() < 1) {

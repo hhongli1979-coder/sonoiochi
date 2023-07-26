@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 #include "include/transform/graph_ir/utils.h"
+#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
+#include "transform/graph_ir/aoe_util.h"
 #include "transform/graph_ir/convert.h"
 #include "transform/graph_ir/op_adapter_map.h"
 #include "transform/graph_ir/op_adapter_util.h"
@@ -268,6 +271,20 @@ MeTensorPtr ConvertGeTensor(const GeTensorPtr &tensor, const TypeId &me_type) {
 
 std::shared_ptr<transform::GraphRunner> GetGraphRunner() { return DfGraphManager::GetInstance().GetGraphRunner(); }
 
+std::shared_ptr<transform::GraphRunner> CheckAndGetGraphRunner(const transform::RunOptions &run_options) {
+  if (transform::GetGraphByName(run_options.name) == nullptr) {
+    MS_LOG(WARNING) << "Can not find " << run_options.name
+                    << " sub graph, don't need data init subgraph in INFER mode.";
+    return nullptr;
+  }
+
+  auto graph_runner = transform::GetGraphRunner();
+  if (graph_runner == nullptr) {
+    MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
+  }
+  return graph_runner;
+}
+
 std::shared_ptr<::ge::Session> GetGeSession() { return DfGraphManager::GetInstance().GetGeSession(); }
 
 void SetGeSession(const std::shared_ptr<::ge::Session> &sess_ptr) {
@@ -291,6 +308,14 @@ void SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr) {
 FuncGraphPtr GetAnfGraph(uint32_t graph_id) { return DfGraphManager::GetInstance().GetAnfGraph(graph_id); }
 
 DfGraphWrapperPtr GetGraphByName(const std::string &name) { return DfGraphManager::GetInstance().GetGraphByName(name); }
+
+void AddOptimizeGraph(const std::string &name) { AoeUtil::GetInstance().AddOptimizeGraph(name); }
+
+void InitializeAoeUtil() { AoeUtil::GetInstance().Initialize(); }
+
+void DestroyAoeUtil() { AoeUtil::GetInstance().Destroy(); }
+
+void EnableAoeOffline() { AoeUtil::GetInstance().SetOfflineEnvDumpGeGraph(); }
 
 // convert
 
@@ -354,6 +379,12 @@ Status RunGraphAsync(const std::shared_ptr<GraphRunner> &runner, const RunOption
                      const std::vector<GeTensorPtr> &inputs, std::vector<GeTensorPtr> *outputs) {
   MS_EXCEPTION_IF_NULL(runner);
   return runner->RunGraphAsync(options, inputs, outputs);
+}
+
+Status RunGraphWithStreamAsync(const std::shared_ptr<GraphRunner> &runner, const RunOptions &options, void *stream,
+                               const std::vector<GeTensor> &inputs, std::vector<GeTensor> *outputs) {
+  MS_EXCEPTION_IF_NULL(runner);
+  return runner->RunGraphWithStreamAsync(options, stream, inputs, outputs);
 }
 
 transform::Status CompileDatasetGraph(const DatasetGraphParam &param, const std::string &phase) {

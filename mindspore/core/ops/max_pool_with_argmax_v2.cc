@@ -17,12 +17,13 @@
 #include "ops/max_pool_with_argmax_v2.h"
 #include <algorithm>
 #include <set>
+#include "include/common/utils/utils.h"
+#include "mindapi/ir/type.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/conv_pool_ops.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "mindapi/src/helper.h"
-#include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
-#include "mindapi/ir/type.h"
 
 namespace mindspore {
 namespace ops {
@@ -105,7 +106,6 @@ TuplePtr MaxPoolWithArgmaxV2InferType(const PrimitivePtr &prim, const std::vecto
       MS_LOG(WARNING) << "While running in Ascend, the attribute `argmax_type` of " << prim->name()
                       << " is disabled, DO NOT set it.";
     }
-    prim->set_attr(kArgmaxType, MakeValue(kAiCoreNumTypeInt32));
     argmax_dtype = std::make_shared<TensorType>(kUInt16);
   } else {
     auto target_max = GetValue<int64_t>(prim->GetAttr(kArgmaxType));

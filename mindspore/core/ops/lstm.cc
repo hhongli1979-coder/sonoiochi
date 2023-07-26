@@ -20,8 +20,6 @@
 #include <string>
 #include <vector>
 #include "abstract/abstract_value.h"
-#include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -32,13 +30,15 @@
 #include "ir/dtype/type.h"
 #include "ir/primitive.h"
 #include "mindapi/base/shape_vector.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "ops/op_name.h"
+#include "ops/op_utils.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -78,13 +78,13 @@ abstract::TupleShapePtr LSTMInferShape(const PrimitivePtr &primitive, const std:
   bool h_is_dynamic = IsDynamic(h_input_shape);
   bool c_is_dynamic = IsDynamic(c_input_shape);
   if (!x_is_dynamic) {
-    (void)CheckAndConvertUtils::CheckInteger("x_shape[2]", x_input_shape[2], kEqual, input_x_size, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("x_shape[2]", x_input_shape[kIndex2], kEqual, input_x_size, prim_name);
   }
   if (!h_is_dynamic && !c_is_dynamic) {
     (void)CheckAndConvertUtils::Check("h_shape", h_input_shape, kEqual, c_input_shape, prim_name);
     (void)CheckAndConvertUtils::CheckInteger("h_shape[0]", h_input_shape[0], kEqual, num_layers * num_directions,
                                              prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("h_shape[2]", h_input_shape[2], kEqual, hidden_size, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("h_shape[2]", h_input_shape[kIndex2], kEqual, hidden_size, prim_name);
   }
   if (!x_is_dynamic && !h_is_dynamic) {
     (void)CheckAndConvertUtils::CheckInteger("h_shape[1]", h_input_shape[1], kEqual, x_input_shape[1], prim_name);

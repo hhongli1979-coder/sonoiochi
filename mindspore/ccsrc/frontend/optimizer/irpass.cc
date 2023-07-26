@@ -15,6 +15,16 @@
  */
 
 #include "frontend/optimizer/irpass.h"
+#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/sparse_tensor_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/conv_pool_ops.h"
+#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/core/ops/nn_optimizer_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/arithmetic_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "frontend/optimizer/irpass/arithmetic_simplify.h"
 #include "frontend/optimizer/irpass/branch_culling.h"
 #include "frontend/optimizer/irpass/cast_eliminate.h"
@@ -280,12 +290,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // recompute
   set_cell_output_no_recompute_ = MakeSubstitution(std::make_shared<SetCellOutputNoRecompute>(),
                                                    "set_cell_output_no_recompute", IsValueNode<FuncGraph>);
-  add_recompute_primal_ =
-    MakeSubstitution(std::make_shared<AddRecomputePrimal>(), "add_recompute_primal", prim::kPrimTupleGetItem);
   remove_not_recompute_node_ =
     MakeSubstitution(std::make_shared<RemoveNotRecomputeNode>(), "remove_not_recompute_node", IsCNode);
-  add_recompute_depend_ =
-    MakeSubstitution(std::make_shared<AddRecomputeDepend>(), "add_recompute_depend", prim::kPrimTupleGetItem);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {

@@ -31,7 +31,7 @@ DEVICE T Sin(const T val) {
 }
 template <>
 DEVICE float Sin(const float val) {
-  return __sinf(val);
+  return sinf(val);
 }
 template <>
 DEVICE half Sin(const half val) {
@@ -43,7 +43,7 @@ DEVICE T Cos(const T val) {
 }
 template <>
 DEVICE float Cos(const float val) {
-  return __cosf(val);
+  return cosf(val);
 }
 template <>
 DEVICE half Cos(const half val) {
@@ -55,11 +55,11 @@ DEVICE T Tan(const T val) {
 }
 template <>
 DEVICE float Tan(const float val) {
-  return __tanf(val);
+  return tanf(val);
 }
 template <>
 DEVICE half Tan(const half val) {
-  return hsin(val) / hcos(val);
+  return __float2half(__tanf(__half2float(val)));
 }
 template <typename T>
 DEVICE T Sinh(const T val) {
@@ -232,6 +232,14 @@ DEVICE Complex<double> Log1p(const Complex<double> val) {
 }
 template <typename T>
 DEVICE T IsNan(const T val) {
+  return false;
+}
+template <>
+DEVICE float IsNan(const float val) {
+  return isnan(val);
+}
+template <>
+DEVICE double IsNan(const double val) {
   return isnan(val);
 }
 template <>

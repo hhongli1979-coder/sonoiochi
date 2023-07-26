@@ -22,6 +22,8 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/backend/optimizer/optimizer.h"
 #include "include/errorcode.h"
 #include "ir/func_graph.h"
@@ -56,20 +58,6 @@ void CloneGraphInputs(const FuncGraphPtr &origin, const FuncGraphPtr &mirror, No
     (*origin_map)[input->fullname_with_scope()].push_back(input);
     (*mirror_map)[input->fullname_with_scope()].push_back(mirror_input);
   }
-}
-
-bool CheckTupleGetItemSharedWeight(const AnfNodePtr &node, const FuncGraphManagerPtr &manager,
-                                   const DataInfo &data_info) {
-  if (!utils::isa<ValueNode>(node)) {
-    return false;
-  }
-  for (auto &node_user : manager->node_users()[node]) {
-    auto user = node_user.first;
-    if (opt::CheckPrimitiveType(user, prim::kPrimTupleGetItem) && data_info.data_.size() >= sizeof(int)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const FuncGraphPtr &mirror_graph,
@@ -113,8 +101,8 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
     MS_LOG(ERROR) << "fetch data failed.";
     return nullptr;
   }
-  if (CheckTupleGetItemSharedWeight(node, manager, data_info)) {
-    return NewValueNode(MakeValue<int>(*reinterpret_cast<int *>(data_info.data_.data())));
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimTupleGetItem) && data_info.data_.size() >= sizeof(int)) {
+    return NewValueNode(MakeValue<int64_t>(*reinterpret_cast<int *>(data_info.data_.data())));
   }
   ShapeVector shape_vec(data_info.shape_.begin(), data_info.shape_.end());
   if (data_info.data_type_ == kObjectTypeTensorType) {

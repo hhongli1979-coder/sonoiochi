@@ -20,6 +20,7 @@
 #include <utility>
 #include <unordered_map>
 #include "mindspore/core/ops/grad/nllloss_grad.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace kernel {
@@ -54,7 +55,8 @@ bool NLLLossGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
                       << ", the attr 'reduction' only support 'mean', 'sum' and 'none', but got " << reduction;
   }
 
-  nllloss_param_.reduction_type_ = pair->second;
+  reduction_type_ = pair->second;
+  ignore_index_ = static_cast<int32_t>(kernel_ptr->get_ignore_index());
   return true;
 }
 
@@ -91,15 +93,18 @@ bool NLLLossGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   }
   (void)memset(logits_grad, 0, nllloss_param_.batch_ * nllloss_param_.class_num_ * sizeof(float));
   for (int i = 0; i < nllloss_param_.batch_; i++) {
+    if (labels[i] == ignore_index_) {
+      continue;
+    }
     if (!(labels[i] < nllloss_param_.class_num_)) {
       MS_EXCEPTION(ValueError) << "For '" << kernel_name_
                                << "', the labels should be smaller than the number of classes, but got " << labels[i];
     }
     int index = i * nllloss_param_.class_num_ + labels[i];
     float n_weight = weight[labels[i]];
-    if (nllloss_param_.reduction_type_ == Reduction_Sum) {
+    if (reduction_type_ == Reduction_Sum) {
       logits_grad[index] = -loss_grad[0] * n_weight;
-    } else if (nllloss_param_.reduction_type_ == Reduction_Mean) {
+    } else if (reduction_type_ == Reduction_Mean) {
       logits_grad[index] = -loss_grad[0] * n_weight / *total_weight;
     } else {
       logits_grad[index] = -loss_grad[i] * n_weight;

@@ -15,10 +15,11 @@
  */
 
 #include "plugin/device/gpu/kernel/nn/softplus_grad_gpu_kernel.h"
-#include <functional>
-#include <utility>
 #include <algorithm>
+#include <functional>
 #include <memory>
+#include <utility>
+#include "mindspore/core/ops/nn_ops.h"
 
 namespace mindspore {
 namespace kernel {
@@ -57,8 +58,9 @@ bool SoftplusGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
   T *dy_addr = GetDeviceAddress<T>(inputs, 0);
   T *x_addr = GetDeviceAddress<T>(inputs, 1);
   T *dx_addr = GetDeviceAddress<T>(outputs, 0);
-  SoftplusGrad(input_size_list_.at(0) / sizeof(T), dy_addr, x_addr, dx_addr,
-               reinterpret_cast<cudaStream_t>(cuda_stream_));
+  auto status = SoftplusGrad(input_size_list_.at(0) / sizeof(T), dy_addr, x_addr, dx_addr,
+                             reinterpret_cast<cudaStream_t>(cuda_stream_));
+  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 

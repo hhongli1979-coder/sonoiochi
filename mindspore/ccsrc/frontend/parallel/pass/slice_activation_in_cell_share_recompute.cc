@@ -15,15 +15,16 @@
  */
 
 #include "frontend/parallel/pass/slice_activation_in_cell_share_recompute.h"
-#include <memory>
 #include <list>
-#include <vector>
+#include <memory>
 #include <string>
-#include "mindspore/core/ops/core_ops.h"
-#include "include/common/utils/utils.h"
-#include "frontend/parallel/tensor_layout/construct_operator.h"
-#include "frontend/parallel/step_parallel_utils.h"
+#include <vector>
 #include "frontend/parallel/step_parallel.h"
+#include "frontend/parallel/step_parallel_utils.h"
+#include "frontend/parallel/tensor_layout/construct_operator.h"
+#include "include/common/utils/utils.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -113,6 +114,10 @@ CNodePtr CreateSliceNode(const CNodePtr &activation_cnode, const std::vector<par
     return nullptr;
   }
   int64_t group_deivce_num = SizeToLong(group.GetDevNum());
+  if (group_deivce_num == 0) {
+    MS_LOG(ERROR) << "The device num of group should not be 0.";
+    return nullptr;
+  }
   std::vector<int64_t> slice_begin(out_shape_element.size(), 0);
   slice_begin[0] = (local_rank_id % group_deivce_num) * (out_shape_element[0] / group_deivce_num);
   std::vector<int64_t> slice_end = out_shape_element;
@@ -229,7 +234,7 @@ void SliceReuseRecomputedActivationNodes(const FuncGraphPtr &graph) {
       // create depend for slice
       if (!slice_rely_node) {
         auto slice_depend = CreateDependNode(slice_rely_node, slice_cnode, "slice_activation_depend");
-        manager->Replace(slice_rely_node, slice_depend);
+        (void)manager->Replace(slice_rely_node, slice_depend);
       }
 
       // handle allgather node
@@ -240,11 +245,11 @@ void SliceReuseRecomputedActivationNodes(const FuncGraphPtr &graph) {
       if (i > 1) {
         auto allgather_rely_node = recompute_graph_inputs.front();
         auto allgather_depend = CreateDependNode(ref_node, allgather_rely_node, "allgather_activation_depend");
-        manager->Replace(ref_node, allgather_depend);
+        (void)manager->Replace(ref_node, allgather_depend);
         ref_node = allgather_depend;
       }
       auto allgather_cnode = CreateAllGatherNode(ref_node, groups);
-      manager->Replace(ref_node, allgather_cnode);
+      (void)manager->Replace(ref_node, allgather_cnode);
     }
   }
 }

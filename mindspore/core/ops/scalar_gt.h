@@ -16,8 +16,8 @@
 
 #ifndef MINDSPORE_CORE_OPS_SCALAR_GT_H_
 #define MINDSPORE_CORE_OPS_SCALAR_GT_H_
+#include "mindspore/core/ops/comparison_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -26,7 +26,7 @@ class MIND_API scalar_gt : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(scalar_gt);
   /// \brief Constructor.
-  scalar_gt() : BaseOperator(prim::kScalarGt) {}
+  scalar_gt() : BaseOperator(kScalarGtOpName) {}
   /// \brief Init.
   void Init() const {}
 };

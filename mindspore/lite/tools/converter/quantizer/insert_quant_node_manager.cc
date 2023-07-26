@@ -22,18 +22,23 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/lite_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "tools/optimizer/graph/node_infershape.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/common/format_utils.h"
 #include "tools/common/node_util.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/quantizer/fse_decoder.h"
+#include "tools/converter/adapter/acl/mapper/tbe_op_def.h"
 #include "ops/fse_decode.h"
 #include "ops/op_name.h"
 #include "ops/cast.h"
 #include "ops/fusion/mul_fusion.h"
 #include "ops/fusion/add_fusion.h"
 #include "ops/fusion/mat_mul_fusion.h"
+#include "ops/array_ops.h"
 #include "ir/dtype.h"
 
 namespace mindspore::lite::quant {
@@ -212,33 +217,6 @@ int InsertQuantNodeManager::InsertDynamicQuantNode(const FuncGraphPtr &graph,
       MS_LOG(INFO) << "node:" << op_name << " type:" << type << " will not quantify.";
       continue;
     }
-    if (opt::CheckPrimitiveType(cnode, prim::kPrimMatMulFusion)) {
-      auto input_node = cnode->input(2);
-      MS_CHECK_TRUE_MSG(input_node != nullptr, RET_NULL_PTR, "matmul 2nd input nullptr.");
-      bool is_activation = IsGraphInput(input_node) || input_node->isa<mindspore::CNode>();
-      if (is_activation) {
-        MS_LOG(WARNING) << "dynamic cnode name: " << cnode->fullname_with_scope() << ", B matrix is activation";
-      } else if (input_node->isa<mindspore::Parameter>()) {
-        MS_LOG(INFO) << "dynamic cnode name: " << cnode->fullname_with_scope() << ", B matrix is parameter";
-        auto tensor_info = input_node->cast<ParameterPtr>()->default_param()->cast<tensor::TensorPtr>();
-        MS_CHECK_TRUE_MSG(tensor_info != nullptr, RET_NULL_PTR, "tensor_info nullptr.");
-        auto shape = tensor_info->shape();
-        for (size_t i = 0; i < shape.size(); i++) {
-          MS_LOG(INFO) << shape[i];
-        }
-      } else if (input_node->isa<mindspore::ValueNode>()) {
-        MS_LOG(INFO) << "dynamic cnode name: " << cnode->fullname_with_scope() << ", B matrix is valudenode";
-        auto tensor_info = input_node->cast<ValueNodePtr>()->value()->cast<tensor::TensorPtr>();
-        MS_CHECK_TRUE_MSG(tensor_info != nullptr, RET_NULL_PTR, "tensor_info nullptr.");
-        auto shape = tensor_info->shape();
-        for (size_t i = 0; i < shape.size(); i++) {
-          MS_LOG(INFO) << shape[i];
-        }
-      } else {
-        MS_LOG(WARNING) << "dynamic cnode name: " << cnode->fullname_with_scope()
-                        << " 2nd input type: " << input_node->type_name() << " is not supported.";
-      }
-    }
     ret = NewDynamicQuantNode(graph, cnode, activation_channel);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "node:" << op_name << " new dynamic quant node failed.";
@@ -363,6 +341,7 @@ int InsertQuantNodeManager::InsertForwardQuantNodeNew(const FuncGraphPtr &graph,
       return RET_NO_CHANGE;
     }
     auto quantization_param_value = input_cnode_primitive_c->GetAttr(quant::kQuantParam);
+    MS_CHECK_TRUE_MSG(quantization_param_value != nullptr, RET_ERROR, "quantization_param_value is nullptr.");
     auto quantization_param_list = GetValue<std::vector<QuantizationParamPtr>>(quantization_param_value);
     if (quantization_param_list.empty()) {
       MS_LOG(ERROR) << input_node->fullname_with_scope() << " quantization param Not exist.";
@@ -372,8 +351,8 @@ int InsertQuantNodeManager::InsertForwardQuantNodeNew(const FuncGraphPtr &graph,
     std::copy(cast_input_quant_params.cbegin(), cast_input_quant_params.cend(),
               std::back_inserter(cast_output_quant_params));
   }
-  ValueNodePtr new_primitive = NewQuantCastPrimitive(src_dtype, dst_dtype, input_node, cast_node_type,
-                                                     cast_input_quant_params, cast_output_quant_params, 0, true);
+  ValueNodePtr new_primitive =
+    NewQuantCastPrimitive(src_dtype, dst_dtype, input_node, cast_output_quant_params, 0, true);
   std::vector<AnfNodePtr> op_inputs = {new_primitive, input_node};
   auto quant_cast_cnode = graph->NewCNode(op_inputs);
   CHECK_NULL_RETURN(quant_cast_cnode);
@@ -643,8 +622,8 @@ int InsertQuantNodeManager::InsertBackwardCastNode(const FuncGraphPtr &graph, co
 int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                                         size_t input_index, TypeId src_dtype, TypeId dst_dtype,
                                                         int axis) {
-  auto primitive = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
-  if (primitive == nullptr) {
+  auto cnode_primitive = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
+  if (cnode_primitive == nullptr) {
     MS_LOG(ERROR) << "primitive_c is nullptr: " << cnode->fullname_with_scope();
     return RET_ERROR;
   }
@@ -654,15 +633,8 @@ int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func
     return RET_ERROR;
   }
 
-  auto curr_primitive_quant_param_holder = GetCNodeQuantHolder(primitive);
-  if (curr_primitive_quant_param_holder == nullptr ||
-      curr_primitive_quant_param_holder->get_input_quant_params().size() < input_index) {
-    MS_LOG(ERROR) << input_node->fullname_with_scope() << " quant param is invalid.";
-    return RET_ERROR;
-  }
-  auto input_quant_params = curr_primitive_quant_param_holder->get_input_quant_params().at(input_index - kPrimOffset);
-
-  ValueNodePtr new_primitive = NewQuantCastPrimitive(src_dtype, dst_dtype, input_quant_params, {}, axis, false);
+  auto input_quant_params = quant::GetInputNodeQuantParam(cnode, input_index);
+  ValueNodePtr new_primitive = NewQuantCastPrimitive(src_dtype, dst_dtype, input_node, {}, axis, false);
   std::vector<float> scales;
   std::vector<int> zps;
   std::vector<float> mean_corrs;
@@ -703,44 +675,25 @@ int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func
     MS_LOG(ERROR) << "Replace QuantDtypeCast failed.";
     return RET_ERROR;
   }
-  curr_primitive_quant_param_holder->ClearQuantParams();
+  cnode_primitive->DelAttr(quant::kQuantParam);
   MS_LOG(INFO) << "InsertCastNode cnode name: " << quant_cast_cnode->fullname_with_scope()
                << " src_dtype: " << src_dtype << " dst_dtype: " << dst_dtype;
 
   return RET_OK;
 }
 
-int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
-                                                      size_t input_index, TypeId src_dtype, TypeId dst_dtype,
-                                                      int axis) {
-  auto primitive = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
-  if (primitive == nullptr) {
-    MS_LOG(ERROR) << "primitive_c is nullptr: " << cnode->fullname_with_scope();
-    return RET_ERROR;
-  }
+int InsertQuantNodeManager::CalculateScaleZPNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                                                 size_t input_index, ParameterPtr *scales_node, ParameterPtr *zps_node,
+                                                 TypeId src_dtype, TypeId dst_dtype, int axis) {
+  CHECK_NULL_RETURN(scales_node);
+  CHECK_NULL_RETURN(zps_node);
   auto input_node = cnode->input(input_index);
-  auto manager = func_graph->manager();
-  CHECK_NULL_RETURN(manager);
-  auto node_map = manager->node_users();
-  auto node_user = node_map[input_node];
-  if (!input_node->isa<mindspore::Parameter>()) {
-    MS_LOG(ERROR) << cnode->fullname_with_scope() << " input " << input_index << " is not parameter node.";
+  auto input_quant_params = quant::GetInputNodeQuantParam(cnode, input_index);
+  if (input_quant_params.empty()) {
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " index: " << input_index << " quant param is empty.";
     return RET_ERROR;
   }
 
-  auto curr_primitive_quant_param_holder = GetCNodeQuantHolder(primitive);
-  if (curr_primitive_quant_param_holder == nullptr ||
-      curr_primitive_quant_param_holder->get_input_quant_params().size() < input_index) {
-    MS_LOG(ERROR) << input_node->fullname_with_scope() << " quant param is invalid.";
-    return RET_ERROR;
-  }
-  auto input_quant_params = curr_primitive_quant_param_holder->get_input_quant_params().at(input_index - kPrimOffset);
-
-  // Insert cast node
-  auto cast_cnode = NewCastNode(func_graph, input_node, dst_dtype);
-  CHECK_NULL_RETURN(cast_cnode);
-  ParameterPtr scales_node;
-  ParameterPtr zps_node;
   if (dst_dtype == kNumberTypeFloat16) {
     std::vector<float16> scales;
     std::vector<float16> zps;
@@ -750,8 +703,8 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
                                          input_quant_params.at(i).meanCorr /
                                            (input_quant_params.at(i).scale * input_quant_params.at(i).varCorr)));
     }
-    scales_node = opt::BuildFloat16VecParameterNode(func_graph, scales, input_node->fullname_with_scope() + "-scales");
-    zps_node = opt::BuildFloat16VecParameterNode(func_graph, zps, input_node->fullname_with_scope() + "-zps");
+    *scales_node = opt::BuildFloat16VecParameterNode(func_graph, scales, input_node->fullname_with_scope() + "-scales");
+    *zps_node = opt::BuildFloat16VecParameterNode(func_graph, zps, input_node->fullname_with_scope() + "-zps");
   } else {
     std::vector<float> scales;
     std::vector<float> zps;
@@ -761,8 +714,12 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
                                        input_quant_params.at(i).meanCorr /
                                          (input_quant_params.at(i).scale * input_quant_params.at(i).varCorr)));
     }
-    scales_node = opt::BuildFloatVecParameterNode(func_graph, scales, input_node->fullname_with_scope() + "-scales");
-    zps_node = opt::BuildFloatVecParameterNode(func_graph, zps, input_node->fullname_with_scope() + "-zps");
+    *scales_node = opt::BuildFloatVecParameterNode(func_graph, scales, input_node->fullname_with_scope() + "-scales");
+    *zps_node = opt::BuildFloatVecParameterNode(func_graph, zps, input_node->fullname_with_scope() + "-zps");
+  }
+  if (*scales_node == nullptr || *zps_node == nullptr) {
+    MS_LOG(ERROR) << "Failed to build scales node, zps node ";
+    return RET_ERROR;
   }
   if (input_quant_params.size() > 1) {
     ShapeVector shape;
@@ -778,10 +735,60 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
         shape_vector.push_back(1);
       }
     }
-    auto scales_abstract = scales_node->abstract();
+    auto scales_abstract = (*scales_node)->abstract();
+    CHECK_NULL_RETURN(scales_abstract);
     scales_abstract->set_shape(std::make_shared<abstract::Shape>(shape_vector));
-    auto zps_abstract = zps_node->abstract();
+    auto zps_abstract = (*zps_node)->abstract();
+    CHECK_NULL_RETURN(zps_abstract);
     zps_abstract->set_shape(std::make_shared<abstract::Shape>(shape_vector));
+  }
+  return RET_OK;
+}
+
+int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                                                      size_t input_index, TypeId src_dtype, TypeId dst_dtype, int axis,
+                                                      AscendBackend ascend_backend) {
+  auto primitive = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
+  CHECK_NULL_RETURN(primitive);
+  auto input_node = cnode->input(input_index);
+  auto manager = func_graph->manager();
+  CHECK_NULL_RETURN(manager);
+  if (!input_node->isa<mindspore::Parameter>()) {
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " input " << input_index << " is not parameter node.";
+    return RET_ERROR;
+  }
+
+  // parameter+cast+add+mul+matmul
+  // parameter+gather+cast+add+mul
+  auto input_quant_params = quant::GetInputNodeQuantParam(cnode, input_index);
+  if (input_quant_params.empty()) {
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " index: " << input_index << " quant param is empty.";
+    return RET_ERROR;
+  }
+
+  // Insert cast node
+  CNodePtr cast_cnode = nullptr;
+  if (ascend_backend == ASCEND910B) {
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimGather)) {
+      cast_cnode = NewAscendAntiQuantCNode(func_graph, cnode, dst_dtype);
+    } else {
+      cast_cnode = NewAscendAntiQuantCNode(func_graph, input_node, dst_dtype);
+    }
+  } else {
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimGather)) {
+      cast_cnode = NewCastNode(func_graph, cnode, dst_dtype);
+    } else {
+      cast_cnode = NewCastNode(func_graph, input_node, dst_dtype);
+    }
+  }
+
+  CHECK_NULL_RETURN(cast_cnode);
+  ParameterPtr scales_node;
+  ParameterPtr zps_node;
+  auto ret = CalculateScaleZPNode(func_graph, cnode, input_index, &scales_node, &zps_node, src_dtype, dst_dtype, axis);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fail to Remove node: " << input_node->fullname_with_scope() << " quant param";
+    return RET_ERROR;
   }
 
   auto add_cnode = NewAddNode(func_graph, cast_cnode, zps_node);
@@ -789,6 +796,21 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
 
   auto mul_cnode = NewMulNode(func_graph, add_cnode, scales_node);
   CHECK_NULL_RETURN(mul_cnode);
+  auto node_map = manager->node_users();
+
+  // Remove QuantParam
+  ret = RemoveInputNodeQuantParam(cnode, input_index);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fail to Remove node: " << input_node->fullname_with_scope() << " quant param";
+    return RET_ERROR;
+  }
+
+  AnfNodeIndexSet node_user;
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimGather)) {
+    node_user = node_map[cnode];
+  } else {
+    node_user = node_map[input_node];
+  }
   for (const auto &user : node_user) {
     manager->SetEdge(user.first, user.second, mul_cnode);
   }
@@ -949,8 +971,37 @@ CNodePtr InsertQuantNodeManager::NewCastNode(const FuncGraphPtr &func_graph, con
   std::vector<AnfNodePtr> cast_op_inputs = {NewValueNode(prim), input_node, dtype_node};
   auto cast_cnode = func_graph->NewCNode(cast_op_inputs);
   cast_cnode->set_fullname_with_scope(input_node->fullname_with_scope() + "-Cast");
-  cast_cnode->set_abstract(input_node->abstract());
+  cast_cnode->set_abstract(input_node->abstract()->Clone());
+  auto ret = UpdateDataType(cast_cnode, TypeId(dst_type));
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << cast_cnode->fullname_with_scope() << " set dst_type " << dst_type << " failed.";
+    return nullptr;
+  }
   return cast_cnode;
+}
+
+CNodePtr InsertQuantNodeManager::NewAscendAntiQuantCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node,
+                                                         int dst_type) {
+  auto dst_prim = std::make_shared<acl::AscendAntiQuant>();
+  if (dst_prim == nullptr) {
+    return nullptr;
+  }
+  dst_prim->AddAttr("scale", MakeValue(1.0f));
+  dst_prim->AddAttr("offset", MakeValue(0.0f));
+  MS_LOG(INFO) << "dst_type:" << dst_type;
+  TypePtr type_ptr = TypeIdToType(TypeId(dst_type));
+  dst_prim->AddAttr(ops::kOutputDType, type_ptr);
+  std::vector<AnfNodePtr> cast_op_inputs = {NewValueNode(dst_prim), input_node};
+  auto anti_cnode = func_graph->NewCNode(cast_op_inputs);
+  anti_cnode->set_fullname_with_scope(input_node->fullname_with_scope() + "-AntiQuant");
+  anti_cnode->set_abstract(input_node->abstract()->Clone());
+  anti_cnode->abstract()->set_type(type_ptr);
+  auto ret = UpdateDataType(anti_cnode, TypeId(dst_type));
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << anti_cnode->fullname_with_scope() << " set dst_type " << dst_type << " failed.";
+    return nullptr;
+  }
+  return anti_cnode;
 }
 
 CNodePtr InsertQuantNodeManager::NewMulNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_1,
@@ -963,7 +1014,7 @@ CNodePtr InsertQuantNodeManager::NewMulNode(const FuncGraphPtr &func_graph, cons
   std::vector<AnfNodePtr> op_inputs = {NewValueNode(prim), input_1, input_2};
   auto cnode = func_graph->NewCNode(op_inputs);
   cnode->set_fullname_with_scope(input_1->fullname_with_scope() + "-Mul");
-  cnode->set_abstract(input_1->abstract());
+  cnode->set_abstract(input_1->abstract()->Clone());
   return cnode;
 }
 
@@ -977,7 +1028,7 @@ CNodePtr InsertQuantNodeManager::NewAddNode(const FuncGraphPtr &func_graph, cons
   std::vector<AnfNodePtr> op_inputs = {NewValueNode(prim), input_1, input_2};
   auto cnode = func_graph->NewCNode(op_inputs);
   cnode->set_fullname_with_scope(input_1->fullname_with_scope() + "-Add");
-  cnode->set_abstract(input_1->abstract());
+  cnode->set_abstract(input_1->abstract()->Clone());
   return cnode;
 }
 
@@ -1003,8 +1054,6 @@ ValueNodePtr InsertQuantNodeManager::NewQuantCastPrimitive(int src_type, int dst
 }
 
 ValueNodePtr InsertQuantNodeManager::NewQuantCastPrimitive(int src_type, int dst_type, const AnfNodePtr &input_node,
-                                                           const CastNodeType &cast_node_type,
-                                                           const std::vector<schema::QuantParamT> &input_quant_params,
                                                            const std::vector<schema::QuantParamT> &output_quant_params,
                                                            int axis, bool set_quant_flag) {
   auto prim_c = std::make_shared<ops::QuantDTypeCast>();
@@ -1015,48 +1064,13 @@ ValueNodePtr InsertQuantNodeManager::NewQuantCastPrimitive(int src_type, int dst
   if (set_quant_flag) {
     prim->AddAttr(quant::kQuantType, MakeValue(static_cast<int>(quant::QUANT_ALL)));
   }
+  // Set quant param to quant_cast_cnode
   if (!output_quant_params.empty()) {
     auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(output_quant_params);
     std::vector<ValuePtr> quantization_list = {quantization_ptr};
     prim->AddAttr(quant::kQuantParam, std::make_shared<ValueList>(quantization_list));
   } else {
     MS_LOG(WARNING) << "New quant cast node's output quant param is empty, input node: "
-                    << input_node->fullname_with_scope();
-  }
-
-  if (!input_quant_params.empty()) {
-    if (cast_node_type == kQuant) {
-      if (IsGraphInput(input_node)) {
-        // Set input quant param into new cast cnode primitive
-        auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(input_quant_params);
-        prim->AddAttr(quant::kGraphInputQuantParam, quantization_ptr);
-      } else if (input_node->isa<mindspore::CNode>()) {
-        // Set input quant param into input cnode
-        auto input_cnode = input_node->cast<mindspore::CNodePtr>();
-        auto input_primitive = GetValueNode<PrimitivePtr>(input_cnode->input(0));
-        MS_CHECK_TRUE_MSG(input_primitive != nullptr, nullptr, "Primitive is nullptr.");
-        std::vector<ValuePtr> quantization_list;
-        auto quantization_ptr = ConvertQuantParamTToQuantizationParam(input_quant_params);
-        quantization_list.push_back(quantization_ptr);
-        input_primitive->AddAttr(quant::kQuantParam, std::make_unique<ValueList>(quantization_list));
-      }
-    } else if (cast_node_type == kDeQuant) {
-      // Set input quant param into cnode
-      if (input_node->isa<mindspore::CNode>()) {
-        auto input_cnode = input_node->cast<mindspore::CNodePtr>();
-        auto input_primitive = GetValueNode<PrimitivePtr>(input_cnode->input(0));
-        MS_CHECK_TRUE_MSG(input_primitive != nullptr, nullptr, "Primitive is nullptr.");
-        std::vector<ValuePtr> quantization_list;
-        auto quantization_ptr = ConvertQuantParamTToQuantizationParam(input_quant_params);
-        quantization_list.push_back(quantization_ptr);
-        input_primitive->AddAttr(quant::kQuantParam, std::make_unique<ValueList>(quantization_list));
-      } else {
-        MS_LOG(WARNING) << "New quant cast node kDeQuant, but input node is Not A CNode, input node: "
-                        << input_node->fullname_with_scope();
-      }
-    }
-  } else {
-    MS_LOG(WARNING) << "New quant cast node's input quant param is empty, input node: "
                     << input_node->fullname_with_scope();
   }
   return NewValueNode(prim);
@@ -1090,21 +1104,16 @@ int InsertQuantNodeManager::InsertAscendQuantNode(const FuncGraphPtr &func_graph
                                                   size_t input_index) {
   CHECK_NULL_RETURN(func_graph);
   CHECK_NULL_RETURN(cnode);
-  auto curr_quant_param_holder = GetCNodeQuantHolder(cnode);
-  CHECK_NULL_RETURN(curr_quant_param_holder);
-  auto input_quant_param = curr_quant_param_holder->get_input_quant_params();
-  if (input_quant_param.size() < kMinSize2) {
-    MS_LOG(ERROR) << cnode->fullname_with_scope() << " input quant params " << input_quant_param.size() << " < 2";
+  auto x_q_param_origin = quant::GetInputNodeQuantParam(cnode, input_index);
+  if (x_q_param_origin.size() != kPerTensor) {
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " x quant param size " << x_q_param_origin.size() << " != 1";
     return RET_ERROR;
   }
-  auto x_q_param = input_quant_param.at(input_index - kPrimOffset);
-  if (x_q_param.size() != kPerTensor) {
-    MS_LOG(ERROR) << cnode->fullname_with_scope() << " x quant param size " << x_q_param.size() << " != 1";
-    return RET_ERROR;
-  }
+  auto x_q_param = quant::CloneQuantParam(x_q_param_origin);
   x_q_param.at(0).scale = 1 / x_q_param.at(0).scale;
-  ValueNodePtr new_primitive = NewQuantCastPrimitive(kNumberTypeFloat32, kNumberTypeInt8, x_q_param, x_q_param);
-
+  auto input_node = cnode->input(input_index);
+  CHECK_NULL_RETURN(input_node);
+  ValueNodePtr new_primitive = NewQuantCastPrimitive(kNumberTypeFloat32, kNumberTypeInt8, input_node, x_q_param);
   std::vector<AnfNodePtr> op_inputs = {new_primitive, cnode->input(input_index)};
   auto quant_cast_cnode = func_graph->NewCNode(op_inputs);
   CHECK_NULL_RETURN(quant_cast_cnode);
@@ -1127,26 +1136,24 @@ int InsertQuantNodeManager::InsertAscendQuantNode(const FuncGraphPtr &func_graph
   }
   CHECK_NULL_RETURN(manager);
   manager->SetEdge(cnode, input_index, quant_cast_cnode);
-  MS_LOG(INFO) << cnode->fullname_with_scope() << " Insert Ascend QuantNode.";
+  MS_LOG(INFO) << cnode->fullname_with_scope() << " Insert Ascend QuantNode, scale: " << x_q_param.at(0).scale;
   return RET_OK;
 }
 
 int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   CHECK_NULL_RETURN(func_graph);
   CHECK_NULL_RETURN(cnode);
-  auto curr_quant_param_holder = GetCNodeQuantHolder(cnode);
-  CHECK_NULL_RETURN(curr_quant_param_holder);
-  auto input_quant_param = curr_quant_param_holder->get_input_quant_params();
-  if (input_quant_param.size() < kMinSize2) {
-    MS_LOG(ERROR) << cnode->fullname_with_scope() << " input quant params " << input_quant_param.size() << " < 2";
+  auto cnode_primitive = GetValueNode<PrimitivePtr>(cnode->input(kPrimIndex));
+  if (cnode_primitive == nullptr) {
+    MS_LOG(ERROR) << cnode->fullname_with_scope() << " primitive is nullptr.";
     return RET_ERROR;
   }
-  auto x_q_param = input_quant_param.at(0);
+  auto x_q_param = quant::GetInputNodeQuantParam(cnode, Index1);
   if (x_q_param.size() != kPerTensor) {
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " x quant param size " << x_q_param.size() << " != 1";
     return RET_ERROR;
   }
-  auto w_q_params = input_quant_param.at(1);
+  auto w_q_params = quant::GetInputNodeQuantParam(cnode, Index2);
   if (w_q_params.empty()) {
     MS_LOG(ERROR) << cnode->fullname_with_scope() << " w quant param is empty.";
     return RET_ERROR;
@@ -1170,6 +1177,10 @@ int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_gra
 
   prim_c->Init(kNumberTypeInt32, dtype);
   auto prim = prim_c->GetPrim();
+  // copy cnode quant param to dequant
+  if (cnode_primitive->HasAttr(quant::kQuantParam)) {
+    prim->AddAttr(quant::kQuantParam, cnode_primitive->GetAttr(quant::kQuantParam));
+  }
   auto quant_dtype_cast_primitive = NewValueNode(prim);
   std::vector<AnfNodePtr> op_inputs;
   op_inputs.push_back(quant_dtype_cast_primitive);

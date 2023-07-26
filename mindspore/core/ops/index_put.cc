@@ -17,25 +17,25 @@
 #include "ops/index_put.h"
 
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
-#include <memory>
 
-#include "abstract/ops/primitive_infer_map.h"
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "abstract/utils.h"
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
 #include "ir/primitive.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/math_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -131,9 +131,7 @@ TypePtr IndexPutInferType(const PrimitivePtr &primitive, const std::vector<Abstr
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
   return x1_type;
 }
-}  // namespace
 
-MIND_API_OPERATOR_IMPL(IndexPut, BaseOperator);
 AbstractBasePtr IndexPutInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
   const int64_t kInputsNum = 3;
@@ -142,6 +140,26 @@ AbstractBasePtr IndexPutInfer(const abstract::AnalysisEnginePtr &, const Primiti
   auto shape = IndexPutInferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(IndexPut, prim::kPrimIndexPut, IndexPutInfer, nullptr, true);
+}  // namespace
+
+MIND_API_OPERATOR_IMPL(IndexPut, BaseOperator);
+class MIND_API AGIndexPutInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    return IndexPutInferShape(primitive, input_args);
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    return IndexPutInferType(primitive, input_args);
+  }
+
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const override {
+    return IndexPutInfer(engine, primitive, input_args);
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(IndexPut, prim::kPrimIndexPut, AGIndexPutInfer, false);
 }  // namespace ops
 }  // namespace mindspore

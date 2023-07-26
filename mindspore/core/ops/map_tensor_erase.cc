@@ -15,8 +15,6 @@
  */
 #include "ops/map_tensor_erase.h"
 
-#include "utils/check_convert_utils.h"
-#include "utils/ms_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -24,18 +22,19 @@
 #include "ir/dtype/tensor_type.h"
 #include "ir/dtype/type.h"
 #include "mindapi/base/shape_vector.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/sparse_tensor_ops.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
-#include "mindapi/src/helper.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(MapTensorErase, BaseOperator);
 
-abstract::ShapePtr MapTensorEraseInferShape(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr MapTensorEraseInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto abs_map_tensor =
     CheckAndConvertUtils::CheckArgs<abstract::AbstractMapTensor>(kNameMapTensorErase, input_args, kInputIndex0);
   auto key_tensor_shape = CheckAndConvertUtils::GetTensorInputShape(kNameMapTensorErase, input_args, kInputIndex1);
@@ -46,7 +45,7 @@ abstract::ShapePtr MapTensorEraseInferShape(const PrimitivePtr &primitive,
   return abs_map_tensor->shape();
 }
 
-TypePtr MapTensorEraseInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr MapTensorEraseInferType(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto abs_map_tensor =
     CheckAndConvertUtils::CheckArgs<abstract::AbstractMapTensor>(kNameMapTensorErase, input_args, kInputIndex0);
   // Get key dtype of the map tensor.

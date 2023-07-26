@@ -16,6 +16,7 @@
 
 #include "plugin/device/gpu/kernel/math/addn_gpu_kernel.h"
 
+#include "mindspore/core/ops/math_ops.h"
 namespace mindspore {
 namespace kernel {
 bool AddNFwdGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -32,6 +33,14 @@ bool AddNFwdGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
   }
   constexpr size_t output_num = 1;
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num, kernel_name_);
+  for (const auto &input : inputs) {
+    const auto &input_shape = input->GetShapeVector();
+    if (std::any_of(input_shape.cbegin(), input_shape.cend(), [](ShapeValueDType shape) { return (shape == 0); })) {
+      empty_tensor_input_ = true;
+      return true;
+    }
+  }
+  empty_tensor_input_ = false;
   return MatchKernelFunc(base_operator, inputs, outputs);
 }
 
@@ -56,14 +65,19 @@ bool AddNFwdGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, co
       break;
     }
   }
-  FillDeviceArray(outputs[0]->size / sizeof(T), output_addr, 0.0f, reinterpret_cast<cudaStream_t>(stream_ptr_));
-  FillDeviceArray(outputs[0]->size / sizeof(T), work_addr, 0.0f, reinterpret_cast<cudaStream_t>(stream_ptr_));
+  cudaError_t status = cudaErrorNotReady;
+  status =
+    FillDeviceArray(outputs[0]->size / sizeof(T), output_addr, 0.0f, reinterpret_cast<cudaStream_t>(stream_ptr_));
+  CHECK_CUDA_STATUS(status, kernel_name_);
+  status = FillDeviceArray(outputs[0]->size / sizeof(T), work_addr, 0.0f, reinterpret_cast<cudaStream_t>(stream_ptr_));
+  CHECK_CUDA_STATUS(status, kernel_name_);
   std::vector<int64_t> ele_shape = {static_cast<int64_t>(outputs[0]->size / sizeof(T))};
   for (size_t i = 0; i < num_input_; i++) {
     T *input_addr = GetDeviceAddress<T>(inputs, i);
-    BinaryOpWithBroadcastCudaFunc<BinaryOpType::kAdd, T, T, T>(false, ele_shape, ele_shape, ele_shape, input_addr,
-                                                               work_addr, work_addr, device_id_,
-                                                               reinterpret_cast<cudaStream_t>(stream_ptr_));
+    status = BinaryOpWithBroadcastCudaFunc<BinaryOpType::kAdd, T, T, T>(false, ele_shape, ele_shape, ele_shape,
+                                                                        input_addr, work_addr, work_addr, device_id_,
+                                                                        reinterpret_cast<cudaStream_t>(stream_ptr_));
+    CHECK_CUDA_STATUS(status, kernel_name_);
   }
   if (work_addr != output_addr) {
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(

@@ -15,11 +15,13 @@
 """ test graph raise """
 import os
 import pytest
+import numpy as np
 import mindspore as ms
 import mindspore.nn as nn
+import mindspore.ops.operations as P
 from mindspore import Tensor, context, jit
 from mindspore import dtype as mstype
-import numpy as np
+from mindspore.ops.operations._inner_ops import TopTypeof
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -413,6 +415,27 @@ def test_raise_20():
         net = RaiseNet()
         res = net(1)
         print("res:", res)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_raise_21():
+    """
+    Feature: graph raise.
+    Description: Test raise.
+    Expectation: No exception.
+    """
+    class RaiseNet(nn.Cell):
+        def construct(self, x):
+            raise ValueError("Not expected value, x is {}".format(x))
+
+    with pytest.raises(ValueError) as raise_info_7:
+        x = [1, 3, 5, 7, 9]
+        net = RaiseNet()
+        res = net(x)
+        print("res:", res)
+    assert "[1, 3, 5, 7, 9]" in str(raise_info_7.value)
 
 
 @pytest.mark.level0
@@ -1199,3 +1222,75 @@ def test_raise_constant_folding_int64():
         res = foo(x)
         print("res:", res)
     assert "The input can not be 11." in str(raise_info_constant_int64.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_assert_tensor_join_assert():
+    """
+    Feature: graph raise.
+    Description: Test raise join in control flow.
+    Expectation: No exception.
+    """
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.add = P.Add()
+
+        def construct(self, x, y):
+            output = self.add(x, y)
+            assert output == Tensor(8, ms.int32), f"The output is {output}, y is {y}"
+            return output
+
+    x = Tensor(2, ms.int32)
+    y = Tensor(3, ms.int32)
+    with pytest.raises(AssertionError) as err:
+        net = Net()
+        output = net(x, y)
+        print("output:", output)
+    assert "The output is 5, y is 3." in str(err)
+
+
+def judge_tuple_index_dim_check_error(index_dim, data_dim, x):
+    if index_dim > data_dim:
+        raise IndexError(f"The dim of index cannot be greater than indexed data, but got "
+                         f"dim of index:{index_dim}, dim of data:{data_dim}, {x}")
+
+
+def judge_tuple_index_dim(data, tuple_index, x):
+    data_dim = data.ndim
+    index_dim = 0
+    for index in tuple_index:
+        if isinstance(TopTypeof()(index), mstype.TensorType) and index.dtype == mstype.bool_:
+            index_dim += index.ndim
+        else:
+            index_dim += 1
+    judge_tuple_index_dim_check_error(index_dim, data_dim, x)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_raise_in_sub_func_graph_with_isolate_node():
+    """
+    Feature: graph raise.
+    Description: Test raise isolate node in sub graph.
+    Expectation: No exception.
+    """
+    @ms.jit
+    def bool_index(data_input, index_input, x):
+        tuple_index = (0, index_input)
+        judge_tuple_index_dim(data_input, tuple_index, x)
+        return data_input
+
+    with pytest.raises(IndexError) as err:
+        index = Tensor([[0, 1], [0, 1]], dtype=ms.bool_)
+        data = Tensor([[0, 1], [2, 3]])
+        output = bool_index(data, index, Tensor([1]))
+        print(output)
+    assert "The dim of index cannot be greater than indexed data" in str(err)

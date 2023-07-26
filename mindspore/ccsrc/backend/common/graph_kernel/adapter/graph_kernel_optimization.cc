@@ -20,6 +20,7 @@
 #include <string>
 #include <memory>
 
+#include "mindspore/core/ops/array_ops.h"
 #include "ir/func_graph.h"
 #include "utils/ms_context.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
@@ -60,6 +61,9 @@
 #include "backend/common/graph_kernel/parallel_optimizer.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/compact_tensor_liveness.h"
+#include "backend/common/graph_kernel/core/convert_op_input_attr.h"
+#include "backend/common/graph_kernel/core/graph_kernel_op_combiner.h"
+
 #ifdef ENABLE_AKG
 #include "backend/common/graph_kernel/graph_kernel_build.h"
 #endif
@@ -107,6 +111,10 @@ PassManagerPtr GraphKernelOptimizer::Cluster() const {
   // Expand complex basic kernels to composite kernels
   pm->Add(std::make_shared<GraphKernelExpanderWithPy>(), OptLevel_1);
 
+  // Combine supported parallel ops that with common inputs
+  pm->Add(std::make_shared<GraphKernelOpCombiner>(),
+          GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_parallel_op_combine));
+
   // Cluster basic kernels and composite kernels
   pm->Add(std::make_shared<GraphKernelCluster>(), OptLevel_1);
 
@@ -153,6 +161,8 @@ PassManagerPtr GraphKernelOptimizer::Split() const {
   std::vector<PrimitivePtr> duplicated_ops = {prim::kPrimReshape};
   pm->Add(std::make_shared<ShapeOpsSplitter>(duplicated_ops), OptLevel_1);
 
+  // add const inputs to attribute then eliminate those inputs for static kernels.
+  pm->Add(std::make_shared<GraphKernelInputToAttrConverter>(), OptLevel_1);
   // Split kernel according to costmodel
   pm->Add(std::make_shared<GraphKernelSplitterWithPy>(), OptLevel_1);
 

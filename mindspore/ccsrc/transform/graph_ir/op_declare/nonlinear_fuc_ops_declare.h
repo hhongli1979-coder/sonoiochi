@@ -17,9 +17,9 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NONLINEAR_FUC_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NONLINEAR_FUC_OPS_DECLARE_H_
 
-#include "utils/hash_map.h"
-#include "ops/nonlinear_fuc_ops.h"
+#include "inc/ops/nonlinear_fuc_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
+#include "utils/hash_map.h"
 
 DECLARE_OP_ADAPTER(ReluGrad)
 DECLARE_OP_USE_OUTPUT(ReluGrad)
@@ -107,6 +107,9 @@ DECLARE_OP_USE_OUTPUT(SigmoidGrad)
 
 DECLARE_OP_ADAPTER(LeakyRelu)
 DECLARE_OP_USE_OUTPUT(LeakyRelu)
+
+DECLARE_OP_ADAPTER(Shrink)
+DECLARE_OP_USE_OUTPUT(Shrink)
 
 DECLARE_OP_ADAPTER(HardShrink)
 DECLARE_OP_USE_OUTPUT(HardShrink)

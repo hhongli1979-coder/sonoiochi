@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <map>
+#include <thread>
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
@@ -57,6 +58,20 @@ struct OpInfo {
   uint32_t pid;
 };
 
+struct HostProfileData {
+  std::thread::id tid = std::thread::id();
+  int pid = 0;
+  int parent_pid = 0;
+  std::string module_name = "";
+  std::string event = "";
+  std::string stage = "";
+  int level = 0;
+  int start_end = 0;
+  std::map<std::string, std::string> custom_info;
+  int64_t memory_usage = 0;
+  uint64_t time_stamp = 0;
+};
+
 class BACKEND_EXPORT ProfilerManager {
  public:
   static std::shared_ptr<ProfilerManager> &GetInstance();
@@ -69,10 +84,16 @@ class BACKEND_EXPORT ProfilerManager {
   std::string GetProfilingOptions() const;
   bool GetNetDynamicShapeStatus() const { return is_dynamic_shape_net_; }
   void SetNetDynamicShapeStatus() { is_dynamic_shape_net_ = true; }
+  std::string ProfileDataPath() const;
+  void SetProfileFramework(const std::string &profile_framework);
+  bool NeedCollectHostTime() const;
+  bool NeedCollectHostMemory() const;
+  bool EnableCollectHost() const;
 
  private:
   inline static std::shared_ptr<ProfilerManager> profiler_manager_inst_ = std::make_shared<ProfilerManager>();
   bool is_dynamic_shape_net_ = 0;
+  std::string profile_framework_ = "all";
 };
 
 class BACKEND_EXPORT Profiler {
@@ -93,6 +114,8 @@ class BACKEND_EXPORT Profiler {
   virtual void OpDataProducerEnd() = 0;
   void RecordOneStepStartEndInfo();
   bool GetEnableFlag() const { return enable_flag_; }
+  void EnableOpTime() { op_time_ = true; }
+  bool GetOpTimeFlag() const { return op_time_; }
   std::string GetProfilingOptions() const { return profiling_options_; }
   std::string ProfileDataPath() const { return profile_data_path_; }
   void RecordOneStepStartEndInfo(std::string op_name);
@@ -116,6 +139,7 @@ class BACKEND_EXPORT Profiler {
   virtual void ClearInst() = 0;
   std::pair<double, double> single_op_launch_start_time_end_time_;
   bool enable_flag_ = false;
+  bool op_time_ = false;
   bool has_find_ = false;
   bool is_parallel_strategy = false;
   bool init_flag_ = false;
@@ -136,6 +160,18 @@ class BACKEND_EXPORT Profiler {
  private:
   static std::map<std::string, std::shared_ptr<Profiler>> &GetInstanceMap();
 };
+
+// level: 0, for developer user, 1, for general user;
+// profile_framework: 0, all host info, 1, host memory, 2, host time;
+// start_end: 0, start flag, 1, end flag, 2, no distinguish start and end.
+// Default parameter for host profile meaning: for developer user, collect both time and memory, record timestamp.
+BACKEND_EXPORT void CollectHostInfo(
+  const std::string &module_name, const std::string &event, const std::string &stage, int level = 0,
+  int profile_framework = 0, int start_end = 2,
+  const std::map<std::string, std::string> &custom_info = std::map<std::string, std::string>());
+#ifdef __linux__
+BACKEND_EXPORT void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::string &output_path);
+#endif
 }  // namespace profiler
 }  // namespace mindspore
 

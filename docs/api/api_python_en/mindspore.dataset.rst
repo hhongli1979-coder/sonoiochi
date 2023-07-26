@@ -117,19 +117,6 @@ User Defined
     mindspore.dataset.PaddedDataset
     mindspore.dataset.RandomDataset
 
-Graph
-------
-
-.. autosummary::
-    :toctree: dataset
-    :nosignatures:
-    :template: classtemplate_dataset.rst
-
-    mindspore.dataset.ArgoverseDataset
-    mindspore.dataset.Graph
-    mindspore.dataset.GraphData
-    mindspore.dataset.InMemoryGraphDataset
-
 Sampler
 --------
 
@@ -189,6 +176,8 @@ The configuration module provides various functions to set and get the supported
     mindspore.dataset.config.set_error_samples_mode
     mindspore.dataset.config.get_error_samples_mode
     mindspore.dataset.config.ErrorSamplesMode
+    mindspore.dataset.config.set_debug_mode
+    mindspore.dataset.config.get_debug_mode
 
 Others
 -------
@@ -207,6 +196,7 @@ Others
     mindspore.dataset.WaitedDSCallback
     mindspore.dataset.OutputFormat
     mindspore.dataset.compare
+    mindspore.dataset.debug.DebugHook
     mindspore.dataset.deserialize
     mindspore.dataset.serialize
     mindspore.dataset.show

@@ -16,17 +16,18 @@
 
 #ifndef MINDSPORE_CORE_OPS_TENSOR_TO_SCALAR_H_
 #define MINDSPORE_CORE_OPS_TENSOR_TO_SCALAR_H_
+#include "mindspore/core/ops/arithmetic_ops.h"
 #include "ops/base_operator.h"
-#include "mindspore/core/ops/core_ops.h"
 
 namespace mindspore {
 namespace ops {
+constexpr auto kNameTensorToScalar = "TensorToScalar";
 /// \brief TensorToScalar op is used to convert tensor to tuple.
 class MIND_API TensorToScalar : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(TensorToScalar);
   /// \brief Constructor.
-  TensorToScalar() : BaseOperator(prim::kTensorToScalar) { InitIOName({"input_tensor"}, {"output_data"}); }
+  TensorToScalar() : BaseOperator(kNameTensorToScalar) { InitIOName({"input_tensor"}, {"output_data"}); }
   /// \brief Init.
   void Init() const {}
 };

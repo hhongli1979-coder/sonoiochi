@@ -24,6 +24,12 @@
 #include <queue>
 #include <set>
 
+#include "ops/ascend_op_name.h"
+#include "ops/structure_op_name.h"
+#include "ops/other_op_name.h"
+#include "ops/nn_optimizer_op_name.h"
+#include "ops/framework_op_name.h"
+#include "ops/sequence_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
@@ -37,12 +43,14 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "utils/shape_utils.h"
+#include "include/backend/debug/profiler/profiling.h"
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #endif
 
 namespace {
 constexpr auto kGradients = "Gradients";
+constexpr auto kPatternOpaque = "Opaque";
 constexpr auto kSpecifyParameter = "accu_status";
 constexpr auto kSplitOverFlow = "split_overflow";
 constexpr auto kLayerOverFlow = "layer_overflow";
@@ -97,7 +105,7 @@ CNodePtr CreateEventApplyKernel(const std::shared_ptr<session::KernelGraph> &gra
 CNodePtr KernelAdjust::CreateSendApplyKernel(const std::shared_ptr<session::KernelGraph> &graph_ptr,
                                              uint32_t event_id) const {
   MS_EXCEPTION_IF_NULL(graph_ptr);
-  auto send_op = std::make_shared<Primitive>(kSendOpName);
+  auto send_op = std::make_shared<Primitive>(kStreamSendOpName);
   MS_EXCEPTION_IF_NULL(send_op);
   auto send_apply = std::make_shared<ValueNode>(send_op);
   MS_EXCEPTION_IF_NULL(send_apply);
@@ -107,7 +115,7 @@ CNodePtr KernelAdjust::CreateSendApplyKernel(const std::shared_ptr<session::Kern
 CNodePtr KernelAdjust::CreateRecvApplyKernel(const std::shared_ptr<session::KernelGraph> &graph_ptr,
                                              uint32_t event_id) const {
   MS_EXCEPTION_IF_NULL(graph_ptr);
-  auto recv_op = std::make_shared<Primitive>(kRecvOpName);
+  auto recv_op = std::make_shared<Primitive>(kStreamRecvOpName);
   MS_EXCEPTION_IF_NULL(recv_op);
   auto recv_apply = std::make_shared<ValueNode>(recv_op);
   MS_EXCEPTION_IF_NULL(recv_apply);
@@ -437,6 +445,7 @@ void KernelAdjust::ProcessLoopSink(const std::shared_ptr<session::KernelGraph> &
     InsertEndGraphTaskSink(kernel_graph_ptr);
     return;
   }
+  profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "AscendPreprocess_ProcessLoopSink", 0, 0, 0);
   if (kernel_graph_ptr->is_dynamic_shape()) {
     MS_LOG(INFO) << "KernelGraph:" << kernel_graph_ptr->graph_id() << " is dynamic shape, skip ProcessLoopSink";
     return;
@@ -525,6 +534,7 @@ void KernelAdjust::ProcessLoopSink(const std::shared_ptr<session::KernelGraph> &
   fpbp_active_streams.push_back(fpbp_switch_stream_id);
   InsertFpBpAndEosLoopStreamActive(kernel_graph_ptr, &exec_order, fpbp_active_streams);
   kernel_graph_ptr->set_execution_order(exec_order);
+  profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "AscendPreprocess_ProcessLoopSink", 0, 0, 1);
 }
 
 kernel::KernelBuildInfo::KernelBuildInfoBuilder KernelAdjust::CreateMngKernelBuilder(
@@ -533,7 +543,7 @@ kernel::KernelBuildInfo::KernelBuildInfoBuilder KernelAdjust::CreateMngKernelBui
   selected_kernel_builder.SetInputsFormat(formats);
   selected_kernel_builder.SetInputsDeviceType(type_ids);
 
-  selected_kernel_builder.SetFusionType(kernel::kPatternOpaque);
+  selected_kernel_builder.SetFusionType(kPatternOpaque);
   selected_kernel_builder.SetProcessor(kernel::Processor::AICORE);
   selected_kernel_builder.SetKernelType(KernelType::RT_KERNEL);
   return selected_kernel_builder;
@@ -627,7 +637,7 @@ CNodePtr KernelAdjust::CreateEndOfSequenceOP(const std::shared_ptr<session::Kern
   selected_kernel_builder.SetInputsFormat({kOpFormat_DEFAULT});
   selected_kernel_builder.SetInputsDeviceType({kNumberTypeUInt8});
 
-  selected_kernel_builder.SetFusionType(kernel::kPatternOpaque);
+  selected_kernel_builder.SetFusionType(kPatternOpaque);
   selected_kernel_builder.SetProcessor(kernel::Processor::AICPU);
   selected_kernel_builder.SetKernelType(KernelType::AICPU_KERNEL);
 
@@ -750,7 +760,7 @@ CNodePtr KernelAdjust::CreateNPUGetFloatStatusV2(const std::shared_ptr<session::
   kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder;
   selected_kernel_builder.SetInputsFormat({kOpFormat_DEFAULT});
   selected_kernel_builder.SetInputsDeviceType({kNumberTypeInt32});
-  selected_kernel_builder.SetFusionType(kernel::kPatternOpaque);
+  selected_kernel_builder.SetFusionType(kPatternOpaque);
   selected_kernel_builder.SetProcessor(kernel::Processor::AICORE);
   selected_kernel_builder.SetKernelType(KernelType::TBE_KERNEL);
   selected_kernel_builder.SetOutputsFormat({kOpFormat_DEFAULT});
@@ -775,7 +785,7 @@ CNodePtr KernelAdjust::CreateNPUClearStatusV2(const std::shared_ptr<session::Ker
   kernel::KernelBuildInfo::KernelBuildInfoBuilder selected_kernel_builder;
   selected_kernel_builder.SetInputsFormat({kOpFormat_DEFAULT});
   selected_kernel_builder.SetInputsDeviceType({kNumberTypeInt32});
-  selected_kernel_builder.SetFusionType(kernel::kPatternOpaque);
+  selected_kernel_builder.SetFusionType(kPatternOpaque);
   selected_kernel_builder.SetProcessor(kernel::Processor::AICORE);
   selected_kernel_builder.SetKernelType(KernelType::TBE_KERNEL);
   selected_kernel_builder.SetOutputsFormat({kOpFormat_DEFAULT});

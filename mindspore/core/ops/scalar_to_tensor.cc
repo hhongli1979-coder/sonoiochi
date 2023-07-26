@@ -16,18 +16,18 @@
 
 #include "ops/scalar_to_tensor.h"
 
-#include <vector>
+#include <memory>
 #include <set>
 #include <string>
-#include <memory>
-
-#include "abstract/ops/op_infer.h"
-#include "utils/check_convert_utils.h"
+#include <vector>
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
+#include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "abstract/param_validator.h"
 #include "base/base.h"
+#include "ops/arithmetic_ops.h"
+#include "ops/math_ops.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
 #include "ir/dtype/type.h"
@@ -37,11 +37,11 @@
 #include "ir/value.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/type_id.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -106,12 +106,16 @@ class ScalarToTensorInfer : public abstract::OpInferBase {
       MS_EXCEPTION(TypeError) << "For '" << prim_name << "the second input must be a `Type`, but got "
                               << attr->type_name();
     }
-    auto output_dtype = attr->cast<TypePtr>();
+    TypePtr dst_type{nullptr};
+    if (attr->isa<TensorType>()) {
+      dst_type = attr->cast_ptr<TensorType>()->element();
+    } else {
+      dst_type = attr->cast<TypePtr>();
+    }
 
     const std::set<TypePtr> valid_types = {kBool,   kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,
                                            kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
-    return std::make_shared<TensorType>(
-      CheckAndConvertUtils::CheckSubClass("dtype", output_dtype, valid_types, prim_name));
+    return std::make_shared<TensorType>(CheckAndConvertUtils::CheckSubClass("dtype", dst_type, valid_types, prim_name));
   }
 
   ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {

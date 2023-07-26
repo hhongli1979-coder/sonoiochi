@@ -25,6 +25,8 @@ from mindspore.ops.operations import _sequence_ops as _seq
 # using ".register" decorator
 less_equal = base.MultitypeFuncGraph("less_equal", True)
 
+less_equal.set_need_raise()
+
 
 @less_equal.register("Number", "Number")
 def _less_equal_scala(x, y):

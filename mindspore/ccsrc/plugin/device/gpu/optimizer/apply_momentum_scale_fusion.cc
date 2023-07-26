@@ -15,12 +15,11 @@
  */
 #include "plugin/device/gpu/optimizer/apply_momentum_scale_fusion.h"
 
-#include <memory>
 #include <vector>
 #include <string>
 
-#include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
+#include "mindspore/core/ops/nn_optimizer_ops.h"
+#include "mindspore/core/ops/math_ops.h"
 #include "ir/primitive.h"
 #include "include/common/utils/utils.h"
 #include "include/backend/optimizer/helper.h"
@@ -82,7 +81,7 @@ const AnfNodePtr ApplyMomentumScaleFusion::Process(const FuncGraphPtr &graph, co
   MS_EXCEPTION_IF_NULL(momentum);
   MS_EXCEPTION_IF_NULL(monad_state);
 
-  auto prim = std::make_shared<Primitive>(kFusedScaleApplyMomentum);
+  auto prim = std::make_shared<Primitive>(kFusedScaleApplyMomentumOpName);
   MS_EXCEPTION_IF_NULL(prim);
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim), scale,    variable, accumulation,
                                     learning_rate,      gradient, momentum, monad_state};

@@ -17,6 +17,8 @@
 #include <memory>
 #include <vector>
 #include <string>
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 
@@ -31,6 +33,8 @@ constexpr auto var = "var";
 constexpr auto maketuple = "maketuple";
 constexpr auto depend = "depend";
 constexpr auto dep_input = "depend_first_input";
+constexpr auto kXs = "Xs";
+constexpr auto kV = "V";
 }  // namespace
 bool MakeTupleDependRemover::CheckMatchedDAG(const PatternMap &, const FuncGraphPtr &graph,
                                              const AnfNodePtr &node) const {
@@ -50,14 +54,16 @@ AnfNodePtr SelectInput(const PatternMap &m, const AnfNodePtr &default_node) {
 }
 
 void MakeTupleDependRemover::DefineSrcPattern(SrcPattern *src_pattern) {
-  (*src_pattern)
-    .AddVar(var)
+  (void)(*src_pattern)
+    .AddVar(kV)
+    .AddSeqVar(kXs)
+    .AddCNode(var, {kV, kXs})
     .AddCNode(maketuple, {prim::kPrimMakeTuple})
     .AddCNode(depend, {prim::kPrimDepend, var, maketuple});
 }
 
 void MakeTupleDependRemover::DefineDstPattern(DstPattern *dst_pattern) {
-  (*dst_pattern).AddCNode(dep_input, {prim::kPrimDepend, var, maketuple}, SelectInput);
+  (void)(*dst_pattern).AddCNode(dep_input, {kV, kXs}, SelectInput);
 }
 }  // namespace opt
 }  // namespace mindspore

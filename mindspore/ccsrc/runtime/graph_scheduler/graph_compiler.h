@@ -30,6 +30,7 @@
 #include "backend/common/session/session_factory.h"
 #include "ir/tensor.h"
 #include "include/backend/visible.h"
+#include "kernel/framework_utils.h"
 
 namespace mindspore {
 using device::DeviceContext;
@@ -41,6 +42,24 @@ using session::KernelGraph;
 using session::KernelWithIndex;
 using tensor::TensorPtr;
 
+const char kModelNameRuntime[] = "Runtime";
+const char kEventDeviceInit[] = "DeviceInit";
+const char kEventCompileGraph[] = "CompileGraph";
+const char kEventRunGraph[] = "RunGraph";
+const char kStageDeviceInit[] = "DeviceInit";
+const char kStageCompileGraphs[] = "CompileGraphs";
+const char kStageGraphPartition[] = "GraphPartition";
+const char kStageConstructKernelGraph[] = "ConstructKernelGraph";
+const char kStageOptimizeGraph[] = "OptimizeGraph";
+const char kStageCreateKernel[] = "CreateKernel";
+const char kStageGraphTransform[] = "GraphTransform";
+const char kStageBuild[] = "Build";
+const char kStageLink[] = "Link";
+const char kStageOptimize[] = "Optimize";
+const char kStageRunGraph[] = "RunGraph";
+const char kStageGetInputs[] = "GetInputs";
+const char kStageRun[] = "Run";
+const char kStageConstructOutputs[] = "ConstructOutputs";
 namespace runtime {
 // Position of kernel with index, the value pair<branch_id, vector<pos>> means the branch id of the kernel and the pos
 // of the kernel. Generally, there is only one branch, and the branch id is 0 at this time. In control flow, there are
@@ -102,7 +121,7 @@ class GraphCompiler {
                        const DeviceContext *device_context, device::RunMode run_mode, bool run_in_pynative = false);
 
   GraphId CompileDynamicGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
-                              const DeviceContext *device_context, bool has_ms_function_call_graph);
+                              const DeviceContext *device_context);
 
   // Construct kernel graph from function graph and compile kernel graph in Graph mode,
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
@@ -177,10 +196,16 @@ class GraphCompiler {
 
   // Set Graph's dependencies for pre_graph and post_graph.
   void SetGraphDependency(const KernelGraphPtr &graph, const GraphSegmentPtr &segment) const;
+  KernelGraphPtr ConstructKernelGraphForGraphRunMode(const FuncGraphPtr &func_graph,
+                                                     const DeviceContext *device_context,
+                                                     std::vector<KernelGraphPtr> *const all_graphs,
+                                                     bool *const need_return_ahead);
 
   // The member variable 'session_' will be removed after removing session module.
   // Now all the GraphCompiler share the same 'session_'.
   session::SessionPtr session_;
+  bool use_cache_to_compile_graph_ = false;
+  bool export_compile_cache_ = false;
 };
 
 }  // namespace runtime

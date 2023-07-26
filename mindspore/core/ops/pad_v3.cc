@@ -14,20 +14,18 @@
  * limitations under the License.
  */
 
-#include <set>
-#include <utility>
 #include <map>
 #include <memory>
+#include <set>
+#include <utility>
 
-#include "ops/pad_v3.h"
-#include "utils/check_convert_utils.h"
-#include "include/common/utils/utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "abstract/utils.h"
 #include "base/base.h"
+#include "include/common/utils/utils.h"
 #include "ir/anf.h"
 #include "ir/dtype/container.h"
 #include "ir/dtype/number.h"
@@ -38,12 +36,15 @@
 #include "ir/value.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "ops/op_name.h"
+#include "ops/pad_v3.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -192,7 +193,6 @@ abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vec
       }
     }
   }
-  primitive->set_attr("padding_switched", MakeValue(paddings_val));
   std::vector<std::pair<int64_t, int64_t>> paddings_attr;
   for (int64_t i = 0; i < size; ++i) {
     if (nTwo * i >= paddings_size) {
@@ -218,10 +218,19 @@ TypePtr PadV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBaseP
   }
 
   std::map<std::string, TypePtr> args = {{"x", input_args[0]->BuildType()}};
-  return CheckAndConvertUtils::CheckTensorTypeSame(args,
-                                                   {kInt, kInt8, kInt16, kInt32, kInt64, kUInt, kUInt8, kUInt16, kFloat,
-                                                    kFloat16, kFloat32, kFloat64, kComplex64, kComplex128},
-                                                   prim->name());
+  auto mode = GetValue<string>(prim->GetAttr("mode"));
+  if (mode == kConstant) {
+    return CheckAndConvertUtils::CheckTensorTypeSame(
+      args,
+      {kInt, kInt8, kInt16, kInt32, kInt64, kUInt, kUInt8, kUInt16, kFloat, kFloat16, kFloat32, kFloat64, kComplex64,
+       kComplex128, kBool},
+      prim->name());
+  } else {
+    return CheckAndConvertUtils::CheckTensorTypeSame(args,
+                                                     {kInt, kInt8, kInt16, kInt32, kInt64, kUInt, kUInt8, kUInt16,
+                                                      kFloat, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128},
+                                                     prim->name());
+  }
 }
 }  // namespace
 
@@ -242,7 +251,6 @@ AbstractBasePtr PadV3Infer(const abstract::AnalysisEnginePtr &, const PrimitiveP
 
 bool PadV3::get_paddings_contiguous() const { return GetValue<bool>(GetAttr("paddings_contiguous")); }
 std::string PadV3::get_mode() const { return GetValue<string>(GetAttr("mode")); }
-std::vector<int64_t> PadV3::get_paddings() const { return GetValue<std::vector<int64_t>>(GetAttr("padding_switched")); }
 
 MIND_API_OPERATOR_NAME_IMPL(PadV3, kNamePadV3, BaseOperator);
 

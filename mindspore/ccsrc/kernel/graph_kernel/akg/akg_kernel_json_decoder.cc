@@ -16,8 +16,10 @@
 #include "kernel/graph_kernel/akg/akg_kernel_json_decoder.h"
 
 #include <memory>
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "kernel/graph_kernel/graph_kernel_json_generator.h"
-#include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 #include "backend/common/graph_kernel/adapter/fake_abstract_shape.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -29,13 +31,13 @@
 #include "ir/graph_utils.h"
 #include "ir/manager.h"
 #include "ir/meta_tensor.h"
-#include "pipeline/jit/parse/data_converter.h"
+#include "pipeline/jit/ps/parse/data_converter.h"
 #include "include/common/utils/python_adapter.h"
 #include "include/backend/kernel_info.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/utils.h"
-#include "mindspore/core/ops/core_ops.h"
+#include "kernel/graph_kernel/graph_kernel_json_flags.h"
 
 namespace mindspore {
 namespace kernel {
@@ -247,7 +249,7 @@ class CNodeDecoder {
     builder->SetOutputsDeviceType(output_types_);
     builder->SetProcessor(processor);
     builder->SetKernelType(KernelType::AKG_KERNEL);
-    builder->SetFusionType(kernel::kPatternOpaque);
+    builder->SetFusionType(kPatternOpaque);
     AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), cnode_.get());
   }
 

@@ -16,10 +16,11 @@
 
 #include <set>
 
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "ops/op_utils.h"
 #include "ops/reverse_v2.h"
 #include "utils/check_convert_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -32,7 +33,6 @@ abstract::ShapePtr ReverseV2InferShape(const PrimitivePtr &primitive, const std:
   auto input_axis = GetValue<std::vector<int64_t>>(axis_ptr);
   auto axis_dims = input_axis.size();
   auto x_dims = x_shape.size();
-  (void)primitive->AddAttr("axis", MakeValue(input_axis));
   const int64_t input_max_dim = 8;
 
   auto input_x_shape_ptr = input_args[kInputIndex0]->BuildShape();

@@ -14,19 +14,25 @@
  * limitations under the License.
  */
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
+
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <sstream>
-#include <utility>
 #include <unordered_map>
-#include <algorithm>
-#include "mindspore/core/ops/core_ops.h"
+#include <utility>
+
+#include "backend/common/graph_kernel/core/convert_op_input_attr.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "backend/common/graph_kernel/model/graph_builder.h"
+#include "backend/common/graph_kernel/model/node.h"
+#include "backend/common/graph_kernel/model/op_node.h"
+#include "mindspore/core/ops/conv_pool_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "runtime/hardware/device_context_manager.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
-#include "backend/common/graph_kernel/model/op_node.h"
-#include "backend/common/graph_kernel/model/graph_builder.h"
-#include "backend/common/graph_kernel/graph_kernel_flags.h"
-#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore::graphkernel {
 std::string GkUtils::ExtractGraphKernelName(const AnfNodePtrList &nodes, const std::string &prefix,
@@ -228,13 +234,22 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph, 
                            if (iter != node_map.end()) {
                              return iter->second;
                            } else {
-                             if (inp->NodeType() != inner::NType::Value) {
-                               MS_LOG(EXCEPTION) << "Node " << inp->debug_name() << " should be a Value node";
+                             auto node_type = inp->NodeType();
+                             if (node_type != inner::NType::Tensor && node_type != inner::NType::Scalar) {
+                               MS_LOG(EXCEPTION)
+                                 << "Node " << inp->debug_name() << " should be a Tensor or Scalar node";
                              }
-                             auto inp_value = inp->As<inner::ConstTensorNode>()->data();
+                             ValuePtr inp_value = nullptr;
+                             if (node_type == inner::NType::Tensor) {
+                               inp_value = inp->As<inner::ConstTensorNode>()->data();
+                             } else {
+                               inp_value = inp->As<inner::ConstScalarNode>()->data();
+                             }
                              auto value_node = NewValueNode(inp_value);
                              value_node->set_abstract(inp_value->ToAbstract());
-                             cb->SetBasicNodeKernelInfo(value_node, {{inp->shape, inp->type, inp->format}});
+                             if (node_type == inner::NType::Tensor) {
+                               cb->SetBasicNodeKernelInfo(value_node, {{inp->shape, inp->type, inp->format}});
+                             }
                              return value_node;
                            }
                          });
@@ -269,6 +284,27 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph, 
   return func_graph;
 }
 
+tensor::TensorPtr InputValue2Tensor(ValuePtr input_value) {
+  // input value of a cnode can be one of tensor, valuesequence and int,
+  // in order to emit litegraph node by gb.Value, convert the type of value to tensor anyway
+  tensor::TensorPtr input_tensor = nullptr;
+  if (input_value->isa<Int32Imm>() || input_value->isa<Int64Imm>()) {
+    auto input_num = AnfUtils::GetIntValue(input_value);
+    input_tensor = std::make_shared<tensor::Tensor>(input_num);
+  } else if (input_value->isa<ValueSequence>()) {
+    auto input_seq = input_value->cast<ValueSequencePtr>()->value();
+    std::vector<int64_t> input_vec;
+    (void)std::transform(input_seq.begin(), input_seq.end(), std::back_inserter(input_vec),
+                         [](auto v) { return AnfUtils::GetIntValue(v); });
+    input_tensor = std::make_shared<tensor::Tensor>(input_vec);
+  } else if (input_value->isa<tensor::Tensor>()) {
+    input_tensor = input_value->cast<tensor::TensorPtr>();
+  } else {
+    MS_LOG(EXCEPTION) << "Unsupported Type in InputValue2Tensor";
+  }
+  return input_tensor;
+}
+
 inner::LiteGraphPtr GkUtils::AnfGraph2LiteGraph(const FuncGraphPtr &func_graph,
                                                 HashMap<inner::NodePtr, AnfNodePtr> *op_node_map) {
   std::string name = "Default";
@@ -277,42 +313,65 @@ inner::LiteGraphPtr GkUtils::AnfGraph2LiteGraph(const FuncGraphPtr &func_graph,
   }
   inner::GraphBuilder gb(name);
   std::map<AnfNodePtr, inner::NodePtr> node_map;
-  auto todos = TopoSort(func_graph->output());
+  auto todos = TopoSort(func_graph->output(), SuccIncoming,
+                        [](const AnfNodePtr &node) { return node->isa<CNode>() ? FOLLOW : EXCLUDE; });
   const auto &params = func_graph->parameters();
   auto cb = Callback::Instance();
-  auto ExtractBuildInfo = [&cb](const AnfNodePtr &node) {
-    auto shape = cb->GetOutputShape(node, 0);
-    auto type = cb->GetOutputType(node, 0);
-    auto format = cb->GetOutputFormat(node, 0);
-    return inner::NodeBase({shape, type, format});
+  auto ExtractBuildInfo = [&cb](const AnfNodePtr &node) -> inner::NodeBaseList {
+    inner::NodeBaseList listinfo;
+    size_t output_num = AnfUtils::GetOutputTensorNum(node);
+    for (size_t i = 0; i < output_num; ++i) {
+      auto shape = cb->GetOutputShape(node, i);
+      auto type = cb->GetOutputType(node, i);
+      auto format = cb->GetOutputFormat(node, i);
+      listinfo.push_back(inner::NodeBase({shape, type, format}));
+    }
+    return listinfo;
   };
   // set inputs
   for (auto &p : params) {
-    node_map[p] = gb.Parameter(ExtractBuildInfo(p));
+    node_map[p] = gb.Parameter(ExtractBuildInfo(p)[0]);
   }
   // set ops
   for (auto node : todos) {
     auto cnode = node->cast<CNodePtr>();
-    if (cnode == nullptr) {
-      continue;
-    }
-    if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (node == func_graph->output() && IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
       break;
     }
     auto prim = GetCNodePrimitive(cnode);
     MS_EXCEPTION_IF_NULL(prim);
     inner::NodePtrList inputs;
-    (void)std::transform(cnode->inputs().begin() + 1, cnode->inputs().end(), std::back_inserter(inputs),
-                         [&node_map, &gb](const AnfNodePtr &no) {
-                           const auto iter = node_map.find(no);
-                           if (iter != node_map.end()) {
-                             return iter->second;
-                           } else {
-                             auto tensor = GetValueNode<tensor::TensorPtr>(no);
-                             MS_EXCEPTION_IF_NULL(tensor);
-                             return gb.Value(tensor);
-                           }
-                         });
+    for (size_t i = 1; i < cnode->size(); ++i) {
+      auto input_i = cnode->input(i);
+      const auto iter = node_map.find(input_i);
+      if (iter != node_map.end()) {
+        // input is parameter or cnode
+        if (input_i->isa<Parameter>()) {
+          auto tensor = input_i->abstract()->BuildValue()->cast<tensor::TensorPtr>();
+          if (tensor != nullptr && tensor->data().const_data() != nullptr &&
+              ConvertOpUtils::NeedConvert(AnfUtils::GetCNodeName(cnode), i - 1)) {
+            inputs.push_back(gb.Value(tensor));
+            continue;
+          }
+        }
+        inputs.push_back(iter->second);
+        continue;
+      }
+      // input is valuenode
+      auto input_value_node = input_i->cast<ValueNodePtr>();
+      auto input_value = input_value_node->value();
+      constexpr size_t idx = 2;
+      inner::NodePtr input_node;
+      if (IsPrimitiveCNode(cnode, prim::kPrimTupleGetItem) && i == idx) {
+        input_node = std::make_shared<inner::ConstScalarNode>(input_value);
+      } else {
+        auto tensor = InputValue2Tensor(input_value);
+        MS_EXCEPTION_IF_NULL(tensor);
+        input_node = gb.Value(tensor);
+      }
+      inputs.push_back(input_node);
+    }
     auto op = gb.Op(AnfUtils::GetCNodeName(node), ExtractBuildInfo(node), inputs, prim->attrs());
     node_map[node] = op;
     if (op_node_map != nullptr) {
@@ -321,15 +380,15 @@ inner::LiteGraphPtr GkUtils::AnfGraph2LiteGraph(const FuncGraphPtr &func_graph,
   }
   // set outputs
   auto output_node = func_graph->output();
-  if (IsPrimitiveCNode(output_node, prim::kPrimMakeTuple)) {
-    inner::NodePtrList outputs;
-    auto mt = output_node->cast<CNodePtr>();
-    (void)std::transform(mt->inputs().begin() + 1, mt->inputs().end(), std::back_inserter(outputs),
-                         [&node_map](const AnfNodePtr &no) { return node_map[no]; });
-    gb.SetOutputs(std::move(outputs));
-  } else {
+  if (!IsPrimitiveCNode(output_node, prim::kPrimMakeTuple)) {
     gb.SetOutputs({node_map[output_node]});
+    return gb.Get();
   }
+  inner::NodePtrList outputs;
+  auto mt = output_node->cast<CNodePtr>();
+  (void)std::transform(mt->inputs().begin() + 1, mt->inputs().end(), std::back_inserter(outputs),
+                       [&node_map](const AnfNodePtr &no) { return node_map[no]; });
+  gb.SetOutputs(std::move(outputs));
   return gb.Get();
 }
 

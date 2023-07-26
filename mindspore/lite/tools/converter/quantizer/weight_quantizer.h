@@ -111,6 +111,8 @@ class WeightQuantizer : public Quantizer {
                   bool compression = true);
 
   std::set<tensor::TensorPtr> GetWeightQuantizedTensors() { return this->weight_quantized_tensors_; }
+  int InsertAscendDequantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const ParameterPtr &parameter,
+                              int idx, const tensor::TensorPtr &tensor_info);
 
  private:
   int WeightQuantPerCNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
@@ -125,12 +127,10 @@ class WeightQuantizer : public Quantizer {
   int MarkGraphWeightQuantType(const FuncGraphPtr &func_graph);
   int MarkCNodeWeightQuantType(const CNodePtr &cnode);
   int DoCompression(const CNodePtr &cnode, const ParameterPtr &parameter, const tensor::TensorPtr tensor);
-  int DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &parameter, int idx, tensor::TensorPtr tensor_info,
+  int DoMixBitQuant(const CNodePtr &cnode, const ParameterPtr &parameter, int idx, const tensor::TensorPtr &tensor_info,
                     int preferred_dim, WeightQuantType weight_quant_type, bool symmetric = true);
   int InsertDequantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const ParameterPtr &parameter, int idx,
                         const tensor::TensorPtr &tensor_info);
-  int InsertAscendDequantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const ParameterPtr &parameter,
-                              int idx, const tensor::TensorPtr &tensor_info);
 
  private:
   bool is_auto_tune_{false};

@@ -15,22 +15,20 @@
  */
 #include "ops/sparse_tensor_dense_mat_mul.h"
 
-#include <memory>
-#include <set>
-#include <string>
-#include <vector>
-#include <utility>
-#include <map>
 #include <algorithm>
 #include <functional>
+#include <map>
+#include <memory>
 #include <numeric>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
 
-#include "abstract/ops/primitive_infer_map.h"
-#include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype.h"
@@ -44,13 +42,16 @@
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
-#include "ops/core_ops.h"
+#include "mindapi/src/helper.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/sparse_ops.h"
 #include "ops/op_name.h"
+#include "ops/op_utils.h"
 #include "ops/primitive_c.h"
+#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
-#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -63,14 +64,6 @@ void CheckShapeRank(const size_t cur_rank, const size_t expected_rank, const std
     MS_EXCEPTION(ValueError) << "For '" << op_name << "', '" << arg_name << "' must be a " << expected_rank
                              << "-dimensional tensor, but got a " << cur_rank << "-dimensional tensor.";
   }
-}
-
-void AddAicpuAttr(const PrimitivePtr &primitive) {
-  // SparseTensorDenseMatmul has attr adjoint_a/b instead of adjoint_st/dt on aicpu.
-  // add_prim_attr in the python __init__ function doesn't take effect in the expander bprop,
-  // so add them here.
-  (void)primitive->AddAttr("adjoint_a", primitive->GetAttr("adjoint_st"));
-  (void)primitive->AddAttr("adjoint_b", primitive->GetAttr("adjoint_dt"));
 }
 }  // namespace
 
@@ -290,8 +283,6 @@ AbstractBasePtr SparseTensorDenseMatmulInfer(const abstract::AnalysisEnginePtr &
   auto type = SparseTensorDenseMatmulInferType(primitive, input_args);
   // infer shape
   auto shape = SparseTensorDenseMatmulInferShape(primitive, input_args);
-
-  AddAicpuAttr(primitive);
 
   return std::make_shared<abstract::AbstractTensor>(type, shape);
 }

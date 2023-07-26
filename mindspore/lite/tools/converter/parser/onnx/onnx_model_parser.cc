@@ -15,37 +15,39 @@
  */
 #include "tools/converter/parser/onnx/onnx_model_parser.h"
 #include <algorithm>
-#include <memory>
-#include <set>
-#include <vector>
-#include <unordered_map>
-#include <queue>
 #include <map>
+#include <memory>
+#include <queue>
+#include <set>
+#include <unordered_map>
 #include <utility>
+#include <vector>
 #include "include/registry/node_parser_registry.h"
-#include "tools/optimizer/common/gllo_utils.h"
+#include "ir/func_graph.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "nnacl/op_base.h"
+#include "ops/concat.h"
+#include "ops/make_tuple.h"
+#include "ops/return.h"
+#include "ops/tensor_list_stack.h"
+#include "ops/tuple_get_item.h"
+#include "src/common/log_util.h"
 #include "tools/common/graph_util.h"
 #include "tools/common/protobuf_utils.h"
 #include "tools/common/tensor_util.h"
-#include "ops/tensor_list_stack.h"
-#include "ops/concat.h"
-#include "ir/func_graph.h"
-#include "tools/converter/quantizer/quant_param_holder.h"
 #include "tools/converter/converter_context.h"
-#include "tools/converter/parser/onnx/onnx_inputs_adjust.h"
-#include "tools/converter/parser/onnx/onnx_pad_adjust.h"
-#include "tools/converter/parser/onnx/onnx_nonzero_adjust.h"
-#include "tools/converter/parser/onnx/onnx_einsum_adjust.h"
-#include "tools/converter/parser/onnx/onnx_quantize_linear_adjust.h"
-#include "tools/converter/parser/onnx/onnx_megatron_op_adjust.h"
-#include "tools/converter/parser/parser_utils.h"
 #include "tools/converter/parser/lite_model_parser_creator.h"
+#include "tools/converter/parser/onnx/onnx_einsum_adjust.h"
+#include "tools/converter/parser/onnx/onnx_inputs_adjust.h"
+#include "tools/converter/parser/onnx/onnx_megatron_op_adjust.h"
+#include "tools/converter/parser/onnx/onnx_nonzero_adjust.h"
+#include "tools/converter/parser/onnx/onnx_pad_adjust.h"
+#include "tools/converter/parser/onnx/onnx_quantize_linear_adjust.h"
+#include "tools/converter/parser/onnx/onnx_deform_conv2d_adjust.h"
+#include "tools/converter/parser/parser_utils.h"
 #include "tools/converter/parser/unify_format.h"
-#include "nnacl/op_base.h"
-#include "src/common/log_util.h"
-#include "ops/make_tuple.h"
-#include "ops/return.h"
-#include "ops/tuple_get_item.h"
+#include "tools/converter/quantizer/quant_param_holder.h"
+#include "tools/optimizer/common/gllo_utils.h"
 
 using mindspore::converter::kFmkTypeOnnx;
 namespace mindspore {
@@ -55,32 +57,6 @@ constexpr int kTensorListDatasize = 3;
 constexpr int kTypeIndex = 0;
 constexpr int kElementShapeIndex = 1;
 constexpr int kTensorsNumIndex = 2;
-
-int InsertConcatForMMCVModulatedDeformConv2d(const FuncGraphPtr &func_graph) {
-  MS_ASSERT(func_graph != nullptr);
-  auto cnodes = func_graph->GetOrderedCnodes();
-  constexpr size_t has_bias_count = 6;
-  constexpr int c_axis = 1;
-  for (auto &cnode : cnodes) {
-    if (!opt::CheckPrimitiveType(cnode, prim::kPrimDeformableConv2d)) {
-      continue;
-    }
-    auto concat_prim = std::make_shared<ops::Concat>();
-    concat_prim->set_axis(c_axis);
-    auto concat_prim_c = concat_prim->GetPrim();
-    MS_CHECK_TRUE_RET(concat_prim_c != nullptr, RET_ERROR);
-
-    auto concat_op = func_graph->NewCNode(concat_prim_c, {cnode->input(2), cnode->input(3)});
-    // features, filter, offsets, bias(optional)
-    std::vector<AnfNodePtr> new_input = {cnode->input(0), cnode->input(1), cnode->input(4), concat_op};
-    if (cnode->inputs().size() == has_bias_count) {
-      new_input.push_back(cnode->input(has_bias_count - 1));
-    }
-    cnode->set_inputs(new_input);
-  }
-  opt::UpdateManager(func_graph);
-  return RET_OK;
-}
 
 int Onnx2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs, const converter::ConverterParameters &flag) {
   for (const auto &func_graph : all_func_graphs) {
@@ -115,8 +91,8 @@ int Onnx2AnfAdjust(const std::set<FuncGraphPtr> &all_func_graphs, const converte
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
       return RET_ERROR;
     }
-    if (InsertConcatForMMCVModulatedDeformConv2d(func_graph) != RET_OK) {
-      MS_LOG(ERROR) << "Insert concat for MMCVModulatedDeformConv2d failed.";
+    if (!OnnxDeformConv2dAdjust::Adjust(func_graph)) {
+      MS_LOG(ERROR) << "onnx MMCVModulatedDeformConv2d adjust failed.";
       ReturnCode::GetSingleReturnCode()->UpdateReturnCode(RET_ERROR);
       return RET_ERROR;
     }
@@ -321,7 +297,7 @@ STATUS BuildOpOutputs(const onnx::NodeProto &onnx_node, const FuncGraphPtr &anf_
       MS_CHECK_TRUE_MSG(tuple_get_item_prim_c != nullptr, RET_NULL_PTR, "create tuple_get_item_prim_c return nullptr");
       auto tuple_get_item_prim = NewValueNode(tuple_get_item_prim_c);
       MS_CHECK_TRUE_MSG(tuple_get_item_prim != nullptr, RET_NULL_PTR, "create ValueNode return nullptr");
-      auto get_item_value = NewValueNode(MakeValue<int>(op_idx));
+      auto get_item_value = NewValueNode(MakeValue<int64_t>(op_idx));
       MS_CHECK_TRUE_MSG(get_item_value != nullptr, RET_NULL_PTR, "create ValueNode return nullptr");
       std::vector<AnfNodePtr> inputs{tuple_get_item_prim, cnode, get_item_value};
       CNodePtr get_item_cnode = anf_graph->NewCNode(inputs);
@@ -352,7 +328,7 @@ STATUS ConvertConstTensors(const onnx::GraphProto &onnx_graph, const FuncGraphPt
   MS_ASSERT(func_graph_ptr != nullptr && anf_nodes_map != nullptr);
   std::map<std::string, std::pair<size_t, uint8_t *>> external_datas;
   auto free_external_data = [&external_datas]() {
-    for (auto &item : external_datas) {
+    for (auto &&item : external_datas) {
       if (item.second.second) {
         delete[] item.second.second;
       }
@@ -1346,7 +1322,7 @@ STATUS OnnxModelParser::AddTensorListStackNode(const AnfNodePtr &root_while_node
     tensorlist_stack_cnode->set_abstract(stack_elem_node->abstract());
 
     // update getitem value output index
-    auto new_get_item_value = NewValueNode(MakeValue<int>(body_output_size - act_outputs_num + j));
+    auto new_get_item_value = NewValueNode(MakeValue<int64_t>(body_output_size - act_outputs_num + j));
     MS_CHECK_TRUE_MSG(new_get_item_value != nullptr, RET_NULL_PTR, "create new_get_item_value return nullptr");
     MS_ASSERT(while_output_node->cast<CNodePtr>() != nullptr);
     while_output_node->cast<CNodePtr>()->set_input(2, new_get_item_value);

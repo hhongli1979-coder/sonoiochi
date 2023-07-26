@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,9 +19,25 @@
 #include <cmath>
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#ifdef __linux__
+#include <unistd.h>
+#include "utils/profile.h"
+#include "include/backend/debug/common/csv_writer.h"
+#endif
 
 namespace mindspore {
 namespace profiler {
+#ifdef __linux__
+constexpr auto HostDataHeader =
+  "tid,pid,parent_pid,module_name,event,stage,level,start_end,custom_info,memory_usage(kB),time_stamp(us)\n";
+const auto kVmRSS = "VmRSS";
+std::mutex file_line_mutex;
+static bool log_once = false;
+static bool first_open_file = true;
+const int profile_all = 0;
+const int profile_memory = 1;
+const int profile_time = 2;
+#endif
 std::map<std::string, std::shared_ptr<Profiler>> &Profiler::GetInstanceMap() {
   static std::map<std::string, std::shared_ptr<Profiler>> instance_map = {};
   return instance_map;
@@ -219,5 +235,148 @@ std::string ProfilerManager::GetProfilingOptions() const {
 
   return "";
 }
+
+std::string ProfilerManager::ProfileDataPath() const {
+  if (auto gpu_instance = Profiler::GetInstance(kGPUDevice); gpu_instance != nullptr) {
+    return gpu_instance->ProfileDataPath();
+  }
+
+  if (auto ascend_instance = Profiler::GetInstance(kAscendDevice); ascend_instance != nullptr) {
+    return ascend_instance->ProfileDataPath();
+  }
+
+  return "";
+}
+
+void ProfilerManager::SetProfileFramework(const std::string &profile_framework) {
+  profile_framework_ = profile_framework;
+}
+
+bool ProfilerManager::NeedCollectHostTime() const {
+  return profile_framework_ == "all" || profile_framework_ == "time";
+}
+
+bool ProfilerManager::NeedCollectHostMemory() const {
+  return profile_framework_ == "memory" || profile_framework_ == "all";
+}
+
+bool ProfilerManager::EnableCollectHost() const { return profile_framework_ != "NULL"; }
+
+void CollectHostInfo(const std::string &module_name, const std::string &event, const std::string &stage, int level,
+                     int profile_framework, int start_end, const std::map<std::string, std::string> &custom_info) {
+#ifndef ENABLE_SECURITY
+#ifndef __linux__
+  return;
+#else
+  auto profiler_manager = profiler::ProfilerManager::GetInstance();
+  MS_EXCEPTION_IF_NULL(profiler_manager);
+  if (!log_once && !profiler_manager->GetProfilingEnableFlag()) {
+    MS_LOG(DEBUG) << "Profiler is not enabled, no need to record Host info.";
+    log_once = true;
+    return;
+  } else if (!profiler_manager->GetProfilingEnableFlag()) {
+    return;
+  }
+  if (!log_once && !profiler_manager->EnableCollectHost()) {
+    MS_LOG(DEBUG) << "Profiler profile_framework is not enabled, no need to record Host info.";
+    log_once = true;
+    return;
+  } else if (!profiler_manager->EnableCollectHost()) {
+    return;
+  }
+  auto output_path = profiler_manager->ProfileDataPath();
+  if (output_path.empty()) {
+    MS_LOG(ERROR) << "The output path is empty, skip collect host info.";
+    return;
+  }
+  HostProfileData host_profile_data;
+  host_profile_data.module_name = module_name;
+  host_profile_data.event = event;
+  host_profile_data.stage = stage;
+  host_profile_data.level = level;
+  host_profile_data.start_end = start_end;
+  host_profile_data.custom_info = custom_info;
+  auto tid = std::this_thread::get_id();
+  host_profile_data.tid = tid;
+
+  host_profile_data.pid = getpid();
+  host_profile_data.parent_pid = getppid();
+
+  // Collect Host info.
+  if (profiler_manager->NeedCollectHostTime()) {
+    auto now = std::chrono::steady_clock::now();
+    int64_t ns = std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch()).count();
+    uint64_t time_stamp = static_cast<uint64_t>(ns);
+    host_profile_data.time_stamp = time_stamp;
+  }
+  if ((profile_framework == profile_all || profile_framework == profile_memory) &&
+      profiler_manager->NeedCollectHostMemory()) {
+    ProcessStatus process_status = ProcessStatus::GetInstance();
+    int64_t memory_usage = process_status.GetMemoryCost(kVmRSS);
+    host_profile_data.memory_usage = memory_usage;
+  }
+  std::lock_guard<std::mutex> lock(file_line_mutex);
+  WriteHostDataToFile(host_profile_data, output_path);
+  return;
+#endif
+#endif
+}
+#ifdef __linux__
+void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::string &output_path) {
+  if (host_profile_data.memory_usage == 0 && host_profile_data.time_stamp == 0) {
+    return;
+  }
+  std::string file_name = "host_info_0.csv";
+  std::string rank_id = common::GetEnv("RANK_ID");
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
+    rank_id = std::to_string(context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+  }
+  if (!rank_id.empty()) {
+    file_name = "host_info_" + rank_id + ".csv";
+  }
+  std::string csv_file = output_path + "/host_info/" + file_name;
+  // try to open file
+  CsvWriter &csv = CsvWriter::GetInstance();
+  int retry = 2;
+  while (retry > 0) {
+    if (first_open_file && csv.OpenFile(csv_file, HostDataHeader, true)) {
+      first_open_file = false;
+      break;
+    } else if (csv.OpenFile(csv_file, HostDataHeader)) {
+      break;
+    }
+    retry--;
+  }
+  if (retry == 0) {
+    MS_LOG(WARNING) << "Open csv file failed, skipping saving host info to file.";
+    return;
+  }
+  csv.WriteToCsv(host_profile_data.tid);
+  csv.WriteToCsv(host_profile_data.pid);
+  csv.WriteToCsv(host_profile_data.parent_pid);
+  csv.WriteToCsv(host_profile_data.module_name);
+  csv.WriteToCsv(host_profile_data.event);
+  csv.WriteToCsv(host_profile_data.stage);
+  csv.WriteToCsv(host_profile_data.level);
+  csv.WriteToCsv(host_profile_data.start_end);
+  if (!host_profile_data.custom_info.empty()) {
+    std::string custom_info_str = "{";
+    for (auto it = host_profile_data.custom_info.cbegin(); it != host_profile_data.custom_info.cend(); ++it) {
+      custom_info_str += "{" + it->first + ":" + it->second + "}";
+    }
+    custom_info_str += "}";
+    if (custom_info_str.find(",") != std::string::npos) {
+      custom_info_str = "\"" + custom_info_str + "\"";
+    }
+    csv.WriteToCsv(custom_info_str);
+  } else {
+    csv.WriteToCsv("");
+  }
+  csv.WriteToCsv(host_profile_data.memory_usage);
+  csv.WriteToCsv(host_profile_data.time_stamp, true);
+}
+#endif
 }  // namespace profiler
 }  // namespace mindspore

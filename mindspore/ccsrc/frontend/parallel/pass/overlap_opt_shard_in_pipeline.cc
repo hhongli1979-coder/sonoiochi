@@ -20,7 +20,9 @@
 #include <list>
 #include <algorithm>
 #include <string>
-#include "mindspore/core/ops/core_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/other_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "include/common/utils/parallel_context.h"
@@ -68,6 +70,10 @@ void OverlapOptShardInPipeline(const FuncGraphPtr &graph) {
     return;
   }
   MS_EXCEPTION_IF_NULL(graph);
+  if (!IsTraining(graph->manager())) {
+    MS_LOG(INFO) << "Skip overlap in Evaluation.";
+    return;
+  }
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   if (!parallel::IsAutoParallelCareGraph(graph) ||
@@ -123,7 +129,7 @@ void OverlapOptShardInPipeline(const FuncGraphPtr &graph) {
   auto depend_node = graph->NewCNode(depend_inputs);
   depend_node->set_abstract(first_receive_cnode->abstract()->Clone());
   depend_node->AddAttr("RecAllGatherDepend", MakeValue(True));
-  manager->Replace(first_receive_cnode, depend_node);
+  (void)manager->Replace(first_receive_cnode, depend_node);
 }
 }  // namespace parallel
 }  // namespace mindspore

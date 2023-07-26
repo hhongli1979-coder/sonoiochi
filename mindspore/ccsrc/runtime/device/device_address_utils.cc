@@ -20,6 +20,7 @@
 #include <map>
 #include <vector>
 #include <memory>
+#include "mindspore/core/ops/sequence_ops.h"
 #include "ir/tensor.h"
 #include "include/backend/device_address.h"
 #include "include/backend/kernel_info.h"
@@ -262,6 +263,10 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(graph);
 
+  if (graph->memory_managed_by_ge()) {
+    return;
+  }
+
   bool is_pynative_bprop_graph = graph->has_flag(kFlagIsPynativeBpropGraph);
   auto outputs = common::AnfAlgo::GetAllOutput(graph->output());
 
@@ -291,8 +296,14 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
       auto output_format = AnfAlgo::GetOutputFormat(kernel, i);
       auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
       auto address_size = AnfAlgo::GetOutputTensorMemSize(kernel, i);
+      UserDataPtr user_data = nullptr;
+      auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel->kernel_info());
+      MS_EXCEPTION_IF_NULL(kernel_info);
+      if (kernel_info->kernel_mod() != nullptr && kernel_info->kernel_mod()->need_user_data()) {
+        user_data = std::make_shared<UserData>();
+      }
       auto device_address = real_device_context->device_res_manager_->CreateDeviceAddress(
-        nullptr, address_size, output_format, output_type, trans::GetRuntimePaddingShape(kernel, i));
+        nullptr, address_size, output_format, output_type, trans::GetRuntimePaddingShape(kernel, i), user_data);
       if (is_from_persistent_mem) {
         device_address->set_from_persistent_mem(true);
       }
@@ -426,6 +437,11 @@ void DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(const DeviceContext 
                                                             const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(graph);
+
+  if (graph->memory_managed_by_ge()) {
+    return;
+  }
+
   const std::vector<CNodePtr> &kernels = graph->execution_order();
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
@@ -452,6 +468,11 @@ void DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(const DeviceContext 
 
 void DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
+
+  if (graph->memory_managed_by_ge()) {
+    return;
+  }
+
   // Collect the inplace groups.
   std::map<uint32_t, std::vector<CNodePtr>> inplace_groups;
   const std::vector<CNodePtr> &kernels = graph->execution_order();
@@ -555,6 +576,11 @@ void DeviceAddressUtils::UpdateDeviceAddress(const session::AnfWithOutIndex &cur
 
 void DeviceAddressUtils::UpdateDeviceAddressForRefNode(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
+
+  if (graph->memory_managed_by_ge()) {
+    return;
+  }
+
   AnfAlgo::UpdateGraphValidRefPair(graph);
   for (const auto &ref_pair : graph->GetRefMap()) {
     const auto &out_pair = ref_pair.first;

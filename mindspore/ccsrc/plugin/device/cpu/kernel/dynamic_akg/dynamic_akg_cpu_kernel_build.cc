@@ -17,7 +17,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.h"
 #include "plugin/device/cpu/kernel/dynamic_akg/dynamic_akg_cpu_kernel_build.h"
@@ -27,7 +27,7 @@ namespace mindspore {
 namespace kernel {
 void DynamicAkgCpuKernelBuilder::SetCpuKernelModByName(const string &kernel_name,
                                                        const GraphKernelJsonGenerator &json_generator,
-                                                       const AnfNodePtr &anf_node) {
+                                                       const AnfNodePtr &anf_node) const {
   auto kernel_mod_ptr = std::make_shared<DynamicAkgCpuKernelMod>(kernel_name);
   kernel_mod_ptr->SetInputSizeList(json_generator.input_size_list());
   kernel_mod_ptr->SetOutputSizeList(json_generator.output_size_list());

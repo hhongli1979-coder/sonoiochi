@@ -19,14 +19,14 @@
 
 #include <cuda_runtime_api.h>
 #include <cusparse.h>
-#include <vector>
 #include <map>
 #include <utility>
+#include <vector>
 #include "include/common/utils/anfalgo.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/dense_to_csr_sparse_matrix_gpu_kernel.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/gathernd.cuh"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/gathernd.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/dense_to_csr_sparse_matrix_gpu_kernel.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -92,6 +92,8 @@ class DenseToCSRSparseMatrixKernelMod : public NativeGpuKernelMod {
   template <typename T, typename S>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr);
+  template <typename S>
+  void ProcessBeforeLaunch(S *dev_nd_strides, S *dev_nd_indices, S *dense_shape_addr, void *stream_ptr);
   using LaunchFunc = std::function<bool(DenseToCSRSparseMatrixKernelMod *, const std::vector<AddressPtr> &,
                                         const std::vector<AddressPtr> &, const std::vector<AddressPtr> &, void *)>;
   static std::vector<std::pair<KernelAttr, LaunchFunc>> func_list_;

@@ -187,10 +187,6 @@ void ValueTupleToValue(const ValuePtr &value, std::vector<ValuePtr> *const value
   if (value->isa<ValueSequence>()) {
     auto value_tuple = value->cast<ValueSequencePtr>();
     MS_EXCEPTION_IF_NULL(value_tuple);
-    if (value_tuple->size() == 0) {
-      (void)values->emplace_back(std::make_shared<tensor::Tensor>());
-      return;
-    }
     for (size_t i = 0; i < value_tuple->size(); ++i) {
       ValuePtr element = value_tuple->value()[i];
       MS_EXCEPTION_IF_NULL(element);
@@ -475,6 +471,8 @@ void DataPrepareActor::SetInitTensorsIfNeeded(const std::vector<std::vector<Tens
 void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                    OpContext<DeviceTensor> *const context, GraphExecutionStrategy real_strategy) {
   MS_EXCEPTION_IF_NULL(context);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
+                                     GetAID().Name());
 
 #if defined(__linux__) && defined(WITH_BACKEND)
   // Update rpc actors' status.
@@ -610,6 +608,7 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
   }
 
   PrepareDeviceTensorStoreForControlNode(parser, input_tensors.back(), context);
+  value_node_prepared_ = true;
 }
 
 void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vector<TensorPtr>> &input_tensors,
@@ -686,14 +685,23 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
       return;
     }
     if (tensor->is_forward_output()) {
+      auto device_tensor = tensor->device_address();
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      CopyDataFromDeviceTensorStore(front_node, node, std::dynamic_pointer_cast<device::DeviceAddress>(device_tensor),
+                                    device_context, context);
       continue;
+    }
+
+    if (value_node_prepared_) {
+      return;
     }
 
     const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, i, false);
     MS_EXCEPTION_IF_NULL(device_tensor);
     // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
     if (device_tensor->IsPtrValid()) {
-      return;
+      CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
+      continue;
     }
     MS_LOG(INFO) << "Prepare device data for value node: " << node->fullname_with_scope() << ", output index: " << i;
     tensor->set_device_address(device_tensor);
@@ -721,7 +729,9 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
   size_t index = node_with_index.second;
   auto node_value = node->value();
   if (common::AnfAlgo::IsDynamicSequence(node)) {
-    node_value = AnfAlgo::SequenceToTensor(node_value);
+    auto tensor = AnfAlgo::SequenceToTensor(node_value);
+    parser->AddControlNodeTensor(tensor);
+    node_value = tensor;
     AnfAlgo::UpdateValueNodeShape(node);
   }
   MS_EXCEPTION_IF_NULL(node_value);
@@ -729,9 +739,8 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
   ValueTupleToValue(node_value, &values);
 
   if (node_with_index.second >= values.size()) {
-    std::string error_info =
-      "Invalid index:" + std::to_string(node_with_index.second) + " for value node:" + node->DebugString();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    MS_LOG(INFO) << "Invalid index:" << node_with_index.second << " for node:" << node->DebugString();
+    return;
   }
   const auto &value = values[index];
   MS_EXCEPTION_IF_NULL(value);
@@ -940,7 +949,8 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
 
   for (const auto &value_node_with_context : control_node_parser->front_value_nodes()) {
     MS_EXCEPTION_IF_NULL(value_node_with_context.first.first);
-    if (AnfAlgo::OutputAddrExist(value_node_with_context.first.first, 0)) {
+    if (value_node_with_context.first.first->kernel_info() != nullptr &&
+        AnfAlgo::OutputAddrExist(value_node_with_context.first.first, 0)) {
       PrepareDataForControlValueNode(value_node_with_context.first, value_node_with_context.second, context,
                                      control_node_parser);
     }

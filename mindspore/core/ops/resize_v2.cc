@@ -17,8 +17,10 @@
 #include "ops/resize_v2.h"
 #include <set>
 #include <vector>
-#include "ops/op_utils.h"
+#include "include/common/utils/utils.h"
 #include "mindapi/src/helper.h"
+#include "mindspore/core/ops/image_ops.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
@@ -137,12 +139,6 @@ AbstractBasePtr ResizeV2Infer(const abstract::AnalysisEnginePtr &, const Primiti
   std::string mode_str = GetValue<std::string>(mode_ptr);
   auto coordinate_transformation_mode = primitive->GetAttr(kCoordinateTransformationMode);
   std::string coordinate_transformation_mode_str = GetValue<std::string>(coordinate_transformation_mode);
-
-  // Because of the restriction of AICPU framework, use "half_pixel" will cause conflict.
-  // So, use equivalent value "pytorch_half_pixel" instead.
-  if (coordinate_transformation_mode_str == "half_pixel") {
-    (void)primitive->AddAttr(kCoordinateTransformationMode, MakeValue("pytorch_half_pixel"));
-  }
 
   if (mode_str == "nearest" && coordinate_transformation_mode_str == "align_corners") {
     MS_EXCEPTION(ValueError) << "For 'ResizeV2', coordinate_transformation_mode must be 'half_pixel' "

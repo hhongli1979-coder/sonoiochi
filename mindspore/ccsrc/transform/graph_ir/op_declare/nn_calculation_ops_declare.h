@@ -17,9 +17,10 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NN_CALCULATION_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NN_CALCULATION_OPS_DECLARE_H_
 
-#include "utils/hash_map.h"
+#include "inc/ops/nn_calculation_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
-#include "ops/nn_calculation_ops.h"
+#include "transform/graph_ir/custom_op_proto/wkv_ops.h"
+#include "utils/hash_map.h"
 
 DECLARE_OP_ADAPTER(BiasAddGrad)
 DECLARE_OP_USE_OUTPUT(BiasAddGrad)
@@ -81,4 +82,10 @@ DECLARE_OP_USE_OUTPUT(Conv3DTranspose)
 
 DECLARE_OP_ADAPTER(DeformableConv2D)
 DECLARE_OP_USE_OUTPUT(DeformableConv2D)
+
+DECLARE_OP_ADAPTER(Wkv)
+DECLARE_OP_USE_OUTPUT(Wkv)
+
+DECLARE_OP_ADAPTER(WkvGrad)
+DECLARE_OP_USE_OUTPUT(WkvGrad)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NN_CALCULATION_OPS_DECLARE_H_

@@ -19,20 +19,21 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
+#include <numeric>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
-#include <unordered_map>
-#include <numeric>
 
-#include "ir/tensor.h"
-#include "ir/value.h"
 #include "frontend/parallel/auto_parallel/edge_costmodel.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "include/common/utils/parallel_context.h"
-#include "utils/log_adapter.h"
 #include "include/common/debug/anf_dump_utils.h"
+#include "include/common/utils/parallel_context.h"
+#include "ir/tensor.h"
+#include "ir/value.h"
+#include "mindspore/core/ops/framework_ops.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace parallel {
@@ -482,7 +483,8 @@ void AddCommOpParamFlag(const CNodePtr &comm_node) {
 
 Operator CreateAllGatherOp(const std::string &group) {
   OperatorName operator_name = ALL_GATHER;
-  ValuePtr attr0_value = MakeValue(group);  // group
+  // group
+  ValuePtr attr0_value = MakeValue(group);
   Attr attr0 = std::make_pair(GROUP, attr0_value);
   OperatorAttrs operator_attrs;
   operator_attrs.push_back(attr0);
@@ -500,11 +502,14 @@ Operator CreateMiniStepAllGatherOp(const std::string &group) {
   bool mean_flag = ParallelContext::GetInstance()->gradients_mean();
 
   OperatorName operator_name = MINI_STEP_ALL_GATHER;
-  ValuePtr attr0_value = MakeValue(group);  // group
+  // group
+  ValuePtr attr0_value = MakeValue(group);
   Attr attr0 = std::make_pair(GROUP, attr0_value);
-  ValuePtr attr1_value = MakeValue(grad_accumulation_step);  // grad_accumulation_step
+  // grad_accumulation_step
+  ValuePtr attr1_value = MakeValue(grad_accumulation_step);
   Attr attr1 = std::make_pair(GRAD_ACCUMULATION_STEP, attr1_value);
-  ValuePtr attr2_value = MakeValue(mean_flag);  // mean_flag
+  // mean_flag
+  ValuePtr attr2_value = MakeValue(mean_flag);
   Attr attr2 = std::make_pair(MEAN_FLAG, attr2_value);
   OperatorAttrs operator_attrs;
   operator_attrs.push_back(attr0);
@@ -522,9 +527,11 @@ Operator CreateMiniStepAllGatherOp(const std::string &group) {
 Operator CreateMicroStepAllGatherOp(const std::string &group) {
   bool mean_flag = ParallelContext::GetInstance()->gradients_mean();
   OperatorName operator_name = MICRO_STEP_ALL_GATHER;
-  ValuePtr attr0_value = MakeValue(group);  // group
+  // group
+  ValuePtr attr0_value = MakeValue(group);
   Attr attr0 = std::make_pair(GROUP, attr0_value);
-  ValuePtr attr1_value = MakeValue(mean_flag);  // mean_flag
+  // mean_flag
+  ValuePtr attr1_value = MakeValue(mean_flag);
   Attr attr1 = std::make_pair(MEAN_FLAG, attr1_value);
   OperatorAttrs operator_attrs;
   operator_attrs.push_back(attr0);
@@ -1074,9 +1081,6 @@ std::shared_ptr<Strategies> OperatorInfo::GenerateBatchStrategiesWithCheck() {
       return batch_strategy;
     }
     for (size_t j = 0; j < input_shape.size(); ++j) {
-      if (input_shape[j] <= 0) {
-        return batch_strategy;
-      }
       if (stra[j] == 1) {
         continue;
       }
@@ -1161,7 +1165,7 @@ Status PrepareStrategyBase(int64_t stage_id, size_t dev_num, const Shapes &input
 }
 
 std::shared_ptr<Strategies> OperatorInfo::GenerateBatchStrategies() {
-  if (inputs_shape_.empty() && InferAttrs() != SUCCESS) {
+  if (InferAttrs() != SUCCESS) {
     MS_LOG(EXCEPTION) << name_ << ": Infer attrs failed";
   }
   ComputeBatchSplitFlagList();
@@ -2186,6 +2190,21 @@ ForwardOp CreateReduceMeanForwardOp(const std::vector<Group> &forward_group, con
   MS_LOG(INFO) << "The divisor of Div op is " << device_list.size() << ", the dtype is " << dtype_name;
 
   return {op0, op1};
+}
+
+std::vector<int64_t> GetTensorValue(const ValuePtr &ori_value) {
+  MS_EXCEPTION_IF_NULL(ori_value);
+  if (!ori_value->isa<tensor::Tensor>()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Value is not tensor";
+  }
+  auto tensor_ptr = ori_value->cast<tensor::TensorPtr>();
+  std::vector<int64_t> value;
+  auto element_size = tensor_ptr->data().size();
+  auto *data = static_cast<int64_t *>(tensor_ptr->data_c());
+  for (auto i = 0; i < element_size; i++) {
+    value.push_back(data[i]);
+  }
+  return value;
 }
 }  // namespace parallel
 }  // namespace mindspore

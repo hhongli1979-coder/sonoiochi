@@ -19,7 +19,8 @@
 #include <memory>
 #include <set>
 #include <vector>
-#include "kernel/common_utils.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "kernel/framework_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
 
 namespace mindspore::graphkernel {

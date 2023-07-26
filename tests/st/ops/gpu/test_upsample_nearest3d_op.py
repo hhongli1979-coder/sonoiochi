@@ -37,22 +37,25 @@ class UpsampleNearest3DNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu
 @pytest.mark.env_onecard
-def test_upsample_nearest_3d_dynamic_shape():
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_upsample_nearest_3d_dynamic_shape(mode):
     """
     Feature: Test UpsampleNearest3D op in gpu.
     Description: Test the ops in dynamic shape.
     Expectation: Expect correct shape result.
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
-    output_size = [3, 4, 5]
+    context.set_context(mode=mode, device_target='GPU')
     net = UpsampleNearest3DNet()
-    x_dyn = Tensor(shape=[None, 1, 2, 2, 4], dtype=ms.float32)
-    net.set_inputs(x_dyn, output_size, None)
+    output_size = None
+    scales = [2., 2., 2.]
     x = Tensor(
         np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
                   16]).reshape([1, 1, 2, 2, 4]), ms.float32)
-    output = net(x, output_size, None)
-    expect_shape = (1, 1, 3, 4, 5)
+    x_dyn = Tensor(shape=[None for _ in range(5)], dtype=ms.float32)
+    output = net(x, output_size, scales)
+    net.set_inputs(x_dyn, output_size, scales)
+    output = net(x, output_size, scales)
+    expect_shape = (1, 1, 4, 4, 8)
     assert expect_shape == output.asnumpy().shape
 
 
@@ -149,7 +152,7 @@ def test_upsample_nearest_3d_error():
     with pytest.raises(TypeError):
         input_tensor = Tensor(np.ones((2, 2, 2, 2, 2), dtype=np.float32))
         net = UpsampleNearest3DNet()
-        net(input_tensor, None, [1.0, 2.0, 3.0])
+        net(input_tensor, None, [1, 2, 3])
 
     with pytest.raises(ValueError):
         input_tensor = Tensor(np.ones((2, 2, 2, 2, 2), dtype=np.float32))

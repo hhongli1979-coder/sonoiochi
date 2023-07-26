@@ -18,7 +18,8 @@
 #include "nnacl/op_base.h"
 #include "nnacl/clip_parameter.h"
 #include "nnacl/fp32/activation_fp32.h"
-#include "nnacl/kernel/base_kernel.h"
+#include "nnacl/kernel/default_kernel_base.h"
+#include "nnacl/tensor_c_utils.h"
 
 int GetClipMinMaxValue(TensorC *tensor, float *data) {
   NNACL_CHECK_NULL_RETURN_ERR(tensor);
@@ -37,46 +38,45 @@ int GetClipMinMaxValue(TensorC *tensor, float *data) {
   return NNACL_OK;
 }
 
-int clip_resize(struct KernelBase *self) {
+int ClipResize(struct KernelBase *self) {
   ClipStruct *clip = (ClipStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(clip);
-  clip->base_.thread_nr_ = clip->base_.update_thread_(
+  clip->base_.thread_nr_ = clip->base_.UpdateThread(
     TC_PTYPE(PrimType_Clip), 1, 1, GetElementNum(clip->base_.out_[FIRST_INPUT]), clip->base_.thread_nr_);
+
+  clip->length_ = GetElementNum(clip->base_.in_[FIRST_INPUT]);
+  clip->stride_ = UP_DIV(clip->length_, clip->base_.thread_nr_);
+  NNACL_CHECK_INT_MUL_NOT_OVERFLOW(clip->stride_, clip->base_.thread_nr_, NNACL_ERR);
   return NNACL_OK;
 }
 
-int clip_do_compute(void *cdata, int task_id, float l, float r) {
+int ClipImpl(void *cdata, int task_id, float l, float r) {
   ClipStruct *clip = (ClipStruct *)cdata;
-  NNACL_CHECK_NULL_RETURN_ERR(clip);
+  void *in = clip->base_.in_[FIRST_INPUT]->data_;
+  void *out = clip->base_.out_[FIRST_INPUT]->data_;
 
-  int length = GetElementNum(clip->base_.in_[FIRST_INPUT]);
-  int stride = UP_DIV(length, clip->base_.thread_nr_);
-  NNACL_CHECK_INT_MUL_NOT_OVERFLOW(stride, task_id, NNACL_ERR);
-  int count = MSMIN(stride, length - stride * task_id);
+  int stride = clip->stride_ * task_id;
+  int count = NNACL_MIN(clip->stride_, clip->length_ - stride);
   if (count <= 0) {
     return NNACL_OK;
   }
 
-  int ret = NNACL_OK;
   switch (clip->base_.in_[FIRST_INPUT]->data_type_) {
     case kNumberTypeFloat:
     case kNumberTypeFloat32: {
-      ret = Fp32Clip((float *)clip->base_.in_[FIRST_INPUT]->data_ + stride * task_id, count,
-                     (float *)clip->base_.out_[FIRST_INPUT]->data_ + stride * task_id, clip->min_val_, clip->max_val_);
+      return Fp32Clip((float *)in + stride, count, (float *)out + stride, clip->min_val_, clip->max_val_);
     } break;
     case kNumberTypeInt:
     case kNumberTypeInt32: {
-      ret = Int32Clip((int *)clip->base_.in_[FIRST_INPUT]->data_ + stride * task_id, count,
-                      (int *)clip->base_.out_[FIRST_INPUT]->data_ + stride * task_id, (int)clip->min_val_,
-                      (int)clip->max_val_);
+      return Int32Clip((int *)in + stride, count, (int *)out + stride, (int)clip->min_val_, (int)clip->max_val_);
     } break;
     default:
       return NNACL_CLIP_DATA_TYPE_INVALID;
   }
-  return ret;
+  return NNACL_OK;
 }
 
-int clip_compute(struct KernelBase *self) {
+int ClipCompute(struct KernelBase *self) {
   ClipStruct *clip = (ClipStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(clip);
   ClipParameter *param = (ClipParameter *)clip->base_.param_;
@@ -102,16 +102,16 @@ int clip_compute(struct KernelBase *self) {
     return NNACL_CLIP_MINMAX_VALUE_INVALID;
   }
 
-  return self->env_->parallel_launch(self->env_->thread_pool_, clip_do_compute, clip, clip->base_.thread_nr_);
+  return self->env_->ParallelLaunch(self->env_->thread_pool_, ClipImpl, clip, clip->base_.thread_nr_);
 }
 
 KernelBase *CreateClip(OpParameter *param, int data_type) {
   ClipStruct *clip = (ClipStruct *)malloc(sizeof(ClipStruct));
   NNACL_MALLOC_CHECK_NULL_RETURN_NULL(clip);
-  clip->base_.prepare = base_kernel_prepare_one_input;
-  clip->base_.resize = clip_resize;
-  clip->base_.release = base_kernel_release;
-  clip->base_.compute = clip_compute;
+  clip->base_.Prepare = DefaultPrepare1In1Out;
+  clip->base_.Resize = ClipResize;
+  clip->base_.Release = DefaultRelease;
+  clip->base_.Compute = ClipCompute;
   return (KernelBase *)clip;
 }
 
