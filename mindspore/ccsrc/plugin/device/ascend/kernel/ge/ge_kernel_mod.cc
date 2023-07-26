@@ -123,10 +123,11 @@ bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vecto
     if (desc == nullptr) {
       MS_LOG(EXCEPTION) << "Failed to get Tensor Desc";
     }
-    auto ge_tensor = std::make_shared<GeTensor>(*desc, static_cast<uint8_t *>(inputs[i]->addr), inputs[i]->size);
+    auto ge_tensor = std::make_shared<GeTensor>(*desc);
     if (ge_tensor == nullptr) {
       MS_LOG(EXCEPTION) << "Failed to converter input " << i << " ME Tensor to GE Tensor";
     }
+    ge_tensor->SetData(static_cast<uint8_t *>(inputs[i]->addr), inputs[i]->size);
     ge_inputs.emplace_back(ge_tensor);
   }
   // 2. Run GE graph
