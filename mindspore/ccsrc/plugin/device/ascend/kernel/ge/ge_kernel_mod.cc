@@ -25,6 +25,9 @@
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hardware/ascend_graph_optimization.h"
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
+#include "transform/graph_ir/transform_util.h"
+#include "include/transform/graph_ir/utils.h"
+#include "include/common/utils/scoped_long_running.h"
 
 namespace mindspore {
 namespace kernel {
@@ -71,6 +74,7 @@ GeKernelMod::GeKernelMod(const AnfNodePtr &anf_node_ptr) : AscendKernelMod(anf_n
 void GeKernelMod::Init(const AnfNodePtr &anf_node_ptr) {
   auto sub_graph = GetCNodeFuncGraph(anf_node_ptr);
   MS_EXCEPTION_IF_NULL(sub_graph);
+  graph_name_ = sub_graph->ToString();
   // TODO: covert FuncGraph to KernelGraph?
   // KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(sub_graph);
   // MS_EXCEPTION_IF_NULL(kg);
@@ -85,22 +89,71 @@ int GeKernelMod::Resize(const std::vector<KernelTensorPtr> &inputs, const std::v
   }
   inputs_shape_.clear();
   outputs_shape_.clear();
+  inputs_type_.clear();
+  outputs_type_.clear();
   for (size_t i = 0; i < inputs.size(); i++) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
     auto shape = inputs[i]->GetShapeVector();
     inputs_shape_.push_back(shape);
+    inputs_type_.push_back(inputs[i]->GetDtype());
   }
   for (size_t i = 0; i < outputs.size(); i++) {
     MS_EXCEPTION_IF_NULL(outputs[i]);
     auto shape = outputs[i]->GetShapeVector();
     outputs_shape_.push_back(shape);
+    outputs_type_.push_back(outputs[i]->GetDtype());
   }
   return KRET_OK;
 }
 
-bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
                          const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  MS_LOG(INFO) << "launch ge kernel";
+  if (inputs.size() != inputs_shape_.size()) {
+    MS_LOG(EXCEPTION) << "inputs addr size: " << inputs.size()
+                      << " is not equal to inputs shape size: " << inputs_shape_.size();
+  }
+  if (outputs.size() != outputs_shape_.size()) {
+    MS_LOG(EXCEPTION) << "outputs. addr size: " << outputs.size()
+                      << " is not equal to outputs shape size: " << outputs_shape_.size();
+  }
+  // 1. Construct GE input tensors
+  std::vector<GeTensor> ge_inputs;
+  for (size_t i = 0; i < inputs.size(); i++) {
+    auto desc = transform::TransformUtil::GetGeTensorDesc(inputs_shape_[i], inputs_type_[i], kOpFormat_NCHW);
+    if (desc == nullptr) {
+      MS_LOG(ERROR) << "Failed to get Tensor Desc";
+      return nullptr;
+    }
+    std::shared_ptr<GeTensor> ge_tensor =
+      std::make_shared<GeTensor>(*desc, static_cast<uint8_t *>(inputs[i]->addr), inputs[i]->size);
+    if (ge_tensor == nullptr) {
+      MS_LOG(ERROR) << "Failed to converter input " << i << " ME Tensor to GE Tensor";
+      return false;
+    }
+    ge_inputs.emplace_back(*ge_tensor);
+  }
+  // 2. Run GE graph
+  transform::RunOptions run_options;
+  run_options.name = graph_name_;
+  auto graph_runner = transform::GetGraphRunner();
+  if (graph_runner == nullptr) {
+    MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
+  }
+  std::vector<transform::GeTensorPtr> ge_outputs;
+  {
+    // Release GIL before calling into (potentially long-running) C++ code
+    mindspore::ScopedLongRunning long_running;
+    MS_LOG(DEBUG) << "Run graph begin, inputs size is: " << inputs.size();
+    transform::Status ret = transform::RunGraphAsync(graph_runner, run_options, ge_inputs, &ge_outputs);
+    MS_LOG(DEBUG) << "Run graph finish, outputs size is: " << ge_outputs.size();
+    if (ret == transform::Status::NOT_FOUND) {
+      MS_LOG(WARNING) << "The Graph[" << graph_name_ << "] is not found, skip run it.";
+      return true;
+    } else if (ret != transform::Status::SUCCESS) {
+      MS_LOG(EXCEPTION) << "Exec Graph[" << graph_name_ << "] failed";
+    }
+  }
+  // 3. Copy GE output tensors
   return true;
 }
 

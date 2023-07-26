@@ -38,8 +38,11 @@ class GeKernelMod : public AscendKernelMod {
                                    const std::vector<AddressPtr> &, uint32_t) override;
 
  private:
+  std::string graph_name_;
   std::vector<ShapeVector> inputs_shape_;
   std::vector<ShapeVector> outputs_shape_;
+  std::vector<TypeId> inputs_type_;
+  std::vector<TypeId> outputs_type_;
 };
 
 using GeKernelModPtr = std::shared_ptr<GeKernelMod>;
