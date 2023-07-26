@@ -1108,15 +1108,18 @@ class GroupNorm(Cell):
 
     def _cal_output(self, x):
         """calculate groupnorm output"""
-        batch, channel, height, width = self.shape(x)
+        shape = self.shape(x)
+        batch = shape[0]
+        channel = shape[1]
         self._channel_check(channel, self.num_channels, self.cls_name)
         x = self.reshape(x, (batch, self.num_groups, -1))
-        mean = self.reduce_mean(x, 2)
-        var = self.reduce_sum(self.square(x - mean), 2) / (channel * height * width / self.num_groups)
+        mean = self.reduce_mean(x, -1)
+        var = self.reduce_sum(self.square(x - mean), -1) / (x.size / (self.num_groups * batch))
         std = self.sqrt(var + self.eps)
         x = (x - mean) / std
-        x = self.reshape(x, (batch, channel, height, width))
-        output = x * self.reshape(self.gamma, (-1, 1, 1)) + self.reshape(self.beta, (-1, 1, 1))
+        x = self.reshape(x, (batch, self.num_channels, -1))
+        x = x * self.reshape(self.gamma, (1, -1, 1)) + self.reshape(self.beta, (1, -1, 1))
+        output = x.reshape(shape)
         return output
 
     @staticmethod
