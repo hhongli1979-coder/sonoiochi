@@ -38,6 +38,8 @@ class GraphAdapter {
   static bool IsAutoParallel();
   static void UpdateDynamicValueNodeAbstract(const KernelGraphPtr &graph);
   static void SensTensorToDevice(const KernelGraphPtr &graph, const device::DeviceContext *device_context);
+  static size_t GetGraphMaxDepth(const KernelGraphPtr &graph);
+  static size_t GetNodeInOutDegree(const KernelGraphPtr &graph);
 };
 }  // namespace mindspore::pynative
 #endif  // MINDSPORE_MINDSPORE_CCSRC_RUNTIME_PYNATIVE_GRAPH_ADAPTER_H_

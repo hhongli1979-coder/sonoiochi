@@ -19,6 +19,7 @@
 #include <string>
 #include <memory>
 #include <vector>
+#include <set>
 #include "ir/tensor.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/anfalgo.h"
@@ -156,6 +157,31 @@ device::DeviceAddressPtr HandleAddressForHeterogeneous(const tensor::TensorPtr &
     return new_device_address;
   }
   return device_address;
+}
+
+void GetGraphMaxDepthInner(const AnfNodePtr &node, size_t current_depth, size_t *max_depth,
+                           std::map<CNodePtr, size_t> *node_depth, size_t *cur_max) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    *cur_max = current_depth;
+    *max_depth = std::max(current_depth, *max_depth);
+    return;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  auto iter = node_depth->find(cnode);
+  if (iter != node_depth->end()) {
+    *cur_max = std::max(current_depth + iter->second, *cur_max);
+    *max_depth = std::max(*cur_max, *max_depth);
+    return;
+  }
+
+  auto input_num = common::AnfAlgo::GetInputNum(cnode);
+  for (size_t i = 0; i < input_num; ++i) {
+    auto input_node = common::AnfAlgo::GetInputNode(cnode, i);
+    auto node_with_index = common::AnfAlgo::VisitKernel(input_node, 0);
+    GetGraphMaxDepthInner(node_with_index.first, current_depth + 1, max_depth, node_depth, cur_max);
+  }
+  node_depth->insert({cnode, *cur_max - current_depth});
 }
 }  // namespace
 
@@ -442,5 +468,33 @@ void GraphAdapter::SensTensorToDevice(const KernelGraphPtr &graph, const device:
       }
     }
   }
+}
+
+size_t GraphAdapter::GetGraphMaxDepth(const KernelGraphPtr &graph) {
+  auto outputs = common::AnfAlgo::GetAllOutput(graph->output());
+  size_t max_depth = 1;
+  size_t cur_max = 1;
+  std::map<CNodePtr, size_t> node_depth;
+  for (const auto &output : outputs) {
+    GetGraphMaxDepthInner(output, 1, &max_depth, &node_depth, &cur_max);
+  }
+  return max_depth;
+}
+
+size_t GraphAdapter::GetNodeInOutDegree(const KernelGraphPtr &graph) {
+  size_t total_in_degree = 0;
+  const auto &nodes = graph->execution_order();
+  for (const auto &node : nodes) {
+    size_t in_degree = 0;
+    size_t input_num = common::AnfAlgo::GetInputNum(node);
+    for (size_t i = 0; i < input_num; ++i) {
+      const auto &input_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
+      if (input_with_index.first->isa<CNode>()) {
+        in_degree++;
+      }
+    }
+    total_in_degree += in_degree;
+  }
+  return total_in_degree;
 }
 }  // namespace mindspore::pynative
