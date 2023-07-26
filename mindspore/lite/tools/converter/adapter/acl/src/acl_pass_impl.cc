@@ -911,7 +911,7 @@ STATUS AclPassImpl::BuildGraphWithControlFlow(const FuncGraphPtr &func_graph) {
       auto segment = std::make_shared<NodeSegment>(false, current_nodes);
       segments.emplace_back(segment);
 
-      // 3. create segment for futrue nodes
+      // 3. create segment for future nodes
       current_nodes.clear();
     }
   }
@@ -1006,7 +1006,6 @@ std::tuple<CNodePtr, AnfNodePtrList> AclPassImpl::CreateCustomFromSegment(const 
     return {nullptr, {}};
   }
   prim->set_type(kCustomPrimTypeACL);
-  prim->attrs()
 
   // set prim attr output shapes
   auto output_shapes = GetShapes(outputs);
