@@ -374,6 +374,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   }
   if (MsContext::GetInstance()->backend_policy() == "ge" && device_target == device::DeviceType::kAscend &&
       !common::IsEnableRefMode()) {
+    session_->SetInputNodeUsage(graph, manager);
     MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
     if (!device_context->graph_executor_->CompileGraph(graph, {})) {
       MS_LOG(EXCEPTION) << "Compile graph failed: " << graph->graph_id();

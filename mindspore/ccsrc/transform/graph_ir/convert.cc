@@ -1530,6 +1530,16 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs) {
     auto params = anf_graph_->parameters();
     int index = 0;
     for (auto &it : params) {
+      const auto &base_shape = std::static_pointer_cast<Parameter>(it)->Shape();
+      MS_EXCEPTION_IF_NULL(base_shape);
+      const auto &shape = base_shape->cast<abstract::ShapePtr>();
+      if (shape != nullptr) {
+        const auto &sv = shape->shape();
+        if (IsDynamic(sv)) {
+          dynamic_shape_inputs_ = true;
+        }
+        input_shapes_.push_back(sv);
+      }
       auto name = std::static_pointer_cast<Parameter>(it)->name();
       //  the parameters which has not been converted to var
       if (vars_.find(name) == vars_.end()) {
