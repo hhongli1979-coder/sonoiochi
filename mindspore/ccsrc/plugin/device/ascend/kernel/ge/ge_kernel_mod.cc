@@ -156,15 +156,16 @@ bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vecto
       MS_LOG(EXCEPTION) << "Failed to get Tensor Desc";
     }
     uint8_t *host_addr = nullptr;
-    rtMallocHost((void **)&host_addr, inputs[i]->size);
+    aclrtMallocHost((void **)&host_addr, inputs[i]->size);
     MS_LOG(WARNING) << inputs[i]->addr << " " << inputs[i]->size << " " << host_addr;
-    if (rtMemcpy(host_addr, inputs[i]->size, inputs[i]->addr, inputs[i]->size, RT_MEMCPY_DEVICE_TO_HOST) !=
-        RT_ERROR_NONE) {
+    if (aclrtMemcpy(host_addr, inputs[i]->size, inputs[i]->addr, inputs[i]->size, ACL_MEMCPY_DEVICE_TO_HOST) !=
+        ACL_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "input[" << i << "] rtMemcpy failed, ge graph name: " << graph_name_;
     }
     auto ge_tensor = std::make_shared<GeTensor>(*desc, host_addr, inputs[i]->size);
     MS_EXCEPTION_IF_NULL(ge_tensor);
     ge_inputs.emplace_back(ge_tensor);
+    aclrtFreeHost(host_addr);
   }
   // 2. Run GE graph
   transform::RunOptions run_options;
