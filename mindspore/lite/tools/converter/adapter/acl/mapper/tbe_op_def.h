@@ -43,6 +43,7 @@ ADD_CONVERTER_TBE_OP(GlobalAveragePool)
 ADD_CONVERTER_TBE_OP(BNInference)
 ADD_CONVERTER_TBE_OP(Deconvolution)
 ADD_CONVERTER_TBE_OP(Upsample)
+ADD_CONVERTER_TBE_OP(Conv2DTranspose)
 ADD_CONVERTER_TBE_OP(Conv2DTransposeD)
 ADD_CONVERTER_TBE_OP(DepthwiseConv2dNative)
 ADD_CONVERTER_TBE_OP(ArgMaxV2)
@@ -75,6 +76,7 @@ ADD_CONVERTER_TBE_OP(ReduceLogSum)
 ADD_CONVERTER_TBE_OP(SplitV)
 ADD_CONVERTER_TBE_OP(MVN)
 ADD_CONVERTER_TBE_OP(MVNV2)
+ADD_CONVERTER_TBE_OP(CommonGRU)
 }  // namespace acl
 }  // namespace lite
 }  // namespace mindspore
