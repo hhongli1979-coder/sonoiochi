@@ -290,35 +290,6 @@ std::string ToOrdinal(const size_t &i) {
   }
   return std::to_string(i) + suffix;
 }
-
-AnfNodePtr GetRealOutput(const AnfNodePtr &node) {
-  constexpr size_t real_node_index = 1;
-  if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
-    const auto cnode = dyn_cast<CNode>(node);
-    MS_EXCEPTION_IF_NULL(cnode);
-    return GetRealOutput(cnode->input(real_node_index));
-  }
-  return node;
-}
-
-std::pair<py::object, bool> GetPyExecuteOutput(const AnfNodePtr &output) {
-  static const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
-  if (allow_fallback_runtime) {
-    const auto &real_output = GetRealOutput(output);
-    MS_LOG(DEBUG) << "Real output: " << real_output << ", " << real_output->DebugString()
-                  << ", has \'PyExecuteOutputUserData\': "
-                  << real_output->has_user_data<kernel::PyExecuteOutputUserData>();
-    if (real_output->has_user_data<kernel::PyExecuteOutputUserData>()) {
-      py::gil_scoped_acquire gil_acquire;
-      const auto &output_data = real_output->user_data<kernel::PyExecuteOutputUserData>();
-      py::object res_obj = output_data->obj;
-      MS_LOG(DEBUG) << "Has \'PyExecuteOutputUserData\', just return it. res_obj: " << res_obj;
-      // Need support real none.
-      return {res_obj, true};
-    }
-  }
-  return {py::none(), false};
-}
 }  // namespace
 
 std::string GetObjDesc(const py::object &source) {
@@ -1330,61 +1301,6 @@ void GraphExecutorPy::TerminateDebugger() {
 }
 #endif
 
-std::pair<py::object, bool> GraphExecutorPy::GetPyExecuteOutputFromAddress(const py::object &res) const {
-  if (py::isinstance<tensor::Tensor>(res) || IsStubTensor(res)) {
-    auto res_tensor = IsStubTensor(res) ? ConvertStubTensor(res) : res.cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(res_tensor);
-    if (res_tensor->device_address() != nullptr) {
-      auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(res_tensor->device_address());
-      MS_LOG(DEBUG) << "res tensor_address:" << tensor_address;
-      AnfNodePtr real_node = AnfNodePtr(tensor_address->node_index().first.lock());
-      if (real_node != nullptr) {
-        MS_LOG(DEBUG) << "real_node:" << real_node->DebugString();
-        const auto &[py_res, has_real_output] = GetPyExecuteOutput(real_node);
-        if (has_real_output) {
-          MS_LOG(DEBUG) << "py_res:" << py_res;
-          return {py_res, true};
-        }
-      }
-    }
-  }
-  return {py::none(), false};
-}
-
-std::pair<py::object, bool> GraphExecutorPy::GetPyExecuteSequenceOutputFromAddress(const py::object &obj,
-                                                                                   const BaseRef &value,
-                                                                                   const AbstractBasePtr &abs) const {
-  static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") != "0";
-  if (allow_inplace_ops && abs != nullptr && abs->isa<abstract::AbstractList>()) {
-    auto abs_list = abs->cast<abstract::AbstractListPtr>();
-    if (abs_list->has_list_py_obj()) {
-      MS_LOG(DEBUG) << "Current abstract list has python object, directly return the corresponding object.";
-      return {*(abs_list->list_py_obj<py::list>()), true};
-    }
-  }
-  bool has_real_node_address = false;
-  py::object output = py::none();
-  if (py::isinstance<py::tuple>(obj)) {
-    const auto &[py_res, has_real_output] = GetPyExecuteData<py::tuple>(obj, value, abs);
-    if (has_real_output) {
-      output = py_res;
-      has_real_node_address = true;
-    }
-  } else if (py::isinstance<py::list>(obj)) {
-    const auto &[py_res, has_real_output] = GetPyExecuteData<py::list>(obj, value, abs);
-    if (has_real_output) {
-      output = py_res;
-      has_real_node_address = true;
-    }
-  }
-  const auto &[py_res, has_real_output] = GetPyExecuteOutputFromAddress(obj);
-  if (has_real_output) {
-    output = py_res;
-    has_real_node_address = true;
-  }
-  return {output, has_real_node_address};
-}
-
 AbstractBasePtrList GetSeqElementsAbs(const AbstractBasePtr &abs, size_t len) {
   if (abs == nullptr) {
     return AbstractBasePtrList(len, nullptr);
@@ -1406,25 +1322,6 @@ AbstractBasePtrList GetSeqElementsAbs(const AbstractBasePtr &abs, size_t len) {
     }
   }
   return abs_seq->elements();
-}
-
-template <typename T>
-std::pair<py::object, bool> GraphExecutorPy::GetPyExecuteData(const py::object &res, const BaseRef &value,
-                                                              const AbstractBasePtr &abs) const {
-  const auto &res_seq = res.cast<T>();
-  T output_seq = T(res_seq.size());
-  bool has_real_node_address = false;
-  const auto &elements = GetSeqElementsAbs(abs, res_seq.size());
-  for (size_t i = 0; i < res_seq.size(); ++i) {
-    const auto &[py_res, has_real_output] = GetPyExecuteSequenceOutputFromAddress(res_seq[i], value, elements[i]);
-    if (has_real_output) {
-      output_seq[i] = py_res;
-      has_real_node_address = true;
-    } else {
-      output_seq[i] = res_seq[i];
-    }
-  }
-  return {output_seq, has_real_node_address};
 }
 
 py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase) {
@@ -1552,13 +1449,6 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
       return py::none();
     }
     res = BaseRefToPyData(value, output_abs);
-    // If crossing the graph, may not get PyExecuteOutputUserData in the parent graph.
-    // Get PyExecuteOutputUserData by device_address bound AnfNode which is in sub graph.
-    const auto &[py_res, has_real_node_address] = GetPyExecuteSequenceOutputFromAddress(res, value, output_abs);
-    // Replace the output if it's not Tensor, but Python data.
-    if (has_real_node_address) {
-      return py_res;
-    }
   }
 
   MS_LOG(DEBUG) << "Run end";
