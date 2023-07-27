@@ -76,7 +76,7 @@ void GeKernelMod::Init(const AnfNodePtr &anf_node_ptr) {
   auto sub_graph = GetCNodeFuncGraph(anf_node_ptr);
   MS_EXCEPTION_IF_NULL(sub_graph);
   graph_name_ = sub_graph->ToString();
-  // TODO: covert FuncGraph to KernelGraph?
+  // TODO: convert FuncGraph to KernelGraph?
   // KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(sub_graph);
   // MS_EXCEPTION_IF_NULL(kg);
   // device::ascend::AscendGraphOptimization::GetInstance().OptimizeGEGraph(kg);
@@ -122,32 +122,6 @@ bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vecto
     MS_LOG(EXCEPTION) << "Call runtime rtStreamSynchronize failed, ge graph name: " << graph_name_;
   }
   // 1. Construct GE input tensors
-  /*std::vector<std::shared_ptr<GeTensor>> ge_inputs;
-  for (size_t i = 0; i < inputs.size(); i++) {
-    auto desc = transform::TransformUtil::GetGeTensorDesc(inputs_shape_[i], inputs_type_[i], kOpFormat_NCHW);
-    if (desc == nullptr) {
-      MS_LOG(EXCEPTION) << "Failed to get Tensor Desc";
-    }
-    auto ge_tensor = std::make_shared<GeTensor>(*desc);
-    if (ge_tensor == nullptr) {
-      MS_LOG(EXCEPTION) << "Failed to converter input " << i << " ME Tensor to GE Tensor";
-    }
-    ge_tensor->SetData(static_cast<uint8_t *>(inputs[i]->addr), inputs[i]->size, [](void *) {});
-    ge_inputs.emplace_back(ge_tensor);
-  }*/
-  /*std::vector<tensor::TensorPtr> input_tensors;
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    MS_EXCEPTION_IF_NULL(inputs[i]);
-    auto output_addr = std::make_shared<device::ascend::AscendDeviceAddress>(inputs[i]->addr, inputs[i]->size);
-    auto shapes = inputs_shape_[i];
-    auto host_type = inputs_type_[i];
-    auto tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
-    MS_EXCEPTION_IF_NULL(tensor);
-    tensor->set_device_address(output_addr, false);
-    tensor->data_sync();
-    (void)input_tensors.emplace_back(std::move(tensor));
-  }
-  auto ge_inputs = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);*/
   std::vector<std::shared_ptr<GeTensor>> ge_inputs;
   for (size_t i = 0; i < inputs.size(); i++) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
