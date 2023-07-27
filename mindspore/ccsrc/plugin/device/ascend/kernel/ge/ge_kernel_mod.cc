@@ -28,6 +28,7 @@
 #include "transform/graph_ir/transform_util.h"
 #include "include/transform/graph_ir/utils.h"
 #include "include/common/utils/scoped_long_running.h"
+#include "plugin/device/ascend/hal/device/ascend_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -117,7 +118,7 @@ bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vecto
                       << " is not equal to outputs shape size: " << outputs_shape_.size();
   }
   // 1. Construct GE input tensors
-  std::vector<std::shared_ptr<GeTensor>> ge_inputs;
+  /*std::vector<std::shared_ptr<GeTensor>> ge_inputs;
   for (size_t i = 0; i < inputs.size(); i++) {
     auto desc = transform::TransformUtil::GetGeTensorDesc(inputs_shape_[i], inputs_type_[i], kOpFormat_NCHW);
     if (desc == nullptr) {
@@ -129,7 +130,20 @@ bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vecto
     }
     ge_tensor->SetData(static_cast<uint8_t *>(inputs[i]->addr), inputs[i]->size, [](void *) {});
     ge_inputs.emplace_back(ge_tensor);
+  }*/
+  std::vector<tensor::TensorPtr> input_tensors;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(inputs[i]);
+    auto output_addr = std::make_shared<device::ascend::AscendDeviceAddress>(inputs[i]->addr, inputs[i]->size);
+    auto shapes = inputs_shape_[i];
+    auto host_type = inputs_type_[i];
+    auto tensor = std::make_shared<tensor::Tensor>(host_type, shapes);
+    MS_EXCEPTION_IF_NULL(tensor);
+    tensor->set_device_address(output_addr, false);
+    tensor->data_sync();
+    (void)input_tensors.emplace_back(std::move(tensor));
   }
+  auto ge_inputs = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);
   // 2. Run GE graph
   transform::RunOptions run_options;
   run_options.name = graph_name_;
