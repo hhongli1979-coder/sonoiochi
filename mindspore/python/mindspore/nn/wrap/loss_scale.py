@@ -335,6 +335,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         self.hyper_map = C.HyperMap()
         self.base = Tensor(1, mstype.float32)
         self.base0 = Tensor(0, mstype.int32)
+        self.abs = P.Abs()
         self.reduce_sum = P.ReduceSum(keep_dims=False)
         self.reduce_all = P.ReduceAll(keep_dims=False)
         self.less_equal = P.LessEqual()
@@ -449,6 +450,9 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
             get_status = NPUGetFloatStatusV2()(status)
 
             if self.is_distributed:
+                # get_status may be negative, and the sum of positive and
+                # negative numbers in multi-card scenarios may be zero
+                get_status = self.abs(get_status)
                 # sum overflow flag over devices
                 flag_reduce = self.allreduce(get_status)
                 # get_status not equal to [0]*8 means overflow
