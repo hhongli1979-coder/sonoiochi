@@ -19,6 +19,9 @@ import os
 
 import numpy as np
 
+from mindspore import log as logger
+from mindspore.profiler.common.exceptions.exceptions import ProfilerException
+
 
 class AscendMsprofDataGenerator:
     """Generate ascend data from files."""
@@ -98,7 +101,12 @@ class AscendMsprofDataGenerator:
 
         self._read_op_statistic()
 
-        self._read_steptrace()
+        try:
+            self._read_steptrace()
+        except ProfilerException as err:
+            logger.warning("Load step trace fail %s", err)
+        finally:
+            pass
 
         return self.op_summary, self.op_statistic, self.steptrace
 
