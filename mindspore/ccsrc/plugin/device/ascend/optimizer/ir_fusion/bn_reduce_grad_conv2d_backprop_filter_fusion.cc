@@ -17,9 +17,8 @@
 #include <memory>
 #include <vector>
 #include <set>
-#include "ops/ascend_op_name.h"
-#include "ops/conv_pool_ops.h"
-#include "ops/nn_ops.h"
+#include "mindspore/core/ops/conv_pool_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"

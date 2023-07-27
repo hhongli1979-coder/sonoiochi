@@ -22,10 +22,9 @@
 #include <utility>
 #include <vector>
 #include "include/backend/optimizer/helper.h"
-#include "ops/framework_ops.h"
-#include "ops/array_op_name.h"
-#include "ops/math_ops.h"
-#include "ops/nn_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
@@ -248,20 +247,10 @@ void TbeKernelSelect::FilterInvalidKernelInfo() {
 }
 
 bool TbeKernelSelect::FilterUnspportedMatMul(const KernelBuildInfoPtr &kernel_build_info) {
-  if (common::AnfAlgo::GetCNodeName(cnode_ptr_) != prim::kPrimMatMul->name()) {
-    return true;
-  }
-
-  // Drop MatMul with fp16xND due to its pool performance
-  auto output_dtype = kernel_build_info->GetOutputDeviceType(0);
-  auto output_format = kernel_build_info->GetOutputFormat(0);
-  if (output_dtype == TypeId::kNumberTypeFloat16 && output_format == kOpFormat_DEFAULT) {
-    return false;
-  }
-
   // A MatMul op is unsupported if it has a bias and bias is fp32
   // we need to filter it out or it will cause compile error.
-  if (!common::AnfAlgo::IsDynamicShape(cnode_ptr_)) {
+  if (common::AnfAlgo::GetCNodeName(cnode_ptr_) != prim::kPrimMatMul->name() ||
+      !common::AnfAlgo::IsDynamicShape(cnode_ptr_)) {
     return true;
   }
   const auto &input_dtypes = kernel_build_info->GetAllInputDeviceTypes();

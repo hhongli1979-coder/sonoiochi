@@ -279,7 +279,7 @@ bool IsMonadNode(const AnfNodePtr &node) {
 
 bool IsSpecialType(const CNodePtr &cnode) {
   return CheckPrimitiveType(cnode, prim::kPrimTupleGetItem) || CheckPrimitiveType(cnode, prim::kPrimDepend) ||
-         CheckPrimitiveType(cnode, prim::kPrimMakeTuple) || CheckPrimitiveType(cnode, prim::kPrimMakeTupleV2) ||
+         CheckPrimitiveType(cnode, prim::kPrimMakeTuple) || CheckPrimitiveType(cnode, kPrimMakeTupleV2) ||
          CheckPrimitiveType(cnode, prim::kPrimReturn);
 }
 
@@ -305,8 +305,8 @@ int DetermineCertainVarInputFormat(const CNodePtr &cnode, size_t index, Format *
   MS_CHECK_TRUE_MSG(cnode != nullptr && format != nullptr, RET_ERROR, "function's parameter is nullptr.");
   auto var_input_info = GetRealCertainVarInput(cnode, index);
   if (var_input_info.first == nullptr) {
-    MS_LOG(DEBUG) << "cannot get the real var input.";
-    return RET_OK;
+    MS_LOG(ERROR) << "cannot get the real var input.";
+    return RET_ERROR;
   }
   auto real_input_cnode = var_input_info.first;
   auto item_index = var_input_info.second;
@@ -328,15 +328,13 @@ int SetAbstractTensorInfo(const AbstractBasePtr &abstract) {
     return RET_ERROR;
   }
   TypeId type = lite::GetAbstractTensorDtype(abstract->cast<abstract::AbstractTensorPtr>());
-  // For kObjectTypeTensorType, the abstract value is TensorList amd does not need to reset.
-  if (type != kObjectTypeTensorType) {
-    auto tensor_info = std::make_shared<tensor::Tensor>(type, shape);
-    if (tensor_info == nullptr) {
-      MS_LOG(ERROR) << "new tensor::Tensor failed";
-      return RET_ERROR;
-    }
-    abstract->set_value(tensor_info);
+
+  auto tensor_info = std::make_shared<tensor::Tensor>(type, shape);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "new tensor::Tensor failed";
+    return RET_ERROR;
   }
+  abstract->set_value(tensor_info);
   return RET_OK;
 }
 

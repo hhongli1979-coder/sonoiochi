@@ -3100,9 +3100,6 @@ class _MPWorker(multiprocessing.Process):
                 # del the handle which hold by master
                 del self.pipe.in_queue
                 del self.pipe.res_queue
-                super().terminate()
-                super().join()
-                super().close()
 
         except ValueError:
             # Process has been closed already
@@ -3218,9 +3215,6 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
                                 "main process will exit. If this is not an artificial operation, you can use "
                                 "ds.config.set_enable_watchdog(False) to block this error.")
                 os.kill(os.getpid(), signal.SIGTERM)
-
-        # release the workers
-        del workers
 
     @staticmethod
     def _terminate_processes(processes):
@@ -3364,11 +3358,10 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         atexit.register(self.terminate)
 
     def terminate(self):
-        # close watch dog first and then close all the workers
-        self.abort_watchdog()
         self.close_all_workers()
         if hasattr(self, "warning_ctl"):
             del self.warning_ctl
+        self.abort_watchdog()
 
     def get_pids(self):
         """
@@ -3472,32 +3465,9 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         return False
 
     def close_all_workers(self):
-        """Close all the subprocess workers"""
         if hasattr(self, 'workers') and self.workers is not None:
             for w in self.workers:
                 w.close()
-            check_interval = get_multiprocessing_timeout_interval()
-            for w in self.workers:
-                try:
-                    subprocess_file_descriptor = w.sentinel
-                    st = time.time()
-                    while _PythonMultiprocessing.is_process_alive(w.pid):
-                        time.sleep(0.01)  # sleep 10ms, waiting for the subprocess exit
-                        if time.time() - st > check_interval:
-                            logger.warning("Waiting for the subprocess worker [{}] to exit.".format(w.pid))
-                            st += check_interval
-                except ValueError as e:
-                    if "process object is closed" in str(e):
-                        continue
-                    raise e
-                try:
-                    if w.is_alive():
-                        os.close(subprocess_file_descriptor)
-                except OSError as e:
-                    # Maybe the file descriptor had been released, so ignore the 'Bad file descriptor'
-                    if "Bad file descriptor" not in str(e):
-                        raise e
-
             # use clear to release the handle which is better than self.workers = None
             self.workers.clear()
             self.workers = None

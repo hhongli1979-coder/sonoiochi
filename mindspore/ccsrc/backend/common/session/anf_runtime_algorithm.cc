@@ -20,12 +20,9 @@
 #include <map>
 #include <set>
 #include <functional>
-#include "ops/ascend_op_name.h"
-#include "ops/math_op_name.h"
-#include "ops/lite_op_name.h"
-#include "ops/structure_ops.h"
-#include "ops/sequence_ops.h"
-#include "ops/framework_ops.h"
+#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "ir/anf.h"
 #include "utils/shape_utils.h"
 #include "include/common/utils/utils.h"
@@ -38,7 +35,7 @@
 #include "kernel/kernel.h"
 #include "kernel/kernel_build_info.h"
 #include "runtime/device/ms_device_shape_transfer.h"
-#include "pipeline/jit/ps/static_analysis/static_analysis.h"
+#include "pipeline/jit/static_analysis/static_analysis.h"
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"

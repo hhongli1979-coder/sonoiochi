@@ -105,9 +105,8 @@ class MaxUnpool3DHelperGpuKernel : public GpuKernelHelperBase {
     for (int64_t i = dims - 1; i >= 0; i--) {
       thread_size *= input_shape_[i];
     }
-    auto status = CalMaxUnpool3D(input_ptr, indices, input_shape_, output_shape_, output_ptr, outer_size, thread_size,
-                                 data_format_, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
-    CHECK_CUDA_STATUS_WITH_RET(status, kernel_name_, -1);
+    CalMaxUnpool3D(input_ptr, indices, input_shape_, output_shape_, output_ptr, outer_size, thread_size, data_format_,
+                   device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
     return 0;
   }
 
@@ -224,9 +223,8 @@ class MaxUnpool3DGradHelperGpuKernel : public GpuKernelHelperBase {
     for (int64_t i = dims - 1; i >= 0; i--) {
       outer_size *= backprop_output_shape_[i];
     }
-    auto status = CalMaxUnpool3DGrad(grad, indices, backprop_input_shape_, grad_shape_, output_ptr, outer_size,
-                                     grad_data_format_, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
-    CHECK_CUDA_STATUS_WITH_RET(status, kernel_name_, -1);
+    CalMaxUnpool3DGrad(grad, indices, backprop_input_shape_, grad_shape_, output_ptr, outer_size, grad_data_format_,
+                       device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
     return 0;
   }
 

@@ -348,9 +348,11 @@ class Parameter(Tensor_):
             init_in_server (bool): Whether trainable parameter updated by parameter server is
                 initialized on server. Default: ``False``.
 
-        Tutorial Examples:
-            - `Parameter Server Mode
-              <https://www.mindspore.cn/tutorials/experts/en/master/parallel/parameter_server_training.html>`_
+        Examples:
+            >>> from mindspore import Tensor, Parameter
+            >>> import numpy as np
+            >>> x = Parameter(Tensor(np.array([1, 2], dtype=np.float32)), name="param")
+            >>> x.set_param_ps(True)
         """
         if not _is_ps_mode() or not (_is_role_worker() or _is_role_pserver() or _is_role_sched()):
             raise RuntimeError("Must complete following two steps before calling set_param_ps: \n"
@@ -402,7 +404,7 @@ class Parameter(Tensor_):
             >>> from mindspore import Tensor, Parameter
             >>> import numpy as np
             >>> x = Parameter(Tensor(np.array([1, 2], dtype=np.float32)), name="param")
-            >>> x.inited_param
+            >>> x.inited_param()
         """
         return self._inited_param
 
@@ -743,7 +745,7 @@ class Parameter(Tensor_):
             >>> import numpy as np
             >>> x = Parameter(Tensor(np.array([[1, 2], [3, 4]], dtype=np.float32)), name="param")
             >>> x.data
-            Parameter (name=param, shape=(2, 2), dtype=Float32, requires_grad=True)
+            Parameter (name=Parameter, shape=(2, 2), dtype=float32, requires=True)
         """
         return self
 
@@ -825,8 +827,8 @@ class Parameter(Tensor_):
             >>> from mindspore import Tensor, Parameter
             >>> import numpy as np
             >>> x = Parameter(Tensor(np.array([[1, 2], [3, 4]], dtype=np.float32)), name="param")
-            >>> x.set_data(Tensor(np.array([[6, 6], [6, 6]], dtype=np.float32)))
-            Parameter (name=param, shape=(2, 2), dtype=float32, requires=True)
+            >>> x.set_data(Tensor(np.array([[6, 6], [6, 6]], dtype=np.float32))
+            Parameter (name=Parameter, shape=(2, 2), dtype=float32, requires=True)
         """
         if not isinstance(data, (Tensor, int, float)):
             raise TypeError(f"Parameter data must be [`Tensor`, `int`, `float`] or a kind of `Tensor` "
@@ -841,7 +843,7 @@ class Parameter(Tensor_):
         Parameter._set_data_check_input_valid(self.shape, data.shape, current_tensor_is_init, incoming_tensor_is_init,
                                               slice_shape, self.slice_num)
         if self.dtype != data.dtype:
-            if mstype.implicit_conversion_seq.get(self.dtype) < mstype.implicit_conversion_seq.get(data.dtype):
+            if mstype.implicit_conversion_seq[self.dtype] < mstype.implicit_conversion_seq[data.dtype]:
                 self._raise_type_error(data.dtype)
             else:
                 from mindspore.ops import functional as F

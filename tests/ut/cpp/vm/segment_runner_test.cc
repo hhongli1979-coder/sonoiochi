@@ -16,17 +16,16 @@
 #include <algorithm>
 
 #include "common/common_test.h"
-
-#include "ops/comparison_ops.h"
-#include "ops/arithmetic_ops.h"
-#include "ops/framework_ops.h"
+#include "mindspore/core/ops/comparison_ops.h"
+#include "mindspore/core/ops/arithmetic_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "common/py_func_graph_fetcher.h"
 #include "ir/manager.h"
 #include "utils/log_adapter.h"
 #include "ir/func_graph_cloner.h"
-#include "pipeline/jit/ps/parse/parse.h"
+#include "pipeline/jit/parse/parse.h"
 #include "ir/graph_utils.h"
-#include "pipeline/jit/ps/resource.h"
+#include "pipeline/jit/resource.h"
 #include "include/common/debug/draw.h"
 #include "frontend/operator/ops.h"
 #include "backend/graph_compiler/segment_runner.h"
@@ -50,7 +49,7 @@ class TestCompileSegmentRunner : public UT::Common {
 };
 
 TEST_F(TestCompileSegmentRunner, test_MsVmConvert1) {
-  FuncGraphPtr g = get_py_fun_(kScalarAddOpName);
+  FuncGraphPtr g = get_py_fun_(prim::kScalarAdd);
   // g was managed by local variable manager in get_py_fun_ and that manager will be freed as no reference.
   // so a new manager should be declared to make get_outputs() in segment_runner.cc happy.
   std::shared_ptr<mindspore::FuncGraphManager> manager = mindspore::Manage(g);
@@ -66,7 +65,7 @@ TEST_F(TestCompileSegmentRunner, test_MsVmConvert1) {
 }
 
 TEST_F(TestCompileSegmentRunner, test_MsVmConvert2) {
-  FuncGraphPtr g = get_py_fun_(kScalarMulOpName);
+  FuncGraphPtr g = get_py_fun_(prim::kScalarMul);
   std::shared_ptr<mindspore::FuncGraphManager> manager = mindspore::Manage(g);
 
   BackendPtr b = std::make_shared<Backend>("vm");

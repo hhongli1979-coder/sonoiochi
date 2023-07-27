@@ -34,6 +34,7 @@ from .array_func import (
     matrix_band_part,
     padding,
     fill,
+    fill_,
     full,
     full_like,
     chunk,
@@ -709,7 +710,6 @@ from .sparse_unary_func import (
 )
 from .clip_func import (
     clip_by_value,
-    clip_by_norm,
     clamp,
     clip,
     clip_by_global_norm,

@@ -38,28 +38,30 @@ __global__ void CopyLowToUp(const size_t size, const T *input, const int64_t ran
 }
 
 template <typename T>
-cudaError_t CalCopyUpToLow(const size_t size, T *input, const int64_t rank, T *output, const uint32_t &device_id,
-                           cudaStream_t cuda_stream) {
-  CopyUpToLow<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, input, rank, output);
-  return GetCudaStatus();
+void CalCopyUpToLow(const size_t size, T *input, const int64_t rank, T *output, const uint32_t &device_id,
+                    cudaStream_t cuda_stream) {
+  CopyUpToLow<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, input, rank,
+                                                                                                output);
+  return;
 }
 
 template <typename T>
-cudaError_t CalCopyLowToUp(const size_t size, T *input, const int64_t rank, T *output, const uint32_t &device_id,
-                           cudaStream_t cuda_stream) {
-  CopyLowToUp<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, input, rank, output);
-  return GetCudaStatus();
+void CalCopyLowToUp(const size_t size, T *input, const int64_t rank, T *output, const uint32_t &device_id,
+                    cudaStream_t cuda_stream) {
+  CopyLowToUp<<<CUDA_BLOCKS(device_id, size), CUDA_THREADS(device_id), 0, cuda_stream>>>(size, input, rank,
+                                                                                                output);
+  return;
 }
 
-template CUDA_LIB_EXPORT cudaError_t CalCopyUpToLow<float>(const size_t size, float *input, const int64_t rank,
-                                                           float *output, const uint32_t &device_id,
-                                                           cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t CalCopyUpToLow<double>(const size_t size, double *input, const int64_t rank,
-                                                            double *output, const uint32_t &device_id,
-                                                            cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t CalCopyLowToUp<float>(const size_t size, float *input, const int64_t rank,
-                                                           float *output, const uint32_t &device_id,
-                                                           cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t CalCopyLowToUp<double>(const size_t size, double *input, const int64_t rank,
-                                                            double *output, const uint32_t &device_id,
-                                                            cudaStream_t cuda_stream);
+template
+CUDA_LIB_EXPORT void CalCopyUpToLow<float>(const size_t size, float *input, const int64_t rank,
+                                           float *output, const uint32_t &device_id, cudaStream_t cuda_stream);
+template
+CUDA_LIB_EXPORT void CalCopyUpToLow<double>(const size_t size, double *input, const int64_t rank,
+                                            double *output, const uint32_t &device_id, cudaStream_t cuda_stream);
+template
+CUDA_LIB_EXPORT void CalCopyLowToUp<float>(const size_t size, float *input, const int64_t rank,
+                                           float *output, const uint32_t &device_id, cudaStream_t cuda_stream);
+template
+CUDA_LIB_EXPORT void CalCopyLowToUp<double>(const size_t size, double *input, const int64_t rank,
+                                            double *output, const uint32_t &device_id, cudaStream_t cuda_stream);

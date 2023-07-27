@@ -17,33 +17,33 @@
  */
 
 #include "pipeline/pynative/grad/auto_grad.h"
-#include <algorithm>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
-#include "frontend/expander/bprop/bprop.h"
-#include "frontend/operator/composite/composite.h"
-#include "frontend/optimizer/ad/dfunctor.h"
-#include "include/backend/optimizer/helper.h"
+#include <algorithm>
+#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/other_ops.h"
 #include "include/common/utils/convert_utils_py.h"
-#include "include/common/utils/primitive_utils.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
-#include "ops/array_ops.h"
-#include "ops/framework_ops.h"
-#include "ops/math_ops.h"
-#include "ops/nn_ops.h"
-#include "ops/other_ops.h"
-#include "ops/sequence_ops.h"
-#include "ops/structure_ops.h"
-#include "pipeline/jit/ps/action.h"
-#include "pipeline/jit/ps/pass.h"
-#include "pipeline/pynative/grad/jit/jit_call_graph.h"
-#include "pipeline/pynative/pynative_utils.h"
-#include "pybind_api/gil_scoped_long_running.h"
+#include "frontend/optimizer/ad/dfunctor.h"
+#include "frontend/operator/composite/composite.h"
 #include "utils/info.h"
+#include "frontend/expander/bprop/bprop.h"
+#include "pipeline/pynative/pynative_utils.h"
+#include "pipeline/pynative/grad/ms_function_call_graph.h"
+#include "pipeline/jit/action.h"
 #include "utils/profile.h"
+#include "include/common/utils/primitive_utils.h"
+#include "pipeline/jit/pass.h"
+#include "pybind_api/gil_scoped_long_running.h"
+#include "include/backend/optimizer/helper.h"
 
 namespace mindspore {
 namespace pynative {
@@ -57,7 +57,7 @@ const mindspore::HashSet<std::string> kGradBlackList{kMakeTupleOpName,         k
                                                      kUpdateStateOpName,       kNPUAllocFloatStatusOpName,
                                                      kNPUGetFloatStatusOpName, kNPUClearFloatStatusOpName};
 
-const mindspore::HashSet<std::string> kMonadOp = {kLoadOpName, kDependOpName, kUpdateStateOpName};
+const mindspore::HashSet<std::string> kMonadOp = {kLoadOPName, kDependOpName, kUpdateStateOpName};
 
 const mindspore::HashSet<std::string> kMetaFuncGraphOp{
   kPyExecuteOpName,
@@ -67,7 +67,7 @@ const mindspore::HashSet<std::string> kMetaFuncGraphOp{
 
 mindspore::HashMap<std::string, std::vector<std::pair<size_t, ValuePtr>>> node_attr_value_;
 mindspore::HashMap<std::string, FuncGraphPtr> pass_grad_graph_;
-mindspore::HashMap<std::string, pipeline::ResourcePtr> jit_call_graph_compile_cache_;
+mindspore::HashMap<std::string, pipeline::ResourcePtr> ms_function_call_graph_compile_cache_;
 
 inline bool IsPrimNeedGrad(const PrimitivePtr &prim) {
   MS_EXCEPTION_IF_NULL(prim);
@@ -229,27 +229,18 @@ bool IsConstant(const ValuePtr &value) {
   return true;
 }
 
-FuncGraphPtr OptimizeBpropBuilder(const FuncGraphPtr &bprop_func_graph, const GradParamPtr &grad_param) {
+FuncGraphPtr OptimizeBpropBuilder(const FuncGraphPtr &bprop_func_graph, bool is_controw_flow) {
   PyNativeAlgo::Common::DumpGraphIR("bprop_builder_before_opt.ir", bprop_func_graph);
   pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
   resource->set_func_graph(bprop_func_graph);
   auto manager = resource->manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(bprop_func_graph);
-  auto after_opt_bg = pipeline::JitBpropGraphPass(resource, true);
-  auto is_control_flow =
-    grad_param->is_jit_graph && grad_param->use_dynamic_shape_process && grad_param->is_control_flow;
-  if (is_control_flow) {
+  auto after_opt_bg = pipeline::MsFunctionBpropGraphPass(resource, true);
+  if (is_controw_flow) {
     for (const auto &g : manager->func_graphs()) {
-      g->set_flag(kFlagJitCallGraph, true);
+      g->set_flag(kFlagMsFunctionCallGraph, true);
     }
-  }
-  auto abs_seq = after_opt_bg->parameters().empty()
-                   ? nullptr
-                   : after_opt_bg->parameters().back()->abstract()->cast<abstract::AbstractSequencePtr>();
-  if (abs_seq != nullptr && !abs_seq->dynamic_len() && grad_param->is_jit_graph &&
-      grad_param->use_dynamic_shape_process) {
-    PyNativeAlgo::Common::ProcessTupleParam(after_opt_bg, after_opt_bg->parameters().size() - kIndex1);
   }
   PyNativeAlgo::Common::DumpGraphIR("bprop_builder_after_opt.ir", after_opt_bg);
   return after_opt_bg;
@@ -293,25 +284,22 @@ AnfNodePtr HandleRealToComplex(const TensorPtr &input, const AbstractBasePtr &ab
   return new_din;
 }
 
-void SetJitCallGraph(const CNodePtr &cnode, const FuncGraphPtr &call_graph, const std::string &cache_key,
-                     bool is_control_flow) {
+void SetMsFunctionCallGraph(const CNodePtr &cnode, const FuncGraphPtr &call_graph, const std::string &cache_key,
+                            bool is_control_flow) {
   MS_EXCEPTION_IF_NULL(cnode);
-  common::AnfAlgo::SetNodeAttr(kAttrJitCallNode, MakeValue(true), cnode);
-  // kFlagJitCallGraph is set true to avoid compilig call_graph whe compiling the main graph
-  call_graph->set_flag(kFlagJitCallGraph, true);
-  // call graph not inline to grad top
-  call_graph->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
+  common::AnfAlgo::SetNodeAttr(kAttrMsFunctionCallNode, MakeValue(true), cnode);
+  // kFlagMsFunctionCallGraph is set true to avoid compilig call_graph whe compiling the main graph
+  call_graph->set_flag(kFlagMsFunctionCallGraph, true);
   pipeline::ResourcePtr resource;
-  const auto it = jit_call_graph_compile_cache_.find(cache_key);
-  bool need_compile = (it == jit_call_graph_compile_cache_.end());
+  const auto it = ms_function_call_graph_compile_cache_.find(cache_key);
+  bool need_compile = (it == ms_function_call_graph_compile_cache_.end());
   if (need_compile) {
     resource = std::make_shared<pipeline::Resource>();
     resource->set_func_graph(call_graph);
-    (void)jit_call_graph_compile_cache_.emplace(cache_key, resource);
+    (void)ms_function_call_graph_compile_cache_.emplace(cache_key, resource);
   } else {
     resource = it->second;
   }
-  MS_EXCEPTION_IF_NULL(resource);
   auto fn = [resource, need_compile, is_control_flow](const VectorRef &arg_list) -> VectorRef {
     if (need_compile) {
       MS_LOG(DEBUG) << "Start emit action for graph " << resource->func_graph()->ToString();
@@ -319,10 +307,10 @@ void SetJitCallGraph(const CNodePtr &cnode, const FuncGraphPtr &call_graph, cons
       manager->AddFuncGraph(resource->func_graph(), true);
       resource->SetBackendAsync([]() { return compile::CreateBackend(); });
       resource->func_graph()->set_flag(kFlagIsPynativeBpropGraph, true);
-      // kFlagJitCallGraph is set false to compile sub graph in control flow
+      // kFlagMsFunctionCallGraph is set false to compile sub graph in control flow
       if (is_control_flow) {
         for (const auto &g : manager->func_graphs()) {
-          g->set_flag(kFlagJitCallGraph, false);
+          g->set_flag(kFlagMsFunctionCallGraph, false);
         }
       }
       (void)TaskEmitAction(resource);
@@ -332,7 +320,7 @@ void SetJitCallGraph(const CNodePtr &cnode, const FuncGraphPtr &call_graph, cons
     compile::VmEvalFuncPtr run = resource->GetResult(pipeline::kOutput).cast<compile::VmEvalFuncPtr>();
     return utils::cast<VectorRef>((*run)(arg_list));
   };
-  cnode->set_user_data<JitCallGraph>(std::make_shared<JitCallGraph>(fn));
+  cnode->set_user_data<MsFunctionCallGraph>(std::make_shared<MsFunctionCallGraph>(fn));
 }
 
 bool IsOutputBothEmpty(const AnfNodePtr &inputs_grad, const AnfNodePtr &weights_grad) {
@@ -378,8 +366,8 @@ bool ProcessMonadNode(const PrimitivePtr &prim, const CNodePtr &cnode, const Gra
     cnode->set_inputs(inputs);
   }
   MS_EXCEPTION_IF_NULL(grad_param);
-  // Jit graph contain monad op
-  if (grad_param->is_jit_graph) {
+  // Ms function graph contain monad op
+  if (grad_param->is_ms_function_graph) {
     for (size_t i = 1; i < cnode->size(); ++i) {
       cnode->set_input(i, common::AnfAlgo::VisitKernelWithReturnType(cnode->input(i), 0, false,
                                                                      {prim::kPrimTupleGetItem, prim::kPrimMakeTuple})
@@ -442,7 +430,7 @@ void SetGradMetaData(const ValuePtr &value, const VariableAdjointPtr &variable, 
     }
   } else if (value->isa<ValueSequence>()) {
     auto value_sequence = value->cast<ValueSequencePtr>();
-    for (const auto &val : value_sequence->value()) {
+    for (auto val : value_sequence->value()) {
       SetGradMetaData(val, variable);
     }
   }
@@ -454,13 +442,13 @@ void ClearGradMetaData(const ValuePtr &value) {
     tensor->set_auto_grad_meta_data(nullptr);
   } else if (value->isa<ValueSequence>()) {
     auto value_sequence = value->cast<ValueSequencePtr>();
-    for (const auto &val : value_sequence->value()) {
+    for (auto val : value_sequence->value()) {
       ClearGradMetaData(val);
     }
   }
 }
 
-void RevertMakeTupleNode(const FuncGraphPtr &tape_graph, const CNodePtr &cnode, ValuePtrList *input_value,
+void RevertMakeTupleNode(const FuncGraphPtr &graph, const CNodePtr &cnode, ValuePtrList *input_value,
                          AnfNodePtrList *cnode_inputs) {
   MS_EXCEPTION_IF_NULL(cnode_inputs);
   MS_EXCEPTION_IF_NULL(input_value);
@@ -484,15 +472,13 @@ void RevertMakeTupleNode(const FuncGraphPtr &tape_graph, const CNodePtr &cnode, 
         (void)abs_list.emplace_back(input->abstract());
       }
       // Update knode inputs to make tuple inputs
-      auto cnode_graph = cnode->func_graph();
-      MS_EXCEPTION_IF_NULL(cnode_graph);
-      auto cnode_tuple = cnode_graph->NewCNode(cnode_tuple_inputs);
+      auto cnode_tuple = graph->NewCNode(cnode_tuple_inputs);
       auto abs = std::make_shared<abstract::AbstractTuple>(abs_list);
       cnode_tuple->set_abstract(abs);
       (void)new_inputs.emplace_back(cnode_tuple);
 
       // Update knode inputs
-      auto knode_input = tape_graph->NewCNode(knode_inputs);
+      auto knode_input = graph->NewCNode(knode_inputs);
       knode_input->set_abstract(abs);
       size_t begin_index = i + kIndex1;
       (void)cnode_inputs->erase(cnode_inputs->begin() + begin_index,
@@ -511,7 +497,7 @@ void RevertMakeTupleNode(const FuncGraphPtr &tape_graph, const CNodePtr &cnode, 
   cnode->EraseAttr(kTupleToMakeTuple);
 }
 
-void ProcessAttrNode(const FuncGraphPtr &tape_graph, const CNodePtr &cnode, ValuePtrList *input_value,
+void ProcessAttrNode(const FuncGraphPtr &graph, const CNodePtr &cnode, ValuePtrList *input_value,
                      AnfNodePtrList *cnode_inputs) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->HasAttr(kAttrConvertAttrNode)) {
@@ -531,7 +517,7 @@ void ProcessAttrNode(const FuncGraphPtr &tape_graph, const CNodePtr &cnode, Valu
       node_attr_value_.erase(item);
     }
   }
-  RevertMakeTupleNode(tape_graph, cnode, input_value, cnode_inputs);
+  RevertMakeTupleNode(graph, cnode, input_value, cnode_inputs);
 }
 }  // namespace
 
@@ -572,7 +558,7 @@ void FunctionNode::AddNextEdge(const VariableAdjointPtr &next_variable, const An
   MS_EXCEPTION_IF_NULL(next_variable);
   MS_EXCEPTION_IF_NULL(din);
   // next_node and its corresponding din
-  (void)next_edges_.emplace_back(next_variable, din);
+  (void)next_edges_.emplace_back(std::make_pair(next_variable, din));
   if (din == fake_dout_) {
     (void)need_replace_edges_.emplace_back(next_edges_.size() - 1);
   }
@@ -648,7 +634,7 @@ AutoGradCellImpl::AutoGradCellImpl(const std::vector<ValuePtr> &input_param_valu
     } else {
       input_adjoint->set_is_need_grad(false);
     }
-    (void)cell_inputs_.emplace_back(input_parameter, input_adjoint);
+    (void)cell_inputs_.emplace_back(std::make_pair(input_parameter, input_adjoint));
     (void)ad_param()->variable_adjoint_set_.insert(input_adjoint);
   }
   device_target_ = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -705,8 +691,8 @@ bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
     variable_adjoint->set_is_fake_bprop(true);
     variable_adjoint->set_fake_prim_name(prim->name());
   }
-  UpdateNextEdges(variable_adjoint, outputs, grad_param->op_grad_info->input_value, grad_param->op_grad_info->input_abs,
-                  grad_param->grad_by_value);
+  UpdateNextEdges(variable_adjoint, outputs, grad_param->op_grad_info->input_value,
+                  grad_param->op_grad_info->input_abs);
   MS_LOG(DEBUG) << "Finish update next edges, "
                 << "prim is: " << prim->name() << " variable is: " << variable_adjoint->ToString();
   (void)ad_param()->variable_adjoint_set_.insert(variable_adjoint);
@@ -752,8 +738,8 @@ bool AutoGradCellImpl::KPynativeWithFProp(const GradParamPtr &grad_param) {
     din->set_abstract(grad_param->op_grad_info->input_abs[i]);
     (void)outputs.emplace_back(din);
   }
-  UpdateNextEdges(variable_adjoint, outputs, grad_param->op_grad_info->input_value, grad_param->op_grad_info->input_abs,
-                  grad_param->grad_by_value);
+  UpdateNextEdges(variable_adjoint, outputs, grad_param->op_grad_info->input_value,
+                  grad_param->op_grad_info->input_abs);
   (void)ad_param()->variable_adjoint_set_.insert(variable_adjoint);
   (void)ad_param()->anfnode_to_variable_adjoint_.insert(std::make_pair(grad_param->cnode, variable_adjoint));
   SetGradMetaData(grad_param->op_grad_info->out_value, variable_adjoint);
@@ -763,38 +749,24 @@ bool AutoGradCellImpl::KPynativeWithFProp(const GradParamPtr &grad_param) {
 CNodePtr AutoGradCellImpl::GetBPropCNode(const GradParamPtr &grad_param, const AnfNodePtrList &args,
                                          const FuncGraphPtr &bprop_graph, bool cache_hit, AnfNodePtr *const tape_dout) {
   AnfNodePtrList bprop_inputs(args.begin(), args.end());
-  bool is_jit_dynamic_shape = grad_param->is_jit_graph && grad_param->use_dynamic_shape_process;
+  bool is_ms_function_dynamic_shape = grad_param->is_ms_function_graph && grad_param->use_dynamic_shape_process;
   // Save replace info in first time
-  if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v) {
-    const auto &jit = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->jit();
-    jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph);
+  if (!cache_hit && is_ms_function_dynamic_shape && grad_param->has_added_v) {
+    const auto &ms_function = PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->ms_function();
+    ms_function->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph);
   }
 
   // Call by tape_
   MS_EXCEPTION_IF_NULL(tape_dout);
   *tape_dout = BuildSpecialNode(ad_param()->tape_, GetFakeZeroTensor(), grad_param->op_grad_info->out_abs,
                                 SpecialType::kZerosLikeType);
-  if (is_jit_dynamic_shape && grad_param->op_grad_info->out_abs->isa<abstract::AbstractSequence>()) {
-    auto abs_seq = grad_param->op_grad_info->out_abs->cast<abstract::AbstractSequencePtr>();
-    // Dynamic len has no size current
-    if (!abs_seq->dynamic_len()) {
-      for (size_t i = 0; i < abs_seq->size(); ++i) {
-        CNodePtr din =
-          ad_param()->tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), *tape_dout, NewValueNode(SizeToLong(i))});
-        din->set_abstract(abs_seq->elements()[i]);
-        (void)bprop_inputs.emplace_back(din);
-        AddUser(*tape_dout, din, kIndex1);
-      }
-    }
-  } else {
-    (void)bprop_inputs.emplace_back(*tape_dout);
-  }
+  (void)bprop_inputs.emplace_back(*tape_dout);
   (void)bprop_inputs.insert(bprop_inputs.cbegin(), NewValueNode(bprop_graph));
   // get_bprop is a call node
   auto bprop_cnode = ad_param()->tape_->NewCNode(bprop_inputs);
   bprop_cnode->set_abstract(bprop_graph->output()->abstract());
-  if (is_jit_dynamic_shape) {
-    SetJitCallGraph(bprop_cnode, bprop_graph, grad_param->graph_cache_key, grad_param->is_control_flow);
+  if (is_ms_function_dynamic_shape) {
+    SetMsFunctionCallGraph(bprop_cnode, bprop_graph, grad_param->graph_cache_key, grad_param->is_control_flow);
     ad_param()->tape_->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
   }
   // For replacing parameter and dout.
@@ -807,7 +779,7 @@ CNodePtr AutoGradCellImpl::GetBPropCNode(const GradParamPtr &grad_param, const A
 CNodePtr AutoGradCellImpl::GetBpropGraphCNode(const GradParamPtr &grad_param, const AnfNodePtrList &args,
                                               AnfNodePtr *const tape_dout) {
   MS_EXCEPTION_IF_NULL(grad_param);
-  if (grad_param->is_control_flow || grad_param->is_jit_self_dynamic_shape) {
+  if (grad_param->is_control_flow || grad_param->is_ms_function_self_dynamic_shape) {
     MS_LOG(DEBUG) << "Get control flow graph or dynamic shape";
     need_do_manager_replace_ = true;
     return GetBPropFromFProp(grad_param, args, tape_dout);
@@ -863,8 +835,10 @@ CNodePtr AutoGradCellImpl::GetBPropFromFProp(const GradParamPtr &grad_param, con
     }
     bprop_builder->set_output(bprop_builder->NewCNode(actual_out));
     // Call pass for optimize graph, such as inline
-    after_opt_fg = OptimizeBpropBuilder(bprop_builder, grad_param);
-    if (grad_param->is_jit_graph || !grad_param->use_dynamic_shape_process) {
+    after_opt_fg =
+      OptimizeBpropBuilder(bprop_builder, grad_param->is_ms_function_graph && grad_param->use_dynamic_shape_process &&
+                                            grad_param->is_control_flow);
+    if (grad_param->is_ms_function_graph || !grad_param->use_dynamic_shape_process) {
       pass_grad_graph_[grad_param->graph_cache_key] = BasicClone(after_opt_fg);
     }
   }
@@ -874,7 +848,7 @@ CNodePtr AutoGradCellImpl::GetBPropFromFProp(const GradParamPtr &grad_param, con
 FuncGraphPtr AutoGradCellImpl::GradFuncGraph(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
   // Find ad graph in cache
-  if (grad_param->is_jit_graph || !grad_param->use_dynamic_shape_process) {
+  if (grad_param->is_ms_function_graph || !grad_param->use_dynamic_shape_process) {
     const auto it = pass_grad_graph_.find(grad_param->graph_cache_key);
     if (it != pass_grad_graph_.end()) {
       MS_LOG(DEBUG) << "Get ad grad graph by cache";
@@ -908,10 +882,6 @@ FuncGraphPtr AutoGradCellImpl::GradFuncGraph(const GradParamPtr &grad_param) {
     ad_graph_dout->set_abstract(ad_param()->last_node_->abstract());
     ad_param()->last_variable_->fn()->UpdateAccumulativeDout(ad_graph_dout);
     (void)BackPropagate();
-  } else {
-    // Just have a return node
-    auto ad_graph_dout = ad_param()->tape_->add_parameter();
-    ad_graph_dout->set_abstract(grad_param->fg->output()->abstract());
   }
 
   AnfNodePtrList outputs{NewValueNode(prim::kPrimMakeTuple)};
@@ -924,25 +894,15 @@ FuncGraphPtr AutoGradCellImpl::GradFuncGraph(const GradParamPtr &grad_param) {
   ad_graph_out->set_abstract(std::make_shared<abstract::AbstractTuple>(out_abs_list));
   ad_param()->tape_->set_output(ad_graph_out);
   auto ad_graph = ad_param()->tape_;
-  auto abs_seq = ad_graph->parameters().empty()
-                   ? nullptr
-                   : ad_graph->parameters().back()->abstract()->cast<abstract::AbstractSequencePtr>();
-  if (abs_seq != nullptr && !abs_seq->dynamic_len() && grad_param->is_jit_graph &&
-      grad_param->use_dynamic_shape_process) {
-    auto manager = MakeManager();
-    MS_EXCEPTION_IF_NULL(manager);
-    manager->AddFuncGraph(ad_graph);
-    PyNativeAlgo::Common::ProcessTupleParam(ad_graph, ad_graph->parameters().size() - kIndex1);
-  }
   PyNativeAlgo::Common::DumpGraphIR("ad_output_graph.ir", ad_graph);
 
   // Save ad graph in cache
-  if (grad_param->is_jit_graph || !grad_param->use_dynamic_shape_process) {
+  if (grad_param->is_ms_function_graph || !grad_param->use_dynamic_shape_process) {
     pass_grad_graph_[grad_param->graph_cache_key] = BasicClone(ad_graph);
   }
   // Replace cnode with valuenode for reduce compute
-  bool jit_by_value = grad_param->is_jit_graph && grad_param->grad_by_value;
-  if (jit_by_value) {
+  bool ms_function_by_value = grad_param->is_ms_function_graph && grad_param->grad_by_value;
+  if (ms_function_by_value) {
     PyNativeAlgo::Common::ReplaceCNodeWithValueNode(ad_graph);
   }
   // Restore ad param
@@ -954,7 +914,7 @@ void AutoGradCellImpl::GradGraphByExpander(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
   // First handle parameters
   CreateParameterAdjoint(grad_param);
-  bool jit_by_value = grad_param->is_jit_graph && grad_param->grad_by_value;
+  bool ms_function_by_value = grad_param->is_ms_function_graph && grad_param->grad_by_value;
   const auto &order = TopoSort(grad_param->fg->output());
   for (const auto &node : order) {
     if (node == nullptr || !node->isa<CNode>()) {
@@ -982,7 +942,7 @@ void AutoGradCellImpl::GradGraphByExpander(const GradParamPtr &grad_param) {
       continue;
     }
 
-    auto k_node = GetKnode(prim, cnode, cnode_inputs, jit_by_value);
+    auto k_node = GetKnode(prim, cnode, cnode_inputs, ms_function_by_value);
     MS_LOG(DEBUG) << "Build knode " << k_node->DebugString();
     // Set out
     auto out = PyNativeAlgo::Common::CreatOutputTensorValueByAbstract(cnode->abstract());
@@ -999,7 +959,7 @@ void AutoGradCellImpl::GradGraphByExpander(const GradParamPtr &grad_param) {
     auto ret = BpropExpander(&outputs, &ad_param()->users_).Run(input_node);
     if (!ret || outputs.empty()) {
       // Get bprop by meta graph
-      if (grad_param->is_jit_graph && kMetaFuncGraphOp.find(prim->name()) != kMetaFuncGraphOp.end()) {
+      if (grad_param->is_ms_function_graph && kMetaFuncGraphOp.find(prim->name()) != kMetaFuncGraphOp.end()) {
         MS_LOG(DEBUG) << "Get bprop graph by meta function graph";
         ProcessMetaFuncGraphOp(grad_param, prim, cnode, input_value, out);
         continue;
@@ -1024,7 +984,7 @@ void AutoGradCellImpl::GradGraphByExpander(const GradParamPtr &grad_param) {
     for (size_t i = 1; i < cnode->size(); ++i) {
       (void)input_abs.emplace_back(cnode->input(i)->abstract());
     }
-    UpdateNextEdges(variable_adjoint, outputs, input_value, input_abs, grad_param->grad_by_value);
+    UpdateNextEdges(variable_adjoint, outputs, input_value, input_abs);
     SetGradMetaData(out, variable_adjoint);
     (void)ad_param()->anfnode_to_variable_adjoint_.insert(std::make_pair(node, variable_adjoint));
     (void)ad_param()->variable_adjoint_set_.insert(variable_adjoint);
@@ -1032,14 +992,14 @@ void AutoGradCellImpl::GradGraphByExpander(const GradParamPtr &grad_param) {
 }
 
 AnfNodePtr AutoGradCellImpl::GetKnode(const PrimitivePtr &prim, const CNodePtr &cnode,
-                                      const AnfNodePtrList &cnode_inputs, bool jit_by_value) {
+                                      const AnfNodePtrList &cnode_inputs, bool ms_function_by_value) {
   if (IsPrimitiveEquals(prim, prim::kPrimMirror)) {
     return ad_param()->anfnode_to_variable_adjoint_.at(cnode->input(kIndex1))->k_node();
   } else {
     auto c_k_node = ad_param()->tape_->NewCNode(cnode_inputs);
     c_k_node->set_abstract(cnode->abstract());
-    // In jit, copy forward graph cnode info to bprop graph
-    if (jit_by_value && cnode->forward().first != nullptr) {
+    // In ms function, copy forward graph cnode info to bprop graph
+    if (ms_function_by_value && cnode->forward().first != nullptr) {
       auto new_v_node = PyNativeAlgo::Common::CreateValueNodeByValue(cnode->forward().first->value(),
                                                                      cnode->forward().first->abstract());
       c_k_node->set_forward(new_v_node, cnode->forward().second);
@@ -1080,7 +1040,7 @@ void AutoGradCellImpl::ProcessMetaFuncGraphOp(const GradParamPtr &grad_param, co
   op_grad_info->input_value_grad_type = grad_param->op_grad_info->input_value_grad_type;
   auto meta_graph_grad_param =
     std::make_shared<GradParam>(op_grad_info, grad_param->grad_by_value, grad_param->use_dynamic_shape_process);
-  meta_graph_grad_param->is_jit_graph = true;
+  meta_graph_grad_param->is_ms_function_graph = true;
   // Set to control flow just let it go by ad::Grad, because grad_func_graph with no abstract
   meta_graph_grad_param->is_control_flow = true;
   meta_graph_grad_param->cnode = cnode;
@@ -1100,6 +1060,16 @@ void AutoGradCellImpl::CreateParameterAdjoint(const GradParamPtr &grad_param) co
   for (size_t i = 0; i < graph_parameters.size(); ++i) {
     MS_LOG(DEBUG) << "Get param " << graph_parameters[i]->DebugString();
     ParameterPtr param = ad_param()->tape_->add_parameter();
+    auto tensor = PyNativeAlgo::Common::GetTensorFromParam(graph_parameters[i]);
+    // Weight parameter
+    if (tensor != nullptr) {
+      const auto &param_info = tensor->param_info();
+      MS_EXCEPTION_IF_NULL(param_info);
+      const auto &param_name = param_info->name();
+      param->set_name(param_name);
+      param->debug_info()->set_name(param_name);
+      param->set_default_param(tensor);
+    }
     param->set_abstract(graph_parameters[i]->abstract());
     auto zeros_like_dout = BuildSpecialNode(ad_param()->tape_, GetFakeZeroTensor(), graph_parameters[i]->abstract(),
                                             SpecialType::kZerosLikeType);
@@ -1130,7 +1100,7 @@ ValuePtrList AutoGradCellImpl::GetInputArgs(const CNodePtr &cnode, AnfNodePtrLis
     if (input_node->isa<ValueNode>()) {
       auto v_node = input_node->cast<ValueNodePtr>();
       (void)PyNativeAlgo::Common::SetValueGradInfo(v_node->value(), nullptr, TensorGradType::kConstant);
-      // In case of jit forward graph and pynative bprop graph used same valuenode
+      // In case of ms function forward graph and pynative bprop graph used same valuenode
       auto new_v_node = PyNativeAlgo::Common::CreateValueNodeByValue(v_node->value(), v_node->abstract());
       (void)cnode_inputs->emplace_back(new_v_node);
       (void)input_value.emplace_back(v_node->value());
@@ -1382,7 +1352,7 @@ AnfNodePtr AutoGradCellImpl::BuildKNodeForMakeTuple(const AnfNodePtr &input_node
     (void)make_tuple_dout.emplace_back(d);
     AddUser(dout, d, 1);
   }
-  UpdateNextEdges(variable_adjoint, make_tuple_dout, input_value, input_abs, false);
+  UpdateNextEdges(variable_adjoint, make_tuple_dout, input_value, input_abs);
   (void)ad_param()->anfnode_to_variable_adjoint_.insert(std::make_pair(input_node, variable_adjoint));
   (void)ad_param()->variable_adjoint_set_.insert(variable_adjoint);
   return k_node;
@@ -1435,7 +1405,7 @@ AnfNodePtr AutoGradCellImpl::BuildKNodeForTupleGetItem(const AnfNodePtr &input_n
                      SpecialType::kZerosLikeType)
       ->cast<CNodePtr>();
   UpdateNextEdges(variable_adjoint, {tuple_getitem_dout_value, index_dout_value}, {v_tuple, index_value},
-                  {tuple_item_cnode->input(kIndex1)->abstract(), tuple_item_cnode->input(kIndex2)->abstract()}, false);
+                  {tuple_item_cnode->input(kIndex1)->abstract(), tuple_item_cnode->input(kIndex2)->abstract()});
   AddUser(dout, tuple_getitem_dout_value, index_value_int + 1);
   (void)ad_param()->anfnode_to_variable_adjoint_.insert(std::make_pair(input_node, variable_adjoint));
   (void)ad_param()->variable_adjoint_set_.insert(variable_adjoint);
@@ -1460,9 +1430,7 @@ void AutoGradCellImpl::ConvertValueNodeValueToTensor(const AnfNodePtr &din) {
     const auto &valuenode = din->cast<ValueNodePtr>();
     const auto &value = valuenode->value();
     MS_EXCEPTION_IF_NULL(value);
-    auto type = value->type();
-    if (PyNativeAlgo::Common::IsTensor(value, true) || value->isa<Number>() || value->isa<None>() ||
-        (type != nullptr && type->isa<String>())) {
+    if (PyNativeAlgo::Common::IsTensor(value, true) || value->isa<Number>() || value->isa<None>()) {
       return;
     }
     tensor::TensorPtr tensor_ptr = nullptr;
@@ -1473,8 +1441,7 @@ void AutoGradCellImpl::ConvertValueNodeValueToTensor(const AnfNodePtr &din) {
     } else if (value->isa<ValueList>()) {
       tensor_ptr = opt::CreateTupleTensor(std::make_shared<ValueTuple>(value->cast<ValueListPtr>()->value()));
     } else {
-      MS_LOG(EXCEPTION) << "The value should be a scalar or value tuple, but get type " << value->type_name()
-                        << ", value " << value->ToString();
+      MS_LOG(EXCEPTION) << "The value should be a scalar or value tuple, but get " << value->ToString();
     }
     MS_EXCEPTION_IF_NULL(tensor_ptr);
     valuenode->set_value(tensor_ptr);
@@ -1531,20 +1498,20 @@ void AutoGradCellImpl::ConvertMakeTupleInputToDynamicInput(const AnfNodePtr &nod
 }
 
 CNodePtr AutoGradCellImpl::ConvertConstInputToAttr(const CNodePtr &cnode, const std::string &device_target,
-                                                   bool grad_by_value, bool is_dynamic_shape) {
+                                                   bool is_dynamic_shape) {
   MS_EXCEPTION_IF_NULL(cnode);
   const auto &prim = GetCNodePrimitive(cnode);
   if (prim == nullptr) {
     MS_LOG(DEBUG) << "Get cnode not primitive " << cnode->DebugString();
     return cnode;
   }
-  auto traverse_fn = [this, &device_target, is_dynamic_shape, grad_by_value](const CNodePtr &cnode) {
+  auto traverse_fn = [this, &device_target, is_dynamic_shape](const CNodePtr &cnode) {
     for (size_t i = 1; i < cnode->size(); ++i) {
       // Avoidig infinite loops
       if (!cnode->HasAttr(kIsKNode)) {
         if (cnode->input(i)->isa<CNode>()) {
-          cnode->set_input(i, ConvertConstInputToAttr(cnode->input(i)->cast<CNodePtr>(), device_target, grad_by_value,
-                                                      is_dynamic_shape));
+          cnode->set_input(i,
+                           ConvertConstInputToAttr(cnode->input(i)->cast<CNodePtr>(), device_target, is_dynamic_shape));
         }
       }
     }
@@ -1564,7 +1531,6 @@ CNodePtr AutoGradCellImpl::ConvertConstInputToAttr(const CNodePtr &cnode, const 
   // Change to attr
   const auto &input_names_vec = GetValue<std::vector<std::string>>(input_names);
   AnfNodePtrList new_inputs{NewValueNode(prim)};
-  size_t convert_size = 0;
   for (size_t i = 0; i < cnode->size() - 1; ++i) {
     auto input_node = cnode->input(i + 1);
     MS_EXCEPTION_IF_NULL(input_node);
@@ -1581,18 +1547,13 @@ CNodePtr AutoGradCellImpl::ConvertConstInputToAttr(const CNodePtr &cnode, const 
           return cnode;
         }
       }
-      ++convert_size;
-      if (!grad_by_value) {
-        auto &pair = node_attr_value_[cnode->ToString()];
-        (void)pair.emplace_back(i, value);
-      }
+      cnode->AddAttr(kAttrConvertAttrNode, MakeValue(true));
+      auto &pair = node_attr_value_[cnode->ToString()];
+      (void)pair.emplace_back(std::make_pair(i, value));
       prim->set_attr(input_names_vec[i], value);
     } else {
       (void)new_inputs.emplace_back(input_node);
     }
-  }
-  if (convert_size > 0) {
-    cnode->AddAttr(kAttrConvertAttrNode, MakeValue(convert_size));
   }
   cnode->set_inputs(new_inputs);
   // If cast input is a cast
@@ -1601,8 +1562,7 @@ CNodePtr AutoGradCellImpl::ConvertConstInputToAttr(const CNodePtr &cnode, const 
 }
 
 void AutoGradCellImpl::UpdateNextEdges(const VariableAdjointPtr &variable, const std::vector<CNodePtr> &dins,
-                                       const ValuePtrList &input_value, const abstract::AbstractBasePtrList &abs,
-                                       bool grad_by_value) {
+                                       const ValuePtrList &input_value, const abstract::AbstractBasePtrList &abs) {
   size_t input_size = input_value.size();
   if (dins.size() != input_size) {
     MS_LOG(EXCEPTION) << "The size of dins " << dins.size() << " is not same as input_value " << input_size;
@@ -1615,7 +1575,7 @@ void AutoGradCellImpl::UpdateNextEdges(const VariableAdjointPtr &variable, const
                   << din->DebugString();
 #ifndef ENABLE_TEST
     // VM no need run pass
-    din = ConvertConstInputToAttr(din, device_target_, grad_by_value);
+    din = ConvertConstInputToAttr(din, device_target_);
     ConvertValueNodeValueToTensor(din);
 #endif
     UpdateNextEdge(fn, din, input_value[i], abs[i]);
@@ -1725,9 +1685,9 @@ ParameterPtr AutoGradCellImpl::AddParameterNode(const tensor::TensorPtr &tensor,
   return param;
 }
 
-AnfNodePtrList AutoGradCellImpl::ExtractParamters(const tensor::TensorPtrList &weights) const {
+AnfNodePtrList AutoGradCellImpl::ExtractParamters(const tensor::TensorPtrList weights) const {
   AnfNodePtrList params;
-  for (const auto &weight : weights) {
+  for (auto weight : weights) {
     auto parameter = ExtractParameter(weight);
     MS_EXCEPTION_IF_NULL(parameter);
     (void)params.emplace_back(std::move(parameter));
@@ -1746,8 +1706,8 @@ void AutoGradCellImpl::UpdateSensParameter(const ValuePtr &value) {
     }
   } else if (value->isa<ValueSequence>()) {
     const auto &value_seq = value->cast<ValueSequencePtr>()->value();
-    for (const auto &v : value_seq) {
-      UpdateSensParameter(v);
+    for (size_t i = 0; i < value_seq.size(); ++i) {
+      UpdateSensParameter(value_seq[i]);
     }
   }
 }
@@ -2091,8 +2051,8 @@ AnfNodePtr AutoGradCellImpl::GetWeightGrad(bool grad_weights, const tensor::Tens
   if (weight_param_is_tuple) {
     AnfNodePtrList weights_grad_list{NewValueNode(prim::kPrimMakeTuple)};
     AbstractBasePtrList weights_grad_spec;
-    for (const auto &weight : weights) {
-      auto grad_node = GetGradNodeByIndex(weight);
+    for (size_t index = 0; index < weights.size(); ++index) {
+      auto grad_node = GetGradNodeByIndex(weights[index]);
       MS_EXCEPTION_IF_NULL(grad_node);
       (void)weights_grad_list.emplace_back(grad_node);
       (void)weights_grad_spec.emplace_back(grad_node->abstract());
@@ -2185,8 +2145,8 @@ void AutoGradCellImpl::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new
     size_t index = pair_node.second;
     if (index >= cnode->size()) {
       // After convert attr cnode input will less
-      if (auto v = cnode->GetAttr(kAttrConvertAttrNode); v != nullptr) {
-        index -= GetValue<size_t>(v);
+      if (cnode->HasAttr(kAttrConvertAttrNode)) {
+        index -= node_attr_value_[cnode->ToString()].size();
       } else {
         MS_LOG(EXCEPTION) << "exception for index: " << index << "greater than cnode size: " << cnode->size();
       }
@@ -2280,7 +2240,7 @@ void AutoGradCellImpl::ReplacePrimalParameter(const AnfNodePtrList &weights, boo
 void ClearPyNativeAutoGradStaticRes() {
   node_attr_value_.clear();
   pass_grad_graph_.clear();
-  jit_call_graph_compile_cache_.clear();
+  ms_function_call_graph_compile_cache_.clear();
 }
 }  // namespace autograd
 }  // namespace pynative

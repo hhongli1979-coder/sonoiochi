@@ -123,9 +123,9 @@ class HistogramFixedWidthHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     // call cuda kernel
-    auto status = CalHistogramFixedWidth(inputx_num_, input_x_ptr, levels_ptr, output_ptr, level_size_,
-                                         reinterpret_cast<cudaStream_t>(cuda_stream));
-    CHECK_CUDA_STATUS_WITH_RET(status, kernel_name_, -1);
+    CalHistogramFixedWidth(inputx_num_, input_x_ptr, levels_ptr, output_ptr, level_size_,
+                           reinterpret_cast<cudaStream_t>(cuda_stream));
+
     return 0;
   }
 

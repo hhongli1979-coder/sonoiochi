@@ -52,7 +52,7 @@ __global__ void UniformRealKernel(int seed, curandStatePhilox4_32_10_t *globalSt
   return;
 }
 
-template <typename S>
+template<typename S>
 __global__ void TruncatedNormalKernel(int seed, curandState *globalState, S *output, size_t count) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < (count); i += blockDim.x * gridDim.x) {
     S random_data;
@@ -60,7 +60,7 @@ __global__ void TruncatedNormalKernel(int seed, curandState *globalState, S *out
     random_data = (S)curand_normal(&globalState[i]);
     do {
       random_data = (S)curand_normal(&globalState[i]);
-    } while (random_data < -(S)0.2 || random_data > (S)0.2);
+    }while(random_data < -(S)0.2 || random_data > (S)0.2);
     output[i] = random_data;
   }
   return;
@@ -90,8 +90,8 @@ __global__ void StandardLaplaceKernel(int seed, curandState *globalState, T *out
 }
 
 template <typename T>
-cudaError_t StandardNormal(int seed, int seed2, int seed_offset, curandStatePhilox4_32_10_t *globalState, T *output,
-                           size_t count, cudaStream_t cuda_stream) {
+void StandardNormal(int seed, int seed2, int seed_offset, curandStatePhilox4_32_10_t *globalState, T *output,
+                    size_t count, cudaStream_t cuda_stream) {
   int RNG_seed = 0;
   std::random_device rd;
   if (seed2 != 0) {
@@ -102,13 +102,12 @@ cudaError_t StandardNormal(int seed, int seed2, int seed_offset, curandStatePhil
     RNG_seed = static_cast<int>(rd());
   }
   NormalKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed + seed_offset, globalState, output, count);
-  return GetCudaStatus();
+  return;
 }
 
 template <typename T>
-cudaError_t UniformInt(int seed, int seed2, curandStatePhilox4_32_10_t *globalState, T *input1, size_t input_size_1,
-                       T *input2, size_t input_size_2, T *output, size_t count, cudaStream_t cuda_stream,
-                       bool *host_error_res) {
+bool UniformInt(int seed, int seed2, curandStatePhilox4_32_10_t *globalState, T *input1, size_t input_size_1,
+                T *input2, size_t input_size_2, T *output, size_t count, cudaStream_t cuda_stream) {
   int RNG_seed = 0;
   std::random_device rd;
   if (seed2 != 0) {
@@ -118,16 +117,17 @@ cudaError_t UniformInt(int seed, int seed2, curandStatePhilox4_32_10_t *globalSt
   } else {
     RNG_seed = static_cast<int>(rd());
   }
-  UniformIntKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState, input1, input_size_1,
-                                                                       input2, input_size_2, output, count);
+  bool host_error_res = false;
+  UniformIntKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>
+               (RNG_seed, globalState, input1, input_size_1, input2, input_size_2, output, count);
   cudaDeviceSynchronize();
-  cudaMemcpyFromSymbol(host_error_res, dev_error_res, sizeof(bool));
-  return GetCudaStatus();
+  cudaMemcpyFromSymbol(&host_error_res, dev_error_res, sizeof(bool));
+  return host_error_res;
 }
 
 template <typename T>
-cudaError_t UniformReal(int seed, int seed2, curandStatePhilox4_32_10_t *globalState, T *output, size_t count,
-                        cudaStream_t cuda_stream) {
+void UniformReal(int seed, int seed2, curandStatePhilox4_32_10_t *globalState, T *output, size_t count,
+                 cudaStream_t cuda_stream) {
   int RNG_seed = 0;
   std::random_device rd;
   if (seed2 != 0) {
@@ -138,12 +138,11 @@ cudaError_t UniformReal(int seed, int seed2, curandStatePhilox4_32_10_t *globalS
     RNG_seed = static_cast<int>(rd());
   }
   UniformRealKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState, output, count);
-  return GetCudaStatus();
+  return;
 }
 
-template <typename S>
-cudaError_t TruncatedNormal(int seed, int seed2, curandState *globalState, S *output, size_t count,
-                            cudaStream_t cuda_stream) {
+template<typename S>
+void TruncatedNormal(int seed, int seed2, curandState *globalState, S *output, size_t count, cudaStream_t cuda_stream) {
   int RNG_seed = 0;
   std::random_device rd;
   if (seed2 != 0) {
@@ -154,12 +153,12 @@ cudaError_t TruncatedNormal(int seed, int seed2, curandState *globalState, S *ou
     RNG_seed = static_cast<int>(rd());
   }
   TruncatedNormalKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState, output, count);
-  return GetCudaStatus();
+  return;
 }
 
 template <typename R, typename T>
-cudaError_t RandomPoisson(int seed, int seed2, curandState *globalState, R *rate, int64_t rate_size, T *output,
-                          size_t count, cudaStream_t cuda_stream) {
+void RandomPoisson(int seed, int seed2, curandState *globalState, R *rate, int64_t rate_size, T *output, size_t count,
+                   cudaStream_t cuda_stream) {
   int RNG_seed = 0;
   std::random_device rd;
   if (seed2 != 0) {
@@ -171,12 +170,11 @@ cudaError_t RandomPoisson(int seed, int seed2, curandState *globalState, R *rate
   }
   RandomPoissonKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState, rate, rate_size,
                                                                           output, count);
-  return GetCudaStatus();
+  return;
 }
 
 template <typename T>
-cudaError_t StandardLaplace(int seed, int seed2, curandState *globalState, T *output, size_t count,
-                            cudaStream_t cuda_stream) {
+void StandardLaplace(int seed, int seed2, curandState *globalState, T *output, size_t count, cudaStream_t cuda_stream) {
   int RNG_seed = 0;
   std::random_device rd;
   if (seed2 != 0) {
@@ -189,40 +187,39 @@ cudaError_t StandardLaplace(int seed, int seed2, curandState *globalState, T *ou
   T min_num = std::nextafter(0, 1);
   StandardLaplaceKernel<<<GET_BLOCKS(count), GET_THREADS, 0, cuda_stream>>>(RNG_seed, globalState, output, count,
                                                                             min_num);
-  return GetCudaStatus();
+  return;
 }
 
-template CUDA_LIB_EXPORT cudaError_t StandardNormal<float>(int seed, int seed2, int seed_offset,
-                                                           curandStatePhilox4_32_10_t *globalState, float *output,
-                                                           size_t count, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t StandardNormal<int>(int seed, int seed2, int seed_offset,
-                                                         curandStatePhilox4_32_10_t *globalState, int *output,
-                                                         size_t count, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t UniformInt<float>(int seed, int seed2, curandStatePhilox4_32_10_t *globalState,
-                                                       float *input1, size_t input_size_1, float *input2,
-                                                       size_t input_size_2, float *output, size_t count,
-                                                       cudaStream_t cuda_stream, bool *host_error_res);
-template CUDA_LIB_EXPORT cudaError_t UniformInt<int>(int seed, int seed2, curandStatePhilox4_32_10_t *globalState,
-                                                     int *input1, size_t input_size_1, int *input2, size_t input_size_2,
-                                                     int *output, size_t count, cudaStream_t cuda_stream,
-                                                     bool *host_error_res);
-template CUDA_LIB_EXPORT cudaError_t UniformReal<float>(int seed, int seed2, curandStatePhilox4_32_10_t *globalState,
-                                                        float *output, size_t count, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t UniformReal<int>(int seed, int seed2, curandStatePhilox4_32_10_t *globalState,
-                                                      int *output, size_t count, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t TruncatedNormal<half>(int seed, int seed2, curandState *globalState, half *output,
-                                                           size_t count, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t TruncatedNormal<float>(int seed, int seed2, curandState *globalState,
-                                                            float *output, size_t count, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t TruncatedNormal<double>(int seed, int seed2, curandState *globalState,
-                                                             double *output, size_t count, cudaStream_t cuda_stream);
-#define ADD_RANDOM_POISSON(rate_type, output_type)                                                          \
-  template CUDA_LIB_EXPORT cudaError_t RandomPoisson<rate_type, output_type>(                               \
-    int seed, int seed2, curandState *globalState, rate_type *rate, int64_t rate_size, output_type *output, \
-    size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void StandardNormal<float>(int seed, int seed2, int seed_offset,
+                                                    curandStatePhilox4_32_10_t *globalState, float *output,
+                                                    size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void StandardNormal<int>(int seed, int seed2, int seed_offset,
+                                                  curandStatePhilox4_32_10_t *globalState, int *output, size_t count,
+                                                  cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT bool UniformInt<float>(int seed, int seed2, curandStatePhilox4_32_10_t *globalState,
+                                                float *input1, size_t input_size_1, float *input2, size_t input_size_2,
+                                                float *output, size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT bool UniformInt<int>(int seed, int seed2, curandStatePhilox4_32_10_t *globalState, int *input1,
+                                              size_t input_size_1, int *input2, size_t input_size_2, int *output,
+                                              size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void UniformReal<float>(int seed, int seed2, curandStatePhilox4_32_10_t *globalState,
+                                                 float *output, size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void UniformReal<int>(int seed, int seed2, curandStatePhilox4_32_10_t *globalState,
+                                               int *output, size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void TruncatedNormal<half>(int seed, int seed2,  curandState *globalState,
+                                                    half *output, size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void TruncatedNormal<float>(int seed, int seed2,  curandState *globalState,
+                                                     float *output, size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void TruncatedNormal<double>(int seed, int seed2,  curandState *globalState,
+                                                      double *output, size_t count, cudaStream_t cuda_stream);
+#define ADD_RANDOM_POISSON(rate_type, output_type) \
+  template CUDA_LIB_EXPORT void RandomPoisson<rate_type, output_type>(int seed, int seed2, curandState *globalState, \
+                                                                      rate_type *rate, int64_t rate_size, \
+                                                                      output_type *output, size_t count, \
+                                                                      cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT cudaError_t StandardLaplace<float>(int seed, int seed2, curandState *globalState,
-                                                            float *output, size_t count, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT void StandardLaplace<float>(int seed, int seed2, curandState *globalState,
+                                                    float *output, size_t count, cudaStream_t cuda_stream);
 
 ADD_RANDOM_POISSON(half, half)
 ADD_RANDOM_POISSON(half, float)

@@ -814,6 +814,11 @@ class Squeeze(Primitive):
         [[1. 1.]
          [1. 1.]
          [1. 1.]]
+        >>> input_x = Tensor(2.1+2j, mindspore.complex64)
+        >>> squeeze = ops.Squeeze()
+        >>> output = squeeze(input_x)
+        >>> print(output)
+        (2.1+2j)
     """
 
     @prim_attr_register
@@ -1479,20 +1484,10 @@ class MatrixDiagPartV3(Primitive):
     Refer to :func:`mindspore.ops.matrix_diag_part` for more details.
 
     Args:
-        align (str, optional): specifies how superdiagonals and subdiagonals should be aligned.
-            Supported values: ``"RIGHT_LEFT"`` , ``"LEFT_RIGHT"`` , ``"LEFT_LEFT"`` , ``"RIGHT_RIGHT"`` .
-            Default: ``"RIGHT_LEFT"`` .
-
-            - When set to ``"RIGHT_LEFT"`` , the alignment of superdiagonals will be towards the right side
-              (padding the row on the left), while subdiagonals will be towards the left side
-              (padding the row on the right)
-            - When set to ``"LEFT_RIGHT"`` , the alignment of superdiagonals will be towards the left side
-              (padding the row on the right), while subdiagonals will be towards the right side
-              (padding the row on the left)
-            - When set to ``"LEFT_LEFT"`` , the alignment of  both superdiagonals and subdiagonals will be towards
-              the left side(padding the row on the right).
-            - When set to ``"RIGHT_RIGHT"`` , the alignment of both superdiagonals and subdiagonals will be towards
-              the right side(padding the row on the left).
+        align (str, optional): An optional string from: "RIGHT_LEFT"(default),
+            "LEFT_RIGHT", "LEFT_LEFT", "RIGHT_RIGHT".
+            It specifies how superdiagonals and subdiagonals should be aligned, respectively. "RIGHT_LEFT"
+            aligns superdiagonals to the right (left-pads the row) and subdiagonals to the left (right-pads the row).
 
     Inputs:
         - **x** (Tensor) - Rank r, where r >= 2.
@@ -1711,6 +1706,7 @@ class Fill(PrimitiveWithCheck):
         Deprecated
     """
 
+    @deprecated("2.2", "ops.FillV2", False)
     @prim_attr_register
     def __init__(self):
         """Initialize Fill"""
@@ -3388,9 +3384,6 @@ class ReverseV2(Primitive):
         for i, each in enumerate(axis):
             validator.check_value_type(f'axis[{i}]', each, [int], self.name)
         self.axis = axis
-        if isinstance(axis, list):
-            self.axis = tuple(axis)
-            self.add_prim_attr('axis', self.axis)
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
@@ -6191,6 +6184,14 @@ class BroadcastTo(PrimitiveWithCheck):
         >>> print(output)
         [[1. 1.]
          [2. 2.]]
+        >>>
+        >>> shape = (1, 3, 3)
+        >>> x = Tensor(2.1+2j, mindspore.complex64)
+        >>> output = ops.BroadcastTo(shape=shape)(x)
+        >>> print(output)
+        [[[2.1+2.j 2.1+2.j 2.1+2.j]
+         [2.1+2.j 2.1+2.j 2.1+2.j]
+         [2.1+2.j 2.1+2.j 2.1+2.j]]]
     """
 
     @prim_attr_register

@@ -28,7 +28,7 @@
 #include "ir/func_graph_cloner.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindspore/core/ops/packfunc.h"
-#include "pipeline/jit/ps/parse/parse.h"
+#include "pipeline/jit/parse/parse.h"
 
 namespace mindspore {
 namespace expander {
@@ -99,8 +99,7 @@ void ReorderParamsForReuseGraph(const FuncGraphPtr &graph, const PrimitivePyPtr 
   std::vector<AnfNodePtr> new_params{};
   for (auto &i : old_params) {
     auto found_in_fv_list = find_if(parameters.begin(), parameters.end(), [&i](const AnfNodePtr &fv_param) {
-      auto name = i->cast<ParameterPtr>()->name();
-      return !name.empty() && name == fv_param->cast<ParameterPtr>()->name();
+      return !i->ToString().empty() && i->ToString() == fv_param->ToString();
     });
     if (found_in_fv_list == parameters.end()) {
       new_params.push_back(i);
@@ -108,8 +107,7 @@ void ReorderParamsForReuseGraph(const FuncGraphPtr &graph, const PrimitivePyPtr 
   }
   for (auto &i : parameters) {
     auto found_in_fv_list = find_if(old_params.begin(), old_params.end(), [&i](const AnfNodePtr &fv_param) {
-      auto name = i->cast<ParameterPtr>()->name();
-      return !name.empty() && name == fv_param->cast<ParameterPtr>()->name();
+      return !i->ToString().empty() && i->ToString() == fv_param->ToString();
     });
     if (found_in_fv_list != old_params.end()) {
       new_params.push_back(*found_in_fv_list);

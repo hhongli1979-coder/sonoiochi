@@ -35,9 +35,7 @@ bool FastGeLUGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
   T *input_addr = GetDeviceAddress<T>(inputs, 0);
   T *output_addr = GetDeviceAddress<T>(outputs, 0);
 
-  auto status = FastGelu(static_cast<size_t>(input_elements_), input_addr, output_addr,
-                         reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_STATUS(status, kernel_name_);
+  FastGelu(static_cast<size_t>(input_elements_), input_addr, output_addr, reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 

@@ -434,7 +434,7 @@ class SparseToDense(Primitive):
         ValueError: If `sparse_shape`, shape of `indices` and shape of `values` don't meet the parameter description.
 
     Supported Platforms:
-        ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -2602,8 +2602,6 @@ class RaggedTensorToTensor(Primitive):
                 raise ValueError(
                     f"For {self.name}, the each element of row_partition_types must be 'ROW_SPLITS' "
                     f"when row_splits tensor.")
-        self.num_row_partition_tensors = len(row_partition_types)
-        self.add_prim_attr("num_row_partition_tensors", self.num_row_partition_tensors)
 
 
 class SparseCross(Primitive):

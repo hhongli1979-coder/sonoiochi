@@ -20,9 +20,9 @@
 #include <algorithm>
 #include <tuple>
 #include <regex>
-#include "ops/structure_ops.h"
-#include "ops/sequence_ops.h"
-#include "ops/framework_ops.h"
+#include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "abstract/abstract_value.h"
@@ -34,11 +34,11 @@
 #include "utils/symbolic.h"
 #include "include/common/pybind_api/api_register.h"
 #include "ir/signature.h"
-#include "pipeline/jit/ps/debug/trace.h"
+#include "pipeline/jit/debug/trace.h"
 #include "utils/interpret_node_recorder.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
-#include "pipeline/jit/ps/parse/resolve.h"
+#include "pipeline/jit/parse/resolve.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -763,7 +763,7 @@ void GenerateFuncGraphByPosition(const FuncGraphPtr &fg, const AbstractTuplePtr 
     auto int_val = LongToSize(dyn_cast<Int64Imm>(val)->value());
     ++int_val;  // Ignore the env position.
     if (int_val >= tuple_arg->size()) {
-      MS_EXCEPTION(IndexError) << "Position index " << (int_val - 1) << " is exceed input size.";
+      MS_EXCEPTION(IndexError) << "The index " << (int_val - 1) << " is out of range [0, " << tuple_arg->size() << ").";
     }
     if (!CanGradArgument(tuple_arg, int_val)) {
       continue;
@@ -1155,12 +1155,7 @@ void CheckPrimBpropReturnSparse(const FuncGraphPtr &primal_graph) {
                    if (has_sparse_bprop_prim) {
                      return EXCLUDE;
                    }
-                   PrimitivePtr prim = nullptr;
-                   if (node->isa<CNode>()) {
-                     prim = GetCNodePrimitiveWithoutDoSignature(node);
-                   } else {
-                     prim = GetPrimitiveWithoutDoSignature(node);
-                   }
+                   auto prim = GetCNodePrimitiveWithoutDoSignature(node);
                    if (prim != nullptr) {
                      bool sparse_bprop = GetPrimitiveFlag(prim, GRAPH_FLAG_BPROP_RETURN_SPARSE);
                      if (sparse_bprop) {
@@ -1466,7 +1461,7 @@ FuncGraphPtr VmapOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
   ValuePtr in_axes = CheckAxes(in_axes_arg, true, nparam, cell_size);
   ValuePtr out_axes = CheckAxes(out_axes_arg);
 
-  PrimitivePtr kprim_vmap = std::make_shared<Primitive>(kVmapOpName, kSideEffectPropagate);
+  PrimitivePtr kprim_vmap = std::make_shared<Primitive>(prim::kVmap, kSideEffectPropagate);
   kprim_vmap->set_attr("in_axes", in_axes);
   kprim_vmap->set_attr("out_axes", out_axes);
   kprim_vmap->set_attr("cell_size", MakeValue(cell_size));

@@ -34,6 +34,8 @@
 #endif
 namespace mindspore {
 namespace pynative {
+bool IsRealOp(const PrimitivePtr &prim);
+bool IsRealOp(const AnfNodePtr &cnode);
 class PyNativeExecutor;
 namespace PyNativeAlgo {
 // Common function
@@ -68,7 +70,6 @@ struct Common {
   static TensorGradType SetTensorGradInfo(const tensor::TensorPtr &tensor, const TopCellInfoPtr &top_cell);
   static void SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info, const FuncGraphPtr &func_graph,
                                           const TopCellInfoPtr &top_cell);
-  static void ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position);
 };
 
 // Parser python

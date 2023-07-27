@@ -57,8 +57,7 @@ enum OperatorType {
   kRecStridedSlice,
   kRecArgWithValue,
   kRecUnsortedSegmentOp,
-  kRecBatchMatMul,
-  kRecCum
+  kRecBatchMatMul
 };
 
 enum InfoType { kApplication, kConstant };
@@ -79,7 +78,7 @@ class Graph {
     std::vector<size_t> node_in;
     // Nodes that point from this node
     std::vector<size_t> node_out;
-    // Nodes that point to this node via auxiliary edges
+    // Nodes that point to this node via auxliary edges
     std::vector<size_t> node_in_aux;
     // Input indices of the nodes that point to this node via auxliary edges
     std::vector<size_t> node_in_aux_idx;

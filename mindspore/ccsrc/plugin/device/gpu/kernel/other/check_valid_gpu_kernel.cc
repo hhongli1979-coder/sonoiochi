@@ -75,9 +75,7 @@ bool CheckValidGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
     return false;
   }
   const size_t size = block_size / coordinate;
-  auto status =
-    CheckValid(size, anchor_boxes_addr, img_metas_addr, valid_addr, reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_STATUS(status, kernel_name_);
+  CheckValid(size, anchor_boxes_addr, img_metas_addr, valid_addr, reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 

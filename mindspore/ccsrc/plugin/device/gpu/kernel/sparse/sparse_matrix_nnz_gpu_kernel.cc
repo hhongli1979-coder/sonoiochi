@@ -89,9 +89,8 @@ bool SparseMatrixNNZGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
   T *batch_pointers = GetDeviceAddress<T>(inputs, kIndex1);
   int32_t *output = GetDeviceAddress<int32_t>(outputs, kIndex0);
 
-  auto status = CalSparseMatrixNNZ(output_elements_, batch_pointers, output, device_id_,
-                                   reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_STATUS(status, kernel_name_);
+  CalSparseMatrixNNZ(output_elements_, batch_pointers, output, device_id_,
+                     reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 

@@ -195,6 +195,14 @@ void CacheForGraphExecuteList(const OpCompilerInfoPtr &op_compiler_info,
     (void)op_compiler_info->execute_kernel_list_.emplace_back(exe_kernel_info);
   }
 }
+
+void CheckBackendPolicy() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->backend_policy() == "ge") {
+    MS_LOG(EXCEPTION) << "GE backend is not support in PyNative RunOp!";
+  }
+}
 }  // namespace
 
 OpCompiler::OpCompiler() {
@@ -269,8 +277,7 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   }
 
   MS_LOG(INFO) << "Run Op cache miss " << op_run_info->base_op_run_info.graph_info;
-  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeOpCompile,
-                                     graph_info, true);
+  CheckBackendPolicy();
 
   *single_op_cache_hit = false;
   // Generate kernel graph.
@@ -304,7 +311,6 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   std::vector<KernelWithIndex> outputs_with_index;
   std::vector<size_t> outputs_tensor_num;
   std::vector<std::string> outputs_padding_type;
-  bool graph_output_dynamic = false;
   for (auto &node : output_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     const auto &output_with_index = common::AnfAlgo::VisitKernel(node, 0);
@@ -314,21 +320,12 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
                                   ? AnfAlgo::GetOutputReshapeType(output_with_index.first, output_with_index.second)
                                   : "");
     (void)outputs_padding_type.emplace_back(padding_type);
-
-    MS_EXCEPTION_IF_NULL(output_with_index.first);
-    const auto &abstract = output_with_index.first->abstract();
-    MS_EXCEPTION_IF_NULL(abstract);
-    const auto &shape = abstract->BuildShape();
-    MS_EXCEPTION_IF_NULL(shape);
-    if (shape->IsDynamic()) {
-      graph_output_dynamic = true;
-    }
   }
   AnfAlgo::UpdateGraphValidRefPair(graph);
 
-  auto op_compiler_info = std::make_shared<OpCompilerInfo>(
-    graph_info, graph->graph_id(), graph, device_context, op_run_info->base_op_run_info.need_earse_cache,
-    graph_output_dynamic, outputs_with_index, outputs_tensor_num, outputs_padding_type);
+  auto op_compiler_info = std::make_shared<OpCompilerInfo>(graph_info, graph->graph_id(), graph, outputs_with_index,
+                                                           outputs_tensor_num, outputs_padding_type, device_context,
+                                                           op_run_info->base_op_run_info.need_earse_cache);
 
   graph->set_graph_info(graph_info);
   ConvertGraphToExecuteInfo(op_compiler_info);
@@ -362,8 +359,8 @@ void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const Dev
 }
 
 #ifdef ENABLE_D
-std::string GetGraphInfoForAscendSpecial(const pynative::BaseOpRunInfo &op_info, const PrimitivePtr &op_prim,
-                                         const std::string &graph_info) {
+std::string GetGraphInfoEnableD(const pynative::BaseOpRunInfo &op_info, const PrimitivePtr &op_prim,
+                                const std::string &graph_info) {
   std::string ascend_special_info = graph_info;
   auto op_name = op_prim->name();
   auto ms_context = MsContext::GetInstance();
@@ -393,18 +390,6 @@ std::string GetGraphInfoForAscendSpecial(const pynative::BaseOpRunInfo &op_info,
   return ascend_special_info;
 }
 #endif
-
-std::set<int64_t> GetInputDependValueList(const PrimitivePtr &op_prim) {
-  std::set<int64_t> depend_list;
-  auto op_infer_opt = abstract::GetPrimitiveInferImpl(op_prim);
-  if (op_infer_opt.has_value()) {
-    auto op_infer = op_infer_opt.value().Get();
-    if (op_infer != nullptr) {
-      depend_list = op_infer->GetValueDependArgIndices();
-    }
-  }
-  return depend_list;
-}
 
 std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_info,
                                              const PrimitivePtr &op_prim) const {
@@ -438,7 +423,6 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
       graph_info.append(element.second->ToString());
     });
   }
-  auto depend_list = GetInputDependValueList(op_prim);
   for (size_t index = 0; index < op_info.input_tensor.size(); ++index) {
     const auto &input_tensor = op_info.input_tensor[index];
     MS_EXCEPTION_IF_NULL(input_tensor);
@@ -467,9 +451,8 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
       MS_EXCEPTION_IF_NULL(p_address);
       graph_info += p_address->format();
     }
-    // For constant input or op depend input value
-    if (op_info.input_mask[index] == kValueNodeTensorMask ||
-        (!depend_list.empty() && depend_list.find(index) != depend_list.end())) {
+    // For constant input
+    if (op_info.input_mask[index] == kValueNodeTensorMask) {
       graph_info += common::AnfAlgo::GetTensorValueString(input_tensor);
     }
     graph_info += "_";
@@ -482,7 +465,7 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
 
 #ifdef ENABLE_D
   // Ascend special info.
-  graph_info = GetGraphInfoForAscendSpecial(op_info, op_prim, graph_info);
+  graph_info = GetGraphInfoEnableD(op_info, op_prim, graph_info);
 #endif
 
   return graph_info;

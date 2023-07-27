@@ -270,7 +270,7 @@ static std::shared_ptr<AscendDeviceInfo> GetAscendDeviceInfo(const std::shared_p
     return nullptr;
   }
   auto &device_infos = context->MutableDeviceInfo();
-  if (device_infos.size() != 1 || device_infos[0] == nullptr) {
+  if (device_infos.size() != 1) {
     return nullptr;
   }
   auto ascend_info = device_infos[0]->Cast<AscendDeviceInfo>();
@@ -289,14 +289,14 @@ static void SetOption(std::map<std::string, std::string> *aoe_options, const std
   if (it == config_options.end()) {
     return;
   }
-  (*aoe_options)[key] = it->second;
+  aoe_options->emplace(key, it->second);
 }
 
 static void SetOption(std::map<std::string, std::string> *aoe_options, const std::string &key,
                       const std::function<std::string()> &func) {
   auto option = func();
   if (!option.empty()) {
-    (*aoe_options)[key] = option;
+    aoe_options->emplace(key, option);
   }
 }
 

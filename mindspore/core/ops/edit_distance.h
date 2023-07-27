@@ -22,14 +22,14 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameEditDistance = "EditDistance";
+constexpr auto kNormalize = "normalize";
 /// \brief Computes the Levenshtein Edit Distance of two sparse tensors.
 /// Refer to Python API @ref mindspore.ops.EditDistance for more details.
 class MIND_API EditDistance : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(EditDistance);
   /// \brief Constructor.
-  EditDistance() : BaseOperator(kNameEditDistance) {}
+  EditDistance() : BaseOperator(prim::kEditDistance) {}
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.EditDistance for the inputs.
   void Init(const bool normalize = true);
   /// \brief Set normalize.

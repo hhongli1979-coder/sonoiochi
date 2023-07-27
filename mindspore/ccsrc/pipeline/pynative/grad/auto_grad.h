@@ -63,14 +63,14 @@ struct GradParam {
   bool is_control_flow{false};
   size_t input_size{0};
 
-  // For jit domain
+  // For ms function domain
   bool has_added_v{false};
-  bool is_jit_graph{false};
-  bool is_jit_self_dynamic_shape{false};
+  bool is_ms_function_graph{false};
+  bool is_ms_function_self_dynamic_shape{false};
 
   // For KPynativeWithFProp used
   FuncGraphPtr fg{nullptr};
-  // grad func graph for jit or fg
+  // grad func graph for ms_function or fg
   FuncGraphPtr source_fg{nullptr};
   // Op forward output used in bprop graph
   std::string graph_cache_key;
@@ -177,7 +177,7 @@ class AutoGradCellImpl {
   ~AutoGradCellImpl() = default;
   // Reverse connect bprop of op
   bool KPynativeOp(const GradParamPtr &grad_param);
-  // Reverse connect jit or higher order sub bprop funcgraph
+  // Reverse connect ms_function or higher order sub bprop funcgraph
   bool KPynativeWithFProp(const GradParamPtr &grad_param);
   // Update top cell output, record last_node
   void UpdateOutputNodeOfTopCell(const ValuePtr &sens_out);
@@ -192,7 +192,7 @@ class AutoGradCellImpl {
   }
   FuncGraphPtr GradFuncGraph(const GradParamPtr &grad_param);
   AnfNodePtr GetKnode(const PrimitivePtr &prim, const CNodePtr &cnode, const AnfNodePtrList &cnode_inputs,
-                      bool jit_by_value);
+                      bool ms_function_by_value);
   CNodePtr GetBpropGraphCNode(const GradParamPtr &grad_param, const AnfNodePtrList &args, AnfNodePtr *const tape_dout);
   CNodePtr GetBPropFromExpander(const GradParamPtr &grad_param, const AnfNodePtrList &args,
                                 AnfNodePtr *const tape_dout);
@@ -209,7 +209,7 @@ class AutoGradCellImpl {
                                     const VariableAdjointPtr &variable_adjoint, bool is_custom_prim);
   // Back propagate for one node;
   void UpdateNextEdges(const VariableAdjointPtr &variable, const std::vector<CNodePtr> &dins,
-                       const ValuePtrList &input_value, const abstract::AbstractBasePtrList &abs, bool grad_by_value);
+                       const ValuePtrList &input_value, const abstract::AbstractBasePtrList &abs);
   void UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePtr &din, const ValuePtr &input_arg,
                       const AbstractBasePtr &abs);
 
@@ -219,7 +219,7 @@ class AutoGradCellImpl {
   ParameterPtr AddParameterNode(const tensor::TensorPtr &tensor, const abstract::AbstractBasePtr &abs);
   AnfNodePtr MapParameter(const ValuePtr &value, const abstract::AbstractBasePtr &abs);
   ParameterPtr ExtractParameter(const tensor::TensorPtr &tensor) const;
-  AnfNodePtrList ExtractParamters(const tensor::TensorPtrList &weights) const;
+  AnfNodePtrList ExtractParamters(const tensor::TensorPtrList weights) const;
   void UpdateSensParameter(const ValuePtr &value);
   AnfNodePtr TraceShape(const FunctionNodePtr &fn, const ValuePtr &out_value, const abstract::AbstractBasePtr &out_abs,
                         const tensor::TensorPtr &input_tensor, const AnfNodePtr &din);
@@ -263,7 +263,7 @@ class AutoGradCellImpl {
 
   // Convert pass
   void ConvertValueNodeValueToTensor(const AnfNodePtr &din);
-  CNodePtr ConvertConstInputToAttr(const CNodePtr &cnode, const std::string &device_target, bool grad_by_value,
+  CNodePtr ConvertConstInputToAttr(const CNodePtr &cnode, const std::string &device_target,
                                    bool is_dynamic_shape = false);
   void ConvertMakeTupleInputToDynamicInput(const AnfNodePtr &node);
 

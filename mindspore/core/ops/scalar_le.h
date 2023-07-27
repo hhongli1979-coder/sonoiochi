@@ -26,7 +26,7 @@ class MIND_API scalar_le : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(scalar_le);
   /// \brief Constructor.
-  scalar_le() : BaseOperator(kScalarLeOpName) {}
+  scalar_le() : BaseOperator(prim::kScalarLe) {}
   /// \brief Init.
   void Init() const {}
 };

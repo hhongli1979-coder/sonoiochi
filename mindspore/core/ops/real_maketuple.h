@@ -26,7 +26,7 @@ class MIND_API RealMakeTuple : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(RealMakeTuple);
   /// \brief Constructor.
-  RealMakeTuple() : BaseOperator(kRealMakeTupleOpName) {}
+  RealMakeTuple() : BaseOperator(prim::kRealMakeTuple) {}
   /// \brief Init.
   void Init() const {}
 };

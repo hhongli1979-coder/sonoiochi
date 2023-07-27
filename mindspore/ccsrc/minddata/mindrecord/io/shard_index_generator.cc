@@ -332,7 +332,7 @@ Status ShardIndexGenerator::BindParameterExecuteSQL(sqlite3 *db, const std::stri
           RETURN_STATUS_UNEXPECTED_MR("[Internal ERROR] Failed to bind parameter of sql, key index: " +
                                       std::to_string(index) + ", value: " + field_value);
         }
-      } else if (field_type == "REAL") {
+      } else if (field_type == "NUMERIC") {
         if (sqlite3_bind_double(stmt, index, std::stold(field_value)) != SQLITE_OK) {
           (void)sqlite3_finalize(stmt);
           sqlite3_close(db);
@@ -465,7 +465,7 @@ Status ShardIndexGenerator::GenerateRowData(int shard_no, const std::map<int, in
       RETURN_IF_NOT_OK_MR(AddBlobPageInfo(row_data, blob_page_ptr, cur_blob_page_offset, in));
 
       // start index field
-      RETURN_IF_NOT_OK_MR(AddIndexFieldByRawData(*detail_ptr, row_data));
+      AddIndexFieldByRawData(*detail_ptr, row_data);
       (*row_data_ptr)->push_back(std::move(row_data));
     }
   }
@@ -511,10 +511,7 @@ Status ShardIndexGenerator::ExecuteTransaction(const int &shard_no, sqlite3 *db,
       "-a): " +
       shard_address);
   }
-  auto sql_code = sqlite3_exec(db, "BEGIN TRANSACTION;", nullptr, nullptr, nullptr);
-  CHECK_FAIL_RETURN_UNEXPECTED_MR(
-    sql_code == SQLITE_OK,
-    "Execute SQL statement `BEGIN TRANSACTION;` failed, SQLite result code: " + std::to_string(sql_code));
+  (void)sqlite3_exec(db, "BEGIN TRANSACTION;", nullptr, nullptr, nullptr);
   for (int raw_page_id : raw_page_ids) {
     std::shared_ptr<std::string> sql_ptr;
     RELEASE_AND_RETURN_IF_NOT_OK_MR(GenerateRawSQL(fields_, &sql_ptr), db, in);
@@ -524,10 +521,7 @@ Status ShardIndexGenerator::ExecuteTransaction(const int &shard_no, sqlite3 *db,
     RELEASE_AND_RETURN_IF_NOT_OK_MR(BindParameterExecuteSQL(db, *sql_ptr, *row_data_ptr), db, in);
     MS_LOG(INFO) << "Insert " << row_data_ptr->size() << " rows to index db.";
   }
-  sql_code = sqlite3_exec(db, "END TRANSACTION;", nullptr, nullptr, nullptr);
-  CHECK_FAIL_RETURN_UNEXPECTED_MR(
-    sql_code == SQLITE_OK,
-    "Execute SQL statement `END TRANSACTION;` failed, SQLite result code: " + std::to_string(sql_code));
+  (void)sqlite3_exec(db, "END TRANSACTION;", nullptr, nullptr, nullptr);
   in.close();
 
   // Close database
@@ -591,9 +585,7 @@ void ShardIndexGenerator::DatabaseWriter() {
     std::vector<int> raw_page_ids;
     for (uint64_t i = 0; i < total_pages; ++i) {
       std::shared_ptr<Page> page_ptr;
-      Status get_page_status = shard_header_.GetPage(shard_no, i, &page_ptr);
-      if (get_page_status.IsError()) {
-        MS_LOG(ERROR) << get_page_status.ToString();
+      if (shard_header_.GetPage(shard_no, i, &page_ptr).IsError()) {
         write_success_ = false;
         return;
       }
@@ -603,9 +595,8 @@ void ShardIndexGenerator::DatabaseWriter() {
         blob_id_to_page_id[page_ptr->GetPageTypeID()] = i;
       }
     }
-    Status transaction_status = ExecuteTransaction(shard_no, db, raw_page_ids, blob_id_to_page_id);
-    if (transaction_status.IsError()) {
-      MS_LOG(ERROR) << transaction_status.ToString();
+
+    if (ExecuteTransaction(shard_no, db, raw_page_ids, blob_id_to_page_id).IsError()) {
       write_success_ = false;
       return;
     }
@@ -613,7 +604,6 @@ void ShardIndexGenerator::DatabaseWriter() {
     shard_no = task_++;
   }
 }
-
 Status ShardIndexGenerator::Finalize(const std::vector<std::string> file_names) {
   CHECK_FAIL_RETURN_UNEXPECTED_MR(!file_names.empty(), "[Internal ERROR] the size of mindrecord files is 0.");
   ShardIndexGenerator sg{file_names[0]};

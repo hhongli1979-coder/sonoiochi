@@ -1956,6 +1956,10 @@ class Neg(Primitive):
         >>> output = neg(x)
         >>> print(output)
         [-1.  -2.   1.  -2.   0.   3.5]
+        >>> x = Tensor(2.1+2j, mindspore.complex64)
+        >>> output = neg(x)
+        >>> print(output)
+        (-2.1-2j)
     """
 
     @prim_attr_register
@@ -2483,6 +2487,10 @@ class Sqrt(Primitive):
         >>> output = sqrt(x)
         >>> print(output)
         [1. 2. 3.]
+        >>> x = Tensor(2.1+2j, mindspore.complex64)
+        >>> output = sqrt(x)
+        >>> print(output)
+        (1.5811388+0.6324555j)
     """
 
     @prim_attr_register
@@ -2520,6 +2528,11 @@ class Reciprocal(PrimitiveWithCheck):
         >>> output = reciprocal(x)
         >>> print(output)
         [1.   0.5  0.25]
+        >>> x = Tensor(2.1+2j, mindspore.complex64)
+        >>> reciprocal = ops.Reciprocal()
+        >>> output = reciprocal(x)
+        >>> print(output)
+        (0.24970272-0.23781213j)
     """
 
     @prim_attr_register
@@ -3051,6 +3064,10 @@ class Log(Primitive):
         >>> output = log(x)
         >>> print(output)
         [0.        0.6931472 1.3862944]
+        >>> x = Tensor(2.1+2j, mindspore.complex64)
+        >>> output = log(x)
+        >>> print(output)
+        (1.0647107+0.7610128j)
     """
 
     @prim_attr_register
@@ -3087,6 +3104,10 @@ class Log1p(Primitive):
         >>> output = log1p(x)
         >>> print(output)
         [0.6931472 1.0986123 1.609438 ]
+        >>> x = Tensor(2.1+2j, mindspore.complex64)
+        >>> output = log1p(x)
+        >>> print(output)
+        (1.3054024+0.57296616j)
     """
 
     @prim_attr_register
@@ -4113,7 +4134,6 @@ class Cosh(Primitive):
         >>> print(output)
         [1.0289385 1.364684 1.048436 1.0040528]
         >>> x = Tensor(2.1, mindspore.float32)
-        >>> output = cosh(x)
         >>> print(output)
         4.144313
     """
@@ -4147,6 +4167,10 @@ class Asinh(Primitive):
         >>> output = asinh(x)
         >>> print(output)
         [-2.3124382  1.1947632  1.8184465  5.298342 ]
+        >>> x = Tensor(2.5-2j, mindspore.complex128)
+        >>> output = asinh(x)
+        >>> print(output)
+        (1.8629147540260123-0.651363391978073j)
     """
 
     @prim_attr_register
@@ -4892,7 +4916,7 @@ class LogicalXor(Primitive):
         >>> y = Tensor(np.array([True, False]), mindspore.bool_)
         >>> output = ops.LogicalXor()(x, y)
         >>> print(output)
-        [False True]
+        [False, True]
     """
 
     @prim_attr_register
@@ -5710,6 +5734,10 @@ class Tan(Primitive):
         >>> output = tan(x)
         >>> print(output)
         [-1.5574081 0. 1.5574081]
+        >>> x = Tensor(2.1+2j, mindspore.complex64)
+        >>> output = tan(x)
+        >>> print(output)
+        (-0.032499686+1.0175982j)
     """
 
     @prim_attr_register
@@ -5777,6 +5805,10 @@ class Atanh(Primitive):
         >>> output = atanh(x)
         >>> print(output)
         [ 0.         -0.54930615]
+        >>> x = Tensor(-2.1+1.0j, mindspore.complex128)
+        >>> output = atanh(x)
+        >>> print(output)
+        (-0.3922011092740576+1.3579098575159307j)
     """
 
     @prim_attr_register
@@ -5959,18 +5991,8 @@ class BitwiseXor(_BitwiseBinaryOp):
 
 
 class BesselI0(Primitive):
-    r"""
-    Computes modified Bessel function of the first kind, order 0 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            I_{0}(x)=J_{0}(\mathrm{i} x)=\sum_{m=0}^{\infty}
-            \frac{x^{2 m}}{2^{2 m} (m !)^{2}}
-        \end{array}
-
-    where J_{0} is Bessel function of the first kind, order 0.
+    """
+    Computes BesselI0 of input element-wise.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -6004,18 +6026,8 @@ class BesselI0(Primitive):
 
 
 class BesselI1(Primitive):
-    r"""
-    Computes modified Bessel function of the first kind, order 1 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            I_{1}(x)=\mathrm{i}^{-1} J_{1}(\mathrm{i} x)=\sum_{m=0}^
-            {\infty} \frac{x^{2m+1}}{2^{2m+1} m ! (m+1) !}
-        \end{array}
-
-    where J_{1} is Bessel function of the first kind, order 1.
+    """
+    Computes BesselI1 of input element-wise.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -6050,17 +6062,14 @@ class BesselI1(Primitive):
 
 class BesselI0e(Primitive):
     r"""
-    Computes exponential scaled modified Bessel function of the first kind, order 0 element-wise.
+    Computes BesselI0e of input element-wise.
 
     The formula is defined as:
 
     .. math::
-        \begin{array}{ll} \\
-            \text I_{0e}(x)=e^{(-|x|)} * I_{0}(x)=e^{(-|x|)} * \sum_{m=0}^
-            {\infty} \frac{x^{2 m}}{2^{2 m} (m !)^{2}}
-        \end{array}
+        BesselI0e(x) = \exp(|x|) * bessel\_i0(x)
 
-    where I_{0} is modified Bessel function of the first kind, order 0.
+    where bessel_i0 is Bessel function of the first kind with 0 order.
 
     Inputs:
         - **x** (Tensor) - The input tensor.
@@ -6095,17 +6104,14 @@ class BesselI0e(Primitive):
 
 class BesselI1e(Primitive):
     r"""
-    Computes exponential scaled modified Bessel function of the first kind, order 1 element-wise.
+    Computes BesselI1e of input element-wise.
 
     The formula is defined as:
 
     .. math::
-        \begin{array}{ll} \\
-            \text I_{1e}(x)=e^{(-|x|)} * I_{1}(x)=e^{(-|x|)} * \sum_{m=0}^
-            {\infty} \frac{x^{2m+1}}{2^{2m+1} m ! (m+1) !}
-        \end{array}
+        BesselI1e(x) = \exp(|x|) * bessel\_i1(x)
 
-    where I_{1} is  modified Bessel function of the first kind, order 1.
+    where bessel_i1 is Bessel function of the first kind with 1 order.
 
     Inputs:
         - **x** (Tensor) - The input tensor.
@@ -6140,17 +6146,7 @@ class BesselI1e(Primitive):
 
 class BesselK0(Primitive):
     r"""
-    Computes modified Bessel function of the second kind, order 0 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            K_{0}(x)= \lim_{\nu \to 0} \left(\frac{\pi}{2}\right) \frac
-            {I_{-\nu}(x)-I_{\nu}(x)}{\sin (\nu \pi)} = \int_{0}^{\infty} e^{-x \cosh t} d t
-        \end{array}
-
-    where I_{0} is modified Bessel function of the first kind, order 0.
+    Computes BesselK0 of input element-wise.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -6186,17 +6182,7 @@ class BesselK0(Primitive):
 
 class BesselK1(Primitive):
     r"""
-    Computes modified Bessel function of the second kind, order 1 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            K_{1}(x)=\lim_{\nu \to 1} \left(\frac{\pi}{2}\right) \frac{I_{-\nu}(x)-
-            I_{\nu}(x)}{\sin (\nu \pi)} = \int_{0}^{\infty} e^{-x \cosh t} \cosh (t) d t
-        \end{array}
-
-    where I_{1} is modified Bessel function of the first kind, order 1.
+    Computes BesselK1 of input element-wise.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -6231,18 +6217,8 @@ class BesselK1(Primitive):
 
 
 class BesselK0e(Primitive):
-    r"""
-    Computes exponential scaled modified Bessel function of the second kind, order 0 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            K_{0e}(x)= e^{(-|x|)} * K_{0}(x) = e^{(-|x|)} * \int_{0}^
-            {\infty} e^{-x \cosh t} d t
-        \end{array}
-
-    where K_{0} is modified Bessel function of the second kind, order 0.
+    """
+    Computes BesselK0e of input element-wise.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -6277,18 +6253,8 @@ class BesselK0e(Primitive):
 
 
 class BesselK1e(Primitive):
-    r"""
-    Computes exponential scaled modified Bessel function of the second kind, order 1 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            K_{1e}(x)= e^{(-|x|)} * K_{1}(x) = e^{(-|x|)} * \int_{0}
-            ^{\infty} e^{-x \cosh t} \cosh (t) d t
-        \end{array}
-
-     where K_{1} is modified Bessel function of the second kind, order 1.
+    """
+    Computes BesselK1e of input element-wise.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -6323,16 +6289,8 @@ class BesselK1e(Primitive):
 
 
 class BesselJ0(Primitive):
-    r"""
-    Computes Bessel function of the first kind, order 0 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            J_{0}(x) = \frac{1}{\pi} \int_{0}^{\pi} \cos (x \sin \theta) d \theta
-            =\sum_{m=0}^{\infty} \frac{(-1)^{m} x^{2 m}}{2^{2 m} (m !)^2}
-        \end{array}
+    """
+    Computes BesselJ0 of input element-wise.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -6368,16 +6326,8 @@ class BesselJ0(Primitive):
 
 
 class BesselJ1(Primitive):
-    r"""
-    Computes Bessel function of the first kind, order 1 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            J_{1}(x) = \frac{1}{\pi} \int_{0}^{\pi} \cos (x \sin \theta- \theta) d \theta
-            =\sum_{m=0}^{\infty} \frac{(-1)^{m} x^{2 m+1}}{2^{2 m+1} m !(m+1) !}
-        \end{array}
+    """
+    Computes BesselJ1 of input element-wise.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -6413,17 +6363,8 @@ class BesselJ1(Primitive):
 
 
 class BesselY0(Primitive):
-    r"""
-    Computes Bessel function of the second kind, order 0 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            Y_{0}(x)=\lim_{n \to 0} \frac{J_{n}(x) \cos n \pi-J_{-n}(x)}{\sin n \pi}
-        \end{array}
-
-    where J_{0} is Bessel function of the first kind, order 0.
+    """
+    Computes BesselY0 of input element-wise.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
@@ -6459,17 +6400,8 @@ class BesselY0(Primitive):
 
 
 class BesselY1(Primitive):
-    r"""
-    Computes Bessel function of the second kind, order 1 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            Y_{1}(x)=\lim_{n \to 1} \frac{J_{n}(x) \cos n \pi-J_{-n}(x)}{\sin n \pi}
-        \end{array}
-
-    where J_{1} is Bessel function of the first kind, order 1.
+    """
+    Computes BesselY1 of input element-wise.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.

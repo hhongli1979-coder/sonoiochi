@@ -54,8 +54,7 @@ bool UniformGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, co
                                        const std::vector<AddressPtr> &outputs) {
   T *x = GetDeviceAddress<T>(inputs, kIndex0);
   T *y = GetDeviceAddress<T>(outputs, kIndex0);
-  auto status = CalUniform(x, y, from_, to_, input_size_, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_STATUS(status, kernel_name_);
+  CalUniform(x, y, from_, to_, input_size_, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 

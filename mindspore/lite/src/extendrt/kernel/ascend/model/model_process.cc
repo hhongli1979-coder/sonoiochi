@@ -723,21 +723,6 @@ bool ModelProcess::ResizeDynamicInputShapeRange(const std::vector<ShapeVector> &
   MS_LOG(INFO) << "Start to resize dynamic input shape range";
   for (size_t i = 0; i < new_shapes.size(); ++i) {
     std::vector<int64_t> shape = new_shapes[i];
-    auto buffer_size = aclmdlGetInputSizeByIndex(model_desc_, i);
-    auto data_type = aclmdlGetInputDataType(model_desc_, i);
-    size_t elem_count = 1;
-    for (size_t j = 0; j < shape.size(); ++j) {
-      if (shape[j] < 0) {
-        MS_LOG(ERROR) << "The resize shape has the dim less than 0";
-        return false;
-      }
-      elem_count *= shape[j];
-    }
-    auto new_buffer_size = elem_count * aclDataTypeSize(data_type);
-    if (new_buffer_size > buffer_size) {
-      MS_LOG(ERROR) << "The resize shape is over shape range";
-      return false;
-    }
     input_infos_[i].dims = shape;
     aclTensorDesc *input_desc =
       aclCreateTensorDesc(ACL_FLOAT, new_shapes[i].size(), &new_shapes[i][0], ACL_FORMAT_NCHW);
@@ -1029,32 +1014,37 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
   }
 
   aclError acl_ret;
-  struct timeval start_time;
   auto env = std::getenv("GLOG_v");
-  constexpr char kINFOLogLevel = '1';
-  if (env != nullptr && env[0] == kINFOLogLevel) {
-    (void)gettimeofday(&start_time, nullptr);
-  }
-
-  if (is_sharing_workspace_) {
-    MS_LOG(DEBUG) << "Need to lock before aclmdlExecute.";
-    AclMemManager::GetInstance().Lock();
-  }
-  acl_ret = aclmdlExecute(model_id_, inputs_, outputs_);
-  if (is_sharing_workspace_) {
-    MS_LOG(DEBUG) << "Unlock after aclmdlExecute.";
-    AclMemManager::GetInstance().Unlock();
-  }
-  if (env != nullptr && env[0] == kINFOLogLevel) {
+  if (env != nullptr && env[0] == '1') {
+    struct timeval start_time;
     struct timeval end_time;
+    (void)gettimeofday(&start_time, nullptr);
+    if (is_sharing_workspace_) {
+      MS_LOG(DEBUG) << "Need to lock before aclmdlExecute.";
+      AclMemManager::GetInstance().Lock();
+    }
+    acl_ret = aclmdlExecute(model_id_, inputs_, outputs_);
+    if (is_sharing_workspace_) {
+      MS_LOG(DEBUG) << "Need to lock before aclmdlExecute.";
+      AclMemManager::GetInstance().Unlock();
+    }
     (void)gettimeofday(&end_time, nullptr);
     constexpr uint64_t kUSecondInSecond = 1000000;
     uint64_t cost =
       (kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec) + static_cast<uint64_t>(end_time.tv_usec)) -
       (kUSecondInSecond * static_cast<uint64_t>(start_time.tv_sec) + static_cast<uint64_t>(start_time.tv_usec));
     MS_LOG(INFO) << "Model execute in " << cost << " us";
+  } else {
+    if (is_sharing_workspace_) {
+      MS_LOG(DEBUG) << "Need to lock before aclmdlExecute.";
+      AclMemManager::GetInstance().Lock();
+    }
+    acl_ret = aclmdlExecute(model_id_, inputs_, outputs_);
+    if (is_sharing_workspace_) {
+      MS_LOG(DEBUG) << "Need to lock before aclmdlExecute.";
+      AclMemManager::GetInstance().Unlock();
+    }
   }
-
   if (acl_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Execute Model Failed, ret = " << acl_ret;
     return false;
@@ -1109,7 +1099,7 @@ bool ModelProcess::GetOutputs(const std::vector<KernelTensorPtr> &outputs) {
         aclrtMemcpy(host_data->addr, host_data->size, output_info.cur_device_data, output_info.buffer_size, kind);
       if (ret != ACL_ERROR_NONE) {
         MS_LOG(ERROR) << "Memcpy input " << i << " from " << (is_run_on_device_ ? "host" : "device")
-                      << " to host failed, memory size " << output_info.buffer_size << ",ret: " << ret;
+                      << " to host failed, memory size " << output_info.buffer_size;
         return false;
       }
     }

@@ -27,7 +27,7 @@ class MIND_API ListInplaceInsert : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ListInplaceInsert);
   /// \brief Constructor.
-  ListInplaceInsert() : BaseOperator(kListInplaceInsertOpName) {
+  ListInplaceInsert() : BaseOperator(prim::kListInplaceInsert) {
     InitIOName({"input_data", "target_index", "target"}, {"output_data"});
   }
   /// \brief Init function.

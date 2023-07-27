@@ -107,9 +107,8 @@ bool PDistGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
   T *y = GetDeviceAddress<T>(inputs, kTwoindex);
   T *output = GetDeviceAddress<T>(outputs, kZeroindex);
   T *buffer = GetDeviceAddress<T>(workspace, kZeroindex);
-  auto status = CalPDistGrad(x_size_, y_size_, y_grad_size_, y_grad, x, y, matrix_row_, matrix_col_, p_, output, buffer,
-                             device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_STATUS(status, kernel_name_);
+  CalPDistGrad(x_size_, y_size_, y_grad_size_, y_grad, x, y, matrix_row_, matrix_col_, p_, output, buffer, device_id_,
+               reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 

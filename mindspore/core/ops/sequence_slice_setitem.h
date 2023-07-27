@@ -27,7 +27,7 @@ class MIND_API SequenceSliceSetItem : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SequenceSliceSetItem);
   /// \brief Constructor.
-  SequenceSliceSetItem() : BaseOperator(kSequenceSliceSetItemOpName) {}
+  SequenceSliceSetItem() : BaseOperator(prim::kSequenceSliceSetItem) {}
   /// \brief Init function.
   void Init() const {}
 };

@@ -18,8 +18,7 @@
 #include <vector>
 #include <memory>
 
-#include "ops/nn_op_name.h"
-#include "ops/sequence_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "include/backend/optimizer/helper.h"

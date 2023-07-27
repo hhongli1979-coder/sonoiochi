@@ -208,8 +208,8 @@ class _Context:
     def set_jit_syntax_level(self, level):
         """"Set the JIT syntax level for graph compiling"""
         if level != STRICT and level != COMPATIBLE and level != LAX:
-            raise ValueError(f"For 'context.set_jit_syntax_level', the argument 'level' should be context.STRICT "
-                             f"or context.LAX, but got {level}.")
+            raise ValueError(f"For 'context.set_jit_syntax_level', the argument 'level' should be context.STRICT (0), "
+                             f"context.COMPATIBLE (1) or context.LAX (2), but got {level}.")
         self.set_param(ms_ctx_param.jit_syntax_level, level)
 
     def set_memory_optimize_level(self, memory_optimize_level):
@@ -267,7 +267,7 @@ class _Context:
                             "must_keep_origin_dtype", "force_fp32", "allow_fp32_to_bf16",
                             "allow_mix_precision_fp16" and "allow_mix_precision_bf16".
                 - jit_compile (bool): ``False`` and ``True``.
-                - atomic_clean_policy (int): ``0`` and ``1``. Default: ``1`` .
+                - atomic_clean_policy (int): ``0`` and ``1``.
                 - op_precision_mode (str): config file path.
                 - parallel_speed_up_json_path(Union[str, None]): The path to the parallel speed up json file.
                   If its value is None or '', it does not take effect. Default None.
@@ -395,30 +395,6 @@ class _Context:
         else:
             raise ValueError(f"For 'context.set_context', the argument 'aoe_tune_mode' must be in "
                              f"['online', 'offline'], but got {tune_mode}.")
-
-    def set_aoe_config(self, aoe_config):
-        """
-        Enable aoe config.
-
-        Args:
-            aoe_config (dict):
-                - job_type (str): ``"1"``, ``"2"``. Default: ``"2"`` .
-                  - ``"1"``: subgraph tuning.
-                  - ``"2"``: operator tuning.
-        """
-
-        aoe_cfgs = {'job_type': ["1", "2"]}
-        for aoe_config_key in aoe_config:
-            if aoe_config_key not in aoe_cfgs:
-                raise ValueError(f"For 'context.set_context', the key of argument 'aoe_config' must be one of "
-                                 f"{aoe_cfgs}, but got {aoe_config_key}.")
-            supported_value = aoe_cfgs.get(aoe_config_key)
-            if aoe_config[aoe_config_key] not in supported_value:
-                raise ValueError(f"For 'aoe_config', the value of argument {aoe_config_key} must be one of "
-                                 f"{supported_value}, but got {aoe_config[aoe_config_key]}.")
-            if aoe_config_key == 'job_type':
-                self.set_param(ms_ctx_param.aoe_job_type, aoe_config[aoe_config_key])
-
 
     def set_device_id(self, device_id):
         if device_id < 0 or device_id > 4095:
@@ -559,7 +535,6 @@ class _Context:
         'ascend_config': set_ascend_config,
         'jit_syntax_level': set_jit_syntax_level,
         'gpu_config': set_gpu_config,
-        'aoe_config': set_aoe_config,
     }
 
     @property
@@ -981,7 +956,7 @@ def _check_target_specific_cfgs(device, arg_key):
 
 
 @args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=(bool, int),
-                 save_graphs_path=str, enable_dump=bool, aoe_tune_mode=str, aoe_config=dict,
+                 save_graphs_path=str, enable_dump=bool, aoe_tune_mode=str,
                  save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
                  enable_auto_mixed_precision=bool, inter_op_parallel_num=int,
                  enable_graph_kernel=bool, reserve_class_name_in_scope=bool, check_bprop=bool,
@@ -1048,8 +1023,6 @@ def set_context(**kwargs):
     |                         |  enable_reduce_precision     |  Ascend                    |
     |                         +------------------------------+----------------------------+
     |                         |  aoe_tune_mode               |  Ascend                    |
-    |                         +------------------------------+----------------------------+
-    |                         |  aoe_config                  |  Ascend                    |
     |                         +------------------------------+----------------------------+
     |                         |  check_bprop                 |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
@@ -1195,16 +1168,8 @@ def set_context(**kwargs):
         enable_reduce_precision (bool): Whether to enable precision reduction.
             If the operator does not support the user-specified precision, the precision will
             be changed automatically. Default: ``True`` .
-        aoe_tune_mode (str): AOE tuning mode setting, which is not set by default.
-            When set to ``"online"`` , the tuning in online function is turned on.
-            When set to ``"offline"`` , ge graph will be save for offline tuning.
-        aoe_config (dict): Set the parameters specific to Ascend Optimization Engine. It is not set by default.
-
-            - job_type (str): Mode type setting, default value is ``"2"``.
-
-              - ``"1"``: subgraph tuning;
-              - ``"2"``: operator tuning.
-
+        aoe_tune_mode (str): AOE tuning mode setting, It is not set by default.
+            When set to ``online`` , the tuning in online function is turned on.
         check_bprop (bool): Whether to check back propagation nodes. The checking ensures that the shape and dtype
             of back propagation node outputs is the same as input parameters. Default: ``False`` .
         max_call_depth (int): Specify the maximum depth of function call. Must be positive integer. Default: ``1000`` .
@@ -1277,8 +1242,8 @@ def set_context(**kwargs):
                 the built-in optimization strategy, automatically reduces the precision of some operators to bfloat16.
 
             - jit_compile (bool): Whether to select online compilation. the default value is based on CANN.
-            - atomic_clean_policy (int): The policy for cleaning memory occupied by atomic operators in the network.
-              Default: ``1`` .
+            - atomic_clean_policy (int): The policy for cleaning memory occupied by atomic operators in the network
+              The default value is based on CANN.
 
               - 0: The memory occupied by all atomic operators in the network is cleaned centrally.
               - 1: Memory is not cleaned centrally and each atomic operator in the network is cleaned separately.
@@ -1305,11 +1270,13 @@ def set_context(**kwargs):
               - interleaved_layernorm_comm (bool): Enable interleaved optimization of LayerNorm-Comm if True.
                 Default: False.
         jit_syntax_level (int): Set JIT syntax level for graph compiling, triggered by GRAPH_MODE and @jit decorator.
-            The value must be in [STRICT, LAX]. Default: LAX. All levels
+            The value must be in [STRICT(``0``), COMPATIBLE(``1``), LAX(``2``)]. Default: LAX(``2``). All levels
             support all backends.
 
-            - STRICT: Only basic syntax is supported, and execution performance is optimal.
-            - LAX: Compatible with all Python syntax as much as possible. However, execution performance may be
+            - STRICT(``0``): Only basic syntax is supported, and execution performance is optimal.
+            - COMPATIBLE(``1``): Besides basic syntax, supports more syntax, such as operations of dict, list, and
+              scalar.
+            - LAX(``2``): Compatible with all Python syntax as much as possible. However, execution performance may be
               affected and not optimal.
         gpu_config (dict): Set the parameters specific to gpu hardware platform. It is not set by default.
             Currently, only setting `conv_fprop_algo` and `conv_dgrad_algo` and `conv_wgrad_algo` and `conv_allow_tf32`
@@ -1398,7 +1365,6 @@ def set_context(**kwargs):
         >>> ms.set_context(reserve_class_name_in_scope=True)
         >>> ms.set_context(variable_memory_max_size="6GB")
         >>> ms.set_context(aoe_tune_mode="online")
-        >>> ms.set_context(aoe_config={"job_type": "2"})
         >>> ms.set_context(check_bprop=True)
         >>> ms.set_context(max_device_memory="3.5GB")
         >>> ms.set_context(mempool_block_size="1GB")
@@ -1445,8 +1411,8 @@ def set_context(**kwargs):
             if value > 3:
                 raise ValueError(f"value for save_graphs should be 0-3 but got '{value}'")
         if key == 'jit_syntax_level' and value != STRICT and value != COMPATIBLE and value != LAX:
-            raise ValueError(f"For 'jit_syntax_level', the value should be context.STRICT"
-                             f" or context.LAX, but got {value}.")
+            raise ValueError(f"For 'jit_syntax_level', the value should be context.STRICT (0), context.COMPATIBLE (1)"
+                             f" or context.LAX (1), but got {value}.")
         if not _check_target_specific_cfgs(device, key):
             continue
         if hasattr(ctx, key):

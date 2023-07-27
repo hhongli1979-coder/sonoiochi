@@ -77,9 +77,7 @@ bool MvlgammaGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
   T *y_grad = GetDeviceAddress<T>(inputs, 0);
   T *x = GetDeviceAddress<T>(inputs, 1);
   T *output = GetDeviceAddress<T>(outputs, 0);
-  auto status =
-    CalMvlgammaGrad(input_elements_, y_grad, x, p_, output, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_STATUS(status, kernel_name_);
+  CalMvlgammaGrad(input_elements_, y_grad, x, p_, output, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 

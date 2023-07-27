@@ -32,7 +32,6 @@
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/converter/converter_context.h"
 #include "include/registry/pass_registry.h"
-#include "ops/batch_matmul.h"
 #include "ops/custom.h"
 #include "ops/op_utils.h"
 #include "ops/transpose.h"
@@ -61,11 +60,9 @@
 #include "tools/graph_kernel/converter/graph_kernel_optimization.h"
 #include "tools/lite_exporter/fetch_content.h"
 #include "tools/converter/quantizer/quant_helper/ascend_distribute_fake_quant_transform.h"
-#include "tools/converter/adapter/acl/common/acl_types_utils.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "src/common/common.h"
-#include "pipeline/jit/ps/parse/resolve.h"
-#include "tools/optimizer/graph/scalar_op_pass.h"
+#include "pipeline/jit/parse/resolve.h"
 
 namespace mindspore {
 namespace opt {
@@ -83,7 +80,6 @@ constexpr auto kConstFoldPass = "ConstFoldPass";
 constexpr auto kRemoveRedundantOpPass = "RemoveRedundantOpPass";
 constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr auto kRemoveUnusedAddNodePass = "RemoveUnusedAddNodePass";
-constexpr auto kScalarOpPass = "ScalarOpPass";
 constexpr auto kFuncType = "func_type";
 constexpr auto kUniqueName = "uniq_name";
 constexpr size_t kDependInputNum = 3;
@@ -221,7 +217,7 @@ STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Convert make_list to MakeTuple failed.";
     return lite::RET_ERROR;
   }
-  if (!lite::RunOptimizerPass(func_graph, {kScalarOpPass, kRemoveRedundantOpPass, kRemoveUnusedAddNodePass})) {
+  if (!lite::RunOptimizerPass(func_graph, {kRemoveRedundantOpPass, kRemoveUnusedAddNodePass})) {
     MS_LOG(ERROR) << "Remove redundant op pass failed.";
     return lite::RET_ERROR;
   }
@@ -659,7 +655,7 @@ STATUS AclPassImpl::MapperForOrgMindIR(const FuncGraphPtr &func_graph) {
   std::set<FuncGraphPtr> all_func_graphs = {};
   lite::GetAllFuncGraph(func_graph, &all_func_graphs);
 
-  std::set<std::string> mindir_mapper = {ops::kNameTranspose, ops::kNameStandardNormal, ops::kNameBatchMatMul};
+  std::set<std::string> mindir_mapper = {ops::kNameTranspose, ops::kNameStandardNormal};
   for (auto graph : all_func_graphs) {
     auto node_list = TopoSort(graph->get_return());
     for (auto &node : node_list) {
@@ -789,7 +785,7 @@ STATUS AclPassImpl::ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_
 STATUS AclPassImpl::SetAclModelOptions(const FuncGraphPtr &func_graph) {
   MS_LOG(INFO) << "Set acl model options start.";
   MS_CHECK_TRUE_MSG(func_graph != nullptr, lite::RET_ERROR, "func_graph is nullptr.");
-  auto model_context = lite::acl::AsModelContext(user_options_cfg_, param_->provider);
+  auto model_context = user_options_cfg_.AsModelContext(param_->provider);
   CHECK_NULL_RETURN(model_context);
   options_ = std::make_shared<AclModelOptions>(model_context);
   CHECK_NULL_RETURN(options_);
@@ -1271,12 +1267,17 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   auto manager = Manage(func_graph, true);
   MS_CHECK_TRUE_MSG(manager != nullptr, false, "manager is nullptr.");
 
+  if (!user_options_cfg_.custom_opp_path.empty()) {
+    // if set custom_opp_path config, first install custom ops to cann
+    AclCustomOppInstaller::InstallCustomOpp(user_options_cfg_.custom_opp_path, "");
+  }
+
   if (PreProcGraph(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Pre proc graph failed.";
     return false;
   }
   if (param_->ascendQuantParam.mode != lite::quant::AscendQuantMode::NONE) {
-    auto ascend_distribute_fake_quant_transform = lite::quant::AscendDistributeFakeQuantTransform(func_graph, param_);
+    auto ascend_distribute_fake_quant_transform = lite::quant::AscendDistributeFakeQuantTransform(func_graph);
     auto status = ascend_distribute_fake_quant_transform.Transform();
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Do AscendDistributeFakeQuantTransform failed.";

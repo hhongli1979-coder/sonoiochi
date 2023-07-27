@@ -17,8 +17,7 @@
 #include "plugin/device/ascend/hal/device/tasksink/task_generator.h"
 
 #include <runtime/rt.h>
-#include "ops/ascend_op_name.h"
-#include "ops/framework_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/task_stream.h"
@@ -42,7 +41,7 @@ namespace {
 void GetSendReceiveStream(const std::vector<CNodePtr> &anf_node_list, std::set<uint32_t> *send_recv_stream_ids) {
   for (const auto &node : anf_node_list) {
     auto node_name = common::AnfAlgo::GetCNodeName(node);
-    if (node_name == kSendOpName || node_name == kReceiveOpName) {
+    if (node_name == kHcomSendOpName || node_name == kReceiveOpName) {
       uint32_t stream_id = AnfAlgo::GetStreamId(node);
       send_recv_stream_ids->insert(stream_id);
     }
@@ -274,8 +273,8 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
   auto debug_info = std::make_shared<TaskDebugInfo>();
   MS_EXCEPTION_IF_NULL(debug_info);
   if (task_info_ptrs.empty()) {
-    MS_LOG(INFO) << anf_node_ptr->fullname_with_scope() << " task info is empty.";
-    return true;
+    MS_LOG(ERROR) << "Empty task_info_ptrs.";
+    return false;
   }
   MS_LOG(DEBUG) << "Node " << anf_node_ptr->fullname_with_scope() << " get task " << task_info_ptrs.front()->op_name();
   debug_info->op_name_ = anf_node_ptr->fullname_with_scope();
@@ -322,9 +321,9 @@ bool TaskGenerator::LaunchAllKernel(const std::vector<CNodePtr> &anf_node_list,
     launch_node_list = anf_node_list;
   }
   for (const auto &anf_node_ptr : launch_node_list) {
-    MS_EXCEPTION_IF_NULL(anf_node_ptr);
     size_t old_size = task_info_list->size();
     uint32_t stream_id = AnfAlgo::GetStreamId(anf_node_ptr);
+    MS_EXCEPTION_IF_NULL(anf_node_ptr);
     MS_LOG(DEBUG) << "Task gen launch begin, current_op_idx:" << current_op_index
                   << " name:" << anf_node_ptr->fullname_with_scope() << ", stream id:" << stream_id;
     if (!LaunchKernel(anf_node_ptr, stream_id, task_info_list)) {

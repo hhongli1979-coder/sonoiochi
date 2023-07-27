@@ -16,9 +16,6 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
-#include "ops/conv_pool_op_name.h"
-#include "ops/nn_op_name.h"
-#include "ops/nn_optimizer_op_name.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore::expander::bprop {
@@ -296,29 +293,18 @@ REG_BPROP_BUILDER("BiasAdd").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) 
   return {dout, ib->Emit(kBiasAddGradOpName, {dout}, {{"format", MakeValue(format)}})};
 });
 
-REG_BPROP_BUILDER("Dense").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("Dense").SetUnusedInputs({i2, i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex4);
-  NodePtr dx, dw, db;
-  ShapeVector dout_2d_shape = {-1, dout->shape().back()};
-  dout = ib->Reshape(dout, dout_2d_shape);
-  dx = ib->MatMul(dout, w, false, false);
-  auto x_shape = x->shape();
-  if (x_shape.size() != 2) {
-    dx = ib->Reshape(dx, x_shape);
-    ShapeVector x_2d_shape = {-1, x_shape.back()};
-    x = ib->Reshape(x, x_2d_shape);
-  }
-  dw = ib->MatMul(dout, x, true, false);
-  db = ib->Emit(kBiasAddGradOpName, {dout}, {{"format", MakeValue("NCHW")}});
-  return {dx, dw, db};
+  auto out_grad = ib->Emit(kDenseGradOpName, {x, w, dout}, {{"has_bias", ib->GetAttr("has_bias")}});
+  return {ib->TupleGetItem(out_grad, 0), ib->TupleGetItem(out_grad, 1), ib->TupleGetItem(out_grad, 2)};
 });
 
 REG_BPROP_BUILDER("ReLU").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit(kReLUGradOpName, {dout, out});
+  auto dx = ib->Emit(kReluGradOpName, {dout, out});
   return {dx};
 });
 

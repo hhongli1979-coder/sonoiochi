@@ -96,12 +96,10 @@ bool ReservoirReplayBuffer::Push(const std::vector<AddressPtr> &transition, cuda
 
 bool ReservoirReplayBuffer::Sample(const size_t &batch_size, const std::vector<AddressPtr> &transition,
                                    cudaStream_t stream) {
-  cudaError_t status = cudaErrorNotReady;
   if (!rand_state_) {
     auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
     rand_state_ = static_cast<curandState *>(allocator.AllocTensorMem(sizeof(curandState) * batch_size));
-    status = RandInit(batch_size, seed_, rand_state_, stream);
-    CHECK_CUDA_STATUS(status, "RandInit_Sample");
+    RandInit(batch_size, seed_, rand_state_, stream);
   }
 
   if (!indices_) {
@@ -110,13 +108,11 @@ bool ReservoirReplayBuffer::Sample(const size_t &batch_size, const std::vector<A
   }
 
   size_t valid_size = std::min(total_, capacity_);
-  status = RandomGenUniform(batch_size, rand_state_, valid_size, indices_, stream);
-  CHECK_CUDA_STATUS(status, "RandInit_RandomGenUniform");
+  RandomGenUniform(batch_size, rand_state_, valid_size, indices_, stream);
 
   for (size_t i = 0; i < schema_.size(); i++) {
     auto output_addr = static_cast<uint8_t *>(transition[i]->addr);
-    status = FifoSlice(fifo_replay_buffer_[i], indices_, output_addr, batch_size, schema_[i], stream);
-    CHECK_CUDA_STATUS(status, "RandInit_FifoSlice");
+    FifoSlice(fifo_replay_buffer_[i], indices_, output_addr, batch_size, schema_[i], stream);
   }
 
   return true;

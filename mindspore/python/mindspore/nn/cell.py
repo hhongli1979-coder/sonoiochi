@@ -345,7 +345,7 @@ class Cell(Cell_):
         if '_params_list' in self.__dict__:
             params_list = self.__dict__['_params_list']
             if name in params_list:
-                return params_list[name]
+                return ParameterTuple(params_list[name])
         raise AttributeError("The '{}' object has no attribute '{}'.".format(type(self).__name__, name))
 
     def __del__(self):
@@ -1573,7 +1573,7 @@ class Cell(Cell_):
             >>> net = nn.Conv2d(120, 240, 4, has_bias=False, weight_init='normal')
             >>> net.to_float(mstype.float16)
             Conv2d<input_channels=120, output_channels=240, kernel_size=(4, 4), stride=(1, 1), pad_mode=same,
-            padding=0, dilation=(1, 1), group=1, has_bias=False, weight_init=normal, bias_init=None, format=NCHW>
+            padding=0, dilation=(1, 1), group=1, has_bias=False, weight_init=normal, bias_init=zeros, format=NCHW>
         """
         if dst_type not in (mstype.float16, mstype.float32):
             raise ValueError("For 'to_float', the argument 'dst_type' must be mstype.float32 or mstype.float16, "
@@ -2290,12 +2290,13 @@ class Cell(Cell_):
     def _run_tracefunc(self, *args, **kwargs):
         """ Run Packed Cell in Pack."""
         args = self._mixed_precision_cast(args)
-        if hasattr(self, "bprop") or hasattr(self, "_pipeline_stage") or self.get_flags():
+        if hasattr(self, "bprop") or hasattr(self, "_pipeline_stage"):
             expander = PackExpander.get_instance()
-            args = expander.begin_subgraph(self, *args)
+            args = expander.begin_graph(self, *args)
             args = [_convert_tensor(a) for a in args]
-            output = self._run_construct(args, kwargs)
-            ret = expander.end_subgraph(output)
+            with _SetMixedPrecision(self):
+                output = self._run_construct(args, kwargs)
+            ret = expander.end_graph(output)
             output = _convert_tensor(ret)
         else:
             with _SetMixedPrecision(self):

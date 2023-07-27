@@ -64,7 +64,6 @@
 #include "tools/optimizer/format/to_nchw_format.h"
 #include "tools/converter/quantizer/quantization_optimizer.h"
 #include "tools/converter/anf_transform_for_ge.h"
-#include "tools/converter/adapter/acl/common/acl_types_utils.h"
 #include "src/extendrt/delegate/plugin/ascend_ge_executor_plugin.h"
 
 namespace mindspore {
@@ -140,10 +139,6 @@ FuncGraphPtr ConverterFuncGraph::Load(const std::shared_ptr<ConverterPara> &para
 void SetIsGraphDynamicShapeAttr(const FuncGraphPtr &func_graph) {
   bool dyn_shape_value = false;
   for (auto input : func_graph->get_inputs()) {
-    if (input->Shape() == nullptr) {
-      MS_LOG(WARNING) << "input shape is nullptr!";
-      continue;
-    }
     if (input->Shape()->IsDynamic()) {
       dyn_shape_value = true;
     }
@@ -319,11 +314,16 @@ void SetInputParameterAbstractName(const FuncGraphPtr &func_graph) {
 }
 
 STATUS ConverterFuncGraph::OptimizeForGE(const std::shared_ptr<ConverterPara> &param, FuncGraphPtr func_graph) {
-  AnfTransformForGe transform;
-  auto status = transform.Transform(func_graph, param);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Transform anf graph for ge failed.";
-    return status;
+  if (param->ascendGeOptionCfg.plugin_custom_ops == "None" || param->ascendGeOptionCfg.plugin_custom_ops.empty()) {
+    MS_LOG(INFO) << "custom op fusion not used.";
+  }
+  if (param->ascendGeOptionCfg.plugin_custom_ops == "All") {
+    AnfTransformForGe transform;
+    auto status = transform.Transform(func_graph, param);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Transform anf graph for ge failed.";
+      return status;
+    }
   }
   auto ret = RunGeAoeOptimize(param, func_graph);
   if (ret != RET_OK) {
@@ -361,7 +361,7 @@ STATUS ConverterFuncGraph::RunGeAoeOptimize(const std::shared_ptr<ConverterPara>
     MS_LOG(ERROR) << "Failed to register ge pass plugin";
     return RET_ERROR;
   }
-  auto context = lite::acl::AsModelContext(param->aclModelOptionCfgParam, param->provider);
+  auto context = param->aclModelOptionCfgParam.AsModelContext(param->provider);
   if (context == nullptr) {
     MS_LOG(ERROR) << "Failed to converter ascend options to Model Context";
     return RET_ERROR;

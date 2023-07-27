@@ -27,7 +27,7 @@ class MIND_API SequenceAdd : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SequenceAdd);
   /// \brief Constructor.
-  SequenceAdd() : BaseOperator(kSequenceAddOpName) {}
+  SequenceAdd() : BaseOperator(prim::kSequenceAdd) {}
   /// \brief Init function.
   void Init() const {}
 };

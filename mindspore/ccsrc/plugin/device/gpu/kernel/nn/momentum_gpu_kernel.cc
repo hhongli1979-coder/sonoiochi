@@ -26,11 +26,8 @@ void MomentumGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
   S *learning_rate = GetDeviceAddress<S>(inputs, kIndex2);
   G *gradient = GetDeviceAddress<G>(inputs, kIndex3);
   S *momentum = GetDeviceAddress<S>(inputs, kIndex4);
-  auto status = MomentumUpdateVariable(inputs[kIndex0]->size / sizeof(T), variable, accumulation, learning_rate,
-                                       gradient, momentum, use_nesterov_, reinterpret_cast<cudaStream_t>(stream_ptr));
-  if (status != cudaSuccess) {
-    MS_LOG(EXCEPTION) << "Launch MomentumGpuKernel failed.";
-  }
+  MomentumUpdateVariable(inputs[kIndex0]->size / sizeof(T), variable, accumulation, learning_rate, gradient, momentum,
+                         use_nesterov_, reinterpret_cast<cudaStream_t>(stream_ptr));
 }
 
 std::vector<std::pair<KernelAttr, MomentumGpuKernelMod::LaunchFunc>> MomentumGpuKernelMod::func_list_ = {

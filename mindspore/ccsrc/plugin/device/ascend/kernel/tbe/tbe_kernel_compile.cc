@@ -24,8 +24,7 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
-#include "ops/other_op_name.h"
-#include "ops/framework_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_creator.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
@@ -244,16 +243,6 @@ std::vector<std::string> GetTuneOpsList(const std::string &d) {
     (void)res.emplace_back(ops.substr(p1));
   }
   return res;
-}
-
-std::string ReplaceString(const std::string &input, const std::string &search_str, const std::string &replace_str) {
-  auto ret = input;
-  size_t pos = ret.find(search_str);
-  while (pos != std::string::npos) {
-    ret.replace(pos, search_str.length(), replace_str);
-    pos = ret.find(search_str, pos + replace_str.length());
-  }
-  return ret;
 }
 }  // namespace
 
@@ -560,8 +549,7 @@ void TbeKernelCompileManager::QueryProcess(const std::string &type, const std::s
         failed_log_ += oss.str();
         MS_LOG(INFO) << "Single op compile failed. " << oss.str();
       } else {
-        MS_LOG(INFO) << "Op " << kernel_name << " " << type << " failed,\n except_msg : "
-                     << ReplaceString(target_status.except_msg, "RuntimeError", "RuntimeErr");
+        MS_LOG(INFO) << "Op " << kernel_name << " " << type << " failed,\n except_msg : " << target_status.except_msg;
         (void)failed_job->emplace_back(target_status.target_job_id);
       }
     }

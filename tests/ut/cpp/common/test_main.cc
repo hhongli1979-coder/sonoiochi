@@ -13,16 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <iostream>
 #include "gtest/gtest.h"
-#include "pipeline/jit/ps/pipeline.h"
+#include "utils/log_adapter.h"
+#include "pipeline/jit/pipeline.h"
+#include "pipeline/jit/resource.h"
 
 extern "C" {
 void common_log_init(void);
 }
 
-__attribute__((section(".init_array"), used)) static auto *init = common_log_init;
-
-GTEST_API_ int main(int argc, char **argv) {
+GTEST_API_ int main(int argc, char** argv) {
+  common_log_init();
   testing::InitGoogleTest(&argc, argv);
   int ret = RUN_ALL_TESTS();
   mindspore::pipeline::ClearResAtexit();

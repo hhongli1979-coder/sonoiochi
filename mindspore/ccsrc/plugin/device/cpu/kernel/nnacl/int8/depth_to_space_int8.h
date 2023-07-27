@@ -18,12 +18,11 @@
 
 #include "nnacl/depth_to_space_parameter.h"
 #include "nnacl/int8/quantize.h"
-#include "nnacl/kernel/depth_to_space.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-void DepthToSpaceForNHWCInt8(const int8_t *input, int8_t *output, const int32_t *in_shape, DepthToSpaceArgs *param,
+void DepthToSpaceForNHWCInt8(const int8_t *input, int8_t *output, const int32_t *in_shape, DepthToSpaceParameter *param,
                              QuantArg *in_quant_arg, QuantArg *out_quant_arg);
 #ifdef __cplusplus
 }

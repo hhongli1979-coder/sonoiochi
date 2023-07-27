@@ -18,8 +18,6 @@
 #define MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_ENHANCER_ADD_PLACEHOLDER_FOR_DYNAMIC_GRU_H_
 
 #include <memory>
-#include <string>
-#include <vector>
 #include "include/backend/optimizer/optimizer.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 
@@ -32,9 +30,6 @@ class InsertPlaceholderForDynamicGRUV2 : public PatternProcessPass {
   ~InsertPlaceholderForDynamicGRUV2() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &) const override;
-
- private:
-  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore

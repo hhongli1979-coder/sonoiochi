@@ -20,10 +20,7 @@
 #include <string>
 #include <limits>
 
-#include "ops/other_op_name.h"
-#include "ops/math_op_name.h"
-#include "ops/array_op_name.h"
-#include "ops/nn_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "include/backend/optimizer/helper.h"
@@ -273,12 +270,6 @@ AnfNodePtr CreateAllReduceAndMul(const FuncGraphPtr &graph, const AnfNodePtr &al
   // Cast output to origin datatype to reduce the number of cast node.
   // Should be removed if BNTrainingReduce/BNTrainingUpdateGrad op support fp16 output.
   return InsertCast(graph, mul, common::AnfAlgo::GetOutputInferDataType(allreduce_input, 0));
-}
-
-std::vector<std::string> BnSplit::MustExistPrimitiveName() const {
-  std::vector<std::string> ret;
-  ret.emplace_back(prim::kPrimBatchNorm->name());
-  return ret;
 }
 
 const BaseRef BnSplit::DefinePattern() const {

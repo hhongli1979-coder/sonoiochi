@@ -170,28 +170,24 @@ class LerpHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    cudaError_t status = cudaErrorNotReady;
     // call cuda kernel
     if (need_broadcast_) {
       if (weight_is_float_) {
-        status =
-          BroadcastLerpWeightFloat(lhs_shape_, rhs_shape_, output_shape_, inputstart_ptr, inputend_ptr, inputweight_ptr,
-                                   output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
+        BroadcastLerpWeightFloat(lhs_shape_, rhs_shape_, output_shape_, inputstart_ptr, inputend_ptr, inputweight_ptr,
+                                 output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
       } else {
-        status = BroadcastLerpWeightTensor(lhs_shape_, rhs_shape_, whs_shape_, output_shape_, inputstart_ptr,
-                                           inputend_ptr, inputweight_ptr, output_ptr, device_id_,
-                                           reinterpret_cast<cudaStream_t>(cuda_stream));
+        BroadcastLerpWeightTensor(lhs_shape_, rhs_shape_, whs_shape_, output_shape_, inputstart_ptr, inputend_ptr,
+                                  inputweight_ptr, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
       }
     } else {
       if (weight_is_float_) {
-        status = LerpWeightFloat(output_num_, inputstart_ptr, inputend_ptr, inputweight_ptr, output_ptr, device_id_,
-                                 reinterpret_cast<cudaStream_t>(cuda_stream));
+        LerpWeightFloat(output_num_, inputstart_ptr, inputend_ptr, inputweight_ptr, output_ptr, device_id_,
+                        reinterpret_cast<cudaStream_t>(cuda_stream));
       } else {
-        status = LerpWeightTensor(output_num_, inputstart_ptr, inputend_ptr, inputweight_ptr, output_ptr, device_id_,
-                                  reinterpret_cast<cudaStream_t>(cuda_stream));
+        LerpWeightTensor(output_num_, inputstart_ptr, inputend_ptr, inputweight_ptr, output_ptr, device_id_,
+                         reinterpret_cast<cudaStream_t>(cuda_stream));
       }
     }
-    CHECK_CUDA_STATUS_WITH_RET(status, kernel_name_, -1);
     return 0;
   }
 

@@ -16,23 +16,20 @@
 #include "backend/graph_compiler/backend_base.h"
 
 #include <algorithm>
-#include <map>
 #include <vector>
-#if defined(_WIN32) || defined(_WIN64)
-#include <windows.h>
-#endif
+#include <map>
 
+#include "mindspore/core/ops/sparse_tensor_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "backend/graph_compiler/transform.h"
-#include "include/backend/distributed/recovery/recovery_context.h"
-#include "include/common/utils/callbacks.h"
-#include "include/common/utils/scoped_long_running.h"
 #include "ir/anf.h"
-#include "ops/framework_ops.h"
-#include "ops/sequence_ops.h"
-#include "ops/sparse_tensor_ops.h"
+#include "utils/log_adapter.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/graph_adapter.h"
-#include "utils/log_adapter.h"
+#include "include/backend/distributed/recovery/recovery_context.h"
+#include "include/common/utils/scoped_long_running.h"
+#include "include/common/utils/callbacks.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
@@ -323,13 +320,13 @@ KernelWithIndex VisitRealNodeWithNestLevel(const AnfNodePtr &anf_node, size_t in
     return {anf_node, index};
   }
   auto cnode = anf_node->cast<CNodePtr>();
-  if (common::AnfAlgo::GetCNodeName(cnode) == mindspore::kTupleGetItemOpName) {
+  if (common::AnfAlgo::GetCNodeName(cnode) == prim::kTupleGetItem) {
     (*nest_level)++;
     auto real_node_with_index = VisitRealNodeWithNestLevel(common::AnfAlgo::GetTupleGetItemRealInput(cnode),
                                                            common::AnfAlgo::GetTupleGetItemOutIndex(cnode), nest_level);
     auto real_node = real_node_with_index.first;
     auto real_index = real_node_with_index.second;
-    if (real_node->isa<CNode>() && common::AnfAlgo::GetCNodeName(real_node) == mindspore::kMakeTupleOpName) {
+    if (real_node->isa<CNode>() && common::AnfAlgo::GetCNodeName(real_node) == prim::kMakeTuple) {
       (*nest_level)--;
       auto make_tuple = real_node->cast<CNodePtr>();
       return VisitRealNodeWithNestLevel(make_tuple->input(real_index + 1), index, nest_level);
@@ -341,8 +338,7 @@ KernelWithIndex VisitRealNodeWithNestLevel(const AnfNodePtr &anf_node, size_t in
 }
 
 bool NeedConvertToRealTupleGetItem(const CNodePtr &cnode) {
-  if (common::AnfAlgo::GetCNodeName(cnode) != mindspore::kTupleGetItemOpName ||
-      cnode->inputs().size() != kTupleGetItemInputSize) {
+  if (common::AnfAlgo::GetCNodeName(cnode) != prim::kTupleGetItem || cnode->inputs().size() != kTupleGetItemInputSize) {
     return false;
   }
   if (!cnode->input(kInputNodeOutputIndexInTupleGetItem)->isa<ValueNode>() || GetTupleGetItemOutIndex(cnode) < 0) {
@@ -358,43 +354,6 @@ bool NeedConvertToRealTupleGetItem(const CNodePtr &cnode) {
   return false;
 }
 
-// If it is windows OS, create a child thread with 8M stack space to call `common::AnfAlgo::GetRealPrevNodesOutput`.
-#if defined(_WIN32) || defined(_WIN64)
-typedef struct {
-  const AnfNodePtr *anf_node_;
-  size_t input_idx_;
-  std::vector<KernelWithIndex> *nodes_ptr_;
-} WinThreadParam;
-
-DWORD WINAPI WinThreadFunction(PVOID para) {
-  auto p = static_cast<WinThreadParam *>(para);
-  MS_EXCEPTION_IF_NULL(p->anf_node_);
-  MS_EXCEPTION_IF_NULL(p->nodes_ptr_);
-  const AnfNodePtr &anf_node = *(p->anf_node_);
-  std::vector<KernelWithIndex> *nodes_ptr = p->nodes_ptr_;
-  auto inputs = common::AnfAlgo::GetRealPrevNodesOutput(anf_node, p->input_idx_);
-  nodes_ptr->insert(nodes_ptr->end(), inputs.begin(), inputs.end());
-  return 0;
-}
-
-void GetInputs(const AnfNodePtr &anf_node, size_t input_idx, std::vector<KernelWithIndex> *nodes_ptr) {
-  constexpr size_t stack_size = 1024 * 1024 * 8;
-  MS_LOG(INFO) << "Do GetRealPrevNodesOutput in windows os start";
-  WinThreadParam param;
-  param.anf_node_ = &anf_node;
-  param.input_idx_ = input_idx;
-  param.nodes_ptr_ = nodes_ptr;
-  auto handle = CreateThread(NULL, stack_size, WinThreadFunction, &param, 0, NULL);
-  WaitForSingleObject(handle, INFINITE);
-  MS_LOG(INFO) << "Do GetRealPrevNodesOutput in windows os end";
-}
-#else
-void GetInputs(const AnfNodePtr &anf_node, size_t input_idx, std::vector<KernelWithIndex> *nodes_ptr) {
-  auto inputs = common::AnfAlgo::GetRealPrevNodesOutput(anf_node, input_idx);
-  nodes_ptr->insert(nodes_ptr->end(), inputs.begin(), inputs.end());
-}
-#endif
-
 void SetPyExecuteSyncAttr(const CNodePtr &cnode) {
   if (!AnfUtils::IsRealKernel(cnode)) {
     return;
@@ -403,8 +362,7 @@ void SetPyExecuteSyncAttr(const CNodePtr &cnode) {
     return;
   }
   for (size_t i = 1; i < cnode->size(); ++i) {
-    std::vector<KernelWithIndex> inputs;
-    GetInputs(cnode, i - 1, &inputs);
+    auto inputs = common::AnfAlgo::GetRealPrevNodesOutput(cnode, i - 1);
     for (const auto &input_with_idx : inputs) {
       auto input = input_with_idx.first;
       if (IsPrimitiveCNode(input, prim::kPrimPyExecute)) {
@@ -442,8 +400,8 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
-  bool pynative_with_jit_call_graph = func_graph->has_flag(kFlagPyNativeWithJitCallGraph);
-  if (!pynative_with_jit_call_graph) {
+  bool pynative_with_ms_function_call_graph = func_graph->has_flag(kFlagPyNativeWithMsFunctionCallGraph);
+  if (!pynative_with_ms_function_call_graph) {
     UnifyMindIR(root_graph);
   }
   root_graph_ = root_graph;
@@ -476,7 +434,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
       CompileSubGraph(func_graph, device::RunMode::kKernelMode);
     }
   } else {
-    if (!pynative_with_jit_call_graph) {
+    if (!pynative_with_ms_function_call_graph) {
       ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
     }
     CompileSubGraph(func_graph);
@@ -506,10 +464,9 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_EXCEPTION_IF_NULL(root_graph->manager());
-  const std::map<std::string, std::string> kOpListToTupleNames = {
-    {mindspore::kMakeListNewOpName, mindspore::kMakeTupleOpName},
-    {mindspore::kListGetItemOpName, mindspore::kTupleGetItemOpName},
-    {mindspore::kListSetItemOpName, mindspore::kTupleSetItemOpName}};
+  const std::map<std::string, std::string> kOpListToTupleNames = {{prim::kMakeListNew, prim::kMakeTuple},
+                                                                  {prim::kListGetItem, prim::kTupleGetItem},
+                                                                  {prim::kListSetItem, prim::kTupleSetItem}};
   // When the input is an empty sequence, the number of inputs will be recorded as 0, and the tensor cannot be
   // expressed, so the empty sequence is set to dynamic len.
   for (const auto &parameter : root_graph->parameters()) {
@@ -551,7 +508,7 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
       // TupleGetItem --> RealTupleGetItem.
       if (NeedConvertToRealTupleGetItem(cnode)) {
         common::AnfAlgo::SetNodeAttr(kAttrOpAdaptationProcessed, MakeValue(true), cnode);
-        cnode->set_input(0, mindspore::NewValueNode(std::make_shared<Primitive>(mindspore::kRealTupleGetItemOpName)));
+        cnode->set_input(0, mindspore::NewValueNode(std::make_shared<Primitive>(prim::kRealTupleGetItem)));
         // Reset full scope name.
         cnode->set_fullname_with_scope("");
         MS_LOG(INFO) << "Rename op from TupleGetItem to RealTupleGetItem for op " << cnode->fullname_with_scope()
@@ -559,10 +516,9 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
       }
 
       // MakeTuple --> RealMakeTuple
-      if (common::AnfAlgo::GetCNodeName(cnode) == mindspore::kMakeTupleOpName &&
-          common::AnfAlgo::IsDynamicSequence(cnode)) {
+      if (common::AnfAlgo::GetCNodeName(cnode) == prim::kMakeTuple && common::AnfAlgo::IsDynamicSequence(cnode)) {
         common::AnfAlgo::SetNodeAttr(kAttrOpAdaptationProcessed, MakeValue(true), cnode);
-        cnode->set_input(0, mindspore::NewValueNode(std::make_shared<Primitive>(mindspore::kRealMakeTupleOpName)));
+        cnode->set_input(0, mindspore::NewValueNode(std::make_shared<Primitive>(prim::kRealMakeTuple)));
         // Reset full scope name.
         cnode->set_fullname_with_scope("");
         MS_LOG(INFO) << "Rename op from MakeTuple to RealMakeTuple for op " << cnode->fullname_with_scope()
@@ -582,7 +538,7 @@ void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::
   MS_EXCEPTION_IF_NULL(root_graph->manager());
   const auto &sub_graphs = root_graph->manager()->func_graphs();
   for (const auto &sub_graph : sub_graphs) {
-    if (sub_graph != func_graph && sub_graph != nullptr && !sub_graph->has_flag(kFlagJitCallGraph)) {
+    if (sub_graph != func_graph && sub_graph != nullptr && !sub_graph->has_flag(kFlagMsFunctionCallGraph)) {
       MS_LOG(INFO) << "Compile sub graph " << sub_graph->ToString();
       CompileGraph(sub_graph, run_mode);
     }
@@ -814,7 +770,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
 
   // Run in the pynative mode.
   MS_EXCEPTION_IF_NULL(outputs);
-  // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
+  // There will be more than one kernel graph in heterogeneous scenario in a ms function of PyNative Mode.
   if (ms_execution_mode_ == kPynativeMode) {
     RunGraphByCondition(actor_info, graph_compiler_info, args, outputs);
     return;

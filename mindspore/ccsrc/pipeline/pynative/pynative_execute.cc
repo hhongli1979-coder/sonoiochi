@@ -17,17 +17,17 @@
 #include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/predict_out_type_map.h"
-#include "pipeline/jit/ps/debug/trace.h"
+#include "pipeline/jit/debug/trace.h"
 #include "pybind_api/pybind_patch.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/pybind_api/api_register.h"
 #include "frontend/optimizer/ad/grad.h"
-#include "pipeline/jit/ps/pass.h"
+#include "pipeline/jit/pass.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_compiler.h"
 #include "include/common/profiler.h"
-#include "pipeline/jit/ps/parse/data_converter.h"
+#include "pipeline/jit/parse/data_converter.h"
 #include "ir/cell.h"
 #include "abstract/utils.h"
 #include "include/common/utils/stub_tensor.h"
@@ -88,7 +88,7 @@ void SetCallbackForInputTensor(const FrontendOpRunInfoPtr &op_run_info) {
 void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info) const {
   op_run_info->async_status.disable_mix_precision =
     (forward_executor()->IsFirstCell() || forward_executor()->CellNotSetMixedPrecision(op_run_info));
-  op_run_info->async_status.is_jit_compiling = forward_executor()->is_jit_compiling();
+  op_run_info->async_status.is_ms_function_compiling = forward_executor()->is_ms_function_compiling();
   op_run_info->async_status.custom_bprop_cell_count = grad_executor()->custom_bprop_cell_count();
 }
 
@@ -186,7 +186,6 @@ void PyNativeExecutor::Init() {
   grad_executor_ = std::make_shared<GradExecutor>(forward_executor_);
   grad_executor_->Init();
   forward_executor_->set_grad_executor(grad_executor_);
-  runtime::ProfilerAnalyzer::GetInstance().SetThreadIdToName(std::this_thread::get_id(), "Python");
 }
 
 void PyNativeExecutor::Sync() const {
@@ -251,10 +250,12 @@ void PyNativeExecutor::GradNet(const prim::GradOperationPtr &grad, const py::obj
   PyNativeExecutorTry(grad_executor()->GradGraph, grad, cell, weights, grad_position, args);
 }
 
-py::object PyNativeExecutor::GradJit(const py::object &out, const py::args &args) const {
-  const auto &ret = grad_executor()->jit()->GradJit(out, args);
+py::object PyNativeExecutor::GradMsFunction(const py::object &out, const py::args &args) const {
+  const auto &ret = grad_executor()->ms_function()->GradMsFunction(out, args);
   return ret;
 }
+
+void PyNativeExecutor::SetLazyBuild(bool enable) const { forward_executor()->set_lazy_build(enable); }
 
 bool PyNativeExecutor::IsFirstCell() const { return forward_executor()->IsFirstCell(); }
 
@@ -263,9 +264,9 @@ void PyNativeExecutor::WorkerJoin() {
   forward_executor_->WorkerJoin();
 }
 
-void PyNativeExecutor::SetJitCompileStatus(bool is_compiling, const std::string &phase) const {
-  forward_executor()->set_is_jit_compiling(is_compiling);
-  grad_executor()->jit()->set_graph_phase(phase);
+void PyNativeExecutor::SetMsFunctionCompileStatus(bool is_compiling, const std::string &phase) const {
+  forward_executor()->set_is_ms_function_compiling(is_compiling);
+  grad_executor()->ms_function()->set_graph_phase(phase);
 }
 
 void PyNativeExecutor::SetDynamicInput(const py::object &cell) const {
@@ -282,10 +283,11 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("new_graph", &PyNativeExecutor::NewGraph, "pynative new a graph.")
     .def("end_graph", &PyNativeExecutor::EndGraph, "pynative end a graph.")
     .def("check_run", &PyNativeExecutor::CheckAlreadyRun, "pynative check graph run before.")
-    .def("grad_jit", &PyNativeExecutor::GradJit, "pynative grad for jit.")
+    .def("grad_ms_function", &PyNativeExecutor::GradMsFunction, "pynative grad for ms_function.")
     .def("grad_net", &PyNativeExecutor::GradNet, "pynative grad graph.")
     .def("clear_res", &PyNativeExecutor::ClearRes, "pynative clear exception res.")
     .def("sync", &PyNativeExecutor::Sync, "pynative sync stream.")
+    .def("set_lazy_build", &PyNativeExecutor::SetLazyBuild, "pynative build kernel async")
     .def("__call__", &PyNativeExecutor::Run, "pynative executor run grad graph.")
     .def("grad_flag", &PyNativeExecutor::grad_flag, "pynative grad flag")
     .def("enable_grad", &PyNativeExecutor::enable_grad, "pynative enable grad, used for with no_grad")
@@ -299,7 +301,8 @@ void RegPyNativeExecutor(const py::module *m) {
          "set python executable path.")
     .def("set_kernel_build_server_dir", &PyNativeExecutor::set_kernel_build_server_dir,
          py::arg("kernel_build_server_dir") = py::str(""), "set kernel build server directory path.")
-    .def("set_jit_compile_status", &PyNativeExecutor::SetJitCompileStatus, "set jit compile status.")
+    .def("set_ms_function_compile_status", &PyNativeExecutor::SetMsFunctionCompileStatus,
+         "set ms_funciton compile status.")
     .def("real_run_op", &PyNativeExecutor::RealRunOp, "Run op pynatively.")
     .def("run_op_async", &PyNativeExecutor::RunOpStub, "run op asynchronously")
     .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive");

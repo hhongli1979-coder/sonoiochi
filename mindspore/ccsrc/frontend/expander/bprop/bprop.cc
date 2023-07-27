@@ -17,9 +17,8 @@
 
 #include <algorithm>
 #include <queue>
-
-#include "ops/sequence_ops.h"
-#include "ops/array_ops.h"
+#include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "include/common/expander/core/infer.h"
 #include "utils/anf_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -44,7 +43,7 @@ class PynativeIRBuilder : public BpropIRBuilder {
 
   NodePtr OutZeros(const NodePtr &node) const override {
     need_infer_ = false;
-    auto ret = Emit(kZerosLikeOpName, {node});
+    auto ret = Emit(prim::kZerosLike, {node});
     need_infer_ = true;
     return ret;
   }
@@ -69,7 +68,7 @@ class PynativeIRBuilder : public BpropIRBuilder {
       // temporary solution, remove this after input parameter's value is set.
       throw ShapeCalcException("ShapeCalc is not supported in pynative mode.");
     }
-    if (prim->name() == kTupleGetItemOpName) {
+    if (prim->name() == prim::kTupleGetItem) {
       // if the getitem's real input is a ValueSequence, just return the real Value of that.
       auto getitem_value = EmitGetItemValue(inputs);
       if (getitem_value != nullptr) {
@@ -133,7 +132,7 @@ bool BpropExpander::Run(const CNodePtr &cnode, const std::vector<ValuePtr> &inpu
     ret = false;
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "Bprop \"" << node_name << "\" encounter a problem: [" << e.what() << "]";
-    std::rethrow_exception(std::current_exception());
+    throw;
   }
   MS_LOG(DEBUG) << "Finish building bprop for " << cnode->fullname_with_scope();
   return ret;

@@ -997,6 +997,10 @@ class Tanh(Primitive):
         >>> output = tanh(input_x)
         >>> print(output)
         [0.7615941 0.9640276 0.9950547 0.9993293 0.9999092]
+        >>> input_x = Tensor(2.1+2j, mindspore.complex64)
+        >>> output = tanh(input_x)
+        >>> print(output)
+        (1.0195323-0.023145922j)
     """
 
     @prim_attr_register
@@ -1400,40 +1404,33 @@ class Conv2D(Primitive):
     2D convolution layer.
 
     Applies a 2D convolution over an input tensor which is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,
-    where :math:`N` is batch size, :math:`C` is channel number, :math:`H` is feature height, :math:`W` is feature width.
-
-    The output is calculated based on formula:
+    where :math:`N` is batch size, :math:`C` is channel number, :math:`H` is height, :math:`W` is width,
+    :math:`X_i` is
+    the :math:`i^{th}` input value and :math:`b_i` indicates the deviation value of the :math:`i^{th}` input value.
+    For each batch of shape :math:`(C_{in}, H_{in}, W_{in})`, the formula is defined as:
 
     .. math::
 
-        \text{out}(N_i, C_{\text{out}_j}) = \text{bias}(C_{\text{out}_j}) +
-        \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{X}(N_i, k)})
+        out_j = \sum_{i=0}^{C_{in} - 1} ccor(W_{ij}, X_i) + b_j,
 
-    where :math:`bias` is the output channel bias, :math:`ccor` is
-    the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_,
-    , :math:`weight` is the convolution kernel value and :math:`X` represents the input feature map.
+    where :math:`ccor` is the cross correlation operator, :math:`C_{in}` is the input channel number, :math:`j` ranges
+    from :math:`0` to :math:`C_{out} - 1`, :math:`W_{ij}` corresponds to the :math:`i`-th channel of the :math:`j`-th
+    filter and :math:`out_{j}` corresponds to the :math:`j`-th channel of the output. :math:`W_{ij}` is a slice
+    of kernel and it has shape :math:`(\text{kernel_size[0]}, \text{kernel_size[1]})`,
+    where :math:`\text{kernel_size[0]}` and :math:`\text{kernel_size[1]}` are the height and width of the
+    convolution kernel. The full kernel has shape
+    :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
+    where group is the group number to split the input in the channel dimension.
 
-    Here are the indices' meanings:
-    - :math:`i` corresponds to the batch number, ranging from 0 to N-1, where N is the batch size of the input.
+    If the 'pad_mode' is set to be "pad", the output height and width will be
+    :math:`\left \lfloor{1 + \frac{H_{in} + \text{padding[0]} + \text{padding[1]} - \text{kernel_size[0]} -
+    (\text{kernel_size[0]} - 1) \times (\text{dilation[0]} - 1) }{\text{stride[0]}}} \right \rfloor` and
+    :math:`\left \lfloor{1 + \frac{W_{in} + \text{padding[2]} + \text{padding[3]} - \text{kernel_size[1]} -
+    (\text{kernel_size[1]} - 1) \times (\text{dilation[1]} - 1) }{\text{stride[1]}}} \right \rfloor` respectively.
+    Where :math:`dilation` is Spacing between kernel elements, :math:`stride` is The step length of each step,
+    :math:`padding` is zero-padding added to both sides of the input.
 
-    - :math:`j` corresponds to the output channel, ranging from 0 to C_{out}-1, where C_{out} is the number of
-      output channels, which is also equal to the number of kernels.
-
-    - :math:`k` corresponds to the input channel, ranging from 0 to C_{in}-1, where C_{in} is the number of
-      input channels, which is also equal to the number of channels in the convolutional kernels.
-
-    Therefore, in the above formula, :math:`{bias}(C_{out_j})` represents the bias of the :math:`j`-th
-    output channel, :math:`{weight}(C_{out_j}, k)` represents the slice of the :math:`j`-th convolutional
-    kernel in the :math:`k`-th channel, and :math:`{X}(N_i, k)` represents the slice of the :math:`k`-th input
-    channel in the :math:`i`-th batch of the input feature map.
-
-    The shape of the convolutional kernel is given by :math:`(kernel_size[0], kernel_size[1])`,
-    where :math:`kernel_size[0]` and :math:`kernel_size[1]` are the height and width of the kernel, respectively.
-    If we consider the input and output channels as well as the `group` parameter, the complete kernel shape
-    will be :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
-    where `group` is the number of groups dividing `x`'s input channel when applying group convolution.
-
-    For more details about convolution layer, please refer to `Gradient Based Learning Applied to Document Recognition
+    The first introduction can be found in paper `Gradient Based Learning Applied to Document Recognition
     <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_.
 
     Note:
@@ -1441,63 +1438,48 @@ class Conv2D(Primitive):
         That is, when `group>1`, condition `in\_channels` = `out\_channels` = `group` must be satisfied.
 
     Args:
-        out_channel (int): Specifies output channel :math:`C_{out}`.
-        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution kernel.
-            It can be a single int or a tuple of 2 integers. A single int means the value is for both the height
-            and the width. A tuple of 2 ints means the first value is for the height and the other is for the width.
-        mode (int, optional): Modes for different convolutions. The value is currently not used. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
-            To see how different pad modes affect the output shape, please refer to
-            :class:`mindspore.nn.Conv2d` for more details.
+        out_channel (int): The number of output channel :math:`C_{out}`.
+        kernel_size (Union[int, tuple[int]]): The data type is int or a tuple of 2 integers. Specifies the height
+            and width of the 2D convolution window. Single int means the value is for both the height and the width of
+            the kernel. A tuple of 2 ints means the first value is for the height and the other is for the
+            width of the kernel.
+        mode (int): Modes for different convolutions. The value is currently not used. Default: ``1`` .
+        pad_mode (str): Specifies padding mode. The optional values are
+            ``"same"`` , ``"valid"`` and ``"pad"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Pad the input around its edges so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally, If the amount is even, it is
-              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
+            - ``"same"``: Adopts the way of completion. The height and width of the output will be equal to
+              the input `x` divided by stride. The padding will be evenly calculated in top and bottom,
+              left and right possiblily.
+              Otherwise, the last extra padding will be calculated from the bottom and the right side.
               If this mode is set, `pad` must be 0.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible height and width. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `pad` must be 0.
-            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
-              in the height and width directions is determined by the `pad` parameter.
-              If this mode is set, `pad` must be greater than or equal to 0.
 
-        pad (Union(int, tuple[int]), optional): Specifies the amount of padding to apply on input
-            when `pad_mode` is set to ``"pad"``. It can be a single int or a tuple of 4 ints.
-            If `pad` is one integer, the paddings of top, bottom, left and right are the same, equal to `pad`.
-            If `pad` is a tuple with four integers, the paddings of top, bottom, left and right will be equal to pad[0],
-            pad[1], pad[2], and pad[3] accordingly. Default: ``0`` .
-        stride (Union(int, tuple[int]), optional): Specifies the stride of the convolution kernel's movement.
-            It can be a single int or a tuple of two or four ints. A single int means the stride is the same in
-            both the height and width directions. A tuple of two ints indicates the strides in the height and
-            width directions, respectively. For a tuple of four ints, the two ints correspond to (N, C) dimension
-            are treated as 1, and the two correspond to (H, W) dimensions is the step size in the height
-            and width directions respectively. Default: ``1`` .
-        dilation (Union(int, tuple[int]), optional): Specifies the dilation rate to use for dilated convolution.
-            It can be a single int or a tuple of 2 or 4 integers. A single int means the dilation size is the same
-            in both the height and width directions. A tuple of two ints represents the dilation size in
-            the height and width directions, respectively. For a tuple of four ints, the two ints correspond
-            to (N, C) dimension are treated as 1, and the two correspond to (H, W) dimensions is the
-            dilation size in the height and width directions respectively.
-            Assuming :math:`dilation=(d1, d2)`, the convolutional kernel samples the input with a
-            spacing of :math:`d1-1` elements in the height direction and :math:`d2-1` elements in the width direction.
-            The values in the height and width dimensions are in the ranges [1, H] and [1, W], respectively.
-            Default: ``1`` .
-        group (int, optional): Specifies the number of groups dividing `x`'s input channel when applying
-            group convolution. Default: ``1`` .
-        data_format (str, optional): The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` .
-            Default: ``"NCHW"`` .
+            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output will be
+              returned without padding. Extra pixels will be discarded. If this mode is set, `pad` must be 0.
+
+            - ``"pad"``: Implicit paddings on both sides of the input `x`. The number of `pad` will be padded to the
+              input Tensor borders. `pad` must be greater than or equal to 0.
+        pad (Union(int, tuple[int])): Implicit paddings on both sides of the input `x`. If `pad` is one integer,
+                    the paddings of top, bottom, left and right are the same, equal to pad. If `pad` is a tuple
+                    with four integers, the paddings of top, bottom, left and right will be equal to pad[0],
+                    pad[1], pad[2], and pad[3] accordingly. Default: ``0`` .
+        stride (Union(int, tuple[int])): The distance of kernel moving, an int number that represents
+            the height and width of movement are both strides, or a tuple of two or four int numbers that
+            represent height and width of movement respectively. Default: ``1`` .
+        dilation (Union(int, tuple[int])): The data type is int or a tuple of 2 or 4 integers. Specifies the dilation
+                                      rate to use for dilated convolution. If set to be :math:`k > 1`, there will
+                                      be :math:`k - 1` pixels skipped for each sampling location. Its value must
+                                      be greater than or equal to 1 and bounded by the height and width of the
+                                      input `x`. Default: ``1`` .
+        group (int): Splits input into groups. Default: ``1`` .
+        data_format (str): The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` . Default: ``"NCHW"`` .
 
     Inputs:
-        - **x** (Tensor) - Input tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or
-        :math:`(N, H_{in}, W_{in}, C_{in}, )` depending on `data_format` .
-        - **weight** (Tensor) - The convolutional kernel value, it should has shape
-          :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})` 。
+        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+        - **weight** (Tensor) - Set size of kernel is :math:`(\text{kernel_size[0]}, \text{kernel_size[1]})`,
+          then the shape is :math:`(C_{out}, C_{in}, \text{kernel_size[0]}, \text{kernel_size[1]})`.
 
     Outputs:
-        Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`
-        or :math:`(N, H_{out}, W_{out}, C_{out}, )`.
+        Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`.
 
     Raises:
         TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int nor a tuple.
@@ -1506,7 +1488,7 @@ class Conv2D(Primitive):
         ValueError: If `pad_mode` is not one of 'same', 'valid' or 'pad'.
         ValueError: If `pad` is a tuple whose length is not equal to 4.
         ValueError: If `pad_mode` it not equal to 'pad' and `pad` is not equal to (0, 0, 0, 0).
-        ValueError: If `data_format` is neither ``'NHWC'`` nor ``'NCHW'`` .
+        ValueError: If `data_format` is neither 'NCHW' nor 'NHWC'.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1801,13 +1783,8 @@ class _Pool(PrimitiveWithInfer):
                 out_w = math.ceil(input_w / stride_w)
         out_shape = [batch, channel, out_h, out_w] if self.format == "NCHW" else [batch, out_h, out_w, channel]
 
-        is_dynamic_shape = False
-        for in_shape_val in x_shape_norm:
-            if in_shape_val == -1:
-                is_dynamic_shape = True
-
-        for out_shape_val in out_shape:
-            if out_shape_val <= 0 and not is_dynamic_shape:
+        for shape_value in out_shape:
+            if shape_value <= 0 and shape_value != -1:
                 raise ValueError(f"For '{self.name}', the each element of the output shape must be larger than 0, "
                                  f"but got output shape: {out_shape}. The input shape: {x_shape}, "
                                  f"kernel size: {self.kernel_size}, strides: {self.strides}."
@@ -1841,17 +1818,16 @@ class MaxPool(_Pool):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             not only the height of movement but also the width of movement, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
+        pad_mode (str): The optional value of pad mode is ``"same"`` or ``"valid"`` .
+            Default: ``"valid"`` .
 
-            - ``"same"``: Pad the input around its edges so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally, If the amount is even, it is
-              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible height and width. Extra pixels that could not complete a full stride will
-              be discarded.
+            - ``"same"``: Adopts the way of completion. The height and width of the output will be the same
+              as the input. The total number of padding will be calculated in horizontal and vertical
+              directions and evenly distributed to top, bottom, left and right if possible.
+              Otherwise, the last extra padding will be done from the bottom and the right side.
 
+            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output
+              will be returned without padding. Extra pixels will be discarded.
         data_format (str) : The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` .
             Default: ``'NCHW'`` .
 
@@ -1915,17 +1891,16 @@ class MaxPoolV1(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an integer that represents
             the height and width of movement are both strides, or a tuple of two integers that
             represent height and width of movement, respectively. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
+        pad_mode (str): The optional value for pad mode, is ``"same"`` or ``"valid"`` .
+            Default: ``"valid"`` .
 
-            - ``"same"``: Pad the input around its edges so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally, If the amount is even, it is
-              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible height and width. Extra pixels that could not complete a full stride will
-              be discarded.
+            - ``"same"``: Adopts the way of completion. The height and width of the output will be the same
+              as the input. The number of padding will be calculated in horizontal and vertical
+              directions, and evenly distributed to top and bottom, left and right if possible.
+              Otherwise, the extra padding will be done from the bottom and the right side.
 
+            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of the
+              output will be returned without padding. Extra pixels will be discarded.
         data_format (str) : The optional value for data format, is ``'NCHW'`` or ``'NHWC'`` .
             Default: ``'NCHW'`` .
 
@@ -2055,21 +2030,19 @@ class MaxPool3D(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             not only the depth, height of movement but also the width of movement,, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"SAME"`` , ``"VALID"`` or ``"PAD"`` . Default: ``"VALID"`` .
+        pad_mode (str): The optional value of pad mode is ``"SAME"`` , ``"VALID"`` or ``"PAD"`` .
+            Default: ``"VALID"`` .
 
-            - ``"SAME"``: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally.  If the amount is even,
-              it isuniformly distributed around the input, if it is odd, the excess amount goes
-              to the front/right/bottom side.
-              If this mode is set, `pad_list` must be 0.
-            - ``"VALID"``: No padding is applied to the input, and the output returns the maximum
-              possible depth, height and width. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `pad_list` must be 0.
-            - ``"PAD"``: Pad the input with a specified amount. In this mode, the amount of padding
-              in the depth, height and width dimension is determined by the `pad_list` parameter.
-              If this mode is set, `pad_list` must be greater than or equal to 0.
+            - ``"SAME"``: Adopts the way of completion. The height and width of the output will be the same
+              as the input. The total number of padding will be calculated in horizontal and vertical
+              directions and evenly distributed to top, bottom, left and right if possible.
+              Otherwise, the last extra padding will be done from the bottom and the right side.
+
+            - ``"VALID"``: Adopts the way of discarding. The possible largest height and width of output
+              will be returned without padding. Extra pixels will be discarded.
+
+            - ``"PAD"``: Implicit paddings on both sides of the input in depth, height and width. The number of
+              ``"PAD"`` will be padded to the input Tensor borders. "pad_list" must be greater than or equal to 0.
 
         pad_list (Union(int, tuple[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the
             paddings of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six
@@ -2378,17 +2351,14 @@ class AvgPool(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the height and width of movement are both strides, or a tuple of two int numbers that
             represent height and width of movement respectively. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
+        pad_mode (str, optional): The optional value for pad mode, is ``'same'`` or ``'valid'`` .
+            Default: ``'valid'`` .
 
-            - ``"same"``: Pad the input around its edges so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally, If the amount is even, it is
-              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible height and width. Extra pixels that could not complete a full stride will
-              be discarded.
+            - ``'same'``: The height and width of the output are the same as the input divided by 'strides'
+              and rounded up.
 
+            - ``'valid'``: Returns the output of the valid calculation without filling. Redundant pixels that
+              do not satisfy the calculation will be discarded.
         data_format (str, optional): The format of input and output data. It should be ``'NHWC'`` or ``'NCHW'`` .
             Default: ``'NCHW'`` .
 
@@ -2485,17 +2455,16 @@ class AvgPoolV1(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an integer that represents
             the height and width of movement are both strides, or a tuple of two integers that
             represent height and width of movement, respectively. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
+        pad_mode (str): The optional value for pad mode, should be one of ``"same"`` or ``"valid"`` .
+            Default: ``"valid"`` .
 
-            - ``"same"``: Pad the input around its edges so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally, If the amount is even, it is
-              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible height and width. Extra pixels that could not complete a full stride will
-              be discarded.
+            - ``"same"``: Adopts the way of completion. The height and width of output will be the same as
+              the input. The total number of padding will be calculated horizontally and vertically,
+              and evenly distributed to top and bottom, left and right if possible.
+              Otherwise, the last extra padding will be done from bottom and right.
 
+            - ``"valid"``: Adopts the way of discarding. The largest possible height and width of output
+              will be returned without padding. Extra pixels will be discarded.
         data_format (str): The format of input and output data. Should be ``'NHWC'`` or ``'NCHW'`` .
             Default: ``'NCHW'`` .
 
@@ -2743,21 +2712,8 @@ class Conv2DTranspose(Conv2DBackpropInput):
     Args:
         out_channel (int): The dimensionality of the output space.
         kernel_size (Union[int, tuple[int]]): The size of the convolution window.
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
-
-            - ``"same"``: Pad the input around its edges so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally, If the amount is even, it is
-              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
-              If this mode is set, `pad` must be 0.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible height and width. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `pad` must be 0.
-            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
-              in the height and width directions is determined by the `pad` parameter.
-              If this mode is set, `pad` must be greater than or equal to 0.
-
+        pad_mode (str): Modes to fill padding. It could be ``"valid"`` , ``"same"`` , or ``"pad"`` .
+            Default: ``"valid"`` .
             Please refer to :class:`mindspore.nn.Conv2dTranspose` for more specifications about `pad_mode`.
         pad (Union[int, tuple[int]]): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the paddings
                     of top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of four integers,
@@ -2889,13 +2845,8 @@ class NLLLoss(Primitive):
         \end{array}\right.
 
     Args:
-        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-            ``'sum'`` . Default: ``'mean'`` .
-
-            - ``'none'``: no reduction will be applied.
-            - ``'mean'``: compute and return the weighted mean of elements in the output.
-            - ``'sum'``: the outputelements will be summed.
-
+        reduction (str): Apply specific reduction method to the output: ``"none"`` , ``"mean"`` , or ``"sum"`` .
+          Default: ``"mean"`` .
         ignore_index (int): Specifies a target value that is ignored
             and does not contribute to the input gradient. Default: ``-100`` .
 
@@ -3206,11 +3157,7 @@ class SmoothL1Loss(Primitive):
         beta (float, optional): A parameter used to control the point where the function will change between
             L1 to L2 loss. The value should be greater than zero. Default: ``1.0`` .
         reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-            ``'sum'`` . Default: ``'mean'`` .
-
-            - ``'none'``: no reduction will be applied.
-            - ``'mean'``: compute and return the mean of elements in the output.
-            - ``'sum'``: the outputelements will be summed.
+            ``'sum'`` . Default: ``'none'`` .
 
     Inputs:
         - **logits** (Tensor) - Input Tensor of any dimension. Data type must be float16, float32 or float64.
@@ -3259,12 +3206,12 @@ class MultiMarginLoss(Primitive):
     Args:
         p (int, optional): The norm degree for pairwise distance. Should be 1 or 2. Default: ``1`` .
         margin (int, optional): A parameter to change pairwise distance. Default: ``1.0`` .
-        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-            ``'sum'`` . Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``"none"`` ,
+            ``"mean"`` , ``"sum"`` . Default: ``"mean"`` .
 
-            - ``'none'``: no reduction will be applied.
-            - ``'mean'``: compute and return the weighted mean of elements in the output.
-            - ``'sum'``: the outputelements will be summed.
+            - ``"none"``: no reduction will be applied.
+            - ``"mean"``: the sum of the output will be divided by the number of elements in the output.
+            - ``"sum"``: the output will be summed.
 
     Inputs:
         - **inputs** (Tensor) - Input , with shape :math:`(N, C)`. Data type only support float32, float16
@@ -3318,12 +3265,8 @@ class SoftMarginLoss(Primitive):
     where :math:`x.nelement()` is the number of elements of x.
 
     Args:
-        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-            ``'sum'`` . Default: ``'mean'`` .
-
-            - ``'none'``: no reduction will be applied.
-            - ``'mean'``: compute and return the mean of elements in the output.
-            - ``'sum'``: the outputelements will be summed.
+        reduction (str): Apply specific reduction method to the output: ``"none"`` , ``"mean"`` or ``"sum"`` .
+          Default: ``"mean"`` .
 
     Inputs:
         - **logits** (Tensor) - Predict data. Data type must be float16 or float32.
@@ -4527,12 +4470,8 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
     :math:`P_c>1` increases the recall, :math:`P_c<1` increases the precision.
 
     Args:
-        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-            ``'sum'`` . Default: ``'mean'`` .
-
-            - ``'none'``: no reduction will be applied.
-            - ``'mean'``: compute and return the weighted mean of elements in the output.
-            - ``'sum'``: the outputelements will be summed.
+        reduction (str): Type of reduction to be applied to loss. The optional values are ``'mean'`` , ``'sum'`` , and
+            ``'none'`` , not case sensitive. If ``'none'`` , do not perform reduction. Default: ``'mean'`` .
 
     Inputs:
         - **logits** (Tensor) - Input logits. Data type must be float16 or float32.
@@ -4701,7 +4640,7 @@ class PadV3(Primitive):
         >>> pad = Net(mode="reflect", paddings_contiguous=True)
         >>> output = pad(x)
         >>> print(output)
-        [[[1. 0. 1. 0.]]]
+        [[[1., 0., 1., 0.]]]
         >>> # case2: mode="constant", padding_contigous=False
         >>> class Net(nn.Cell):
         ...    def __init__(self, mode, paddings_contiguous):
@@ -4716,7 +4655,7 @@ class PadV3(Primitive):
         >>> pad = Net(mode="constant", paddings_contiguous=False)
         >>> output = pad(x)
         >>> print(output)
-        [[1.5 0. 1. 2. 1.5]]
+        [[[1.5, 0., 1., 2., 1.5]]])
     """
 
     @prim_attr_register
@@ -4734,14 +4673,8 @@ class MirrorPad(Primitive):
     Pads the input tensor according to the paddings and mode.
 
     Args:
-        mode (str, optional): An optional string specifying the pad method.
-            The optional values are ``'REFLECT'`` and ``'SYMMETRIC'`` .
+        mode (str): Specifies the padding mode. The optional values are ``'REFLECT'`` and ``'SYMMETRIC'`` .
             Default: ``'REFLECT'`` .
-
-            - ``'REFLECT'``: Reflect the value on the edge while omitting the last one.
-              For example, pad [1, 2, 3, 4] with 2 elements on both sides will result in [3, 2, 1, 2, 3, 4, 3, 2].
-            - ``'SYMMETRIC'``: Reflect the value on the edge while repeating the last one.
-              For example, pad [1, 2, 3, 4] with 2 elements on both sides will result in [2, 1, 1, 2, 3, 4, 4, 3].
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
@@ -4754,14 +4687,15 @@ class MirrorPad(Primitive):
           paddings[D, 0] and paddings[D, 1] must be no greater than input_x.dim_size(D)
           (or input_x.dim_size(D) - 1) if mode is SYMMETRIC (if REFLECT, respectively).
 
+
     Outputs:
         Tensor, the tensor after padding.
 
-        - If `mode` is ``'REFLECT'``, it uses a way of symmetrical copying through the axis of symmetry to fill in.
+        - If `mode` is "REFLECT", it uses a way of symmetrical copying through the axis of symmetry to fill in.
           If the `input_x` is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the
           `Outputs` is [[6,5,4,5,6,5,4], [3,2,1,2,3,2,1], [6,5,4,5,6,5,4], [9,8,7,8,9,8,7], [6,5,4,5,6,5,4]].
           For a more intuitive understanding, please see the example below.
-        - If `mode` is ``'SYMMETRIC'``, the filling method is similar to the ``'REFLECT'``. It is also copied
+        - If `mode` is "SYMMETRIC", the filling method is similar to the "REFLECT". It is also copied
           according to the symmetry axis, except that it includes the symmetry axis. If the `input_x`
           is [[1,2,3], [4,5,6], [7,8,9]] and `paddings` is [[1,1], [2,2]], then the `Outputs` is
           [[2,1,1,2,3,3,2], [2,1,1,2,3,3,2], [5,4,4,5,6,6,5], [8,7,7,8,9,9,8], [8,7,7,8,9,9,8]].
@@ -5820,12 +5754,8 @@ class BinaryCrossEntropy(Primitive):
         - The value of :math:`x` must range from 0 to 1.
 
     Args:
-        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-            ``'sum'`` . Default: ``'mean'`` .
-
-            - ``'none'``: no reduction will be applied.
-            - ``'mean'``: compute and return the weighted mean of elements in the output.
-            - ``'sum'``: the outputelements will be summed.
+        reduction (str): Specifies the reduction to be applied to the output.
+            Its value must be one of ``'none'`` , ``'mean'`` or ``'sum'`` . Default: ``'mean'`` .
 
     Inputs:
         - **logits** (Tensor) - The predictive value whose data type must be float16 or float32,
@@ -7982,22 +7912,21 @@ class AvgPool3D(Primitive):
         strides (Union[int, tuple[int]]): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both strides, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
+        pad_mode (str): The optional value for pad mode, is ``"same"`` , ``"valid"`` , ``"pad"`` .
+            Default: ``"valid"`` .
 
-            - ``"same"``: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally.  If the amount is even,
-              it isuniformly distributed around the input, if it is odd, the excess amount goes
-              to the front/right/bottom side.
+            - ``"same"``: Adopts the way of completion. The depth, height and width of the output will be the same
+              as the input. The total number of padding will be calculated in depth, horizontal and vertical
+              directions and evenly distributed to head and tail, top and bottom, left and right if possible.
+              Otherwise, the last extra padding will be done from the tail, bottom and the right side.
               If this mode is set, `pad` must be 0.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible depth, height and width. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `pad` must be 0.
-            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
-              in the depth, height and width dimension is determined by the `pad` parameter.
-              If this mode is set, `pad` must be greater than or equal to 0.
 
+            - ``"valid"``: Adopts the way of discarding. The possible largest depth, height and width of output
+              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
+              must be 0.
+
+            - pad: Implicit paddings on both sides of the input in depth, height, width. The number of `pad` will
+              be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
         pad (Union(int, tuple[int], list[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer,
             the paddings of head, tail, top, bottom, left and right are the same, equal to pad.
             If `pad` is a tuple of six integers, the padding of head, tail, top, bottom, left and right equal to
@@ -8120,21 +8049,21 @@ class Conv3D(Primitive):
         stride (Union[int, tuple[int]], optional): The distance of kernel moving, it can be an int number
             that represents the depth, height and width of movement or a tuple of three int numbers that
             represent depth, height and width movement respectively. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies padding mode. The optional values are
+            ``"same"`` , ``"valid"`` and ``"pad"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally.  If the amount is even,
-              it isuniformly distributed around the input, if it is odd, the excess amount goes
-              to the front/right/bottom side.
+            - ``"same"``: Adopts the way of completion. The depth, height and width of the output will be equal to
+              the input `x` divided by stride. The padding will be evenly calculated in head and tail, top and bottom,
+              left and right directions possiblily.
+              Otherwise, the last extra padding will be calculated from the tail, bottom and the right side.
               If this mode is set, `pad` must be 0.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible depth, height and width. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `pad` must be 0.
-            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
-              in the depth, height and width dimension is determined by the `pad` parameter.
-              If this mode is set, `pad` must be greater than or equal to 0.
+
+            - ``"valid"``: Adopts the way of discarding. The possible largest depth, height and width of output
+              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
+              must be 0.
+
+            - ``"pad"``: Implicit paddings on both sides of the input in depth, height and width. The number of `pad`
+              will be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
 
         pad (Union(int, tuple[int]), optional): The pad value to be filled. Default: ``0`` .
             If `pad` is an integer, the paddings
@@ -8188,11 +8117,11 @@ class Conv3D(Primitive):
 
         .. math::
             \begin{array}{ll} \\
-                D_{out} = \left \lfloor{\frac{D_{in} + pad[0] + pad[1] - (\text{dilation[0]} - 1) \times
+                D_{out} = \left \lfloor{\frac{D_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times
                 \text{kernel_size[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\
-                H_{out} = \left \lfloor{\frac{H_{in} + pad[2] + pad[3] - (\text{dilation[1]} - 1) \times
+                H_{out} = \left \lfloor{\frac{H_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times
                 \text{kernel_size[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\
-                W_{out} = \left \lfloor{\frac{W_{in} + pad[4] + pad[5] - (\text{dilation[2]} - 1) \times
+                W_{out} = \left \lfloor{\frac{W_{in} + padding[4] + padding[5] - (\text{dilation[2]} - 1) \times
                 \text{kernel_size[2]} - 1 }{\text{stride[2]}} + 1} \right \rfloor \\
             \end{array}
 
@@ -8293,22 +8222,8 @@ class Conv3DBackpropInput(Primitive):
         out_channel (int): The dimension of the output.
         kernel_size (Union[int, tuple[int]]): The kernel size of the 3D convolution.
         mode (int): Modes for different convolutions. Not currently used.
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
-
-            - ``"same"``: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally.  If the amount is even,
-              it isuniformly distributed around the input, if it is odd, the excess amount goes
-              to the front/right/bottom side.
-              If this mode is set, `pad` must be 0.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible depth, height and width. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `pad` must be 0.
-            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
-              in the depth, height and width dimension is determined by the `pad` parameter.
-              If this mode is set, `pad` must be greater than or equal to 0.
-
+        pad_mode (str): Modes to fill padding. It could be ``"valid"`` , ``"same"`` , or ``"pad"`` .
+                    Default: ``"valid"`` .
         pad (Union(int, tuple[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the
                     paddings of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a
                     tuple of four integers, the padding of head, tail, top, bottom, left and right equal to pad[0],
@@ -8532,14 +8447,13 @@ class CTCLossV2(Primitive):
 
     Args:
         blank (int, optional): The blank label. Default: ``0`` .
-        reduction (str, optional): Apply specific reduction method to the output. Currently only support ``'none'``.
-            Default: ``'none'`` .
-
+        reduction (str, optional): Apply specific reduction method to the output. Currently only support ``'none'`` ,
+            not case sensitive. Default: ``"none"`` .
         zero_infinity (bool, optional): If loss is infinite, this parameter determines whether to set that loss
             and its correlated gradient to zero. Default: ``False`` .
 
     Inputs:
-        - **log_probs** (Tensor) - A tensor of shape :math:`(T, N, C)`, where :math:`T` is input length, :math:`N` is
+        - **log_probs** (Tensor) - A tensor of shape :math:`(T, C, N)`, where :math:`T` is input length, :math:`N` is
           batch size and :math:`C` is number of classes (including blank). Supported dtypes: float32, float64.
         - **targets** (Tensor) - A tensor of shape :math:`(N, S)`, where :math:`S` is max target length,
           means the target sequences. Supported dtypes: int32, int64.
@@ -8680,9 +8594,6 @@ class Conv3DTranspose(Primitive):
         W_{out} = (W_{in} - 1) \times \text{stride}[2] - 2 \times \text{pad}[2] + \text{dilation}[2]
         \times (\text{kernel_size}[2] - 1) + \text{output_padding}[2] + 1
 
-    Note:
-        In Ascend, `group` must be equal to 1.
-
     Args:
         in_channel (int): The channel of the input x.
         out_channel (int): The channel of the weight x.
@@ -8691,37 +8602,34 @@ class Conv3DTranspose(Primitive):
             Single int means the value is for the depth, height and width of the kernel.
             A tuple of 3 ints means the first value is for the depth, the second value is for the height and the
             other is for the width of the kernel.
-        mode (int, optional): Modes for different convolutions. Default is ``1`` . It is currently not used.
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
+        mode (int): Modes for different convolutions. Default is ``1`` . It is currently not used.
+        pad_mode (str): Specifies padding mode. The optional values are
+            ``"same"`` , ``"valid"`` , ``"pad"`` . Default: ``"valid"`` .
 
-            - ``"same"``: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally.  If the amount is even,
-              it isuniformly distributed around the input, if it is odd, the excess amount goes
-              to the front/right/bottom side.
+            - ``"same"``: Adopts the way of completion. The depth, height and width of the output will be equal to
+              the input `x` divided by stride. The padding will be evenly calculated in head and tail, top and bottom,
+              left and right directions possiblily.
+              Otherwise, the last extra padding will be calculated from the tail, bottom and the right side.
               If this mode is set, `pad` must be 0.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible depth, height and width. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `pad` must be 0.
-            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
-              in the depth, height and width dimension is determined by the `pad` parameter.
-              If this mode is set, `pad` must be greater than or equal to 0.
 
-        pad (Union(int, tuple[int]), optional): The pad value to be filled. Default: ``0`` . If `pad` is an integer,
-            the paddings of head, tail, top, bottom, left and right are the same, equal to pad.
-            If `pad` is a tuple of six integers, the padding of head, tail, top, bottom, left and right equal
-            to pad[0], pad[1], pad[2], pad[3], pad[4] and pad[5] correspondingly.
-        stride (Union(int, tuple[int]), optional): The distance of kernel moving, an int number that represents
+            - ``"valid"``: Adopts the way of discarding. The possible largest depth, height and width of output
+              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
+              and `output_padding` must be 0.
+
+            - ``"pad"``: Implicit paddings on both sides of the input in depth, height and width. The number of `pad`
+              will be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
+
+        pad (Union(int, tuple[int])): The pad value to be filled. Default: ``0`` . If `pad` is an integer, the paddings
+             of head, tail, top, bottom, left and right are the same, equal to pad. If `pad` is a tuple of six integers,
+             the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2], pad[3], pad[4]
+             and pad[5] correspondingly.
+        stride (Union(int, tuple[int])): The distance of kernel moving, an int number that represents
             the depth, height and width of movement are both strides, or a tuple of three int numbers that
             represent depth, height and width of movement respectively. Default: ``1`` .
-        dilation (Union(int, tuple[int]), optional): Specifies the space to use between kernel elements.
-            Default: ``1`` .
-        group (int, optional): The number of groups into which the filter is divided. `in_channels`
-            and `out_channels` must be divisible by `group`. Default: ``1`` .
-        output_padding (Union(int, tuple[int]), optional): Add extra size to each dimension of the output.
-            Default: ``0`` .
-        data_format (str, optional): The optional value for data format. Currently only ``'NCDHW'`` is supported.
+        dilation (Union(int, tuple[int])): Specifies the space to use between kernel elements. Default: ``1`` .
+        group (int): Splits input into groups. Default: ``1`` . Only 1 is currently supported.
+        output_padding (Union(int, tuple[int])): Add extra size to each dimension of the output. Default: ``0`` .
+        data_format (str): The optional value for data format. Currently only ``'NCDHW'`` is supported.
             Default: ``'NCDHW'``.
 
     Inputs:
@@ -8818,16 +8726,8 @@ class Conv3DTranspose(Primitive):
         self.add_prim_attr('pad_list', self.pad_list)
         self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
         self.add_prim_attr('mode', self.mode)
-        validator.check_value_type("group", group, (int,), self.name)
-        validator.check_int_range(group, 1, out_channel, validator.INC_BOTH, "group", self.name)
-        if self.out_channel % group != 0:
-            raise ValueError("The argument 'group' should be divisible by 'out_channel'")
-        device_target = context.get_context("device_target")
-        if device_target == "Ascend" and group != 1:
-            raise ValueError("On Ascend platform, group = 1 must be satisfied.")
-        self.group = group
+        self.group = validator.check_equal_int(group, 1, 'group', self.name)
         self.add_prim_attr('groups', self.group)
-
         self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)
 
@@ -8886,17 +8786,14 @@ class Dilation2D(Primitive):
                                       each sampling location. Its value must be greater or equal to 1 and bounded by
                                       the height and width of the input `x`.
 
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` or ``"valid"`` . Default: ``"valid"`` .
+        pad_mode (str, optional): Specifies padding mode. The optional values are
+            ``"same"`` , ``"valid"`` . Default: ``"same"`` . Both upper and lower case are supported.
 
-            - ``"same"``: Pad the input around its edges so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally, If the amount is even, it is
-              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible height and width. Extra pixels that could not complete a full stride will
-              be discarded.
+            - ``"same"``: Adopts the way of completion. The height and width of the output will be the same as
+              the input `x`.
 
+            - ``"valid"``: Adopts the way of discarding. The possible largest height and width of output will be
+              returned without padding. Extra pixels will be discarded.
         data_format (str, optional): The value for data format, only ``'NCHW'`` is supported at present.
             Default: ``"NCHW"`` .
 
@@ -9513,8 +9410,8 @@ class MultilabelMarginLoss(Primitive):
             ``'sum'`` . Default: ``'mean'`` .
 
             - ``'none'``: no reduction will be applied.
-            - ``'mean'``: compute and return the mean of elements in the output.
-            - ``'sum'``: the outputelements will be summed.
+            - ``'mean'``: the sum of the output will be divided by the number of elements in the output.
+            - ``'sum'``: the output will be summed.
 
     Inputs:
         - **x** (Tensor) - Predict data. Tensor of shape :math:`(C)` or :math:`(N, C)`, where :math:`N`
@@ -9789,22 +9686,8 @@ class GridSampler3D(Primitive):
     Args:
         interpolation_mode (str, optional): An optional string specifying the interpolation method.
             The optional values are ``"bilinear"`` or ``"nearest"`` . Default: ``"bilinear"`` .
-
-            - ``"nearest"``: Nearest neighbor interpolation. Each output pixel is assigned the value of the
-              nearest input pixel. This method is simple and fast but can result in blocky or pixelated outputs.
-            - ``"bilinear"``: Bilinear interpolation. Each output pixel is a weighted average of the four nearest input
-              pixels, computed using bilinear interpolation. This method produces smoother results compared
-              to nearest neighbor interpolation.
-
         padding_mode (str, optional): An optional string specifying the pad method.
             The optional values are ``"zeros"`` , ``"border"`` or ``"reflection"`` . Default: ``"zeros"`` .
-            When the sampling grid is outside input's bounds, effects of various padding modes are as follows:
-
-            - ``"zeros"``: Pads the input tensor with zeros.
-            - ``"border"``: Pads the input tensor with the values of the pixels on the border of the tensor.
-            - ``"reflection"``: Pads the input tensor by reflecting the values of the pixels at the
-              boundary of the tensor.
-
         align_corners (bool, optional): An optional bool specifying alignment method. If set to ``True`` ,
             the extrema (-1 and 1) are considered as referring to
             the center points of the input’s corner pixels. If set to ``False`` , they are instead considered as
@@ -10287,12 +10170,8 @@ class TripletMarginLoss(Primitive):
         p (int, optional): The norm degree for pairwise distance. Default: ``2`` .
         eps (float, optional): Default: ``1e-6`` .
         swap (bool, optional): The distance swap. Default: ``False`` .
-        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-            ``'sum'`` . Default: ``'mean'`` .
-
-            - ``'none'``: no reduction will be applied.
-            - ``'mean'``: compute and return the mean of elements in the output.
-            - ``'sum'``: the outputelements will be summed.
+        reduction (str, optional): Apply specific reduction method to the
+            output: ``"none"`` , ``"mean"`` , ``"sum"`` . Default: ``"mean"`` .
 
     Inputs:
         - **x** (Tensor) - A sample randomly selected from the training set. Data type must be BasicType.
@@ -10416,13 +10295,6 @@ class GridSampler2D(Primitive):
         interpolation_mode (str, optional): An optional string specifying the interpolation method.
             The optional values are
             ``"bilinear"`` or ``"nearest"`` . Default: ``"bilinear"`` .
-
-            - ``"nearest"``: Nearest neighbor interpolation. Each output pixel is assigned the value of the
-              nearest input pixel. This method is simple and fast but can result in blocky or pixelated outputs.
-            - ``"bilinear"``: Bilinear interpolation. Each output pixel is a weighted average of the four nearest input
-              pixels, computed using bilinear interpolation. This method produces smoother results compared
-              to nearest neighbor interpolation.
-
         padding_mode (str, optional): An optional string specifying the pad method.
             The optional values are ``"zeros"`` , ``"border"`` or ``"reflection"`` . Default: ``"zeros"`` .
             When the sampling grid is outside input's bounds, effects of various padding modes are as follows:
@@ -10529,7 +10401,7 @@ class UpsampleNearest3D(Primitive):
     This operator scale up the volumetric input with specified `output_size` or `scales` factors, using nearest
     neighbor algorithm.
 
-    One of `output_size` or `scales` must be given, and can not specified both at the same time.
+    One of `output_size` or `scales` must be given, and can not be specified both.
 
     Inputs:
         - **x** (Tensor) - 5D tensor of shape :math:`(N, C, D_{in}, H_{in}, W_{in})`.
@@ -11236,23 +11108,18 @@ class Dense(Primitive):
     Applies dense connected operator for the input. The implement of the operation is as:
 
     .. math::
-        output = x * w + b,
+        \text{output} = \text{x} * \text{w} + \text{b},
 
-    where :math:`x` is the input tensor, :math:`w` is a weight matrix with the same data type as the :math:`x` ,
-    and :math:`b` is a bias vector with the same data type as the :math:`x` (only if `has_bias` is ``True``).
+    where :math:`x` is the input tensor, :math:`\text{w}` is a weight matrix with the same data type as the :math:`x` ,
+    and :math:`\text{b}` is a bias vector with the same data type as the :math:`x` (only if has_bias is True).
 
     Args:
-        has_bias (bool, optional): Specifies whether the layer uses a bias vector :math:`b`. Default: ``True``.
+        has_bias (bool): Specifies whether the layer uses a bias vector :math:`\text{b}`. Default: True.
 
     Inputs:
         - **x** (Union[Tensor, Parameter]) - The input tensor with data type of float16, float32 or float64.
-          The shape must meet the following requirement: :math:`len(x.shape)>1` .
         - **w** (Union[Tensor, Parameter]) - The weight tensor with data type of float16, float32 or float64.
-          The shape must meet the following requirements: :math:`len(w.shape)=2` . :math:`w.shape[0]=x.shape[-2]` ,
-          :math:`w.shape[1]=x.shape[-1]` .
         - **b** (Union[Tensor, Parameter]) - The bias tensor with data type of float16, float32 or float64.
-          If `has_bias` is ``True``, the shape must meet the following requirements: :math:`len(b.shape)=1` ,
-          :math:`b.shape[0]=x.shape[-2]` .
 
     Outputs:
         Tensor of shape :math:`(*x.shape[:-1], w.shape[0])`.
@@ -11261,15 +11128,14 @@ class Dense(Primitive):
         TypeError: If `has_bias` is not a bool.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops, Parameter
+        >>> from mindspore.ops.operations import nn_ops
         >>> x = Tensor(np.random.random((4, 5, 6, 7)).astype(np.float32))
         >>> weight = Parameter(np.random.random((6, 7)).astype(np.float32))
         >>> bias = Parameter(np.random.random((6,)).astype(np.float32))
-        >>> dense = ops.Dense()
+        >>> dense = nn_ops.Dense()
         >>> output = dense(x, weight, bias)
         >>> print(output.shape)
         (4, 5, 6, 6)

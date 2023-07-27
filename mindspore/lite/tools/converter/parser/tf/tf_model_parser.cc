@@ -969,7 +969,7 @@ STATUS TFModelParser::ConvertOutputTensor(const tensorflow::NodeDef &op, const C
       CHECK_NULL_RETURN(prim_c);
       auto tuple_get_item_prim = NewValueNode(prim_c);
       CHECK_NULL_RETURN(tuple_get_item_prim);
-      auto get_item_value = NewValueNode(MakeValue<int64_t>(output_idx));
+      auto get_item_value = NewValueNode(MakeValue<int>(output_idx));
       CHECK_NULL_RETURN(get_item_value);
       std::vector<AnfNodePtr> inputs{tuple_get_item_prim, anf_node, get_item_value};
       CNodePtr get_item_cnode = anf_graph->NewCNode(inputs);
@@ -1032,12 +1032,7 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
   int output_size;
   std::vector<std::string> input_names;
   if (node_parser != nullptr) {
-    auto parser_result = node_parser->Parse(node_def, tf_node_map, &input_names, &output_size);
-    if (parser_result == nullptr) {
-      MS_LOG(ERROR) << "Node parse result nullptr!Please check system memory.";
-      return RET_ERROR;
-    }
-    primitive_c = parser_result->GetPrim();
+    primitive_c = node_parser->Parse(node_def, tf_node_map, &input_names, &output_size)->GetPrim();
   } else {
     auto node_parser_builtin = TFNodeParserRegistry::GetInstance()->GetNodeParser(op_type);
     if (node_parser_builtin == nullptr) {
@@ -1049,7 +1044,7 @@ STATUS TFModelParser::ConvertOps(const tensorflow::NodeDef &node_def,
     primitive_c = node_parser_builtin->Parse(node_def, tf_node_map, &input_names, &output_size);
   }
   if (primitive_c == nullptr) {
-    MS_LOG(ERROR) << "node " << op_type << " parser failed!";
+    MS_LOG(ERROR) << "node " << op_type << " parser failed";
     return RET_ERROR;
   }
   node_output_num_[node_def.name()] = output_size;

@@ -109,9 +109,8 @@ bool FillDiagonalGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
     cudaMemcpyAsync(output, input, input_elements_ * unit_size_, cudaMemcpyDeviceToDevice,
                     reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "cudaMemcpyAsync output 'output' from 'input' failed.");
-  auto status = CalFillDiagonal(num_diagonal_elements_, fill_value_, step_, output, device_id_,
-                                reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_STATUS(status, kernel_name_);
+  CalFillDiagonal(num_diagonal_elements_, fill_value_, step_, output, device_id_,
+                  reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 

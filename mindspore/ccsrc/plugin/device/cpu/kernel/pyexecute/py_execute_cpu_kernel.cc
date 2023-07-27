@@ -28,7 +28,7 @@
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/python_fallback_running.h"
 #include "plugin/factory/ms_factory.h"
-#include "mindspore/ccsrc/pipeline/jit/ps/parse/resolve.h"
+#include "mindspore/ccsrc/pipeline/jit/parse/resolve.h"
 #include "utils/trace_base.h"
 
 namespace mindspore {
@@ -155,7 +155,7 @@ void ListToRawMemory(const py::list &obj, const std::vector<AddressPtr> &outputs
     }
   }
 }
-void ToRawMemory(const py::object obj, const std::vector<AddressPtr> &outputs) {
+void ToRawMemory(const py::object obj, const std::vector<AddressPtr> &outputs, const TypePtr &type) {
   if (py::isinstance<tensor::Tensor>(obj)) {
     TensorToRawMemory(obj.cast<tensor::TensorPtr>(), outputs[0]);
     return;
@@ -198,7 +198,7 @@ bool PyExecuteCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const 
     const auto &output = fallback::PopPyExecuteOutput();
     const auto &output_type = py::str(output.get_type());
     MS_LOG(DEBUG) << "Python *prebuilt* output type: " << output_type << ", output: " << output;
-    ToRawMemory(output, outputs);
+    ToRawMemory(output, outputs, kernel_node_->abstract()->BuildType());
     AttachPyOutputData(output);
     return true;
   }

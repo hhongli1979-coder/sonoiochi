@@ -17,8 +17,8 @@
 #include "transform/graph_ir/op_declare/nn_pooling_ops_declare.h"
 #include <string>
 #include <vector>
-#include "ops/conv_pool_ops.h"
-#include "ops/nn_ops.h"
+#include "mindspore/core/ops/conv_pool_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
 
 namespace mindspore::transform {
 // MaxPool
@@ -220,8 +220,7 @@ ATTR_MAP(AvgPoolV2) = {{"kernel_size", ATTR_DESC(ksize, AnyTraits<int64_t>(), An
                        {"pad", ATTR_DESC(pads, AnyTraits<int64_t>(), AnyTraits<std::vector<int64_t>>())},
                        {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
                        {"global", ATTR_DESC(global_pooling, AnyTraits<bool>())},
-                       {"ceil_mode", ATTR_DESC(ceil_mode, AnyTraits<bool>())},
-                       {"divisor_override", ATTR_DESC(divisor_override, AnyTraits<int>())}};
+                       {"ceil_mode", ATTR_DESC(ceil_mode, AnyTraits<bool>())}};
 OUTPUT_MAP(AvgPoolV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(AvgPoolV2, kNameAvgPoolV2, ADPT_DESC(AvgPoolV2))
 
