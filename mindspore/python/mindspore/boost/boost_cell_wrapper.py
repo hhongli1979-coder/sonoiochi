@@ -484,6 +484,7 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
         self.gpu_target = (context.get_context("device_target") == "GPU")
         self.loss_scaling_manager = None
         self.base0 = Tensor(0, mstype.int32)
+        self.cast = P.Cast()
         self.reduce_all = P.ReduceAll(keep_dims=False)
         self.logic_not = P.LogicalNot()
         self.equal = P.Equal()
@@ -663,23 +664,18 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
         if not self.gpu_target:
             status = F.depend(status, compute_output)
             get_status = NPUGetFloatStatusV2()(status)
+            status = F.depend(status, get_status)
+            clear_status = NPUClearFloatStatusV2()(status)
+            get_status = F.depend(get_status, clear_status)
+            # get_status not equal to [0]*8 means overflow
+            flag = self.equal(self.base0, get_status)
 
             if self.is_distributed:
+                flag = self.cast(flag, mstype.int32)
                 # sum overflow flag over devices
-                flag_reduce = self.allreduce(get_status)
-                # get_status not equal to [0]*8 means overflow
-                flag = self.equal(self.base0, flag_reduce)
-                status = F.depend(status, flag)
-                # distributed needs to skip allreduce to avoid its overflow affecting the next step
-                clear_status = NPUClearFloatStatusV2()(status)
-                flag = F.depend(flag, clear_status)
-                overall_finite = self.reduce_all(flag)
-            else:
-                status = F.depend(status, get_status)
-                clear_status = NPUClearFloatStatusV2()(status)
-                get_status = F.depend(get_status, clear_status)
-                flag = self.equal(self.base0, get_status)
-                overall_finite = self.reduce_all(flag)
+                flag = self.allreduce(flag)
+                flag = self.equal(self.base0, flag)
+            overall_finite = self.reduce_all(flag)
             overflow = self.logic_not(overall_finite)
         else:
             flag_sum = self.hyper_map(F.partial(_grad_overflow), compute_output)
