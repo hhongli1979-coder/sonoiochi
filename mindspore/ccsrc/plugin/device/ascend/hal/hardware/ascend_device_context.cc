@@ -29,6 +29,7 @@ using mindspore::profiler::ascend::AscendProfiler;
 #endif
 
 #include "pybind_api/gil_scoped_long_running.h"
+#include "include/transform/graph_ir/utils.h"
 
 namespace mindspore {
 namespace device {
@@ -298,7 +299,33 @@ void InitGe(const std::shared_ptr<MsContext> &inst_context) {
   }
   inst_context->increase_param<uint32_t>(MS_CTX_GE_REF);
   MS_LOG(INFO) << "Init ge successful, ge reference = " << inst_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
-  return;
+}
+
+bool FinalizeGe(const std::shared_ptr<MsContext> &inst_context) {
+  MS_EXCEPTION_IF_NULL(inst_context);
+  if (inst_context->get_param<uint32_t>(MS_CTX_GE_REF) == 0) {
+    return true;
+  }
+  inst_context->decrease_param<uint32_t>(MS_CTX_GE_REF);
+  if (inst_context->get_param<uint32_t>(MS_CTX_GE_REF) == 0) {
+    inst_context->set_param<uint32_t>(MS_CTX_GE_REF, 0);
+    try {
+      transform::ClearGeSessionAndRunner();
+    } catch (const std::exception &e) {
+      MS_LOG(ERROR) << "Error occurred when deleting GE graph runner and session fail. Error: " << e.what();
+    } catch (...) {
+      std::string exName(abi::__cxa_current_exception_type()->name());
+      MS_LOG(ERROR) << "Error occurred when deleting GE graph runner and session fail. Exception name: " << exName;
+    }
+    if (::ge::GEFinalize() != ::ge::GRAPH_SUCCESS) {
+      MS_LOG(WARNING) << "Finalize GE failed!";
+    }
+    inst_context->set_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT, false);
+  } else {
+    MS_LOG(INFO) << "Ge is used, no need to finalize, tsd reference = "
+                 << inst_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
+  }
+  return true;
 }
 }  // namespace
 
@@ -394,6 +421,7 @@ void AscendDeviceContext::Destroy() {
     (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
   }
   initialized_ = false;
+  (void)FinalizeGe(MsContext::GetInstance());
   MS_LOG(INFO) << "Destroy success.";
 }
 
