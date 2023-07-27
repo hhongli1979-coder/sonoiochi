@@ -50,6 +50,8 @@ ATTR_MAP(Fill) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Fill) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Fill, kNameFillV1, ADPT_DESC(Fill))
 REG_ADPT_DESC(FillV2, "Fill", ADPT_DESC(Fill))
+// FillV2
+REG_ADPT_DESC(FillV3, kFillV2OpName, ADPT_DESC(Fill))
 
 // PadV3
 INPUT_MAP(PadV3) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(paddings)}, {3, INPUT_DESC(constant_values)}};
