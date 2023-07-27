@@ -48,7 +48,7 @@ bool IsGeTrain() {
   return false;
 }
 
-void SetDisableReuseMemoryFlag(std::map<std::string, std::string> *ge_options) const {
+void SetDisableReuseMemoryFlag(std::map<std::string, std::string> *ge_options) {
   MS_EXCEPTION_IF_NULL(ge_options);
   auto env_disable_reuse_memory = common::GetEnv("DISABLE_REUSE_MEMORY");
   if (!env_disable_reuse_memory.empty()) {
@@ -77,8 +77,7 @@ void SetAscendHF32Config(const std::shared_ptr<MsContext> &ms_context_ptr,
   MS_LOG(INFO) << "allow_matmul_hf32: " << allow_matmul_hf32 << ", allow_conv_hf32: " << allow_conv_hf32;
 }
 
-void SetAscendConfig(const std::shared_ptr<MsContext> &ms_context_ptr,
-                     std::map<std::string, std::string> *ge_options) const {
+void SetAscendConfig(const std::shared_ptr<MsContext> &ms_context_ptr, std::map<std::string, std::string> *ge_options) {
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
   MS_EXCEPTION_IF_NULL(ge_options);
   if (ms_context_ptr->get_param<std::string>(MS_CTX_PRECISION_MODE) != "") {
