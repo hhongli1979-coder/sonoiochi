@@ -48,10 +48,9 @@ class RangeGpuKernelMod : public NativeGpuKernelMod {
 
     stream_ptr_ = stream_ptr;
 
-    auto status = CudaValidateInputAndInferShape(range_start, range_end, range_delta, output_shape_device_address,
-                                                 error_code_device_address, max_output_length_,
-                                                 reinterpret_cast<cudaStream_t>(stream_ptr));
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    CudaValidateInputAndInferShape(range_start, range_end, range_delta, output_shape_device_address,
+                                   error_code_device_address, max_output_length_,
+                                   reinterpret_cast<cudaStream_t>(stream_ptr));
 
     DynamicRangeErrorCode error_code = DynamicRangeErrorCode::kOk;
 
@@ -70,9 +69,8 @@ class RangeGpuKernelMod : public NativeGpuKernelMod {
 
     LogExceptionIfNotOk(error_code);
 
-    status = CalRange(range_start, range_end, range_delta, output_device_address, output_shape_device_address,
-                      error_code_device_address, max_output_length_, reinterpret_cast<cudaStream_t>(stream_ptr));
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    CalRange(range_start, range_end, range_delta, output_device_address, output_shape_device_address,
+             error_code_device_address, max_output_length_, reinterpret_cast<cudaStream_t>(stream_ptr));
 
     return true;
   }

@@ -96,7 +96,7 @@ void CPUDeviceContext::Initialize() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->IsDefaultDeviceTarget() && ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
-    MS_LOG(INFO)
+    MS_LOG(WARNING)
       << "No device_target set, set CPU as default. You can call mindspore.set_context(device_target=\"XXX\")";
   }
 #endif  // __linux__
@@ -472,7 +472,7 @@ bool CPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
 #ifndef ENABLE_SECURITY
   const auto &profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
-  if (profiler_inst->GetEnableFlag() && profiler_inst->GetOpTimeFlag()) {
+  if (profiler_inst->GetEnableFlag()) {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
     auto ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();

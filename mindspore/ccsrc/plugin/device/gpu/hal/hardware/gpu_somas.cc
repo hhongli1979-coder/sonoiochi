@@ -19,7 +19,6 @@
 #include <vector>
 #include "include/backend/optimizer/helper.h"
 #include "utils/ms_context.h"
-#include "ops/framework_op_name.h"
 
 namespace mindspore {
 namespace device {
@@ -56,7 +55,7 @@ void GPUSomas::InitEventInfo(const session::KernelGraph &graph) {
   auto &kernels = graph.execution_order();
   for (const auto &kernel : kernels) {
     auto type = common::AnfAlgo::GetCNodeName(kernel);
-    if (type == kStreamSendOpName) {
+    if (type == kSendOpName) {
       auto event = common::AnfAlgo::GetNodeAttr<uintptr_t>(kernel, kAttrRecordEvent);
       auto iter = event_map_.find(event);
       if (iter == event_map_.end()) {
@@ -66,7 +65,7 @@ void GPUSomas::InitEventInfo(const session::KernelGraph &graph) {
       } else {
         iter->second.send_ = kernel;
       }
-    } else if (type == kStreamRecvOpName) {
+    } else if (type == kRecvOpName) {
       auto event = common::AnfAlgo::GetNodeAttr<uintptr_t>(kernel, kAttrWaitEvent);
       auto iter = event_map_.find(event);
       if (iter == event_map_.end()) {

@@ -158,9 +158,8 @@ bool LpNormGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
                     cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "LpNormGpuKernelMod cudaMemcpyAsync output_shape_ failed");
 
-  CHECK_CUDA_RET_WITH_ERROR_NOTRACE(
-    cudaMemsetAsync(output, 0, output_elements_ * sizeof(T), reinterpret_cast<cudaStream_t>(cuda_stream_)),
-    "LpNormGpuKernelMod failed  to set output cuda memory to zeros.");
+  CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(output, 0, output_elements_ * sizeof(T)),
+                                    "LpNormGpuKernelMod failed  to set output cuda memory to zeros.");
 
   // The workspace for device output high precision.
   if constexpr (std::is_same_v<T, half>) {
@@ -168,15 +167,13 @@ bool LpNormGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
     auto middle_output_size = output_elements_ * sizeof(float);
     CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(middle_output, 0, middle_output_size),
                                       "LpNormGpuKernelMod failed  to set middle output cuda memory to zeros.");
-    auto status = CalLpNorm(input, device_input_shape, input_shape_.size(), input_elements_, device_axis_output,
-                            device_output_stride, output_axis_.size(), output_elements_, p_, epsilon_, middle_output,
-                            output, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    CalLpNorm(input, device_input_shape, input_shape_.size(), input_elements_, device_axis_output, device_output_stride,
+              output_axis_.size(), output_elements_, p_, epsilon_, middle_output, output, device_id_,
+              reinterpret_cast<cudaStream_t>(cuda_stream_));
   } else {
-    auto status = CalLpNorm(input, device_input_shape, input_shape_.size(), input_elements_, device_axis_output,
-                            device_output_stride, output_axis_.size(), output_elements_, p_, epsilon_, nullptr, output,
-                            device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    CalLpNorm(input, device_input_shape, input_shape_.size(), input_elements_, device_axis_output, device_output_stride,
+              output_axis_.size(), output_elements_, p_, epsilon_, nullptr, output, device_id_,
+              reinterpret_cast<cudaStream_t>(cuda_stream_));
   }
   return true;
 }

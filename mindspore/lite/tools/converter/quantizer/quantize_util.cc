@@ -24,7 +24,6 @@
 #include <set>
 #include <functional>
 #include <deque>
-#include "include/common/utils/convert_utils.h"
 #include "mindspore/core/ops/lite_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
 #include "abstract/abstract_value.h"
@@ -58,7 +57,6 @@ constexpr size_t kModelSizeLimit = static_cast<size_t>(2) * 1024 * 1024 * 1024;
 
 int GetQuantType(const CNodePtr &cnode, quant::QuantType *quant_type) {
   CHECK_NULL_RETURN(cnode);
-  CHECK_NULL_RETURN(quant_type);
   auto quant_param_holder = GetCNodeQuantHolder(cnode);
   if (quant_param_holder == nullptr) {
     *quant_type = quant::QUANT_NONE;
@@ -69,8 +67,6 @@ int GetQuantType(const CNodePtr &cnode, quant::QuantType *quant_type) {
 }
 
 int GetQuantTypeNew(const CNodePtr &cnode, quant::QuantType *quant_type) {
-  CHECK_NULL_RETURN(cnode);
-  CHECK_NULL_RETURN(quant_type);
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (primitive == nullptr) {
     MS_LOG(ERROR) << "primitive is nullptr.";
@@ -164,7 +160,6 @@ bool IsGraphOutDTypeCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode) 
 }
 
 int GetCastNodeType(const FuncGraphPtr &func_graph, const CNodePtr &cnode, CastNodeType *cast_node_type) {
-  CHECK_NULL_RETURN(cast_node_type);
   if (!opt::CheckPrimitiveType(cnode, prim::kPrimQuantDTypeCast)) {
     MS_LOG(DEBUG) << "Not QuantDtypeCastNode, cnode name: " << cnode->fullname_with_scope();
     return RET_NOT_SUPPORT;
@@ -233,9 +228,6 @@ std::string NodePrimitiveType(const CNodePtr &cnode) {
 Status LargeModelBuildModel(const schema::MetaGraphT &meta_graph, const std::shared_ptr<ConverterPara> &param,
                             const std::shared_ptr<mindspore::Model> &model, const std::shared_ptr<Context> &context,
                             size_t *size) {
-  if (size == nullptr) {
-    return kLiteError;
-  }
   if (param->commonQuantParam.workspace.empty()) {
     MS_LOG(ERROR) << "The model is larger than 2G, mixedBitWeightQuant config needs to set workspace to save tmp model";
     return kLiteError;
@@ -304,9 +296,6 @@ int DumpGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPar
 
 Status BuildModelByFuncGraph(const std::shared_ptr<mindspore::Model> &model, const FuncGraphPtr &func_graph,
                              const std::shared_ptr<ConverterPara> &param, size_t *size) {
-  if (size == nullptr) {
-    return kLiteError;
-  }
   FuncGraphPtr func_graph_clone;
   if (CloneFuncGraph(func_graph, param, &func_graph_clone) != RET_OK) {
     MS_LOG(ERROR) << "Clone func_graph failed";
@@ -405,8 +394,6 @@ std::vector<mindspore::lite::Tensor *> MSTensorToLiteTensors(const std::vector<m
 }
 
 void GetParameterAndTensor(const AnfNodePtr &node, ParameterPtr *param_node, tensor::TensorPtr *tensor_info) {
-  CHECK_NULL_RETURN_VOID(param_node);
-  CHECK_NULL_RETURN_VOID(tensor_info);
   if (node == nullptr) {
     MS_LOG(ERROR) << "node is nullptr";
     return;
@@ -432,7 +419,6 @@ void GetParameterAndTensor(const AnfNodePtr &node, ParameterPtr *param_node, ten
 
 int UpdateTensorDataAndSize(const AnfNodePtr &node, const tensor::TensorPtr &weight, void *quant_datas, size_t new_size,
                             TypeId new_data_type) {
-  CHECK_NULL_RETURN(quant_datas);
   MS_CHECK_TRUE_RET(weight != nullptr, RET_NULL_PTR);
   MS_CHECK_TRUE_RET(new_size > 0, RET_NULL_PTR);
   weight->set_data_type(new_data_type);
@@ -517,25 +503,6 @@ int GetGatherPreferredDim(const CNodePtr &cnode) {
 }
 
 int GetPreferredDim(const CNodePtr &cnode, int input_index, const std::vector<int> &dims) {
-  auto input_node = cnode->input(input_index + kPrimOffset);
-  if (input_node->isa<mindspore::Parameter>()) {
-    tensor::TensorPtr input_tensor = quant::GetNodeTensor(input_node);
-    if (input_tensor != nullptr) {
-      auto quantization_params = input_tensor->quant_params();
-      if (!quantization_params.empty()) {
-        auto quantization_param = quantization_params.front();
-        auto axis_attr = quantization_param->GetAttr(kChannelAxis);
-        if (axis_attr != nullptr) {
-          if (axis_attr->isa<Int64Imm>()) {
-            auto axis = axis_attr->cast<Int64ImmPtr>()->value();
-            MS_LOG(INFO) << "Quantization param axis is " << axis;
-            return axis;
-          }
-          MS_LOG(WARNING) << "Quantization param axis_attr is not int64";
-        }
-      }
-    }
-  }
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(primitive);
   if (primitive->name() == ops::kNameMatMulFusion || primitive->name() == ops::kNameMatMul ||
@@ -775,12 +742,6 @@ int ConvertCNodeFp16ToFp32(const CNodePtr &cnode) {
       }
       mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(
         kNumberTypeFloat32, tensor_info->shape_c(), fp32_data.data(), fp32_data.size() * sizeof(float));
-
-      tensor::TensorPtr input_tensor = quant::GetNodeTensor(input);
-      MS_CHECK_TRUE_MSG(input_tensor != nullptr, RET_NULL_PTR, "Get node tensor failed.");
-      auto quant_params = input_tensor->quant_params();
-      tensor_ptr->set_quant_param(quant_params);
-
       param_node->set_default_param(tensor_ptr);
       param_node->set_abstract(tensor_ptr->ToAbstract());
     }
@@ -885,33 +846,6 @@ std::vector<schema::QuantParamT> ConvertQuantizationParamToQuantParamT(const Qua
     }
   }
   return quant_params;
-}
-
-int RemoveInputNodeQuantParam(const CNodePtr &cnode, size_t index) {
-  if (cnode->size() <= index) {
-    MS_LOG(ERROR) << "index out of range, cnode input size is: " << cnode->size() << ", but index: " << index;
-    return RET_ERROR;
-  }
-  auto input_node = cnode->input(index);
-  CHECK_NULL_RETURN(input_node);
-  auto cnode_primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
-  if (IsGraphInput(input_node) && cnode_primitive->HasAttr(quant::kGraphInputQuantParam)) {
-    cnode_primitive->EraseAttr(quant::kGraphInputQuantParam);
-    return RET_OK;
-  } else if (input_node->isa<mindspore::CNode>() && cnode_primitive->HasAttr(quant::kQuantParam)) {
-    cnode_primitive->EraseAttr(quant::kQuantParam);
-    return RET_OK;
-  } else if (input_node->isa<mindspore::Parameter>() || input_node->isa<mindspore::ValueNode>()) {
-    tensor::TensorPtr input_tensor = quant::GetNodeTensor(input_node);
-    CHECK_NULL_RETURN(input_tensor);
-    input_tensor->set_quant_param({});
-    return RET_OK;
-  } else {
-    MS_LOG(ERROR) << cnode->fullname_with_scope() << " input node with index: " << index
-                  << " Not supported for quant param";
-    return RET_ERROR;
-  }
-  return RET_OK;
 }
 
 std::vector<schema::QuantParamT> GetInputNodeQuantParam(const CNodePtr &cnode, size_t index, size_t multi_ouput_index) {

@@ -25,7 +25,6 @@
 #include "mindspore/core/ops/euclidean_norm.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/euclidean_norm_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
-#include "kernel/kernel_get_value.h"
 
 namespace mindspore {
 namespace kernel {
@@ -69,10 +68,8 @@ int EuclideanNormGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
   }
 
   auto kernel_ptr = std::make_shared<ops::EuclideanNorm>(base_operator->GetPrim());
+  axes_ = kernel_ptr->get_axes();
   keep_dims_ = kernel_ptr->get_keep_dims();
-  if (!TryGetIntValue(inputs, kIndex1, kernel_name_, &axes_)) {
-    MS_LOG(EXCEPTION) << "For" << kernel_name_ << ", can't get axis value from input!";
-  }
 
   data_type_ = inputs.at(kIndex0)->GetDtype();
   input_shape_.clear();
@@ -152,22 +149,20 @@ bool EuclideanNormGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
 
   CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemsetAsync(output, 0, output_elements_ * sizeof(T)),
                                     "EuclideanNormGpuKernelMod failed to set output cuda memory to zeros.");
-  cudaError_t status = cudaErrorNotReady;
   if constexpr ((std::is_same_v<T, int8_t>) || (std::is_same_v<T, int16_t>) || (std::is_same_v<T, uint8_t>) ||
                 (std::is_same_v<T, uint16_t>) || (std::is_same_v<T, half>)) {
     auto middle_output = GetDeviceAddress<float>(workspace, kIndex3);
     auto middle_output_size = output_elements_ * sizeof(float);
     CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemset(middle_output, 0, middle_output_size),
                                       "LpNormGpuKernelMod failed  to set middle output cuda memory to zeros.");
-    status = CalEuclideanNorm(input, device_input_shape, input_shape_.size(), input_elements_, device_axes_output,
-                              device_output_stride, output_axes_.size(), output_elements_, middle_output, output,
-                              device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+    CalEuclideanNorm(input, device_input_shape, input_shape_.size(), input_elements_, device_axes_output,
+                     device_output_stride, output_axes_.size(), output_elements_, middle_output, output, device_id_,
+                     reinterpret_cast<cudaStream_t>(cuda_stream_));
   } else {
-    status = CalEuclideanNorm(input, device_input_shape, input_shape_.size(), input_elements_, device_axes_output,
-                              device_output_stride, output_axes_.size(), output_elements_, nullptr, output, device_id_,
-                              reinterpret_cast<cudaStream_t>(cuda_stream_));
+    CalEuclideanNorm(input, device_input_shape, input_shape_.size(), input_elements_, device_axes_output,
+                     device_output_stride, output_axes_.size(), output_elements_, nullptr, output, device_id_,
+                     reinterpret_cast<cudaStream_t>(cuda_stream_));
   }
-  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 

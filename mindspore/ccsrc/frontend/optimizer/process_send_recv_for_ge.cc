@@ -21,13 +21,13 @@
 #include <string>
 #include <tuple>
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "ops/other_ops.h"
 #include "ops/framework_ops.h"
 
 namespace mindspore::opt {
 namespace {
+AnfNodePtr last_need_depend = nullptr;
 bool IsSendRecvOps(const AnfNodePtr &node) {
   static const PrimitiveSet kSendRecvOpsPrim = {prim::kPrimSend, prim::kPrimReceive};
   return IsOneOfPrimitiveCNode(node, kSendRecvOpsPrim);
@@ -48,7 +48,8 @@ bool IsCommOps(const AnfNodePtr &node) {
   return IsOneOfPrimitiveCNode(node, kCommunicationOpsPrim);
 }
 
-std::tuple<FuncGraphPtr, CNodePtr> CreateNewCNode(const FuncGraphManagerPtr &, const CNodePtr &old_node, bool) {
+std::tuple<FuncGraphPtr, CNodePtr> CreateNewCNode(const FuncGraphManagerPtr &manager, const CNodePtr &old_node,
+                                                  bool is_send) {
   FuncGraphPtr fg = std::make_shared<FuncGraph>();
   std::vector<AnfNodePtr> params;
 
@@ -80,29 +81,23 @@ std::tuple<FuncGraphPtr, CNodePtr> CreateNewCNode(const FuncGraphManagerPtr &, c
   return {fg, new_node};
 }
 
-void ProcessSend(const FuncGraphPtr &graph, const CNodePtr &node, AnfNodePtr *last_need_depend) {
-  MS_EXCEPTION_IF_NULL(last_need_depend);
+void ProcessSend(const FuncGraphPtr &graph, const CNodePtr &node) {
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto [fg, new_send] = CreateNewCNode(manager, node, true);
 
-  auto value_node = NewValueNode(MakeValue(std::make_shared<tensor::Tensor>(1)));
-  MS_EXCEPTION_IF_NULL(value_node);
-  MS_EXCEPTION_IF_NULL(value_node->value());
-  auto value_abs = value_node->value()->ToAbstract();
-  MS_EXCEPTION_IF_NULL(value_abs);
-  value_node->set_abstract(value_abs);
-  MS_EXCEPTION_IF_NULL(fg);
+  auto value_node = NewValueNode(MakeValue<int32_t>(1));
+  value_node->set_abstract(value_node->value()->ToAbstract());
+  auto value_abs = std::make_shared<abstract::AbstractScalar>(std::make_shared<Int32Imm>(1));
   auto depend = fg->NewCNode({NewValueNode(prim::kPrimDepend), value_node, new_send});
-  MS_EXCEPTION_IF_NULL(depend);
   depend->set_abstract(value_abs);
   fg->set_output(depend);
 
   std::vector<AnfNodePtr> call_params;
   call_params.push_back(NewValueNode(fg));
   for (size_t i = 1; i < node->inputs().size(); i++) {
-    if (*last_need_depend != nullptr) {
-      auto new_depend = graph->NewCNode({NewValueNode(prim::kPrimDepend), node->input(i), *last_need_depend});
+    if (last_need_depend != nullptr) {
+      auto new_depend = fg->NewCNode({NewValueNode(prim::kPrimDepend), node->input(i), last_need_depend});
       new_depend->set_abstract(node->input(i)->abstract());
       call_params.push_back(new_depend);
     } else {
@@ -110,16 +105,14 @@ void ProcessSend(const FuncGraphPtr &graph, const CNodePtr &node, AnfNodePtr *la
     }
   }
   auto call = graph->NewCNode(call_params);
-  MS_EXCEPTION_IF_NULL(call);
   call->set_abstract(value_abs);
-  *last_need_depend = call;
+  last_need_depend = call;
 
   manager->AddFuncGraph(fg);
-  (void)manager->Replace(node, call);
+  manager->Replace(node, call);
 }
 
-void ProcessRecv(const FuncGraphPtr &graph, const CNodePtr &node, AnfNodePtr *last_need_depend) {
-  MS_EXCEPTION_IF_NULL(last_need_depend);
+void ProcessRecv(const FuncGraphPtr &graph, const CNodePtr &node) {
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
 
@@ -129,8 +122,8 @@ void ProcessRecv(const FuncGraphPtr &graph, const CNodePtr &node, AnfNodePtr *la
   std::vector<AnfNodePtr> call_params;
   call_params.push_back(NewValueNode(fg));
   for (size_t i = 1; i < node->inputs().size(); i++) {
-    if (*last_need_depend != nullptr) {
-      auto new_depend = graph->NewCNode({NewValueNode(prim::kPrimDepend), node->input(i), *last_need_depend});
+    if (last_need_depend != nullptr) {
+      auto new_depend = fg->NewCNode({NewValueNode(prim::kPrimDepend), node->input(i), last_need_depend});
       new_depend->set_abstract(node->input(i)->abstract());
       call_params.push_back(new_depend);
     } else {
@@ -139,22 +132,22 @@ void ProcessRecv(const FuncGraphPtr &graph, const CNodePtr &node, AnfNodePtr *la
   }
   auto call = graph->NewCNode(call_params);
   call->set_abstract(node->abstract());
-  *last_need_depend = call;
+  last_need_depend = call;
 
   manager->AddFuncGraph(fg);
-  (void)manager->Replace(node, call);
+  manager->Replace(node, call);
 }
 
 void ProcessClearFloatStatus(const FuncGraphPtr &graph, const CNodePtr &node) {
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
 
-  auto value_node = NewValueNode(MakeValue(std::make_shared<tensor::Tensor>(1)));
+  auto value_node = NewValueNode(MakeValue<int32_t>(1));
   MS_EXCEPTION_IF_NULL(value_node);
   MS_EXCEPTION_IF_NULL(value_node->value());
-  auto value_abs = value_node->value()->ToAbstract();
+  value_node->set_abstract(value_node->value()->ToAbstract());
+  auto value_abs = std::make_shared<abstract::AbstractScalar>(std::make_shared<Int32Imm>(1));
   MS_EXCEPTION_IF_NULL(value_abs);
-  value_node->set_abstract(value_abs);
   auto depend = graph->NewCNode({NewValueNode(prim::kPrimDepend), value_node, node});
   MS_EXCEPTION_IF_NULL(depend);
   depend->set_abstract(value_abs);
@@ -171,16 +164,7 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
   if (!is_enable_ge || !is_cell_reuse) {
     return;
   }
-  auto parallel_context = parallel::ParallelContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(parallel_context);
-  auto stages = parallel_context->pipeline_stage_split_num();
-  if (stages <= 1) {
-    return;
-  }
-  AnfNodePtr last_need_depend = nullptr;
   MS_EXCEPTION_IF_NULL(graph);
-  auto manager = graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
   AnfNodePtr return_node = graph->get_return();
   MS_EXCEPTION_IF_NULL(return_node);
   std::vector<AnfNodePtr> all_nodes = TopoSort(return_node);
@@ -193,9 +177,9 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
       continue;
     }
     if (IsPrimitiveCNode(node, prim::kPrimSend)) {
-      ProcessSend(graph, node->cast<CNodePtr>(), &last_need_depend);
+      ProcessSend(graph, node->cast<CNodePtr>());
     } else if (IsPrimitiveCNode(node, prim::kPrimReceive)) {
-      ProcessRecv(graph, node->cast<CNodePtr>(), &last_need_depend);
+      ProcessRecv(graph, node->cast<CNodePtr>());
     } else if (IsPrimitiveCNode(node, prim::kPrimNPUClearFloatStatusV2)) {
       ProcessClearFloatStatus(graph, node->cast<CNodePtr>());
     } else if (IsCommOps(node)) {
@@ -205,7 +189,7 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
         auto before_input = node->cast<CNodePtr>()->input(1);
         auto new_depend = graph->NewCNode({NewValueNode(prim::kPrimDepend), before_input, last_need_depend});
         new_depend->set_abstract(before_input->abstract());
-        manager->SetEdge(node, 1, new_depend);
+        node->cast<CNodePtr>()->set_input(1, new_depend);
       }
       last_need_depend = node;
     } else if (IsValueNode<FuncGraph>(node->cast<CNodePtr>()->input(0))) {
@@ -220,7 +204,7 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
           }
           auto new_depend = graph->NewCNode({NewValueNode(prim::kPrimDepend), before_input, last_need_depend});
           new_depend->set_abstract(before_input->abstract());
-          manager->SetEdge(node, i, new_depend);
+          node->cast<CNodePtr>()->set_input(i, new_depend);
         }
       }
       last_need_depend = node;

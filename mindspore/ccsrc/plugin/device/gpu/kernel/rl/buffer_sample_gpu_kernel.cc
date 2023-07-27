@@ -83,35 +83,30 @@ bool BufferSampleKernelMod::Launch(const std::vector<AddressPtr> &inputs, const 
   int *count_addr = GetDeviceAddress<int>(inputs, element_nums_);
   int *head_addr = GetDeviceAddress<int>(inputs, element_nums_ + 1);
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
-  auto status = CheckBatchSize(count_addr, head_addr, batch_size_, capacity_, cuda_stream);
-  CHECK_CUDA_STATUS(status, kernel_name_);
+  CheckBatchSize(count_addr, head_addr, batch_size_, capacity_, cuda_stream);
   int k_num = 0;
   CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
                              cudaMemcpyAsync(&k_num, count_addr, sizeof(int), cudaMemcpyDeviceToHost, cuda_stream),
                              "sync dev to host failed");
   // 1 Init curandState for the first time
   if (!states_init_) {
-    status = RandInit(unique_ ? capacity_ : batch_size_, seed_, devStates_, cuda_stream);
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    RandInit(unique_ ? capacity_ : batch_size_, seed_, devStates_, cuda_stream);
     states_init_ = true;
   }
   // 2 Generate random indexes by kernel
   auto indexes = GetDeviceAddress<unsigned int>(workspaces, 0);
   if (unique_) {
     auto key = GetDeviceAddress<unsigned int>(workspaces, 1);
-    status = RandomGen(k_num, devStates_, indexes, key, cuda_stream);
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    RandomGen(k_num, devStates_, indexes, key, cuda_stream);
   } else {
-    status = RandomGenUniform(batch_size_, devStates_, k_num, indexes, cuda_stream);
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    RandomGenUniform(batch_size_, devStates_, k_num, indexes, cuda_stream);
   }
   // 3 Sample data by indexes
   for (size_t i = 0; i < element_nums_; i++) {
     auto buffer_addr = GetDeviceAddress<unsigned char>(inputs, i);
     auto out_addr = GetDeviceAddress<unsigned char>(outputs, i);
     size_t size = batch_size_ * exp_element_list[i];
-    status = BufferSample(size, exp_element_list[i], indexes, buffer_addr, out_addr, cuda_stream);
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    BufferSample(size, exp_element_list[i], indexes, buffer_addr, out_addr, cuda_stream);
   }
   return true;
 }

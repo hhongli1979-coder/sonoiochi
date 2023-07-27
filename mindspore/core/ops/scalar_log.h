@@ -21,13 +21,12 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameScalarLog = "ScalarLog";
 /// \brief ScalarDiv op is used to div between variable scalar.
 class MIND_API ScalarLog : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ScalarLog);
   /// \brief Constructor.
-  ScalarLog() : BaseOperator(kNameScalarLog) {}
+  ScalarLog() : BaseOperator(prim::kScalarLog) {}
   /// \brief Init.
   void Init() const {}
 };

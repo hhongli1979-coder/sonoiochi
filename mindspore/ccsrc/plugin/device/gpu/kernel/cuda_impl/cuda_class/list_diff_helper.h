@@ -92,10 +92,9 @@ class ListDiffHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    auto status =
+    post_output_size_ =
       CalListDiff(num_elements_x_, num_elements_y_, x_ptr, y_ptr, out_ptr, idx_ptr, workspace_y_ptr, worksapce_xidx_ptr,
-                  worksapce_flag_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream), &post_output_size_);
-    CHECK_CUDA_STATUS_WITH_RET(status, kernel_name_, -1);
+                  worksapce_flag_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
     return 0;
   }
 

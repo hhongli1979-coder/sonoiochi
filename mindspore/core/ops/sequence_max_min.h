@@ -27,7 +27,7 @@ class MIND_API SequenceMax : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SequenceMax);
   /// \brief Constructor.
-  SequenceMax() : BaseOperator(kSequenceMaxOpName) {}
+  SequenceMax() : BaseOperator(prim::kSequenceMax) {}
   /// \brief Init function.
   void Init() const {}
 };
@@ -36,7 +36,7 @@ class MIND_API SequenceMin : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SequenceMin);
   /// \brief Constructor.
-  SequenceMin() : BaseOperator(kSequenceMinOpName) {}
+  SequenceMin() : BaseOperator(prim::kSequenceMin) {}
   /// \brief Init function.
   void Init() const {}
 };

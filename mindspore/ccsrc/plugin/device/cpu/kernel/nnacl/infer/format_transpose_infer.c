@@ -36,8 +36,7 @@ int FormatTransposeInferShape(const TensorC *const *inputs, size_t inputs_size, 
     return NNACL_INFER_INVALID;
   }
   if (input->shape_size_ != DIMENSION_4D) {
-    SetShapeArray(output, input->shape_, input->shape_size_);
-    return NNACL_OK;
+    return NNACL_INFER_INVALID;
   }
 
   int input_b = GetBatch(input);

@@ -70,7 +70,7 @@ AICORE_METRICS_DICT = {
 
 class DeviceSupportParam(Enum):
     """The device target enum."""
-    CPU = ['start', 'start_profile', 'output_path', 'timeline_limit', 'profile_framework', 'op_time']
+    CPU = ['start', 'start_profile', 'output_path', 'timeline_limit', 'profile_framework']
     GPU = ['start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'sync_enable', 'op_time',
            'profile_framework']
     ASCEND = ['start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'profile_memory',
@@ -646,8 +646,6 @@ class Profiler:
             return
 
         self._cpu_profiler.step_profiling_enable(True)
-        if self._op_time:
-            self._cpu_profiler.enable_op_time()
 
         if self._device_target and self._device_target == DeviceTarget.GPU.value:
             if self._data_process:
@@ -655,8 +653,6 @@ class Profiler:
                 self._gpu_profiler.data_process_enable(True)
             if self._profile_framework or self._op_time:
                 self._gpu_profiler.step_profiling_enable(True)
-                if self._op_time:
-                    self._gpu_profiler.enable_op_time()
         elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
             if self._data_process:
                 self._md_profiler.start()
@@ -1017,7 +1013,7 @@ class Profiler:
             pass
         return points
 
-    def _ascend_op_analyse(self, op_summary, op_statistic, dynamic_status):
+    def _ascend_op_analyse(self, op_summary, op_statistic):
         """
         Ascend graph model hwts analyse.
 
@@ -1041,7 +1037,7 @@ class Profiler:
             output_timeline_data_path = os.path.join(self._output_path, f'output_timeline_data_{dev_id}.txt')
             output_timeline_data_path = validate_and_normalize_path(output_timeline_data_path)
 
-            op_analyser = AscendOPGenerator(op_summary, op_statistic, dynamic_status)
+            op_analyser = AscendOPGenerator(op_summary, op_statistic)
             op_analyser.parse()
             op_analyser.write(op_intermediate_detail_path, op_intermediate_type_path,
                               aicpu_intermediate_detail_path, framework_raw_path, output_timeline_data_path)
@@ -1096,7 +1092,7 @@ class Profiler:
 
     def _ascend_flops_analyse(self, op_summary):
         """Get op FLOPs from op_summary, write output_op_flops_x.csv."""
-        if len(op_summary.dtype) != 18:
+        if len(op_summary.dtype) != 17:
             logger.warning("[Profiler] Can not found cube fops and vector fops data in the op summary.")
             return
 
@@ -1181,8 +1177,6 @@ class Profiler:
         self._ascend_profiler.finalize()
 
         job_id = self._get_profiling_job_id()
-        if not job_id:
-            return
         logger.info("Profiling: job id is %s ", job_id)
 
         self._check_output_path(output_path=self._output_path)
@@ -1192,7 +1186,7 @@ class Profiler:
             op_summary, op_statistic, steptrace = _ascend_graph_msprof_analyse(source_path)
             graph_ids = np.unique(op_summary['Model ID']).tolist()
             points = self._ascend_fpbp_analyse(op_summary, steptrace)
-            self._ascend_op_analyse(op_summary, op_statistic, self._dynamic_status)
+            self._ascend_op_analyse(op_summary, op_statistic)
             if len(graph_ids) == 1:
                 self._ascend_step_trace_analyse(steptrace)
             self._ascend_timeline_analyse(source_path, op_summary, steptrace)
@@ -1285,8 +1279,7 @@ class Profiler:
 
     def _cpu_analyse(self):
         """Collect and analyse cpu performance data."""
-        if not self._op_time:
-            return
+
         try:
             timeline_generator = CpuTimelineGenerator(self._output_path, self._rank_id, context.get_context("mode"))
             timeline_generator.init_timeline()
@@ -1445,7 +1438,7 @@ class Profiler:
                   "please check whether job dir or prof dir(name startswith JOB or PROF) in output path " \
                   "was generated, or may be the device id from job dir dismatch the " \
                   "device_id in current process.".format(self._output_path)
-            logger.warning(msg)
+            raise RuntimeError(msg)
 
         return job_id
 
@@ -1582,7 +1575,7 @@ class Profiler:
         self._profile_framework = kwargs.pop("profile_framework", "all")
         if self._profile_framework not in ["memory", "time", "all", None]:
             logger.warning(f"For '{self.__class__.__name__}', the parameter profile_framework must be one of ['memory',"
-                           f" 'time', 'all', None], but got {self._profile_framework}, it will be set to 'all'.")
+                           f" 'time', 'all', None]，but got {self._profile_framework}, it will be set to 'all'.")
             self._profile_framework = "all"
 
     def _host_info_analyse(self):

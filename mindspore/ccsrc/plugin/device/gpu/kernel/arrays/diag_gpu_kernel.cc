@@ -148,8 +148,7 @@ bool DiagGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   for (size_t i = 0; i < batch_size_; ++i) {
     auto input_ptr = input_begin_ptr + i * input_size_;
     auto output_ptr = output_begin_ptr + i * output_size_;
-    auto status = CalDiag(input_ptr, output_ptr, input_size_, output_size_, reinterpret_cast<cudaStream_t>(stream_ptr));
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    CalDiag(input_ptr, output_ptr, input_size_, output_size_, reinterpret_cast<cudaStream_t>(stream_ptr));
   }
   return true;
 }

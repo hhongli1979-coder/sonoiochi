@@ -23,16 +23,17 @@
 #include "abstract/dshape.h"
 #include "frontend/optimizer/opt.h"
 #include "utils/ms_context.h"
-#include "pipeline/jit/ps/fallback.h"
+#include "pipeline/jit/fallback.h"
 #include "include/common/pybind_api/api_register.h"
 #include "ir/signature.h"
 #include "ir/dtype.h"
-#include "pipeline/jit/ps/debug/trace.h"
+#include "pipeline/jit/debug/trace.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
 namespace prim {
-MultitypeFuncGraph::MultitypeFuncGraph(const std::string &name) : MetaFuncGraph(name) {
+MultitypeFuncGraph::MultitypeFuncGraph(const std::string &name, bool need_raise)
+    : MetaFuncGraph(name), need_raise_(need_raise) {
   fn_cache_.clear();
   // def multitype(*args:ref):
   signatures_ = std::vector<Signature>({{"args", SignatureEnumRW::kRWRef, SignatureEnumKind::kKindVarPositional}});

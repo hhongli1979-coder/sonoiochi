@@ -19,7 +19,6 @@ After declaring the dataset object, you can further apply dataset operations
 (e.g. filter, skip, concat, map, batch) on it.
 """
 import builtins
-import errno
 import math
 import os
 import signal
@@ -206,21 +205,14 @@ class SamplerFn:
             if multi_process is True:
                 try:
                     worker = _GeneratorWorkerMp(dataset, self.eof, max_rowsize, queue_size, self.ppid, self.count)
-                    worker.daemon = True
-                    # When multi processes fork a subprocess, the lock of the main process is copied to the subprocess,
-                    # which may cause deadlock. Therefore, the subprocess startup is performed in the initialization
-                    # phase. In this phase, the main process is not locked.
-                    worker.start()
-                except OSError as e:
-                    if e.errno == errno.EMFILE:
-                        raise RuntimeError("Failed to launch multiprocessing of GeneratorDataset: "
-                                           "Too many open files. Please check if `num_parallel_workers` "
-                                           "is set too large, or you are creating iterators multiple times. "
-                                           "You can also increase the limit using `ulimit -n` in the shell "
-                                           "to avoid this error.")
-                    raise
-                except Exception as e:
-                    raise RuntimeError("Failed to launch multiprocessing of GeneratorDataset: {0}".format(e))
+                except Exception:
+                    raise RuntimeError("Init multiprocessing.Queue() failed, This might be caused by insufficient shm, "
+                                       "and the recommended shm size is at least 5 GB.")
+                worker.daemon = True
+                # When multi processes fork a subprocess, the lock of the main process is copied to the subprocess,
+                # which may cause deadlock. Therefore, the subprocess startup is performed in the initialization phase.
+                # In this phase, the main process is not locked.
+                worker.start()
                 self.pids.append(worker.pid)
                 self.need_join = True
             else:
@@ -352,9 +344,6 @@ class SamplerFn:
     def _stop_subprocess(self):
         """Only the main process can call join."""
         if self.need_join is True and self.ppid == os.getpid():
-            # close the watch dog first
-            self._abort_watchdog()
-
             if hasattr(self, 'eof') and self.eof is not None and not self.eof.is_set():
                 self.eof.set()
             self.need_join = False
@@ -363,41 +352,12 @@ class SamplerFn:
                     try:
                         # del the queue first
                         del w.res_queue
-                        del w.idx_queue
-
-                        # close all the subprocess workers
-                        w.terminate()
-                        w.join()
-                        w.close()
                     except Exception:  # pylint: disable=W0703
                         # Block all errors when join
                         continue
-
-            # release the file descriptor handle
-            check_interval = get_multiprocessing_timeout_interval()
-            for w in self.workers:
-                try:
-                    subprocess_file_descriptor = w.sentinel
-                    st = time.time()
-                    while _PythonMultiprocessing.is_process_alive(w.pid):
-                        time.sleep(0.01)  # sleep 10ms, waiting for the subprocess exit
-                        if time.time() - st > check_interval:
-                            logger.warning("Waiting for the subprocess worker [{}] to exit.".format(w.pid))
-                            st += check_interval
-                except ValueError as e:
-                    if "process object is closed" in str(e):
-                        continue
-                    raise e
-                try:
-                    if w.is_alive():
-                        os.close(subprocess_file_descriptor)
-                except OSError as e:
-                    # Maybe the file descriptor had been released, so ignore the 'Bad file descriptor'
-                    if "Bad file descriptor" not in str(e):
-                        raise e
-
             self.workers.clear()
             self.workers = None
+            self._abort_watchdog()
 
     def _abort_watchdog(self):
         if hasattr(self, 'eot') and self.eot is not None and not self.eot.is_set():
@@ -576,8 +536,7 @@ class _GeneratorWorkerMp(multiprocessing.Process):
 
     def __del__(self):
         # del all the Queue & SharedQueue when the iter had been deleted from ITERATORS_LIST
-        if hasattr(self, 'idx_queue'):
-            del self.idx_queue
+        del self.idx_queue
         if hasattr(self, 'res_queue'):
             # del the queue when has
             del self.res_queue
@@ -814,16 +773,18 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             # memory enabled, there will be an exception thrown if there is not enough shared memory available
             if self.source_len == -1:
                 raise RuntimeError("Attempt to construct a random access dataset, '__len__' method is required!")
+            try:
+                if new_op.num_parallel_workers > 1:
+                    self.__validate_memory_usage()
 
-            if new_op.num_parallel_workers > 1:
-                self.__validate_memory_usage()
-
-                sample_fn = SamplerFn(self.source, new_op.num_parallel_workers, self.python_multiprocessing,
-                                      self.max_rowsize)
-                new_op.prepared_source = (lambda sample_ids: _cpp_sampler_fn_mp(sample_ids, sample_fn))
-            else:
-                new_op.prepared_source = (lambda sample_ids: _cpp_sampler_fn(sample_ids, self.source))
-            new_op.sample_fn = sample_fn
+                    sample_fn = SamplerFn(self.source, new_op.num_parallel_workers, self.python_multiprocessing,
+                                          self.max_rowsize)
+                    new_op.prepared_source = (lambda sample_ids: _cpp_sampler_fn_mp(sample_ids, sample_fn))
+                else:
+                    new_op.prepared_source = (lambda sample_ids: _cpp_sampler_fn(sample_ids, self.source))
+                new_op.sample_fn = sample_fn
+            except RuntimeError as e:
+                raise Exception(str(e))
         else:
             new_op.sampler = None
             new_op.sample_fn = sample_fn

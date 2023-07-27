@@ -143,11 +143,10 @@ class UniqueConsecutiveHelperGpuKernel : public UniqueConsecutiveHelperBase {
       }
     }
 
-    auto status = CalUniqueConsecutive(t_input_ptr, num_elements_, input_shape_, is_flattend(), axis(), s_input_index,
-                                       s_sorted_index, s_range_data, t_indices_data, dev_input_shape, dev_input_axis,
-                                       t_output_ptr, s_output_index, s_output_counts,
-                                       reinterpret_cast<cudaStream_t>(cuda_stream), &post_output_size_);
-    CHECK_CUDA_STATUS_WITH_RET(status, kernel_name_, -1);
+    post_output_size_ =
+      CalUniqueConsecutive(t_input_ptr, num_elements_, input_shape_, is_flattend(), axis(), s_input_index,
+                           s_sorted_index, s_range_data, t_indices_data, dev_input_shape, dev_input_axis, t_output_ptr,
+                           s_output_index, s_output_counts, reinterpret_cast<cudaStream_t>(cuda_stream));
     return 0;
   }
 

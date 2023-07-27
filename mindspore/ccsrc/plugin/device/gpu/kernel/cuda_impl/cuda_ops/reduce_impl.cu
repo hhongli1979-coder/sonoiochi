@@ -825,7 +825,7 @@ cudaError_t ArrayReduce(T *input, const std::vector<size_t> &input_reshape, cons
       break;
     }
   }
-  return GetCudaStatus();
+  CHECK_CUDA_LAUNCH_SUCCESS();
 }
 
 template <>
@@ -883,7 +883,7 @@ cudaError_t ArrayReduce(half *input, const std::vector<size_t> &input_reshape, c
       break;
     }
   }
-  return GetCudaStatus();
+  CHECK_CUDA_LAUNCH_SUCCESS();
 }
 
 template <typename T>
@@ -927,7 +927,7 @@ cudaError_t ArrayReduceComplex(T *input, const std::vector<size_t> &input_reshap
       break;
     }
   }
-  return GetCudaStatus();
+  CHECK_CUDA_LAUNCH_SUCCESS();
 }
 
 #define ARRAY_REDUCE_REGISTER(T)                                                                             \

@@ -31,7 +31,6 @@
 #include "include/backend/distributed/constants.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/anfalgo.h"
-#include "ops/ascend_op_name.h"
 
 static constexpr const auto kHcclPluginFileName = "libhccl_plugin.so";
 static constexpr const auto kHcclDeployModeEnv = "DEPLOY_MODE";
@@ -314,7 +313,6 @@ bool HcclAdapter::GenTask(const AnfNodePtr &node, HcclDataType datatype,
 }
 
 int64_t HcclAdapter::CalcWorkspaceSize(const AnfNodePtr &node, HcclDataType datatype) const {
-  MS_EXCEPTION_IF_NULL(node);
   if (ops_kernel_builder_ == nullptr) {
     MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Hccl ops kernel builder is null, may not be inited. "
                          "Please call HCCL init() first.";

@@ -116,20 +116,6 @@ void ReflectModeCheck(const std::string &prim_name, const int64_t paddings_size,
   }
 }
 
-abstract::ShapePtr PaddingNoTensor(abstract::BaseShapePtr paddings_shape_ptr, const std::vector<int64_t> &x_shape) {
-  auto paddings_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(paddings_shape_ptr)[kShape];
-  size_t pad_dim = 0;
-  if (paddings_shape.size() >= 1) {
-    pad_dim = paddings_shape[0] / nTwo;
-  }
-  auto out_shape = x_shape;
-  auto dim_size = x_shape.size();
-  for (size_t i = dim_size - pad_dim; i < dim_size; ++i) {
-    out_shape[i] = abstract::Shape::kShapeDimAny;
-  }
-  return std::make_shared<abstract::Shape>(out_shape);
-}
-
 abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   constexpr int64_t kEdgeMaxDims = 5;
   constexpr int64_t kOtherMinDims = 3;
@@ -162,7 +148,13 @@ abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vec
     auto paddings_value = paddings->BuildValue();
     MS_EXCEPTION_IF_NULL(paddings_value);
     if (!paddings_value->isa<tensor::Tensor>()) {
-      return PaddingNoTensor(paddings_shape_ptr, x_shape);
+      auto paddings_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(paddings_shape_ptr)[kShape];
+      size_t pad_dim = paddings_shape[0] / 2;
+      auto out_shape = x_shape;
+      for (size_t i = dim_size - pad_dim; i < dim_size; ++i) {
+        out_shape[i] = abstract::Shape::kShapeDimAny;
+      }
+      return std::make_shared<abstract::Shape>(out_shape);
     }
     paddings_arg = CheckAndConvertUtils::CheckTensorIntValue("paddings value", paddings_value, prim_name);
   } else if (padding_type->isa<Tuple>() || padding_type->isa<List>()) {
@@ -201,6 +193,7 @@ abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vec
       }
     }
   }
+  primitive->set_attr("padding_switched", MakeValue(paddings_val));
   std::vector<std::pair<int64_t, int64_t>> paddings_attr;
   for (int64_t i = 0; i < size; ++i) {
     if (nTwo * i >= paddings_size) {
@@ -259,6 +252,7 @@ AbstractBasePtr PadV3Infer(const abstract::AnalysisEnginePtr &, const PrimitiveP
 
 bool PadV3::get_paddings_contiguous() const { return GetValue<bool>(GetAttr("paddings_contiguous")); }
 std::string PadV3::get_mode() const { return GetValue<string>(GetAttr("mode")); }
+std::vector<int64_t> PadV3::get_paddings() const { return GetValue<std::vector<int64_t>>(GetAttr("padding_switched")); }
 
 MIND_API_OPERATOR_NAME_IMPL(PadV3, kNamePadV3, BaseOperator);
 

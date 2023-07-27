@@ -71,8 +71,7 @@ class MishHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     // call cuda kernel
-    auto status = Mish(input_size_, input_ptr, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
-    CHECK_CUDA_STATUS_WITH_RET(status, kernel_name_, -1);
+    Mish(input_size_, input_ptr, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
     return 0;
   }
 

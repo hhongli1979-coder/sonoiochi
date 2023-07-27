@@ -1146,9 +1146,6 @@ def floor_divide(input, other):
     where the :math:`floor` indicates the Floor operator, for more details,
     please refer to the :class:`mindspore.ops.Floor` operator.
 
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
     Args:
         input (Union[Tensor, Number, bool]): The first input is a number or
             a bool or a tensor whose data type is number or bool.
@@ -1427,6 +1424,10 @@ def log(input):
         >>> output = ops.log(x)
         >>> print(output)
         [0.        0.6931472 1.3862944]
+        >>> x = Tensor(2.1+2j, mindspore.complex64)
+        >>> output = ops.log(x)
+        >>> print(output)
+        (1.0647107+0.7610128j)
     """
     return log_(input)
 
@@ -1560,10 +1561,9 @@ def inplace_add(x, v, indices):
             `indices` refers to the left-most dimension.
 
     Args:
-        x (Tensor): The tensor to be added. It has shape :math:`(N,*)` where :math:`*` means
-            any number of additional dimensions.
-        v (Tensor):  The value tensor add to `x`. It has the same dimension sizes as `x` except
-          the first dimension, whose size must be the same as `indices`. It has the same data type with `x`.
+        x (Tensor): The first input is a tensor whose data type is float16, float32, float64 or int32.
+        v (Tensor): The second input is a tensor that has the same dimension sizes as `x` except
+            the first dimension, which must be the same as indices' size. It has the same data type with `x`.
         indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
             to add with `v`. It is an integer or a tuple, whose value is in [0, the first dimension size of `x`).
 
@@ -1651,10 +1651,10 @@ def inplace_sub(x, v, indices):
         `indices` refers to the left-most dimension.
 
     Args:
-        x (Tensor): TThe tensor to be subtracted. It has shape :math:`(N,*)` where :math:`*` means
-            any number of additional dimensions.
-        v (Tensor): The value tensor subtract from `x`. It has the same dimension sizes as `x` except
-            the first dimension, whose size must be the same as `indices`. It has the same data type with `x`.
+        x (Tensor): The first input is a tensor whose data type is float16, float32, float64 or int32.
+            Tensors of arbitrary dimensions are supported.
+        v (Tensor): The second input is a tensor who has the same dimension sizes as `x` except
+            the first dimension, which must be the same as indices' size. It has the same data type with `x`.
         indices (Union[int, tuple]): Indices into the left-most dimension of `x`, and determines which rows of `x`
             to subtract with `v`. It is an int or tuple, whose value is in [0, the first dimension size of `x`).
 
@@ -2679,10 +2679,6 @@ def cosh(input):
         >>> output = ops.cosh(x)
         >>> print(output)
         [1.0289385 1.364684 1.048436 1.0040528]
-        >>> x = Tensor(2.1, mindspore.float32)
-        >>> output = ops.cosh(x)
-        >>> print(output)
-        4.144313
     """
     return cosh_(input)
 
@@ -2717,6 +2713,10 @@ def tanh(input):
         >>> output = ops.tanh(input)
         >>> print(output)
         [0.7615941 0.9640276 0.9950547 0.9993293 0.9999092]
+        >>> input = Tensor(2.1+2j, mindspore.complex64)
+        >>> output = ops.tanh(input)
+        >>> print(output)
+        (1.0195323-0.023145922j)
     """
     return tanh_(input)
 
@@ -3322,15 +3322,7 @@ def erfc(input):
 
 def bessel_j0(x):
     r"""
-    Computes Bessel function of the first kind, order 0 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            J_{0}(x) = \frac{1}{\pi} \int_{0}^{\pi} \cos (x \sin \theta) d \theta
-            =\sum_{m=0}^{\infty} \frac{(-1)^{m} x^{2 m}}{2^{2 m} (m !)^2}
-        \end{array}
+    Computes the Bessel j0 function of x element-wise.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -3359,15 +3351,7 @@ def bessel_j0(x):
 
 def bessel_j1(x):
     r"""
-    Computes Bessel function of the first kind, order 1 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            J_{1}(x) = \frac{1}{\pi} \int_{0}^{\pi} \cos (x \sin \theta- \theta) d \theta
-            =\sum_{m=0}^{\infty} \frac{(-1)^{m} x^{2 m+1}}{2^{2 m+1} m !(m+1) !}
-        \end{array}
+    Computes the Bessel j1 function of x element-wise.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -3396,15 +3380,7 @@ def bessel_j1(x):
 
 def bessel_i0(x):
     r"""
-    Computes modified Bessel function of the first kind, order 0 element-wise.
-
-    .. math::
-        \begin{array}{ll} \\
-            I_{0}(x)=J_{0}(\mathrm{i} x)=\sum_{m=0}^{\infty}
-            \frac{x^{2 m}}{2^{2 m} (m !)^{2}}
-        \end{array}
-
-    where J_{0} is Bessel function of the first kind, order 0.
+    Computes the Bessel i0 function of x element-wise.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -3433,17 +3409,7 @@ def bessel_i0(x):
 
 def bessel_i0e(x):
     r"""
-    Computes exponential scaled modified Bessel function of the first kind, order 0 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            \text I_{0e}(x)=e^{(-|x|)} * I_{0}(x)=e^{(-|x|)} * \sum_{m=0}^
-            {\infty} \frac{x^{2 m}}{2^{2 m} (m !)^{2}}
-        \end{array}
-
-    where I_{0} is modified Bessel function of the first kind, order 0.
+    Computes the Bessel i0e function of x element-wise.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -3472,17 +3438,7 @@ def bessel_i0e(x):
 
 def bessel_k0(x):
     r"""
-    Computes modified Bessel function of the second kind, order 0 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            K_{0}(x)= \lim_{\nu \to 0} \left(\frac{\pi}{2}\right) \frac
-            {I_{-\nu}(x)-I_{\nu}(x)}{\sin (\nu \pi)} = \int_{0}^{\infty} e^{-x \cosh t} d t
-        \end{array}
-
-    where I_{0} is modified Bessel function of the first kind, order 0.
+    Computes the Bessel k0 function of x element-wise.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -3511,17 +3467,7 @@ def bessel_k0(x):
 
 def bessel_k0e(x):
     r"""
-    Computes exponential scaled modified Bessel function of the second kind, order 0 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            K_{0e}(x)= e^{(-|x|)} * K_{0}(x) = e^{(-|x|)} * \int_{0}^
-            {\infty} e^{-x \cosh t} d t
-        \end{array}
-
-    where K_{0} is modified Bessel function of the second kind, order 0.
+    Computes the Bessel k0e function of x element-wise.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -3550,16 +3496,7 @@ def bessel_k0e(x):
 
 def bessel_y0(x):
     r"""
-    Computes Bessel function of the second kind, order 0 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            Y_{0}(x)=\lim_{n \to 0} \frac{J_{n}(x) \cos n \pi-J_{-n}(x)}{\sin n \pi}
-        \end{array}
-
-    where J_{0} is Bessel function of the first kind, order 0.
+    Computes the Bessel y0 function of x element-wise.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -3588,16 +3525,7 @@ def bessel_y0(x):
 
 def bessel_y1(x):
     r"""
-    Computes Bessel function of the second kind, order 1 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            Y_{1}(x)=\lim_{n \to 1} \frac{J_{n}(x) \cos n \pi-J_{-n}(x)}{\sin n \pi}
-        \end{array}
-
-    where J_{1} is Bessel function of the first kind, order 1.
+    Computes the Bessel y1 function of x element-wise.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -3771,9 +3699,6 @@ def lu_solve(b, LU_data, LU_pivots):
     given LU decomposition :math:`A` and column vector :math:`b`.
 
     LU decomposition of a matrix can be generated from :func:`mindspore.scipy.linalg.lu_factor` .
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
 
     Args:
         b (Tensor): Column vector `b` in the above equation. It has shape :math:`(*, m, k)`,
@@ -5066,8 +4991,8 @@ def nanmedian(input, axis=-1, keepdims=False):
         >>> import mindspore
         >>> from mindspore import Tensor, ops
         >>> x = Tensor([[0.57, 0.11, float("nan")],
-        ...             [0.38, float("nan"), float("nan")],
-        ...             [0.36, 0.16, float("nan")]], mindspore.float32)
+        >>>             [0.38, float("nan"), float("nan")],
+        >>>             [0.36, 0.16, float("nan")]], mindspore.float32)
         >>> y, idx = ops.nanmedian(x, axis=0, keepdims=False)
         >>> print(y)
         [0.38 0.11  nan]
@@ -5190,6 +5115,9 @@ def ormqr(input, tau, other, left=True, transpose=False):
     Calculates two matrices multiplication of a product of a general matrix with Householder matrices.
     Calculates the product of a matrix C(given by `other`) with dimensions (m, n) and a matrix Q which is represented
     using Householder reflectors (`input`, `tau`). Returns a Tensor.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         input (Tensor): Tensor of shape :math:`(*, mn, k)`, when `left` is True, mn equals to m,
@@ -6600,15 +6528,7 @@ def bernoulli(input, p=0.5, seed=None):
 
 def bessel_i1(x):
     r"""
-    Computes modified Bessel function of the first kind, order 1 element-wise.
-
-    .. math::
-        \begin{array}{ll} \\
-            I_{1}(x)=\mathrm{i}^{-1} J_{1}(\mathrm{i} x)=\sum_{m=0}^
-            {\infty} \frac{x^{2m+1}}{2^{2m+1} m ! (m+1) !}
-        \end{array}
-
-    where J_{1} is Bessel function of the first kind, order 1.
+    Computes the Bessel i1 function of x element-wise.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -6637,17 +6557,7 @@ def bessel_i1(x):
 
 def bessel_i1e(x):
     r"""
-    Computes exponential scaled modified Bessel function of the first kind, order 1 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            \text I_{1e}(x)=e^{(-|x|)} * I_{1}(x)=e^{(-|x|)} * \sum_{m=0}^
-            {\infty} \frac{x^{2m+1}}{2^{2m+1} m ! (m+1) !}
-        \end{array}
-
-    where I_{1} is  modified Bessel function of the first kind, order 1.
+    Computes the Bessel i1e function of x element-wise.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -6676,17 +6586,7 @@ def bessel_i1e(x):
 
 def bessel_k1(x):
     r"""
-    Computes modified Bessel function of the second kind, order 1 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            K_{1}(x)=\lim_{\nu \to 1} \left(\frac{\pi}{2}\right) \frac{I_{-\nu}(x)-
-            I_{\nu}(x)}{\sin (\nu \pi)} = \int_{0}^{\infty} e^{-x \cosh t} \cosh (t) d t
-        \end{array}
-
-    where I_{1} is modified Bessel function of the first kind, order 1.
+    Computes the Bessel k1 function of x element-wise.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -6715,17 +6615,7 @@ def bessel_k1(x):
 
 def bessel_k1e(x):
     r"""
-    Computes exponential scaled modified Bessel function of the second kind, order 1 element-wise.
-
-    The formula is defined as:
-
-    .. math::
-        \begin{array}{ll} \\
-            K_{1e}(x)= e^{(-|x|)} * K_{1}(x) = e^{(-|x|)} * \int_{0}
-            ^{\infty} e^{-x \cosh t} \cosh (t) d t
-        \end{array}
-
-     where K_{1} is modified Bessel function of the second kind, order 1.
+    Computes the Bessel k1e function of x element-wise.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -7984,9 +7874,6 @@ def logcumsumexp(input, axis):
     Compute the cumulative log-sum-exp of the input tensor `input` along `axis` .
     For example, if `input` is a tensor [a, b, c] and `axis` is 0, the output will be [a, log(exp(a) + exp(b)),
     log(exp(a) + exp(b) + exp(c))].
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
 
     Args:
         input (Tensor) - The input tensor. Must be one of the following types: float16, float32, float64.
@@ -10193,6 +10080,10 @@ def log1p(input):
         >>> output = ops.log1p(x)
         >>> print(output)
         [0.6931472 1.0986123 1.609438 ]
+        >>> x = Tensor(2.1+2j, mindspore.complex64)
+        >>> output = ops.log1p(x)
+        >>> print(output)
+        (1.3054024+0.57296616j)
     """
     _log1p = _get_cache_prim(P.Log1p)()
     return _log1p(input)
@@ -10516,7 +10407,7 @@ def iou(anchor_boxes, gt_boxes, mode='iou'):
     Args:
         anchor_boxes (Tensor): Anchor boxes, tensor of shape :math:`(N, 4)` . "N" indicates the number of anchor boxes,
             and the value "4" refers to "x0", "y0", "x1", and "y1".
-            Data type must be either float16,  float32 or float64.
+            Data type must be either float16， float32 or float64.
         gt_boxes (Tensor): Ground truth boxes, tensor of shape :math:`(M, 4)` . "M" indicates the number of ground
             truth boxes, and the value "4" refers to "x0", "y0", "x1", and "y1".
             Data type must be either float16, float32 or float64.
@@ -10850,9 +10741,6 @@ def cholesky_solve(input, input2, upper=False):
     .. math::
         output = (input2 * input2^{T})^{{-1}}input
 
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
     Args:
         input (Tensor): Tensor of shape :math:`(*, N, M)`, indicating 2D or 3D matrices,
             with float32 or float64 data type.
@@ -10990,7 +10878,7 @@ def _einsum_convert_num_to_char(num):
     # pylint: disable=chained-comparison
     if num >= 26 and num < 52:
         return chr(num - 26 + ord('a'))
-    raise ValueError(f"For Einsum, the number in sublist should be in range [0,  52), but got {num}")
+    raise ValueError(f"For Einsum, the number in sublist should be in range [0， 52), but got {num}")
 
 
 def einsum(equation, *operands):
@@ -11659,7 +11547,7 @@ def logical_xor(input, other):
         >>> y = Tensor(np.array([True, False]), mindspore.bool_)
         >>> output = ops.logical_xor(x, y)
         >>> print(output)
-        [False True]
+        [False, True]
     """
     if isinstance(input, Tensor) and input.dtype != mstype.bool_:
         input = input.astype(mstype.bool_)
@@ -12974,9 +12862,6 @@ def vecdot(x, y, *, axis=-1):
     .. math::
 
         \sum_{i=1}^{n} \bar{x_{i}}{y_{i}}
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
 
     Args:
         x (Tensor): First batch of vectors. The shape of Tensor is :math:`(*,N)`

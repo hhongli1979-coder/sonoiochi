@@ -29,13 +29,13 @@
 #include "utils/info.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/manager.h"
-#include "pipeline/jit/ps/resource.h"
+#include "pipeline/jit/resource.h"
 #include "frontend/optimizer/ad/adjoint.h"
 #include "frontend/operator/ops.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
-#include "pipeline/jit/ps/action.h"
-#include "pipeline/jit/ps/parse/resolve.h"
+#include "pipeline/jit/action.h"
+#include "pipeline/jit/parse/resolve.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "include/common/debug/anf_ir_dump.h"
 
@@ -384,7 +384,11 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   }
   // Run in pynative mode, when @jit is used.
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    pynative::PyNativeExecutor::GetInstance()->grad_executor()->jit()->ProcessCnodeFromAdGrad(k_app, cnode_morph);
+    auto pynative_exec = pynative::PyNativeExecutor::GetInstance();
+    auto grad_exec = pynative_exec->grad_executor();
+    if (grad_exec->eliminate_forward()) {
+      PynativeDFunctor::ReplaceEquivdout(k_app, cnode_morph);
+    }
   }
 
   for (size_t i = 0; i < param_adjoints.size(); ++i) {

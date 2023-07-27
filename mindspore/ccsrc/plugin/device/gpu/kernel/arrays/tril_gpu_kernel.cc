@@ -86,9 +86,8 @@ bool TrilGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
                                     const std::vector<AddressPtr> &outputs) {
   T *input = GetDeviceAddress<T>(inputs, 0);
   T *output = GetDeviceAddress<T>(outputs, 0);
-  auto status = CalTril(input_elements_, input, diagonal_, matrix_row_, matrix_col_, output, device_id_,
-                        reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_STATUS(status, kernel_name_);
+  CalTril(input_elements_, input, diagonal_, matrix_row_, matrix_col_, output, device_id_,
+          reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 

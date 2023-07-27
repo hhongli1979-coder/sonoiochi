@@ -100,7 +100,6 @@ bool CumSumGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
   }
   const auto &axis_addr = inputs.at(kIndex1);
   MS_EXCEPTION_IF_NULL(axis_addr);
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(cuda_stream), "CumSum cudaStreamSynchronize failed");
   if (axis_addr->size == sizeof(int)) {
     int axis_tmp;
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpy(&axis_tmp, axis_addr->addr, axis_addr->size, cudaMemcpyDeviceToHost),
@@ -116,9 +115,8 @@ bool CumSumGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
     return false;
   }
   Reshape();
-  auto status = CumSum(input_addr, output_addr, ws_addr, dims_[kIndex0], dims_[kIndex1], dims_[kIndex2], stride_,
-                       stride2_, exclusive_, reverse_, device_id_, cuda_stream);
-  CHECK_CUDA_STATUS(status, kernel_name_);
+  CumSum(input_addr, output_addr, ws_addr, dims_[kIndex0], dims_[kIndex1], dims_[kIndex2], stride_, stride2_,
+         exclusive_, reverse_, device_id_, cuda_stream);
   return true;
 }
 

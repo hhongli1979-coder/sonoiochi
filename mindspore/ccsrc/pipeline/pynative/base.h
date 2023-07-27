@@ -27,7 +27,7 @@
 #include "utils/hash_set.h"
 #include "ir/anf.h"
 #include "pybind_api/ir/primitive_py.h"
-#include "pipeline/jit/ps/parse/parse.h"
+#include "pipeline/jit/parse/parse.h"
 #include "abstract/abstract_value.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/tensor_future.h"
@@ -41,6 +41,7 @@ struct BaseOpRunInfo {
   uint64_t py_prim_id_{0};
   bool has_dynamic_output = false;
   bool is_mixed_precision_cast = false;
+  bool lazy_build = false;
   bool use_dynamic_shape_process = false;
   bool need_earse_cache = false;
   std::string op_name;
@@ -61,7 +62,7 @@ struct BaseOpRunInfo {
 
 struct AsyncStatus {
   bool disable_mix_precision{false};
-  bool is_jit_compiling{false};
+  bool is_ms_function_compiling{false};
   size_t custom_bprop_cell_count{0};
 };
 
@@ -84,7 +85,7 @@ struct FrontendOpRunInfo {
   bool requires_grad = false;
   bool output_get_by_infer_value = false;
   bool should_be_cache = false;
-  bool is_jit_input = false;
+  bool is_ms_function_input = false;
   int mix_type{0};
   size_t input_size = 0;
   // real_out return to python; out_value in OpGradInfo may be fake value;

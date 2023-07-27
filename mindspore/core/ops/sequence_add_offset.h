@@ -27,7 +27,7 @@ class MIND_API SequenceAddOffset : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SequenceAddOffset);
   /// \brief Constructor.
-  SequenceAddOffset() : BaseOperator(kSequenceAddOffsetOpName) {}
+  SequenceAddOffset() : BaseOperator(prim::kSequenceAddOffset) {}
   /// \brief Init function.
   void Init() const {}
 };

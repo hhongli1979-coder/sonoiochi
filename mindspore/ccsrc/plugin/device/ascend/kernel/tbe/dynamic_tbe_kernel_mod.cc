@@ -19,7 +19,6 @@
 #include <algorithm>
 #include <stack>
 #include <utility>
-#include "ops/nn_op_name.h"
 #include "acl/acl_rt.h"
 #include "utils/ms_context.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -32,7 +31,7 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/kernel.h"
 #include "runtime/mem.h"
-#include "pipeline/jit/ps/static_analysis/static_analysis.h"
+#include "pipeline/jit/static_analysis/static_analysis.h"
 #include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
@@ -295,7 +294,9 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
                          [](const AddressPtr &addr) { return addr->addr; });
   }
 
-  runtimeargs.push_back(tiling_data_ptr_);
+  if (!tiling_data_.empty() && tiling_data_ptr_ != nullptr) {
+    runtimeargs.push_back(tiling_data_ptr_);
+  }
 
   AddressPtr overflow_address_ptr = GetOverflowAddress();
   if (overflow_address_ptr != nullptr) {

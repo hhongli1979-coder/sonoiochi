@@ -173,15 +173,13 @@ bool SparseApplyProximalGradientDescentGpuKernelMod::LaunchKernel(const std::vec
                   reinterpret_cast<cudaStream_t>(cuda_stream_));
 
   if (l1host[0] > 0) {
-    auto status = CalSparseApplyProximalGradientDescent(
-      input_elements_, indices_size_, var, alpha, l1, l2, grad, indices, var_out, indices_sort, rows_index, thready_pos,
-      thready_pos_shrink, shrink_num, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    CalSparseApplyProximalGradientDescent(input_elements_, indices_size_, var, alpha, l1, l2, grad, indices, var_out,
+                                          indices_sort, rows_index, thready_pos, thready_pos_shrink, shrink_num,
+                                          device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
   } else {
-    auto status = CalSparseApplyProximalGradientDescent_2(
-      input_elements_, indices_size_, var, alpha, l1, l2, grad, indices, var_out, indices_sort, rows_index, thready_pos,
-      thready_pos_shrink, shrink_num, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    CalSparseApplyProximalGradientDescent_2(input_elements_, indices_size_, var, alpha, l1, l2, grad, indices, var_out,
+                                            indices_sort, rows_index, thready_pos, thready_pos_shrink, shrink_num,
+                                            device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
   }
   return true;
 }

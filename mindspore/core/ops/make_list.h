@@ -26,7 +26,7 @@ class MIND_API MakeList : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(MakeList);
   /// \brief Constructor.
-  MakeList() : BaseOperator(kMakeListOpName) {}
+  MakeList() : BaseOperator(prim::kMakeList) {}
   /// \brief Init.
   void Init() const {}
 };

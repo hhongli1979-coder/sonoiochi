@@ -33,7 +33,7 @@ namespace gpu {
 // PriorityReplayBuffer is experience container used in Deep Q-Networks.
 // The algorithm is proposed in `Prioritized Experience Replay <https://arxiv.org/abs/1511.05952>`.
 // Same as the normal replay buffer, it lets the reinforcement learning agents remember and reuse experiences from the
-// past. Besides, it replays important transitions more frequently and improve sample efficiency.
+// past. Besides, it replays important transitions more frequently and improve sample effciency.
 constexpr float kMinPriority = 1e-7;
 constexpr size_t kNumSubNode = 2;
 
@@ -103,10 +103,7 @@ PriorityReplayBuffer<Tree>::PriorityReplayBuffer(const uint64_t &seed, const flo
   }
   sum_tree_ = static_cast<SumMinTree *>(allocator.AllocTensorMem(capacity_pow_two_ * sizeof(SumMinTree) * kNumSubNode));
   // Set initial segment info for all element.
-  auto status = SumTreeInit(sum_tree_, max_priority_, capacity_pow_two_, nullptr);
-  if (status != cudaSuccess) {
-    MS_LOG(EXCEPTION) << "Launch GPU kernel ScaleGrad failed.";
-  }
+  SumTreeInit(sum_tree_, max_priority_, capacity_pow_two_, nullptr);
 }
 
 template <typename Tree>
@@ -139,10 +136,7 @@ bool PriorityReplayBuffer<Tree>::Push(const std::vector<AddressPtr> &transition,
   }
 
   // Set max priority for the newest transition.
-  auto status = SumTreePush(sum_tree_, alpha_, idx, capacity_pow_two_, priority, max_priority_, stream);
-  if (status != cudaSuccess) {
-    MS_LOG(EXCEPTION) << "Launch GPU kernel ScaleGrad failed.";
-  }
+  SumTreePush(sum_tree_, alpha_, idx, capacity_pow_two_, priority, max_priority_, stream);
   return true;
 }
 
@@ -151,26 +145,21 @@ bool PriorityReplayBuffer<Tree>::Sample(const size_t &batch_size, float *beta, s
                                         const std::vector<AddressPtr> &transition, cudaStream_t stream) {
   MS_EXCEPTION_IF_ZERO("batch size", batch_size);
 
-  cudaError_t status = cudaErrorNotReady;
   // Init random state for sampling.
   if (!rand_state_) {
     auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
     rand_state_ = static_cast<curandState *>(allocator.AllocTensorMem(sizeof(curandState) * batch_size));
-    status = InitRandState(batch_size, seed_, rand_state_, stream);
-    CHECK_CUDA_STATUS(status, "Sample_InitRandState");
+    InitRandState(batch_size, seed_, rand_state_, stream);
   }
 
-  status = SumTreeSample(sum_tree_, rand_state_, capacity_pow_two_, beta, batch_size, indices, weights, stream);
-  CHECK_CUDA_STATUS(status, "Sample_SumTreeSample");
+  SumTreeSample(sum_tree_, rand_state_, capacity_pow_two_, beta, batch_size, indices, weights, stream);
 
   for (size_t i = 0; i < schema_.size(); i++) {
     auto output_addr = static_cast<uint8_t *>(transition[i]->addr);
-    status = FifoSlice(fifo_replay_buffer_[i], indices, output_addr, batch_size, schema_[i], stream);
-    CHECK_CUDA_STATUS(status, "Sample_FifoSlice");
+    FifoSlice(fifo_replay_buffer_[i], indices, output_addr, batch_size, schema_[i], stream);
   }
 
-  status = SumTreeGetGlobalIdx(batch_size, indices, total_num_, capacity_, stream);
-  CHECK_CUDA_STATUS(status, "Sample_SumTreeGetGlobalIdx");
+  SumTreeGetGlobalIdx(batch_size, indices, total_num_, capacity_, stream);
   return true;
 }
 
@@ -178,9 +167,7 @@ template <typename Tree>
 bool PriorityReplayBuffer<Tree>::UpdatePriorities(size_t *indices, float *priorities, const size_t &batch_size,
                                                   cudaStream_t stream) {
   size_t last = GetLastRoundIndex();
-  auto status =
-    SumTreeUpdate(sum_tree_, capacity_pow_two_, last, alpha_, max_priority_, indices, priorities, batch_size, stream);
-  CHECK_CUDA_STATUS(status, "UpdatePriorities_SumTreeUpdate");
+  SumTreeUpdate(sum_tree_, capacity_pow_two_, last, alpha_, max_priority_, indices, priorities, batch_size, stream);
   return true;
 }
 }  // namespace gpu

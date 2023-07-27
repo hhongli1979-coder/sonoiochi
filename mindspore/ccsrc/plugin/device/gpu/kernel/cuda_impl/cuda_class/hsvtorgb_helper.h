@@ -82,9 +82,7 @@ class HsvToRgbHelperGpuKernel : public GpuKernelHelperBase {
       return flag;
     }
 
-    auto status =
-      CalHsvtorgb(in * ic * ih * iw, input_ptr, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
-    CHECK_CUDA_STATUS_WITH_RET(status, kernel_name_, -1);
+    CalHsvtorgb(in * ic * ih * iw, input_ptr, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
     return 0;
   }
 

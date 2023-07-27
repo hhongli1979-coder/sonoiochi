@@ -23,7 +23,7 @@
 #include "frontend/operator/ops.h"
 #include "ir/manager.h"
 #include "abstract/dshape.h"
-#include "pipeline/jit/ps/resource.h"
+#include "pipeline/jit/resource.h"
 
 namespace mindspore {
 /* namespace to support opt */
@@ -33,7 +33,6 @@ bool RewriterBeforeOptA(const FuncGraphPtr &root, const FuncGraphManagerPtr &man
 bool RewriterAfterOptA(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource, bool vm_pipeline);
 bool OrderPyExecuteAfterRewriter(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource);
 bool RewriterForExport(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource);
-bool ConvertPyExecuteListInput(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource);
 }  // namespace opt
 }  // namespace mindspore
 

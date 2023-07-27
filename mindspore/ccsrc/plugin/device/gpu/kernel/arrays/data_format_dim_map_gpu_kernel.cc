@@ -47,9 +47,8 @@ bool DataFormatDimMapGpuKernelMod::LaunchKernel(const std::vector<kernel::Addres
       "cudaMemcpy failed in DataFormatDimMapGpuKernelMod::Launch.");
   }
 
-  auto status = DataFormatDimMap(static_cast<size_t>(input_elements_), input_addr, output_addr, d_dim_map,
-                                 reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_STATUS(status, kernel_name_);
+  DataFormatDimMap(static_cast<size_t>(input_elements_), input_addr, output_addr, d_dim_map,
+                   reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 

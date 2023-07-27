@@ -27,7 +27,7 @@ class MIND_API SequenceCount : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(SequenceCount);
   /// \brief Constructor.
-  SequenceCount() : BaseOperator(kSequenceCountOpName) {}
+  SequenceCount() : BaseOperator(prim::kSequenceCount) {}
   /// \brief Init function.
   void Init() const {}
 };

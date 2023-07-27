@@ -189,9 +189,8 @@ def pytype_to_dtype(obj):
 
     Examples:
         >>> import mindspore as ms
-        >>> out = ms.pytype_to_dtype(bool)
-        >>> print(out)
-        Bool
+        >>> ms.dtype_to_nptype(bool)
+        mindspore.bool_
     """
 
     if isinstance(obj, np.dtype):
@@ -286,8 +285,7 @@ def dtype_to_pytype(type_):
 
     Examples:
         >>> import mindspore as ms
-        >>> out = ms.dtype_to_pytype(ms.bool_)
-        >>> print(out)
+        >>> ms.dtype_to_nptype(ms.bool_)
         <class 'bool'>
     """
 

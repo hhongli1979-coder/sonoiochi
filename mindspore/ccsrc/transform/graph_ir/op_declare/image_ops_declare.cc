@@ -17,8 +17,7 @@
 #include "transform/graph_ir/op_declare/image_ops_declare.h"
 #include <string>
 #include <vector>
-#include "ops/image_ops.h"
-#include "ops/ascend_op_name.h"
+#include "mindspore/core/ops/image_ops.h"
 
 namespace mindspore::transform {
 // ResizeNearestNeighborV2

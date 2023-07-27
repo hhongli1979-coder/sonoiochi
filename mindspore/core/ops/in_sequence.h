@@ -27,7 +27,7 @@ class MIND_API InSequence : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(InSequence);
   /// \brief Constructor.
-  InSequence() : BaseOperator(kInSequenceOpName) {}
+  InSequence() : BaseOperator(prim::kInSequence) {}
   /// \brief Init function.
   void Init() const {}
 };

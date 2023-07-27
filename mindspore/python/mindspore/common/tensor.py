@@ -725,9 +725,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         .. math::
             f(x)= \frac{1}{\pi} \frac{\sigma}{(x-median)^2 +\sigma^2}
 
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-
         Args:
             median (float, optional): the location parameter, specifying the location
                 of the peak of the distribution. Default: 0.0.
@@ -763,9 +760,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         where :math:`\mu`, :math:`\delta` is mean and standard deviation of  lognormal distribution respectively.
 
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-
         Args:
             mean (float, optional): the mean of normal distribution. With float data type.
                 Default: 1.0.
@@ -784,8 +778,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> x = mindspore.Tensor(np.array([[1, 2], [3, 4]]), dtype=mindspore.float32)
             >>> output = x.log_normal()
             >>> print(output)
-            [[1.2788825 2.3305743]
-            [14.944194 0.16303174]]
+            [[1.2788825 2,3305743]
+            [14.944194 0,16303174]]
         """
         self._init_check()
         return tensor_operator_registry.get('log_normal')(mean, std)(self)
@@ -1465,9 +1459,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def floor_divide(self, other):
         """
         For details, please refer to :func:`mindspore.ops.floor_divide`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
         """
         self._init_check()
         return tensor_operator_registry.get('floor_divide')(self, other)
@@ -1549,9 +1540,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def logcumsumexp(self, axis):
         r"""
         For details, please refer to :func:`mindspore.ops.logcumsumexp`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
         """
         self._init_check()
         return tensor_operator_registry.get('logcumsumexp')(self, axis)
@@ -3756,9 +3744,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def eigvals(self):
         r"""
         For details, please refer to :func:`mindspore.ops.eigvals`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
         """
         return tensor_operator_registry.get("eigvals")()(self)
 
@@ -4094,9 +4079,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def cholesky_solve(self, input2, upper=False):
         r"""
         For details, please refer to :func:`mindspore.ops.cholesky_solve`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
         """
         self._init_check()
         return tensor_operator_registry.get('cholesky_solve')(self, input2, upper)
@@ -4672,9 +4654,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def lu_solve(self, LU_data, LU_pivots):
         r"""
         For details, please refer to :func:`mindspore.ops.lu_solve`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
         """
         self._init_check()
         return tensor_operator_registry.get('lu_solve')(self, LU_data, LU_pivots)
@@ -4700,6 +4679,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         r"""
         For details, please refer to :func:`mindspore.ops.ormqr`,
         Args `input2` and `input3` correspond to the args `tau` and `other` of :func:`mindspore.ops.ormqr`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
+
         """
         self._init_check()
         return tensor_operator_registry.get('ormqr')(self, input2, input3, left, transpose)
@@ -4820,10 +4803,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
 def _vm_compare(*args):
     """Implement `vm_compare` for tensor."""
-    if args:
-        obj_str = args[-1]
-    else:
-        raise ValueError("_vm_compare does not receive any input.")
+    obj_str = args[-1]
     if obj_str == "shape":
         fn = getattr(args[0].asnumpy(), obj_str)
         return fn

@@ -106,10 +106,8 @@ bool MatrixDeterminantGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &
   CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(cublasSetStream(cublas_handle_, reinterpret_cast<cudaStream_t>(cuda_stream_)),
                                        "For MatrixDeterminantGpuKernelMod cublasSetStream Fail");
   // Transpose input data from rowMajor to colMajor.
-  cudaError_t status = cudaErrorNotReady;
-  status = MatrixTranspose(input, SizeToInt(input_elements_), SizeToInt(m_), SizeToInt(m_), middle_lu_output,
-                           device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_STATUS(status, kernel_name_);
+  MatrixTranspose(input, SizeToInt(input_elements_), SizeToInt(m_), SizeToInt(m_), middle_lu_output, device_id_,
+                  reinterpret_cast<cudaStream_t>(cuda_stream_));
   // Compute the partial pivoted lu factorization.
   // If m_ / batch_size_ <= 128 :
   //  We use batched cublas api is faster by empiricism, for small matrices or large batch.
@@ -159,18 +157,16 @@ bool MatrixDeterminantGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &
   if (is_sign_log_determinant_) {
     // For LogMatrixDeterminant, two output -->(sign determinant, log_abs_determinant)
     auto log_determinant_output = GetDeviceAddress<T>(outputs, kIndex1);
-    status = CalculateDeterminantByLu(middle_lu_output, pivot, SizeToInt(m_), SizeToInt(batch_size_),
-                                      is_sign_log_determinant_, log_determinant_output, sign_output, device_id_,
-                                      reinterpret_cast<cudaStream_t>(cuda_stream_));
+    CalculateDeterminantByLu(middle_lu_output, pivot, SizeToInt(m_), SizeToInt(batch_size_), is_sign_log_determinant_,
+                             log_determinant_output, sign_output, device_id_,
+                             reinterpret_cast<cudaStream_t>(cuda_stream_));
   } else {
     // For MatrixDeterminant, only one output -->(determinant)
     auto determinant_output = sign_output;
     sign_output = nullptr;
-    status = CalculateDeterminantByLu(middle_lu_output, pivot, SizeToInt(m_), SizeToInt(batch_size_),
-                                      is_sign_log_determinant_, determinant_output, sign_output, device_id_,
-                                      reinterpret_cast<cudaStream_t>(cuda_stream_));
+    CalculateDeterminantByLu(middle_lu_output, pivot, SizeToInt(m_), SizeToInt(batch_size_), is_sign_log_determinant_,
+                             determinant_output, sign_output, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
   }
-  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 

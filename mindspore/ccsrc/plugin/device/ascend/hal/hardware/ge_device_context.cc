@@ -81,9 +81,6 @@ void GeDeviceContext::Initialize() {
   if (ms_context->EnableAoeOnline()) {
     transform::InitializeAoeUtil();
   }
-  if (ms_context->EnableAoeOffline()) {
-    transform::EnableAoeOffline();
-  }
   initialized_ = true;
 }
 
@@ -202,18 +199,18 @@ void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_conte
   (*ge_options)["ge.exec.memoryOptimizationPolicy"] = "MemoryPriority";
   MS_LOG(INFO) << "Set GE topo mode to memory-priority.";
 
-  auto ge_use_static_memory = common::GetEnv("GE_USE_STATIC_MEMORY");
-  if (ge_use_static_memory.empty()) {
-    (*ge_options)["ge.exec.staticMemoryPolicy"] = "2";
-    MS_LOG(INFO) << "Set staticMemoryPolicy to default mode.";
-  }
-
   if (ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE) != "") {
     (*ge_options)["ge.jit_compile"] = ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE);
     MS_LOG(INFO) << "Set jit_compile " << ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE) << ".";
   } else {
     (*ge_options)["ge.jit_compile"] = "2";
     MS_LOG(INFO) << "The default value of jit_compile is set to 2.";
+  }
+
+  if (auto atomic_clean_policy = ms_context_ptr->get_param<std::string>(MS_CTX_ATOMIC_CLEAN_POLICY);
+      !atomic_clean_policy.empty()) {
+    (*ge_options)["ge.exec.atomicCleanPolicy"] = atomic_clean_policy;
+    MS_LOG(INFO) << "Set GE atomic clean policy to " << atomic_clean_policy << ".";
   }
 
   SetAscendHF32Config(ms_context_ptr, ge_options);
@@ -305,6 +302,12 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   if (!env_compiler_cache_dir.empty()) {
     (*ge_options)["ge.graph_compiler_cache_dir"] = env_compiler_cache_dir;
     MS_LOG(INFO) << "Use MS front compile cache path, GE graph compile cache path:" << env_compiler_cache_dir;
+  }
+
+  auto env_op_precision = common::GetEnv("MS_GE_OP_PRECISION");
+  if (!env_op_precision.empty()) {
+    (*ge_options)["ge.exec.op_precision_mode"] = env_op_precision;
+    MS_LOG(INFO) << "Use MS_GE_OP_PRECISION, op precision mode path:" << env_op_precision;
   }
 
   auto proto_lib_path = common::GetEnv("OPTION_PROTO_LIB_PATH");

@@ -36,6 +36,11 @@ TEST_F(FillInferTest, FillInferTest0) {
   std::vector<TensorC *> outputs(inputs_size, NULL);
   outputs[0] = new TensorC;
   FillParameter *parameter = new FillParameter;
+  parameter->num_dims_ = 4;
+  parameter->dims_[0] = 1;
+  parameter->dims_[1] = 2;
+  parameter->dims_[2] = 3;
+  parameter->dims_[3] = 4;
   int ret = FillInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                            reinterpret_cast<OpParameter *>(parameter));
   ASSERT_EQ(ret, NNACL_OK);
@@ -60,6 +65,10 @@ TEST_F(FillInferTest, FillInferTest1) {
   std::vector<TensorC *> outputs(inputs_size, NULL);
   outputs[0] = new TensorC;
   FillParameter *parameter = new FillParameter;
+  parameter->num_dims_ = 3;
+  parameter->dims_[0] = 4;
+  parameter->dims_[1] = 2;
+  parameter->dims_[2] = 3;
   int ret = FillInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                            reinterpret_cast<OpParameter *>(parameter));
   ASSERT_EQ(ret, NNACL_OK);
@@ -83,6 +92,9 @@ TEST_F(FillInferTest, FillInferTest2) {
   std::vector<TensorC *> outputs(inputs_size, NULL);
   outputs[0] = new TensorC;
   FillParameter *parameter = new FillParameter;
+  parameter->num_dims_ = 2;
+  parameter->dims_[0] = 4;
+  parameter->dims_[1] = 2;
   int ret = FillInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                            reinterpret_cast<OpParameter *>(parameter));
   ASSERT_EQ(ret, NNACL_OK);
@@ -105,6 +117,8 @@ TEST_F(FillInferTest, FillInferTest3) {
   std::vector<TensorC *> outputs(inputs_size, NULL);
   outputs[0] = new TensorC;
   FillParameter *parameter = new FillParameter;
+  parameter->num_dims_ = 1;
+  parameter->dims_[0] = 4;
   int ret = FillInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                            reinterpret_cast<OpParameter *>(parameter));
   ASSERT_EQ(ret, NNACL_OK);

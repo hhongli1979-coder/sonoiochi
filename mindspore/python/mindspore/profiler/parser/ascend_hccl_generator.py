@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """hccl analyse model"""
-import copy
 import csv
 import fnmatch
 import json
@@ -68,10 +67,7 @@ def count_average(data):
     result = data
     if isinstance(data, list):
         if all(isinstance(x, (int, float)) for x in data):
-            if data:
-                result = sum(data) / len(data)
-            else:
-                result = 0
+            result = sum(data) / len(data)
         else:
             result = [count_average(x) for x in data]
     elif isinstance(data, dict):
@@ -148,7 +144,7 @@ class AscendHCCLGenerator:
                 raw = self._iteration_analyse(hccl_detail_data, iteration_id)
                 self.hccl_raw.append(raw)
         self.hccl_raw = sorted(self.hccl_raw, key=lambda x: x[0])
-        self.hccl_raw.append(copy.deepcopy(self.hccl_raw[-1]))
+        self.hccl_raw.append(count_average(calculate_average(self.hccl_raw)))
         self.hccl_raw[-1][0] = '-'
         for _, value in self.hccl_raw[-1][4].items():
             value[0] = '-'

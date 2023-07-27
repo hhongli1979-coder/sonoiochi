@@ -15,14 +15,13 @@
  */
 
 #include "plugin/device/gpu/kernel/nn/batch_norm_grad_gpu_kernel.h"
-#include <algorithm>
 #include <map>
-#include <memory>
+#include <algorithm>
 #include <utility>
-#include "ops/grad/batch_norm_grad.h"
-#include "ops/nn_op_name.h"
-#include "ops/op_name.h"
+#include <memory>
+#include "mindspore/core/ops/grad/batch_norm_grad.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/eltwise_ops_impl.cuh"
+#include "ops/op_name.h"
 
 namespace mindspore {
 namespace kernel {
@@ -48,19 +47,17 @@ bool BatchNormGradGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
 
   if (kernel_name_ == kBatchNormGradOpName) {
     bn_ops_ = CUDNN_BATCHNORM_OPS_BN;
-  } else if (kernel_name_ == kBatchNormGradWithActivationOpName &&
-             activation_type_ == mindspore::ActivationType::RELU) {
+  } else if (kernel_name_ == kBatchNormGradWithActivation && activation_type_ == mindspore::ActivationType::RELU) {
     bn_ops_ = CUDNN_BATCHNORM_OPS_BN_ACTIVATION;
-  } else if (kernel_name_ == kBatchNormGradWithActivationOpName &&
-             activation_type_ == mindspore::ActivationType::SWISH) {
+  } else if (kernel_name_ == kBatchNormGradWithActivation && activation_type_ == mindspore::ActivationType::SWISH) {
     // batch_norm grad + silu grad fusion
     bn_ops_ = CUDNN_BATCHNORM_OPS_BN;
-  } else if (kernel_name_ == kBatchNormGradWithAddAndActivationOpName) {
+  } else if (kernel_name_ == kBatchNormGradWithAddAndActivation) {
     bn_ops_ = CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION;
   } else {
     MS_LOG(EXCEPTION) << "Only support these kernel names: " << kBatchNormGradOpName << ", "
-                      << kBatchNormGradWithActivationOpName << ", " << kBatchNormGradWithAddAndActivationOpName
-                      << ", but got " << kernel_name_;
+                      << kBatchNormGradWithActivation << ", " << kBatchNormGradWithAddAndActivation << ", but got "
+                      << kernel_name_;
   }
 
   InitResource();
@@ -234,9 +231,8 @@ bool BatchNormGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
                                         reserve_size_),
       "Kernel launch failed");
   } else {
-    auto status = CalBatchNormGrad(x, dy, scale, save_mean, save_variance, dx, dscale, dbias, epsilon_, batch_,
-                                   channel_, height_, width_, reinterpret_cast<cudaStream_t>(stream_ptr));
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    CalBatchNormGrad(x, dy, scale, save_mean, save_variance, dx, dscale, dbias, epsilon_, batch_, channel_, height_,
+                     width_, reinterpret_cast<cudaStream_t>(stream_ptr));
   }
   return true;
 }
@@ -316,7 +312,7 @@ std::map<std::string, std::vector<std::pair<KernelAttr, BatchNormGradGpuKernelMo
                                                       .AddOutputAttr(kNumberTypeFloat32)   // dscale
                                                       .AddOutputAttr(kNumberTypeFloat32),  // dbias
                                                     &BatchNormGradGpuKernelMod::LaunchKernel<half>}}},
-                                                 {kBatchNormGradWithActivationOpName,
+                                                 {kBatchNormGradWithActivation,
                                                   {{KernelAttr()
                                                       .AddInputAttr(kNumberTypeFloat32)    // dy
                                                       .AddInputAttr(kNumberTypeFloat32)    // x
@@ -343,7 +339,7 @@ std::map<std::string, std::vector<std::pair<KernelAttr, BatchNormGradGpuKernelMo
                                                       .AddOutputAttr(kNumberTypeFloat32)   // dscale
                                                       .AddOutputAttr(kNumberTypeFloat32),  // dbias
                                                     &BatchNormGradGpuKernelMod::LaunchKernel<half>}}},
-                                                 {kBatchNormGradWithAddAndActivationOpName,
+                                                 {kBatchNormGradWithAddAndActivation,
                                                   {{KernelAttr()
                                                       .AddInputAttr(kNumberTypeFloat32)    // dy
                                                       .AddInputAttr(kNumberTypeFloat32)    // x
@@ -392,10 +388,10 @@ std::vector<KernelAttr> BatchNormGradGpuKernelMod::GetOpSupport() {
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, BatchNormGrad,
                                  []() { return std::make_shared<BatchNormGradGpuKernelMod>(kBatchNormGradOpName); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, BatchNormGradWithActivation, []() {
-  return std::make_shared<BatchNormGradGpuKernelMod>(kBatchNormGradWithActivationOpName);
+  return std::make_shared<BatchNormGradGpuKernelMod>(kBatchNormGradWithActivation);
 });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, BatchNormGradWithAddAndActivation, []() {
-  return std::make_shared<BatchNormGradGpuKernelMod>(kBatchNormGradWithAddAndActivationOpName);
+  return std::make_shared<BatchNormGradGpuKernelMod>(kBatchNormGradWithAddAndActivation);
 });
 }  // namespace kernel
 }  // namespace mindspore

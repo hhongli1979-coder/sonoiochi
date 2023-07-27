@@ -19,8 +19,7 @@
 #include <algorithm>
 #include <utility>
 #include <memory>
-#include "ops/nn_op_name.h"
-#include "ops/dense.h"
+#include "mindspore/core/ops/dense.h"
 
 namespace mindspore {
 namespace kernel {
@@ -144,8 +143,7 @@ bool DenseGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
 
   if (has_bias_) {
     auto input3_addr = GetDeviceAddress<T>(inputs, 2);
-    auto status = Fill(m_, n_, input3_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    Fill(m_, n_, input3_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
     beta = static_cast<S>(1.0f);
   }
 

@@ -65,16 +65,12 @@ class BatchNormFoldGradGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaDeviceSynchronize(), "cudaDeviceSyncFailed");
     T *dx = GetDeviceAddress<T>(outputs, kIndex0);
 
-    cudaError_t status = cudaErrorNotReady;
     if (!is_training_ || current_step_host[0] >= freeze_bn_) {
-      status =
-        ThrustFillWith(dx, batch_ * channel_ * height_ * width_, 0.f, reinterpret_cast<cudaStream_t>(stream_ptr));
-      CHECK_CUDA_STATUS(status, kernel_name_);
+      ThrustFillWith(dx, batch_ * channel_ * height_ * width_, 0.f, reinterpret_cast<cudaStream_t>(stream_ptr));
       return true;
     }
-    status = CalBatchNormFoldGrad(d_batch_mean, d_batch_std, x, batch_mean, batch_std, batch_, channel_, height_,
-                                  width_, dx, reinterpret_cast<cudaStream_t>(stream_ptr));
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    CalBatchNormFoldGrad(d_batch_mean, d_batch_std, x, batch_mean, batch_std, batch_, channel_, height_, width_, dx,
+                         reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 

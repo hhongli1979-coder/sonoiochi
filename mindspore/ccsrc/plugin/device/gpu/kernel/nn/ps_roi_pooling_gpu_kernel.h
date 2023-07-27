@@ -67,10 +67,9 @@ class PsROIPoolingFwdGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     T *out_data = GetDeviceAddress<T>(outputs, 0);
     int *out_mapping_channel = GetDeviceAddress<int>(outputs, 1);
 
-    auto status = PSROIPoolForwardLauncher(x, spatial_scale_, num_rois_, height_, width_, channels_, pooled_height_,
-                                           pooled_width_, rois, group_size_, out_dim_, out_data, out_mapping_channel,
-                                           reinterpret_cast<cudaStream_t>(stream_ptr));
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    PSROIPoolForwardLauncher(x, spatial_scale_, num_rois_, height_, width_, channels_, pooled_height_, pooled_width_,
+                             rois, group_size_, out_dim_, out_data, out_mapping_channel,
+                             reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
   }
 

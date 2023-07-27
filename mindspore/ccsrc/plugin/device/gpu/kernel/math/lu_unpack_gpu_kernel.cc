@@ -42,27 +42,21 @@ bool LuUnpackGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
   S *final_order = GetDeviceAddress<S>(workspace, kIndex0);
 
   // triu and tril
-  cudaError_t status = cudaErrorNotReady;
   if (lu_data_dim1_ > lu_data_dim2_) {
-    status = CalTriuAux(batch_num_ * u_stride_, lu_data_ptr, lu_data_dim2_, lu_data_dim2_, lu_data_dim1_, lu_data_dim2_,
-                        u_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
-    CHECK_CUDA_STATUS(status, kernel_name_);
-    status = CalTrilAux(batch_num_ * l_stride_, lu_data_ptr, lu_data_dim1_, lu_data_dim2_, lu_data_dim1_, lu_data_dim2_,
-                        l_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    CalTriuAux(batch_num_ * u_stride_, lu_data_ptr, lu_data_dim2_, lu_data_dim2_, lu_data_dim1_, lu_data_dim2_, u_ptr,
+               device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+    CalTrilAux(batch_num_ * l_stride_, lu_data_ptr, lu_data_dim1_, lu_data_dim2_, lu_data_dim1_, lu_data_dim2_, l_ptr,
+               device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
   } else {
-    status = CalTriuAux(batch_num_ * u_stride_, lu_data_ptr, lu_data_dim1_, lu_data_dim2_, lu_data_dim1_, lu_data_dim2_,
-                        u_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
-    CHECK_CUDA_STATUS(status, kernel_name_);
-    status = CalTrilAux(batch_num_ * l_stride_, lu_data_ptr, lu_data_dim1_, lu_data_dim1_, lu_data_dim1_, lu_data_dim2_,
-                        l_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    CalTriuAux(batch_num_ * u_stride_, lu_data_ptr, lu_data_dim1_, lu_data_dim2_, lu_data_dim1_, lu_data_dim2_, u_ptr,
+               device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+    CalTrilAux(batch_num_ * l_stride_, lu_data_ptr, lu_data_dim1_, lu_data_dim1_, lu_data_dim1_, lu_data_dim2_, l_ptr,
+               device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
   }
 
   // swap and index_select
-  status = TransposeEyeMatrix(lu_pivots_ptr, pivots_ptr, final_order, batch_num_, lu_data_dim1_, lu_pivots_dim_,
-                              device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_STATUS(status, kernel_name_);
+  TransposeEyeMatrix(lu_pivots_ptr, pivots_ptr, final_order, batch_num_, lu_data_dim1_, lu_pivots_dim_, device_id_,
+                     reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;
 }
 

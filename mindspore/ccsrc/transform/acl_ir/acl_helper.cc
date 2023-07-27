@@ -22,9 +22,8 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "include/transform/graph_ir/types.h"
-#include "ops/nn_ops.h"
-#include "ops/structure_ops.h"
-#include "ops/ascend_op_name.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/structure_ops.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "transform/acl_ir/acl_adapter_info.h"
 #include "transform/acl_ir/ge_adapter_info.h"
@@ -58,17 +57,7 @@ TypeId ConvertGeType(GeDataType type) {
   }
   return kTypeUnknown;
 }
-
-bool GLogIsDebug() {
-  const std::string &glog = common::GetEnv("GLOG_v");
-  return !glog.empty() && glog[0] == '0';
-}
 }  // namespace
-
-bool AclHelper::IsPrintDebugString() {
-  static bool is_debug = GLogIsDebug();
-  return is_debug;
-}
 
 bool AclHelper::CheckDefaultSupportFormat(const string &format) {
   static std::set<std::string> default_support = {kOpFormat_DEFAULT, kOpFormat_ND,    kOpFormat_NCHW,
@@ -198,7 +187,7 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
-  static const std::set<std::string> excuded_nodes = {kCTCLossOpName, kGetNextOpName, kPadV3OpName, kPadV3GradOpName};
+  static const std::set<std::string> excuded_nodes = {prim::kCTCLoss, prim::kGetNext, prim::kPadV3, prim::kPadV3Grad};
   std::string name = GetCNodeFuncName(cnode);
   if (excuded_nodes.count(name) != 0) {
     return KernelType::UNKNOWN_KERNEL_TYPE;
@@ -233,11 +222,7 @@ void GetInputBuildInfo(const AnfNodePtr &node, const size_t input_num, const Acl
       continue;
     }
     auto special_info = input_info.at(ge_idx);
-    auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
-    auto input_cnode = kernel_with_index.first->cast<CNodePtr>();
-    auto input_format = (input_cnode != nullptr && common::AnfAlgo::HasNodeAttr(kAttrAclSpecialFormat, input_cnode))
-                          ? kOpFormat_DEFAULT
-                          : AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+    auto input_format = AnfAlgo::GetPrevNodeOutputFormat(node, i);
     if (!special_info.dev_format.empty()) {
       auto iter = std::find(special_info.dev_format.begin(), special_info.dev_format.end(), input_format);
       if (iter != special_info.dev_format.end()) {
@@ -315,11 +300,7 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
 
   if (!AclAdapterManager::GetInstance().CheckAclAdapter(op_type)) {
     for (size_t i = 0; i < input_num; ++i) {
-      auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
-      auto input_cnode = kernel_with_index.first->cast<CNodePtr>();
-      auto input_format = (input_cnode != nullptr && common::AnfAlgo::HasNodeAttr(kAttrAclSpecialFormat, input_cnode))
-                            ? kOpFormat_DEFAULT
-                            : AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+      auto input_format = AnfAlgo::GetPrevNodeOutputFormat(node, i);
       if (!CheckDefaultSupportFormat(input_format)) {
         MS_LOG(EXCEPTION) << "Acl kernel input not support this format: " << input_format
                           << ", kernel: " << node->fullname_with_scope() << ", input idx: " << i;
@@ -388,7 +369,7 @@ bool AclHelper::NeedCheckAttrToInput(const CNodePtr &node,
 
 std::string AclHelper::GetFormatFromAttr(const PrimitivePtr &primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto &attrs = primitive->attrs();
+  auto attrs = primitive->attrs();
   std::string format;
   if (attrs.count("format") != 0) {
     auto attr_value = attrs.at("format");
