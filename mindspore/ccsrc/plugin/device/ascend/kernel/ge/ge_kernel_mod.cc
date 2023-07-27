@@ -114,7 +114,7 @@ bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vecto
                       << " is not equal to inputs shape size: " << inputs_shape_.size();
   }
   if (outputs.size() != outputs_shape_.size()) {
-    MS_LOG(EXCEPTION) << "outputs. addr size: " << outputs.size()
+    MS_LOG(EXCEPTION) << "outputs addr size: " << outputs.size()
                       << " is not equal to outputs shape size: " << outputs_shape_.size();
   }
   // stream sync
@@ -157,7 +157,7 @@ bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vecto
     }
     uint8_t *host_addr = nullptr;
     aclrtMallocHost((void **)&host_addr, inputs[i]->size);
-    MS_LOG(WARNING) << inputs[i]->addr << " " << inputs[i]->size << " " << host_addr;
+    MS_LOG(WARNING) << inputs[i]->addr << " " << inputs[i]->size;
     if (aclrtMemcpy(host_addr, inputs[i]->size, inputs[i]->addr, inputs[i]->size, ACL_MEMCPY_DEVICE_TO_HOST) !=
         ACL_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "input[" << i << "] rtMemcpy failed, ge graph name: " << graph_name_;
@@ -189,6 +189,18 @@ bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vecto
     }
   }
   // 3. Copy GE output tensors
+  if (ge_outputs.size() != outputs.size()) {
+    MS_LOG(EXCEPTION) << "outputs addr size: " << outputs.size()
+                      << " is not equal to ge outputs: " << ge_outputs.size();
+  }
+  for (size_t i = 0; i < outputs.size(); i++) {
+    MS_EXCEPTION_IF_NULL(outputs[i]);
+    MS_EXCEPTION_IF_NULL(ge_outputs[i]);
+    if (aclrtMemcpy(outputs[i]->addr, outputs[i]->size, static_cast<const void *>(ge_outputs[i]->GetData()),
+                    outputs[i]->size, ACL_MEMCPY_DEVICE_TO_DEVICE) != ACL_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "output[" << i << "] rtMemcpy failed, ge graph name: " << graph_name_;
+    }
+  }
   return true;
 }
 
