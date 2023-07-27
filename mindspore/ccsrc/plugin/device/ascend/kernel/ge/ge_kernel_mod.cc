@@ -117,6 +117,10 @@ bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vecto
     MS_LOG(EXCEPTION) << "outputs. addr size: " << outputs.size()
                       << " is not equal to outputs shape size: " << outputs_shape_.size();
   }
+  // stream sync
+  if (rtStreamSynchronize(stream_ptr) != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call runtime rtStreamSynchronize failed, ge graph name: " << graph_name_;
+  }
   // 1. Construct GE input tensors
   /*std::vector<std::shared_ptr<GeTensor>> ge_inputs;
   for (size_t i = 0; i < inputs.size(); i++) {
@@ -131,7 +135,7 @@ bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vecto
     ge_tensor->SetData(static_cast<uint8_t *>(inputs[i]->addr), inputs[i]->size, [](void *) {});
     ge_inputs.emplace_back(ge_tensor);
   }*/
-  std::vector<tensor::TensorPtr> input_tensors;
+  /*std::vector<tensor::TensorPtr> input_tensors;
   for (size_t i = 0; i < inputs.size(); ++i) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
     auto output_addr = std::make_shared<device::ascend::AscendDeviceAddress>(inputs[i]->addr, inputs[i]->size);
@@ -143,7 +147,22 @@ bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vecto
     tensor->data_sync();
     (void)input_tensors.emplace_back(std::move(tensor));
   }
-  auto ge_inputs = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);
+  auto ge_inputs = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);*/
+  std::vector<std::shared_ptr<GeTensor>> ge_inputs;
+  for (size_t i = 0; i < inputs.size(); i++) {
+    auto desc = transform::TransformUtil::GetGeTensorDesc(inputs_shape_[i], inputs_type_[i], kOpFormat_NCHW);
+    if (desc == nullptr) {
+      MS_LOG(EXCEPTION) << "Failed to get Tensor Desc";
+    }
+    void *host_addr;
+    if (rtMemcpy(host_addr, inputs[i]->size, inputs[i]->addr, inputs[i]->size, RT_MEMCPY_DEVICE_TO_HOST) !=
+        RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "input[" << i << "] rtMemcpy failed, ge graph name: " << graph_name_;
+    }
+    auto ge_tensor = std::make_shared<GeTensor>(*desc, host_addr, inputs[i]->size);
+    MS_EXCEPTION_IF_NULL(ge_tensor);
+    ge_inputs.emplace_back(ge_tensor);
+  }
   // 2. Run GE graph
   transform::RunOptions run_options;
   run_options.name = graph_name_;
