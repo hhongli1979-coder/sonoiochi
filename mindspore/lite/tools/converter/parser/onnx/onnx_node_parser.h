@@ -71,6 +71,9 @@ class OnnxNodeParser {
   static STATUS LoadOnnxExternalTensorData(const onnx::TensorProto &onnx_const_tensor,
                                            const tensor::TensorPtr &tensor_info, const std::string &model_file);
 
+  static const onnx::TensorProto *GetConstantTensorData(const onnx::GraphProto &onnx_graph,
+                                                        const std::string &input_name);
+
  protected:
   static mindspore::PadMode GetOnnxPadMode(const onnx::AttributeProto &onnx_node_attr);
 
