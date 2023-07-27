@@ -1,0 +1,174 @@
+diff --git a/mindspore/ccsrc/transform/graph_ir/op_adapter_map.h b/mindspore/ccsrc/transform/graph_ir/op_adapter_map.h
+index eff0772e560..7c47ea7b322 100644
+--- a/mindspore/ccsrc/transform/graph_ir/op_adapter_map.h
++++ b/mindspore/ccsrc/transform/graph_ir/op_adapter_map.h
+@@ -113,6 +113,7 @@ constexpr const char kNameTensorScatterUpdate[] = "TensorScatterUpdate";
+ constexpr const char kNameTensorScatterElements[] = "TensorScatterElements";
+ constexpr const char kNameTensorScatterAdd[] = "TensorScatterAdd";
+ constexpr const char kNameTriu[] = "Triu";
++constexpr const char kNameTril[] = "Tril";
+ constexpr const char kNameScatterElements[] = "ScatterElements";
+ constexpr const char kNameNonZero[] = "NonZero";
+ constexpr const char kNameNonZeroWithValue[] = "NonZeroWithValue";
+@@ -377,6 +378,7 @@ constexpr const char kNameStridedSliceV2[] = "StridedSliceV2";
+ constexpr const char kNameBNInference[] = "BNInference";
+ constexpr const char kNameDeconvolution[] = "Deconvolution";
+ constexpr const char kNameUpsample[] = "Upsample";
++constexpr const char kNameConv2DTranspose[] = "Conv2DTranspose";
+ constexpr const char kNameConv2DTransposeD[] = "Conv2DTransposeD";
+ constexpr const char kNameArgMaxV2[] = "ArgMaxV2";
+ constexpr const char kNameResizeNearestNeighborV2[] = "ResizeNearestNeighborV2";
+diff --git a/mindspore/ccsrc/transform/graph_ir/op_declare/matrix_calculation_ops_declare.cc b/mindspore/ccsrc/transform/graph_ir/op_declare/matrix_calculation_ops_declare.cc
+index f0f46c90426..572075ae909 100644
+--- a/mindspore/ccsrc/transform/graph_ir/op_declare/matrix_calculation_ops_declare.cc
++++ b/mindspore/ccsrc/transform/graph_ir/op_declare/matrix_calculation_ops_declare.cc
+@@ -225,4 +225,10 @@ INPUT_MAP(MatrixDiagV3) = {{1, INPUT_DESC(x)},
+ ATTR_MAP(MatrixDiagV3) = {{"align", ATTR_DESC(align, AnyTraits<std::string>())}};
+ OUTPUT_MAP(MatrixDiagV3) = {{0, OUTPUT_DESC(y)}};
+ REG_ADPT_DESC(MatrixDiagV3, kNameMatrixDiagV3, ADPT_DESC(MatrixDiagV3))
++
++// Tril
++INPUT_MAP(Tril) = {{1, INPUT_DESC(x)}};
++ATTR_MAP(Tril) = {{"diagonal", ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
++OUTPUT_MAP(Tril) = {{0, OUTPUT_DESC(y)}};
++REG_ADPT_DESC(Tril, kNameTril, ADPT_DESC(Tril))
+ }  // namespace mindspore::transform
+diff --git a/mindspore/ccsrc/transform/graph_ir/op_declare/matrix_calculation_ops_declare.h b/mindspore/ccsrc/transform/graph_ir/op_declare/matrix_calculation_ops_declare.h
+index 227778299c7..85789036a2f 100644
+--- a/mindspore/ccsrc/transform/graph_ir/op_declare/matrix_calculation_ops_declare.h
++++ b/mindspore/ccsrc/transform/graph_ir/op_declare/matrix_calculation_ops_declare.h
+@@ -117,4 +117,7 @@ DECLARE_OP_USE_OUTPUT(Triu)
+ 
+ DECLARE_OP_ADAPTER(MatrixDiagV3)
+ DECLARE_OP_USE_OUTPUT(MatrixDiagV3)
++
++DECLARE_OP_ADAPTER(Tril)
++DECLARE_OP_USE_OUTPUT(Tril)
+ #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_MATRIX_CALCULATION_OPS_DECLARE_H_
+diff --git a/mindspore/ccsrc/transform/graph_ir/op_declare/rnn_declare.cc b/mindspore/ccsrc/transform/graph_ir/op_declare/rnn_declare.cc
+index 054f11c2a80..f2919e2c445 100644
+--- a/mindspore/ccsrc/transform/graph_ir/op_declare/rnn_declare.cc
++++ b/mindspore/ccsrc/transform/graph_ir/op_declare/rnn_declare.cc
+@@ -169,4 +169,17 @@ ATTR_MAP(GRUV2HiddenGradCell) = {{"t_state", ATTR_DESC(t_state, AnyTraits<int64_
+                                  {"gate_order", ATTR_DESC(gate_order, AnyTraits<std::string>())}};
+ OUTPUT_MAP(GRUV2HiddenGradCell) = {{0, OUTPUT_DESC(dh_prev)}, {1, OUTPUT_DESC(dgate_h)}, {2, OUTPUT_DESC(dnt_x)}};
+ REG_ADPT_DESC(GRUV2HiddenGradCell, kNameGRUV2HiddenGradCell, ADPT_DESC(GRUV2HiddenGradCell))
++
++// CommonGRU
++INPUT_MAP(CommonGRU) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(w)},             {3, INPUT_DESC(r)},
++                        {4, INPUT_DESC(b)}, {5, INPUT_DESC(sequence_lens)}, {6, INPUT_DESC(initial_h)}};
++ATTR_MAP(CommonGRU) = {{"activation_alpha", ATTR_DESC(activation_alpha, AnyTraits<std::vector<float>>())},
++                        {"activation_beta", ATTR_DESC(activation_beta, AnyTraits<std::vector<float>>())},
++                        {"activations", ATTR_DESC(activations, AnyTraits<std::vector<std::string>>())},
++                        {"clip", ATTR_DESC(clip, AnyTraits<float>())},
++                        {"direction", ATTR_DESC(direction, AnyTraits<std::string>())},
++                        {"hidden_size", ATTR_DESC(hidden_size, AnyTraits<int64_t>())},
++                        {"linear_before_reset", ATTR_DESC(linear_before_reset, AnyTraits<int64_t>())}};
++OUTPUT_MAP(CommonGRU) = {{0, OUTPUT_DESC(y)},{1, OUTPUT_DESC(y_h)}};
++REG_ADPT_DESC(CommonGRU, "CommonGRU", ADPT_DESC(CommonGRU))
+ }  // namespace mindspore::transform
+diff --git a/mindspore/ccsrc/transform/graph_ir/op_declare/rnn_declare.h b/mindspore/ccsrc/transform/graph_ir/op_declare/rnn_declare.h
+index 01af41e1079..eef2a760fd2 100644
+--- a/mindspore/ccsrc/transform/graph_ir/op_declare/rnn_declare.h
++++ b/mindspore/ccsrc/transform/graph_ir/op_declare/rnn_declare.h
+@@ -53,4 +53,7 @@ DECLARE_OP_USE_OUTPUT(CommonLSTM)
+ 
+ DECLARE_OP_ADAPTER(GRUV2HiddenGradCell)
+ DECLARE_OP_USE_OUTPUT(GRUV2HiddenGradCell)
++
++DECLARE_OP_ADAPTER(CommonGRU)
++DECLARE_OP_USE_OUTPUT(CommonGRU)
+ #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_RNN_DECLARE_H_
+diff --git a/mindspore/core/ops/gru.cc b/mindspore/core/ops/gru.cc
+index 359934279c9..5ef1c17fb4b 100644
+--- a/mindspore/core/ops/gru.cc
++++ b/mindspore/core/ops/gru.cc
+@@ -33,6 +33,7 @@ bool GRU::get_bidirectional() const {
+   auto value_ptr = this->GetAttr(kBidirectional);
+   return GetValue<bool>(value_ptr);
+ }
++
+ REGISTER_PRIMITIVE_C(kNameGRU, GRU);
+ }  // namespace ops
+ }  // namespace mindspore
+diff --git a/mindspore/core/ops/gru.h b/mindspore/core/ops/gru.h
+index e807d9b2f6d..1bccf38a61f 100644
+--- a/mindspore/core/ops/gru.h
++++ b/mindspore/core/ops/gru.h
+@@ -53,6 +53,7 @@ class MIND_API GRU : public BaseOperator {
+   bool get_bidirectional() const;
+ };
+ }  // namespace ops
+-}  // namespace mindspore
++}
++// namespace mindspore
+ 
+ #endif  // MINDSPORE_CORE_OPS_GRU_H_
+diff --git a/mindspore/lite/tools/converter/adapter/acl/mapper/tbe_op_def.h b/mindspore/lite/tools/converter/adapter/acl/mapper/tbe_op_def.h
+index 4d9177d4de3..756408834ac 100644
+--- a/mindspore/lite/tools/converter/adapter/acl/mapper/tbe_op_def.h
++++ b/mindspore/lite/tools/converter/adapter/acl/mapper/tbe_op_def.h
+@@ -73,6 +73,7 @@ ADD_CONVERTER_TBE_OP(Shrink)
+ ADD_CONVERTER_TBE_OP(ReduceLogSumExp)
+ ADD_CONVERTER_TBE_OP(ReduceLogSum)
+ ADD_CONVERTER_TBE_OP(SplitV)
++ADD_CONVERTER_TBE_OP(CommonGRU)
+ }  // namespace acl
+ }  // namespace lite
+ }  // namespace mindspore
+diff --git a/mindspore/lite/tools/optimizer/common/gllo_utils.cc b/mindspore/lite/tools/optimizer/common/gllo_utils.cc
+index 416d69b47f6..937a51c7c71 100644
+--- a/mindspore/lite/tools/optimizer/common/gllo_utils.cc
++++ b/mindspore/lite/tools/optimizer/common/gllo_utils.cc
+@@ -1002,6 +1002,37 @@ ParameterPtr BuildFloatVecParameterNode(const FuncGraphPtr &func_graph, const st
+   return param_node;
+ }
+ 
++ParameterPtr BuildFloatVec2DParameterNode(const FuncGraphPtr &func_graph, const std::vector<std::vector<float>> &data,
++                                          const std::string &node_name) {
++  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
++  auto param_node = func_graph->add_parameter();
++  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
++  param_node->set_name(node_name);
++
++  MS_CHECK_TRUE_RET(!data.empty(), nullptr);
++  std::vector<int64_t> shape_vector;
++  shape_vector.push_back(data.size());
++  shape_vector.push_back(data.at(0).size());
++
++  std::vector<float> data_1d;
++  for (auto pair : data) {
++    data_1d.insert(data_1d.end(), pair.begin(), pair.end());
++  }
++
++  auto size = data_1d.size() * sizeof(float);
++  auto tensor_info = lite::CreateTensorInfo(data_1d.data(), size, shape_vector, kNumberTypeFloat32);
++  if (tensor_info == nullptr) {
++    MS_LOG(ERROR) << "Create tensor info failed";
++    return nullptr;
++  }
++  auto status = lite::InitParameterFromTensorInfo(param_node, tensor_info);
++  if (status != RET_OK) {
++    MS_LOG(ERROR) << "init parameter from tensor info failed";
++    return nullptr;
++  }
++  return param_node;
++}
++
+ CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &perm,
+                           const std::string &cnode_name) {
+   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+diff --git a/mindspore/lite/tools/optimizer/common/gllo_utils.h b/mindspore/lite/tools/optimizer/common/gllo_utils.h
+index 1bf342cafda..4059384bdb0 100644
+--- a/mindspore/lite/tools/optimizer/common/gllo_utils.h
++++ b/mindspore/lite/tools/optimizer/common/gllo_utils.h
+@@ -127,6 +127,9 @@ ParameterPtr BuildFloatVecParameterNode(const FuncGraphPtr &func_graph, const st
+ ParameterPtr BuildFloat16VecParameterNode(const FuncGraphPtr &func_graph, const std::vector<float16> &data,
+                                           const std::string &node_name);
+ 
++ParameterPtr BuildFloatVec2DParameterNode(const FuncGraphPtr &func_graph, const std::vector<std::vector<float>> &data,
++                                          const std::string &node_name);
++
+ CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &perm,
+                           const std::string &cnode_name);
+ 
