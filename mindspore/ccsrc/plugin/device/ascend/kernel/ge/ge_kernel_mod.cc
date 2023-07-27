@@ -150,11 +150,14 @@ bool GeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vecto
   auto ge_inputs = transform::ConvertInputTensors(input_tensors, kOpFormat_NCHW);*/
   std::vector<std::shared_ptr<GeTensor>> ge_inputs;
   for (size_t i = 0; i < inputs.size(); i++) {
+    MS_EXCEPTION_IF_NULL(inputs[i]);
     auto desc = transform::TransformUtil::GetGeTensorDesc(inputs_shape_[i], inputs_type_[i], kOpFormat_NCHW);
     if (desc == nullptr) {
       MS_LOG(EXCEPTION) << "Failed to get Tensor Desc";
     }
-    void *host_addr;
+    uint8_t *host_addr = nullptr;
+    rtMallocHost((void **)&host_addr, inputs[i]->size);
+    MS_LOG(WARNING) << inputs[i]->addr << " " << inputs[i]->size << " " << host_addr;
     if (rtMemcpy(host_addr, inputs[i]->size, inputs[i]->addr, inputs[i]->size, RT_MEMCPY_DEVICE_TO_HOST) !=
         RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "input[" << i << "] rtMemcpy failed, ge graph name: " << graph_name_;
