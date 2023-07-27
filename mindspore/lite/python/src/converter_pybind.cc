@@ -70,6 +70,7 @@ void ConverterPyBind(const py::module &m) {
     .def("get_device", &Converter::GetDevice)
     .def("convert",
          py::overload_cast<converter::FmkType, const std::string &, const std::string &, const std::string &>(
-           &Converter::Convert));
+           &Converter::Convert),
+         py::call_guard<py::gil_scoped_release>());
 }
 }  // namespace mindspore::lite

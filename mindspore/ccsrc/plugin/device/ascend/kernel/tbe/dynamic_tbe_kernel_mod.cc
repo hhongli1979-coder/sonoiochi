@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <stack>
 #include <utility>
+#include "ops/nn_op_name.h"
 #include "acl/acl_rt.h"
 #include "utils/ms_context.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -31,7 +32,7 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/kernel.h"
 #include "runtime/mem.h"
-#include "pipeline/jit/static_analysis/static_analysis.h"
+#include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
@@ -41,7 +42,7 @@
 #include "nlohmann/json.hpp"
 #include "runtime/device/memory_manager.h"
 #include "plugin/device/ascend/hal/common/platform_info_util.h"
-#include "tiling/op_tiling_rt2.h"
+#include "common/op_tiling/op_tiling_rt2.h"
 #include "graph/utils/node_utils.h"
 
 namespace mindspore::kernel {
@@ -156,7 +157,7 @@ int DynamicTbeKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
 
     optiling::utils::OpRunInfo atomic_op_info(-1, true, 0);
     if (::optiling::EnableAtomicRt2Tiling(ge_node->GetOpDesc())) {
-      ret = optiling::AtomicRtParseAndTiling(ge_op, platform_infos, op_run_info_v2);
+      ret = optiling::AtomicRtParseAndTiling(ge_op, platform_infos, atomic_op_info);
     } else {
       ret = optiling::OpAtomicCalculateV2(*ge_node, atomic_op_info);
     }
@@ -294,9 +295,7 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
                          [](const AddressPtr &addr) { return addr->addr; });
   }
 
-  if (!tiling_data_.empty() && tiling_data_ptr_ != nullptr) {
-    runtimeargs.push_back(tiling_data_ptr_);
-  }
+  runtimeargs.push_back(tiling_data_ptr_);
 
   AddressPtr overflow_address_ptr = GetOverflowAddress();
   if (overflow_address_ptr != nullptr) {

@@ -21,7 +21,9 @@
 #include <memory>
 #include <set>
 #include <map>
-#include "mindspore/core/ops/conv_pool_ops.h"
+#include "ops/ascend_op_name.h"
+#include "ops/structure_op_name.h"
+#include "ops/conv_pool_ops.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/kernel/akg/akg_ascend_kernel_build.h"
@@ -41,7 +43,7 @@ namespace device {
 namespace ascend {
 using mindspore::kernel::tbe::TbeUtils;
 using std::make_shared;
-constexpr size_t kMaxAttrMemListSize = 192;
+constexpr size_t kMaxAttrMemListSize = 191;
 static std::mutex compile_mtx;
 
 static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
@@ -124,7 +126,8 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
     if (!build_failed_nodes.empty()) {
       auto ms_context = MsContext::GetInstance();
       MS_EXCEPTION_IF_NULL(ms_context);
-      bool enable_reconfig_to_acl = !ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+      bool enable_reconfig_to_acl = !ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK) &&
+                                    ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode;
       if (enable_reconfig_to_acl) {
         for (const auto &node : build_failed_nodes) {
           auto new_builder =
@@ -144,7 +147,9 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
   bool akg_ret = true;
   if (!akg_nodes.empty()) {
     kernel::AkgAscendKernelBuilder akg_ascend_kernel_builder;
+    profiler::CollectHostInfo("Ascend", "Operator Compilation", "CreateAkgKernel_AkgAscendKernelBuild", 0, 0, 0);
     akg_ret = akg_ascend_kernel_builder.SingleOpParallelBuild(akg_nodes);
+    profiler::CollectHostInfo("Ascend", "Operator Compilation", "CreateAkgKernel_AkgAscendKernelBuild", 0, 0, 1);
   }
   for (const auto &anf_node : other_nodes) {
     MS_EXCEPTION_IF_NULL(anf_node);
@@ -158,6 +163,8 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
 bool KernelBuild(const std::vector<CNodePtr> &kernels) { return device::ascend::KernelBuildParallelCompile(kernels); }
 
 namespace {
+constexpr auto kInterCoreSync = "_inter_core_sync";
+constexpr auto kModeInArgsFirstField = "_mode_in_args_first_field";
 void GetAtomicWorkspaceAndOutputIndex(const kernel::NodeBaseInfo &node_base_info,
                                       const std::vector<size_t> &parameters_indexes,
                                       std::vector<size_t> *output_indexes, std::vector<size_t> *workspace_indexes,
@@ -174,7 +181,7 @@ void GetAtomicWorkspaceAndOutputIndex(const kernel::NodeBaseInfo &node_base_info
     if (idx >= params_size) {
       continue;
     }
-    tmp.emplace_back(parameters_indexes[idx]);
+    (void)tmp.emplace_back(parameters_indexes[idx]);
     if (parameters_indexes[idx] != 0) {
       *workspace_atomic_flag = true;
     }
@@ -223,12 +230,12 @@ bool IsAtomicNode(const CNodePtr &kernel_node) {
   node_base_info.offset_index = 0;
   uint32_t mode = 0;
   bool inter_core_sync = false;
-  if (common::AnfAlgo::HasNodeAttr(kernel::kModeInArgsFirstField, kernel_node)) {
-    mode = common::AnfAlgo::GetNodeAttr<uint32_t>(kernel_node, kernel::kModeInArgsFirstField);
+  if (common::AnfAlgo::HasNodeAttr(kModeInArgsFirstField, kernel_node)) {
+    mode = common::AnfAlgo::GetNodeAttr<uint32_t>(kernel_node, kModeInArgsFirstField);
   }
 
-  if (common::AnfAlgo::HasNodeAttr(kernel::kInterCoreSync, kernel_node)) {
-    inter_core_sync = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, kernel::kInterCoreSync);
+  if (common::AnfAlgo::HasNodeAttr(kInterCoreSync, kernel_node)) {
+    inter_core_sync = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, kInterCoreSync);
   }
   if (mode == 1 || inter_core_sync) {
     node_base_info.offset_index = 1;
@@ -328,11 +335,7 @@ CNodePtr NewAtomicOp(const CNodePtr &pre_node, const std::vector<AnfNodePtr> &fu
   PrimitivePtr clear_zero_prim = nullptr;
   auto is_dynamic = common::AnfAlgo::IsDynamicShape(pre_node);
   MS_LOG(DEBUG) << "Create AtomicClean node with dynamic shape or not: " << is_dynamic;
-  if (is_dynamic) {
-    clear_zero_prim = std::make_shared<Primitive>(kDynamicAtomicAddrCleanOpName);
-  } else {
-    clear_zero_prim = std::make_shared<Primitive>(kMemSetOpName);
-  }
+  clear_zero_prim = std::make_shared<Primitive>(kMemSetOpName);
   MS_EXCEPTION_IF_NULL(clear_zero_prim);
   auto new_value_node = NewValueNode(clear_zero_prim);
   MS_EXCEPTION_IF_NULL(new_value_node);
@@ -360,58 +363,58 @@ void InsertFusionAtomicOp(const CNodePtr &first_clear_node, const std::vector<An
                           const std::vector<int64_t> &clean_size_list, CleanOpsMap *clean_ops) {
   MS_EXCEPTION_IF_NULL(first_clear_node);
   MS_EXCEPTION_IF_NULL(clean_ops);
-  auto clear_zero = NewAtomicOp(first_clear_node, fusion_clear_inputs);
-  if (common::AnfAlgo::GetCNodeName(clear_zero) == kMemSetOpName) {
-    common::AnfAlgo::SetNodeAttr(kAttrSizes, MakeValue(clean_size_list), clear_zero);
+  auto mem_set = NewAtomicOp(first_clear_node, fusion_clear_inputs);
+  if (common::AnfAlgo::GetBooleanAttr(mem_set, kAttrOutputIsDynamicShape)) {
+    common::AnfAlgo::SetNodeAttr(kAttrSizes, MakeValue(std::vector<int64_t>(clean_size_list.size(), -1)), mem_set);
   } else {
-    common::AnfAlgo::SetNodeAttr(kAttrAtomicAddMemSize, MakeValue(clean_size_list), clear_zero);
+    common::AnfAlgo::SetNodeAttr(kAttrSizes, MakeValue(clean_size_list), mem_set);
   }
   if (common::AnfAlgo::HasNodeAttr(kAttrDtypes, first_clear_node)) {
-    common::AnfAlgo::CopyNodeAttr(kAttrDtypes, first_clear_node, clear_zero);
+    common::AnfAlgo::CopyNodeAttr(kAttrDtypes, first_clear_node, mem_set);
   } else {
-    common::AnfAlgo::SetNodeAttr(kAttrDtypes, MakeValue(std::vector<int64_t>{}), clear_zero);
+    common::AnfAlgo::SetNodeAttr(kAttrDtypes, MakeValue(std::vector<int64_t>{}), mem_set);
   }
   if (common::AnfAlgo::HasNodeAttr(kAttrValuesInt, first_clear_node)) {
-    common::AnfAlgo::CopyNodeAttr(kAttrValuesInt, first_clear_node, clear_zero);
+    common::AnfAlgo::CopyNodeAttr(kAttrValuesInt, kAttrValuesInt, first_clear_node, mem_set);
   } else {
-    common::AnfAlgo::SetNodeAttr(kAttrValuesInt, MakeValue(std::vector<int64_t>{}), clear_zero);
+    common::AnfAlgo::SetNodeAttr(kAttrValuesInt, MakeValue(std::vector<int64_t>{}), mem_set);
   }
   if (common::AnfAlgo::HasNodeAttr(kAttrValuesFloat, first_clear_node)) {
-    common::AnfAlgo::CopyNodeAttr(kAttrValuesFloat, first_clear_node, clear_zero);
+    common::AnfAlgo::CopyNodeAttr(kAttrValuesFloat, kAttrValuesFloat, first_clear_node, mem_set);
   } else {
-    common::AnfAlgo::SetNodeAttr(kAttrValuesFloat, MakeValue(std::vector<float>{}), clear_zero);
+    common::AnfAlgo::SetNodeAttr(kAttrValuesFloat, MakeValue(std::vector<float>{}), mem_set);
   }
-  AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(first_clear_node.get()), clear_zero.get());
-  (void)(*clean_ops)[first_clear_node].emplace_back(clear_zero);
+  AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(first_clear_node.get()), mem_set.get());
+  (void)(*clean_ops)[first_clear_node].emplace_back(mem_set);
 }
 
 void InsertAtomicOpForNormalOp(const mindspore::CNodePtr &pre_node, CleanOpsMap *clean_ops) {
   MS_EXCEPTION_IF_NULL(pre_node);
   MS_EXCEPTION_IF_NULL(clean_ops);
-  auto clear_zero = NewAtomicOp(pre_node, {pre_node});
+  auto mem_set = NewAtomicOp(pre_node, {pre_node});
   auto clean_size = GetClearSize(pre_node);
-  if (common::AnfAlgo::GetCNodeName(clear_zero) == kMemSetOpName) {
-    common::AnfAlgo::SetNodeAttr(kAttrSizes, MakeValue(clean_size), clear_zero);
+  if (common::AnfAlgo::GetBooleanAttr(mem_set, kAttrOutputIsDynamicShape)) {
+    common::AnfAlgo::SetNodeAttr(kAttrSizes, MakeValue(std::vector<int64_t>(clean_size.size(), -1)), mem_set);
   } else {
-    common::AnfAlgo::SetNodeAttr(kAttrAtomicAddMemSize, MakeValue(clean_size), clear_zero);
+    common::AnfAlgo::SetNodeAttr(kAttrSizes, MakeValue(clean_size), mem_set);
   }
   if (common::AnfAlgo::HasNodeAttr(kAttrTbeOpAtomicDtypes, pre_node)) {
-    common::AnfAlgo::CopyNodeAttr(kAttrTbeOpAtomicDtypes, kAttrDtypes, pre_node, clear_zero);
+    common::AnfAlgo::CopyNodeAttr(kAttrTbeOpAtomicDtypes, kAttrDtypes, pre_node, mem_set);
   } else {
-    common::AnfAlgo::SetNodeAttr(kAttrDtypes, MakeValue(std::vector<int64_t>{}), clear_zero);
+    common::AnfAlgo::SetNodeAttr(kAttrDtypes, MakeValue(std::vector<int64_t>{}), mem_set);
   }
   if (common::AnfAlgo::HasNodeAttr(kAttrTbeOpAtomicInt64Values, pre_node)) {
-    common::AnfAlgo::CopyNodeAttr(kAttrTbeOpAtomicInt64Values, kAttrValuesInt, pre_node, clear_zero);
+    common::AnfAlgo::CopyNodeAttr(kAttrTbeOpAtomicInt64Values, kAttrValuesInt, pre_node, mem_set);
   } else {
-    common::AnfAlgo::SetNodeAttr(kAttrValuesInt, MakeValue(std::vector<int64_t>{}), clear_zero);
+    common::AnfAlgo::SetNodeAttr(kAttrValuesInt, MakeValue(std::vector<int64_t>{}), mem_set);
   }
   if (common::AnfAlgo::HasNodeAttr(kAttrTbeOpAtomicFloatValues, pre_node)) {
-    common::AnfAlgo::CopyNodeAttr(kAttrTbeOpAtomicFloatValues, kAttrValuesFloat, pre_node, clear_zero);
+    common::AnfAlgo::CopyNodeAttr(kAttrTbeOpAtomicFloatValues, kAttrValuesFloat, pre_node, mem_set);
   } else {
-    common::AnfAlgo::SetNodeAttr(kAttrValuesFloat, MakeValue(std::vector<float>{}), clear_zero);
+    common::AnfAlgo::SetNodeAttr(kAttrValuesFloat, MakeValue(std::vector<float>{}), mem_set);
   }
-  AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(pre_node.get()), clear_zero.get());
-  (void)(*clean_ops)[pre_node].emplace_back(clear_zero);
+  AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(pre_node.get()), mem_set.get());
+  (void)(*clean_ops)[pre_node].emplace_back(mem_set);
 }
 
 void SpecialAkgOps(const std::string &op_name, const CNodePtr &node, CleanOpsMap *clean_ops) {
@@ -486,7 +489,10 @@ void InsertAtomicOps(const std::vector<CNodePtr> &kernels, CleanOpsMap *clean_op
   // fusion
   MS_EXCEPTION_IF_NULL(clean_ops);
   static const auto enable_fusion_clear = (common::GetEnv("ENV_FUSION_CLEAR") == "1");
-  if (enable_fusion_clear) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  const bool pynative_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+  if (enable_fusion_clear && !pynative_mode) {
     ProcessAtomicFusion(kernels, clean_ops);
     return;
   }

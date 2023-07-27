@@ -89,7 +89,6 @@ class SelfObjectGetattrNet(ms.nn.Cell):
         return x
 
 
-@pytest.mark.skip(reason="Stuck by ScopedLongRunning() invocation in forward.cc during JIT Fallback Python running.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -136,7 +135,6 @@ class GlobalObjectGetattrNet(ms.nn.Cell):
         return x
 
 
-@pytest.mark.skip(reason="Stuck by ScopedLongRunning() invocation in forward.cc during JIT Fallback Python running.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -216,13 +214,11 @@ class UNet(ms.nn.Cell):
         self.net = net
 
     def construct(self, x):
-        out = x * x
         out = self.net(x)
         out = out + out
         return out
 
 
-@pytest.mark.skip(reason="No support PyExecute Add.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -241,7 +237,6 @@ def test_resolve_cust_class():
     assert output == 200
 
 
-@pytest.mark.skip("PyExecute node can not be used in meta fg.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -257,7 +252,8 @@ def test_resolve_cust_ms_function_call_class():
     x = np.array([10, 10], np.float32)
     with pytest.raises(RuntimeError) as err:
         net(ms.Tensor(x))
-    assert "Nested execution during JIT execution is not supported." in str(err.value)
+    assert "Nested execution during JIT execution for 'UserDefinedMsFunctionCallNet.__call__' " \
+           "is not supported when 'UNet.construct' compile and execute." in str(err.value)
 
 
 class OuterNet(ms.nn.Cell):
@@ -447,3 +443,33 @@ def test_create_custom_class_args():
     net = Net()
     out = net(x, y)
     assert out == 12
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_getattr_cust_class_const():
+    """
+    Feature: getattr for custom class.
+    Description: Support getattr for custom class.
+    Expectation: No exception.
+    """
+    class GetattrClass():
+        def __init__(self):
+            self.attr1 = 99
+            self.attr2 = 1
+
+    class GetattrClassNet(ms.nn.Cell):
+        def __init__(self):
+            super(GetattrClassNet, self).__init__()
+            self.cls = GetattrClass()
+
+        def construct(self, x):
+            if self.cls.attr2 == 1:
+                return x * 2
+            return x + self.cls.attr2
+
+    net = GetattrClassNet()
+    x = 99
+    out = net(x)
+    assert out == 198

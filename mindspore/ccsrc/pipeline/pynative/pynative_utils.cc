@@ -16,9 +16,9 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include <algorithm>
 #include <vector>
-#include "mindspore/core/ops/sparse_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "ops/sparse_ops.h"
+#include "ops/sequence_ops.h"
+#include "ops/framework_ops.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/optimizer/op_adaptation_info_factory.h"
 #include "pybind_api/ir/primitive_py.h"
@@ -27,8 +27,8 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/debug/anf_ir_dump.h"
-#include "pipeline/jit/parse/resolve.h"
-#include "pipeline/jit/parse/data_converter.h"
+#include "pipeline/jit/ps/parse/resolve.h"
+#include "pipeline/jit/ps/parse/data_converter.h"
 #include "include/common/utils/stub_tensor.h"
 #include "frontend/expander/bprop/bprop.h"
 
@@ -96,8 +96,8 @@ ValuePtr CreateNonTensorByAbstract(const abstract::AbstractBasePtr &abs) {
   if (abs->isa<abstract::AbstractSequence>()) {
     const auto &abs_seq = abs->cast<abstract::AbstractSequencePtr>()->elements();
     ValuePtrList value_ptr_list;
-    std::transform(abs_seq.begin(), abs_seq.end(), std::back_inserter(value_ptr_list),
-                   [](const abstract::AbstractBasePtr &elem) { return CreateNonTensorByAbstract(elem); });
+    (void)std::transform(abs_seq.begin(), abs_seq.end(), std::back_inserter(value_ptr_list),
+                         [](const abstract::AbstractBasePtr &elem) { return CreateNonTensorByAbstract(elem); });
     return std::make_shared<ValueTuple>(value_ptr_list);
   }
   if (type_id == kNumberTypeBool) {
@@ -112,6 +112,25 @@ ValuePtr CreateNonTensorByAbstract(const abstract::AbstractBasePtr &abs) {
     return MakeValue(static_cast<double>(0));
   } else {
     MS_LOG(EXCEPTION) << "Get unsupported type " << type_id;
+  }
+}
+
+void PlantTupleParam(const FuncGraphPtr &bprop_graph, const abstract::AbstractSequencePtr &abs_seq,
+                     AnfNodePtrList *make_tuple, AnfNodePtrList *new_param) {
+  MS_EXCEPTION_IF_NULL(bprop_graph);
+  MS_EXCEPTION_IF_NULL(make_tuple);
+  MS_EXCEPTION_IF_NULL(new_param);
+  MS_EXCEPTION_IF_NULL(abs_seq);
+  for (size_t i = 0; i < abs_seq->size(); ++i) {
+    if (abs_seq->elements()[i]->isa<abstract::AbstractSequence>()) {
+      PlantTupleParam(bprop_graph, abs_seq->elements()[i]->cast<abstract::AbstractSequencePtr>(), make_tuple,
+                      new_param);
+    } else if (abs_seq->elements()[i]->isa<abstract::AbstractTensor>()) {
+      auto plant_param = bprop_graph->add_parameter();
+      plant_param->set_abstract(abs_seq->elements()[i]);
+      (void)make_tuple->emplace_back(plant_param);
+      (void)new_param->emplace_back(plant_param);
+    }
   }
 }
 }  // namespace
@@ -399,6 +418,7 @@ void Common::GetConstInputToAttr(const PrimitivePtr &op_prim, const std::string 
   if (op_name == prim::kPrimCustom->name()) {
     // Custom op needs to set reg dynamically
     mindspore::HashSet<size_t> attr_indexes;
+    PrimitiveReadLock read_lock(op_prim->shared_mutex());
     opt::GetCustomOpAttrIndex(op_prim, input_to_attr_index);
     return;
   }
@@ -433,10 +453,6 @@ ValueNodePtr Common::CreateValueNodeByValue(const ValuePtr &v, const abstract::A
 
 tensor::TensorPtr Common::CreateFakeTensorWithoutDeviceAddress(const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
-  //  auto t = ObjectPool::GetInstance().GetObj<tensor::Tensor>(ObjType::kTensor);
-  //  t->set_id(tensor->id());
-  //  t->MetaTensor::set_shape(tensor->shape());
-  //  t->set_auto_grad_meta_data(tensor->auto_grad_meta_data());
   auto t = std::make_shared<tensor::Tensor>(*tensor);
   if (tensor->is_parameter()) {
     t->set_param_info(tensor->param_info());
@@ -529,7 +545,8 @@ TensorGradType Common::SetTensorGradInfo(const tensor::TensorPtr &tensor, const 
   return TensorGradType::kConstant;
 }
 
-void Common::SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info, const FuncGraphPtr &func_graph) {
+void Common::SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info, const FuncGraphPtr &func_graph,
+                                         const TopCellInfoPtr &top_cell) {
   MS_EXCEPTION_IF_NULL(func_graph);
   const auto &original_params = func_graph->parameters();
   size_t params_size = original_params.size();
@@ -538,7 +555,7 @@ void Common::SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info
   for (size_t i = 0; i < params_size; ++i) {
     if (i < op_run_info->input_size) {  // non-weights node.
       op_run_info->op_grad_info->input_value_grad_type[i] =
-        SetValueGradInfo(op_run_info->op_grad_info->input_value[i], nullptr, TensorGradType::kConstant);
+        SetValueGradInfo(op_run_info->op_grad_info->input_value[i], top_cell, TensorGradType::kConstant);
       if (need_add_input_abs) {
         (void)op_run_info->op_grad_info->input_abs.emplace_back(original_params[i]->abstract());
       }
@@ -550,11 +567,38 @@ void Common::SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info
     MS_EXCEPTION_IF_NULL(tensor_value);
     (void)op_run_info->op_grad_info->input_value.emplace_back(tensor_value);
     (void)op_run_info->op_grad_info->input_value_grad_type.emplace_back(
-      PyNativeAlgo::Common::SetTensorGradInfo(tensor_value, nullptr));
+      PyNativeAlgo::Common::SetTensorGradInfo(tensor_value, top_cell));
     (void)op_run_info->op_grad_info->input_abs.emplace_back(param->abstract());
     MS_LOG(DEBUG) << "Set graph weight parameter " << param->DebugString() << ". Its default value is "
                   << tensor_value->ToString() << ". Its name is: " << param->name();
   }
+}
+
+void Common::ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position) {
+  auto bprop_params = bprop_graph->parameters();
+  auto target_param = bprop_params[position];
+  MS_EXCEPTION_IF_NULL(target_param);
+  const auto &target_abstract = target_param->abstract();
+  MS_EXCEPTION_IF_NULL(target_abstract);
+  if (!target_abstract->isa<abstract::AbstractSequence>()) {
+    MS_LOG(EXCEPTION) << "Get wrong param " << target_abstract->ToString();
+  }
+  MS_LOG(DEBUG) << "Process tuple param " << target_abstract->ToString();
+  auto it = std::find(bprop_params.begin(), bprop_params.end(), target_param);
+  it = bprop_params.erase(it);
+  const auto &abs_seq = target_abstract->cast<abstract::AbstractSequencePtr>();
+  AnfNodePtrList make_tuple{NewValueNode(prim::kPrimMakeTuple)};
+  AnfNodePtrList new_param;
+  PlantTupleParam(bprop_graph, abs_seq, &make_tuple, &new_param);
+  (void)bprop_params.insert(it, new_param.begin(), new_param.end());
+  bprop_graph->set_parameters(bprop_params);
+  auto make_tuple_param = bprop_graph->NewCNode(make_tuple);
+  make_tuple_param->set_abstract(target_abstract);
+  auto manager = bprop_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto tr = manager->Transact();
+  (void)tr.Replace(target_param, make_tuple_param);
+  tr.Commit();
 }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
@@ -604,8 +648,10 @@ void PyParser::SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object
   if (!prim->HasPyObj()) {
     MS_LOG(EXCEPTION) << "Pyobj is empty";
   }
+  prim->EnableSharedMutex();
   op_run_info->op_grad_info->op_prim = prim;
   op_run_info->signatures = prim->signatures();
+  op_run_info->base_op_run_info.py_prim_id_ = adapter->id();
 }
 
 void PyParser::ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, const py::list &op_inputs, bool stub) {
@@ -627,8 +673,8 @@ void PyParser::PrepareOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) {
   // kIndex1 is for add output
   op_run_info->input_unused_in_bprop.resize(op_run_info->input_size + kIndex1, false);
   op_run_info->op_grad_info->input_value_grad_type.resize(op_run_info->input_size, TensorGradType::kConstant);
-  if (!op_run_info->is_ms_function_input) {
-    const auto &unused_inputs = BpropExpander().GetUnusedInputs(op_run_info->op_grad_info->op_prim->name());
+  if (!op_run_info->is_jit_input) {
+    const auto &unused_inputs = BpropExpander::GetUnusedInputs(op_run_info->op_grad_info->op_prim->name());
     for (size_t i = 0; i < op_run_info->input_size; ++i) {
       op_run_info->input_unused_in_bprop[i] = (unused_inputs.find(i) != unused_inputs.end());
     }
@@ -640,25 +686,7 @@ void PyParser::PrepareOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) {
 
 py::object DataConvert::ValueToPyObj(const ValuePtr &v) { return ValueToPyData(v); }
 
-void SetAdapterTensorAttr(const py::object &obj) {
-  if (py::hasattr(obj, PYTHON_ADAPTER_TENSOR)) {
-    // In PyNative mode, AdapterTensor is treated as ms.Tensor.
-    py::setattr(obj, PYTHON_ADAPTER_TENSOR, py::bool_(false));
-  } else if (py::isinstance<py::tuple>(obj)) {
-    auto obj_tuple = obj.cast<py::tuple>();
-    for (size_t i = 0; i < obj_tuple.size(); ++i) {
-      SetAdapterTensorAttr(obj_tuple[i]);
-    }
-  } else if (py::isinstance<py::list>(obj)) {
-    auto obj_list = obj.cast<py::list>();
-    for (size_t i = 0; i < obj_list.size(); ++i) {
-      SetAdapterTensorAttr(obj_list[i]);
-    }
-  }
-}
-
 ValuePtr DataConvert::PyObjToValue(const py::object &obj, bool stub) {
-  SetAdapterTensorAttr(obj);
   ValuePtr converted_ret;
   if (stub) {
     converted_ret = parse::data_converter::PyDataToStubNode(obj);
@@ -734,9 +762,7 @@ void DataConvert::FlattenArgs(const std::vector<ValuePtr> &v_vec, std::vector<Va
     const auto &v = v_vec[i];
     MS_EXCEPTION_IF_NULL(v);
     MS_LOG(DEBUG) << "Get v is " << v->ToString();
-    if (PyNativeAlgo::Common::IsTensor(v)) {
-      (void)flatten_v->emplace_back(v);
-    }
+    (void)flatten_v->emplace_back(v);
   }
   if (has_sens) {
     if (PyNativeAlgo::Common::IsTensor(v_vec[input_size])) {
@@ -799,14 +825,14 @@ void DataConvert::PlantTensorTupleToVector(const FrontendOpRunInfoPtr &op_run_in
       if (PyNativeAlgo::Common::IsParam(grad_type)) {
         op_run_info->op_grad_info->input_value_grad_type[index] = TensorGradType::kParameter;
       }
-      if (op_run_info->input_unused_in_bprop[index]) {
+      if (!top_cell->is_high_order_top_cell() && op_run_info->input_unused_in_bprop[index]) {
         (void)fake_tensor_list.emplace_back(Common::CreateFakeTensorWithoutDeviceAddress(tensor));
       }
     }
     (void)op_run_info->base_op_run_info.input_tensor.emplace_back(tensor);
     (void)op_run_info->base_op_run_info.input_mask.emplace_back(tensor_mask);
   }
-  if (op_run_info->requires_grad && op_run_info->input_unused_in_bprop[index]) {
+  if (op_run_info->requires_grad && !top_cell->is_high_order_top_cell() && op_run_info->input_unused_in_bprop[index]) {
     op_run_info->op_grad_info->input_value[index] = std::make_shared<ValueTuple>(fake_tensor_list);
   }
   if (!op_run_info->base_op_run_info.dyn_input_sizes.empty()) {
@@ -929,7 +955,7 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
     }
     if (op_run_info->requires_grad) {
       op_run_info->op_grad_info->input_value_grad_type[index] = Common::SetTensorGradInfo(tensor_ptr, top_cell);
-      if (op_run_info->input_unused_in_bprop[index]) {
+      if (!top_cell->is_high_order_top_cell() && op_run_info->input_unused_in_bprop[index]) {
         op_run_info->op_grad_info->input_value[index] = Common::CreateFakeTensorWithoutDeviceAddress(tensor_ptr);
       }
     }
@@ -977,6 +1003,7 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
 }
 
 void ReplaceReduceAxis(const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
   if (!common::AnfAlgo::IsReduceOp(op_run_info->base_op_run_info.op_name)) {
     return;
   }
@@ -985,6 +1012,13 @@ void ReplaceReduceAxis(const FrontendOpRunInfoPtr &op_run_info) {
   if (input_tensors.size() < kReduceOpInputNum) {
     MS_LOG(EXCEPTION) << "Invalid input tensor size " << input_tensors.size() << " of Op "
                       << op_run_info->base_op_run_info.op_name;
+  }
+
+  MS_EXCEPTION_IF_NULL(op_run_info->op_grad_info);
+  const auto &op_prim = op_run_info->op_grad_info->op_prim;
+  MS_EXCEPTION_IF_NULL(op_prim);
+  if (op_prim->HasAttr(kAttrSkipMode) && GetValue<bool>(op_prim->GetAttr(kAttrSkipMode))) {
+    return;
   }
 
   const auto &axis_shape = input_tensors[1]->shape();
@@ -1016,8 +1050,7 @@ void ReplaceValueNodeWithParameter(const FrontendOpRunInfoPtr &op_run_info) {
   }
 }
 
-void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const std::string &device_target,
-                                 const TopCellInfoPtr &top_cell) {
+void DataConvert::GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const TopCellInfoPtr &top_cell) {
   MS_EXCEPTION_IF_NULL(op_run_info);
 
   (void)op_run_info->base_op_run_info.input_tensor.reserve(op_run_info->input_size);

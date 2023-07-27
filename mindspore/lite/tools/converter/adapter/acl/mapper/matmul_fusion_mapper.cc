@@ -22,7 +22,6 @@
 #include "tools/converter/adapter/acl/mapper/tbe_op_def.h"
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "tools/converter/quantizer/quant_param_holder.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "ops/batch_matmul.h"
 #include "ops/op_name.h"
@@ -39,11 +38,37 @@ constexpr size_t kInputX1Idx = 1;
 constexpr size_t kInputX2Idx = 2;
 constexpr size_t kInputBiasIdx = 3;
 }  // namespace
+void MatMulFusionMapper::SetMatMulTransposeAttr(const PrimitivePtr &src_prim, const PrimitivePtr &dst_prim) {
+  auto transpose_a = src_prim->GetAttr(mindspore::ops::kTransposeA);
+  auto transpose_b = src_prim->GetAttr(mindspore::ops::kTransposeB);
+  if (transpose_a != nullptr) {
+    dst_prim->AddAttr("transpose_x1", transpose_a);
+  }
+  if (transpose_b != nullptr) {
+    dst_prim->AddAttr("transpose_x2", transpose_b);
+  }
+}
+
 STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
   auto quant_holder = GetCNodeQuantHolder(cnode);
+  auto cnode_primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
+  MS_CHECK_TRUE_MSG(cnode_primitive != nullptr, RET_NULL_PTR, "Primitive is nullptr.");
   if (quant_holder->quant_type() != quant::QUANT_NONE) {
     return QuantMapper(cnode);
+  } else if (cnode_primitive->HasAttr(quant::kQuantType)) {
+    auto quant_type_attr = cnode_primitive->GetAttr(quant::kQuantType);
+    auto quant_type = static_cast<quant::QuantType>(GetValue<int32_t>(quant_type_attr));
+    if (quant_type != quant::QUANT_NONE) {
+      return QuantMapper(cnode);
+    }
   } else if (opt::CheckPrimitiveType(cnode, prim::kPrimBatchMatMul)) {
+    ValueNodePtr value_node = nullptr;
+    PrimitivePtr src_prim = nullptr;
+    if (GetValueNodeAndPrimFromCnode(cnode, &value_node, &src_prim) != lite::RET_OK) {
+      MS_LOG(ERROR) << "Get primitive from cnode failed.";
+      return lite::RET_ERROR;
+    }
+    SetMatMulTransposeAttr(src_prim, src_prim);
     return RET_OK;
   }
   if (cnode->size() < kInputSizeWithoutBias) {
@@ -104,14 +129,7 @@ STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
       return RET_ERROR;
     }
   }
-  auto transpose_a = src_prim->GetAttr(mindspore::ops::kTransposeA);
-  auto transpose_b = src_prim->GetAttr(mindspore::ops::kTransposeB);
-  if (transpose_a != nullptr) {
-    dst_prim->AddAttr("transpose_x1", transpose_a);
-  }
-  if (transpose_b != nullptr) {
-    dst_prim->AddAttr("transpose_x2", transpose_b);
-  }
+  SetMatMulTransposeAttr(src_prim, dst_prim);
   dst_prim->SetAttrs(src_prim->attrs());
   return RET_OK;
 }

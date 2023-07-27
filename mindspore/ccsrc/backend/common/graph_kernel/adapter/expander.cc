@@ -126,6 +126,7 @@ bool CanExpandFallback(const AnfNodePtr &node) {
     {kAllTarget, OpLevel_0, prim::kPrimVmapUnstackAssign},
     {kAllTarget, OpLevel_0, prim::kPrimSiLU},
     {kAllTarget, OpLevel_0, prim::kPrimSiLUGrad},
+    {kAllTarget, OpLevel_0, prim::kPrimDense},
     // some ops including custom op are only used expand fallbak on Ascend.
     {kAscendDevice, OpLevel_0, prim::kPrimSolveTriangular},
     {kAscendDevice, OpLevel_0, prim::kPrimLU},
@@ -194,26 +195,60 @@ AnfNodePtr ProcessCustomOpDeco::Run(const AnfNodePtr &node) {
   return new_node;
 }
 
-AnfNodePtr TryExpandCNode(const AnfNodePtr &node, const std::function<bool(const CNodePtr &kernel_node)> &func) {
+AnfNodePtr TryExpandCNode(const AnfNodePtr &node, const std::function<bool(const CNodePtr &)> &func) {
   if (!CanExpandFallback(node)) {
     return nullptr;
   }
+  auto cnode = node->cast<CNodePtr>();
   auto expander = GetExpander(node);
   auto res = expander->Run(node);
   auto expand_fg = GetCNodeFuncGraph(res);
-  if (expand_fg != nullptr) {
-    auto todos = TopoSort(expand_fg->get_return());
-    for (const auto &n : todos) {
-      auto cnode = n->cast<CNodePtr>();
-      if (cnode == nullptr || !AnfUtils::IsRealKernel(cnode)) {
-        continue;
+  if (expand_fg == nullptr) {
+    return nullptr;
+  }
+  // For Ascend, the selectkernel function may check and change the input Parameter of kernel,
+  // so we replace the inner Parameter to outer Parameter
+  bool need_replace_parameter = Callback::Instance()->GetTargetFromContext() == kAscendDevice;
+  std::map<AnfNodePtr, AnfNodePtr> param_map;
+  if (need_replace_parameter) {
+    auto &params = expand_fg->parameters();
+    for (size_t i = 0; i < params.size(); i++) {
+      if (cnode->input(i + 1)->isa<Parameter>()) {
+        param_map[params[i]] = cnode->input(i + 1);
       }
-      auto suc = func(cnode);
-      if (!suc) {
-        MS_LOG(DEBUG) << "Expanding core ops [" << cnode->fullname_with_scope() << "] failed.";
-        res = nullptr;
-        break;
+    }
+    need_replace_parameter = !param_map.empty();
+  }
+
+  auto todos = TopoSort(expand_fg->output());
+  for (const auto &inner_node : todos) {
+    if (!AnfUtils::IsRealCNodeKernel(inner_node)) {
+      continue;
+    }
+    bool suc = false;
+    auto inner_cnode = inner_node->cast<CNodePtr>();
+    if (need_replace_parameter) {
+      std::vector<std::pair<size_t, AnfNodePtr>> ori_input;
+      for (size_t i = 1; i < inner_cnode->size(); i++) {
+        auto iter = param_map.find(inner_cnode->input(i));
+        if (iter != param_map.end()) {
+          MS_LOG(DEBUG) << "Replace " << inner_cnode->input(i)->DebugString() << " by " << iter->second->DebugString();
+          (void)ori_input.emplace_back(i, inner_cnode->input(i));
+          inner_cnode->set_input(i, iter->second);
+        }
       }
+      suc = func(inner_cnode);
+      // recover the origin inputs
+      for (auto &ori : ori_input) {
+        inner_cnode->set_input(ori.first, ori.second);
+      }
+    } else {
+      suc = func(inner_cnode);
+    }
+    if (!suc) {
+      MS_LOG(DEBUG) << "Expanding core ops [" << inner_node->fullname_with_scope() << "] failed.";
+      res = nullptr;
+      break;
     }
   }
 #ifdef ENABLE_DUMP_IR
@@ -310,11 +345,11 @@ FuncGraphPtr PyExpander::ExpandToGraphByCallPyFn(const CNodePtr &node) {
   // e.g. : the axis input of reducesum, the shape input of reshape, etc. This issue left over from history.
   // Therefore, we need to convert those attributes to input here.
   auto nodes = TopoSort(func_graph->get_return());
-  for (const auto &node : nodes) {
-    if (ConvertOpUtils::ConvertAttrToInput(node)) {
+  for (const auto &n : nodes) {
+    if (ConvertOpUtils::ConvertAttrToInput(n)) {
       auto cb = Callback::Instance();
       MS_EXCEPTION_IF_NULL(cb);
-      auto cnode = dyn_cast<CNode>(node);
+      auto cnode = dyn_cast<CNode>(n);
       auto output_shape = cb->GetOutputShape(cnode, 0);
       auto output_type = cb->GetOutputType(cnode, 0);
       auto output_format = cb->GetOutputFormat(cnode, 0);

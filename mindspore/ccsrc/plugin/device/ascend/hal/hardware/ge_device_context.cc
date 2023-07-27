@@ -22,6 +22,7 @@
 #include "include/transform/graph_ir/types.h"
 #include "include/transform/graph_ir/utils.h"
 #include "include/common/utils/utils.h"
+#include "include/common/debug/common.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/scoped_long_running.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -33,6 +34,7 @@
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "runtime/config.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace device {
@@ -44,7 +46,11 @@ constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
 const std::set<std::string> kAscend910BVersions = {"Ascend910B1", "Ascend910B2", "Ascend910B3", "Ascend910B4"};
 }  // namespace
 
-bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const { return true; }
+bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  return context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
+}
 
 RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const { return RunMode::kGraphMode; }
 
@@ -55,6 +61,15 @@ void GeDeviceContext::Initialize() {
 
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
+  if (common::IsEnableRefMode()) {
+    MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
+    GetKernelExecutor(false)->Initialize();
+    // DynamicKernelExecutor and KernenlExecutor should be equal for GE
+    MS_EXCEPTION_IF_CHECK_FAIL(GetKernelExecutor(true) == GetKernelExecutor(false),
+                               "GE dynamic KernelExecutor and KernenlExecutor is not Equal.");
+    MS_EXCEPTION_IF_NULL(GetKernelExecutor(true));
+    GetKernelExecutor(true)->Initialize();
+  }
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -63,11 +78,25 @@ void GeDeviceContext::Initialize() {
   (void)rtGetIsHeterogenous(&is_heterogenous);
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, is_heterogenous == 1);
   InitGe(ms_context);
+  if (ms_context->EnableAoeOnline()) {
+    transform::InitializeAoeUtil();
+  }
+  if (ms_context->EnableAoeOffline()) {
+    transform::EnableAoeOffline();
+  }
   initialized_ = true;
 }
 
 void GeDeviceContext::Destroy() {
-  (void)FinalizeGe(MsContext::GetInstance());
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->EnableAoeOnline()) {
+    transform::DestroyAoeUtil();
+  }
+  (void)FinalizeGe(ms_context);
+  if (hccl::HcclAdapter::GetInstance().Inited()) {
+    (void)hccl::HcclAdapter::GetInstance().FinalizeHccl();
+  }
   if (deprecated_interface_ != nullptr) {
     (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
   }
@@ -90,7 +119,7 @@ void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
   GetGeOptions(inst_context, &ge_options);
   {
     // Release GIL before calling into (potentially long-running) C++ code
-    mindspore::ScopedLongRunning long_running;
+    GilReleaseWithCheck gil_release;
     if (::ge::GEInitialize(ge_options) != ::ge::GRAPH_SUCCESS) {
       MS_LOG(EXCEPTION) << "Initialize GE failed!";
     }
@@ -173,17 +202,18 @@ void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_conte
   (*ge_options)["ge.exec.memoryOptimizationPolicy"] = "MemoryPriority";
   MS_LOG(INFO) << "Set GE topo mode to memory-priority.";
 
+  auto ge_use_static_memory = common::GetEnv("GE_USE_STATIC_MEMORY");
+  if (ge_use_static_memory.empty()) {
+    (*ge_options)["ge.exec.staticMemoryPolicy"] = "2";
+    MS_LOG(INFO) << "Set staticMemoryPolicy to default mode.";
+  }
+
   if (ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE) != "") {
     (*ge_options)["ge.jit_compile"] = ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE);
     MS_LOG(INFO) << "Set jit_compile " << ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_JIT_COMPILE) << ".";
   } else {
-    MS_LOG(INFO) << "The default value of jit_compile is set by CANN.";
-  }
-
-  if (auto atomic_clean_policy = ms_context_ptr->get_param<std::string>(MS_CTX_ATOMIC_CLEAN_POLICY);
-      !atomic_clean_policy.empty()) {
-    (*ge_options)["ge.exec.atomicCleanPolicy"] = atomic_clean_policy;
-    MS_LOG(INFO) << "Set GE atomic clean policy to " << atomic_clean_policy << ".";
+    (*ge_options)["ge.jit_compile"] = "2";
+    MS_LOG(INFO) << "The default value of jit_compile is set to 2.";
   }
 
   SetAscendHF32Config(ms_context_ptr, ge_options);
@@ -200,6 +230,11 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   MS_EXCEPTION_IF_NULL(ge_options);
 
   (*ge_options)["device_id"] = "0";
+
+  (*ge_options)["ge.exec.formatMode"] = "0";
+  if (common::GetEnv("MS_ENABLE_FORMAT_MODE") == "1") {
+    (*ge_options)["ge.exec.formatMode"] = "1";
+  }
   // set up dump options
   auto dump_env = common::GetEnv(kMindsporeDumpConfig);
   if (!dump_env.empty()) {
@@ -266,10 +301,10 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
     MS_LOG(INFO) << "Use AICPU, make sure aicpu lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
   }
 
-  auto env_op_precision = common::GetEnv("MS_GE_OP_PRECISION");
-  if (!env_op_precision.empty()) {
-    (*ge_options)["ge.exec.op_precision_mode"] = env_op_precision;
-    MS_LOG(INFO) << "Use MS_GE_OP_PRECISION, op precision mode path:" << env_op_precision;
+  auto env_compiler_cache_dir = Common::GetAndCreateCompilerCacheDir();
+  if (!env_compiler_cache_dir.empty()) {
+    (*ge_options)["ge.graph_compiler_cache_dir"] = env_compiler_cache_dir;
+    MS_LOG(INFO) << "Use MS front compile cache path, GE graph compile cache path:" << env_compiler_cache_dir;
   }
 
   auto proto_lib_path = common::GetEnv("OPTION_PROTO_LIB_PATH");

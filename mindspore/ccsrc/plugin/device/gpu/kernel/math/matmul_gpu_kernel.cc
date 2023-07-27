@@ -20,8 +20,9 @@
 #include <utility>
 #include <memory>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
-#include "mindspore/core/ops/mat_mul.h"
-#include "mindspore/core/ops/batch_matmul.h"
+#include "ops/batch_matmul.h"
+#include "ops/math_op_name.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace kernel {
@@ -83,7 +84,7 @@ bool MatMulGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
       transpose_x2_ = CUBLAS_OP_T;
     }
   }
-  if (kernel_name_ == kFusedMatMulBiasAddName) {
+  if (kernel_name_ == kFusedMatMulBiasAddOpName) {
     is_fused_matmul_biasadd_ = true;
   }
   return true;
@@ -133,11 +134,16 @@ cublasComputeType_t MatMulGpuKernelMod::GetComputeType() {
     compute_type = CUBLAS_COMPUTE_32F;
   } else if (dtype_a_ == CUDA_R_8I && dtype_c_ == CUDA_R_32I) {
     compute_type = CUBLAS_COMPUTE_32I;
-  } else if (dtype_a_ == CUDA_R_16F || dtype_a_ == CUDA_R_32F || (dtype_a_ == CUDA_R_8I && dtype_c_ == CUDA_R_32F)) {
+  } else if (dtype_a_ == CUDA_R_16F || (dtype_a_ == CUDA_R_8I && dtype_c_ == CUDA_R_32F)) {
     compute_type = CUBLAS_COMPUTE_32F;
-  } else if ((dtype_a_ == CUDA_R_32F && dtype_b_ == CUDA_R_32F) || (dtype_a_ == CUDA_C_32F && dtype_b_ == CUDA_C_32F)) {
+  } else if (dtype_a_ == CUDA_R_32F || dtype_a_ == CUDA_C_32F) {
     compute_type = CUBLAS_COMPUTE_32F;
-  } else if ((dtype_a_ == CUDA_R_64F && dtype_b_ == CUDA_R_64F) || (dtype_a_ == CUDA_C_64F && dtype_b_ == CUDA_C_64F)) {
+    auto context_ptr = MsContext::GetInstance();
+    auto matmul_allow_tf32 = context_ptr->get_param<bool>(MS_CTX_MATMUL_ALLOW_TF32);
+    if (matmul_allow_tf32) {
+      compute_type = CUBLAS_COMPUTE_32F_FAST_TF32;
+    }
+  } else if (dtype_a_ == CUDA_R_64F || dtype_a_ == CUDA_C_64F) {
     compute_type = CUBLAS_COMPUTE_64F;
   }
   return compute_type;
@@ -162,7 +168,8 @@ bool MatMulGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
   try {
     if (is_fused_matmul_biasadd_) {
       auto input3_addr = GetDeviceAddress<T>(inputs, 2);
-      Fill(m_, n_, input3_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
+      auto status = Fill(m_, n_, input3_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
+      CHECK_CUDA_STATUS(status, kernel_name_);
       beta = static_cast<S>(1.0f);
     }
 
@@ -177,9 +184,6 @@ bool MatMulGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, con
                           << lda << ", got ldb:" << ldb;
       }
     }
-
-    auto math_mode = static_cast<cublasMath_t>(CUBLAS_DEFAULT_MATH | CUBLAS_MATH_DISALLOW_REDUCED_PRECISION_REDUCTION);
-    CHECK_CUBLAS_RET_WITH_EXCEPT_NOTRACE(cublasSetMathMode(handle_, math_mode), "cublasSetMathMode failed.");
 #else
     cudaDataType_t compute_type = (dtype_a_ == CUDA_R_64F) ? CUDA_R_64F : CUDA_R_32F;
     if (dtype_a_ == CUDA_C_32F || dtype_a_ == CUDA_C_64F) {
@@ -251,7 +255,7 @@ std::map<std::string, std::vector<std::pair<KernelAttr, MatMulGpuKernelMod::MatM
          .AddInputAttr(kNumberTypeComplex128)
          .AddOutputAttr(kNumberTypeComplex128),
        &MatMulGpuKernelMod::LaunchKernel<Complex<double>, Complex<double>>}}},
-    {kFusedMatMulBiasAddName,
+    {kFusedMatMulBiasAddOpName,
      {{KernelAttr()
          .AddInputAttr(kNumberTypeFloat64)
          .AddInputAttr(kNumberTypeFloat64)
@@ -291,6 +295,6 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, MatMul,
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, BatchMatMul,
                                  []() { return std::make_shared<MatMulGpuKernelMod>(kBatchMatMulOpName); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, FusedMatMulBiasAdd,
-                                 []() { return std::make_shared<MatMulGpuKernelMod>(kFusedMatMulBiasAddName); });
+                                 []() { return std::make_shared<MatMulGpuKernelMod>(kFusedMatMulBiasAddOpName); });
 }  // namespace kernel
 }  // namespace mindspore

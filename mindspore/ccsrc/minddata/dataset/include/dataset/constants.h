@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -269,13 +269,6 @@ enum class DATASET_API SamplingStrategy {
   kEdgeWeight = 1  ///< Sampling with edge weight as probability.
 };
 
-/// \brief Possible values for output format in get all neighbors function of gnn dataset
-enum class DATASET_API OutputFormat {
-  kNormal = 0,  ///< Normal format.
-  kCoo = 1,     ///< COO format.
-  kCsr = 2      ///< CSR format.
-};
-
 /// \brief Possible options for fade shape.
 enum class DATASET_API FadeShape {
   kLinear = 0,       ///< Fade shape is linear mode.
@@ -365,5 +358,4 @@ using row_id_type = int64_t;
 constexpr uint32_t kCfgAutoTuneInterval = 0;  // default number of steps
 }  // namespace dataset
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASET_CONSTANTS_H_

@@ -23,11 +23,11 @@
 #include "abstract/dshape.h"
 #include "frontend/optimizer/opt.h"
 #include "utils/ms_context.h"
-#include "pipeline/jit/fallback.h"
+#include "pipeline/jit/ps/fallback.h"
 #include "include/common/pybind_api/api_register.h"
 #include "ir/signature.h"
 #include "ir/dtype.h"
-#include "pipeline/jit/debug/trace.h"
+#include "pipeline/jit/ps/debug/trace.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -172,7 +172,7 @@ const std::tuple<py::function, bool, size_t> MultitypeFuncGraph::SignMatch(const
 }
 
 const std::string MultitypeFuncGraph::PrintMatchFailLog(const TypeListMap<py::function>, const TypePtrList &types,
-                                                        size_t match_max_idx) {
+                                                        size_t match_max_idx, bool has_any) {
   std::ostringstream buffer1;
   py::list types_list;
   bool external_flag = false;
@@ -188,6 +188,12 @@ const std::string MultitypeFuncGraph::PrintMatchFailLog(const TypeListMap<py::fu
     } else {
       buffer1 << types_to_int << ">";
     }
+  }
+  if (has_any && match_max_idx >= types_list.size()) {
+    MS_LOG(EXCEPTION)
+      << "In the inputs of operation '" << name_
+      << "', there are unsupported syntax in graph mode. Those codes would be fallen back to python interpreter, "
+      << "which is not supported for operation '" << name_ << "'.";
   }
 
   std::ostringstream buffer2;
@@ -234,7 +240,7 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
   std::ostringstream buffer;
   buffer << types;
   bool has_any = std::any_of(types.begin(), types.end(), [](const TypePtr &type) { return type->isa<AnyType>(); });
-  if (!py_fn.is_none() && !has_any) {
+  if (!py_fn.is_none() && (!has_any || name_ == "add_backward")) {
     FuncGraphPtr func_graph = parse::ParsePythonCode(py_fn);
     if (func_graph == nullptr) {
       MS_LOG(INTERNAL_EXCEPTION) << "Fail to parse overload function " << buffer.str() << ".";
@@ -253,11 +259,22 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
   }
 
   const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() == kLax);
-  if (allow_fallback_runtime) {
+  bool has_dic = std::any_of(types.begin(), types.end(), [](const TypePtr &type) { return type->isa<Dictionary>(); });
+  if (allow_fallback_runtime && (!need_raise_ || !has_dic)) {
     FuncGraphPtr func_graph = std::make_shared<FuncGraph>();
     AnfNodePtrList node_inputs{};
     for (auto type : types) {
       node_inputs.push_back(func_graph->add_parameter());
+    }
+    if (name_ == "ones_like_leaf") {
+      AnfNodePtr template_node = fallback::GenerateOnesOrZerosLikeNode(func_graph, node_inputs[0], "ones_like");
+      func_graph->set_output(template_node);
+      return func_graph;
+    }
+    if (name_ == "zeros_like_leaf") {
+      AnfNodePtr template_node = fallback::GenerateOnesOrZerosLikeNode(func_graph, node_inputs[0], "zeros_like");
+      func_graph->set_output(template_node);
+      return func_graph;
     }
     auto ret_node = fallback::GeneratePyExecuteNodeWithScriptSrc(func_graph, types, node_inputs, node_expr_src_);
     if (ret_node != nullptr) {
@@ -266,7 +283,7 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
     }
   }
 
-  auto match_fail_log = PrintMatchFailLog(fn_cache_py_, types, match_max_idx);
+  auto match_fail_log = PrintMatchFailLog(fn_cache_py_, types, match_max_idx, has_any);
   MS_LOG(EXCEPTION) << match_fail_log;
 }
 }  // namespace prim

@@ -19,8 +19,11 @@
 #include <algorithm>
 #include <unordered_set>
 #include <vector>
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "ops/structure_op_name.h"
+#include "ops/conv_pool_op_name.h"
+#include "ops/nn_op_name.h"
+#include "ops/array_ops.h"
+#include "ops/framework_ops.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/python_fallback_running.h"
@@ -43,6 +46,7 @@ namespace {
 const std::set<std::string> kVmOperators = {"InsertGradientOf", "StopGradient", "HookBackward", "CellBackwardHook"};
 constexpr char kBegin[] = "Begin";
 constexpr char kEnd[] = "End";
+constexpr auto kOpNameCustom = "Custom";
 enum class RunOpArgsEnum : size_t { PY_PRIM = 0, PY_NAME, PY_INPUTS, PY_ARGS_NUM };
 
 // Shallow Copy Value and change shape
@@ -70,7 +74,6 @@ ValuePtr ShallowCopyValue(const FrontendOpRunInfoPtr &op_run_info, const ValuePt
   }
 }
 
-/// TODO(caifubi): delete and throw exception in Init().
 ValuePtr CopyTensorValueWithNewId(const ValuePtr &v) {
   MS_EXCEPTION_IF_NULL(v);
   if (v->isa<tensor::Tensor>()) {
@@ -91,30 +94,6 @@ ValuePtr CopyTensorValueWithNewId(const ValuePtr &v) {
   } else {
     return v;
   }
-}
-
-MsBackendPolicy GetBackendPolicy(const std::string &device_target) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  MsBackendPolicy backend_policy = kMsBackendVmOnly;
-  if (device_target == kAscendDevice) {
-    if (ms_context->backend_policy() == "ge") {
-      MS_LOG(EXCEPTION) << "In PyNative mode, not support ge backend!";
-    }
-#ifdef WITH_BACKEND
-    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    MS_EXCEPTION_IF_NULL(device_context);
-    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-
-    if (!device_context->GetDeprecatedInterface()->IsTsdOpened(ms_context)) {
-      if (!device_context->GetDeprecatedInterface()->OpenTsd(ms_context)) {
-        MS_LOG(EXCEPTION) << "Open tsd failed";
-      }
-    }
-#endif
-  }
-  return backend_policy;
 }
 
 void UpdateOutputStubNodeAbs(const FrontendOpRunInfoPtr &op_run_info) {
@@ -140,6 +119,7 @@ void ClonePrim(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(prim_py);
   auto new_adapter = std::make_shared<PrimitivePyAdapter>(*prim_py->adapter());
   auto new_prim = std::make_shared<PrimitivePy>(*(op_run_info->op_grad_info->op_prim->cast<PrimitivePyPtr>()));
+  new_prim->EnableSharedMutex();
   op_run_info->op_grad_info->op_prim = new_prim;
   MS_EXCEPTION_IF_NULL(new_adapter);
   new_adapter->set_attached_primitive(new_prim);
@@ -184,11 +164,18 @@ void UpdateOutputStubNodeValue(const FrontendOpRunInfoPtr &op_run_info, const Va
 }
 
 BackendOpRunInfoPtr CreateBackendOpRunInfo(const FrontendOpRunInfoPtr &op_run_info) {
-  auto backend_op_run_info =
-    std::make_shared<BackendOpRunInfo>(op_run_info->base_op_run_info, op_run_info->op_grad_info->op_prim, true, false);
+  auto backend_op_run_info = std::make_shared<BackendOpRunInfo>(
+    op_run_info->base_op_run_info, std::make_shared<Primitive>(*op_run_info->op_grad_info->op_prim), true, false);
   backend_op_run_info->output_tensors = op_run_info->output_tensors;
   // Need to update promise in backend task.
   backend_op_run_info->device_sync_promises = std::move(op_run_info->device_sync_promises);
+  // Erase RandomOp cache avoid memory leak.
+  if (AnfAlgo::NeedEraseCache(backend_op_run_info->op_prim)) {
+    op_run_info->base_op_run_info.need_earse_cache = true;
+  }
+  if (op_run_info->base_op_run_info.has_dynamic_output && op_run_info->base_op_run_info.op_name != kGetNextOpName) {
+    backend_op_run_info->base_op_run_info.use_dynamic_shape_process = true;
+  }
   return backend_op_run_info;
 }
 
@@ -199,7 +186,7 @@ void TransformOutputValues(const FrontendOpRunInfoPtr &op_run_info) {
       output_tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>());
       output_tensor->auto_grad_meta_data()->set_grad_type(TensorGradType::kOpOutput);
     }
-    output_values.emplace_back(output_tensor);
+    (void)output_values.emplace_back(output_tensor);
   }
   auto result_value = std::make_shared<ValueTuple>(output_values);
   if (result_value->size() == 1 && op_run_info->base_op_run_info.abstract != nullptr &&
@@ -215,7 +202,7 @@ void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::Ten
   auto create_tensor = [&outputs, &device_sync_promises](const TypePtr &type, const ShapeVector &shape_vector) {
     auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
-    outputs->emplace_back(output_tensor);
+    (void)outputs->emplace_back(output_tensor);
     MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
 
     DeviceAddressPromisePtr promise =
@@ -261,6 +248,12 @@ void UpdateStubTensor(const FrontendOpRunInfoPtr &op_run_info) {
     }
     op_run_info->stub_output->SetValue(op_run_info->real_out);
   }
+}
+
+bool EnableBackendAsync(const FrontendOpRunInfoPtr &op_run_info) {
+  static const std::set<std::string> kInvalidInferResultOp = {kDropoutOpName, kMaxPoolWithArgmaxOpName};
+  return kInvalidInferResultOp.find(op_run_info->base_op_run_info.op_name) == kInvalidInferResultOp.end() &&
+         !op_run_info->base_op_run_info.has_dynamic_output;
 }
 }  // namespace
 
@@ -311,6 +304,7 @@ void ForwardExecutor::ReInit() {
 
 void ForwardExecutor::Init() {
   // Single op run with out cell or function packed
+  // cppcheck-suppress unreadVariable
   if (MS_UNLIKELY(infer_operation()->only_single_op_run())) {
     ReInit();
   }
@@ -331,13 +325,17 @@ void ForwardExecutor::Init() {
                                              &ForwardExecutor::ReinitAfterFork);
 }
 
-bool ForwardExecutor::EnablePipeline(const std::string &op_name) const {
+bool ForwardExecutor::enable_async() const {
 #if defined(ENABLE_TEST) || defined(__APPLE__)
   return false;
 #else
-  return !IsVmOp(op_name) && op_name != "Custom" && !ScopedFallbackRunning::on() && enable_async() &&
-         MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+  return enable_async_;
 #endif
+}
+
+bool ForwardExecutor::EnablePipeline(const std::string &op_name) const {
+  return enable_async() && !IsVmOp(op_name) && op_name != kOpNameCustom && !ScopedFallbackRunning::on() &&
+         MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
 }
 
 void ForwardExecutor::DispatchFrontendTask(const FrontendOpRunInfoPtr &op_run_info) {
@@ -351,15 +349,15 @@ void ForwardExecutor::DispatchBackendTask(const FrontendOpRunInfoPtr &op_run_inf
   static auto run_backend_with_grad = [this](const FrontendOpRunInfoPtr &op_run_info,
                                              const session::BackendOpRunInfoPtr &backend_op_run_info) {
     // Update tensor device address in backend.
-    RunOpBackendInner(op_run_info, backend_op_run_info);
+    (void)RunOpBackendInner(op_run_info, backend_op_run_info);
 
     if (!op_run_info->requires_grad) {
       MS_LOG(DEBUG) << "Grad flag is false";
       return;
     }
     // 4. Do op grad and record op info
-    // If ms function is compile, op info will not be find in second training step
-    if (!op_run_info->async_status.is_ms_function_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
+    // If jit is compile, op info will not be find in second training step
+    if (!op_run_info->async_status.is_jit_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
       grad()->ProcessOpGradInfo(op_run_info);
     }
   };
@@ -391,7 +389,7 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   }
 
   PrepareOpInputs(op_run_info);
-  if (!op_run_info->base_op_run_info.has_dynamic_output && EnablePipeline(op_run_info->base_op_run_info.op_name)) {
+  if (EnableBackendAsync(op_run_info) && EnablePipeline(op_run_info->base_op_run_info.op_name)) {
     PrepareOpOutputs(op_run_info);
     const auto &backend_op_run_info = CreateBackendOpRunInfo(op_run_info);
     DispatchBackendTask(op_run_info, backend_op_run_info);
@@ -401,7 +399,10 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
 }
 
 void ForwardExecutor::RunOpBackendSync(const FrontendOpRunInfoPtr &op_run_info) {
-  backend_queue_->Wait();
+  {
+    GilReleaseWithCheck gil_release;
+    backend_queue_->Wait();
+  }
   const auto &backend_op_run_info = CreateBackendOpRunInfo(op_run_info);
   RunOpBackend(op_run_info, backend_op_run_info);
   if (!op_run_info->requires_grad) {
@@ -410,8 +411,8 @@ void ForwardExecutor::RunOpBackendSync(const FrontendOpRunInfoPtr &op_run_info) 
     return;
   }
   // 4. Do op grad and record op info
-  // If ms function is compile, op info will not be find in second training step
-  if (!op_run_info->async_status.is_ms_function_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
+  // If jit is compile, op info will not be find in second training step
+  if (!op_run_info->async_status.is_jit_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
     grad()->ProcessOpGradInfo(op_run_info);
   }
   // output is dynamic shape. Need to update abstract and value.
@@ -432,7 +433,6 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args, bo
   } else {
     op_run_info->base_op_run_info.use_dynamic_shape_process = grad()->forward_use_dynamic_shape_process();
   }
-  op_run_info->base_op_run_info.lazy_build = lazy_build_;
   PyNativeAlgo::PyParser::SetPrim(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_PRIM)]);
   PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_INPUTS)],
                                                   stub);
@@ -492,16 +492,11 @@ VectorRef ForwardExecutor::RunOpBackendInner(const FrontendOpRunInfoPtr &op_run_
   backend_op_run_info->base_op_run_info.graph_info = pynative::OpCompiler::GetInstance().GetSingleOpGraphInfo(
     backend_op_run_info->base_op_run_info, backend_op_run_info->op_prim);
 
-#if defined(__APPLE__)
-  backend_op_run_info->base_op_run_info.lazy_build = false;
-#endif
-
   VectorRef outputs;
-  const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
+  const auto &cur_mind_rt_backend = GetMindRtBackend(backend_op_run_info->base_op_run_info.device_target);
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
-  bool use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
+  bool use_dynamic_shape_process = backend_op_run_info->base_op_run_info.use_dynamic_shape_process;
   if (use_dynamic_shape_process) {
-    AnfAlgo::SetDynamicAttrToPrim(backend_op_run_info->op_prim);
     cur_mind_rt_backend->RunOpDynamic(backend_op_run_info, &outputs);
   } else {
     cur_mind_rt_backend->RunOp(backend_op_run_info, &outputs);
@@ -542,20 +537,15 @@ compile::MindRTBackendPtr ForwardExecutor::GetMindRtBackend(const string &cur_de
 ValuePtr ForwardExecutor::RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info,
                                                  const BackendOpRunInfoPtr &backend_op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  ValuePtr result;
-  auto backend_policy = GetBackendPolicy(device_target_);
-  if (backend_policy == kMsBackendVmOnly) {
 #ifndef ENABLE_TEST
-    if (IsVmOp(op_run_info->base_op_run_info.op_name)) {
-      result = RunOpInVM(op_run_info);
-    } else {
-      result = RunOpInMs(op_run_info, backend_op_run_info);
-    }
-#else
-    result = RunOpInVM(op_run_info);
-#endif
+  if (IsVmOp(op_run_info->base_op_run_info.op_name)) {
+    return RunOpInVM(op_run_info);
+  } else {
+    return RunOpInMs(op_run_info, backend_op_run_info);
   }
-  return result;
+#else
+  return RunOpInVM(op_run_info);
+#endif
 }
 
 ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const {
@@ -627,6 +617,7 @@ bool ForwardExecutor::CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_ru
 }
 
 void ForwardExecutor::ExecuteLazyTask() const {
+  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kWaitPipeline);
   GilReleaseWithCheck gil_release;
   runtime::OpExecutor::GetInstance().WaitAll();
 }
@@ -674,6 +665,7 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &obj, bool is_cell)
   // Do some finishing work before end graph
   if (IsFirstCell()) {
     if (frontend_queue_ != nullptr) {
+      runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kWaitPipeline);
       GilReleaseWithCheck gil_release;
       frontend_queue_->Wait();
       backend_queue_->Wait();
@@ -692,15 +684,19 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &obj, bool is_cell)
 
 void ForwardExecutor::ProcessAfterEndGraph(const py::object &obj, bool is_cell) const {
   if (IsFirstCell()) {
-    auto forward_task =
-      std::make_shared<FrontendTask>([this](const FrontendOpRunInfoPtr &op_run_info) { ClearNodeAbsMap(); }, nullptr);
+#if defined(__APPLE__)
+    ClearNodeAbsMap();
+#else
+    auto forward_task = std::make_shared<FrontendTask>([this](...) { ClearNodeAbsMap(); }, nullptr);
     frontend_queue_->Push(forward_task);
+#endif
   }
   PrintPyObjInfo(obj, kEnd, is_cell);
 }
 
 std::string ForwardExecutor::GetCurrentDeviceTarget(const PrimitivePtr &op_prim) const {
   MS_EXCEPTION_IF_NULL(op_prim);
+  PrimitiveReadLock read_lock(op_prim->shared_mutex());
   const auto &attr_map = op_prim->attrs();
   auto iter = attr_map.find("primitive_target");
   if (iter != attr_map.end()) {
@@ -712,6 +708,7 @@ std::string ForwardExecutor::GetCurrentDeviceTarget(const PrimitivePtr &op_prim)
 void ForwardExecutor::Sync() {
   ExecuteLazyTask();
 
+  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kSyncStream);
   for (auto &item : mindrt_backends_) {
     MS_EXCEPTION_IF_NULL(item.second);
     item.second->SyncStream();
@@ -739,11 +736,10 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,
 void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
-  PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, op_run_info->base_op_run_info.device_target,
-                                            op_run_info->requires_grad ? grad()->top_cell() : nullptr);
+  PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, op_run_info->requires_grad ? grad()->top_cell() : nullptr);
 }
 
-void ForwardExecutor::PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) {
+void ForwardExecutor::PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) const {
   CreateOutputTensor(op_run_info->base_op_run_info.abstract, &op_run_info->output_tensors,
                      &op_run_info->device_sync_promises);
   TransformOutputValues(op_run_info);
@@ -779,8 +775,7 @@ void ForwardExecutor::ClearRes() {
     item.second->ClearOpExecutorResource();
   }
   init_ = false;
-  lazy_build_ = false;
-  is_ms_function_compiling_ = false;
+  is_jit_compiling_ = false;
   cast_operation()->ClearRes();
   ClearNodeAbsMap();
   infer_operation()->ClearPrimAbsList();

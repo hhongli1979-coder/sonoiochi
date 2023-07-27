@@ -56,6 +56,9 @@ option(MSLITE_ENABLE_CLOUD_INFERENCE "alias to MSLITE_ENABLE_CLOUD_FUSION_INFERE
 option(MSLITE_ENABLE_MODEL_OBF "enable model obfuscation" off)
 option(MSLITE_ENABLE_MODEL_PRE_INFERENCE "enable model do pre-inference when Build interface is called" off)
 option(MSLITE_EXPORT_COMPUTE_IR "export graph structure dotfile when debug mode" off)
+option(MSLITE_ENABLE_PACKAGE_WHEEL "enable package python wheel" off)
+option(MSLITE_ENABLE_OPENCV "enable opencv" on)
+option(MSLITE_ENABLE_DUMP "enable subgraph dump" off)
 
 #Option that can be configured through manually
 option(ENABLE_VERBOSE "" off)
@@ -107,6 +110,12 @@ endif()
 if(DEFINED ENV{MSLITE_ENABLE_SERVER_INFERENCE})
     set(MSLITE_ENABLE_SERVER_INFERENCE $ENV{MSLITE_ENABLE_SERVER_INFERENCE})
 endif()
+
+if(DEFINED ENV{MSLITE_ENABLE_DUMP})
+    set(MSLITE_ENABLE_DUMP $ENV{MSLITE_ENABLE_DUMP})
+    add_compile_definitions(ENABLE_DUMP)
+endif()
+
 if(MSLITE_ENABLE_SERVER_INFERENCE OR MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     set(MSLITE_ENABLE_DYNAMIC_THREAD_DISTRIBUTE on)
     set(MSLITE_ENABLE_BFC_MEMORY on)
@@ -115,8 +124,14 @@ if(MSLITE_ENABLE_SERVER_INFERENCE OR MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSL
     set(MSLITE_ENABLE_RUNTIME_GLOG on)
     set(MSLITE_ENABLE_AVX512 on)
     set(MSLITE_ENABLE_CAPTURE_SIGNALS off)
+    set(MSLITE_ENABLE_PACKAGE_WHEEL on)
     add_compile_definitions(SERVER_INFERENCE)
 endif()
+
+if(DEFINED ENV{MSLITE_ENABLE_PACKAGE_WHEEL})
+    set(MSLITE_ENABLE_PACKAGE_WHEEL $ENV{MSLITE_ENABLE_PACKAGE_WHEEL})
+endif()
+
 if(DEFINED ENV{MSLITE_ENABLE_CAPTURE_SIGNALS})
     set(MSLITE_ENABLE_CAPTURE_SIGNALS $ENV{MSLITE_ENABLE_CAPTURE_SIGNALS})
 endif()
@@ -189,6 +204,9 @@ if(DEFINED ENV{MSLITE_ENABLE_ACL})
 endif()
 if(DEFINED ENV{MSLITE_ENABLE_ACL_QUANT_PARAM})
     set(MSLITE_ENABLE_ACL_QUANT_PARAM $ENV{MSLITE_ENABLE_ACL_QUANT_PARAM})
+endif()
+if(DEFINED ENV{MSLITE_ENABLE_OPENCV})
+    set(MSLITE_ENABLE_OPENCV $ENV{MSLITE_ENABLE_OPENCV})
 endif()
 if(DEFINED ENV{MSLITE_ENABLE_MODEL_ENCRYPTION})
     if((${CMAKE_SYSTEM_NAME} MATCHES "Linux" AND PLATFORM_X86_64) OR (
@@ -532,7 +550,9 @@ message(STATUS "\tMSLITE_ENABLE_CLOUD_INFERENCE              = \t${MSLITE_ENABLE
 message(STATUS "\tMSLITE_ENABLE_CAPTURE_SIGNALS              = \t${MSLITE_ENABLE_CAPTURE_SIGNALS}")
 message(STATUS "\tMSLITE_ENABLE_MODEL_OBF                    = \t${MSLITE_ENABLE_MODEL_OBF}")
 message(STATUS "\tMSLITE_ENABLE_MODEL_PRE_INFERENCE          = \t${MSLITE_ENABLE_MODEL_PRE_INFERENCE}")
-message(STATUS "\tMSLITE_EXPORT_COMPUTE_IR                   = \t${tMSLITE_EXPORT_COMPUTE_IR}")
+message(STATUS "\tMSLITE_EXPORT_COMPUTE_IR                   = \t${MSLITE_EXPORT_COMPUTE_IR}")
+message(STATUS "\tMSLITE_ENABLE_PACKAGE_WHEEL                = \t${MSLITE_ENABLE_PACKAGE_WHEEL}")
+message(STATUS "\tMSLITE_ENABLE_OPENCV                       = \t${MSLITE_ENABLE_OPENCV}")
 
 if((MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_TESTCASES) AND (
         NOT MSLITE_ENABLE_MINDRT
@@ -676,6 +696,8 @@ include_directories(${CCSRC_DIR}/minddata/dataset)
 include(${TOP_DIR}/cmake/utils.cmake)
 include(${TOP_DIR}/cmake/dependency_utils.cmake)
 include(${TOP_DIR}/cmake/dependency_securec.cmake)
+
+find_and_use_mold()
 
 # include(${TOP_DIR}/cmake/external_libs/flatbuffers.cmake)
 set(MSLITE_DEPS_FLATBUFFERS on)
@@ -833,7 +855,10 @@ if(NOT APPLE)
 endif()
 
 if(MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
-    set(MSLITE_DEPS_OPENCV on)
+    if(MSLITE_ENABLE_OPENCV)
+        set(MSLITE_DEPS_OPENCV on)
+        add_definitions(-DMSLITE_DEPS_OPENCV)
+    endif()
     set(MSLITE_DEPS_EIGEN on)
 endif()
 
@@ -989,7 +1014,11 @@ if(NOT APPLE)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/file_list.cmake)
     include(${TOP_DIR}/cmake/package_lite.cmake)
 
-    if(PLATFORM_X86_64 OR MACHINE_LINUX_ARM64)
-        add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/python)
+    if(MSLITE_ENABLE_PACKAGE_WHEEL)
+        if(PLATFORM_X86_64 OR MACHINE_LINUX_ARM64)
+            add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/python)
+        endif()
+    else()
+        message("MSLITE_ENABLE_PACKAGE_WHEEL=${MSLITE_ENABLE_PACKAGE_WHEEL} will not package python wheel")
     endif()
 endif()

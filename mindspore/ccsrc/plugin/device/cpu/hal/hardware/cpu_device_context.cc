@@ -29,6 +29,7 @@
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "kernel/kernel_build_info.h"
+#include "kernel/framework_utils.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "utils/trace_base.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
@@ -64,7 +65,7 @@
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/anf_ir_dump.h"
 #endif
-#include "runtime/profiler/profiler.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace device {
@@ -91,7 +92,14 @@ void CPUDeviceContext::Initialize() {
   json_parser.CopyDumpJsonToDir(rank_id);
   json_parser.CopyMSCfgJsonToDir(rank_id);
 #endif
-
+#ifdef __linux__
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->IsDefaultDeviceTarget() && ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+    MS_LOG(INFO)
+      << "No device_target set, set CPU as default. You can call mindspore.set_context(device_target=\"XXX\")";
+  }
+#endif  // __linux__
   initialized_ = true;
 }
 
@@ -237,7 +245,6 @@ void CPUKernelExecutor::OptimizeMindIR(const KernelGraphPtr &graph) const {
   pm->AddPass(std::make_shared<opt::SoftmaxGradFusionCpu>("softmax_grad_fusion_cpu"));
   // Match MatMul+BiasAdd+ReLU first, if no match, then match MatMul+BiasAdd
   pm->AddPass(std::make_shared<opt::MatMulBiasAddReluFusionCPU>("matmul_biasadd_relu_fusion_cpu"));
-  pm->AddPass(std::make_shared<opt::MatMulBiasAddFusionCPU>("matmul_biasadd_fusion_cpu"));
   pm->AddPass(std::make_shared<opt::DynamicSequenceOpsAdaptation>());
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(graph);
@@ -465,7 +472,7 @@ bool CPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
 #ifndef ENABLE_SECURITY
   const auto &profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
-  if (profiler_inst->GetEnableFlag()) {
+  if (profiler_inst->GetEnableFlag() && profiler_inst->GetOpTimeFlag()) {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
     auto ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();

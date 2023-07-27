@@ -18,6 +18,7 @@
 #include "nnacl/fp16/cast_fp16.h"
 #include "nnacl/fp16/arithmetic_fp16.h"
 #include "nnacl/fp16/utils_fp16.h"
+#include "nnacl/tensor_c_utils.h"
 
 void InitArithmeticF16RunFunction(KernelBase *base) {
   ArithmeticF16Struct *arithmetic_f16 = (ArithmeticF16Struct *)base;
@@ -72,7 +73,7 @@ int ArithmeticF16DoExecute(KernelBase *base, const void *input0, const void *inp
                                              size);
 }
 
-int arithmetic_f16_resize(KernelBase *self) {
+int ArithmeticF16Resize(KernelBase *self) {
   ArithmeticF16Struct *arithmetic_f16 = (ArithmeticF16Struct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(arithmetic_f16);
   ArithmeticStruct *arithmetic = (ArithmeticStruct *)self;
@@ -85,36 +86,36 @@ int arithmetic_f16_resize(KernelBase *self) {
       NNACL_CHECK_NULL_RETURN_ERR(t->data_);
       void *f32_data = t->data_;
       t->data_type_ = kNumberTypeFloat16;
-      t->data_ = self->env_->alloc(self->env_->allocator_, GetSize(t));
+      t->data_ = self->env_->Alloc(self->env_->allocator_, GetSize(t));
       NNACL_MALLOC_CHECK_NULL_RETURN_ERR(self->in_[FIRST_INPUT]->data_);
       Float32ToFloat16((float *)(f32_data), (float16_t *)(t->data_), GetElementNum(t));
-      self->env_->free(self->env_->allocator_, f32_data);
+      self->env_->Free(self->env_->allocator_, f32_data);
     }
     if (arithmetic->b_matrix_.is_const_ && self->in_[SECOND_INPUT]->data_type_ == kNumberTypeFloat32) {
       TensorC *t = self->in_[SECOND_INPUT];
       NNACL_CHECK_NULL_RETURN_ERR(t->data_);
       void *f32_data = t->data_;
       t->data_type_ = kNumberTypeFloat16;
-      t->data_ = self->env_->alloc(self->env_->allocator_, GetSize(t));
+      t->data_ = self->env_->Alloc(self->env_->allocator_, GetSize(t));
       NNACL_MALLOC_CHECK_NULL_RETURN_ERR(self->in_[FIRST_INPUT]->data_);
       Float32ToFloat16((float *)(f32_data), (float16_t *)(t->data_), GetElementNum(t));
-      self->env_->free(self->env_->allocator_, f32_data);
+      self->env_->Free(self->env_->allocator_, f32_data);
     }
   }
-  return arithmetic_resize(self);
+  return ArithmeticResize(self);
 }
 
 void FreeArithmeticF16Buffers(ArithmeticF16Struct *arithmetic_f16) {
   for (int i = 0; i < THREE_TENSOR; i++) {
     if (arithmetic_f16->tmp_buffer_[i] != NULL) {
-      arithmetic_f16->arithmetic_.base_.env_->free(arithmetic_f16->arithmetic_.base_.env_->allocator_,
+      arithmetic_f16->arithmetic_.base_.env_->Free(arithmetic_f16->arithmetic_.base_.env_->allocator_,
                                                    arithmetic_f16->tmp_buffer_[i]);
       arithmetic_f16->tmp_buffer_[i] = NULL;
     }
   }
 }
 
-int arithmetic_f16_compute(KernelBase *self) {
+int ArithmeticF16Compute(KernelBase *self) {
   ArithmeticF16Struct *arithmetic_f16 = (ArithmeticF16Struct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(arithmetic_f16);
 
@@ -143,7 +144,7 @@ int arithmetic_f16_compute(KernelBase *self) {
   arithmetic_f16->tmp_buffer_[THIRD_INPUT] =
     out_data_type == kNumberTypeFloat16 ? NULL : arithmetic_f16->arithmetic_.c_matrix_.data_;
 
-  int ret = arithmetic_compute(self);
+  int ret = ArithmeticCompute(self);
   if (ret == NNACL_OK && out_data_type == kNumberTypeFloat32) {
     NNACL_CHECK_NULL_RETURN_ERR(arithmetic_f16->arithmetic_.c_matrix_.data_);
     NNACL_CHECK_NULL_RETURN_ERR(self->out_[OUTPUT_INDEX]->data_);
@@ -167,10 +168,10 @@ KernelBase *CreateArithmeticF16(OpParameter *param, int data_type) {
   arithmetic->c_matrix_.batch_post_sum_ = NULL;
   arithmetic->broadcast_buffer_[FIRST_INPUT] = NULL;
   arithmetic->broadcast_buffer_[SECOND_INPUT] = NULL;
-  arithmetic->base_.prepare = arithmetic_prepare;
-  arithmetic->base_.resize = arithmetic_f16_resize;
-  arithmetic->base_.release = arithmetic_release;
-  arithmetic->base_.compute = arithmetic_f16_compute;
+  arithmetic->base_.Prepare = ArithmeticPrepare;
+  arithmetic->base_.Resize = ArithmeticF16Resize;
+  arithmetic->base_.Release = ArithmeticRelease;
+  arithmetic->base_.Compute = ArithmeticF16Compute;
 
   arithmetic->execute_ = ArithmeticF16DoExecute;
   arithmetic->tile_function_ = TileOneDimensionFp16;

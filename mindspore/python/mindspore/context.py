@@ -161,7 +161,6 @@ class _Context:
         self._context_switches = _ContextSwitchInfo(False)
         self._context_handle = MSContext.get_instance()
         self._support_binary = False
-        self.enable_compile_cache = None
 
     def __getattribute__(self, attr):
         value = object.__getattribute__(self, attr)
@@ -209,8 +208,8 @@ class _Context:
     def set_jit_syntax_level(self, level):
         """"Set the JIT syntax level for graph compiling"""
         if level != STRICT and level != COMPATIBLE and level != LAX:
-            raise ValueError(f"For 'context.set_jit_syntax_level', the argument 'level' should be context.STRICT (0), "
-                             f"context.COMPATIBLE (1) or context.LAX (2), but got {level}.")
+            raise ValueError(f"For 'context.set_jit_syntax_level', the argument 'level' should be context.STRICT "
+                             f"or context.LAX, but got {level}.")
         self.set_param(ms_ctx_param.jit_syntax_level, level)
 
     def set_memory_optimize_level(self, memory_optimize_level):
@@ -265,57 +264,48 @@ class _Context:
         Args:
             ascend_config (dict):
                 - precision_mode (str): "force_fp16", "allow_fp32_to_fp16", "allow_mix_precision",
-                            "must_keep_origin_dtype", "force_fp32", "force_lowerprecision", "allow_fp32_to_bf16",
-                            "allow_fp32_to_lowprecision", "allow_mix_precision_fp16" and "allow_mix_precision_bf16".
+                            "must_keep_origin_dtype", "force_fp32", "allow_fp32_to_bf16",
+                            "allow_mix_precision_fp16" and "allow_mix_precision_bf16".
                 - jit_compile (bool): ``False`` and ``True``.
-                - atomic_clean_policy (int): ``0`` and ``1``.
+                - atomic_clean_policy (int): ``0`` and ``1``. Default: ``1`` .
                 - op_precision_mode (str): config file path.
                 - parallel_speed_up_json_path(Union[str, None]): The path to the parallel speed up json file.
                   If its value is None or '', it does not take effect. Default None.
         """
-        ascend_cfg_set = ('precision_mode', 'jit_compile', 'atomic_clean_policy', 'matmul_allow_hf32',
-                          'conv_allow_hf32', 'op_precision_mode', 'parallel_speed_up_json_path')
-        ascend_cfg_modes = {'precision_mode': ["force_fp16", "allow_fp32_to_fp16", "allow_mix_precision",
-                                               "must_keep_origin_dtype", "force_fp32", "force_lowerprecision",
-                                               "allow_fp32_to_bf16", "allow_fp32_to_lowprecision",
-                                               "allow_mix_precision_fp16", "allow_mix_precision_bf16"],
-                            'jit_compile': [True, False],
-                            'atomic_clean_policy': [0, 1],
-                            'matmul_allow_hf32': [True, False],
-                            'conv_allow_hf32': [True, False],
-                            'op_precision_mode': (str,),
-                            'parallel_speed_up_json_path': (str, None)}
+        ascend_cfg_modes = {
+            'precision_mode': ["force_fp16", "allow_fp32_to_fp16", "allow_mix_precision", "must_keep_origin_dtype",
+                               "force_fp32", "allow_fp32_to_bf16", "allow_mix_precision_fp16",
+                               "allow_mix_precision_bf16"],
+            'jit_compile': [True, False],
+            'atomic_clean_policy': [0, 1],
+            'matmul_allow_hf32': [True, False],
+            'conv_allow_hf32': [True, False],
+            'op_precision_mode': (str,),
+            'parallel_speed_up_json_path': (str, None)
+        }
+        ascend_cfg_setters = {
+            'precision_mode': self._get_ascend_config_setter('precision_mode'),
+            'jit_compile': self._get_ascend_config_setter('jit_compile', lambda v: "1" if v else "0"),
+            'atomic_clean_policy': self._get_ascend_config_setter('atomic_clean_policy', str),
+            'matmul_allow_hf32': self._get_ascend_config_setter('matmul_allow_hf32', lambda v: "1" if v else "0"),
+            'conv_allow_hf32': self._get_ascend_config_setter('conv_allow_hf32', lambda v: "1" if v else "0"),
+            'op_precision_mode': self._set_op_precision_mode,
+            'parallel_speed_up_json_path': self._set_speedup_config_path
+        }
+        ascend_cfg_set = tuple(ascend_cfg_modes.keys())
         for ascend_key, ascend_value in ascend_config.items():
             if ascend_key not in ascend_cfg_set:
                 raise ValueError(f"For 'context.set_context', the key of argument 'ascend_config' must be one of "
                                  f"{ascend_cfg_set}, but got {ascend_key}.")
-            if ascend_key in ascend_cfg_modes:
-                supported_modes = ascend_cfg_modes.get(ascend_key)
-                if isinstance(supported_modes, list) and ascend_value not in supported_modes:
-                    raise ValueError(f"For 'ascend_config', the value of argument {ascend_key} must be one of "
-                                     f"{supported_modes}, but got {ascend_value}.")
-                if isinstance(supported_modes, tuple) and not isinstance(ascend_value, supported_modes):
-                    raise ValueError(f"For 'ascend_config', the type of argument {ascend_key} must be one of "
-                                     f"{supported_modes}, but got {type(ascend_value)}.")
-            if ascend_key == 'precision_mode':
-                self.set_param(ms_ctx_param.precision_mode, ascend_value)
-            if ascend_key == 'jit_compile':
-                self.set_param(ms_ctx_param.jit_compile, "1" if ascend_value else "0")
-            if ascend_key == 'atomic_clean_policy':
-                self.set_param(ms_ctx_param.atomic_clean_policy, str(ascend_value))
-            if ascend_key == 'matmul_allow_hf32':
-                self.set_param(ms_ctx_param.matmul_allow_hf32, "1" if ascend_value else "0")
-            if ascend_key == 'conv_allow_hf32':
-                self.set_param(ms_ctx_param.conv_allow_hf32, "1" if ascend_value else "0")
-            if ascend_key == 'op_precision_mode':
-                op_precision_path = ascend_value
-                real_path = os.path.realpath(op_precision_path)
-                if not os.path.exists(real_path):
-                    raise ValueError(f"For 'ascend_config', the 'op_precision_mode' is invalid path, "
-                                     f"got '{op_precision_path}'.")
-                self.set_param(ms_ctx_param.op_precision_mode, ascend_value)
-            if ascend_key == 'parallel_speed_up_json_path':
-                self._set_speedup_config_path(ascend_value)
+            supported_modes = ascend_cfg_modes.get(ascend_key)
+            if isinstance(supported_modes, list) and ascend_value not in supported_modes:
+                raise ValueError(f"For 'ascend_config', the value of argument {ascend_key} must be one of "
+                                 f"{supported_modes}, but got {ascend_value}.")
+            if isinstance(supported_modes, tuple) and not isinstance(ascend_value, supported_modes):
+                raise ValueError(f"For 'ascend_config', the type of argument {ascend_key} must be one of "
+                                 f"{supported_modes}, but got {type(ascend_value)}.")
+            cfg_setter = ascend_cfg_setters.get(ascend_key)
+            cfg_setter(ascend_value)
 
     def set_gpu_config(self, gpu_config):
         """
@@ -327,6 +317,8 @@ class _Context:
                 - conv_fprop_algo (str): "normal", "performance" or user specifies conv forward algorithm directly.
                 - conv_dgrad_algo (str): "normal", "performance" or user specifies conv data grad algorithm directly.
                 - conv_wgrad_algo (str): "normal", "performance" or user specifies conv weight grad algorithm directly.
+                - conv_allow_tf32 (bool): ``False`` and ``True``.
+                - matmul_allow_tf32 (bool): ``False`` and ``True``.
         """
 
         gpu_cfgs = {'conv_fprop_algo': ["normal", "performance", "implicit_gemm", "precomp_gemm", "gemm", "direct",
@@ -334,7 +326,9 @@ class _Context:
                     'conv_dgrad_algo': ["normal", "performance", "algo_0", "algo_1", "fft", "fft_tiling", "winograd",
                                         "winograd_nonfused"],
                     'conv_wgrad_algo': ["normal", "performance", "algo_0", "algo_1", "fft", "algo_3", "fft_tiling",
-                                        "winograd_nonfused"]}
+                                        "winograd_nonfused"],
+                    'conv_allow_tf32': [True, False],
+                    'matmul_allow_tf32': [True, False]}
         for gpu_key in gpu_config:
             if gpu_key not in gpu_cfgs:
                 raise ValueError(f"For 'context.set_context', the key of argument 'gpu_config' must be one of "
@@ -349,6 +343,10 @@ class _Context:
                 self.set_param(ms_ctx_param.conv_dgrad_algo, gpu_config[gpu_key])
             if gpu_key == 'conv_wgrad_algo':
                 self.set_param(ms_ctx_param.conv_wgrad_algo, gpu_config[gpu_key])
+            if gpu_key == 'conv_allow_tf32':
+                self.set_param(ms_ctx_param.conv_allow_tf32, gpu_config[gpu_key])
+            if gpu_key == 'matmul_allow_tf32':
+                self.set_param(ms_ctx_param.matmul_allow_tf32, gpu_config[gpu_key])
 
     def set_backend_policy(self, policy):
         success = self._context_handle.set_backend_policy(policy)
@@ -385,12 +383,42 @@ class _Context:
             self.set_backend_policy("vm")
 
     def set_aoe_tune_mode(self, tune_mode):
+        """
+        Set aoe tune mode, support "online" and "offline".
+
+        Args:
+            tune_mode (str): "online" and "offline".
+        """
         candidate = ["online", "offline"]
         if tune_mode in candidate:
             self.set_param(ms_ctx_param.aoe_tune_mode, tune_mode)
         else:
             raise ValueError(f"For 'context.set_context', the argument 'aoe_tune_mode' must be in "
                              f"['online', 'offline'], but got {tune_mode}.")
+
+    def set_aoe_config(self, aoe_config):
+        """
+        Enable aoe config.
+
+        Args:
+            aoe_config (dict):
+                - job_type (str): ``"1"``, ``"2"``. Default: ``"2"`` .
+                  - ``"1"``: subgraph tuning.
+                  - ``"2"``: operator tuning.
+        """
+
+        aoe_cfgs = {'job_type': ["1", "2"]}
+        for aoe_config_key in aoe_config:
+            if aoe_config_key not in aoe_cfgs:
+                raise ValueError(f"For 'context.set_context', the key of argument 'aoe_config' must be one of "
+                                 f"{aoe_cfgs}, but got {aoe_config_key}.")
+            supported_value = aoe_cfgs.get(aoe_config_key)
+            if aoe_config[aoe_config_key] not in supported_value:
+                raise ValueError(f"For 'aoe_config', the value of argument {aoe_config_key} must be one of "
+                                 f"{supported_value}, but got {aoe_config[aoe_config_key]}.")
+            if aoe_config_key == 'job_type':
+                self.set_param(ms_ctx_param.aoe_job_type, aoe_config[aoe_config_key])
+
 
     def set_device_id(self, device_id):
         if device_id < 0 or device_id > 4095:
@@ -531,6 +559,7 @@ class _Context:
         'ascend_config': set_ascend_config,
         'jit_syntax_level': set_jit_syntax_level,
         'gpu_config': set_gpu_config,
+        'aoe_config': set_aoe_config,
     }
 
     @property
@@ -569,6 +598,22 @@ class _Context:
         if not isinstance(support, bool):
             raise TypeError(f"The attribute 'support_binary' should be a bool, but got {type(support)}.")
         self._support_binary = support
+
+    def _get_ascend_config_setter(self, ascend_key, trans_fn=None):
+        def _config_setter(ascend_value):
+            self.set_param(ms_ctx_param.__members__[ascend_key], trans_fn(ascend_value))
+
+        if trans_fn is None:
+            trans_fn = lambda x: x
+        return _config_setter
+
+    def _set_op_precision_mode(self, ascend_value):
+        op_precision_path = ascend_value
+        real_path = os.path.realpath(op_precision_path)
+        if not os.path.exists(real_path):
+            raise ValueError(f"For 'ascend_config', the 'op_precision_mode' is invalid path, "
+                             f"got '{op_precision_path}'.")
+        self.set_param(ms_ctx_param.op_precision_mode, ascend_value)
 
     def _set_speedup_config_path(self, speedup_config_path):
         """"Check and set speedup config for auto parallel."""
@@ -684,7 +729,9 @@ def set_auto_parallel_context(**kwargs):
         search_mode (str): There are three kinds of shard strategy search modes: ``"recursive_programming"`` ,
                      ``"dynamic_programming"`` and ``"sharding_propagation"`` . Default: ``"dynamic_programming"`` .
 
-                     - recursive_programming: Recursive programming search mode.
+                     - recursive_programming: Recursive programming search mode. In order to obtain optimal performance,
+                       it is recommended that users set the batch size to be greater than or equal to the product of
+                       the number of devices and the number of multi-copy parallelism.
 
                      - dynamic_programming: Dynamic programming search mode.
 
@@ -872,17 +919,21 @@ def set_offload_context(offload_config):
 
     Args:
         offload_config (dict): A dict contains the keys and values for setting the offload context
-                        configure.It supports the following keys.
-            offload_param (str):  The param for offload destination, cpu or disk.
-            offload_path (str):  The path of offload.
-            offload_cpu_size (str):  The cpu memory size for offload. The format is "xxGB".
-            offload_disk_size (str): The disk size for offload. The format is "xxGB"
-            enable_aio (bool): The flag of whether enabling aio. Default: ``True``.
-            aio_block_size (str): The size of aio block. The format is "xxGB"
-            aio_queue_depth (int): The depth of aio queue.
-            enable_pinned_mem (bool): The flag of whether enabling pinned memory.
-            auto_offload (bool): The flag of whether auto offload.
-            host_mem_block_size (str): The memory block size of host memory pool. The format is "xxGB"
+            configure.It supports the following keys.
+
+            - offload_param (str):  The param for offload destination, cpu or disk.
+            - offload_checkpoint (str):  The checkpoint for offload destination, cpu or disk.
+            - offload_path (str):  The path of offload.
+            - offload_cpu_size (str):  The cpu memory size for offload. The format is "xxGB".
+            - offload_disk_size (str): The disk size for offload. The format is "xxGB"
+            - hbm_ratio (float): The ratio that can be used based on the maximum device memory. The range is (0,1].
+            - cpu_ratio (float): The ratio that can be used based on the maximum host memory. The range is (0,1].
+            - enable_aio (bool): The flag of whether enabling aio. Default: ``True``.
+            - aio_block_size (str): The size of aio block. The format is "xxGB"
+            - aio_queue_depth (int): The depth of aio queue.
+            - enable_pinned_mem (bool): The flag of whether enabling pinned memory.
+            - auto_offload (bool): The flag of whether auto offload.
+            - host_mem_block_size (str): The memory block size of host memory pool. The format is "xxGB"
 
     Raises:
         ValueError: If input key is not attribute in auto parallel context.
@@ -931,7 +982,7 @@ def _check_target_specific_cfgs(device, arg_key):
 
 
 @args_type_check(mode=int, precompile_only=bool, device_target=str, device_id=int, save_graphs=(bool, int),
-                 save_graphs_path=str, enable_dump=bool, aoe_tune_mode=str,
+                 save_graphs_path=str, enable_dump=bool, aoe_tune_mode=str, aoe_config=dict,
                  save_dump_path=str, enable_reduce_precision=bool, variable_memory_max_size=str,
                  enable_auto_mixed_precision=bool, inter_op_parallel_num=int,
                  enable_graph_kernel=bool, reserve_class_name_in_scope=bool, check_bprop=bool,
@@ -996,6 +1047,10 @@ def set_context(**kwargs):
     |                         |  graph_kernel_flags          |  Ascend/GPU                |
     |                         +------------------------------+----------------------------+
     |                         |  enable_reduce_precision     |  Ascend                    |
+    |                         +------------------------------+----------------------------+
+    |                         |  aoe_tune_mode               |  Ascend                    |
+    |                         +------------------------------+----------------------------+
+    |                         |  aoe_config                  |  Ascend                    |
     |                         +------------------------------+----------------------------+
     |                         |  check_bprop                 |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
@@ -1090,8 +1145,6 @@ def set_context(**kwargs):
 
             - mem_Reuse: controls whether the memory reuse function is turned on. When set to ``True`` ,
               the memory reuse function is turned on. When set to ``False`` , the memory reuse function is turned off.
-              For more details, please refer to `Configure RDR and memory reuse
-              <https://www.mindspore.cn/tutorials/experts/en/master/debug/custom_debug.html>`_ .
 
         precompile_only (bool): Whether to only precompile the network. Default: ``False`` .
             If set to ``True`` , the network will only be compiled, not executed.
@@ -1119,7 +1172,7 @@ def set_context(**kwargs):
             If enable_graph_kernel is set to ``True`` , acceleration can be enabled.
             For details of graph kernel fusion, please check
             `Enabling Graph Kernel Fusion
-            <https://www.mindspore.cn/tutorials/experts/en/master/debug/graph_fusion_engine.html>`_.
+            <https://www.mindspore.cn/tutorials/experts/en/master/optimize/graph_fusion_engine.html>`_.
         graph_kernel_flags (str):
             Optimization options of graph kernel fusion, and the priority is higher when it conflicts
             with enable_graph_kernel. Only for experienced users.
@@ -1137,12 +1190,22 @@ def set_context(**kwargs):
                 ParallelFusion and so on. Optimizations of this level are radical and unstable in some scenarios.
                 Be caution when using this level.
 
-            - dump_as_text: dumps detail info as text files. Default: ``false`` .
+            - dump_as_text: dumps detail info as text files. Default: ``False`` .
 
             More options can refer to the implementation code.
         enable_reduce_precision (bool): Whether to enable precision reduction.
             If the operator does not support the user-specified precision, the precision will
             be changed automatically. Default: ``True`` .
+        aoe_tune_mode (str): AOE tuning mode setting, which is not set by default.
+            When set to ``"online"`` , the tuning in online function is turned on.
+            When set to ``"offline"`` , ge graph will be save for offline tuning.
+        aoe_config (dict): Set the parameters specific to Ascend Optimization Engine. It is not set by default.
+
+            - job_type (str): Mode type setting, default value is ``"2"``.
+
+              - ``"1"``: subgraph tuning;
+              - ``"2"``: operator tuning.
+
         check_bprop (bool): Whether to check back propagation nodes. The checking ensures that the shape and dtype
             of back propagation node outputs is the same as input parameters. Default: ``False`` .
         max_call_depth (int): Specify the maximum depth of function call. Must be positive integer. Default: ``1000`` .
@@ -1207,29 +1270,27 @@ def set_context(**kwargs):
               - must_keep_origin_dtype: Keep the accuracy of the original drawing.
               - force_fp32: When the input of the matrix calculation operator is float16 and the output supports
                 float16 and float32, output is forced to float32.
-              - force_lowerprecision: When the operator supports both float16 or bfloat16 and float32, select
-                float16 or bfloat16 directly.
               - allow_fp32_to_bf16: When the operator does not support the float32 data type, directly reduce
                 the precision of bfloat16.
-              - allow_fp32_to_lowprecision: When the operator does not support the float32 data type, directly
-                reduce the precision of float16 or bfloat16.
               - allow_mix_precision_fp16: Automatic mixing precision, facing the whole network operator, automatically
                 reduces the precision of some operators to float16 according to the built-in optimization strategy.
               - allow_mix_precision_bf16: Automatic mixing precision, facing the whole network operator, according to
                 the built-in optimization strategy, automatically reduces the precision of some operators to bfloat16.
 
             - jit_compile (bool): Whether to select online compilation. the default value is based on CANN.
-            - atomic_clean_policy (int): The policy for cleaning memory occupied by atomic operators in the network
-              The default value is based on CANN.
+            - atomic_clean_policy (int): The policy for cleaning memory occupied by atomic operators in the network.
+              Default: ``1`` .
 
               - 0: The memory occupied by all atomic operators in the network is cleaned centrally.
               - 1: Memory is not cleaned centrally and each atomic operator in the network is cleaned separately.
                 When the memory of the network exceeds the limit, you may try this cleaning policy, but it may cause
                 performance loss.
             - matmul_allow_hf32 (bool): Whether to convert FP32 to HF32 for Matmul operators. Default value: ``False``.
+              For detailed information, please refer to `Ascend community <https://www.hiascend.com/>`_ .
             - conv_allow_hf32 (bool): Whether to convert FP32 to HF32 for Conv operators. Default value: ``True``.
+              For detailed information, please refer to `Ascend community <https://www.hiascend.com/>`_ .
             - op_precision_mode (str): Path to config file of op precision mode. For detailed information, please refer
-              to <https://www.hiascend.com/>.
+              to `Ascend community <https://www.hiascend.com/>`_ .
             - parallel_speed_up_json_path(Union[str, None]): The path to the parallel speed up json file, configuration
               can refer to `parallel_speed_up.json
               <https://gitee.com/mindspore/mindspore/blob/master/config/parallel_speed_up.json>`_ .
@@ -1245,17 +1306,15 @@ def set_context(**kwargs):
               - interleaved_layernorm_comm (bool): Enable interleaved optimization of LayerNorm-Comm if True.
                 Default: False.
         jit_syntax_level (int): Set JIT syntax level for graph compiling, triggered by GRAPH_MODE and @jit decorator.
-            The value must be in [STRICT(``0``), COMPATIBLE(``1``), LAX(``2``)]. Default: LAX(``2``). All levels
+            The value must be in [STRICT, LAX]. Default: LAX. All levels
             support all backends.
 
-            - STRICT(``0``): Only basic syntax is supported, and execution performance is optimal.
-            - COMPATIBLE(``1``): Besides basic syntax, supports more syntax, such as operations of dict, list, and
-              scalar.
-            - LAX(``2``): Compatible with all Python syntax as much as possible. However, execution performance may be
+            - STRICT: Only basic syntax is supported, and execution performance is optimal.
+            - LAX: Compatible with all Python syntax as much as possible. However, execution performance may be
               affected and not optimal.
         gpu_config (dict): Set the parameters specific to gpu hardware platform. It is not set by default.
-            Currently, only setting `conv_fprop_algo` and `conv_dgrad_algo` and `conv_wgrad_algo` are supported on GPU
-            hardware platform.
+            Currently, only setting `conv_fprop_algo` and `conv_dgrad_algo` and `conv_wgrad_algo` and `conv_allow_tf32`
+            and `matmul_allow_tf32` are supported on GPU hardware platform.
 
             - conv_fprop_algo (str): Specifies convolution forward algorithm and the default value is 'normal',
               The value range is as follows:
@@ -1300,7 +1359,7 @@ def set_context(**kwargs):
                 sized workspace is needed to store intermediate results. The results are deterministic.
               - winograd_nonfused: This algorithm uses the Winograd Transform approach to compute the convolution.
                 A significant workspace may be needed to store intermediate results. The results are deterministic.
-            - conv_wgrwd_algo (str): Specifies convolution filter grad algorithm and the default value is 'normal',
+            - conv_wgrad_algo (str): Specifies convolution filter grad algorithm and the default value is 'normal',
               The value range is as follows:
 
               - normal: Use the heuristic search algorithm.
@@ -1319,6 +1378,10 @@ def set_context(**kwargs):
               - fft_tiling: This algorithm uses the Fast-Fourier Transform approach but splits the inputs into tiles.
                 A significant memory workspace is needed to store intermediate results but less than fft for large size
                 images. The results are deterministic.
+            - conv_allow_tf32 (bool): The flag below controls to allow Tensor core TF32 computation on CUDNN and the
+              default value is ``True``.
+            - matmul_allow_tf32 (bool): The flag below controls to allow Tensor core TF32 computation on CUBLAS and the
+              default value is ``False``.
 
     Raises:
         ValueError: If input key is not an attribute in context.
@@ -1335,6 +1398,8 @@ def set_context(**kwargs):
         >>> ms.set_context(graph_kernel_flags="--opt_level=2 --dump_as_text")
         >>> ms.set_context(reserve_class_name_in_scope=True)
         >>> ms.set_context(variable_memory_max_size="6GB")
+        >>> ms.set_context(aoe_tune_mode="online")
+        >>> ms.set_context(aoe_config={"job_type": "2"})
         >>> ms.set_context(check_bprop=True)
         >>> ms.set_context(max_device_memory="3.5GB")
         >>> ms.set_context(mempool_block_size="1GB")
@@ -1353,7 +1418,8 @@ def set_context(**kwargs):
         >>> ms.set_context(ascend_config={"precision_mode": "force_fp16", "jit_compile": True,
         ...                "atomic_clean_policy": 1, "op_precision_mode": "./op_precision_config_file"})
         >>> ms.set_context(jit_syntax_level=ms.STRICT)
-        >>> ms.set_context(gpu_config={"conv_fprop_algo": "performance"})
+        >>> ms.set_context(gpu_config={"conv_fprop_algo": "performance", "conv_allow_tf32": True,
+        ...                "matmul_allow_tf32": True})
     """
     ctx = _context()
     # set device target first
@@ -1380,8 +1446,8 @@ def set_context(**kwargs):
             if value > 3:
                 raise ValueError(f"value for save_graphs should be 0-3 but got '{value}'")
         if key == 'jit_syntax_level' and value != STRICT and value != COMPATIBLE and value != LAX:
-            raise ValueError(f"For 'jit_syntax_level', the value should be context.STRICT (0), context.COMPATIBLE (1)"
-                             f" or context.LAX (1), but got {value}.")
+            raise ValueError(f"For 'jit_syntax_level', the value should be context.STRICT"
+                             f" or context.LAX, but got {value}.")
         if not _check_target_specific_cfgs(device, key):
             continue
         if hasattr(ctx, key):

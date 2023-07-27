@@ -412,6 +412,8 @@ void LiteSession::InitGraphOutputTensorMap(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
   MS_ASSERT(this->output_tensor_map_.empty());
   auto graph_out_size = model->graph_.output_indices_.size();
+  this->output_vec_.reserve(graph_out_size);
+  this->output_tensor_names_.reserve(graph_out_size);
   for (size_t i = 0; i < graph_out_size; ++i) {
     size_t graph_out_index = model->graph_.output_indices_[i];
     MS_ASSERT(graph_out_index < this->tensors_.size());
@@ -427,6 +429,7 @@ void LiteSession::InitGraphOutputTensorMap(const lite::Model *model) {
       this->output_tensor_map_.insert(std::make_pair(std::to_string(graph_out_index), out_tensor));
       this->output_tensor_names_.emplace_back(std::to_string(graph_out_index));
     }
+    this->output_vec_.emplace_back(out_tensor);
   }
 }
 
@@ -863,6 +866,8 @@ int LiteSession::SetNonTaiCallSubgraphOutputInitRefCount() {
 
 std::vector<mindspore::lite::Tensor *> LiteSession::GetInputs() const { return this->input_vec_; }
 
+std::vector<mindspore::lite::Tensor *> LiteSession::GetOutputsVector() const { return this->output_vec_; }
+
 int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &after) {
   bool expected = false;
   if (!is_running_.compare_exchange_strong(expected, true)) {
@@ -1039,7 +1044,18 @@ int LiteSession::CreateTensorRTDelegate() {
 
 int LiteSession::CreateNPUDelegate() {
 #if SUPPORT_NPU
-  delegate_ = std::make_shared<NPUDelegate>(context_->GetDeviceInfo(DT_NPU).npu_device_info_);
+  std::string model_cache_dir;
+  if (config_info_ != nullptr) {
+    auto common_context_iter = config_info_->find(kCommonContextSection);
+    if (common_context_iter != config_info_->end()) {
+      auto common_context = common_context_iter->second;
+      auto model_cache_dir_iter = common_context.find(kGraphCompilerCacheDirKey);
+      if (model_cache_dir_iter != common_context.end()) {
+        model_cache_dir = model_cache_dir_iter->second;
+      }
+    }
+  }
+  delegate_ = std::make_shared<NPUDelegate>(context_->GetDeviceInfo(DT_NPU).npu_device_info_, model_cache_dir);
   if (delegate_ == nullptr) {
     MS_LOG(ERROR) << "New delegate_ failed";
     return RET_ERROR;
@@ -1357,7 +1373,7 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::KernelExec *> &kernels,
       if (kernel->subgraph_type() == kernel::kGpuFp16SubGraph || kernel->subgraph_type() == kernel::kGpuFp32SubGraph) {
 #if GPU_OPENCL
         auto sub_graph = reinterpret_cast<kernel::OpenCLSubGraph *>(kernel);
-        ret = sub_graph->ReSize(false);
+        ret = sub_graph->ReSize();
 #endif
       } else {
         auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
@@ -1594,10 +1610,12 @@ int LiteSession::RuntimeAllocatorValid() {
     MS_LOG(DEBUG) << "Not support runtime allocator in runtime-infershape.";
     return RET_ERROR;
   }
+#ifdef ENABLE_MINDRT
   if (kernels_.size() != 1) {
     MS_LOG(DEBUG) << "Not support runtime allocator in random subgraph sort";
     return RET_ERROR;
   }
+#endif
 #ifdef ENABLE_ARM64
   MS_LOG(DEBUG) << "support runtime allocator.";
   return RET_OK;

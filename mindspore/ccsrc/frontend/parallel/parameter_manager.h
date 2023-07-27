@@ -25,7 +25,7 @@
 #include "base/base.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "pipeline/jit/resource.h"
+#include "pipeline/jit/ps/resource.h"
 #include "pybind11/pybind11.h"
 
 namespace py = pybind11;
@@ -73,6 +73,7 @@ bool ParameterIsCloned(const AnfNodePtr &parameter_node);
 py::object GetPyParameterObj(const ParamInfoPtr &param_info, const std::string &obj);
 bool IsFullySplitParameter(const ParameterPtr &param_ptr, size_t allow_repeat_num = 1);
 std::shared_ptr<TensorLayout> CreateParameterLayout(const AnfNodePtr &node);
+void InsertUniformRealForTaggedNodes(const FuncGraphManagerPtr &manager, const std::vector<AnfNodePtr> &all_nodes);
 }  // namespace parallel
 }  // namespace mindspore
 

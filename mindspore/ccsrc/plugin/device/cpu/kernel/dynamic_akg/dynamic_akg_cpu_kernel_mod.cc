@@ -22,7 +22,7 @@
 #include <memory>
 #include <utility>
 #include "nlohmann/json.hpp"
-#include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 #include "include/common/thread_pool.h"
 #include "utils/ms_utils.h"
 #include "utils/file_utils.h"
@@ -63,18 +63,16 @@ DynamicAkgCpuKernelManager::~DynamicAkgCpuKernelManager() {
   }
 }
 
-void *DynamicAkgCpuKernelManager::SearchFunc(const std::string &kernel_name) const {
-  auto iter = cpu_func_map_.find(kernel_name);
-  if (iter == cpu_func_map_.end()) {
-    return nullptr;
-  } else {
-    return iter->second.first;
+void DynamicAkgCpuKernelManager::GetFunctionAndKernelName(const std::string &fn, const std::string &kernel_name,
+                                                          std::string *fn_so, std::string *fn_kernel) const {
+  auto config_path = GetCompilerCachePath();
+  auto dso_path = config_path + std::string(kAkgKernelMeta);
+  (void)dso_path.append(fn + "_dyn.so");
+  if (!Common::FileExists(dso_path)) {
+    MS_EXCEPTION(UnknownError) << "Get Dynamic AKG kernel failed, kernel path is[" << dso_path << "].";
   }
-}
-
-void *DynamicAkgCpuKernelManager::SearchFuncWithSharedLock(const std::string &kernel_name) const {
-  std::shared_lock lock(mutex_);
-  return SearchFunc(kernel_name);
+  *fn_so = dso_path;
+  *fn_kernel = fn;
 }
 
 void *DynamicAkgCpuKernelManager::GetFunction(const std::string &kernel_name) {
@@ -96,14 +94,9 @@ void *DynamicAkgCpuKernelManager::GetFunction(const std::string &kernel_name) {
   } else {
     fn = kernel_name;
   }
-  auto config_path = GetCompilerCachePath();
-  auto fn_so = config_path + std::string(kAkgKernelMeta);
-  (void)fn_so.append(fn + "_dyn.so");
-
-  if (!Common::FileExists(fn_so)) {
-    MS_EXCEPTION(UnknownError) << "Get Dynamic AKG kernel failed, kernel path is[" << fn_so << "].";
-  }
-
+  std::string fn_so;
+  std::string fn_kernel;
+  GetFunctionAndKernelName(fn, kernel_name, &fn_so, &fn_kernel);
   auto realfile = FileUtils::GetRealPath(fn_so.c_str());
   if (!realfile.has_value()) {
     MS_LOG(ERROR) << "Invalid file path " << fn_so << ". kernel: " << kernel_name;
@@ -114,10 +107,9 @@ void *DynamicAkgCpuKernelManager::GetFunction(const std::string &kernel_name) {
     MS_LOG(ERROR) << "Load " << fn_so << " failed. kernel: " << kernel_name;
     return nullptr;
   }
-  auto kernel_name_wo_suffix = fn;
-  auto launch_func = dlsym(handle, kernel_name_wo_suffix.c_str());
+  auto launch_func = dlsym(handle, fn_kernel.c_str());
   if (launch_func == nullptr) {
-    MS_LOG(ERROR) << "Undefined symbol " << kernel_name_wo_suffix << " in " << fn_so;
+    MS_LOG(ERROR) << "Undefined symbol " << fn_kernel << " in " << fn_so;
     return nullptr;
   }
   cpu_func_map_[kernel_name] = std::make_pair(launch_func, handle);
@@ -180,12 +172,12 @@ bool DynamicAkgCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
     for (size_t i = 0; i < ndims_.size(); i++) {
       std::vector<int64_t> arg_size;
       arg_size.push_back(0);
-      arg_size.insert(arg_size.end(), shape_list_[i].begin(), shape_list_[i].end());
+      (void)arg_size.insert(arg_size.end(), shape_list_[i].begin(), shape_list_[i].end());
       std::vector<int64_t> strides_(ndims_[i], 1);
       for (int j = SizeToInt(ndims_[i]) - 2; j >= 0; j--) {
         strides_[j] = strides_[j + 1] * shape_list_[i][j + 1];
       }
-      arg_size.insert(arg_size.end(), strides_.begin(), strides_.end());
+      (void)arg_size.insert(arg_size.end(), strides_.begin(), strides_.end());
       arg_size_vec.push_back(arg_size);
     }
 

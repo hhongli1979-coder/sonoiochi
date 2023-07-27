@@ -29,8 +29,8 @@
 #include "utils/anf_utils.h"
 #include "utils/interpret_node_recorder.h"
 #include "utils/symbolic.h"
-#include "pipeline/jit/parse/resolve.h"
-#include "pipeline/jit/fallback.h"
+#include "pipeline/jit/ps/parse/resolve.h"
+#include "pipeline/jit/ps/fallback.h"
 
 namespace mindspore {
 /* namespace to support opt */
@@ -130,7 +130,10 @@ bool PyInterpretToExecute(const pipeline::ResourcePtr &resource) {
       const auto &input = make_tuple_cnode->input(i);
       const auto &value = GetValueNode<parse::InterpretedObjectPtr>(input);
       if (value != nullptr) {
-        const auto &interpreted_node = fallback::ConvertInterpretedObjectToPyExecute(fg, value, input);
+        const auto interpreted_value = dyn_cast<parse::InterpretedObject>(value);
+        const std::string &key = interpreted_value->name();
+        const py::object &obj = interpreted_value->obj();
+        const auto &interpreted_node = fallback::ConvertPyObjectToPyExecute(fg, key, obj, input, true);
         interpreted_node->set_debug_info(input->debug_info());
         (void)transact.Replace(input, interpreted_node);
       }

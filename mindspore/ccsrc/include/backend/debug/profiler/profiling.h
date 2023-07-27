@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -68,7 +68,7 @@ struct HostProfileData {
   int level = 0;
   int start_end = 0;
   std::map<std::string, std::string> custom_info;
-  uint64_t memory_usage = 0;
+  int64_t memory_usage = 0;
   uint64_t time_stamp = 0;
 };
 
@@ -85,7 +85,7 @@ class BACKEND_EXPORT ProfilerManager {
   bool GetNetDynamicShapeStatus() const { return is_dynamic_shape_net_; }
   void SetNetDynamicShapeStatus() { is_dynamic_shape_net_ = true; }
   std::string ProfileDataPath() const;
-  void SetProfileFramework(std::string profile_framework);
+  void SetProfileFramework(const std::string &profile_framework);
   bool NeedCollectHostTime() const;
   bool NeedCollectHostMemory() const;
   bool EnableCollectHost() const;
@@ -114,6 +114,8 @@ class BACKEND_EXPORT Profiler {
   virtual void OpDataProducerEnd() = 0;
   void RecordOneStepStartEndInfo();
   bool GetEnableFlag() const { return enable_flag_; }
+  void EnableOpTime() { op_time_ = true; }
+  bool GetOpTimeFlag() const { return op_time_; }
   std::string GetProfilingOptions() const { return profiling_options_; }
   std::string ProfileDataPath() const { return profile_data_path_; }
   void RecordOneStepStartEndInfo(std::string op_name);
@@ -137,6 +139,7 @@ class BACKEND_EXPORT Profiler {
   virtual void ClearInst() = 0;
   std::pair<double, double> single_op_launch_start_time_end_time_;
   bool enable_flag_ = false;
+  bool op_time_ = false;
   bool has_find_ = false;
   bool is_parallel_strategy = false;
   bool init_flag_ = false;

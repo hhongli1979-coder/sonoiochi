@@ -27,7 +27,7 @@ int ConvIm2ColBaseImpl(void *cdata, int task_id, float l, float r) {
 
 int ConvIm2ColBaseRunImpl(ConvolutionBaseStruct *conv, int task_id) {
   ConvolutionIm2ColBaseStruct *conv_im2col = (ConvolutionIm2ColBaseStruct *)conv;
-  NNACL_CHECK_NULL_RETURN_ERR(conv_im2col);
+
   float *ori_input_data = (float *)conv->base_.in_[FIRST_INPUT]->data_;
   NNACL_CHECK_NULL_RETURN_ERR(ori_input_data);
   ConvParameter *conv_param = (ConvParameter *)conv->base_.param_;
@@ -58,7 +58,7 @@ int ConvIm2ColBaseMallocWeightBiasData(ConvolutionBaseStruct *conv) {
 
   if (conv->bias_data_ == NULL) {
     NNACL_CHECK_MALLOC_SIZE(oc_block_num * sizeof(float));
-    conv->bias_data_ = conv->base_.env_->alloc(conv->base_.env_->allocator_, oc_block_num * sizeof(float));
+    conv->bias_data_ = conv->base_.env_->Alloc(conv->base_.env_->allocator_, oc_block_num * sizeof(float));
     NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv->bias_data_);
   }
   memset(conv->bias_data_, 0, oc_block_num * sizeof(float));
@@ -67,6 +67,7 @@ int ConvIm2ColBaseMallocWeightBiasData(ConvolutionBaseStruct *conv) {
 
 int ConvIm2ColBaseUpdateThreadNumProcess(KernelBase *self, int32_t kernel_type, int64_t per_unit_load_num,
                                          int64_t per_unit_store_num, int64_t unit_num) {
+#ifdef DYNAMIC_THREAD_DISTRIBUTE
   ConvolutionIm2ColBaseStruct *conv_im2col = (ConvolutionIm2ColBaseStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv_im2col);
 
@@ -79,6 +80,9 @@ int ConvIm2ColBaseUpdateThreadNumProcess(KernelBase *self, int32_t kernel_type, 
 
   int update_thread = UP_DIV(UP_DIV(conv_im2col->conv_.compute_.out_hw_, conv_im2col->row_tile_), ConvMinBlock);
   self->thread_nr_ = NNACL_MIN(self->thread_nr_, update_thread);
+#else
+  self->thread_nr_ = self->thread_nr_ > 0 ? self->thread_nr_ : 1;
+#endif
   return NNACL_OK;
 }
 
@@ -87,15 +91,15 @@ void ConvIm2ColBaseFreeTmpBuffer(ConvolutionIm2ColBaseStruct *conv_im2col) {
   NNACL_CHECK_NULL_RETURN_VOID(env);
 
   if (conv_im2col->packed_input_ != NULL) {
-    env->free(env->allocator_, conv_im2col->packed_input_);
+    env->Free(env->allocator_, conv_im2col->packed_input_);
     conv_im2col->packed_input_ = NULL;
   }
   if (conv_im2col->col_major_input_ != NULL) {
-    env->free(env->allocator_, conv_im2col->col_major_input_);
+    env->Free(env->allocator_, conv_im2col->col_major_input_);
     conv_im2col->col_major_input_ = NULL;
   }
   if (conv_im2col->output_need_align_ && conv_im2col->tmp_output_ != NULL) {
-    env->free(env->allocator_, conv_im2col->tmp_output_);
+    env->Free(env->allocator_, conv_im2col->tmp_output_);
     conv_im2col->tmp_output_ = NULL;
     conv_im2col->output_need_align_ = false;
   }
@@ -115,19 +119,19 @@ int ConvIm2ColBaseInitTmpBuffer(ConvolutionIm2ColBaseStruct *conv_im2col) {
   int unit_size = total_kernel_chw * conv_im2col->row_tile_;
 
   if (conv_im2col->packed_input_ != NULL) {
-    conv->base_.env_->free(conv->base_.env_->allocator_, conv_im2col->packed_input_);
+    conv->base_.env_->Free(conv->base_.env_->allocator_, conv_im2col->packed_input_);
     conv_im2col->packed_input_ = NULL;
   }
   conv_im2col->packed_input_ =
-    (float *)conv->base_.env_->alloc(conv->base_.env_->allocator_, unit_size * sizeof(float));
+    (float *)conv->base_.env_->Alloc(conv->base_.env_->allocator_, unit_size * sizeof(float));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv_im2col->packed_input_);
 
   if (conv_im2col->col_major_input_ != NULL) {
-    conv->base_.env_->free(conv->base_.env_->allocator_, conv_im2col->col_major_input_);
+    conv->base_.env_->Free(conv->base_.env_->allocator_, conv_im2col->col_major_input_);
     conv_im2col->col_major_input_ = NULL;
   }
   conv_im2col->col_major_input_ =
-    (float *)conv->base_.env_->alloc(conv->base_.env_->allocator_, unit_size * sizeof(float));
+    (float *)conv->base_.env_->Alloc(conv->base_.env_->allocator_, unit_size * sizeof(float));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv_im2col->col_major_input_);
 
   return NNACL_OK;
@@ -150,14 +154,14 @@ void ConvIm2ColBaseInitGlobalVariable(ConvolutionBaseStruct *conv) {
   conv_im2col->row_major_to_col_nmajor_ = RowMajor2Col8Major;
 }
 
-int convolution_im2col_base_release(KernelBase *self) {
+int ConvolutionIm2colBaseRelease(KernelBase *self) {
   ConvolutionBaseStruct *conv = (ConvolutionBaseStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv);
   ConvBaseRelease(conv);
   return NNACL_OK;
 }
 
-int convolution_im2col_base_compute(KernelBase *self) {
+int ConvolutionIm2colBaseCompute(KernelBase *self) {
   ConvolutionIm2ColBaseStruct *conv_im2col = (ConvolutionIm2ColBaseStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv_im2col);
 
@@ -179,12 +183,12 @@ int convolution_im2col_base_compute(KernelBase *self) {
     return ret;
   }
 
-  ret = self->env_->parallel_launch(self->env_->thread_pool_, ConvIm2ColBaseImpl, self, self->thread_nr_);
+  ret = self->env_->ParallelLaunch(self->env_->thread_pool_, ConvIm2ColBaseImpl, self, self->thread_nr_);
   ConvIm2ColBaseFreeTmpBuffer(conv_im2col);
   return ret;
 }
 
-int convolution_im2col_base_resize(KernelBase *self) {
+int ConvolutionIm2colBaseResize(KernelBase *self) {
   ConvolutionBaseStruct *conv = (ConvolutionBaseStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv);
 
@@ -201,7 +205,7 @@ int convolution_im2col_base_resize(KernelBase *self) {
   return ConvIm2ColBaseUpdateThreadNumProcess(self, TC_PTYPE(PrimType_Conv2DFusion), 0, 0, 0);
 }
 
-int convolution_im2col_base_prepare(KernelBase *self) {
+int ConvolutionIm2colBasePrepare(KernelBase *self) {
   NNACL_CHECK_FALSE(self->in_size_ < TWO_TENSOR, NNACL_INPUT_TENSOR_ERROR);
   NNACL_CHECK_FALSE(self->out_size_ < ONE_TENSOR, NNACL_OUTPUT_TENSOR_ERROR);
 
@@ -233,10 +237,10 @@ ConvolutionBaseStruct *CreateConvIm2ColBase(ConvParameter *conv_param) {
   conv_im2col->conv_.pack_weight_ = ConvIm2ColBasePackWeight;
   conv_im2col->conv_.init_global_variable_ = ConvIm2ColBaseInitGlobalVariable;
 
-  conv_im2col->conv_.base_.compute = convolution_im2col_base_compute;
-  conv_im2col->conv_.base_.prepare = convolution_im2col_base_prepare;
-  conv_im2col->conv_.base_.resize = convolution_im2col_base_resize;
-  conv_im2col->conv_.base_.release = convolution_im2col_base_release;
+  conv_im2col->conv_.base_.Compute = ConvolutionIm2colBaseCompute;
+  conv_im2col->conv_.base_.Prepare = ConvolutionIm2colBasePrepare;
+  conv_im2col->conv_.base_.Resize = ConvolutionIm2colBaseResize;
+  conv_im2col->conv_.base_.Release = ConvolutionIm2colBaseRelease;
 
   return (ConvolutionBaseStruct *)conv_im2col;
 }

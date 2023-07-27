@@ -15,12 +15,17 @@
  */
 #include <memory>
 #include "common/common_test.h"
+#include "ops/other_op_name.h"
 #include "plugin/device/ascend/hal/hccl_adapter/all_to_all_v_calc_param.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/core/ir/dtype/type_id.h"
 
 namespace mindspore::hccl {
+namespace {
+constexpr auto kPatternOpaque = "Opaque";
+}
+
 class TestHcclAdapter : public UT::Common {
  public:
   TestHcclAdapter() {}
@@ -42,7 +47,7 @@ class TestHcclAdapter : public UT::Common {
   void SetOutputs(const CNodePtr &cnode, const std::vector<ShapeVector> &shape, const std::vector<TypeId> &data_type) {
     common::AnfAlgo::SetOutputInferTypeAndShape(data_type, shape, cnode.get());
     kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-    builder.SetFusionType(kernel::kPatternOpaque);
+    builder.SetFusionType(kPatternOpaque);
     builder.SetProcessor(kernel::Processor::AICORE);
     builder.SetKernelType(TBE_KERNEL);
     builder.SetInputsFormat(std::vector<std::string>(cnode->size() - 1, format_));
@@ -65,7 +70,7 @@ class TestHcclAdapter : public UT::Common {
       common::AnfAlgo::SetOutputInferTypeAndShape(std::vector<TypeId>{data_type[i]}, std::vector<ShapeVector>{shape[i]},
                                                   node.get());
       kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-      builder.SetFusionType(kernel::kPatternOpaque);
+      builder.SetFusionType(kPatternOpaque);
       builder.SetProcessor(kernel::Processor::AICORE);
       builder.SetKernelType(TBE_KERNEL);
       builder.SetInputsFormat({format_});

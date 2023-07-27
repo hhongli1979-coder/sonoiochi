@@ -482,7 +482,7 @@ class SymbolTree(Observer, Observable):
             return []
         if real_node.get_node_type() == NodeType.Output:
             return []
-        return self._topo_mgr.get_node_users(real_node)
+        return TopoManager.get_node_users(real_node)
 
     def before(self, node_or_name: Union[Node, str]) -> Position:
         """
@@ -865,6 +865,7 @@ class SymbolTree(Observer, Observable):
         self._topo_mgr.on_update_arg_by_node(real_dst_node, arg_idx, real_src_node, out_idx)
 
     def unique_name(self, name: str):
+        """Get a unique name in the symboltree"""
         return self._target_namer.get_name(name)
 
     def set_node_target(self, node: Union[Node, str], index: int, target: Union[ScopedValue, str]):
@@ -1265,6 +1266,8 @@ class SymbolTree(Observer, Observable):
                 i += 1
         if not tmp_module:
             logger.error(f"load module {tmp_module_name} failed.")
+        # Save new module to sys.modules to support inspect.getsource().
+        sys.modules[tmp_module_name] = tmp_module
         network_cls = getattr(tmp_module, self._opt_cls_name)
         if network_cls is None:
             raise RuntimeError("Can not find network class:", self._opt_cls_name)

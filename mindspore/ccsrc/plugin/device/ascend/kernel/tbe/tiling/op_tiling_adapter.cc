@@ -19,6 +19,7 @@
 #include <unordered_set>
 
 #include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
+#include "ops/array_op_name.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -325,6 +326,10 @@ void OpTilingCalculateAdapter::ConvertAtomicCompileInfo(const CNodePtr &node, ::
     std::string atomic_info_key = std::to_string(std::hash<std::string>()(atomic_compile_info));
     (void)::ge::AttrUtils::SetStr(*(*op_desc), ATOMIC_COMPILE_INFO_KEY, atomic_info_key);
     (void)::ge::AttrUtils::SetStr(*(*op_desc), ATOMIC_COMPILE_INFO_JSON, atomic_compile_info);
+    if (common::AnfAlgo::HasNodeAttr(kAttrTbeOpAtomicDtypes, node)) {
+      auto dtype_list = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(node, kAttrTbeOpAtomicDtypes);
+      (void)::ge::AttrUtils::SetListInt(*(*op_desc), kAttrTbeOpAtomicDtypes, dtype_list);
+    }
   }
   // clean output
   if (has_output) {
@@ -541,7 +546,7 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
 }
 
 void OpTilingCalculateAdapter::UpdateWorkspace(const ::ge::NodePtr &ge_node,
-                                               const std::vector<int64_t> &workspace_size_list) {
+                                               const std::vector<int64_t> &workspace_size_list) const {
   auto op_desc = ge_node->GetOpDesc();
   op_desc->SetWorkspaceBytes(workspace_size_list);
 }

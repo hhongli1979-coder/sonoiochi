@@ -20,11 +20,14 @@
 #include <tuple>
 #include <string>
 #include <set>
-#include "mindspore/core/ops/sparse_ops.h"
-#include "mindspore/core/ops/conv_pool_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "kernel/framework_utils.h"
+#include "ops/random_op_name.h"
+#include "ops/nn_optimizer_op_name.h"
+#include "ops/sparse_ops.h"
+#include "ops/conv_pool_ops.h"
+#include "ops/nn_ops.h"
+#include "ops/array_ops.h"
+#include "ops/framework_ops.h"
 #include "kernel/common_utils.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
@@ -39,7 +42,7 @@
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"
-#include "mindspore/core/ops/op_name.h"
+#include "ops/op_name.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 
 namespace mindspore {
@@ -48,12 +51,13 @@ namespace gpu {
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
 using mindspore::kernel::KernelBuildInfo;
 namespace {
+constexpr auto kPatternOpaque = "Opaque";
 static const std::set<std::string> kVmapGPUWhiteList = {kUnsortedSegmentSumOpName,
                                                         kUnsortedSegmentProdOpName,
                                                         kUniqueWithPadOpName,
                                                         kMaskedFillOpName,
                                                         kDataFormatDimMapOpName,
-                                                        kInstanceNorm,
+                                                        kInstanceNormOpName,
                                                         kInstanceNormGradOpName,
                                                         kRandomChoiceWithMaskOpName,
                                                         kAdamOpName,
@@ -65,9 +69,9 @@ static const std::set<std::string> kVmapGPUWhiteList = {kUnsortedSegmentSumOpNam
                                                         kApplyAdamWithAmsgradOpName,
                                                         kApplyAdamWithAmsgradV2OpName,
                                                         kApplyProximalAdagradOpName,
-                                                        prim::kMatrixBandPart,
-                                                        prim::kDiag,
-                                                        prim::kSparseSegmentMean};
+                                                        kMatrixBandPartOpName,
+                                                        kDiagOpName,
+                                                        kSparseSegmentMeanOpName};
 
 kernel::OpImplyType GetImplyType(KernelType kernel_type) {
   kernel::OpImplyType imply_type =
@@ -458,7 +462,7 @@ void SetGraphKernelInfo(const CNodePtr &kernel_node, const FuncGraphPtr &func_gr
   graph_info_builder.SetOutputsDeviceType(graph_output_type);
   graph_info_builder.SetProcessor(kernel::Processor::CUDA);
   graph_info_builder.SetKernelType(KernelType::AKG_KERNEL);
-  graph_info_builder.SetFusionType(kernel::kPatternOpaque);
+  graph_info_builder.SetFusionType(kPatternOpaque);
   auto graph_selected_info = graph_info_builder.Build();
   MS_EXCEPTION_IF_NULL(graph_selected_info);
   AnfAlgo::SetSelectKernelBuildInfo(graph_selected_info, kernel_node.get());

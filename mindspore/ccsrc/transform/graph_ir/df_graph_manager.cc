@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
-#include "transform/graph_ir/df_graph_manager.h"
-
 #include <sstream>
 
+#include "transform/graph_ir/df_graph_manager.h"
+#include "transform/graph_ir/aoe_util.h"
 #ifndef ENABLE_LITE_ACL
 #include "include/common/utils/python_adapter.h"
 #endif
+#include "include/common/utils/compile_cache_context.h"
 
 namespace mindspore {
 namespace transform {
@@ -70,10 +71,17 @@ Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph
     return Status::INVALID_ARGUMENT;
   }
 
+  auto &compile_cache_context = CompileCacheContext::GetInstance();
+  std::string compile_cache_dep_files_hash = compile_cache_context.CompileCacheDepFilesHash();
+
   int id = GenerateId();
-  DfGraphWrapperPtr wrap_ptr = std::make_shared<DfGraphWrapper>(name, id, graph_ptr, options);
+  OptionMap new_options = options;
+  std::string ge_graph_key = compile_cache_dep_files_hash + "_" + std::to_string(id);
+  new_options.insert_or_assign("ge.graph_key", ge_graph_key);
+
+  DfGraphWrapperPtr wrap_ptr = std::make_shared<DfGraphWrapper>(name, id, graph_ptr, new_options);
   auto ret = graphs_.emplace(name, wrap_ptr);
-  if (ret.second == false) {
+  if (!ret.second) {
     MS_LOG(WARNING) << "The graph name:{ " << name << " }is already exists! The old graph will be overwritten!!";
     ret.first->second = wrap_ptr;
   }
@@ -116,6 +124,13 @@ DfGraphWrapperPtr DfGraphManager::GetGraphByName(const std::string &name) {
 
 void DfGraphManager::ClearGraph() noexcept {
   std::lock_guard<std::mutex> lg(lock_);
+  for (const auto &graph_id : graphs_) {
+    MS_LOG(INFO) << "Remove graph, graph name: " << graph_id.first << ", graph id: " << graph_id.second->id_;
+    if (sess_ptr_ != nullptr &&
+        sess_ptr_->RemoveGraph(static_cast<uint32_t>(graph_id.second->id_)) != ::ge::GRAPH_SUCCESS) {
+      MS_LOG(WARNING) << "Remove graph, graph name: " << graph_id.first << ", graph id: " << graph_id.second->id_;
+    }
+  }
   graphs_.clear();
   anf_graphs_.clear();
   MS_LOG(INFO) << "Remove all graphs in GraphManager";
@@ -166,6 +181,12 @@ void DfGraphManager::DeleteGeSession() noexcept {
   if (sess_ptr_ == nullptr) {
     MS_LOG(INFO) << "Ge Session is not exist";
   } else {
+    for (const auto &graph_id : graphs_) {
+      MS_LOG(INFO) << "Remove graph, graph name: " << graph_id.first << ", graph id: " << graph_id.second->id_;
+      if (sess_ptr_->RemoveGraph(static_cast<uint32_t>(graph_id.second->id_)) != ::ge::GRAPH_SUCCESS) {
+        MS_LOG(WARNING) << "Remove graph, graph name: " << graph_id.first << ", graph id: " << graph_id.second->id_;
+      }
+    }
     sess_ptr_ = nullptr;
     saved_graphs_.clear();
     MS_LOG(INFO) << "Delete Ge Session success";
@@ -199,6 +220,36 @@ void DfGraphManager::DeleteGraphRunner() noexcept {
     graph_runner_ptr_ = nullptr;
     MS_LOG(INFO) << "Delete GraphRunner success";
   }
+}
+
+void DfGraphManager::AoeGeGraph() {
+  std::set<string> wait_optimize_graphs_ = AoeUtil::GetInstance().GetWaitOptimizeGraph();
+  if (wait_optimize_graphs_.empty()) {
+    return;
+  }
+  MS_LOG(DEBUG) << "start optimized graph";
+  std::set<string> optimized_graph_names_;
+#ifndef ENABLE_LITE_ACL
+  py::gil_scoped_release release;
+#endif
+
+  for (auto &graph_name : wait_optimize_graphs_) {
+    auto wrapper = GetGraphByName(graph_name);
+    if (AoeUtil::GetInstance().IsSaveOptimizedGraph(wrapper->id_)) {
+      continue;
+    }
+    Status status = AoeUtil::GetInstance().AoeOnlineGeGraph(GetGeSession(), wrapper->graph_ptr_);
+    if (status == FAILED) {
+      MS_LOG(ERROR) << "AOE tuning failed, graph name is " << graph_name << " id :" << wrapper->id_;
+      return;
+    }
+    AoeUtil::GetInstance().SaveOptimizedGraph(wrapper->id_);
+    optimized_graph_names_.insert(graph_name);
+    MS_LOG(DEBUG) << "Optimized Graph " << graph_name << " success";
+  }
+  AoeUtil::GetInstance().RemoveWaitOptimizedGraph(optimized_graph_names_);
+  optimized_graph_names_.clear();
+  MS_LOG(DEBUG) << "optimized graph end";
 }
 }  // namespace transform
 }  // namespace mindspore

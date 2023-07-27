@@ -16,7 +16,8 @@
 
 #ifndef NNACL_KERNEL_CONVOLLUTION_SLIDEWINDOW_H_
 #define NNACL_KERNEL_CONVOLLUTION_SLIDEWINDOW_H_
-#ifdef ENABLE_AVX
+
+#if defined(ENABLE_AVX) || defined(ENABLE_ARM64)
 #include "nnacl/op_base.h"
 #include "nnacl/tensor_c.h"
 #include "nnacl/kernel.h"
@@ -35,12 +36,11 @@ typedef struct ConvolutionSWStruct {
   float *input_data_;
 } ConvolutionSWStruct;
 
-int convolution_sw_prepare(KernelBase *self);
-int convolution_sw_compute(KernelBase *self);
-int convolution_sw_resize(KernelBase *self);
-int convolution_sw_release(KernelBase *self);
+int ConvolutionSWPrepare(KernelBase *self);
+int ConvolutionSWCompute(KernelBase *self);
+int ConvolutionSWResize(KernelBase *self);
+int ConvolutionSWRelease(KernelBase *self);
 void ConvSWPackWeight(ConvolutionBaseStruct *conv);
 int ConvSWMallocWeightBiasData(ConvolutionBaseStruct *conv);
 #endif
-
 #endif  // NNACL_KERNEL_CONVOLLUTION_SLIDEWINDOW_H_

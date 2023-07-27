@@ -23,18 +23,14 @@ int ConvDwIndirectMallocIndirectBuffer(ConvolutionDepthwiseIndirectStruct *conv_
   ConvComputeParam *compute = &conv_dw->conv_.compute_;
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(compute);
 
-  // malloc indirect buffer
   conv_dw->step_w_ = compute->dilation_w_ == 1 ? compute->stride_w_ : compute->kernel_w_;
-  NNACL_CHECK_INT_MUL_NOT_OVERFLOW(conv_dw->step_w_, compute->kernel_h_, NNACL_ERR);
   int step_w_2d = conv_dw->step_w_ * compute->kernel_h_;
-  NNACL_CHECK_INT_MUL_NOT_OVERFLOW((compute->out_w_ - 1), step_w_2d, NNACL_ERR);
   conv_dw->step_h_ = (compute->kernel_h_ * compute->kernel_w_) + (compute->out_w_ - 1) * step_w_2d;
-  NNACL_CHECK_INT_MUL_NOT_OVERFLOW(compute->out_h_, conv_dw->step_h_, NNACL_ERR);
   int step_h_2d = compute->out_h_ * conv_dw->step_h_;
-  NNACL_CHECK_INT_MUL_NOT_OVERFLOW(compute->out_n_, step_h_2d, NNACL_ERR);
   int buffer_size = compute->out_n_ * step_h_2d;
-  NNACL_CHECK_MALLOC_SIZE(buffer_size * sizeof(float *));
-  conv_dw->indirect_buffer_ = (float **)(malloc(buffer_size * sizeof(float *)));
+
+  ExecEnv *env = conv_dw->conv_.base_.env_;
+  conv_dw->indirect_buffer_ = (float **)(env->Alloc(env->allocator_, buffer_size * sizeof(float *)));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv_dw->indirect_buffer_);
   return NNACL_OK;
 }
@@ -57,7 +53,7 @@ int ConvDwIndirectMallocPackedInput(ConvolutionDepthwiseIndirectStruct *conv_dw)
   NNACL_CHECK_INT_MUL_NOT_OVERFLOW(conv_input_bhw, conv_dw->div_flag_ * IC_DIV, NNACL_ERR);
   int pack_input_size = conv_input_bhw * conv_dw->div_flag_ * IC_DIV;
   conv_dw->packed_input_ =
-    conv_dw->conv_.base_.env_->alloc(conv_dw->conv_.base_.env_->allocator_, pack_input_size * sizeof(float));
+    conv_dw->conv_.base_.env_->Alloc(conv_dw->conv_.base_.env_->allocator_, pack_input_size * sizeof(float));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv_dw->packed_input_);
   return NNACL_OK;
 }
@@ -79,7 +75,7 @@ void ConvDwIndirectPackWeight(ConvolutionBaseStruct *conv) {
 
 int ConvDwIndirectMallocWeightBiasData(ConvolutionBaseStruct *conv) {
   ConvolutionDepthwiseIndirectStruct *conv_dw = (ConvolutionDepthwiseIndirectStruct *)conv;
-  NNACL_CHECK_NULL_RETURN_ERR(conv_dw);
+  ExecEnv *env = conv->base_.env_;
 
   int batch_flag = UP_DIV(conv->compute_.out_c_, conv_dw->div_flag_);
   int pack_weight_size = conv_dw->div_flag_ * batch_flag * conv->compute_.kernel_hw_;
@@ -91,20 +87,20 @@ int ConvDwIndirectMallocWeightBiasData(ConvolutionBaseStruct *conv) {
 
   // malloc zero ptr
   NNACL_CHECK_MALLOC_SIZE(batch_flag * conv_dw->div_flag_ * sizeof(float));
-  conv_dw->zero_ptr_ = (float *)malloc(batch_flag * conv_dw->div_flag_ * sizeof(float));
+  conv_dw->zero_ptr_ = (float *)env->Alloc(env->allocator_, batch_flag * conv_dw->div_flag_ * sizeof(float));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv_dw->zero_ptr_);
   memset(conv_dw->zero_ptr_, 0, batch_flag * conv_dw->div_flag_ * sizeof(float));
 
   // malloc bias ptr
   if (conv->bias_data_ == NULL) {
-    conv->bias_data_ = malloc(batch_flag * conv_dw->div_flag_ * sizeof(float));
+    conv->bias_data_ = env->Alloc(env->allocator_, batch_flag * conv_dw->div_flag_ * sizeof(float));
     NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv->bias_data_);
   }
   memset(conv->bias_data_, 0, batch_flag * conv_dw->div_flag_ * sizeof(float));
   return NNACL_OK;
 }
 
-int convolution_depthwise_indirect_compute(KernelBase *self) {
+int ConvolutionDepthwiseIndirectCompute(KernelBase *self) {
   ConvolutionDepthwiseIndirectStruct *conv_dw = (ConvolutionDepthwiseIndirectStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv_dw);
   TensorC *input_tensor = self->in_[FIRST_INPUT];
@@ -143,21 +139,22 @@ int convolution_depthwise_indirect_compute(KernelBase *self) {
   ConvDwInitIndirection(conv_dw->indirect_buffer_, conv_dw->packed_input_, conv_dw->zero_ptr_, conv_param,
                         conv_dw->step_h_, conv_dw->step_w_);
 
-  ret = self->env_->parallel_launch(self->env_->thread_pool_, ConvDwIndirectRun, self, self->thread_nr_);
+  ret = self->env_->ParallelLaunch(self->env_->thread_pool_, ConvDwIndirectRun, self, self->thread_nr_);
 
   if (conv_dw->conv_.compute_.in_c_ % conv_dw->div_flag_ != 0) {
-    self->env_->free(self->env_->allocator_, conv_dw->packed_input_);
+    self->env_->Free(self->env_->allocator_, conv_dw->packed_input_);
   }
   return ret;
 }
-int convolution_depthwise_indirect_resize(KernelBase *self) {
+int ConvolutionDepthwiseIndirectResize(KernelBase *self) {
   ConvolutionDepthwiseIndirectStruct *conv_dw = (ConvolutionDepthwiseIndirectStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv_dw);
 
   if (conv_dw->indirect_buffer_ != NULL) {
-    free(conv_dw->indirect_buffer_);
+    self->env_->Free(self->env_->allocator_, conv_dw->indirect_buffer_);
     conv_dw->indirect_buffer_ = NULL;
   }
+
   int ret = ConvBasePrepare(&conv_dw->conv_);
   if (ret != NNACL_OK) {
     return ret;
@@ -173,7 +170,7 @@ int convolution_depthwise_indirect_resize(KernelBase *self) {
   return NNACL_OK;
 }
 
-int convolution_depthwise_indirect_prepare(KernelBase *self) {
+int ConvolutionDepthwiseIndirectPrepare(KernelBase *self) {
   NNACL_CHECK_FALSE(self->in_size_ < TWO_TENSOR, NNACL_INPUT_TENSOR_ERROR);
   NNACL_CHECK_FALSE(self->out_size_ < ONE_TENSOR, NNACL_OUTPUT_TENSOR_ERROR);
   ConvolutionDepthwiseIndirectStruct *conv_dw = (ConvolutionDepthwiseIndirectStruct *)self;
@@ -191,16 +188,16 @@ int convolution_depthwise_indirect_prepare(KernelBase *self) {
   return ConvBaseInitConvWeightBias(&conv_dw->conv_);
 }
 
-int convolution_depthwise_indirect_release(KernelBase *self) {
+int ConvolutionDepthwiseIndirectRelease(KernelBase *self) {
   ConvolutionDepthwiseIndirectStruct *conv_dw = (ConvolutionDepthwiseIndirectStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv_dw);
 
   if (conv_dw->zero_ptr_ != NULL) {
-    free(conv_dw->zero_ptr_);
+    self->env_->Free(self->env_->allocator_, conv_dw->zero_ptr_);
     conv_dw->zero_ptr_ = NULL;
   }
   if (conv_dw->indirect_buffer_ != NULL) {
-    free(conv_dw->indirect_buffer_);
+    self->env_->Free(self->env_->allocator_, conv_dw->indirect_buffer_);
     conv_dw->indirect_buffer_ = NULL;
   }
   ConvBaseRelease(&conv_dw->conv_);
@@ -211,6 +208,7 @@ KernelBase *CreateConvDwIndirect(ConvParameter *conv_param) {
   ConvolutionDepthwiseIndirectStruct *conv_dw =
     (ConvolutionDepthwiseIndirectStruct *)malloc(sizeof(ConvolutionDepthwiseIndirectStruct));
   NNACL_MALLOC_CHECK_NULL_RETURN_NULL(conv_dw);
+  memset(conv_dw, 0, sizeof(ConvolutionDepthwiseIndirectStruct));
 
 #ifdef ENABLE_AVX
   conv_dw->div_flag_ = C8NUM;
@@ -220,10 +218,10 @@ KernelBase *CreateConvDwIndirect(ConvParameter *conv_param) {
   conv_dw->conv_.pack_weight_ = ConvDwIndirectPackWeight;
   conv_dw->conv_.malloc_weight_bias_ = ConvDwIndirectMallocWeightBiasData;
 
-  conv_dw->conv_.base_.compute = convolution_depthwise_indirect_compute;
-  conv_dw->conv_.base_.resize = convolution_depthwise_indirect_resize;
-  conv_dw->conv_.base_.prepare = convolution_depthwise_indirect_prepare;
-  conv_dw->conv_.base_.release = convolution_depthwise_indirect_release;
+  conv_dw->conv_.base_.Compute = ConvolutionDepthwiseIndirectCompute;
+  conv_dw->conv_.base_.Resize = ConvolutionDepthwiseIndirectResize;
+  conv_dw->conv_.base_.Prepare = ConvolutionDepthwiseIndirectPrepare;
+  conv_dw->conv_.base_.Release = ConvolutionDepthwiseIndirectRelease;
 
   return (KernelBase *)conv_dw;
 }

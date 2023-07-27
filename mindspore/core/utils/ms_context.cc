@@ -52,6 +52,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
 #ifndef ENABLE_SECURITY
   set_param<int>(MS_CTX_SAVE_GRAPHS_FLAG, 0);
   set_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH, ".");
+  set_param<bool>(MS_CTX_ENABLE_COMPILE_CACHE, false);
   set_param<std::string>(MS_CTX_COMPILE_CACHE_PATH, "");
 #else
   // Need set a default value for arrays even if running in the security mode.
@@ -72,6 +73,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<std::string>(MS_CTX_ENV_CONFIG_PATH, "");
   set_param<std::string>(MS_CTX_TUNE_MODE, "NO_TUNE");
   set_param<std::string>(MS_CTX_AOE_TUNE_MODE, "");
+  set_param<std::string>(MS_CTX_AOE_JOB_TYPE, "2");
   set_param<std::string>(MS_CTX_GRAPH_KERNEL_FLAGS, "");
 
   set_param<uint32_t>(MS_CTX_TSD_REF, 0);
@@ -135,6 +137,8 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<std::string>(MS_CTX_CONV_FPROP_ALGO, "normal");
   set_param<std::string>(MS_CTX_CONV_DGRAD_ALGO, "normal");
   set_param<std::string>(MS_CTX_CONV_WGRAD_ALGO, "normal");
+  set_param<bool>(MS_CTX_CONV_ALLOW_TF32, true);
+  set_param<bool>(MS_CTX_MATMUL_ALLOW_TF32, false);
 
   uint32_t kDefaultInterOpParallelThreads = 0;
   uint32_t kDefaultRuntimeNumThreads = 30;
@@ -465,12 +469,14 @@ void MsContext::ResetContext() {
   SetDeviceTargetFromUser("CPU");
 }
 
-bool MsContext::EnableAoeOnline() {
+bool MsContext::EnableAoeOnline() const {
   std::string aoe_tune_mode = MsContext::GetInstance()->get_param<std::string>(MS_CTX_AOE_TUNE_MODE);
-  if (!aoe_tune_mode.compare("online")) {
-    return true;
-  }
-  return false;
+  return aoe_tune_mode == "online";
+}
+
+bool MsContext::EnableAoeOffline() const {
+  std::string aoe_tune_mode = MsContext::GetInstance()->get_param<std::string>(MS_CTX_AOE_TUNE_MODE);
+  return aoe_tune_mode == "offline";
 }
 
 template MS_CORE_API void MsContext::CheckReadStatus<bool>(MsCtxParam, const bool &) const;

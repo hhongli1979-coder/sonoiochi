@@ -25,24 +25,29 @@ DeviceAddressFuture::~DeviceAddressFuture() {
   if (future_.valid()) {
     try {
       (void)future_.get();
-    } catch (...) {
-      MS_LOG(INFO) << "Find error and ignore when destroy future";
+    } catch (const std::exception &e) {
+      MS_LOG(INFO) << "Find error and ignore when destroy future:" << e.what();
     }
   }
 }
 
 std::shared_ptr<DeviceSync> DeviceAddressFuture::Get() {
-  if (future_.valid()) {
-    GilReleaseWithCheck gil_release;
-    auto future_data = future_.get();
-    if (future_data->GetException() != nullptr) {
-      std::rethrow_exception(future_data->GetException());
+  std::call_once(once_flag_, [this]() {
+    if (future_.valid()) {
+      // cppcheck-suppress unreadVariable
+      GilReleaseWithCheck gil_release;
+      future_data_ = future_.get();
     }
-    future_data_ = future_data;
-  }
+  });
+
   if (future_data_ != nullptr) {
+    if (future_data_->GetException() != nullptr) {
+      MS_LOG(DEBUG) << "Found exception in future data. Rethrow the exception.";
+      std::rethrow_exception(future_data_->GetException());
+    }
     return future_data_->GetData();
   } else {
+    MS_LOG(ERROR) << "The future data is null";
     return nullptr;
   }
 }

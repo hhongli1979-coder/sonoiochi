@@ -23,6 +23,8 @@ from ...operations._sequence_ops import tuple_greater_equal, list_greater_equal
 # using ".register" decorator
 greater_equal = base.MultitypeFuncGraph("greater_equal", True)
 
+greater_equal.set_need_raise()
+
 
 @greater_equal.register("Number", "Number")
 def _greater_equal_scala(x, y):

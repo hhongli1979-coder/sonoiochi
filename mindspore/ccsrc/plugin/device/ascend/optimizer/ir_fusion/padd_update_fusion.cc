@@ -18,12 +18,12 @@
 #include <memory>
 #include <string>
 #include <utility>
-#include "mindspore/core/ops/array_ops.h"
+#include "ops/array_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "frontend/optimizer/opt.h"
 #include "include/backend/optimizer/helper.h"
-#include "common/util/platform_info.h"
+#include "external/platform/platform_info.h"
 
 namespace mindspore {
 namespace opt {

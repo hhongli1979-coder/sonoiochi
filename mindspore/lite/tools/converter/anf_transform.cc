@@ -135,6 +135,7 @@
 #include "tools/common/string_util.h"
 #include "src/common/common.h"
 #include "tools/optimizer/graph/miniaturization_pass.h"
+#include "tools/optimizer/graph/scalar_op_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -708,6 +709,20 @@ int AnfTransform::RunPass(const FuncGraphPtr &old_graph, const std::shared_ptr<C
     return RET_ERROR;
   }
 
+  if (CheckExternalExtension(param)) {
+    MS_LOG(ERROR) << "Unsupported external extension with quantization.";
+    return RET_ERROR;
+  }
+  // QATTransform will infer all subgraphs and should be executed before ControlFlowPass.
+  // After ControlFlowPass, there will be some ops that cannot be handled in the main graph, therefore, The
+  // InferShapePass cannot be executed.
+  auto qat_transform = quant::QATTransform(old_graph, param);
+  status = qat_transform.Transform();
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Do QATTransform failed.";
+    return RET_ERROR;
+  }
+
   status = RunGraphPass(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Run convert pass failed.";
@@ -753,22 +768,21 @@ STATUS AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, const std
     return RET_ERROR;
   }
 
-  if (CheckExternalExtension(param)) {
-    MS_LOG(ERROR) << "Unsupported external extension with quantization.";
-    return RET_ERROR;
-  }
-  auto qat_transform = quant::QATTransform(old_graph, param);
-  auto status = qat_transform.Transform();
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Do QATTransform failed.";
-    return RET_ERROR;
-  }
-
-  status = DoQuantize(old_graph, param);
+  auto status = DoQuantize(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do Quantize failed.";
     return RET_ERROR;
   }
+
+#ifdef MSLITE_ENABLE_GRAPH_KERNEL
+  if (param->device.find("Ascend") == std::string::npos) {
+    if (GraphKernelOptimize(old_graph, param) != RET_OK) {
+      MS_LOG(ERROR) << "Do graphkernel optimization failed.";
+      return RET_ERROR;
+    }
+  }
+#endif
+
   status = DoFormatForMindIR(old_graph, param);
   if (status != RET_OK) {
     return RET_ERROR;
@@ -795,7 +809,8 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
     {"DeleteRedundantTranspose", std::make_shared<opt::DeleteRedundantTranspose>(), false},
     {"SpecialNodePostProcess", std::make_shared<opt::SpecialNodePostProcess>(), false},
     {"DecreaseTransposeAlgo", std::make_shared<opt::DecreaseTransposeAlgo>(fmk, is_train), true},
-    {"RemoveUnusedAddNodePass", std::make_shared<opt::RemoveUnusedAddNodePass>(), false}};
+    {"RemoveUnusedAddNodePass", std::make_shared<opt::RemoveUnusedAddNodePass>(), false},
+    {"ScalarOpPass", std::make_shared<opt::ScalarOpPass>(), true}};
   for (const auto &pass_info : pass_infos) {
     MS_CHECK_TRUE_RET(std::get<1>(pass_info) != nullptr, false);
     PassStorage::StorePass(std::get<0>(pass_info), std::get<1>(pass_info), std::get<opt::kInputIndexTwo>(pass_info));
@@ -837,15 +852,6 @@ STATUS AnfTransform::Transform(const FuncGraphPtr &main_graph, const std::shared
     MS_LOG(ERROR) << "optimizer failed.";
     return RET_NULL_PTR;
   }
-
-#ifdef MSLITE_ENABLE_GRAPH_KERNEL
-  if (param->device.find("Ascend") == std::string::npos) {
-    if (GraphKernelOptimize(main_graph, param) != RET_OK) {
-      MS_LOG(ERROR) << "Run graphkernel optimization failed.";
-      return RET_NULL_PTR;
-    }
-  }
-#endif
 
   return RET_OK;
 }

@@ -21,7 +21,9 @@
 #include <vector>
 #include <set>
 #include <shared_mutex>
-#include "mindspore/core/ops/sequence_ops.h"
+#include "ops/ascend_op_name.h"
+#include "ops/nn_optimizer_op_name.h"
+#include "ops/sequence_ops.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -36,7 +38,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/debug/env_config_parser.h"
-#include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
@@ -155,7 +157,8 @@ bool KernelRuntime::NodeOutputDeviceAddressExist(const AnfNodePtr &kernel, size_
     // In subgraph sink mode, if the kernel does not need allocate memory, it cannot be skipped.
     const auto &address = AnfAlgo::GetOutputAddr(kernel, index, IsNeedAllocMem(kernel, index));
     MS_EXCEPTION_IF_NULL(address);
-    return address->GetDeviceType() == GetTargetDeviceType();
+    return address->GetDeviceType() == GetTargetDeviceType() &&
+           address->format() == AnfAlgo::GetOutputFormat(kernel, 0);
   }
   return false;
 }
@@ -1237,7 +1240,7 @@ void KernelRuntime::GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod
   auto cnode = kernel->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto cnode_name = common::AnfAlgo::GetCNodeName(cnode);
-  if (cnode_name == kMemSetOpName || cnode_name == kDynamicAtomicAddrCleanOpName) {
+  if (cnode_name == kMemSetOpName) {
     return GenAddrCleanLaunchArgs(cnode, &(kernel_launch_info->inputs_));
   }
   auto ms_context = MsContext::GetInstance();
@@ -1469,7 +1472,7 @@ void KernelRuntime::AssignKernelAddress(const std::shared_ptr<MemScheduler> &mem
   auto cnode = kernel->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto cnode_name = common::AnfAlgo::GetCNodeName(cnode);
-  if (cnode_name == kMemSetOpName || cnode_name == kDynamicAtomicAddrCleanOpName) {
+  if (cnode_name == kMemSetOpName) {
     return GenAddrCleanLaunchArgs(cnode, &(kernel_launch_info->inputs_), mem_scheduler);
   }
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);

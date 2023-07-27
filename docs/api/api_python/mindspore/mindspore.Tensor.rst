@@ -18,7 +18,7 @@ mindspore.Tensor
 
     .. note::
         `input_data` 的默认值 ``None`` 只作为一个占位符，并不意味着可以创建一个NoneType的Tensor。
-        当前对`shape`中包含0的Tensor支持的不完善。
+        当前对 `shape` 中包含0的Tensor支持的不完善。
 
 .. mscnautosummary::
     :toctree: Tensor
@@ -89,6 +89,7 @@ mindspore.Tensor
     mindspore.Tensor.copysign
     mindspore.Tensor.cos
     mindspore.Tensor.cosh
+    mindspore.Tensor.count_nonzero
     mindspore.Tensor.cov
     mindspore.Tensor.cross
     mindspore.Tensor.cummax
@@ -96,7 +97,6 @@ mindspore.Tensor
     mindspore.Tensor.cumprod
     mindspore.Tensor.cumsum
     mindspore.Tensor.deg2rad
-    mindspore.Tensor.det
     mindspore.Tensor.diag
     mindspore.Tensor.diagflat
     mindspore.Tensor.diagonal
@@ -277,6 +277,7 @@ mindspore.Tensor
     mindspore.Tensor.scatter_sub
     mindspore.Tensor.searchsorted
     mindspore.Tensor.select
+    mindspore.Tensor.select_scatter
     mindspore.Tensor.set_const_arg
     mindspore.Tensor.sgn
     mindspore.Tensor.shape
@@ -288,6 +289,7 @@ mindspore.Tensor
     mindspore.Tensor.sinc
     mindspore.Tensor.sinh
     mindspore.Tensor.size
+    mindspore.Tensor.slice_scatter
     mindspore.Tensor.slogdet
     mindspore.Tensor.sort
     mindspore.Tensor.split
@@ -313,6 +315,7 @@ mindspore.Tensor
     mindspore.Tensor.to
     mindspore.Tensor.to_coo
     mindspore.Tensor.to_csr
+    mindspore.Tensor.tolist
     mindspore.Tensor.topk
     mindspore.Tensor.trace
     mindspore.Tensor.transpose
@@ -320,6 +323,8 @@ mindspore.Tensor
     mindspore.Tensor.triu
     mindspore.Tensor.true_divide
     mindspore.Tensor.trunc
+    mindspore.Tensor.type
+    mindspore.Tensor.type_as
     mindspore.Tensor.unbind
     mindspore.Tensor.unfold
     mindspore.Tensor.unique_consecutive

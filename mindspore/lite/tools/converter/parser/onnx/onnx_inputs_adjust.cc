@@ -22,17 +22,27 @@
 #include "mindspore/core/ops/random_ops.h"
 #include "mindspore/core/ops/lite_ops.h"
 #include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "ops/resize.h"
 #include "ops/random_normal.h"
+#include "ops/roi_align.h"
+#include "ops/concat.h"
+#include "ops/reshape.h"
+#include "ops/cast.h"
+#include "ops/multinomial.h"
+#include "ops/one_hot.h"
 #include "include/errorcode.h"
 #include "nnacl/op_base.h"
 #include "tools/common/tensor_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/common/node_util.h"
+#include "tools/lite_exporter/fetch_content.h"
 
 namespace mindspore::lite {
 namespace {
 const std::vector<int> kNH2NCPerm = {0, 3, 1, 2};
+constexpr int kInputNum3 = 3;
+constexpr int kInputNum4 = 4;
 
 STATUS AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int input_num,
                       const std::string &attr_name) {
@@ -457,6 +467,134 @@ STATUS AdjustGatherD(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   cnode->set_inputs(new_inputs);
   return RET_OK;
 }
+
+STATUS AdjustROIAlign(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  MS_ASSERT(func_graph != nullptr && cnode != nullptr);
+  if (cnode->inputs().size() != kInputNum4) {
+    MS_LOG(INFO) << "RoiAlign input size is not 3, does not need to adjust.";
+    return RET_OK;
+  }
+  auto rois = cnode->inputs()[THIRD_INPUT];
+  auto batch_indices = cnode->inputs()[FOURTH_INPUT];
+  auto abstract = batch_indices->abstract();
+  auto cast_node =
+    opt::GenCastNode(func_graph, batch_indices, cnode->fullname_with_scope() + "_Cast", kNumberTypeFloat32, abstract);
+  if (cast_node == nullptr) {
+    MS_LOG(ERROR) << "Create cast node failed.";
+    return RET_ERROR;
+  }
+  std::string batch_shape = cast_node->Shape()->ToString();
+
+  batch_shape.erase(std::remove(batch_shape.begin(), batch_shape.end(), '('), batch_shape.end());
+  batch_shape.erase(std::remove(batch_shape.begin(), batch_shape.end(), ')'), batch_shape.end());
+
+  int batch_shape_num;
+  try {
+    batch_shape_num = std::stoi(batch_shape);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Get shape of batch_indices failed. " << e.what();
+    return RET_ERROR;
+  }
+
+  std::vector<int> shape = {batch_shape_num, 1};
+  auto new_reshape_node = opt::GenReshapeNode(func_graph, cast_node, shape, cnode->fullname_with_scope() + "_Reshape");
+  if (new_reshape_node == nullptr) {
+    MS_LOG(ERROR) << "Create reshape node failed.";
+    return RET_ERROR;
+  }
+  auto concat_prim = std::make_shared<ops::Concat>();
+  MS_CHECK_TRUE_MSG(concat_prim != nullptr, RET_ERROR, "Create concat prim failed");
+  auto concat_prim_c = concat_prim->GetPrim();
+  MS_CHECK_TRUE_MSG(concat_prim_c != nullptr, RET_ERROR, "Create concat primc failed");
+  concat_prim->set_axis(1);
+  ValueNodePtr value_node = NewValueNode(concat_prim_c);
+  MS_CHECK_TRUE_MSG(value_node != nullptr, RET_ERROR, "Create value node failed");
+  std::vector<AnfNodePtr> op_inputs = {value_node, new_reshape_node, rois};
+  auto new_concat_node = func_graph->NewCNode(op_inputs);
+  if (new_concat_node == nullptr) {
+    MS_LOG(ERROR) << "Create concat node failed.";
+    return RET_ERROR;
+  }
+  new_concat_node->set_fullname_with_scope(cnode->fullname_with_scope() + "_Concat");
+
+  std::vector<AnfNodePtr> new_inputs;
+  new_inputs.push_back(cnode->inputs()[FIRST_INPUT]);
+  new_inputs.push_back(cnode->inputs()[SECOND_INPUT]);
+  new_inputs.push_back(new_concat_node);
+  cnode->set_inputs(new_inputs);
+  opt::UpdateManager(func_graph);
+  return RET_OK;
+}
+
+STATUS AdjustMultinomial(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool *need_update_manager) {
+  MS_ASSERT(func_graph != nullptr && cnode != nullptr);
+  auto multinomial_node = ops::GetOperator<ops::Multinomial>(cnode->input(0));
+  MS_CHECK_TRUE_RET(multinomial_node != nullptr, RET_ERROR);
+
+  auto prim = multinomial_node->GetPrim();
+  MS_CHECK_TRUE_RET(prim != nullptr, RET_ERROR);
+
+  MS_CHECK_TRUE_RET(prim->GetAttr("sample_size") != nullptr, RET_ERROR);
+  int64_t sample_size = GetValue<int64_t>(prim->GetAttr("sample_size"));
+  auto num_samples_val = static_cast<int32_t>(sample_size);
+
+  auto sample_parameter_ptr =
+    mindspore::opt::BuildIntValueParameterNode(func_graph, num_samples_val, "num_samples", true);
+  MS_CHECK_TRUE_RET(sample_parameter_ptr != nullptr, RET_ERROR);
+
+  std::vector<AnfNodePtr> new_inputs;
+  new_inputs.push_back(cnode->inputs()[FIRST_INPUT]);
+  new_inputs.push_back(cnode->inputs()[SECOND_INPUT]);
+  new_inputs.push_back(static_cast<AnfNodePtr>(sample_parameter_ptr));
+  cnode->set_inputs(new_inputs);
+  *need_update_manager = true;
+  opt::UpdateManager(func_graph);
+  return RET_OK;
+}
+
+STATUS AdjustOneHot(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  MS_ASSERT(func_graph != nullptr && cnode != nullptr);
+  auto onehot_node = ops::GetOperator<ops::OneHot>(cnode->input(0));
+  MS_CHECK_TRUE_RET(onehot_node != nullptr, RET_ERROR);
+
+  auto prim = onehot_node->GetPrim();
+  MS_CHECK_TRUE_RET(prim != nullptr, RET_ERROR);
+
+  auto value_input = cnode->inputs()[kInputNum3];
+  MS_CHECK_TRUE_RET(value_input != nullptr, RET_ERROR);
+
+  DataInfo data_info;
+  if (cnode->inputs().size() > kInputNum3 &&
+      FetchDataFromParameterNode(cnode, kInputNum3, converter::kFmkTypeMs, &data_info, true) == lite::RET_OK) {
+    if (data_info.data_type_ != static_cast<int>(kNumberTypeFloat32)) {
+      MS_LOG(ERROR) << "data_type not correct";
+      return RET_ERROR;
+    }
+    if (data_info.data_.data() == nullptr) {
+      MS_LOG(ERROR) << "data is nullptr. " << cnode->fullname_with_scope();
+      return RET_ERROR;
+    }
+    auto data1 = reinterpret_cast<float *>(data_info.data_.data())[FIRST_INPUT];
+    auto data2 = reinterpret_cast<float *>(data_info.data_.data())[SECOND_INPUT];
+    auto off_value_parameter = mindspore::opt::BuildFloatValueParameterNode(
+      func_graph, data1, cnode->fullname_with_scope() + "_off_value", true);
+    MS_CHECK_TRUE_RET(off_value_parameter != nullptr, RET_ERROR);
+
+    auto on_value_parameter =
+      mindspore::opt::BuildFloatValueParameterNode(func_graph, data2, cnode->fullname_with_scope() + "_on_value", true);
+    MS_CHECK_TRUE_RET(on_value_parameter != nullptr, RET_ERROR);
+
+    std::vector<AnfNodePtr> new_inputs;
+    new_inputs.push_back(cnode->inputs()[FIRST_INPUT]);
+    new_inputs.push_back(cnode->inputs()[SECOND_INPUT]);
+    new_inputs.push_back(cnode->inputs()[THIRD_INPUT]);
+    new_inputs.push_back(static_cast<AnfNodePtr>(on_value_parameter));
+    new_inputs.push_back(static_cast<AnfNodePtr>(off_value_parameter));
+    cnode->set_inputs(new_inputs);
+    opt::UpdateManager(func_graph);
+  }
+  return RET_OK;
+}
 }  // namespace
 
 bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph, const converter::ConverterParameters &flag) {
@@ -502,6 +640,12 @@ bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph, const converter::Co
       status = AdjustGatherD(func_graph, cnode);
     } else if (opt::CheckPrimitiveType(node, prim::kPrimUnsqueeze)) {
       status = AdjustUnsqueeze(&need_update_manager, cnode);
+    } else if (opt::CheckPrimitiveType(node, prim::kPrimROIAlign)) {
+      status = AdjustROIAlign(func_graph, cnode);
+    } else if (opt::CheckPrimitiveType(node, prim::kPrimMultinomial)) {
+      status = AdjustMultinomial(func_graph, cnode, &need_update_manager);
+    } else if (opt::CheckPrimitiveType(node, prim::kPrimOneHot)) {
+      status = AdjustOneHot(func_graph, cnode);
     } else {
       continue;
     }

@@ -18,6 +18,7 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
+#include "ops/array_op_name.h"
 
 namespace mindspore::expander::bprop {
 REG_BPROP_BUILDERS_BEGIN(GradInnerOps)
@@ -49,7 +50,7 @@ REG_BPROP_BUILDER("MatmulDDS.NotReady").SetUnusedInputs({i2, i3, i5}).SetBody(BO
   auto dk = ib->TupleGetItem(tmp, kIndex1);
   ShapeVector shape = {1, 0, 3, 2};
   dk = ib->Transpose(dk, shape);
-  return {dq, dk, ib->ZerosLike(local_mask), ib->ZerosLike(global_mask)};
+  return {dq, dk, ib->OutZeros(local_mask), ib->OutZeros(global_mask)};
 });
 
 REG_BPROP_BUILDER("ResizeBilinearV2").SetUnusedInputs({i1, i2}).SetBody(BODYFUNC(ib) {
@@ -59,7 +60,7 @@ REG_BPROP_BUILDER("ResizeBilinearV2").SetUnusedInputs({i1, i2}).SetBody(BODYFUNC
   auto dx = ib->Emit(
     "ResizeBilinearGrad", {dout, x},
     {{"align_corners", ib->GetAttr("align_corners")}, {"half_pixel_centers", ib->GetAttr("half_pixel_centers")}});
-  return {dx, ib->ZerosLike(size)};
+  return {dx, ib->OutZeros(size)};
 });
 
 REG_BPROP_BUILDER("ConvertToDynamic").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
@@ -91,7 +92,7 @@ REG_BPROP_BUILDER("FillV2").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
     axis.push_back(i);
   }
   auto dvalue = ib->ReduceSum(dout, axis);
-  return {ib->ZerosLike(shape), ib->Cast(dvalue, dout_typeptr)};
+  return {ib->OutZeros(shape), ib->Cast(dvalue, dout_typeptr)};
 });
 
 REG_BPROP_BUILDER("TensorCopySlices").SetUnusedInputs({i0, i5}).SetBody(BODYFUNC(ib) {
@@ -112,7 +113,7 @@ REG_BPROP_BUILDER("TensorCopySlices").SetUnusedInputs({i0, i5}).SetBody(BODYFUNC
                                {kAttrEllipsisMask, MakeValue(ellipsis_mask)},
                                {kAttrNewAxisMask, MakeValue(new_axis_mask)},
                                {kAttrShrinkAxisMask, MakeValue(shrink_axis_mask)}});
-  return {x_grad, update_grad, ib->ZerosLike(begin), ib->ZerosLike(end), ib->ZerosLike(stride)};
+  return {x_grad, update_grad, ib->OutZeros(begin), ib->OutZeros(end), ib->OutZeros(stride)};
 });
 
 REG_BPROP_BUILDER("Roll").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
@@ -140,7 +141,7 @@ REG_BPROP_BUILDER("DynamicResizeNearestNeighbor").SetUnusedInputs({i0, i1, i2}).
   auto dout = ib->GetInput(kIndex3);
   auto res = ib->ShapeCalc(g_dynamic_resize_nearest_neighbor, {inputs})[0];
   return {ib->Emit("ResizeNearestNeighborGrad", {dout, res}, {{"align_corners", ib->GetAttr("align_corners")}}),
-          ib->ZerosLike(size)};
+          ib->OutZeros(size)};
 });
 
 REG_BPROP_BUILDER("ParallelResizeBilinear").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
@@ -153,7 +154,7 @@ REG_BPROP_BUILDER("ParallelResizeBilinear").SetUnusedInputs({i2}).SetBody(BODYFU
                       {"dst_start_w", ib->GetAttr("dst_start_w")},
                       {"align_corners", ib->GetAttr("align_corners")},
                       {"half_pixel_centers", MakeValue(false)}});
-  return {dx, ib->ZerosLike(size)};
+  return {dx, ib->OutZeros(size)};
 });
 
 REG_BPROP_BUILDER("DynamicBroadcastTo").SetBody([](const BpropIRBuilder *ib) -> NodePtrList {
@@ -176,14 +177,37 @@ REG_BPROP_BUILDER("DynamicBroadcastTo").SetBody([](const BpropIRBuilder *ib) -> 
     reduced_grad = ib->Cast(reduced_grad, dout_dtype_id);
   }
   auto dx = ib->Reshape(reduced_grad, ib->Shape(x));
-  return {dx, ib->ZerosLike(shp)};
+  return {dx, ib->OutZeros(shp)};
 });
 
 REG_BPROP_BUILDER("SiLU").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
-  auto out = ib->GetInput(kIndex0);
+  auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("SiLUGrad", {dout, out});
+  auto dx = ib->Emit("SiLUGrad", {dout, x});
   return {dx};
 });
+
+REG_BPROP_BUILDER("SiLUGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto grad = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto sig = ib->Emit("Sigmoid", {y});
+  auto mul0 = ib->Mul(grad, y);
+  auto sig_grad1 = ib->Emit("SigmoidGrad", {sig, dout});
+  auto mul1 = ib->Mul(grad, sig_grad1);
+  auto mul2 = ib->Mul(mul0, dout);
+  auto mul3 = ib->Mul(ib->Tensor(2, ib->GetDtype(sig)), sig);
+  auto sub1 = ib->Sub(ib->Tensor(1, ib->GetDtype(mul3)), mul3);
+  auto mul4 = ib->Mul(mul2, sub1);
+  auto mul5 = ib->Mul(grad, dout);
+  auto add1 = ib->Add(mul4, mul5);
+  auto sig_grad2 = ib->Emit("SigmoidGrad", {sig, add1});
+  auto add2 = ib->Add(mul1, sig_grad2);
+  auto mul6 = ib->Mul(sig, dout);
+  auto mul7 = ib->Mul(y, sig_grad1);
+  auto add3 = ib->Add(mul6, mul7);
+  return {add3, add2};
+});
+
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

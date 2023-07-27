@@ -96,7 +96,10 @@ def _slice_parameter(parameter, phase, layout):
     new_param = parameter.init_data(layout, set_sliced=True)
     parameter = new_param
     graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
-    if not parameter.sliced and (layout is not None) and (parameter.size != 1):
+    if layout is None:
+        parameter.sliced = True
+        return
+    if not parameter.sliced:
         new_tensor = _load_tensor_by_layout(parameter, layout)
         parameter.set_data(new_tensor, True)
 
@@ -331,7 +334,7 @@ def _parallel_predict_check():
         dataset_strategy = context.get_auto_parallel_context("dataset_strategy")
         is_shard_dataset_mp = (dataset_strategy and dataset_strategy not in ("data_parallel", "full_batch"))
         if not context.get_auto_parallel_context("full_batch") and not is_shard_dataset_mp:
-            raise RuntimeError('Model prediction only supports full batch dataset. Please set "full_batch" with True.')
+            logger.warning('Using non full-batch dataset in model prediction may lead to incorrect data.')
 
 
 def _check_similar_layout(tensor_layout1, tensor_layout2):
@@ -415,15 +418,24 @@ def _grads_divided_by_device_num_if_recomputation(grads):
     """
     If in pynative parallel and full_batch is True, divide grads by device num to ensure that the gradients is correct.
     """
-    if grads is None or not _is_pynative_parallel() or not _get_full_batch():
+    if not _is_pynative_parallel() or not _get_full_batch():
         return grads
 
-    device_num = Tensor(_get_device_num(), grads[0].dtype)
+    device_num = _get_device_num()
     logger.info(f"In PyNative mode, when parallel mode is in "
                 f"({context.ParallelMode.SEMI_AUTO_PARALLEL}, {context.ParallelMode.AUTO_PARALLEL}) and "
                 f"full_batch is Ture, the gradients will be automatically divided by device_num({device_num}).")
-    new_grads = ()
-    for grad in grads:
-        new_grads += (grad / device_num,)
 
+    if not isinstance(grads, (tuple, Tensor)):
+        raise ValueError(f"The type of grads must be either Tuple[Tensor] or Tensor, but got {type(grads)}.")
+
+    if isinstance(grads, tuple):
+        new_grads = ()
+        if grads:
+            device_num_tensor = Tensor(device_num, grads[0].dtype)
+            for grad in grads:
+                new_grads += (grad / device_num_tensor,)
+    else:
+        device_num_tensor = Tensor(device_num, grads.dtype)
+        new_grads = grads / device_num_tensor
     return new_grads

@@ -38,7 +38,7 @@
 #include "include/common/utils/comm_manager.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "pipeline/jit/parse/resolve.h"
+#include "pipeline/jit/ps/parse/resolve.h"
 #include "frontend/parallel/step_parallel.h"
 #include "utils/tensor_construct_utils.h"
 
@@ -284,7 +284,7 @@ class ZeroLikeFillZero : public AnfVisitor {
  public:
   ZeroLikeFillZero() {
     py::gil_scoped_acquire gil;
-    PrimFill_ = prim::GetPythonOps("fill_", "mindspore.ops.functional")->cast<PrimitivePtr>();
+    PrimFill_ = prim::GetPythonOps("fill", "mindspore.ops.functional")->cast<PrimitivePtr>();
     PrimShape_ = prim::GetPythonOps("shape_", "mindspore.ops.functional")->cast<PrimitivePtr>();
     PrimDType_ = prim::GetPythonOps("dtype", "mindspore.ops.functional")->cast<PrimitivePtr>();
   }

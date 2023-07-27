@@ -16,40 +16,40 @@
 
 #include "frontend/parallel/step_parallel_utils.h"
 
-#include <cinttypes>
 #include <algorithm>
+#include <cinttypes>
 
 #include <map>
+#include <memory>
+#include <queue>
 #include <set>
 #include <string>
 #include <utility>
-#include <queue>
-#include <memory>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "utils/hash_map.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
-#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/device_manager.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/graph_util/graph_info.h"
 #include "frontend/parallel/graph_util/node_info.h"
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/parameter_manager.h"
-#include "frontend/parallel/dynamic_creator.h"
+#include "include/common/utils/comm_manager.h"
+#include "include/common/utils/parallel_context.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
-#include "utils/trace_base.h"
-#include "include/common/utils/comm_manager.h"
+#include "ops/array_ops.h"
+#include "ops/framework_ops.h"
+#include "ops/nn_ops.h"
+#include "ops/other_ops.h"
+#include "ops/sequence_ops.h"
+#include "utils/parallel_node_check.h"
+#include "utils/hash_map.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
-#include "mindspore/core/utils/parallel_node_check.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace parallel {
@@ -80,8 +80,18 @@ bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
 }
 
 bool IsSomePrimitiveList(const CNodePtr &cnode, const std::set<string> &check_list) {
-  return std::any_of(check_list.begin(), check_list.end(),
-                     [cnode](const string &in) { return IsSomePrimitive(cnode, in); });
+  if (!cnode) {
+    return false;
+  }
+  ValueNodePtr anf_node = cnode->input(0)->cast<ValueNodePtr>();
+  if (!anf_node) {
+    return false;
+  }
+  PrimitivePtr prim = anf_node->value()->cast<PrimitivePtr>();
+  if (!prim) {
+    return false;
+  }
+  return std::any_of(check_list.begin(), check_list.end(), [prim](const string &in) { return prim->name() == in; });
 }
 
 bool IsIgnoreSplitTensor(const CNodePtr &node, int64_t index) {
@@ -330,8 +340,8 @@ int64_t GetTupleGetItemIndex(const CNodePtr &cnode) {
 
 static bool IsNoNeedRedistribution(const CNodePtr &use_cnode, int use_index) {
   return (IsPrimitiveCNode(use_cnode, prim::kPrimDepend) && use_index != 1) || use_cnode->input(0)->isa<CNode>() ||
-         IsPrimitiveCNode(use_cnode, prim::kPrimUpdateState) || IsPrimitiveCNode(use_cnode, prim::kPrimSwitch) ||
-         IsPrimitiveCNode(use_cnode, prim::kPrimShape) || IsPrimitiveCNode(use_cnode, prim::kPrimTensorShape);
+         IsOneOfPrimitiveCNode(use_cnode, {prim::kPrimUpdateState, prim::kPrimSwitch, prim::kPrimShape,
+                                           prim::kPrimTensorShape, prim::kPrimDType});
 }
 
 std::vector<std::pair<AnfNodePtr, int>> FuncGraphNodeUsers(const std::pair<AnfNodePtr, int> &node_pair) {
@@ -347,7 +357,7 @@ std::vector<std::pair<AnfNodePtr, int>> FuncGraphNodeUsers(const std::pair<AnfNo
     auto param = fg_parameters[IntToSize(node_pair.second - 1)];
     auto manager = fg->manager();
     auto param_node_users = manager->node_users()[param];
-    std::copy(param_node_users.begin(), param_node_users.end(), std::back_inserter(func_users_vector));
+    (void)std::copy(param_node_users.begin(), param_node_users.end(), std::back_inserter(func_users_vector));
   }
   return func_users_vector;
 }
@@ -733,7 +743,7 @@ std::pair<std::shared_ptr<AnfNode>, int> BFSParallelCareNode(const AnfNodePtr &n
     } else {
       if (IsSomePrimitive(cnode, RETURN)) {
         FindReturnUser(cnode, all_nodes, &queue_node);
-      } else if (IsSomePrimitive(cnode, prim::kTupleGetItem)) {
+      } else if (IsSomePrimitive(cnode, kTupleGetItemOpName)) {
         auto tuple_index = LongToSize(GetValue<int64_t>(GetValueNode(cnode->input(2))));
         if (tuple_index != IntToSize(index - 1)) {
           continue;
@@ -913,7 +923,7 @@ bool IsSplittableOperator(const std::string &op_name) {
      SOFTPLUS, SOFTSIGN, GREATEREQUAL, LESSEQUAL, LESS, APPROXIMATEEQUAL, MOD, UNIQUE, UNSORTED_SEGMENT_SUM,
      UNSORTED_SEGMENT_MIN, REPEAT_ELEMENTS, TENSOR_DOT, RANGE, UNIFORM_CANDIDATE_SAMPLER, SLICE, SELECT, GATHERD,
      UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, SCATTER_ND_UPDATE, SCATTER_ND_ADD, SCATTER_ND_SUB,
-     TENSOR_SCATTER_UPDATE, TENSOR_SCATTER_ADD, TENSOR_SCATTER_SUB, TENSOR_SCATTER_MAX, TENSOR_SCATTER_MIN,
+     TENSOR_SCATTER_UPDATE, TENSOR_SCATTER_ADD, TENSOR_SCATTER_SUB, TENSOR_SCATTER_MAX, TENSOR_SCATTER_MIN, WKV,
      TENSOR_SCATTER_MUL, TENSOR_SCATTER_DIV, VIRTUAL_OUTPUT, CONV2D_BACK_PROP_INPUT, CONV2D_TRANSPOSE, SORT, PAD_V3,
      MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, RESIZE_BILINEAR, RESIZE_NEAREST_NEIGHBOR, FAST_GELU, IOU, BOUNDING_BOX_ENCODE,
      RANDOM_CHOICE_WITH_MASK, CROP_AND_RESIZE, ROI_ALIGN, REDUCE_PROD, REDUCE_ANY, REDUCE_ALL, ARGMAX, ARGMIN, ARGMINV2,
@@ -925,7 +935,8 @@ bool IsSplittableOperator(const std::string &op_name) {
      CHECK_VALID, INVERT, SCATTER_ADD, SCATTER_DIV, SCATTER_MUL, SCATTER_MAX, SCATTER_MIN, SCATTER_SUB, UNIQUE_WITH_PAD,
      POPULATION_COUNT, IDENTITY, BESSELI0, BESSELI1, BESSELJ0, BESSELJ1, CUM_MAX, CUM_MIN, HYPOT, IGAMMA, IGAMMAC,
      LEFT_SHIFT, RIGHT_SHIFT, NEXT_AFTER, ZETA, REVERSEV2, LGAMMA, TRUNC, BETAINC, GCD, CHOLESKY, CONV3D, MAXPOOL_3D,
-     AVGPOOL_3D};
+     AVGPOOL_3D, FILLV2, FAKE_QUANT_PER_LAYER, FAKE_QUANT_PER_CHANNEL, MIN_MAX_UPDATE_PER_LAYER,
+     MIN_MAX_UPDATE_PER_CHANNEL};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -1012,12 +1023,15 @@ OperatorInfoPtr OperatorInstance(const PrimitivePtr &prim, const PrimitiveAttrs 
     MS_LOG(INFO) << "Operator " << prim->name() << " is not supported yet in auto parallel mode. Use Stand Alone";
     return operator_;
   }
-  auto input_shape = shape_list.at(0);
+  auto input_shape = shape_list[0];
+  auto output_shape = shape_list[1];
   MS_EXCEPTION_IF_NULL(g_device_manager);
   auto device_num = g_device_manager->stage_device_num();
   MS_EXCEPTION_IF_ZERO("device_num", device_num);
-  if (input_shape[0].empty() || input_shape[0][0] % device_num != 0) {
-    MS_LOG(INFO) << "Operator " << prim->name() << " use Stand Alone";
+  if (input_shape[0].empty() || input_shape[0][0] % device_num != 0 || output_shape[0].empty() ||
+      output_shape[0][0] % device_num != 0) {
+    MS_LOG(INFO) << "Operator " << prim->name() << " use Stand Alone, the input shape is " << input_shape
+                 << ", the output shape is " << output_shape;
     operator_ = OperatorInstanceByName(STAND_ALONE, attrs, shape_list);
     prim->AddAttr(STAND_ALONE, MakeValue<bool>(true));
     return operator_;
@@ -1072,8 +1086,9 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
       input_shapes = GetRefKeyNodeShape(input, func_graph);
     } else if (input->isa<CNode>() || IsValueNode<Tensor>(input) || input->isa<Parameter>() ||
                ((IsValueNode<ValueList>(input) || IsValueNode<ValueTuple>(input)) && (inputs_size == concat_size))) {
-      if (IsSomePrimitiveList(node, CANDIDATE_DYNAMIC_VALUE_OPS) && IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
-        MS_LOG(INFO) << "may be dynamic shape, no need to get input's shape";
+      if (IsSomePrimitiveList(node, CANDIDATE_DYNAMIC_VALUE_OPS) &&
+          (IsPrimitiveCNode(input, prim::kPrimMakeTuple) || IsPrimitiveCNode(input, prim::kPrimShape))) {
+        MS_LOG(INFO) << "may be dynamic shape, no need to get input's shape, the node is " << node->ToString();
         continue;
       }
       input_shapes = GetNodeShape(input);
@@ -1157,7 +1172,7 @@ AnfNodePtr NewMicroMirrorPrimByMicroMirror(const FuncGraphPtr &func_graph, const
                                         micro_mirror->input(kIndex2)};
   auto new_mirror_node = func_graph->NewCNode(mirror_inputs);
   auto prim = GetCNodePrimitive(new_mirror_node);
-  prim->SetAttrs(prim_origin->attrs());
+  (void)prim->SetAttrs(prim_origin->attrs());
   new_mirror_node->set_attrs(micro_mirror->attrs());
   new_mirror_node->set_primal_attrs(micro_mirror->primal_attrs());
   return new_mirror_node;
@@ -1234,12 +1249,19 @@ OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
   auto &inputs = cnode->inputs();
   std::vector<ValuePtr> input_value;
   for (size_t index = 1; index < inputs.size(); ++index) {
-    if (inputs[index]->isa<ValueNode>()) {
-      input_value.push_back(GetValueNode(inputs[index]));
+    if (inputs[index]->isa<ValueNode>() || inputs[index]->isa<tensor::Tensor>()) {
+      (void)input_value.emplace_back(GetValueNode(inputs[index]));
       continue;
     } else if (IsPrimitiveCNode(inputs[index], prim::kPrimMakeTuple)) {
       auto make_tuple_value = GetMakeTupleValue(inputs[index]);
       (void)input_value.emplace_back(make_tuple_value);
+      continue;
+    } else if (IsPrimitiveCNode(inputs[index], prim::kPrimShape)) {
+      auto shape_op_cnode = dyn_cast_ptr<CNode>(inputs[index]);
+      auto dst_shape = GetNodeShape(shape_op_cnode->input(1));
+      (void)input_value.emplace_back(MakeValue(dst_shape[0]));
+      MS_LOG(INFO) << "The prim is " << prim->name() << ", the input index is " << index - 1
+                   << ", is Shape op, dst shape is " << dst_shape;
       continue;
     }
     (void)input_value.emplace_back(nullptr);
@@ -1427,9 +1449,9 @@ bool CrossInterNode(CNodePtr *prev_cnode, ValueNodePtr *prev_prim_anf_node, Prim
 }
 
 bool IsCarePrevCNode(const CNodePtr &prev_cnode, const PrimitivePtr &prev_prim) {
-  return (IsValueNode<FuncGraph>(prev_cnode->input(0))) || (prev_prim->name() == prim::kTupleGetItem) ||
-         (prev_prim->name() == prim::kDepend) || (prev_prim->name() == prim::kMakeList) ||
-         (prev_prim->name() == prim::kLoad) || (prev_prim->name() == prim::kMakeTuple) ||
+  return (IsValueNode<FuncGraph>(prev_cnode->input(0))) || (prev_prim->name() == kTupleGetItemOpName) ||
+         (prev_prim->name() == kDependOpName) || (prev_prim->name() == kMakeListOpName) ||
+         (prev_prim->name() == kLoadOpName) || (prev_prim->name() == kMakeTupleOpName) ||
          IsAutoParallelCareNode(prev_cnode);
 }
 
@@ -1470,7 +1492,7 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
       } else if (IsAutoParallelCareNode(prev_cnode)) {
         name_inputs.push_back(prev_cnode->UniqueId());
         break;
-      } else if (prev_prim->name() == prim::kTupleGetItem) {
+      } else if (prev_prim->name() == kTupleGetItemOpName) {
         // In this case, 'prev_anf_node' is 'tuple_getitem', the actual precursor node is node before
         // this 'tuple_getitem'
         output_index = LongToSize(GetValue<int64_t>(GetValueNode(prev_cnode->input(INDEX_TWO))));
@@ -1484,7 +1506,7 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
         if (!IsAutoParallelCareNode(prev_cnode) && !IsValueNode<FuncGraph>(prev_cnode->input(0))) {
           MS_LOG(EXCEPTION) << "Did not create OperatorInfo for : " << prev_prim->name();
         }
-      } else if (prev_prim->name() == prim::kMakeTuple) {
+      } else if (prev_prim->name() == kMakeTupleOpName) {
         prev_node = prev_cnode->input(output_index + 1);
         prev_cnode = prev_node->cast<CNodePtr>();
         output_index = 0;
@@ -1493,7 +1515,7 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
           name_inputs.push_back(prev_node->UniqueId());
           break;
         }
-      } else if (prev_prim->name() == prim::kDepend || prev_prim->name() == prim::kLoad) {
+      } else if (prev_prim->name() == kDependOpName || prev_prim->name() == kLoadOpName) {
         // In this case, 'prev_anf_node' is 'depend', the actual precursor node is node before
         // this 'depend'
         prev_node = prev_cnode->input(1);
@@ -1636,6 +1658,15 @@ ParameterMap NodeParameterName(const CNodePtr &node, int64_t index, size_t curr_
       auto input_parameter = input->cast<ParameterPtr>();
       if (input_parameter->has_default() && (!only_trainable_params || ParameterRequireGrad(input_parameter))) {
         (void)param_names.emplace_back(std::make_pair(input_parameter->name(), input_parameter));
+        continue;
+      }
+      auto actual_param_node = RefParameterToActualParameter(input_parameter);
+      if (!actual_param_node) {
+        continue;
+      }
+      auto actual_param = actual_param_node->cast<ParameterPtr>();
+      if (!only_trainable_params || ParameterRequireGrad(actual_param)) {
+        (void)param_names.emplace_back(std::make_pair(actual_param->name(), actual_param));
       }
     } else if (input->isa<CNode>()) {
       CNodePtr cnode = input->cast<CNodePtr>();

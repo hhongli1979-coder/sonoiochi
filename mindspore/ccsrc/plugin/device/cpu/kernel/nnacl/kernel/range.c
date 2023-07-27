@@ -18,11 +18,12 @@
 #include "nnacl/kernel/default_kernel_base.h"
 #include "nnacl/range_parameter.h"
 #include "nnacl/fp32/range_fp32.h"
+#include "nnacl/tensor_c_utils.h"
 #ifdef ENABLE_FP16
 #include "nnacl/fp16/range_fp16.h"
 #endif
 
-int range_compute(KernelBase *self) {
+int RangeCompute(KernelBase *self) {
   TensorC *input = self->in_[FIRST_INPUT];
   NNACL_CHECK_NULL_RETURN_ERR(input);
   TensorC *output = self->out_[OUTPUT_INDEX];
@@ -59,10 +60,10 @@ int range_compute(KernelBase *self) {
 KernelBase *CreateRange(OpParameter *param, int data_type) {
   RangeStruct *range = (RangeStruct *)malloc(sizeof(RangeStruct));
   NNACL_CHECK_NULL_RETURN_NULL(range);
-  range->base_.release = default_release;
-  range->base_.prepare = default_prepare_1in_1out;
-  range->base_.resize = default_resize;
-  range->base_.compute = range_compute;
+  range->base_.Release = DefaultRelease;
+  range->base_.Prepare = DefaultPrepare1In1Out;
+  range->base_.Resize = DefaultResize;
+  range->base_.Compute = RangeCompute;
   return (KernelBase *)range;
 }
 

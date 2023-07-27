@@ -16,6 +16,8 @@
 
 #include <unordered_map>
 #include "plugin/device/gpu/optimizer/combine_optimizer_fusion.h"
+#include "ops/ascend_op_name.h"
+#include "ops/nn_optimizer_op_name.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
@@ -31,8 +33,8 @@ std::unordered_map<std::string, std::string> kOptimizerMap;
 
 void CombineOptimizerFusion::InitCombineOptimizer() {
   REGISTER_COMBINE_OPTIMIZER_TYPE(kOptimizerMap, kApplyMomentumOpName, kCombineMomentumOpName);
-  REGISTER_COMBINE_OPTIMIZER_TYPE(kOptimizerMap, kFusedScaleApplyMomentum, kCombineScaleMomentumOpName);
-  REGISTER_COMBINE_OPTIMIZER_TYPE(kOptimizerMap, kFusedWeightScaleApplyMomentum,
+  REGISTER_COMBINE_OPTIMIZER_TYPE(kOptimizerMap, kFusedScaleApplyMomentumOpName, kCombineScaleMomentumOpName);
+  REGISTER_COMBINE_OPTIMIZER_TYPE(kOptimizerMap, kFusedWeightScaleApplyMomentumOpName,
                                   kCombineWeightDecayScaleMomentumOpName);
 }
 
@@ -56,6 +58,22 @@ bool CombineOptimizerFusion::CheckFuncGraph(const FuncGraphPtr &graph) {
     } else if (type_vec != base_optimizer_input_types[node_name]) {
       return false;
     }
+  }
+  return true;
+}
+
+bool CombineOptimizerFusion::CheckCondition() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto enable_ps = ps::PSContext::instance()->is_ps_mode();
+  auto server_mode = ps::PSContext::instance()->server_mode();
+  if (enable_ps || server_mode == mindspore::ps::kServerModePS) {
+    return false;
+  }
+  auto ms_role = common::GetEnv(mindspore::ps::kEnvRole);
+  if (ms_role == mindspore::ps::kEnvRoleOfWorker || ms_role == mindspore::ps::kEnvRoleOfPServer ||
+      ms_role == mindspore::ps::kEnvRoleOfScheduler) {
+    return false;
   }
   return true;
 }
@@ -88,17 +106,13 @@ bool CombineOptimizerFusion::TransformOptimizerList(const std::vector<AnfNodePtr
 }
 
 bool CombineOptimizerFusion::Run(const FuncGraphPtr &graph) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto enable_ps = ps::PSContext::instance()->is_ps_mode();
-  auto server_mode = ps::PSContext::instance()->server_mode();
-  if (enable_ps || server_mode == mindspore::ps::kServerModePS) {
-    return false;
-  }
-
   MS_EXCEPTION_IF_NULL(graph);
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
+
+  if (!CheckCondition()) {
+    return false;
+  }
 
   if (!CheckFuncGraph(graph)) {
     return false;

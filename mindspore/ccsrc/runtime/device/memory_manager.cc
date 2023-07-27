@@ -39,7 +39,6 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
   if (!(device::CommonSomasAllocator::Assign(graph))) {
     MS_LOG(EXCEPTION) << "Somas Allocate Failed.";
   }
-
   size_t total_allocated_size = graph.somas_whole_block_size();
   MS_LOG(INFO) << "Graph " << graph.graph_id() << ": TotalSomasReuseDynamicSize [" << total_allocated_size << "]";
   if (total_allocated_size > 0) {
@@ -98,6 +97,8 @@ uint8_t *MemoryManager::MallocWorkSpaceMem(const AnfNodePtr &node, size_t index,
   }
   return MallocDynamicMem(size, false);
 }
+
+uint8_t *MemoryManager::MallocWorkSpaceMem(size_t size) { return MallocDynamicMem(size, false); }
 
 uint8_t *MemoryManager::MallocMem(MemType type, size_t size, const DeviceAddressPtr &address, uint32_t graph_id) {
   MS_EXCEPTION_IF_NULL(address);

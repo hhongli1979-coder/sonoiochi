@@ -29,7 +29,6 @@ namespace mindspore {
 static const int MAX_DIRECTORY_LENGTH = 1024;
 static const int MAX_FILENAME_LENGTH = 128;
 static const int MAX_OS_FILENAME_LENGTH = 255;
-static const char kCOMPILER_CACHE_PATH[] = "MS_COMPILER_CACHE_PATH";
 
 class COMMON_EXPORT Common {
  public:
@@ -52,6 +51,7 @@ class COMMON_EXPORT Common {
   static bool FileExists(const std::string &filepath);
   static bool CommonFuncForConfigPath(const std::string &default_path, const std::string &env_path,
                                       std::string *const value);
+  static std::string GetAndCreateCompilerCacheDir();
   static std::string GetCompilerCachePath();
   static std::string GetKernelMetaTempDir();
   static std::string GetUserDefineCachePath();

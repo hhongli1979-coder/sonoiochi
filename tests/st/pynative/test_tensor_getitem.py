@@ -272,7 +272,7 @@ class TensorItemByItem(Cell):
         return ret
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -308,7 +308,7 @@ def test_item_by_int():
         net(input_3d_ms, index_np_4)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -1006,7 +1006,7 @@ def test_tensor_assign_exception():
         net(Ta4d, b, Ta4d_ck)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -1193,14 +1193,14 @@ def test_tensor_assign_bool_index_exception():
     with pytest.raises(ValueError):
         net2(Ta, u_tensor_error)
     net3 = TensorAssignWithBoolTensorIndexError()
-    with pytest.raises(IndexError):
+    with pytest.raises(ValueError):
         net3(Ta, Tb, Tc, u_tensor)
-    with pytest.raises(IndexError):
+    with pytest.raises(ValueError):
         net3(Ta, Tb, Tc, u_scalar)
     net4 = TensorAssignWithBoolTensorIndex2Error()
-    with pytest.raises(IndexError):
+    with pytest.raises(ValueError):
         net4(Ta, u_tensor)
-    with pytest.raises(IndexError):
+    with pytest.raises(ValueError):
         net4(Ta, u_scalar)
 
 
@@ -1223,8 +1223,7 @@ def test_tensor_slice_reduce_out_of_bounds_neg():
     net = NetWork()
     with pytest.raises(IndexError) as ex:
         net(input_tensor)
-    assert "'begin[0]' must be in [-6, 6) when 'shrink_axis_mask' is greater than 0, " \
-           "but got 'shrink_axis_mask': 7, 'strides[0]': 1, 'begin[0]': -7." in str(ex.value)
+    assert "'begin[0]' must be in [-6, 6) when 'shrink_axis_mask' is greater than 0, " in str(ex.value)
 
 
 @pytest.mark.level1
@@ -1246,8 +1245,7 @@ def test_tensor_slice_reduce_out_of_bounds_positive():
     net = NetWork()
     with pytest.raises(IndexError) as ex:
         net(input_tensor)
-    assert "'begin[0]' must be in [-6, 6) when 'shrink_axis_mask' is greater than 0, " \
-           "but got 'shrink_axis_mask': 7, 'strides[0]': 1, 'begin[0]': 6." in str(ex.value)
+    assert "'begin[0]' must be in [-6, 6) when 'shrink_axis_mask' is greater than 0, " in str(ex.value)
 
 
 @pytest.mark.level1

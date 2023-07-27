@@ -16,6 +16,7 @@
 
 #include "nnacl/kernel/convolution_base.h"
 #include "nnacl/conv_parameter.h"
+#include "nnacl/tensor_c_utils.h"
 
 int ConvBaseUpdateParamInfo(ConvComputeParam *compute, ConvParameter *conv_param) {
   compute->stride_h_ = conv_param->stride_h_;
@@ -64,6 +65,8 @@ int ConvBaseUpdateComputeInfo(ConvolutionBaseStruct *conv) {
   NNACL_CHECK_FALSE(compute->in_c_ != conv_param->input_channel_, NNACL_ERR);
   NNACL_CHECK_INT_MUL_NOT_OVERFLOW(compute->in_h_, compute->in_w_, NNACL_ERR);
   compute->in_hw_ = compute->in_h_ * compute->in_w_;
+  NNACL_CHECK_INT_MUL_NOT_OVERFLOW(compute->in_hw_, compute->in_n_, NNACL_ERR);
+  NNACL_CHECK_INT_MUL_NOT_OVERFLOW(compute->in_hw_ * compute->in_n_, compute->in_c_, NNACL_ERR);
 
   compute->out_n_ = GetBatch(output);
   compute->out_h_ = GetHeight(output);
@@ -72,6 +75,8 @@ int ConvBaseUpdateComputeInfo(ConvolutionBaseStruct *conv) {
   NNACL_CHECK_FALSE(compute->out_c_ != conv_param->output_channel_, NNACL_ERR);
   NNACL_CHECK_INT_MUL_NOT_OVERFLOW(compute->out_h_, compute->out_w_, NNACL_ERR);
   compute->out_hw_ = compute->out_h_ * compute->out_w_;
+  NNACL_CHECK_INT_MUL_NOT_OVERFLOW(compute->out_hw_, compute->out_n_, NNACL_ERR);
+  NNACL_CHECK_INT_MUL_NOT_OVERFLOW(compute->out_hw_ * compute->out_n_, compute->out_c_, NNACL_ERR);
 
   return ConvBaseUpdateParamInfo(compute, conv_param);
 }
@@ -79,15 +84,15 @@ int ConvBaseUpdateComputeInfo(ConvolutionBaseStruct *conv) {
 void ConvBaseRelease(ConvolutionBaseStruct *conv) {
   if (!conv->base_.train_session_) {
     if (!conv->is_sharing_pack_) {
-      conv->base_.env_->free(conv->base_.env_->allocator_, conv->packed_weight_);
+      conv->base_.env_->Free(conv->base_.env_->allocator_, conv->packed_weight_);
     } else {
-      conv->free_by_sharing_weight_(conv->pack_weight_manager_, conv->packed_weight_);
+      conv->free_sharing_weight_(conv->shaing_manager_, conv->packed_weight_);
     }
     conv->packed_weight_ = NULL;
   }
 
   if (conv->bias_data_ != NULL) {
-    conv->base_.env_->free(conv->base_.env_->allocator_, conv->bias_data_);
+    conv->base_.env_->Free(conv->base_.env_->allocator_, conv->bias_data_);
     conv->bias_data_ = NULL;
   }
 }
@@ -95,6 +100,8 @@ void ConvBaseRelease(ConvolutionBaseStruct *conv) {
 int ConvBasePrepare(ConvolutionBaseStruct *conv) {
   NNACL_CHECK_FALSE(conv->base_.in_size_ < TWO_TENSOR, NNACL_INPUT_TENSOR_ERROR);
   NNACL_CHECK_FALSE(conv->base_.out_size_ < ONE_TENSOR, NNACL_OUTPUT_TENSOR_ERROR);
+
+  conv->out_format_ = conv->base_.out_[OUTPUT_INDEX]->format_;
   return ConvBaseUpdateComputeInfo(conv);
 }
 
@@ -126,11 +133,7 @@ int ConvBaseInitConvWeightBias(ConvolutionBaseStruct *conv) {
   }
 
   if (conv->base_.in_size_ == THREE_TENSOR) {
-    TensorC *bias_tensor = conv->base_.in_[THIRD_INPUT];
-    NNACL_CHECK_NULL_RETURN_ERR(bias_tensor);
-    NNACL_CHECK_NULL_RETURN_ERR(bias_tensor->data_);
-    NNACL_CHECK_FALSE(GetSize(bias_tensor) == 0, NNACL_INPUT_TENSOR_ERROR);
-    memcpy(conv->bias_data_, bias_tensor->data_, GetSize(bias_tensor));
+    memcpy(conv->bias_data_, conv->origin_bias_, GetSize(conv->base_.in_[THIRD_INPUT]));
   }
 
   if (!conv->base_.train_session_) {
@@ -161,19 +164,21 @@ int ConvBaseCheckResizeValid(ConvolutionBaseStruct *conv) {
 }
 
 void *ConvBaseGetConvPackWeightData(ConvolutionBaseStruct *conv, int data_size) {
+  TensorC *weight_tensor = conv->base_.in_[SECOND_INPUT];
+  bool const_fit = weight_tensor->category_ != ConstTensor && weight_tensor->category_ != ConstScalar;
+  bool group_fit = ((ConvParameter *)conv->base_.param_)->group_ > 1;
+  bool sharing_fit = conv->get_sharing_weight_ == NULL;
+
   void *data = NULL;
-  ConvParameter *conv_param = (ConvParameter *)conv->base_.param_;
-  if (conv_param->group_ > 1 || (conv->base_.in_[SECOND_INPUT]->category_ != ConstTensor &&
-                                 conv->base_.in_[SECOND_INPUT]->category_ != ConstScalar)) {
+  if (sharing_fit || const_fit || group_fit) {
     if (data_size <= 0) {
       return NULL;
     }
-    data = conv->base_.env_->alloc(conv->base_.env_->allocator_, data_size);
+    data = conv->base_.env_->Alloc(conv->base_.env_->allocator_, data_size);
     conv->weight_is_packed_ = false;
     conv->is_sharing_pack_ = false;
   } else {
-    data = conv->get_pack_data_by_sharing_weight_(conv->pack_weight_manager_, conv->base_.in_[FIRST_INPUT]->data_,
-                                                  data_size, &conv->weight_is_packed_);
+    data = conv->get_sharing_weight_(conv->shaing_manager_, weight_tensor->data_, data_size, &conv->weight_is_packed_);
   }
   return data;
 }

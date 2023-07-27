@@ -1081,9 +1081,6 @@ std::shared_ptr<Strategies> OperatorInfo::GenerateBatchStrategiesWithCheck() {
       return batch_strategy;
     }
     for (size_t j = 0; j < input_shape.size(); ++j) {
-      if (input_shape[j] <= 0) {
-        return batch_strategy;
-      }
       if (stra[j] == 1) {
         continue;
       }
@@ -1168,7 +1165,7 @@ Status PrepareStrategyBase(int64_t stage_id, size_t dev_num, const Shapes &input
 }
 
 std::shared_ptr<Strategies> OperatorInfo::GenerateBatchStrategies() {
-  if (inputs_shape_.empty() && InferAttrs() != SUCCESS) {
+  if (InferAttrs() != SUCCESS) {
     MS_LOG(EXCEPTION) << name_ << ": Infer attrs failed";
   }
   ComputeBatchSplitFlagList();

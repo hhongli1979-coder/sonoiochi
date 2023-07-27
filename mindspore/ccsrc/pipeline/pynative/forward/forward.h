@@ -64,9 +64,8 @@ class ForwardExecutor {
   void SetNodeAbsMapById(const std::string &id, const abstract::AbstractBasePtr &abs) const;
   AbstractBasePtr GetNodeAbsById(const std::string &id) const;
   void ClearRes();
-  void set_lazy_build(bool lazy_build) { lazy_build_ = lazy_build; }
   bool EnablePipeline(const std::string &op_name) const;
-  inline bool enable_async() const { return enable_async_; }
+  bool enable_async() const;
   inline const std::string &device_target() const { return device_target_; }
   const MindrtBackendMap &mindrt_backend() const { return mindrt_backends_; }
   inline bool IsFirstCell() const { return forward_cell_stack_.empty(); }
@@ -84,10 +83,8 @@ class ForwardExecutor {
     MS_EXCEPTION_IF_NULL(infer_operation_);
     return infer_operation_;
   }
-  inline void set_is_ms_function_compiling(bool is_ms_function_compiling) {
-    is_ms_function_compiling_ = is_ms_function_compiling;
-  }
-  bool is_ms_function_compiling() const { return is_ms_function_compiling_; }
+  inline void set_is_jit_compiling(bool is_jit_compiling) { is_jit_compiling_ = is_jit_compiling; }
+  bool is_jit_compiling() const { return is_jit_compiling_; }
 
   void WorkerJoin() {
     frontend_queue_->WorkerJoin();
@@ -124,13 +121,12 @@ class ForwardExecutor {
   // Check sync condition in heterogeneous
   void CheckIfNeedSyncForHeterogeneous(const std::string &cur_target);
   void PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info);
-  void PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info);
+  void PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) const;
 
  private:
   bool init_{false};
-  bool lazy_build_{true};
   bool enable_async_{true};
-  bool is_ms_function_compiling_{false};
+  bool is_jit_compiling_{false};
   uint32_t device_id_{0};
   std::string device_target_;
   std::string last_target_{"Unknown"};

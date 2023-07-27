@@ -26,10 +26,11 @@
 #include <map>
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/grad/top_cell.h"
-#include "pipeline/pynative/grad/ms_function_grad.h"
+#include "pipeline/pynative/grad/jit/jit_grad.h"
 #include "runtime/pynative/async/async_queue.h"
+#include "runtime/pynative/async/async_hqueue.h"
 #include "pipeline/pynative/grad/bprop_task.h"
-#include "pipeline/jit/resource.h"
+#include "pipeline/jit/ps/resource.h"
 namespace mindspore {
 namespace pynative {
 namespace py = pybind11;
@@ -68,8 +69,8 @@ class GradExecutor {
   ~GradExecutor() = default;
   explicit GradExecutor(const ForwardExecutorPtr &forward_executor = nullptr)
       : forward_executor_(ForwardExecutorWeakPtr(forward_executor)),
-        ms_function_(std::make_shared<MsFunction>()),
-        async_executor_(std::make_shared<AsyncHqueue>("grad_queue", kThreadWaitLevel::kLevelGrad)) {}
+        jit_(std::make_shared<Jit>()),
+        async_executor_(std::make_shared<AsyncHqueue>("grad_queue")) {}
 
   void Init();
   std::function<void(const py::object &, const py::args &)> InitGraph = [this](auto &&PH1, auto &&PH2) {
@@ -91,9 +92,9 @@ class GradExecutor {
     MS_EXCEPTION_IF_NULL(top_cell_);
     return top_cell_;
   }
-  inline MsFunctionPtr ms_function() const {
-    MS_EXCEPTION_IF_NULL(ms_function_);
-    return ms_function_;
+  inline JitPtr jit() const {
+    MS_EXCEPTION_IF_NULL(jit_);
+    return jit_;
   }
   inline InputArgsInfoPtr top_input_args_info() const {
     MS_EXCEPTION_IF_NULL(top_input_args_info_);
@@ -106,9 +107,7 @@ class GradExecutor {
   inline bool enable_grad() const { return enable_grad_; }
   inline void set_enable_grad(bool enable_grad) { enable_grad_ = enable_grad; }
   inline bool RequiresGrad() const { return enable_grad() && grad_flag(); }
-  // Construct grad graph for ms_function
-  inline bool eliminate_forward() const { return eliminate_forward_; }
-  inline void set_eliminate_forward(bool eliminate_forward) { eliminate_forward_ = eliminate_forward; }
+  // Construct grad graph for jit
   inline size_t custom_bprop_cell_count() const { return custom_bprop_cell_count_; }
   inline AsyncHqueuePtr async_executor() const { return async_executor_; }
   void SetHookChanged(const py::object &cell) const;
@@ -124,8 +123,8 @@ class GradExecutor {
   void SaveForwardGraph(const ValuePtr &value, const string &value_id) const;
   void BackupInputTensorGradInfo(const ValuePtr &value);
   void SaveInputTensorGradInfo(const InputArgsInfoPtr &input_args_info);
-  void ClearTopCellParamGradInfo(const TopCellInfoPtr &top_cell);
-  void ResumeOuterCellGradInfo(const TopCellInfoPtr &top_cell);
+  void ClearParamGradInfo(const TopCellInfoPtr &top_cell) const;
+  void ResumeParamGradInfo(const TopCellInfoPtr &top_cell) const;
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                              const py::object &grad_hash_id, const py::args &args);
   TopCellInfoPtr GetAlreadyRunTopCell(const std::string &already_run_cell_id) const;
@@ -209,9 +208,9 @@ class GradExecutor {
   InputArgsInfoPtr GetInputArgsInfo(const py::object &obj, const py::args &args);
   void EndGraphInner(const py::object &obj, const py::object &out, const py::args &args);
   void EndGraphImpl(const InputArgsInfoPtr &input_args_info);
-  void SetForwardLastNodeInfo(const ValuePtr &v, const std::string &obj_id) const;
+  void SetForwardLastNodeInfo(const ValuePtr &v) const;
   void GetCustomBpropPrim(const py::object &obj, const py::args &args, const InputArgsInfoPtr &input_args_info);
-  void DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info, const std::string &out_id);
+  void DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info, const std::string &out_id) const;
   void CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info);
   void GetGradGraph(const autograd::GradAttr &grad_attr, const std::vector<tensor::TensorPtr> &w_args,
                     const std::vector<size_t> &p_args);
@@ -221,22 +220,22 @@ class GradExecutor {
   std::vector<tensor::TensorPtr> GetDefaultWeights() const;
   void CheckParamShapeAndType(const ParameterPtr &param_node, const abstract::AbstractBasePtr &input_abs,
                               const abstract::AbstractBasePtr &ir_abs) const;
-  void UpdateParamAbsByArgs(const std::vector<ValuePtr> &input_args, const FuncGraphPtr &bprop_graph);
+  void UpdateParamAbsByArgs(const std::vector<ValuePtr> &input_args, const FuncGraphPtr &bprop_graph) const;
   std::vector<size_t> GetGradPositionArgs(const py::object &grad_position, bool get_by_position) const;
   // Manage resource for construct forward graph.
   AnfNodePtr GetOutputNodeAsInput(const std::string &obj_id) const;
-  AnfNodePtr GetValueSequenceInput(const ValuePtr &v, const std::string &obj_id) const;
+  AnfNodePtr GetValueSequenceInput(const ValuePtr &v) const;
   AnfNodePtr CreateTupleGetItemNode(const std::string &obj_id,
                                     const std::pair<AnfNodePtr, std::vector<int64_t>> &out) const;
   bool IsNeedSaveDynamicDetectNodes(const TopCellInfoPtr &top_cell, bool use_dynamic_shape_process);
   void SaveDynamicDetectNodeInfoInFirstTime(const ValuePtrList &inputs, const DynamicDetectNodeInfoPtr &node,
                                             size_t node_idx) const;
   bool IsGraphDynamic(const ValuePtrList &inputs, const DynamicDetectNodeInfoPtr &node, size_t node_idx) const;
+  void DispatchGradQueueTask(const std::function<void(void)> task) const;
   bool init_{false};
   bool grad_flag_{false};
   bool enable_grad_{true};
   bool grad_is_running_{false};
-  bool eliminate_forward_{true};
   bool save_graphs_{false};
   size_t custom_bprop_cell_count_{0};
   size_t obj_order_{0};
@@ -257,7 +256,7 @@ class GradExecutor {
   // Record all top cell which has been ran
   mindspore::OrderedMap<std::string, TopCellInfoPtr> already_run_top_cell_;
   ForwardExecutorWeakPtr forward_executor_;
-  MsFunctionPtr ms_function_;
+  JitPtr jit_;
   AsyncHqueuePtr async_executor_;
   mutable CellIdWithDynamicNodesMap cell_id_with_dynamic_detect_nodes_;
   std::set<std::string> dynamic_inputs_cells_;

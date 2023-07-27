@@ -46,15 +46,10 @@ int InsertTranspose::TransposeConstData(kernel::KernelExec *kernel, size_t index
 
   tensor->FreeData();
   tensor->set_data(buffer, true);
-  if (except_format == NHWC) {
-    tensor->set_shape({tensor->Batch(), tensor->Height(), tensor->Width(), tensor->Channel()});
-  } else if (except_format == NCHW) {
-    tensor->set_shape({tensor->Batch(), tensor->Channel(), tensor->Height(), tensor->Width()});
-  } else {
+  if (!TransTensorShapeAndFormat(tensor, except_format)) {
     MS_LOG(ERROR) << "unsupported except format: " << except_format;
     return RET_ERROR;
   }
-  tensor->set_format(except_format);
   return RET_OK;
 }
 
@@ -97,10 +92,21 @@ int InsertTranspose::RunPass(kernel::SubGraphKernel *graph, std::vector<lite::Te
     for (size_t i = 0; i < kernel->out_kernels().size(); i++) {
       auto ret = InsertPostTranspose(graph, kernel, tensors, TransInfoPair(kernel_format, format_), i);
       if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Insert pre transpose for op: " << kernel->name() << ", index: " << i << ", failed";
+        MS_LOG(ERROR) << "Insert post transpose for op: " << kernel->name() << ", index: " << i << ", failed";
         return RET_ERROR;
       }
     }
+    // graph output node has no output kernels, take care of these nodes
+    if (IsContain(graph->out_nodes(), kernel)) {
+      for (size_t i = 0; i < kernel->out_tensors().size(); i++) {
+        auto ret = InsertPostTranspose(graph, kernel, tensors, TransInfoPair(kernel_format, format_), i);
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "Insert post transpose for op: " << kernel->name() << ", index: " << i << ", failed";
+          return RET_ERROR;
+        }
+      }
+    }
+    MS_LOG(INFO) << "Insert transpose before and after node: " << kernel->name();
 
     graph->SetInNodes(kernel::KernelExecUtil::SubgraphInputNodes(graph->nodes()));
     graph->SetOutNodes(kernel::KernelExecUtil::SubgraphOutputNodes(graph->nodes()));

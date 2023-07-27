@@ -339,7 +339,7 @@ set(SUB_COMP
         frontend/parallel
         frontend/operator
         frontend/expander
-        pipeline/jit
+        pipeline/jit/ps
         pipeline/pynative
         pybind_api
 )
@@ -404,13 +404,13 @@ set(BACKEND_SUB_COMP
         backend/common/session
         backend/common/somas
         backend/common/graph_kernel
+        backend/common/op_evaluator
         backend/graph_compiler
         backend/operator
         runtime/collective
         runtime/device
         runtime/graph_scheduler
         runtime/hardware
-        runtime/profiler
         runtime/pynative
         runtime/data_queue
         plugin/device/cpu/hal/device
@@ -520,9 +520,9 @@ endif()
 
 # set c_expression building
 set(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)
-set_property(SOURCE "pipeline/jit/init.cc" PROPERTY
+set_property(SOURCE "pipeline/jit/ps/init.cc" PROPERTY
             COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_PIPELINE)
-pybind11_add_module(_c_expression NO_EXTRAS "pipeline/jit/init.cc" NO_EXTRAS)
+pybind11_add_module(_c_expression NO_EXTRAS "pipeline/jit/ps/init.cc" NO_EXTRAS)
 
 MESSAGE(STATUS "operation system is ${CMAKE_SYSTEM}")
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
@@ -609,6 +609,7 @@ if(ENABLE_TEST OR ENABLE_TESTCASES)
     list(APPEND STUB_COMMON_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/pipeline/action_stub.cc)
     list(APPEND STUB_COMMON_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/cluster/cluster_stub.cc)
     list(APPEND STUB_COMMON_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/profiling/parallel_strategy_profiling_stub.cc)
+    list(APPEND STUB_COMMON_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/profiling/profiling_stub.cc)
 
     list(APPEND EXPRESSION_STUB_SOURCE ${CMAKE_SOURCE_DIR}/tests/ut/cpp/stub/ps/ps_core_stub.cc)
 

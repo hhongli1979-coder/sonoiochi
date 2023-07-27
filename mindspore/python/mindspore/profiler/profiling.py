@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@ import glob
 import subprocess
 import csv
 from enum import Enum
+import numpy as np
 
 from mindspore import log as logger, context
 from mindspore.context import get_auto_parallel_context
@@ -31,28 +32,28 @@ from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFound
     ProfilerIOException, ProfilerException, ProfilerRawFileException
 from mindspore.profiler.common.exceptions.exceptions import ProfilerPathErrorException
 from mindspore.profiler.common.exceptions.exceptions import ProfilerDirNotFoundException
-from mindspore.profiler.common.util import get_file_path, fwrite_format
-from mindspore.profiler.common.validator.validate_path import \
-    validate_and_normalize_path
-from mindspore.profiler.parser.aicpu_data_parser import DataPreProcessParser
-from mindspore.profiler.parser.framework_parser import FrameworkParser, GpuFrameWorkParser, DynamicFrameWorkParser
-from mindspore.profiler.parser.hwts_log_parser import HWTSLogParser
+from mindspore.profiler.common.util import get_file_path
+from mindspore.profiler.common.validator.validate_path import validate_and_normalize_path
+from mindspore.profiler.parser.framework_parser import GpuFrameWorkParser, DynamicFrameWorkParser
 from mindspore.profiler.parser.integrator import Integrator, DeviceTarget
 from mindspore.profiler.parser.cpu_gpu_timeline_generator import GpuTimelineGenerator, CpuTimelineGenerator
 from mindspore.profiler.parser.ascend_timeline_generator import AscendTimelineGenerator
 from mindspore.profiler.parser.memory_usage_parser import MemoryUsageParser
 from mindspore.profiler.parser.minddata_parser import MinddataParser
 from mindspore.profiler.parser.minddata_analyzer import MinddataProfilingAnalyzer
-from mindspore.profiler.parser.flops_parser import FlopsParser
 from mindspore.profiler.parser.minddata_pipeline_parser import \
     MinddataPipelineParser
-from mindspore.profiler.parser.optime_parser import OPComputeTimeParser
 from mindspore.profiler.parser.step_trace_parser import GpuStepTraceParser, AscendStepTraceParser
-from mindspore.profiler.parser.hccl_parser import HcclParser
-from mindspore.profiler.parser.op_intermediate_parser import OPIntermediateParser
 from mindspore.profiler.parser.msadvisor_analyzer import Msadvisor
 from mindspore.profiler.parser.profiler_info import ProfilerInfo
 from mindspore.common.api import _pynative_executor
+from mindspore.profiler.parser.ascend_msprof_exporter import AscendMsprofExporter
+from mindspore.profiler.parser.ascend_msprof_generator import AscendMsprofDataGenerator
+from mindspore.profiler.parser.ascend_fpbp_generator import AscendFPBPGenerator
+from mindspore.profiler.parser.ascend_op_generator import AscendOPGenerator
+from mindspore.profiler.parser.ascend_steptrace_generator import AscendStepTraceGenerator
+from mindspore.profiler.parser.ascend_flops_generator import AscendFlopsGenerator
+from mindspore.profiler.parser.ascend_hccl_generator import AscendHCCLGenerator
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
@@ -69,7 +70,7 @@ AICORE_METRICS_DICT = {
 
 class DeviceSupportParam(Enum):
     """The device target enum."""
-    CPU = ['start', 'start_profile', 'output_path', 'timeline_limit', 'profile_framework']
+    CPU = ['start', 'start_profile', 'output_path', 'timeline_limit', 'profile_framework', 'op_time']
     GPU = ['start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'sync_enable', 'op_time',
            'profile_framework']
     ASCEND = ['start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'profile_memory',
@@ -89,14 +90,43 @@ def _environment_check():
 class ExecutionCalculator:
     """Calculate the average execution time and counts for each stage."""
 
-    def __init__(self, event, stage):
+    def __init__(self, event, stage, custom_info):
         self.event = event
         self.stage = stage
-        self.average_execution = 0
+        self.custom_info = custom_info
         self.count = 0
+        self.average_execution = 0
 
 
-def calculate_dataset_execution_time(input_file, output_file):
+def _calculate_dataset_item(row, execution_time_map, ts_map):
+    """Calculate dataset execution time for one row."""
+    start_end = row['start_end']
+    event = row['event']
+    stage = row['stage']
+    custom_info = row['custom_info']
+    event_stage_tid_pid = event + '_' + stage + '_' + row['tid'] + '_' + row['pid']
+    if start_end == '1' and event_stage_tid_pid in ts_map:
+        title = event + '::' + stage + '::' + custom_info
+        ts_end = int(row['time_stamp(us)'])
+        ts = ts_map[event_stage_tid_pid]
+        dur = ts_end - ts
+        if title not in execution_time_map:
+            execution_time_map[title] = ExecutionCalculator(event=event, stage=stage, custom_info=custom_info)
+        execution_time_map[title].count += 1
+        if execution_time_map[title].count != 0:
+            execution_time_map[title].average_execution += \
+                (dur - execution_time_map[title].average_execution) / execution_time_map[title].count
+        del ts_map[event_stage_tid_pid]
+    elif start_end == '0':
+        ts = int(row['time_stamp(us)'])
+        ts_map[event_stage_tid_pid] = ts
+    elif start_end == '2':
+        logger.info("It is a instant event, skip to calculate execution time. item: %s.", row)
+    else:
+        logger.warning("Can not map the start time for item: %s.", row)
+
+
+def _calculate_dataset_execution_time(input_file, output_file):
     r"""
     Parse the host info into timeline file, so as to show on UI.
 
@@ -113,30 +143,9 @@ def calculate_dataset_execution_time(input_file, output_file):
         for row in csv.DictReader(f):
             try:
                 module_name = row['module_name']
-                if module_name != 'dataset':
+                if module_name != 'Dataset':
                     continue
-                start_end = row['start_end']
-                stage = row['stage']
-                event = row['event']
-                event_stage_tid_pid = event + '_' + stage + '_' + row['tid'] + '_' + row['pid']
-                if start_end == '1' and event_stage_tid_pid in ts_map:
-                    title = row['event'] + '::' + row['stage']
-                    ts_end = int(row['time_stamp'])
-                    ts = ts_map[event_stage_tid_pid]
-                    dur = ts_end - ts
-                    if title not in execution_time_map:
-                        execution_time_map[title] = ExecutionCalculator(event=event, stage=stage)
-                    execution_time_map[title].count += 1
-                    execution_time_map[title].average_execution += \
-                        (dur - execution_time_map[title].average_execution) / execution_time_map[title].count
-                    del ts_map[event_stage_tid_pid]
-                elif start_end == '0':
-                    ts = int(row['time_stamp'])
-                    ts_map[event_stage_tid_pid] = ts
-                elif start_end == '2':
-                    logger.info("It is a instant event, skip to calculate execution time. item: %s.", row)
-                else:
-                    logger.warning("Can not map the start time for item: %s.", row)
+                _calculate_dataset_item(row, execution_time_map, ts_map)
             except KeyError as e:
                 logger.error("Error occur when analyse line: %s, Details is: %s", row, e)
                 continue
@@ -145,72 +154,130 @@ def calculate_dataset_execution_time(input_file, output_file):
         for k, v in ts_map.items():
             logger.warning("event_stage_tid_pid: %s, time: %d us.", k, v)
     output_file = validate_and_normalize_path(output_file)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
     modes = stat.S_IWUSR | stat.S_IRUSR
     with os.fdopen(os.open(output_file, flags, modes), 'w') as f:
         csv_writer = csv.writer(f)
-        csv_writer.writerow(['event', 'stage', 'average_time', 'count'])
+        csv_writer.writerow(['Operation', 'Stage', 'Occurrences', 'Avg. time (us)', 'Custom Info'])
         for _, v in execution_time_map.items():
-            csv_writer.writerow([v.event, v.stage, v.average_execution, v.count])
+            csv_writer.writerow([v.event, v.stage, v.count, v.average_execution, v.custom_info])
     logger.info('Successfully calculate the execution time and write it to file: %s.', output_file)
 
 
-def parse_host_info(input_file, output_file, is_develop_user=False):
+def _extract_timeline_item(row, time_line, ts_map):
+    """Process one row, try to extract a timeline item."""
+    start_end = row['start_end']
+    event_stage_tid_pid = row['event'] + '_' + row['stage'] + '_' + row['tid'] + '_' + row['pid']
+    # map start and end, put the mapped event into timeline.
+    if start_end == '1' and event_stage_tid_pid in ts_map:
+        title = row['event'] + '::' + row['stage']
+        event = {'name': title, 'cat': row['module_name']}
+        ts_end = int(row['time_stamp(us)'])
+        ts = ts_map[event_stage_tid_pid]
+        event['ts'] = ts
+        event['dur'] = ts_end - ts
+        event['ph'] = 'X'
+        event['pid'] = row['pid']
+        event['tid'] = row['tid']
+        event['args'] = {'parent_pid': row['parent_pid']}
+        time_line.append(event)
+        del ts_map[event_stage_tid_pid]
+    elif start_end == '0':
+        ts = int(row['time_stamp(us)'])
+        ts_map[event_stage_tid_pid] = ts
+    # Put the instance event into timeline.
+    elif start_end == '2':
+        title = row['event'] + '::' + row['stage']
+        event = {'name': title, 'cat': row['module_name'], 'ts': int(row['time_stamp(us)']), 'ph': 'i',
+                 'pid': row['pid'], 'tid': row['tid'], 'args': {'parent_pid': row['parent_pid']}}
+        time_line.append(event)
+    else:
+        logger.warning("Can not map the start time for item: %s.", row)
+
+
+def _parse_host_info(input_file, output_timeline_file, output_memory_file, is_develop_user=True):
     r"""
     Parse the host info into timeline file, so as to show on UI.
 
     Args:
         input_file: the original host_info file, in csv format.
-        output_file: the output timeline file, in json format.
+        output_timeline_file: the output timeline file, in json format.
+        output_memory_file: the output memory_usage file, in csv format.
         is_develop_user: some data only shown to develop users, other users no need to analyse it.
     """
     input_file = validate_and_normalize_path(input_file)
     time_line = []
     # ts_map is used to store the start time of each event_stage_tid_pid
     ts_map = {}
+    memory_header = ['tid', 'pid', 'parent_pid', 'module_name', 'event', 'stage', 'level', 'start_end', 'custom_info',
+                     'memory_usage(kB)', 'time_stamp(us)']
+    memory_info = []
     with open(input_file, 'r') as f:
         for row in csv.DictReader(f):
             try:
                 level = row['level']
                 if level == '0' and not is_develop_user:
                     continue
-                start_end = row['start_end']
-                event_stage_tid_pid = row['event'] + '_' + row['stage'] + '_' + row['tid'] + '_' + row['pid']
-                if start_end == '1' and event_stage_tid_pid in ts_map:
-                    title = row['event'] + '::' + row['stage']
-                    event = {'name': title, 'cat': row['module_name']}
-                    ts_end = int(row['time_stamp'])
-                    ts = ts_map[event_stage_tid_pid]
-                    event['ts'] = ts
-                    event['dur'] = ts_end - ts
-                    event['ph'] = 'X'
-                    event['pid'] = row['pid']
-                    event['tid'] = row['tid']
-                    event['args'] = {'parent_pid': row['parent_pid']}
-                    time_line.append(event)
-                    del ts_map[event_stage_tid_pid]
-                elif start_end == '0':
-                    ts = int(row['time_stamp'])
-                    ts_map[event_stage_tid_pid] = ts
-                elif start_end == '2':
-                    title = row['event'] + '::' + row['stage']
-                    event = {'name': title, 'cat': row['module_name'], 'ts': int(row['time_stamp']), 'ph': 'i',
-                             'pid': row['pid'], 'tid': row['tid'], 'args': {'parent_pid': row['parent_pid']}}
-                    time_line.append(event)
-                else:
-                    logger.warning("Can not map the start time for item: %s.", row)
+                if int(row['time_stamp(us)']) > 0:
+                    _extract_timeline_item(row, time_line, ts_map)
+                if int(row['memory_usage(kB)']) > 0:
+                    memory_info.append(row)
             except KeyError as e:
                 logger.error("Error occur when analyse line: %s, Details is: %s", row, e)
                 continue
+    if memory_info:
+        with os.fdopen(os.open(output_memory_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o660), 'w') as csv_file:
+            csv_writer = csv.DictWriter(csv_file, fieldnames=memory_header)
+            csv_writer.writeheader()
+            for item in memory_info:
+                csv_writer.writerow(item)
+    else:
+        logger.warning("No memory_usage is record in file: %s", input_file)
+
     if ts_map:
         logger.warning("Only start time is record for these items:")
         for k, v in ts_map.items():
             logger.warning("event_stage_tid_pid: %s, time: %d us.", k, v)
-    timeline_file = validate_and_normalize_path(output_file)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    modes = stat.S_IWUSR | stat.S_IRUSR
-    with os.fdopen(os.open(timeline_file, flags, modes), 'w') as json_file:
-        json.dump(time_line, json_file)
+            last_dash = k.rfind('_')
+            if last_dash == -1:
+                logger.error("Can't find pid in the event_stage_tid_pid string: %s", k)
+                continue
+            second_last_dash = k.rfind('_', 0, last_dash - 1)
+            if second_last_dash == -1:
+                logger.error("Can't find tid in the event_stage_tid_pid string: %s", k)
+                continue
+            pid = k[last_dash + 1:]
+            tid = k[second_last_dash + 1: last_dash]
+            title = k[:second_last_dash]
+            unfinished_timeline = {'name': title, 'pid': pid, 'tid': tid, 'ph': 'B', 'ts': int(v)}
+            time_line.append(unfinished_timeline)
+
+    if time_line:
+        timeline_file = validate_and_normalize_path(output_timeline_file)
+        with os.fdopen(os.open(timeline_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o660), 'w') as json_file:
+            json.dump(time_line, json_file)
+    else:
+        logger.warning("No valid time_stamp is record in file: %s", input_file)
+
+
+def _ascend_graph_msprof_analyse(source_path):
+    """
+    Ascend graph model msprof data analyse.
+
+    Returns:
+        list[obj]: The list is : df_op_summary, df_op_statistic, df_step_trace
+    """
+    df_op_summary = []
+    df_op_statistic = []
+    df_step_trace = []
+    try:
+        msprof_analyser = AscendMsprofDataGenerator(os.path.join(source_path, 'summary'))
+        df_op_summary, df_op_statistic, df_step_trace = msprof_analyser.parse()
+    except ProfilerException as err:
+        logger.warning(err.message)
+    finally:
+        pass
+    return df_op_summary, df_op_statistic, df_step_trace
 
 
 class Profiler:
@@ -259,10 +326,12 @@ class Profiler:
               This method can reduce the impact of adding profiler on overall training time.
         data_process (bool, optional): (Ascend/GPU) Whether to collect data to prepare performance data.
             Default value: ``True`` .
-        timeline_limit (int, optional): Set the maximum storage size of the timeline file (unit M). When using this
-            parameter, `op_time` must be set to True. Default value: ``500`` .
-        profile_framework (str, optional): Whether to collect host memory and time, it must be one of ["all", "time",
-            "memory", None]. Default: "all".
+        timeline_limit (int, optional): (Ascend/GPU) Set the maximum storage size of the timeline file (unit M).
+            When using this parameter, `op_time` must be set to True. Default value: ``500`` .
+        profile_framework (str, optional): (Ascend/GPU) Whether to collect host memory and time, it must be one of
+            ["all", "time", "memory", None]. When is enabled, a subdirectory host_info will be generated in the
+            specified profiler directory, which stores the collected memory and time files on the Host side.
+            Default: "all".
 
     Raises:
         RuntimeError: When the version of CANN does not match the version of MindSpore,
@@ -277,7 +346,6 @@ class Profiler:
         >>> from mindspore import nn
         >>> import mindspore.dataset as ds
         >>> from mindspore import Profiler
-        >>>
         >>>
         >>> class Net(nn.Cell):
         ...     def __init__(self):
@@ -294,7 +362,7 @@ class Profiler:
         ...     optimizer = nn.Momentum(net.trainable_params(), 1, 0.9)
         ...     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
         ...     data = ds.GeneratorDataset(generator, ["data", "label"])
-        ...     model = ms.Model(net, loss, optimizer)
+        ...     model = ms.train.Model(net, loss, optimizer)
         ...     model.train(1, data)
         >>>
         >>> if __name__ == '__main__':
@@ -337,6 +405,7 @@ class Profiler:
         self._rank_size = 1
         self._rank_id = 0
         self._ascend_profiler = None
+        self._ascend_msprof_exporter = None
         self._timeline_size_limit_byte = 500 * 1024 * 1024  # 500MB
         self._parallel_strategy = True
         _environment_check()
@@ -357,6 +426,8 @@ class Profiler:
         self._msprof_enable = os.getenv("PROFILER_SAMPLECONFIG")
         if self._msprof_enable:
             return
+        self._start_time = int(time.time() * 1000000)
+        logger.info("Profiling: start time: %d", self._start_time)
         if kwargs.get("env_enable"):
             self._profiler_init(kwargs)
             return
@@ -423,25 +494,25 @@ class Profiler:
 
         Examples:
             >>> from mindspore import Profiler
+            >>> from mindspore import nn
+            >>> from mindspore import Model
+            >>> # Profiler init.
+            >>> profiler = Profiler()
+            >>> # Train Model or eval Model, taking LeNet5 as an example.
+            >>> # Refer to https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+            >>> net = LeNet5()
+            >>> optimizer = nn.Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
+            >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
+            >>> # Create the dataset taking MNIST as an example.
+            >>> # Refer to https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/mnist.py
+            >>> dataloader = create_dataset()
+            >>> model = Model(net, loss, optimizer)
+            >>> model.train(5, dataloader, dataset_sink_mode=False)
             >>>
-            ...     # Profiler init.
-            ...     profiler = Profiler()
-            ...
-            ...     # Train Model or eval Model, taking LeNet5 as an example
-            ...     # Refer to https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
-            ...     net = LeNet5()
-            ...     train(net)
-            ...
-            ...     # Profiler end
-            ...     profiler.analyse()
-            ...
-            ...     profiler.op_analyse(op_name=["BiasAdd", "Conv2D"])
-            ...
-            >>> from mindspore import Profiler
+            >>> # Profiler end
+            >>> profiler.analyse()
             >>>
-            ...     # Profiler init.
-            ...     profiler = Profiler(output_path="my_profiler_path")
-            ...     profiler.op_analyse(op_name="Conv2D")
+            >>> profiler.op_analyse(op_name=["BiasAdd", "Conv2D"])
         """
         if self._device_target == 'ascend':
             raise RuntimeError("The Interface 'Profiler.op_analyse()' is not supported on Ascend currently.")
@@ -468,10 +539,18 @@ class Profiler:
                 return message
         return op_info
 
-    def analyse(self):
+    def analyse(self, offline_path=None):
         """
         Collect and analyze training performance data, support calls during and after training. The example shows above.
+
+        Args:
+            offline_path (Union[str, None], optional): The data path which need to be analysed with offline mode.
+                Offline mode isused in abnormal exit scenario. This parameter should be set to ``None``
+                for online mode. Default: ``None``.
         """
+        if offline_path:
+            _offline_parse(offline_path)
+            return
         if self._msprof_enable:
             return
 
@@ -496,11 +575,15 @@ class Profiler:
 
         elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
             self._ascend_analyse()
-        if self._profile_framework in ["all", "time"]:
-            self._host_info_analyse()
+        if self._profile_framework:
+            if self._device_target != DeviceTarget.CPU.value:
+                self._host_info_analyse()
+            else:
+                logger.warning("The parameter 'profile_framework' is not support for CPU, so there no host_info"
+                               " directory in the output path.")
         logger.info("Profiling: all the data have been analyzed.")
         self._init_profiler_info()
-
+        self._is_support_step_info_collect()
         parallel_mode = get_auto_parallel_context("parallel_mode")
         stage_num = get_auto_parallel_context("pipeline_stages")
 
@@ -520,33 +603,32 @@ class Profiler:
             RuntimeError: If the start_profile parameter is not set or is set to True.
 
         Examples:
-             >>> class StopAtStep(Callback):
-             ...     def __init__(self, start_step, stop_step):
-             ...         super(StopAtStep, self).__init__()
-             ...         self.start_step = start_step
-             ...         self.stop_step = stop_step
-             ...         self.profiler = Profiler(start_profile=False)
-             ...
-             ...     def step_begin(self, run_context):
-             ...         cb_params = run_context.original_args()
-             ...         step_num = cb_params.cur_step_num
-             ...         if step_num == self.start_step:
-             ...             self.profiler.start()
-             ...
-             ...     def step_end(self, run_context):
-             ...         cb_params = run_context.original_args()
-             ...         step_num = cb_params.cur_step_num
-             ...         if step_num == self.stop_step:
-             ...             self.profiler.stop()
-             ...
-             ...     def end(self, run_context):
-             ...         self.profiler.analyse()
+            >>> from mindspore.train import Callback
+            >>> from mindspore import Profiler
+            >>> class StopAtStep(Callback):
+            ...     def __init__(self, start_step, stop_step):
+            ...         super(StopAtStep, self).__init__()
+            ...         self.start_step = start_step
+            ...         self.stop_step = stop_step
+            ...         self.profiler = Profiler(start_profile=False)
+            ...
+            ...     def step_begin(self, run_context):
+            ...         cb_params = run_context.original_args()
+            ...         step_num = cb_params.cur_step_num
+            ...         if step_num == self.start_step:
+            ...             self.profiler.start()
+            ...
+            ...     def step_end(self, run_context):
+            ...         cb_params = run_context.original_args()
+            ...         step_num = cb_params.cur_step_num
+            ...         if step_num == self.stop_step:
+            ...             self.profiler.stop()
+            ...
+            ...     def end(self, run_context):
+            ...         self.profiler.analyse()
         """
         if self._msprof_enable:
             return
-
-        self._start_time = int(time.time() * 1000000)
-        logger.info("Profiling: start time: %d", self._start_time)
 
         if not self._has_started:
             if not self._has_started_twice:
@@ -564,6 +646,8 @@ class Profiler:
             return
 
         self._cpu_profiler.step_profiling_enable(True)
+        if self._op_time:
+            self._cpu_profiler.enable_op_time()
 
         if self._device_target and self._device_target == DeviceTarget.GPU.value:
             if self._data_process:
@@ -571,6 +655,8 @@ class Profiler:
                 self._gpu_profiler.data_process_enable(True)
             if self._profile_framework or self._op_time:
                 self._gpu_profiler.step_profiling_enable(True)
+                if self._op_time:
+                    self._gpu_profiler.enable_op_time()
         elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
             if self._data_process:
                 self._md_profiler.start()
@@ -585,27 +671,29 @@ class Profiler:
             RuntimeError: If the profiler has not started, this function is disabled.
 
         Examples:
-             >>> class StopAtEpoch(Callback):
-             ...     def __init__(self, start_epoch, stop_epoch):
-             ...         super(StopAtEpoch, self).__init__()
-             ...         self.start_epoch = start_epoch
-             ...         self.stop_epoch = stop_epoch
-             ...         self.profiler = Profiler(start_profile=False)
-             ...
-             ...     def epoch_begin(self, run_context):
-             ...         cb_params = run_context.original_args()
-             ...         epoch_num = cb_params.cur_epoch_num
-             ...         if epoch_num == self.start_epoch:
-             ...             self.profiler.start()
-             ...
-             ...     def epoch_end(self, run_context):
-             ...         cb_params = run_context.original_args()
-             ...         epoch_num = cb_params.cur_epoch_num
-             ...         if epoch_num == self.stop_epoch:
-             ...             self.profiler.stop()
-             ...
-             ...     def end(self, run_context):
-             ...         self.profiler.analyse()
+            >>> from mindspore.train import Callback
+            >>> from mindspore import Profiler
+            >>> class StopAtEpoch(Callback):
+            ...     def __init__(self, start_epoch, stop_epoch):
+            ...         super(StopAtEpoch, self).__init__()
+            ...         self.start_epoch = start_epoch
+            ...         self.stop_epoch = stop_epoch
+            ...         self.profiler = Profiler(start_profile=False)
+            ...
+            ...     def epoch_begin(self, run_context):
+            ...         cb_params = run_context.original_args()
+            ...         epoch_num = cb_params.cur_epoch_num
+            ...         if epoch_num == self.start_epoch:
+            ...             self.profiler.start()
+            ...
+            ...     def epoch_end(self, run_context):
+            ...         cb_params = run_context.original_args()
+            ...         epoch_num = cb_params.cur_epoch_num
+            ...         if epoch_num == self.stop_epoch:
+            ...             self.profiler.stop()
+            ...
+            ...     def end(self, run_context):
+            ...         self.profiler.analyse()
         """
         if self._msprof_enable:
             return
@@ -638,7 +726,6 @@ class Profiler:
 
     def _profiler_init(self, kwargs):
         """Initialize variables when profiler is enabled by environment variables."""
-        logger.warning("Profiler init.")
         options = kwargs.get("env_enable")
         self._has_started = True
         self._start_time = options.get("start_time")
@@ -660,7 +747,7 @@ class Profiler:
 
         if self._device_target == DeviceTarget.ASCEND.value:
             self._ascend_profiler = c_expression.Profiler.get_instance("Ascend")
-            logger.warning("Got ascend_profiler.")
+            self._ascend_msprof_exporter = AscendMsprofExporter(self._output_path)
         self._get_devid_rankid_and_devtarget()
 
     def _init_profiler_info(self):
@@ -691,7 +778,6 @@ class Profiler:
             self._gpu_profiler_init(kwargs)
 
         elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
-            logger.warning("ascend_profiler init.")
             self._ascend_profiler_init(kwargs)
 
     def _cpu_profiler_init(self, kwargs):
@@ -723,7 +809,6 @@ class Profiler:
         # Setup and start MindData Profiling
         if self._data_process:
             self._md_profiler = cde.GlobalContext.profiling_manager()
-            logger.warning("md_profiler init.")
             self._md_profiler.init()
         self._init_time = int(time.time() * 10000000)
         logger.info("Profiling: profiling init time: %d", self._init_time)
@@ -739,8 +824,8 @@ class Profiler:
             raise ValueError(msg)
         # use context interface to open profiling, for the new mindspore version(after 2020.5.21)
         self._ascend_profiler = c_expression.Profiler.get_instance("Ascend")
-        logger.warning("ascend_profiler init.")
         self._ascend_profiler.init(self._output_path, int(self._dev_id), self._ascend_profiling_options)
+        self._ascend_msprof_exporter = AscendMsprofExporter(self._output_path)
         base_profiling_container_path = os.path.join(self._output_path, "container")
         container_path = os.path.join(base_profiling_container_path, self._dev_id)
         data_path = os.path.join(container_path, "data")
@@ -862,29 +947,6 @@ class Profiler:
             return bool(self._ascend_job_id)
         return False
 
-    def _ascend_pynative_analyse(self):
-        """Collect and analyse ascend pynative mode performance data."""
-        self._ascend_profiler.finalize()
-        op_intermediate_parser = OPIntermediateParser(self._output_path, self._rank_id)
-        op_intermediate_parser.parser_pynative_op_type()
-        op_intermediate_parser.parser_pynative_op_intermediate_detail()
-
-        job_id = self._get_profiling_job_id()
-        logger.info("Profiling: job id is %s ", job_id)
-        self._check_output_path(output_path=self._output_path)
-        source_path = os.path.join(self._output_path, job_id)
-        MinddataParser.execute(source_path, self._output_path, self._rank_id)
-
-        pipeline_parser = MinddataPipelineParser(self._output_path, self._rank_id, self._output_path)
-        logger.info("Profiling: analyzing the minddata pipeline operator and queue.")
-        pipeline_parser.parse()
-
-        timeline_analyser = AscendTimelineGenerator(self._output_path, self._dev_id, self._rank_id,
-                                                    self._rank_size, context.get_context("mode"))
-        timeline_analyser.init_pynative_timeline()
-        timeline_analyser.write_timeline(self._timeline_size_limit_byte)
-        timeline_analyser.write_timeline_summary()
-
     def _ascend_analyse(self):
         """Collect and analyse ascend performance data."""
         self._rank_size = 1
@@ -900,149 +962,10 @@ class Profiler:
             self.stop()
         else:
             logger.info("No need to stop profiler because profiler has been stopped.")
+        # export op data before analyse
+        if self._op_time:
+            self._ascend_msprof_exporter.export(self._start_time, support_step_trace=False)
         self._ascend_graph_analyse()
-
-    def _ascend_timeline_analyse(self, aicpu_data_parser, optime_parser, source_path):
-        """Analyse timeline info."""
-        try:
-            self._analyse_timeline(aicpu_data_parser, optime_parser, source_path)
-        except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
-            logger.warning('Fail to write timeline data: %s', err)
-        finally:
-            pass
-
-    def _ascend_step_trace_analyse(self, source_path, framework_parser):
-        """Analyse step trace info."""
-        points, is_training_mode_flag = None, False
-        try:
-            if not self._dynamic_status:
-                points, is_training_mode_flag = self._analyse_step_trace(source_path, framework_parser)
-        except ProfilerException as err:
-            logger.warning(err.message)
-        finally:
-            pass
-        return points, is_training_mode_flag
-
-    def _ascend_dynamic_net_analyse(self):
-        """Analyse dynamic shape network info."""
-        if self._profile_communication:
-            logger.warning(
-                "The profile_communication parameter cannot be set on the dynamic shape network.")
-        if self._profile_memory:
-            logger.warning("The profile_memory parameter cannot be set on the dynamic shape network.")
-        logger.warning(
-            "[Profiler]Dynamic Shape network does not support collecting step trace performance data currently.")
-        dynamic_parser = DynamicFrameWorkParser(self._output_path, self._rank_id)
-        dynamic_parser.write_dynamic_shape_data()
-
-    def _ascend_flops_analyse(self, source_path, op_task_dict, is_training_mode_flag):
-        """Get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt."""
-        flops_parser = FlopsParser(source_path, self._output_path, op_task_dict, self._dev_id, self._rank_id,
-                                   is_training_mode_flag)
-        logger.info("Profiling: analyzing the operation FLOPs.")
-        flops_parser.execute()
-
-    def _ascend_graph_memory_analyse(self, points):
-        """Analyse memory usage info."""
-        if not self._profile_memory:
-            return
-        if self._profile_memory and context.get_context("mode") == context.PYNATIVE_MODE:
-            logger.warning("[Profiler]The parameter profile_memory is not supported on Ascend "
-                           "PyNative mode currently.")
-        try:
-            logger.info("Profiling: analyzing the memory usage info.")
-            self._analyse_memory_usage(points)
-        except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
-            logger.warning(err.message)
-        finally:
-            pass
-
-    def _ascend_graph_hccl_analyse(self):
-        """Analyse hccl profiler info."""
-        if not self._profile_communication:
-            return
-        if self._profile_communication and context.get_context("mode") == context.PYNATIVE_MODE:
-            logger.warning("[Profiler]The parameter profile_communication is not supported on Ascend "
-                           "PyNative mode currently.")
-        try:
-            logger.info("Profiling: analyzing the hccl profiler info.")
-            self._analyse_hccl_info()
-        except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
-            logger.warning(err.message)
-        finally:
-            pass
-
-    def _ascend_graph_msadvisor_analyse(self, job_id):
-        """Call MSAdvisor function."""
-        logger.info("MSAdvisor starts running.")
-        msadvisor = Msadvisor(job_id, self._rank_id, self._output_path)
-        try:
-            msadvisor.analyse()
-        except FileNotFoundError as err:
-            logger.warning("MSAdvisor: command not found,"
-                           "please check if installed ascend-toolkit and set environment path correctly. %s", err)
-        except OSError as err:
-            logger.warning("Cannot execute binary file: Exec format error. %s", err)
-        except subprocess.CalledProcessError:
-            logger.warning("MSAdvisor running failed, please check MSAdvisor running log.")
-        except (ValueError, ProfilerFileNotFoundException) as err:
-            logger.warning("MSAdvisor running failed. %s", err)
-        finally:
-            pass
-        if context.get_context("mode") == context.PYNATIVE_MODE:
-            logger.warning("Pynative mode does not support MSAdvisor analyzer currently.")
-
-    def _ascend_graph_op_analyse(self, source_path):
-        """
-        Ascend graph model hwts analyse.
-
-        Returns:
-            list[obj]: The list is: framework_parser, aicpu_data_parser, optime_parser, op_task_dict
-        """
-        # parse hwts.log.data.45.dev file, and get task profiling data
-        hwts_output_filename = self._hwts_output_filename_target + self._rank_id + ".txt"
-        hwts_output_filename = os.path.join(self._output_path, hwts_output_filename)
-        source_path = validate_and_normalize_path(source_path)
-        hwts_output_filename = validate_and_normalize_path(hwts_output_filename)
-        hwtslog_parser = HWTSLogParser(source_path, hwts_output_filename, self._dynamic_status)
-        logger.info("Profiling: analyzing hwts data.")
-        hwtslog_parser.execute()
-
-        # parse Framework file, and get the relation of op and tasks
-        framework_parser = FrameworkParser(source_path, self._rank_id, self._output_path)
-        logger.info("Profiling: analyzing framework data.")
-        framework_parser.parse()
-        op_task_dict = framework_parser.to_task_id_full_op_name_dict()
-        if not op_task_dict:
-            raise RuntimeError('Profiling: fail to parse framework files.')
-
-        # get op compute time from hwts data and framework data, write output_op_compute_time.txt
-        opcompute_output_filename = self._opcompute_output_filename_target + self._rank_id + ".txt"
-        opcompute_output_filename = os.path.join(self._output_path, opcompute_output_filename)
-        opcompute_output_filename = validate_and_normalize_path(opcompute_output_filename)
-        optime_parser = OPComputeTimeParser(
-            hwts_output_filename, opcompute_output_filename,
-            op_task_dict, self._output_path, self._rank_id
-        )
-        logger.info("Profiling: analyzing the operation compute time.")
-        optime_parser.execute()
-
-        # parse DATA_PREPROCESS.dev.AICPU file, write output_data_preprocess_aicpu_x.txt
-        output_data_preprocess_aicpu = self._aicpu_op_output_filename_target + self._rank_id + ".txt"
-        output_data_preprocess_aicpu = os.path.join(self._output_path, output_data_preprocess_aicpu)
-        output_data_preprocess_aicpu = validate_and_normalize_path(output_data_preprocess_aicpu)
-        aicpu_data_parser = DataPreProcessParser(source_path, output_data_preprocess_aicpu, op_task_dict)
-        logger.info("Profiling: analyzing the data preprocess data.")
-        aicpu_data_parser.execute()
-
-        # analyse op compute time info
-        try:
-            self._analyser_op_info()
-        except ProfilerException as err:
-            logger.warning(err.message)
-        finally:
-            pass
-        return [framework_parser, aicpu_data_parser, optime_parser, op_task_dict]
 
     def _minddata_analyse(self, source_path):
         """Analyse mindadata for ascend graph model."""
@@ -1071,27 +994,215 @@ class Profiler:
         finally:
             pass
 
+    def _ascend_fpbp_analyse(self, op_summary, steptrace):
+        """
+        Ascned graph model op analyse.
+
+        Returns:
+            dict[obj]: points: the fp bp information
+        """
+        points = None
+        try:
+            dev_id = self._rank_id if self._device_target == DeviceTarget.ASCEND.value else self._dev_id
+            step_trace_point_info_path = os.path.join(self._output_path, f'step_trace_point_info_{dev_id}.json')
+
+            step_trace_point_info_path = validate_and_normalize_path(step_trace_point_info_path)
+
+            fpbp_analyse = AscendFPBPGenerator(op_summary, steptrace)
+            points, _ = fpbp_analyse.parse()
+            fpbp_analyse.write(step_trace_point_info_path)
+        except ProfilerException as err:
+            logger.warning(err.message)
+        finally:
+            pass
+        return points
+
+    def _ascend_op_analyse(self, op_summary, op_statistic, dynamic_status):
+        """
+        Ascend graph model hwts analyse.
+
+        Returns:
+            list[obj]: The list is: framework_parser, aicpu_data_parser, optime_parser, op_task_dict
+        """
+        try:
+            dev_id = self._rank_id if self._device_target == DeviceTarget.ASCEND.value else self._dev_id
+
+            op_intermediate_detail_path = os.path.join(self._output_path,
+                                                       f'aicore_intermediate_{dev_id}_detail.csv')
+            op_intermediate_type_path = os.path.join(self._output_path, f'aicore_intermediate_{dev_id}_type.csv')
+            aicpu_intermediate_detail_path = os.path.join(self._output_path, f'aicpu_intermediate_{dev_id}.csv')
+            framework_raw_path = os.path.join(self._output_path, f'framework_raw_{dev_id}.csv')
+
+            op_intermediate_detail_path = validate_and_normalize_path(op_intermediate_detail_path)
+            op_intermediate_type_path = validate_and_normalize_path(op_intermediate_type_path)
+            aicpu_intermediate_detail_path = validate_and_normalize_path(aicpu_intermediate_detail_path)
+            framework_raw_path = validate_and_normalize_path(framework_raw_path)
+
+            output_timeline_data_path = os.path.join(self._output_path, f'output_timeline_data_{dev_id}.txt')
+            output_timeline_data_path = validate_and_normalize_path(output_timeline_data_path)
+
+            op_analyser = AscendOPGenerator(op_summary, op_statistic, dynamic_status)
+            op_analyser.parse()
+            op_analyser.write(op_intermediate_detail_path, op_intermediate_type_path,
+                              aicpu_intermediate_detail_path, framework_raw_path, output_timeline_data_path)
+        except ProfilerException as err:
+            logger.warning(err.message)
+        finally:
+            pass
+
+    def _ascend_step_trace_analyse(self, steptrace):
+        """Analyse step trace info."""
+        try:
+            if not self._dynamic_status:
+                dev_id = self._rank_id if self._device_target == DeviceTarget.ASCEND.value else self._dev_id
+                step_trace_intermediate_path = os.path.join(self._output_path,
+                                                            f'step_trace_raw_{dev_id}_detail_time.csv')
+
+                step_trace_intermediate_path = validate_and_normalize_path(step_trace_intermediate_path)
+
+                steptrace_analyser = AscendStepTraceGenerator(steptrace)
+                steptrace_analyser.parse()
+                steptrace_analyser.write(step_trace_intermediate_path)
+        except ProfilerException as err:
+            logger.warning(err.message)
+        finally:
+            pass
+
+    def _ascend_timeline_analyse(self, source_path, op_summary, steptrace):
+        """Analyse timeline info."""
+        try:
+            logger.info("Profiling: analyzing the timeline data")
+            timeline_analyser = AscendTimelineGenerator(self._output_path, self._dev_id, self._rank_id, self._rank_size,
+                                                        context.get_context('mode'))
+            timeline_analyser.init_timeline(op_summary, steptrace)
+            timeline_analyser.write_timeline(self._timeline_size_limit_byte)
+            timeline_analyser.write_timeline_summary()
+        except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
+            logger.warning('Fail to write timeline data: %s', err)
+        finally:
+            pass
+
+    def _ascend_dynamic_net_analyse(self, op_summary):
+        """Analyse dynamic shape network info."""
+        if self._profile_communication:
+            logger.warning(
+                "The profile_communication parameter cannot be set on the dynamic shape network.")
+        if self._profile_memory:
+            logger.warning("The profile_memory parameter cannot be set on the dynamic shape network.")
+        logger.warning(
+            "[Profiler]Dynamic Shape network does not support collecting step trace performance data currently.")
+        dynamic_parser = DynamicFrameWorkParser(self._output_path, self._rank_id)
+        dynamic_parser.write_dynamic_shape_data(op_summary)
+
+    def _ascend_flops_analyse(self, op_summary):
+        """Get op FLOPs from op_summary, write output_op_flops_x.csv."""
+        if len(op_summary.dtype) != 18:
+            logger.warning("[Profiler] Can not found cube fops and vector fops data in the op summary.")
+            return
+
+        try:
+            dev_id = self._rank_id if self._device_target == DeviceTarget.ASCEND.value else self._dev_id
+
+            flops_path = os.path.join(self._output_path, f'flops_{dev_id}.txt')
+            flops_summary_path = os.path.join(self._output_path, f'flops_summary_{dev_id}.json')
+
+            flops_path = validate_and_normalize_path(flops_path)
+            flops_summary_path = validate_and_normalize_path(flops_summary_path)
+
+            flops_analyser = AscendFlopsGenerator(op_summary)
+            flops_analyser.parse()
+            flops_analyser.write(flops_path, flops_summary_path)
+
+        except ProfilerException as err:
+            logger.warning(err.message)
+        finally:
+            pass
+
+    def _ascend_graph_memory_analyse(self, points):
+        """Analyse memory usage info."""
+        if not self._profile_memory:
+            return
+        if self._profile_memory and context.get_context("mode") == context.PYNATIVE_MODE:
+            logger.warning("[Profiler]The parameter profile_memory is not supported on Ascend "
+                           "PyNative mode currently.")
+        try:
+            logger.info("Profiling: analyzing the memory usage info.")
+            self._analyse_memory_usage(points)
+        except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
+            logger.warning(err.message)
+        finally:
+            pass
+
+    def _ascend_graph_hccl_analyse(self, source_path):
+        """Analyse hccl profiler info."""
+        if not self._profile_communication:
+            return
+        if self._profile_communication and context.get_context("mode") == context.PYNATIVE_MODE:
+            logger.warning("[Profiler]The parameter profile_communication is not supported on Ascend "
+                           "PyNative mode currently.")
+        try:
+            logger.info("Profiling: analyzing the hccl profiler info.")
+            dev_id = self._rank_id if self._device_target == DeviceTarget.ASCEND.value else self._dev_id
+
+            hccl_raw_path = os.path.join(self._output_path, f'hccl_raw_{dev_id}.csv')
+            hccl_raw_path = validate_and_normalize_path(hccl_raw_path)
+
+            hccl_analyse = AscendHCCLGenerator(os.path.join(source_path, 'timeline'))
+            hccl_analyse.parse()
+            hccl_analyse.write(hccl_raw_path)
+
+        except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
+            logger.warning(err.message)
+        finally:
+            pass
+
+    def _ascend_graph_msadvisor_analyse(self, job_id):
+        """Call MSAdvisor function."""
+        logger.info("MSAdvisor starts running.")
+        msadvisor = Msadvisor(job_id, self._rank_id, self._output_path)
+        try:
+            msadvisor.analyse()
+        except FileNotFoundError as err:
+            logger.warning("MSAdvisor: command not found,"
+                           "please check if installed ascend-toolkit and set environment path correctly. %s", err)
+        except OSError as err:
+            logger.warning("Cannot execute binary file: Exec format error. %s", err)
+        except subprocess.CalledProcessError:
+            logger.warning("MSAdvisor running failed, please check MSAdvisor running log.")
+        except (ValueError, ProfilerFileNotFoundException) as err:
+            logger.warning("MSAdvisor running failed. %s", err)
+        finally:
+            pass
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            logger.warning("Pynative mode does not support MSAdvisor analyzer currently.")
+
     def _ascend_graph_analyse(self):
         """Ascend graph mode analyse."""
         self._ascend_profiler.finalize()
 
         job_id = self._get_profiling_job_id()
+        if not job_id:
+            return
         logger.info("Profiling: job id is %s ", job_id)
 
         self._check_output_path(output_path=self._output_path)
         source_path = os.path.join(self._output_path, job_id)
         self._minddata_analyse(source_path)
         if self._op_time:
-            framework_parser, aicpu_data_parser, optime_parser, op_task_dict = self._ascend_graph_op_analyse(
-                source_path)
-            points, is_training_mode_flag = self._ascend_step_trace_analyse(source_path, framework_parser)
-            self._ascend_timeline_analyse(aicpu_data_parser, optime_parser, source_path)
+            op_summary, op_statistic, steptrace = _ascend_graph_msprof_analyse(source_path)
+            graph_ids = np.unique(op_summary['Model ID']).tolist()
+            points = self._ascend_fpbp_analyse(op_summary, steptrace)
+            self._ascend_op_analyse(op_summary, op_statistic, self._dynamic_status)
+            if len(graph_ids) == 1:
+                self._ascend_step_trace_analyse(steptrace)
+            self._ascend_timeline_analyse(source_path, op_summary, steptrace)
             if self._dynamic_status:
-                self._ascend_dynamic_net_analyse()
-            self._ascend_flops_analyse(source_path, op_task_dict, is_training_mode_flag)
+                self._ascend_dynamic_net_analyse(op_summary)
+            self._ascend_flops_analyse(op_summary)
             self._ascend_graph_memory_analyse(points)
-            self._ascend_graph_hccl_analyse()
+            self._ascend_graph_hccl_analyse(source_path)
             self._ascend_graph_msadvisor_analyse(job_id)
+            ProfilerInfo.set_graph_ids(graph_ids)
 
     def _ascend_graph_start(self):
         """Ascend graph mode start profiling."""
@@ -1127,7 +1238,7 @@ class Profiler:
         """Whether iteration related information needs to be parsed."""
         profiler_info = ProfilerInfo.get_profiler_info()
         graph_ids = profiler_info.get("graph_ids")
-        if len(graph_ids) > 1:
+        if graph_ids and len(graph_ids) > 1:
             analyse_step_trace = False
             logger.warning(
                 "[Profiler]Current model has multiple sub graphs, the segmentation of steps may be inaccurate.")
@@ -1174,7 +1285,8 @@ class Profiler:
 
     def _cpu_analyse(self):
         """Collect and analyse cpu performance data."""
-
+        if not self._op_time:
+            return
         try:
             timeline_generator = CpuTimelineGenerator(self._output_path, self._rank_id, context.get_context("mode"))
             timeline_generator.init_timeline()
@@ -1241,45 +1353,6 @@ class Profiler:
         logger.info("The point info is: %s", point_info)
 
         return point_info, is_training_mode_flag
-
-    def _analyse_timeline(self, aicpu_parser, optime_parser, source_path):
-        """
-        Analyse and parse timeline info.
-
-        Args:
-            aicpu_parser (DataPreProcessParser): The parser instance for AI CPU operator
-                execution time calculation.
-            optime_parser (OPComputeTimeParserParser): The parser instance for AI Core
-                operator execution time calculation.
-        """
-        logger.info("Profiling: analyzing the timeline data.")
-        timeline_analyser = AscendTimelineGenerator(self._output_path, self._dev_id, self._rank_id,
-                                                    self._rank_size, context.get_context("mode"))
-        # Get framework info
-        integrator = Integrator(self._output_path, self._rank_id)
-        aicore_detail_data = integrator.get_aicore_detail_data()
-        aicore_detail_data_size = len(aicore_detail_data)
-        col_names = ['op_name', 'op_type', 'avg_execution_time', 'subgraph',
-                     'full_op_name', 'op_info']
-        framework_info = {
-            'col_name': col_names,
-            'object': aicore_detail_data,
-            'size': aicore_detail_data_size
-        }
-
-        all_reduce_info = integrator.query_for_all_reduce()
-
-        # Get timeline info
-        logger.info('Start writing timeline info...')
-        logger.info('Warm Prompt: It could take a few minutes if you are training '
-                    'with a complex network or more than 10 steps.')
-        # Add info into timeline, such as AI CPU, AllReduce, framework info.
-        aicpu_info = aicpu_parser.query_aicpu_data()
-        min_cycle_counter = min(aicpu_parser.min_cycle_counter, optime_parser.min_cycle_counter)
-        timeline_analyser.init_timeline(all_reduce_info, framework_info, aicpu_info,
-                                        min_cycle_counter, source_path)
-        timeline_analyser.write_timeline(self._timeline_size_limit_byte)
-        timeline_analyser.write_timeline_summary()
 
     def _generate_timeline(self, reduce_op_type):
         """Used for gpu, generate timeline info, write to json format file."""
@@ -1372,37 +1445,9 @@ class Profiler:
                   "please check whether job dir or prof dir(name startswith JOB or PROF) in output path " \
                   "was generated, or may be the device id from job dir dismatch the " \
                   "device_id in current process.".format(self._output_path)
-            raise RuntimeError(msg)
+            logger.warning(msg)
 
         return job_id
-
-    def _analyser_op_info(self):
-        """Analyse the operator information."""
-        logger.info("Profiling: analyzing the operation compute time.")
-        integrator = Integrator(self._output_path, self._rank_id)
-        integrator.integrate()
-
-        aicore_type_result = self._query_op_type_info()
-        detail_file_path = os.path.join(
-            self._output_path,
-            'output_op_compute_time_detail_{}.txt'.format(self._rank_id)
-        )
-        fwrite_format(detail_file_path, data_source='title:op compute time')
-        display_names = [
-            'optype_name', 'compute_time(ms, per-step)',
-            'called_times(per-step)', 'percent'
-        ]
-        fwrite_format(detail_file_path, data_source=" ".join(display_names), is_print=True)
-        fwrite_format(detail_file_path, data_source=aicore_type_result, is_print=True)
-
-        op_type_order = [item[0] for item in aicore_type_result]
-        aicore_detail_result = self._query_op_detail_info(op_type_order)
-
-        fwrite_format(detail_file_path, data_source='', is_print=True)
-        fwrite_format(detail_file_path, data_source='Detail:', is_print=True)
-        fwrite_format(detail_file_path, data_source=" ".join(aicore_detail_result.get('col_name_detail')),
-                      is_print=True)
-        fwrite_format(detail_file_path, data_source=aicore_detail_result.get('object'), is_print=True)
 
     def _query_op_type_info(self):
         """
@@ -1467,7 +1512,10 @@ class Profiler:
 
         self._dev_id = dev_id
         self._device_target = device_target.lower()
-        self._rank_id = rank_id
+        if device_target == DeviceTarget.GPU.value:
+            self._rank_id = dev_id
+        else:
+            self._rank_id = rank_id
 
     def _get_output_path(self, kwargs):
         """Get output path of profiling data."""
@@ -1533,34 +1581,9 @@ class Profiler:
         self._timeline_size_limit_byte = timeline_limit * 1024 * 1024
         self._profile_framework = kwargs.pop("profile_framework", "all")
         if self._profile_framework not in ["memory", "time", "all", None]:
-            raise RuntimeError(
-                f"For '{self.__class__.__name__}', the parameter data_process must be one of ['memory',"
-                f" 'time', 'all', None]，but got {self._profile_framework}.")
-
-    def _analyse_hccl_info(self):
-        """Analyse hccl info."""
-        hccl_path = os.path.join(self._output_path, "hccl_info_{}".format(self._rank_id))
-        if not os.path.exists(hccl_path):
-            os.makedirs(hccl_path, exist_ok=True)
-            os.chmod(hccl_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
-        logger.info("Start call the interface HCCLParseOP parsing hccl info...")
-        logger.info('Warm Prompt: It could take a few minutes if you are training '
-                    'with a complex network or more than 10 steps.')
-        # Call the interface HCCLParseOP parsing hccl info.
-        try:
-            from hccl_parser.entry import hccl_parse_op
-            hccl_parse_op(self._dev_id, self._output_path, hccl_path, op_type='all')
-        except ImportError as err:
-            logger.critical("%s,please check if the hccl_parser-{version}-py3-none-any.whl is installed."
-                            "The hccl_parser-{version}-py3-none-any.whl package is usually located "
-                            "in the /usr/local/Ascend/tools Directory", err)
-            raise ImportError(err) from err
-
-        logger.info("Parse hccl info successfully.")
-        logger.info("Start analyse hccl info.")
-        hccl_parse = HcclParser(hccl_path, self._dev_id, self._rank_id, self._output_path)
-        hccl_parse.parse()
-        logger.info("Analyse hccl info successfully.")
+            logger.warning(f"For '{self.__class__.__name__}', the parameter profile_framework must be one of ['memory',"
+                           f" 'time', 'all', None], but got {self._profile_framework}, it will be set to 'all'.")
+            self._profile_framework = "all"
 
     def _host_info_analyse(self):
         """
@@ -1574,10 +1597,37 @@ class Profiler:
             return
         csv_file_name = 'host_info_' + str(self._rank_id) + '.csv'
         json_file_name = 'timeline_' + str(self._rank_id) + '.json'
+        memory_file_name = 'host_memory_' + str(self._rank_id) + '.csv'
         dataset_file_name = 'dataset_' + str(self._rank_id) + '.csv'
         host_info_file = os.path.join(self._output_path, 'host_info', csv_file_name)
         timeline_file = os.path.join(self._output_path, 'host_info', json_file_name)
+        memory_file = os.path.join(self._output_path, 'host_info', memory_file_name)
         dataset_execution_file = os.path.join(self._output_path, 'host_info', dataset_file_name)
-        parse_host_info(host_info_file, timeline_file)
-        calculate_dataset_execution_time(host_info_file, dataset_execution_file)
+        _parse_host_info(host_info_file, timeline_file, memory_file)
+        _calculate_dataset_execution_time(host_info_file, dataset_execution_file)
         logger.info("Profile HostInfo finished.")
+
+
+def _offline_parse(offline_path):
+    """Parse data in abnormal scenario, only support for host_info at present."""
+    logger.info("Profiling HostInfo offline start.")
+    host_dir = os.path.join(offline_path, 'profiler', 'host_info')
+    host_dir = validate_and_normalize_path(host_dir)
+    if not os.path.exists(host_dir):
+        logger.error("Host info directory: %s not exist.", host_dir)
+        return
+    files = os.listdir(host_dir)
+    for file in files:
+        if not file.startswith("host_info_") or not file.endswith(".csv"):
+            continue
+        rank_id = file.split('_')[-1].split('.')[0]
+        if not rank_id.isdigit():
+            logger.info("Cannot get rank_id from file: %s, skip it", file)
+            return
+        host_info_file = os.path.join(host_dir, file)
+        timeline_file = os.path.join(host_dir, f'timeline_{rank_id}.json')
+        memory_file = os.path.join(host_dir, f'host_memory_{rank_id}.csv')
+        dataset_execution_file = os.path.join(host_dir, f'dataset_{rank_id}.csv')
+        _parse_host_info(host_info_file, timeline_file, memory_file)
+        _calculate_dataset_execution_time(host_info_file, dataset_execution_file)
+    logger.info("Profile HostInfo offline finished.")

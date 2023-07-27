@@ -39,11 +39,12 @@ bool CumProdGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
   if (any(input_addr, output_addr, ws_addr)) {
     return false;
   }
-  auto axis_addr = GetDeviceAddress<T>(inputs, kIndex1);
+  auto axis_addr = GetDeviceAddress<int64_t>(inputs, kIndex1);
   if (axis_addr == nullptr) {
     return false;
   }
   int64_t axis_tmp;
+  cudaStreamSynchronize((cudaStream_t)cuda_stream_);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpy(&axis_tmp, axis_addr, inputs[kIndex1]->size, cudaMemcpyDeviceToHost),
                                      "For '" << kernel_name_ << "', cudaMemcpy input 'axis' device to host failed.");
   axis_ = static_cast<int>(axis_tmp);
@@ -54,8 +55,9 @@ bool CumProdGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
     return false;
   }
   Reshape();
-  CumProd(input_addr, output_addr, ws_addr, dims_[kIndex0], dims_[kIndex1], dims_[kIndex2], stride_, stride2_,
-          exclusive_, reverse_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  auto status = CumProd(input_addr, output_addr, ws_addr, dims_[kIndex0], dims_[kIndex1], dims_[kIndex2], stride_,
+                        stride2_, exclusive_, reverse_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 

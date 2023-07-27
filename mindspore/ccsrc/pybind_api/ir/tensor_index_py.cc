@@ -23,7 +23,7 @@
 #include <vector>
 #include <functional>
 #include "pybind11/pytypes.h"
-#include "pipeline/jit/parse/parse_base.h"
+#include "pipeline/jit/ps/parse/parse_base.h"
 #include "utils/hash_set.h"
 #include "utils/log_adapter.h"
 
@@ -142,8 +142,8 @@ ShapeVector TensorIndex::BroadCastShape(const ShapeVector &x_shape, const ShapeV
       MS_EXCEPTION(ValueError) << "For '" << index_op_type
                                << "', x.shape and y.shape need to broadcast. The value of x.shape["
                                << std::to_string(x_shape_index) << "] or y.shape[" << std::to_string(y_shape_index)
-                               << "] must be 1 or -1 when they are not the same but got x.shape =" << x_shape
-                               << "and y.shape = " << y_shape;
+                               << "] must be 1 or -1 when they are not the same, but got x.shape = " << x_shape
+                               << " and y.shape = " << y_shape;
     }
   }
   ShapeVector broadcast_shape_front;
@@ -1343,7 +1343,7 @@ py::object TensorIndex::GetItemByTuple(const ShapeVector &data_shape, const std:
   if (need_expand_dim) {
     data_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kReshape));
     new_data_shape = std::get<new_data_shape_index>(expand_dim_info);
-    data_transfer_args.emplace_back(VectorToPyTuple(new_data_shape));
+    (void)data_transfer_args.emplace_back(VectorToPyTuple(new_data_shape));
     new_tuple_indexes = std::get<new_tuple_indexes_index>(expand_dim_info);  // NOLINT
   }
   constexpr int min_data_dim = 1;

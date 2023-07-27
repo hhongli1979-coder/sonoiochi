@@ -160,6 +160,13 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const Parame
       return ret;
     }
   }
+  // support shared weight
+  auto tensor_info = input_node->default_param()->cast<tensor::TensorPtr>();
+  if (tensor_info->quant_params().empty()) {
+    return RET_NO_CHANGE;
+  }
+  auto quant_params = quant::ConvertQuantizationParamToQuantParamT(tensor_info->quant_params().front());
+  weight_quant_params_bak_[input_node->fullname_with_scope()] = quant_params;
   return RET_OK;
 }
 
@@ -203,23 +210,49 @@ int FullQuantQuantizer::QuantNodeGraphInput(const PrimitivePtr &primitive, const
   return RET_OK;
 }
 
-int FullQuantQuantizer::QuantNodeCNode(const PrimitivePtr &input_cnode_primitive, const AnfNodePtr &input_node,
+int FullQuantQuantizer::QuantNodeCNode(const CNodePtr &cnode, const AnfNodePtr &input_node,
                                        const std::unique_ptr<DataDistribution> &info) {
-  if (!input_cnode_primitive->HasAttr(quant::kQuantParam) ||
-      input_cnode_primitive->GetAttr(quant::kQuantParam) == nullptr) {
-    auto quant_params = GetQuantParam(input_node, info);
-    if (quant_params.empty()) {
-      MS_LOG(INFO) << input_node->fullname_with_scope() << " quant param not exist.";
-      return RET_NO_CHANGE;
-    }
-    auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(quant_params);
-    if (quantization_ptr != nullptr) {
-      std::vector<ValuePtr> quantization_list = {quantization_ptr};
-      input_cnode_primitive->AddAttr(quant::kQuantParam, std::make_shared<ValueList>(quantization_list));
-    }
-  } else {
-    MS_LOG(WARNING) << input_node->fullname_with_scope() << " quant param already exist.";
+  auto input_cnode = input_node->cast<mindspore::CNodePtr>();
+  MS_CHECK_TRUE_MSG(input_cnode != nullptr, RET_NULL_PTR, "input_cnode is nullptr.");
+  auto input_cnode_primitive = GetValueNode<PrimitivePtr>(input_cnode->input(0));
+  CHECK_NULL_RETURN(input_cnode_primitive);
+  if (input_cnode_primitive->HasAttr(quant::kQuantParam)) {
+    MS_LOG(INFO) << input_node->fullname_with_scope() << " quant param already exist.";
+    return RET_NO_CHANGE;
   }
+  auto quant_params = GetQuantParam(input_node, info);
+  if (quant_params.empty()) {
+    MS_LOG(INFO) << input_node->fullname_with_scope() << " quant param not exist.";
+    return RET_NO_CHANGE;
+  }
+  auto quantization_ptr = quant::ConvertQuantParamTToQuantizationParam(quant_params);
+  if (quantization_ptr != nullptr) {
+    std::vector<ValuePtr> quantization_list = {quantization_ptr};
+    input_cnode_primitive->AddAttr(quant::kQuantParam, std::make_shared<ValueList>(quantization_list));
+  }
+  return RET_OK;
+}
+
+int FullQuantQuantizer::QuantValueNode(const CNodePtr &cnode, const AnfNodePtr &input_node, size_t i) {
+  if (init_param_.weight_data_type_ == kTypeUnknown) {
+    MS_LOG(INFO) << "weight parameters do not need to be quantified.";
+    return RET_NO_CHANGE;
+  }
+  auto value_node = input_node->cast<ValueNodePtr>();
+  auto ret = DoValueNodeQuant(cnode, value_node, i);
+  if (ret == RET_NO_CHANGE) {
+    return RET_NO_CHANGE;
+  } else if (ret != RET_OK) {
+    MS_LOG(ERROR) << input_node->fullname_with_scope() << " Do value node quant failed.";
+    return ret;
+  }
+  // support shared weight
+  auto tensor_info = value_node->value()->cast<tensor::TensorPtr>();
+  if (tensor_info->quant_params().empty()) {
+    return RET_NO_CHANGE;
+  }
+  auto quant_params = quant::ConvertQuantizationParamToQuantParamT(tensor_info->quant_params().front());
+  weight_quant_params_bak_[input_node->fullname_with_scope()] = quant_params;
   return RET_OK;
 }
 
@@ -247,16 +280,8 @@ int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
         return RET_ERROR;
       }
     } else if (input_node->isa<mindspore::CNode>()) {
-      auto input_cnode = input_node->cast<mindspore::CNodePtr>();
-      MS_CHECK_TRUE_MSG(input_cnode != nullptr, RET_NULL_PTR, "input_cnode is nullptr.");
-      auto input_cnode_primitive = GetValueNode<PrimitivePtr>(input_cnode->input(0));
-      if (input_cnode_primitive == nullptr) {
-        MS_LOG(WARNING) << "input: " << i << " " << input_cnode->fullname_with_scope() << ": "
-                        << " Primitive is null";
-        continue;
-      }
       auto &info = (*inputs_diverg_info)[op_name][i - 1];
-      ret = QuantNodeCNode(input_cnode_primitive, input_node, info);
+      ret = QuantNodeCNode(cnode, input_node, info);
       if (ret != RET_NO_CHANGE && ret != RET_OK) {
         MS_LOG(ERROR) << input_node->fullname_with_scope() << " Do cnode quant failed.";
         return RET_ERROR;
@@ -274,33 +299,14 @@ int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
         MS_LOG(ERROR) << input_node->fullname_with_scope() << " Do parameter node quant failed.";
         return ret;
       }
-      // support shared weight
-      auto tensor_info = parameter_node->default_param()->cast<tensor::TensorPtr>();
-      if (tensor_info->quant_params().empty()) {
-        continue;
-      }
-      auto quant_params = quant::ConvertQuantizationParamToQuantParamT(tensor_info->quant_params().front());
-      weight_quant_params_bak_[input_node->fullname_with_scope()] = quant_params;
     } else if (input_node->isa<mindspore::ValueNode>()) {
-      if (init_param_.weight_data_type_ == kTypeUnknown) {
-        MS_LOG(INFO) << "weight parameters do not need to be quantified.";
-        continue;
-      }
-      auto value_node = input_node->cast<ValueNodePtr>();
-      ret = DoValueNodeQuant(cnode, value_node, i);
+      ret = QuantValueNode(cnode, input_node, i);
       if (ret == RET_NO_CHANGE) {
         continue;
       } else if (ret != RET_OK) {
-        MS_LOG(ERROR) << input_node->fullname_with_scope() << " Do value node quant failed.";
+        MS_LOG(ERROR) << input_node->fullname_with_scope() << " Do Value node quant failed.";
         return ret;
       }
-      // support shared weight
-      auto tensor_info = value_node->value()->cast<tensor::TensorPtr>();
-      if (tensor_info->quant_params().empty()) {
-        continue;
-      }
-      auto quant_params = quant::ConvertQuantizationParamToQuantParamT(tensor_info->quant_params().front());
-      weight_quant_params_bak_[input_node->fullname_with_scope()] = quant_params;
     } else {
       MS_LOG(ERROR) << input_node->fullname_with_scope() << ":" << input_node->type_name() << " is not support type";
       return RET_ERROR;
@@ -319,6 +325,7 @@ int FullQuantQuantizer::QuantNode(const FuncGraphPtr &func_graph) {
       continue;
     }
     auto op_name = cnode->fullname_with_scope();
+    MS_LOG(INFO) << "Quant node op name: " << op_name;
     auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
     if (primitive == nullptr) {
       MS_LOG(ERROR) << "primitive is nullptr";
@@ -602,7 +609,14 @@ int FullQuantQuantizer::DoInference(CollectType collect_type) {
                                           const std::vector<mindspore::MSTensor> &beforeOutputs,
                                           const MSCallBackParam &callParam) -> bool {
       auto diverg_info_map = calibrator_->GetInputDivergInfo();
-      auto ret = calibrator_->CollectDataDistribution(callParam.node_name, beforeInputs, diverg_info_map, collect_type);
+      // restore node name
+      auto node_names = SplitStringToVector(callParam.node_name, "_fusion");
+      MS_CHECK_TRUE_MSG(!node_names.empty(), false, "node_names is empty.");
+      if (node_names.empty()) {
+        MS_LOG(WARNING) << "node_names is empty, callParam.node_name: " << callParam.node_name;
+        return true;
+      }
+      auto ret = calibrator_->CollectDataDistribution(node_names.at(0), beforeInputs, diverg_info_map, collect_type);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "CollectDataDistribution failed.";
         return false;
@@ -614,7 +628,12 @@ int FullQuantQuantizer::DoInference(CollectType collect_type) {
                                          const std::vector<mindspore::MSTensor> &afterOutputs,
                                          const MSCallBackParam &callParam) -> bool {
       auto diverg_info_map = calibrator_->GetOutputDivergInfo();
-      auto ret = calibrator_->CollectDataDistribution(callParam.node_name, afterOutputs, diverg_info_map, collect_type);
+      auto node_names = SplitStringToVector(callParam.node_name, "_fusion");
+      if (node_names.empty()) {
+        MS_LOG(WARNING) << "node_names is empty, callParam.node_name: " << callParam.node_name;
+        return true;
+      }
+      auto ret = calibrator_->CollectDataDistribution(node_names.at(0), afterOutputs, diverg_info_map, collect_type);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "CollectDataDistribution failed.";
         return false;

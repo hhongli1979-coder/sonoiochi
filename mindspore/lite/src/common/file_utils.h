@@ -54,6 +54,8 @@ char *ReadFile(const char *file, size_t *size, std::shared_ptr<Allocator> alloca
 
 std::string RealPath(const char *path);
 
+int CreateDir(std::string *file_path);
+
 int CreateOutputDir(std::string *file_path);
 
 template <typename T>
@@ -88,6 +90,22 @@ inline int WriteToBin(const std::string &file_path, void *data, const size_t siz
   out_file.write(reinterpret_cast<char *>(data), size);
   out_file.close();
   return RET_OK;
+}
+
+inline std::string WriteStrToFile(const std::string &file_path, const std::string &file_name,
+                                  const std::string &content) {
+  std::fstream fs;
+  auto real_path = lite::RealPath(file_path.c_str());
+  auto full_path = real_path + "/" + file_name;
+  fs.open(full_path, std::ios::out);
+  if (!fs.good() || !fs.is_open()) {
+    MS_LOG(ERROR) << "Open dot file failed: " << full_path;
+    return "";
+  }
+  fs.write(content.c_str(), content.size());
+  fs.flush();
+  fs.close();
+  return full_path;
 }
 
 std::string GetDirectory(const std::string &path);

@@ -15,22 +15,24 @@
  */
 
 #include "nnacl/kernel/deconvolution.h"
+#include "nnacl/tensor_c_utils.h"
 #include "nnacl/kernel/deconvolution_winograd.h"
 #include "nnacl/kernel/deconvolution_depthwise.h"
 #include "nnacl/fp32/pack_fp32.h"
 #include "nnacl/fp32/deconv_fp32.h"
 #include "nnacl/fp32/matmul_fp32.h"
 #include "nnacl/fp32/matmul_avx_fp32.h"
+#include "nnacl/kernel/default_kernel_base.h"
 
 int DeConvMallocWeightBiasData(ConvolutionBaseStruct *conv) {
   int output_aligned_size = UP_ROUND(conv->compute_.out_c_, C8NUM) * sizeof(float);
   size_t pack_weight_size = conv->compute_.in_c_ * conv->compute_.kernel_hw_ * output_aligned_size;
   if (!conv->base_.train_session_) {
-    conv->packed_weight_ = conv->base_.env_->alloc(conv->base_.env_->allocator_, pack_weight_size);
+    conv->packed_weight_ = conv->base_.env_->Alloc(conv->base_.env_->allocator_, pack_weight_size);
     NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv->packed_weight_);
   }
   if (conv->bias_data_ == NULL) {
-    conv->bias_data_ = conv->base_.env_->alloc(conv->base_.env_->allocator_, output_aligned_size);
+    conv->bias_data_ = conv->base_.env_->Alloc(conv->base_.env_->allocator_, output_aligned_size);
     NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv->bias_data_);
   }
   memset(conv->bias_data_, 0, output_aligned_size);
@@ -121,15 +123,15 @@ void DeConvFreeRunBuf(DeConvStruct *deconv) {
   NNACL_CHECK_NULL_RETURN_VOID(env);
 
   if (deconv->pack_output_ != NULL) {
-    env->free(env->allocator_, deconv->pack_output_);
+    env->Free(env->allocator_, deconv->pack_output_);
     deconv->pack_output_ = NULL;
   }
   if (deconv->tmp_buffer_ != NULL) {
-    env->free(env->allocator_, deconv->tmp_buffer_);
+    env->Free(env->allocator_, deconv->tmp_buffer_);
     deconv->tmp_buffer_ = NULL;
   }
   if (deconv->pack_input_ != NULL) {
-    env->free(env->allocator_, deconv->pack_input_);
+    env->Free(env->allocator_, deconv->pack_input_);
     deconv->pack_input_ = NULL;
   }
 }
@@ -139,15 +141,15 @@ int DeConvInitRunBuf(DeConvStruct *deconv) {
   NNACL_CHECK_NULL_RETURN_ERR(env);
 
   int pack_output_size = UP_ROUND(deconv->conv_.compute_.out_c_, C8NUM) * deconv->conv_.compute_.out_hw_;
-  deconv->pack_output_ = (float *)env->alloc(env->allocator_, pack_output_size * sizeof(float));
+  deconv->pack_output_ = (float *)env->Alloc(env->allocator_, pack_output_size * sizeof(float));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(deconv->pack_output_);
 
   int tmp_buffer_size = deconv->matmul_.row_align_ * deconv->matmul_.col_align_;
-  deconv->tmp_buffer_ = (float *)env->alloc(env->allocator_, tmp_buffer_size * sizeof(float));
+  deconv->tmp_buffer_ = (float *)env->Alloc(env->allocator_, tmp_buffer_size * sizeof(float));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(deconv->tmp_buffer_);
 
   int pack_input_size = deconv->matmul_.row_align_ * deconv->matmul_.deep_;
-  deconv->pack_input_ = (float *)env->alloc(env->allocator_, pack_input_size * sizeof(float));
+  deconv->pack_input_ = (float *)env->Alloc(env->allocator_, pack_input_size * sizeof(float));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(deconv->pack_input_);
 
   return NNACL_OK;
@@ -167,9 +169,11 @@ int DeConvCheckvResizeValid(ConvolutionBaseStruct *conv) {
   return NNACL_OK;
 }
 
-int deconv_resize(KernelBase *self) {
+int DeConvResize(KernelBase *self) {
   DeConvStruct *deconv = (DeConvStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(deconv);
+
+  (void)ConvBaseUpdateComputeInfo(&deconv->conv_);
 
   int ret = DeConvCheckvResizeValid(&deconv->conv_);
   if (ret != NNACL_OK) {
@@ -189,7 +193,7 @@ int deconv_resize(KernelBase *self) {
   return NNACL_OK;
 }
 
-int deconv_compute(KernelBase *self) {
+int DeConvCompute(KernelBase *self) {
   DeConvStruct *deconv = (DeConvStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(deconv);
 
@@ -223,7 +227,7 @@ int deconv_compute(KernelBase *self) {
     RowMajor2Col12Major(deconv->input_ptr_, deconv->pack_input_, deconv->matmul_.row_, deconv->matmul_.deep_);
 #endif
 
-    error_code = self->env_->parallel_launch(self->env_->thread_pool_, DeConvRun, self, self->thread_nr_);
+    error_code = self->env_->ParallelLaunch(self->env_->thread_pool_, DeConvRun, self, self->thread_nr_);
     if (error_code != NNACL_OK) {
       DeConvFreeRunBuf(deconv);
       return error_code;
@@ -234,9 +238,7 @@ int deconv_compute(KernelBase *self) {
   return NNACL_OK;
 }
 
-int deconv_release(KernelBase *self) { return NNACL_OK; }
-
-int deconv_prepare(KernelBase *self) {
+int DeConvPrepare(KernelBase *self) {
   NNACL_CHECK_FALSE(self->in_size_ < TWO_TENSOR, NNACL_ERR);
   NNACL_CHECK_FALSE(self->out_size_ < ONE_TENSOR, NNACL_ERR);
   DeConvStruct *deconv = (DeConvStruct *)self;
@@ -280,14 +282,16 @@ ConvolutionBaseStruct *CreateDeConv(ConvParameter *param) {
   memset(deconv, 0, sizeof(DeConvStruct));
   deconv->conv_.malloc_weight_bias_ = DeConvMallocWeightBiasData;
   deconv->conv_.pack_weight_ = DeConvPackWeight;
-  deconv->conv_.base_.prepare = deconv_prepare;
-  deconv->conv_.base_.resize = deconv_resize;
-  deconv->conv_.base_.release = deconv_release;
-  deconv->conv_.base_.compute = deconv_compute;
+  deconv->conv_.base_.Prepare = DeConvPrepare;
+  deconv->conv_.base_.Resize = DeConvResize;
+  deconv->conv_.base_.Release = DefaultRelease;
+  deconv->conv_.base_.Compute = DeConvCompute;
   return &deconv->conv_;
 }
 
 ConvolutionBaseStruct *SelectDeConv(ConvParameter *conv_param) {
+#ifdef BUILD_LITE
+#ifndef ENABLE_MCU
   bool param_winograd_fit = (conv_param->stride_h_ > 1 || conv_param->stride_w_ > 1) &&
                             (conv_param->dilation_w_ == 1 && conv_param->dilation_h_ == 1);
 
@@ -300,14 +304,16 @@ ConvolutionBaseStruct *SelectDeConv(ConvParameter *conv_param) {
   bool in_size_winograd_fit = true;
 #endif
 
-  ConvolutionBaseStruct *kernel = NULL;
   if (param_winograd_fit && size_winograd_fit && in_size_winograd_fit) {
-    kernel = CreateDeConvWinograd(conv_param);
-  } else {
-    kernel = CreateDeConv(conv_param);
+    ConvolutionBaseStruct *kernel = CreateDeConvWinograd(conv_param);
+    if (kernel != NULL) {
+      return kernel;
+    }
   }
+#endif
+#endif
 
-  return kernel;
+  return CreateDeConv(conv_param);
 }
 
 KernelBase *CreateConvolutionTranspose(OpParameter *param, int data_type) {
@@ -322,7 +328,7 @@ KernelBase *CreateConvolutionTranspose(OpParameter *param, int data_type) {
   } else if (conv_param->group_ == conv_param->input_channel_ && conv_param->group_ == conv_param->output_channel_) {
     conv = CreateDeConvDw(conv_param);
   }
-
+  NNACL_MALLOC_CHECK_NULL_RETURN_NULL(conv);
   ConvBaseUpdateParamInfo(&conv->compute_, conv_param);
   return &conv->base_;
 }

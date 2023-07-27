@@ -41,7 +41,7 @@ void SplitString(const std::string &str, std::vector<std::string> *id_vec) {
     switch (sub_str[i]) {
       case colon_delim:
         if (i != 0 && angle_bracket_left == angle_bracket_right) {
-          id_vec->emplace_back(sub_str.substr(begin, i - begin));
+          (void)id_vec->emplace_back(sub_str.substr(begin, i - begin));
           begin = i + 1;
           angle_bracket_left = 0;
           angle_bracket_right = 0;
@@ -58,7 +58,7 @@ void SplitString(const std::string &str, std::vector<std::string> *id_vec) {
     }
   }
   if (angle_bracket_left == angle_bracket_right) {
-    id_vec->emplace_back(sub_str.substr(begin, sub_str_size - begin));
+    (void)id_vec->emplace_back(sub_str.substr(begin, sub_str_size - begin));
   }
 }
 }  // namespace
@@ -128,8 +128,16 @@ void TopCellInfo::AddParamGradInfo(const tensor::TensorPtr &tensor, const AutoGr
   param_grad_info_[tensor] = auto_grad_meta_data;
 }
 
+void TopCellInfo::ClearParamGradInfo() {
+  for (auto &params : param_grad_info_) {
+    params.first->set_auto_grad_meta_data(nullptr);
+  }
+  param_grad_info_.clear();
+}
+
 void TopCellInfo::Clear() {
   MS_LOG(DEBUG) << "Clear top cell info. Cell id " << cell_id_;
+  auto_grad_cell_ptr_ = nullptr;
   hook_changed_ = false;
   is_init_kpynative_ = false;
   need_compile_graph_ = false;
@@ -144,7 +152,7 @@ void TopCellInfo::Clear() {
 void TopCellInfo::DeleteParamNodeInfo(const FuncGraphPtr &g, const std::string &id) const {
   auto &graph_info = graph_info_map().at(g);
   MS_EXCEPTION_IF_NULL(graph_info);
-  graph_info->input_params.erase(id);
+  (void)graph_info->input_params.erase(id);
 }
 
 void TopCellInfo::SetParamNodeMapInGraphInfoMap(const std::string &id, const ParameterPtr &param,

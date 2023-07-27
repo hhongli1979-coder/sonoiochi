@@ -1,7 +1,7 @@
 mindspore.train.CheckpointConfig
 ================================
 
-.. py:class:: mindspore.train.CheckpointConfig(save_checkpoint_steps=1, save_checkpoint_seconds=0, keep_checkpoint_max=5, keep_checkpoint_per_n_minutes=0, integrated_save=True, async_save=False, saved_network=None, append_info=None, enc_key=None, enc_mode='AES-GCM', exception_save=False)
+.. py:class:: mindspore.train.CheckpointConfig(save_checkpoint_steps=1, save_checkpoint_seconds=0, keep_checkpoint_max=5, keep_checkpoint_per_n_minutes=0, integrated_save=True, async_save=False, saved_network=None, append_info=None, enc_key=None, enc_mode='AES-GCM', exception_save=False, **kwargs)
 
     保存checkpoint时的配置策略。
 
@@ -16,10 +16,13 @@ mindspore.train.CheckpointConfig
         - **integrated_save** (bool) - 在自动并行场景下，是否合并保存拆分后的Tensor。合并保存功能仅支持在自动并行场景中使用，在手动并行场景中不支持。默认值： ``True`` 。
         - **async_save** (bool) - 是否异步执行保存checkpoint文件。默认值： ``False`` 。
         - **saved_network** (Cell) - 保存在checkpoint文件中的网络。如果 `saved_network` 没有被训练，则保存 `saved_network` 的初始值。默认值： ``None`` 。
-        - **append_info** (list) - 保存在checkpoint文件中的信息。支持"epoch_num"、"step_num"和dict类型。dict的key必须是str，dict的value必须是int、float、bool、string、Parameter或Tensor中的一个。默认值： ``None`` 。
+        - **append_info** (list) - 保存在checkpoint文件中的信息。支持"epoch_num"、"step_num"、"cur_step"和dict类型。dict的key必须是str，dict的value必须是int、float、bool、string、Parameter或Tensor中的一个。默认值： ``None`` 。
         - **enc_key** (Union[None, bytes]) - 用于加密的字节类型key。如果值为None，则不需要加密。默认值： ``None`` 。
         - **enc_mode** (str) - 仅当 `enc_key` 不设为None时，该参数有效。指定了加密模式，目前支持AES-GCM，AES-CBC和SM4-CBC。默认值： ``'AES-GCM'`` 。
         - **exception_save** (bool) - 当有异常发生时，是否保存当前checkpoint文件。默认值： ``False`` 。
+        - **kwargs** (dict) - 配置选项字典。
+
+          - incremental (bool): 是否可以增量导出MapParameter的检查点。
 
     异常：
         - **ValueError** - 输入参数的类型不正确。
@@ -86,6 +89,14 @@ mindspore.train.CheckpointConfig
 
         返回：
             Int: 每隔多少分钟保存一个checkpoint文件。
+
+    .. py:method:: map_param_inc
+        :property:
+
+        获取是否增量保存MapParameter。
+
+        返回：
+            Bool: 是否增量保存MapParameter。
 
     .. py:method:: save_checkpoint_seconds
         :property:

@@ -17,7 +17,7 @@
 #include <memory>
 #include <string>
 
-#include "mindspore/core/ops/array_ops.h"
+#include "ops/array_ops.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "include/backend/optimizer/helper.h"
@@ -30,7 +30,7 @@
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
-#include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 
 namespace mindspore {
 namespace opt {

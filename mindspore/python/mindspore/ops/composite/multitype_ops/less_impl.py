@@ -26,6 +26,8 @@ from mindspore.ops.operations import _sequence_ops as _seq
 # using ".register" decorator
 less = base.MultitypeFuncGraph("less", True)
 
+less.set_need_raise()
+
 
 @less.register("Number", "Number")
 def _less_scala(x, y):

@@ -18,6 +18,7 @@
 #include "nnacl/common_func.h"
 #include "nnacl/scale_parameter.h"
 #include "nnacl/fp32/scale_fp32.h"
+#include "nnacl/tensor_c_utils.h"
 #ifdef ENABLE_FP16
 #include "nnacl/fp16/utils_fp16.h"
 #include "nnacl/fp16/scale_fp16.h"
@@ -149,7 +150,7 @@ int ScaleInitScaleOffset(ScaleStruct *scale) {
     scale->malloc_offset_ = true;
     int malloc_size = GetElementNum(scale_tensor) * data_type_size;
     NNACL_CHECK_MALLOC_SIZE(malloc_size);
-    scale->offset_ = scale->base_.env_->alloc(scale->base_.env_->allocator_, malloc_size);
+    scale->offset_ = scale->base_.env_->Alloc(scale->base_.env_->allocator_, malloc_size);
     memset(scale->offset_, 0, malloc_size);
     NNACL_MALLOC_CHECK_NULL_RETURN_ERR(scale->offset_);
   }
@@ -163,7 +164,7 @@ int ScaleInitScaleOffset(ScaleStruct *scale) {
     scale->malloc_scale_ = true;
     int malloc_size = GetElementNum(scale_tensor) * data_type_size;
     NNACL_CHECK_MALLOC_SIZE(malloc_size);
-    scale->scale_ = scale->base_.env_->alloc(scale->base_.env_->allocator_, malloc_size);
+    scale->scale_ = scale->base_.env_->Alloc(scale->base_.env_->allocator_, malloc_size);
     NNACL_MALLOC_CHECK_NULL_RETURN_ERR(scale->scale_);
     (void)memcpy(scale->scale_, scale_tensor->data_, malloc_size);
   } else {
@@ -182,7 +183,7 @@ int ScaleInitScaleOffset(ScaleStruct *scale) {
     scale->malloc_offset_ = true;
     int malloc_size = GetElementNum(offset_tensor) * data_type_size;
     NNACL_CHECK_MALLOC_SIZE(malloc_size);
-    scale->offset_ = scale->base_.env_->alloc(scale->base_.env_->allocator_, malloc_size);
+    scale->offset_ = scale->base_.env_->Alloc(scale->base_.env_->allocator_, malloc_size);
     NNACL_MALLOC_CHECK_NULL_RETURN_ERR(scale->scale_);
     (void)memcpy(scale->offset_, offset_tensor->data_, malloc_size);
   } else {
@@ -213,25 +214,25 @@ int ScaleCheckInputsOutputs(KernelBase *self) {
   return NNACL_OK;
 }
 
-int scale_release(struct KernelBase *self) {
+int ScaleRelease(struct KernelBase *self) {
   ScaleStruct *scale = (ScaleStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(scale);
 
   if (scale->malloc_scale_ && scale->scale_ != NULL) {
-    self->env_->free(self->env_->allocator_, scale->scale_);
+    self->env_->Free(self->env_->allocator_, scale->scale_);
     scale->scale_ = NULL;
     scale->malloc_scale_ = false;
   }
 
   if (scale->malloc_offset_ && scale->offset_ != NULL) {
-    self->env_->free(self->env_->allocator_, scale->offset_);
+    self->env_->Free(self->env_->allocator_, scale->offset_);
     scale->offset_ = NULL;
     scale->malloc_offset_ = false;
   }
   return NNACL_OK;
 }
 
-int scale_resize(struct KernelBase *self) {
+int ScaleResize(struct KernelBase *self) {
   ScaleStruct *scale = (ScaleStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(scale);
 
@@ -259,7 +260,7 @@ int scale_resize(struct KernelBase *self) {
   return NNACL_OK;
 }
 
-int scale_compute(struct KernelBase *self) {
+int ScaleCompute(struct KernelBase *self) {
   ScaleStruct *scale = (ScaleStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(scale);
 
@@ -292,10 +293,10 @@ int scale_compute(struct KernelBase *self) {
     NNACL_CHECK_NULL_RETURN_ERR(scale->offset_);
   }
 
-  return self->env_->parallel_launch(self->env_->thread_pool_, ScaleRun, self, self->thread_nr_);
+  return self->env_->ParallelLaunch(self->env_->thread_pool_, ScaleRun, self, self->thread_nr_);
 }
 
-int scale_prepare(struct KernelBase *self) {
+int ScalePrepare(struct KernelBase *self) {
   ScaleStruct *scale = (ScaleStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(scale);
 
@@ -321,10 +322,10 @@ KernelBase *CreateScale(OpParameter *param, int data_type) {
   scale->offset_ = NULL;
   scale->malloc_scale_ = false;
   scale->malloc_offset_ = false;
-  scale->base_.prepare = scale_prepare;
-  scale->base_.resize = scale_resize;
-  scale->base_.compute = scale_compute;
-  scale->base_.release = scale_release;
+  scale->base_.Prepare = ScalePrepare;
+  scale->base_.Resize = ScaleResize;
+  scale->base_.Compute = ScaleCompute;
+  scale->base_.Release = ScaleRelease;
   return (KernelBase *)scale;
 }
 

@@ -189,8 +189,9 @@ def pytype_to_dtype(obj):
 
     Examples:
         >>> import mindspore as ms
-        >>> ms.dtype_to_nptype(bool)
-        mindspore.bool_
+        >>> out = ms.pytype_to_dtype(bool)
+        >>> print(out)
+        Bool
     """
 
     if isinstance(obj, np.dtype):
@@ -240,11 +241,11 @@ def get_py_obj_dtype(obj):
 
 
 def dtype_to_nptype(type_):
-    """
+    r"""
     Convert MindSpore dtype to numpy data type.
 
     Args:
-        type_ (:class:`mindspore.dtype`): MindSpore's dtype.
+        type\_ (:class:`mindspore.dtype`): MindSpore's dtype.
 
     Returns:
         The data type of numpy.
@@ -274,18 +275,19 @@ def dtype_to_nptype(type_):
 
 
 def dtype_to_pytype(type_):
-    """
+    r"""
     Convert MindSpore dtype to python data type.
 
     Args:
-        type_ (:class:`mindspore.dtype`): MindSpore's dtype.
+        type\_ (:class:`mindspore.dtype`): MindSpore's dtype.
 
     Returns:
         Type of python.
 
     Examples:
         >>> import mindspore as ms
-        >>> ms.dtype_to_nptype(ms.bool_)
+        >>> out = ms.dtype_to_pytype(ms.bool_)
+        >>> print(out)
         <class 'bool'>
     """
 
@@ -341,12 +343,17 @@ class QuantDtype(enum.Enum):
     """
     An enum for quant datatype, contains `INT1` ~ `INT16`, `UINT1` ~ `UINT16`.
 
-    `QuantDtype` is defined in `mindspore/common/dtype.py`, use command below to import:
+    `QuantDtype` is defined in `dtype.py <https://gitee.com/mindspore/mindspore/blob/master/mindspore/python/mindspore/
+    common/dtype.py>`_, use command below to import:
 
     .. code-block::
 
         from mindspore import QuantDtype
 
+    Tutorial Examples:
+        - `Quantization algorithm in Golden Stick
+          <https://www.mindspore.cn/golden_stick/docs/en/master/quantization/slb.html
+          #applying-the-quantization-algorithm>`_
     """
     INT1 = 0
     INT2 = 1
@@ -387,9 +394,17 @@ class QuantDtype(enum.Enum):
 
     def value(self) -> int:
         """
-        Return value of `QuantDtype`.
+        Return value of `QuantDtype`. This interface is currently used to serialize or deserialize `QuantDtype`
+        primarily.
 
         Returns:
             An int as value of `QuantDtype`.
+
+        Examples:
+            >>> from mindspore import QuantDtype
+            >>> print(QuantDtype.INT8.value())
+            7
+            >>> print(QuantDtype.UINT16.value())
+            115
         """
         return self._value_

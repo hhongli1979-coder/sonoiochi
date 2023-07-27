@@ -79,6 +79,7 @@
 
 namespace mindspore {
 namespace opt {
+// treat the weight of deformableConv2d as an input instead of a const because of the ops infershape only support nchw.
 static const std::unordered_map<std::string, std::vector<size_t>> NHWCOpMap = {
   {ops::kNameAdam, {10}},
   {ops::kNameApplyMomentum, {4}},
@@ -94,7 +95,7 @@ static const std::unordered_map<std::string, std::vector<size_t>> NHWCOpMap = {
   {ops::kNameConv2DFusion, {1}},
   {ops::kNameConv2dTransposeFusion, {1}},
   {ops::kNameDepthToSpace, {1}},
-  {ops::kNameDeformableConv2d, {1}},
+  {ops::kNameDeformableConv2d, {1, 2}},
   {ops::kNameFusedBatchNorm, {1}},
   {ops::kNameInstanceNorm, {1}},
   {ops::kNameGridSampler2D, {1}},
@@ -112,6 +113,7 @@ static const std::unordered_map<std::string, std::vector<size_t>> NHWCOpMap = {
 
 static const std::unordered_map<std::string, std::vector<size_t>> NCHWOpMap = {};
 
+// treat the weight of deformableConv2d as an input instead of a const because of the ops infershape only support nchw.
 static const std::unordered_map<std::string, std::vector<size_t>> ToNCHWOpMap = {
   {ops::kNameAdam, {10}},
   {ops::kNameApplyMomentum, {4}},
@@ -127,7 +129,7 @@ static const std::unordered_map<std::string, std::vector<size_t>> ToNCHWOpMap = 
   {ops::kNameConv2DFusion, {1}},
   {ops::kNameConv2dTransposeFusion, {1}},
   {ops::kNameDepthToSpace, {1}},
-  {ops::kNameDeformableConv2d, {1}},
+  {ops::kNameDeformableConv2d, {1, 2}},
   {ops::kNameFusedBatchNorm, {1}},
   {ops::kNameGridSampler2D, {1}},
   {ops::kNameInstanceNorm, {1}},
@@ -277,7 +279,7 @@ bool IsMonadNode(const AnfNodePtr &node) {
 
 bool IsSpecialType(const CNodePtr &cnode) {
   return CheckPrimitiveType(cnode, prim::kPrimTupleGetItem) || CheckPrimitiveType(cnode, prim::kPrimDepend) ||
-         CheckPrimitiveType(cnode, prim::kPrimMakeTuple) || CheckPrimitiveType(cnode, kPrimMakeTupleV2) ||
+         CheckPrimitiveType(cnode, prim::kPrimMakeTuple) || CheckPrimitiveType(cnode, prim::kPrimMakeTupleV2) ||
          CheckPrimitiveType(cnode, prim::kPrimReturn);
 }
 
@@ -303,8 +305,8 @@ int DetermineCertainVarInputFormat(const CNodePtr &cnode, size_t index, Format *
   MS_CHECK_TRUE_MSG(cnode != nullptr && format != nullptr, RET_ERROR, "function's parameter is nullptr.");
   auto var_input_info = GetRealCertainVarInput(cnode, index);
   if (var_input_info.first == nullptr) {
-    MS_LOG(ERROR) << "cannot get the real var input.";
-    return RET_ERROR;
+    MS_LOG(DEBUG) << "cannot get the real var input.";
+    return RET_OK;
   }
   auto real_input_cnode = var_input_info.first;
   auto item_index = var_input_info.second;
@@ -326,13 +328,15 @@ int SetAbstractTensorInfo(const AbstractBasePtr &abstract) {
     return RET_ERROR;
   }
   TypeId type = lite::GetAbstractTensorDtype(abstract->cast<abstract::AbstractTensorPtr>());
-
-  auto tensor_info = std::make_shared<tensor::Tensor>(type, shape);
-  if (tensor_info == nullptr) {
-    MS_LOG(ERROR) << "new tensor::Tensor failed";
-    return RET_ERROR;
+  // For kObjectTypeTensorType, the abstract value is TensorList amd does not need to reset.
+  if (type != kObjectTypeTensorType) {
+    auto tensor_info = std::make_shared<tensor::Tensor>(type, shape);
+    if (tensor_info == nullptr) {
+      MS_LOG(ERROR) << "new tensor::Tensor failed";
+      return RET_ERROR;
+    }
+    abstract->set_value(tensor_info);
   }
-  abstract->set_value(tensor_info);
   return RET_OK;
 }
 

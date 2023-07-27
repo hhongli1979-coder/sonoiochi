@@ -17,6 +17,7 @@
 #include <string>
 #include <algorithm>
 
+#include "kernel/kernel_get_value.h"
 #include "plugin/device/gpu/kernel/arrays/gather_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 
@@ -41,7 +42,7 @@ bool GatherFwdGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
 
   auto status = Gather(input_addr, index_addr, output_addr, dims_[0], dims_[1], dims_[kIndex2], dims_[kIndex3],
                        cuda_stream, GET_CTX_DEVICE_ID);
-  CHECK_CUDA_LAUNCH_STATUS(status, kernel_name_);
+  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 

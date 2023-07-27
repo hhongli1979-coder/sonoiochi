@@ -38,10 +38,9 @@ void NNaclFp32Serializer::CodeStruct(const std::string &name, const PoolingCompu
                         pooling_compute.maxf);
 }
 
-void NNaclFp32Serializer::CodeStruct(const std::string &name, const BatchNormParameter &batch_norm_parameter) {
-  CodeBaseStruct("BatchNormParameter", name, batch_norm_parameter.op_parameter_, batch_norm_parameter.epsilon_,
-                 batch_norm_parameter.momentum_, batch_norm_parameter.unit_, batch_norm_parameter.units_,
-                 batch_norm_parameter.channel_, batch_norm_parameter.fused_);
+void NNaclFp32Serializer::CodeStruct(const std::string &name, const BatchNormStruct &bn_struct) {
+  CodeBaseStruct<false>("BatchNormStruct", name, "{}", "{}", "{}", "{}", bn_struct.momentum_, bn_struct.unit_,
+                        bn_struct.channel_, bn_struct.epsilon_);
 }
 
 void NNaclFp32Serializer::CodeStruct(const std::string &name, const InstanceNormParameter &param) {
@@ -102,22 +101,17 @@ void NNaclFp32Serializer::CodeStruct(const std::string &name, const ScaleStruct 
                         scale_struct.outer_size_, scale_struct.inner_size_);
 }
 
-void NNaclFp32Serializer::CodeStruct(const std::string &name, const SliceParameter &slice_parameter) {
-  CodeBaseStruct("SliceParameter", name, slice_parameter.op_parameter_, ToString(slice_parameter.shape_),
-                 ToString(slice_parameter.begin_), ToString(slice_parameter.end_), ToString(slice_parameter.size_),
-                 "{0}", slice_parameter.param_length_);
-}
-
 void NNaclFp32Serializer::CodeStruct(const std::string &name, const SplitParameter &split_parameter) {
   CodeBaseStruct("SplitParameter", name, split_parameter.op_parameter_, split_parameter.num_split_, "split_sizes",
                  split_parameter.split_dim_, ToString(split_parameter.strides_), "{0}", split_parameter.n_dims_,
                  split_parameter.split_count_);
 }
 
-void NNaclFp32Serializer::CodeStruct(const std::string &name, const TileParameter &tile_parameter) {
-  CodeBaseStruct("TileParameter", name, tile_parameter.op_parameter_, ToString(tile_parameter.multiples_),
-                 ToString(tile_parameter.in_shape_), ToString(tile_parameter.out_shape_),
-                 ToString(tile_parameter.in_strides_), ToString(tile_parameter.out_strides_), tile_parameter.in_dim_);
+void NNaclFp32Serializer::CodeStruct(const std::string &name, const TileStruct &tile_struct) {
+  CodeBaseStruct<false>(
+    "TileStruct", name, "{}", tile_struct.one_dim_tile_, tile_struct.resize_done_, ToString(tile_struct.dims_),
+    tile_struct.dims_size_, "NULL", "NULL", ToString(tile_struct.multiples_), ToString(tile_struct.in_shape_),
+    ToString(tile_struct.out_shape_), ToString(tile_struct.in_strides_), ToString(tile_struct.out_strides_));
 }
 
 void NNaclFp32Serializer::CodeStruct(const std::string &name, const TransposeParameter &transpose_parameter) {
@@ -129,10 +123,11 @@ void NNaclFp32Serializer::CodeStruct(const std::string &name, const TransposePar
 
 void NNaclFp32Serializer::CodeStruct(const std::string &name, const LstmParameter &lstm_parameter) {
   CodeBaseStruct("LstmParameter", name, lstm_parameter.op_parameter_, lstm_parameter.input_size_,
-                 lstm_parameter.hidden_size_, lstm_parameter.project_size_, lstm_parameter.seq_len_,
-                 lstm_parameter.batch_, lstm_parameter.output_step_, lstm_parameter.bidirectional_,
-                 lstm_parameter.zoneout_cell_, lstm_parameter.zoneout_hidden_, lstm_parameter.input_row_align_,
-                 lstm_parameter.input_col_align_, lstm_parameter.state_row_align_, lstm_parameter.state_col_align_);
+                 lstm_parameter.hidden_size_, lstm_parameter.project_size_, lstm_parameter.output_size_,
+                 lstm_parameter.seq_len_, lstm_parameter.batch_, lstm_parameter.output_step_,
+                 lstm_parameter.bidirectional_, lstm_parameter.zoneout_cell_, lstm_parameter.zoneout_hidden_,
+                 lstm_parameter.input_row_align_, lstm_parameter.input_col_align_, lstm_parameter.state_row_align_,
+                 lstm_parameter.state_col_align_);
 }
 
 void NNaclFp32Serializer::CodeStruct(const std::string &name, const DeQuantArg &de_quant_arg) {
@@ -196,12 +191,10 @@ void NNaclFp32Serializer::CodeStruct(const std::string &name, const OpParameter 
                         op_param.is_train_session_, op_param.is_zero_shape_);
 }
 
-void NNaclFp32Serializer::CodeStruct(const std::string &name, const LayerNormParameter &op_param) {
-  CodeBaseStruct<false>("LayerNormParameter", name, op_param.op_parameter_, op_param.epsilon_,
-                        op_param.elementwise_mode_, op_param.elementwise_affine_, op_param.begin_norm_axis_,
-                        op_param.begin_params_axis_, op_param.norm_inner_size_, op_param.norm_outer_size_,
-                        op_param.params_inner_size_, op_param.params_outer_size_, op_param.normalized_dims_,
-                        ToString(op_param.normalized_shape_), op_param.thread_count_, op_param.thread_outsize_);
+void NNaclFp32Serializer::CodeStruct(const std::string &name, const LayerNormComputeParam &op_param) {
+  CodeBaseStruct<false>("LayerNormComputeParam", name, op_param.epsilon_, op_param.elementwise_affine_,
+                        op_param.begin_norm_axis_, op_param.begin_params_axis_, op_param.norm_inner_size_,
+                        op_param.norm_outer_size_, op_param.params_inner_size_, op_param.params_outer_size_);
 }
 
 void NNaclFp32Serializer::CodeStruct(const std::string &name, const BroadcastShapeInfo &param) {
@@ -224,6 +217,11 @@ void NNaclFp32Serializer::CodeStruct(const std::string &name, const SlidingWindo
 void NNaclFp32Serializer::CodeStruct(const std::string &name, const UnstackParameter &param) {
   CodeBaseStruct<false>("UnstackParameter", name, param.op_parameter_, param.num_, param.axis_, param.pre_dims_,
                         param.axis_dim_, param.after_dims_);
+}
+
+void NNaclFp32Serializer::CodeStruct(const std::string &name, const FillStruct &param) {
+  CodeBaseStruct<false>("FillParameter", name, "{}", param.thread_sz_count_, param.thread_sz_stride_, param.data_size_,
+                        param.src_data_, param.out_ptr_, param.thread_count_);
 }
 
 void NNaclFp32Serializer::CodeArrayStruct(const std::string &name, TensorC *tensorC, std::vector<Tensor *> tensor) {

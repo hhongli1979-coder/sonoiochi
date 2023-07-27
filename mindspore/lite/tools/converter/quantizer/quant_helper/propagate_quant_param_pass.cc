@@ -147,11 +147,6 @@ int PropagateQuantParamPass::ForwardPropagate(const std::list<CNodePtr> &nodes) 
         MS_LOG(ERROR) << cnode->fullname_with_scope() << " RemoveIfDepend failed.";
         return ret;
       }
-      ret = RemoveIfMakeTuple(cnode);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << cnode->fullname_with_scope() << " RemoveIfMakeTuple failed.";
-        return ret;
-      }
       opt::RemoveIfMonad(cnode);
       auto before_cnode_map = opt::GetRealCertainVarInput(cnode, index);
       cnode->set_inputs(origin_inputs);
@@ -242,6 +237,7 @@ int PropagateQuantParamPass::BackwardPropagate(const std::list<CNodePtr> &nodes)
 
 int PropagateQuantParamPass::FindNodeDepends(const std::list<CNodePtr> &nodes,
                                              std::map<CNodePtr, DependNodes> *node_depends) {
+  CHECK_NULL_RETURN(node_depends);
   for (const auto &cnode : nodes) {
     if (opt::IsSpecialType(cnode)) {
       continue;
@@ -251,11 +247,6 @@ int PropagateQuantParamPass::FindNodeDepends(const std::list<CNodePtr> &nodes,
     auto ret = RemoveIfDepend(cnode);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << cnode->fullname_with_scope() << " RemoveIfDepend failed.";
-      return ret;
-    }
-    ret = RemoveIfMakeTuple(cnode);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << cnode->fullname_with_scope() << " RemoveIfMakeTuple failed.";
       return ret;
     }
     opt::RemoveIfMonad(cnode);

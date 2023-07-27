@@ -19,12 +19,11 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_FALLBACK_REWRITRER_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_FALLBACK_REWRITRER_H_
 
-#include <vector>
 #include "ir/anf.h"
 #include "frontend/operator/ops.h"
 #include "ir/manager.h"
 #include "abstract/dshape.h"
-#include "pipeline/jit/resource.h"
+#include "pipeline/jit/ps/resource.h"
 
 namespace mindspore {
 /* namespace to support opt */
@@ -34,6 +33,7 @@ bool RewriterBeforeOptA(const FuncGraphPtr &root, const FuncGraphManagerPtr &man
 bool RewriterAfterOptA(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource, bool vm_pipeline);
 bool OrderPyExecuteAfterRewriter(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource);
 bool RewriterForExport(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource);
+bool ConvertPyExecuteListInput(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource);
 }  // namespace opt
 }  // namespace mindspore
 

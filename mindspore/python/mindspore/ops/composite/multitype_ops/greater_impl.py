@@ -24,6 +24,8 @@ from ...operations._sequence_ops import tuple_greater_than, list_greater_than
 # using ".register" decorator
 greater = base.MultitypeFuncGraph("greater", True)
 
+greater.set_need_raise()
+
 
 @greater.register("Number", "Number")
 def _greater_scalar(x, y):

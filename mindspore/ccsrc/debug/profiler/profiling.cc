@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,9 +29,14 @@ namespace mindspore {
 namespace profiler {
 #ifdef __linux__
 constexpr auto HostDataHeader =
-  "tid,pid,parent_pid,module_name,event,stage,level,start_end,custom_info,memory_usage,time_stamp\n";
+  "tid,pid,parent_pid,module_name,event,stage,level,start_end,custom_info,memory_usage(kB),time_stamp(us)\n";
 const auto kVmRSS = "VmRSS";
 std::mutex file_line_mutex;
+static bool log_once = false;
+static bool first_open_file = true;
+const int profile_all = 0;
+const int profile_memory = 1;
+const int profile_time = 2;
 #endif
 std::map<std::string, std::shared_ptr<Profiler>> &Profiler::GetInstanceMap() {
   static std::map<std::string, std::shared_ptr<Profiler>> instance_map = {};
@@ -243,7 +248,9 @@ std::string ProfilerManager::ProfileDataPath() const {
   return "";
 }
 
-void ProfilerManager::SetProfileFramework(std::string profile_framework) { profile_framework_ = profile_framework; }
+void ProfilerManager::SetProfileFramework(const std::string &profile_framework) {
+  profile_framework_ = profile_framework;
+}
 
 bool ProfilerManager::NeedCollectHostTime() const {
   return profile_framework_ == "all" || profile_framework_ == "time";
@@ -263,12 +270,18 @@ void CollectHostInfo(const std::string &module_name, const std::string &event, c
 #else
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_manager);
-  if (!profiler_manager->GetProfilingEnableFlag()) {
-    MS_LOG(INFO) << "Profiler is not enabled, no need to record Host info.";
+  if (!log_once && !profiler_manager->GetProfilingEnableFlag()) {
+    MS_LOG(DEBUG) << "Profiler is not enabled, no need to record Host info.";
+    log_once = true;
+    return;
+  } else if (!profiler_manager->GetProfilingEnableFlag()) {
     return;
   }
-  if (!profiler_manager->EnableCollectHost()) {
-    MS_LOG(INFO) << "Profiler profile_framework is not enabled, no need to record Host info.";
+  if (!log_once && !profiler_manager->EnableCollectHost()) {
+    MS_LOG(DEBUG) << "Profiler profile_framework is not enabled, no need to record Host info.";
+    log_once = true;
+    return;
+  } else if (!profiler_manager->EnableCollectHost()) {
     return;
   }
   auto output_path = profiler_manager->ProfileDataPath();
@@ -296,9 +309,10 @@ void CollectHostInfo(const std::string &module_name, const std::string &event, c
     uint64_t time_stamp = static_cast<uint64_t>(ns);
     host_profile_data.time_stamp = time_stamp;
   }
-  if (profiler_manager->NeedCollectHostMemory()) {
+  if ((profile_framework == profile_all || profile_framework == profile_memory) &&
+      profiler_manager->NeedCollectHostMemory()) {
     ProcessStatus process_status = ProcessStatus::GetInstance();
-    uint64_t memory_usage = process_status.GetMemoryCost(kVmRSS);
+    int64_t memory_usage = process_status.GetMemoryCost(kVmRSS);
     host_profile_data.memory_usage = memory_usage;
   }
   std::lock_guard<std::mutex> lock(file_line_mutex);
@@ -309,8 +323,16 @@ void CollectHostInfo(const std::string &module_name, const std::string &event, c
 }
 #ifdef __linux__
 void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::string &output_path) {
+  if (host_profile_data.memory_usage == 0 && host_profile_data.time_stamp == 0) {
+    return;
+  }
   std::string file_name = "host_info_0.csv";
   std::string rank_id = common::GetEnv("RANK_ID");
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
+    rank_id = std::to_string(context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+  }
   if (!rank_id.empty()) {
     file_name = "host_info_" + rank_id + ".csv";
   }
@@ -319,7 +341,10 @@ void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::st
   CsvWriter &csv = CsvWriter::GetInstance();
   int retry = 2;
   while (retry > 0) {
-    if (csv.OpenFile(csv_file, HostDataHeader)) {
+    if (first_open_file && csv.OpenFile(csv_file, HostDataHeader, true)) {
+      first_open_file = false;
+      break;
+    } else if (csv.OpenFile(csv_file, HostDataHeader)) {
       break;
     }
     retry--;
@@ -351,7 +376,6 @@ void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::st
   }
   csv.WriteToCsv(host_profile_data.memory_usage);
   csv.WriteToCsv(host_profile_data.time_stamp, true);
-  MS_LOG(INFO) << "Write file finished. File path is: " << csv_file;
 }
 #endif
 }  // namespace profiler

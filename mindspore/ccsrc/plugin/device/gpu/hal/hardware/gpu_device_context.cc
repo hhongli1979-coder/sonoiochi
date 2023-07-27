@@ -64,7 +64,8 @@
 #include "backend/common/graph_kernel/value_graph_binder.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/device/gpu/hal/device/gpu_pin_mem_pool.h"
-#include "runtime/profiler/profiler.h"
+#include "include/common/profiler.h"
+#include "ops/ascend_op_name.h"
 
 namespace mindspore {
 namespace device {
@@ -741,7 +742,7 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
   const auto &profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
 
-  if (!profiler_inst->GetEnableFlag()) {
+  if (!profiler_inst->GetEnableFlag() || !profiler_inst->GetOpTimeFlag()) {
 #endif
     auto lock = LockLaunchKernel(stream);
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();

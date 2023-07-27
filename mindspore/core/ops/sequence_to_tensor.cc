@@ -183,14 +183,14 @@ class SequenceToTensorInfer : public abstract::OpInferBase {
     }
     const std::set<TypePtr> valid_types = {kBool,   kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,
                                            kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
-    CheckAndConvertUtils::CheckSubClass("dtype", dst_type, valid_types, prim_name);
+    (void)CheckAndConvertUtils::CheckSubClass("dtype", dst_type, valid_types, prim_name);
     return dst_type;
   }
 
   ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
-    constexpr size_t input_len = 2;
+    constexpr int64_t input_len = 2;
     (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len,
                                              prim_name);
     auto elem = abstract::CheckArg<abstract::AbstractSequence>(prim_name, input_args, 0);

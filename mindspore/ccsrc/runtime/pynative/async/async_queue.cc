@@ -16,12 +16,14 @@
 
 #include "runtime/pynative/async/async_queue.h"
 
+#include <utility>
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/common/utils/signal_util.h"
 #endif
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
 #include "mindrt/include/fork_utils.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace pynative {
@@ -29,16 +31,6 @@ constexpr int32_t kTaskQueueSize = 8192;
 constexpr size_t kMaxSpinCount = 300000;
 constexpr size_t kThreadNameThreshold = 15;
 thread_local kThreadWaitLevel current_level_{kThreadWaitLevel::kLevelUnknown};
-
-#ifndef LIKELY
-#ifdef _MSC_VER
-#define LIKELY(x) (x)
-#define UNLIKELY(x) (x)
-#else
-#define UNLIKELY(x) __builtin_expect(!!(x), 0)
-#define LIKELY(x) __builtin_expect(!!(x), 1)
-#endif
-#endif
 
 AsyncQueue::AsyncQueue(std::string name, kThreadWaitLevel wait_level)
     : name_(std::move(name)), wait_level_(wait_level) {
@@ -49,13 +41,24 @@ AsyncQueue::AsyncQueue(std::string name, kThreadWaitLevel wait_level)
                                              &AsyncQueue::ReinitAfterFork);
 }
 
-AsyncQueue::~AsyncQueue() { WorkerJoin(); }
+AsyncQueue::~AsyncQueue() {
+  try {
+    WorkerJoin();
+  } catch (const std::exception &e) {
+    MS_LOG(INFO) << "WorkerJoin failed, error msg:" << e.what();
+  }
+}
 
 void AsyncQueue::SetThreadName() const {
 // Set thread name for gdb debug
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
   (void)pthread_setname_np(pthread_self(), name_.substr(0, kThreadNameThreshold).c_str());
 #endif
+}
+
+bool AsyncQueue::TaskInQueue(uint32_t task_id) {
+  std::unique_lock<std::mutex> lock(task_mutex_);
+  return task_in_queue_.find(task_id) != task_in_queue_.end();
 }
 
 void AsyncQueue::WorkerLoop() {
@@ -70,7 +73,9 @@ void AsyncQueue::WorkerLoop() {
 
   // Thread init.
   SetThreadName();
+  runtime::ProfilerAnalyzer::GetInstance().SetThreadIdToName(std::this_thread::get_id(), name_);
   {
+    // cppcheck-suppress unreadVariable
     std::unique_lock<std::mutex> lock(level_mutex_);
     thread_id_to_wait_level_[std::this_thread::get_id()] = wait_level_;
   }
@@ -95,6 +100,7 @@ void AsyncQueue::WorkerLoop() {
       std::unique_lock<std::mutex> lock(task_mutex_);
       if (!tasks_queque_.empty()) {
         tasks_queque_.pop();
+        task_in_queue_.erase(task->task_id());
       }
 
       if (tasks_queque_.empty()) {
@@ -102,7 +108,7 @@ void AsyncQueue::WorkerLoop() {
         task_cond_var_->notify_all();
       }
     } catch (const std::exception &e) {
-      MS_LOG(WARNING) << "Run task failed, error msg:" << e.what();
+      MS_LOG(INFO) << "Run task failed, error msg:" << e.what();
       {
         // cppcheck-suppress unreadVariable
         std::unique_lock<std::mutex> lock(task_mutex_);
@@ -117,6 +123,7 @@ void AsyncQueue::WorkerLoop() {
           }
           t->SetException(e_ptr);
           tasks_queque_.pop();
+          task_in_queue_.erase(task->task_id());
         }
 
         task_cond_var_->notify_all();
@@ -135,6 +142,9 @@ void AsyncQueue::Push(const std::shared_ptr<AsyncTask> &task) {
   // cppcheck-suppress unreadVariable
   std::lock_guard<std::mutex> lock(task_mutex_);
   tasks_queque_.push(task);
+  if (task->task_id() != UINT32_MAX) {
+    task_in_queue_.insert(task->task_id());
+  }
   task_cond_var_->notify_all();
 }
 
@@ -143,6 +153,7 @@ void AsyncQueue::Wait() {
     return;
   }
   if (current_level_ == kThreadWaitLevel::kLevelUnknown) {
+    // cppcheck-suppress unreadVariable
     std::unique_lock<std::mutex> lock(level_mutex_);
     current_level_ = thread_id_to_wait_level_[std::this_thread::get_id()];
   }
@@ -207,6 +218,7 @@ void AsyncQueue::ClearTaskWithException() {
     auto &t = tasks_queque_.front();
     t->SetException(std::make_exception_ptr(std::runtime_error("Clean up tasks that are not yet running")));
     tasks_queque_.pop();
+    task_in_queue_.erase(t->task_id());
   }
 }
 
@@ -239,111 +251,12 @@ void AsyncQueue::WorkerJoin() {
 void AsyncQueue::ReinitAfterFork() {
   MS_LOG(INFO) << "fork event detected in child process, worker thread will be recreated.";
   if (task_cond_var_ != nullptr) {
-    task_cond_var_.release();
+    (void)task_cond_var_.release();
     task_cond_var_ = std::make_unique<std::condition_variable>();
   }
   if (worker_ != nullptr) {
-    worker_.release();
+    (void)worker_.release();
     worker_ = std::make_unique<std::thread>(&AsyncQueue::WorkerLoop, this);
-  }
-}
-
-AsyncHqueue::~AsyncHqueue() { WorkerJoin(); }
-
-void AsyncHqueue::WorkerLoop() {
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-  // cppcheck-suppress unreadVariable
-  SignalGuard sig([](int, siginfo_t *, void *) {
-    int this_pid = getpid();
-    MS_LOG(WARNING) << "Process " << this_pid << " receive KeyboardInterrupt signal.";
-    (void)kill(this_pid, SIGTERM);
-  });
-#endif
-
-  SetThreadName();
-
-  while (alive_) {
-    if (LIKELY(!tasks_hqueque_.Empty())) {
-      auto task = tasks_hqueque_.Dequeue();
-      if (LIKELY(task != nullptr)) {
-        task->Run();
-        delete task;
-        spin_count_ = 0;
-      }
-    } else {
-      if (spin_count_ == 0) {
-        status_.store(kThreadIdle);
-      }
-      ++spin_count_;
-      std::this_thread::yield();
-    }
-    if (UNLIKELY(spin_count_ > kMaxSpinCount)) {
-      std::unique_lock<std::mutex> lock(task_mutex_);
-      task_cond_var_->wait(lock, [this]() { return !tasks_hqueque_.Empty() || !alive_; });
-      spin_count_ = 0;
-    }
-  }
-}
-
-void AsyncHqueue::Init() {
-  if (task_cond_var_ == nullptr) {
-    task_cond_var_ = std::make_unique<std::condition_variable>();
-  }
-  if (!tasks_hqueque_.Init(kTaskQueueSize)) {
-    MS_LOG(EXCEPTION) << "Init task queue failed.";
-  }
-  worker_ = std::make_unique<std::thread>(&AsyncHqueue::WorkerLoop, this);
-}
-
-void AsyncHqueue::Push(AsyncTask *task) {
-  // For process fork will cause thread confusion
-  if (!init_) {
-    Init();
-    init_ = true;
-  }
-  while (!tasks_hqueque_.Enqueue(task)) {
-  }
-  if (UNLIKELY(status_.load() == kThreadIdle)) {
-    status_.store(kThreadBusy);
-    task_cond_var_->notify_one();
-  }
-}
-
-void AsyncHqueue::Wait() {
-  if (worker_ == nullptr) {
-    return;
-  }
-  while (status_.load() == kThreadBusy) {
-  }
-}
-
-bool AsyncHqueue::Empty() { return tasks_hqueque_.Empty(); }
-
-void AsyncHqueue::WorkerJoin() {
-  if (worker_ == nullptr) {
-    return;
-  }
-  Wait();
-  {
-    std::lock_guard<std::mutex> lock(task_mutex_);
-    alive_ = false;
-  }
-  task_cond_var_->notify_one();
-
-  if (worker_->joinable()) {
-    worker_->join();
-  }
-}
-
-void AsyncHqueue::ReinitAfterFork() {
-  MS_LOG(INFO) << "(AsyncHqueue)fork event detected in child process, worker thread will be recreated.";
-  if (task_cond_var_ != nullptr) {
-    task_cond_var_.release();
-    task_cond_var_ = std::make_unique<std::condition_variable>();
-  }
-  if (worker_ != nullptr) {
-    worker_.release();
-    worker_ = std::make_unique<std::thread>(&AsyncHqueue::WorkerLoop, this);
   }
 }
 }  // namespace pynative

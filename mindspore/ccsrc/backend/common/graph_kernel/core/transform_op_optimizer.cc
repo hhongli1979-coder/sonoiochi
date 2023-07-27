@@ -213,6 +213,16 @@ class MinCut {
   std::vector<MinCutEdge> edges_;
   std::vector<Edge> original_edges_;
 };
+
+bool IsDynamicShapeGraph(const inner::LiteGraphPtr &litegraph) {
+  MS_EXCEPTION_IF_NULL(litegraph);
+  for (auto &op : litegraph->ops()) {
+    if (IsDynamic(op->shape)) {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
 using inner::LiteGraph;
@@ -253,7 +263,7 @@ bool TransformOp::IsTransformOp(const NodePtr &node) {
 
 bool TransformOp::NeedInsert(const NodePtr &input_node) const {
   // a trick, if the node's size of 1, it's not need to insert transform op.
-  return input_node->tensor_size() > 1;
+  return input_node->tensor_size() != 1;
 }
 
 FormatType TransformOp::GetFormatType(const std::string &fmt) {
@@ -264,7 +274,15 @@ FormatType TransformOp::GetFormatType(const std::string &fmt) {
 void TransformOp::SetInput(const NodePtr &node, const NodePtr &input_node) { node->SetInputs({input_node}); }
 
 bool TransformOpCreator::IsTransOp(const NodePtr &node) const {
-  return node->NodeType() == NType::Primitive && node->As<PrimOp>()->op() == op_name_;
+  if (node->NodeType() == NType::Primitive) {
+    if (node->As<PrimOp>()->op() == op_name_) {
+      if (op_name_ == "Reshape") {
+        return node->format == node->input(0)->format;
+      }
+      return true;
+    }
+  }
+  return false;
 }
 
 class TransposeHandle : public TransformOp {
@@ -445,7 +463,7 @@ class Mutator {
     }
     for (auto &user : node->users()) {
       for (auto user_idx : user.second) {
-        VisitNode(user.first->shared_from_this(), user_idx);
+        VisitNode(user.first->shared_from_this(), SizeToInt(user_idx));
       }
     }
   }
@@ -471,7 +489,7 @@ class Mutator {
     if (index < 0) {
       for (const auto &user : node->users()) {
         for (auto user_idx : user.second) {
-          VisitNode(user.first->shared_from_this(), user_idx);
+          VisitNode(user.first->shared_from_this(), SizeToInt(user_idx));
         }
       }
     }
@@ -664,7 +682,7 @@ class Mutator {
   std::set<NodePtr> flexible_ops_;
   std::set<NodePtr> trans_ops_;
   std::set<NodePtr> visited_;
-  std::map<NodePtr, std::set<size_t>> inflexible_ops_;  // no transop and no flexibleop, record the visit index.
+  std::map<NodePtr, std::set<int>> inflexible_ops_;  // no transop and no flexibleop, record the visit index.
 
   std::map<NodeWithIndex, FormatType> fmt_type;
   std::map<NodeWithIndex, size_t> node_id_;
@@ -678,7 +696,7 @@ bool TransformOpOptimizer::Process(const LiteGraphPtr &litegraph, const Transfor
   auto &ops = litegraph->ops();
   bool changed = false;
   auto check_is_trans_op = [&op_handle](const NodePtr &node) { return op_handle->IsTransformOp(node); };
-  size_t ori_trans_op_num = std::count_if(ops.begin(), ops.end(), check_is_trans_op);
+  size_t ori_trans_op_num = static_cast<size_t>(std::count_if(ops.begin(), ops.end(), check_is_trans_op));
   size_t new_trans_op_num = 0;
   std::set<NodePtr> nodes_may_change;
   for (auto &op : ops) {
@@ -722,6 +740,10 @@ std::vector<TransformOpPtr> TransformOpOptimizer::CreateOpHandles(const LiteGrap
   HashSet<size_t> handle_hash;
   std::vector<TransformOpPtr> handles;
   for (auto &creator : supported_ops_) {
+    if (creator.Name() == "Reshape" && IsDynamicShapeGraph(litegraph)) {
+      // skip dynamic shape
+      continue;
+    }
     for (auto &op : litegraph->ops()) {
       if (creator.IsTransOp(op)) {
         auto handle = creator.CreateHandle(op);

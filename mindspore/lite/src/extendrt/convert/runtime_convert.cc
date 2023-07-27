@@ -173,6 +173,11 @@ int RuntimeConvert(const mindspore::api::FuncGraphPtr &graph, const std::shared_
         mindspore::lite::ConfigFileParser config_parser;
         config_parser.SetParamByConfigfile(param, ascend_map);
       }
+      if (device->GetProvider() == mindspore::lite::kAscendProviderGe) {
+        param->provider = mindspore::lite::kAscendProviderGe;
+        continue;
+      }
+
       auto ascend_info = device->Cast<mindspore::AscendDeviceInfo>();
       SetParamByAscendInfo(param, ascend_info);
 

@@ -15,6 +15,7 @@
  */
 
 #include "src/extendrt/graph_compiler/anfnode_tensor_adapter.h"
+#include <algorithm>
 #include "src/extendrt/graph_compiler/compile_result_builder.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
@@ -27,8 +28,9 @@ using AbstractTensorPtr = mindspore::abstract::AbstractTensorPtr;
 
 namespace mindspore {
 namespace lite {
-Tensor *TensorAdapter::Convert2Tensor(const ParameterPtr &param_node, const std::string &tensor_name) {
-  auto adapter = TensorAdapter::Create(param_node);
+InferTensor *TensorAdapter::Convert2Tensor(const ParameterPtr &param_node, const std::string &tensor_name,
+                                           Format format) {
+  auto adapter = TensorAdapter::Create(param_node, format);
   if (adapter == nullptr) {
     MS_LOG(ERROR) << "Create tensor-adapter from parameter failed, parameter : " << param_node;
     return nullptr;
@@ -36,8 +38,9 @@ Tensor *TensorAdapter::Convert2Tensor(const ParameterPtr &param_node, const std:
   return adapter->ToTensor(tensor_name);
 }
 
-Tensor *TensorAdapter::Convert2Tensor(const ValueNodePtr &value_node, const std::string &tensor_name) {
-  auto adapter = TensorAdapter::Create(value_node);
+InferTensor *TensorAdapter::Convert2Tensor(const ValueNodePtr &value_node, const std::string &tensor_name,
+                                           Format format) {
+  auto adapter = TensorAdapter::Create(value_node, format);
   if (adapter == nullptr) {
     MS_LOG(ERROR) << "Create tensor-adapter from value-node failed, value-node : " << value_node;
     return nullptr;
@@ -45,8 +48,9 @@ Tensor *TensorAdapter::Convert2Tensor(const ValueNodePtr &value_node, const std:
   return adapter->ToTensor(tensor_name);
 }
 
-Tensor *TensorAdapter::Convert2Tensor(const AbstractTensorPtr &abstract, const std::string &tensor_name) {
-  auto adapter = TensorAdapter::Create(abstract);
+InferTensor *TensorAdapter::Convert2Tensor(const AbstractTensorPtr &abstract, const std::string &tensor_name,
+                                           Format format) {
+  auto adapter = TensorAdapter::Create(abstract, format);
   if (adapter == nullptr) {
     MS_LOG(ERROR) << "Create tensor-adapter from abstracttensor failed, abstract : " << abstract;
     return nullptr;
@@ -54,8 +58,9 @@ Tensor *TensorAdapter::Convert2Tensor(const AbstractTensorPtr &abstract, const s
   return adapter->ToTensor(tensor_name);
 }
 
-Tensor *TensorAdapter::Convert2Tensor(const AbstractBasePtr &abstract, const std::string &tensor_name) {
-  auto adapter = TensorAdapter::Create(abstract);
+InferTensor *TensorAdapter::Convert2Tensor(const AbstractBasePtr &abstract, const std::string &tensor_name,
+                                           Format format) {
+  auto adapter = TensorAdapter::Create(abstract, format);
   if (adapter == nullptr) {
     MS_LOG(ERROR) << "Create tensor-adapter from abstractbase failed, abstract : " << abstract;
     return nullptr;
@@ -63,22 +68,29 @@ Tensor *TensorAdapter::Convert2Tensor(const AbstractBasePtr &abstract, const std
   return adapter->ToTensor(tensor_name);
 }
 
-Tensor *TensorAdapter::ToTensor(const std::string &tensor_name) {
-  std::vector<int32_t> int32_shape(shape_.size());
-  for (size_t i = 0; i < shape_.size(); i++) {
-    int32_shape[i] = static_cast<int32_t>(shape_[i]);
+InferTensor *TensorAdapter::ToTensor(const std::string &tensor_name) {
+  std::vector<int32_t> int32_shape;
+  if (std::any_of(shape_.begin(), shape_.end(),
+                  [](const ShapeValueDType &dim) { return dim == abstract::Shape::kShapeRankAny; })) {
+    int32_shape.emplace_back(-1);
+  } else {
+    int32_shape.resize(shape_.size());
+    for (size_t i = 0; i < shape_.size(); i++) {
+      int32_shape[i] = static_cast<int32_t>(shape_[i]);
+    }
   }
-  auto tensor = Tensor::CreateTensor(tensor_name, data_type_, int32_shape, data_, data_len_);
+  auto tensor = InferTensor::CreateTensor(tensor_name, data_type_, int32_shape, data_, data_len_);
   if (tensor == nullptr) {
     return nullptr;
   }
   // move data to tensor
   tensor->set_own_data(own_data_);
   own_data_ = false;
+  tensor->set_format(format_);
   return tensor;
 }
 
-TensorAdapterPtr TensorAdapter::Create(const ParameterPtr &param_node) {
+TensorAdapterPtr TensorAdapter::Create(const ParameterPtr &param_node, Format format) {
   if (param_node == nullptr) {
     MS_LOG(ERROR) << "Input parameter is nullptr.";
     return nullptr;
@@ -97,7 +109,7 @@ TensorAdapterPtr TensorAdapter::Create(const ParameterPtr &param_node) {
   auto adapter = std::make_shared<TensorAdapter>();
   adapter->data_type_ = data_type;
   adapter->shape_ = shape_vector;
-  adapter->format_ = NHWC;
+  adapter->format_ = format;
   adapter->is_const_ = param_node->has_default();
   if (!adapter->is_const_) {
     return adapter;
@@ -108,9 +120,19 @@ TensorAdapterPtr TensorAdapter::Create(const ParameterPtr &param_node) {
     return nullptr;
   }
   adapter->compress_type_ = tensor_info->compression_type();
-  adapter->data_ = tensor_info->data_c();
+  adapter->data_ = malloc(tensor_info->Size());
+  if (adapter->data_ == nullptr) {
+    MS_LOG(ERROR) << "malloc const tensor data failed.";
+    return nullptr;
+  }
+  auto ret = memcpy_s(adapter->data_, tensor_info->Size(), tensor_info->data_c(), tensor_info->Size());
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memcpy const tensor data failed: " << ret;
+    free(adapter->data_);
+    return nullptr;
+  }
   adapter->data_len_ = tensor_info->Size();
-  adapter->own_data_ = false;
+  adapter->own_data_ = true;
   return adapter;
 }
 
@@ -138,9 +160,19 @@ TensorAdapterPtr TensorAdapter::CreateFromTensorValueNode(const ValueNodePtr &va
     MS_LOG(ERROR) << "Value of tensor-type value-node is not a Tensor, " << value_node->fullname_with_scope();
     return nullptr;
   }
-  adapter->data_ = data->data_c();
+  adapter->data_ = malloc(data->Size());
+  if (adapter->data_ == nullptr) {
+    MS_LOG(ERROR) << "malloc const tensor data failed.";
+    return nullptr;
+  }
+  auto ret = memcpy_s(adapter->data_, data->Size(), data->data_c(), data->Size());
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memcpy const tensor data failed: " << ret;
+    free(adapter->data_);
+    return nullptr;
+  }
   adapter->data_len_ = data->Size();
-  adapter->own_data_ = false;
+  adapter->own_data_ = true;
   return adapter;
 }
 
@@ -157,9 +189,13 @@ TensorAdapterPtr TensorAdapter::CreateFromInt32ImmValue(const ValueNodePtr &valu
   }
   auto data = GetValue<int32_t>(value);
   adapter->data_ = malloc(sizeof(int32_t));
+  if (adapter->data_ == nullptr) {
+    MS_LOG(ERROR) << "malloc const tensor data failed.";
+    return nullptr;
+  }
   (reinterpret_cast<int32_t *>(adapter->data_))[0] = data;
   adapter->data_len_ = sizeof(int32_t);
-  adapter->own_data_ = false;
+  adapter->own_data_ = true;
   return adapter;
 }
 
@@ -176,9 +212,13 @@ TensorAdapterPtr TensorAdapter::CreateFromInt64ImmValue(const ValueNodePtr &valu
   }
   auto data = GetValue<int64_t>(value);
   adapter->data_ = malloc(sizeof(int64_t));
+  if (adapter->data_ == nullptr) {
+    MS_LOG(ERROR) << "malloc const tensor data failed.";
+    return nullptr;
+  }
   (reinterpret_cast<int64_t *>(adapter->data_))[0] = data;
   adapter->data_len_ = sizeof(int64_t);
-  adapter->own_data_ = false;
+  adapter->own_data_ = true;
   return adapter;
 }
 
@@ -200,9 +240,13 @@ TensorAdapterPtr TensorAdapter::CreateFromBoolImmValue(const ValueNodePtr &value
   }
   auto data_value = data->value();
   adapter->data_ = malloc(sizeof(bool));
+  if (adapter->data_ == nullptr) {
+    MS_LOG(ERROR) << "malloc const tensor data failed.";
+    return nullptr;
+  }
   (reinterpret_cast<bool *>(adapter->data_))[0] = data_value;
   adapter->data_len_ = sizeof(bool);
-  adapter->own_data_ = false;
+  adapter->own_data_ = true;
   return adapter;
 }
 
@@ -225,9 +269,13 @@ TensorAdapterPtr TensorAdapter::CreateFromNumberTypeValue(const ValueNodePtr &va
   }
   auto number_data = static_cast<int32_t>(number_type);
   adapter->data_ = malloc(sizeof(int32_t));
+  if (adapter->data_ == nullptr) {
+    MS_LOG(ERROR) << "malloc const tensor data failed.";
+    return nullptr;
+  }
   (reinterpret_cast<int32_t *>(adapter->data_))[0] = number_data;
   adapter->data_len_ = sizeof(int32_t);
-  adapter->own_data_ = false;
+  adapter->own_data_ = true;
   return adapter;
 }
 
@@ -246,17 +294,49 @@ TensorAdapterPtr TensorAdapter::CreateFromIntSequenceValue(const ValueNodePtr &v
         value_seq->value().front()->type()->number_type() == kNumberTypeInt) {
       adapter->data_type_ = kNumberTypeInt32;
       auto data = GetValue<std::vector<int32_t>>(value_seq);
+      auto data_len = data.size() * sizeof(int32_t);
       adapter->shape_ = {static_cast<int64_t>(data.size())};
-      adapter->data_ = data.data();
-      adapter->data_len_ = data.size() * sizeof(int32_t);
-      adapter->own_data_ = false;
+      adapter->data_len_ = data_len;
+      if (data_len > 0) {
+        adapter->data_ = malloc(data_len);
+        if (adapter->data_ == nullptr) {
+          MS_LOG(ERROR) << "malloc const tensor data failed.";
+          return nullptr;
+        }
+        auto ret = memcpy_s(adapter->data_, data_len, data.data(), data_len);
+        if (ret != EOK) {
+          MS_LOG(ERROR) << "memcpy const tensor data failed: " << ret;
+          free(adapter->data_);
+          return nullptr;
+        }
+        adapter->own_data_ = true;
+      } else {
+        adapter->data_ = nullptr;
+        adapter->own_data_ = false;
+      }
     } else if (value_seq->value().front()->type()->number_type() == kNumberTypeInt64) {
       adapter->data_type_ = kNumberTypeInt64;
       auto data = GetValue<std::vector<int64_t>>(value_seq);
+      auto data_len = data.size() * sizeof(int64_t);
       adapter->shape_ = {static_cast<int64_t>(data.size())};
-      adapter->data_ = data.data();
-      adapter->data_len_ = data.size() * sizeof(int64_t);
-      adapter->own_data_ = false;
+      adapter->data_len_ = data_len;
+      if (data_len > 0) {
+        adapter->data_ = malloc(data_len);
+        if (adapter->data_ == nullptr) {
+          MS_LOG(ERROR) << "malloc const tensor data failed.";
+          return nullptr;
+        }
+        auto ret = memcpy_s(adapter->data_, data_len, data.data(), data_len);
+        if (ret != EOK) {
+          MS_LOG(ERROR) << "memcpy const tensor data failed: " << ret;
+          free(adapter->data_);
+          return nullptr;
+        }
+        adapter->own_data_ = true;
+      } else {
+        adapter->data_ = nullptr;
+        adapter->own_data_ = false;
+      }
     } else {
       MS_LOG(ERROR) << "only support integer value ValueSequence.";
       return nullptr;
@@ -265,37 +345,43 @@ TensorAdapterPtr TensorAdapter::CreateFromIntSequenceValue(const ValueNodePtr &v
   return adapter;
 }
 
-TensorAdapterPtr TensorAdapter::Create(const ValueNodePtr &value_node) {
+TensorAdapterPtr TensorAdapter::Create(const ValueNodePtr &value_node, Format format) {
   MS_ASSERT(value_node != nullptr);
   auto value = value_node->value();
+  TensorAdapterPtr adapter;
   if (value->isa<tensor::Tensor>()) {
-    return CreateFromTensorValueNode(value_node);
+    adapter = CreateFromTensorValueNode(value_node);
   } else if (value->isa<mindspore::Int32Imm>()) {
-    return CreateFromInt32ImmValue(value_node);
+    adapter = CreateFromInt32ImmValue(value_node);
   } else if (value->isa<mindspore::Int64Imm>()) {
-    return CreateFromInt64ImmValue(value_node);
+    adapter = CreateFromInt64ImmValue(value_node);
   } else if (value->isa<mindspore::BoolImm>()) {
-    return CreateFromBoolImmValue(value_node);
+    adapter = CreateFromBoolImmValue(value_node);
   } else if (value->isa<mindspore::ValueSequence>()) {
-    return CreateFromIntSequenceValue(value_node);
+    adapter = CreateFromIntSequenceValue(value_node);
   } else if (value->isa<Number>()) {
-    return CreateFromNumberTypeValue(value_node);
+    adapter = CreateFromNumberTypeValue(value_node);
   } else {
     MS_LOG(ERROR) << "Not support value type: " << value->type();
     return nullptr;
   }
+  if (adapter == nullptr) {
+    return nullptr;
+  }
+  adapter->format_ = format;
+  return adapter;
 }
 
-TensorAdapterPtr TensorAdapter::Create(const AbstractBasePtr &abs) {
+TensorAdapterPtr TensorAdapter::Create(const AbstractBasePtr &abs, Format format) {
   auto abs_tensor = utils::cast<AbstractTensorPtr>(abs);
   if (abs_tensor == nullptr) {
     MS_LOG(ERROR) << "Input abstract is not a AbstractTensor.";
     return nullptr;
   }
-  return TensorAdapter::Create(abs_tensor);
+  return TensorAdapter::Create(abs_tensor, format);
 }
 
-TensorAdapterPtr TensorAdapter::Create(const AbstractTensorPtr &abs_tensor) {
+TensorAdapterPtr TensorAdapter::Create(const AbstractTensorPtr &abs_tensor, Format format) {
   if (abs_tensor == nullptr) {
     MS_LOG(ERROR) << "Input abstract is not a AbstractTensor.";
     return nullptr;
@@ -310,12 +396,16 @@ TensorAdapterPtr TensorAdapter::Create(const AbstractTensorPtr &abs_tensor) {
   auto adapter = std::make_shared<TensorAdapter>();
   adapter->data_type_ = data_type;
   adapter->shape_ = shape_vector;
+  adapter->format_ = format;
   return adapter;
 }
 
 StatusCode TensorAdapter::GetDTAndShapeFromAbTensor(const AbstractTensorPtr &abstract, TypeId *data_type,
                                                     ShapeVector *shape_vector) {
-  MS_ASSERT(abstract != nullptr && data_type != nullptr && shape_vector != nullptr);
+  if (MS_UNLIKELY(abstract == nullptr || data_type == nullptr || shape_vector == nullptr)) {
+    MS_LOG(ERROR) << "input argument is nullptr";
+    return kLiteInputParamInvalid;
+  }
   if (abstract->element() == nullptr) {
     MS_LOG(ERROR) << "`element` of abstract is nullptr";
     return kLiteError;
@@ -334,6 +424,37 @@ StatusCode TensorAdapter::GetDTAndShapeFromAbTensor(const AbstractTensorPtr &abs
   return kSuccess;
 }
 
+StatusCode TensorAdapter::SetDTAndShapeFromAbTensor(const TypeId &data_type, const ShapeVector &shape,
+                                                    const AbstractTensorPtr &abstract) {
+  if (MS_UNLIKELY(abstract == nullptr)) {
+    MS_LOG(ERROR) << "input `abstract` is nullptr";
+    return kLiteInputParamInvalid;
+  }
+  if (!utils::isa<ShapePtr>(abstract->BuildShape())) {
+    MS_LOG(ERROR) << "Shape of Abstract of parameter should be ShapePtr";
+    return kLiteError;
+  }
+  auto build_shape = utils::cast<ShapePtr>(abstract->BuildShape());
+  build_shape->set_shape(shape);
+  abstract->set_shape(build_shape);
+
+  if (abstract->element() == nullptr) {
+    MS_LOG(ERROR) << "`element` of abstract is nullptr";
+    return kLiteError;
+  }
+  abstract->element()->set_type(TypeIdToType(data_type));
+  return kSuccess;
+}
+
+StatusCode TensorAdapter::SetDTAndShapeFromAbTensor(const TypeId &data_type, const std::vector<int> &shape,
+                                                    const mindspore::abstract::AbstractTensorPtr &abstract) {
+  ShapeVector shape_vec;
+  shape_vec.resize(shape.size());
+  (void)std::transform(shape.begin(), shape.end(), shape_vec.begin(),
+                       [](const int &dim) { return static_cast<ShapeValueDType>(dim); });
+  return TensorAdapter::SetDTAndShapeFromAbTensor(data_type, shape_vec, abstract);
+}
+
 StatusCode TensorAdapter::GetDTAndShapeFromParameter(const ParameterPtr &param_node, TypeId *data_type,
                                                      ShapeVector *shape_vector) {
   MS_ASSERT(param_node != nullptr && data_type != nullptr && shape_vector != nullptr);
@@ -348,6 +469,47 @@ StatusCode TensorAdapter::GetDTAndShapeFromParameter(const ParameterPtr &param_n
     return kLiteError;
   }
   return GetDTAndShapeFromAbTensor(abstract_tensor, data_type, shape_vector);
+}
+
+bool TensorAdapter::SetDTAndShapeFromAbTensorToLiteTensor(const AbstractBasePtr &abstract, InferTensor *tensor) {
+  if (!utils::isa<mindspore::abstract::AbstractTensorPtr>(abstract)) {
+    MS_LOG(ERROR) << "The abstract should be tensor, but got abstract : " << abstract;
+    return false;
+  }
+  ShapeVector shape_vector;
+  TypeId data_type = kTypeUnknown;
+  auto ret = TensorAdapter::GetDTAndShapeFromAbTensor(utils::cast<mindspore::abstract::AbstractTensorPtr>(abstract),
+                                                      &data_type, &shape_vector);
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Get dtype and shape from abstract failed, abstract : " << abstract;
+    return false;
+  }
+  std::vector<int32_t> int32_shape;
+  std::transform(shape_vector.begin(), shape_vector.end(), std::back_inserter(int32_shape),
+                 [](const auto &shape) { return static_cast<int32_t>(shape); });
+  tensor->set_data_type(data_type);
+  tensor->set_shape(int32_shape);
+  tensor->set_format(NHWC);
+  return true;
+}
+
+bool TensorAdapter::SetDTAndShapeFromLiteTensorToAbTensor(const InferTensor &tensor, const AbstractBasePtr &abstract) {
+  if (MS_UNLIKELY(abstract == nullptr)) {
+    MS_LOG(ERROR) << "Input `abstract` is nullptr";
+    return false;
+  }
+  if (!utils::isa<mindspore::abstract::AbstractTensorPtr>(abstract)) {
+    MS_LOG(ERROR) << "The abstract should be tensor, but got abstract : " << abstract;
+    return false;
+  }
+
+  auto ret = TensorAdapter::SetDTAndShapeFromAbTensor(tensor.data_type(), tensor.shape(),
+                                                      utils::cast<mindspore::abstract::AbstractTensorPtr>(abstract));
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Set dtype and shape to abstract failed, abstract : " << abstract;
+    return false;
+  }
+  return true;
 }
 }  // namespace lite
 }  // namespace mindspore

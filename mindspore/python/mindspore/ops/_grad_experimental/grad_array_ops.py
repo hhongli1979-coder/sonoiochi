@@ -344,14 +344,11 @@ def get_bprop_resize_nearest_neighbor_v2(self):
     """Generate bprop for ResizeNearestNeighborV2"""
     align_corners = self.align_corners
     half_pixel_centers = self.half_pixel_centers
-    data_format = self.data_format
-    grad_op = G.ResizeNearestNeighborV2Grad(align_corners, half_pixel_centers, data_format)
+    grad_op = G.ResizeNearestNeighborV2Grad(align_corners, half_pixel_centers)
 
     def bprop(x, size, output, dout):
         x_shape = P.Shape()(x)
-        grad_in_size = x_shape[1:3]
-        if data_format == 'NCHW':
-            grad_in_size = x_shape[2:4]
+        grad_in_size = x_shape[2:4]
 
         if F.is_sequence_value_unknown(P.Shape()(x)):
             dx = grad_op(dout, grad_in_size)
@@ -401,7 +398,6 @@ def get_bprop_extract_volume_patches(self):
     expend_dims = P.ExpandDims()
     scatter_nd = P.ScatterNd()
     slice_op = P.Slice()
-    fill = P.Fill()
     dtype = P.DType()
     cast = P.Cast()
     matmul = P.MatMul()
@@ -469,7 +465,7 @@ def get_bprop_extract_volume_patches(self):
         idx_tensor = concat((expend_dims(x_idx_patched, -1), expend_dims(out_idx, -1)))
         idx_map = P.Reshape()(idx_tensor, (-1, 2))
         sp_shape = (x_indices_num, out_indices_num)
-        sp_mat_full = scatter_nd(idx_map, fill(dtype(dout), (out_indices_num,), 1), sp_shape)
+        sp_mat_full = scatter_nd(idx_map, F.fill(dtype(dout), (out_indices_num,), 1), sp_shape)
         sp_tensor = slice_op(sp_mat_full, (1, 0), (x_indices_num - 1, out_indices_num))
 
         grad = P.Transpose()(dout, (0, 2, 3, 4, 1))

@@ -19,18 +19,31 @@
 #include <algorithm>
 #include <memory>
 #include <vector>
+#include <set>
+#include <map>
 #include <functional>
 
 #include "ir/value.h"
 #include "frontend/parallel/auto_parallel/rec_core/rec_parse_graph.h"
 #include "frontend/parallel/auto_parallel/rec_core/rec_partition.h"
 #include "frontend/parallel/ops_info/operator_info.h"
+#include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
 
 namespace mindspore {
 namespace parallel {
+size_t OpNameToId(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const std::shared_ptr<OperatorInfo> &op) {
+  for (size_t i = 0; i < ops.size(); ++i) {
+    if (ops[i]->name() == op->name()) {
+      return i;
+    }
+  }
+
+  return SIZE_MAX;
+}
+
 bool IsDimensionsFlat(const Dimensions &dims) {
   return !std::any_of(dims.begin(), dims.end(), [](const int64_t &dim) { return dim != 1; });
 }
@@ -47,6 +60,14 @@ size_t DevicesForDimensions(const Dimensions &dims) {
   return std::accumulate(dims.begin(), dims.end(), 1, std::multiplies<size_t>());
 }
 
+bool HasStrategy(std::shared_ptr<OperatorInfo> op) {
+  StrategyPtr s_strategy = op->selected_strategy();
+  if (s_strategy != nullptr && !s_strategy->ToString().empty()) {
+    return true;
+  }
+  return false;
+}
+
 size_t FindIndexOfOperatorIncoming(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
                                    const std::vector<std::vector<std::string>> &input_tensor_names, size_t iter_ops) {
   size_t incoming_op_index = SIZE_MAX;
@@ -57,26 +78,27 @@ size_t FindIndexOfOperatorIncoming(const std::vector<std::shared_ptr<OperatorInf
         break;
       }
     }
-    if (incoming_op_index != SIZE_MAX && !IsStrategyFlat(ops.at(incoming_op_index)->selected_strategy())) {
+    if (incoming_op_index != SIZE_MAX && HasStrategy(ops.at(incoming_op_index)) &&
+        !IsStrategyFlat(ops.at(incoming_op_index)->selected_strategy())) {
       break;
     }
   }
   return incoming_op_index;
 }
 
-size_t FindIndexOfOperatorOutgoing(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
-                                   const std::vector<std::vector<std::string>> &input_tensor_names, size_t iter_ops,
-                                   size_t *iter_op_inputs) {
+std::pair<size_t, size_t> FindIndexOfOperatorOutgoing(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
+                                                      const std::vector<std::vector<std::string>> &input_tensor_names,
+                                                      const size_t iter_ops) {
   bool found = false;
   size_t outgoing_op_index = SIZE_MAX;
-  *iter_op_inputs = SIZE_MAX;
+  size_t iter_op_inputs = SIZE_MAX;
 
   for (size_t i = 0; i < input_tensor_names.size(); i++) {
     for (size_t j = 1; j < input_tensor_names[i].size(); j++) {
       if (input_tensor_names[i][j] == input_tensor_names[iter_ops][0] &&
           ops[i]->selected_strategy()->GetInputNumber() != 0) {
         outgoing_op_index = i;
-        *iter_op_inputs = j - 1;
+        iter_op_inputs = j - 1;
         found = true;
         break;
       }
@@ -86,7 +108,18 @@ size_t FindIndexOfOperatorOutgoing(const std::vector<std::shared_ptr<OperatorInf
     }
   }
 
-  return outgoing_op_index;
+  std::pair<size_t, size_t> res = std::make_pair(outgoing_op_index, iter_op_inputs);
+
+  return res;
+}
+
+int64_t GetGatherAxis(const std::shared_ptr<OperatorInfo> &op) {
+  auto axis_input = GetValue<int64_t>(op->input_value().at(2));
+  if (axis_input < 0) {
+    axis_input += SizeToLong(op->inputs_shape()[0].size());
+  }
+
+  return axis_input;
 }
 
 void ReverseRemainingList(const std::shared_ptr<std::vector<size_t>> &no_stra_op_list) {
@@ -101,7 +134,11 @@ void GenerateStrategy(const std::shared_ptr<Graph> &graph, const std::vector<std
                       const std::vector<std::vector<size_t>> &param_users_ops_index, const FuncGraphPtr &root) {
   RecStrategyPropagator propagator(graph, ops, eli_list, input_tensor_names, index_list, is_training,
                                    param_users_ops_index, root);
-  propagator.GenerateStrategyV3();
+  if (is_training) {
+    propagator.GenerateStrategyV3();
+  } else {
+    propagator.GenerateStrategyV1();
+  }
 }
 
 Dimensions PrepareMatMulStrategy(const std::shared_ptr<Graph> &graph, const size_t iter_graph, bool transpose_a,
@@ -127,8 +164,55 @@ Strategies PrepareMatMul(const std::shared_ptr<Graph> &graph, const std::vector<
   bool transpose_a = attrs[TRANSPOSE_A]->cast<BoolImmPtr>()->value();
   bool transpose_b = attrs[TRANSPOSE_B]->cast<BoolImmPtr>()->value();
 
-  for (size_t iter_op_inputs = 0; iter_op_inputs < ops[iter_ops]->inputs_tensor_info().size(); iter_op_inputs++) {
+  for (size_t iter_op_inputs = 0; iter_op_inputs < ops[iter_ops]->inputs_shape().size(); iter_op_inputs++) {
     Dimensions s = PrepareMatMulStrategy(graph, iter_graph, transpose_a, transpose_b, iter_op_inputs);
+    strategies.push_back(s);
+  }
+  return strategies;
+}
+
+Dimensions PrepareBatchMatMulStrategy(const std::shared_ptr<Graph> &graph, const size_t iter_graph,
+                                      const bool transpose_a, const bool transpose_b, const size_t iter_op_inputs,
+                                      const size_t dim_num) {
+  if (graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_n == 0 ||
+      graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_c == 0 ||
+      graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_h == 0 ||
+      graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_w == 0) {
+    MS_LOG(EXCEPTION) << "The strategy is 0";
+  }
+
+  Dimensions s;
+  if (dim_num >= SIZE_FOUR) {
+    s.push_back(static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_n));
+  }
+  if (dim_num >= SIZE_THREE) {
+    s.push_back(static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_c));
+  }
+  if (transpose_a && (iter_op_inputs == 0)) {
+    s.push_back(static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_w));
+    s.push_back(static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_h));
+  } else if (transpose_b && (iter_op_inputs == 1)) {
+    s.push_back(static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_w));
+    s.push_back(static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_h));
+  } else {
+    s.push_back(static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_h));
+    s.push_back(static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_w));
+  }
+  return s;
+}
+
+Strategies PrepareBatchMatMul(const std::shared_ptr<Graph> &graph,
+                              const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_graph,
+                              const size_t iter_ops) {
+  MS_LOG(INFO) << "PrepareBatchMatMul main operator";
+  Strategies strategies;
+  auto attrs = ops[iter_ops]->attrs();
+  bool transpose_a = attrs[TRANSPOSE_A]->cast<BoolImmPtr>()->value();
+  bool transpose_b = attrs[TRANSPOSE_B]->cast<BoolImmPtr>()->value();
+
+  for (size_t iter_op_inputs = 0; iter_op_inputs < ops[iter_ops]->inputs_shape().size(); iter_op_inputs++) {
+    Dimensions s = PrepareBatchMatMulStrategy(graph, iter_graph, transpose_a, transpose_b, iter_op_inputs,
+                                              ops[iter_ops]->inputs_shape()[iter_op_inputs].size());
     strategies.push_back(s);
   }
   return strategies;
@@ -153,14 +237,14 @@ Strategies PrepareDataParallel(const std::vector<std::shared_ptr<OperatorInfo>> 
     MS_LOG(EXCEPTION) << "The number of devices is 0";
   }
 
-  for (size_t i = 0; i < ops[iter_ops]->outputs_tensor_info().size(); i++) {
+  for (size_t i = 0; i < ops[iter_ops]->outputs_shape().size(); i++) {
     dim.clear();
-    if (LongToSize(ops[iter_ops]->inputs_tensor_info()[i].shape()[0]) % numDev == 0) {
+    if (LongToSize(ops[iter_ops]->inputs_shape()[i][0]) % numDev == 0) {
       dim.push_back(numDev);
     } else {
       dim.push_back(1);
     }
-    for (size_t j = 1; j < ops[iter_ops]->inputs_tensor_info()[i].shape().size(); j++) {
+    for (size_t j = 1; j < ops[iter_ops]->inputs_shape()[i].size(); j++) {
       dim.push_back(1);
     }
     stra.push_back(dim);
@@ -169,83 +253,13 @@ Strategies PrepareDataParallel(const std::vector<std::shared_ptr<OperatorInfo>> 
   return stra;
 }
 
-Strategies PrepareBatchMatMul(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
-                              Dimensions basic_stra) {
-  // This backward propagation does NOT complete strategy on k. Could be done later
-  Strategies stra;
-  auto attrs = ops[iter_ops]->attrs();
-  bool transpose_a = attrs[TRANSPOSE_A]->cast<BoolImmPtr>()->value();
-  bool transpose_b = attrs[TRANSPOSE_B]->cast<BoolImmPtr>()->value();
-
-  size_t first_input_size = ops[iter_ops]->inputs_tensor_info()[0].shape().size();
-  size_t second_input_size = ops[iter_ops]->inputs_tensor_info()[1].shape().size();
-
-  Dimensions first_input_dim(first_input_size);
-  Dimensions second_input_dim(second_input_size);
-
-  // first input
-  if (!transpose_a) {
-    first_input_dim[first_input_size - 1] = 1;                                  // k axis
-    first_input_dim[first_input_size - 2] = basic_stra[basic_stra.size() - 2];  // i axis
-  } else {
-    first_input_dim[first_input_size - 2] = 1;                                  // k axis
-    first_input_dim[first_input_size - 1] = basic_stra[basic_stra.size() - 2];  // i axis
-  }
-
-  for (size_t idx = 3; idx <= first_input_size; idx++) {
-    first_input_dim[first_input_size - idx] = basic_stra[basic_stra.size() - idx];
-  }
-
-  // second input
-  if (!transpose_b) {
-    second_input_dim[second_input_size - 2] = 1;                                  // k axis
-    second_input_dim[second_input_size - 1] = basic_stra[basic_stra.size() - 1];  // j axis
-  } else {
-    second_input_dim[second_input_size - 1] = 1;                                  // k axis
-    second_input_dim[second_input_size - 2] = basic_stra[basic_stra.size() - 1];  // j axis
-  }
-
-  for (size_t idx = 3; idx <= second_input_size; idx++) {
-    second_input_dim[second_input_size - idx] = basic_stra[basic_stra.size() - idx];
-  }
-
-  stra.push_back(first_input_dim);
-  stra.push_back(second_input_dim);
-  return stra;
-}
-
-Dimensions PrepareBatchMatMulOutputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
-                                            const size_t incoming_op_index) {
-  auto strategy = ops[incoming_op_index]->selected_strategy();
-  Dimensions s;
-
-  Strategies stra;
-  auto attrs = ops[incoming_op_index]->attrs();
-  bool transpose_a = attrs[TRANSPOSE_A]->cast<BoolImmPtr>()->value();
-  bool transpose_b = attrs[TRANSPOSE_B]->cast<BoolImmPtr>()->value();
-
-  size_t idx_i = (transpose_a) ? ops[incoming_op_index]->inputs_tensor_info()[0].shape().size() - 1
-                               : ops[incoming_op_index]->inputs_tensor_info()[0].shape().size() - 2;
-  size_t idx_j = (transpose_b) ? ops[incoming_op_index]->inputs_tensor_info()[1].shape().size() - 2
-                               : ops[incoming_op_index]->inputs_tensor_info()[1].shape().size() - 1;
-
-  for (size_t idx = 0; idx < ops[incoming_op_index]->inputs_tensor_info()[0].shape().size() - 2; ++idx) {
-    s.push_back(strategy->GetInputDim()[0][idx]);
-  }
-
-  s.push_back(strategy->GetInputDim()[0][idx_i]);
-  s.push_back(strategy->GetInputDim()[1][idx_j]);
-
-  return s;
-}
-
 Dimensions PrepareOneHotOutputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
                                        const size_t incoming_op_index) {
   auto strategy = ops[incoming_op_index]->selected_strategy();
   Dimensions s;
 
-  for (size_t i = 0; i < (size_t)ops[incoming_op_index]->inputs_tensor_info().size(); i++) {
-    if (ops[incoming_op_index]->inputs_tensor_info()[i].shape().size() == 0) {
+  for (size_t i = 0; i < (size_t)ops[incoming_op_index]->inputs_shape().size(); i++) {
+    if (ops[incoming_op_index]->inputs_shape()[i].size() == 0) {
       continue;
     }
     // copy the full strategy (Assume strategy has the same size as the following operator input shape)
@@ -272,7 +286,7 @@ Strategies PrepareStridedSlice(const std::vector<std::shared_ptr<OperatorInfo>> 
   }
 
   for (size_t i = 0; i < begin.size(); ++i) {
-    bool no_fully_fetch = ((begin[i] != 0) || (end[i] < ops[iter_ops]->inputs_tensor_info()[0].shape()[i]));
+    bool no_fully_fetch = ((begin[i] != 0) || (end[i] < ops[iter_ops]->inputs_shape()[0][i]));
     if (no_fully_fetch && (basic_stra[i] != 1)) {
       basic_stra[i] = 1;
     }
@@ -318,7 +332,7 @@ Strategies PrepareArgWithValue(const std::vector<std::shared_ptr<OperatorInfo>> 
 
   for (auto &axis : axis_list) {
     if (axis < 0) {
-      int64_t input_dim = SizeToLong(ops[iter_ops]->inputs_tensor_info()[0].shape().size());
+      int64_t input_dim = SizeToLong(ops[iter_ops]->inputs_shape()[0].size());
       axis = input_dim + axis;
     }
     if (axis >= SizeToLong(strategies[0].size()) || axis < 0) {
@@ -341,7 +355,7 @@ Strategies PrepareSoftMax(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
 
   for (auto &axis : axis_list) {
     if (axis < 0) {
-      int64_t input_dim = SizeToLong(ops[iter_ops]->inputs_tensor_info()[0].shape().size());
+      int64_t input_dim = SizeToLong(ops[iter_ops]->inputs_shape()[0].size());
       axis = input_dim + axis;
     }
     if (axis >= SizeToLong(strategies[0].size()) || axis < 0) {
@@ -350,6 +364,16 @@ Strategies PrepareSoftMax(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
     if (strategies[0][LongToSize(axis)] != 1) {
       strategies[0][LongToSize(axis)] = 1;
       MS_LOG(INFO) << ops[iter_ops]->name() << ": adjust strategy to 1 on axis " << axis;
+    }
+  }
+
+  // Strategy protection to avoid that partition number is larger than the shape of related dimension.
+  for (size_t i = 0; i < ops[iter_ops]->inputs_shape().size(); i++) {
+    for (size_t j = 0; j < ops[iter_ops]->inputs_shape()[i].size(); j++) {
+      if (strategies[i][j] > ops[iter_ops]->inputs_shape()[i][j] ||
+          ops[iter_ops]->inputs_shape()[i][j] % strategies[i][j] != 0) {
+        strategies[i][j] = 1;
+      }
     }
   }
 
@@ -386,7 +410,7 @@ Strategies PrepareLayerNorm(const std::vector<std::shared_ptr<OperatorInfo>> &op
 
   for (auto &axis : axis_list) {
     if (axis < 0) {
-      int64_t input_dim = SizeToLong(ops[iter_ops]->inputs_tensor_info()[0].shape().size());
+      int64_t input_dim = SizeToLong(ops[iter_ops]->inputs_shape()[0].size());
       axis = input_dim + axis;
     }
     if (axis >= SizeToLong(strategies[0].size()) || axis < 0) {
@@ -410,13 +434,23 @@ Strategies PrepareOneHot(const std::vector<std::shared_ptr<OperatorInfo>> &ops, 
   // the number of devices and the partition parts of the first dimension.
 
   if (s.size() == 1) {
-    // s.push_back(s_second);
     s.push_back(1);
   }
 
+  // When input dimension is > 1, axis must be -1, and strategy must be data parallel.
+  if (ops[iter_ops]->outputs_shape()[0].size() > 1) {
+    size_t i;
+    for (i = 1; i < s.size(); i++) {
+      s[i] = 1;
+    }
+    for (size_t j = i; j < ops[iter_ops]->outputs_shape()[0].size(); j++) {
+      s.push_back(1);
+    }
+  }
+
   // Partition number should not exceed the number of devices
-  for (size_t i = 0; i < ops[iter_ops]->outputs_tensor_info()[0].shape().size(); i++) {
-    if (s[i] > ops[iter_ops]->outputs_tensor_info()[0].shape()[i]) {
+  for (size_t i = 0; i < ops[iter_ops]->outputs_shape()[0].size(); i++) {
+    if (s[i] > ops[iter_ops]->outputs_shape()[0][i]) {
       s[i] = 1;
     }
   }
@@ -431,63 +465,66 @@ Strategies PrepareOneHot(const std::vector<std::shared_ptr<OperatorInfo>> &ops, 
   return strategies;
 }
 
-Strategies PrepareGatherV2(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops, Dimensions s) {
-  Strategies strategies;
-
-  auto output_shape = ops[iter_ops]->outputs_tensor_info()[0].shape();
-  Dimensions index(output_shape.size() - 1, 0);
+Dimensions GenGatherStra(Shape targeted_shape) {
+  Dimensions index(targeted_shape.size() - 1, 0);
   for (size_t i = 0; i < index.size(); i++) {
     index[i] = SizeToLong(i);
   }
-  std::sort(index.begin(), index.end(), [&output_shape](const int64_t &a, const int64_t &b) {
-    return (output_shape[LongToSize(a + 1)] > output_shape[LongToSize(b + 1)]);
+
+  std::sort(index.begin(), index.end(), [&targeted_shape](const size_t &a, const size_t &b) {
+    return (targeted_shape[a + 1] > targeted_shape[b + 1]);
   });
   (void)std::transform(std::begin(index), std::end(index), std::begin(index), [](int64_t x) { return x + 1; });
   (void)index.insert(index.cbegin(), 0);
 
-  Dimensions strategie(output_shape.size(), 1);
+  Dimensions strategie(targeted_shape.size(), 1);
+
   size_t num_device = LongToSize(g_device_manager->stage_device_num());
   size_t cut = 1;
   for (size_t i = 0; i < index.size(); i++) {
     size_t index_i = LongToSize(index[i]);
-    while (output_shape[index_i] % 2 == 0 && output_shape[index_i] > 0 && cut < num_device) {
-      output_shape[index_i] /= 2;
-      cut *= 2;
-      strategie[index_i] *= 2;  // We apply 2-parts partitioning for Gather.
+    while (targeted_shape[index_i] % SIZE_TWO == 0 && targeted_shape[index_i] > 0 && cut < num_device) {
+      targeted_shape[index_i] /= SIZE_TWO;
+      cut *= SIZE_TWO;
+      strategie[index_i] *= SIZE_TWO;  // We apply 2-parts partitioning for Gather.
     }
     if (cut == num_device) {
       break;
     }
   }
 
-  auto axis_input = GetValue<int64_t>(ops[iter_ops]->input_value().at(2));
-  if (axis_input < 0) {
-    axis_input += SizeToLong(ops[iter_ops]->inputs_tensor_info()[0].shape().size());
-  }
-  int64_t axis = axis_input;
+  return strategie;
+}
+
+Strategies PrepareGatherV2(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops, Dimensions s) {
+  Strategies strategies;
+  Shape targeted_shape = ops[iter_ops]->outputs_shape()[0];
+  Dimensions strategie = GenGatherStra(targeted_shape);
+
+  int64_t axis = GetGatherAxis(ops[iter_ops]);
   if (axis >= SizeToLong(s.size())) {
     MS_LOG(EXCEPTION) << "Failure: GatherV2' axis out of range.";
   }
+  s.clear();
+
   if (axis == 0) {
-    s.clear();
     s.push_back(1);
-    for (size_t i = 1; i < ops[iter_ops]->inputs_tensor_info()[0].shape().size(); i++) {
-      s.push_back(strategie[ops[iter_ops]->inputs_tensor_info()[1].shape().size() - 1 + i]);
+    for (size_t i = 1; i < ops[iter_ops]->inputs_shape()[0].size(); i++) {
+      s.push_back(strategie[ops[iter_ops]->inputs_shape()[1].size() - 1 + i]);
     }
     strategies.push_back(s);
     s.clear();
-    for (size_t i = 0; i < ops[iter_ops]->inputs_tensor_info()[1].shape().size(); i++) {
+    for (size_t i = 0; i < ops[iter_ops]->inputs_shape()[1].size(); i++) {
       s.push_back(strategie[i]);
     }
     strategies.push_back(s);
   } else if (axis == 1) {
-    s.clear();
     s.push_back(strategie[0]);
     s.push_back(1);
     strategies.push_back(s);
     s.clear();
-    for (size_t i = 0; i < ops[iter_ops]->inputs_tensor_info()[1].shape().size(); i++) {
-      s.push_back(strategie[ops[iter_ops]->inputs_tensor_info()[0].shape().size() - 1 + i]);
+    for (size_t i = 0; i < ops[iter_ops]->inputs_shape()[1].size(); i++) {
+      s.push_back(strategie[ops[iter_ops]->inputs_shape()[0].size() - 1 + i]);
     }
     strategies.push_back(s);
   } else {
@@ -499,31 +536,8 @@ Strategies PrepareGatherV2(const std::vector<std::shared_ptr<OperatorInfo>> &ops
 
 Dimensions PrepareGatherV2OutputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
                                          const size_t incoming_op_index) {
-  auto output_shape = ops[incoming_op_index]->outputs_tensor_info()[0].shape();
-  Dimensions index(output_shape.size() - 1, 0);
-  for (size_t i = 0; i < index.size(); i++) {
-    index[i] = SizeToLong(i);
-  }
-  std::sort(index.begin(), index.end(),
-            [&output_shape](const size_t &a, const size_t &b) { return (output_shape[a + 1] > output_shape[b + 1]); });
-  (void)std::transform(std::begin(index), std::end(index), std::begin(index), [](int64_t x) { return x + 1; });
-  (void)index.insert(index.cbegin(), 0);
-
-  Dimensions strategie(output_shape.size(), 1);
-  size_t num_device = LongToSize(g_device_manager->stage_device_num());
-  size_t cut = 1;
-  for (size_t i = 0; i < index.size(); i++) {
-    size_t index_i = LongToSize(index[i]);
-    while (output_shape[index_i] % 2 == 0 && output_shape[index_i] > 0 && cut < num_device) {
-      output_shape[index_i] /= 2;
-      cut *= 2;
-      strategie[index_i] *= 2;  // We apply 2-parts partitioning for Gather.
-    }
-    if (cut == num_device) {
-      break;
-    }
-  }
-
+  auto targeted_shape = ops[incoming_op_index]->outputs_shape()[0];
+  Dimensions strategie = GenGatherStra(targeted_shape);
   return strategie;
 }
 
@@ -542,7 +556,7 @@ Strategies PrepareL2Normalize(const std::vector<std::shared_ptr<OperatorInfo>> &
 
   int64_t axis_index = axis;
   if (axis < 0) {
-    size_t input_dim = ops[iter_ops]->inputs_tensor_info()[0].shape().size();
+    size_t input_dim = ops[iter_ops]->inputs_shape()[0].size();
     axis_index = static_cast<int64_t>(input_dim) + axis;
   }
 
@@ -591,7 +605,7 @@ Strategies PrepareAxisRelatedStrategy(const std::shared_ptr<Graph> &graph,
 
   for (auto &axis : axis_list) {
     if (axis < 0) {
-      int64_t input_dim = SizeToLong(ops[iter_ops]->inputs_tensor_info()[0].shape().size());
+      int64_t input_dim = SizeToLong(ops[iter_ops]->inputs_shape()[0].size());
       axis = input_dim + axis;
     }
     if (axis >= SizeToLong(strategies[0].size()) || axis < 0) {
@@ -618,16 +632,15 @@ Strategies MakeRecSearchStrategy(const std::shared_ptr<Graph> &graph,
     return MakeDataParallelStrategy(graph, ops, iter_graph, iter_ops);
   }
 
-  StrategyPtr origin_strategy = ops[iter_ops]->strategy();
   Strategies strategies;
-  for (size_t iter_op_inputs = 0; iter_op_inputs < ops[iter_ops]->inputs_tensor_info().size(); iter_op_inputs++) {
-    if (iter_op_inputs >= origin_strategy->GetInputDim().size()) {
+  for (size_t iter_op_inputs = 0; iter_op_inputs < ops[iter_ops]->inputs_shape().size(); iter_op_inputs++) {
+    if (iter_op_inputs >= ops[iter_ops]->inputs_shape().size()) {
       MS_LOG(EXCEPTION) << "Failure: Strategy's InputDim out of range.";
     }
 
-    size_t output_size = origin_strategy->GetInputDim()[iter_op_inputs].size();
+    size_t output_size = ops[iter_ops]->inputs_shape()[iter_op_inputs].size();
     Dimensions s;
-    if (output_size == 4) {
+    if (output_size == SIZE_FOUR) {
       s.push_back(
         static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_n));
       s.push_back(
@@ -636,7 +649,7 @@ Strategies MakeRecSearchStrategy(const std::shared_ptr<Graph> &graph,
         static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_h));
       s.push_back(
         static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_w));
-    } else if (output_size == 3) {
+    } else if (output_size == SIZE_THREE) {
       // Experimental support for 3D data.
       s.push_back(
         static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_c));
@@ -644,15 +657,15 @@ Strategies MakeRecSearchStrategy(const std::shared_ptr<Graph> &graph,
         static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_h));
       s.push_back(
         static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_w));
-    } else if (output_size == 2) {
+    } else if (output_size == SIZE_TWO) {
       s.push_back(
         static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_h));
       s.push_back(
         static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_w));
-    } else if (output_size == 1) {
+    } else if (output_size == SIZE_ONE) {
       s.push_back(
         static_cast<int64_t>(1.0 / graph->nodes[iter_graph].apply.arguments[iter_op_inputs].tensor_str.str_w));
-    } else if (output_size == 0) {
+    } else if (output_size == SIZE_ZERO) {
       s = {};
     } else {
       MS_LOG(EXCEPTION) << ops[iter_ops]->name() << ": Tensor's output size is unexcepted.";
@@ -672,20 +685,19 @@ Strategies MakeDataParallelStrategy(const std::shared_ptr<Graph> &graph,
     MS_LOG(EXCEPTION) << "Failure: Operators' elements out of range.";
   }
 
-  StrategyPtr origin_strategy = ops[iter_ops]->strategy();
   Strategies strategies;
   size_t max_device_num = LongToSize(g_device_manager->stage_device_num());
-  size_t target_tensor_batch = LongToUlong(ops[iter_ops]->inputs_tensor_info()[0].shape()[0]);
-  for (size_t iter_op_inputs = 0; iter_op_inputs < ops[iter_ops]->inputs_tensor_info().size(); iter_op_inputs++) {
-    if (iter_op_inputs >= origin_strategy->GetInputDim().size()) {
+  size_t target_tensor_batch = LongToUlong(ops[iter_ops]->inputs_shape()[0][0]);
+  for (size_t iter_op_inputs = 0; iter_op_inputs < ops[iter_ops]->inputs_shape().size(); iter_op_inputs++) {
+    if (iter_op_inputs >= ops[iter_ops]->inputs_shape().size()) {
       MS_LOG(EXCEPTION) << "Failure: Strategy's InputDim out of range.";
     }
 
     Dimensions s;
-    size_t input_size = origin_strategy->GetInputDim()[iter_op_inputs].size();
+    size_t input_size = ops[iter_ops]->inputs_shape()[iter_op_inputs].size();
     for (size_t dim = 0; dim < input_size; dim++) {
       // Experimental support for 3D data (input_size == 3).
-      if (input_size >= 1 && input_size <= STR_DIM_NUM) {
+      if (input_size >= SIZE_ONE && input_size <= STR_DIM_NUM) {
         if (dim == 0) {
           s.push_back(std::min(max_device_num, target_tensor_batch));
         } else {
@@ -706,17 +718,17 @@ Strategies MakeDataParallelStrategy(const std::shared_ptr<Graph> &graph,
   graph->nodes[iter_graph].tensor_parm.tensor_str.str_w = 1.0;
 
   // Update data parallel strategy.
-  if (ops[iter_ops]->outputs_tensor_info().size() == 0) {
+  if (ops[iter_ops]->outputs_shape().size() == SIZE_ZERO) {
     MS_LOG(EXCEPTION) << ops[iter_ops]->name() << " output tensor info is empty.";
   }
-  if (ops[iter_ops]->outputs_tensor_info()[0].shape().size() == 1) {
+  if (ops[iter_ops]->outputs_shape()[0].size() == SIZE_ONE) {
     graph->nodes[iter_graph].tensor_parm.tensor_str.str_w = 1.0 / std::min(max_device_num, target_tensor_batch);
-  } else if (ops[iter_ops]->outputs_tensor_info()[0].shape().size() == 2) {
+  } else if (ops[iter_ops]->outputs_shape()[0].size() == SIZE_TWO) {
     graph->nodes[iter_graph].tensor_parm.tensor_str.str_h = 1.0 / std::min(max_device_num, target_tensor_batch);
-  } else if (ops[iter_ops]->outputs_tensor_info()[0].shape().size() == 3) {
+  } else if (ops[iter_ops]->outputs_shape()[0].size() == SIZE_THREE) {
     // Experimental support for 3D data.
     graph->nodes[iter_graph].tensor_parm.tensor_str.str_c = 1.0 / std::min(max_device_num, target_tensor_batch);
-  } else if (ops[iter_ops]->outputs_tensor_info()[0].shape().size() == 4) {  // Experimental support for 4D data.
+  } else if (ops[iter_ops]->outputs_shape()[0].size() == SIZE_FOUR) {  // Experimental support for 4D data.
     graph->nodes[iter_graph].tensor_parm.tensor_str.str_n = 1.0 / std::min(max_device_num, target_tensor_batch);
   } else {
     MS_LOG(INFO) << ops[iter_ops]->name() << " output tensor shape is unexpected, using default value instead.";
@@ -735,16 +747,15 @@ Strategies MakeFullBatchStrategy(const std::shared_ptr<Graph> &graph,
     MS_LOG(EXCEPTION) << "Failure: Operators' elements out of range.";
   }
 
-  StrategyPtr origin_strategy = ops[iter_ops]->strategy();
   Strategies strategies;
-  for (size_t iter_op_inputs = 0; iter_op_inputs < ops[iter_ops]->inputs_tensor_info().size(); iter_op_inputs++) {
-    if (iter_op_inputs >= origin_strategy->GetInputDim().size()) {
+  for (size_t iter_op_inputs = 0; iter_op_inputs < ops[iter_ops]->inputs_shape().size(); iter_op_inputs++) {
+    if (iter_op_inputs >= ops[iter_ops]->inputs_shape().size()) {
       MS_LOG(EXCEPTION) << "Failure: Strategy's InputDim out of range.";
     }
     Dimensions s;
-    size_t input_size = origin_strategy->GetInputDim()[iter_op_inputs].size();
+    size_t input_size = ops[iter_ops]->inputs_shape()[iter_op_inputs].size();
     for (size_t dim = 0; dim < input_size; dim++) {
-      if (input_size >= 1 && input_size <= 4) {
+      if (input_size >= SIZE_ONE && input_size <= SIZE_FOUR) {
         s.push_back(1);
       } else if (input_size == 0) {
         s = {};
@@ -764,14 +775,13 @@ Strategies MakeFullBatchStrategy(const std::shared_ptr<Graph> &graph,
 }
 
 void SetBackToRawStrategy(const std::shared_ptr<OperatorInfo> &op) {
-  StrategyPtr origin_strategy = op->strategy();
   Strategies strategies;
 
-  for (size_t iter_strategy = 0; iter_strategy < origin_strategy->GetInputDim().size(); iter_strategy++) {
+  for (size_t iter_strategy = 0; iter_strategy < op->inputs_shape().size(); iter_strategy++) {
     Dimensions s;
-    size_t strategy_size = origin_strategy->GetInputDim()[iter_strategy].size();
+    size_t strategy_size = op->inputs_shape()[iter_strategy].size();
     for (size_t dim = 0; dim < strategy_size; dim++) {
-      if (strategy_size >= 1 && strategy_size <= 4) {
+      if (strategy_size >= SIZE_ONE && strategy_size <= SIZE_FOUR) {
         s.push_back(1);
       } else if (strategy_size == 0) {
         s = {};
@@ -802,6 +812,8 @@ Strategies PrepareStrategy(const std::shared_ptr<Graph> &graph, const std::vecto
     return PrepareMatMul(graph, ops, iter_graph, iter_ops);
   } else if (type == LAYER_NORM) {
     return PrepareAxisRelatedStrategy(graph, ops, iter_graph, iter_ops);
+  } else if (type == BATCH_MATMUL) {
+    return PrepareBatchMatMul(graph, ops, iter_graph, iter_ops);
   } else if (type == SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS) {
     return MakeDataParallelStrategy(graph, ops, iter_graph, iter_ops);
   } else if (type == VIRTUAL_DATA_SET) {
@@ -837,7 +849,7 @@ Dimensions CopyVirtualDataset(const std::shared_ptr<Graph> &graph,
                               const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
                               const size_t iter_graph, float epsilon = 0.00005f) {
   Dimensions s;
-  auto input_stra_dim = ops[iter_ops]->inputs_tensor_info()[0].shape().size();
+  auto input_stra_dim = ops[iter_ops]->inputs_shape()[0].size();
   auto virtual_dataset_str = CheckVirtualDatasetStrategy(graph, iter_graph);
   if (input_stra_dim == 0) {
     return s;
@@ -865,22 +877,22 @@ Dimensions CopyIncomingOperatorOutputStrategy(const std::shared_ptr<Graph> &grap
     return s;
   }
 
-  for (auto input : ops[iter_ops]->inputs_tensor_info()) {
-    auto input_stra_dim = input.shape().size();
-    if (input_stra_dim == 0) {
+  for (auto inputs_shape : ops[iter_ops]->inputs_shape()) {
+    auto input_stra_dim = inputs_shape.size();
+    if (input_stra_dim == SIZE_ZERO) {
       continue;
     }
-    if (input_stra_dim == 1) {
+    if (input_stra_dim == SIZE_ONE) {
       s.push_back(FloatToLong(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_w));
-    } else if (input_stra_dim == 2) {
+    } else if (input_stra_dim == SIZE_TWO) {
       s.push_back(FloatToLong(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_h));
       s.push_back(FloatToLong(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_w));
-    } else if (input_stra_dim == 3) {
+    } else if (input_stra_dim == SIZE_THREE) {
       // Experimental support for 3D data.
       s.push_back(FloatToLong(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_c));
       s.push_back(FloatToLong(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_h));
       s.push_back(FloatToLong(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_w));
-    } else if (input_stra_dim == 4) {
+    } else if (input_stra_dim == SIZE_FOUR) {
       s.push_back(FloatToLong(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_n));
       s.push_back(FloatToLong(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_c));
       s.push_back(FloatToLong(1 / graph->nodes[iter_graph].tensor_parm.tensor_str.str_h));
@@ -920,8 +932,8 @@ Dimensions PrepareReshape(std::vector<int64_t> from_shape, std::vector<int64_t> 
 }
 Dimensions PrepareReshapeOutputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
                                         const size_t incoming_op_index) {
-  auto output_shape = ops[incoming_op_index]->outputs_tensor_info()[0].shape();
-  auto input_shape = ops[incoming_op_index]->inputs_tensor_info()[0].shape();
+  auto output_shape = ops[incoming_op_index]->outputs_shape()[0];
+  auto input_shape = ops[incoming_op_index]->inputs_shape()[0];
   auto strategy = ops[incoming_op_index]->selected_strategy();
 
   return PrepareReshape(input_shape, output_shape, strategy->GetInputDim()[0]);
@@ -949,12 +961,12 @@ Dimensions PrepareExpandDimsOutputStrategy(const std::vector<std::shared_ptr<Ope
 
   // axis_input can be negative, in which case the index is computed backward from the shape size.
   if (axis_input < 0) {
-    axis_input = ops[incoming_op_index]->inputs_tensor_info()[0].shape().size() + axis_input + 1;
+    axis_input = SizeToLong(ops[incoming_op_index]->inputs_shape()[0].size()) + axis_input + 1;
   }
 
   // The strategy of the expanded dimension will be assigned 1, the others take the strategies of corresponding
   // dimensions.
-  for (size_t i = 0; i < ops[incoming_op_index]->inputs_tensor_info()[0].shape().size() + 1; i++) {
+  for (size_t i = 0; i < ops[incoming_op_index]->inputs_shape()[0].size() + 1; i++) {
     if (UlongToLong(i) == axis_input) {
       s.push_back(1);
       already_expand = true;
@@ -971,18 +983,106 @@ Dimensions PrepareExpandDimsOutputStrategy(const std::vector<std::shared_ptr<Ope
   return s;
 }
 
-Dimensions PrepareIncompingArithmeticOpeartorInputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
-                                                           const size_t incoming_op_index) {
+Dimensions PrepareCumOutputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
+                                    const size_t incoming_op_index) {
+  Dimensions s;
+
+  int64_t axis_input = 1;  // arbitrary default value (suits pangu alpha)
+
+  if (ops[incoming_op_index]->input_value().at(1)->isa<Int64Imm>()) {
+    axis_input = GetValue<int64_t>(ops[incoming_op_index]->input_value().at(1));
+    MS_LOG(INFO) << ops[incoming_op_index]->name() << "is a prefix sum on axis " << axis_input;
+  } else {
+    MS_LOG(INFO) << ops[incoming_op_index]->name() << "that is supposedly a cum op, has an axis that is NOT an int64";
+  }
+
+  auto strategy = ops[incoming_op_index]->selected_strategy();
+
+  // axis_input can be negative, in which case the index is computed backward from the shape size.
+  if (axis_input < 0) {
+    axis_input = ops[incoming_op_index]->inputs_shape()[0].size() + axis_input + 1;
+  }
+
+  // The strategy of the cumulated axis will be assigned 1, the others take the strategies of corresponding dimensions.
+  for (size_t i = 0; i < ops[incoming_op_index]->inputs_shape()[0].size(); i++) {
+    if ((int64_t)i == axis_input) {
+      s.push_back(1);
+    } else {
+      s.push_back(strategy->GetInputDim()[0][i]);
+    }
+  }
+
+  return s;
+}
+
+ShapeVector GetReduceAxisList(const std::shared_ptr<OperatorInfo> &op) {
+  ShapeVector axis_list;
+  auto input_value = op->input_value();
+  auto input_dim = op->inputs_shape()[0].size();
+
+  if (input_value.back()->isa<ValueTuple>()) {
+    auto attr_axis = GetValue<std::vector<int64_t>>(input_value.back());
+    if (attr_axis.empty()) {
+      for (size_t i = 0; i < input_dim; i++) {
+        axis_list.push_back(i);
+      }
+    } else {
+      axis_list = attr_axis;
+    }
+  } else if (input_value.back()->isa<Int64Imm>()) {
+    int64_t axis = GetValue<int64_t>(input_value.back());
+    axis_list.push_back(axis < 0 ? axis + SizeToLong(input_dim) : axis);
+  } else {
+    MS_LOG(EXCEPTION) << "Failure: Axis type is invalid." << std::endl;
+  }
+
+  return axis_list;
+}
+
+Dimensions PrepareCumInputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, size_t i_ops,
+                                   size_t outgoing_op_index, size_t i_input) {
+  Dimensions s;
+  int64_t axis_input = 1;  // arbitrary default value (suits pangu alpha)
+
+  if (ops[i_ops]->input_value().at(1)->isa<Int64Imm>()) {
+    axis_input = GetValue<int64_t>(ops[i_ops]->input_value().at(1));
+    MS_LOG(INFO) << ops[i_ops]->name() << "is a prefix sum on axis " << axis_input;
+  } else {
+    MS_LOG(INFO) << ops[i_ops]->name() << "that is supposedly a cumulative op has an axis that is NOT an int64";
+  }
+
+  auto strategy = ops[outgoing_op_index]->selected_strategy();
+
+  size_t n_dim = strategy->GetInputDim()[i_input].size();
+
+  if (axis_input < 0) {
+    axis_input = n_dim + LongToSize(axis_input);
+  }
+
+  MS_EXCEPTION_IF_CHECK_FAIL(axis_input >= 0, "Input axis is lower than 0");
+
+  for (size_t i_dim = 0; i_dim < n_dim; ++i_dim) {
+    if (i_dim == size_t(axis_input)) {
+      s.push_back(1);
+    } else {
+      s.push_back(strategy->GetInputDim()[i_input][i_dim]);
+    }
+  }
+
+  return s;
+}
+
+Dimensions PrepareIncomingArithmeticOpeartorInputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
+                                                          const size_t incoming_op_index) {
   Dimensions s;
   size_t max = 0;
-  for (size_t i = 1; i < ops[incoming_op_index]->inputs_tensor_info().size(); i++) {
-    if (ops[incoming_op_index]->inputs_tensor_info()[i].shape().size() >
-        ops[incoming_op_index]->inputs_tensor_info()[max].shape().size()) {
+  for (size_t i = 1; i < ops[incoming_op_index]->inputs_shape().size(); i++) {
+    if (ops[incoming_op_index]->inputs_shape()[i].size() > ops[incoming_op_index]->inputs_shape()[max].size()) {
       max = i;
     }
   }
 
-  for (size_t j = 0; j < ops[incoming_op_index]->inputs_tensor_info()[max].shape().size(); j++) {
+  for (size_t j = 0; j < ops[incoming_op_index]->inputs_shape()[max].size(); j++) {
     s.push_back(ops[incoming_op_index]->selected_strategy()->GetInputDim()[max][j]);
   }
 
@@ -1005,6 +1105,11 @@ Dimensions PrepareIncomingOperatorInputStrategy(const std::vector<std::shared_pt
       MS_LOG(EXCEPTION) << "Failure: Unknown type of GatherV2.";
     }
   }
+
+  if (!HasStrategy(ops[incoming_op_index])) {
+    return s;
+  }
+
   auto strategy = ops[incoming_op_index]->selected_strategy();
   if (strategy->GetInputNumber() == 0) {
     return s;
@@ -1012,7 +1117,7 @@ Dimensions PrepareIncomingOperatorInputStrategy(const std::vector<std::shared_pt
 
   if (ops[incoming_op_index]->type() == MUL || ops[incoming_op_index]->type() == SUB ||
       ops[incoming_op_index]->type() == ADD || ops[incoming_op_index]->type() == BIAS_ADD) {
-    s = PrepareIncompingArithmeticOpeartorInputStrategy(ops, incoming_op_index);
+    s = PrepareIncomingArithmeticOpeartorInputStrategy(ops, incoming_op_index);
     return s;
   }
 
@@ -1022,17 +1127,17 @@ Dimensions PrepareIncomingOperatorInputStrategy(const std::vector<std::shared_pt
     return PrepareTransposeOutputStrategy(ops, incoming_op_index);
   } else if (ops[incoming_op_index]->type() == EXPAND_DIMS) {
     return PrepareExpandDimsOutputStrategy(ops, incoming_op_index);
+  } else if (ops[incoming_op_index]->type() == CUM_SUM || ops[incoming_op_index]->type() == CUM_PROD) {
+    return PrepareCumOutputStrategy(ops, incoming_op_index);
   } else if (ops[incoming_op_index]->type() == ONEHOT) {
     return PrepareOneHotOutputStrategy(ops, incoming_op_index);
-  } else if (ops[incoming_op_index]->type() == BATCH_MATMUL) {
-    return PrepareBatchMatMulOutputStrategy(ops, incoming_op_index);
   }
 
-  for (size_t i = 0; i < ops[incoming_op_index]->inputs_tensor_info().size(); i++) {
-    if (ops[incoming_op_index]->inputs_tensor_info()[i].shape().size() == 0) {
+  for (size_t i = 0; i < (size_t)ops[incoming_op_index]->inputs_shape().size(); i++) {
+    if (ops[incoming_op_index]->inputs_shape()[i].size() == 0) {
       continue;
     }
-    for (size_t j = 0; j < ops[incoming_op_index]->inputs_tensor_info()[i].shape().size(); ++j) {
+    for (size_t j = 0; j < ops[incoming_op_index]->inputs_shape()[i].size(); ++j) {
       s.push_back(strategy->GetInputDim()[i][j]);
     }
     break;
@@ -1076,7 +1181,7 @@ Dimensions ModifyStrategyIfSqueezeIncoming(const std::vector<std::shared_ptr<Ope
     if (it == stra_dim_list.end()) {
       MS_LOG(EXCEPTION) << "Failure: Can not find dimension indexes in Axis.";
     }
-    if (ops[incoming_op_index]->inputs_tensor_info()[0].shape()[LongToSize(axis)] != 1) {
+    if (ops[incoming_op_index]->inputs_shape()[0][LongToSize(axis)] != 1) {
       MS_LOG(EXCEPTION) << "Failure: Removed dimension's shape is not 1.";
     }
     (void)stra_dim_list.erase(it);
@@ -1109,7 +1214,7 @@ Dimensions GetDimList(const std::vector<std::shared_ptr<OperatorInfo>> &ops, con
     return dim_list;
   }
   auto input_value = ops[iter_ops]->input_value();
-  auto input_dim = ops[iter_ops]->inputs_tensor_info()[0].shape().size();
+  auto input_dim = ops[iter_ops]->inputs_shape()[0].size();
   if (input_value.back()->isa<ValueTuple>()) {
     auto attr_axis = GetValue<std::vector<int64_t>>(input_value.back());
     if (attr_axis.empty()) {
@@ -1159,7 +1264,7 @@ Dimensions GetDimListFromAttrs(const std::vector<std::shared_ptr<OperatorInfo>> 
   if (iter == ops[iter_ops]->attrs().end()) {
     MS_LOG(EXCEPTION) << ops[iter_ops]->name() << ": Don't have attr axis.";
   }
-  auto input_dim = ops[iter_ops]->inputs_tensor_info()[0].shape().size();
+  auto input_dim = ops[iter_ops]->inputs_shape()[0].size();
   MS_EXCEPTION_IF_NULL(iter->second);
   if (iter->second->isa<ValueTuple>()) {
     auto attr_axis = GetValue<std::vector<int64_t>>(iter->second);
@@ -1236,16 +1341,15 @@ Dimensions CopyIncomingOperatorInputStrategy(const std::vector<std::shared_ptr<O
 
 Strategies GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
                                           Dimensions basic_stra) {
-  Strategies stra;
   MS_EXCEPTION_IF_NULL(ops[iter_ops]);
 
   if (iter_ops >= ops.size()) {
     MS_LOG(EXCEPTION) << "Failure: Operators' elements out of range.";
   }
 
+  Strategies stra;
   if (basic_stra.size() == 0) {
-    for (size_t iter_op_inputs = 0; iter_op_inputs < (size_t)ops[iter_ops]->inputs_tensor_info().size();
-         iter_op_inputs++) {
+    for (size_t iter_op_inputs = 0; iter_op_inputs < (size_t)ops[iter_ops]->inputs_shape().size(); iter_op_inputs++) {
       stra.push_back(basic_stra);
     }
     return stra;
@@ -1275,20 +1379,25 @@ Strategies GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<Oper
   if (type == L2_NORMALIZE) {
     return PrepareL2Normalize(ops, iter_ops, basic_stra);
   }
-  if (type == ADD || type == SUB || type == MUL || type == DIV) {
+  std::set<std::string> broadcast_ops = {ADD, SUB, MUL, DIV};
+  auto has_target = std::find(broadcast_ops.begin(), broadcast_ops.end(), type);
+  if (has_target != broadcast_ops.end()) {
     return CheckBroadcast(ops, iter_ops, basic_stra);
   }
   if (type == SOFTMAX || type == LOG_SOFTMAX) {
     return PrepareSoftMax(ops, iter_ops, basic_stra);
   }
-  if (ops[iter_ops]->type() == FLATTEN) {
+  if (type == FLATTEN) {
     return PrepareDataParallel(ops, iter_ops);
   }
-  if (ops[iter_ops]->type() == LAYER_NORM) {
+  if (type == LAYER_NORM) {
     return PrepareLayerNorm(ops, iter_ops, basic_stra);
   }
-  if (type == BATCH_MATMUL) {
-    return PrepareBatchMatMul(ops, iter_ops, basic_stra);
+  // Dropout's strategy shape must be 1.
+  if (type == DROPOUT_DO_MASK) {
+    stra.clear();
+    stra.push_back(basic_stra);
+    return stra;
   }
 
   return CheckDivisible(ops, iter_ops, basic_stra);
@@ -1299,29 +1408,27 @@ Strategies CheckBroadcast(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
                           const Dimensions &s) {
   Strategies stra;
 
-  size_t first_tensor_dim = ops[iter_ops]->inputs_tensor_info()[0].shape().size();
-  size_t second_tensor_dim = ops[iter_ops]->inputs_tensor_info()[1].shape().size();
+  size_t first_tensor_dim = ops[iter_ops]->inputs_shape()[0].size();
+  size_t second_tensor_dim = ops[iter_ops]->inputs_shape()[1].size();
   size_t s_dim = s.size();
   // Do Broadcasting in the second tensor.
   if (second_tensor_dim < first_tensor_dim) {
-    bool broadcast_first_tensor = false;
-    // Push back the first tensor's strategy.
     if (s_dim == first_tensor_dim) {
+      bool broadcast_first_tensor = false;
       stra.push_back(s);
+      stra.push_back(ApplyBroadcast(ops, iter_ops, s, first_tensor_dim, second_tensor_dim, broadcast_first_tensor));
     } else {
       Dimensions broadcast_revise_s(first_tensor_dim, 1);
       stra.push_back(broadcast_revise_s);
+      stra.push_back(s);
     }
-    // Push back the second tensor's strategy after applying broadcast.
-    stra.push_back(ApplyBroadcast(ops, iter_ops, s, first_tensor_dim, second_tensor_dim, broadcast_first_tensor));
   } else if (second_tensor_dim > first_tensor_dim) {  // Do Broadcasting in the first tensor.
-    bool broadcast_first_tensor = true;
-    // Push back the first tensor's strategy after applying broadcast.
-    stra.push_back(ApplyBroadcast(ops, iter_ops, s, first_tensor_dim, second_tensor_dim, broadcast_first_tensor));
-    // Push back the second tensor's strategy.
     if (s_dim == second_tensor_dim) {
+      bool broadcast_first_tensor = true;
+      stra.push_back(ApplyBroadcast(ops, iter_ops, s, first_tensor_dim, second_tensor_dim, broadcast_first_tensor));
       stra.push_back(s);
     } else {
+      stra.push_back(s);
       Dimensions broadcast_revise_s(second_tensor_dim, 1);
       stra.push_back(broadcast_revise_s);
     }
@@ -1329,10 +1436,9 @@ Strategies CheckBroadcast(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
     stra = CheckDivisible(ops, iter_ops, s);
   }
   // Strategy protection to avoid that partition number is larger than the shape of related dimension.
-  for (size_t i = 0; i < ops[iter_ops]->inputs_tensor_info().size(); i++) {
-    for (size_t j = 0; j < ops[iter_ops]->inputs_tensor_info()[i].shape().size(); j++) {
-      if (stra[i][j] > ops[iter_ops]->inputs_tensor_info()[i].shape()[j] ||
-          ops[iter_ops]->inputs_tensor_info()[i].shape()[j] % stra[i][j] != 0) {
+  for (size_t i = 0; i < ops[iter_ops]->inputs_shape().size(); i++) {
+    for (size_t j = 0; j < ops[iter_ops]->inputs_shape()[i].size(); j++) {
+      if (stra[i][j] > ops[iter_ops]->inputs_shape()[i][j] || ops[iter_ops]->inputs_shape()[i][j] % stra[i][j] != 0) {
         stra[i][j] = 1;
       }
     }
@@ -1341,18 +1447,24 @@ Strategies CheckBroadcast(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
   return stra;
 }
 
-Dimensions ApplyBroadcast(const std::vector<std::shared_ptr<OperatorInfo>> &, const size_t iter_ops, Dimensions s,
+Dimensions ApplyBroadcast(const std::vector<std::shared_ptr<OperatorInfo>> &ops, size_t iter_ops, const Dimensions &s,
                           size_t first_tensor_dim, size_t second_tensor_dim, bool broadcast_first_tensor) {
   Dimensions s_empty = {};
   Dimensions s_broadcast;
+  size_t target_tensor_index = 0;
+  size_t refer_tensor_index = 0;
   size_t target_tensor_dim;
   size_t refer_tensor_dim;
 
   // Indexing target and refer tensor.
   if (broadcast_first_tensor) {
+    target_tensor_index = 0;
+    refer_tensor_index = 1;
     target_tensor_dim = first_tensor_dim;
     refer_tensor_dim = second_tensor_dim;
   } else {
+    target_tensor_index = 1;
+    refer_tensor_index = 0;
     target_tensor_dim = second_tensor_dim;
     refer_tensor_dim = first_tensor_dim;
   }
@@ -1360,10 +1472,26 @@ Dimensions ApplyBroadcast(const std::vector<std::shared_ptr<OperatorInfo>> &, co
   // When target tensor with an empty dim.
   if (target_tensor_dim == 0) {
     return s_empty;
+  } else if (target_tensor_dim == 1) {  // When target tensor with a single dim.
+    bool broadcast_dim_found = false;
+    for (size_t iter = 0; iter < refer_tensor_dim; ++iter) {
+      // Find and copy that dim's strategy from the refer tensor.
+      if ((ops[iter_ops]->inputs_shape()[refer_tensor_index][iter] ==
+           ops[iter_ops]->inputs_shape()[target_tensor_index][0]) &&
+          (ops[iter_ops]->inputs_shape()[refer_tensor_index][iter] > 1) && (refer_tensor_dim == s.size())) {
+        s_broadcast.push_back(s.at(iter));
+        broadcast_dim_found = true;
+        break;
+      }
+    }
+    // Cannot decide which dim it is, push back one.
+    if (broadcast_dim_found == false) {
+      s_broadcast.push_back(1);
+    }
   } else {
-    size_t offset = refer_tensor_dim - target_tensor_dim;
-    for (size_t i = offset; i < refer_tensor_dim; ++i) {
-      s_broadcast.push_back(s.at(i));
+    // Cannot decide which dim needs to do broadcast, push back one(s).
+    for (size_t iter = 0; iter < target_tensor_dim; ++iter) {
+      s_broadcast.push_back(1);
     }
   }
 
@@ -1377,9 +1505,9 @@ Strategies CheckDivisible(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
   Strategies stra;
 
   // For all the input tensors.
-  for (size_t iter_op_inputs = 0; iter_op_inputs < ops[iter_ops]->inputs_tensor_info().size(); iter_op_inputs++) {
+  for (size_t iter_op_inputs = 0; iter_op_inputs < ops[iter_ops]->inputs_shape().size(); iter_op_inputs++) {
     // If input tensor is empty, return strategy as void.
-    if (ops[iter_ops]->inputs_tensor_info()[iter_op_inputs].shape().size() == 0) {
+    if (ops[iter_ops]->inputs_shape()[iter_op_inputs].size() == 0) {
       stra.push_back(s_empty);
       continue;
     }
@@ -1387,10 +1515,14 @@ Strategies CheckDivisible(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
     Dimensions tmp_stra;
 
     // Make sure each tensor's dim shape is greater than 1. If not, push back strategy as 1 instead.
-    for (size_t j = 0; j < ops[iter_ops]->inputs_tensor_info()[iter_op_inputs].shape().size(); j++) {
-      tmp_stra.push_back(basic_stra[j]);
-      if (ops[iter_ops]->inputs_tensor_info()[iter_op_inputs].shape()[j] == 1) {
-        tmp_stra[j] = 1;
+    for (size_t j = 0; j < ops[iter_ops]->inputs_shape()[iter_op_inputs].size(); j++) {
+      if (ops[iter_ops]->inputs_shape()[iter_op_inputs][j] == 1) {
+        MS_LOG(INFO) << "dim 1 put at index " << j;
+        tmp_stra.push_back(1);
+      } else if (j < basic_stra.size()) {
+        tmp_stra.push_back(basic_stra[j]);
+      } else {
+        tmp_stra.push_back(1);
       }
     }
     stra.push_back(tmp_stra);
@@ -1437,7 +1569,7 @@ Dimensions PrepareExpandDimsInputStrategy(const std::vector<std::shared_ptr<Oper
   size_t n_dim = strategy->GetInputDim()[i_input].size();
 
   if (axis_input < 0) {
-    axis_input = n_dim + axis_input;
+    axis_input = SizeToLong(n_dim) + axis_input;
   }
 
   MS_EXCEPTION_IF_CHECK_FAIL(axis_input >= 0, "Input axis is lower than 0");
@@ -1452,42 +1584,18 @@ Dimensions PrepareExpandDimsInputStrategy(const std::vector<std::shared_ptr<Oper
 }
 
 Dimensions PrepareReshapeInputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, size_t i_ops,
-                                       size_t outgoing_op_index, size_t i_input) {
-  auto output_shape = ops[i_ops]->outputs_tensor_info()[0].shape();
-  auto input_shape = ops[i_ops]->inputs_tensor_info()[0].shape();
+                                       size_t outgoing_op_index) {
+  auto output_shape = ops[i_ops]->outputs_shape()[0];
+  auto input_shape = ops[i_ops]->inputs_shape()[0];
   auto strategy = ops[outgoing_op_index]->selected_strategy();
 
   return PrepareReshape(output_shape, input_shape, strategy->GetInputDim()[0]);
 }
 
-Dimensions PrepareGatherV2InputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, size_t i_ops,
-                                        size_t outgoing_op_index, size_t i_input) {
-  auto output_shape = ops[outgoing_op_index]->inputs_tensor_info()[i_input].shape();
-
-  Dimensions index(output_shape.size() - 1, 0);
-  for (size_t i = 0; i < index.size(); i++) {
-    index[i] = SizeToLong(i);
-  }
-  std::sort(index.begin(), index.end(),
-            [&output_shape](const size_t &a, const size_t &b) { return (output_shape[a + 1] > output_shape[b + 1]); });
-  std::transform(std::begin(index), std::end(index), std::begin(index), [](int64_t x) { return x + 1; });
-  index.insert(index.begin(), 0);
-
-  Dimensions strategie(output_shape.size(), 1);
-  size_t num_device = g_device_manager->stage_device_num();
-  size_t cut = 1;
-  for (size_t i = 0; i < index.size(); i++) {
-    size_t index_i = LongToSize(index[i]);
-    while (output_shape[index_i] % 2 == 0 && output_shape[index_i] > 0 && cut < num_device) {
-      output_shape[index_i] /= 2;
-      cut *= 2;
-      strategie[index_i] *= 2;  // We apply 2-parts partitioning for Gather.
-    }
-    if (cut == num_device) {
-      break;
-    }
-  }
-
+Dimensions PrepareGatherV2InputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, size_t outgoing_op_index,
+                                        size_t i_input) {
+  auto targeted_shape = ops[outgoing_op_index]->inputs_shape()[i_input];
+  Dimensions strategie = GenGatherStra(targeted_shape);
   return strategie;
 }
 
@@ -1521,7 +1629,7 @@ Dimensions PrepareReduceInputStrategy(const std::vector<std::shared_ptr<Operator
 
   auto basic_stra = ops[outgoing_op_index]->selected_strategy()->GetInputDim().at(i_input);
 
-  for (size_t i = 0, i_stra = 0; i < ops[i_ops]->inputs_tensor_info()[0].shape().size(); ++i) {
+  for (size_t i = 0, i_stra = 0; i < ops[i_ops]->inputs_shape()[0].size(); ++i) {
     if (std::find(axis_list.begin(), axis_list.end(), i) != axis_list.end()) {
       s.push_back(1);
       if (keep_dims) {
@@ -1549,15 +1657,15 @@ Dimensions CopyOutgoingOperatorInputStrategy(const std::vector<std::shared_ptr<O
     if (type == EXPAND_DIMS) {
       s = PrepareExpandDimsInputStrategy(ops, iter_ops, outgoing_op_index, iter_op_inputs);
     } else if (type == RESHAPE) {
-      s = PrepareReshapeInputStrategy(ops, iter_ops, outgoing_op_index, iter_op_inputs);
+      s = PrepareReshapeInputStrategy(ops, iter_ops, outgoing_op_index);
       return s;
     } else if (type == GATHERV2) {
-      s = PrepareGatherV2InputStrategy(ops, iter_ops, outgoing_op_index, iter_op_inputs);
+      s = PrepareGatherV2InputStrategy(ops, outgoing_op_index, iter_op_inputs);
       return s;
     } else if (type == REDUCE_MEAN || type == REDUCE_MAX || type == REDUCE_MIN || type == REDUCE_SUM) {
       s = PrepareReduceInputStrategy(ops, iter_ops, outgoing_op_index, iter_op_inputs);
     } else {
-      for (size_t k = 0; k < ops[iter_ops]->outputs_tensor_info()[0].shape().size(); ++k) {
+      for (size_t k = 0; k < ops[iter_ops]->outputs_shape()[0].size(); ++k) {
         s.push_back(ops[outgoing_op_index]->selected_strategy()->GetInputDim()[iter_op_inputs][k]);
       }
     }
@@ -1576,9 +1684,9 @@ void RecStrategyPropagator::ApplyStrategy(size_t i_op, const Strategies &stra) {
 
 size_t RecStrategyPropagator::GetMaxDimNum(size_t i_op) {
   size_t max_dim_num = 0;
-  for (size_t iter_op_inputs = 0; iter_op_inputs < ops_[i_op]->inputs_tensor_info().size(); iter_op_inputs++) {
-    if (ops_[i_op]->inputs_tensor_info()[iter_op_inputs].shape().size() > max_dim_num) {
-      max_dim_num = ops_[i_op]->inputs_tensor_info()[iter_op_inputs].shape().size();
+  for (size_t iter_op_inputs = 0; iter_op_inputs < ops_[i_op]->inputs_shape().size(); iter_op_inputs++) {
+    if (ops_[i_op]->inputs_shape()[iter_op_inputs].size() > max_dim_num) {
+      max_dim_num = ops_[i_op]->inputs_shape()[iter_op_inputs].size();
     }
   }
 
@@ -1595,6 +1703,11 @@ Dimensions RecStrategyPropagator::GetDefaultStrategy(size_t i_op) {
   return s;
 }
 
+bool StopPropAtOP(std::string op_type) {
+  const std::set<std::string> stop_at = {GATHERV2, ASSIGN, EXPAND_DIMS};
+  return stop_at.find(op_type) != stop_at.end();
+}
+
 size_t RecStrategyPropagator::GenerateEliminatedOperatorStrategyForward(size_t min_devices) {
   size_t changes = 0;
 
@@ -1609,9 +1722,9 @@ size_t RecStrategyPropagator::GenerateEliminatedOperatorStrategyForward(size_t m
     Strategies stra;
     MS_LOG(INFO) << "Handling i=" << iter_ops << " " << ops_[iter_ops]->name();
     size_t incoming_op_index = FindIndexOfOperatorIncoming(ops_, input_tensor_names_, iter_ops);
-    Dimensions s = GetInputStrategy(iter_ops, incoming_op_index);
+    Dimensions s = GetInputStrategy(graph_, ops_, index_list_, iter_ops, incoming_op_index);
     if (IsDimensionsEmpty(s) || DevicesForDimensions(s) < min_devices ||
-        (ops_[incoming_op_index]->type() == GATHERV2)) {
+        StopPropAtOP(ops_[incoming_op_index]->type())) {
       no_stra_op_list_bis.push_back(iter_ops);
     } else {
       stra = GenerateStrategiesFromStrategy(ops_, iter_ops, s);
@@ -1636,11 +1749,12 @@ size_t RecStrategyPropagator::GenerateEliminatedOperatorStrategyBackward(size_t 
   for (size_t iter_list = no_stra_op_list_->size(); iter_list > 0; iter_list--) {
     auto iter_ops = no_stra_op_list_->at(iter_list - 1);
     Strategies stra;
-    size_t iter_op_inputs;
-    size_t outgoing_op_index = FindIndexOfOperatorOutgoing(ops_, input_tensor_names_, iter_ops, &iter_op_inputs);
+    std::pair<size_t, size_t> idx = FindIndexOfOperatorOutgoing(ops_, input_tensor_names_, iter_ops);
+    size_t outgoing_op_index = idx.first;
+    size_t iter_op_inputs = idx.second;
     Dimensions s = CopyOutgoingOperatorInputStrategy(ops_, iter_ops, outgoing_op_index, iter_op_inputs);
     if (IsDimensionsEmpty(s) || DevicesForDimensions(s) < min_devices ||
-        (ops_[outgoing_op_index]->type() == GATHERV2)) {
+        StopPropAtOP(ops_[outgoing_op_index]->type())) {
       no_stra_op_list_bis.push_back(iter_ops);
     } else {
       stra = GenerateStrategiesFromStrategy(ops_, iter_ops, s);
@@ -1648,9 +1762,7 @@ size_t RecStrategyPropagator::GenerateEliminatedOperatorStrategyBackward(size_t 
       ApplyStrategy(iter_ops, stra);
     }
   }
-
   *no_stra_op_list_ = no_stra_op_list_bis;
-
   return changes;
 }
 
@@ -1680,6 +1792,180 @@ size_t RecStrategyPropagator::GenerateRemainingOperatorStrategy() {
     ++changes;
   }
 
+  return changes;
+}
+
+// param_name equals to (operator index * input index)
+std::map<std::string, std::vector<std::pair<size_t, size_t>>> RecStrategyPropagator::GetParamUsers() {
+  std::map<std::string, std::vector<std::pair<size_t, size_t>>> param_users;
+
+  AnfNodePtr ret = root_->get_return();
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+
+  for (auto &node : all_nodes) {
+    if (node->isa<Parameter>()) {
+      ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode, all_nodes);
+      auto users_set = parameter_users_info.second.second;
+      if (users_set.size() >= 1) {
+        MS_LOG(INFO) << "Parameter " << parameter_users_info.first << " has " << users_set.size() << " users.";
+        for (auto &user : users_set) {
+          MS_LOG(INFO) << "with ID: " << user.first->UniqueId() << " and name: " << user.first->UniqueName();
+
+          std::pair<size_t, size_t> user_index = std::make_pair(SIZE_MAX, SIZE_MAX);
+          for (size_t i = 0; i < input_tensor_names_.size(); i++) {
+            if (input_tensor_names_[i][0] == user.first->UniqueId()) {
+              size_t input_index = 0;
+              if ((ops_[i]->type() == MATMUL) || (ops_[i]->type() == BATCH_MATMUL)) {
+                input_index = 1;
+              }
+              user_index = std::make_pair(i, input_index);
+            }
+          }
+          if (user_index.first != SIZE_MAX) {
+            param_users[parameter_users_info.first].push_back(user_index);
+          }
+        }
+      }
+    }
+  }
+
+  return param_users;
+}
+
+void RecStrategyPropagator::SetParamStrategy() {
+  std::map<std::string, std::vector<std::pair<size_t, size_t>>> params_users = GetParamUsers();  // perhaps store this ?
+  for (auto &param : params_users) {
+    MS_LOG(INFO) << "Treat parameter " << param.first << " with " << param.second.size() << " uers";
+    if (param_strategy_.find(param.first) == param_strategy_.end() && !param.second.empty()) {
+      Dimensions stra, max_strat;
+      int max_stra_cut_num = 1, max_stra_cut_ratio = INT_MAX;
+
+      for (auto &user : param.second) {
+        MS_LOG(INFO) << "user is " << ops_[user.first]->name() << " param goes to input " << user.second;
+        if (!HasStrategy(ops_[user.first])) {
+          continue;
+        }
+        stra = ops_[user.first]->selected_strategy()->GetInputDim()[user.second];
+        if (stra.empty()) {
+          MS_LOG(INFO) << "user has no strategy";
+          continue;
+        }
+        MS_LOG(INFO) << "This user wants strategy " << stra;
+
+        auto param_shape = ops_[user.first]->inputs_shape()[user.second];
+        auto ratio = 0;
+        for (size_t idx = 0; idx < stra.size(); idx++) {
+          ratio += param_shape[idx] / stra[idx];
+        }
+
+        int cut_num = DevicesForDimensions(stra);
+        if (cut_num >= max_stra_cut_num && ratio < max_stra_cut_ratio) {
+          max_stra_cut_num = cut_num;
+          max_stra_cut_ratio = ratio;
+          max_strat = stra;
+        }
+      }
+      if (!max_strat.empty()) {
+        param_strategy_[param.first] = max_strat;
+      }
+    }
+  }
+  MS_LOG(INFO) << "Done";
+}
+
+Strategies MakeGatherStratFromParam(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
+                                    Dimensions param_strategy) {
+  Strategies strategies;
+  Dimensions index_strategy;
+  int64_t axis = GetGatherAxis(ops[iter_ops]);
+  if (param_strategy.at(LongToSize(axis)) == 1) {
+    size_t num_device_used = 1;
+    for (size_t i = 0; i < param_strategy.size(); i++) {
+      num_device_used *= param_strategy[i];
+    }
+    index_strategy.push_back(g_device_manager->stage_device_num() / num_device_used);
+  } else {
+    index_strategy.push_back(1);
+  }
+
+  for (size_t i = 1; i < ops[iter_ops]->inputs_shape()[1].size(); ++i) {
+    index_strategy.push_back(1);
+  }
+
+  strategies.push_back(param_strategy);
+  strategies.push_back(index_strategy);
+
+  MS_LOG(INFO) << "Gather is assigned strategy " << StrategyToString(strategies);
+
+  return strategies;
+}
+
+Strategies MakeMatMulStratFromParam(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
+                                    Dimensions param_strategy) {
+  Strategies new_strategy;
+  Dimensions new_param_strat;
+  Dimensions input0_strat = ops[iter_ops]->selected_strategy()->GetInputDim()[0];
+  int64_t k_cuts = 1;
+
+  auto attrs = ops[iter_ops]->attrs();
+  bool transpose_a = attrs[TRANSPOSE_A]->cast<BoolImmPtr>()->value();
+  bool transpose_b = attrs[TRANSPOSE_B]->cast<BoolImmPtr>()->value();
+
+  k_cuts = param_strategy[0];
+  if (transpose_b) {
+    new_param_strat.push_back(param_strategy[1]);
+    new_param_strat.push_back(param_strategy[0]);
+  } else {
+    new_param_strat.push_back(param_strategy[0]);
+    new_param_strat.push_back(param_strategy[1]);
+  }
+
+  if (transpose_a) {
+    input0_strat[0] = k_cuts;
+    input0_strat[1] = std::min(input0_strat[1], g_device_manager->stage_device_num() / k_cuts);
+  } else {
+    input0_strat[1] = k_cuts;
+    input0_strat[0] = std::min(input0_strat[1], g_device_manager->stage_device_num() / k_cuts);
+  }
+
+  new_strategy.push_back(input0_strat);
+  new_strategy.push_back(new_param_strat);
+
+  MS_LOG(INFO) << "Transpose B : " << transpose_b << "; Transpose A : " << transpose_a << "; K cuts : " << k_cuts;
+
+  MS_LOG(INFO) << "MatMul is assigned strategy " << StrategyToString(new_strategy);
+
+  return new_strategy;
+}
+
+size_t RecStrategyPropagator::ApplyParamStrategy() {
+  size_t changes = 0;
+  std::map<std::string, std::vector<std::pair<size_t, size_t>>> params_users = GetParamUsers();
+
+  for (auto &param : params_users) {
+    if (param_strategy_.find(param.first) != param_strategy_.end()) {
+      for (auto &user : param.second) {
+        MS_LOG(INFO) << "Treat User " << ops_[user.first]->name();
+        if (!HasStrategy(ops_[user.first]) ||
+            param_strategy_[param.first] != ops_[user.first]->selected_strategy()->GetInputDim()[user.second]) {
+          Strategies stra;
+          if (ops_[user.first]->type() == GATHERV2) {
+            stra = MakeGatherStratFromParam(ops_, user.first, param_strategy_[param.first]);
+          } else if (ops_[user.first]->type() == MATMUL) {
+            stra = MakeMatMulStratFromParam(ops_, user.first, param_strategy_[param.first]);
+          } else if (ops_[user.first]->type() == STRIDED_SLICE) {
+            stra = CheckDivisible(ops_, user.first, param_strategy_[param.first]);
+          } else {
+            stra = GenerateStrategiesFromStrategy(ops_, user.first, param_strategy_[param.first]);
+          }
+          ApplyStrategy(user.first, stra);
+          MS_LOG(INFO) << ops_[user.first]->name() << " assigned strategy " << StrategyToString(stra)
+                       << " from parameter " << param.first;
+          ++changes;
+        }
+      }
+    }
+  }
   return changes;
 }
 
@@ -1720,11 +2006,11 @@ size_t RecStrategyPropagator::ModifyParamSharingOpsStrategy() {
 
             size_t num_device_used = 1;
             for (size_t i = 0; i < str_j.size(); i++) {
-              num_device_used *= str_j[i];
+              num_device_used *= LongToSize(str_j[i]);
             }
             index_strategy.push_back(g_device_manager->stage_device_num() / num_device_used);
 
-            for (size_t i = 1; i < ops_[op_i]->inputs_tensor_info().at(1).shape().size(); ++i) {
+            for (size_t i = 1; i < ops_[op_i]->inputs_shape()[1].size(); ++i) {
               index_strategy.push_back(1);
             }
 
@@ -1782,19 +2068,25 @@ size_t RecStrategyPropagator::CopyMainOperatorsStrategy() {
   return changes;
 }
 
-Dimensions RecStrategyPropagator::GetInputStrategy(size_t i_op, size_t incoming_op_index) {
+Dimensions GetInputStrategy(const std::shared_ptr<Graph> &graph, const std::vector<std::shared_ptr<OperatorInfo>> &ops,
+                            const std::shared_ptr<std::vector<size_t>> &index_list, size_t i_op,
+                            size_t incoming_op_index) {
   Dimensions s;
   if (incoming_op_index != SIZE_MAX) {
-    auto iter_graph = index_list_->at(incoming_op_index);
+    auto iter_graph = index_list->at(incoming_op_index);
     if (iter_graph != SIZE_MAX) {
-      s = CopyIncomingOperatorOutputStrategy(graph_, ops_, i_op, iter_graph, incoming_op_index);
+      s = CopyIncomingOperatorOutputStrategy(graph, ops, i_op, iter_graph, incoming_op_index);
     } else {
-      s = CopyIncomingOperatorInputStrategy(ops_, i_op, incoming_op_index);
+      s = CopyIncomingOperatorInputStrategy(ops, i_op, incoming_op_index);
     }
   }
 
   return s;
 }
+
+size_t RecStrategyPropagator::PropagateFromInputs() { return 0; }
+
+size_t RecStrategyPropagator::PropagateFromOutputs() { return 0; }
 
 void RecStrategyPropagator::GenerateNoStraList() {
   no_stra_op_list_ = std::make_shared<std::vector<size_t>>();
@@ -1806,15 +2098,18 @@ void RecStrategyPropagator::GenerateNoStraList() {
 void RecStrategyPropagator::FixInvalidStra() {
   for (auto &op : ops_) {
     bool modified = false;
+    if (!HasStrategy(op)) {
+      continue;
+    }
     StrategyPtr old_strategys = op->selected_strategy();
     Strategies new_strategys;
-    for (size_t iter_op_inputs = 0; iter_op_inputs < op->inputs_tensor_info().size(); iter_op_inputs++) {
+    for (size_t iter_op_inputs = 0; iter_op_inputs < old_strategys->GetInputDim().size(); iter_op_inputs++) {
       Dimensions stra;
-      for (size_t iter_op_input_stra = 0; iter_op_input_stra < op->inputs_tensor_info()[iter_op_inputs].shape().size();
+      for (size_t iter_op_input_stra = 0; iter_op_input_stra < op->inputs_shape()[iter_op_inputs].size();
            iter_op_input_stra++) {
-        if (op->inputs_tensor_info()[iter_op_inputs].shape()[iter_op_input_stra] <
+        if (op->inputs_shape()[iter_op_inputs][iter_op_input_stra] <
               old_strategys->GetInputDim()[iter_op_inputs][iter_op_input_stra] ||
-            op->inputs_tensor_info()[iter_op_inputs].shape()[iter_op_input_stra] %
+            op->inputs_shape()[iter_op_inputs][iter_op_input_stra] %
                 old_strategys->GetInputDim()[iter_op_inputs][iter_op_input_stra] !=
               0) {
           stra.push_back(1);
@@ -1844,6 +2139,39 @@ void RecStrategyPropagator::AjustToNoTraining() {
   }
 }
 
+void RecStrategyPropagator::GenerateStrategyV1() {
+  MS_EXCEPTION_IF_NULL(graph_);
+  MS_EXCEPTION_IF_NULL(eli_list_);
+  MS_EXCEPTION_IF_NULL(index_list_);
+
+  no_stra_op_list_ = std::make_shared<std::vector<size_t>>();
+  for (size_t i = eli_list_->size(); i > 0; i--) {
+    no_stra_op_list_->push_back(eli_list_->at(i - 1)[0]);
+  }
+
+  size_t changes;
+  changes = CopyMainOperatorsStrategy();
+  MS_LOG(INFO) << "The strategies of " << changes << " operators are modified after CopyMainOperatorsStrategy.";
+
+  changes = GenerateEliminatedOperatorStrategyForward();
+  MS_LOG(INFO) << "The strategies of " << changes
+               << " operators are modified after GenerateEliminatedOperatorStrategyForward.";
+
+  changes = GenerateEliminatedOperatorStrategyBackward();
+  MS_LOG(INFO) << "The strategies of " << changes
+               << " operators are modified after GenerateEliminatedOperatorStrategyBackward.";
+
+  changes = GenerateRemainingOperatorStrategy();
+  MS_LOG(INFO) << "The strategies of " << changes << " operators are modified after GenerateRemainingOperatorStrategy.";
+
+  SetParamStrategy();
+  changes = ApplyParamStrategy();
+  MS_LOG(INFO) << "The strategies of " << changes << " operators are modified after ApplyParamStrategy.";
+
+  FixInvalidStra();
+  AjustToNoTraining();
+}
+
 void RecStrategyPropagator::GenerateStrategyV3() {
   MS_EXCEPTION_IF_NULL(graph_);
   MS_EXCEPTION_IF_NULL(eli_list_);
@@ -1851,26 +2179,33 @@ void RecStrategyPropagator::GenerateStrategyV3() {
 
   GenerateNoStraList();
   size_t changes;
-  (void)CopyMainOperatorsStrategy();
-  for (size_t min_devices = g_device_manager->stage_device_num(); min_devices > 1; min_devices /= 2) {
+  changes = CopyMainOperatorsStrategy();
+  MS_LOG(INFO) << "CopyMainOperatorsStrategy has " << changes << "changes";
+
+  for (auto min_devices = g_device_manager->stage_device_num(); min_devices > 1; min_devices /= SIZE_TWO) {
     size_t pass_changes = 1;
-    while (pass_changes) {
+    while (pass_changes > 0) {
       pass_changes = 0;
 
       changes = GenerateEliminatedOperatorStrategyForward(min_devices);
+      MS_LOG(INFO) << "GenerateEliminatedOperatorStrategyForward has " << changes << "changes";
+
       pass_changes += changes;
-      if (changes) continue;
+      if (changes > 0) continue;
 
       changes = GenerateEliminatedOperatorStrategyBackward(min_devices);
+      MS_LOG(INFO) << "GenerateEliminatedOperatorStrategyBackward has " << changes << "changes";
+
       pass_changes += changes;
-      if (changes) continue;
+      if (changes > 0) continue;
     }
   }
 
-  (void)GenerateRemainingOperatorStrategy();
+  changes = GenerateRemainingOperatorStrategy();
+  MS_LOG(INFO) << "GenerateRemainingOperatorStrategy has " << changes << "changes";
 
-  size_t changes_num = ModifyParamSharingOpsStrategy();
-  MS_LOG(INFO) << changes_num << " changes in phase ";
+  changes = ModifyParamSharingOpsStrategy();
+  MS_LOG(INFO) << "ModifyParamSharingOpsStrategy has " << changes << "changes";
 
   FixInvalidStra();
   AjustToNoTraining();

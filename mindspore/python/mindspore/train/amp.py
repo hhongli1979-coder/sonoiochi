@@ -118,14 +118,14 @@ def _insert_cast_operator_process(node, stree):
     new_cast_node = None
     # insert cast float16 before the primitive operators
     if issubclass(node.get_instance_type(), Primitive):
-        for idx in range(len(node.get_inputs())):
+        for idx, arg in enumerate(node.get_args()):
             position = stree.before(node)
             new_node = P.Cast()
-            arg = ms.rewrite.ScopedValue.create_name_values([node.get_inputs()[idx].get_targets()[0].value,
-                                                             "mindspore.float16"])
+            cast_args = ms.rewrite.ScopedValue.create_name_values([arg.value, "mindspore.float16"], [arg.scope, ""])
+            cast_targets = ms.rewrite.ScopedValue.create_name_values([arg.value], [arg.scope])
             new_cast_node = ms.rewrite.Node.create_call_cell(new_node,
-                                                             targets=['x_cast_{}'.format(node.get_name())],
-                                                             args=arg,
+                                                             targets=cast_targets,
+                                                             args=cast_args,
                                                              name='incast_{}{}'.format(node.get_name(), idx))
             stree.insert(position, new_cast_node)
             node.set_arg_by_node(idx, new_cast_node)
@@ -139,11 +139,11 @@ def _insert_cast_operator_process(node, stree):
     # insert cast float32 after the operators
     position = stree.after(node)
     new_node = P.Cast()
-    arg = ms.rewrite.ScopedValue.create_name_values([node.get_targets()[0].value,
-                                                     "mindspore.float32"])
+    cast_args = ms.rewrite.ScopedValue.create_name_values([node.get_targets()[0].value,
+                                                           "mindspore.float32"])
     new_cast_node = ms.rewrite.Node.create_call_cell(new_node,
-                                                     targets=['x_cast_{}'.format(node.get_name())],
-                                                     args=arg,
+                                                     targets=[node.get_targets()[0]],
+                                                     args=cast_args,
                                                      name='outcast_{}'.format(node.get_name()))
     # insert node & unique names
     stree.insert(position, new_cast_node)
@@ -322,7 +322,7 @@ def auto_mixed_precision(network, amp_level="O0"):
         ValueError: If amp level is not supported.
 
     Examples:
-        >>> from mindspore import amp, nn
+        >>> from mindspore import amp
         >>> # Define the network structure of LeNet5. Refer to
         >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> network = LeNet5()
@@ -334,8 +334,6 @@ def auto_mixed_precision(network, amp_level="O0"):
 
     if amp_level == "O0":
         return network
-
-    _update_amp_status(network)
 
     if amp_level == "O1":
         return _auto_white_list(network, AMP_WHITE_LIST)
@@ -465,7 +463,7 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
 
     Args:
         network (Cell): Definition of the network.
-        optimizer (Optimizer): Define the optimizer to update the Parameter.
+        optimizer (:class:`mindspore.nn.Optimizer`): Define the optimizer to update the Parameter.
         loss_fn (Union[None, Cell]): Define the loss function. If None, the `network` should have the loss inside.
             Default: ``None`` .
         level (str): Supports ['O0', 'O1', 'O2', 'O3', 'auto']. Default: ``'O0'`` .
@@ -542,7 +540,7 @@ def build_train_network(network, optimizer, loss_fn=None, level='O0', boost_leve
     if loss_fn:
         network = _add_loss_network(network, loss_fn, config["cast_model_type"])
 
-    loss_scale = 1.0
+    loss_scale = None
     if config["loss_scale_manager"] is not None:
         loss_scale_manager = config["loss_scale_manager"]
         loss_scale = loss_scale_manager.get_loss_scale()
@@ -640,7 +638,7 @@ def custom_mixed_precision(network, *, white_list=None, black_list=None):
         ValueError: Both `white_list` and `black_list` are provided.
 
     Examples:
-        >>> from mindspore import amp
+        >>> from mindspore import amp, nn
         >>> # Define the network structure of LeNet5. Refer to
         >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> net = LeNet5()
@@ -657,8 +655,6 @@ def custom_mixed_precision(network, *, white_list=None, black_list=None):
     if white_list is not None and black_list is not None:
         raise ValueError("For custom_mixed_precision, the white_list or black_list cannot be provided "
                          "at the same time, please provide one or the other.")
-
-    _update_amp_status(network)
 
     if white_list is not None:
         _list_check(white_list, "white_list")
@@ -697,20 +693,3 @@ def _list_check(custom_list: list, list_name: str):
         for elem in AMP_BLACK_LIST:
             if elem not in custom_list:
                 logger.warning(f"{elem} is removed from internal black list.")
-
-
-def _update_amp_status(network):
-    """
-    Update mixed precision status, and check whether network has already performed mixed precision conversion.
-
-    Args:
-        network (Cell): Definition of the network.
-
-    Raises:
-        ValueError: Duplicate automatic mixed-precision operations detected.
-    """
-    if hasattr(network, "amp_converted"):
-        if network.amp_converted:
-            raise ValueError("Duplicate automatic mixed-precision operations detected. You may need "
-                             "to set 'amp_level' to 'O0' when using 'Model' or 'build_train_network'.")
-        network.add_flags_recursive(amp_converted=True)

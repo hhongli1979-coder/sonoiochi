@@ -16,6 +16,7 @@
 
 #include "nnacl/kernel/tile.h"
 #include "nnacl/tile_parameter.h"
+#include "nnacl/tensor_c_utils.h"
 #include "nnacl/nnacl_common.h"
 #include "nnacl/op_base.h"
 #include "nnacl/base/tile_base.h"
@@ -88,7 +89,7 @@ int TileFillOneDimTileParam(TileStruct *tile) {
   return NNACL_OK;
 }
 
-int tile_resize(struct KernelBase *self) {
+int TileResize(struct KernelBase *self) {
   TileStruct *tile = (TileStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(tile);
   TileParameter *param = (TileParameter *)(self->param_);
@@ -133,12 +134,12 @@ int tile_resize(struct KernelBase *self) {
 
   if (tile->one_dim_tile_) {
     self->thread_nr_ =
-      self->update_thread_(TC_TYPE(PrimType_TileFusion, 0), 0, 0, tile->fast_outer_size_, self->thread_nr_);
+      self->UpdateThread(TC_TYPE(PrimType_TileFusion, 0), 0, 0, tile->fast_outer_size_, self->thread_nr_);
   }
   return NNACL_OK;
 }
 
-int tile_compute(struct KernelBase *self) {
+int TileCompute(struct KernelBase *self) {
   TileStruct *tile = (TileStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(tile);
   tile->input_addr_ = (uint8_t *)(self->in_[FIRST_INPUT]->data_);
@@ -147,7 +148,7 @@ int tile_compute(struct KernelBase *self) {
   NNACL_CHECK_NULL_RETURN_ERR(tile->output_addr_);
 
   if (!tile->resize_done_) {
-    int ret = tile_resize(self);
+    int ret = TileResize(self);
     NNACL_CHECK_FALSE(ret != NNACL_OK, ret);
     NNACL_CHECK_FALSE(tile->resize_done_ == false, NNACL_TILE_RESIZE_IN_RUNTIME_FAILED);
   }
@@ -156,7 +157,7 @@ int tile_compute(struct KernelBase *self) {
   NNACL_CHECK_TRUE_RET(tile->data_size_ > 0, NNACL_UNSUPPORTED_DATA_TYPE);
 
   if (tile->one_dim_tile_) {
-    return self->env_->parallel_launch(self->env_->thread_pool_, SimpleTile, self, self->thread_nr_);
+    return self->env_->ParallelLaunch(self->env_->thread_pool_, SimpleTile, self, self->thread_nr_);
   }
 
   Tile(tile->input_addr_, tile->output_addr_, tile);
@@ -167,10 +168,10 @@ KernelBase *CreateTile(OpParameter *param, int data_type) {
   TileStruct *tile = (TileStruct *)malloc(sizeof(TileStruct));
   NNACL_CHECK_NULL_RETURN_NULL(tile);
   tile->resize_done_ = false;
-  tile->base_.release = default_release;
-  tile->base_.prepare = default_prepare_1in_1out;
-  tile->base_.resize = tile_resize;
-  tile->base_.compute = tile_compute;
+  tile->base_.Release = DefaultRelease;
+  tile->base_.Prepare = DefaultPrepare1In1Out;
+  tile->base_.Resize = TileResize;
+  tile->base_.Compute = TileCompute;
   return (KernelBase *)tile;
 }
 

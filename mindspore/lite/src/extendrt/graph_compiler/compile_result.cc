@@ -21,13 +21,14 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-#include "src/extendrt/tensor.h"
 #include "ops/base_operator.h"
 #include "utils/hash_map.h"
 #include "include/api/status.h"
 #include "ir/primitive.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "src/common/file_utils.h"
+#include "src/extendrt/graph_compiler/compile_result_adapter_graph.h"
 
 namespace mindspore {
 namespace lite {
@@ -55,7 +56,7 @@ inline std::string DumpIntShape(const std::vector<int> &shape) {
   return oss.str();
 }
 
-inline std::string DumpTensor(const Tensor *tensor, int indent = 0) {
+inline std::string DumpTensor(const InferTensor *tensor, int indent = 0) {
   std::ostringstream oss;
   oss << GenIndent(indent) << "Tensor <name:" << tensor->tensor_name() << ", dtype:" << tensor->data_type()
       << ", format:" << tensor->format() << ", shape:" << DumpIntShape(tensor->shape()) << ">";
@@ -126,14 +127,14 @@ CompileNode *CompileNode::Create(CNodePtr cnode) {
   return node;
 }
 
-void CompileNode::AppendInputTensor(Tensor *tensor) {
+void CompileNode::AppendInputTensor(InferTensor *tensor) {
   if (tensor->tensor_name().empty()) {
     tensor->set_tensor_name(this->name_ + "_in_" + std::to_string(this->inputs_.size()));
   }
   this->inputs_.emplace_back(tensor);
 }
 
-void CompileNode::AppendOutputTensor(Tensor *tensor) {
+void CompileNode::AppendOutputTensor(InferTensor *tensor) {
   if (tensor->tensor_name().empty()) {
     tensor->set_tensor_name(this->name_ + "_out_" + std::to_string(this->outputs_.size()));
   }
@@ -158,9 +159,9 @@ std::string CompileNode::Dump(int indent) const {
   return oss.str();
 }
 
-void CompileNode::ReplaceInputTensor(Tensor *dst, Tensor *src) {
+void CompileNode::ReplaceInputTensor(InferTensor *dst, const InferTensor *src) {
   std::replace_if(
-    inputs_.begin(), inputs_.end(), [&src](Tensor *ele) { return ele == src; }, dst);
+    inputs_.begin(), inputs_.end(), [&src](InferTensor *ele) { return ele == src; }, dst);
 }
 
 CompileNode *CompileResult::GetNode(const std::string &name) {
@@ -187,11 +188,18 @@ std::vector<CompileNode *> &CompileResult::GetMutableNodes() {
   }
   return nodes_;
 }
-std::vector<Tensor *> &CompileResult::GetMutableInputs() {
+std::vector<InferTensor *> &CompileResult::GetMutableInputs() {
   if (assembled_) {
     MS_LOG(EXCEPTION) << "CompileResult not mutable after build.";
   }
   return inputs_;
+}
+
+std::vector<InferTensor *> &CompileResult::GetMutableOutputs() {
+  if (assembled_) {
+    MS_LOG(EXCEPTION) << "CompileResult not mutable after build.";
+  }
+  return outputs_;
 }
 
 StatusCode CompileResult::AppendNode(CompileNode *node) {
@@ -232,7 +240,7 @@ StatusCode CompileResult::AppendArgNode(CompileNode *node) {
   return kSuccess;
 }
 
-StatusCode CompileResult::AppendTensor(Tensor *tensor) {
+StatusCode CompileResult::AppendTensor(InferTensor *tensor) {
   if (assembled_) {
     MS_LOG(EXCEPTION) << "CompileResult not mutable after build.";
   }
@@ -252,7 +260,7 @@ StatusCode CompileResult::AppendTensor(Tensor *tensor) {
   return kSuccess;
 }
 
-StatusCode CompileResult::AppendInputTensor(Tensor *tensor, bool is_borrow) {
+StatusCode CompileResult::AppendInputTensor(InferTensor *tensor, bool is_borrow) {
   if (assembled_) {
     MS_LOG(EXCEPTION) << "CompileResult not mutable after build.";
   }
@@ -271,7 +279,7 @@ StatusCode CompileResult::AppendInputTensor(Tensor *tensor, bool is_borrow) {
   return kSuccess;
 }
 
-StatusCode CompileResult::AppendOutputTensor(Tensor *tensor, bool is_borrow) {
+StatusCode CompileResult::AppendOutputTensor(InferTensor *tensor, bool is_borrow) {
   if (assembled_) {
     MS_LOG(EXCEPTION) << "CompileResult not mutable after build.";
   }
@@ -289,7 +297,7 @@ StatusCode CompileResult::AppendOutputTensor(Tensor *tensor, bool is_borrow) {
   return kSuccess;
 }
 
-StatusCode CompileResult::AppendNodeInputTensor(const CompileNode *compile_node, Tensor *tensor, bool is_borrow) {
+StatusCode CompileResult::AppendNodeInputTensor(const CompileNode *compile_node, InferTensor *tensor, bool is_borrow) {
   if (compile_node == nullptr) {
     MS_LOG(ERROR) << "Input compile_node is nullptr";
     return kLiteInputParamInvalid;
@@ -297,7 +305,8 @@ StatusCode CompileResult::AppendNodeInputTensor(const CompileNode *compile_node,
   return AppendNodeInputTensor(compile_node->GetName(), tensor, is_borrow);
 }
 
-StatusCode CompileResult::AppendNodeInputTensor(const std::string &node_name, Tensor *input_tensor, bool is_borrow) {
+StatusCode CompileResult::AppendNodeInputTensor(const std::string &node_name, InferTensor *input_tensor,
+                                                bool is_borrow) {
   if (assembled_) {
     MS_LOG(EXCEPTION) << "CompileResult not mutable after build.";
   }
@@ -318,7 +327,7 @@ StatusCode CompileResult::AppendNodeInputTensor(const std::string &node_name, Te
   return kSuccess;
 }
 
-StatusCode CompileResult::AppendNodeOutputTensor(const CompileNode *compile_node, Tensor *tensor, bool is_borrow) {
+StatusCode CompileResult::AppendNodeOutputTensor(const CompileNode *compile_node, InferTensor *tensor, bool is_borrow) {
   if (compile_node == nullptr) {
     MS_LOG(ERROR) << "Input compile_node is nullptr";
     return kLiteInputParamInvalid;
@@ -326,7 +335,8 @@ StatusCode CompileResult::AppendNodeOutputTensor(const CompileNode *compile_node
   return AppendNodeOutputTensor(compile_node->GetName(), tensor, is_borrow);
 }
 
-StatusCode CompileResult::AppendNodeOutputTensor(const std::string &node_name, Tensor *output_tensor, bool is_borrow) {
+StatusCode CompileResult::AppendNodeOutputTensor(const std::string &node_name, InferTensor *output_tensor,
+                                                 bool is_borrow) {
   if (assembled_) {
     MS_LOG(EXCEPTION) << "CompileResult not mutable after build.";
   }
@@ -384,6 +394,24 @@ CompileResult::~CompileResult() {
     delete (node);
   }
   arg_nodes_.clear();
+}
+
+void CompileResult::Draw(const std::string &path, const std::string &file_name) const {
+#ifndef ENABLE_DUMP
+  MS_LOG(INFO) << "Dump is not enabled, please set env 'export MSLITE_ENABLE_DUMP=on' to enable dump.";
+#else
+  auto gv_graph = lite::CreateGVGraph(this);
+  if (gv_graph == nullptr) {
+    MS_LOG(ERROR) << "Create gv_graph failed.";
+    return;
+  }
+  auto write_path = lite::WriteStrToFile(path, file_name, gv_graph->Code());
+  if (write_path.empty()) {
+    MS_LOG(ERROR) << "Save dot to file failed.";
+  } else {
+    MS_LOG(INFO) << "Save dot to " << write_path << " successfully.";
+  }
+#endif
 }
 }  // namespace lite
 }  // namespace mindspore

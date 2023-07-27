@@ -21,14 +21,9 @@
 #include "nnacl/errorcode.h"
 #include "nnacl/op_base.h"
 #include "nnacl/tensor_c.h"
-#include "nnacl/tensor_c_utils.h"
-#include "nnacl/tensorlist_c_utils.h"
 
+bool CheckShaleValid(TensorC **tensors, int tensors_size);
 bool CheckInferShapeDone(TensorC **in, int in_size, TensorC **out, int out_size);
-
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 #define EPSILON_VALUE 1e-6
 
@@ -46,6 +41,10 @@ typedef struct VectorC {
   size_t max_size_;
   size_t per_malloc_size_;
 } VectorC;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 int CheckAugmentNull(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                      const OpParameter *parameter);
@@ -65,6 +64,7 @@ void SetDataTypeFormat(TensorC *dst, const TensorC *src);
 void SetShapeTensor(TensorC *dst, const TensorC *src);
 void SetShapeArray(TensorC *dst, const int *src, size_t src_size);
 void ShapeSet(int *dst_shape, size_t *dst_shape_size, const int *src_shape, size_t src_shape_size);
+bool Int64ShapeSet(int *dst_shape, size_t *dst_shape_size, const int64_t *src_shape, size_t src_shape_size);
 void ShapePush(int *shape, size_t *shape_size, int value);
 int ShapeInsert(int *shape, size_t *shape_size, int index, int value);
 int ShapeErase(int *shape, size_t *shape_size, int index);

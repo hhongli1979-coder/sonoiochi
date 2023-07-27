@@ -79,7 +79,7 @@ def cond(A, p=None):
         >>> print(ms.ops.cond(x))
         1.4142
         >>> print(ms.ops.cond(x, 'fro'))
-        1.1623
+        3.1622777
     """
     matrix_inverse = _get_cache_prim(P.MatrixInverse)(adjoint=False)
     if p is None:
@@ -115,6 +115,9 @@ def eig(A):
         ``Ascend`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
         >>> input_x = Tensor(np.array([[1.0, 0.0], [0.0, 2.0]]), mindspore.float32)
         >>> u, v = ops.eig(input_x)
         >>> print(u)

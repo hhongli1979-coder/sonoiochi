@@ -506,12 +506,6 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
 #endif
 
   auto &device_list = context->MutableDeviceInfo();
-  // if (flags_->device_ == "Auto") {
-  //   std::shared_ptr<AutoDeviceInfo> auto_device_info = std::make_shared<AutoDeviceInfo>();
-  //   device_list.push_back(auto_device_info);
-  //   device_list = auto_device_info->MutableDeviceInfo();
-  // }
-
   if (flags_->device_ == "GPU" || flags_->device_ == "Auto") {
     InitMSContextForGPU(context, &device_list);
   }
@@ -603,12 +597,27 @@ void Convert2Float32(float *__restrict out, const uint16_t in) {
   *(out) = static_cast<float>(t1);
 }
 
+namespace {
+template <typename T>
+bool VectorValueCompare(const std::vector<T> &vec1, const std::vector<T> &vec2) {
+  if (vec1.size() != vec2.size()) {
+    return false;
+  }
+  for (auto &ele : vec1) {
+    if (!IsContain(vec2, ele)) {
+      return false;
+    }
+  }
+  return true;
+}
+}  // namespace
+
 int BenchmarkUnifiedApi::CompareOutput() {
   std::cout << "================ Comparing Output data ================" << std::endl;
   float total_bias = 0;
   int total_size = 0;
   // check the output tensor name.
-  if (this->benchmark_tensor_names_ != ms_model_.GetOutputTensorNames()) {
+  if (!VectorValueCompare(this->benchmark_tensor_names_, ms_model_.GetOutputTensorNames())) {
     MS_LOG(ERROR) << "The output tensor name is wrong.";
     return RET_ERROR;
   }
@@ -979,7 +988,7 @@ int BenchmarkUnifiedApi::MarkAccuracy() {
       return status;
     }
   }
-  std::vector<MSTensor> outputs;
+  std::vector<MSTensor> outputs = ms_model_.GetOutputs();
   auto ret = ms_model_.Predict(ms_inputs_for_api_, &outputs, ms_before_call_back_, ms_after_call_back_);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Inference error ";

@@ -21,6 +21,7 @@
 #include "mindspore/core/ops/array_ops.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "include/common/utils/stub_tensor.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace pynative {
@@ -90,6 +91,8 @@ ValuePtr ScalarToDstDtypeValue(const ValuePtr &src_value, const TypeId &dst_type
 const char kOpsFunctionModelName[] = "mindspore.ops.functional";
 
 void CastOperation::DoCast(const FrontendOpRunInfoPtr &op_run_info) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeCast,
+                                     op_run_info->base_op_run_info.op_name, true);
   // Mixed precision conversion tensors which has cast dtype
   SetTensorMixPrecisionCast(op_run_info);
   // Implicit transform
@@ -250,6 +253,16 @@ PrimitivePtr CastOperation::GetPrimByTypeId(const TypeId &type_id) const {
     return iter->second;
   }
 
+#ifndef ENABLE_TEST
+  auto cast_prim = std::make_shared<Primitive>(kCastOpName);
+  std::vector<std::string> input_names = {"x", "dst_type"};
+  std::vector<std::string> output_names = {"output"};
+  cast_prim->AddAttr("input_names", MakeValue(input_names));
+  cast_prim->AddAttr("output_names", MakeValue(output_names));
+  type_prim_cache_[type_id] = cast_prim;
+  cast_prim->EnableSharedMutex();
+  return cast_prim;
+#else
   py::gil_scoped_acquire gil;
   const auto &cast_prim = python_adapter::GetPyFn(kOpsFunctionModelName, "cast");
   auto prim_adapter = cast_prim.cast<PrimitivePyAdapterPtr>();
@@ -263,7 +276,9 @@ PrimitivePtr CastOperation::GetPrimByTypeId(const TypeId &type_id) const {
     MS_LOG(EXCEPTION) << "Pyobj is empty";
   }
   type_prim_cache_[type_id] = primitive;
+  primitive->EnableSharedMutex();
   return primitive;
+#endif
 }
 
 ValuePtr CastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v, const TypeId &type_id,
@@ -286,7 +301,6 @@ ValuePtr CastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, cons
   cast_run_info->base_op_run_info.is_mixed_precision_cast = true;
   cast_run_info->base_op_run_info.next_op_name = op_name;
   cast_run_info->base_op_run_info.next_input_index = index;
-  cast_run_info->base_op_run_info.lazy_build = op_run_info->base_op_run_info.lazy_build;
   cast_run_info->base_op_run_info.use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
   cast_run_info->cell_obj_id = op_run_info->cell_obj_id;
   cast_run_info->base_op_run_info.device_target =

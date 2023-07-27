@@ -28,6 +28,7 @@ div = base.MultitypeFuncGraph("div", True)
 div is a metafuncgraph object which will div two objects according to input type
 using ".register" decorator
 """
+div.set_need_raise()
 
 
 @div.register("CSRTensor", "Tensor")

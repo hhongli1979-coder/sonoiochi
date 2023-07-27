@@ -84,8 +84,7 @@ std::map<std::string, std::vector<std::pair<KernelAttr, ElementwiseOpsGpuKernel:
     {"Erf", {REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kErf)}},
     {"Erfc", {REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kErfc)}},
     {"Abs",
-     {{ADD_UNARY_SAME_TYPE(ElwiseOpType::kAbs, kNumberTypeInt32, int32_t)},
-      REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kAbs),
+     {REGISTER_UNARY_ALL_INT_TYPE(ElwiseOpType::kAbs), REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kAbs),
       REGISTER_UNARY_COMPLEX_TYPE(ElwiseOpType::kAbs)}},
     {"Sqrt",
      {REGISTER_UNARY_ALL_INT_TYPE(ElwiseOpType::kSqrt), REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kSqrt),
@@ -120,10 +119,13 @@ std::map<std::string, std::vector<std::pair<KernelAttr, ElementwiseOpsGpuKernel:
     {"Expm1", {REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kExpm1), REGISTER_UNARY_COMPLEX_TYPE(ElwiseOpType::kExpm1)}},
     {"Mish", {REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kMish)}},
     {"Softsign", {REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kSoftsign)}},
-    {"Trunc", {REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kTrunc)}},
+    {"Trunc", {REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kTrunc), REGISTER_UNARY_ALL_INT_TYPE(ElwiseOpType::kTrunc)}},
     {"Floor", {REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kFloor)}},
     {"Ceil", {REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kCeil)}},
-    {"Round", {REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kRound)}},
+    {"Round",
+     {REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kRound),
+      {ADD_UNARY_SAME_TYPE(ElwiseOpType::kRound, kNumberTypeInt32, int32_t)},
+      {ADD_UNARY_SAME_TYPE(ElwiseOpType::kRound, kNumberTypeInt64, int64_t)}}},
     {"OnesLike",
      {REGISTER_UNARY_ALL_INT_TYPE(ElwiseOpType::kOnesLike), REGISTER_UNARY_FLOAT_TYPE(ElwiseOpType::kOnesLike),
       REGISTER_UNARY_COMPLEX_TYPE(ElwiseOpType::kOnesLike)}},
@@ -235,7 +237,7 @@ bool ElementwiseOpsGpuKernel::UnaryLaunchKernel(const std::vector<kernel::Addres
   auto output_ptr = reinterpret_cast<Out_t *>(outputs.at(kIndex0)->addr);
   auto ret =
     UnaryOpsCudaFunc<Op, Inp_t, Out_t>(ele_num_, input_ptr, output_ptr, reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_LAUNCH_STATUS(ret, kernel_name_);
+  CHECK_CUDA_STATUS(ret, kernel_name_);
   return true;
 }
 template <ElwiseOpType Op, typename In0_t, typename In1_t, typename Out_t>
@@ -246,7 +248,7 @@ bool ElementwiseOpsGpuKernel::BinaryLaunchKernel(const std::vector<kernel::Addre
   auto out_ptr = reinterpret_cast<Out_t *>(outputs.at(kIndex0)->addr);
   auto ret = BinaryOpsCudaFunc<Op, In0_t, In1_t, Out_t>(ele_num_, in0_ptr, in1_ptr, out_ptr,
                                                         reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_LAUNCH_STATUS(ret, kernel_name_);
+  CHECK_CUDA_STATUS(ret, kernel_name_);
   return true;
 }
 #define MS_ELEWISE_KERNEL_FACTORY_REG_BY_CREATOR(kernel)       \

@@ -19,6 +19,7 @@
 #include "nnacl/op_base.h"
 #include "nnacl/fp32/activation_fp32.h"
 #include "nnacl/kernel/default_kernel_base.h"
+#include "nnacl/tensor_c_utils.h"
 #ifdef ENABLE_FP16
 #include "nnacl/fp16/activation_fp16.h"
 #endif
@@ -29,11 +30,11 @@ typedef struct ActivationStruct {
   ActType act_type_;
 } ActivationStruct;
 
-int activation_resize(struct KernelBase *self) {
+int ActivationResize(struct KernelBase *self) {
   ActivationStruct *activation = (ActivationStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(activation);
-  self->thread_nr_ = self->update_thread_(TC_TYPE(PrimType_Activation, activation->act_type_), 1, 1,
-                                          GetElementNum(self->out_[0]), self->thread_nr_);
+  self->thread_nr_ = self->UpdateThread(TC_TYPE(PrimType_Activation, activation->act_type_), 1, 1,
+                                        GetElementNum(self->out_[0]), self->thread_nr_);
   return NNACL_OK;
 }
 
@@ -128,7 +129,7 @@ int activation_fp16_run(ActivationStruct *activation, int task_id, int count, in
   return NNACL_DISABLE_FP16;
 }
 
-int activation_do_compute(void *cdata, int task_id, float l, float r) {
+int ActivationImpl(void *cdata, int task_id, float l, float r) {
   ActivationStruct *activation = (ActivationStruct *)cdata;
 
   int ele_num = GetElementNum(activation->base.in_[0]);
@@ -153,8 +154,8 @@ int activation_do_compute(void *cdata, int task_id, float l, float r) {
   }
 }
 
-int activation_compute(struct KernelBase *self) {
-  return self->env_->parallel_launch(self->env_->thread_pool_, activation_do_compute, self, self->thread_nr_);
+int ActivationCompute(struct KernelBase *self) {
+  return self->env_->ParallelLaunch(self->env_->thread_pool_, ActivationImpl, self, self->thread_nr_);
 }
 
 KernelBase *CreateActivation(OpParameter *param, int data_type) {
@@ -181,10 +182,10 @@ KernelBase *CreateActivation(OpParameter *param, int data_type) {
 
   activation->data_type_ = data_type;
   activation->act_type_ = act->type_;
-  activation->base.prepare = default_prepare_1in_1out;
-  activation->base.resize = activation_resize;
-  activation->base.release = default_release;
-  activation->base.compute = activation_compute;
+  activation->base.Prepare = DefaultPrepare1In1Out;
+  activation->base.Release = DefaultRelease;
+  activation->base.Resize = ActivationResize;
+  activation->base.Compute = ActivationCompute;
   return (KernelBase *)activation;
 }
 

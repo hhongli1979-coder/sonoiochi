@@ -44,6 +44,7 @@
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "include/common/debug/dump_proto.h"
 #include "kernel/graph_kernel_info.h"
+#include "kernel/framework_utils.h"
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #endif
@@ -91,6 +92,7 @@ void CPUSession::Reorder(std::vector<CNodePtr> *node_list) const {
 }
 
 void CPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
 #if defined(__linux__) && defined(WITH_BACKEND)

@@ -24,7 +24,8 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
-#include "mindspore/core/ops/framework_ops.h"
+#include "ops/other_op_name.h"
+#include "ops/framework_ops.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_creator.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
@@ -46,6 +47,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/json_operation_utils.h"
 #include "include/backend/debug/profiler/profiling.h"
+#include "include/common/utils/compile_cache_context.h"
 
 namespace mindspore {
 namespace kernel {
@@ -113,6 +115,7 @@ constexpr auto KSleepInterval = 1000;
 const uint64_t kUSecondInSecond = 1000000;
 
 namespace {
+constexpr auto kPatternOpaque = "Opaque";
 inline bool Order(const nlohmann::json &json1, const nlohmann::json &json2) {
   return json1[kIndex].dump() < json2[kIndex].dump();
 }
@@ -242,6 +245,16 @@ std::vector<std::string> GetTuneOpsList(const std::string &d) {
   }
   return res;
 }
+
+std::string ReplaceString(const std::string &input, const std::string &search_str, const std::string &replace_str) {
+  auto ret = input;
+  size_t pos = ret.find(search_str);
+  while (pos != std::string::npos) {
+    ret.replace(pos, search_str.length(), replace_str);
+    pos = ret.find(search_str, pos + replace_str.length());
+  }
+  return ret;
+}
 }  // namespace
 
 void TbeKernelCompileManager::PrintProcessLog(const nlohmann::json &json,
@@ -301,7 +314,7 @@ std::string TbeKernelCompileManager::ParseOpPattern(const std::string &json_str)
   nlohmann::json result;
   if (!ParseJson(json_str, &result)) {
     MS_LOG(WARNING) << "Parse op pattern json error. Origin result: " << json_str;
-    return kernel::kPatternOpaque;
+    return kPatternOpaque;
   }
   return GetJsonValue<std::string>(result, "pattern");
 }
@@ -474,6 +487,28 @@ void TbeKernelCompileManager::SaveIOSizeInfo(const nlohmann::json &json, const s
   kernel_io_size_info_[json_name] = info;
 }
 
+void TbeKernelCompileManager::SetFusionOpsKernelIOSizeInfo(const std::vector<CNodePtr> &node_list) {
+  auto &context = CompileCacheContext::GetInstance();
+  for (const auto &node : node_list) {
+    if (!common::AnfAlgo::HasNodeAttr(kAttrIsUBFusionOp, node) ||
+        !common::AnfAlgo::GetNodeAttr<bool>(node, kAttrIsUBFusionOp)) {
+      continue;
+    }
+    auto full_name = node->fullname_with_scope();
+    const auto &cached_io_size_info = context.GetIOSizeInfo(full_name);
+    if (cached_io_size_info.json_name.empty()) {
+      continue;
+    }
+    KernelIOSizeInfo io_size_info;
+    const auto &json_name = cached_io_size_info.json_name;
+    full_name_to_json_name_[full_name] = json_name;
+    io_size_info.json_name = json_name;
+    io_size_info.input_size_list = cached_io_size_info.input_size_list;
+    io_size_info.output_size_list = cached_io_size_info.output_size_list;
+    kernel_io_size_info_[json_name] = io_size_info;
+  }
+}
+
 void TbeKernelCompileManager::SaveTaskInfo(const bool is_dynamic, const nlohmann::json &json,
                                            const std::string &json_name, const std::string &full_name, int task_id,
                                            int64_t scope_id) {
@@ -525,7 +560,8 @@ void TbeKernelCompileManager::QueryProcess(const std::string &type, const std::s
         failed_log_ += oss.str();
         MS_LOG(INFO) << "Single op compile failed. " << oss.str();
       } else {
-        MS_LOG(INFO) << "Op " << kernel_name << " " << type << " failed,\n except_msg : " << target_status.except_msg;
+        MS_LOG(INFO) << "Op " << kernel_name << " " << type << " failed,\n except_msg : "
+                     << ReplaceString(target_status.except_msg, "RuntimeError", "RuntimeErr");
         (void)failed_job->emplace_back(target_status.target_job_id);
       }
     }
@@ -830,6 +866,12 @@ void TbeKernelCompileManager::TbePreBuild(const KernelGraphPtr &kernel_graph) {
 
 std::pair<std::vector<CNodePtr>, std::vector<CNodePtr>> TbeKernelCompileManager::TbeSingleOpCompile(
   const std::vector<CNodePtr> &node_list) {
+  auto &context = CompileCacheContext::GetInstance();
+  if (context.FusionOpBuildInfoFlag()) {
+    MS_LOG(INFO) << "Set fusion ops kernel io size info.";
+    SetFusionOpsKernelIOSizeInfo(node_list);
+  }
+
   profiler::CollectHostInfo("Ascend", "Operator Compilation", "CreateAscendKernel_TbeSingleOpCompile", 0, 0, 0);
   MS_LOG(INFO) << "Single op parallel build start.";
   auto job_type = is_tune_flag_ ? kTune : kCompile;
@@ -852,6 +894,7 @@ JsonNameMap TbeKernelCompileManager::TbeFusionOpCompile(const std::vector<Fusion
   success_fusion_ops_.clear();
   nlohmann::json fusion_op;
   nlohmann::json build_json;
+  auto &context = CompileCacheContext::GetInstance();
   for (const auto &fusion_scope_iter : fusion_scopes) {
     fusion_op.clear();
     build_json.clear();
@@ -865,6 +908,14 @@ JsonNameMap TbeKernelCompileManager::TbeFusionOpCompile(const std::vector<Fusion
     // save all fusion ops to filter those compile succeed ops
     all_fusion_ops_[fusion_scope_iter.scope_id] = full_name;
     SaveIOSizeInfo(fusion_op, json_name, fusion_scope_iter.output_nodes);
+    if (CompileCacheEnable() && (kernel_io_size_info_.find(json_name) != kernel_io_size_info_.end())) {
+      const auto &io_size_info = kernel_io_size_info_[json_name];
+      CachedIOSizeInfo cached_io_size_info;
+      cached_io_size_info.json_name = json_name;
+      cached_io_size_info.input_size_list = io_size_info.input_size_list;
+      cached_io_size_info.output_size_list = io_size_info.output_size_list;
+      context.PushFullnameIoSizeInfo(full_name, cached_io_size_info);
+    }
     if (tbe::TbeUtils::SearchCache(json_name, false) != nullptr) {
       // cache exist, no need compile
       continue;

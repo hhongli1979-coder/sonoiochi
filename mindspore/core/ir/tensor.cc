@@ -36,6 +36,7 @@
 #include "utils/shape_utils.h"
 #include "utils/ordered_set.h"
 #include "utils/system/env.h"
+#include "utils/temp_file_manager.h"
 
 namespace mindspore {
 namespace tensor {
@@ -403,7 +404,9 @@ class TensorDataImpl : public TensorData {
     try {
       RemoveOffloadFile();
     } catch (const std::exception &e) {
-      MS_LOG(ERROR) << "Exception when cleaning tensor. Error info " << e.what();
+      MS_LOG(ERROR) << "Exception occurred when cleaning tensor. Error info " << e.what();
+    } catch (...) {
+      MS_LOG(ERROR) << "Exception occurred when cleaning tensor.";
     }
   }
 
@@ -451,11 +454,13 @@ class TensorDataImpl : public TensorData {
       if (fs->FileExist(file_path_)) {
         auto file = fs->CreateWriteFile(file_path_, "r+");
         MS_EXCEPTION_IF_NULL(file);
-        bool success = file->PRead(data_.get(), nbytes(), 0);
+        bool success = file->PRead(data_.get(), data_size_ * sizeof(T), 0);
         if (!success) {
           MS_LOG(WARNING) << "Tensor load data from file: " << file_path_ << " failed!";
         }
-        file->Close();
+        if (!file->Close()) {
+          MS_LOG(WARNING) << "Close tensor file: " << file_path_ << " failed!";
+        }
       } else {
         MS_LOG(WARNING) << "Invalid tensor file path: " << file_path_;
       }
@@ -497,13 +502,8 @@ class TensorDataImpl : public TensorData {
  private:
   void RemoveOffloadFile() {
     if (!file_path_.empty()) {
-      auto fs = mindspore::system::Env::GetFileSystem();
-      MS_EXCEPTION_IF_NULL(fs);
-      if (fs->FileExist(file_path_)) {
-        fs->DeleteFile(file_path_);
-      } else {
-        MS_LOG(WARNING) << "Invalid tensor file path: " << file_path_;
-      }
+      TempFileManager::GetInstance().RemoveFile(file_path_);
+      TempFileManager::GetInstance().UnRegister(file_path_);
       file_path_ = "";
     }
   }
@@ -729,6 +729,7 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
   padding_type_ = tensor.padding_type();
   device_event_ = tensor.device_event_;
   lazy_callback_ = tensor.lazy_callback_;
+  pin_mem_register_ = tensor.pin_mem_register_;
   user_data_ = tensor.user_data_;
   auto_grad_meta_data_ = tensor.auto_grad_meta_data_;
   compression_type_ = tensor.compression_type_;
@@ -842,6 +843,7 @@ Tensor::Tensor(TypeId origin_data_type, const ShapeVector &shape, size_t compres
 Tensor::~Tensor() {
   try {
     UnPinMemory();
+    pin_mem_register_ = nullptr;
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "Exception when destruct tensor. Error info " << e.what();
   }
@@ -870,6 +872,8 @@ void Tensor::ExecuteLazyTask() const {
 DeviceSyncPtr Tensor::device_address() const {
   if (address_future_ != nullptr) {
     device_sync_ = address_future_->Get();
+    device_sync_->set_original_ref_count(SIZE_MAX);
+    device_sync_->ResetRefCount();
   }
   return device_sync_;
 }
@@ -905,6 +909,7 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     }
     if (!is_parameter_) {
       id_ = tensor.id_;
+      auto_grad_meta_data_ = tensor.auto_grad_meta_data_;
     }
     event_ = tensor.event_;
     need_wait_ = tensor.need_wait_;
@@ -935,6 +940,9 @@ abstract::AbstractBasePtr Tensor::ToAbstract() {
     abs_tensor = std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
   } else {
     abs_tensor->set_value(shared_from_base<Tensor>());
+  }
+  if (is_adapter()) {
+    abs_tensor->set_is_adapter(true);
   }
   return abs_tensor;
 }
@@ -981,9 +989,7 @@ std::string Tensor::ToStringRepr() const {
 
 void Tensor::data_sync(bool need_wait) const {
   if (need_wait) {
-    if (address_future_ != nullptr) {
-      device_sync_ = address_future_->Get();
-    }
+    device_sync_ = device_address();
     ExecuteLazyTask();
     Wait();
   }
@@ -1057,8 +1063,11 @@ bool Tensor::Offload(const std::string &file_path) {
   auto data_ptr = data_->data();
   auto file = fs->CreateWriteFile(file_path);
   MS_EXCEPTION_IF_NULL(file);
-  bool success = file->PWrite(data_ptr, data_->nbytes(), 0);
-  file->Close();
+  TempFileManager::GetInstance().Register(file_path);
+  bool success = file->PWrite(data_ptr, LongToSize(data_->nbytes()), 0);
+  if (!file->Close()) {
+    MS_LOG(WARNING) << "Close tensor file: " << file_path << " failed!";
+  }
   if (!success) {
     MS_LOG(WARNING) << "Tensor write data to file: " << file_path << " failed!";
     return false;
@@ -1219,7 +1228,7 @@ void Tensor::PinMemory(PinnedMemRegister *pin_mem_register) {
     return;
   }
   pin_mem_register_ = pin_mem_register;
-  pin_mem_register_->RegisterPinnedMem(data_c(), data().nbytes());
+  pin_mem_register_->RegisterPinnedMem(data_c(), Size());
 }
 
 void Tensor::UnPinMemory() {

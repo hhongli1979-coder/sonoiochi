@@ -110,7 +110,7 @@ bool ClusterContext::Finalize(uint32_t timeout) {
   bool force = (timeout == 0);
   uint32_t interval = 5;
   while (!node_base_->Finalize(force)) {
-    MS_LOG(WARNING) << "Retry to finalize the node...";
+    MS_LOG(WARNING) << "Retry to finalize the node and exit cluster...";
     (void)sleep(interval);
   }
   finalized_ = true;
@@ -193,7 +193,7 @@ bool ClusterContext::BuildCluster() {
   };
   EXECUTE_WITH_RETRY(check_func, retry_num, topology::kExecuteInterval, "Topology build timed out.");
 
-  MS_LOG(INFO) << "Cluster is successfully initialized.";
+  MS_LOG(WARNING) << "Cluster is successfully initialized.";
   PostProcess();
   return true;
 }
@@ -271,7 +271,7 @@ void ClusterContext::PostProcess() {
     // 2. Set this node's client ip address in this cluster.
     const std::string &client_ip_in_cluster = cgn->client_ip();
     MS_LOG(INFO) << "Client ip address in this cluster of this compute graph node is " << client_ip_in_cluster;
-    common::SetEnv(kEnvWorkerIp, client_ip_in_cluster.c_str());
+    (void)common::SetEnv(kEnvWorkerIp, client_ip_in_cluster.c_str());
 
     // 3. Set port range of this node.
     std::string port_range_pb = cgn->GetMetadata(kNodePortRange);

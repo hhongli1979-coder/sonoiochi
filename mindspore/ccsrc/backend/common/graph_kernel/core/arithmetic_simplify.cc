@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -421,15 +421,17 @@ class ExtraReduce1PatternTree : public PatternTree {
     inner::GraphBuilder gb("");
     auto new_axes_tensornode = gb.Tensor(axes);
     (*para_to_ref)['D'] = new_axes_tensornode;
-    para_to_ref->erase('B');
-    para_to_ref->erase('C');
+    (void)para_to_ref->erase('B');
+    (void)para_to_ref->erase('C');
     return para_to_ref;
   }
 
  protected:
   bool CheckAttributes(const inner::NodePtr &origin_root) const override {
+    auto first_reduce_shape = origin_root->input(0)->shape;
     return (GetValue<bool>((origin_root->inputs()[0])->attrs().find("keep_dims")->second) ==
-            GetValue<bool>(origin_root->attrs().find("keep_dims")->second));
+              GetValue<bool>(origin_root->attrs().find("keep_dims")->second) &&
+            !IsDynamicRank(first_reduce_shape));
   }
   mindspore::HashMap<PatternNodePtr, inner::DAttrs> SetAttributes(const inner::NodePtr &origin_root) override {
     auto attrs_map = PatternTree::SetAttributes(origin_root);
@@ -492,9 +494,24 @@ class TransposePatternTree : public PatternTree {
   explicit TransposePatternTree(const std::string &pattern_str) : PatternTree(pattern_str) {}
   ~TransposePatternTree() = default;
 
+  std::shared_ptr<ParaMap> UpdateParameters(const inner::NodePtr &origin_root,
+                                            const std::shared_ptr<ParaMap> &para_to_ref) const override {
+    MS_EXCEPTION_IF_NULL(para_to_ref);
+    inner::GraphBuilder gb("");
+    auto out_shape = origin_root->shape;
+    auto out_shape_tensornode = gb.Tensor(out_shape);
+    (*para_to_ref)['C'] = out_shape_tensornode;
+    (void)para_to_ref->erase('B');
+    return para_to_ref;
+  }
+
  protected:
   bool CheckAttributes(const inner::NodePtr &origin_root) const override {
     auto input_shape = origin_root->input(0)->shape;
+    if (IsDynamicRank(input_shape)) {
+      MS_LOG(DEBUG) << "Skip dynamic rank case";
+      return false;
+    }
     auto perm_tensornode = std::dynamic_pointer_cast<inner::ConstTensorNode>(origin_root->input(1));
     MS_EXCEPTION_IF_NULL(perm_tensornode);
     auto perm =
@@ -521,21 +538,11 @@ class TransposePatternTree : public PatternTree {
     for (const auto &axes : exchange_axes) {
       auto l = axes.first < axes.second ? axes.first : axes.second;
       auto r = axes.first < axes.second ? axes.second : axes.first;
-      if (std::count_if(input_shape.begin() + l, input_shape.begin() + r + 1, [](int64_t s) { return s > 1; }) > 1) {
+      if (std::count_if(input_shape.begin() + l, input_shape.begin() + r + 1, [](int64_t s) { return s != 1; }) > 1) {
         return false;
       }
     }
     return true;
-  }
-
-  std::shared_ptr<ParaMap> UpdateParameters(const inner::NodePtr &origin_root,
-                                            const std::shared_ptr<ParaMap> &para_to_ref) const override {
-    inner::GraphBuilder gb("");
-    auto out_shape = origin_root->shape;
-    auto out_shape_tensornode = gb.Tensor(out_shape);
-    (*para_to_ref)['C'] = out_shape_tensornode;
-    para_to_ref->erase('B');
-    return para_to_ref;
   }
 
   mindspore::HashMap<PatternNodePtr, inner::DAttrs> SetAttributes(const inner::NodePtr &origin_root) override {
@@ -551,19 +558,35 @@ class ReshapePatternTree : public PatternTree {
   explicit ReshapePatternTree(const std::string &pattern_str) : PatternTree(pattern_str) {}
   ~ReshapePatternTree() = default;
 
+  std::shared_ptr<ParaMap> UpdateParameters(const inner::NodePtr &origin_root,
+                                            const std::shared_ptr<ParaMap> &para_to_ref) const override {
+    MS_EXCEPTION_IF_NULL(para_to_ref);
+    inner::GraphBuilder gb("");
+    auto out_shape = origin_root->shape;
+    auto out_shape_tensornode = gb.Tensor(out_shape);
+    (*para_to_ref)['C'] = out_shape_tensornode;
+    (void)para_to_ref->erase('B');
+    return para_to_ref;
+  }
+
  protected:
   mindspore::HashMap<PatternNodePtr, inner::DAttrs> SetAttributes(const inner::NodePtr &origin_root) override {
     auto attrs_map = PatternTree::SetAttributes(origin_root);
     attrs_map[this->rhs_root()] = {{"format", MakeValue(origin_root->format)}};
     return attrs_map;
   }
+};
 
-  std::shared_ptr<ParaMap> UpdateParameters(const inner::NodePtr &origin_root,
-                                            const std::shared_ptr<ParaMap> &para_to_ref) const override {
-    MS_EXCEPTION_IF_NULL(para_to_ref);
-    para_to_ref->erase('B');
-    (void)origin_root;
-    return para_to_ref;
+class FloatCheckPatternTree : public PatternTree {
+ public:
+  explicit FloatCheckPatternTree(const std::string &pattern_str) : PatternTree(pattern_str) {}
+  ~FloatCheckPatternTree() = default;
+
+ protected:
+  bool CheckAttributes(const inner::NodePtr &origin_root) const override {
+    auto type_id = origin_root->type;
+    return (type_id == kNumberTypeFloat || type_id == kNumberTypeFloat16 || type_id == kNumberTypeFloat32 ||
+            type_id == kNumberTypeFloat64);
   }
 };
 
@@ -659,7 +682,7 @@ static std::vector<Expression> expressions = {
   {47, "RealDiv(A,Sqrt(A))=Sqrt(A)", EXPR_PATTERN(PatternTree)},
   {48, "RealDiv(A,Sqrt(B))=Mul(A,Rsqrt(B))", EXPR_PATTERN(PatternTree)},
   {49, "RealDiv(A,Rsqrt(B))=Mul(A,Sqrt(B))", EXPR_PATTERN(PatternTree)},
-  {50, "RealDiv(A,const1)=Mul(A,Reciprocal(const1))", EXPR_PATTERN(PatternTree)},
+  {50, "RealDiv(A,const1)=Mul(A,Reciprocal(const1))", EXPR_PATTERN(FloatCheckPatternTree)},
   {51, "RealDiv(RealDiv(A,B),RealDiv(C,D))=RealDiv(Mul(A,D),Mul(B,C))", EXPR_PATTERN(PatternTree)},
   {52, "RealDiv(Neg(A),const1)=RealDiv(A,Neg(const1))", EXPR_PATTERN(PatternTree)},
   {53, "RealDiv(RealDiv(A,B),C)=RealDiv(A,Mul(B,C))", EXPR_PATTERN(PatternTree)},
@@ -773,20 +796,28 @@ bool ArithmeticSimplify::DoConstantFold(const inner::LiteGraphPtr &litegraph) {
   return changed;
 }
 
-void ReorganizeEmptyGraph(const inner::LiteGraphPtr &litegraph) {
+bool ReorganizeEmptyGraph(const inner::LiteGraphPtr &litegraph) {
   auto &outputs = litegraph->GetOutputs();
   for (size_t i = 0; i < outputs.size(); i++) {
+    MS_EXCEPTION_IF_NULL(outputs[i]);
+    auto out_shape = outputs[i]->shape;
     if (outputs[i]->NodeType() == inner::NType::Tensor) {
+      if (IsDynamic(out_shape)) {
+        return false;
+      }
       inner::GraphBuilder gb;
       auto op_ptr = gb.BroadcastTo(outputs[i], outputs[i]->shape);
       litegraph->SetOutput(i, op_ptr);
     } else if (outputs[i]->NodeType() == inner::NType::Parameter) {
+      if (IsDynamic(out_shape)) {
+        return false;
+      }
       inner::GraphBuilder gb;
       auto op_ptr = gb.Reshape(outputs[i], outputs[i]->shape);
       litegraph->SetOutput(i, op_ptr);
     }
   }
-  return;
+  return true;
 }
 
 bool ArithmeticSimplify::Run(const FuncGraphPtr &func_graph) {
@@ -812,7 +843,9 @@ bool ArithmeticSimplify::Run(const FuncGraphPtr &func_graph) {
       if (!change_anf_graph) {
         continue;
       }
-      ReorganizeEmptyGraph(lg);
+      if (!ReorganizeEmptyGraph(lg)) {
+        continue;
+      }
       auto new_funcgraph = GkUtils::LiteGraph2AnfGraph(lg, Callback::Instance());
       if (new_funcgraph == nullptr) {
         continue;

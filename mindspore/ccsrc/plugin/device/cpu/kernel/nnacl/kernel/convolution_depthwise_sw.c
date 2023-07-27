@@ -31,7 +31,7 @@ int ConvDwSWMallocWeightBiasData(ConvolutionBaseStruct *conv) {
   int malloc_size = NNACL_MAX(conv->compute_.out_c_, C4NUM * OC4);
   if (conv->bias_data_ == NULL) {
     NNACL_CHECK_MALLOC_SIZE(malloc_size * sizeof(float));
-    conv->bias_data_ = conv->base_.env_->alloc(conv->base_.env_->allocator_, malloc_size * sizeof(float));
+    conv->bias_data_ = conv->base_.env_->Alloc(conv->base_.env_->allocator_, malloc_size * sizeof(float));
     NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv->bias_data_);
   }
   memset(conv->bias_data_, 0, malloc_size * sizeof(float));
@@ -53,7 +53,7 @@ int ConvDwSWInitPackedInputOutput(ConvolutionDepthwiseSWStruct *conv_dw) {
   int pack_input_size = conv_input_bhw * C4NUM * IC4;
   NNACL_CHECK_MALLOC_SIZE(pack_input_size * sizeof(float));
   conv_dw->packed_input_ =
-    (float *)conv_dw->conv_.base_.env_->alloc(conv_dw->conv_.base_.env_->allocator_, pack_input_size * sizeof(float));
+    (float *)conv_dw->conv_.base_.env_->Alloc(conv_dw->conv_.base_.env_->allocator_, pack_input_size * sizeof(float));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv_dw->packed_input_);
 
   int OC4 = UP_DIV(conv_dw->conv_.compute_.out_c_, C4NUM);
@@ -63,7 +63,7 @@ int ConvDwSWInitPackedInputOutput(ConvolutionDepthwiseSWStruct *conv_dw) {
   int pack_output_size = output_bhw * C4NUM * OC4;
   NNACL_CHECK_MALLOC_SIZE(pack_output_size * sizeof(float));
   conv_dw->packed_output_ =
-    (float *)conv_dw->conv_.base_.env_->alloc(conv_dw->conv_.base_.env_->allocator_, pack_output_size * sizeof(float));
+    (float *)conv_dw->conv_.base_.env_->Alloc(conv_dw->conv_.base_.env_->allocator_, pack_output_size * sizeof(float));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv_dw->packed_output_);
   return NNACL_OK;
 }
@@ -81,9 +81,9 @@ int ConvDwSWRun(void *cdata, int task_id, float l, float r) {
 
 void ConvDwSWFreePackedInputOutput(ConvolutionDepthwiseSWStruct *conv_dw) {
   if (conv_dw->need_align_) {
-    conv_dw->conv_.base_.env_->free(conv_dw->conv_.base_.env_->allocator_, conv_dw->packed_input_);
+    conv_dw->conv_.base_.env_->Free(conv_dw->conv_.base_.env_->allocator_, conv_dw->packed_input_);
     conv_dw->packed_input_ = NULL;
-    conv_dw->conv_.base_.env_->free(conv_dw->conv_.base_.env_->allocator_, conv_dw->packed_output_);
+    conv_dw->conv_.base_.env_->Free(conv_dw->conv_.base_.env_->allocator_, conv_dw->packed_output_);
     conv_dw->packed_output_ = NULL;
   }
 }
@@ -94,7 +94,7 @@ void ConvDwSWPackWeight(ConvolutionBaseStruct *conv) {
   PackNCHWToNC4HW4Fp32(origin_weight, conv->packed_weight_, 1, conv->compute_.kernel_hw_, conv->compute_.out_c_);
 }
 
-int convolution_depthwise_sw_resize(KernelBase *self) {
+int ConvolutionDepthwiseSWResize(KernelBase *self) {
   ConvolutionDepthwiseSWStruct *conv_dw = (ConvolutionDepthwiseSWStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv_dw);
   int ret = ConvBasePrepare(&conv_dw->conv_);
@@ -111,7 +111,7 @@ int convolution_depthwise_sw_resize(KernelBase *self) {
   return NNACL_OK;
 }
 
-int convolution_depthwise_sw_compute(KernelBase *self) {
+int ConvolutionDepthwiseSWCompute(KernelBase *self) {
   ConvolutionDepthwiseSWStruct *conv_dw = (ConvolutionDepthwiseSWStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv_dw);
 
@@ -146,7 +146,7 @@ int convolution_depthwise_sw_compute(KernelBase *self) {
     conv_dw->packed_output_ = output_ptr;
   }
 
-  ret = self->env_->parallel_launch(self->env_->thread_pool_, ConvDwSWRun, self, self->thread_nr_);
+  ret = self->env_->ParallelLaunch(self->env_->thread_pool_, ConvDwSWRun, self, self->thread_nr_);
 
   if (conv_dw->need_align_) {
     PackNHWCXToNHWCFp32(conv_dw->packed_output_, output_ptr, conv_dw->conv_.compute_.out_n_,
@@ -157,7 +157,7 @@ int convolution_depthwise_sw_compute(KernelBase *self) {
   return ret;
 }
 
-int convolution_depthwise_sw_prepare(KernelBase *self) {
+int ConvolutionDdepthwiseSWPrepare(KernelBase *self) {
   NNACL_CHECK_FALSE(self->in_size_ < TWO_TENSOR, NNACL_INPUT_TENSOR_ERROR);
   NNACL_CHECK_FALSE(self->out_size_ < ONE_TENSOR, NNACL_OUTPUT_TENSOR_ERROR);
 
@@ -178,7 +178,7 @@ int convolution_depthwise_sw_prepare(KernelBase *self) {
   return ConvBaseInitConvWeightBias(&conv_dw->conv_);
 }
 
-int convolution_depthwise_sw_release(KernelBase *self) {
+int ConvolutionDepthwiseSWRelease(KernelBase *self) {
   ConvolutionBaseStruct *conv = (ConvolutionBaseStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv);
   ConvBaseRelease(conv);
@@ -192,9 +192,9 @@ KernelBase *CreateConvDwSW(ConvParameter *conv_param) {
 
   conv_dw->conv_.malloc_weight_bias_ = ConvDwSWMallocWeightBiasData;
   conv_dw->conv_.pack_weight_ = ConvDwSWPackWeight;
-  conv_dw->conv_.base_.resize = convolution_depthwise_sw_resize;
-  conv_dw->conv_.base_.compute = convolution_depthwise_sw_compute;
-  conv_dw->conv_.base_.prepare = convolution_depthwise_sw_prepare;
-  conv_dw->conv_.base_.release = convolution_depthwise_sw_release;
+  conv_dw->conv_.base_.Resize = ConvolutionDepthwiseSWResize;
+  conv_dw->conv_.base_.Compute = ConvolutionDepthwiseSWCompute;
+  conv_dw->conv_.base_.Prepare = ConvolutionDdepthwiseSWPrepare;
+  conv_dw->conv_.base_.Release = ConvolutionDepthwiseSWRelease;
   return (KernelBase *)conv_dw;
 }

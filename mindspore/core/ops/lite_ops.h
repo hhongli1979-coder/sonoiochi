@@ -17,13 +17,11 @@
 #ifndef MINDSPORE_CORE_BASE_LITE_OPS_H_
 #define MINDSPORE_CORE_BASE_LITE_OPS_H_
 
-#include <iostream>
 #include <memory>
-#include <string>
 #include "ir/anf.h"
 #include "ir/primitive.h"
-#include "utils/flags.h"
 #include "utils/hash_map.h"
+#include "ops/lite_op_name.h"
 
 namespace mindspore {
 namespace prim {
@@ -80,6 +78,8 @@ GVAR_DEF(PrimitivePtr, kPrimMatMulFusion, std::make_shared<Primitive>("MatMulFus
 GVAR_DEF(PrimitivePtr, kPrimDynamicQuant, std::make_shared<Primitive>("DynamicQuant"));
 GVAR_DEF(PrimitivePtr, kPrimPartialFusion, std::make_shared<Primitive>("PartialFusion"));
 GVAR_DEF(PrimitivePtr, kPrimFSEDecode, std::make_shared<Primitive>("FSEDecode"));
+GVAR_DEF(PrimitivePtr, kPrimKVCacheMgr, std::make_shared<Primitive>("KVCacheMgr"));
+GVAR_DEF(PrimitivePtr, kPrimMakeTupleV2, std::make_shared<Primitive>("make_tuple"));
 }  // namespace prim
 }  // namespace mindspore
 

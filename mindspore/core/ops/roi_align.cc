@@ -59,9 +59,8 @@ class ROIAlignInfer : public abstract::OpInferBase {
     if (IsDynamicRank(feature_shape)) {
       out_c = abstract::Shape::kShapeDimAny;
     } else {
-      constexpr int64_t kFeatureShapeSize = 4;
-      (void)CheckAndConvertUtils::CheckInteger("rank of feature shape", SizeToLong(feature_shape.size()), kLessEqual,
-                                               kFeatureShapeSize, op_name);
+      (void)CheckAndConvertUtils::CheckInRange("rank of feature shape", SizeToLong(feature_shape.size()), kIncludeBoth,
+                                               {1, 4}, op_name);
       out_c = feature_shape[kInputIndex1];
     }
     if (IsDynamicRank(rois_shape)) {
@@ -119,7 +118,7 @@ int64_t ROIAlign::get_pooled_height() const {
 }
 
 void ROIAlign::set_pooled_width(const int64_t pooled_width) {
-  (void)this->AddAttr(kPooledHeight, api::MakeValue(pooled_width));
+  (void)this->AddAttr(kPooledWidth, api::MakeValue(pooled_width));
 }
 
 int64_t ROIAlign::get_pooled_width() const {

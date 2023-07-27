@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -78,7 +78,7 @@ std::map<size_t, size_t> GetActionTensors(const std::shared_ptr<device::SwapActi
     MS_EXCEPTION_IF_NULL(tensor_info);
     std::vector<size_t> real_tensor_ids;
     if (tensor_info->fused_tensor_ids_.empty()) {
-      real_tensor_ids.emplace_back(tensor_info->tensor_id_);
+      (void)real_tensor_ids.emplace_back(tensor_info->tensor_id_);
     } else {
       real_tensor_ids = tensor_info->fused_tensor_ids_;
     }
@@ -96,16 +96,16 @@ std::map<size_t, size_t> GetActionTensors(const std::shared_ptr<device::SwapActi
       if (real_parameter_iter == real_parameters.end()) {
         const auto &output_addr = AnfAlgo::GetMutableOutputAddr(node, real_tensor_info->index_, false);
         tensor_indexes[real_tensor_id] = {fixed_device_address->size()};
-        fixed_device_address->emplace_back(output_addr.get());
+        (void)fixed_device_address->emplace_back(output_addr.get());
       } else {
         tensor_indexes[real_tensor_id] = {real_parameter_index->size()};
-        real_parameter_index->emplace_back(real_parameter_iter->second);
-        is_real_parameter.insert(real_tensor_id);
+        (void)real_parameter_index->emplace_back(real_parameter_iter->second);
+        (void)is_real_parameter.insert(real_tensor_id);
       }
     }
   }
   for (auto &tensor_index : tensor_indexes) {
-    if (is_real_parameter.count(tensor_index.first)) {
+    if (is_real_parameter.find(tensor_index.first) != is_real_parameter.end()) {
       tensor_index.second += fixed_device_address->size();
     }
   }
@@ -131,24 +131,25 @@ void GenActionIndexList(const std::map<size_t, size_t> &tensors_id_index_map,
     MS_EXCEPTION_IF_NULL(tensor_info);
     if (tensor_action->action_ == device::SwapActionType::kAllocHBM) {
       std::vector<size_t> indexes;
-      std::transform(tensor_info->fused_tensor_ids_.begin(), tensor_info->fused_tensor_ids_.end(),
-                     std::back_inserter(indexes), [&](size_t tensor_id) { return tensors_id_index_map.at(tensor_id); });
-      alloc_action_map.emplace_back(indexes);
+      (void)std::transform(tensor_info->fused_tensor_ids_.begin(), tensor_info->fused_tensor_ids_.end(),
+                           std::back_inserter(indexes),
+                           [&](size_t tensor_id) { return tensors_id_index_map.at(tensor_id); });
+      (void)alloc_action_map.emplace_back(indexes);
     } else if (tensor_action->action_ != device::SwapActionType::kUnDefined) {
       const auto tensor_id = tensor_info->tensor_id_;
-      move_action_map[tensor_action->action_].emplace_back(tensors_id_index_map.at(tensor_id));
+      (void)move_action_map[tensor_action->action_].emplace_back(tensors_id_index_map.at(tensor_id));
     } else {
       MS_LOG(EXCEPTION) << "Undefined swap action type.";
     }
   }
-  std::transform(alloc_action_map.begin(), alloc_action_map.end(), std::back_inserter(*actor_actions),
-                 [](const std::vector<size_t> &tensor_idxes) {
-                   return std::make_pair(device::SwapActionType::kAllocHBM, tensor_idxes);
-                 });
-  std::transform(move_action_map.begin(), move_action_map.end(), std::back_inserter(*actor_actions),
-                 [](const std::pair<device::SwapActionType, vector<size_t>> &action) {
-                   return std::make_pair(action.first, action.second);
-                 });
+  (void)std::transform(alloc_action_map.begin(), alloc_action_map.end(), std::back_inserter(*actor_actions),
+                       [](const std::vector<size_t> &tensor_idxes) {
+                         return std::make_pair(device::SwapActionType::kAllocHBM, tensor_idxes);
+                       });
+  (void)std::transform(move_action_map.begin(), move_action_map.end(), std::back_inserter(*actor_actions),
+                       [](const std::pair<device::SwapActionType, vector<size_t>> &action) {
+                         return std::make_pair(action.first, action.second);
+                       });
 }
 
 std::shared_ptr<device::SwapContext> GetSwapContext() {
@@ -195,13 +196,14 @@ void MemSwapScheduler::GetRealParameters(const KernelGraphPtr &graph, const Cont
     if (parser->IsControlFlowDataArrow(graph, input)) {
       const auto &front_node = GetFrontNodeByKernelGraph(input, graph.get());
       const size_t index = source_actor->FetchNodePosition(front_node);
-      real_parameters.insert({input, index});
+      (void)real_parameters.insert({input, index});
     }
   }
   real_parameters_[graph->graph_id()].swap(real_parameters);
 }
 
-void MemSwapScheduler::AddSwappableRootParameter(const mindspore::runtime::GraphCompilerInfo &graph_compiler_info) {
+void MemSwapScheduler::AddSwappableRootParameter(
+  const mindspore::runtime::GraphCompilerInfo &graph_compiler_info) const {
   DeviceContext *device_context = nullptr;
   std::shared_ptr<device::SwapManager> swap_manager = nullptr;
   for (const auto &context : graph_compiler_info.device_contexts_) {
@@ -237,7 +239,7 @@ void MemSwapScheduler::AddSwappableRootParameter(const mindspore::runtime::Graph
 
 void MemSwapScheduler::AddSwappableTensors(const mindspore::device::DeviceContext *device_context,
                                            const std::shared_ptr<device::SwapStrategy> &strategy,
-                                           const KernelGraphPtr &graph) {
+                                           const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(device_context);
   const auto &swap_manager = device_context->device_res_manager_->swap_manager();
   MS_EXCEPTION_IF_NULL(swap_manager);
@@ -302,7 +304,7 @@ void MemSwapScheduler::BuildSwapActorForGraph(const KernelGraphPtr &graph, const
     const string swap_actor_name = kMemSwapActorNamePrefix + std::to_string(swap_actor_num++);
     auto swap_actor = std::make_shared<MemorySwapActor>(swap_actor_name, recorder_aid_, kDefaultStreamIndex,
                                                         fixed_device_address, device_context, actor_actions);
-    actors->emplace_back(swap_actor);
+    (void)actors->emplace_back(swap_actor);
     // Link data arrow from EntranceActor to MemorySwapActor later in Link
     data_dependency_[graph_id][swap_actor].swap(real_parameter_index);
     action_actor_map_[graph_id][iter.first] = swap_actor;

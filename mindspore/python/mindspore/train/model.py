@@ -50,7 +50,7 @@ from mindspore.common.api import _pynative_executor
 from mindspore.dataset.core.config import get_debug_mode
 from mindspore.dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 from mindspore.train import amp
-from mindspore._c_expression import _set_dataset_mode_config
+from mindspore._c_expression import _framework_profiler_step_start, _framework_profiler_step_end
 
 
 def _transfer_tensor_to_tuple(inputs):
@@ -67,6 +67,17 @@ class _StepSync(Callback):
     @staticmethod
     def step_end(run_context):
         _pynative_executor.sync()
+
+
+class _FrameworkProfilerCallback(Callback):
+    """
+    Profiler callback of framework for training.
+    """
+    def step_begin(self, run_context):
+        _framework_profiler_step_start()
+
+    def step_end(self, run_context):
+        _framework_profiler_step_end()
 
 
 def _save_final_ckpt(func):
@@ -223,6 +234,7 @@ class Model:
         self.need_load_ckpt = False
         self._lite_predictor = None
         self._mindspore_lite = None
+        self._lite_infer = True  # if backend lite infer fails, set False
 
     def _check_for_graph_cell(self, kwargs):
         """Check for graph cell"""
@@ -582,9 +594,10 @@ class Model:
         cb_params.train_dataset = train_dataset
         cb_params.list_callback = self._transform_callbacks(callbacks)
         valid_infos = (valid_dataset, valid_frequency, valid_dataset_sink_mode)
+        cb_params.list_callback.insert(0, _FrameworkProfilerCallback())
         if context.get_context("mode") == context.PYNATIVE_MODE:
             cb_params.list_callback.insert(0, _StepSync())
-            callbacks = cb_params.list_callback
+        callbacks = cb_params.list_callback
         cb_params.train_dataset_element = None
         cb_params.network = self._network
         # Embedding cache server only run one step.
@@ -628,7 +641,6 @@ class Model:
             initial_epoch (int): Epoch at which to start train, it used for resuming a previous training run.
                                  Default: 0.
         """
-        _set_dataset_mode_config('sink')
         is_graph = (context.get_context("mode") == context.GRAPH_MODE)
         dataset_size = train_dataset.get_dataset_size()
         if dataset_size % sink_size != 0:
@@ -869,7 +881,6 @@ class Model:
             initial_epoch (int): Epoch at which to start train, it used for resuming a previous training run.
                                  Default: 0.
         """
-        _set_dataset_mode_config('normal')
         dataset_helper, _ = self._exec_preprocess(is_train=True,
                                                   dataset=train_dataset,
                                                   dataset_sink_mode=False,
@@ -1297,7 +1308,6 @@ class Model:
         Returns:
             Dict, which returns the loss value and metrics values for the model in the test mode.
         """
-        _set_dataset_mode_config('sink')
         run_context = RunContext(cb_params)
 
         dataset_helper, eval_network = self._exec_preprocess(is_train=False,
@@ -1344,7 +1354,6 @@ class Model:
         Returns:
             Dict, which returns the loss value and metrics values for the model in the test mode.
         """
-        _set_dataset_mode_config('normal')
         run_context = RunContext(cb_params)
         cb_params.dataset_sink_mode = False
         list_callback.on_eval_begin(run_context)
@@ -1555,15 +1564,18 @@ class Model:
         """
         if backend not in ['lite', None]:
             raise ValueError(f"For Model.predict, `backend` should be 'lite' or None, but got {backend}")
-        if backend == "lite":
+        if backend == "lite" and self._lite_infer:
             # pylint: disable=broad-except
             try:
                 return self._predict_lite(*predict_data)
             except RuntimeError:
+                self._lite_infer = False
                 logger.warning("Lite inference failed, fallback to original inference!")
             except ImportError:
+                self._lite_infer = False
                 logger.warning("Import mindspore_lite failed, fallback to original inference!")
             except BaseException as e:
+                self._lite_infer = False
                 logger.warning(f"Lite inference failed, {e.__str__()}, fallback to original inference!")
 
         self._check_network_mode(self._predict_network, False)
@@ -1680,7 +1692,7 @@ class Model:
         return train_network.parameter_layout_dict
 
 
-    def infer_predict_layout(self, *predict_data):
+    def infer_predict_layout(self, *predict_data, skip_backend_compile=False):
         """
         Generate parameter layout for the predict network in 'AUTO_PARALLEL' or 'SEMI_AUTO_PARALLEL' mode.
 
@@ -1693,6 +1705,9 @@ class Model:
             predict_data (Union[Tensor, list[Tensor], tuple[Tensor]], optional):
                 The predict data, can be a single tensor,
                 a list of tensor, or a tuple of tensor.
+            skip_backend_compile (bool): Only run the frontend compile process,
+                skip the compile process on the device side. Set this flag to True may
+                lead to recompiling process can not hit cache.
 
         Returns:
             Dict, Parameter layout dictionary used for load distributed checkpoint.
@@ -1728,7 +1743,14 @@ class Model:
         predict_net = self._predict_network
         # Unlike the cases in build_train_network() and build_eval_network(), 'multi_subgraphs' is not set
         predict_net = self._check_network_mode(predict_net, False)
-        predict_net.compile(*predict_data)
+        if skip_backend_compile:
+            origin_phase = predict_net.phase
+            predict_net.phase = "export." + predict_net.phase
+            predict_net.compile(*predict_data)
+            # set phase back to prevent from hitting incomplete compile cache
+            predict_net.phase = origin_phase
+        else:
+            predict_net.compile(*predict_data)
         return predict_net.parameter_layout_dict
 
     def _flush_from_cache(self, cb_params):

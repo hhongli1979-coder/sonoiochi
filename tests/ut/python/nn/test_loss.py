@@ -246,7 +246,6 @@ def test_cross_entropy_loss():
     loss(input_data, target_data)
 
 
-
 def test_cross_entropy_ops_abnormal_input():
     """
     Feature: Test abnormal input of CrossEntropyLoss.

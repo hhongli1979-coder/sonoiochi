@@ -19,6 +19,8 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "backend/operator/ops_backend_infer_function.h"
 #include "pybind_api/gil_scoped_long_running.h"
+#include "include/common/profiler.h"
+#include "ops/nn_op_name.h"
 
 namespace mindspore {
 namespace pynative {
@@ -83,11 +85,7 @@ std::optional<abstract::StandardPrimitiveImplReg> GetPyNativePrimitiveInferImpl(
     return iter->second;
   }
 
-  auto find = abstract::GetPrimitiveInferImpl(primitive);
-  if (find.has_value()) {
-    return find.value();
-  }
-  return std::optional<abstract::StandardPrimitiveImplReg>();
+  return abstract::GetPrimitiveInferImpl(primitive);
 }
 }  // namespace
 
@@ -103,8 +101,18 @@ void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) cons
   if (!eval_impl.has_value() && GetOutputAbstractByCache(op_run_info)) {
     return;
   }
+
   // Cache miss to call the infer function
   prim->BeginRecordAddAttr();
+
+  // Cannot find any c++ infer
+  if (!eval_impl.has_value()) {
+    py::gil_scoped_acquire acquire;
+    CallPyInferFunc(prim, op_run_info);
+    MS_EXCEPTION_IF_NULL(op_run_info->base_op_run_info.abstract);
+    prim->EndRecordAddAttr();
+    return;
+  }
 
   // the WhileList ops should be constant fold in Pynative mode.
   if (!eval_impl->IsInWhiteList() && eval_impl->IsImplInferValue()) {
@@ -117,19 +125,15 @@ void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) cons
   }
 
   // Call Cpp infer
-  auto infer_res = eval_impl->InferShapeAndType(nullptr, prim, op_run_info->op_grad_info->input_abs);
+  op_run_info->base_op_run_info.abstract =
+    eval_impl->InferShapeAndType(nullptr, prim, op_run_info->op_grad_info->input_abs);
+  MS_EXCEPTION_IF_NULL(op_run_info->base_op_run_info.abstract);
   prim->EndRecordAddAttr();
-  if (infer_res == nullptr) {
-    py::gil_scoped_acquire acquire;
-    CallPyInferFunc(prim, op_run_info);
-    if (op_run_info->base_op_run_info.abstract != nullptr) {
-      return;
-    }
-  }
-  op_run_info->base_op_run_info.abstract = infer_res;
 }
 
 void InferOperation::DoInfer(const FrontendOpRunInfoPtr &op_run_info) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeInfer,
+                                     op_run_info->base_op_run_info.op_name, true);
   SetInputAbstract(op_run_info);
   InferOutputAbstract(op_run_info);
 }

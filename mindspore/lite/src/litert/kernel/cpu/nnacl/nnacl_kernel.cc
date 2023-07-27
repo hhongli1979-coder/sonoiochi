@@ -15,9 +15,9 @@
  */
 
 #include "nnacl/nnacl_kernel.h"
+#include "nnacl/cxx_utils.h"
 #include "src/tensor.h"
 #include "include/errorcode.h"
-#include "src/litert/thread_cost_model.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
@@ -33,7 +33,7 @@ NNACLKernel::~NNACLKernel() {
   }
 
   if (kernel_ != nullptr) {
-    kernel_->release(kernel_);
+    kernel_->Release(kernel_);
 
     free(kernel_);
     kernel_ = nullptr;
@@ -45,9 +45,9 @@ int NNACLKernel::Prepare() {
     return RET_ERROR;
   }
 
-  int ret = kernel_->prepare(kernel_);
+  int ret = kernel_->Prepare(kernel_);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "NNACL prepare failed. ret=" << ret;
+    MS_LOG(ERROR) << "NNACL prepare failed. Kernel: " << name() << ", ret: " << ret;
     return ret;
   }
 
@@ -63,9 +63,9 @@ int NNACLKernel::ReSize() {
   }
   UpdateTensorC();
 
-  int ret = kernel_->resize(kernel_);
+  int ret = kernel_->Resize(kernel_);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "NNACL resize failed. ret=" << ret;
+    MS_LOG(ERROR) << "NNACL resize failed. Kernel: " << name() << ", ret: " << ret;
     return ret;
   }
   return RET_OK;
@@ -78,9 +78,9 @@ int NNACLKernel::Run() {
   UpdateTensorC();
   kernel_->workspace_ = workspace();
 
-  int ret = kernel_->compute(kernel_);
+  int ret = kernel_->Compute(kernel_);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "NNACL run failed. ret=" << ret;
+    MS_LOG(ERROR) << "NNACL compute failed. Kernel: " << name() << ", ret: " << ret;
     return ret;
   }
   return RET_OK;
@@ -136,7 +136,7 @@ int NNACLKernel::NNACLCheckArgs() {
     return RET_ERROR;
   }
 
-  if (op_parameter_->thread_num_ <= 0 || op_parameter_->thread_num_ >= MAX_THREAD_NUM) {
+  if (op_parameter_->thread_num_ <= 0 || op_parameter_->thread_num_ > MAX_THREAD_NUM) {
     MS_LOG(ERROR) << "NNACL check failed. Invalid thread number: " << op_parameter_->thread_num_;
     return RET_ERROR;
   }
@@ -152,6 +152,7 @@ int NNACLKernel::InitKernel(const TypeId &data_type, const lite::InnerContext *c
 
   int ret = NNACLCheckArgs();
   if (ret != RET_OK) {
+    MS_LOG(ERROR) << "NNACL check args failed. Kernel: " << name();
     return ret;
   }
 
@@ -166,13 +167,12 @@ int NNACLKernel::InitKernel(const TypeId &data_type, const lite::InnerContext *c
   }
 
   UpdateTensorC();
-  kernel_ =
-    CreateKernel(op_parameter_, in_, in_size_, out_, out_size_, data_type, const_cast<ExecEnv *>(ctx->GetExecEnv()));
+  kernel_ = CreateKernel(op_parameter_, in_, in_size_, out_, out_size_, data_type, exec_env_);
   if (kernel_ == nullptr) {
-    MS_LOG(ERROR) << "NNACL create kernel failed.";
+    MS_LOG(WARNING) << "NNACL create kernel failed. Kernel: " << name();
     return RET_ERROR;
   }
-  kernel_->update_thread_ = lite::UpdateThreadNum;
+  kernel_->UpdateThread = DefaultUpdateThreadNumPass;
   return RET_OK;
 }
 }  // namespace mindspore::nnacl

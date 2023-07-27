@@ -19,12 +19,13 @@
 #include "nnacl/tensor_c_utils.h"
 #include "nnacl/op_base.h"
 #include "nnacl/base/gather_d_base.h"
+#include "nnacl/kernel/default_kernel_base.h"
 
 typedef struct GatherDStru {
   KernelBase base;
 } GatherDStru;
 
-int gather_d_prepare(struct KernelBase *self) {
+int GatherDPrepare(struct KernelBase *self) {
   GatherDStru *gather_d = (GatherDStru *)self;
   NNACL_CHECK_NULL_RETURN_ERR(gather_d);
   GatherParameter *param = (GatherParameter *)gather_d->base.param_;
@@ -35,12 +36,12 @@ int gather_d_prepare(struct KernelBase *self) {
   return NNACL_OK;
 }
 
-int gather_d_resize(struct KernelBase *self) {
+int GatherDResize(struct KernelBase *self) {
   GatherDStru *gather_d = (GatherDStru *)self;
   NNACL_CHECK_NULL_RETURN_ERR(gather_d);
   GatherParameter *param = (GatherParameter *)gather_d->base.param_;
   NNACL_CHECK_NULL_RETURN_ERR(param);
-  int input_rank = gather_d->base.in_[0]->shape_size_;
+  int input_rank = (int)gather_d->base.in_[0]->shape_size_;
   NNACL_CHECK_FALSE(param->axis_ >= input_rank || param->axis_ < -input_rank, NNACL_GATHER_D_AXIS_INVALID);
 
   if (param->axis_ < 0) {
@@ -49,9 +50,7 @@ int gather_d_resize(struct KernelBase *self) {
   return NNACL_OK;
 }
 
-int gather_d_release(struct KernelBase *self) { return NNACL_OK; }
-
-int gather_d_compute(struct KernelBase *self) {
+int GatherDCompute(struct KernelBase *self) {
   GatherDStru *gather_d_stru = (GatherDStru *)self;
   NNACL_CHECK_NULL_RETURN_ERR(gather_d_stru);
   GatherParameter *param = (GatherParameter *)gather_d_stru->base.param_;
@@ -77,8 +76,8 @@ int gather_d_compute(struct KernelBase *self) {
     output_shape[i] = output->shape_[i];
   }
 
-  TypeIdC input_dtype = input->data_type_;
-  TypeIdC index_dtype = gather_d_stru->base.in_[2]->data_type_;
+  int input_dtype = input->data_type_;
+  int index_dtype = gather_d_stru->base.in_[THIRD_INPUT]->data_type_;
   int status = NNACL_ERR;
   if (index_dtype == kNumberTypeInt32) {
     if (input_dtype == kNumberTypeFloat32) {
@@ -113,10 +112,10 @@ int gather_d_compute(struct KernelBase *self) {
 KernelBase *CreateGatherD(OpParameter *param, int data_type) {
   GatherDStru *gather_d = (GatherDStru *)malloc(sizeof(GatherDStru));
   NNACL_MALLOC_CHECK_NULL_RETURN_NULL(gather_d);
-  gather_d->base.prepare = gather_d_prepare;
-  gather_d->base.resize = gather_d_resize;
-  gather_d->base.release = gather_d_release;
-  gather_d->base.compute = gather_d_compute;
+  gather_d->base.Prepare = GatherDPrepare;
+  gather_d->base.Resize = GatherDResize;
+  gather_d->base.Release = DefaultRelease;
+  gather_d->base.Compute = GatherDCompute;
   return (KernelBase *)gather_d;
 }
 

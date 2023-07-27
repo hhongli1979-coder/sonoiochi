@@ -17,8 +17,9 @@
 #include "plugin/device/cpu/kernel/upsample_trilinear_3d_cpu_kernel.h"
 #include <string>
 #include <utility>
+#include "kernel/ops_utils.h"
+#include "kernel/kernel_get_value.h"
 #include "ops/upsample_trilinear_3d.h"
-#include "kernel/common_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
@@ -31,8 +32,8 @@ const double kValueZero = 0.;
 }  // namespace
 template <typename S>
 void UpsampleTrilinear3DCpuKernelMod::ComputeWeightsAndIndices(
-  UpsampleTrilinear3DCpuKernelMod::WeightsAndIndices<S> *const wi, S scale, int64_t out_idx, int64_t input_size,
-  int64_t output_size, int64_t stride) {
+  UpsampleTrilinear3DCpuKernelMod::WeightsAndIndices<S> *const wi, const S scale, const int64_t out_idx,
+  const int64_t input_size, const int64_t output_size, const int64_t stride) const {
   (void)ComputeSourceIndexAndLambda<S>(&(wi->id0), &(wi->id1), &(wi->lambda0), &(wi->lambda1), scale, out_idx,
                                        input_size, output_size, align_corners_);
   wi->Step(stride);
@@ -40,7 +41,8 @@ void UpsampleTrilinear3DCpuKernelMod::ComputeWeightsAndIndices(
 
 template <typename S>
 void UpsampleTrilinear3DCpuKernelMod::ComputeHelper(UpsampleTrilinear3DCpuKernelMod::WeightsAndIndices<S> *const helper,
-                                                    S scale, int64_t input_size, int64_t output_size, int64_t stride) {
+                                                    const S scale, const int64_t input_size, const int64_t output_size,
+                                                    const int64_t stride) const {
   auto loop = [&](int64_t begin, int64_t end) {
     for (int64_t out_idx = begin; out_idx < end; ++out_idx) {
       (void)ComputeWeightsAndIndices<S>(helper + out_idx, scale, out_idx, input_size, output_size, stride);
@@ -91,6 +93,13 @@ int UpsampleTrilinear3DCpuKernelMod::Resize(const BaseOperatorPtr &base_operator
   if (none_list_.size() != kIndex1) {
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', only one of output_size or scales should be specified.";
   }
+  if (none_list_[kIndex0] == static_cast<int64_t>(kIndex2)) {
+    scales_ = std::vector<double>(kIndex3, kValueZero);
+  } else {
+    if (!TryGetFloatValue(inputs, kIndex1, kernel_name_, &scales_, false)) {
+      MS_LOG(EXCEPTION) << "For " << kernel_name_ << " can't get scales input! ";
+    }
+  }
   return KRET_OK;
 }
 
@@ -98,17 +107,6 @@ template <typename T, typename S>
 bool UpsampleTrilinear3DCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                                    const std::vector<kernel::AddressPtr> &workspace,
                                                    const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kUpsampleTrilinear3DInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kUpsampleTrilinear3DOutputNum, kernel_name_);
-  if (none_list_[kIndex0] == static_cast<int64_t>(kIndex2)) {
-    scales_ = std::vector<double>(kIndex3, kValueZero);
-  } else {
-    scales_.clear();
-    auto scales_ptr = GetDeviceAddress<float>(inputs, kIndex1);
-    for (size_t i = 0; i < kIndex3; ++i) {
-      scales_.push_back(static_cast<double>(scales_ptr[i]));
-    }
-  }
   // treat batch and channels as one dimension
   int64_t channels = x_shape_[kIndex0] * x_shape_[kIndex1];
   int64_t input_depth = x_shape_[kIndex2];
@@ -119,9 +117,6 @@ bool UpsampleTrilinear3DCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
   int64_t output_depth = y_shape_[kIndex2];
   int64_t output_height = y_shape_[kIndex3];
   int64_t output_width = y_shape_[kIndex4];
-
-  MS_EXCEPTION_IF_CHECK_FAIL(channels > 0 && output_depth > 0 && output_height > 0 && output_width > 0,
-                             "Invalid output shape.");
 
   auto x_ptr = reinterpret_cast<T *>(inputs[kIndex0]->addr);
   auto y_ptr = reinterpret_cast<T *>(outputs[kIndex0]->addr);
@@ -138,9 +133,9 @@ bool UpsampleTrilinear3DCpuKernelMod::LaunchKernel(const std::vector<kernel::Add
   const S height_scale = AreaPixelComputeScale<S>(input_height, output_height, align_corners_, scales_[kIndex1]);
   const S width_scale = AreaPixelComputeScale<S>(input_width, output_width, align_corners_, scales_[kIndex2]);
 
-  WeightsAndIndices<S> *const d_helper = reinterpret_cast<WeightsAndIndices<S> *>(workspace[kIndex0]->addr);
-  WeightsAndIndices<S> *const h_helper = reinterpret_cast<WeightsAndIndices<S> *>(workspace[kIndex1]->addr);
-  WeightsAndIndices<S> *const w_helper = reinterpret_cast<WeightsAndIndices<S> *>(workspace[kIndex2]->addr);
+  WeightsAndIndices<S> *const d_helper = static_cast<WeightsAndIndices<S> *>(workspace[kIndex0]->addr);
+  WeightsAndIndices<S> *const h_helper = static_cast<WeightsAndIndices<S> *>(workspace[kIndex1]->addr);
+  WeightsAndIndices<S> *const w_helper = static_cast<WeightsAndIndices<S> *>(workspace[kIndex2]->addr);
   (void)ComputeHelper<S>(d_helper, depth_scale, input_depth, output_depth, input_height * input_width);
   (void)ComputeHelper<S>(h_helper, height_scale, input_height, output_height, input_width);
   (void)ComputeHelper<S>(w_helper, width_scale, input_width, output_width, 1);

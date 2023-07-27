@@ -21,6 +21,7 @@
 #include <memory>
 #include <map>
 #include <algorithm>
+#include "ops/structure_op_name.h"
 #include "utils/log_adapter.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
@@ -31,7 +32,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_compiler.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
-#include "kernel/common_utils.h"
+#include "kernel/framework_utils.h"
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/profiler/profiling.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
@@ -480,7 +481,7 @@ kernel::AddressPtrList CreateKernelWorkspaceAddressDynamic(
         !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
     }
-    workspace_device_address->emplace_back(device_address);
+    (void)workspace_device_address->emplace_back(device_address);
     (void)workspaces.emplace_back(
       std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
     MS_LOG(DEBUG) << "workspace[" << i << "]:" << workspaces.back()->addr << " size:" << workspaces.back()->size;
@@ -519,35 +520,39 @@ void InferNodeRealShape(const CNodePtr &kernel) {
 
 kernel::KernelArgs InferNodeRealShape(const CNodePtr &kernel, const pynative::ExecuteKernelInfo &execute_kernel,
                                       const std::vector<tensor::TensorPtr> &input_tensors) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelInfer,
+                                     kernel->fullname_with_scope(), false);
   MS_EXCEPTION_IF_NULL(kernel);
   return opt::dynamic_shape::InferOp(kernel, execute_kernel, input_tensors);
 }
 
 void ResizeNodeInput(const CNodePtr &kernel, const kernel::KernelArgs &args) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelResize,
+                                     kernel->fullname_with_scope(), false);
   MS_EXCEPTION_IF_NULL(kernel);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
+  kernel_mod->set_use_kernel_tensor(true);
   if (kernel_mod->Resize(args.inputs, args.outputs, args.depend_tensor_map) ==
       static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
     MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
   }
 }
 
-kernel::AddressPtrList MallocInputMemoryForDeviceAddress(const std::vector<device::DeviceAddressPtr> &device_addressess,
-                                                         const device::DeviceContext *device_context) {
+kernel::AddressPtrList MallocInputMemoryForDeviceAddress(
+  const std::vector<device::DeviceAddressPtr> &device_addressess) {
   kernel::AddressPtrList ret;
   for (auto &device_address : device_addressess) {
     if (!device_address) {
-      ret.emplace_back(std::make_shared<kernel::Address>());
+      (void)ret.emplace_back(std::make_shared<kernel::Address>());
       continue;
     }
     if (device_address->GetPtr() == nullptr) {
-      if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-        MS_LOG(EXCEPTION) << "Allocate device memory failed!";
-      }
+      (void)ret.emplace_back(std::make_shared<kernel::Address>(nullptr, 0));
+    } else {
+      (void)ret.emplace_back(
+        std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
     }
-    (void)ret.emplace_back(
-      std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
   }
   return ret;
 }
@@ -559,7 +564,7 @@ kernel::AddressPtrList MallocOutputMemoryForDeviceAddress(
   for (auto &device_address : device_addressess) {
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr) {
-      alloc_output_device_address->emplace_back(device_address);
+      (void)alloc_output_device_address->emplace_back(device_address);
       if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
         MS_LOG(EXCEPTION) << "Allocate device memory failed!";
       }
@@ -610,8 +615,7 @@ void UpdateTensorCache(const DeviceContext *device_context, const device::Device
   cached_device_address->set_ptr(input_device_address->GetMutablePtr());
 }
 
-void UpdateOutputDeviceInfo(const std::vector<device::DeviceAddressPtr> &device_addressess,
-                            const device::DeviceContext *device_context, const CNodePtr &kernel) {
+void UpdateOutputDeviceInfo(const std::vector<device::DeviceAddressPtr> &device_addressess, const CNodePtr &kernel) {
   MS_EXCEPTION_IF_NULL(kernel);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
@@ -813,7 +817,7 @@ void UpdateOutputAddressForRef(const OpCompilerInfoPtr &op_compiler_info,
     }
 
     // Ref
-    ref_node_cache->emplace_back(input_address);
+    (void)ref_node_cache->emplace_back(input_address);
   }
 }
 
@@ -825,52 +829,49 @@ std::vector<tensor::TensorPtr> GetAllInputTensor(
   for (auto &device_address : device_address_list) {
     auto iter = address_map_to_tensor.find(device_address);
     if (iter != address_map_to_tensor.end()) {
-      ret.emplace_back(iter->second);
+      (void)ret.emplace_back(iter->second);
       continue;
     }
 
     iter = value_map_to_tensor.find(device_address);
     if (iter != value_map_to_tensor.end()) {
-      ret.emplace_back(iter->second);
+      (void)ret.emplace_back(iter->second);
       continue;
     }
 
-    ret.emplace_back(nullptr);
+    (void)ret.emplace_back(nullptr);
   }
 
   return ret;
 }
 
-std::vector<tensor::TensorPtr> GetTensorWithoutValueMask(const session::BackendOpRunInfoPtr &op_run_info) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  std::vector<tensor::TensorPtr> tensors_without_value_node;
-  const auto &input_tensors = op_run_info->base_op_run_info.input_tensor;
-  const auto &tensors_mask = op_run_info->base_op_run_info.input_mask;
-  if (input_tensors.size() != tensors_mask.size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
-                      << tensors_mask.size();
-  }
-  for (size_t index = 0; index < tensors_mask.size(); ++index) {
-    if (tensors_mask.at(index) != kValueNodeTensorMask) {
-      (void)tensors_without_value_node.emplace_back(input_tensors.at(index));
-    }
-  }
-  return tensors_without_value_node;
-}
-
 void UpdateOutputShapeForCompileInfo(const std::vector<device::DeviceAddressPtr> &outputs_device_address,
-                                     const AbstractBasePtr &out_abstract) {
+                                     const CNodePtr &node) {
+  auto out_abstract = node->abstract();
+  MS_EXCEPTION_IF_NULL(out_abstract);
+  auto kernel_mod = AnfAlgo::GetKernelMod(node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  auto need_retrieve = kernel_mod->IsNeedRetrieveOutputShape();
+  auto update_address = [&node, &need_retrieve, &outputs_device_address](const BaseShapePtr &shape_ptr, size_t index) {
+    const auto &shape_vector = BaseShapeToShape(shape_ptr);
+    outputs_device_address[index]->set_host_shape(shape_vector);
+    if (need_retrieve) {
+      auto output_size = AnfAlgo::GetOutputTensorMemSize(node, index, shape_vector);
+      outputs_device_address[index]->SetSize(output_size);
+    }
+  };
+
   if (out_abstract->isa<abstract::AbstractTuple>()) {
     auto abstract_tuple = out_abstract->cast<abstract::AbstractTuplePtr>();
     auto num = abstract_tuple->elements().size();
     for (size_t output_index = 0; output_index < num; ++output_index) {
       auto real_abstract = abstract_tuple->elements()[output_index];
       auto shape_ptr = real_abstract->BuildShape();
-      outputs_device_address[output_index]->set_host_shape(BaseShapeToShape(shape_ptr));
+      update_address(shape_ptr, output_index);
     }
   } else {
     auto shape_ptr = out_abstract->BuildShape();
-    outputs_device_address[0]->set_host_shape(BaseShapeToShape(shape_ptr));
+    update_address(shape_ptr, 0);
   }
 }
 
@@ -929,14 +930,14 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
     ResizeNodeInput(kernel, args);
 
     // Malloc input tensor memory
-    auto inputs = MallocInputMemoryForDeviceAddress(execute_kernel.inputs_device_address_, device_context);
+    auto inputs = MallocInputMemoryForDeviceAddress(execute_kernel.inputs_device_address_);
 
     // Malloc workspace memory
     std::vector<device::DeviceAddressPtr> workspace_device_address;
     auto workspaces = CreateKernelWorkspaceAddressDynamic(device_context, kernel, &workspace_device_address);
 
     // Update output tensor shape
-    UpdateOutputDeviceInfo(execute_kernel.outputs_device_address_, device_context, kernel);
+    UpdateOutputDeviceInfo(execute_kernel.outputs_device_address_, kernel);
 
     // Malloc output tensor memory
     auto outputs = MallocOutputMemoryForDeviceAddress(execute_kernel.outputs_device_address_, device_context,
@@ -950,7 +951,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
 
     if (is_need_infer) {
       kernel::UpdateNodeShape(kernel);
-      UpdateOutputShapeForCompileInfo(execute_kernel.outputs_device_address_, kernel->abstract());
+      UpdateOutputShapeForCompileInfo(execute_kernel.outputs_device_address_, kernel);
     }
   }
 
@@ -1013,6 +1014,23 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
   MS_LOG(DEBUG) << "End";
 }
 }  // namespace
+
+std::vector<tensor::TensorPtr> GetTensorWithoutValueMask(const session::BackendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  std::vector<tensor::TensorPtr> tensors_without_value_node;
+  const auto &input_tensors = op_run_info->base_op_run_info.input_tensor;
+  const auto &tensors_mask = op_run_info->base_op_run_info.input_mask;
+  if (input_tensors.size() != tensors_mask.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
+                      << tensors_mask.size();
+  }
+  for (size_t index = 0; index < tensors_mask.size(); ++index) {
+    if (tensors_mask.at(index) != kValueNodeTensorMask) {
+      (void)tensors_without_value_node.emplace_back(input_tensors.at(index));
+    }
+  }
+  return tensors_without_value_node;
+}
 
 // Determine the address of the graph and do not change the address in subsequent executions
 void UpdateDeviceAddress(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &tensors_without_value_mask,

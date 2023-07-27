@@ -42,16 +42,16 @@ from mindspore._c_expression import GraphExecutor_, Tensor, CSRTensor, RowTensor
     _ms_memory_recycle, _bind_device_ctx
 from mindspore.parallel._ps_context import _is_role_sched
 from mindspore.parallel._utils import _check_full_batch, _get_parameter_broadcast, _is_pynative_parallel, \
-    _get_pipeline_stages, _is_in_auto_parallel_mode
+    _is_in_auto_parallel_mode
 from mindspore import _checkparam as Validator
 from mindspore._checkparam import is_stub_tensor
 from mindspore.common._utils import is_shape_unknown
 from mindspore.common.mutable import mutable
 from mindspore.common._register_for_adapter import ms_adapter_registry
 
-# Store jit function compiled cache.
-jit_compile_cache = {}
-# Store Cell compiled cache.
+# Store ms_function class compiled pipeline cache.
+ms_compile_cache = set()
+# Store cell compiled pipeline cache.
 cells_compile_cache = {}
 
 BROADCAST_PHASE = "_broadcast_"
@@ -241,10 +241,8 @@ def _restore_mutable_attr(args_list, compile_args):
 def _get_parameter_layout():
     graph_executor = GraphExecutor_.get_instance()
     layout = dict()
-
-    for phases in jit_compile_cache:
-        for phase in phases:
-            layout.update(graph_executor.get_parameter_layout(phase))
+    for phase in ms_compile_cache:
+        layout.update(graph_executor.get_parameter_layout(phase))
     return layout
 
 
@@ -382,14 +380,14 @@ class _AutoIdentifyDynamicShape:
         real_shape_cache = shape_cache_list[0]
         is_real_shape_exist, real_shape_input = self._find_compile_args_in_shape_cache(real_shape_cache, tensor_tuple,
                                                                                        "real")
-        if is_real_shape_exist:
+        if is_real_shape_exist and real_shape_input is not None:
             return real_shape_input
 
         # step3: if can not find cache in real_shape_cache, then generate it
         is_generalize_shape, compile_args = self._do_generalize_shape(real_shape_cache, tensor_tuple)
 
         # step4: if input type change or rank change, save shape into real_shape_cache and then return
-        if not is_generalize_shape:
+        if not is_generalize_shape and compile_args is None:
             real_shape_cache.add(tensor_tuple)
             return tensor_tuple
 
@@ -493,37 +491,34 @@ class _MindsporeFunctionExecutor:
         The result of pipeline running in graph mode.
     """
 
-    def __init__(self, fn, ms_create_time, input_signature=None, hash_args=None, jit_config=None):
+    def __init__(self, fn, ms_create_time, input_signature=None, obj=None, jit_config=None):
+        init_pipeline()
+        if not isinstance(fn, (types.FunctionType, types.MethodType)):
+            raise RuntimeError('fn {} is not function or method'.format(fn))
+
         self.fn = fn
         self.input_signature = input_signature
-        self.hash_args = hash_args
         self.obj = None
-        self.shard_parent_obj = None
+        if obj and hasattr(obj, fn.__name__):
+            self.obj = obj
+        self.shard_parent_obj = obj
         self.enable_tuple_broaden = False
         self._graph_executor = GraphExecutor_.get_instance()
         self._create_time = ms_create_time
         self.jit_config_dict = jit_config.jit_config_dict if jit_config else None
-        self.compile_cache = set()
-        jit_compile_cache[id(self)] = self.compile_cache
         self.auto_identify_dynamic_shape = _AutoIdentifyDynamicShape()
 
     @_wrap_func
     def __call__(self, *args, **kwargs):
-        init_pipeline()
-        if os.getenv("MS_JIT") == '0':
-            return self.fn(*args, **kwargs)
-
-        args, kwargs = _handle_func_args(self.fn, *args, **kwargs)
-        self._init_obj(args)
         args_list = args
         if self.obj is not None:
             args_list = args_list[1:]
         phase = ""
         try:
             if context.get_context("mode") == context.PYNATIVE_MODE:
-                _pynative_executor.set_ms_function_compile_status(True, phase)
+                _pynative_executor.set_jit_compile_status(True, phase)
                 phase = self.compile(self.fn.__name__, *args_list, **kwargs)
-                _pynative_executor.set_ms_function_compile_status(False, phase)
+                _pynative_executor.set_jit_compile_status(False, phase)
             else:
                 phase = self.compile(self.fn.__name__, *args_list, **kwargs)
         except Exception as err:
@@ -536,7 +531,7 @@ class _MindsporeFunctionExecutor:
         new_inputs = self._generate_run_args(args_list, kwargs)
         output = self._graph_executor(tuple(new_inputs), phase)
         if context.get_context("mode") == context.PYNATIVE_MODE:
-            output = _pynative_executor.grad_ms_function(output, *new_inputs)
+            output = _pynative_executor.grad_jit(output, *new_inputs)
 
         enable_ge = os.getenv("MS_ENABLE_GE") == "1"
         if enable_ge and self.jit_config_dict is None:
@@ -548,12 +543,6 @@ class _MindsporeFunctionExecutor:
                                    format(os.getenv("MS_ENABLE_GE"), self.jit_config_dict.get('jit_level')))
 
         return output
-
-    def __del__(self):
-        if isinstance(jit_compile_cache, dict):
-            jit_compile_cache.pop(id(self), None)
-            if self.compile_cache:
-                self._graph_executor.del_net_res(self.fn, self.compile_cache)
 
     def compile(self, method_name, *args, **kwargs):
         """Returns pipeline for the given args."""
@@ -568,7 +557,7 @@ class _MindsporeFunctionExecutor:
         # Restore the mutable attr for every arg.
         compile_args = _restore_mutable_attr(args, compile_args)
         generate_name = self.fn.__module__ + "." + self.fn.__name__ + "." + self.fn.__code__.co_filename + "." + \
-                        str(self.fn.__code__.co_firstlineno)
+            str(self.fn.__code__.co_firstlineno)
         if _pynative_executor.grad_flag():
             generate_name = generate_name + ".grad"
         if _is_pynative_parallel():
@@ -598,7 +587,7 @@ class _MindsporeFunctionExecutor:
         self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
         key = self._graph_executor.generate_arguments_key(self.fn, compile_args, kwargs, self.enable_tuple_broaden)
         phase = generate_name + '.' + str(key)
-        if phase in self.compile_cache:
+        if phase in ms_compile_cache:
             return phase
 
         # If enable compile cache, get the dependency files list and set to graph executor.
@@ -615,7 +604,7 @@ class _MindsporeFunctionExecutor:
 
         if not is_compile:
             raise RuntimeError("Executor compile failed.")
-        self.compile_cache.add(phase)
+        ms_compile_cache.add(phase)
         return phase
 
     @staticmethod
@@ -632,7 +621,7 @@ class _MindsporeFunctionExecutor:
     def _set_compile_cache_dep_files(self):
         # If enable compile cache, get the dependency files list
         enable_compile_cache = context.get_context("enable_compile_cache")
-        if enable_compile_cache is None:
+        if enable_compile_cache is not True and enable_compile_cache != "1":
             enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
         if enable_compile_cache is True or enable_compile_cache == "1":
             self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
@@ -691,18 +680,6 @@ class _MindsporeFunctionExecutor:
         """
         return _get_args_for_run(self, args_list, kwargs)
 
-    def _init_obj(self, args):
-        """set obj and shard_parent_obj"""
-        process_obj = None
-        if args and not isinstance(args[0], PythonTensor) and hasattr(args[0], self.fn.__name__):
-            process_obj = args[0]
-        # only the function or cell instance wrapped by shard will fall into this branch
-        if _is_pynative_parallel() and self.fn.__name__ == _PYNATIVE_PARALLEL_FUNC_NAME:
-            process_obj = self.hash_args
-        if process_obj and hasattr(process_obj, self.fn.__name__):
-            self.obj = process_obj
-        self.shard_parent_obj = process_obj
-
 
 # The attributes used to identify a given object.
 attr_op = {"__str__": lambda x: x.__str__(),
@@ -722,7 +699,7 @@ def _get_obj_id(input_obj):
     return obj_id + str(id(input_obj))
 
 
-def _get_ms_function_hash(hash_input):
+def _get_jit_hash(hash_input):
     """Get hash value of single object or list of objects."""
     if isinstance(list, tuple):
         return ".".join(map(_get_obj_id, hash_input))
@@ -810,15 +787,25 @@ def jit(fn=None, input_signature=None, hash_args=None, jit_config=None):
 
     def wrap_mindspore(func):
         if hash_args:
-            hash_obj = _get_ms_function_hash(hash_args)
+            hash_obj = _get_jit_hash(hash_args)
         else:
             hash_obj = int(time.time() * 1e9)
 
-        executor = _MindsporeFunctionExecutor(func, hash_obj, input_signature, hash_args, jit_config)
-
         @wraps(func)
         def staging_specialize(*args, **kwargs):
-            return executor(*args, **kwargs)
+            if os.getenv("MS_JIT") == '0':
+                return func(*args, **kwargs)
+
+            args, kwargs = _handle_func_args(func, *args, **kwargs)
+
+            process_obj = None
+            if args and not isinstance(args[0], PythonTensor) and hasattr(args[0], func.__name__):
+                process_obj = args[0]
+            # only the function or cell instance wrapped by shard will fall into this branch
+            if _is_pynative_parallel() and func.__name__ == _PYNATIVE_PARALLEL_FUNC_NAME:
+                process_obj = hash_args
+            out = _MindsporeFunctionExecutor(func, hash_obj, input_signature, process_obj, jit_config)(*args, **kwargs)
+            return out
 
         return staging_specialize
 
@@ -1112,12 +1099,12 @@ def jit_class(cls):
         >>> print(out)
         20
     """
-
+    from mindspore import nn
     # Check if cls is of type class.
     if not inspect.isclass(cls):
         raise TypeError(f'Decorator jit_class can only be used for class type, but got {cls}.')
     # Check if cls is nn.Cell.
-    if issubclass(cls, ms.nn.Cell):
+    if issubclass(cls, nn.Cell):
         raise TypeError(f"Decorator jit_class is used for user-defined classes and cannot be used for nn.Cell: {cls}.")
     setattr(cls, '__ms_class__', True)
     return cls
@@ -1134,10 +1121,8 @@ def set_adapter_config(config):
         raise TypeError(f"The input argument of 'set_adapter_config' should be a dict, but got {config}.")
     for key, value in config.items():
         if key == "Tensor":
-            setattr(value, "__adapter_tensor__", True)
             ms_adapter_registry.register_tensor(value)
         elif key == "Parameter":
-            setattr(value, "__adapter_tensor__", True)
             ms_adapter_registry.register_parameter(value)
         elif key == "convert_object_map":
             ms_adapter_registry.register_convert_map(value)
@@ -1370,30 +1355,18 @@ class _PyNativeExecutor:
         """
         self._executor.sync()
 
-    def set_lazy_build(self, enable):
+    def grad_jit(self, output, *args):
         """
-        The switch of lazy build.
+        Building grad graph decorated by jit.
 
         Args:
-            enable (bool): Specifies whether the lazy build is enable.
+            output (tuple): The function or cell decorated by jit output object.
+            args (tuple): Function or cell decorated by jit input arguments.
 
         Return:
             None.
         """
-        self._executor.set_lazy_build(enable)
-
-    def grad_ms_function(self, output, *args):
-        """
-        Building grad graph decorated by ms_function.
-
-        Args:
-            output (tuple): The function or cell decorated by ms_function output object.
-            args (tuple): Function or cell decorated by ms_function input arguments.
-
-        Return:
-            None.
-        """
-        return self._executor.grad_ms_function(output, *args)
+        return self._executor.grad_jit(output, *args)
 
     def grad_flag(self):
         """
@@ -1437,17 +1410,17 @@ class _PyNativeExecutor:
         """
         self._executor.set_enable_grad(flag)
 
-    def set_ms_function_compile_status(self, status, phase):
+    def set_jit_compile_status(self, status, phase):
         """
-        Set ms_function is compiling
+        Set jit is compiling
 
         Args:
-            status(bool): ms_function compile status
+            status(bool): jit compile status
             phase (str): The phase of cell/function instance.
         Return:
             None.
         """
-        self._executor.set_ms_function_compile_status(status, phase)
+        self._executor.set_jit_compile_status(status, phase)
 
     def set_dynamic_input(self, obj):
         """
@@ -1565,11 +1538,18 @@ class _CellGraphExecutor:
         """
         self._graph_executor.set_queue_name(queue_name)
 
-    def _set_dataset_mode(self, args_list):
+    def get_queue_name(self):
+        """
+        Get cached queue name for the graph loaded from compile cache.
+        :return: cached queue name
+        """
+        return self._graph_executor.get_queue_name()
+
+    @staticmethod
+    def _set_dataset_mode(obj):
         """set dataset mode."""
-        # decide whether to sink based on whether the inputs is virtual or args_list is ()
-        if (args_list and isinstance(args_list[0], Tensor) and args_list[0].virtual_flag) or \
-                (args_list is not None and args_list == ()):
+        # decide whether to sink based on the sink_mode flag which is set in connect_network_with_dataset
+        if 'sink_mode' in obj.get_flags().keys() and obj.get_flags()['sink_mode'] is True:
             _set_dataset_mode_config('sink')
         else:
             _set_dataset_mode_config('normal')
@@ -1587,7 +1567,7 @@ class _CellGraphExecutor:
     def _set_compile_cache_dep_files(self, phase):
         # If enable compile cache, get the dependency files list
         enable_compile_cache = context.get_context("enable_compile_cache")
-        if enable_compile_cache is None:
+        if enable_compile_cache is not True and enable_compile_cache != "1":
             enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
         if "train" in phase and (enable_compile_cache is True or enable_compile_cache == "1"):
             self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
@@ -1628,6 +1608,7 @@ class _CellGraphExecutor:
 
         obj.check_names()
         _check_full_batch()
+        self._set_dataset_mode(obj)
         self._set_compile_cache_dep_files(phase)
 
         enable_ge = context.get_context("enable_ge")
@@ -1652,8 +1633,6 @@ class _CellGraphExecutor:
         elif 'skip_auto_parallel_compile' not in obj.get_flags().keys():
             obj.parameter_layout_dict = self._graph_executor.get_parameter_layout(phase)
             obj.parallel_parameter_name_list = self._graph_executor.get_parallel_parameter_name_list(phase)
-            if _get_pipeline_stages() > 1 and (not hasattr(obj, "is_first_iteration") or not obj.is_first_iteration):
-                obj.remove_redundant_parameters()
 
         if not do_convert:
             return phase, True
@@ -1800,10 +1779,9 @@ def ms_memory_recycle():
         >>> import mindspore as ms
         >>> ms.ms_memory_recycle()
     """
-    for jit_cache in jit_compile_cache.values():
-        if jit_cache:
-            _cell_graph_executor.del_net_res(None, jit_cache)
-            jit_cache.clear()
+    if ms_compile_cache:
+        _cell_graph_executor.del_net_res(None, ms_compile_cache)
+        ms_compile_cache.clear()
     for cell_cache in cells_compile_cache.values():
         if cell_cache:
             _cell_graph_executor.del_net_res(None, cell_cache)

@@ -22,7 +22,7 @@
 #include "nnacl/fp16/splice_fp16.h"
 #endif
 
-int splice_compute(struct KernelBase *self) {
+int SpliceCompute(struct KernelBase *self) {
   TensorC *input = self->in_[FIRST_INPUT];
   NNACL_CHECK_NULL_RETURN_ERR(input);
   TensorC *output = self->out_[OUTPUT_INDEX];
@@ -68,10 +68,10 @@ int splice_compute(struct KernelBase *self) {
 KernelBase *CreateSplice(OpParameter *param, int data_type) {
   SpliceStruct *splice = (SpliceStruct *)malloc(sizeof(SpliceStruct));
   NNACL_MALLOC_CHECK_NULL_RETURN_NULL(splice);
-  splice->base_.release = default_release;
-  splice->base_.prepare = default_prepare_1in_1out;
-  splice->base_.resize = default_resize;
-  splice->base_.compute = splice_compute;
+  splice->base_.Release = DefaultRelease;
+  splice->base_.Prepare = DefaultPrepare1In1Out;
+  splice->base_.Resize = DefaultResize;
+  splice->base_.Compute = SpliceCompute;
   return (KernelBase *)splice;
 }
 

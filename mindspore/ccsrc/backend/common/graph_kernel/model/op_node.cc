@@ -28,6 +28,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/anf_utils.h"
 #include "utils/hash_map.h"
+#include "utils/check_convert_utils.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/model/node.h"
 #include "backend/operator/ops_backend_infer_function.h"
@@ -194,7 +195,7 @@ std::vector<TE> ChangeDataToVec(const NodePtr &n) {
 }
 
 template <typename TM>
-tensor::TensorPtr PrimOp::CalcByOperator(const NodePtrList &inputs, const DAttrs &) {
+tensor::TensorPtr PrimOp::CalcByOperator(const NodePtrList &inputs, const DAttrs &) const {
   const size_t unary_input_num = 1;
   const size_t binary_input_num = 2;
   if (inputs.size() > 0) {
@@ -212,7 +213,6 @@ tensor::TensorPtr PrimOp::CalcByOperator(const NodePtrList &inputs, const DAttrs
   }
   if (inputs.size() == unary_input_num) {
     mindspore::HashMap<std::string, std::function<TM(const TM &)>> func_map = {
-      {"Reshape", [](const TM &a) { return a; }},
       {"Exp", [](const TM &a) { return exp(a); }},
       {"Reciprocal",
        [](const TM &a) {
@@ -331,6 +331,15 @@ NodePtr PrimOp::InferValue(const NodePtrList &inputs, const DAttrs &attrs) {
   return res == nullptr ? nullptr : std::make_shared<ConstTensorNode>(res);
 }
 
+NodePtr ReshapeOp::InferValue(const NodePtrList &inputs, const DAttrs &) {
+  if (inputs[0]->NodeType() != NType::Tensor) {
+    return nullptr;
+  }
+  void *tensor_data = inputs[0]->As<inner::ConstTensorNode>()->data()->data_c();
+  tensor::TensorPtr result_tensor = std::make_shared<tensor::Tensor>(this->type, this->shape, tensor_data, this->type);
+  return std::make_shared<ConstTensorNode>(result_tensor);
+}
+
 // default format shape to fractal_Nz format shape
 DShape ToNz(const DShape &default_shape) {
   constexpr size_t nz_size = 2;
@@ -414,12 +423,21 @@ std::vector<DShape> ElemwiseOp::InferShape(const NodePtrList &inputs, const DAtt
 }
 
 DFormat ElemwiseOp::InferFormat(const NodePtrList &inputs, const DAttrs &) {
-  auto it = std::find_if(inputs.begin(), inputs.end(),
-                         [](const NodePtr &i) { return i->format != kOpFormat_DEFAULT && i->tensor_size() > 1; });
-  if (it == inputs.end()) {
-    return inputs.empty() ? kOpFormat_DEFAULT : inputs[0]->format;
+  if (inputs.empty()) {
+    return kOpFormat_DEFAULT;
   }
-  return (*it)->format;
+  auto first_format = inputs[0]->format;
+  for (const auto &inp : inputs) {
+    auto cur_format = inp->format;
+    if (cur_format.find("FRACTAL") != std::string::npos) {
+      // special format
+      return cur_format;
+    }
+    if (cur_format != kOpFormat_DEFAULT && inp->tensor_size() != 1) {
+      return cur_format;
+    }
+  }
+  return first_format;
 }
 
 std::vector<DShape> ArgReduceOp::InferShape(const NodePtrList &inputs, const DAttrs &attrs) {
@@ -457,8 +475,9 @@ DFormat TransposeOp::InferFormat(const NodePtrList &inputs, const DAttrs &attrs)
   if (inputs[0]->shape.size() != kRank4) {
     return kOpFormat_DEFAULT;
   }
-  CHECK_ATTR(attrs, "perm");
-  auto perm = GetListInt(attrs.find("perm")->second);
+  auto perm_node = inputs[1];
+  auto perm_tensor = perm_node->As<inner::ConstTensorNode>()->data();
+  auto perm = CheckAndConvertUtils::CheckTensorIntValue("permutation", perm_tensor, "Transpose");
   const auto &ori_format = inputs[0]->format;
   if (ori_format == kOpFormat_DEFAULT || ori_format == kOpFormat_NCHW) {
     std::vector<int64_t> nchw2nhwc = {0, 2, 3, 1};
@@ -502,13 +521,13 @@ std::vector<DShape> ConstantOfShapeOp::InferShape(const NodePtrList &inputs, con
     return {res};
   } else if (value->isa<tensor::Tensor>()) {
     auto tvalue = value->cast<tensor::TensorPtr>();
-    if (tvalue->data_type_c() == TypeId::kNumberTypeInt32) {
+    if (tvalue->data_type_c() == static_cast<int>(TypeId::kNumberTypeInt32)) {
       int *data = static_cast<int *>(tvalue->data_c());
       for (size_t elem = 0; elem < tvalue->DataSize(); elem++) {
         res.push_back(IntToLong(*(data + elem)));
       }
       return {res};
-    } else if (tvalue->data_type_c() == TypeId::kNumberTypeInt64) {
+    } else if (tvalue->data_type_c() == static_cast<int>(TypeId::kNumberTypeInt64)) {
       int64_t *data = static_cast<int64_t *>(tvalue->data_c());
       res = std::vector<int64_t>(data, data + tvalue->DataSize());
       return {res};
@@ -629,7 +648,7 @@ std::vector<size_t> CompactShape(const ShapeVector &origin, int64_t axis) {
 }
 
 template <typename TM>
-tensor::TensorPtr GatherOp::CalcGather(const NodePtrList &inputs, const DAttrs &attrs) {
+tensor::TensorPtr GatherOp::CalcGather(const NodePtrList &inputs, const DAttrs &attrs) const {
   constexpr size_t param_index = 0;
   constexpr size_t indice_index = 1;
   constexpr size_t axis_index = 2;

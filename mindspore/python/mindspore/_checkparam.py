@@ -561,6 +561,7 @@ def check_str_by_regular(target, reg=None, flag=re.ASCII, prim_name=None):
     return True
 
 
+# pylint: disable=missing-docstring
 def check_str_and_none_by_regular(target, reg=None, flag=re.ASCII, prim_name=None):
     if reg is None:
         # Named string regular expression
@@ -945,10 +946,12 @@ def check_axis_valid(axes, ndim):
 
 
 def max_(*args):
+    """Return the maximum value of the input parameter."""
     return max(*args)
 
 
 def min_(*args):
+    """Return the minimum value of the input parameter."""
     return min(*args)
 
 
@@ -957,6 +960,7 @@ def is_stub_tensor(tensor):
 
 
 def is_pack_tensor(tensor):
+    """Whether it is a PackTensor."""
     return hasattr(tensor, "__pack__")
 
 

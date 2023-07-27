@@ -138,9 +138,7 @@ def grad(fn, grad_position=0, weights=None, has_aux=False, return_ids=False):
     Examples:
         >>> import numpy as np
         >>> import mindspore
-        >>> import mindspore.nn as nn
-        >>> from mindspore import Tensor, ops
-        >>> from mindspore import grad
+        >>> from mindspore import Tensor, ops, nn, grad
         >>>
         >>> # Cell object to be differentiated
         >>> class Net(nn.Cell):
@@ -384,10 +382,8 @@ def get_grad(gradients, identifier):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
         >>> import mindspore
-        >>> import mindspore.nn as nn
-        >>> from mindspore import Tensor, ops
+        >>> from mindspore import Tensor, nn
         >>> from mindspore import grad, get_grad
         >>>
         >>>  # Cell object to be differentiated
@@ -658,7 +654,8 @@ def _check_jvp_input_v_len(inputs_len, v_len):
 def jvp(fn, inputs, v, has_aux=False):
     """
     Compute the jacobian-vector-product of the given network. `jvp` matches
-    `forward-mode differentiation <https://www.mindspore.cn/docs/en/master/design/auto_gradient.html#forward-mode-ad>`_.
+    `forward-mode differentiation
+    <https://www.mindspore.cn/docs/en/master/design/programming_paradigm.html#forward-mode-ad>`_.
 
     Args:
         fn (Union[Function, Cell]): The function or net that takes Tensor inputs and returns single Tensor or tuple of
@@ -868,7 +865,8 @@ def _check_tensor(inputs):
 def vjp(fn, *inputs, has_aux=False):
     """
     Compute the vector-jacobian-product of the given network. `vjp` matches
-    `reverse-mode differentiation <https://www.mindspore.cn/docs/en/master/design/auto_gradient.html#reverse-mode-ad>`_.
+    `reverse-mode differentiation
+    <https://www.mindspore.cn/docs/en/master/design/programming_paradigm.html#reverse-mode-ad>`_.
 
     Args:
         fn (Union[Function, Cell]): The function or net that takes Tensor inputs and returns single Tensor or tuple of
@@ -966,7 +964,7 @@ def _jac_generate_target_dimension(x):
     """For given length = len(x), this method generates target dimension tuple (1, 2, 3,..., length, 0)."""
     dim = ()
     for index in range(len(x[1:])):
-        tuple += (index + 1,)
+        dim += (index + 1,)
     target_dimension = dim + (0,)
     return target_dimension
 
@@ -1059,7 +1057,8 @@ _vmap = _Vmap()
 def jacfwd(fn, grad_position=0, has_aux=False):
     """
     Compute Jacobian via forward mode, corresponding to
-    `forward-mode differentiation <https://www.mindspore.cn/docs/en/master/design/auto_gradient.html#forward-mode-ad>`_.
+    `forward-mode differentiation
+    <https://www.mindspore.cn/docs/en/master/design/programming_paradigm.html#forward-mode-ad>`_.
     When number of outputs is much greater than that of inputs, it's better to calculate Jacobian via forward mode than
     reverse mode to get better performance.
 
@@ -1229,7 +1228,8 @@ _grad = _Grad(get_by_position=True, has_aux=False, sens_param=True)
 def jacrev(fn, grad_position=0, has_aux=False):
     """
     Compute Jacobian via reverse mode, corresponding to
-    `reverse-mode differentiation <https://www.mindspore.cn/docs/en/master/design/auto_gradient.html#reverse-mode-ad>`_.
+    `reverse-mode differentiation
+    <https://www.mindspore.cn/docs/en/master/design/programming_paradigm.html#reverse-mode-ad>`_.
     When number of inputs is much greater than that of outputs, it's better to calculate Jacobian via reverse mode than
     forward mode to get better performance.
 

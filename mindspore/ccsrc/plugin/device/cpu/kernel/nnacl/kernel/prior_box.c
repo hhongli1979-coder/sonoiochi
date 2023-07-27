@@ -18,6 +18,7 @@
 #include <math.h>
 #include "nnacl/kernel/default_kernel_base.h"
 #include "nnacl/fp32/prior_box_fp32.h"
+#include "nnacl/tensor_c_utils.h"
 
 int PriorBoxInitOutput(PriorBoxStruct *prior_box, const PriorBoxParameter *param, const float *different_aspect_ratios,
                        int different_aspect_ratios_size) {
@@ -73,18 +74,18 @@ int RunPriorBox(void *cdata, int task_id, float l, float r) {
   return PriorBox(prior_box->output_, output_data, GetSize(output_tensor), task_id, prior_box->base_.thread_nr_);
 }
 
-int prior_box_release(KernelBase *self) {
+int PriorBoxRelease(KernelBase *self) {
   PriorBoxStruct *prior_box = (PriorBoxStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(prior_box);
   if (prior_box->output_ != NULL) {
-    self->env_->free(self->env_->allocator_, prior_box->output_);
+    self->env_->Free(self->env_->allocator_, prior_box->output_);
     prior_box->output_ = NULL;
     prior_box->output_size_ = 0;
   }
   return NNACL_OK;
 }
 
-int prior_box_resize(KernelBase *self) {
+int PriorBoxResize(KernelBase *self) {
   PriorBoxStruct *prior_box = (PriorBoxStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(prior_box);
   PriorBoxParameter *param = (PriorBoxParameter *)self->param_;
@@ -107,7 +108,7 @@ int prior_box_resize(KernelBase *self) {
   prior_box->step_h_ = param->step_h > 0.0f ? param->step_h : (float)(image_h) / prior_box->fmap_h_;
 
   float *different_aspect_ratios =
-    (float *)self->env_->alloc(self->env_->allocator_, param->aspect_ratios_size * sizeof(float) * Num2);
+    (float *)self->env_->Alloc(self->env_->allocator_, param->aspect_ratios_size * sizeof(float) * Num2);
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(different_aspect_ratios);
   different_aspect_ratios[Index0] = 1.0f;
   int different_aspect_ratios_size = 1;
@@ -132,13 +133,13 @@ int prior_box_resize(KernelBase *self) {
     }
   }
 
-  prior_box_release(self);
+  PriorBoxRelease(self);
   int size = Num4 + Num4 + different_aspect_ratios_size;
   size = size * prior_box->fmap_h_ * prior_box->fmap_w_ * param->min_sizes_size;
   size = size + UP_ROUND(GetHeight(output_tensor), COMM_SHAPE_SIZE);
   size = size * sizeof(float);
   NNACL_CHECK_MALLOC_SIZE(size);
-  prior_box->output_ = (float *)self->env_->alloc(self->env_->allocator_, size);
+  prior_box->output_ = (float *)self->env_->Alloc(self->env_->allocator_, size);
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(prior_box->output_);
   prior_box->output_size_ = 0;
 
@@ -169,8 +170,8 @@ int prior_box_resize(KernelBase *self) {
   return NNACL_OK;
 }
 
-int prior_box_compute(KernelBase *self) {
-  return self->env_->parallel_launch(self->env_->thread_pool_, RunPriorBox, self, self->thread_nr_);
+int PriorBoxCompute(KernelBase *self) {
+  return self->env_->ParallelLaunch(self->env_->thread_pool_, RunPriorBox, self, self->thread_nr_);
 }
 
 KernelBase *CreatePriorBox(OpParameter *param, int data_type) {
@@ -178,10 +179,10 @@ KernelBase *CreatePriorBox(OpParameter *param, int data_type) {
   NNACL_MALLOC_CHECK_NULL_RETURN_NULL(prior_box);
   memset(prior_box, 0, sizeof(PriorBoxStruct));
 
-  prior_box->base_.prepare = default_prepare_2in_1out;
-  prior_box->base_.resize = prior_box_resize;
-  prior_box->base_.release = prior_box_release;
-  prior_box->base_.compute = prior_box_compute;
+  prior_box->base_.Prepare = DefaultPrepare2In1Out;
+  prior_box->base_.Resize = PriorBoxResize;
+  prior_box->base_.Release = PriorBoxRelease;
+  prior_box->base_.Compute = PriorBoxCompute;
   return (KernelBase *)prior_box;
 }
 

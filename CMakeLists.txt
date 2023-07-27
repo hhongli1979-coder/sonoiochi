@@ -77,6 +77,21 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_party/securec/include)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_party/flatbuffers/include)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_party/flatbuffers/include/flatbuffers)
 
+if(MSVC AND NOT ENABLE_GPU)
+    find_program(CCACHE_EXE ccache)
+    if(CCACHE_EXE)
+        message(STATUS "using ccache to speed windows compilation.")
+        file(COPY ${CCACHE_EXE} DESTINATION ${CMAKE_BINARY_DIR}/cl.exe)
+        set(CMAKE_VS_GLOBALS
+            "CLToolExe=cl.exe"
+            "CLToolPath=${CMAKE_BINARY_DIR}"
+            "TrackFileAccess=false"
+            "UseMultiToolTask=true"
+            "DebugInformationFormat=OldStyle"
+        )
+    endif()
+endif()
+
 if(ENABLE_FAST_HASH_TABLE)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DENABLE_FAST_HASH_TABLE=1")
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_party/robin_hood/include)
@@ -108,14 +123,8 @@ message("PYTHON_INCLUDE_DIRS = ${PYTHON_INCLUDE_DIRS}")
 message("PYTHON_LIBRARIES = ${PYTHON_LIBRARIES}")
 include_directories(${PYTHON_INCLUDE_DIRS})
 
-find_program(MOLD_LINKER mold)
-if(MOLD_LINKER)
-    message(STATUS "using mold to speed linking libraries")
-    get_filename_component(MOLD_LINKER_PATH ${MOLD_LINKER} DIRECTORY)
-    file(GLOB MOLD_LINKER_PATH "${MOLD_LINKER_PATH}/../libexec/mold")
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -B${MOLD_LINKER_PATH}")
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -B${MOLD_LINKER_PATH}")
-endif()
+include(${CMAKE_SOURCE_DIR}/cmake/utils.cmake)
+find_and_use_mold()
 
 set(MS_CCSRC_PATH ${CMAKE_SOURCE_DIR}/mindspore/ccsrc)
 set(MS_CCSRC_BUILD_PATH ${BUILD_PATH}/mindspore/mindspore/ccsrc)
@@ -132,7 +141,7 @@ endif()
 
 add_subdirectory_with_faster_option(mindspore/ccsrc)
 
-if(ENABLE_TESTCASES OR ENABLE_CPP_ST)
+if(ENABLE_TESTCASES OR ENABLE_CPP_ST OR ENABLE_C_ST)
     add_subdirectory(tests)
 endif()
 

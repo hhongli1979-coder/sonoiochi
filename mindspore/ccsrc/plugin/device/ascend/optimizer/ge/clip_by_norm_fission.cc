@@ -16,8 +16,11 @@
 
 #include "plugin/device/ascend/optimizer/ge/clip_by_norm_fission.h"
 #include <algorithm>
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/array_ops.h"
+#include "ops/math_op_name.h"
+#include "ops/comparison_op_name.h"
+#include "ops/framework_op_name.h"
+#include "ops/nn_ops.h"
+#include "ops/array_ops.h"
 #include "ir/anf.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/optimizer/helper.h"
@@ -293,6 +296,12 @@ AnfNodePtr ClipByNormFissionGe::CreateCastNode(const FuncGraphPtr &func_graph, c
   auto abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(dst_type_id), shape_vec);
   cast->set_abstract(abs);
   return cast;
+}
+
+std::vector<std::string> ClipByNormFissionGe::MustExistPrimitiveName() const {
+  std::vector<std::string> ret;
+  ret.emplace_back(prim::kPrimClipByNorm->name());
+  return ret;
 }
 
 const BaseRef ClipByNormFissionGe::DefinePattern() const {

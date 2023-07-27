@@ -21,7 +21,6 @@ from mindspore.common import Tensor
 from mindspore.ops import operations as P
 
 from mindspore.numpy.math_ops import _apply_tensor_op
-from mindspore.numpy.array_ops import unique
 from mindspore.numpy.array_creations import zeros, ones, asarray
 from mindspore.numpy.utils import _check_input_tensor, _to_tensor, _isnan
 from mindspore.numpy.utils_const import _raise_type_error, _check_same_type, \
@@ -484,6 +483,7 @@ def isclose(a, b, rtol=1e-05, atol=1e-08, equal_nan=False):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> a = np.array([0,1,2,float('inf'),float('inf'),float('nan')])
         >>> b = np.array([0,1,-2,float('-inf'),float('inf'),float('nan')])
         >>> print(np.isclose(a, b))
@@ -522,6 +522,7 @@ def in1d(ar1, ar2, invert=False):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> test = np.array([0, 1, 2, 5, 0])
         >>> states = [0, 2]
         >>> mask = np.in1d(test, states)
@@ -567,6 +568,7 @@ def isin(element, test_elements, invert=False):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore.numpy as np
         >>> element = 2*np.arange(4).reshape((2, 2))
         >>> test_elements = [1, 2, 4, 8]
         >>> mask = np.isin(element, test_elements)
@@ -927,7 +929,7 @@ def setdiff1d(ar1, ar2, assume_unique=False):
     if assume_unique:
         ar1 = ar1.ravel()
     else:
-        ar1 = unique(ar1).sort()[0]
-        ar2 = unique(ar2).sort()[0]
+        ar1 = F.unique(ar1)[0].sort()[0]
+        ar2 = F.unique(ar2)[0].sort()[0]
     mask = in1d(ar1, ar2, invert=True)
     return F.masked_select(ar1, mask)

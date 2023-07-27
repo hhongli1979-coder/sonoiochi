@@ -28,7 +28,8 @@ from mindspore.ops.operations.math_ops import Median
 from mindspore.ops.operations.array_ops import UniqueConsecutive
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
 from mindspore.ops.operations.math_ops import Roll
-from mindspore.ops.composite.math_ops import mm, dot
+from mindspore.ops.composite.math_ops import mm
+from mindspore.ops.function.math_func import dot
 
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
@@ -121,6 +122,7 @@ reduced_shape = Primitive("reduced_shape")
 # shape_mul:input must be shape multiply elements in tuple(shape)
 shape_mul = _sequence_ops.shape_mul()
 
+tensor_operator_registry.register('tuple_to_tensor', _sequence_ops.TupleToTensor)
 tensor_operator_registry.register('add', P.Add)
 tensor_operator_registry.register('addr', addr)
 tensor_operator_registry.register('addcdiv', P.Addcdiv)
@@ -141,6 +143,7 @@ tensor_operator_registry.register('slogdet', slogdet)
 tensor_operator_registry.register('trace', trace)
 tensor_operator_registry.register('tril', tril)
 tensor_operator_registry.register('chunk', chunk)
+tensor_operator_registry.register('count_nonzero', count_nonzero)
 tensor_operator_registry.register('sqrt', sqrt)
 tensor_operator_registry.register('square', square)
 tensor_operator_registry.register('sub', sub)
@@ -215,7 +218,7 @@ tensor_operator_registry.register('logdet', logdet)
 tensor_operator_registry.register('log_matrix_determinant', log_matrix_determinant)
 tensor_operator_registry.register('matrix_determinant', matrix_determinant)
 tensor_operator_registry.register('ceil', P.Ceil)
-tensor_operator_registry.register('fill', P.Fill)
+tensor_operator_registry.register('fillv2', P.FillV2)
 tensor_operator_registry.register('tile', P.Tile)
 tensor_operator_registry.register('logit', logit)
 tensor_operator_registry.register('sum', P.ReduceSum)
@@ -374,6 +377,8 @@ tensor_operator_registry.register('tensor_scatter_min', P.TensorScatterMin)
 tensor_operator_registry.register('tensor_scatter_max', P.TensorScatterMax)
 tensor_operator_registry.register('tensor_scatter_sub', tensor_scatter_sub)
 tensor_operator_registry.register('tensor_scatter_add', tensor_scatter_add)
+tensor_operator_registry.register('slice_scatter', slice_scatter)
+tensor_operator_registry.register('select_scatter', select_scatter)
 tensor_operator_registry.register('bernoulli', bernoulli)
 tensor_operator_registry.register('poisson', P.Poisson)
 tensor_operator_registry.register('randperm', P.Randperm)

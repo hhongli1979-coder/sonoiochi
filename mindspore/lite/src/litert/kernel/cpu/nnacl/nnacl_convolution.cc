@@ -32,22 +32,24 @@ int ConvolutionKernel::Prepare() {
   }
 
   ConvolutionBaseStruct *conv = reinterpret_cast<ConvolutionBaseStruct *>(kernel_);
-  conv->pack_weight_manager_ = lite::PackWeightManager::GetInstance();
-  conv->get_pack_data_by_sharing_weight_ = nnacl::DefaultGetSharingPackData;
-  conv->free_by_sharing_weight_ = nnacl::DefaultFreeSharingPackData;
+  conv->shaing_manager_ = lite::PackWeightManager::GetInstance();
+  conv->get_sharing_weight_ = nnacl::DefaultGetSharingPackData;
+  conv->free_sharing_weight_ = nnacl::DefaultFreeSharingPackData;
+  conv->infershape_done_ = InferShapeDone();
   conv->is_sharing_pack_ = true;
+
+  return NNACLKernel::Prepare();
+}
+
+int ConvolutionKernel::ReSize() {
+  if (kernel_ == nullptr) {
+    return RET_ERROR;
+  }
+
+  ConvolutionBaseStruct *conv = reinterpret_cast<ConvolutionBaseStruct *>(kernel_);
   conv->infershape_done_ = InferShapeDone();
 
-  int ret = kernel_->prepare(kernel_);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "NNACL convolution resize failed. ret=" << ret;
-    return ret;
-  }
-
-  if (!InferShapeDone()) {
-    return RET_OK;
-  }
-  return ReSize();
+  return NNACLKernel::ReSize();
 }
 
 NNACLKernel *NNACLConvolutionOpt(OpParameter *parameter, const std::vector<lite::Tensor *> &in,

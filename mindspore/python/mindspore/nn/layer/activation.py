@@ -72,7 +72,10 @@ class CELU(Cell):
 
         \text{CELU}(x) = \max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))
 
-    The picture about CELU looks like this `CELU <https://arxiv.org/abs/1704.07483>`_.
+    CELU Activation Function Graph:
+
+    .. image:: images/CELU.png
+        :align: center
 
     Args:
         alpha (float): The :math:`\alpha` value for the Celu formulation. Default: ``1.0`` .
@@ -157,7 +160,6 @@ class Softmin(Cell):
         >>> output = softmin(x)
         >>> print(output)
         [0.2341  0.636  0.0862  0.01165  0.03168 ]
-        >>> assert(1.0 == output.sum())
     """
 
     def __init__(self, axis=-1):
@@ -196,7 +198,9 @@ class Softmax2d(Cell):
         >>> softmax2d = nn.Softmax2d()
         >>> output = softmax2d(x)
         >>> print(output)
-        [[[[0.258, 0.28]], [[0.316, 0.342]], [[0.426, 0.378]]]
+        [[[[0.25838965 0.28001308]]
+        [[0.31559783 0.34200877]]
+        [[0.42601252 0.37797815]]]]
     """
 
     def __init__(self):
@@ -262,7 +266,6 @@ class Softmax(Cell):
         >>> output = softmax(x)
         >>> print(output)
         [0.03168 0.01166 0.0861  0.636   0.2341 ]
-        >>> assert(1.0 == output.sum())
     """
 
     def __init__(self, axis=-1):
@@ -340,8 +343,10 @@ class ELU(Cell):
 
     where :math:`x_i` represents the element of the input and :math:`\alpha` represents the `alpha` parameter.
 
-    The picture about ELU looks like this `ELU <https://en.wikipedia.org/wiki/
-    Activation_function#/media/File:Activation_elu.svg>`_.
+    ELU Activation Function Graph:
+
+    .. image:: images/ELU.png
+        :align: center
 
     Args:
         alpha (float): The alpha value of ELU, the data type is float. Default: ``1.0`` .
@@ -393,7 +398,7 @@ class ReLU(Cell):
 
     ReLU Activation Function Graph:
 
-    .. image:: images/relu.png
+    .. image:: images/ReLU.png
         :align: center
 
     Inputs:
@@ -443,6 +448,11 @@ class ReLU6(Cell):
 
     The input is a Tensor of any valid shape.
 
+    ReLU6 Activation Function Graph:
+
+    .. image:: images/ReLU6.png
+        :align: center
+
     Inputs:
         - **x** (Tensor) - The input of ReLU6 with data type of float16 or float32.
 
@@ -489,6 +499,11 @@ class LeakyReLU(Cell):
 
     For more details, see `Rectifier Nonlinearities Improve Neural Network Acoustic Models
     <https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf>`_.
+
+    LeakyReLU Activation Function Graph:
+
+    .. image:: images/LeakyReLU.png
+        :align: center
 
     Args:
         alpha (Union[int, float]): Slope of the activation function at x < 0. Default: ``0.2`` .
@@ -612,6 +627,11 @@ class SeLU(Cell):
     r"""
     Activation function SeLU (Scaled exponential Linear Unit).
 
+    SeLU Activation Function Graph:
+
+    .. image:: images/SeLU.png
+        :align: center
+
     Refer to :func:`mindspore.ops.selu` for more details.
 
     Supported Platforms:
@@ -654,8 +674,10 @@ class SiLU(Cell):
 
         \text{sigmoid}(x_i) = \frac{1}{1 + \exp(-x_i)},
 
-    The picture about SiLU looks like this
-    `SiLU <https://en.wikipedia.org/wiki/Activation_function#/media/File:Swish.svg>`_ .
+    SiLU Activation Function Graph:
+
+    .. image:: images/SiLU.png
+        :align: center
 
     Inputs:
         - **x** (Tensor) - Input with the data type float16 or float32.
@@ -699,6 +721,11 @@ class Tanh(Cell):
         tanh(x_i) = \frac{\exp(x_i) - \exp(-x_i)}{\exp(x_i) + \exp(-x_i)} = \frac{\exp(2x_i) - 1}{\exp(2x_i) + 1},
 
     where :math:`x_i` is an element of the input Tensor.
+
+    Tanh Activation Function Graph:
+
+    .. image:: images/Tanh.png
+        :align: center
 
     Inputs:
         - **x** (Tensor) - Tensor of any dimension, input with data type of float16 or float32.
@@ -790,6 +817,11 @@ class Hardtanh(Cell):
 
     Linear region range :math:`[-1, 1]` can be adjusted using `min_val` and `max_val`.
 
+    Hardtanh Activation Function Graph:
+
+    .. image:: images/Hardtanh.png
+        :align: center
+
     Note:
         On Ascend, data type of float16 might lead to accidental accuracy problem.
 
@@ -853,8 +885,10 @@ class GELU(Cell):
     where :math:`P` is the cumulative distribution function
     of standard Gaussian distribution and :math:`x_i` is the element of the input.
 
-    The picture about GELU looks like this `GELU <https://en.wikipedia.org/wiki/
-    Activation_function#/media/File:Activation_gelu.png>`_.
+    GELU Activation Function Graph:
+
+    .. image:: images/GELU.png
+        :align: center
 
     Args:
         approximate (bool): Whether to enable approximation. Default: ``True`` .
@@ -933,6 +967,11 @@ class FastGelu(Cell):
 
     where :math:`x_i` is the element of the input.
 
+    FastGelu Activation Function Graph:
+
+    .. image:: images/FastGelu.png
+        :align: center
+
     Inputs:
         - **x** (Tensor) - The input of FastGelu with data type of float16 or float32.
           The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
@@ -981,8 +1020,10 @@ class Sigmoid(Cell):
 
     where :math:`x_i` is the element of the input.
 
-    The picture about Sigmoid looks like this `Sigmoid <https://en.wikipedia.org/wiki/
-    Sigmoid_function#/media/File:Logistic-curve.svg>`_.
+    Sigmoid Activation Function Graph:
+
+    .. image:: images/Sigmoid.png
+        :align: center
 
     Inputs:
         - **input_x** (Tensor) - Tensor of any dimension, the data type is
@@ -1021,6 +1062,11 @@ class Sigmoid(Cell):
 class Softsign(Cell):
     r"""
     Softsign activation function.
+
+    Softsign Activation Function Graph:
+
+    .. image:: images/Softsign.png
+        :align: center
 
     Refer to :func:`mindspore.ops.softsign` for more details.
 
@@ -1065,8 +1111,10 @@ class PReLU(Cell):
     Parameter :math:`w` has dimensionality of the argument channel. If called without argument
     channel, a single parameter :math:`w` will be shared across all channels.
 
-    The picture about PReLU looks like this `PReLU <https://en.wikipedia.org/wiki/
-    Activation_function#/media/File:Activation_prelu.svg>`_.
+    PReLU Activation Function Graph:
+
+    .. image:: images/PReLU.png
+        :align: center
 
     Args:
         channel (int): The elements number of parameter :math:`w`.
@@ -1150,6 +1198,11 @@ class HSwish(Cell):
     .. math::
         \text{hswish}(x_{i}) = x_{i} * \frac{ReLU6(x_{i} + 3)}{6},
 
+    HSwish Activation Function Graph:
+
+    .. image:: images/HSwish.png
+        :align: center
+
     Inputs:
         - **x** (Tensor) - The input of HSwish, data type must be float16 or float32.
           The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
@@ -1191,6 +1244,11 @@ class HSigmoid(Cell):
 
     .. math::
         \text{hsigmoid}(x_{i}) = \max(0, \min(1, \frac{x_{i} + 3}{6})),
+
+    HSigmoid Activation Function Graph:
+
+    .. image:: images/HSigmoid.png
+        :align: center
 
     Inputs:
         - **input_x** (Tensor) - The input of HSigmoid. Tensor of any dimension.
@@ -1234,6 +1292,11 @@ class LogSigmoid(Cell):
         \text{logsigmoid}(x_{i}) = \log(\frac{1}{1 + \exp(-x_i)}),
 
     where :math:`x_{i}` is the element of the input.
+
+    LogSigmoid Activation Function Graph:
+
+    .. image:: images/LogSigmoid.png
+        :align: center
 
     Inputs:
         - **x** (Tensor) - The input of LogSigmoid with data type of float16 or float32.
@@ -1321,6 +1384,11 @@ class SoftShrink(Cell):
         0, & \text{ otherwise }
         \end{cases}
 
+    SoftShrink Activation Function Graph:
+
+    .. image:: images/Softshrink.png
+        :align: center
+
     Args:
         lambd (float): the :math:`\lambda` must be no less than zero for the SoftShrink formulation.
             Default: ``0.5`` .
@@ -1375,6 +1443,11 @@ class HShrink(Cell):
         x, & \text{ if } x < -\lambda \\
         0, & \text{ otherwise }
         \end{cases}
+
+    HShrink Activation Function Graph:
+
+    .. image:: images/HShrink.png
+        :align: center
 
     Args:
         lambd (float): The threshold :math:`\lambda` defined by the Hard Shrink formula. Default: ``0.5`` .
@@ -1467,6 +1540,11 @@ class Mish(Cell):
 
     Refer to :func:`mindspore.ops.mish` for more details.
 
+    Mish Activation Function Graph:
+
+    .. image:: images/Mish.png
+        :align: center
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -1478,8 +1556,8 @@ class Mish(Cell):
         >>> mish = nn.Mish()
         >>> output = mish(x)
         >>> print(output)
-        [[-3.03401530e-01,  3.99741292e+00, -2.68321624e-03],
-         [ 1.94395900e+00, -3.35762873e-02,  9.00000000e+00]]
+        [[-3.03401530e-01 3.99741292e+00 -2.68321624e-03]
+         [ 1.94395900e+00 -3.35762873e-02 9.00000000e+00]]
     """
 
     def __init__(self):

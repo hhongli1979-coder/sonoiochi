@@ -42,14 +42,6 @@ class Initializer:
 
     Args:
         kwargs (dict): Keyword arguments for Initializer.
-
-    Examples:
-        >>> import mindspore
-        >>> from mindspore.common.initializer import Initializer
-        >>> tensor = Initializer('ones', [1, 2, 3], mindspore.int32)
-        >>> print(tensor)
-        [[[1 1 1]
-          [1 1 1]]]
     """
 
     def __init__(self, **kwargs):
@@ -768,7 +760,9 @@ class TruncatedNormal(Initializer):
 
     Args:
         sigma (float): The standard deviation of Truncated Normal distribution. Default: ``0.01`` .
-
+        mean (float): The mean of Truncated Normal distribution. Default: ``0.0`` .
+        a (float): The lower bound of the truncated interval. Default: ``-2.0`` .
+        b (float): The upper bound of the truncated interval. Default: ``2.0`` .
 
     Examples:
         >>> import mindspore
@@ -778,8 +772,8 @@ class TruncatedNormal(Initializer):
         >>> w2 = Parameter(initializer('truncatedNormal', [1, 2, 3], mindspore.float32))
     """
 
-    def __init__(self, sigma=0.01, mean=0.0, a=-2, b=2):
-        super(TruncatedNormal, self).__init__(sigma=sigma)
+    def __init__(self, sigma=0.01, mean=0.0, a=-2.0, b=2.0):
+        super(TruncatedNormal, self).__init__(sigma=sigma, mean=mean, a=a, b=b)
         self.sigma = sigma
         self.mean = mean
         self.a = a
@@ -824,7 +818,7 @@ def initializer(init, shape=None, dtype=mstype.float32):
         >>> from mindspore import Tensor
         >>> from mindspore.common.initializer import initializer, One
         >>> from mindspore import Parameter
-        >>> data = Tensor(np.zeros([1, 2, 3]), mindspore.float32))
+        >>> data = Tensor(np.zeros([1, 2, 3]), mindspore.float32)
         >>> w1 = Parameter(initializer(data, [1, 2, 3], mindspore.float32))
         >>> w2 = Parameter(initializer('ones', [1, 2, 3], mindspore.float32))
         >>> w3 = Parameter(initializer(One(), [1, 2, 3], mindspore.float32))

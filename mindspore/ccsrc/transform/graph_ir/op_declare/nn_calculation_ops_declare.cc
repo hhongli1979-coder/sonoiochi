@@ -17,8 +17,8 @@
 #include "transform/graph_ir/op_declare/nn_calculation_ops_declare.h"
 #include <string>
 #include <vector>
-#include "mindspore/core/ops/conv_pool_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
+#include "ops/conv_pool_ops.h"
+#include "ops/nn_ops.h"
 
 namespace mindspore::transform {
 // BiasAddGrad
@@ -269,10 +269,24 @@ ATTR_MAP(DeformableConv2D) = {
   {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"pads", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"dilations", ATTR_DESC(dilations, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"data_format", ATTR_DESC(data_format, AnyTraits<std::string>())},
+  {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
   {"deformable_groups", ATTR_DESC(deformable_groups, AnyTraits<int64_t>())},
   {"modulated", ATTR_DESC(modulated, AnyTraits<bool>())},
 };
 OUTPUT_MAP(DeformableConv2D) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(DeformableConv2D, kDeformableConv2dOpName, ADPT_DESC(DeformableConv2D))
+
+// WKV
+INPUT_MAP(Wkv) = {{1, INPUT_DESC(w)}, {2, INPUT_DESC(u)}, {3, INPUT_DESC(k)}, {4, INPUT_DESC(v)},
+                  {5, INPUT_DESC(m)}, {6, INPUT_DESC(p)}, {7, INPUT_DESC(q)}};
+ATTR_MAP(Wkv) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Wkv) = {{0, OUTPUT_DESC(o)}, {1, OUTPUT_DESC(mo)}, {2, OUTPUT_DESC(po)}, {3, OUTPUT_DESC(qo)}};
+REG_ADPT_DESC(Wkv, kNameWKV, ADPT_DESC(Wkv))
+
+// WKVGrad
+INPUT_MAP(WkvGrad) = {
+  {1, INPUT_DESC(w)}, {2, INPUT_DESC(u)}, {3, INPUT_DESC(k)}, {4, INPUT_DESC(v)}, {5, INPUT_DESC(gy)}};
+ATTR_MAP(WkvGrad) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(WkvGrad) = {{0, OUTPUT_DESC(gw)}, {1, OUTPUT_DESC(gu)}, {2, OUTPUT_DESC(gk)}, {3, OUTPUT_DESC(gv)}};
+REG_ADPT_DESC(WkvGrad, kNameWKVGrad, ADPT_DESC(WkvGrad))
 }  // namespace mindspore::transform

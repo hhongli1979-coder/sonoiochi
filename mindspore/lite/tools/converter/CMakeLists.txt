@@ -6,90 +6,12 @@ if(MSLITE_ENABLE_MODEL_ENCRYPTION)
 endif()
 
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
-set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
-
-set(CCSRC_SRC
-        ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
-        ${CCSRC_DIR}/backend/common/optimizer/visitor.cc
-        ${CCSRC_DIR}/backend/common/optimizer/graph_optimizer.cc
-        ${CCSRC_DIR}/backend/operator/ops_backend_infer_function.cc
-        ${CCSRC_DIR}/kernel/kernel_factory.cc
-        )
-
-if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
-    set(CCSRC_SRC ${CCSRC_SRC}
-        ${CCSRC_DIR}/ps/ps_context.cc
-        ${CCSRC_DIR}/common/thread_pool.cc
-        ${CCSRC_DIR}/plugin/device/cpu/kernel/cpu_kernel.cc
-        ${CCSRC_DIR}/distributed/cluster/dummy_cluster_context.cc
-        ${CCSRC_DIR}/kernel/common_utils.cc
-        ${CCSRC_DIR}/kernel/kash/kernel_pack.cc
-        ${CCSRC_DIR}/kernel/kernel_build_info.cc
-        ${CCSRC_DIR}/kernel/oplib/oplib.cc
-        ${CCSRC_DIR}/kernel/kernel.cc
-        ${CCSRC_DIR}/kernel/oplib/super_bar.cc
-        ${CCSRC_DIR}/runtime/device/kernel_info.cc
-        ${CCSRC_DIR}/runtime/graph_scheduler/actor/actor_common.cc
-        ${CCSRC_DIR}/runtime/device/ms_device_shape_transfer.cc
-        ${CCSRC_DIR}/runtime/hardware/device_type.cc
-        ${CCSRC_DIR}/runtime/device/kernel_runtime_manager.cc
-        ${CCSRC_DIR}/runtime/hardware/device_context_manager.cc
-        ${CCSRC_DIR}/runtime/device/convert_tensor_utils.cc
-        ${CCSRC_DIR}/runtime/profiler/profiler.cc
-        ${CCSRC_DIR}/utils/comm_manager.cc
-        ${CCSRC_DIR}/backend/common/session/exec_order_builder.cc
-        ${CCSRC_DIR}/backend/common/session/kernel_graph.cc
-        ${CCSRC_DIR}/backend/common/session/anf_runtime_algorithm.cc
-        ${SRC_DIR}/extendrt/utils/tensor_utils.cc
-        )
-endif()
-
-if(NOT WIN32)
-    set(CCSRC_SRC ${CCSRC_SRC}
-        ${CCSRC_DIR}/utils/anfalgo.cc
-        ${CCSRC_DIR}/utils/convert_utils.cc
-        ${CCSRC_DIR}/utils/utils.cc
-        ${CCSRC_DIR}/utils/parallel_context.cc
-        )
-endif()
 
 if(ENABLE_GPU)
     add_compile_definitions(ENABLE_GPU)
 endif()
 
-if(MSLITE_ENABLE_GRAPH_KERNEL)
-
-    if(AKG_USE_LLVM)
-        add_compile_definitions(AKG_USE_LLVM)
-        message(STATUS "Converter support Graph Kernel CPU backend")
-    endif()
-
-    if(AKG_ENABLE_D)
-        add_compile_definitions(AKG_ENABLE_D)
-        message(STATUS "Converter support Graph Kernel Ascend backend")
-    endif()
-
-    if(AKG_USE_CUDA)
-        add_compile_definitions(AKG_USE_CUDA)
-        message(STATUS "Converter support Graph Kernel Cuda backend")
-    endif()
-
-    add_compile_definitions(MSLITE_ENABLE_GRAPH_KERNEL)
-    file(GLOB_RECURSE GRAPH_KERNEL_SRC
-            ${TOOLS_DIR}/graph_kernel/common/*.cc
-            ${TOOLS_DIR}/graph_kernel/converter/*.cc
-            ${CCSRC_DIR}/backend/common/graph_kernel/core/*.cc
-            ${CCSRC_DIR}/backend/common/graph_kernel/expanders/*.cc
-            ${CCSRC_DIR}/backend/common/graph_kernel/model/*.cc
-            ${CCSRC_DIR}/backend/common/graph_kernel/split_model/*.cc
-            ${CCSRC_DIR}/backend/common/graph_kernel/graph_kernel_flags.cc
-            ${CCSRC_DIR}/kernel/graph_kernel/graph_kernel_json_generator.cc
-            )
-    set(CCSRC_SRC
-            ${CCSRC_SRC}
-            ${GRAPH_KERNEL_SRC}
-            )
-endif()
+include(${LITE_DIR}/cmake/ccsrc_converter.cmake)
 
 include_directories(${TOP_DIR}/mindspore/ccsrc/plugin/device/cpu/kernel)
 
@@ -101,6 +23,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/converter_funcgraph.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter_metagraph.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/anf_transform.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/anf_transform_for_ge.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graphdef_transform.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/optimizer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/export_model.cc
@@ -128,6 +51,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unify_format.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/plugin/acl_pass_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/*.cc
+        ${SRC_DIR}/extendrt/delegate/plugin/ascend_ge_executor_plugin.cc
         ${SRC_DIR}/common/quant_utils.cc
         ${SRC_DIR}/common/dynamic_library_loader.cc
         ${SRC_DIR}/train/train_populate_parameter.cc
@@ -244,6 +168,13 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/control_flow/control_subgraph_creator.cc
         ${SRC_DIR}/litert/kernel/ascend/plugin/ascend_kernel_plugin.cc
 )
+
+if(MSLITE_ENABLE_DUMP)
+    set(LITE_SRC ${LITE_SRC}
+            ${SRC_DIR}/common/draw/graphviz_graph.cc
+            ${SRC_DIR}/common/draw/graphviz_graph_builder.cc
+            )
+endif()
 
 if(NOT ANDROID_NDK_TOOLCHAIN_INCLUDED)
     set(LITE_SRC
@@ -388,24 +319,26 @@ set(TFLITE_FBS_FILES
 ms_build_flatbuffers_lite(TFLITE_FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/parser/tflite/ tflite_fbs_src
         ${CMAKE_BINARY_DIR}/schema "inner")
 
+set(LITE_SRC
+        ${LITE_SRC}
+        ${CORE_DIR}/abstract/abstract_value.cc
+        ${CORE_DIR}/ir/anf.cc
+        ${CORE_DIR}/base/base.cc
+        )
+
 set_property(SOURCE ${CONVERTER_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
-set_property(SOURCE ${CCSRC_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${LITE_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 
 add_library(converter_runtime_mid OBJECT ${LITE_SRC})
 add_dependencies(converter_runtime_mid fbs_src fbs_inner_src)
+add_dependencies(converter_runtime_mid ccsrc_src_mid)
 target_compile_options(converter_runtime_mid PRIVATE "-Wno-stringop-overflow")
 add_library(mindspore_converter SHARED $<TARGET_OBJECTS:converter_runtime_mid>)
 
 add_library(converter_src_mid OBJECT ${CONVERTER_SRC})
 add_dependencies(converter_src_mid fbs_src fbs_inner_src)
 
-add_library(ccsrc_src_mid OBJECT ${CCSRC_SRC})
-if(MSLITE_ENABLE_CLOUD_INFERENCE)
-    add_dependencies(ccsrc_src_mid mindspore-lite-proto)
-endif()
-add_dependencies(ccsrc_src_mid fbs_src fbs_inner_src)
-target_compile_definitions(ccsrc_src_mid PRIVATE BACKEND_DLL)
+
 target_compile_definitions(converter_src_mid PRIVATE BACKEND_DLL)
 target_compile_definitions(quantizer_mid PRIVATE BACKEND_DLL)
 

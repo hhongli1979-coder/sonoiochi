@@ -16,8 +16,9 @@
 
 #include "nnacl/kernel/size.h"
 #include "nnacl/kernel/default_kernel_base.h"
+#include "nnacl/tensor_c_utils.h"
 
-int size_compute(KernelBase *self) {
+int SizeCompute(KernelBase *self) {
   TensorC *in_tensor = self->in_[FIRST_INPUT];
   NNACL_CHECK_NULL_RETURN_ERR(in_tensor);
   TensorC *out_tensor = self->out_[OUTPUT_INDEX];
@@ -31,10 +32,10 @@ int size_compute(KernelBase *self) {
 KernelBase *CreateSize(OpParameter *param, int data_type) {
   SizeStruct *size = (SizeStruct *)malloc(sizeof(SizeStruct));
   NNACL_CHECK_NULL_RETURN_NULL(size);
-  size->base_.release = default_release;
-  size->base_.prepare = default_prepare_1in_1out;
-  size->base_.resize = default_resize;
-  size->base_.compute = size_compute;
+  size->base_.Release = DefaultRelease;
+  size->base_.Prepare = DefaultPrepare1In1Out;
+  size->base_.Resize = DefaultResize;
+  size->base_.Compute = SizeCompute;
   return (KernelBase *)size;
 }
 

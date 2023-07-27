@@ -66,7 +66,9 @@ def _exec_datagraph(exec_dataset, dataset_size, phase='dataset', create_data_inf
     # transform data format
     dataset_types, dataset_shapes = _get_types_and_shapes(exec_dataset)
     send_epoch_end = bool(dataset_size == -1)
-    exec_dataset = exec_dataset.device_que(send_epoch_end=send_epoch_end, create_data_info_queue=create_data_info_queue)
+    queue_name = _cell_graph_executor.get_queue_name()
+    exec_dataset = exec_dataset.device_que(send_epoch_end=send_epoch_end,
+                                           create_data_info_queue=create_data_info_queue, queue_name=queue_name)
     _cell_graph_executor.init_dataset(exec_dataset.queue_name,
                                       dataset_size,
                                       batch_size,
@@ -252,6 +254,10 @@ def read_proto(file_name, proto_format="MINDIR", display_data=False):
 
     if proto_format == "CKPT" and not display_data:
         for element in model.value:
-            element.tensor.tensor_content = b'\0'
+            if element.tensor.ByteSize() != 0:
+                element.tensor.tensor_content = b'\0'
+            else:
+                for ele in element.maptensor.tensor:
+                    ele.tensor_content = b'\0'
 
     return model

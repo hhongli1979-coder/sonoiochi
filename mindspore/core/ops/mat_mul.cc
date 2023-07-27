@@ -98,8 +98,8 @@ class MatMulInfer : public abstract::OpInferBase {
     auto x_col = x_shp[(transpose_a ? 0 : 1)];
     auto y_row = y_shp[(transpose_b ? 1 : 0)];
     if (x_col != y_row && x_col >= 0 && y_row >= 0) {
-      MS_EXCEPTION(ValueError) << "MatMul shape error, got x_col: " << x_col << ", y_row: " << y_row
-                               << ". In MatMul x_col and y_row should be equal.";
+      MS_EXCEPTION(ValueError) << "For 'MatMul' the input dimensions must be equal, but got 'x1_col': " << x_col
+                               << " and 'x2_row': " << y_row << ".";
     }
 
     ShapeVector ret_shape;
@@ -141,10 +141,9 @@ class MatMulInfer : public abstract::OpInferBase {
 
     if (x_type->type_id() != y_type->type_id()) {
       MS_EXCEPTION(TypeError) << "For '" << op_name
-                              << "', the type of 'x2' should be same as 'x1', but got 'x1' with type "
-                              << x_type->type_name() << " and 'x2' with type " << y_type->type_name() << ".";
+                              << "', the type of 'x2' should be same as 'x1', but got 'x1' with type Tensor["
+                              << x_type->ToString() << "] and 'x2' with type Tensor[" << y_type->ToString() << "].";
     }
-
     if (primitive->HasAttr("cast_type")) {
       auto out_type = primitive->GetAttr("cast_type");
       MS_EXCEPTION_IF_NULL(out_type);
@@ -153,6 +152,13 @@ class MatMulInfer : public abstract::OpInferBase {
       }
       x_type = out_type->cast<TypePtr>();
     }
+
+    const std::set valid_types = {kUInt8,   kInt16,   kInt32,     kInt64,     kFloat16,
+                                  kFloat32, kFloat64, kComplex64, kComplex128};
+    std::map<std::string, TypePtr> types;
+    (void)types.emplace("x", input_args[kInputIndex0]->BuildType());
+    (void)types.emplace("y", input_args[kInputIndex1]->BuildType());
+    (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
     return x_type;
   }
 };

@@ -19,6 +19,7 @@
 #include <set>
 #include "utils/ms_context.h"
 #include "transform/acl_ir/acl_convert.h"
+#include "transform/acl_ir/acl_allocator.h"
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
 
@@ -124,10 +125,11 @@ void AclRunner::Reset() {
   acl_param_.output_buffer.clear();
 
   op_type_ = "";
+  is_dynamic_ = true;
 }
 
 void AclRunner::SetStaticMode() {
-  auto set_compile_flag = aclopSetCompileFlag(ACL_OP_COMPILE_DEFAULT);
+  auto set_compile_flag = aclSetCompileopt(aclCompileOpt::ACL_OP_JIT_COMPILE, "enable");
   if (set_compile_flag != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Acl set static compile mode failed! op_name is " << op_type_ << " and error flag is "
                       << set_compile_flag;
@@ -136,7 +138,7 @@ void AclRunner::SetStaticMode() {
 }
 
 void AclRunner::SetDynamicMode() {
-  auto set_compile_flag = aclopSetCompileFlag(ACL_OP_COMPILE_FUZZ);
+  auto set_compile_flag = aclSetCompileopt(aclCompileOpt::ACL_OP_JIT_COMPILE, "disable");
   if (set_compile_flag != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Acl set static compile mode failed! op_name is " << op_type_ << " and error flag is "
                       << set_compile_flag;
@@ -144,12 +146,17 @@ void AclRunner::SetDynamicMode() {
   is_dynamic_ = true;
 }
 
-void AclRunner::SetRunMode(const std::string &mode) {
-  static std::set<std::string> kCurrentValidMode = {"allow_fp32_to_fp16", "force_fp32"};
-  if (kCurrentValidMode.find(mode) == kCurrentValidMode.end()) {
+void AclRunner::SetPrecisionMode(const AclPrecisionMode mode) {
+  int ret = -1;
+  if (mode == ALLOW_FP32_TO_FP16) {
+    static const std::string allow_fp32_to_fp16 = "allow_fp32_to_fp16";
+    ret = aclSetCompileopt(aclCompileOpt::ACL_PRECISION_MODE, allow_fp32_to_fp16.c_str());
+  } else if (mode == FORCE_FP32) {
+    static const std::string force_fp32 = "force_fp32";
+    ret = aclSetCompileopt(aclCompileOpt::ACL_PRECISION_MODE, force_fp32.c_str());
+  } else {
     MS_LOG(EXCEPTION) << "Acl set run mode failed! op_name is " << op_type_ << " and error mode is " << mode;
   }
-  auto ret = aclSetCompileopt(aclCompileOpt::ACL_PRECISION_MODE, mode.c_str());
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Acl set precision mode failed! op_name is " << op_type_ << " and error flag is " << ret;
   }
@@ -159,7 +166,7 @@ void AclRunner::AoeDump() {
   // Dump acl graph for aoe.
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->CanDump(kFully)) {
+  if (context_ptr->EnableAoeOffline()) {
     auto file_path = GetSaveGraphsPathName("acl_dump");
     auto real_path = FileUtils::CreateNotExistDirs(file_path, true);
     if (!real_path.has_value()) {
@@ -190,6 +197,7 @@ void AclRunner::AoeDump() {
 
 void AclRunner::Run(void *stream_ptr, bool is_sync) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
+  AclAllocatorRegister::Instance().RegisterAllocator(stream_ptr);
   AoeDump();
 
   MS_LOG(DEBUG) << "Start aclopCompileAndExecute of op_type: " << op_type_;

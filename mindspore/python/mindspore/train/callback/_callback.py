@@ -20,8 +20,10 @@ import numpy as np
 
 from mindspore.common.tensor import Tensor
 from mindspore import log as logger
-from mindspore.train.serialization import _fill_param_into_net
 from mindspore.train.summary.summary_record import _cache_summary_tensor_data
+from mindspore.common.parameter import Parameter
+from mindspore.train.serialization import load_param_into_net
+from mindspore.common import dtype as mstype
 
 CUR_NET = None
 
@@ -36,6 +38,34 @@ def set_cur_net(net):
     """
     global CUR_NET
     CUR_NET = net
+
+
+def _fill_param_into_net(net, parameter_list):
+    """
+    Fills parameter_list into net.
+
+    Args:
+        net (Cell): train network.
+        parameter_list (list): parameters list from ge callback.
+    """
+    parameter_dict = {}
+    while parameter_list:
+        tmp_param = parameter_list.pop(0)
+        param_name = tmp_param["name"]
+        param_data = tmp_param["data"]
+        if isinstance(param_data, Parameter):
+            param_data.init_data()
+        np_val = param_data.asnumpy()
+
+        if np_val.shape == (1,):
+            parameter_dict[param_name] = Parameter(np_val, name=param_name)
+        elif np_val.shape == ():
+            parameter_dict[param_name] = Parameter(Tensor(np_val.tolist(), mstype.pytype_to_dtype(np_val.dtype)),
+                                                   name=param_name)
+        else:
+            parameter_dict[param_name] = Parameter(Tensor(np_val), name=param_name)
+
+    load_param_into_net(net, parameter_dict, strict_load=True)
 
 
 def checkpoint_cb_for_save_op(parameter_list):
@@ -93,7 +123,7 @@ class Callback:
     recording current attributes. Users can add custimized attributes to the information.
     Training process can also be stopped by calling `request_stop` method. For details
     of custom Callback, please check
-    `Callback <https://www.mindspore.cn/tutorials/experts/en/master/debug/custom_debug.html>`_.
+    `Callback Mechanism <https://www.mindspore.cn/tutorials/en/master/advanced/model/callback.html>`_.
 
     Examples:
         >>> import numpy as np
@@ -438,7 +468,7 @@ class RunContext:
     `RunContext.original_args()` and add extra attributes to the information, but also can stop the
     training process by calling `request_stop` method. For details of custom Callback,
     please check
-    `Callback <:https//www.mindspore.cn/tutorials/experts/en/master/debug/custom_debug.html>`_.
+    `Callback Mechanism <https://www.mindspore.cn/tutorials/en/master/advanced/model/callback.html>`_.
 
     `RunContext.original_args()` holds the model context information as a dictionary variable, and
     different attributes of the dictionary are stored in training or eval process. Details are as follows:
@@ -493,7 +523,8 @@ class RunContext:
         original_args (dict): Holding the related information of model.
 
     Examples:
-        >>> import mindspore as ms
+        >>> from mindspore import Tensor
+        >>> from mindspore.train import RunContext
         >>> cb_params = {}
         >>> cb_params["cur_epoch_num"] = 4
         >>> cb_params["epoch_num"] = 4

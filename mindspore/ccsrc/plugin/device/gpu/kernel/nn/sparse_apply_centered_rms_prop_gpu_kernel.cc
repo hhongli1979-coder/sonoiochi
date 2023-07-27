@@ -115,7 +115,7 @@ int SparseApplyCenteredRMSPropGpuKernelMod::Resize(const BaseOperatorPtr &base_o
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', the shape of 'mg' must be the same as the shape of 'var', "
                      "but got the shape of 'mg': "
-                  << Vector2Str(mg_shape) << " and the shape of 'var': " << Vector2Str(var_shape);
+                  << mg_shape << " and the shape of 'var': " << var_shape;
     return KRET_RESIZE_FAILED;
   }
   if (var_shape.size() != ms_shape.size()) {
@@ -181,9 +181,10 @@ bool SparseApplyCenteredRMSPropGpuKernelMod::LaunchKernel(const std::vector<Addr
   auto indices = reinterpret_cast<S *>(inputs[kIndicesIndex]->addr);
   auto var_out = reinterpret_cast<T *>(outputs[kVarIndex]->addr);
 
-  CalSparseApplyCenteredRMSProp(input_elements_, sizeof(S) / sizeof(int), use_locking_, lr, rho, epsilon, momentum,
-                                grad, indices, var, mg, ms, mom, var_out, reinterpret_cast<cudaStream_t>(cuda_stream_));
-
+  auto status = CalSparseApplyCenteredRMSProp(input_elements_, sizeof(S) / sizeof(int), use_locking_, lr, rho, epsilon,
+                                              momentum, grad, indices, var, mg, ms, mom, var_out,
+                                              reinterpret_cast<cudaStream_t>(cuda_stream_));
+  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 

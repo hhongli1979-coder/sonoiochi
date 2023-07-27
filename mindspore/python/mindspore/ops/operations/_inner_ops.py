@@ -1686,6 +1686,7 @@ class PartitionedCall(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, graph, executor_type=""):
+        super(PartitionedCall, self).__init__(self.__class__.__name__)
         self.add_prim_attr("executor_type", executor_type)
         self.graph = graph
 
@@ -1757,9 +1758,6 @@ class CellBackwardHook(PrimitiveWithInfer):
     def __call__(self, args):
         if not isinstance(args, tuple):
             args = (args,)
-        for arg in args:
-            if isinstance(arg, Parameter) and arg.has_init:
-                arg.init_data()
         return _run_op(self, self.name, args)
 
     def infer_shape(self, *inputs_shape):
@@ -2111,7 +2109,7 @@ class MixedPrecisionCast(Primitive):
     Examples:
         >>> import numpy as np
         >>> from mindspore import Tensor
-        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore import dtype as mstype
         >>> from mindspore.ops.operations import _inner_ops as inner
         >>> x = Tensor(np.ones([2, 3], dtype=np.float32))
         >>> out = inner.MixedPrecisionCast(mstype.float16, x)

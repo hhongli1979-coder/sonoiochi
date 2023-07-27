@@ -50,7 +50,8 @@ std::vector<parallel::Group> InferRepeatedRankList(const CNodePtr &cnode) {
   OperatorInfoPtr operator_info = cnode->user_data<parallel::OperatorInfo>();
   std::vector<parallel::TensorInfo> output_info = operator_info->outputs_tensor_info();
   if (output_info.size() != 1) {
-    MS_LOG(EXCEPTION) << "The output_info size is wrong, node is" << cnode->DebugString();
+    MS_LOG(WARNING) << "The output_info size is wrong, node is" << cnode->DebugString();
+    return std::vector<parallel::Group>();
   }
   auto tensor_layout = output_info[0].tensor_layout();
   auto tensor_map = tensor_layout.origin_tensor_map();
@@ -114,6 +115,10 @@ CNodePtr CreateSliceNode(const CNodePtr &activation_cnode, const std::vector<par
     return nullptr;
   }
   int64_t group_deivce_num = SizeToLong(group.GetDevNum());
+  if (group_deivce_num == 0) {
+    MS_LOG(ERROR) << "The device num of group should not be 0.";
+    return nullptr;
+  }
   std::vector<int64_t> slice_begin(out_shape_element.size(), 0);
   slice_begin[0] = (local_rank_id % group_deivce_num) * (out_shape_element[0] / group_deivce_num);
   std::vector<int64_t> slice_end = out_shape_element;
@@ -225,12 +230,13 @@ void SliceReuseRecomputedActivationNodes(const FuncGraphPtr &graph) {
       auto slice_cnode = CreateSliceNode(slice_pos_node, groups);
       if (!slice_cnode) {
         MS_LOG(INFO) << "Create slice failed";
+        continue;
       }
       manager->SetEdge(node, i, slice_cnode);
       // create depend for slice
       if (!slice_rely_node) {
         auto slice_depend = CreateDependNode(slice_rely_node, slice_cnode, "slice_activation_depend");
-        manager->Replace(slice_rely_node, slice_depend);
+        (void)manager->Replace(slice_rely_node, slice_depend);
       }
 
       // handle allgather node
@@ -241,11 +247,11 @@ void SliceReuseRecomputedActivationNodes(const FuncGraphPtr &graph) {
       if (i > 1) {
         auto allgather_rely_node = recompute_graph_inputs.front();
         auto allgather_depend = CreateDependNode(ref_node, allgather_rely_node, "allgather_activation_depend");
-        manager->Replace(ref_node, allgather_depend);
+        (void)manager->Replace(ref_node, allgather_depend);
         ref_node = allgather_depend;
       }
       auto allgather_cnode = CreateAllGatherNode(ref_node, groups);
-      manager->Replace(ref_node, allgather_cnode);
+      (void)manager->Replace(ref_node, allgather_cnode);
     }
   }
 }

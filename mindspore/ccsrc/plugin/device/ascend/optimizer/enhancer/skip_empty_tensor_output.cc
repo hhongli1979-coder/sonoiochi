@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/optimizer/enhancer/skip_empty_tensor_output.h"
 #include <vector>
 #include <memory>
+#include <algorithm>
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/optimizer/helper.h"
@@ -29,26 +30,28 @@ size_t GetAllEmptyTensorOutputNum(const AnfNodePtr &node) {
   auto output_num = AnfUtils::GetOutputTensorNum(node);
   for (size_t i = 0; i < output_num; ++i) {
     auto output_shape = common::AnfAlgo::GetOutputInferShape(node, i);
-    if (output_shape.size() != 1 || output_shape[0] != 0) {
+    if (std::none_of(output_shape.cbegin(), output_shape.cend(), [](int64_t dim) { return dim == 0; })) {
       return 0;
     }
   }
   return output_num;
 }
 
-AnfNodePtr CreateEmptyTensorValueNode(const KernelGraphPtr &graph, const TypeId &type_id) {
-  auto empty_tensor = std::make_shared<tensor::Tensor>(type_id, std::vector<int64_t>{0});
+AnfNodePtr CreateEmptyTensorValueNode(const KernelGraphPtr &graph, const TypeId &type_id,
+                                      const ShapeVector &output_shape) {
+  auto empty_tensor = std::make_shared<tensor::Tensor>(type_id, output_shape);
   return graph->NewValueNode(empty_tensor);
 }
 
 AnfNodePtr CreateEmptyTensorOutputNode(const KernelGraphPtr &graph, const AnfNodePtr &node, size_t output_num) {
   if (output_num == 1) {
-    return CreateEmptyTensorValueNode(graph, common::AnfAlgo::GetOutputInferDataType(node, 0));
+    return CreateEmptyTensorValueNode(graph, common::AnfAlgo::GetOutputInferDataType(node, 0),
+                                      common::AnfAlgo::GetOutputInferShape(node, 0));
   }
   std::vector<AnfNodePtr> empty_tensor_outputs;
   for (size_t i = 0; i < output_num; ++i) {
-    (void)empty_tensor_outputs.emplace_back(
-      CreateEmptyTensorValueNode(graph, common::AnfAlgo::GetOutputInferDataType(node, i)));
+    (void)empty_tensor_outputs.emplace_back(CreateEmptyTensorValueNode(
+      graph, common::AnfAlgo::GetOutputInferDataType(node, i), common::AnfAlgo::GetOutputInferShape(node, i)));
   }
   return CreateMakeTupleNode(graph, empty_tensor_outputs);
 }

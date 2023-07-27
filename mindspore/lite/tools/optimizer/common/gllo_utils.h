@@ -56,7 +56,6 @@ inline constexpr size_t kInputSizeFour = 4;
 inline constexpr size_t kInputSizeFive = 5;
 inline const std::vector<int> kNH2NC = {0, 3, 1, 2};
 inline const std::vector<int> kNC2NH = {0, 2, 3, 1};
-inline const PrimitivePtr kPrimMakeTupleV2 = std::make_shared<Primitive>("make_tuple");
 inline const PrimitivePtr kPrimIdentity = std::make_shared<Primitive>("Identity");
 inline const PrimitivePtr kPrimConv2DBackpropInputFusion = std::make_shared<Primitive>("Conv2DBackpropInputFusion");
 
@@ -133,11 +132,14 @@ CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &inpu
 CNodePtr GenCastNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node, const std::string &cnode_name,
                      const TypeId dst_type, const AbstractBasePtr &abstract);
 
+CNodePtr GenReshapeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &shape,
+                        const std::string &cnode_name);
+
 CNodePtr GenGatherNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &indices,
-                       const std::string &cnode_name);
+                       const std::string &cnode_name, const std::vector<int> &axis = {0});
 
 CNodePtr GenConcatNode(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &input_node_vec,
-                       const std::string &cnode_name);
+                       const std::string &cnode_name, int64_t axis = 0);
 
 CNodePtr GenTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &input, size_t index);
 

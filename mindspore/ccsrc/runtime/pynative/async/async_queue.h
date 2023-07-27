@@ -21,24 +21,16 @@
 #include <memory>
 #include <thread>
 #include <mutex>
+#include <set>
 #include <string>
-#include <utility>
 #include <unordered_map>
 #include <condition_variable>
 
 #include "include/backend/visible.h"
 #include "runtime/pynative/async/task.h"
-#include "thread/hqueue.h"
-#ifndef USE_HQUEUE
-#define USE_HQUEUE
-#endif
 
 namespace mindspore {
 namespace pynative {
-/* Thread status */
-constexpr int kThreadBusy = 0;  // busy, the thread is running task
-constexpr int kThreadIdle = 1;  // idle, the thread is waiting
-
 enum kThreadWaitLevel : int {
   kLevelUnknown = 0,
   kLevelPython,
@@ -47,7 +39,6 @@ enum kThreadWaitLevel : int {
   kLevelBackend,
   kLevelDevice,
 };
-
 // Create a new thread to execute the tasks in the queue sequentially.
 class BACKEND_EXPORT AsyncQueue {
  public:
@@ -58,25 +49,27 @@ class BACKEND_EXPORT AsyncQueue {
   void Push(const std::shared_ptr<AsyncTask> &task);
 
   // Wait for all async task finish executing.
-  virtual void Wait();
+  void Wait();
 
   // Check if the queue is empty.
-  virtual bool Empty();
+  bool Empty();
 
   // clear tasks of queue, and wait last task.
-  virtual void Clear();
+  void Clear();
 
   // When an exception occurs, the state needs to be reset.
   void Reset();
 
   // Thread join before the process exit.
-  virtual void WorkerJoin();
+  void WorkerJoin();
 
   // Reinit resources after fork occurs.
-  virtual void ReinitAfterFork();
+  void ReinitAfterFork();
+
+  bool TaskInQueue(uint32_t task_id);
 
  protected:
-  virtual void WorkerLoop();
+  void WorkerLoop();
   void SetThreadName() const;
 
   std::unique_ptr<std::thread> worker_{nullptr};
@@ -91,32 +84,9 @@ class BACKEND_EXPORT AsyncQueue {
   void ClearTaskWithException();
 
   std::queue<std::shared_ptr<AsyncTask>> tasks_queque_;
+  std::set<uint32_t> task_in_queue_;
 };
 using AsyncQueuePtr = std::shared_ptr<AsyncQueue>;
-
-class BACKEND_EXPORT AsyncHqueue final : public AsyncQueue {
- public:
-  explicit AsyncHqueue(std::string name, kThreadWaitLevel wait_level) : AsyncQueue(std::move(name), wait_level) {}
-  ~AsyncHqueue() override;
-
-  // Init resource
-  void Init();
-  void Push(AsyncTask *task);
-  void Wait() override;
-  bool Empty() override;
-  void WorkerJoin() override;
-  void ReinitAfterFork() override;
-
- private:
-  void WorkerLoop() override;
-
-  HQueue<AsyncTask> tasks_hqueque_;
-  bool init_{false};
-  bool alive_{true};
-  std::atomic_int status_{kThreadBusy};
-  size_t spin_count_{0};
-};
-using AsyncHqueuePtr = std::shared_ptr<AsyncHqueue>;
 }  // namespace pynative
 }  // namespace mindspore
 

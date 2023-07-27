@@ -34,7 +34,6 @@ from .array_func import (
     matrix_band_part,
     padding,
     fill,
-    fill_,
     full,
     full_like,
     chunk,
@@ -64,6 +63,8 @@ from .array_func import (
     tensor_slice,
     strided_slice,
     slice,
+    slice_scatter,
+    select_scatter,
     scalar_to_array,
     scalar_to_tensor,
     tuple_to_array,
@@ -194,6 +195,8 @@ from .math_func import (
     le,
     lerp,
     norm,
+    vector_norm,
+    matrix_norm,
     round,
     tensor_gt,
     gt,
@@ -436,6 +439,11 @@ from .math_func import (
     ifft,
     ifft2,
     ifftn,
+    count_nonzero,
+    tensor_dot,
+    vecdot,
+    dot,
+    batch_dot,
 )
 from .nn_func import (
     adaptive_avg_pool1d,
@@ -493,6 +501,7 @@ from .nn_func import (
     softmax,
     softmin,
     softshrink,
+    softplus,
     pdist,
     pad,
     prelu,
@@ -700,6 +709,7 @@ from .sparse_unary_func import (
 )
 from .clip_func import (
     clip_by_value,
+    clip_by_norm,
     clamp,
     clip,
     clip_by_global_norm,

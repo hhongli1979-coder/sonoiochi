@@ -107,7 +107,7 @@ Status BatchOp::operator()() {
     batch_num = 0;
     epoch_num++;
     RETURN_IF_NOT_OK(
-      worker_in_queues_[NextWorkerID()]->EmplaceBack(std::make_pair(nullptr, CBatchInfo(batchCtrl::kEOE))));
+      worker_in_queues_[NextWorkerID()]->EmplaceBack(std::make_pair(nullptr, CBatchInfo(BatchCtrl::kEOE))));
     RETURN_IF_NOT_OK(GetBatchSize(&cur_batch_size, CBatchInfo(epoch_num, batch_num, cnt - epoch_num)));
     RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&new_row));
 
@@ -122,7 +122,7 @@ Status BatchOp::operator()() {
     UpdateRepeatAndEpochCounter();
   }  // end of EofHandled() == false
   RETURN_IF_NOT_OK(
-    worker_in_queues_[NextWorkerID()]->EmplaceBack(std::make_pair(nullptr, CBatchInfo(batchCtrl::kEOF))));
+    worker_in_queues_[NextWorkerID()]->EmplaceBack(std::make_pair(nullptr, CBatchInfo(BatchCtrl::kEOF))));
   // EOF received, send quit signal to all workers
   for (int32_t ind = 0; ind < num_workers_; ind++) {
     RETURN_IF_NOT_OK(SendQuitFlagToWorker(NextWorkerID()));
@@ -166,7 +166,7 @@ Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *tensor_row_dequeu
   for (size_t i = 0; i < num_columns; i++) {
     std::shared_ptr<Tensor> batched_tensor;
     RETURN_IF_NOT_OK(ConvertRowsToTensor(tensor_row_dequeue, &batched_tensor, batch_size, i, contains_per_batch_map));
-    (void)batched_tensor_row->emplace_back(batched_tensor);
+    batched_tensor_row->emplace_back(batched_tensor);
   }
 
   return Status::OK();
@@ -257,7 +257,8 @@ Status BatchOp::ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *tensor_
           for (auto key_val : old_dict) {
             CHECK_FAIL_RETURN_UNEXPECTED(new_dict.contains(key_val.first),
                                          "Python dictionary keys do not match when creating a batch: " +
-                                           key_val.first.cast<std::string>() + " was not found in previous rows.");
+                                           py::str(key_val.first).cast<std::string>() +
+                                           " was not found in previous rows.");
             py::list li = new_dict[key_val.first];
             li.append(key_val.second);
           }
@@ -272,8 +273,8 @@ Status BatchOp::ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *tensor_
           py::array arr = py::array(li);
           CHECK_FAIL_RETURN_UNEXPECTED(
             arr.dtype() != py::dtype("object_"),
-            std::string("Batch operation: failed to create a NumPy array with primitive types for the dictionary ") +
-              "objects in column " + std::to_string(column_index) + ", key: '" + item.first.cast<std::string>() +
+            "Batch: failed to create a NumPy array with primitive types for the dictionary objects in column " +
+              std::to_string(column_index) + ", key: '" + py::str(item.first).cast<std::string>() +
               "'.\nIf you want a customized array, define a custom 'per_batch_map' function.");
           np_dict[item.first] = arr;
         }
@@ -302,23 +303,43 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
     python_mp_->set_thread_to_worker(workerId);
   }
   std::pair<std::unique_ptr<TensorQTable>, CBatchInfo> table_pair;
+
+  RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerGet"));
   RETURN_IF_NOT_OK(worker_in_queues_[workerId]->PopFront(&table_pair));
-  while (table_pair.second.ctrl_ != batchCtrl::kQuit) {
-    if (table_pair.second.ctrl_ == batchCtrl::kNoCtrl) {
+  RETURN_IF_NOT_OK(
+    CollectOpInfoEnd(this->NameWithID(), "WorkerGet", {{"TensorRowFlags", table_pair.second.FlagName()}}));
+  RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerProcess"));
+
+  while (table_pair.second.ctrl_ != BatchCtrl::kQuit) {
+    if (table_pair.second.ctrl_ == BatchCtrl::kNoCtrl) {
       TensorRow batched_tensor_row;
       RETURN_IF_NOT_OK(MakeBatchedRow(std::move(table_pair), &batched_tensor_row));
+      RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess",
+                                        {{"TensorRowFlags", TensorRow(TensorRow::kFlagNone).FlagName()}}));
       RETURN_IF_NOT_OK(worker_out_queues_[workerId]->EmplaceBack(std::move(batched_tensor_row)));
-    } else if (table_pair.second.ctrl_ == batchCtrl::kEOE) {
+    } else if (table_pair.second.ctrl_ == BatchCtrl::kEOE) {
+      RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess",
+                                        {{"TensorRowFlags", TensorRow(TensorRow::kFlagEOE).FlagName()}}));
       RETURN_IF_NOT_OK(worker_out_queues_[workerId]->EmplaceBack(TensorRow(TensorRow::TensorRowFlags::kFlagEOE)));
-    } else if (table_pair.second.ctrl_ == batchCtrl::kEOF) {
+    } else if (table_pair.second.ctrl_ == BatchCtrl::kEOF) {
+      RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess",
+                                        {{"TensorRowFlags", TensorRow(TensorRow::kFlagEOF).FlagName()}}));
       RETURN_IF_NOT_OK(worker_out_queues_[workerId]->EmplaceBack(TensorRow(TensorRow::TensorRowFlags::kFlagEOF)));
-    } else if (table_pair.second.ctrl_ == batchCtrl::kWait) {
+    } else if (table_pair.second.ctrl_ == BatchCtrl::kWait) {
+      RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess",
+                                        {{"TensorRowFlags", TensorRow(TensorRow::kFlagWait).FlagName()}}));
       RETURN_IF_NOT_OK(worker_out_queues_[workerId]->EmplaceBack(TensorRow(TensorRow::TensorRowFlags::kFlagWait)));
       RETURN_IF_NOT_OK(TaskManager::FindMe()->Wait());  // wait for auto tune update workers successful
       TaskManager::FindMe()->Clear();
     }
+    RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerGet"));
     RETURN_IF_NOT_OK(worker_in_queues_[workerId]->PopFront(&table_pair));
+    RETURN_IF_NOT_OK(
+      CollectOpInfoEnd(this->NameWithID(), "WorkerGet", {{"TensorRowFlags", table_pair.second.FlagName()}}));
+    RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerProcess"));
   }
+  RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess",
+                                    {{"TensorRowFlags", TensorRow(TensorRow::kFlagQuit).FlagName()}}));
   return Status::OK();
 }
 
@@ -767,6 +788,7 @@ int64_t BatchOp::GetTreeBatchSize() {
 
 Status BatchOp::GetNextRowPullMode(TensorRow *const row) {
   RETURN_UNEXPECTED_IF_NULL(row);
+  row->clear();
   if (eoe_received_) {
     UpdateRepeatAndEpochCounter();
     *row = TensorRow(TensorRow::kFlagEOE);
@@ -821,12 +843,12 @@ Status BatchOp::GetNextRowPullMode(TensorRow *const row) {
 }
 
 Status BatchOp::SendWaitFlagToWorker(int32_t worker_id) {
-  RETURN_IF_NOT_OK(worker_in_queues_[worker_id]->EmplaceBack(std::make_pair(nullptr, CBatchInfo(batchCtrl::kWait))));
+  RETURN_IF_NOT_OK(worker_in_queues_[worker_id]->EmplaceBack(std::make_pair(nullptr, CBatchInfo(BatchCtrl::kWait))));
   return Status::OK();
 }
 
 Status BatchOp::SendQuitFlagToWorker(int32_t worker_id) {
-  RETURN_IF_NOT_OK(worker_in_queues_[worker_id]->EmplaceBack(std::make_pair(nullptr, CBatchInfo(batchCtrl::kQuit))));
+  RETURN_IF_NOT_OK(worker_in_queues_[worker_id]->EmplaceBack(std::make_pair(nullptr, CBatchInfo(BatchCtrl::kQuit))));
   return Status::OK();
 }
 

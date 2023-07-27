@@ -15,6 +15,7 @@
  */
 
 #include "nnacl/kernel/convolution_depthwise.h"
+#include "nnacl/tensor_c_utils.h"
 #include "nnacl/base/conv_common_base.h"
 #include "nnacl/fp32/conv_depthwise_fp32.h"
 #include "nnacl/fp32/pack_fp32.h"
@@ -49,6 +50,24 @@ int ConvDwRun(void *cdata, int task_id, float l, float r) {
                 (float *)conv_dw->conv_.bias_data_, conv_param, task_id);
 }
 
+void ConvDwReleaseParam(ConvolutionDepthwiseStruct *conv_dw) {
+  ExecEnv *env = conv_dw->conv_.base_.env_;
+  NNACL_CHECK_NULL_RETURN_VOID(env);
+
+  if (conv_dw->dw_param_.num_pixels_ != NULL) {
+    env->Free(env->allocator_, conv_dw->dw_param_.num_pixels_);
+    conv_dw->dw_param_.num_pixels_ = NULL;
+  }
+  if (conv_dw->dw_param_.out_w_start_ != NULL) {
+    env->Free(env->allocator_, conv_dw->dw_param_.out_w_start_);
+    conv_dw->dw_param_.out_w_start_ = NULL;
+  }
+  if (conv_dw->dw_param_.out_w_end_ != NULL) {
+    env->Free(env->allocator_, conv_dw->dw_param_.out_w_end_);
+    conv_dw->dw_param_.out_w_end_ = NULL;
+  }
+}
+
 void ConvDwPackWeight(ConvolutionBaseStruct *conv) {
   void *origin_data = conv->base_.in_[SECOND_INPUT]->data_;
   NNACL_CHECK_NULL_RETURN_VOID(origin_data);
@@ -70,7 +89,7 @@ int ConvDwMallocWeightBiasData(ConvolutionBaseStruct *conv) {
 
   NNACL_CHECK_MALLOC_SIZE(conv->compute_.out_c_ * sizeof(float));
   if (conv->bias_data_ == NULL) {
-    conv->bias_data_ = conv->base_.env_->alloc(conv->base_.env_->allocator_, conv->compute_.out_c_ * sizeof(float));
+    conv->bias_data_ = conv->base_.env_->Alloc(conv->base_.env_->allocator_, conv->compute_.out_c_ * sizeof(float));
     NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv->bias_data_);
   }
   memset(conv->bias_data_, 0, conv->compute_.out_c_ * sizeof(float));
@@ -83,15 +102,15 @@ int ConvDwInitConvDwCalcInfo(ConvolutionDepthwiseStruct *conv_dw) {
   ConvComputeParam *compute = &conv_dw->conv_.compute_;
   NNACL_CHECK_NULL_RETURN_ERR(compute);
 
-  (void)convolution_depthwise_release((KernelBase *)conv_dw);
+  ConvDwReleaseParam(conv_dw);
 
-  conv_dw->dw_param_.num_pixels_ = env->alloc(env->allocator_, compute->kernel_w_ * sizeof(int));
+  conv_dw->dw_param_.num_pixels_ = env->Alloc(env->allocator_, compute->kernel_w_ * sizeof(int));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv_dw->dw_param_.num_pixels_);
 
-  conv_dw->dw_param_.out_w_start_ = env->alloc(env->allocator_, compute->kernel_w_ * sizeof(int));
+  conv_dw->dw_param_.out_w_start_ = env->Alloc(env->allocator_, compute->kernel_w_ * sizeof(int));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv_dw->dw_param_.out_w_start_);
 
-  conv_dw->dw_param_.out_w_end_ = env->alloc(env->allocator_, compute->kernel_w_ * sizeof(int));
+  conv_dw->dw_param_.out_w_end_ = env->Alloc(env->allocator_, compute->kernel_w_ * sizeof(int));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(conv_dw->dw_param_.out_w_end_);
 
   int *num_pixels = (int *)(conv_dw->dw_param_.num_pixels_);
@@ -115,7 +134,7 @@ int ConvDwInitConvDwCalcInfo(ConvolutionDepthwiseStruct *conv_dw) {
   return NNACL_OK;
 }
 
-int convolution_depthwise_prepare(KernelBase *self) {
+int ConvolutionDepthwisePrepare(KernelBase *self) {
   NNACL_CHECK_FALSE(self->in_size_ < TWO_TENSOR, NNACL_INPUT_TENSOR_ERROR);
   NNACL_CHECK_FALSE(self->out_size_ < ONE_TENSOR, NNACL_OUTPUT_TENSOR_ERROR);
 
@@ -139,7 +158,7 @@ int convolution_depthwise_prepare(KernelBase *self) {
   return ConvBaseInitConvWeightBias(&conv_dw->conv_);
 }
 
-int convolution_depthwise_compute(KernelBase *self) {
+int ConvolutionDepthwiseCompute(KernelBase *self) {
   ConvolutionDepthwiseStruct *conv_dw = (ConvolutionDepthwiseStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv_dw);
 
@@ -162,10 +181,10 @@ int convolution_depthwise_compute(KernelBase *self) {
   NNACL_CHECK_NULL_RETURN_ERR(conv_dw->dw_param_.out_w_start_);
   NNACL_CHECK_NULL_RETURN_ERR(conv_dw->dw_param_.out_w_end_);
 
-  return self->env_->parallel_launch(self->env_->thread_pool_, ConvDwRun, self, self->thread_nr_);
+  return self->env_->ParallelLaunch(self->env_->thread_pool_, ConvDwRun, self, self->thread_nr_);
 }
 
-int convolution_depthwise_resize(KernelBase *self) {
+int ConvolutionDepthwiseResize(KernelBase *self) {
   ConvolutionDepthwiseStruct *conv_dw = (ConvolutionDepthwiseStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv_dw);
 
@@ -185,21 +204,11 @@ int convolution_depthwise_resize(KernelBase *self) {
   return NNACL_OK;
 }
 
-int convolution_depthwise_release(KernelBase *self) {
+int ConvolutionDepthwiseRelease(KernelBase *self) {
   ConvolutionDepthwiseStruct *conv_dw = (ConvolutionDepthwiseStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(conv_dw);
-  if (conv_dw->dw_param_.num_pixels_ != NULL) {
-    self->env_->free(self->env_->allocator_, conv_dw->dw_param_.num_pixels_);
-    conv_dw->dw_param_.num_pixels_ = NULL;
-  }
-  if (conv_dw->dw_param_.out_w_start_ != NULL) {
-    self->env_->free(self->env_->allocator_, conv_dw->dw_param_.out_w_start_);
-    conv_dw->dw_param_.out_w_start_ = NULL;
-  }
-  if (conv_dw->dw_param_.out_w_end_ != NULL) {
-    self->env_->free(self->env_->allocator_, conv_dw->dw_param_.out_w_end_);
-    conv_dw->dw_param_.out_w_end_ = NULL;
-  }
+
+  ConvDwReleaseParam(conv_dw);
 
   ConvBaseRelease(&conv_dw->conv_);
   return NNACL_OK;
@@ -212,9 +221,9 @@ KernelBase *CreateConvDw(ConvParameter *conv) {
 
   conv_dw->conv_.pack_weight_ = ConvDwPackWeight;
   conv_dw->conv_.malloc_weight_bias_ = ConvDwMallocWeightBiasData;
-  conv_dw->conv_.base_.prepare = convolution_depthwise_prepare;
-  conv_dw->conv_.base_.compute = convolution_depthwise_compute;
-  conv_dw->conv_.base_.resize = convolution_depthwise_resize;
-  conv_dw->conv_.base_.release = convolution_depthwise_release;
+  conv_dw->conv_.base_.Prepare = ConvolutionDepthwisePrepare;
+  conv_dw->conv_.base_.Compute = ConvolutionDepthwiseCompute;
+  conv_dw->conv_.base_.Resize = ConvolutionDepthwiseResize;
+  conv_dw->conv_.base_.Release = ConvolutionDepthwiseRelease;
   return (KernelBase *)conv_dw;
 }

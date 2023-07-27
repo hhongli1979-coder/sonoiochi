@@ -19,6 +19,7 @@
 #include "nnacl/stack_parameter.h"
 #include "nnacl/nnacl_common.h"
 #include "nnacl/base/stack_base.h"
+#include "nnacl/tensor_c_utils.h"
 
 static inline int GetCopyNum(const int *in_shape, int axis, int n_dim) {
   int copy_num = 1;
@@ -42,28 +43,28 @@ static inline int GetOuterSize(const int *in_shape, int axis) {
   return outer_size;
 }
 
-int stack_release(KernelBase *self) {
+int StackRelease(KernelBase *self) {
   StackStruct *stack = (StackStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(stack);
   if (stack->buffers_ != NULL) {
-    self->env_->free(self->env_->allocator_, stack->buffers_);
+    self->env_->Free(self->env_->allocator_, stack->buffers_);
     stack->buffers_ = NULL;
   }
   return NNACL_OK;
 }
 
-int stack_prepare(KernelBase *self) {
+int StackPrepare(KernelBase *self) {
   StackStruct *stack = (StackStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(stack);
   NNACL_CHECK_FALSE(self->in_size_ < ONE_TENSOR, NNACL_ERR);
   NNACL_CHECK_FALSE(self->out_size_ < ONE_TENSOR, NNACL_ERR);
   stack->buffers_ =
-    (void **)self->env_->alloc(self->env_->allocator_, (self->in_size_ + self->out_size_) * sizeof(void *));
+    (void **)self->env_->Alloc(self->env_->allocator_, (self->in_size_ + self->out_size_) * sizeof(void *));
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(stack->buffers_);
   return NNACL_OK;
 }
 
-int stack_resize(KernelBase *self) {
+int StackResize(KernelBase *self) {
   StackStruct *stack = (StackStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(stack);
   TensorC *input = self->in_[FIRST_INPUT];
@@ -77,14 +78,14 @@ int stack_resize(KernelBase *self) {
     stack->copy_size_ = (size_t)GetElementNum(input) * DataTypeCSize(stack->data_type_);
     stack->outer_size_ = 1;
   } else {
-    NNACL_CHECK_FALSE(input->shape_size_ < stack->axis_, NNACL_STACK_TENSOR_SHAPE_INVALID);
-    stack->copy_size_ =
-      (size_t)GetCopyNum(input->shape_, stack->axis_, input->shape_size_) * DataTypeCSize(stack->data_type_);
+    NNACL_CHECK_FALSE((int)input->shape_size_ < stack->axis_, NNACL_STACK_TENSOR_SHAPE_INVALID);
+    size_t copy_num = (size_t)GetCopyNum(input->shape_, stack->axis_, input->shape_size_);
+    stack->copy_size_ = copy_num * DataTypeCSize(stack->data_type_);
     stack->outer_size_ = GetOuterSize(input->shape_, stack->axis_);
   }
 
-  self->thread_nr_ = self->update_thread_(TC_PTYPE(PrimType_Stack), stack->copy_size_, stack->copy_size_,
-                                          GetElementNum(self->out_[OUTPUT_INDEX]), self->thread_nr_);
+  self->thread_nr_ = self->UpdateThread(TC_PTYPE(PrimType_Stack), stack->copy_size_, stack->copy_size_,
+                                        GetElementNum(self->out_[OUTPUT_INDEX]), self->thread_nr_);
   self->thread_nr_ = NNACL_MIN(UP_DIV(stack->outer_size_, NNACL_STACK_STEP), self->thread_nr_);
   return NNACL_OK;
 }
@@ -108,7 +109,7 @@ int StackRun(void *cdata, int task_id, float l, float r) {
   return NNACL_OK;
 }
 
-int stack_compute(KernelBase *self) {
+int StackCompute(KernelBase *self) {
   StackStruct *stack = (StackStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(stack);
 
@@ -118,7 +119,7 @@ int stack_compute(KernelBase *self) {
   }
   stack->buffers_[self->in_size_] = self->out_[OUTPUT_INDEX]->data_;
   NNACL_CHECK_NULL_RETURN_ERR(stack->buffers_[self->in_size_]);
-  return self->env_->parallel_launch(self->env_->thread_pool_, StackRun, self, self->thread_nr_);
+  return self->env_->ParallelLaunch(self->env_->thread_pool_, StackRun, self, self->thread_nr_);
 }
 
 KernelBase *CreateStack(OpParameter *param, int data_type) {
@@ -126,10 +127,10 @@ KernelBase *CreateStack(OpParameter *param, int data_type) {
   NNACL_MALLOC_CHECK_NULL_RETURN_NULL(stack);
   stack->buffers_ = NULL;
   stack->data_type_ = data_type;
-  stack->base_.release = stack_release;
-  stack->base_.prepare = stack_prepare;
-  stack->base_.resize = stack_resize;
-  stack->base_.compute = stack_compute;
+  stack->base_.Release = StackRelease;
+  stack->base_.Prepare = StackPrepare;
+  stack->base_.Resize = StackResize;
+  stack->base_.Compute = StackCompute;
   return (KernelBase *)stack;
 }
 

@@ -37,10 +37,6 @@ Decorators
     :template: classtemplate.rst
 
     mindspore.ops.constexpr
-    mindspore.ops.custom_info_register
-    mindspore.ops.kernel
-    mindspore.ops.op_info_register
-    mindspore.ops.prim_attr_register
 
 Neural Network Layer Operators
 ------------------------------
@@ -61,6 +57,7 @@ Neural Network
     mindspore.ops.Conv3D
     mindspore.ops.Conv3DTranspose
     mindspore.ops.CTCGreedyDecoder
+    mindspore.ops.Dense
     mindspore.ops.Dropout
     mindspore.ops.Dropout2D
     mindspore.ops.Dropout3D
@@ -82,13 +79,11 @@ Neural Network
     mindspore.ops.MaxUnpool3D
     mindspore.ops.MirrorPad
     mindspore.ops.Pad
-    mindspore.ops.PadV3
     mindspore.ops.EmbeddingLookup
     mindspore.ops.Padding
     mindspore.ops.ResizeBicubic
     mindspore.ops.ResizeBilinear
     mindspore.ops.ResizeNearestNeighbor
-    mindspore.ops.ResizeNearestNeighborV2
 
 Loss Function
 ^^^^^^^^^^^^^
@@ -710,6 +705,8 @@ Customizing Operator
     :template: classtemplate.rst
 
     mindspore.ops.Custom
+    mindspore.ops.custom_info_register
+    mindspore.ops.kernel
 
 Spectral Operator
 -----------------

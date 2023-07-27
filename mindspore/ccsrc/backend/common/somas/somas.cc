@@ -23,6 +23,9 @@
 #include <set>
 #include <random>
 
+#include "ops/ascend_op_name.h"
+#include "ops/array_op_name.h"
+#include "ops/framework_op_name.h"
 #include "backend/common/somas/somas_node.h"
 #include "backend/common/somas/somas_solver_pre.h"
 #include "backend/common/somas/somas_stream.h"
@@ -43,7 +46,6 @@ using mindspore::profiler::ascend::TensorMemory;
 #endif
 namespace mindspore {
 namespace somas {
-constexpr auto kRetryIntervalSeconds = 500;
 constexpr auto kRefNodeTensorNum = 2;
 constexpr auto kOnlyOneDestinationNode = 1;
 constexpr auto kOnlyTwoDestinationNode = 2;
@@ -824,6 +826,7 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
                                  << prenode_index.first->fullname_with_scope() << "] is not init.";
     }
     SomasNodePtr pre_somas_node = iter->second.at(0);
+    MS_EXCEPTION_IF_NULL(pre_somas_node);
     if (prenode_index.second > pre_somas_node->output_tensors_.size()) {
       MS_LOG(INTERNAL_EXCEPTION) << "Output index " << prenode_index.second << " exceed input node ["
                                  << prenode_index.first->fullname_with_scope() << "]'s outputs size "

@@ -51,6 +51,10 @@
 #include "nnacl/unstack_parameter.h"
 #include "nnacl/kernel/scale.h"
 #include "nnacl/kernel/pooling.h"
+#include "nnacl/kernel/layer_norm.h"
+#include "nnacl/kernel/fill.h"
+#include "nnacl/kernel/batch_norm.h"
+#include "nnacl/kernel/tile.h"
 
 namespace mindspore::lite::micro::nnacl {
 class NNaclFp32Serializer : public Serializer {
@@ -60,15 +64,14 @@ class NNaclFp32Serializer : public Serializer {
   void CodeStruct(const std::string &name, const PoolingParameter &pooling_parameter);
   void CodeStruct(const std::string &name, const PoolingComputeParam &pooling_args);
   void CodeStruct(const std::string &name, const SoftmaxParameter &softmax_parameter);
-  void CodeStruct(const std::string &name, const BatchNormParameter &batch_norm_parameter);
+  void CodeStruct(const std::string &name, const BatchNormStruct &bn_struct);
   void CodeStruct(const std::string &name, const InstanceNormParameter &param);
   void CodeStruct(const std::string &name, const ArithmeticParameter &arithmetic_parameter);
   void CodeStruct(const std::string &name, const ConvParameter &conv_parameter);
   void CodeStruct(const std::string &name, const MicroMatmulParameter &micro_matmul_parameter);
   void CodeStruct(const std::string &name, const LstmParameter &lstm_parameter);
   void CodeStruct(const std::string &name, const ScaleStruct &scale_struct);
-  void CodeStruct(const std::string &name, const SliceParameter &slice_parameter);
-  void CodeStruct(const std::string &name, const TileParameter &tile_parameter);
+  void CodeStruct(const std::string &name, const TileStruct &tile_parameter);
   void CodeStruct(const std::string &name, const TransposeParameter &transpose_parameter);
   void CodeStruct(const std::string &name, const DeQuantArg &de_quant_arg);
   void CodeStruct(const std::string &name, const SpliceParameter &splice_parameter);
@@ -81,11 +84,12 @@ class NNaclFp32Serializer : public Serializer {
   void CodeStruct(const std::string &name, const ActivationParameter &activation_parameter);
   void CodeStruct(const std::string &name, const OpParameter &op_param);
   void CodeStruct(const std::string &name, const SplitParameter &split_parameter);
-  void CodeStruct(const std::string &name, const LayerNormParameter &param);
+  void CodeStruct(const std::string &name, const LayerNormComputeParam &param);
   void CodeStruct(const std::string &name, const BroadcastShapeInfo &param);
   void CodeStruct(const std::string &name, const CustomGruParameter &param);
   void CodeStruct(const std::string &name, const SlidingWindowParam &param);
   void CodeStruct(const std::string &name, const UnstackParameter &param);
+  void CodeStruct(const std::string &name, const FillStruct &param);
   void CodeStruct(const std::string &name, const int *list, int size);
   void CodeArrayStruct(const std::string &name, TensorC *tensorC, std::vector<Tensor *> tensor);
 

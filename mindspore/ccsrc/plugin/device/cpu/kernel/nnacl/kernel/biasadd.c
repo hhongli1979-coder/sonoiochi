@@ -37,8 +37,8 @@ typedef struct BiasAddStruct {
 int ChooseBiasThreadCuttingStrategy(KernelBase *self) {
   BiasAddStruct *bias_add = (BiasAddStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(bias_add);
-  self->thread_nr_ = self->update_thread_(TC_PTYPE(PrimType_BiasAdd), BIAS_ADD_PER_UNIT_LOAD_NUM,
-                                          BIAS_ADD_PER_UNIT_STORE_NUM, bias_add->total_num_, self->thread_nr_);
+  self->thread_nr_ = self->UpdateThread(TC_PTYPE(PrimType_BiasAdd), BIAS_ADD_PER_UNIT_LOAD_NUM,
+                                        BIAS_ADD_PER_UNIT_STORE_NUM, bias_add->total_num_, self->thread_nr_);
   if (self->thread_nr_ > SPLIT_POINTS_SIZE) {
     self->thread_nr_ = SPLIT_POINTS_SIZE;
   }
@@ -85,7 +85,7 @@ int BiasRun(void *cdata, int task_id, float l, float r) {
   return NNACL_OK;
 }
 
-int biasadd_resize(struct KernelBase *self) {
+int BiasAddResize(struct KernelBase *self) {
   BiasAddStruct *bias_add = (BiasAddStruct *)self;
   NNACL_CHECK_NULL_RETURN_ERR(bias_add);
 
@@ -114,17 +114,17 @@ int biasadd_resize(struct KernelBase *self) {
   return ChooseBiasThreadCuttingStrategy(self);
 }
 
-int biasadd_compute(struct KernelBase *self) {
-  return self->env_->parallel_launch(self->env_->thread_pool_, BiasRun, self, self->thread_nr_);
+int BiasAddCompute(struct KernelBase *self) {
+  return self->env_->ParallelLaunch(self->env_->thread_pool_, BiasRun, self, self->thread_nr_);
 }
 
 KernelBase *CreateBiasAdd(OpParameter *param, int data_type) {
   BiasAddStruct *bias_add = (BiasAddStruct *)malloc(sizeof(BiasAddStruct));
   NNACL_MALLOC_CHECK_NULL_RETURN_NULL(bias_add);
-  bias_add->base_.prepare = default_prepare_2in_1out;
-  bias_add->base_.resize = biasadd_resize;
-  bias_add->base_.release = default_release;
-  bias_add->base_.compute = biasadd_compute;
+  bias_add->base_.Prepare = DefaultPrepare2In1Out;
+  bias_add->base_.Resize = BiasAddResize;
+  bias_add->base_.Release = DefaultRelease;
+  bias_add->base_.Compute = BiasAddCompute;
   return (KernelBase *)bias_add;
 }
 
