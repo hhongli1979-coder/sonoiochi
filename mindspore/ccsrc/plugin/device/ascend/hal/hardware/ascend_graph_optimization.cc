@@ -187,6 +187,14 @@ void SelectGE(const KernelGraphPtr &graph) {
   if (nodes.size() <= begin_num) {
     return;
   }
+#ifdef ENABLE_DUMP_IR
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->CanDump(kIntroductory)) {
+    std::string file_name = "select_ge_before_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
   AnfNodePtrList ge_nodes;
   for (size_t i = begin_num; i < nodes.size(); ++i) {
     if (nodes[i] != nullptr) {
@@ -204,10 +212,8 @@ void SelectGE(const KernelGraphPtr &graph) {
   ReplaceNewFuseCNode(graph, fuse_cnode, outputs);
   fg->set_attr("GE_GRAPH", MakeValue(true));
 #ifdef ENABLE_DUMP_IR
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
   if (context->CanDump(kIntroductory)) {
-    std::string file_name = "select_ge_" + std::to_string(graph->graph_id()) + ".ir";
+    std::string file_name = "select_ge_after_" + std::to_string(graph->graph_id()) + ".ir";
     DumpIR(file_name, graph);
   }
 #endif
