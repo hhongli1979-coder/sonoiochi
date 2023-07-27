@@ -100,3 +100,10 @@ def test_matmul_dtypes():
         else:
             with pytest.raises(Exception):
                 matmul(x_ms, y_ms)
+
+    # matmul with dtype int8 is only supported when the the col of the second input is 1.
+    x_np = np.random.randn(3, 4).astype(np.int8)
+    y_np = np.random.randn(4, 1).astype(np.int8)
+    x_ms = Tensor(x_np)
+    y_ms = Tensor(y_np)
+    matmul(x_ms, y_ms)
