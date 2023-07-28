@@ -797,7 +797,7 @@ STATUS AclPassImpl::ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_
 STATUS AclPassImpl::SetAclModelOptions(const FuncGraphPtr &func_graph) {
   MS_LOG(INFO) << "Set acl model options start.";
   MS_CHECK_TRUE_MSG(func_graph != nullptr, lite::RET_ERROR, "func_graph is nullptr.");
-  auto model_context = user_options_cfg_.AsModelContext(param_->provider);
+  // auto model_context = user_options_cfg_.AsModelContext(param_->provider);
   CHECK_NULL_RETURN(model_context);
   options_ = std::make_shared<AclModelOptions>(model_context);
   CHECK_NULL_RETURN(options_);
@@ -821,14 +821,12 @@ STATUS AclPassImpl::SetAclModelOptions(const FuncGraphPtr &func_graph) {
   if (save_path.empty()) {
     return lite::RET_ERROR;
   }
-  // options_->SetOmFilePath(user_options_cfg_.om_file_path);
-  options_->SetOmFilePath(save_path + "/dump_om_" + std::to_string(this->sub_graph_index) + ".om");
+  options_->SetOmFilePath(user_options_cfg_.om_file_path);
   options_->SetDumpModelName(user_options_cfg_.dump_model_name);
   options_->SetAoeMode(user_options_cfg_.aoe_mode);
   options_->SetInitOptionsMap(user_options_cfg_.init_options_map);
   options_->SetBuildOptionsMap(user_options_cfg_.build_options_map);
   MS_LOG(INFO) << "Set acl model options success.";
-  this->sub_graph_index++;
   return lite::RET_OK;
 }
 
@@ -1118,7 +1116,7 @@ STATUS AclPassImpl::AdapterCustomOutput(const FuncGraphPtr &func_graph, const CN
 }
 
 STATUS AclPassImpl::ReplaceWithCustomNode(const FuncGraphPtr &func_graph,
-                                          HashMap<AnfNodePtr, AnfNodePtr> &outputs_map) {
+                                          const HashMap<AnfNodePtr, AnfNodePtr> &outputs_map) {
   for (auto it : outputs_map) {
     auto output = it.first;
     auto use_node_set = func_graph->manager()->node_users()[output];
