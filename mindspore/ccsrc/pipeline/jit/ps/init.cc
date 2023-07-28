@@ -54,6 +54,10 @@
 #include "frontend/expander/pack/pack_expander.h"
 #include "include/common/profiler.h"
 
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION >= 9)
+#include "pipeline/jit/graph_jit/external.h"
+#endif
+
 namespace py = pybind11;
 
 using GraphExecutorPy = mindspore::pipeline::GraphExecutorPy;
@@ -639,4 +643,12 @@ PYBIND11_MODULE(_c_expression, m) {
 
   (void)m.def("_ms_memory_recycle", &mindspore::pipeline::MemoryRecycle, "Recycle memory used by mindspore.");
   (void)m.def("_bind_device_ctx", &mindspore::pipeline::BindDeviceCtx, "Bind device context to current thread");
+
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION >= 9)
+  (void)m.def("MindSporeJit_Enable", &mindspore::graph_jit_enable, "enable jit from python byte code");
+  (void)m.def("MindSporeJit_Disable", &mindspore::graph_jit_disable, "disable jit from python byte code");
+  (void)m.def("MindSporeJit_ShouldCompile", &mindspore::graph_jit_should_compile, "add function to compile");
+  // belowing code is used for debugging code generate, and will be remove soon
+  (void)m.def("TestGraphIRCodeGen", &mindspore::test_graph_ir_code_gen, "add function to compile");
+#endif
 }
