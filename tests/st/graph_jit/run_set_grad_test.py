@@ -1,0 +1,54 @@
+import pytest
+import numpy as np
+import mindspore.nn as nn
+import mindspore.common.dtype as mstype
+from mindspore import Tensor, context, Parameter, GraphJit
+from mindspore.ops import composite as C
+
+
+class Net(nn.Cell):
+    def __init__(self):
+        super(Net, self).__init__()
+        self.fc = nn.Dense(1, 1)
+        self.forward_time = 0
+
+    @GraphJit
+    def construct(self, x):
+        x = self.fc(x)
+        self.forward_time = self.forward_time + 1
+        print('Forward runs %d times' % self.forward_time)
+        return x
+
+
+class CustomLoss(nn.Cell):
+    def __init__(self, network):
+        super().__init__()
+        self.network = network
+        self.network.set_grad()
+        self.weight = Parameter(Tensor(np.random.rand(3, 1)))
+
+    def construct(self, target, inputs):
+        loss = target-self.network(inputs)
+        grad = C.GradOperation(get_by_list=True, sens_param=False)
+        gradients = grad(self.network, self.weight)(inputs)
+        return loss, gradients
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('Net1', [Net])
+@pytest.mark.parametrize('CustomLoss1', [CustomLoss])
+@pytest.mark.parametrize('x', [Tensor(np.array([[1.0], [2.0], [3.0]]), mstype.float32)])
+@pytest.mark.parametrize('y', [Tensor(np.array([[2.0], [4.0], [6.0]]), mstype.float32)])
+def test_forward_time(Net1, CustomLoss1, x, y):
+    """
+    When set_grad() in loss function's init(),run forward 1 times only.
+    """
+    context.set_context(mode=context.PYNATIVE_MODE,
+                        save_graphs=True, save_graphs_path=("./set_grad_test"))
+    net = Net1()
+    loss = CustomLoss1(net)
+    loss(y, x)
+    assert (net.forward_time == 1)
