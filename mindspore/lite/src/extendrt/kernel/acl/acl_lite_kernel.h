@@ -29,10 +29,7 @@ class AclLiteKernel : public LiteKernel {
  public:
   explicit AclLiteKernel(std::shared_ptr<mindspore::kernel::KernelMod> kernel_mod, BaseOperatorPtr base_operator,
                          std::vector<lite::Tensor *> in_tensors, std::vector<lite::Tensor *> out_tensors,
-                         const lite::InnerContext *ctx)
-      : LiteKernel(nullptr, std::move(in_tensors), std::move(out_tensors), ctx),
-        kernel_mod_(std::move(kernel_mod)),
-        base_operator_(std::move(base_operator));
+                         const lite::InnerContext *ctx);
   ~AclLiteKernel() override = default;
 
   int Prepare() override;
