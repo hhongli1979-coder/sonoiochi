@@ -43,7 +43,7 @@ Status FlashAttentionPrimitiveInfo::GetAttrs() {
 
   // infer inputs dimension size
   if (inputs_shape_.size() == FLASH_ATTENTION_INPUTS_SIZE) {
-    MS_LOG(INFO) << name_ << ": Inputs shape size is 7, alibi mask not none.";
+    MS_LOG(INFO) << name_ << ": Inputs shape size is 6, alibi mask not none.";
     alibi_mask_valid = true;
   }
   auto input_sz = inputs_shape_.size();
@@ -57,15 +57,13 @@ Status FlashAttentionPrimitiveInfo::GetAttrs() {
   size_t q_dim_sz = inputs_shape_.at(0).size();
   size_t k_dim_sz = inputs_shape_.at(1).size();
   size_t v_dim_sz = inputs_shape_.at(2).size();
-  size_t dim_mask_d_sz = inputs_shape_.at(3).size();
-  size_t attn_mask_d_sz = inputs_shape_.at(4).size();
+  size_t attn_mask_d_sz = inputs_shape_.at(3).size();
   vector<int64_t> &dropout_mask_shape = inputs_shape_.at(DROPOUT_MASK_INPUT_INDEX);
   size_t dropout_mask_d_sz = dropout_mask_shape.size();
 
   MS_LOG(DEBUG) << name_ << " q_dim_sz: " << q_dim_sz;
   MS_LOG(DEBUG) << name_ << " k_dim_sz: " << k_dim_sz;
   MS_LOG(DEBUG) << name_ << " v_dim_sz: " << v_dim_sz;
-  MS_LOG(DEBUG) << name_ << " dim_mask_dim_sz: " << dim_mask_d_sz;
   MS_LOG(DEBUG) << name_ << " attn_mask_dim_sz: " << attn_mask_d_sz;
   MS_LOG(DEBUG) << name_ << " dropout_mask_dim_sz: " << dropout_mask_d_sz;
   MS_LOG(DEBUG) << name_ << " dropout_mask_dim:" << ShapeToString(dropout_mask_shape);
@@ -81,14 +79,12 @@ Status FlashAttentionPrimitiveInfo::GetAttrs() {
   }
 
   if (!(q_dim_sz == qkv_dim_sz && k_dim_sz == qkv_dim_sz && v_dim_sz == qkv_dim_sz &&
-        dim_mask_d_sz == dim_mask_dim_sz && attn_mask_d_sz == attn_mask_dim_sz)) {
-    MS_LOG(ERROR) << name_
-                  << ": The dim of Q, K, V, attn_mask, dropout mask dim should be equal to 4, "
-                     "and dim mask dim size should be equal to 1.";
+        attn_mask_d_sz == attn_mask_dim_sz)) {
+    MS_LOG(ERROR) << name_ << ": The dim of Q, K, V, attn_mask, dropout mask dim should be equal to 4, ";
     return FAILED;
   }
   if (alibi_mask_valid) {
-    size_t alibi_mask_d_sz = inputs_shape_.at(6).size();
+    size_t alibi_mask_d_sz = inputs_shape_.at(5).size();
     if (alibi_mask_d_sz != alibi_mask_dim_sz) {
       MS_LOG(ERROR) << name_ << ": The dim alibi mask dim should be equal to " << alibi_mask_dim_sz;
       return FAILED;
@@ -134,34 +130,29 @@ Status FlashAttentionPrimitiveInfo::CheckStrategy(const StrategyPtr &strategy) {
   Dimensions stgy_q_dim = stra.at(0);
   Dimensions stgy_k_dim = stra.at(1);
   Dimensions stgy_v_dim = stra.at(2);
-  Dimensions stgy_dim_mask_dim = stra.at(3);
-  Dimensions stgy_attn_mask_dim = stra.at(4);
-  Dimensions stgy_dropout_mask_dim = stra.at(5);
+  Dimensions stgy_attn_mask_dim = stra.at(3);
+  Dimensions stgy_dropout_mask_dim = stra.at(4);
 
   size_t stgy_q_dim_sz = stgy_q_dim.size();
   size_t stgy_k_dim_sz = stgy_k_dim.size();
   size_t stgy_v_dim_sz = stgy_v_dim.size();
-  size_t stgy_dim_msk_dim_sz = stgy_dim_mask_dim.size();
   size_t stgy_attn_msk_dim_sz = stgy_attn_mask_dim.size();
   size_t stgy_dropout_msk_dim_sz = stgy_dropout_mask_dim.size();
 
   MS_LOG(INFO) << "stgy_q_dim:" << ShapeToString(stgy_q_dim);
   MS_LOG(INFO) << "stgy_k_dim:" << ShapeToString(stgy_k_dim);
   MS_LOG(INFO) << "stgy_v_dim:" << ShapeToString(stgy_v_dim);
-  MS_LOG(INFO) << "stgy_dim_mask_dim:" << ShapeToString(stgy_dim_mask_dim);
   MS_LOG(INFO) << "stgy_attn_msk_dim:" << ShapeToString(stgy_attn_mask_dim);
   MS_LOG(INFO) << "stgy_dropout_msk_dim:" << ShapeToString(stgy_dropout_mask_dim);
 
   if (!(stgy_q_dim_sz == qkv_dim_sz && stgy_k_dim_sz == qkv_dim_sz && stgy_v_dim_sz == qkv_dim_sz &&
-        stgy_dim_msk_dim_sz == dim_mask_dim_sz && stgy_attn_msk_dim_sz == attn_mask_dim_sz &&
-        stgy_dropout_msk_dim_sz == dropout_mask_dim_sz)) {
+        stgy_attn_msk_dim_sz == attn_mask_dim_sz && stgy_dropout_msk_dim_sz == dropout_mask_dim_sz)) {
     MS_LOG(ERROR) << name_ << ": The dimensions of Q or K or V or mask strategy is wrong.";
     return FAILED;
   }
   // stgy_q_dim:[dp, mp, 1, 1]
   // stgy_k_dim:[dp, mp, 1, 1]
   // stgy_v_dim:[dp, mp, 1, 1]
-  // stgy_dim_mask_dim:[1]
   // stgy_attn_msk_dim:[1/dp mp, 1, 1]
   // stgy_dropout_msk_dim:[dp, mp, 1, 1]
   auto dp = stgy_q_dim[0];
@@ -183,8 +174,7 @@ Status FlashAttentionPrimitiveInfo::CheckStrategy(const StrategyPtr &strategy) {
     std::equal(stgy_attn_mask_dim.begin(), stgy_attn_mask_dim.end(), attn_mask_shard_cfg.begin());
   bool dropout_msk_stgy_shard_ok =
     std::equal(stgy_dropout_mask_dim.begin(), stgy_dropout_mask_dim.end(), dp_mp_shard_cfg.begin());
-  if (!(q_stgy_shard_ok && k_stgy_shard_ok && v_stgy_shard_ok && attn_msk_stgy_shard_ok && dropout_msk_stgy_shard_ok &&
-        stgy_dim_mask_dim[0] == 1)) {
+  if (!(q_stgy_shard_ok && k_stgy_shard_ok && v_stgy_shard_ok && attn_msk_stgy_shard_ok && dropout_msk_stgy_shard_ok)) {
     MS_LOG(ERROR) << name_ << ": sharding strategy configuration wrong.";
     return FAILED;
   }
@@ -225,7 +215,6 @@ Status FlashAttentionPrimitiveInfo::InferTensorMap() {
   inputs_tensor_map_.push_back({3, 2, 1, 0});  // Q
   inputs_tensor_map_.push_back({3, 2, 1, 0});  // K
   inputs_tensor_map_.push_back({3, 2, 1, 0});  // V
-  inputs_tensor_map_.push_back({-1});          // dim_mask
 
   uint64_t attn_mask_input_bs = inputs_shape_[4][0];
   if (attn_mask_input_bs == 1) {
