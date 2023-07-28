@@ -41,6 +41,7 @@ void ReduceScatterCPUKernel::InitReduceData(void *data, size_t data_num) {
     } else if (param_->mode_ == schema::ReduceMode_ReduceMin) {
       for (size_t i = 0; i < data_num; i++) float_d[i] = FLT_MAX;
     } else {
+      CHECK_NULL_RETURN(data);
       memset(data, 0, data_num * sizeof(float));
     }
   }

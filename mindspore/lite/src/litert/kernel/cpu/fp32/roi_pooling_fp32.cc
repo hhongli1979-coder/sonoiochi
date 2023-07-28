@@ -98,6 +98,7 @@ int ROIPoolingCPUKernel::DoExecute(int task_id) {
 
 int ROIPoolingRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto Data = reinterpret_cast<ROIPoolingCPUKernel *>(cdata);
+  CHECK_NULL_RETURN(Data);
   auto ret = Data->DoExecute(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ROIPooling Run error task_id[" << task_id << "] error_code[" << ret << "]";

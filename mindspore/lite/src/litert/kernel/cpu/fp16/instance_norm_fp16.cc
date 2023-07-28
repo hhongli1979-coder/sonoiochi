@@ -35,7 +35,7 @@ void InstanceNormFp16CPUKernel::FreeTmpBuffer() {
       gamma_data_ = nullptr;
     }
   }
-  if (in_tensors_[2]->data_type() == kNumberTypeFloat32) {
+  if (in_tensors_[C2NUM]->data_type() == kNumberTypeFloat32) {
     if (beta_data_ != nullptr) {
       free(beta_data_);
       beta_data_ = nullptr;
@@ -77,6 +77,7 @@ int InstanceNormFp16CPUKernel::DoInstanceNorm(int task_id) {
 
 int InstanceNormFp16Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<InstanceNormFp16CPUKernel *>(cdata);
+  CHECK_NULL_RETURN(kernel);
   auto ret = kernel->DoInstanceNorm(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InstanceNormFp16Run error task_id[" << task_id << "] error_code[" << ret << "]";
