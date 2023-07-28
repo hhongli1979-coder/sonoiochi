@@ -1,0 +1,170 @@
+from mindspore._c_expression import MindSporeJit_Enable, MindSporeJit_Disable
+from mindspore import ops, Tensor, GraphJit, Tensor
+import mindspore.common.dtype as mstype
+import numpy as np
+
+def match_array(actual, expected, error=6, err_msg='result match failed !!!'):
+
+    if isinstance(actual, int):
+        actual = np.asarray(actual)
+
+    if isinstance(actual, Tensor):
+        actual = actual.asnumpy()
+
+    if isinstance(expected, (int, tuple)):
+        expected = np.asarray(expected)
+
+    if isinstance(expected, Tensor):
+        expected = expected.asnumpy()
+
+    if error > 0:
+        np.testing.assert_almost_equal(actual, expected, decimal=error, err_msg=err_msg)
+    else:
+        np.testing.assert_equal(actual, expected, err_msg=err_msg)
+    print("successful")
+
+def kwf(p=-1,*vargs, **kwvargs):
+    return (p, vargs, kwvargs)
+
+def kwf2(a, b):
+    return (a, b)
+
+def kwf3(a, b=21):
+    return (a, b)
+
+def kw_inline_test():
+    return kwf(1), kwf(1,2), kwf(1,2,a=3), kwf(p=1, a=3), kwf(p=1), kwf(a=1), kwf2(a=1,b=2), kwf3(a=1)
+
+def makef(a=True):
+    def inner(b:int=1, c:int=1, *arg):
+        return a+b+c, *arg
+    return inner
+
+class Obj:
+    def __init__(self) -> None:
+        self.x=2
+
+    def __eq__(self, o) -> bool:
+        return self.x == o.x
+
+    def __hash__(self) -> int:
+        return hash(self.x)
+
+    def func(self):
+        return 1
+
+@GraphJit
+def func(self, x):
+    tpe = kw_inline_test()
+    lst=list(tpe)
+    fnc = makef()
+    a = fnc()
+    e=Obj()
+    b = e.func()
+    c = (*lst, a, b)
+    d = {"res" : e.x + c[-1], 1 : "res"}
+    self["rec"]=self
+    return {e : d, **self, "rec_tuple": x }
+
+def test_self_reference():
+    rec = [1,2,3]
+    lst = [4,5,6]
+    rec[0]=lst
+    lst[0]=rec
+    d={"k": 1}
+    d["self"] = d
+    MindSporeJit_Enable()
+    b = func(d, rec)
+    MindSporeJit_Disable()
+    a = func(d, rec)
+    assert a == b
+
+class UserDict:
+    def __init__(i) -> None:
+        i.item = [1,2,3,4,5]
+    def keys(i):
+        return range(len(i.item))
+    def __getitem__(i, k):
+        return i.item[k]
+
+@GraphJit
+def dict_test(self : dict, **kwvargs):
+    seq = (("k2", 1), ("k3", 2))
+    self.update()
+    self.update(kwvargs)
+    self.update(seq)
+    self.update(k1=1, k=2)
+    self.update(UserDict())
+    return self
+
+def test_dict_update():
+    MindSporeJit_Enable()
+    a=dict_test({})
+    MindSporeJit_Disable()
+    b=dict_test({})
+    assert a==b
+
+
+@GraphJit
+def test_creat_builtins_instance():
+    a=[1,2,3,4]
+    c=bool(a)
+    d=complex(a[0], a[1])
+    e=dict()
+    f=float(a[0])
+    g=set()
+    h=frozenset()
+    i=int(a[0])
+    b=list(a)
+    j=tuple(a)
+    k=map(lambda x : x * 1, a)
+    l=object()
+    m=range(5)
+    n=slice(0,5,2)
+    o=str(a[0])
+    p=type(a[0])
+    q=zip(a,b,j)
+
+@GraphJit
+def slice_test(x):
+    # NOTE: mindspore can't resolve call 'slice' class
+    a=x[slice(None)]
+    c=x[slice(1,2)]
+    e=x[(slice(0,1), slice(2,3), slice(0,3,2))]
+    b=x[:]
+    d=x[1:2]
+    f=x[0:1, 2:3, 0:3:2]
+    return a,b,c,d,e,f
+
+def test_slice():
+    x = Tensor(np.random.randn(6, 6, 6, 6), mstype.float32) * 1.3
+    MindSporeJit_Enable()
+    a,b,c,d,e,f=slice_test(x)
+    match_array(a,b, 0)
+    match_array(c,d, 0)
+    match_array(e,f, 0)
+
+@GraphJit
+def builtin_func_test(x, *args):
+    a=len(x)
+    b=abs(x)
+    c=any(args)
+    d=all(args)
+    e=hash(x)
+    f=isinstance(x, Tensor)
+    g=issubclass(type(x), Tensor)
+    h=id(x)
+    i=ord('c')
+    j=globals()
+    k=callable(x)
+    l=getattr(x, "shape")
+    m=hasattr(x, "xxxx")
+    return a,b,c,d,e,f,g,h,i,j,k,l,m
+
+def test_builtin_func():
+    x = Tensor([True])
+    MindSporeJit_Enable()
+    a=builtin_func_test(x, True, False)
+    MindSporeJit_Disable()
+    b=builtin_func_test(x, True, False)
+    assert a == b
