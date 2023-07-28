@@ -77,36 +77,6 @@ NodePtrList DynBinopGradCommonWithShift(const BpropIRBuilder *ib, const NodePtr 
   return {reduce_dx, reduce_dy};
 }
 
-void ComputeReduceIndex(const std::vector<int64_t> &x_rev, const std::vector<int64_t> &y_rev,
-                        std::vector<int64_t> *grad_x_reduce_idx, std::vector<int64_t> *grad_y_reduce_idy) {
-  MS_EXCEPTION_IF_NULL(grad_x_reduce_idx);
-  MS_EXCEPTION_IF_NULL(grad_y_reduce_idy);
-  const size_t n = x_rev.size();
-  if (y_rev.size() < n) {
-    MS_LOG(EXCEPTION) << "The size of y_rev is less than the size of x_rev.";
-  }
-  for (size_t i = 0; i < n; ++i) {
-    const int64_t x_i = x_rev[i];
-    const int64_t y_i = y_rev[i];
-    const int64_t reduce_idx = SizeToLong(n - 1 - i);
-    if (x_i == y_i) {
-      if (x_i == 1) {
-        grad_x_reduce_idx->push_back(reduce_idx);
-        grad_y_reduce_idy->push_back(reduce_idx);
-      }
-    } else if (x_i == 1) {
-      grad_x_reduce_idx->push_back(reduce_idx);
-    } else if (y_i == 1) {
-      grad_y_reduce_idy->push_back(reduce_idx);
-    } else {
-      MS_LOG(EXCEPTION) << "not compatible shape input(" << x_rev << ", " << y_rev << ") for BroadcastGradientArgs.";
-    }
-  }
-
-  std::reverse(grad_x_reduce_idx->begin(), grad_x_reduce_idx->end());
-  std::reverse(grad_y_reduce_idy->begin(), grad_y_reduce_idy->end());
-}
-
 TypeId GetOutputDtype(TypeId t1, TypeId t2, bool use_complex = false) {
   static std::unordered_map<TypeId, int> complex_priority_map{
     {kNumberTypeFloat32, 0}, {kNumberTypeFloat32, 1}, {kNumberTypeComplex64, 2}, {kNumberTypeComplex128, 4}};
@@ -200,23 +170,29 @@ std::vector<std::vector<int64_t>> BroadcastGradientArgs(const std::vector<int64_
     (void)bc_axis.emplace_back(std::vector<int64_t>{});
     return bc_axis;
   }
-  std::vector<int64_t> reverse_x;
-  std::vector<int64_t> reverse_y;
-
-  (void)std::transform(x_shape.rbegin(), x_shape.rend(), std::back_inserter(reverse_x),
-                       [](const int64_t &c) { return c; });
-  (void)std::transform(y_shape.rbegin(), y_shape.rend(), std::back_inserter(reverse_y),
-                       [](const int64_t &c) { return c; });
-
-  if (reverse_x.size() > reverse_y.size()) {
-    reverse_y.resize(reverse_x.size(), 1);
-  } else {
-    reverse_x.resize(reverse_y.size(), 1);
-  }
-
   std::vector<int64_t> grad_x_reduce_idx;
   std::vector<int64_t> grad_y_reduce_idy;
-  ComputeReduceIndex(reverse_x, reverse_y, &grad_x_reduce_idx, &grad_y_reduce_idy);
+  auto x_size = x_shape.size();
+  auto y_size = y_shape.size();
+  auto n = std::max(x_size, y_size);
+  for (size_t i = n; i >= 1; i--) {
+    auto x_i = x_size < i ? 1 : x_shape[x_size - i];
+    auto y_i = y_size < i ? 1 : y_shape[y_size - i];
+    const int64_t reduce_idx = SizeToLong(n - i);
+    if (x_i == y_i) {
+      if (x_i == 1) {
+        grad_x_reduce_idx.push_back(reduce_idx);
+        grad_y_reduce_idy.push_back(reduce_idx);
+      }
+    } else if (x_i == 1) {
+      grad_x_reduce_idx.push_back(reduce_idx);
+    } else if (y_i == 1) {
+      grad_y_reduce_idy.push_back(reduce_idx);
+    } else {
+      MS_LOG(EXCEPTION) << "not compatible shape input(" << x_shape << ", " << y_shape
+                        << ") for BroadcastGradientArgs.";
+    }
+  }
 
   (void)bc_axis.emplace_back(std::move(grad_x_reduce_idx));
   (void)bc_axis.emplace_back(std::move(grad_y_reduce_idy));
