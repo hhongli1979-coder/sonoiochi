@@ -65,6 +65,7 @@
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "transform/graph_ir/op_adapter_map.h"
 #include "tools/common/func_graph_utils.h"
+#include "tools/converter/adapter/acl/common/acl_types_utils.h"
 
 #include "tools/common/debug_utils_dump.h"
 
