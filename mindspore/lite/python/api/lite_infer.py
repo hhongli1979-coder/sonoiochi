@@ -18,6 +18,7 @@ LiteInfer API.
 from __future__ import absolute_import
 import importlib
 
+import os
 from mindspore_lite.context import Context
 from mindspore_lite.lib import _c_lite_wrapper
 from mindspore_lite._checkparam import check_isinstance
@@ -39,12 +40,13 @@ class LiteInfer(BaseModel):
              the batch size of 'net' input. Only supports parse "image" column from dataset currently.
         context (Context, optional): Define the context used to transfer options during execution. Default: ``None``.
                 None means the Context with cpu target.
+        model_group_id (int, optional) :  model_group_id is used to bind model to model group
 
     Raises:
         ValueError: `train_model` is not a MindSpore Model.
     """
 
-    def __init__(self, model_or_net, *net_inputs, context=None):
+    def __init__(self, model_or_net, *net_inputs, context=None, model_group_id=None, config_file=None):
         super(LiteInfer, self).__init__(_c_lite_wrapper.LiteInferPyBind())
         self._mindspore = None
         # pylint: disable=broad-except
@@ -61,6 +63,17 @@ class LiteInfer(BaseModel):
         else:
             raise ValueError(f"For LiteInfer, input model_or_net should be ms.train.Model or "
                              f"ms.nn.Cell, but got {type(model_or_net)}.")
+        
+        if config_file is not None and isinstance(config_file, str):
+            self._model.load_config(config_file)
+        elif os.getenv('MSLITE_CONFIG_PATH'):
+            config_file = os.getenv('MSLITE_CONFIG_PATH')
+            if config_file is not None and isinstance(config_file, str):
+                self._model.load_config(config_file)
+
+        if model_group_id is not None:
+            # bind model to model group by model_group_id
+            self._model.bind_model_to_modelgroup(model_group_id)
         self._func_graph = self._get_func_graph(self._infer_network, *net_inputs)
         self._build_from_fun_graph(self._func_graph, context)
 
