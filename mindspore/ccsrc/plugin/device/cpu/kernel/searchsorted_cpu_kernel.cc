@@ -38,8 +38,21 @@ bool SearchSortedCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const 
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSearchSortedOutputsNum, kernel_name_);
   auto op_prim = std::dynamic_pointer_cast<ops::SearchSorted>(base_operator);
   right_ = op_prim->get_right();
+  sequence_shape_ = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  if (sequence_shape_.empty()) {
+    MS_LOG(EXCEPTION) << "For SearchSorted, the shape of the sequence should be non zeros.";
+  }
+  bool is_empty_shape =
+    std::any_of(sequence_shape_.begin(), sequence_shape_.end(), [](const auto &element) { return element == 0; });
+  if (is_empty_shape) {
+    MS_EXCEPTION(ValueError) << "For 'SearchSorted'"
+                             << "', the shape of input sequence_shape contains 0, is not permitted."
+                             << "The shape is: " << sequence_shape_;
+  }
+
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+
   if (!is_match) {
     MS_LOG(ERROR) << "SearchSorted does not support this kernel data type: " << kernel_attr;
     return true;
