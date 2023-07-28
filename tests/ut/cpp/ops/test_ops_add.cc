@@ -53,7 +53,8 @@ TEST_P(TestAdd, add_dyn_shape) {
 }
 
 INSTANTIATE_TEST_CASE_P(TestAdd, TestAdd,
-                        testing::Values(AddParams{{-1, -1}, kFloat32, {2, 3}, kFloat32, {-1, -1}, kFloat32},
+                        testing::Values(AddParams{{-1, -1}, kFloat32, {1, 1}, kFloat32, {-1, -1}, kFloat32},
+                                        AddParams{{-1, -1}, kFloat32, {2, 3}, kFloat32, {2, 3}, kFloat32},
                                         AddParams{{-2}, kFloat32, {2, 3}, kFloat32, {-2}, kFloat32}));
 }  // namespace ops
 }  // namespace mindspore
