@@ -31,7 +31,7 @@ void LogSoftmaxLastAxis(const float *src, float *dst, float *exp_data, int batch
     for (; j < count; j += C4NUM) {
       sum4 = vaddq_f32(sum4, vld1q_f32(exp_data + cur_batch_offset + j));
     }
-    sum = sum4[0] + sum4[1] + sum4[2] + sum4[3];
+    sum = sum4[Index0] + sum4[Index1] + sum4[Index2] + sum4[Index3];
 #endif
     for (; j < channel; j++) {
       sum += exp_data[cur_batch_offset + j];

@@ -78,21 +78,21 @@ int NonMaxSuppressionCPUKernel::Prepare() {
 int NonMaxSuppressionCPUKernel::GetParams() {
   // optional input order: max_output_per_class, iou_threshold, score_threshold
   max_output_per_class_ = 0;
-  if (in_tensors_.size() >= 3) {
+  if (in_tensors_.size() >= C3NUM) {
     auto max_output_tensor = in_tensors_.at(kMaxOutputNumTensorIndex);
     if (max_output_tensor != nullptr && reinterpret_cast<int32_t *>(max_output_tensor->data()) != nullptr) {
       max_output_per_class_ = *(reinterpret_cast<int32_t *>(max_output_tensor->data()));
     }
   }
   iou_threshold_ = 0.0f;
-  if (in_tensors_.size() >= 4) {
+  if (in_tensors_.size() >= C4NUM) {
     auto iou_threshold_tensor = in_tensors_.at(kIoUThresholdTensorIndex);
     if (iou_threshold_tensor != nullptr && reinterpret_cast<float *>(iou_threshold_tensor->data() != nullptr)) {
       iou_threshold_ = *(reinterpret_cast<float *>(iou_threshold_tensor->data()));
     }
   }
   score_threshold_ = 0.0f;
-  if (in_tensors_.size() >= 5) {
+  if (in_tensors_.size() >= C5NUM) {
     auto score_threshold_tensor = in_tensors_.at(kScoreThresholdTensorIndex);
     if (score_threshold_tensor != nullptr && reinterpret_cast<float *>(score_threshold_tensor->data()) != nullptr) {
       score_threshold_ = *(reinterpret_cast<float *>(score_threshold_tensor->data()));
@@ -195,12 +195,12 @@ int NonMaxSuppressionCPUKernel::Run() {
   CHECK_NULL_RETURN(box_tensor);
   bool simple_out = false;
   auto box_dims = box_tensor->shape();  // batch, box_num, 4
-  constexpr size_t kBoxTensorDims = 3;
+  constexpr size_t kBoxTensorDims = C3NUM;
   if (box_dims.size() != kBoxTensorDims) {
     ExpandDims(&box_dims, kBoxTensorDims - box_dims.size());
     simple_out = true;
   }
-  constexpr size_t kBoxCoordIndex = 2;
+  constexpr size_t kBoxCoordIndex = C2NUM;
   if (box_dims[kBoxCoordIndex] != kBoxPointNum) {
     return RET_ERROR;
   }
@@ -208,7 +208,7 @@ int NonMaxSuppressionCPUKernel::Run() {
   auto score_tensor = in_tensors_.at(kScoreTensorIndex);
   CHECK_NULL_RETURN(score_tensor);
   auto score_dims = score_tensor->shape();  // batch, class, box_num
-  constexpr size_t kScoreTensorDims = 3;
+  constexpr size_t kScoreTensorDims = C3NUM;
   if (score_dims.size() != kScoreTensorDims) {
     ExpandDims(&score_dims, kScoreTensorDims - score_dims.size());
   }

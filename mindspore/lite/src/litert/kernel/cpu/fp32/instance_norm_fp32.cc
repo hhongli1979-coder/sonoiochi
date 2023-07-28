@@ -91,6 +91,7 @@ int InstanceNormCPUKernel::DoInstanceNorm(int task_id) const {
 
 int InstanceNormRun(void *cdata, int task_id, float, float) {
   auto kernel = reinterpret_cast<const InstanceNormCPUKernel *>(cdata);
+  CHECK_NULL_RETURN(kernel);
   auto ret = kernel->DoInstanceNorm(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "InstanceNormRun error task_id[" << task_id << "] error_code[" << ret << "]";

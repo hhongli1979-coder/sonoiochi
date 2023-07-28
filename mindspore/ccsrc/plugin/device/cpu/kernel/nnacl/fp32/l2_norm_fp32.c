@@ -40,7 +40,7 @@ int ThreadDivSqrtSum(const float *input_ptr, float *output_ptr, const L2NormPara
     if (is_relu) {
       output_ptr[i] = MSMAX(0, tmp);
     } else if (is_relu6) {
-      output_ptr[i] = MSMIN(6, MSMAX(0, tmp));
+      output_ptr[i] = MSMIN(Num6, MSMAX(0, tmp));
     } else {
       output_ptr[i] = tmp;
     }
@@ -68,7 +68,7 @@ int ThreadTrailingAxis(const float *input_ptr, float *output_ptr, const L2NormPa
       if (is_relu) {
         output_ptr[i * c + j] = MSMAX(0, tmp);
       } else if (is_relu6) {
-        output_ptr[i * c + j] = MSMIN(6, MSMAX(0, tmp));
+        output_ptr[i * c + j] = MSMIN(Num6, MSMAX(0, tmp));
       } else {
         output_ptr[i * c + j] = tmp;
       }
