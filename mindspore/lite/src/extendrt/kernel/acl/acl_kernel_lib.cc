@@ -55,7 +55,6 @@ LiteKernel *AclKernelLib::CreateKernel(const KernelSpec &spec, const std::vector
                                        const std::vector<InferTensor *> &outputs, const InferContext *ctx) const {
   auto kernel_mod = AclKernelLib::CreateKernelMod(spec.op_type, spec.attr, spec.format, spec.backend);
   if (kernel_mod == nullptr) {
-    MS_LOG(ERROR) << "Create kernel mod failed. kernel: " << spec.op_type.PBType();
     return nullptr;
   }
   return new (std::nothrow) AclLiteKernel(kernel_mod, spec.primitive, inputs, outputs, ctx);
