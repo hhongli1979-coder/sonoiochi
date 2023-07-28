@@ -392,7 +392,6 @@ Linear Algebraic Functions
     mindspore.ops.cholesky_solve
     mindspore.ops.batch_dot
     mindspore.ops.dot
-    mindspore.ops.eig
     mindspore.ops.inner
     mindspore.ops.inverse
     mindspore.ops.geqrf
