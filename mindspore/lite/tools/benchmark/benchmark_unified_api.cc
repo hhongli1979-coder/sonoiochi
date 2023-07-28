@@ -531,11 +531,27 @@ int BenchmarkUnifiedApi::CompareOutputForModelPool(std::vector<mindspore::MSTens
 }
 #endif
 
+namespace {
+template <typename T>
+bool VectorValueCompare(const std::vector<T> &vec1, const std::vector<T> &vec2) {
+  if (vec1.size() != vec2.size()) {
+    return false;
+  }
+  for (auto &ele : vec1) {
+    if (!IsContain(vec2, ele)) {
+      return false;
+    }
+  }
+  return true;
+}
+}  // namespace
+
 int BenchmarkUnifiedApi::CompareOutput() {
   std::cout << "================ Comparing Output data ================" << std::endl;
   float total_bias = 0;
   int total_size = 0;
   // check the output tensor name.
+  (void)VectorValueCompare(this->benchmark_tensor_names_, ms_model_.GetOutputTensorNames());
   if (this->benchmark_tensor_names_ != ms_model_.GetOutputTensorNames()) {
     MS_LOG(ERROR) << "The output tensor name is wrong.";
     return RET_ERROR;
