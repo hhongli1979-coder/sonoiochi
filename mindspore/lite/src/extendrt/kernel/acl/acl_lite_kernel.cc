@@ -24,12 +24,20 @@ using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
+AclLiteKernel::AclLiteKernel(std::shared_ptr<mindspore::kernel::KernelMod> kernel_mod, BaseOperatorPtr base_operator,
+                             std::vector<lite::Tensor *> in_tensors, std::vector<lite::Tensor *> out_tensors,
+                             const lite::InnerContext *ctx)
+    : LiteKernel(nullptr, std::move(in_tensors), std::move(out_tensors), ctx),
+      kernel_mod_(std::move(kernel_mod)),
+      base_operator_(std::move(base_operator)) {
+  inputs_ = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(in_tensors_);
+  outputs_ = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(out_tensors_);
+}
+
 int AclLiteKernel::Prepare() {
   if (!InferShapeDone()) {
     return RET_OK;
   }
-  inputs_ = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(in_tensors_);
-  outputs_ = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(out_tensors_);
 
   bool ret = kernel_mod_->Init_(this->base_operator_, inputs_, outputs_);
   return ret ? ReSize() : RET_ERROR;

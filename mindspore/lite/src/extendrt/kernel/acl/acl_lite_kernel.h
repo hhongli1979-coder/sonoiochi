@@ -32,7 +32,7 @@ class AclLiteKernel : public LiteKernel {
                          const lite::InnerContext *ctx)
       : LiteKernel(nullptr, std::move(in_tensors), std::move(out_tensors), ctx),
         kernel_mod_(std::move(kernel_mod)),
-        base_operator_(std::move(base_operator)) {}
+        base_operator_(std::move(base_operator));
   ~AclLiteKernel() override = default;
 
   int Prepare() override;
