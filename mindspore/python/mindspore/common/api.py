@@ -27,6 +27,7 @@ import importlib
 import hashlib
 import contextlib
 from collections import OrderedDict, namedtuple
+import warnings
 from functools import wraps
 import numpy as np
 import mindspore as ms
