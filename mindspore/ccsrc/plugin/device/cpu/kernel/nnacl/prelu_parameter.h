@@ -19,12 +19,8 @@
 
 #include "nnacl/op_base.h"
 typedef struct PReluParameter {
-  // Primitive parameter
   OpParameter op_parameter_;
-  // other parameter
-  bool channelShared;
-  int channel_num_;
-  int input_num_;
+  bool channel_shared_;
 } PReluParameter;
 
 #endif  // NNACL_PRELU_PARAMETER_H_
