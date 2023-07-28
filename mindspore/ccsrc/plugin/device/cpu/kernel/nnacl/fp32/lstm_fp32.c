@@ -58,7 +58,7 @@ void PackLstmWeightWithStride(float *dst, const float *src, int batch, int deep,
 
 void PackLstmBias(float *dst, const float *src, int batch, int col, int col_align, bool is_bidirectional,
                   const int32_t *order) {
-  int unidirectional_batch = is_bidirectional ? batch / 2 : batch;
+  int unidirectional_batch = is_bidirectional ? batch / Num2 : batch;
   for (int i = 0; i < unidirectional_batch; i++) {
     const float *src_batch = src + i * col;
     float *dst_batch = dst + ((order == NULL) ? i : order[i]) * col_align;
@@ -77,7 +77,7 @@ void PackLstmBias(float *dst, const float *src, int batch, int col, int col_alig
 
 void PackLstmBiasWithStride(float *dst, const float *src, int batch, int col, int col_align, bool is_bidirectional,
                             int b_stride, const int32_t *order) {
-  int unidirectional_batch = is_bidirectional ? batch / 2 : batch;
+  int unidirectional_batch = is_bidirectional ? batch / Num2 : batch;
   for (int i = 0; i < unidirectional_batch; i++) {
     const float *src_batch = src + i * col;
     float *dst_batch = dst + ((order == NULL) ? i : order[i]) * col_align;
@@ -127,7 +127,7 @@ void LstmMatMul(float *c, const float *a, const float *b, const float *bias, int
 void ElementMulAcc(const float *input0, const float *input1, float *output, int element_size) {
   int index = 0;
 #ifdef ENABLE_ARM
-  for (; index <= element_size - 4; index += 4) {
+  for (; index <= element_size - C4NUM; index += C4NUM) {
     float32x4_t in_0 = vld1q_f32(input0 + index);
     float32x4_t in_1 = vld1q_f32(input1 + index);
     float32x4_t out = vld1q_f32(output + index);
@@ -143,7 +143,7 @@ void ElementMulAcc(const float *input0, const float *input1, float *output, int 
 int ElementOptMulAcc(const float *input0, const float input1, float *output, const int element_size) {
   int index = 0;
 #ifdef ENABLE_NEON
-  for (; index <= element_size - 4; index += C4NUM) {
+  for (; index <= element_size - C4NUM; index += C4NUM) {
     float32x4_t vin0 = vld1q_f32(input0 + index);
     float32x4_t vout = vld1q_f32(output + index);
     vout = vmlaq_n_f32(vout, vin0, input1);
@@ -214,7 +214,7 @@ void UpdateLstmGate(float *gate_buffer, const float *input, const float *weight,
   const float *weight_i = weight;
   const float *bias_i = bias;
   float *gate_i = gate_buffer;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < C4NUM; i++) {
     LstmMatMul(gate_i, input, weight_i, bias_i, row, deep, col, col_align, is_vec, packed_ptr);
 
 #ifdef ENABLE_AVX
@@ -247,9 +247,9 @@ void LstmStepUnit(float *output, float *input_gate, float *forget_gate, float *c
                    lstm_param->hidden_size_, lstm_param->state_col_align_, is_vec, packed_output);
   }
   ElementAdd(input_gate, state_gate, input_gate, lstm_param->batch_ * lstm_param->hidden_size_);
-  ElementAdd(forget_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_ * 2, forget_gate,
+  ElementAdd(forget_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_ * Num2, forget_gate,
              lstm_param->batch_ * lstm_param->hidden_size_);
-  ElementAdd(cell_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_ * 3, cell_gate,
+  ElementAdd(cell_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_ * Num3, cell_gate,
              lstm_param->batch_ * lstm_param->hidden_size_);
   ElementAdd(output_gate, state_gate + lstm_param->batch_ * lstm_param->hidden_size_, output_gate,
              lstm_param->batch_ * lstm_param->hidden_size_);
@@ -284,7 +284,7 @@ void LstmUnidirectional(float *output, const float *packed_input, const float *w
                         const float *input_bias, const float *state_bias, float *hidden_state, float *cell_state,
                         float *buffer[C8NUM], const LstmParameter *lstm_param, bool is_backward) {
   float *gate = buffer[0];
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < C4NUM; i++) {
     const float *weight_loop = weight_i + lstm_param->input_size_ * lstm_param->input_col_align_ * i;
     const float *bias_loop = input_bias + lstm_param->input_col_align_ * i;
     float *gate_loop = gate + lstm_param->seq_len_ * lstm_param->batch_ * lstm_param->hidden_size_ * i;
@@ -294,8 +294,8 @@ void LstmUnidirectional(float *output, const float *packed_input, const float *w
   }
 
   float *input_gate = gate;
-  float *forget_gate = gate + lstm_param->seq_len_ * lstm_param->batch_ * lstm_param->hidden_size_ * 2;
-  float *cell_gate = gate + lstm_param->seq_len_ * lstm_param->batch_ * lstm_param->hidden_size_ * 3;
+  float *forget_gate = gate + lstm_param->seq_len_ * lstm_param->batch_ * lstm_param->hidden_size_ * Num2;
+  float *cell_gate = gate + lstm_param->seq_len_ * lstm_param->batch_ * lstm_param->hidden_size_ * Num3;
   float *output_gate = gate + lstm_param->seq_len_ * lstm_param->batch_ * lstm_param->hidden_size_;
   for (int t = 0; t < lstm_param->seq_len_; t++) {
     int real_t = is_backward ? lstm_param->seq_len_ - t - 1 : t;
@@ -321,10 +321,10 @@ void Lstm(float *output, const float *input, const float *weight_i, const float 
 
   // backward
   if (lstm_param->bidirectional_) {
-    const float *backward_weight_i = weight_i + 4 * lstm_param->input_col_align_ * lstm_param->input_size_;
-    const float *backward_weight_h = weight_h + 4 * lstm_param->state_col_align_ * lstm_param->hidden_size_;
-    const float *backward_input_bias = input_bias + 4 * lstm_param->input_col_align_;
-    const float *backward_state_bias = state_bias + 4 * lstm_param->state_col_align_;
+    const float *backward_weight_i = weight_i + C4NUM * lstm_param->input_col_align_ * lstm_param->input_size_;
+    const float *backward_weight_h = weight_h + C4NUM * lstm_param->state_col_align_ * lstm_param->hidden_size_;
+    const float *backward_input_bias = input_bias + C4NUM * lstm_param->input_col_align_;
+    const float *backward_state_bias = state_bias + C4NUM * lstm_param->state_col_align_;
     float *backward_output = output + lstm_param->batch_ * lstm_param->hidden_size_;
     float *backward_cell_state = cell_state + lstm_param->batch_ * lstm_param->hidden_size_;
     float *backward_hidden_state = hidden_state + lstm_param->batch_ * lstm_param->hidden_size_;

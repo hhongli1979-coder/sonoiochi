@@ -29,6 +29,7 @@ using mindspore::schema::PrimitiveType_PReLUFusion;
 namespace mindspore::kernel {
 static int PReluRun(void *cdata, int task_id, float, float) {
   auto PRelu = reinterpret_cast<const PReluCPUKernel *>(cdata);
+  CHECK_NULL_RETURN(kernel);
   auto ret = PRelu->DoExcute(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PReluRun error task_id[" << task_id << "] error_code[" << ret << "]";

@@ -40,6 +40,7 @@ int GroupConvolutionFp32CPUKernel::Separate(const int &task_id) const {
 
 int SeparateInputRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<GroupConvolutionFp32CPUKernel *>(cdata);
+  CHECK_NULL_RETURN(kernel);
   auto ret = kernel->Separate(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Group convolution separate input error";
@@ -82,6 +83,7 @@ int GroupConvolutionFp32CPUKernel::Concat(const int &task_id) const {
 
 int ConcatOutputRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto kernel = reinterpret_cast<GroupConvolutionFp32CPUKernel *>(cdata);
+  CHECK_NULL_RETURN(kernel);
   auto ret = kernel->Concat(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Group convolution concat output error";
