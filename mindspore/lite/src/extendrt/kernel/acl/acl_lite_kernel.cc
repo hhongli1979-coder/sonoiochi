@@ -68,7 +68,7 @@ int AclLiteKernel::InferShape() {
     auto new_input = in_tensors_.at(i);
     auto old_input = inputs_.at(i);
 
-    MS_LOG(ERROR) << "infer shape input " << i << " is " << new_input->shape();
+    MS_LOG(ERROR) << "infer shape input " << i << " is " << new_input->shape() << " size " << new_input->shape().size();
     auto is_dynamic = std::any_of(new_input->shape().begin(), new_input->shape().end(), [i](auto dim) {
       MS_LOG(ERROR) << "infer shape input " << i << " dim " << dim;
       return dim < 0;
