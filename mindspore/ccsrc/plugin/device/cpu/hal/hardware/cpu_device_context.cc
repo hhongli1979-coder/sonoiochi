@@ -65,6 +65,7 @@
 #include "include/common/debug/anf_ir_dump.h"
 #endif
 #include "runtime/profiler/profiler.h"
+#include "contiguous_cpu_kernel.h"
 
 namespace mindspore {
 namespace device {
@@ -478,10 +479,34 @@ bool CPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<A
   return ret;
 }
 
+kernel::AddressPtr MallocMemoryForDeviceAddress(const device::DeviceAddressPtr &device_address,
+                                                const device::DeviceContext *device_context) {
+  if (!device_address) {
+    return std::make_shared<kernel::Address>();
+  }
+  if (device_address->GetPtr() == nullptr) {
+    if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+      MS_LOG(EXCEPTION) << "Allocate device memory failed!";
+    }
+  }
+
+  return std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize());
+}
+
 bool CPUKernelExecutor::InputContiguous(const DeviceAddressPtr &input_address,
-                       const TensorStorageInfoPtr &input_storage_info, const DeviceAddressPtr &output_address) const {
-  MS_LOG(EXCEPTION) << "Not impl";
-  return false;
+                                        const TensorStorageInfoPtr &input_storage_info,
+                                        const DeviceAddressPtr &output_address) const {
+  MS_EXCEPTION_IF_NULL(device_context_);
+  MS_EXCEPTION_IF_NULL(input_address);
+
+  auto input = MallocMemoryForDeviceAddress(input_address, device_context_);
+  auto output = MallocMemoryForDeviceAddress(output_address, device_context_);
+  kernel::ContiguousCpuKernel kernel;
+  auto ret = kernel.LaunchContiguous(input_address->type_id, input, input_storage_info, output);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "CPUContiguous failed";
+  }
+  return true;
 }
 
 bool CPUDeviceResManager::LoadCollectiveCommLib() {

@@ -66,22 +66,23 @@ bool ContiguousGpuKernel::LaunchContiguousImpl(const kernel::AddressPtr &input,
   T *input_addr = GetDeviceAddress<T>({input}, 0);
   T *output_addr = GetDeviceAddress<T>({output}, 0);
   const auto &output_shape = input_storage_info->shape;
-  auto input_size =
+  auto output_size =
     LongToSize(std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>()));
 
   if (input_storage_info->is_contiguous) {
     auto offset = input_storage_info->storage_offset;
 
-    if (offset > input_size) {
-      MS_LOG(EXCEPTION) << "Offset:" << offset << " is invaild, input_size is " << input_size;
+    if (offset > output_size) {
+      MS_LOG(EXCEPTION) << "Offset:" << offset << " is invaild, output_size is " << output_size;
     }
 
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(output_addr, input_addr + offset, input_size * sizeof(T), cudaMemcpyDeviceToDevice,
+      cudaMemcpyAsync(output_addr, input_addr + offset, output_size * sizeof(T), cudaMemcpyDeviceToDevice,
                       reinterpret_cast<cudaStream_t>(stream_ptr)),
       "cudaMemcpy output failed");
   } else {
-    CalAsStrided(input_size, input_addr, output_addr, input_storage_info, reinterpret_cast<cudaStream_t>(stream_ptr));
+    CalAsStrided(output_size, input_addr, output_addr, input_storage_info,
+                 reinterpret_cast<cudaStream_t>(stream_ptr));
   }
   return true;
 }
