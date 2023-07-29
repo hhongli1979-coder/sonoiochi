@@ -141,3 +141,28 @@ def test_generate_eod_mask_dynamic_inputs():
 
     assert np.all(position.asnumpy() == np.array([[0, 1, 0, 1, 2, 0, 1, 2],
                                                   [0, 1, 0, 1, 0, 0, 1, 2]]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_generate_eod_mask_dynamic_inputs_3k_speed():
+    """
+    Feature: Test GenerateEodMask.
+    Expectation: No error.
+    """
+    bs = 2
+    seq_length = 8192 * 4
+    x = np.ones((bs, seq_length))
+    for i in range(32):
+        x[0][i * 1000] = -1
+
+    net = Net(eod_token_id=-1)
+    cost_time = []
+    for i in range(3):
+        start = time.time()
+        position, mask = net(Tensor(x, dtype=mindspore.int32))
+        end = time.time()
+        cost_time.append(end - start)
+    assert np.mean(cost_time[1:]) < 0.1
