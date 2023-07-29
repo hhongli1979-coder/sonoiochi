@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,6 +32,9 @@ bool GradientsAllReduceDependLastSend::Run(const FuncGraphPtr &graph) {
   }
   int32_t split_stage_num = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
   if (split_stage_num <= 1) {
+    return false;
+  }
+  if (parallel::ParallelContext::GetInstance()->get_frontend_scheduling()) {
     return false;
   }
   std::vector<AnfNodePtr> node_list = TopoSort(graph->get_return());
