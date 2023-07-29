@@ -44,9 +44,6 @@ int AclLiteKernel::Prepare() {
 }
 
 int AclLiteKernel::ReSize() {
-  // auto inputs = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(in_tensors_);
-  // auto outputs = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(out_tensors_);
-
   // acl custom kernel last input is om data, do not pass to resize
   std::vector<KernelTensorPtr> kernel_inputs;
   kernel_inputs.assign(inputs_.begin(), inputs_.end() - 1);
