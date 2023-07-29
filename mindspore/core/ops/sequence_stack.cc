@@ -18,7 +18,6 @@
 
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"

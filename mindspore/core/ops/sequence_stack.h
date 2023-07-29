@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_OPS_SEQUENCE_STACK_H_
 #define MINDSPORE_CORE_OPS_SEQUENCE_STACK_H_
 
+#include <vector>
 #include "mindapi/base/types.h"
 #include "mindspore/core/ops/sequence_ops.h"
 #include "ops/base_operator.h"
@@ -39,6 +40,8 @@ class MIND_API SequenceStack : public BaseOperator {
   /// \return axis.
   int64_t get_axis() const;
 };
+MIND_API AbstractBasePtr SequenceStackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

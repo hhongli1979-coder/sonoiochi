@@ -18,7 +18,6 @@
 #include <algorithm>
 #include <memory>
 #include <string>
-#include <vector>
 #include "mindapi/src/helper.h"
 #include "mindspore/core/ops/sequence_ops.h"
 #include "ops/op_utils.h"
