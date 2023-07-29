@@ -69,7 +69,11 @@ int AclLiteKernel::InferShape() {
     auto old_input = inputs_.at(i);
 
     MS_LOG(ERROR) << "infer shape input " << i << " is " << new_input->shape();
-    if (std::any_of(new_input->shape().begin(), new_input->shape().end(), [](auto dim) { return dim < 0; })) {
+    auto is_dynamic = std::any_of(new_input->shape().begin(), new_input->shape().end(), [i](auto dim) {
+      MS_LOG(ERROR) << "infer shape input " << i << " dim " << dim;
+      return dim < 0;
+    });
+    if (is_dynamic) {
       MS_LOG(ERROR) << "New shape of input " << i << " cannot be dynamic, new shape: " << new_input->shape();
       return lite::RET_NOT_SUPPORT;
     }
