@@ -24,14 +24,21 @@
 namespace mindspore {
 struct TensorStorageInfo {
  public:
-  TensorStorageInfo(std::vector<int64_t> new_shape, std::vector<int64_t> new_strides, bool new_is_contiguous)
-      : shape(std::move(new_shape)), strides(std::move(new_strides)), is_contiguous(new_is_contiguous) {}
+  TensorStorageInfo(std::vector<int64_t> new_shape, std::vector<int64_t> new_strides, std::vector<int64_t> ori_shape,
+                    std::vector<int64_t> ori_strides, bool is_contiguous)
+      : shape(std::move(new_shape)),
+        strides(std::move(new_strides)),
+        ori_shape(std::move(ori_shape)),
+        ori_strides(std::move(ori_strides)),
+        is_contiguous(is_contiguous) {}
   TensorStorageInfo(std::vector<int64_t> new_shape, std::vector<int64_t> new_strides, size_t new_storage_offset,
-                    bool new_is_contiguous)
+                    std::vector<int64_t> ori_shape, std::vector<int64_t> ori_strides, bool is_contiguous)
       : shape(std::move(new_shape)),
         strides(std::move(new_strides)),
         storage_offset(std::move(new_storage_offset)),
-        is_contiguous(new_is_contiguous) {}
+        ori_shape(std::move(ori_shape)),
+        ori_strides(std::move(ori_strides)),
+        is_contiguous(is_contiguous) {}
   std::vector<int64_t> shape;
   std::vector<int64_t> strides;
   size_t storage_offset{0};

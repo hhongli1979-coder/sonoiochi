@@ -48,6 +48,7 @@
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #include "include/backend/debug/data_dump/overflow_dumper.h"
 #include "include/backend/debug/profiler/profiling.h"
+#include "plugin/device/ascend/kernel/acl/acl_kernel_mod.h"
 
 using Adx::AdxRegDumpProcessCallBack;
 using mindspore::device::ascend::ProfilingManager;
@@ -232,40 +233,77 @@ kernel::AddressPtr MallocMemoryForDeviceAddress(const device::DeviceAddressPtr &
   return std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize());
 }
 
-bool AsStridedFunc(const DeviceAddressPtr &input_address, const TensorStorageInfoPtr &input_storage_info,
-                   const DeviceAddressPtr &output_address, void *stream_ptr) {
+bool AscendKernelExecutor::IdentityFunc(const DeviceAddressPtr &input_address,
+                                        const TensorStorageInfoPtr &input_storage_info,
+                                        const DeviceAddressPtr &output_address, void *stream_ptr) const {
+  MS_EXCEPTION_IF_NULL(input_storage_info);
+
+  auto input = MallocMemoryForDeviceAddress(input_address, device_context_);
+  auto output = MallocMemoryForDeviceAddress(output_address, device_context_);
+
+  auto prim = std::make_shared<Primitive>("Identity");
+  std::vector<std::string> input_device_formats = {input_address->format()};
+  auto output_device_formats = {output_address->format()};
+  // 要设置int32么
+  auto input_device_types = {input_address->type_id()};
+  auto output_device_types = {output_address->type_id()};
+  kernel::AclKernelModPtr identity_kernel = std::make_shared<kernel::AclKernelMod>();
+  identity_kernel->SetPrimitive(prim);
+  identity_kernel->SetDeviceInfo(input_device_formats, output_device_formats, input_device_types, output_device_types);
+  identity_kernel->PackageInput(0, input_address->format(), &input_storage_info->ori_shape);
+  identity_kernel->PackageOutput(0, input_storage_info->shape);
+
+  MS_LOG(DEBUG) << "Begin launch kernel: " << prim->name();
+  auto ret = identity_kernel->Launch({input}, std::vector<AddressPtr>{}, {output}, stream_ptr);
+  MS_LOG(DEBUG) << "End launch kernel: " << prim->name();
+  if (!ret) {
+    MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << prim->name();
+    return false;
+  }
+  return true;
+}
+
+bool AscendKernelExecutor::AsStridedFunc(const DeviceAddressPtr &input_address,
+                                         const TensorStorageInfoPtr &input_storage_info,
+                                         const DeviceAddressPtr &output_address, void *stream_ptr) const {
   MS_EXCEPTION_IF_NULL(input_storage_info);
 
   auto input = MallocMemoryForDeviceAddress(input_address, device_context_);
   auto output = MallocMemoryForDeviceAddress(output_address, device_context_);
 
   auto prim = std::make_shared<Primitive>("AsStrided");
-  prim->set_attr["size"] = MakeValue(input_storage_info->shape);
-  prim->set_attr["stride"] = MakeValue(input_storage_info->strides);
-  prim->set_attr["storage_offset"] = MakeValue(input_storage_info->storage_offset);
+  prim->set_attr("size", MakeValue(input_storage_info->shape));
+  prim->set_attr("stride", MakeValue(input_storage_info->strides));
+  prim->set_attr("storage_offset", MakeValue(static_cast<int64_t>(input_storage_info->storage_offset)));
 
-  auto input_device_formats = {input_address->format(), kOpFormat_DEFAULT, kOpFormat_DEFAULT, kOpFormat_DEFAULT};
+  std::vector<std::string> input_device_formats = {input_address->format(), kOpFormat_DEFAULT, kOpFormat_DEFAULT,
+                                                   kOpFormat_DEFAULT};
   auto output_device_formats = {output_address->format()};
   // 要设置int32么
   auto input_device_types = {input_address->type_id(), kNumberTypeInt64, kNumberTypeInt64, kNumberTypeInt64};
   auto output_device_types = {output_address->type_id()};
-  AclKernelModPtr as_strided_kernel = std::make_shared<AclKernelMod>();
+  kernel::AclKernelModPtr as_strided_kernel = std::make_shared<kernel::AclKernelMod>();
   as_strided_kernel->SetPrimitive(prim);
   as_strided_kernel->SetDeviceInfo(input_device_formats, output_device_formats, input_device_types,
                                    output_device_types);
-  as_strided_kernel->PackageInput(0, input_address->format(), input_storage_info->ori_shape);
-  as_strided_kernel->PackageInput(1, kOpFormat_DEFAULT, {input_storage_info->shape.size()});
-  as_strided_kernel->PackageInput(2, kOpFormat_DEFAULT, {input_storage_info->strides.size()});
-  as_strided_kernel->PackageInput(3, kOpFormat_DEFAULT, {1});
-  as_strided_kernel->PackageOutput(0, output_address->format(), input_storage_info->shape);
+  ShapeVector size_shape = {static_cast<int64_t>(input_storage_info->shape.size())};
+  ShapeVector strides_shape = {static_cast<int64_t>(input_storage_info->strides.size())};
+  ShapeVector storage_offset_shape = {1};
+
+  as_strided_kernel->PackageInput(0, input_address->format(), &input_storage_info->ori_shape);
+  as_strided_kernel->PackageInput(1, kOpFormat_DEFAULT, &size_shape);
+  as_strided_kernel->PackageInput(2, kOpFormat_DEFAULT, &strides_shape);
+  as_strided_kernel->PackageInput(3, kOpFormat_DEFAULT, &storage_offset_shape);
+  as_strided_kernel->PackageOutput(0, input_storage_info->shape);
 
   MS_LOG(DEBUG) << "Begin launch kernel: " << prim->name();
-  as_strided_kernel->Launch({input}, std::vector<AddressPtr>{}, {output}, stream_ptr);
+  auto ret = as_strided_kernel->Launch({input}, std::vector<AddressPtr>{}, {output}, stream_ptr);
   MS_LOG(DEBUG) << "End launch kernel: " << prim->name();
   if (!ret) {
     MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << prim->name();
     return false;
   }
+  return true;
 }
 
 bool AscendKernelExecutor::InputContiguous(const DeviceAddressPtr &input_address,
@@ -277,12 +315,18 @@ bool AscendKernelExecutor::InputContiguous(const DeviceAddressPtr &input_address
 
   // TODO 能用默认的么
   auto stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
-  if (input_storage_info->is_contiguous) {
+  if (!input_storage_info->is_contiguous) {
+    // 创建addr
+    // auto workspace_address =
+    //   device_context->device_res_manager_->CreateDeviceAddress(nullptr, tensor_size, format, dtype, tensor->shape());
+    // IdentityFunc(input_address, input_storage_info, workspace_address, stream);
+    // AsStridedFunc(workspace_address, input_storage_info, output_address, stream);
     AsStridedFunc(input_address, input_storage_info, output_address, stream);
+
   } else {
-    MS_EXCEPTION << "not impl yet";
+    MS_LOG(EXCEPTION) << "not impl yet";
   }
-  return false;
+  return true;
   /*
     if (input_storage_info->is_contiguous) {
       copy_

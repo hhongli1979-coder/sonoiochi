@@ -191,6 +191,329 @@ RangePair PaddingRangeTo4D(const RangePair &ori_range, const std::string &paddin
   }
   return dst_range;
 }
+
+constexpr int BLOCKSIZE = 16;
+
+// base format is ND/NCHW
+ShapeVector InferShapeLessTo4(ShapeVector dims);
+ShapeVector InferShape4To5(ShapeVector dims);
+// ShapeVector InferShape5To4(ShapeVector dims);
+ShapeVector InferShapeNDToNZ(ShapeVector dims);
+ShapeVector InferShapeNDToZ(ShapeVector dims);
+ShapeVector InferShapeofNCHW(ShapeVector dims);
+ShapeVector InferShapeofND(ShapeVector dims);
+
+// converter between base format
+// ShapeVector InferShapeNCHWToND(ShapeVector storage_dims, ShapeVector base_dims);
+// ShapeVector InferShapeNCDHWToND(ShapeVector storage_dims, ShapeVector base_dims);
+// ShapeVector InferShapeNDToNCHW(ShapeVector storage_dims, ShapeVector base_dims);
+// ShapeVector InferShapeNDToNCDHW(ShapeVector storage_dims, ShapeVector base_dims);
+
+// base format is NCDHW
+ShapeVector InferShapeOfNDHWC(ShapeVector dims);
+ShapeVector InferShapeOfNCDHW(ShapeVector dims);
+ShapeVector InferShapeOfNDC1HWC0(ShapeVector dims);
+ShapeVector InferShapeOfFZ3D(ShapeVector dims);
+
+ShapeVector InferShapeofNHWC(ShapeVector dims);
+
+ShapeVector InferShapeLessTo4(ShapeVector dims) {
+  ShapeVector res;
+  res.resize(4);
+  if (dims.size() > 4) {
+    MS_LOG(ERROR) << "input dim > 4 when InferShapeLessTo4";
+  }
+  switch (dims.size()) {
+    case 0:
+      res[0] = 1;
+      res[1] = 1;
+      res[2] = 1;
+      res[3] = 1;
+      break;
+    case 1:  // RESHAPE_TYPE_C
+      res[0] = 1;
+      res[1] = dims[0];
+      res[2] = 1;
+      res[3] = 1;
+      break;
+    case 2:  // RESHAPE_TYPE_CH
+      res[0] = 1;
+      res[1] = dims[0];
+      res[2] = dims[1];
+      res[3] = 1;
+      break;
+    case 3:  // RESHAPE_TYPE_CHW
+      res[0] = 1;
+      res[1] = dims[0];
+      res[2] = dims[1];
+      res[3] = dims[2];
+      break;
+    case 4:
+      res[0] = dims[0];
+      res[1] = dims[1];
+      res[2] = dims[2];
+      res[3] = dims[3];
+      break;
+    default:
+      MS_LOG(ERROR) << "dims of NCHW shape should not be greater than 4, which is " << dims.size();
+  }
+  return res;
+}
+
+ShapeVector InferShapeofNHWC(ShapeVector dims) {
+  if (dims.size() != 4) {
+    MS_LOG(ERROR) << "input dim should be equal to 4 when InferShapeofNHWC";
+  }
+  return ShapeVector(dims.begin(), dims.end());
+}
+
+ShapeVector InferShape4To5(ShapeVector dims) {
+  ShapeVector res;
+  res.resize(5);
+  if (dims.size() < 4) {
+    MS_LOG(ERROR) << "infershape4to5 but input dim < 4";
+    return InferShape4To5(InferShapeLessTo4(dims));
+  } else if (dims.size() > 4) {
+    MS_LOG(ERROR) << "infershape4to5 but input dim > 4";
+  }
+  res[0] = dims[0];
+  res[1] = (dims[1] + 15) / 16;
+  res[2] = dims[2];
+  res[3] = dims[3];
+  res[4] = BLOCKSIZE;
+  return res;
+}
+
+// ShapeVector InferShape5To4(ShapeVector dims) {
+//   ShapeVector res;
+//   res.emplace_back(dims[0]);
+//   res.emplace_back(((dims[1] + 15) / 16) * 16);
+//   res.emplace_back(dims[2]);
+//   res.emplace_back(dims[3]);
+//   return res;
+// }
+
+ShapeVector InferShapeNDToNZ(ShapeVector dims) {
+  ShapeVector res;
+  // sum(keepdim = false) may make tensor dim = 0
+  ShapeVector dim;
+  for (int i = 0; i < static_cast<int>(dims.size()); i++) {
+    dim.emplace_back(dims[i]);
+  }
+
+  // this action will move to GuessStorageSizeWhenConvertFormat
+  if (dim.size() == 0) {
+    dim.emplace_back(1);
+  }
+  if (dim.size() == 1) {
+    dim.emplace_back(1);
+  }
+
+  int i = 0;
+  for (; i < static_cast<int>(dims.size()) - 2; i++) {
+    res.emplace_back(dim[i]);
+  }
+  res.emplace_back((dim[i + 1] + 15) / BLOCKSIZE);
+  res.emplace_back((dim[i] + 15) / BLOCKSIZE);
+  res.emplace_back(BLOCKSIZE);
+  res.emplace_back(BLOCKSIZE);
+
+  return res;
+}
+
+ShapeVector InferShapeNDToZ(ShapeVector dims) {
+  ShapeVector res;
+  if (dims.size() < 4) {
+    return InferShapeNDToZ(InferShapeLessTo4(dims));
+  }
+
+  res.emplace_back((dims[1] + 15) / BLOCKSIZE * dims[2] * dims[3]);
+  res.emplace_back((dims[0] + 15) / BLOCKSIZE);
+  res.emplace_back(BLOCKSIZE);
+  res.emplace_back(BLOCKSIZE);
+
+  return res;
+}
+
+// ShapeVector InferShapeNCHWToND(ShapeVector storage_dims, ShapeVector base_dims) {
+//   ShapeVector res;
+//   res.resize(4);
+//   auto cur_storage_dims = storage_dims;
+//   if (storage_dims.size() != 4) {
+//     cur_storage_dims = InferShapeLessTo4(storage_dims);
+//   }
+//   if (cur_storage_dims.size() != 4) {
+//     MS_LOG(ERROR) << "input dim num not equal 4 when InferShapeNCHWToND";
+//   }
+
+//   if (base_dims.size() == 0) {
+//     ShapeVector temp_dims;
+//     temp_dims.emplace_back(1);
+//     return InferShapeLessTo4(temp_dims);
+//   }
+//   switch (base_dims.size()) {
+//     case 1:
+//       res.resize(1);
+//       res[0] = cur_storage_dims[1];
+//       if (cur_storage_dims[0] != 1) {
+//         MS_LOG(ERROR) << "reshape type RESHAPE_TYPE_C erase dim N must be 1";
+//       }
+//       if (cur_storage_dims[2] != 1) {
+//         MS_LOG(ERROR) << "reshape type RESHAPE_TYPE_C erase dim H must be 1";
+//       }
+//       if (cur_storage_dims[3] != 1) {
+//         MS_LOG(ERROR) << "reshape type RESHAPE_TYPE_C erase dim W must be 1";
+//       }
+
+//       break;
+//     case 2:
+//       res.resize(2);
+//       res[0] = cur_storage_dims[1];
+//       res[1] = cur_storage_dims[2];
+//       if (cur_storage_dims[0] != 1) {
+//         MS_LOG(ERROR) << "reshape type RESHAPE_TYPE_C erase dim N must be 1";
+//       }
+//       if (cur_storage_dims[3] != 1) {
+//         MS_LOG(ERROR) << "reshape type RESHAPE_TYPE_C erase dim W must be 1";
+//       }
+
+//       break;
+//     case 3:
+//       res.resize(3);
+//       res[0] = cur_storage_dims[1];
+//       res[1] = cur_storage_dims[2];
+//       res[2] = cur_storage_dims[3];
+//       if (cur_storage_dims[0] != 1) {
+//         MS_LOG(ERROR) << "reshape type RESHAPE_TYPE_C erase dim N must be 1";
+//       }
+//       break;
+//     case 4:
+//       res = cur_storage_dims;
+//       return res;
+//     default:
+//       MS_LOG(ERROR) << "unknown reshape type:" << base_dims;
+//   }
+//   return res;
+// }
+
+// ShapeVector InferShapeNDToNCHW(ShapeVector storage_dims, ShapeVector base_dims) {
+//   if (storage_dims.size() > 4) {
+//     MS_LOG(ERROR) << "storage_dims dim not less than 4";
+//   }
+//   if (base_dims.size() > 4) {
+//     MS_LOG(ERROR) << "base_dims dim not less than 4";
+//   }
+//   return InferShapeLessTo4(base_dims);
+// }
+
+// ShapeVector InferShapeNDToNCDHW(ShapeVector storage_dims, ShapeVector base_dims) {
+//   if (storage_dims.size() != 5) {
+//     MS_LOG(ERROR) << "ND [" << storage_dims << "] failed to convert to NCDHW";
+//   }
+//   ShapeVector res;
+//   res.resize(5);
+//   res = storage_dims;
+//   return res;
+// }
+
+// ShapeVector InferShapeNCDHWToND(ShapeVector storage_dims, ShapeVector base_dims) {
+//   ShapeVector res;
+//   res.resize(5);
+//   res = storage_dims;
+//   if (res.size() != 5) {
+//     MS_LOG(ERROR) << "input dim num not equal 5 when InferShapeNCDHWToND";
+//   }
+//   return res;
+// }
+
+// NCDHW -> NDHWC
+ShapeVector InferShapeOfNDHWC(ShapeVector dims) {
+  if (dims.size() < 5) {
+    MS_LOG(ERROR) << "dim (" << dims << ") cannot convert to NDHWC";
+  }
+  ShapeVector res;
+  res.resize(5);
+  res[0] = dims[0];
+  res[1] = dims[2];
+  res[2] = dims[3];
+  res[3] = dims[4];
+  res[4] = dims[1];
+  return res;
+}
+
+// NCDHW to NCDHW
+ShapeVector InferShapeOfNCDHW(ShapeVector dims) {
+  if (dims.size() < 5) {
+    MS_LOG(ERROR) << "dim (" << dims << ") cannot convert to NCDHW";
+  }
+  ShapeVector res;
+  res.resize(5);
+  res[0] = dims[0];
+  res[1] = dims[1];
+  res[2] = dims[2];
+  res[3] = dims[3];
+  res[4] = dims[4];
+  return res;
+}
+
+// NCDHW to NDC1HWC0
+ShapeVector InferShapeOfNDC1HWC0(ShapeVector dims) {
+  if (dims.size() < 5) {
+    MS_LOG(ERROR) << "dim (" << dims << ") cannot convert to NDC1HWC0";
+  }
+  ShapeVector res;
+  res.resize(6);
+  res[0] = dims[0];
+  res[1] = dims[2];
+  res[2] = (dims[1] + BLOCKSIZE - 1) / BLOCKSIZE;
+  res[3] = dims[3];
+  res[4] = dims[4];
+  res[5] = BLOCKSIZE;
+  return res;
+}
+
+// NCDHW to FZ_3D
+ShapeVector InferShapeOfFZ3D(ShapeVector dims) {
+  if (dims.size() < 5) {
+    MS_LOG(ERROR) << "dim (" << dims << ") cannot convert to FZ_3D";
+  }
+
+  int64_t d1 = dims[2];
+  int64_t d2 = (dims[1] + BLOCKSIZE - 1) / BLOCKSIZE;
+  int64_t d3 = dims[3];
+  int64_t d4 = dims[4];
+  int64_t d5 = (dims[0] + BLOCKSIZE - 1) / BLOCKSIZE;
+  int64_t d6 = BLOCKSIZE;
+  int64_t d7 = BLOCKSIZE;
+
+  // The shape of FZ3D is 7D, but the CANN only accept 4D
+  // so we should merge 1st, 2nd, 3rd, 4th dimension.
+  ShapeVector res;
+  res.resize(4);
+  res[0] = d1 * d2 * d3 * d4;
+  res[1] = d5;
+  res[2] = d6;
+  res[3] = d7;
+  return res;
+}
+
+ShapeVector InferShapeofNCHW(ShapeVector dims) {
+  if (dims.size() < 5) {
+    return InferShapeLessTo4(dims);
+  } else {
+    return InferShapeofND(dims);
+  }
+}
+
+ShapeVector InferShapeofND(ShapeVector dims) {
+  ShapeVector res;
+  res.resize(dims.size());
+  for (size_t j = 0; j < dims.size(); j++) {
+    res[j] = dims[j];
+  }
+  return res;
+}
+
 }  // namespace
 
 void StringToAxisVector4D(const std::string &reshape_type_str, std::vector<Axis> *reshape_type_vec) {
@@ -2011,6 +2334,59 @@ RangePair ShapeRangeTransfer::FRAC_Z_3DRange(const RangePair &ori_range, const T
   dst_range.push_back(c1);
   dst_range.push_back(c0);
   return dst_range;
+}
+
+std::unordered_map<aclFormat, FormatHelper::FormatInfo> FormatHelper::info = {
+  {ACL_FORMAT_NC1HWC0, (FormatInfo){ACL_FORMAT_NC1HWC0, ACL_FORMAT_NCHW, InferShape4To5, "NC1HWC0", true}},
+  {ACL_FORMAT_ND, (FormatInfo){ACL_FORMAT_ND, ACL_FORMAT_ND, InferShapeofND, "ND", false}},
+  {ACL_FORMAT_NCHW, (FormatInfo){ACL_FORMAT_NCHW, ACL_FORMAT_NCHW, InferShapeofNCHW, "NCHW", false}},
+  {ACL_FORMAT_NHWC, (FormatInfo){ACL_FORMAT_NHWC, ACL_FORMAT_NHWC, InferShapeofNHWC, "NHWC", false}},
+  {ACL_FORMAT_FRACTAL_NZ, (FormatInfo){ACL_FORMAT_FRACTAL_NZ, ACL_FORMAT_ND, InferShapeNDToNZ, "FRACTAL_NZ", true}},
+  {ACL_FORMAT_FRACTAL_Z, (FormatInfo){ACL_FORMAT_FRACTAL_Z, ACL_FORMAT_NCHW, InferShapeNDToZ, "FRACTAL_Z", true}},
+  {ACL_FORMAT_NDHWC, (FormatInfo){ACL_FORMAT_NDHWC, ACL_FORMAT_NCDHW, InferShapeOfNDHWC, "NDHWC", false}},
+  {ACL_FORMAT_NCDHW, (FormatInfo){ACL_FORMAT_NCDHW, ACL_FORMAT_NCDHW, InferShapeOfNCDHW, "NCDHW", false}},
+  {ACL_FORMAT_NDC1HWC0, (FormatInfo){ACL_FORMAT_NDC1HWC0, ACL_FORMAT_NCDHW, InferShapeOfNDC1HWC0, "NDC1HWC0", true}},
+  {ACL_FRACTAL_Z_3D, (FormatInfo){ACL_FRACTAL_Z_3D, ACL_FORMAT_NCDHW, InferShapeOfFZ3D, "FRACTAL_Z_3D", true}},
+};
+
+bool FormatHelper::IsPadded(aclFormat format) {
+  auto itr = info.find(format);
+  if (itr != info.end()) {
+    return itr->second.isPadded;
+  }
+  MS_LOG(ERROR) << "unknown format type:" << format;
+  return true;
+}
+
+// char *FormatHelper::GetFormatName(aclFormat format) {
+//   const auto &itr = info.find(format);
+//   if (itr == info.end()) {
+//     MS_LOG(ERROR) << "unknown format type:" << format;
+//     return nullptr;
+//   }
+//   return itr->second.formatName;
+// }
+
+aclFormat FormatHelper::GetBaseFormat(aclFormat format) {
+  const auto &itr = info.find(format);
+  if (itr == info.end()) {
+    MS_LOG(ERROR) << "unknown format type:" << format;
+    return ACL_FORMAT_ND;
+  }
+  return itr->second.baseFormat;
+}
+
+bool FormatHelper::IsBaseFormatType(aclFormat format) { return GetBaseFormat(format) == format; }
+
+ShapeVector FormatHelper::GetStorageSizes(aclFormat format, ShapeVector ori_size) {
+  auto itr = info.find(format);
+  if (itr != info.end()) {
+    if (itr->second.func) {
+      return itr->second.func(ori_size);
+    }
+  }
+  MS_LOG(ERROR) << "unknown format type:" << format;
+  return {};
 }
 }  // namespace trans
 }  // namespace mindspore

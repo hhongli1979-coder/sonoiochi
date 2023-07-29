@@ -114,8 +114,9 @@ TensorStorageInfoPtr TransposeCalc(const PrimitivePtr &prim, const std::vector<V
     new_strides[i] = old_strides[wrap_dim];
   }
 
+  bool is_contiguouts = IsContiguous(new_shape, new_strides);
   auto new_storage_info =
-    std::make_shared<TensorStorageInfo>(new_shape, new_strides, IsContiguous(new_shape, new_strides));
+    std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_shape, old_strides, is_contiguouts);
   return new_storage_info;
 }
 

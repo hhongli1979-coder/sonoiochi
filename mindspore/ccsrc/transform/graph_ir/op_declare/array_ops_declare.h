@@ -19,6 +19,7 @@
 
 #include "inc/ops/array_ops.h"
 #include "inc/ops/selection_ops.h"
+#include "inc/ops/transformation_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "utils/hash_map.h"
 
