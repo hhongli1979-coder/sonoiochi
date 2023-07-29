@@ -654,6 +654,27 @@ class FusedAdaFactorWithGlobalNorm(FusedAdaFactor):
                     exp_avg_sq_col_type, exp_avg_sq_type, global_norm_type):
         return param_type
 
+class GenerateEodMask(PrimitiveWithInfer):
+    """
+    Generate position_ids and attention_mask considering eod reset.
+    """
+    @prim_attr_register
+    def __init__(self):
+        """Initialize GenerateEodMask"""
+        self.init_prim_io_names(inputs=['inputs_ids'],
+                                outputs=['position_ids', 'attention_mask'])
+        self.add_prim_attr("cust_aicpu", "mindspore_aicpu_kernels")
+
+    def infer_shape(self, x_shape):
+        validator.check_value_type("shape", x_shape, [tuple, list], self.name)
+        validator.check_int(len(x_shape), 2, Rel.GE, "len of input", self.name)
+        postion_shape = list(x_shape)
+        attensiton_mask_shape = postion_shape + [postion_shape[-1]]
+        return postion_shape, attensiton_mask_shape
+
+    def infer_dtype(self, x_type):
+        return x_type, x_type
+
 
 class ScaleGrad(PrimitiveWithInfer):
     """

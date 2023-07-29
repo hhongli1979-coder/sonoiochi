@@ -40,6 +40,7 @@ bool AICpuLibSelectPass::Process(const AnfNodePtr &node) const {
                                                       kReservoirReplayBufferSample,
                                                       kReservoirReplayBufferDestroy,
                                                       kGatherDGradV2OpName,
+                                                      kGenerateEodMaskOpName,
                                                       kConcatOffsetOpName,
                                                       kSliceGradOpName,
                                                       kRandomShuffleOpName,
