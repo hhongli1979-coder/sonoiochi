@@ -70,15 +70,18 @@ uint32_t GenerateEodMaskCpuKernel::ComputeKernel(CpuKernelContext &ctx, const T 
     KERNEL_LOG_ERROR("memset_s failed!");
     return KERNEL_STATUS_INNER_ERROR;
   }
+
   size_t batch_size = ctx.Input(0)->GetTensorShape()->GetDimSize(0);
   size_t seq_length = ctx.Input(0)->GetTensorShape()->GetDimSize(1);
 
+  size_t *input_position_acc = new size_t[batch_size * seq_length];
+
   auto shard_generate_tril = [&](size_t start, size_t end) {
-    size_t x = seq_length * seq_length;
-    for (size_t i = start; i < end; ++i) {
+    const size_t x = seq_length * seq_length;
+    for (auto i = start; i < end; ++i) {
       for (size_t j = 0; j < seq_length; ++j) {
-        for (size_t k = 0; k < j + 1; ++k) {
-          outputptr[i * x + j * seq_length + k] = (Eigen::half)1.0;
+        for (size_t k = input_position_acc[i * seq_length + j]; k < j + 1; ++k) {
+          outputptr[i * x + j * seq_length + k] = 1;
         }
       }
     }
@@ -86,26 +89,20 @@ uint32_t GenerateEodMaskCpuKernel::ComputeKernel(CpuKernelContext &ctx, const T 
 
   auto shard_generate_eod_mask = [&](size_t start, size_t end) {
     for (size_t i = start; i < end; ++i) {
-      T sub = 0;
-      T pre_sub = 0;
+      unsigned short sub = 0;
       for (size_t index = 0; index < seq_length; ++index) {
         size_t sub_index = i * seq_length + index;
+        input_position_acc[sub_index] = sub;
+        input_positionptr[sub_index] = index - sub;
         if (input_idsptr[sub_index] == eod_token_id) {
-          pre_sub = sub;
           sub = index + 1;
-          size_t seq_n2 = seq_length * seq_length;
-          for (size_t k = index + 1; k < seq_length; ++k) {
-            for (size_t m = 0; m < index + 1; ++m) {
-              outputptr[i * seq_n2 + k * seq_length + m] = (Eigen::half)0.0;
-            }
-          }
-          input_positionptr[sub_index] = index - pre_sub;
-        } else {
-          input_positionptr[sub_index] = index - sub;
         }
       }
     }
   };
+
+  shard_generate_eod_mask(0, batch_size);
+  shard_generate_tril(0, batch_size);
 
   auto get_per_unit_size = [&](int64_t data_size) -> int64_t {
     const int64_t max_core_num =
