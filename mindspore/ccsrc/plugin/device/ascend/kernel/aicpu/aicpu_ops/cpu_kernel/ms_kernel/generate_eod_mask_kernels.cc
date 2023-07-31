@@ -101,9 +101,6 @@ uint32_t GenerateEodMaskCpuKernel::ComputeKernel(CpuKernelContext &ctx, const T 
     }
   };
 
-  shard_generate_eod_mask(0, batch_size);
-  shard_generate_tril(0, batch_size);
-
   auto get_per_unit_size = [&](int64_t data_size) -> int64_t {
     const int64_t max_core_num =
       std::max(static_cast<int64_t>(1), static_cast<int64_t>(aicpu::CpuKernelUtils::GetCPUNum(ctx) - 2));
