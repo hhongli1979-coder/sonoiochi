@@ -471,7 +471,6 @@ Array操作
     mindspore.ops.DepthToSpace
     mindspore.ops.Diag
     mindspore.ops.DType
-    mindspore.ops.Eig
     mindspore.ops.ExpandDims
     mindspore.ops.FillDiagonal
     mindspore.ops.FillV2
