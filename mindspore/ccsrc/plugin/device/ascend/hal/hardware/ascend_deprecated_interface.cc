@@ -63,10 +63,13 @@ void ConvertObjectToTensors(const py::dict &dict, transform::TensorOrderMap *con
     }
     std::shared_ptr<tensor::Tensor> tensor;
     std::string name = py::cast<std::string>(item.first);
-    auto env_ge = common::GetEnv("MS_ENABLE_GE");
-    auto env_training = common::GetEnv("MS_GE_TRAIN");
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    bool enable_ge = context->backend_policy() == "ge";
+    std::string phase_prefix = GetPhasePrefix();
+    bool enable_training = phase_prefix == "train";
     bool infer = false;
-    if (env_ge == "1" && env_training != "1") {
+    if (enable_ge && enable_training) {
       infer = true;
     }
     if (infer && infer_need_update_parameter_names.find(name) == infer_need_update_parameter_names.end()) {
@@ -169,8 +172,6 @@ bool AscendDeprecatedInterface::InitExecDataset(const std::string &queue_name, i
                                                 const std::vector<TypePtr> &types,
                                                 const std::vector<std::vector<int64_t>> &shapes,
                                                 const std::vector<int64_t> &input_indexes, const std::string &phase) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
   ge_device_context_->Initialize();
   std::vector<int64_t> ge_types;
   (void)std::transform(types.begin(), types.end(), std::back_inserter(ge_types), [](const TypePtr &i) -> int64_t {
@@ -183,18 +184,6 @@ bool AscendDeprecatedInterface::InitExecDataset(const std::string &queue_name, i
 
   DatasetGraphParam param(queue_name, size, batch_size, ge_types, shapes, input_indexes);
   ConfigManager::GetInstance().set_dataset_param(param);
-
-  auto env_ge = common::GetEnv("MS_ENABLE_GE");
-  auto env_training = common::GetEnv("MS_GE_TRAIN");
-  bool training = false;
-  if (env_ge == "1" && env_training == "1") {
-    training = true;
-  }
-  if (training) {
-    (void)setenv("GE_TRAIN", "1", 1);
-  } else {
-    (void)setenv("GE_TRAIN", "0", 1);
-  }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 
@@ -204,7 +193,7 @@ bool AscendDeprecatedInterface::InitExecDataset(const std::string &queue_name, i
       return false;
     }
 
-    GeDeviceResManager::CreateSessionAndGraphRunner(training);
+    GeDeviceResManager::CreateSessionAndGraphRunner();
 
     MS_LOG(INFO) << "DoExecNonInputGraph:" << phase;
     DoExecNonInputGraph(phase);

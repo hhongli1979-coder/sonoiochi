@@ -321,6 +321,10 @@ const bool SelectAscendPlugin = []() -> bool {
   if (iter->second != std::string(EXPECT_ASCEND_VERSION)) {
     exit(0);
   }
+  if (iter->second == k910BAscnedVersion) {
+    common::SetEnv("MS_ENABLE_GE", "1");
+    MS_LOG(INFO) << "Enable GE mode when running on 910B.";
+  }
   return true;
 }();
 #endif
