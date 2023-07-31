@@ -30,7 +30,7 @@ TensorStorageInfoPtr GatherCalc(const PrimitivePtr &prim, const std::vector<Valu
   MS_EXCEPTION_IF_NULL(input_tensor);
   MS_EXCEPTION_IF_NULL(input_indices);
   auto &indices_shape = input_indices->shape();
-  if (indices_shape.size() != 1 && indices_shape[0] != 1) {
+  if (indices_shape.size() != 1 || indices_shape[0] != 1) {
     return nullptr;
   }
   int64_t dim;
@@ -42,6 +42,7 @@ TensorStorageInfoPtr GatherCalc(const PrimitivePtr &prim, const std::vector<Valu
   }
   auto &storage_info = input_tensor->storage_info();
   auto old_shape = input_tensor->shape();
+  dim = DynamicDimWrap(dim, old_shape.size());
   StridesVecotr old_strides;
   if (storage_info == nullptr) {
     old_strides = GetOriStrides(old_shape);

@@ -38,6 +38,7 @@ TensorStorageInfoPtr UnSqueezeCalc(const PrimitivePtr &prim, const std::vector<V
 
   int64_t dim_size = old_shape.size();
   auto axis = GetValue<int64_t>(inputs[1]);
+  axis = DynamicDimWrap(axis, old_shape.size());
   int64_t new_strides = axis >= dim_size ? 1 : old_shape[axis] * old_strides[axis];
   (void)old_strides.insert(old_strides.begin() + axis, new_strides);
   (void)old_shape.insert(old_shape.begin() + axis, 1);

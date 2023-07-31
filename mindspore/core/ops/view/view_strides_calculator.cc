@@ -52,7 +52,7 @@ bool IsContiguous(const ShapeVector &shape, const std::vector<int64_t> &strides)
   return true;
 }
 
-int64_t maybe_wrap_dim(int64_t dim, int64_t dim_post_expr) {
+int64_t DynamicDimWrap(int64_t dim, int64_t dim_post_expr) {
   if (dim_post_expr * -1 <= dim && dim < dim_post_expr) {
     if (dim < 0) {
       return dim + dim_post_expr;
@@ -101,7 +101,7 @@ TensorStorageInfoPtr TransposeCalc(const PrimitivePtr &prim, const std::vector<V
   std::vector<bool> seen_dims(ndim, false);
 
   for (size_t i = 0; i < ndim; i++) {
-    const auto wrap_dim = maybe_wrap_dim(dims[i], ndim);
+    const auto wrap_dim = DynamicDimWrap(dims[i], ndim);
     if (seen_dims[wrap_dim]) {
       MS_LOG(EXCEPTION) << "duplicate dims";
     }

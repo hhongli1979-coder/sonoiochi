@@ -72,9 +72,10 @@ TensorStorageInfoPtr StridedSliceCalc(const PrimitivePtr &prim, const std::vecto
   }
   ShapeVector shape;
   for (size_t i = 0; i < size; ++i) {
-    auto len = end[i] - begin[i];
-    (void)shape.emplace_back((len + step[i] - 1) / step[i]);
-    old_strides[i] *= step[i];
+    auto dim = DynamicDimWrap(i, input_tensor->shape().size());
+    auto len = end[dim] - begin[dim];
+    (void)shape.emplace_back((len + step[dim] - 1) / step[dim]);
+    old_strides[dim] *= step[dim];
   }
 
   auto new_storage_info =

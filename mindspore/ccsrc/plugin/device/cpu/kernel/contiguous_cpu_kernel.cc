@@ -63,12 +63,7 @@ bool ContiguousCpuKernel::LaunchContiguousImpl(const kernel::AddressPtr &input,
     LongToSize(std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>()));
 
   if (input_storage_info->is_contiguous) {
-    auto offset = input_storage_info->storage_offset;
-
-    if (offset > output_size) {
-      MS_LOG(EXCEPTION) << "Offset:" << offset << " is invaild, output_size is " << output_size;
-    }
-
+    auto &offset = input_storage_info->storage_offset;
     auto ret = memcpy_s(output_addr, output_size * sizeof(T), input_addr + offset, output_size * sizeof(T));
     if (ret != 0) {
       MS_LOG(EXCEPTION) << "For 'ConvertToDynamic', memcpy_s error. Error no: " << ret;

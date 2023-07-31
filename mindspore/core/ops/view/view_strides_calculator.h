@@ -31,6 +31,7 @@ using StridesCalcFunc = std::function<TensorStorageInfoPtr(const PrimitivePtr &,
 using StridesVecotr = std::vector<int64_t>;
 std::vector<int64_t> GetOriStrides(const std::vector<int64_t> &shape);
 bool IsContiguous(const ShapeVector &shape, const std::vector<int64_t> &strides);
+int64_t DynamicDimWrap(int64_t dim, int64_t dim_post_expr);
 
 class MIND_API ViewStridesCalcFactory {
  public:
