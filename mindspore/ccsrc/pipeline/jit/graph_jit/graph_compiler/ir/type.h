@@ -20,7 +20,6 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 namespace ir {
-
 enum Type {
   kTypeUnknown,
   kTypeVoid,
@@ -35,7 +34,6 @@ enum Type {
   kTypeDict,
   kTypeTensor
 };
-
 }  // namespace ir
 }  // namespace graph
 }  // namespace jit

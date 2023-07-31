@@ -19,7 +19,6 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 namespace ir {
-
 IRVisitor::FVisit &IRVisitor::vtable() {  // NOLINT(*)
   static FVisit inst;
   return inst;
@@ -145,7 +144,6 @@ STATIC_IR_FUNCTOR(IRVisitor, vtable)
   .DISPATCH_TO_VISIT(AttrNode)
   .DISPATCH_TO_VISIT(PairNode)
   .DISPATCH_TO_VISIT(SubscrNode);
-
 }  // namespace ir
 }  // namespace graph
 }  // namespace jit

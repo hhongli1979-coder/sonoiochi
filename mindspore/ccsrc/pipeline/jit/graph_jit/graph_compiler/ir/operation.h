@@ -24,7 +24,6 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 namespace ir {
-
 using OpCode = int;
 
 namespace py = pybind11;
@@ -438,7 +437,6 @@ class NaryOperation : public Operation {
 };
 
 using NaryOperationPtr = std::shared_ptr<NaryOperation>;
-
 }  // namespace ir
 }  // namespace graph
 }  // namespace jit

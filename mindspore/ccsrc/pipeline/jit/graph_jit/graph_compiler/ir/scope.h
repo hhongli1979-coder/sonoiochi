@@ -20,7 +20,6 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 namespace ir {
-
 enum Scope {
   kScopeUnknown,
   kScopeConst,         // means this value will be placed in the tuple co_const.
@@ -32,7 +31,6 @@ enum Scope {
   kScopeCellVar,       // means this value will be placed in the tuple co_cellvars.
   kScopeClousre        // means this value will be placed in the tuple clousre_.
 };
-
 }  // namespace ir
 }  // namespace graph
 }  // namespace jit

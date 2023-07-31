@@ -23,7 +23,6 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 namespace ir {
-
 /// \brief RefNode is the class which represent that this node is defined elsewhere and is only used here.
 class RefNode : public Node {
  public:
@@ -983,7 +982,6 @@ class NaryWithFlagNode : public NaryOperation, public InstrArg {
 };
 
 using NaryWithFlagNodePtr = std::shared_ptr<NaryWithFlagNode>;
-
 }  // namespace ir
 }  // namespace graph
 }  // namespace jit

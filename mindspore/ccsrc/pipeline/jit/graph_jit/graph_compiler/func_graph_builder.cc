@@ -28,7 +28,6 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
-
 namespace ir {
 STATIC_IR_FUNCTOR(IRMutator, vtable).set_dispatch<MindNode>([](const NodePtr &node, IRMutator *m) { return node; });
 }  // namespace ir
@@ -396,7 +395,6 @@ CNodePtr FuncGraphBuilder::MergeDict(AnfNodePtrList &elements) {
   CNodePtr values_cnode = func_graph_->NewCNodeInOrder(prim::kPrimMakeTuple, values);
   return func_graph_->NewCNodeInOrder({NewValueNode(prim::kPrimMakeDict), keys_cnode, values_cnode});
 }
-
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore

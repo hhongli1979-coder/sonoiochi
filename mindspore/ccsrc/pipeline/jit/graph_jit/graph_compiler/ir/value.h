@@ -25,7 +25,6 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 namespace ir {
-
 namespace py = pybind11;
 
 /// \brief Value is is the class which represent a python object
@@ -130,7 +129,6 @@ class Value : public Node {
 };
 
 using ValuePtr = std::shared_ptr<Value>;
-
 }  // namespace ir
 }  // namespace graph
 }  // namespace jit

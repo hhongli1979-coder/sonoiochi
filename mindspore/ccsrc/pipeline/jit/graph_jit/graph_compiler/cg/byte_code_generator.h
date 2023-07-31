@@ -23,18 +23,7 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
-
 namespace py = pybind11;
-
-namespace {
-#ifndef _Py_MAKECODEUNIT
-#ifdef WORDS_BIGENDIAN
-#define _Py_MAKECODEUNIT(opcode, oparg) (((opcode) << 8) | (oparg))
-#else
-#define _Py_MAKECODEUNIT(opcode, oparg) ((opcode) | ((oparg) << 8))
-#endif
-#endif
-}
 
 // ByteCodeGenerator to parse python byte code
 class ByteCodeGenerator : public ir::IRVisitor {
@@ -125,7 +114,6 @@ class ByteCodeGenerator : public ir::IRVisitor {
 };
 
 using ByteCodeGeneratorPtr = std::shared_ptr<ByteCodeGenerator>;
-
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore

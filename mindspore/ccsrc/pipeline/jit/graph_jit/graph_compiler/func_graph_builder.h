@@ -23,7 +23,6 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
-
 namespace py = pybind11;
 
 class MindNode : public ir::Node {
@@ -51,7 +50,8 @@ using MindNodePtr = std::shared_ptr<MindNode>;
 // FuncGraphBuilder to convert ir graph to function graph
 class FuncGraphBuilder : public ir::IRMutator {
  public:
-  explicit FuncGraphBuilder(const ir::FunctionNodePtr &func) : func_(func), func_graph_(std::make_shared<FuncGraph>()) {}
+  explicit FuncGraphBuilder(const ir::FunctionNodePtr &func)
+      : func_(func), func_graph_(std::make_shared<FuncGraph>()) {}
   virtual ~FuncGraphBuilder() = default;
   static FuncGraphPtr BuildFuncGraph(const ir::FunctionNodePtr &func, const py::tuple &args, const py::dict &kwargs);
   FuncGraphPtr Build(const py::tuple &args, const py::dict &kwargs);
@@ -101,7 +101,6 @@ class FuncGraphBuilder : public ir::IRMutator {
 };
 
 using FuncGraphBuilderPtr = std::shared_ptr<FuncGraphBuilder>;
-
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore

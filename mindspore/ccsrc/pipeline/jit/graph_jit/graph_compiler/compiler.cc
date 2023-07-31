@@ -27,7 +27,6 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
-
 namespace {
 // Reference : method _generate_run_args of _MindsporeFunctionExecutor in api.py
 // Parameters should be eliminated in the following case：
