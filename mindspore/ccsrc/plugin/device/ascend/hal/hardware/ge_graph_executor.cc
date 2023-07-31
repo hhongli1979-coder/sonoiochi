@@ -51,6 +51,7 @@
 #include "ops/nn_op_name.h"
 #include "ops/array_ops.h"
 #include "pybind_api/gil_scoped_long_running.h"
+#include "utils/phase.h"
 
 namespace mindspore {
 namespace device {
@@ -685,7 +686,14 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
     MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
   }
   // create loop var
-  RunInitGraph(run_options.name);
+  static bool is_inited_dataset_graph = false;
+  if (is_inited_dataset_graph) {
+    std::string init_data_graph_name = "init_datagraph." + run_options.name;
+    RunInitGraph(init_data_graph_name);
+  }
+  is_inited_dataset_graph = true;
+  std::string init_graph_name = "init_subgraph." + run_options.name;
+  RunInitGraph(init_graph_name);
   ::ge::CompiledGraphSummaryPtr ge_graph_summary = nullptr;
   {
     // Release GIL before calling into (potentially long-running) C++ code
@@ -920,13 +928,24 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
     DumpIR("anf_graph.ir", anf_graph, true);
   }
 #endif
-  (void)setenv("GE_TRAIN", IsGeTrain() ? "1" : "0", 1);
+
+  const std::string &phase = PhaseManager::GetInstance().phase();
+  if (phase == "dataset") {
+    auto graph_name = GetGraphName(anf_graph);
+    std::string init_dataset_graph = "init_datagraph." + graph_name;
+    std::string checkpoint_name = "save." + graph_name;
+    OptionMap options;
+    auto converter = transform::NewConverter(anf_graph, GetPhasePrefix());
+    (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter), options);
+    return anf_graph;
+  }
+
   if (!AddDFGraph(anf_graph, init_inputs_map, export_air)) {
     MS_LOG(ERROR) << "GenConvertor failed";
     return nullptr;
   }
 
-  GeDeviceResManager::CreateSessionAndGraphRunner(IsGeTrain());
+  GeDeviceResManager::CreateSessionAndGraphRunner();
   auto graph_runner = transform::GetGraphRunner();
   if (graph_runner == nullptr) {
     MS_LOG(ERROR) << "Can not found GraphRunner";
@@ -1007,7 +1026,6 @@ std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphP
 
 void GeGraphExecutor::RunInitGraph(const std::string &graph_name) const {
   transform::RunOptions run_options;
-  run_options.name = "init_subgraph." + graph_name;
   if (transform::GetGraphByName(run_options.name) == nullptr) {
     MS_LOG(WARNING) << "Can not find " << run_options.name
                     << " sub graph, don't need data init subgraph in INFER mode.";

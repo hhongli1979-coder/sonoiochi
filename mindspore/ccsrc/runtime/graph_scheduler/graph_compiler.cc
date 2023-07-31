@@ -40,6 +40,7 @@
 #include "include/common/debug/dump_proto.h"
 #include "include/common/utils/parallel_context.h"
 #include "plugin/device/cpu/hal/hardware/cpu_device_context.h"
+#include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
@@ -282,10 +283,11 @@ bool IsEnableZeroCopy(bool run_in_pynative) {
   auto parallel_mode = parallel_context->parallel_mode();
   bool is_parallel_mode = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel ||
                           parallel_mode == parallel::kHybridParallel || parallel_mode == parallel::kDataParallel;
+  const std::string phase_prefix = device::ascend::GetPhasePrefix();
   // If there are auto parallel in graph, the flag should not be set. In parallel, the continue memory in communication
   // ops not support addr change.
   // force zero copy when use ge
-  if (is_parallel_mode && common::GetEnv("MS_GE_TRAIN") != "1") {
+  if (is_parallel_mode && phase_prefix != "train") {
     return false;
   }
   return true;
