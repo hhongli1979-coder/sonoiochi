@@ -15,8 +15,31 @@
  */
 
 #include "pipeline/pynative/grad/dynamic_shape.h"
-
 namespace mindspore {
+namespace {
+std::vector<AnfNodePtr> SuccDeeperCNode(const AnfNodePtr &node) {
+  std::vector<AnfNodePtr> vecs;
+  if (node == nullptr) {
+    return vecs;
+  }
+  auto graph = GetValuePtr<FuncGraph>(node);
+  if (graph != nullptr) {
+    auto &ret = graph->return_node();
+    if (ret != nullptr) {
+      vecs.push_back(ret);
+    }
+  } else if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    for (size_t i = 1; i < cnode->size(); ++i) {
+      auto input = cnode->input(i);
+      if (input->isa<CNode>()) {
+        vecs.push_back(input);
+      }
+    }
+  }
+  return vecs;
+}
+}  // namespace
 namespace pynative {
 namespace {
 const size_t kMaxCacheDynamicShapeCellNum = 2;
@@ -76,7 +99,84 @@ bool IsDynamicDetectPrimChange(const PrimitivePtr &old_prim, const PrimitivePtr 
   return true;
 }
 
-bool IsDynamicDetectNodeInfoChange(const NodeInfo &old_node_info, const NodeInfo &new_node_info) {
+void PrintCompareNodeInfo(const NodeInfo &new_node_info, const NodeInfo &old_node_info) {
+  MS_LOG(DEBUG) << "Graph is dynamic, new node info value: "
+                << (new_node_info.value != nullptr ? new_node_info.value->ToString() : "")
+                << " grad type: " << new_node_info.grad_type
+                << " old node info value: " << (old_node_info.value != nullptr ? old_node_info.value->ToString() : "")
+                << " grad type: " << old_node_info.grad_type;
+}
+}  // namespace
+
+bool DynamicDetect::IsNeedSaveDynamicDetectNodes(const TopCellInfoPtr &top_cell, bool use_dynamic_shape_process) {
+  if (use_dynamic_shape_process) {
+    // top cell is already dynamic shape, no need save nodes.
+    return false;
+  }
+  MS_EXCEPTION_IF_NULL(top_cell);
+  auto cell_iter = cell_id_with_dynamic_detect_nodes_.find(top_cell->obj_id_with_grad_order());
+  if (cell_iter == cell_id_with_dynamic_detect_nodes_.end()) {
+    // Cell is not found in cell_id_with_dynamic_detect_nodes_, need save nodes first.
+    return true;
+  }
+
+  const auto &cell_infos = cell_iter->second;
+  if (cell_infos.size() == 1) {
+    // top_cell->cell_id() is cell id with inputs shape, if cell id in cell_id_with_dynamic_detect_nodes_
+    // id same with top_cell->cell_id(), no need save nodes.
+    return cell_infos.begin()->first != top_cell->cell_id();
+  } else if (cell_infos.size() == kMaxCacheDynamicShapeCellNum) {
+    auto cell_infos_iter = cell_infos.find(top_cell->cell_id());
+    if (cell_infos_iter == cell_infos.end()) {
+      // cell_id_with_dynamic_detect_nodes_ has two cell id already, current cell is is different
+      // with them. So set_use_dynamic_shape_process for top cell.
+      top_cell->set_use_dynamic_shape_process(true);
+      (void)cell_id_with_dynamic_detect_nodes_.erase(top_cell->obj_id_with_grad_order());
+      MS_LOG(INFO) << "Set use_dynamic_shape_process: " << use_dynamic_shape_process << ", already cached "
+                   << cell_infos.size() << " top cell, cur top cell shape is different:" << top_cell->cell_id();
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "cell_info.size():" << cell_infos.size() << " is invalid";
+  }
+  return false;
+}
+
+void DynamicDetect::SaveDynamicDetectNodeInfoInFirstTime(const TopCellInfoPtr &top_cell,
+                                                         const DynamicDetectNodeInfoPtr &node, size_t node_idx) {
+  MS_EXCEPTION_IF_NULL(node);
+  (void)cell_id_with_dynamic_detect_nodes_[top_cell->obj_id_with_grad_order()][top_cell->cell_id()].emplace_back(node);
+  MS_LOG(DEBUG) << "Save node " << (node->op_prim != nullptr ? node->op_prim->name() : "")
+                << " firstly, node_idx: " << node_idx << ", is_jit_node: " << node->is_graph_node
+                << ", graph_phase:" << node->graph_phase
+                << " obj_id_with_grad_order:" << top_cell->obj_id_with_grad_order()
+                << ", cell id:" << top_cell->cell_id();
+}
+
+bool DynamicDetect::IsDynamicDetectInputChange(const std::vector<std::pair<std::string, NodeInfo>> &old_inputs,
+                                               const std::vector<std::pair<std::string, NodeInfo>> &new_inputs) {
+  if (old_inputs.size() != new_inputs.size()) {
+    MS_LOG(DEBUG) << "Graph is dynamic, old_inputs size: " << old_inputs.size()
+                  << "new_inputs size: " << new_inputs.size();
+    return true;
+  }
+  for (size_t i = 0; i < old_inputs.size(); ++i) {
+    std::string old_tensor_idx = old_inputs[i].first;
+    auto old_node_info = old_inputs[i].second;
+    std::string new_tensor_idx = new_inputs[i].first;
+    auto new_node_info = new_inputs[i].second;
+    if (old_tensor_idx != new_tensor_idx) {
+      MS_LOG(DEBUG) << "Graph is dynamic, old_tensor_idx: " << old_tensor_idx << "new_tensor_idx: " << new_tensor_idx;
+      return true;
+    }
+    if (IsDynamicDetectNodeInfoChange(old_node_info, new_node_info)) {
+      PrintCompareNodeInfo(new_node_info, old_node_info);
+      return true;
+    }
+  }
+  return false;
+}
+
+bool DynamicDetect::IsDynamicDetectNodeInfoChange(const NodeInfo &old_node_info, const NodeInfo &new_node_info) {
   if (new_node_info.grad_type == TensorGradType::kParameter &&
       (old_node_info.grad_type == TensorGradType::kParameter || old_node_info.grad_type == TensorGradType::kConstant)) {
     MS_EXCEPTION_IF_NULL(new_node_info.value);
@@ -86,60 +186,32 @@ bool IsDynamicDetectNodeInfoChange(const NodeInfo &old_node_info, const NodeInfo
     auto old_tensor = old_node_info.value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(old_tensor);
     if (new_tensor->id() != old_tensor->id()) {
-      MS_LOG(DEBUG) << "Graph is dynamic, new node info value: "
-                    << (new_node_info.value != nullptr ? new_node_info.value->ToString() : "")
-                    << " grad type: " << new_node_info.grad_type << " old node info value: "
-                    << (old_node_info.value != nullptr ? old_node_info.value->ToString() : "")
-                    << " grad type: " << old_node_info.grad_type;
+      PrintCompareNodeInfo(new_node_info, old_node_info);
       return true;
     }
     return false;
   }
-
   if (new_node_info.grad_type != old_node_info.grad_type) {
     MS_LOG(DEBUG) << "Graph is dynamic, new node info grad type: " << new_node_info.grad_type
                   << " old node info grad type: " << old_node_info.grad_type;
     return true;
   }
-
   if (new_node_info.grad_type == TensorGradType::kOpOutput && new_node_info.op_index != old_node_info.op_index) {
     MS_LOG(DEBUG) << "Graph is dynamic, new node info op_index: " << new_node_info.op_index
                   << " old node info op_index: " << old_node_info.op_index;
     return true;
   }
-
-  if (new_node_info.grad_type == TensorGradType::kConstant &&
-      !IsValuePtrEqual(new_node_info.value, old_node_info.value)) {
-    MS_LOG(DEBUG) << "Graph is dynamic, new node info value: "
-                  << (new_node_info.value != nullptr ? new_node_info.value->ToString() : "")
-                  << " grad type: " << new_node_info.grad_type
-                  << " old node info value: " << (old_node_info.value != nullptr ? old_node_info.value->ToString() : "")
-                  << " grad type: " << old_node_info.grad_type;
-    return true;
-  }
-
-  return false;
+  return ProcessTensorInfo(old_node_info, new_node_info);
 }
 
-void BuildDynamicDetectNodeInput(const ValuePtr &input, std::vector<std::pair<std::string, NodeInfo>> *node_inputs,
-                                 const std::string &value_idx) {
+void DynamicDetect::BuildDynamicDetectNodeInput(const ValuePtr &input,
+                                                std::vector<std::pair<std::string, NodeInfo>> *node_inputs,
+                                                const std::string &value_idx) {
   if (input->isa<tensor::Tensor>()) {
     NodeInfo node_info;
     auto tensor = input->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
-    auto auto_meta_data = tensor->auto_grad_meta_data();
-    if (auto_meta_data == nullptr) {
-      node_info.value = input;
-      node_info.grad_type = TensorGradType::kConstant;
-      (void)node_inputs->emplace_back(std::make_pair(value_idx, node_info));
-      return;
-    }
-    node_info.grad_type = auto_meta_data->grad_type();
-    node_info.op_index = auto_meta_data->op_index();
-    if (node_info.grad_type == TensorGradType::kConstant || node_info.grad_type == TensorGradType::kParameter) {
-      node_info.value = input;
-    }
-    (void)node_inputs->emplace_back(std::make_pair(value_idx, node_info));
+    (void)node_inputs->emplace_back(AddNodeInfo(tensor, value_idx));
   } else if (input->isa<ValueSequence>()) {
     auto value_sequence = input->cast<ValueSequencePtr>();
     for (size_t i = 0; i < value_sequence->value().size(); ++i) {
@@ -158,83 +230,9 @@ void BuildDynamicDetectNodeInput(const ValuePtr &input, std::vector<std::pair<st
   }
 }
 
-std::vector<std::pair<std::string, NodeInfo>> BuildDynamicDetectNodeInputs(const ValuePtrList &inputs) {
-  std::vector<std::pair<std::string, NodeInfo>> node_inputs;
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    const string &tensor_idx = std::to_string(i);
-    BuildDynamicDetectNodeInput(inputs[i], &node_inputs, tensor_idx);
-  }
-  return node_inputs;
-}
-
-bool IsDynamicDetectInputChange(const std::vector<std::pair<std::string, NodeInfo>> &old_inputs,
-                                const std::vector<std::pair<std::string, NodeInfo>> &new_inputs) {
-  if (old_inputs.size() != new_inputs.size()) {
-    MS_LOG(DEBUG) << "Graph is dynamic, old_inputs size: " << old_inputs.size()
-                  << "new_inputs size: " << new_inputs.size();
-    return true;
-  }
-  for (size_t i = 0; i < old_inputs.size(); ++i) {
-    std::string old_tensor_idx = old_inputs[i].first;
-    auto old_node_info = old_inputs[i].second;
-    std::string new_tensor_idx = new_inputs[i].first;
-    auto new_node_info = new_inputs[i].second;
-    if (old_tensor_idx != new_tensor_idx) {
-      MS_LOG(DEBUG) << "Graph is dynamic, old_tensor_idx: " << old_tensor_idx << "new_tensor_idx: " << new_tensor_idx;
-      return true;
-    }
-    if (IsDynamicDetectNodeInfoChange(old_node_info, new_node_info)) {
-      MS_LOG(DEBUG) << "Graph is dynamic, old_node op index is: " << old_node_info.op_index
-                    << " value is: " << (old_node_info.value != nullptr ? old_node_info.value->ToString() : "")
-                    << " new_node op index is: " << new_node_info.op_index
-                    << " value is: " << (new_node_info.value != nullptr ? new_node_info.value->ToString() : "");
-      return true;
-    }
-  }
-  return false;
-}
-}  // namespace
-
-bool NodeDynamicDetect::CheckNodeDynamic(const TopCellInfoPtr &top_cell, const ValuePtrList &inputs,
-                                         const DynamicDetectNodeInfoPtr &node) {
-  std::unique_lock<std::mutex> lock(async_mutex_);
-  MS_EXCEPTION_IF_NULL(top_cell);
-  if (top_cell->use_dynamic_shape_process()) {
-    top_cell->IncreaseOpIndex();
-    return true;
-  }
-
-  const size_t node_idx = top_cell->op_index();
-  bool use_dynamic_shape_process = IsNodeDynamic(top_cell, inputs, node, node_idx);
-  top_cell->IncreaseOpIndex();
-  if (use_dynamic_shape_process) {
-    MS_LOG(INFO) << "Set use_dynamic_shape_process: " << use_dynamic_shape_process;
-    top_cell->set_use_dynamic_shape_process(use_dynamic_shape_process);
-    py::gil_scoped_acquire gil_acquire;
-    (void)cell_id_with_dynamic_detect_nodes_.erase(top_cell->obj_id_with_grad_order());
-    auto context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context);
-    if (context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) {
-      MS_LOG(WARNING) << "Detect dynamic shape or dynamic graph structure, the python stack is:";
-      py::gil_scoped_acquire acquire_gil;
-      py::exec(R"(
-                  import traceback
-                  traceback.print_stack()
-                  )");
-    }
-  }
-  return use_dynamic_shape_process;
-}
-
-bool NodeDynamicDetect::IsNodeDynamic(const TopCellInfoPtr &top_cell, const ValuePtrList &inputs,
-                                      const DynamicDetectNodeInfoPtr &node, size_t node_idx) {
+bool DynamicDetect::IsNodeDynamic(const TopCellInfoPtr &top_cell, const DynamicDetectNodeInfoPtr &node,
+                                  size_t node_idx) {
   MS_EXCEPTION_IF_NULL(node);
-  if (top_cell->is_need_save_dynamic_detect_nodes()) {
-    SaveDynamicDetectNodeInfoInFirstTime(top_cell, inputs, node, node_idx);
-    // The net is regarded as a static net by default in the first time.
-    return false;
-  }
-
   MS_LOG(DEBUG) << "Check node " << (node->op_prim != nullptr ? node->op_prim->name() : "") << " node_idx: " << node_idx
                 << ", is_jit_node: " << node->is_graph_node << ", graph_phase:" << node->graph_phase
                 << " obj_id_with_grad_order:" << top_cell->obj_id_with_grad_order()
@@ -266,6 +264,11 @@ bool NodeDynamicDetect::IsNodeDynamic(const TopCellInfoPtr &top_cell, const Valu
     return true;
   }
 
+  // Compare input
+  if (IsDynamicDetectInputChange(old_node_info->inputs, node->inputs)) {
+    return true;
+  }
+
   // Compare input abs
   if (IsDynamicDetectAbsChange(old_node_info->input_abs, node->input_abs)) {
     return true;
@@ -275,58 +278,261 @@ bool NodeDynamicDetect::IsNodeDynamic(const TopCellInfoPtr &top_cell, const Valu
   if (IsDynamicDetectAbsChange(old_node_info->out_abs, node->out_abs)) {
     return true;
   }
+  return false;
+}
 
-  // Get input
-  node->inputs = BuildDynamicDetectNodeInputs(inputs);
+std::vector<std::pair<std::string, NodeInfo>> NodeDynamicDetect::BuildDynamicDetectNodeInputs(
+  const ValuePtrList &inputs) {
+  std::vector<std::pair<std::string, NodeInfo>> node_inputs;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    const string &tensor_idx = std::to_string(i);
+    BuildDynamicDetectNodeInput(inputs[i], &node_inputs, tensor_idx);
+  }
+  return node_inputs;
+}
 
-  // Compare input
-  if (IsDynamicDetectInputChange(old_node_info->inputs, node->inputs)) {
+bool NodeDynamicDetect::ProcessTensorInfo(const NodeInfo &old_node_info, const NodeInfo &new_node_info) {
+  if (new_node_info.grad_type == TensorGradType::kConstant &&
+      !IsValuePtrEqual(new_node_info.value, old_node_info.value)) {
+    PrintCompareNodeInfo(new_node_info, old_node_info);
     return true;
   }
   return false;
 }
 
-void NodeDynamicDetect::SaveDynamicDetectNodeInfoInFirstTime(const TopCellInfoPtr &top_cell, const ValuePtrList &inputs,
-                                                             const DynamicDetectNodeInfoPtr &node, size_t node_idx) {
-  MS_EXCEPTION_IF_NULL(node);
-  node->inputs = BuildDynamicDetectNodeInputs(inputs);
-  (void)cell_id_with_dynamic_detect_nodes_[top_cell->obj_id_with_grad_order()][top_cell->cell_id()].emplace_back(node);
-  MS_LOG(DEBUG) << "Save node " << (node->op_prim != nullptr ? node->op_prim->name() : "")
-                << " firstly, node_idx: " << node_idx << ", is_jit_node: " << node->is_graph_node
-                << ", graph_phase:" << node->graph_phase
-                << " obj_id_with_grad_order:" << top_cell->obj_id_with_grad_order()
-                << ", cell id:" << top_cell->cell_id();
-}
-
-bool NodeDynamicDetect::IsNeedSaveDynamicDetectNodes(const TopCellInfoPtr &top_cell, bool use_dynamic_shape_process) {
-  if (use_dynamic_shape_process) {
-    // top cell is already dynamic shape, no need save nodes.
-    return false;
-  }
+bool NodeDynamicDetect::CheckNodeDynamic(const TopCellInfoPtr &top_cell, const ValuePtrList &inputs,
+                                         const DynamicDetectNodeInfoPtr &node) {
+  std::unique_lock<std::mutex> lock(async_mutex_);
   MS_EXCEPTION_IF_NULL(top_cell);
-  auto cell_iter = cell_id_with_dynamic_detect_nodes_.find(top_cell->obj_id_with_grad_order());
-  if (cell_iter == cell_id_with_dynamic_detect_nodes_.end()) {
-    // Cell is not found in cell_id_with_dynamic_detect_nodes_, need save nodes first.
+  if (top_cell->use_dynamic_shape_process()) {
+    top_cell->IncreaseOpIndex();
     return true;
   }
 
-  const auto &cell_infos = cell_iter->second;
-  if (cell_infos.size() == 1) {
-    // top_cell->cell_id() is cell id with inputs shape, if cell id in cell_id_with_dynamic_detect_nodes_
-    // id same with top_cell->cell_id(), no need save nodes.
-    return cell_infos.begin()->first != top_cell->cell_id();
-  } else if (cell_infos.size() == kMaxCacheDynamicShapeCellNum) {
-    auto cell_infos_iter = cell_infos.find(top_cell->cell_id());
-    if (cell_infos_iter == cell_infos.end()) {
-      // cell_id_with_dynamic_detect_nodes_ has two cell id already, current cell is is different
-      // with them. So set_use_dynamic_shape_process for top cell.
-      top_cell->set_use_dynamic_shape_process(true);
-      (void)cell_id_with_dynamic_detect_nodes_.erase(top_cell->obj_id_with_grad_order());
-      MS_LOG(INFO) << "Set use_dynamic_shape_process: " << use_dynamic_shape_process << ", already cached "
-                   << cell_infos.size() << " top cell, cur top cell shape is different:" << top_cell->cell_id();
+  const size_t node_idx = top_cell->op_index();
+  // Get input
+  node->inputs = BuildDynamicDetectNodeInputs(inputs);
+  top_cell->IncreaseOpIndex();
+  if (top_cell->is_need_save_dynamic_detect_nodes()) {
+    SaveDynamicDetectNodeInfoInFirstTime(top_cell, node, node_idx);
+    // The net is regarded as a static net by default in the first time.
+    return false;
+  }
+  bool use_dynamic_shape_process = IsNodeDynamic(top_cell, node, node_idx);
+  if (use_dynamic_shape_process) {
+    MS_LOG(INFO) << "Set use_dynamic_shape_process: " << use_dynamic_shape_process;
+    top_cell->set_use_dynamic_shape_process(use_dynamic_shape_process);
+    py::gil_scoped_acquire gil_acquire;
+    (void)cell_id_with_dynamic_detect_nodes_.erase(top_cell->obj_id_with_grad_order());
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    if (context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) {
+      MS_LOG(WARNING) << "Detect dynamic shape or dynamic graph structure, the python stack is:";
+      py::gil_scoped_acquire acquire_gil;
+      py::exec(R"(
+                  import traceback
+                  traceback.print_stack()
+                  )");
     }
+  }
+  return use_dynamic_shape_process;
+}
+
+std::pair<std::string, NodeInfo> NodeDynamicDetect::AddNodeInfo(const tensor::TensorPtr &tensor,
+                                                                const std::string &value_idx) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  NodeInfo node_info;
+  auto auto_meta_data = tensor->auto_grad_meta_data();
+  if (auto_meta_data == nullptr) {
+    node_info.value = tensor;
+    node_info.grad_type = TensorGradType::kConstant;
+    return {value_idx, node_info};
+  }
+  node_info.grad_type = auto_meta_data->grad_type();
+  node_info.op_index = auto_meta_data->op_index();
+  if (node_info.grad_type == TensorGradType::kConstant || node_info.grad_type == TensorGradType::kParameter) {
+    node_info.value = tensor;
+  }
+  return {value_idx, node_info};
+}
+
+bool GradNodeDynamicDetect::CheckGradNodeDynamic(const TopCellInfoPtr &top_cell, const DynamicDetectNodeInfoPtr &node,
+                                                 size_t op_index) {
+  MS_EXCEPTION_IF_NULL(top_cell);
+  if (top_cell->use_dynamic_shape_process()) {
+    return true;
+  }
+  if (top_cell->is_need_save_dynamic_detect_nodes()) {
+    SaveDynamicDetectNodeInfoInFirstTime(top_cell, node, op_index);
+    // The net is regarded as a static net by default in the first time.
+    return false;
+  }
+  bool use_dynamic_shape_process = IsNodeDynamic(top_cell, node, op_index);
+  if (use_dynamic_shape_process) {
+    MS_LOG(INFO) << "Grad graph use_dynamic_shape_process: " << use_dynamic_shape_process;
+    top_cell->set_use_dynamic_shape_process(use_dynamic_shape_process);
+    (void)cell_id_with_dynamic_detect_nodes_.erase(top_cell->obj_id_with_grad_order());
   } else {
-    MS_LOG(EXCEPTION) << "cell_info.size():" << cell_infos.size() << " is invalid";
+    top_cell->set_use_dynamic_shape_process(false);
+  }
+  return use_dynamic_shape_process;
+}
+
+void GradNodeDynamicDetect::BuildDynamicDetectGradNodeInput(
+  const AnfNodePtr &node, const std::string &index, std::vector<std::pair<std::string, NodeInfo>> *detect_node_info) {
+  MS_EXCEPTION_IF_NULL(node);
+  NodeInfo node_info;
+  if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode_hash_with_op_index_.find(cnode->hash()) == cnode_hash_with_op_index_.end()) {
+      MS_LOG(EXCEPTION) << "Cnode can not found in cnode_hash_with_op_index_!" << cnode->DebugString();
+    }
+    node_info.op_index = cnode_hash_with_op_index_[cnode->hash()];
+    node_info.grad_type = TensorGradType::kOpOutput;
+    (void)detect_node_info->emplace_back(index, node_info);
+  } else if (node->isa<ValueNode>()) {
+    const auto value = GetValueNode<ValuePtr>(node);
+    BuildDynamicDetectNodeInput(value, detect_node_info, index);
+  } else if (node->isa<Parameter>()) {
+    auto param = node->cast<ParameterPtr>();
+    if (param->has_default()) {
+      node_info.grad_type = TensorGradType::kParameter;
+      node_info.value = param->default_param();
+    } else {
+      node_info.grad_type = TensorGradType::kInput;
+    }
+    (void)detect_node_info->emplace_back(index, node_info);
+  }
+}
+bool DynamicShapeStrategy::IsNeedDoUnknownShapeInfer(const TopCellInfoPtr &top_cell) const {
+  if (top_cell->is_real_dynamic_shape()) {
+    return false;
+  }
+  if (top_cell->is_unknown_shape()) {
+    return true;
+  }
+  return false;
+}
+
+bool DynamicShapeStrategy::IsNeedCheckGradGraphDynamic(const TopCellInfoPtr &top_cell) const {
+  if (common::GetEnv("ENABLE_UNKNOWN_SHAPE").empty() || top_cell->is_real_dynamic_shape()) {
+    return false;
+  }
+  if (top_cell->has_stop_gradient_op()) {
+    return true;
+  }
+  return false;
+}
+
+DynamicDetectNodeInfoPtr GradNodeDynamicDetect::TransformDynamicDetectNode(const AnfNodePtr &node, size_t node_idx) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto node_info = std::make_shared<DynamicDetectNodeInfo>();
+  auto prim = GetCNodePrimitive(node);
+  cnode_hash_with_op_index_[node->hash()] = node_idx;
+  if (prim != nullptr) {
+    node_info->op_prim = prim;
+  }
+  if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    for (size_t i = 1; i < cnode->size(); ++i) {
+      const auto &input = cnode->input(i);
+      (void)node_info->input_abs.emplace_back(input->abstract());
+      BuildDynamicDetectGradNodeInput(input, std::to_string(i - 1), &node_info->inputs);
+    }
+  } else if (node->isa<ValueNode>() || node->isa<Parameter>()) {
+    BuildDynamicDetectGradNodeInput(node, "", &node_info->inputs);
+  }
+  node_info->out_abs = node->abstract();
+  return node_info;
+}
+
+std::pair<std::string, NodeInfo> GradNodeDynamicDetect::AddNodeInfo(const tensor::TensorPtr &tensor,
+                                                                    const std::string &value_idx) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  NodeInfo node_info;
+  auto auto_meta_data = tensor->auto_grad_meta_data();
+  if (auto_meta_data == nullptr) {
+    node_info.value = tensor;
+    node_info.grad_type = TensorGradType::kConstant;
+    return {value_idx, node_info};
+  }
+  node_info.grad_type = auto_meta_data->grad_type();
+  // Save op output tensor for replacing.
+  node_info.value = tensor;
+  return {value_idx, node_info};
+}
+
+bool GradNodeDynamicDetect::ProcessTensorInfo(const NodeInfo &old_node_info, const NodeInfo &new_node_info) {
+  if (new_node_info.value == nullptr || old_node_info.value == nullptr) {
+    PrintCompareNodeInfo(new_node_info, old_node_info);
+    return true;
+  }
+  auto new_tensor = new_node_info.value->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(new_tensor);
+  auto old_tensor = old_node_info.value->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(old_tensor);
+
+  if (new_tensor->is_forward_output() && old_tensor->is_forward_output()) {
+    UpdatePreTensorInfo(new_tensor, old_tensor);
+    return false;
+  }
+  if (new_node_info.grad_type == TensorGradType::kConstant && old_node_info.grad_type == TensorGradType::kConstant) {
+    if (IsValuePtrEqual(new_node_info.value, old_node_info.value)) {
+      return false;
+    }
+    if (new_tensor->device_address() == nullptr) {
+      PrintCompareNodeInfo(new_node_info, old_node_info);
+      MS_LOG(DEBUG) << "new tensor device addres is nullptr";
+      return true;
+    }
+    MS_EXCEPTION_IF_NULL(new_tensor->device_address());
+    UpdatePreTensorInfo(new_tensor, old_tensor);
+    return false;
+  }
+  PrintCompareNodeInfo(new_node_info, old_node_info);
+  return true;
+}
+
+bool DynamicShape::CheckGradGraphDynamic(const TopCellInfoPtr &top_cell, const FuncGraphPtr &grad_graph) {
+  MS_EXCEPTION_IF_NULL(top_cell);
+  MS_EXCEPTION_IF_NULL(grad_graph);
+  const auto &root = grad_graph->get_return();
+  MS_EXCEPTION_IF_NULL(root);
+  auto seen = NewSeenGeneration();
+  std::vector<AnfNodePtr> todo_nodes;
+  (void)todo_nodes.emplace_back(root);
+  size_t node_idx = 0;
+  while (!todo_nodes.empty()) {
+    auto &node = todo_nodes.back();
+    if (node->extra_seen_ == seen) {
+      todo_nodes.pop_back();
+      continue;
+    }
+    if (node->seen_ == seen) {
+      if (grad_node_dynamic_detect_ptr_->CheckGradNodeDynamic(
+            top_cell, grad_node_dynamic_detect_ptr_->TransformDynamicDetectNode(node, node_idx), node_idx)) {
+        return true;
+      }
+      node->extra_seen_ = seen;
+      todo_nodes.pop_back();
+      ++node_idx;
+      continue;
+    }
+    node->seen_ = seen;
+    for (auto &next : SuccDeeperCNode(node)) {
+      if (next == nullptr || next->extra_seen_ == seen) {
+        continue;
+      }
+      if (next->seen_ != seen) {
+        (void)todo_nodes.emplace_back(std::move(next));
+        continue;
+      }
+      auto fg = next->func_graph();
+      if (fg != nullptr && fg->return_node() == next) {
+        continue;
+      }
+      MS_LOG(EXCEPTION) << "Graph cycle exists, strike node: " << next->DebugString();
+    }
   }
   return false;
 }

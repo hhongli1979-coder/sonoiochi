@@ -657,7 +657,7 @@ void GradExecutor::DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info,
   op_run_info->op_grad_info->op_prim = input_args_info->custom_bprop_prim;
   op_run_info->op_grad_info->input_value = input_args_info->input_arg_value_vec;
   op_run_info->input_size = input_args_info->input_arg_value_vec.size();
-  op_run_info->input_value_id = input_args_info->input_arg_id_vec;
+  op_run_info->op_grad_info->input_value_id = input_args_info->input_arg_id_vec;
   op_run_info->real_out = input_args_info->out_value;
   op_run_info->out_value_id = out_id;
   op_run_info->base_op_run_info.abstract =
@@ -776,12 +776,14 @@ void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info
   MS_EXCEPTION_IF_NULL(input_args_info);
   // In high order situations, the internal top cell has changed, but outer top cell remains unchanged. Then outer
   // bprop graph need compile again
-  if (new_top_cell->use_dynamic_shape_process() || new_top_cell->force_top_cell_compile()) {
+  bool is_need_check = dynamic_shape()->dynamic_shape_strategy()->IsNeedCheckGradGraphDynamic(new_top_cell);
+  if (!is_need_check && (new_top_cell->use_dynamic_shape_process() || new_top_cell->force_top_cell_compile())) {
     // Function need compile every time.
     new_top_cell->use_dynamic_shape_process() ? MS_LOG(DEBUG) << "The graph is dynamic, need to compile graph again"
                                               : MS_LOG(DEBUG) << "Force outer graph compile graph";
     auto has_higher_order = std::any_of(already_run_top_cell_.begin(), already_run_top_cell_.end(),
                                         [](const auto &elem) { return elem.second->is_high_order_top_cell(); });
+
     ClearPreTopCell(new_top_cell, input_args_info->is_grad_topest_cell && !has_higher_order);
     already_run_top_cell_[already_top_cell_id] = new_top_cell;
     new_top_cell->set_force_top_cell_compile(false);
@@ -815,7 +817,7 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
 
   // For async, top can not be change when run SetForwardLastNodeInfo; Change top cell after sync
   auto already_run_top_cell = already_run_top_cell_.at(top_cell()->already_run_cell_id());
-  if (!already_run_top_cell->need_compile_graph()) {
+  if (!already_run_top_cell->need_compile_graph() && !top_cell()->use_dynamic_shape_process()) {
     MS_LOG(DEBUG) << "No need compile graph";
     // If no need compile, we can clear construct bprop queue.
     (void)need_gc_top_cell_list_.emplace_back(top_cell());
@@ -836,8 +838,10 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
     async_executor_->Wait();
   }
   async_executor_->CheckException();
-  set_top_cell(already_run_top_cell);
-  AsyncClearTopCell();
+  if (!dynamic_shape()->dynamic_shape_strategy()->IsNeedCheckGradGraphDynamic(top_cell())) {
+    set_top_cell(already_run_top_cell);
+    AsyncClearTopCell();
+  }
   op_num_in_bprop_graph_ = top_cell()->op_index();
   top_cell()->set_grad_operation(grad_operation_);
   top_cell()->set_input_args_info(nullptr);
@@ -923,6 +927,17 @@ void GradExecutor::GetGradGraph(const autograd::GradAttr &grad_attr, const std::
     PyNativeAlgo::Common::ProcessTupleParam(bprop_graph, top_input_args_info_->input_size);
   }
   top_cell()->SaveForwardOutputTensorInfoInBpropGraph(resource->func_graph());
+
+  auto already_run_top_cell = already_run_top_cell_.at(top_cell()->already_run_cell_id());
+  MS_EXCEPTION_IF_NULL(already_run_top_cell);
+  if (!IsGradGraphDynamic(resource->func_graph()) && already_run_top_cell != top_cell()) {
+    (void)need_gc_top_cell_list_.emplace_back(top_cell());
+    top_cell()->ClearParamGradInfo();
+    AsyncClearTopCell();
+    set_top_cell(already_run_top_cell);
+    top_cell()->UpdateTopCellInfo(false, false, false);
+    return;
+  }
   PyNativeAlgo::Common::DumpGraphIR("launch_bprop_graph.ir", bprop_graph);
   resource->SetBackendAsync([]() { return compile::CreateBackend(); });
   MS_LOG(DEBUG) << "Start task emit action";
@@ -1567,6 +1582,9 @@ void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) co
   if (op_run_info->stub_output != nullptr) {
     op_run_info->stub_output->SetValue(op_run_info->real_out);
   }
+  if (op_run_info->base_op_run_info.op_name == "StopGradient") {
+    top_cell()->set_has_stop_gradient_op(true);
+  }
   top_cell()->GetOpInfo(op_run_info);
   UpdateTopCellForwardTensorInfoInBpropGraph(op_run_info->op_info, op_run_info->real_out);
   auto node_info = std::make_shared<DynamicDetectNodeInfo>(
@@ -1583,7 +1601,7 @@ void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const FrontendOp
   MS_EXCEPTION_IF_NULL(op_run_info);
   if (op_run_info->run_in_vm && kHookOp.find(op_run_info->base_op_run_info.op_name) != kHookOp.end()) {
     for (size_t i = 0; i < op_run_info->input_size; ++i) {
-      top_cell()->DeleteParamNodeInfo(curr_g(), op_run_info->input_value_id[i]);
+      top_cell()->DeleteParamNodeInfo(curr_g(), op_run_info->op_grad_info->input_value_id[i]);
     }
   }
   top_cell()->SetNodeMapInGraphInfoMap(obj_id, cnode);
@@ -1597,6 +1615,7 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info) const {
     return;
   }
   auto &&grad_param = CreateOpGradParam(op_run_info, top_cell());
+  DoUnknownShapeInfer(op_run_info, grad_param);
   if (forward()->enable_async()) {
     auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
     auto task = [auto_grad_cell_ptr, grad_param]() { auto_grad_cell_ptr->KPynativeOp(grad_param); };
@@ -1672,7 +1691,7 @@ CNodePtr GradExecutor::ConstructForwardGraph(const FrontendOpRunInfoPtr &op_run_
   (void)inputs.emplace_back(NewValueNode(op_run_info->op_grad_info->op_prim));
   for (size_t i = 0; i < op_run_info->input_size; i++) {
     AnfNodePtr input_node = nullptr;
-    const auto node = GetInput(op_run_info->op_grad_info->input_value[i], op_run_info->input_value_id[i]);
+    const auto node = GetInput(op_run_info->op_grad_info->input_value[i], op_run_info->op_grad_info->input_value_id[i]);
     input_node = GetRealInputNodeBySkipHook(node);
     // update abstract
     if (input_node != nullptr) {
@@ -1815,11 +1834,49 @@ void GradExecutor::SetTopCellDynamicAttr(const py::object &cell) {
   top_cell()->set_use_dynamic_shape_process(dynamic_inputs_cells_.count(PyNativeAlgo::PyParser::GetIdByPyObj(cell)));
 }
 
-void GradExecutor::DispatchGradQueueTask(std::function<void(void)> task) const {
-  bool success = async_executor_->Push(new (std::nothrow) BpropTask(std::move(task)));
+void GradExecutor::DispatchGradQueueTask(const std::function<void(void)> &task) const {
+  bool success = async_executor_->Push(new (std::nothrow) BpropTask(task));
   if (!success) {
     async_executor_->CheckException();
   }
+}
+
+void GradExecutor::DoUnknownShapeInfer(const FrontendOpRunInfoPtr &op_run_info,
+                                       const autograd::GradParamPtr &grad_param) const {
+  if (common::GetEnv("ENABLE_UNKNOWN_SHAPE").empty()) {
+    return;
+  }
+  if (op_run_info->base_op_run_info.has_dynamic_output) {
+    top_cell()->set_has_dynamic_output(true);
+  }
+  if (dynamic_shape()->dynamic_shape_strategy()->IsNeedDoUnknownShapeInfer(top_cell())) {
+    auto op_grad_info = std::make_shared<OpGradInfo>(*grad_param->op_grad_info);
+    dynamic_shape()->grad_infer_operation()->DoGradInfer(op_grad_info);
+    dynamic_shape()->grad_infer_operation()->SetNodeAbsCacheByValue(op_run_info, op_grad_info->out_abs);
+    grad_param->op_grad_info = op_grad_info;
+    grad_param->is_real_shape = false;
+  }
+}
+
+bool GradExecutor::IsGradGraphDynamic(const FuncGraphPtr &func_graph) {
+  if (common::GetEnv("ENABLE_UNKNOWN_SHAPE").empty()) {
+    return true;
+  }
+
+  if (!dynamic_shape()->dynamic_shape_strategy()->IsNeedCheckGradGraphDynamic(top_cell())) {
+    return true;
+  }
+
+  bool need_save_dynamic_detect_grad_nodes = dynamic_shape()->IsNeedSaveDynamicDetectGradNodes(top_cell(), false);
+  top_cell()->set_need_save_dynamic_detect_grad_nodes(need_save_dynamic_detect_grad_nodes);
+  if (need_save_dynamic_detect_grad_nodes || top_cell()->use_dynamic_shape_process()) {
+    bool is_dynamic = dynamic_shape()->CheckGradGraphDynamic(top_cell(), func_graph);
+    if (top_cell()->has_construct_unknown_shape_graph() && is_dynamic) {
+      top_cell()->set_is_real_dynamic_shape(true);
+    }
+    return is_dynamic;
+  }
+  return true;
 }
 }  // namespace pynative
 }  // namespace mindspore

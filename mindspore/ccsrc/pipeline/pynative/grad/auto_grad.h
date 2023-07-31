@@ -61,6 +61,7 @@ struct GradParam {
   // For other used
   bool out_used_in_bporp_graph{false};
   bool is_control_flow{false};
+  bool is_real_shape{true};
   size_t input_size{0};
 
   // For jit domain

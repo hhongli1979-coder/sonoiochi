@@ -464,8 +464,9 @@ void ForwardExecutor::SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info) 
 
 void ForwardExecutor::ClearNodeAbsMap() const { infer_operation()->ClearNodeAbsCache(); }
 
-void ForwardExecutor::SetNodeAbsMapByValue(const FrontendOpRunInfoPtr &op_run_info) const {
-  infer_operation()->SetNodeAbsCacheByValue(op_run_info);
+void ForwardExecutor::SetNodeAbsMapByValue(const FrontendOpRunInfoPtr &op_run_info,
+                                           const abstract::AbstractBasePtr &out_abs) const {
+  infer_operation()->SetNodeAbsCacheByValue(op_run_info, out_abs);
 }
 
 void ForwardExecutor::SetNodeAbsMapById(const std::string &id, const abstract::AbstractBasePtr &abs) const {
@@ -514,7 +515,7 @@ void ForwardExecutor::RunOpBackend(const FrontendOpRunInfoPtr &op_run_info,
   // Not use GetNext abs
   if (op_run_info->base_op_run_info.op_name != kGetNextOpName) {
     op_run_info->out_value_id = PyNativeAlgo::Common::GetIdByValue(op_run_info->real_out);
-    SetNodeAbsMapByValue(op_run_info);
+    SetNodeAbsMapByValue(op_run_info, op_run_info->base_op_run_info.abstract);
   }
 }
 
@@ -745,7 +746,7 @@ void ForwardExecutor::PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) 
   if (op_run_info->base_op_run_info.op_name != kGetNextOpName) {
     op_run_info->out_value_id = PyNativeAlgo::Common::GetIdByValue(op_run_info->real_out);
     // save abs for next infer
-    SetNodeAbsMapByValue(op_run_info);
+    SetNodeAbsMapByValue(op_run_info, op_run_info->base_op_run_info.abstract);
   }
 }
 

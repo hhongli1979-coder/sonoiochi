@@ -690,7 +690,14 @@ bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
   // Gradient outputs
   std::vector<CNodePtr> outputs;
   if (!is_custom_prim) {
-    auto ret = BpropExpander(&outputs, &ad_param()->users_).Run(input_node, grad_param->op_grad_info->input_value);
+    std::vector<bool> is_depend_values;
+    std::transform(grad_param->op_grad_info->input_value_grad_type.begin(),
+                   grad_param->op_grad_info->input_value_grad_type.end(), std::back_inserter(is_depend_values),
+                   [&grad_param](const TensorGradType &grad_type) {
+                     return grad_type == TensorGradType::kConstant || grad_param->is_real_shape;
+                   });
+    auto ret = BpropExpander(&outputs, &ad_param()->users_)
+                 .Run(input_node, is_depend_values, grad_param->op_grad_info->input_value);
     // cppcheck-suppress unreadVariable
     if (MS_UNLIKELY(!ret || outputs.empty())) {
       MS_LOG(DEBUG) << "Expander has no bprop of this prim: " << prim->name();
@@ -997,7 +1004,11 @@ void AutoGradCellImpl::GradGraphByExpander(const GradParamPtr &grad_param) {
 
     std::vector<CNodePtr> outputs;
     // Get bprop by expander
-    auto ret = BpropExpander(&outputs, &ad_param()->users_).Run(input_node);
+    std::vector<bool> is_depend_values;
+    std::transform(grad_param->op_grad_info->input_value_grad_type.begin(),
+                   grad_param->op_grad_info->input_value_grad_type.end(), std::back_inserter(is_depend_values),
+                   [](const TensorGradType &grad_type) { return grad_type == TensorGradType::kConstant; });
+    auto ret = BpropExpander(&outputs, &ad_param()->users_).Run(input_node, is_depend_values);
     if (!ret || outputs.empty()) {
       // Get bprop by meta graph
       if (grad_param->is_jit_graph && kMetaFuncGraphOp.find(prim->name()) != kMetaFuncGraphOp.end()) {

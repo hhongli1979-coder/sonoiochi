@@ -207,8 +207,9 @@ class GradExecutor {
   AnfNodePtr GetValueSequenceInput(const ValuePtr &v) const;
   AnfNodePtr CreateTupleGetItemNode(const std::string &obj_id,
                                     const std::pair<AnfNodePtr, std::vector<int64_t>> &out) const;
-  void DispatchGradQueueTask(std::function<void(void)> task) const;
-
+  void DispatchGradQueueTask(const std::function<void(void)> &task) const;
+  void DoUnknownShapeInfer(const FrontendOpRunInfoPtr &op_run_info, const autograd::GradParamPtr &grad_param) const;
+  bool IsGradGraphDynamic(const FuncGraphPtr &func_graph);
   bool init_{false};
   bool grad_flag_{false};
   bool enable_grad_{true};
