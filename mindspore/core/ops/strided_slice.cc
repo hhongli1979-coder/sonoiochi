@@ -348,6 +348,7 @@ bool CheckAndGetDynamicSlice(const AbstractBasePtr &input_arg, const std::string
       } else {
         *slice_len = tuple_arg->size();
       }
+      is_dynamic = true;
     }
   } else if (input_arg->isa<abstract::AbstractTensor>()) {
     (void)CheckAndConvertUtils::CheckTensorTypeValid(arg_name, input_arg->BuildType(), {kInt32, kInt64},

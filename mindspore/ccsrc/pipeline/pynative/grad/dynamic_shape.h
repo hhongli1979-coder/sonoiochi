@@ -22,10 +22,9 @@
 #include <vector>
 #include <string>
 #include "pipeline/pynative/grad/top_cell.h"
-
+#include "pipeline/pynative/forward/do_infer.h"
 namespace mindspore {
 namespace pynative {
-
 struct NodeInfo {
   NodeInfo() = default;
   explicit NodeInfo(const TensorGradType &grad_type, size_t op_index = 0, ValuePtr value = nullptr)
@@ -36,6 +35,7 @@ struct NodeInfo {
 };
 
 struct DynamicDetectNodeInfo {
+  DynamicDetectNodeInfo() = default;
   DynamicDetectNodeInfo(PrimitivePtr op_prim, abstract::AbstractBasePtrList input_abs,
                         abstract::AbstractBasePtr out_abs)
       : op_prim(std::move(op_prim)), input_abs(std::move(input_abs)), out_abs(std::move(out_abs)) {}
@@ -50,25 +50,75 @@ using DynamicDetectNodeInfoPtr = std::shared_ptr<DynamicDetectNodeInfo>;
 using CellIdWithDynamicNodesMap =
   mindspore::HashMap<std::string, mindspore::HashMap<std::string, std::vector<DynamicDetectNodeInfoPtr>>>;
 
-class NodeDynamicDetect {
+class DynamicDetect {
+ public:
+  DynamicDetect() = default;
+  virtual ~DynamicDetect() = default;
+  bool IsNeedSaveDynamicDetectNodes(const TopCellInfoPtr &top_cell, bool use_dynamic_shape_process);
+  void SaveDynamicDetectNodeInfoInFirstTime(const TopCellInfoPtr &top_cell, const DynamicDetectNodeInfoPtr &node,
+                                            size_t node_idx);
+  bool IsDynamicDetectInputChange(const std::vector<std::pair<std::string, NodeInfo>> &old_inputs,
+                                  const std::vector<std::pair<std::string, NodeInfo>> &new_inputs);
+  bool IsDynamicDetectNodeInfoChange(const NodeInfo &old_node_info, const NodeInfo &new_node_info);
+  void BuildDynamicDetectNodeInput(const ValuePtr &input, std::vector<std::pair<std::string, NodeInfo>> *node_inputs,
+                                   const std::string &value_idx);
+  bool IsNodeDynamic(const TopCellInfoPtr &top_cell, const DynamicDetectNodeInfoPtr &node, size_t node_idx);
+  void Clear() { cell_id_with_dynamic_detect_nodes_.clear(); }
+
+ protected:
+  virtual bool ProcessTensorInfo(const NodeInfo &old_node_info, const NodeInfo &new_node_info) = 0;
+  virtual std::pair<std::string, NodeInfo> AddNodeInfo(const tensor::TensorPtr &tensor,
+                                                       const std::string &value_idx) = 0;
+  CellIdWithDynamicNodesMap cell_id_with_dynamic_detect_nodes_;
+  bool is_graph_dynamic_{false};
+};
+class NodeDynamicDetect : public DynamicDetect {
  public:
   NodeDynamicDetect() = default;
   ~NodeDynamicDetect() = default;
-  void Clear() { cell_id_with_dynamic_detect_nodes_.clear(); }
   bool CheckNodeDynamic(const TopCellInfoPtr &top_cell, const ValuePtrList &inputs,
                         const DynamicDetectNodeInfoPtr &node);
-  bool IsNeedSaveDynamicDetectNodes(const TopCellInfoPtr &top_cell, bool use_dynamic_shape_process);
+
+ protected:
+  std::pair<std::string, NodeInfo> AddNodeInfo(const tensor::TensorPtr &tensor, const std::string &value_idx) override;
+  bool ProcessTensorInfo(const NodeInfo &old_node_info, const NodeInfo &new_node_info) override;
 
  private:
-  bool IsNodeDynamic(const TopCellInfoPtr &top_cell, const ValuePtrList &inputs, const DynamicDetectNodeInfoPtr &node,
-                     size_t node_idx);
-  void SaveDynamicDetectNodeInfoInFirstTime(const TopCellInfoPtr &top_cell, const ValuePtrList &inputs,
-                                            const DynamicDetectNodeInfoPtr &node, size_t node_idx);
-
+  std::vector<std::pair<std::string, NodeInfo>> BuildDynamicDetectNodeInputs(const ValuePtrList &inputs);
   std::mutex async_mutex_;
-  CellIdWithDynamicNodesMap cell_id_with_dynamic_detect_nodes_;
 };
-using NodeDynamicDetectPtr = std::shared_ptr<NodeDynamicDetect>;
+using NodeDynamicDetectUniquePtr = std::unique_ptr<NodeDynamicDetect>;
+
+class GradNodeDynamicDetect : public DynamicDetect {
+ public:
+  bool CheckGradNodeDynamic(const TopCellInfoPtr &top_cell, const DynamicDetectNodeInfoPtr &node, size_t op_index);
+  DynamicDetectNodeInfoPtr TransformDynamicDetectNode(const AnfNodePtr &node, size_t node_idx);
+
+ protected:
+  std::pair<std::string, NodeInfo> AddNodeInfo(const tensor::TensorPtr &tensor, const std::string &value_idx) override;
+  bool ProcessTensorInfo(const NodeInfo &old_node_info, const NodeInfo &new_node_info) override;
+
+ private:
+  void BuildDynamicDetectGradNodeInput(const AnfNodePtr &node, const std::string &index,
+                                       std::vector<std::pair<std::string, NodeInfo>> *detect_node_info);
+  mindspore::HashMap<size_t, size_t> cnode_hash_with_op_index_;
+};
+using GradNodeDynamicDetectUniquePtr = std::unique_ptr<GradNodeDynamicDetect>;
+
+class DynamicShapeStrategy {
+ public:
+  DynamicShapeStrategy() = default;
+  ~DynamicShapeStrategy() = default;
+  bool IsNeedDoUnknownShapeInfer(const TopCellInfoPtr &top_cell) const;
+  bool IsNeedCheckGradGraphDynamic(const TopCellInfoPtr &top_cell) const;
+  bool IsNeedChangeTopCellToUnknownShape(const TopCellInfoPtr &top_cell) const;
+  inline void set_enable_unknown_shape(bool enable_unknown_shape) { enable_unknown_shape_ = enable_unknown_shape; }
+  inline bool enable_unknown_shape() const { return enable_unknown_shape_; }
+
+ private:
+  bool enable_unknown_shape_{true};
+};
+using DynamicShapeStrategyPtr = std::shared_ptr<DynamicShapeStrategy>;
 
 struct CellArgsInfoForSetInputs {
   CellArgsInfoForSetInputs() = default;
@@ -82,7 +132,7 @@ struct CellArgsInfoForSetInputs {
 
 class TopCellUnknownShapeDetect {
  public:
-  TopCellUnknownShapeDetect() = default;
+  TopCellUnknownShapeDetect() : grad_infer_operation_(std::make_shared<InferOperation>()) {}
   ~TopCellUnknownShapeDetect() = default;
 
   void SetDynamicInput(const py::object &obj, const py::args &args);
@@ -90,6 +140,7 @@ class TopCellUnknownShapeDetect {
                                       bool is_auto_detect);
   void UpdateArgsAbsToUnknownShapeAbs(const py::object &obj, const py::args &args);
 
+  InferOperationPtr grad_infer_operation() const { return grad_infer_operation_; }
   void Clear() {
     obj_with_by_inputs_.clear();
     obj_id_args_info_by_set_inputs_.clear();
@@ -125,6 +176,8 @@ class TopCellUnknownShapeDetect {
                                            const abstract::BaseShapePtrList &cur_args_shape);
 
   // Obj id(cell or function) with set inputs
+  InferOperationPtr grad_infer_operation_{nullptr};
+  // Obj id(cell or function) with work
   mindspore::HashSet<std::string> obj_with_by_inputs_;
   // Obj id with its args base shape
   mindspore::HashMap<std::string, CellArgsInfoForSetInputs> obj_id_args_info_by_set_inputs_;
@@ -135,11 +188,11 @@ class DynamicShape {
  public:
   DynamicShape()
       : top_cell_dynamic_detect_ptr_(std::make_shared<TopCellUnknownShapeDetect>()),
-        node_dynamic_detect_ptr_(std::make_shared<NodeDynamicDetect>()) {}
+        node_dynamic_detect_ptr_(std::make_unique<NodeDynamicDetect>()),
+        grad_node_dynamic_detect_ptr_(std::make_unique<GradNodeDynamicDetect>()),
+        dynamic_shape_strategy_(std::make_shared<DynamicShapeStrategy>()) {}
   ~DynamicShape() = default;
-
-  void set_enable_unknown_shape(bool enable_unknown_shape) { enable_unknown_shape_ = enable_unknown_shape; }
-  inline bool enable_unknown_shape() const { return enable_unknown_shape_; }
+  bool EnableUnknownShape() const { return dynamic_shape_strategy_->enable_unknown_shape(); }
   py::object GetDynamicInput(const py::object &actual_input);
   void SaveUnknownShapeAbsFromJit(const ValuePtr &v, const AbstractBasePtr &abs, size_t index);
 
@@ -148,10 +201,6 @@ class DynamicShape {
                         const DynamicDetectNodeInfoPtr &node) {
     return node_dynamic_detect_ptr_->CheckNodeDynamic(top_cell, inputs, node);
   }
-  bool IsNeedSaveDynamicDetectNodes(const TopCellInfoPtr &top_cell, bool use_dynamic_shape_process) {
-    return node_dynamic_detect_ptr_->IsNeedSaveDynamicDetectNodes(top_cell, use_dynamic_shape_process);
-  }
-
   // For top cell unknown shape
   void SetDynamicInput(const py::object &obj, const py::args &args) {
     top_cell_dynamic_detect_ptr_->SetDynamicInput(obj, args);
@@ -163,16 +212,34 @@ class DynamicShape {
   void UpdateArgsAbsToUnknownShapeAbs(const py::object &obj, const py::args &args) {
     top_cell_dynamic_detect_ptr_->UpdateArgsAbsToUnknownShapeAbs(obj, args);
   }
-
   void Clear() {
     node_dynamic_detect_ptr_->Clear();
-    top_cell_dynamic_detect_ptr_->Clear();
+    grad_node_dynamic_detect_ptr_->Clear();
   }
+  bool IsNeedSaveDynamicDetectNodes(const TopCellInfoPtr &top_cell, bool use_dynamic_shape_process) const {
+    return node_dynamic_detect_ptr_->IsNeedSaveDynamicDetectNodes(top_cell, use_dynamic_shape_process);
+  }
+  bool IsNeedSaveDynamicDetectGradNodes(const TopCellInfoPtr &top_cell, bool use_dynamic_shape_process) const {
+    return grad_node_dynamic_detect_ptr_->IsNeedSaveDynamicDetectNodes(top_cell, use_dynamic_shape_process);
+  }
+  bool CheckGradGraphDynamic(const TopCellInfoPtr &top_cell, const FuncGraphPtr &grad_graph);
+  void DoGradInfer(const OpGradInfoPtr &op_grad_info) {
+    top_cell_dynamic_detect_ptr_->grad_infer_operation()->DoGradInfer(op_grad_info);
+  }
+  void SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_info, const abstract::AbstractBasePtr &abs) {
+    top_cell_dynamic_detect_ptr_->grad_infer_operation()->SetNodeAbsCacheByValue(op_run_info, abs);
+  }
+  AbstractBasePtr GetNodeAbsById(const std::string &arg_id) {
+    return top_cell_dynamic_detect_ptr_->grad_infer_operation()->GetNodeAbsById(arg_id);
+  }
+  void ClearGradNodeAbsMap() { top_cell_dynamic_detect_ptr_->grad_infer_operation()->ClearNodeAbsCache(); }
+  DynamicShapeStrategyPtr dynamic_shape_strategy() const { return dynamic_shape_strategy_; }
 
  private:
-  bool enable_unknown_shape_{false};
   TopCellUnknownShapeDetectPtr top_cell_dynamic_detect_ptr_{nullptr};
-  NodeDynamicDetectPtr node_dynamic_detect_ptr_{nullptr};
+  NodeDynamicDetectUniquePtr node_dynamic_detect_ptr_{nullptr};
+  GradNodeDynamicDetectUniquePtr grad_node_dynamic_detect_ptr_{nullptr};
+  DynamicShapeStrategyPtr dynamic_shape_strategy_;
 };
 using DynamicShapePtr = std::shared_ptr<DynamicShape>;
 }  // namespace pynative

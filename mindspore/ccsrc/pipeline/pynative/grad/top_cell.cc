@@ -205,5 +205,12 @@ void TopCellInfo::ChangeTopCellInfo(const std::vector<BaseShapePtr> &args_new_sh
   input_args_info_->already_run_cell_id = already_run_cell_id_;
   is_unknown_shape_ = true;
 }
+
+void TopCellInfo::UpdateDynamicShapeStatus(bool is_unknown_shape, bool use_dynamic_shape_process,
+                                           bool has_construct_unknown_shape_graph) {
+  is_unknown_shape_ = is_unknown_shape;
+  use_dynamic_shape_process_ = use_dynamic_shape_process;
+  has_construct_unknown_shape_graph_ = has_construct_unknown_shape_graph;
+}
 }  // namespace pynative
 }  // namespace mindspore

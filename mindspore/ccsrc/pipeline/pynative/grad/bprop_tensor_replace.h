@@ -41,6 +41,7 @@ void SetIdWithOpInfo(const ValuePtr &v, const std::string &op_info, size_t out_i
                      TensorIdWithOpInfo *id_with_op_info);
 void UpdateForwardOutputTensorInfo(const std::string &op_info, const ValuePtr &v,
                                    const TensorReplaceInfo &replace_info);
+void UpdatePreTensorInfo(const tensor::TensorPtr &new_tensor, const tensor::TensorPtr &old_tensor);
 void SaveForwardOutputTensorInfo(const FuncGraphPtr &func_graph, bool need_save_tensor_info,
                                  TensorReplaceInfo *replace_info);
 }  // namespace pynative

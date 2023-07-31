@@ -140,6 +140,8 @@ class GradExecutor {
   inline void set_forward_use_dynamic_shape_process(bool forward_use_dynamic_shape_process) {
     forward_use_dynamic_shape_process_ = forward_use_dynamic_shape_process;
   }
+  bool is_dynamic_structure() const { return is_dynamic_structure_; }
+  void set_dynamic_structure(bool is_dynamic_structure) { is_dynamic_structure_ = is_dynamic_structure; }
   inline bool is_cell_has_dynamic_inputs(const std::string &obj_id) const {
     return dynamic_inputs_cells_.count(obj_id) > 0;
   }
@@ -172,6 +174,9 @@ class GradExecutor {
   }
   void ClearPreTopCell(const TopCellInfoPtr &new_top_cell, bool is_need_clear_device_mem);
   bool GetTopCellDynamicFlag(const InputArgsInfoPtr &input_args_info, const std::string &obj_id_with_grad_order);
+  void UpdateTopCellFlag(const InputArgsInfoPtr &input_args_info, const std::string &obj_id_with_grad_order,
+                         const TopCellInfoPtr &top_cell);
+  TopCellInfoPtr GetMatchedTopCell(const InputArgsInfoPtr &input_args_info, const std::string &obj_id_with_grad_order);
   void SwitchTopCell();
   TopCellInfoPtr GetTopCell(const std::string &already_run_cell_id);
   void DoParameterReplace(const FuncGraphPtr &first_grad_fg, const GraphInfoPtr &inner_graph_info,
@@ -203,15 +208,18 @@ class GradExecutor {
   std::vector<tensor::TensorPtr> GetDefaultWeights() const;
   void CheckParamShapeAndType(const ParameterPtr &param_node, const abstract::AbstractBasePtr &input_abs,
                               const abstract::AbstractBasePtr &ir_abs) const;
-  void UpdateParamAbsByArgs(const std::vector<ValuePtr> &input_args, const FuncGraphPtr &bprop_graph) const;
+  void UpdateParamAbsByArgs(const std::vector<ValuePtr> &input_args, const std::vector<std::string> &input_ids,
+                            const FuncGraphPtr &bprop_graph) const;
   std::vector<size_t> GetGradPositionArgs(const py::object &grad_position, bool get_by_position) const;
   // Manage resource for construct forward graph.
   AnfNodePtr GetOutputNodeAsInput(const std::string &obj_id) const;
   AnfNodePtr GetValueSequenceInput(const ValuePtr &v) const;
   AnfNodePtr CreateTupleGetItemNode(const std::string &obj_id,
                                     const std::pair<AnfNodePtr, std::vector<int64_t>> &out) const;
-  void DispatchGradQueueTask(std::function<void(void)> task) const;
-
+  void DispatchGradQueueTask(const std::function<void(void)> &task) const;
+  bool DoUnknownShapeInfer(const FrontendOpRunInfoPtr &op_run_info) const;
+  bool IsGradGraphDynamic(const FuncGraphPtr &func_graph);
+  abstract::AbstractBasePtr GetNodeAbsById(const ValuePtr &value, const std::string &val_id) const;
   bool init_{false};
   bool grad_flag_{false};
   bool enable_grad_{true};
@@ -242,6 +250,7 @@ class GradExecutor {
   std::set<std::string> dynamic_inputs_cells_;
   std::vector<TopCellInfoPtr> need_gc_top_cell_list_;
   bool forward_use_dynamic_shape_process_{false};
+  bool is_dynamic_structure_{false};
 };
 }  // namespace pynative
 }  // namespace mindspore

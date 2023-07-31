@@ -57,6 +57,9 @@ class PynativeIRBuilder : public BpropIRBuilder {
 
  protected:
   NodePtr EmitGetItemValue(const NodePtrList &inputs) {
+    if (inputs[0]->BuildValue() == kValueAny) {
+      return nullptr;
+    }
     auto real_input = inputs[0]->get<ValueNodePtr>();
     if (real_input != nullptr) {
       auto real_input_value = real_input->value()->cast<ValueSequeuePtr>();
@@ -71,10 +74,6 @@ class PynativeIRBuilder : public BpropIRBuilder {
   }
 
   NodePtr EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) override {
-    if (prim->name() == prim::kPrimShapeCalc->name()) {
-      // temporary solution, remove this after input parameter's value is set.
-      throw ShapeCalcException("ShapeCalc is not supported in pynative mode.");
-    }
     if (prim->name() == kTupleGetItemOpName) {
       // if the getitem's real input is a ValueSequence, just return the real Value of that.
       auto getitem_value = EmitGetItemValue(inputs);
@@ -116,7 +115,7 @@ class PynativeIRBuilder : public BpropIRBuilder {
   bool need_infer_{true};
 };
 
-bool BpropExpander::Run(const CNodePtr &cnode, const std::vector<ValuePtr> &input_values) {
+bool BpropExpander::Run(const CNodePtr &cnode, const std::vector<ValuePtr> &input_values, bool is_depend_value) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_LOG(DEBUG) << "Begin building bprop for " << cnode->fullname_with_scope();
   bool ret = true;
@@ -131,7 +130,7 @@ bool BpropExpander::Run(const CNodePtr &cnode, const std::vector<ValuePtr> &inpu
     return false;
   }
   try {
-    ret = RunBprop(cnode, input_values);
+    ret = RunBprop(cnode, input_values, is_depend_value);
   } catch (const ShapeCalcException &e) {
     MS_LOG(INFO) << "Bprop \"" << node_name << "\" encounter a problem: [" << e.what()
                  << "]. python bprop will be used.";
@@ -157,12 +156,13 @@ const mindspore::HashSet<size_t> &BpropExpander::GetUnusedInputs(const string &o
   return handle->unused_inputs;
 }
 
-bool BpropExpander::RunBprop(const CNodePtr &cnode, const std::vector<ValuePtr> &input_values) {
+bool BpropExpander::RunBprop(const CNodePtr &cnode, const std::vector<ValuePtr> &input_values, bool is_depend_value) {
   auto name = AnfUtils::GetCNodeName(cnode);
   PynativeIRBuilder ir_builder(name, cnode->func_graph(), std::make_shared<CppInfer>(), users_, cnode->inputs().back());
   input_nodes_.reserve(cnode->size());
-  (void)std::transform(cnode->inputs().cbegin() + 1, cnode->inputs().cend(), std::back_inserter(input_nodes_),
-                       [&ir_builder](const AnfNodePtr &no) { return std::make_shared<Node>(no, &ir_builder); });
+  for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+    (void)input_nodes_.emplace_back(std::make_shared<Node>(cnode->inputs()[i], &ir_builder, is_depend_value));
+  }
   if (!input_values.empty()) {
     for (size_t i = 0; i < input_values.size(); ++i) {
       input_nodes_[i]->SetValue(input_values[i]);
