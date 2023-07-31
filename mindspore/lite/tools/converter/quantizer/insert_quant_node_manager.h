@@ -106,8 +106,7 @@ class InsertQuantNodeManager {
   int CreateFSEInputs(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, std::vector<AnfNodePtr> *op_inputs,
                       TypeId dst_dtype);
 
-  int SetParallelStrategy(const CNodePtr &cnode, std::vector<std::vector<int64_t>> in_strategy,
-                          std::vector<std::vector<int64_t>> out_strategy);
+  int SetParallelStrategy(const CNodePtr &cnode, std::vector<std::vector<int64_t>> in_strategy);
 
   std::vector<std::vector<int64_t>> ExtractStrategy(const ValuePtr &stra);
 

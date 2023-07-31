@@ -52,7 +52,6 @@ constexpr int kLastFisrtIndex = -1;
 constexpr int kLastSecondIndex = -2;
 const char *ATTR_NO_NEED_CONSTANT_FOLDING = "no_need_constant_folding";
 constexpr char IN_STRATEGY[] = "in_strategy";
-constexpr char OUT_STRATEGY[] = "out_strategy";
 }  // namespace
 int InsertQuantNodeManager::SetCastNodeAbstract(const CNodePtr &cnode, const AnfNodePtr &input_node,
                                                 const CNodePtr &cast_cnode) {
@@ -747,12 +746,10 @@ int InsertQuantNodeManager::CalculateScaleZPNode(const FuncGraphPtr &func_graph,
   return RET_OK;
 }
 
-int InsertQuantNodeManager::SetParallelStrategy(const CNodePtr &cnode, std::vector<std::vector<int64_t>> in_strategy,
-                                                std::vector<std::vector<int64_t>> out_strategy) {
+int InsertQuantNodeManager::SetParallelStrategy(const CNodePtr &cnode, std::vector<std::vector<int64_t>> in_strategy) {
   auto primitive = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
   CHECK_NULL_RETURN(primitive);
   primitive->AddAttr(IN_STRATEGY, MakeValue(in_strategy));
-  primitive->AddAttr(OUT_STRATEGY, MakeValue(out_strategy));
   return RET_OK;
 }
 
@@ -833,20 +830,11 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
   }
 
   CHECK_NULL_RETURN(cast_cnode);
-  if (primitive->HasAttr(IN_STRATEGY)) {
+  if (primitive->HasAttr(IN_STRATEGY) && ascend_backend == ASCEND910B) {
     std::vector<std::vector<int64_t>> cast_in_strategy;
-    std::vector<std::vector<int64_t>> cast_out_strategy;
     std::vector<int64_t> in_strategy_1 = cnode_in_strategy[input_index - kPrimOffset];
-    std::vector<int64_t> out_strategy = cnode_in_strategy[input_index - kPrimOffset];
     cast_in_strategy.push_back(in_strategy_1);
-    cast_out_strategy.push_back(out_strategy);
-    if (ascend_backend == ASCEND910B) {
-      std::vector<int64_t> in_strategy_2 = {1};
-      std::vector<int64_t> in_strategy_3 = {1};
-      cast_in_strategy.push_back(in_strategy_2);
-      cast_in_strategy.push_back(in_strategy_3);
-    }
-    auto ret = SetParallelStrategy(cast_cnode, cast_in_strategy, cast_out_strategy);
+    auto ret = SetParallelStrategy(cast_cnode, cast_in_strategy);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Fail to set add cnode parallel strategy, cnode: " << cast_cnode->fullname_with_scope();
       return RET_ERROR;
@@ -869,11 +857,8 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
 
   if (primitive->HasAttr(IN_STRATEGY)) {
     std::vector<std::vector<int64_t>> add_mul_in_strategy;
-    std::vector<std::vector<int64_t>> add_mul_out_strategy;
     std::vector<int64_t> in_strategy_1 = cnode_in_strategy[input_index - kPrimOffset];
-    std::vector<int64_t> out_strategy = cnode_in_strategy[input_index - kPrimOffset];
     add_mul_in_strategy.push_back(in_strategy_1);
-    add_mul_out_strategy.push_back(out_strategy);
     std::vector<int64_t> in_strategy_2;
     ShapeVector shape;
     if (opt::FetchShapeFromAbstract(input_node->abstract(), &shape) != lite::RET_OK) {
@@ -898,12 +883,12 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
     add_mul_in_strategy.push_back(in_strategy_2);
 
     // add_cnode & mul_cnode set parallel strategy
-    ret = SetParallelStrategy(add_cnode, add_mul_in_strategy, add_mul_out_strategy);
+    ret = SetParallelStrategy(add_cnode, add_mul_in_strategy);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Fail to set add cnode parallel strategy, cnode: " << add_cnode->fullname_with_scope();
       return RET_ERROR;
     }
-    ret = SetParallelStrategy(mul_cnode, add_mul_in_strategy, add_mul_out_strategy);
+    ret = SetParallelStrategy(mul_cnode, add_mul_in_strategy);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Fail to set mul cnode parallel strategy, cnode: " << mul_cnode->fullname_with_scope();
       return RET_ERROR;
@@ -1081,8 +1066,7 @@ CNodePtr InsertQuantNodeManager::NewCastNode(const FuncGraphPtr &func_graph, con
   TypePtr type_ptr = TypeIdToType(TypeId(dst_type));
   prim->AddAttr(ops::kDstType, type_ptr);
   prim->AddAttr(ATTR_NO_NEED_CONSTANT_FOLDING, MakeValue(true));
-  auto dtype_node = opt::BuildIntValueParameterNode(func_graph, dst_type, input_node->fullname_with_scope() + "-dtype");
-  std::vector<AnfNodePtr> cast_op_inputs = {NewValueNode(prim), input_node, dtype_node};
+  std::vector<AnfNodePtr> cast_op_inputs = {NewValueNode(prim), input_node};
   auto cast_cnode = func_graph->NewCNode(cast_op_inputs);
   if (cast_cnode == nullptr) {
     MS_LOG(ERROR) << "cast_cnode is nullptr.";
