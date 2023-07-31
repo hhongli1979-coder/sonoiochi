@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <queue>
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "mindspore/core/ops/core_ops.h"
@@ -1209,12 +1210,12 @@ void FindDelayExecPosition(const std::vector<CNodePtr> &nodes, size_t current_in
   }
 }
 
-std::vector<CNodePtr> DelayExecNode(const std::vector<CNodePtr> &nodes, const std::string &node_name, bool only_seed) {
+std::vector<CNodePtr> DelayExecNode(const std::vector<CNodePtr> &nodes, std::function<bool(const CNodePtr &)> filter, bool only_seed) {
   std::map<size_t, std::vector<CNodePtr>> insert_nodes;
   std::set<size_t> invalid_position;
   for (size_t i = 0; i < nodes.size(); ++i) {
     auto &node = nodes[i];
-    if (AnfAlgo::GetCNodeName(node) != node_name) {
+    if (filter(node)) {
       continue;
     }
     if (only_seed) {
@@ -1251,15 +1252,35 @@ std::vector<CNodePtr> DelayExecNode(const std::vector<CNodePtr> &nodes, const st
 void AnfAlgo::ReorderExecList(NotNull<std::vector<CNodePtr> *> node_list) {
   std::vector<CNodePtr> result;
   std::copy(node_list->begin(), node_list->end(), std::back_inserter(result));
-  result = DelayExecNode(result, kTransDataOpName, true);
-  result = DelayExecNode(result, kCastOpName, true);
-  result = DelayExecNode(result, kAdamApplyOneWithDecayOpName, false);
-  result = DelayExecNode(result, kAdamApplyOneOpName, false);
-  result = DelayExecNode(result, kQuantDTypeCastOpName, false);
-  result = DelayExecNode(result, kFSEDecodeOpName, false);
+  result = DelayExecNode(result, [&](const CNodePtr &node) {
+    return AnfAlgo::GetCNodeName(node) != kTransDataOpName;
+  }, true);
+  //result = DelayExecNode(result, [&](const CNodePtr &node) {
+  //  return AnfAlgo::GetCNodeName(node) != kAllGatherOpName || !node->HasAttr(kAttrParallelOptBpAllGather);
+  //}, false);
+
+  result = DelayExecNode(result, [&](const CNodePtr &node) {
+    return AnfAlgo::GetCNodeName(node) != kCastOpName;
+  }, true);
+  result = DelayExecNode(result, [&](const CNodePtr &node) {
+    return AnfAlgo::GetCNodeName(node) != kAdamApplyOneWithDecayOpName;
+  }, false);
+  result = DelayExecNode(result, [&](const CNodePtr &node) {
+    return AnfAlgo::GetCNodeName(node) != kAdamApplyOneOpName;
+  }, false);
+  result = DelayExecNode(result, [&](const CNodePtr &node) {
+    return AnfAlgo::GetCNodeName(node) != kQuantDTypeCastOpName;
+  }, false);
+  result = DelayExecNode(result, [&](const CNodePtr &node) {
+    return AnfAlgo::GetCNodeName(node) != kFSEDecodeOpName;
+  }, false);
   if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() > 1) {
-    result = DelayExecNode(result, kDropoutGenMaskOpName, true);
-    result = DelayExecNode(result, kStatelessDropOutGenMaskOpName, true);
+    result = DelayExecNode(result, [&](const CNodePtr &node) {
+      return AnfAlgo::GetCNodeName(node) != kDropoutGenMaskOpName;
+    }, true);
+    result = DelayExecNode(result, [&](const CNodePtr &node) {
+      return AnfAlgo::GetCNodeName(node) != kStatelessDropOutGenMaskOpName;
+    }, true);
   }
   node_list->clear();
   std::copy(result.begin(), result.end(), std::back_inserter(*node_list));

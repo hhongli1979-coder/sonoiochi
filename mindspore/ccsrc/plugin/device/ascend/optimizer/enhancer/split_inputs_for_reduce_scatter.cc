@@ -78,7 +78,7 @@ AnfNodePtr SplitInputsForReduceScatter::RearrangeInputsForReduceScatter(const Fu
   MS_EXCEPTION_IF_NULL(reduce_scatter);
   reduce_scatter->set_abstract(node->abstract());
   common::AnfAlgo::CopyNodeAttrs(node, reduce_scatter);
-  common::AnfAlgo::SetNodeAttr(kAttrFusion, MakeValue(1L), reduce_scatter);
+  //common::AnfAlgo::SetNodeAttr(kAttrFusion, MakeValue(1L), reduce_scatter);
   kernel_select_->SelectKernel(reduce_scatter);
   return reduce_scatter;
 }

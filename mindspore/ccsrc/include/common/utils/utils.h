@@ -934,6 +934,7 @@ constexpr auto kAttrHasBias = "has_bias";
 constexpr auto kAttrN = "n";
 constexpr auto kAttrLabelForInsertStreamActive = "label_for_insert_stream_active";
 constexpr auto kAttrFpBpEnd = "fpbp_end";
+constexpr auto kAttrParallelOptBpAllGather = "parallel_opt_bp_allgather";
 constexpr auto kAttrFusion = "fusion";
 constexpr auto kAttrCommInputDepend = "comm_input_depend";
 constexpr auto kAttrNotDelayFusion = "not_delay_fusion";

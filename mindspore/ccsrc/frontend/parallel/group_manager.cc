@@ -171,7 +171,7 @@ Status GroupManager::CreateGroup(const std::string &group_name, const std::vecto
   uint32_t world_size = 0;
   (void)CommManager::GetInstance().GetRankSize(world_group_, &world_size);
 
-  if (devices.size() == world_size) {
+  if (devices.size() == world_size && (group_name != world_group_ && group_name.find(world_group_) != std::string::npos)) {
     auto iter = groups_.find(world_group_);
     if (iter == groups_.end()) {
       (void)group->Init(world_group_, devices);
