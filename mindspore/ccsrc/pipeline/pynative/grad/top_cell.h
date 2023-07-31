@@ -94,7 +94,11 @@ class TopCellInfo {
   inline void set_need_save_dynamic_detect_nodes(bool is_need_save_dynamic_detect_nodes) {
     is_need_save_dynamic_detect_nodes_ = is_need_save_dynamic_detect_nodes;
   }
+  inline void set_need_save_dynamic_detect_grad_nodes(bool is_need_save_dynamic_detect_grad_nodes) {
+    is_need_save_dynamic_detect_grad_nodes_ = is_need_save_dynamic_detect_grad_nodes;
+  }
   inline bool is_need_save_dynamic_detect_nodes() const { return is_need_save_dynamic_detect_nodes_; }
+  inline bool is_need_save_dynamic_detect_grad_nodes() const { return is_need_save_dynamic_detect_grad_nodes_; }
   inline pipeline::ResourcePtr resource() const { return resource_; }
   inline FuncGraphPtr fg() const {
     MS_EXCEPTION_IF_NULL(fg_);
@@ -153,6 +157,8 @@ class TopCellInfo {
     SetIdWithOpInfo(v, op_info, kIndex0, &(replace_info_.id_with_op_info));
   }
   void SaveForwardOutputTensorInfoInBpropGraph(const FuncGraphPtr &func_graph);
+  bool has_stop_gradient_op() { return has_stop_gradient_op_; }
+  void set_has_stop_gradient_op(bool has_stop_gradient_op) { has_stop_gradient_op_ = has_stop_gradient_op; }
 
  private:
   void SetMultipleOutputToGraphInfoMap(const string &id, const AnfNodePtr &node) const;
@@ -170,6 +176,7 @@ class TopCellInfo {
   bool is_high_order_top_cell_{false};
   bool need_do_final_opt_{false};
   bool is_need_save_dynamic_detect_nodes_{false};
+  bool is_need_save_dynamic_detect_grad_nodes_{false};
   bool has_call_graph_{false};
   bool has_control_flow_{false};
   size_t grad_order_{0};
@@ -195,6 +202,7 @@ class TopCellInfo {
   bool use_dynamic_shape_process_{false};
   // Judge whether need resume param grad info.
   bool resume_flag_{false};
+  bool has_stop_gradient_op_{false};
 };
 using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
 }  // namespace pynative

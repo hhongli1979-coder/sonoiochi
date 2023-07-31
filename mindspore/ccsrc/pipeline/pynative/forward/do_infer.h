@@ -35,6 +35,7 @@ class InferOperation {
   }
   ~InferOperation() = default;
   void DoInfer(const FrontendOpRunInfoPtr &op_run_info);
+  void DoGradInfer(const OpGradInfoPtr &op_grad_info);
   // Manage node abs cache.
   inline void ClearNodeAbsCache() { node_abs_cache_.clear(); }
   void SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_info);
@@ -49,19 +50,18 @@ class InferOperation {
   inline bool only_single_op_run() const { return only_single_op_run_; }
 
  private:
-  void PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) const;
+  AbstractBasePtr PynativeInfer(const OpGradInfoPtr &op_grad_info, bool *should_be_cache) const;
   void SetNodeAbsById(const std::string &id, const abstract::AbstractBasePtr &abs);
   // Set abstract for each input value.
-  void SetInputAbstract(const FrontendOpRunInfoPtr &op_run_info);
-  AbstractBasePtr GetInputValueAbs(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &input_value,
-                                   size_t input_index);
-  AbstractBasePtr GetInputTupleValueAbstract(const FrontendOpRunInfoPtr &op_run_info,
-                                             const ValueSequencePtr &tuple_value, size_t input_index);
+  void SetInputAbstract(const OpGradInfoPtr &op_grad_info);
+  AbstractBasePtr GetInputValueAbs(const OpGradInfoPtr &op_grad_info, const ValuePtr &input_value, size_t input_index);
+  AbstractBasePtr GetInputTupleValueAbstract(const OpGradInfoPtr &op_run_info, const ValueSequencePtr &tuple_value,
+                                             size_t input_index);
   AbstractBasePtr GetAbstractByValue(const ValuePtr &value, size_t input_index, const std::string &input_id);
   // Infer output abstract.
   void InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info);
-  bool GetOutputAbstractByCache(const FrontendOpRunInfoPtr &op_run_info) const;
-  void SaveOutputAbstractToCache(const FrontendOpRunInfoPtr &op_run_info);
+  AbstractBasePtr GetOutputAbstractByCache(const OpGradInfoPtr &op_grad_info, bool *should_be_cache) const;
+  void SaveOutputAbstractToCache(const OpGradInfoPtr &op_grad_info);
   void SaveSpecifiedOutputToCache(const std::string &op_name, const ValuePtrList &value_list,
                                   const AbstractBasePtrList &abs_list);
 
