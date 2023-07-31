@@ -1777,7 +1777,6 @@ class Cell(Cell_):
             raise TypeError(f"Decorating hook function {hook_fn.__name__} with '@jit' is not supported.")
 
         self._enable_forward_pre_hook = True
-        _pynative_executor.set_hook_changed(self)
         if not hasattr(self, '_forward_pre_hook_key'):
             self._forward_pre_hook_key = -1
         self._forward_pre_hook_key += 1
@@ -1879,7 +1878,6 @@ class Cell(Cell_):
             raise TypeError(f"Decorating hook function {hook_fn.__name__} with '@jit' is not supported.")
 
         self._enable_forward_hook = True
-        _pynative_executor.set_hook_changed(self)
         if not hasattr(self, '_forward_hook_key'):
             self._forward_hook_key = -1
         self._forward_hook_key += 1

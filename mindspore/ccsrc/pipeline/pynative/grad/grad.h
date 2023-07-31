@@ -91,7 +91,6 @@ class GradExecutor {
   // Construct grad graph for jit
   inline size_t custom_bprop_cell_count() const { return custom_bprop_cell_count_; }
   inline AsyncHqueuePtr async_executor() const { return async_executor_; }
-  void SetHookChanged(const py::object &cell) const;
   void GradNetInner(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                     const py::object &grad_position, const py::args &args);
   py::object RunGradGraph();

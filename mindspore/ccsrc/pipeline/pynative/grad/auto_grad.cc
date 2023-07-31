@@ -331,6 +331,7 @@ void SetJitCallGraph(const CNodePtr &cnode, const FuncGraphPtr &call_graph, cons
     }
     MS_LOG(DEBUG) << "Start execute action for graph " << resource->func_graph()->ToString();
     compile::VmEvalFuncPtr run = resource->GetResult(pipeline::kOutput).cast<compile::VmEvalFuncPtr>();
+    MS_EXCEPTION_IF_NULL(run);
     return utils::cast<VectorRef>((*run)(arg_list));
   };
   cnode->set_user_data<JitCallGraph>(std::make_shared<JitCallGraph>(fn));
@@ -1398,6 +1399,10 @@ AnfNodePtr AutoGradCellImpl::BuildKNodeForTupleGetItem(const AnfNodePtr &input_n
   const auto &tuple_item_cnode = input_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(tuple_item_cnode);
   // Find make tuple or sens(tuple) node for get out value
+  constexpr size_t kInputNum = 3;
+  if (tuple_item_cnode->size() != kInputNum) {
+    MS_LOG(EXCEPTION) << "tuple_item_cnode size should be " << kInputNum << ", but got " << tuple_item_cnode->size();
+  }
   const auto input_adjoint_iter = ad_param()->anfnode_to_variable_adjoint_.find(tuple_item_cnode->input(kIndex1));
   if (input_adjoint_iter == ad_param()->anfnode_to_variable_adjoint_.end()) {
     MS_LOG(EXCEPTION) << "Cannot find input in adjoint map, inp: " << tuple_item_cnode->input(kIndex1)->DebugString();
@@ -2160,6 +2165,7 @@ void AutoGradCellImpl::SetOutput(const tensor::TensorPtrList &weights, const std
 
 void AutoGradCellImpl::AddUser(const AnfNodePtr &node, const CNodePtr &user, size_t index) {
   MS_EXCEPTION_IF_NULL(ad_param_);
+  MS_EXCEPTION_IF_NULL(node);
   if (ad_param()->users_.dout_user_.find(node) == ad_param()->users_.dout_user_.end()) {
     ad_param()->users_.dout_user_[node] = {};
   }
@@ -2177,6 +2183,8 @@ void AutoGradCellImpl::AddTupleGetItemUser(const AnfNodePtr &node, const CNodePt
 void AutoGradCellImpl::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node, UserType *user,
                                bool need_update) {
   MS_EXCEPTION_IF_NULL(ad_param_);
+  MS_EXCEPTION_IF_NULL(old_node);
+  MS_EXCEPTION_IF_NULL(new_node);
   if ((*user).find(old_node) == (*user).end()) {
     return;
   }

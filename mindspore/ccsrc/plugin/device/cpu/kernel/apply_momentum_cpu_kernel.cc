@@ -30,6 +30,8 @@ bool ApplyMomentumCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
   auto prim = base_operator->GetPrim();
   MS_EXCEPTION_IF_NULL(prim);
   kernel_name_ = base_operator->name();
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(inputs.size()), kGreaterEqual,
+                                           kApplyMomentumInputsNum, kernel_name_);
   dtype_ = inputs[0]->GetDtype();
   return true;
 }
