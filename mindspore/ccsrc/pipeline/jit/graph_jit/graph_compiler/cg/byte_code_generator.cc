@@ -20,6 +20,18 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
+namespace {
+// the number of bits per byte
+constexpr int bits_per_byte = 8;
+
+#ifndef MAKE_BYTE_CODE_UNIT
+#ifdef WORDS_BIGENDIAN
+#define MAKE_BYTE_CODE_UNIT(opcode, oparg) (((opcode) << bits_per_byte) | (oparg))
+#else
+#define MAKE_BYTE_CODE_UNIT(opcode, oparg) ((opcode) | ((oparg) << bits_per_byte))
+#endif
+#endif
+}
 
 py::object ByteCodeGenerator::GenFunction(const ir::FunctionNodePtr &func) {
   ByteCodeGeneratorPtr generator = std::make_shared<ByteCodeGenerator>();
@@ -33,7 +45,7 @@ py::object ByteCodeGenerator::Generate(const ir::FunctionNodePtr &func) {
   func->Sort();
   Visit(func);
   auto byte_code = py::reinterpret_steal<py::object>(
-    PyBytes_FromStringAndSize((char *)co_code_.data(), co_code_.size() * sizeof(co_code_[0])));
+    PyBytes_FromStringAndSize((const char *)co_code_.data(), co_code_.size() * sizeof(co_code_[0])));
   auto lnotab = py::reinterpret_steal<py::object>(
     PyBytes_FromStringAndSize(co_lnotab_.data(), co_lnotab_.size() * sizeof(co_lnotab_[0])));
   auto var_names = py::cast<py::tuple>(co_var_names_);
@@ -63,7 +75,7 @@ void ByteCodeGenerator::Visit_(const ir::ParameterPtr &node) {
   co_var_names_.append(py::str(name));
   ir::NodePtr default_value = node->GetDefaultValue();
   if (default_value != nullptr) {
-    if (node->GetCategory() == 3) {
+    if (node->GetCategory() == ir::Parameter::KEYWORD_ONLY) {
       kwdefaults_[co_var_names_[co_var_names_map_[name]]] = default_value;
     } else {
       MS_EXCEPTION_IF_CHECK_FAIL(node->GetCategory() == 0, "Error category of parameter.");
@@ -315,13 +327,17 @@ void ByteCodeGenerator::CheckInstrOffset(const ir::NodePtr &node) {
     "The offset of " + node->GetNodeName() + "(%" + std::to_string(node->GetNodeId()) + ") is not expected.");
 }
 
+bool IsExtendedArg(int arg) {
+  return (arg >> bits_per_byte) > 0;
+}
+
 void ByteCodeGenerator::GenerateInstr(ir::OpCode op, int arg) {
-  if (arg > 255) {
-    int ext_arg = arg >> 8;
-    co_code_.push_back(_Py_MAKECODEUNIT(EXTENDED_ARG, ext_arg));
+  if (IsExtendedArg(arg)) {
+    int ext_arg = arg >> bits_per_byte;
+    co_code_.push_back(MAKE_BYTE_CODE_UNIT(EXTENDED_ARG, ext_arg));
     arg &= 0xff;
   }
-  co_code_.push_back(_Py_MAKECODEUNIT(op, arg));
+  co_code_.push_back(MAKE_BYTE_CODE_UNIT(op, arg));
 }
 
 // co_lnotab_ : A string encoding the mapping from bytecode offsets to line numbers.
@@ -355,7 +371,6 @@ void ByteCodeGenerator::SetStartsLine(const ir::NodePtr &node) {
   co_lnotab_.push_back(dis);
   co_lnotab_.push_back(inc);
 }
-
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore

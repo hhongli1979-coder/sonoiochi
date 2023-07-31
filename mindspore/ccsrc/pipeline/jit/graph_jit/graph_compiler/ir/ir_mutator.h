@@ -25,7 +25,6 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 namespace ir {
-
 class IRMutator {
  public:
   /*
@@ -44,7 +43,7 @@ class IRMutator {
 
   /*! \brief functor type of visitor */
   using FMutate = NodeFunctor<NodePtr(const NodePtr &, IRMutator *)>;
-  /*! \return internal vtable*/
+  /*! \return internal vtable */
   static FMutate &vtable();
 
   // overloadable Mutate function.
@@ -82,7 +81,6 @@ class IRMutator {
 
 #define DISPATCH_TO_MUTATE(OP) \
   set_dispatch<OP>([](const NodePtr &node, IRMutator *m) { return m->Mutate_(std::static_pointer_cast<OP>(node)); })
-
 }  // namespace ir
 }  // namespace graph
 }  // namespace jit

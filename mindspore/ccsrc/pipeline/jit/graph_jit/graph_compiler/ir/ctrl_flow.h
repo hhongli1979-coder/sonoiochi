@@ -24,7 +24,6 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 namespace ir {
-
 namespace py = pybind11;
 
 /// \brief Parameter is is the class which represent a parameter of function or method
@@ -44,6 +43,11 @@ class Parameter : public Node {
   // \brief Destructor.
   virtual ~Parameter() override = default;
   JIT_DECLARE_PARENT(Parameter, Node);
+
+  static constexpr int POSITIONAL = 0;
+  static constexpr int VARIABLE = 1;
+  static constexpr int KEYWORD_ONLY = 2;
+  static constexpr int KEYWORD = 3;
 
   /**
    * \brief Set the id of this node.
@@ -729,7 +733,6 @@ class WhileNode : public Node {
 };
 
 using WhileNodePtr = std::shared_ptr<WhileNode>;
-
 }  // namespace ir
 }  // namespace graph
 }  // namespace jit

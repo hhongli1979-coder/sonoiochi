@@ -25,7 +25,6 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
-
 using CallableGraph = std::function<PyObject *(PyObject *, PyObject *)>;
 // Compiler to parse python byte code
 class Compiler {
@@ -35,7 +34,6 @@ class Compiler {
  private:
   Compiler() = default;
 };
-
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore

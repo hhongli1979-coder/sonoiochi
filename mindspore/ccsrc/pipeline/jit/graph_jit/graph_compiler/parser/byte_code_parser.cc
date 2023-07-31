@@ -20,7 +20,6 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
-
 namespace {
 template <typename T>
 T var_init(PyObject *obj) {
@@ -334,6 +333,7 @@ void ByteCodeParser::CallInstrMethod(const InstrPtr &instr) {
 }
 
 void ByteCodeParser::ParseInstructions(const py::list &instrs) {
+  const int bits_per_byte = 8;
   int extended_arg = 0;
   for (size_t index = 0; index < instrs.size(); index++) {
     InstrPtr instr = std::make_unique<Instr>(instrs[index]);
@@ -344,7 +344,7 @@ void ByteCodeParser::ParseInstructions(const py::list &instrs) {
       continue;
     }
     if (extended_arg != 0) {
-      instr->SetArg(extended_arg << 8 | instr->GetArg());
+      instr->SetArg(extended_arg << bits_per_byte | instr->GetArg());
       extended_arg = 0;
     }
     if (instr_method_map_.find(op_code) == instr_method_map_.end()) {
@@ -418,7 +418,7 @@ void ByteCodeParser::GeneratePostionalParameters() {
     std::string name = py::cast<std::string>(PyTuple_GET_ITEM(code_.co_varnames, index));
     ir::ParameterPtr param = std::make_shared<ir::Parameter>(index, name);
     // Set arg as positional parameter
-    param->SetCategory(0);
+    param->SetCategory(ir::Parameter::POSITIONAL);
     // Parameter with default values ​​are placed back position in the positional parameters list
     if (index >= (size_t)code_.co_argcount - defaults_.size()) {
       size_t defalut_value_index = index + defaults_.size() - (size_t)code_.co_argcount;
@@ -440,7 +440,7 @@ void ByteCodeParser::GenerateVariableParameter() {
   // Parameters order : { postional parameters, keyword only parameters, variable parameter, keyword parameter }
   ir::ParameterPtr param = std::make_shared<ir::Parameter>(code_.co_argcount, name);
   // set arg as var arg
-  param->SetCategory(1);
+  param->SetCategory(ir::Parameter::VARIABLE);
   func_->AddParameter(param);
 }
 
@@ -456,7 +456,7 @@ void ByteCodeParser::GenerateKeywordOnlyParameters() {
     ir::ParameterPtr param = std::make_shared<ir::Parameter>(index, name);
     index++;
     // set arg as kwonly arg
-    param->SetCategory(2);
+    param->SetCategory(ir::Parameter::KEYWORD_ONLY);
     ir::ValuePtr defalut_value = std::make_shared<ir::Value>(py::cast<py::object>(value));
     param->SetDefaultValue(defalut_value);
     func_->AddParameter(param);
@@ -473,7 +473,7 @@ void ByteCodeParser::GenerateKeywordParameter() {
   std::string name = py::cast<std::string>(PyTuple_GET_ITEM(code_.co_varnames, index));
   ir::ParameterPtr param = std::make_shared<ir::Parameter>(index, name);
   // set arg as kw arg
-  param->SetCategory(3);
+  param->SetCategory(ir::Parameter::KEYWORD);
   func_->AddParameter(param);
 }
 
@@ -1025,7 +1025,6 @@ void ByteCodeParser::ParseRaiseVarargs(const InstrPtr &instr) {
   node->SetLineNo(instr->GetStartsLine());
   SaveNode(node);
 }
-
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore

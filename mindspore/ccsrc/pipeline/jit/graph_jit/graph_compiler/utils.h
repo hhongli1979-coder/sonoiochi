@@ -24,7 +24,6 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
-
 class GraphUtils {
  public:
   // object is const when it has attr(const_arg) and the value of attr(const_arg) is true
@@ -74,7 +73,6 @@ class GraphUtils {
     return py::hasattr(obj, common::SafeCStr(attr)) && py::cast<bool>(py::getattr(obj, common::SafeCStr(attr)));
   }
 };
-
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore

@@ -25,7 +25,6 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 namespace ir {
-
 class IRVisitor {
  public:
   /*
@@ -43,7 +42,7 @@ class IRVisitor {
 
   /*! \brief functor type of visitor */
   using FVisit = NodeFunctor<void(const NodePtr &, IRVisitor *)>;
-  /*! \return internal vtable*/
+  /*! \return internal vtable */
   static FVisit &vtable();
 
   // overloadable visit function.
@@ -87,7 +86,6 @@ class IRVisitor {
 
 #define DISPATCH_TO_VISIT(OP) \
   set_dispatch<OP>([](const NodePtr &node, IRVisitor *v) { v->Visit_(std::static_pointer_cast<OP>(node)); })
-
 }  // namespace ir
 }  // namespace graph
 }  // namespace jit

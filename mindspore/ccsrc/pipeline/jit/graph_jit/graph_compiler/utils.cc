@@ -36,7 +36,6 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
-
 namespace {
 // Arg is mutable when it is mutable or it is meta tensor and it is not const
 bool IsMutableArg(const py::object &obj, const ValuePtr &value) {
@@ -222,7 +221,7 @@ PrimitivePtr GraphUtils::GetPrimitive(int op_code) {
 AnfNodePtr GraphUtils::GetMetaFuncGraph(int op_code) {
   static std::map<int, std::string> op_code_2_graph_name = {{UNARY_NEGATIVE, "negative"},
                                                             {UNARY_NOT, "logical_not"},
-                                                            {BINARY_POWER, "pow"},
+                                                            {BINARY_POWER, "pow_"},
                                                             {BINARY_MULTIPLY, "mul"},
                                                             {BINARY_MODULO, "mod"},
                                                             {BINARY_ADD, "add"},
@@ -398,7 +397,6 @@ void GraphUtils::InferAnfNode(const AnfNodePtr &node) {
     cnode->set_abstract(abs);
   }
 }
-
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore

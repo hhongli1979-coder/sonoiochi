@@ -20,7 +20,6 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 namespace ir {
-
 enum Kind {
   kKindUnknown,
   kKindValue,
@@ -62,7 +61,6 @@ enum Kind {
   kKindMakeFunction,
   kKindIntrinsic
 };
-
 }  // namespace ir
 }  // namespace graph
 }  // namespace jit

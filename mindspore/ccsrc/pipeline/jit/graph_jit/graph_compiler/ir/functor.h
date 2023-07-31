@@ -24,7 +24,6 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 namespace ir {
-
 template <typename FType>
 class NodeFunctor;
 
@@ -87,7 +86,6 @@ class NodeFunctor<R(const NodePtr &node, Args...)> {
 
 #define STATIC_IR_FUNCTOR(ClsName, FField) \
   static IR_ATTRIBUTE_UNUSED auto &__make_functor##_##ClsName##__COUNTER__ = ClsName::FField()
-
 }  // namespace ir
 }  // namespace graph
 }  // namespace jit

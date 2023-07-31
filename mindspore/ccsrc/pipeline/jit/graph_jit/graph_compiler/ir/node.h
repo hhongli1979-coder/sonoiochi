@@ -22,20 +22,12 @@
 #include <vector>
 #include "pipeline/jit/graph_jit/graph_compiler/ir/kind.h"
 #include "pipeline/jit/graph_jit/graph_compiler/ir/type.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
 namespace jit {
 namespace graph {
 namespace ir {
-
-constexpr uint32_t ConstStringHash(const char *str) {
-  uint32_t hash = 0;
-  while (*str) {
-    hash = hash * 31 + static_cast<uint32_t>(*str++);
-  }
-  return hash;
-}
-
 template <typename T>
 struct is_shared_ptr : public std::false_type {};
 template <typename T>
@@ -284,9 +276,8 @@ using NodePtrList = std::vector<NodePtr>;
   static bool IsDerivedFrom(uint32_t id) { return (id == current_t::kClassId) || parent_t::IsDerivedFrom(id); } \
   bool IsFromClass(uint32_t id) const override { return current_t::IsDerivedFrom(id); }                         \
   bool IsSameClass(uint32_t id) const override { return id == current_t::kClassId; }                            \
-  uint32_t GetClassId() const override { return current_t::kClassId; }                            \
+  uint32_t GetClassId() const override { return current_t::kClassId; }                                          \
   std::string GetNodeName() const override { return #current_t; }
-
 }  // namespace ir
 }  // namespace graph
 }  // namespace jit

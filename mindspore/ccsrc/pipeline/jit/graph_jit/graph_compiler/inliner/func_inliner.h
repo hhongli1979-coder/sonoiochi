@@ -23,7 +23,6 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
-
 namespace py = pybind11;
 
 class FuncInlineDetector : public ir::IRVisitor {
@@ -104,7 +103,6 @@ class FuncInliner : public ir::IRMutator {
 };
 
 using FuncInlinerPtr = std::shared_ptr<FuncInliner>;
-
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore

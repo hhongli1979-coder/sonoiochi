@@ -25,7 +25,6 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
-
 namespace py = pybind11;
 
 // ByteCodeParser to parse python byte code
@@ -167,7 +166,6 @@ class ByteCodeParser {
   std::vector<ir::NodePtrList *> nodes_;
   ir::NodePtr latest_gen_node_{nullptr};
 };
-
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore
