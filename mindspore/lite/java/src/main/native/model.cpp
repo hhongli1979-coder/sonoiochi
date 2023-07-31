@@ -284,6 +284,10 @@ jlong CheckAndConvertSharedPtrToPtr(JNIEnv *env, jobject thiz, jlong model_ptr) 
   if (is_shared) {
     std::shared_ptr<mindspore::Model> *model_shared_ptr =
       reinterpret_cast<std::shared_ptr<mindspore::Model> *>(model_ptr);
+    if (model_shared_ptr == nullptr) {
+      MS_LOG(ERROR) << "Model_shared_ptr nullptr.";
+      return jlong(nullptr);
+    }
     model_ptr_local = reinterpret_cast<jlong>((*model_shared_ptr).get());
   }
   return model_ptr_local;
