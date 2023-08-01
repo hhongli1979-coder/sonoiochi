@@ -382,7 +382,7 @@ void ForwardExecutor::DispatchBackendTask(const FrontendOpRunInfoPtr &op_run_inf
   backend_queue_->Push(backend_task);
 }
 
-void ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const StridesCalcFunc &strides_calc_func) {
+bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const ops::StridesCalcFunc &strides_calc_func) {
   op_run_info->is_view_oper = true;
   InferOutputAbstract(op_run_info);
 
@@ -399,7 +399,9 @@ void ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, con
 
   auto view_input_tensor = op_run_info->base_op_run_info.input_tensor[0];
   auto storage_info = strides_calc_func(op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_value);
-  MS_EXCEPTION_IF_NULL(storage_info);
+  if (storage_info == nullptr) {
+    return false;
+  }
 
   // Generate output abs by storage_info.
   op_run_info->base_op_run_info.abstract =
@@ -418,6 +420,7 @@ void ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, con
     ForwardOpGradImpl(op_run_info);
     UpdateStubTensor(op_run_info);
   }
+  return true;
 }
 
 void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
@@ -429,10 +432,11 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   SetCastForInputs(op_run_info);
 
   auto strides_calc_fun =
-    ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFun(op_run_info->base_op_run_info.op_name);
+    ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
   if (strides_calc_fun.has_value()) {
-    ProcessViewOp(op_run_info, strides_calc_fun.value());
-    return;
+    if (ProcessViewOp(op_run_info, strides_calc_fun.value())) {
+      return;
+    }
   }
   
   // Infer output abstract

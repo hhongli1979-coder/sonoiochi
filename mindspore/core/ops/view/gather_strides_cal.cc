@@ -41,18 +41,18 @@ TensorStorageInfoPtr GatherCalc(const PrimitivePtr &prim, const std::vector<Valu
     dim = GetValue<int64_t>(inputs[2]);
   }
   auto &storage_info = input_tensor->storage_info();
-  auto old_shape = input_tensor->shape();
-  dim = DynamicDimWrap(dim, old_shape.size());
   StridesVecotr old_strides;
+  ShapeVector old_shape;
+  size_t storage_offset{0};
   if (storage_info == nullptr) {
+    old_shape = input_tensor->shape();
     old_strides = GetOriStrides(old_shape);
   } else {
+    old_shape = storage_info->shape;
     old_strides = storage_info->strides;
+    storage_offset = storage_info->storage_offset;
   }
-  size_t storage_offset{0};
-  if (input_tensor->storage_info() != nullptr) {
-    storage_offset = input_tensor->storage_info()->storage_offset;
-  }
+  dim = DynamicDimWrap(dim, old_shape.size());
   auto data = input_indices->data_c();
   if (input_indices->Dtype()->type_id() == kNumberTypeInt32) {
     auto index = reinterpret_cast<int32_t *>(data);
@@ -61,10 +61,12 @@ TensorStorageInfoPtr GatherCalc(const PrimitivePtr &prim, const std::vector<Valu
     auto index = reinterpret_cast<int64_t *>(data);
     storage_offset += (*index) * old_strides[dim];
   }
-  (void)old_shape.erase(old_shape.begin() + dim);
-  (void)old_strides.erase(old_strides.begin() + dim);
+  auto new_strides = old_strides;
+  auto new_shape = old_shape;
+  (void)new_shape.erase(new_shape.begin() + dim);
+  (void)new_strides.erase(new_strides.begin() + dim);
   auto new_storage_info =
-    std::make_shared<TensorStorageInfo>(old_shape, old_strides, storage_offset, IsContiguous(old_shape, old_strides));
+    std::make_shared<TensorStorageInfo>(new_shape, new_strides, storage_offset,old_shape,old_strides, IsContiguous(new_shape, new_strides));
   return new_storage_info;
 }
 

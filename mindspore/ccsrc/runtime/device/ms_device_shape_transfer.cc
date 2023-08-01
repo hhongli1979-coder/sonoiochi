@@ -2362,7 +2362,7 @@ const std::string FormatHelper::GetBaseFormat(const std::string &format) {
 
 bool FormatHelper::IsBaseFormatType(const std::string &format) {
   const auto &iter = info.find(format);
-  if (iter = info.end()) {
+  if (iter == info.end()) {
     // 待实现
     MS_LOG(EXCEPTION) << "not found:" << format;
     return false;
