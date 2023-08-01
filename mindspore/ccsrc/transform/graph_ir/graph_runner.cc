@@ -14,6 +14,7 @@
  * Limitations under the License.
  */
 
+#include "utils/profile.h"
 #include "transform/graph_ir/graph_runner.h"
 #include <algorithm>
 #include <string>
@@ -364,6 +365,7 @@ Status GraphRunner::RunGraphWithStreamAsync(const RunOptions &options, void *str
 }
 
 Status GraphRunner::CompileGraph(const RunOptions &options, ::ge::CompiledGraphSummaryPtr *graph_summary) {
+  std::cout << "GraphRunner::CompileGraph" << std::endl;
   MS_EXCEPTION_IF_NULL(graph_summary);
   DfGraphWrapperPtr wrap_ptr = nullptr;
   auto name = options.name;
@@ -373,17 +375,27 @@ Status GraphRunner::CompileGraph(const RunOptions &options, ::ge::CompiledGraphS
   }
 
   MS_LOG(INFO) << "Start compile graph " << name;
-  ge::Status ge_ret = sess_->CompileGraph(static_cast<uint32_t>(wrap_ptr->id_));
+  auto start1 = GetTime();
+  ge::Status ge_ret = sess_->CompileGraph(static_cast<uint32_t>(wrap_ptr->id_)); // 海思不开源，只返回编译后的结果
+  auto end1 = GetTime();
+  std::cout << "GraphRunner::CompileGraph::CompileGraph" << std::endl;
+  MsProfile::StatTime("GraphRunner::CompileGraph::CompileGraph", end1 - start1);
+  
   if (ge_ret != ge::GRAPH_SUCCESS) {
     MS_LOG(ERROR) << "Call GE CompileGraph Failed, ret is: " << ge_ret;
     return Status::FAILED;
   }
 
   MS_LOG(INFO) << "Compile graph " << name << " success, start to get graph summary.";
-  *graph_summary = sess_->GetCompiledGraphSummary(static_cast<uint32_t>(wrap_ptr->id_));
+  auto start2 = GetTime();
+  *graph_summary = sess_->GetCompiledGraphSummary(static_cast<uint32_t>(wrap_ptr->id_)); // 并且返回对应id编好返回
+  auto end2 = GetTime();
+  std::cout << "GraphRunner::CompileGraph::GetCompiledGraphSummary" << std::endl;
+  MsProfile::StatTime("GraphRunner::CompileGraph::GetCompiledGraphSummary", end2 - start2);
+
   MS_EXCEPTION_IF_NULL(*graph_summary);
   MS_LOG(INFO) << "Get graph summary success for graph " << name;
-  return Status::SUCCESS;
+  return Status::SUCCESS;  // 编译完成后返回成功还是失败
 }
 
 Status GraphRunner::SetConstMemory(const RunOptions &options, const void *const memory, size_t size) {

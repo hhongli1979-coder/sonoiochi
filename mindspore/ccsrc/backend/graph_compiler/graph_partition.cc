@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "utils/profile.h"
 #include "backend/graph_compiler/graph_partition.h"
 #include <algorithm>
 #include <map>
@@ -683,9 +684,10 @@ void ProcessCloseFollowing(const FuncGraphPtr &graph, const AnfNodePtr &cut_node
 }  // namespace
 
 GraphPartition::GraphPartition(const std::vector<PrimitivePtr> &cut_list, const std::string &backend_name)
-    : cut_list_(cut_list), backend_name_(backend_name) {}
+    : cut_list_(cut_list), backend_name_(backend_name) {} // 给cut_list_赋值，调用在backend_base.cc::267
 
-bool GraphPartition::IsCut(const AnfNodePtr &node) {
+bool GraphPartition::IsCut(const AnfNodePtr &node) { // 判断节点是否需要切图
+  std::cout << "GraphPartition::IsCut" << std::endl;
   MS_EXCEPTION_IF_NULL(node);
   if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>();
@@ -701,25 +703,37 @@ bool GraphPartition::IsCut(const AnfNodePtr &node) {
       }
       return true;
     }
+    auto start1 = GetTime();
     auto node_prim = GetValueNode<PrimitivePtr>(fn);
-    for (auto &prim : cut_list_) {
+    for (auto &prim : cut_list_) { // 判断节点是否属于cut_list_，属于cut_list_的就切图，graph_partition.cc::621
       MS_EXCEPTION_IF_NULL(prim);
       if (prim->name() == node_prim->name()) {
         if (prim->name() == prim::kPrimBpropCut->name()) {
+          auto start2 = GetTime();
           auto ms_context = MsContext::GetInstance();
           MS_EXCEPTION_IF_NULL(ms_context);
           ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_HOOK, true);
+          auto end2 = GetTime();
+          std::cout << "GraphPartition::IsCut::if (prim->name() == prim::kPrimBpropCut->name())" << std::endl;
+          MsProfile::StatTime("GraphPartition::IsCut::if (prim->name() == prim::kPrimBpropCut->name())", end2 - start2);
         }
         if ((backend_name_ == kMsConvert || backend_name_ == kGeVm) && prim->name() == prim::kPrimMakeTuple->name()) {
           if (inputs.size() <= 1) {
             return false;
           }
+          auto start3 = GetTime();
           auto ret = IsSubGraph(inputs[1]);
+          auto end3 = GetTime();
+          std::cout << "GraphPartition::IsCut::IsSubGraph" << std::endl;
+          MsProfile::StatTime("GraphPartition::IsCut::IsSubGraph", end3 - start3);
           return ret;
         }
         return true;
       }
     }
+    auto end1 = GetTime();
+    std::cout << "GraphPartition::IsCut::for (auto &prim : cut_list_)" << std::endl;
+    MsProfile::StatTime("GraphPartition::IsCut::for (auto &prim : cut_list_)", end1 - start1);
   }
   return false;
 }
@@ -731,43 +745,89 @@ bool IsAnyTypeCut(const AnfNodePtr &node) {
 }
 }  // namespace
 
-std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph, bool *multi_target) {
-  MS_EXCEPTION_IF_NULL(graph);
+std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph, bool *multi_target) { // 图入口
+  std::cout << "GraphPartition::Partition" << std::endl;
+  MS_EXCEPTION_IF_NULL(graph);                // 前端图叫FuncGraph，后端图叫KernelGraph，数据结构差不多，只不过存的信息稍微不一样
+
+  auto start1 = GetTime();
   auto nodes = TopoSort(graph->get_return());
+  auto end1 = GetTime();
+    std::cout << "GraphPartition::Partition::TopoSort" << std::endl;
+  MsProfile::StatTime("GraphPartition::Partition::TopoSort", end1 - start1);
+
   MS_LOG(DEBUG) << "Split all nodes size:" << nodes.size();
+
+  auto start2 = GetTime();
   bool contain_multi_target = ContainMultiTarget(nodes);
+  auto end2 = GetTime();
+    std::cout << "GraphPartition::Partition::ContainMultiTarget" << std::endl;
+  MsProfile::StatTime("GraphPartition::Partition::ContainMultiTarget", end2 - start2);
+
   if (multi_target != nullptr) {
     *multi_target = contain_multi_target;
   }
 
+  auto start3 = GetTime();
   auto context_ptr = MsContext::GetInstance();
+  auto end3 = GetTime();
+    std::cout << "GraphPartition::Partition::GetInstance" << std::endl;
+  MsProfile::StatTime("GraphPartition::Partition::GetInstance", end3 - start3);
+
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto enable_loop_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK);
   std::string default_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (contain_multi_target || !enable_loop_sink) {
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_PARALLEL_SPLIT)) {
+      auto start4 = GetTime();
       auto other_target = GetOtherTarget(nodes);
+      auto end4 = GetTime();
+      std::cout << "GraphPartition::Partition::GetOtherTarget" << std::endl;
+      MsProfile::StatTime("GraphPartition::Partition::GetOtherTarget", end4 - start4);
+
+      auto start5 = GetTime();
       nodes = ParallelSort(graph, default_target, other_target);
+      auto end5 = GetTime();
+      std::cout << "GraphPartition::Partition::ParallelSort" << std::endl;
+      MsProfile::StatTime("GraphPartition::Partition::ParallelSort", end5 - start5);
     } else {
+      auto start6 = GetTime();
       nodes = SplitSort(graph, default_target);
+      auto end6 = GetTime();
+      std::cout << "GraphPartition::Partition::SplitSort" << std::endl;
+      MsProfile::StatTime("GraphPartition::Partition::SplitSort", end6 - start6);
     }
+    auto start7 = GetTime();
     nodes = ReorderVirtualNode(nodes, prim::kPrimTupleGetItem);
+    auto end7 = GetTime();
+    std::cout << "GraphPartition::Partition::ReorderVirtualNode" << std::endl;
+    MsProfile::StatTime("GraphPartition::Partition::ReorderVirtualNode", end7 - start7);
+
+    auto start8 = GetTime();
     nodes = ReorderVirtualNode(nodes, prim::kPrimDepend);
+    auto end8 = GetTime();
+    std::cout << "GraphPartition::Partition::ReorderVirtualNode" << std::endl;
+    MsProfile::StatTime("GraphPartition::Partition::ReorderVirtualNode", end8 - start8);
   }
+
   std::vector<GraphSegmentPtr> segments;
   std::vector<AnfNodePtr> segment_nodes;
   std::map<AnfNodePtr, GraphSegmentPtr> node_to_segment;
   std::string last_target;
   mindspore::HashSet<AnfNodePtr> has_cut;
   mindspore::HashMap<AnfNodePtr, std::vector<AnfNodePtr>> close_following;
-  for (auto &node : nodes) {
+  auto start9 = GetTime();
+  for (auto &node : nodes) { // 开始切图，进行拓扑排序
     MS_EXCEPTION_IF_NULL(node);
     if (has_cut.find(node) != has_cut.end()) {
       continue;
     }
     (void)has_cut.insert(node);
     ProcessCloseFollowing(graph, node, &close_following);
-    if (IsCut(node)) {
+    auto start10 = GetTime();
+    if (IsCut(node)) {  // 判断每个节点是否需要切图，graph_partition.cc::623
+      auto end10 = GetTime();
+      std::cout << "GraphPartition::Partition::IsCut(node)" << std::endl;
+      MsProfile::StatTime("GraphPartition::Partition::IsCut(node)", end10 - start10);
       std::vector<AnfNodePtr> need_in_segement;
       for (auto &seg_node : segment_nodes) {
         auto iter = close_following.find(seg_node);
@@ -785,16 +845,30 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
         MS_LOG(INFO) << "Find succ push to segment: " << succ->DebugString();
         segment_nodes.push_back(succ);
       }
+      auto start11 = GetTime();
       NodesToSegments(segment_nodes, &segments, &node_to_segment);
+      auto end11 = GetTime();
+      std::cout << "GraphPartition::Partition::IsCut::NodesToSegments" << std::endl;
+      MsProfile::StatTime("GraphPartition::Partition::IsCut::NodesToSegments", end11 - start11);
       segment_nodes.clear();
       segment_nodes.emplace_back(node);
       auto segment = std::make_shared<GraphSegment>(segment_nodes, true);
       segments.push_back(segment);
       segment_nodes.clear();
+      auto end12 = GetTime();
+      std::cout << "GraphPartition::Partition::if (IsCut(node))" << std::endl;
+      MsProfile::StatTime("GraphPartition::Partition::if (IsCut(node))", end12 - end10);
     } else if (node->isa<CNode>()) {
+      auto end10 = GetTime();
+      std::cout << "GraphPartition::Partition::IsCut(node)" << std::endl;
+      MsProfile::StatTime("GraphPartition::Partition::IsCut(node)", end10 - start10);
       std::string cur_target = GetCNodeTarget(node);
       if (cur_target != last_target && !last_target.empty()) {
+        auto start13 = GetTime();
         NodesToSegments(segment_nodes, &segments, &node_to_segment);
+        auto end13 = GetTime();
+        std::cout << "GraphPartition::Partition::isa<CNode>::NodesToSegments" << std::endl;
+        MsProfile::StatTime("GraphPartition::Partition::isa<CNode>::NodesToSegments", end13 - start13);
         segment_nodes.clear();
       }
       last_target = cur_target;
@@ -803,13 +877,26 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
         NodesToSegments(segment_nodes, &segments, &node_to_segment);
         segment_nodes.clear();
       }
+      auto end14 = GetTime();
+      std::cout << "GraphPartition::Partition::node->else if (node->isa<CNode>())" << std::endl;
+      MsProfile::StatTime("GraphPartition::Partition::node->else if (node->isa<CNode>())", end14 - end10);
     }
   }
+  auto end15 = GetTime();
+  std::cout << "GraphPartition::Partition::for (auto &node : nodes)" << std::endl;
+  MsProfile::StatTime("GraphPartition::Partition::for (auto &node : nodes)", end15 - start9);
+
   MS_LOG(DEBUG) << "Segment size:" << segments.size();
+
+  auto start16 = GetTime();
   if (contain_multi_target) {
     AddSegmentDependency(graph, node_to_segment);
     RemoveUselessDependency(&segments);
   }
+  auto end16 = GetTime();
+  std::cout << "GraphPartition::Partition::if (contain_multi_target)" << std::endl;
+  MsProfile::StatTime("GraphPartition::Partition::if (contain_multi_target)", end16 - start16);
+
   return segments;
 }
 }  // namespace compile

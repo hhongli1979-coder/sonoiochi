@@ -155,6 +155,7 @@ void AscendKernelExecutor::AddMindIRPass(const KernelGraphPtr &graph) const {
 }
 
 void AscendKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
+  std::cout << "AscendKernelExecutor::OptimizeGraph" << std::endl;
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);

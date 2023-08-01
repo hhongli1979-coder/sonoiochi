@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "utils/profile.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include <numeric>
 #include <map>
@@ -430,46 +431,88 @@ GraphId CompileAnyTypeInputGraph(const KernelGraphPtr &graph, const AnfNodePtrLi
 }
 }  // namespace
 
-GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
+GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, // 编译每个segment
                                     const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
                                     const DeviceContext *device_context, device::RunMode run_mode,
                                     bool run_in_pynative) {
+  std::cout << "GraphCompiler::CompileGraph" << std::endl;
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(INFO) << "Status record: start compile graph.";
-  auto nodes = segment->nodes_;
+  auto nodes = segment->nodes_; // 拿出segment的nodes
   auto device_target = device_context->GetDeviceType();
   const auto &outputs = io_nodes.second;
   // Generate kernel graph.
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);
-  KernelGraphPtr graph =
+
+  auto start1 = GetTime();
+  KernelGraphPtr graph = // 用nodes构造出一个KernelGraph，后端图就出来了，后端编译的KernelGraph
     session_->ConstructKernelGraph(nodes, outputs, device_target, true, IsEnableZeroCopy(run_in_pynative));
+  auto end1 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::ConstructKernelGraph" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraph::ConstructKernelGraph", end1 - start1);
+
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 1);
   MS_EXCEPTION_IF_NULL(graph);
   const auto &inputs = io_nodes.first;
   if (!run_in_pynative && common::GetEnv("MS_RUNTIME_COMPILE") == "1" && common::AnfAlgo::IsAnyTypeInput(inputs)) {
     return CompileAnyTypeInputGraph(graph, outputs, device_context);
   }
-  SetRunGraphBySingleOpFlag(graph);
+  auto start2 = GetTime();
+  SetRunGraphBySingleOpFlag(graph); // 很多pass，会有一些pass优化（需要学习）
+  auto end2 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::SetRunGraphBySingleOpFlag" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraph::SetRunGraphBySingleOpFlag", end2 - start2);
+
+  auto start3 = GetTime();
   SetGraphDependency(graph, segment);
+  auto end3 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::SetGraphDependency" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraph::SetGraphDependency", end3 - start3);
+
+  auto start4 = GetTime();
   graph->UpdateGraphAquireGilAttr();
+  auto end4 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::UpdateGraphAquireGilAttr" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraph::UpdateGraphAquireGilAttr", end4 - start4);
+
+  auto start5 = GetTime();
   opt::OptimizationWithoutBackend(graph);
+  auto end5 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::OptimizationWithoutBackend" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraph::OptimizationWithoutBackend", end5 - start5);
+
+  auto start6 = GetTime();
   // Unify the MindIR, must be before of the graph optimization.
   auto kernel_executor = device_context->GetKernelExecutor(false);
   if (kernel_executor != nullptr) {
     kernel_executor->AddMindIRPass(graph);
   }
+  auto end6 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::AddMindIRPass" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraph::AddMindIRPass", end6 - start6);
+
+  auto start7 = GetTime();
   graph->SetInputNodes();
+  auto end7 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::SetInputNodes" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraph::SetInputNodes", end7 - start7);
+
+  auto start8 = GetTime();
   auto manager = MakeManager({graph});
   if (manager) {
     manager->AddFuncGraph(graph);
     graph->set_manager(manager);
-  }
+  } // 走完Pass之后走到Ge的流程，判断是ge并且是Ascend，IsEnableRefMode不用管之后会删掉，这个分支不用管，直接看下面的
+  auto end8 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::MakeManager" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraph::MakeManager", end8 - start8);
+
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->backend_policy() == "ge" && device_target == device::DeviceType::kAscend &&
-      !common::IsEnableRefMode()) {
+      !common::IsEnableRefMode()) { // 现在跑大模型IsEnableRefMode都是True，跑门禁才用False
     MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
     if (!device_context->graph_executor_->CompileGraph(graph, {})) {
       MS_LOG(EXCEPTION) << "Compile graph failed: " << graph->graph_id();
@@ -478,8 +521,18 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
     graph->set_front_outputs(outputs);
     return graph->graph_id();
   }
+
+  auto start9 = GetTime();
   session_->SetInputNodeUsage(graph, manager);
+  auto end9 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::SetInputNodeUsage" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraph::SetInputNodeUsage", end9 - start9);
+
+  auto start10 = GetTime();
   graph->SetOptimizerFlag();
+  auto end10 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::SetOptimizerFlag" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraph::SetOptimizerFlag", end10 - start10);
 
   if (run_mode == device::RunMode::kUnknown) {
     graph->set_run_mode(device_context->GetRunMode(graph));
@@ -494,13 +547,22 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
     graphkernel::GraphKernelFlags::GetInstance().CheckSupport();
     graph_id = graph->graph_id();
   } else {
-    graph_id = CompileGraphImpl(graph, device_context, run_in_pynative);
+    auto start11 = GetTime();
+    graph_id = CompileGraphImpl(graph, device_context, run_in_pynative); // 走到这里进行编译，graph_compiler.cc::598
+    auto end11 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::CompileGraphImpl" << std::endl;
+    MsProfile::StatTime("GraphCompiler::CompileGraph::CompileGraphImpl", end11 - start11);
   }
 
   graph->set_front_outputs(outputs);
 
   graph->set_root_graph_id(graph_id);
+
+  auto start12 = GetTime();
   session_->DumpGraphs({graph});
+  auto end12 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::DumpGraphs" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraph::DumpGraphs", end12 - start12);
 
   // The graph is not compiled yet in PyNative Mode.
   // Need to cache output latter when the graph is compiled.
@@ -508,9 +570,19 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
     // Cache the backend graph output nodes to front nodes with output index.
     auto backend_node = graph->output();
     MS_EXCEPTION_IF_NULL(backend_node);
+
+    auto start13 = GetTime();
     graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, outputs);
+    auto end13 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::CacheGraphOutputToFrontNodeWithIndex" << std::endl;
+    MsProfile::StatTime("GraphCompiler::CompileGraph::CacheGraphOutputToFrontNodeWithIndex", end13 - start13);
   }
+
+  auto start14 = GetTime();
   AnfAlgo::UpdateGraphValidRefPair(graph);
+  auto end14 = GetTime();
+  std::cout << "GraphCompiler::CompileGraph::UpdateGraphValidRefPair" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraph::UpdateGraphValidRefPair", end14 - start14);
 
   MS_LOG(INFO) << "Status record: end compile graph. graph id: " << graph_id;
   return graph_id;
@@ -695,6 +767,7 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
 
 GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context,
                                         bool run_in_pynative) const {
+  std::cout << "GraphCompiler::CompileGraphImplStart" << std::endl;
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(session_);
@@ -702,7 +775,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   MS_EXCEPTION_IF_NULL(context);
   if (use_cache_to_compile_graph_) {
     UseCacheToCompileGraphImpl(graph, device_context);
-  } else {
+  } else { // 需要测试编译性能速度，视频16:30
 #ifdef ENABLE_DUMP_IR
     if (context->CanDump(kIntroductory)) {
       // Dump .pb graph before graph optimization.
@@ -712,17 +785,29 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     MS_EXCEPTION_IF_NULL(device_context->GetKernelExecutor(false));
     // Execute optimization pass.
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageOptimizeGraph, 1, 0, 0);
-    device_context->GetKernelExecutor(false)->OptimizeGraph(graph);
+
+    auto start2 = GetTime();
+    device_context->GetKernelExecutor(false)->OptimizeGraph(graph); // 走到这里获取KernelExecutor，ge_kernel_executor.cc::259
+    auto end2 = GetTime();
+    std::cout << "GraphCompiler::CompileGraphImpl::GetKernelExecutor(false)->OptimizeGraph" << std::endl;
+    MsProfile::StatTime("GraphCompiler::CompileGraphImpl::GetKernelExecutor(false)->OptimizeGraph", end2 - start2);
+
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageOptimizeGraph, 1, 0, 1);
     // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
     // 'KernelMod' is real executive object of kernel.
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 0);
+
+    auto start3 = GetTime();
     device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 1);
+    auto end3 = GetTime();
+    std::cout << "GraphCompiler::CompileGraphImpl::GetKernelExecutor(false)->CreateKernel(graph->execution_order())" << std::endl;
+    MsProfile::StatTime("GraphCompiler::CompileGraphImpl::GetKernelExecutor(false)->CreateKernel(graph->execution_order())", end3 - start3);
 
     // Kernels that are not supported by other device can be backed off and rebuilt on the CPU.
 #ifdef WITH_BACKEND
     if (!graph->is_from_single_op()) {
+      auto start4 = GetTime();
       auto cpu_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
         {kCPUDevice, device_context->device_context_key().device_id_});
       MS_EXCEPTION_IF_NULL(cpu_device_context);
@@ -730,6 +815,9 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
         dynamic_cast<device::cpu::CPUKernelExecutor *>(cpu_device_context->GetKernelExecutor(false).get());
       MS_EXCEPTION_IF_NULL(cpu_executor);
       cpu_executor->RebuildKernelSelectBackoffOp(graph->execution_order());
+      auto end4 = GetTime();
+    std::cout << "GraphCompiler::CompileGraphImpl::if (!graph->is_from_single_op())" << std::endl;
+      MsProfile::StatTime("GraphCompiler::CompileGraphImpl::if (!graph->is_from_single_op())", end4 - start4);
     }
 #endif
 
@@ -764,14 +852,29 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   if (export_compile_cache_) {
     session_->CacheKernelGraph(graph);
   }
+
   // Adjust kernel graph before run graph.
-  device_context->GetKernelExecutor(false)->PreprocessBeforeRun(graph);
+  auto start10 = GetTime();
+  device_context->GetKernelExecutor(false)->PreprocessBeforeRun(graph); // 前面一些乱七八糟的然后走到核心，ge_kernel_executor.cc::332
+  auto end10 = GetTime();
+  std::cout << "GraphCompiler::CompileGraphImpl::GetKernelExecutor(false)->PreprocessBeforeRun(graph)" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraphImpl::GetKernelExecutor(false)->PreprocessBeforeRun(graph)", end10 - start10);
+
   graph->UpdateInternalParameter();
+
+  auto start12 = GetTime();
   // Set device target for parameter affinity.
   AnfAlgo::SetParameterDeviceTarget(graph);
+  auto end12 = GetTime();
+  std::cout << "GraphCompiler::CompileGraphImpl::SetParameterDeviceTarget" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraphImpl::SetParameterDeviceTarget", end12 - start12);
 
+  auto start13 = GetTime();
   // Create device address for all anf nodes of graph.
   CreateDeviceAddress(graph, device_context);
+  auto end13 = GetTime();
+  std::cout << "GraphCompiler::CompileGraphImpl::CreateDeviceAddress" << std::endl;
+  MsProfile::StatTime("GraphCompiler::CompileGraphImpl::CreateDeviceAddress", end13 - start13);
 
 #if defined(__linux__) && defined(WITH_BACKEND)
   // Set device address for embedding cache parameter, only enable when enable embedding cache mode.
@@ -780,6 +883,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 #endif
 
   SetSummaryNodesRefCount(graph.get());
+
 #ifdef ENABLE_DUMP_IR
   // Dump .pb graph after graph optimization.
   if (context->CanDump(kIntroductory)) {
@@ -799,6 +903,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 #endif
 
   graph->EnableRuntimeCache();
+
   return graph->graph_id();
 }
 

@@ -297,11 +297,13 @@ void CheckControlFlowDynamicShape(const std::vector<KernelGraphPtr> &all_graphs)
 void AscendSession::Init(uint32_t device_id) { InitExecutor(kAscendDevice, device_id); }
 
 void AscendSession::UnifyMindIR(const KernelGraphPtr &graph) {
+  std::cout << "AscendSession::UnifyMindIRStart" << std::endl;
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start unify mindir. graph id: " << graph->graph_id();
   SessionBasic::UnifyMindIR(graph);
   opt::AscendUnifyMindIR(graph);
   MS_LOG(INFO) << "Status record: end unify mindir. graph id: " << graph->graph_id();
+  std::cout << "AscendSession::UnifyMindIREnd" << std::endl;
 }
 
 void AscendSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,

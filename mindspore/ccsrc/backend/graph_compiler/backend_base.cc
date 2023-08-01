@@ -22,6 +22,7 @@
 #include <windows.h>
 #endif
 
+#include "utils/profile.h"
 #include "backend/graph_compiler/transform.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/common/utils/callbacks.h"
@@ -264,9 +265,9 @@ MindRTBackendBase::MindRTBackendBase(const std::string &backend_name, const std:
   root_graph_ = nullptr;
   auto ms_context = MsContext::GetInstance();
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
-  auto &cut_list = pynative_mode ? GetControlOps() : GetMsNonlinearOps();
+  auto &cut_list = pynative_mode ? GetControlOps() : GetMsNonlinearOps(); // 依据模式判断cut_list包含哪些节点，transform.cc::53,59
 
-  graph_partition_ = std::make_shared<GraphPartition>(cut_list, backend_name);
+  graph_partition_ = std::make_shared<GraphPartition>(cut_list, backend_name); // make_shared cut_list，backend_base.cc::265
   graph_compiler_ = std::make_shared<GraphCompiler>();
 
   const auto &device_context =
@@ -602,6 +603,7 @@ void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::
 }
 
 void MindRTBackendBase::CompileGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
+  std::cout << "MindRTBackendBase::CompileGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode)" << std::endl;
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(graph_partition_);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
@@ -614,42 +616,60 @@ void MindRTBackendBase::CompileGraph(const FuncGraphPtr &func_graph, device::Run
   MS_LOG(INFO) << "Compile graph: " << func_graph->ToString() << ", Split segments size: " << segments.size();
 
   // Foreach the segments to compile graph.
-  for (const auto &segment : segments) {
+  for (const auto &segment : segments) { // 对每个segment进行编译，backend_base.cc::612
     CompileGraph(segment, run_mode);
   }
 }
 
-void MindRTBackendBase::CompileGraph(const GraphSegmentPtr &segment, device::RunMode run_mode) {
+void MindRTBackendBase::CompileGraph(const GraphSegmentPtr &segment, device::RunMode run_mode) { // 编译每个segment
+  std::cout << "MindRTBackendBase::CompileGraph(const GraphSegmentPtr &segment, device::RunMode run_mode)" << std::endl;
   MS_EXCEPTION_IF_NULL(segment);
   // Compile the normal nodes, which doesn't contain the cut node.
   if (segment->nodes_.size() == 0) {
     MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The segments size is 0.";
   }
   if (!segment->is_cut_) {
+    auto start1 = GetTime();
     MS_EXCEPTION_IF_NULL(segment->nodes_[0]);
     MS_LOG(INFO) << "Compile normal segment, the first node: " << segment->nodes_[0]->DebugString();
 
+    auto start2 = GetTime();
     // Get the device context.
     const auto &cur_device_name = GetCNodeTarget(segment->nodes_[0]);
     const auto &device_context =
       device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({cur_device_name, device_id_});
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
+    auto end2 = GetTime();
+    std::cout << "MindRTBackendBase::CompileGraph::GetOrCreateDeviceContext" << std::endl;
+    MsProfile::StatTime("MindRTBackendBase::CompileGraph::GetOrCreateDeviceContext", end2 - start2);
 
+    auto start3 = GetTime();
     // Transform nodes to inputs and outputs.
     FuncGraphPtr fg;
     AnfNodePtrList inputs;
     AnfNodePtrList outputs;
     std::tie(fg, inputs, outputs) = TransformSegmentToAnfGraph(segment->nodes_);
+    auto end3 = GetTime();
+    std::cout << "MindRTBackendBase::CompileGraph::TransformSegmentToAnfGraph" << std::endl;
+    MsProfile::StatTime("MindRTBackendBase::CompileGraph::TransformSegmentToAnfGraph", end3 - start3);
 
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     GraphId graph_id;
     if (root_graph_->has_flag(kFlagEnableRunGraphBySingleOp)) {
+      auto start4 = GetTime();
       graph_id = graph_compiler_->CompileDynamicGraph(segment, outputs, device_context);
+      auto end4 = GetTime();
+      std::cout << "MindRTBackendBase::CompileGraph::CompileDynamicGraph" << std::endl;
+      MsProfile::StatTime("MindRTBackendBase::CompileGraph::CompileDynamicGraph", end4 - start4);
     } else {
+      auto start5 = GetTime(); // 每个segment调用这个CompileGraph，graph_compiler.cc::345
       graph_id = graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), device_context, run_mode,
                                                ms_execution_mode_ == kPynativeMode);
+      auto end5 = GetTime();
+      std::cout << "MindRTBackendBase::CompileGraph::CompileGraph" << std::endl;
+      MsProfile::StatTime("MindRTBackendBase::CompileGraph::CompileGraph", end5 - start5);
       if (graph_compiler_->Fetch(graph_id)->has_flag(kFlagEnableRunGraphBySingleOp)) {
         MS_LOG(INFO)
           << "Set kFlagEnableRunGraphBySingleOp: require the root_graph and subgraph to have the same markings ";
@@ -666,7 +686,11 @@ void MindRTBackendBase::CompileGraph(const GraphSegmentPtr &segment, device::Run
     } else {
       (void)func_graph_to_kernel_graph_ids_[func_graph].back().emplace_back(graph_id);
     }
+    auto end1 = GetTime();
+    std::cout << "MindRTBackendBase::CompileGraph::CompileGraph" << std::endl;
+    MsProfile::StatTime("MindRTBackendBase::CompileGraph::if (!segment->is_cut_)", end1 - start1);
   } else {
+    auto start6 = GetTime();
     // Compile the cut node.
     auto cut_node = segment->nodes_[0];
     MS_EXCEPTION_IF_NULL(cut_node);
@@ -678,6 +702,9 @@ void MindRTBackendBase::CompileGraph(const GraphSegmentPtr &segment, device::Run
       MS_EXCEPTION_IF_NULL(func_graph);
       (void)func_graph_to_kernel_graph_ids_[func_graph].emplace_back(std::vector<GraphId>());
     }
+    auto end6 = GetTime();
+    std::cout << "MindRTBackendBase::CompileGraph::Compile the cut node" << std::endl;
+    MsProfile::StatTime("MindRTBackendBase::CompileGraph::Compile the cut node", end6 - start6);
   }
 }
 
@@ -861,6 +888,8 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   AnfUtils::CloseAbstractLock();
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRunGraph, 1, 0, 1);
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
+  MsProfile::Print();
+  MsProfile::Reset();
 }
 
 std::string MindRTBackendBase::GetRandomStatus(const ActorInfo &actor_info) {

@@ -339,7 +339,7 @@ void SetTraining(const DfGraphConvertorPtr &converter, bool training) {
 void BuildGraph(const std::string &name, const DfGraphConvertorPtr &converter,
                 const std::map<std::string, std::shared_ptr<tensor::Tensor>> &maps) {
   MS_EXCEPTION_IF_NULL(converter);
-  (void)converter->ConvertAllNode().InitParam(maps).BuildGraph(name);
+  (void)converter->ConvertAllNode().InitParam(maps).BuildGraph(name); // Build最后就会调用一堆ConvertAllNode, convert.cc::761
 }
 
 void GenerateBroadcastGraph(const DfGraphConvertorPtr &converter, const TensorOrderMap &tensors) {

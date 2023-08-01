@@ -16,6 +16,7 @@
  * limitations under the License.
  */
 
+#include "utils/profile.h"
 #include "backend/graph_compiler/transform.h"
 
 #include <algorithm>
@@ -50,13 +51,13 @@ const std::vector<PrimitivePtr> &GetNonlinearOps() {
   return nonlinear_ops;
 }
 
-const std::vector<PrimitivePtr> &GetControlOps() {
+const std::vector<PrimitivePtr> &GetControlOps() { // Pynative模式的cut_list
   static std::vector<PrimitivePtr> control_ops = {prim::kPrimReturn, prim::kPrimPartial, prim::kPrimSwitch,
                                                   prim::kPrimMakeTuple, prim::kPrimSwitchLayer};
   return control_ops;
 }
 
-const std::vector<PrimitivePtr> &GetMsNonlinearOps() {
+const std::vector<PrimitivePtr> &GetMsNonlinearOps() { // Graph模式的cut_list
   static const std::vector<PrimitivePtr> ms_nonlinear_ops = {prim::kPrimReturn,   prim::kPrimPartial,
                                                              prim::kPrimSwitch,   prim::kPrimMakeTuple,
                                                              prim::kPrimBpropCut, prim::kPrimSwitchLayer};

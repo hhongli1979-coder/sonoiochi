@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "utils/profile.h"
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
 #include <utility>
 #include <algorithm>
@@ -274,27 +275,45 @@ void GeKernelExecutor::AddMindIRPass(const KernelGraphPtr &graph) const {
 }
 
 void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
+  std::cout << "GeKernelExecutor::OptimizeGraph" << std::endl;
   // will be cached by OpCompileInfo
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   // GE graph run mode do optimize in ProcessBeforeRun
   if (kernel_graph->is_graph_run_mode() && common::IsEnableRefMode()) {
-    return;
+    return; // 如果是Graph模式就直接返回，因为下面都是ACL单算子流程，Graph模式的话就什么也不做
   }
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 0);
+
+  auto start1 = GetTime();
   AscendGraphOptimization::GetInstance().OptimizeACLGraph(kernel_graph);
+  auto end1 = GetTime();
+  std::cout << "GeKernelExecutor::OptimizeGraph::OptimizeACLGraph" << std::endl;
+  MsProfile::StatTime("GeKernelExecutor::OptimizeGraph::OptimizeACLGraph", end1 - start1);
+
   // select kernel
   const auto &kernels = kernel_graph->execution_order();
   for (const auto &kernel : kernels) {
+    auto start2 = GetTime();
     auto [kernel_type, kernel_info_list] = QueryKernelType(kernel);
+    auto end2 = GetTime();
+    std::cout << "GeKernelExecutor::OptimizeGraph::QueryKernelType" << std::endl;
+    MsProfile::StatTime("GeKernelExecutor::OptimizeGraph::QueryKernelType", end2 - start2);
+
     if (kernel_type == KernelType::UNKNOWN_KERNEL_TYPE) {
       MS_LOG(EXCEPTION) << "Query kernel type failed, node name: " << kernel->fullname_with_scope()
                         << ", node info: " << kernel->DebugString();
     }
+    auto start3 = GetTime();
     // in this func, no select process, acl/aicpu/host kernel may not support pre node's format.
     GenerateKernelBuildInfo(kernel, kernel_type);
+    auto end3 = GetTime();
+    std::cout << "GeKernelExecutor::OptimizeGraph::GenerateKernelBuildInfo" << std::endl;
+    MsProfile::StatTime("GeKernelExecutor::OptimizeGraph::GenerateKernelBuildInfo", end3 - start3);
+
     if (kernel_type != ACL_KERNEL && kernel_type != OPAPI_KERNEL) {
+      auto start4 = GetTime();
       auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel->kernel_info());
       MS_EXCEPTION_IF_NULL(kernel_info);
       auto build_info = kernel_info->select_kernel_build_info();
@@ -309,9 +328,17 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
                                 << ", node: " << kernel->fullname_with_scope()
                                 << KernelSelectDebugString(build_info, kernel_info_list);
       }
+      auto end4 = GetTime();
+      std::cout << "GeKernelExecutor::OptimizeGraph::if (kernel_type != ACL_KERNEL)" << std::endl;
+      MsProfile::StatTime("GeKernelExecutor::OptimizeGraph::if (kernel_type != ACL_KERNEL)", end4 - start4);
     }
   }
-  AscendGraphOptimization::GetInstance().OptimizeACLGraphAfterKernelSelect(kernel_graph);
+  auto start5 = GetTime();
+  AscendGraphOptimization::GetInstance().OptimizeACLGraphAfterKernelSelect(kernel_graph); // 其中有pass
+  auto end5 = GetTime();
+  std::cout << "GeKernelExecutor::OptimizeGraph::OptimizeACLGraphAfterKernelSelect" << std::endl;
+  MsProfile::StatTime("GeKernelExecutor::OptimizeGraph::OptimizeACLGraphAfterKernelSelect", end5 - start5);
+
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 1);
 }
 
@@ -347,18 +374,24 @@ void GeKernelExecutor::LaunchDeviceLibrary() {
 }
 
 void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
+  std::cout << "GeKernelExecutor::PreprocessBeforeRun" << std::endl;
   MS_EXCEPTION_IF_NULL(graph);
   profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", 1, 0, 0);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-
   // use GE
-  if (kernel_graph->is_graph_run_mode() && common::IsEnableRefMode()) {
+  if (kernel_graph->is_graph_run_mode() && common::IsEnableRefMode()) { // 如果是Graph模式就代理接到Graph Executor上
     if (GraphWithNoRealKernel(kernel_graph)) {
       return;
     }
     MS_EXCEPTION_IF_NULL(graph_executor_);
-    graph_executor_->PreprocessBeforeRun(kernel_graph);
+
+    auto start1 = GetTime();
+    graph_executor_->PreprocessBeforeRun(kernel_graph); // 从这一步开始走到GE Graph Executor, ge_graph_executor::667
+    auto end1 = GetTime();
+    std::cout << "GeKernelExecutor::PreprocessBeforeRun::PreprocessBeforeRun" << std::endl;
+    MsProfile::StatTime("GeKernelExecutor::PreprocessBeforeRun::PreprocessBeforeRun", end1 - start1);
+
     profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", 1, 0, 1);
     return;
   }
@@ -366,31 +399,53 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   // nop op -> memcpy
   const auto &nodes = kernel_graph->execution_order();
   for (const auto &node : nodes) {
+    auto start2 = GetTime();
     auto op_name = common::AnfAlgo::GetCNodeName(node);
+    auto end2 = GetTime();
+    std::cout << "GeKernelExecutor::PreprocessBeforeRun::GetCNodeName" << std::endl;
+    MsProfile::StatTime("GeKernelExecutor::PreprocessBeforeRun::GetCNodeName", end2 - start2);
     // Save the nop_op that needs to be memcpy
     static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(), prim::kPrimExpandDims->name(),
                                                         prim::kPrimSqueeze->name(), prim::kPrimFlatten->name(),
                                                         prim::kPrimFlattenGrad->name()};
     // If the 2nd input of reshape is not a value node, then there are two inputs to select the host reshape operator
     bool is_host_reshape_op = false;
+    auto start3 = GetTime();
     if (op_name == prim::kPrimReshape->name()) {
       auto kernel_mod = AnfAlgo::GetKernelMod(node);
       MS_EXCEPTION_IF_NULL(kernel_mod);
       is_host_reshape_op = kernel_mod->GetKernelModType() == kernel::KernelModType::HostKernelMod;
     }
+    auto end3 = GetTime();
+    std::cout << "GeKernelExecutor::PreprocessBeforeRun::if (op_name == prim::kPrimReshape->name())" << std::endl;
+    MsProfile::StatTime("GeKernelExecutor::PreprocessBeforeRun::if (op_name == prim::kPrimReshape->name())", end3 - start3);
     bool is_nop_op = nop_nodes.find(op_name) != nop_nodes.end();
     bool is_transpose_nop = (op_name == prim::kPrimTranspose->name() || op_name == prim::kPrimTransposeD->name()) &&
                             common::AnfAlgo::HasNodeAttr(kAttrNopOp, node);
+    auto start4 = GetTime();
     bool is_dynamic_shape_skip_execute = AnfAlgo::IsDynamicShapeSkipExecute(node);
+    auto end4 = GetTime();
+    std::cout << "GeKernelExecutor::PreprocessBeforeRun::IsDynamicShapeSkipExecute" << std::endl;
+    MsProfile::StatTime("GeKernelExecutor::PreprocessBeforeRun::IsDynamicShapeSkipExecute", end4 - start4);
     if (is_dynamic_shape_skip_execute || is_transpose_nop || (is_nop_op && !is_host_reshape_op)) {
       nop_op_to_memcpy_.insert(node);
     }
   }
 
+  auto start5 = GetTime();
   // load aicpu so
   LaunchDeviceLibrary();
+  auto end5 = GetTime();
+    std::cout << "GeKernelExecutor::PreprocessBeforeRun::LaunchDeviceLibrary" << std::endl;
+  MsProfile::StatTime("GeKernelExecutor::PreprocessBeforeRun::LaunchDeviceLibrary", end5 - start5);
+
+  auto start6 = GetTime();
   // build kernel mod
   CreateKernel(nodes);
+  auto end6 = GetTime();
+  std::cout << "GeKernelExecutor::PreprocessBeforeRun::CreateKernel" << std::endl;
+  MsProfile::StatTime("GeKernelExecutor::PreprocessBeforeRun::CreateKernel", end6 - start6);
+
   profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", 1, 0, 1);
 }
 
