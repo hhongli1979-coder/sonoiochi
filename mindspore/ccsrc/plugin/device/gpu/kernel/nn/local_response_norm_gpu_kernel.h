@@ -29,6 +29,8 @@
 
 namespace mindspore {
 namespace kernel {
+const int THIRD_ELEMENT_INDEX = 2;
+const int FOURTH_ELEMENT_INDEX = 3;
 template <typename T>
 class LocalResponseNormGpuKernelMod : public NativeGpuKernelMod {
  public:
@@ -63,6 +65,32 @@ class LocalResponseNormGpuKernelMod : public NativeGpuKernelMod {
     const float alpha = 1;
     const float beta = 0;
     const size_t kValue4 = 4;
+    // added 动态图静态shape不会再次resize, 因此不影响shape的输入需要在launch重取；依赖输入的计算需要在launch中重算。
+    auto depth_radius = inputs[depth_radius_idx_]->GetValue<int64_t>();
+    auto bias = inputs[bias_idx_]->GetValue<float>();
+    auto alpha = inputs[alpha_idx_]->GetValue<float>();
+    auto beta = inputs[beta_idx_]->GetValue<float>();
+    depth_radius_ = depth_radius.value();
+    bias_ = bias.value();
+    alpha_ = alpha.value();
+    beta_ = beta.value();
+    use_native_ = false;
+    const unsigned int lrnN = 2 * depth_radius_ + 1;  // lrnN 值变化影响cudnndesc的设置
+    if (lrnN < CUDNN_LRN_MIN_N || lrnN > CUDNN_LRN_MAX_N || bias_ < CUDNN_LRN_MIN_K || beta_ < CUDNN_LRN_MIN_BETA) {
+      use_native_ = true;
+    }
+    if (use_native_) {
+      transpose_shape_.push_back(input_shape_[0]);
+      transpose_shape_.push_back(input_shape_[THIRD_ELEMENT_INDEX]);
+      transpose_shape_.push_back(input_shape_[FOURTH_ELEMENT_INDEX]);
+      transpose_shape_.push_back(input_shape_[1]);
+    } else {
+      double lrnAlpha = lrnN * alpha_;
+      lrn_mode_ = CUDNN_LRN_CROSS_CHANNEL_DIM1;
+      cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()));
+      SetCUDNNDescriptors(input_shape_, lrnN, lrnAlpha);
+    }
+    // added end.
     if (use_native_) {
       std::vector<int64_t> to_nhwc_axis = {0, 2, 3, 1};
       std::vector<int64_t> to_nchw_axis = {0, 3, 1, 2};
@@ -85,7 +113,6 @@ class LocalResponseNormGpuKernelMod : public NativeGpuKernelMod {
       CHECK_CUDA_STATUS(status, kernel_name_);
       status = CalNHWC2NCHWInterface(num_elements_, kValue4, ws_y, &transpose_shape_[0], &to_nchw_axis[0], OutInfo, y,
                                      reinterpret_cast<cudaStream_t>(stream_ptr));
-      CHECK_CUDA_STATUS(status, kernel_name_);
     } else {
       CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
         cudnnLRNCrossChannelForward(handle_, norm_desc_, lrn_mode_, &alpha, x_desc_, x, &beta, y_desc_, y),
@@ -94,12 +121,7 @@ class LocalResponseNormGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) {
-    MS_EXCEPTION_IF_NULL(base_operator);
-    PrimitivePtr prim = base_operator->GetPrim();
-    MS_EXCEPTION_IF_NULL(prim);
-    kernel_name_ = prim->name();
+  bool Init(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs) {
     if (inputs.size() != 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got " << inputs.size();
     }
@@ -107,28 +129,23 @@ class LocalResponseNormGpuKernelMod : public NativeGpuKernelMod {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs must be 1, but got " << outputs.size();
     }
 
-    depth_radius_ = static_cast<int>(GetValue<int64_t>(prim->GetAttr("depth_radius")));
-    bias_ = GetValue<float>(prim->GetAttr("bias"));
-    alpha_ = GetValue<float>(prim->GetAttr("alpha"));
-    beta_ = GetValue<float>(prim->GetAttr("beta"));
-    use_native_ = false;
-    const unsigned int lrnN = 2 * depth_radius_ + 1;
-    if (lrnN < CUDNN_LRN_MIN_N || lrnN > CUDNN_LRN_MAX_N || bias_ < CUDNN_LRN_MIN_K || beta_ < CUDNN_LRN_MIN_BETA) {
-      use_native_ = true;
-    }
+    // Get index of the inputs
+    depth_radius_idx_ = ops::GetInputIndexByName(kernel_name_, "depth_radius");
+    bias_radius_idx_ = ops::GetInputIndexByName(kernel_name_, "bias");
+    alpha_radius_idx_ = ops::GetInputIndexByName(kernel_name_, "alpha");
+    beta_radius_idx_ = ops::GetInputIndexByName(kernel_name_, "beta");
     InitResource();
     return true;
   }
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs,
-             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) {
-    if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+  int Resize(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs) {
+    if (int ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
       return ret;
     }
     ResetResource();
     input_shape_ = inputs[0]->GetShapeVector();
     is_null_input_ = CHECK_SHAPE_NULL(input_shape_, kernel_name_, "input");
+    num_elements_ = static_cast<size_t>(SizeOf(input_shape_));
     if (is_null_input_) {
       InitSizeLists();
       return KRET_OK;
@@ -138,23 +155,6 @@ class LocalResponseNormGpuKernelMod : public NativeGpuKernelMod {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input must be 4, but got "
                         << input_shape_.size();
     }
-
-    const int THIRD_ELEMENT_INDEX = 2;
-    const int FOURTH_ELEMENT_INDEX = 3;
-    if (use_native_) {
-      num_elements_ = static_cast<size_t>(SizeOf(input_shape_));
-      transpose_shape_.push_back(input_shape_[0]);
-      transpose_shape_.push_back(input_shape_[THIRD_ELEMENT_INDEX]);
-      transpose_shape_.push_back(input_shape_[FOURTH_ELEMENT_INDEX]);
-      transpose_shape_.push_back(input_shape_[1]);
-    } else {
-      const unsigned int lrnN = 2 * depth_radius_ + 1;
-      double lrnAlpha = lrnN * alpha_;
-      lrn_mode_ = CUDNN_LRN_CROSS_CHANNEL_DIM1;
-      cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()));
-      SetCUDNNDescriptors(input_shape_, lrnN, lrnAlpha);
-    }
-
     InitSizeLists();
     return KRET_OK;
   }
@@ -168,37 +168,35 @@ class LocalResponseNormGpuKernelMod : public NativeGpuKernelMod {
   }
 
   void DestroyResource() noexcept override {
-    if (!use_native_) {
-      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(x_desc_), "Destroy x desc failed");
-      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(y_desc_), "Destroy y desc failed");
-      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyLRNDescriptor(norm_desc_), "Destroy LRN norm desc failed");
-    }
+    // if (!use_native_) {
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(x_desc_), "Destroy x desc failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyTensorDescriptor(y_desc_), "Destroy y desc failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnDestroyLRNDescriptor(norm_desc_), "Destroy LRN norm desc failed");
+    //}
   }
 
  protected:
   void InitResource() override {
-    if (!use_native_) {
-      handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
-      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&x_desc_), "Create x desc failed");
-      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&y_desc_), "Create y desc failed");
-      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateLRNDescriptor(&norm_desc_), "Create LRN norm desc failed");
-    }
+    // if (!use_native_) { 无法提前获知use_native_的值，因此只能默认申请。
+    handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&x_desc_), "Create x desc failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&y_desc_), "Create y desc failed");
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateLRNDescriptor(&norm_desc_), "Create LRN norm desc failed");
+    //}
   }
 
   void InitSizeLists() {
     if (!is_null_input_) {
-      if (use_native_) {
-        input_size_ = num_elements_ * sizeof(T);
-        output_size_ = num_elements_ * sizeof(T);
-        workspace_size_list_.push_back(input_size_);
-        workspace_size_list_.push_back(input_size_);
-        workspace_size_list_.push_back(num_elements_ * sizeof(float));
-      } else {
-        CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetTensorSizeInBytes(x_desc_, &input_size_),
-                                            "Get input x size failed");
-        CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetTensorSizeInBytes(y_desc_, &output_size_),
-                                            "Get output y size failed");
-      }
+      // 为了静态shape下，属性输入值变化导致的选择不同，cudnndesc 和 workspace 默认都创建。
+      input_size_ = num_elements_ * sizeof(T);
+      output_size_ = num_elements_ * sizeof(T);
+      workspace_size_list_.push_back(input_size_);
+      workspace_size_list_.push_back(input_size_);
+      workspace_size_list_.push_back(num_elements_ * sizeof(float));
+
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetTensorSizeInBytes(x_desc_, &input_size_), "Get input x size failed");
+      CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetTensorSizeInBytes(y_desc_, &output_size_),
+                                          "Get output y size failed");
     }
     input_size_list_.push_back(input_size_);
     output_size_list_.push_back(output_size_);
@@ -239,6 +237,10 @@ class LocalResponseNormGpuKernelMod : public NativeGpuKernelMod {
   float alpha_;
   float beta_;
   bool use_native_;
+  size_t depth_radius_idx_{0};
+  size_t bias_radius_idx_{0};
+  size_t alpha_radius_idx_{0};
+  size_t beta_radius_idx_{0};
   size_t num_elements_;
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> transpose_shape_;
