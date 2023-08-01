@@ -4,6 +4,8 @@ set(CODER_SRC
         ${MICRO_DIR}/coder/context.cc
         ${MICRO_DIR}/coder/graph.cc
         ${MICRO_DIR}/coder/session.cc
+        ${MICRO_DIR}/coder/shape_info_container.cc
+        ${MICRO_DIR}/coder/dynamic_mem_manager.cc
         ${MICRO_DIR}/coder/utils/coder_utils.cc
         ${MICRO_DIR}/coder/utils/dir_utils.cc
         ${MICRO_DIR}/coder/utils/train_utils.cc
@@ -61,6 +63,7 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/base/reduce_base_coder.cc
         ${MICRO_DIR}/coder/opcoders/base/resize_base_coder.cc
         ${MICRO_DIR}/coder/opcoders/base/reshape_base_coder.cc
+        ${MICRO_DIR}/coder/opcoders/base/reshape_dynamic_base_coder.cc
         ${MICRO_DIR}/coder/opcoders/base/softmax_base_coder.cc
         ${MICRO_DIR}/coder/opcoders/base/detection_post_process_base_coder.cc
         ${MICRO_DIR}/coder/opcoders/base/stack_base_coder.cc
@@ -102,6 +105,11 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/nnacl/fp16/softmax_fp16_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp16/slice_fp16_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp16/scale_fp16_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp16/activation_dynamic_fp16_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp16/matmul_dynamic_fp16_base_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp16/matmul_dynamic_fp16_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp16/lstm_mindir_dynamic_fp16_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp16/transpose_dynamic_fp16_coder.cc
         #### nnacl fp32 coder
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/activation_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/addn_fp32_coder.cc
@@ -143,6 +151,10 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/ones_like_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/fill_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/slice_fp32_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/gather_dynamic_fp32_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/activation_dynamic_fp32_coder.cc
+#        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/matmul_dynamic_fp32_base_coder.cc
+#        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/matmul_dynamic_fp32_coder.cc
         #### nnacl fp32_grad coder
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32_grad/activation_grad_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32_grad/adam_coder.cc

@@ -35,6 +35,8 @@ std::vector<std::string> AddDumpDataInfo(const std::vector<std::string> &blocks,
 
 void PrintTensorData(const lite::Tensor *tensor, std::ofstream &ofs);
 
+bool IsNumber(const std::string &item);
+
 template <typename T>
 std::string ArrayToString(std::vector<T> array) {
   std::string result;

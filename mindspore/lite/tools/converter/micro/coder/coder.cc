@@ -199,6 +199,10 @@ int Coder::Init(const MicroParam &param) const {
                         DirectoryGenerator::GetInstance()->project_name());
   config->set_keep_original_weight(param.keep_original_weight);
   config->set_changeable_weights_name(param.changeable_weights_name);
+  config->set_graph_inputs_shape_infos(param.graph_inputs_shape_infos);
+  config->set_dynamic_symbols(param.dynamic_symbols);
+  config->set_dynamic_symbols_num(param.dynamic_symbols_num);
+  config->set_user_graph_inputs_template(param.graph_inputs_template);
 
   auto print_parameter = [](auto name, auto value) {
     MS_LOG(INFO) << std::setw(20) << std::left << name << "= " << value;

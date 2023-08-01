@@ -199,5 +199,22 @@ size_t Hex2ByteArray(const std::string &hex_str, unsigned char *byte_array, size
   }
   return byte_len;
 }
+
+bool IsNumber(const std::string &str) {
+  if (str.empty()) {
+    return false;
+  }
+  int num = 0;
+  for (auto ch : str) {
+    if (ch >= '0' && ch <= '9') {
+      ++num;
+      continue;
+    }
+    if (ch != ' ') {
+      return false;
+    }
+  }
+  return num > 0;
+}
 }  // namespace lite
 }  // namespace mindspore
