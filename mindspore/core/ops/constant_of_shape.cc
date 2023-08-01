@@ -18,9 +18,13 @@
 #include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
 #include "mindapi/src/helper.h"
+#include "ops/array_ops.h"
 #include "ops/op_name.h"
+#include "ops/op_utils.h"
 #include "ops/primitive_c.h"
 #include "utils/log_adapter.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -44,6 +48,42 @@ std::vector<float> ConstantOfShape::get_value() const {
 }
 
 MIND_API_OPERATOR_IMPL(ConstantOfShape, BaseOperator);
-REGISTER_PRIMITIVE_C(kNameConstantOfShape, ConstantOfShape);
+
+namespace {
+abstract::ShapePtr ConstantOfShapeInferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 1, primitive->name());
+  auto input = input_args[0];
+  if (!input_args[0]->isa<abstract::AbstractTensor>()) {
+    MS_LOG(EXCEPTION) << "For '" << prim_name << "', the inputs[0] must be a tensor, but got: " << input->ToString()
+                      << ".";
+  }
+  auto output_shape = GetShapeValue(primitive, input);
+  return std::make_shared<abstract::Shape>(output_shape);
+}
+
+TypePtr ConstantOfShapeInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto value_ptr = primitive->GetAttr(kDataType);
+  MS_EXCEPTION_IF_NULL(value_ptr);
+  return TypeIdToType(static_cast<TypeId>(GetValue<int64_t>(value_ptr)));
+}
+}  // namespace
+
+class MIND_API ConstantOfShapeInferBase : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    return ConstantOfShapeInferShape(primitive, input_args);
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    return ConstantOfShapeInferType(primitive, input_args);
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(ConstantOfShape, prim::kPrimConstantOfShape, ConstantOfShapeInferBase, false);
 }  // namespace ops
 }  // namespace mindspore

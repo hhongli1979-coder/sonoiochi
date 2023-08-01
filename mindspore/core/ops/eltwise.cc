@@ -19,8 +19,12 @@
 #include "mindapi/ir/value.h"
 #include "mindapi/src/helper.h"
 #include "ops/op_name.h"
+#include "ops/op_utils.h"
 #include "ops/primitive_c.h"
 #include "utils/log_adapter.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "ops/lite_ops.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -34,6 +38,38 @@ EltwiseMode Eltwise::get_mode() const {
   auto value_ptr = this->GetAttr(kMode);
   return EltwiseMode(GetValue<int64_t>(value_ptr));
 }
-REGISTER_PRIMITIVE_C(kNameEltwise, Eltwise);
+
+namespace {
+abstract::ShapePtr EltwiseInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  auto output_shape_ptr = BroadCastInferShape(prim_name, input_args);
+  return output_shape_ptr;
+}
+
+TypePtr EltwiseInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  std::map<std::string, TypePtr> types;
+  (void)types.emplace("x", input_args[0]->BuildType());
+  (void)types.emplace("y", input_args[1]->BuildType());
+  auto output_type = CheckAndConvertUtils::CheckMathBinaryOpTensorType(types, common_valid_types, prim_name);
+  return output_type;
+}
+}  // namespace
+
+class MIND_API EltwiseInferBase : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    return EltwiseInferShape(primitive, input_args);
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    return EltwiseInferType(primitive, input_args);
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(Eltwise, prim::kPrimEltwise, EltwiseInferBase, false);
 }  // namespace ops
 }  // namespace mindspore

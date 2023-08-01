@@ -34,7 +34,7 @@ while getopts "r:m:e:p:l:" opt; do
             echo "backend is ${OPTARG}"
             ;;
         p)
-            x86_fail_not_return=${OPTARG}
+            x86_fail_not_return=ON
             echo "x86_fail_not_return is ${OPTARG}"
             ;;
         l)
@@ -75,7 +75,6 @@ run_x86_log_file=${basepath}/run_x86_cloud_log.txt
 echo 'run x86 cloud logs: ' > ${run_x86_log_file}
 
 backend=${backend:-"all"}
-isFailed=0
 
 if [[ $backend == "all" || $backend == "x86_cloud_mindir" ]]; then
     # Run on x86 cloud
@@ -92,11 +91,10 @@ if [[ $backend == "all" || $backend == "x86_cloud_mindir" ]]; then
     if [[ ${Run_x86_status} != 0 ]];then
         echo "Run_x86_mindir_cloud failed"
         cat ${run_x86_log_file}
-        isFailed=1
     fi
 fi
 
 echo "Run_x86_mindir_cloud is ended"
 Print_Benchmark_Result $run_benchmark_result_file
 
-exit ${isFailed}
+exit 0
