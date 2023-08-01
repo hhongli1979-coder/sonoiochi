@@ -200,34 +200,56 @@ template <typename T>
 bool ConvolutionDepthWiseGpuKernel<T>::LaunchForward(const ConvolutionArgs &conv_args, const void *input_addr,
                                                      const void *filter_addr, void *output_addr,
                                                      const std::vector<AddressPtr> &workspace, void *stream_ptr) {
+ struct timeval t1, t2;
+    double timeuse;
+    gettimeofday(&t1, NULL);
+
   auto data_format = conv_args.data_format;
   if (data_format == kOpFormat_NCHW) {
-    return CallDepthWiseKernel<ConvolutionOpType::kConv2dDepthWiseForwardNCHW>(conv_args, input_addr, filter_addr,
+    CallDepthWiseKernel<ConvolutionOpType::kConv2dDepthWiseForwardNCHW>(conv_args, input_addr, filter_addr,
                                                                                output_addr, stream_ptr);
   } else {
-    return CallDepthWiseKernel<ConvolutionOpType::kConv2dDepthWiseForwardNHWC>(conv_args, input_addr, filter_addr,
+    CallDepthWiseKernel<ConvolutionOpType::kConv2dDepthWiseForwardNHWC>(conv_args, input_addr, filter_addr,
                                                                                output_addr, stream_ptr);
   }
+//cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr));
+
+    gettimeofday(&t2, NULL);
+    timeuse = ((t2.tv_sec - t1.tv_sec) * 1000000 + (double)(t2.tv_usec - t1.tv_usec)) / 1000;
+    MS_LOG(ERROR) << "LaunchForward--------------" << timeuse << " ms" << std::endl;
+    return true;
 }
 
 template <typename T>
 bool ConvolutionDepthWiseGpuKernel<T>::LaunchInputGrad(const ConvolutionArgs &conv_args, const void *dy_addr,
                                                        const void *filter_addr, void *dx_addr,
                                                        const std::vector<AddressPtr> &workspace, void *stream_ptr) {
+    struct timeval t1, t2;
+    double timeuse;
+    gettimeofday(&t1, NULL);
   auto data_format = conv_args.data_format;
   if (data_format == kOpFormat_NCHW) {
-    return CallDepthWiseKernel<ConvolutionOpType::kConv2dDepthWiseInputGradNCHW>(conv_args, dy_addr, filter_addr,
+    CallDepthWiseKernel<ConvolutionOpType::kConv2dDepthWiseInputGradNCHW>(conv_args, dy_addr, filter_addr,
                                                                                  dx_addr, stream_ptr);
   } else {
-    return CallDepthWiseKernel<ConvolutionOpType::kConv2dDepthWiseInputGradNHWC>(conv_args, dy_addr, filter_addr,
+    CallDepthWiseKernel<ConvolutionOpType::kConv2dDepthWiseInputGradNHWC>(conv_args, dy_addr, filter_addr,
                                                                                  dx_addr, stream_ptr);
   }
+//cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr));
+
+      gettimeofday(&t2, NULL);
+    timeuse = ((t2.tv_sec - t1.tv_sec) * 1000000 + (double)(t2.tv_usec - t1.tv_usec)) / 1000;
+    MS_LOG(ERROR) << "LaunchInputGrad--------------" << timeuse << " ms" << std::endl;
+    return true;
 }
 
 template <typename T>
 bool ConvolutionDepthWiseGpuKernel<T>::LaunchFilterGrad(const ConvolutionArgs &conv_args, const void *dy_addr,
                                                         const void *x_addr, void *dw_addr,
                                                         const std::vector<AddressPtr> &workspace, void *stream_ptr) {
+     struct timeval t1, t2;
+    double timeuse;
+    gettimeofday(&t1, NULL);
   void *workspace0_addr = nullptr;
   void *workspace1_addr = nullptr;
   void *workspace2_addr = nullptr;
@@ -237,7 +259,7 @@ bool ConvolutionDepthWiseGpuKernel<T>::LaunchFilterGrad(const ConvolutionArgs &c
     workspace2_addr = GetPossiblyNullDeviceAddress<void>(workspace, kIndex2);
   }
   if (conv_args.data_format == kOpFormat_NCHW) {
-    return CallDepthWiseKernel<ConvolutionOpType::kConv2dDepthWiseFilterGradNCHW>(conv_args, dy_addr, x_addr, dw_addr,
+    CallDepthWiseKernel<ConvolutionOpType::kConv2dDepthWiseFilterGradNCHW>(conv_args, dy_addr, x_addr, dw_addr,
                                                                                   stream_ptr);
   } else {
     std::vector<int64_t> dy_shape = conv_args.tensor0_shape;
@@ -263,8 +285,12 @@ bool ConvolutionDepthWiseGpuKernel<T>::LaunchFilterGrad(const ConvolutionArgs &c
                                                                            workspace2_addr, stream_ptr);
     CallTransposeToNHWC(conv_args, SizeOf(t_dw_shape), &t_dw_shape[0], workspace2_addr, dw_info, dw_addr, stream_ptr);
 
-    return true;
   }
+//cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr));
+        gettimeofday(&t2, NULL);
+    timeuse = ((t2.tv_sec - t1.tv_sec) * 1000000 + (double)(t2.tv_usec - t1.tv_usec)) / 1000;
+    MS_LOG(ERROR) << "LaunchFilterGrad--------------" << timeuse << " ms" << std::endl;
+    return true;
 }
 }  // namespace kernel
 }  // namespace mindspore
