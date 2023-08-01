@@ -50,19 +50,9 @@ AbstractBasePtr OnesLikeInfer(const abstract::AnalysisEnginePtr &, const Primiti
   const int64_t kInputNum = 1;
   auto op_name = primitive->name();
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, op_name);
-  auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(op_name, input_args, 0);
-  auto shape_vec = shape_ptr->shape();
   auto infer_type = OnesLikeInferType(primitive, input_args);
-  if (IsDynamic(shape_vec)) {
-    return abstract::MakeAbstract(shape_ptr, infer_type);
-  }
-
-  auto tensor_ptr = TensorConstructUtils::CreateOnesTensor(infer_type, shape_vec, true);
-  if (tensor_ptr == nullptr) {
-    return abstract::MakeAbstract(shape_ptr, infer_type);
-  }
-
-  return tensor_ptr->ToAbstract();
+  auto infer_shape = OnesLikeInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
 // AG means auto generated
