@@ -26,13 +26,12 @@
 namespace mindspore::device::ascend {
 class AscendLaunchContiguous {
  public:
+  AscendLaunchContiguous() = default;
+  ~AscendLaunchContiguous() = default;
+
   bool LaunchContiguous(const DeviceAddressPtr &input_address, const TensorStorageInfoPtr &input_storage_info,
                         const DeviceAddressPtr &output_address, const device::DeviceContext *device_context,
                         void *stream_ptr);
-
- private:
-  AscendLaunchContiguous() = default;
-  ~AscendLaunchContiguous() = default;
 };
 }  // namespace mindspore::device::ascend
 

@@ -1042,18 +1042,5 @@ void RunContiguousAddr(const DeviceContext *device_context, const device::Device
   if (!device_context->GetKernelExecutor(false)->InputContiguous(input_address, input_storage_info, output_address)) {
     MS_LOG(EXCEPTION) << "InputContiguous failed";
   }
-  // MS_EXCEPTION_IF_NULL(device_context);
-  // MS_EXCEPTION_IF_NULL(input_address);
-  // MS_EXCEPTION_IF_NULL(output_address);
-  // MS_EXCEPTION_IF_NULL(input_storage_info);
-
-  // if (device_context->GetDeviceType() == kCPU || device_context->GetDeviceType() == kGPU) {
-  //   // Malloc input tensor memory
-  //   auto inputs = MallocInputMemoryForDeviceAddress({input_address}, device_context);
-
-  //   // Malloc output tensor memory
-  //   auto outputs = MallocOutputMemoryForDeviceAddress({output_address}, device_context, nullptr);
-
-  // }
 }
 }  // namespace mindspore::runtime

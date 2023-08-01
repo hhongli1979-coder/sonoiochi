@@ -536,7 +536,7 @@ std::vector<T> TransShapeToDevice(const std::vector<T> &shape, const std::string
   return out_shape;
 }
 
-class FormatHelper {
+class BACKEND_EXPORT FormatHelper {
  public:
   static const std::string GetBaseFormat(const std::string &format);
   static bool IsBaseFormatType(const std::string &format);
@@ -544,30 +544,10 @@ class FormatHelper {
 
  private:
   typedef struct FormatInfo_ {
-    std::string baseFormat = ACL_FORMAT_ND;
+    std::string baseFormat = kOpFormat_ND;
     bool isPadded = false;
   } FormatInfo;
-  static std::unordered_map<std::string, std::string> info;
-  /*
- public:
-  static bool IsPadded(const std::string &format);
-  static aclFormat GetBaseFormat(const std::string &format);
-  static bool GetBaseFormat(const std::string &format, aclFormat *base_format);
-
-  static bool IsBaseFormatType(const std::string &format);
-  static ShapeVector GetStorageSizes(const std::string &format, ShapeVector ori_size);
-
- private:
-  using shapeInfer = std::function<ShapeVector(ShapeVector)>;
-  typedef struct FormatInfo_ {
-    aclFormat format = ACL_FORMAT_ND;
-    aclFormat baseFormat = ACL_FORMAT_ND;
-    shapeInfer func = nullptr;
-    char formatName[30] = {0};
-    bool isPadded = false;
-  } FormatInfo;
-  static std::unordered_map<std::string, FormatInfo> info;
-  */
+  static std::unordered_map<std::string, FormatHelper::FormatInfo> info;
 };
 }  // namespace trans
 }  // namespace mindspore
