@@ -2343,7 +2343,7 @@ std::unordered_map<std::string, std::string> FormatHelper::info = {
   {kOpFormat_NDHWC, kOpFormat_NCDHW},       {kOpFormat_NCDHW, kOpFormat_NCDHW}, {kOpFormat_NDC1HWC0, kOpFormat_NCDHW},
   {kOpFormat_FRACTAL_Z_3D, kOpFormat_NCDHW}};
 
-static const std::string &FormatHelper::GetBaseFormat(const std::string &format) {
+const std::string FormatHelper::GetBaseFormat(const std::string &format) {
   const auto &iter = info.find(format);
   if (iter != info.end()) {
     return iter->second;
@@ -2354,7 +2354,7 @@ static const std::string &FormatHelper::GetBaseFormat(const std::string &format)
   }
 }
 
-static bool FormatHelper::IsBaseFormatType(const std::string &format) {
+bool FormatHelper::IsBaseFormatType(const std::string &format) {
   const auto &iter = info.find(format);
   if (iter = info.end()) {
     // 待实现

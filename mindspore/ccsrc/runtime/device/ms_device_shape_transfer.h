@@ -40,7 +40,7 @@
 #include "include/common/utils/utils.h"
 #include "include/backend/visible.h"
 #include "mindapi/base/shape_vector.h"
-#include "acl/acl_base.h"
+// #include "acl/acl_base.h"
 
 namespace mindspore {
 namespace trans {
@@ -538,7 +538,7 @@ std::vector<T> TransShapeToDevice(const std::vector<T> &shape, const std::string
 
 class FormatHelper {
  public:
-  static const std::string &GetBaseFormat(const std::string &format);
+  static const std::string GetBaseFormat(const std::string &format);
   static bool IsBaseFormatType(const std::string &format);
   static std::unordered_map<std::string, std::string> info;
   /*

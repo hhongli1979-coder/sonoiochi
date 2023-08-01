@@ -36,14 +36,17 @@ TensorStorageInfoPtr UnSqueezeCalc(const PrimitivePtr &prim, const std::vector<V
     old_strides = storage_info->strides;
   }
 
-  int64_t dim_size = old_shape.size();
+  auto new_shape = old_shape;
+  auto new_strides = old_strides;
+
+  int64_t dim_size = new_shape.size();
   auto axis = GetValue<int64_t>(inputs[1]);
-  axis = DynamicDimWrap(axis, old_shape.size());
-  int64_t new_strides = axis >= dim_size ? 1 : old_shape[axis] * old_strides[axis];
-  (void)old_strides.insert(old_strides.begin() + axis, new_strides);
-  (void)old_shape.insert(old_shape.begin() + axis, 1);
-  auto new_storage_info =
-    std::make_shared<TensorStorageInfo>(old_shape, old_strides, IsContiguous(old_shape, old_strides));
+  axis = DynamicDimWrap(axis, new_shape.size());
+  int64_t tmp_strides = axis >= dim_size ? 1 : new_shape[axis] * new_strides[axis];
+  (void)new_strides.insert(new_strides.begin() + axis, tmp_strides);
+  (void)new_shape.insert(new_shape.begin() + axis, 1);
+  auto new_storage_info = std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_shape, old_strides,
+                                                              IsContiguous(new_shape, new_strides));
   return new_storage_info;
 }
 

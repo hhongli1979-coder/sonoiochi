@@ -502,7 +502,7 @@ bool CPUKernelExecutor::InputContiguous(const DeviceAddressPtr &input_address,
   auto input = MallocMemoryForDeviceAddress(input_address, device_context_);
   auto output = MallocMemoryForDeviceAddress(output_address, device_context_);
   kernel::ContiguousCpuKernel kernel;
-  auto ret = kernel.LaunchContiguous(input_address->type_id, input, input_storage_info, output);
+  auto ret = kernel.LaunchContiguous(input_address->type_id(), input, input_storage_info, output);
   if (!ret) {
     MS_LOG(EXCEPTION) << "CPUContiguous failed";
   }
