@@ -1,0 +1,108 @@
+#ifndef MINDSPORE_CCSRC_PIPELINE_JIT_JITBYTECODE_COMMON_H
+#define MINDSPORE_CCSRC_PIPELINE_JIT_JITBYTECODE_COMMON_H
+
+#define PY_SSIZE_T_CLEAN
+#include "pybind11/pybind11.h"
+#include <frameobject.h>
+#include <functional>
+#include <memory>
+#include "graph_guard/cache.h"
+#include "utils/log_adapter.h"
+#include "pipeline/jit/graph_jit/utils/utils.h"
+#include "pipeline/jit/graph_jit/graph_jit_config.h"
+
+namespace mindspore {
+namespace jit {
+namespace graph {
+
+namespace py = pybind11;
+using NativeFunc = std::function<PyObject *(PyObject *, PyObject *)>;
+using InlineInfoKey = std::tuple<std::string, std::string, int>;
+using InlineInfoChain = std::pair<std::string, std::string>;
+
+// record the inline and stop trace reason and other information for each graph
+class Tracebackes {
+ public:
+  struct Tracebacke {
+    std::string func_name_;
+    std::string changed_func_;
+    int code_size_;
+    bool is_graph_mode_;
+  };
+
+  struct InlineInfo {
+    std::string func_name_;
+    std::string inline_name_;
+    std::string root_name_;
+    InlineReason res = InlineReason::kInlineUnknown;
+    int code_size_;
+    int depth;
+    int line;
+  };
+  Tracebackes(std::string raw_func_name, std::string raw_func_info_name, int raw_code_size)
+      : raw_func_name_(raw_func_name), raw_func_info_name_(raw_func_info_name), raw_code_size_(raw_code_size) {}
+  ~Tracebackes() { Clear(); }
+  void Clear() {
+    tbs_.clear();
+    stop_trace_res_.clear();
+    inline_infos_.clear();
+  }
+
+  std::string raw_func_name() const { return raw_func_name_; }
+  void PushTbs(Tracebacke tb) { tbs_.push_back(tb); }
+  void PushStopTraceRes(std::string func_name, StopTraceReason res) { stop_trace_res_.emplace(func_name, res); };
+  void PushInlineInfo(InlineInfo info);
+  void DumpInlineInfo(std::stringstream &os, std::string func_name) const;
+  int FindMaxNameLength(const std::list<Tracebacke> &tbs) const;
+  std::string Dump(bool is_all = false) const;
+  std::string DumpSummary() const;
+
+ private:
+  std::string raw_func_name_;
+  std::string raw_func_info_name_;
+  int raw_code_size_;
+  std::list<Tracebacke> tbs_;
+  // <func_name, stop_trace_reason>
+  std::unordered_map<std::string, StopTraceReason> stop_trace_res_;
+  // <root_func_name, InlineInfo>
+  std::map<std::string, std::list<InlineInfo>> inline_infos_;
+};
+
+// shouldn't save this object, must get it by 'getJitCompileResults'
+typedef struct CodeExtra {
+  PyObject *func;    // original function
+  PyFrameObject *f;  // frame object
+  enum State {
+    NEVER_COMPILE = 0,
+    GRAPH_CANDIATE,
+    GRAPH_CAPTURED,
+    GRAPH_BUILDING,
+    GRAPH_CALLABLE,
+  } stat;
+
+  // compiler output
+
+  struct {
+    PyObject *callable;
+    NativeFunc cFunc;
+  } compiled;        // compiled callable object
+
+  Tracebackes *tbs;  // list of traceback
+
+  mindspore::jit::graph::OptCodeHubPtr codehub;
+
+  GraphJitConfig *conf;
+
+  bool sub_routine;
+
+  bool output_modified;
+
+} JitCompileResults;
+
+JitCompileResults *getJitCompileResults(PyObject *code, bool alloc = true);
+
+}  // namespace graph
+}  // namespace jit
+}  // namespace mindspore
+
+#endif
