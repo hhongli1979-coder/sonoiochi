@@ -2338,15 +2338,21 @@ RangePair ShapeRangeTransfer::FRAC_Z_3DRange(const RangePair &ori_range, const T
 }
 
 std::unordered_map<std::string, std::string> FormatHelper::info = {
-  {kOpFormat_NC1HWC0, kOpFormat_NCHW},      {kOpFormat_ND, kOpFormat_ND},       {kOpFormat_NCHW, kOpFormat_NCHW},
-  {kOpFormat_NHWC, kOpFormat_NHWC},         {kOpFormat_FRAC_NZ, kOpFormat_ND},  {kOpFormat_FRAC_Z, kOpFormat_NCHW},
-  {kOpFormat_NDHWC, kOpFormat_NCDHW},       {kOpFormat_NCDHW, kOpFormat_NCDHW}, {kOpFormat_NDC1HWC0, kOpFormat_NCDHW},
-  {kOpFormat_FRACTAL_Z_3D, kOpFormat_NCDHW}};
+  {kOpFormat_NC1HWC0, (FormatInfo){kOpFormat_NCHW, true}},
+  {kOpFormat_ND, (FormatInfo){kOpFormat_ND, false}},
+  {kOpFormat_NCHW, (FormatInfo){kOpFormat_NCHW, false}},
+  {kOpFormat_NHWC, (FormatInfo){kOpFormat_NHWC, false}},
+  {kOpFormat_FRAC_NZ, (FormatInfo){kOpFormat_ND, true}},
+  {kOpFormat_FRAC_Z, (FormatInfo){kOpFormat_NCHW, true}},
+  {kOpFormat_NDHWC, (FormatInfo){kOpFormat_NCDHW, false}},
+  {kOpFormat_NCDHW, (FormatInfo){kOpFormat_NCDHW, false}},
+  {kOpFormat_NDC1HWC0, (FormatInfo){kOpFormat_NCDHW, true}},
+  {kOpFormat_FRACTAL_Z_3D, (FormatInfo){kOpFormat_NCDHW, true}}};
 
 const std::string FormatHelper::GetBaseFormat(const std::string &format) {
   const auto &iter = info.find(format);
   if (iter != info.end()) {
-    return iter->second;
+    return iter->second.baseFormat;
   } else {
     // 待实现
     // MS_LOG(EXCEPTION) << "not found:" << format;
@@ -2362,7 +2368,16 @@ bool FormatHelper::IsBaseFormatType(const std::string &format) {
     return false;
   }
 
-  return iter->first == iter->second;
+  return iter->first == iter->second.baseFormat;
+}
+
+bool FormatHelper::IsPadded(const std::string &format) {
+  auto itr = info.find(format);
+  if (itr != info.end()) {
+    return itr->second.isPadded;
+  }
+  MS_LOG(ERROR) << "unknown format type:" << format;
+  return true;
 }
 
 /*
@@ -2379,14 +2394,7 @@ std::unordered_map<aclFormat, FormatHelper::FormatInfo> FormatHelper::info = {
   {kOpFormat_FRACTAL_Z_3D, (FormatInfo){ACL_FRACTAL_Z_3D, ACL_FORMAT_NCDHW, InferShapeOfFZ3D, "FRACTAL_Z_3D", true}},
 };
 
-bool FormatHelper::IsPadded(const std::string &format) {
-  auto itr = info.find(format);
-  if (itr != info.end()) {
-    return itr->second.isPadded;
-  }
-  MS_LOG(ERROR) << "unknown format type:" << format;
-  return true;
-}
+
 */
 
 // char *FormatHelper::GetFormatName(aclFormat format) {

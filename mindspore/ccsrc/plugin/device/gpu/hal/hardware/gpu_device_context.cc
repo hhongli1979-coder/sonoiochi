@@ -898,8 +898,9 @@ bool GPUKernelExecutor::InputContiguous(const DeviceAddressPtr &input_address,
   // PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
   // kernel->fullname_with_scope(), false);
   auto lock = LockLaunchKernel(stream);
-  auto ret = kernel::ContiguousGpuKernel::GetInstance().LaunchContiguous(input_address->type_id(), input,
-                                                                         input_storage_info, output, stream);
+
+  kernel::ContiguousGpuKernel contiguous_kernel;
+  auto ret = contiguous_kernel.LaunchContiguous(input_address->type_id(), input, input_storage_info, output, stream);
   if (!ret) {
     MS_LOG(EXCEPTION) << "GpuContiguous failed";
   }

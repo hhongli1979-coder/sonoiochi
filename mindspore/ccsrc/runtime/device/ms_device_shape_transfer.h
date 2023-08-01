@@ -540,6 +540,13 @@ class FormatHelper {
  public:
   static const std::string GetBaseFormat(const std::string &format);
   static bool IsBaseFormatType(const std::string &format);
+  static bool IsPadded(const std::string &format);
+
+ private:
+  typedef struct FormatInfo_ {
+    std::string baseFormat = ACL_FORMAT_ND;
+    bool isPadded = false;
+  } FormatInfo;
   static std::unordered_map<std::string, std::string> info;
   /*
  public:

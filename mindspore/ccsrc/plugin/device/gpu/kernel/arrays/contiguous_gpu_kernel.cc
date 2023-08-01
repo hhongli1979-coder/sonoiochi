@@ -23,11 +23,6 @@
 
 namespace mindspore {
 namespace kernel {
-
-ContiguousGpuKernel &ContiguousGpuKernel::GetInstance() {
-  static ContiguousGpuKernel instance;
-  return instance;
-}
 template <typename U>
 using Complex = mindspore::utils::Complex<U>;
 

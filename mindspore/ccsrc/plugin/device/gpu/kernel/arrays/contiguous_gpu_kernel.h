@@ -23,8 +23,6 @@ namespace mindspore {
 namespace kernel {
 class ContiguousGpuKernel {
  public:
-  static ContiguousGpuKernel &GetInstance();
-
   ~ContiguousGpuKernel() = default;
   bool LaunchContiguous(TypeId type_id, const kernel::AddressPtr &inputs,
                         const TensorStorageInfoPtr &input_storage_info, const kernel::AddressPtr &outputs,
