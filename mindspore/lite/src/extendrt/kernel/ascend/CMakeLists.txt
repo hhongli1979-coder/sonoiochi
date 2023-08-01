@@ -20,6 +20,12 @@ add_dependencies(ascend_kernel_plugin fbs_inner_src)
 add_dependencies(ascend_kernel_plugin mindspore-extendrt)
 target_link_libraries(ascend_kernel_plugin mindspore-extendrt)
 
+set(ASCEND_ALLOCATOR
+        ${CMAKE_CURRENT_SOURCE_DIR}/model/acl_allocator.cc)
+add_library(ascend_allocator_plugin SHARED ${ASCEND_ALLOCATOR})
+add_dependencies(ascend_allocator_plugin mindspore-extendrt)
+target_link_libraries(ascend_allocator_plugin mindspore-extendrt)
+
 if("${MSLITE_REGISTRY_DEVICE}" STREQUAL "SD3403" AND PLATFORM_ARM64)
     find_library(acl_retr libacl_retr.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
     find_library(acl_runtime libruntime.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
@@ -35,4 +41,6 @@ else()
         ${ASCEND_TOOLKIT_RUNTIME_PATH})
     target_link_libraries(ascend_kernel_plugin ${ge_graph} ${ge_compiler} ${acl_cblas} ${acl_dvpp} ${acl_runtime}
         ${libplatform} ${libcompress} ${libopskernel} ${libaicore_utils} ${libaicpu_engine_common} ${acl})
+    target_link_libraries(ascend_allocator_plugin ${ge_graph} ${ge_compiler} ${acl_cblas} ${acl_dvpp} ${acl_runtime}
+            ${libplatform} ${libcompress} ${libopskernel} ${libaicore_utils} ${libaicpu_engine_common} ${acl})
 endif()
