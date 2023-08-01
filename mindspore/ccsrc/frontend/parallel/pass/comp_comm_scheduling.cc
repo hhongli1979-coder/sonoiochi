@@ -1061,10 +1061,6 @@ void CompCommScheduling(const FuncGraphPtr &graph) {
     return;
   }
 
-  if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() != 1) {
-    return;
-  }
-
   MS_EXCEPTION_IF_NULL(graph);
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);

@@ -472,7 +472,7 @@ bool CommunicationOpFusion::DoFusion(const FuncGraphPtr &func_graph, const Commu
           auto cnode = node.first->cast<CNodePtr>();
           if (cnode->HasAttr("comp_comm_scheduling_depend")) {
             MS_LOG(INFO) << "Start EdgeRemove: AllReduce to comp_comm_scheduling_depend";
-            std::vector<AnfNodePtr> depend_inputs{NewValueNode(prim::kPrimDepend), cnode->input(2)->cast<CNodePtr>()};
+            std::vector<AnfNodePtr> depend_inputs{NewValueNode(prim::kPrimDepend), cnode->input(1)->cast<CNodePtr>()};
             auto depend_node = cnode->func_graph()->NewCNode(depend_inputs);
             depend_node->set_abstract(cnode->input(1)->cast<CNodePtr>()->abstract()->Clone());
             depend_node->AddAttr("comp_comm_scheduling_depend", MakeValue(true));
