@@ -116,6 +116,9 @@ static const std::unordered_set<PrimitivePtr> kNNACLToOpsInfer = {
   prim::kPrimActivationGrad,
   prim::kPrimArgMaxFusion,
   prim::kPrimArgMinFusion,
+  prim::kPrimCast,
+  prim::kPrimConstantOfShape,
+  prim::kPrimEltwise,
 };
 
 namespace {
