@@ -159,3 +159,5 @@ class FlashAttention(Cell):
                 "the head_dim must be less than 304, otherwise the ub would be OOM.")
         o, _, _ = self.flash_attention(q, k, v, attn_mask, drop_mask, alibi_mask)
         return o
+
+
