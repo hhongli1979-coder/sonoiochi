@@ -872,6 +872,7 @@ void Tensor::ExecuteLazyTask() const {
 DeviceSyncPtr Tensor::device_address() const {
   if (address_future_ != nullptr) {
     device_sync_ = address_future_->Get();
+    MS_EXCEPTION_IF_NULL(device_sync_);
     device_sync_->set_original_ref_count(SIZE_MAX);
     device_sync_->ResetRefCount();
   }
@@ -1200,6 +1201,20 @@ TensorPtrList Tensor::GetFlattenedTensors(const TensorPtrList &tensors) {
     (void)result_tensors.insert(result_tensors.end(), chunk_tensors.begin(), chunk_tensors.end());
   }
   return result_tensors;
+}
+
+bool Tensor::CheckStub() {
+#if defined(WITH_BACKEND)
+  return false;
+#else
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string backend_name = context_ptr->backend_policy();
+  if (backend_name == "vm") {
+    return false;
+  }
+  return true;
+#endif
 }
 
 size_t Tensor::GetFusionSize(const TensorPtrList &flat_tensors) {

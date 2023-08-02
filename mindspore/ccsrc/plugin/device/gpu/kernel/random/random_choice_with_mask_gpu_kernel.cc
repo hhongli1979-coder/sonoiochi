@@ -24,6 +24,8 @@ bool RandomChoiceWithMaskGpuKernelMod::Init(const BaseOperatorPtr &base_operator
                                             const std::vector<KernelTensorPtr> &outputs) {
   constexpr size_t input_num = 1;
   constexpr size_t output_num = 2;
+  MS_EXCEPTION_IF_NULL(base_operator);
+  MS_EXCEPTION_IF_NULL(base_operator->GetPrim());
   kernel_name_ = base_operator->GetPrim()->name();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num, kernel_name_);
@@ -52,6 +54,7 @@ int RandomChoiceWithMaskGpuKernelMod::Resize(const BaseOperatorPtr &base_operato
   if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
     return ret;
   }
+  MS_EXCEPTION_IF_NULL(inputs[kIndex0]);
   auto input_shape_with_batch = inputs[kIndex0]->GetShapeVector();
   input_shape_size_ = input_shape_with_batch.size() - batch_rank_;
   input_shape_5D_.clear();
@@ -100,7 +103,7 @@ bool RandomChoiceWithMaskGpuKernelMod::LaunchKernel(const std::vector<AddressPtr
     input += i * input_size_;
     output_index += i * count_ * input_shape_size_;
     output_mask += i * count_;
-
+    cudaError_t status = cudaErrorNotReady;
     if (count_ > kSmallK || input_shape_size_ > 1) {
       S *index_buff = GetDeviceAddress<S>(workspaces, 0);
       S *mask_buff = GetDeviceAddress<S>(workspaces, 1);
@@ -109,14 +112,15 @@ bool RandomChoiceWithMaskGpuKernelMod::LaunchKernel(const std::vector<AddressPtr
       S *tmp_buff = GetDeviceAddress<S>(workspaces, 4);
       void *States = GetDeviceAddress<void *>(workspaces, 5);
       curandState *devStates = reinterpret_cast<curandState *>(States);
-      CalRandomChoiceWithMask(input_size_, input_shape_size_, input_shape_5D_[kIndex0], input_shape_5D_[kIndex1],
-                              input_shape_5D_[kIndex2], input_shape_5D_[kIndex3], input_shape_5D_[kIndex4], seedc,
-                              count_, input, output_index, output_mask, index_buff, mask_buff, rank_buff, Tnum_buff,
-                              tmp_buff, devStates, reinterpret_cast<cudaStream_t>(stream_ptr));
+      status = CalRandomChoiceWithMask(
+        input_size_, input_shape_size_, input_shape_5D_[kIndex0], input_shape_5D_[kIndex1], input_shape_5D_[kIndex2],
+        input_shape_5D_[kIndex3], input_shape_5D_[kIndex4], seedc, count_, input, output_index, output_mask, index_buff,
+        mask_buff, rank_buff, Tnum_buff, tmp_buff, devStates, reinterpret_cast<cudaStream_t>(stream_ptr));
     } else {
-      CalRandomChoiceWithMaskSmall<float, S, T>(input_size_, seedc, count_, input, output_index, output_mask,
-                                                reinterpret_cast<cudaStream_t>(stream_ptr));
+      status = CalRandomChoiceWithMaskSmall<float, S, T>(input_size_, seedc, count_, input, output_index, output_mask,
+                                                         reinterpret_cast<cudaStream_t>(stream_ptr));
     }
+    CHECK_CUDA_STATUS(status, kernel_name_);
   }
   return true;
 }

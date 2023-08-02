@@ -20,8 +20,11 @@
 #include <vector>
 #include <algorithm>
 #include <unordered_set>
+#include "mindspore/core/ops/array_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/comparison_ops.h"
+#include "mindspore/core/ops/random_ops.h"
 #include "src/common/primitive_t_utils.h"
 #include "tools/common/node_util.h"
 #include "tools/common/tensor_util.h"
@@ -42,9 +45,88 @@
 namespace mindspore {
 namespace opt {
 static const std::unordered_set<PrimitivePtr> kNNACLToOpsInfer = {
-  prim::kPrimAbs,    prim::kPrimActivation, prim::kPrimActivationGrad, prim::kPrimArgMaxFusion, prim::kPrimArgMinFusion,
-  prim::kPrimResize, prim::kPrimSquare,     prim::kPrimSqrt,           prim::kPrimRsqrt,        prim::kPrimLog,
-  prim::kPrimSin,    prim::kPrimCos,        prim::kPrimTupleGetItem,   prim::kPrimMakeTuple,    prim::kPrimMakeTupleV2,
+  // arithmetic_self
+  prim::kPrimAbs,
+  prim::kPrimAsin,
+  prim::kPrimAsinh,
+  prim::kPrimACos,
+  prim::kPrimAcosh,
+  prim::kPrimAtanh,
+  prim::kPrimCos,
+  prim::kPrimCosh,
+  prim::kPrimCeLU,
+  prim::kPrimSeLU,
+  prim::kPrimHSwish,
+  prim::kPrimMatrixDeterminant,
+  prim::kPrimLog,
+  prim::kPrimLog1p,
+  prim::kPrimSquare,
+  prim::kPrimSqrt,
+  prim::kPrimRsqrt,
+  prim::kPrimSin,
+  prim::kPrimSinh,
+  prim::kPrimFloor,
+  prim::kPrimCeil,
+  prim::kPrimRound,
+  prim::kPrimNeg,
+  prim::kPrimReciprocal,
+  prim::kPrimErf,
+  prim::kPrimSign,
+  prim::kPrimSoftsign,
+  prim::kPrimMultinomial,
+  // arithmetic
+  prim::kPrimFloorDiv,
+  prim::kPrimFloorMod,
+  prim::kPrimLogicalAnd,
+  prim::kPrimLogicalNot,
+  prim::kPrimLogicalOr,
+  prim::kPrimLogicalXor,
+  prim::kPrimMaximum,
+  prim::kPrimMinimum,
+  prim::kPrimMod,
+  prim::kPrimSquaredDifference,
+  prim::kPrimLeftShift,
+  prim::kPrimRightShift,
+  prim::kPrimROIAlign,
+  // tuple op
+  prim::kPrimTupleGetItem,
+  prim::kPrimMakeTuple,
+  prim::kPrimMakeTupleV2,
+  // nnacl/infer/common_infer.c
+  prim::kPrimClip,
+  prim::kPrimElu,
+  prim::kPrimLeakyRelu,
+  prim::kPrimLrn,
+  prim::kPrimOnesLike,
+  prim::kPrimReverseSequence,
+  prim::kPrimReverseV2,
+  prim::kPrimSmoothL1Loss,
+  prim::kPrimZerosLike,
+  // format op
+  prim::kPrimResize,
+  // compare op
+  prim::kPrimEqual,
+  prim::kPrimGreater,
+  prim::kPrimGreaterEqual,
+  prim::kPrimLess,
+  prim::kPrimLessEqual,
+  prim::kPrimNotEqual,
+
+  prim::kPrimActivation,
+  prim::kPrimArgMaxFusion,
+  prim::kPrimArgMinFusion,
+  prim::kPrimGLU,
+  // grad op
+  prim::kPrimActivationGrad,
+  prim::kPrimAbsGrad,
+  prim::kPrimBinaryCrossEntropyGrad,
+  prim::kPrimLogGrad,
+  prim::kPrimMaximumGrad,
+  prim::kPrimMinimumGrad,
+  prim::kPrimNegGrad,
+  prim::kPrimRsqrtGrad,
+  prim::kPrimSqrtGrad,
+  prim::kPrimSmoothL1LossGrad,
 };
 
 namespace {

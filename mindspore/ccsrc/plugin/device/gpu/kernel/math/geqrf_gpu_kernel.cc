@@ -29,6 +29,7 @@ namespace mindspore {
 namespace kernel {
 bool GeqrfGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                              const std::vector<KernelTensorPtr> &outputs) {
+  MS_EXCEPTION_IF_NULL(base_operator);
   auto kernel_ptr = std::dynamic_pointer_cast<ops::Geqrf>(base_operator);
   kernel_name_ = kernel_ptr->name();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
@@ -208,11 +209,11 @@ bool GeqrfGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
 
   auto s1 = CalTranspose(batch_size_ * m_ * n_, input_x, x_info, input_x_dims_, d_input_x,
                          reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_LAUNCH_STATUS(s1, "Transpose called by " + kernel_name_);
+  CHECK_CUDA_STATUS(s1, "Transpose called by " + kernel_name_);
   LaunchGeqrf(d_input_x, d_output_y, output_tau, dev_info);
   auto s2 = CalTranspose(batch_size_ * m_ * n_, d_output_y, y_info, input_x_dims_, output_y,
                          reinterpret_cast<cudaStream_t>(cuda_stream_));
-  CHECK_CUDA_LAUNCH_STATUS(s2, "Transpose called by " + kernel_name_);
+  CHECK_CUDA_STATUS(s2, "Transpose called by " + kernel_name_);
 
   return true;
 }

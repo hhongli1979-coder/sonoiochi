@@ -1907,32 +1907,73 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
 
 // Process comparison expression : a == b. a > b  etc.
 AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object &node) {
-  return ParseCompareInner(block, node);
-}
-
-AnfNodePtr Parser::ParseCompareInner(const FunctionBlockPtr &block, const py::object &node, bool force_interpret) {
   MS_LOG(DEBUG) << "Process ast Compare";
 
-  // For python comparison ,there may be if x>y>5 ,
-  // Which there is two ops , but we only support one now
   py::list ops = python_adapter::GetPyObjAttr(node, "ops");
-  if (ops.size() != MAX_COMPARISON_OPS_SUPPORTED) {
-    MS_EXCEPTION(NotSupportError) << "Only support comparison with 1 operator, but got " << ops.size() << ", which is "
-                                  << py::str(ops);
-  }
-
   py::object left = python_adapter::GetPyObjAttr(node, "left");
   py::list comparators = python_adapter::GetPyObjAttr(node, "comparators");
-  if (comparators.empty()) {
-    MS_EXCEPTION(ValueError) << "Comparators can't be empty.";
+  if (ops.size() == 0) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Parse ast Compare failed, found no ops.";
   }
+  if (comparators.size() == 0) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Parse ast Compare failed, found no comparators.";
+  }
+  if (ops.size() != comparators.size()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Parse ast Compare failed, length of ops and comparators not equal, len of ops: "
+                               << ops.size() << " and length of comparators: " << comparators.size();
+  }
+
+  auto first_left = left;
+  auto first_right = comparators[0];
+  auto first_op = ops[0];
+  auto first_compare_node = ParseSingleCompare(block, first_left, first_right, first_op);
+  auto interpret_without_internal =
+    (first_compare_node->interpret() || IsPrimitiveCNode(first_compare_node, prim::kPrimPyInterpret)) &&
+    !first_compare_node->interpret_internal_type();
+  if (interpret_without_internal) {
+    return HandleInterpret(block, first_compare_node, node, false);
+  }
+  if (ops.size() == 1) {
+    // For single compare, such as x < y.
+    return first_compare_node;
+  }
+
+  // For multiple compare, such as x < y <= z,
+  // convert it to x < y and y <= z.
+  std::vector<AnfNodePtr> compare_nodes = {first_compare_node};
+  for (size_t i = 1; i < ops.size(); ++i) {
+    auto cur_left = comparators[i - 1];
+    auto cur_right = comparators[i];
+    auto cur_op = ops[i];
+    auto cur_compare_node = ParseSingleCompare(block, cur_left, cur_right, cur_op);
+    interpret_without_internal =
+      (cur_compare_node->interpret() || IsPrimitiveCNode(cur_compare_node, prim::kPrimPyInterpret)) &&
+      !cur_compare_node->interpret_internal_type();
+    if (interpret_without_internal) {
+      return HandleInterpret(block, cur_compare_node, node, false);
+    }
+    (void)compare_nodes.emplace_back(cur_compare_node);
+  }
+
+  AnfNodePtr ret_node = compare_nodes[0];
+  for (size_t i = 1; i < compare_nodes.size(); ++i) {
+    ret_node = ConnectSingleCompare(block, ret_node, compare_nodes[i]);
+  }
+
+  return ret_node;
+}
+
+AnfNodePtr Parser::ParseSingleCompare(const FunctionBlockPtr &block, const py::object &left, const py::object &right,
+                                      const py::object &compare_op) {
+  MS_LOG(DEBUG) << "Process ast Compare with single comparators";
+
   AnfNodePtr left_node = ParseExprNode(block, left);
-  left_node = HandleInterpret(block, left_node, left, force_interpret);
-  AnfNodePtr right_node = ParseExprNode(block, comparators[0]);
-  right_node = HandleInterpret(block, right_node, comparators[0], force_interpret);
+  left_node = HandleInterpret(block, left_node, left, false);
+  AnfNodePtr right_node = ParseExprNode(block, right);
+  right_node = HandleInterpret(block, right_node, right, false);
 
   MS_EXCEPTION_IF_NULL(block);
-  const auto &ns = block->GetAstOpNameSpace(ops[0]);
+  const auto &ns = block->GetAstOpNameSpace(compare_op);
   auto op_node = block->MakeResolveAstOpNameSpace(ns);
   constexpr size_t op_str_index = 2;
   std::string op_str = py::str(ns[op_str_index]);
@@ -1940,14 +1981,51 @@ AnfNodePtr Parser::ParseCompareInner(const FunctionBlockPtr &block, const py::ob
   MS_EXCEPTION_IF_NULL(block->func_graph());
   AnfNodePtr new_node = block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
   UpdateInterpretForUserNode(new_node, {left_node, right_node});
-  new_node = HandleInterpret(block, new_node, node, force_interpret);
 
   // Generate expression script for binary operation node.
   std::string left_str = GetExprStr(left_node, left);
-  std::string right_str = GetExprStr(right_node, comparators[0]);
+  std::string right_str = GetExprStr(right_node, right);
   auto new_expr_src = fallback::GeneratePyExecuteScriptForBinOrComp(left_str, right_str, op_str);
   fallback::SetNodeExprSrc(new_node, new_expr_src);
   return new_node;
+}
+
+AnfNodePtr Parser::ConnectSingleCompare(const FunctionBlockPtr &block, const AnfNodePtr &left_node,
+                                        const AnfNodePtr &right_node) {
+  // Connect two compare result with 'and'.
+  MS_LOG(DEBUG) << "Connect single compare node.";
+
+  MS_EXCEPTION_IF_NULL(left_node);
+  MS_EXCEPTION_IF_NULL(right_node);
+  FunctionBlockPtr true_block = nullptr;
+  FunctionBlockPtr false_block = nullptr;
+  auto block_fg = block->func_graph();
+  MS_EXCEPTION_IF_NULL(block_fg);
+  {
+    TraceGuard guard(std::make_shared<TraceIfExpTrueBranch>(block_fg->debug_info()));
+    true_block = MakeFunctionBlock(*this);
+  }
+  {
+    TraceGuard guard(std::make_shared<TraceIfExpFalseBranch>(block_fg->debug_info()));
+    false_block = MakeFunctionBlock(*this);
+  }
+  MakeConditionBlocks(block, true_block, false_block);
+  MS_EXCEPTION_IF_NULL(true_block->func_graph());
+  MS_EXCEPTION_IF_NULL(false_block->func_graph());
+  true_block->func_graph()->set_output(right_node);
+  TraceGuard trace_guard(std::make_shared<TraceCopy>(left_node->debug_info()));
+  false_block->func_graph()->set_output(left_node);
+
+  AnfNodePtr cond_node = block->ForceToCondNode(left_node);
+
+  auto switch_app =
+    block_fg->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), cond_node, NewValueNode(true_block->func_graph()),
+                               NewValueNode(false_block->func_graph())});
+
+  std::vector<AnfNodePtr> call_graph_nodes{switch_app};
+  auto switch_app_call = block_fg->NewCNodeInOrder(std::move(call_graph_nodes));
+  UpdateInterpretForUserNode(switch_app_call, {left_node, right_node});
+  return switch_app_call;
 }
 
 AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const py::list &value_list, AstSubType mode) {
@@ -2211,6 +2289,9 @@ AnfNodePtr Parser::ParseDict(const FunctionBlockPtr &block, const py::object &no
   MS_LOG(DEBUG) << "Process ast Dict";
   py::list keys = node.attr("keys");
   py::list values = node.attr("values");
+  if (keys.size() != values.size()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "The keys' size is not equal to the values' size.";
+  }
   std::vector<AnfNodePtr> key_nodes;
   std::vector<AnfNodePtr> value_nodes;
   for (size_t i = 0; i < keys.size(); i++) {
@@ -2356,7 +2437,7 @@ bool Parser::CheckNameConstantCond(const FunctionBlockPtr &block, const py::obje
     return false;
   }
   auto v_node = dyn_cast<ValueNode>(block->ReadVariable(id.cast<std::string>()));
-  if (v_node == nullptr || !v_node->value()->isa<BoolImm>()) {
+  if (v_node == nullptr || v_node->value() == nullptr || !v_node->value()->isa<BoolImm>()) {
     return false;
   }
   *is_true_cond = GetValue<bool>(v_node->value());
@@ -2584,6 +2665,8 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
 }
 
 void Parser::CheckReturnInLoop(const FunctionBlockPtr &block, const FunctionBlockPtr &body_block) const {
+  MS_EXCEPTION_IF_NULL(block);
+  MS_EXCEPTION_IF_NULL(body_block);
   // Propagate flag of return statement in body_block back.
   if (body_block->is_return_statement_inside()) {
     MS_LOG(DEBUG) << "Propagate flag of return statement in body_block back, body_block: " << body_block->ToString()
@@ -3281,7 +3364,7 @@ bool Parser::HandleAssignClassParameterMember(const FunctionBlockPtr &block, con
   MS_EXCEPTION_IF_NULL(target_node);
 
   if (!IsClassParameterMember(target, target_node)) {
-    const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() == kLax);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
     if (!allow_fallback_runtime) {
       auto attr_name = target.attr("attr").cast<std::string>();
       std::string var_name = "self." + attr_name;
@@ -3759,6 +3842,7 @@ FunctionBlockPtr Parser::ParseAssert(const FunctionBlockPtr &block, const py::ob
 AnfNodePtr Parser::ParseWithitem(const FunctionBlockPtr &block, const py::object &node,
                                  const AnfNodePtr &context_expr_node) {
   MS_LOG(DEBUG) << "Process ast Withitem";
+  MS_EXCEPTION_IF_NULL(block);
   // Handle __enter__(self)
   std::vector<AnfNodePtr> enter_inputs{NewValueNode(prim::kPrimWithEnter), context_expr_node};
   auto func_graph = block->func_graph();
@@ -3792,6 +3876,7 @@ FunctionBlockPtr Parser::ParseWith(const FunctionBlockPtr &block, const py::obje
     auto enter_node = ParseWithitem(block, items_obj, context_expr_node);
     entered_nodes.push(enter_node);
   }
+  MS_EXCEPTION_IF_NULL(block);
   auto func_graph = block->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   py::object body_node = python_adapter::GetPyObjAttr(node, "body");
@@ -3856,6 +3941,8 @@ void Parser::PrintPhiArgMaps(const std::map<ParameterPtr, std::set<AnfNodePtr>> 
 
 bool UpdatePhiArgMaps(std::map<ParameterPtr, std::set<AnfNodePtr>> *phi_to_args,
                       std::map<AnfNodePtr, std::set<ParameterPtr>> *arg_to_phis) {
+  MS_EXCEPTION_IF_NULL(phi_to_args);
+  MS_EXCEPTION_IF_NULL(arg_to_phis);
   bool phi_arg_updated = false;
   auto copy_phi_to_args = *phi_to_args;
   for (const auto &[phi, args] : copy_phi_to_args) {
@@ -3913,6 +4000,8 @@ void Parser::UpdatePhiArgMapsRepeatedly(std::map<ParameterPtr, std::set<AnfNodeP
 
 void Parser::CreatePhiArgMaps(std::map<ParameterPtr, std::set<AnfNodePtr>> *phi_to_args,
                               std::map<AnfNodePtr, std::set<ParameterPtr>> *arg_to_phis) {
+  MS_EXCEPTION_IF_NULL(phi_to_args);
+  MS_EXCEPTION_IF_NULL(arg_to_phis);
   for (FunctionBlockPtr &block : func_block_list_) {
     MS_EXCEPTION_IF_NULL(block);
     for (const auto &[phi, args] : block->phi_args()) {
@@ -4010,6 +4099,7 @@ HashSet<size_t> RemovePhiParametersAndGetRemoveIndex(const FunctionBlockPtr &blo
 // If phi parameter is removable, then the corresponding arg should be removed.
 void RemoveJumpNodeArgs(const FunctionBlockPtr &block, const HashSet<size_t> &need_removed_indexes,
                         const FuncGraphManagerPtr &manager) {
+  MS_EXCEPTION_IF_NULL(block);
   if (need_removed_indexes.empty()) {
     return;
   }
@@ -4231,6 +4321,7 @@ void UpdateRecomputeScope(const FuncGraphPtr &func_graph) {
   auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
 
   for (const auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
     const auto &origin_scope_name = node->scope()->name();
     if (node->isa<CNode>() && origin_scope_name.compare(0, strlen(kAttrRecompute), kAttrRecompute) != 0) {
       std::stringstream scope_name_buffer;

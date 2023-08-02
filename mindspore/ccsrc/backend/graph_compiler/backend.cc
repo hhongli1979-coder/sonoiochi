@@ -204,12 +204,6 @@ int GetExecutionMode() {
   return ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
 }
 
-bool EnablePyNativeSyncRunning() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  return ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
-}
-
 void UpdateTensorAddress(const session::BackendOpRunInfoPtr &op_run_info,
                          const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) {
   auto &output_tensors = op_run_info->output_tensors;
@@ -226,7 +220,10 @@ void UpdateTensorAddress(const session::BackendOpRunInfoPtr &op_run_info,
       continue;
     }
     auto &output_tensor = output_tensors[i];
+    MS_EXCEPTION_IF_NULL(output_tensor);
     auto &output_promise = output_promises[i];
+    MS_EXCEPTION_IF_NULL(output_promise);
+
     const auto &device_address = AnfAlgo::GetMutableOutputAddr(node_index.first, node_index.second, false);
     output_promise->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
     (void)outputs->emplace_back(output_tensor);
@@ -255,7 +252,9 @@ void UpdateTensorAddressDynamic(const session::BackendOpRunInfoPtr &op_run_info,
       continue;
     }
     auto &output_tensor = output_tensors[i];
+    MS_EXCEPTION_IF_NULL(output_tensor);
     auto &output_promise = output_promises[i];
+    MS_EXCEPTION_IF_NULL(output_promise);
     output_promise->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address_list[i], nullptr));
     (void)outputs->emplace_back(output_tensor);
     if (exec_mode != kPynativeMode) {
@@ -376,6 +375,8 @@ ValuePtr GetInputofBpropCut(const std::shared_ptr<GraphCompiler> &graph_compiler
     return value;
   }
   auto cnode = input_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+
   std::vector<ValuePtr> args_tuple;
   for (size_t i = 1; i < cnode->inputs().size(); ++i) {
     auto input = cnode->inputs()[i];
@@ -595,6 +596,26 @@ TensorPtr CreateOutputTensorDynamicImpl(const OpCompilerInfoPtr &op_compiler_inf
   }
   return tensor;
 }
+
+#if !defined(__APPLE__)
+bool EnablePyNativeSyncRunning() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  return ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+}
+#endif
+
+bool DisableRunOpAsync(const OpCompilerInfoPtr &op_compiler_info, const session::BackendOpRunInfoPtr &op_run_info) {
+#if defined(__APPLE__)
+  return true;
+#else
+  return op_run_info->base_op_run_info.has_dynamic_output ||  // Infer output is dynamic.
+         op_compiler_info->graph_output_dynamic_ ||           // Graph output is dynamic after IR Pass. (e.g. Dropout)
+         op_compiler_info->need_erase_ ||                     // Random op cache need to be erased.
+         GetExecutionMode() == kGraphMode ||                  // Cannot find a wait point before compile graph.
+         EnablePyNativeSyncRunning();                         // context.set_context(pynative_synchronize=True)
+#endif
+}
 }  // namespace
 
 runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphCompilerInfo &graph_compiler_info,
@@ -630,7 +651,8 @@ runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphComp
   MS_EXCEPTION_IF_NULL(actor_set);
   constexpr auto kKernelActorThreshold = 5000;
   // Turning off multithreading may cause stack overflow in control flow scenarios.
-  if (no_multi_graph && actor_set->kernel_actors_.size() < kKernelActorThreshold) {
+  if (no_multi_graph && actor_set->kernel_actors_.size() < kKernelActorThreshold &&
+      root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
     // Multithreading can cause spikes in memory usage and performance fluctuations.
     actor_set->is_multi_thread_execution_ = false;
     MS_LOG(INFO) << "Actor Multithreading is turned off!";
@@ -761,11 +783,10 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
       } else {
         auto is_dynamic = common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, kernel);
         session::BackendOpRunInfoPtr op_run_info;
-        GraphInfo graph_info;
         graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index],
                                                  &input_tensor_info);
         graph_compiler_->GetSingleOpRunInfoAndGraphInfo(kernel, input_tensor_info, is_dynamic, &op_run_info,
-                                                        &graph_info, &graph_output_info);
+                                                        &graph_output_info);
         if (is_dynamic) {
           op_run_info->op_prim = std::make_shared<Primitive>(*op_run_info->op_prim);
           AnfAlgo::SetDynamicAttrToPrim(op_run_info->op_prim);
@@ -810,6 +831,8 @@ void MindRTBackend::SyncStream() {
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+
   auto ret = device_context->device_res_manager_->SyncAllStreams();
   if (!ret) {
     MS_LOG(EXCEPTION) << "Sync Stream failed";
@@ -856,6 +879,8 @@ void MindRTBackend::OpRunCallback(const std::shared_ptr<pynative::OpTaskContext>
   runtime::RunSingleOpGraph(context->graph(), runtime::GetTensorWithoutValueMask(context->op_run_info()),
                             context->device_context());
 
+  MS_EXCEPTION_IF_NULL(context);
+  MS_EXCEPTION_IF_NULL(context->op_run_info());
   if (!context->op_run_info()->is_infer) {
     ReleaseForwardOutput(context->op_run_info()->base_op_run_info.input_tensor);
   }
@@ -877,6 +902,8 @@ void MindRTBackend::OpRunCallbackDynamic(const std::shared_ptr<pynative::OpTaskC
 
   runtime::RunSingleOpDynamic(context->op_run_info(), context->op_compiler_info(), &context->device_address_list());
 
+  MS_EXCEPTION_IF_NULL(context);
+  MS_EXCEPTION_IF_NULL(context->op_run_info());
   if (!context->op_run_info()->is_infer) {
     ReleaseForwardOutput(context->op_run_info()->base_op_run_info.input_tensor);
   }
@@ -902,6 +929,7 @@ void MindRTBackend::BatchBuildCallback() const {
     auto build_tasks_in_queue = op_executor.PopOpBuildTasks();
     CompileSingleOpGraphs(build_tasks_in_queue);
     for (auto &task : build_tasks_in_queue) {
+      MS_EXCEPTION_IF_NULL(task);
       task->SetBuildReady(true);
     }
 
@@ -961,9 +989,11 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
   } else {
     promise.set_value(true);
   }
-  op_executor.PushOpRunTask(std::make_shared<pynative::DeviceOpRunTask>(
+  auto run_task = std::make_shared<pynative::DeviceOpRunTask>(
     run_op_context, [this](const std::shared_ptr<pynative::OpTaskContext> &ctx) { OpRunCallback(ctx); },
-    std::move(future)));
+    std::move(future));
+  run_task->set_task_id(op_compiler_info->graph_id_);
+  op_executor.PushOpRunTask(run_task);
 
   op_executor.Register([this]() { BatchBuildCallback(); });
   if (op_executor.BuildQueueFull()) {
@@ -1014,11 +1044,7 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr 
 
   auto device_context = op_compiler_info->device_context_;
   auto &op_executor = runtime::OpExecutor::GetInstance();
-  bool is_dynamic_shape = op_run_info->base_op_run_info.has_dynamic_output;
-  bool async_exec_disabled = is_dynamic_shape || op_compiler_info->need_erase_ ||
-                             !op_run_info->base_op_run_info.lazy_build || GetExecutionMode() == kGraphMode ||
-                             EnablePyNativeSyncRunning();
-  if (!async_exec_disabled) {
+  if (!DisableRunOpAsync(op_compiler_info, op_run_info)) {
     MS_LOG(DEBUG) << "Async exec enabled, op: " << op_run_info->base_op_run_info.op_name;
     DispatchOpTask(single_op_cache_hit, outputs, op_compiler_info, op_run_info);
     return;
@@ -1044,15 +1070,16 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr 
   ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
   ClearInputDeviceAddress(graph, device_context);
 
-  if (is_dynamic_shape) {
+  if (op_run_info->base_op_run_info.has_dynamic_output || op_compiler_info->graph_output_dynamic_) {
     UpdateOutputAbstract(*outputs, op_run_info);
   }
   if (op_compiler_info->need_erase_) {
-    EraseSingleOpCache(op_run_info->base_op_run_info.graph_info);
+    EraseSingleOpCache(op_compiler_info->graph_info_);
   }
 }
 
 void GetIgnoreSyncHostToDeviceList(const OpCompilerInfoPtr &op_compiler_info) {
+  MS_EXCEPTION_IF_NULL(op_compiler_info);
   for (auto const &execute_kernel : op_compiler_info->execute_kernel_list_) {
     auto kernel_mod = AnfAlgo::GetKernelMod(execute_kernel.kernel_);
     std::vector<size_t> ignore_input_index_list;
@@ -1080,15 +1107,12 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(outputs);
 
-  bool is_dynamic_shape = op_run_info->base_op_run_info.has_dynamic_output;
-  auto async_exec_disabled = is_dynamic_shape || !op_run_info->base_op_run_info.lazy_build ||
-                             GetExecutionMode() == kGraphMode || EnablePyNativeSyncRunning();
   auto device_context = op_compiler_info->device_context_;
   if (!single_op_cache_hit) {
     CompileSingleOpGraph(op_compiler_info->graph_, device_context, true);
     GetIgnoreSyncHostToDeviceList(op_compiler_info);
   }
-  if (!async_exec_disabled) {
+  if (!DisableRunOpAsync(op_compiler_info, op_run_info)) {
     MS_LOG(DEBUG) << "Async exec enabled, op: " << op_run_info->base_op_run_info.op_name;
     // Create graph output device address
     auto device_address_list = runtime::DeviceAddressUtils::CreateGraphOutputDeviceAddress(
@@ -1160,6 +1184,8 @@ void MindRTBackend::UpdateOutput(const session::BackendOpRunInfoPtr &op_run_info
                                  const std::vector<session::KernelWithIndex> &output_nodes,
                                  VectorRef *const outputs) const {
   MS_EXCEPTION_IF_NULL(outputs);
+  MS_EXCEPTION_IF_NULL(op_run_info);
+
   if (!op_run_info->device_sync_promises.empty()) {
     UpdateTensorAddress(op_run_info, output_nodes, outputs);
     return;
@@ -1181,6 +1207,8 @@ void MindRTBackend::UpdateOutputDynamic(const session::BackendOpRunInfoPtr &op_r
                                         const OpCompilerInfoPtr &op_compiler_info,
                                         const vector<device::DeviceAddressPtr> &device_address_list,
                                         VectorRef *const outputs) const {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+
   if (!op_run_info->device_sync_promises.empty()) {
     MS_LOG(DEBUG) << "Has promise and update tensor address, op " << op_run_info->base_op_run_info.op_name;
     UpdateTensorAddressDynamic(op_run_info, op_compiler_info, device_address_list, outputs);
@@ -1192,6 +1220,11 @@ void MindRTBackend::UpdateOutputDynamic(const session::BackendOpRunInfoPtr &op_r
   auto outputs_size = output_nodes.size();
   if (op_compiler_info->graph_outputs_tensor_num_.size() != outputs_size) {
     MS_LOG(EXCEPTION) << "The size of graph_outputs_tensor_num_:" << op_compiler_info->graph_outputs_tensor_num_.size()
+                      << " is not equal to outputs_size:" << outputs_size;
+  }
+
+  if (device_address_list.size() != outputs_size) {
+    MS_LOG(EXCEPTION) << "The size of device_address_list:" << device_address_list.size()
                       << " is not equal to outputs_size:" << outputs_size;
   }
 

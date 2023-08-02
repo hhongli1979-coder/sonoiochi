@@ -21,6 +21,7 @@
 #include "ops/sequence_ops.h"
 #include "ops/array_ops.h"
 #include "include/common/expander/core/infer.h"
+#include "include/common/profiler.h"
 #include "utils/anf_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "frontend/expander/utils.h"
@@ -118,6 +119,8 @@ bool BpropExpander::Run(const CNodePtr &cnode, const std::vector<ValuePtr> &inpu
     outputs_->clear();
   }
   auto node_name = AnfUtils::GetCNodeName(cnode);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeGradExpander,
+                                     node_name, true);
   if (OpEnvManager::UsePyBprop(node_name)) {
     MS_LOG(DEBUG) << "Python bprop will be used for op " << node_name;
     return false;
@@ -133,7 +136,7 @@ bool BpropExpander::Run(const CNodePtr &cnode, const std::vector<ValuePtr> &inpu
     ret = false;
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "Bprop \"" << node_name << "\" encounter a problem: [" << e.what() << "]";
-    throw;
+    std::rethrow_exception(std::current_exception());
   }
   MS_LOG(DEBUG) << "Finish building bprop for " << cnode->fullname_with_scope();
   return ret;
@@ -160,7 +163,12 @@ bool BpropExpander::RunBprop(const CNodePtr &cnode, const std::vector<ValuePtr> 
       input_nodes_[i]->SetValue(input_values[i]);
     }
   }
-  auto &attrs = GetCNodePrimitive(cnode)->attrs();
+  mindspore::HashMap<std::string, ValuePtr> attrs;
+  {
+    const auto prim = GetCNodePrimitive(cnode);
+    PrimitiveReadLock read_lock(prim->shared_mutex());
+    attrs = prim->attrs();
+  }
   auto handle = BpropIRBuilderFactory::Instance().GetBuilder(name);
   if (handle == nullptr) {
     MS_LOG(DEBUG) << "Bprop IRBuilder [" << name << "] is not registered in bprop expander.";

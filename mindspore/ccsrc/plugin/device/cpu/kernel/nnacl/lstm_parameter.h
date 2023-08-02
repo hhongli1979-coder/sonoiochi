@@ -25,6 +25,7 @@ typedef struct LstmParameter {
   int input_size_;
   int hidden_size_;
   int project_size_;
+  int output_size_;
   int seq_len_;
   int batch_;
   // other parameter
@@ -36,6 +37,7 @@ typedef struct LstmParameter {
   int input_col_align_;
   int state_row_align_;
   int state_col_align_;
+  bool has_bias_;
 } LstmParameter;
 
 #endif  // NNACL_LSTM_PARAMETER_H_

@@ -197,6 +197,7 @@ class OrderEnforcer {
   }
 
   bool IsRef(const AnfNodePtr &node) const {
+    MS_EXCEPTION_IF_NULL(node);
     auto &abs = node->abstract();
     return abs != nullptr && abs->isa<abstract::AbstractRefTensor>();
   }
@@ -239,12 +240,12 @@ class OrderEnforcer {
           // Check the special operator, only one level of user is considered for now.
           if (IsSpecialPrimitive(load_user)) {
             auto special_real_users = FindNodeUsers(load_user);
-            real_users.insert(special_real_users.begin(), special_real_users.end());
+            (void)real_users.insert(special_real_users.begin(), special_real_users.end());
           } else if (IsSpecialParallelPrimitive(load_user)) {
             auto parallel__users = FindParallelNodeUsers(load_user);
-            real_users.insert(parallel__users.begin(), parallel__users.end());
+            (void)real_users.insert(parallel__users.begin(), parallel__users.end());
           } else {
-            real_users.insert(load_user);
+            (void)real_users.insert(load_user);
           }
         }
         AddInputEdges(update_state, real_users);
@@ -312,6 +313,7 @@ class OrderEnforcer {
     q.push(user_cnode);
     while (!q.empty()) {
       auto cnode = q.front();
+      MS_EXCEPTION_IF_NULL(cnode);
       q.pop();
       for (auto &input : cnode->inputs()) {
         if (input == update_state) {
@@ -353,7 +355,7 @@ class OrderEnforcer {
     for (auto &user : iter->second) {
       auto &user_node = user.first;
       if (pred == nullptr || pred(user_node)) {
-        users.insert(user_node);
+        (void)users.insert(user_node);
       }
     }
     return users;
@@ -370,11 +372,11 @@ class OrderEnforcer {
     for (auto &user : iter->second) {
       auto &user_node = user.first;
       if (!IsSpecialParallelPrimitive(user_node)) {
-        users.insert(user_node);
+        (void)users.insert(user_node);
       } else {
         mindspore::CompactSet<AnfNodePtr> real_users;
         real_users = FindParallelNodeUsers(user_node);
-        users.insert(real_users.begin(), real_users.end());
+        (void)users.insert(real_users.begin(), real_users.end());
       }
     }
     return users;
@@ -409,6 +411,7 @@ class OrderEnforcer {
     if (abs_ref == nullptr) {
       return "";
     }
+    MS_EXCEPTION_IF_NULL(abs_ref->ref_key_value());
     auto ref_key = abs_ref->ref_key_value()->cast<StringImmPtr>();
     if (ref_key == nullptr) {
       return "";
@@ -470,6 +473,7 @@ class OrderEnforcer {
   }
 
   void ProcessReturnLoad(const AnfNodePtr &node, const RefLoads &refkey_loads, RefLoads *refkey_loads_return_is_load) {
+    MS_EXCEPTION_IF_NULL(node->cast<CNodePtr>());
     auto return_input = node->cast<CNodePtr>()->input(1);
     while (IsPrimitiveCNode(return_input, prim::kPrimDepend)) {
       return_input = return_input->cast<CNodePtr>()->input(1);

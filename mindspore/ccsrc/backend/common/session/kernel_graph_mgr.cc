@@ -155,7 +155,7 @@ bool LoadJson(const std::string &filename, nlohmann::json *graph_json) {
   } catch (std::exception &e) {
     MS_LOG(INFO) << "Parse json file error: " << filename << ", sleep 500ms and retry again.";
     json_fs.close();
-    std::this_thread::sleep_for(std::chrono::milliseconds(kRetryIntervalSeconds));
+    std::this_thread::sleep_for(std::chrono::milliseconds(kRetryIntervalMilliSeconds));
     std::ifstream retry_tmp(filename);
     if (!retry_tmp.is_open()) {
       MS_LOG(ERROR) << "Open json file: " << filename << " error, please check cached file.";
@@ -819,6 +819,15 @@ ValueNodePtr KernelGraphMgr::CreateNewValueNode(const AnfNodePtr &anf, KernelGra
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<None>()) {
     return nullptr;
+  }
+  // Copy data from device if the tensor is an output of Op or Graph.
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor = value->cast<TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    if (!tensor->is_forward_output() && !tensor->is_parameter()) {
+      tensor->data_sync();
+      MS_LOG(INFO) << "Data sync for Tensor " << tensor->ToString();
+    }
   }
   auto new_value_node = graph->NewValueNode(value_node);
   graph->FrontBackendMapAdd(anf, new_value_node);

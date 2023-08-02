@@ -19,6 +19,7 @@
 #include "pipeline/jit/ps/static_analysis/builtin_prim.h"
 
 #include "include/common/utils/convert_utils_py.h"
+#include "include/common/fallback.h"
 #include "mindspore/core/ops/math_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
 #include "pipeline/jit/ps/fallback.h"
@@ -31,6 +32,7 @@ bool InnerAbsEvaluator::CheckConst(const AbstractBasePtrList &args_abs_list) con
     auto abs_seq = args_abs_list[0]->cast<AbstractSequencePtr>();
     const auto &elements = abs_seq->elements();
     for (auto ele : elements) {
+      MS_EXCEPTION_IF_NULL(ele);
       if (!ele->isa<AbstractScalar>()) {
         return false;
       }
@@ -56,11 +58,13 @@ EvalResultPtr InnerAbsEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const
   if (args_abs_list.empty()) {
     MS_LOG(INTERNAL_EXCEPTION) << "abs() requires 1 argument.";
   }
+  MS_EXCEPTION_IF_NULL(out_conf->node());
   auto cnode = out_conf->node()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(args_abs_list[0]);
   // Convert pyexecute.
   if (fallback::ContainsSequenceAnyType(args_abs_list[0])) {
-    const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
     if (allow_fallback_runtime) {
       auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, "abs");
       MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
@@ -92,6 +96,7 @@ EvalResultPtr InnerAbsEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const
 }
 
 bool InnerRoundEvaluator::CheckConst(const AbstractBasePtrList &args_abs_list) const {
+  MS_EXCEPTION_IF_NULL(args_abs_list[0]);
   if (args_abs_list[0]->isa<AbstractTensor>()) {
     return false;
   }
@@ -99,6 +104,7 @@ bool InnerRoundEvaluator::CheckConst(const AbstractBasePtrList &args_abs_list) c
     auto abs_seq = args_abs_list[0]->cast<AbstractSequencePtr>();
     const auto &elements = abs_seq->elements();
     for (auto ele : elements) {
+      MS_EXCEPTION_IF_NULL(ele);
       if (!ele->isa<AbstractScalar>()) {
         return false;
       }
@@ -123,6 +129,7 @@ bool InnerRoundEvaluator::CheckConst(const AbstractBasePtrList &args_abs_list) c
   if (args_abs_list.size() == 1) {
     return false;
   }
+  MS_EXCEPTION_IF_NULL(args_abs_list[1]);
   if (args_abs_list[1]->isa<AbstractScalar>()) {
     auto const_abstract_value = args_abs_list[1]->cast_ptr<AbstractScalar>();
     MS_EXCEPTION_IF_NULL(const_abstract_value);
@@ -138,12 +145,13 @@ EvalResultPtr InnerRoundEvaluator::EvalPrim(const AnalysisEnginePtr &engine, con
   if (args_abs_list.size() == 0 || args_abs_list.size() > max_input_index) {
     MS_LOG(INTERNAL_EXCEPTION) << "round() requires 1 or 2 arguments.";
   }
+  MS_EXCEPTION_IF_NULL(out_conf->node());
   auto cnode = out_conf->node()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   // Convert pyexecute.
   if (fallback::ContainsSequenceAnyType(args_abs_list[0]) ||
       (args_abs_list.size() == max_input_index && fallback::ContainsSequenceAnyType(args_abs_list[1]))) {
-    const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
     if (allow_fallback_runtime) {
       auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, "round");
       MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
@@ -188,8 +196,10 @@ EvalResultPtr InnerLenEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const
   if (args_abs_list.empty()) {
     MS_LOG(INTERNAL_EXCEPTION) << "len() requires 1 argument.";
   }
+  MS_EXCEPTION_IF_NULL(out_conf->node());
   auto cnode = out_conf->node()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(args_abs_list[0]);
   MS_LOG(DEBUG) << "args_abs_list[0]:" << args_abs_list[0]->ToString();
 
   // Process constants.
@@ -219,7 +229,7 @@ EvalResultPtr InnerLenEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const
   } else if (args_abs_list[0]->isa<AbstractDictionary>()) {
     new_cnode->set_input(0, NewValueNode(prim::kPrimDictLen));
   } else if (args_abs_list[0]->isa<AbstractAny>()) {
-    const auto allow_fallback_runtime = (MsContext::GetInstance()->GetJitSyntaxLevel() >= kCompatible);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
     // Convert pyexecute.
     if (allow_fallback_runtime) {
       auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, "len");

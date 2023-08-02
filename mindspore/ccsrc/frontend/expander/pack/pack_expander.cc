@@ -140,12 +140,16 @@ py::object PackExpander::BeginGraph(const abstract::AbstractBasePtrList &inputs)
   return outputs;
 }
 
+void PackExpander::UpdateFuncGraphFlags(const py::object &obj) {
+  parse::data_converter::SetFuncGraphByCellObj(graphs_.top(), obj);
+  parse::UpdateFuncGraphFlags(obj, graphs_.top(), true);
+}
+
 py::object PackExpander::BeginFuncGraph(const py::object &obj, const py::args &inputs) {
   auto up_graph = graphs_.top();
   auto graph = std::make_shared<FuncGraph>();
   graphs_.push(graph);
-  parse::data_converter::SetFuncGraphByCellObj(graph, obj);
-  parse::UpdateFuncGraphFlags(obj, graph, true);
+  UpdateFuncGraphFlags(obj);
   AnfNodePtrList node_inputs = {NewValueNode(graph)};
   auto args = py::cast<py::tuple>(inputs);
   py::tuple outputs(inputs.size());
@@ -169,10 +173,19 @@ FuncGraphPtr PackExpander::EndGraph(const py::object &output) {
   return graph;
 }
 
-py::object PackExpander::EndFuncGraph(const py::object &output) {
+py::object PackExpander::EndFuncGraph(const py::object &obj, const py::object &output) {
   auto func_node = func_graph_node_.top();
   func_graph_node_.pop();
-  func_node->set_abstract(EndGraph(output)->output()->abstract());
+  auto fg = EndGraph(output);
+  py::object scope_str =
+    python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_PARSE_GET_SCOPE_NAME, obj);
+  if (!py::isinstance<py::none>(scope_str)) {
+    auto scope_name = py::cast<std::string>(scope_str);
+    if (scope_name.find("recompute_") == 0) {
+      parse::UpdateRecomputeScope(fg);
+    }
+  }
+  func_node->set_abstract(fg->output()->abstract());
   return ConvertCNodeToPython(func_node);
 }
 
@@ -301,14 +314,7 @@ AnfNodePtr PackExpander::ConvertInput(const py::object &arg) const {
     py::object node = py::getattr(arg, stub::PY_ATTR_STUB);
     return node.cast<std::shared_ptr<PackNode>>()->Get();
   } else if (py::hasattr(arg, "__parameter__") && py::isinstance<tensor::MetaTensor>(arg) && !is_pynative_mode) {
-    if (IsReuse()) {
-      auto param = graphs_.top()->add_parameter();
-      param->set_name(py::cast<std::string>(python_adapter::GetPyObjAttr(arg, "name")));
-      param->set_abstract(parse::GetParameterValue(arg)->ToAbstract());
-      return param;
-    } else {
-      return parse::ResolveParameterObj(graphs_.top(), arg);
-    }
+    return parse::ResolveParameterObj(graphs_.top(), arg);
   } else {
     auto val = parse::data_converter::PyDataToValue(arg);
     MS_EXCEPTION_IF_NULL(val);

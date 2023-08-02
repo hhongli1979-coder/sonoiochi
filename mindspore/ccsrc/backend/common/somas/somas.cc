@@ -390,7 +390,7 @@ bool Somas::LoadSomasResult(const string &filename) {
   } catch (std::exception &e) {
     MS_LOG(INFO) << "Parse json file error: " << filename << ", sleep 500ms and retry again.";
     somas_json_fs.close();
-    std::this_thread::sleep_for(std::chrono::milliseconds(kRetryIntervalSeconds));
+    std::this_thread::sleep_for(std::chrono::milliseconds(kRetryIntervalMilliSeconds));
     std::ifstream retry_tmp(filename);
     if (!retry_tmp.is_open()) {
       MS_LOG(INFO) << "Open json file: " << filename << " error, please check kernel_meta.";
@@ -826,6 +826,7 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
                                  << prenode_index.first->fullname_with_scope() << "] is not init.";
     }
     SomasNodePtr pre_somas_node = iter->second.at(0);
+    MS_EXCEPTION_IF_NULL(pre_somas_node);
     if (prenode_index.second > pre_somas_node->output_tensors_.size()) {
       MS_LOG(INTERNAL_EXCEPTION) << "Output index " << prenode_index.second << " exceed input node ["
                                  << prenode_index.first->fullname_with_scope() << "]'s outputs size "

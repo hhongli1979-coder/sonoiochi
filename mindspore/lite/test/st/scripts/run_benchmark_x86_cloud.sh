@@ -125,13 +125,15 @@ models_posttraining_config=${basepath}/../${config_folder}/models_posttraining_c
 models_dynamic_quant_config=${basepath}/../${config_folder}/models_dynamic_quant_cloud.cfg
 
 models_onnx_reconstitution_config=${basepath}/../${config_folder}/models_onnx_reconstitution_cloud.cfg
+models_onnx_reconstitution_process_only_config=${basepath}/../${config_folder}/models_onnx_reconstitution_cloud_process_only.cfg
+models_tf_reconstitution_process_only_config=${basepath}/../${config_folder}/models_tf_reconstitution_cloud_process_only.cfg
 
 # Prepare the config file list
 x86_cfg_file_list=()
 if [[ $backend == "x86_cloud_tf" ]]; then
-  x86_cfg_file_list=("$models_tf_config" "$models_tf_ms_config")
+  x86_cfg_file_list=("$models_tf_config" "$models_tf_ms_config" "$models_tf_reconstitution_process_only_config")
 elif [[ $backend == "x86_cloud_onnx" ]]; then
-  x86_cfg_file_list=("$models_onnx_config" "$models_posttraining_config" "$models_dynamic_quant_config" "$models_onnx_reconstitution_config")
+  x86_cfg_file_list=("$models_onnx_config" "$models_posttraining_config" "$models_dynamic_quant_config" "$models_onnx_reconstitution_config" "$models_onnx_reconstitution_process_only_config")
 fi
 
 ms_models_path=${basepath}/ms_models
@@ -192,6 +194,25 @@ if [[ $backend == "all" || $backend == "x86_cloud_onnx" || $backend == "x86_clou
     if [[ ${Run_x86_status} != 0 ]];then
         echo "Run_x86_cloud failed"
         cat ${run_x86_log_file}
+        isFailed=1
+        exit ${isFailed}
+    fi
+fi
+
+if [[ $backend == "all_" || $backend == "x86_cloud_onnx_" ]]; then
+    # Run on x86 cloud
+    echo "start Run x86 renew-cloud $backend..."
+    # Unzip x86 runtime and converter
+    cd ${x86_path} || exit 1
+    tar -zxf mindspore-lite-${version}-linux-*.tar.gz || exit 1
+
+    rm -rf ${ms_models_path}
+    mkdir -p ${ms_models_path}
+    python ${basepath}/scripts/experimental/test_models.py --fmk onnx --model_dir ${models_path} --input_dir ${models_path}/input_output/input --output_dir ${models_path}/input_output/output --pkg_dir ${x86_path}/mindspore-lite-${version}-linux-x64/ --work_dir ${ms_models_path} --config_file ${basepath}/scripts/experimental/config/models_onnx.yaml --test_mode cp
+    ret=$?
+    # Check benchmark result and return value
+    if [[ ${ret} != 0 ]];then
+        echo "Run renew-cloud onnx test failed"
         isFailed=1
         exit ${isFailed}
     fi
