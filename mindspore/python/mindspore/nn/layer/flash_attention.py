@@ -102,7 +102,6 @@ class FlashAttention(Cell):
                  alibi=False
                  ):
         super(FlashAttention, self).__init__()
-
         self.flash_attention = get_flash_attention(
             prev_block_num=prev_block_num,
             next_block_num=next_block_num,
