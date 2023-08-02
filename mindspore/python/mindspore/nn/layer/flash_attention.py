@@ -101,10 +101,8 @@ class FlashAttention(Cell):
             high_precision=high_precision
         )
         self.flash_attention.add_prim_attr("primitive_target", "Ascend")
-
         self.scale_factor = Tensor([1. / math.sqrt(head_dim)], dtype=mstype.float16)
         self.scale_mul = ops.Mul().shard(((dp, mp, 1, 1), (1,)))
-
         self.dropout_rate = dropout_rate
         if self.dropout_rate > 1e-5:
             self.keep_prob = Tensor(1 - self.dropout_rate, dtype=mstype.float16)
