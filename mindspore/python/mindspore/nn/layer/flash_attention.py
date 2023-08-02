@@ -15,6 +15,7 @@
 """
 A FlashAttention Layer.
 """
+
 import math
 
 import mindspore.common.dtype as mstype
