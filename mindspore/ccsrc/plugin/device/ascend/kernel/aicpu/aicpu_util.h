@@ -342,7 +342,6 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kReshape,
                                               kFlatten,
                                               kSqueeze,
-                                              kUniform,
                                               kUniformCandidateSampler,
                                               kExpandDims,
                                               kCast};
