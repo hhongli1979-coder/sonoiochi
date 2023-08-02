@@ -36,11 +36,11 @@ int KVCacheMgrAssignFusion::RemoveAssignOp(const AnfNodePtr &anf_node, const Fun
   const int past_input_index = 1;
   const int kv_cache_mgr_input_index = 2;
   if (kv_cache_cnode->input(past_input_index) != assign_cnode->input(past_input_index)) {
-    MS_LOG(ERROR) << "kv_cache_cnode->input(1) != assign_cnode->input(1)";
+    MS_LOG(INFO) << "kv_cache_cnode->input(1) != assign_cnode->input(1)";
     return lite::RET_NO_CHANGE;
   }
   if (kv_cache_cnode != assign_cnode->input(kv_cache_mgr_input_index)) {
-    MS_LOG(ERROR) << "kv_cache_cnode != assign_cnode->input(2)";
+    MS_LOG(INFO) << "kv_cache_cnode != assign_cnode->input(2)";
     return lite::RET_NO_CHANGE;
   }
   (void)this->remove_cnode_.insert(anf_node);
@@ -82,7 +82,7 @@ bool KVCacheMgrAssignFusion::Run(const FuncGraphPtr &func_graph) {
         status = this->RemoveAssignOp(out.first, manager, kv_cache_cnode);
       }
       if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
-        MS_LOG(ERROR) << "Failed to run cast elimination pass.";
+        MS_LOG(ERROR) << "Failed to run kv_cache_mgr assign elimination pass.";
         return false;
       }
     }
