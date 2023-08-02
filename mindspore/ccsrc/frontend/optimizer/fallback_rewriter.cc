@@ -1743,6 +1743,42 @@ class AfterOptARewriter : public BaseRewriter {
     return res;
   }
 
+  AnfNodePtr ConvertNameSpaceToPyExecute(const FuncGraphPtr &fg, const ValueNodePtr &node,
+                                         const parse::NameSpacePtr &name_space) const {
+    // Support convert namespace to PyExecute.
+    const auto name_space_obj = ValueToPyData(name_space);
+    MS_LOG(DEBUG) << "name_space_obj: " << name_space_obj;
+    auto res =
+      fallback::ConvertPyObjectToPyExecute(fg, py::str(name_space_obj).cast<std::string>(), name_space_obj, node, true);
+    fallback::SetRealType(res, name_space);
+    MS_LOG(DEBUG) << "res: " << res->DebugString();
+    return res;
+  }
+
+  AnfNodePtr ConvertSymbolToPyExecute(const FuncGraphPtr &fg, const ValueNodePtr &node,
+                                      const parse::SymbolPtr &symbol) const {
+    // Support convert symbol to PyExecute.
+    const auto symbol_obj = ValueToPyData(symbol);
+    MS_LOG(DEBUG) << "symbol_obj: " << symbol_obj;
+    auto res =
+      fallback::ConvertPyObjectToPyExecute(fg, py::str(symbol_obj).cast<std::string>(), symbol_obj, node, true);
+    fallback::SetRealType(res, symbol);
+    MS_LOG(DEBUG) << "res: " << res->DebugString();
+    return res;
+  }
+
+  AnfNodePtr ConvertPyObjectWrapperToPyExecute(const FuncGraphPtr &fg, const ValueNodePtr &node,
+                                               const parse::PyObjectWrapperPtr &pyobject_wrapper) const {
+    // Support convert pyobject_wrapper to PyExecute.
+    const auto pyobject_wrapper_obj = ValueToPyData(pyobject_wrapper);
+    MS_LOG(DEBUG) << "pyobject_wrapper_obj: " << pyobject_wrapper_obj;
+    auto res = fallback::ConvertPyObjectToPyExecute(fg, py::str(pyobject_wrapper_obj).cast<std::string>(),
+                                                    pyobject_wrapper_obj, node, true);
+    fallback::SetRealType(res, pyobject_wrapper);
+    MS_LOG(DEBUG) << "res: " << res->DebugString();
+    return res;
+  }
+
   AnfNodePtr GetPyExecuteFromValue(const FuncGraphPtr &fg, const ValueNodePtr &value_node, const ValuePtr &value,
                                    bool py_execute_input) {
     MS_EXCEPTION_IF_NULL(fg);
@@ -1763,6 +1799,18 @@ class AfterOptARewriter : public BaseRewriter {
         auto class_type = GetValueNode<ClassTypePtr>(value_node);
         MS_EXCEPTION_IF_NULL(class_type);
         return ConvertClassTypeToPyExecute(fg, value_node, class_type);
+      } else if (value->isa<parse::NameSpace>()) {
+        auto name_space = GetValueNode<parse::NameSpacePtr>(value_node);
+        MS_EXCEPTION_IF_NULL(name_space);
+        return ConvertNameSpaceToPyExecute(fg, value_node, name_space);
+      } else if (value->isa<parse::Symbol>()) {
+        auto symbol = GetValueNode<parse::SymbolPtr>(value_node);
+        MS_EXCEPTION_IF_NULL(symbol);
+        return ConvertSymbolToPyExecute(fg, value_node, symbol);
+      } else if (value->isa<parse::PyObjectWrapper>()) {
+        auto pyobject_wrapper = GetValueNode<parse::PyObjectWrapperPtr>(value_node);
+        MS_EXCEPTION_IF_NULL(pyobject_wrapper);
+        return ConvertPyObjectWrapperToPyExecute(fg, value_node, pyobject_wrapper);
       }
     }
     if (value->isa<parse::MsClassObject>()) {
