@@ -18,6 +18,7 @@ add_library(kernels-image OBJECT
     cut_out_op.cc
     cutmix_batch_op.cc
     decode_op.cc
+    decode_video_op.cc
     equalize_op.cc
     erase_op.cc
     gaussian_blur_op.cc
@@ -78,6 +79,7 @@ add_library(kernels-image OBJECT
     trivial_augment_wide_op.cc
     vertical_flip_op.cc
     to_tensor_op.cc
+    video_utils.cc
     )
 
 add_dependencies(kernels-image kernels-dvpp-image)
