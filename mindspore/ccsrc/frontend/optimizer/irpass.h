@@ -42,6 +42,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr adjust_all_reduce_mul_add_;
   SubstitutionPtr float_depend_g_call_;
   //  ops eliminate
+  SubstitutionPtr sequence_get_item_bool_index_converter_;
   SubstitutionPtr tuple_list_get_item_eliminator_;
   SubstitutionPtr tuple_list_get_item_const_eliminator_;
   SubstitutionPtr tuple_list_set_item_eliminator_;

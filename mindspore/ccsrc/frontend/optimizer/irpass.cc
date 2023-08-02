@@ -37,6 +37,7 @@
 #include "frontend/optimizer/irpass/load_eliminate.h"
 #include "frontend/optimizer/irpass/stopgrad_eliminate.h"
 #include "frontend/optimizer/irpass/incorporate_call.h"
+#include "frontend/optimizer/irpass/sequence_get_item_bool_index_converter.h"
 #include "frontend/optimizer/irpass/item_tuple_or_list_eliminate.h"
 #include "frontend/optimizer/irpass/item_dict_eliminate.h"
 #include "frontend/optimizer/irpass/merge_addn.h"
@@ -100,6 +101,9 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   float_depend_g_call_ = MakeSubstitution(std::make_shared<FloatDependGCall>(), "float_depend_g_call", IsCNodeDup);
 
   // ops eliminate
+  sequence_get_item_bool_index_converter_ =
+    MakeSubstitution(std::make_shared<SequenceGetItemBoolIndexConverter>(), "sequence_get_item_bool_index_converter",
+                     {prim::kPrimTupleGetItem, prim::kPrimListGetItem});
   tuple_list_get_item_eliminator_ =
     MakeSubstitution(std::make_shared<TupleListGetitemEliminator>(), "tuple_list_get_item_eliminator",
                      {prim::kPrimTupleGetItem, prim::kPrimListGetItem});
