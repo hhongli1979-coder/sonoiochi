@@ -57,8 +57,7 @@ class CumSumGpuKernelMod : public NativeGpuKernelMod {
                     const std::vector<AddressPtr> &outputs);
 
   using CumSumLaunchFunc =
-    std::function<bool(CumSumGpuKernelMod *, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
-                       const std::vector<AddressPtr> &, void *)>;
+    std::function<bool(CumSumGpuKernelMod *, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, CumSumLaunchFunc>> func_list_;
   CumSumLaunchFunc kernel_func_;
   int axis_{0};

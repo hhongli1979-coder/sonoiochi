@@ -59,7 +59,7 @@ class CumulativeLogsumexpGpuKernelMod : public NativeGpuKernelMod {
 
   using CumulativeLogsumexpLaunchFunc =
     std::function<bool(CumulativeLogsumexpGpuKernelMod *, const std::vector<AddressPtr> &,
-                       const std::vector<AddressPtr> &, const std::vector<AddressPtr> &, void *)>;
+                       const std::vector<AddressPtr> &, const std::vector<AddressPtr> &)>;
   static std::vector<std::pair<KernelAttr, CumulativeLogsumexpLaunchFunc>> func_list_;
   CumulativeLogsumexpLaunchFunc kernel_func_;
   int axis_{0};
