@@ -39,6 +39,7 @@
 #include "mindapi/src/helper.h"
 #include "mindspore/core/ops/conv_pool_ops.h"
 #include "ops/op_name.h"
+#include "ops/op_utils.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
@@ -223,5 +224,6 @@ class MIND_API AGAvgPoolInfer : public abstract::OpInferBase {
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(AvgPool, prim::kPrimAvgPool, AGAvgPoolInfer, false);
+REGISTER_ATTR_INDEX(kNameAvgPool, 0);
 }  // namespace ops
 }  // namespace mindspore

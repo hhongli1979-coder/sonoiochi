@@ -868,5 +868,21 @@ bool IsValueKnown(const ValuePtr &value) {
 
   return true;
 }
+
+InputIndexSet *GetAttrIndexSetPtr() {
+  static InputIndexSet attr_index_set_map{};
+  return &attr_index_set_map;
+}
+const InputIndexSet &GetAttrIndexSet() { return *GetAttrIndexSetPtr(); }
+
+std::optional<mindspore::HashSet<size_t>> GetAttrIndexByName(const std::string &op_name) {
+  auto iter = GetAttrIndexSet().find(op_name);
+  if (iter != GetAttrIndexSet().end()) {
+    auto &attr = iter->second;
+    return attr;
+  } else {
+    return std::nullopt;
+  }
+}
 }  // namespace ops
 }  // namespace mindspore

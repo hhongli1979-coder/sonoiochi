@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <climits>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -27,6 +28,8 @@
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindspore/core/ops/math_ops.h"
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 
 namespace mindspore::ops {
 const std::set<TypePtr> common_valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
@@ -129,5 +132,30 @@ constexpr auto kCSRAvgRows = "csr_avg_rows";
 constexpr auto kIsCSR = "is_csr";
 constexpr auto kCSRDenseShape = "dense_shape";
 constexpr auto kCSRAxis = "axis";
+
+using InputIndexSet = mindspore::HashMap<std::string, const mindspore::HashSet<size_t>>;
+const InputIndexSet &GetAttrIndexSet();
+InputIndexSet *GetAttrIndexSetPtr();
+std::optional<mindspore::HashSet<size_t>> GetAttrIndexByName(const std::string &op_name);
+
+class RegisterAttrIndexHelper {
+ public:
+  RegisterAttrIndexHelper(InputIndexSet *index_map, const std::string &op_name, int len, ...) {
+    mindspore::HashSet<size_t> attr_index;
+    attr_index.reserve(static_cast<size_t>(IntToUint(len)));
+    va_list var_ptr;
+    va_start(var_ptr, len);
+    for (int i = 0; i < len; ++i) {
+      (void)attr_index.insert(static_cast<size_t>(IntToUint(va_arg(var_ptr, int))));
+    }
+    va_end(var_ptr);
+    index_map->emplace(op_name, attr_index);
+  }
+  ~RegisterAttrIndexHelper() = default;
+};
+
+#define REGISTER_ATTR_INDEX(name, ...)                           \
+  const auto helper_attr_index_##name = RegisterAttrIndexHelper( \
+    GetAttrIndexSetPtr(), name, std::tuple_size<decltype(std::make_tuple(__VA_ARGS__))>::value, __VA_ARGS__)
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_UTILS_H

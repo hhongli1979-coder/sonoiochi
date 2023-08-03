@@ -28,6 +28,7 @@
 #include "transform/acl_ir/acl_adapter_info.h"
 #endif
 #include "pipeline/pynative/pynative_utils.h"
+#include "mindspore/core/ops/op_utils.h"
 
 namespace mindspore {
 using runtime::DeviceAddressUtils;
@@ -384,6 +385,20 @@ std::string GetGraphInfoEnableD(const pynative::BaseOpRunInfo &op_info, const Pr
 }
 #endif
 
+std::string GetAttrInputValue(const pynative::BaseOpRunInfo &op_info, const std::string &name) {
+  std::string attr_value_str = "";
+  auto attr_index = mindspore::ops::GetAttrIndexByName(name);
+  if (attr_index.has_value()) {
+    auto index_set = attr_index.value();
+    for (auto &index : index_set) {
+      const auto &attr_input = op_info.input_tensor[index];
+      attr_value_str += common::AnfAlgo::GetTensorValueString(attr_input);
+      attr_value_str += "_";
+    }
+  }
+  return attr_value_str;
+}
+
 std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_info,
                                              const PrimitivePtr &op_prim) const {
   MS_EXCEPTION_IF_NULL(op_prim);
@@ -416,6 +431,9 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
       graph_info.append(element.second->ToString());
     });
   }
+  // add attr value form inputs
+  graph_info += GetAttrInputValue(op_info, op_name);
+
   for (size_t index = 0; index < op_info.input_tensor.size(); ++index) {
     const auto &input_tensor = op_info.input_tensor[index];
     MS_EXCEPTION_IF_NULL(input_tensor);
