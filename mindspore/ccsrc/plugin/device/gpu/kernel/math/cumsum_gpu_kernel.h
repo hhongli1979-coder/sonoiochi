@@ -37,7 +37,8 @@ class CumSumGpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
+    cuda_stream_ = reinterpret_cast<cudaStream_t>(stream_ptr);
+    return kernel_func_(this, inputs, workspace);
   }
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -53,7 +54,7 @@ class CumSumGpuKernelMod : public NativeGpuKernelMod {
   void ResetResource() noexcept;
   template <typename T>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                    const std::vector<AddressPtr> &outputs, void *stream_ptr);
+                    const std::vector<AddressPtr> &outputs);
 
   using CumSumLaunchFunc =
     std::function<bool(CumSumGpuKernelMod *, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
@@ -69,6 +70,7 @@ class CumSumGpuKernelMod : public NativeGpuKernelMod {
   size_t dims_[kMaxDimsSize] = {};
   std::vector<size_t> shape_{};
   bool is_dynamic_shape_{false};
+  cudaStream_t cuda_stream_{nullptr};
 };
 }  // namespace kernel
 }  // namespace mindspore
