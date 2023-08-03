@@ -371,6 +371,9 @@ STATUS WeightDecoder::IndexingDecompress(const SchemaTensorWrapper &src_tensor, 
 
 int WeightDecoder::DequantTensor(Tensor *tensor, int preferred_dim, TypeId dst_data_type) {
   MS_ASSERT(tensor != nullptr);
+  if (tensor->tensor_name() == "stage_4_1_fc/input-1") {
+    MS_LOG(WARNING) << ">>>>>>>>>>>befor DequantTensor " << tensor->tensor_name() << " IsConst: " << tensor->IsConst();
+  }
   if (!tensor->IsConst() ||
       !(dst_data_type == TypeId::kNumberTypeFloat32 || dst_data_type == TypeId::kNumberTypeFloat16)) {
     return RET_NO_CHANGE;
