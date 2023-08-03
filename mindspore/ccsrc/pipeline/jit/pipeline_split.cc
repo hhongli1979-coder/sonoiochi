@@ -283,7 +283,9 @@ bool PipelineSplit(const ResourcePtr &res) {
   if (stage_num <= 1) {
     MS_LOG(INFO) << "The parameter 'stage_num' is: " << stage_num << ". No need Pipeline split.";
     auto tmp_transformer = std::make_shared<parallel::PipelineTransformer>(manager, 0, root, global_rank, global_rank);
-    tmp_transformer->MainGraph();
+    if (!tmp_transformer->MainGraph()) {
+      return true;
+    }
     if (!gen_mask_not_fusion) {
       tmp_transformer->LabelGenMaskFusion();
     }
@@ -299,7 +301,10 @@ bool PipelineSplit(const ResourcePtr &res) {
     std::make_shared<parallel::PipelineTransformer>(manager, stage, root, global_rank, per_stage_rank_num);
   // step1: Do color graph
   transformer->Coloring();
-  transformer->MainGraph();
+  if (!transformer->MainGraph()) {
+    MS_LOG(EXCEPTION) << "Cannot find main graph containing virtual_dataset in pipeline parallel";
+  }
+
   // step2: Do color broadcast
   transformer->BroadCastColoring();
   if (!gen_mask_not_fusion) {
