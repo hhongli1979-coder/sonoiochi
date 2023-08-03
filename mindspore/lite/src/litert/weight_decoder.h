@@ -113,6 +113,9 @@ class MS_API WeightDecoder {
 #endif
   }
 
+  // A * stride_a + bucket_index * stride_b + C
+  static int GetDataIndex(const std::vector<int> &dims, int preferred_dim, int bucket_index, int bucket_in_index);
+
 #ifndef WEIGHT_DECODE_CLIP
 
  private:
@@ -131,9 +134,6 @@ class MS_API WeightDecoder {
   static STATUS IndexingDecompress(const SchemaTensorWrapper &src_tensor, Tensor *dst_tensor);
 
   static bool IsChannelFirst(int index, const OpParameter *op_parameter);
-
-  // A * stride_a + bucket_index * stride_b + C
-  static int GetDataIndex(const std::vector<int> &dims, int preferred_dim, int bucket_index, int bucket_in_index);
 
   template <typename ST, typename DT = float>
   static DT *DequantPerLayerData(const lite::Tensor *input_tensor, const ST *quant_datas) {
