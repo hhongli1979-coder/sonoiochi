@@ -84,7 +84,7 @@ bool TensorArrayWriteKernelMod::Launch(const std::vector<AddressPtr> &inputs, co
   MS_EXCEPTION_IF_NULL(dev_addr->addr);
   dev_addr->size = value_size_;
   CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                             cudaMemcpy(dev_addr->addr, value, value_size_, cudaMemcpyDeviceToDevice, cuda_stream),
+                             cudaMemcpyAsync(dev_addr->addr, value, value_size_, cudaMemcpyDeviceToDevice, cuda_stream),
                              "Copy value failed");
 
   if (tensors_->Write(index_host, dev_addr)) {
