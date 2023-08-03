@@ -145,4 +145,8 @@ std::vector<std::string> SplitString(std::string str, const std::string &pattern
   }
   return results;
 }
+
+bool IsNumber(const std::string &item) {
+  return std::all_of(item.begin(), item.end(), [](char ch) { return ch >= '0' && ch <= '9'; });
+}
 }  // namespace mindspore::lite::micro

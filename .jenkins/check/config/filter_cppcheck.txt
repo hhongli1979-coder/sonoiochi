@@ -95,6 +95,9 @@
 "mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp32/conv_sw_avx_fp32.c"                  "unknownMacro"          
 "mindspore/mindspore/lite/src/litert/delegate/nnapi/op/gather_nnapi.cc"                  "nullPointerRedundantCheck"
 "mindspore/mindspore/lite/src/litert/delegate/nnapi/op/instance_norm_nnapi.cc"                  "nullPointerRedundantCheck"
+"mindspore/mindspore/lite/tools/converter/micro/coder/generator/component/common_component.cc"  "useStlAlgorithm"
+"mindspore/mindspore/lite/tools/converter/micro/coder/opcoders/nnacl/fp32/gather_dynamic_fp32_coder.cc"  "nullPointerRedundantCheck"
+"mindspore/mindspore/lite/tools/converter/micro/coder/shape_info_container.cc"                    "useStlAlgorithm"
 
 # AICPU migration
 "mindspore/mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/cpu_kernel/ms_kernel/" "constVariable"

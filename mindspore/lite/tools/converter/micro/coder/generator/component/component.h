@@ -26,6 +26,8 @@ constexpr auto kPackWeightOffsetName = "w_offset";
 constexpr auto kPackWeightSizeName = "w_size";
 extern const char *kBufferPrefixName;
 extern const char *kBufferPrefixNameAdd;
+extern const char *kOffsetPrefixName;
+extern const char *kShapePrefixName;
 void FreeGlobalVariable();
 void InitGlobalVariable(int model_index);
 
