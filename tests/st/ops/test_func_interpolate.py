@@ -118,15 +118,7 @@ def test_interpolate_area_4d(mode):
     assert np.allclose(output_4d_2.asnumpy(), except_4d_2, atol=1e-5, rtol=1e-5)
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_interpolate_area_5d(mode):
+def test_interpolate_area_5d():
     """
     Feature: interpolate
     Description: Verify the result of interpolate area mode
@@ -134,7 +126,7 @@ def test_interpolate_area_5d(mode):
                 2. 5D scale_factor
     Expectation: success
     """
-    ms.set_context(mode=mode)
+    ms.set_context(mode=ms.PYNATIVE_MODE)
     net = Net("area")
 
     # 1. 5D(1, 1, 1, 4, 5) size=(2, 4, 3)

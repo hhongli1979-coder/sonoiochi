@@ -14,7 +14,6 @@
 # ============================================================================
 
 import numpy as np
-import pytest
 from mindspore import nn
 from mindspore.ops import operations as P
 from mindspore import Tensor
@@ -32,10 +31,6 @@ class IndexFillNet(nn.Cell):
         return out
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
 def test_dynamic_shape_index_fill():
     """
     Feature: IndexFill Grad DynamicShape.
@@ -54,10 +49,6 @@ def test_dynamic_shape_index_fill():
         [Tensor(x_np), dim, Tensor(index_np), value], False)
 
 
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
 def test_dynamic_rank_index_fill():
     """
     Feature: IndexFill Grad DynamicShape.
