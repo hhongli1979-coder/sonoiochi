@@ -743,7 +743,8 @@ def fill(type, shape, value):  # pylint: disable=redefined-outer-name
          [0. 0. 0.]
          [0. 0. 0.]]
     """
-    return fill_(type, shape, value)
+    value = cast_(value, type)
+    return _get_cache_prim(P.FillV2)()(shape, value)
 
 
 def full(size, fill_value, *, dtype=None): # pylint: disable=redefined-outer-name
