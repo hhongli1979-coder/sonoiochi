@@ -1,4 +1,3 @@
-
 /**
  * Copyright 2023 Huawei Technologies Co., Ltd
  *
@@ -22,7 +21,7 @@
 #include "nnacl/tensor_c.h"
 #include "nnacl/kernel.h"
 
-typedef struct NLLLossStruct {
+typedef struct {
   KernelBase base_;
   int batch_;
   int class_num_;

@@ -56,6 +56,7 @@
 #include "frontend/expander/pack/packfunc.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
+#include "utils/phase.h"
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -445,6 +446,9 @@ void GetTrainableParameters(const FuncGraphPtr &fg, std::vector<AnfNodePtr> *par
       if (item->cast<ParameterPtr>()->has_default() && memo.emplace(item.get()).second) {
         parameters->push_back(item);
       }
+    }
+    if (common::GetEnv("MS_DEV_DISABLE_TRACE") != "on" && expander::IsPackGraph(g)) {
+      expander::GetSubPackGraphParams(fg, g, parameters, &memo);
     }
   }
   MS_LOG(DEBUG) << fg->ToString() << ", parameters: " << parameters->size();
@@ -848,17 +852,6 @@ bool EliminateSpecialOpNode(const ResourcePtr &resource) {
   return EliminateSpecialOpOptPass(resource);
 }
 
-bool ConvertListToTupleForExport(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
-  if (resource->manager() == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "PynativeElimOpt error, manager is null.";
-  }
-  if (resource->func_graph() == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "PynativeElimOpt error, graph is null.";
-  }
-  return ConvertListToTupleForExportPass(resource);
-}
-
 bool SupportInlinePartial(const AnfNodePtr &input0) {
   // inline partial
   if (IsPrimitiveCNode(input0, prim::kPrimTupleGetItem)) {
@@ -1126,7 +1119,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
 
   auto jit_level = pipeline::GetJitLevel();
   func_graph->set_attr(kAttrJitLevel, MakeValue<std::string>(jit_level));
-  graphkernel::GraphKernelFlags::SaveJitConfig(pipeline::GraphExecutorPy::GetInstance()->jit_config());
+  graphkernel::GraphKernelFlags::SaveJitConfig(PhaseManager::GetInstance().jit_config());
 
   const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
 

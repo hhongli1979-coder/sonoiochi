@@ -126,38 +126,11 @@ _fallback_unsupported_python_builtin_type = (
 )
 
 _modules_from_mindspore = (
-    "mindspore",           # https://gitee.com/mindspore/mindspore
-    "msadapter",           # https://openi.pcl.ac.cn/OpenI/MSAdapter
-    "mindocr",             # https://github.com/mindspore-lab/mindocr
-    "mindyolo",            # https://github.com/mindspore-lab/mindyolo
-    "mindnlp",             # https://github.com/mindspore-lab/mindnlp
-    "mindcv",              # https://github.com/mindspore-lab/mindcv
-    "mindspore_rec",       # https://github.com/mindspore-lab/mindrec
-    "mindaudio",           # https://github.com/mindspore-lab/mindaudio
-    "mindone",             # https://github.com/mindspore-lab/mindone
-    "mindspore_rl",        # https://github.com/mindspore-lab/mindrl
-    "mindformers",         # https://github.com/mindspore-lab/mindformers
-    "mindpet",             # https://github.com/mindspore-lab/mindpet
-    "mindpose",            # https://github.com/mindspore-lab/mindpose
-    "mindface",            # https://github.com/mindspore-lab/mindface
-    "mindsearch",          # https://github.com/mindspore-lab/mindsearch
-    "mindinsight",         # https://gitee.com/mindspore/mindinsight
-    "mindelec",            # https://gitee.com/mindspore/mindscience
-    "mindflow",            # https://gitee.com/mindspore/mindscience
-    "mindsponge",          # https://gitee.com/mindspore/mindscience
-    "mindearth",           # https://gitee.com/mindspore/mindscience
-    "sciai",               # https://gitee.com/mindspore/mindscience
-    "mindquantum",         # https://gitee.com/mindspore/mindquantum
-    "mindarmour",          # https://gitee.com/mindspore/mindarmour
-    "mindpandas",          # https://gitee.com/mindspore/mindpandas
-    "mindvision",          # https://gitee.com/mindspore/vision
-    "mindspore_gl",        # https://gitee.com/mindspore/graphlearning
-    "mindspore_federated", # https://gitee.com/mindspore/federated
-    "mindspore_gs",        # https://gitee.com/mindspore/golden-stick
-    "mindspore_serving",   # https://gitee.com/mindspore/serving
-    "mindspore_xai",       # https://gitee.com/mindspore/xai
-    "mindspore_hub",       # https://gitee.com/mindspore/hub
-    "ringmo_framework",    # https://gitee.com/mindspore/ringmo-framework
+    "mindspore", "msadapter", "mindocr", "mindyolo", "mindnlp", "mindcv", "mindspore_rec", "mindaudio", "mindone",
+    "mindspore_rl", "mindformers", "mindpet", "mindpose", "mindface", "mindsearch", "mindinsight", "mindelec",
+    "mindflow", "mindsponge", "mindearth", "sciai", "mindquantum", "mindarmour", "mindpandas", "mindvision",
+    "mindspore_gl", "mindspore_federated", "mindspore_gs", "mindspore_serving", "mindspore_xai", "mindspore_hub",
+    "ringmo_framework",
 )
 
 _global_params = {}
@@ -880,8 +853,6 @@ class ThirdPartyLibraryChecker:
     4. Third-party libraries have 'site-packages' in their installation path.
     """
     def __init__(self):
-        self.jit_modules = self.get_jit_modules()
-        self.jit_ignore_modules = self.get_jit_ignore_modules()
         self.user_workspace_dir = self.get_top_level_module_path(os.getcwd())
         self.python_builtin_dir = os.path.abspath(os.path.dirname(os.__file__))
 
@@ -930,11 +901,13 @@ class ThirdPartyLibraryChecker:
         """Check if module is a third-party library."""
         module_leftmost_name = module.__name__.split('.')[0]
         # Modules in jit_ignore_modules are treated as third-party libraries, such as sys.builtin_module_names.
-        if module_leftmost_name in self.jit_ignore_modules:
+        jit_ignore_modules = self.get_jit_ignore_modules()
+        if module_leftmost_name in jit_ignore_modules:
             logger.debug(f"Found third-party module '{module_leftmost_name}' in jit_ignore_modules.")
             return True
         # Modules in jit_modules require jit and they are considered to be in user workspace.
-        if module_leftmost_name in self.jit_modules:
+        jit_modules = self.get_jit_modules()
+        if module_leftmost_name in jit_modules:
             logger.debug(f"Found user-defined module '{module_leftmost_name}' in jit_modules.")
             return False
         # A modules without __file__ attribute is considered to be in user workspace.

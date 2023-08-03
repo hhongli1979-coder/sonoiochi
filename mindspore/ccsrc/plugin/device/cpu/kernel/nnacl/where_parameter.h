@@ -19,17 +19,7 @@
 #include "nnacl/op_base.h"
 
 typedef struct WhereParameter {
-  // primitive parameter
   OpParameter op_parameter_;
-
-  // other parameter
-  int condition_num_;
-  int x_num_;
-  int y_num_;
-  int max_num_;
-
-  int rank_;
-  int thread_num_;
 } WhereParameter;
 
 #endif  // NNACL_WHERE_PARAMETER_H_

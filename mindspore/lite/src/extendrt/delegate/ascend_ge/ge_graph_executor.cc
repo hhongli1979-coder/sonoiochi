@@ -42,8 +42,6 @@
 #include "src/extendrt/delegate/ascend_ge/aoe_api_tune_process.h"
 #include "extendrt/delegate/ascend_ge/ge_utils.h"
 #include "extendrt/delegate/ascend_ge/ge_dynamic_utils.h"
-#include "src/extendrt/session/lite_graph_executor.h"
-#include "utils/misc.h"
 
 namespace mindspore {
 namespace {
@@ -67,43 +65,11 @@ std::shared_ptr<ConverterPara> ParseGraphKernelConfigs(const ConfigInfos &maps) 
   for (const auto &item : gk_map) {
     oss << "--" << item.first << "=" << item.second << " ";
   }
-  param->device = "Ascend";
+  param->device = GetSocVersion();
   param->graphKernelParam.graph_kernel_flags = oss.str();
   return param;
 }
 #endif
-
-std::shared_ptr<GeTensor> ConvertLiteTensor(lite::Tensor *const tensor, const std::string &format) {
-  if (tensor == nullptr) {
-    MS_LOG(ERROR) << "tensor is nullptr.";
-    return nullptr;
-  }
-  auto me_data_type = tensor->data_type();
-  size_t type_size = mindspore::GetDataTypeSize(me_data_type);
-  if (type_size == 0) {
-    MS_LOG(ERROR) << "The Me Tensor data type size is wrong, type size is: " << type_size;
-    return nullptr;
-  }
-  size_t elements_num = IntToSize(tensor->ElementsNum());
-
-  // get tensor buff size
-  size_t data_buff_size = elements_num * type_size;
-  if (data_buff_size == 0) {
-    MS_LOG(INFO) << "The Me Tensor data buff size is 0.";
-  }
-  // create ge tensor
-  auto desc = transform::TransformUtil::GetGeTensorDesc(tensor->ShapeVector(), tensor->data_type(), format);
-  if (desc == nullptr) {
-    MS_LOG(ERROR) << "Failed to get Tensor Desc";
-    return nullptr;
-  }
-  std::shared_ptr<GeTensor> tensor_ptr =
-    std::make_shared<GeTensor>(*desc, static_cast<uint8_t *>(tensor->MutableData()), data_buff_size);
-  if (tensor_ptr != nullptr) {
-    MS_LOG(INFO) << "Convert Me Tensor to Ge Tensor success!";
-  }
-  return tensor_ptr;
-}
 }  // namespace
 
 std::atomic_uint32_t GeGraphExecutor::global_graph_idx_ = 0;
@@ -391,62 +357,6 @@ bool GeGraphExecutor::UpdateGraphInputs(const FuncGraphPtr &graph) {
   return true;
 }
 
-bool GeGraphExecutor::UpdateInputsOutputs(uint32_t graph_id, const FuncGraphPtr &anf_graph) {
-  std::vector<TensorPtr> orig_output;
-  std::vector<lite::Tensor *> output_tmp;
-  std::vector<AnfWithOutIndex> output_idxs;
-  if (!FuncGraphUtils::GetFuncGraphOutputs(anf_graph, &output_idxs)) {
-    MS_LOG(ERROR) << "Failed to get input infos from graph";
-    return false;
-  }
-  for (auto &tensor : output_idxs) {
-    auto name = FuncGraphUtils::GetTensorName(tensor);
-    auto data_type = FuncGraphUtils::GetTensorDataType(tensor);
-    auto shape_vector = FuncGraphUtils::GetTensorShape(tensor);
-    std::vector<int32_t> int32_shape;
-    std::transform(shape_vector.begin(), shape_vector.end(), std::back_inserter(int32_shape),
-                   [](const auto &shape) { return static_cast<int32_t>(shape); });
-    auto lite_tensor = std::make_shared<lite::Tensor>(static_cast<TypeId>(data_type), int32_shape);
-    if (lite_tensor == nullptr) {
-      MS_LOG(ERROR) << "malloc tensor failed.";
-      return false;
-    }
-    lite_tensor->set_tensor_name(name);
-    orig_output.push_back(lite_tensor);
-    output_tmp.push_back(lite_tensor.get());
-  }
-  original_graph_outputs_[graph_id] = orig_output;
-  graph_outputs_[graph_id] = output_tmp;
-
-  std::vector<AnfWithOutIndex> input_idxs;
-  std::vector<TensorPtr> orig_input;
-  std::vector<lite::Tensor *> input_tmp;
-  if (!FuncGraphUtils::GetFuncGraphInputs(anf_graph, &input_idxs)) {
-    MS_LOG(ERROR) << "Failed to get input infos from graph";
-    return false;
-  }
-  for (auto &tensor : input_idxs) {
-    auto name = FuncGraphUtils::GetTensorName(tensor);
-    auto data_type = FuncGraphUtils::GetTensorDataType(tensor);
-    auto shape_vector = FuncGraphUtils::GetTensorShape(tensor);
-
-    std::vector<int32_t> int32_shape;
-    std::transform(shape_vector.begin(), shape_vector.end(), std::back_inserter(int32_shape),
-                   [](const auto &shape) { return static_cast<int32_t>(shape); });
-    auto lite_tensor = std::make_shared<lite::Tensor>(static_cast<TypeId>(data_type), int32_shape);
-    if (lite_tensor == nullptr) {
-      MS_LOG(ERROR) << "malloc tensor failed.";
-      return false;
-    }
-    lite_tensor->set_tensor_name(name);
-    orig_input.push_back(lite_tensor);
-    input_tmp.push_back(lite_tensor.get());
-  }
-  original_graph_inputs_[graph_id] = orig_input;
-  graph_inputs_[graph_id] = input_tmp;
-  return true;
-}
-
 transform::DfGraphPtr GeGraphExecutor::CompileGraphCommon(const FuncGraphPtr &anf_graph,
                                                           const std::map<string, string> &compile_options,
                                                           std::map<std::string, std::string> *ge_options_ptr) {
@@ -463,14 +373,26 @@ transform::DfGraphPtr GeGraphExecutor::CompileGraphCommon(const FuncGraphPtr &an
     return nullptr;
   }
   auto &ge_options = *ge_options_ptr;
+  GetGeGraphOptions(anf_graph, &ge_options);
+
 #ifdef MSLITE_ENABLE_GRAPH_KERNEL
   auto param = ParseGraphKernelConfigs(config_infos_);
-  if (GraphKernelOptimize(anf_graph, param) != lite::RET_OK) {
-    MS_LOG(ERROR) << "Run graphkernel optimization failed.";
-    return nullptr;
+  if (param != nullptr) {
+    auto rank_id = common::GetEnv("RANK_ID");
+    if (rank_id.empty()) {
+      auto ascend_device_info = GeUtils::GetAscendDeviceInfo(context_);
+      if (ascend_device_info != nullptr) {
+        auto rank_id_value = ascend_device_info->GetRankID();
+        common::SetEnv("RANK_ID", std::to_string(rank_id_value).c_str());
+      }
+    }
+    if (GraphKernelOptimize(anf_graph, param) != lite::RET_OK) {
+      MS_LOG(ERROR) << "Run graphkernel optimization failed.";
+      return nullptr;
+    }
   }
 #endif
-  GetGeGraphOptions(anf_graph, &ge_options);
+
   if (!UpdateGraphInputs(anf_graph)) {
     MS_LOG(ERROR) << "Failed to update graph inputs";
     return nullptr;
@@ -537,7 +459,11 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &anf_graph, const std::map
   }
   compute_graph_id_list_.push_back(compute_graph_id);
   *graph_id = compute_graph_id;
-  return UpdateInputsOutputs(*graph_id, anf_graph);
+  std::vector<tensor::TensorPtr> orig_output;
+  std::vector<std::string> output_names;
+  FuncGraphUtils::GetFuncGraphOutputsInfo(anf_graph, &orig_output, &output_names);
+  original_graph_outputs_[*graph_id] = orig_output;
+  return true;
 }
 
 bool GeGraphExecutor::AoeTuning(const FuncGraphPtr &anf_graph) {
@@ -597,7 +523,7 @@ bool GeGraphExecutor::RunGeInitGraph(uint32_t init_graph_id, const std::vector<t
   std::vector<::ge::Tensor> ge_inputs;
   for (size_t i = 0; i < init_tensors.size(); i++) {
     auto &input = init_tensors[i];
-    auto ge_tensor = transform::TransformUtil::ConvertTensor(input, kOpFormat_NCHW);
+    auto ge_tensor = transform::TransformUtil::ConvertTensor(input, kOpFormat_NCHW, false);
     if (ge_tensor == nullptr) {
       MS_LOG(ERROR) << "Failed to converter input " << i << " ME Tensor to GE Tensor";
       return false;
@@ -616,23 +542,21 @@ bool GeGraphExecutor::RunGeInitGraph(uint32_t init_graph_id, const std::vector<t
 
 bool GeGraphExecutor::RunGeGraphAsync(uint32_t graph_id, const std::vector<::ge::Tensor> &inputs,
                                       std::vector<::ge::Tensor> *outputs) {
-  std::mutex mutex;
-  std::condition_variable condition;
   bool is_finished = false;
   bool end_of_sequence = false;
-  std::unique_lock<std::mutex> lock(mutex);
-  auto call_back = [=, &is_finished, &end_of_sequence, &condition](ge::Status ge_status,
-                                                                   const std::vector<ge::Tensor> &ge_outputs) {
+  std::promise<void> promise;
+  auto call_back = [outputs, &is_finished, &end_of_sequence, &promise](ge::Status ge_status,
+                                                                       const std::vector<ge::Tensor> &ge_outputs) {
     if (ge_status == ge::GRAPH_SUCCESS) {
       *outputs = ge_outputs;
       is_finished = true;
     } else if (ge_status == ge::END_OF_SEQUENCE) {
-      MS_LOG(WARNING) << "RunAsync out of range: End of sequence.";
+      MS_LOG(ERROR) << "RunAsync out of range: End of sequence.";
       end_of_sequence = true;
     } else {
       MS_LOG(ERROR) << "RunAsync failed.";
     }
-    condition.notify_all();
+    promise.set_value();
     return;
   };
   if (ge_session_ == nullptr) {
@@ -644,11 +568,11 @@ bool GeGraphExecutor::RunGeGraphAsync(uint32_t graph_id, const std::vector<::ge:
     MS_LOG(ERROR) << "Call GE RunGraphAsync Failed: " << ge::GEGetErrorMsg();
     return false;
   }
-  if (!is_finished) {
-    condition.wait(lock);
-  }
+  auto future = promise.get_future();
+  future.wait();
   if (end_of_sequence) {
-    throw(std::runtime_error("End of sequence."));
+    MS_LOG(ERROR) << "Failed to call GE RunGraphAsync: End of sequence";
+    return false;
   }
   return is_finished;
 }
@@ -670,8 +594,8 @@ bool GeGraphExecutor::RunDataFlowGraphAsync(uint32_t graph_id, const std::vector
   return true;
 }
 
-bool GeGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<lite::Tensor *> &inputs,
-                               std::vector<lite::Tensor *> *outputs,
+bool GeGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs,
+                               std::vector<tensor::Tensor> *outputs,
                                const std::map<string, string> & /* compile_options */) {
   if (outputs == nullptr) {
     MS_LOG(ERROR) << " Input param is nullptr.";
@@ -681,9 +605,9 @@ bool GeGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<lite::Tensor
   std::vector<::ge::Tensor> ge_inputs;
   for (size_t i = 0; i < inputs.size(); i++) {
     auto &input = inputs[i];
-    MS_CHECK_TRUE_RET(input != nullptr, false);
-    MS_LOG(INFO) << "Input " << i << " shape " << input->shape() << ", datatype " << input->data_type();
-    auto ge_tensor = ConvertLiteTensor(input, kOpFormat_NCHW);
+    MS_LOG(INFO) << "Input " << i << " shape " << input.shape_c() << ", datatype " << input.data_type();
+    auto ge_tensor =
+      transform::TransformUtil::ConvertTensor(std::make_shared<tensor::Tensor>(input), kOpFormat_NCHW, false);
     if (ge_tensor == nullptr) {
       MS_LOG(ERROR) << "Failed to converter input " << i << " ME Tensor to GE Tensor";
       return false;
@@ -703,31 +627,41 @@ bool GeGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<lite::Tensor
   MS_LOG(INFO) << "Call GE RunGraph Success in " << time_cost << " us, graph id " << graph_id
                << " the GE outputs num is: " << ge_outputs.size();
 
-  if (outputs->size() != ge_outputs.size()) {
-    MS_LOG(ERROR) << "Invalid output size, outputs' size " << outputs->size() << "ge tensor size " << ge_outputs.size();
-    return false;
-  }
-  for (size_t i = 0; i < outputs->size(); ++i) {
-    auto &ge_tensor = ge_outputs[i];
-    auto &output = (*outputs)[i];
-    MS_CHECK_TRUE_RET(output != nullptr, false);
-    if (output->data() != nullptr) {
-      if (output->Size() < LongToSize(UlongToLong(ge_tensor.GetSize()))) {
-        MS_LOG(EXCEPTION) << "Output node " << i << "'s mem size " << output->Size()
-                          << " is less than actual output size " << ge_tensor.GetSize();
+  if (!outputs->empty()) {
+    if (outputs->size() != ge_outputs.size()) {
+      MS_LOG(ERROR) << "Invalid output size, outputs' size " << outputs->size() << "ge tensor size "
+                    << ge_outputs.size();
+      return false;
+    }
+    for (size_t i = 0; i < outputs->size(); ++i) {
+      const auto &tensor = ge_outputs[i];
+      auto &output = (*outputs)[i];
+      if (output.Size() < LongToSize(UlongToLong(tensor.GetSize()))) {
+        MS_LOG(EXCEPTION) << "Output node " << i << "'s mem size " << output.Size()
+                          << " is less than actual output size " << tensor.GetSize();
       }
-      auto mem_ret = common::huge_memcpy(reinterpret_cast<uint8_t *>(output->data()), output->Size(),
-                                         ge_tensor.GetData(), ge_tensor.GetSize());
+      if ((*outputs)[i].data_c() == nullptr) {
+        MS_LOG(ERROR) << "Output data ptr is nullptr.";
+        return false;
+      }
+      auto mem_ret = common::huge_memcpy(reinterpret_cast<uint8_t *>(output.data_c()), output.Size(), tensor.GetData(),
+                                         tensor.GetSize());
       if (mem_ret != EOK) {
-        MS_LOG(ERROR) << "Failed to copy output data, dst size: " << output->Size()
-                      << ", src size: " << ge_tensor.GetSize();
+        MS_LOG(ERROR) << "Failed to copy output data, dst size: " << output.Size()
+                      << ", src size: " << tensor.GetSize();
         return false;
       }
-    } else {
-      if (GeMoveOutputData(&ge_tensor, output, graph_id, i) == false) {
-        MS_LOG(ERROR) << "Failed to move output " << i << "data";
+    }
+  } else {
+    for (size_t i = 0; i < ge_outputs.size(); i++) {
+      auto &ge_tensor = ge_outputs[i];
+      auto ms_tensor = ConvertGeTensorNoCopy(&ge_tensor, graph_id, i);
+      if (ms_tensor == nullptr) {
+        MS_LOG(ERROR) << "Failed to converter output " << i << " GE Tensor to ME Tensor";
         return false;
       }
+      MS_LOG(INFO) << "Output " << i << " shape " << ms_tensor->shape_c() << ", datatype " << ms_tensor->data_type();
+      outputs->push_back(*ms_tensor);
     }
   }
   graph_inputs_[graph_id] = inputs;
@@ -736,76 +670,62 @@ bool GeGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<lite::Tensor
   return true;
 }
 
-bool GeGraphExecutor::GeMoveOutputData(::ge::Tensor *ge_tensor_ptr, lite::Tensor *output, uint32_t graph_id,
-                                       size_t idx) {
-  MS_CHECK_TRUE_RET(ge_tensor_ptr != nullptr && output != nullptr, false);
+std::vector<tensor::Tensor> GeGraphExecutor::GetInputInfos(uint32_t graph_id) {
+  return graph_inputs_.find(graph_id) != graph_inputs_.end() ? graph_inputs_.at(graph_id)
+                                                             : std::vector<tensor::Tensor>();
+}
+
+tensor::TensorPtr GeGraphExecutor::ConvertGeTensorNoCopy(::ge::Tensor *ge_tensor_ptr, uint32_t graph_id, size_t idx) {
   auto &ge_tensor = *ge_tensor_ptr;
   auto ge_tensor_desc = ge_tensor.GetTensorDesc();
   auto me_shape = transform::TransformUtil::ConvertGeShape(ge_tensor_desc.GetShape());
-  if (graph_outputs_.find(graph_id) == graph_outputs_.end()) {
+  if (original_graph_outputs_.find(graph_id) == original_graph_outputs_.end()) {
     MS_LOG(ERROR) << "Graph original outputs with the given graph id is not found.";
-    return false;
+    return nullptr;
   }
-  if (output->data() != nullptr) {
-    MS_LOG(ERROR) << "output tensor data is not nullptr.";
-    return false;
-  }
-  auto original_outputs = graph_outputs_[graph_id];
+  auto original_outputs = original_graph_outputs_[graph_id];
   if (idx >= original_outputs.size()) {
     MS_LOG(ERROR) << "Graph output index is out of range.";
-    return false;
+    return nullptr;
   }
-  TypeId type_id = original_outputs[idx]->data_type();
+  TypeId type_id = static_cast<TypeId>(original_outputs[idx]->data_type_c());
   if (type_id == kTypeUnknown) {
     MS_LOG(ERROR) << "Could not convert Ge Tensor because of unsupported data type: "
                   << static_cast<int>(ge_tensor_desc.GetDataType());
-    return false;
+    return nullptr;
   }
   if (ge_tensor_desc.GetPlacement() != ::ge::kPlacementHost) {
     MS_LOG(ERROR) << "It is not supported that graph output data's placement is device now.";
-    return false;
+    return nullptr;
   }
   auto &&ge_data_uni = ge_tensor.ResetData();
   auto deleter = ge_data_uni.get_deleter();
   auto ge_data = ge_data_uni.release();
   if (ge_data == nullptr) {
     MS_LOG(ERROR) << "Ge data cannot be nullptr";
-    return false;
+    return nullptr;
   }
   constexpr int64_t kTensorAlignBytes = 64;
   if (reinterpret_cast<uintptr_t>(ge_data) % kTensorAlignBytes != 0) {
     MS_LOG(ERROR) << "Skip zero-copy ge tensor " << reinterpret_cast<uintptr_t>(ge_data)
                   << ", bytes not aligned with expected.";
-    return false;
+    return nullptr;
   }
   int64_t elem_num = 1;
-  for (size_t j = 0; j < me_shape.size(); ++j) {
-    elem_num *= me_shape[j];
+  for (size_t i = 0; i < me_shape.size(); ++i) {
+    elem_num *= me_shape[i];
   }
   if (GetTypeByte(TypeIdToType(type_id)) * elem_num != ge_tensor.GetSize()) {
     MS_LOG(ERROR) << "Output datatype error! Output tensor size from GE RunGraph does not match.";
-    return false;
+    return nullptr;
   }
-
-  std::shared_ptr<GeAllocator> ge_allocator = std::make_shared<GeAllocator>(deleter);
-  if (ge_allocator == nullptr) {
-    MS_LOG(ERROR) << "malloc GeAllocator failed.";
-    return false;
-  }
-  output->SetShapeVector(me_shape);
-  output->set_allocator(ge_allocator);
-  output->set_data(ge_data, true);
-  return true;
+  auto tensor_data = std::make_shared<TensorRefData>(ge_data, elem_num, ge_tensor.GetSize(), me_shape.size(), deleter);
+  return std::make_shared<tensor::Tensor>(type_id, me_shape, tensor_data);
 }
 
-std::vector<lite::Tensor *> GeGraphExecutor::GetInputInfos(uint32_t graph_id) {
-  return graph_inputs_.find(graph_id) != graph_inputs_.end() ? graph_inputs_.at(graph_id)
-                                                             : std::vector<lite::Tensor *>();
-}
-
-std::vector<lite::Tensor *> GeGraphExecutor::GetOutputInfos(uint32_t graph_id) {
+std::vector<tensor::Tensor> GeGraphExecutor::GetOutputInfos(uint32_t graph_id) {
   return graph_outputs_.find(graph_id) != graph_outputs_.end() ? graph_outputs_.at(graph_id)
-                                                               : std::vector<lite::Tensor *>();
+                                                               : std::vector<tensor::Tensor>();
 }
 
 std::map<int64_t, GeSessionContext> GeSessionManager::ge_session_map_;
@@ -905,8 +825,8 @@ void GeSessionManager::TryReleaseGeSessionContext(int64_t session_id) {
   }
 }
 
-static std::shared_ptr<LiteGraphExecutor> GeGraphExecutorCreator(const std::shared_ptr<Context> &ctx,
-                                                                 const ConfigInfos &config_infos) {
+static std::shared_ptr<device::GraphExecutor> GeGraphExecutorCreator(const std::shared_ptr<Context> &ctx,
+                                                                     const ConfigInfos &config_infos) {
   auto ge_executor = std::make_shared<GeGraphExecutor>(ctx, config_infos);
   if (ge_executor == nullptr || !ge_executor->Init()) {
     MS_LOG(ERROR) << "Failed to init GeGraphExecutor";

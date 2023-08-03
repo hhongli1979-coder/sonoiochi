@@ -167,8 +167,8 @@ REG_ADPT_DESC(DiagPartD, kNameDiagPartD, ADPT_DESC(DiagPartD))
 
 // BatchMatMul
 INPUT_MAP(BatchMatMul) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
-ATTR_MAP(BatchMatMul) = {{"transpose_x1", ATTR_DESC(adj_x1, AnyTraits<bool>())},
-                         {"transpose_x2", ATTR_DESC(adj_x2, AnyTraits<bool>())}};
+ATTR_MAP(BatchMatMul) = {{"transpose_a", ATTR_DESC(adj_x1, AnyTraits<bool>())},
+                         {"transpose_b", ATTR_DESC(adj_x2, AnyTraits<bool>())}};
 OUTPUT_MAP(BatchMatMul) = {{0, OUTPUT_DESC(y)}};
 
 // BatchMatMul->BatchMatMulV2
@@ -228,4 +228,10 @@ INPUT_MAP(MatrixDiagV3) = {{1, INPUT_DESC(x)},
 ATTR_MAP(MatrixDiagV3) = {{"align", ATTR_DESC(align, AnyTraits<std::string>())}};
 OUTPUT_MAP(MatrixDiagV3) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MatrixDiagV3, kNameMatrixDiagV3, ADPT_DESC(MatrixDiagV3))
+
+// Tril
+INPUT_MAP(Tril) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(Tril) = {{"diagonal", ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
+OUTPUT_MAP(Tril) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Tril, kNameTril, ADPT_DESC(Tril))
 }  // namespace mindspore::transform

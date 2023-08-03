@@ -26,6 +26,7 @@
 #include "nnacl/kernel/clip.h"
 #include "nnacl/kernel/concat.h"
 #include "nnacl/kernel/crop.h"
+#include "nnacl/kernel/crop_and_resize.h"
 #include "nnacl/kernel/exp.h"
 #include "nnacl/kernel/depth_to_space.h"
 #include "nnacl/kernel/fill.h"
@@ -33,23 +34,28 @@
 #include "nnacl/kernel/fullconnection.h"
 #include "nnacl/kernel/gather.h"
 #include "nnacl/kernel/gather_d.h"
+#include "nnacl/kernel/gather_nd.h"
 #include "nnacl/kernel/group_norm.h"
 #include "nnacl/kernel/log_softmax.h"
 #include "nnacl/kernel/local_response_norm.h"
 #include "nnacl/kernel/layer_norm.h"
 #include "nnacl/kernel/matmul.h"
+#include "nnacl/kernel/non_max_suppression.h"
 #include "nnacl/kernel/non_zero.h"
 #include "nnacl/kernel/nllloss.h"
 #include "nnacl/kernel/prior_box.h"
+#include "nnacl/kernel/prelu.h"
 #include "nnacl/kernel/pad.h"
 #include "nnacl/kernel/pow.h"
 #include "nnacl/kernel/reshape.h"
+#include "nnacl/kernel/reverse.h"
 #include "nnacl/kernel/range.h"
 #include "nnacl/kernel/rank.h"
 #include "nnacl/kernel/scale.h"
 #include "nnacl/kernel/shape.h"
 #include "nnacl/kernel/reduce.h"
 #include "nnacl/kernel/ragged_range.h"
+#include "nnacl/kernel/reduce_scatter.h"
 #include "nnacl/kernel/stack.h"
 #include "nnacl/kernel/strided_slice.h"
 #include "nnacl/kernel/softmax.h"
@@ -97,6 +103,7 @@ void InitVSKernelF16(KernelCreator **creators) {
   creators[PrimType_FusedBatchNorm][REGIST_DT(kNumberTypeFloat16)] = CreateFusedBatchNorm;
   creators[PrimType_Gather][REGIST_DT(kNumberTypeFloat16)] = CreateGather;
   creators[PrimType_GatherD][REGIST_DT(kNumberTypeFloat16)] = CreateGatherD;
+  creators[PrimType_GatherNd][REGIST_DT(kNumberTypeFloat16)] = CreateGatherNd;
   creators[PrimType_Greater][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticCompareF16;
   creators[PrimType_GreaterEqual][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticCompareF16;
   creators[PrimType_Less][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticCompareF16;
@@ -113,6 +120,8 @@ void InitVSKernelF16(KernelCreator **creators) {
   creators[PrimType_Neg][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticSelf;
   creators[PrimType_NotEqual][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticCompareF16;
   creators[PrimType_PadFusion][REGIST_DT(kNumberTypeFloat16)] = CreatePad;
+  creators[PrimType_Rank][REGIST_DT(kNumberTypeFloat16)] = CreateRank;
+  creators[PrimType_PReLUFusion][REGIST_DT(kNumberTypeFloat16)] = CreatePRelu;
   creators[PrimType_PowFusion][REGIST_DT(kNumberTypeFloat16)] = CreatePow;
   creators[PrimType_Reshape][REGIST_DT(kNumberTypeFloat16)] = CreateReshape;
   creators[PrimType_RealDiv][REGIST_DT(kNumberTypeFloat16)] = CreateArithmeticF16;
@@ -169,6 +178,7 @@ void InitVSKernelA(KernelCreator **creators) {
   creators[PrimType_Concat][REGIST_DT(kNumberTypeFloat32)] = CreateConcat;
   creators[PrimType_Crop][REGIST_DT(kNumberTypeInt32)] = CreateCrop;
   creators[PrimType_Crop][REGIST_DT(kNumberTypeFloat32)] = CreateCrop;
+  creators[PrimType_CropAndResize][REGIST_DT(kNumberTypeFloat32)] = CreateCropAndResize;
   creators[PrimType_DepthToSpace][REGIST_DT(kNumberTypeFloat32)] = CreateDepthToSpace;
   creators[PrimType_DivFusion][REGIST_DT(kNumberTypeFloat32)] = CreateArithmetic;
   creators[PrimType_DivFusion][REGIST_DT(kNumberTypeInt32)] = CreateArithmetic;
@@ -199,6 +209,9 @@ void InitVSKernelA(KernelCreator **creators) {
   creators[PrimType_Gather][REGIST_DT(kNumberTypeBool)] = CreateGather;
   creators[PrimType_GatherD][REGIST_DT(kNumberTypeFloat32)] = CreateGatherD;
   creators[PrimType_GatherD][REGIST_DT(kNumberTypeInt32)] = CreateGatherD;
+  creators[PrimType_GatherNd][REGIST_DT(kNumberTypeBool)] = CreateGatherNd;
+  creators[PrimType_GatherNd][REGIST_DT(kNumberTypeInt32)] = CreateGatherNd;
+  creators[PrimType_GatherNd][REGIST_DT(kNumberTypeFloat32)] = CreateGatherNd;
   creators[PrimType_Greater][REGIST_DT(kNumberTypeFloat32)] = CreateArithmeticCompare;
   creators[PrimType_Greater][REGIST_DT(kNumberTypeInt32)] = CreateArithmeticCompare;
   creators[PrimType_GreaterEqual][REGIST_DT(kNumberTypeFloat32)] = CreateArithmeticCompare;
@@ -240,10 +253,12 @@ void InitVSKernelI(KernelCreator **creators) {
   creators[PrimType_NotEqual][REGIST_DT(kNumberTypeInt32)] = CreateArithmeticCompare;
   creators[PrimType_NotEqual][REGIST_DT(kNumberTypeInt64)] = CreateArithmeticCompare;
   creators[PrimType_NonZero][REGIST_DT(kNumberTypeBool)] = CreateNonZero;
+  creators[PrimType_NonMaxSuppression][REGIST_DT(kNumberTypeFloat32)] = CreateNonMaxSuppression;
   creators[PrimType_PadFusion][REGIST_DT(kNumberTypeFloat32)] = CreatePad;
   creators[PrimType_PriorBox][REGIST_DT(kNumberTypeFloat32)] = CreatePriorBox;
   creators[PrimType_PriorBox][REGIST_DT(kNumberTypeInt8)] = CreatePriorBox;
   creators[PrimType_PowFusion][REGIST_DT(kNumberTypeFloat32)] = CreatePow;
+  creators[PrimType_PReLUFusion][REGIST_DT(kNumberTypeFloat32)] = CreatePRelu;
 }
 
 void InitVSKernelR(KernelCreator **creators) {
@@ -253,7 +268,6 @@ void InitVSKernelR(KernelCreator **creators) {
   creators[PrimType_Range][REGIST_DT(kNumberTypeInt32)] = CreateRange;
   creators[PrimType_Range][REGIST_DT(kNumberTypeFloat16)] = CreateRange;
   creators[PrimType_Rank][REGIST_DT(kNumberTypeFloat32)] = CreateRank;
-  creators[PrimType_Rank][REGIST_DT(kNumberTypeFloat32)] = CreateRank;
   creators[PrimType_Reshape][REGIST_DT(kNumberTypeInt32)] = CreateReshape;
   creators[PrimType_Reshape][REGIST_DT(kNumberTypeFloat32)] = CreateReshape;
   creators[PrimType_Reshape][REGIST_DT(kNumberTypeBool)] = CreateReshape;
@@ -261,7 +275,10 @@ void InitVSKernelR(KernelCreator **creators) {
   creators[PrimType_ReduceFusion][REGIST_DT(kNumberTypeBool)] = CreateReduce;
   creators[PrimType_ReduceFusion][REGIST_DT(kNumberTypeInt32)] = CreateReduce;
   creators[PrimType_ReduceFusion][REGIST_DT(kNumberTypeFloat32)] = CreateReduce;
+  creators[PrimType_ReduceScatter][REGIST_DT(kNumberTypeFloat32)] = CreateReduceScatter;
   creators[PrimType_Reciprocal][REGIST_DT(kNumberTypeFloat32)] = CreateArithmeticSelf;
+  creators[PrimType_ReverseV2][REGIST_DT(kNumberTypeInt32)] = CreateReverse;
+  creators[PrimType_ReverseV2][REGIST_DT(kNumberTypeFloat32)] = CreateReverse;
   creators[PrimType_Round][REGIST_DT(kNumberTypeFloat32)] = CreateArithmeticSelf;
   creators[PrimType_Rsqrt][REGIST_DT(kNumberTypeFloat32)] = CreateArithmeticSelf;
   creators[PrimType_ScaleFusion][REGIST_DT(kNumberTypeFloat32)] = CreateScale;

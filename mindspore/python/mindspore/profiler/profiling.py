@@ -25,7 +25,7 @@ import numpy as np
 
 from mindspore import log as logger, context
 from mindspore.context import get_auto_parallel_context
-from mindspore.communication.management import GlobalComm, get_rank, get_group_size
+from mindspore.communication.management import GlobalComm, get_rank, get_group_size, get_local_rank
 import mindspore._c_expression as c_expression
 import mindspore._c_dataengine as cde
 from mindspore.profiler.common.exceptions.exceptions import ProfilerFileNotFoundException, \
@@ -71,15 +71,21 @@ AICORE_METRICS_DICT = {
 class DeviceSupportParam(Enum):
     """The device target enum."""
     CPU = ['start', 'start_profile', 'output_path', 'timeline_limit', 'profile_framework', 'op_time']
-    GPU = ['start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'sync_enable', 'op_time',
-           'profile_framework']
-    ASCEND = ['start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'profile_memory',
-              'parallel_strategy', 'profile_communication', 'aicore_metrics', 'l2_cache', 'op_time', 'ascend_job_id',
-              'profile_framework']
+    GPU = [
+        'start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'sync_enable', 'op_time',
+        'profile_framework'
+    ]
+    ASCEND = [
+        'start', 'start_profile', 'output_path', 'data_process', 'timeline_limit', 'profile_memory',
+        'parallel_strategy', 'profile_communication', 'aicore_metrics', 'l2_cache', 'op_time', 'ascend_job_id',
+        'profile_framework'
+    ]
 
 
-ALWAYS_VALID_PARAM = ['start', 'start_profile', 'output_path', 'data_process', 'parallel_strategy', 'l2_cache',
-                      'ascend_job_id', 'op_time', 'profile_framework']
+ALWAYS_VALID_PARAM = [
+    'start', 'start_profile', 'output_path', 'data_process', 'parallel_strategy', 'l2_cache',
+    'ascend_job_id', 'op_time', 'profile_framework'
+]
 
 
 def _environment_check():
@@ -188,8 +194,10 @@ def _extract_timeline_item(row, time_line, ts_map):
     # Put the instance event into timeline.
     elif start_end == '2':
         title = row['event'] + '::' + row['stage']
-        event = {'name': title, 'cat': row['module_name'], 'ts': int(row['time_stamp(us)']), 'ph': 'i',
-                 'pid': row['pid'], 'tid': row['tid'], 'args': {'parent_pid': row['parent_pid']}}
+        event = {
+            'name': title, 'cat': row['module_name'], 'ts': int(row['time_stamp(us)']), 'ph': 'i',
+            'pid': row['pid'], 'tid': row['tid'], 'args': {'parent_pid': row['parent_pid']}
+        }
         time_line.append(event)
     else:
         logger.warning("Can not map the start time for item: %s.", row)
@@ -209,8 +217,10 @@ def _parse_host_info(input_file, output_timeline_file, output_memory_file, is_de
     time_line = []
     # ts_map is used to store the start time of each event_stage_tid_pid
     ts_map = {}
-    memory_header = ['tid', 'pid', 'parent_pid', 'module_name', 'event', 'stage', 'level', 'start_end', 'custom_info',
-                     'memory_usage(kB)', 'time_stamp(us)']
+    memory_header = [
+        'tid', 'pid', 'parent_pid', 'module_name', 'event', 'stage', 'level', 'start_end', 'custom_info',
+        'memory_usage(kB)', 'time_stamp(us)'
+    ]
     memory_info = []
     with open(input_file, 'r') as f:
         for row in csv.DictReader(f):
@@ -1190,12 +1200,12 @@ class Profiler:
         self._minddata_analyse(source_path)
         if self._op_time:
             op_summary, op_statistic, steptrace = _ascend_graph_msprof_analyse(source_path)
+            self._ascend_op_analyse(op_summary, op_statistic, self._dynamic_status)
+            self._ascend_timeline_analyse(source_path, op_summary, steptrace)
             graph_ids = np.unique(op_summary['Model ID']).tolist()
             points = self._ascend_fpbp_analyse(op_summary, steptrace)
-            self._ascend_op_analyse(op_summary, op_statistic, self._dynamic_status)
             if len(graph_ids) == 1:
                 self._ascend_step_trace_analyse(steptrace)
-            self._ascend_timeline_analyse(source_path, op_summary, steptrace)
             if self._dynamic_status:
                 self._ascend_dynamic_net_analyse(op_summary)
             self._ascend_flops_analyse(op_summary)
@@ -1394,8 +1404,10 @@ class Profiler:
         job_dirs = filter(lambda item: item.startswith('JOB') or item.startswith('PROF') and \
                                        os.path.isdir(os.path.join(self._output_path, item)),
                           os.listdir(self._output_path))
-        sorted_job_dirs = sorted(job_dirs, key=lambda x: os.path.getmtime(os.path.join(self._output_path, x)),
-                                 reverse=True)
+        sorted_job_dirs = sorted(
+            job_dirs, key=lambda x: os.path.getmtime(os.path.join(self._output_path, x)),
+            reverse=True
+        )
 
         for dir_name in sorted_job_dirs:
             if dir_name.startswith('PROF'):
@@ -1494,7 +1506,8 @@ class Profiler:
             logger.error("Profiling: fail to get context, %s", err)
 
         if not dev_id or not dev_id.isdigit():
-            dev_id = os.getenv('DEVICE_ID')
+            dev_id = str(get_local_rank()) if GlobalComm.INITED and device_target == DeviceTarget.ASCEND.value \
+                else os.getenv('DEVICE_ID')
         if not dev_id or not dev_id.isdigit():
             dev_id = "0"
             logger.warning("Fail to get DEVICE_ID, use 0 instead.")
@@ -1504,7 +1517,8 @@ class Profiler:
             msg = "Profiling: unsupported backend: %s" % device_target
             raise RuntimeError(msg)
 
-        rank_id = os.getenv("RANK_ID")
+        rank_id = str(get_rank()) if GlobalComm.INITED and device_target == DeviceTarget.ASCEND.value \
+            else os.getenv("RANK_ID")
         if not rank_id or not rank_id.isdigit():
             rank_id = "0"
             logger.warning(f"For '{self.__class__.__name__}', fail to get RANK_ID from environment, "

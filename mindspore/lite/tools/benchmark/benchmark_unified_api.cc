@@ -517,7 +517,7 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
     device_list.push_back(npu_device_info);
   }
 
-  if (flags_->device_ == "Ascend310" || flags_->device_ == "Ascend310P" || flags_->device_ == "Auto") {
+  if (flags_->device_ == "Ascend" || flags_->device_ == "Auto") {
     InitMSContextForAscend(context, &device_list);
   }
 
@@ -988,7 +988,7 @@ int BenchmarkUnifiedApi::MarkAccuracy() {
       return status;
     }
   }
-  std::vector<MSTensor> outputs = ms_model_.GetOutputs();
+  std::vector<MSTensor> outputs;
   auto ret = ms_model_.Predict(ms_inputs_for_api_, &outputs, ms_before_call_back_, ms_after_call_back_);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Inference error ";
