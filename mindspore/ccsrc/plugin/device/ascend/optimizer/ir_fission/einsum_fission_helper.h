@@ -287,8 +287,20 @@ class EinsumFissionHelper {
     return DoubleNodeProcess(graph, input_nodes);
   }
 
-  //to do
-  //const AnfNodePtr RunGrad(const FuncGraphPtr &graph, const AnfNodePtr &node) {}
+  const AnfNodePtr RunGrad(const FuncGraphPtr &graph, const AnfNodePtr &node) {
+    auto ori_input_nodes = GetInputNodeList(graph, node);
+    auto dout_node = ori_input_nodes.at(ori_input_nodes.size() - 1);
+    auto dout_shape = input_shapes_.at(input_shapes_.size() - 1);
+    auto input_nodes(ori_input_nodes.begin(), ori_input_nodes.end() - 1);
+    input_shapes_.pop_back();
+    PraseEquation(node);
+    SingleNodeProcess(graph, input_nodes);
+    auto out_node = DoubleNodeProcess(graph, input_nodes);
+
+    // todo
+    // 先计算正向，再从最后输出的节点反向一个一个节点转换成Grad计算，最终回溯到输入节点，计算出每个输入节点的倒数
+    return out_node;
+  }
 
  protected:
   AnfNodePtrList GetInputNodeList(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
