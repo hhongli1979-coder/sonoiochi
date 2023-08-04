@@ -17,6 +17,7 @@
 #include "include/api/model_group.h"
 #include "include/api/model_parallel_runner.h"
 #include "src/common/log_adapter.h"
+#include "src/common/utils.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
 #include "pybind11/functional.h"
@@ -49,22 +50,33 @@ std::vector<MSTensorPtr> PyModelPredict(Model *model, const std::vector<MSTensor
     MS_LOG(ERROR) << "Model object cannot be nullptr";
     return {};
   }
+  auto t1 = lite::GetTimeUs();
   std::vector<MSTensor> inputs = MSTensorPtrToMSTensor(inputs_ptr);
-  std::vector<MSTensor> outputs;
+  auto t2 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "get input python: " << (t2 - t1) << " us";
+  std::vector<MSTensor> outputs = model->GetOutputs();
+  auto t3 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "get output python: " << (t3 - t2) << " us";
   if (!model->Predict(inputs, &outputs).IsOk()) {
     return {};
   }
+  auto t4 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "predict in python: " << (t4 - t3) << " us";
   return MSTensorToMSTensorPtr(outputs);
 }
 
 Status PyModelResize(Model *model, const std::vector<MSTensorPtr> &inputs_ptr,
                      const std::vector<std::vector<int64_t>> &new_shapes) {
+  auto t1 = lite::GetTimeUs();
   if (model == nullptr) {
     MS_LOG(ERROR) << "Model object cannot be nullptr";
     return kLiteError;
   }
   auto inputs = MSTensorPtrToMSTensor(inputs_ptr);
-  return model->Resize(inputs, new_shapes);
+  auto ret = model->Resize(inputs, new_shapes);
+  auto t2 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "resize in python: " << (t2 - t1) << " us";
+  return ret;
 }
 
 std::vector<MSTensorPtr> PyModelGetInputs(Model *model) {

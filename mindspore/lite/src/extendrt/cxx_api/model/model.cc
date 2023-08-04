@@ -20,6 +20,7 @@
 #include "src/common/decrypt.h"
 #include "src/common/file_utils.h"
 #endif
+#include "src/common/utils.h"
 
 namespace mindspore {
 namespace {
@@ -252,7 +253,11 @@ Status Model::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor>
     return kLiteNullptr;
   }
   try {
-    return impl_->Predict(inputs, outputs, before, after);
+    auto t1 = lite::GetTimeUs();
+    auto ret = impl_->Predict(inputs, outputs, before, after);
+    auto t2 = lite::GetTimeUs();
+    MS_LOG(ERROR) << "predict time in model.cc: " << t2 - t1 << " us.";
+    return ret;
   } catch (const std::exception &exe) {
     MS_LOG_ERROR << "Catch exception: " << exe.what();
     return kCoreFailed;
