@@ -108,6 +108,7 @@ PrimShapeDependMap &GetInferDependsMap() {
   static const auto &kSparseMatrixTranspose = prim::kPrimSparseMatrixTranspose->name();
   static const auto &kSparseToDense = prim::kPrimSparseToDense->name();
   static const auto &kParameterizedTruncatedNormal = prim::kPrimParameterizedTruncatedNormal->name();
+  static const auto &kMultinomial = prim::kPrimMultinomial->name();
   // Common host depends.
   static PrimShapeDependMap depends{{prim::kPrimArgMax->name(), ShapeSet{1}},
                                     {prim::kPrimArgmin->name(), ShapeSet{1}},
@@ -190,7 +191,8 @@ PrimShapeDependMap &GetInferDependsMap() {
                                     {kSparseMatrixTranspose, ShapeSet{0}},
                                     {kParameterizedTruncatedNormal, ShapeSet{0}},
                                     {prim::kPrimMirrorPadGrad->name(), ShapeSet{1}},
-                                    {kSparseToDense, ShapeSet{2}}};
+                                    {kSparseToDense, ShapeSet{2}},
+                                    {kMultinomial, ShapeSet{1}}};
   return depends;
 }
 
