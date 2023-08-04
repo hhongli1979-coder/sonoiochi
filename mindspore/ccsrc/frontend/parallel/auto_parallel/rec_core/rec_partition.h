@@ -43,12 +43,13 @@ std::vector<size_t> SortByWeight(const std::shared_ptr<Graph> &graph);
 
 double GetWeights(const Graph::NodeType &node);
 
-StrategyRec PartitionNode(const Graph::NodeType &node,
+StrategyRec PartitionNode(Graph::NodeType node,
                           const std::vector<std::pair<std::string, StrategyRec>> &node_name_to_strategy,
-                          const std::shared_ptr<Graph> &graph, const bool isTraining);
+                          const std::shared_ptr<Graph> &graph, const bool isTraining,
+                          const std::vector<std::shared_ptr<OperatorInfo>> &ops);
 
 Status PartitionForAllDevices(size_t num_device, double device_memory, const std::shared_ptr<Graph> &graph,
-                              bool isTraining);
+                              bool isTraining, const std::vector<std::shared_ptr<OperatorInfo>> &ops);
 
 Graph::NodeType ApplyStrToTensor(Graph::NodeType Node);
 
