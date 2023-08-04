@@ -14,7 +14,6 @@
 # ============================================================================
 import time
 import shutil
-import pytest
 import numpy as np
 import mindspore
 from mindspore import nn, Tensor, ops, context, jit, Model
@@ -199,7 +198,6 @@ def test_code_trace3():
     shutil.rmtree(save_graph_path)
 
 
-@pytest.mark.skip(reason="'x = self.dense1(x)' not in ir")
 @security_off_wrap
 def test_code_trace4():
     """

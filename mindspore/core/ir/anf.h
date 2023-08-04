@@ -33,7 +33,6 @@
 #include "ir/kernel_info_dev.h"
 #include "ir/scope.h"
 #include "ir/primal_attr.h"
-#include "ir/primal_debug_info.h"
 #include "utils/info.h"
 #include "utils/hashing.h"
 #include "utils/ms_utils.h"
@@ -56,7 +55,6 @@ class AbstractBase;
 using BaseShapePtr = std::shared_ptr<abstract::BaseShape>;
 using AbstractBasePtr = std::shared_ptr<abstract::AbstractBase>;
 using AbstractBasePtrList = std::vector<AbstractBasePtr>;
-using NodeDebugInfoSet = std::set<NodeDebugInfoPtr, DebugInfoCompare>;
 using SeenNum = uint32_t;
 
 class Value;
@@ -106,12 +104,6 @@ using ParamInfoPtr = std::shared_ptr<ParamInfo>;
 /// \brief AnfNode is the basic class of the IR definition derived from Base.
 class MS_CORE_API AnfNode : public Base {
  public:
-  /// \brief Constructor.
-  ///
-  /// \param[in] func_graph The FuncGraph to which this AnfNode belongs.
-  /// \param[in] debug_info The debug info to be used for this AnfNode.
-  AnfNode(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info);
-
   /// \brief Constructor.
   ///
   /// \param[in] func_graph The FuncGraph to which this AnfNode belongs.
@@ -224,13 +216,17 @@ class MS_CORE_API AnfNode : public Base {
 
   /// \brief Obtain the unique id of the debug information of this AnfNode.
   ///
-  /// \return Unique id.
+  /// \return A string of Unique id.
   std::string UniqueId();
 
   /// \brief Obtain the unique id through copied traced information.
   ///
-  /// \return Unique id.
+  /// \return A string of Unique id.
   std::string UniqueIdThroughCopy();
+
+  size_t unique_id_through_copy() const;
+
+  void set_unique_id_through_copy(size_t unique_id_through_copy);
 
   /// \brief Determine whether two AnfNodes are the same.
   ///
@@ -277,6 +273,11 @@ class MS_CORE_API AnfNode : public Base {
   std::string fullname_with_scope_;
 
  private:
+  static size_t gen_unique_id();
+
+  size_t unique_id_ = 0;
+  size_t unique_id_through_copy_ = 0;
+
   static constexpr size_t kInterpret = 0;
   static constexpr size_t kInterpretInternalType = 1;
   static constexpr size_t kNumInterpretFlags = 2;
@@ -317,13 +318,6 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \param[in] inputs Input nodes of this Cnode.
   /// \param[in] func_graph_as_var The FuncGraph of type VarPtr to which this CNode belongs,
   CNode(const std::vector<AnfNodePtr> &inputs, const VarPtr &func_graph_as_var);
-
-  /// \brief Constructor.
-  ///
-  /// \param[in] inputs Input nodes of this Cnode.
-  /// \param[in] func_graph The FuncGraph to which this CNode belongs.
-  /// \param[in] debug_info The debug info to be used for this CNode.
-  CNode(std::vector<AnfNodePtr> &&inputs, const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info);
 
   /// \brief Destructor.
   ~CNode() override = default;
@@ -492,21 +486,6 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \return True if it exists, otherwise false.
   bool HasPrimalAttr(const std::string &name) const;
 
-  /// \brief Get primal debug information.
-  ///
-  /// \return The primal debug information.
-  NodeDebugInfoSet primal_debug_infos() const;
-
-  /// \brief Set primal debug information.
-  ///
-  /// \param[in] debug_infos Debug information of this CNode.
-  void set_primal_debug_infos(const NodeDebugInfoSet &debug_infos);
-
-  /// \brief Add a primal debug information.
-  ///
-  /// \param[in] debug_info A debug information.
-  void AddPrimalDebugInfo(const NodeDebugInfoPtr &debug_info);
-
   void CloneCNodeInfo(const CNodePtr &node);
 
   /// \brief Set the number of input tensors.
@@ -523,36 +502,6 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   ///
   /// \param[in] handled Boolean.
   void SetEffectHandled(bool handled);
-
-  /// \brief Get the debug infos of fused nodes.
-  ///
-  /// \return A vector of debug infos.
-  NodeDebugInfoSet fused_debug_infos() const;
-
-  /// \brief Set the debug infos for CNode.
-  ///
-  /// \param fused_debug_infos The debug infos to be set.
-  void set_fused_debug_infos(const NodeDebugInfoSet &fused_debug_infos);
-
-  /// \brief Add a node's debug info or fused debug info.
-  ///
-  /// \param node An anf node.
-  void AddFusedDebugInfo(const AnfNodePtr &node);
-
-  /// \brief Add a vector of nodes' debug info or fused debug info.
-  ///
-  /// \param nodes A vector of anf nodes.
-  void AddFusedDebugInfoList(const std::vector<AnfNodePtr> &nodes);
-
-  /// \brief Add a node debug info.
-  ///
-  /// \param debug_info A node debug info of an anf node.
-  void AddFusedDebugInfo(const NodeDebugInfoPtr &debug_info);
-
-  /// \brief Add a list of node debug infos.
-  ///
-  /// \param debug_infos A node debug info of an anf node.
-  void AddFusedDebugInfoList(const std::vector<NodeDebugInfoPtr> &debug_infos);
 
   /// \brief Check whether contains a input or indirect input, which is Depend CNode with isolated side-effect node.
   ///
@@ -579,8 +528,6 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
 
   mindspore::HashMap<std::string, ValuePtr> attrs_;
   mindspore::HashMap<std::string, ValuePtr> primal_attrs_;
-  NodeDebugInfoSet primal_debug_infos_;
-  NodeDebugInfoSet fused_debug_infos_;
 
   // If the inputs or their inputs contain Depend CNode with isolated side-effect node.
   bool has_side_effect_node_{false};
@@ -596,12 +543,6 @@ class MS_CORE_API ANode : public AnfNode {
   /// \param[in] func_graph The FuncGraph to which this ANode belongs.
   explicit ANode(const FuncGraphPtr &func_graph) : AnfNode(func_graph) {}
 
-  /// \brief Constructor.
-  ///
-  /// \param[in] func_graph The FuncGraph to which this ANode belongs.
-  /// \param[in] debug_info The debug info to be used for this ANode.
-  ANode(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info) : AnfNode(func_graph, std::move(debug_info)) {}
-
   /// \brief Destructor.
   virtual ~ANode() = default;
 
@@ -614,8 +555,6 @@ class MS_CORE_API ANode : public AnfNode {
 class MS_CORE_API Parameter final : public ANode {
  public:
   explicit Parameter(const FuncGraphPtr &func_graph);
-
-  Parameter(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info);
 
   /// \brief Destructor.
   ~Parameter() override = default;
@@ -806,12 +745,6 @@ class MS_CORE_API ValueNode final : public ANode {
   ///
   /// \param[in] value The value of this ValueNode.
   explicit ValueNode(const ValuePtr &value);
-
-  /// \brief Constructor of ValueNode.
-  ///
-  /// \param[in] value The value of this ValueNode.
-  /// \param[in] debug_info The debug info to be used for this ValueNode.
-  ValueNode(const ValuePtr &value, NodeDebugInfoPtr &&debug_info);
 
   /// \brief Destructor.
   ~ValueNode() override = default;

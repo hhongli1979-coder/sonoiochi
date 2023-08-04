@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,11 +21,12 @@
 #include <memory>
 #include <utility>
 #include <vector>
+#include <set>
 
 #include "base/base.h"
 #include "mindapi/base/macros.h"
 #include "ir/scope.h"
-#include "utils/trace_info.h"
+
 namespace mindspore {
 enum SourceLineTip {
   kSourceLineTipDiscard = 0,
@@ -41,6 +42,29 @@ const CacheBool False = 0;
 const CacheBool True = 1;
 
 MS_CORE_API void ClearThreadLocal();
+
+class TraceInfo;
+using TraceInfoPtr = std::shared_ptr<TraceInfo>;
+class DebugInfo;
+using DebugInfoPtr = std::shared_ptr<DebugInfo>;
+class NodeDebugInfo;
+using NodeDebugInfoPtr = std::shared_ptr<NodeDebugInfo>;
+using NodeDebugInfoWeakPtr = std::weak_ptr<NodeDebugInfo>;
+class GraphDebugInfo;
+using GraphDebugInfoPtr = std::shared_ptr<GraphDebugInfo>;
+class Location;
+using LocationPtr = std::shared_ptr<Location>;
+
+struct MS_CORE_API DebugInfoCompare {
+  bool operator()(const DebugInfoPtr &left, const DebugInfoPtr &right) const;
+};
+using NodeDebugInfoSet = std::set<NodeDebugInfoPtr, DebugInfoCompare>;
+
+struct NodeCodeTrace {
+  std::vector<LocationPtr> self_location_list_;
+  NodeDebugInfoSet fused_debug_info_set_;
+  NodeDebugInfoSet primal_debug_info_set_;
+};
 
 // Location class record the location in source code.
 class Location {
@@ -77,128 +101,226 @@ class Location {
   std::vector<std::string> comments_;
 };
 
-class TraceContext {
+bool IsSameLine(const LocationPtr &loc1, const LocationPtr &loc2);
+
+class MS_CORE_API LocationGuard {
  public:
-  explicit TraceContext(const LocationPtr &loc);
-  explicit TraceContext(const std::string &func_name);
-  explicit TraceContext(const TraceInfoPtr &trace_info);
-  TraceContext(const LocationPtr &loc, const std::string &func_name);
-  ~TraceContext() = default;
-  const LocationPtr &location() const { return location_; }
-  const TraceInfoPtr &trace_info() const { return trace_info_; }
-  const std::string &func_name() const { return func_name_; }
+  explicit LocationGuard(const LocationPtr &location);
+
+  ~LocationGuard();
+
+  static LocationPtr GetTopLocation();
+
+  static std::vector<LocationPtr> GetLocationStack();
+};
+
+class MS_CORE_API DebugInfoAction : public Base {
+ public:
+  DebugInfoAction() = default;
+  ~DebugInfoAction() = default;
+
+  virtual NodeDebugInfoPtr DoNodeDebugInfoAction() { MS_LOG(INTERNAL_EXCEPTION) << "Unexpected call"; }
+  virtual GraphDebugInfoPtr DoGraphDebugInfoAction() { MS_LOG(INTERNAL_EXCEPTION) << "Unexpected call"; }
+  virtual void GetNodeCodeTrace(const NodeDebugInfoPtr &debug_info, NodeCodeTrace *node_code_trace);
+};
+using DebugInfoActionPtr = std::shared_ptr<DebugInfoAction>;
+
+class MS_CORE_API GraphDebugInfoNew : public DebugInfoAction {
+ public:
+  explicit GraphDebugInfoNew(const TraceInfoPtr &trace_info) : trace_info_(trace_info) {}
+  ~GraphDebugInfoNew() = default;
+
+  GraphDebugInfoPtr DoGraphDebugInfoAction() override;
 
  private:
-  LocationPtr location_;
   TraceInfoPtr trace_info_;
-  std::string func_name_;
 };
 
-using TraceContextPtr = TraceContext *;
-
-/// \brief TraceManager defines interface for debug trace management.
-class MS_CORE_API TraceManager {
+class MS_CORE_API GraphDebugInfoCopy : public DebugInfoAction {
  public:
-  /// \brief Constructor of TraceManager.
-  TraceManager() = default;
+  explicit GraphDebugInfoCopy(const GraphDebugInfoPtr &debug_info) : old_debug_info_(debug_info) {}
+  ~GraphDebugInfoCopy() = default;
 
-  /// \brief Destructor of TraceManager.
-  ~TraceManager() = default;
+  GraphDebugInfoPtr DoGraphDebugInfoAction() override;
 
-  /// \brief Get current trace context.
-  ///
-  /// \return The current trace context.
-  static TraceContextPtr CurrentContextInfo();
-
-  /// \brief Debug trace with the given function name and location.
-  ///
-  /// \param[in] func_name The function name for debug trace.
-  /// \param[in] location The source code location for debug trace.
-  static void DebugTrace(const std::string &func_name, const LocationPtr &location);
-
-  /// \brief Debug trace with the given location.
-  ///
-  /// \param[in] location The source code location for debug trace.
-  static void DebugTrace(const LocationPtr &location);
-
-  /// \brief Debug trace with the given trace info.
-  ///
-  /// \param[in] trace_info The trace info for debug.
-  static void DebugTrace(const TraceInfoPtr &trace_info);
-
-  /// \brief Debug trace with a cloned trace info and debug info.
-  ///
-  /// \param[in] debug_info The debug info for debug trace.
-  /// \param[in] trace_info The trace info for debug trace.
-  static void DebugTrace(const DebugInfoPtr &debug_info, const TraceInfoPtr &trace_info);
-
-  /// \brief End current debug trace.
-  static void EndTrace() noexcept;
-
-  /// \brief Clear debug info for parse or resolve.
-  static void ClearParseOrResolveDebugInfo();
-
-  /// \brief Get debug info for parse or resolve.
-  ///
-  /// \return The debug info for parse or resolve.
-  static DebugInfoPtr record_debug_info();
-
-  /// \brief Get the flag of recording a debug info.
-  ///
-  /// \return A bool.
-  static bool record_debug_info_flag();
-
-  /// \brief Set the flag to false for not recording a debug info.
-  static void CloseRecordDebugInfoFlag();
-
-  /// \brief Set the flag to true for recording a debug info.
-  static void OpenRecordDebugInfoFlag();
+ private:
+  GraphDebugInfoPtr old_debug_info_;
 };
 
-class TraceGuard {
+class MS_CORE_API NodeDebugInfoNew : public DebugInfoAction {
  public:
-  TraceGuard(const std::string &func_name, const LocationPtr &location) {
-    TraceManager::DebugTrace(func_name, location);
+  NodeDebugInfoNew() = default;
+  explicit NodeDebugInfoNew(const LocationPtr &location) : new_debug_info_(std::make_shared<NodeDebugInfo>(location)) {}
+  ~NodeDebugInfoNew() = default;
+
+  NodeDebugInfoPtr DoNodeDebugInfoAction() override;
+
+ private:
+  NodeDebugInfoPtr new_debug_info_;
+};
+
+class MS_CORE_API NodeDebugInfoCopy : public DebugInfoAction {
+ public:
+  explicit NodeDebugInfoCopy(const NodeDebugInfoPtr &old_debug_info) : old_debug_info_(old_debug_info) {}
+  ~NodeDebugInfoCopy() = default;
+
+  NodeDebugInfoPtr DoNodeDebugInfoAction() override;
+
+ private:
+  NodeDebugInfoPtr old_debug_info_;
+};
+
+class MS_CORE_API NodeDebugInfoMerge : public DebugInfoAction {
+ public:
+  NodeDebugInfoMerge() = default;
+  ~NodeDebugInfoMerge() = default;
+
+  NodeDebugInfoPtr DoNodeDebugInfoAction() override;
+};
+
+class MS_CORE_API NodeDebugInfoFusion : public NodeDebugInfoMerge {
+ public:
+  explicit NodeDebugInfoFusion(const AnfNodePtrList &fused_nodes);
+  ~NodeDebugInfoFusion() = default;
+
+  void GetNodeCodeTrace(const NodeDebugInfoPtr &debug_info, NodeCodeTrace *node_code_trace) override;
+  NodeDebugInfoPtr DoNodeDebugInfoAction() override;
+
+ private:
+  NodeDebugInfoSet fused_debug_info_set_;
+};
+
+class MS_CORE_API NodeDebugInfoInline : public NodeDebugInfoMerge {
+ public:
+  NodeDebugInfoInline(const NodeDebugInfoPtr &inlined_node_debug_info, const NodeDebugInfoPtr &call_node_debug_info)
+      : inlined_node_debug_info_(inlined_node_debug_info), call_node_debug_info_(call_node_debug_info) {}
+  ~NodeDebugInfoInline() = default;
+  void GetNodeCodeTrace(const NodeDebugInfoPtr &debug_info, NodeCodeTrace *node_code_trace) override;
+  NodeDebugInfoPtr DoNodeDebugInfoAction() override;
+
+ private:
+  NodeDebugInfoPtr inlined_node_debug_info_;
+  NodeDebugInfoPtr call_node_debug_info_;
+
+  // A weak pointer to generated DebugInfo.
+  NodeDebugInfoWeakPtr generated_debug_info_;
+};
+
+class MS_CORE_API NodeDebugInfoAttach : public DebugInfoAction {
+ public:
+  NodeDebugInfoAttach() = default;
+  ~NodeDebugInfoAttach() = default;
+};
+
+class MS_CORE_API NodeDebugInfoGrad : public NodeDebugInfoAttach {
+ public:
+  explicit NodeDebugInfoGrad(const std::vector<NodeDebugInfoPtr> &primal_debug_info_vec) {
+    (void)std::for_each(
+      primal_debug_info_vec.begin(), primal_debug_info_vec.end(),
+      [this](const NodeDebugInfoPtr &debug_info) { (void)primal_debug_info_set_.emplace(debug_info); });
   }
-  explicit TraceGuard(const LocationPtr &location) { TraceManager::DebugTrace(location); }
-  explicit TraceGuard(const TraceInfoPtr &trace_info) { TraceManager::DebugTrace(trace_info); }
-  TraceGuard(const DebugInfoPtr &debug_info, const TraceInfoPtr &trace_info) {
-    TraceManager::DebugTrace(debug_info, trace_info);
+  ~NodeDebugInfoGrad() = default;
+
+  void GetNodeCodeTrace(const NodeDebugInfoPtr &debug_info, NodeCodeTrace *node_code_trace) override;
+  NodeDebugInfoPtr DoNodeDebugInfoAction() override;
+
+ private:
+  NodeDebugInfoSet primal_debug_info_set_;
+};
+
+class MS_CORE_API NodeDebugInfoMixedPrecision : public NodeDebugInfoAttach {
+ public:
+  explicit NodeDebugInfoMixedPrecision(const NodeDebugInfoPtr &attached_debug_info)
+      : attached_debug_info_(attached_debug_info) {}
+  ~NodeDebugInfoMixedPrecision() = default;
+
+  NodeDebugInfoPtr DoNodeDebugInfoAction() override;
+
+ private:
+  NodeDebugInfoPtr attached_debug_info_;
+};
+
+class MS_CORE_API TransAction : public Base {
+ public:
+  TransAction() = default;
+  ~TransAction() = default;
+
+  virtual void DoAction(AnfNode *new_node) {}
+  virtual void DoAction(FuncGraph *new_graph) {}
+  virtual std::shared_ptr<TransAction> SetDebugInfoAction(const DebugInfoActionPtr &debug_info_action) {
+    debug_info_action_ = debug_info_action;
+    return shared_from_base<TransAction>();
   }
-  ~TraceGuard() { TraceManager::EndTrace(); }
+
+ protected:
+  DebugInfoActionPtr debug_info_action_;
+};
+
+using TransActionPtr = std::shared_ptr<TransAction>;
+
+class MS_CORE_API AddAction : public TransAction {
+ public:
+  AddAction() = default;
+  ~AddAction() = default;
+  void DoAction(AnfNode *new_node) override;
+  void DoAction(FuncGraph *new_graph) override;
+};
+
+using AddActionPtr = std::shared_ptr<AddAction>;
+
+class MS_CORE_API CopyAction : public TransAction {
+ public:
+  explicit CopyAction(const AnfNodePtr &old_node);
+  explicit CopyAction(const FuncGraphPtr &old_graph);
+  ~CopyAction() = default;
+  void DoAction(AnfNode *new_node) override;
+  void DoAction(FuncGraph *new_graph) override;
+
+ private:
+  AnfNodePtr old_node_;
+  FuncGraphPtr old_graph_;
+};
+
+using CopyActionPtr = std::shared_ptr<CopyAction>;
+
+class MS_CORE_API NodeTransGuard {
+ public:
+  explicit NodeTransGuard(const TransActionPtr &action);
+
+  ~NodeTransGuard();
+
+  static TransActionPtr GetTopAction();
+};
+
+class MS_CORE_API GraphTransGuard {
+ public:
+  explicit GraphTransGuard(const TransActionPtr &action);
+
+  ~GraphTransGuard();
+
+  static TransActionPtr GetTopAction();
 };
 
 /// \brief DebugInfo defines information for debug trace.
-class MS_CORE_API DebugInfo {
+class MS_CORE_API DebugInfo : public Base {
  public:
   /// \brief Construct a default DebugInfo.
-  DebugInfo() : DebugInfo("") {}
+  DebugInfo();
 
   /// \brief Construct DebugInfo with the given name.
   ///
   /// \param[in] name The DebugInfo name.
-  explicit DebugInfo(const std::string &name) : unique_id_(gen_unique_id()), name_(name) {
-    auto top = TraceManager::CurrentContextInfo();
-    if (top != nullptr) {
-      trace_info_ = top->trace_info();
-      location_ = top->location();
-    }
-  }
+  explicit DebugInfo(const std::string &name);
 
   /// \brief Construct DebugInfo with the given location.
   ///
   /// \param[in] loc The location for DebugInfo.
-  explicit DebugInfo(const LocationPtr &loc) : unique_id_(gen_unique_id()), location_(loc) {
-    auto top = TraceManager::CurrentContextInfo();
-    if (top != nullptr) {
-      trace_info_ = top->trace_info();
-    }
-  }
+  explicit DebugInfo(const LocationPtr &loc);
 
   /// \brief Construct DebugInfo with the given trace info.
   ///
   /// \param[in] trace_info The trace info for DebugInfo.
-  explicit DebugInfo(TraceInfoPtr &&trace_info) : unique_id_(gen_unique_id()), trace_info_(std::move(trace_info)) {}
+  explicit DebugInfo(const TraceInfoPtr &trace_info);
 
   /// \brief Destructor of DebugInfo.
   virtual ~DebugInfo() = default;
@@ -207,16 +329,6 @@ class MS_CORE_API DebugInfo {
   ///
   /// \return The id of the debug info.
   int64_t get_id() const;
-
-  /// \brief Get the unique id.
-  ///
-  /// \return The unique id.
-  int64_t unique_id() const { return unique_id_; }
-
-  /// \brief Get the unique id through copy.
-  ///
-  /// \return The unique id through copy.
-  int64_t unique_id_through_copy() const;
 
   /// \brief Set the trace info.
   ///
@@ -258,47 +370,31 @@ class MS_CORE_API DebugInfo {
   /// \return The python function name that this DebugInfo belongs to.
   virtual std::string get_python_func_belonged() { return ""; }
 
-  virtual DebugInfoPtr Copy() const;
-
-  bool inlined() const { return inlined_; }
-
-  static DebugInfoPtr UpdateInlineCNodeDebugInfo(const DebugInfoPtr &call_debug_info, const DebugInfoPtr &debug_info);
+  virtual std::shared_ptr<DebugInfo> Copy();
+  virtual std::string DumpSourceLines() { return ""; }
+  static void DebugInfoCopy(const DebugInfo *src_debug_info, DebugInfo *dst_debug_info);
 
  protected:
-  static int64_t gen_unique_id() {
-    static int64_t cur_unique_id = 0;
-    return cur_unique_id++;
-  }
-
   mutable int64_t id_ = 0;
-  int64_t unique_id_;
-  int64_t through_copy_unique_id_{-1};
   TraceInfoPtr trace_info_;
   LocationPtr location_;
   std::string name_;
-  bool inlined_{false};
 };
 
 /// \brief NodeDebugInfo defines debug information for a node.
 class MS_CORE_API NodeDebugInfo : public DebugInfo {
  public:
   /// \brief Construct a default NodeDebugInfo.
-  NodeDebugInfo() : DebugInfo() {
-    auto top = TraceManager::CurrentContextInfo();
-    if (top != nullptr) {
-      py_func_belonged_ = top->func_name();
-    }
-  }
+  NodeDebugInfo() : DebugInfo() {}
+
+  explicit NodeDebugInfo(const LocationPtr &location) : DebugInfo(location) {}
 
   /// \brief Construct NodeDebugInfo with a given name.
   ///
   /// \param[in] name the name of the NodeDebugInfo.
-  explicit NodeDebugInfo(const std::string &name) : DebugInfo(name) {
-    auto top = TraceManager::CurrentContextInfo();
-    if (top != nullptr) {
-      py_func_belonged_ = top->func_name();
-    }
-  }
+  explicit NodeDebugInfo(const std::string &name) : DebugInfo(name) {}
+
+  explicit NodeDebugInfo(const DebugInfoActionPtr &debug_info_action) : debug_info_action_(debug_info_action) {}
 
   /// \brief Construct NodeDebugInfo with the given trace info.
   ///
@@ -327,32 +423,27 @@ class MS_CORE_API NodeDebugInfo : public DebugInfo {
 
   std::string get_python_func_belonged() override { return py_func_belonged_; }
 
-  DebugInfoPtr Copy() const override;
+  void set_debug_info_action(const DebugInfoActionPtr &debug_info_action) { debug_info_action_ = debug_info_action; }
+
+  DebugInfoActionPtr debug_info_action() const { return debug_info_action_; }
+
+  DebugInfoPtr Copy() override;
+
+  void GetNodeCodeTrace(NodeCodeTrace *node_code_trace);
 
  private:
   AnfNodeWeakPtr node_;
   std::string py_func_belonged_;
+  DebugInfoActionPtr debug_info_action_{nullptr};
 };
-
-using NodeDebugInfoPtr = std::shared_ptr<NodeDebugInfo>;
 
 class MS_CORE_API GraphDebugInfo : public DebugInfo {
  public:
-  GraphDebugInfo() : DebugInfo() {
-    auto top = TraceManager::CurrentContextInfo();
-    if (top != nullptr) {
-      py_func_name_ = top->func_name();
-    }
-  }
+  GraphDebugInfo() : DebugInfo() {}
 
-  explicit GraphDebugInfo(const std::string &name) : DebugInfo(name) {
-    auto top = TraceManager::CurrentContextInfo();
-    if (top != nullptr) {
-      py_func_name_ = top->func_name();
-    }
-  }
+  explicit GraphDebugInfo(const std::string &name) : DebugInfo(name) {}
 
-  explicit GraphDebugInfo(TraceInfoPtr &&trace_info) : DebugInfo(std::move(trace_info)) {}
+  explicit GraphDebugInfo(const TraceInfoPtr &trace_info) : DebugInfo(trace_info) {}
 
   ~GraphDebugInfo() override = default;
 
@@ -365,6 +456,7 @@ class MS_CORE_API GraphDebugInfo : public DebugInfo {
   std::string get_full_name() { return full_name_; }
   void set_deco_location(const LocationPtr &deco_list_loc);
   std::string get_python_func_belonged() override { return py_func_name_; }
+  DebugInfoPtr Copy() override;
 
  private:
   FuncGraphWeakPtr func_graph_;
@@ -373,45 +465,12 @@ class MS_CORE_API GraphDebugInfo : public DebugInfo {
   std::string full_name_;
 };
 
-using GraphDebugInfoPtr = std::shared_ptr<GraphDebugInfo>;
+MS_CORE_API CopyActionPtr MakeCopyAction(const AnfNodePtr &old_node);
+MS_CORE_API CopyActionPtr MakeCopyAction(const FuncGraphPtr &old_graph);
+MS_CORE_API AddActionPtr MakeAddAction();
 
-inline TraceContext::TraceContext(const LocationPtr &loc) : location_(loc) {
-  auto top = TraceManager::CurrentContextInfo();
-  if (top != nullptr) {
-    trace_info_ = top->trace_info();
-    func_name_ = top->func_name();
-  }
-}
-
-inline TraceContext::TraceContext(const std::string &func_name) : func_name_(func_name) {
-  auto top = TraceManager::CurrentContextInfo();
-  if (top != nullptr) {
-    location_ = top->location();
-    trace_info_ = top->trace_info();
-  }
-}
-
-inline TraceContext::TraceContext(const TraceInfoPtr &trace_info) : trace_info_(trace_info) {
-  auto top = TraceManager::CurrentContextInfo();
-  if (top != nullptr) {
-    location_ = top->location();
-    func_name_ = top->func_name();
-  }
-}
-
-inline TraceContext::TraceContext(const LocationPtr &loc, const std::string &func_name)
-    : location_(loc), func_name_(func_name) {
-  auto top = TraceManager::CurrentContextInfo();
-  if (top != nullptr) {
-    trace_info_ = top->trace_info();
-  }
-}
-
-struct MS_CORE_API DebugInfoCompare {
-  bool operator()(const DebugInfoPtr &left, const DebugInfoPtr &right) const;
-};
-
-MS_CORE_API void UpdateDebugInfo(const FuncGraphPtr &func_graph, const ScopePtr &scope, const DebugInfoPtr &debug_info);
+MS_CORE_API void UpdateDebugInfo(const FuncGraphPtr &func_graph, const ScopePtr &scope,
+                                 const NodeDebugInfoPtr &debug_info);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_UTILS_INFO_H_

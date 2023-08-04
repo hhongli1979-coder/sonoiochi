@@ -35,6 +35,7 @@
 #include "frontend/operator/composite/composite.h"
 #include "utils/ms_context.h"
 #include "utils/log_adapter.h"
+#include "utils/trace_info.h"
 #include "utils/interpret_node_recorder.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "mindspore/core/ir/cell.h"
@@ -165,7 +166,8 @@ void Parser::CheckFuncReturn(const FuncGraphManagerPtr &manager, const FuncGraph
                  << ". FuncGraph: " << func_graph->ToString()
                  << ". We will add a 'return None' statement automatically.";
     // If the def function has no return statement, mean that return none.
-    TraceGuard trace_guard_none(fn->debug_info()->location());
+    NodeTransGuard guard(
+      MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(fn->debug_info()->location())));
     auto none_node = NewValueNode(kNone);
     auto return_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
     func_graph->set_return(return_node);
@@ -430,6 +432,7 @@ bool CheckMiddleGraphOutputPyInterpret(
 
 // Transform tail call to parallel call.
 void Parser::TransformParallelCall() {
+  NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>()));
   mindspore::HashSet<FuncGraphPtr> latter_call_graphs_set;
   for (auto &parallel_call_vec : parallel_call_graphs_) {
     bool all_middle_graphs_output_scalar = CheckMiddleGraphOutputContainScalar(parallel_call_vec);
@@ -571,13 +574,15 @@ void Parser::GenerateArgsNodeForFunction(const FunctionBlockPtr &block, const py
         continue;
       }
     }
-    TraceGuard guard(GetLocation(args[i]));
+    NodeTransGuard guard(
+      std::make_shared<AddAction>()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(GetLocation(args[i]))));
     auto para_node = std::make_shared<Parameter>(block_fg);
     MS_EXCEPTION_IF_NULL(para_node);
     para_node->set_name(arg_name);
     MS_EXCEPTION_IF_NULL(para_node->debug_info());
     para_node->debug_info()->set_name(arg_name);
     block_fg->add_parameter(para_node);
+    // todo NodeDebugInfoMixedPrecision
     AnfNodePtr para_after_cast = GetMixedPrecisionCastHelp(block_fg, para_node);
     MS_LOG(DEBUG) << "The arg[" << i << "] is " << arg_name;
     block->WriteVariable(arg_name, para_after_cast);
@@ -678,7 +683,6 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   ScopePtr scope = GetScopeForParseFunction();
   // The node created in the parsefunction context, will inherit the scope created using scope_guard
   ScopeGuard scope_guard(scope);
-  TraceGuard trace_guard(data_converter::GetObjKey(ast_->obj())[0], GetLocation(node));
   FunctionBlockPtr func_block = MakeFunctionBlock(*this);
   if (block != nullptr) {
     func_block->AddPrevBlock(block);
@@ -710,6 +714,7 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   func_block->WriteVariable(function_name, NewValueNode(current_fg));
   MS_EXCEPTION_IF_NULL(current_fg->debug_info());
   current_fg->debug_info()->set_name(function_name);
+  current_fg->debug_info()->set_location(GetLocation(node));
   py::list deco_list = node.attr("decorator_list");
   if (!deco_list.empty()) {
     current_fg->debug_info()->set_deco_location(GetLocation(deco_list));
@@ -742,7 +747,8 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
     MS_LOG(INFO) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
                  << ". FuncGraph: " << current_fg->ToString()
                  << ". We will add a 'return None' statement automatically.";
-    TraceGuard trace_guard_none(current_fg->debug_info()->location());
+    NodeTransGuard g(
+      MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(current_fg->debug_info()->location())));
     auto none_node = NewValueNode(kNone);
     auto return_node = current_fg->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
     current_fg->set_return(return_node);
@@ -767,10 +773,8 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
 
 FunctionBlockPtr Parser::ParseLambdaFunction(const py::object &node, const FunctionBlockPtr &block) {
   MS_EXCEPTION_IF_NULL(ast_);
-  ScopePtr scope = GetScopeForParseFunction();
-  ScopeGuard scope_guard(scope);
-  TraceGuard trace_guard(data_converter::GetObjKey(ast_->obj())[0], GetLocation(node));
-
+  ScopeGuard scope_guard(GetScopeForParseFunction());
+  NodeTransGuard guard(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(GetLocation(node))));
   FunctionBlockPtr func_block = MakeFunctionBlock(*this);
   if (block != nullptr) {
     func_block->AddPrevBlock(block);
@@ -785,6 +789,7 @@ FunctionBlockPtr Parser::ParseLambdaFunction(const py::object &node, const Funct
   MS_LOG(DEBUG) << "The function name is " << function_name;
   MS_EXCEPTION_IF_NULL(current_fg->debug_info());
   current_fg->debug_info()->set_name(function_name);
+  current_fg->debug_info()->set_location(GetLocation(node));
   GenerateArgsNodeForFunction(func_block, node);
 
   py::object body_node = python_adapter::GetPyObjAttr(node, "body");
@@ -845,7 +850,7 @@ FunctionBlockPtr Parser::ParseStatements(const FunctionBlockPtr &block, const py
       if (sub_block->func_graph()->get_return() != nullptr || sub_block->is_dead_block()) {
         // If break is not the last expr.
         if (i != count - 1) {
-          TraceGuard trace_guard(GetLocation(node_list[i + 1]));
+          LocationGuard guard(GetLocation(node_list[i + 1]));
           MS_LOG(EXCEPTION) << "Dead code exist, please remove it. [" << (i + 1) << "/" << count
                             << "], node: " << py::str(node_list[i]) << ", block: " << sub_block->ToString()
                             << ", has_return: " << (sub_block->func_graph()->get_return() != nullptr)
@@ -864,7 +869,8 @@ FunctionBlockPtr Parser::ParseStatements(const FunctionBlockPtr &block, const py
 }
 
 FunctionBlockPtr Parser::ParseStatement(const FunctionBlockPtr &block, const py::object &node) {
-  TraceGuard trace_guard(GetLocation(node));
+  LocationGuard loc_guard(GetLocation(node));
+  NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(GetLocation(node))));
   auto node_type = ast_->GetNodeType(node);
 
   // Check the node type
@@ -888,7 +894,8 @@ FunctionBlockPtr Parser::ParseStatement(const FunctionBlockPtr &block, const py:
 
 AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast expr.";
-  TraceGuard trace_guard(GetLocation(node));
+  LocationGuard loc_guard(GetLocation(node));
+  NodeTransGuard guard(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(GetLocation(node))));
   auto node_type = ast_->GetNodeType(node);
   // Check the node type
   AstMainType node_main_type = node_type->main_type();
@@ -1068,7 +1075,7 @@ AnfNodePtr Parser::HandelReturnExprNode(const FunctionBlockPtr &block, const Anf
 }
 
 FunctionBlockPtr Parser::ParseReturn(const FunctionBlockPtr &block, const py::object &node) {
-  MS_LOG(DEBUG) << "Process ast return";
+  MS_LOG(DEBUG) << "Process ast Return";
   MS_EXCEPTION_IF_NULL(block);
   // Parse the return Statements value.
   py::object value_object = python_adapter::GetPyObjAttr(node, "value");
@@ -1997,23 +2004,15 @@ AnfNodePtr Parser::ConnectSingleCompare(const FunctionBlockPtr &block, const Anf
 
   MS_EXCEPTION_IF_NULL(left_node);
   MS_EXCEPTION_IF_NULL(right_node);
-  FunctionBlockPtr true_block = nullptr;
-  FunctionBlockPtr false_block = nullptr;
   auto block_fg = block->func_graph();
   MS_EXCEPTION_IF_NULL(block_fg);
-  {
-    TraceGuard guard(std::make_shared<TraceIfExpTrueBranch>(block_fg->debug_info()));
-    true_block = MakeFunctionBlock(*this);
-  }
-  {
-    TraceGuard guard(std::make_shared<TraceIfExpFalseBranch>(block_fg->debug_info()));
-    false_block = MakeFunctionBlock(*this);
-  }
+  FunctionBlockPtr true_block = GenerateBlock(std::make_shared<TraceIfExpTrueBranch>(block_fg->debug_info()));
+  FunctionBlockPtr false_block = GenerateBlock(std::make_shared<TraceIfExpFalseBranch>(block_fg->debug_info()));
   MakeConditionBlocks(block, true_block, false_block);
   MS_EXCEPTION_IF_NULL(true_block->func_graph());
   MS_EXCEPTION_IF_NULL(false_block->func_graph());
   true_block->func_graph()->set_output(right_node);
-  TraceGuard trace_guard(std::make_shared<TraceCopy>(left_node->debug_info()));
+  NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoCopy>(left_node->debug_info())));
   false_block->func_graph()->set_output(left_node);
 
   AnfNodePtr cond_node = block->ForceToCondNode(left_node);
@@ -2043,17 +2042,10 @@ AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const p
     for (size_t i = 1; i < value_list.size(); i++) {
       rest.append(value_list[i]);
     }
-    FunctionBlockPtr true_block = nullptr;
-    FunctionBlockPtr false_block = nullptr;
     auto block_fg = block->func_graph();
-    {
-      TraceGuard guard(std::make_shared<TraceIfExpTrueBranch>(block_fg->debug_info()));
-      true_block = MakeFunctionBlock(*this);
-    }
-    {
-      TraceGuard guard(std::make_shared<TraceIfExpFalseBranch>(block_fg->debug_info()));
-      false_block = MakeFunctionBlock(*this);
-    }
+    MS_EXCEPTION_IF_NULL(block_fg);
+    FunctionBlockPtr true_block = GenerateBlock(std::make_shared<TraceIfExpTrueBranch>(block_fg->debug_info()));
+    FunctionBlockPtr false_block = GenerateBlock(std::make_shared<TraceIfExpFalseBranch>(block_fg->debug_info()));
     MakeConditionBlocks(block, true_block, false_block);
     FunctionBlockPtr b1, b2;
 
@@ -2074,7 +2066,8 @@ AnfNodePtr Parser::ProcessBoolOpValueList(const FunctionBlockPtr &block, const p
     MS_EXCEPTION_IF_NULL(b1->func_graph());
     MS_EXCEPTION_IF_NULL(b2->func_graph());
     b1->func_graph()->set_output(rest_node);
-    TraceGuard trace_guard(GetLocation(value_list[1]));
+    NodeTransGuard guard(
+      MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(GetLocation(value_list[1]))));
     b2->func_graph()->set_output(test_node);
 
     AnfNodePtr cond_node = block->ForceToCondNode(test_node);
@@ -2336,7 +2329,6 @@ FunctionBlockPtr Parser::ParseAugAssign(const FunctionBlockPtr &block, const py:
   py::object target_object = python_adapter::GetPyObjAttr(node, "target");
   py::object op_object = python_adapter::GetPyObjAttr(node, "op");
   py::object value_object = python_adapter::GetPyObjAttr(node, "value");
-  AnfNodePtr target_node = nullptr;
 
   const auto &ns = block->GetAstOpNameSpace(op_object);
   auto op_node = block->MakeResolveAstOpNameSpace(ns);
@@ -2346,10 +2338,7 @@ FunctionBlockPtr Parser::ParseAugAssign(const FunctionBlockPtr &block, const py:
   AnfNodePtr value_node = ParseExprNode(block, value_object);
   value_node = HandleInterpret(block, value_node, value_object);
 
-  {
-    TraceGuard trace_guard(GetLocation(target_object));
-    target_node = ParseExprNode(block, target_object);
-  }
+  AnfNodePtr target_node = ParseExprNode(block, target_object);
 
   if (target_node == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Can not get target node ";
@@ -2533,6 +2522,7 @@ bool Parser::CheckConstantCondition(const FunctionBlockPtr &block, const py::obj
 FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast If";
   MS_EXCEPTION_IF_NULL(block);
+  NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>()));
   py::object test_node = python_adapter::GetPyObjAttr(node, "test");
   bool is_true_cond = false;
   bool is_bool_const_cond = CheckConstantCondition(block, test_node, &is_true_cond);
@@ -2541,6 +2531,8 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   AnfNodePtr bool_node = nullptr;
   if (!is_bool_const_cond) {
     AnfNodePtr condition_node = ParseExprNode(block, test_node);
+    NodeTransGuard g_cond(
+      MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(GetLocation(test_node))));
     condition_node = HandleInterpret(block, condition_node, test_node);
     bool_node = block->ForceToCondNode(condition_node);
     UpdateInterpretForUserNode(bool_node, condition_node);
@@ -2549,17 +2541,14 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
 
   FunctionBlockPtr true_block = nullptr;
   FunctionBlockPtr false_block = nullptr;
-  FunctionBlockPtr after_block = nullptr;
   auto block_fg = block->func_graph();
   MS_EXCEPTION_IF_NULL(block_fg);
   if (!is_bool_const_cond || is_true_cond) {
-    TraceGuard guard(std::make_shared<TraceIfStmtTrueBranch>(block_fg->debug_info()));
-    true_block = MakeFunctionBlock(*this);
+    true_block = GenerateBlock(std::make_shared<TraceIfStmtTrueBranch>(block_fg->debug_info()));
     MS_LOG(DEBUG) << "Make true branch, " << true_block->ToString();
   }
   if (!is_bool_const_cond || !is_true_cond) {
-    TraceGuard guard(std::make_shared<TraceIfStmtFalseBranch>(block_fg->debug_info()));
-    false_block = MakeFunctionBlock(*this);
+    false_block = GenerateBlock(std::make_shared<TraceIfStmtFalseBranch>(block_fg->debug_info()));
     MS_LOG(DEBUG) << "Make false branch, " << false_block->ToString();
   }
 
@@ -2576,11 +2565,7 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
     false_block->Mature();
     false_block->UpdateGlobalPyParam(block->global_py_params());
   }
-
-  {
-    TraceGuard guard(std::make_shared<TraceIfStmtAfterBranch>(block_fg->debug_info()));
-    after_block = MakeFunctionBlock(*this);
-  }
+  FunctionBlockPtr after_block = GenerateBlock(std::make_shared<TraceIfStmtAfterBranch>(block_fg->debug_info()));
 
   if (!is_bool_const_cond && MsContext::GetInstance()->backend_policy() != "ge") {
     // For backends excludes 'ge', it can handle multi graph call, use this flag to
@@ -2592,15 +2577,16 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   // Process the if-true branch
   std::pair<FunctionBlockPtr, FunctionBlockPtr> true_branch_graphs;
   if (!is_bool_const_cond || is_true_cond) {
-    py::object bodyNode = python_adapter::GetPyObjAttr(node, "body");
-    FunctionBlockPtr true_end = ParseStatements(true_block, bodyNode);
+    py::object body_node = python_adapter::GetPyObjAttr(node, "body");
+    FunctionBlockPtr true_end = ParseStatements(true_block, body_node);
     std::string true_branch_name = "true branch";
     true_end->set_block_name(true_branch_name);
     MS_EXCEPTION_IF_NULL(true_end->func_graph());
     CheckControlFlowAlterationInIf(&true_branch_graphs, true_block, true_end, after_block, block);
     // If the return_ is set, it has its own continuation block
     if (true_end->func_graph()->get_return() == nullptr) {
-      TraceGuard trace_guard_true(GetLocation(bodyNode));
+      NodeTransGuard guard(
+        MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(GetLocation(body_node))));
       true_end->Jump(after_block, {});
       MS_LOG(DEBUG) << "The true_end block jump to after, true_block: " << true_block->ToString()
                     << ", true_end: " << true_end->ToString() << ", after: " << after_block->ToString();
@@ -2611,16 +2597,17 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   // Process the orelse branch
   std::pair<FunctionBlockPtr, FunctionBlockPtr> false_branch_graphs;
   if (!is_bool_const_cond || !is_true_cond) {
-    py::object orelseNode = python_adapter::GetPyObjAttr(node, "orelse");
-    FunctionBlockPtr false_end = ParseStatements(false_block, orelseNode);
+    py::object orelse_node = python_adapter::GetPyObjAttr(node, "orelse");
+    FunctionBlockPtr false_end = ParseStatements(false_block, orelse_node);
     std::string false_branch_name = "false branch";
     false_end->set_block_name(false_branch_name);
     MS_EXCEPTION_IF_NULL(false_end->func_graph());
     CheckControlFlowAlterationInIf(&false_branch_graphs, false_block, false_end, after_block, block);
     // If the return_ is set, it has its own continuation block
     if (false_end->func_graph()->get_return() == nullptr) {
-      if (py::len_hint(orelseNode) != 0) {
-        TraceGuard trace_guard_false(GetLocation(orelseNode));
+      if (py::len_hint(orelse_node) != 0) {
+        NodeTransGuard guard(
+          MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(GetLocation(orelse_node))));
         false_end->Jump(after_block, {});
       } else {
         false_end->Jump(after_block, {});
@@ -2677,28 +2664,17 @@ void Parser::CheckReturnInLoop(const FunctionBlockPtr &block, const FunctionBloc
 
 FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast While";
+  NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(GetLocation(node))));
   MS_EXCEPTION_IF_NULL(block);
+  MS_EXCEPTION_IF_NULL(block->func_graph());
   std::string while_block_name = "while";
   block->set_block_name(while_block_name);
-  FunctionBlockPtr header_block = nullptr;
-  FunctionBlockPtr body_block = nullptr;
-  FunctionBlockPtr after_block = nullptr;
-  MS_EXCEPTION_IF_NULL(block->func_graph());
-  {
-    TraceGuard guard(std::make_shared<TraceWhileHeader>(block->func_graph()->debug_info()));
-    header_block = MakeFunctionBlock(*this);
-    auto func_graph = header_block->func_graph();
-    MS_EXCEPTION_IF_NULL(func_graph);
-    func_graph->set_flag(GRAPH_FLAG_IS_WHILE_HEADER, true);
-  }
-  {
-    TraceGuard guard(std::make_shared<TraceWhileBody>(block->func_graph()->debug_info()));
-    body_block = MakeFunctionBlock(*this);
-  }
-  {
-    TraceGuard guard(std::make_shared<TraceWhileAfter>(block->func_graph()->debug_info()));
-    after_block = MakeFunctionBlock(*this);
-  }
+  FunctionBlockPtr header_block = GenerateBlock(std::make_shared<TraceWhileHeader>(block->func_graph()->debug_info()));
+  auto func_graph = header_block->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  func_graph->set_flag(GRAPH_FLAG_IS_WHILE_HEADER, true);
+  FunctionBlockPtr body_block = GenerateBlock(std::make_shared<TraceWhileBody>(block->func_graph()->debug_info()));
+  FunctionBlockPtr after_block = GenerateBlock(std::make_shared<TraceWhileAfter>(block->func_graph()->debug_info()));
 
   body_block->AddPrevBlock(header_block);
   after_block->AddPrevBlock(header_block);
@@ -2712,7 +2688,8 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   condition_node = HandleInterpret(header_block, condition_node, test_node);
   AnfNodePtr while_condition_node = nullptr;
   {
-    TraceGuard trace_guard(std::make_shared<TraceForceWhileCond>(condition_node->debug_info()));
+    NodeTransGuard guard(
+      MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(GetLocation(test_node))));
     while_condition_node = header_block->ForceToCondNode(condition_node, true);
   }
   UpdateInterpretForUserNode(while_condition_node, condition_node);
@@ -2732,7 +2709,7 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
   after_block->Mature();
   py::object orelse_obj = python_adapter::GetPyObjAttr(node, "orelse");
   if (py::len_hint(orelse_obj) != 0) {
-    TraceGuard trace_guard(GetLocation(orelse_obj));
+    LocationGuard loc_guard(GetLocation(orelse_obj));
     MS_LOG(EXCEPTION) << "The 'while...else...' statement is not supported now.";
   }
   auto &end_block = loop_context.EndBlock();
@@ -2749,17 +2726,19 @@ FunctionBlockPtr Parser::ParseWhile(const FunctionBlockPtr &block, const py::obj
 }
 
 FunctionBlockPtr Parser::GenerateBlock(const TraceInfoPtr &trace_info) {
-  TraceGuard trace_guard(trace_info);
+  GraphTransGuard guard(MakeAddAction()->SetDebugInfoAction(std::make_shared<GraphDebugInfoNew>(trace_info)));
   FunctionBlockPtr block = MakeFunctionBlock(*this);
   MS_EXCEPTION_IF_NULL(block);
   return block;
 }
 
 FunctionBlockPtr Parser::ParseFor(const FunctionBlockPtr &block, const py::object &node) {
+  MS_LOG(DEBUG) << "Process ast For";
+  NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoNew>(GetLocation(node))));
   // Check for-else
   py::object orelse_obj = python_adapter::GetPyObjAttr(node, "orelse");
   if (py::len_hint(orelse_obj) != 0) {
-    TraceGuard trace_guard(GetLocation(orelse_obj));
+    LocationGuard loc_guard(GetLocation(orelse_obj));
     MS_LOG(EXCEPTION) << "The 'for...else...' statement is not supported now.";
   }
   std::string for_block_name = "for";
@@ -2883,15 +2862,7 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
     body_func_graph->NewCNodeInOrder({NewValueNode(add_op), loop_var, NewValueNode(static_cast<int64_t>(1))});
   body_block->WriteVariable(loop_var->name(), loop_var_inc);
 
-  // Link the variable name with the target
-  auto it_info = std::make_shared<TraceIterator>(loop_var_inc->debug_info());
-  loop_var->debug_info()->set_trace_info(it_info);
-
-  FunctionBlockPtr after_block = nullptr;
-  {
-    TraceGuard guard(std::make_shared<TraceForAfter>(block->func_graph()->debug_info()));
-    after_block = MakeFunctionBlock(*this);
-  }
+  FunctionBlockPtr after_block = GenerateBlock(std::make_shared<TraceForAfter>(block->func_graph()->debug_info()));
   MS_EXCEPTION_IF_NULL(after_block);
   after_block->AddPrevBlock(header_block);
   block->Jump(header_block, {NewValueNode(static_cast<int64_t>(0))});
@@ -2972,15 +2943,7 @@ FunctionBlockPtr Parser::ParseForRepeat(const FunctionBlockPtr &block, const py:
     body_func_graph->NewCNodeInOrder({NewValueNode(add_op), loop_var, NewValueNode(static_cast<int64_t>(1))});
   body_block->WriteVariable(loop_var->name(), loop_var_inc);
 
-  // Link the variable name with the target
-  auto it_info = std::make_shared<TraceIterator>(loop_var_inc->debug_info());
-  loop_var->debug_info()->set_trace_info(it_info);
-
-  FunctionBlockPtr after_block = nullptr;
-  {
-    TraceGuard guard(std::make_shared<TraceForAfter>(block->func_graph()->debug_info()));
-    after_block = MakeFunctionBlock(*this);
-  }
+  FunctionBlockPtr after_block = GenerateBlock(std::make_shared<TraceForAfter>(block->func_graph()->debug_info()));
   MS_EXCEPTION_IF_NULL(after_block);
   after_block->AddPrevBlock(header_block);
   block->Jump(header_block, {iter_node, NewValueNode(static_cast<int64_t>(0))});
@@ -3054,17 +3017,11 @@ AnfNodePtr Parser::ParseIfExp(const FunctionBlockPtr &block, const py::object &n
   UpdateInterpretForUserNode(bool_node, condition_node);
   bool_node = HandleCondInterpret(block, bool_node, test_node);
 
-  FunctionBlockPtr true_block = nullptr;
-  FunctionBlockPtr false_block = nullptr;
   MS_EXCEPTION_IF_NULL(block->func_graph());
-  {
-    TraceGuard guard(std::make_shared<TraceIfExpTrueBranch>(block->func_graph()->debug_info()));
-    true_block = MakeFunctionBlock(*this);
-  }
-  {
-    TraceGuard guard(std::make_shared<TraceIfExpFalseBranch>(block->func_graph()->debug_info()));
-    false_block = MakeFunctionBlock(*this);
-  }
+  FunctionBlockPtr true_block =
+    GenerateBlock(std::make_shared<TraceIfExpTrueBranch>(block->func_graph()->debug_info()));
+  FunctionBlockPtr false_block =
+    GenerateBlock(std::make_shared<TraceIfExpFalseBranch>(block->func_graph()->debug_info()));
 
   MakeConditionBlocks(block, true_block, false_block);
 
@@ -3521,7 +3478,7 @@ void Parser::WriteAssignVars(const FunctionBlockPtr &block, const py::object &ta
   } else if (ast_type == AST_SUB_TYPE_ATTRIBUTE) {
     HandleAssignClassMember(block, target_object, value_node);
   } else {
-    TraceGuard trace_guard(GetLocation(target_object));
+    LocationGuard loc_guard(GetLocation(target_object));
     MS_EXCEPTION(TypeError) << "Only supported augassign to attribute of self, variable and index value, but got "
                             << target_object.get_type()
                             << ".\nMore details please refer to syntax support at https://www.mindspore.cn";
@@ -3725,6 +3682,7 @@ FunctionBlockPtr Parser::ParseAssign(const FunctionBlockPtr &block, const py::ob
 }
 
 FunctionBlockPtr Parser::ParseBreak(const FunctionBlockPtr &block, const py::object &node) {
+  MS_LOG(DEBUG) << "Process ast Break";
   if (loops_.empty()) {
     // Report error if loop context not set for the 'break' statement.
     MS_LOG(INTERNAL_EXCEPTION) << "Unexpected 'break'.";
@@ -3734,8 +3692,7 @@ FunctionBlockPtr Parser::ParseBreak(const FunctionBlockPtr &block, const py::obj
   if (loop.end == nullptr) {
     // Create end_block if it is not existed.
     MS_EXCEPTION_IF_NULL(block->func_graph());
-    TraceGuard trace_guard(std::make_shared<TraceLoopEnd>(block->func_graph()->debug_info()));
-    loop.end = MakeFunctionBlock(*this);
+    loop.end = GenerateBlock(std::make_shared<TraceLoopEnd>(block->func_graph()->debug_info()));
   }
   block->SetBreakContinueStatementInside();
   MS_LOG(DEBUG) << "Inside the block has break statement, block: " << block->ToString();
@@ -3746,6 +3703,7 @@ FunctionBlockPtr Parser::ParseBreak(const FunctionBlockPtr &block, const py::obj
 }
 
 FunctionBlockPtr Parser::ParseContinue(const FunctionBlockPtr &block, const py::object &node) {
+  MS_LOG(DEBUG) << "Process ast Continue";
   if (loops_.empty()) {
     // Report error if loop context not set for the 'continue' statement.
     MS_LOG(INTERNAL_EXCEPTION) << "Unexpected 'continue'.";
@@ -3764,12 +3722,13 @@ FunctionBlockPtr Parser::ParseContinue(const FunctionBlockPtr &block, const py::
 }
 
 FunctionBlockPtr Parser::ParsePass(const FunctionBlockPtr &block, const py::object &node) {
+  MS_LOG(DEBUG) << "Process ast Pass";
   // We just bypass 'pass' statement.
   return block;
 }
 
 FunctionBlockPtr Parser::ParseRaise(const FunctionBlockPtr &block, const py::object &node) {
-  MS_LOG(DEBUG) << "Process raise statement";
+  MS_LOG(DEBUG) << "Process ast Raise";
   MS_EXCEPTION_IF_NULL(block);
   auto func_graph = block->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);

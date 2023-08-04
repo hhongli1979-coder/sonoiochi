@@ -69,20 +69,4 @@ TEST_F(TestDebugInfo, test_location_dedup) {
   (void)fused_debug_info_set.emplace(debug_info3);
   ASSERT_TRUE(fused_debug_info_set.size() == 2);
 }
-
-// Feature: Debug info
-// Description: Test adding a fused debug info
-// Expectation: success
-TEST_F(TestDebugInfo, test_fused_debug_info) {
-  FuncGraphPtr fg = std::make_shared<FuncGraph>();
-  std::vector<AnfNodePtr> inputs;
-  CNodePtr cnode = std::make_shared<CNode>(inputs, fg);
-
-  ASSERT_TRUE(cnode->fused_debug_infos().size() == 0);
-
-  NodeDebugInfoPtr debug_info = std::make_shared<NodeDebugInfo>();
-  cnode->AddFusedDebugInfo(debug_info);
-
-  ASSERT_TRUE(cnode->fused_debug_infos().size() == 1);
-}
 }  // namespace mindspore

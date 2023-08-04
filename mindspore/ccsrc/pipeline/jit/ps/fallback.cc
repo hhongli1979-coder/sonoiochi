@@ -341,7 +341,7 @@ AnfNodePtr ConvertMsClassObjectToPyExecute(const FuncGraphPtr &fg, const ValuePt
 }
 
 TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node, const FormatedVariableTypeFunc &format_type_func) {
-  const auto &debug_info = trace::GetSourceCodeDebugInfo(node->debug_info());
+  const auto &debug_info = node->debug_info();
   const auto &location = debug_info->location();
   if (location == nullptr) {
     MS_LOG(INFO) << "Location info is null, node: " << node->DebugString();

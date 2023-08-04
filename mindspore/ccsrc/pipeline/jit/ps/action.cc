@@ -324,7 +324,6 @@ void SetMindIRLoadFlag(const ResourcePtr &resource) {
 
 bool ParseAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-  TraceManager::OpenRecordDebugInfoFlag();
   if (!resource->source_input()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Parse error";
   }
@@ -374,8 +373,7 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     MS_LOG(DEBUG) << "Start combine like graph:" << it->first << ", size:" << graphs.size();
     auto fg = graphs[0];
     FuncGraphVector func_graphs = {fg};
-    Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(),
-                  std::make_shared<TraceCombileLikeGraphs>());
+    Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCombileLikeGraphs>());
     cloner.Run();
     auto cloned_fg_iter = cloner.cloned_func_graphs().find(fg);
     if (cloned_fg_iter == cloner.cloned_func_graphs().end()) {
@@ -390,8 +388,8 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     }
     auto &cloned_nodes = cloner.cloned_nodes();
     for (auto &fv : fg->parameter_obj_nodes()) {
-      TraceGuard guard(std::make_shared<TraceCombileLikeGraphs>(fv->debug_info()));
       auto param = base_graph->add_parameter();
+      param->set_debug_info(fv->debug_info());
       MS_EXCEPTION_IF_NULL(resource->manager());
       auto &node_users = resource->manager()->node_users()[fv];
       for (auto &n : node_users) {
@@ -464,7 +462,7 @@ FuncGraphPtr GenerateReusingGraph(const FuncGraphPtr &fg) {
     return nullptr;
   }
   FuncGraphVector func_graphs = {fg};
-  Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(), std::make_shared<TraceGraphReusing>());
+  Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceGraphReusing>());
   cloner.Run();
   auto cloned_fg_iter = cloner.cloned_func_graphs().find(fg);
   if (cloned_fg_iter == cloner.cloned_func_graphs().end()) {
@@ -484,8 +482,8 @@ FuncGraphPtr GenerateReusingGraph(const FuncGraphPtr &fg) {
   auto &cloned_nodes = cloner.cloned_nodes();
   auto manager = fg->manager();
   for (auto &fv : parameters) {
-    TraceGuard guard(std::make_shared<TraceGraphReusing>(fv->debug_info()));
     auto param = reusing_graph->add_parameter();
+    param->set_debug_info(fv->debug_info());
     auto &node_users = manager->node_users()[fv];
     for (auto &n : node_users) {
       auto iter = cloned_nodes.find(n.first);
@@ -801,7 +799,6 @@ bool VmOptimizeAction(const ResourcePtr &resource) {
   }
 #endif
   auto ret = OptimizeAction(resource, kVmPasses);
-  TraceManager::CloseRecordDebugInfoFlag();
   return ret;
 }
 

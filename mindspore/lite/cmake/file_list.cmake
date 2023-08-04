@@ -37,7 +37,6 @@ set(IR_HEADER
         ${CORE_DIR}/ir/named.h
         ${CORE_DIR}/ir/param_info.h
         ${CORE_DIR}/ir/primal_attr.h
-        ${CORE_DIR}/ir/primal_debug_info.h
         ${CORE_DIR}/ir/primitive.h
         ${CORE_DIR}/ir/scalar.h
         ${CORE_DIR}/ir/scope.h

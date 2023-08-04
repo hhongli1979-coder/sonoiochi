@@ -164,17 +164,17 @@ FuncGraphPtr GenerateReusingGraph(const FuncGraphPtr &fg) {
   std::vector<AnfNodePtr> parameters;
   GetTrainableParameters(fg, &parameters);
   FuncGraphVector func_graphs = {fg};
-  Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(), std::make_shared<TraceGraphReusing>());
+  Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceGraphReusing>());
   cloner.Run();
   auto cloned_fg_iter = cloner.cloned_func_graphs().find(fg);
   auto reusing_graph = cloned_fg_iter->second;
   auto &cloned_nodes = cloner.cloned_nodes();
   auto manager = fg->manager();
   for (auto &fv : parameters) {
-    TraceGuard guard(std::make_shared<TraceGraphReusing>(fv->debug_info()));
     auto param = reusing_graph->add_parameter();
     param->set_name(fv->cast<ParameterPtr>()->name());
     param->set_abstract(fv->cast<ParameterPtr>()->abstract());
+    param->set_debug_info(fv->debug_info());
     auto &node_users = manager->node_users()[fv];
     for (auto &n : node_users) {
       auto iter = cloned_nodes.find(n.first);
