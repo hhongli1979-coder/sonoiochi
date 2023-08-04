@@ -34,6 +34,7 @@ InferKernel *ExecutionFlow::ConstructFusionKernel() {
     return nullptr;
   }
   kernel::SubGraphType cur_sub_graph_type = this->GetSubGraphType(kernels_[0]);
+  cur_sub_graph_type = kernel::kCpuFP32SubGraph;
   MS_LOG(INFO) << "cur_sub_graph_type: " << cur_sub_graph_type;
   // SCHEMA_VERSION::SCHEMA_CUR = 0
   auto subgraph_kernel =
