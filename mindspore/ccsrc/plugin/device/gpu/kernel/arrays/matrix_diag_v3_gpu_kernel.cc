@@ -95,7 +95,7 @@ bool MatrixDiagV3GpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
   kIntType k_stand;
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(&k_stand, k_ptr, sizeof(kIntType), cudaMemcpyDeviceToHost, cuda_stream_),
-    "In MatrixDiagV3 kernel, cudaMemcpy input 'k' to host failed.");
+    "For '" << kernel_name_ << "', cudaMemcpyAsync input 'k' to host failed.");
   if (cudaStreamQuery(cuda_stream_) != cudaSuccess) {
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(cuda_stream_), "cuda Stream Sync Failed");
   }
@@ -105,7 +105,7 @@ bool MatrixDiagV3GpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
   } else {
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
       cudaMemcpyAsync(&k_stand, k_ptr + 1, sizeof(kIntType), cudaMemcpyDeviceToHost, cuda_stream_),
-      "In MatrixDiagV3 kernel, cudaMemcpy input 'k' to host failed.");
+      "For '" << kernel_name_ << "', cudaMemcpyAsync input 'k' to host failed.");
     if (cudaStreamQuery(cuda_stream_) != cudaSuccess) {
       CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(cuda_stream_), "cuda Stream Sync Failed");
     }

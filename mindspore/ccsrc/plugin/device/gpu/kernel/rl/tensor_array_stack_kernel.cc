@@ -102,11 +102,11 @@ bool TensorArrayStackKernelMod::Launch(const std::vector<AddressPtr> &inputs, co
   // Set out_value to zeros when TensorArray in static size.
   if (!is_dynamic_) {
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaMemsetAsync(out_value, 0, outputs[0]->size, cuda_stream),
-                               "Cudamemset output value failed");
+                               "For 'TensorArrayStack', Cudamemset output value failed");
   }
   CHECK_CUDA_RET_WITH_EXCEPT(
     kernel_node_, cudaMemcpyAsync(&handle_, handle_addr, sizeof(int64_t), cudaMemcpyDeviceToHost, cuda_stream),
-    "Get handle to host failed");
+    "For 'TensorArrayStack', get handle to host failed");
   if (cudaStreamQuery(cuda_stream) != cudaSuccess) {
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(cuda_stream), "cuda Stream Sync Failed");
   }
@@ -119,7 +119,7 @@ bool TensorArrayStackKernelMod::Launch(const std::vector<AddressPtr> &inputs, co
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
                                cudaMemcpyAsync(out_value + ele_size_ * i, tensors_->GetTensorAddr(i), ele_size_,
                                                cudaMemcpyDeviceToDevice, cuda_stream),
-                               "Stack value failed");
+                               "For 'TensorArrayStack', stack value failed");
   }
   return true;
 }

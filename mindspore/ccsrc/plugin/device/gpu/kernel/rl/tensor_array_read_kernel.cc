@@ -57,11 +57,11 @@ bool TensorArrayReadKernelMod::Launch(const std::vector<AddressPtr> &inputs, con
   int64_t index_host = 0;
   CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
                              cudaMemcpyAsync(&index_host, index, sizeof(int64_t), cudaMemcpyDeviceToHost, cuda_stream),
-                             "Get index to host failed");
+                             "For 'TensorArrayRead', get index to host failed");
   int64_t handle = 0;
   CHECK_CUDA_RET_WITH_EXCEPT(
     kernel_node_, cudaMemcpyAsync(&handle, handle_addr, sizeof(int64_t), cudaMemcpyDeviceToHost, cuda_stream),
-    "Get handle to host failed");
+    "For 'TensorArrayRead', get handle to host failed");
   if (cudaStreamQuery(cuda_stream) != cudaSuccess) {
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(cuda_stream), "cuda Stream Sync Failed");
   }
