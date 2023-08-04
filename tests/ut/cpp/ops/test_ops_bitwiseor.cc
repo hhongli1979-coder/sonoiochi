@@ -45,7 +45,6 @@ TEST_P(TestBitwiseOr, bitwiseor_dyn_shape) {
     ASSERT_NE(x, nullptr);
     ASSERT_NE(y, nullptr);
     auto bitwise_or_op = std::make_shared<BitwiseOr>();
-    bitwise_or_op->Init();
     auto prim = std::make_shared<Primitive>(kNameBitwiseOr);
     auto out_abstract = BitwiseOrInfer(nullptr, prim, {x, y});
     ASSERT_NE(out_abstract, nullptr);
