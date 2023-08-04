@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <set>
 #include <algorithm>
 #include <unordered_map>
 
@@ -34,6 +35,7 @@
 #include "src/extendrt/graph_compiler/compile_result_builder.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/common.h"
+#include "tools/converter/parser/parser_utils.h"
 
 namespace mindspore::lite {
 static const std::vector<PrimitivePtr> ms_infer_cut_list = {prim::kPrimReturn, prim::kPrimPartial, prim::kPrimSwitch,
@@ -67,16 +69,29 @@ std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::Compile(Fu
 
   InitCompileOption(graph);
 
+  std::vector<GraphSegmentPtr> whole_segments;
+  std::set<FuncGraphPtr> all_func_graphs = {};
+  GetAllFuncGraph(graph, &all_func_graphs);
   MS_LOG(DEBUG) << "DefaultGraphCompiler::Compile Partition FunctionGraph Begin";
-  auto graph_segments = Partition(graph);
-  if (graph_segments.empty()) {
-    MS_LOG(ERROR) << "DefaultGraphCompiler::Compile partition graph failed";
-    return nullptr;
+  for (auto sub_graph : all_func_graphs) {
+    auto graph_segments = Partition(sub_graph);
+    if (graph_segments.empty()) {
+      MS_LOG(ERROR) << "DefaultGraphCompiler::Compile partition graph failed";
+      return nullptr;
+    }
+    whole_segments.insert(whole_segments.end(), graph_segments.begin(), graph_segments.end());
   }
   MS_LOG(DEBUG) << "DefaultGraphCompiler::Compile Partition FunctionGraph End";
 
+  // merge some segment if possible
+  // eg1. partial + partial + switch + call
+  // eg2. partial + partial + ... + partial + switchLayer + call
+  if (MergeSegment(&whole_segments) != kSuccess) {
+    MS_LOG(WARNING) << "merge segment failed";
+  }
+
   MS_LOG(DEBUG) << "DefaultGraphCompiler::Compile Schedule Graph Execute Plan Begin";
-  auto execution_plan = NonCFGCompile(graph_segments, graph);
+  auto execution_plan = NonCFGCompile(whole_segments, graph);
   if (execution_plan == nullptr) {
     MS_LOG(ERROR) << "DefaultGraphCompiler::Compile Schedule graph segments failed";
     return nullptr;
@@ -92,6 +107,17 @@ std::vector<GraphSegmentPtr> DefaultGraphCompiler::Partition(const FuncGraphPtr 
     return {};
   }
 
+  // if the context target is cpu, graph should convert to NHWC, call related pass
+  // convert the graph to NHWC format, this is because current nnacl ops only support NHWC
+  if (!inner_context_->IsDeviceTypeEnabled(lite::DT_ASCEND)) {
+    // only enable CPU, change to NHWC format
+    auto status = FuncGraphUtils::UnifyGraphToNHWCFormat(graph);
+    if (status != kSuccess) {
+      MS_LOG(ERROR) << "DefaultGraphCompiler::Partition unify graph to NHWC failed";
+      return {};
+    }
+  }
+
   // multi_target set false
   bool is_multi_target;
   return partition->Partition(graph, &is_multi_target);
@@ -104,8 +130,13 @@ CompileResultPtr DefaultGraphCompiler::Compile(const GraphSegmentPtr &segment, c
 }
 
 std::vector<InferKernel *> DefaultGraphCompiler::Schedule(const CompileResultPtr &compile_result) {
+  auto option = std::make_shared<lite::CompileOption>();
   if (MS_UNLIKELY(scheduler_ == nullptr)) {
-    scheduler_ = std::make_shared<SingleGraphScheduler>(this->inner_context_, option_);
+    scheduler_ = std::make_shared<SingleGraphScheduler>(this->inner_context_, option);
+    if (inner_context_->IsDeviceTypeEnabled(lite::DT_ASCEND)) {
+      option->backend = kernel::kBackendAscend;
+      option->graph_format = Format::NCHW;
+    }
   }
   return {scheduler_->Schedule(compile_result)};
 }
@@ -134,6 +165,7 @@ Status DefaultGraphCompiler::CreateExecPlanKernels(const std::vector<GraphSegmen
                                                    std::vector<AnfNodePtrList> *segments_inputs,
                                                    std::vector<AnfNodePtrList> *segments_outputs) {
   MS_ASSERT(execution_plan_ != nullptr);
+
   for (const auto &graph_segment : graph_segments) {
     if (graph_segment->nodes_.size() == 1) {
       auto &node = graph_segment->nodes_[0];
@@ -378,6 +410,53 @@ Status DefaultGraphCompiler::GetDTAndShapeFromAbTensor(const mindspore::abstract
     return kLiteError;
   }
   *shape_vector = utils::cast<mindspore::abstract::ShapePtr>(abstract->BuildShape())->shape();
+  return kSuccess;
+}
+
+Status DefaultGraphCompiler::MergeSegment(std::vector<GraphSegmentPtr> *graph_segments) {
+  // Merge segments which can be put into one segment, to reduce sub-graph number to improve performance
+  if (graph_segments == nullptr) {
+    MS_LOG(ERROR) << "graph segments is nullptr";
+    return kLiteNullptr;
+  }
+
+  // 1. control flow merge
+  // partial + partial + switch + call
+  std::vector<AnfNodePtr> control_flow_nodes;
+  for (auto it = graph_segments->begin(); it != graph_segments->end();) {
+    auto segment = *it;
+    if (segment->nodes_.size() != 1) {
+      // multi-nodes segment, skip
+      it++;
+      continue;
+    }
+
+    auto node = segment->nodes_[0];
+    if (!node->isa<CNode>()) {
+      it++;
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    auto prim_input = cnode->input(0);
+    if (!IsValueNode<Primitive>(prim_input)) {
+      // input 0 is not primitive, may be call node or some unsupported nodes, leave to the graph
+      for (auto cit = control_flow_nodes.rbegin(); cit != control_flow_nodes.rend(); cit++) {
+        auto control_node = *cit;
+        segment->nodes_.emplace(segment->nodes_.begin(), control_node);
+      }
+      control_flow_nodes.clear();
+      it++;
+      continue;
+    }
+    auto prim = GetValueNode<PrimitivePtr>(prim_input);
+    if (prim->name() == prim::kPrimPartial->name() || prim->name() == prim::kPrimSwitch->name()) {
+      control_flow_nodes.emplace_back(node);
+      it = graph_segments->erase(it);
+      continue;
+    }
+    it++;
+  }
+
   return kSuccess;
 }
 
