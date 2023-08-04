@@ -32,6 +32,7 @@ Container
 
     mindspore.nn.CellList
     mindspore.nn.SequentialCell
+    mindspore.nn.CellDict
 
 Wrapper Layer
 -------------

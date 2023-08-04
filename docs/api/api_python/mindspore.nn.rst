@@ -32,6 +32,7 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
 
     mindspore.nn.CellList
     mindspore.nn.SequentialCell
+    mindspore.nn.CellDict
 
 封装层
 -----------
