@@ -65,5 +65,4 @@ INSTANTIATE_TEST_CASE_P(TestBitwiseAnd, TestBitwiseAnd, testing::Values(
     BitwiseAndParams{{5, 3, -1}, kInt32, {3, -1, -1, 2}, kInt32, {3, 5, 3, 2}, kInt32}));
 
 }  // namespace ops
-
 }  // namespace mindspore
