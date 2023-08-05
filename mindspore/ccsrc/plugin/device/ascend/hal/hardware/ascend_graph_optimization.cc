@@ -38,6 +38,7 @@
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "backend/common/pass/insert_type_transform_op.h"
 #include "include/backend/debug/profiler/profiling.h"
+#include "backend/common/graph_kernel/core/graph_builder.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/common/debug/anf_ir_dump.h"
@@ -164,6 +165,59 @@ AnfNodePtr DoInline(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_f
   }
   return cloner[func_graph->output()];
 }
+
+void ReplaceNewFuseCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &new_fuse_cnode,
+                         const AnfNodePtrList &outputs) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto mng = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(mng);
+  // single out
+  if (outputs.size() == 1) {
+    (void)mng->Replace(outputs[0], new_fuse_cnode);
+    return;
+  } else {
+    MS_LOG(EXCEPTION) << "Not supported multiple outputs now!";
+  }
+}
+
+void SelectGE(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto nodes = graph->execution_order();
+  constexpr size_t begin_num = 2;  // the first begin_num nodes run by ms, other nodes run by ge
+  if (nodes.size() <= begin_num) {
+    return;
+  }
+#ifdef ENABLE_DUMP_IR
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->CanDump(kIntroductory)) {
+    std::string file_name = "select_ge_before_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
+  AnfNodePtrList ge_nodes;
+  for (size_t i = begin_num; i < nodes.size(); ++i) {
+    if (nodes[i] != nullptr) {
+      ge_nodes.push_back(nodes[i]);
+    }
+  }
+  FuncGraphPtr fg;
+  AnfNodePtrList inputs;
+  AnfNodePtrList outputs;
+  std::tie(fg, inputs, outputs) = graphkernel::BuildGraphFromNodes(ge_nodes);
+  std::vector<AnfNodePtr> fn_inputs{NewValueNode(fg)};
+  (void)fn_inputs.insert(fn_inputs.end(), inputs.cbegin(), inputs.cend());
+  auto fuse_cnode = graph->NewCNode(fn_inputs);
+  fuse_cnode->set_abstract(fg->output()->abstract());
+  ReplaceNewFuseCNode(graph, fuse_cnode, outputs);
+  fg->set_attr("GE_GRAPH", MakeValue(true));
+#ifdef ENABLE_DUMP_IR
+  if (context->CanDump(kIntroductory)) {
+    std::string file_name = "select_ge_after_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
+}
 }  // namespace
 
 void AscendGraphOptimization::Reset() {
@@ -225,6 +279,9 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
   }
 
   OptimizeGraphWithoutDeviceInfo(graph);
+  if (graph->is_dynamic_shape()) {
+    SelectGE(graph);
+  }
   SelectKernel(graph);
   OptimizeGraphWithDeviceInfo(graph);
 
