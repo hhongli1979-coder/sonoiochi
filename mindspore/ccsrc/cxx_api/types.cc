@@ -156,6 +156,12 @@ MSTensor *MSTensor::CreateTensor(const std::vector<char> &name, enum DataType ty
   }
 }
 
+MSTensor *MSTensor::CreateTensor(const std::vector<char> &name, const MSTensor &src, const std::vector<char> &device,
+                                 int device_id) noexcept {
+  MS_LOG(ERROR) << "Invalid implement.";
+  return nullptr;
+}
+
 MSTensor *MSTensor::CreateRefTensor(const std::vector<char> &name, enum DataType type,
                                     const std::vector<int64_t> &shape, const void *data, size_t data_len,
                                     bool) noexcept {
