@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CORE_OPS_SEQUENCE_MAX_MIN_H_
 #define MINDSPORE_CORE_OPS_SEQUENCE_MAX_MIN_H_
 #include "mindspore/core/ops/sequence_ops.h"
-
+#include <vector>
 #include "ops/base_operator.h"
 
 namespace mindspore {
@@ -40,6 +40,8 @@ class MIND_API SequenceMin : public BaseOperator {
   /// \brief Init function.
   void Init() const {}
 };
+MIND_API AbstractBasePtr SequenceMaxMinInferInner(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args, bool is_max);
 }  // namespace ops
 }  // namespace mindspore
 

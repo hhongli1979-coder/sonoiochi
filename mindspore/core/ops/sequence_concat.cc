@@ -18,7 +18,6 @@
 
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "abstract/abstract_value.h"
 #include "abstract/ops/op_infer.h"
@@ -36,7 +35,6 @@
 
 namespace mindspore {
 namespace ops {
-namespace {
 abstract::ShapePtr SequenceConcatInferShape(const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -111,7 +109,6 @@ AbstractBasePtr SequenceConcatInferType(const PrimitivePtr &primitive, const std
   }
   return queue->elements()[0];
 }
-}  // namespace
 
 void SequenceConcat::Init(const int64_t axis) { this->set_axis(axis); }
 int64_t SequenceConcat::get_axis() const {
