@@ -43,6 +43,8 @@ struct AclTensorInfo {
   aclDataType data_type;
   std::vector<int64_t> dims;
   std::string name;
+  aclTensorDesc* dynamic_acl_tensor_desc = nullptr;
+  aclDataBuffer* dynamic_acl_data_buffer = nullptr; 
 };
 
 class ModelProcess {
