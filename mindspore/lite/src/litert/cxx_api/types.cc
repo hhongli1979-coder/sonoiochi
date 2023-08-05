@@ -27,6 +27,7 @@
 #include "utils/file_utils.h"
 #include "ir/dtype.h"
 #include "utils/convert_utils_base.h"
+#include "extendrt/kernel/ascend/plugin/ascend_allocator_plugin.h"
 #endif
 
 namespace mindspore {
@@ -109,7 +110,62 @@ bool MSTensor::operator==(const MSTensor &tensor) const {
 bool MSTensor::operator!=(const MSTensor &tensor) const { return !operator==(tensor); }
 
 MSTensor *MSTensor::CreateTensor(const std::vector<char> &name, enum DataType type, const std::vector<int64_t> &shape,
-                                 const void *data, size_t data_len) noexcept {
+                                 const void *data, size_t data_len, const std::vector<char> &device,
+                                 int device_id) noexcept {
+  MS_LOG(INFO) << "device id: " << device_id << ", device type: " << device;
+  auto device_type = CharToString(device);
+  if (!device_type.empty() && device_type == "ascend") {
+#ifdef ENABLE_CLOUD_INFERENCE
+    // check device id
+    if (device_id == -1) {
+      device_id = kernel::AscendAllocatorPlugin::GetInstance().GetCurrentDeviceId();
+    }
+    // check device data size
+    size_t element_size = 0;
+    element_size = lite::DataTypeSize(static_cast<enum TypeId>(type));
+    for (size_t i = 0; i < shape.size(); i++) {
+      auto dim = shape[i];
+      element_size *= static_cast<size_t>(dim);
+    }
+    MS_CHECK_FALSE_MSG(data_len != 0 && element_size != data_len, nullptr, "data len not equal element size.");
+    // malloc device data
+    void *device_data = kernel::AscendAllocatorPlugin::GetInstance().Malloc(element_size, device_id);
+    MS_CHECK_TRUE_MSG(device_data != nullptr, nullptr, "malloc device data failed.");
+    // create tensor
+    auto impl = LiteTensorImpl::CreateTensorImpl(CharToString(name), type, shape, nullptr, 0);
+    if (impl == nullptr) {
+      kernel::AscendAllocatorPlugin::GetInstance().Free(device_data);
+      MS_LOG(ERROR) << "Allocate tensor impl failed.";
+      return nullptr;
+    }
+    if (data != nullptr) {
+      // init device data by host data buf
+      auto status = kernel::AscendAllocatorPlugin::GetInstance().CopyHostDataToDevice(const_cast<void *>(data),
+                                                                                      device_data, element_size);
+      if (status != kSuccess) {
+        kernel::AscendAllocatorPlugin::GetInstance().Free(device_data);
+        MS_LOG(ERROR) << "copy host data to device data failed.";
+        return nullptr;
+      }
+    }
+
+    // init impl
+    impl->SetDeviceData(device_data);
+    impl->SetDeviceId(device_id);
+    impl->SetDevice(device_type);
+
+    auto ms_tensor = new (std::nothrow) MSTensor(impl);
+    if (ms_tensor == nullptr) {
+      kernel::AscendAllocatorPlugin::GetInstance().Free(device_data);
+      MS_LOG(ERROR) << "Allocate MSTensor failed.";
+      return nullptr;
+    }
+    impl->set_own_data(true);
+    return ms_tensor;
+#endif
+    MS_LOG(ERROR) << "Unsupported Feature.";
+    return nullptr;
+  }
   if (data_len > MAX_MALLOC_SIZE) {
     MS_LOG(ERROR) << "data_len is error.";
     return nullptr;
@@ -135,22 +191,86 @@ MSTensor *MSTensor::CreateTensor(const std::vector<char> &name, enum DataType ty
   auto impl = LiteTensorImpl::CreateTensorImpl(CharToString(name), type, shape, new_data, data_len);
   if (impl == nullptr) {
     MS_LOG(ERROR) << "Allocate tensor impl failed.";
-    if (new_data != nullptr) {
-      free(new_data);
-    }
+    free(new_data);
     return nullptr;
   }
 
   auto ms_tensor = new (std::nothrow) MSTensor(impl);
   if (ms_tensor == nullptr) {
     MS_LOG(ERROR) << "Allocate MSTensor failed.";
-    if (new_data != nullptr) {
-      free(new_data);
-    }
+    free(new_data);
     return nullptr;
   }
   impl->set_own_data(true);
   return ms_tensor;
+}
+
+MSTensor *MSTensor::CreateTensor(const std::vector<char> &name, const MSTensor &src, const std::vector<char> &device,
+                                 int device_id) noexcept {
+#ifdef ENABLE_CLOUD_INFERENCE
+  auto dst_device_type = CharToString(device);
+  if (!dst_device_type.empty() && dst_device_type != "ascend") {
+    MS_LOG(ERROR) << "only support create ascend device tensor.";
+    return nullptr;
+  }
+
+  auto src_device_type = src.GetDevice();
+  if (!src_device_type.empty() && src_device_type != "ascend") {
+    MS_LOG(ERROR) << "only src tensor is ascend device tensor.";
+    return nullptr;
+  }
+  if (src_device_type.empty() && static_cast<MSTensor>(src).GetDeviceData() != nullptr) {
+    MS_LOG(ERROR) << "src tensor is device tensor, but device data is nullptr.";
+    return nullptr;
+  }
+
+  if (src_device_type.empty() && dst_device_type.empty()) {
+    MS_LOG(INFO) << "copy host tensor to host tensor.";
+    if (src.Data() != nullptr) {
+      return CreateTensor(src.Name(), src.DataType(), src.Shape(), static_cast<MSTensor>(src).MutableData(),
+                          src.DataSize());
+    } else {
+      return CreateTensor(src.Name(), src.DataType(), src.Shape(), nullptr, 0);
+    }
+  } else if (src_device_type == "ascend" && dst_device_type == "ascend") {
+    MS_LOG(INFO) << "copy device tensor to device tensor.";
+    auto new_tensor =
+      CreateTensor(src.Name(), src.DataType(), src.Shape(), nullptr, src.DataSize(), "ascend", device_id);
+    auto status = kernel::AscendAllocatorPlugin::GetInstance().CopyDeviceDataToDevice(
+      static_cast<MSTensor>(src).GetDeviceData(), new_tensor->GetDeviceData(), src.DataSize(), src.GetDeviceId(),
+      new_tensor->GetDeviceId());
+    if (status != kSuccess) {
+      return nullptr;
+    }
+    return new_tensor;
+  } else if (src_device_type.empty() && dst_device_type == "ascend") {
+    MS_LOG(INFO) << "copy host tensor to device tensor.";
+    return CreateTensor(src.Name(), src.DataType(), src.Shape(), static_cast<MSTensor>(src).MutableData(),
+                        src.DataSize(), dst_device_type, device_id);
+  } else if (src_device_type == "ascend" && dst_device_type.empty()) {
+    MS_LOG(INFO) << "copy device tensor to host tensor.";
+    auto host_form_device = malloc(src.DataSize());
+    if (host_form_device == nullptr) {
+      MS_LOG(ERROR) << "malloc host buf failed.";
+      return nullptr;
+    }
+    auto status = kernel::AscendAllocatorPlugin::GetInstance().CopyDeviceDataToHost(
+      static_cast<MSTensor>(src).GetDeviceData(), host_form_device, src.DataSize());
+    if (status != kSuccess) {
+      free(host_form_device);
+      return nullptr;
+    }
+    auto new_tensor = CreateTensor(src.Name(), src.DataType(), src.Shape(), host_form_device, src.DataSize());
+    free(host_form_device);
+    host_form_device = nullptr;
+    return new_tensor;
+  } else {
+    MS_LOG(ERROR) << "device type is wrong.";
+    return nullptr;
+  }
+#endif
+  MS_LOG(ERROR) << "Unsupported Feature.";
+  return nullptr;
 }
 
 MSTensor *MSTensor::CreateRefTensor(const std::vector<char> &name, enum DataType type,
@@ -440,6 +560,22 @@ size_t MSTensor::DataSize() const {
     return 0;
   }
   return impl_->DataSize();
+}
+
+std::string MSTensor::GetDevice() const {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor implement.";
+    return "";
+  }
+  return std::static_pointer_cast<MutableTensorImpl>(impl_)->GetDevice();
+}
+
+int MSTensor::GetDeviceId() const {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid tensor implement.";
+    return -1;
+  }
+  return std::static_pointer_cast<MutableTensorImpl>(impl_)->GetDeviceId();
 }
 
 bool MSTensor::IsDevice() const {
