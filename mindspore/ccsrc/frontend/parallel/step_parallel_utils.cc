@@ -71,8 +71,18 @@ bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
 }
 
 bool IsSomePrimitiveList(const CNodePtr &cnode, const std::set<string> &check_list) {
-  return std::any_of(check_list.begin(), check_list.end(),
-                     [cnode](const string &in) { return IsSomePrimitive(cnode, in); });
+  if (!cnode) {
+    return false;
+  }
+  ValueNodePtr anf_node = cnode->input(0)->cast<ValueNodePtr>();
+  if (!anf_node) {
+    return false;
+  }
+  PrimitivePtr prim = anf_node->value()->cast<PrimitivePtr>();
+  if (!prim) {
+    return false;
+  }
+  return std::any_of(check_list.begin(), check_list.end(), [prim](const string &in) { return prim->name() == in; });
 }
 
 std::string GetPrimName(const CNodePtr &node) {
@@ -1302,9 +1312,7 @@ std::string MirrorOpName() {
   int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
   int64_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
   std::string mirror_op_name;
-  if (grad_accumulation_step > 1) {
-    mirror_op_name = MIRROR_MINI_STEP_OPERATOR;
-  } else if (split_stage_num > 1) {
+  if (split_stage_num > 1 || grad_accumulation_step > 1) {
     mirror_op_name = MIRROR_MICRO_STEP_OPERATOR;
   } else {
     mirror_op_name = MIRROR_OPERATOR;

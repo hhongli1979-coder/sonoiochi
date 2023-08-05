@@ -217,6 +217,30 @@ bool IsAtomicNode(const CNodePtr &kernel_node) {
   std::vector<size_t> workspace_indexes = {};
   GetAtomicWorkspaceAndOutputIndex(parameters_indexes, workspace_num, input_num, output_num, &output_indexes,
                                    &workspace_indexes, &output_index_flag, &workspace_atomic_flag);
+  static const auto clean_flashattention = (common::GetEnv("CLEAN_FLASHATTENTION") == "1");
+  if (clean_flashattention) {
+    if (IsPrimitiveCNode(kernel_node)) {
+      PrimitivePtr prim = GetValueNode<PrimitivePtr>(kernel_node->input(0));
+      if (prim->name() == "FlashAttentionPrimitive" || prim->name() == "FlashAttentionGradPrimitive") {
+        MS_LOG(WARNING) << "FlashAttention node:" << prim->name() << "output num:" << output_num
+                        << ", workspace_num:" << workspace_num << ", output_indexes:" << output_indexes
+                        << ", workspace_indexes:" << workspace_indexes;
+        if (output_indexes.empty()) {
+          for (size_t i = 0; i < output_num; ++i) {
+            output_indexes.push_back(i);
+          }
+        }
+        for (size_t i = 0; i < workspace_num; ++i) {
+          workspace_indexes.push_back(i);
+        }
+        MS_LOG(WARNING) << "FlashAttention node clean output:" << prim->name() << "output num:" << output_num
+                        << ", workspace_num:" << workspace_num << ", output_indexes:" << output_indexes
+                        << ", workspace_indexes:" << workspace_indexes;
+        output_index_flag = true;
+      }
+    }
+  }
+
 
   if (!output_indexes.empty()) {
     common::AnfAlgo::SetNodeAttr(kAttrAtomicOutputIndexs, MakeValue(output_indexes), kernel_node);
