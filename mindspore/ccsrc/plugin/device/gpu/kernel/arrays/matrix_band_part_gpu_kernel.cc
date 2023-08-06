@@ -149,6 +149,10 @@ bool MatrixBandPartGpuKernelMod::LaunchKernelNotBroadcast(const T *x_ptr, const 
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(&upper, upper_ptr, sizeof(LU), cudaMemcpyDeviceToHost,
                                                      reinterpret_cast<cudaStream_t>(cuda_stream_)),
                                      "For 'MatrixBandPart', copying input upper to host failed.");
+  if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(cuda_stream_)) != cudaSuccess) {
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_)),
+                                       "For 'MatrixBandPart', cuda Stream Sync Failed.");
+  }
 
   lower_ = static_cast<int64_t>(lower);
   upper_ = static_cast<int64_t>(upper);
@@ -184,9 +188,9 @@ bool MatrixBandPartGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressP
   const auto upper_ptr = reinterpret_cast<LU *>(inputs.at(kIndex2)->addr);
   auto output_ptr = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
   if (need_broadcast_) {
-    auto status = MatrixBandPartBroadcast(
-      output_element_num_, broadcast_x_shape_, broadcast_lower_shape_, broadcast_upper_shape_, broadcast_output_shape_,
-      x_ptr, m_, n_, lower_ptr, upper_ptr, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+    auto status = MatrixBandPartBroadcast(output_element_num_, broadcast_x_shape_, broadcast_lower_shape_,
+                                          broadcast_upper_shape_, broadcast_output_shape_, x_ptr, m_, n_, lower_ptr,
+                                          upper_ptr, output_ptr, device_id_, cuda_stream_);
     CHECK_CUDA_STATUS(status, kernel_name_);
     return true;
   } else {

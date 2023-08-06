@@ -112,6 +112,10 @@ bool SparseSliceGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(&num_propagated, num_propagated_ptr, sizeof(size_t), cudaMemcpyDeviceToHost, cuda_stream),
     "cudaMemcpyDeviceToHost for 'SparseSliceGrad' num_propagated failed");
+  if (cudaStreamQuery(cuda_stream) != cudaSuccess) {
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(cuda_stream),
+                                       "For 'SparseSliceGrad', cudaStreamSyncFailed");
+  }
 
   if (num_propagated == num_grad_val_) {
     return true;
