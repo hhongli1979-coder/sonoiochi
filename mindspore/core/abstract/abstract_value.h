@@ -29,6 +29,7 @@
 #include "utils/any.h"
 #include "utils/hash_map.h"
 #include "base/base.h"
+#include "base/op_arg_base.h"
 #include "base/user_data.h"
 #include "ir/dtype.h"
 #include "ir/value.h"
@@ -46,7 +47,7 @@ using AbstractBasePtrList = std::vector<AbstractBasePtr>;
 ///
 /// The abstract value is used in evaluator to express
 /// the type, shape and value of an anf node.
-class MS_CORE_API AbstractBase : public Base {
+class MS_CORE_API AbstractBase : public Base, public OpArgBase {
  public:
   using TraceNodeProvider = std::function<void(AnfNodePtr *node)>;
 
@@ -99,10 +100,27 @@ class MS_CORE_API AbstractBase : public Base {
   /// \param[in] value The value of an anf node.
   void set_value(const ValuePtr &value);
 
+  /// \brief Get the object type of the AbstractBase.
+  ///
+  /// \return The object type.
+  TypePtr type() const override { return BuildType(); }
+
   /// \brief Set the type for the AbstractBase.
   ///
   /// \param[in] type The type of an anf node.
-  void set_type(const TypePtr &type);
+  void set_type(const TypePtr &type) override;
+
+  /// \brief Get the flatten shape vector.
+  ///
+  /// \return The flatten shape vector.
+  const ShapeVector &shape_vector() const override {
+    MS_LOG(EXCEPTION) << "The method 'shape_vector()' doesn't implemente";
+  }
+
+  /// \brief Set the flatten shape vector.
+  ///
+  /// \param[in] shape The flatten shape vector to be set.
+  void set_shape_vector(const ShapeVector &shape_vector) override {}
 
   /// \brief Set the shape for the AbstractBase.
   ///
@@ -674,6 +692,24 @@ class MS_CORE_API AbstractTensor : public AbstractUndetermined {
   /// \return A pointer to a value.
   const ValuePtr &get_shape_value() const;
 
+  /// \brief Get the flatten shape vector.
+  ///
+  /// \return The flatten shape vector.
+  const ShapeVector &shape_vector() const override {
+    BaseShapePtr shape_ptr = BuildShape();
+    MS_EXCEPTION_IF_NULL(shape_ptr);
+    if (shape_ptr->isa<Shape>()) {
+      return shape_ptr->cast<ShapePtr>()->shape();
+    }
+    shape_vector_ = {};
+    return shape_vector_;
+  }
+
+  /// \brief Set the flatten shape vector.
+  ///
+  /// \param[in] shape The flatten shape vector to be set.
+  void set_shape_vector(const ShapeVector &shape_vector) override { shape_vector_ = shape_vector; }
+
   TypePtr BuildType() const override;
 
   BaseShapePtr BuildShape() const override;
@@ -714,6 +750,7 @@ class MS_CORE_API AbstractTensor : public AbstractUndetermined {
   ValuePtr min_value_ = nullptr;
   ValuePtr max_value_ = nullptr;
   ValuePtr shape_value_ = nullptr;
+  mutable ShapeVector shape_vector_{};
   bool is_adapter_ = false;
 };
 using AbstractTensorPtr = std::shared_ptr<AbstractTensor>;
@@ -1047,6 +1084,7 @@ class MS_CORE_API AbstractTuple : public AbstractSequence {
 
  protected:
   ValuePtr RealBuildValue() const override;
+  ShapeVector shape_vector_;
 };
 using AbstractTuplePtr = std::shared_ptr<AbstractTuple>;
 
