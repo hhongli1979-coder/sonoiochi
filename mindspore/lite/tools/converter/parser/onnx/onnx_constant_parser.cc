@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace lite {
 STATUS OnnxConstantParser::AddDataInfoAttr(const onnx::TensorProto &onnx_const_tensor, PrimitiveCPtr prim) {
-  MS_ASSERT(prim != nullptr);
+  CHECK_NULL_RETURN(prim);
   auto tensor_info = OnnxNodeParser::CopyOnnxTensorData(onnx_const_tensor);
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << "get value failed.";
