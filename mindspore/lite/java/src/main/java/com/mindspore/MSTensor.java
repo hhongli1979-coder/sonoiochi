@@ -33,7 +33,6 @@ import javax.xml.crypto.Data;
  * @since v1.0
  */
 public class MSTensor {
-    private static final Logger LOGGER = Logger.getLogger(MSTensor.class.toString());
 
     static {
         MindsporeLite.init();
@@ -69,7 +68,6 @@ public class MSTensor {
     public static MSTensor createTensor(String tensorName, int dataType, int[] tensorShape, ByteBuffer buffer) {
         if (tensorName == null || tensorShape == null || buffer == null || dataType < DataType.kNumberTypeBool ||
             dataType > DataType.kNumberTypeFloat64) {
-            LOGGER.severe("input params null.");
             return null;
         }
         long tensorPtr = createTensorByNative(tensorName, dataType, tensorShape, buffer);
@@ -84,17 +82,14 @@ public class MSTensor {
      */
     public static MSTensor createTensor(String tensorName, Object obj) {
         if (tensorName == null || obj == null) {
-            LOGGER.severe("input params null.");
             return null;
         }
         int dType = ParseDataType(obj);
         if (dType == 0) {
-            LOGGER.severe("input param dtype invalid.");
             return null;
         }
         int[] shape = ParseShape(obj);
         if (shape == null) {
-            LOGGER.severe("input param shape null.");
             return null;
         }
         long tensorPtr = createTensorByObject(tensorName, dType, shape, obj);
@@ -190,7 +185,6 @@ public class MSTensor {
      */
     public boolean setShape(int[] tensorShape) {
         if (tensorShape == null) {
-            LOGGER.severe("input param null.");
             return false;
         }
         return this.setShape(this.tensorPtr, tensorShape);
@@ -204,7 +198,6 @@ public class MSTensor {
      */
     public boolean setData(byte[] data) {
         if (data == null) {
-            LOGGER.severe("input param null.");
             return false;
         }
         if (data.length != this.size()) {
@@ -222,7 +215,6 @@ public class MSTensor {
      */
     public boolean setData(float[] data) {
         if (data == null) {
-            LOGGER.severe("input param null.");
             return false;
         }
         if (data.length != this.elementsNum()) {
@@ -240,7 +232,6 @@ public class MSTensor {
      */
     public boolean setData(int[] data) {
         if (data == null) {
-            LOGGER.severe("input param null.");
             return false;
         }
         if (data.length != this.elementsNum()) {
@@ -258,7 +249,6 @@ public class MSTensor {
      */
     public boolean setData(long[] data) {
         if (data == null) {
-            LOGGER.severe("input param null.");
             return false;
         }
         if (data.length != this.elementsNum()) {
