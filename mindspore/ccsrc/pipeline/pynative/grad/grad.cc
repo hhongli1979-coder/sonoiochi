@@ -657,7 +657,7 @@ void GradExecutor::DoGradForCustomBprop(const InputArgsInfoPtr &input_args_info,
   op_run_info->op_grad_info->op_prim = input_args_info->custom_bprop_prim;
   op_run_info->op_grad_info->input_value = input_args_info->input_arg_value_vec;
   op_run_info->input_size = input_args_info->input_arg_value_vec.size();
-  op_run_info->input_value_id = input_args_info->input_arg_id_vec;
+  op_run_info->op_grad_info->input_value_id = input_args_info->input_arg_id_vec;
   op_run_info->real_out = input_args_info->out_value;
   op_run_info->out_value_id = out_id;
   op_run_info->base_op_run_info.abstract =
@@ -923,6 +923,18 @@ void GradExecutor::GetGradGraph(const autograd::GradAttr &grad_attr, const std::
     PyNativeAlgo::Common::ProcessTupleParam(bprop_graph, top_input_args_info_->input_size);
   }
   top_cell()->SaveForwardOutputTensorInfoInBpropGraph(resource->func_graph());
+  bool need_save_dynamic_detect_grad_nodes = dynamic_shape()->IsNeedSaveDynamicDetectGradNodes(top_cell(), false);
+  top_cell()->set_need_save_dynamic_detect_grad_nodes(need_save_dynamic_detect_grad_nodes);
+  if (need_save_dynamic_detect_grad_nodes ||
+      (top_cell()->has_stop_gradient_op() && top_cell()->use_dynamic_shape_process())) {
+    bool is_dynamic = dynamic_shape()->CheckGradGraphDynamic(top_cell(), resource->func_graph());
+    if (!is_dynamic) {
+      auto already_run_top_cell = already_run_top_cell_.at(top_cell()->already_run_cell_id());
+      MS_EXCEPTION_IF_NULL(already_run_top_cell);
+      set_top_cell(already_run_top_cell);
+      return;
+    }
+  }
   PyNativeAlgo::Common::DumpGraphIR("launch_bprop_graph.ir", bprop_graph);
   resource->SetBackendAsync([]() { return compile::CreateBackend(); });
   MS_LOG(DEBUG) << "Start task emit action";
@@ -1567,6 +1579,9 @@ void GradExecutor::ProcessOpGradInfo(const FrontendOpRunInfoPtr &op_run_info) co
   if (op_run_info->stub_output != nullptr) {
     op_run_info->stub_output->SetValue(op_run_info->real_out);
   }
+  if (op_run_info->base_op_run_info.op_name == "StopGradient") {
+    top_cell()->set_has_stop_gradient_op(true);
+  }
   top_cell()->GetOpInfo(op_run_info);
   UpdateTopCellForwardTensorInfoInBpropGraph(op_run_info->op_info, op_run_info->real_out);
   auto node_info = std::make_shared<DynamicDetectNodeInfo>(
@@ -1583,7 +1598,7 @@ void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const FrontendOp
   MS_EXCEPTION_IF_NULL(op_run_info);
   if (op_run_info->run_in_vm && kHookOp.find(op_run_info->base_op_run_info.op_name) != kHookOp.end()) {
     for (size_t i = 0; i < op_run_info->input_size; ++i) {
-      top_cell()->DeleteParamNodeInfo(curr_g(), op_run_info->input_value_id[i]);
+      top_cell()->DeleteParamNodeInfo(curr_g(), op_run_info->op_grad_info->input_value_id[i]);
     }
   }
   top_cell()->SetNodeMapInGraphInfoMap(obj_id, cnode);
@@ -1597,6 +1612,12 @@ void GradExecutor::DoOpGrad(const FrontendOpRunInfoPtr &op_run_info) const {
     return;
   }
   auto &&grad_param = CreateOpGradParam(op_run_info, top_cell());
+
+  if (!top_cell()->use_dynamic_shape_process()) {
+    auto op_grad_info = std::make_shared<OpGradInfo>(*grad_param->op_grad_info);
+    dynamic_shape()->grad_infer()->DoGradInfer(op_grad_info);
+    grad_param->op_grad_info = op_grad_info;
+  }
   if (forward()->enable_async()) {
     auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
     auto task = [auto_grad_cell_ptr, grad_param]() { auto_grad_cell_ptr->KPynativeOp(grad_param); };
@@ -1672,7 +1693,7 @@ CNodePtr GradExecutor::ConstructForwardGraph(const FrontendOpRunInfoPtr &op_run_
   (void)inputs.emplace_back(NewValueNode(op_run_info->op_grad_info->op_prim));
   for (size_t i = 0; i < op_run_info->input_size; i++) {
     AnfNodePtr input_node = nullptr;
-    const auto node = GetInput(op_run_info->op_grad_info->input_value[i], op_run_info->input_value_id[i]);
+    const auto node = GetInput(op_run_info->op_grad_info->input_value[i], op_run_info->op_grad_info->input_value_id[i]);
     input_node = GetRealInputNodeBySkipHook(node);
     // update abstract
     if (input_node != nullptr) {

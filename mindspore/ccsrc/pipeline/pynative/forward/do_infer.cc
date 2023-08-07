@@ -64,19 +64,19 @@ ValuePtr GetInferValueFromAbstract(const AbstractBasePtr &abs) {
   }
 }
 
-void CallPyInferFunc(const PrimitivePtr &primitive, const FrontendOpRunInfoPtr &op_run_info) {
-  const AbstractBasePtrList &arg_spec = op_run_info->op_grad_info->input_abs;
+AbstractBasePtr CallPyInferFunc(const PrimitivePtr &primitive, const OpGradInfoPtr &op_grad_info) {
+  const AbstractBasePtrList &arg_spec = op_grad_info->input_abs;
   auto py_infer_args = PreparePyInputs(arg_spec);
   auto prim_py = dyn_cast<PrimitivePy>(primitive);
   MS_EXCEPTION_IF_NULL(prim_py);
   if (primitive->prim_type() == kPrimTypePyCheck) {
     prim_py->RunCheck(py_infer_args);
-    return;
+    return nullptr;
   }
   auto py_infer_result = prim_py->RunInfer(py_infer_args);
   auto abs = abstract::PyInferRes2Abstract(prim_py, py_infer_result);
   primitive->EndRecordAddAttr();
-  op_run_info->base_op_run_info.abstract = abs;
+  return abs;
 }
 
 std::optional<abstract::StandardPrimitiveImplReg> GetPyNativePrimitiveInferImpl(const PrimitivePtr &primitive) {
@@ -89,17 +89,17 @@ std::optional<abstract::StandardPrimitiveImplReg> GetPyNativePrimitiveInferImpl(
 }
 }  // namespace
 
-void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) const {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name
-                << " infer input: " << mindspore::ToString(op_run_info->op_grad_info->input_abs);
-  const auto &prim = op_run_info->op_grad_info->op_prim;
+AbstractBasePtr InferOperation::PynativeInfer(const OpGradInfoPtr &op_grad_info, bool *should_be_cache) const {
+  MS_EXCEPTION_IF_NULL(op_grad_info);
+  MS_LOG(DEBUG) << "Op " << op_grad_info->op_prim->name()
+                << " infer input: " << mindspore::ToString(op_grad_info->input_abs);
+  const auto &prim = op_grad_info->op_prim;
   MS_EXCEPTION_IF_NULL(prim);
-  op_run_info->base_op_run_info.abstract = nullptr;
   auto eval_impl = GetPyNativePrimitiveInferImpl(prim);
+  auto out_abs = GetOutputAbstractByCache(op_grad_info, should_be_cache);
   // Only cache the abstract when the primitive should call the python code.
-  if (!eval_impl.has_value() && GetOutputAbstractByCache(op_run_info)) {
-    return;
+  if (!eval_impl.has_value() && out_abs != nullptr) {
+    return out_abs;
   }
 
   // Cache miss to call the infer function
@@ -108,66 +108,76 @@ void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) cons
   // Cannot find any c++ infer
   if (!eval_impl.has_value()) {
     py::gil_scoped_acquire acquire;
-    CallPyInferFunc(prim, op_run_info);
-    MS_EXCEPTION_IF_NULL(op_run_info->base_op_run_info.abstract);
+    auto abs = CallPyInferFunc(prim, op_grad_info);
+    MS_EXCEPTION_IF_NULL(abs);
     prim->EndRecordAddAttr();
-    return;
+    return abs;
   }
 
   // the WhileList ops should be constant fold in Pynative mode.
   if (!eval_impl->IsInWhiteList() && eval_impl->IsImplInferValue()) {
-    auto value = eval_impl->InferValue(prim, op_run_info->op_grad_info->input_abs);
+    auto value = eval_impl->InferValue(prim, op_grad_info->input_abs);
     if (value != nullptr && !value->isa<ValueAny>()) {
-      op_run_info->base_op_run_info.abstract = value->ToAbstract();
       prim->EndRecordAddAttr();
-      return;
+      return value->ToAbstract();
     }
   }
 
   // Call Cpp infer
-  op_run_info->base_op_run_info.abstract =
-    eval_impl->InferShapeAndType(nullptr, prim, op_run_info->op_grad_info->input_abs);
-  MS_EXCEPTION_IF_NULL(op_run_info->base_op_run_info.abstract);
+  auto abs = eval_impl->InferShapeAndType(nullptr, prim, op_grad_info->input_abs);
+  MS_EXCEPTION_IF_NULL(abs);
   prim->EndRecordAddAttr();
+  return abs;
 }
 
 void InferOperation::DoInfer(const FrontendOpRunInfoPtr &op_run_info) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeInfer,
                                      op_run_info->base_op_run_info.op_name, true);
-  SetInputAbstract(op_run_info);
+  SetInputAbstract(op_run_info->op_grad_info);
   InferOutputAbstract(op_run_info);
 }
 
-void InferOperation::SetInputAbstract(const FrontendOpRunInfoPtr &op_run_info) {
-  // Get input abstract by input value and set it to `op_run_info`.
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  op_run_info->input_value_id.resize(op_run_info->input_size);
-  op_run_info->op_grad_info->input_abs.resize(op_run_info->input_size);
-  for (size_t i = 0; i < op_run_info->input_size; ++i) {
-    op_run_info->op_grad_info->input_abs[i] =
-      GetInputValueAbs(op_run_info, op_run_info->op_grad_info->input_value[i], i);
+void InferOperation::DoGradInfer(const OpGradInfoPtr &op_grad_info) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeInfer,
+                                     op_grad_info->op_prim->name(), true);
+  MS_EXCEPTION_IF_NULL(op_grad_info);
+  MS_LOG(DEBUG) << "Try infer abstract of unkown shape of prim: " << op_grad_info->op_prim->name();
+  SetInputAbstract(op_grad_info);
+  bool should_be_cache = false;
+  op_grad_info->out_abs = PynativeInfer(op_grad_info, &should_be_cache);
+  if (should_be_cache) {
+    SaveOutputAbstractToCache(op_grad_info);
   }
 }
 
-AbstractBasePtr InferOperation::GetInputValueAbs(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &input_value,
+void InferOperation::SetInputAbstract(const OpGradInfoPtr &op_grad_info) {
+  // Get input abstract by input value and set it to `op_run_info`.
+  op_grad_info->input_value_id.resize(op_grad_info->input_value.size());
+  op_grad_info->input_abs.resize(op_grad_info->input_value.size());
+  for (size_t i = 0; i < op_grad_info->input_value.size(); ++i) {
+    op_grad_info->input_abs[i] = GetInputValueAbs(op_grad_info, op_grad_info->input_value[i], i);
+  }
+}
+
+AbstractBasePtr InferOperation::GetInputValueAbs(const OpGradInfoPtr &op_grad_info, const ValuePtr &input_value,
                                                  size_t input_index) {
   // Get tuple or list abs
   MS_EXCEPTION_IF_NULL(input_value);
   if (input_value->isa<tensor::Tensor>()) {
-    op_run_info->input_value_id[input_index] = PyNativeAlgo::Common::GetIdByValue(input_value);
+    op_grad_info->input_value_id[input_index] = PyNativeAlgo::Common::GetIdByValue(input_value);
   }
   if (input_value->isa<ValueSequence>()) {
     const auto &tuple_value = input_value->cast<ValueSequencePtr>();
-    return GetInputTupleValueAbstract(op_run_info, tuple_value, input_index);
+    return GetInputTupleValueAbstract(op_grad_info, tuple_value, input_index);
   }
   // Get non-tuple and non-list abs.
-  const auto &abs = GetAbstractByValue(input_value, input_index, op_run_info->input_value_id[input_index]);
+  const auto &abs = GetAbstractByValue(input_value, input_index, op_grad_info->input_value_id[input_index]);
   MS_LOG(DEBUG) << "Get abstract of input " << input_index << " is " << abs->ToString() << ", id "
-                << op_run_info->input_value_id[input_index];
+                << op_grad_info->input_value_id[input_index];
   return abs;
 }
 
-AbstractBasePtr InferOperation::GetInputTupleValueAbstract(const FrontendOpRunInfoPtr &op_run_info,
+AbstractBasePtr InferOperation::GetInputTupleValueAbstract(const OpGradInfoPtr &op_run_info,
                                                            const ValueSequencePtr &tuple_value, size_t input_index) {
   // Create abstract list for tuple input.
   MS_EXCEPTION_IF_NULL(tuple_value);
@@ -212,7 +222,8 @@ AbstractBasePtr InferOperation::GetAbstractByValue(const ValuePtr &value, size_t
 void InferOperation::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) {
   // Step 1 : Infer output abstract.
   MS_EXCEPTION_IF_NULL(op_run_info);
-  PynativeInfer(op_run_info);
+  bool should_be_cache = true;
+  op_run_info->base_op_run_info.abstract = PynativeInfer(op_run_info->op_grad_info, &should_be_cache);
   MS_LOG(DEBUG) << "Op " << op_run_info->base_op_run_info.op_name
                 << " infer result: " << op_run_info->base_op_run_info.abstract->ToString();
   // Step 2: Check whether output shape is dynamic.
@@ -229,22 +240,21 @@ void InferOperation::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info
   if (!infer_value->isa<ValueAny>()) {
     MS_LOG(DEBUG) << "Get output by constant folding, output is " << infer_value->ToString();
     op_run_info->output_get_by_infer_value = true;
-    op_run_info->should_be_cache = false;
   } else if (op_run_info->op_grad_info->op_prim->const_prim()) {
     MS_LOG(DEBUG) << "Get output by const prim.";
     op_run_info->output_get_by_infer_value = true;
-    op_run_info->should_be_cache = false;
     infer_value = MakeValue("");
-  } else if (op_run_info->should_be_cache) {
+  } else if (should_be_cache) {
     // Cache output abstract, the const infer value needs to infer every step.
-    SaveOutputAbstractToCache(op_run_info);
+    SaveOutputAbstractToCache(op_run_info->op_grad_info);
   }
   op_run_info->real_out = infer_value;
 }
 
-bool InferOperation::GetOutputAbstractByCache(const FrontendOpRunInfoPtr &op_run_info) const {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  const auto &prim = op_run_info->op_grad_info->op_prim;
+AbstractBasePtr InferOperation::GetOutputAbstractByCache(const OpGradInfoPtr &op_grad_info,
+                                                         bool *should_be_cache) const {
+  MS_EXCEPTION_IF_NULL(op_grad_info);
+  const auto &prim = op_grad_info->op_prim;
   MS_EXCEPTION_IF_NULL(prim);
 
   AbsCacheKey key{prim->name(), prim->Hash(), prim->attrs()};
@@ -252,28 +262,27 @@ bool InferOperation::GetOutputAbstractByCache(const FrontendOpRunInfoPtr &op_run
   if (prim_iter != prim_abs_list_.end()) {
     MS_LOG(DEBUG) << "Output abstract cache matched prim " << prim->name();
     const auto &input_abs_map = prim_iter->second;
-    auto abs_iter = input_abs_map.find(op_run_info->op_grad_info->input_abs);
+    auto abs_iter = input_abs_map.find(op_grad_info->input_abs);
     if (abs_iter != input_abs_map.end()) {
       MS_EXCEPTION_IF_NULL(abs_iter->second.abs);
       MS_LOG(DEBUG) << "From output abstract cache get output abs " << abs_iter->second.abs->ToString();
-      op_run_info->base_op_run_info.abstract = abs_iter->second.abs;
       prim->set_evaluate_added_attrs(abs_iter->second.attrs);
-      op_run_info->should_be_cache = false;
-      return true;
+      *should_be_cache = false;
+      return abs_iter->second.abs;
     }
   }
-  op_run_info->should_be_cache = true;
-  return false;
+  *should_be_cache = true;
+  return nullptr;
 }
 
-void InferOperation::SaveOutputAbstractToCache(const FrontendOpRunInfoPtr &op_run_info) {
-  MS_EXCEPTION_IF_NULL(op_run_info);
-  const auto &prim = op_run_info->op_grad_info->op_prim;
+void InferOperation::SaveOutputAbstractToCache(const OpGradInfoPtr &op_grad_info) {
+  MS_EXCEPTION_IF_NULL(op_grad_info);
+  const auto &prim = op_grad_info->op_prim;
   MS_EXCEPTION_IF_NULL(prim);
   AbsCacheKey key{prim->name(), prim->Hash(), prim->attrs()};
   auto &out = prim_abs_list_[key];
-  out[op_run_info->op_grad_info->input_abs].abs = op_run_info->base_op_run_info.abstract;
-  out[op_run_info->op_grad_info->input_abs].attrs = prim->evaluate_added_attrs();
+  out[op_grad_info->input_abs].abs = op_grad_info->out_abs;
+  out[op_grad_info->input_abs].attrs = prim->evaluate_added_attrs();
 }
 
 void InferOperation::SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_info) {
@@ -342,7 +351,8 @@ py::object InferOperation::CallConstantFolding(const py::args &args) const {
   op_run_info->base_op_run_info.op_name = op_run_info->op_grad_info->op_prim->name();
   const auto &v = PyNativeAlgo::DataConvert::PyObjToValue(args[1]);
   (void)op_run_info->op_grad_info->input_abs.emplace_back(v->ToAbstract());
-  PynativeInfer(op_run_info);
+  bool should_be_cache = false;
+  PynativeInfer(op_run_info->op_grad_info, &should_be_cache);
   auto infer_value = GetInferValueFromAbstract(op_run_info->base_op_run_info.abstract);
   if (infer_value->isa<ValueAny>()) {
     MS_LOG(EXCEPTION) << "Can not get value from abstract";
