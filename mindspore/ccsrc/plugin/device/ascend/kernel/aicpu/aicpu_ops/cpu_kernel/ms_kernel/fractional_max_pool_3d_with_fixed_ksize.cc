@@ -48,8 +48,8 @@ uint32_t FractionalMaxPool3DWithFixedKsizeCpuKernel::GetInputAndCheck(CpuKernelC
   output_size = output_shape->GetListInt();
   KERNEL_CHECK_FALSE(output_size.size() == 1 || output_size.size() == Num3, KERNEL_STATUS_PARAM_INVALID,
                      "FractionalMaxPool3DWithFixedKsize: output_size must be equal to 1 or 3.");
-  if (output_size.size() == 1) {
-    for (int64_t i = 0; i < Num3; i++) {
+  if (output_size.size() == Num3) {
+    for (uint32_t i = 1; i < Num3; i++) {
       output_size[i] = output_size[0];
     }
   }
@@ -59,8 +59,8 @@ uint32_t FractionalMaxPool3DWithFixedKsizeCpuKernel::GetInputAndCheck(CpuKernelC
   kernel_size = ksize->GetListInt();
   KERNEL_CHECK_FALSE(kernel_size.size() == 1 || kernel_size.size() == Num3, KERNEL_STATUS_PARAM_INVALID,
                      "FractionalMaxPool3DWithFixedKsize: kernel_size must be equal to 1 or 3.");
-  if (kernel_size.size() == 1) {
-    for (int64_t i = 0; i < Num3; i++) {
+  if (kernel_size.size() == Num3) {
+    for (uint32_t i = 1; i < Num3; i++) {
       kernel_size[i] = kernel_size[0];
     }
   }
