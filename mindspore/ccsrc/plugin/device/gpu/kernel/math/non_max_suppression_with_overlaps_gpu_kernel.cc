@@ -160,7 +160,7 @@ int NMSWithOverlapsFwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
 template <typename T>
 bool NMSWithOverlapsFwdGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                                   const std::vector<AddressPtr> &workspace,
-                                                  const std::vector<AddressPtr> &outputs) {
+                                                  const std::vector<AddressPtr> &outputs, void *stream_ptr {
   if (is_null_input_) {
     return true;
   }
