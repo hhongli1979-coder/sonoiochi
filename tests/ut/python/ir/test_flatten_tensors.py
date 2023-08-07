@@ -296,6 +296,7 @@ def test_init_data_after_flatten_weights():
 
     # Set 'auto_parallel' to enable tensor data lazy initialization.
     context.set_auto_parallel_context(parallel_mode="auto_parallel")
+    context.set_context(mode=context.GRAPH_MODE)
     net = MyCell()
     net.flatten_weights()
     assert net.para2.init is not None
@@ -306,3 +307,4 @@ def test_init_data_after_flatten_weights():
     data = Tensor_.asnumpy(net.para2)
     assert np.allclose(data, 1)
     context.set_auto_parallel_context(parallel_mode="stand_alone")
+    context.set_context(mode=context.PYNATIVE_MODE)
