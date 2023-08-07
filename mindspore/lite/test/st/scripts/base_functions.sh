@@ -40,6 +40,7 @@ function Convert() {
         cfg_file_name=${cfg_file##*/}
         quant_config_path="${cfg_file%/*}/quant"
         ascend_config_path="${cfg_file%/*}/"
+        graph_kernel_config_path="${cfg_file%/*}/graph_kernel"
         case $model_type in
           pb)
             model_fmk="TF"
@@ -123,6 +124,13 @@ function Convert() {
             do
               spec_shapes=${spec_shapes}${name_array[$i]}':'${shape_array[$i]}';'
             done
+          fi
+        elif [[ ${cfg_file_name} =~ "_graph_kernel" ]]; then
+          save_type="MINDIR"
+          output_file=${output_file}"_graph_kernel"
+          config_file="${graph_kernel_config_path}/graph_kernel_cpu.cfg"
+          if [[ ${cfg_file_name} =~ "_gpu" ]]; then
+            config_file="${graph_kernel_config_path}/graph_kernel_gpu.cfg"
           fi
         fi
 

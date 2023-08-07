@@ -220,3 +220,13 @@ if [[ $backend == "all" || $backend == "import_ms_and_mslite" ]]; then
       exit 1
     fi
 fi
+
+# two whl in release_path
+if [[ $backend == "all" || $backend =~ "graph_kernel" ]]; then
+    sh $cur_path/scripts/run_benchmark_graph_kernel.sh -r $release_path -m $models_path -e $backend -l $level
+    graph_kernel_status=$?
+    if [[ graph_kernel_status -ne 0 ]]; then
+      echo "Run graph kernel failed"
+      exit 1
+    fi
+fi
