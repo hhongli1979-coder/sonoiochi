@@ -78,7 +78,7 @@ Status AscendKernelPlugin::TryRegisterInner() {
   }
   std::string parent_dir = cur_so_path.substr(0, pos);
   std::string ascend_kernel_plugin_path;
-  auto ret = FindSoPath(parent_dir, "libascend_kernel_plugin.so", &ascend_kernel_plugin_path);
+  auto ret = DLSoPath({parent_dir}, "libascend_kernel_plugin.so", &ascend_kernel_plugin_path);
   if (ret != kSuccess) {
     return {kLiteError, "Get real path of libascend_kernel_plugin.so failed."};
   }
