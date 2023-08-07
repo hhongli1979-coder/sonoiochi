@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,33 +35,7 @@
 namespace mindspore::lite {
 namespace {
 // unit is byte. model size more than 1G need split.
-constexpr const size_t TOTAL_SAVE = 1024 * 1024 * 1024;
-constexpr const size_t PARA_ROUND = 1024;
-constexpr const int64_t OFFSET = 64;
 constexpr size_t kEncMaxLen = 16;
-
-bool DeleteDirRecursively(const std::string &dir_name) {
-  DIR *dir = opendir(dir_name.c_str());
-  dirent *dirent = nullptr;
-  std::vector<std::string> file_names{};
-  while ((dirent = readdir(dir)) != 0) {
-    if (strcmp(dirent->d_name, ".") != 0 && strcmp(dirent->d_name, "..") != 0) {
-      file_names.emplace_back(dirent->d_name);
-    }
-  }
-  for (auto &file_name : file_names) {
-    auto file_path = dir_name + "/" + file_name;
-    auto real_file_path = RealPath(file_path.c_str());
-    auto result = unlink(real_file_path.c_str());
-    if (result != 0) {
-      closedir(dir);
-      MS_LOG(ERROR) << "Delete the file(" << real_file_path << ") failed." << ErrnoToString(errno);
-      return false;
-    }
-  }
-  closedir(dir);
-  return true;
-}
 }  // namespace
 
 int MindIRSerializer::RemoveQuantParameterHolder(FuncGraphPtr func_graph) {
@@ -103,43 +77,18 @@ int MindIRSerializer::RemoveQuantParameterHolder(FuncGraphPtr func_graph) {
   return RET_OK;
 }
 
-int MindIRSerializer::UpdateParamCount(const FuncGraphPtr &func_graph) {
-  auto fv_count = 0;
-  std::vector<AnfNodePtr> params;
-  std::vector<AnfNodePtr> reorder_param;
-  reorder_param.reserve(func_graph->parameters().size());
-  for (const auto &node : func_graph->parameters()) {
-    auto param_node = node->cast<ParameterPtr>();
-    if (param_node == nullptr) {
-      MS_LOG(ERROR) << "The parameters() in func graph should be all Parameter Node. but got " << node->DebugString();
-      return RET_ERROR;
-    }
-    if (param_node->has_default()) {
-      (void)params.emplace_back(param_node);
-      ++fv_count;
-      continue;
-    }
-    (void)reorder_param.emplace_back(param_node);
-  }
-  std::copy(params.begin(), params.end(), std::back_inserter(reorder_param));
-  func_graph->set_parameters(reorder_param);
-  func_graph->set_fv_param_count(fv_count);
-  return RET_OK;
-}
-
 int MindIRSerializer::PreProcSaveTogether(const FuncGraphPtr &func_graph) {
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "func_graph is nullptr.";
     return RET_ERROR;
   }
 
-  auto ret = UpdateParamCount(func_graph);
-  if (ret != RET_OK) {
+  if (mindir_exporter_.UpdateParamCount(func_graph) != True) {
     MS_LOG(ERROR) << "Update parameter count failed.";
-    return ret;
+    return RET_ERROR;
   }
 
-  ret = ConvertQuantHolderToQuantizationParam(func_graph);
+  auto ret = ConvertQuantHolderToQuantizationParam(func_graph);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "add quant parameter holder failed.";
     return ret;
@@ -163,10 +112,9 @@ int MindIRSerializer::PreProcSaveTogether(const FuncGraphPtr &func_graph) {
     return RET_ERROR;
   }
 
-  ret = ParamDict(func_graph);
-  if (ret != RET_OK) {
+  if (mindir_exporter_.ParamDict(func_graph) != True) {
     MS_LOG(ERROR) << "parse param form funcgraph failed.";
-    return ret;
+    return RET_ERROR;
   }
 
   ret = IfSaveTogether(&save_together_);
@@ -188,17 +136,18 @@ int MindIRSerializer::Save(const std::shared_ptr<ConverterPara> &param, const Fu
     return RET_NULL_PTR;
   }
   auto output_file = param->output_file;
-  auto ret = ParserPath(output_file);
-  if (ret != RET_OK) {
+  FileUtils::ParserPathAndModelName(output_file, &save_path_, &model_name_);
+  save_model_path_ = mindir_exporter_.ParserPath(output_file);
+  if (save_model_path_.empty()) {
     MS_LOG(ERROR) << "parse path failed.";
-    return ret;
+    return RET_ERROR;
   }
 
   // Serialize to protobuf using unique parameter name label.
   common::SetEnv("MS_DEV_TRACE_LABEL_WITH_UNIQUE_ID", "1", 0);
 
   // Do preprocess on func_graph and check conditions for saving together.
-  ret = PreProcSaveTogether(func_graph);
+  auto ret = PreProcSaveTogether(func_graph);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "PreProcSaveTogether failed";
     return ret;
@@ -389,7 +338,7 @@ std::shared_ptr<mindspore::QuantizationParam> MindIRSerializer::ConvertQuantPara
 int MindIRSerializer::SaveMindIRTogether(const std::shared_ptr<ConverterPara> &param) {
   for (auto &param_proto : *(model_proto_.mutable_graph()->mutable_parameter())) {
     std::string proto_name = param_proto.name();
-    auto para = GetFgParaAccordingToProtoName(proto_name);
+    auto para = mindir_exporter_.GetFgParaAccordingToProtoName(proto_name);
     if (para == nullptr) {
       return RET_ERROR;
     }
@@ -404,117 +353,17 @@ int MindIRSerializer::SaveMindIRTogether(const std::shared_ptr<ConverterPara> &p
   return SaveProtoToFile(&model_proto_, save_model_path_, param);
 }
 
-int MindIRSerializer::CreateParameterDir() {
-#ifdef _WIN32
-  dir_name_ = save_path_ + "\\" + model_name_ + "_variables";
-#else
-  dir_name_ = save_path_ + "/" + model_name_ + "_variables";
-#endif
-  fs_ = system::Env::GetFileSystem();
-  if (fs_ == nullptr) {
-    MS_LOG(ERROR) << "create file system failed.";
-    return RET_NULL_PTR;
-  }
-
-  if (fs_->FileExist(dir_name_)) {
-    if (!DeleteDirRecursively(dir_name_)) {
-      return RET_ERROR;
-    }
-  }
-
-  if (!fs_->CreateDir(dir_name_)) {
-    MS_LOG(ERROR) << "create dir failed.";
-    return RET_ERROR;
-  }
-
-  ChangeFileMode(dir_name_, S_IWUSR | S_IRUSR | S_IXUSR);
-  return RET_OK;
-}
-
-std::shared_ptr<Parameter> MindIRSerializer::GetFgParaAccordingToProtoName(const std::string &proto_name) {
-  auto beg_pos = proto_name.find_first_of(':') + 1;
-  if (beg_pos >= proto_name.size()) {
-    MS_LOG(ERROR) << "begin pos exceed proto name length.";
-    return nullptr;
-  }
-  auto name = proto_name.substr(beg_pos);
-  if (param_dict_.find(name) == param_dict_.end()) {
-    MS_LOG(ERROR) << "param proto name: " << name << " is not in param dict.";
-    return nullptr;
-  }
-  return param_dict_.at(name);
-}
-
-int MindIRSerializer::ChangeParaDataFile(const std::string &file) {
-  auto real_path = CreateExternalPath(file);
-  if (fs_->FileExist(real_path)) {
-    if (!fs_->DeleteFile(real_path)) {
-      MS_LOG(ERROR) << "delete file failed.";
-      return RET_ERROR;
-    }
-  }
-  ChangeFileMode(real_path, S_IWUSR);
-  data_fs_ = OpenFile(real_path, std::ios::app);
-  if (data_fs_ == nullptr) {
-    MS_LOG(ERROR) << "data_fs_ is nullptr.";
-    return RET_NULL_PTR;
-  }
-  char front_info[OFFSET]{0};
-  front_info[0] = IsSystemLittleEndidan();
-  (void)data_fs_->write(front_info, OFFSET);
-  return RET_OK;
-}
-
-bool MindIRSerializer::IsSystemLittleEndidan() const {
-  int check = 0x01;
-  auto address = reinterpret_cast<char *>(&check);
-  return *address == 0x01;
-}
-
-int MindIRSerializer::GetDataFile(const std::string &data_file_name, std::ofstream *fout, int64_t *, int64_t *offset) {
-  if (offset == nullptr) {
-    MS_LOG(ERROR) << "offset is nullptr.";
-    return RET_NULL_PTR;
-  }
-  *offset = OFFSET;
-  std::shared_ptr<system::FileSystem> fs = system::Env::GetFileSystem();
-  if (fs == nullptr) {
-    MS_LOG(ERROR) << "create file system failed.";
-    return RET_NULL_PTR;
-  }
-  if (fs->FileExist(data_file_name)) {
-    ChangeFileMode(data_file_name, S_IWUSR);
-  }
-
-  std::byte place_holder[OFFSET];
-  fout = new std::ofstream;
-  (void)fout->write(reinterpret_cast<const char *>(place_holder), *offset);
-
-  return RET_OK;
-}
-
-std::string MindIRSerializer::CreateExternalPath(const std::string &external_file) {
-  dir_path_ = RealPath(dir_name_.c_str());
-  std::string external_local_path{};
-#ifdef _WIN32
-  external_local_path = dir_path_ + "\\" + external_file;
-#else
-  external_local_path = dir_path_ + "/" + external_file;
-#endif
-  return external_local_path;
-}
-
 int MindIRSerializer::SplitSave(const std::shared_ptr<ConverterPara> &param) {
   MS_LOG(DEBUG) << "Parameters in the net capacity exceeds 1G, save MindIR model and parameters separately.";
-  int ret = CreateParameterDir();
-  if (ret != RET_OK) {
+  auto ret = mindir_exporter_.CreateParameterDir();
+  if (ret != True) {
     MS_LOG(ERROR) << "create parameter dir failed.";
     return RET_ERROR;
   }
 
   int index = 0;
   std::string external_local = "data_" + std::to_string(index);
-  auto external_local_path = CreateExternalPath(external_local);
+  auto external_local_path = mindir_exporter_.CreateExternalPath(external_local);
   if (fs_->FileExist(external_local_path)) {
     if (!fs_->DeleteFile(external_local_path)) {
       MS_LOG(ERROR) << "delete file failed.";
@@ -529,15 +378,15 @@ int MindIRSerializer::SplitSave(const std::shared_ptr<ConverterPara> &param) {
     MS_LOG(ERROR) << "Open " << external_local_path << " failed";
     return RET_ERROR;
   }
-  ret = ChangeParaDataFile(external_local);
-  if (ret != RET_OK) {
+  ret = mindir_exporter_.ChangeParaDataFile(external_local);
+  if (ret != True) {
     MS_LOG(ERROR) << "change parameter data file failed.";
-    return ret;
+    return RET_ERROR;
   }
 
   for (auto &param_proto : *(model_proto_.mutable_graph()->mutable_parameter())) {
     std::string proto_name = param_proto.name();
-    auto para = GetFgParaAccordingToProtoName(proto_name);
+    auto para = mindir_exporter_.GetFgParaAccordingToProtoName(proto_name);
     if (para == nullptr) {
       return RET_ERROR;
     }
@@ -556,10 +405,10 @@ int MindIRSerializer::SplitSave(const std::shared_ptr<ConverterPara> &param) {
       external_local = "data_" + std::to_string(index);
       data_fs_->close();
       delete data_fs_;
-      ret = ChangeParaDataFile(external_local);
-      if (ret != RET_OK) {
+      ret = mindir_exporter_.ChangeParaDataFile(external_local);
+      if (ret != True) {
         MS_LOG(ERROR) << "change parameter data file failed.";
-        return ret;
+        return RET_ERROR;
       }
       parameter_size = OFFSET / PARA_ROUND;
     }
@@ -585,40 +434,11 @@ int MindIRSerializer::SplitSave(const std::shared_ptr<ConverterPara> &param) {
   return SaveProtoToFile(&model_proto_, split_model_file_name, param);
 }
 
-int MindIRSerializer::ParserPath(const std::string &output_path) {
-  if (!ParserPathAndModelName(output_path, &save_path_, &model_name_)) {
-    MS_LOG(ERROR) << "parser save path and model name from output_path failed.";
-    return RET_ERROR;
-  }
-#ifdef _WIN32
-  save_model_path_ = save_path_ + "\\" + model_name_ + ".mindir";
-#else
-  save_model_path_ = save_path_ + "/" + model_name_ + ".mindir";
-#endif
-  return RET_OK;
-}
-
-int MindIRSerializer::ParamDict(const FuncGraphPtr &func_graph) {
-  std::set<FuncGraphPtr> all_func_graphs = {};
-  GetAllFuncGraph(func_graph, &all_func_graphs);
-  for (auto &fg : all_func_graphs) {
-    for (auto &para : fg->parameters()) {
-      if (!para->isa<Parameter>()) {
-        MS_LOG(ERROR) << "fg parameters contains non-parameter type node.";
-        return RET_ERROR;
-      }
-      auto para_node = para->cast<ParameterPtr>();
-      param_dict_[para->ToString()] = para_node;
-    }
-  }
-  return RET_OK;
-}
-
 int MindIRSerializer::IfSaveTogether(bool *save_together) {
   size_t data_total = model_proto_.ByteSizeLong();
   for (auto &param_proto : model_proto_.graph().parameter()) {
     std::string proto_name = param_proto.name();
-    auto para = GetFgParaAccordingToProtoName(proto_name);
+    auto para = mindir_exporter_.GetFgParaAccordingToProtoName(proto_name);
     if (para == nullptr) {
       return RET_ERROR;
     }
