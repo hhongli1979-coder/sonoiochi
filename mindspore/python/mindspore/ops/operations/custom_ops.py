@@ -585,7 +585,7 @@ class Custom(ops.PrimitiveWithInfer):
                     "{}, 'func' should be like 'file_name:func_name', but got {}".format(
                         self.log_prefix, self.func))
             file_path = os.path.abspath(file_name_list[0])
-            if not file_path.endswith("so"):
+            if file_path.endswith(("cu", "cpp", "cc")):
                 file_path = _compile_aot(file_path)
                 self.func = file_path + ":" + file_name_list[1]
 

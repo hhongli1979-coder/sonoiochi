@@ -46,6 +46,17 @@ void CustomAOTCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   const auto &exec_info = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "func_name");
   if (auto pos = exec_info.find(":"); pos != std::string::npos) {
     auto path = exec_info.substr(0, pos);
+    if (base_operator->GetPrim()->HasAttr("path_from_env") &&
+        GetValue<bool>(base_operator->GetPrim()->GetAttr("path_from_env"))) {
+      const char *path_in_env = std::getenv(path.c_str());
+      if (path_in_env == nullptr) {
+        MS_LOG(WARNING) << "For '" << kernel_name_ << "' on CPU, the attr path_from_env is set but the env var ["
+                        << path << "] is empty. Use [" << path << "] as the path to the library instead.";
+
+      } else {
+        path = std::string(path_in_env);
+      }
+    }
     auto real_path = FileUtils::GetRealPath(path.c_str());
     if (!real_path.has_value()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' on CPU, couldn't find the AOT binary file: " << path;
