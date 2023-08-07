@@ -80,7 +80,7 @@ int MindIRSerializer::RemoveQuantParameterHolder(FuncGraphPtr func_graph) {
       }
       if (utils::isa<CNodePtr>(cnode->input(0))) {
         MS_LOG(DEBUG) << "call cnode no need to convert primitive.";
-        return lite::RET_NO_CHANGE;
+        continue;
       }
       auto value_node = cnode->input(0)->cast<ValueNodePtr>();
       if (value_node == nullptr || value_node->value() == nullptr) {

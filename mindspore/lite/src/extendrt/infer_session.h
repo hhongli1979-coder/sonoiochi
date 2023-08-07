@@ -42,7 +42,7 @@ class InferSession : public std::enable_shared_from_this<InferSession> {
   ///
   /// \return The pointer of the model infer session according to model context.
   static std::shared_ptr<InferSession> CreateSession(const std::shared_ptr<Context> &context,
-                                                     const ConfigInfos &config_info);
+                                                     const ConfigInfos &config_info, ModelType model_type = kMindIR);
 
   /// \brief Init InferSession.
   ///
@@ -142,7 +142,7 @@ class InferSession : public std::enable_shared_from_this<InferSession> {
   /// \param[in] context Define model context, which will pass to session.
   ///
   /// \return The Session type, eg kSingleOpSession for Ascend, etc.
-  static SessionType SelectSession(const std::shared_ptr<Context> &context);
+  static SessionType SelectSession(const std::shared_ptr<Context> &context, ModelType model_type = kMindIR);
 };  // namespace mindspore
 }  // namespace mindspore
 #endif

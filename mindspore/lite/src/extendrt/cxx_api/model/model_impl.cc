@@ -356,7 +356,7 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
     return kLiteError;
   }
   UpdateProvider();
-  session_ = InferSession::CreateSession(model_context, config_info_);
+  session_ = InferSession::CreateSession(model_context, config_info_, model_type);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Create session failed.";
     return kLiteError;
