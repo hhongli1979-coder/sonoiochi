@@ -26,6 +26,7 @@
 #include "ir/func_graph.h"
 #include "tools/converter/quantizer/quantize_util.h"
 #include "ops/dynamic_quant.h"
+#include "mindspore/ccsrc/frontend/parallel/strategy.h"
 
 namespace mindspore::lite::quant {
 class InsertQuantNodeManager {
@@ -104,6 +105,10 @@ class InsertQuantNodeManager {
 
   int CreateFSEInputs(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, std::vector<AnfNodePtr> *op_inputs,
                       TypeId dst_dtype);
+
+  int SetParallelStrategy(const CNodePtr &cnode, std::vector<std::vector<int64_t>> in_strategy);
+
+  std::vector<std::vector<int64_t>> ExtractStrategy(const ValuePtr &stra);
 
   ValueNodePtr NewQuantCastPrimitive(int src_type, int dst_type,
                                      const std::vector<schema::QuantParamT> &input_quant_params,
