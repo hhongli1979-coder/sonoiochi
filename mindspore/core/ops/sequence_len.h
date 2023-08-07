@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CORE_OPS_SEQUENCE_LEN_H_
 #define MINDSPORE_CORE_OPS_SEQUENCE_LEN_H_
 #include "mindspore/core/ops/sequence_ops.h"
-
+#include <vector>
 #include "ops/base_operator.h"
 
 namespace mindspore {
@@ -31,6 +31,9 @@ class MIND_API sequence_len : public BaseOperator {
   /// \brief Init function.
   void Init() const {}
 };
+
+MIND_API AbstractBasePtr SequenceLenInferInner(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

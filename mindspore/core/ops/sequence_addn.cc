@@ -17,7 +17,6 @@
 #include "ops/sequence_addn.h"
 #include <memory>
 #include <string>
-#include <vector>
 #include "abstract/abstract_value.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -32,7 +31,6 @@
 
 namespace mindspore {
 namespace ops {
-namespace {
 AbstractBasePtr SequenceAddNInferInner(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
@@ -53,7 +51,7 @@ AbstractBasePtr SequenceAddNInferInner(const PrimitivePtr &primitive, const std:
   }
   return queue->elements()[0];
 }
-}  // namespace
+
 MIND_API_OPERATOR_IMPL(SequenceAddN, BaseOperator);
 class SequenceAddNInfer : public abstract::OpInferBase {
  public:
