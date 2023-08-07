@@ -43,7 +43,9 @@ std::shared_ptr<CoderSession> CreateCoderSession() {
   return session;
 }
 }  // namespace
-int Coder::Run(const void *model_buff, size_t size, const std::string &model_name, bool end_flag, bool enable_fp16) {
+int Coder::Run(const void *model_buff, size_t size, const std::string &model_name, bool end_flag, bool enable_fp16,
+               std::map<std::string, std::vector<int>> dynamic_range,
+               std::vector<std::vector<std::string>> input_shapes) {
   session_ = CreateCoderSession();
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "new session failed while running!";
@@ -56,7 +58,7 @@ int Coder::Run(const void *model_buff, size_t size, const std::string &model_nam
   }
   kModelIndex++;
 
-  status = session_->Build();
+  status = session_->Build(dynamic_range, input_shapes);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Compile graph failed!";
     return status;
@@ -110,13 +112,16 @@ bool Coder::InitPath(const std::string &output_path) {
 }
 
 int Coder::MicroSourceCodeGeneration(const schema::MetaGraphT &graph, const std::string &output_path,
-                                     const MicroParam &param, bool enable_fp16) {
+                                     const MicroParam &param, bool enable_fp16,
+                                     std::map<std::string, std::vector<int>> dynamic_range,
+                                     std::vector<std::vector<std::string>> input_shapes) {
   flatbuffers::FlatBufferBuilder builder(kFlatbuffersBuilderInitSize);
   auto offset = schema::MetaGraph::Pack(builder, &graph);
   builder.Finish(offset);
   schema::FinishMetaGraphBuffer(builder, offset);
   size_t size = builder.GetSize();
-  if (ExecuteMicroGeneration(builder.GetBufferPointer(), size, output_path, param, enable_fp16) != RET_OK) {
+  if (ExecuteMicroGeneration(builder.GetBufferPointer(), size, output_path, param, enable_fp16, dynamic_range,
+                             input_shapes) != RET_OK) {
     MS_LOG(ERROR) << "Execute Micro failed.";
     return RET_ERROR;
   }
@@ -124,14 +129,17 @@ int Coder::MicroSourceCodeGeneration(const schema::MetaGraphT &graph, const std:
 }
 
 int Coder::MicroSourceCodeGeneration(const std::string &model_file, const std::string &output_path,
-                                     const MicroParam &param, bool enable_fp16) {
+                                     const MicroParam &param, bool enable_fp16,
+                                     std::map<std::string, std::vector<int>> dynamic_range,
+                                     std::vector<std::vector<std::string>> input_shapes) {
   size_t buffer_size;
   auto model_buf = lite::ReadFile(model_file.c_str(), &buffer_size);
   if (model_buf == nullptr) {
     MS_LOG(ERROR) << "Read model-file failed.";
     return RET_NULL_PTR;
   }
-  auto ret = ExecuteMicroGeneration(model_buf, buffer_size, output_path, param, enable_fp16);
+  auto ret =
+    ExecuteMicroGeneration(model_buf, buffer_size, output_path, param, enable_fp16, dynamic_range, input_shapes);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Execute Micro failed.";
   }
@@ -140,7 +148,9 @@ int Coder::MicroSourceCodeGeneration(const std::string &model_file, const std::s
 }
 
 int Coder::ExecuteMicroGeneration(const void *model_buf, size_t size, const std::string &output_path,
-                                  const MicroParam &param, bool enable_fp16) {
+                                  const MicroParam &param, bool enable_fp16,
+                                  std::map<std::string, std::vector<int>> dynamic_range,
+                                  std::vector<std::vector<std::string>> input_shapes) {
   micro::Coder code_gen;
   if (!code_gen.InitPath(output_path)) {
     MS_LOG(ERROR) << "Init path failed";
@@ -160,7 +170,8 @@ int Coder::ExecuteMicroGeneration(const void *model_buf, size_t size, const std:
     MS_LOG(ERROR) << "Codegen init Error";
     return RET_ERROR;
   }
-  status = code_gen.Run(model_buf, size, code_gen.model_name_, param.is_last_model, enable_fp16);
+  status =
+    code_gen.Run(model_buf, size, code_gen.model_name_, param.is_last_model, enable_fp16, dynamic_range, input_shapes);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Codegen Run Error";
     return RET_ERROR;
