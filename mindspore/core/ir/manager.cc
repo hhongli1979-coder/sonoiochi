@@ -696,6 +696,9 @@ void FuncGraphManager::MoveAllCNodeDropGraph(const FuncGraphPtr &source, const F
   }
 
   MoveAllNodes(source, target);
+  if (source->has_flag(FUNC_GRAPH_FLAG_OPTIMIZER_STAGE)) {
+    target->set_flag(FUNC_GRAPH_FLAG_OPTIMIZER_STAGE, true);
+  }
   all_nodes_.difference_update(source->parameters());
   EraseOneGraph(source);
   source->set_dropped(true);

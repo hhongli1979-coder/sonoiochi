@@ -282,24 +282,53 @@ Status DataQueueOp::SendDataToAscend() {
       LimitSendingBatches(send_batch, &sending_num, cfg);
 
 #ifndef ENABLE_SECURITY
-      if (is_profiling_enable) {
-        connector_size = ChildOpConnectorSize();
-        connector_capacity = ChildOpConnectorCapacity();
-      }
+      RecordProfilingData(is_profiling_enable, false, &connector_size, &connector_capacity, &send_batch);
 #endif
       RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
+#ifndef ENABLE_SECURITY
+      uint64_t batch_fetch_end = ProfilingTime::GetCurMilliSecond();
+#endif
+      if (ascend_data_queue_->QueueType() == "Ascend_MBUF") {
+        // Queue control logic for mbuf in host, to prevent from hang/exit abnormally
+        // case 1: If mbuf queue memory + next row memory < 2G then continue send, else suspend;
+        // case 2: Based on case 1, if element nums in mbuf < max_queue_size then continue send, else suspend;
+        // case 3: If row memory >= 1G, can only send 1 row each time, queue_size will always in [0, 1];
+        // note:
+        // why need queue control: acltdtSendTensor will hang when queue is full, need to break this thread by ourselves
+        // how about dynamic shape: yes, memory_per_batch_ collect memory of rows in different shapes.
+        // how about row too large(>2G): we can promise the first row will be sent and hang in this while, but we dont
+        //     know if the device will out of memory. If not oom, send next row, otherwise device returns error.
+
+        // Calculate the memory of next row before sending
+        size_t queue_size = ascend_data_queue_->QueryQueueSize();
+        double row_memory = curr_row.SizeInBytes() / 1024. / 1024. / 1024.;
+        memory_per_batch_.push_back(row_memory);
+
+        const double max_queue_memory = 2.;
+        const size_t max_queue_size = 100;
+        const int64_t send_interval = 1000;
+        while ((row_memory + CalMbufQueueMemory(queue_size) >= max_queue_memory || queue_size >= max_queue_size) &&
+               queue_size != 0) {
+          RETURN_IF_INTERRUPTED();
+          MS_LOG(DEBUG) << "Mbuf queue size: " << queue_size << ", max queue limit: " << max_queue_size << ". "
+                        << "Next row memory: " << row_memory << ", Mbuf memory: " << CalMbufQueueMemory(queue_size);
+
+          queue_size = ascend_data_queue_->QueryQueueSize();
+          std::this_thread::sleep_for(std::chrono::microseconds(send_interval));
+        }
+      }
+#ifndef ENABLE_SECURITY
+      uint64_t queue_wait_end = ProfilingTime::GetCurMilliSecond();
+      // Skip the time looping in the mbuf queue control, FetchNextTensorRow time is what we need
+      batch_record_start = batch_record_start + (queue_wait_end - batch_fetch_end);
+#endif
     }
 
     // send epoch end flag: ACL_TENSOR_DATA_END_OF_SEQUENCE to tdt
     RETURN_IF_NOT_OK(SendEpochEndToAscend(curr_row, is_profiling_enable, &tdt_cost, &is_break_loop));
 
 #ifndef ENABLE_SECURITY
-    if (is_profiling_enable) {
-      connector_size = ChildOpConnectorSize();
-      connector_capacity = ChildOpConnectorCapacity();
-      tree_->SetEpochEnd();
-      GlobalContext::profiling_manager()->RecordEndOfEpoch(send_batch);
-    }
+    RecordProfilingData(is_profiling_enable, true, &connector_size, &connector_capacity, &send_batch);
 #endif
     RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
   }
@@ -312,6 +341,25 @@ Status DataQueueOp::SendDataToAscend() {
   MS_LOG(INFO) << "ExecutionTree finished. Device queue sent number of batches: " << send_batch;
 
   return Status::OK();
+}
+
+void DataQueueOp::RecordProfilingData(bool is_profiling_enable, bool end_of_epoch, int32_t *connector_size,
+                                      int32_t *connector_capacity, int64_t *send_batch) {
+  if (is_profiling_enable) {
+    *connector_size = ChildOpConnectorSize();
+    *connector_capacity = ChildOpConnectorCapacity();
+  }
+  if (end_of_epoch) {
+    tree_->SetEpochEnd();
+    GlobalContext::profiling_manager()->RecordEndOfEpoch(*send_batch);
+  }
+}
+
+double DataQueueOp::CalMbufQueueMemory(size_t realtime_queue_size) {
+  while (memory_per_batch_.size() > realtime_queue_size) {
+    memory_per_batch_.pop_front();
+  }
+  return std::accumulate(memory_per_batch_.begin(), memory_per_batch_.end(), 0.);
 }
 
 Status DataQueueOp::SendEpochEndToAscend(const TensorRow &curr_row, const bool &is_profiling_enable, int32_t *tdt_cost,

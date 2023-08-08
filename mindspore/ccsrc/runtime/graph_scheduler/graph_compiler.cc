@@ -551,8 +551,12 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   }
 #endif
   MS_EXCEPTION_IF_NULL(device_context->kernel_executor_);
+  MS_LOG(INFO) << "Before OptimizeGraph. PrintGraphExecuteOrder: ";
+  graph->PrintGraphExecuteOrder();
   // Execute optimization pass.
   device_context->kernel_executor_->OptimizeGraph(graph);
+  MS_LOG(INFO) << "Before CreateKernel. PrintGraphExecuteOrder: ";
+  graph->PrintGraphExecuteOrder();
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
   device_context->kernel_executor_->CreateKernel(graph->execution_order());
@@ -569,8 +573,14 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   }
 #endif
 
+  MS_LOG(INFO) << "Before AddOutInRefToGraph. PrintGraphExecuteOrder: ";
+  graph->PrintGraphExecuteOrder();
+
   // Read the output and input ref map and set to the kernel graph.
   AnfAlgo::AddOutInRefToGraph(graph);
+
+  MS_LOG(INFO) << "Before OptimizeNopNode. PrintGraphExecuteOrder: ";
+  graph->PrintGraphExecuteOrder();
 
   // Optimize the nop node.
   if (!run_in_pynative) {
@@ -599,6 +609,8 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   if (kernel_graph->is_dynamic_shape()) {
     profiler_manage_inst->SetNetDynamicShapeStatus();
   }
+  MS_LOG(INFO) << "Before PreprocessBeforeRun. PrintGraphExecuteOrder: ";
+  graph->PrintGraphExecuteOrder();
 
   // Adjust kernel graph before run graph.
   device_context->kernel_executor_->PreprocessBeforeRun(graph);
