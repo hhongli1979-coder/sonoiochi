@@ -109,7 +109,7 @@ bool AscendMemAdapter::Initialize() {
   static_mem_offset_ = ms_used_hbm_size_;
   cur_dynamic_mem_offset_ = 0;
   max_dynamic_mem_offset_ = 0;
-  MS_LOG(INFO) << "Ascend Memory Adapter initialize success, Memory Statistics:" << DevMemStatistics();
+  MS_LOG(WARNING) << "Ascend Memory Adapter initialize success, Memory Statistics:" << DevMemStatistics();
   initialized_ = true;
   return true;
 }
@@ -135,7 +135,7 @@ bool AscendMemAdapter::DeInitialize() {
     static_mem_offset_ = 0;
     static_memory_block_list_.clear();
 
-    MS_LOG(INFO) << " Ascend Memory Adapter initialize success, statistics:" << DevMemStatistics();
+    MS_LOG(WARNING) << " Ascend Memory Adapter initialize success, statistics:" << DevMemStatistics();
     initialized_ = false;
   }
 
