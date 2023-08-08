@@ -87,7 +87,9 @@ TEST_P(TestDropout, dropout_dyn_shape) {
 
 INSTANTIATE_TEST_CASE_P(TestDropout, TestDropout, testing::Values(
     DropoutParams{{2, 3}, kFloat32, {2, 3}, kFloat32, {2, 3}, kFloat32},
+    DropoutParams{{2, 3, 4}, kFloat32, {2, 3, 4}, kFloat32, {2, 3, 4}, kFloat32},
     DropoutParams{{-1, 3}, kFloat32, {-1, 3}, kFloat32, {-1, 3}, kFloat32},
+    DropoutParams{{-1, 3, 4}, kFloat32, {-1, 3, 4}, kFloat32, {-1, 3, 4}, kFloat32},
     DropoutParams{{-2}, kFloat32, {-2}, kFloat32, {-2}, kFloat32}));
 
 }  // namespace ops

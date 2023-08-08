@@ -45,8 +45,8 @@ TEST_P(TestDiv, div_dyn_shape) {
     auto expect = std::make_shared<abstract::AbstractTensor>(param.out_type, param.out_shape);
     ASSERT_NE(x, nullptr);
     ASSERT_NE(y, nullptr);
-    auto bitwise_and_op = std::make_shared<Div>();
-    bitwise_and_op->Init();
+    auto div_op = std::make_shared<Div>();
+    div_op->Init();
     auto prim = std::make_shared<Primitive>(kNameDiv);
     auto out_abstract = opt::CppInferShapeAndType(prim, {x, y});
     ASSERT_NE(out_abstract, nullptr);
