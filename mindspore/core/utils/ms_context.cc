@@ -46,8 +46,7 @@ std::shared_ptr<MsContext> MsContext::inst_context_ = nullptr;
 std::map<MsCtxParam, std::string> kUnresetParamCheckList = {
   {MsCtxParam::MS_CTX_DEVICE_ID, "device_id"},
   {MsCtxParam::MS_CTX_VARIABLE_MEMORY_MAX_SIZE, "variable_memory_max_size"},
-  {MsCtxParam::MS_CTX_MAX_DEVICE_MEMORY, "max_device_memory"},
-  {MsCtxParam::MS_CTX_MEMPOOL_BLOCK_SIZE, "mempool_block_size"}};
+  {MsCtxParam::MS_CTX_MAX_DEVICE_MEMORY, "max_device_memory"}};
 
 MsContext::MsContext(const std::string &policy, const std::string &target) {
 #ifndef ENABLE_SECURITY
