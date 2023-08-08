@@ -754,6 +754,7 @@ void KernelRuntime::AssignStaticMemoryOutput(const session::KernelGraph &graph) 
       continue;
     }
     if (common::AnfAlgo::IsCommunicationOp(kernel_with_index.first)) {
+      MS_LOG(WARNING) << "AssignCommunicationNodeMem:" << (kernel_with_index.first)->fullname_with_scope();
       AssignCommunicationNodeMem(kStaticMem, kernel_with_index.first);
     } else {
       non_communication_op.emplace_back(kernel_with_index);
@@ -1289,6 +1290,7 @@ void KernelRuntime::AssignDynamicMemory(const session::KernelGraph &graph) {
   for (auto &node : execution_nodes) {
     if (common::AnfAlgo::IsCommunicationOp(node)) {
       // skip if the memory is already allocated
+      MS_LOG(WARNING) << "AssignCommunicationNodeMem:" << node->fullname_with_scope();
       AssignCommunicationNodeMem(mem_type, node);
     } else {
       compute_nodes.emplace_back(node);
