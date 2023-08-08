@@ -355,7 +355,10 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
   for (size_t idx = start_index; idx <= end_index; ++idx) {
     auto cnode = communication_op_info.communication_op_nodes[idx];
     MS_EXCEPTION_IF_NULL(cnode);
-    MS_LOG(INFO) << "cnode: " << cnode->fullname_with_scope();
+    MS_LOG(INFO) << "cnode before: " << cnode->fullname_with_scope() << "--------------inputs--------:";
+    for (auto xx = cnode->inputs().cbegin() + 1; xx != cnode->inputs().cend(); xx++) {
+      MS_LOG(INFO) << "input node: " << xx->fullname_with_scope();
+    }
     if (idx != start_index) {
       MS_LOG(INFO) << "in AdjustAllReduceInputWithLoad, idx: " << idx << ", start_index: " << start_index;
       AdjustAllReduceInputWithLoad(cnode);
