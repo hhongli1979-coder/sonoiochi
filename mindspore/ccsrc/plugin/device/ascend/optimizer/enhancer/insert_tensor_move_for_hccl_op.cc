@@ -82,6 +82,10 @@ bool InsertTensorMoveForHcclOp::NeedInsertTensorMoveForSpecialCase(const AnfNode
   if (kNeedInsertTensorMoveOpSet.find(common::AnfAlgo::GetCNodeName(real_input)) != kNeedInsertTensorMoveOpSet.end()) {
     return true;
   }
+  // when the node is to be fused
+  if (common::AnfAlgo::IsFusion(cur_node)) {
+    return true;
+  }
   return false;
 }
 
