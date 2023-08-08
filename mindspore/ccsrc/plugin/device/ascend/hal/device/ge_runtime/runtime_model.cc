@@ -261,20 +261,7 @@ void RuntimeModel::Run() const {
     MS_LOG(EXCEPTION) << "Call rt api rtModelLoadComplete failed, ret: " << ret;
   }
 
-  MS_LOG(INFO) << "Run rtModelExecute success, start to rtStreamSynchronize.";
-  ret = rtStreamSynchronize(rt_model_stream_);
-  if (ret != RT_ERROR_NONE) {
-    if (ret == ACL_ERROR_RT_END_OF_SEQUENCE) {
-      MS_LOG(INFO) << "Model stream ACL_ERROR_RT_END_OF_SEQUENCE signal received.";
-      return;
-    }
-#ifdef ENABLE_DUMP_IR
-    mindspore::RDR::TriggerAll();
-#endif
-    MS_LOG(EXCEPTION) << "Call rt api rtStreamSynchronize failed, ret: " << ret;
-  }
-
-  MS_LOG(INFO) << "Davinci task run success.";
+  MS_LOG(INFO) << "Run rtModelExecute success.";
 }
 
 void RuntimeModel::RtModelUnbindStream() noexcept {
