@@ -46,7 +46,8 @@ void CppInfer::InferAnfnode(const AnfNodePtr &anfnode) const {
                          const auto &abs = node->abstract();
                          if (abs == nullptr) {
                            MS_EXCEPTION_IF_CHECK_FAIL(node->isa<ValueNode>(), node->ToString() + " has no abstract");
-                           return node->cast<ValueNodePtr>()->value()->ToAbstract();
+                           node->set_abstract(node->cast<ValueNodePtr>()->value()->ToAbstract());
+                           return node->abstract();
                          }
                          return abs;
                        });
