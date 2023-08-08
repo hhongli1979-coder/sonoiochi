@@ -35,6 +35,7 @@
 #include "frontend/optimizer/graph_transform.h"
 #include "frontend/optimizer/auto_monad_eliminate.h"
 #include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/pass/delay_cast_to_optimizer.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/cache_embedding/cache_embedding.h"
@@ -654,6 +655,12 @@ bool AddRecomputationPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool DelayCastToOptimizerPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::DelayCastToOptimizer(resource->func_graph());
+  return true;
+}
+
 bool SliceRecomputeActivationPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   opt::SliceRecomputedActivationNodes(resource->func_graph());
@@ -947,6 +954,7 @@ std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExec
                                    {"remove_dup_value", RemoveValueNodeDuplicationsPass},
                                    {"tuple_transform", OptPassTransformGraphGroup},
                                    {"add_cache_embedding", AddCacheEmbeddingPass},
+                                   {"delay_cast_to_optimizer", DelayCastToOptimizerPass},
                                    {"add_recomputation", AddRecomputationPass},
                                    {"cse_after_recomputation", OptAfterRecomputeGroup},
                                    {"environ_conv", EnvironConversionPass},
