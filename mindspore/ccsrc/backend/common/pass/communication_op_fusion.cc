@@ -357,7 +357,7 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
     MS_EXCEPTION_IF_NULL(cnode);
     MS_LOG(INFO) << "cnode before: " << cnode->fullname_with_scope() << "--------------inputs--------:";
     for (auto xx = cnode->inputs().cbegin() + 1; xx != cnode->inputs().cend(); xx++) {
-      MS_LOG(INFO) << "input node: " << xx->fullname_with_scope();
+      MS_LOG(INFO) << "input node: " << (*xx)->fullname_with_scope();
     }
     if (idx != start_index) {
       MS_LOG(INFO) << "in AdjustAllReduceInputWithLoad, idx: " << idx << ", start_index: " << start_index;
@@ -365,7 +365,7 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
     }
     MS_LOG(INFO) << "cnode after: " << cnode->fullname_with_scope() << "--------------inputs--------:";
     for (auto xx = cnode->inputs().cbegin() + 1; xx != cnode->inputs().cend(); xx++) {
-      MS_LOG(INFO) << "input node: " << xx->fullname_with_scope();
+      MS_LOG(INFO) << "input node: " << (*xx)->fullname_with_scope();
     }
     (void)fusion_inputs.insert(fusion_inputs.cend(), cnode->inputs().cbegin() + 1, cnode->inputs().cend());
     (void)orig_nodes.emplace_back(cnode);
