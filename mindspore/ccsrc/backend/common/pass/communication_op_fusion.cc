@@ -275,7 +275,8 @@ static void AdjustAllReduceInputWithLoad(const CNodePtr &cnode) {
     auto const_u_monad = NewValueNode(kUMonad);
     const_u_monad->set_abstract(kUMonad->ToAbstract());
     const auto &cnode_u = cnode_load->input(monad_index);
-    MS_LOG(DEBUG) << "Replace Load with CNode U to constant U for cnode: " << cnode_load->DebugString();
+    MS_LOG(INFO) << "Replace Load with CNode U to constant U for cnode: " << cnode_load->DebugString()
+                 << ",node: " << cnode_load->fullname_with_scope();
     MS_EXCEPTION_IF_NULL(cnode->func_graph());
     MS_EXCEPTION_IF_NULL(cnode->func_graph()->manager());
     auto manager = cnode->func_graph()->manager();
@@ -312,12 +313,12 @@ static void AdjustAllReduceInputWithLoad(const CNodePtr &cnode) {
     if (cnode_update_state != nullptr) {
       if (cnode_make_tuple == nullptr || cnode_make_tuple->inputs().size() == tuple_inputs_size) {
         // case 1 and case 3: Replace cnode_update_state to cnode_u;
-        MS_LOG(DEBUG) << "Replace UpdateState with CNode U: " << cnode_update_state->DebugString()
-                      << " ::TO:: " << cnode_u->DebugString();
+        MS_LOG(INFO) << "Replace UpdateState with CNode U: " << cnode_update_state->DebugString()
+                     << " ::TO:: " << cnode_u->DebugString();
         manager->Replace(cnode_update_state, cnode_u);
       } else if (cnode_make_tuple->inputs().size() > tuple_inputs_size) {
         // case 2: remove cnode_load from cnode_make_tuple;
-        MS_LOG(DEBUG) << "Drop " << cnode_load->DebugString() << " from " << cnode_make_tuple->DebugString();
+        MS_LOG(INFO) << "Drop " << cnode_load->DebugString() << " from " << cnode_make_tuple->DebugString();
         const auto &make_tuple_inputs = cnode_make_tuple->inputs();
         AnfNodePtrList new_tuple_inputs(make_tuple_inputs.size() - 1);
         std::copy_if(make_tuple_inputs.cbegin(), make_tuple_inputs.cend(), new_tuple_inputs.begin(),
@@ -343,12 +344,25 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
   if (end_index >= communication_op_info.communication_op_nodes.size()) {
     MS_LOG(EXCEPTION) << "End index is out of communication_op_nodes size";
   }
+
+  MS_LOG(INFO) << "------------communication_op_info.communication_op_nodes11-------------";
+  for (auto xx : communication_op_info.communication_op_nodes) {
+    MS_LOG(INFO) << "node: " << xx->fullname_with_scope();
+  }
+  MS_LOG(INFO) << "start_index: " << start_index << ", end_index: " << end_index;
+  MS_LOG(INFO) << "------------communication_op_info.communication_op_nodes22-------------";
   std::vector<AnfNodePtr> orig_nodes;
   for (size_t idx = start_index; idx <= end_index; ++idx) {
     auto cnode = communication_op_info.communication_op_nodes[idx];
     MS_EXCEPTION_IF_NULL(cnode);
+    MS_LOG(INFO) << "cnode: " << cnode->fullname_with_scope();
     if (idx != start_index) {
+      MS_LOG(INFO) << "in AdjustAllReduceInputWithLoad, idx: " << idx << ", start_index: " << start_index;
       AdjustAllReduceInputWithLoad(cnode);
+    }
+    MS_LOG(INFO) << "cnode after: " << cnode->fullname_with_scope() << "--------------inputs--------:";
+    for (auto xx = cnode->inputs().cbegin() + 1; xx != cnode->inputs().cend(); xx++) {
+      MS_LOG(INFO) << "input node: " << xx->fullname_with_scope();
     }
     (void)fusion_inputs.insert(fusion_inputs.cend(), cnode->inputs().cbegin() + 1, cnode->inputs().cend());
     (void)orig_nodes.emplace_back(cnode);
