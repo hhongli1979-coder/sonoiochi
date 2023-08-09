@@ -240,7 +240,7 @@ int NPUManager::LoadOMModel() {
     model->desc_->SetModelBuffer(buffer->GetMemBufferData(), buffer->GetMemBufferSize());
     if (models_desc.size() == MAX_MODEL_NUM) {
       auto ret = LoadModel(client, models_desc);
-      if (ret != RET_ERROR) {
+      if (ret != RET_OK) {
         MS_LOG(ERROR) << "Client load model failed.";
         return RET_ERROR;
       }

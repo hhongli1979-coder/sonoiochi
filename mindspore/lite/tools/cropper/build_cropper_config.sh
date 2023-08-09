@@ -484,7 +484,10 @@ npu_files=("${npu_files[@]}" "${npu_others_files[@]}")
 # support for nnapi
 while IFS='' read -r line; do npu_files+=("$line"); done < <(ls mindspore/lite/src/litert/delegate/nnapi/*.cc)
 while IFS='' read -r line; do npu_files+=("$line"); done < <(ls mindspore/lite/src/litert/delegate/nnapi/op/*.cc)
-nnapi_others_files=("mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp32/transpose_fp32.c")
+nnapi_others_files=(
+  "mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp32/transpose_fp32.c"
+  "mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/base/broadcast_to.c"
+)
 npu_files=("${npu_files[@]}" "${nnapi_others_files[@]}")
 
 # shellcheck disable=SC2068

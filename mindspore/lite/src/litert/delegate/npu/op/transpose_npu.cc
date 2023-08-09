@@ -31,12 +31,33 @@ int TransposeNPUOp::IsSupport(const schema::Primitive *primitive, const std::vec
   for (int i = 0; i < perm_num; i++) {
     perm_.push_back(perm_data[i]);
   }
-  std::vector<int> nh2nc_perm = {0, 3, 1, 2};
-  std::vector<int> nc2nh_perm = {0, 2, 3, 1};
-  if (perm_ != nh2nc_perm && perm_ != nc2nh_perm) {
-    MS_LOG(WARNING) << "NPU transpose op only supports nhwc->nchw or nchw->nhwc.";
-    return RET_NOT_SUPPORT;
+  return RET_OK;
+}
+
+int TransposeNPUOp::Init(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
+                         const std::vector<mindspore::MSTensor> &out_tensors) {
+  permute_ = new (std::nothrow) hiai::op::Permute(name_);
+  if (permute_ == nullptr) {
+    MS_LOG(ERROR) << "New permute npu operator for node: " << name_ << " failed.";
+    return RET_ERROR;
   }
   return RET_OK;
+}
+
+int TransposeNPUOp::SetNPUInputs(const std::vector<mindspore::MSTensor> &in_tensors,
+                                 const std::vector<mindspore::MSTensor> &out_tensors,
+                                 const std::vector<ge::Operator *> &npu_inputs) {
+  permute_->set_input_x(*npu_inputs[0]);
+  permute_->set_attr_order(perm_);
+  return RET_OK;
+}
+
+ge::Operator *TransposeNPUOp::GetNPUOp() { return this->permute_; }
+
+TransposeNPUOp::~TransposeNPUOp() {
+  if (permute_ == nullptr) {
+    delete permute_;
+    permute_ = nullptr;
+  }
 }
 }  // namespace mindspore::lite

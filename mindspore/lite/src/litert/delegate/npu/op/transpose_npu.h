@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,8 +24,10 @@ namespace mindspore::lite {
 class TransposeNPUOp : public NPUOp {
  public:
   TransposeNPUOp(const std::vector<mindspore::MSTensor> &in_tensors,
-                 const std::vector<mindspore::MSTensor> &out_tensors, std::vector<int> perm, std::string name)
+                 const std::vector<mindspore::MSTensor> &out_tensors, std::vector<int64_t> perm,
+                 const std::string &name)
       : NPUOp(nullptr, in_tensors, out_tensors, name) {
+    permute_ = new (std::nothrow) hiai::op::Permute(name_);
     perm_ = perm;
     type_ = schema::PrimitiveType_Transpose;
   }
@@ -34,20 +36,31 @@ class TransposeNPUOp : public NPUOp {
                  const std::vector<mindspore::MSTensor> &out_tensors, std::string name)
       : NPUOp(primitive, in_tensors, out_tensors, name) {}
 
-  ~TransposeNPUOp() override = default;
+  ~TransposeNPUOp() override;
 
   int IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                 const std::vector<mindspore::MSTensor> &out_tensors) override;
 
   int Init(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
-           const std::vector<mindspore::MSTensor> &out_tensors) override {
-    return RET_OK;
+           const std::vector<mindspore::MSTensor> &out_tensors) override;
+
+  int SetNPUInputs(const std::vector<mindspore::MSTensor> &in_tensors,
+                   const std::vector<mindspore::MSTensor> &out_tensors,
+                   const std::vector<ge::Operator *> &npu_inputs) override;
+
+  ge::Operator *GetNPUOp() override;
+
+  std::vector<int> GetPerm() {
+    std::vector<int> perm;
+    for (auto &value : perm_) {
+      perm.push_back(static_cast<int>(value));
+    }
+    return perm;
   }
 
-  std::vector<int> GetPerm() { return perm_; }
-
  protected:
-  std::vector<int> perm_;
+  hiai::op::Permute *permute_ = nullptr;
+  std::vector<int64_t> perm_;
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_OP_TRANSPOSE_NPU_H_
