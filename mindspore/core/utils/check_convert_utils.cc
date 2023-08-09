@@ -589,30 +589,21 @@ int64_t CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int64_t 
   MS_EXCEPTION(ValueError) << buffer.str();
 }
 
-std::string CheckAndConvertUtils::FormatCheckMsg(const std::string &arg_name, const std::vector<int64_t> &arg_value,
-                                                 CompareEnum compare_type, const std::vector<int64_t> &value,
-                                                 const PrimitivePtr &prim) {
+std::string CheckAndConvertUtils::FormatCheckIntegerMsg(const std::string &arg_name, int64_t arg_value,
+                                                        CompareEnum compare_operator, int64_t match_value,
+                                                        const PrimitivePtr &prim) {
   std::ostringstream buffer;
   if (prim == nullptr) {
-    buffer << "The attribute[" << arg_name << "]:";
+    buffer << "The argument[" << arg_name << "] must ";
   } else {
-    buffer << "For primitive[" << prim->name() << "], the " << arg_name << ":";
+    auto prim_name = prim->name();
+    buffer << "For primitive[" << prim_name << "], the " << arg_name << " must ";
   }
-  auto iter_to_string = kCompareToString.find(compare_type);
+  auto iter_to_string = kCompareToString.find(compare_operator);
   if (iter_to_string == kCompareToString.end()) {
-    MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_type << " cannot find in the compare string map";
+    MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare string map";
   }
-
-  buffer << " [";
-  for (auto item : arg_value) {
-    buffer << item << ",";
-  }
-  buffer << "]";
-  buffer << " must " << iter_to_string->second << "[";
-  for (auto item : value) {
-    buffer << item << ",";
-  }
-  buffer << "]";
+  buffer << iter_to_string->second << match_value << ", but got " << arg_value << ".";
   return buffer.str();
 }
 

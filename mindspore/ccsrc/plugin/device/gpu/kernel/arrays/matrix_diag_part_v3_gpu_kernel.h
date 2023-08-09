@@ -44,7 +44,7 @@ class MatrixDiagPartV3GpuKernelMod : public NativeGpuKernelMod, public MatchKern
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
-    cuda_stream_ = reinterpret_cast<cudaStream_t>(stream_ptr);
+    stream_ptr_ = reinterpret_cast<cudaStream_t>(stream_ptr);
     return kernel_func_(this, inputs, workspace, outputs);
   }
 

@@ -122,6 +122,8 @@ bool UniformCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *>
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kUniformInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kUniformOutputsNum, kernel_name_);
 
+  InitMSPhiloxRandom(seed_, offset_);
+
   auto y = reinterpret_cast<T *>(outputs[0]->device_ptr());
   for (int64_t i = 0; i < input_elements_; i++) {
     y[i] = static_cast<T>(RandFloat() * (to_ - from_) + from_);

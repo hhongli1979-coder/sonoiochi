@@ -79,7 +79,7 @@ int MatrixDiagV3GpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
 template <typename DataType>
 bool MatrixDiagV3GpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                             const std::vector<KernelTensor *> &workspace,
-                                            const std::vector<KernelTensor *> &outputs) {
+                                            const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   if (x_size_ == 0 || y_size_ == 0) {
     return true;
   }

@@ -107,16 +107,7 @@ bool SparseTensorToCSRSparseMatrixGpuKernelMod::LaunchKernel(const std::vector<K
   std::vector<IndiceType> y_batch_pointers_ptr_test(bapt);
   std::vector<IndiceType> x_dense_shape_ptr_test(elements[kTwo]);
 
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemsetAsync(y_batch_pointers_ptr, 0, outputs[kIndex1]->size(), stream_),
-                                     "For 'SparseTensorToCSRSparseMatrix', cudaMemsetAsync y_batch_pointers failed");
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(x_dense_shape_ptr_test.data(), x_dense_shape_ptr, elements[kTwo] * sizeof(IndiceType),
-                    cudaMemcpyDeviceToHost, stream_),
-    "For 'SparseTensorToCSRSparseMatrix', cudaMemcpyAsync x_dense_shape failed");
-  if (cudaStreamQuery(stream_) != cudaSuccess) {
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(stream_),
-                                       "For 'SparseTensorToCSRSparseMatrix', cuda Stream Sync Failed.");
-  }
+  cudaMemsetAsync(y_batch_pointers_ptr, 0, outputs[kIndex1]->size(), stream);
 
   SparseTensorToCSRSparseMatrix<IndiceType>(x_indices_ptr, x_row_indices_ptr, y_col_indices_ptr, y_batch_pointers_ptr,
                                             elements[kOne], elements[kTwo], stream_, device_id_);

@@ -1215,7 +1215,7 @@ EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &en
   auto py_args = PreparePyInputs(args);
   // Call checking method '__check__' for subclass of 'PrimitiveWithCheck'.
   prim_py->RunCheck(py_args);
-  auto abs = eval_impl_.InferShapeAndType(nullptr, prim_py, args);
+  auto abs = CheckAndInfer(prim_py, args);
   MS_EXCEPTION_IF_NULL(abs);
   prim_py->EndRecordAddAttr();
   auto &added_attrs = prim_py->evaluate_added_attrs();
@@ -1289,8 +1289,7 @@ void CheckSequenceArgumentForPythonPrimitive(const PrimitivePtr &prim, const Abs
 }
 }  // namespace
 
-AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const PrimitivePtr &primitive,
-                                                          const AbstractBasePtrList &args) {
+AbstractBasePtr StandardPrimEvaluator::CheckAndInfer(const PrimitivePtr &primitive, const AbstractBasePtrList &args) {
   if (op_def_ != nullptr) {
     if (op_def_->func_impl_ == nullptr) {
       MS_LOG(EXCEPTION) << "For Primitive[" << primitive->name() << "], the FuncImpl is empty.";
@@ -1298,8 +1297,8 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const PrimitivePtr &pr
 
     (void)op_def_->func_impl_->CheckValidation(primitive, args);
 
-    if (frontend_func_impl_ != nullptr) {
-      return frontend_func_impl_->InferAbstract(primitive, args);
+    if (func_impl_ != nullptr) {
+      return func_impl_->InferAbstract(primitive, args);
     }
 
     auto type = op_def_->func_impl_->InferType(primitive, args);
@@ -1307,41 +1306,11 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const PrimitivePtr &pr
     return MakeAbstract(shape, type);
   }
 
-  if (frontend_func_impl_ != nullptr) {
-    return frontend_func_impl_->InferAbstract(primitive, args);
+  if (func_impl_ != nullptr) {
+    return func_impl_->InferAbstract(primitive, args);
   }
 
-  return nullptr;
-}
-
-EvalResultPtr PrimitiveFunctionEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
-  MS_EXCEPTION_IF_NULL(prim_);
-  // To check tuple/list operations with a white list of Python primitive.
-  CheckSequenceArgumentForCppPrimitive(prim_, args);
-
-  bool need_infer_value = std::all_of(args.begin(), args.end(), [](const AbstractBasePtr &abs) -> bool {
-    MS_EXCEPTION_IF_NULL(abs);
-    auto value = abs->BuildValue();
-    return (value != nullptr && !value->isa<ValueAny>() && !value->isa<None>() && !value->isa<Monad>() &&
-            !value->isa<FuncGraph>());
-  });
-
-  AbstractBasePtr abs_base = nullptr;
-  prim_->BeginRecordAddAttr();
-  if (need_infer_value && frontend_func_impl_ != nullptr) {
-    auto value = frontend_func_impl_->InferValue(prim_, args);
-    if (value != nullptr) {
-      abs_base = value->ToAbstract();
-      prim_->EndRecordAddAttr();
-      auto added_attrs = prim_->evaluate_added_attrs();
-      return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
-    }
-  }
-  abs_base = CheckAndInfer(prim_, args);
-  MS_EXCEPTION_IF_NULL(abs_base);
-  prim_->EndRecordAddAttr();
-  const auto &added_attrs = prim_->evaluate_added_attrs();
-  return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
+  return eval_impl_.InferShapeAndType(nullptr, primitive, args);
 }
 
 EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
@@ -1377,7 +1346,11 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
       return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
     }
   }
+<<<<<<< HEAD
   abs_base = eval_impl_.InferShapeAndType(nullptr, prim_, args);
+=======
+  abs_base = CheckAndInfer(prim_, args);
+>>>>>>> support InferAbstract
   MS_EXCEPTION_IF_NULL(abs_base);
   prim_->EndRecordAddAttr();
   const auto &added_attrs = prim_->evaluate_added_attrs();
@@ -2341,9 +2314,21 @@ TypePtr GetLocalArgsUniqueDtype(const AnfNodePtr &node, const AbstractBasePtrLis
 }
 }  // namespace
 
+<<<<<<< HEAD
+<<<<<<< HEAD
 EvalResultPtr PrimitiveFunctionTransformEvaluator::EvalPrim(const AnalysisEnginePtr &engine,
                                                             const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
                                                             const AnfNodeConfigPtr &out_conf) {
+=======
+EvalResultPtr PrimitiveTransformEvaluator::EvalPrim(const AnalysisEnginePtr &engine,
+                                                    const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                                                    const AnfNodeConfigPtr &out_conf) {
+>>>>>>> Add PrimitiveFunction
+=======
+EvalResultPtr PrimitiveFunctionTransformEvaluator::EvalPrim(const AnalysisEnginePtr &engine,
+                                                            const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                                                            const AnfNodeConfigPtr &out_conf) {
+>>>>>>> Create Primitive instance with variable arguments
   // Convert Primitive to PrimitiveFunction.
   MS_EXCEPTION_IF_NULL(out_conf);
   auto cnode = out_conf->node()->cast<CNodePtr>();
@@ -2360,8 +2345,8 @@ EvalResultPtr PrimitiveFunctionTransformEvaluator::EvalPrim(const AnalysisEngine
   // Append PrimitivePy arguments to the inputs.
   auto prim_py = prim_->cast<PrimitivePyPtr>();
   MS_EXCEPTION_IF_NULL(prim_py);
-  py::dict init_args = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE,
-                                                parse::PYTHON_MOD_GET_PRIMITIVE_INIT_ARGS, prim_py->GetPyObj());
+  py::dict init_args =
+    python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_GET_INIT_ARGS, prim_py->GetPyObj());
   for (const auto &arg : init_args) {
     auto arg_name = arg.first.cast<std::string>();
     py::object arg_value = init_args[arg.first];
@@ -2404,6 +2389,8 @@ EvalResultPtr PrimitiveFunctionPartialEvaluator::EvalPrim(const AnalysisEnginePt
   MS_EXCEPTION_IF_NULL(partial_cnode);
   for (size_t i = 1; i < partial_cnode->size(); i++) {
     (void)new_inputs.emplace_back(partial_cnode->input(i));
+<<<<<<< HEAD
+=======
   }
 
   auto fg = out_conf->func_graph();
@@ -2438,6 +2425,7 @@ EvalResultPtr ConstexprEvaluator::EvalPrim(const AnalysisEnginePtr &engine, cons
     auto cur_graph = out_conf->func_graph();
     MS_EXCEPTION_IF_NULL(cur_graph);
     auto mng = cur_graph->manager();
+>>>>>>> Create Primitive instance with variable arguments
     MS_EXCEPTION_IF_NULL(mng);
     inner_fg->set_manager(mng);
     auto out_node = out_conf->node();

@@ -103,6 +103,15 @@ bool TruncatedNormalCPUKernelMod::LaunchKernel(const std::vector<KernelTensor *>
 
   auto output = reinterpret_cast<T2 *>(outputs[0]->device_ptr());
   size_t output_elem_num = outputs[0]->size() / sizeof(T2);
+<<<<<<< HEAD
+=======
+  std::random_device rd;
+  seedc_ = seed2_ != 0 ? seed2_ : (seed_ != 0 ? seed_ : rd());
+  std::default_random_engine final_seed(seedc_);
+  if (seed_ != 0 || seed2_ != 0) {
+    flag_ = false;
+  }
+>>>>>>> common edit for kernelmod
 
   std::normal_distribution<double> dis(0, 1);
   auto task = [&](size_t start, size_t end) {

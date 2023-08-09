@@ -60,7 +60,6 @@ std::vector<KernelAttr> CeluCpuKernelMod::GetOpSupport() { return kernel_attr; }
 bool CeluCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                               const std::vector<KernelTensor *> &outputs) {
   auto in_data = static_cast<float *>(inputs[0]->device_ptr());
-  auto alpha_data = static_cast<double *>(inputs[1]->device_ptr());
   auto out_data = static_cast<float *>(outputs[0]->device_ptr());
 
   auto task = [this, in_data, alpha_data, out_data](size_t start, size_t end) {

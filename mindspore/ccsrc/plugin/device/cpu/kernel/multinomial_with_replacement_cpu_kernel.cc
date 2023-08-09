@@ -117,18 +117,9 @@ bool MultinomialWithReplacementCpuKernelMod::LaunchKernel(const std::vector<kern
                              << numsamples_ << ".";
   }
   auto x = reinterpret_cast<T *>(inputs[0]->device_ptr());
-  auto seed = *reinterpret_cast<int64_t *>(inputs[1]->device_ptr());
-  auto offset = *reinterpret_cast<int64_t *>(inputs[2]->device_ptr());
-  if (init_state_) {
-    init_seed_ = seed;
-    init_offset_ = offset;
-    InitPhiloxRandom(init_seed_, init_offset_);
-    init_state_ = false;
-  } else if (!init_state_ && (seed != init_seed_ || offset != init_offset_)) {
-    init_seed_ = seed;
-    init_offset_ = offset;
-    InitPhiloxRandom(init_seed_, init_offset_);
-  }
+  auto seed_ = *reinterpret_cast<int64_t *>(inputs[1]->device_ptr());
+  auto offset_ = *reinterpret_cast<int64_t *>(inputs[2]->device_ptr());
+  InitMSPhiloxRandom(seed_, offset_);
 
   int64_t num_row_ = 1;
   size_t num_shape = 2;

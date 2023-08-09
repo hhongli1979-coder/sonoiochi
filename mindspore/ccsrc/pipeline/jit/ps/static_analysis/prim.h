@@ -63,6 +63,10 @@ class StandardPrimEvaluator final : public TrivialPrimEvaluator {
  public:
   StandardPrimEvaluator(const PrimitivePtr &primitive, const StandardPrimitiveImplReg &eval_impl)
       : TrivialPrimEvaluator("StandardPrimEvaluator"), prim_(primitive), eval_impl_(eval_impl) {}
+  StandardPrimEvaluator(const PrimitivePtr &primitive, const mindspore::ops::OpDefPtr &op_def)
+      : TrivialPrimEvaluator("StandardPrimEvaluator"), prim_(primitive), op_def_(op_def) {}
+  StandardPrimEvaluator(const PrimitivePtr &primitive, const mindspore::ops::OpFrontendFuncImplPtr &func_impl)
+      : TrivialPrimEvaluator("StandardPrimEvaluator"), prim_(primitive), func_impl_(func_impl) {}
   explicit StandardPrimEvaluator(const PrimitivePtr &primitive)
       : TrivialPrimEvaluator("StandardPrimEvaluator"), prim_(primitive) {}
   ~StandardPrimEvaluator() override = default;
@@ -76,11 +80,14 @@ class StandardPrimEvaluator final : public TrivialPrimEvaluator {
   bool inplace_prim() const override { return prim_->inplace_prim(); }
 
  private:
+  AbstractBasePtr CheckAndInfer(const PrimitivePtr &primitive, const AbstractBasePtrList &args);
   EvalResultPtr EvalPyCheckPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args);
   EvalResultPtr RunPyInferValue(const AnalysisEnginePtr &engine, const AbstractBasePtr &abs_base,
                                 const AbstractBasePtrList &args);
   PrimitivePtr prim_;
   const StandardPrimitiveImplReg eval_impl_;
+  mindspore::ops::OpFrontendFuncImplPtr func_impl_{nullptr};
+  mindspore::ops::OpDefPtr op_def_{nullptr};
 };
 
 using StandardPrimEvaluatorPtr = std::shared_ptr<StandardPrimEvaluator>;
@@ -200,6 +207,8 @@ class MixedPrecisionCastEvaluator final : public Evaluator {
   PrimitivePtr prim_;
 };
 
+<<<<<<< HEAD
+<<<<<<< HEAD
 class SwitchEvaluator final : public Evaluator {
  public:
   SwitchEvaluator() : Evaluator("SwitchEvaluator") {}
@@ -232,6 +241,22 @@ class PrimitiveFunctionTransformEvaluator : public TransitionPrimEvaluator {
       : TransitionPrimEvaluator("PrimitiveFunctionTransformEvaluator"), prim_(primitive) {}
   ~PrimitiveFunctionTransformEvaluator() override = default;
   MS_DECLARE_PARENT(PrimitiveFunctionTransformEvaluator, TransitionPrimEvaluator)
+=======
+class PrimitiveTransformEvaluator : public TransitionPrimEvaluator {
+ public:
+  explicit PrimitiveTransformEvaluator(const PrimitivePtr primitive)
+      : TransitionPrimEvaluator("PrimitiveTransformEvaluator"), prim_(primitive) {}
+  ~PrimitiveTransformEvaluator() override = default;
+  MS_DECLARE_PARENT(PrimitiveTransformEvaluator, TransitionPrimEvaluator)
+>>>>>>> Add PrimitiveFunction
+=======
+class PrimitiveFunctionTransformEvaluator : public TransitionPrimEvaluator {
+ public:
+  explicit PrimitiveFunctionTransformEvaluator(const PrimitivePtr primitive)
+      : TransitionPrimEvaluator("PrimitiveFunctionTransformEvaluator"), prim_(primitive) {}
+  ~PrimitiveFunctionTransformEvaluator() override = default;
+  MS_DECLARE_PARENT(PrimitiveFunctionTransformEvaluator, TransitionPrimEvaluator)
+>>>>>>> Create Primitive instance with variable arguments
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
                          const AnfNodeConfigPtr &out_conf) override;
 
@@ -239,6 +264,10 @@ class PrimitiveFunctionTransformEvaluator : public TransitionPrimEvaluator {
   PrimitivePtr prim_;
 };
 
+<<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> Create Primitive instance with variable arguments
 class PrimitiveFunctionPartialEvaluator : public TransitionPrimEvaluator {
  public:
   explicit PrimitiveFunctionPartialEvaluator(const AbstractFunctionPtr &primal_func, const AnfNodePtr &partial_node)
@@ -255,6 +284,11 @@ class PrimitiveFunctionPartialEvaluator : public TransitionPrimEvaluator {
   AnfNodePtr partial_node_;
 };
 
+<<<<<<< HEAD
+=======
+>>>>>>> Add PrimitiveFunction
+=======
+>>>>>>> Create Primitive instance with variable arguments
 class ConstexprEvaluator : public TransitionPrimEvaluator {
  public:
   explicit ConstexprEvaluator(const PrimitivePyPtr primitive)

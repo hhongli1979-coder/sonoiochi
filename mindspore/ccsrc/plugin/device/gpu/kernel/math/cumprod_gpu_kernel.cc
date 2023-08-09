@@ -44,12 +44,9 @@ bool CumProdGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *>
     return false;
   }
   int64_t axis_tmp;
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(&axis_tmp, axis_addr, inputs[kIndex1]->size(), cudaMemcpyDeviceToHost, cuda_stream_),
-    "For '" << kernel_name_ << "', cudaMemcpyAsync input 'axis' device to host failed.");
-  if (cudaStreamQuery(cuda_stream_) != cudaSuccess) {
-    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(cuda_stream_), "cuda Stream Sync Failed");
-  }
+  cudaStreamSynchronize((cudaStream_t)cuda_stream_);
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpy(&axis_tmp, axis_addr, inputs[kIndex1]->size(), cudaMemcpyDeviceToHost),
+                                     "For '" << kernel_name_ << "', cudaMemcpy input 'axis' device to host failed.");
   axis_ = static_cast<int>(axis_tmp);
   if (axis_ >= input_dim_length_) {
     MS_LOG(ERROR) << "For '" << kernel_name_

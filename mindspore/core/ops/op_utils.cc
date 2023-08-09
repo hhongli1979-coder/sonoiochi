@@ -48,8 +48,11 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
     return x_shape;
   }
 
-  if (IsDynamicRank(x_shape) || IsDynamicRank(y_shape)) {
-    return {abstract::Shape::kShapeRankAny};
+  constexpr int dynamic_rank_len = 1;
+  constexpr int dynamic_rank_value = -2;
+  if ((x_shape.size() == dynamic_rank_len && x_shape[0] == dynamic_rank_value) ||
+      (y_shape.size() == dynamic_rank_len && y_shape[0] == dynamic_rank_value)) {
+    return std::vector<int64_t>({dynamic_rank_value});
   }
 
   std::vector<int64_t> broadcast_shape;
@@ -83,8 +86,6 @@ std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector
 }
 
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
-  MS_EXCEPTION_IF_NULL(input_args[kIndex1]);
   auto x_shape = GetShapeFromTensor(input_args[0]);
   auto y_shape = GetShapeFromTensor(input_args[1]);
 
@@ -942,34 +943,33 @@ std::optional<ArrayValue<T>> GetArrayValue(const ValuePtr &value) {
 
     const auto &element_values = value_seq->value();
     size_t element_size = element_values.size();
-    array_data.reserve(element_size);
+    array_value.data_.reserve(element_size);
     for (size_t i = 0; i < element_size; i++) {
       const auto &element = element_values[i];
       MS_EXCEPTION_IF_NULL(element);
       if (element == kValueAny) {
-        array_data.push_back(static_cast<T>(0));
-        unknown_value_indexes.insert(i);
+        array_value.data_.push_back(static_cast<T>(0));
+        array_value.unknown_value_indexes.insert(i);
         continue;
       }
 
-      array_data.push_back(GetValue<T>(element));
+      array_value.data_.push_back(GetValue<T>(element));
     }
   } else if (value->isa<tensor::Tensor>()) {
     // Tensor structure: Data is stored continuously.
     auto tensor = value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     size_t element_size = tensor->DataSize();
-    array_data.resize(element_size);
+    array_value.data_.reserve(element_size);
     void *data = tensor->data_c();
-    auto ret = memcpy_s(array_data.data(), array_data.size() * sizeof(T), data, element_size * sizeof(T));
+    auto ret = memcpy_s(array_value.data_.data(), array_value.data_.size() * sizeof(T), data, element_size * sizeof(T));
     if (ret != EOK) {
       MS_LOG(EXCEPTION) << "Failed to memcpy_s, errno[" << ret << "].";
     }
   } else {
     MS_LOG(EXCEPTION) << "Failed to get array value, expect sequence or tensor type, but got: " << value->ToString();
   }
-
-  return ArrayValue<T>(std::move(array_data), std::move(unknown_value_indexes));
+  return array_value;
 }
 
 template std::optional<ArrayValue<int64_t>> GetArrayValue(const ValuePtr &value);

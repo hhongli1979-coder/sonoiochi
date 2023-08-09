@@ -36,14 +36,18 @@ constexpr size_t kStandardNormalOutputsNum = 1;
 constexpr char kKernelName[] = "Random";
 }  // namespace
 
-void LaunchStandardNormal(std::default_random_engine  *rng,  const std::vector<KernelTensor *> &outputs) {
-  // Init output address.
+void LaunchStandardNormal(RandomCpuKernelMod *content, unsigned int seed, const std::vector<KernelTensor *> &outputs) {
   auto output = reinterpret_cast<float *>(outputs[0]->device_ptr());
-  
-  // Init sample number.
-  size_t num_sample = outputs[0]->size() / sizeof(float);
-  
-  // Init random normal generator.
+  // multithreading
+  size_t lens = outputs[0]->size() / sizeof(float);
+  if (lens == 0) {
+    return;
+  }
+  auto thread_pool = GetActorMgrInnerThreadPool();
+  size_t max_thread_num = thread_pool->GetKernelThreadNum();
+  size_t thread_num = lens < kRandomBlockSize * max_thread_num ? std::ceil(lens / kRandomBlockSize) : max_thread_num;
+  MS_EXCEPTION_IF_ZERO("thread num", thread_num);
+  size_t once_compute_size = (lens + thread_num - 1) / thread_num;
   std::normal_distribution<float> distribution;
 
   // Generate random normal values.
@@ -52,7 +56,7 @@ void LaunchStandardNormal(std::default_random_engine  *rng,  const std::vector<K
   }
 }
 
-void LaunchUniformInt(std::mt19937 *rng, const std::vector<KernelTensor *> &inputs,
+void LaunchUniformInt(unsigned int seed, const std::vector<KernelTensor *> &inputs,
                       const std::vector<KernelTensor *> &outputs) {
   // Init min/max values.
   int min_val = reinterpret_cast<int *>(inputs[1]->device_ptr())[0];
@@ -76,7 +80,7 @@ void LaunchUniformInt(std::mt19937 *rng, const std::vector<KernelTensor *> &inpu
   }
 }
 
-void LaunchUniformReal(std::mt19937 *rng,
+void LaunchUniformReal(unsigned int seed, const std::vector<KernelTensor *> &,
                        const std::vector<KernelTensor *> &outputs) {
   // Init output address.
   auto output = reinterpret_cast<float *>(outputs[0]->device_ptr());
@@ -129,6 +133,31 @@ int RandomCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
 bool RandomCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
                                 const std::vector<kernel::KernelTensor *> &workspace,
                                 const std::vector<kernel::KernelTensor *> &outputs) {
+  unsigned int RNG_seed = 0;
+  if (seed2_ != 0) {
+    RNG_seed = IntToUint(seed2_);
+  } else if (seed_ != 0) {
+    RNG_seed = IntToUint(seed_);
+  } else {
+#if defined(_WIN32) || defined(_WIN64)
+    HCRYPTPROV h_crypt_prov;
+    if (!CryptAcquireContext(reinterpret_cast<HCRYPTPROV *>(&h_crypt_prov), nullptr, nullptr, PROV_RSA_FULL,
+                             CRYPT_VERIFYCONTEXT)) {
+      auto err_code = GetLastError();
+      MS_LOG(EXCEPTION) << "Acquire crypt context failed when generate a seed value for the random operator: "
+                        << kernel_type_ << ". The error code: " << err_code;
+    }
+    if (!CryptGenRandom(h_crypt_prov, sizeof(unsigned int), reinterpret_cast<BYTE *>(&RNG_seed))) {
+      auto err_code = GetLastError();
+      MS_LOG(EXCEPTION) << "Generate crypt random failed when generate a seed value for the random operator: "
+                        << kernel_type_ << ". The error code: " << err_code;
+    }
+#else
+    std::random_device rd;
+    RNG_seed = rd();
+#endif
+  }
+
   if (random_op_type_ == RANDOM_OP_NORMAL) {
     CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kStandardNormalOutputsNum, kernel_type_);
     LaunchStandardNormal(&dfrng_, outputs);

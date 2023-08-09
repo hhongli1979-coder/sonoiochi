@@ -1,0 +1,39 @@
+#operator avg_pool_3d
+avg_pool_3d:
+  args:
+    x:
+      dtype: tensor
+    kernel_size:
+      dtype: tuple[int]
+      init: 1
+      arg_handler: arg_handler.py::to_3d_kernel_size
+    strides:
+      dtype: tuple[int]
+      init: 1
+      arg_handler: arg_handler.py::to_3d_strides
+    pad_mode:
+      dtype: str
+      init: "VALID"
+      arg_handler: str_to_enum
+    pad_list:
+      dtype: tuple[int]
+      init: 0
+      arg_handler: arg_handler.py::to_3d_paddings
+    ceil_mode:
+      dtype: bool
+      init: False
+    count_include_pad:
+      dtype: bool
+      init: True 
+    divisor_override:
+      dtype: int
+      init: 0
+    format:
+      dtype: str
+      init: "NCDHW"
+      arg_handler: str_to_enum
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: AvgPool3D

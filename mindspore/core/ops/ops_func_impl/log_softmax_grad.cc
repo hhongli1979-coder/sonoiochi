@@ -24,6 +24,15 @@ BaseShapePtr LogSoftmaxGradFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                 const std::vector<AbstractBasePtr> &input_args) const {
   auto grad_shape = input_args[kIndex1]->GetShape();
   auto grad_shape_vec = grad_shape->GetShapeVector();
+  int64_t grad_rank = SizeToLong(grad_shape_vec.size());
+  auto axis = input_args[kIndex2]->GetValue();
+  auto axis_opt = GetScalarValue<int64_t>(axis);
+  if (MS_LIKELY(axis_opt.has_value() && !IsDynamicRank(grad_shape_vec))) {
+    auto axis_value = axis_opt.value();
+    MS_CHECK_VALUE(axis_value >= -grad_rank && axis_value < grad_rank,
+                   CheckAndConvertUtils::FormatCheckInRangeMsg("axis", axis_value, kIncludeLeft,
+                                                               {-grad_rank, grad_rank}, primitive));
+  }
 
   auto out_shape = input_args[kIndex0]->GetShape();
   const auto out_shape_vec = out_shape->GetShapeVector();

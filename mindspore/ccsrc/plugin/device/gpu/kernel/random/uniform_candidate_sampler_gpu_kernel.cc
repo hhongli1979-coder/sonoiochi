@@ -73,6 +73,13 @@ template <typename T, typename S>
 bool UniformCandidateSamplerGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                                        const std::vector<KernelTensor *> &,
                                                        const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  if (init_seed_ == 0) {
+    cur_seed_ = time(NULL);
+    generator_.seed(cur_seed_);
+  } else {
+    generator_.seed(init_seed_);
+  }
+
   T *sampled_candidates = GetDeviceAddress<T>(outputs, kIndex0);
   S *true_expected_count = GetDeviceAddress<S>(outputs, kIndex1);
   S *sampled_expected_count = GetDeviceAddress<S>(outputs, kIndex2);

@@ -35,7 +35,7 @@ class SparseTensorToCSRSparseMatrixGpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *cuda_stream) override {
-    stream_ = reinterpret_cast<cudaStream_t>(cuda_stream);
+    stream = reinterpret_cast<cudaStream_t>(cuda_stream);
     return kernel_func_(this, inputs, workspace, outputs);
   }
 
