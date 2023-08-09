@@ -267,6 +267,14 @@ int QuantParamParser::ParseWeightQuant(const WeightQuantString &weight_quant_str
       return RET_INPUT_PARAM_INVALID;
     }
   }
+  if (!weight_quant_string.quant_algorithm.empty()) {
+    if (weight_quant_string.quant_algorithm == "GPTQ") {
+      weight_quant->quant_algorithm = quant::GPTQ;
+    } else {
+      MS_LOG(ERROR) << "INPUT ILLEGAL: dequant_strategy must be ON_THE_FLY.";
+      return RET_INPUT_PARAM_INVALID;
+    }
+  }
   if (!weight_quant_string.update_mindir.empty() &&
       !ConvertBool(weight_quant_string.update_mindir, &weight_quant->update_mindir)) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: update_mindir should be true or false.";

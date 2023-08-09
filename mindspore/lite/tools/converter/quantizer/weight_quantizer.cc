@@ -37,6 +37,7 @@
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/common/node_util.h"
 #include "src/common/quant_utils.h"
+#include "tools/converter/quantizer/quant_helper/gptq_transform.h"
 
 namespace mindspore::lite::quant {
 namespace {
@@ -460,6 +461,8 @@ int WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     } else {
       per_layer_primitive_types = {prim::kPrimMatMulFusion, prim::kPrimMatMul, prim::kPrimBatchMatMul};
     }
+  } else if (param_->weightQuantParam.quant_algorithm == quant::GPTQ) {
+    support_primitive_types = {prim::kPrimMatMulFusion, prim::kPrimBatchMatMul, prim::kPrimMatMul};
   } else {
     support_primitive_types = {prim::kPrimConv2DFusion,  prim::kPrimConv2dTransposeFusion,
                                prim::kPrimMatMulFusion,  prim::kPrimFullConnection,
@@ -469,13 +472,22 @@ int WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
                                prim::kPrimMatMul};
     per_layer_primitive_types = {prim::kPrimAdam, prim::kPrimSGD, prim::kPrimApplyMomentum};
   }
-  auto ret = WeightQuant(func_graph, support_primitive_types, per_layer_primitive_types, {});
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Weight Quant failed.";
-    return ret;
-  }
-  if (dequant_strategy_ != ON_THE_FLY) {
-    return MarkGraphWeightQuantType(func_graph);
+  if (param_->weightQuantParam.quant_algorithm == quant::GPTQ) {
+    std::set<PrimitivePtr> gptq_support_primitive_types = {prim::kPrimMatMulFusion};
+    auto GPTQ = std::make_unique<GPTQTransform>(func_graph, param_, gptq_support_primitive_types);
+    if (GPTQ->Transform() != RET_OK) {
+      MS_LOG(ERROR) << "GPTQ weight quant failed.";
+      return RET_ERROR;
+    }
+  } else {
+    auto ret = WeightQuant(func_graph, support_primitive_types, per_layer_primitive_types, {});
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Weight Quant failed.";
+      return ret;
+    }
+    if (dequant_strategy_ != ON_THE_FLY) {
+      return MarkGraphWeightQuantType(func_graph);
+    }
   }
   return RET_OK;
 }
