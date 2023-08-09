@@ -71,15 +71,36 @@ abstract::ShapePtr CropAndResizeGradBoxesInferShape(const PrimitivePtr &primitiv
                                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNums, prim_name);
   // Infer shape
   MS_EXCEPTION_IF_NULL(input_args[kGrads]);
-  auto input_shape0 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kGrads]->BuildShape())[kShape];
+  auto shape_map0 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kGrads]->BuildShape());
+  if (shape_map0.empty()) {
+    MS_EXCEPTION(ValueError) << "shape_map0 is empty";
+  }
+  auto input_shape0 = shape_map0[kShape];
+
   MS_EXCEPTION_IF_NULL(input_args[kImages]);
-  auto input_shape1 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kImages]->BuildShape())[kShape];
+  auto shape_map1 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kImages]->BuildShape());
+  if (shape_map1.empty()) {
+    MS_EXCEPTION(ValueError) << "shape_map1 is empty";
+  }
+  auto input_shape1 = shape_map1[kShape];
+
   MS_EXCEPTION_IF_NULL(input_args[kBoxes]);
-  auto input_shape2 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kBoxes]->BuildShape())[kShape];
+  auto shape_map2 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kBoxes]->BuildShape());
+  if (shape_map2.empty()) {
+    MS_EXCEPTION(ValueError) << "shape_map2 is empty";
+  }
+  auto input_shape2 = shape_map2[kShape];
+
   MS_EXCEPTION_IF_NULL(input_args[kBoxIndex]);
-  auto input_shape3 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kBoxIndex]->BuildShape())[kShape];
+  auto shape_map3 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kBoxIndex]->BuildShape());
+  if (shape_map3.empty()) {
+    MS_EXCEPTION(ValueError) << "shape_map3 is empty";
+  }
+  auto input_shape3 = shape_map3[kShape];
+
   if (IsDynamicRank(input_shape0) || IsDynamicRank(input_shape1) || IsDynamicRank(input_shape2) ||
       IsDynamicRank(input_shape3)) {
     return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
