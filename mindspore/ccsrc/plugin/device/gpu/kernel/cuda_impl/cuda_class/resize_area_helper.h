@@ -53,6 +53,10 @@ class ResizeAreaHelperGpuKernel : public GpuKernelHelperBase {
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
     ResetResource();
     std::vector<std::vector<int64_t>> input_shapes_T, input_shapes_size;
+    if (input_shapes.size() < SHAPE_SIZE) {
+      MS_EXCEPTION(ValueError) << "input_shapes size" << input_shapes.size() << " is less than SHAPE_SIZE "
+                               << SHAPE_SIZE;
+    }
     input_shapes_T.emplace_back(input_shapes[kzero]);
     input_shapes_size.emplace_back(input_shapes[kone]);
     int in_flag1 =
