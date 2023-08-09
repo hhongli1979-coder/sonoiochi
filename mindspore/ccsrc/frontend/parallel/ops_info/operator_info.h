@@ -189,6 +189,7 @@ class OperatorInfo {
     cnodes_.push_back(cnode);
   }
   std::vector<CNodePtr> cnodes();
+  CNodePtr cnode() const { return cnode_; }
   bool is_alive() const { return is_alive_; }
   void SetNotAlive() { is_alive_ = false; }
   StrategyPtr strategy() const { return strategy_; }
@@ -217,6 +218,7 @@ class OperatorInfo {
   Status CreateGroupForOptShard(TensorLayout *tensor_layout, std::vector<Group> *groups);
   virtual void ReplaceNodeInputOrAttrs() {}
   void set_auto_parallel(bool is_auto_parallel) { is_auto_parallel_ = is_auto_parallel; }
+  void set_assigned_parallel(bool is_assigned_parallel) { is_assigned_parallel_ = is_assigned_parallel; }
   bool repeated_num_in_dev_matrix_right() const { return repeated_num_in_dev_matrix_right_; }
   void set_repeated_num_in_dev_matrix_right(bool is_right) { repeated_num_in_dev_matrix_right_ = is_right; }
 
@@ -229,6 +231,8 @@ class OperatorInfo {
   bool is_last_node_ = false;
   virtual Status CheckStrategy(const StrategyPtr &strategy) = 0;
   virtual Status InferTensorMap() = 0;
+  virtual Status InferOutputTensorMap() { return SUCCESS; }
+  virtual Status CheckLayoutConfig() { return SUCCESS; }
   virtual Status InferForwardCommunication() = 0;
   virtual Status GetAttrs() = 0;
   virtual Status InferDevMatrixShape() = 0;
@@ -296,8 +300,11 @@ class OperatorInfo {
   RankList stage_device_list_;  // the device list in this stage
   int64_t stage_device_size_ = 0;
   bool infer_attrs_completed_ = false;
+  bool is_layout_config_ = false;
+  Shapes strategy_from_layout_;
 
-  bool is_auto_parallel_ = false;  // false: semi_auto_parallel; true: auto_parallel
+  bool is_auto_parallel_ = false;      // false: semi_auto_parallel; true: auto_parallel
+  bool is_assigned_parallel_ = false;  // false: origin parallel; true: dynamic_shape parallel
   // 'corrected_input_indices_' used to store the indices of input that have ALREADY been corrected.
   std::vector<size_t> corrected_input_indices_;
   // Given a parallelization strategy, there is a cost.
@@ -341,6 +348,8 @@ class OperatorInfo {
   OperatorCostPtr operator_cost_;
   std::vector<TypePtr> outputs_type_;
   int64_t swc_index_ = -1;
+  Status GetLayoutConfig();
+  Status CheckLayoutConfigBase();
 };
 
 Shape GetSliceShape(const Shape &tensor_shape, const Dimensions &strategy);

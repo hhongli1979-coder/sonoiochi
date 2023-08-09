@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <stack>
 #include <utility>
+#include "ops/nn_op_name.h"
 #include "acl/acl_rt.h"
 #include "utils/ms_context.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -31,7 +32,7 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/kernel.h"
 #include "runtime/mem.h"
-#include "pipeline/jit/static_analysis/static_analysis.h"
+#include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "plugin/device/ascend/kernel/tbe/tiling/op_tiling_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
@@ -78,11 +79,11 @@ void DynamicTbeKernelMod::GenFuncStub() {
     auto func_stub = KernelManager::GenFuncStub(*kernel_pack_, false, &block_dim_, &handle_);
     if (kernel_pack_->kernel_json_info().has_kernel_list) {
       if (func_stub != 1) {
-        MS_LOG(INTERNAL_EXCEPTION) << "GenFuncStub failed.";
+        MS_LOG(INTERNAL_EXCEPTION) << "GenFuncStub failed. Op:" << kernel_pack_->kernel_json_info().kernel_name;
       }
     } else {
       if (func_stub == 0) {
-        MS_LOG(INTERNAL_EXCEPTION) << "GenFuncStub failed.";
+        MS_LOG(INTERNAL_EXCEPTION) << "GenFuncStub failed. Op:" << kernel_pack_->kernel_json_info().kernel_name;
       }
       func_stub_ = reinterpret_cast<void *>(func_stub);
     }
@@ -186,13 +187,14 @@ std::string DynamicTbeKernelMod::ParseCompileJson(const CNodePtr &cnode) const {
 }
 
 void DynamicTbeKernelMod::InitTilingDataPtr() {
-  if (tiling_data_ptr_ != nullptr) {
+  if (tiling_data_ptr_ != nullptr || kernel_pack_ == nullptr) {
     return;
   }
   auto kernel_json_info = kernel_pack_->kernel_json_info();
   auto op_para_size = kernel_json_info.op_para_size;
   if (op_para_size > 0) {
     auto mem_manager = std::make_shared<device::ascend::AscendMemoryManager>();
+    MS_EXCEPTION_IF_NULL(mem_manager);
     tiling_data_ptr_ = mem_manager->MallocMemFromMemPool(op_para_size, false);
     if (tiling_data_ptr_ == nullptr) {
       MS_LOG(EXCEPTION) << "RtMalloc tiling data failed.";

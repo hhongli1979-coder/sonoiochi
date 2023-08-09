@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,10 @@
 #include <set>
 #include <algorithm>
 #include <unordered_map>
+#include "ops/conv_pool_op_name.h"
+#include "ops/nn_optimizer_op_name.h"
+#include "ops/array_op_name.h"
+#include "ops/math_op_name.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "kernel/oplib/opinfo.h"
@@ -78,12 +82,12 @@ bool TbeAdapter::IsSpecialFusionComputeNode(const std::vector<mindspore::AnfNode
 
 bool TbeAdapter::GetSpecInputLayers(const std::string &op_name, const std::vector<mindspore::AnfNodePtr> &reorder_layer,
                                     std::map<const AnfNodePtr, FusionDataType> *spec_data_input) {
-  if ((op_name == kReluGradV2OpName || op_name == kAddNOpName || op_name == kTensorAddOpName) &&
+  if ((op_name == kReLUGradV2OpName || op_name == kAddNOpName || op_name == kTensorAddOpName) &&
       reorder_layer.empty()) {
     MS_LOG(WARNING) << "Fusion error: node(" << op_name << " )'s input is null. ";
     return false;
   }
-  if (op_name == kReluGradV2OpName) {
+  if (op_name == kReLUGradV2OpName) {
     (*spec_data_input)[reorder_layer[0]] = kFusionReLUGradV2;
   } else if (op_name == kAddNOpName) {
     for (const auto &it : reorder_layer) {
@@ -159,7 +163,7 @@ bool TbeAdapter::GetSpecDataInput(const FusionScopeInfo &fusion_scope_info,
       auto input = ccompute_node->input(i);
       auto find_iter = std::find(input_nodes.begin(), input_nodes.end(), input);
       if (find_iter != input_nodes.end()) {
-        layer.emplace_back((*find_iter));
+        (void)layer.emplace_back((*find_iter));
       }
     }
     InputOrderPass<AnfNodePtr>(compute_node, layer, &reorder_layer);
@@ -224,11 +228,12 @@ void TbeAdapter::CastAttrJsonPrePass(const AnfNodePtr &anf_node, std::vector<OpA
 }
 
 void TbeAdapter::CastAttrJsonPost(const AnfNodePtr &anf_node, nlohmann::json *attrs_json) {
+  MS_EXCEPTION_IF_NULL(attrs_json);
   if (common::AnfAlgo::GetCNodeName(anf_node) != kCastOpName) {
     return;
   }
-  std::map<int, std::string> dst_type_map{{0, "float32"}, {1, "float16"}, {2, "int8"}, {3, "int32"},
-                                          {4, "uint8"},   {10, "uint64"}, {12, "bool"}};
+  const std::map<int, std::string> dst_type_map = {{0, "float32"}, {1, "float16"}, {2, "int8"}, {3, "int32"},
+                                                   {4, "uint8"},   {10, "uint64"}, {12, "bool"}};
   auto type_id = GetJsonValue<int>(attrs_json->at(0), kJValue);
   auto iter = dst_type_map.find(type_id);
   if (iter != dst_type_map.end()) {

@@ -90,7 +90,6 @@
 #include "tools/optimizer/graph/specify_graph_input_format.h"
 #include "tools/optimizer/graph/dump_graph.h"
 #include "tools/optimizer/graph/eliminate_redundant_cast_pass.h"
-#include "tools/optimizer/fisson/use_past_embedding.h"
 #include "tools/converter/quantizer/quantization_optimizer.h"
 #include "tools/optimizer/parallel/split_strategy.h"
 #include "tools/optimizer/parallel/spliter.h"
@@ -135,6 +134,7 @@
 #include "tools/common/string_util.h"
 #include "src/common/common.h"
 #include "tools/optimizer/graph/miniaturization_pass.h"
+#include "tools/optimizer/graph/scalar_op_pass.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -322,7 +322,6 @@ std::vector<opt::PassPtr> InitFusions(const std::shared_ptr<ConverterPara> &para
     fusions.push_back(std::make_shared<opt::MultiHeadAttentionFusion>());
     fusions.push_back(std::make_shared<opt::EncoderLayerFusion>());
     fusions.push_back(std::make_shared<opt::DecoderLayerFusion>());
-    fusions.push_back(std::make_shared<opt::UsePastEmbedding>());
   }
   return fusions;
 }
@@ -346,11 +345,6 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
     if (param->fusion_blacklists.find(pass_name) != param->fusion_blacklists.end()) {
       MS_LOG(INFO) << "Disable fusion: " << pass_name;
       continue;
-    }
-    if (param->optimize_transformer) {
-      if (pass_name == "ConstFoldPass") {
-        continue;
-      }
     }
     fusion_pm->AddPass(pass_ptr);
   }
@@ -670,12 +664,10 @@ int AnfTransform::RunPass(const FuncGraphPtr &old_graph, const std::shared_ptr<C
     return RET_ERROR;
   }
 
-  if (!param->optimize_transformer) {
-    status = RunConstFoldPass(old_graph, param);
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Run const fold pass failed.";
-      return RET_ERROR;
-    }
+  status = RunConstFoldPass(old_graph, param);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Run const fold pass failed.";
+    return RET_ERROR;
   }
 
   if (!RunEliminateRedundantPass(old_graph, param)) {
@@ -705,6 +697,20 @@ int AnfTransform::RunPass(const FuncGraphPtr &old_graph, const std::shared_ptr<C
   }
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Run transpose opt pass failed.";
+    return RET_ERROR;
+  }
+
+  if (CheckExternalExtension(param)) {
+    MS_LOG(ERROR) << "Unsupported external extension with quantization.";
+    return RET_ERROR;
+  }
+  // QATTransform will infer all subgraphs and should be executed before ControlFlowPass.
+  // After ControlFlowPass, there will be some ops that cannot be handled in the main graph, therefore, The
+  // InferShapePass cannot be executed.
+  auto qat_transform = quant::QATTransform(old_graph, param);
+  status = qat_transform.Transform();
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Do QATTransform failed.";
     return RET_ERROR;
   }
 
@@ -753,18 +759,7 @@ STATUS AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, const std
     return RET_ERROR;
   }
 
-  if (CheckExternalExtension(param)) {
-    MS_LOG(ERROR) << "Unsupported external extension with quantization.";
-    return RET_ERROR;
-  }
-  auto qat_transform = quant::QATTransform(old_graph, param);
-  auto status = qat_transform.Transform();
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Do QATTransform failed.";
-    return RET_ERROR;
-  }
-
-  status = DoQuantize(old_graph, param);
+  auto status = DoQuantize(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Do Quantize failed.";
     return RET_ERROR;
@@ -805,7 +800,8 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
     {"DeleteRedundantTranspose", std::make_shared<opt::DeleteRedundantTranspose>(), false},
     {"SpecialNodePostProcess", std::make_shared<opt::SpecialNodePostProcess>(), false},
     {"DecreaseTransposeAlgo", std::make_shared<opt::DecreaseTransposeAlgo>(fmk, is_train), true},
-    {"RemoveUnusedAddNodePass", std::make_shared<opt::RemoveUnusedAddNodePass>(), false}};
+    {"RemoveUnusedAddNodePass", std::make_shared<opt::RemoveUnusedAddNodePass>(), false},
+    {"ScalarOpPass", std::make_shared<opt::ScalarOpPass>(), true}};
   for (const auto &pass_info : pass_infos) {
     MS_CHECK_TRUE_RET(std::get<1>(pass_info) != nullptr, false);
     PassStorage::StorePass(std::get<0>(pass_info), std::get<1>(pass_info), std::get<opt::kInputIndexTwo>(pass_info));

@@ -30,6 +30,7 @@ Container
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.nn.CellDict
     mindspore.nn.CellList
     mindspore.nn.SequentialCell
 
@@ -423,9 +424,16 @@ LRScheduler subclass dynamically changes the learning rate by calling the `step`
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.nn.StepLR
+    mindspore.nn.ChainedScheduler
+    mindspore.nn.ConstantLR
+    mindspore.nn.ExponentialLR
+    mindspore.nn.LambdaLR
     mindspore.nn.LinearLR
     mindspore.nn.LRScheduler
+    mindspore.nn.MultiplicativeLR
+    mindspore.nn.MultiStepLR
+    mindspore.nn.PolynomialLR
+    mindspore.nn.StepLR
 
 Image Processing Layer
 ----------------------

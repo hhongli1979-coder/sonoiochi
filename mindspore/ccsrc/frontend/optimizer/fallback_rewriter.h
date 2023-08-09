@@ -23,16 +23,16 @@
 #include "frontend/operator/ops.h"
 #include "ir/manager.h"
 #include "abstract/dshape.h"
-#include "pipeline/jit/resource.h"
+#include "pipeline/jit/ps/resource.h"
 
 namespace mindspore {
 /* namespace to support opt */
 namespace opt {
 // Remove the class type from graphs
 bool RewriterBeforeOptA(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager);
-bool RewriterAfterOptA(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource, bool vm_pipeline);
+bool RewriterAfterOptA(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource);
 bool OrderPyExecuteAfterRewriter(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource);
-bool RewriterForExport(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource);
+bool ConvertPyExecuteListInput(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource);
 }  // namespace opt
 }  // namespace mindspore
 

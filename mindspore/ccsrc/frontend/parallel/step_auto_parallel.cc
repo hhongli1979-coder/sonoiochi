@@ -46,12 +46,12 @@
 #include "ir/anf.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "pipeline/jit/pipeline_split.h"
+#include "ops/array_ops.h"
+#include "ops/framework_ops.h"
+#include "ops/math_ops.h"
+#include "ops/other_ops.h"
+#include "ops/sequence_ops.h"
+#include "pipeline/jit/ps/pipeline_split.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
@@ -710,8 +710,10 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
   bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
                 (ParallelContext::GetInstance()->sharding_propagation());
   // Init costs for this edge
-  if (!use_sp && edge_ptr->InitEdgeCost() != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Edge cost initialization failed";
+  if (ParallelContext::GetInstance()->strategy_search_mode() != kRecursiveProgramming) {
+    if (!use_sp && edge_ptr->InitEdgeCost() != SUCCESS) {
+      MS_LOG(EXCEPTION) << "Edge cost initialization failed";
+    }
   }
   node_op_info->AddPrevEdge(edge_ptr);
   prev_op_info->AddSuccEdge(edge_ptr);
@@ -787,7 +789,7 @@ static void ConstructCNodeCostGraphEdges(const mindspore::CNodePtr &cnode, const
         CreateEdgeBetweenTwoOps(prev_op_info, node_op_info, cnode, prev_cnode, prim, prev_prim, output_index, i,
                                 &edge_count);
         break;
-      } else if (prev_prim->name() == prim::kTupleGetItem) {
+      } else if (prev_prim->name() == prim::kPrimTupleGetItem->name()) {
         // In this case, 'prev_anf_node' is 'tuple_getitem', the actual precursor node is node before
         // this 'tuple_getitem'
         output_index = LongToSize(GetValue<int64_t>(GetValueNode(prev_cnode->input(2))));
@@ -800,7 +802,7 @@ static void ConstructCNodeCostGraphEdges(const mindspore::CNodePtr &cnode, const
           MS_LOG(EXCEPTION) << "Did not create OperatorInfo for : " << prev_prim->name();
         }
         is_before_tuple_get_item = true;
-      } else if (prev_prim->name() == prim::kMakeTuple) {
+      } else if (prev_prim->name() == kMakeTupleOpName) {
         if (!is_before_tuple_get_item) {
           CreateEdgeAccrossMakeList(cnode, prim, node_op_info, &prev_cnode, &prev_prim_anf_node, &prev_prim,
                                     &edge_count);
@@ -813,10 +815,10 @@ static void ConstructCNodeCostGraphEdges(const mindspore::CNodePtr &cnode, const
           break;
         }
         is_before_tuple_get_item = false;
-      } else if (prev_prim->name() == prim::kMakeList) {
+      } else if (prev_prim->name() == kMakeListOpName) {
         CreateEdgeAccrossMakeList(cnode, prim, node_op_info, &prev_cnode, &prev_prim_anf_node, &prev_prim, &edge_count);
         break;
-      } else if (prev_prim->name() == prim::kDepend || prev_prim->name() == prim::kLoad) {
+      } else if (prev_prim->name() == kDependOpName || prev_prim->name() == kLoadOpName) {
         // In this case, 'prev_anf_node' is 'depend', the actual precursor node is node before
         // this 'depend'
         prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
@@ -1015,6 +1017,7 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
     if (ParallelContext::GetInstance()->strategy_search_mode() == kRecursiveProgramming) {
       (void)GenerateStrategiesByOperatorInfoPtr(operator_info);
       (void)GenerateStrategiesByOperatorInfoPtr(pre_operator_info);
+      ConstructCNodeCostGraphEdges(cnode, all_nodes);
     }
     if (is_prev_param) {
       auto reshape_info1 = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
@@ -1042,6 +1045,7 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
         // 如果是双递归的话枚举reshape的后向算子的策略
         if (ParallelContext::GetInstance()->strategy_search_mode() == kRecursiveProgramming) {
           (void)GenerateStrategiesByOperatorInfoPtr(op_index.first);
+          ConstructCNodeCostGraphEdges(op_index.first->cnode(), all_nodes);
         }
         auto op_cost = op_index.first->strategy_cost();
         (void)next_costs_index.emplace_back(std::make_pair(op_cost, op_index.second));
@@ -1178,7 +1182,7 @@ std::vector<std::vector<std::string>> RecInputTensorNames(const std::map<std::st
 
 CNodePtr GetInternalOperatorInfo(const CNodePtr &cnode, const ValueNodePtr &prim_anf_node) {
   auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
-  if (prim->name() == prim::kTupleGetItem || prim->name() == DEPEND) {
+  if (prim->name() == prim::kPrimTupleGetItem->name() || prim->name() == DEPEND) {
     auto prev_cnode = cnode->input(1)->cast<CNodePtr>();
     if (prev_cnode == nullptr || !IsValueNode<Primitive>(prev_cnode->input(0))) {
       return nullptr;
@@ -1202,7 +1206,7 @@ CNodePtr GetInternalOperatorInfo(const CNodePtr &cnode, const ValueNodePtr &prim
     }
 
     auto prev_prim = prev_cnode->input(0)->cast<ValueNodePtr>()->value()->cast<PrimitivePtr>();
-    while (prev_prim->name() == prim::kTupleGetItem || prev_prim->name() == DEPEND) {
+    while (prev_prim->name() == prim::kPrimTupleGetItem->name() || prev_prim->name() == DEPEND) {
       prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
       if (prev_cnode == nullptr || !IsValueNode<Primitive>(prev_cnode->input(0))) {
         return nullptr;

@@ -243,11 +243,6 @@ class ExpandDims(PrimitiveWithCheck):
         >>> print(output)
         [[[2. 2.]
           [2. 2.]]]
-        >>> input_tensor = Tensor(2.1+2j, mindspore.complex64)
-        >>> expand_dims = ops.ExpandDims()
-        >>> output = expand_dims(input_tensor, 0)
-        >>> print(output)
-        [2.1+2.j]
     """
 
     @prim_attr_register
@@ -814,11 +809,6 @@ class Squeeze(Primitive):
         [[1. 1.]
          [1. 1.]
          [1. 1.]]
-        >>> input_x = Tensor(2.1+2j, mindspore.complex64)
-        >>> squeeze = ops.Squeeze()
-        >>> output = squeeze(input_x)
-        >>> print(output)
-        (2.1+2j)
     """
 
     @prim_attr_register
@@ -3557,9 +3547,7 @@ class StridedSlice(PrimitiveWithInfer):
     Inputs:
         - **input_x** (Tensor) - The input Tensor to be extracted from.
         - **begin** (tuple[int]) - A tuple which represents the location where to start.
-          Only non-negative int is allowed.
         - **end** (tuple[int]) - A tuple or which represents the maximum location where to end.
-          Only non-negative int is allowed.
         - **strides** (tuple[int]) - A tuple which represents the strides is continuously added
           before reaching the maximum location. Only int is allowed, it can be negative
           which results in reversed slicing.
@@ -6196,14 +6184,6 @@ class BroadcastTo(PrimitiveWithCheck):
         >>> print(output)
         [[1. 1.]
          [2. 2.]]
-        >>>
-        >>> shape = (1, 3, 3)
-        >>> x = Tensor(2.1+2j, mindspore.complex64)
-        >>> output = ops.BroadcastTo(shape=shape)(x)
-        >>> print(output)
-        [[[2.1+2.j 2.1+2.j 2.1+2.j]
-         [2.1+2.j 2.1+2.j 2.1+2.j]
-         [2.1+2.j 2.1+2.j 2.1+2.j]]]
     """
 
     @prim_attr_register
@@ -6343,7 +6323,12 @@ class ReverseSequence(PrimitiveWithInfer):
 
     Raises:
         TypeError: If `seq_dim` or `batch_dim` is not an int.
-        ValueError: If value of `batch_dim` is equal to or greater than length of shape of `x` .
+        ValueError: If :math:`len(seq_lengths) != x.shape[batch_dim]`.
+        ValueError: If :math:`batch_dim == seq_dim`.
+        ValueError: If :math:`seq_dim < 0` or :math:`seq_dim >= len(x.shape)`.
+        ValueError: If :math:`batch_dim < 0` or :math:`batch_dim >= len(x.shape)`.
+        RuntimeError: If any value of `seq_lengths` is less than 0.
+        RuntimeError: If any value of `seq_lengths` is larger than `x.shape[seq_dim]`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

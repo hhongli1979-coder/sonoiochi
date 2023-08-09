@@ -19,7 +19,9 @@
 #include <vector>
 #include <memory>
 #include <string>
-
+#include <utility>
+#include <set>
+#include <algorithm>
 #include "mindspore/core/ops/framework_ops.h"
 #include "mindspore/core/ops/structure_ops.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -28,7 +30,9 @@
 #include "ir/func_graph_cloner.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindspore/core/ops/packfunc.h"
-#include "pipeline/jit/parse/parse.h"
+#include "pipeline/jit/ps/parse/parse.h"
+#include "pipeline/pynative/predict_out_type_map.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace expander {
@@ -47,7 +51,8 @@ FuncGraphPtr UpdateReusingGraphForPack(const FuncGraphPtr &reusing_graph, const 
     pack_node->add_input(param);
   }
   reusing_graph->set_has_vararg(false);
-  reusing_graph->set_attr("reuse", MakeValue(True));
+  reusing_graph->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
+  reusing_graph->set_flag(FUNC_GRAPH_FLAG_CELL_REUSE, true);
   auto prim_py = GetPackFuncPrimitive(reusing_graph);
   prim_py->AddAttr("reuse", MakeValue(True));
   return reusing_graph;
@@ -74,6 +79,28 @@ void GenerateTopGraphParams(const py::object &obj, std::vector<AnfNodePtr> *para
 
 void GetPackGraphParams(const FuncGraphPtr &fg, std::vector<AnfNodePtr> *parameters) {
   return GenerateTopGraphParams(GetPackFuncPrimitive(fg)->GetPyObj().attr("cell_obj"), parameters);
+}
+
+void GetSubPackGraphParams(const FuncGraphPtr &fg, const FuncGraphPtr &g, std::vector<AnfNodePtr> *parameters,
+                           std::set<const AnfNode *> *memo) {
+  std::vector<AnfNodePtr> p;
+  GetPackGraphParams(g, &p);
+  for (auto &item : p) {
+    if (item->cast<ParameterPtr>()->has_default()) {
+      auto node = g->get_return()->input(kIndex1);
+      auto pack_node = node->cast<CNodePtr>();
+      pack_node->add_input(item);
+      if (memo->emplace(item.get()).second) {
+        g->add_parameter_obj_node(item);
+        auto &node_users = fg->manager()->node_users();
+        auto &users_node = node_users[item];
+        users_node.add({node, SizeToInt(pack_node->size() - 1)});
+        (void)parameters->emplace_back(item);
+      }
+    }
+  }
+  auto prim_py = GetPackFuncPrimitive(g);
+  prim_py->AddAttr("reuse", MakeValue(True));
 }
 
 namespace {
@@ -113,37 +140,140 @@ void ReorderParamsForReuseGraph(const FuncGraphPtr &graph, const PrimitivePyPtr 
     });
     if (found_in_fv_list != old_params.end()) {
       new_params.push_back(*found_in_fv_list);
+    } else {
+      new_params.push_back(i);
     }
   }
   graph->set_parameters(new_params);
   return;
 }
 
-FuncGraphPtr PostProcessForReuseGraph(const FuncGraphPtr &graph, const PrimitivePyPtr &prim_py) {
-  ReorderParamsForReuseGraph(graph, prim_py);
-  FuncGraphVector func_graphs = {graph};
+void GetTrainableParameters(const FuncGraphPtr &fg, std::vector<AnfNodePtr> *parameters) {
+  std::set<const AnfNode *> memo;
+  for (auto &item : fg->parameter_obj_nodes()) {
+    if (item->cast<ParameterPtr>()->has_default() && memo.emplace(item.get()).second) {
+      parameters->push_back(item);
+    }
+  }
+  auto used_fgs = fg->func_graphs_used_total();
+  for (auto &g : used_fgs) {
+    for (auto &item : g->parameter_obj_nodes()) {
+      if (item->cast<ParameterPtr>()->has_default() && memo.emplace(item.get()).second) {
+        parameters->push_back(item);
+      }
+    }
+  }
+}
+
+FuncGraphPtr GenerateReusingGraph(const FuncGraphPtr &fg) {
+  std::vector<AnfNodePtr> parameters;
+  GetTrainableParameters(fg, &parameters);
+  FuncGraphVector func_graphs = {fg};
   Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(), std::make_shared<TraceGraphReusing>());
   cloner.Run();
-  auto cloned_fg_iter = cloner.cloned_func_graphs().find(graph);
-  if (cloned_fg_iter == cloner.cloned_func_graphs().end()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Clone func graph failed! " << graph->ToString();
+  auto cloned_fg_iter = cloner.cloned_func_graphs().find(fg);
+  auto reusing_graph = cloned_fg_iter->second;
+  auto &cloned_nodes = cloner.cloned_nodes();
+  auto manager = fg->manager();
+  for (auto &fv : parameters) {
+    TraceGuard guard(std::make_shared<TraceGraphReusing>(fv->debug_info()));
+    auto param = reusing_graph->add_parameter();
+    param->set_name(fv->cast<ParameterPtr>()->name());
+    param->set_abstract(fv->cast<ParameterPtr>()->abstract());
+    auto &node_users = manager->node_users()[fv];
+    for (auto &n : node_users) {
+      auto iter = cloned_nodes.find(n.first);
+      if (iter == cloned_nodes.end()) {
+        continue;
+      }
+      auto repl_n = iter->second->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(repl_n);
+      repl_n->set_input(IntToSize(n.second), param);
+    }
   }
-  auto fg = cloned_fg_iter->second;
-  fg->set_flag(FUNC_GRAPH_FLAG_CELL_REUSE, true);
-  fg->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
-  fg->set_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE, true);
+  return reusing_graph;
+}
+
+FuncGraphPtr PostProcessForReuseGraph(const FuncGraphPtr &graph, const PrimitivePyPtr &prim_py) {
+  auto mng = graph->manager();
+  if (mng == nullptr) {
+    mng = Manage(graph, false);
+    graph->set_manager(mng);
+  }
+  auto fg = GenerateReusingGraph(graph);
+  ReorderParamsForReuseGraph(fg, prim_py);
   return fg;
 }
+
+size_t GetSizeByAbstract(const AbstractBasePtr &abs) {
+  if (!abs->isa<abstract::AbstractSequence>()) {
+    return 1;
+  }
+  auto tuple_abstract = abs->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(tuple_abstract);
+  return tuple_abstract->elements().size();
+}
+
+void SetOutputNum(const PrimitivePyPtr &prim_py, const AnfNodePtr &out_node) {
+  if (prim_py->HasAttr("output_num")) {
+    return;
+  }
+  // If the output node is a variable output such as IdentityN op, it cannot be set the 'output_num'.
+  auto cnode = out_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  std::vector<AnfNodePtr> output_nodes;
+  if (IsPrimitive(cnode, prim::kPrimMakeTuple)) {
+    size_t tuple_input_num = cnode->size() - 1;
+    for (size_t j = 0; j < tuple_input_num; ++j) {
+      if (auto node = common::AnfAlgo::VisitKernel(cnode, j).first; node->isa<CNode>()) {
+        output_nodes.push_back(node);
+      }
+    }
+  } else {
+    if (auto node = common::AnfAlgo::VisitKernel(cnode, 0).first; node->isa<CNode>()) {
+      output_nodes.push_back(node);
+    }
+  }
+  auto output_num_is_fixed = [](const TypePtr &type) -> bool {
+    return type == kTensorType || (type->isa<Tuple>() && type != kTuple);
+  };
+  for (const auto &node : output_nodes) {
+    const auto &node_prim = GetCNodePrimitive(node);
+    MS_EXCEPTION_IF_NULL(node_prim);
+    auto op_name = node_prim->name();
+    auto out_type = pynative::PredictOutTypeByName(op_name);
+    if (!output_num_is_fixed(out_type)) {
+      MS_LOG_DEBUG << "For " << op_name << ", the number of outputs is not fixed.";
+      return;
+    }
+  }
+  py::object add_prim_func = prim_py->GetPyObj().attr("add_prim_attr");
+  add_prim_func("output_num", GetSizeByAbstract(out_node->abstract()));
+}
 }  // namespace
+
 using PackGraphMap = std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr,
                                         abstract::AbstractBasePtrListHasher, abstract::AbstractBasePtrListEqual>;
 
-static std::unordered_map<std::string, PackGraphMap> pack_graph_cache;
-void ClearAllCache() { pack_graph_cache.clear(); }
+// GraphMode needs to clear the PackCache after compilation, but PyNativeMode needs to keep the PackCache.
+static std::unordered_map<std::string, PackGraphMap> pynative_pack_cache;
+static std::unordered_map<std::string, PackGraphMap> graph_pack_cache;
+
+void ClearCompileAllCache() { graph_pack_cache.clear(); }
+
+void ClearAllCache() {
+  graph_pack_cache.clear();
+  pynative_pack_cache.clear();
+}
 
 FuncGraphPtr ExpandPackFunc(const PrimitivePtr &prim, const abstract::AbstractBasePtrList &abs_list) {
+  if (IsAbstractDynamicShape(abs_list)) {
+    MS_LOG(WARNING) << "Dynamic shape operator is not fully supported in trace graph capturing. Please check the "
+                       "dump-ir to confirm its correctness.";
+  }
   auto key = GetValue<std::string>(prim->GetAttr("unique_key"));
   PackExpander::is_pynative_mode = GetValue<bool>(prim->GetAttr("is_pynative_mode"));
+  auto &pack_graph_cache = PackExpander::is_pynative_mode ? pynative_pack_cache : graph_pack_cache;
   auto &graph_map = pack_graph_cache[key];
   auto it = graph_map.find(abs_list);
   if (it != graph_map.end()) {
@@ -153,7 +283,6 @@ FuncGraphPtr ExpandPackFunc(const PrimitivePtr &prim, const abstract::AbstractBa
   MS_EXCEPTION_IF_NULL(prim_py);
   auto expander = expander::PackExpander::Instance();
   bool reuse = prim->HasAttr("reuse");
-  expander->SetReuse(reuse);
   abstract::AbstractBasePtrList new_abs_list;
   for (auto &i : abs_list) {
     if (reuse && i->cast_ptr<abstract::AbstractRefTensor>()) {
@@ -164,20 +293,32 @@ FuncGraphPtr ExpandPackFunc(const PrimitivePtr &prim, const abstract::AbstractBa
   FuncGraphPtr graph;
   {
     py::gil_scoped_acquire acquire;
+    py::object cell_obj = prim_py->GetPyObj().attr("cell_obj");
     py::object expand_func = prim_py->GetPyObj().attr("__expand__");
-    py::object inputs = expander->BeginGraph(new_abs_list);
+    py::object inputs = expander->BeginGraph(cell_obj, new_abs_list);
     py::object output = expand_func(inputs);
-    graph = expander->EndGraph(output);
+    graph = expander->EndGraph(cell_obj, output);
     if (reuse) {
       graph = PostProcessForReuseGraph(graph, prim_py);
     }
     graph_map[abs_list] = graph;
+    MS_EXCEPTION_IF_NULL(graph);
+    if (PackExpander::is_pynative_mode) {
+      auto output_node = graph->output();
+      auto abs = output_node->abstract();
+      if (!IsAbstractOutputTensor(abs)) {
+        MS_EXCEPTION(ValueError)
+          << "The output of trace captured graph should be one or more flattened Tensor, bug get "
+          << abs->BuildType()->ToString() << ".";
+      }
+      // In order to be able to get the specific output type in PredictOutputType
+      SetOutputNum(prim_py, output_node);
+    }
   }
   static const bool dump_result = (common::GetEnv("MS_DEV_DUMP_PACK") == "on");
   if (dump_result) {
     DumpIR("pack_func_" + key + ".ir", graph, true);
   }
-  expander->SetReuse(false);
   return graph;
 }
 
@@ -196,26 +337,12 @@ class PackFuncInfer : public abstract::OpInferBase {
 
   AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const override {
-    if (IsAbstractDynamicShape(input_args)) {
-      MS_LOG(WARNING) << "Dynamic shape operator is not fully supported in trace graph capturing. Please check the "
-                         "dump-ir to confirm its correctness.";
-    }
     auto graph = ExpandPackFunc(primitive, input_args);
-    MS_EXCEPTION_IF_NULL(graph);
-    // the python primitive object may be used in different places with different inputs, so we
-    // cannot save the graph in graph mode. But for pynative mode, this primitive is inferred
-    // in forward thread sequentially and deep copied to backend runtime, so we can save graph
-    // in attr to save performance.
-    auto abs = graph->output()->abstract();
+    // Infer under pynative directly calls the ExpandPackFunc
     if (PackExpander::is_pynative_mode) {
-      primitive->set_attr("recent_graph", graph);
-      if (!IsAbstractOutputTensor(abs)) {
-        MS_EXCEPTION(ValueError)
-          << "The output of trace captured graph should be one or more flattened Tensor, bug get "
-          << abs->BuildType()->ToString() << ".";
-      }
+      return nullptr;
     }
-    return abs;
+    return graph->output()->abstract();
   }
 };
 }  // namespace expander

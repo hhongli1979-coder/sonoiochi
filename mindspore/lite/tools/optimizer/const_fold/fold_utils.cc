@@ -119,7 +119,7 @@ kernel::KernelExec *GetKernelExec(std::vector<Tensor *> inputs, std::vector<Tens
     return nullptr;
   }
   MS_CHECK_TRUE_MSG(parameter != nullptr, nullptr, "parameter is nullptr");
-  parameter->thread_num_ = 1;
+  parameter->thread_num_ = context->thread_num_;
   ret = KernelInferShape(inputs, *outputs, parameter);
   if (ret != lite::RET_OK && (ret != lite::RET_INFER_INVALID || !IsInferInRunning(cnode))) {
     if (parameter->destroy_func_ != nullptr) {
@@ -297,6 +297,7 @@ int ConstFoldProcessor::DoConstantFold(const FuncGraphPtr &func_graph, const CNo
     return lite::RET_ERROR;
   }
   for (auto output_tensor : output_tensors) {
+    output_tensor->set_allocator(context_->allocator);
     auto status = output_tensor->MallocData();
     if (status != lite::RET_OK) {
       MS_LOG(ERROR) << "MallocData failed";

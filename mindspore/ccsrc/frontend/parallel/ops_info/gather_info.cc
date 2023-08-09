@@ -831,7 +831,9 @@ Status ShardAxisImpl::InferGroup() {
   }
 
   MS_LOG(INFO) << name_ << ": The group ranks is " << group_devices;
-  if (g_device_manager->CreateGroup(group_devices, &group_) != SUCCESS) {
+  auto is_global_group = group_devices.size() == g_device_manager->GetDeviceListInThisStage().size();
+  MS_LOG(INFO) << name_ << ": is_global_group " << is_global_group << group_devices.size();
+  if (g_device_manager->CreateGroup(group_devices, &group_, is_global_group) != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": create reduce group failed in table row split.";
     return FAILED;
   }
@@ -1293,6 +1295,10 @@ std::shared_ptr<Strategies> GatherInfo::GenerateBatchStrategies() {
   index_strategy.push_back(stage_device_size_);
   for (size_t i = 1; i < inputs_shape_[1].size(); i++) {
     index_strategy.push_back(1);
+  }
+
+  if (batch_dims_ > 0 && !param_strategy.empty()) {
+    param_strategy[0] = stage_device_size_;
   }
   Strategies strategy_v = {param_strategy, index_strategy};
   return std::make_shared<Strategies>(strategy_v);

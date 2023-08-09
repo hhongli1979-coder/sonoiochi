@@ -36,10 +36,6 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     :template: classtemplate.rst
 
     mindspore.ops.constexpr
-    mindspore.ops.custom_info_register
-    mindspore.ops.kernel
-    mindspore.ops.op_info_register
-    mindspore.ops.prim_attr_register
 
 神经网络层算子
 ----------------
@@ -60,6 +56,7 @@ MindSpore中 `mindspore.ops.primitive` 接口与上一版本相比，新增、�
     mindspore.ops.Conv3D
     mindspore.ops.Conv3DTranspose
     mindspore.ops.CTCGreedyDecoder
+    mindspore.ops.Dense
     mindspore.ops.Dropout
     mindspore.ops.Dropout2D
     mindspore.ops.Dropout3D
@@ -474,7 +471,6 @@ Array操作
     mindspore.ops.DepthToSpace
     mindspore.ops.Diag
     mindspore.ops.DType
-    mindspore.ops.Eig
     mindspore.ops.ExpandDims
     mindspore.ops.FillDiagonal
     mindspore.ops.FillV2
@@ -519,7 +515,6 @@ Array操作
     mindspore.ops.NonZero
     mindspore.ops.ParallelConcat
     mindspore.ops.PopulationCount
-    mindspore.ops.Qr
     mindspore.ops.RandomShuffle
     mindspore.ops.Range
     mindspore.ops.Rank
@@ -709,6 +704,8 @@ Parameter操作算子
     :template: classtemplate.rst
 
     mindspore.ops.Custom
+    mindspore.ops.custom_info_register
+    mindspore.ops.kernel
 
 光谱算子
 ----------

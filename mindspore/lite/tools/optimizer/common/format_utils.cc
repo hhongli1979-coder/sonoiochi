@@ -73,6 +73,7 @@
 #include "ops/strided_slice.h"
 #include "ops/grid_sampler_2d.h"
 #include "ops/deformable_conv2d.h"
+#include "ops/roi_align.h"
 #include "tools/lite_exporter/fetch_content.h"
 #include "nnacl/op_base.h"
 #include "tools/common/graph_util.h"
@@ -105,6 +106,7 @@ static const std::unordered_map<std::string, std::vector<size_t>> NHWCOpMap = {
   {ops::kNamePReLUFusion, {1}},
   {ops::kNameResize, {1}},
   {ops::kNameResizeGrad, {}},
+  {ops::kNameROIAlign, {1}},
   {ops::kNameROIPooling, {1}},
   {ops::kNameSGD, {2}},
   {ops::kNameSpaceToBatch, {1}},
@@ -139,6 +141,7 @@ static const std::unordered_map<std::string, std::vector<size_t>> ToNCHWOpMap = 
   {ops::kNamePReLUFusion, {1}},
   {ops::kNameResize, {1}},
   {ops::kNameResizeGrad, {}},
+  {ops::kNameROIAlign, {1}},
   {ops::kNameROIPooling, {1}},
   {ops::kNameSGD, {2}},
   {ops::kNameSpaceToBatch, {1}},
@@ -279,7 +282,7 @@ bool IsMonadNode(const AnfNodePtr &node) {
 
 bool IsSpecialType(const CNodePtr &cnode) {
   return CheckPrimitiveType(cnode, prim::kPrimTupleGetItem) || CheckPrimitiveType(cnode, prim::kPrimDepend) ||
-         CheckPrimitiveType(cnode, prim::kPrimMakeTuple) || CheckPrimitiveType(cnode, kPrimMakeTupleV2) ||
+         CheckPrimitiveType(cnode, prim::kPrimMakeTuple) || CheckPrimitiveType(cnode, prim::kPrimMakeTupleV2) ||
          CheckPrimitiveType(cnode, prim::kPrimReturn);
 }
 
@@ -328,13 +331,15 @@ int SetAbstractTensorInfo(const AbstractBasePtr &abstract) {
     return RET_ERROR;
   }
   TypeId type = lite::GetAbstractTensorDtype(abstract->cast<abstract::AbstractTensorPtr>());
-
-  auto tensor_info = std::make_shared<tensor::Tensor>(type, shape);
-  if (tensor_info == nullptr) {
-    MS_LOG(ERROR) << "new tensor::Tensor failed";
-    return RET_ERROR;
+  // For kObjectTypeTensorType, the abstract value is TensorList amd does not need to reset.
+  if (type != kObjectTypeTensorType) {
+    auto tensor_info = std::make_shared<tensor::Tensor>(type, shape);
+    if (tensor_info == nullptr) {
+      MS_LOG(ERROR) << "new tensor::Tensor failed";
+      return RET_ERROR;
+    }
+    abstract->set_value(tensor_info);
   }
-  abstract->set_value(tensor_info);
   return RET_OK;
 }
 

@@ -26,7 +26,9 @@ void ApplyGradientDescentKernelMod::LaunchKernel(const std::vector<kernel::Addre
   T *alpha = GetDeviceAddress<T>(inputs, kIndex1);
   T *delta = GetDeviceAddress<T>(inputs, kIndex2);
   T *output = GetDeviceAddress<T>(outputs, kIndex0);
-  CalApplyGradientDescent(input_size_, var, alpha, delta, output, reinterpret_cast<cudaStream_t>(stream_ptr));
+  auto status =
+    CalApplyGradientDescent(input_size_, var, alpha, delta, output, reinterpret_cast<cudaStream_t>(stream_ptr));
+  CHECK_CUDA_STATUS(status, kernel_name_);
 }
 
 std::vector<std::pair<KernelAttr, ApplyGradientDescentKernelMod::LaunchFunc>>

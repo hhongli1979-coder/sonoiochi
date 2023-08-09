@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_UTILS_H_
 
 #include <string>
+#include <unordered_set>
 #include "include/transform/graph_ir/types.h"
 #include "utils/phase.h"
 
@@ -30,6 +31,7 @@ std::string GetGraphName(const FuncGraphPtr &graph);
 OptionMap GetComputeGraphOptions(const ShapeArray &input_shapes, bool is_dynamic_shape);
 void GetComputeGraphReuseOptions(const FuncGraphPtr &graph, OptionMap *option);
 bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map, bool export_air);
+bool AddFakeGraph(const FuncGraphPtr &anf_graph);
 bool IsGeTrain();
 inline std::string GetPhasePrefix() {
   const std::string &phase = PhaseManager::GetInstance().phase();
@@ -40,6 +42,14 @@ inline std::string GetPhasePrefix() {
 
   return "";
 }
+
+class InferNeedUpdateParaNames {
+ public:
+  std::unordered_set<std::string> &GetInferParameterNames() { return infer_need_update_para_names; }
+
+ private:
+  std::unordered_set<std::string> infer_need_update_para_names;
+};
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

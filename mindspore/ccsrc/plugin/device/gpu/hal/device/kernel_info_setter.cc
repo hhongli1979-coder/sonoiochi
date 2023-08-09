@@ -20,12 +20,15 @@
 #include <tuple>
 #include <string>
 #include <set>
-#include "mindspore/core/ops/sparse_ops.h"
-#include "mindspore/core/ops/conv_pool_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
 #include "kernel/framework_utils.h"
+#include "ops/random_op_name.h"
+#include "ops/nn_optimizer_op_name.h"
+#include "ops/sparse_ops.h"
+#include "ops/conv_pool_ops.h"
+#include "ops/nn_ops.h"
+#include "ops/array_ops.h"
+#include "ops/framework_ops.h"
+#include "kernel/common_utils.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "kernel/kernel.h"
@@ -39,7 +42,7 @@
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"
-#include "mindspore/core/ops/op_name.h"
+#include "ops/op_name.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 
 namespace mindspore {
@@ -54,7 +57,7 @@ static const std::set<std::string> kVmapGPUWhiteList = {kUnsortedSegmentSumOpNam
                                                         kUniqueWithPadOpName,
                                                         kMaskedFillOpName,
                                                         kDataFormatDimMapOpName,
-                                                        kInstanceNorm,
+                                                        kInstanceNormOpName,
                                                         kInstanceNormGradOpName,
                                                         kRandomChoiceWithMaskOpName,
                                                         kAdamOpName,
@@ -66,9 +69,9 @@ static const std::set<std::string> kVmapGPUWhiteList = {kUnsortedSegmentSumOpNam
                                                         kApplyAdamWithAmsgradOpName,
                                                         kApplyAdamWithAmsgradV2OpName,
                                                         kApplyProximalAdagradOpName,
-                                                        prim::kMatrixBandPart,
-                                                        prim::kDiag,
-                                                        prim::kSparseSegmentMean};
+                                                        kMatrixBandPartOpName,
+                                                        kDiagOpName,
+                                                        kSparseSegmentMeanOpName};
 
 kernel::OpImplyType GetImplyType(KernelType kernel_type) {
   kernel::OpImplyType imply_type =
@@ -554,6 +557,9 @@ bool GetSelectKernelResult(const CNodePtr &kernel_node,
                            const std::shared_ptr<KernelBuildInfo::KernelBuildInfoBuilder> &builder,
                            KernelType *kernel_type,
                            std::vector<std::tuple<size_t, TypeId, TypeId>> *input_reduce_index) {
+  MS_EXCEPTION_IF_NULL(builder);
+  MS_EXCEPTION_IF_NULL(kernel_type);
+  MS_EXCEPTION_IF_NULL(input_reduce_index);
   bool result = false;
   std::vector<std::tuple<size_t, TypeId, TypeId>> output_reduce_index;
   if (IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
@@ -665,7 +671,7 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   std::vector<TypeId> inputs_type;
   size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
-    inputs_format.emplace_back(kOpFormat_DEFAULT);
+    (void)inputs_format.emplace_back(kOpFormat_DEFAULT);
     inputs_type.push_back(common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel_node, input_index));
   }
 
@@ -678,7 +684,7 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   } else {
     size_t output_num = AnfAlgo::GetOutputElementNum(kernel_node);
     for (size_t output_index = 0; output_index < output_num; ++output_index) {
-      outputs_format.emplace_back(kOpFormat_DEFAULT);
+      (void)outputs_format.emplace_back(kOpFormat_DEFAULT);
       outputs_type.push_back(common::AnfAlgo::GetOutputInferDataType(kernel_node, output_index));
     }
   }

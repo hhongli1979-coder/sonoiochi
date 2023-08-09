@@ -52,18 +52,23 @@ void ExitActor::FetchInput(OpContext<DeviceTensor> *const context) {
 
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
   CopyDeviceAddress(context);
-
-  auto data_iter = output_branch_data_.find(output_branch_id_);
-  if (data_iter != output_branch_data_.end()) {
-    for (auto &output_data : data_iter->second) {
-      MS_EXCEPTION_IF_NULL(output_data.second);
-      if (output_data.first >= input_device_tensors_.size()) {
-        MS_LOG(EXCEPTION) << "Invalid from index:" << output_data.first << " for actor:" << GetAID()
-                          << " to actor:" << output_data.second->op_id_ << " to index:" << output_data.second->index_;
+  if (output_branch_dynamic_len_index_.find(output_branch_id_) == output_branch_dynamic_len_index_.end()) {
+    auto data_iter = output_branch_data_.find(output_branch_id_);
+    if (data_iter != output_branch_data_.end()) {
+      for (auto &output_data : data_iter->second) {
+        MS_EXCEPTION_IF_NULL(output_data.second);
+        if (output_data.first >= input_device_tensors_.size()) {
+          MS_LOG(EXCEPTION) << "Invalid from index:" << output_data.first << " for actor:" << GetAID()
+                            << " to actor:" << output_data.second->op_id_ << " to index:" << output_data.second->index_;
+        }
+        MS_EXCEPTION_IF_NULL(input_device_tensors_[output_data.first]);
+        output_data.second->data_ = input_device_tensors_[output_data.first];
       }
-      MS_EXCEPTION_IF_NULL(input_device_tensors_[output_data.first]);
-      output_data.second->data_ = input_device_tensors_[output_data.first];
     }
+  } else {
+    // The branch id need merge device address.
+    MS_LOG(DEBUG) << "Exit actor:" << GetAID() << " merge output";
+    MergeDynamiclenDeviceAddress(context);
   }
 }
 
@@ -180,6 +185,70 @@ void ExitActor::IncreaseDynamicRefCounts(OpContext<DeviceTensor> *const context)
   }
 }
 
+void ExitActor::MergeDynamiclenDeviceAddress(OpContext<DeviceTensor> *const context) {
+  if (output_branch_dynamic_len_index_.find(output_branch_id_) == output_branch_dynamic_len_index_.end()) {
+    return;
+  }
+  auto real_indexes = output_branch_dynamic_len_index_[output_branch_id_];
+  std::vector<OpPartialPtr> new_partials;
+  std::vector<DeviceTensor *> new_device_tensors;
+  // Collect the new output of actor, merge the device address for dynamic len.
+  for (size_t i = 0; i < real_indexes.size(); ++i) {
+    const auto &indexes = real_indexes[i].first;
+    if (real_indexes[i].second) {
+      std::vector<DeviceTensor *> addr_list;
+      for (size_t index : indexes) {
+        if (index > input_device_tensors_.size()) {
+          std::string error_info = "Invalid real index:" + std::to_string(index) + " for index:" + std::to_string(i) +
+                                   " total size:" + std::to_string(input_device_tensors_.size()) +
+                                   " for actor:" + GetAID().Name();
+          SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+        }
+        if (input_device_tensors_[index] == nullptr) {
+          std::string error_info =
+            "Invalid input device address index:" + std::to_string(index) + " for index:" + std::to_string(i) +
+            " total size:" + std::to_string(input_device_tensors_.size()) + " for actor:" + GetAID().Name();
+          SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+        }
+        addr_list.emplace_back(input_device_tensors_[index]);
+      }
+      DeviceTensor *new_device_tensor = nullptr;
+      MergeDeviceAddress(context, addr_list, &new_device_tensor);
+      new_device_tensors.emplace_back(new_device_tensor);
+      new_partials.emplace_back(nullptr);
+    } else if (indexes.empty() || indexes[0] >= input_partials_.size()) {
+      std::string error_info = "Invalid index num:" + std::to_string(indexes.size()) +
+                               " for index:" + std::to_string(i) + " for actor:" + GetAID().Name();
+      MS_LOG(WARNING) << error_info;
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    } else if (input_partials_[indexes[0]] != nullptr) {
+      new_device_tensors.emplace_back(nullptr);
+      new_partials.emplace_back(input_partials_[indexes[0]]);
+    } else if (input_device_tensors_[indexes[0]] != nullptr) {
+      new_device_tensors.emplace_back(input_device_tensors_[indexes[0]]);
+      new_partials.emplace_back(nullptr);
+    } else {
+      std::string error_info = "Failed to get input for real index:" + std::to_string(indexes[0]) +
+                               " for index:" + std::to_string(i) + " for actor:" + GetAID().Name();
+      MS_LOG(WARNING) << error_info;
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+    }
+  }
+  auto data_iter = output_branch_data_.find(output_branch_id_);
+  if (data_iter != output_branch_data_.end()) {
+    for (auto &output_data : data_iter->second) {
+      MS_EXCEPTION_IF_NULL(output_data.second);
+      if (output_data.first >= new_device_tensors.size()) {
+        MS_EXCEPTION_IF_NULL(output_data.second);
+        MS_LOG(EXCEPTION) << "Invalid from index:" << output_data.first << " for actor:" << GetAID()
+                          << " to actor:" << output_data.second->op_id_ << " to index:" << output_data.second->index_;
+      }
+      MS_EXCEPTION_IF_NULL(new_device_tensors[output_data.first]);
+      output_data.second->data_ = new_device_tensors[output_data.first];
+    }
+  }
+}
+
 void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   // If node is not empty, it is the exit of funcgraph, no need to create device address.
@@ -208,6 +277,7 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
     // Update the real used device context by the input data.
     auto &device_context = device_contexts_[i];
     MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     if (device_context->GetDeviceType() != input_device_tensor->GetDeviceType()) {
       device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
         {input_device_tensor->device_name(), input_device_tensor->device_id()});
@@ -221,7 +291,7 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
     if (!is_dynamic_shapes_[i]) {
       new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(
         nullptr, input_device_tensor->GetSize(), input_device_tensor->format(), input_device_tensor->type_id(),
-        input_device_tensor->host_shape());
+        input_device_tensor->host_shape(), input_device_tensor->user_data());
     } else {
       // If there is a dynamic shape, the shape in the kernel should be used.
       MS_LOG(DEBUG) << "Update dynamic shape in kernel output:" << node_with_index.first->DebugString()
@@ -229,7 +299,7 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
       const auto &host_shape = common::AnfAlgo::GetOutputInferShape(node_with_index.first, node_with_index.second);
       new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(
         nullptr, input_device_tensor->GetSize(), input_device_tensor->format(), input_device_tensor->type_id(),
-        host_shape);
+        host_shape, input_device_tensor->user_data());
     }
     MS_EXCEPTION_IF_NULL(new_device_tensor);
     const auto &swap_manager = device_context->device_res_manager_->swap_manager();

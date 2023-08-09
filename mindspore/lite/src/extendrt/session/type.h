@@ -25,7 +25,7 @@ enum SessionType {
   kSingleOpSession,
   kLiteInferSession,
   kDelegateSession,
-  kBishengSession,
+  kAscendNativeSession,
   kMemoryOffloadSession,
   kNoneSession
 };

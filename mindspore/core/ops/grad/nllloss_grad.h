@@ -18,6 +18,7 @@
 #define MINDSPORE_CORE_OPS_NLLLOSS_GRAD_H_
 
 #include <string>
+#include <vector>
 
 #include "mindapi/base/types.h"
 #include "ops/base_operator.h"

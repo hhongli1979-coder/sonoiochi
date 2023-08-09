@@ -16,249 +16,104 @@
 #include <vector>
 #include <memory>
 #include "common/common_test.h"
+#include "ops/test_ops.h"
 #include "ops/batch_matmul.h"
 #include "ir/dtype/type.h"
 #include "abstract/dshape.h"
 #include "utils/tensor_construct_utils.h"
 #include "ir/primitive.h"
 #include "abstract/abstract_value.h"
-#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
-class TestBmm : public UT::Common {
- public:
-  TestBmm() {}
-  void SetUp() {
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    origin_device_target_ = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  }
-  void TearDown() {
-    auto context_ptr = MsContext::GetInstance();
-    if (context_ptr != nullptr) {
-      context_ptr->set_param<std::string>(MS_CTX_DEVICE_TARGET, origin_device_target_);
-    }
-  }
-
- private:
-  std::string origin_device_target_;
-};
-
-struct TestBmmSuccParams {
+struct BmmParams {
   bool transpose_a;
   bool transpose_b;
   ShapeVector x_shape;
   TypePtr x_type;
   ShapeVector y_shape;
   TypePtr y_type;
+  bool is_success;
   ShapeVector out_shape;
   TypePtr out_type;
 };
 
-class TestBmmSucc : public TestBmm, public testing::WithParamInterface<TestBmmSuccParams> {};
-
-INSTANTIATE_TEST_CASE_P(test_bmm_success, TestBmmSucc,
-                        testing::Values(
-                          TestBmmSuccParams{
-                            false,
-                            false,
-                            ShapeVector{1, 3},
-                            kFloat32,
-                            ShapeVector{3, 1},
-                            kFloat32,
-                            ShapeVector{1, 1},
-                            kFloat32,
-                          },
-                          TestBmmSuccParams{
-                            false,
-                            false,
-                            ShapeVector{3, 1, 3},
-                            kFloat32,
-                            ShapeVector{3, 3, 1},
-                            kFloat32,
-                            ShapeVector{3, 1, 1},
-                            kFloat32,
-                          },
-                          TestBmmSuccParams{
-                            true,
-                            false,
-                            ShapeVector{3, 3, 1},
-                            kFloat32,
-                            ShapeVector{3, 3, 1},
-                            kFloat32,
-                            ShapeVector{3, 1, 1},
-                            kFloat32,
-                          },
-                          TestBmmSuccParams{
-                            false,
-                            true,
-                            ShapeVector{3, 1, 3},
-                            kFloat32,
-                            ShapeVector{3, 1, 3},
-                            kFloat32,
-                            ShapeVector{3, 1, 1},
-                            kFloat32,
-                          },
-                          TestBmmSuccParams{
-                            true,
-                            true,
-                            ShapeVector{3, 1, 3},
-                            kFloat32,
-                            ShapeVector{3, 3, 1},
-                            kFloat32,
-                            ShapeVector{3, 3, 3},
-                            kFloat32,
-                          },
-                          TestBmmSuccParams{
-                            false,
-                            false,
-                            ShapeVector{3, 1, 2, 4},
-                            kFloat32,
-                            ShapeVector{3, 4, 2},
-                            kFloat32,
-                            ShapeVector{3, 3, 2, 2},
-                            kFloat32,
-                          },
-                          TestBmmSuccParams{
-                            false,
-                            false,
-                            ShapeVector{1, 3, 2, 4},
-                            kFloat32,
-                            ShapeVector{3, 1, 4, 2},
-                            kFloat32,
-                            ShapeVector{3, 3, 2, 2},
-                            kFloat32,
-                          },
-                          TestBmmSuccParams{
-                            false,
-                            false,
-                            ShapeVector{3, 2, 4},
-                            kFloat32,
-                            ShapeVector{4, 2},
-                            kFloat32,
-                            ShapeVector{3, 2, 2},
-                            kFloat32,
-                          },
-                          TestBmmSuccParams{
-                            false,
-                            false,
-                            ShapeVector{2, 4},
-                            kFloat32,
-                            ShapeVector{2, 2, 4, 2},
-                            kFloat32,
-                            ShapeVector{2, 2, 2, 2},
-                            kFloat32,
-                          },
-                          TestBmmSuccParams{
-                            false,
-                            false,
-                            ShapeVector{6, 1, 8, 6, 1, 4},
-                            kFloat32,
-                            ShapeVector{6, 4, 1, 1, 8, 1, 4, 6},
-                            kFloat32,
-                            ShapeVector{6, 4, 6, 1, 8, 6, 1, 6},
-                            kFloat32,
-                          }));
-
-TEST_P(TestBmmSucc, bmm) {
-  const auto &param = GetParam();
-  auto prim = std::make_shared<Primitive>(kNameBatchMatMul);
-  ASSERT_NE(prim, nullptr);
-  prim->set_attr("transpose_a", MakeValue<bool>(param.transpose_a));
-  prim->set_attr("transpose_b", MakeValue<bool>(param.transpose_b));
-  auto x = abstract::MakeAbstract(std::make_shared<abstract::Shape>(param.x_shape), param.x_type);
-  auto y = abstract::MakeAbstract(std::make_shared<abstract::Shape>(param.y_shape), param.y_type);
-  auto expect = abstract::MakeAbstract(std::make_shared<abstract::Shape>(param.out_shape), param.out_type);
-  ASSERT_NE(x, nullptr);
-  ASSERT_NE(y, nullptr);
-  auto out_abstract = BatchMatmulInfer(nullptr, prim, {x, y});
-  ASSERT_NE(out_abstract, nullptr);
-  ASSERT_TRUE(*out_abstract == *expect);
-}
-
-struct TestBmmFailParams {
+struct BmmShapes {
   bool transpose_a;
   bool transpose_b;
   ShapeVector x_shape;
-  TypePtr x_type;
   ShapeVector y_shape;
-  TypePtr y_type;
+  bool is_success;
+  ShapeVector out_shape;
 };
 
-class TestBmmFail : public TestBmm, public testing::WithParamInterface<TestBmmFailParams> {};
+struct BmmTypes {
+  TypePtr x_type;
+  TypePtr y_type;
+  bool is_success;
+  TypePtr out_type;
+  TypePtr cast_type;
+};
 
-INSTANTIATE_TEST_CASE_P(test_bmm_fail, TestBmmFail,
-                        testing::Values(
-                          TestBmmFailParams{
-                            false,
-                            false,
-                            ShapeVector{1, 3},
-                            kFloat32,
-                            ShapeVector{2, 1},
-                            kFloat32,
-                          },
-                          TestBmmFailParams{
-                            false,
-                            false,
-                            ShapeVector{3, 1, 3},
-                            kFloat32,
-                            ShapeVector{3, 2, 1},
-                            kFloat32,
-                          },
-                          TestBmmFailParams{
-                            true,
-                            false,
-                            ShapeVector{3, 2, 1},
-                            kFloat32,
-                            ShapeVector{3, 3, 1},
-                            kFloat32,
-                          },
-                          TestBmmFailParams{
-                            false,
-                            true,
-                            ShapeVector{3, 1, 3},
-                            kFloat32,
-                            ShapeVector{3, 1, 2},
-                            kFloat32,
-                          },
-                          TestBmmFailParams{
-                            true,
-                            true,
-                            ShapeVector{3, 1, 3},
-                            kFloat32,
-                            ShapeVector{3, 3, 2},
-                            kFloat32,
-                          },
-                          TestBmmFailParams{
-                            false,
-                            false,
-                            ShapeVector{1},
-                            kFloat32,
-                            ShapeVector{1},
-                            kFloat32,
-                          },
-                          TestBmmFailParams{
-                            false,
-                            false,
-                            ShapeVector{4, 1, 3},
-                            kFloat32,
-                            ShapeVector{4, 3, 1},
-                            kFloat16,
-                          }));
+class TestBmm : public TestOps, public testing::WithParamInterface<std::tuple<BmmShapes, BmmTypes>> {};
 
-TEST_P(TestBmmFail, bmm) {
-  const auto &param = GetParam();
+TEST_P(TestBmm, bmm) {
+  const auto &shape_param = std::get<0>(GetParam());
+  const auto &type_param = std::get<1>(GetParam());
   auto prim = std::make_shared<Primitive>(kNameBatchMatMul);
   ASSERT_NE(prim, nullptr);
-  prim->set_attr("transpose_a", MakeValue<bool>(param.transpose_a));
-  prim->set_attr("transpose_b", MakeValue<bool>(param.transpose_b));
-  auto x = abstract::MakeAbstract(std::make_shared<abstract::Shape>(param.x_shape), param.x_type);
-  auto y = abstract::MakeAbstract(std::make_shared<abstract::Shape>(param.y_shape), param.y_type);
+  prim->set_attr("transpose_a", MakeValue<bool>(shape_param.transpose_a));
+  prim->set_attr("transpose_b", MakeValue<bool>(shape_param.transpose_b));
+  if (type_param.cast_type != nullptr) {
+    prim->set_attr("cast_type", type_param.cast_type);
+  }
+  auto x = abstract::MakeAbstract(std::make_shared<abstract::Shape>(shape_param.x_shape), type_param.x_type);
+  auto y = abstract::MakeAbstract(std::make_shared<abstract::Shape>(shape_param.y_shape), type_param.y_type);
   ASSERT_NE(x, nullptr);
   ASSERT_NE(y, nullptr);
-  ASSERT_ANY_THROW(BatchMatmulInfer(nullptr, prim, {x, y}));
+  if (shape_param.is_success && type_param.is_success) {
+    auto expect = abstract::MakeAbstract(std::make_shared<abstract::Shape>(shape_param.out_shape), type_param.out_type);
+    auto out_abstract = BatchMatmulInfer(nullptr, prim, {x, y});
+    ASSERT_NE(out_abstract, nullptr);
+    ASSERT_TRUE(*out_abstract == *expect);
+  } else {
+    ASSERT_ANY_THROW(BatchMatmulInfer(nullptr, prim, {x, y}));
+  }
 }
+
+INSTANTIATE_TEST_CASE_P(
+  TestBmm, TestBmm,
+  testing::Combine(testing::ValuesIn({
+                     BmmShapes{false, false, {1, 3}, {3, 1}, true, {1, 1}},
+                     BmmShapes{false, false, {3, 1, 3}, {3, 3, 1}, true, {3, 1, 1}},
+                     BmmShapes{true, false, {3, 3, 1}, {3, 3, 1}, true, {3, 1, 1}},
+                     BmmShapes{false, true, {3, 1, 3}, {3, 1, 3}, true, {3, 1, 1}},
+                     BmmShapes{true, true, {3, 1, 3}, {3, 3, 1}, true, {3, 3, 3}},
+                     BmmShapes{false, false, {3, 1, 2, 4}, {3, 4, 2}, true, {3, 3, 2, 2}},
+                     BmmShapes{false, false, {1, 3, 2, 4}, {3, 1, 4, 2}, true, {3, 3, 2, 2}},
+                     BmmShapes{false, false, {3, 2, 4}, {4, 2}, true, {3, 2, 2}},
+                     BmmShapes{false, false, {2, 4}, {2, 2, 4, 2}, true, {2, 2, 2, 2}},
+                     BmmShapes{
+                       false, false, {6, 1, 8, 6, 1, 4}, {6, 4, 1, 1, 8, 1, 4, 6}, true, {6, 4, 6, 1, 8, 6, 1, 6}},
+                     BmmShapes{false, false, {1, 3}, {2, 1}, false},        // 3 != 2
+                     BmmShapes{false, false, {3, 1, 3}, {3, 2, 1}, false},  // 3 != 2
+                     BmmShapes{true, false, {3, 2, 1}, {3, 3, 1}, false},   // 3 != 2
+                     BmmShapes{false, true, {3, 1, 3}, {3, 1, 2}, false},
+                     BmmShapes{true, true, {3, 1, 3}, {3, 3, 2}, false},  // 1 != 2
+                     BmmShapes{false, false, {1}, {1}, false},            // rank must be >= 2
+                   }),
+                   testing::ValuesIn({
+                     BmmTypes{kFloat32, kFloat32, true, kFloat32},
+                     BmmTypes{kFloat16, kFloat16, true, kFloat16},
+                     BmmTypes{kInt32, kInt32, true, kInt32},
+                     BmmTypes{kInt8, kInt8, true, kInt32},                    // int8 * int8 = int32
+                     BmmTypes{kInt8, kInt8, true, kInt16, kInt16},            // cast_type = int16
+                     BmmTypes{kFloat16, kFloat16, true, kFloat32, kFloat32},  // cast_type = fp32
+                     BmmTypes{kFloat32, kFloat32, true, kFloat16, kFloat16},  // cast_type = fp16
+                     BmmTypes{kFloat16, kFloat32, false},
+                     BmmTypes{kInt32, kFloat32, false},
+                     BmmTypes{kInt32, kInt8, false},
+                   })));
 
 /// Feature: BatchMatmul infer
 /// Description: primitive has no attr "transpose_a"

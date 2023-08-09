@@ -16,8 +16,8 @@
 
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include <queue>
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "ops/sequence_ops.h"
+#include "ops/framework_ops.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
@@ -1633,7 +1633,7 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
       dynamic_shape_actor = FetchActor(AnfUtils::GetCustomActorName(from_infer_node));
     }
     MS_EXCEPTION_IF_NULL(dynamic_shape_actor);
-    auto &internal_parameters = dynamic_shape_actor->internal_parameters_[real_from_kernel_with_output_idx.second];
+    auto &internal_parameters = dynamic_shape_actor->internal_parameters_[real_from_kernel_with_output_idx];
     auto repeat_it = std::find_if(internal_parameters.begin(), internal_parameters.end(),
                                   [&internal_parameter](const AnfNodeWeakPtr &internal_parameter_weakptr) {
                                     return internal_parameter == internal_parameter_weakptr.lock();
@@ -1786,7 +1786,8 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
                                  << copy_actor->output_->GetDeviceType()
                                  << ", to device context type:" << to_device_context->GetDeviceType();
     }
-    copy_actor->is_need_update_output_size_ = common::AnfAlgo::IsDynamicShape(to_kernel_with_input_idx.first);
+    copy_actor->is_need_update_output_size_ = common::AnfAlgo::IsDynamicShape(to_kernel_with_input_idx.first) ||
+                                              common::AnfAlgo::IsNodeOutputDynamicShape(to_kernel_with_input_idx.first);
 
     // Link between from actor and copy actor.
     SchedulerHelper::AddDataArrow(from_actor, copy_actor, from_kernel_with_output_idx.second, 0, from_kernel);
@@ -1896,6 +1897,7 @@ void GraphScheduler::LinkControlArrowByAutoMonad(
                                    << front_output_with_index.first->DebugString();
       }
       real_depend_kernel = graph_output_to_actor_[front_output_with_index].second.first;
+      MS_EXCEPTION_IF_NULL(real_depend_kernel);
       const auto &func_graph = real_depend_kernel->func_graph();
       if (func_graph == nullptr || std::dynamic_pointer_cast<KernelGraph>(func_graph) == nullptr) {
         MS_LOG(WARNING) << "Cannot get kernel graph for node:" << real_depend_kernel->DebugString();
@@ -2387,6 +2389,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
   for (const auto &origin_output_order : graph_compiler_info.origin_outputs_order_) {
     const auto &front_output_with_index = origin_output_order.first;
     if (graph_output_to_actor_.count(front_output_with_index) == 0) {
+      MS_EXCEPTION_IF_NULL(front_output_with_index.first);
       MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find graph output by front node:"
                                  << front_output_with_index.first->DebugString();
     }
@@ -2402,6 +2405,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
       real_from_index = 0;
     } else {
       if (from_actor == nullptr) {
+        MS_EXCEPTION_IF_NULL(front_output_with_index.first);
         MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find output actor by front node:"
                                    << front_output_with_index.first->DebugString()
                                    << ", output node:" << real_from_kernel->DebugString();
@@ -2525,6 +2529,7 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
       for (size_t j = 0; j < common::AnfAlgo::GetInputTensorNum(kernel); ++j) {
         const auto &input_node = common::AnfAlgo::GetInputNode(kernel, j);
         const auto &real_input_node = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false).first;
+        MS_EXCEPTION_IF_NULL(real_input_node);
         if (real_input_node->isa<ValueNode>()) {
           PersistDeviceTensorForValueNode(real_input_node, graph, real_device_context);
         }
@@ -2560,6 +2565,7 @@ void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_nod
     auto other_type_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(
       nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
       device_tensor->host_shape());
+    MS_EXCEPTION_IF_NULL(other_type_device_tensor);
     other_type_device_tensor->SetNodeIndex(value_node, 0);
     other_type_device_tensor->set_from_persistent_mem(true);
     SchedulerHelper::AddDeviceTensorStore(front_node.get(), other_type_device_tensor);

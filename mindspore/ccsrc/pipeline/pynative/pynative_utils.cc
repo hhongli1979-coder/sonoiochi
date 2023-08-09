@@ -16,9 +16,9 @@
 #include "pipeline/pynative/pynative_utils.h"
 #include <algorithm>
 #include <vector>
-#include "mindspore/core/ops/sparse_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "ops/sparse_ops.h"
+#include "ops/sequence_ops.h"
+#include "ops/framework_ops.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/optimizer/op_adaptation_info_factory.h"
 #include "pybind_api/ir/primitive_py.h"
@@ -27,8 +27,8 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/debug/anf_ir_dump.h"
-#include "pipeline/jit/parse/resolve.h"
-#include "pipeline/jit/parse/data_converter.h"
+#include "pipeline/jit/ps/parse/resolve.h"
+#include "pipeline/jit/ps/parse/data_converter.h"
 #include "include/common/utils/stub_tensor.h"
 #include "frontend/expander/bprop/bprop.h"
 
@@ -112,6 +112,25 @@ ValuePtr CreateNonTensorByAbstract(const abstract::AbstractBasePtr &abs) {
     return MakeValue(static_cast<double>(0));
   } else {
     MS_LOG(EXCEPTION) << "Get unsupported type " << type_id;
+  }
+}
+
+void PlantTupleParam(const FuncGraphPtr &bprop_graph, const abstract::AbstractSequencePtr &abs_seq,
+                     AnfNodePtrList *make_tuple, AnfNodePtrList *new_param) {
+  MS_EXCEPTION_IF_NULL(bprop_graph);
+  MS_EXCEPTION_IF_NULL(make_tuple);
+  MS_EXCEPTION_IF_NULL(new_param);
+  MS_EXCEPTION_IF_NULL(abs_seq);
+  for (size_t i = 0; i < abs_seq->size(); ++i) {
+    if (abs_seq->elements()[i]->isa<abstract::AbstractSequence>()) {
+      PlantTupleParam(bprop_graph, abs_seq->elements()[i]->cast<abstract::AbstractSequencePtr>(), make_tuple,
+                      new_param);
+    } else if (abs_seq->elements()[i]->isa<abstract::AbstractTensor>()) {
+      auto plant_param = bprop_graph->add_parameter();
+      plant_param->set_abstract(abs_seq->elements()[i]);
+      (void)make_tuple->emplace_back(plant_param);
+      (void)new_param->emplace_back(plant_param);
+    }
   }
 }
 }  // namespace
@@ -553,6 +572,33 @@ void Common::SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info
     MS_LOG(DEBUG) << "Set graph weight parameter " << param->DebugString() << ". Its default value is "
                   << tensor_value->ToString() << ". Its name is: " << param->name();
   }
+}
+
+void Common::ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position) {
+  auto bprop_params = bprop_graph->parameters();
+  auto target_param = bprop_params[position];
+  MS_EXCEPTION_IF_NULL(target_param);
+  const auto &target_abstract = target_param->abstract();
+  MS_EXCEPTION_IF_NULL(target_abstract);
+  if (!target_abstract->isa<abstract::AbstractSequence>()) {
+    MS_LOG(EXCEPTION) << "Get wrong param " << target_abstract->ToString();
+  }
+  MS_LOG(DEBUG) << "Process tuple param " << target_abstract->ToString();
+  auto it = std::find(bprop_params.begin(), bprop_params.end(), target_param);
+  it = bprop_params.erase(it);
+  const auto &abs_seq = target_abstract->cast<abstract::AbstractSequencePtr>();
+  AnfNodePtrList make_tuple{NewValueNode(prim::kPrimMakeTuple)};
+  AnfNodePtrList new_param;
+  PlantTupleParam(bprop_graph, abs_seq, &make_tuple, &new_param);
+  (void)bprop_params.insert(it, new_param.begin(), new_param.end());
+  bprop_graph->set_parameters(bprop_params);
+  auto make_tuple_param = bprop_graph->NewCNode(make_tuple);
+  make_tuple_param->set_abstract(target_abstract);
+  auto manager = bprop_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto tr = manager->Transact();
+  (void)tr.Replace(target_param, make_tuple_param);
+  tr.Commit();
 }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {

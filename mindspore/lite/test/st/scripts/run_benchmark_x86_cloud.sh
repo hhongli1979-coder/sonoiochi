@@ -1,9 +1,11 @@
 #!/bin/bash
 source ./scripts/base_functions.sh
 source ./scripts/run_benchmark_python.sh
+echo "Running mslite test script : run_benchmark_x86_cloud.sh"
 
 # Run on x86 java platform:
 function Run_x86_java() {
+    local elapsed_time ret
     cd ${x86_path} || exit 1
     mkdir java || exit 1
     cp ${x86_path}/mindspore-lite-${version}-linux-x64.tar.gz ./java/ || exit 1
@@ -23,13 +25,16 @@ function Run_x86_java() {
         echo $LD_LIBRARY_PATH >> "${run_x86_java_log_file}"
         echo ${model_name} >> "${run_x86_java_log_file}"
         echo "java -classpath .:${x86_path}/java/mindspore-lite-${version}-linux-x64/runtime/lib/mindspore-lite-java.jar Benchmark ${ms_models_path}/${model_name}.ms '${models_path}'/input_output/input/${model_name}.ms.bin '${models_path}'/input_output/output/${model_name}.ms.out 1" >> "${run_x86_java_log_file}"
+        elapsed_time=$(date +%s.%N)
         java -classpath .:${x86_path}/java/mindspore-lite-${version}-linux-x64/runtime/lib/mindspore-lite-java.jar Benchmark ${ms_models_path}/${model_name}.mindir ${models_path}/input_output/input/${model_name}.bin ${models_path}/input_output/output/${model_name}.out 1 "Runner" >> ${run_x86_java_log_file}
-        if [ $? = 0 ]; then
-            run_result='x86_java: '${model_name}' pass'; echo ${run_result} >> ${run_java_result_file}
+        ret=$?
+        elapsed_time=$(printf %.2f "$(echo "$(date +%s.%N) - $elapsed_time" | bc)")
+        if [ ${ret} = 0 ]; then
+            run_result='x86_java: '${model_name}' '${elapsed_time}' pass'; echo ${run_result} >> ${run_java_result_file}
         else
-            run_result='x86_java: '${model_name}' failed'; echo ${run_result} >> ${run_java_result_file}
+            run_result='x86_java: '${model_name}' '${elapsed_time}' failed'; echo ${run_result} >> ${run_java_result_file}
             cat ${run_x86_java_log_file}
-            cat ${run_java_result_file}
+            Print_Benchmark_Result ${run_java_result_file}
             exit 1
         fi
         sleep 1
@@ -124,13 +129,15 @@ models_posttraining_config=${basepath}/../${config_folder}/models_posttraining_c
 models_dynamic_quant_config=${basepath}/../${config_folder}/models_dynamic_quant_cloud.cfg
 
 models_onnx_reconstitution_config=${basepath}/../${config_folder}/models_onnx_reconstitution_cloud.cfg
+models_onnx_reconstitution_process_only_config=${basepath}/../${config_folder}/models_onnx_reconstitution_cloud_process_only.cfg
+models_tf_reconstitution_process_only_config=${basepath}/../${config_folder}/models_tf_reconstitution_cloud_process_only.cfg
 
 # Prepare the config file list
 x86_cfg_file_list=()
 if [[ $backend == "x86_cloud_tf" ]]; then
-  x86_cfg_file_list=("$models_tf_config" "$models_tf_ms_config")
+  x86_cfg_file_list=("$models_tf_config" "$models_tf_ms_config" "$models_tf_reconstitution_process_only_config")
 elif [[ $backend == "x86_cloud_onnx" ]]; then
-  x86_cfg_file_list=("$models_onnx_config" "$models_posttraining_config" "$models_dynamic_quant_config" "$models_onnx_reconstitution_config")
+  x86_cfg_file_list=("$models_onnx_config" "$models_posttraining_config" "$models_dynamic_quant_config" "$models_onnx_reconstitution_config" "$models_onnx_reconstitution_process_only_config")
 fi
 
 ms_models_path=${basepath}/ms_models
@@ -196,6 +203,25 @@ if [[ $backend == "all" || $backend == "x86_cloud_onnx" || $backend == "x86_clou
     fi
 fi
 
+if [[ $backend == "all_" || $backend == "x86_cloud_onnx_" ]]; then
+    # Run on x86 cloud
+    echo "start Run x86 renew-cloud $backend..."
+    # Unzip x86 runtime and converter
+    cd ${x86_path} || exit 1
+    tar -zxf mindspore-lite-${version}-linux-*.tar.gz || exit 1
+
+    rm -rf ${ms_models_path}
+    mkdir -p ${ms_models_path}
+    python ${basepath}/scripts/experimental/test_models.py --fmk onnx --model_dir ${models_path} --input_dir ${models_path}/input_output/input --output_dir ${models_path}/input_output/output --pkg_dir ${x86_path}/mindspore-lite-${version}-linux-x64/ --work_dir ${ms_models_path} --config_file ${basepath}/scripts/experimental/config/models_onnx.yaml --test_mode cp
+    ret=$?
+    # Check benchmark result and return value
+    if [[ ${ret} != 0 ]];then
+        echo "Run renew-cloud onnx test failed"
+        isFailed=1
+        exit ${isFailed}
+    fi
+fi
+
 echo "Run_x86_cloud is ended"
 Print_Benchmark_Result $run_benchmark_result_file
 
@@ -226,7 +252,7 @@ if [[ $backend == "all" || $backend == "x86_cloud_onnx" ]]; then
     echo "Run_java_status failed"
     isFailed=1
   fi
-  cat ${run_java_result_file}
+  Print_Benchmark_Result ${run_java_result_file}
 fi
 
 

@@ -297,7 +297,7 @@ STATUS BuildOpOutputs(const onnx::NodeProto &onnx_node, const FuncGraphPtr &anf_
       MS_CHECK_TRUE_MSG(tuple_get_item_prim_c != nullptr, RET_NULL_PTR, "create tuple_get_item_prim_c return nullptr");
       auto tuple_get_item_prim = NewValueNode(tuple_get_item_prim_c);
       MS_CHECK_TRUE_MSG(tuple_get_item_prim != nullptr, RET_NULL_PTR, "create ValueNode return nullptr");
-      auto get_item_value = NewValueNode(MakeValue<int>(op_idx));
+      auto get_item_value = NewValueNode(MakeValue<int64_t>(op_idx));
       MS_CHECK_TRUE_MSG(get_item_value != nullptr, RET_NULL_PTR, "create ValueNode return nullptr");
       std::vector<AnfNodePtr> inputs{tuple_get_item_prim, cnode, get_item_value};
       CNodePtr get_item_cnode = anf_graph->NewCNode(inputs);
@@ -328,7 +328,7 @@ STATUS ConvertConstTensors(const onnx::GraphProto &onnx_graph, const FuncGraphPt
   MS_ASSERT(func_graph_ptr != nullptr && anf_nodes_map != nullptr);
   std::map<std::string, std::pair<size_t, uint8_t *>> external_datas;
   auto free_external_data = [&external_datas]() {
-    for (auto &item : external_datas) {
+    for (auto &&item : external_datas) {
       if (item.second.second) {
         delete[] item.second.second;
       }
@@ -695,6 +695,7 @@ STATUS OnnxModelParser::InitOriginModel(const std::string &model_file) {
   }
   MS_ASSERT(onnx_model_ != nullptr);
   OnnxNodeParser::set_opset_version(onnx_model_.opset_import().Get(0).version());
+  OnnxNodeParser::SetOnnxModelFile(model_file);
   onnx_root_graph_ = onnx_model_.graph();
   auto fmk_value_node = MakeValue(static_cast<int>(converter::kFmkTypeOnnx));
   CHECK_NULL_RETURN(fmk_value_node);
@@ -1322,7 +1323,7 @@ STATUS OnnxModelParser::AddTensorListStackNode(const AnfNodePtr &root_while_node
     tensorlist_stack_cnode->set_abstract(stack_elem_node->abstract());
 
     // update getitem value output index
-    auto new_get_item_value = NewValueNode(MakeValue<int>(body_output_size - act_outputs_num + j));
+    auto new_get_item_value = NewValueNode(MakeValue<int64_t>(body_output_size - act_outputs_num + j));
     MS_CHECK_TRUE_MSG(new_get_item_value != nullptr, RET_NULL_PTR, "create new_get_item_value return nullptr");
     MS_ASSERT(while_output_node->cast<CNodePtr>() != nullptr);
     while_output_node->cast<CNodePtr>()->set_input(2, new_get_item_value);

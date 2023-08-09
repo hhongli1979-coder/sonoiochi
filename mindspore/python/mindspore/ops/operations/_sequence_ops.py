@@ -223,6 +223,9 @@ class InSequence(Primitive):
         """Initialize ListAppend"""
         self.init_prim_io_names(inputs=['element', 'input_data'], outputs=['output_data'])
 
+    def __call__(self, target, sequence):
+        return target in sequence
+
 
 class SequenceSliceSetItem(Primitive):
     r"""
@@ -290,6 +293,9 @@ class SequenceAdd(Primitive):
     def __init__(self):
         """Initialize SequenceAdd"""
         self.init_prim_io_names(inputs=['input_1', 'input_2'], outputs=['output_data'])
+
+    def __call__(self, x, y):
+        return x + y
 
 
 class SequenceAddOffset(Primitive):
@@ -536,6 +542,9 @@ class SequenceCount(Primitive):
         """Initialize SequenceCount"""
         self.init_prim_io_names(inputs=['sequence', 'target'], outputs=['output_data'])
 
+    def __call__(self, sequence, target):
+        return sequence.count(target)
+
 
 class SequenceIndex(Primitive):
     r"""
@@ -566,6 +575,9 @@ class SequenceIndex(Primitive):
         """Initialize SequenceIndex"""
         self.init_prim_io_names(inputs=['sequence', 'target', 'start', 'end'], outputs=['output_data'])
 
+    def __call__(self, sequence, target, start=None, end=None):
+        return sequence.index(target, start, end)
+
 
 class SequenceMul(Primitive):
     r"""
@@ -593,6 +605,9 @@ class SequenceMul(Primitive):
     def __init__(self):
         """Initialize SequenceMul"""
         self.init_prim_io_names(inputs=['sequence', 'scalar'], outputs=['output_data'])
+
+    def __call__(self, sequence, scalar):
+        return sequence * scalar
 
 
 class SequenceZerosLike(Primitive):
@@ -946,6 +961,9 @@ class tuple_greater_than(Primitive):
         self.init_prim_io_names(
             inputs=['input_0', 'input_1'], outputs=['output_data'])
 
+    def __call__(self, x, y):
+        return x > y
+
 
 class tuple_greater_equal(Primitive):
     r"""
@@ -973,6 +991,9 @@ class tuple_greater_equal(Primitive):
         """Initialize tuple_greater_equal"""
         self.init_prim_io_names(
             inputs=['input_0', 'input_1'], outputs=['output_data'])
+
+    def __call__(self, x, y):
+        return x >= y
 
 
 class list_greater_than(Primitive):
@@ -1002,6 +1023,9 @@ class list_greater_than(Primitive):
         self.init_prim_io_names(
             inputs=['input_0', 'input_1'], outputs=['output_data'])
 
+    def __call__(self, x, y):
+        return x > y
+
 
 class list_greater_equal(Primitive):
     r"""
@@ -1029,6 +1053,9 @@ class list_greater_equal(Primitive):
         """Initialize list_greater_equal"""
         self.init_prim_io_names(
             inputs=['input_0', 'input_1'], outputs=['output_data'])
+
+    def __call__(self, x, y):
+        return x >= y
 
 
 class tuple_lt(Primitive):
@@ -1058,6 +1085,9 @@ class tuple_lt(Primitive):
         self.init_prim_io_names(
             inputs=['input_0', 'input_1'], outputs=['output_data'])
 
+    def __call__(self, x, y):
+        return x < y
+
 
 class list_lt(Primitive):
     r"""
@@ -1085,6 +1115,9 @@ class list_lt(Primitive):
         """Initialize list_lt"""
         self.init_prim_io_names(
             inputs=['input_0', 'input_1'], outputs=['output_data'])
+
+    def __call__(self, x, y):
+        return x < y
 
 
 class tuple_le(Primitive):
@@ -1114,6 +1147,9 @@ class tuple_le(Primitive):
         self.init_prim_io_names(
             inputs=['input_0', 'input_1'], outputs=['output_data'])
 
+    def __call__(self, x, y):
+        return x <= y
+
 
 class list_le(Primitive):
     r"""
@@ -1141,3 +1177,6 @@ class list_le(Primitive):
         """Initialize list_le"""
         self.init_prim_io_names(
             inputs=['input_0', 'input_1'], outputs=['output_data'])
+
+    def __call__(self, x, y):
+        return x <= y

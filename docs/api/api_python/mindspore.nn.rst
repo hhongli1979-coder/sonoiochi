@@ -30,6 +30,7 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.nn.CellDict
     mindspore.nn.CellList
     mindspore.nn.SequentialCell
 
@@ -418,9 +419,16 @@ LRScheduler类
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.nn.StepLR
+    mindspore.nn.ChainedScheduler
+    mindspore.nn.ConstantLR
+    mindspore.nn.ExponentialLR
+    mindspore.nn.LambdaLR
     mindspore.nn.LinearLR
     mindspore.nn.LRScheduler
+    mindspore.nn.MultiplicativeLR
+    mindspore.nn.MultiStepLR
+    mindspore.nn.PolynomialLR
+    mindspore.nn.StepLR
 
 图像处理层
 -----------

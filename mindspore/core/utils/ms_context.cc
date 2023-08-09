@@ -382,21 +382,6 @@ void MsContext::CheckEnv(const std::string &device) {
   check_env_(device, "");
 }
 
-int MsContext::GetJitSyntaxLevel() const {
-  std::string env_level_str = common::GetEnv("MS_DEV_JIT_SYNTAX_LEVEL");
-  if (env_level_str.size() == 1) {
-    int env_level = std::stoi(env_level_str);
-    if (env_level >= kStrict && env_level <= kLax) {
-      return env_level;
-    }
-  }
-  if (!env_level_str.empty()) {
-    MS_LOG(EXCEPTION) << "JIT syntax level should be a number and from 0 to 2, but got " << env_level_str;
-  }
-
-  return MsContext::GetInstance()->get_param<int>(MS_CTX_JIT_SYNTAX_LEVEL);
-}
-
 std::string MsContext::GetSaveGraphsPath() const {
   std::string path = common::GetEnv("MS_DEV_SAVE_GRAPHS_PATH");
   if (!path.empty()) {
@@ -458,15 +443,18 @@ void MsContext::CheckReadStatus(MsCtxParam param, const T &value) const {
 
 // Reset ms context. Only called in child process after fork occurs.
 void MsContext::ResetContext() {
-  MS_LOG(DEBUG) << "Reset context.";
+  MS_LOG(DEBUG) << "Reset context after fork.";
   // configs can be modified again.
   params_read_status_ = std::vector<bool>(
     static_cast<size_t>(MsCtxParam::NUM_BOOL_PARAMS + MsCtxParam::NUM_UINT32_PARAMS + MsCtxParam::NUM_INT_PARAMS +
                         MsCtxParam::NUM_FLOAT_PARAMS + MsCtxParam::NUM_STRING_PARAMS),
     false);
-  // set device_target to 'CPU' as default.
-  MS_LOG(INFO) << "Process " << getpid() << " config changed: 'device_target' is reset to 'CPU'.";
-  SetDeviceTargetFromUser("CPU");
+  std::string device_target_ = get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (device_target_ != kCPUDevice) {
+    // set device_target to 'CPU' as default.
+    MS_LOG(INFO) << "Process " << getpid() << " config changed: 'device_target' is reset to 'CPU'.";
+    SetDeviceTargetFromUser("CPU");
+  }
 }
 
 bool MsContext::EnableAoeOnline() const {

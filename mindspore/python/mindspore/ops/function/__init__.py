@@ -242,6 +242,7 @@ from .math_func import (
     exp,
     tensor_expm1,
     expm1,
+    eq,
     equal,
     not_equal,
     ne,
@@ -709,6 +710,7 @@ from .sparse_unary_func import (
 )
 from .clip_func import (
     clip_by_value,
+    clip_by_norm,
     clamp,
     clip,
     clip_by_global_norm,

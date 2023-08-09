@@ -67,6 +67,21 @@ Status PyModelResize(Model *model, const std::vector<MSTensorPtr> &inputs_ptr,
   return model->Resize(inputs, new_shapes);
 }
 
+Status PyModelUpdateConfig(Model *model, const std::string &key, const std::map<std::string, std::string> &value) {
+  if (model == nullptr) {
+    MS_LOG(ERROR) << "Model object cannot be nullptr";
+    return kLiteError;
+  }
+  for (auto &item : value) {
+    if (model->UpdateConfig(key, item).IsError()) {
+      MS_LOG(ERROR) << "Update config failed, section: " << key << ", config name: " << item.first
+                    << ", config value: " << item.second;
+      return kLiteError;
+    }
+  }
+  return kSuccess;
+}
+
 std::vector<MSTensorPtr> PyModelGetInputs(Model *model) {
   if (model == nullptr) {
     MS_LOG(ERROR) << "Model object cannot be nullptr";
@@ -135,6 +150,7 @@ void ModelPyBind(const py::module &m) {
          py::overload_cast<const std::string &, ModelType, const std::shared_ptr<Context> &, const Key &,
                            const std::string &, const std::string &>(&Model::Build))
     .def("load_config", py::overload_cast<const std::string &>(&Model::LoadConfig))
+    .def("update_config", &PyModelUpdateConfig)
     .def("resize", &PyModelResize)
     .def("predict", &PyModelPredict, py::call_guard<py::gil_scoped_release>())
     .def("get_inputs", &PyModelGetInputs)
@@ -146,35 +162,35 @@ void ModelPyBind(const py::module &m) {
 }
 
 #ifdef PARALLEL_INFERENCE
-std::vector<MSTensorPtr> PyModelParallelRunnerPredict(ModelParallelRunner *model,
+std::vector<MSTensorPtr> PyModelParallelRunnerPredict(ModelParallelRunner *runner,
                                                       const std::vector<MSTensorPtr> &inputs_ptr,
                                                       const MSKernelCallBack &before = nullptr,
                                                       const MSKernelCallBack &after = nullptr) {
-  if (model == nullptr) {
-    MS_LOG(ERROR) << "Model object cannot be nullptr";
+  if (runner == nullptr) {
+    MS_LOG(ERROR) << "ModelParallelRunner object cannot be nullptr";
     return {};
   }
   std::vector<MSTensor> inputs = MSTensorPtrToMSTensor(inputs_ptr);
   std::vector<MSTensor> outputs;
-  if (!model->Predict(inputs, &outputs, before, after).IsOk()) {
+  if (!runner->Predict(inputs, &outputs, before, after).IsOk()) {
     return {};
   }
   return MSTensorToMSTensorPtr(outputs);
 }
-std::vector<MSTensorPtr> PyModelParallelRunnerGetInputs(ModelParallelRunner *model) {
-  if (model == nullptr) {
-    MS_LOG(ERROR) << "Model object cannot be nullptr";
+std::vector<MSTensorPtr> PyModelParallelRunnerGetInputs(ModelParallelRunner *runner) {
+  if (runner == nullptr) {
+    MS_LOG(ERROR) << "ModelParallelRunner object cannot be nullptr";
     return {};
   }
-  return MSTensorToMSTensorPtr(model->GetInputs());
+  return MSTensorToMSTensorPtr(runner->GetInputs());
 }
 
-std::vector<MSTensorPtr> PyModelParallelRunnerGetOutputs(ModelParallelRunner *model) {
-  if (model == nullptr) {
-    MS_LOG(ERROR) << "Model object cannot be nullptr";
+std::vector<MSTensorPtr> PyModelParallelRunnerGetOutputs(ModelParallelRunner *runner) {
+  if (runner == nullptr) {
+    MS_LOG(ERROR) << "ModelParallelRunner object cannot be nullptr";
     return {};
   }
-  return MSTensorToMSTensorPtr(model->GetOutputs());
+  return MSTensorToMSTensorPtr(runner->GetOutputs());
 }
 #endif
 

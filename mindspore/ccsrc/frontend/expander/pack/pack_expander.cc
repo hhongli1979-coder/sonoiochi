@@ -18,12 +18,13 @@
 #include <utility>
 #include <algorithm>
 #include <string>
+#include <unordered_map>
 #include "mindspore/core/ops/sequence_ops.h"
 #include "ir/tensor.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "pipeline/jit/parse/data_converter.h"
-#include "pipeline/jit/parse/resolve.h"
-#include "pipeline/jit/static_analysis/prim.h"
+#include "pipeline/jit/ps/parse/data_converter.h"
+#include "pipeline/jit/ps/parse/resolve.h"
+#include "pipeline/jit/ps/static_analysis/prim.h"
 #include "frontend/operator/composite/do_signature.h"
 #include "frontend/operator/ops_front_infer_function.h"
 #include "include/common/utils/convert_utils_py.h"
@@ -32,6 +33,47 @@
 namespace mindspore {
 namespace expander {
 namespace {
+void UpdateRecomputeScope(const FuncGraphPtr &fg, const py::object &obj) {
+  py::object scope_str =
+    python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_PARSE_GET_SCOPE_NAME, obj);
+  if (!py::isinstance<py::none>(scope_str)) {
+    auto scope_name = py::cast<std::string>(scope_str);
+    if (scope_name.find("recompute_") == 0) {
+      parse::UpdateRecomputeScope(fg);
+    }
+  }
+}
+
+void GraphDropout(const FuncGraphPtr &fg) {
+  auto nodes = fg->TopoSort(fg->get_return());
+  std::unordered_map<AnfNodePtr, bool> node_map;
+  auto order_list = fg->order_list();
+  for (auto &node : nodes) {
+    if (node->isa<CNode>()) {
+      node_map[node] = true;
+    }
+  }
+  for (auto &node : order_list) {
+    if (node->isa<CNode>() && node != fg->get_return() && node_map.find(node) == node_map.end()) {
+      fg->DropNode(node);
+    }
+  }
+}
+
+void UpdateFuncGraphInBegin(const FuncGraphPtr &fg, const py::object &obj) {
+  if (!obj.is_none()) {
+    parse::data_converter::SetFuncGraphByCellObj(fg, obj);
+    parse::UpdateFuncGraphFlags(obj, fg, true);
+  }
+}
+
+void UpdateFuncGraphInEnd(const FuncGraphPtr &fg, const py::object &obj) {
+  if (!obj.is_none()) {
+    UpdateRecomputeScope(fg, obj);
+  }
+  GraphDropout(fg);
+}
+
 AbstractBasePtr GetAbstract(const AnfNodePtr &node) {
   const auto &abs = node->abstract();
   if (abs == nullptr) {
@@ -130,21 +172,28 @@ py::object PackNode::GetValue() const {
   return py::none();
 }
 
-py::object PackExpander::BeginGraph(const abstract::AbstractBasePtrList &inputs) {
+py::object PackExpander::BeginGraph(const py::object &obj, const abstract::AbstractBasePtrList &inputs) {
   py::tuple outputs(inputs.size());
   auto graph = std::make_shared<FuncGraph>();
+  UpdateFuncGraphInBegin(graph, obj);
   graphs_.push(graph);
   for (size_t i = 0; i < inputs.size(); ++i) {
     outputs[i] = ConvertAbstractToParameter(inputs[i]);
   }
+  if (is_pynative_mode) {
+    // only in pynative, for parse::ResolveParameterObj need
+    parse::Parser::UpdateTopFuncGraph(graph);
+    (void)std::for_each(graph->parameters().begin(), graph->parameters().end(),
+                        [](const AnfNodePtr &param) { param->cast<ParameterPtr>()->set_is_top_graph_param(true); });
+  }
   return outputs;
 }
 
-py::object PackExpander::BeginFuncGraph(const py::object &obj, const py::args &inputs) {
+py::object PackExpander::BeginSubGraph(const py::object &obj, const py::args &inputs) {
   auto up_graph = graphs_.top();
   auto graph = std::make_shared<FuncGraph>();
+  UpdateFuncGraphInBegin(graph, obj);
   graphs_.push(graph);
-  parse::data_converter::SetFuncGraphByCellObj(graph, obj);
   AnfNodePtrList node_inputs = {NewValueNode(graph)};
   auto args = py::cast<py::tuple>(inputs);
   py::tuple outputs(inputs.size());
@@ -159,19 +208,21 @@ py::object PackExpander::BeginFuncGraph(const py::object &obj, const py::args &i
   return outputs;
 }
 
-FuncGraphPtr PackExpander::EndGraph(const py::object &output) {
+FuncGraphPtr PackExpander::EndGraph(const py::object &obj, const py::object &output) {
   auto node = ConvertInput(output);
   MS_EXCEPTION_IF_NULL(node);
   auto graph = graphs_.top();
   graphs_.pop();
   graph->set_output(node);
+  UpdateFuncGraphInEnd(graph, obj);
   return graph;
 }
 
-py::object PackExpander::EndFuncGraph(const py::object &output) {
+py::object PackExpander::EndSubGraph(const py::object &obj, const py::object &output) {
   auto func_node = func_graph_node_.top();
   func_graph_node_.pop();
-  func_node->set_abstract(EndGraph(output)->output()->abstract());
+  auto fg = EndGraph(obj, output);
+  func_node->set_abstract(fg->output()->abstract());
   return ConvertCNodeToPython(func_node);
 }
 
@@ -299,15 +350,8 @@ AnfNodePtr PackExpander::ConvertInput(const py::object &arg) const {
   } else if (IsPackTensor(arg)) {
     py::object node = py::getattr(arg, stub::PY_ATTR_STUB);
     return node.cast<std::shared_ptr<PackNode>>()->Get();
-  } else if (py::hasattr(arg, "__parameter__") && py::isinstance<tensor::MetaTensor>(arg) && !is_pynative_mode) {
-    if (IsReuse()) {
-      auto param = graphs_.top()->add_parameter();
-      param->set_name(py::cast<std::string>(python_adapter::GetPyObjAttr(arg, "name")));
-      param->set_abstract(parse::GetParameterValue(arg)->ToAbstract());
-      return param;
-    } else {
-      return parse::ResolveParameterObj(graphs_.top(), arg);
-    }
+  } else if (py::hasattr(arg, "__parameter__") && py::isinstance<tensor::MetaTensor>(arg)) {
+    return parse::ResolveParameterObj(graphs_.top(), arg);
   } else {
     auto val = parse::data_converter::PyDataToValue(arg);
     MS_EXCEPTION_IF_NULL(val);
@@ -359,8 +403,8 @@ void RegPackExpanderPy(const py::module *m) {
   (void)py::class_<PackExpander, std::shared_ptr<PackExpander>>(*m, "PackExpander")
     .def_static("get_instance", &PackExpander::Instance, "PackExpander get_instance.")
     .def("emit", &PackExpander::Emit, "emit op in current graph")
-    .def("begin_graph", &PackExpander::BeginFuncGraph, "begin graph in current graph")
-    .def("end_graph", &PackExpander::EndFuncGraph, "end graph in current graph")
+    .def("begin_subgraph", &PackExpander::BeginSubGraph, "begin subgraph in current graph")
+    .def("end_subgraph", &PackExpander::EndSubGraph, "end subgraph in current graph")
     .def("set_mixed_precision", &PackExpander::SetMixedPrecision, "set mixed precision by python cell.")
     .def("recover_mixed_precision", &PackExpander::RecoverMixedPrecision, "recover mixed precision.");
 }

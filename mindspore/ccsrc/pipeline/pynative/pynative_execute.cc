@@ -17,17 +17,17 @@
 #include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/predict_out_type_map.h"
-#include "pipeline/jit/debug/trace.h"
+#include "pipeline/jit/ps/debug/trace.h"
 #include "pybind_api/pybind_patch.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/pybind_api/api_register.h"
 #include "frontend/optimizer/ad/grad.h"
-#include "pipeline/jit/pass.h"
+#include "pipeline/jit/ps/pass.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_compiler.h"
 #include "include/common/profiler.h"
-#include "pipeline/jit/parse/data_converter.h"
+#include "pipeline/jit/ps/parse/data_converter.h"
 #include "ir/cell.h"
 #include "abstract/utils.h"
 #include "include/common/utils/stub_tensor.h"
@@ -100,7 +100,7 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   StoreAsyncStatus(op_run_info);
   const auto &op_name = op_run_info->base_op_run_info.op_name;
   // 1. get top_type from Primitive::PredictOutputType
-  auto top_type = PredictOutTypeByName(op_name);
+  auto top_type = PredictOutType(op_run_info);
   // 2. if disable PyTraceAsync, return after infer(half-asynchronous) or run(synchronous mode)
   if (!forward_executor()->EnablePipeline(op_name)) {
     // Wait for async task finish
@@ -186,6 +186,7 @@ void PyNativeExecutor::Init() {
   grad_executor_ = std::make_shared<GradExecutor>(forward_executor_);
   grad_executor_->Init();
   forward_executor_->set_grad_executor(grad_executor_);
+  runtime::ProfilerAnalyzer::GetInstance().SetThreadIdToName(std::this_thread::get_id(), "Python");
 }
 
 void PyNativeExecutor::Sync() const {
@@ -255,8 +256,6 @@ py::object PyNativeExecutor::GradJit(const py::object &out, const py::args &args
   return ret;
 }
 
-void PyNativeExecutor::SetLazyBuild(bool enable) const { forward_executor()->set_lazy_build(enable); }
-
 bool PyNativeExecutor::IsFirstCell() const { return forward_executor()->IsFirstCell(); }
 
 void PyNativeExecutor::WorkerJoin() {
@@ -274,6 +273,16 @@ void PyNativeExecutor::SetDynamicInput(const py::object &cell) const {
   MS_LOG(INFO) << "Set dynamic shape by set inputs";
 }
 
+void PyNativeExecutor::ReinitAfterFork() {
+  MS_LOG(INFO) << "fork event detected in child process, PyNativeExecutor resources will be reinitialized.";
+  // reset ms context after fork
+  MsContext::GetInstance()->ResetContext();
+  // clear op cache after fork
+  OpCompiler::GetInstance().ClearAllCache();
+  // Reset ForwardExecuteor resources
+  forward_executor_->ClearRes();
+}
+
 void RegPyNativeExecutor(const py::module *m) {
   stub::RegStubNodes(m);
 
@@ -287,7 +296,6 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("grad_net", &PyNativeExecutor::GradNet, "pynative grad graph.")
     .def("clear_res", &PyNativeExecutor::ClearRes, "pynative clear exception res.")
     .def("sync", &PyNativeExecutor::Sync, "pynative sync stream.")
-    .def("set_lazy_build", &PyNativeExecutor::SetLazyBuild, "pynative build kernel async")
     .def("__call__", &PyNativeExecutor::Run, "pynative executor run grad graph.")
     .def("grad_flag", &PyNativeExecutor::grad_flag, "pynative grad flag")
     .def("enable_grad", &PyNativeExecutor::enable_grad, "pynative enable grad, used for with no_grad")

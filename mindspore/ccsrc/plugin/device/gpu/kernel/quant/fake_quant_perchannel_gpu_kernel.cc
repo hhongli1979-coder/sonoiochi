@@ -105,10 +105,12 @@ void FakeQuantPerChannelGpuKernelMod::InitSizeLists() {
 void FakeQuantPerChannelGpuKernelMod::CalFakeQuantize(const float *input, float *output, float *input_min,
                                                       float *input_max, float *nudge_min, float *nudge_max,
                                                       float *scale, void *stream_ptr) {
-  CalNudgePerChannel(input_min, input_max, quant_min_, quant_max_, nudge_min, nudge_max, scale, num_channels_,
-                     symmetric_, reinterpret_cast<cudaStream_t>(stream_ptr));
-  CalFakeQuantPerChannel(input, output, input_size_ / sizeof(float), num_channels_, nudge_min, nudge_max, scale,
-                         reinterpret_cast<cudaStream_t>(stream_ptr));
+  auto status = CalNudgePerChannel(input_min, input_max, quant_min_, quant_max_, nudge_min, nudge_max, scale,
+                                   num_channels_, symmetric_, reinterpret_cast<cudaStream_t>(stream_ptr));
+  CHECK_CUDA_STATUS(status, "CalNudgePerChannel called by " + kernel_name_);
+  status = CalFakeQuantPerChannel(input, output, input_size_ / sizeof(float), num_channels_, nudge_min, nudge_max,
+                                  scale, reinterpret_cast<cudaStream_t>(stream_ptr));
+  CHECK_CUDA_STATUS(status, kernel_name_);
 }
 
 bool FakeQuantPerChannelGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,

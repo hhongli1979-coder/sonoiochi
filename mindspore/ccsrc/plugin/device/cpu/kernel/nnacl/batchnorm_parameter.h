@@ -22,12 +22,8 @@
 typedef struct BatchNormParameter {
   OpParameter op_parameter_;
   float epsilon_;
-  float momentum_;
-  int unit_;
-  int units_;
-  int channel_;
-  bool fused_;
   bool is_training_;
+  float momentum_;
 } BatchNormParameter;
 
 #endif  // NNACL_BATCHNORM_PARAMETER_H_

@@ -17,6 +17,8 @@
 #include <limits>
 #include <vector>
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "ops/nn_op_name.h"
+#include "ops/array_op_name.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_dense_embedding_operation.h"
 
 namespace mindspore {
@@ -207,6 +209,7 @@ void DeviceDenseEmbeddingOperation::GetRemoteEmbeddingSliceBound(
       begin = 0;
       end = remote_embedding_slice_sizes[0] - 1;
     } else {
+      MS_EXCEPTION_IF_NULL(remote_embedding_slice_bounds);
       begin = remote_embedding_slice_bounds->at(i - 1).second + 1;
       end = begin + remote_embedding_slice_sizes[i] - 1;
     }

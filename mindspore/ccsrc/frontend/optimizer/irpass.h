@@ -168,9 +168,7 @@ class OptimizeIRPassLib {
 
   // Recompute
   SubstitutionPtr set_cell_output_no_recompute_;
-  SubstitutionPtr add_recompute_primal_;
   SubstitutionPtr remove_not_recompute_node_;
-  SubstitutionPtr add_recompute_depend_;
 };
 
 // the collection of irpass for resolve action
@@ -186,21 +184,6 @@ class MetaUnpackPrepareLib {
   MetaUnpackPrepareLib();
   ~MetaUnpackPrepareLib() = default;
   SubstitutionPtr meta_unpack_prepare_;
-};
-
-class BpropMindIRPassLib {
- public:
-  BpropMindIRPassLib();
-  ~BpropMindIRPassLib() = default;
-  SubstitutionPtr get_constexpr_ops_;
-  SubstitutionPtr get_class_type_;
-  SubstitutionPtr get_meta_fg_;
-  SubstitutionPtr get_primal_attr_;
-  SubstitutionPtr get_sub_func_graph_;
-  SubstitutionPtr class_type_resolve_;
-  SubstitutionPtr do_signature_resolve_;
-  SubstitutionPtr resolve_node_resolve_;
-  SubstitutionPtr reslove_primitive_attr_;
 };
 
 // predicate functions

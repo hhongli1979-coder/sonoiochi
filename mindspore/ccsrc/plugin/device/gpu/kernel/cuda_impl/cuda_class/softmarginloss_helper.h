@@ -113,8 +113,9 @@ class SoftMarginLossHelperGpuKernel : public GpuKernelHelperBase {
     }
 
     // call cuda kernel
-    CalSoftMarginLoss(prediction, target, input_size_, reduction_, loss, loss_work, device_id_,
-                      reinterpret_cast<cudaStream_t>(cuda_stream));
+    auto status = CalSoftMarginLoss(prediction, target, input_size_, reduction_, loss, loss_work, device_id_,
+                                    reinterpret_cast<cudaStream_t>(cuda_stream));
+    CHECK_CUDA_STATUS(status, kernel_name_);
     return 0;
   }
 

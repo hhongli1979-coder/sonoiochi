@@ -197,6 +197,7 @@
 #include "plugin/device/ascend/optimizer/ge/reduce_axis_update.h"
 #include "plugin/device/ascend/optimizer/ge/clip_by_norm_fission.h"
 #include "plugin/device/ascend/optimizer/ge/lamb_fission.h"
+#include "plugin/device/ascend/optimizer/ge/squeeze_axis_ge.h"
 #include "plugin/device/ascend/optimizer/ge/convert_resize_nearest_neighbor_x_dtype.h"
 #include "plugin/device/ascend/optimizer/ge/convert_attr_to_input.h"
 #include "plugin/device/ascend/optimizer/ge/batchnorm_transform.h"
@@ -208,7 +209,7 @@
 #include "plugin/device/ascend/optimizer/ge/tensorshape_for_ge.h"
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/ascend/optimizer/ge/getnext_for_ge.h"
-#include "plugin/device/ascend/optimizer/ge/add_depend_for_all_gather.h"
+#include "plugin/device/ascend/optimizer/ge/hcom/add_depend_for_all_gather.h"
 #include "plugin/device/ascend/optimizer/ge/convert_data_depend_to_control_depend.h"
 #include "plugin/device/ascend/optimizer/ge/convert_condition_input_to_scalar.h"
 #include "plugin/device/ascend/optimizer/ge/maketuple_depend_remover.h"
@@ -216,6 +217,8 @@
 #include "include/backend/debug/profiler/profiling.h"
 #include "plugin/device/ascend/optimizer/ge/all_to_all_v_for_ge.h"
 #include "plugin/device/ascend/optimizer/ge/expand_dims_for_batchnorm.h"
+#include "plugin/device/ascend/optimizer/ge/expander_fallback.h"
+#include "plugin/device/ascend/optimizer/ge/dropout_gen_mask_depend.h"
 
 namespace mindspore {
 namespace opt {
@@ -600,12 +603,14 @@ void AscendBackendOptimizeACL(const std::shared_ptr<session::KernelGraph> &kerne
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto opt_acl_pm = std::make_shared<PassManager>("opt_acl_pm");
   opt_acl_pm->AddPass(std::make_shared<opt::LambFissionGe>());
+  opt_acl_pm->AddPass(std::make_shared<opt::SqueezeAxisGe>());
   opt_acl_pm->AddPass(std::make_shared<SeedAdapter>());
   opt_acl_pm->AddPass(std::make_shared<opt::AICpuLibSelectPass>());
   opt_acl_pm->AddPass(std::make_shared<opt::TransDependValueToInt32>());
   opt_acl_pm->AddPass(std::make_shared<opt::GetNextForGE>());
   opt_acl_pm->AddPass(std::make_shared<SyncBnSplit>());
   opt_acl_pm->AddPass(std::make_shared<SyncBnGradSplit>());
+  opt_acl_pm->AddPass(std::make_shared<ExpanderFallback>());
   optimizer->AddPassManager(opt_acl_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
@@ -641,6 +646,7 @@ void AscendBackendOptimizeGE(const std::shared_ptr<session::KernelGraph> &kernel
   opt_ge_pm->AddPass(std::make_shared<opt::MakeTupleDependRemover>());
   opt_ge_pm->AddPass(std::make_shared<opt::AddParallelGroupForHcom>());
   opt_ge_pm->AddPass(std::make_shared<opt::ExpandDimsForBatchNorm>());
+  opt_ge_pm->AddPass(std::make_shared<opt::DropoutGenMaskDepend>());
   optimizer->AddPassManager(opt_ge_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
@@ -831,6 +837,7 @@ void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGrap
 
 PassManagerPtr GetAscendUnifyMindIRPassManager() {
   auto unify_mindir_pm = std::make_shared<opt::PassManager>("unify_mindir_pm");
+  unify_mindir_pm->AddPass(std::make_shared<opt::ReduceAxisUpdate>());
   unify_mindir_pm->AddPass(std::make_shared<HistogramFixedWidthFusion>());
   unify_mindir_pm->AddPass(std::make_shared<opt::ClipByNormFissionGe>());
   unify_mindir_pm->AddPass(std::make_shared<opt::GeTensorArrayAddFlowCond1>());
@@ -839,7 +846,6 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
   unify_mindir_pm->AddPass(std::make_shared<opt::GeTensorArrayPrepare>());
   unify_mindir_pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicGRUV2>());
   unify_mindir_pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicRNN>());
-  unify_mindir_pm->AddPass(std::make_shared<opt::ReduceAxisUpdate>());
   unify_mindir_pm->AddPass(std::make_shared<opt::SpaceToBatchNDAttrUpdate>());
   unify_mindir_pm->AddPass(std::make_shared<opt::BatchToSpaceNDAttrUpdate>());
   unify_mindir_pm->AddPass(std::make_shared<opt::FtrlUnifyOutput>());
@@ -890,11 +896,11 @@ PassManagerPtr GetAscendUnifyMindIRPassManager() {
   unify_mindir_pm->AddPass(std::make_shared<BatchNorm2BNInfer>());
   unify_mindir_pm->AddPass(std::make_shared<BatchNormGrad2BNInferGrad>());
   unify_mindir_pm->AddPass(std::make_shared<BatchNormGradInferFission>());
-  unify_mindir_pm->AddPass(std::make_shared<opt::TensorShapeForGE>());
   unify_mindir_pm->AddPass(std::make_shared<TensorScatterAddFission>());
   unify_mindir_pm->AddPass(std::make_shared<TensorScatterSubFission>());
   unify_mindir_pm->AddPass(std::make_shared<TensorScatterMaxFission>());
   unify_mindir_pm->AddPass(std::make_shared<TensorScatterMinFission>());
+  unify_mindir_pm->AddPass(std::make_shared<opt::TensorShapeForGE>());
   // just rename primitive name
   unify_mindir_pm->AddPass(std::make_shared<opt::AscendMindIROpAdapter>());
 

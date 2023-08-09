@@ -26,6 +26,7 @@
 #include <set>
 #include <map>
 #include "include/common/utils/convert_utils.h"
+#include "include/common/profiler.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "pybind11/numpy.h"
@@ -34,7 +35,7 @@
 #include "ir/anf.h"
 #include "pipeline/pynative/grad/auto_grad.h"
 #include "frontend/operator/composite/composite.h"
-#include "pipeline/jit/resource.h"
+#include "pipeline/jit/ps/resource.h"
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/grad/bprop_tensor_replace.h"
 #include "utils/ms_context.h"
@@ -121,6 +122,9 @@ class TopCellInfo {
     return auto_grad_cell_ptr_;
   }
   void set_auto_grad_cell_ptr(autograd::AutoGradCellImplPtr &&auto_grad_cell_ptr) {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                       runtime::ProfilerEvent::kPyNativeGradClearAutoGradCell,
+                                       runtime::ProfilerRecorder::kNoName, true);
     auto_grad_cell_ptr_ = std::move(auto_grad_cell_ptr);
   }
   inline size_t op_index() const { return op_index_; }

@@ -1427,10 +1427,6 @@ def log(input):
         >>> output = ops.log(x)
         >>> print(output)
         [0.        0.6931472 1.3862944]
-        >>> x = Tensor(2.1+2j, mindspore.complex64)
-        >>> output = ops.log(x)
-        >>> print(output)
-        (1.0647107+0.7610128j)
     """
     return log_(input)
 
@@ -2721,10 +2717,6 @@ def tanh(input):
         >>> output = ops.tanh(input)
         >>> print(output)
         [0.7615941 0.9640276 0.9950547 0.9993293 0.9999092]
-        >>> input = Tensor(2.1+2j, mindspore.complex64)
-        >>> output = ops.tanh(input)
-        >>> print(output)
-        (1.0195323-0.023145922j)
     """
     return tanh_(input)
 
@@ -2866,16 +2858,17 @@ def atan2(input, other):
         - At least one of the `input` and `other` args is Tensor.
 
     Args:
-        input (Tensor, Number.number): The input tensor or scalar.
+        input (Tensor): The input tensor with shape
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
             The data type should be one of the following types: float16, float32, float64
-        other (Tensor, Number.number): The input tensor or scalar. It has the same shape with `input` or
+        other (Tensor): The input tensor. It has the same shape with `input` or
             its shape is able to broadcast with `input`.
 
     Returns:
-        Tensor or scalar, the shape is the same as the one after broadcasting, and the data type is same as `input`.
+        Tensor, the shape is the same as the one after broadcasting, and the data type is same as `input`.
 
     Raises:
-        TypeError: If `input` or `other` is not a Tensor or scalar.
+        TypeError: If `input` or `other` is not a Tensor.
         RuntimeError: If the data type of `input` and `other` conversion of Parameter is required
                       when data type conversion of Parameter is not supported.
 
@@ -3412,7 +3405,7 @@ def bessel_i0(x):
             \frac{x^{2 m}}{2^{2 m} (m !)^{2}}
         \end{array}
 
-    where J_{0} is Bessel function of the first kind, order 0.
+    where :math:`J_{0}` is Bessel function of the first kind, order 0.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -3447,11 +3440,11 @@ def bessel_i0e(x):
 
     .. math::
         \begin{array}{ll} \\
-            \text I_{0e}(x)=e^{(-|x|)} * I_{0}(x)=e^{(-|x|)} * \sum_{m=0}^
+            \text I_{0}e(x)=e^{(-|x|)} * I_{0}(x)=e^{(-|x|)} * \sum_{m=0}^
             {\infty} \frac{x^{2 m}}{2^{2 m} (m !)^{2}}
         \end{array}
 
-    where I_{0} is modified Bessel function of the first kind, order 0.
+    where :math:`I_{0}` is modified Bessel function of the first kind, order 0.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -3490,7 +3483,7 @@ def bessel_k0(x):
             {I_{-\nu}(x)-I_{\nu}(x)}{\sin (\nu \pi)} = \int_{0}^{\infty} e^{-x \cosh t} d t
         \end{array}
 
-    where I_{0} is modified Bessel function of the first kind, order 0.
+    where :math:`I_{0}` is modified Bessel function of the first kind, order 0.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -3525,11 +3518,11 @@ def bessel_k0e(x):
 
     .. math::
         \begin{array}{ll} \\
-            K_{0e}(x)= e^{(-|x|)} * K_{0}(x) = e^{(-|x|)} * \int_{0}^
+            K_{0}e(x)= e^{(-|x|)} * K_{0}(x) = e^{(-|x|)} * \int_{0}^
             {\infty} e^{-x \cosh t} d t
         \end{array}
 
-    where K_{0} is modified Bessel function of the second kind, order 0.
+    where :math:`K_{0}` is modified Bessel function of the second kind, order 0.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -3567,7 +3560,7 @@ def bessel_y0(x):
             Y_{0}(x)=\lim_{n \to 0} \frac{J_{n}(x) \cos n \pi-J_{-n}(x)}{\sin n \pi}
         \end{array}
 
-    where J_{0} is Bessel function of the first kind, order 0.
+    where :math:`J_{0}` is Bessel function of the first kind, order 0.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -3605,7 +3598,7 @@ def bessel_y1(x):
             Y_{1}(x)=\lim_{n \to 1} \frac{J_{n}(x) \cos n \pi-J_{-n}(x)}{\sin n \pi}
         \end{array}
 
-    where J_{1} is Bessel function of the first kind, order 1.
+    where :math:`J_{1}` is Bessel function of the first kind, order 1.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -4387,9 +4380,11 @@ def ge(x, y):
     return _greater_equal(x, y)
 
 
-def equal(input, other):
+def eq(input, other):
     r"""
     Computes the equivalence between two tensors element-wise.
+
+    The second argument can be a number or a tensor whose shape is broadcastable with the first argument and vise versa.
 
     .. math::
 
@@ -4400,16 +4395,14 @@ def equal(input, other):
 
     Note:
         - `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
-        - The inputs must be two tensors or one tensor and one scalar.
-        - When the inputs are two tensors, the shapes of them could be broadcast.
-        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
+        - The shapes of the inputs can be broadcasted to each other.
 
     Args:
         input (Union[Tensor, Number]): The first input is a number or
             a tensor whose data type is number.
-        other (Union[Tensor, Number]): The second input is a number
-            when the first input is a tensor or a tensor whose data type is number.
-            The data type is the same as the first input.
+        other (Union[Tensor, Number]): The second input is a number when the first input is a tensor.
+            The data type is the same as the first input. If the first input is a number,
+            the second input should be a tensor.
 
     Returns:
         Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
@@ -4422,16 +4415,66 @@ def equal(input, other):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> # case 1: The shape of two inputs are different
-        >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
+        >>> x = Tensor([1, 2, 3], mindspore.float32)
+        >>> output = ops.eq(x, 2.0)
+        >>> print(output)
+        [False True False]
+        >>> # case 2: The shape of two inputs are the same
+        >>> x = Tensor([1, 2, 3], mindspore.int32)
+        >>> y = Tensor([1, 2, 4], mindspore.int32)
+        >>> output = ops.eq(x, y)
+        >>> print(output)
+        [ True  True False]
+    """
+    return equal_(input, other)
+
+
+def equal(input, other):
+    r"""
+    Computes the equivalence between two tensors element-wise.
+
+    The second argument can be a number or a tensor whose shape is broadcastable with the first argument and vise versa.
+
+    .. math::
+
+        out_{i} =\begin{cases}
+            & \text{True,    if } input_{i} = other_{i} \\
+            & \text{False,   if } input_{i} \ne other_{i}
+            \end{cases}
+
+    Note:
+        - `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
+        - The shapes of the inputs can be broadcasted to each other.
+
+    Args:
+        input (Union[Tensor, Number]): The first input is a number or
+            a tensor whose data type is number.query.dtye
+        other (Union[Tensor, Number]): The second input is a number when the first input is a tensor.
+            The data type is the same as the first input. If the first input is a number,
+            the second input should be a tensor.
+
+    Returns:
+        Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
+
+    Raises:
+        TypeError: If neither `input` nor `other` is a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> # case 1: The shape of two inputs are different
+        >>> x = Tensor([1, 2, 3], mindspore.float32)
         >>> output = ops.equal(x, 2.0)
         >>> print(output)
         [False True False]
         >>> # case 2: The shape of two inputs are the same
-        >>> x = Tensor(np.array([1, 2, 3]), mindspore.int32)
-        >>> y = Tensor(np.array([1, 2, 4]), mindspore.int32)
+        >>> x = Tensor([1, 2, 3], mindspore.int32)
+        >>> y = Tensor([1, 2, 4], mindspore.int32)
         >>> output = ops.equal(x, y)
         >>> print(output)
         [ True  True False]
@@ -4475,15 +4518,14 @@ def ne(x, y):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
         >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
+        >>> x = Tensor([1, 2, 3], mindspore.float32)
         >>> output = ops.ne(x, 2.0)
         >>> print(output)
         [ True False  True]
         >>>
-        >>> x = Tensor(np.array([1, 2, 3]), mindspore.int32)
-        >>> y = Tensor(np.array([1, 2, 4]), mindspore.int32)
+        >>> x = Tensor([1, 2, 3], mindspore.int32)
+        >>> y = Tensor([1, 2, 4], mindspore.int32)
         >>> output = ops.ne(x, y)
         >>> print(output)
         [False False  True]
@@ -6616,7 +6658,7 @@ def bessel_i1(x):
             {\infty} \frac{x^{2m+1}}{2^{2m+1} m ! (m+1) !}
         \end{array}
 
-    where J_{1} is Bessel function of the first kind, order 1.
+    where :math:`J_{1}` is Bessel function of the first kind, order 1.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -6651,11 +6693,11 @@ def bessel_i1e(x):
 
     .. math::
         \begin{array}{ll} \\
-            \text I_{1e}(x)=e^{(-|x|)} * I_{1}(x)=e^{(-|x|)} * \sum_{m=0}^
+            \text I_{1}e(x)=e^{(-|x|)} * I_{1}(x)=e^{(-|x|)} * \sum_{m=0}^
             {\infty} \frac{x^{2m+1}}{2^{2m+1} m ! (m+1) !}
         \end{array}
 
-    where I_{1} is  modified Bessel function of the first kind, order 1.
+    where :math:`I_{1}` is  modified Bessel function of the first kind, order 1.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -6694,7 +6736,7 @@ def bessel_k1(x):
             I_{\nu}(x)}{\sin (\nu \pi)} = \int_{0}^{\infty} e^{-x \cosh t} \cosh (t) d t
         \end{array}
 
-    where I_{1} is modified Bessel function of the first kind, order 1.
+    where :math:`I_{1}` is modified Bessel function of the first kind, order 1.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -6729,11 +6771,11 @@ def bessel_k1e(x):
 
     .. math::
         \begin{array}{ll} \\
-            K_{1e}(x)= e^{(-|x|)} * K_{1}(x) = e^{(-|x|)} * \int_{0}
+            K_{1}e(x)= e^{(-|x|)} * K_{1}(x) = e^{(-|x|)} * \int_{0}
             ^{\infty} e^{-x \cosh t} \cosh (t) d t
         \end{array}
 
-     where K_{1} is modified Bessel function of the second kind, order 1.
+    where :math:`K_{1}` is modified Bessel function of the second kind, order 1.
 
     Args:
         x (Tensor): The input tensor. The data type must be float16, float32 or float64.
@@ -10201,10 +10243,6 @@ def log1p(input):
         >>> output = ops.log1p(x)
         >>> print(output)
         [0.6931472 1.0986123 1.609438 ]
-        >>> x = Tensor(2.1+2j, mindspore.complex64)
-        >>> output = ops.log1p(x)
-        >>> print(output)
-        (1.3054024+0.57296616j)
     """
     _log1p = _get_cache_prim(P.Log1p)()
     return _log1p(input)
@@ -10528,7 +10566,7 @@ def iou(anchor_boxes, gt_boxes, mode='iou'):
     Args:
         anchor_boxes (Tensor): Anchor boxes, tensor of shape :math:`(N, 4)` . "N" indicates the number of anchor boxes,
             and the value "4" refers to "x0", "y0", "x1", and "y1".
-            Data type must be either float16， float32 or float64.
+            Data type must be either float16,  float32 or float64.
         gt_boxes (Tensor): Ground truth boxes, tensor of shape :math:`(M, 4)` . "M" indicates the number of ground
             truth boxes, and the value "4" refers to "x0", "y0", "x1", and "y1".
             Data type must be either float16, float32 or float64.
@@ -11002,7 +11040,7 @@ def _einsum_convert_num_to_char(num):
     # pylint: disable=chained-comparison
     if num >= 26 and num < 52:
         return chr(num - 26 + ord('a'))
-    raise ValueError(f"For Einsum, the number in sublist should be in range [0， 52), but got {num}")
+    raise ValueError(f"For Einsum, the number in sublist should be in range [0,  52), but got {num}")
 
 
 def einsum(equation, *operands):
@@ -13484,6 +13522,7 @@ __all__ = [
     'exp',
     'tensor_expm1',
     'expm1',
+    'eq',
     'equal',
     'not_equal',
     'ne',

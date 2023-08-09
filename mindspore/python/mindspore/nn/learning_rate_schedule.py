@@ -26,6 +26,7 @@ from mindspore import _checkparam as validator
 
 class LearningRateSchedule(Cell):
     """Basic class of learning rate schedule."""
+
     def __init__(self):
         super(LearningRateSchedule, self).__init__()
 
@@ -107,8 +108,9 @@ class ExponentialDecayLR(LearningRateSchedule):
         >>> exponential_decay_lr = nn.ExponentialDecayLR(learning_rate, decay_rate, decay_steps)
         >>> lr = exponential_decay_lr(global_step)
         >>> net = nn.Dense(2, 3)
-        >>> optim = nn.SGD(net.trainable_params, learning_rate=lr)
+        >>> optim = nn.SGD(net.trainable_params(), learning_rate=lr)
     """
+
     def __init__(self, learning_rate, decay_rate, decay_steps, is_stair=False):
         super(ExponentialDecayLR, self).__init__()
         _check_inputs(learning_rate, decay_rate, decay_steps, is_stair, self.cls_name)
@@ -177,8 +179,9 @@ class NaturalExpDecayLR(LearningRateSchedule):
         >>> natural_exp_decay_lr = nn.NaturalExpDecayLR(learning_rate, decay_rate, decay_steps, True)
         >>> lr = natural_exp_decay_lr(global_step)
         >>> net = nn.Dense(2, 3)
-        >>> optim = nn.SGD(net.trainable_params, learning_rate=lr)
+        >>> optim = nn.SGD(net.trainable_params(), learning_rate=lr)
     """
+
     def __init__(self, learning_rate, decay_rate, decay_steps, is_stair=False):
         super(NaturalExpDecayLR, self).__init__()
         _check_inputs(learning_rate, decay_rate, decay_steps, is_stair, self.cls_name)
@@ -248,8 +251,9 @@ class InverseDecayLR(LearningRateSchedule):
         >>> inverse_decay_lr = nn.InverseDecayLR(learning_rate, decay_rate, decay_steps, True)
         >>> lr = inverse_decay_lr(global_step)
         >>> net = nn.Dense(2, 3)
-        >>> optim = nn.SGD(net.trainable_params, learning_rate=lr)
+        >>> optim = nn.SGD(net.trainable_params(), learning_rate=lr)
     """
+
     def __init__(self, learning_rate, decay_rate, decay_steps, is_stair=False):
         super(InverseDecayLR, self).__init__()
         _check_inputs(learning_rate, decay_rate, decay_steps, is_stair, self.cls_name)
@@ -307,8 +311,9 @@ class CosineDecayLR(LearningRateSchedule):
         >>> cosine_decay_lr = nn.CosineDecayLR(min_lr, max_lr, decay_steps)
         >>> lr = cosine_decay_lr(global_steps)
         >>> net = nn.Dense(2, 3)
-        >>> optim = nn.SGD(net.trainable_params, learning_rate=lr)
+        >>> optim = nn.SGD(net.trainable_params(), learning_rate=lr)
     """
+
     def __init__(self, min_lr, max_lr, decay_steps):
         super(CosineDecayLR, self).__init__()
         if not isinstance(min_lr, float):
@@ -391,8 +396,9 @@ class PolynomialDecayLR(LearningRateSchedule):
         >>> polynomial_decay_lr = nn.PolynomialDecayLR(learning_rate, end_learning_rate, decay_steps, power)
         >>> lr = polynomial_decay_lr(global_step)
         >>> net = nn.Dense(2, 3)
-        >>> optim = nn.SGD(net.trainable_params, learning_rate=lr)
+        >>> optim = nn.SGD(net.trainable_params(), learning_rate=lr)
     """
+
     def __init__(self, learning_rate, end_learning_rate, decay_steps, power, update_decay_steps=False):
         super(PolynomialDecayLR, self).__init__()
         validator.check_positive_float(learning_rate, 'learning_rate')
@@ -474,8 +480,9 @@ class WarmUpLR(LearningRateSchedule):
         >>> warmup_lr = nn.WarmUpLR(learning_rate, warmup_steps)
         >>> lr = warmup_lr(global_step)
         >>> net = nn.Dense(2, 3)
-        >>> optim = nn.SGD(net.trainable_params, learning_rate=lr)
+        >>> optim = nn.SGD(net.trainable_params(), learning_rate=lr)
     """
+
     def __init__(self, learning_rate, warmup_steps):
         super(WarmUpLR, self).__init__()
         if not isinstance(learning_rate, float):

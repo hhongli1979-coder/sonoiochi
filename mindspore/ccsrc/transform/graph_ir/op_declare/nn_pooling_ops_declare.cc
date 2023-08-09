@@ -17,8 +17,8 @@
 #include "transform/graph_ir/op_declare/nn_pooling_ops_declare.h"
 #include <string>
 #include <vector>
-#include "mindspore/core/ops/conv_pool_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
+#include "ops/conv_pool_ops.h"
+#include "ops/nn_ops.h"
 
 namespace mindspore::transform {
 // MaxPool
@@ -221,6 +221,7 @@ ATTR_MAP(AvgPoolV2) = {{"kernel_size", ATTR_DESC(ksize, AnyTraits<int64_t>(), An
                        {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
                        {"global", ATTR_DESC(global_pooling, AnyTraits<bool>())},
                        {"ceil_mode", ATTR_DESC(ceil_mode, AnyTraits<bool>())},
+                       {"exclusive", ATTR_DESC(exclusive, AnyTraits<bool>())},
                        {"divisor_override", ATTR_DESC(divisor_override, AnyTraits<int>())}};
 OUTPUT_MAP(AvgPoolV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(AvgPoolV2, kNameAvgPoolV2, ADPT_DESC(AvgPoolV2))
@@ -282,4 +283,10 @@ ATTR_MAP(Dilation2DBackpropInput) = {
   {"data_format", ATTR_DESC(data_format, AnyTraits<std::string>())}};
 OUTPUT_MAP(Dilation2DBackpropInput) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Dilation2DBackpropInput, kNameDilation2DBackpropInput, ADPT_DESC(Dilation2DBackpropInput))
+
+// AdaptiveAvgPool2D
+INPUT_MAP(AdaptiveAvgPool2d) = {{1, INPUT_DESC(x)}};
+OUTPUT_MAP(AdaptiveAvgPool2d) = {{0, OUTPUT_DESC(y)}};
+ATTR_MAP(AdaptiveAvgPool2d) = {{"output_size", ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())}};
+REG_ADPT_DESC(AdaptiveAvgPool2d, kAdaptiveAvgPool2DOpName, ADPT_DESC(AdaptiveAvgPool2d))
 }  // namespace mindspore::transform

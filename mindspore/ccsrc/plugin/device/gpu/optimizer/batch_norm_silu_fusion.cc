@@ -19,9 +19,9 @@
 #include <vector>
 #include <string>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/nn_optimizer_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
+#include "ops/sequence_ops.h"
+#include "ops/nn_optimizer_ops.h"
+#include "ops/nn_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
@@ -71,7 +71,7 @@ const AnfNodePtr BatchNormSiluFusion::Process(const FuncGraphPtr &graph, const A
   MS_EXCEPTION_IF_NULL(var);
   MS_EXCEPTION_IF_NULL(umonad);
 
-  auto prim = std::make_shared<Primitive>(kBatchNormWithActivation);
+  auto prim = std::make_shared<Primitive>(kBatchNormWithActivationOpName);
   MS_EXCEPTION_IF_NULL(prim);
   prim->AddAttr(mindspore::ops::kActivationType, MakeValue(static_cast<int64_t>(mindspore::ActivationType::SWISH)));
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim), x, scale, bias, mean, var, umonad};
@@ -90,7 +90,9 @@ const AnfNodePtr BatchNormSiluFusion::Process(const FuncGraphPtr &graph, const A
 
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  manager->Replace(batch_norm, fused_batch_norm_with_silu);
+  if (!manager->Replace(batch_norm, fused_batch_norm_with_silu)) {
+    MS_LOG(EXCEPTION) << "manager replace node failed in batchnorm silu fusion.";
+  }
   auto kernel_info_setter = GraphKernelInfoManager::Instance().GetGraphKernelInfo(kGPUDevice);
   kernel_info_setter->SetKernelInfo(fused_batch_norm_with_silu, KernelType::UNKNOWN_KERNEL_TYPE);
   MS_LOG(INFO) << "Batch norm and silu operation fusion is finish.";

@@ -651,7 +651,7 @@ def _check_axis_type(axis, type_int=True, type_tuple=True, type_list=True, ops_n
     raise TypeError(f"For {ops_name}, the axis should be {type_str}, but got {type(axis)}.")
 
 
-def one_hot(indices, depth, on_value, off_value, axis=-1):
+def one_hot(indices, depth, on_value=1, off_value=0, axis=-1):
     r"""
     Computes a one-hot tensor.
 
@@ -665,12 +665,12 @@ def one_hot(indices, depth, on_value, off_value, axis=-1):
         indices(Tensor): A tensor of indices. Tensor of shape :math:`(X_0, \ldots, X_n)`.
             Data type must be uint8, int32 or int64.
         depth(int): A scalar defining the depth of the one-hot dimension.
-        on_value(Union[Tensor, int, float]): A value to fill in output when `indices[j] = i`.
+        on_value(Union[Tensor, int, float], optional): A value to fill in output when `indices[j] = i`.
             Support uint8, uint16, uint32, uint64, int8, int16, int32, int64, float16, float32, float64,
-            bool, complex64, complex128.
-        off_value(Union[Tensor, int, float]): A value to fill in output when `indices[j] != i`.
-            Has the same data type as `on_value`.
-        axis(int): Position to insert the value. e.g. If shape of `self` is :math:`(N, C)`, and `axis` is -1,
+            bool, complex64, complex128. Default: ``1`` .
+        off_value(Union[Tensor, int, float], optional): A value to fill in output when `indices[j] != i`.
+            Has the same data type as `on_value`. Default: ``0`` .
+        axis(int, optional): Position to insert the value. e.g. If shape of `self` is :math:`(N, C)`, and `axis` is -1,
             the output shape will be :math:`(N, C, depth)`, If `axis` is 0,
             the output shape will be :math:`(depth, N, C)`.
             Default: ``-1`` .
@@ -1622,7 +1622,12 @@ def reverse_sequence(x, seq_lengths, seq_dim, batch_dim=0):
 
     Raises:
         TypeError: If `seq_dim` or `batch_dim` is not an int.
-        ValueError: If value of `batch_dim` is equal to or greater than length of shape of input.
+        ValueError: If :math:`len(seq_lengths) != x.shape[batch_dim]`.
+        ValueError: If :math:`batch_dim == seq_dim`.
+        ValueError: If :math:`seq_dim < 0` or :math:`seq_dim >= len(x.shape)`.
+        ValueError: If :math:`batch_dim < 0` or :math:`batch_dim >= len(x.shape)`.
+        RuntimeError: If any value of `seq_lengths` is less than 0.
+        RuntimeError: If any value of `seq_lengths` is larger than `x.shape[seq_dim]`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2011,9 +2016,7 @@ def strided_slice(input_x,
     Args:
         input_x (Tensor): The input Tensor to be extracted from.
         begin (tuple[int]): A tuple which represents the location where to start.
-            Only non-negative int is allowed.
         end (tuple[int]): A tuple or which represents the maximum location where to end.
-            Only non-negative int is allowed.
         strides (tuple[int]): A tuple which represents the strides is continuously added
             before reaching the maximum location. Only int is allowed, it can be negative
             which results in reversed slicing.
@@ -3487,8 +3490,9 @@ def gather(input_params, input_indices, axis, batch_dims=0):
     where params represents the input `input_params`, and indices represents the index to be sliced `input_indices`.
 
     .. note::
-        1. The value of input_indices must be in the range of `[0, input_param.shape[axis])`, the result is undefined
-           out of range.
+        1. The value of input_indices must be in the range of `[0, input_param.shape[axis])`.
+           On CPU, an error is raised if an out of bound indice is found. On Ascend and GPU, the result is undefined
+           when any indice is out of range.
 
         2. The data type of input_params cannot be
            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ on Ascend
@@ -4787,13 +4791,6 @@ def broadcast_to(input, shape): # pylint: disable=redefined-outer-name
         >>> print(output)
         [[1. 1.]
          [2. 2.]]
-        >>> shape = (1, 3, 3)
-        >>> x = Tensor(2.1+2j, mindspore.complex64)
-        >>> output = ops.broadcast_to(x, shape)
-        >>> print(output)
-        [[[2.1+2.j 2.1+2.j 2.1+2.j]
-         [2.1+2.j 2.1+2.j 2.1+2.j]
-         [2.1+2.j 2.1+2.j 2.1+2.j]]]
     """
     if isinstance(shape, Tensor) or F.is_sequence_value_unknown(shape):
         _dyn_broadcast_to = _get_cache_prim(DynamicBroadcastTo)()
@@ -6374,6 +6371,9 @@ def aminmax(input, *, axis=0, keepdims=False):
     argmax_with_value_op = P.ArgMaxWithValue(axis, keepdims)
     _, output0 = argmin_with_value_op(input)
     _, output1 = argmax_with_value_op(input)
+    if keepdims is True and input.ndim == 0:
+        output0 = ops.reshape(output0, [1])
+        output1 = ops.reshape(output1, [1])
     return output0, output1
 
 

@@ -150,7 +150,7 @@ def test_ckpt_append_info():
     ckpt_list = [k for k in file_list if k.startswith("append_info")]
     ckpt_1 = [k for k in ckpt_list if k.startswith("append_info-2")]
     dict_1 = load_checkpoint(ckpt_1[0])
-    assert dict_1["epoch_num"].data.asnumpy() == 2
+    assert dict_1.get("epoch_num").data.asnumpy() == 2
     for file_name in ckpt_list:
         if os.path.exists(file_name):
             os.chmod(file_name, stat.S_IWRITE)

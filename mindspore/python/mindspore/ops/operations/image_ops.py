@@ -277,16 +277,15 @@ class CropAndResize(Primitive):
 
     Args:
         method (str, optional): An optional string that specifies the sampling method for resizing.
-            It can be ``"bilinear"`` , ``"nearest"`` or ``"bilinear_v2"`` . The option "bilinear" stands for standard
-            ``"bilinear"`` interpolation algorithm and ``"bilinear"`` is the optimized variant of ``"bilinear"``, it
-            may achieve better result(higher precision and speed).
-            Default: ``"bilinear"`` .
+            It can be ``"bilinear"`` , ``"nearest"`` or ``"bilinear_v2"`` . Default: ``"bilinear"`` .
 
             - ``"nearest"``: Nearest neighbor interpolation. Each output pixel is assigned the value of the
               nearest input pixel. This method is simple and fast but can result in blocky or pixelated outputs.
-            - ``"bilinear"`: Bilinear interpolation. Each output pixel is a weighted average of the four nearest input
+            - ``"bilinear"``: Bilinear interpolation. Each output pixel is a weighted average of the four nearest input
               pixels, computed using bilinear interpolation. This method produces smoother results compared
               to nearest neighbor interpolation.
+            - ``"bilinear_v2"``: The optimized variant of
+              ``"bilinear"``, it may achieve better result(higher precision and speed) in some cases.
 
         extrapolation_value (float, optional): An optional float value used extrapolation, if applicable.
             Default: ``0.0`` .
@@ -478,7 +477,7 @@ class NonMaxSuppressionWithOverlaps(Primitive):
     Raises:
         TypeError: If the dtype of `overlaps` , `scores` `overlap_threshold` and `score_threshold`
                    is not float16, float32 or float64.
-        TypeError: If `overlaps` or `scores` is not Tensor。
+        TypeError: If `overlaps` or `scores` is not Tensor.
         TypeError: If `max_output_size` is not Tensor or Scalar.If `max_output_size` is not int32.
         TypeError: If `overlap_threshold` is not Tensor or scalar. If its type is not float16, float32 or float64.
         TypeError: If `score_threshold` is not Tensor or scalar. If its type is not float16, float32 or float64.

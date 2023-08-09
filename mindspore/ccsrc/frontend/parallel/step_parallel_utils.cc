@@ -16,40 +16,40 @@
 
 #include "frontend/parallel/step_parallel_utils.h"
 
-#include <cinttypes>
 #include <algorithm>
+#include <cinttypes>
 
 #include <map>
+#include <memory>
+#include <queue>
 #include <set>
 #include <string>
 #include <utility>
-#include <queue>
-#include <memory>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "utils/hash_map.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
-#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/device_manager.h"
+#include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/graph_util/graph_info.h"
 #include "frontend/parallel/graph_util/node_info.h"
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/parameter_manager.h"
-#include "frontend/parallel/dynamic_creator.h"
+#include "include/common/utils/comm_manager.h"
+#include "include/common/utils/parallel_context.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
-#include "utils/trace_base.h"
-#include "include/common/utils/comm_manager.h"
+#include "ops/array_ops.h"
+#include "ops/framework_ops.h"
+#include "ops/nn_ops.h"
+#include "ops/other_ops.h"
+#include "ops/sequence_ops.h"
+#include "utils/parallel_node_check.h"
+#include "utils/hash_map.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
-#include "mindspore/core/utils/parallel_node_check.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace parallel {
@@ -743,7 +743,7 @@ std::pair<std::shared_ptr<AnfNode>, int> BFSParallelCareNode(const AnfNodePtr &n
     } else {
       if (IsSomePrimitive(cnode, RETURN)) {
         FindReturnUser(cnode, all_nodes, &queue_node);
-      } else if (IsSomePrimitive(cnode, prim::kTupleGetItem)) {
+      } else if (IsSomePrimitive(cnode, kTupleGetItemOpName)) {
         auto tuple_index = LongToSize(GetValue<int64_t>(GetValueNode(cnode->input(2))));
         if (tuple_index != IntToSize(index - 1)) {
           continue;
@@ -925,9 +925,9 @@ bool IsSplittableOperator(const std::string &op_name) {
      UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, SCATTER_ND_UPDATE, SCATTER_ND_ADD, SCATTER_ND_SUB,
      TENSOR_SCATTER_UPDATE, TENSOR_SCATTER_ADD, TENSOR_SCATTER_SUB, TENSOR_SCATTER_MAX, TENSOR_SCATTER_MIN, WKV,
      TENSOR_SCATTER_MUL, TENSOR_SCATTER_DIV, VIRTUAL_OUTPUT, CONV2D_BACK_PROP_INPUT, CONV2D_TRANSPOSE, SORT, PAD_V3,
-     MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, RESIZE_BILINEAR, RESIZE_NEAREST_NEIGHBOR, FAST_GELU, IOU, BOUNDING_BOX_ENCODE,
+     MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, STANDARD_NORMAL, RESIZE_BILINEAR, RESIZE_NEAREST_NEIGHBOR, FAST_GELU, IOU,
+     BOUNDING_BOX_ENCODE, UNSORTED_SEGMENT_PROD, SQUARE_SUM_ALL, UNIQUE_CONSECUTIVE,
      RANDOM_CHOICE_WITH_MASK, CROP_AND_RESIZE, ROI_ALIGN, REDUCE_PROD, REDUCE_ANY, REDUCE_ALL, ARGMAX, ARGMIN, ARGMINV2,
-     UNSORTED_SEGMENT_PROD, SQUARE_SUM_ALL, MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, RESIZE_BILINEAR, UNIQUE_CONSECUTIVE,
      RESIZE_NEAREST_NEIGHBOR, CUM_SUM, FAST_GELU, IOU, BOUNDING_BOX_ENCODE, RANDOM_CHOICE_WITH_MASK, CROP_AND_RESIZE,
      ROI_ALIGN, IS_FINITE, RINT, HSHRINK, HSIGMOID, MISH, SELU, SOFT_SHRINK, XLOGY, XDIVY, CUM_PROD, BITWISE_AND,
      BITWISE_OR, BITWISE_XOR, MUL_NO_NAN, TRUNCATE_DIV, TRUNCATE_MOD, INPLACE_ADD, INPLACE_SUB, INPLACE_UPDATE,
@@ -1023,12 +1023,15 @@ OperatorInfoPtr OperatorInstance(const PrimitivePtr &prim, const PrimitiveAttrs 
     MS_LOG(INFO) << "Operator " << prim->name() << " is not supported yet in auto parallel mode. Use Stand Alone";
     return operator_;
   }
-  auto input_shape = shape_list.at(0);
+  auto input_shape = shape_list[0];
+  auto output_shape = shape_list[1];
   MS_EXCEPTION_IF_NULL(g_device_manager);
   auto device_num = g_device_manager->stage_device_num();
   MS_EXCEPTION_IF_ZERO("device_num", device_num);
-  if (input_shape[0].empty() || input_shape[0][0] % device_num != 0) {
-    MS_LOG(INFO) << "Operator " << prim->name() << " use Stand Alone";
+  if (input_shape[0].empty() || input_shape[0][0] % device_num != 0 || output_shape[0].empty() ||
+      output_shape[0][0] % device_num != 0) {
+    MS_LOG(INFO) << "Operator " << prim->name() << " use Stand Alone, the input shape is " << input_shape
+                 << ", the output shape is " << output_shape;
     operator_ = OperatorInstanceByName(STAND_ALONE, attrs, shape_list);
     prim->AddAttr(STAND_ALONE, MakeValue<bool>(true));
     return operator_;
@@ -1080,6 +1083,7 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
       }
       std::pair<AnfNodePtr, int64_t> node_pair = std::make_pair(node, SizeToLong(i));
       g_RefMap[parameters[0]] = node_pair;
+      MS_LOG(INFO) << "Find parameter by ref key node" << node_pair.first;
       input_shapes = GetRefKeyNodeShape(input, func_graph);
     } else if (input->isa<CNode>() || IsValueNode<Tensor>(input) || input->isa<Parameter>() ||
                ((IsValueNode<ValueList>(input) || IsValueNode<ValueTuple>(input)) && (inputs_size == concat_size))) {
@@ -1088,7 +1092,12 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
         MS_LOG(INFO) << "may be dynamic shape, no need to get input's shape, the node is " << node->ToString();
         continue;
       }
-      input_shapes = GetNodeShape(input);
+
+      if (IsPrimitiveCNode(input, prim::kPrimShape)) {
+        input_shapes = GetNodeShape(input->cast<CNodePtr>()->input(1));
+      } else {
+        input_shapes = GetNodeShape(input);
+      }
     } else {
       continue;
     }
@@ -1240,6 +1249,7 @@ OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
   auto attrs = prim->attrs();
   OperatorInfoPtr op_info = OperatorInstance(prim, attrs, shape_list);
   MS_EXCEPTION_IF_NULL(op_info);
+  MS_LOG(INFO) << "shape_list.size(): " << shape_list.size();
 
   // When the 'inputs' contains numerical values for some operators, these values should be extracted from
   // ANF graph
@@ -1446,9 +1456,9 @@ bool CrossInterNode(CNodePtr *prev_cnode, ValueNodePtr *prev_prim_anf_node, Prim
 }
 
 bool IsCarePrevCNode(const CNodePtr &prev_cnode, const PrimitivePtr &prev_prim) {
-  return (IsValueNode<FuncGraph>(prev_cnode->input(0))) || (prev_prim->name() == prim::kTupleGetItem) ||
-         (prev_prim->name() == prim::kDepend) || (prev_prim->name() == prim::kMakeList) ||
-         (prev_prim->name() == prim::kLoad) || (prev_prim->name() == prim::kMakeTuple) ||
+  return (IsValueNode<FuncGraph>(prev_cnode->input(0))) || (prev_prim->name() == kTupleGetItemOpName) ||
+         (prev_prim->name() == kDependOpName) || (prev_prim->name() == kMakeListOpName) ||
+         (prev_prim->name() == kLoadOpName) || (prev_prim->name() == kMakeTupleOpName) ||
          IsAutoParallelCareNode(prev_cnode);
 }
 
@@ -1489,7 +1499,7 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
       } else if (IsAutoParallelCareNode(prev_cnode)) {
         name_inputs.push_back(prev_cnode->UniqueId());
         break;
-      } else if (prev_prim->name() == prim::kTupleGetItem) {
+      } else if (prev_prim->name() == kTupleGetItemOpName) {
         // In this case, 'prev_anf_node' is 'tuple_getitem', the actual precursor node is node before
         // this 'tuple_getitem'
         output_index = LongToSize(GetValue<int64_t>(GetValueNode(prev_cnode->input(INDEX_TWO))));
@@ -1503,7 +1513,7 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
         if (!IsAutoParallelCareNode(prev_cnode) && !IsValueNode<FuncGraph>(prev_cnode->input(0))) {
           MS_LOG(EXCEPTION) << "Did not create OperatorInfo for : " << prev_prim->name();
         }
-      } else if (prev_prim->name() == prim::kMakeTuple) {
+      } else if (prev_prim->name() == kMakeTupleOpName) {
         prev_node = prev_cnode->input(output_index + 1);
         prev_cnode = prev_node->cast<CNodePtr>();
         output_index = 0;
@@ -1512,7 +1522,7 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
           name_inputs.push_back(prev_node->UniqueId());
           break;
         }
-      } else if (prev_prim->name() == prim::kDepend || prev_prim->name() == prim::kLoad) {
+      } else if (prev_prim->name() == kDependOpName || prev_prim->name() == kLoadOpName) {
         // In this case, 'prev_anf_node' is 'depend', the actual precursor node is node before
         // this 'depend'
         prev_node = prev_cnode->input(1);
@@ -1679,7 +1689,7 @@ ParameterMap NodeParameterName(const CNodePtr &node, int64_t index, size_t curr_
   return param_names;
 }
 
-Status ParallelInit() {
+Status ParallelInit(size_t rank_id, const size_t devices) {
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   int32_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
 
@@ -1689,9 +1699,20 @@ Status ParallelInit() {
                   << split_stage_num;
     return FAILED;
   }
-  auto comm_info = GetCommInfo();
-  int64_t device_num = comm_info.device_num;
-  int64_t global_rank = comm_info.global_rank;
+  int64_t device_num;
+  int64_t global_rank;
+  std::string backend;
+  if (devices == 0) {
+    auto comm_info = GetCommInfo();
+    device_num = comm_info.device_num;
+    global_rank = comm_info.global_rank;
+    backend = comm_info.communication_backend;
+  } else {
+    device_num = devices;
+    global_rank = rank_id;
+    backend = HCCL_BACKEND;
+  }
+
   if ((device_num <= 0) || (device_num > MAX_DEVICE_NUM)) {
     MS_LOG(ERROR) << "The context configuration parameter 'device_num' must be positive, "
                      "but got the value of device_num: "
@@ -1727,13 +1748,15 @@ Status ParallelInit() {
     return FAILED;
   }
 
-  if (!InitDevice(device_num, global_rank, comm_info.communication_backend, stages)) {
+  if (!InitDevice(device_num, global_rank, backend, stages)) {
     MS_LOG(ERROR) << "Init device failed";
     return FAILED;
   }
 
-  MS_LOG(INFO) << "The parallel context: device_num: " << device_num << ", global_rank: " << global_rank
-               << ", communication_backend: " << comm_info.communication_backend
+  MS_LOG(INFO) << "The parallel context: device_num: " << device_num << ", global_rank: "
+               << global_rank
+               //               << ", communication_backend: " << comm_info.communication_backend
+               << ", communication_backend: " << HCCL_BACKEND
                << ", gradients_mean: " << ParallelContext::GetInstance()->gradients_mean()
                << ", gradient_fp32_sync: " << ParallelContext::GetInstance()->gradient_fp32_sync();
   return SUCCESS;

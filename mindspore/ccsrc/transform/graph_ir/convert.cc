@@ -34,17 +34,19 @@
 #include "include/common/utils/utils.h"
 #include "include/transform/graph_ir/utils.h"
 #include "ir/graph_utils.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/conv_pool_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/image_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "mindspore/core/ops/nn_optimizer_ops.h"
-#include "mindspore/core/ops/other_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/structure_ops.h"
-#include "mindspore/core/ops/lite_ops.h"
+#include "ops/array_ops.h"
+#include "ops/conv_pool_ops.h"
+#include "ops/framework_ops.h"
+#include "ops/image_ops.h"
+#include "ops/math_op_name.h"
+#include "ops/nn_ops.h"
+#include "ops/nn_optimizer_ops.h"
+#include "ops/other_ops.h"
+#include "ops/sequence_ops.h"
+#include "ops/structure_ops.h"
+#include "ops/lite_ops.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
+#include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "transform/graph_ir/op_adapter.h"
 #include "transform/graph_ir/op_adapter_desc.h"
@@ -54,6 +56,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
+#include "utils/singleton.h"
 
 namespace mindspore {
 namespace transform {
@@ -262,6 +265,23 @@ bool HasSubgraph(const std::shared_ptr<AnfGraph> &func_graph) {
   return false;
 }
 }  // namespace
+
+DfGraphPtr GenExampleGraph(const std::string &name) {
+  MS_LOG(INFO) << "Gen fake graph name is " << name;
+  auto graph = std::make_shared<DfGraph>(name);
+  auto shape_data = std::vector<int64_t>({1, 1, 1, 1});
+  GeTensorDesc desc_data(ge::Shape(shape_data), ge::FORMAT_ND, ge::DT_FLOAT16);
+  auto data = ge::op::Data("data");
+  data.set_attr_index(0);
+  data.update_input_desc_x(desc_data);
+  data.update_output_desc_y(desc_data);
+  auto add = ge::op::Add("add").set_input_x1(data).set_input_x2(data);
+  std::vector<Operator> inputs{data};
+  std::vector<Operator> outputs{add};
+  graph->SetInputs(inputs);
+  graph->SetOutputs(outputs);
+  return graph;
+}
 
 // ---------------implement of DfGraphConvertor-------------
 
@@ -499,6 +519,8 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
   auto manager = Manage(anf_graph_, true);
   MS_EXCEPTION_IF_NULL(manager);
   const auto &node_users = manager->node_users();
+  auto &infer_need_update_parameter_names =
+    Singleton<mindspore::device::ascend::InferNeedUpdateParaNames>::Instance().GetInferParameterNames();
   for (auto it : tensors) {
     std::string name = it.first;
     auto node_itor = params_.find(name);
@@ -577,6 +599,7 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
         init_ops_.push_back(assign_op);
         init_ops_.push_back(init_var);
         init_data_names_.push_back(name);
+        infer_need_update_parameter_names.insert(name);
       }
 
       auto variable = std::make_shared<Variable>(name);
@@ -2052,7 +2075,7 @@ OutHandler DfGraphConvertor::GetNormalOpInput(const AnfNodePtr &node, const AnfN
 }
 
 void DfGraphConvertor::DrawOpInput(const AnfNodePtr &node, const AnfNodePtr &pred, size_t i) {
-  if (pred->isa<CNode>() && GetCNodeTargetFuncName(pred->cast<CNodePtr>()) == prim::kTupleGetItem) {
+  if (pred->isa<CNode>() && GetCNodeTargetFuncName(pred->cast<CNodePtr>()) == mindspore::kTupleGetItemOpName) {
     compute_sout_ << op_draw_name_[pred->cast<CNodePtr>()->input(1).get()] << " -> " << op_draw_name_[node.get()] << ":"
                   << i << endl;
   } else if (pred->isa<Parameter>()) {
@@ -2224,7 +2247,7 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
     return;
   }
 
-  MS_LOG(INFO) << "Set op input for node: " << node->ToString();
+  MS_LOG(INFO) << "Set op input for node: " << node->fullname_with_scope();
   if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
     SetMakeTupleInput(adpt, node);
     return;
@@ -2272,10 +2295,14 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
   // Set input from attr.
   const auto &primitive = GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(primitive);
+  const auto monad_size = std::count_if(inputs.begin() + kIndex1, inputs.end(), [](const AnfNodePtr &input) {
+    return input->isa<ValueNode>() && HasAbstractMonad(input);
+  });
   const auto &attr_input_map = adpt->getAttrInputMap();
   const auto &input_map = adpt->getInputMap();
-  if (input_map.size() != attr_input_map.size() + input_size - kIndex1) {
-    MS_LOG(DEBUG) << "For node: " << node->DebugString() << ", the size of real input:" << input_size - kIndex1
+  if (input_map.size() != attr_input_map.size() + input_size - monad_size - kIndex1) {
+    MS_LOG(DEBUG) << "For node: " << node->DebugString()
+                  << ", the size of real input:" << input_size - monad_size - kIndex1
                   << " + the size of attr_input_map: " << attr_input_map.size()
                   << " != the size of input_map:" << input_map.size()
                   << ", so do not convert input from attr any more.";

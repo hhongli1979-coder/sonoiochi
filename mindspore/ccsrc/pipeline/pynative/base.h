@@ -27,7 +27,7 @@
 #include "utils/hash_set.h"
 #include "ir/anf.h"
 #include "pybind_api/ir/primitive_py.h"
-#include "pipeline/jit/parse/parse.h"
+#include "pipeline/jit/ps/parse/parse.h"
 #include "abstract/abstract_value.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/tensor_future.h"
@@ -41,12 +41,10 @@ struct BaseOpRunInfo {
   uint64_t py_prim_id_{0};
   bool has_dynamic_output = false;
   bool is_mixed_precision_cast = false;
-  bool lazy_build = false;
   bool use_dynamic_shape_process = false;
   bool need_earse_cache = false;
   std::string op_name;
   std::string next_op_name;
-  std::string graph_info;
   std::string device_target = "Unknown";
 #if defined(__APPLE__)
   int next_input_index = 0;

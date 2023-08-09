@@ -56,7 +56,6 @@ inline constexpr size_t kInputSizeFour = 4;
 inline constexpr size_t kInputSizeFive = 5;
 inline const std::vector<int> kNH2NC = {0, 3, 1, 2};
 inline const std::vector<int> kNC2NH = {0, 2, 3, 1};
-inline const PrimitivePtr kPrimMakeTupleV2 = std::make_shared<Primitive>("make_tuple");
 inline const PrimitivePtr kPrimIdentity = std::make_shared<Primitive>("Identity");
 inline const PrimitivePtr kPrimConv2DBackpropInputFusion = std::make_shared<Primitive>("Conv2DBackpropInputFusion");
 
@@ -100,6 +99,8 @@ AnfNodePtr GetTupleGetItemRealInput(const CNodePtr &tuple_get_item);
 
 size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item);
 
+size_t GetListGetItemOutIndex(const CNodePtr &list_get_item);
+
 tensor::TensorPtr GetTensorInfo(const AnfNodePtr &node);
 
 AbstractBasePtr GetCNodeInputAbstract(const CNodePtr &cnode, size_t index);
@@ -125,6 +126,9 @@ ParameterPtr BuildFloatVecParameterNode(const FuncGraphPtr &func_graph, const st
                                         const std::string &node_name);
 
 ParameterPtr BuildFloat16VecParameterNode(const FuncGraphPtr &func_graph, const std::vector<float16> &data,
+                                          const std::string &node_name);
+
+ParameterPtr BuildFloatVec2DParameterNode(const FuncGraphPtr &func_graph, const std::vector<std::vector<float>> &data,
                                           const std::string &node_name);
 
 CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &perm,

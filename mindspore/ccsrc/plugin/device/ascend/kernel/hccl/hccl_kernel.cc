@@ -17,6 +17,10 @@
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel.h"
 
 #include <map>
+#include "ops/ascend_op_name.h"
+#include "ops/other_op_name.h"
+#include "ops/array_op_name.h"
+#include "ops/framework_op_name.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
@@ -33,11 +37,13 @@ using AscendCollectiveCommLib = mindspore::device::ascend::AscendCollectiveCommL
 namespace {
 static std::map<std::string, std::string> kMsOpNameToHcomHcclType = {
   {mindspore::kAllReduceOpName, mindspore::kHcomOpTypeAllReduce},
+  {mindspore::kReduceOpName, mindspore::kHcomOpTypeReduce},
   {mindspore::kAllGatherOpName, mindspore::kHcomOpTypeAllGather},
   {mindspore::kBroadcastOpName, mindspore::kHcomOpTypeBroadcast},
-  {mindspore::kHcomSendOpName, mindspore::kHcomOpTypeSend},
+  {mindspore::kSendOpName, mindspore::kHcomOpTypeSend},
   {mindspore::kReceiveOpName, mindspore::kHcomOpTypeReceive},
-  {mindspore::kReduceScatterOpName, mindspore::kHcomOpTypeReduceScatter}};
+  {mindspore::kReduceScatterOpName, mindspore::kHcomOpTypeReduceScatter},
+  {mindspore::kBarrierOpName, mindspore::kHcomOpTypeBarrier}};
 std::string MsOpNameToHcomOpType(const std::string &ms_op_type) {
   auto iter = kMsOpNameToHcomHcclType.find(ms_op_type);
   if (iter == kMsOpNameToHcomHcclType.end()) {
@@ -97,7 +103,7 @@ HcclKernel::~HcclKernel() {
 bool HcclKernel::Init(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   op_name_ = common::AnfAlgo::GetCNodeName(anf_node);
-  if (op_name_ == kHcomSendOpName) {
+  if (op_name_ == kSendOpName) {
     if (!HcomUtil::GetHcomDestRank(anf_node, &dest_rank_)) {
       MS_LOG(ERROR) << "GetHcomDestRank fail!";
       return false;
@@ -132,7 +138,7 @@ bool HcclKernel::Init(const AnfNodePtr &anf_node) {
       return false;
     }
   }
-  if (op_name_ == kAllReduceOpName || op_name_ == kReduceScatterOpName) {
+  if (op_name_ == kAllReduceOpName || op_name_ == kReduceScatterOpName || op_name_ == kReduceOpName) {
     if (!HcomUtil::GetHcomOperationType(anf_node, &op_type_)) {
       MS_LOG(ERROR) << "GetHcomOperationType fail!";
       return false;
@@ -231,6 +237,7 @@ const std::vector<size_t> &HcclKernel::GetWorkspaceSizeList() const {
   auto hccl_node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(hccl_node);
   auto func_graph = hccl_node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto graph_run_mode = kernel_graph->is_graph_run_mode();
@@ -324,6 +331,7 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
     MS_EXCEPTION_IF_NULL(cnode);
     hcclTaskInfo->set_graph_id(AnfAlgo::GetGraphId(cnode.get()));
     FuncGraphPtr f_graph = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(f_graph);
     auto kernel_graph = f_graph->cast<KernelGraphPtr>();
     auto input_ctrl_tensors = kernel_graph->device_loop_control_tensors();
     hcclTaskInfo->set_device_loop_ctrl_tensors(input_ctrl_tensors);
@@ -338,7 +346,7 @@ std::vector<TaskInfoPtr> HcclKernel::GenTask(const std::vector<AddressPtr> &inpu
       hcclTaskInfo->add_output_size_list(address->GetSize());
       hcclTaskInfo->add_data_format(AnfAlgo::GetOutputFormat(anf_node, j));
     }
-    results.emplace_back(hcclTaskInfo);
+    (void)results.emplace_back(hcclTaskInfo);
   }
 
   return results;

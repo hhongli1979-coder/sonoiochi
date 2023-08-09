@@ -19,14 +19,16 @@
 #include <algorithm>
 #include <unordered_set>
 #include <vector>
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "ops/structure_op_name.h"
+#include "ops/conv_pool_op_name.h"
+#include "ops/nn_op_name.h"
+#include "ops/array_ops.h"
+#include "ops/framework_ops.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/python_fallback_running.h"
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
-#include "mindrt/include/fork_utils.h"
 #include "pipeline/pynative/forward/forward_task.h"
 #include "pipeline/pynative/predict_out_type_map.h"
 #include "include/common/utils/stub_tensor.h"
@@ -102,7 +104,7 @@ void UpdateOutputStubNodeAbs(const FrontendOpRunInfoPtr &op_run_info) {
   if (!success) {
     const auto &op_name = op_run_info->base_op_run_info.op_name;
     MS_EXCEPTION(TypeError) << "The predict type and infer type is not match, predict type is "
-                            << PredictOutTypeByName(op_name) << ", infer type is " << abs->BuildType()
+                            << PredictOutType(op_run_info) << ", infer type is " << abs->BuildType()
                             << ", the name of operator is [" << op_name
                             << "]. Please modify or add predict type of operator in predict_out_type_map.h.";
   }
@@ -169,6 +171,9 @@ BackendOpRunInfoPtr CreateBackendOpRunInfo(const FrontendOpRunInfoPtr &op_run_in
   // Erase RandomOp cache avoid memory leak.
   if (AnfAlgo::NeedEraseCache(backend_op_run_info->op_prim)) {
     op_run_info->base_op_run_info.need_earse_cache = true;
+  }
+  if (op_run_info->base_op_run_info.has_dynamic_output && op_run_info->base_op_run_info.op_name != kGetNextOpName) {
+    backend_op_run_info->base_op_run_info.use_dynamic_shape_process = true;
   }
   return backend_op_run_info;
 }
@@ -313,10 +318,6 @@ void ForwardExecutor::Init() {
     frontend_queue_->Wait();
     backend_queue_->Wait();
   });
-  // If the fork occurs, device resources need to be released in child process.
-  ForkUtils::GetInstance().RegisterCallbacks(this, static_cast<void (ForwardExecutor::*)()>(nullptr),
-                                             static_cast<void (ForwardExecutor::*)()>(nullptr),
-                                             &ForwardExecutor::ReinitAfterFork);
 }
 
 bool ForwardExecutor::enable_async() const {
@@ -427,7 +428,6 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args, bo
   } else {
     op_run_info->base_op_run_info.use_dynamic_shape_process = grad()->forward_use_dynamic_shape_process();
   }
-  op_run_info->base_op_run_info.lazy_build = lazy_build_;
   PyNativeAlgo::PyParser::SetPrim(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_PRIM)]);
   PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_INPUTS)],
                                                   stub);
@@ -483,18 +483,11 @@ VectorRef ForwardExecutor::RunOpBackendInner(const FrontendOpRunInfoPtr &op_run_
   MS_EXCEPTION_IF_NULL(ms_context);
   device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
-  // get graph info for checking it whether existing in the cache
-  backend_op_run_info->base_op_run_info.graph_info = pynative::OpCompiler::GetInstance().GetSingleOpGraphInfo(
-    backend_op_run_info->base_op_run_info, backend_op_run_info->op_prim);
-
-#if defined(__APPLE__)
-  backend_op_run_info->base_op_run_info.lazy_build = false;
-#endif
 
   VectorRef outputs;
-  const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
+  const auto &cur_mind_rt_backend = GetMindRtBackend(backend_op_run_info->base_op_run_info.device_target);
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
-  bool use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
+  bool use_dynamic_shape_process = backend_op_run_info->base_op_run_info.use_dynamic_shape_process;
   if (use_dynamic_shape_process) {
     cur_mind_rt_backend->RunOpDynamic(backend_op_run_info, &outputs);
   } else {
@@ -774,28 +767,12 @@ void ForwardExecutor::ClearRes() {
     item.second->ClearOpExecutorResource();
   }
   init_ = false;
-  lazy_build_ = false;
   is_jit_compiling_ = false;
   cast_operation()->ClearRes();
   ClearNodeAbsMap();
   infer_operation()->ClearPrimAbsList();
   infer_operation()->ClearConstFlagPrimCache();
   std::stack<CellPtr>().swap(forward_cell_stack_);
-  mindrt_backends_.clear();
-  ForkUtils::GetInstance().DeregCallbacks(this);
-}
-
-void ForwardExecutor::ReinitAfterFork() {
-  MS_LOG(INFO) << "fork event detected in child process, ForwardExecutor resources will be reinitialized.";
-  // reset ms context after fork
-  MsContext::GetInstance()->ResetContext();
-  // clear op cache after fork
-  OpCompiler::GetInstance().ClearAllCache();
-  // clear backend caches
-  for (const auto &item : mindrt_backends_) {
-    MS_EXCEPTION_IF_NULL(item.second);
-    item.second->ClearOpExecutorResource();
-  }
   mindrt_backends_.clear();
 }
 }  // namespace pynative

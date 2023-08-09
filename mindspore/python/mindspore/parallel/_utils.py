@@ -96,14 +96,18 @@ def _slice_parameter(parameter, phase, layout):
     new_param = parameter.init_data(layout, set_sliced=True)
     parameter = new_param
     graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
-    if not parameter.sliced and (layout is not None) and (parameter.size != 1):
-        new_tensor = _load_tensor_by_layout(parameter, layout)
+    if layout is None:
+        parameter.sliced = True
+        return
+    if not parameter.sliced:
+        rank = get_rank()
+        new_tensor = _load_tensor_by_layout(parameter, layout, rank)
         parameter.set_data(new_tensor, True)
 
 
-def _slice_tensor(tensor, layout):
+def _slice_tensor(tensor, layout, rank_id):
     """Slice python tensor obj according to the layout."""
-    new_tensor = _load_tensor_by_layout(tensor, layout)
+    new_tensor = _load_tensor_by_layout(tensor, layout, rank_id)
     return new_tensor
 
 

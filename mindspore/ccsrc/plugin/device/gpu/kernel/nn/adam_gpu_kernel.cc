@@ -20,6 +20,8 @@
 namespace mindspore {
 namespace kernel {
 namespace {
+constexpr size_t kAdamInputsNum = 10;
+constexpr size_t kAdamOutputsNum = 3;
 constexpr size_t kIndexVar = 0;
 constexpr size_t kIndexM = 1;
 constexpr size_t kIndexV = 2;
@@ -68,6 +70,7 @@ int AdamGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
     return ret;
   }
   input_elements_ = 0;
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kAdamInputsNum, kernel_name_);
 
   std::vector<int64_t> var_shape = inputs[kIndexVar]->GetShapeVector();
   std::vector<int64_t> beta1_power_shape = inputs[kIndexBeta1Power]->GetShapeVector();
@@ -136,7 +139,7 @@ bool AdamGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   T *gradient = GetDeviceAddress<T>(inputs, kIndex9);
   auto status = ApplyAdam(input_elements_, batch_size_, gradient, beta1_power, beta2_power, learning_rate, beta1, beta2,
                           epsilon, variable, m, v, use_nesterov_, reinterpret_cast<cudaStream_t>(stream_ptr));
-  CHECK_CUDA_LAUNCH_STATUS(status, kernel_name_);
+  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 

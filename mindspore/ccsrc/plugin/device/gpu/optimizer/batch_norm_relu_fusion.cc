@@ -94,7 +94,7 @@ const AnfNodePtr BatchNormReluFusion::Process(const FuncGraphPtr &graph, const A
   MS_EXCEPTION_IF_NULL(var);
   MS_EXCEPTION_IF_NULL(umonad);
 
-  auto prim = std::make_shared<Primitive>(kBatchNormWithActivation);
+  auto prim = std::make_shared<Primitive>(kBatchNormWithActivationOpName);
   MS_EXCEPTION_IF_NULL(prim);
   prim->AddAttr(mindspore::ops::kActivationType, MakeValue(static_cast<int64_t>(mindspore::ActivationType::RELU)));
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim), x, scale, bias, mean, var, umonad};
@@ -113,7 +113,9 @@ const AnfNodePtr BatchNormReluFusion::Process(const FuncGraphPtr &graph, const A
 
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  manager->Replace(batch_norm, fused_batch_norm_with_relu);
+  if (!manager->Replace(batch_norm, fused_batch_norm_with_relu)) {
+    MS_LOG(EXCEPTION) << "manager replace node failed in batchnorm relu fusion.";
+  }
   auto kernel_info_setter = GraphKernelInfoManager::Instance().GetGraphKernelInfo(kGPUDevice);
   kernel_info_setter->SetKernelInfo(fused_batch_norm_with_relu, KernelType::UNKNOWN_KERNEL_TYPE);
   return tuple_get_item;

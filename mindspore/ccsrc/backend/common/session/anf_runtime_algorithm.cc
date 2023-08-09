@@ -20,9 +20,12 @@
 #include <map>
 #include <set>
 #include <functional>
-#include "mindspore/core/ops/structure_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
+#include "ops/ascend_op_name.h"
+#include "ops/math_op_name.h"
+#include "ops/lite_op_name.h"
+#include "ops/structure_ops.h"
+#include "ops/sequence_ops.h"
+#include "ops/framework_ops.h"
 #include "ir/anf.h"
 #include "utils/shape_utils.h"
 #include "include/common/utils/utils.h"
@@ -35,7 +38,7 @@
 #include "kernel/kernel.h"
 #include "kernel/kernel_build_info.h"
 #include "runtime/device/ms_device_shape_transfer.h"
-#include "pipeline/jit/static_analysis/static_analysis.h"
+#include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
@@ -1656,6 +1659,12 @@ bool AnfRuntimeAlgorithm::IsDynamicShapeSkipExecute(const CNodePtr &cnode) {
 
 bool AnfRuntimeAlgorithm::IsNeedUpdateShapeAndTypeAfterLaunch(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
+  auto graph = FetchKernelGraph(node.get());
+  // The graph run mode does not have kernelmod.
+  if ((graph == nullptr) || graph->is_graph_run_mode()) {
+    return true;
+  }
+
   auto kernel_mod = GetKernelMod(node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   return kernel_mod->IsNeedRetrieveOutputShape();
@@ -1675,22 +1684,23 @@ void AnfRuntimeAlgorithm::UpdateOutputAddrSize(device::KernelInfo const *kernel_
 }
 
 void AnfRuntimeAlgorithm::UpdateInternalParameterShape(
-  const std::map<size_t, std::vector<AnfNodeWeakPtr>> &internal_parameters, const CNodePtr &cnode) {
-  MS_EXCEPTION_IF_NULL(cnode);
+  const std::map<KernelWithIndex, std::vector<AnfNodeWeakPtr>> &internal_parameters) {
   for (auto &internal_parameter_iter : internal_parameters) {
+    auto &node = internal_parameter_iter.first.first;
+    MS_EXCEPTION_IF_NULL(node);
     for (auto &internal_parameter_weakptr : internal_parameter_iter.second) {
       auto internal_parameter = internal_parameter_weakptr.lock();
       MS_EXCEPTION_IF_NULL(internal_parameter);
       if (common::AnfAlgo::IsDynamicSequence(internal_parameter)) {
-        const auto &shapes = BaseShapeToShapeVector(cnode->Shape());
-        std::vector<TypeId> types =
-          std::vector(shapes.size(), common::AnfAlgo::GetOutputInferDataType(cnode, internal_parameter_iter.first));
+        const auto &shapes = BaseShapeToShapeVector(node->Shape());
+        std::vector<TypeId> types = std::vector(
+          shapes.size(), common::AnfAlgo::GetOutputInferDataType(node, internal_parameter_iter.first.second));
         common::AnfAlgo::SetScalarTupleOutputInferType(types, shapes, internal_parameter);
         continue;
       }
       common::AnfAlgo::SetOutputInferTypeAndShape(
-        {common::AnfAlgo::GetOutputInferDataType(cnode, internal_parameter_iter.first)},
-        {common::AnfAlgo::GetOutputInferShape(cnode, internal_parameter_iter.first)}, internal_parameter.get());
+        {common::AnfAlgo::GetOutputInferDataType(node, internal_parameter_iter.first.second)},
+        {common::AnfAlgo::GetOutputInferShape(node, internal_parameter_iter.first.second)}, internal_parameter.get());
     }
   }
 }

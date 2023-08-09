@@ -64,6 +64,7 @@ class PackFunc(Primitive):
     """pack function with lazy expander"""
 
     expander = PackExpander.get_instance()
+    current = None
 
     def __init__(self, fun, unique_key, cell_obj, is_pynative_mode=False):
         super(PackFunc, self).__init__(self.__class__.__name__)
@@ -82,16 +83,20 @@ class PackFunc(Primitive):
         return super().__call__(*args)
 
     def __expand__(self, args):
+        old = PackFunc.current
+        PackFunc.current = self
         if self.cell_obj:
             args = (self.cell_obj, *args)
             with _SetMixedPrecision(self.cell_obj):
                 ret = self._run_op(args)
-            return ret
-        return self._run_op(args)
+        else:
+            ret = self._run_op(args)
+        PackFunc.current = old
+        return ret
 
     @staticmethod
     def is_tracing():
-        return _RunOpHook.current and _RunOpHook.current.hook is PackFunc._trace_run_op
+        return PackFunc.current is not None
 
     @staticmethod
     def _trace_run_op(obj, args):
@@ -197,13 +202,22 @@ def trace(fn):
 
     @functools.wraps(fn)
     def _trace_wrap(*args, **kwargs):
-        args, kwargs = _handle_func_args(fn, *args, **kwargs)
-        obj = None
-
         if args and not isinstance(args[0], Tensor) and hasattr(args[0], fn.__name__):
             obj, args = args[0], args[1:]
-        key = f"{id(obj)}_{id(fn)}"
+            pack_func_name = fn.__name__ + "pack"
+            pack_func = getattr(obj, pack_func_name, None)
+            if pack_func is None:
+                pack_func = PackFunc(fn, f"{id(obj)}_{id(fn)}", obj, True)
+                setattr(obj, pack_func_name, pack_func)
+        else:
+            # Similar processing has been done in the __call__ of Cell,
+            # so only when obj is None, there is need to do `_handle_func_args`.
+            args, kwargs = _handle_func_args(fn, *args, **kwargs)
+            pack_func = getattr(fn, "pack", None)
+            if pack_func is None:
+                pack_func = PackFunc(fn, f"{id(fn)}", None, True)
+                setattr(fn, "pack", pack_func)
+        return pack_func(*args, **kwargs)
 
-        return PackFunc(fn, key, obj, True)(*args, **kwargs)
     _trace_wrap.pack_fn = fn
     return _trace_wrap

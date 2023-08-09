@@ -117,19 +117,6 @@ User Defined
     mindspore.dataset.PaddedDataset
     mindspore.dataset.RandomDataset
 
-Graph
-------
-
-.. autosummary::
-    :toctree: dataset
-    :nosignatures:
-    :template: classtemplate_dataset.rst
-
-    mindspore.dataset.ArgoverseDataset
-    mindspore.dataset.Graph
-    mindspore.dataset.GraphData
-    mindspore.dataset.InMemoryGraphDataset
-
 Sampler
 --------
 
@@ -203,11 +190,9 @@ Others
     mindspore.dataset.BatchInfo
     mindspore.dataset.DatasetCache
     mindspore.dataset.DSCallback
-    mindspore.dataset.SamplingStrategy
     mindspore.dataset.Schema
     mindspore.dataset.Shuffle
     mindspore.dataset.WaitedDSCallback
-    mindspore.dataset.OutputFormat
     mindspore.dataset.compare
     mindspore.dataset.debug.DebugHook
     mindspore.dataset.deserialize

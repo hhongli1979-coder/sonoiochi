@@ -147,7 +147,9 @@ void FillUserData(const UserDataPtr &user_data, DeviceAddress *device_address) {
   device_address->set_user_data(user_data);
 
   const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
-  MS_EXCEPTION_IF_NULL(user_data_type);
+  if (user_data_type == nullptr) {
+    return;
+  }
   if (*user_data_type == UserDataType::kUserTypeHashTable) {
     auto key_type = user_data->get<TypeId>(kHashTableKeyType);
     auto value_type = user_data->get<TypeId>(kHashTableValueType);
@@ -273,6 +275,11 @@ void CPUKernelExecutor::SingleOpGraphOptimize(const KernelGraphPtr &graph) const
   MS_EXCEPTION_IF_NULL(graph);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
+  if (graph->has_attr(kAttrPackFunction)) {
+    graph->SetKernelObjectTypesForUnrealNodes();
+    pm->AddPass(std::make_shared<opt::InsertTypeTransformOp>("insert_type_transform_op"));
+    pm->AddPass(std::make_shared<opt::InsertFormatTransformOpCPU>("insert_format_transform_op_cpu"));
+  }
   pm->AddPass(std::make_shared<opt::InsertCastCPU>("insert_cast"));
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(graph);

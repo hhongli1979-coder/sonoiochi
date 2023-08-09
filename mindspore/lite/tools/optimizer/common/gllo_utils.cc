@@ -550,26 +550,7 @@ AbstractBasePtr GetCNodeInputAbstract(const CNodePtr &cnode, size_t index) {
     abstract = value_node->abstract();
   } else if (utils::isa<CNodePtr>(input)) {
     auto input_cnode = input->cast<CNodePtr>();
-    if (CheckPrimitiveType(input_cnode, prim::kPrimTupleGetItem)) {
-      auto tuple_inputs = input_cnode->inputs();
-      MS_ASSERT(tuple_inputs.size() == kTupleGetItemInputSize);
-      auto get_item_input_cnode = tuple_inputs.at(1);
-      MS_ASSERT(get_item_input_cnode != nullptr);
-      auto idx = GetTupleGetItemOutIndex(input_cnode);
-      if (!utils::isa<abstract::AbstractTuplePtr>(get_item_input_cnode->abstract())) {
-        MS_LOG(ERROR) << "TupleGetItem's abstract is not AbstractTuple";
-        return nullptr;
-      }
-      auto abstract_tuple = utils::cast<abstract::AbstractTuplePtr>(get_item_input_cnode->abstract());
-      auto abstract_list = abstract_tuple->elements();
-      if (abstract_list.size() <= idx) {
-        MS_LOG(ERROR) << "AbstractTuple's size is smaller than expect";
-        return nullptr;
-      }
-      abstract = abstract_list[idx];
-    } else {
-      abstract = input_cnode->abstract();
-    }
+    abstract = input_cnode->abstract();
   } else {
     MS_LOG(ERROR) << "unsupported input node type";
     return nullptr;
@@ -643,7 +624,7 @@ bool IsParamOrValueNodeWithData(const BaseRef &n) {
 bool IsParallelSplitConvNode(const BaseRef &n) {
   if (utils::isa<AnfNodePtr>(n)) {
     auto anf_node = utils::cast<AnfNodePtr>(n);
-    PrimitivePtr prim;
+    PrimitivePtr prim = nullptr;
     if (utils::isa<CNodePtr>(anf_node)) {
       prim = GetValueNode<PrimitivePtr>(anf_node->cast<CNodePtr>()->input(kAnfPrimitiveIndex));
     }
@@ -651,7 +632,6 @@ bool IsParallelSplitConvNode(const BaseRef &n) {
       prim = GetValueNode<PrimitivePtr>(anf_node);
     }
     if (prim == nullptr) {
-      MS_LOG(ERROR) << "prim is nullptr";
       return false;
     }
     int device_type =
@@ -667,7 +647,7 @@ bool IsParallelSplitConvNode(const BaseRef &n) {
 bool IsConvNode(const BaseRef &n) {
   if (utils::isa<AnfNodePtr>(n)) {
     auto anf_node = utils::cast<AnfNodePtr>(n);
-    PrimitivePtr prim;
+    PrimitivePtr prim = nullptr;
     if (utils::isa<CNodePtr>(anf_node)) {
       prim = GetValueNode<PrimitivePtr>(anf_node->cast<CNodePtr>()->input(kAnfPrimitiveIndex));
     }
@@ -675,7 +655,6 @@ bool IsConvNode(const BaseRef &n) {
       prim = GetValueNode<PrimitivePtr>(anf_node);
     }
     if (prim == nullptr) {
-      MS_LOG(ERROR) << "prim is nullptr";
       return false;
     }
 
@@ -781,6 +760,29 @@ size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item) {
   if (indexes.empty()) {
     MS_LOG(ERROR) << "The node tuple_get_item is invalid.";
     return -1;
+  }
+  return indexes.front();
+}
+
+size_t GetListGetItemOutIndex(const CNodePtr &list_get_item) {
+  if (list_get_item == nullptr || list_get_item->size() != kInputSizeThree) {
+    MS_LOG(ERROR) << "The node list_get_item is invalid.";
+    return SIZE_MAX;
+  }
+  auto output_index_value_node = list_get_item->input(kInputIndexTwo);
+  if (output_index_value_node == nullptr) {
+    MS_LOG(ERROR) << "The node list_get_item is invalid.";
+    return SIZE_MAX;
+  }
+  auto value_node = output_index_value_node->cast<ValueNodePtr>();
+  if (value_node == nullptr) {
+    MS_LOG(ERROR) << "The node list_get_item is invalid.";
+    return SIZE_MAX;
+  }
+  auto indexes = CastToInt(value_node->value());
+  if (indexes.empty()) {
+    MS_LOG(ERROR) << "The node list_get_item is invalid.";
+    return SIZE_MAX;
   }
   return indexes.front();
 }
@@ -1003,6 +1005,37 @@ ParameterPtr BuildFloatVecParameterNode(const FuncGraphPtr &func_graph, const st
   return param_node;
 }
 
+ParameterPtr BuildFloatVec2DParameterNode(const FuncGraphPtr &func_graph, const std::vector<std::vector<float>> &data,
+                                          const std::string &node_name) {
+  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  auto param_node = func_graph->add_parameter();
+  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  param_node->set_name(node_name);
+
+  MS_CHECK_TRUE_RET(!data.empty(), nullptr);
+  std::vector<int64_t> shape_vector;
+  shape_vector.push_back(data.size());
+  shape_vector.push_back(data.at(0).size());
+
+  std::vector<float> data_1d;
+  for (auto pair : data) {
+    data_1d.insert(data_1d.end(), pair.begin(), pair.end());
+  }
+
+  auto size = data_1d.size() * sizeof(float);
+  auto tensor_info = lite::CreateTensorInfo(data_1d.data(), size, shape_vector, kNumberTypeFloat32);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "Create tensor info failed";
+    return nullptr;
+  }
+  auto status = lite::InitParameterFromTensorInfo(param_node, tensor_info);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return nullptr;
+  }
+  return param_node;
+}
+
 CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, const std::vector<int> &perm,
                           const std::string &cnode_name) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
@@ -1043,7 +1076,10 @@ CNodePtr GenCastNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node, co
     return nullptr;
   }
 
-  auto param_node = opt::BuildIntValueParameterNode(graph, static_cast<int32_t>(dst_type), cnode_name + "_type");
+  auto dtype_value = MakeValue(dst_type_ptr);
+  auto dtype_value_node = NewValueNode(dtype_value);
+  dtype_value_node->set_abstract(dtype_value->ToAbstract());
+  graph->AddValueNode(dtype_value_node);
 
   auto cast_cnode = graph->NewCNode({value_node});
   if (cast_cnode == nullptr) {
@@ -1055,7 +1091,7 @@ CNodePtr GenCastNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node, co
   auto manager = Manage(graph);
   (void)manager->Replace(input_node, cast_cnode);
   manager->AddEdge(cast_cnode, input_node);
-  manager->AddEdge(cast_cnode, param_node);
+  manager->AddEdge(cast_cnode, dtype_value_node);
   return cast_cnode;
 }
 
@@ -1142,7 +1178,7 @@ CNodePtr GenTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &inp
   }
   auto tuple_get_item_prim = std::make_shared<ops::TupleGetItem>();
   MS_CHECK_TRUE_RET(tuple_get_item_prim != nullptr, nullptr);
-  auto second_input = NewValueNode(MakeValue<int>(index));
+  auto second_input = NewValueNode(MakeValue<int64_t>(index));
   MS_CHECK_TRUE_RET(second_input != nullptr, nullptr);
   auto tuple_get_item_prim_c = tuple_get_item_prim->GetPrim();
   MS_CHECK_TRUE_RET(tuple_get_item_prim_c != nullptr, nullptr);
@@ -1517,7 +1553,7 @@ std::vector<KernelWithIndex> GetNodeInputs(const AnfNodePtr &anf_node) {
     const auto &pre_node_output = common::AnfAlgo::GetPrevNodeOutput(cnode, input_idx);
     auto pre_node = pre_node_output.first;
     if (opt::CheckPrimitiveType(pre_node, prim::kPrimMakeTuple) ||
-        opt::CheckPrimitiveType(pre_node, opt::kPrimMakeTupleV2)) {
+        opt::CheckPrimitiveType(pre_node, prim::kPrimMakeTupleV2)) {
       auto tuple_inputs = GetNodeInputs(pre_node);
       std::copy(tuple_inputs.begin(), tuple_inputs.end(), std::back_inserter(inputs));
     } else {

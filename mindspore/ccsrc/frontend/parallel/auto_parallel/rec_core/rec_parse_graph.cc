@@ -90,11 +90,7 @@ OperatorRec CompleteOperatorInputs(const std::vector<std::shared_ptr<OperatorInf
 
   for (size_t iter_input_tensors = 0; iter_input_tensors < input_tensor_size; iter_input_tensors++) {
     if (ops[iter_ops]->inputs_shape()[iter_input_tensors].size() == SIZE_FOUR) {
-      NewTensor.apply.arguments[iter_input_tensors] =
-        MakeTensor(ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_ZERO],
-                   ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_ONE],
-                   ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_TWO],
-                   ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_THREE]);
+      NewTensor.apply.arguments[iter_input_tensors] = Complete4DInputs(ops, iter_ops, iter_input_tensors, NewTensor);
     } else if (ops[iter_ops]->inputs_shape()[iter_input_tensors].size() == SIZE_THREE) {
       NewTensor.apply.arguments[iter_input_tensors] =
         MakeTensor(1, ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_ZERO],
@@ -136,6 +132,41 @@ TensorParam Complete2DInputs(const std::vector<std::shared_ptr<OperatorInfo>> &o
   } else {
     NewTensor.apply.arguments[iter_input_tensors] = MakeTensor(
       1, 1, ops[iter_ops]->inputs_shape()[iter_input_tensors][0], ops[iter_ops]->inputs_shape()[iter_input_tensors][1]);
+  }
+  return NewTensor.apply.arguments[iter_input_tensors];
+}
+
+TensorParam Complete4DInputs(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
+                             const size_t iter_input_tensors, Graph::NodeType NewTensor) {
+  if (NewTensor.apply.op_type == OperatorType::kRecBatchMatMul) {
+    auto attrs = ops[iter_ops]->attrs();
+    bool transpose_a = attrs[TRANSPOSE_A]->cast<BoolImmPtr>()->value();
+    bool transpose_b = attrs[TRANSPOSE_B]->cast<BoolImmPtr>()->value();
+    if (transpose_a && (iter_input_tensors == 0)) {
+      NewTensor.apply.arguments[iter_input_tensors] =
+        MakeTensor(ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_ZERO],
+                   ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_ONE],
+                   ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_THREE],
+                   ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_TWO]);
+    } else if (transpose_b && (iter_input_tensors == 1)) {
+      NewTensor.apply.arguments[iter_input_tensors] =
+        MakeTensor(ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_ZERO],
+                   ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_ONE],
+                   ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_THREE],
+                   ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_TWO]);
+    } else {
+      NewTensor.apply.arguments[iter_input_tensors] =
+        MakeTensor(ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_ZERO],
+                   ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_ONE],
+                   ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_TWO],
+                   ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_THREE]);
+    }
+  } else {
+    NewTensor.apply.arguments[iter_input_tensors] =
+      MakeTensor(ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_ZERO],
+                 ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_ONE],
+                 ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_TWO],
+                 ops[iter_ops]->inputs_shape()[iter_input_tensors][INDEX_THREE]);
   }
   return NewTensor.apply.arguments[iter_input_tensors];
 }
@@ -182,6 +213,8 @@ size_t GetIndexInInputTensorNames(const std::vector<std::vector<std::string>> &i
 
 void Eliminate_Aux(size_t node_index, const std::shared_ptr<Graph> &graph,
                    const std::shared_ptr<std::vector<std::vector<size_t>>> &eli_list) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(eli_list);
   std::vector<size_t> eli;
   eli.push_back(node_index);
   for (size_t i = 0; i < graph->nodes[node_index].node_out.size(); i++) {
@@ -224,7 +257,9 @@ void Eliminate_Aux(size_t node_index, const std::shared_ptr<Graph> &graph,
 }
 
 void EliminateAuxOutgoingInput(size_t node_index, const std::shared_ptr<Graph> &graph, size_t i) {
+  MS_EXCEPTION_IF_NULL(graph);
   auto *outgoing_inputs = &graph->nodes[graph->nodes[node_index].node_out[i]].node_in;
+  MS_EXCEPTION_IF_NULL(outgoing_inputs);
   // Check if the current node is the input operator of the current node's output operator
   auto it = find(outgoing_inputs->begin(), outgoing_inputs->end(), node_index);
   if (it != outgoing_inputs->end()) {
@@ -293,7 +328,9 @@ void EliminateAuxOutgoingInput(size_t node_index, const std::shared_ptr<Graph> &
 }
 
 void EliminateAuxOutgoingAuxInput(size_t node_index, const std::shared_ptr<Graph> &graph, size_t i) {
+  MS_EXCEPTION_IF_NULL(graph);
   auto *outgoing_auxinputs = &graph->nodes[graph->nodes[node_index].node_out[i]].node_in_aux;
+  MS_EXCEPTION_IF_NULL(outgoing_auxinputs);
   auto *outgoing_auxinputs_index = &graph->nodes[graph->nodes[node_index].node_out[i]].node_in_aux_idx;
   // Check if the current node is the aux_input operator of the current node's output operator
   auto it = find(outgoing_auxinputs->begin(), outgoing_auxinputs->end(), node_index);

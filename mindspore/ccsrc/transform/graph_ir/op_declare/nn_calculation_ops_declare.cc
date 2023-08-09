@@ -17,8 +17,8 @@
 #include "transform/graph_ir/op_declare/nn_calculation_ops_declare.h"
 #include <string>
 #include <vector>
-#include "mindspore/core/ops/conv_pool_ops.h"
-#include "mindspore/core/ops/nn_ops.h"
+#include "ops/conv_pool_ops.h"
+#include "ops/nn_ops.h"
 
 namespace mindspore::transform {
 // BiasAddGrad
@@ -250,7 +250,7 @@ OUTPUT_MAP(Conv3DTranspose) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Conv3DTranspose, kConv3DTransposeDOpName, ADPT_DESC(Conv3DTranspose))
 
 // Conv3DBackpropFilter
-INPUT_MAP(Conv3DBackpropFilter) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(filter_size)}, {3, INPUT_DESC(out_backprop)}};
+INPUT_MAP(Conv3DBackpropFilter) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(out_backprop)}, {3, INPUT_DESC(filter_size)}};
 ATTR_INPUT_MAP(Conv3DBackpropFilter) = {{"filter_size", "filter_size"}};
 ATTR_MAP(Conv3DBackpropFilter) = {
   {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
@@ -277,16 +277,33 @@ OUTPUT_MAP(DeformableConv2D) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(DeformableConv2D, kDeformableConv2dOpName, ADPT_DESC(DeformableConv2D))
 
 // WKV
-INPUT_MAP(WKV) = {{1, INPUT_DESC(w)}, {2, INPUT_DESC(u)}, {3, INPUT_DESC(k)}, {4, INPUT_DESC(v)},
+INPUT_MAP(Wkv) = {{1, INPUT_DESC(w)}, {2, INPUT_DESC(u)}, {3, INPUT_DESC(k)}, {4, INPUT_DESC(v)},
                   {5, INPUT_DESC(m)}, {6, INPUT_DESC(p)}, {7, INPUT_DESC(q)}};
-ATTR_MAP(WKV) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(WKV) = {{0, OUTPUT_DESC(o)}, {1, OUTPUT_DESC(mo)}, {2, OUTPUT_DESC(po)}, {3, OUTPUT_DESC(qo)}};
-REG_ADPT_DESC(WKV, kNameWKV, ADPT_DESC(WKV))
+ATTR_MAP(Wkv) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Wkv) = {{0, OUTPUT_DESC(o)}, {1, OUTPUT_DESC(mo)}, {2, OUTPUT_DESC(po)}, {3, OUTPUT_DESC(qo)}};
+REG_ADPT_DESC(Wkv, kNameWKV, ADPT_DESC(Wkv))
 
 // WKVGrad
-INPUT_MAP(WKVGrad) = {
+INPUT_MAP(WkvGrad) = {
   {1, INPUT_DESC(w)}, {2, INPUT_DESC(u)}, {3, INPUT_DESC(k)}, {4, INPUT_DESC(v)}, {5, INPUT_DESC(gy)}};
-ATTR_MAP(WKVGrad) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(WKVGrad) = {{0, OUTPUT_DESC(gw)}, {1, OUTPUT_DESC(gu)}, {2, OUTPUT_DESC(gk)}, {3, OUTPUT_DESC(gv)}};
-REG_ADPT_DESC(WKVGrad, kNameWKVGrad, ADPT_DESC(WKVGrad))
+ATTR_MAP(WkvGrad) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(WkvGrad) = {{0, OUTPUT_DESC(gw)}, {1, OUTPUT_DESC(gu)}, {2, OUTPUT_DESC(gk)}, {3, OUTPUT_DESC(gv)}};
+REG_ADPT_DESC(WkvGrad, kNameWKVGrad, ADPT_DESC(WkvGrad))
+
+// Conv2DTranspose for tf onnx inference
+INPUT_MAP(Conv2DTranspose) = {{1, INPUT_DESC(input_size)},
+                              {2, INPUT_DESC(x)},
+                              {3, INPUT_DESC(filter)},
+                              {4, INPUT_DESC(bias)},
+                              {5, INPUT_DESC(offset_w)}};
+ATTR_MAP(Conv2DTranspose) = {
+  {"stride", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
+  {"dilation", ATTR_DESC(dilations, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
+  {"data_format", ATTR_DESC(data_format, AnyTraits<string>())},
+  {"group", ATTR_DESC(groups, AnyTraits<int64_t>())},
+  {"pad_list", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
+  {"output_paddings", ATTR_DESC(output_padding, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
+  {"offset", ATTR_DESC(offset_x, AnyTraits<int64_t>())}};
+OUTPUT_MAP(Conv2DTranspose) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Conv2DTransposeV2, kNameConv2DTransposeV2, ADPT_DESC(Conv2DTranspose))
 }  // namespace mindspore::transform

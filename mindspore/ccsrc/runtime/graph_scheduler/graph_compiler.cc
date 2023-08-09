@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License"){}
  * you may not use this file except in compliance with the License.
@@ -150,6 +150,7 @@ void EliminateNodesFromGraph(CNode *cnode, const std::set<AnfNodePtr> &eliminate
   std::list<CNode *> todo_list = {cnode};
   while (!todo_list.empty()) {
     auto cur_node = todo_list.back();
+    MS_EXCEPTION_IF_NULL(cur_node);
     todo_list.pop_back();
     if (checked_nodes->find(cur_node) != checked_nodes->end()) {
       continue;
@@ -292,7 +293,9 @@ bool IsEnableZeroCopy(bool run_in_pynative) {
 }
 
 void SetRunGraphBySingleOpFlag(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
   for (auto &node : graph->execution_order()) {
+    MS_EXCEPTION_IF_NULL(node);
     MS_EXCEPTION_IF_NULL(node->input(0));
     bool enable = false;
     if (!AnfAlgo::NodeValueIsFuncGraph(node->input(0))) {
@@ -313,6 +316,9 @@ void SetRunGraphBySingleOpFlag(const KernelGraphPtr &graph) {
 }
 
 void UseCacheToCompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(device_context);
+
   auto &compile_cache_context = CompileCacheContext::GetInstance();
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 0);
   compile_cache_context.SetFusionOpBuildInfoFlag(true);
@@ -501,9 +507,8 @@ KernelGraphPtr GraphCompiler::ConstructKernelGraphForGraphRunMode(const FuncGrap
   }
 
   // todo: waiting for GraphExecutor
-  auto jit_level = common::AnfAlgo::GetJitLevel(func_graph);
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
-  if (MsContext::GetInstance()->backend_policy() == "ge" && (jit_level == "O3" || jit_level == "")) {
+  if (MsContext::GetInstance()->backend_policy() == "ge") {
     auto manager = MakeManager();
     MS_EXCEPTION_IF_NULL(manager);
     for (const auto &graph : *all_graphs) {
@@ -752,16 +757,11 @@ TensorPtr GraphCompiler::GetSingleOpInputTensorByIndex(const CNodePtr &kernel,
 
 void GraphCompiler::GetSingleOpRunInfoAndGraphInfo(const CNodePtr &kernel, const InputTensorInfo &tensor_info,
                                                    bool use_dynamic_shape_process,
-                                                   session::BackendOpRunInfoPtr *op_run_info, GraphInfo *graph_info,
+                                                   session::BackendOpRunInfoPtr *op_run_info,
                                                    const GraphOutputInfo *const graph_output_info) {
   MS_EXCEPTION_IF_NULL(session_);
-  MS_EXCEPTION_IF_NULL(graph_info);
-  *op_run_info = session_->GetSingleOpRunInfo(kernel, *graph_info, tensor_info, graph_output_info);
+  *op_run_info = session_->GetSingleOpRunInfo(kernel, tensor_info, graph_output_info);
   (*op_run_info)->base_op_run_info.use_dynamic_shape_process = use_dynamic_shape_process;
-  *graph_info =
-    pynative::OpCompiler::GetInstance().GetSingleOpGraphInfo((*op_run_info)->base_op_run_info, (*op_run_info)->op_prim);
-  MS_EXCEPTION_IF_NULL(*op_run_info);
-  (*op_run_info)->base_op_run_info.graph_info = *graph_info;
 }
 
 void GraphCompiler::CalculateRefCount(const KernelGraphPtr &graph, std::map<KernelWithIndex, size_t> *ref_count) const {

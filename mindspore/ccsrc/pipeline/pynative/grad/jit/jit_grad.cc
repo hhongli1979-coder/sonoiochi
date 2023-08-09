@@ -18,14 +18,18 @@
 
 #include <utility>
 #include "frontend/optimizer/ad/grad.h"
-#include "mindspore/core/ops/sequence_ops.h"
+#include "ops/structure_op_name.h"
+#include "ops/other_op_name.h"
+#include "ops/nn_optimizer_op_name.h"
+#include "ops/framework_op_name.h"
+#include "ops/sequence_ops.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/grad/jit/jit_dfunctor.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/func_graph_cloner.h"
 #include "runtime/pynative/async/async_queue.h"
 #include "pipeline/pynative/grad/bprop_task.h"
-#include "pipeline/jit/pass.h"
+#include "pipeline/jit/ps/pass.h"
 #include "frontend/expander/bprop/bprop.h"
 
 namespace mindspore {
@@ -181,6 +185,22 @@ CNodePtr GetAddedNode(const FuncGraphPtr &jit_forward_graph) {
   }
   constexpr size_t added_output_index = 2;
   return merge_make_tuple->input(added_output_index)->cast<CNodePtr>();
+}
+
+bool IsGraphDynamic(const FuncGraphPtr &func_graph) {
+  for (const auto &param : func_graph->parameters()) {
+    if (param->isa<Parameter>() && !param->cast<ParameterPtr>()->has_default()) {
+      const auto &abs = param->abstract();
+      if (abs != nullptr && abs->BuildShape()->IsDynamic()) {
+        return true;
+      }
+    }
+  }
+  MS_EXCEPTION_IF_NULL(func_graph->output());
+  if (auto abs = func_graph->output()->abstract(); abs != nullptr && abs->BuildShape()->IsDynamic()) {
+    return true;
+  }
+  return false;
 }
 }  // namespace
 
@@ -408,7 +428,8 @@ void Jit::GradJitInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecut
                                                            op_run_info->base_op_run_info.abstract);
   node_info->is_graph_node = true;
   node_info->graph_phase = op_run_info->base_op_run_info.op_name;
-  grad_executor->CheckGraphDynamic(op_run_info->op_grad_info->input_value, node_info);
+  grad_executor->dynamic_shape()->CheckNodeDynamic(grad_executor->top_cell(), op_run_info->op_grad_info->input_value,
+                                                   node_info);
 }
 
 void Jit::UpdateJitlForwardTensorInfoInBpropGraph(const std::string &op_info, const ValuePtr &v) {
@@ -466,9 +487,11 @@ bool Jit::GetJitGradGraph(const pipeline::ResourcePtr &resource) {
   }
 
   // Control flow not eliminate forward
-  set_eliminate_forward(!PyNativeAlgo::Common::IsControlFlowGraph(jit_forward_graph));
+  auto is_control_flow = PyNativeAlgo::Common::IsControlFlowGraph(jit_forward_graph);
+  set_eliminate_forward(!is_control_flow);
   MS_LOG(DEBUG) << "Run ad grad " << eliminate_forward_;
-  auto grad_graph = ad::Grad(BasicClone(jit_forward_graph), opt::Optimizer::MakeEmptyOptimizer(resource));
+  auto grad_graph = ad::Grad(is_control_flow ? BasicClone(jit_forward_graph) : jit_forward_graph,
+                             opt::Optimizer::MakeEmptyOptimizer(resource));
   MS_EXCEPTION_IF_NULL(grad_graph);
   graph_executor->SetJitGradGraph(grad_graph, graph_phase_);
   ModifyOutputNode(jit_forward_graph);
@@ -490,7 +513,7 @@ FuncGraphPtr Jit::GetJitForwardGraphCNodeInfo(const FuncGraphPtr &jit_forward_gr
     jit_compile_info_[graph_phase_].is_control_flow_ = true;
     return nullptr;
   }
-  if (auto abs = jit_forward_graph->output()->abstract(); abs != nullptr && abs->BuildShape()->IsDynamic()) {
+  if (IsGraphDynamic(jit_forward_graph)) {
     MS_LOG(DEBUG) << "Get dynamic shape";
     jit_compile_info_[graph_phase_].is_dynamic_shape_ = true;
     return nullptr;
