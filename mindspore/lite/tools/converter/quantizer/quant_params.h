@@ -24,8 +24,6 @@
 #include "mindspore/core/ops/math_ops.h"
 #include "mindspore/core/ops/nn_ops.h"
 #include "schema/inner/model_generated.h"
-#include "src/common/quant_utils.h"
-
 namespace mindspore::lite::quant {
 enum WeightQuantType {
   FIXED_BIT_PER_CHANNEL = 0,
@@ -125,6 +123,11 @@ enum DequantStrategy {
   ON_THE_FLY,
 };
 
+enum WeightQuantAlgorithm {
+  DEFAULT_WEIGHT_QUANT,
+  GPTQ,
+};
+
 enum PrecisionMode {
   QUANT,
   FLOAT32,
@@ -157,6 +160,7 @@ struct CommonQuantParam {
 
 struct WeightQuantParam {
   DequantStrategy dequant_strategy = DEFAULT;
+  WeightQuantAlgorithm quant_algorithm = DEFAULT_WEIGHT_QUANT;
   bool update_mindir = true;
   int max_segments = 1;
   bool per_channel = true;
@@ -196,9 +200,21 @@ typedef struct {
 } BinarySearchResult;
 
 typedef struct {
+  float min;
+  float max;
+} MinMax;
+
+typedef struct {
   float inv_norm;
   MinMax mm;
 } LayerParam;
+
+struct WeightInfo {
+  float *weight_data = nullptr;
+  int8_t *quant_data = nullptr;
+  size_t elements_num{0};
+  std::vector<schema::QuantParamT> quant_params;
+};
 }  // namespace mindspore::lite::quant
 
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_QUANT_PARAMS_H_

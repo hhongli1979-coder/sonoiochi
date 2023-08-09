@@ -660,7 +660,6 @@ int InsertQuantNodeManager::InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func
   std::vector<AnfNodePtr> op_inputs = {new_primitive, input_node,      scales_node,
                                        zps_node,      mean_corrs_node, var_corrs_node};
   auto quant_cast_cnode = func_graph->NewCNode(op_inputs);
-  CHECK_NULL_RETURN(quant_cast_cnode);
   auto strings = SplitStringToVector(cnode->fullname_with_scope(), "-op");
   int index = 0;
   if (!ConvertIntNum(strings.at(strings.size() - 1), &index)) {
