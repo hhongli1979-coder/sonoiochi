@@ -37,6 +37,7 @@ class MIND_API GridSampler2D : public BaseOperator {
   void set_interpolation_mode(const std::string &interpolation_mode);
   void set_padding_mode(const std::string &padding_mode);
   void set_align_corners(bool align_corners);
+  void Init() const {}
 };
 MIND_API abstract::AbstractBasePtr GridSampler2DInfer(const abstract::AnalysisEnginePtr &,
                                                       const PrimitivePtr &primitive,

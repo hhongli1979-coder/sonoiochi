@@ -31,6 +31,8 @@ class MIND_API Sqrt : public BaseOperator {
   /// \brief Init.
   void Init() const {}
 };
+MIND_API abstract::AbstractBasePtr SqrtInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                             const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

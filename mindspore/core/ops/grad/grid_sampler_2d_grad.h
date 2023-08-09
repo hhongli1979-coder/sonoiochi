@@ -36,6 +36,7 @@ class MIND_API GridSampler2DGrad : public BaseOperator {
   std::string get_interpolation_mode() const;
   std::string get_padding_mode() const;
   bool get_align_corners() const;
+  void Init() const {}
 };
 MIND_API abstract::AbstractBasePtr GridSampler2DGradInfer(const abstract::AnalysisEnginePtr &,
                                                           const PrimitivePtr &primitive,

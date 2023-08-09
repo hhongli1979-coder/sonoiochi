@@ -39,55 +39,25 @@
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr GeLUInferShape(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
-  auto x = input_args[0]->BuildShape();
-  MS_EXCEPTION_IF_NULL(x);
-  auto shape_ptr = x->cast<abstract::ShapePtr>();
-  MS_EXCEPTION_IF_NULL(shape_ptr);
-  return shape_ptr;
+std::vector<ShapeVector> GeLUInferShape(const Primitive *primitive, const std::vector<OpArgBase *> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto op_name = primitive->name;
+  const int64_t input_num = 1;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, op_name);
+  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
+  auto x_shape = input_args[kInputIndex0]->shape_vector();
+  return std::vector<x_shape>;
 }
 
-TypePtr GeLUInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr GeLUInferType(const Primitive *primimitve, const std::vector<OpArgBase *> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto op_name = primitive->name;
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
-  MS_EXCEPTION_IF_NULL(input_args[0]);
-  auto x_type = input_args[0]->BuildType();
-  MS_EXCEPTION_IF_NULL(prim);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim->name());
+  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
+  auto x_type = input_args[kInputIndex0]->type();
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, op_name);
   return x_type;
 }
 }  // namespace
 
 MIND_API_OPERATOR_IMPL(GeLU, BaseOperator);
-AbstractBasePtr GeLUInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  for (auto item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  const int64_t input_num = 1;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  auto infer_type = GeLUInferType(primitive, input_args);
-  auto infer_shape = GeLUInferShape(primitive, input_args);
-  return abstract::MakeAbstract(infer_shape, infer_type);
-}
-
-// AG means auto generated
-class MIND_API AGGeLUInfer : public abstract::OpInferBase {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    return GeLUInferShape(primitive, input_args);
-  }
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return GeLUInferType(primitive, input_args);
-  }
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override {
-    return GeLUInfer(engine, primitive, input_args);
-  }
-};
-
-REGISTER_PRIMITIVE_OP_INFER_IMPL(GeLU, prim::kPrimGeLU, AGGeLUInfer, false);
-}  // namespace ops
-}  // namespace mindspore
