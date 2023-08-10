@@ -101,7 +101,7 @@ void Nc4hw4PassReplace(std::vector<kernel::KernelExec *> *kernels, std::vector<T
 
 bool Nc4hw4PassMatch(const std::vector<kernel::KernelExec *> *kernels, size_t index) {
   kernel::KernelExec *start_kernel = kernels->at(index);
-  if (IsContain(Nc4hw4FormatOutOpList, start_kernel->type()) == false) {
+  if (IsContain(Nc4hw4FormatOutOpList, start_kernel->schema_type()) == false) {
     return false;
   }
   if (start_kernel->out_kernels().size() != 1) {
@@ -114,7 +114,7 @@ bool Nc4hw4PassMatch(const std::vector<kernel::KernelExec *> *kernels, size_t in
   }
 
   kernel::KernelExec *traspose_nhwc2nchw_kernel = start_kernel->out_kernels().front();
-  if (traspose_nhwc2nchw_kernel->type() != Nc4hw4FormatTransposeOp) {
+  if (traspose_nhwc2nchw_kernel->schema_type() != Nc4hw4FormatTransposeOp) {
     return false;
   }
   if (traspose_nhwc2nchw_kernel->out_kernels().size() != 1) {
@@ -122,7 +122,7 @@ bool Nc4hw4PassMatch(const std::vector<kernel::KernelExec *> *kernels, size_t in
   }
 
   kernel::KernelExec *end_kernel = traspose_nhwc2nchw_kernel->out_kernels().front();
-  if (IsContain(Nc4hw4FormatInOpList, end_kernel->type()) == false) {
+  if (IsContain(Nc4hw4FormatInOpList, end_kernel->schema_type()) == false) {
     return false;
   }
   if (end_kernel->out_kernels().size() != 1) {
@@ -130,7 +130,7 @@ bool Nc4hw4PassMatch(const std::vector<kernel::KernelExec *> *kernels, size_t in
   }
 
   kernel::KernelExec *transpose_nchw2nhwc_kernel = end_kernel->out_kernels().front();
-  if (transpose_nchw2nhwc_kernel->type() != Nc4hw4FormatTransposeOp) {
+  if (transpose_nchw2nhwc_kernel->schema_type() != Nc4hw4FormatTransposeOp) {
     return false;
   }
 
@@ -211,7 +211,7 @@ void ConvNormC4PassActReplace(const kernel::KernelExec *conv_op, const kernel::K
 
 void ConvNormC4PassActIndex(std::vector<kernel::KernelExec *> *kernels, size_t index) {
   kernel::KernelExec *start_kernel = kernels->at(index);
-  if (start_kernel->type() != ConvNormC4OpConv2DFusion) {
+  if (start_kernel->schema_type() != ConvNormC4OpConv2DFusion) {
     return;
   }
   if (start_kernel->out_kernels().size() != 1) {
@@ -226,19 +226,19 @@ void ConvNormC4PassActIndex(std::vector<kernel::KernelExec *> *kernels, size_t i
   }
 
   kernel::KernelExec *after_kernel = start_kernel->out_kernels().front();
-  if (after_kernel->type() == ConvNormC4OpActivation) {
+  if (after_kernel->schema_type() == ConvNormC4OpActivation) {
     if (after_kernel->out_kernels().size() != 1) {
       return;
     }
     kernel::KernelExec *end_kernel = after_kernel->out_kernels().front();
-    if (end_kernel->type() == ConvNormC4OpInstanceNorm) {
+    if (end_kernel->schema_type() == ConvNormC4OpInstanceNorm) {
       ConvNormC4PassActReplace(start_kernel, end_kernel);
       return;
     }
     return;
   }
 
-  if (after_kernel->type() == ConvNormC4OpInstanceNorm) {
+  if (after_kernel->schema_type() == ConvNormC4OpInstanceNorm) {
     ConvNormC4PassActReplace(start_kernel, after_kernel);
     return;
   }
@@ -265,7 +265,7 @@ STATUS DeleteRedundantTrans(std::vector<kernel::KernelExec *> *kernels, bool *ch
         return RET_ERROR;
       }
     }
-    if (pre_kernel->type() != schema::PrimitiveType_Transpose) {
+    if (pre_kernel->schema_type() != schema::PrimitiveType_Transpose) {
       continue;
     }
     if (pre_kernel->in_tensors().size() < 1 || pre_kernel->out_tensors().size() < 1) {
@@ -289,7 +289,7 @@ STATUS DeleteRedundantTrans(std::vector<kernel::KernelExec *> *kernels, bool *ch
       continue;
     }
     auto post_kernel = pre_kernel->out_kernels().front();
-    if (post_kernel->type() != schema::PrimitiveType_Reshape) {
+    if (post_kernel->schema_type() != schema::PrimitiveType_Reshape) {
       continue;
     }
     if (pre_kernel->in_kernels().size() != 1) {

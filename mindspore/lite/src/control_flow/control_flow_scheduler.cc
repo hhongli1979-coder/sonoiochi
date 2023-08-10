@@ -502,7 +502,8 @@ int ControlFlowScheduler::IsolateOutputForCallOutputGraph(std::vector<kernel::Ke
 
   auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(main_graph_kernel);
   MS_CHECK_TRUE_MSG(subgraph != nullptr, RET_ERROR, "cast to subgraph failed.");
-  if (!(subgraph->out_nodes().size() == 1 && subgraph->out_nodes().front()->type() == schema::PrimitiveType_Call)) {
+  if (!(subgraph->out_nodes().size() == 1 &&
+        subgraph->out_nodes().front()->schema_type() == schema::PrimitiveType_Call)) {
     MS_LOG(DEBUG) << "main graph output is not call node.";
     return RET_OK;
   }

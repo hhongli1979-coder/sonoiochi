@@ -165,10 +165,11 @@ int InsertPostTranspose(kernel::SubGraphKernel *subgraph, kernel::KernelExec *ke
 
 int GetTransposeInfo(const kernel::KernelExec *kernel, TransInfoPair *trans_info) {
   CHECK_NULL_RETURN(kernel);
-  if (kernel->type() != schema::PrimitiveType_Transpose && kernel->type() != schema::PrimitiveType_FormatTranspose) {
+  if (kernel->schema_type() != schema::PrimitiveType_Transpose &&
+      kernel->schema_type() != schema::PrimitiveType_FormatTranspose) {
     return RET_INVALID_OP_ATTR;
   }
-  if (kernel->type() == schema::PrimitiveType_Transpose) {
+  if (kernel->schema_type() == schema::PrimitiveType_Transpose) {
     CHECK_LESS_RETURN(kernel->in_tensors().size(), FormatTransposeInput);
     auto perm_tensor = kernel->in_tensors().at(1);
     CHECK_NULL_RETURN(perm_tensor);
@@ -191,7 +192,7 @@ int GetTransposeInfo(const kernel::KernelExec *kernel, TransInfoPair *trans_info
       return RET_INVALID_OP_ATTR;
     }
   }
-  if (kernel->type() == schema::PrimitiveType_FormatTranspose) {
+  if (kernel->schema_type() == schema::PrimitiveType_FormatTranspose) {
     auto param = reinterpret_cast<FormatTransposeParameter *>(kernel->op_parameter());
     CHECK_NULL_RETURN(param);
     trans_info->src_format_ = static_cast<Format>((param->src_format_));

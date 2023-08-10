@@ -321,7 +321,7 @@ int RecoveryPackedWeight(Tensor *weight, const int quant_type, const TypeId data
 }
 
 int PackKernelExec(kernel::KernelExec *kernel_exec, const std::vector<Tensor *> &tensors) {
-  if (kernel_exec->type() == schema::PrimitiveType_MatMulFusion) {
+  if (kernel_exec->schema_type() == schema::PrimitiveType_MatMulFusion) {
     return PackedMatmulKernelExec(kernel_exec, tensors);
   }
   return RET_OK;
