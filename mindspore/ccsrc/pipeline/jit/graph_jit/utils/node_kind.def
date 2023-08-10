@@ -1,0 +1,46 @@
+#ifdef STOP_TRACE_REASON
+// STOP_TRACE_REASON_KIND (kind, description)
+STOP_TRACE_REASON_KIND(NonStopTrace, "NonStopTrace")
+STOP_TRACE_REASON_KIND(StopTraceInfer_Fail, "Infer_Fail")
+STOP_TRACE_REASON_KIND(StopTraceLoop_Unsupported, "Loop_Unsupported")
+STOP_TRACE_REASON_KIND(StopTraceIf_Unsupported, "If_Unsupported")
+STOP_TRACE_REASON_KIND(StopTraceFunc_ArgType_Unsupported, "Func_ArgType_Unsupported")
+STOP_TRACE_REASON_KIND(StopTraceFunc_ArgHandle_Unsupported, "Func_ArgHandle_Unsupported")
+STOP_TRACE_REASON_KIND(StopTraceFunc_Type_Unsupported, "Func_Type_Unsupported")
+STOP_TRACE_REASON_KIND(StopTraceRecurse_Unsupported, "Recurse_Unsupported")
+STOP_TRACE_REASON_KIND(StopTraceByteCode_Unsupported, "ByteCode_Unsupported")
+STOP_TRACE_REASON_KIND(StopTraceDataDependsOnGraphOut, "DataDependsOnGraphOut")
+STOP_TRACE_REASON_KIND(StopTrace_Raeson_Count, "StopTrace_Raeson_Count")
+#endif
+
+#ifdef INLINE_REASON
+// INLINE_REASON_KIND (kind, description)
+INLINE_REASON_KIND(InlineUnknown, "Unknown")
+INLINE_REASON_KIND(Inline, "Inline")
+INLINE_REASON_KIND(InlinePartial, "InlinePartial")
+INLINE_REASON_KIND(InlineDisabledInCfg, "DisabledInCfg")
+INLINE_REASON_KIND(InlineTooDeep, "TooDeep")
+INLINE_REASON_KIND(InlineInfer_Fail, "Infer_Fail")
+INLINE_REASON_KIND(InlineCFunction_Unsuppported, "CFunction_Unsuppported")
+INLINE_REASON_KIND(InlineGraphSupportedByMS, "GraphSupportedByMS")
+INLINE_REASON_KIND(InlineFunc_ArgType_Unsupported, "Func_ArgType_Unsupported")
+INLINE_REASON_KIND(InlineFunc_ArgHandle_Unsupported, "Func_ArgHandle_Unsupported")
+INLINE_REASON_KIND(InlineFunc_ArgType_IsClass, "Func_ArgType_IsClass")
+INLINE_REASON_KIND(InlineFunc_Type_Unsupported, "Func_Type_Unsupported")
+INLINE_REASON_KIND(InlineFuncNotInWhiteList, "FuncNotInWhiteList")
+INLINE_REASON_KIND(InlineRecurse_Unsupported, "Recurse_Unsupported")
+INLINE_REASON_KIND(InlineFunc_NoneTensor, "InlineFunc_NoneTensor")
+INLINE_REASON_KIND(Inline_Reason_Count, "Inline_Reason_Count")
+#endif
+
+#ifdef LOOP_UNROLLING_REASON
+// LOOP_UNROLLING_REASON_KIND (kind, description)
+LOOP_UNROLLING_REASON_KIND(CanForItemUnroll, "CanForItemUnroll")
+LOOP_UNROLLING_REASON_KIND(CanWhileUnroll, "CanWhileUnroll")
+LOOP_UNROLLING_REASON_KIND(CanNotSplitGoto, "CanNotSplitGoto")
+LOOP_UNROLLING_REASON_KIND(CanNotJumpBackedge, "CanNotJumpBackedge")
+LOOP_UNROLLING_REASON_KIND(CanNotUnroll, "CanNotUnroll")
+LOOP_UNROLLING_REASON_KIND(CanNotMaxCount, "CanNotMaxCount")
+LOOP_UNROLLING_REASON_KIND(CanNotAddGurad, "CanNotAddGurad")
+LOOP_UNROLLING_REASON_KIND(CanNotSideeffect, "CanNotSideeffect")
+#endif
