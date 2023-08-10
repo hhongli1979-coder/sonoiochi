@@ -226,6 +226,7 @@ class MS_CORE_API CheckAndConvertUtils {
   }
 
   static ShapeMap ConvertShapePtrToShapeMap(const BaseShapePtr &shape);
+  static ShapeVector GetShapeFromInputArg(const AbstractBasePtr &input_arg);
   static abstract::ShapePtr GetTensorInputShape(const std::string &prim_name,
                                                 const std::vector<AbstractBasePtr> &input_args, size_t index);
   static TypePtr GetTensorInputType(const std::string &prim_name, const std::vector<AbstractBasePtr> &input_args,

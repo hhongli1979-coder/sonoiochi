@@ -67,19 +67,18 @@ constexpr size_t kBoxesShapeLen = 2;
 constexpr size_t kCoordinateLen = 4;
 constexpr size_t kBoxIndex = 3;
 constexpr size_t kBoxIndShapeLen = 1;
+
 abstract::ShapePtr CropAndResizeGradBoxesInferShape(const PrimitivePtr &primitive,
                                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNums, prim_name);
   // Infer shape
-  MS_EXCEPTION_IF_NULL(input_args[kGrads]);
-  auto input_shape0 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kGrads]->BuildShape())[kShape];
-  MS_EXCEPTION_IF_NULL(input_args[kImages]);
-  auto input_shape1 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kImages]->BuildShape())[kShape];
-  MS_EXCEPTION_IF_NULL(input_args[kBoxes]);
-  auto input_shape2 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kBoxes]->BuildShape())[kShape];
-  MS_EXCEPTION_IF_NULL(input_args[kBoxIndex]);
-  auto input_shape3 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kBoxIndex]->BuildShape())[kShape];
+  auto input_shape0 = CheckAndConvertUtils::GetShapeFromInputArg(input_args[kGrads]);
+  auto input_shape1 = CheckAndConvertUtils::GetShapeFromInputArg(input_args[kImages]);
+  auto input_shape2 = CheckAndConvertUtils::GetShapeFromInputArg(input_args[kBoxes]);
+  auto input_shape3 = CheckAndConvertUtils::GetShapeFromInputArg(input_args[kBoxIndex]);
+
   if (IsDynamicRank(input_shape0) || IsDynamicRank(input_shape1) || IsDynamicRank(input_shape2) ||
       IsDynamicRank(input_shape3)) {
     return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
