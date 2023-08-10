@@ -32,6 +32,7 @@
 #include "profiler/device/profiling.h"
 using mindspore::profiler::ProfilerManager;
 #endif
+#include "runtime/pynative/async/thread_timeline.h"
 
 namespace mindspore {
 namespace pynative {
@@ -215,6 +216,7 @@ void ForwardExecutor::RunOpForwardAsyncImpl(const FrontendOpRunInfoPtr &op_run_i
   SetCastForInputs(op_run_info);
   // 2.Infer output abstract
   InferOutputAbstract(op_run_info);
+
   if (!op_run_info->base_op_run_info.has_dynamic_output) {
     // Output is dynamic shape, need to SetAbstract after RunOp.
     UpdateStubNodeAbs(op_run_info);
@@ -238,6 +240,7 @@ void ForwardExecutor::RunOpForwardAsyncImpl(const FrontendOpRunInfoPtr &op_run_i
   if (op_run_info->output_get_by_infer_value) {
     return;
   }
+
   // 4. Do op grad and record op info
   // If ms function is compile, op info will not be find in second training step
   if (!op_run_info->async_status.is_ms_function_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
@@ -249,10 +252,12 @@ void ForwardExecutor::RunOpForwardAsync(const FrontendOpRunInfoPtr &op_run_info)
   Init();
   auto forward_task = std::make_shared<ForwardTask>(
     [this](const FrontendOpRunInfoPtr &op_run_info) { RunOpForwardAsyncImpl(op_run_info); }, op_run_info);
+  forward_task->set_name(op_run_info->base_op_run_info.op_name);
   forward_queue_->Push(forward_task);
 }
 
 void ForwardExecutor::RunOpForward(const FrontendOpRunInfoPtr &op_run_info) {
+  TimelineGuard timeline_guard(op_run_info->base_op_run_info.op_name, kTimelineType::kTypeFpTask);
   Init();
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
@@ -301,6 +306,7 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args, bo
 }
 
 void ForwardExecutor::SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info) const {
+  TimelineGuard timeline_guard(op_run_info->base_op_run_info.op_name, kTimelineType::kTypeDoCastTask);
   MS_EXCEPTION_IF_NULL(op_run_info);
   // No need cast self
   if (op_run_info->base_op_run_info.op_name == prim::kPrimCast->name()) {
@@ -324,10 +330,12 @@ AbstractBasePtr ForwardExecutor::GetNodeAbsById(const std::string &id) const {
 }
 
 void ForwardExecutor::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) const {
+  TimelineGuard timeline_guard(op_run_info->base_op_run_info.op_name, kTimelineType::kTypeInferTask);
   infer_operation()->DoInfer(op_run_info);
 }
 
 void ForwardExecutor::GetOutput(const FrontendOpRunInfoPtr &op_run_info) {
+  TimelineGuard timeline_guard(op_run_info->base_op_run_info.op_name, kTimelineType::kTypeGetOutputTask);
   // Run op with selected backend, nop is no need run backend
   op_run_info->out_value = RunOpWithBackendPolicy(op_run_info);
   if (op_run_info->out_value->isa<ValueSequence>()) {
