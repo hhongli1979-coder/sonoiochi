@@ -32,54 +32,6 @@ namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
-int KernelExecUtil::TopologicalSortNodes(std::vector<KernelExec *> *nodes, std::vector<KernelExec *> in_nodes) {
-  auto old_nodes = *nodes;
-  if (in_nodes.empty()) {
-    in_nodes = KernelExecUtil::SubgraphInputNodes(old_nodes);
-  }
-  nodes->clear();
-  nodes->reserve(old_nodes.size());
-  std::queue<KernelExec *> kernel_queue;
-  for (auto kernel : in_nodes) {
-    if (std::all_of(kernel->in_kernels().begin(), kernel->in_kernels().end(),
-                    [&](KernelExec *in_kernel) { return (!lite::IsContain(old_nodes, in_kernel)); })) {
-      kernel_queue.push(kernel);
-    }
-  }
-
-  while (!kernel_queue.empty()) {
-    auto cur_kernel = kernel_queue.front();
-    (void)nodes->emplace_back(cur_kernel);
-    kernel_queue.pop();
-    if (cur_kernel == nullptr) {
-      MS_LOG(ERROR) << "TopologicalSortKernels failed, nullptr in nodes.";
-      return lite::RET_NULL_PTR;
-    }
-    auto next_kernels = cur_kernel->out_kernels();
-    for (auto next_kernel : next_kernels) {
-      if (!lite::IsContain(old_nodes, next_kernel)) {
-        continue;
-      }
-      if (lite::IsContain(*nodes, next_kernel)) {
-        MS_LOG(ERROR) << "TopologicalSortKernels failed, loop exist.";
-        return lite::RET_ERROR;
-      }
-      auto in_kernels = next_kernel->in_kernels();
-      if (std::all_of(in_kernels.begin(), in_kernels.end(), [&](KernelExec *in_kernel) {
-            return lite::IsContain(*nodes, in_kernel) || (!lite::IsContain(old_nodes, in_kernel));
-          })) {
-        kernel_queue.push(next_kernel);
-      }
-    }
-  }
-  if (nodes->size() != old_nodes.size()) {
-    MS_LOG(ERROR) << "TopologicalSortKernels failed, kernels size before sort: " << old_nodes.size()
-                  << ", kernels size after sort: " << nodes->size();
-    return lite::RET_ERROR;
-  }
-  return lite::RET_OK;
-}
-
 std::set<lite::Tensor *> KernelExecUtil::AllOutTensor(const std::vector<KernelExec *> &kernels) {
   std::set<lite::Tensor *> all_out_tensors{};
   for (const auto &kernel_in_subgraph : kernels) {
@@ -88,54 +40,6 @@ std::set<lite::Tensor *> KernelExecUtil::AllOutTensor(const std::vector<KernelEx
     }
   }
   return all_out_tensors;
-}
-
-std::vector<KernelExec *> KernelExecUtil::SubgraphInputNodes(const std::vector<KernelExec *> &kernels) {
-  std::vector<KernelExec *> input_nodes;
-  std::set<lite::Tensor *> all_out_tensors = AllOutTensor(kernels);
-  for (const auto &kernel : kernels) {
-    MS_ASSERT(kernel != nullptr);
-    bool kernel_is_input = false;
-    auto all_input_tensors = kernel->in_tensors();
-    for (auto input : kernel->in_tensors()) {
-      if (input->IsConst()) {
-        continue;
-      }
-      if (all_out_tensors.find(input) != all_out_tensors.end()) {
-        continue;
-      }
-      kernel_is_input = true;
-      break;
-    }
-    if (kernel_is_input && !lite::IsContain(input_nodes, kernel)) {
-      input_nodes.push_back(kernel);
-    }
-  }
-  return input_nodes;
-}
-
-std::vector<KernelExec *> KernelExecUtil::SubgraphOutputNodes(const std::vector<KernelExec *> &kernels) {
-  std::set<KernelExec *> all_kernels{};
-  for (const auto &kernel : kernels) {
-    (void)all_kernels.insert(kernel);
-  }
-  std::vector<KernelExec *> output_nodes;
-  // if kernel has no post-kernel, kernel is a graph output, it must be a subgraph output
-  for (const auto &kernel : kernels) {
-    MS_ASSERT(kernel != nullptr);
-    if (kernel->is_model_output() || (kernel->out_kernels().empty() && !kernel->out_tensors().empty())) {
-      if (!lite::IsContain(output_nodes, kernel)) {
-        output_nodes.push_back(kernel);
-      }
-      continue;
-    }
-    if (std::any_of(kernel->out_kernels().begin(), kernel->out_kernels().end(),
-                    [&all_kernels](KernelExec *tmp) { return all_kernels.find(tmp) == all_kernels.end(); }) &&
-        !lite::IsContain(output_nodes, kernel)) {
-      output_nodes.push_back(kernel);
-    }
-  }
-  return output_nodes;
 }
 
 std::vector<lite::Tensor *> KernelExecUtil::SubgraphInputTensors(const std::vector<KernelExec *> &kernels) {
@@ -227,41 +131,6 @@ bool KernelExecUtil::InputsContainsSpecificNode(const KernelExec *kernel, const 
   return false;
 }
 
-void KernelExecUtil::FindAllInoutKernels(const std::vector<KernelExec *> &kernels) {
-  std::unordered_map<lite::Tensor *, KernelExec *> tensor_pre_kernel;
-  std::unordered_map<lite::Tensor *, std::vector<KernelExec *>> tensor_post_kernels;
-  for (auto *kernel : kernels) {
-    for (auto *tensor : kernel->out_tensors()) {
-      tensor_pre_kernel[tensor] = kernel;
-    }
-    for (auto *tensor : kernel->in_tensors()) {
-      (tensor_post_kernels[tensor]).push_back(kernel);
-    }
-  }
-
-  for (auto *kernel : kernels) {
-    kernel->set_in_kernels({});
-    for (auto *tensor : kernel->in_tensors()) {
-      auto iter = tensor_pre_kernel.find(tensor);
-      if (iter != tensor_pre_kernel.end() && kernel != iter->second) {
-        kernel->AddInKernel(iter->second);
-      }
-    }
-    kernel->set_out_kernels({});
-    for (auto *tensor : kernel->out_tensors()) {
-      auto iter = tensor_post_kernels.find(tensor);
-      if (iter != tensor_post_kernels.end()) {
-        for (auto *find_kernel : iter->second) {
-          if (kernel == find_kernel) {
-            continue;
-          }
-          kernel->AddOutKernel(find_kernel);
-        }
-      }
-    }
-  }
-}
-
 void KernelExecUtil::FindAllInoutKernelsInSubgraphKernel(const std::vector<KernelExec *> &kernels) {
   std::vector<KernelExec *> all_kernels;
   for (auto kernel : kernels) {
@@ -276,15 +145,6 @@ void KernelExecUtil::FindAllInoutKernelsInSubgraphKernel(const std::vector<Kerne
   }
 
   KernelExecUtil::FindAllInoutKernels(all_kernels);
-}
-
-KernelExec *KernelExecUtil::FindInKernelForInTensor(const KernelExec *kernel, lite::Tensor *tensor) {
-  for (auto in_kernel : kernel->in_kernels()) {
-    if (lite::IsContain(in_kernel->out_tensors(), tensor)) {
-      return in_kernel;
-    }
-  }
-  return nullptr;
 }
 
 std::vector<KernelExec *> KernelExecUtil::FindOutKernelsForOutTensor(const KernelExec *kernel, lite::Tensor *tensor) {
@@ -502,14 +362,14 @@ SubGraphKernel *KernelExecUtil::BelongToWhichSubGraph(const std::vector<KernelEx
 }
 
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
-bool KernelExecUtil::IsSwitchTypeCall(KernelExec *kernel) {
+bool KernelExecUtil::IsSwitchTypeCall(LiteRTKernelExec *kernel) {
   if (kernel == nullptr) {
     return false;
   }
   if (kernel->desc().arch == kDelegate) {
     return false;
   }
-  auto *subgraph_kernel = reinterpret_cast<SubGraphKernel *>(kernel);
+  auto *subgraph_kernel = dynamic_cast<LiteRTSubGraph *>(kernel);
   if (subgraph_kernel == nullptr) {
     return false;
   }
@@ -524,7 +384,7 @@ bool KernelExecUtil::IsSwitchTypeCall(KernelExec *kernel) {
   return false;
 }
 
-bool KernelExecUtil::IsNonTailCall(const KernelExec *node) {
+bool KernelExecUtil::IsNonTailCall(const LiteRTKernelExec *node) {
   if (node == nullptr) {
     MS_LOG(ERROR) << "node is nullptr";
     return false;
@@ -537,23 +397,23 @@ bool KernelExecUtil::IsNonTailCall(const KernelExec *node) {
   return node->type() == schema::PrimitiveType_Call && !(parameter->is_tail_call);
 }
 
-bool KernelExecUtil::IsTailCall(const KernelExec *node) {
+bool KernelExecUtil::IsTailCall(const LiteRTKernelExec *node) {
   return node->type() == schema::PrimitiveType_Call &&
          (reinterpret_cast<CallParameter *>(node->op_parameter())->is_tail_call);
 }
 
-bool KernelExecUtil::IsNonTailCallSubGraph(KernelExec *kernel) {
-  auto subgraph_kernel = reinterpret_cast<SubGraphKernel *>(kernel);
+bool KernelExecUtil::IsNonTailCallSubGraph(LiteRTKernelExec *kernel) {
+  auto subgraph_kernel = dynamic_cast<LiteRTSubGraph *>(kernel);
   if (subgraph_kernel == nullptr) {
     return false;
   }
   auto nodes = subgraph_kernel->nodes();
   return std::any_of(nodes.begin(), nodes.end(),
-                     [](const KernelExec *node) { return KernelExecUtil::IsNonTailCall(node); });
+                     [](const LiteRTKernelExec *node) { return KernelExecUtil::IsNonTailCall(node); });
 }
 
-bool KernelExecUtil::IsTailCallSubGraph(KernelExec *kernel) {
-  auto subgraph_kernel = reinterpret_cast<SubGraphKernel *>(kernel);
+bool KernelExecUtil::IsTailCallSubGraph(LiteRTKernelExec *kernel) {
+  auto subgraph_kernel = dynamic_cast<LiteRTSubGraph *>(kernel);
   if (subgraph_kernel == nullptr) {
     return false;
   }
@@ -561,13 +421,14 @@ bool KernelExecUtil::IsTailCallSubGraph(KernelExec *kernel) {
     return false;
   }
   auto output_nodes = subgraph_kernel->out_nodes();
-  if (std::any_of(output_nodes.begin(), output_nodes.end(), [](const KernelExec *node) { return IsTailCall(node); })) {
+  if (std::any_of(output_nodes.begin(), output_nodes.end(),
+                  [](const LiteRTKernelExec *node) { return IsTailCall(node); })) {
     return true;
   }
   return false;
 }
 
-std::vector<KernelExec *> KernelExecUtil::GetCallInputPartials(const KernelExec *call_node) {
+std::vector<LiteRTKernelExec *> KernelExecUtil::GetCallInputPartials(const LiteRTKernelExec *call_node) {
   if (call_node == nullptr) {
     return {};
   }
@@ -581,11 +442,11 @@ std::vector<KernelExec *> KernelExecUtil::GetCallInputPartials(const KernelExec 
     return {};
   }
 
-  std::vector<KernelExec *> partial_nodes{};
+  std::vector<LiteRTKernelExec *> partial_nodes{};
   auto call_input_node = call_inputs.front();
   switch (call_input_node->type().FBType()) {
     case schema::PrimitiveType_PartialFusion: {
-      partial_nodes.push_back(call_input_node);
+      partial_nodes.push_back(reinterpret_cast<LiteRTKernelExec *>(call_input_node));
       break;
     }
     case schema::PrimitiveType_Switch:
@@ -593,7 +454,7 @@ std::vector<KernelExec *> KernelExecUtil::GetCallInputPartials(const KernelExec 
       auto switch_type_node = call_input_node;
       for (auto item : switch_type_node->in_kernels()) {
         if (item->type() == schema::PrimitiveType_PartialFusion) {
-          partial_nodes.push_back(item);
+          partial_nodes.push_back(reinterpret_cast<LiteRTKernelExec *>(item));
         }
       }
       break;
@@ -606,9 +467,10 @@ std::vector<KernelExec *> KernelExecUtil::GetCallInputPartials(const KernelExec 
   return partial_nodes;
 }
 
-std::vector<KernelExec *> KernelExecUtil::GetCallInputPartialsCorrespondingOutputSubgraph(KernelExec *call_node) {
+std::vector<LiteRTKernelExec *> KernelExecUtil::GetCallInputPartialsCorrespondingOutputSubgraph(
+  LiteRTKernelExec *call_node) {
   auto partial_nodes = GetCallInputPartials(call_node);
-  std::vector<KernelExec *> all_subgraphs{};
+  std::vector<LiteRTKernelExec *> all_subgraphs{};
   for (auto partial_node : partial_nodes) {
     auto partial_kernel = reinterpret_cast<PartialFusionKernel *>(partial_node->kernel());
     if (partial_kernel == nullptr) {
@@ -627,7 +489,7 @@ std::vector<KernelExec *> KernelExecUtil::GetCallInputPartialsCorrespondingOutpu
   return all_subgraphs;
 }
 
-KernelExec *KernelExecUtil::GetPartialOutputCall(const KernelExec *partial_node) {
+LiteRTKernelExec *KernelExecUtil::GetPartialOutputCall(const LiteRTKernelExec *partial_node) {
   if (partial_node == nullptr) {
     return nullptr;
   }
@@ -641,7 +503,7 @@ KernelExec *KernelExecUtil::GetPartialOutputCall(const KernelExec *partial_node)
     return nullptr;
   }
 
-  KernelExec *call_node = nullptr;
+  LiteRTKernelExec *call_node = nullptr;
   auto partial_output_node = partial_outputs.front();
   switch (partial_output_node->type().FBType()) {
     case schema::PrimitiveType_Call: {
@@ -674,23 +536,24 @@ KernelExec *KernelExecUtil::GetPartialOutputCall(const KernelExec *partial_node)
 
 #else
 
-bool KernelExecUtil::IsSwitchTypeCall(KernelExec *kernel) { return false; }
+bool KernelExecUtil::IsSwitchTypeCall(LiteRTKernelExec *kernel) { return false; }
 
-bool KernelExecUtil::IsNonTailCall(const KernelExec *node) { return false; }
+bool KernelExecUtil::IsNonTailCall(const LiteRTKernelExec *node) { return false; }
 
-bool KernelExecUtil::IsTailCall(const KernelExec *node) { return false; }
+bool KernelExecUtil::IsTailCall(const LiteRTKernelExec *node) { return false; }
 
-bool KernelExecUtil::IsNonTailCallSubGraph(KernelExec *kernel) { return false; }
+bool KernelExecUtil::IsNonTailCallSubGraph(LiteRTKernelExec *kernel) { return false; }
 
-bool KernelExecUtil::IsTailCallSubGraph(KernelExec *kernel) { return false; }
+bool KernelExecUtil::IsTailCallSubGraph(LiteRTKernelExec *kernel) { return false; }
 
-std::vector<KernelExec *> KernelExecUtil::GetCallInputPartials(const KernelExec *call_node) { return {}; }
+std::vector<LiteRTKernelExec *> KernelExecUtil::GetCallInputPartials(const LiteRTKernelExec *call_node) { return {}; }
 
-std::vector<KernelExec *> KernelExecUtil::GetCallInputPartialsCorrespondingOutputSubgraph(KernelExec *call_node) {
+std::vector<LiteRTKernelExec *> KernelExecUtil::GetCallInputPartialsCorrespondingOutputSubgraph(
+  LiteRTKernelExec *call_node) {
   return {};
 }
 
-KernelExec *KernelExecUtil::GetPartialOutputCall(const KernelExec *partial_node) { return nullptr; }
+LiteRTKernelExec *KernelExecUtil::GetPartialOutputCall(const LiteRTKernelExec *partial_node) { return nullptr; }
 
 #endif
 }  // namespace mindspore::kernel

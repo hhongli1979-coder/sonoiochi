@@ -68,7 +68,7 @@ constexpr int kMainSubGraphIndex = 0;
 
 namespace {
 // support_fp16: current device and package support float16
-int CastKernelWeight(const kernel::SubGraphType &belong_subgraph_type, const kernel::KernelExec *kernel,
+int CastKernelWeight(const kernel::SubGraphType &belong_subgraph_type, const kernel::LiteRTKernelExec *kernel,
                      bool support_fp16) {
   MS_ASSERT(kernel != nullptr);
   MS_ASSERT(kernel->subgraph_type() == kernel::kNotSubGraph);
@@ -143,7 +143,7 @@ int CopyConstTensorData(const std::vector<Tensor *> &tensors, int op_type) {
 
 // support_fp16: current device and package support float16
 int Scheduler::HandleBuildinCpuKernelWeight(const kernel::SubGraphType &belong_subgraph_type,
-                                            const kernel::KernelExec *kernel) {
+                                            const kernel::LiteRTKernelExec *kernel) {
   MS_ASSERT(kernel != nullptr);
   MS_ASSERT(kernel->subgraph_type() == kernel::kNotSubGraph);
   if (is_train_session_ || kernel->type() == schema::PrimitiveType_Custom ||
@@ -167,7 +167,7 @@ int Scheduler::HandleBuildinCpuKernelWeight(const kernel::SubGraphType &belong_s
   return RET_OK;
 }
 
-int Scheduler::InitKernels(std::vector<kernel::KernelExec *> &&dst_kernels) {
+int Scheduler::InitKernels(std::vector<kernel::LiteRTKernelExec *> &&dst_kernels) {
   if (is_train_session_) {
     return RET_OK;
   }
@@ -181,7 +181,7 @@ int Scheduler::InitKernels(std::vector<kernel::KernelExec *> &&dst_kernels) {
       MS_LOG(ERROR) << "construct subgraph failed.";
       return RET_ERROR;
     }
-    auto subgraph_nodes = reinterpret_cast<kernel::SubGraphKernel *>(kernel)->nodes();
+    auto subgraph_nodes = reinterpret_cast<kernel::LiteRTSubGraph *>(kernel)->nodes();
     for (auto node : subgraph_nodes) {
       for (auto *tensor : node->out_tensors()) {
         if (tensor->IsConst()) {
@@ -251,7 +251,7 @@ int Scheduler::SchedulePreProcess() {
   return RET_OK;
 }
 
-int Scheduler::CheckCpuValid(const std::vector<kernel::KernelExec *> *dst_kernels) const {
+int Scheduler::CheckCpuValid(const std::vector<kernel::LiteRTKernelExec *> *dst_kernels) const {
   if (context_->IsDeviceTypeEnabled(DT_CPU)) {
     return RET_OK;
   }
@@ -264,19 +264,20 @@ int Scheduler::CheckCpuValid(const std::vector<kernel::KernelExec *> *dst_kernel
   return RET_OK;
 }
 
-int Scheduler::ConstructSubGraphs(std::vector<kernel::KernelExec *> *dst_kernels) {
+int Scheduler::ConstructSubGraphs(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
   if (*is_control_flow_) {
     return ConstructControlFlowMainGraph(dst_kernels);
   }
 
   auto src_kernel = *dst_kernels;
   dst_kernels->clear();
-  std::map<const kernel::KernelExec *, bool> is_kernel_finish;
+  std::map<const kernel::LiteRTKernelExec *, bool> is_kernel_finish;
   return ConstructNormalSubGraphs(src_kernel, dst_kernels, &is_kernel_finish);
 }
 
-int Scheduler::ProcessSubGraphTranspose(std::vector<kernel::KernelExec *> *dst_kernels) {
-  auto ret = pass::RuntimeFormatPass(dst_kernels, src_tensors_, Format::NHWC);
+int Scheduler::ProcessSubGraphTranspose(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
+  auto kernels = VecPtrTransform<kernel::KernelExec>(*dst_kernels);
+  auto ret = pass::RuntimeFormatPass(&kernels, src_tensors_, Format::NHWC);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Run runtime format pass failed.";
     return RET_ERROR;
@@ -284,11 +285,11 @@ int Scheduler::ProcessSubGraphTranspose(std::vector<kernel::KernelExec *> *dst_k
   return RET_OK;
 }
 
-STATUS Scheduler::DelQuantDTypeCastKernel(std::vector<kernel::KernelExec *> *kernels) {
+STATUS Scheduler::DelQuantDTypeCastKernel(std::vector<kernel::LiteRTKernelExec *> *kernels) {
   for (auto iter = (*kernels).begin(); iter != (*kernels).end();) {
     auto cur_kernel = *iter;
     if (cur_kernel->subgraph_type() != kernel::kNotSubGraph) {
-      auto sub_inner_graph = reinterpret_cast<kernel::SubGraphKernel *>(cur_kernel);
+      auto sub_inner_graph = reinterpret_cast<kernel::LiteRTSubGraph *>(cur_kernel);
       auto &subgraph_nodes = sub_inner_graph->nodes();
       if (DelQuantDTypeCastKernel(&subgraph_nodes) != RET_OK) {
         MS_LOG(ERROR) << "DeleteRedundantTrans failed in subgraph.";
@@ -363,7 +364,7 @@ STATUS Scheduler::DelQuantDTypeCastKernel(std::vector<kernel::KernelExec *> *ker
   return RET_OK;
 }
 
-int Scheduler::Schedule(std::vector<kernel::KernelExec *> *dst_kernels) {
+int Scheduler::Schedule(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
   int check_input_ret = CheckInputParam(dst_kernels);
   if (check_input_ret != RET_OK) {
     MS_LOG(ERROR) << "CheckInputParam failed! ret: " << check_input_ret;
@@ -452,7 +453,7 @@ int Scheduler::Schedule(std::vector<kernel::KernelExec *> *dst_kernels) {
       if (subgraph->desc().arch == kernel::KERNEL_ARCH::kDelegate) {
         continue;
       }
-      std::vector<kernel ::KernelExec *> kernel_list = reinterpret_cast<kernel::SubGraphKernel *>(subgraph)->nodes();
+      auto kernel_list = reinterpret_cast<kernel::LiteRTSubGraph *>(subgraph)->nodes();
       for (auto kernel : kernel_list) {
         MS_LOG(DEBUG) << "kernel: [" << kernel->name() << "] "
                       << "TypeId(" << kernel->desc().data_type << "); "
@@ -465,7 +466,7 @@ int Scheduler::Schedule(std::vector<kernel::KernelExec *> *dst_kernels) {
   return RET_OK;
 }
 
-int Scheduler::CheckInputParam(const std::vector<kernel::KernelExec *> *dst_kernels) const {
+int Scheduler::CheckInputParam(const std::vector<kernel::LiteRTKernelExec *> *dst_kernels) const {
   if (dst_kernels == nullptr) {
     return RET_ERROR;
   }
@@ -481,7 +482,7 @@ int Scheduler::CheckInputParam(const std::vector<kernel::KernelExec *> *dst_kern
 }
 
 #ifndef DELEGATE_CLIP
-int Scheduler::ReplaceDelegateKernels(std::vector<kernel::KernelExec *> *dst_kernels) {
+int Scheduler::ReplaceDelegateKernels(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
   std::vector<kernel::Kernel *> kernels;
   for (auto &dst_kernel : *dst_kernels) {
     auto lite_kernel = kernel::GetKernelFromKernelExec(*dst_kernel);
@@ -510,7 +511,7 @@ int Scheduler::ReplaceDelegateKernels(std::vector<kernel::KernelExec *> *dst_ker
 
   auto src_kernels = *dst_kernels;
   dst_kernels->clear();
-  std::map<const kernel::KernelExec *, bool> delegate_support;
+  std::map<const kernel::LiteRTKernelExec *, bool> delegate_support;
   for (auto kernel : src_kernels) {
     delegate_support[kernel] = true;
   }
@@ -530,7 +531,7 @@ int Scheduler::ReplaceDelegateKernels(std::vector<kernel::KernelExec *> *dst_ker
       auto kernel_exec = new (std::nothrow) kernel::LiteRTKernelExec(shared_kernel);
       if (kernel_exec == nullptr) {
         delete model;
-        MS_LOG(ERROR) << "New KernelExec for delegate subgraph failed.";
+        MS_LOG(ERROR) << "New LiteRTKernelExec for delegate subgraph failed.";
         return RET_NULL_PTR;
       }
       auto delegate_type = kNumberTypeFloat32;
@@ -562,7 +563,7 @@ int Scheduler::ReplaceDelegateKernels(std::vector<kernel::KernelExec *> *dst_ker
   return RET_OK;
 }
 
-int Scheduler::InitDelegateKernels(std::vector<kernel::KernelExec *> *dst_kernels) {
+int Scheduler::InitDelegateKernels(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
   /* no delegate valid */
   if (delegate_ == nullptr) {
     return RET_OK;
@@ -581,12 +582,12 @@ int Scheduler::InitDelegateKernels(std::vector<kernel::KernelExec *> *dst_kernel
   }
 
   /* Inner delegate  :  check Priority */
-  std::vector<kernel::KernelExec *> src_kernels = *dst_kernels;
+  std::vector<kernel::LiteRTKernelExec *> src_kernels = *dst_kernels;
   dst_kernels->clear();
 
   while (!src_kernels.empty()) {
-    std::vector<kernel::KernelExec *> tmp_kernels;
-    kernel::KernelExec *remain_kernel = nullptr;
+    std::vector<kernel::LiteRTKernelExec *> tmp_kernels;
+    kernel::LiteRTKernelExec *remain_kernel = nullptr;
 
     /* Loop for inner delegate npu and TensorRT subgraph */
     while (!src_kernels.empty()) {
@@ -997,7 +998,7 @@ void Scheduler::ResetByExecutionPlan(std::string node_name, TypeId *data_type) {
 
 int Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                              OpParameter *op_parameter, const kernel::KernelKey &desc, TypeId kernel_data_type,
-                             kernel::KernelExec **kernel) {
+                             kernel::LiteRTKernelExec **kernel) {
   MS_CHECK_TRUE_MSG(op_parameter != nullptr, RET_ERROR, "op parameter is nullptr.");
   auto op_type = op_parameter->type_;
   if (!KernelRegistry::GetInstance()->SupportKernel(desc)) {
@@ -1051,8 +1052,8 @@ int Scheduler::FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std:
 
 #ifdef GPU_OPENCL
 int Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                             OpParameter *op_parameter, const kernel::KernelKey &desc, kernel::KernelExec **kernel,
-                             TypeId prefer_data_type) {
+                             OpParameter *op_parameter, const kernel::KernelKey &desc,
+                             kernel::LiteRTKernelExec **kernel, TypeId prefer_data_type) {
   MS_ASSERT(op_parameter != nullptr);
   MS_ASSERT(kernel != nullptr);
   if (!context_->IsDeviceTypeEnabled(DT_GPU)) {
@@ -1092,7 +1093,7 @@ int Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std:
 #endif
 
 int Scheduler::FindProviderKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
-                                  const LiteGraph::Node *node, TypeId data_type, kernel::KernelExec **kernel) {
+                                  const LiteGraph::Node *node, TypeId data_type, kernel::LiteRTKernelExec **kernel) {
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
   MS_ASSERT(kernel != nullptr);
   int ret = RET_NOT_SUPPORT;
@@ -1139,9 +1140,9 @@ int Scheduler::FindProviderKernel(const std::vector<Tensor *> &in_tensors, const
   return RET_NOT_SUPPORT;
 }
 
-kernel::KernelExec *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,
-                                                 const std::vector<Tensor *> &out_tensors, const LiteGraph::Node *node,
-                                                 TypeId prefer_data_type) {
+kernel::LiteRTKernelExec *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,
+                                                       const std::vector<Tensor *> &out_tensors,
+                                                       const LiteGraph::Node *node, TypeId prefer_data_type) {
   MS_ASSERT(node != nullptr);
   // why we need this
   TypeId data_type;
@@ -1167,7 +1168,7 @@ kernel::KernelExec *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
       }
     }
   }
-  kernel::KernelExec *kernel = nullptr;
+  kernel::LiteRTKernelExec *kernel = nullptr;
   auto status = FindProviderKernel(in_tensors, out_tensors, node, data_type, &kernel);
   if (status == RET_OK && kernel != nullptr) {
     return kernel;
@@ -1256,7 +1257,7 @@ kernel::KernelExec *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
 }
 
 namespace {
-kernel::SubGraphType GetKernelSubGraphType(const kernel::KernelExec *kernel, const InnerContext &context,
+kernel::SubGraphType GetKernelSubGraphType(const kernel::LiteRTKernelExec *kernel, const InnerContext &context,
                                            bool is_controlflow = false) {
   if (kernel == nullptr) {
     return kernel::kNotSubGraph;
@@ -1286,7 +1287,7 @@ kernel::SubGraphType GetKernelSubGraphType(const kernel::KernelExec *kernel, con
 }
 }  // namespace
 
-kernel::KernelExec *Scheduler::SchedulePartialToKernel(const lite::LiteGraph::Node *src_node) {
+kernel::LiteRTKernelExec *Scheduler::SchedulePartialToKernel(const lite::LiteGraph::Node *src_node) {
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(src_node != nullptr);
   auto *primitive = src_node->primitive_;
@@ -1352,8 +1353,8 @@ int Scheduler::SubGraphPreferDataType(const int &subgraph_index, TypeId *prefer_
 }
 #endif
 
-std::vector<kernel::KernelExec *> Scheduler::ScheduleMainSubGraphToKernels() {
-  std::vector<kernel::KernelExec *> kernels;
+std::vector<kernel::LiteRTKernelExec *> Scheduler::ScheduleMainSubGraphToKernels() {
+  std::vector<kernel::LiteRTKernelExec *> kernels;
   std::vector<lite::Tensor *> in_tensors;
   std::vector<lite::Tensor *> out_tensors;
   TypeId prefer_data_type = context_->GetDelegateMode() == kNNAPI ? kNumberTypeFloat32 : kTypeUnknown;
@@ -1369,7 +1370,7 @@ std::vector<kernel::KernelExec *> Scheduler::ScheduleMainSubGraphToKernels() {
   return kernels;
 }
 
-kernel::KernelExec *Scheduler::SchedulePartialToSubGraphKernel(const int &subgraph_index) {
+kernel::LiteRTKernelExec *Scheduler::SchedulePartialToSubGraphKernel(const int &subgraph_index) {
   TypeId prefer_data_type = kTypeUnknown;
 #ifdef ENABLE_FP16
   if (SubGraphPreferDataType(subgraph_index, &prefer_data_type) != RET_OK) {
@@ -1377,7 +1378,7 @@ kernel::KernelExec *Scheduler::SchedulePartialToSubGraphKernel(const int &subgra
     return nullptr;
   }
 #endif
-  std::vector<kernel::KernelExec *> kernels;
+  std::vector<kernel::LiteRTKernelExec *> kernels;
   std::vector<lite::Tensor *> in_tensors;
   std::vector<lite::Tensor *> out_tensors;
   auto ret = ScheduleSubGraphToKernels(subgraph_index, &kernels, &in_tensors, &out_tensors, prefer_data_type);
@@ -1400,7 +1401,7 @@ kernel::KernelExec *Scheduler::SchedulePartialToSubGraphKernel(const int &subgra
   return subgraph_kernel;
 }
 
-std::vector<kernel::KernelExec *> Scheduler::ScheduleSubGraphToSubGraphKernels(const int &subgraph_index) {
+std::vector<kernel::LiteRTKernelExec *> Scheduler::ScheduleSubGraphToSubGraphKernels(const int &subgraph_index) {
   if (subgraph_index == kMainSubGraphIndex) {
     return ScheduleMainSubGraphToKernels();
   }
@@ -1414,7 +1415,8 @@ std::vector<kernel::KernelExec *> Scheduler::ScheduleSubGraphToSubGraphKernels(c
   return {subgraph_kernel};
 }
 
-kernel::KernelExec *Scheduler::ScheduleNodeToKernel(const lite::LiteGraph::Node *src_node, TypeId prefer_data_type) {
+kernel::LiteRTKernelExec *Scheduler::ScheduleNodeToKernel(const lite::LiteGraph::Node *src_node,
+                                                          TypeId prefer_data_type) {
   std::vector<Tensor *> inputs;
   std::vector<Tensor *> outputs;
   MS_ASSERT(src_node != nullptr);
@@ -1422,7 +1424,7 @@ kernel::KernelExec *Scheduler::ScheduleNodeToKernel(const lite::LiteGraph::Node 
 
   ResetByExecutionPlan(src_node->name_, &prefer_data_type);
 
-  mindspore::kernel::KernelExec *kernel = nullptr;
+  mindspore::kernel::LiteRTKernelExec *kernel = nullptr;
   if (src_model_->model_type_ != mindspore::lite::ModelType_MSLite) {
     MS_LOG(ERROR) << "LiteRT not support model whose type is not ModelType_MSLite, type: " << src_model_->model_type_;
     return nullptr;
@@ -1465,7 +1467,7 @@ bool Scheduler::IsControlFlowPattern(const lite::LiteGraph::Node &partial_node) 
           IsSwitchLayerNode(partial_node_output->primitive_, context_->get_schema_version()));
 }
 
-int Scheduler::ScheduleGraphToKernels(std::vector<kernel::KernelExec *> *dst_kernels, TypeId prefer_data_type) {
+int Scheduler::ScheduleGraphToKernels(std::vector<kernel::LiteRTKernelExec *> *dst_kernels, TypeId prefer_data_type) {
   subgraphs_to_schedule_.push_back(kMainSubGraphIndex);
   while (!subgraphs_to_schedule_.empty()) {
     auto cur_subgraph_index = subgraphs_to_schedule_.front();
@@ -1480,7 +1482,7 @@ int Scheduler::ScheduleGraphToKernels(std::vector<kernel::KernelExec *> *dst_ker
   return RET_OK;
 }
 
-int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kernel::KernelExec *> *dst_kernels,
+int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kernel::LiteRTKernelExec *> *dst_kernels,
                                          std::vector<lite::Tensor *> *in_tensors,
                                          std::vector<lite::Tensor *> *out_tensors, TypeId prefer_data_type) {
   MS_ASSERT(src_model_ != nullptr);
@@ -1495,7 +1497,7 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
     MS_ASSERT(node != nullptr);
     auto *primitive = node->primitive_;
     MS_ASSERT(primitive != nullptr);
-    kernel::KernelExec *kernel = nullptr;
+    kernel::LiteRTKernelExec *kernel = nullptr;
 
     if (src_model_->model_type_ == ModelType_MSLite && IsPartialNode(primitive, context_->get_schema_version())) {
       if (IsControlFlowPattern(*node)) {
@@ -1552,7 +1554,7 @@ bool KernelFitCurrentSubGraphCPUFp32(TypeId data_type) {
           data_type == kNumberTypeUInt8 || data_type == kNumberTypeBool);
 }
 
-bool KernelFitCurrentSubGraph(const kernel::SubGraphType subgraph_type, const kernel::KernelExec &kernel) {
+bool KernelFitCurrentSubGraph(const kernel::SubGraphType subgraph_type, const kernel::LiteRTKernelExec &kernel) {
   switch (subgraph_type) {
     case kernel::SubGraphType::kNotSubGraph:
     case kernel::SubGraphType::kApuSubGraph:
@@ -1593,9 +1595,9 @@ bool KernelFitCurrentSubGraph(const kernel::SubGraphType subgraph_type, const ke
   }
 }
 
-kernel::KernelExec *FindAllSubGraphKernels(const std::vector<kernel::KernelExec *> &sorted_kernels,
-                                           const InnerContext &context, size_t *cur_index, int schema_version) {
-  std::vector<kernel::KernelExec *> sub_kernels;
+kernel::LiteRTKernelExec *FindAllSubGraphKernels(const std::vector<kernel::LiteRTKernelExec *> &sorted_kernels,
+                                                 const InnerContext &context, size_t *cur_index, int schema_version) {
+  std::vector<kernel::LiteRTKernelExec *> sub_kernels;
   sub_kernels.emplace_back(sorted_kernels[*cur_index]);
   auto cur_sub_graph_type = GetKernelSubGraphType(sorted_kernels[*cur_index], context);
   for (*cur_index = *cur_index + 1; *cur_index < sorted_kernels.size(); ++(*cur_index)) {
@@ -1618,9 +1620,9 @@ kernel::KernelExec *FindAllSubGraphKernels(const std::vector<kernel::KernelExec 
 }
 }  // namespace
 
-int Scheduler::ConstructNormalSubGraphs(const std::vector<kernel::KernelExec *> &src_kernel,
-                                        std::vector<kernel::KernelExec *> *dst_kernel,
-                                        std::map<const kernel::KernelExec *, bool> *is_kernel_finish) {
+int Scheduler::ConstructNormalSubGraphs(const std::vector<kernel::LiteRTKernelExec *> &src_kernel,
+                                        std::vector<kernel::LiteRTKernelExec *> *dst_kernel,
+                                        std::map<const kernel::LiteRTKernelExec *, bool> *is_kernel_finish) {
   if (src_kernel.empty()) {
     return RET_OK;
   }
@@ -1656,7 +1658,7 @@ int Scheduler::ConstructNormalSubGraphs(const std::vector<kernel::KernelExec *> 
         subgraph->subgraph_type() != kernel::kCpuFP16SubGraph) {
       *infer_along_running_ = false;
     }
-    auto subgraph_kernel = static_cast<kernel::SubGraphKernel *>(subgraph);
+    auto subgraph_kernel = static_cast<kernel::LiteRTSubGraph *>(subgraph);
     if (subgraph_kernel == nullptr) {
       MS_LOG(ERROR) << "kernel: " << subgraph->name() << " not is subgraph kernel.";
       return RET_ERROR;
@@ -1691,9 +1693,9 @@ TypeId Scheduler::GetFirstFp32Fp16OrInt8Type(const std::vector<Tensor *> &in_ten
   return in_tensors[0]->data_type() == kObjectTypeTensorType ? kNumberTypeFloat32 : in_tensors[0]->data_type();
 }
 
-kernel::SubGraphType Scheduler::PartialSubGraphType(const std::vector<kernel::KernelExec *> &kernels) {
+kernel::SubGraphType Scheduler::PartialSubGraphType(const std::vector<kernel::LiteRTKernelExec *> &kernels) {
   if (std::any_of(kernels.begin(), kernels.end(),
-                  [](const kernel::KernelExec *item) { return item->desc().data_type == kNumberTypeFloat16; })) {
+                  [](const kernel::LiteRTKernelExec *item) { return item->desc().data_type == kNumberTypeFloat16; })) {
     return kernel::kCpuFP16SubGraph;
   }
   return kernel::kCpuFP32SubGraph;
@@ -1749,10 +1751,10 @@ bool Scheduler::SubGraphHasScheduled(const int &index) {
 
 void Scheduler::SubGraphMarkScheduled(const int &index) { scheduled_subgraph_index_.insert(index); }
 
-int Scheduler::ConstructControlFlowMainGraph(std::vector<kernel::KernelExec *> *kernels) {
+int Scheduler::ConstructControlFlowMainGraph(std::vector<kernel::LiteRTKernelExec *> *kernels) {
   auto back_kernels = *kernels;
   kernels->clear();
-  std::vector<kernel::KernelExec *> main_graph_kernels{};
+  std::vector<kernel::LiteRTKernelExec *> main_graph_kernels{};
   for (auto &kernel : back_kernels) {
     if (kernel->subgraph_type() != kernel::kNotSubGraph) {
       kernels->push_back(kernel);
@@ -1771,8 +1773,8 @@ int Scheduler::ConstructControlFlowMainGraph(std::vector<kernel::KernelExec *> *
   return RET_OK;
 }
 
-std::vector<kernel::KernelExec *> Scheduler::NonTailCallNodes() {
-  std::vector<kernel::KernelExec *> ret{};
+std::vector<kernel::LiteRTKernelExec *> Scheduler::NonTailCallNodes() {
+  std::vector<kernel::LiteRTKernelExec *> ret{};
   if (*is_control_flow_) {
     ret = control_flow_scheduler_->GetNonTailCalls();
   }

@@ -51,8 +51,8 @@ void FreeGradients(const std::vector<lite::Tensor *> &gradients) {
   }
 }  // namespace
 
-void AddNonConstTrainableParams(const std::vector<kernel::KernelExec *> &in_kernels, kernel::OptimizerKernel *optimizer,
-                                std::vector<lite::Tensor *> *params) {
+void AddNonConstTrainableParams(const std::vector<kernel::LiteRTKernelExec *> &in_kernels,
+                                kernel::OptimizerKernel *optimizer, std::vector<lite::Tensor *> *params) {
   auto indices = optimizer->GetTrainableParamsIdxs();
   if (params->size() == indices.size()) {
     return;
@@ -292,7 +292,7 @@ int TrainSession::UpdateWeights(std::vector<lite::Tensor *> modify_tensors) {
   return ret;
 }
 
-int TrainSession::AllocTensors(const std::vector<kernel::KernelExec *> &kernels) {
+int TrainSession::AllocTensors(const std::vector<kernel::LiteRTKernelExec *> &kernels) {
   if (!IS_STATIC_ALLOCATOR(allocator_)) return RET_OK;
   OptAllocator allocator;
   std::unordered_map<lite::Tensor *, int> ref_count;
@@ -412,7 +412,7 @@ TrainSession::~TrainSession() {
 }
 
 int TrainSession::ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
-                              const std::vector<kernel::KernelExec *> &run_kernels) {
+                              const std::vector<kernel::LiteRTKernelExec *> &run_kernels) {
   for (auto *kernel : run_kernels) {
     MS_ASSERT(kernel != nullptr);
     auto ret = kernel->Execute(before, after);
@@ -466,7 +466,7 @@ bool TrainSession::IsLossTensor(Tensor *tensor) {
   return isLoss;
 }
 
-bool TrainSession::AllInputsNeedScale(kernel::KernelExec *kernel) {
+bool TrainSession::AllInputsNeedScale(kernel::LiteRTKernelExec *kernel) {
   auto type = kernel->type();
   bool is_scale = false;
   switch (type.FBType()) {
@@ -484,7 +484,7 @@ bool TrainSession::AllInputsNeedScale(kernel::KernelExec *kernel) {
   return false;
 }
 
-int TrainSession::MixPrecisionPreProcess(kernel::KernelExec *kernel, float scale) {
+int TrainSession::MixPrecisionPreProcess(kernel::LiteRTKernelExec *kernel, float scale) {
   auto kernel_type = kernel->desc().data_type;
   auto all_scale = AllInputsNeedScale(kernel);
 
@@ -503,7 +503,7 @@ int TrainSession::MixPrecisionPreProcess(kernel::KernelExec *kernel, float scale
   return RET_OK;
 }
 
-int TrainSession::MixPrecisionPostProcess(kernel::KernelExec *kernel) {
+int TrainSession::MixPrecisionPostProcess(kernel::LiteRTKernelExec *kernel) {
   RestoreTensorData();
   FreeRestoreTensors();
 
@@ -530,7 +530,7 @@ int TrainSession::MixPrecisionPostProcess(kernel::KernelExec *kernel) {
 }
 
 int TrainSession::MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
-                                          const std::vector<kernel::KernelExec *> &run_kernels) {
+                                          const std::vector<kernel::LiteRTKernelExec *> &run_kernels) {
   float scale = cfg_.mix_precision_cfg_.loss_scale_;
   for (auto *kernel : run_kernels) {
     MS_ASSERT(kernel != nullptr);
@@ -641,7 +641,7 @@ int TrainSession::Train() {
   output_node_map_ = train_output_node_map_;
   output_tensor_map_ = train_output_tensor_map_;
   output_tensor_names_ = train_output_tensor_names_;
-  kernel::KernelExecUtil::InitTensorInitRefCount(train_kernels_);
+  kernel::KernelExecUtil::InitTensorInitRefCount(VecPtrTransform<kernel::KernelExec>(train_kernels_));
   for (auto &ms_tensors : eval_output_node_map_) {  // Allow to look at prediction also during training
     for (auto &ms_tensor : ms_tensors.second) {
       lite::Tensor *lite_tensor = static_cast<lite::Tensor *>(ms_tensor);
@@ -677,7 +677,7 @@ int TrainSession::Eval() {
   output_node_map_ = eval_output_node_map_;
   output_tensor_map_ = eval_output_tensor_map_;
   output_tensor_names_ = eval_output_tensor_names_;
-  kernel::KernelExecUtil::InitTensorInitRefCount(inference_kernels_);
+  kernel::KernelExecUtil::InitTensorInitRefCount(VecPtrTransform<kernel::KernelExec>(inference_kernels_));
   for (auto &ms_tensors : eval_output_node_map_) {
     for (auto &ms_tensor : ms_tensors.second) {
       lite::Tensor *lite_tensor = static_cast<lite::Tensor *>(ms_tensor);
@@ -762,7 +762,8 @@ void TrainSession::CompileTrainOutputs() {
   if (train_output_tensor_names_.empty()) train_output_tensor_names_ = orig_output_tensor_names_;
 }
 
-void TrainSession::BuildInferenceKernelsRecursive(kernel::KernelExec *kernel, std::vector<kernel::KernelExec *> *v) {
+void TrainSession::BuildInferenceKernelsRecursive(kernel::LiteRTKernelExec *kernel,
+                                                  std::vector<kernel::LiteRTKernelExec *> *v) {
   MS_ASSERT(kernel != nullptr);
   MS_ASSERT(v != nullptr);
   if (std::find(v->begin(), v->end(), kernel) == v->end()) {  // kernel is not already in vector
@@ -775,7 +776,7 @@ void TrainSession::BuildInferenceKernelsRecursive(kernel::KernelExec *kernel, st
 
 void TrainSession::CompileTrainKernels() {
   train_kernels_.clear();
-  std::vector<kernel::KernelExec *> train_kernels;
+  std::vector<kernel::LiteRTKernelExec *> train_kernels;
   for (auto ori_kernel : kernels_) {
     if (ori_kernel->subgraph_type() == kernel::kNotSubGraph) {
       train_kernels.push_back(ori_kernel);
@@ -798,14 +799,14 @@ void TrainSession::CompileTrainKernels() {
       }
     }
   }
-  std::queue<kernel::KernelExec *> queue;
+  std::queue<kernel::LiteRTKernelExec *> queue;
   for (auto k : train_kernels) {
     auto in_kernels = k->in_kernels();
     if (in_kernels.size() == 0) {
       queue.push(k);
     }
   }
-  std::unordered_map<kernel::KernelExec *, int> map;
+  std::unordered_map<kernel::LiteRTKernelExec *, int> map;
   while (!queue.empty()) {
     // pop first element
     auto k = queue.front();
@@ -864,7 +865,7 @@ void TrainSession::CompileOptimizedKernels() {
     if (!IsOptimizer(kernel)) {
       for (auto it : kernel->in_tensors()) {
         if (std::find(out_tensor.begin(), out_tensor.end(), it) != out_tensor.end()) {
-          auto lite_kernel_exec = reinterpret_cast<kernel::LiteRTKernelExec *>(kernel);
+          auto lite_kernel_exec = dynamic_cast<kernel::LiteRTKernelExec *>(kernel);
           if (MS_UNLIKELY(lite_kernel_exec == nullptr)) {
             MS_LOG(WARNING) << "Not a litert kernel: " << kernel->name();
             continue;
@@ -1075,7 +1076,7 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
       }
     }
 
-    auto lite_kernel_exec = reinterpret_cast<kernel::LiteRTKernelExec *>(kernel);
+    auto lite_kernel_exec = dynamic_cast<kernel::LiteRTKernelExec *>(kernel);
     if (MS_UNLIKELY(lite_kernel_exec == nullptr)) {
       MS_LOG(WARNING) << "Not a litert kernel: " << kernel->name();
       return RET_ERROR;
@@ -1113,7 +1114,7 @@ int TrainSession::OptimizerStep() {
   return RET_OK;
 }
 
-bool TrainSession::IsLossKernel(const kernel::KernelExec *kernel) const {
+bool TrainSession::IsLossKernel(const kernel::LiteRTKernelExec *kernel) const {
   bool isLoss = false;
   for (auto &s : cfg_.loss_name_) {
     if (kernel->name().find(s) != std::string::npos) {
@@ -1124,20 +1125,20 @@ bool TrainSession::IsLossKernel(const kernel::KernelExec *kernel) const {
   return isLoss;
 }
 
-bool TrainSession::IsGradKernel(const kernel::KernelExec *kernel) const {
+bool TrainSession::IsGradKernel(const kernel::LiteRTKernelExec *kernel) const {
   return kernel->name().find(kGradName) != std::string::npos;
 }
 
-bool TrainSession::IsOptimizer(kernel::KernelExec *kernel) const {
+bool TrainSession::IsOptimizer(kernel::LiteRTKernelExec *kernel) const {
   return ((kernel->type() == schema::PrimitiveType_Adam) || (kernel->type() == schema::PrimitiveType_SGD) ||
           (kernel->type() == schema::PrimitiveType_ApplyMomentum));
 }
 
-bool TrainSession::IsMaskOutput(kernel::KernelExec *kernel) const {
+bool TrainSession::IsMaskOutput(kernel::LiteRTKernelExec *kernel) const {
   return (IsOptimizer(kernel) || (kernel->type() == schema::PrimitiveType_Assign));
 }
 
-bool TrainSession::IsBN(kernel::KernelExec *kernel) const {
+bool TrainSession::IsBN(kernel::LiteRTKernelExec *kernel) const {
   return ((kernel->type() == schema::PrimitiveType_BatchNorm) ||
           (kernel->type() == schema::PrimitiveType_FusedBatchNorm));
 }
@@ -1166,9 +1167,9 @@ int TrainSession::Resize(const std::vector<lite::Tensor *> &inputs, const std::v
   return RET_OK;
 }
 
-int TrainSession::FindUseInTensorKernel(std::vector<kernel::KernelExec *> *use_in_tensor_kernels,
+int TrainSession::FindUseInTensorKernel(std::vector<kernel::LiteRTKernelExec *> *use_in_tensor_kernels,
                                         const std::vector<lite::Tensor *> &kernel_in_tensors,
-                                        const std::vector<kernel::KernelExec *> &inference_kernels) {
+                                        const std::vector<kernel::LiteRTKernelExec *> &inference_kernels) {
   for (size_t i = 0; i < inference_kernels.size(); i++) {
     for (size_t j = 0; j < kernel_in_tensors.size(); j++) {
       if (IsContain(inference_kernels[i]->out_tensors(), kernel_in_tensors[j])) {
@@ -1179,12 +1180,12 @@ int TrainSession::FindUseInTensorKernel(std::vector<kernel::KernelExec *> *use_i
   return RET_OK;
 }
 
-int TrainSession::FindExportKernels(std::vector<kernel::KernelExec *> *export_kernels,
+int TrainSession::FindExportKernels(std::vector<kernel::LiteRTKernelExec *> *export_kernels,
                                     const std::vector<std::string> &export_output_tensor_names,
-                                    const std::vector<kernel::KernelExec *> &inference_kernels) {
+                                    const std::vector<kernel::LiteRTKernelExec *> &inference_kernels) {
   std::vector<std::string> all_kernel_name = {};
   (void)std::transform(inference_kernels.begin(), inference_kernels.end(), std::back_inserter(all_kernel_name),
-                       [](kernel::KernelExec *kernel) { return kernel->name(); });
+                       [](kernel::LiteRTKernelExec *kernel) { return kernel->name(); });
   std::queue<std::string> need_kernel_names;
   // Find the kernel name according to the tensor name
   for (auto &kernel : inference_kernels) {
@@ -1212,7 +1213,7 @@ int TrainSession::FindExportKernels(std::vector<kernel::KernelExec *> *export_ke
       export_kernels->push_back(kernel);
     }
     auto kernel_in_tensors = kernel->in_tensors();
-    std::vector<kernel::KernelExec *> use_in_tensor_kernels;
+    std::vector<kernel::LiteRTKernelExec *> use_in_tensor_kernels;
     auto status = FindUseInTensorKernel(&use_in_tensor_kernels, kernel_in_tensors, inference_kernels);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "FindUseInTensorKernel failed.";
@@ -1232,7 +1233,7 @@ int TrainSession::ExportByDifferentType(DestType destination, ModelType model_ty
   int status = texport.ExportInit(model_.get()->graph_.name_, model_.get()->graph_.version_);
   TRAIN_SESSION_CHECK_FALSE_MSG(status != RET_OK, status, "Fail to init export");
   if (!output_tensor_name.empty() && model_type == MT_INFERENCE) {
-    std::vector<kernel::KernelExec *> export_kernels = {};
+    std::vector<kernel::LiteRTKernelExec *> export_kernels = {};
     status = FindExportKernels(&export_kernels, output_tensor_name, inference_kernels_);
     TRAIN_SESSION_CHECK_FALSE_MSG(status != RET_OK, status, "FindExportKernels failed.");
     status = texport.ExportNet(export_kernels, tensors_, output_tensor_name, model_.get(), quant_type);
@@ -1421,7 +1422,7 @@ std::set<schema::PrimitiveType> inPlaceSupportedKernels = {
   mindspore::schema::PrimitiveType_Flatten,    mindspore::schema::PrimitiveType_FlattenGrad,
   mindspore::schema::PrimitiveType_Squeeze,    mindspore::schema::PrimitiveType_Unsqueeze};
 
-bool TrainSession::IsInPlaceKernel(kernel::KernelExec *kernel) {
+bool TrainSession::IsInPlaceKernel(kernel::LiteRTKernelExec *kernel) {
   if (inPlaceSupportedKernels.find(kernel->type().FBType()) != inPlaceSupportedKernels.end() &&
       !(kernel->type() == mindspore::schema::PrimitiveType_Activation &&
         kernel->op_parameter()->type_ == schema::ActivationType_SIGMOID)) {
@@ -1430,7 +1431,7 @@ bool TrainSession::IsInPlaceKernel(kernel::KernelExec *kernel) {
   return false;
 }
 
-bool TrainSession::IsInPlaceTensor(kernel::KernelExec *kernel, uint32_t idx,
+bool TrainSession::IsInPlaceTensor(kernel::LiteRTKernelExec *kernel, uint32_t idx,
                                    const std::unordered_map<lite::Tensor *, int> &ref_count, uint32_t *input_idx) {
   if (IsInPlaceKernel(kernel)) {
     auto out_tensor = kernel->out_tensors().at(idx);
@@ -1447,7 +1448,7 @@ bool TrainSession::IsInPlaceTensor(kernel::KernelExec *kernel, uint32_t idx,
   return false;
 }
 
-size_t TrainSession::GetInplaceTensorOffset(kernel::KernelExec *kernel,
+size_t TrainSession::GetInplaceTensorOffset(kernel::LiteRTKernelExec *kernel,
                                             const std::unordered_map<lite::Tensor *, size_t> &offset_map,
                                             std::unordered_map<lite::Tensor *, int> *ref_count, uint32_t input_idx) {
   auto tensor = kernel->in_tensors().at(input_idx);

@@ -35,16 +35,17 @@ using mindspore::lite::RET_INFER_ERR;
 using mindspore::lite::RET_INFER_INVALID;
 using mindspore::lite::RET_OK;
 
-std::string SubGraphKernel::ToString() const {
+template <typename Node>
+std::string SubGraphKernel<Node>::ToString() const {
   std::ostringstream oss;
   oss << "===============================================" << std::endl
       << "Subgraph type : " << this->subgraph_type_ << std::endl;
   oss << this->in_tensors().size() << " Subgraph inputTensors:" << std::endl;
-  for (auto tensor : in_tensors()) {
+  for (auto tensor : this->in_tensors()) {
     oss << tensor->ToString() << std::endl;
   }
   oss << std::endl << this->out_tensors().size() << " Subgraph outputTensors:" << std::endl;
-  for (auto tensor : out_tensors()) {
+  for (auto tensor : this->out_tensors()) {
     oss << tensor->ToString() << std::endl;
   }
   oss << std::endl << this->in_nodes_.size() << " Subgraph input nodes:" << std::endl;
@@ -65,12 +66,14 @@ std::string SubGraphKernel::ToString() const {
   return oss.str();
 }
 
-int SubGraphKernel::Execute(const KernelCallBack &before, const KernelCallBack &after) {
+template <typename Node>
+int SubGraphKernel<Node>::Execute(const KernelCallBack &before, const KernelCallBack &after) {
   if (this->executor_ == nullptr) {
     MS_LOG(ERROR) << "executor is nullptr";
     return RET_ERROR;
   }
-  auto ret = executor_->Run(this->in_tensors(), this->out_tensors(), this->nodes_, before, after);
+  auto ret = executor_->Run(this->in_tensors(), this->out_tensors(), lite::VecPtrTransform<KernelExec>(this->nodes_),
+                            before, after);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Run sub graph failed: " << ret;
     return ret;
@@ -79,7 +82,8 @@ int SubGraphKernel::Execute(const KernelCallBack &before, const KernelCallBack &
   return lite::RET_OK;
 }
 
-int SubGraphKernel::InferShape() {
+template <typename Node>
+int SubGraphKernel<Node>::InferShape() {
   int infer_ret = RET_OK;
   for (auto kernel : nodes_) {
     MS_ASSERT(kernel != nullptr);
@@ -95,7 +99,8 @@ int SubGraphKernel::InferShape() {
   return infer_ret;
 }
 
-int SubGraphKernel::ReSize() {
+template <typename Node>
+int SubGraphKernel<Node>::ReSize() {
   for (auto kernel : nodes_) {
     MS_CHECK_FALSE_MSG(kernel == nullptr, RET_ERROR, "input kernel is nullptr.");
     MS_CHECK_FALSE_MSG(kernel->subgraph_type() != kernel::kNotSubGraph, RET_ERROR,
@@ -123,8 +128,9 @@ int SubGraphKernel::ReSize() {
   return RET_OK;
 }
 
-int SubGraphKernel::MallocSubgraphInputs() {
-  for (auto input : in_tensors()) {
+template <typename Node>
+int SubGraphKernel<Node>::MallocSubgraphInputs() {
+  for (auto input : this->in_tensors()) {
     auto ret = lite::MallocTensorData(input);
     if (ret != RET_OK) {
       return ret;
@@ -133,7 +139,8 @@ int SubGraphKernel::MallocSubgraphInputs() {
   return RET_OK;
 }
 
-void SubGraphKernel::InitInputTensorInitRefCount() {
+template <typename Node>
+void SubGraphKernel<Node>::InitInputTensorInitRefCount() {
   for (auto &input : this->in_tensors()) {
     int input_init_refcount = input->init_ref_count();
     for (auto *node : nodes_) {
@@ -145,7 +152,8 @@ void SubGraphKernel::InitInputTensorInitRefCount() {
   }
 }
 
-void SubGraphKernel::InitOutTensorInitRefCount(const std::vector<KernelExec *> *mask_kernels) {
+template <typename Node>
+void SubGraphKernel<Node>::InitOutTensorInitRefCount(const std::vector<KernelExec *> *mask_kernels) {
   for (auto *node : nodes_) {
     node->InitOutTensorInitRefCount(mask_kernels);
   }
@@ -156,7 +164,8 @@ void SubGraphKernel::InitOutTensorInitRefCount(const std::vector<KernelExec *> *
   }
 }
 
-int SubGraphKernel::TopologicalSortNodes() {
+template <typename Node>
+int SubGraphKernel<Node>::TopologicalSortNodes() {
   in_nodes_ = kernel::KernelExecUtil::SubgraphInputNodes(nodes_);
   auto ret = KernelExecUtil::TopologicalSortNodes(&nodes_, in_nodes_);
   if (ret != RET_OK) {
@@ -165,7 +174,8 @@ int SubGraphKernel::TopologicalSortNodes() {
   return ret;
 }
 
-void SubGraphKernel::InsertInEdge(KernelExec *kernel, KernelExec *replace_kernel, const size_t &tensor_index) {
+template <typename Node>
+void SubGraphKernel<Node>::InsertInEdge(Node *kernel, Node *replace_kernel, const size_t &tensor_index) {
   // replace_kernel is a kernel with ont input tensor and output tensor
   auto in_kernel = KernelExecUtil::FindInKernelForInTensor(kernel, kernel->in_tensors().at(tensor_index));
   if (in_kernel != nullptr) {
@@ -184,7 +194,8 @@ void SubGraphKernel::InsertInEdge(KernelExec *kernel, KernelExec *replace_kernel
   nodes_.push_back(replace_kernel);
 }
 
-void SubGraphKernel::InsertOutEdge(KernelExec *kernel, KernelExec *replace_kernel, const size_t &tensor_index) {
+template <typename Node>
+void SubGraphKernel<Node>::InsertOutEdge(Node *kernel, Node *replace_kernel, const size_t &tensor_index) {
   // replace_kernel is a kernel with ont input tensor and output tensor
   auto out_kernels = KernelExecUtil::FindOutKernelsForOutTensor(kernel, kernel->out_tensors().at(tensor_index));
   for (const auto &post_kernel : out_kernels) {
@@ -203,8 +214,9 @@ void SubGraphKernel::InsertOutEdge(KernelExec *kernel, KernelExec *replace_kerne
 // in_kernel -> in_post_kernel -> out_pre_kernel -> out_kernels.
 // remove in_post_kernel and out_pre_kernel, link in_kernel and out_kernels.
 // in_post_kernel and out_pre_kernel can be the same kernel sometimes.
-void SubGraphKernel::UpdateInOutKernels(KernelExec *in_kernel, std::vector<KernelExec *> out_kernels,
-                                        KernelExec *in_post_kernel, KernelExec *out_pre_kernel) {
+template <typename Node>
+void SubGraphKernel<Node>::UpdateInOutKernels(Node *in_kernel, std::vector<Node *> out_kernels, Node *in_post_kernel,
+                                              Node *out_pre_kernel) {
   for (const auto &out_kernel : out_kernels) {
     out_kernel->RemoveInKernel(out_pre_kernel);
     out_pre_kernel->RemoveOutKernel(out_kernel);
@@ -247,10 +259,11 @@ void SubGraphKernel::UpdateInOutKernels(KernelExec *in_kernel, std::vector<Kerne
 
 // Update tensor according to the subgraph.
 // Because the model input must be subgraph input, and the model output must be subgraph output.
-int SubGraphKernel::UpdateInOutTensors(KernelExec *in_kernel, const std::vector<KernelExec *> &out_kernels,
-                                       lite::Tensor *in_tensor, lite::Tensor *out_tensor, bool keep_input) {
-  auto reserve_input = (keep_input && !lite::IsContain(out_tensors(), out_tensor)) ||
-                       (!keep_input && lite::IsContain(in_tensors(), in_tensor));
+template <typename Node>
+int SubGraphKernel<Node>::UpdateInOutTensors(Node *in_kernel, const std::vector<Node *> &out_kernels,
+                                             lite::Tensor *in_tensor, lite::Tensor *out_tensor, bool keep_input) {
+  auto reserve_input = (keep_input && !lite::IsContain(this->out_tensors(), out_tensor)) ||
+                       (!keep_input && lite::IsContain(this->in_tensors(), in_tensor));
   if (reserve_input) {
     for (const auto &post_kernel : out_kernels) {
       CHECK_NULL_RETURN(post_kernel);
@@ -280,7 +293,8 @@ int SubGraphKernel::UpdateInOutTensors(KernelExec *in_kernel, const std::vector<
 // Before removing, pre_kernel -> in_tensor -> kernel -> out_tensor -> post_kernel.
 // Keep_input is true, reserve the input tensor: pre_kernel -> in_tensor -> post_kernel.
 // Keep_input is false, reserve the output tensor: pre_kernel -> out_tensor -> post_kernel.
-int SubGraphKernel::DeleteSingleWayNode(KernelExec *kernel, bool keep_input) {
+template <typename Node>
+int SubGraphKernel<Node>::DeleteSingleWayNode(Node *kernel, bool keep_input) {
   if (lite::IsContain(in_nodes_, kernel) && lite::IsContain(out_nodes_, kernel)) {
     MS_LOG(INFO) << "A single kernel subgraph can't delete this kernel.";
     return RET_OK;
@@ -308,13 +322,15 @@ int SubGraphKernel::DeleteSingleWayNode(KernelExec *kernel, bool keep_input) {
   return RET_OK;
 }
 
-void SubGraphKernel::DropNode(KernelExec *node) {
+template <typename Node>
+void SubGraphKernel<Node>::DropNode(Node *node) {
   lite::VectorErase(&nodes_, node);
   lite::VectorErase(&in_nodes_, node);
   lite::VectorErase(&out_nodes_, node);
 }
 
-int SubGraphKernel::SubGraphSplitByOperator(KernelsArray *kernels_array) {
+template <typename Node>
+int SubGraphKernel<Node>::SubGraphSplitByOperator(KernelsArray *kernels_array) {
   kernels_array->units.clear();
   auto graph_input = this->in_tensors();
   std::vector<KernelExec *> nodes_tmp = nodes_;
@@ -382,15 +398,16 @@ int SubGraphKernel::SubGraphSplitByOperator(KernelsArray *kernels_array) {
   return RET_OK;
 }
 
-int CustomSubGraph::Prepare() {
-  auto ret = SubGraphKernel::Prepare();
+template <typename Node>
+int CustomSubGraph<Node>::Prepare() {
+  auto ret = SubGraphKernel<Node>::Prepare();
   if (ret != RET_OK) {
     return ret;
   }
-  if (nodes_.size() < 1) {
+  if (this->nodes_.size() < 1) {
     return RET_OK;
   }
-  auto provider = nodes_[0]->desc().provider;
+  auto provider = this->nodes_[0]->desc().provider;
   auto context = this->Context();
   AllocatorPtr allocator = context->allocator;
   auto iter = std::find_if(context->device_list_.begin(), context->device_list_.end(),
@@ -399,8 +416,8 @@ int CustomSubGraph::Prepare() {
     allocator = iter->allocator_;
   }
 
-  for (size_t i = 0; i < nodes_.size() - 1; ++i) {
-    auto node = nodes_[i];
+  for (size_t i = 0; i < this->nodes_.size() - 1; ++i) {
+    auto node = this->nodes_[i];
     for (auto tensor : node->out_tensors()) {
       MS_ASSERT(tensor != nullptr);
       if (tensor->allocator() == nullptr) {
@@ -409,7 +426,7 @@ int CustomSubGraph::Prepare() {
     }
   }
 
-  auto node = nodes_[nodes_.size() - 1];
+  auto node = this->nodes_[this->nodes_.size() - 1];
   for (auto tensor : node->out_tensors()) {
     MS_ASSERT(tensor != nullptr);
     if (tensor->allocator() == nullptr) {
@@ -419,8 +436,9 @@ int CustomSubGraph::Prepare() {
   return RET_OK;
 }
 
-int CustomSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &after) {
-  for (auto kernel : nodes_) {
+template <typename Node>
+int CustomSubGraph<Node>::Execute(const KernelCallBack &before, const KernelCallBack &after) {
+  for (auto kernel : this->nodes_) {
     MS_ASSERT(kernel != nullptr);
     auto ret = kernel->Execute(before, after);
     if (ret != RET_OK) {
@@ -432,12 +450,13 @@ int CustomSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &
   return RET_OK;
 }
 
-int CpuSubGraph::Prepare() {
-  auto ret = SubGraphKernel::Prepare();
+template <typename Node>
+int CpuSubGraph<Node>::Prepare() {
+  auto ret = SubGraphKernel<Node>::Prepare();
   if (ret != RET_OK) {
     return ret;
   }
-  for (auto node : nodes_) {
+  for (auto node : this->nodes_) {
     for (auto tensor : node->out_tensors()) {
       MS_ASSERT(tensor != nullptr);
       if (tensor->allocator() == nullptr) {
@@ -453,9 +472,10 @@ int CpuSubGraph::Prepare() {
   return RET_OK;
 }
 
-int CpuSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &after) {
+template <typename Node>
+int CpuSubGraph<Node>::Execute(const KernelCallBack &before, const KernelCallBack &after) {
   MS_ASSERT(this->Context()->allocator.get() != nullptr);
-  for (auto *kernel : nodes_) {
+  for (auto *kernel : this->nodes_) {
     MS_ASSERT(kernel != nullptr);
     auto ret = kernel->Execute(before, after);
     if (ret != RET_OK) {
@@ -467,14 +487,15 @@ int CpuSubGraph::Execute(const KernelCallBack &before, const KernelCallBack &aft
 }
 
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16) && !defined(ENABLE_MINDRT)
-int CpuFp16SubGraph::Execute(const KernelCallBack &before, const KernelCallBack &after) {
+template <typename Node>
+int CpuFp16SubGraph<Node>::Execute(const KernelCallBack &before, const KernelCallBack &after) {
   MS_ASSERT(this->Context()->allocator.get() != nullptr);
   auto ret = this->PreProcess();
   if (RET_OK != ret) {
     MS_LOG(ERROR) << "PreProcess kernel failed, name: " << this->name();
     return ret;
   }
-  for (auto *kernel : nodes_) {
+  for (auto *kernel : this->nodes_) {
     MS_ASSERT(kernel != nullptr);
     ret = kernel->Execute(before, after);
     if (ret != RET_OK) {
@@ -490,7 +511,8 @@ int CpuFp16SubGraph::Execute(const KernelCallBack &before, const KernelCallBack 
   return RET_OK;
 }
 
-void CpuFp16SubGraph::FreeOriginInputData() {
+template <typename Node>
+void CpuFp16SubGraph<Node>::FreeOriginInputData() {
   for (auto *data_store : this->origin_input_data_) {
     if (data_store == nullptr) {
       continue;
@@ -510,7 +532,8 @@ void CpuFp16SubGraph::FreeOriginInputData() {
   this->origin_input_data_.clear();
 }
 
-int CpuFp16SubGraph::PreProcess() {
+template <typename Node>
+int CpuFp16SubGraph<Node>::PreProcess() {
   if (!support_fp16_) {
     MS_LOG(ERROR) << "Unsupported fp16 in this devices";
     return RET_ERROR;
@@ -558,7 +581,8 @@ int CpuFp16SubGraph::PreProcess() {
   return RET_OK;
 }
 
-int CpuFp16SubGraph::PostProcess() {
+template <typename Node>
+int CpuFp16SubGraph<Node>::PostProcess() {
   if (!support_fp16_) {
     MS_LOG(ERROR) << "Unsupported fp16 in this devices";
     return RET_ERROR;

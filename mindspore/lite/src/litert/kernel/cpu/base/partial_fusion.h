@@ -32,10 +32,10 @@ class PartialFusionKernel : public LiteKernel {
   int ReSize() override;
   int Run() override;
   void set_subgraph_kernels(const std::vector<KernelExec *> &subgraph_kernels) { subgraph_kernels_ = subgraph_kernels; }
-  std::vector<KernelExec *> subgraph_kernels() const { return subgraph_kernels_; }
+  std::vector<LiteRTKernelExec *> subgraph_kernels() const { return subgraph_kernels_; }
   // One partial corresponds to a subgraph at offline stage, after graph schedule, a subgraph may be split into many
   // graphs, so use a vector.
-  std::vector<KernelExec *> subgraph_kernels_{};
+  std::vector<LiteRTKernelExec *> subgraph_kernels_{};
 };
 }  // namespace mindspore::kernel
 

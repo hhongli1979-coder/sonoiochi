@@ -33,7 +33,7 @@ const constexpr int kMinNonTailCallCount = 2;
 
 namespace mindspore::lite {
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
-int ControlFlowScheduler::Schedule(std::vector<kernel::KernelExec *> *dst_kernels) {
+int ControlFlowScheduler::Schedule(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
   auto ret = this->IsolateSameInputPartials(dst_kernels);
   MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "IsolateSameInputPartials failed.");
   ret = this->IsolateOutputForCallOutputGraph(dst_kernels);
@@ -49,8 +49,8 @@ int ControlFlowScheduler::Schedule(std::vector<kernel::KernelExec *> *dst_kernel
   return ret;
 }
 
-int ControlFlowScheduler::SplitNonTailCallSubGraphs(std::vector<kernel::KernelExec *> *dst_kernels) {
-  std::set<kernel::KernelExec *> all_non_tail_subgraphs = GetNonTailCallSubGraphs(dst_kernels);
+int ControlFlowScheduler::SplitNonTailCallSubGraphs(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
+  std::set<kernel::LiteRTKernelExec *> all_non_tail_subgraphs = GetNonTailCallSubGraphs(dst_kernels);
   for (auto item : all_non_tail_subgraphs) {
     to_process_q_.push(item);
   }
@@ -58,12 +58,12 @@ int ControlFlowScheduler::SplitNonTailCallSubGraphs(std::vector<kernel::KernelEx
   while (!to_process_q_.empty()) {
     auto cur = to_process_q_.front();
     to_process_q_.pop();
-    auto subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(cur);
+    auto subgraph_kernel = reinterpret_cast<kernel::LiteRTSubGraph *>(cur);
     if (subgraph_kernel == nullptr) {
       MS_LOG(ERROR) << "kernel is not a subgraph kernel";
       return RET_ERROR;
     }
-    std::vector<kernel::KernelExec *> new_subgraphs{};
+    std::vector<kernel::LiteRTKernelExec *> new_subgraphs{};
     auto ret = SplitSingleNonTailCallSubGraph(subgraph_kernel, &new_subgraphs);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "SplitSingleNonTailCallSubGraph failed, ret: " << ret;
@@ -95,16 +95,16 @@ int ControlFlowScheduler::SplitNonTailCallSubGraphs(std::vector<kernel::KernelEx
   return RET_OK;
 }
 
-std::set<kernel::KernelExec *> ControlFlowScheduler::GetNonTailCallSubGraphs(
-  std::vector<kernel::KernelExec *> *dst_kernels) {
-  std::set<kernel::KernelExec *> non_tail_subgraph_kernels{};
+std::set<kernel::LiteRTKernelExec *> ControlFlowScheduler::GetNonTailCallSubGraphs(
+  std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
+  std::set<kernel::LiteRTKernelExec *> non_tail_subgraph_kernels{};
 
   // found non-tail call subgraph
   for (auto &kernel : *dst_kernels) {
     if (kernel->desc().arch == kernel::kDelegate) {
       continue;
     }
-    auto subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+    auto subgraph_kernel = reinterpret_cast<kernel::LiteRTSubGraph *>(kernel);
     if (subgraph_kernel == nullptr) {
       continue;
     }
@@ -116,12 +116,17 @@ std::set<kernel::KernelExec *> ControlFlowScheduler::GetNonTailCallSubGraphs(
   return non_tail_subgraph_kernels;
 }
 
-int ControlFlowScheduler::AdjustNodesForTailCallSubGraph(std::vector<kernel::KernelExec *> *first_part_nodes,
-                                                         std::vector<kernel::KernelExec *> *second_part_nodes) {
+int ControlFlowScheduler::AdjustNodesForTailCallSubGraph(std::vector<kernel::LiteRTKernelExec *> *first_part_nodes,
+                                                         std::vector<kernel::LiteRTKernelExec *> *second_part_nodes) {
   auto tail_call = second_part_nodes->back();
-  std::vector<kernel::KernelExec *> all_need_nodes{};
-  (void)std::copy(tail_call->in_kernels().begin(), tail_call->in_kernels().end(), std::back_inserter(all_need_nodes));
+  std::vector<kernel::LiteRTKernelExec *> all_need_nodes{};
+  for (auto &in_kernel : tail_call->in_kernels()) {
+    all_need_nodes.emplace_back(reinterpret_cast<kernel::LiteRTKernelExec *>(in_kernel));
+  }
   auto partials = kernel::KernelExecUtil::GetCallInputPartials(tail_call);
+  for (auto &in_kernel : partials) {
+    all_need_nodes.emplace_back(reinterpret_cast<kernel::LiteRTKernelExec *>(in_kernel));
+  }
   (void)std::copy(partials.begin(), partials.end(), std::back_inserter(all_need_nodes));
   for (auto partial : partials) {
     for (auto input : partial->in_kernels()) {
@@ -138,7 +143,7 @@ int ControlFlowScheduler::AdjustNodesForTailCallSubGraph(std::vector<kernel::Ker
     if (IsContain(*second_part_nodes, need)) {
       continue;
     }
-    auto is_need = [&need](const kernel::KernelExec *node) { return node == need; };
+    auto is_need = [&need](const kernel::LiteRTKernelExec *node) { return node == need; };
     auto iter = std::find_if(first_part_nodes->begin(), first_part_nodes->end(), is_need);
     MS_CHECK_TRUE_MSG(iter != first_part_nodes->end(), RET_ERROR, "graph is not right");
     (void)second_part_nodes->insert(second_part_nodes->begin(), *iter);
@@ -147,13 +152,15 @@ int ControlFlowScheduler::AdjustNodesForTailCallSubGraph(std::vector<kernel::Ker
   return RET_OK;
 }
 
-int ControlFlowScheduler::SplitSubGraphNodesIntoTwoParts(kernel::SubGraphKernel *subgraph_kernel,
-                                                         std::vector<kernel::KernelExec *> *first_part_nodes,
-                                                         std::vector<kernel::KernelExec *> *second_part_nodes) {
+int ControlFlowScheduler::SplitSubGraphNodesIntoTwoParts(kernel::LiteRTSubGraph *subgraph_kernel,
+                                                         std::vector<kernel::LiteRTKernelExec *> *first_part_nodes,
+                                                         std::vector<kernel::LiteRTKernelExec *> *second_part_nodes) {
   auto nodes = subgraph_kernel->nodes();
 
   // get the position of the last non-tail call op.
-  auto is_non_tail_call = [](const kernel::KernelExec *node) { return kernel::KernelExecUtil::IsNonTailCall(node); };
+  auto is_non_tail_call = [](const kernel::LiteRTKernelExec *node) {
+    return kernel::KernelExecUtil::IsNonTailCall(node);
+  };
   auto last_non_tail_call_iter = std::find_if(nodes.rbegin(), nodes.rend(), is_non_tail_call);
   auto distance = nodes.rend() - last_non_tail_call_iter;
   if (distance == 0) {
@@ -186,10 +193,10 @@ int ControlFlowScheduler::SplitSubGraphNodesIntoTwoParts(kernel::SubGraphKernel 
   return RET_OK;
 }
 
-int ControlFlowScheduler::SplitSingleNonTailCallSubGraph(kernel::SubGraphKernel *subgraph_kernel,
-                                                         std::vector<kernel::KernelExec *> *subgraph_kernels) {
-  std::vector<kernel::KernelExec *> first_part_nodes{};
-  std::vector<kernel::KernelExec *> second_part_nodes{};
+int ControlFlowScheduler::SplitSingleNonTailCallSubGraph(kernel::LiteRTSubGraph *subgraph_kernel,
+                                                         std::vector<kernel::LiteRTKernelExec *> *subgraph_kernels) {
+  std::vector<kernel::LiteRTKernelExec *> first_part_nodes{};
+  std::vector<kernel::LiteRTKernelExec *> second_part_nodes{};
 
   auto ret = SplitSubGraphNodesIntoTwoParts(subgraph_kernel, &first_part_nodes, &second_part_nodes);
   MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "SplitSubGraphNodesIntoTwoParts failed.");
@@ -205,8 +212,8 @@ int ControlFlowScheduler::SplitSingleNonTailCallSubGraph(kernel::SubGraphKernel 
   return RET_OK;
 }
 
-void ControlFlowScheduler::RemoveUselessKernels(std::vector<kernel::KernelExec *> *dst_kernels,
-                                                std::set<kernel::KernelExec *> *useless_kernels) {
+void ControlFlowScheduler::RemoveUselessKernels(std::vector<kernel::LiteRTKernelExec *> *dst_kernels,
+                                                std::set<kernel::LiteRTKernelExec *> *useless_kernels) {
   for (auto iter = dst_kernels->begin(); iter != dst_kernels->end();) {
     if (useless_kernels->find(*iter) != useless_kernels->end()) {
       iter = dst_kernels->erase(iter);
@@ -216,7 +223,7 @@ void ControlFlowScheduler::RemoveUselessKernels(std::vector<kernel::KernelExec *
   }
 
   for (auto &kernel : *useless_kernels) {
-    auto subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+    auto subgraph_kernel = reinterpret_cast<kernel::LiteRTSubGraph *>(kernel);
     if (subgraph_kernel == nullptr) {
       continue;
     }
@@ -228,8 +235,8 @@ void ControlFlowScheduler::RemoveUselessKernels(std::vector<kernel::KernelExec *
   return;
 }
 
-void ControlFlowScheduler::AppendToProcessQ(std::vector<kernel::KernelExec *> *new_subgraphs,
-                                            std::set<kernel::KernelExec *> *all_non_tail_subgraphs) {
+void ControlFlowScheduler::AppendToProcessQ(std::vector<kernel::LiteRTKernelExec *> *new_subgraphs,
+                                            std::set<kernel::LiteRTKernelExec *> *all_non_tail_subgraphs) {
   auto new_non_tail_call_subgraphs = GetNonTailCallSubGraphs(new_subgraphs);
   for (auto &item : new_non_tail_call_subgraphs) {
     if (all_non_tail_subgraphs->find(item) == all_non_tail_subgraphs->end()) {
@@ -240,7 +247,7 @@ void ControlFlowScheduler::AppendToProcessQ(std::vector<kernel::KernelExec *> *n
   return;
 }
 
-int ControlFlowScheduler::RecordNonTailCallLinkInfo(kernel::KernelExec *non_tail_call) {
+int ControlFlowScheduler::RecordNonTailCallLinkInfo(kernel::LiteRTKernelExec *non_tail_call) {
   size_t non_tail_call_output_size = non_tail_call->out_tensors().size();
   auto partial_nodes = kernel::KernelExecUtil::GetCallInputPartials(non_tail_call);
   for (auto node : partial_nodes) {
@@ -248,13 +255,13 @@ int ControlFlowScheduler::RecordNonTailCallLinkInfo(kernel::KernelExec *non_tail
     MS_CHECK_TRUE_MSG(partial_node != nullptr, RET_ERROR, "node cast to partial node failed.");
     auto kernels = partial_node->subgraph_kernels();
     MS_CHECK_TRUE_MSG(!kernels.empty(), RET_ERROR, "partial subgraph kernels empty.");
-    auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(kernels.back());
+    auto subgraph = reinterpret_cast<kernel::LiteRTSubGraph *>(kernels.back());
     MS_CHECK_TRUE_MSG(subgraph != nullptr, RET_ERROR, "partial node's subgraph kernel is nullptr.");
     if (kernel::KernelExecUtil::IsTailCallSubGraph(subgraph)) {
-      std::queue<kernel::KernelExec *> tail_call_q{};
+      std::queue<kernel::LiteRTKernelExec *> tail_call_q{};
       tail_call_q.push(subgraph->out_nodes().front());
-      std::vector<kernel::KernelExec *> final_graphs{};
-      std::set<kernel::KernelExec *> reviewed_graphs{};
+      std::vector<kernel::LiteRTKernelExec *> final_graphs{};
+      std::set<kernel::LiteRTKernelExec *> reviewed_graphs{};
       auto ret = GetTailCallFinalSubgraphs(&tail_call_q, &final_graphs, reviewed_graphs);
       MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "GetTailCallFinalSubgraphs failed.");
       for (auto item : final_graphs) {
@@ -275,9 +282,9 @@ int ControlFlowScheduler::RecordNonTailCallLinkInfo(kernel::KernelExec *non_tail
   return RET_OK;
 }
 
-int ControlFlowScheduler::RecordAllNonTailCallLinkInfo(std::vector<kernel::KernelExec *> *dst_kernels) {
+int ControlFlowScheduler::RecordAllNonTailCallLinkInfo(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
   for (auto dst_kernel : *dst_kernels) {
-    auto subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(dst_kernel);
+    auto subgraph_kernel = reinterpret_cast<kernel::LiteRTSubGraph *>(dst_kernel);
     MS_CHECK_TRUE_MSG(subgraph_kernel != nullptr, RET_ERROR, "node cast to subgraph kernel failed.");
     for (auto node : subgraph_kernel->nodes()) {
       if (kernel::KernelExecUtil::IsNonTailCall(node)) {
@@ -293,17 +300,17 @@ int ControlFlowScheduler::RecordAllNonTailCallLinkInfo(std::vector<kernel::Kerne
   return RET_OK;
 }
 
-void ControlFlowScheduler::RecordSubgraphCaller(const size_t &subgraph_index, kernel::KernelExec *partial_node) {
+void ControlFlowScheduler::RecordSubgraphCaller(const size_t &subgraph_index, kernel::LiteRTKernelExec *partial_node) {
   if (more_than_once_called_partial_nodes_.find(subgraph_index) == more_than_once_called_partial_nodes_.end()) {
-    std::set<kernel::KernelExec *> tmp_set{partial_node};
+    std::set<kernel::LiteRTKernelExec *> tmp_set{partial_node};
     (void)more_than_once_called_partial_nodes_.insert(
-      std::pair<size_t, std::set<kernel::KernelExec *>>{subgraph_index, tmp_set});
+      std::pair<size_t, std::set<kernel::LiteRTKernelExec *>>{subgraph_index, tmp_set});
   } else {
     (void)more_than_once_called_partial_nodes_[subgraph_index].insert(partial_node);
   }
 }
 
-kernel::SubGraphKernel *ControlFlowScheduler::CreateEntranceSubGraph(kernel::SubGraphKernel *subgraph,
+kernel::LiteRTSubGraph *ControlFlowScheduler::CreateEntranceSubGraph(kernel::LiteRTSubGraph *subgraph,
                                                                      lite::Tensor *link_tensor) {
   if (subgraph == nullptr || link_tensor == nullptr) {
     MS_LOG(ERROR) << "input is nullptr.";
@@ -333,7 +340,7 @@ kernel::SubGraphKernel *ControlFlowScheduler::CreateEntranceSubGraph(kernel::Sub
   return entrance_subgraph;
 }
 
-kernel::SubGraphKernel *ControlFlowScheduler::CreateExitSubGraph(kernel::SubGraphKernel *subgraph,
+kernel::LiteRTSubGraph *ControlFlowScheduler::CreateExitSubGraph(kernel::LiteRTSubGraph *subgraph,
                                                                  lite::Tensor *link_tensor) {
   if (subgraph == nullptr || link_tensor == nullptr) {
     MS_LOG(ERROR) << "input is nullptr.";
@@ -362,7 +369,7 @@ kernel::SubGraphKernel *ControlFlowScheduler::CreateExitSubGraph(kernel::SubGrap
   return exit_subgraph;
 }
 
-kernel::SubGraphKernel *ControlFlowScheduler::AddOutputKernel(kernel::SubGraphKernel *subgraph) {
+kernel::LiteRTSubGraph *ControlFlowScheduler::AddOutputKernel(kernel::LiteRTSubGraph *subgraph) {
   auto inputs = subgraph->in_tensors();
   auto outputs = subgraph->out_tensors();
   auto nodes = subgraph->nodes();
@@ -411,14 +418,14 @@ int ControlFlowScheduler::GetSubGraphsWhichNeedBoundary() {
       continue;
     }
     auto node = item.second.begin();
-    auto partial = reinterpret_cast<kernel::PartialFusionKernel *>((*node)->kernel());
+    kernel::PartialFusionKernel *partial = reinterpret_cast<kernel::PartialFusionKernel *>((*node)->kernel());
     MS_CHECK_TRUE_MSG(partial != nullptr, RET_ERROR, "cast to partial node failed.");
     auto aim_kernels = partial->subgraph_kernels();
     MS_CHECK_TRUE_MSG(aim_kernels.size() == 1, RET_ERROR, "partial subgraph kernels size not right.");
-    auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(aim_kernels.front());
+    auto subgraph = reinterpret_cast<kernel::LiteRTSubGraph *>(aim_kernels.front());
     MS_CHECK_TRUE_MSG(subgraph != nullptr, RET_ERROR, "subgraph is nullptr");
 
-    std::vector<kernel::KernelExec *> all_call_nodes{};
+    std::vector<kernel::LiteRTKernelExec *> all_call_nodes{};
     for (auto partial_node : item.second) {
       auto call_node = kernel::KernelExecUtil::GetPartialOutputCall(partial_node);
       if (call_node == nullptr) {
@@ -446,7 +453,7 @@ int ControlFlowScheduler::GetSubGraphsWhichNeedBoundary() {
   return RET_OK;
 }
 
-int ControlFlowScheduler::BuildBoundaryForMultipleCalledGraph(std::vector<kernel::KernelExec *> *dst_kernels) {
+int ControlFlowScheduler::BuildBoundaryForMultipleCalledGraph(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
   for (auto &item : subgraphs_need_boundary_) {
     auto subgraph = item.first;
     // new link tensor
@@ -476,7 +483,7 @@ int ControlFlowScheduler::BuildBoundaryForMultipleCalledGraph(std::vector<kernel
     dst_kernels->push_back(exit_subgraph);
 
     // update partial's subgraph kernels
-    std::vector<kernel::KernelExec *> subgraph_kernels{};
+    std::vector<kernel::LiteRTKernelExec *> subgraph_kernels{};
     subgraph_kernels.push_back(entrance_subgraph);
     subgraph_kernels.push_back(subgraph);
     subgraph_kernels.push_back(exit_subgraph);
@@ -493,14 +500,14 @@ int ControlFlowScheduler::BuildBoundaryForMultipleCalledGraph(std::vector<kernel
   return RET_OK;
 }
 
-int ControlFlowScheduler::IsolateOutputForCallOutputGraph(std::vector<kernel::KernelExec *> *dst_kernels) {
-  kernel::KernelExec *main_graph_kernel = dst_kernels->front();
+int ControlFlowScheduler::IsolateOutputForCallOutputGraph(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
+  kernel::LiteRTKernelExec *main_graph_kernel = dst_kernels->front();
   if (!kernel::KernelExecUtil::IsOutputSubGraph(main_graph_kernel)) {
     MS_LOG(DEBUG) << "Not is output graph.";
     return RET_OK;
   }
 
-  auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(main_graph_kernel);
+  auto subgraph = reinterpret_cast<kernel::LiteRTSubGraph *>(main_graph_kernel);
   MS_CHECK_TRUE_MSG(subgraph != nullptr, RET_ERROR, "cast to subgraph failed.");
   if (!(subgraph->out_nodes().size() == 1 && subgraph->out_nodes().front()->type() == schema::PrimitiveType_Call)) {
     MS_LOG(DEBUG) << "main graph output is not call node.";
@@ -517,9 +524,9 @@ int ControlFlowScheduler::IsolateOutputForCallOutputGraph(std::vector<kernel::Ke
   return RET_OK;
 }
 
-int ControlFlowScheduler::GetTailCallFinalSubgraphs(std::queue<kernel::KernelExec *> *tail_call_q,
-                                                    std::vector<kernel::KernelExec *> *final_graphs,
-                                                    std::set<kernel::KernelExec *> reviewed_graphs) {
+int ControlFlowScheduler::GetTailCallFinalSubgraphs(std::queue<kernel::LiteRTKernelExec *> *tail_call_q,
+                                                    std::vector<kernel::LiteRTKernelExec *> *final_graphs,
+                                                    std::set<kernel::LiteRTKernelExec *> reviewed_graphs) {
   if (tail_call_q->empty()) {
     return RET_OK;
   }
@@ -532,7 +539,7 @@ int ControlFlowScheduler::GetTailCallFinalSubgraphs(std::queue<kernel::KernelExe
     // only get the output subgraph, the last subgraph is the output subgraph.
     auto subgraphs = partial_kernel->subgraph_kernels();
     auto subgraph = subgraphs.back();
-    auto subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(subgraph);
+    auto subgraph_kernel = reinterpret_cast<kernel::LiteRTSubGraph *>(subgraph);
     MS_CHECK_TRUE_MSG(subgraph_kernel != nullptr, RET_ERROR, "cast to subgraph kernel failed.");
     if (kernel::KernelExecUtil::IsTailCallSubGraph(subgraph_kernel)) {
       if (reviewed_graphs.find(subgraph_kernel) == reviewed_graphs.end()) {
@@ -546,18 +553,18 @@ int ControlFlowScheduler::GetTailCallFinalSubgraphs(std::queue<kernel::KernelExe
   return GetTailCallFinalSubgraphs(tail_call_q, final_graphs, reviewed_graphs);
 }
 
-int ControlFlowScheduler::RecordTailCallLinkInfo(kernel::KernelExec *tail_call) {
-  std::queue<kernel::KernelExec *> tail_call_q{};
+int ControlFlowScheduler::RecordTailCallLinkInfo(kernel::LiteRTKernelExec *tail_call) {
+  std::queue<kernel::LiteRTKernelExec *> tail_call_q{};
   tail_call_q.push(tail_call);
-  std::vector<kernel::KernelExec *> final_graphs{};
-  std::set<kernel::KernelExec *> reviewed_graphs{};
+  std::vector<kernel::LiteRTKernelExec *> final_graphs{};
+  std::set<kernel::LiteRTKernelExec *> reviewed_graphs{};
   auto ret = GetTailCallFinalSubgraphs(&tail_call_q, &final_graphs, reviewed_graphs);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "GetTailCallFinalSubgraphs failed.";
     return ret;
   }
 
-  if (std::any_of(final_graphs.begin(), final_graphs.end(), [&tail_call](const kernel::KernelExec *item) {
+  if (std::any_of(final_graphs.begin(), final_graphs.end(), [&tail_call](const kernel::LiteRTKernelExec *item) {
         return item->out_tensors().size() != tail_call->out_tensors().size();
       })) {
     MS_LOG(DEBUG) << "not is mindir model, return ok.";
@@ -572,10 +579,10 @@ int ControlFlowScheduler::RecordTailCallLinkInfo(kernel::KernelExec *tail_call) 
   return RET_OK;
 }
 
-int ControlFlowScheduler::RecordAllTailCallLinkInfo(std::vector<kernel::KernelExec *> *dst_kernels) {
-  std::vector<kernel::KernelExec *> all_tail_calls{};
+int ControlFlowScheduler::RecordAllTailCallLinkInfo(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
+  std::vector<kernel::LiteRTKernelExec *> all_tail_calls{};
   for (auto dst_kernel : *dst_kernels) {
-    auto subgraph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(dst_kernel);
+    auto subgraph_kernel = reinterpret_cast<kernel::LiteRTSubGraph *>(dst_kernel);
     if (kernel::KernelExecUtil::IsTailCallSubGraph(subgraph_kernel)) {
       all_tail_calls.push_back(subgraph_kernel->out_nodes().front());
     }
@@ -588,8 +595,8 @@ int ControlFlowScheduler::RecordAllTailCallLinkInfo(std::vector<kernel::KernelEx
   return RET_OK;
 }
 
-kernel::SubGraphKernel *ControlFlowScheduler::IsolatePartialInputs(kernel::SubGraphKernel *subgraph,
-                                                                   kernel::KernelExec *partial) {
+kernel::LiteRTSubGraph *ControlFlowScheduler::IsolatePartialInputs(kernel::LiteRTSubGraph *subgraph,
+                                                                   kernel::LiteRTKernelExec *partial) {
   auto inputs = subgraph->in_tensors();
   auto outputs = subgraph->out_tensors();
   auto nodes = subgraph->nodes();
@@ -623,7 +630,7 @@ kernel::SubGraphKernel *ControlFlowScheduler::IsolatePartialInputs(kernel::SubGr
   for (auto partial_in_kernel : partial->in_kernels()) {
     auto output_kernels = partial_in_kernel->out_kernels();
     std::replace(output_kernels.begin(), output_kernels.end(), partial,
-                 reinterpret_cast<kernel::KernelExec *>(identity_node));
+                 reinterpret_cast<kernel::LiteRTKernelExec *>(identity_node));
     partial_in_kernel->set_out_kernels(output_kernels);
     identity_node->AddInKernel(partial_in_kernel);
   }
@@ -637,12 +644,12 @@ kernel::SubGraphKernel *ControlFlowScheduler::IsolatePartialInputs(kernel::SubGr
   return new_subgraph;
 }
 
-std::set<kernel::KernelExec *> ControlFlowScheduler::GetSameInputPartials() {
-  std::unordered_map<Tensor *, std::set<kernel::KernelExec *>> input_partial_pairs{};
+std::set<kernel::LiteRTKernelExec *> ControlFlowScheduler::GetSameInputPartials() {
+  std::unordered_map<Tensor *, std::set<kernel::LiteRTKernelExec *>> input_partial_pairs{};
   for (auto item : *partial_kernel_subgraph_index_map_) {
     for (auto input : item.first->in_tensors()) {
       if (input_partial_pairs.find(input) == input_partial_pairs.end()) {
-        std::set<kernel::KernelExec *> partials{};
+        std::set<kernel::LiteRTKernelExec *> partials{};
         (void)partials.insert(item.first);
         input_partial_pairs[input] = partials;
       } else {
@@ -651,7 +658,7 @@ std::set<kernel::KernelExec *> ControlFlowScheduler::GetSameInputPartials() {
     }
   }
 
-  std::set<kernel::KernelExec *> same_input_partials{};
+  std::set<kernel::LiteRTKernelExec *> same_input_partials{};
   for (auto item : input_partial_pairs) {
     if (item.second.size() > 1) {
       for (auto partial : item.second) {
@@ -662,13 +669,13 @@ std::set<kernel::KernelExec *> ControlFlowScheduler::GetSameInputPartials() {
   return same_input_partials;
 }
 
-int ControlFlowScheduler::IsolateSameInputPartials(std::vector<kernel::KernelExec *> *dst_kernels) {
+int ControlFlowScheduler::IsolateSameInputPartials(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
   auto same_input_partials = GetSameInputPartials();
 
   for (auto partial : same_input_partials) {
     auto subgraph = kernel::KernelExecUtil::BelongToWhichSubGraph(*dst_kernels, partial);
     MS_CHECK_TRUE_MSG(subgraph != nullptr, RET_ERROR, "can not find belong graph.");
-    kernel::SubGraphKernel *new_subgraph = IsolatePartialInputs(subgraph, partial);
+    kernel::LiteRTSubGraph *new_subgraph = IsolatePartialInputs(subgraph, partial);
     MS_CHECK_TRUE_MSG(new_subgraph != nullptr, RET_ERROR, "create new subgraph failed.");
     new_subgraph->set_name(subgraph->name());
 
@@ -683,22 +690,22 @@ int ControlFlowScheduler::IsolateSameInputPartials(std::vector<kernel::KernelExe
   return RET_OK;
 }
 
-int ControlFlowScheduler::IsolateInputOfMultipleCalledGraph(std::vector<kernel::KernelExec *> *dst_kernels) {
+int ControlFlowScheduler::IsolateInputOfMultipleCalledGraph(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
   auto ret = GetSubGraphsWhichNeedBoundary();
   MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "GetSubGraphsWhichNeedBoundary failed.");
-  std::unordered_map<kernel::SubGraphKernel *, kernel::SubGraphKernel *> replace_pair{};
+  std::unordered_map<kernel::LiteRTSubGraph *, kernel::LiteRTSubGraph *> replace_pair{};
 
   for (auto &item : subgraphs_need_boundary_) {
     auto subgraph = item.first;
-    std::vector<kernel::KernelExec *> input_partials{};
+    std::vector<kernel::LiteRTKernelExec *> input_partials{};
     for (auto input : subgraph->in_nodes()) {
       MS_CHECK_TRUE_MSG(input->op_parameter() != nullptr, RET_ERROR, "op_parameter is nullptr.");
       if (input->op_parameter()->type_ == static_cast<int>(schema::PrimitiveType_PartialFusion)) {
         input_partials.push_back(input);
       }
     }
-    kernel::SubGraphKernel *new_subgraph = nullptr;
-    kernel::SubGraphKernel *cur_subgraph = subgraph;
+    kernel::LiteRTSubGraph *new_subgraph = nullptr;
+    kernel::LiteRTSubGraph *cur_subgraph = subgraph;
     for (auto cur_partial : input_partials) {
       new_subgraph = IsolatePartialInputs(cur_subgraph, cur_partial);
       MS_CHECK_TRUE_MSG(new_subgraph != nullptr, RET_ERROR, "create new subgraph failed.");
@@ -742,19 +749,20 @@ int ControlFlowScheduler::IsolateInputOfMultipleCalledGraph(std::vector<kernel::
 }
 
 void ControlFlowScheduler::SetSubgraphForPartialNode(
-  std::unordered_map<kernel::KernelExec *, size_t> *partial_kernel_subgraph_index_map,
-  std::unordered_map<size_t, kernel::KernelExec *> *subgraph_index_subgraph_kernel_map) {
+  std::unordered_map<kernel::LiteRTKernelExec *, size_t> *partial_kernel_subgraph_index_map,
+  std::unordered_map<size_t, kernel::LiteRTKernelExec *> *subgraph_index_subgraph_kernel_map) {
   partial_kernel_subgraph_index_map_ = partial_kernel_subgraph_index_map;
   subgraph_index_subgraph_kernel_map_ = subgraph_index_subgraph_kernel_map;
 
   for (auto &pair : *partial_kernel_subgraph_index_map) {
-    auto partial_kernel = reinterpret_cast<kernel::PartialFusionKernel *>((pair.first)->kernel());
+    auto partial_kernel = static_cast<kernel::PartialFusionKernel *>((pair.first)->kernel());
     auto &subgraph_index = pair.second;
     partial_kernel->set_subgraph_kernels({subgraph_index_subgraph_kernel_map->at(subgraph_index)});
   }
 }
 
-void ControlFlowScheduler::UpdateSubGraphMap(kernel::KernelExec *new_subgraph, kernel::KernelExec *old_subgraph) {
+void ControlFlowScheduler::UpdateSubGraphMap(kernel::LiteRTKernelExec *new_subgraph,
+                                             kernel::LiteRTKernelExec *old_subgraph) {
   for (auto &item : *subgraph_index_subgraph_kernel_map_) {
     if (item.second == old_subgraph) {
       item.second = new_subgraph;
@@ -763,7 +771,7 @@ void ControlFlowScheduler::UpdateSubGraphMap(kernel::KernelExec *new_subgraph, k
   return;
 }
 
-int ControlFlowScheduler::RecordLinkInfo(std::vector<kernel::KernelExec *> *dst_kernels) {
+int ControlFlowScheduler::RecordLinkInfo(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) {
   auto ret = RecordPartialInputLinkInfo();
   MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "RecordPartialInputLinkInfo failed.");
   ret = this->RecordAllTailCallLinkInfo(dst_kernels);
@@ -790,13 +798,13 @@ int ControlFlowScheduler::RecordPartialInputLinkInfo() {
 }
 
 #else
-int ControlFlowScheduler::Schedule(std::vector<kernel::KernelExec *> *dst_kernels) { return RET_OK; }
+int ControlFlowScheduler::Schedule(std::vector<kernel::LiteRTKernelExec *> *dst_kernels) { return RET_OK; }
 void ControlFlowScheduler::SetSubgraphForPartialNode(
-  std::unordered_map<kernel::KernelExec *, size_t> *partial_kernel_subgraph_index_map,
-  std::unordered_map<size_t, kernel::KernelExec *> *subgraph_index_subgraph_kernel_map) {
+  std::unordered_map<kernel::LiteRTKernelExec *, size_t> *partial_kernel_subgraph_index_map,
+  std::unordered_map<size_t, kernel::LiteRTKernelExec *> *subgraph_index_subgraph_kernel_map) {
   return;
 }
-void ControlFlowScheduler::RecordSubgraphCaller(const size_t &subgraph_index, kernel::KernelExec *partial_node) {
+void ControlFlowScheduler::RecordSubgraphCaller(const size_t &subgraph_index, kernel::LiteRTKernelExec *partial_node) {
   return;
 }
 #endif

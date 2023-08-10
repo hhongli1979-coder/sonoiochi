@@ -482,7 +482,7 @@ int LiteSession::IsolateOutputTensor() {
         continue;
       }
       /* node input and output */
-      auto nodes = reinterpret_cast<kernel::SubGraphKernel *>(subgraph)->nodes();
+      auto nodes = reinterpret_cast<kernel::LiteRTSubGraph *>(subgraph)->nodes();
       auto nodes_size = nodes.size();
       for (size_t i = 0; i < nodes_size; ++i) {
         auto node = nodes[i];
@@ -514,7 +514,7 @@ void LiteSession::UpdateLinkInfoForIsolateOutput() {
   return;
 }
 
-void LiteSession::FreePackOpWeight(const std::vector<kernel::KernelExec *> &kernels) {
+void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteRTKernelExec *> &kernels) {
   // For reducing runtime RAM
   // free pack-op weight because pack-op will not access origin weight in runtime
   for (auto *kernel : kernels) {
@@ -524,7 +524,7 @@ void LiteSession::FreePackOpWeight(const std::vector<kernel::KernelExec *> &kern
         continue;
       }
     } else {
-      auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+      auto subgraph = reinterpret_cast<kernel::LiteRTSubGraph *>(kernel);
       FreePackOpWeight(subgraph->nodes());
     }
     auto inputs = kernel->in_tensors();
@@ -538,7 +538,7 @@ void LiteSession::FreePackOpWeight(const std::vector<kernel::KernelExec *> &kern
   }
 }
 
-void LiteSession::MarkSharedWeight(const std::vector<kernel::KernelExec *> &kernels) {
+void LiteSession::MarkSharedWeight(const std::vector<kernel::LiteRTKernelExec *> &kernels) {
   // For reducing runtime RAM
   // free pack-op weight because pack-op will not access origin weight in runtime
   for (auto *kernel : kernels) {
@@ -548,7 +548,7 @@ void LiteSession::MarkSharedWeight(const std::vector<kernel::KernelExec *> &kern
         continue;
       }
     } else {
-      auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+      auto subgraph = reinterpret_cast<kernel::LiteRTSubGraph *>(kernel);
       MarkSharedWeight(subgraph->nodes());
     }
     auto inputs = kernel->in_tensors();
@@ -649,7 +649,7 @@ int LiteSession::CompileGraph(Model *model) {
   return RET_OK;
 }
 
-bool LiteSession::IsIsolatedSubGraph(const kernel::KernelExec *kernel) {
+bool LiteSession::IsIsolatedSubGraph(const kernel::LiteRTKernelExec *kernel) {
   auto cur_in_tensors = kernel->in_tensors();
   for (auto cur_kernel : this->kernels_) {
     if (cur_kernel == kernel) {
@@ -665,7 +665,7 @@ bool LiteSession::IsIsolatedSubGraph(const kernel::KernelExec *kernel) {
   return true;
 }
 
-int LiteSession::SetAllocatorForDelegateKernels(const kernel::KernelExec *kernel) {
+int LiteSession::SetAllocatorForDelegateKernels(const kernel::LiteRTKernelExec *kernel) {
   if (kernel == nullptr) {
     return RET_NULL_PTR;
   }
@@ -680,7 +680,7 @@ int LiteSession::SetAllocatorForDelegateKernels(const kernel::KernelExec *kernel
   return RET_OK;
 }
 
-int LiteSession::DrawGraph(kernel::SubGraphKernel *graph) {
+int LiteSession::DrawGraph(kernel::LiteRTSubGraph *graph) {
   if (graph == nullptr) {
     return RET_NULL_PTR;
   }
@@ -760,9 +760,9 @@ void LiteSession::SetInitRefCountOfPartialSubgraphInputs(const Model *model) {
 
 int LiteSession::PrepareKernels(const Model *model) {
   // find kernel's in_kernels and out_kernels in every subgraph
-  kernel::KernelExecUtil::FindAllInoutKernelsInSubgraphKernel(this->kernels_);
+  kernel::KernelExecUtil::FindAllInoutKernelsInSubgraphKernel(VecPtrTransform<kernel::KernelExec>(kernels_));
   // find in_kernels and out_kernels between subgraph kernels
-  kernel::KernelExecUtil::FindAllInoutKernels(this->kernels_);
+  kernel::KernelExecUtil::FindAllInoutKernels(VecPtrTransform<kernel::KernelExec>(kernels_));
 
   // init init_ref_count for subgraphs and kernels
   auto ret = SetTensorInitRefCount();
@@ -786,7 +786,7 @@ int LiteSession::PrepareKernels(const Model *model) {
     }
 
     if (!is_train_session_ && kernel->desc().arch != kernel::kDelegate && kernel->desc().arch != kernel::kGPU) {
-      auto subgraph_kernel = static_cast<kernel::SubGraphKernel *>(kernel);
+      auto subgraph_kernel = static_cast<kernel::LiteRTSubGraph *>(kernel);
       if (subgraph_kernel == nullptr) {
         MS_LOG(ERROR) << "kernel: " << kernel->name() << " not is subgraph kernel.";
         return RET_ERROR;
@@ -794,7 +794,7 @@ int LiteSession::PrepareKernels(const Model *model) {
       for (auto &node : subgraph_kernel->nodes()) {
         ret = PackKernelExec(node, tensors_);
         if (ret != RET_OK) {
-          MS_LOG(ERROR) << "Pack KernelExec failed.";
+          MS_LOG(ERROR) << "Pack LiteRTKernelExec failed.";
           return ret;
         }
         ret = node->Prepare();
@@ -806,7 +806,7 @@ int LiteSession::PrepareKernels(const Model *model) {
     }
 
 #if (defined DEBUG) && (defined MSLITE_EXPORT_COMPUTE_IR)
-    auto subgraph_kernel = static_cast<kernel::SubGraphKernel *>(kernel);
+    auto subgraph_kernel = static_cast<kernel::LiteRTSubGraph *>(kernel);
     ret = DrawGraph(subgraph_kernel);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "graph: " << kernel->name() << " draw failed.";
@@ -829,7 +829,7 @@ int LiteSession::SetTensorInitRefCount() {
       continue;
     }
     if (IsIsolatedSubGraph(kernel)) {
-      static_cast<kernel::SubGraphKernel *>(kernel)->InitInputTensorInitRefCount();
+      static_cast<kernel::LiteRTSubGraph *>(kernel)->InitInputTensorInitRefCount();
     }
   }
 
@@ -885,7 +885,8 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
     return ret;
   }
   MS_ASSERT(this->context_ != nullptr);
-  ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_, before, after);
+  ret =
+    executor_->Run(this->inputs_, this->outputs_, VecPtrTransform<kernel::KernelExec>(this->kernels_), before, after);
   if (MS_UNLIKELY(ret != RET_OK)) {
     MS_LOG(ERROR) << "RunGraph failed : " << ret;
   }
@@ -1347,7 +1348,7 @@ void LiteSession::ResetInputsShape(const std::vector<std::vector<int>> &dims) {
   }
 }
 
-int LiteSession::ReSizeKernels(const std::vector<kernel::KernelExec *> &kernels,
+int LiteSession::ReSizeKernels(const std::vector<kernel::LiteRTKernelExec *> &kernels,
                                const std::unordered_map<Tensor *, Tensor *> &isolate_input_map) {
   for (auto kernel : kernels) {
     if (kernel == nullptr) {
@@ -1359,7 +1360,7 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::KernelExec *> &kernels,
       ret = kernel->ReSize();
     } else {
       // resize subgraph inputs
-      auto sub_graph_kernel = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+      auto sub_graph_kernel = reinterpret_cast<kernel::LiteRTSubGraph *>(kernel);
       for (auto input : sub_graph_kernel->in_tensors()) {
         if (isolate_input_map.find(input) != isolate_input_map.end()) {
           input->set_shape(isolate_input_map.at(input)->shape());
@@ -1371,7 +1372,7 @@ int LiteSession::ReSizeKernels(const std::vector<kernel::KernelExec *> &kernels,
         ret = sub_graph->ReSize();
 #endif
       } else {
-        auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(kernel);
+        auto sub_graph = reinterpret_cast<kernel::LiteRTSubGraph *>(kernel);
         ret = sub_graph->ReSize();
       }
     }
@@ -1502,7 +1503,9 @@ int LiteSession::Resize(const std::vector<mindspore::lite::Tensor *> &inputs,
     return RET_ERROR;
   }
 
-  auto status = GraphOptimizePass(&kernels_);
+  // todo
+  auto kernels = VecPtrTransform<kernel::KernelExec>(kernels_);
+  auto status = GraphOptimizePass(&kernels);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "GraphOptimizePass failed.";
     return RET_ERROR;
@@ -1569,7 +1572,7 @@ int LiteSession::InitExecutor() {
     return RET_ERROR;
   }
 
-  ret = executor_->Prepare(kernels_, inputs_, outputs_, context_.get());
+  ret = executor_->Prepare(VecPtrTransform<kernel::KernelExec>(kernels_), inputs_, outputs_, context_.get());
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare executor failed: " << ret;
     return ret;
@@ -1634,7 +1637,7 @@ void LiteSession::RuntimeAllocatorInitGraphOutput() {
   return;
 }
 
-void RuntimeAllocatorInitSubgraphInputs(const kernel::KernelExec *subgraph, const AllocatorPtr &default_allocator,
+void RuntimeAllocatorInitSubgraphInputs(const kernel::LiteRTKernelExec *subgraph, const AllocatorPtr &default_allocator,
                                         const RuntimeAllocatorPtr &runtime_allocator,
                                         const std::unordered_map<Tensor *, Tensor *> &isolate_input_map,
                                         std::unordered_map<Tensor *, int> *tensor_ref_count,
@@ -1689,7 +1692,7 @@ void LiteSession::RuntimeAllocatorInitSubgraph() {
     RuntimeAllocatorInitSubgraphInputs(subgraph, default_allocator, runtime_allocator_, isolate_input_map_,
                                        &tensor_ref_count, &data_ref_count);
 
-    auto kernel_list = reinterpret_cast<kernel::SubGraphKernel *>(subgraph)->nodes();
+    auto kernel_list = reinterpret_cast<kernel::LiteRTSubGraph *>(subgraph)->nodes();
     for (auto kernel : kernel_list) {
       /* malloc for output */
       for (auto tensor : kernel->out_tensors()) {

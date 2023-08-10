@@ -155,17 +155,17 @@ class MS_API LiteSession {
   void InitGraphOutputTensorMap(const lite::Model *model);
   int UpdateInputShapeMap();
   int ResizeInputs(const std::vector<mindspore::lite::Tensor *> &inputs, const std::vector<std::vector<int>> &dims);
-  int SetAllocatorForDelegateKernels(const kernel::KernelExec *kernel);
+  int SetAllocatorForDelegateKernels(const kernel::LiteRTKernelExec *kernel);
   int PrepareKernels(const Model *model);
-  static int DrawGraph(kernel::SubGraphKernel *graph);
+  static int DrawGraph(kernel::LiteRTSubGraph *graph);
   int SetTensorInitRefCount();
   int SetNonTaiCallSubgraphOutputInitRefCount();
   void SetInitRefCountOfPartialSubgraphInputs(const Model *model);
   static int ReSizeKernels(
-    const std::vector<kernel::KernelExec *> &kernels,
+    const std::vector<kernel::LiteRTKernelExec *> &kernels,
     const std::unordered_map<Tensor *, Tensor *> &isolate_input_map = std::unordered_map<Tensor *, Tensor *>());
-  static void FreePackOpWeight(const std::vector<kernel::KernelExec *> &kernels);
-  static void MarkSharedWeight(const std::vector<kernel::KernelExec *> &kernels);
+  static void FreePackOpWeight(const std::vector<kernel::LiteRTKernelExec *> &kernels);
+  static void MarkSharedWeight(const std::vector<kernel::LiteRTKernelExec *> &kernels);
   std::string ParseWeightPath();
   bool IsMmapEnable();
 
@@ -184,7 +184,7 @@ class MS_API LiteSession {
 
  private:
   int IsolateOutputTensor();
-  bool IsIsolatedSubGraph(const kernel::KernelExec *kernel);
+  bool IsIsolatedSubGraph(const kernel::LiteRTKernelExec *kernel);
   void UpdateLinkInfoForIsolateOutput();
   void SynIsolateInOutputDataType();
   std::unordered_map<Tensor *, Tensor *> isolate_graph_output_map_; /* <calculate-tensor,  graph-output-tensor> */
@@ -204,7 +204,7 @@ class MS_API LiteSession {
  protected:
   std::shared_ptr<InnerContext> context_ = nullptr;
   mindspore::Context *ms_context_ = nullptr;
-  std::vector<kernel::KernelExec *> kernels_;
+  std::vector<kernel::LiteRTKernelExec *> kernels_;
   std::vector<Tensor *> tensors_;
   // graph input tensors
   std::vector<Tensor *> inputs_;
@@ -249,7 +249,7 @@ class MS_API LiteSession {
   int delegate_device_type_ = -1;  // -1: not specified; 0: CPU; 1: GPU; 2: NPU
   std::map<std::string, TypeId> *execution_plan_ = nullptr;
   const std::map<std::string, std::map<std::string, std::string>> *config_info_ = nullptr;
-  std::vector<kernel::KernelExec *> non_tail_call_kernels_;
+  std::vector<kernel::LiteRTKernelExec *> non_tail_call_kernels_;
   std::string model_id_;
   std::string runner_id_;
   int worker_id_;

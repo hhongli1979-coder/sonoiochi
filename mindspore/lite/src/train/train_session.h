@@ -107,20 +107,20 @@ class TrainSession : virtual public lite::LiteSession {
   std::vector<lite::Tensor *> GetTrainableParams() const override;
 
   int UpdateFeatureMaps(const std::vector<lite::Tensor *> &features_map) override;
-  int FindUseInTensorKernel(std::vector<kernel::KernelExec *> *use_in_tensor_kernels,
+  int FindUseInTensorKernel(std::vector<kernel::LiteRTKernelExec *> *use_in_tensor_kernels,
                             const std::vector<lite::Tensor *> &kernel_in_tensors,
-                            const std::vector<kernel::KernelExec *> &inference_kernels);
-  int FindExportKernels(std::vector<kernel::KernelExec *> *export_kernels,
+                            const std::vector<kernel::LiteRTKernelExec *> &inference_kernels);
+  int FindExportKernels(std::vector<kernel::LiteRTKernelExec *> *export_kernels,
                         const std::vector<std::string> &export_output_tensor_names,
-                        const std::vector<kernel::KernelExec *> &inference_kernels);
+                        const std::vector<kernel::LiteRTKernelExec *> &inference_kernels);
 
  protected:
   int AllocWorkSpace();
-  bool IsLossKernel(const kernel::KernelExec *kernel) const;
-  bool IsGradKernel(const kernel::KernelExec *kernel) const;
-  bool IsOptimizer(kernel::KernelExec *kernel) const;
-  bool IsMaskOutput(kernel::KernelExec *kernel) const;
-  bool IsBN(kernel::KernelExec *kernel) const;
+  bool IsLossKernel(const kernel::LiteRTKernelExec *kernel) const;
+  bool IsGradKernel(const kernel::LiteRTKernelExec *kernel) const;
+  bool IsOptimizer(kernel::LiteRTKernelExec *kernel) const;
+  bool IsMaskOutput(kernel::LiteRTKernelExec *kernel) const;
+  bool IsBN(kernel::LiteRTKernelExec *kernel) const;
 
   virtual std::vector<CreatorOp> ReplaceOps();
   virtual void RestoreOps(const std::vector<CreatorOp> &restore);
@@ -144,31 +144,32 @@ class TrainSession : virtual public lite::LiteSession {
   std::unordered_map<std::string, mindspore::lite::Tensor *> train_output_tensor_map_;
   std::vector<std::string> train_output_tensor_names_;
 
-  std::vector<kernel::KernelExec *> inference_kernels_;
-  std::vector<kernel::KernelExec *> train_kernels_;
+  std::vector<kernel::LiteRTKernelExec *> inference_kernels_;
+  std::vector<kernel::LiteRTKernelExec *> train_kernels_;
   TrainCfg cfg_;
 
  private:
   std::vector<std::string> get_loss_name() const { return cfg_.loss_name_; }
-  void BuildInferenceKernelsRecursive(kernel::KernelExec *ker, std::vector<kernel::KernelExec *> *req_kernels);
+  void BuildInferenceKernelsRecursive(kernel::LiteRTKernelExec *ker,
+                                      std::vector<kernel::LiteRTKernelExec *> *req_kernels);
   int AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum);
   int OptimizerStep();
   int ExecKernels(const KernelCallBack &before, const KernelCallBack &after,
-                  const std::vector<kernel::KernelExec *> &run_kernel);
+                  const std::vector<kernel::LiteRTKernelExec *> &run_kernel);
   int MixPrecisionExecKernels(const KernelCallBack &before, const KernelCallBack &after,
-                              const std::vector<kernel::KernelExec *> &run_kernel);
-  int MixPrecisionPreProcess(kernel::KernelExec *kernel, float scale);
-  int MixPrecisionPostProcess(kernel::KernelExec *kernel);
+                              const std::vector<kernel::LiteRTKernelExec *> &run_kernel);
+  int MixPrecisionPreProcess(kernel::LiteRTKernelExec *kernel, float scale);
+  int MixPrecisionPostProcess(kernel::LiteRTKernelExec *kernel);
   bool IsLossTensor(Tensor *tensor);
   void RestoreTensorData();
   void FreeRestoreTensors();
-  bool AllInputsNeedScale(kernel::KernelExec *kernel);
+  bool AllInputsNeedScale(kernel::LiteRTKernelExec *kernel);
   void FreeWorkSpace();
-  int AllocTensors(const std::vector<kernel::KernelExec *> &kernels);
-  bool IsInPlaceKernel(kernel::KernelExec *kernel);
-  bool IsInPlaceTensor(kernel::KernelExec *kernel, uint32_t idx,
+  int AllocTensors(const std::vector<kernel::LiteRTKernelExec *> &kernels);
+  bool IsInPlaceKernel(kernel::LiteRTKernelExec *kernel);
+  bool IsInPlaceTensor(kernel::LiteRTKernelExec *kernel, uint32_t idx,
                        const std::unordered_map<lite::Tensor *, int> &ref_count, uint32_t *input_idx);
-  size_t GetInplaceTensorOffset(kernel::KernelExec *kernel,
+  size_t GetInplaceTensorOffset(kernel::LiteRTKernelExec *kernel,
                                 const std::unordered_map<lite::Tensor *, size_t> &offset_map,
                                 std::unordered_map<lite::Tensor *, int> *ref_count, uint32_t input_idx);
   template <typename DestType>

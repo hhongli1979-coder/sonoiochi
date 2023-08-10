@@ -67,17 +67,17 @@ typedef struct KernelsArray {
   std::vector<size_t> graph_input = {};
 } KernelsArray;
 
-class SubGraphKernel : public KernelExec {
+template <typename Node>
+class SubGraphKernel : public Node {
  public:
-  SubGraphKernel(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
-                 std::vector<KernelExec *> nodes, MSKernel *kernel)
-      : KernelExec(kernel->name(), PrimitiveType(schema::PrimitiveType_NONE)),
+  SubGraphKernel(std::vector<Node *> in_kernels, std::vector<Node *> out_kernels, std::vector<Node *> nodes,
+                 MSKernel *kernel)
+      : KernelExec(std::shared_ptr<MSKernel>(kernel), PrimitiveType(schema::PrimitiveType_NONE)),
         nodes_(std::move(nodes)),
         in_nodes_(std::move(in_kernels)),
         out_nodes_(std::move(out_kernels)) {
-    set_kernel(std::shared_ptr<MSKernel>(kernel));
-    subgraph_type_ = kCpuFP32SubGraph;
-    desc_.data_type = kNumberTypeFloat32;
+    this->subgraph_type_ = kCpuFP32SubGraph;
+    this->desc_.data_type = kNumberTypeFloat32;
   }
 
   ~SubGraphKernel() override {
@@ -113,37 +113,36 @@ class SubGraphKernel : public KernelExec {
 
   std::string ToString() const override;
 
-  void set_nodes(const std::vector<KernelExec *> &node) { this->nodes_ = node; }
+  void set_nodes(const std::vector<Node *> &node) { this->nodes_ = node; }
 
-  std::vector<KernelExec *> &nodes() { return this->nodes_; }
+  std::vector<Node *> &nodes() { return this->nodes_; }
 
-  const std::vector<KernelExec *> &immutable_nodes() const { return this->nodes_; }
+  const std::vector<Node *> &immutable_nodes() const { return this->nodes_; }
 
-  void DropNode(KernelExec *node);
+  void DropNode(Node *node);
 
-  std::vector<KernelExec *> in_nodes() { return this->in_nodes_; }
+  std::vector<Node *> in_nodes() { return this->in_nodes_; }
 
-  std::vector<KernelExec *> out_nodes() { return this->out_nodes_; }
+  std::vector<Node *> out_nodes() { return this->out_nodes_; }
 
-  void SetInNodes(const std::vector<KernelExec *> &in_nodes) { in_nodes_ = in_nodes; }
+  void SetInNodes(const std::vector<Node *> &in_nodes) { in_nodes_ = in_nodes; }
 
-  void SetOutNodes(const std::vector<KernelExec *> &out_nodes) { out_nodes_ = out_nodes; }
+  void SetOutNodes(const std::vector<Node *> &out_nodes) { out_nodes_ = out_nodes; }
 
   void SetSchemaVersion(int schema_version) { schema_version_ = schema_version; }
 
   int TopologicalSortNodes();
 
-  void InsertInEdge(KernelExec *kernel, KernelExec *replace_kernel, const size_t &tensor_index);
+  void InsertInEdge(Node *kernel, Node *replace_kernel, const size_t &tensor_index);
 
-  void InsertOutEdge(KernelExec *kernel, KernelExec *replace_kernel, const size_t &tensor_index);
+  void InsertOutEdge(Node *kernel, Node *replace_kernel, const size_t &tensor_index);
 
-  void UpdateInOutKernels(KernelExec *in_kernel, std::vector<KernelExec *> out_kernels, KernelExec *in_post_kernel,
-                          KernelExec *out_pre_kernel);
+  void UpdateInOutKernels(Node *in_kernel, std::vector<Node *> out_kernels, Node *in_post_kernel, Node *out_pre_kernel);
 
-  int UpdateInOutTensors(KernelExec *in_kernel, const std::vector<KernelExec *> &out_kernels, lite::Tensor *in_tensor,
+  int UpdateInOutTensors(Node *in_kernel, const std::vector<Node *> &out_kernels, lite::Tensor *in_tensor,
                          lite::Tensor *out_tensor, bool keep_input);
 
-  int DeleteSingleWayNode(KernelExec *kernel, bool keep_input);
+  int DeleteSingleWayNode(Node *kernel, bool keep_input);
 
   inline bool GetGraphChanged() const { return graph_changed_; }
 
@@ -152,55 +151,59 @@ class SubGraphKernel : public KernelExec {
   int SubGraphSplitByOperator(KernelsArray *out_kernels);
 
  protected:
-  std::vector<KernelExec *> nodes_{};
+  std::vector<Node *> nodes_{};
   // entry nodes in nodes
-  std::vector<KernelExec *> in_nodes_{};
+  std::vector<Node *> in_nodes_{};
   // exit nodes in nodes
-  std::vector<KernelExec *> out_nodes_{};
+  std::vector<Node *> out_nodes_{};
   mindspore::lite::Executor *executor_ = nullptr;
   int schema_version_ = lite::SCHEMA_VERSION::SCHEMA_CUR;
   bool graph_changed_ = false;
 };
+using LiteRTSubGraph = kernel::SubGraphKernel<kernel::LiteRTKernelExec>;
 
-class CpuSubGraph : public SubGraphKernel {
+template <typename Node>
+class CpuSubGraph : public SubGraphKernel<Node> {
  public:
-  CpuSubGraph(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
-              std::vector<KernelExec *> nodes, Kernel *kernel)
-      : SubGraphKernel(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
-    subgraph_type_ = kCpuFP32SubGraph;
-    desc_.arch = kernel::KERNEL_ARCH::kCPU;
+  CpuSubGraph(std::vector<Node *> in_kernels, std::vector<Node *> out_kernels, std::vector<Node *> nodes,
+              Kernel *kernel)
+      : SubGraphKernel<Node>(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
+    this->subgraph_type_ = kCpuFP32SubGraph;
+    this->desc_.arch = kernel::KERNEL_ARCH::kCPU;
   }
 
   ~CpuSubGraph() override { delete this->executor_; }
   int Prepare() override;
-  int SetFp16Attr() override { return SubGraphKernel::SetFp16Attr(); }
+  int SetFp16Attr() override { return SubGraphKernel<Node>::SetFp16Attr(); }
   int Execute() override { return Execute(nullptr, nullptr); }
   int Execute(const KernelCallBack &before, const KernelCallBack &after) override;
 };
 
-class CpuFp32SubGraph : public CpuSubGraph {
+template <typename Node>
+class CpuFp32SubGraph : public CpuSubGraph<Node> {
  public:
-  CpuFp32SubGraph(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
-                  std::vector<KernelExec *> nodes, Kernel *kernel)
-      : CpuSubGraph(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
-    subgraph_type_ = kCpuFP32SubGraph;
+  CpuFp32SubGraph(std::vector<Node *> in_kernels, std::vector<Node *> out_kernels, std::vector<Node *> nodes,
+                  Kernel *kernel)
+      : CpuSubGraph<Node>(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
+    this->subgraph_type_ = kCpuFP32SubGraph;
     static std::atomic_int index = {0};
     this->set_name("CpuFP32SubGraph" + std::to_string(index++));
-    desc_.data_type = kNumberTypeFloat32;
+    this->desc_.data_type = kNumberTypeFloat32;
   }
   ~CpuFp32SubGraph() override = default;
 };
 
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16)
-class CpuFp16SubGraph : public CpuSubGraph {
+template <typename Node>
+class CpuFp16SubGraph : public CpuSubGraph<Node> {
  public:
-  CpuFp16SubGraph(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
-                  std::vector<KernelExec *> nodes, Kernel *kernel)
-      : CpuSubGraph(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
-    subgraph_type_ = kCpuFP16SubGraph;
+  CpuFp16SubGraph(std::vector<Node *> in_kernels, std::vector<Node *> out_kernels, std::vector<Node *> nodes,
+                  Kernel *kernel)
+      : CpuSubGraph<Node>(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
+    this->subgraph_type_ = kCpuFP16SubGraph;
     static std::atomic_int index = 0;
     this->set_name("CpuFP16SubGraph" + std::to_string(index++));
-    desc_.data_type = kNumberTypeFloat16;
+    this->desc_.data_type = kNumberTypeFloat16;
   }
 
   ~CpuFp16SubGraph() override = default;
@@ -208,7 +211,7 @@ class CpuFp16SubGraph : public CpuSubGraph {
     const auto *context = this->Context();
     MS_ASSERT(context != nullptr);
     support_fp16_ = context->device_and_pkg_support_fp16_;
-    return CpuSubGraph::SetFp16Attr();
+    return CpuSubGraph<Node>::SetFp16Attr();
   }
 
 #if !defined(ENABLE_MINDRT)
@@ -216,7 +219,7 @@ class CpuFp16SubGraph : public CpuSubGraph {
 #endif
 
   int Prepare() override {
-    auto ret = CpuSubGraph::Prepare();
+    auto ret = CpuSubGraph<Node>::Prepare();
     if (ret != RET_OK) {
       return ret;
     }
@@ -272,13 +275,14 @@ class CpuFp16SubGraph : public CpuSubGraph {
 };
 #endif
 
-class CustomSubGraph : public SubGraphKernel {
+template <typename Node>
+class CustomSubGraph : public SubGraphKernel<Node> {
  public:
-  CustomSubGraph(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
-                 std::vector<KernelExec *> nodes, Kernel *kernel)
-      : SubGraphKernel(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
-    subgraph_type_ = kCustomSubGraph;
-    desc_.arch = kernel::KERNEL_ARCH::kCustom;
+  CustomSubGraph(std::vector<Node *> in_kernels, std::vector<Node *> out_kernels, std::vector<Node *> nodes,
+                 Kernel *kernel)
+      : SubGraphKernel<Node>(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
+    this->subgraph_type_ = kCustomSubGraph;
+    this->desc_.arch = kernel::KERNEL_ARCH::kCustom;
   }
 
   ~CustomSubGraph() override { delete this->executor_; }
