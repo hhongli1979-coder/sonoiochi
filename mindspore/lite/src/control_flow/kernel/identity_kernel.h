@@ -49,8 +49,8 @@ class IdentityKernel : public LiteKernel {
   int InferShape() override;
   int ReSize() override;
   int Run() override;
-  static KernelExec *Create(std::vector<lite::Tensor *> in_tensors, std::vector<lite::Tensor *> out_tensors,
-                            const lite::InnerContext *ctx);
+  static LiteRTKernelExec *Create(std::vector<lite::Tensor *> in_tensors, std::vector<lite::Tensor *> out_tensors,
+                                  const lite::InnerContext *ctx);
 
  protected:
   int schema_version_ = lite::SCHEMA_VERSION::SCHEMA_CUR;

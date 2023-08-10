@@ -25,7 +25,7 @@
 #include <utility>
 #include "src/common/log_adapter.h"
 #include "mindapi/base/format.h"
-#include "src/extendrt/kernel/primitive_type.h"
+#include "src/infer/primitive_type.h"
 #include "src/infer/kernel.h"
 #include "src/infer/tensor.h"
 #include "src/infer/context.h"
@@ -60,7 +60,7 @@ class KernelLib {
       MS_LOG(ERROR) << "Create lite kernel failed. kernel: " << spec.op_type.PBType();
       return nullptr;
     }
-    auto *kernel_exec = new (std::nothrow) KernelExec(std::shared_ptr<LiteKernel>(lite_kernel));
+    auto *kernel_exec = new (std::nothrow) LiteRTKernelExec(std::shared_ptr<LiteKernel>(lite_kernel));
     if (kernel_exec == nullptr) {
       MS_LOG(ERROR) << "Create kernel exec failed. kernel: " << spec.op_type;
       return nullptr;

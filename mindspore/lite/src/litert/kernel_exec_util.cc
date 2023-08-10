@@ -583,7 +583,7 @@ std::vector<KernelExec *> KernelExecUtil::GetCallInputPartials(const KernelExec 
 
   std::vector<KernelExec *> partial_nodes{};
   auto call_input_node = call_inputs.front();
-  switch (call_input_node->type()) {
+  switch (call_input_node->type().FBType()) {
     case schema::PrimitiveType_PartialFusion: {
       partial_nodes.push_back(call_input_node);
       break;
@@ -643,7 +643,7 @@ KernelExec *KernelExecUtil::GetPartialOutputCall(const KernelExec *partial_node)
 
   KernelExec *call_node = nullptr;
   auto partial_output_node = partial_outputs.front();
-  switch (partial_output_node->type()) {
+  switch (partial_output_node->type().FBType()) {
     case schema::PrimitiveType_Call: {
       call_node = partial_output_node;
       break;

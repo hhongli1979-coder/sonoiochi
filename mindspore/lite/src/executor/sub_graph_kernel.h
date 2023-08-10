@@ -70,11 +70,12 @@ typedef struct KernelsArray {
 class SubGraphKernel : public KernelExec {
  public:
   SubGraphKernel(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
-                 std::vector<KernelExec *> nodes, Kernel *kernel)
-      : KernelExec(std::shared_ptr<Kernel>(kernel)),
+                 std::vector<KernelExec *> nodes, MSKernel *kernel)
+      : KernelExec(kernel->name(), PrimitiveType(schema::PrimitiveType_NONE)),
         nodes_(std::move(nodes)),
         in_nodes_(std::move(in_kernels)),
         out_nodes_(std::move(out_kernels)) {
+    set_kernel(std::shared_ptr<MSKernel>(kernel));
     subgraph_type_ = kCpuFP32SubGraph;
     desc_.data_type = kNumberTypeFloat32;
   }

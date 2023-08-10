@@ -95,7 +95,7 @@ int GetHighAccuracyKernel(const std::vector<Tensor *> &in_tensors, const std::ve
       }
       lite_kernel->set_registry_data_type(key.data_type);
       std::shared_ptr<kernel::Kernel> shared_kernel(lite_kernel);
-      auto *kernel_exec = new (std::nothrow) kernel::KernelExec(shared_kernel);
+      auto *kernel_exec = new (std::nothrow) kernel::LiteRTKernelExec(shared_kernel);
       if (kernel_exec == nullptr) {
         MS_LOG(ERROR) << "new KernelExec failed.";
         return lite::RET_ERROR;
@@ -305,7 +305,13 @@ int ConstFoldProcessor::DoConstantFold(const FuncGraphPtr &func_graph, const CNo
       return lite::RET_ERROR;
     }
   }
-  auto status = static_cast<mindspore::kernel::LiteKernel *>(kernel_exec->kernel())->Run();
+  auto lite_kernel = dynamic_cast<mindspore::kernel::LiteKernel *>(kernel_exec->kernel());
+  if (lite_kernel == nullptr) {
+    MS_LOG(ERROR) << "Can not cast to lite_kernel.";
+    delete (kernel_exec);
+    return lite::RET_ERROR;
+  }
+  auto status = lite_kernel->Run();
   delete (kernel_exec);
   kernel_exec = nullptr;
   if (status != lite::RET_OK) {
