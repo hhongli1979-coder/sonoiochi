@@ -35,6 +35,12 @@ GeneratorOp::GeneratorOp(py::function generator_function, std::vector<std::strin
       num_parallel_workers_(num_parallel_workers),
       num_rows_sampled_{0} {}
 
+GeneratorOp::~GeneratorOp() {
+  if (generator_ != nullptr) {
+    (void)generator_.release();
+  }
+}
+
 void GeneratorOp::Print(std::ostream &out, bool show_all) const {
   if (!show_all) {
     // Call the super class for displaying any common 1-liner info

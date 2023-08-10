@@ -103,6 +103,9 @@ class GeneratorNode : public MappableSourceNode {
   /// \brief Sampler setter
   void SetSampler(std::shared_ptr<SamplerObj> sampler) override { sampler_ = sampler; }
 
+  /// \brief Get user defined dataset length
+  int64_t GetSourceLen() const { return source_len_; }
+
  private:
   py::function generator_function_;
   std::vector<std::string> column_names_;
