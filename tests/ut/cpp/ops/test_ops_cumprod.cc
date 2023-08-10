@@ -22,16 +22,19 @@
 #include "utils/tensor_construct_utils.h"
 #include "ir/primitive.h"
 #include "abstract/abstract_value.h"
+#include "utils/ms_context.h"
 #include "ops/test_ops.h"
 #include "include/backend/optimizer/helper.h"
-#include "ops/test_value_utils.h"
 
 namespace mindspore {
 namespace ops {
 struct CumProdParams{
     ShapeVector x_shape;
     TypePtr x_type;
-    ValuePtr axis;
+    ShapeVector axis_shape;
+    TypePtr axis_type;
+    ValuePtr axis_value;
+    std::string axis_type_name;
     ShapeVector out_shape;
     TypePtr out_type;
 };
@@ -41,23 +44,40 @@ class TestCumProd : public TestOps, public testing::WithParamInterface<CumProdPa
 TEST_P(TestCumProd, cumprod_dyn_shape) {
     const auto &param = GetParam();
     auto x = std::make_shared<abstract::AbstractTensor>(param.x_type, param.x_shape);
-    auto axis = param.axis->ToAbstract();
+    auto axis_type = param.axis_type_name;
     auto expect = std::make_shared<abstract::AbstractTensor>(param.out_type, param.out_shape);
     ASSERT_NE(x, nullptr);
-    ASSERT_NE(axis, nullptr);
     ASSERT_NE(expect, nullptr);
     auto prim = std::make_shared<Primitive>(kNameCumProd);
-    auto out_abstract = opt::CppInferShapeAndType(prim, {x, axis});
-    ASSERT_NE(out_abstract, nullptr);
-    std::cout << "out_abstract1: " << out_abstract->ToString() << "\n";
-    std::cout << "expect1: " << expect->ToString() << "\n";
-    ASSERT_TRUE(*out_abstract == *expect);
+    if (axis_type == "tensor") {
+        auto axis = std::make_shared<abstract::AbstractTensor>(param.axis_type, param.axis_shape);
+        axis->set_value(param.axis_value);
+        ASSERT_NE(axis, nullptr);
+        std::cout << "axis1: " << axis->ToString() << "\n";
+        auto out_abstract = opt::CppInferShapeAndType(prim, {x, axis});
+        ASSERT_NE(out_abstract, nullptr);
+        std::cout << "out_abstract1: " << out_abstract->ToString() << "\n";
+        std::cout << "expect1: " << expect->ToString() << "\n";
+        ASSERT_TRUE(*out_abstract == *expect);
+    } else if (axis_type == "scalar") {
+        auto axis = std::make_shared<abstract::AbstractScalar>(param.axis_value, param.axis_type);
+        ASSERT_NE(axis, nullptr);
+        std::cout << "axis1: " << axis->ToString() << "\n";
+        auto out_abstract = opt::CppInferShapeAndType(prim, {x, axis});
+        ASSERT_NE(out_abstract, nullptr);
+        std::cout << "out_abstract1: " << out_abstract->ToString() << "\n";
+        std::cout << "expect1: " << expect->ToString() << "\n";
+        ASSERT_TRUE(*out_abstract == *expect);
+    }
 }
 
 INSTANTIATE_TEST_CASE_P(TestCumProd, TestCumProd, testing::Values(
-    CumProdParams{{2, 3, 4}, kInt32, CreateScalar(0), {2, 3, 4}, kInt32},
-    CumProdParams{{-1, 3, 4}, kInt32, CreateScalar(0), {-1, 3, 4}, kInt32},
-    CumProdParams{{-2}, kInt32, CreateScalar(0), {-2}, kInt32}));
+    CumProdParams{{2, 3, 4}, kInt32, {1}, kInt64, kValueAny, "tensor", {2, 3, 4}, kInt32},
+    CumProdParams{{-1, 3, 4}, kInt32,  {1}, kInt64, kValueAny, "tensor", {-1, 3, 4}, kInt32},
+    CumProdParams{{-2}, kInt32, {1}, kInt64, kValueAny, "tensor", {-2}, kInt32},
+    CumProdParams{{2, 3, 4}, kInt32, {}, kInt64, kValueAny, "scalar", {2, 3, 4}, kInt32},
+    CumProdParams{{-1, 3, 4}, kInt32,  {}, kInt64, kValueAny, "scalar", {-1, 3, 4}, kInt32},
+    CumProdParams{{-2}, kInt32, {}, kInt64, kValueAny, "scalar", {-2}, kInt32}));
 
 }  // namespace ops
 }  // namespace mindspore
