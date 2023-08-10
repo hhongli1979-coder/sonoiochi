@@ -14,13 +14,29 @@
  * limitations under the License.
  */
 
-#include "plugin/device/gpu/kernel/nn/local_response_norm_gpu_kernel.h"
+#include "plugin/device/gpu/kernel/nn/local_response_norm_gpu_kernel_demo.h"
 
 namespace mindspore {
 namespace kernel {
-MS_REG_GPU_KERNEL_ONE(LRN, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+MS_REG_GPU_KERNEL_ONE(LRN,
+                      KernelAttr()
+                        .AddInputAttr(kNumberTypeFloat32)    // input
+                        .AddInputAttr(kNumberTypeInt32)      // depth_radius
+                        .AddInputAttr(kNumberTypeFloat32)    // bias
+                        .AddInputAttr(kNumberTypeFloat32)    // alpha
+                        .AddInputAttr(kNumberTypeFloat32)    // beta
+                        .AddInputAttr(kObjectTypeString)     // norm_region
+                        .AddOutputAttr(kNumberTypeFloat32),  // output
                       LocalResponseNormGpuKernelMod, float)
-MS_REG_GPU_KERNEL_ONE(LRN, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+MS_REG_GPU_KERNEL_ONE(LRN,
+                      KernelAttr()
+                        .AddInputAttr(kNumberTypeFloat16)    // input
+                        .AddInputAttr(kNumberTypeInt32)      // depth_radius
+                        .AddInputAttr(kNumberTypeFloat32)    // bias
+                        .AddInputAttr(kNumberTypeFloat32)    // alpha
+                        .AddInputAttr(kNumberTypeFloat32)    // beta
+                        .AddInputAttr(kObjectTypeString)     // norm_region
+                        .AddOutputAttr(kNumberTypeFloat16),  // output
                       LocalResponseNormGpuKernelMod, half)
 }  // namespace kernel
 }  // namespace mindspore
