@@ -60,9 +60,9 @@ TEST_P(TestCummin, cummin_dyn_shape) {
 }
 
 INSTANTIATE_TEST_CASE_P(TestCummin, TestCummin, testing::Values(
-    CumminParams{{2, 3, 4}, kFloat32, 0, {2, 3, 4}, kFloat32, {2, 3, 4}, kInt64},
-    CumminParams{{2, 3, -1}, kFloat32, 0, {2, 3, -1}, kFloat32, {2, 3, -1}, kInt64},
-    CumminParams{{-2}, kFloat32, {-2}, 0, kFloat32, {-2}, kInt64}));
+    CumminParams{{2, 3, 4}, kFloat32, 0, {2, 3, 4}, kFloat32, {2, 3, 4}, kInt32},
+    CumminParams{{2, 3, -1}, kFloat32, 0, {2, 3, -1}, kFloat32, {2, 3, -1}, kInt32},
+    CumminParams{{-2}, kFloat32, 0, {-2}, kFloat32, {-2}, kInt32}));
 
 }  // namespace ops
 }  // namespace mindspore
