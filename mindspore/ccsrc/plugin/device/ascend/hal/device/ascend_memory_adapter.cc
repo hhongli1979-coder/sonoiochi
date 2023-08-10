@@ -122,7 +122,7 @@ bool AscendMemAdapter::DeInitialize() {
 
   auto ret = FreeToRts(device_mem_base_addr_);
   if (ret) {
-    MS_LOG(INFO) << " Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
+    MS_LOG(WARNING) << " Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
     device_hbm_total_size_ = 0;
     device_hbm_free_size_ = 0;
     max_available_ms_hbm_size_ = 0;
