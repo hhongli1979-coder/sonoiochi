@@ -152,3 +152,82 @@ avg_pool:
                 [18.5  19.5  20.5]]
                 [[26.5  27.5  28.5]
                 [30.5  31.5  32.5]]]]
+
+eig:
+    description: |
+     Computes the eigenvalues and eigenvectors of a square matrix(batch square matrices).
+
+         Args:
+            compute_v (bool, optional): If ``True`` , compute both eigenvalues and eigenvectors;
+                If `False`, just eigenvalues will be computed. Default: ``False`` .
+         Inputs:
+            - **x** (Tensor) - Square matrices of shape :math:`(*, N, N)`,
+              with float32, float64, complex64 or complex128 data type.
+
+         Outputs:
+            - **eigen_values** (Tensor) - Shape :math:`(*, N)`. Each inner most vector represents eigenvalues of
+              the corresponding matrix. The eigenvalues may not have an order.
+            - **eigen_vectors** (Tensor) - If `compute_v` is `False`, it’s an empty tensor. Otherwise, this tensor
+              has shape :math:`(*, N, N)`, whose columns represent normalized (unit length) eigenvectors of corresponding
+              eigenvalues.
+
+         Raises:
+            TypeError: If `compute_v` is not a bool.
+            TypeError: If dtype of `x` is not one of: float64, float32, complex64 or complex128.
+            TypeError: If `x` is not a Tensor.
+            ValueError: If `x` is not a square(batch squares).
+
+         Supported Platforms:
+            ``Ascend`` ``CPU``
+
+         Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor, ops
+            >>> input_x = Tensor(np.array([[1.0, 0.0], [0.0, 2.0]]), mindspore.float32)
+            >>> eig = ops.Eig(compute_v=True)
+            >>> u, v = eig(input_x)
+            >>> print(u)
+            [1.+0.j 2.+0.j]
+            >>> print(v)
+            [[1.+0.j 0.+0.j]
+             [0.+0.j 1.+0.j]]
+
+gather_nd:
+ description: |
+     Gathers slices from a tensor by indices.
+
+        Using given indices to gather slices from a tensor with a specified shape.
+
+        `indices` is an K-dimensional integer tensor. Supposes it as a (K-1)-dimensional tensor and each element of it
+        defines a slice of `input_x`:
+
+        .. math::
+        output[(i_0, ..., i_{K-2})] = input\_x[indices[(i_0, ..., i_{K-2})]]
+
+        The last dimension of `indices` can not more than the rank of `input_x`:
+        :math:`indices.shape[-1] <= input\_x.rank`.
+
+        Args:
+        input_x (Tensor): The target tensor to gather values.
+        indices (Tensor): The index tensor, with int32 or int64 data type.
+
+        Returns:
+        Tensor, has the same type as `input_x` and the shape is
+        :math:`indices\_shape[:-1] + input\_x\_shape[indices\_shape[-1]:]`.
+
+        Raises:
+        ValueError: If length of shape of `input_x` is less than the last dimension of `indices`.
+
+        Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+        >>> indices = Tensor(np.array([[0, 0], [1, 1]]), mindspore.int32)
+        >>> output = ops.gather_nd(input_x, indices)
+        >>> print(output)
+        [-0.1  0.5]
