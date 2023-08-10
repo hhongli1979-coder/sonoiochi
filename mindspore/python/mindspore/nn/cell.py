@@ -627,7 +627,6 @@ class Cell(Cell_):
         if PackFunc.is_tracing():
             return self._run_tracefunc(*args, **kwargs)
 
-        self.check_names_and_refresh_name()
         # Run in Graph mode.
         if os.getenv("MS_JIT") != '0' and context._get_mode() == context.GRAPH_MODE:
             self._check_construct_args(*args)
