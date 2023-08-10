@@ -22,6 +22,9 @@
 #include "include/common/utils/python_adapter.h"
 #endif
 #include "include/common/utils/compile_cache_context.h"
+#include "plugin/device/ascend/hal/hardware/ge_utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace transform {
