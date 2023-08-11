@@ -92,6 +92,19 @@ class OptParamMgrImpl : public OptParamMgr {
     return ParallelContext::GetInstance()->get_parallel_optimizer_threshold();
   }
 
+  bool StageSharedParam(const AnfNodePtr &parameter) const {
+    MS_EXCEPTION_IF_NULL(root_);
+    FuncGraphManagerPtr manager = root_->manager();
+    auto user_set = manager->node_users()[parameter];
+    for (auto &param_pair : user_set) {
+      CNodePtr cnode = param_pair.first->cast<CNodePtr>();
+      if (cnode->HasPrimalAttr(PIPELINE_PARAM)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   bool SplitParam(const AnfNodePtr &parameter) const {
     if (!ParallelContext::GetInstance()->enable_parallel_optimizer()) {
       MS_LOG(INFO) << "Parallel optimizer: feature is not enabled. Skipped.";
