@@ -90,6 +90,11 @@ class ParamInfo {
   bool parallel_optimizer() const { return parallel_optimizer_; }
   void set_parallel_optimizer(bool parallel_optimizer) { parallel_optimizer_ = parallel_optimizer; }
 
+  int64_t parallel_optimizer_plus_size() const { return parallel_optimizer_plus_size_; }
+  void set_parallel_optimizer_plus_size(bool parallel_optimizer_plus_size) {
+    parallel_optimizer_plus_size_ = parallel_optimizer_plus_size;
+  }
+
   bool parallel_optimizer_comm_recompute() const { return parallel_optimizer_comm_recompute_; }
   void set_parallel_optimizer_comm_recompute(bool parallel_optimizer_comm_recompute) {
     parallel_optimizer_comm_recompute_ = parallel_optimizer_comm_recompute;
@@ -130,6 +135,7 @@ class ParamInfo {
   int32_t cloned_index_{0};
   int32_t fusion_type_{1};
   bool parallel_optimizer_{true};
+  int64_t parallel_optimizer_plus_size_{1};
   bool parallel_optimizer_comm_recompute_{false};
   bool cache_enable_{false};
   std::vector<int64_t> cache_shape_;

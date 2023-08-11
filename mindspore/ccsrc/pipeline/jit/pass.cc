@@ -46,6 +46,7 @@
 #include "frontend/parallel/pass/micro_interleaved_order_control.h"
 #include "frontend/parallel/pass/overlap_opt_shard_in_pipeline.h"
 #include "frontend/parallel/pass/slice_activation_in_cell_share_recompute.h"
+#include "frontend/parallel/pass/slice_opt_shard_allgather_activation.h"
 #include "frontend/parallel/pass/handle_group_info.h"
 #include "frontend/parallel/pass/overlap_recompute_and_grad_model_parallel.h"
 #include "frontend/parallel/pass/overlap_gradmatmul_and_gradallreduce.h"
@@ -666,6 +667,12 @@ bool SliceReuseRecomputedActivationPass(const ResourcePtr &resource) {
   return true;
 }
 
+bool SliceOptShardAllGatherActivationPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  parallel::SliceOptShardAllGatherActivation(resource->func_graph());
+  return true;
+}
+
 bool LabelMicroInterleavedIndexPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   parallel::LabelMicroInterleavedIndex(resource->func_graph());
@@ -962,6 +969,7 @@ std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExec
                                    {"split_layernorm_comm", SplitLayerNormCommFpPass},
                                    // The pass cache hccl group, so the hccl group should be created before the pass
                                    {"overlap_grad_matmul_and_grad_allreduce", OverlapGradMatmulAndGradAllreduce},
+                                   {"slice_opt_shard_allgather_activation", SliceOptShardAllGatherActivationPass},
                                    {"handle_group_info", HandleGroupInfoPass}};
 
 std::vector<PassItem> kGePasses = {{"py_interpret_to_execute", PyInterpretToExecutePass},
