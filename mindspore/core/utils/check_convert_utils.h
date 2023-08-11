@@ -337,6 +337,7 @@ class MS_CORE_API CheckAndConvertUtils {
   static std::vector<int64_t> CheckListInt(const std::string &arg_name, const ValuePtr &attr,
                                            const std::string &prim_name);
   static int64_t GetAndCheckFormat(const ValuePtr &value);
+  static void CheckFormat(mindspore::Format format);
   static size_t GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list);
   static void CheckInputArgs(const std::vector<AbstractBasePtr> &input_args, const CompareEnum compare_operator,
                              const int64_t match_value, const std::string &prim_name);
