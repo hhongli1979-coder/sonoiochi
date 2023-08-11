@@ -22,6 +22,7 @@
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer.h"
 #include "pipeline/jit/ps/static_analysis/prim.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace opt {
@@ -35,6 +36,7 @@ class ConvertTensorEliminate : public AnfVisitor {
     MS_EXCEPTION_IF_NULL(cnode);
     constexpr size_t tensor_index = 1;
     auto x = cnode->input(tensor_index);
+    MS_LOG(ERROR) << "The node is: " << node->DebugString(3);
     bool is_adapter = IsAdapterTensor(x);
     if (IsPrimitiveCNode(node, prim::kPrimConvertToAdapterTensor)) {
       // {prim::kPrimConvertToAdapterTensor, x} -> x
@@ -75,6 +77,8 @@ class ConvertTensorEliminate : public AnfVisitor {
     MS_EXCEPTION_IF_NULL(abs);
     auto abs_tensor = dyn_cast<abstract::AbstractTensor>(abs);
     if (abs_tensor == nullptr) {
+      MS_LOG(ERROR) << "The error node is: " << node->DebugString(3);
+      DumpIR("error.fg", node->func_graph());
       MS_LOG(EXCEPTION) << "Expect tensor type, but got " << abs->ToString();
     }
     return abs_tensor->is_adapter();
