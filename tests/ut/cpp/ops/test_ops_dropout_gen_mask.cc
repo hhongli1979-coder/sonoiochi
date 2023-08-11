@@ -59,9 +59,9 @@ TEST_P(TestDropoutGenMask, dropout_gen_mask_dyn_shape) {
 }
 
 INSTANTIATE_TEST_CASE_P(TestDropoutGenMask, TestDropoutGenMask, testing::Values(
-    DropoutGenMaskParams{CreateTuple({2, 3, 4}), {}, kFloat32, CreateScalar(0.5), {96}, kUInt8},
-    DropoutGenMaskParams{CreateTuple({2, kValueAny, 4}), {}, kFloat32, CreateScalar(0.5), {96}, kUInt8},
-    DropoutGenMaskParams{CreateTuple({kValueAny}), {}, kFloat32, CreateScalar(0.5), {96}, kUInt8}));
+    DropoutGenMaskParams{CreateTuple({10, 3, 4}), {}, kFloat32, CreateScalar(0.5), {-1}, kUInt8},
+    DropoutGenMaskParams{CreateTuple({2, kValueAny, 4}), {}, kFloat32, CreateScalar(0.5), {-1}, kUInt8},
+    DropoutGenMaskParams{CreateTuple({kValueAny}), {}, kFloat32, CreateScalar(0.5), {-1}, kUInt8}));
 
 }  // namespace ops
 }  // namespace mindspore

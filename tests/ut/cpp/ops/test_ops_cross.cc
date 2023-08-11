@@ -32,7 +32,7 @@
 //     TypePtr x_type;
 //     ShapeVector y_shape;
 //     TypePtr y_type;
-//     int64_t axis;
+//     int64_t dim;
 //     ShapeVector out_shape;
 //     TypePtr out_type;
 // };
@@ -48,9 +48,9 @@
 //     ASSERT_NE(y, nullptr);
 //     ASSERT_NE(expect, nullptr);
 //     auto cross_op = std::make_shared<Cross>();
-//     cross_op->Init();
+//     cross_op->Init(param.dim);
 //     auto prim = std::make_shared<Primitive>(kNameCross);
-//     prim->set_attr("axis", MakeValue<int64_t>(param.axis));
+//     prim->set_attr("dim", MakeValue<int64_t>(param.dim));
 //     auto out_abstract = opt::CppInferShapeAndType(prim, {x, y});
 //     ASSERT_NE(out_abstract, nullptr);
 //     std::cout << "out_abstract1: " << out_abstract->ToString() << "\n";
@@ -63,12 +63,12 @@
 //     CrossParams{{2, 3}, kInt32, {-1, 3}, kInt32, 1, {2, 3}, kInt32},
 //     CrossParams{{2, 3}, kInt32, {-2}, kInt32, 1, {2, 3}, kInt32},
 //     CrossParams{{-1, 3}, kInt32, {-1, 3}, kInt32, 1, {-1, 3}, kInt32},
+//     CrossParams{{-1, 3}, kInt32, {-1, 3}, kInt32, 0, {3, 3}, kInt32},
 //     CrossParams{{-1, 3}, kInt32, {-2}, kInt32, 1, {-1, 3}, kInt32},
-//     CrossParams{{-2}, kInt32, {-2}, kInt32, 1, {-2}, kInt32},
-//     CrossParams{{-1, 1, 4}, kInt32, {1, -1, 4}, kInt32, {-1, -1, 4}, kInt32},
-//     CrossParams{{2, 1, 1, -1}, kInt32, {-1, -1, 1}, kInt32, {2, -1, -1, -1}, kInt32},
-//     CrossParams{{5, 3, -1}, kInt32, {-1, -1, 2}, kInt32, {5, 3, 2}, kInt32},
-//     CrossParams{{5, 3, -1}, kInt32, {3, -1, -1, 2}, kInt32, {3, 5, 3, 2}, kInt32}));
+//     CrossParams{{-1, 3}, kInt32, {-2}, kInt32, 0, {3, 3}, kInt32},
+//     CrossParams{{-2}, kInt32, {-2}, kInt32, 1, {-2}, kInt32}));
 
 // }  // namespace ops
 // }  // namespace mindspore
+
+// // 基本没问题，但是UT，需要改infer之后，才能全过。
