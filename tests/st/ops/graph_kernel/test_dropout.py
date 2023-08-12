@@ -53,3 +53,33 @@ def test_dropout():
     mask_sum = np.sum(mask_np)
     assert np.count_nonzero(mask_np) == nonzero_count
     assert abs(mask_sum - nonzero_count)/nonzero_count < 0.1
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_dropout_float16():
+    """
+    Feature: Graph kernel testcase for GkDropout
+    Description: Test behavior when dtype of x is different from dtype of mask(which is float32)
+    Expectation: No exception
+    """
+    context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="GPU")
+    x_shape = [128, 128]
+    x = np.ones(x_shape).astype(np.float16)
+    keep_prob = 0.9
+    dropout = Net(keep_prob)
+    tx = Tensor(x)
+    output, mask = dropout(tx)
+
+    output_np = output.asnumpy()
+    elem_count = x.size
+    nonzero_count = np.count_nonzero(output_np)
+    assert (elem_count * (keep_prob - 0.1)) < nonzero_count < (elem_count * (keep_prob + 0.1))
+    output_sum = np.sum(output_np)
+    x_sum = np.sum(x)
+    assert abs(output_sum - x_sum)/x_sum < 0.1
+    # check mask
+    mask_np = mask.asnumpy()
+    mask_sum = np.sum(mask_np)
+    assert np.count_nonzero(mask_np) == nonzero_count
+    assert abs(mask_sum - nonzero_count)/nonzero_count < 0.1
