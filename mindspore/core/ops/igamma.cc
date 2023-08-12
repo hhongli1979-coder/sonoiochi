@@ -62,6 +62,16 @@ TypePtr IgammaInferType(const PrimitivePtr &primitive, const std::vector<Abstrac
 }  // namespace
 
 MIND_API_OPERATOR_IMPL(Igamma, BaseOperator);
+AbstractBasePtr IgammaInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t input_num = 1;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
+  auto shapes = IgammaInferShape(primitive, input_args);
+  auto types = IgammaInferType(primitive, input_args);
+  return abstract::MakeAbstract(shapes, types);
+}
+
 // AG means auto generated
 class MIND_API AGIgammaInfer : public abstract::OpInferBase {
  public:
@@ -72,6 +82,11 @@ class MIND_API AGIgammaInfer : public abstract::OpInferBase {
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     return IgammaInferType(primitive, input_args);
+  }
+
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const override {
+    return IgammaInfer(engine, primitive, input_args);
   }
 };
 

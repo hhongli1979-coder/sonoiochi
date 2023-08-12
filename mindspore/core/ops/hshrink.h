@@ -38,6 +38,7 @@ class MIND_API HShrink : public BaseOperator {
   void set_lambd(const float &lambd = 0.5);
   /// \brief Method to get lambd.
   float get_lambd() const;
+  void Init() const {}
 };
 
 MIND_API abstract::AbstractBasePtr HShrinkInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

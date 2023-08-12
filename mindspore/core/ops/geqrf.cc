@@ -49,7 +49,7 @@ abstract::TupleShapePtr GeqrfInferShape(const PrimitivePtr &primitive, const std
   MS_EXCEPTION_IF_NULL(primitive);
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, 1, primitive->name());
   auto a_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
-  if (IsDynamicRank(a_shape) || IsDynamic(a_shape)) {
+  if (IsDynamicRank(a_shape)) {
     ShapeVector dyn_shape{UNKNOWN_RANK};
     std::vector<abstract::BaseShapePtr> shape_tuple;
     (void)shape_tuple.emplace_back(std::make_shared<abstract::Shape>(dyn_shape));
@@ -67,7 +67,11 @@ abstract::TupleShapePtr GeqrfInferShape(const PrimitivePtr &primitive, const std
   }
   auto m = a_shape[ndim - 2];
   auto n = a_shape[ndim - 1];
-  auto p = std::min(m, n);
+  int64_t p;
+  if (m == -1 || n == -1) {
+    p = -1;
+  }
+  p = std::min(m, n);
   std::vector<int64_t> tau_shape;
   for (size_t i = 0; i < ndim - static_cast<size_t>(kDim2); i++) {
     (void)tau_shape.emplace_back(a_shape[i]);

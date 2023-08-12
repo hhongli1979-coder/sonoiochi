@@ -58,7 +58,15 @@ TypePtr HeavisideType(const PrimitivePtr &primitive, const std::vector<AbstractB
 }  // namespace
 
 MIND_API_OPERATOR_IMPL(Heaviside, BaseOperator);
-class MIND_API HeavisideInfer : public abstract::OpInferBase {
+AbstractBasePtr HeavisideInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const std::vector<AbstractBasePtr> &input_args) {
+  auto infer_type = HeavisideType(primitive, input_args);
+  auto infer_shape = HeavisideShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
+}
+
+// AG means auto generated
+class MIND_API AGHeavisideInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
@@ -71,8 +79,12 @@ class MIND_API HeavisideInfer : public abstract::OpInferBase {
     CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, primitive->name());
     return HeavisideType(primitive, input_args);
   }
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const override {
+    return HeavisideInfer(engine, primitive, input_args);
+  }
 };
 
-REGISTER_PRIMITIVE_OP_INFER_IMPL(Heaviside, prim::kPrimHeaviside, HeavisideInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(Heaviside, prim::kPrimHeaviside, AGHeavisideInfer, false);
 }  // namespace ops
 }  // namespace mindspore

@@ -50,16 +50,15 @@ abstract::ShapePtr GridSampler2DInferShape(const PrimitivePtr &, const std::vect
   const int64_t label3 = 3;
   const int64_t num2 = 2;
   // dynamic rank
-  if (IsDynamicRank(input_x_shape) || IsDynamicRank(grid_shape)) {
-    return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+  if (IsDynamicRank(input_x_shape) && IsDynamicRank(grid_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector{-1, -1, -1, -1});
   }
   // dynamic shape
-  if (IsDynamic(input_x_shape) || IsDynamic(grid_shape)) {
-    ShapeVector out_shape_dyn;
-    for (size_t i = 0; i < input_x_shape.size(); ++i) {
-      out_shape_dyn.push_back(abstract::Shape::kShapeDimAny);
-    }
-    return std::make_shared<abstract::Shape>(out_shape_dyn);
+  if (IsDynamicRank(input_x_shape)) {
+    input_x_shape = {grid_shape[0], -1, -1, -1};
+  }
+  if (IsDynamicRank(grid_shape)) {
+    grid_shape = {input_x_shape[0], -1, -1, 2};
   }
   if (input_x_shape.size() != normal_shape_size) {
     MS_EXCEPTION(ValueError) << "Input_x must be a 4-dimensional tensor, but got "

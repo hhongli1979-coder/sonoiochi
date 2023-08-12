@@ -28,6 +28,9 @@ class MIND_API SqrtGrad : public BaseOperator {
   SqrtGrad() : BaseOperator(kNameSqrtGrad) { InitIOName({"y", "dy"}, {"z"}); }
   void Init() const {}
 };
+
+MIND_API abstract::AbstractBasePtr SqrtGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                 const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

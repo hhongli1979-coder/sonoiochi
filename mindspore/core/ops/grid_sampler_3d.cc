@@ -46,16 +46,15 @@ abstract::ShapePtr GridSampler3DInferShape(const PrimitivePtr &primitive,
   auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto grid_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   // dynamic rank
-  if (IsDynamicRank(input_x_shape) || IsDynamicRank(grid_shape)) {
-    return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+  if (IsDynamicRank(input_x_shape) && IsDynamicRank(grid_shape)) {
+    return std::make_shared<abstract::Shape>(ShapeVector{-1, -1, -1, -1, -1});
   }
   // dynamic shape
-  if (IsDynamic(input_x_shape) || IsDynamic(grid_shape)) {
-    ShapeVector out_shape_dyn;
-    for (size_t i = 0; i < input_x_shape.size(); ++i) {
-      out_shape_dyn.push_back(abstract::Shape::kShapeDimAny);
-    }
-    return std::make_shared<abstract::Shape>(out_shape_dyn);
+  if (IsDynamicRank(input_x_shape)) {
+    input_x_shape = {grid_shape[0], -1, -1, -1, -1};
+  }
+  if (IsDynamicRank(grid_shape)) {
+    grid_shape = {input_x_shape[0], -1, -1, -1, 3};
   }
   const size_t kFive = 5;
   if (input_x_shape.size() != kFive) {
