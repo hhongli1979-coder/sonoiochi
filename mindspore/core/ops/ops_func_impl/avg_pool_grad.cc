@@ -22,7 +22,6 @@
 
 namespace mindspore {
 namespace ops {
-namespace {
 std::vector<ShapeVector> AvgPoolGradFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                                                                                                const std::vector<OpArgBase *> &input_args) const {
   // input_args: x, y, dout, return x.shape
@@ -52,8 +51,5 @@ TypePtr AvgPoolGradFuncImpl::InferType(const PrimitivePtr &primitive, const std:
   // input_args: x, y, dout, return x.type
   return input_args[kInputIndex0]->GetType();
 }
-}  // namespace
-};
-
 }  // namespace ops
 }  // namespace mindspore
