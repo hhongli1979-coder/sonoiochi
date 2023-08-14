@@ -159,33 +159,18 @@ void MindIREngine::Init(const AbstractBasePtrList &args) {
 AbstractBasePtr MindIREngine::InferPrimitiveShape(const PrimitivePtr &prim,
                                                   const AbstractBasePtrList &args_abs_list) const {
   MS_EXCEPTION_IF_NULL(prim);
-  try {
-    MS_LOG_TRY_CATCH_SCOPE;
-    auto found = abstract::GetPrimitiveInferImpl(prim);
-    if (found.has_value()) {
-      auto infer = found.value();
-      if (infer.IsImplInferShapeAndType()) {
-        return infer.InferShapeAndType(nullptr, prim, args_abs_list);
-      }
+
+  auto found = abstract::GetPrimitiveInferImpl(prim);
+  if (found.has_value()) {
+    auto infer = found.value();
+    if (infer.IsImplInferShapeAndType()) {
+      return infer.InferShapeAndType(nullptr, prim, args_abs_list);
     }
-    if (raise_exception_) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Get infer shape function failed, primitive name:" << prim->name()
-                                 << " primitive type:" << prim->type_name()
-                                 << " It will keep the previous value with danger.";
-    } else {
-      MS_LOG(INFO) << "Get infer shape function failed, primitive name:" << prim->name()
-                   << " primitive type:" << prim->type_name() << " It will keep the previous value with danger.";
-    }
-  } catch (const std::exception &ex) {
-    if (raise_exception_) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Catch primitive:" << prim->ToString()
-                                 << " InferPrimitiveShape exception:" << ex.what()
-                                 << " It will keep the previous value with danger.";
-    } else {
-      MS_LOG(INFO) << "Catch primitive:" << prim->ToString() << " InferPrimitiveShape exception:" << ex.what()
-                   << " It will keep the previous value with danger.";
-    }
+  } else {
+    MS_LOG(INFO) << "Get infer shape function failed, primitive name:" << prim->name()
+                 << " primitive type:" << prim->type_name() << " It will keep the previous value with danger.";
   }
+
   return nullptr;
 }
 
