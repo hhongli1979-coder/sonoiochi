@@ -39,7 +39,7 @@ std::vector<ShapeVector> AvgPoolGradFuncImpl::InferShape(const Primitive *primit
   const int64_t x_rank = 4;
   (void) CheckAndConvertUtils::CheckInteger("x_origin_rank", SizeToLong(in_shape.size()), kEqual, x_rank, prim_name);
 
-  if (std::any_of(in_shape.begin(), in_shape.end(), [](int64_t a) { return a < -1 })) {
+  if (std::any_of(in_shape.begin(), in_shape.end(), [](int64_t a) { return a < -1; })) {
     MS_LOG(EXCEPTION) << "Input shape should be DynamicShape with -1, but got (" << in_shape << ").";
   }
 
@@ -47,7 +47,7 @@ std::vector<ShapeVector> AvgPoolGradFuncImpl::InferShape(const Primitive *primit
   return out_shapes;
 }
 
-TypePtr AvgPoolGradFuncImpl::InferType(const Primitive *primitive, const std::vector<OpArgBase *> &input_args) {
+TypePtr AvgPoolGradFuncImpl::InferType(const Primitive *primitive, const std::vector<OpArgBase *> &input_args) const {
   // input_args: x, y, dout, return x.type
   return input_args[kInputIndex0]->GetType();
 }
