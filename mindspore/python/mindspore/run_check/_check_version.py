@@ -552,6 +552,12 @@ def _set_pb_env():
         os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
 
 
+def _set_constant_fold_max_size_env():
+    """Set env variable `CONSTANT_FOLD_MAX_SIZE` to optimiter constant fold."""
+    if os.getenv("CONSTANT_FOLD_MAX_SIZE") is None:
+        os.environ["CONSTANT_FOLD_MAX_SIZE"] = "10000000"
+
+
 def _add_cuda_path():
     """add cuda path on windows."""
     if platform.system().lower() == 'windows':
@@ -578,3 +584,4 @@ def _add_cuda_path():
 check_version_and_env_config()
 _set_pb_env()
 _add_cuda_path()
+_set_constant_fold_max_size_env()

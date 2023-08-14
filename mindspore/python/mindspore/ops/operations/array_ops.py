@@ -14,6 +14,7 @@
 # ============================================================================
 
 """Operators for array."""
+import os
 import copy
 import itertools
 import numbers
@@ -1811,6 +1812,15 @@ class FillV2(PrimitiveWithCheck):
             return None
         if isinstance(dims, (Tensor, Tensor_)):
             dims = dims.asnumpy()
+        if isinstance(dims, tuple):
+            dims = np.array(dims)
+        max_size_env = os.getenv("CONSTANT_FOLD_MAX_SIZE")
+        if max_size_env and max_size_env.isdigit():
+            max_size = int(max_size_env)
+            if dims.prod() > max_size:
+                logger.warning("Element number of FillV2's input dim is larger than %s, it will not be constant "
+                               "folding. Can set with `export CONSTANT_FOLD_MAX_SIZE` to control it.", max_size)
+            return None
         if isinstance(x, (Tensor, Tensor_)):
             x = x.asnumpy()
         ret = np.full(dims, x)
