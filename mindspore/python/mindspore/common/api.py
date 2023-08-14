@@ -1416,7 +1416,7 @@ class _CellGraphExecutor:
             logger.debug("%r graph has existed.", phase)
             return phase, False
 
-        obj.check_names()
+        obj.check_names_and_refresh_name()
         _check_full_batch()
         self._set_dataset_mode(obj)
         self._set_compile_cache_dep_files(phase)
