@@ -1,0 +1,59 @@
+/**
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "ops/ops_func_impl/avg_pool_grad.h"
+
+#include "ops/op_name.h"
+#include "utils/check_convert_utils.h"
+#include "utils/log_adapter.h"
+
+namespace mindspore {
+namespace ops {
+namespace {
+std::vector<ShapeVector> AvgPoolGradFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                                                                                               const std::vector<OpArgBase *> &input_args) const {
+  // input_args: x, y, dout, return x.shape
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  auto x = input_args[kInputIndex0];
+  auto x_shape = x->GetShape()[0];
+  MS_EXCEPTION_IF_NULL(x_shape);
+  std::vector<ShapeVector> out_shapes;
+
+  if (IsDynamicRank(in_shape)) {
+    ShapeVector dyn_output(abstract::Shape::kShapeRankAny);
+    out_shapes.push_back(std::move(dyn_output));
+  }
+  const int64_t x_rank = 4;
+  (void) CheckAndConvertUtils::CheckInteger("x_origin_rank", SizeToLong(x.shape.size()), kEqual, x_rank, prim_name);
+
+  if (std::any_of(in_shape.begin(), in_shape.end(), [](int64_t a) { return a < -1 })) {
+    MS_LOG(EXCEPTION) << "Input shape should be DynamicShape with -1, but got (" << x_shape << ").";
+  }
+
+  out_shapes.push_back(std::move(x_shape));
+  return out_shapes;
+}
+
+TypePtr AvgPoolGradFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<OpArgBase *> &input_args) {
+  // input_args: x, y, dout, return x.type
+  return input_args[kInputIndex0]->GetType();
+}
+}  // namespace
+};
+
+}  // namespace ops
+}  // namespace mindspore
