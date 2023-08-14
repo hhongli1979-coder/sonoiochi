@@ -1133,7 +1133,7 @@ CNodePtr InsertQuantNodeManager::NewMulNode(const FuncGraphPtr &func_graph, cons
     MS_LOG(ERROR) << "cnode is nullptr.";
     return nullptr;
   }
-  cnode->set_fullname_with_scope(input_1->fullname_with_scope() + "-Mul");
+  cnode->set_fullname_with_scope(input_1->fullname_with_scope() + "-" + input_2->fullname_with_scope() + "-Mul");
   cnode->set_abstract(input_1->abstract()->Clone());
   return cnode;
 }
@@ -1151,7 +1151,7 @@ CNodePtr InsertQuantNodeManager::NewAddNode(const FuncGraphPtr &func_graph, cons
     MS_LOG(ERROR) << "cnode is nullptr.";
     return nullptr;
   }
-  cnode->set_fullname_with_scope(input_1->fullname_with_scope() + "-Add");
+  cnode->set_fullname_with_scope(input_1->fullname_with_scope() + "-" + input_2->fullname_with_scope() + "-Add");
   cnode->set_abstract(input_1->abstract()->Clone());
   return cnode;
 }

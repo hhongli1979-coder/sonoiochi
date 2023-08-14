@@ -27,12 +27,10 @@
 namespace mindspore::lite::quant {
 class AscendDistributeFakeQuantTransform {
  public:
-  explicit AscendDistributeFakeQuantTransform(const FuncGraphPtr &func_graph) : func_graph_(func_graph) {}
-  explicit AscendDistributeFakeQuantTransform(const FuncGraphPtr &func_graph,
-                                              const std::shared_ptr<ConverterPara> &param)
+  AscendDistributeFakeQuantTransform(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param)
       : func_graph_(func_graph), param_(param) {}
 
-  ~AscendDistributeFakeQuantTransform();
+  ~AscendDistributeFakeQuantTransform() = default;
 
   int Transform();
 

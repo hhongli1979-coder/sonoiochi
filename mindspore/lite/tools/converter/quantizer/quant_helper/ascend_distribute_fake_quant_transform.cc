@@ -41,14 +41,13 @@
 #include "tools/optimizer/fusion/matmul_add_fusion.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "tools/converter/quantizer/weight_quantizer.h"
+#include "tools/converter/quantizer/smooth_quant.h"
 
 namespace mindspore::lite::quant {
 namespace {
 constexpr int kMinIndex = 1;
 constexpr int kMaxIndex = 2;
 }  // namespace
-
-AscendDistributeFakeQuantTransform::~AscendDistributeFakeQuantTransform() {}
 
 std::vector<schema::QuantParamT> AscendDistributeFakeQuantTransform::CalQuantParam(const tensor::TensorPtr &min_value,
                                                                                    const tensor::TensorPtr &max_value,
@@ -272,7 +271,8 @@ int AscendDistributeFakeQuantTransform::SetWeightQuantParam(const FuncGraphPtr &
 }
 
 int AscendDistributeFakeQuantTransform::SetInputQuantParam(const FuncGraphPtr &func_graph) {
-  const std::set<PrimitivePtr> support_gold_stick_quant_types = {prim::kPrimMatMul, prim::kPrimBatchMatMul};
+  const std::set<PrimitivePtr> support_gold_stick_quant_types = {prim::kPrimMatMulFusion, prim::kPrimMatMul,
+                                                                 prim::kPrimBatchMatMul};
   const std::set<PrimitivePtr> communication_types = {prim::kPrimStridedSlice, prim::kPrimAllGather,
                                                       prim::kPrimAllReduce, prim::kPrimSplit};
   const std::set<PrimitivePtr> fake_quant_types = {prim::kPrimFakeQuantPerLayer, prim::kPrimFakeQuantPerChannel};
@@ -295,24 +295,24 @@ int AscendDistributeFakeQuantTransform::SetInputQuantParam(const FuncGraphPtr &f
       continue;
     }
 
-    auto input_cnode = input_node->cast<mindspore::CNodePtr>();
-    while (CheckNodeInSet(input_cnode, communication_types)) {
-      pre_cnode = input_cnode;
-      input_node = input_cnode->input(kInputIndex + kPrimOffset);
+    auto fq_cnode = input_node->cast<mindspore::CNodePtr>();
+    while (CheckNodeInSet(fq_cnode, communication_types)) {
+      pre_cnode = fq_cnode;
+      input_node = fq_cnode->input(kInputIndex + kPrimOffset);
       if (utils::isa<CNodePtr>(input_node)) {
-        input_cnode = input_node->cast<mindspore::CNodePtr>();
+        fq_cnode = input_node->cast<mindspore::CNodePtr>();
       } else {
         break;
       }
     }
 
-    if (!CheckNodeInSet(input_cnode, fake_quant_types)) {
+    if (!CheckNodeInSet(fq_cnode, fake_quant_types)) {
       MS_LOG(INFO) << op_name << "dont have quant info, which save in fake quant node, it can not quant";
       continue;
     }
 
     // ascend fake quant transform not support matmul input is parameter
-    if (input_cnode->input(kInputIndex + kPrimOffset)->isa<Parameter>()) {
+    if (fq_cnode->input(kInputIndex + kPrimOffset)->isa<Parameter>()) {
       MS_LOG(INFO) << "Ascend fake quant transform not support input[0] is Parameter. MatMul "
                    << cnode->fullname_with_scope() << " will not quant ";
       continue;
@@ -330,7 +330,7 @@ int AscendDistributeFakeQuantTransform::SetInputQuantParam(const FuncGraphPtr &f
       cnode->AddAttr("origin_type", MakeValue(static_cast<int>(type_id)));
     }
 
-    auto quant_params = GetQuantParamWithFakeQuantNode(input_cnode, false);
+    auto quant_params = GetQuantParamWithFakeQuantNode(fq_cnode, false);
     if (quant_params.empty()) {
       MS_LOG(ERROR) << "Fail to get quantParam with fakeQuantNode.";
       return RET_ERROR;
@@ -348,7 +348,7 @@ int AscendDistributeFakeQuantTransform::SetInputQuantParam(const FuncGraphPtr &f
     quant_param_holder->set_input_quant_param(0, quant_params);
 
     MS_LOG(INFO) << "Remove FakeQuant Node: " << pre_cnode->fullname_with_scope();
-    bool success = manager->Replace(input_node, input_cnode->input(kInputIndex + kPrimOffset));
+    bool success = manager->Replace(input_node, fq_cnode->input(kInputIndex + kPrimOffset));
     if (!success) {
       MS_LOG(ERROR) << "Fail to remove FakeQuant node";
       return RET_ERROR;
@@ -502,12 +502,6 @@ int AscendDistributeFakeQuantTransform::DoSingleGraphAscendDistributeFakeQuantTr
     return ret;
   }
 
-  ret = MatMulWeightTranspose(func_graph);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Fail to MatMulWeightTranspose";
-    return ret;
-  }
-
   ret = FetchWeightQuantParamFromFakeQuant(func_graph);
   if (ret == RET_NO_CHANGE) {
     std::shared_ptr<ConverterPara> param;
@@ -523,6 +517,19 @@ int AscendDistributeFakeQuantTransform::DoSingleGraphAscendDistributeFakeQuantTr
     return ret;
   }
 
+  ret = MatMulWeightTranspose(func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Fail to MatMulWeightTranspose";
+    return ret;
+  }
+  MS_LOG(ERROR) << "Strat smooth quant.";
+  SmoothQuant sq;
+  ret = sq.Run(func_graph);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Run SmoothQuant failed.";
+    return ret;
+  }
+  MS_LOG(ERROR) << "End smooth quant.";
   auto quant_node_pass = QuantNodePass(func_graph);
   ret = quant_node_pass.Quant();
   if (ret != RET_OK) {
