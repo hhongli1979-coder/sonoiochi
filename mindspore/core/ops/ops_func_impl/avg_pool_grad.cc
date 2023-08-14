@@ -28,8 +28,8 @@ std::vector<ShapeVector> AvgPoolGradFuncImpl::InferShape(const Primitive *primit
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x = input_args[kInputIndex0];
-  auto x_shape = x->GetShape()[0];
-  MS_EXCEPTION_IF_NULL(x_shape);
+  MS_EXCEPTION_IF_NULL(x);
+  auto in_shape = x->GetShape()[0];
   std::vector<ShapeVector> out_shapes;
 
   if (IsDynamicRank(in_shape)) {
@@ -37,13 +37,13 @@ std::vector<ShapeVector> AvgPoolGradFuncImpl::InferShape(const Primitive *primit
     out_shapes.push_back(std::move(dyn_output));
   }
   const int64_t x_rank = 4;
-  (void) CheckAndConvertUtils::CheckInteger("x_origin_rank", SizeToLong(x.shape.size()), kEqual, x_rank, prim_name);
+  (void) CheckAndConvertUtils::CheckInteger("x_origin_rank", SizeToLong(in_shape.size()), kEqual, x_rank, prim_name);
 
   if (std::any_of(in_shape.begin(), in_shape.end(), [](int64_t a) { return a < -1 })) {
-    MS_LOG(EXCEPTION) << "Input shape should be DynamicShape with -1, but got (" << x_shape << ").";
+    MS_LOG(EXCEPTION) << "Input shape should be DynamicShape with -1, but got (" << in_shape << ").";
   }
 
-  out_shapes.push_back(std::move(x_shape));
+  out_shapes.push_back(std::move(in_shape));
   return out_shapes;
 }
 
