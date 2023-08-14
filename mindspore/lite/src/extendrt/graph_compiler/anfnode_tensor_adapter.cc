@@ -80,7 +80,7 @@ InferTensor *TensorAdapter::ToTensor() {
   // if (name_ == "") {
   //   name_ = tensor_name;
   // }
-  
+
   auto *tensor = InferTensor::CreateTensor(name_, data_type_, int32_shape, data_, data_len_);
   if (tensor == nullptr) {
     return nullptr;

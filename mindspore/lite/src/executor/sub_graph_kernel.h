@@ -195,7 +195,7 @@ class CpuFp32SubGraph : public CpuSubGraph {
 class CpuMockFp16SubGraph : public CpuSubGraph {
  public:
   CpuMockFp16SubGraph(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
-                  std::vector<KernelExec *> nodes, Kernel *kernel)
+                      std::vector<KernelExec *> nodes, Kernel *kernel)
       : CpuSubGraph(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
     subgraph_type_ = kCpuFP16SubGraph;
     static std::atomic_int index = {0};
