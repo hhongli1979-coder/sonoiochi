@@ -26,9 +26,7 @@
 #include <deque>
 #include <algorithm>
 #include "include/backend/debug/tensor_data.h"
-#ifndef OFFLINE_DBG_MODE
 #include "include/backend/debug/data_dump/dump_json_parser.h"
-#endif
 namespace mindspore {
 class TensorLoader {
  public:
@@ -235,7 +233,6 @@ class TensorLoader {
 
   void SetMemTotal(uint64_t total_mem_size) { this->mem_total_ = total_mem_size; }
 
-#ifndef OFFLINE_DBG_MODE
   /*
    * Feature group: Dump.
    * Target device group: GPU, Ascend.
@@ -264,7 +261,6 @@ class TensorLoader {
     MS_LOG(INFO) << "Tensor name:" << tensor_name << " not found in tensor_list_map_";
     return false;
   }
-#endif
 
  private:
   // the pair is (device_id, iteration)

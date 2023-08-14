@@ -68,8 +68,6 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_in
     if (debugger != nullptr) {
       auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(cnode->func_graph());
       debugger->InsertExecutedGraph(kernel_graph);
-      std::string kernel_name = cnode->fullname_with_scope();
-      debugger->SetCurNode(kernel_name);
       bool read_data = CheckReadData(cnode);
       if (read_data) {
         ReadDataAndDump(cnode, launch_info_, exec_order_, device_context);
@@ -113,7 +111,6 @@ void DebugActor::DebugForGraph(const KernelGraphPtr &graph, const DeviceContext 
   if (debugger != nullptr) {
     debugger->InsertExecutedGraph(graph);
   }
-  LoadDataForDebugger(graph);
   // This function updates graph history file and cur_dump_iter if dump is enabled.
   // When e2e dump is enabled, this function dumps the graph.
   SuperKernelE2eDump(graph);
@@ -234,7 +231,6 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const
     // Reset exec_order for the next step
     exec_order_ = 0;
     debugger->Debugger::PostExecuteGraphDebugger();
-    debugger->Debugger::UpdateStepNumGPU();
   }
 #else
 #ifndef ENABLE_SECURITY

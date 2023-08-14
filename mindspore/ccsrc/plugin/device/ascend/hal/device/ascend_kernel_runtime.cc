@@ -359,15 +359,6 @@ void AsyncDataDumpUninit() {
 
 void AscendKernelRuntime::ReleaseDeviceRes() {
   MS_LOG(INFO) << "Ascend finalize start";
-#ifdef ENABLE_DEBUGGER
-  if (debugger_ && debugger_->debugger_enabled()) {
-    debugger_->SetTrainingDone(true);
-    bool ret = debugger_->SendMetadata(false);
-    if (!ret) {
-      MS_LOG(ERROR) << "Failed to SendMetadata when finalize";
-    }
-  }
-#endif
   SetCurrentContext();
 
   // release ge runtime
@@ -478,17 +469,6 @@ bool AscendKernelRuntime::Init() {
 }
 
 bool AscendKernelRuntime::LoadData(const session::KernelGraph & /* graph */) {
-#ifdef ENABLE_DEBUGGER
-  MS_LOG(INFO) << "Start load step";
-  MS_EXCEPTION_IF_NULL(debugger_);
-  for (const auto &graph_ptr : debugger_->GetGraphPtrList()) {
-    debugger_->SetGraphPtr(graph_ptr);
-    // load output
-    debugger_->LoadGraphOutputs();
-    // load parameters
-    debugger_->LoadParametersAndConst();
-  }
-#endif
   return true;
 }
 

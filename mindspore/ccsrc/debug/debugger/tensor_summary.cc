@@ -28,7 +28,9 @@
 #endif
 
 namespace mindspore {
+#ifdef OFFLINE_DBG_MODE
 using CONDITION_TYPE = DebugServices::CONDITION_TYPE;
+#endif
 
 RangeCountCalculator::RangeCountCalculator()
     : range_start_inclusive(-std::numeric_limits<double>::infinity()),
@@ -110,6 +112,7 @@ TensorSummary<T>::TensorSummary(const void *current_tensor_ptr, const void *cons
       epsilon_(1.0e-9),
       mean_sd_cal_enabled_(false) {}
 
+#ifdef OFFLINE_DBG_MODE
 /*
  * Feature group: Online debugger, Offline debugger.
  * Target device group: Ascend, GPU.
@@ -160,106 +163,6 @@ void TensorSummary<T>::SummarizeTensor(const std::vector<DebugServices::watchpoi
       }
     }
   }
-}
-
-/*
- * Feature group: Online debugger, Offline debugger.
- * Target device group: Ascend, GPU.
- * Runtime category: Old runtime, MindRT.
- * Description: Calculates statistics on chunks of data.
- */
-template <typename T>
-void TensorSummary<T>::TensorStatistics(DbgDataType dtype_value) {
-  if (dtype_value == DT_BOOL) {
-    is_bool_ = true;
-  }
-  const uint64_t default_threads = 32;
-  const uint64_t default_elements_per_thread = 10000;
-
-  if (num_elements_ <= default_elements_per_thread) {
-    return TensorStatisticsSingleThread();
-  }
-  uint64_t desired_threads = num_elements_ / default_elements_per_thread;
-  uint64_t actual_threads = std::min(desired_threads, default_threads);
-  uint64_t actual_elements_per_thread = num_elements_ / actual_threads;
-
-  // Use multithread to calculate statistic on chunks of data
-  void *previous_tensor_ptr = nullptr;
-  size_t offset = 0;
-  std::vector<std::unique_ptr<TensorSummary<T>>> summary_vec;
-  std::vector<std::future<void>> summary_future_vec;
-  for (uint64_t i = 0; i < actual_threads; i++) {
-    uint64_t num_elements_for_thread;
-    if (i == actual_threads - 1) {
-      num_elements_for_thread = num_elements_ - offset;
-    } else {
-      num_elements_for_thread = actual_elements_per_thread;
-    }
-    (void)summary_vec.emplace_back(std::make_unique<TensorSummary<T>>(current_tensor_ptr_ + offset, previous_tensor_ptr,
-                                                                      num_elements_for_thread, 0));
-    (void)summary_future_vec.emplace_back(
-      std::async(std::launch::async, &TensorSummary<T>::TensorStatisticsSingleThread, summary_vec[i].get()));
-    offset += num_elements_for_thread;
-  }
-
-  // Aggregate results of all chunks
-  num_elements_ = 0;  // Let current tensor weight 0 in the aggregation
-  for (unsigned int i = 0; i < summary_future_vec.size(); i++) {
-    summary_future_vec[i].wait();
-    summary_future_vec[i].get();
-    auto &cur_summary = *(summary_vec[i]);
-    num_elements_ += cur_summary.num_elements_;
-    min_ = std::min(min_, cur_summary.min_);
-    max_ = std::max(max_, cur_summary.max_);
-    double avg_delta = cur_summary.avg_ - avg_;
-    avg_ += avg_delta * (cur_summary.num_elements_ / num_elements_);
-    neg_zero_count_ += cur_summary.neg_zero_count_;
-    pos_zero_count_ += cur_summary.pos_zero_count_;
-    neg_inf_count_ += cur_summary.neg_inf_count_;
-    pos_inf_count_ += cur_summary.pos_inf_count_;
-    inf_count_ += cur_summary.inf_count_;
-    nan_count_ += cur_summary.nan_count_;
-    zero_count_ += cur_summary.zero_count_;
-  }
-}
-
-/*
- * Feature group: Online debugger, Offline debugger.
- * Target device group: Ascend, GPU.
- * Runtime category: Old runtime, MindRT.
- * Description: Process all the elements of the chunked data and calculates the statistics.
- */
-template <typename T>
-void TensorSummary<T>::TensorStatisticsSingleThread() {
-  MeanCalculator mean_calc = MeanCalculator();
-  for (size_t i = 0; i < num_elements_; ++i) {
-    auto current_value = static_cast<double>(current_tensor_ptr_[i]);
-    if (std::isinf(current_value)) {
-      if (current_value > 0) {
-        pos_inf_count_ += 1;
-      } else {
-        neg_inf_count_ += 1;
-      }
-    }
-    if (current_value == 0.0) {
-      zero_count_ += 1;
-    }
-    if (std::isnan(current_value)) {
-      nan_count_ += 1;
-    }
-    if (!(std::isnan(current_value) || std::isinf(current_value))) {
-      // only considering tensor elements with value
-      if (std::signbit(current_value) && !(current_value == 0.0)) {
-        neg_zero_count_ += 1;
-      } else if (!(current_value == 0.0)) {
-        pos_zero_count_ += 1;
-      }
-      max_ = std::max(max_, current_value);
-      min_ = std::min(min_, current_value);
-      mean_calc.ProcessElement(current_value);
-    }
-  }
-  avg_ = mean_calc.GetMean();
 }
 
 /*
@@ -389,15 +292,6 @@ double_t TensorSummary<T>::StatLookup(const DebugServices::watchpoint_t &wp) con
 }
 
 template <typename T>
-double_t TensorSummary<T>::GetZeroValPercent() const {
-  if (num_elements_ == 0) {
-    return 0.0;
-  }
-
-  return (zero_count_ * 100.0) / num_elements_;
-}
-
-template <typename T>
 void TensorSummary<T>::InitCalculators(const std::vector<DebugServices::watchpoint_t> &wps) {
   for (auto &wp : wps) {
     auto wp_id = wp.id;
@@ -426,6 +320,117 @@ void TensorSummary<T>::InitCalculators(const std::vector<DebugServices::watchpoi
     }
   }
 }
+#endif
+
+/*
+ * Feature group: Online debugger, Offline debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Calculates statistics on chunks of data.
+ */
+template <typename T>
+void TensorSummary<T>::TensorStatistics(DbgDataType dtype_value) {
+  if (dtype_value == DT_BOOL) {
+    is_bool_ = true;
+  }
+  const uint64_t default_threads = 32;
+  const uint64_t default_elements_per_thread = 10000;
+
+  if (num_elements_ <= default_elements_per_thread) {
+    return TensorStatisticsSingleThread();
+  }
+  uint64_t desired_threads = num_elements_ / default_elements_per_thread;
+  uint64_t actual_threads = std::min(desired_threads, default_threads);
+  uint64_t actual_elements_per_thread = num_elements_ / actual_threads;
+
+  // Use multithread to calculate statistic on chunks of data
+  void *previous_tensor_ptr = nullptr;
+  size_t offset = 0;
+  std::vector<std::unique_ptr<TensorSummary<T>>> summary_vec;
+  std::vector<std::future<void>> summary_future_vec;
+  for (uint64_t i = 0; i < actual_threads; i++) {
+    uint64_t num_elements_for_thread;
+    if (i == actual_threads - 1) {
+      num_elements_for_thread = num_elements_ - offset;
+    } else {
+      num_elements_for_thread = actual_elements_per_thread;
+    }
+    (void)summary_vec.emplace_back(std::make_unique<TensorSummary<T>>(current_tensor_ptr_ + offset, previous_tensor_ptr,
+                                                                      num_elements_for_thread, 0));
+    (void)summary_future_vec.emplace_back(
+      std::async(std::launch::async, &TensorSummary<T>::TensorStatisticsSingleThread, summary_vec[i].get()));
+    offset += num_elements_for_thread;
+  }
+
+  // Aggregate results of all chunks
+  num_elements_ = 0;  // Let current tensor weight 0 in the aggregation
+  for (unsigned int i = 0; i < summary_future_vec.size(); i++) {
+    summary_future_vec[i].wait();
+    summary_future_vec[i].get();
+    auto &cur_summary = *(summary_vec[i]);
+    num_elements_ += cur_summary.num_elements_;
+    min_ = std::min(min_, cur_summary.min_);
+    max_ = std::max(max_, cur_summary.max_);
+    double avg_delta = cur_summary.avg_ - avg_;
+    avg_ += avg_delta * (cur_summary.num_elements_ / num_elements_);
+    neg_zero_count_ += cur_summary.neg_zero_count_;
+    pos_zero_count_ += cur_summary.pos_zero_count_;
+    neg_inf_count_ += cur_summary.neg_inf_count_;
+    pos_inf_count_ += cur_summary.pos_inf_count_;
+    inf_count_ += cur_summary.inf_count_;
+    nan_count_ += cur_summary.nan_count_;
+    zero_count_ += cur_summary.zero_count_;
+  }
+}
+
+/*
+ * Feature group: Online debugger, Offline debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Process all the elements of the chunked data and calculates the statistics.
+ */
+template <typename T>
+void TensorSummary<T>::TensorStatisticsSingleThread() {
+  MeanCalculator mean_calc = MeanCalculator();
+  for (size_t i = 0; i < num_elements_; ++i) {
+    auto current_value = static_cast<double>(current_tensor_ptr_[i]);
+    if (std::isinf(current_value)) {
+      if (current_value > 0) {
+        pos_inf_count_ += 1;
+      } else {
+        neg_inf_count_ += 1;
+      }
+    }
+    if (current_value == 0.0) {
+      zero_count_ += 1;
+    }
+    if (std::isnan(current_value)) {
+      nan_count_ += 1;
+    }
+    if (!(std::isnan(current_value) || std::isinf(current_value))) {
+      // only considering tensor elements with value
+      if (std::signbit(current_value) && !(current_value == 0.0)) {
+        neg_zero_count_ += 1;
+      } else if (!(current_value == 0.0)) {
+        pos_zero_count_ += 1;
+      }
+      max_ = std::max(max_, current_value);
+      min_ = std::min(min_, current_value);
+      mean_calc.ProcessElement(current_value);
+    }
+  }
+  avg_ = mean_calc.GetMean();
+}
+
+template <typename T>
+double_t TensorSummary<T>::GetZeroValPercent() const {
+  if (num_elements_ == 0) {
+    return 0.0;
+  }
+
+  return (zero_count_ * 100.0) / num_elements_;
+}
+
 template class TensorSummary<uint8_t>;
 template class TensorSummary<int8_t>;
 template class TensorSummary<uint16_t>;
