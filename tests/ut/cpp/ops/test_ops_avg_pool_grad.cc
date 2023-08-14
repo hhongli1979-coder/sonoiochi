@@ -44,7 +44,8 @@ class TestAvgPoolGrad : public TestOps, public testing::WithParamInterface<std::
 TEST_P(TestAvgPoolGrad, dyn_shape) {
   const auto &shape_param = std::get<0>(GetParam());
   const auto &dtype_param = std::get<1>(GetParam());
-  auto prim = std::make_shared<Primitive>(kNameAvgPoolGrad);
+  Primitive avg_pool_grad_prim(kNameAvgPoolGrad);
+  Primitive *prim = &avg_pool_grad_prim;
 
   auto x_origin = std::make_shared<abstract::AbstractTensor>(dtype_param.x_origin_dtype, shape_param.x_origin_shape);
   ASSERT_NE(x_origin, nullptr);
