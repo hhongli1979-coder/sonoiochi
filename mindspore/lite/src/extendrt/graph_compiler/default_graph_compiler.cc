@@ -130,12 +130,11 @@ CompileResultPtr DefaultGraphCompiler::Compile(const GraphSegmentPtr &segment, c
 }
 
 std::vector<InferKernel *> DefaultGraphCompiler::Schedule(const CompileResultPtr &compile_result) {
-  auto option = std::make_shared<lite::CompileOption>();
   if (MS_UNLIKELY(scheduler_ == nullptr)) {
-    scheduler_ = std::make_shared<SingleGraphScheduler>(this->inner_context_, option);
+    scheduler_ = std::make_shared<SingleGraphScheduler>(this->inner_context_, option_);
     if (inner_context_->IsDeviceTypeEnabled(lite::DT_ASCEND)) {
-      option->backend = kernel::kBackendAscend;
-      option->graph_format = Format::NCHW;
+      option_->backend = kernel::kBackendAscend;
+      option_->graph_format = Format::NCHW;
     }
   }
   return {scheduler_->Schedule(compile_result)};
