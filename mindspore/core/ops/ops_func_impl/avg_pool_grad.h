@@ -21,6 +21,7 @@
 
 namespace mindspore {
 namespace ops {
+constexpr auto kNameAvgPoolGrad = "AvgPoolGrad";
 class MIND_API AvgPoolGradFuncImpl: public OpFuncImpl {
  public:
   std:: vector<ShapeVector> InferShape(const Primitive *primitive,
