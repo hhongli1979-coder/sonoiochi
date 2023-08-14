@@ -33,6 +33,7 @@
 #include "kernel/kernel.h"
 #include "src/tensor.h"
 #include "infer/tensor.h"
+#include "include/api/status.h"
 
 namespace mindspore {
 class TensorRefData : public tensor::TensorData {
@@ -180,6 +181,12 @@ class TensorUtils {
   static std::vector<mindspore::tensor::Tensor> MSTensorToTensor(const std::vector<MSTensor> &ms_tensors);
   static std::vector<MSTensor> TensorToMSTensor(std::vector<mindspore::tensor::Tensor> tensors,
                                                 const std::vector<std::string> &tensor_names);
+
+  static void ResetTensorData(std::vector<void *> old_data, const std::vector<lite::Tensor *> &tensors);
+  static std::vector<int32_t> TruncateShape(const std::vector<int64_t> &shape, enum TypeId type, size_t data_len,
+                                            bool verify_size);
+  static Status CopyDataToInnerTensors(const std::vector<tensor::Tensor> &tensors,
+                                       std::vector<infer::abstract::Tensor *> inner_tensors);
 
   // TensorPtr <-> Tensor
   static std::vector<mindspore::tensor::TensorPtr> TensorToTensorPtr(

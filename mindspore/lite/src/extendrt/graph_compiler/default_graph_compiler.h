@@ -60,6 +60,8 @@ class DefaultGraphCompiler : public infer::abstract::GraphCompiler {
                                    ShapeVector *shape_vector);
   std::vector<AnfNodePtr> SkipMakeTuple(AnfNodePtr origin_node);
 
+  Status MergeSegment(std::vector<GraphSegmentPtr> *graph_segments);
+
  private:
   std::shared_ptr<infer::ExecutionPlan> execution_plan_{nullptr};
   std::vector<InferTensor *> graph_input_tensors_;

@@ -66,6 +66,7 @@ inline std::string FindFileWithRecursion(const std::string &parent_dir, const st
   (void)closedir(dir);
   return "";
 }
+constexpr auto kEnvLDLIBRARYPATHKey = "LD_LIBRARY_PATH";
 
 inline Status FindSoPath(const std::string &parent_dir, const std::string &target_so, std::string *target_so_path) {
   if (target_so_path == nullptr) {
@@ -102,7 +103,23 @@ inline Status DLSoPath(const std::vector<std::string> &so_names, const std::stri
     return Status(kMEFailed, "Could not find target so " + target_so + " in check path " + cur_so_path);
   }
   std::string parent_dir = cur_so_path.substr(0, pos);
-  return FindSoPath(parent_dir, target_so, target_so_path);
+  if (FindSoPath(parent_dir, target_so, target_so_path) != kSuccess) {
+    // find target so from LD_LIBRARY_PATH env
+    auto ld_library_path_env = std::string(getenv(kEnvLDLIBRARYPATHKey));
+    auto split_token = ":";
+    auto ld_library_path_str = ld_library_path_env + split_token;
+    auto pos = ld_library_path_str.find(split_token);
+    std::vector<std::string> ld_library_paths;
+    while (pos != ld_library_path_str.npos) {
+      auto ld_library_path = ld_library_path_str.substr(0, pos) + "/";
+      if (FindSoPath(ld_library_path, target_so, target_so_path) == kSuccess) {
+        return kSuccess;
+      }
+      ld_library_path_str = ld_library_path_str.substr(pos + 1, ld_library_path_str.size());
+      pos = ld_library_path_str.find(split_token);
+    }
+  }
+  return kSuccess;
 }
 
 inline Status DLSoOpen(const std::string &dl_path, const std::string &func_name, void **handle, void **function,
@@ -135,32 +152,6 @@ inline Status DLSoOpen(const std::string &dl_path, const std::string &func_name,
       MS_LOG(WARNING) << "Could not find " + func_name + " in " + dl_path + ", error: " << error;
       return Status(kMEFailed, "Could not find " + func_name + " in " + dl_path + ", error: " + error);
     }
-  }
-  return kSuccess;
-}
-
-inline Status DLSoSym(const std::string &dl_path, void *handle, const std::string &func_name, void **function) {
-  if (handle == nullptr) {
-    MS_LOG(WARNING) << "Input parameter handle cannot be nullptr";
-    return Status(kMEFailed, "Input parameter handle cannot be nullptr");
-  }
-  if (func_name.empty()) {
-    MS_LOG(WARNING) << "Input parameter func_name cannot be empty";
-    return Status(kMEFailed, "Input parameter func_name cannot be empty");
-  }
-  if (function == nullptr) {
-    MS_LOG(WARNING) << "Input parameter function cannot be nullptr";
-    return Status(kMEFailed, "Input parameter function cannot be nullptr");
-  }
-  auto get_dl_error = []() -> std::string {
-    auto error = dlerror();
-    return error == nullptr ? "" : error;
-  };
-  *function = dlsym(handle, func_name.c_str());
-  if (*function == nullptr) {
-    auto error = get_dl_error();
-    MS_LOG(WARNING) << "Could not find " + func_name + " in " + dl_path + ", error: " << error;
-    return Status(kMEFailed, "Could not find " + func_name + " in " + dl_path + ", error: " + error);
   }
   return kSuccess;
 }

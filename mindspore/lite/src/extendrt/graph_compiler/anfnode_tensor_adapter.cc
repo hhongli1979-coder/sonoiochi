@@ -75,6 +75,12 @@ InferTensor *TensorAdapter::ToTensor() {
       int32_shape[i] = static_cast<int32_t>(shape_[i]);
     }
   }
+
+  // Add by Acl feature
+  // if (name_ == "") {
+  //   name_ = tensor_name;
+  // }
+  
   auto *tensor = InferTensor::CreateTensor(name_, data_type_, int32_shape, data_, data_len_);
   if (tensor == nullptr) {
     return nullptr;
@@ -404,6 +410,7 @@ TensorAdapterPtr TensorAdapter::Create(const AbstractTensorPtr &abs_tensor, Form
   adapter->data_type_ = data_type;
   adapter->shape_ = shape_vector;
   adapter->format_ = format;
+  adapter->tensor_name_ = abs_tensor->name();
   return adapter;
 }
 
