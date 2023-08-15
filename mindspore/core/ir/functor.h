@@ -103,6 +103,14 @@ class MS_CORE_API ShapeCalcFunctor : public Functor {
   /// \param[in] unknown_inputs If i exists in 'unknown_inputs', the shape value of inputs[i] is unknown.
   /// \return Length of each shape that returned by Calc.
   virtual std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) const = 0;
+  bool operator==(const Value &rhs) const override {
+    if (this == &rhs) return true;
+    if (!rhs.isa<ShapeCalcFunctor>()) return false;
+    auto lvalue = ToValue();
+    auto &r = dynamic_cast<const ShapeCalcFunctor &>(rhs);
+    auto rvalue = r.ToValue();
+    return name_ == r.name_ && lvalue != nullptr && rvalue != nullptr && (*lvalue == *rvalue);
+  }
 };
 using ShapeCalcFunctorPtr = std::shared_ptr<ShapeCalcFunctor>;
 

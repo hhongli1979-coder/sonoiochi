@@ -35,12 +35,15 @@ class InferOperation {
   }
   ~InferOperation() = default;
   void DoInfer(const FrontendOpRunInfoPtr &op_run_info);
+  void DoGradInfer(const OpGradInfoPtr &op_grad_info);
   // Manage node abs cache.
   inline void ClearNodeAbsCache() { node_abs_cache_.clear(); }
-  void SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_info);
+  void SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_info, const abstract::AbstractBasePtr &out_abs);
   void SetNodeAbsCacheById(const std::string &id, const abstract::AbstractBasePtr &abs);
   void UpdateNodeAbsCacheById(const std::string &id, const abstract::AbstractBasePtr &abs);
   AbstractBasePtr GetNodeAbsById(const std::string &id) const;
+  void UpdateAbsCache(const std::string &arg_id, const ValuePtr &v, const abstract::BaseShapePtr &base_shape,
+                      const abstract::AbstractBasePtr &abs, size_t index);
   // Manage primitive output abstract cache.
   inline void ClearPrimAbsList() { prim_abs_list_.clear(); }
   // Manage constant flag primitive cache.
@@ -50,19 +53,20 @@ class InferOperation {
   inline bool only_single_op_run() const { return only_single_op_run_; }
 
  private:
-  void PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) const;
+  AbstractBasePtr PynativeInfer(const OpGradInfoPtr &op_grad_info, bool *should_be_cache) const;
   void SetNodeAbsById(const std::string &id, const abstract::AbstractBasePtr &abs);
   // Set abstract for each input value.
-  void SetInputAbstract(const FrontendOpRunInfoPtr &op_run_info);
-  AbstractBasePtr GetInputValueAbs(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &input_value,
-                                   size_t input_index);
-  AbstractBasePtr GetInputTupleValueAbstract(const FrontendOpRunInfoPtr &op_run_info,
-                                             const ValueSequencePtr &tuple_value, size_t input_index);
-  AbstractBasePtr GetAbstractByValue(const ValuePtr &value, size_t input_index, const std::string &input_id);
+  void SetInputAbstract(const OpGradInfoPtr &op_grad_info, bool is_unknown_infer);
+  AbstractBasePtr GetInputValueAbs(const OpGradInfoPtr &op_grad_info, const ValuePtr &input_value, size_t input_index,
+                                   bool is_unknown_infer);
+  AbstractBasePtr GetInputTupleValueAbstract(const OpGradInfoPtr &op_run_info, const ValueSequencePtr &tuple_value,
+                                             size_t input_index, bool is_unknown_infer);
+  AbstractBasePtr GetAbstractByValue(const ValuePtr &value, size_t input_index, const std::string &input_id,
+                                     bool is_unknown_infer);
   // Infer output abstract.
   void InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info);
-  bool GetOutputAbstractByCache(const FrontendOpRunInfoPtr &op_run_info) const;
-  void SaveOutputAbstractToCache(const FrontendOpRunInfoPtr &op_run_info);
+  AbstractBasePtr GetOutputAbstractByCache(const OpGradInfoPtr &op_grad_info, bool *should_be_cache) const;
+  void SaveOutputAbstractToCache(const OpGradInfoPtr &op_grad_info);
   void SaveSpecifiedOutputToCache(const std::string &op_name, const ValuePtrList &value_list,
                                   const AbstractBasePtrList &abs_list);
 

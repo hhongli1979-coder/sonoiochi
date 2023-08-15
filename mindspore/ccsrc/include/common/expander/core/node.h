@@ -31,7 +31,7 @@ using DAttr = std::vector<std::pair<std::string, ValuePtr>>;
 
 class COMMON_EXPORT Node : public std::enable_shared_from_this<Node> {
  public:
-  Node(const AnfNodePtr &node, Emitter *emitter);
+  Node(const AnfNodePtr &node, Emitter *emitter, bool is_depend_value_ = true);
   ~Node() = default;
 
   const AnfNodePtr &get() const { return anf_node_; }
@@ -70,6 +70,8 @@ class COMMON_EXPORT Node : public std::enable_shared_from_this<Node> {
   TypePtr type_{nullptr};
   // cache the value of node
   ValuePtr value_{nullptr};
+  // Is depening value
+  bool is_depend_value_{true};
 };
 using NodePtr = std::shared_ptr<Node>;
 using NodePtrList = std::vector<NodePtr>;

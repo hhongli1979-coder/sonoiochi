@@ -355,6 +355,12 @@ class PureShapeCalc : public ShapeCalcFunctor {
     infer_func_ = infer_func;
     return shared_from_base<PureShapeCalc>();
   }
+  bool operator==(const Value &rhs) const override {
+    if (this == &rhs) return true;
+    if (!rhs.isa<PureShapeCalc>()) return false;
+    auto &r = dynamic_cast<const PureShapeCalc &>(rhs);
+    return calc_func_ == r.calc_func_ && infer_func_ == r.infer_func_;
+  }
 
   CalcFunc calc_func_{nullptr};
   InferFunc infer_func_{nullptr};

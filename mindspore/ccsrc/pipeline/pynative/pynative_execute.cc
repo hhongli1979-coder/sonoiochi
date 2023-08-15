@@ -45,7 +45,7 @@ std::mutex PyNativeExecutor::instance_lock_;
 namespace {
 enum class AsyncRunOpArgsEnum : size_t { PY_PRIM = 0, PY_INPUTS, PY_ARGS_NUM };
 template <typename T, typename... Args>
-T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &... args) {
+T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &...args) {
   const auto &inst = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
   MS_EXCEPTION_IF_NULL(method);
@@ -271,14 +271,14 @@ void PyNativeExecutor::SetJitCompileStatus(bool is_compiling, const std::string 
 
 void PyNativeExecutor::SetDynamicInput(const py::object &obj, const py::args &args) const {
   grad_executor()->SaveDynamicInputsCells(obj, args);
-  if (grad_executor()->dynamic_shape()->enable_unknown_shape()) {
+  if (grad_executor()->dynamic_shape()->EnableUnknownShape()) {
     grad_executor()->dynamic_shape()->SetDynamicInput(obj, args);
   }
 }
 
 py::object PyNativeExecutor::GetDynamicInput(const py::object &actual_input) const {
   MS_LOG(DEBUG) << "Get dynamic shape for jit";
-  if (grad_executor()->dynamic_shape()->enable_unknown_shape()) {
+  if (grad_executor()->dynamic_shape()->EnableUnknownShape()) {
     return grad_executor()->dynamic_shape()->GetDynamicInput(actual_input);
   }
   return actual_input;

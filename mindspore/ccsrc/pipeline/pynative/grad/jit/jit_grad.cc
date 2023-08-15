@@ -303,7 +303,7 @@ void Jit::MakeAdjointForJit(const FrontendOpRunInfoPtr &op_run_info, const GradE
   // Connect grad graph of jit to context.
   (void)PyNativeAlgo::Common::SetValueGradInfo(op_run_info->real_out, top_cell, TensorGradType::kOpOutput);
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
-  if (grad_executor->dynamic_shape()->enable_unknown_shape() &&
+  if (grad_executor->dynamic_shape()->EnableUnknownShape() &&
       jit_forward_graph->output()->abstract()->BuildShape()->IsDynamic()) {
     MS_LOG(DEBUG) << "Set jit unknown shape out to abs cache";
     grad_executor->dynamic_shape()->SaveUnknownShapeAbsFromJit(op_run_info->real_out,

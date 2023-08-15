@@ -93,7 +93,11 @@ class TopCellInfo {
   inline void set_need_save_dynamic_detect_nodes(bool is_need_save_dynamic_detect_nodes) {
     is_need_save_dynamic_detect_nodes_ = is_need_save_dynamic_detect_nodes;
   }
+  inline void set_need_save_dynamic_detect_grad_nodes(bool is_need_save_dynamic_detect_grad_nodes) {
+    is_need_save_dynamic_detect_grad_nodes_ = is_need_save_dynamic_detect_grad_nodes;
+  }
   inline bool is_need_save_dynamic_detect_nodes() const { return is_need_save_dynamic_detect_nodes_; }
+  inline bool is_need_save_dynamic_detect_grad_nodes() const { return is_need_save_dynamic_detect_grad_nodes_; }
   inline pipeline::ResourcePtr resource() const { return resource_; }
   inline FuncGraphPtr fg() const {
     MS_EXCEPTION_IF_NULL(fg_);
@@ -103,8 +107,6 @@ class TopCellInfo {
   inline void set_has_call_graph(bool has_call_graph) { has_call_graph_ = has_call_graph; }
   inline const bool has_control_flow() const { return has_control_flow_; }
   inline void set_has_control_flow(bool has_control_flow) { has_control_flow_ = has_control_flow; }
-  inline const bool is_unknown_shape() const { return is_unknown_shape_; }
-  inline void set_is_unknown_shape(bool is_unknown_shape) { is_unknown_shape_ = is_unknown_shape; }
   inline void set_fg(const FuncGraphPtr &fg) { fg_ = fg; }
   inline const std::string &cell_id() const { return cell_id_; }
   inline const std::string &obj_id_with_grad_order() const { return obj_id_with_grad_order_; }
@@ -157,6 +159,20 @@ class TopCellInfo {
   }
   void SaveForwardOutputTensorInfoInBpropGraph(const FuncGraphPtr &func_graph);
   void ChangeTopCellInfo(const std::vector<BaseShapePtr> &args_new_shape);
+  void UpdateDynamicShapeStatus(bool is_unknown_shape, bool use_dynamic_shape_process,
+                                bool has_construct_unknown_shape_graph);
+  bool has_stop_gradient_op() { return has_stop_gradient_op_; }
+  void set_has_stop_gradient_op(bool has_stop_gradient_op) { has_stop_gradient_op_ = has_stop_gradient_op; }
+  inline bool is_unknown_shape() { return is_unknown_shape_; }
+  inline void set_is_unknown_shape(bool is_unknown_shape) { is_unknown_shape_ = is_unknown_shape; }
+  bool has_dynamic_output() { return has_dynamic_output_; }
+  void set_has_dynamic_output(bool has_dynamic_output) { has_dynamic_output_ = has_dynamic_output; }
+  bool has_construct_unknown_shape_graph() { return has_construct_unknown_shape_graph_; }
+  void set_has_construct_unknown_shape_graph(bool has_construct_unknown_shape_graph) {
+    has_construct_unknown_shape_graph_ = has_construct_unknown_shape_graph;
+  }
+  bool is_dynamic_structure() const { return is_dynamic_structure_; };
+  void set_is_dynamic_structure(bool is_dynamic_structure) { is_dynamic_structure_ = is_dynamic_structure; }
 
  private:
   void SetMultipleOutputToGraphInfoMap(const string &id, const AnfNodePtr &node) const;
@@ -174,9 +190,9 @@ class TopCellInfo {
   bool is_high_order_top_cell_{false};
   bool need_do_final_opt_{false};
   bool is_need_save_dynamic_detect_nodes_{false};
+  bool is_need_save_dynamic_detect_grad_nodes_{false};
   bool has_call_graph_{false};
   bool has_control_flow_{false};
-  bool is_unknown_shape_{false};
   size_t grad_order_{0};
   size_t op_index_{0};
   // Use kernel graph will change parameter size
@@ -202,6 +218,11 @@ class TopCellInfo {
   bool use_dynamic_shape_process_{false};
   // Judge whether need resume param grad info.
   bool resume_flag_{false};
+  bool has_stop_gradient_op_{false};
+  bool is_unknown_shape_{false};
+  bool has_dynamic_output_{false};
+  bool has_construct_unknown_shape_graph_{false};
+  bool is_dynamic_structure_{false};
 };
 using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
 }  // namespace pynative
