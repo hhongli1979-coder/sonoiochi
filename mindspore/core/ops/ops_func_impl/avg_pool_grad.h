@@ -22,13 +22,11 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameAvgPoolGrad = "AvgPoolGrad";
-class MIND_API AvgPoolGradFuncImpl: public OpFuncImpl {
+class MIND_API AvgPoolGradFuncImpl : public OpFuncImpl {
  public:
-  std::vector<ShapeVector> InferShape(const Primitive *primitive,
-                                      const std::vector<OpArgBase *> &input_args) const override;
-  TypePtr InferType(const Primitive *primitive, const std::vector<OpArgBase *> &input_args) const override;
+  BaseShapePtr InferShape(const Primitive *primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const Primitive *primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
-
 
 }  // namespace ops
 }  // namespace mindspore

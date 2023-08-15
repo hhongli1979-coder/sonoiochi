@@ -2,11 +2,11 @@
 avg_pool_grad:
   args:
     x_origin:
-      dtype: tensor
+      dtype: tuple[int]
     out_origin:
-      dtype: tensor
+      dtype: tuple[int]
     grad:
-      dtype: tensor
+      dtype: tuple[int]
     kernel_size:
       dtype: tuple[int]
       init: 1
