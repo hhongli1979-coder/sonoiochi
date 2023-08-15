@@ -53,9 +53,9 @@ bool DropoutGenMaskFusion::Run(const FuncGraphPtr &func_graph) {
   // Only pipeline parallel need run this pass
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
-  auto stages = parallel_context->pipeline_stage_split_num();
+  auto micros = parallel_context->pipeline_micro_size();
   auto grad_accu_num = parallel_context->grad_accumulation_step();
-  if (stages <= 1 && grad_accu_num <= 1) {
+  if (micros <= 1 && grad_accu_num <= 1) {
     return false;
   }
 
