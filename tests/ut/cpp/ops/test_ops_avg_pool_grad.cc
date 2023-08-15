@@ -40,7 +40,8 @@ struct AvgPoolGradDType {
   TypePtr out_dtype;
 };
 
-class TestAvgPoolGrad : public TestOps, public testing::WithParamInterface<std::tuple<AvgPoolGradShape, AvgPoolGradDType>> {};
+class TestAvgPoolGrad : public TestOps,
+                        public testing::WithParamInterface<std::tuple<AvgPoolGradShape, AvgPoolGradDType>> {};
 
 TEST_P(TestAvgPoolGrad, dyn_shape) {
   const auto &shape_param = std::get<0>(GetParam());
@@ -53,14 +54,14 @@ TEST_P(TestAvgPoolGrad, dyn_shape) {
   ASSERT_NE(x_origin, nullptr);
   auto expect = std::make_shared<abstract::AbstractTensor>(dtype_param.out_dtype, shape_param.out_shape);
   // auto out_abstract = AvgPoolGradFuncImpl::InferShape(prim, {x_origin});
-  auto out_abstract = opt::CppInferShapeAndType(prim, {x_origin});
+  auto out_abstract = AvgPoolGradFuncImpl::InferShape(prim, {x_origin});
   ASSERT_NE(out_abstract, nullptr);
   ASSERT_TRUE(*out_abstract == *expect);
 }
 
 auto AvgPoolGradDynTestCase = testing::ValuesIn({
   AvgPoolGradShape{{1, 3, 5, 5}, {1, 3, 5, 5}},
-  AvgPoolGradShape{{1, 3, -1, -1}, {1, 3, -1 ,-1}},
+  AvgPoolGradShape{{1, 3, -1, -1}, {1, 3, -1, -1}},
   AvgPoolGradShape{{-2}, {-2}},
 });
 
@@ -71,6 +72,6 @@ auto AvgPoolGradDTypeTestCase = testing::ValuesIn({
 });
 
 INSTANTIATE_TEST_CASE_P(TestAvgPoolGradGroup, TestAvgPoolGrad,
-                        testing::Combine(AvgPoolGradDynTestCase,AvgPoolGradDTypeTestCase));
+                        testing::Combine(AvgPoolGradDynTestCase, AvgPoolGradDTypeTestCase));
 }  // namespace ops
 }  // namespace mindspore

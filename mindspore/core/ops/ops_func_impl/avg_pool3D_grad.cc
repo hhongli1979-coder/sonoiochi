@@ -22,31 +22,32 @@
 
 namespace mindspore {
 namespace ops {
-std::vector<ShapeVector> AvgPool3DGradFuncImpl::InferShape(const Primitive *primitive,
-                                                           const std::vector<OpArgBase *> &input_args) const {
+BaseShapePtr AvgPool3DGradFuncImpl::InferShape(const Primitive *primitive,
+                                                           const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x = input_args[kInputIndex0];
   MS_EXCEPTION_IF_NULL(x);
-  auto in_shape = x->GetShape()[0];
+  BaseShapePtr base_shape = x->GetShape();
+  MS_EXCEPTION_IF_NULL(base_shape);
+  const auto &in_shape = base_shape->GetShapeVector();
   std::vector<ShapeVector> out_shapes;
 
   if (IsDynamicRank(in_shape)) {
     ShapeVector dyn_output(abstract::Shape::kShapeRankAny);
-    out_shapes.push_back(std::move(dyn_output));
+    return std::make_shared<abstract::Shape>(std::move(dyn_output));
   }
   const int64_t x_rank = 5;
-  (void) CheckAndConvertUtils::CheckInteger("x_origin_rank", SizeToLong(in_shape.size()), kEqual, x_rank, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("x_origin_rank", SizeToLong(in_shape.size()), kEqual, x_rank, prim_name);
 
   if (std::any_of(in_shape.begin(), in_shape.end(), [](int64_t a) { return a < -1; })) {
     MS_LOG(EXCEPTION) << "Input shape should be DynamicShape with -1, but got (" << in_shape << ").";
   }
 
-  out_shapes.push_back(std::move(in_shape));
-  return out_shapes;
+  return std::make_shared<abstract::Shape>(std::move(in_shape));
 }
 
-TypePtr AvgPool3DGradFuncImpl::InferType(const Primitive *primitive, const std::vector<OpArgBase *> &input_args) const {
+TypePtr AvgPool3DGradFuncImpl::InferType(const Primitive *primitive, const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   const int64_t input_num = 2;

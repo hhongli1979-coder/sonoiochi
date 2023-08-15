@@ -30,51 +30,52 @@
 
 namespace mindspore {
 namespace ops {
-struct AvgPoolGrad3DShape {
+struct AvgPool3DGradShape {
   ShapeVector x_shape;
   ShapeVector grads_shape;
   ShapeVector out_shape;
 };
 
-struct AvgPoolGrad3DDType {
+struct AvgPool3DGradDType {
   TypePtr x_dtype;
   TypePtr grads_dtype;
   TypePtr out_dtype;
 };
 
-class TestAvgPoolGrad3D : public TestOps, public testing::WithParamInterface<std::tuple<AvgPoolGrad3DShape, AvgPoolGrad3DDType>> {};
+class TestAvgPool3DGrad : public TestOps,
+                          public testing::WithParamInterface<std::tuple<AvgPool3DGradShape, AvgPool3DGradDType>> {};
 
-TEST_P(TestAvgPoolGrad3D, dyn_shape) {
+TEST_P(TestAvgPool3DGrad, dyn_shape) {
   const auto &shape_param = std::get<0>(GetParam());
   const auto &dtype_param = std::get<1>(GetParam());
-  // Primitive avg_pool_grad_prim(kNameAvgPoolGrad);
+  // Primitive avg_pool3D_grad_prim(kNameAvgPool3DGrad);
   // Primitive *prim = &avg_pool_grad_prim;
-  auto prim = std::make_shared<Primitive>(kNameAvgPoolGrad3D);
+  auto prim = std::make_shared<Primitive>(kNameAvgPool3DGrad);
 
   auto x = std::make_shared<abstract::AbstractTensor>(dtype_param.x_dtype, shape_param.x_shape);
   ASSERT_NE(x, nullptr);
   auto grads = std::make_shared<abstract::AbstractTensor>(dtype_param.grads_dtype, shape_param.grads_shape);
   ASSERT_NE(grads, nullptr);
   auto expect = std::make_shared<abstract::AbstractTensor>(dtype_param.out_dtype, shape_param.out_shape);
-  // auto out_abstract = AvgPoolGradFuncImpl::InferShape(prim, {x_origin});
-  auto out_abstract = opt::CppInferShapeAndType(prim, {x, grads});
+  auto out_abstract = AvgPool3DGradFuncImpl::InferShape(prim, {x_origin});
+  // auto out_abstract = opt::CppInferShapeAndType(prim, {x, grads});
   ASSERT_NE(out_abstract, nullptr);
   ASSERT_TRUE(*out_abstract == *expect);
 }
 
-auto AvgPoolGrad3DDynTestCase = testing::ValuesIn({
-  AvgPoolGrad3DShape{{1, 3, 5, 5, 5}, {1, 3, 5, 5, 5}, {1, 3, 5, 5, 5}},
-  AvgPoolGrad3DShape{{1, 3, -1, -1, -1}, {1, 3, -1 ,-1, -1}, {1, 3, -1, -1, -1}},
-  AvgPoolGrad3DShape{{-2}, {-2}, {-2}},
+auto AvgPool3DGradDynTestCase = testing::ValuesIn({
+  AvgPool3DGradShape{{1, 3, 5, 5, 5}, {1, 3, 5, 5, 5}, {1, 3, 5, 5, 5}},
+  AvgPool3DGradShape{{1, 3, -1, -1, -1}, {1, 3, -1, -1, -1}, {1, 3, -1, -1, -1}},
+  AvgPool3DGradShape{{-2}, {-2}, {-2}},
 });
 
-auto AvgPoolGrad3DDTypeTestCase = testing::ValuesIn({
-  AvgPoolGrad3DDType{kFloat16, kFloat16},
-  AvgPoolGrad3DDType{kFloat32, kFloat32},
-  AvgPoolGrad3DDType{kFloat64, kFloat64},
+auto AvgPool3DGradDTypeTestCase = testing::ValuesIn({
+  AvgPool3DGradDType{kFloat16, kFloat16},
+  AvgPool3DGradDType{kFloat32, kFloat32},
+  AvgPool3DGradDType{kFloat64, kFloat64},
 });
 
-INSTANTIATE_TEST_CASE_P(TestAvgPoolGrad3DGroup, TestAvgPoolGrad3D,
-                        testing::Combine(AvgPoolGrad3DDynTestCase,AvgPoolGrad3DDTypeTestCase));
+INSTANTIATE_TEST_CASE_P(TestAvgPool3DGradGroup, TestAvgPool3DGrad,
+                        testing::Combine(AvgPool3DGradDynTestCase, AvgPool3DGradDTypeTestCase));
 }  // namespace ops
 }  // namespace mindspore
