@@ -105,7 +105,8 @@ const std::map<std::string, std::vector<std::pair<size_t, TypeId>>> kTransInputD
   {kConv2DBackpropFilterOpName, {{3, kNumberTypeInt32}}},
   {kConv2DBackpropInputOpName, {{3, kNumberTypeInt32}}},
   {kOneHotOpName, {{2, kNumberTypeInt32}}},
-  {kLinSpaceOpName, {{3, kNumberTypeInt32}}}};
+  {kLinSpaceOpName, {{3, kNumberTypeInt32}}},
+  {kResizeBilinearOpName, {{3, kNumberTypeInt32}}}};
 
 // {node name | {{attr_name, dst_type}...}}
 const std::map<std::string, std::vector<std::pair<std::string, TypeId>>> kTransAttrDTypeMap = {
@@ -316,6 +317,7 @@ void DfGraphConvertor::InitLoopVar(std::vector<::ge::Operator> *init_input) {
   } else {
     MS_LOG(INFO) << "Run with normal(non-sink) mode, the iterator number will always be 1";
     ConfigManager::GetInstance().ResetIterNum();
+    return;
   }
   GeTensorDesc desc(GeShape(), ::ge::FORMAT_NCHW, ::ge::DT_INT64);
   auto var_iter_num = std::make_shared<Variable>("npu_runconfig/iterations_per_loop");
@@ -3050,6 +3052,17 @@ void DfGraphConvertor::ConvertAllToAllv(const CNodePtr &node) {
   (void)op->SetAttr("_is_inserted_by_ge", is_inserted);
 }
 
+void DfGraphConvertor::ConvertUniformReal(const CNodePtr &node) {
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    return;
+  }
+  auto op = adpt->generate(node);
+  MS_EXCEPTION_IF_NULL(op);
+  op_cache_[node.get()] = op;
+  (void)op->SetAttr("dtype", ::ge::DataType::DT_FLOAT);
+}
+
 void DfGraphConvertor::ConvertHcclNode(const CNodePtr &node) {
   OpAdapterPtr adpt = FindAdapter(node, training_);
   if (adpt == nullptr) {
@@ -3207,6 +3220,7 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
       {prim::kPrimSend->name(), &DfGraphConvertor::ConvertHcclNode},
       {prim::kPrimReceive->name(), &DfGraphConvertor::ConvertHcclNode},
       {prim::kPrimAllToAllv->name(), &DfGraphConvertor::ConvertAllToAllv},
+      {prim::kPrimUniformReal->name(), &DfGraphConvertor::ConvertUniformReal},
     };
 
   if (const auto it = auxiliary_node_converters.find(name); it != auxiliary_node_converters.cend()) {

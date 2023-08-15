@@ -350,8 +350,8 @@ class HeUniform(Initializer):
     .. math::
         boundary = \text{gain} \times \sqrt{\frac{3}{fan\_mode}}
 
-    where :math:`gain` is an optional scaling factor. If :math:`fan\_mode` is 'fan_in', it is the number of input units
-    of the weight tensor. If :math:`fan\_mode` is 'fan_out',
+    where :math:`gain` is an optional scaling factor. If :math:`fan\_mode` is ``'fan_in'``,
+    it is the number of input units of the weight tensor. If :math:`fan\_mode` is ``'fan_out'``,
     it is the number of output units of the weight tensor.
 
     For details of HeUniform algorithm, please check
@@ -487,7 +487,7 @@ class Identity(Initializer):
 class Sparse(Initializer):
     """
     Generates a 2 dimension sparse matrix array in order to initialize a tensor. The non-zero positions
-    will be filled with the value sampled from the normal distribution :math:`{N}(0, 0.01)`.
+    will be filled with the value sampled from the normal distribution :math:`{N}(0, sigma)`.
 
     Args:
          sparsity (float): The fraction of elements being set to zero in each column.
@@ -525,11 +525,11 @@ class Sparse(Initializer):
 class Dirac(Initializer):
     """
     Generates an array with the Dirac delta function in order to initialize a tensor.
-    It tries to preserves the identity of input for convolution layers.
-    For group convolution, each group of channels will be preserved respectively.
+    It's usually used in convolution layers, preserves as many identities of the inputs as possible.
 
     Args:
-        groups (int): The number of group in convolution layer. Default: ``1`` .
+        groups (int): The number of groups in convolution layer. Each group applies the same initialization.
+            Default: ``1`` .
 
     Raises:
         ValueError: If the dimension of the initialized tensor is not in [3, 4, 5].
@@ -628,11 +628,11 @@ class VarianceScaling(Initializer):
     Generates an random array with scaling in order to initialize a tensor.
     When `distribution` is 'truncated_normal' or 'untruncated_normal', the value will be sampled from truncated or
     untruncated normal distribution with a mean of 0 and a scaled standard deviation
-    :math:`stddev = \sqrt{\frac{scale}{n}}`. :math:`n` will be the number of input units if `mode` is 'fan_in',
+    :math:`stddev = \sqrt{\frac{scale}{n}}`. :math:`n` will be the number of input units if `mode` is ``'fan_in'``,
     while :math:`n` will be
-    the number of output units if `mode` is 'fan_out'. :math:`n` will be the average of 'fan_in' and 'fan_out'
-    if `mode` is 'fan_avg'.
-    When `distribution` is 'uniform', the value will be sampled from a uniform distribution within the limit of
+    the number of output units if `mode` is ``'fan_out'``. :math:`n` will be the average of ``'fan_in'``
+    and ``'fan_out'`` if `mode` is ``'fan_avg'``.
+    When `distribution` is ``'uniform'``, the value will be sampled from a uniform distribution within the limit of
     :math:`[-\sqrt{\frac{3*scale}{n}}, \sqrt{\frac{3*scale}{n}}]`.
 
     Args:
@@ -643,8 +643,8 @@ class VarianceScaling(Initializer):
 
     Raises:
         ValueError: If `scale` is not greater than 0.
-        ValueError: If `mode` is not 'fan_in', 'fan_out' or 'fan_avg'.
-        ValueError: If `distribution` is not 'uniform', 'truncated_normal' or 'untruncated_normal'.
+        ValueError: If `mode` is not ``'fan_in'``, ``'fan_out'`` or ``'fan_avg'``.
+        ValueError: If `distribution` is not ``'uniform'``, ``'truncated_normal'`` or ``'untruncated_normal'``.
 
     Examples:
         >>> import mindspore
