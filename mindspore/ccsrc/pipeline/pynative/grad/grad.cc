@@ -544,6 +544,11 @@ void GradExecutor::NewGraphInner(const py::object &obj, const py::args &args) {
   if (input_args_info->is_grad_topest_cell || input_args_info->grad_order > 1) {
     InitResourceAndDfBuilder(input_args_info);
   }
+  // C1.set_inputs, run C1(x); C2 is top cell, and run C2(x).
+  // C1 is top cell, run C1(x); C2 set_inputs, and run C2(x).
+  if (!input_args_info->is_grad_topest_cell && input_args_info->is_high_order_top_cell) {
+    dynamic_shape()->UpdateArgsAbsToUnknownShapeAbs(obj, args);
+  }
 }
 
 InputArgsInfoPtr GradExecutor::GetInputArgsInfo(const py::object &obj, const py::args &args) {
