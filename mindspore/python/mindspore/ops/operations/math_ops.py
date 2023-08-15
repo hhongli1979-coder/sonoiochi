@@ -1631,7 +1631,7 @@ class MatMul(Primitive):
         self.add_prim_attr('transpose_x2', self.transpose_b)
 
 
-class BatchMatMul(Primitive):
+class BatchMatMul(PrimitiveWithCheck):
     r"""
     Computes matrix multiplication between two tensors by batch.
 
@@ -1693,6 +1693,13 @@ class BatchMatMul(Primitive):
         self.add_prim_attr('adj_x1', self.transpose_a)
         self.add_prim_attr('adj_x2', self.transpose_b)
 
+    def infer_value(self, x1, x2):
+        if x1 is not None and x2 is not None:
+            x1 = x1.asnumpy().T if self.transpose_a else x1.asnumpy()
+            x2 = x2.asnumpy().T if self.transpose_b else x2.asnumpy()
+            return Tensor(np.matmul(x1, x2))
+        return None
+
 
 class Betainc(Primitive):
     r"""
@@ -1753,7 +1760,7 @@ class Betainc(Primitive):
         self.init_prim_io_names(inputs=['a', 'b', 'x'], outputs=['output'])
 
 
-class CumSum(Primitive):
+class CumSum(PrimitiveWithCheck):
     """
     Computes the cumulative sum of input tensor along axis.
 
@@ -1826,6 +1833,11 @@ class CumSum(Primitive):
         validator.check_value_type('exclusive', exclusive, [bool], cls_name)
         validator.check_value_type('reverse', reverse, [bool], cls_name)
         self.init_prim_io_names(inputs=['x', 'axis'], outputs=['y'])
+
+    def infer_value(self, x, axis):
+        if x is not None and axis is not None:
+            return Tensor(np.cumsum(x.asnumpy(), axis))
+        return None
 
 
 class AddN(Primitive):
