@@ -1,0 +1,17 @@
+sequence_add:
+    description: |    
+        Add elements of two sequence together.
+
+            Args:
+            input_1 (Union[List, Tuple]): The first sequence for sequence addition.
+            input_2 (Union[List, Tuple]): The second sequence for sequence addition.
+
+            Returns:
+            List/Tuple, Dynamic length sequence after addition.
+
+            Raises:
+            TypeError: The 'input_1' and 'input_2' are not both list or tuple.
+            TypeError: Both of 'input_1' and 'input_2' are not dynamic length sequence.
+
+            Supported Platforms:
+            "Ascend", "GPU", "CPU"
