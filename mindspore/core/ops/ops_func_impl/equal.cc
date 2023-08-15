@@ -20,24 +20,15 @@
 
 namespace mindspore {
 namespace ops {
-<<<<<<< HEAD:mindspore/core/ops/ops_func_impl/equal.cc
 BaseShapePtr EqualFuncImpl::InferShape(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
-=======
-std::vector<ShapeVector> EqualFuncImpl::InferShape(const Primitive *primitive,
-                                                   const std::vector<OpArgBase *> &input_args) const {
->>>>>>> dynamic shape : equal:mindspore/core/ops/ops_func_impl/equal.cc
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   MS_EXCEPTION_IF_NULL(input_args[kIndex1]);
   return BroadCastInferShape(primitive->name(), input_args);
 }
 
-<<<<<<< HEAD:mindspore/core/ops/ops_func_impl/equal.cc
 TypePtr EqualFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-=======
-TypePtr EqualFuncImpl::InferType(const Primitive *primitive, const std::vector<OpArgBase *> &input_args) const {
->>>>>>> dynamic shape : equal:mindspore/core/ops/ops_func_impl/equal.cc
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   MS_EXCEPTION_IF_NULL(input_args[kIndex1]);
