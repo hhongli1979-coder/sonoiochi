@@ -22,8 +22,8 @@
 
 namespace mindspore {
 namespace ops {
-std::vector<ShapeVector> AvgPool3DGradFuncImpl::InferShape(const Primitive* primitive,
-                                                                                                                                     const std::vector<OpArgBase *> &input_args) const {
+std::vector<ShapeVector> AvgPool3DGradFuncImpl::InferShape(const Primitive *primitive,
+                                                           const std::vector<OpArgBase *> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x = input_args[kInputIndex0];
@@ -54,7 +54,7 @@ TypePtr AvgPool3DGradFuncImpl::InferType(const Primitive *primitive, const std::
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto grad_dtype = input_args.back()->BuildType();
+  auto grad_dtype = input_args.back()->GetType();
   std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);

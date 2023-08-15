@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace ops {
 std::vector<ShapeVector> AvgPoolGradFuncImpl::InferShape(const Primitive *primitive,
-                                                                                                                               const std::vector<OpArgBase *> &input_args) const {
+                                                         const std::vector<OpArgBase *> &input_args) const {
   // input_args: x, y, dout, return x.shape
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
