@@ -53,7 +53,10 @@ BaseShapePtr AvgPoolGradFuncImpl::InferShape(const PrimitivePtr &primitive,
 TypePtr AvgPoolGradFuncImpl::InferType(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
   // input_args: x, y, dout, return x.type
-  return input_args[kInputIndex0]->GetType();
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto input_type = input_args[kInputIndex0]->GetType();
+  MS_EXCEPTION_IF_NULL(input_type);
+  return input_type;
 }
 }  // namespace ops
 }  // namespace mindspore
