@@ -14,4 +14,4 @@ tables >= 3.6.1             # for st test
 easydict >= 1.9             # for st test
 onnxruntime >= 1.6.0        # for st test
 psutil >= 5.7.0
-astunparse >= 1.6.3
+astunparse >=1.6.3 
