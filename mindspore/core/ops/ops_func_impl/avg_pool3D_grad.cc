@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace ops {
 BaseShapePtr AvgPool3DGradFuncImpl::InferShape(const Primitive *primitive,
-                                                           const std::vector<AbstractBasePtr> &input_args) const {
+                                               const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x = input_args[kInputIndex0];
@@ -47,7 +47,8 @@ BaseShapePtr AvgPool3DGradFuncImpl::InferShape(const Primitive *primitive,
   return std::make_shared<abstract::Shape>(std::move(in_shape));
 }
 
-TypePtr AvgPool3DGradFuncImpl::InferType(const Primitive *primitive, const std::vector<AbstractBasePtr> &input_args) const {
+TypePtr AvgPool3DGradFuncImpl::InferType(const Primitive *primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   const int64_t input_num = 2;
