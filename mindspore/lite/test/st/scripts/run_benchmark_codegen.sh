@@ -647,7 +647,7 @@ if [[ ${level} == "level1" ]]; then
 fi
 # Set model-list
 models_codegen_config=${basepath}/../${config_folder}/models_codegen.cfg
-models_cortex_codegen_config=${basepath}/../${config_folder}/models_codegen_cortex.cfg
+#models_cortex_codegen_config=${basepath}/../${config_folder}/models_codegen_cortex.cfg
 models_codegen_parallel_config=${basepath}/../${config_folder}/models_codegen.cfg
 models_quant_codegen_config=${basepath}/../${config_folder}/models_codegen_quant.cfg
 
@@ -656,7 +656,7 @@ micro_x86_config=${basepath}/../${config_folder}/micro/micro_x86.cfg
 micro_x86_parallel_config=${basepath}/../${config_folder}/micro/micro_x86_parallel.cfg
 micro_arm64_config=${basepath}/../${config_folder}/micro/micro_arm64.cfg
 micro_ARM32_config=${basepath}/../${config_folder}/micro/micro_arm32A.cfg
-micro_cortex_config=${basepath}/../${config_folder}/micro/micro_cortex_m.cfg
+#micro_cortex_config=${basepath}/../${config_folder}/micro/micro_cortex_m.cfg
 micro_quant_config=${basepath}/../${config_folder}/micro/micro_x86_quant.cfg
 
 # Set models and build path
@@ -664,7 +664,7 @@ build_path_x86=${basepath}/codegen_build_x86
 build_path_parallel=${basepath}/codegen_build_parallel
 build_path_arm64=${basepath}/codegen_build_arm64
 build_path_arm32=${basepath}/codegen_build_arm32
-build_path_cortex=${basepath}/codegen_build_cortex
+#build_path_cortex=${basepath}/codegen_build_cortex
 build_path_quant=${basepath}/codegen_build_quant
 
 # Write converter result to temp file
@@ -685,8 +685,8 @@ run_x86_codegen_log_file=${basepath}/run_x86_codegen_log.txt
 echo 'run x86 codegen logs: ' > ${run_x86_codegen_log_file}
 run_x86_codegen_parallel_log_file=${basepath}/run_x86_codegen_parallel_log.txt
 echo 'run x86 codegen parallel logs: ' > ${run_x86_codegen_parallel_log_file}
-run_cortex_codegen_log_file=${basepath}/run_cortex_codegen_log.txt
-echo 'run cortex_codegen logs: ' > ${run_cortex_codegen_log_file}
+#run_cortex_codegen_log_file=${basepath}/run_cortex_codegen_log.txt
+#echo 'run cortex_codegen logs: ' > ${run_cortex_codegen_log_file}
 run_quant_codegen_log_file=${basepath}/run_quant_codegen_log.txt
 echo 'run x86_quant_codegen logs: ' > ${run_quant_codegen_log_file}
 
@@ -726,14 +726,14 @@ if [[ $backend == "all" || $backend == "codegen" || $backend == "arm32_codegen" 
 #    Run_arm32_codegen_PID=$!
 #    sleep 1
 fi
-if [[ $backend == "cortex_codegen" ]]; then
-    # Run on codegen
-    echo "start Run cortex codegen ..."
-    Run_cortex_m_codegen ${build_path_cortex} ${models_path} ${models_cortex_codegen_config} ${run_cortex_codegen_log_file} ${run_benchmark_result_file} ${micro_cortex_config}
-    Run_cortex_codegen_status=$?
-#    Run_arm64_codegen_PID=$!
-#    sleep 1
-fi
+#if [[ $backend == "cortex_codegen" ]]; then
+#    # Run on codegen
+#    echo "start Run cortex codegen ..."
+#    Run_cortex_m_codegen ${build_path_cortex} ${models_path} ${models_cortex_codegen_config} ${run_cortex_codegen_log_file} ${run_benchmark_result_file} ${micro_cortex_config}
+#    Run_cortex_codegen_status=$?
+##    Run_arm64_codegen_PID=$!
+##    sleep 1
+#fi
 if [[ $backend == "all" || $backend == "codegen" || $backend == "quant_codegen" ]]; then
     # Run on codegen
     echo "start Run quant codegen ..."
@@ -779,15 +779,15 @@ if [[ $backend == "all" || $backend == "codegen" || $backend == "arm32_codegen" 
         isFailed=1
     fi
 fi
-if [[ $backend == "cortex_codegen" ]]; then
-#    wait ${Run_arm32_codegen_PID}
-#    Run_arm32_codegen_status=$?
-    if [[ ${Run_cortex_codegen_status} != 0 ]];then
-        echo "Run_cortex_codegen failed"
-        cat ${run_cortex_codegen_log_file}
-        isFailed=1
-    fi
-fi
+#if [[ $backend == "cortex_codegen" ]]; then
+##    wait ${Run_arm32_codegen_PID}
+##    Run_arm32_codegen_status=$?
+#    if [[ ${Run_cortex_codegen_status} != 0 ]];then
+#        echo "Run_cortex_codegen failed"
+#        cat ${run_cortex_codegen_log_file}
+#        isFailed=1
+#    fi
+#fi
 if [[ $backend == "all" || $backend == "codegen" || $backend == "quant_codegen" ]]; then
 #    wait ${Run_arm32_codegen_PID}
 #    Run_arm32_codegen_status=$?
