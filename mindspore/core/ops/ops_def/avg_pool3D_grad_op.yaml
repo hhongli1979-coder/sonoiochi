@@ -11,7 +11,7 @@ avg_pool3D_grad:
     strides:
       dtype: tuple[int]
       init: 1
-    pad:
+    pads:
       dtype: tuple[int]
       init: 0
     ceil_mode:

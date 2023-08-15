@@ -19,14 +19,15 @@
 #include "ops/op_name.h"
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
-BaseShapePtr AvgPoolGradFuncImpl::InferShape(const Primitive *primitive,
+BaseShapePtr AvgPoolGradFuncImpl::InferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) const {
   // input_args: x, y, dout, return x.shape
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
+  const auto prim_name = primitive->name();
   auto x = input_args[kInputIndex0];
   MS_EXCEPTION_IF_NULL(x);
   BaseShapePtr base_shape = x->GetShape();
@@ -38,8 +39,9 @@ BaseShapePtr AvgPoolGradFuncImpl::InferShape(const Primitive *primitive,
     ShapeVector dyn_output(abstract::Shape::kShapeRankAny);
     return std::make_shared<abstract::Shape>(std::move(dyn_output));
   }
-  const int64_t x_rank = 4;
-  (void)CheckAndConvertUtils::CheckInteger("x_origin_rank", SizeToLong(in_shape.size()), kEqual, x_rank, prim_name);
+
+  MS_CHECK_VALUE(in_shape.size() == 4, CheckAndConvertUtils::FormatCheckIntegerMsg(
+                                         "rank of x", SizeToLong(in_shape.size()), kEqual, 4, primitive));
 
   if (std::any_of(in_shape.begin(), in_shape.end(), [](int64_t a) { return a < -1; })) {
     MS_LOG(EXCEPTION) << "Input shape should be DynamicShape with -1, but got (" << in_shape << ").";
@@ -48,10 +50,13 @@ BaseShapePtr AvgPoolGradFuncImpl::InferShape(const Primitive *primitive,
   return std::make_shared<abstract::Shape>(std::move(in_shape));
 }
 
-TypePtr AvgPoolGradFuncImpl::InferType(const Primitive *primitive,
+TypePtr AvgPoolGradFuncImpl::InferType(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
   // input_args: x, y, dout, return x.type
-  return input_args[kInputIndex0]->GetType();
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto input_type = input_args[kInputIndex0]->GetType();
+  MS_EXCEPTION_IF_NULL(input_type);
+  return input_type;
 }
 }  // namespace ops
 }  // namespace mindspore

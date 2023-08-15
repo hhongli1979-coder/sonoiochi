@@ -48,8 +48,7 @@ class TestAvgPool3DGrad : public TestOps,
 TEST_P(TestAvgPool3DGrad, dyn_shape) {
   const auto &shape_param = std::get<0>(GetParam());
   const auto &dtype_param = std::get<1>(GetParam());
-  // Primitive avg_pool3D_grad_prim(kNameAvgPool3DGrad);
-  // Primitive *prim = &avg_pool_grad_prim;
+  ;
   auto prim = std::make_shared<Primitive>(kNameAvgPool3DGrad);
 
   auto x = std::make_shared<abstract::AbstractTensor>(dtype_param.x_dtype, shape_param.x_shape);
@@ -58,7 +57,6 @@ TEST_P(TestAvgPool3DGrad, dyn_shape) {
   ASSERT_NE(grads, nullptr);
   auto expect = std::make_shared<abstract::AbstractTensor>(dtype_param.out_dtype, shape_param.out_shape);
   auto out_abstract = AvgPool3DGradFuncImpl::InferShape(prim, {x_origin});
-  // auto out_abstract = opt::CppInferShapeAndType(prim, {x, grads});
   ASSERT_NE(out_abstract, nullptr);
   ASSERT_TRUE(*out_abstract == *expect);
 }
@@ -70,9 +68,9 @@ auto AvgPool3DGradDynTestCase = testing::ValuesIn({
 });
 
 auto AvgPool3DGradDTypeTestCase = testing::ValuesIn({
-  AvgPool3DGradDType{kFloat16, kFloat16},
-  AvgPool3DGradDType{kFloat32, kFloat32},
-  AvgPool3DGradDType{kFloat64, kFloat64},
+  AvgPool3DGradDType{kFloat16, kFloat16, kFloat16},
+  AvgPool3DGradDType{kFloat32, kFloat32, kFloat32},
+  AvgPool3DGradDType{kFloat64, kFloat64, kFloat64},
 });
 
 INSTANTIATE_TEST_CASE_P(TestAvgPool3DGradGroup, TestAvgPool3DGrad,

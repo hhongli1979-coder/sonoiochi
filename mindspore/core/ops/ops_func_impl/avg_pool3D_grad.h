@@ -24,8 +24,8 @@ namespace ops {
 constexpr auto kNameAvgPool3DGrad = "AvgPool3DGrad";
 class MIND_API AvgPool3DGradFuncImpl : public OpFuncImpl {
  public:
-  BaseShapePtr InferShape(const Primitive *primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  TypePtr InferType(const Primitive *primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
 
 }  // namespace ops
