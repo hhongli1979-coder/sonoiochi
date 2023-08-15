@@ -39,12 +39,11 @@
 #endif
 #endif
 #define MS_CHECK_VALUE(cond, msg)        \
-  {                                      \
+  do {                                   \
     if (MS_UNLIKELY(!(cond))) {          \
       MS_EXCEPTION(ValueError) << (msg); \
     }                                    \
-  }                                      \
-  while (0)
+  } while (0)
 
 namespace mindspore::ops {
 // ArrayValue functions as a std::vector that verifies unknown values. ArrayValue uses std::vector<T> to hold the
