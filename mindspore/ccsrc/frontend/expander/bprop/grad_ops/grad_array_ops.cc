@@ -1658,11 +1658,11 @@ REG_BPROP_BUILDER("ConjugateTranspose").SetUnusedInputs({i0, i2}).SetBody(BODYFU
   return {ib->Emit("ConjugateTranspose", {dout, ib->Value<ShapeVector>(res_perm)}), ib->OutZeros(perm)};
 });
 
-REG_BPROP_BUILDER("Triu").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
-  auto diagonal = GetValue<int64_t>(ib->GetAttr("diagonal"));
-  auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("Triu", {dout}, {{"diagonal", MakeValue(diagonal)}});
-  return {dx};
+REG_BPROP_BUILDER("Triu").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+  auto diagonal = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("Triu", {dout, diagonal});
+  return {dx, ib->OutZeros(diagonal)};
 });
 
 REG_BPROP_BUILDER("CheckNumerics").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
@@ -1690,11 +1690,11 @@ REG_BPROP_BUILDER("ResizeNearestNeighborV2").SetUnusedInputs({i0, i1, i2}).SetBo
   return {dx, ib->OutZeros(grad_in_size)};
 });
 
-REG_BPROP_BUILDER("Tril").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
-  auto diagonal = GetValue<int64_t>(ib->GetAttr("diagonal"));
-  auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("Tril", {dout}, {{"diagonal", MakeValue(diagonal)}});
-  return {dx};
+REG_BPROP_BUILDER("Tril").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+  auto diagonal = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("Tril", {dout, diagonal});
+  return {dx, ib->OutZeros(diagonal)};
 });
 
 REG_BPROP_BUILDER("SegmentSum").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {

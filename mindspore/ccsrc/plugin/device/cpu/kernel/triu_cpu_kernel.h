@@ -19,7 +19,6 @@
 
 #include <map>
 #include <vector>
-#include "ops/triu.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
@@ -42,7 +41,6 @@ class TriuCpuKernelMod : public NativeCpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  int64_t diagonal_{0};
   std::vector<int64_t> input_shape_;
   size_t input_dims_{0};
   TypeId input_dtype_{kTypeUnknown};

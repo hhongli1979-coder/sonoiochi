@@ -1,0 +1,11 @@
+#operator triu
+triu:
+  args:
+    x:
+      dtype: tensor
+    diagonal:
+      dtype: int
+      init: 0
+  returns:
+    output:
+      dtype: tensor
