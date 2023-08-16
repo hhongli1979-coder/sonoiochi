@@ -109,14 +109,14 @@ std::vector<GraphSegmentPtr> DefaultGraphCompiler::Partition(const FuncGraphPtr 
 
   // if the context target is cpu, graph should convert to NHWC, call related pass
   // convert the graph to NHWC format, this is because current nnacl ops only support NHWC
-  if (!inner_context_->IsDeviceTypeEnabled(lite::DT_ASCEND)) {
-    // only enable CPU, change to NHWC format
-    auto status = FuncGraphUtils::UnifyGraphToNHWCFormat(graph);
-    if (status != kSuccess) {
-      MS_LOG(ERROR) << "DefaultGraphCompiler::Partition unify graph to NHWC failed";
-      return {};
-    }
-  }
+  // if (!inner_context_->IsDeviceTypeEnabled(lite::DT_ASCEND)) {
+  //   // only enable CPU, change to NHWC format
+  //   auto status = FuncGraphUtils::UnifyGraphToNHWCFormat(graph);
+  //   if (status != kSuccess) {
+  //     MS_LOG(ERROR) << "DefaultGraphCompiler::Partition unify graph to NHWC failed";
+  //     return {};
+  //   }
+  // }
 
   // multi_target set false
   bool is_multi_target;
