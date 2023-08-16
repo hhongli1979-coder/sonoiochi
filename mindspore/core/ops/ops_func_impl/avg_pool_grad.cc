@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,6 @@
 
 #include "ops/ops_func_impl/avg_pool_grad.h"
 
-#include "ops/op_name.h"
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "ops/op_utils.h"
@@ -25,26 +24,28 @@ namespace mindspore {
 namespace ops {
 BaseShapePtr AvgPoolGradFuncImpl::InferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) const {
-  // input_args: x, y, dout, return x.shape
   MS_EXCEPTION_IF_NULL(primitive);
   const auto prim_name = primitive->name();
   auto x = input_args[kInputIndex0];
   MS_EXCEPTION_IF_NULL(x);
-  BaseShapePtr base_shape = x->GetShape();
+  auto base_shape = x->GetShape();
   MS_EXCEPTION_IF_NULL(base_shape);
   const auto &in_shape = base_shape->GetShapeVector();
   std::vector<ShapeVector> out_shapes;
 
+  // dynamic rank
   if (IsDynamicRank(in_shape)) {
     ShapeVector dyn_output(abstract::Shape::kShapeRankAny);
     return std::make_shared<abstract::Shape>(std::move(dyn_output));
   }
 
+  // dynamic shape or fixed shape
   MS_CHECK_VALUE(in_shape.size() == 4, CheckAndConvertUtils::FormatCheckIntegerMsg(
                                          "rank of x", SizeToLong(in_shape.size()), kEqual, 4, primitive));
 
   if (std::any_of(in_shape.begin(), in_shape.end(), [](int64_t a) { return a < -1; })) {
-    MS_LOG(EXCEPTION) << "Input shape should be DynamicShape with -1, but got (" << in_shape << ").";
+    MS_LOG(EXCEPTION) << "The dimension of the input shape should be greater than or equal to -1,
+                         but got(" << in_shape << ").";
   }
 
   return std::make_shared<abstract::Shape>(std::move(in_shape));
@@ -52,11 +53,10 @@ BaseShapePtr AvgPoolGradFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr AvgPoolGradFuncImpl::InferType(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
-  // input_args: x, y, dout, return x.type
   MS_EXCEPTION_IF_NULL(primitive);
   auto input_type = input_args[kInputIndex0]->GetType();
   MS_EXCEPTION_IF_NULL(input_type);
-  return input_type;
+  return input_type->Clone();
 }
 }  // namespace ops
 }  // namespace mindspore

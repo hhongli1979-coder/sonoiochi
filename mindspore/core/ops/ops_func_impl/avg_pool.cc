@@ -17,11 +17,11 @@
 #include "ops/ops_func_impl/avg_pool.h"
 #include <algorithm>
 #include "abstract/dshape.h"
-#include "ops/op_name.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {

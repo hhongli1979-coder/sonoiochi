@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,6 @@
 
 #include "ops/ops_func_impl/avg_pool3D_grad.h"
 
-#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
 #include "ops/op_utils.h"
@@ -43,7 +42,8 @@ BaseShapePtr AvgPool3DGradFuncImpl::InferShape(const PrimitivePtr &primitive,
                                          "rank of x", SizeToLong(in_shape.size()), kEqual, 5, primitive));
 
   if (std::any_of(in_shape.begin(), in_shape.end(), [](int64_t a) { return a < -1; })) {
-    MS_LOG(EXCEPTION) << "Input shape should be DynamicShape with -1, but got (" << in_shape << ").";
+    MS_LOG(EXCEPTION) << "The dimension of the input shape should be greater than or equal to -1,
+                         but got(" << in_shape << ").";
   }
 
   return std::make_shared<abstract::Shape>(std::move(in_shape));
@@ -52,21 +52,9 @@ BaseShapePtr AvgPool3DGradFuncImpl::InferShape(const PrimitivePtr &primitive,
 TypePtr AvgPool3DGradFuncImpl::InferType(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto op_name = primitive->name();
-  const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("input size", SizeToLong(input_args.size()), kEqual, input_num, op_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  auto grad_dtype = input_args.back()->GetType();
-  std::set<TypePtr> valid_types = {kFloat16, kFloat32};
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
-  if (is_gpu) {
-    valid_types = {kFloat16, kFloat32, kFloat64};
-  }
-  return CheckAndConvertUtils::CheckTensorTypeValid("grad", grad_dtype, valid_types, op_name);
+  auto input_type = input_args[kInputIndex0]->GetType();
+  MS_EXCEPTION_IF_NULL(input_type);
+  return input_type->Clone();
 }
 
 }  // namespace ops

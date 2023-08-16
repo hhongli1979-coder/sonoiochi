@@ -2,9 +2,9 @@
 avg_pool3D_grad:
   args:
     origin_input_shape:
-      dtype: tuple[int]
+      dtype: tensor
     grads:
-      dtype: tuple[int]
+      dtype: tensor
     kernel_size:
       dtype: tuple[int]
       init: 1
