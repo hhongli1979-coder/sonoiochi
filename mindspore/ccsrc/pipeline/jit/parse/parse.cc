@@ -1899,9 +1899,7 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
       // Record the flag for side effect operate.
       auto interpret_cnode = interpret_node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(interpret_cnode);
-      const auto &prim = GetValueNode<PrimitivePtr>(interpret_cnode->input(0));
-      MS_EXCEPTION_IF_NULL(prim);
-      prim->set_attr("need_convert", MakeValue(true));
+      interpret_cnode->AddAttr("need_convert", MakeValue(true));
       return interpret_node;
     }
   }

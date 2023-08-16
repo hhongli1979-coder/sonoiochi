@@ -24,7 +24,7 @@ from mindspore.common.parameter import Parameter
 from mindspore import jit
 import mindspore.amp as amp
 import mindspore.nn as nn
-from mindspore.common.initializer import One
+from mindspore.common.initializer import One, Normal
 
 ms.set_context(mode=ms.GRAPH_MODE)
 
@@ -484,3 +484,39 @@ def test_fallback_save_load_with_annotation():
         shutil.rmtree(path)
     except FileNotFoundError:
         pass
+
+
+class TransformerNet(nn.Cell):
+    def __init__(self, file):
+        super().__init__()
+        self.file = file
+        self.transformer = nn.Transformer(d_model=10, nhead=2)
+        self.dense = nn.Dense(10, 1)
+
+    def construct(self, x, tgt):
+        transformer_out = self.transformer(x, tgt)
+        dense_output = self.dense(transformer_out[-1])
+        np.save(self.file, dense_output.asnumpy())
+        return dense_output.asnumpy(), Tensor(np.array([1, 2]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_tensor_save_with_side_effect():
+    """
+    Feature: JIT Fallback
+    Description: Test fallback with side effect operate from third-party module.
+    Expectation: No exception.
+    """
+    file_path = './Tensor'
+    model = TransformerNet(file_path)
+    input1_1 = Tensor(shape=(20, 32, 10), dtype=ms.float32, init=One())
+    input1_2 = Tensor(shape=(20, 32, 10), dtype=ms.float32, init=Normal())
+
+    dense_output, tensor_out = model(input1_1, input1_2)
+    assert np.allclose(dense_output, np.load('./Tensor.npy'))
+    os.remove('./Tensor.npy')
+    assert (tensor_out.asnumpy() == [1, 2]).all()
