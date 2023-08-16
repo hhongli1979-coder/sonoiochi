@@ -208,6 +208,22 @@ std::vector<std::vector<tensor::TensorPtr>> GetRunGraphInputs(const GraphCompile
     std::vector<tensor::TensorPtr> input_tensors;
     MS_EXCEPTION_IF_NULL(kernel_graph);
     for (const auto &input_node : kernel_graph->input_nodes()) {
+      // if input_node if from ValueNode,
+      // push Tensor of ValueNode to input_tensors.
+      if (input_node->isa<Parameter>()) {
+        auto parameter = input_node->cast<ParameterPtr>();
+        MS_EXCEPTION_IF_NULL(parameter);
+        if (parameter->has_user_data("forward_output")) {
+          auto value = parameter->user_data<Value>("forward_output");
+          auto tensor = value->cast<tensor::TensorPtr>();
+          MS_EXCEPTION_IF_NULL(tensor);
+          (void)input_tensors.emplace_back(tensor);
+          MS_LOG(DEBUG) << "Get forward output tensor " << tensor->ToString()
+                        << " for graph input, address:" << tensor->device_address().get();
+          continue;
+        }
+      }
+
       auto element_pair = kernel_graph->GetElementInTupleBackendFrontIndexMap(input_node);
       if (element_pair.first) {
         PushTupleTensor(args, origin_parameters, element_pair.first, element_pair.second, &flatten_values,

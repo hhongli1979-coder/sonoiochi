@@ -1858,6 +1858,24 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructPackKernelGraph(const Func
   return graph;
 }
 
+bool IsForwardOutputNode(const AnfNodePtr &node) {
+  if (!node->isa<ValueNode>()) {
+    return false;
+  }
+  auto value_node = node->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto value = value_node->value();
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor->is_forward_output()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
                                                std::vector<KernelGraphPtr> *all_out_graph, DeviceType device_target,
                                                const KernelGraphPtr &graph) {
@@ -1881,6 +1899,9 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
     graph_inputs->push_back(new_parameter);
     graph->FrontBackendMapAdd(node, new_parameter);
   }
+
+  std::vector<ParameterPtr> added_parameters;
+
   for (const auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<Parameter>()) {
@@ -1889,6 +1910,20 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
     MS_LOG(DEBUG) << "Start create new node, node = " << node->DebugString();
     // Create value node
     if (node->isa<ValueNode>()) {
+      // todo: add ge check
+      if (IsForwardOutputNode(node)) {
+        auto graph_inputs = graph->MutableInputs();
+        MS_EXCEPTION_IF_NULL(graph_inputs);
+        auto new_parameter = graph->NewParameter(node->abstract());
+        new_parameter->IncreaseUsedGraphCount();
+        graph_inputs->push_back(new_parameter);
+
+        new_parameter->set_user_data("forward_output", node->cast<ValueNodePtr>()->value());
+        graph->FrontBackendMapAdd(node, new_parameter);
+        (void)added_parameters.emplace_back(new_parameter);
+        MS_LOG(DEBUG) << "Replace ValueNode " << node->DebugString() << " to Parameter "
+                      << new_parameter->DebugString();
+      }
       // Create common value node
       if (!IsValueNode<FuncGraph>(node)) {
         (void)CreateNewValueNode(node, graph.get());
@@ -1913,6 +1948,13 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
   }
 
   AddParameterToGraphInputs(func_graph->parameters(), graph.get());
+  // Add ValueNode-Parameter to graph.
+  for (auto &parameter : added_parameters) {
+    auto graph_inputs = graph->MutableInputs();
+    MS_EXCEPTION_IF_NULL(graph_inputs);
+    graph_inputs->emplace_back(parameter);
+  }
+
   FuncGraphManagerPtr manager = MakeManager({graph});
   graph->SetInputNodes();
   SetInputNodeUsage(graph, manager);
