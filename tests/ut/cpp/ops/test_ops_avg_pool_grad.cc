@@ -56,10 +56,10 @@ TEST_P(TestAvgPoolGrad, dyn_shape) {
   auto expect_shape = std::make_shared<abstract::Shape>(shape_param.out_shape);
   auto expect_dtype = std::make_shared<TensorType>(dtype_param.out_dtype);
 
-  auto infer_shape = avg_pool_grad_func_impl->InferShape(prim, {x});
+  auto infer_shape = avg_pool_grad_func_impl->InferShape(prim, {x_origin});
   ASSERT_NE(infer_shape, nullptr);
   ASSERT_TRUE(*infer_shape == *expect_shape);
-  auto infer_dtype = avg_pool_grad_func_impl->InferType(prim, {x});
+  auto infer_dtype = avg_pool_grad_func_impl->InferType(prim, {x_origin});
   ASSERT_NE(infer_dtype, nullptr);
   ASSERT_TRUE(*infer_dtype == *expect_dtype);
 }
