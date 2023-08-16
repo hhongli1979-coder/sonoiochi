@@ -83,7 +83,6 @@ BACKEND_EXPORT void BuildGraph(const std::string &name, const DfGraphConvertorPt
 void GenerateBroadcastGraph(const DfGraphConvertorPtr &converter, const TensorOrderMap &tensors);
 BACKEND_EXPORT void GenerateCheckpointGraph(const DfGraphConvertorPtr &converter);
 BACKEND_EXPORT int ErrCode(const DfGraphConvertorPtr &converter);
-BACKEND_EXPORT bool ConvertCheck(const AnfNodePtr &node);
 
 BACKEND_EXPORT DfGraphPtr GenFakeGraph(const std::string &name);
 BACKEND_EXPORT DfGraphPtr GetComputeGraph(const DfGraphConvertorPtr &converter);
