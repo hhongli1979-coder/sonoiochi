@@ -48,7 +48,7 @@ class TestAvgPool3DGrad : public TestOps,
 TEST_P(TestAvgPool3DGrad, dyn_shape) {
   const auto &shape_param = std::get<0>(GetParam());
   const auto &dtype_param = std::get<1>(GetParam());
-  ;
+  auto avg_pool3d_grad_func_impl = std::make_shared<AvgPool3DGradFuncImpl>();
   auto prim = std::make_shared<Primitive>(kNameAvgPool3DGrad);
 
   auto x = std::make_shared<abstract::AbstractTensor>(dtype_param.x_dtype, shape_param.x_shape);
@@ -56,7 +56,7 @@ TEST_P(TestAvgPool3DGrad, dyn_shape) {
   auto grads = std::make_shared<abstract::AbstractTensor>(dtype_param.grads_dtype, shape_param.grads_shape);
   ASSERT_NE(grads, nullptr);
   auto expect = std::make_shared<abstract::AbstractTensor>(dtype_param.out_dtype, shape_param.out_shape);
-  auto out_abstract = AvgPool3DGradFuncImpl::InferShape(prim, {x, grads});
+  auto out_abstract = avg_pool3d_grad_func_impl->InferShape(prim, {x, grads});
   ASSERT_NE(out_abstract, nullptr);
   ASSERT_TRUE(*out_abstract == *expect);
 }

@@ -57,5 +57,6 @@ TypePtr AvgPoolGradFuncImpl::InferType(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(input_type);
   return input_type->Clone();
 }
+
 }  // namespace ops
 }  // namespace mindspore
