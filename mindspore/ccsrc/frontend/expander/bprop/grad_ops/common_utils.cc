@@ -707,4 +707,21 @@ ShapeVector GetShapeByRange(const ShapeVector &v, int64_t begin, int64_t end) {
   ShapeVector res(v.begin() + real_begin, v.begin() + real_end);
   return res;
 }
+
+NodePtr MatrixTranspose(const BpropIRBuilder *ib, const NodePtr &x) {
+  auto shape = ib->GetShape(x);
+  auto dim = shape.size();
+  if (dim < kDim2) {
+    MS_LOG_EXCEPTION << "To do MatrixTranspose for input a's ndim is not greater or equal to 2, which is invalid: "
+                     << dim;
+  }
+  std::vector<int64_t> perm;
+  for (int64_t i = 0; i < SizeToLong(dim); i++) {
+    perm.push_back(i);
+  }
+  std::swap(perm[dim - kIndex2], perm[dim - kIndex1]);
+  return ib->Transpose(x, perm);
+}
+
+NodePtr Adjoint(const BpropIRBuilder *ib, const NodePtr &x) { return MatrixTranspose(ib, ib->Conj(x)); }
 }  // namespace mindspore::expander::bprop
