@@ -1,5 +1,9 @@
 /**
+<<<<<<< HEAD
  * Copyright 2023 Huawei Technologies Co., Ltd
+=======
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
+>>>>>>> eebcb0be2559bd69b737ef98fa234988eb421b75
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +20,10 @@
 
 #include "ops/ops_func_impl/avg_pool_grad.h"
 
+<<<<<<< HEAD
+=======
+#include "ops/op_name.h"
+>>>>>>> eebcb0be2559bd69b737ef98fa234988eb421b75
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "ops/op_utils.h"
