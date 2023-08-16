@@ -56,7 +56,7 @@ TEST_P(TestAvgPool3DGrad, dyn_shape) {
   auto grads = std::make_shared<abstract::AbstractTensor>(dtype_param.grads_dtype, shape_param.grads_shape);
   ASSERT_NE(grads, nullptr);
   auto expect = std::make_shared<abstract::AbstractTensor>(dtype_param.out_dtype, shape_param.out_shape);
-  auto out_abstract = AvgPool3DGradFuncImpl::InferShape(prim, {x_origin});
+  auto out_abstract = AvgPool3DGradFuncImpl::InferShape(prim, {x, grads});
   ASSERT_NE(out_abstract, nullptr);
   ASSERT_TRUE(*out_abstract == *expect);
 }
