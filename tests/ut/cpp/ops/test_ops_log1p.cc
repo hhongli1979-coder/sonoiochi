@@ -21,9 +21,9 @@
 
 namespace mindspore {
 namespace ops {
-ELTWISE_OP_FUNC_IMPL_TEST_DECLARE(Log1p);
+OP_FUNC_IMPL_TEST_DECLARE(Log1p, EltwiseOpParams);
 
-ELTWISE_OP_FUNC_IMPL_TEST_CASES(
+OP_FUNC_IMPL_TEST_CASES(
   Log1p,
   testing::Values(
     EltwiseOpParams{{2, 3}, kFloat32, {2, 3}, kFloat32},
