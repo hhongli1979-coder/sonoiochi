@@ -1153,6 +1153,14 @@ bool AnfRuntimeAlgorithm::IsIndependentNode(const CNodePtr &node) {
     return false;
   }
 
+  if (common::AnfAlgo::GetCNodeName(node) == kStandardNormalOpName ||
+      common::AnfAlgo::GetCNodeName(node) == kUniformRealOpName ||
+      common::AnfAlgo::GetCNodeName(node) == kUniformIntOpName) {
+    MS_LOG(INFO)
+      << "Distributed node should not be independent node for somas will set life-long-graph-end for independent nodes";
+    return false;
+  }
+
   // aicpu stack ops are not independent nodes.
   if (common::AnfAlgo::GetCNodeName(node) == kStackInitOpName ||
       common::AnfAlgo::GetCNodeName(node) == kStackDestroyOpName ||
