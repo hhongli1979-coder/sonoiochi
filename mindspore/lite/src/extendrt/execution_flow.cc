@@ -92,7 +92,7 @@ mindspore::kernel::SubGraphType ExecutionFlow::GetSubGraphType(abstract::Kernel 
       if (data_type == kNumberTypeFloat32) {
         return kernel::kCpuFP32SubGraph;
       }
-      break;
+      return kernel::kCpuFP32SubGraph;
     }
     case kernel::kGPU: {
       if (data_type == kNumberTypeFloat16) {
@@ -101,13 +101,12 @@ mindspore::kernel::SubGraphType ExecutionFlow::GetSubGraphType(abstract::Kernel 
       if (data_type == kNumberTypeFloat32) {
         return kernel::kGpuFp32SubGraph;
       }
-      break;
+      return kernel::kGpuFp32SubGraph;
     }
     case kernel::kACL:
       return kernel::kAclSubGraph;
     default:
       return kernel::kNotSubGraph;
   }
-  return kernel::kNotSubGraph;
 }
 }  // namespace mindspore::infer
