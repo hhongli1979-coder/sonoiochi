@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -234,7 +234,7 @@ void MultiProcess::HeartbeatThreadFuncInner() {
       repeat_cnt = 0;
     } else {
       repeat_cnt++;
-      if (repeat_cnt > 30) {  // 30*100ms = 3s no reply
+      if (repeat_cnt > 100) {  // 100*100ms no reply
         peer_stopped_ = true;
         MS_LOG_WARNING << "Peer stopped";
         break;
