@@ -26,16 +26,20 @@ BaseShapePtr AvgPoolGradFuncImpl::InferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   const auto prim_name = primitive->name();
+  MS_LOG(INFO)<<"start"<<endl;
   auto x = input_args[kInputIndex0];
   MS_EXCEPTION_IF_NULL(x);
   auto base_shape = x->GetShape();
   MS_EXCEPTION_IF_NULL(base_shape);
+  MS_LOG(INFO)<<"second"<<endl;
   const auto &in_shape = base_shape->GetShapeVector();
   std::vector<ShapeVector> out_shapes;
 
   // dynamic rank
   if (IsDynamicRank(in_shape)) {
+    MS_LOG(INFO) << "loc";
     ShapeVector dyn_output(abstract::Shape::kShapeRankAny);
+    MS_LOG(INFO) << "loc2";
     return std::make_shared<abstract::Shape>(std::move(dyn_output));
   }
 

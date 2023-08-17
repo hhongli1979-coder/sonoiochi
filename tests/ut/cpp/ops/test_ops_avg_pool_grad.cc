@@ -67,13 +67,13 @@ TEST_P(TestAvgPoolGrad, dyn_shape) {
 auto AvgPoolGradDynTestCase = testing::ValuesIn({
   AvgPoolGradShape{{1, 3, 5, 5}, {1, 3, 5, 5}},
   AvgPoolGradShape{{1, 3, -1, -1}, {1, 3, -1, -1}},
-  // AvgPoolGradShape{{-2}, {-2}},
+  AvgPoolGradShape{{-2}, {-2}},
 });
 
 auto AvgPoolGradDTypeTestCase = testing::ValuesIn({
   AvgPoolGradDType{kFloat16, kFloat16},
   AvgPoolGradDType{kFloat32, kFloat32},
-  // AvgPoolGradDType{kFloat64, kFloat64},
+  AvgPoolGradDType{kFloat64, kFloat64},
 });
 
 INSTANTIATE_TEST_CASE_P(TestAvgPoolGradGroup, TestAvgPoolGrad,
