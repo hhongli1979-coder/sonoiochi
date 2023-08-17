@@ -35,7 +35,10 @@ BaseShapePtr AvgPoolGradFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   // dynamic rank
   if (IsDynamicRank(in_shape)) {
-    return std::make_shared<abstract::Shape>(abstract::Shape::kShapeRankAny);
+    MS_LOG(INFO) << "loc";
+    ShapeVector dyn_output(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
+    MS_LOG(INFO) << "loc2";
+    return std::make_shared<abstract::Shape>(std::move(dyn_output));
   }
 
   // dynamic shape or fixed shape
