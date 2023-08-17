@@ -88,6 +88,10 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph,
   if (!is_parameter_data) {
     return false;
   }
+  auto parameter = node->cast<ParameterPtr>();
+  if (parameter->has_user_data("forward_output")) {
+    return true;
+  }
 
   if (strategy == GraphExecutionStrategy::kStep) {
     MS_EXCEPTION_IF_NULL(graph);

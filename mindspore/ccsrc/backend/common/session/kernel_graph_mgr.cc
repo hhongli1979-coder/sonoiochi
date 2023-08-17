@@ -1923,6 +1923,7 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
         (void)added_parameters.emplace_back(new_parameter);
         MS_LOG(DEBUG) << "Replace ValueNode " << node->DebugString() << " to Parameter "
                       << new_parameter->DebugString();
+        continue;
       }
       // Create common value node
       if (!IsValueNode<FuncGraph>(node)) {
