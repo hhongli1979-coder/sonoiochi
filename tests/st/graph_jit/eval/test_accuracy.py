@@ -1,34 +1,34 @@
-import mindspore as ms
-import numpy as np
+import numpy as onp
 import pytest
+import mindspore as ms
 from mindspore import Tensor, jit, nn
 
 
 def match_array(actual, expected, error=0, err_msg=''):
 
     if isinstance(actual, int):
-        actual = np.asarray(actual)
+        actual = onp.asarray(actual)
 
     if isinstance(actual, Tensor):
         actual = actual.asnumpy()
 
     if isinstance(expected, (int, tuple)):
-        expected = np.asarray(expected)
+        expected = onp.asarray(expected)
 
     if isinstance(expected, Tensor):
         expected = expected.asnumpy()
 
     if error > 0:
-        np.testing.assert_almost_equal(
+        onp.testing.assert_almost_equal(
             actual, expected, decimal=error, err_msg=err_msg)
     else:
-        np.testing.assert_equal(actual, expected, err_msg=err_msg)
+        onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
 @jit(mode="PIJit")
 def accuracy_set_indexes2():
-    x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]), ms.float32)
-    y = Tensor(np.array([1, 0, 1]), ms.float32)
+    x = Tensor(onp.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]), ms.float32)
+    y = Tensor(onp.array([1, 0, 1]), ms.float32)
     metric = nn.Accuracy('classification')
     metric.clear()
     metric.update(x, y)
@@ -43,10 +43,10 @@ def accuracy_set_indexes2():
 
 @jit(mode="PIJit")
 def accuracy_set_indexes4():
-    x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]), ms.float32)
-    y = Tensor(np.array([1, 0, 1]), ms.float32)
-    x1 = Tensor(np.array([[0.2, 0.3], [0.3, 0.1]]), ms.float32)
-    y1 = Tensor(np.array([1, 0]), ms.float32)
+    x = Tensor(onp.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]), ms.float32)
+    y = Tensor(onp.array([1, 0, 1]), ms.float32)
+    x1 = Tensor(onp.array([[0.2, 0.3], [0.3, 0.1]]), ms.float32)
+    y1 = Tensor(onp.array([1, 0]), ms.float32)
     metric = nn.Accuracy('classification')
     metric.clear()
     metric.update(x, y)
@@ -66,7 +66,9 @@ def accuracy_set_indexes4():
 @pytest.mark.parametrize('ms_func', [accuracy_set_indexes2])
 def test_accuracy_set_indexes2(ms_func):
     '''
-    TEST_SUMMARY: when calling self.update(), rerange_inputs reorder inputs according to the index, the number of inputs are 2
+    TEST_SUMMARY: when calling self.update(), 
+    rerange_inputs reorder inputs according to the index, 
+    the number of inputs are 2
     '''
     res1, res2 = ms_func()
     match_array(res1, res2, error=6, err_msg=str("res match error"))
@@ -79,7 +81,9 @@ def test_accuracy_set_indexes2(ms_func):
 @pytest.mark.parametrize('ms_func', [accuracy_set_indexes4])
 def test_accuracy_set_indexes4(ms_func):
     '''
-    TEST_SUMMARY: when calling self.update(), rerange_inputs reorder inputs according to the index, the number of inputs are 4
+    TEST_SUMMARY: when calling self.update(), 
+    rerange_inputs reorder inputs according to the index, 
+    the number of inputs are 4
     '''
     res1, res2 = ms_func()
     match_array(res1, res2, error=6, err_msg=str("res match error"))

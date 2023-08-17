@@ -1,4 +1,4 @@
-import numpy as np
+import numpy as onp
 import pytest
 from mindspore.train.metrics import Loss
 from mindspore import Tensor, jit
@@ -7,27 +7,27 @@ from mindspore import Tensor, jit
 def match_array(actual, expected, error=0, err_msg=''):
 
     if isinstance(actual, int):
-        actual = np.asarray(actual)
+        actual = onp.asarray(actual)
 
     if isinstance(actual, Tensor):
         actual = actual.asnumpy()
 
     if isinstance(expected, (int, tuple)):
-        expected = np.asarray(expected)
+        expected = onp.asarray(expected)
 
     if isinstance(expected, Tensor):
         expected = expected.asnumpy()
 
     if error > 0:
-        np.testing.assert_almost_equal(
+        onp.testing.assert_almost_equal(
             actual, expected, decimal=error, err_msg=err_msg)
     else:
-        np.testing.assert_equal(actual, expected, err_msg=err_msg)
+        onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
 @jit(mode="PIJit")
 def metrics_loss_input_tensor():
-    inputs = np.array([0.1, 0.2, 0.3, 0.4])
+    inputs = onp.array([0.1, 0.2, 0.3, 0.4])
     loss = Loss()
     loss.clear()
     for k in range(len(inputs)):
@@ -39,7 +39,7 @@ def metrics_loss_input_tensor():
 
 @jit(mode="PIJit")
 def metrics_loss_input_list():
-    inputs = np.array([0.1, 0.2, 0.3, 0.4])
+    inputs = onp.array([0.1, 0.2, 0.3, 0.4])
     loss = Loss()
     loss.clear()
     for k in range(len(inputs)):
@@ -51,11 +51,11 @@ def metrics_loss_input_list():
 
 @jit(mode="PIJit")
 def metrics_loss_input_array():
-    inputs = np.array([0.5, 0.5])
+    inputs = onp.array([0.5, 0.5])
     loss = Loss()
     loss.clear()
     for k in range(len(inputs)):
-        loss.update(np.array(inputs[k]))
+        loss.update(onp.array(inputs[k]))
     result1 = loss.eval()
     result2 = loss(inputs)
     return result1, result2
@@ -93,14 +93,19 @@ def metrics_loss_increame_update():
 @pytest.mark.parametrize('ms_func', [metrics_loss_input_tensor])
 def test_metrics_loss_input_tensor(ms_func):
     '''
-    TEST_SUMMARY: Loss评估函数，输入tensor数据类型，输出loss的均值
+    TEST SUMMARY: Evaluate the "Loss" function. 
+    Inputs: tensor
+    Outputs: Loss metrics
+
     Test Steps:
-    1. 创建Loss()实例
-    2. 调用update更新内部评估结果
-    3. 调用eval计算loss平均值
-    4. 直接计算loss平均值，不调用update
+    1. Instantiate a Loss() object.
+    2. Update the internal evaluation results.
+    3. Calculate the loss metrics using the "eval" method.
+    4. Calculate the loss metrics without updating.
+
     Expected Result:
-    1. 计算值与预期值相等
+    - The calculated loss should match the predicted loss.
+
     '''
     ms_func()
 
@@ -112,14 +117,18 @@ def test_metrics_loss_input_tensor(ms_func):
 @pytest.mark.parametrize('ms_func', [metrics_loss_input_list])
 def test_metrics_loss_input_list(ms_func):
     '''
-    TEST_SUMMARY: Loss评估函数，输入list数据类型，输出loss的均值
+    TEST SUMMARY: Evaluate the "Loss" function. 
+    Inputs: list
+    Outputs: Loss metrics
+
     Test Steps:
-    1. 创建Loss()实例
-    2. 调用update更新内部评估结果
-    3. 调用eval计算loss平均值
-    4. 直接计算loss平均值，不调用update
+    1. Instantiate a Loss() object.
+    2. Update the internal evaluation results.
+    3. Calculate the loss metrics using the "eval" method.
+    4. Calculate the loss metrics without updating.
+
     Expected Result:
-    1. 计算值与预期值相等
+    - The calculated loss should match the predicted loss.
     '''
     res1, res2 = ms_func()
     match_array(res1, res2, error=6, err_msg=str("res match error"))
@@ -132,14 +141,18 @@ def test_metrics_loss_input_list(ms_func):
 @pytest.mark.parametrize('ms_func', [metrics_loss_input_array])
 def test_metrics_loss_input_array(ms_func):
     '''
-    TEST_SUMMARY: Loss评估函数，输入ndarray数据类型，输出loss的均值
+    TEST SUMMARY: Evaluate the "Loss" function. 
+    Inputs: ndarray
+    Outputs: Loss metrics
+
     Test Steps:
-    1. 创建Loss()实例
-    2. 调用update更新内部评估结果
-    3. 调用eval计算loss平均值
-    4. 直接计算loss平均值，不调用update
+    1. Instantiate a Loss() object.
+    2. Update the internal evaluation results.
+    3. Calculate the loss metrics using the "eval" method.
+    4. Calculate the loss metrics without updating.
+
     Expected Result:
-    1. 计算值与预期值相等
+    - The calculated loss should match the predicted loss.
     '''
     res1, res2 = ms_func()
     match_array(res1, res2, error=6, err_msg=str("res match error"))
@@ -152,14 +165,18 @@ def test_metrics_loss_input_array(ms_func):
 @pytest.mark.parametrize('ms_func', [metrics_loss_input_vector])
 def test_metrics_loss_input_vector(ms_func):
     '''
-    TEST_SUMMARY: Loss评估函数，输入vector数据类型，输出loss的均值
+    TEST SUMMARY: Evaluate the "Loss" function. 
+    Inputs: vector
+    Outputs: Loss metrics
+
     Test Steps:
-    1. 创建Loss()实例
-    2. 调用update更新内部评估结果
-    3. 调用eval计算loss平均值
-    4. 直接计算loss平均值，不调用update
+    1. Instantiate a Loss() object.
+    2. Update the internal evaluation results.
+    3. Calculate the loss metrics using the "eval" method.
+    4. Calculate the loss metrics without updating.
+
     Expected Result:
-    1. 计算值与预期值相等
+    - The calculated loss should match the predicted loss.
     '''
     res1, res2 = ms_func()
     match_array(res1, res2, error=6, err_msg=str("res match error"))
@@ -172,14 +189,18 @@ def test_metrics_loss_input_vector(ms_func):
 @pytest.mark.parametrize('ms_func', [metrics_loss_increame_update])
 def test_metrics_loss_increame_update(ms_func):
     '''
-    TEST_SUMMARY: Loss评估函数, 增量更新，多次update，输出loss的均值
+    TEST SUMMARY: Evaluation of the "Loss" function with incremental update counts. 
+    Inputs: tensor
+    Outputs: Loss metrics
+
     Test Steps:
-    1. 创建Loss()实例
-    2. 调用update更新内部评估结果
-    3. 调用eval计算loss平均值
-    4. 直接计算loss平均值，不调用update
+    1. Instantiate a Loss() object.
+    2. Update the internal evaluation results.
+    3. Calculate the loss metrics using the "eval" method.
+    4. Calculate the loss metrics without any further updates.
+
     Expected Result:
-    1. 计算值与预期值相等
+    - The calculated loss should match the expected loss.
     '''
     res1, res2 = ms_func()
     match_array(res1, res2, error=6, err_msg=str("res match error"))
