@@ -33,13 +33,13 @@ BaseShapePtr AvgPool3DGradFuncImpl::InferShape(const PrimitivePtr &primitive,
   const auto &in_shape = base_shape->GetShapeVector();
   std::vector<ShapeVector> out_shapes;
 
-  //dynamic rank
+  // dynamic rank
   if (IsDynamicRank(in_shape)) {
-    ShapeVector dyn_output(abstract::Shape::kShapeRankAny);
+    ShapeVector dyn_output(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
     return std::make_shared<abstract::Shape>(std::move(dyn_output));
   }
 
-  //dynamic shape or fixed shape
+  // dynamic shape or fixed shape
   MS_CHECK_VALUE(in_shape.size() == 5, CheckAndConvertUtils::FormatCheckIntegerMsg(
                                          "rank of x", SizeToLong(in_shape.size()), kEqual, 5, primitive));
   if (std::any_of(in_shape.begin(), in_shape.end(), [](int64_t a) { return a < -1; })) {
