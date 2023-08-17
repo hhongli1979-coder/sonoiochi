@@ -51,4 +51,4 @@ def test_forward_time(Net1, CustomLoss1, x, y):
     net = Net1()
     loss = CustomLoss1(net)
     loss(y, x)
-    assert (net.forward_time == 1)
+    assert net.forward_time == 1

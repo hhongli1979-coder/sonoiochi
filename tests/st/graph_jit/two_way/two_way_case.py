@@ -1,7 +1,7 @@
 import numpy as onp
 import mindspore.nn as nn
-from mindspore import context, Tensor, jit
-from mindspore.common import Parameter, Tensor, dtype
+from mindspore import jit, context, Tensor
+from mindspore.common import Parameter, dtype
 
 
 def match_array(actual, expected, error=0, err_msg=''):

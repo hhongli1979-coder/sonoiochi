@@ -1,6 +1,6 @@
 import torch
 import torch.utils.data
-import numpy as np
+import numpy as onp
 import pytest
 from ignite import metrics
 from mindspore.train.metrics import Precision
@@ -9,8 +9,8 @@ from mindspore import Tensor, jit
 
 @jit(mode="PIJit")
 def metrics_precision_tensor_default():
-    x = np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]])
-    y = np.array([1, 0, 1])
+    x = onp.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]])
+    y = onp.array([1, 0, 1])
     me_pre = Precision()
     me_pre.clear()
     me_pre.update(x, y)
@@ -28,10 +28,10 @@ def metrics_precision_tensor_default():
 
 @jit(mode="PIJit")
 def metrics_precision_tensor_classification():
-    x = np.array([[0.1, 0.3, 0.4, 0.2, 0.5, 0.7],
+    x = onp.array([[0.1, 0.3, 0.4, 0.2, 0.5, 0.7],
                   [0.5, 0.7, 0.3, 0.2, 0.5, 0.5],
                   [0.5, 0.1, 0.2, 0.5, 0.4, 0.23]])
-    y = np.array([5, 0, 1])
+    y = onp.array([5, 0, 1])
     me_pre = Precision('classification')
     me_pre.clear()
     me_pre.update(Tensor(x), Tensor(y))
@@ -49,10 +49,10 @@ def metrics_precision_tensor_classification():
 
 @jit(mode="PIJit")
 def metrics_precision_tensor_classification_true():
-    x = np.array([[0.1, 0.3, 0.4, 0.2, 0.5, 0.61],
+    x = onp.array([[0.1, 0.3, 0.4, 0.2, 0.5, 0.61],
                   [0.5, 0.7, 0.3, 0.2, 0.5, 0.5],
                   [0.5, 0.1, 0.2, 0.5, 0.4, 0.23]])
-    y = np.array([5, 1, 1])
+    y = onp.array([5, 1, 1])
     me_pre = Precision('classification')
     me_pre.clear()
     me_pre.update(Tensor(x), Tensor(y))
@@ -74,7 +74,9 @@ def metrics_precision_tensor_classification_true():
 @pytest.mark.parametrize('ms_func', [metrics_precision_tensor_default])
 def test_metrics_precision_tensor_default(ms_func):
     '''
-    TEST_SUMMARY: calculate precision,input: tensor,using default Precision() to compare with pytorch
+    TEST_SUMMARY: Calculate precision.
+    Inputs: tensor.
+    Methodology: Use the default Precision() method and compare results with PyTorch.
     '''
     ms_func()
 
@@ -87,7 +89,9 @@ def test_metrics_precision_tensor_default(ms_func):
 @pytest.mark.parametrize('ms_func', [metrics_precision_tensor_classification])
 def test_metrics_precision_tensor_classification(ms_func):
     '''
-    TEST_SUMMARY: calculate precision,input: tensor,using default Precision("classification") to compare with pytorch
+    TEST_SUMMARY: Calculate precision.
+    Inputs: tensor.
+    Methodology: Use the default Precision("classification") method and compare results with PyTorch.
     '''
     ms_func()
 
@@ -100,6 +104,8 @@ def test_metrics_precision_tensor_classification(ms_func):
 @pytest.mark.parametrize('ms_func', [metrics_precision_tensor_classification_true])
 def test_metrics_precision_tensor_classification_true(ms_func):
     '''
-    TEST_SUMMARY: calculate precision,input: tensor,using default Precision("classification") to compare with pytorch
+    TEST_SUMMARY: Calculate precision.
+    Inputs: tensor.
+    Methodology: Use the default Precision("classification") method and compare results with PyTorch.
     '''
     ms_func()

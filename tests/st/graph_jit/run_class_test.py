@@ -4,17 +4,12 @@ from mindspore import Tensor, jit, jit_class
 
 
 def match_array(actual, expected, error=0, err_msg=''):
-    if isinstance(actual, int):
-        actual = onp.asarray(actual)
+    if isinstance(actual, (int, Tensor)):
+        actual = actual.asnumpy() if isinstance(actual, Tensor) else onp.asarray(actual)
 
-    if isinstance(actual, Tensor):
-        actual = actual.asnumpy()
-
-    if isinstance(expected, (int, tuple)):
-        expected = onp.asarray(expected)
-
-    if isinstance(expected, Tensor):
-        expected = expected.asnumpy()
+    if isinstance(expected, (int, tuple, Tensor)):
+        expected = expected.asnumpy() if isinstance(
+            expected, Tensor) else onp.asarray(expected)
 
     if error > 0:
         onp.testing.assert_almost_equal(
@@ -132,15 +127,10 @@ def ms_class_method():
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [call_class])
 @pytest.mark.parametrize('ms_func', [ms_call_class])
-def test_parser_calss1(func, ms_func):
-    """
-    Feature: ALL TO ALL
-    Description: test cases for args support in PYNATIVE mode
-    Expectation: the result match
-    TEST_SUMMARY: test __call__ function in class
-    """
-    func()
-    ms_func()
+def test_parser_class1(func, ms_func):
+    result_static = func()
+    result_ms = ms_func()
+    match_array(result_static, result_ms)
 
 
 @pytest.mark.level1
@@ -149,15 +139,10 @@ def test_parser_calss1(func, ms_func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [class_attribute])
 @pytest.mark.parametrize('ms_func', [ms_class_attribute])
-def test_parser_calss2(func, ms_func):
-    """
-    Feature: ALL TO ALL
-    Description: test cases for args support in PYNATIVE mode
-    Expectation: the result match
-    TEST_SUMMARY: test use attribute in class
-    """
-    func()
-    ms_func()
+def test_parser_class2(func, ms_func):
+    result_static = func()
+    result_ms = ms_func()
+    match_array(result_static, result_ms)
 
 
 @pytest.mark.level1
@@ -166,12 +151,7 @@ def test_parser_calss2(func, ms_func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [class_attribute2])
 @pytest.mark.parametrize('ms_func', [ms_class_attribute2])
-def test_parser_calss3(func, ms_func):
-    """
-    Feature: ALL TO ALL
-    Description: test cases for args support in PYNATIVE mode
-    Expectation: the result match
-    TEST_SUMMARY: test modified attribute in class
-    """
-    func()
-    ms_func()
+def test_parser_class3(func, ms_func):
+    result_static = func()
+    result_ms = ms_func()
+    match_array(result_static, result_ms)
