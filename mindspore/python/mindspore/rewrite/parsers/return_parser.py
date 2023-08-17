@@ -32,11 +32,9 @@ class ReturnParser(Parser):
     def process(self, stree: SymbolTree, node: ast.Return):
         """Parse ast.Return to output-node of SymbolTree."""
         return_value = node.value
-        if not isinstance(return_value, ast.Name):
-            raise RuntimeError(error_str(f"only support ast.Name as return value, but got ast type "
-                                         f"'{type(return_value).__name__}'", father_node=node, child_node=return_value))
-        node_return = Node.create_output_node(node, [return_value.id])
-        stree.append_origin_field(node_return)
+        if isinstance(return_value, ast.Name):
+            node_return = Node.create_output_node(node, [return_value.id])
+            stree.append_origin_field(node_return)
 
 
 g_return_parser = reg_parser(ReturnParser())

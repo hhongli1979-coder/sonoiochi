@@ -68,9 +68,9 @@ class AssignParser(Parser):
         tuple_values = []
         for tuple_elt in tuple_elts:
             if not isinstance(tuple_elt, (ast.Constant, ast.Name, ast.Attribute)):
-                raise RuntimeError(f"Only support ast.Constant or ast.Name as elts of ast.Tuple, "
-                                   f"but got ast type {type(tuple_elt).__name__}",
-                                   child_node=tuple_elt, father_node=node)
+                raise RuntimeError(error_str(f"Only support ast.Constant or ast.Name as elts of ast.Tuple, "
+                                             f"but got ast type {type(tuple_elt).__name__}",
+                                             child_node=tuple_elt, father_node=node))
             if isinstance(tuple_elt, ast.Constant):
                 tuple_values.append(tuple_elt.value)
             elif isinstance(tuple_elt, ast.Name):

@@ -80,6 +80,7 @@ class FieldFinder(AstFinder):
     Args:
         scope (ast.AST): An instance of ast node as search scope.
     """
+
     def __init__(self, scope: ast.AST):
         super().__init__(scope)
         self._result = False
@@ -187,6 +188,7 @@ class SymbolTree(Observer, Observable):
         self._saved_file_name = "./network_define.py"
         # used to insert "sys.path.append(xxx)"
         self._net_file_paths = []
+        self._import_modules_dict = collections.defaultdict(list)
 
     def __del__(self):
         for tmp_file in self._tmp_files:
@@ -217,7 +219,7 @@ class SymbolTree(Observer, Observable):
         return consumers, providers
 
     @staticmethod
-    def _find_all_class_in_symboltree(stree: 'SymbolTree', seen_class: {type, str}, allow_class_name: [], replacers):
+    def _find_all_class_in_symboltree(stree: 'SymbolTree', seen_class: {str, str}, allow_class_name: [], replacers):
         """Find all non-duplicated class name of SymbolTree recursively."""
         replacer = AstReplacer(stree.get_class_ast())
         replacers.append(replacer)
@@ -233,11 +235,11 @@ class SymbolTree(Observer, Observable):
                 allow_class_name.append(sub_stree._class_ast.name)
                 continue
             # all un-modified ast.ClassDef only keep one instance
-            seen_cls_name = seen_class.get(type(sub_stree.get_origin_network()))
+            seen_cls_name = seen_class.get(sub_stree.get_opt_cls_name())
             if seen_cls_name is not None:
                 replacer.replace_all(sub_stree._class_ast.name, seen_cls_name)
             else:
-                seen_class[type(sub_stree.get_origin_network())] = sub_stree.get_class_ast().name
+                seen_class[sub_stree.get_opt_cls_name()] = sub_stree.get_class_ast().name
                 allow_class_name.append(sub_stree.get_class_ast().name)
 
     def finish_build(self):
@@ -409,10 +411,19 @@ class SymbolTree(Observer, Observable):
         """Get _father_class_ast"""
         return self._father_class_ast
 
+    # zz create
+    def get_import_modules_dict(self):
+        """Get _import_modules"""
+        return self._import_modules_dict
+
     def append_net_file_path(self, file_path):
         """Append a file_path into _net_file_paths"""
         if file_path not in self._net_file_paths:
             self._net_file_paths.append(file_path)
+
+    # zz create
+    def extend_import_module(self, module, module_name_list):
+        self._import_modules_dict[module].extend(module_name_list)
 
     def get_net_file_path(self):
         """Get _net_file_paths"""
@@ -918,15 +929,17 @@ class SymbolTree(Observer, Observable):
         Returns:
             A str represents source code of modified network.
         """
+        # zz modify
+        self.update_module_ast()
+
         self._remove_unused_import()
         if self._init_func_ast:
             self._remove_unused_field()
         self._remove_duplicated_import()
-        self.update_module_ast()
         ast.fix_missing_locations(self._module_ast)
         # Find all ast.ClassDef which can be export to code
         # Replace duplicated ast.ClassDef reference in main-ClassDef
-        seen_class: {type, str} = {}
+        seen_class: {str, str} = {}
         allow_class_name = [self._class_ast.name]
         replacers = []
         SymbolTree._find_all_class_in_symboltree(self, seen_class, allow_class_name, replacers)
@@ -979,39 +992,50 @@ class SymbolTree(Observer, Observable):
             f.write(source.encode('utf-8'))
             f.flush()
 
+    # zz modify
     def _insert_to_ast_while_insert_node(self, node: Node, position: Optional[Position]):
         """ insert_to_ast_while_insert_node. """
-        node.set_func(ScopedValue.create_naming_value(node.get_name(), "self"))
         node_ast = node.get_ast()
-        if not isinstance(node_ast, ast.Assign):
-            raise RuntimeError("Only support insert cell op now")
-        if isinstance(node, TreeNode):
-            setattr(self._origin_network, node.get_name(), node.get_instance())
-            args_call = AstModifier.create_call(ScopedValue(ValueType.NamingValue, "", "getattr"),
-                                                [ScopedValue(ValueType.NamingValue, "", "obj"),
-                                                 ScopedValue(ValueType.StringValue, "", node.get_name())])
-            value = ast.Call(func=ast.Name(node.symbol_tree.get_opt_cls_name(), ast.Store(), lineno=0,
-                                           col_offset=0), args=[args_call], keywords=[], lineno=0, col_offset=0)
+        if not isinstance(node_ast, (ast.Assign, ast.arg)):
+            raise RuntimeError("Only support insert cell op or input now")
 
-            ast_target = ast.Name("self." + node.get_name(), ast.Store(), lineno=0, col_offset=0)
-            assign = ast.Assign(targets=[ast_target], value=value, lineno=0, col_offset=0)
-            AstModifier.insert_assign_ast_to_function(self._init_func_ast, assign)
+        if isinstance(node_ast, ast.Assign):
+            node.set_func(ScopedValue.create_naming_value(node.get_name(), "self"))
 
-            AstModifier.insert_assign_ast_to_function(self._root_ast, node_ast,
-                                                      None if position is None else position.node.get_ast(),
-                                                      position.before_node)
-            sub_stree: SymbolTree = node.symbol_tree
-            from .symbol_tree_builder import SymbolTreeBuilder
-            SymbolTreeBuilder.merge_module_of_subtree(self, sub_stree)
-        else:
-            AstModifier.insert_assign_to_function(self._init_func_ast,
-                                                  targets=[ScopedValue(ValueType.NamingValue, "self", node.get_name())],
-                                                  expr=ScopedValue(ValueType.NamingValue, "", "getattr"),
-                                                  args=[ScopedValue(ValueType.NamingValue, "", "obj"),
-                                                        ScopedValue(ValueType.StringValue, "", node.get_name())])
-            AstModifier.insert_assign_ast_to_function(self._root_ast, node_ast,
-                                                      None if position is None else position.node.get_ast(),
-                                                      position.before_node)
+            if isinstance(node, TreeNode):
+                setattr(self._origin_network, node.get_name(), node.get_instance())
+                args_call = AstModifier.create_call(ScopedValue(ValueType.NamingValue, "", "getattr"),
+                                                    [ScopedValue(ValueType.NamingValue, "", "obj"),
+                                                     ScopedValue(ValueType.StringValue, "", node.get_name())])
+                value = ast.Call(func=ast.Name(node.symbol_tree.get_opt_cls_name(), ast.Store(), lineno=0,
+                                               col_offset=0), args=[args_call], keywords=[], lineno=0, col_offset=0)
+
+                ast_target = ast.Name("self." + node.get_name(), ast.Store(), lineno=0, col_offset=0)
+                assign = ast.Assign(targets=[ast_target], value=value, lineno=0, col_offset=0)
+                AstModifier.insert_assign_ast_to_function(self._init_func_ast, assign)
+
+                AstModifier.insert_assign_ast_to_function(self._root_ast, node_ast,
+                                                          None if position is None else position.node.get_ast(),
+                                                          position.before_node)
+                sub_stree: SymbolTree = node.symbol_tree
+                from .symbol_tree_builder import SymbolTreeBuilder
+                SymbolTreeBuilder.merge_module_of_subtree(self, sub_stree)
+            else:
+                AstModifier.insert_assign_to_function(self._init_func_ast,
+                                                      targets=[
+                                                          ScopedValue(ValueType.NamingValue, "self", node.get_name())],
+                                                      expr=ScopedValue(ValueType.NamingValue, "", "getattr"),
+                                                      args=[ScopedValue(ValueType.NamingValue, "", "obj"),
+                                                            ScopedValue(ValueType.StringValue, "", node.get_name())])
+                AstModifier.insert_assign_ast_to_function(self._root_ast, node_ast,
+                                                          None if position is None else position.node.get_ast(),
+                                                          position.before_node)
+        elif isinstance(node_ast, ast.arg):
+            self._inputs.append(node)
+            ast_construct = self.get_ast_root()
+            arg: str = node.get_targets()[0].value
+            ast_arg = ast.arg(arg=arg, annotation=None, type_comment=None)
+            AstModifier.append_arg_to_function(ast_construct, ast_arg)
         setattr(self._origin_network, node.get_name(), node.get_instance())
 
     def _remove_unused_import(self):
@@ -1092,16 +1116,50 @@ class SymbolTree(Observer, Observable):
                 AstModifier.erase_ast_from_function(self._init_func_ast, self._init_func_ast.body[i])
         ast.fix_missing_locations(self._init_func_ast)
 
+    # zz modify todo process futures
     def _remove_duplicated_import(self):
         """Remove duplicated import of 'net'."""
-        imports = []
-        for body in self._module_ast.body:
-            if isinstance(body, (ast.ImportFrom, ast.Import)):
-                import_str = astunparse.unparse(body)
+        imports = set()
+        futures = set()
+        classes = set()
+
+        class TransImportNode(ast.NodeTransformer):
+            """Find all import nodes from input ast node."""
+
+            def visit_ClassDef(self, node: ast.ClassDef) -> Any:
+                class_str = astunparse.unparse(node)
+                if class_str not in classes:
+                    classes.add(class_str)
+                    return node
+                return
+
+            def visit_Try(self, node: ast.Try) -> Any:
+                if isinstance(node.body[0], (ast.Import, ast.ImportFrom)):
+                    import_str = astunparse.unparse(node)
+                    if import_str not in imports:
+                        imports.add(import_str)
+                        return node
+                return
+
+            def visit_Import(self, node: ast.Import) -> Any:
+                import_str = astunparse.unparse(node)
                 if import_str not in imports:
-                    imports.append(import_str)
-                else:
-                    self._module_ast.body.remove(body)
+                    imports.add(import_str)
+                    return node
+                return
+
+            def visit_ImportFrom(self, node: ast.ImportFrom) -> Any:
+                import_str = astunparse.unparse(node)
+                if import_str not in imports:
+                    imports.add(import_str)
+                    if node.module == '__future__':
+                        futures.add(node.module)
+                        return
+                    return node
+                return
+
+        get_node_handler = TransImportNode()
+        get_node_handler.generic_visit(self._module_ast)
 
     def _get_real_node(self, node_or_name: Union[Node, str]) -> Optional[Node]:
         if isinstance(node_or_name, str):
