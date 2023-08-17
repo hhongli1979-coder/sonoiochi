@@ -1,0 +1,12 @@
+#operator zeta
+zeta:
+  args:
+    x:
+      dtype: tensor
+    q:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  function:
+    name: zeta_
