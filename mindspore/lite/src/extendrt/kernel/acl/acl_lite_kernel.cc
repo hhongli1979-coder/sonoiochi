@@ -69,7 +69,6 @@ int AclLiteKernel::InferShape() {
     auto old_input = inputs_.at(i);
 
     auto new_shape = new_input->shape();
-    MS_LOG(ERROR) << "infer shape input " << i << " is " << new_shape << " size " << new_shape.size();
     auto is_dynamic = std::any_of(new_shape.begin(), new_shape.end(), [i](auto dim) {
       MS_LOG(ERROR) << "infer shape input " << i << " dim " << dim;
       return dim < 0;
@@ -103,14 +102,6 @@ int AclLiteKernel::Run() {
     auto buffer = ms_context_->allocator->Malloc(workspace_size.at(i));
     std::shared_ptr<Address> address = std::make_shared<Address>(buffer, workspace_size.at(i));
     workspace.push_back(address);
-  }
-
-  // print in tensros
-  for (auto in_tensor : in_tensors_) {
-    // auto data = static_cast<float *>(in_tensor->data());
-    // for (int64_t i = 0; i < in_tensor->ElementsNum(); i++) {
-    MS_LOG(ERROR) << "ACL IN DATA: " << in_tensor->ToString();
-    // }
   }
 
   if (in_tensors_.size() != inputs_.size()) {
@@ -171,14 +162,6 @@ int AclLiteKernel::Run() {
   }
 
   auto ret = kernel_mod_->Launch(kernel_inputs, workspace, outputs, nullptr);
-
-  // print in tensros
-  for (auto out_tensor : out_tensors_) {
-    // auto data = static_cast<float *>(out_tensor->data());
-    // for (int64_t i = 0; i < out_tensor->ElementsNum(); i++) {
-    MS_LOG(ERROR) << "ACL OUT DATA: " << out_tensor->ToString();
-    // }
-  }
 
   for (auto address : workspace) {
     ms_context_->allocator->Free(address->addr);
