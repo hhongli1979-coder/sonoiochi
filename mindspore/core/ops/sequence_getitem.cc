@@ -78,10 +78,17 @@ AbstractBasePtr SequenceGetItemInnerInfer(const PrimitivePtr &primitive,
     return abstract::AbstractBroaden(ret);
   }
   // For constant index, return input[index] of sequence.
-  if (!index_value->isa<Int64Imm>()) {
-    MS_EXCEPTION(IndexError) << op_name << " evaluator index should be an int64 number, but got " << index->ToString();
+  if (!index_value->isa<Int64Imm>() && !index_value->isa<BoolImm>()) {
+    MS_EXCEPTION(IndexError) << op_name << " evaluator index should be an int64 or boolean number, but got "
+                             << index->ToString();
   }
-  auto index_int64_value = GetValue<int64_t>(index_value);
+  int64_t index_int64_value = 0;
+  if (index_value->isa<Int64Imm>()) {
+    index_int64_value = GetValue<int64_t>(index_value);
+  } else {
+    auto index_bool_value = GetValue<bool>(index_value);
+    index_int64_value = (int64_t)index_bool_value;
+  }
   if (index_int64_value >= SizeToLong(nelems) || index_int64_value < -SizeToLong(nelems)) {
     MS_EXCEPTION(IndexError) << op_name << " evaluator index should be in range[-" << SizeToLong(nelems) << ", "
                              << SizeToLong(nelems) << "), but got " << index_int64_value << ".";
