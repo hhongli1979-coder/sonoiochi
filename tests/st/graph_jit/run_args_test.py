@@ -31,12 +31,12 @@ def sum_args(a, b=1):
 
 
 @jit(mode="PIJit")
-def sum_args_vargs(a,  *args, b=1):
+def sum_args_vargs(a, *args, b=1):
     return a + b + args[0]
 
 
 @jit(mode="PIJit")
-def sum_args_vargs_kwargs(a,  *args, b=1, **kwargs):
+def sum_args_vargs_kwargs(a, *args, b=1, **kwargs):
     return a + b + args[0] + kwargs["s"]
 
 
@@ -125,7 +125,8 @@ def parser_one_default_arg_tensor_tuple():
             self.relu = nn.ReLU()
 
         @jit(mode="PIJit")
-        def construct(self, x=(Tensor(onp.full((2, 3), 2).astype(onp.float32)), Tensor(onp.full((3, 2), 4).astype(onp.float32)))):
+        def construct(self, x=(Tensor(onp.full((2, 3), 2).astype(onp.float32)),
+                               Tensor(onp.full((3, 2), 4).astype(onp.float32)))):
             x = self.relu(x[0])
             x1 = self.relu(x[1])
             return x, x1
@@ -183,8 +184,6 @@ def parser_three_default_mixed_args_subnet():
 
 def parser_key_value_not_tensor():
     class NetKeyValueArg(Cell):
-        def __init__(self):
-            super().__init__()
 
         @jit(mode="PIJit")
         def construct(self, y, **x):
@@ -364,7 +363,8 @@ def ms_parser_one_default_arg_tensor_tuple():
             self.relu = nn.ReLU()
 
         @jit
-        def construct(self, x=(Tensor(onp.full((2, 3), 2).astype(onp.float32)), Tensor(onp.full((3, 2), 4).astype(onp.float32)))):
+        def construct(self, x=(Tensor(onp.full((2, 3), 2).astype(onp.float32)),
+                               Tensor(onp.full((3, 2), 4).astype(onp.float32)))):
             x = self.relu(x[0])
             x1 = self.relu(x[1])
             return x, x1
