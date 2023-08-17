@@ -46,7 +46,6 @@ BaseShapePtr AvgPoolGradFuncImpl::InferShape(const PrimitivePtr &primitive,
   // dynamic shape or fixed shape
   MS_CHECK_VALUE(in_shape.size() == 4, CheckAndConvertUtils::FormatCheckIntegerMsg(
                                          "rank of x", SizeToLong(in_shape.size()), kEqual, 4, primitive));
-
   if (std::any_of(in_shape.begin(), in_shape.end(), [](int64_t a) { return a < -1; })) {
     MS_LOG(EXCEPTION) << "The dimension of the input shape should be greater than or equal to -1, but got(" << in_shape << ").";
   }
