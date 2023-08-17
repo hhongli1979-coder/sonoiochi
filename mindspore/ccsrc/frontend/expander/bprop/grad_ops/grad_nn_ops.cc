@@ -988,21 +988,31 @@ REG_BPROP_BUILDER("AvgPool").SetBody(BODYFUNC(ib) {
   return {dx, ib->OutZeros(kernel_size), ib->OutZeros(strides), ib->OutZeros(pad_mode), ib->OutZeros(format)};
 });
 
-REG_BPROP_BUILDER("AvgPool3D").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("AvgPool3D").SetUnusedInputs({i9}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
-  auto dout = ib->GetInput(kIndex2);
+  auto kernel_size = ib->GetInput(kIndex1);
+  auto strides = ib->GetInput(kIndex2);
+  auto pad_mode = ib->GetInput(kIndex3);
+  auto pad_list = ib->GetInput(kIndex4);
+  auto ceil_mode = ib->GetInput(kIndex5);
+  auto count_include_pad = ib->GetInput(kIndex6);
+  auto divisor_override = ib->GetInput(kIndex7);
+  auto format = ib->GetInput(kIndex8);
+  auto dout = ib->GetInput(kIndex10);
   auto x_shape = ib->Shape(x);
-  auto dx = ib->Emit("AvgPool3DGrad", {x_shape, dout},
-                     {{"kernel_size", ib->GetAttr("kernel_size")},
-                      {"origin_input_shape", MakeValue(ib->GetShape(x))},
-                      {"strides", ib->GetAttr("strides")},
-                      {"pad_list", ib->GetAttr("pad_list")},
-                      {"ceil_mode", ib->GetAttr("ceil_mode")},
-                      {"count_include_pad", ib->GetAttr("count_include_pad")},
-                      {"divisor_override", ib->GetAttr("divisor_override")},
-                      {"format", ib->GetAttr("format")},
-                      {"pad_mode", ib->GetAttr("pad_mode")}});
-  return {dx};
+  auto dx = ib->Emit(
+    "AvgPool3DGrad",
+    {x_shape, dout, kernel_size, strides, pad_list, ceil_mode, count_include_pad, divisor_override, format, pad_mode},
+    {{"origin_input_shape", MakeValue(ib->GetShape(x))}});
+  return {dx,
+          ib->OutZeros(kernel_size),
+          ib->OutZeros(strides),
+          ib->OutZeros(pad_mode),
+          ib->OutZeros(pad_list),
+          ib->OutZeros(ceil_mode),
+          ib->OutZeros(count_include_pad),
+          ib->OutZeros(divisor_override),
+          ib->OutZeros(format)};
 });
 
 REG_BPROP_BUILDER("Mish").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {

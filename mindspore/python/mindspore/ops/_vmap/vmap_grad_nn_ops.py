@@ -140,13 +140,24 @@ def get_avg_pool3d_grad_vmap_rule(prim, axis_size):
     """VmapRule for `AvgPool3DGrad`."""
     cdhw_reverse_index = -4
 
-    def vmap_rule(shape_bdim, dy_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, shape_bdim, dy_bdim)
+    def vmap_rule(shape_bdim, dy_bdim, kernel_size_bdim, strides_bdim, pads_bdim, ceil_mode_bdim,
+                  count_include_pad_bdim, divisor_override_bdim, data_format_bdim, pad_mode_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, shape_bdim, dy_bdim, kernel_size_bdim, strides_bdim,
+                                                      pads_bdim, ceil_mode_bdim, count_include_pad_bdim,
+                                                      divisor_override_bdim, data_format_bdim, pad_mode_bdim)
         if is_all_none:
             return result
 
         shape, shape_dim = shape_bdim
         dy, dy_dim = dy_bdim
+        kernel_size, _ = kernel_size_bdim
+        strides, _ = strides_bdim
+        pads, _ = pads_bdim
+        ceil_mode, _ = ceil_mode_bdim
+        count_include_pad, _ = count_include_pad_bdim
+        divisor_override, _ = divisor_override_bdim
+        data_format, _ = data_format_bdim
+        pad_mode, _ = pad_mode_bdim
         if shape_dim is not None:
             _raise_value_error("The source axis of 'origin_input_shape' in 'AvgPool3DGrad' must be None, "
                                "but got {}.".format(shape_dim))
@@ -154,7 +165,8 @@ def get_avg_pool3d_grad_vmap_rule(prim, axis_size):
         dy_shape = F.shape(dy)
         dy = F.reshape(dy, (-1,) + dy_shape[cdhw_reverse_index:])
         input_shape = (F.shape(dy)[0],) + shape[cdhw_reverse_index:]
-        out = prim(input_shape, dy)
+        out = prim(input_shape, dy, kernel_size, strides, pads, ceil_mode,
+                   count_include_pad, divisor_override, data_format, pad_mode)
         out_shape = F.shape(out)
         return_shape = dy_shape[:cdhw_reverse_index] + out_shape[cdhw_reverse_index:]
         out = F.reshape(out, return_shape)

@@ -18,12 +18,22 @@ from mindspore import nn, ops, mutable
 
 
 class Net1(nn.Cell):
-    def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
+    def __init__(self, kernel_size=1, strides=1, pad_mode="valid", pad_list=0, ceil_mode=False,
+                 count_include_pad=True, divisor_override=0, data_format="NCDHW"):
         super().__init__()
-        self.avg_pool = ops.AvgPool(kernel_size, strides, pad_mode, data_format)
+        self.kernel_size = kernel_size
+        self.strides = strides
+        self.pad_mode = pad_mode
+        self.pad_list = pad_list
+        self.ceil_mode = ceil_mode
+        self.count_include_pad = count_include_pad
+        self.divisor_override = divisor_override
+        self.data_format = data_format
+        self.avg_pool_3d = ops.AvgPool3D()
 
     def construct(self, x):
-        return self.avg_pool(x)
+        return self.avg_pool_3d(x, self.kernel_size, self.strides, self.pad_mode, self.pad_list, self.ceil_mode,
+                                self.count_include_pad, self.divisor_override, self.data_format)
 
 
 class Net2(nn.Cell):
