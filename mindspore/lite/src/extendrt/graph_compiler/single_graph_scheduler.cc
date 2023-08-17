@@ -96,7 +96,7 @@ int SingleGraphScheduler::SelectKernel(const CompileResultPtr &node_list) {
     }
 
     auto desc = kernel_exec->desc();
-    desc.format = compile_option_->graph_format;
+    // desc.format = compile_option_->graph_format;
     if (compile_option_->backend == kernel::kBackendCPU) {
       desc.arch = kernel::KERNEL_ARCH::kCPU;
     } else if (compile_option_->backend == kernel::kBackendAscend) {
