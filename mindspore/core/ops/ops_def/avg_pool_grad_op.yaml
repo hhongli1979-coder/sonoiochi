@@ -1,0 +1,24 @@
+#operator avg_pool_grad
+avg_pool_grad:
+  args:
+    x_origin:
+      dtype: tensor
+    out_origin:
+      dtype: tensor
+    grad:
+      dtype: tensor
+    kernel_size:
+      dtype: tuple[int]
+      init: 1
+    strides:
+      dtype: tuple[int]
+      init: 1
+    pad_mode:
+      dtype: str
+      init: "VALID"
+    data_format:
+      dtype: str
+      init: "NCHW"
+  returns:
+    output:
+      dtype: tensor

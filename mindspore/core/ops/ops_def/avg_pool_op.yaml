@@ -1,0 +1,22 @@
+#operator avg_pool
+avg_pool:
+    args:
+        x:
+            dtype: tensor
+        kernel_size:
+            dtype: tuple[int]
+            init: 1
+            type_cast: int
+        strides:
+            dtype: tuple[int]
+            init: 1
+            type_cast: int
+        pad_mode:
+            dtype: str
+            init: "valid"
+        data_format:
+            dtype: str
+            init: "NCHW"
+    returns:
+        output: 
+            dtype: tensor
