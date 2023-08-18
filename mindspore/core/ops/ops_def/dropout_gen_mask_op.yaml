@@ -1,0 +1,16 @@
+#operator dropout_gen_mask
+dropout_gen_mask:
+    args:
+        shape:
+            dtype: tuple[int]
+        keep_prob:
+            dtype: tensor
+        Seed0:
+            dtype: int
+            init: 0
+        Seed1:
+            dtype: int
+            init: 0
+    returns:
+        output:
+            dtype: tensor
