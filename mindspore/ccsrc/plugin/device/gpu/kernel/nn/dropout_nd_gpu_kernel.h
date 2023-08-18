@@ -60,7 +60,7 @@ class DropoutNDGpuKernelMod : public NativeGpuKernelMod, public MatchKernelHelpe
   size_t input_elements_{};
   size_t channels_{1};
   size_t num_per_channel_{1};
-  float keep_prob_{0.5};
+  double keep_prob_{0.5};
   void *cuda_stream_{nullptr};
   curandGenerator_t cu_rand_generator_{nullptr};
 };

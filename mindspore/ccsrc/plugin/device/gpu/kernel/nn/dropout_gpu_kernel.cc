@@ -16,33 +16,29 @@
 #include <functional>
 #include <algorithm>
 #include "plugin/device/gpu/kernel/nn/dropout_gpu_kernel.h"
-#include "mindspore/core/ops/dropout.h"
+#include "mindspore/core/ops/ops_func_impl/dropout.h"
 #include "kernel/philox_random.h"
 
 namespace mindspore {
 namespace kernel {
-constexpr size_t kDropoutInputNum = 1;
+constexpr size_t kDropoutInputNum = 4;
 constexpr size_t kDropoutOutputNum = 2;
 
 bool DropoutFwdGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Dropout>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast Dropout ops failed!";
-    return false;
-  }
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kDropoutInputNum, kernel_ptr->name());
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kDropoutOutputNum, kernel_ptr->name());
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kDropoutInputNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kDropoutOutputNum, kernel_name_);
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_ptr->name()
-                      << "', it does not support this kernel data type: " << kernel_attr;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
   }
   kernel_func_ = func_list_[index].second;
-  uint64_t seed0 = static_cast<uint64_t>(GetValue<int64_t>(primitive_->GetAttr("Seed0")));
-  uint64_t seed1 = static_cast<uint64_t>(GetValue<int64_t>(primitive_->GetAttr("Seed1")));
+  // llj uint64_t seed0 = static_cast<uint64_t>(GetValue<int64_t>(primitive_->GetAttr("Seed0")));
+  //  uint64_t seed1 = static_cast<uint64_t>(GetValue<int64_t>(primitive_->GetAttr("Seed1")));
+  int64_t seed0 = inputs[kIndex2]->GetValueWithCheck<int64_t>();
+  int64_t seed1 = inputs[kIndex3]->GetValueWithCheck<int64_t>();
   seed_ = random::GetSeed(seed0, seed1);
   return true;
 }
@@ -50,7 +46,6 @@ bool DropoutFwdGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
 int DropoutFwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &outputs) {
   ResetResource();
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Dropout>(primitive_);
   input_shape_ = inputs[kIndex0]->GetShapeVector();
   if (!(CHECK_SHAPE_POSITIVE(input_shape_))) {
     is_null_input_ = true;
@@ -63,7 +58,7 @@ int DropoutFwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   input_size_ = abstract::TypeIdSize(inputs[kIndex0]->dtype_id()) * num_count_;
   output_size_ = abstract::TypeIdSize(outputs[kIndex0]->dtype_id()) * num_count_;
   InitSizeLists();
-  keep_prob_ = kernel_ptr->get_keep_prob();
+  keep_prob_ = inputs[kIndex1]->GetValueWithCheck<double>();
   input_shape_ = inputs[kIndex0]->GetShapeVector();
   num_count_ = std::accumulate(input_shape_.begin(), input_shape_.end(), int64_t(1), std::multiplies<int64_t>());
   if (num_count_ % kDropoutTileSize == 0) {
@@ -158,11 +153,29 @@ bool DropoutFwdGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inp
 }
 
 std::vector<std::pair<KernelAttr, DropoutFwdGpuKernelMod::DropoutFunc>> DropoutFwdGpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat16)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeFloat16)
+     .AddOutputAttr(kNumberTypeFloat16),
    &DropoutFwdGpuKernelMod::LaunchKernel<half>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeFloat32)
+     .AddOutputAttr(kNumberTypeFloat32),
    &DropoutFwdGpuKernelMod::LaunchKernel<float>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeFloat64)
+     .AddOutputAttr(kNumberTypeFloat64),
    &DropoutFwdGpuKernelMod::LaunchKernel<double>}};
 
 std::vector<KernelAttr> DropoutFwdGpuKernelMod::GetOpSupport() {

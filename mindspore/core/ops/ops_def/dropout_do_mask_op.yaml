@@ -1,0 +1,13 @@
+#operator dropout_do_mask
+dropout_do_mask:
+    args:
+        input_x:
+            dtype: tensor
+        mask:
+            dtype: tensor
+        keep_prob:
+            dtype: tensor
+            type_cast: float
+    returns:
+        output:
+            dtype: tensor
