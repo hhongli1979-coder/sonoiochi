@@ -25,9 +25,9 @@
 #include "include/common/visible.h"
 
 namespace mindspore {
-bool CanNotRecomputed(const CNodePtr &node);
+COMMON_EXPORT bool CanNotRecomputed(const CNodePtr &node);
 
-bool IsBpropNode(const AnfNodePtr &node);
+COMMON_EXPORT bool IsBpropNode(const AnfNodePtr &node);
 
 ValuePtr GetRecomputeCNodeAttr(const AnfNodePtr &node);
 
