@@ -44,6 +44,7 @@ class BpropExpander {
   bool RunBprop(const CNodePtr &cnode, const std::vector<ValuePtr> &input_values);
   void PostProcess(const CNodePtr &cnode) const;
   void DumpResult(const std::string &name) const;
+  void DumpCacheResult(const FuncGraphPtr &fg, const std::string &name) const;
   NodePtrList input_nodes_;
   NodePtrList output_nodes_;
   CNodePtrList *outputs_{nullptr};
