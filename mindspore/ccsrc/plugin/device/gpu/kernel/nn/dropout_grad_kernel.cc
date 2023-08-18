@@ -19,37 +19,30 @@
 #include <utility>
 
 #include "plugin/device/gpu/kernel/nn/dropout_grad_kernel.h"
-#include "mindspore/core/ops/grad/dropout_grad.h"
+#include "mindspore/core/ops/ops_func_impl/dropout_grad.h"
 
 namespace mindspore {
 namespace kernel {
-constexpr size_t kDropoutGradInputNum = 2;
+constexpr size_t kDropoutGradInputNum = 3;
 constexpr size_t kDropoutGradOutputNum = 1;
 
-bool DropoutGradBwdGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                      const std::vector<KernelTensorPtr> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::DropoutGrad>(base_operator);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast DropoutGrad ops failed!";
-    return false;
-  }
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kDropoutGradInputNum, kernel_ptr->name());
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kDropoutGradOutputNum, kernel_ptr->name());
+bool DropoutGradBwdGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
+                                      const std::vector<KernelTensor *> &outputs) {
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kDropoutGradInputNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kDropoutGradOutputNum, kernel_name_);
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_ptr->name()
-                      << "', it does not support this kernel data type: " << kernel_attr;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', it does not support this kernel data type: " << kernel_attr;
   }
   kernel_func_ = func_list_[index].second;
-  keep_prob_ = kernel_ptr->get_keep_prob();
+  keep_prob_ = inputs[kIndex2]->GetValueWithCheck<double>();
   return true;
 }
 
-int DropoutGradBwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                       const std::vector<KernelTensorPtr> &outputs,
-                                       const std::map<uint32_t, tensor::TensorPtr> &others) {
+int DropoutGradBwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
+                                       const std::vector<KernelTensor *> &outputs) {
   ResetResource();
   dy_shape_ = inputs[kIndex0]->GetShapeVector();
   mask_shape_ = inputs[kIndex1]->GetShapeVector();
@@ -103,11 +96,23 @@ bool DropoutGradBwdGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> 
 }
 
 std::vector<std::pair<KernelAttr, DropoutGradBwdGpuKernelMod::DropoutGradFunc>> DropoutGradBwdGpuKernelMod::func_list_ =
-  {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+  {{KernelAttr()
+      .AddInputAttr(kNumberTypeFloat16)
+      .AddInputAttr(kNumberTypeFloat16)
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+      .AddOutputAttr(kNumberTypeFloat16),
     &DropoutGradBwdGpuKernelMod::LaunchKernel<half>},
-   {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+   {KernelAttr()
+      .AddInputAttr(kNumberTypeFloat32)
+      .AddInputAttr(kNumberTypeFloat32)
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+      .AddOutputAttr(kNumberTypeFloat32),
     &DropoutGradBwdGpuKernelMod::LaunchKernel<float>},
-   {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+   {KernelAttr()
+      .AddInputAttr(kNumberTypeFloat64)
+      .AddInputAttr(kNumberTypeFloat64)
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+      .AddOutputAttr(kNumberTypeFloat64),
     &DropoutGradBwdGpuKernelMod::LaunchKernel<double>}};
 
 std::vector<KernelAttr> DropoutGradBwdGpuKernelMod::GetOpSupport() {
