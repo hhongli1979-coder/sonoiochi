@@ -158,40 +158,47 @@ class TupleListGetitemEliminator : public AnfVisitor {
     AnfVisitor::Match(prim::kPrimListGetItem, {IsCNode, IsVNode})(node);
 
     if (is_match_) {
-      return tuple_->input(id_);
+      return seq_->input(id_);
     }
     return nullptr;
   }
 
   void Visit(const CNodePtr &cnode) override {
     if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) || IsPrimitiveCNode(cnode, prim::kPrimMakeList)) {
-      tuple_ = cnode;
+      seq_ = cnode;
     }
   }
 
   void Visit(const ValueNodePtr &vnode) override {
-    if (tuple_ != nullptr && IsValueNode<Int64Imm>(vnode)) {
-      auto idx = GetValue<int64_t>(vnode->value());
-      if (idx < 0) {
-        idx = idx + SizeToLong(tuple_->size()) - 1;
-      }
-      id_ = LongToSize(idx + 1);
-      if (tuple_->size() > id_) {
-        is_match_ = true;
+    if (seq_ != nullptr) {
+      if (IsValueNode<Int64Imm>(vnode)) {
+        auto idx = GetValue<int64_t>(vnode->value());
+        if (idx < 0) {
+          idx = idx + SizeToLong(seq_->size()) - 1;
+        }
+        id_ = LongToSize(idx + 1);
+        if (seq_->size() > id_) {
+          is_match_ = true;
+        }
+      } else if (IsValueNode<BoolImm>(vnode)) {
+        id_ = size_t(GetValue<bool>(vnode->value())) + 1;
+        if (seq_->size() > id_) {
+          is_match_ = true;
+        }
       }
     }
   }
 
   void Reset() {
     id_ = 0;
-    tuple_ = nullptr;
+    seq_ = nullptr;
     is_match_ = false;
   }
 
  private:
   bool is_match_{false};
   size_t id_{0};
-  CNodePtr tuple_{nullptr};
+  CNodePtr seq_{nullptr};
 };
 
 // (a, b, c, ...)[0] => a
@@ -219,14 +226,21 @@ class TupleListGetitemConstEliminator : public AnfVisitor {
       seq_ = GetValueNode<ValueSequencePtr>(vnode);
       has_new_value_ = vnode->has_new_value();
     }
-    if (seq_ != nullptr && IsValueNode<Int64Imm>(vnode)) {
-      auto idx = GetValue<int64_t>(vnode->value());
-      if (idx < 0) {
-        idx = idx + SizeToLong(seq_->size());
-      }
-      id_ = LongToSize(idx);
-      if (id_ < seq_->size()) {
-        is_match_ = true;
+    if (seq_ != nullptr) {
+      if (IsValueNode<Int64Imm>(vnode)) {
+        auto idx = GetValue<int64_t>(vnode->value());
+        if (idx < 0) {
+          idx = idx + SizeToLong(seq_->size());
+        }
+        id_ = LongToSize(idx);
+        if (id_ < seq_->size()) {
+          is_match_ = true;
+        }
+      } else if (IsValueNode<BoolImm>(vnode)) {
+        id_ = size_t(GetValue<bool>(vnode->value()));
+        if (id_ < seq_->size()) {
+          is_match_ = true;
+        }
       }
     }
   }

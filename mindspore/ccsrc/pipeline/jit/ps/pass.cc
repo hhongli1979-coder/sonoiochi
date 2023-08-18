@@ -69,6 +69,7 @@
 #include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/jit/ps/static_analysis/auto_monad.h"
 #include "frontend/optimizer/irpass/branch_culling.h"
+#include "frontend/optimizer/irpass/convert_sequence_getitem.h"
 #include "frontend/optimizer/irpass/meta_fg_eliminate.h"
 #include "frontend/optimizer/irpass/gradient_eliminate.h"
 #include "frontend/optimizer/irpass/shard_eliminate.h"
@@ -167,6 +168,15 @@ bool OrderPyExecuteAfterRewriterPass(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   (void)opt::OrderPyExecuteAfterRewriter(func_graph, resource);
+  UpdateArgsSpec(func_graph, resource);
+  return true;
+}
+
+bool ConvertSequenceGetItemPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  (void)opt::irpass::ConvertSequenceGetItem(func_graph, resource);
   UpdateArgsSpec(func_graph, resource);
   return true;
 }
@@ -1000,6 +1010,7 @@ std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExec
                                    {"rewriter_after_opt_a", RewriterAfterOptAPass},
                                    {"convert_pyexecute_list_input", ConvertPyExecuteListInputPass},
                                    {"order_py_execute_after_rewriter", OrderPyExecuteAfterRewriterPass},
+                                   {"convert_sequence_getitem", ConvertSequenceGetItemPass},
                                    {"opt_b", OptPassBGroup},
                                    {"cconv", CconvPass},
                                    {"opt_after_cconv", OptPassAfterCconvGroup},
