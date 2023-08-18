@@ -710,14 +710,13 @@ def get_bprop_diagonal(self):
 @bprop_getters.register(Cholesky)
 def get_bprop_cholesky(self):
     """Grad definition for `Cholesky` operation."""
-    upper = self.upper
     choleskygrad = G.CholeskyGrad()
 
-    def bprop(x, out, dout):
+    def bprop(x, upper, out, dout):
         out = cholesky_transpose(out) if upper else out
         dout = cholesky_transpose(dout) if upper else dout
         dx = choleskygrad(out, dout)
-        return (dx,)
+        return (dx, zeros_like(upper))
 
     return bprop
 
