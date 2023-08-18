@@ -86,6 +86,8 @@ class ArithmeticFP32Coder : public OperatorCoder {
 
   int Prepare(CoderContext *const context) override;
 
+  int ReSize() override;
+
   int DoCode(CoderContext *const context) override;
 
  protected:
@@ -103,7 +105,7 @@ class ArithmeticFP32Coder : public OperatorCoder {
 
   virtual void InitFunTable();
 
-  virtual int ReSize(CoderContext *const context);
+  virtual int InitWeight(CoderContext *const context);
 
   virtual void InitRunFunction(int primitive_type);
 
