@@ -25,6 +25,7 @@
 #include "utils/ms_context.h"
 #include "ops/test_ops.h"
 #include "include/backend/optimizer/helper.h"
+#include "ops/ops_func_impl/sequence_add.h"
 
 namespace mindspore {
 namespace ops {
@@ -53,8 +54,9 @@ void compare_tuple(AbstractBasePtrList &list1, AbstractBasePtrList &list2, Abstr
     expect->CheckAndConvertToDynamicLenSequence();
   }
   auto prim = std::make_shared<Primitive>(kSequenceAddOpName);
-  auto out_abstract = opt::CppInferShapeAndType(prim, {input_1, input_2});
-  ASSERT_TRUE(*out_abstract == *expect);
+  auto out_abstract = SequenceAddFuncImpl().InferShape(prim, {input_1, input_2});
+  auto expect_shape = expect->GetShape();
+  ASSERT_TRUE(*out_abstract == *expect_shape);
 }
 
 void compare_list(AbstractBasePtrList &list1, AbstractBasePtrList &list2, AbstractBasePtrList &out_list,
@@ -65,14 +67,16 @@ void compare_list(AbstractBasePtrList &list1, AbstractBasePtrList &list2, Abstra
   if (is_input_dyn_len) {
     input_1->CheckAndConvertToDynamicLenSequence();
     input_2->CheckAndConvertToDynamicLenSequence();
-    auto out_abstract = opt::CppInferShapeAndType(prim, {input_1, input_2});
+    auto out_abstract = SequenceAddFuncImpl().InferShape(prim, {input_1, input_2});
     auto expect = std::make_shared<abstract::AbstractList>(out_list);
     expect->CheckAndConvertToDynamicLenSequence();
-    ASSERT_TRUE(*out_abstract == *expect);
+    auto expect_shape = expect->GetShape();
+    ASSERT_TRUE(*out_abstract == *expect_shape);
   } else {
-    auto out_abstract = opt::CppInferShapeAndType(prim, {input_1, input_2});
+    auto out_abstract = SequenceAddFuncImpl().InferShape(prim, {input_1, input_2});
     auto expect = std::make_shared<abstract::AbstractTuple>(out_list);
-    ASSERT_TRUE(*out_abstract == *expect);
+    auto expect_shape = expect->GetShape();
+    ASSERT_TRUE(*out_abstract == *expect_shape);
   }
 }
 
@@ -124,7 +128,7 @@ TEST_P(TestSequenceAddDyn, sequence_add_dyn_shape) {
   }
 }
 
-INSTANTIATE_TEST_CASE_P(TestSequenceAddDyn, TestSequenceAddDyn,
+INSTANTIATE_TEST_CASE_P(TestSequenceAddDynGroup, TestSequenceAddDyn,
                         testing::Values(TestSequenceAddParams {true, true, false,
                                                                std::vector<ShapeVector>{{2, 3}, {2, 3}},
                                                                kInt32,

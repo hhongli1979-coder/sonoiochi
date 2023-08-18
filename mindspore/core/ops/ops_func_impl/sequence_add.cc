@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,28 +14,16 @@
  * limitations under the License.
  */
 
-#include "ops/sequence_add.h"
-
+#include "ops/ops_func_impl/sequence_add.h"
 #include <memory>
 #include <string>
-#include <vector>
 
-#include "abstract/abstract_value.h"
-#include "abstract/ops/op_infer.h"
-#include "abstract/ops/primitive_infer_map.h"
-#include "base/base.h"
-#include "ir/anf.h"
-#include "ir/primitive.h"
-#include "mindapi/src/helper.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
-#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {
-namespace {
+
 // Take out the abstract of element.
 // The elements of input should have same shape and type. Dynamic length sequence already satisfies this requirement.
 // For constant length sequence, this requirement need to be checked in this function.
@@ -57,7 +45,10 @@ AbstractBasePtr SequenceAddInferInner(const PrimitivePtr &primitive, const std::
   constexpr size_t input_len = 2;
   constexpr size_t input_1_index = 0;
   constexpr size_t input_2_index = 1;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len, prim_name);
+  MS_CHECK_VALUE(input_args.size() == input_len,
+                 CheckAndConvertUtils::FormatCheckIntegerMsg("input number", SizeToLong(input_args.size()), kEqual,
+                                                             input_len, primitive));
+
   auto input_1 = dyn_cast<abstract::AbstractSequence>(input_args[input_1_index]);
   MS_EXCEPTION_IF_NULL(input_1);
   auto input_2 = dyn_cast<abstract::AbstractSequence>(input_args[input_2_index]);
@@ -115,24 +106,14 @@ AbstractBasePtr SequenceAddInferInner(const PrimitivePtr &primitive, const std::
   }
   return input_2->Clone();
 }
-}  // namespace
-MIND_API_OPERATOR_IMPL(SequenceAdd, BaseOperator);
-class SequenceAddInfer : public abstract::OpInferBase {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    return SequenceAddInferInner(primitive, input_args)->BuildShape();
-  }
 
-  TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
-    return SequenceAddInferInner(prim, input_args)->BuildType();
-  }
+BaseShapePtr SequenceAddFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) const {
+  return SequenceAddInferInner(primitive, input_args)->GetShape();
+}
 
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override {
-    return SequenceAddInferInner(primitive, input_args);
-  }
-};
-REGISTER_PRIMITIVE_OP_INFER_IMPL(SequenceAdd, prim::kPrimSequenceAdd, SequenceAddInfer, true);
+TypePtr SequenceAddFuncImpl::InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const {
+  return SequenceAddInferInner(prim, input_args)->GetType();
+}
 }  // namespace ops
 }  // namespace mindspore

@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,24 +14,22 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_SEQUENCE_ADD_H_
-#define MINDSPORE_CORE_OPS_SEQUENCE_ADD_H_
-#include "mindspore/core/ops/sequence_ops.h"
+#ifndef MINDSPORE_CORE_OPS_FUNC_IMPL_SEQUENCE_ADD_H_
+#define MINDSPORE_CORE_OPS_FUNC_IMPL_SEQUENCE_ADD_H_
 
-#include "ops/base_operator.h"
+#include <vector>
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
 /// \brief Sequence addition operation
-class MIND_API SequenceAdd : public BaseOperator {
+class MIND_API SequenceAddFuncImpl : public OpFuncImpl {
  public:
-  MIND_API_BASE_MEMBER(SequenceAdd);
-  /// \brief Constructor.
-  SequenceAdd() : BaseOperator(kSequenceAddOpName) {}
-  /// \brief Init function.
-  void Init() const {}
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_SEQUENCE_ADD_H_
+#endif  // MINDSPORE_CORE_OPS_FUNC_IMPL_SEQUENCE_ADD_H_
