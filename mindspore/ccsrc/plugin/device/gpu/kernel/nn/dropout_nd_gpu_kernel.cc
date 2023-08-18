@@ -22,7 +22,8 @@
 #include <memory>
 #include "mindspore/core/ops/nn_ops.h"
 #include "include/curand.h"
-#include "mindspore/core/ops/dropout_nd.h"
+#include "mindspore/core/ops/ops_func_impl/dropout2d.h"
+#include "mindspore/core/ops/ops_func_impl/dropout3d.h"
 #include "abstract/utils.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/dropout_nd_impl.cuh"
 
@@ -61,30 +62,19 @@ bool DropoutNDGpuKernelMod::CheckDropOutNdShape() {
   return true;
 }
 
-bool DropoutNDGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                 const std::vector<KernelTensorPtr> &outputs) {
-  kernel_name_ = base_operator->name();
+bool DropoutNDGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
+                                 const std::vector<KernelTensor *> &outputs) {
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it got empty inputs or outputs, which is invalid.";
     return false;
   }
-  if (kernel_name_ == prim::kPrimDropout2D->name()) {
-    auto kernel_ptr = std::make_shared<ops::Dropout2D>(base_operator->GetPrim());
-    keep_prob_ = kernel_ptr->get_keep_prob();
-  } else if (kernel_name_ == prim::kPrimDropout3D->name()) {
-    auto kernel_ptr = std::make_shared<ops::Dropout3D>(base_operator->GetPrim());
-    keep_prob_ = kernel_ptr->get_keep_prob();
-  } else {
-    MS_LOG(ERROR) << "For 'DropoutNDGpuKernelMod', it's must be Dropout2D or Dropout3D but get invalid kernel name : "
-                  << kernel_name_;
-    return false;
-  }
+  keep_prob_ = inputs[kIndex1]->GetValueWithCheck<double>();
   if ((keep_prob_ < 0.0) || (keep_prob_ > 1.0)) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'keep_prob' must be in range [0.0, 1.0], "
                   << "but got " << keep_prob_;
     return false;
   }
-  if (!MatchKernelFunc(base_operator, inputs, outputs)) {
+  if (!MatchKernelFunc(kernel_name_, inputs, outputs)) {
     return false;
   }
   if (!states_init_) {
@@ -98,11 +88,10 @@ bool DropoutNDGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   return true;
 }
 
-int DropoutNDGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                  const std::vector<KernelTensorPtr> &outputs,
-                                  const std::map<uint32_t, tensor::TensorPtr> &) {
+int DropoutNDGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
+                                  const std::vector<KernelTensor *> &outputs) {
   input_shape_.clear();
-  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+  if (int ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
   auto input_shape = inputs.at(kIndex0)->GetShapeVector();
@@ -152,19 +141,47 @@ bool DropoutNDGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inpu
 const std::vector<std::pair<KernelAttr, DropoutNDGpuKernelMod::KernelRunFunc>> &DropoutNDGpuKernelMod::GetFuncList()
   const {
   static const std::vector<std::pair<KernelAttr, DropoutNDGpuKernelMod::KernelRunFunc>> func_list = {
-    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeBool),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt8)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeInt8)
+       .AddOutputAttr(kNumberTypeBool),
      &DropoutNDGpuKernelMod::LaunchKernel<int8_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeBool),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt16)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeInt16)
+       .AddOutputAttr(kNumberTypeBool),
      &DropoutNDGpuKernelMod::LaunchKernel<int16_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeBool),
      &DropoutNDGpuKernelMod::LaunchKernel<int>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeBool),
      &DropoutNDGpuKernelMod::LaunchKernel<int64_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeBool),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeFloat16)
+       .AddOutputAttr(kNumberTypeBool),
      &DropoutNDGpuKernelMod::LaunchKernel<half>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeBool),
      &DropoutNDGpuKernelMod::LaunchKernel<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeBool),
      &DropoutNDGpuKernelMod::LaunchKernel<double>},
   };
   return func_list;

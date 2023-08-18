@@ -33,11 +33,9 @@ class DropoutCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<
   DropoutCpuKernelMod() = default;
   ~DropoutCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs) {
@@ -53,7 +51,9 @@ class DropoutCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<
                     const std::vector<kernel::KernelTensor *> &outputs);
 
   ShapeVector input_shape_;
-  float keep_prob_{0.0};
+  double keep_prob_{0.0};
+  int64_t seed0{1};
+  int64_t seed1{1};
   size_t tensor_size_{1};
   std::default_random_engine rng_;
 };
