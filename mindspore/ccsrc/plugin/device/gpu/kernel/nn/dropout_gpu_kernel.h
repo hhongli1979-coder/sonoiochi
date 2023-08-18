@@ -39,14 +39,12 @@ class DropoutFwdGpuKernelMod : public NativeGpuKernelMod {
     return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
   }
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
   void ResetResource() noexcept;
 
  protected:
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &others);
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
   void InitSizeLists();
   template <typename T>
   bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
@@ -61,7 +59,7 @@ class DropoutFwdGpuKernelMod : public NativeGpuKernelMod {
   DropoutFunc kernel_func_;
   bool is_null_input_{false};
   size_t num_count_;
-  float keep_prob_;
+  double keep_prob_;
   bool states_init_{false};
   uint64_t seed_{0};
   uint64_t seed_offset_{0};
