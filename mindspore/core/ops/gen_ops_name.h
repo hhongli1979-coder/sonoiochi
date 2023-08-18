@@ -20,6 +20,12 @@ namespace mindspore::ops {
 constexpr auto kNameEig = "Eig";
 constexpr auto kNameEqual = "Equal";
 constexpr auto kNameLog1p = "Log1p";
+constexpr auto kNameReLU = "ReLU";
+constexpr auto kNameReLU6 = "ReLU6";
+constexpr auto kNameReLU6Grad = "ReLU6Grad";
+constexpr auto kNameReluGrad = "ReluGrad";
+constexpr auto kNameRsqrt = "Rsqrt";
+constexpr auto kNameRsqrtGrad = "RsqrtGrad";
 }  // namespace mindspore::ops
 
 #endif  // MINDSPORE_CORE_OP_NAME_H_
