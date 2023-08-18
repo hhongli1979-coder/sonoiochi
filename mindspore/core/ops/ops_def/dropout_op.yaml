@@ -1,0 +1,19 @@
+#operator dropout
+dropout:
+    args:
+        x:
+            dtype: tensor
+        keep_prob:
+            dtype: float
+            init: 0.5
+        Seed0:
+            dtype: int
+            init: 0
+        Seed1:
+            dtype: int
+            init: 0
+    returns:
+        output:
+            dtype: tensor
+        mask:
+            dtype: tensor
