@@ -1,0 +1,45 @@
+uniform_real:
+  description: |
+    Produces random floating-point values, uniformly distributed to the interval [0, 1).
+
+    Note:
+        - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
+          and the random seed is the initial value of this random number. If the random seed is the same in two
+          separate calls, the random number generated will not change.
+        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
+        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
+          with 0 to generate random number.
+        - Global random seed is not set, operator-level random seed is set: 0
+          splices with the operator-level random seed to generate random number.
+        - Both Global random and operator-level random seed are set: the global random seed will splice with the
+          operator-level random seed to generate random number.
+
+    Args:
+        seed (int, optional): The operator-level random seed, used to generate random numbers,
+            must be non-negative. Default: ``0`` .
+        seed2 (int, optional): The global random seed, which combines with the operator-level
+            random seed to determine the final generated random number, must be non-negative. Default: ``0`` .
+
+    Inputs:
+        - **shape** (Union[tuple, Tensor]) - The shape of tensor to be generated. Only constant value is allowed.
+          Supported dtypes: int16, int32, int64.
+
+    Outputs:
+        Tensor. The shape that the input 'shape' denotes. The dtype is float32.
+
+    Raises:
+        TypeError: If `seed` or `seed2` is not an int.
+        TypeError: If `shape` is neither a tuple nor a Tensor.
+        ValueError: If `shape` is not a constant value.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import ops
+        >>> shape = (2, 2)
+        >>> uniformreal = ops.UniformReal(seed=2)
+        >>> output = uniformreal(shape)
+        >>> result = output.shape
+        >>> print(result)
+        (2, 2)

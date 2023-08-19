@@ -28,11 +28,11 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kUniformIntInputsNum = 3;
-constexpr size_t kUniformRealInputsNum = 1;
+constexpr size_t kUniformIntInputsNum = 5;
+constexpr size_t kUniformRealInputsNum = 3;
 constexpr size_t kUniformIntOutputsNum = 1;
 constexpr size_t kUniformRealOutputsNum = 1;
-constexpr size_t kStandardNormalOutputsNum = 1;
+constexpr size_t kStandardNormalOutputsNum = 3;
 constexpr float kRandomBlockSize = 128.0;
 constexpr char kKernelName[] = "Random";
 }  // namespace
@@ -117,8 +117,15 @@ bool RandomCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   } else {
     random_op_type_ = iter->second;
   }
-  seed_ = LongToInt(GetValue<int64_t>(base_operator->GetAttr("seed")));
-  seed2_ = LongToInt(GetValue<int64_t>(base_operator->GetAttr("seed2")));
+
+  if (kernel_type_ == "UniformInt") {
+    seed_idx_ = kIndex3;
+    seed2_idx_ = kIndex4;
+  } else {
+    seed_idx_ = kIndex1;
+    seed2_idx_ = kIndex2;
+  }
+
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto res = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!res.first) {
@@ -134,6 +141,10 @@ int RandomCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
+
+  seed_ = inputs[seed_idx_]->GetValueWithCheck<int>();
+  seed2_ = inputs[seed2_idx_]->GetValueWithCheck<int>();
+
   return KRET_OK;
 }
 
@@ -185,15 +196,26 @@ bool RandomCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
 }
 
 std::vector<KernelAttr> RandomCpuKernelMod::GetOpSupport() {
-  static std::map<std::string, std::vector<KernelAttr>> support_list_map = {
-    {kStandardNormal, {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32)}},
-    {kUniformInt,
-     {KernelAttr()
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddInputAttr(kNumberTypeInt32)
-        .AddOutputAttr(kNumberTypeInt32)}},
-    {kUniformReal, {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32)}}};
+  static std::map<std::string, std::vector<KernelAttr>> support_list_map = {{kStandardNormal,
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeFloat32)}},
+                                                                            {kUniformInt,
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeInt32)}},
+                                                                            {kUniformReal,
+                                                                             {KernelAttr()
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddInputAttr(kNumberTypeInt32)
+                                                                                .AddOutputAttr(kNumberTypeFloat32)}}};
   auto iter = support_list_map.find(kernel_type_);
   if (iter == support_list_map.end()) {
     MS_LOG(EXCEPTION) << "Does not support " << kernel_type_ << "!";
