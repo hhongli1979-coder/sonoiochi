@@ -403,13 +403,12 @@ void UpdateDebugInfo(const FuncGraphPtr &func_graph, const ScopePtr &scope, cons
     return;
   }
   auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
-  NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoCopy>(debug_info)));
   for (const auto &node : nodes) {
     if (!node->isa<CNode>()) {
       continue;
     }
     node->set_scope(std::make_shared<Scope>(scope->name()));
-    node->set_debug_info(std::make_shared<NodeDebugInfo>());
+    node->set_debug_info(debug_info);
   }
 }
 }  // namespace mindspore
