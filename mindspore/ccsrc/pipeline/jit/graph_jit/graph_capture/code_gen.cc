@@ -602,6 +602,7 @@ AbstractNodeList CodeGenerator::callSubList(const AbstractNodeList &list, int in
   AbstractNodeList res = GeneratMakeFunc(&ccode, visit_cells, stat);
   // produce sub-func inputs
   switch (in_stack) {
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION >= 7)
     case 0:  // optimize
       break;
     case 1:
@@ -610,9 +611,12 @@ AbstractNodeList CodeGenerator::callSubList(const AbstractNodeList &list, int in
     case 2:
       res.push_back(NewInstr(ROT_THREE, 0));
       break;
+#if (PY_MINOR_VERSION > 7)
     case 3:
       res.push_back(NewInstr(ROT_FOUR, 0));
       break;
+#endif
+#endif
     default:
       MS_LOG(DEBUG) << ("too many stack value, will build tuple to process\n");
       res.push_front(NewInstr(BUILD_TUPLE, in_stack));
@@ -754,22 +758,17 @@ void CodeGenerator::CutoffBytecodesIfGraphBreak() {
 void CodeGenerator::breakAtUnsupportedOperation(InstrNode *stop_trace_at, const FrameStates &f) {
   int opcode = stop_trace_at->getOpcode();
   int oparg = stop_trace_at->getOparg();
+#if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 9)
   if (stop_trace_at->getType() != ValueNode::Value && stop_trace_at->getType() != ValueNode::Call &&
       opcode != UNPACK_SEQUENCE && opcode != UNPACK_EX) {
     MS_LOG(EXCEPTION) << "unimplement break graph at " << Utils::GetOpName(stop_trace_at->getOpcode());
     return;
   }
+#endif
   AbstractNodeList untracked;
   instrs_.cutList(stop_trace_at->getNext(), &untracked);
 
-  int push_value = IsOperationWithoutOperatorStackEffects(opcode) ? 0 : 1;
-  int stack_off = push_value - reinterpret_cast<ValueNode *>(stop_trace_at)->getInputs().size();
-  if (opcode == UNPACK_SEQUENCE) {
-    stack_off = -1 + oparg;
-  } else if (opcode == UNPACK_EX) {
-    int push_count = 1 + (oparg & 0xFF) + (oparg >> 8);
-    stack_off = -1 + push_count;
-  }
+  int stack_off = PyCompile_OpcodeStackEffect(opcode, oparg);
 
   auto tmp = callSubListWithReturn(untracked, stack_off, f);
   instrs_.insert(nullptr, &tmp);
@@ -806,6 +805,36 @@ static AbstractNode *findLoopEnd(AbstractNode *loop_begin) {
   return loop_body_end;
 }
 
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 7)
+static InstrNode *FindBlock(InstrNode *stop_trace_at, int *stack_off) {
+  InstrNode *block_end = nullptr;
+  switch (stop_trace_at->getOpcode()) {
+    case SETUP_EXCEPT:
+      block_end = reinterpret_cast<InstrNode *>(stop_trace_at->getJump());
+      if (!block_end || block_end->getOpcode() != DUP_TOP) {
+        break;
+      }
+      while (block_end && block_end->getOpcode() != END_FINALLY) {
+        block_end = reinterpret_cast<InstrNode *>(block_end->getNext());
+      }
+      break;
+    case SETUP_FINALLY:
+    case SETUP_LOOP:
+      block_end = reinterpret_cast<InstrNode *>(stop_trace_at->getJump()->getPres()[0]);
+      break;
+    case SETUP_WITH:
+      block_end = reinterpret_cast<InstrNode *>(stop_trace_at->getJump());
+      while (block_end && block_end->getOpcode() != END_FINALLY) {
+        block_end = reinterpret_cast<InstrNode *>(block_end->getNext());
+      }
+      *stack_off = -1;
+      break;
+    default:
+      break;
+  }
+  return block_end;
+}
+#else
 static InstrNode *findWithBlockEnd(InstrNode *n) {
   auto tar = reinterpret_cast<InstrNode *>(n->getJump());
   if (!tar || tar->getOpcode() != WITH_EXCEPT_START || !tar->getNext() || !tar->getNext()->getJump() ||
@@ -860,12 +889,18 @@ static InstrNode *findTryBlockEnd(InstrNode *n) {
   normally_finally_block_start = reinterpret_cast<InstrNode *>(res->getNext());
   return findFinallyBlockEnd(reraise_finally_block_start, normally_finally_block_start);
 }
+#endif
 
 // BUG: loop variable analyze
 bool CodeGenerator::breakAtInterpretBlocks(InstrNode *stop_trace_at, const FrameStates &f, bool is_loop) {
   InstrNode *block_end;
   int stack_off = 0;
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 7)
+  block_end = FindBlock(stop_trace_at, &stack_off);
+#endif
+
   switch (stop_trace_at->getOpcode()) {
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION > 7)
     case SETUP_FINALLY:
       block_end = findTryBlockEnd(stop_trace_at);
       break;
@@ -873,6 +908,7 @@ bool CodeGenerator::breakAtInterpretBlocks(InstrNode *stop_trace_at, const Frame
       block_end = findWithBlockEnd(stop_trace_at);
       stack_off = -1;
       break;
+#endif
     case FOR_ITER:
       block_end = reinterpret_cast<InstrNode *>(stop_trace_at->getJump()->getPres()[0]);
       stack_off = -1;

@@ -37,7 +37,7 @@ def kw_inline_test():
 
 def makef(a=True):
     def inner(b:int=1, c:int=1, *arg):
-        return a+b+c, *arg
+        return a+b+c, arg
     return inner
 
 class Obj:

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "pipeline/jit/graph_jit/utils/utils.h"
-#include <opcode.h>
+#include "pipeline/jit/graph_jit/pydef.h"
 #include "pybind11/pybind11.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/graph_jit/utils/opcode_util.h"
@@ -76,45 +76,25 @@ std::string Utils::GetPyName(PyObject *obj) {
 }
 
 int Utils::GetBranchDestIndex(int op, int arg, int ci) {
-  switch (op) {
-    case SETUP_WITH:    /* fall-through */
-    case SETUP_FINALLY: /* fall-through */
-    case JUMP_FORWARD:  /* fall-through */
-    case FOR_ITER:
-      return ci + 1 + arg / sizeof(_Py_CODEUNIT);
-    case JUMP_IF_FALSE_OR_POP:  /* fall-through */
-    case JUMP_IF_TRUE_OR_POP:   /* fall-through */
-    case POP_JUMP_IF_FALSE:     /* fall-through */
-    case POP_JUMP_IF_TRUE:      /* fall-through */
-    case JUMP_IF_NOT_EXC_MATCH: /* fall-through */
-    case JUMP_ABSOLUTE:
-      return arg / sizeof(_Py_CODEUNIT);
-    default:
-      break;
+  if (Utils::IsRelativeJump(op)) {
+    return ci + 1 + arg / sizeof(_Py_CODEUNIT);
+  }
+  if (Utils::IsAbsoluteJump(op)) {
+    return arg / sizeof(_Py_CODEUNIT);
   }
   return -1;
 }
 
 int Utils::GetBranchDestArg(int op, int jump_bci, int curr_bci) {
-  switch (op) {
-    case SETUP_WITH:    /* fall-through */
-    case SETUP_FINALLY: /* fall-through */
-    case JUMP_FORWARD:  /* fall-through */
-    case FOR_ITER:
-      MS_EXCEPTION_IF_CHECK_FAIL(jump_bci > curr_bci, "invalid jump bci: " + std::to_string(jump_bci) +
-                                                        " current bci: " + std::to_string(curr_bci));
-      return (jump_bci - curr_bci - 1) * sizeof(_Py_CODEUNIT);
-    case JUMP_IF_FALSE_OR_POP:  /* fall-through */
-    case JUMP_IF_TRUE_OR_POP:   /* fall-through */
-    case POP_JUMP_IF_FALSE:     /* fall-through */
-    case POP_JUMP_IF_TRUE:      /* fall-through */
-    case JUMP_IF_NOT_EXC_MATCH: /* fall-through */
-    case JUMP_ABSOLUTE:
-      return jump_bci * sizeof(_Py_CODEUNIT);
-    default:
-      MS_EXCEPTION_IF_CHECK_FAIL(false, "undefined branch opcode: " + GetOpName(op));
-      break;
+  if (Utils::IsRelativeJump(op)) {
+    MS_EXCEPTION_IF_CHECK_FAIL(jump_bci > curr_bci, "invalid jump bci: " + std::to_string(jump_bci) +
+                                                      " current bci: " + std::to_string(curr_bci));
+    return (jump_bci - curr_bci - 1) * sizeof(_Py_CODEUNIT);
   }
+  if (Utils::IsAbsoluteJump(op)) {
+    return jump_bci * sizeof(_Py_CODEUNIT);
+  }
+  MS_EXCEPTION_IF_CHECK_FAIL(false, "undefined branch opcode: " + GetOpName(op));
   return -1;
 }
 

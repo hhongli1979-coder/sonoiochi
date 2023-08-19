@@ -16,13 +16,12 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_GRAPH_CAPTURE_LOOP_UNROLLING_H
 #define MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_GRAPH_CAPTURE_LOOP_UNROLLING_H
 
-#include <opcode.h>
-#include <Python.h>
 #include <map>
 #include <memory>
 #include <queue>
 #include <set>
 #include <string>
+#include "pipeline/jit/graph_jit/pydef.h"
 #include "pipeline/jit/graph_jit/graph_capture/cfg.h"
 #include "pipeline/jit/graph_jit/graph_capture/loop.h"
 #include "pipeline/jit/graph_jit/utils/allocator.h"

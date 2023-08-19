@@ -155,7 +155,7 @@ def GraphJit(fn=None, **kwvargs):
                 '{}. generator, coroutine, awaitable function is unsupported'.format(fn))
 
         if MindSporeJit_ShouldCompile(func_obj, config) is False:
-            raise RuntimeError('add fn {} to compile failed '.format(fn))
+            warnings.warn('add fn {} to compile failed '.format(fn))
 
         return fn
 

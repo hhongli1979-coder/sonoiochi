@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 #include "pipeline/jit/graph_jit/graph_guard/trace.h"
-#include <opcode.h>
-#include <Python.h>
 #include <map>
 #include <vector>
 #include "pybind11/pybind11.h"
@@ -310,6 +308,31 @@ static bool support_create_primitive(PyObject *obj) {
   }
 }
 
+static PyObject *RichCompare(PyObject *left, PyObject *right, int oparg) {
+#if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 7)
+  int stat;
+  switch (oparg) {
+    case PyCmp_IS:
+      return left == right ? Py_True : Py_False;
+    case PyCmp_IS_NOT:
+      return left != right ? Py_True : Py_False;
+    case PyCmp_IN:
+    case PyCmp_NOT_IN:
+      stat = PySequence_Contains(left, right);
+      if (stat < 0) {
+        return nullptr;
+      }
+      stat = oparg == PyCmp_IN ? stat : !stat;
+      return (stat) ? Py_True : Py_False;
+    case PyCmp_EXC_MATCH:
+      return nullptr;
+    default:
+      break;
+  }
+#endif
+  return PyObject_RichCompare(left, right, oparg);
+}
+
 PyObject *OpTrace::Retrieve(PTraceContext context) {
   PyObject *ret = NULL;
   std::vector<PyObject *> params;
@@ -334,7 +357,7 @@ PyObject *OpTrace::Retrieve(PTraceContext context) {
       ret = PyObject_GetAttrString(params[0], name_.c_str());
       break;
     case COMPARE_OP:
-      ret = PyObject_RichCompare(params[0], params[1], opargs_);
+      ret = RichCompare(params[0], params[1], opargs_);
       break;
     case IS_OP:
       ret = ((params[0] == params[1]) ^ opargs_) ? Py_True : Py_False;

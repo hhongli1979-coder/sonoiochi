@@ -17,12 +17,12 @@
  */
 
 #include "pipeline/jit/graph_jit/graph_compiler/utils.h"
-#include <opcode.h>
 #include <algorithm>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
+#include "pipeline/jit/graph_jit/pydef.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "frontend/operator/ops.h"
 #include "mindspore/core/ops/sparse_tensor_ops.h"
