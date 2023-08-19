@@ -282,7 +282,9 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"scalar_le", kTypeNone},
                                                        {"scalar_lt", kTypeNone},
                                                        {"sequence_len", kTypeNone},
-                                                       {"tuple_setitem", kTypeNone}};
+                                                       {"tuple_setitem", kTypeNone},
+                                                       {"FlashAttentionScore", kTupleTensor4},
+                                                       {"FlashAttentionScoreGrad", kTupleTensor3}};
 
 static TypePtr PredictOutTypeByName(const std::string &op_name) {
   static PredictOutTypeMap ops_map;

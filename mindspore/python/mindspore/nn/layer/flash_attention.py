@@ -91,6 +91,7 @@ class FlashAttention(Cell):
 
     def __init__(self,
                  head_dim,
+                 head_num,
                  dropout_rate=0.0,
                  prev_block_num=65536,
                  next_block_num=65536,
@@ -99,22 +100,50 @@ class FlashAttention(Cell):
                  mp=1,
                  high_precision=False,
                  have_attention_mask_batch=True,
-                 alibi=False
+                 alibi=False,
+                 soc_version=0  # 0 -- 910A, 1 -- 910B
                  ):
         super(FlashAttention, self).__init__()
 
-        self.flash_attention = get_flash_attention(
-            prev_block_num=prev_block_num,
-            next_block_num=next_block_num,
-            tiling_stgy_name=tiling_stgy_name,
-            high_precision=high_precision
-        )
-        self.flash_attention.add_prim_attr("primitive_target", "Ascend")
         scaling_constant = math.sqrt(head_dim)
-        if scaling_constant != 0:
-            self.scale_factor = Tensor([1. / scaling_constant], dtype=mstype.float16)
-        else:
+        if scaling_constant == 0:
             raise ValueError("the scaling constant must not be 0.")
+        self.scale_factor = Tensor([1. / scaling_constant], dtype=mstype.float16)
+
+        if soc_version == 1 and alibi:
+            raise ValueError(f"When soc_version is 1, alibi must be False")
+        self.soc_version = soc_version
+        if self.soc_version == 0:
+            self.flash_attention = get_flash_attention(
+                prev_block_num=prev_block_num,
+                next_block_num=next_block_num,
+                tiling_stgy_name=tiling_stgy_name,
+                high_precision=high_precision
+            )
+            self.flash_attention.add_prim_attr("primitive_target", "Ascend")
+        elif self.soc_version == 1:
+            self.transpose_4d_pre = ops.Transpose().shard(((dp, mp, 1, 1),))
+            self.transpose_4d_post = ops.Transpose().shard(((dp, 1, mp, 1),))
+            self.reshape = ops.Reshape()
+            self.zeros_like = ops.ZerosLike().shard(((dp, mp, 1, 1),))
+            self.zeros = ops.Zeros()
+            self.placeholder_input_fp16 = Tensor(0.0, mstype.float16)
+            self.placeholder_input_u8 = Tensor(0.0, mstype.uint8)
+            drop_mask_strategy = (dp, mp, 1, 1) if dropout_rate > 1e-5 else ()
+            self.flash_attention = ops.FlashAttentionScore(head_num=head_num, pre_tockens=prev_block_num,
+                                                           next_tockens=next_block_num, is_flash=True,
+                                                           keep_prob=1 - dropout_rate,
+                                                           scale_value=1.0).shard(
+                ((dp, 1, mp),
+                 (dp, 1, mp),
+                 (dp, 1, mp),
+                 (dp, 1, 1, 1),
+                 drop_mask_strategy,
+                 (),
+                 ()))
+        else:
+            raise ValueError(f"soc_version must be either 0 or 1, but got {soc_version}.")
+        self.ones = ops.Ones()
         self.dim_mask = Tensor([1 for _ in range(head_dim)], dtype=mstype.int8)
         self.scale_mul = ops.Mul().shard(((dp, mp, 1, 1), (1,)))
         self.dropout_rate = dropout_rate
@@ -196,16 +225,39 @@ class FlashAttention(Cell):
         if seq_len % 16 != 0 or k_seq_len % 16 != 0 or k_seq_len != v_seq_len:
             raise ValueError(
                 "query, key, value seq_len must be a multiple of 16, and key seq_len, value seq_len must be the same.")
-        if self.dropout_rate > 1e-5:
-            drop_mask_bits = self.drop_gen_mask((bsz, head_num, seq_len, seq_len), self.keep_prob)
-            tensor_shape = (bsz, head_num, seq_len, seq_len)
-            ones = self.fill_v2(tensor_shape, self.tensor_one)
-            ones = self.depend(ones, query)
-            drop_mask = self.do_dropout(ones, drop_mask_bits, self.keep_prob)
-        else:
-            drop_mask = None
-        if head_dim > 304:
             raise ValueError(
                 "the head_dim must be less than 304, otherwise the ub would be OOM.")
-        output, _, _ = self.flash_attention(query, key, value, attn_mask, drop_mask, alibi_mask)
+
+        if self.soc_version == 0:
+            # 910A -- FlashAttentionPrimtive
+            if self.dropout_rate > 1e-5:
+                drop_mask_bits = self.drop_gen_mask((bsz, head_num, seq_len, seq_len), self.keep_prob)
+                tensor_shape = (bsz, head_num, seq_len, seq_len)
+                ones = self.fill_v2(tensor_shape, self.tensor_one)
+                ones = self.depend(ones, query)
+                drop_mask = self.do_dropout(ones, drop_mask_bits, self.keep_prob)
+            else:
+                drop_mask = None
+            output, _, _ = self.flash_attention(query, key, value, attn_mask, drop_mask, alibi_mask)
+        else:
+            # 910B -- FlashAttentionScore
+            # Useless input, just for binary calls.
+            if self.dropout_rate > 1e-5:
+                drop_mask_bits = self.reshape(self.drop_gen_mask((bsz, head_num, seq_len, seq_len), self.keep_prob),
+                                              (bsz, head_num, seq_len, seq_len // 8))
+            else:
+                drop_mask_bits = self.placeholder_input_u8
+            # (B, N, S, D) -> (B, S, H)
+            query = self.reshape(self.transpose_4d_pre(query, (0, 2, 1, 3)), (bsz, seq_len, -1))
+            key = self.reshape(self.transpose_4d_pre(key, (0, 2, 1, 3)), (bsz, seq_len, -1))
+            value = self.reshape(self.transpose_4d_pre(value, (0, 2, 1, 3)), (bsz, seq_len, -1))
+            output, _, _, _ = self.flash_attention(query,
+                                                   key,
+                                                   value,
+                                                   attn_mask,
+                                                   drop_mask_bits,
+                                                   self.placeholder_input_fp16,
+                                                   self.placeholder_input_fp16
+                                                   )
+            output = self.transpose_4d_post(self.reshape(output, (bsz, seq_len, head_num, head_dim)), (0, 2, 1, 3))
         return output
