@@ -74,6 +74,8 @@ class RandomOpGpuKernelMod : public NativeGpuKernelMod {
   static std::map<std::string, std::vector<std::pair<KernelAttr, RandomOpGpuKernelMod::OpFunc>>> kernel_attr_map_;
   RandomOptype random_op_type_{RANDOM_OP_INVALID_TYPE};
   size_t input_num_{0};
+  size_t seed_idx_;
+  size_t seed2_idx_;
   int seed_{0};
   int seed2_{0};
   OpFunc kernel_func_;
