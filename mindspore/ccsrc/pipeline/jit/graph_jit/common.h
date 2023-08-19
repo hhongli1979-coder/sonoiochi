@@ -26,6 +26,7 @@
 #include <unordered_map>
 #include <utility>
 #include "pybind11/pybind11.h"
+#include "pipeline/jit/graph_jit/pydef.h"
 #include "utils/log_adapter.h"
 #include "pipeline/jit/graph_jit/graph_guard/cache.h"
 #include "pipeline/jit/graph_jit/graph_jit_config.h"
@@ -103,7 +104,7 @@ typedef struct CodeExtra {
   struct {
     PyObject *callable;
     NativeFunc cFunc;
-  } compiled;  // compiled callable object
+  } compiled;        // compiled callable object
 
   Tracebackes *tbs;  // list of traceback
 

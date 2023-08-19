@@ -250,6 +250,7 @@ JitCompileResults *getJitCompileResults(PyObject *code, bool alloc) {
   if (!PyCode_Check(code)) {
     return NULL;
   }
+  ensureInitialize();
   Py_ssize_t index = (Py_ssize_t)PyThread_tss_get(tss);
   if (index == 0) {
     index = _PyEval_RequestCodeExtraIndex(freeJitCompileResuts);
@@ -798,8 +799,14 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c) {
   PyObject *res = _PyEval_EvalFrameDefault(tstate, frame, 0);
   return py::reinterpret_steal<py::object>(res);
 }
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 7)
+__attribute_used__ static PyObject *EvalFrame(PyFrameObject *f, int exc) {
+  PyThreadState *tstate = PyThreadState_Get();
 
+#else
 static PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
+#endif
+
   PyObject *code = reinterpret_cast<PyObject *>(f->f_code);
   JitCompileResults *c = getJitCompileResults(code, false);
   if (c == nullptr || exc) {
@@ -815,6 +822,9 @@ static PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
 }  // namespace mindspore
 
 namespace mindspore {
+
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 9)
+
 py::bool_ graph_jit_enable() {
   PyInterpreterState *inter = PyInterpreterState_Main();
   _PyFrameEvalFunction prev = _PyInterpreterState_GetEvalFrameFunc(inter);
@@ -850,7 +860,6 @@ py::object test_graph_ir_code_gen(const py::object &func) {
 }
 
 py::bool_ graph_jit_should_compile(const py::object &funcHandle, const py::object &tag) {
-  mindspore::jit::graph::ensureInitialize();
   PyObject *func = funcHandle.ptr();
   PyObject *code = NULL;
   if (PyFunction_Check(func)) {
@@ -888,4 +897,18 @@ py::bool_ graph_jit_should_compile(const py::object &funcHandle, const py::objec
   c->sub_routine = false;
   return true;
 }
+#else
+
+py::bool_ graph_jit_enable() { return py::bool_(false); }
+py::bool_ graph_jit_disable() { return py::bool_(false); }
+py::bool_ graph_jit_should_compile(const py::object &func, const py::object &tag) {
+  MS_LOG(ERROR) << "GraphJit not support this python version " << PY_MAJOR_VERSION << '.' << PY_MINOR_VERSION
+                << " only supoort on python3.9";
+  return py::bool_(false);
+}
+// belowing code is used for debugging code generate, and will be remove soon
+py::object test_graph_ir_code_gen(const py::object &func) { return py::bool_(false); }
+
+#endif
+
 }  // namespace mindspore

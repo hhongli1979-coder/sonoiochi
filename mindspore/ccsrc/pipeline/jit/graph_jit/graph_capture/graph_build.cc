@@ -158,6 +158,22 @@ const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> GraphBuilde
   {JUMP_IF_NOT_EXC_MATCH, &GraphBuilder::NotImplementBytecode},
   {RERAISE, &GraphBuilder::NotImplementBytecode},
   {RAISE_VARARGS, &GraphBuilder::NotImplementBytecode},
+
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 7)
+  {BREAK_LOOP, &GraphBuilder::NotImplementBytecode},
+  {WITH_CLEANUP_START, &GraphBuilder::NotImplementBytecode},
+  {WITH_CLEANUP_FINISH, &GraphBuilder::NotImplementBytecode},
+  {END_FINALLY, &GraphBuilder::NotImplementBytecode},
+  {CONTINUE_LOOP, &GraphBuilder::NotImplementBytecode},
+  {SETUP_LOOP, &GraphBuilder::NotImplementBytecode},
+  {SETUP_EXCEPT, &GraphBuilder::NotImplementBytecode},
+  {BUILD_LIST_UNPACK, &GraphBuilder::NotImplementBytecode},
+  {BUILD_MAP_UNPACK, &GraphBuilder::NotImplementBytecode},
+  {BUILD_MAP_UNPACK_WITH_CALL, &GraphBuilder::NotImplementBytecode},
+  {BUILD_TUPLE_UNPACK, &GraphBuilder::NotImplementBytecode},
+  {BUILD_SET_UNPACK, &GraphBuilder::NotImplementBytecode},
+  {BUILD_TUPLE_UNPACK_WITH_CALL, &GraphBuilder::NotImplementBytecode},
+#endif
 };
 
 ValueNode *GraphBuilder::NewValueNode(AObject *o, int op, int arg, std::vector<ValueNode *> p) {
@@ -804,6 +820,33 @@ bool GraphBuilder::DoCompare(const Instr &instr) {
   int oparg = instr.arg();
   auto r = pop();
   auto l = pop();
+
+#if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 7)
+  AObject *tmp;
+  int opcode = instr.op();
+  bool invert = false;
+  switch (oparg) {
+    case PyCmp_IS:
+    case PyCmp_IS_NOT:
+      opcode = IS_OP;
+    case PyCmp_IN:
+    case PyCmp_NOT_IN:
+      tmp = l->getVobj() ? l->getVobj()->Binary(r->getVobj(), opcode == IS_OP ? IS_OP : CONTAINS_OP)
+                         : AObject::Convert(nullptr);
+      invert = (oparg == PyCmp_IS_NOT || oparg == PyCmp_NOT_IN);
+      if (invert && tmp && tmp->GetPyObject().ptr()) {
+        bool res = (tmp->GetPyObject().ptr() == Py_True) ^ invert;
+        tmp = AObject::Convert(py::bool_(res));
+      }
+      push(NewValueNode(tmp, instr, {l, r}));
+      return true;
+    case PyCmp_EXC_MATCH:
+      return false;
+    default:
+      break;
+  }
+#endif
+
   AObject *o = AObject::MakeAObject(AObject::kTypeBool);
   PyObject *left = l->getVobj() ? l->getVobj()->GetPyObject().ptr() : nullptr;
   PyObject *right = r->getVobj() ? r->getVobj()->GetPyObject().ptr() : nullptr;
@@ -889,10 +932,24 @@ bool GraphBuilder::DoImport(const Instr &instr) {
 }
 
 bool GraphBuilder::DoByteCode(const Instr &instr) {
+#ifdef DEBUG
+  int pos = this->frame_.GetStacks().size();
+#endif
   MS_EXCEPTION_IF_CHECK_FAIL(bytecode_meth_map_.find(instr.op()) != bytecode_meth_map_.end(),
                              "unkonw opcode " + std::to_string(instr.op()));
   const auto func = bytecode_meth_map_.find(instr.op())->second;
-  return (this->*func)(instr);
+  bool support = (this->*func)(instr);
+
+#ifdef DEBUG
+  if (support && !Utils::IsIfJump(instr.op())) {
+    int top = this->frame_.GetStacks().size();
+    int off = PyCompile_OpcodeStackEffect(instr.op(), instr.arg());
+    off = instr.op() == LOAD_METHOD ? off - 1 : off;  // LOAD_METHOD has been set LOAD_ATTR
+    off = instr.op() == CALL_METHOD ? off + 1 : off;  // CALL_METHOD has been set CALL_FUNCTION
+    MS_EXCEPTION_IF_CHECK_FAIL(top - pos == off, "check stack operation");
+  }
+#endif
+  return support;
 }
 
 GraphBuilder::GraphBuilder(const PyFrameObject *f)
@@ -1046,7 +1103,7 @@ StopTraceReason GraphBuilder::BuildGraph(int depth) {
       continue;
     }
     MS_EXCEPTION_IF_CHECK_FAIL(graph_->instr_map().find(cur_bci_) != graph_->instr_map().end(),
-                               "not found index:" + cur_bci_);
+                               "not found index:" + std::to_string(cur_bci_));
     const auto &instr = *graph_->instr_map().find(cur_bci_)->second;
     MS_ASSERT(cur_bci_ == instr.bci());
     if (!DoByteCode(instr)) {
@@ -1378,7 +1435,7 @@ bool GraphBuilder::UnpackCallExParams(std::vector<ValueNode *> *params, int extr
   if (args_node->getOpcode() == BUILD_LIST || args_node->getOpcode() == BUILD_TUPLE) {
     params->insert(params->begin(), args_node->getInputs().begin(), args_node->getInputs().end());
     generate_node = false;
-  } else if (seq_type != AObject::kTypeTuple || seq_type != AObject::kTypeList) {
+  } else if (seq_type != AObject::kTypeTuple && seq_type != AObject::kTypeList) {
     return false;  // user-defined sequence
   }
   AbstractNodeList tuple_unpack;
@@ -1422,6 +1479,13 @@ std::vector<ValueNode *> GraphBuilder::PackKwParams(const py::object &func, std:
   if (params->back()->getOpcode() != LOAD_CONST || keys_info->GetType() != AObject::kTypeTuple) {
     return {};  // other case
   }
+
+#if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION > 7)
+  const int posnoly_argc = co->co_posonlyargcount;
+#else
+  const int posnoly_argc = 0;
+#endif
+
   PyObject **covars = &PyTuple_GET_ITEM(co->co_varnames, 0);
   const int argc = co->co_argcount + co->co_kwonlyargcount;
   PyObject **kwnames = &PyTuple_GET_ITEM(keys_info->GetPyObject().ptr(), 0);
@@ -1443,7 +1507,7 @@ std::vector<ValueNode *> GraphBuilder::PackKwParams(const py::object &func, std:
     PyObject *key = kwnames[i];
     // find position and kwonly argument for key
     int pos = std::find_if(covars, covars + argc, [&key](PyObject *k) { return !PyUnicode_Compare(key, k); }) - covars;
-    if (pos < co->co_posonlyargcount) {
+    if (pos < posnoly_argc) {
       MS_LOG(DEBUG) << "posonlyarg specified by key-word";
       return {};
     }
