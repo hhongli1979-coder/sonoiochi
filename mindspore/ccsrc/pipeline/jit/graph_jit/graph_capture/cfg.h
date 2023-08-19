@@ -16,13 +16,12 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_GRAPH_CAPTURE_CFG_H
 #define MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_GRAPH_CAPTURE_CFG_H
 
-#include <opcode.h>
-#include <Python.h>
 #include <memory>
 #include <set>
 #include <string>
 #include <queue>
 #include <vector>
+#include "pipeline/jit/graph_jit/pydef.h"
 #include "pipeline/jit/graph_jit/utils/allocator.h"
 #include "pipeline/jit/graph_jit/utils/ptr_list_ref.h"
 

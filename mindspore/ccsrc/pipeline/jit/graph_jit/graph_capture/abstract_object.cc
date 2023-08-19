@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 #include "pipeline/jit/graph_jit/graph_capture/abstract_object.h"
-#include <opcode.h>
 #include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
 #include "utils/log_adapter.h"
 #include "pipeline/jit/graph_jit/utils/utils.h"
+#include "pipeline/jit/graph_jit/pydef.h"
 
 namespace mindspore {
 namespace jit {
@@ -273,7 +273,7 @@ py::object AbstractObjectBase::BuildOperations(const std::vector<py::object> &ar
       break;
     case BUILD_CONST_KEY_MAP:
       res = PyDict_New();
-      tmp = &PyTuple_GET_ITEM(args.back().ptr(), 0);  // must be tuple, here has a cast check
+      tmp = &PyTuple_GET_ITEM(args.back().ptr(), 0);    // must be tuple, here has a cast check
       (void)std::find_if(args.begin(), args.end() - 1, [&res, &tmp](const py::object &i) {
         return PyDict_SetItem(res, *(tmp++), i.ptr());  // break if err_ocurred
       });

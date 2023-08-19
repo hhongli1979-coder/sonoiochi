@@ -16,12 +16,11 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_GRAPH_CAPTURE_LOOP_H
 #define MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_GRAPH_CAPTURE_LOOP_H
 
-#include <opcode.h>
-#include <Python.h>
 #include <memory>
 #include <queue>
 #include <set>
 #include <string>
+#include "pipeline/jit/graph_jit/pydef.h"
 #include "pipeline/jit/graph_jit/utils/allocator.h"
 
 namespace mindspore {

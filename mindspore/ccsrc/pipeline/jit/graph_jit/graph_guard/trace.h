@@ -16,11 +16,10 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_TRACE_H
 #define MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_TRACE_H
 
-#include <opcode.h>
-#include <Python.h>
 #include <memory>
 #include <string>
 #include <vector>
+#include "pipeline/jit/graph_jit/pydef.h"
 #include "pybind11/pybind11.h"
 #include "include/common/utils/python_adapter.h"
 

@@ -16,9 +16,9 @@
 #ifndef MINDSPORE_JIT_GRAPH_CUSTOM_NODES_H_
 #define MINDSPORE_JIT_GRAPH_CUSTOM_NODES_H_
 
-#include <opcode.h>
 #include <memory>
 #include <string>
+#include "pipeline/jit/graph_jit/pydef.h"
 #include "pipeline/jit/graph_jit/graph_compiler/ir/operation.h"
 
 namespace mindspore {

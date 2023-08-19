@@ -14,19 +14,22 @@
  * limitations under the License.
  */
 #include "pipeline/jit/graph_jit/utils/opcode_util.h"
-#include <opcode.h>
+#include "pipeline/jit/graph_jit/pydef.h"
 
 namespace mindspore {
 namespace jit {
 namespace graph {
 namespace code {
 const Opcode &GetOpcodeInfo(int op) {
-  static Opcode kOpcodes[255] = {"", 0, 0};
+  static Opcode kOpcodes[NO_IMPL_OPCODE] = {"", 0, 0};
   if (!kOpcodes[0].name_.empty()) {
-    return kOpcodes[op];
+    return op < NO_IMPL_OPCODE ? kOpcodes[op] : kOpcodes[NO_IMPL_OPCODE - 1];
   }
   kOpcodes[0] = Opcode();
-#define DEF_OPCODE_ATTR(code, flag) kOpcodes[code] = {#code, flag, code};
+#define DEF_OPCODE_ATTR(code, flag)                                 \
+  kOpcodes[code < NO_IMPL_OPCODE ? code : (NO_IMPL_OPCODE - 1)] = { \
+    /* define opcode attr, and check opcode define */               \
+    (code < NO_IMPL_OPCODE ? #code : "NOT_IMPLEMENT"), flag, code};
 #include "opcode_attr.def"
 #undef DEF_OPCODE_ATTR
   return kOpcodes[op];

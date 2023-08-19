@@ -27,9 +27,9 @@
 
 #ifndef _Py_MAKECODEUNIT
 #ifdef WORDS_BIGENDIAN
-#define _Py_MAKECODEUNIT(opcode, oparg) (((opcode) << 8) | (oparg))
+#define _Py_MAKECODEUNIT(opcode, oparg) (MS_ASSERT((opcode) < NO_IMPL_OPCODE), ((opcode) << 8) | (oparg))
 #else
-#define _Py_MAKECODEUNIT(opcode, oparg) ((opcode) | ((oparg) << 8))
+#define _Py_MAKECODEUNIT(opcode, oparg) (MS_ASSERT((opcode) < NO_IMPL_OPCODE), (opcode) | ((oparg) << 8))
 #endif
 #endif
 
