@@ -1,0 +1,12 @@
+#operator unique
+unique:
+  args:
+    input_x:
+      dtype: tensor
+  returns:
+    y:
+      dtype: tensor
+    idx:
+      dtype: tensor
+  function:
+    name: unique_
