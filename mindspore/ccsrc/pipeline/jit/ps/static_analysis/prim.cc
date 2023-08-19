@@ -135,19 +135,14 @@ EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   }
 
   AnfNodePtrList args_inputs{out_node_inputs.begin() + 1, out_node_inputs.end()};
-  AnfNodePtr new_node = nullptr;
-  ScopePtr scope = out_conf->node()->scope();
-  ScopeGuard scope_guard(scope);
-  if (bound_node() != nullptr) {
-    TraceGuard trace_guard(std::make_shared<TraceDoSignature>(bound_node()->debug_info()));
-    new_node = prim::GenerateCNode(out_cnode->func_graph(), prim_->ToString(), func, args_abs_list, args_inputs);
-  } else {
-    new_node = prim::GenerateCNode(out_cnode->func_graph(), prim_->ToString(), func, args_abs_list, args_inputs);
-  }
+  ScopeGuard scope_guard(out_conf->node()->scope());
+  AnfNodePtr new_node =
+    prim::GenerateCNode(out_cnode->func_graph(), prim_->ToString(), func, args_abs_list, args_inputs);
   // Update new CNode info.
   auto new_cnode = dyn_cast<CNode>(new_node);
   MS_EXCEPTION_IF_NULL(new_cnode);
   new_cnode->CloneCNodeInfo(out_cnode);
+  new_cnode->set_debug_info(out_cnode->debug_info());
 
   // Do forward with old config and new config.
   AnfNodeConfigPtr new_conf = engine->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
@@ -336,15 +331,14 @@ EvalResultPtr MixedPrecisionCastEvaluator::Run(AnalysisEnginePtr engine, const C
                          return eval_result->abstract();
                        });
 
-  ScopeGuard scope_guard(out_conf->node()->scope());
-  TraceGuard trace_guard(std::make_shared<TraceMixedPrecision>(out_conf->node()->debug_info()));
-
   FuncGraphPtr func_graph = out_node->func_graph();
   constexpr size_t source_node_index = 2;
   if (out_node_inputs.size() <= source_node_index) {
     MS_LOG(EXCEPTION) << "Input size: " << out_node_inputs.size() << " should bigger than 2.";
   }
-
+  ScopeGuard scope_guard(out_node->scope());
+  NodeTransGuard guard(
+    MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoMixedPrecision>(out_node->debug_info())));
   AnfNodePtr new_node =
     MixedPrecisionCastHelper(out_node_inputs[source_node_index], args_abs_list[1], out_node_inputs[1], func_graph);
   AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_node, out_conf->context(), out_conf->func_graph());
@@ -1324,7 +1318,7 @@ EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, con
   auto fg = cnode->func_graph();
 
   constexpr auto debug_recursive_level = 2;
-  const auto &debug_info = trace::GetSourceCodeDebugInfo(out_node->debug_info());
+  const auto &debug_info = out_node->debug_info();
   const auto &location = debug_info->location();
   if (location == nullptr) {
     MS_LOG(WARNING) << "Location info is null, node: " << out_node->DebugString(debug_recursive_level);
@@ -2702,13 +2696,7 @@ class GetAttrEvaluator : public TransitionPrimEvaluator {
     if (type_id != TypeId::kObjectTypeString) {
       MS_EXCEPTION(TypeError) << "getattr(): attribute name must be string but got: " << TypeIdToString(type_id);
     }
-    EvalResultPtr res = nullptr;
-    if (bound_node() != nullptr) {
-      TraceGuard trace_guard(std::make_shared<TraceResolve>(bound_node()->debug_info()));
-      res = StaticGetter(engine, args_abs_list, in_conf0, out_conf);
-    } else {
-      res = StaticGetter(engine, args_abs_list, in_conf0, out_conf);
-    }
+    EvalResultPtr res = StaticGetter(engine, args_abs_list, in_conf0, out_conf);
     // Don't lookup from cache, as different out_conf with same node but different context
     // may add different entry to anfnode_config_map, like getattr primitive.
     evaluator_cache_mgr_->SetValue(args_abs_list, res);
@@ -2751,13 +2739,7 @@ class ResolveEvaluator : public TransitionPrimEvaluator {
     if (args_abs_list.size() != resolve_args_size) {
       MS_LOG(EXCEPTION) << "Expected args_abs_list size = 2, but has size: " << args_abs_list.size();
     }
-    EvalResultPtr res = nullptr;
-    if (bound_node() != nullptr) {
-      TraceGuard trace_guard(std::make_shared<TraceResolve>(bound_node()->debug_info()));
-      res = StaticGetter(engine, args_abs_list, in_conf0, out_conf);
-    } else {
-      res = StaticGetter(engine, args_abs_list, in_conf0, out_conf);
-    }
+    EvalResultPtr res = StaticGetter(engine, args_abs_list, in_conf0, out_conf);
     return res;
   }
 };
@@ -2825,7 +2807,6 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
 
     // Process the object.
     MS_EXCEPTION_IF_NULL(out_conf->node());
-    TraceGuard guard(std::make_shared<TraceResolve>(out_conf->node()->debug_info()));
     ValuePtr converted_res = nullptr;
     bool converted = parse::ConvertData(obj, &converted_res, true);
     if (!converted) {
@@ -2968,8 +2949,8 @@ class PartialEvaluator : public Evaluator {
     auto cnode = out_conf->node()->cast_ptr<CNode>();
     MS_EXCEPTION_IF_NULL(cnode);
 
-    ScopeGuard scope_guard(out_conf->node()->scope());
-    TraceGuard trace_guard(std::make_shared<TraceDoSignature>(out_conf->node()->debug_info()));
+    ScopeGuard scope_guard(cnode->scope());
+    NodeTransGuard guard(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoCopy>(cnode->debug_info())));
     std::vector<AnfNodePtr> new_nodes_inputs = cnode->inputs();
     auto new_signature_value = std::make_shared<prim::DoSignatureMetaFuncGraph>("signature", signature_value);
     new_nodes_inputs[1] = NewValueNode(new_signature_value);

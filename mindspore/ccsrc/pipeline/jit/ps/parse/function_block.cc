@@ -215,8 +215,8 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
   // If have more than one predecessor blocks then build a phi node.
   auto debug_info = std::make_shared<NodeDebugInfo>();
   debug_info->set_name(var_name);
-  TraceGuard guard(std::make_shared<TracePhi>(debug_info));
   ParameterPtr phi_param = std::make_shared<Parameter>(func_graph());
+  phi_param->set_debug_info(debug_info);
   MS_LOG(DEBUG) << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " generate phi node "
                 << phi_param->ToString() << " for " << var_name;
 
@@ -256,10 +256,10 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
 py::tuple FunctionBlock::GetAstOpNameSpace(const py::object &op) {
   auto ast = parser_.ast();
   MS_EXCEPTION_IF_NULL(ast);
-  TraceGuard trace_guard(parser_.GetLocation(op));
   py::tuple namespace_var = ast->CallParseModFunction(PYTHON_PARSE_GET_AST_NAMESPACE_SYMBOL, op);
   constexpr size_t namespace_size = 3;
   if (namespace_var.size() != namespace_size) {
+    LocationGuard loc_guard(parser_.GetLocation(op));
     MS_LOG(INTERNAL_EXCEPTION) << "Resolve ast op failed, get namespace tuple size=" << namespace_var.size();
   }
   return namespace_var;
@@ -506,7 +506,6 @@ AnfNodePtr FunctionBlock::MakeInterpret(const std::string &script_text, const An
 // Add input for the block's phi parameter
 void FunctionBlock::SetPhiArgument(const ParameterPtr &phi) {
   MS_EXCEPTION_IF_NULL(phi);
-  TraceGuard trace_guard(std::make_shared<TraceResolve>(phi->debug_info()));
   std::string var = phi_nodes_[phi];
   MS_LOG(DEBUG) << "graph " << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " set phi " << phi->ToString()
                 << " for var `" << var << "`";
@@ -541,7 +540,7 @@ std::string GetVariableDefinedLocation(const FunctionBlock *block, const std::st
     (void)std::copy(cur_block->prev_blocks().cbegin(), cur_block->prev_blocks().cend(), std::back_inserter(todo_list));
     auto node = cur_block->ReadLocalVariable(var);
     if (node != nullptr && !node->isa<Parameter>()) {
-      const auto &debug_info = trace::GetSourceCodeDebugInfo(node->debug_info());
+      const auto &debug_info = node->debug_info();
       const auto &location = debug_info->location();
       return location->ToString(kSourceSectionTipNextLineHere, start_line);
     }
@@ -554,7 +553,7 @@ void FunctionBlock::CheckVariableNotDefined(const std::pair<std::string, AnfNode
                                             const std::string &var) {
   std::ostringstream oss;
   std::string not_defined_branch_name = not_defined_branch.first;
-  const auto &debug_info = trace::GetSourceCodeDebugInfo(this->func_graph()->debug_info());
+  const auto &debug_info = this->func_graph()->debug_info();
   const auto &location = debug_info->location();
   int start_line = location->line();
   if ((not_defined_branch_name == "while") || (not_defined_branch_name == "for")) {
@@ -602,7 +601,7 @@ std::set<AnfNodePtr> FunctionBlock::SearchAllArgsOfPhiNode(const std::string &va
 
   if (not_defined_branch.second != nullptr) {
     if (!defined_branch.empty()) {
-      TraceGuard trace_guard(phi->debug_info()->location());
+      LocationGuard loc(phi->debug_info()->location());
       CheckVariableNotDefined(not_defined_branch, var);
     }
     MS_EXCEPTION(NameError) << "The name '" << var << "' is not defined, or not supported in graph mode.";

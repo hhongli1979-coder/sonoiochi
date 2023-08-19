@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,6 +31,7 @@
 #include "ir/manager.h"
 #include "utils/hashing.h"
 #include "mindapi/base/macros.h"
+#include "utils/trace_info.h"
 
 namespace mindspore {
 class Cloner;
@@ -59,8 +60,7 @@ class MS_CORE_API Cloner {
  public:
   explicit Cloner(const FuncGraphVector &func_graphs = {}, bool clone_all_valuenodes = false,
                   bool clone_all_child_graphs = true, bool clone_all_used_graphs = false,
-                  const TraceInfoPtr &relation = std::make_shared<TraceCopy>(),
-                  const TraceInfoPtr &target_relation = nullptr);
+                  const TraceInfoPtr &target_relation = std::make_shared<TraceCopy>());
   ~Cloner() = default;
   void AddClone(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph = nullptr,
                 const AnfNodePtrList &params = {}, CloneType type = kBasic);
@@ -126,7 +126,6 @@ class MS_CORE_API Cloner {
   bool clone_all_valuenodes_;
   bool clone_all_child_graphs_;
   bool clone_all_used_graphs_;
-  TraceInfoPtr relation_;
   TraceInfoPtr target_relation_;
   NodeToNodeMap repl_node_;
   mindspore::HashMap<FuncGraphPtr, FuncGraphPtr> repl_func_graph_;

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,19 +26,19 @@
 
 namespace mindspore {
 namespace {
-/// \brief Trace context stack for current thread.
-thread_local std::vector<TraceContext> trace_context_stack_;
+/// \brief Record a stack of anf node info for node trans.
+thread_local std::vector<TransActionPtr> node_action_stack_;
 
-/// \brief Record a debug info for print.
-thread_local DebugInfoPtr record_debug_info_ = nullptr;
+/// \brief Record a stack of graph info for graph trans.
+thread_local std::vector<TransActionPtr> graph_action_stack_;
 
-/// \brief A flag to decide whether record a debug info or not.
-thread_local bool record_debug_info_flag_ = false;
+/// \brief Record a stack of location.
+thread_local std::vector<LocationPtr> location_stack_;
 }  // namespace
 
 void ClearThreadLocal() {
-  trace_context_stack_.clear();
-  record_debug_info_.reset();
+  node_action_stack_.clear();
+  graph_action_stack_.clear();
 }
 
 std::string HighLightLine(const std::string &line, int col_begin, int col_end, SourceLineTip tip) {
@@ -67,8 +67,8 @@ std::string HighLightLine(const std::string &line, int col_begin, int col_end, S
 // Generate debug information for the location node .
 // print the file name, line no and column no, and part of the content
 std::string Location::ToString(SourceLineTip tip, int start_line) const {
-  std::stringstream debug_info_ss;
-  std::stringstream section_debug_info_ss;
+  std::ostringstream debug_info_ss;
+  std::ostringstream section_debug_info_ss;
   debug_info_ss << "In file " << file_name_ << ":" << line_ << std::endl;
   section_debug_info_ss << "In file " << file_name_ << ":" << line_ << std::endl;
   if (line_ <= 0) {
@@ -110,6 +110,41 @@ bool Location::operator<(const Location &other) const {
   return line_ < other.line();
 }
 
+bool IsSameLine(const LocationPtr &loc1, const LocationPtr &loc2) {
+  if (loc1 == nullptr || loc2 == nullptr) {
+    return false;
+  }
+  if (loc1 == loc2) {
+    return true;
+  }
+  auto ret = loc1->file_name().compare(loc2->file_name());
+  if (ret != 0) {
+    return false;
+  }
+  return loc1->line() == loc2->line();
+}
+
+LocationGuard::LocationGuard(const LocationPtr &location) { (void)location_stack_.emplace_back(location); }
+
+LocationGuard::~LocationGuard() { location_stack_.pop_back(); }
+
+LocationPtr LocationGuard::GetTopLocation() {
+  if (location_stack_.empty()) {
+    return nullptr;
+  }
+  return location_stack_.back();
+}
+
+std::vector<LocationPtr> LocationGuard::GetLocationStack() { return location_stack_; }
+
+DebugInfo::DebugInfo() { location_ = LocationGuard::GetTopLocation(); }
+
+DebugInfo::DebugInfo(const std::string &name) : DebugInfo() { name_ = name; }
+
+DebugInfo::DebugInfo(const LocationPtr &loc) { location_ = loc; }
+
+DebugInfo::DebugInfo(const TraceInfoPtr &trace_info) : DebugInfo() { trace_info_ = trace_info; }
+
 int64_t DebugInfo::get_id() const {
   // cppcheck-suppress variableScope
   static int64_t current_id = 1;
@@ -119,160 +154,18 @@ int64_t DebugInfo::get_id() const {
   return id_;
 }
 
-int64_t DebugInfo::unique_id_through_copy() const {
-  auto info = trace_info();
-  auto final_unique_id = through_copy_unique_id_ == -1 ? unique_id_ : through_copy_unique_id_;
-  if (info != nullptr) {
-    if (info->isa<TraceCopy>() && info->debug_info() != nullptr) {
-      final_unique_id = info->debug_info()->unique_id_through_copy();
-    }
-  }
-  const_cast<DebugInfo *>(this)->through_copy_unique_id_ = final_unique_id;
-  return final_unique_id;
-}
-
-DebugInfoPtr DebugInfo::Copy() const {
-  auto new_debug_info = std::make_shared<NodeDebugInfo>();
-  new_debug_info->location_ = location_;
-  new_debug_info->trace_info_ = trace_info_;
-  new_debug_info->id_ = id_;
-  new_debug_info->name_ = name_;
-  new_debug_info->unique_id_ = unique_id_;
-  new_debug_info->through_copy_unique_id_ = through_copy_unique_id_;
-  new_debug_info->inlined_ = inlined_;
+// This function only used for update debug info link copy.
+std::shared_ptr<DebugInfo> DebugInfo::Copy() {
+  auto new_debug_info = std::make_shared<DebugInfo>();
+  DebugInfoCopy(this, new_debug_info.get());
   return new_debug_info;
 }
 
-HashSet<DebugInfoPtr> GetDebugInfos(const DebugInfoPtr &debug_info) {
-  HashSet<DebugInfoPtr> debug_infos;
-  auto cur_debug_info = debug_info;
-  while (cur_debug_info != nullptr) {
-    (void)debug_infos.insert(cur_debug_info);
-    if (cur_debug_info->trace_info() == nullptr) {
-      break;
-    }
-    cur_debug_info = cur_debug_info->trace_info()->debug_info();
-  }
-  return debug_infos;
-}
-
-namespace {
-std::pair<DebugInfoPtr, DebugInfoPtr> GetConcatDebugInfo(const DebugInfoPtr &start, const DebugInfoPtr &end,
-                                                         const DebugInfoPtr &call) {
-  auto call_debug_infos = GetDebugInfos(call);
-  auto cur = start;
-  DebugInfoPtr prev = nullptr;
-  while (cur != end) {
-    // Repeat debug info exist, use repeat and prev as concat debug infos.If prev is nullptr, no need concat.
-    if (call_debug_infos.find(cur) != call_debug_infos.cend()) {
-      return {prev, cur};
-    }
-    prev = cur;
-    cur = cur->trace_info()->debug_info();
-  }
-  // No repeat debug info exist. Need find the first debug info which has location.
-  return {end, call};
-}
-
-DebugInfoPtr GetFirstNotInlineDebugInfo(const DebugInfoPtr &info) {
-  auto cur_debug_info = info;
-  while (cur_debug_info != nullptr) {
-    if (!cur_debug_info->inlined() && cur_debug_info->location() != nullptr) {
-      break;
-    }
-    if (cur_debug_info->trace_info() == nullptr) {
-      MS_LOG(DEBUG) << "Get null trace info, but first not inline debug info not found.";
-      return nullptr;
-    }
-    cur_debug_info = cur_debug_info->trace_info()->debug_info();
-  }
-  if (cur_debug_info == nullptr) {
-    MS_LOG(DEBUG) << "All debug infos are inlined.";
-  }
-  return cur_debug_info;
-}
-
-std::vector<DebugInfoPtr> CopyDebugInfoLink(const DebugInfoPtr &start, const DebugInfoPtr &end) {
-  auto cur_debug_info = start;
-  std::vector<DebugInfoPtr> copy_debug_infos;
-  (void)start->unique_id_through_copy();
-  while (True) {
-    MS_EXCEPTION_IF_NULL(cur_debug_info);
-    copy_debug_infos.push_back(cur_debug_info->Copy());
-    if (cur_debug_info == end) {
-      break;
-    }
-
-    if (cur_debug_info->trace_info() == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Reach nullptr but not found end.";
-    }
-    cur_debug_info = cur_debug_info->trace_info()->debug_info();
-  }
-  for (size_t index = 0; index + 1 < copy_debug_infos.size(); ++index) {
-    auto new_trace_info = copy_debug_infos[index]->trace_info()->clone();
-    new_trace_info->set_debug_info(copy_debug_infos[index + 1]);
-    copy_debug_infos[index]->set_trace_info(new_trace_info);
-  }
-  return copy_debug_infos;
-}
-
-DebugInfoPtr GetFirstHasLocationDebugInfo(const DebugInfoPtr &debug_info) {
-  auto first_debug_info = debug_info;
-  if (debug_info == nullptr) {
-    return nullptr;
-  }
-  while (first_debug_info->location() == nullptr) {
-    // The original debug info is null.
-    if (first_debug_info->trace_info() == nullptr) {
-      return nullptr;
-    }
-    first_debug_info = first_debug_info->trace_info()->debug_info();
-    if (debug_info == nullptr) {
-      return nullptr;
-    }
-  }
-  return first_debug_info;
-}
-}  // namespace
-
-DebugInfoPtr DebugInfo::UpdateInlineCNodeDebugInfo(const DebugInfoPtr &call_debug_info,
-                                                   const DebugInfoPtr &debug_info) {
-  static const auto enable_fix_code_line = (common::GetEnv("MS_DEV_ENABLE_FIX_CODE_LINE") != "0");
-  if (!enable_fix_code_line) {
-    return debug_info;
-  }
-  MS_EXCEPTION_IF_NULL(debug_info);
-  MS_LOG(DEBUG) << "Origin source lines:\n" << mindspore::ToString(trace::GetSourceLineList(debug_info));
-  MS_LOG(DEBUG) << "call_debug_info source lines:\n" << mindspore::ToString(trace::GetSourceLineList(call_debug_info));
-  auto call_first_location_debug_info = GetFirstHasLocationDebugInfo(call_debug_info);
-  // If call has no location info , do nothing.
-  if (call_first_location_debug_info == nullptr) {
-    return debug_info;
-  }
-  auto first_not_inlined_info = GetFirstNotInlineDebugInfo(debug_info);
-  if (first_not_inlined_info == nullptr) {
-    return debug_info;
-  }
-  MS_LOG(DEBUG) << "first_not_inlined_info debug info source lines:\n"
-                << mindspore::ToString(trace::GetSourceLineList(first_not_inlined_info));
-  auto [concat_pre, concat] = GetConcatDebugInfo(debug_info, first_not_inlined_info, call_first_location_debug_info);
-  MS_LOG(DEBUG) << "concat_pre debug info source lines:\n" << mindspore::ToString(trace::GetSourceLineList(concat_pre));
-  MS_LOG(DEBUG) << "concat debug info source lines:\n" << mindspore::ToString(trace::GetSourceLineList(concat));
-  if (concat_pre == nullptr) {
-    MS_LOG(DEBUG) << "Origin debug info exist in call debug info, no need concat.";
-    return debug_info;
-  }
-  auto copy_debug_infos = CopyDebugInfoLink(debug_info, concat_pre);
-  for (const auto &info : copy_debug_infos) {
-    info->inlined_ = true;
-  }
-  auto debug_info_copy = copy_debug_infos.front();
-  auto concat_pre_copy = copy_debug_infos.back();
-  MS_LOG(DEBUG) << "debug_info_copy source lines:\n" << mindspore::ToString(trace::GetSourceLineList(debug_info_copy));
-  MS_LOG(DEBUG) << "concat_pre_copy source lines:\n" << mindspore::ToString(trace::GetSourceLineList(concat_pre_copy));
-  concat_pre_copy->set_trace_info(std::make_shared<TraceOpt>(concat));
-  MS_LOG(DEBUG) << "New debug info source lines:\n" << mindspore::ToString(trace::GetSourceLineList(debug_info_copy));
-  return debug_info_copy;
+void DebugInfo::DebugInfoCopy(const DebugInfo *src_debug_info, DebugInfo *dst_debug_info) {
+  dst_debug_info->location_ = src_debug_info->location_;
+  dst_debug_info->trace_info_ = src_debug_info->trace_info_;
+  dst_debug_info->id_ = src_debug_info->id_;
+  dst_debug_info->name_ = src_debug_info->name_;
 }
 
 std::string NodeDebugInfo::debug_name() {
@@ -289,17 +182,22 @@ std::string NodeDebugInfo::debug_name() {
   return name_;
 }
 
-DebugInfoPtr NodeDebugInfo::Copy() const {
+DebugInfoPtr NodeDebugInfo::Copy() {
   auto new_debug_info = std::make_shared<NodeDebugInfo>();
-  new_debug_info->node_ = node_;
-  new_debug_info->location_ = location_;
-  new_debug_info->trace_info_ = trace_info_;
-  new_debug_info->id_ = id_;
-  new_debug_info->name_ = name_;
-  new_debug_info->unique_id_ = unique_id_;
-  new_debug_info->through_copy_unique_id_ = through_copy_unique_id_;
-  new_debug_info->inlined_ = inlined_;
+  DebugInfoCopy(this, new_debug_info.get());
+  new_debug_info->set_debug_info_action(debug_info_action_);
   return new_debug_info;
+}
+
+void NodeDebugInfo::GetNodeCodeTrace(NodeCodeTrace *node_code_trace) {
+  MS_EXCEPTION_IF_NULL(node_code_trace);
+  if (debug_info_action_ != nullptr) {
+    debug_info_action_->GetNodeCodeTrace(shared_from_base<NodeDebugInfo>(), node_code_trace);
+    return;
+  }
+  if (location_ != nullptr) {
+    (void)node_code_trace->self_location_list_.emplace_back(location_);
+  }
 }
 
 std::string GraphDebugInfo::debug_name() {
@@ -323,72 +221,158 @@ LocationPtr GraphDebugInfo::location() const {
 
 void GraphDebugInfo::set_deco_location(const LocationPtr &deco_list_loc) { deco_loc_ = deco_list_loc; }
 
-TraceContextPtr TraceManager::CurrentContextInfo() {
-  if (!trace_context_stack_.empty()) {
-    return &trace_context_stack_.back();
-  }
-  return nullptr;
+DebugInfoPtr GraphDebugInfo::Copy() {
+  auto new_debug_info = std::make_shared<GraphDebugInfo>();
+  DebugInfoCopy(this, new_debug_info.get());
+  new_debug_info->set_full_name(full_name_);
+  new_debug_info->set_deco_location(deco_loc_);
+  return new_debug_info;
 }
 
-void TraceManager::DebugTrace(const std::string &func_name, const LocationPtr &location) {
-  MS_EXCEPTION_IF_NULL(location);
-  (void)trace_context_stack_.emplace_back(location, func_name);
-}
-
-void TraceManager::DebugTrace(const LocationPtr &location) {
-  MS_EXCEPTION_IF_NULL(location);
-  (void)trace_context_stack_.emplace_back(location);
-  if (record_debug_info_flag_) {
-    record_debug_info_ = std::make_shared<DebugInfo>(location);
-  }
-}
-
-void TraceManager::DebugTrace(const TraceInfoPtr &trace_info) {
-  MS_EXCEPTION_IF_NULL(trace_info);
-  auto &debug_info = trace_info->debug_info();
+void DebugInfoAction::GetNodeCodeTrace(const NodeDebugInfoPtr &debug_info, NodeCodeTrace *node_code_trace) {
   MS_EXCEPTION_IF_NULL(debug_info);
-  (void)trace_context_stack_.emplace_back(trace_info);
-  if (record_debug_info_flag_) {
-    record_debug_info_ = debug_info;
+  MS_EXCEPTION_IF_NULL(node_code_trace);
+  auto location = debug_info->location();
+  if (location != nullptr) {
+    (void)node_code_trace->self_location_list_.emplace_back(location);
   }
 }
 
-void TraceManager::DebugTrace(const DebugInfoPtr &debug_info, const TraceInfoPtr &trace_info) {
-  MS_EXCEPTION_IF_NULL(debug_info);
-  MS_EXCEPTION_IF_NULL(trace_info);
-  auto cloned_info = trace_info->clone();
-  cloned_info->set_debug_info(debug_info);
-  (void)trace_context_stack_.emplace_back(cloned_info);
+GraphDebugInfoPtr GraphDebugInfoNew::DoGraphDebugInfoAction() {
+  auto debug_info = std::make_shared<GraphDebugInfo>(trace_info_);
+  return debug_info;
 }
 
-void TraceManager::EndTrace() noexcept {
-  trace_context_stack_.pop_back();
-  ClearParseOrResolveDebugInfo();
+GraphDebugInfoPtr GraphDebugInfoCopy::DoGraphDebugInfoAction() {
+  return old_debug_info_->Copy()->cast<GraphDebugInfoPtr>();
 }
 
-DebugInfoPtr TraceManager::record_debug_info() { return record_debug_info_; }
+NodeDebugInfoPtr NodeDebugInfoNew::DoNodeDebugInfoAction() {
+  if (new_debug_info_ == nullptr) {
+    // Make DebugInfo with no Location.
+    new_debug_info_ = std::make_shared<NodeDebugInfo>();
+    new_debug_info_->set_location(nullptr);
+  }
+  auto debug_info = new_debug_info_->Copy()->cast<NodeDebugInfoPtr>();
+  debug_info->set_debug_info_action(shared_from_base<NodeDebugInfoNew>());
+  return debug_info;
+}
 
-void TraceManager::ClearParseOrResolveDebugInfo() { record_debug_info_ = nullptr; }
+NodeDebugInfoPtr NodeDebugInfoCopy::DoNodeDebugInfoAction() {
+  return old_debug_info_->Copy()->cast<NodeDebugInfoPtr>();
+}
 
-void TraceManager::CloseRecordDebugInfoFlag() { record_debug_info_flag_ = false; }
+NodeDebugInfoPtr NodeDebugInfoMerge::DoNodeDebugInfoAction() {
+  return std::make_shared<NodeDebugInfo>(shared_from_base<NodeDebugInfoMerge>());
+}
 
-void TraceManager::OpenRecordDebugInfoFlag() { record_debug_info_flag_ = true; }
-
-bool TraceManager::record_debug_info_flag() { return record_debug_info_flag_; }
-
-LocationPtr GetFirstLocation(const DebugInfoPtr &debug_info) {
-  auto tmp = debug_info;
-  while (tmp != nullptr) {
-    if (tmp->location() != nullptr) {
-      return tmp->location();
+NodeDebugInfoFusion::NodeDebugInfoFusion(const AnfNodePtrList &fused_nodes) {
+  for (const auto &fused_node : fused_nodes) {
+    if (fused_node == nullptr) {
+      continue;
     }
-    if (tmp->trace_info() != nullptr) {
-      tmp = tmp->trace_info()->debug_info();
+    (void)fused_debug_info_set_.emplace(fused_node->debug_info());
+  }
+}
+
+void NodeDebugInfoFusion::GetNodeCodeTrace(const NodeDebugInfoPtr &, NodeCodeTrace *node_code_trace) {
+  MS_EXCEPTION_IF_NULL(node_code_trace);
+  for (const auto &fused_debug_info : fused_debug_info_set_) {
+    MS_EXCEPTION_IF_NULL(fused_debug_info);
+
+    NodeCodeTrace sub_node_code_trace;
+    fused_debug_info->GetNodeCodeTrace(&sub_node_code_trace);
+    if (sub_node_code_trace.fused_debug_info_set_.empty()) {
+      if (sub_node_code_trace.primal_debug_info_set_.empty()) {
+        node_code_trace->fused_debug_info_set_.insert(fused_debug_info);
+      } else {
+        node_code_trace->primal_debug_info_set_.insert(sub_node_code_trace.primal_debug_info_set_.cbegin(),
+                                                       sub_node_code_trace.primal_debug_info_set_.cend());
+      }
     } else {
-      break;
+      node_code_trace->fused_debug_info_set_.insert(sub_node_code_trace.fused_debug_info_set_.cbegin(),
+                                                    sub_node_code_trace.fused_debug_info_set_.cend());
     }
   }
-  return nullptr;
+}
+
+NodeDebugInfoPtr NodeDebugInfoFusion::DoNodeDebugInfoAction() {
+  auto new_debug_info = std::make_shared<NodeDebugInfo>(shared_from_base<NodeDebugInfoFusion>());
+  // Fused CNode doesn't have self location.
+  new_debug_info->set_location(nullptr);
+  return new_debug_info;
+}
+
+void NodeDebugInfoInline::GetNodeCodeTrace(const NodeDebugInfoPtr &, NodeCodeTrace *node_code_trace) {
+  MS_EXCEPTION_IF_NULL(node_code_trace);
+  call_node_debug_info_->GetNodeCodeTrace(node_code_trace);
+  inlined_node_debug_info_->GetNodeCodeTrace(node_code_trace);
+}
+
+NodeDebugInfoPtr NodeDebugInfoInline::DoNodeDebugInfoAction() {
+  auto new_debug_info = std::make_shared<NodeDebugInfo>(shared_from_base<NodeDebugInfoInline>());
+  new_debug_info->set_location(inlined_node_debug_info_->location());
+  new_debug_info->set_name(inlined_node_debug_info_->name());
+  generated_debug_info_ = NodeDebugInfoWeakPtr(new_debug_info);
+  return new_debug_info;
+}
+
+void NodeDebugInfoGrad::GetNodeCodeTrace(const NodeDebugInfoPtr &, NodeCodeTrace *node_code_trace) {
+  MS_EXCEPTION_IF_NULL(node_code_trace);
+
+  node_code_trace->primal_debug_info_set_.insert(primal_debug_info_set_.begin(), primal_debug_info_set_.end());
+}
+
+NodeDebugInfoPtr NodeDebugInfoGrad::DoNodeDebugInfoAction() {
+  auto new_debug_info = std::make_shared<NodeDebugInfo>(shared_from_base<NodeDebugInfoGrad>());
+  return new_debug_info;
+}
+
+NodeDebugInfoPtr NodeDebugInfoMixedPrecision::DoNodeDebugInfoAction() {
+  auto new_debug_info = std::make_shared<NodeDebugInfo>(shared_from_base<NodeDebugInfoMixedPrecision>());
+  return new_debug_info;
+}
+
+void AddAction::DoAction(AnfNode *new_node) { new_node->set_debug_info(debug_info_action_->DoNodeDebugInfoAction()); }
+
+void AddAction::DoAction(FuncGraph *new_graph) {
+  new_graph->set_debug_info(debug_info_action_->DoGraphDebugInfoAction());
+}
+
+CopyAction::CopyAction(const AnfNodePtr &old_node) { old_node_ = old_node; }
+
+CopyAction::CopyAction(const FuncGraphPtr &old_graph) { old_graph_ = old_graph; }
+
+void CopyAction::DoAction(AnfNode *new_node) {
+  new_node->set_unique_id_through_copy(old_node_->unique_id_through_copy());
+  new_node->set_debug_info(debug_info_action_->DoNodeDebugInfoAction());
+}
+
+void CopyAction::DoAction(FuncGraph *new_graph) {
+  new_graph->set_debug_info(debug_info_action_->DoGraphDebugInfoAction());
+  new_graph->debug_info()->set_location(old_graph_->debug_info()->location());
+}
+
+NodeTransGuard::NodeTransGuard(const TransActionPtr &action) { (void)node_action_stack_.emplace_back(action); }
+
+NodeTransGuard::~NodeTransGuard() { node_action_stack_.pop_back(); }
+
+TransActionPtr NodeTransGuard::GetTopAction() {
+  if (node_action_stack_.empty()) {
+    return nullptr;
+  }
+  return node_action_stack_.back();
+}
+
+GraphTransGuard::GraphTransGuard(const TransActionPtr &action) { (void)graph_action_stack_.emplace_back(action); }
+
+GraphTransGuard::~GraphTransGuard() { graph_action_stack_.pop_back(); }
+
+TransActionPtr GraphTransGuard::GetTopAction() {
+  if (graph_action_stack_.empty()) {
+    return nullptr;
+  }
+  return graph_action_stack_.back();
 }
 
 bool DebugInfoCompare::operator()(const DebugInfoPtr &left, const DebugInfoPtr &right) const {
@@ -397,8 +381,8 @@ bool DebugInfoCompare::operator()(const DebugInfoPtr &left, const DebugInfoPtr &
   if (left == right) {
     return false;
   }
-  auto left_loc = GetFirstLocation(left);
-  auto right_loc = GetFirstLocation(right);
+  auto left_loc = left->location();
+  auto right_loc = right->location();
   if (left_loc == nullptr || right_loc == nullptr) {
     return left < right;
   }
@@ -408,12 +392,18 @@ bool DebugInfoCompare::operator()(const DebugInfoPtr &left, const DebugInfoPtr &
   return *left_loc < *right_loc;
 }
 
-void UpdateDebugInfo(const FuncGraphPtr &func_graph, const ScopePtr &scope, const DebugInfoPtr &debug_info) {
+CopyActionPtr MakeCopyAction(const AnfNodePtr &old_node) { return std::make_shared<CopyAction>(old_node); }
+
+CopyActionPtr MakeCopyAction(const FuncGraphPtr &old_graph) { return std::make_shared<CopyAction>(old_graph); }
+
+AddActionPtr MakeAddAction() { return std::make_shared<AddAction>(); }
+
+void UpdateDebugInfo(const FuncGraphPtr &func_graph, const ScopePtr &scope, const NodeDebugInfoPtr &debug_info) {
   if (func_graph == nullptr || scope == nullptr || debug_info == nullptr) {
     return;
   }
   auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
-  TraceGuard guard(std::make_shared<TraceGenMetaFuncGraph>(debug_info));
+  NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoCopy>(debug_info)));
   for (const auto &node : nodes) {
     if (!node->isa<CNode>()) {
       continue;

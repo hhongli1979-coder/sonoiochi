@@ -102,7 +102,8 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGr
     // limit the lifetime of guard.
     MS_EXCEPTION_IF_NULL(lst[0]->cast<CNodePtr>());
     MS_EXCEPTION_IF_NULL(lst[0]->cast<CNodePtr>()->func_graph());
-    TraceGuard guard(std::make_shared<TraceSegmentTransform>(lst[0]->cast<CNodePtr>()->func_graph()->debug_info()));
+    auto trace_info = std::make_shared<TraceSegmentTransform>(lst[0]->cast<CNodePtr>()->func_graph()->debug_info());
+    GraphTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<GraphDebugInfoNew>(trace_info)));
     fg = std::make_shared<FuncGraph>();
   }
   AnfNodePtrList inputs;
@@ -137,7 +138,7 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGr
       (void)std::transform(std::begin(inps) + 1, std::end(inps), std::back_inserter(args),
                            [&fg, &inputs, &eqv](const AnfNodePtr &a) { return RefSubGraphNode(fg, a, &inputs, &eqv); });
     }
-    TraceGuard tg(std::make_shared<TraceSegmentTransform>(n->debug_info()));
+    NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoCopy>(n->debug_info())));
     MS_EXCEPTION_IF_NULL(fg);
     eqv[n] = fg->NewCNode(args);
     eqv[n]->set_abstract(n->abstract());

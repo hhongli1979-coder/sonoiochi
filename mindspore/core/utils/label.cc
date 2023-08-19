@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,8 +15,7 @@
  */
 
 #include "utils/label.h"
-
-#include "utils/info.h"
+#include "utils/trace_info.h"
 
 namespace mindspore {
 namespace label_manage {
@@ -24,17 +23,12 @@ static const TraceLabelType global_trace_type = (common::GetEnv("MS_DEV_TRACE_LA
                                                   ? TraceLabelType::kWithUniqueId
                                                   : TraceLabelType::kShortSymbol;
 TraceLabelType GetGlobalTraceLabelType() { return global_trace_type; }
-TraceLabelType GetCurrentTraceLabelType() {
-  if (common::GetEnv("MS_DEV_TRACE_LABEL_WITH_UNIQUE_ID") == "1") {
-    return TraceLabelType::kWithUniqueId;
-  }
-  return TraceLabelType::kShortSymbol;
-}
 
 struct NameWithTrace {
   std::string name;
   std::vector<std::string> trace_labels;
 };
+
 static std::string GetTraceName(const TraceInfoPtr &trace_info, TraceLabelType trace_label) {
   switch (trace_label) {
     case TraceLabelType::kShortSymbol:
@@ -47,27 +41,24 @@ static std::string GetTraceName(const TraceInfoPtr &trace_info, TraceLabelType t
 }
 
 NameWithTrace RootName(const DebugInfoPtr &debug_info, TraceLabelType trace_label) {
-  NameWithTrace trace_name;
-  // find debug info after Resolve/ExpandJ/GenMetaFuncGraph, it is a new node
   MS_EXCEPTION_IF_NULL(debug_info);
-  auto temp_info = debug_info;
-  while (temp_info != nullptr) {
-    if (temp_info->trace_info() != nullptr) {
-      if (temp_info->trace_info()->isa<TraceResolve>() || temp_info->trace_info()->isa<TraceExpandJ>() ||
-          temp_info->trace_info()->isa<TraceGenMetaFuncGraph>() ||
-          temp_info->trace_info()->isa<TraceGenerateVarArg>() || temp_info->trace_info()->isa<TraceGenerateKwArg>()) {
-        break;
-      }
-      trace_name.trace_labels.push_back(GetTraceName(temp_info->trace_info(), trace_label));
-      temp_info = temp_info->trace_info()->debug_info();
-    } else {
+  NameWithTrace trace_name{};
+  auto trace_info = debug_info->trace_info();
+  while (trace_info != nullptr) {
+    // find debug info after Resolve/ExpandJ/GenMetaFuncGraph, it is a new node
+    if (trace_info->isa<TraceResolve>() || trace_info->isa<TraceExpandJ>() ||
+        trace_info->isa<TraceGenMetaFuncGraph>() || trace_info->isa<TraceGenerateVarArg>() ||
+        trace_info->isa<TraceGenerateKwArg>()) {
       break;
     }
+    trace_name.trace_labels.push_back(GetTraceName(trace_info, trace_label));
+    trace_info = trace_info->trace_info();
   }
-  if (!temp_info->name().empty()) {
-    trace_name.name = temp_info->name();
+
+  if (!debug_info->name().empty()) {
+    trace_name.name = debug_info->name();
   } else {
-    trace_name.name = temp_info->debug_name();
+    trace_name.name = debug_info->debug_name();
   }
   return trace_name;
 }
@@ -88,22 +79,16 @@ std::string LabelString(const DebugInfoPtr &debug_info, TraceLabelType trace_lab
 }
 
 std::string CombineUniqueID(const DebugInfoPtr &debug_info) {
-  auto temp_info = debug_info;
+  MS_EXCEPTION_IF_NULL(debug_info);
+  auto trace_info = debug_info->trace_info();
   std::string label = "";
-  while (temp_info != nullptr) {
-    if (!temp_info->name().empty()) {
-      label = label + temp_info->name();
-    } else {
-      // the symbol 'U' is for identification of number
-      label = label + "U" + std::to_string(temp_info->unique_id());
-    }
-
-    if (temp_info->trace_info() != nullptr) {
-      label = label + "_" + temp_info->trace_info()->full_name() + "_";
-      temp_info = temp_info->trace_info()->debug_info();
-    } else {
-      temp_info = nullptr;
-    }
+  while (trace_info != nullptr) {
+    label = label + "_" + trace_info->full_name() + "_";
+  }
+  if (!debug_info->name().empty()) {
+    label = label + debug_info->name();
+  } else {
+    label = label + "U" + std::to_string(debug_info->get_id());
   }
   return label;
 }
@@ -112,8 +97,7 @@ std::string CombineUniqueID(const DebugInfoPtr &debug_info) {
 std::string LabelStringUnique(const DebugInfoPtr &debug_info) { return CombineUniqueID(debug_info); }
 
 std::string Label(const DebugInfoPtr &debug_info, TraceLabelType trace_label) {
-  if ((GetGlobalTraceLabelType() == TraceLabelType::kWithUniqueId) ||
-      (GetCurrentTraceLabelType() == TraceLabelType::kWithUniqueId)) {
+  if ((GetGlobalTraceLabelType() == TraceLabelType::kWithUniqueId)) {
     return LabelStringUnique(debug_info);
   }
   return LabelString(debug_info, trace_label);
