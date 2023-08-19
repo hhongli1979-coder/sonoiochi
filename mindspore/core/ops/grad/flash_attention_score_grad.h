@@ -34,8 +34,8 @@ class MIND_API FlashAttentionScoreGrad : public BaseOperator {
   MIND_API_BASE_MEMBER(FlashAttentionScoreGrad);
   /// \brief Constructor.
   FlashAttentionScoreGrad() : BaseOperator(kNameFlashAttentionScoreGrad) {
-    InitIOName({"query", "key", "value", "real_shift", "drop_mask", "padding_mask", "atten_mask", "softmax_max",
-                "softmax_sum", "softmax_out", "attention_in", "dy"},
+    InitIOName({"query", "key", "value", "attn_mask", "drop_mask", "real_shift", "padding_mask", "attention_in",
+                "softmax_max", "softmax_sum", "dy"},
                {"dq", "dk", "dv", "dpse_shfit"});
   }
 };

@@ -43,7 +43,7 @@ INPUT_MAP(FlashAttentionScoreGrad) = {
   {1, INPUT_DESC(query)},        {2, INPUT_DESC(key)},          {3, INPUT_DESC(value)},
   {4, INPUT_DESC(atten_mask)},   {5, INPUT_DESC(drop_mask)},    {6, INPUT_DESC(pse_shift)},
   {7, INPUT_DESC(padding_mask)}, {8, INPUT_DESC(attention_in)}, {9, INPUT_DESC(softmax_max)},
-  {10, INPUT_DESC(softmax_sum)}, {11, INPUT_DESC(softmax_in)},  {12, INPUT_DESC(dy)}};
+  {10, INPUT_DESC(softmax_sum)}, {11, INPUT_DESC(dy)}};
 ATTR_MAP(FlashAttentionScoreGrad) = {
   {"scale_value", ATTR_DESC(scale_value, AnyTraits<float>())},
   {"keep_prob", ATTR_DESC(keep_prob, AnyTraits<float>())},

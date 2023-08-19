@@ -3847,5 +3847,5 @@ class FlashAttentionScoreGrad(Primitive):
         if input_layout not in ["BSH", "SBH"]:
             raise ValueError(f"Attribute 'input_layout' must be either 'bsh' or 'sbh', but got {input_layout}")
         self.init_prim_io_names(inputs=['query', 'key', 'value', 'attn_mask', 'drop_mask', 'real_shift', "padding_mask",
-                                        'attention_in', 'softmax_max', 'softmax_sum', 'softmax_out','dy'],
+                                        'attention_in', 'softmax_max', 'softmax_sum','dy'],
                                 outputs=['dq', 'dk', 'dv', 'dpse_shift'])

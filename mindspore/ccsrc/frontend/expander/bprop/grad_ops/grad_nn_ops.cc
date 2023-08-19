@@ -1913,12 +1913,11 @@ REG_BPROP_BUILDER("FlashAttentionScore").SetBody((BODYFUNC(ib) {
   auto attention_out = ib->TupleGetItem(out, kIndex0);
   auto softmax_max = ib->TupleGetItem(out, kIndex1);
   auto softmax_sum = ib->TupleGetItem(out, kIndex2);
-  auto softmax_out = ib->TupleGetItem(out, kIndex3);
   auto dout = ib->GetInput(kIndex8);
   auto d_attention_out = ib->TupleGetItem(dout, kIndex0);
   auto grad = ib->Emit("FlashAttentionScoreGrad",
                        {query, key, value, attn_mask, drop_mask, pse_shift, padding_mask, attention_out, softmax_max,
-                        softmax_sum, softmax_out, d_attention_out},
+                        softmax_sum, d_attention_out},
                        {{"is_flash", ib->GetAttr("is_flash")},
                         {"head_num", ib->GetAttr("head_num")},
                         {"keep_prob", ib->GetAttr("keep_prob")},

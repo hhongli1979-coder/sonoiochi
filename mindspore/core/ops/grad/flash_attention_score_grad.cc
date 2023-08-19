@@ -36,7 +36,6 @@ enum FlashAttentionScoreInputIndex : size_t {
   kFlashAttentionScoreGradInputAttentionInIndex,
   kFlashAttentionScoreGradInputSoftmaxMaxIndex,
   kFlashAttentionScoreGradInputSoftmaxSumIndex,
-  kFlashAttentionScoreGradInputSoftmaxOutIndex,
   kFlashAttentionScoreGradInputDyIndex,
   kFlashAttentionScoreGradInputsNum,
 };
@@ -104,7 +103,6 @@ abstract::TupleShapePtr FlashAttentionScoreGradInferShape(const PrimitivePtr &pr
                   "softmax_max");
   CheckInputShape(input_args[kFlashAttentionScoreGradInputSoftmaxSumIndex], {B, N, S, tilling_dim}, op_name,
                   "softmax_sum");
-  CheckInputShape(input_args[kFlashAttentionScoreGradInputSoftmaxOutIndex], {B, N, S, S}, op_name, "softmax_out");
   CheckInputShape(input_args[kFlashAttentionScoreGradInputAttentionInIndex], {B, S, H}, op_name, "attention_in");
   CheckInputShape(input_args[kFlashAttentionScoreGradInputDyIndex], {B, S, H}, op_name, "dy");
 
@@ -135,7 +133,6 @@ TuplePtr FlashAttentionScoreGradInferType(const PrimitivePtr &prim, const std::v
   (void)types1.emplace("padding_mask", input_args[kFlashAttentionScoreGradInputPaddingMaskIndex]->BuildType());
   (void)types2.emplace("softmax_max", input_args[kFlashAttentionScoreGradInputSoftmaxMaxIndex]->BuildType());
   (void)types2.emplace("softmax_sum", input_args[kFlashAttentionScoreGradInputSoftmaxSumIndex]->BuildType());
-  (void)types1.emplace("softmax_out", input_args[kFlashAttentionScoreGradInputSoftmaxOutIndex]->BuildType());
   (void)types1.emplace("attention_in", input_args[kFlashAttentionScoreGradInputAttentionInIndex]->BuildType());
   (void)types1.emplace("dy", input_args[kFlashAttentionScoreGradInputDyIndex]->BuildType());
   auto type = CheckAndConvertUtils::CheckTensorTypeSame(types1, valid_types, op_name);
