@@ -33,6 +33,7 @@
 #include "ops/other_ops.h"
 #include "ops/sequence_ops.h"
 #include "utils/parallel_node_check.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace parallel {
@@ -642,8 +643,10 @@ void ReorderForForward(const std::vector<AnfNodePtr> &forward_start, const std::
   for (size_t i = 1; i < LongToSize(stage_num - stage_id); ++i) {
     auto prior_node = forward_end[i - 1];
     auto post_node = forward_start[i];
+    MS_LOG(WARNING) << "prior node " << prior_node->DebugString() << ", post_node: " << post_node->DebugString();
     InsertDepend(prior_node, post_node, manager, root);
   }
+  DumpIR("after_reorder_for_forward.ir", root);
 }
 
 void ReorderForBackward(const PipelinePair &forward_start_pair, const PipelinePair &forward_end_pair,
@@ -658,34 +661,44 @@ void ReorderForBackward(const PipelinePair &forward_start_pair, const PipelinePa
   for (size_t i = LongToSize(stage_num - stage_id); i < (forward_start_pair.first.size()); ++i) {
     auto prior_node1 = forward_end_before_pair.second[i];
     auto post_node1 = backward_start_pair.first[LongToSize(SizeToLong(i) - stage_num + stage_id + 1)];
+    MS_LOG(WARNING) << "prior node " << prior_node1->DebugString() << ", post_node: " << post_node1->DebugString();
     InsertDepend(prior_node1, post_node1, manager, root, TagForSendRecDepend(prior_node1, post_node1));
     auto prior_node2 = backward_end_pair.second[LongToSize(SizeToLong(i) - stage_num + stage_id)];
     prior_node2 = GetCallBackwardEndNext(prior_node2);
     auto post_node2 = forward_start_pair.first[i];
+    MS_LOG(WARNING) << "prior node " << prior_node2->DebugString() << ", post_node: " << post_node2->DebugString();
     InsertDepend(prior_node2, post_node2, manager, root, TagForSendRecDepend(prior_node2, post_node2));
   }
+  DumpIR("after_reorder_for_backward1.ir", root);
   for (size_t i = LongToSize(stage_num - stage_id); i < (forward_start_pair.first.size() + 1); ++i) {
     if (!IsLastStage()) {
       auto prior_node3 = backward_start_pair.second[LongToSize(SizeToLong(i) - stage_num + stage_id)];
       auto post_node3 = forward_end_pair.first[i - 1];
+      MS_LOG(WARNING) << "prior node " << prior_node3->DebugString() << ", post_node: " << post_node3->DebugString();
       InsertDepend(prior_node3, post_node3, manager, root, TagForSendRecDepend(prior_node3, post_node3));
       auto prior_node4 = forward_end_pair.second[i - 1];
       auto post_node4 = backward_end_pair.first[LongToSize(SizeToLong(i) - stage_num + stage_id)];
+      MS_LOG(WARNING) << "prior node " << prior_node4->DebugString() << ", post_node: " << post_node4->DebugString();
       InsertDepend(prior_node4, post_node4, manager, root, TagForSendRecDepend(prior_node4, post_node4));
     }
   }
+  DumpIR("after_reorder_for_backward2.ir", root);
   for (size_t j = LongToSize(SizeToLong(backward_start_pair.first.size()) - stage_num + stage_id + 1);
        j < backward_start_pair.first.size(); ++j) {
     auto prior_node5 = backward_end_pair.second[j - 1];
     prior_node5 = GetCallBackwardEndNext(prior_node5);
     auto post_node5 = backward_start_pair.first[j];
+    MS_LOG(WARNING) << "prior node " << prior_node5->DebugString() << ", post_node: " << post_node5->DebugString();
     InsertDepend(prior_node5, post_node5, manager, root, TagForSendRecDepend(prior_node5, post_node5));
   }
+  DumpIR("after_reorder_for_backward3.ir", root);
   if (!IsLastStage()) {
     auto prior_node6 = forward_end_before_pair.second[LongToSize(stage_num - 1 - stage_id)];
     auto post_node6 = backward_start_pair.first[0];
+    MS_LOG(WARNING) << "prior node " << prior_node6->DebugString() << ", post_node: " << post_node6->DebugString();
     InsertDepend(prior_node6, post_node6, manager, root, TagForSendRecDepend(prior_node6, post_node6));
   }
+  DumpIR("after_reorder_for_backward4.ir", root);
 }
 
 void ReorderForParams(const PipelinePair &backward_params_pair, const PipelinePair &forward_params_pair,
@@ -696,14 +709,18 @@ void ReorderForParams(const PipelinePair &backward_params_pair, const PipelinePa
   if (!forward_params_pair.second.empty()) {
     auto prior_node = forward_params_pair.second.back();
     auto post_node = forward_start_pair.first.front();
+    MS_LOG(WARNING) << "prior node " << prior_node->DebugString() << ", post_node: " << post_node->DebugString();
     InsertDepend(prior_node, post_node, manager, root);
   }
+  DumpIR("after_reorder_for_param1.ir", root);
   if (!backward_params_pair.first.empty()) {
     auto prior_node2 = backward_end_pair.second.back();
     prior_node2 = GetCallBackwardEndNext(prior_node2);
     auto post_node2 = backward_params_pair.first.front();
+    MS_LOG(WARNING) << "prior node " << prior_node2->DebugString() << ", post_node: " << post_node2->DebugString();
     InsertDepend(prior_node2, post_node2, manager, root);
   }
+  DumpIR("after_reorder_for_param2.ir", root);
 }
 
 int64_t GetMicroBatch(const AnfNodePtr &node) {
@@ -984,6 +1001,8 @@ void CheckBorderNode(const PipelinePair &forward_start_pair, const PipelinePair 
 }
 
 void Reorder(const FuncGraphPtr &root) {
+  MS_LOG(WARNING) << "reorder pipeline split begin----------------";
+  DumpIR("before_reorder.ir", root);
   std::vector<AnfNodePtr> forward_start;
   std::vector<AnfNodePtr> forward_end;
   std::vector<AnfNodePtr> forward_params;
@@ -1042,10 +1061,15 @@ void Reorder(const FuncGraphPtr &root) {
       break;
     }
   }
+  DumpIR("before_reorder_forward.ir", root);
   ReorderForForward(forward_start_pair.first, forward_end_pair.second, root);
+  DumpIR("before_reorder_backward.ir", root);
   ReorderForBackward(forward_start_pair, forward_end_pair, backward_start_pair, backward_end_pair,
                      forward_end_before_pair, root);
+  DumpIR("before_reorder_params.ir", root);
   ReorderForParams(backward_params_pair, forward_params_pair, backward_end_pair, forward_start_pair, root);
+  DumpIR("after_reorder_params.ir", root);
+  MS_LOG(WARNING) << "reorder pipeline split end----------------";
 }
 
 void ReorderForPredict(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {

@@ -2957,37 +2957,65 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   HandleSymbolicKeyInstance(root, all_nodes);
 
   // cover Parallel shape
+  MS_LOG(WARNING) << "conver slice shape begin";
+  DumpIR("befor_cover_slice_shape.ir", root);
   CoverSliceShape(root);
+  DumpIR("after_cover_slice_shape.ir", root);
+  MS_LOG(WARNING) << "conver slice shape end";
 
   // handle input is not used
   HandleNoUsedParameter(root);
+  DumpIR("handle_no_used_param.ir", root);
+  MS_LOG(WARNING) << "handle no used parameter end";
 
   // set the shape for optimizer's clone tensor
   SetClonedTensorShapeForOptimizer(root);
+  DumpIR("cloned_tensor_shape_for_opt.ir", root);
+  MS_LOG(WARNING) << "set cloned tensor shape for optimizer end";
 
   HandleAdaFactorOpt(root);
+  DumpIR("handle_ada_factor_opt.ir", root);
+  MS_LOG(WARNING) << "handle ada factor opt end";
 
   InsertUniformRealForTaggedNodes(manager, all_nodes);
+  DumpIR("insert_uniform_real.ir", root);
+  MS_LOG(WARNING) << "insert uniform real for tagged node end";
 
   auto adasum_param_tensor_layout_map = AdaSumParamTensorLayout(root);
   bool is_apply_adasum = HandleAdaSum(root, all_nodes, &adasum_param_tensor_layout_map);
+  DumpIR("handle_ada_sum.ir", root);
+  MS_LOG(WARNING) << "handle ada sum end";
 
   // save strategy as checkpoint for multi-train
   if (StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {
     CheckpointStrategy(all_nodes, root);
   }
+  DumpIR("checkpoint_strategy.ir", root);
+  MS_LOG(WARNING) << "check point strategy end";
   // ForwardCommunication BackwardCommunication TensorRedistribution
   ParallelCommunication(root, all_nodes, manager);
+  DumpIR("parallel_comm.ir", root);
+  MS_LOG(WARNING) << "parallel communication end";
   if (is_apply_adasum) {
     HandleMirrorInAdaSum(root, &adasum_param_tensor_layout_map);
+    DumpIR("handle_mirror_in_adam_sum.ir", root);
+    MS_LOG(WARNING) << "handle mirror in ada sum end";
   }
 
   MicroBatchPostProcess(root, all_nodes);
+  DumpIR("micro_batch_post_process.ir", root);
+  MS_LOG(WARNING) << "micro batch post process end";
 
   auto comm_group = FindCommonMirrorGroup(root);
+  MS_LOG(WARNING) << "find common mirror group end";
   StrategyCheckpoint::GetInstance().set_common_mirror_group(comm_group);
+
   HandleGlobalNormScale(root, manager);
+  DumpIR("handle_global_norm_scale.ir", root);
+  MS_LOG(WARNING) << "handle global norm scale end";
   MoveMicroMirrorOutCallFunc(root);
+  DumpIR("move_micro_mirror_out_call_func.ir", root);
+  MS_LOG(WARNING) << "move micro mirro out call func end";
   DumpGraph(root, std::string(STEP_PARALLEL_END));
 
   // step parallel only run once
@@ -2999,7 +3027,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
   msTime.End();
   uint64_t time = msTime.GetRunTimeUS();
-  MS_LOG(INFO) << "Now leaving step parallel, used time: " << time << " us";
+  MS_LOG(WARNING) << "Now leaving step parallel, used time: " << time << " us";
   return changes;
 }
 }  // namespace parallel
