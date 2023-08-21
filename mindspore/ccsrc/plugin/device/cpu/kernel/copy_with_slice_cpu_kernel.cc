@@ -80,6 +80,7 @@ bool CopyWithSliceCpuKernel::LaunchCopyWithSliceImpl(const TensorStorageInfoPtr 
     size_t dst_ndim = dst_storage_info->shape.size();
     size_t dst_storage_offset = dst_storage_info->storage_offset;
     auto dst_strides = dst_storage_info->strides;
+    size_t src_storage_offset = src_storage_info->storage_offset;
 
     auto task = [&](size_t start, size_t end) {
       for (size_t pos = start; pos < end; ++pos) {
@@ -92,7 +93,7 @@ bool CopyWithSliceCpuKernel::LaunchCopyWithSliceImpl(const TensorStorageInfoPtr 
           tmp_idx = tmp_idx / output_shape[index];
           dst_offset += mod * dst_strides[index];
         }
-        self_addr[dst_offset + dst_storage_offset] = copy_src_addr[pos];
+        self_addr[dst_offset + dst_storage_offset] = copy_src_addr[pos + src_storage_offset];
       }
     };
     ParallelLaunchAutoSearch(task, output_size, this, &parallel_search_info_);
@@ -101,6 +102,7 @@ bool CopyWithSliceCpuKernel::LaunchCopyWithSliceImpl(const TensorStorageInfoPtr 
     size_t src_ndim = src_storage_info->shape.size();
     size_t src_storage_offset = src_storage_info->storage_offset;
     auto src_strides = src_storage_info->strides;
+    size_t dst_storage_offset = dst_storage_info->storage_offset;
 
     auto task = [&](size_t start, size_t end) {
       for (size_t pos = start; pos < end; ++pos) {
@@ -114,7 +116,7 @@ bool CopyWithSliceCpuKernel::LaunchCopyWithSliceImpl(const TensorStorageInfoPtr 
           src_offset += mod * src_strides[index];
         }
 
-        self_addr[pos] = copy_src_addr[src_offset + src_storage_offset];
+        self_addr[pos + dst_storage_offset] = copy_src_addr[src_offset + src_storage_offset];
       }
     };
     ParallelLaunchAutoSearch(task, output_size, this, &parallel_search_info_);
