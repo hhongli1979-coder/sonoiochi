@@ -1,0 +1,10 @@
+#operator div
+div:
+    args:
+        x:
+            dtype: tensor
+        y:
+            dtype: tensor
+    returns:
+        output:
+            dtype: tensor
