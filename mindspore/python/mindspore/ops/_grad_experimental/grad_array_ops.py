@@ -32,7 +32,6 @@ from mindspore.ops.operations.array_ops import Mvlgamma
 from mindspore.ops.operations.array_ops import IndexFill
 from mindspore.ops.operations.array_ops import IndexPut
 from mindspore.ops.operations.array_ops import SegmentSum
-from mindspore.ops.operations.array_ops import ScatterAddWithAxis
 from mindspore.ops.operations.array_ops import Expand
 from mindspore.ops.operations.array_ops import SegmentMean
 from mindspore.ops.operations.array_ops import AffineGrid
@@ -43,6 +42,7 @@ from mindspore.ops.operations.array_ops import MaskedSelect
 from mindspore.ops.operations.array_ops import CountNonZero
 from mindspore.ops.operations.random_ops import LogNormalReverse
 from mindspore.ops.operations.random_ops import ParameterizedTruncatedNormal
+from mindspore.ops.deprecated import ScatterAddWithAxis
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P

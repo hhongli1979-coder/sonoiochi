@@ -146,6 +146,27 @@ class FastGelu(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
+class SparseApplyAdagrad(Primitive):
+    """
+    Please use SparseApplyAdagrad instead.
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('grad', dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1)
+    )
+    @deprecated("1.9", "SparseApplyAdagrad", False)
+    @prim_attr_register
+    def __init__(self, lr, update_slots=True, use_locking=False):
+        """Initialize SparseApplyAdagrad."""
+        super().__init__(name="SparseApplyAdagrad")
+        validator.check_is_float(lr, "lr", self.name)
+        validator.check_value_type("update_slots", update_slots, [bool], self.name)
+        validator.check_value_type("use_locking", use_locking, [bool], self.name)
+        self.add_prim_attr('side_effect_mem', True)
+
+
 class TensorAdd(_MathBinaryOp):
     """
     Please use Add instead.
@@ -284,6 +305,26 @@ class BatchToSpaceND(Primitive):
             validator.check_non_negative_int(elem, 'crops element', self.name)
             validator.check_value_type('crops element', elem, [int], self.name)
         self.crops = crops
+
+
+class ScatterAddWithAxis(Primitive):
+    """
+    Please use TensorScatterElements instead.
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('input_x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
+        sig.make_sig('updates', dtype=sig.sig_dtype.T)
+    )
+
+    @deprecated("2.0", "ops.TensorScatterElements", False)
+    @prim_attr_register
+    def __init__(self, axis=0):
+        """Initialize ScatterAddWithAxis"""
+        super().__init__(name="ScatterAddWithAxis")
+        validator.check_value_type("axis", axis, [int], self.name)
+        self.init_prim_io_names(
+            inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
 class identity(Primitive):

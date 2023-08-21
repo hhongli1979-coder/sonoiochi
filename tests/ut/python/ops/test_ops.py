@@ -82,7 +82,6 @@ from mindspore.ops.operations.array_ops import IndexFill
 from mindspore.ops.operations.array_ops import IndexPut
 from mindspore.ops.operations.array_ops import SegmentMean
 from mindspore.ops.operations.array_ops import SegmentProd
-from mindspore.ops.operations.array_ops import ScatterAddWithAxis
 from mindspore.ops.operations.array_ops import ConcatOffsetV1
 from mindspore.ops.operations.random_ops import NonDeterministicInts
 from mindspore.ops.operations.random_ops import Uniform
@@ -214,6 +213,7 @@ from mindspore.ops.operations.array_ops import AffineGrid
 from mindspore.ops.operations.nn_ops import SparseApplyMomentum
 from mindspore.ops.operations.nn_ops import AdaptiveAvgPool3D
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool3D
+from mindspore.ops.deprecated import ScatterAddWithAxis
 from mindspore._c_expression import security
 from mindspore.ops.operations.array_ops import Bincount
 from tests.security_utils import security_off_wrap
