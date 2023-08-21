@@ -242,26 +242,51 @@ class FlashAttentionFwd(FlashAttention):
                                                                      kv_blk_height, self.actual_d, N1MN0_to_MN=False,
                                                                      precision_type=self.precision_type)  # Pij*Vj
             n1, m, n0 = Pij_Vj_matmul_res_ub.shape
-            Oi_ub = self.tik_instance.Tensor(FP32, (n1, m, n0), name="Oi_ub", scope=UB)
-            self.tik_instance.data_move(dst=Oi_ub, src=self.O_gm_workspace[o_gm_offset],
-                                        sid=0, nburst=self.N1, burst=m * self.N0 // 8,
-                                        src_stride=(self.Nq - m) * self.N0 // 8, dst_stride=0)
-
             self.tik_instance.h_mul(li_new_rec_ub, li_new_rec_ub, li_ub)
             self.tik_instance.h_mul(li_new_rec_ub, li_new_rec_ub, exp_m_old_fp32)
+            n1_front = n1 // 2
+            n1_tail = n1 - n1_front
+            with self.tik_instance.new_stmt_scope(disable_sync=False):
+                Oi_ub = self.tik_instance.Tensor(FP32, (n1_front, m, n0), name="Oi_ub", scope=UB)
+                self.tik_instance.data_move(dst=Oi_ub, src=self.O_gm_workspace[o_gm_offset],
+                                            sid=0, nburst=n1_front, burst=m * self.N0 // 8,
+                                            src_stride=(self.Nq - m) * self.N0 // 8, dst_stride=0)
+
+                li_new_rec_vec_ub = self.tik_instance.Tensor(FP32, (block_h, self.N0), name="li_new_rec_vec_ub",
+                                                                scope=UB)
+                for i in range(block_h):
+                    src_scalar = self.tik_instance.Scalar(init_value=li_new_rec_ub[i], dtype=FP32)
+                    self.tik_instance.h_duplicate(li_new_rec_vec_ub[i, :], src_scalar)
+                li_new_rec_vec_ub = li_new_rec_vec_ub.reshape((1, block_h, self.N0))
+                with self.tik_instance.for_range(0, n1_front) as idx:
+                    self.tik_instance.h_mul(Oi_ub[idx, :, :],
+                                            Oi_ub[idx, :, :],
+                                            li_new_rec_vec_ub)
+                self.tik_instance.h_add(Oi_ub, Oi_ub, Pij_Vj_matmul_res_ub[0:n1_front, :, :])
+                self.tik_instance.data_move(dst=self.O_gm_workspace[o_gm_offset], src=Oi_ub, sid=0,
+                                            nburst=n1_front, burst=block_h * self.N0 // 8,
+                                            src_stride=0, dst_stride=(self.Nq - block_h_aligned) * self.N0 // 8)
+
+            cur_o_gm_offset = o_gm_offset + n1_front * self.Nq * self.N0
+            Oi_ub = self.tik_instance.Tensor(FP32, (n1_tail, m, n0), name="Oi_ub", scope=UB)
+            self.tik_instance.data_move(dst=Oi_ub, src=self.O_gm_workspace[cur_o_gm_offset],
+                                        sid=0, nburst=n1_tail, burst=m * self.N0 // 8,
+                                        src_stride=(self.Nq - m) * self.N0 // 8, dst_stride=0)
+
+
             li_new_rec_vec_ub = self.tik_instance.Tensor(FP32, (block_h, self.N0), name="li_new_rec_vec_ub",
-                                                         scope=UB)
+                                                            scope=UB)
             for i in range(block_h):
                 src_scalar = self.tik_instance.Scalar(init_value=li_new_rec_ub[i], dtype=FP32)
                 self.tik_instance.h_duplicate(li_new_rec_vec_ub[i, :], src_scalar)
             li_new_rec_vec_ub = li_new_rec_vec_ub.reshape((1, block_h, self.N0))
-            with self.tik_instance.for_range(0, n1) as idx:
+            with self.tik_instance.for_range(0, n1_tail) as idx:
                 self.tik_instance.h_mul(Oi_ub[idx, :, :],
                                         Oi_ub[idx, :, :],
                                         li_new_rec_vec_ub)
-            self.tik_instance.h_add(Oi_ub, Oi_ub, Pij_Vj_matmul_res_ub)
-            self.tik_instance.data_move(dst=self.O_gm_workspace[o_gm_offset], src=Oi_ub, sid=0,
-                                        nburst=self.N1, burst=block_h * self.N0 // 8,
+            self.tik_instance.h_add(Oi_ub, Oi_ub, Pij_Vj_matmul_res_ub[n1_front:n1, :, :])
+            self.tik_instance.data_move(dst=self.O_gm_workspace[cur_o_gm_offset], src=Oi_ub, sid=0,
+                                        nburst=n1_tail, burst=block_h * self.N0 // 8,
                                         src_stride=0, dst_stride=(self.Nq - block_h_aligned) * self.N0 // 8)
 
     def exp_Pij_Vj(self, exp_mij_sub_mi_new, Pij_Vj_ub, block_h_aligned):
