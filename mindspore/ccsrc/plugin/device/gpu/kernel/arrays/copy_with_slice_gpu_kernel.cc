@@ -68,14 +68,18 @@ bool CopyWithSliceGpuKernel::LaunchCopyWithSliceImpl(const TensorStorageInfoPtr 
   auto src_is_contiguous = src_storage_info == nullptr || src_storage_info->is_contiguous;
 
   if (dst_storage_info->is_contiguous && src_is_contiguous) {
-    auto &offset = dst_storage_info->storage_offset;
-    if ((offset + output_size) * sizeof(T) > dst_addr->size) {
-      MS_LOG(EXCEPTION) << "Offset is out of bounds, offset:" << (offset * sizeof(T))
+    auto &dst_storage_offset = dst_storage_info->storage_offset;
+    if ((dst_storage_offset + output_size) * sizeof(T) > dst_addr->size) {
+      MS_LOG(EXCEPTION) << "Offset is out of bounds, offset:" << (dst_storage_offset * sizeof(T))
                         << " output_size:" << (output_size * sizeof(T)) << " dst_addr->size:" << dst_addr->size;
+    }
+    size_t src_storage_offset{0};
+    if (src_storage_info != nullptr) {
+      src_storage_offset = src_storage_info->storage_offset;
     }
 
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-      cudaMemcpyAsync(self_addr + offset, copy_src_addr, output_size * sizeof(T), cudaMemcpyDeviceToDevice,
+      cudaMemcpyAsync(self_addr + dst_storage_offset, copy_src_addr + src_storage_offset, output_size * sizeof(T), cudaMemcpyDeviceToDevice,
                       reinterpret_cast<cudaStream_t>(stream_ptr)),
       "cudaMemcpy output failed");
   } else {

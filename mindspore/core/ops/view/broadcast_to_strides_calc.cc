@@ -61,6 +61,7 @@ TensorStorageInfoPtr BroadCastToCalc(const PrimitivePtr &prim, const std::vector
   }
   StridesVecotr old_strides;
   ShapeVector old_shape;
+  size_t old_storage_offset{0};
   auto &storage_info = input_tensor->storage_info();
   if (storage_info == nullptr) {
     old_shape = input_tensor->shape();
@@ -68,6 +69,7 @@ TensorStorageInfoPtr BroadCastToCalc(const PrimitivePtr &prim, const std::vector
   } else {
     old_shape = storage_info->shape;
     old_strides = storage_info->strides;
+    old_storage_offset = storage_info->storage_offset;
   }
   if (!BroadcastToCheck(input_x, old_shape)) {
     return nullptr;
@@ -97,8 +99,8 @@ TensorStorageInfoPtr BroadCastToCalc(const PrimitivePtr &prim, const std::vector
     new_shape[i] = size;
     new_strides[i] = stride;
   }
-  auto new_storage_info = std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_shape, old_strides,
-                                                              IsContiguous(new_shape, new_strides));
+  auto new_storage_info = std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_storage_offset, old_shape,
+                                                              old_strides, IsContiguous(new_shape, new_strides));
   return new_storage_info;
 }
 

@@ -52,6 +52,17 @@ bool CopyWithSliceCpuKernel::LaunchCopyWithSlice(TypeId type_id, const TensorSto
   return iter->second(this, src_storage_info, src_addr, dst_storage_info, dst_addr);
 }
 
+int64_t OffsetCalc(size_t ndim, const ShapeVector &shape, int64_t tmp_index, const std::vector<int64_t> &strides) {
+  int64_t offset = 0;
+  for (size_t dim = 0; dim < ndim; dim++) {
+    auto index = ndim - dim - 1;
+    int64_t mod = tmp_index % shape[index];
+    tmp_index = tmp_index / shape[index];
+    offset += mod * strides[index];
+  }
+  return offset;
+}
+
 template <typename T>
 bool CopyWithSliceCpuKernel::LaunchCopyWithSliceImpl(const TensorStorageInfoPtr &src_storage_info,
                                                      const kernel::AddressPtr &src_addr,
@@ -63,36 +74,31 @@ bool CopyWithSliceCpuKernel::LaunchCopyWithSliceImpl(const TensorStorageInfoPtr 
   const auto &output_shape = dst_storage_info->shape;
   auto output_size =
     LongToSize(std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>()));
+  auto &dst_storage_offset = dst_storage_info->storage_offset;
+  size_t src_storage_offset{0};
+  if (src_storage_info != nullptr) {
+    src_storage_offset = src_storage_info->storage_offset;
+  }
   auto src_is_contiguous = src_storage_info == nullptr || src_storage_info->is_contiguous;
 
   if (dst_storage_info->is_contiguous && src_is_contiguous) {
-    auto &offset = dst_storage_info->storage_offset;
-    if ((offset + output_size) * sizeof(T) > dst_addr->size) {
-      MS_LOG(EXCEPTION) << "Offset is out of bounds, offset:" << (offset * sizeof(T))
+    if ((dst_storage_offset + output_size) * sizeof(T) > dst_addr->size) {
+      MS_LOG(EXCEPTION) << "Offset is out of bounds, offset:" << (dst_storage_offset * sizeof(T))
                         << " output_size:" << (output_size * sizeof(T)) << " dst_addr->size:" << dst_addr->size;
     }
 
-    int ret = memcpy_s(self_addr + offset, output_size * sizeof(T), copy_src_addr, output_size * sizeof(T));
+    int ret = memcpy_s(self_addr + dst_storage_offset, output_size * sizeof(T), copy_src_addr + src_storage_offset,
+                       output_size * sizeof(T));
     if (ret != 0) {
       MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
     }
   } else if (!dst_storage_info->is_contiguous && src_is_contiguous) {
     size_t dst_ndim = dst_storage_info->shape.size();
-    size_t dst_storage_offset = dst_storage_info->storage_offset;
     auto dst_strides = dst_storage_info->strides;
-    size_t src_storage_offset = src_storage_info->storage_offset;
 
     auto task = [&](size_t start, size_t end) {
       for (size_t pos = start; pos < end; ++pos) {
-        int64_t tmp_idx = pos;
-        int64_t dst_offset = 0;
-        // Dst
-        for (size_t dim = 0; dim < dst_ndim; dim++) {
-          auto index = dst_ndim - dim - 1;
-          int64_t mod = tmp_idx % output_shape[index];
-          tmp_idx = tmp_idx / output_shape[index];
-          dst_offset += mod * dst_strides[index];
-        }
+        int64_t dst_offset = OffsetCalc(dst_ndim, output_shape, pos, dst_strides);
         self_addr[dst_offset + dst_storage_offset] = copy_src_addr[pos + src_storage_offset];
       }
     };
@@ -100,57 +106,26 @@ bool CopyWithSliceCpuKernel::LaunchCopyWithSliceImpl(const TensorStorageInfoPtr 
   } else if (dst_storage_info->is_contiguous && !src_is_contiguous) {
     const auto &input_shape = src_storage_info->shape;
     size_t src_ndim = src_storage_info->shape.size();
-    size_t src_storage_offset = src_storage_info->storage_offset;
     auto src_strides = src_storage_info->strides;
-    size_t dst_storage_offset = dst_storage_info->storage_offset;
 
     auto task = [&](size_t start, size_t end) {
       for (size_t pos = start; pos < end; ++pos) {
-        // Src
-        int64_t src_tmp_idx = pos;
-        int64_t src_offset = 0;
-        for (size_t dim = 0; dim < src_ndim; dim++) {
-          auto index = src_ndim - dim - 1;
-          int64_t mod = src_tmp_idx % input_shape[index];
-          src_tmp_idx = src_tmp_idx / input_shape[index];
-          src_offset += mod * src_strides[index];
-        }
-
+        int64_t src_offset = OffsetCalc(src_ndim, input_shape, pos, src_strides);
         self_addr[pos + dst_storage_offset] = copy_src_addr[src_offset + src_storage_offset];
       }
     };
     ParallelLaunchAutoSearch(task, output_size, this, &parallel_search_info_);
   } else {
     size_t dst_ndim = dst_storage_info->shape.size();
-    size_t dst_storage_offset = dst_storage_info->storage_offset;
     auto dst_strides = dst_storage_info->strides;
-
     const auto &input_shape = src_storage_info->shape;
     size_t src_ndim = src_storage_info->shape.size();
-    size_t src_storage_offset = src_storage_info->storage_offset;
     auto src_strides = src_storage_info->strides;
 
     auto task = [&](size_t start, size_t end) {
       for (size_t pos = start; pos < end; ++pos) {
-        int64_t dst_tmp_idx = pos;
-        int64_t dst_offset = 0;
-        // Dst
-        for (size_t dim = 0; dim < dst_ndim; dim++) {
-          auto index = dst_ndim - dim - 1;
-          int64_t mod = dst_tmp_idx % output_shape[index];
-          dst_tmp_idx = dst_tmp_idx / output_shape[index];
-          dst_offset += mod * dst_strides[index];
-        }
-        // Src
-        int64_t src_tmp_idx = pos;
-        int64_t src_offset = 0;
-        for (size_t dim = 0; dim < src_ndim; dim++) {
-          auto index = src_ndim - dim - 1;
-          int64_t mod = src_tmp_idx % input_shape[index];
-          src_tmp_idx = src_tmp_idx / input_shape[index];
-          src_offset += mod * src_strides[index];
-        }
-
+        int64_t dst_offset = OffsetCalc(dst_ndim, output_shape, pos, dst_strides);
+        int64_t src_offset = OffsetCalc(src_ndim, input_shape, pos, src_strides);
         self_addr[dst_offset + dst_storage_offset] = copy_src_addr[src_offset + src_storage_offset];
       }
     };

@@ -34,6 +34,7 @@ kernel::AddressPtr MallocMemoryForDeviceAddress(const device::DeviceAddressPtr &
 }
 
 bool GpuContiguousKernelTask::RunWithRet() {
+  MS_LOG(DEBUG) << "Start";
   auto device_context = context_->device_context();
   MS_EXCEPTION_IF_NULL(device_context);
 
@@ -51,11 +52,13 @@ bool GpuContiguousKernelTask::RunWithRet() {
   if (!ret) {
     MS_LOG(EXCEPTION) << "LaunchContiguous failed";
   }
+  MS_LOG(DEBUG) << "End";
 
   return true;
 }
 
 bool GpuCopyWithSliceKernelTask::RunWithRet() {
+  MS_LOG(DEBUG) << "Start";
   auto device_context = context_->device_context();
   MS_EXCEPTION_IF_NULL(device_context);
 
@@ -76,6 +79,7 @@ bool GpuCopyWithSliceKernelTask::RunWithRet() {
   if (!ret) {
     MS_LOG(EXCEPTION) << "LaunchCopyWithSlice failed";
   }
+  MS_LOG(DEBUG) << "End";
 
   return true;
 }

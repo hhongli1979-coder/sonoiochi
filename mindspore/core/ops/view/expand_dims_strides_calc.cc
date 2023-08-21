@@ -44,7 +44,7 @@ TensorStorageInfoPtr ExpandDimsCalc(const PrimitivePtr &prim, const std::vector<
 
   int64_t dim_size = new_shape.size();
   auto axis = GetValue<int64_t>(inputs[1]);
-  axis = DynamicDimWrap(axis, new_shape.size());
+  axis = DynamicDimWrap(axis, new_shape.size() + 1);
   int64_t tmp_strides = axis >= dim_size ? 1 : new_shape[axis] * new_strides[axis];
   (void)new_strides.insert(new_strides.begin() + axis, tmp_strides);
   (void)new_shape.insert(new_shape.begin() + axis, 1);

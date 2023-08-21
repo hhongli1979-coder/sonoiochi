@@ -40,12 +40,14 @@ TensorStorageInfoPtr TransposeCalc(const PrimitivePtr &prim, const std::vector<V
   MS_EXCEPTION_IF_NULL(tensor);
 
   auto &storage_info = tensor->storage_info();
+  size_t old_storage_offset{0};
   if (storage_info == nullptr) {
     old_shape = tensor->shape();
     old_strides = GetOriStrides(old_shape);
   } else {
     old_shape = storage_info->shape;
     old_strides = storage_info->strides;
+    old_storage_offset = storage_info->storage_offset;
   }
 
   auto dims = GetValue<std::vector<int64_t>>(inputs[1]);
@@ -66,8 +68,8 @@ TensorStorageInfoPtr TransposeCalc(const PrimitivePtr &prim, const std::vector<V
   }
 
   bool is_contiguouts = IsContiguous(new_shape, new_strides);
-  auto new_storage_info =
-    std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_shape, old_strides, is_contiguouts);
+  auto new_storage_info = std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_storage_offset, old_shape,
+                                                              old_strides, is_contiguouts);
   return new_storage_info;
 }
 
