@@ -353,6 +353,13 @@ static ValueNameToConverterVector value_name_to_converter = {
      auto ns = value->cast<parse::NameSpacePtr>();
      return ns->module_obj();
    }},
+  // parse::Symbol
+  {parse::NameSpace::kTypeId,
+   [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
+     auto symbol = value->cast<parse::SymbolPtr>();
+     py::str res = symbol->symbol();
+     return res;
+   }},
   // parse::ClassType
   {parse::ClassType::kTypeId,
    [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
