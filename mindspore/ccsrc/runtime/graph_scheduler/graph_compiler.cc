@@ -305,20 +305,11 @@ void SetRunGraphBySingleOpFlag(const KernelGraphPtr &graph) {
   for (auto &node : graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(node);
     MS_EXCEPTION_IF_NULL(node->input(0));
-    bool enable = false;
     if (!AnfAlgo::NodeValueIsFuncGraph(node->input(0))) {
       if (kernel::IfNeedSkipResize(node) && graph->has_flag(kFlagPyNativeRunInGraph)) {
-        MS_LOG(INFO) << "Enable Run Graph By Single Op";
-        enable = true;
+        MS_LOG(INFO) << "NeedSkipResize and enable RunGraphBySingleOp";
+        graph->set_flag(kFlagEnableRunGraphBySingleOp, true);
       }
-    }
-    // BpGraph contain bprop_cut node.
-    auto contain_bprop_cut = common::AnfAlgo::IsBpropCutOpExecInBackend(node);
-    if (enable || contain_bprop_cut) {
-      MS_LOG(INFO) << "Set kFlagEnableRunGraphBySingleOp: NeedSkipResize:" << enable
-                   << "     BpGraph contain bprop_cut node:" << contain_bprop_cut;
-      graph->set_flag(kFlagEnableRunGraphBySingleOp, true);
-      break;
     }
   }
 }
@@ -637,9 +628,9 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   if (ExportCompileCache(func_graph, device_target)) {
     export_compile_cache_ = true;
   }
-  if (!func_graph->has_flag(kFlagPyNativeRunInGraph)) {
-    graph_id = CompileGraphImpl(root_graph, device_context);
-  }
+
+  graph_id = CompileGraphImpl(root_graph, device_context);
+
   if (CompileCacheEnable()) {
     CompileCacheContext::GetInstance().Clear();
   }
@@ -650,23 +641,14 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   // for ascend mindRT.
   session_->DumpGraphs(all_graphs);
 
-  if (!func_graph->has_flag(kFlagPyNativeRunInGraph)) {
-    // Cache the backend graph output nodes to front nodes with output index.
-    auto output = func_graph->output();
-    MS_EXCEPTION_IF_NULL(output);
-    auto backend_node = root_graph->output();
-    MS_EXCEPTION_IF_NULL(backend_node);
-    root_graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, {output});
-    AnfAlgo::UpdateGraphValidRefPair(root_graph);
-  } else {
-    for (auto &node : root_graph->execution_order()) {
-      if (common::AnfAlgo::IsBpropCutOpExecInBackend(node)) {
-        MS_LOG(INFO) << "Set kFlagEnableRunGraphBySingleOp: IsBpropCutOpExecInBackend";
-        root_graph->set_flag(kFlagEnableRunGraphBySingleOp, true);
-      }
-    }
-    root_graph->set_front_outputs({func_graph->output()});
-  }
+  // Cache the backend graph output nodes to front nodes with output index.
+  auto output = func_graph->output();
+  MS_EXCEPTION_IF_NULL(output);
+  auto backend_node = root_graph->output();
+  MS_EXCEPTION_IF_NULL(backend_node);
+  root_graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, {output});
+  AnfAlgo::UpdateGraphValidRefPair(root_graph);
+
   MS_LOG(INFO) << "Status record: end compile graph. graph id: " << graph_id;
   return graph_id;
 }

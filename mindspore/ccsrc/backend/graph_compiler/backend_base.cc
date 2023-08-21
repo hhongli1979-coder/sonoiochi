@@ -448,6 +448,14 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, 1, 0, 0);
   PROF_START(compile_func_graph);
 
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  ms_execution_mode_ = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (ms_execution_mode_ == kPynativeMode) {
+    func_graph->set_flag(kFlagPyNativeRunInGraph, true);
+  }
+  pynative::GraphAdapter::SetPyNativeGraphRunMode(func_graph);
+
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
   bool pynative_with_jit_call_graph = func_graph->has_flag(kFlagPyNativeWithJitCallGraph);
@@ -458,11 +466,6 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 
   // Register a summary callback function, which is called in the final stages of summary.
   graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
-
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  ms_execution_mode_ = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
-  func_graph->set_flag(kFlagPyNativeRunInGraph, ms_execution_mode_ == kPynativeMode);
 
   // Compile root graph.
   graph_id_to_device_context_.clear();
@@ -476,7 +479,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   bool all_support = device_context->PartitionGraph(func_graph);
   if (all_support) {
     auto run_mode = device_context->GetRunMode(func_graph);
-    if (run_mode == device::RunMode::kGraphMode && pynative::GraphAdapter::PyNativeEnableTaskSink(func_graph)) {
+    if (run_mode == device::RunMode::kGraphMode && pynative::GraphAdapter::EnableTaskSink(func_graph)) {
       auto graph_id = graph_compiler_->CompileWholeGraphForGraphRunMode(func_graph, device_context);
       graph_id_to_device_context_[graph_id] = device_context;
     } else {
@@ -493,7 +496,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
   if ((ms_execution_mode_ == kGraphMode ||
-       (ms_execution_mode_ == kPynativeMode && context_ptr->backend_policy() == "ge")) &&
+       (ms_execution_mode_ == kPynativeMode && func_graph->has_flag(kFlagPyNativeWholeGraph))) &&
       ((!graph_compiler_info->graphs_.empty()) || graph_compiler_info->control_nodes_.size() > 1)) {
     // Transform graph to actor DAG, and schedule the actor DAG.
     ParseControlNodes(*graph_compiler_info);
@@ -827,7 +830,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   // Run in the pynative mode.
   MS_EXCEPTION_IF_NULL(outputs);
   // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
-  if (ms_execution_mode_ == kPynativeMode && !pynative::GraphAdapter::IsPynativeGeGraphSink(graph_compiler_info)) {
+  if (ms_execution_mode_ == kPynativeMode && !root_graph_->has_flag(kFlagPyNativeWholeGraph)) {
     RunGraphByCondition(actor_info, graph_compiler_info, args, outputs);
     return;
   }

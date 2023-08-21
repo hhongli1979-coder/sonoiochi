@@ -365,43 +365,71 @@ bool GraphAdapter::IsPynativeGeGraphSink(const FuncGraphPtr &func_graph) {
   return true;
 }
 
-bool GraphAdapter::PyNativeEnableTaskSink(const FuncGraphPtr &func_graph) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  bool pynative_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
-  if (!pynative_mode) {
-    return true;
-  }
-
+bool GraphAdapter::EnableTaskSink(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  if (GraphAdapter::IsPynativeGeGraphSink(func_graph)) {
+  // Always enable for GRAPH_MODE.
+  if (!func_graph->has_flag(kFlagPyNativeRunInGraph)) {
     return true;
   }
 
+  return func_graph->has_flag(kFlagPyNativeWholeGraph);
+}
+
+// There are 3 run modes in PyNative:
+// 1. RunGraphBySingleOp
+// 2. WholeGraph
+// 3. RunGraphByActor
+void GraphAdapter::SetPyNativeGraphRunMode(const FuncGraphPtr &func_graph) {
+  if (!func_graph->has_flag(kFlagPyNativeRunInGraph)) {
+    MS_LOG(DEBUG) << "Skip set flag, not PyNative graph";
+    return;
+  }
+  // Dynamic process or bprop_cut node in graph.
+  if (func_graph->has_flag(kFlagEnableRunGraphBySingleOp)) {
+    MS_LOG(DEBUG) << "Already have RunGraphBySingleOp flag";
+    return;
+  }
+
+  // Process for parallel.
+  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
+  auto is_parallel_graph = std::any_of(node_list.begin(), node_list.end(),
+                                       [](const AnfNodePtr &node) { return common::AnfAlgo::IsCommunicationOp(node); });
+  if (is_parallel_graph) {
+    func_graph->set_flag(kFlagPyNativeKernelActor, true);
+    MS_LOG(DEBUG) << "Set PyNativeKernelActor flag for parallel graph";
+    return;
+  }
+
+  // Get jit_level
   if (!func_graph->has_attr(kAttrJitLevel)) {
     MS_LOG(EXCEPTION) << "Not jit_level set to func_graph";
   }
   auto jit_level_value = func_graph->get_attr(kAttrJitLevel);
   auto jit_level = GetValue<std::string>(jit_level_value);
-  if (jit_level != kAttrJitLevelO2) {
-    MS_LOG(INFO) << "jit_level is " << jit_level << ", task sink is disabled";
-    return false;
+
+  if (jit_level == kAttrJitLevelO2) {
+    func_graph->set_flag(kFlagPyNativeWholeGraph, true);
+    MS_LOG(DEBUG) << "Set PyNativeWhileGraph for graph with jit_level=O2";
+    return;
   }
 
-  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
-  auto is_cut_graph = std::any_of(node_list.begin(), node_list.end(), [](const AnfNodePtr &node) {
-    return common::AnfAlgo::IsBpropCutOpExecInBackend(node);
-  });
-
-  auto has_comm_op = std::any_of(node_list.begin(), node_list.end(),
-                                 [](const AnfNodePtr &node) { return common::AnfAlgo::IsCommunicationOp(node); });
-
-  auto is_auto_parallel = IsAutoParallel();
-
-  MS_LOG(INFO) << "JitLevel is " << jit_level << " is_auto_parallel " << is_auto_parallel << " has_comm_op "
-               << has_comm_op << " is_cut_graph " << is_cut_graph;
-
-  return !is_auto_parallel && !has_comm_op && !is_cut_graph;
+  // Bprop graph
+  if (func_graph->has_flag(kFlagIsPynativeBpropGraph)) {
+    func_graph->set_flag(kFlagPyNativeKernelActor, true);
+    MS_LOG(DEBUG) << "Set PyNativeKernelActor flag for bprop graph";
+    return;
+  }
+  // JIT
+  // 910B: WholeGraph
+  auto ms_context = MsContext::GetInstance();
+  if (ms_context->backend_policy() == "ge") {
+    func_graph->set_flag(kFlagPyNativeWholeGraph, true);
+    MS_LOG(DEBUG) << "Set PyNativeWholeGraph for JIT graph in GE process";
+  } else {
+    // 910A: Kernel by kernel.
+    func_graph->set_flag(kFlagPyNativeKernelActor, true);
+    MS_LOG(DEBUG) << "Set PyNativeKernelActor for JIT graph VM process";
+  }
 }
 
 void UpdateValueNodeAbstractFromTensor(const ValueNodePtr &value_node, const tensor::TensorPtr &tensor) {
