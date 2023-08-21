@@ -86,7 +86,7 @@ parse_device()
     fi
   done
   export IFS=$IFS_ORIGIN
-  if [[ "X$ENABLE_AKG" == "Xon" && "X$ENABLE_CPU" == "Xon" ]]; then
+  if [[ "X$ENABLE_AKG" == "Xon" && "X$ENABLE_D" != "Xon" && "X$ENABLE_CPU" == "Xon" ]]; then
     # check llvm version for akg
     HAS_LLVM=`bash ${BASEPATH}/scripts/build/akg_find_llvm.sh`
     export USE_LLVM=$HAS_LLVM
