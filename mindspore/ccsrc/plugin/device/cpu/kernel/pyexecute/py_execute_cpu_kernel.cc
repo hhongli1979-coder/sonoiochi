@@ -142,14 +142,14 @@ void ScalarToRawMemory(const py::object &obj, const AddressPtr &address, size_t 
   MS_LOG(INTERNAL_EXCEPTION) << "Scalar to raw memory failed!";
 }
 
-void SequenceToWholeRawMemory(const py::sequence &obj, const std::vector<AddressPtr> &outputs) {
+void SequenceToWholeRawMemory(const py::sequence &obj, const AddressPtr &output) {
   size_t obj_len = py::len(obj);
   for (size_t i = 0; i < obj_len; ++i) {
     auto element_obj = obj[i];
     if (py::isinstance<tensor::Tensor>(element_obj)) {
-      TensorToRawMemory(element_obj.cast<tensor::TensorPtr>(), outputs[i], i);
+      TensorToRawMemory(element_obj.cast<tensor::TensorPtr>(), output, i);
     } else {
-      ScalarToRawMemory(element_obj, outputs[i], i);
+      ScalarToRawMemory(element_obj, output, i);
     }
   }
 }
@@ -170,9 +170,8 @@ void SequenceToRawMemory(const py::sequence &obj, const std::vector<AddressPtr> 
   //   1. The length is same: it means the abstract of PyExecute in frontend is AbstractSequence.
   //   2. The length of output address is 1: it means the abstract of PyExecute in frontend is AbstractAny.
   size_t outputs_len = outputs.size();
-  static const auto allow_sequence_to_whole_memory = common::GetEnv("MS_DEV_FALLBACK_SEQUENCE_TO_WHOLE_MEMORY") == "1";
-  if (allow_sequence_to_whole_memory && outputs_len == 1 && fallback::CheckSequenceToMemory(obj)) {
-    SequenceToWholeRawMemory(obj, outputs);
+  if (outputs_len == 1 && fallback::CheckSequenceToMemory(obj)) {
+    SequenceToWholeRawMemory(obj, outputs[0]);
     return;
   }
   SequenceToSeparateMemory(obj, outputs);

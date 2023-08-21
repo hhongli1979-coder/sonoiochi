@@ -169,25 +169,10 @@ class PyExecuteInitializer {
       }
       MS_LOG(DEBUG) << "Python output type: " << py::str(output.get_type()) << ", output: " << output;
       fallback::PushPyExecuteOutput(output);
-      if (py::isinstance<tensor::Tensor>(output) || IsStubTensor(output)) {
-        const auto &tensor = IsStubTensor(output) ? ConvertStubTensor(output) : output.cast<tensor::TensorPtr>();
-        const auto &infer_shape = std::make_shared<abstract::Shape>(tensor->shape());
-        return tensor->ToAbstract();
-      }
-      static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") != "0";
-      if (allow_inplace_ops && py::isinstance<py::list>(output)) {
-        // Tuple object will infer real abstract later.
-        // Runtime can not handle real operator with nested output.
-        // Hence, the abstract should be AbstractAny for nested sequence.
-        ValuePtr converted_res = nullptr;
-        bool converted = parse::ConvertData(output, &converted_res);
-        if (converted) {
-          auto ret_list = converted_res->ToAbstract();
-          auto filter_ret_list = fallback::GenerateAbstractList(ret_list->BuildShape(), ret_list->BuildType(), false);
-          auto ret = std::make_shared<abstract::AbstractTuple>(filter_ret_list->elements());
-          MS_LOG(DEBUG) << "Result abstract is: " << ret->ToString();
-          return ret;
-        }
+      auto real_abs = GenerateRealAbstract(output);
+      if (real_abs != nullptr) {
+        MS_LOG(DEBUG) << "Generate PyExecute real abstract: " << real_abs->ToString();
+        return real_abs;
       }
     } catch (const py::error_already_set &e) {
       auto error_type_name = py::cast<std::string>(python_adapter::GetPyObjAttr(e.type(), "__name__"));
@@ -203,6 +188,45 @@ class PyExecuteInitializer {
 
     const auto &infer_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
     return abstract::MakeAbstract(infer_shape, kFloat64);
+  }
+
+  static abstract::AbstractBasePtr GenerateRealAbstract(const py::object &output) {
+    if (py::isinstance<tensor::Tensor>(output) || IsStubTensor(output)) {
+      const auto &tensor = IsStubTensor(output) ? ConvertStubTensor(output) : output.cast<tensor::TensorPtr>();
+      const auto &infer_shape = std::make_shared<abstract::Shape>(tensor->shape());
+      auto ret = tensor->ToAbstract();
+      return ret;
+    }
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
+    if (allow_runtime_compile && !py::isinstance<py::dict>(output)) {
+      // If the runtime compile is allowed, PyExecute node with non-Tensor input can inferred the real abstract.
+      // This will allow the non-Tensor output of PyExecute used in other operators.
+      ValuePtr converted_res = nullptr;
+      bool converted = parse::ConvertData(output, &converted_res);
+      if (converted) {
+        auto ret_abs = converted_res->ToAbstract();
+        if (!ret_abs->isa<abstract::AbstractSequence>()) {
+          return ret_abs;
+        }
+        // Backend only supports AbstractTuple, so do not convert to AbstractList even the output is list object.
+        return fallback::GenerateAbstractSequence(ret_abs->BuildShape(), ret_abs->BuildType(), false);
+      }
+    }
+    static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") != "0";
+    if (allow_inplace_ops && py::isinstance<py::list>(output)) {
+      // Tuple object will infer real abstract later.
+      // Runtime can not handle real operator with nested output.
+      // Hence, the abstract should be AbstractAny for nested sequence.
+      // This will be deleted after allow runtime compile is default opened.
+      ValuePtr converted_res = nullptr;
+      bool converted = parse::ConvertData(output, &converted_res);
+      if (converted) {
+        auto ret_list = converted_res->ToAbstract();
+        auto ret = fallback::GenerateAbstractSequence(ret_list->BuildShape(), ret_list->BuildType(), false);
+        return ret;
+      }
+    }
+    return nullptr;
   }
 
   static abstract::AbstractBasePtr CppInferShapeAndTypePy(const CNodePtr &cnode, const PrimitivePtr &primitive,
