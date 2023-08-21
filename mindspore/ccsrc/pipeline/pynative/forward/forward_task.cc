@@ -53,7 +53,11 @@ void BackendTask::SetException(const std::exception_ptr &e) {
   }
 }
 
-void AllocViewMemBackendTask::Run() { run_func_(op_run_info_, input_tensor_, input_idx_); }
+void AllocViewMemBackendTask::Run() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeBackendTask,
+                                     std::string("AllocView"), false);
+  run_func_(op_run_info_, input_tensor_, input_idx_);
+}
 
 void AllocViewMemBackendTask::SetException(const std::exception_ptr &e) {
   if (op_run_info_ == nullptr) {
@@ -62,8 +66,16 @@ void AllocViewMemBackendTask::SetException(const std::exception_ptr &e) {
   op_run_info_->stub_output->SetException(e);
 }
 
-void ContiguousBackendTask::Run() { run_func_(tensor_); }
+void ContiguousBackendTask::Run() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeBackendTask,
+                                     std::string("Contiguous"), false);
+  run_func_(tensor_);
+}
 
-void ViewKernelBackendTask::Run() { run_func_(op_run_info_, task_type_); }
+void ViewKernelBackendTask::Run() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeBackendTask,
+                                     std::string("ViewKernel"), false);
+  run_func_(op_run_info_, task_type_);
+}
 }  // namespace pynative
 }  // namespace mindspore
