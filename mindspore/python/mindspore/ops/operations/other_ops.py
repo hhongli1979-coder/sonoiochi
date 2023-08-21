@@ -738,27 +738,6 @@ class Pull(PrimitiveWithInfer):
         return mstype.float32
 
 
-class identity(Primitive):
-    """
-    The :class:`mindspore.ops.identity` interface is deprecated, please use the :class:`mindspore.nn.Identity` instead.
-
-    Supported Platforms:
-        Deprecated
-    """
-
-    # Side effect will propagated from the first argument to return value.
-    side_effect_propagate = 1
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize identity."""
-        self.add_prim_attr('side_effect_propagate', 1)
-
-    @deprecated('2.0', 'nn.Identity', False)
-    def __call__(self, x):
-        return x
-
-
 class PyInterpret(Primitive):
     r"""
     Interpret Python expression.
