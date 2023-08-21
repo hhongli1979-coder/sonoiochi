@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_EXTERNAL_H
 
 #include "pybind11/pybind11.h"
+#include "include/api/visible.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -25,6 +26,12 @@ py::bool_ graph_jit_disable();
 py::bool_ graph_jit_should_compile(const py::object &func, const py::object &tag);
 // belowing code is used for debugging code generate, and will be remove soon
 py::object test_graph_ir_code_gen(const py::object &func);
+
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION < 9)
+MS_API PyObject *EvalFrame(PyFrameObject *f, int exc);
+#else
+MS_API PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc);
+#endif
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_EXTERNAL_H

@@ -253,8 +253,8 @@ class AbstractDict : public AbstractObjectBase {
   auto end() const { return ValueIter(); }
 
  private:
-  static AObject *ConvertValue(PyObject *i) { return reinterpret_cast<AObject *>(PyLong_AS_LONG(i)); }
-  static py::object ConvertValue(AObject *i) { return py::int_((intptr_t)i); }
+  static AObject *ConvertValue(PyObject *i) { return reinterpret_cast<AObject *>(PyLong_AsVoidPtr(i)); }
+  static py::object ConvertValue(AObject *i) { return py::reinterpret_steal<py::object>(PyLong_FromVoidPtr(i)); }
 
  protected:
   AbstractDict(Type type, py::object o, RecMap *m);

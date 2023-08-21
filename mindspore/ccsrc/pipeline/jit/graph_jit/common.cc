@@ -799,12 +799,13 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c) {
   PyObject *res = _PyEval_EvalFrameDefault(tstate, frame, 0);
   return py::reinterpret_steal<py::object>(res);
 }
-#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 7)
-__attribute_used__ static PyObject *EvalFrame(PyFrameObject *f, int exc) {
+
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION < 9)
+PyObject *EvalFrame(PyFrameObject *f, int exc) {
   PyThreadState *tstate = PyThreadState_Get();
 
 #else
-static PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
+PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
 #endif
 
   PyObject *code = reinterpret_cast<PyObject *>(f->f_code);
