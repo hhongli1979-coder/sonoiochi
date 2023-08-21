@@ -365,6 +365,21 @@ void ForwardExecutor::ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info)
   }
 }
 
+void ForwardExecutor::ForwardViewOpGradImpl(const FrontendOpRunInfoPtr &op_run_info, bool enable_async) {
+  if (!op_run_info->requires_grad) {
+    MS_LOG(DEBUG) << "Grad flag is false";
+    return;
+  }
+  // 4. Do op grad and record op info
+  // If ms function is compile, op info will not be find in second training step
+  if (!op_run_info->async_status.is_jit_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
+    for (const auto &tensor : op_run_info->base_op_run_info.input_tensor) {
+      RunContiguousTask(tensor.get(), enable_async);
+    }
+    grad()->ProcessOpGradInfo(op_run_info);
+  }
+}
+
 void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type,
                                                bool enable_async) {
   if (task_type == KernelTaskType::NORMAL_VIEW_TASK) {
@@ -382,7 +397,7 @@ void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_ru
 void ForwardExecutor::DispatchViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type) {
   static auto run_backend_with_grad = [this](const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type) {
     ForwardRunViewKernelTask(op_run_info, task_type, true);
-    ForwardOpGradImpl(op_run_info);
+    ForwardViewOpGradImpl(op_run_info, true);
     UpdateOutputStubNodeValue(op_run_info);
   };
 
@@ -428,11 +443,11 @@ void ForwardExecutor::CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr
 
 void ForwardExecutor::RunContiguousTask(const tensor::Tensor *tensor, bool enable_async) {
   MS_EXCEPTION_IF_NULL(tensor);
-  auto storage_info = tensor->storage_info();
-  if (storage_info == nullptr) {
+  if (tensor->storage_info() == nullptr) {
     return;
   }
 
+  const auto &storage_info = tensor->storage_info();
   if (storage_info->shape == storage_info->ori_shape && storage_info->is_contiguous) {
     MS_LOG(DEBUG) << "Tensor is already contiguous.";
     return;
@@ -483,7 +498,7 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
     // Gil might be release  by ACL, so release here to reduce conflict
     GilReleaseWithCheck release_gil;
     ForwardRunViewKernelTask(op_run_info, task_type, false);
-    ForwardOpGradImpl(op_run_info);
+    ForwardViewOpGradImpl(op_run_info, false);
     UpdateOutputStubNodeValue(op_run_info);
   }
   return true;
