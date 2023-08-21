@@ -46,12 +46,8 @@
 
 namespace mindspore {
 namespace parallel {
-// map<rank, tag>
-mindspore::HashMap<int64_t, int64_t> send_tag_map;
-mindspore::HashMap<int64_t, int64_t> recv_tag_map;
-const std::set<PrimitivePtr> WHITE_LIST = {prim::kPrimTupleGetItem, prim::kPrimMakeTuple, prim::kPrimCast};
 
-static bool IsInWhiteList(const CNodePtr &cnode) {
+bool IsInWhiteList(const CNodePtr &cnode) {
   for (auto prim = WHITE_LIST.cbegin(); prim != WHITE_LIST.cend(); ++prim) {
     if (IsPrimitiveCNode(cnode, *prim)) {
       return true;
@@ -69,7 +65,7 @@ static AbstractBasePtr GetRealAbstract(const AnfNodePtr &node) {
   return node->abstract();
 }
 
-static TensorInfo GetTensorInfo(const std::pair<OperatorInfoPtr, int> &op_info_pair, bool is_param) {
+TensorInfo PipelineTransformer::GetTensorInfo(const std::pair<OperatorInfoPtr, int> &op_info_pair, bool is_param) {
   if (is_param) {
     auto inputs_tensor_info = op_info_pair.first->inputs_tensor_info();
     return inputs_tensor_info.at(IntToSize(op_info_pair.second));
@@ -173,6 +169,8 @@ ValuePtr PipelineTransformer::SetMicroBatch(const AnfNodePtr &node, int64_t micr
   int64_t micro = tuple.at(batch_axis) * micro_size / slice_batch_size;
   cnode->AddPrimalAttr(MICRO, MakeValue(micro));
   cnode->AddPrimalAttr(PIPELINE_BEGIN, MakeValue(micro));
+  int64_t seg = 0;
+  cnode->AddPrimalAttr(SEGMENT, MakeValue(seg));
   return MakeValue(micro);
 }
 
@@ -781,7 +779,7 @@ static ValueListPtr GetShapeValue(const Shape &shape) {
   return std::make_shared<ValueList>(element);
 }
 
-static std::pair<ValueListPtr, TypePtr> GetShapeType(const AnfNodePtr &node, const Shape &shape, size_t index) {
+std::pair<ValueListPtr, TypePtr> GetShapeType(const AnfNodePtr &node, const Shape &shape, size_t index) {
   TypePtr type;
   auto cnode = node->cast<CNodePtr>();
   if (cnode != nullptr && IsValueNode<FuncGraph>(cnode->input(0))) {
@@ -865,6 +863,7 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
     send->set_user_data<AnfNode>(INPUT_PARAM, param);
   }
   send->AddPrimalAttr(MICRO, value);
+  send->AddPrimalAttr(DEST_RANK, MakeValue(user_node_stage));
   OperatorAttrs depend_attrs;
   auto depend_op = CreateOpInstance(depend_attrs, DEPEND, DEPEND);
   std::vector<AnfNodePtr> depend_input = {NewValueNode(depend_op), parameter, send};
@@ -921,6 +920,7 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
     recv->AddPrimalAttr(PIPELINE_BEGIN, value);
   }
   recv->AddPrimalAttr(MICRO, value);
+  recv->AddPrimalAttr(SRC_RANK, MakeValue(node_stage));
   auto node_abstract = node->abstract();
   if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>();
@@ -972,8 +972,9 @@ AnfNodePtr PipelineTransformer::Reuse(const AnfNodePtr &node, int64_t stage, con
       cnode = cnode->input(2)->cast<CNodePtr>();
     }
     if (cnode->input(1) == node) {
-      auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-      auto dest_rank_send = GetValue<int64_t>(prim->GetAttr(tag));
+//      auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+//      auto dest_rank_send = GetValue<int64_t>(prim->GetAttr(tag));
+      auto dest_rank_send = GetValue<int64_t>(cnode->GetPrimalAttr(tag));
       if (dest_rank_send == stage) {
         return input;
       }
@@ -1132,7 +1133,7 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer:
   return std::make_pair(send_ops, receive_ops);
 }
 
-tensor::TensorPtr CreateZeroseOutput(const AnfNodePtr &node, size_t index) {
+tensor::TensorPtr PipelineTransformer::CreateZeroseOutput(const AnfNodePtr &node, size_t index) {
   auto out_shapes = GetNodeShape(node);
   auto out_shape_type = GetShapeType(node, out_shapes.at(index), index);
   auto zero_tensor = TensorConstructUtils::CreateZerosTensor(out_shape_type.second, out_shapes.at(index));
@@ -1614,6 +1615,7 @@ void PipelineTransformer::CutGraph() {
 void PipelineTransformer::ElimGraphStage() {
   for (auto &fg : manager_->func_graphs()) {
     fg->set_stage(-1);
+    fg->set_segment(-1);
   }
 }
 
