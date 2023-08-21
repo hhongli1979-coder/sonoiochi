@@ -322,7 +322,8 @@ AnfNodePtr BuildNewCNode(const FuncGraphPtr &func_graph, const std::string &func
         auto source_tensor_type = type->cast<TensorTypePtr>();
         if (source_tensor_type != nullptr) {
           auto source_element = source_tensor_type->element();
-          if (cast_type != nullptr && IsSubType(source_element, kFloat) && *source_element != *cast_type) {
+          if (cast_type != nullptr && IsSubType(source_element, kFloat) && *source_element != *cast_type &&
+              func_name != "Cast") {
             auto cast = prim::GetPythonOps("cast", "mindspore.ops.functional");
             param = func_graph->NewCNodeAfter(param, {NewValueNode(cast), param, NewValueNode(cast_type)});
             type = cast_type->type_id() == kNumberTypeFloat16 ? kTensorTypeFP16 : kTensorTypeFP32;
