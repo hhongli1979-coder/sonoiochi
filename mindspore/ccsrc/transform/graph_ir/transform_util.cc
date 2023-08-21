@@ -187,15 +187,12 @@ std::shared_ptr<GeTensorDesc> TransformUtil::GetGeTensorDesc(const ShapeVector &
     return nullptr;
   }
 
-  if (!ori_shape.empty()) {
-    GeShape ge_ori_shape(ori_shape);
-    desc->SetOriginShape(ge_ori_shape);
-  }
+  GeShape ge_ori_shape = ori_shape.empty() ? GeShape(me_shape) : GeShape(ori_shape);
+  desc->SetOriginShape(ge_ori_shape);
 
-  if (!ori_format.empty()) {
-    GeFormat ge_ori_format = ConvertFormat(ori_format, ori_shape.size());
-    desc->SetOriginFormat(ge_ori_format);
-  }
+  GeFormat ge_ori_format =
+    ori_format.empty() ? ConvertFormat(format, me_shape.size()) : ConvertFormat(ori_format, ori_shape.size());
+  desc->SetOriginFormat(ge_ori_format);
 
   MS_LOG(DEBUG) << "SetRealDimCnt is :" << me_shape.size();
   desc->SetRealDimCnt(SizeToInt(me_shape.size()));
