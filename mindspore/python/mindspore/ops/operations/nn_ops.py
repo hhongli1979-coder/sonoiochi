@@ -25,7 +25,6 @@ from mindspore import context
 from mindspore.ops import signature as sig
 from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
-from mindspore.common._decorator import deprecated
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.primitive import PrimitiveWithInfer
 from mindspore.ops.primitive import PrimitiveWithCheck
@@ -1216,54 +1215,6 @@ class InstanceNormV2(Primitive):
         validator.check_bool(is_training, "is_training", self.name)
 
 
-class BNTrainingReduce(Primitive):
-    """
-    The BNTrainingReduce interface is deprecated, please use the :class:`mindspore.ops.BatchNorm` instead.
-
-    Supported Platforms:
-        Deprecated
-    """
-
-    @deprecated("1.5", "ops.BatchNorm", False)
-    @prim_attr_register
-    def __init__(self, data_format="NCHW"):
-        """Initialize BNTrainingReduce."""
-        self.init_prim_io_names(inputs=['x'], outputs=['sum', 'square_sum'])
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} and "
-                             f"the platform is {context.get_context('device_target')}.")
-        self.add_prim_attr('data_format', self.format)
-
-
-class BNTrainingUpdate(Primitive):
-    """
-    The BNTrainingUpdate interface is deprecated, please use the :class:`mindspore.ops.BatchNorm` instead.
-
-    Supported Platforms:
-        Deprecated
-    """
-
-    @deprecated("1.5", "ops.BatchNorm", False)
-    @prim_attr_register
-    def __init__(self, isRef=True, epsilon=1e-5, factor=0.1, data_format="NCHW"):
-        """Initialize BNTrainingUpdate."""
-        self.init_prim_io_names(inputs=['x', 'sum', 'square_sum', 'scale', 'b', 'mean', 'variance'],
-                                outputs=['y', 'running_mean', 'running_variance', 'save_mean', 'save_inv_variance'])
-        validator.check_value_type("isRef", isRef, [bool], self.name)
-        validator.check_value_type("epsilon", epsilon, [float], self.name)
-        validator.check_value_type("factor", factor, [float], self.name)
-        self.epsilon = validator.check_float_range(epsilon, 0, 1, validator.INC_RIGHT, 'epsilon', 'BNTrainingUpdate')
-        self.factor = validator.check_float_range(factor, 0, 1, validator.INC_BOTH, 'factor', 'BNTrainingUpdate')
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} and "
-                             f"the platform is {context.get_context('device_target')}.")
-        self.add_prim_attr('data_format', self.format)
-
-
 class BatchNorm(PrimitiveWithInfer):
     r"""
     Batch Normalization for input data and updated parameters.
@@ -2021,56 +1972,6 @@ class MaxPoolV1(Primitive):
 
         self.add_prim_attr("kernel_size", kernel_size_adapted)
         self.add_prim_attr("strides", strides_adapted)
-
-
-class MaxPoolWithArgmax(Primitive):
-    r"""
-    :class:`mindspore.ops.MaxPoolWithArgmax` is deprecated from version 2.0 and will be removed in a future version,
-    use :class:`mindspore.ops.MaxPoolWithArgmaxV2` instead.
-
-    Supported Platforms:
-        Deprecated
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape((1, 3, 3, 4)), mindspore.float32)
-        >>> maxpool_arg_op = ops.MaxPoolWithArgmax(pad_mode="VALID", kernel_size=2, strides=1)
-        >>> output_tensor, argmax = maxpool_arg_op(x)
-        >>> print(output_tensor)
-        [[[[ 5.  6.  7.]
-           [ 9. 10. 11.]]
-          [[17. 18. 19.]
-           [21. 22. 23.]]
-          [[29. 30. 31.]
-           [33. 34. 35.]]]]
-    """
-
-    @deprecated("2.0", "ops.MaxPoolWithArgmaxV2", False)
-    @prim_attr_register
-    def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
-        """Initialize MaxPoolWithArgmax."""
-        self.init_prim_io_names(inputs=['x'], outputs=['output', 'mask'])
-        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
-        validator.check_value_type('strides', strides, [int, tuple], self.name)
-        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
-        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
-        self.add_prim_attr("pad_mode", self.pad_mode)
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} and "
-                             f"the platform is {context.get_context('device_target')}.")
-        self.kernel_size = _check_positive_int_or_tuple(
-            "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
-        self.kernel_size = (1, self.kernel_size[-2], self.kernel_size[-1], 1)
-        self.add_prim_attr("kernel_size", self.kernel_size)
-
-        self.strides = _check_positive_int_or_tuple("strides", strides, self.name, allow_four=False, ret_four=True)
-        self.strides = (1, self.strides[-2], self.strides[-1], 1)
-        self.add_prim_attr("strides", self.strides)
-
 
 class MaxPool3D(Primitive):
     r"""
@@ -3954,38 +3855,6 @@ class L2Normalize(Primitive):
         self.axis = axis
 
 
-class DropoutGenMask(Primitive):
-    """
-    The DropoutGenMask interface is deprecated, please use the :class:`mindspore.ops.Dropout` instead.
-
-    Supported Platforms:
-        Deprecated
-    """
-
-    @deprecated("1.5", "ops.Dropout", False)
-    @prim_attr_register
-    def __init__(self, Seed0=0, Seed1=0):
-        """Initialize DropoutGenMask."""
-        self.init_prim_io_names(inputs=['shape', 'keep_prob'], outputs=['output'])
-        validator.check_value_type("Seed0", Seed0, [int], self.name)
-        validator.check_value_type("Seed1", Seed1, [int], self.name)
-        self.add_prim_attr("side_effect_hidden", True)
-
-
-class DropoutDoMask(Primitive):
-    """
-    The DropoutDoMask interface is deprecated, please use the :class:`mindspore.ops.Dropout` instead.
-
-    Supported Platforms:
-        Deprecated
-    """
-
-    @deprecated("1.5", "ops.Dropout", False)
-    @prim_attr_register
-    def __init__(self):
-        pass
-
-
 class ResizeBilinear(PrimitiveWithInfer):
     r"""
     This API is deprecated, please use the :class:`mindspore.ops.ResizeBilinearV2` instead.
@@ -4164,26 +4033,6 @@ class OneHot(Primitive):
         validator.check_value_type("axis", axis, [int], self.name)
 
 
-class Gelu(PrimitiveWithInfer):
-    """
-    Same as operator GeLU. Gelu will be deprecated in the future.
-    Please use GeLU instead.
-    """
-
-    @deprecated("1.1", "GeLU", True)
-    @prim_attr_register
-    def __init__(self):
-        """Initialize Gelu"""
-        self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, input_x):
-        return input_x
-
-    def infer_dtype(self, input_x):
-        validator.check_tensor_dtype_valid("input_x", input_x, (mstype.float16, mstype.float32), self.name)
-        return input_x
-
-
 class GeLU(Primitive):
     r"""
     Gaussian Error Linear Units activation function.
@@ -4228,26 +4077,6 @@ class GeLU(Primitive):
     def __init__(self):
         """Initialize GeLU"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-
-class FastGelu(PrimitiveWithInfer):
-    """
-    Same as operator FastGeLU. FastGelu will be deprecated in the future.
-    Please use FastGeLU instead.
-    """
-
-    @deprecated("1.1", "FastGeLU", True)
-    @prim_attr_register
-    def __init__(self):
-        """Initialize FastGelu."""
-        self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, input_x):
-        return input_x
-
-    def infer_dtype(self, input_x):
-        validator.check_tensor_dtype_valid("input_x", input_x, (mstype.float16, mstype.float32), self.name)
-        return input_x
 
 
 class FastGeLU(Primitive):
@@ -6313,28 +6142,6 @@ class ApplyAdagradV2(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class SparseApplyAdagrad(Primitive):
-    """
-    Deprecated
-    """
-
-    __mindspore_signature__ = (
-        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('grad', dtype=sig.sig_dtype.T),
-        sig.make_sig('indices', dtype=sig.sig_dtype.T1)
-    )
-
-    @deprecated("1.9", "SparseApplyAdagrad", False)
-    @prim_attr_register
-    def __init__(self, lr, update_slots=True, use_locking=False):
-        """Initialize SparseApplyAdagrad."""
-        validator.check_is_float(lr, "lr", self.name)
-        validator.check_value_type("update_slots", update_slots, [bool], self.name)
-        validator.check_value_type("use_locking", use_locking, [bool], self.name)
-        self.add_prim_attr('side_effect_mem', True)
-
-
 class SparseApplyAdagradV2(Primitive):
     r"""
     Updates relevant entries according to the adagrad scheme, one more epsilon attribute than SparseApplyAdagrad.
@@ -7223,55 +7030,6 @@ class SparseApplyFtrl(Primitive):
         self.init_prim_io_names(inputs=['var', 'accum', 'linear', 'grad', 'indices'],
                                 outputs=['var', 'accum', 'linear'])
         self.add_prim_attr('side_effect_mem', True)
-
-
-class SparseApplyFtrlV2(PrimitiveWithInfer):
-    """
-    The SparseApplyFtrlV2 interface is deprecated, please use the :class:`mindspore.ops.SparseApplyFtrl` instead.
-
-    Supported Platforms:
-        Deprecated
-    """
-
-    __mindspore_signature__ = (
-        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('linear', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('grad', dtype=sig.sig_dtype.T),
-        sig.make_sig('indices', dtype=sig.sig_dtype.T1)
-    )
-
-    @deprecated("2.1", "ops.SparseApplyFtrl", False)
-    @prim_attr_register
-    def __init__(self, lr, l1, l2, l2_shrinkage, lr_power, use_locking=False):
-        """Initialize SparseApplyFtrlV2."""
-        validator.check_value_type("lr", lr, [float], self.name)
-        validator.check_value_type("l1", l1, [float], self.name)
-        validator.check_value_type("l2", l2, [float], self.name)
-        validator.check_value_type("lr_power", lr_power, [float], self.name)
-        self.lr = validator.check_positive_float(lr, "lr", self.name)
-        self.l1 = validator.check_non_negative_float(l1, "l1", self.name)
-        self.l2 = validator.check_non_negative_float(l2, "l2", self.name)
-        self.lr_power = validator.check_number("lr_power", lr_power, 0, validator.LE, self.name)
-        self.l2_shrinkage = validator.check_value_type("l2_shrinkage", l2_shrinkage, [float], self.name)
-        self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
-        self.add_prim_attr('side_effect_mem', True)
-
-    def infer_shape(self, var_shape, accum_shape, linear_shape, grad_shape, indices_shape):
-        validator.check('var shape', var_shape, 'accum shape', accum_shape, validator.EQ, self.name)
-        validator.check('var shape', var_shape, 'linear shape', linear_shape, validator.EQ, self.name)
-        if len(var_shape) > 1:
-            validator.check('var_shape[1:]', var_shape[1:], 'grad_shape[1:]', grad_shape[1:], validator.EQ, self.name)
-        validator.check_int(len(indices_shape), 1, validator.EQ, "indices rank", self.name)
-        validator.check('grad_shape[0]', grad_shape[0], 'indices_shape[0]', indices_shape[0], validator.EQ, self.name)
-        return var_shape, accum_shape, linear_shape
-
-    def infer_dtype(self, var_dtype, accum_dtype, linear_dtype, grad_dtype, indices_dtype):
-        args = {"var_dtype": var_dtype, "accum_dtype": accum_dtype,
-                "linear_dtype": linear_dtype, "grad_dtype": grad_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, [mstype.float16, mstype.float32], self.name)
-        validator.check_tensor_dtype_valid("indicese", indices_dtype, [mstype.int32], self.name)
-        return var_dtype, accum_dtype, linear_dtype
 
 
 class Dropout(PrimitiveWithCheck):

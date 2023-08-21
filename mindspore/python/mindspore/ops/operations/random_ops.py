@@ -14,8 +14,6 @@
 # ============================================================================
 """Operators for random."""
 from __future__ import absolute_import
-
-from mindspore.common._decorator import deprecated
 from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import PrimitiveWithInfer, prim_attr_register, Primitive
@@ -540,85 +538,6 @@ class ParameterizedTruncatedNormal(Primitive):
         self.add_prim_attr("side_effect_hidden", True)
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
-
-
-class Poisson(PrimitiveWithInfer):
-    r"""
-    Produces random non-negative integer values i. Distributed according to discrete probability function:
-
-    .. math::
-        \text{P}(i|μ) = \frac{\exp(-μ)μ^{i}}{i!}
-
-    Note:
-        - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
-          separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
-
-    Args:
-        seed (int, optional): The operator-level random seed, used to generate random numbers,
-            must be non-negative. Default: ``0`` .
-        seed2 (int, optional): The global random seed, which combines with the operator-level
-            random seed to determine the final generated random number, must be non-negative. Default: ``0`` .
-
-    Inputs:
-        - **shape** (tuple) - The shape of random tensor to be generated. Only constant value is allowed.
-        - **mean** (Tensor) - μ parameter the distribution was constructed with. The parameter defines mean number
-          of occurrences of the event. It must be greater than 0. With float32 data type.
-
-    Outputs:
-        Tensor. Its shape must be the broadcasted shape of `shape` and the shape of `mean`.
-        The dtype is int32.
-
-    Raises:
-        TypeError: If neither `seed` nor `seed2` is an int.
-        TypeError: If `shape` is not a tuple.
-        TypeError: If `mean` is not a Tensor whose dtype is not float32.
-
-    Supported Platforms:
-        deprecated
-
-    Examples:
-        >>> shape = (4, 1)
-        >>> mean = Tensor(np.array([5.0, 10.0]), mstype.float32)
-        >>> poisson = ops.Poisson(seed=5)
-        >>> output = poisson(shape, mean)
-        >>> result = output.shape
-        >>> print(result)
-        (4, 2)
-    """
-
-    @deprecated("2.0", "mindspore.ops.operations.Poisson", False)
-    @prim_attr_register
-    def __init__(self, seed=0, seed2=0):
-        """Initialize Poisson"""
-        self.init_prim_io_names(inputs=['shape', 'mean'], outputs=['output'])
-        self.add_prim_attr("side_effect_hidden", True)
-        Validator.check_non_negative_int(seed, "seed", self.name)
-        Validator.check_non_negative_int(seed2, "seed2", self.name)
-
-    def __infer__(self, shape, mean):
-        shape_v = shape["value"]
-        if shape_v is None:
-            raise ValueError(f"For '{self.name}', the 'shape' cannot be None.")
-        Validator.check_value_type("shape", shape_v, [tuple], self.name)
-        for i, shape_i in enumerate(shape_v):
-            Validator.check_positive_int(shape_i, f'shape[{i}]', self.name)
-        Validator.check_tensor_dtype_valid(
-            "mean", mean["dtype"], [mstype.float32], self.name)
-        broadcast_shape = get_broadcast_shape(
-            mean['shape'], shape_v, self.name, arg_name1="mean", arg_name2="shape")
-        out = {
-            'shape': broadcast_shape,
-            'dtype': mstype.int32,
-            'value': None}
-        return out
 
 
 class RandomPoisson(Primitive):
