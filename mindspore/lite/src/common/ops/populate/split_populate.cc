@@ -47,8 +47,11 @@ OpParameter *PopulateSplitParameter(const void *prim) {
 
   param->op_parameter_.type_ = primitive->value_type();
   param->num_split_ = value->output_num();
-  if (param->num_split_ > std::numeric_limits<int>::max() / static_cast<int>(sizeof(int)) || param->num_split_ <= 0) {
-    MS_LOG(ERROR) << "The value of param->num_split_ is not correct";
+  int upper_bound = std::numeric_limits<int>::max() / static_cast<int>(sizeof(int));
+  int lower_bound = 0;
+  if (param->num_split_ > upper_bound || param->num_split_ <= lower_bound) {
+    MS_LOG(ERROR) << "The value of param->num_split_=" << param->num_split_ << " is invalid, "
+                  << "it should be greater than " << lower_bound << " and lower than " << upper_bound << ")";
     free(param);
     return nullptr;
   }
