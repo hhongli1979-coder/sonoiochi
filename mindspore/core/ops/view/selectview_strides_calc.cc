@@ -14,11 +14,10 @@
  * limitations under the License.
  */
 
-#include "ops/view/gather_strides_calc.h"
+#include "ops/view/selectview_strides_calc.h"
 
 namespace mindspore::ops {
-constexpr size_t kGatherInputsMinNum = 3;
-constexpr size_t kGatherInputsMaxNum = 4;
+constexpr size_t kGatherInputsNum = 3;
 
 bool IsIndicesScalar(const ShapeVector &indices_shape) {
   if (indices_shape.empty()) {
@@ -32,9 +31,8 @@ bool IsIndicesScalar(const ShapeVector &indices_shape) {
 }
 
 // Torch select
-TensorStorageInfoPtr GatherCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
-  if ((inputs.size() == kGatherInputsMaxNum && GetValue<int64_t>(inputs[3]) != 0) ||
-      inputs.size() != kGatherInputsMinNum || !prim->HasAttr("is_view")) {
+TensorStorageInfoPtr SelectViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  if (inputs.size() != kGatherInputsNum) {
     return nullptr;
   }
   auto input_tensor = inputs[0]->cast<tensor::TensorPtr>();
@@ -83,5 +81,5 @@ TensorStorageInfoPtr GatherCalc(const PrimitivePtr &prim, const std::vector<Valu
   return new_storage_info;
 }
 
-REG_VIEW_STRIDES_CALC_FUN(Gather, GatherCalc);
+REG_VIEW_STRIDES_CALC_FUN(SelectView, SelectViewCalc);
 }  // namespace mindspore::ops

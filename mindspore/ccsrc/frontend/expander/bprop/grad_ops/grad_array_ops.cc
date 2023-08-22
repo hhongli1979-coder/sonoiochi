@@ -491,6 +491,47 @@ NodePtrList BinopGatherCommon(BpropIRBuilder *ib) {
   return {params_grad, ib->OutZeros(ori_indices), ib->OutZeros(axis)};
 }
 
+NodePtrList SelectViewBprop(const BpropIRBuilder *ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto indices = ib->GetInput(kIndex1);
+  auto ori_indices = indices;  // indices may be changed latter.
+  auto axis = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto x_shp = ib->GetShape(x);
+  auto out_shp = ib->GetShape(dout);
+  auto ind_shp = ib->GetShape(indices);
+
+  if (out_shp.empty()) {
+    dout = ib->Emit("ExpandDims", {dout, ib->Tensor(-1)});
+  }
+
+  int64_t axis_v = 0;
+  MS_EXCEPTION_IF_NULL(axis);
+  MS_EXCEPTION_IF_NULL(axis->abstract());
+  auto axis_tmp = axis->BuildValue();
+  MS_EXCEPTION_IF_NULL(axis_tmp);
+  axis_v = CheckRange(GetIntValue(axis), SizeToLong(x_shp.size()));
+  int64_t batch_dims = 0;
+
+  if (ind_shp.empty()) {
+    indices = ib->Emit("ExpandDims", {indices, ib->Tensor(-1)});
+    ind_shp = ib->GetShape(indices);
+    auto out_shp1 = RegenerateOutputShape(x_shp, ind_shp, axis_v);
+    dout = ib->Reshape(dout, out_shp1);
+  }
+
+  out_shp = ib->GetShape(dout);
+  auto perm_1 = GenerateShapeIndex(out_shp, ind_shp, axis_v, batch_dims);
+  auto values_transpose = ib->Transpose(dout, perm_1);
+  values_transpose = ib->ExpandDims(dout, axis_v);
+  NodePtr x_grad = nullptr;
+  auto num_segment = CalcNumSegment(ib, x, axis);
+  x_grad = ib->UnsortedSegmentSum(values_transpose, indices, num_segment);
+  auto perm_2 = GenerateInverseIndex(x_shp, axis_v, batch_dims);
+  auto params_grad = ib->Transpose(x_grad, perm_2);
+  return {params_grad, ib->OutZeros(ori_indices), ib->OutZeros(axis)};
+}
+
 ShapeArray ConcatOffsetCal(const ShapeArray &input_shapes, size_t axis_s) {
   ShapeArray res;
   auto rank = input_shapes[0].size();
@@ -1443,6 +1484,7 @@ REG_BPROP_BUILDER("Tile").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("Gather").SetUnusedInputs({i0, i3}).SetBody(BinopGatherCommon);
+REG_BPROP_BUILDER("SelectView").SetUnusedInputs({i0, i3}).SetBody(SelectViewBprop);
 REG_BPROP_BUILDER("GatherV2").SetUnusedInputs({i0, i3}).SetBody(BinopGatherCommon);
 
 REG_BPROP_BUILDER("Fill").SetUnusedInputs({i0, i1, i2, i3, i4}).SetBody(ReturnZeros);

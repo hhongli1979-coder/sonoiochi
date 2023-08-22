@@ -449,6 +449,7 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
                                     const ops::StridesCalcFunc &strides_calc_func) {
   auto storage_info = strides_calc_func(op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_value);
   if (storage_info == nullptr) {
+    MS_LOG(DEBUG) << "Not View op " << op_run_info->base_op_run_info.op_name;
     return false;
   }
   MS_LOG(DEBUG) << "View op " << op_run_info->base_op_run_info.op_name << "  " << storage_info->ToString();
