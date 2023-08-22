@@ -257,12 +257,14 @@ int PackedMatmulKernelExec(kernel::KernelExec *kernel_exec, const std::vector<Te
   MS_CHECK_TRUE_MSG(kernel_exec->in_tensors().size() >= kInputSize1, lite::RET_ERROR,
                     "kernel doesn't have weight tensor.");
   auto dst_tensor = kernel_exec->in_tensors()[SECOND_INPUT];
-  auto kernel = kernel_exec->kernel();
+  auto kernel = kernel::GetKernelFromKernelExec(*kernel_exec);
   MS_CHECK_TRUE_MSG(kernel != nullptr, lite::RET_NULL_PTR, "kernel is nullptr.");
   auto param = reinterpret_cast<MatMulParameter *>(kernel_exec->op_parameter());
-  const KernelBase *kernel_base = reinterpret_cast<const nnacl::NNACLKernel *>(kernel_exec->kernel())->Kernel();
+  auto nnacl_kernel = dynamic_cast<nnacl::NNACLKernel *>(kernel_exec->kernel());
+  MS_CHECK_TRUE_MSG(nnacl_kernel != nullptr, lite::RET_NULL_PTR, "not a litert kernelexec.");
+  const KernelBase *kernel_base = nnacl_kernel->Kernel();
   if (dst_tensor->data_type() == kNumberTypeFloat32) {
-    const MatmulStruct *matmul = reinterpret_cast<const MatmulStruct *>(kernel_base);
+    const auto *matmul = reinterpret_cast<const MatmulStruct *>(kernel_base);
     if (matmul->matmul_type_ == kNotImplemented) {
       return RecoveryPackedWeight(dst_tensor, static_cast<int>(kernel->quant_type()), dst_tensor->data_type(),
                                   schema::PrimitiveType_MatMulFusion, pack_info);

@@ -483,8 +483,13 @@ int Scheduler::CheckInputParam(const std::vector<kernel::KernelExec *> *dst_kern
 #ifndef DELEGATE_CLIP
 int Scheduler::ReplaceDelegateKernels(std::vector<kernel::KernelExec *> *dst_kernels) {
   std::vector<kernel::Kernel *> kernels;
-  for (size_t i = 0; i < dst_kernels->size(); i++) {
-    kernels.push_back((*dst_kernels)[i]->kernel());
+  for (auto &dst_kernel : *dst_kernels) {
+    auto lite_kernel = kernel::GetKernelFromKernelExec(*dst_kernel);
+    if (MS_UNLIKELY(lite_kernel == nullptr)) {
+      MS_LOG(ERROR) << "kernelexec is not a litert-kernelexec in litert schduler.";
+      return RET_ERROR;
+    }
+    kernels.push_back(lite_kernel);
   }
 
   ms_inputs_ = LiteTensorsToMSTensors(*inputs_);
@@ -522,7 +527,7 @@ int Scheduler::ReplaceDelegateKernels(std::vector<kernel::KernelExec *> *dst_ker
     if (index == src_kernels.size()) {
       // New liteKernel to save delegate subgraph
       std::shared_ptr<kernel::Kernel> shared_kernel(kernel);
-      auto kernel_exec = new (std::nothrow) kernel::KernelExec(shared_kernel);
+      auto kernel_exec = new (std::nothrow) kernel::LiteRTKernelExec(shared_kernel);
       if (kernel_exec == nullptr) {
         delete model;
         MS_LOG(ERROR) << "New KernelExec for delegate subgraph failed.";
@@ -1419,23 +1424,14 @@ kernel::KernelExec *Scheduler::ScheduleNodeToKernel(const lite::LiteGraph::Node 
 
   mindspore::kernel::KernelExec *kernel = nullptr;
   if (src_model_->model_type_ != mindspore::lite::ModelType_MSLite) {
-    auto abstract_model_ptr = reinterpret_cast<AbstractBaseModel *>(src_model_);
-    if (abstract_model_ptr == nullptr) {
-      MS_LOG(ERROR) << "src model is not abstract base model return nullptr.";
-      return nullptr;
-    }
-    kernel = abstract_model_ptr->FindBackendKernel(inputs, outputs, src_node, context_, prefer_data_type);
-    if (kernel == nullptr) {
-      MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << src_node->name_;
-      return nullptr;
-    }
-  } else {
-    kernel = this->FindBackendKernel(inputs, outputs, src_node, prefer_data_type);
-    if (kernel == nullptr) {
-      MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << src_node->name_
-                    << ", type: " << GetPrimitiveTypeName(src_node->primitive_, context_->get_schema_version());
-      return nullptr;
-    }
+    MS_LOG(ERROR) << "LiteRT not support model whose type is not ModelType_MSLite, type: " << src_model_->model_type_;
+    return nullptr;
+  }
+  kernel = this->FindBackendKernel(inputs, outputs, src_node, prefer_data_type);
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << src_node->name_
+                  << ", type: " << GetPrimitiveTypeName(src_node->primitive_, context_->get_schema_version());
+    return nullptr;
   }
   op_parameters_[src_node->output_indices_.at(0)] = nullptr;
   auto ret = kernel::KernelExecUtil::SetKernelTensorDataType(kernel);
@@ -1445,8 +1441,9 @@ kernel::KernelExec *Scheduler::ScheduleNodeToKernel(const lite::LiteGraph::Node 
     return nullptr;
   }
   kernel->set_name(src_node->name_);
-  if (kernel->kernel() != nullptr) {
-    kernel->kernel()->SetConfig(config_info_);
+  auto lite_kernel = kernel::GetKernelFromKernelExec(*kernel);
+  if (lite_kernel != nullptr) {
+    lite_kernel->SetConfig(config_info_);
   }
   return kernel;
 }
@@ -1530,7 +1527,12 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
     }
     kernel->set_is_model_output(IsContain(graph_output_node_indexes_, size_t(node_index)));
     dst_kernels->emplace_back(kernel);
-    primitives_.emplace(kernel->kernel(), static_cast<const schema::Primitive *>(primitive));
+    auto lite_kernel = kernel::GetKernelFromKernelExec(*kernel);
+    if (MS_UNLIKELY(lite_kernel == nullptr)) {
+      MS_LOG(ERROR) << "created kernelexec is not a litert-kernelexec.";
+      return RET_ERROR;
+    }
+    primitives_.emplace(lite_kernel, static_cast<const schema::Primitive *>(primitive));
   }
   if (in_tensors != nullptr) {
     std::transform(subgraph->input_indices_.begin(), subgraph->input_indices_.end(), std::back_inserter(*in_tensors),

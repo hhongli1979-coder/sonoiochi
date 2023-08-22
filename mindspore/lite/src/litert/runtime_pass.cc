@@ -101,7 +101,7 @@ void Nc4hw4PassReplace(std::vector<kernel::KernelExec *> *kernels, std::vector<T
 
 bool Nc4hw4PassMatch(const std::vector<kernel::KernelExec *> *kernels, size_t index) {
   kernel::KernelExec *start_kernel = kernels->at(index);
-  if (IsContain(Nc4hw4FormatOutOpList, start_kernel->type()) == false) {
+  if (!IsContain(Nc4hw4FormatOutOpList, start_kernel->type().FBType())) {
     return false;
   }
   if (start_kernel->out_kernels().size() != 1) {
@@ -122,7 +122,7 @@ bool Nc4hw4PassMatch(const std::vector<kernel::KernelExec *> *kernels, size_t in
   }
 
   kernel::KernelExec *end_kernel = traspose_nhwc2nchw_kernel->out_kernels().front();
-  if (IsContain(Nc4hw4FormatInOpList, end_kernel->type()) == false) {
+  if (!IsContain(Nc4hw4FormatInOpList, end_kernel->type().FBType())) {
     return false;
   }
   if (end_kernel->out_kernels().size() != 1) {

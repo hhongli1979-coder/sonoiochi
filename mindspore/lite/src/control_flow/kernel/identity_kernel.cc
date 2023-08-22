@@ -87,8 +87,8 @@ int IdentityKernel::ReSize() {
   return RET_OK;
 }
 
-KernelExec *IdentityKernel::Create(std::vector<lite::Tensor *> in_tensors, std::vector<lite::Tensor *> out_tensors,
-                                   const lite::InnerContext *ctx) {
+LiteRTKernelExec *IdentityKernel::Create(std::vector<lite::Tensor *> in_tensors,
+                                         std::vector<lite::Tensor *> out_tensors, const lite::InnerContext *ctx) {
   auto *param = reinterpret_cast<OpParameter *>(malloc(sizeof(OpParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "malloc OpParameter failed.";
@@ -99,7 +99,7 @@ KernelExec *IdentityKernel::Create(std::vector<lite::Tensor *> in_tensors, std::
   auto lite_kernel = new IdentityKernel(param, in_tensors, out_tensors, ctx);
   MS_CHECK_TRUE_MSG(lite_kernel != nullptr, nullptr, "new inner kernel failed.");
   std::shared_ptr<kernel::Kernel> shared_kernel(lite_kernel);
-  auto *kernel_exec = new KernelExec(shared_kernel);
+  auto *kernel_exec = new LiteRTKernelExec(shared_kernel);
   kernel_exec->set_context(ctx);
   return kernel_exec;
 }

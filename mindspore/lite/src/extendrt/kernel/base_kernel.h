@@ -26,7 +26,7 @@
 #include "include/api/status.h"
 #include "src/infer/tensor.h"
 #include "src/infer/context.h"
-#include "src/extendrt/kernel/primitive_type.h"
+#include "src/infer/primitive_type.h"
 
 namespace mindspore::kernel {
 using BaseOperatorPtr = std::shared_ptr<ops::BaseOperator>;

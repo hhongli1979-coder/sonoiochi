@@ -66,7 +66,7 @@ int InsertTranspose::RunPass(kernel::SubGraphKernel *graph, std::vector<lite::Te
     }
 
     // to be realized: 1. get type from kernel; 2. flag for transpose weight.
-    std::string type_name = schema::EnumNamePrimitiveType(kernel->type());
+    std::string type_name = schema::EnumNamePrimitiveType(kernel->type().FBType());
     auto find_result = cloud_format_kernel_list.find(type_name);
     if (find_result == cloud_format_kernel_list.end()) {
       MS_LOG(INFO) << "Kernel(" << kernel->name() << ") has different format(" << FormatEnumToString(kernel_format)

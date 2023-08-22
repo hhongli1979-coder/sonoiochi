@@ -411,7 +411,7 @@ int ControlFlowScheduler::GetSubGraphsWhichNeedBoundary() {
       continue;
     }
     auto node = item.second.begin();
-    kernel::PartialFusionKernel *partial = reinterpret_cast<kernel::PartialFusionKernel *>((*node)->kernel());
+    auto partial = reinterpret_cast<kernel::PartialFusionKernel *>((*node)->kernel());
     MS_CHECK_TRUE_MSG(partial != nullptr, RET_ERROR, "cast to partial node failed.");
     auto aim_kernels = partial->subgraph_kernels();
     MS_CHECK_TRUE_MSG(aim_kernels.size() == 1, RET_ERROR, "partial subgraph kernels size not right.");
@@ -622,7 +622,8 @@ kernel::SubGraphKernel *ControlFlowScheduler::IsolatePartialInputs(kernel::SubGr
   // update identity and partial in kernels and out kernels
   for (auto partial_in_kernel : partial->in_kernels()) {
     auto output_kernels = partial_in_kernel->out_kernels();
-    std::replace(output_kernels.begin(), output_kernels.end(), partial, identity_node);
+    std::replace(output_kernels.begin(), output_kernels.end(), partial,
+                 reinterpret_cast<kernel::KernelExec *>(identity_node));
     partial_in_kernel->set_out_kernels(output_kernels);
     identity_node->AddInKernel(partial_in_kernel);
   }
@@ -747,7 +748,7 @@ void ControlFlowScheduler::SetSubgraphForPartialNode(
   subgraph_index_subgraph_kernel_map_ = subgraph_index_subgraph_kernel_map;
 
   for (auto &pair : *partial_kernel_subgraph_index_map) {
-    auto partial_kernel = static_cast<kernel::PartialFusionKernel *>((pair.first)->kernel());
+    auto partial_kernel = reinterpret_cast<kernel::PartialFusionKernel *>((pair.first)->kernel());
     auto &subgraph_index = pair.second;
     partial_kernel->set_subgraph_kernels({subgraph_index_subgraph_kernel_map->at(subgraph_index)});
   }

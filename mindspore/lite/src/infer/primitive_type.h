@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_PRIMITIVE_TYPE_H_
-#define MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_PRIMITIVE_TYPE_H_
+#ifndef MINDSPORE_LITE_SRC_INFER_PRIMITIVE_TYPE_H_
+#define MINDSPORE_LITE_SRC_INFER_PRIMITIVE_TYPE_H_
 
 #include "schema/model_generated.h"
 #include "src/common/log_adapter.h"
@@ -33,38 +33,69 @@
 
 namespace mindspore::kernel {
 #ifndef ENABLE_CLOUD_INFERENCE
-using PrimitiveType = mindspore::schema::PrimitiveType;
+class PrimitiveType {
+ public:
+  PrimitiveType() = default;
+  explicit PrimitiveType(mindspore::schema::PrimitiveType primitive_type);
+  explicit PrimitiveType(int primitive_type);
+  virtual ~PrimitiveType() = default;
+
+  bool operator==(mindspore::schema::PrimitiveType other) const;
+  bool operator!=(mindspore::schema::PrimitiveType other) const;
+  bool operator==(int other) const;
+  bool operator!=(int other) const;
+
+  PrimitiveType &operator=(const mindspore::schema::PrimitiveType &other);
+  PrimitiveType &operator=(int other);
+
+  std::string PBType() const;
+  schema::PrimitiveType FBType() const;
+
+  std::string ToString() const { return schema::EnumNamePrimitiveType(schema::PrimitiveType(flatbuffers_type_)); }
+
+ private:
+  int flatbuffers_type_{schema::PrimitiveType_NONE};
+};
 #else
 class PrimitiveType {
  public:
   PrimitiveType() = default;
   explicit PrimitiveType(std::string primitive_type);
   explicit PrimitiveType(mindspore::schema::PrimitiveType primitive_type);
+  explicit PrimitiveType(int primitive_type);
   virtual ~PrimitiveType() = default;
 
-  bool operator==(const std::string &other);
-  bool operator!=(const std::string &other);
-  bool operator==(mindspore::schema::PrimitiveType other);
-  bool operator!=(mindspore::schema::PrimitiveType other);
+  bool operator==(const std::string &other) const;
+  bool operator!=(const std::string &other) const;
+  bool operator==(mindspore::schema::PrimitiveType other) const;
+  bool operator!=(mindspore::schema::PrimitiveType other) const;
+  bool operator==(int other) const;
+  bool operator!=(int other) const;
 
   PrimitiveType &operator=(const std::string &other);
   PrimitiveType &operator=(const mindspore::schema::PrimitiveType &other);
+  PrimitiveType &operator=(int other);
 
+  // todo: rename this two method
   std::string PBType() const;
   schema::PrimitiveType FBType() const;
 
+  std::string ToString() const { return this->protocolbuffers_type_; }
+
  private:
   std::string protocolbuffers_type_;
-  schema::PrimitiveType flatbuffers_type_{schema::PrimitiveType_NONE};
+  int flatbuffers_type_{schema::PrimitiveType_NONE};
 };
+#endif
 
 inline std::ostream &operator<<(std::ostream &os, const PrimitiveType &type) {
-  os << type.PBType();
+  os << type.ToString();
   return os;
 }
 
+#ifdef USE_GLOG
 inline LogStream &operator<<(LogStream &stream, const PrimitiveType &type) {
-  stream << "[PrimitiveType: " << type.PBType() << "]";
+  stream << "[PrimitiveType: " << type.ToString() << "]";
   return stream;
 }
 #endif

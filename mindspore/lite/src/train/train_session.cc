@@ -469,7 +469,7 @@ bool TrainSession::IsLossTensor(Tensor *tensor) {
 bool TrainSession::AllInputsNeedScale(kernel::KernelExec *kernel) {
   auto type = kernel->type();
   bool is_scale = false;
-  switch (type) {
+  switch (type.FBType()) {
     case schema::PrimitiveType_AbsGrad:
     case schema::PrimitiveType_AddFusion:
     case schema::PrimitiveType_SubFusion:
@@ -626,8 +626,12 @@ int TrainSession::Train() {
   train_mode_ = true;
   virtual_batch_idx_ = 0;
   for (auto &kernel : this->train_kernels_) {
-    MS_ASSERT(kernel != nullptr);
-    auto ret = kernel->Train();
+    auto lite_kernel_exec = dynamic_cast<kernel::LiteRTKernelExec *>(kernel);
+    if (MS_UNLIKELY(lite_kernel_exec == nullptr)) {
+      MS_LOG(ERROR) << "Not a litert kernel: " << kernel->name();
+      return RET_ERROR;
+    }
+    auto ret = lite_kernel_exec->Train();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << kernel->name() << " failed to set train mode";
       return RET_ERROR;
@@ -658,8 +662,12 @@ int TrainSession::Eval() {
   train_mode_ = false;
   virtual_batch_idx_ = 0;
   for (auto &kernel : this->train_kernels_) {
-    MS_ASSERT(kernel != nullptr);
-    auto ret = kernel->Eval();
+    auto lite_kernel_exec = dynamic_cast<kernel::LiteRTKernelExec *>(kernel);
+    if (MS_UNLIKELY(lite_kernel_exec == nullptr)) {
+      MS_LOG(ERROR) << "Not a litert kernel: " << kernel->name();
+      return RET_ERROR;
+    }
+    auto ret = lite_kernel_exec->Eval();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << kernel->name() << " failed to set eval mode";
       return RET_ERROR;
@@ -856,7 +864,12 @@ void TrainSession::CompileOptimizedKernels() {
     if (!IsOptimizer(kernel)) {
       for (auto it : kernel->in_tensors()) {
         if (std::find(out_tensor.begin(), out_tensor.end(), it) != out_tensor.end()) {
-          kernel->SetTrainable(true);
+          auto lite_kernel_exec = reinterpret_cast<kernel::LiteRTKernelExec *>(kernel);
+          if (MS_UNLIKELY(lite_kernel_exec == nullptr)) {
+            MS_LOG(WARNING) << "Not a litert kernel: " << kernel->name();
+            continue;
+          }
+          lite_kernel_exec->SetTrainable(true);
           break;
         }
       }
@@ -1062,7 +1075,12 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
       }
     }
 
-    if (IsBN(kernel) && kernel->IsTrainable()) {
+    auto lite_kernel_exec = reinterpret_cast<kernel::LiteRTKernelExec *>(kernel);
+    if (MS_UNLIKELY(lite_kernel_exec == nullptr)) {
+      MS_LOG(WARNING) << "Not a litert kernel: " << kernel->name();
+      return RET_ERROR;
+    }
+    if (IsBN(kernel) && lite_kernel_exec->IsTrainable()) {
       auto batchnorm = static_cast<kernel::LiteKernel *>(kernel->kernel());
       auto ret = batchnorm->SetupVirtualBatch(virtual_batch_multiplier_, momentum);
       if (ret != RET_OK) {
@@ -1404,7 +1422,7 @@ std::set<schema::PrimitiveType> inPlaceSupportedKernels = {
   mindspore::schema::PrimitiveType_Squeeze,    mindspore::schema::PrimitiveType_Unsqueeze};
 
 bool TrainSession::IsInPlaceKernel(kernel::KernelExec *kernel) {
-  if (inPlaceSupportedKernels.find(kernel->type()) != inPlaceSupportedKernels.end() &&
+  if (inPlaceSupportedKernels.find(kernel->type().FBType()) != inPlaceSupportedKernels.end() &&
       !(kernel->type() == mindspore::schema::PrimitiveType_Activation &&
         kernel->op_parameter()->type_ == schema::ActivationType_SIGMOID)) {
     return true;
