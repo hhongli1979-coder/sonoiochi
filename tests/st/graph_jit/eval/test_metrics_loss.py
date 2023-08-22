@@ -93,7 +93,7 @@ def metrics_loss_increame_update():
 @pytest.mark.parametrize('ms_func', [metrics_loss_input_tensor])
 def test_metrics_loss_input_tensor(ms_func):
     '''
-    TEST SUMMARY: Evaluate the "Loss" function. 
+    TEST SUMMARY: Evaluate the "Loss" function.
     Inputs: tensor
     Outputs: Loss metrics
 
@@ -117,7 +117,7 @@ def test_metrics_loss_input_tensor(ms_func):
 @pytest.mark.parametrize('ms_func', [metrics_loss_input_list])
 def test_metrics_loss_input_list(ms_func):
     '''
-    TEST SUMMARY: Evaluate the "Loss" function. 
+    TEST SUMMARY: Evaluate the "Loss" function.
     Inputs: list
     Outputs: Loss metrics
 
@@ -141,7 +141,7 @@ def test_metrics_loss_input_list(ms_func):
 @pytest.mark.parametrize('ms_func', [metrics_loss_input_array])
 def test_metrics_loss_input_array(ms_func):
     '''
-    TEST SUMMARY: Evaluate the "Loss" function. 
+    TEST SUMMARY: Evaluate the "Loss" function.
     Inputs: ndarray
     Outputs: Loss metrics
 
@@ -165,7 +165,7 @@ def test_metrics_loss_input_array(ms_func):
 @pytest.mark.parametrize('ms_func', [metrics_loss_input_vector])
 def test_metrics_loss_input_vector(ms_func):
     '''
-    TEST SUMMARY: Evaluate the "Loss" function. 
+    TEST SUMMARY: Evaluate the "Loss" function.
     Inputs: vector
     Outputs: Loss metrics
 
@@ -189,7 +189,7 @@ def test_metrics_loss_input_vector(ms_func):
 @pytest.mark.parametrize('ms_func', [metrics_loss_increame_update])
 def test_metrics_loss_increame_update(ms_func):
     '''
-    TEST SUMMARY: Evaluation of the "Loss" function with incremental update counts. 
+    TEST SUMMARY: Evaluation of the "Loss" function with incremental update counts.
     Inputs: tensor
     Outputs: Loss metrics
 

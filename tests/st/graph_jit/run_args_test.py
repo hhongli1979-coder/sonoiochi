@@ -302,7 +302,7 @@ def ms_default_none_arg(a, b=None):
 
 
 @jit
-def ms_parser_key_value_unsed(a, **kwargs):
+def ms_parser_key_value_unsed(a):
     return a
 
 

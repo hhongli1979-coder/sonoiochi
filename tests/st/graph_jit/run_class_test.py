@@ -128,6 +128,11 @@ def ms_class_method():
 @pytest.mark.parametrize('func', [call_class])
 @pytest.mark.parametrize('ms_func', [ms_call_class])
 def test_parser_class1(func, ms_func):
+    """
+    Feature: Test __call__ method in class with PSJit and PIJit
+    Description: Validate that the __call__ method works as expected in both static and JIT-optimized classes.
+    Expectation: Both should return the same results.
+    """
     result_static = func()
     result_ms = ms_func()
     match_array(result_static, result_ms)
@@ -140,6 +145,11 @@ def test_parser_class1(func, ms_func):
 @pytest.mark.parametrize('func', [class_attribute])
 @pytest.mark.parametrize('ms_func', [ms_class_attribute])
 def test_parser_class2(func, ms_func):
+    """
+    Feature: Test class attributes in class with PSJit and PIJit
+    Description: Validate that the attributes of the class work as expected in both static and JIT-optimized classes.
+    Expectation: Both should return the same results.
+    """
     result_static = func()
     result_ms = ms_func()
     match_array(result_static, result_ms)
@@ -152,6 +162,12 @@ def test_parser_class2(func, ms_func):
 @pytest.mark.parametrize('func', [class_attribute2])
 @pytest.mark.parametrize('ms_func', [ms_class_attribute2])
 def test_parser_class3(func, ms_func):
+    """
+    Feature: Test modified class attributes in class with PSJit and PIJit
+    Description: Validate that the modified attributes of the class work as expected
+    in both static and JIT-optimized classes.
+    Expectation: Both should return the same results.
+    """
     result_static = func()
     result_ms = ms_func()
     match_array(result_static, result_ms)

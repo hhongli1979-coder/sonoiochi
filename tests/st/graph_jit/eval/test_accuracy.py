@@ -66,8 +66,8 @@ def accuracy_set_indexes4():
 @pytest.mark.parametrize('ms_func', [accuracy_set_indexes2])
 def test_accuracy_set_indexes2(ms_func):
     '''
-    TEST_SUMMARY: when calling self.update(), 
-    rerange_inputs reorder inputs according to the index, 
+    TEST_SUMMARY: when calling self.update(),
+    rerange_inputs reorder inputs according to the index,
     the number of inputs are 2
     '''
     res1, res2 = ms_func()
@@ -81,8 +81,8 @@ def test_accuracy_set_indexes2(ms_func):
 @pytest.mark.parametrize('ms_func', [accuracy_set_indexes4])
 def test_accuracy_set_indexes4(ms_func):
     '''
-    TEST_SUMMARY: when calling self.update(), 
-    rerange_inputs reorder inputs according to the index, 
+    TEST_SUMMARY: when calling self.update(),
+    rerange_inputs reorder inputs according to the index,
     the number of inputs are 4
     '''
     res1, res2 = ms_func()

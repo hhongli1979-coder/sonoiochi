@@ -33,14 +33,14 @@ def jit_add(a, b):
 
 
 TEST_CASES = [
-    (1, 100, int, "the result match"),
-    (1.0, 100.0, float, "the result match"),
+    (1, 100, int),
+    (1.0, 100.0, float),
     (2.0, Tensor(np.ones((2, 3)).astype(np.float32)),
-     "float-Tensor", "the result match"),
+     "float-Tensor"),
     (Tensor(np.ones((2, 3)).astype(np.float32)), Tensor(
-        np.ones((2, 3)).astype(np.float32)), "Tensor-Tensor", "the result match"),
-    ((1, 2, 3), (4, 5, 6), tuple, "the result match"),
-    ("Hello", "World", str, "the result match")
+        np.ones((2, 3)).astype(np.float32)), "Tensor-Tensor"),
+    ((1, 2, 3), (4, 5, 6), tuple),
+    ("Hello", "World", str)
 ]
 
 
@@ -52,7 +52,7 @@ TEST_CASES = [
 @pytest.mark.parametrize('ms_func', [jit_add])
 @pytest.mark.parametrize('test_data', TEST_CASES)
 def test_add(func, ms_func, test_data):
-    a, b, data_type, expectation = test_data
+    a, b, data_type = test_data
     res = func(a, b)
     if data_type == str:
         ms_res = a + b

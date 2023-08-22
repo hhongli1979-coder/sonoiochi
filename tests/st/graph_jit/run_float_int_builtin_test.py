@@ -6,7 +6,6 @@ from mindspore import jit
 def match_array(actual, expected, error=0, err_msg=''):
     if isinstance(actual, (int, float, tuple)):
         actual = onp.asarray(actual)
-
     if isinstance(expected, (int, float, tuple)):
         expected = onp.asarray(expected)
 
@@ -17,36 +16,28 @@ def match_array(actual, expected, error=0, err_msg=''):
         onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
+def convert_numbers_to_float_and_int(val1, val2):
+    return float(val1), float(val2), int(val1), int(val2)
+
+
 @jit(mode="PIJit")
 def fallback_float_and_int():
-    res1 = float(5)
-    res2 = float(5.0)
-    res3 = int(5)
-    res4 = int(5.0)
-    return res1, res2, res3, res4
+    return convert_numbers_to_float_and_int(5, 5.0)
 
 
 @jit(mode="PIJit")
 def fallback_float_and_int_empty():
-    res1 = float()
-    res2 = int()
-    return res1, res2
+    return float(), int()
 
 
 @jit
 def ms_fallback_float_and_int():
-    res1 = float(5)
-    res2 = float(5.0)
-    res3 = int(5)
-    res4 = int(5.0)
-    return res1, res2, res3, res4
+    return convert_numbers_to_float_and_int(5, 5.0)
 
 
 @jit
 def ms_fallback_float_and_int_empty():
-    res1 = float()
-    res2 = int()
-    return res1, res2
+    return float(), int()
 
 
 @pytest.mark.level1
@@ -55,15 +46,12 @@ def ms_fallback_float_and_int_empty():
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [fallback_float_and_int])
 @pytest.mark.parametrize('ms_func', [ms_fallback_float_and_int])
-def test_int_float_1(func, ms_func):
+def test_int_float_conversion_with_args(func, ms_func):
     """
-    Feature: ALL TO ALL
-    Description: test cases for args support in PYNATIVE mode
-    Expectation: the result match
-    Test Steps:
-    1. Test float(), int() in PYNATIVE mode
-    2. output tuple
-     """
+    Feature: Conversion of int and float
+    Description: Test cases for argument support in PYNATIVE mode
+    Expectation: Results match between GraphJit and JIT functions
+    """
     res = func()
     ms_res = ms_func()
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
@@ -75,15 +63,12 @@ def test_int_float_1(func, ms_func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [fallback_float_and_int_empty])
 @pytest.mark.parametrize('ms_func', [ms_fallback_float_and_int_empty])
-def test_int_float_2(func, ms_func):
+def test_int_float_conversion_no_args(func, ms_func):
     """
-    Feature: ALL TO ALL
-    Description: test cases for args support in PYNATIVE mode
-    Expectation: the result match
-    Test Steps:
-    1. Test float(), int() in PYNATIVE mode
-    2. output tuple
-     """
+    Feature: Conversion of int and float without arguments
+    Description: Test cases for argument support in PYNATIVE mode
+    Expectation: Results match between GraphJit and JIT functions
+    """
     res = func()
     ms_res = ms_func()
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
