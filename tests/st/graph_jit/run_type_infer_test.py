@@ -1,5 +1,5 @@
 from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable
-from mindspore import Tensor, jit, Tensor
+from mindspore import Tensor, jit
 import mindspore.common.dtype as mstype
 import numpy as np
 
@@ -26,7 +26,7 @@ def match_array(actual, expected, error=6, err_msg='result match failed !!!'):
     print("successful")
 
 
-def kwf(p=-1, *vargs, **kwvargs):
+def kwf(*vargs, p=-1, **kwvargs):
     return (p, vargs, kwvargs)
 
 
@@ -43,7 +43,7 @@ def kw_inline_test():
 
 
 def makef(a=True):
-    def inner(b: int = 1, c: int = 1, *args):
+    def inner(*args, b: int = 1, c: int = 1):
         return (a+b+c, *args)
     return inner
 
@@ -91,14 +91,14 @@ def test_self_reference():
 
 
 class UserDict:
-    def __init__(i) -> None:
-        i.item = [1, 2, 3, 4, 5]
+    def __init__(self) -> None:
+        self.item = [1, 2, 3, 4, 5]
 
-    def keys(i):
-        return range(len(i.item))
+    def keys(self):
+        return range(len(self.item))
 
-    def __getitem__(i, k):
-        return i.item[k]
+    def __getitem__(self, k):
+        return self.item[k]
 
 
 @jit(mode="PIJit")
@@ -139,6 +139,7 @@ def test_creat_builtins_instance():
     o = str(a[0])
     p = type(a[0])
     q = zip(a, b, j)
+    return c, d, e, f, g, h, i, k, l, m, n, o, p, q
 
 
 @jit(mode="PIJit")
