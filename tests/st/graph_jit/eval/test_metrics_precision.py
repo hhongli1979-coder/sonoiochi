@@ -29,8 +29,8 @@ def metrics_precision_tensor_default():
 @jit(mode="PIJit")
 def metrics_precision_tensor_classification():
     x = onp.array([[0.1, 0.3, 0.4, 0.2, 0.5, 0.7],
-                  [0.5, 0.7, 0.3, 0.2, 0.5, 0.5],
-                  [0.5, 0.1, 0.2, 0.5, 0.4, 0.23]])
+                   [0.5, 0.7, 0.3, 0.2, 0.5, 0.5],
+                   [0.5, 0.1, 0.2, 0.5, 0.4, 0.23]])
     y = onp.array([5, 0, 1])
     me_pre = Precision('classification')
     me_pre.clear()
@@ -50,8 +50,8 @@ def metrics_precision_tensor_classification():
 @jit(mode="PIJit")
 def metrics_precision_tensor_classification_true():
     x = onp.array([[0.1, 0.3, 0.4, 0.2, 0.5, 0.61],
-                  [0.5, 0.7, 0.3, 0.2, 0.5, 0.5],
-                  [0.5, 0.1, 0.2, 0.5, 0.4, 0.23]])
+                   [0.5, 0.7, 0.3, 0.2, 0.5, 0.5],
+                   [0.5, 0.1, 0.2, 0.5, 0.4, 0.23]])
     y = onp.array([5, 1, 1])
     me_pre = Precision('classification')
     me_pre.clear()

@@ -31,23 +31,9 @@ cfg = {
 }
 
 
-class LeNet5Org(nn.Cell):
-    """
-    Lenet network
-
-    Args:
-        num_class (int): Number of classes. Default: 10.
-        num_channel (int): Number of channels. Default: 1.
-
-    Returns:
-        Tensor, output tensor
-    Examples:
-        >>> LeNet(num_class=10)
-
-    """
-
+class BaseLeNet5(nn.Cell):
     def __init__(self, num_class=10, num_channel=1, include_top=True):
-        super(LeNet5Org, self).__init__()
+        super(BaseLeNet5, self).__init__()
         self.conv1 = nn.Conv2d(num_channel, 6, 5, pad_mode='valid')
         self.conv2 = nn.Conv2d(6, 16, 5, pad_mode='valid')
         self.relu = nn.ReLU()
@@ -59,7 +45,7 @@ class LeNet5Org(nn.Cell):
             self.fc2 = nn.Dense(120, 84, weight_init=Normal(0.02))
             self.fc3 = nn.Dense(84, num_class, weight_init=Normal(0.02))
 
-    def construct(self, x):
+    def forward(self, x):  # 重命名为'forward'使其更具描述性
         x = self.conv1(x)
         x = self.relu(x)
         x = self.max_pool2d(x)
@@ -75,98 +61,25 @@ class LeNet5Org(nn.Cell):
         return x
 
 
-class LeNet5(nn.Cell):
-    """
-    Lenet network
+class LeNet5Org(BaseLeNet5):
+    def construct(self, x):
+        return self.forward(x)
 
-    Args:
-        num_class (int): Number of classes. Default: 10.
-        num_channel (int): Number of channels. Default: 1.
 
-    Returns:
-        Tensor, output tensor
-    Examples:
-        >>> LeNet(num_class=10)
-
-    """
-
-    def __init__(self, num_class=10, num_channel=1, include_top=True):
-        super(LeNet5, self).__init__()
-        self.conv1 = nn.Conv2d(num_channel, 6, 5, pad_mode='valid')
-        self.conv2 = nn.Conv2d(6, 16, 5, pad_mode='valid')
-        self.relu = nn.ReLU()
-        self.max_pool2d = nn.MaxPool2d(kernel_size=2, stride=2)
-        self.include_top = include_top
-        if self.include_top:
-            self.flatten = nn.Flatten()
-            self.fc1 = nn.Dense(16 * 5 * 5, 120, weight_init=Normal(0.02))
-            self.fc2 = nn.Dense(120, 84, weight_init=Normal(0.02))
-            self.fc3 = nn.Dense(84, num_class, weight_init=Normal(0.02))
-
+class LeNet5Jit(BaseLeNet5):
     @jit
     def construct(self, x):
-        x = self.conv1(x)
-        x = self.relu(x)
-        x = self.max_pool2d(x)
-        x = self.conv2(x)
-        x = self.relu(x)
-        x = self.max_pool2d(x)
-        if not self.include_top:
-            return x
-        x = self.flatten(x)
-        x = self.relu(self.fc1(x))
-        x = self.relu(self.fc2(x))
-        x = self.fc3(x)
-        return x
+        return self.forward(x)
 
 
-class LeNet5Jit(nn.Cell):
-    """
-    Lenet network
-
-    Args:
-        num_class (int): Number of classes. Default: 10.
-        num_channel (int): Number of channels. Default: 1.
-
-    Returns:
-        Tensor, output tensor
-    Examples:
-        >>> LeNet(num_class=10)
-
-    """
-
-    def __init__(self, num_class=10, num_channel=1, include_top=True):
-        super(LeNet5Jit, self).__init__()
-        self.conv1 = nn.Conv2d(num_channel, 6, 5, pad_mode='valid')
-        self.conv2 = nn.Conv2d(6, 16, 5, pad_mode='valid')
-        self.relu = nn.ReLU()
-        self.max_pool2d = nn.MaxPool2d(kernel_size=2, stride=2)
-        self.include_top = include_top
-        if self.include_top:
-            self.flatten = nn.Flatten()
-            self.fc1 = nn.Dense(16 * 5 * 5, 120, weight_init=Normal(0.02))
-            self.fc2 = nn.Dense(120, 84, weight_init=Normal(0.02))
-            self.fc3 = nn.Dense(84, num_class, weight_init=Normal(0.02))
-
+class LeNet5GraphJit(BaseLeNet5):
     @jit(mode="PIJit", jit_config=cfg)
     def construct(self, x):
-        x = self.conv1(x)
-        x = self.relu(x)
-        x = self.max_pool2d(x)
-        x = self.conv2(x)
-        x = self.relu(x)
-        x = self.max_pool2d(x)
-        if not self.include_top:
-            return x
-        x = self.flatten(x)
-        x = self.relu(self.fc1(x))
-        x = self.relu(self.fc2(x))
-        x = self.fc3(x)
-        return x
+        return self.forward(x)
 
 
 def method_lenet(x):
-    net = LeNet5Jit()
+    net = LeNet5GraphJit()
     res = net(x)
     return res
 
@@ -180,7 +93,7 @@ def func_lenet(x):
 
 # jit
 def ms_method_lenet(x):
-    net = LeNet5()
+    net = LeNet5Jit()
     res = net(x)
     return res
 
@@ -229,7 +142,7 @@ def test_method_lenet(func, ms_func, x):
     Expectation: the result match
     """
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True,
-                        save_graphs_path=("./lenet_method_pi_jit"))
+                        save_graphs_path=("./lenet_method_GraphJit"))
     onp.random.seed(0)
     res = func(x)
     context.set_context(mode=context.GRAPH_MODE,
@@ -253,7 +166,7 @@ def test_func_lenet(func, ms_func, x):
     Expectation: the result match
     """
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True,
-                        save_graphs_path=("./lenet_function_pi_jit"))
+                        save_graphs_path=("./lenet_function_GraphJit"))
     onp.random.seed(0)
     res = func(x)
     context.set_context(mode=context.GRAPH_MODE, save_graphs=True,

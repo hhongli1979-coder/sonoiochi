@@ -35,23 +35,19 @@ def jit_sub(a, b):
     return a - b
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [sub])
-@pytest.mark.parametrize('ms_func', [jit_sub])
-@pytest.mark.parametrize('a', [11])
-@pytest.mark.parametrize('b', [10])
-def test_int_sub(func, ms_func, a, b):
-    """
-    Feature: ALL TO ALL
-    Description: test cases for sub in PYNATIVE mode
-    Expectation: the result match
-    """
-    res = func(a, b)
-    ms_res = ms_func(a, b)
-    match_array(res, ms_res, error=0, err_msg=str(ms_res))
+combinations = [
+    (11, 10),
+    (10.0, 11.0),
+    (20, 11.0),
+    (2.0, Tensor(np.ones((2, 3)).astype(np.float32))),
+    (Tensor(ops.fill(np.float32, (2, 3), 8)), 2.0),
+    (Tensor(ops.fill(np.float32, (2, 3), 8)),
+     Tensor(np.ones((2, 3)).astype(np.float32))),
+    ((1.0, 2.0, 3.0), Tensor(np.ones((2, 3)).astype(np.float32))),
+    (Tensor(np.ones((2, 3)).astype(np.float32)), (1.0, 2.0, 3.0)),
+    ([1.0, 2.0, 3.0], Tensor(np.ones((2, 3)).astype(np.float32))),
+    (Tensor(np.ones((2, 3)).astype(np.float32)), [1.0, 2.0, 3.0])
+]
 
 
 @pytest.mark.level1
@@ -60,161 +56,8 @@ def test_int_sub(func, ms_func, a, b):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [sub])
 @pytest.mark.parametrize('ms_func', [jit_sub])
-@pytest.mark.parametrize('a', [10.0])
-@pytest.mark.parametrize('b', [11.0])
-def test_float_sub(func, ms_func, a, b):
-    """
-    Feature: ALL TO ALL
-    Description: test cases for sub in PYNATIVE mode
-    Expectation: the result match
-    """
-    res = func(a, b)
-    ms_res = ms_func(a, b)
-    match_array(res, ms_res, error=0, err_msg=str(ms_res))
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [sub])
-@pytest.mark.parametrize('ms_func', [jit_sub])
-@pytest.mark.parametrize('a', [20])
-@pytest.mark.parametrize('b', [11.0])
-def test_int_float_sub(func, ms_func, a, b):
-    """
-    Feature: ALL TO ALL
-    Description: test cases for sub in PYNATIVE mode
-    Expectation: the result match
-    """
-    res = func(a, b)
-    ms_res = ms_func(a, b)
-    match_array(res, ms_res, error=0, err_msg=str(ms_res))
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [sub])
-@pytest.mark.parametrize('ms_func', [jit_sub])
-@pytest.mark.parametrize('a', [2.0])
-@pytest.mark.parametrize('b', [Tensor(np.ones((2, 3)).astype(np.float32))])
-def test_float_tensor_sub(func, ms_func, a, b):
-    """
-    Feature: ALL TO ALL
-    Description: test cases for sub in PYNATIVE mode
-    Expectation: the result match
-    """
-    res = func(a, b)
-    ms_res = ms_func(a, b)
-    match_array(res, ms_res, error=0, err_msg=str(ms_res))
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [sub])
-@pytest.mark.parametrize('ms_func', [jit_sub])
-@pytest.mark.parametrize('a', [Tensor(ops.fill(np.float32, (2, 3), 8))])
-@pytest.mark.parametrize('b', [2.0])
-def test_tensor_float_sub(func, ms_func, a, b):
-    """
-    Feature: ALL TO ALL
-    Description: test cases for sub in PYNATIVE mode
-    Expectation: the result match
-    """
-    res = func(a, b)
-    ms_res = ms_func(a, b)
-    match_array(res, ms_res, error=0, err_msg=str(ms_res))
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [sub])
-@pytest.mark.parametrize('ms_func', [jit_sub])
-@pytest.mark.parametrize('a', [Tensor(ops.fill(np.float32, (2, 3), 8))])
-@pytest.mark.parametrize('b', [Tensor(np.ones((2, 3)).astype(np.float32))])
-def test_tensor_sub(func, ms_func, a, b):
-    """
-    Feature: ALL TO ALL
-    Description: test cases for sub in PYNATIVE mode
-    Expectation: the result match
-    """
-    res = func(a, b)
-    ms_res = ms_func(a, b)
-    match_array(res, ms_res, error=0, err_msg=str(ms_res))
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [sub])
-@pytest.mark.parametrize('ms_func', [jit_sub])
-@pytest.mark.parametrize('a', [(1.0, 2.0, 3.0)])
-@pytest.mark.parametrize('b', [Tensor(np.ones((2, 3)).astype(np.float32))])
-def test_tuple_tensor_sub(func, ms_func, a, b):
-    """
-    Feature: ALL TO ALL
-    Description: test cases for sub in PYNATIVE mode
-    Expectation: the result match
-    """
-    res = func(a, b)
-    ms_res = ms_func(a, b)
-    match_array(res, ms_res, error=0, err_msg=str(ms_res))
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [sub])
-@pytest.mark.parametrize('ms_func', [jit_sub])
-@pytest.mark.parametrize('a', [Tensor(np.ones((2, 3)).astype(np.float32))])
-@pytest.mark.parametrize('b', [(1.0, 2.0, 3.0)])
-def test_tensor_tuple_sub(func, ms_func, a, b):
-    """
-    Feature: ALL TO ALL
-    Description: test cases for sub in PYNATIVE mode
-    Expectation: the result match
-    """
-    res = func(a, b)
-    ms_res = ms_func(a, b)
-    match_array(res, ms_res, error=0, err_msg=str(ms_res))
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [sub])
-@pytest.mark.parametrize('ms_func', [jit_sub])
-@pytest.mark.parametrize('a', [[1.0, 2.0, 3.0]])
-@pytest.mark.parametrize('b', [Tensor(np.ones((2, 3)).astype(np.float32))])
-def test_list_tensor_sub(func, ms_func, a, b):
-    """
-    Feature: ALL TO ALL
-    Description: test cases for sub in PYNATIVE mode
-    Expectation: the result match
-    """
-    res = func(a, b)
-    ms_res = ms_func(a, b)
-    match_array(res, ms_res, error=0, err_msg=str(ms_res))
-
-
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [sub])
-@pytest.mark.parametrize('ms_func', [jit_sub])
-@pytest.mark.parametrize('a', [Tensor(np.ones((2, 3)).astype(np.float32))])
-@pytest.mark.parametrize('b', [[1.0, 2.0, 3.0]])
-def test_tensor_list_sub(func, ms_func, a, b):
+@pytest.mark.parametrize('a, b', combinations)
+def test_subtraction_operations(func, ms_func, a, b):
     """
     Feature: ALL TO ALL
     Description: test cases for sub in PYNATIVE mode
