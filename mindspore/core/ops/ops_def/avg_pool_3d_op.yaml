@@ -1,0 +1,35 @@
+#operator avg_pool_3d
+avg_pool3D:
+  args:
+    x:
+      dtype: tensor
+    kernel_size:
+      dtype: tuple[int]
+      init: 1
+      type_cast: int
+    strides:
+      dtype: tuple[int]
+      init: 1
+      type_cast: int
+    pad_mode:
+      dtype: str
+      init: "valid"
+    pad_list:
+      dtype: tuple[int]
+      init: 0
+      type_cast: int
+    ceil_mode:
+      dtype: bool
+      init: False
+    count_include_pad:
+      dtype: bool
+      init: True 
+    divisor_override:
+      dtype: int
+      init: 0
+    format:
+      dtype: str
+      init: "NCDHW"
+  returns:
+    output:
+      dtype: tensor
