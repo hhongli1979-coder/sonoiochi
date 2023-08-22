@@ -223,7 +223,7 @@ int SyncInferRetToCNode(const CompileNode &node, const int &infer_ret) {
   return ret;
 }
 
-int InferShapeByNNACL(CompileNode *node, OpParameter *op_parameter, Format format, InferContext *context) {
+int InferShapeByNNACL(const CompileNodePtr &node, OpParameter *op_parameter, Format format, InferContext *context) {
   if (format != NHWC && format != NCHW) {
     MS_LOG(ERROR) << "NNACL infershape only support NCHW or NHWC format, got " << FormatEnumToString(format);
     return RET_ERROR;
@@ -260,25 +260,14 @@ int InferShapeByNNACL(CompileNode *node, OpParameter *op_parameter, Format forma
   return infer_ret;
 }
 
-int InferShapeByOps(CompileNode *node, Format format) {
+int InferShapeByOps(const CompileNodePtr &node, Format format) {
   auto node_infer_shape = std::make_shared<opt::NodeInferShape>();
   if (node_infer_shape == nullptr) {
     MS_LOG(ERROR) << "create NodeInferShape manager failed.";
     return false;
   }
   auto cnode = node->GetCNode();
-  if (cnode == nullptr) {
-    MS_LOG(ERROR) << "cnode is nullptr";
-    return RET_ERROR;
-  }
-  auto anf_prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
-  if (anf_prim == nullptr) {
-    MS_LOG(ERROR) << "primitive is nullptr";
-    return RET_ERROR;
-  }
-  (void)anf_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(static_cast<int64_t>(format)));
-  //  return {-1} when infer-invalid currently. But we should support {-2} and {-1, -1, -1} in NNACL in future.
-  auto infer_ret = node_infer_shape->InferShapeByOps(cnode, true);
+  auto infer_ret = FallBackInferShape(cnode, format);
   if (infer_ret != RET_OK && infer_ret != RET_INFER_INVALID) {
     return infer_ret;
   }
@@ -311,47 +300,80 @@ inline void DumpInferResult(const CompileNode &node, int infer_ret) {
 
 int FallBackInferShape(const FuncGraphPtr &graph, Format format, InferContext *context) { return RET_ERROR; }
 
-int FallBackInferShape(const CompileResultPtr &node_list, Format format, InferContext *context) {
-  for (const auto &node : node_list->GetNodes()) {
-    MSLITE_CHECK_PTR_RETURN(node, false);
-    auto base_operator = node->GetBaseOperator();
-    MSLITE_CHECK_PTR_RETURN(base_operator, false);
-    auto op_parameter = OperatorPopulateRegistry::GetInstance()->CreatePopulateByOp(base_operator);
-    auto iter = FormatAwareOp.find(node->GetType().TypeName());
-    int infer_ret;
-    // Format-not-aware op should infer in format indicated by format attr of mindir.
-    if (iter != FormatAwareOp.end()) {
-      if (op_parameter != nullptr) {
-        infer_ret = InferShapeByNNACL(node, op_parameter, format, context);
-        free(op_parameter);
-        if (infer_ret != RET_OK && infer_ret != RET_INFER_INVALID) {
-          MS_LOG(ERROR) << "Infer kernel failed for op: " << node->GetName();
-          return infer_ret;
-        }
-      } else {
-        infer_ret = InferShapeByOps(node, format);
-        if (infer_ret != RET_OK && infer_ret != RET_INFER_INVALID) {
-          MS_LOG(ERROR) << "Infer kernel failed for op: " << node->GetName();
-          return infer_ret;
-        }
+int FallBackInferShape(const CNodePtr &cnode, Format format) {
+  if (cnode == nullptr) {
+    MS_LOG(ERROR) << "cnode is nullptr";
+    return RET_ERROR;
+  }
+  auto node_infer_shape = std::make_shared<opt::NodeInferShape>();
+  if (node_infer_shape == nullptr) {
+    MS_LOG(ERROR) << "create NodeInferShape manager failed.";
+    return false;
+  }
+  auto anf_prim = GetValueNode<std::shared_ptr<Primitive>>(cnode->input(0));
+  if (anf_prim == nullptr) {
+    MS_LOG(ERROR) << "primitive is nullptr";
+    return RET_ERROR;
+  }
+  (void)anf_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(static_cast<int64_t>(format)));
+  //  return {-1} when infer-invalid currently. But we should support {-2} and {-1, -1, -1} in NNACL in future.
+  auto infer_ret = node_infer_shape->InferShapeByOps(cnode, true);
+  if (infer_ret != RET_OK && infer_ret != RET_INFER_INVALID) {
+    return infer_ret;
+  }
+  return infer_ret;
+}
+
+int FallBackInferShape(const CompileNodePtr &node, Format format, InferContext *context) {
+  MSLITE_CHECK_PTR_RETURN(node, RET_PARAM_INVALID);
+  auto base_operator = node->GetBaseOperator();
+  MSLITE_CHECK_PTR_RETURN(base_operator, RET_NULL_PTR);
+  auto op_parameter = OperatorPopulateRegistry::GetInstance()->CreatePopulateByOp(base_operator);
+  auto iter = FormatAwareOp.find(node->GetType().TypeName());
+  int infer_ret;
+  // Format-not-aware op should infer in format indicated by format attr of mindir.
+  if (iter != FormatAwareOp.end()) {
+    if (op_parameter != nullptr) {
+      infer_ret = InferShapeByNNACL(node, op_parameter, format, context);
+      free(op_parameter);
+      if (infer_ret != RET_OK && infer_ret != RET_INFER_INVALID) {
+        MS_LOG(ERROR) << "Infer kernel failed for op: " << node->GetName();
+        return infer_ret;
       }
-    } else {  // non-format-aware op not care about format, could infershape by NNACL or OPS
-      if (op_parameter != nullptr) {
-        infer_ret = InferShapeByNNACL(node, op_parameter, NHWC, context);
-        free(op_parameter);
-        if (infer_ret != RET_OK && infer_ret != RET_INFER_INVALID) {
-          MS_LOG(ERROR) << "Infer kernel failed for op: " << node->GetName();
-          return infer_ret;
-        }
-      } else {
-        infer_ret = InferShapeByOps(node, NCHW);
-        if (infer_ret != RET_OK && infer_ret != RET_INFER_INVALID) {
-          MS_LOG(ERROR) << "Infer kernel failed for op: " << node->GetName();
-          return infer_ret;
-        }
+    } else {
+      infer_ret = InferShapeByOps(node, format);
+      if (infer_ret != RET_OK && infer_ret != RET_INFER_INVALID) {
+        MS_LOG(ERROR) << "Infer kernel failed for op: " << node->GetName();
+        return infer_ret;
       }
     }
-    DumpInferResult(*node, infer_ret);
+  } else {  // non-format-aware op not care about format, could infershape by NNACL or OPS
+    if (op_parameter != nullptr) {
+      infer_ret = InferShapeByNNACL(node, op_parameter, NHWC, context);
+      free(op_parameter);
+      if (infer_ret != RET_OK && infer_ret != RET_INFER_INVALID) {
+        MS_LOG(ERROR) << "Infer kernel failed for op: " << node->GetName();
+        return infer_ret;
+      }
+    } else {
+      infer_ret = InferShapeByOps(node, NCHW);
+      if (infer_ret != RET_OK && infer_ret != RET_INFER_INVALID) {
+        MS_LOG(ERROR) << "Infer kernel failed for op: " << node->GetName();
+        return infer_ret;
+      }
+    }
+  }
+  DumpInferResult(*node, infer_ret);
+  return infer_ret;
+}
+
+int FallBackInferShape(const CompileResultPtr &node_list, Format format, InferContext *context) {
+  for (const auto &node : node_list->GetNodes()) {
+    auto infer_ret = FallBackInferShape(node, format, context);
+    if (infer_ret != RET_OK && infer_ret != RET_INFER_INVALID) {
+      MS_LOG(ERROR) << "Infer kernel failed for op: " << node->GetName();
+      return infer_ret;
+    }
   }
   return RET_OK;
 }

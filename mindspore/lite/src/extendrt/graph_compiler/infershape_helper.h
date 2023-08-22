@@ -24,6 +24,8 @@ namespace mindspore {
 namespace lite {
 int FallBackInferShape(const CompileResultPtr &node_list, Format format, InferContext *context);
 int FallBackInferShape(const FuncGraphPtr &graph, Format format, InferContext *context);
+int FallBackInferShape(const CompileNodePtr &node, Format format, InferContext *context);
+int FallBackInferShape(const CNodePtr &node, Format format = Format::NCHW);
 }  // namespace lite
 }  // namespace mindspore
 
