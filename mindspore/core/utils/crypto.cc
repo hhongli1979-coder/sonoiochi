@@ -32,7 +32,7 @@
 namespace mindspore {
 void IntToByte(std::vector<Byte> *byteArray, int32_t n) {
   if (byteArray == nullptr) {
-    MS_LOG(ERROR) << "byteArray is nullptr";
+    MS_LOG(ERROR) << "byteArray is nullptr please check";
     return;
   }
   auto ptr = reinterpret_cast<const Byte *>(&n);
