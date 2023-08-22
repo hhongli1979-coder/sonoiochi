@@ -73,8 +73,6 @@ class TopCellInfo {
   inline bool is_init_kpynative() const { return is_init_kpynative_; }
   inline void set_init_kpynative(bool init) { is_init_kpynative_ = init; }
   inline size_t grad_order() const { return grad_order_; }
-  inline void set_hook_changed(bool hook_changed) { hook_changed_ = hook_changed; }
-  inline void set_sub_cell_hook_changed(const std::string &sub_cell) { (void)sub_cell_hook_changed_.emplace(sub_cell); }
   inline const CellIdWithBackwardHookOp &cell_backward_hook_op() const { return cell_backward_hook_op_; }
   void RecordCellBackwardHookOp(const std::string &cell_order, const AnfNodePtr &hook_op);
   void GetOpInfo(const FrontendOpRunInfoPtr &op_run_info) const;

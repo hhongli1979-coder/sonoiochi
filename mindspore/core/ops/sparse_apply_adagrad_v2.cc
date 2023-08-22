@@ -41,6 +41,9 @@
 #include "utils/overload.h"
 
 namespace mindspore {
+namespace {
+constexpr int64_t kSparseApplyAdagradV2InputNum = 4;
+}
 namespace ops {
 namespace {
 abstract::TupleShapePtr SparseApplyAdagradV2InferShape(const PrimitivePtr &primitive,
@@ -49,6 +52,8 @@ abstract::TupleShapePtr SparseApplyAdagradV2InferShape(const PrimitivePtr &primi
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual,
+                                           kSparseApplyAdagradV2InputNum, prim_name);
   // Indices and grad must be tensor
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex2);
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex3);
@@ -100,6 +105,8 @@ TuplePtr SparseApplyAdagradV2InferType(const PrimitivePtr &prim, const std::vect
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual,
+                                           kSparseApplyAdagradV2InputNum, prim_name);
   // Get all inputs's type
   auto var_type = input_args[0]->BuildType();
   auto accum_type = input_args[1]->BuildType();
@@ -151,8 +158,7 @@ bool SparseApplyAdagradV2::get_use_locking() const { return GetValue<bool>(GetAt
 AbstractBasePtr SparseApplyAdagradV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  const int64_t input_num = 4;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kSparseApplyAdagradV2InputNum, primitive->name());
   auto infer_type = SparseApplyAdagradV2InferType(primitive, input_args);
   auto infer_shape = SparseApplyAdagradV2InferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
