@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,7 +21,6 @@
 #include <map>
 #include <memory>
 #include <vector>
-#include "ops/topk.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cast_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/topk_impl.cuh"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
@@ -32,8 +31,7 @@ namespace kernel {
 template <typename T, typename S>
 class TopKGpuKernelMod : public NativeGpuKernelMod {
  public:
-  TopKGpuKernelMod()
-      : sorted_(false), is_null_input_(false), outer_size_(1), inner_size_(1), k_(1), input_shape_size_(0) {}
+  TopKGpuKernelMod() : is_null_input_(false), outer_size_(1), inner_size_(1), k_(1), input_shape_size_(0) {}
   ~TopKGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspaces,
@@ -80,8 +78,6 @@ class TopKGpuKernelMod : public NativeGpuKernelMod {
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override {
     kernel_name_ = base_operator->name();
-    auto kernel_ptr = std::make_shared<ops::TopK>(base_operator->GetPrim());
-    sorted_ = kernel_ptr->get_attr("sorted");
     return true;
   }
 
@@ -122,7 +118,6 @@ class TopKGpuKernelMod : public NativeGpuKernelMod {
   }
 
  private:
-  bool sorted_;
   bool is_null_input_;
   size_t outer_size_;
   size_t inner_size_;

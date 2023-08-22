@@ -2002,28 +2002,26 @@ def get_stridedslice_grad_vmap_rule(prim, axis_size):
 def get_topk_vmap_rule(prim, axis_size):
     """VmapRule for `TopK` operation."""
     if isinstance(prim, str):
-        prim_name = prim
-        prim = Primitive(prim)
-    else:
-        prim_name = prim.name
+        prim = PrimitiveFunction(prim)
 
-    def vmap_rule(x_bdim, k_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, x_bdim, k_bdim)
+    def vmap_rule(x_bdim, k_bdim, sorted_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, k_bdim, sorted_bdim)
         if is_all_none:
             return result
 
         x, x_dim = x_bdim
         k, k_dim = k_bdim
+        sorted, _ = sorted_bdim
 
         if k_dim is not None:
-            _raise_value_error("The source axis of `k` in {} must be None, but got {}.".format(prim_name, k_dim))
+            _raise_value_error("The source axis of `k` in TopK must be None, but got {}.".format(k_dim))
 
         if F.rank(x) and x_dim in (-1, F.rank(x) - 1):
             x = _bdim_at_front(x, x_dim, axis_size)
-            values, indices = prim(x, k)
+            values, indices = prim(x, k, sorted)
             return (values, 0), (indices, 0)
 
-        values, indices = prim(x, k)
+        values, indices = prim(x, k, sorted)
         return (values, x_dim), (indices, x_dim)
 
     return vmap_rule
