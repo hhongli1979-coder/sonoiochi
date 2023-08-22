@@ -297,6 +297,7 @@ bool infer_GradOperation_(CallNode *call_node) {
   if (func.ptr() == nullptr) {
     return false;
   }
+  (void)graph_jit_should_compile(func, py::dict());
   auto jcr = getJitCompileResults(PyFunction_GET_CODE(func.ptr()));
   *jcr->conf = call_node->GetGraph()->Config();
   return false;

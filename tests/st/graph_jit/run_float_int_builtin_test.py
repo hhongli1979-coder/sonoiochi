@@ -1,6 +1,6 @@
 import pytest
 import numpy as onp
-from mindspore import GraphJit, jit
+from mindspore import jit
 
 
 def match_array(actual, expected, error=0, err_msg=''):
@@ -17,7 +17,7 @@ def match_array(actual, expected, error=0, err_msg=''):
         onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_float_and_int():
     res1 = float(5)
     res2 = float(5.0)
@@ -26,7 +26,7 @@ def fallback_float_and_int():
     return res1, res2, res3, res4
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_float_and_int_empty():
     res1 = float()
     res2 = int()

@@ -257,12 +257,20 @@ static py::object MakeObjectFromPyObject(const py::object &shape_obj, const py::
 class ReprRecursionScope {
  public:
   explicit ReprRecursionScope(PyObject *v) : v_(v), stat_(Py_ReprEnter(v_)) {}
-  ~ReprRecursionScope() { Py_ReprLeave(v_); }
+  ~ReprRecursionScope() {
+    if (stat_ == 0) {
+      Py_ReprLeave(v_);
+    }
+  }
   PyObject *v_;
   int stat_;
 };
 
 static bool HasTensor(py::object obj) {
+  if (obj.ptr() == nullptr) {
+    return false;
+  }
+
   ReprRecursionScope scope(obj.ptr());
   if (scope.stat_ != 0) {
     return false;

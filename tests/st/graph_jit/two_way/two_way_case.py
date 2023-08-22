@@ -1,6 +1,6 @@
 import numpy as onp
 import mindspore.nn as nn
-from mindspore import GraphJit, context, Tensor
+from mindspore import context, Tensor, jit
 from mindspore.common import Parameter, Tensor, dtype
 
 
@@ -51,7 +51,7 @@ def weight_funtion(x, y=zero_array, use_y=True):
 # condition1 call function
 
 
-@GraphJit
+@jit(mode="PIJit")
 def weight_funtion_jit(x, y=zero_array, use_y=True):
     w = Parameter(weight, name='w')
     b = Parameter(bias, name='b')
@@ -124,7 +124,7 @@ def two_way_test_condition1(x, y, is_max=True, use_y=True):
 # condition2
 
 
-@GraphJit
+@jit(mode="PIJit")
 def two_way_test_condition2(x, y, is_max=True, use_y=True):
     """
     two way condition2 test
@@ -166,8 +166,8 @@ def result_match(mode, native_func, jit_func, test_name, is_max, use_y):
     print(test_name + " result match successful")
 
 
-    # 1. For this test condition1 means class two_way_test_condition1 call weight_funtion_jit which has annotation "GraphJit".
-    # 2. Condition2 means class two_way_test_condition2 gets annotation "GraphJit", then calls weight_funtion.
+    # 1. For this test condition1 means class two_way_test_condition1 call weight_funtion_jit which has annotation "jit(toy_example, mode=\"PIJit\",...)".
+    # 2. Condition2 means class two_way_test_condition2 gets annotation "jit(toy_example, mode=\"PIJit\",...)", then calls weight_funtion.
     # 3. two_way_test_native means code run with Interpreter, the main using is to compare the results
     #    and verify the correctness.
 if __name__ == "__main__":

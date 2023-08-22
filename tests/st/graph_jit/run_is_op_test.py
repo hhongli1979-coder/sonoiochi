@@ -1,7 +1,7 @@
 import pytest
 import numpy as onp
 from mindspore import numpy as np
-from mindspore import Tensor, GraphJit
+from mindspore import Tensor, jit
 
 def match_array(actual, expected, error=0, err_msg=''):
 
@@ -22,7 +22,7 @@ def match_array(actual, expected, error=0, err_msg=''):
     else:
         onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
-@GraphJit
+@jit(mode="PIJit")
 def add(a, b):
     if a is b:
         return a

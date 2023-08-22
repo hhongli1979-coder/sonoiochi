@@ -1,7 +1,7 @@
 import pytest
 import numpy as onp
 from mindspore import numpy as np
-from mindspore import Tensor, jit, GraphJit
+from mindspore import Tensor, jit
 
 
 def match_array(actual, expected, error=0, err_msg=''):
@@ -19,7 +19,7 @@ def match_array(actual, expected, error=0, err_msg=''):
         onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
-@GraphJit
+@jit(mode="PIJit")
 def in_contains(a, b):
     return a in b
 
@@ -29,7 +29,7 @@ def jit_in_contains(a, b):
     return a in b
 
 
-@GraphJit
+@jit(mode="PIJit")
 def not_in_contains(a, b):
     return a not in b
 
@@ -39,7 +39,7 @@ def jit_not_in_contains(a, b):
     return a not in b
 
 
-@GraphJit
+@jit(mode="PIJit")
 def in_contains_string():
     a = "1"
     b = "123"
@@ -53,7 +53,7 @@ def jit_in_contains_string():
     return a in b
 
 
-@GraphJit
+@jit(mode="PIJit")
 def not_in_contains_string():
     a = "1"
     b = "123"
