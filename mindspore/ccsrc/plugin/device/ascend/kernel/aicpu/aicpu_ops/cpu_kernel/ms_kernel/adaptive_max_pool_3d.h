@@ -16,7 +16,8 @@
 #ifndef AICPU_KERNELS_NORMALIZED_ADAPTIVE_MAX_POOL_3D_H_
 #define AICPU_KERNELS_NORMALIZED_ADAPTIVE_MAX_POOL_3D_H_
 
-#include "cpu_ops_kernel.h"
+#include "cpu_kernel/inc/cpu_ops_kernel.h"
+#include <vector>
 
 namespace aicpu {
 

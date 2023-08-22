@@ -13,9 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "argmax_with_value.h"
-
-#include "cpu_kernel_utils.h"
+#include "cpu_kernel/ms_kernel/argmax_with_value.h"
+#include <vector>
+#include <string>
+#include <algorithm>
+#include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 

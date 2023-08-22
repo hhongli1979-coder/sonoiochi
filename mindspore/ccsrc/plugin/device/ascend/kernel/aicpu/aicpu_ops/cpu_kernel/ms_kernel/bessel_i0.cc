@@ -13,17 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "bessel_i0.h"
+#include "cpu_kernel/ms_kernel/bessel_i0.h"
 
 #include <cstdint>
+#include <algorithm>
 
 #include "Eigen/Dense"
-#include "cpu_kernel_utils.h"
-#include "cpu_types.h"
+#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "cpu_kernel/inc/cpu_types.h"
 #include "utils/kernel_util.h"
-#include "kernel_log.h"
+#include "cpu_kernel/common/kernel_log.h"
 #include "securec.h"
-#include "status.h"
+#include "cpu_kernel/common/status.h"
 
 namespace {
 const uint32_t kOutputNum = 1;

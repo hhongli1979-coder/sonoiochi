@@ -13,18 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "batchmatmul.h"
+#include "cpu_kernel/ms_kernel/batchmatmul.h"
 
 #include <complex>
-#include "unsupported/Eigen/CXX11/Tensor"
-
-#include "cpu_kernel_utils.h"
-#include "utils/kernel_util.h"
-#include "kernel_log.h"
-#include "status.h"
+#include <algorithm>
 #include <iostream>
 
-using namespace std;
+#include "unsupported/Eigen/CXX11/Tensor"
+
+#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "utils/kernel_util.h"
+#include "cpu_kernel/common/kernel_log.h"
+#include "cpu_kernel/common/status.h"
 
 namespace {
 const char *kBatchMatmul = "BatchMatMul";

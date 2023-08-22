@@ -1,10 +1,26 @@
-#include "avgpoolgrad.h"
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "cpu_kernel/ms_kernel/avgpoolgrad.h"
 
 #include <Eigen/Dense>
 #include <string>
 #include <vector>
-
-#include "cpu_kernel_utils.h"
+#include <algorithm>
+#include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -177,7 +193,7 @@ uint32_t ComputeAvgPoolGradImpl(CpuKernelContext &ctx) {
     out_backprop_rows = out_backprop->GetTensorShape()->GetDimSize(2);
     out_backprop_cols = out_backprop->GetTensorShape()->GetDimSize(3);
 
-    dims = (int32_t *)tensor_in_shape->GetData();
+    dims = reinterpret_cast<int32_t *>(tensor_in_shape->GetData());
     in_rows = static_cast<int64_t>(*(dims + 2));
     in_cols = static_cast<int64_t>(*(dims + 3));
 
@@ -194,7 +210,7 @@ uint32_t ComputeAvgPoolGradImpl(CpuKernelContext &ctx) {
     out_backprop_cols = out_backprop->GetTensorShape()->GetDimSize(2);
     out_backprop_depth = out_backprop->GetTensorShape()->GetDimSize(3);
 
-    dims = (int *)tensor_in_shape->GetData();
+    dims = reinterpret_cast<int *>(tensor_in_shape->GetData());
     in_rows = static_cast<int64_t>(*(dims + 1));
     in_cols = static_cast<int64_t>(*(dims + 2));
 

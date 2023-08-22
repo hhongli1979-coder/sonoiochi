@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
-#include "batch_norm_grad_grad.h"
-
+#include "cpu_kernel/ms_kernel/batch_norm_grad_grad.h"
+#include <string>
+#include <algorithm>
 #include <cmath>
 #include <numeric>
 #include <vector>
 
-#include "cpu_kernel_utils.h"
+#include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-using namespace std;
 
 namespace {
 const uint32_t kInputNum = 8;
@@ -165,7 +165,7 @@ void BatchNormGradGradCpuKernel::TrainingComputeNHWC(CpuKernelContext &ctx, int 
 
   float num_1 = 1.0;
   float num_3 = 3.0;
-  float M = float(NHW_num);
+  float M = static_cast<float>((NHW_num));
 
   // create intermediate variables
   float *inv_std = new float[C_num];
@@ -433,7 +433,7 @@ void BatchNormGradGradCpuKernel::TrainingComputeNCHW(CpuKernelContext &ctx) {
 
   float num_1 = 1.0;
   float num_3 = 3.0;
-  float M = float(NHW_num);
+  float M = static_cast<float>((NHW_num));
 
   // create intermediate variables
   float *inv_std = new float[C_num];

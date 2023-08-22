@@ -18,8 +18,8 @@
 
 #include <Eigen/Dense>
 #include <vector>
-#include "cpu_ops_kernel.h"
-#include "cpu_types.h"
+#include "cpu_kernel/inc/cpu_ops_kernel.h"
+#include "cpu_kernel/inc/cpu_types.h"
 #include "utils/bcast.h"
 
 using Eigen::MatrixXd;

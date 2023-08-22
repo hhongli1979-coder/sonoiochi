@@ -1,10 +1,25 @@
-#include "avgpool.h"
+/**
+ * Copyright 2021 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 
-#include "cpu_kernel_utils.h"
+#include "cpu_kernel/ms_kernel/avgpool.h"
+#include <vector>
+#include <algorithm>
+#include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-
-using namespace std;
 
 namespace {
 const uint32_t kOutputNum = 1;
@@ -13,7 +28,7 @@ const char *kAvgPool = "AvgPool";
 // when input data size is more than kParallelDataNum, use Parallel func
 const int64_t kParallelDataNum = 2 * 1024;
 const int64_t kParallelDataNumMid = 16 * 1024;
-const string defaultDataFormat = "NHWC";
+const char *defaultDataFormat = "NCHW";
 
 #define AVGPOOL_COMPUTE_CASE(DTYPE, TYPE, CTX)            \
   case (DTYPE): {                                         \

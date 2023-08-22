@@ -15,6 +15,8 @@
  */
 #include "cpu_kernel/ms_kernel/adaptive_avg_pool_2d_grad.h"
 #include <cmath>
+#include <vector>
+#include <algorithm>
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #include "cpu_kernel/common/cpu_kernel_utils.h"
@@ -44,12 +46,12 @@ struct AdaptiveCalcArgs {
 
 // out_size is not be zero
 inline int StartIndex(int offset, int out_size, int in_size) {
-  return (int)std::floor((float)(offset * in_size) / out_size);
+  return static_cast<int>(std::floor((float)(offset * in_size) / out_size));
 }
 
 // out_size is not be zero
 inline int EndIndex(int offset, int out_size, int in_size) {
-  return (int)std::ceil((float)((offset + 1) * in_size) / out_size);
+  return static_cast<int>(std::ceil((float)((offset + 1) * in_size) / out_size));
 }
 }  // namespace
 

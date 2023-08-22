@@ -13,13 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "adaptive_max_pool_3d_grad.h"
+#include "cpu_kernel/ms_kernel/adaptive_max_pool_3d_grad.h"
 
 #include <algorithm>
 #include <iostream>
 #include <vector>
 
-#include "cpu_kernel_utils.h"
+#include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 

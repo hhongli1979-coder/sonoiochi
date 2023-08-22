@@ -15,15 +15,16 @@
  * limitations under the License.
  */
 
-#include "adjust_hue.h"
+#include "cpu_kernel/ms_kernel/adjust_hue.h"
 
 #include <unsupported/Eigen/CXX11/Tensor>
-
+#include <algorithm>
+#include <memory>
 #include <iostream>
-#include "cpu_kernel_utils.h"
-#include "cpu_types.h"
-#include "kernel_log.h"
-#include "status.h"
+#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "cpu_kernel/inc/cpu_types.h"
+#include "cpu_kernel/common/kernel_log.h"
+#include "cpu_kernel/common/status.h"
 #include "utils/kernel_util.h"
 namespace {
 const char *kAdjustHue = "AdjustHue";

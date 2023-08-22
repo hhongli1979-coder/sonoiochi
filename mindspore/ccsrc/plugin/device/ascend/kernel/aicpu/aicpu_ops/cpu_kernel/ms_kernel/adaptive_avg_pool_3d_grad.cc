@@ -14,17 +14,16 @@
  * limitations under the License.
  */
 
-#include "adaptive_avg_pool_3d_grad.h"
+#include "cpu_kernel/ms_kernel/adaptive_avg_pool_3d_grad.h"
 
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <vector>
 
-#include "cpu_kernel_utils.h"
+#include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-
-using namespace std;
 
 namespace {
 const char *kAdaptiveAvgPool3dGrad = "AdaptiveAvgPool3dGrad";
