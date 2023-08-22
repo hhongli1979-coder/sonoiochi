@@ -61,6 +61,8 @@ bool MatrixPowerCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inpu
     LaunchKernel<double>(inputs, outputs);
   } else if (dtype_ == kNumberTypeFloat32) {
     LaunchKernel<float>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeFloat16) {
+    LaunchKernel<Eigen::half>(inputs, outputs);
   } else if (dtype_ == kNumberTypeUInt8) {
     LaunchKernel<uint8_t>(inputs, outputs);
   } else if (dtype_ == kNumberTypeInt8) {
