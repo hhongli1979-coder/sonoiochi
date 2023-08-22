@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 #include "coder/opcoders/nnacl/fp16/activation_fp16_coder.h"
+#include <string>
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 #include "coder/opcoders/file_collector.h"
+#include "coder/utils/coder_utils.h"
 
 using mindspore::schema::PrimitiveType_Activation;
 
@@ -24,6 +26,14 @@ int ActivationFP16Coder::Prepare(CoderContext *const context) {
   if (input_tensor_->data_type() != kNumberTypeFloat16) {
     MS_LOG(INFO) << "Input tensor data type is invalid";
     return RET_INPUT_PARAM_INVALID;
+  }
+  return RET_OK;
+}
+
+int ActivationFP16Coder::ReSize(CoderContext *const context) {
+  if (dynamic_mem_manager_ != nullptr) {
+    auto ret = DoInferShape();
+    MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "Activation fp16 do infer shape failed!");
   }
   return RET_OK;
 }
@@ -41,34 +51,35 @@ int ActivationFP16Coder::DoCode(CoderContext *const context) {
             "activation_fp16.c",
           });
   NNaclFp32Serializer code;
-
+  std::string input_str = GetTensorAddr(input_tensor_, dynamic_mem_manager_, allocator_);
+  std::string output_str = GetTensorAddr(output_tensor_, dynamic_mem_manager_, allocator_);
   switch (activation_parameter->type_) {
     case schema::ActivationType_RELU:
-      code.CodeFunction("ReluFp16", input_tensor_, output_tensor_, count);
+      code.CodeFunction("ReluFp16", input_str, output_str, count);
       break;
     case schema::ActivationType_RELU6:
-      code.CodeFunction("Relu6Fp16", input_tensor_, output_tensor_, count);
+      code.CodeFunction("Relu6Fp16", input_str, output_str, count);
       break;
     case schema::ActivationType_LEAKY_RELU:
-      code.CodeFunction("LReluFp16", input_tensor_, output_tensor_, count, activation_parameter->alpha_);
+      code.CodeFunction("LReluFp16", input_str, output_str, count, activation_parameter->alpha_);
       break;
     case schema::ActivationType_SIGMOID:
-      code.CodeFunction("SigmoidFp16", input_tensor_, output_tensor_, count);
+      code.CodeFunction("SigmoidFp16", input_str, output_str, count);
       break;
     case schema::ActivationType_TANH:
-      code.CodeFunction("TanhFp16", input_tensor_, output_tensor_, count);
+      code.CodeFunction("TanhFp16", input_str, output_str, count);
       break;
     case schema::ActivationType_HSWISH:
-      code.CodeFunction("HSwishFp16", input_tensor_, output_tensor_, count);
+      code.CodeFunction("HSwishFp16", input_str, output_str, count);
       break;
     case schema::ActivationType_SWISH:
-      code.CodeFunction("SwishFp16", input_tensor_, output_tensor_, count);
+      code.CodeFunction("SwishFp16", input_str, output_str, count);
       break;
     case schema::ActivationType_HSIGMOID:
-      code.CodeFunction("HSigmoidFp16", input_tensor_, output_tensor_, count);
+      code.CodeFunction("HSigmoidFp16", input_str, output_str, count);
       break;
     case schema::ActivationType_ELU:
-      code.CodeFunction("EluFp16", input_tensor_, output_tensor_, count, activation_parameter->alpha_);
+      code.CodeFunction("EluFp16", input_str, output_str, count, activation_parameter->alpha_);
       break;
     default:
       MS_LOG(ERROR) << "Activation type error";

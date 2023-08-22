@@ -51,4 +51,18 @@ void OperatorCoder::set_thread_num(int thread_num) {
   thread_num_ = thread_num;
   support_parallel_ = thread_num_ == kMaxThreadNumSupported;
 }
+
+int OperatorCoder::DoInferShape() {
+  MS_CHECK_TRUE_MSG(node_, RET_NULL_PTR, "NodeCoder's node is a nullptr.");
+  auto prim = node_->primitive_;
+  auto ret = KernelInferShape(input_tensors_, output_tensors_, prim, {}, lite::SCHEMA_CUR);
+  if (ret == lite::RET_NOT_SUPPORT) {
+    ret = KernelInferShape(input_tensors_, output_tensors_, parameter_);
+  }
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Infer shape failed.";
+    return ret;
+  }
+  return RET_OK;
+}
 }  // namespace mindspore::lite::micro

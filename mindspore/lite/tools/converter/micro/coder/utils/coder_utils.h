@@ -43,5 +43,7 @@ std::string ArrayToString(std::vector<T> array) {
 }
 
 std::string AccumulateShape(const std::vector<std::string> &shape_template);
+
+std::string GetTensorAddr(lite::Tensor *tensor, DynamicMemManager *dynamic_mem_manager, MemoryAllocator *allocator);
 }  // namespace mindspore::lite::micro
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_UTILS_CODER_UTILS_H_

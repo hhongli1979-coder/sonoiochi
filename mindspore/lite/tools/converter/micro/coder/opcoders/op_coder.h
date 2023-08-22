@@ -86,6 +86,8 @@ class OperatorCoder {
   // context
   virtual int Prepare(CoderContext *const context) = 0;
 
+  virtual int ReSize(CoderContext *const context) { return RET_OK; }
+
   virtual int DoCode(CoderContext *const context) = 0;
 
   virtual ~OperatorCoder();
@@ -99,6 +101,7 @@ class OperatorCoder {
   void set_dynamic_mem_manager(DynamicMemManager *dynamic_mem_manager) { dynamic_mem_manager_ = dynamic_mem_manager; }
 
  protected:
+  int DoInferShape();
   std::vector<Tensor *> input_tensors_;
   std::vector<Tensor *> output_tensors_;
   Target target_{kTargetUnknown};
