@@ -1,6 +1,6 @@
 from run_cross_file_inline_func import inlinef
-from mindspore._c_expression import MindSporeJit_Enable, MindSporeJit_Disable
-from mindspore import GraphJit
+from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable
+from mindspore import jit
 
 conf = {
     "print_after_all": False,
@@ -12,7 +12,7 @@ conf = {
 g = "yyyyy"
 
 
-@GraphJit(config=conf)
+@jit(mode="PIJit", jit_config=conf)
 def cross_inline_make_func_test(a=True):
     inner = inlinef()
     iinner = inlinef()()
@@ -23,8 +23,8 @@ def cross_inline_make_func_test(a=True):
 
 def test_cross_file_inline_make_func():
     global g
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     xxxx1, yyyy1, func1 = cross_inline_make_func_test()
-    MindSporeJit_Disable()
+    jit_mode_pi_disable()
     xxxx2, yyyy2, func2 = cross_inline_make_func_test()
     assert xxxx1 == xxxx2 and func1() == func2() and yyyy1 == yyyy2

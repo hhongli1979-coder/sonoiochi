@@ -1,7 +1,7 @@
-from mindspore._c_expression import MindSporeJit_Enable, MindSporeJit_Disable
+from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable
 from mindspore import ops, numpy, Tensor
 from mindspore.nn import Cell
-from mindspore import jit, GraphJit
+from mindspore import jit
 import numpy as onp
 import pytest
 
@@ -22,7 +22,7 @@ def match_array(actual, expected, error=0, err_msg=''):
         onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
-GraphJit_config = {
+config = {
     "replace_nncell_by_construct": True,
     "interpret_captured_code": True,
     "loop_unrolling": False,
@@ -42,12 +42,12 @@ def kwf3(a, b=21):
     return (a, b)
 
 
-@GraphJit(config=GraphJit_config)
+@jit(mode="PIJit", jit_config=config)
 def kw_inline_test():
     return kwf(1), kwf(1, 2), kwf(1, 2, a=3), kwf(p=1, a=3), kwf(p=1), kwf(a=1), kwf2(a=1, b=2), kwf3(a=1)
 
 
-@GraphJit(config=GraphJit_config)
+@jit(mode="PIJit", jit_config=config)
 def cell_free_test(a=1):
     def inner(b):
         def iiner(c):
@@ -63,7 +63,7 @@ def cell_free_test(a=1):
     return (res1, res2)
 
 
-@GraphJit(config=GraphJit_config)
+@jit(mode="PIJit", jit_config=config)
 def branch_test(a=None, b=None, use_default=True):
     x = None
     if use_default:
@@ -76,7 +76,7 @@ def branch_test(a=None, b=None, use_default=True):
     return x
 
 
-@GraphJit(config=GraphJit_config)
+@jit(mode="PIJit", jit_config=config)
 def loop_test(a, res):
     for i in range(1):
         res += 1
@@ -108,7 +108,7 @@ def f2(a):
     return f1(a)(f1(2)(a))
 
 
-@GraphJit(config=GraphJit_config)
+@jit(mode="PIJit", jit_config=config)
 def stack_restore_test(a):
     def f3():
         nonlocal a
@@ -135,7 +135,7 @@ class UserDefineObject(Cell):
 obj = None
 
 
-@GraphJit(config=GraphJit_config)
+@jit(mode="PIJit", jit_config=config)
 def store_attr_test(a, attr):
     global obj
     support_operation = obj.some_attr
@@ -155,7 +155,7 @@ def try_catch_block_test(x):
     return x, y, f
 
 
-@GraphJit(config=GraphJit_config)
+@jit(mode="PIJit", jit_config=config)
 def with_block_test(o, u):
     x = 1
     y = None  # must be define before use, see issue87
@@ -177,23 +177,23 @@ def with_block_test(o, u):
 
 
 def test_kw_inline():
-    MindSporeJit_Disable()
+    jit_mode_pi_disable()
     a = kw_inline_test()
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     b = kw_inline_test()
     assert a == b
 
 
 def test_cell_free():
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     res2 = cell_free_test()
-    MindSporeJit_Disable()
+    jit_mode_pi_disable()
     res1 = cell_free_test()
     assert res1 == res2
 
 
 def test_branch():
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     r1 = branch_test()
     r2 = branch_test(a=1, use_default=False)
     r3 = branch_test(b=1, use_default=False)
@@ -206,9 +206,9 @@ def test_branch():
 
 @pytest.mark.parametrize('a', [1])
 def test_break_at_loop(a):
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     r1 = loop_test(a, 0)
-    MindSporeJit_Disable()
+    jit_mode_pi_disable()
     r2 = loop_test(a, 0)
     assert r1 == r2
 
@@ -216,18 +216,18 @@ def test_break_at_loop(a):
 @pytest.mark.parametrize('a', [numpy.rand(10)])
 @pytest.mark.parametrize('b', [numpy.rand(10)])
 def test_toy_example(a, b):
-    MindSporeJit_Enable()
-    r1 = GraphJit(toy_example, config=GraphJit_config)(a, b)
-    MindSporeJit_Disable()
+    jit_mode_pi_enable()
+    r1 = jit(toy_example, mode="PIJit", jit_config=config)(a, b)
+    jit_mode_pi_disable()
     r2 = jit(toy_example)(a, b)
     match_array(r1, r2)
 
 
 @pytest.mark.parametrize('param', [int, 1, print])
 def test_stack_restore(param):
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     res2 = stack_restore_test(param)
-    MindSporeJit_Disable()
+    jit_mode_pi_disable()
     res1 = stack_restore_test(param)
     assert res1 == res2
 
@@ -238,7 +238,7 @@ obj = None
 @pytest.mark.parametrize('attr', ["correct attr"])
 def test_store_att(attr):
     global obj
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     obj = UserDefineObject()
     excepted = obj.some_attr
     res = store_attr_test(obj, attr)
@@ -248,9 +248,9 @@ def test_store_att(attr):
 
 @pytest.mark.parametrize('file', [__file__, "error file"])
 def test_try_block(file):
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     a = try_catch_block_test(file)
-    MindSporeJit_Disable()
+    jit_mode_pi_disable()
     b = try_catch_block_test(file)
     assert a == b
 
@@ -259,16 +259,16 @@ def test_try_block(file):
 def test_with_block(attr):
     o1 = UserDefineObject()
     o2 = UserDefineObject()
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     r1 = with_block_test(o1, 4)
     r1 = (r1, o1.res, o1.enter_set, o1.exit_set)
-    MindSporeJit_Disable()
+    jit_mode_pi_disable()
     r2 = with_block_test(o2, 4)
     r2 = (r2, o2.res, o2.enter_set, o2.exit_set)
     assert r1 == r2
 
 
-@GraphJit(config=GraphJit_config)
+@jit(mode="PIJit", jit_config=config)
 def unpack_test(c):
     i1, i2 = c
     *self, = c
@@ -277,14 +277,14 @@ def unpack_test(c):
 
 @pytest.mark.parametrize('c', [(1, 2), [1, 2], "12", {'a': 1, 'b': 2}, Tensor([[1], [2]])])
 def test_unpack(c):
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     r1 = unpack_test(c)
-    MindSporeJit_Disable()
+    jit_mode_pi_disable()
     r2 = unpack_test(c)
     assert r1 == r2
 
 
-@GraphJit(config=GraphJit_config)
+@jit(mode="PIJit", jit_config=config)
 def unpack_test2(a, b, c):
     a = a, b, c
     c, e, *b = a
@@ -294,8 +294,8 @@ def unpack_test2(a, b, c):
 
 
 def test_unpack2():
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     r1 = unpack_test2(1, 2, 3)
-    MindSporeJit_Disable()
+    jit_mode_pi_disable()
     r2 = unpack_test2(1, 2, 3)
     assert r1 == r2

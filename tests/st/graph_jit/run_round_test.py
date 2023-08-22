@@ -1,6 +1,6 @@
 import pytest
 import numpy as onp
-from mindspore import Tensor, jit, GraphJit
+from mindspore import Tensor, jit
 
 
 def match_array(actual, expected, error=0, err_msg=''):
@@ -24,37 +24,37 @@ def match_array(actual, expected, error=0, err_msg=''):
         onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
-@GraphJit
+@jit(mode="PIJit")
 def jit_fallback_round_with_x_float():
     x = round(10.678)
     return x
 
 
-@GraphJit
+@jit(mode="PIJit")
 def jit_fallback_round_with_n_zero():
     x = round(10.678, 0)
     return x
 
 
-@GraphJit
+@jit(mode="PIJit")
 def jit_fallback_round_with_n_positive_int():
     x = round(10.678, 1)
     return x
 
 
-@GraphJit
+@jit(mode="PIJit")
 def jit_fallback_round_with_n_negative_int():
     x = round(10.678, -1)
     return x
 
 
-@GraphJit
+@jit(mode="PIJit")
 def jit_fallback_round_with_n_negative_int2():
     x = round(17.678, -1)
     return x
 
 
-@GraphJit
+@jit(mode="PIJit")
 def jit_fallback_round_with_n_none():
     x = round(10.678, None)
     return x

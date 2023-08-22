@@ -1,6 +1,6 @@
 import pytest
 import numpy as onp
-from mindspore import Tensor, GraphJit, jit_class
+from mindspore import Tensor, jit, jit_class
 
 
 def match_array(actual, expected, error=0, err_msg=''):
@@ -76,20 +76,20 @@ class MSTestMethod():
         return self.id
 
 
-@GraphJit
+@jit(mode="PIJit")
 def call_class():
     net = StaticTestCall()
     res = net(2)
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def class_attribute():
     net = StaticTestAttribute()
     return net.a * net.b
 
 
-@GraphJit
+@jit(mode="PIJit")
 def class_attribute2():
     net = StaticTestAttribute()
     net.a = 3
@@ -97,7 +97,7 @@ def class_attribute2():
     return net.a * net.b
 
 
-@GraphJit
+@jit(mode="PIJit")
 def class_method():
     net = StaticTestMethod(1)
     return net.func()
