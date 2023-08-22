@@ -26,6 +26,7 @@
 #include "mindspore/core/ops/framework_ops.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/step_parallel.h"
+#include "frontend/parallel/graph_util/graph_info.h"
 
 namespace mindspore {
 namespace parallel {
@@ -285,6 +286,7 @@ void MicroInterleavedOrderControlPipeline(const FuncGraphManagerPtr &manager,
 }  // namespace
 
 void MicroInterleavedOrderControl(const FuncGraphPtr &graph) {
+  DumpGraph(graph, "front_end_graph");
   if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel &&
       parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
     return;
