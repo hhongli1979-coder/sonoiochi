@@ -2732,9 +2732,9 @@ class SelectView(Primitive):
     def __init__(self):
         self.init_prim_io_names(inputs=['input_tensor', 'input_indices', 'axis'], outputs=['output'])
         self.gather = ops.Gather()
+        self.gather.add_attr("is_view", True)
 
     def __call__(self, x, index, dim):
-        self.gather.add_attr("is_view", True)
         return self.gather(x, index, dim)
 
 

@@ -1357,7 +1357,8 @@ static void JudgeTupleIndexDim(int64_t data_dim, const std::vector<TensorIndex> 
 }
 
 bool TensorIndex::GetItemByTupleWithView(const ShapeVector &data_shape, const std::vector<TensorIndex> &tensor_indexes,
-                                         std::vector<int64_t> *data_transfer_types, std::vector<py::object> *data_transfer_args) {
+                                         std::vector<int64_t> *data_transfer_types,
+                                         std::vector<py::object> *data_transfer_args) {
   MS_LOG(DEBUG) << "In branch get item by tuple with view, data_shape: " << data_shape
                 << " tensor_indexes: " << tensor_indexes;
   bool basic_index = std::all_of(tensor_indexes.begin(), tensor_indexes.end(), [](const TensorIndex &index_e) {
@@ -1374,7 +1375,7 @@ bool TensorIndex::GetItemByTupleWithView(const ShapeVector &data_shape, const st
     tensor_indexes.begin(), tensor_indexes.end(),
     [](const TensorIndex &index) { return !index.IsNone() && !index.IsEllipsis() && !index.IsBoolean(); });
   if (specified_dimensions > data_dims) {
-    MS_EXCEPTION(IndexError) << "too many indices for tensor of dimension"  << data_dims;
+    MS_EXCEPTION(IndexError) << "too many indices for tensor of dimension" << data_dims;
   }
   auto new_data_shape = data_shape;
   size_t dim = 0;
@@ -1389,7 +1390,7 @@ bool TensorIndex::GetItemByTupleWithView(const ShapeVector &data_shape, const st
       }
       int64_t transformed_number = CheckRange(index, data_shape[dim]);
       data_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kSelectView));
-      data_transfer_args->emplace_back(py::make_tuple(std::make_shared<Tensor>(std::vector<int64_t>{transformed_number}), py::int_(dim)));
+      data_transfer_args->emplace_back(py::make_tuple(py::int_(transformed_number), py::int_(dim)));
       (void)new_data_shape.erase(new_data_shape.begin() + dim);
     } else if (tensor_indexes[i].IsSlice()) {
       auto slice_info = tensor_indexes[i].slice();
@@ -1404,7 +1405,6 @@ bool TensorIndex::GetItemByTupleWithView(const ShapeVector &data_shape, const st
         py::make_tuple(VectorToPyTuple(begin_info), VectorToPyTuple(end_info), VectorToPyTuple(step_info)));
       dim++;
     } else if (tensor_indexes[i].IsEllipsis()) {
-
       dim += data_shape.size() - specified_dimensions;
     } else if (tensor_indexes[i].IsNone()) {
       data_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kUnsqueeze));
@@ -1493,7 +1493,7 @@ py::object TensorIndex::GetItemByNumber(const ShapeVector &data_shape, int64_t i
   }
   int64_t transformed_number = CheckRange(index, data_shape[0]);
   return py::make_tuple(py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kSelectView)),
-                        py::make_tuple(py::make_tuple(std::make_shared<Tensor>(std::vector<int64_t>{transformed_number}), py::int_(0))));
+                        py::make_tuple(py::make_tuple(py::int_(transformed_number), py::int_(0))));
 }
 
 py::object TensorIndex::GetItemBySlice(const ShapeVector &data_shape, const TensorIndex &py_index) {
@@ -1506,7 +1506,7 @@ py::object TensorIndex::GetItemBySlice(const ShapeVector &data_shape, const Tens
     MS_EXCEPTION(TypeError) << "Cannot iterate over a scalar tensor.";
   }
   Slice slice_info = Slice(py_index.slice(), data_shape[0]);
-  if(slice_info.step()!=-1) {
+  if (slice_info.step() != -1) {
     std::vector<int64_t> begin_info(data_dim, 0);
     std::vector<int64_t> end_info(data_shape);
     std::vector<int64_t> step_info(data_dim, 1);
@@ -1630,7 +1630,7 @@ py::object TensorIndex::SetItemByNumber(const ShapeVector &data_shape, const Typ
   std::vector<py::object> data_transfer_args;
   int64_t transformed_number = CheckRange(index, data_shape[0]);
   (void)data_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kSelectView));
-  (void)data_transfer_args.emplace_back(py::make_tuple(std::make_shared<Tensor>(std::vector<int64_t>{transformed_number}), py::int_(0)));
+  (void)data_transfer_args.emplace_back(py::make_tuple(py::int_(transformed_number), py::int_(0)));
   (void)data_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kCopyView));
   (void)data_transfer_args.emplace_back(py::none());
   return py::make_tuple(py::none(), VectorToPyTuple<int64_t>(value_transfer_types),

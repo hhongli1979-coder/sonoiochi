@@ -53,6 +53,12 @@ def strided_slice(data, begin_strides, end_strides, step_strides, begin_mask=0, 
     return strided_slice_(data, begin_strides, end_strides, step_strides)
 
 
+def selevt_view(x, index, dim):
+    """selevt_view primitive cache"""
+    selevt_view_ = _get_cache_prim(SelectView)()
+    return selevt_view_(x, index, dim)
+
+
 class ValueTransferType(IntEnum):
     """Transfer op types of handling tensor getitem/setitem"""
     kUnknown = 0
@@ -141,7 +147,7 @@ def data_update_by_ops(transfer_type, arg, data, new_index, origin_data,value=No
     elif transfer_type == ValueTransferType.kSelect:
         data = F.select(Tensor(new_index), value, data)
     elif transfer_type == ValueTransferType.kSelectView:
-        data = SelectView()(data, arg[0], arg[1])
+        data = selevt_view(data, arg[0], arg[1])
     elif transfer_type == ValueTransferType.kCopyView:
         value = _broadcast(F.shape(data), value.astype(F.dtype(data)))
         data = CopyWithSlice()(data, value)
@@ -155,7 +161,7 @@ def data_update_by_ops(transfer_type, arg, data, new_index, origin_data,value=No
     elif transfer_type == ValueTransferType.kUnsqueeze:
         data = F.unsqueeze(data, arg)
     elif transfer_type == ValueTransferType.kStrideSlice:
-        data = F.strided_slice(data, arg[0], arg[1], arg[2])
+        data = strided_slice(data, arg[0], arg[1], arg[2])
     else:
         raise IndexError(f"Inlvaid transfer type {transfer_type}.")
     return data

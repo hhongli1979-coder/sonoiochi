@@ -365,21 +365,6 @@ void ForwardExecutor::ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info)
   }
 }
 
-void ForwardExecutor::ForwardViewOpGradImpl(const FrontendOpRunInfoPtr &op_run_info, bool enable_async) {
-  if (!op_run_info->requires_grad) {
-    MS_LOG(DEBUG) << "Grad flag is false";
-    return;
-  }
-  // 4. Do op grad and record op info
-  // If ms function is compile, op info will not be find in second training step
-  if (!op_run_info->async_status.is_jit_compiling && op_run_info->async_status.custom_bprop_cell_count <= 0) {
-    for (const auto &tensor : op_run_info->base_op_run_info.input_tensor) {
-      RunContiguousTask(tensor.get(), enable_async);
-    }
-    grad()->ProcessOpGradInfo(op_run_info);
-  }
-}
-
 void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type,
                                                bool enable_async) {
   if (task_type == KernelTaskType::NORMAL_VIEW_TASK) {
@@ -397,8 +382,7 @@ void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_ru
 void ForwardExecutor::DispatchViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type) {
   static auto run_backend_with_grad = [this](const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type) {
     ForwardRunViewKernelTask(op_run_info, task_type, true);
-    ForwardViewOpGradImpl(op_run_info, true);
-    UpdateOutputStubNodeValue(op_run_info);
+    ForwardOpGradImpl(op_run_info);
   };
 
   auto backend_task = std::make_shared<ViewKernelBackendTask>(run_backend_with_grad, op_run_info, task_type);
@@ -498,8 +482,7 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
     // Gil might be release  by ACL, so release here to reduce conflict
     GilReleaseWithCheck release_gil;
     ForwardRunViewKernelTask(op_run_info, task_type, false);
-    ForwardViewOpGradImpl(op_run_info, false);
-    UpdateOutputStubNodeValue(op_run_info);
+    ForwardOpGradImpl(op_run_info);
   }
   return true;
 }
@@ -954,6 +937,7 @@ void ForwardExecutor::PrepareViewOpOutputs(const FrontendOpRunInfoPtr &op_run_in
   CreateViewOutputTensor(op_run_info->base_op_run_info.abstract, &op_run_info->base_op_run_info.output_tensors,
                          input_tensor, storage_info, task_type);
   TransformOutputValues(op_run_info);
+  UpdateOutputStubNodeValue(op_run_info);
 }
 
 void ForwardExecutor::CreateViewOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,

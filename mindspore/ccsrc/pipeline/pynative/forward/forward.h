@@ -130,7 +130,6 @@ class ForwardExecutor {
   void ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type,
                                 bool enable_async);
   void ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info);
-  void ForwardViewOpGradImpl(const FrontendOpRunInfoPtr &op_run_info, bool enable_async);
 
   bool ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const ops::StridesCalcFunc &func_info);
   void RefreshTensorContiguous(const tensor::Tensor *tensor);
