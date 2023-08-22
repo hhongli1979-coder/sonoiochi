@@ -381,6 +381,8 @@ int KernelMod::Resize(const std::vector<KernelTensorPtr> &inputs, const std::vec
                       const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
   inputs_ = inputs;
   outputs_ = outputs;
+  MS_LOG(WARNING) << "huaweidebug resize " << primitive_->name() << ", inputs.size = " << inputs.size()
+                  << ", outputs.size = " << outputs.size() << ", inputsOnHost.size = " << inputsOnHost.size();
   return Resize(this->op_, inputs, outputs, inputsOnHost);
 }
 

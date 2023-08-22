@@ -540,8 +540,13 @@ void ResizeNodeInput(const CNodePtr &kernel, const kernel::KernelArgs &args) {
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   kernel_mod->set_use_kernel_tensor(true);
-  if (kernel_mod->Resize(args.inputs, args.outputs, args.depend_tensor_map) ==
-      static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
+  std::vector<kernel::KernelTensor *> input_tensors, output_tensors;
+  (void)std::transform(args.inputs.begin(), args.inputs.end(), std::back_inserter(input_tensors),
+                       [](const kernel::KernelTensorPtr &ptr) { return ptr.get(); });
+  (void)std::transform(args.outputs.begin(), args.outputs.end(), std::back_inserter(output_tensors),
+                       [](const kernel::KernelTensorPtr &ptr) { return ptr.get(); });
+  // if (kernel_mod->Resize(args.inputs, args.outputs, args.depend_tensor_map) ==
+  if (kernel_mod->Resize(input_tensors, output_tensors) == static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
     MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
   }
 }

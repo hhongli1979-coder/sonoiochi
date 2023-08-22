@@ -122,43 +122,43 @@ if(CPACK_ENABLE_SYM_FILE)
     file(REMOVE_RECURSE ${DEBUG_SYM_FILE})
 endif()
 
-execute_process(
-    COMMAND ${PYTHON} ${MS_ROOT_DIR}/setup.py "bdist_wheel"
-    WORKING_DIRECTORY ${MS_PACK_ROOT_DIR}
-)
+# execute_process(
+#     COMMAND ${PYTHON} ${MS_ROOT_DIR}/setup.py "bdist_wheel"
+#     WORKING_DIRECTORY ${MS_PACK_ROOT_DIR}
+# )
 
-# finally
-set(PACKAGE_NAME ${CPACK_MS_PACKAGE_NAME})
-if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
-    string(REPLACE "-" "_" PACKAGE_NAME ${PACKAGE_NAME})
-    execute_process(
-        COMMAND chmod -R 700 ${MS_PACK_ROOT_DIR}/mindspore/
-        COMMAND chmod -R 700 ${MS_PACK_ROOT_DIR}/${PACKAGE_NAME}.egg-info/
-    )
-endif()
+# # finally
+# set(PACKAGE_NAME ${CPACK_MS_PACKAGE_NAME})
+# if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
+#     string(REPLACE "-" "_" PACKAGE_NAME ${PACKAGE_NAME})
+#     execute_process(
+#         COMMAND chmod -R 700 ${MS_PACK_ROOT_DIR}/mindspore/
+#         COMMAND chmod -R 700 ${MS_PACK_ROOT_DIR}/${PACKAGE_NAME}.egg-info/
+#     )
+# endif()
 
-file(GLOB WHL_FILE ${MS_PACK_ROOT_DIR}/dist/*.whl)
-get_filename_component(ORIGIN_FILE_NAME ${WHL_FILE} NAME)
-string(REPLACE "-" ";" ORIGIN_FILE_NAME ${ORIGIN_FILE_NAME})
-list(GET ORIGIN_FILE_NAME 1 VERSION)
-set(NEW_FILE_NAME ${PACKAGE_NAME}-${VERSION}-${PY_TAGS}-${PLATFORM_TAG}.whl)
-file(RENAME ${WHL_FILE} ${MS_PACK_ROOT_DIR}/${NEW_FILE_NAME})
-file(REMOVE_RECURSE ${MS_ROOT_DIR}/output)
-file(MAKE_DIRECTORY ${MS_ROOT_DIR}/output)
-file(COPY ${MS_PACK_ROOT_DIR}/${NEW_FILE_NAME} DESTINATION ${MS_ROOT_DIR}/output/)
+# file(GLOB WHL_FILE ${MS_PACK_ROOT_DIR}/dist/*.whl)
+# get_filename_component(ORIGIN_FILE_NAME ${WHL_FILE} NAME)
+# string(REPLACE "-" ";" ORIGIN_FILE_NAME ${ORIGIN_FILE_NAME})
+# list(GET ORIGIN_FILE_NAME 1 VERSION)
+# set(NEW_FILE_NAME ${PACKAGE_NAME}-${VERSION}-${PY_TAGS}-${PLATFORM_TAG}.whl)
+# file(RENAME ${WHL_FILE} ${MS_PACK_ROOT_DIR}/${NEW_FILE_NAME})
+# file(REMOVE_RECURSE ${MS_ROOT_DIR}/output)
+# file(MAKE_DIRECTORY ${MS_ROOT_DIR}/output)
+# file(COPY ${MS_PACK_ROOT_DIR}/${NEW_FILE_NAME} DESTINATION ${MS_ROOT_DIR}/output/)
 
-file(SHA256 ${MS_ROOT_DIR}/output/${NEW_FILE_NAME} SHA256_VAR)
-file(WRITE ${MS_ROOT_DIR}/output/${NEW_FILE_NAME}.sha256 ${SHA256_VAR} " " ${NEW_FILE_NAME})
-set(CMAKE_TAR $ENV{CROSS_COMPILE}tar)
-if(CPACK_ENABLE_SYM_FILE)
-    file(MAKE_DIRECTORY ${MS_ROOT_DIR}/output/${PACKAGE_NAME}-${VERSION}-${PY_TAGS}-${PLATFORM_TAG})
-    file(COPY ${MS_ROOT_DIR}/debug_info/ DESTINATION
-        ${MS_ROOT_DIR}/output/${PACKAGE_NAME}-${VERSION}-${PY_TAGS}-${PLATFORM_TAG}/)
-    execute_process(COMMAND
-        ${CMAKE_COMMAND} -E ${CMAKE_TAR} cfv
-        ${MS_ROOT_DIR}/output/${PACKAGE_NAME}-${VERSION}-${PY_TAGS}-${PLATFORM_TAG}.zip
-        ${MS_ROOT_DIR}/output/${PACKAGE_NAME}-${VERSION}-${PY_TAGS}-${PLATFORM_TAG}/ --format=zip
-        WORKING_DIRECTORY ${MS_ROOT_DIR})
-    file(REMOVE_RECURSE ${MS_ROOT_DIR}/debug_info)
-    file(REMOVE_RECURSE ${MS_ROOT_DIR}/output/${PACKAGE_NAME}-${VERSION}-${PY_TAGS}-${PLATFORM_TAG})
-endif()
+# file(SHA256 ${MS_ROOT_DIR}/output/${NEW_FILE_NAME} SHA256_VAR)
+# file(WRITE ${MS_ROOT_DIR}/output/${NEW_FILE_NAME}.sha256 ${SHA256_VAR} " " ${NEW_FILE_NAME})
+# set(CMAKE_TAR $ENV{CROSS_COMPILE}tar)
+# if(CPACK_ENABLE_SYM_FILE)
+#     file(MAKE_DIRECTORY ${MS_ROOT_DIR}/output/${PACKAGE_NAME}-${VERSION}-${PY_TAGS}-${PLATFORM_TAG})
+#     file(COPY ${MS_ROOT_DIR}/debug_info/ DESTINATION
+#         ${MS_ROOT_DIR}/output/${PACKAGE_NAME}-${VERSION}-${PY_TAGS}-${PLATFORM_TAG}/)
+#     execute_process(COMMAND
+#         ${CMAKE_COMMAND} -E ${CMAKE_TAR} cfv
+#         ${MS_ROOT_DIR}/output/${PACKAGE_NAME}-${VERSION}-${PY_TAGS}-${PLATFORM_TAG}.zip
+#         ${MS_ROOT_DIR}/output/${PACKAGE_NAME}-${VERSION}-${PY_TAGS}-${PLATFORM_TAG}/ --format=zip
+#         WORKING_DIRECTORY ${MS_ROOT_DIR})
+#     file(REMOVE_RECURSE ${MS_ROOT_DIR}/debug_info)
+#     file(REMOVE_RECURSE ${MS_ROOT_DIR}/output/${PACKAGE_NAME}-${VERSION}-${PY_TAGS}-${PLATFORM_TAG})
+# endif()

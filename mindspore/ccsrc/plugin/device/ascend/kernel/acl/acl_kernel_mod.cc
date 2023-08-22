@@ -25,10 +25,15 @@
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "mindspore/core/mindapi/base/shape_vector.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
+inline bool IsValidShape(const ShapeVector &shape) {
+  return !std::any_of(shape.begin(), shape.end(), [](int64_t dim) { return dim < 0; });
+}
+
 std::string MsTensorDescString(const TensorParams &param) {
   std::stringstream ss;
   ss << "[TensorDesc] ";
@@ -40,27 +45,27 @@ std::string MsTensorDescString(const TensorParams &param) {
   return ss.str();
 }
 
-tensor::TensorPtr GetDependValueTensor(const AddressPtr &address, const TypeId type, const ShapeVector &shape,
-                                       void *stream_ptr) {
-  MS_EXCEPTION_IF_NULL(stream_ptr);
-  if (address != nullptr && address->addr != nullptr) {
-    auto tensor = std::make_shared<tensor::Tensor>(type, shape);
-    MS_EXCEPTION_IF_NULL(tensor);
-    auto status = aclrtMemcpyAsync(tensor->data_c(), tensor->Size(), address->addr, address->size,
-                                   ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
-    if (status != ACL_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "aclrtMemcpyAsync depend tensor failed! tensor size is " << tensor->Size()
-                        << " and address size is " << address->size;
-    }
-    auto sync_status = rtStreamSynchronize(stream_ptr);
-    if (sync_status != RT_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "rtStreamSynchronize depend tensor failed! tensor size is " << tensor->Size()
-                        << " and address size is " << address->size;
-    }
-    return tensor;
-  }
-  return nullptr;
-}
+// tensor::TensorPtr GetDependValueTensor(const AddressPtr &address, const TypeId type, const ShapeVector &shape,
+//                                        void *stream_ptr) {
+//   MS_EXCEPTION_IF_NULL(stream_ptr);
+//   if (address != nullptr && address->addr != nullptr) {
+//     auto tensor = std::make_shared<tensor::Tensor>(type, shape);
+//     MS_EXCEPTION_IF_NULL(tensor);
+//     auto status = aclrtMemcpyAsync(tensor->data_c(), tensor->Size(), address->addr, address->size,
+//                                    ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+//     if (status != ACL_ERROR_NONE) {
+//       MS_LOG(EXCEPTION) << "aclrtMemcpyAsync depend tensor failed! tensor size is " << tensor->Size()
+//                         << " and address size is " << address->size;
+//     }
+//     auto sync_status = rtStreamSynchronize(stream_ptr);
+//     if (sync_status != RT_ERROR_NONE) {
+//       MS_LOG(EXCEPTION) << "rtStreamSynchronize depend tensor failed! tensor size is " << tensor->Size()
+//                         << " and address size is " << address->size;
+//     }
+//     return tensor;
+//   }
+//   return nullptr;
+// }
 }  // namespace
 
 void AclKernelMod::PackageInput(const size_t idx, const std::string &format, ShapeVector *shape) {
@@ -74,7 +79,7 @@ void AclKernelMod::PackageInput(const size_t idx, const std::string &format, Sha
 
   params.ori_shape = *shape;
   if (!params.is_default) {
-    auto groups = transform::AclHelper::GetFracZGroupFromAttr(primitive_ptr_);
+    auto groups = transform::AclHelper::GetFracZGroupFromAttr(primitive_);
     params.dev_shape = trans::TransShapeToDevice(*shape, params.dev_format, params.data_type, groups);
   } else {
     params.dev_shape = *shape;
@@ -88,7 +93,7 @@ void AclKernelMod::PackageOutput(const size_t idx, const ShapeVector &shape) {
   params.ori_format = shape.size() == kDim4 ? kOpFormat_NCHW : kOpFormat_DEFAULT;
   ShapeVector dev_shape;
   if (!params.is_default) {
-    auto groups = transform::AclHelper::GetFracZGroupFromAttr(primitive_ptr_);
+    auto groups = transform::AclHelper::GetFracZGroupFromAttr(primitive_);
     dev_shape = trans::TransShapeToDevice(shape, params.dev_format, params.data_type, groups);
   } else {
     dev_shape = shape;
@@ -102,23 +107,19 @@ void AclKernelMod::PackageOutput(const size_t idx, const ShapeVector &shape) {
   output_size_list_[idx] = tensor_size;
 }
 
-void AclKernelMod::SetPrimitive(const PrimitivePtr &primitive) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  primitive_ptr_ = primitive;
-  kernel_name_ = primitive_ptr_->name();
-}
-
-void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs) {
+void AclKernelMod::GetInputInfo(const std::vector<KernelTensor *> &inputs) {
   if (input_params_.size() != inputs.size()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Acl kernel's input size is not equal with acl param's size:" << input_params_.size()
                                << " - input's size:" << inputs.size();
   }
 
-  std::string format = transform::AclHelper::GetFormatFromAttr(primitive_ptr_);
+  std::string format = transform::AclHelper::GetFormatFromAttr(primitive_);
 
   for (size_t i = 0; i < input_params_.size(); i++) {
     auto &input = inputs[i];
     MS_EXCEPTION_IF_NULL(input);
+    // TODO(fanrui)
+    // auto shape = input->shape_vector();
     auto shape = input->GetShapeVector();
     if (!IsValidShape(shape)) {
       // early stop if any input shape contains -1/-2, which means input shape is dynamic
@@ -128,7 +129,7 @@ void AclKernelMod::GetInputInfo(const std::vector<KernelTensorPtr> &inputs) {
   }
 }
 
-int AclKernelMod::GetOutputInfo(const std::vector<KernelTensorPtr> &outputs) {
+int AclKernelMod::GetOutputInfo(const std::vector<KernelTensor *> &outputs) {
   int ret = KRET_OK;
   if (output_params_.size() != outputs.size()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Acl kernel's output size is not equal with output param's size:"
@@ -138,12 +139,14 @@ int AclKernelMod::GetOutputInfo(const std::vector<KernelTensorPtr> &outputs) {
   for (size_t i = 0; i < output_params_.size(); i++) {
     auto &output = outputs[i];
     MS_EXCEPTION_IF_NULL(output);
-    auto shape = output->GetShapeVector();
+    auto shape = output->shape_vector();
     if (!IsValidShape(shape)) {
-      shape = output->GetMaxShape();
-      if (shape.empty()) {
-        MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", the max_shape should not be empty when input shape is known.";
-      }
+      // TODO(fanrui)
+      // shape = output->GetMaxShape();
+      // if (shape.empty()) {
+      //   MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", the max_shape should not be empty when input shape is
+      //   unknown.";
+      // }
       ret = KRET_UNKNOWN_OUT_SHAPE;
     }
     PackageOutput(i, shape);
@@ -155,36 +158,18 @@ void AclKernelMod::CreateAclConverter() {
   MS_EXCEPTION_IF_NULL(converter_);
   converter_->Reset();
   converter_->ConvertToAclOpType(kernel_name_);
-  converter_->ResizeAclOpInputs(primitive_ptr_);
-  converter_->ConvertAttrToAclInput(primitive_ptr_->attrs(), kernel_name_, &input_to_host_array_);
+  converter_->ResizeAclOpInputs(primitive_);
+  converter_->ConvertAttrToAclInput(primitive_->attrs(), kernel_name_, &input_to_host_array_);
   if (!input_to_host_array_.empty()) {
     converter_->ConvertInputToAclAttr(input_to_host_array_, kernel_name_);
   }
   if (transform::AclHelper::IsPrintDebugString()) {
     ms_attr_str_.clear();
-    converter_->ConvertToAclAttr(primitive_ptr_->attrs(), kernel_name_, &ms_attr_str_);
+    converter_->ConvertToAclAttr(primitive_->attrs(), kernel_name_, &ms_attr_str_);
   } else {
-    converter_->ConvertToAclAttr(primitive_ptr_->attrs(), kernel_name_, nullptr);
+    converter_->ConvertToAclAttr(primitive_->attrs(), kernel_name_, nullptr);
   }
   converter_->ProcessRunnerSpecialInfo(kernel_name_, output_params_);
-}
-
-int AclKernelMod::Resize(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-                         const std::map<uint32_t, tensor::TensorPtr> &inputs_on_host) {
-  int ret = KRET_OK;
-  primitive_ptr_ = op_->GetPrim();
-  MS_ERROR_IF_NULL(primitive_ptr_);
-  kernel_name_ = primitive_ptr_->name();
-
-  this->inputs_ = inputs;
-  this->outputs_ = outputs;
-
-  GetInputInfo(inputs);
-  ret = GetOutputInfo(outputs);
-  input_to_host_array_.build(inputs_on_host);
-  CreateAclConverter();
-
-  return ret;
 }
 
 std::string AclKernelMod::DebugString() const {
@@ -209,35 +194,53 @@ std::string AclKernelMod::DebugString() const {
   return ss.str();
 }
 
-bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                          const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+int AclKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(WARNING) << "huaweidebug resize " << primitive_->name() << " inputs.size = " << inputs.size()
+                  << ", outputs.size = " << outputs.size();
+  // TODO(fanrui)
+  // this->inputs_ = inputs;
+  // this->outputs_ = outputs;
+
+  GetInputInfo(inputs);
+  int ret = GetOutputInfo(outputs);
+  // input_to_host_array_.build(inputs_on_host);
+  CreateAclConverter();
+  return ret;
+}
+
+bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                          const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  // TODO(fanrui)
+  MS_LOG(WARNING) << "huaweidebug launch " << primitive_->name() << " inputs.size = " << inputs.size()
+                  << ", outputs.size = " << outputs.size() << ", workspace.size = " << workspace.size();
   if (stream_ptr == nullptr) {
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
   }
 
   if (need_convert_host_tensor_) {
-    auto anf_node = anf_node_.lock();
-    MS_EXCEPTION_IF_NULL(anf_node);
-    auto cnode = anf_node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    std::set<int64_t> depend_list = abstract::GetValueDependArgIndices(cnode);
+    //     auto anf_node = anf_node_.lock();
+    //     MS_EXCEPTION_IF_NULL(anf_node);
+    //     auto cnode = anf_node->cast<CNodePtr>();
+    //     MS_EXCEPTION_IF_NULL(cnode);
+    // std::set<int64_t> depend_list = abstract::GetValueDependArgIndices(cnode);
+    std::set<int64_t> depend_list = abstract::GetValueDependArgIndices(primitive_);
     input_to_host_array_.clear();
-    for (size_t i = 0; i < inputs.size(); ++i) {
-      if (depend_list.find(i) != depend_list.end()) {
-        auto input_param = input_params_.at(i);
-        auto depended_value = GetDependValueTensor(inputs[i], input_param.data_type, input_param.ori_shape, stream_ptr);
-        if (depended_value == nullptr) {
-          continue;
-        }
-        input_to_host_array_.emplace(i, depended_value);
-      }
-    }
+    //     for (size_t i = 0; i < inputs.size(); ++i) {
+    //       if (depend_list.find(i) != depend_list.end()) {
+    //         auto input_param = input_params_.at(i);
+    //         auto depended_value = GetDependValueTensor(inputs[i], input_param.data_type, input_param.ori_shape,
+    //         stream_ptr); if (depended_value == nullptr) {
+    //           continue;
+    //         }
+    //         input_to_host_array_.emplace(i, depended_value);
+    //       }
+    //     }
     need_convert_host_tensor_ = false;
   }
 
   MS_EXCEPTION_IF_NULL(converter_);
-  converter_->ConvertToAclInput(primitive_ptr_, input_to_host_array_, inputs, input_params_);
+  converter_->ConvertToAclInput(primitive_, input_to_host_array_, inputs, input_params_);
   converter_->ConvertToAclOutput(kernel_name_, outputs, output_params_);
   converter_->SetRunnerSpecialInfo();
   // cppcheck-suppress unreadVariable
@@ -279,17 +282,12 @@ void AclKernelMod::SetDeviceInfo(const std::vector<std::string> &input_device_fo
   output_size_list_.resize(output_device_formats.size(), 0);
 }
 
-std::vector<TaskInfoPtr> AclKernelMod::GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
-                                               const std::vector<AddressPtr> &, uint32_t) {
-  MS_LOG(EXCEPTION) << "Acl kernels do not support task sink mode.";
-  return {};
-}
-
 void AclKernelMod::SyncOutputShape() {
   MS_EXCEPTION_IF_NULL(converter_);
   std::vector<std::vector<int64_t>> output_shape = converter_->SyncData();
   for (size_t i = 0; i < output_shape.size(); ++i) {
-    outputs_[i]->SetShapeVector(output_shape[i]);
+    // TODO(fanrui)
+    // outputs_[i]->SetShapeVector(output_shape[i]);
   }
 }
 

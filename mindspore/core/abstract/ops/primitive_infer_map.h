@@ -83,6 +83,7 @@ MS_CORE_API PrimitiveEvalImplMap *GetDeprecatedPrimitiveInferMapPtr();
 // get prim infer from infer map or deprecated infer map
 MS_CORE_API std::optional<StandardPrimitiveImplReg> GetPrimitiveInferImpl(const PrimitivePtr &primitive);
 
+MS_CORE_API std::set<int64_t> GetValueDependArgIndices(const PrimitivePtr &primitive);
 MS_CORE_API std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode);
 
 class RegisterStandardPrimitiveEvalHelper {
