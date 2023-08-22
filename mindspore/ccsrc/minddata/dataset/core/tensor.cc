@@ -205,6 +205,23 @@ Status Tensor::CreateFromNpString(py::array arr, std::shared_ptr<Tensor> *out) {
 
   return Status::OK();
 }
+Status Tensor::CreateFromPyArray(const TensorShape &shape, const DataType &type, const py::array &arr, TensorPtr *out) {
+  CHECK_FAIL_RETURN_UNEXPECTED(shape.known(), "Failed to create tensor, tensor shape is unknown.");
+  CHECK_FAIL_RETURN_UNEXPECTED(type != DataType::DE_UNKNOWN, "Failed to create tensor, data type is unknown.");
+  RETURN_UNEXPECTED_IF_NULL(out);
+  *out = std::make_shared<Tensor>(shape, type);
+  CHECK_FAIL_RETURN_UNEXPECTED(out != nullptr, "Failed to create tensor, std::make_shared failed.");
+  int64_t byte_size = (*out)->SizeInBytes();
+
+  // Don't allocate if we have a tensor with no elements.
+  if (byte_size != 0) {
+    return Status::OK();
+  }
+  (*out)->data_ = static_cast<unsigned char *>(arr.request().ptr);
+  (*out)->data_end_ = (*out)->data_ + byte_size;
+  (*out)->is_copy_ = true;
+  return Status::OK();
+}
 
 Status Tensor::CreateFromNpArray(const py::array &arr, std::shared_ptr<Tensor> *out) {
   RETURN_UNEXPECTED_IF_NULL(out);
@@ -239,7 +256,7 @@ Status Tensor::CreateFromNpArray(const py::array &arr, std::shared_ptr<Tensor> *
     RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape(shape), type, out));
     RETURN_IF_NOT_OK(CopyStridedArray((*out)->data_, data, shape, strides, (*out)->type_.SizeInBytes()));
   } else {
-    RETURN_IF_NOT_OK(Tensor::CreateFromMemory(TensorShape(shape), type, data, out));
+    RETURN_IF_NOT_OK(Tensor::CreateFromPyArray(TensorShape(shape), type, arr, out));
   }
   return Status::OK();
 }
@@ -410,7 +427,9 @@ Status Tensor::CopyStridedArray(unsigned char *dst, unsigned char *src, std::vec
 Tensor::~Tensor() {
   if (data_ != nullptr) {
     if (data_allocator_ != nullptr) {
-      data_allocator_->deallocate(data_);
+      if (!is_copy_) {
+        data_allocator_->deallocate(data_);
+      }
       data_ = nullptr;
       data_end_ = nullptr;
     } else {
