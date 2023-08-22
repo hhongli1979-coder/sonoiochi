@@ -1,6 +1,6 @@
 import pytest
 import numpy as onp
-from mindspore import Tensor, jit, GraphJit
+from mindspore import Tensor, jit
 
 
 def match_array(actual, expected, error=0, err_msg=''):
@@ -17,25 +17,25 @@ def match_array(actual, expected, error=0, err_msg=''):
         onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_list_with_input_tuple(a):
     res = list(a)
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_list_with_input_dict(a):
     res = list(a)
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_list_with_input_numpy_array(a):
     res = list(a)
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_list_with_input_numpy_tensor(a, b):
     res = list(a)
     res2 = list(b)

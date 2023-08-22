@@ -19,7 +19,7 @@ from copy import deepcopy
 import inspect
 import types
 import warnings
-from mindspore._c_expression import MindSporeJit_Enable, MindSporeJit_ShouldCompile, TestGraphIRCodeGen
+from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_compile, TestGraphIRCodeGen
 
 GraphJit_config_Default = {
     # replace call nn.Cell with call nn.Cell.construct
@@ -65,7 +65,7 @@ GraphJit_config_Default = {
 UNSUPPORTED_CODE_TYPE = (inspect.CO_GENERATOR | inspect.CO_COROUTINE |
                          inspect.CO_ASYNC_GENERATOR | inspect.CO_ITERABLE_COROUTINE)
 
-MindSporeJit_Enable()
+jit_mode_pi_enable()
 
 
 def GraphJit(fn=None, **kwvargs):
@@ -154,7 +154,7 @@ def GraphJit(fn=None, **kwvargs):
             raise RuntimeError(
                 '{}. generator, coroutine, awaitable function is unsupported'.format(fn))
 
-        if MindSporeJit_ShouldCompile(func_obj, config) is False:
+        if jit_mode_pi_compile(func_obj, config) is False:
             warnings.warn('add fn {} to compile failed '.format(fn))
 
         return fn

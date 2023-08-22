@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from mindspore import GraphJit, context, ops
+from mindspore import jit, context, ops
 import torch
 import os
 from mindspore.nn import Cell
@@ -139,7 +139,7 @@ class NetJit(Cell):
         self.w = Parameter(mw, name='w')
         self.b = Parameter(mb, name='b')
 
-    @GraphJit
+    @jit(mode="PIJit")
     def construct(self, x, y):
         out = self.w * x + self.b + y
         return out
@@ -172,7 +172,7 @@ class GradJit(Cell):
         self.get = get
 
     # condition 2
-    @GraphJit
+    @jit(mode="PIJit")
     def construct(self, x, y):
         # grad_net = self.net
         grad_net = ops.grad(self.net, self.pos, self.param, return_ids=True)
@@ -286,14 +286,14 @@ def test_grad_return_ids_pos0_graph(ms_func_condition1, ms_func_jit_condition2):
     '''
 
     # condition1
-    GraphJit(NetJit.construct)
+    jit(NetJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '1'
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos0_graph_condition1"))
     torch_grad, ms_grad = ms_func_condition1()
     compare_ms_and_torch(torch_grad, ms_grad)
     # condition2
-    GraphJit(GradJit.construct)
+    jit(GradJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '1'
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos0_graph_condition2"))
@@ -320,14 +320,14 @@ def test_grad_return_ids_pos0_pynative(ms_func_condition1, ms_func_condition2):
     '''
 
     # condition1
-    GraphJit(NetJit.construct)
+    jit(NetJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '0'
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos0_pynative_condition1"))
     torch_grad, ms_grad = ms_func_condition1()
     compare_ms_and_torch(torch_grad, ms_grad)
     # condition2
-    GraphJit(GradJit.construct)
+    jit(GradJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '0'
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos0_pynative_condition2"))
@@ -353,7 +353,7 @@ def test_grad_return_ids_pos01_graph(ms_func_condition1, ms_func_condition2):
         2. the result is the same as torch
     '''
 
-    GraphJit(NetJit.construct)
+    jit(NetJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '1'
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos01_graph_condition1"))
@@ -361,7 +361,7 @@ def test_grad_return_ids_pos01_graph(ms_func_condition1, ms_func_condition2):
     torch_grad, ms_grad = ms_func_condition1()
     compare_ms_and_torch(torch_grad, ms_grad)
     # method
-    GraphJit(GradJit.construct)
+    jit(GradJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '1'
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos01_graph_condition2"))
@@ -388,14 +388,14 @@ def test_grad_return_ids_pos01_pynative(ms_func_condition1, ms_func_condition2):
     '''
 
     # condition1
-    GraphJit(NetJit.construct)
+    jit(NetJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '0'
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos01_pynative_condition1"))
     torch_grad, ms_grad = ms_func_condition1()
     compare_ms_and_torch(torch_grad, ms_grad)
     # condition2
-    GraphJit(GradJit.construct)
+    jit(GradJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '0'
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos01_pynative_condition2"))
@@ -421,7 +421,7 @@ def test_grad_return_ids_weight_w_graph(ms_func_condition1, ms_func_condition2):
         2. the result is the same as torch
     '''
 
-    GraphJit(NetJit.construct)
+    jit(NetJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '1'
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_weight_w_graph_condition1"))
@@ -429,7 +429,7 @@ def test_grad_return_ids_weight_w_graph(ms_func_condition1, ms_func_condition2):
     torch_grad, ms_grad = ms_func_condition1()
     compare_ms_and_torch(torch_grad, ms_grad)
     # method
-    GraphJit(GradJit.construct)
+    jit(GradJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '1'
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_weight_w_graph_condition2"))
@@ -455,14 +455,14 @@ def test_grad_return_ids_weight_w_pynative(ms_func, ms_func_jit):
         2. the result is the same as torch
     '''
     # function
-    GraphJit(NetJit.construct)
+    jit(NetJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '0'
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_weight_w_pynative_condition1"))
     torch_grad, ms_grad = ms_func()
     compare_ms_and_torch(torch_grad, ms_grad)
     # method
-    GraphJit(GradJit.construct)
+    jit(GradJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '0'
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_weight_w_pynative_condition2"))
@@ -488,14 +488,14 @@ def test_grad_return_ids_weight_wb_graph(ms_func_condition1, ms_func_condition2)
         2. the result is the same as torch
     '''
     # function
-    GraphJit(NetJit.construct)
+    jit(NetJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '1'
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_weight_wb_graph_condition1"))
     torch_grad, ms_grad = ms_func_condition1()
     compare_ms_and_torch(torch_grad, ms_grad)
     # method
-    GraphJit(GradJit.construct)
+    jit(GradJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '1'
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_weight_wb_graph_condition2"))
@@ -521,14 +521,14 @@ def test_grad_return_ids_weight_wb_pynative(ms_func_condition1, ms_func_conditio
         2. the result is the same as torch
     '''
     # function
-    GraphJit(NetJit.construct)
+    jit(NetJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '0'
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_weight_wb_pynative_condition1"))
     torch_grad, ms_grad = ms_func_condition1()
     compare_ms_and_torch(torch_grad, ms_grad)
     # method
-    GraphJit(GradJit.construct)
+    jit(GradJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '0'
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_weight_wb_pynative_condition2"))
@@ -553,7 +553,7 @@ def test_grad_return_ids_pos_weight_graph(ms_func_condition1, ms_func_condition2
         1. the network run ok
         2. the result is the same as torch
     '''
-    GraphJit(NetJit.construct)
+    jit(NetJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '1'
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos_weight_graph_condition1"))
@@ -561,7 +561,7 @@ def test_grad_return_ids_pos_weight_graph(ms_func_condition1, ms_func_condition2
     torch_grad, ms_grad = ms_func_condition1()
     compare_ms_and_torch(torch_grad, ms_grad)
     # method
-    GraphJit(GradJit.construct)
+    jit(GradJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '1'
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos_weight_graph_condition2"))
@@ -586,7 +586,7 @@ def test_grad_return_ids_pos_weight_pynative(ms_func_condition1, ms_func_conditi
         1. the network run ok
         2. the result is the same as torch
     '''
-    GraphJit(NetJit.construct)
+    jit(NetJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '0'
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos_weight_pynative_condition1"))
@@ -594,7 +594,7 @@ def test_grad_return_ids_pos_weight_pynative(ms_func_condition1, ms_func_conditi
     torch_grad, ms_grad = ms_func_condition1()
     compare_ms_and_torch(torch_grad, ms_grad)
     # method
-    GraphJit(NetJit.construct)
+    jit(NetJit.construct, mode="PIJit")
     os.environ["MS_JIT"] = '0'
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos_weight_pynative_condition2"))

@@ -2,7 +2,7 @@ import pytest
 import numpy as np
 import mindspore.nn as nn
 import mindspore.common.dtype as mstype
-from mindspore import Tensor, context, Parameter, GraphJit
+from mindspore import Tensor, jit, context, Parameter
 from mindspore.ops import composite as C
 
 
@@ -12,7 +12,7 @@ class Net(nn.Cell):
         self.fc = nn.Dense(1, 1)
         self.forward_time = 0
 
-    @GraphJit
+    @jit(mode="PIJit")
     def construct(self, x):
         x = self.fc(x)
         self.forward_time = self.forward_time + 1

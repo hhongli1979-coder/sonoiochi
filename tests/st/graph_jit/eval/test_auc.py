@@ -1,12 +1,12 @@
 import math
 import numpy as np
 import pytest
-from mindspore import Tensor, GraphJit
+from mindspore import Tensor, jit
 from mindspore.train.metrics import ROC, auc
 from sklearn import metrics
 
 
-@GraphJit
+@jit(mode="PIJit")
 def auc_default():
     x = Tensor(np.array([[3, 0, 1], [1, 3, 0], [1, 0, 2]]))
     y = Tensor(np.array([[0, 2, 1], [1, 2, 1], [0, 0, 1]]))
@@ -20,7 +20,7 @@ def auc_default():
     assert math.isclose(res_mindspore, res_sklearn, abs_tol=0.001)
 
 
-@GraphJit
+@jit(mode="PIJit")
 def auc_reorder_true():
     x = Tensor(np.array([[3, 0, 1], [1, 3, 0], [1, 0, 2]]))
     y = Tensor(np.array([[0, 2, 1], [1, 2, 1], [0, 0, 1]]))
