@@ -202,7 +202,7 @@ int LiteOpActor::UpdateActorOutput() {
   auto output_kernels = subgraph_kernel->out_nodes();
   std::vector<kernel::KernelExec *> call_kernels{};
   for (auto output_kernel : output_kernels) {
-    if (output_kernel->type() == schema::PrimitiveType_Call) {
+    if (output_kernel->schema_type() == schema::PrimitiveType_Call) {
       call_kernels.push_back(output_kernel);
     }
   }

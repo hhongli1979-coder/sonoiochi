@@ -467,7 +467,7 @@ bool TrainSession::IsLossTensor(Tensor *tensor) {
 }
 
 bool TrainSession::AllInputsNeedScale(kernel::KernelExec *kernel) {
-  auto type = kernel->type();
+  auto type = kernel->schema_type();
   bool is_scale = false;
   switch (type) {
     case schema::PrimitiveType_AbsGrad:
@@ -778,10 +778,10 @@ void TrainSession::CompileTrainKernels() {
   }
   // For LSTM GPU operators are synchronized internally hence we need to add sync mechanizm to execution graph
   for (auto k : train_kernels) {
-    if (k->type() == schema::PrimitiveType_LSTMGradWeight) {
+    if (k->schema_type() == schema::PrimitiveType_LSTMGradWeight) {
       // Find PrimitiveType_LSTMGradData that matches this PrimitiveType_LSTMGradWeight
       for (auto mk : train_kernels) {
-        if (mk->type() == schema::PrimitiveType_LSTMGradData) {
+        if (mk->schema_type() == schema::PrimitiveType_LSTMGradData) {
           if (k->in_tensors().at(C2NUM)->tensor_name() == mk->in_tensors().at(0)->tensor_name()) {
             mk->AddOutKernel(k);
             k->AddInKernel(mk);
@@ -1111,17 +1111,18 @@ bool TrainSession::IsGradKernel(const kernel::KernelExec *kernel) const {
 }
 
 bool TrainSession::IsOptimizer(kernel::KernelExec *kernel) const {
-  return ((kernel->type() == schema::PrimitiveType_Adam) || (kernel->type() == schema::PrimitiveType_SGD) ||
-          (kernel->type() == schema::PrimitiveType_ApplyMomentum));
+  return ((kernel->schema_type() == schema::PrimitiveType_Adam) ||
+          (kernel->schema_type() == schema::PrimitiveType_SGD) ||
+          (kernel->schema_type() == schema::PrimitiveType_ApplyMomentum));
 }
 
 bool TrainSession::IsMaskOutput(kernel::KernelExec *kernel) const {
-  return (IsOptimizer(kernel) || (kernel->type() == schema::PrimitiveType_Assign));
+  return (IsOptimizer(kernel) || (kernel->schema_type() == schema::PrimitiveType_Assign));
 }
 
 bool TrainSession::IsBN(kernel::KernelExec *kernel) const {
-  return ((kernel->type() == schema::PrimitiveType_BatchNorm) ||
-          (kernel->type() == schema::PrimitiveType_FusedBatchNorm));
+  return ((kernel->schema_type() == schema::PrimitiveType_BatchNorm) ||
+          (kernel->schema_type() == schema::PrimitiveType_FusedBatchNorm));
 }
 
 int TrainSession::Resize(const std::vector<lite::Tensor *> &inputs, const std::vector<std::vector<int>> &dims) {
@@ -1404,8 +1405,8 @@ std::set<schema::PrimitiveType> inPlaceSupportedKernels = {
   mindspore::schema::PrimitiveType_Squeeze,    mindspore::schema::PrimitiveType_Unsqueeze};
 
 bool TrainSession::IsInPlaceKernel(kernel::KernelExec *kernel) {
-  if (inPlaceSupportedKernels.find(kernel->type()) != inPlaceSupportedKernels.end() &&
-      !(kernel->type() == mindspore::schema::PrimitiveType_Activation &&
+  if (inPlaceSupportedKernels.find(kernel->schema_type()) != inPlaceSupportedKernels.end() &&
+      !(kernel->schema_type() == mindspore::schema::PrimitiveType_Activation &&
         kernel->op_parameter()->type_ == schema::ActivationType_SIGMOID)) {
     return true;
   }

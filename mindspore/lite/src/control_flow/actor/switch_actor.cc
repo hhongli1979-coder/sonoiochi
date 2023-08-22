@@ -64,7 +64,7 @@ int LiteSwitchOpActor::SetSwitchLayerPartialNodes() {
 
 int LiteSwitchOpActor::GetSwitchAndCallNode(kernel::SubGraphKernel *subgraph_kernel) {
   for (auto &node : subgraph_kernel->nodes()) {
-    if (node->type() != schema::PrimitiveType_Call) {
+    if (node->schema_type() != schema::PrimitiveType_Call) {
       continue;
     }
     call_node_ = node;

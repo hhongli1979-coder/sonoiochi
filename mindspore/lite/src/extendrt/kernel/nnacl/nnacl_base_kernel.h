@@ -52,7 +52,11 @@ class NNACLBaseKernel : public BaseKernel {
   }
   const std::vector<InferTensor *> &in_tensors() const override { return lite_kernel_->in_tensors(); }
   const std::vector<InferTensor *> &out_tensors() const override { return lite_kernel_->out_tensors(); }
+<<<<<<< HEAD
   OpParameter *op_parameter() const override { return lite_kernel_->op_parameter(); }
+=======
+  OpParameter *op_parameter() const { return lite_kernel_->op_parameter(); }
+>>>>>>> add MSKernel and BaseKernel
 
  private:
   std::shared_ptr<LiteKernel> lite_kernel_;
