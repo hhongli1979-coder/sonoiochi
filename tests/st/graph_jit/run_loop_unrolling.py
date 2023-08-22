@@ -1,6 +1,6 @@
 import pytest
 import numpy as onp
-from mindspore import Tensor, GraphJit, ops
+from mindspore import Tensor, jit, ops
 from mindspore import numpy as np
 import mindspore.nn as nn
 
@@ -42,8 +42,8 @@ class ListTest():
             elem = elem + elem
         return elem
 
-    @GraphJit()
-    def test_graphjit(self):
+    @jit(mode="PIJit")
+    def test_pi_jit(self):
         elem = None
         for elem in self.list:
             elem = elem + elem
@@ -57,8 +57,8 @@ class ListTest():
         self.list.pop()
         return elem
 
-    @GraphJit()
-    def test_sideeffect_graphjit(self, x):
+    @jit(mode="PIJit")
+    def test_sideeffect_pi_jit(self, x):
         self.list.append(x)
         elem = None
         for elem in self.list:
@@ -79,7 +79,7 @@ def test_list():
     """
     test = ListTest()
     res = test.test()
-    ms_res = test.test_graphjit()
+    ms_res = test.test_pi_jit()
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
@@ -98,8 +98,8 @@ class CellListTest(nn.Cell):
             x = cell(x)
         return x
 
-    @GraphJit()
-    def test_graphjit(self, x):
+    @jit(mode="PIJit")
+    def test_pi_jit(self, x):
         for cell in self.cell_list:
             x = cell(x)
         return x
@@ -118,7 +118,7 @@ def test_celllist(input_x):
     """
     test = CellListTest()
     res = test.test(input_x)
-    ms_res = test.test_graphjit(input_x)
+    ms_res = test.test_pi_jit(input_x)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
@@ -135,5 +135,5 @@ def test_sideeffect(input_x):
     """
     test = ListTest()
     res = test.test_sideeffect(input_x)
-    ms_res = test.test_sideeffect_graphjit(input_x)
+    ms_res = test.test_sideeffect_pi_jit(input_x)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))

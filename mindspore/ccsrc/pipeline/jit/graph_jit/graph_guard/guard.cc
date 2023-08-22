@@ -34,7 +34,11 @@ static std::map<std::string, bool> g_mapDefaultConfig = {
 class ReprRecursionScope {
  public:
   explicit ReprRecursionScope(PyObject *v) : v_(v), stat_(Py_ReprEnter(v_)) {}
-  ~ReprRecursionScope() { Py_ReprLeave(v_); }
+  ~ReprRecursionScope() {
+    if (stat_ == 0) {
+      Py_ReprLeave(v_);
+    }
+  }
   PyObject *v_;
   int stat_;
 };
@@ -45,6 +49,10 @@ static bool CheckScalar(PyObject *obj) {
 }
 
 static bool CheckLiteral(PyObject *obj) {
+  if (obj == nullptr) {
+    return false;
+  }
+
   ReprRecursionScope scope(obj);
   if (scope.stat_ != 0) {
     return scope.stat_ > 0;

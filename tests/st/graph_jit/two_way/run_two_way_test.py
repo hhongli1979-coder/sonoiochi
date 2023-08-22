@@ -2,8 +2,8 @@ from two_way_case import result_match, two_way_test_condition1, two_way_test_con
 import pytest
 from mindspore import context
 
-# 1. For this test condition1 means class two_way_test_condition1 call weight_funtion_jit which has annotation "GraphJit".
-# 2. Condition2 means class two_way_test_condition2 gets annotation "GraphJit", then calls weight_funtion.
+# 1. For this test condition1 means class two_way_test_condition1 call weight_funtion_jit which has annotation "jit(toy_example, mode=\"PIJit\",...)".
+# 2. Condition2 means class two_way_test_condition2 gets annotation "jit(toy_example, mode=\"PIJit\",...)", then calls weight_funtion.
 # 3. Two_way_test_native means code run with Interpreter, the main using is to compare the results
 #    and verify the correctness.
 # 4. Details see two_way_case.py file.

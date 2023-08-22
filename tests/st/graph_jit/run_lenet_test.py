@@ -3,7 +3,7 @@ import pytest
 import numpy as onp
 import mindspore.nn as nn
 from mindspore.common.initializer import Normal
-from mindspore import GraphJit, context, Tensor, jit
+from mindspore import context, Tensor, jit
 from mindspore import numpy as np
 
 
@@ -148,7 +148,7 @@ class LeNet5Jit(nn.Cell):
             self.fc2 = nn.Dense(120, 84, weight_init=Normal(0.02))
             self.fc3 = nn.Dense(84, num_class, weight_init=Normal(0.02))
 
-    @GraphJit(config=cfg)
+    @jit(mode="PIJit", jit_config=cfg)
     def construct(self, x):
         x = self.conv1(x)
         x = self.relu(x)
@@ -171,7 +171,7 @@ def method_lenet(x):
     return res
 
 
-@GraphJit(config=cfg)
+@jit(mode="PIJit", jit_config=cfg)
 def func_lenet(x):
     net = LeNet5Org()
     res = net(x)
@@ -229,7 +229,7 @@ def test_method_lenet(func, ms_func, x):
     Expectation: the result match
     """
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True,
-                        save_graphs_path=("./lenet_method_GraphJit"))
+                        save_graphs_path=("./lenet_method_pi_jit"))
     onp.random.seed(0)
     res = func(x)
     context.set_context(mode=context.GRAPH_MODE,
@@ -253,7 +253,7 @@ def test_func_lenet(func, ms_func, x):
     Expectation: the result match
     """
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True,
-                        save_graphs_path=("./lenet_function_GraphJit"))
+                        save_graphs_path=("./lenet_function_pi_jit"))
     onp.random.seed(0)
     res = func(x)
     context.set_context(mode=context.GRAPH_MODE, save_graphs=True,

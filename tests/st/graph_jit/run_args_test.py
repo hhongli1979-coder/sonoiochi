@@ -1,6 +1,6 @@
 import pytest
 import numpy as onp
-from mindspore import Tensor, jit, GraphJit
+from mindspore import Tensor, jit
 from mindspore.nn import Cell
 import mindspore.nn as nn
 
@@ -25,32 +25,32 @@ def match_array(actual, expected, error=0, err_msg=''):
         onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
-@GraphJit
+@jit(mode="PIJit")
 def sum_args(a, b=1):
     return a + b
 
 
-@GraphJit
+@jit(mode="PIJit")
 def sum_args_vargs(a,  *args, b=1):
     return a + b + args[0]
 
 
-@GraphJit
+@jit(mode="PIJit")
 def sum_args_vargs_kwargs(a,  *args, b=1, **kwargs):
     return a + b + args[0] + kwargs["s"]
 
 
-@GraphJit
+@jit(mode="PIJit")
 def default_scalar_arg(a, b=1):
     return a, b
 
 
-@GraphJit
+@jit(mode="PIJit")
 def default_tuple_arg(a, b=(1, 2)):
     return a, b
 
 
-@GraphJit
+@jit(mode="PIJit")
 def default_scalar_arg_relu(a, b=1):
     relu = nn.ReLU()
     a = relu(a)
@@ -58,12 +58,12 @@ def default_scalar_arg_relu(a, b=1):
     return a, b
 
 
-@GraphJit
+@jit(mode="PIJit")
 def default_none_arg(a, b=None):
     return a, b
 
 
-@GraphJit
+@jit(mode="PIJit")
 def parser_key_value_unsed(a, **kwargs):
     return a
 
@@ -74,7 +74,7 @@ def parser_one_default_arg_scalar_in_subnet():
             super().__init__()
             self.relu = nn.ReLU()
 
-        @GraphJit
+        @jit(mode="PIJit")
         def construct(self, x, x1=4):
             if x1 == 4:
                 x = self.relu(x)
@@ -103,7 +103,7 @@ def parser_one_default_arg_scalar_use():
             super().__init__()
             self.relu = nn.ReLU()
 
-        @GraphJit
+        @jit(mode="PIJit")
         def construct(self, x, x1=4):
             if x1 == 4:
                 x = self.relu(x)
@@ -124,7 +124,7 @@ def parser_one_default_arg_tensor_tuple():
             super().__init__()
             self.relu = nn.ReLU()
 
-        @GraphJit
+        @jit(mode="PIJit")
         def construct(self, x=(Tensor(onp.full((2, 3), 2).astype(onp.float32)), Tensor(onp.full((3, 2), 4).astype(onp.float32)))):
             x = self.relu(x[0])
             x1 = self.relu(x[1])
@@ -153,7 +153,7 @@ def parser_three_default_mixed_args_subnet():
             super().__init__()
             self.relu = nn.ReLU()
 
-        @GraphJit
+        @jit(mode="PIJit")
         def construct(self, y, x=3, x1=None, x2=(1, 2)):
             if x == 3:
                 if x1 is None:
@@ -186,7 +186,7 @@ def parser_key_value_not_tensor():
         def __init__(self):
             super().__init__()
 
-        @GraphJit
+        @jit(mode="PIJit")
         def construct(self, y, **x):
             if x["a"] == 5:
                 y = y+y
@@ -211,7 +211,7 @@ def parser_key_value_not_tensor():
 
 def parser_args_var_kwargs_empty():
     class Net(nn.Cell):
-        @GraphJit
+        @jit(mode="PIJit")
         def construct(self, **kwargs):
             return kwargs
 
@@ -220,7 +220,7 @@ def parser_args_var_kwargs_empty():
 
 def parser_args_var_kwargs_add():
     class Net(nn.Cell):
-        @GraphJit
+        @jit(mode="PIJit")
         def construct(self, **kwargs):
             return kwargs["a"] + kwargs.get("b")
 
@@ -233,7 +233,7 @@ def parser_args_var_mixed_001():
     def return_x(*, x, **y):
         return x + y["c"]
 
-    @GraphJit
+    @jit(mode="PIJit")
     def func(a=3, **kwargs):
         x = return_x(x=Tensor([1]), c=a)
         return kwargs["b"] + x
@@ -248,8 +248,7 @@ def parser_args_var_mixed_002():
             return x - y
 
     class Net(nn.Cell):
-        GraphJit
-
+        @jit(mode="PIJit")
         def construct(self, a, *args, **kwargs):
             if args[0] >= 0:
                 out1 = a + len(args) + kwargs["d"] + 1

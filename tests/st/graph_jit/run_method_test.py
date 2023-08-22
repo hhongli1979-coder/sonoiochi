@@ -1,6 +1,6 @@
 import pytest
 import numpy as np
-from mindspore import Tensor, GraphJit, jit
+from mindspore import Tensor, jit
 import mindspore.ops as ops
 
 
@@ -23,7 +23,7 @@ class ExpandDimsTest():
         self.expandDims = ops.ExpandDims()
         self.axis = axis
 
-    @GraphJit
+    @jit(mode="PIJit")
     def test1(self, input_x):
         return self.expandDims(input_x, self.axis)
 

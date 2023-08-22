@@ -3,7 +3,7 @@ import numpy as np
 import mindspore.nn as nn
 import mindspore.ops.operations as P
 
-from mindspore import Tensor, GraphJit
+from mindspore import Tensor, jit
 from mindspore.common.initializer import TruncatedNormal
 
 
@@ -54,7 +54,7 @@ class LeNet5(nn.Cell):
         self.max_pool2d = nn.MaxPool2d(kernel_size=2, stride=2)
         self.reshape = P.Reshape()
 
-    @GraphJit
+    @jit(mode="PIJit")
     def construct(self, x):
         x = self.conv1(x)
         x = self.relu(x)

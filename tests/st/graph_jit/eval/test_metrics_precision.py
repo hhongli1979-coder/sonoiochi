@@ -4,10 +4,10 @@ import numpy as np
 import pytest
 from ignite import metrics
 from mindspore.train.metrics import Precision
-from mindspore import Tensor, GraphJit
+from mindspore import Tensor, jit
 
 
-@GraphJit
+@jit(mode="PIJit")
 def metrics_precision_tensor_default():
     x = np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]])
     y = np.array([1, 0, 1])
@@ -26,7 +26,7 @@ def metrics_precision_tensor_default():
     assert (out1 == out2).all()
 
 
-@GraphJit
+@jit(mode="PIJit")
 def metrics_precision_tensor_classification():
     x = np.array([[0.1, 0.3, 0.4, 0.2, 0.5, 0.7],
                   [0.5, 0.7, 0.3, 0.2, 0.5, 0.5],
@@ -47,7 +47,7 @@ def metrics_precision_tensor_classification():
     assert (out1 == out2).all()
 
 
-@GraphJit
+@jit(mode="PIJit")
 def metrics_precision_tensor_classification_true():
     x = np.array([[0.1, 0.3, 0.4, 0.2, 0.5, 0.61],
                   [0.5, 0.7, 0.3, 0.2, 0.5, 0.5],

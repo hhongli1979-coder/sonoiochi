@@ -1,7 +1,7 @@
 import mindspore as ms
 import numpy as np
 import pytest
-from mindspore import Tensor, jit, GraphJit, nn
+from mindspore import Tensor, jit, nn
 
 
 def match_array(actual, expected, error=0, err_msg=''):
@@ -25,7 +25,7 @@ def match_array(actual, expected, error=0, err_msg=''):
         np.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
-@GraphJit
+@jit(mode="PIJit")
 def accuracy_set_indexes2():
     x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]), ms.float32)
     y = Tensor(np.array([1, 0, 1]), ms.float32)
@@ -41,7 +41,7 @@ def accuracy_set_indexes2():
     return accuracy, accuracy1
 
 
-@GraphJit
+@jit(mode="PIJit")
 def accuracy_set_indexes4():
     x = Tensor(np.array([[0.2, 0.5], [0.3, 0.1], [0.9, 0.6]]), ms.float32)
     y = Tensor(np.array([1, 0, 1]), ms.float32)
