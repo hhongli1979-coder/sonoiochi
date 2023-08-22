@@ -35,7 +35,7 @@ namespace mindspore {
 namespace lite {
 class CompileNode {
  public:
-  explicit CompileNode(std::string name, const kernel::PrimitiveType &type) : name_(std::move(name)), type_(type) {}
+  CompileNode(std::string name, const kernel::PrimitiveType &type) : name_(std::move(name)), type_(type) {}
   static std::shared_ptr<CompileNode> Create(CNodePtr cnode);
 
   virtual ~CompileNode() = default;

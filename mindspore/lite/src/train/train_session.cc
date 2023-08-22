@@ -469,7 +469,7 @@ bool TrainSession::IsLossTensor(Tensor *tensor) {
 bool TrainSession::AllInputsNeedScale(kernel::KernelExec *kernel) {
   auto type = kernel->type();
   bool is_scale = false;
-  switch (type) {
+  switch (SchemaType(type)) {
     case schema::PrimitiveType_AbsGrad:
     case schema::PrimitiveType_AddFusion:
     case schema::PrimitiveType_SubFusion:
@@ -627,7 +627,7 @@ int TrainSession::Train() {
   virtual_batch_idx_ = 0;
   for (auto &kernel : this->train_kernels_) {
     MS_ASSERT(kernel != nullptr);
-    auto ret = kernel->Train();
+    auto ret = reinterpret_cast<kernel::LiteRTKernelExec *>(kernel)->Train();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << kernel->name() << " failed to set train mode";
       return RET_ERROR;
@@ -659,7 +659,7 @@ int TrainSession::Eval() {
   virtual_batch_idx_ = 0;
   for (auto &kernel : this->train_kernels_) {
     MS_ASSERT(kernel != nullptr);
-    auto ret = kernel->Eval();
+    auto ret = reinterpret_cast<kernel::LiteRTKernelExec *>(kernel)->Eval();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << kernel->name() << " failed to set eval mode";
       return RET_ERROR;
@@ -856,7 +856,7 @@ void TrainSession::CompileOptimizedKernels() {
     if (!IsOptimizer(kernel)) {
       for (auto it : kernel->in_tensors()) {
         if (std::find(out_tensor.begin(), out_tensor.end(), it) != out_tensor.end()) {
-          kernel->SetTrainable(true);
+          reinterpret_cast<kernel::LiteRTKernelExec *>(kernel)->SetTrainable(true);
           break;
         }
       }
@@ -1062,7 +1062,7 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
       }
     }
 
-    if (IsBN(kernel) && kernel->IsTrainable()) {
+    if (IsBN(kernel) && reinterpret_cast<kernel::LiteRTKernelExec *>(kernel)->IsTrainable()) {
       auto batchnorm = static_cast<kernel::LiteKernel *>(kernel->kernel());
       auto ret = batchnorm->SetupVirtualBatch(virtual_batch_multiplier_, momentum);
       if (ret != RET_OK) {

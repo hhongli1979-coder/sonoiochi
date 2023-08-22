@@ -25,6 +25,7 @@
 #include <memory>
 #include "src/litert/lite_kernel.h"
 #include "src/litert/executor.h"
+#include "src/litert/litert_kernel_exec.h"
 #include "src/common/log_adapter.h"
 #include "src/common/version_manager.h"
 #include "src/litert/cpu_info.h"
@@ -49,8 +50,8 @@ class IdentityKernel : public LiteKernel {
   int InferShape() override;
   int ReSize() override;
   int Run() override;
-  static KernelExec *Create(std::vector<lite::Tensor *> in_tensors, std::vector<lite::Tensor *> out_tensors,
-                            const lite::InnerContext *ctx);
+  static LiteRTKernelExec *Create(std::vector<lite::Tensor *> in_tensors, std::vector<lite::Tensor *> out_tensors,
+                                  const lite::InnerContext *ctx);
 
  protected:
   int schema_version_ = lite::SCHEMA_VERSION::SCHEMA_CUR;
