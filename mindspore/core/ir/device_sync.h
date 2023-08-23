@@ -27,7 +27,6 @@
 using std::string;
 
 namespace mindspore {
-using UserDataPtr = std::shared_ptr<UserData>;
 // Interface for data synchornize between device and host.
 class DeviceSync {
  public:
@@ -67,18 +66,21 @@ class DeviceSync {
 
   virtual ~DeviceSync() {}
 
-  virtual UserDataPtr user_data() const { return user_data_; }
-  virtual void set_user_data(const UserDataPtr &user_data) { user_data_ = user_data; }
   void set_is_view(bool is_view) { is_view_ = is_view; }
   bool is_view() { return is_view_; }
+  virtual const UserDataPtr &user_data() const { MS_LOG(EXCEPTION) << "Not implement exception"; }
+  virtual void set_user_data(const UserDataPtr &user_data) { MS_LOG(EXCEPTION) << "Not implement exception"; }
 
  protected:
   mutable size_t original_ref_count_{1};
   // It will be decreased in the running, and reset by original_ref_count_ when it is zero.
   mutable size_t ref_count_{1};
+<<<<<<< HEAD
   bool is_view_{false};
   // User data is the extra data required by the kernel launch in addition to device ptr.
   UserDataPtr user_data_{nullptr};
+=======
+>>>>>>> refactor device address via kernel tensor
 };
 using DeviceSyncPtr = std::shared_ptr<DeviceSync>;
 }  // namespace mindspore
