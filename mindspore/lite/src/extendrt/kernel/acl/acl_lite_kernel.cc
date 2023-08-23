@@ -79,6 +79,7 @@ int AclLiteKernel::InferShape() {
       auto new_output = out_tensors_.at(i);
       auto old_output = outputs_.at(i);
       new_output->set_shape64(old_output->GetShapeVector());
+      new_output->set_data_type(old_output->GetDtype());
     }
     return lite::RET_OK;
   }
