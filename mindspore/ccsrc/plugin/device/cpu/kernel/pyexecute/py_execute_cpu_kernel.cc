@@ -119,32 +119,32 @@ void Memcpy(void *addr, size_t addr_size, void *data, size_t data_size, size_t o
   }
 }
 
-void TensorToRawMemory(const tensor::TensorPtr &tensor, const AddressPtr &address, size_t offset = 0) {
+void TensorToRawMemory(const tensor::TensorPtr &tensor, const KernelTensor *address, size_t offset = 0) {
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(address);
-  Memcpy(address->addr, address->size, tensor->data_c(), tensor->Size(), offset);
+  Memcpy(address->device_ptr(), address->size(), tensor->data_c(), tensor->Size(), offset);
 }
 
-void ScalarToRawMemory(const py::object &obj, const AddressPtr &address, size_t offset = 0) {
+void ScalarToRawMemory(const py::object &obj, const KernelTensor *address, size_t offset = 0) {
   if (py::isinstance<py::bool_>(obj)) {
     bool data = py::cast<bool>(obj);
-    Memcpy(address->addr, address->size, &data, sizeof(bool), offset);
+    Memcpy(address->device_ptr(), address->size(), &data, sizeof(bool), offset);
     return;
   }
   if (py::isinstance<py::int_>(obj)) {
     int64_t data = py::cast<int64_t>(obj);
-    Memcpy(address->addr, address->size, &data, sizeof(int64_t), offset);
+    Memcpy(address->device_ptr(), address->size(), &data, sizeof(int64_t), offset);
     return;
   }
   if (py::isinstance<py::float_>(obj)) {
     float data = py::cast<float>(obj);
-    Memcpy(address->addr, address->size, &data, sizeof(float), offset);
+    Memcpy(address->device_ptr(), address->size(), &data, sizeof(float), offset);
     return;
   }
   MS_LOG(INTERNAL_EXCEPTION) << "Scalar to raw memory failed!";
 }
 
-void SequenceToWholeRawMemory(const py::sequence &obj, const AddressPtr &output) {
+void SequenceToWholeRawMemory(const py::sequence &obj, const std::vector<KernelTensor *> &output) {
   size_t obj_len = py::len(obj);
   for (size_t i = 0; i < obj_len; ++i) {
     auto element_obj = obj[i];
@@ -156,7 +156,7 @@ void SequenceToWholeRawMemory(const py::sequence &obj, const AddressPtr &output)
   }
 }
 
-void SequenceToSeparateMemory(const py::sequence &obj, const std::vector<AddressPtr> &outputs) {
+void SequenceToSeparateMemory(const py::sequence &obj, const std::vector<KernelTensor *> &outputs) {
   for (size_t i = 0; i < outputs.size(); ++i) {
     auto element_obj = obj[i];
     if (py::isinstance<tensor::Tensor>(element_obj)) {
@@ -167,7 +167,7 @@ void SequenceToSeparateMemory(const py::sequence &obj, const std::vector<Address
   }
 }
 
-void SequenceToRawMemory(const py::sequence &obj, const std::vector<AddressPtr> &outputs) {
+void SequenceToRawMemory(const py::sequence &obj, const std::vector<KernelTensor *> &outputs) {
   // The length of sequence and the length of output address have two relationship:
   //   1. The length is same: it means the abstract of PyExecute in frontend is AbstractSequence.
   //   2. The length of output address is 1: it means the abstract of PyExecute in frontend is AbstractAny.
@@ -180,8 +180,8 @@ void SequenceToRawMemory(const py::sequence &obj, const std::vector<AddressPtr> 
   SequenceToSeparateMemory(obj, outputs);
 }
 
-void PyExecuteOutputToRawMemory(const py::object &obj, const std::vector<AddressPtr> &outputs) {
   // This function will be moved to runtime compile pass later.
+void ToRawMemory(const py::object &obj, const std::vector<KernelTensor *> &outputs) {
   if (py::isinstance<tensor::Tensor>(obj)) {
     TensorToRawMemory(obj.cast<tensor::TensorPtr>(), outputs[0]);
     return;
@@ -201,8 +201,8 @@ void PyExecuteOutputToRawMemory(const py::object &obj, const std::vector<Address
 }
 }  // namespace
 
-bool PyExecuteCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                   const std::vector<AddressPtr> &outputs) {
+bool PyExecuteCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+                                   const std::vector<KernelTensor *> &outputs) {
   MS_LOG(DEBUG) << "Launch PyExecute(), inputs.size: " << inputs.size() << ", outputs: " << outputs.size();
   if (Py_IsInitialized() == 0) {
     MS_LOG(ERROR) << "Py_IsInitialized failed.";
