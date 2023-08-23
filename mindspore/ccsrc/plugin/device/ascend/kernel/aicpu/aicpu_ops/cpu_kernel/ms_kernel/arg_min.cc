@@ -104,7 +104,7 @@ uint32_t ArgMinCpuKernel::Compute(CpuKernelContext &ctx) {
 }
 
 template <typename T1, typename T2, typename T3>
-uint32_t ArgMinCpuKernel::ArgMinCompute(CpuKernelContext &ctx) {
+uint32_t ArgMinCpuKernel::ArgMinCompute(const CpuKernelContext &ctx) {
   // get x
   Tensor *input_data = ctx.Input(0);
   auto input_data_addr = reinterpret_cast<T1 *>(input_data->GetData());

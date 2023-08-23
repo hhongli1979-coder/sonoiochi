@@ -68,7 +68,7 @@ uint32_t BesselI0CpuKernel::Compute(CpuKernelContext &ctx) {
   return ret;
 }
 
-uint32_t BesselI0CpuKernel::ParallelForCompute(CpuKernelContext &ctx) {
+uint32_t BesselI0CpuKernel::ParallelForCompute(const CpuKernelContext &ctx) {
   int64_t data_num = ctx.Output(0)->NumElements();
   auto data_type = ctx.Input(0)->GetDataType();
 
@@ -117,7 +117,7 @@ uint32_t BesselI0CpuKernel::ParallelForCompute(CpuKernelContext &ctx) {
 }
 
 template <typename T>
-void BesselI0CpuKernel::BesselI0Compute(int64_t start, int64_t end, CpuKernelContext &ctx) {
+void BesselI0CpuKernel::BesselI0Compute(int64_t start, int64_t end, const CpuKernelContext &ctx) {
   auto input_x = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto output_y = reinterpret_cast<T *>(ctx.Output(0)->GetData());
 
@@ -166,7 +166,7 @@ void BesselI0CpuKernel::BesselI0Compute(int64_t start, int64_t end, CpuKernelCon
   }
 }
 
-void BesselI0CpuKernel::BesselI0ComputeFloat16(int64_t start, int64_t end, CpuKernelContext &ctx) {
+void BesselI0CpuKernel::BesselI0ComputeFloat16(int64_t start, int64_t end, const CpuKernelContext &ctx) {
   auto input_x = reinterpret_cast<Eigen::half *>(ctx.Input(0)->GetData());
   auto output_y = reinterpret_cast<Eigen::half *>(ctx.Output(0)->GetData());
 

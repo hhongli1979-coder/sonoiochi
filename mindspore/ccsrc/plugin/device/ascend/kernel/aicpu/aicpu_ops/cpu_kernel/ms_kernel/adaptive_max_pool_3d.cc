@@ -65,7 +65,7 @@ uint32_t AdaptiveMaxPool3dCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t AdaptiveMaxPool3dCpuKernel::AdaptiveMaxPool3dCheckAndSetShape(CpuKernelContext &ctx) {
+uint32_t AdaptiveMaxPool3dCpuKernel::AdaptiveMaxPool3dCheckAndSetShape(const CpuKernelContext &ctx) {
   auto x = ctx.Input(0);
   auto output_size = ctx.Input(1);
   auto y = ctx.Output(0);
@@ -116,7 +116,7 @@ int64_t AdaptiveMaxPool3dCpuKernel::ComputeStride(const std::vector<int64_t> &sh
 }
 
 template <typename T>
-uint32_t AdaptiveMaxPool3dCpuKernel::AdaptiveMaxPool3dCompute(CpuKernelContext &ctx) {
+uint32_t AdaptiveMaxPool3dCpuKernel::AdaptiveMaxPool3dCompute(const CpuKernelContext &ctx) {
   auto input_data = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto output_data = reinterpret_cast<T *>(ctx.Output(0)->GetData());
   auto indices_data = reinterpret_cast<int32_t *>(ctx.Output(1)->GetData());

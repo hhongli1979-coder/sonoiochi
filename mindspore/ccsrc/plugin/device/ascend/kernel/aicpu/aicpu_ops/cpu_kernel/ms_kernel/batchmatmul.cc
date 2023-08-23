@@ -35,7 +35,7 @@ const int64_t kParallelDataNum = 1024;
 
 namespace aicpu {
 template <typename T>
-uint32_t BatchMatMulCpuKernel::DoCompute(CpuKernelContext &ctx) {
+uint32_t BatchMatMulCpuKernel::DoCompute(const CpuKernelContext &ctx) {
   auto input0_tensor = ctx.Input(0);
   auto input0_tensor_shape = input0_tensor->GetTensorShape();
   int32_t input0_tensor_dims = input0_tensor_shape->GetDims();

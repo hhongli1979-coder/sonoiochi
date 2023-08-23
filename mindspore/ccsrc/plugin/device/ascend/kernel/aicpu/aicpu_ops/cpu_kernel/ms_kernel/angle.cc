@@ -66,7 +66,7 @@ uint32_t AngleCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t AngleCpuKernel::AngleCheck(CpuKernelContext &ctx) {
+uint32_t AngleCpuKernel::AngleCheck(const CpuKernelContext &ctx) {
   auto input_0 = ctx.Input(0);
   auto output_0 = ctx.Output(0);
   KERNEL_CHECK_NULLPTR(input_0->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.")
@@ -75,7 +75,7 @@ uint32_t AngleCpuKernel::AngleCheck(CpuKernelContext &ctx) {
 }
 
 template <typename T, typename t>
-uint32_t AngleCpuKernel::AngleCompute(CpuKernelContext &ctx) {
+uint32_t AngleCpuKernel::AngleCompute(const CpuKernelContext &ctx) {
   auto input = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto output = reinterpret_cast<t *>(ctx.Output(0)->GetData());
 

@@ -60,7 +60,7 @@ uint32_t BartlettWindowCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t BartlettWindowCpuKernel::BartlettWindowCheck(CpuKernelContext &ctx) {
+uint32_t BartlettWindowCpuKernel::BartlettWindowCheck(const CpuKernelContext &ctx) {
   auto input_info = ctx.Input(0);
   auto output_info = ctx.Output(0);
   DataType input_type = input_info->GetDataType();
@@ -85,7 +85,7 @@ uint32_t BartlettWindowCpuKernel::BartlettWindowCheck(CpuKernelContext &ctx) {
 }
 
 template <typename T, typename DT_VAL>
-uint32_t BartlettWindowCpuKernel::BartlettWindowCompute(CpuKernelContext &ctx) {
+uint32_t BartlettWindowCpuKernel::BartlettWindowCompute(const CpuKernelContext &ctx) {
   auto input_info = ctx.Input(0);
   auto output_info = ctx.Output(0);
   auto input_x = reinterpret_cast<T *>(input_info->GetData());

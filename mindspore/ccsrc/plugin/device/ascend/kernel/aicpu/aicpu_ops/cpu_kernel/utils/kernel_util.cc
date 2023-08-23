@@ -151,7 +151,7 @@ uint32_t NormalMathCheck(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t NormalCheck(CpuKernelContext &ctx, const uint32_t inputs_num, const uint32_t outputs_num) {
+uint32_t NormalCheck(const CpuKernelContext &ctx, const uint32_t inputs_num, const uint32_t outputs_num) {
   if (inputs_num != kDynamicInput) {
     KERNEL_CHECK_FALSE((ctx.GetInputsSize() >= inputs_num), KERNEL_STATUS_PARAM_INVALID,
                        "[%s] need [%u] inputs, but got [%u].", ctx.GetOpType().c_str(), inputs_num,

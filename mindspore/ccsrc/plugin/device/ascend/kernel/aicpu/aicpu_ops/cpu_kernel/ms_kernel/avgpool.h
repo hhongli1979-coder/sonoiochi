@@ -57,7 +57,7 @@ class AvgPoolCpuKernel : public CpuKernel {
   ~AvgPoolCpuKernel() override = default;
 
  protected:
-  uint32_t Compute(const CpuKernelContext &ctx) override;
+  uint32_t Compute(CpuKernelContext &ctx) override;
 
  private:
   uint32_t AvgPoolParamCheck(const CpuKernelContext &ctx);
@@ -69,7 +69,7 @@ class AvgPoolCpuKernel : public CpuKernel {
   uint32_t RealCompute(int64_t start, int64_t end, AvgPoolCalcArgs args, T *input0, T *output0);
 
   template <typename T>
-  uint32_t AvgPoolCompute(CpuKernelContext &ctx);
+  uint32_t AvgPoolCompute(const CpuKernelContext &ctx);
 };
 }  // namespace aicpu
 #endif  // AICPU_KERNELS_NORMALIZED_AVGPOOL_H_

@@ -231,7 +231,7 @@ RgbTuple hsv2rgb(const float h, const float s, const float v) {
 }
 
 template <typename T>
-uint32_t AdjustHueCpuKernel::DoCompute(CpuKernelContext &ctx, const ComputeOptions &options) {
+uint32_t AdjustHueCpuKernel::DoCompute(const CpuKernelContext &ctx, const ComputeOptions &options) {
   const Tensor *input = options.input;
   const Tensor *delta = options.delta;
   Tensor *output = options.output;
@@ -278,7 +278,7 @@ uint32_t AdjustHueCpuKernel::DoCompute(CpuKernelContext &ctx, const ComputeOptio
 }
 
 template <typename T>
-uint32_t AdjustHueCpuKernel::DoComputeHalf(CpuKernelContext &ctx, const ComputeOptions &options) {
+uint32_t AdjustHueCpuKernel::DoComputeHalf(const CpuKernelContext &ctx, const ComputeOptions &options) {
   const Tensor *input = options.input;
   const Tensor *delta = options.delta;
   Tensor *output = options.output;

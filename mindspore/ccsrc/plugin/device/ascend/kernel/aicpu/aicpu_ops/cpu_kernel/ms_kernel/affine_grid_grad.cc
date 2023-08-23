@@ -112,7 +112,7 @@ uint32_t AffineGridGradCpuKernel::Compute(CpuKernelContext &ctx) {
 }
 
 template <typename T0>
-uint32_t AffineGridGradCpuKernel::AffineGridGradCheck(CpuKernelContext &ctx) {
+uint32_t AffineGridGradCpuKernel::AffineGridGradCheck(const CpuKernelContext &ctx) {
   std::vector<int64_t> outputsize = ctx.Input(1)->GetTensorShape()->GetDimSizes();
   std::vector<int64_t> input0 = ctx.Input(0)->GetTensorShape()->GetDimSizes();
   auto input1 = reinterpret_cast<T0 *>(ctx.Input(1)->GetData());
@@ -135,7 +135,7 @@ uint32_t AffineGridGradCpuKernel::AffineGridGradCheck(CpuKernelContext &ctx) {
 }
 
 template <typename T, typename T0>
-uint32_t AffineGridGradCpuKernel::AffineGridGradCompute(CpuKernelContext &ctx) {
+uint32_t AffineGridGradCpuKernel::AffineGridGradCompute(const CpuKernelContext &ctx) {
   bool align_corners = false;
   AttrValue *align_corners_attr_ptr = ctx.GetAttr("align_corners");
   if (align_corners_attr_ptr) {
@@ -151,7 +151,7 @@ uint32_t AffineGridGradCpuKernel::AffineGridGradCompute(CpuKernelContext &ctx) {
 }
 
 template <typename T, typename T0>
-uint32_t AffineGridGradCpuKernel::AffineGridGradCompute_5D(CpuKernelContext &ctx, bool align_corners) {
+uint32_t AffineGridGradCpuKernel::AffineGridGradCompute_5D(const CpuKernelContext &ctx, bool align_corners) {
   auto *data_out_size = reinterpret_cast<T0 *>(ctx.Input(1)->GetData());
   auto D = *(data_out_size + x_size_D_5D);
   auto H = *(data_out_size + x_size_H_5D);
@@ -195,7 +195,7 @@ uint32_t AffineGridGradCpuKernel::AffineGridGradCompute_5D(CpuKernelContext &ctx
 }
 
 template <typename T0>
-Eigen::MatrixXf AffineGridGradCpuKernel::make_base_grid_5D(CpuKernelContext &ctx, Eigen::VectorXd vecX,
+Eigen::MatrixXf AffineGridGradCpuKernel::make_base_grid_5D(const CpuKernelContext &ctx, Eigen::VectorXd vecX,
                                                            Eigen::VectorXd vecY, Eigen::VectorXd vecZ) {
   auto *data_out_size = reinterpret_cast<T0 *>(ctx.Input(1)->GetData());
   auto D = *(data_out_size + x_size_D_5D);
@@ -243,7 +243,7 @@ Eigen::MatrixXf AffineGridGradCpuKernel::make_base_grid_5D(CpuKernelContext &ctx
 }
 
 template <typename T, typename T0>
-uint32_t AffineGridGradCpuKernel::DoCompute_5D(CpuKernelContext &ctx, Eigen::MatrixXf all) {
+uint32_t AffineGridGradCpuKernel::DoCompute_5D(const CpuKernelContext &ctx, Eigen::MatrixXf all) {
   auto *data_out_size = reinterpret_cast<T0 *>(ctx.Input(1)->GetData());
   auto N = data_out_size[0];
   auto D = *(data_out_size + x_size_D_5D);
@@ -285,7 +285,7 @@ uint32_t AffineGridGradCpuKernel::DoCompute_5D(CpuKernelContext &ctx, Eigen::Mat
 }
 
 template <typename T, typename T0>
-uint32_t AffineGridGradCpuKernel::AffineGridGradCompute_4D(CpuKernelContext &ctx, bool align_corners) {
+uint32_t AffineGridGradCpuKernel::AffineGridGradCompute_4D(const CpuKernelContext &ctx, bool align_corners) {
   auto *data_out_size = reinterpret_cast<T0 *>(ctx.Input(1)->GetData());
   auto H = *(data_out_size + x_size_H_4D);
   auto W = *(data_out_size + x_size_W_4D);
@@ -319,7 +319,7 @@ uint32_t AffineGridGradCpuKernel::AffineGridGradCompute_4D(CpuKernelContext &ctx
 }
 
 template <typename T0>
-Eigen::MatrixXf AffineGridGradCpuKernel::make_base_grid_4D(CpuKernelContext &ctx, Eigen::VectorXd vecX,
+Eigen::MatrixXf AffineGridGradCpuKernel::make_base_grid_4D(const CpuKernelContext &ctx, Eigen::VectorXd vecX,
                                                            Eigen::VectorXd vecY) {
   auto *data_out_size = reinterpret_cast<T0 *>(ctx.Input(1)->GetData());
   auto H = *(data_out_size + x_size_H_4D);
@@ -359,7 +359,7 @@ Eigen::MatrixXf AffineGridGradCpuKernel::make_base_grid_4D(CpuKernelContext &ctx
 }
 
 template <typename T, typename T0>
-uint32_t AffineGridGradCpuKernel::DoCompute_4D(CpuKernelContext &ctx, Eigen::MatrixXf all) {
+uint32_t AffineGridGradCpuKernel::DoCompute_4D(const CpuKernelContext &ctx, Eigen::MatrixXf all) {
   auto *data_out_size = reinterpret_cast<T0 *>(ctx.Input(1)->GetData());
   auto N = data_out_size[0];
   auto H = *(data_out_size + x_size_H_4D);
