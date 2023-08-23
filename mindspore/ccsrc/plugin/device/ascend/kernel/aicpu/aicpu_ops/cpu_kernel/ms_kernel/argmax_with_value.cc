@@ -30,7 +30,7 @@ const char *kArgMaxWithValue = "ArgMaxWithValue";
 
 namespace aicpu {
 template <class T>
-uint32_t ExecArgMaxWithValue(CpuKernelContext &ctx) {
+uint32_t ExecArgMaxWithValue(const CpuKernelContext &ctx) {
   // Get Tensors
   Tensor *input_tensor = ctx.Input(kFirstInputIndex);
   Tensor *indice_tensor = ctx.Output(kFirstOutputIndex);

@@ -204,7 +204,7 @@ inline std::uint32_t ExtraCheckAdjustSaturation(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-inline std::uint32_t CheckAdjustSaturation(CpuKernelContext &ctx, std::uint32_t inputs_num, std::uint32_t outputs_num) {
+inline std::uint32_t CheckAdjustSaturation(const CpuKernelContext &ctx, std::uint32_t inputs_num, std::uint32_t outputs_num) {
   return NormalCheck(ctx, kAdjustSaturationInputNum, kAdjustSaturationOutputNum) ? KERNEL_STATUS_PARAM_INVALID
                                                                                  : ExtraCheckAdjustSaturation(ctx);
 }

@@ -31,10 +31,10 @@ class BartlettWindowCpuKernel : public CpuKernel {
   uint32_t Compute(CpuKernelContext &ctx) override;
 
  private:
-  static uint32_t BartlettWindowCheck(CpuKernelContext &ctx);
+  static uint32_t BartlettWindowCheck(const CpuKernelContext &ctx);
 
   template <typename T, typename DT_VAL>
-  static uint32_t BartlettWindowCompute(CpuKernelContext &ctx);
+  static uint32_t BartlettWindowCompute(const CpuKernelContext &ctx);
 };
 }  // namespace aicpu
 #endif

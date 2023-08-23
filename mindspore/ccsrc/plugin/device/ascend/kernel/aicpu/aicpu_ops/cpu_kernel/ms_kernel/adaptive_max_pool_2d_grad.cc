@@ -68,7 +68,7 @@ void ComputeSingleThread(int64_t start, int64_t end, AdaptiveCalcArgs<SCALAR_T, 
 }
 
 template <typename SCALAR_T, typename INDICES_T>
-void AdaptiveMaxPool2dGradSingleOutFrame(CpuKernelContext &ctx, AdaptiveCalcArgs<SCALAR_T, INDICES_T> args) {
+void AdaptiveMaxPool2dGradSingleOutFrame(const CpuKernelContext &ctx, AdaptiveCalcArgs<SCALAR_T, INDICES_T> args) {
   auto data_num = ctx.Input(0)->GetTensorShape()->NumElements();
   if (data_num >= kParallelDataNumCHW) {
     uint32_t min_core_num = 1;
@@ -87,7 +87,7 @@ void AdaptiveMaxPool2dGradSingleOutFrame(CpuKernelContext &ctx, AdaptiveCalcArgs
 }
 
 template <typename SCALAR_T, typename INDICES_T>
-void AdaptiveMaxPool2dGradOutFrame(CpuKernelContext &ctx, AdaptiveCalcArgs<SCALAR_T, INDICES_T> args) {
+void AdaptiveMaxPool2dGradOutFrame(const CpuKernelContext &ctx, AdaptiveCalcArgs<SCALAR_T, INDICES_T> args) {
   auto data_num = ctx.Input(0)->GetTensorShape()->NumElements();
   if (data_num >= kParallelDataNumNCHW) {
     uint32_t min_core_num = 1;
@@ -127,7 +127,7 @@ void AdaptiveMaxPool2dGradOutFrame(CpuKernelContext &ctx, AdaptiveCalcArgs<SCALA
 }
 
 template <typename SCALAR_T, typename INDICES_T>
-uint32_t AdaptiveMaxPool2dGradOutCpuTemplate(CpuKernelContext &ctx) {
+uint32_t AdaptiveMaxPool2dGradOutCpuTemplate(const CpuKernelContext &ctx) {
   int64_t dim_w = 2;
   int64_t dim_h = 1;
   int64_t size_b = 1;

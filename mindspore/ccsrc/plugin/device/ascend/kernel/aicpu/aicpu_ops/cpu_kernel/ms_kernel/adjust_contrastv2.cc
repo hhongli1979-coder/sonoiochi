@@ -117,7 +117,7 @@ inline std::uint32_t ExtraCheckAdjustContrastv2(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-inline std::uint32_t CheckAdjustContrastv2(CpuKernelContext &ctx, std::uint32_t inputs_num, std::uint32_t outputs_num) {
+inline std::uint32_t CheckAdjustContrastv2(const CpuKernelContext &ctx, std::uint32_t inputs_num, std::uint32_t outputs_num) {
   return NormalCheck(ctx, kAdjustContrastv2InputNum, kAdjustContrastv2OutputNum) ? KERNEL_STATUS_PARAM_INVALID
                                                                                  : ExtraCheckAdjustContrastv2(ctx);
 }

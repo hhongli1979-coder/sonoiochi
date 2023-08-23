@@ -83,7 +83,7 @@ uint32_t GetOutputSize(int64_t input_size, int64_t kernel_size, int64_t stride, 
   return KERNEL_STATUS_OK;
 }
 
-uint32_t CheckAvgPoolGrad(CpuKernelContext &ctx) {
+uint32_t CheckAvgPoolGrad(const CpuKernelContext &ctx) {
   // Check whether input or output is nullptr
   Tensor *tensor_in_shape = ctx.Input(0);
   Tensor *out_backprop = ctx.Input(1);
@@ -149,7 +149,7 @@ uint32_t CheckAvgPoolGrad(CpuKernelContext &ctx) {
 }
 
 template <class T>
-uint32_t ComputeAvgPoolGradImpl(CpuKernelContext &ctx) {
+uint32_t ComputeAvgPoolGradImpl(const CpuKernelContext &ctx) {
   Tensor *tensor_in_shape = ctx.Input(0);
   EigenTensor tensor_in_shape_eigen_tensor(tensor_in_shape, tensor_in_shape->GetData());
   Tensor *out_backprop = ctx.Input(1);

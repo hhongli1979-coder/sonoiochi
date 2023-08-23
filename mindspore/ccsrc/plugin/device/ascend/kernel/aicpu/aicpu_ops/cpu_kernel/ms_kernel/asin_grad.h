@@ -30,13 +30,13 @@ class AsinGradCpuKernel : public CpuKernel {
   uint32_t Compute(CpuKernelContext &ctx) override;
 
  private:
-  static uint32_t AsinGradParamCheck(CpuKernelContext &ctx);
+  static uint32_t AsinGradParamCheck(const CpuKernelContext &ctx);
 
   template <typename T>
-  static uint32_t AsinGradComputeRealType(CpuKernelContext &ctx);
+  static uint32_t AsinGradComputeRealType(const CpuKernelContext &ctx);
 
   template <typename T>
-  static uint32_t AsinGradComputeFP16(CpuKernelContext &ctx);
+  static uint32_t AsinGradComputeFP16(const CpuKernelContext &ctx);
 
   template <typename T>
   static void SpecialCompute(int64_t start, int64_t end, const T *input1, const T *input2, T *output);

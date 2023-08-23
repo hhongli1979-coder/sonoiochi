@@ -71,7 +71,7 @@ inline std::uint32_t ExtraCheckAdjustHue(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-inline std::uint32_t CheckAdjustHue(CpuKernelContext &ctx, std::uint32_t inputs_num, std::uint32_t outputs_num) {
+inline std::uint32_t CheckAdjustHue(const CpuKernelContext &ctx, std::uint32_t inputs_num, std::uint32_t outputs_num) {
   return NormalCheck(ctx, kAdjustHueTwo, kAdjustHueOne) ? KERNEL_STATUS_PARAM_INVALID : ExtraCheckAdjustHue(ctx);
 }
 }  // namespace detail

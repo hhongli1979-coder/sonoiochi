@@ -30,7 +30,7 @@ const char *kArgMinWithValue = "ArgMinWithValue";
 
 namespace aicpu {
 template <class T>
-uint32_t ExecArgMinWithValue(CpuKernelContext &ctx) {
+uint32_t ExecArgMinWithValue(const CpuKernelContext &ctx) {
   // Get Tensors
   Tensor *input_tensor = ctx.Input(kFirstInputIndex);
   Tensor *indice_tensor = ctx.Output(kFirstOutputIndex);
