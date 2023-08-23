@@ -213,6 +213,11 @@ class TensorDataNumpy : public TensorData {
     return py::array(py::dtype(*buffer()), buffer()->shape, buffer()->strides, buffer()->ptr, owner);
   }
 
+  py::list py_list(const py::handle &owner = py::str()) const {
+    py::gil_scoped_acquire acquire;
+    return py::list(owner);
+  }
+
  private:
   void *buffer_data() const { return buffer_->ptr; }
   std::unique_ptr<py::buffer_info> const &buffer() const {
@@ -492,6 +497,19 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
   return py::array(py::dtype(info), info.shape, info.strides, info.ptr, owner);
 }
 
+py::list TensorPy::toList(const Tensor &tensor) {
+  py::gil_scoped_acquire acquire;
+  py::object owner = py::cast(tensor.data_ptr());
+  auto data_list= dynamic_cast<const TensorData *>(&tensor.data());
+  if (data_numpy != nullptr) {
+    // Return internal numpy array if tensor data is implemented base on it.
+    return data_numpy->py_list(owner);
+  }
+  // Otherwise, create numpy array by buffer protocol.
+  auto info = GetPyBufferInfo(tensor);
+  return py::list(owner);
+}
+
 void TensorPy::Offload(const Tensor &tensor) {
   py::gil_scoped_release gil_release;
   if (tensor.NeedWait()) {
@@ -765,6 +783,17 @@ void RegMetaTensor(const py::module *m) {
                              )mydelimiter")
     .def("dim", &Tensor::DataDim, R"mydelimiter(
                              Get tensor's data dimension.
+
+                             Returns:
+                                 int, the dimension of tensor.
+
+                             Examples:
+                                 >>> data = mindspore.Tensor(np.ones((2, 3)))
+                                 >>> data.dim()
+                                 2
+                             )mydelimiter")
+    .def("tolist", &Tensor::toList, R"mydelimiter(
+                             Convert Tensor data to Python list.
 
                              Returns:
                                  int, the dimension of tensor.
