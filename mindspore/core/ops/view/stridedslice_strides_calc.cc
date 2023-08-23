@@ -17,13 +17,29 @@
 
 namespace mindspore::ops {
 constexpr size_t kStridedSliceInputsNum = 4;
-void ConvertNegToPos(std::vector<int64_t> *index_shape, const std::vector<int64_t> &tensor_shape) {
-  if (index_shape->size() != tensor_shape.size()) {
+void ConvertNegToPos(std::vector<int64_t> *begin, std::vector<int64_t> *end, const std::vector<int64_t> &tensor_shape) {
+  if (begin->size() != tensor_shape.size()) {
     MS_EXCEPTION(ValueError) << "Convert shape size is not equal";
   }
-  for (size_t i = 0; i < index_shape->size(); ++i) {
-    if ((*index_shape)[i] < 0) {
-      (*index_shape)[i] += tensor_shape[i];
+  if (end->size() != tensor_shape.size()) {
+    MS_EXCEPTION(ValueError) << "Convert shape size is not equal";
+  }
+  for (size_t i = 0; i < tensor_shape.size(); ++i) {
+    if ((*begin)[i] < 0) {
+      (*begin)[i] += tensor_shape[i];
+    }
+    if ((*end)[i] < 0) {
+      (*end)[i] += tensor_shape[i];
+    }
+    if ((*begin)[i] < 0) {
+      (*begin)[i] = 0;
+    } else if ((*begin)[i] >= tensor_shape[i]) {
+      (*begin)[i] = tensor_shape[i];
+    }
+    if ((*end)[i] < (*begin)[i]) {
+      (*end)[i] = (*begin)[i];
+    } else if ((*end)[i] >= tensor_shape[i]) {
+      (*end)[i] = tensor_shape[i];
     }
   }
 }
@@ -81,8 +97,7 @@ TensorStorageInfoPtr StridedSliceCalc(const PrimitivePtr &prim, const std::vecto
   VectorEmplace(&begin, 0, size);
   VectorEmplace(&end, size, size);
   VectorEmplace(&step, 1, size);
-  ConvertNegToPos(&begin, old_shape);
-  ConvertNegToPos(&end, old_shape);
+  ConvertNegToPos(&begin, &end, old_shape);
 
   for (size_t i = 0; i < begin.size(); ++i) {
     storage_offset += begin[i] * old_strides[i];
