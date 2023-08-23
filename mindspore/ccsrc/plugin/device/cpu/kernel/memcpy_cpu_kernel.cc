@@ -36,21 +36,22 @@ bool MemcpyCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   return true;
 }
 
-bool MemcpyCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                                const std::vector<kernel::AddressPtr> &outputs) {
+bool MemcpyCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
+                                const std::vector<kernel::KernelTensor *> &,
+                                const std::vector<kernel::KernelTensor *> &outputs) {
   if (inputs.empty()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the inputs can not be empty.";
   }
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMemcpyOutputsNum, kernel_name_);
-  if (inputs[0]->size != outputs[0]->size) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the size of 'input_x': {" << inputs[0]->size
-                      << "} is not equal to the size of the first output: {" << outputs[0]->size << "}";
+  if (inputs[0]->size() != outputs[0]->size()) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the size of 'input_x': {" << inputs[0]->size()
+                      << "} is not equal to the size of the first output: {" << outputs[0]->size() << "}";
   }
-  if (inputs[0]->addr == outputs[0]->addr) {
+  if (inputs[0]->device_ptr() == outputs[0]->device_ptr()) {
     return true;
   }
-  const auto *input_addr = reinterpret_cast<unsigned char *>(inputs[0]->addr);
-  auto *output_addr = reinterpret_cast<unsigned char *>(outputs[0]->addr);
+  const auto *input_addr = reinterpret_cast<unsigned char *>(inputs[0]->device_ptr());
+  auto *output_addr = reinterpret_cast<unsigned char *>(outputs[0]->device_ptr());
   int cp_ret = EOK;
   auto task = [input_addr, output_addr, &cp_ret](size_t start, size_t end) {
     // the max size allowed by memcpy_s is SECUREC_MEM_MAX_LEN. If end - start > SECUREC_MEM_MAX_LEN,
@@ -65,7 +66,7 @@ bool MemcpyCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, c
       }
     } while (start < end);
   };
-  ParallelLaunchAutoSearch(task, outputs[0]->size, this, &parallel_search_info_);
+  ParallelLaunchAutoSearch(task, outputs[0]->size(), this, &parallel_search_info_);
   if (cp_ret != EOK) {
     MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", memcpy error, errorno: " << cp_ret;
   }

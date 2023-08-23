@@ -32,8 +32,8 @@ class GatherFwdGpuKernelMod : public NativeGpuKernelMod {
   GatherFwdGpuKernelMod() {}
   ~GatherFwdGpuKernelMod() = default;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+              const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
     if (!kernel_func_) {
       MS_LOG(ERROR) << "GatherFwdGpu's kernel function is not initialized.";
       return false;
@@ -53,14 +53,14 @@ class GatherFwdGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   template <typename T, typename S>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                    const std::vector<AddressPtr> &outputs, void *stream_ptr);
+  bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                    const std::vector<KernelTensor *> &outputs, void *stream_ptr);
 
   bool SetDimParam(int64_t dim_value);
 
-  using GatherFwdFunc =
-    std::function<bool(GatherFwdGpuKernelMod *, const std::vector<kernel::AddressPtr> &,
-                       const std::vector<kernel::AddressPtr> &, const std::vector<kernel::AddressPtr> &, void *)>;
+  using GatherFwdFunc = std::function<bool(GatherFwdGpuKernelMod *, const std::vector<kernel::KernelTensor *> &,
+                                           const std::vector<kernel::KernelTensor *> &,
+                                           const std::vector<kernel::KernelTensor *> &, void *)>;
 
   GatherFwdFunc kernel_func_;
   static std::vector<std::pair<KernelAttr, GatherFwdFunc>> func_list_;

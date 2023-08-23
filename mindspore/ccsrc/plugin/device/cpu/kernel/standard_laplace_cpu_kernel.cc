@@ -36,14 +36,14 @@ void StandardLaplace(float *output, std::uniform_real_distribution<float> distri
 }
 
 void LaunchStandardLaplace(StandardLaplaceCpuKernelMod *content, unsigned int seed,
-                           const std::vector<AddressPtr> &outputs) {
+                           const std::vector<KernelTensor *> &outputs) {
   MS_ERROR_IF_NULL_WO_RET_VAL(content);
   MS_ERROR_IF_NULL_WO_RET_VAL(outputs[kIndex0]);
-  MS_ERROR_IF_NULL_WO_RET_VAL(outputs[kIndex0]->addr);
+  MS_ERROR_IF_NULL_WO_RET_VAL(outputs[kIndex0]->device_ptr());
 
-  auto output = reinterpret_cast<float *>(outputs[kIndex0]->addr);
+  auto output = reinterpret_cast<float *>(outputs[kIndex0]->device_ptr());
   // multithreading
-  size_t lens = outputs[kIndex0]->size / sizeof(float);
+  size_t lens = outputs[kIndex0]->size() / sizeof(float);
   auto thread_pool = GetActorMgrInnerThreadPool();
   size_t max_thread_num = thread_pool->GetKernelThreadNum();
   size_t thread_num = lens < static_cast<size_t>(kRandomBlockSize) * max_thread_num
@@ -74,9 +74,9 @@ bool StandardLaplaceCpuKernelMod::Init(const BaseOperatorPtr &base_operator, con
   return true;
 }
 
-bool StandardLaplaceCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                         const std::vector<kernel::AddressPtr> &,
-                                         const std::vector<kernel::AddressPtr> &outputs) {
+bool StandardLaplaceCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
+                                         const std::vector<kernel::KernelTensor *> &,
+                                         const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kStandardLaplaceInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kStandardLaplaceOutputsNum, kernel_name_);
   unsigned int RNG_seed = 0;
