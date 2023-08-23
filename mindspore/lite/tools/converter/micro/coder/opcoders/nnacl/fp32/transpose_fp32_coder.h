@@ -20,6 +20,8 @@
 #include <string>
 #include "coder/opcoders/op_coder.h"
 #include "nnacl/transpose_parameter.h"
+#include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
+
 namespace mindspore::lite::micro::nnacl {
 class TransposeFp32Coder : public OperatorCoder {
  public:
@@ -33,20 +35,23 @@ class TransposeFp32Coder : public OperatorCoder {
 
   int DoCode(CoderContext *const context) override;
 
-  int Resize();
-
-  int Init();
+  int ReSize(CoderContext *const context) override;
 
  protected:
   int ComputeOfflineInfo();
+  int OptimizeShape();
   virtual int ResetStatus();
   TransposeParameter *param_{nullptr};
   int dims_{0};
+  bool is_valid_{true};
 
  private:
   void GetNHNCTransposeFunc();
   std::string NHNCTransposeFunc_;
   int nhnc_param_[3];
+  int out_shape_[MAX_TRANSPOSE_DIM_SIZE] = {0};
+  std::vector<int> in_shape_;
+  std::vector<int> perm_;
 };
 }  // namespace mindspore::lite::micro::nnacl
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP32_TRANSPOSE_FP32_CODER_H_
