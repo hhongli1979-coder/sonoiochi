@@ -18,8 +18,8 @@
 
 #include <memory>
 #include <string>
-#include "pipeline/jit/graph_jit/graph_compiler/ir/node.h"
-#include "pipeline/jit/graph_jit/graph_compiler/ir/scope.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pijit_ir/node.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pijit_ir/scope.h"
 #include "pybind11/stl.h"
 
 namespace mindspore {

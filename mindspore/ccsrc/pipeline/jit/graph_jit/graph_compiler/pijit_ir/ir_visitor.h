@@ -17,10 +17,10 @@
 #define MINDSPORE_JIT_GRAPH_IR_VISITOR_H_
 
 #include <algorithm>
-#include "pipeline/jit/graph_jit/graph_compiler/ir/ctrl_flow.h"
-#include "pipeline/jit/graph_jit/graph_compiler/ir/custom_nodes.h"
-#include "pipeline/jit/graph_jit/graph_compiler/ir/functor.h"
-#include "pipeline/jit/graph_jit/graph_compiler/ir/value.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pijit_ir/ctrl_flow.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pijit_ir/custom_nodes.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pijit_ir/functor.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pijit_ir/value.h"
 
 namespace mindspore {
 namespace jit {

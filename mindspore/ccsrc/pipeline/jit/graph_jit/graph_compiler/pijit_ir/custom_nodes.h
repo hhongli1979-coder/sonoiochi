@@ -19,7 +19,7 @@
 #include <memory>
 #include <string>
 #include "pipeline/jit/graph_jit/pydef.h"
-#include "pipeline/jit/graph_jit/graph_compiler/ir/operation.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pijit_ir/operation.h"
 
 namespace mindspore {
 namespace jit {
