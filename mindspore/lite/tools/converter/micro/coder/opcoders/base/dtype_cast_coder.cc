@@ -63,9 +63,8 @@ int DTypeCastCoder::CastToFloat32(CoderContext *const context, TypeId input_data
   if (cast_to_fp32_func.find(input_data_type) == cast_to_fp32_func.end()) {
     MS_LOG(ERROR) << "Unsupported datatype from " << input_data_type << " cast to " << output_data_type;
     return RET_ERROR;
-  } else {
-    code.CodeFunction(cast_to_fp32_func[input_data_type], input_tensor_, output_tensor_, data_num);
   }
+  code.CodeFunction(cast_to_fp32_func[input_data_type], input_tensor_, output_tensor_, data_num);
   context->AppendCode(code.str());
   return RET_OK;
 }
@@ -73,21 +72,11 @@ int DTypeCastCoder::CastToFloat32(CoderContext *const context, TypeId input_data
 int DTypeCastCoder::CastToFloat16(CoderContext *const context, TypeId input_data_type, TypeId output_data_type,
                                   const int data_num) {
   Serializer code;
-  code << "#ifdef ENABLE_FP16\n";
   if (cast_to_fp16_func.find(input_data_type) == cast_to_fp16_func.end()) {
     MS_LOG(ERROR) << "Unsupported datatype from " << input_data_type << " cast to " << output_data_type;
     return RET_ERROR;
-  } else {
-    code.CodeFunction(cast_to_fp16_func[input_data_type], input_tensor_, output_tensor_, data_num);
   }
-  code << "#else\n";
-  if (input_data_type == kNumberTypeFloat32) {
-    code.CodeFunction("Float32ToFp16", input_tensor_, output_tensor_, data_num);
-  } else {
-    MS_LOG(ERROR) << "Unsupported datatype from " << input_data_type << " cast to " << output_data_type;
-    return RET_ERROR;
-  }
-  code << "#endif\n";
+  code.CodeFunction(cast_to_fp16_func[input_data_type], input_tensor_, output_tensor_, data_num);
   context->AppendCode(code.str());
   return RET_OK;
 }
@@ -99,9 +88,8 @@ int DTypeCastCoder::CastToOtherType(CoderContext *const context, TypeId input_da
     MS_LOG(ERROR) << "Unsupported input or output data type, input data type " << input_data_type
                   << ", output data type " << output_data_type;
     return RET_ERROR;
-  } else {
-    code.CodeFunction(cast_to_other_func[{input_data_type, output_data_type}], input_tensor_, output_tensor_, data_num);
   }
+  code.CodeFunction(cast_to_other_func[{input_data_type, output_data_type}], input_tensor_, output_tensor_, data_num);
   context->AppendCode(code.str());
   return RET_OK;
 }
