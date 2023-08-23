@@ -27,12 +27,15 @@ class SoftMaxFP16Coder final : public SoftmaxBaseCoder {
 
   int Prepare(CoderContext *const context) override;
 
+  int ReSize(CoderContext *const context) override;
+
   int DoCode(CoderContext *const context) override;
 
   ~SoftMaxFP16Coder() override = default;
 
  private:
   float16 *sum_data_{nullptr};
+  std::string sum_data_str_;
 };
 }  // namespace mindspore::lite::micro::nnacl
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP16_SOFTMAX_FP16_CODER_H_

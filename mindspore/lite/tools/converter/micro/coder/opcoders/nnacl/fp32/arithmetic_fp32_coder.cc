@@ -268,7 +268,6 @@ int ArithmeticFP32Coder::Prepare(CoderContext *const context) {
     }
   }
   InitRunFunction(primitive_type);
-  MS_CHECK_RET_CODE(ReSize(context), "do arithmetic ReSize fail!");
   return RET_OK;
 }
 

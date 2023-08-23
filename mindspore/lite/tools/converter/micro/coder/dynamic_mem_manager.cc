@@ -115,4 +115,26 @@ std::string DynamicMemManager::AllocWorkSpace(size_t size, int index) {
   return "(" + std::string(kBufferPrefixName) + " + " + std::string(kBufferPrefixName) + "[" +
          std::to_string(offsets_all_scenes_.begin()->second.size() - 1) + "])";
 }
+
+std::string DynamicMemManager::AllocWorkSpace(size_t size) {
+  if (index_ < 0 || static_cast<size_t>(index_) >= buffer_sizes_.size()) {
+    return "";
+  }
+  if (static_cast<size_t>(index_) + 1 >= workspaces_.size()) {
+    workspaces_.insert(workspaces_.end(), index_ + 1 - workspaces_.size(), 0);
+  }
+  if (workspaces_[index_] < size) {
+    workspaces_[index_] = size;
+  }
+  if (kBufferPrefixName == nullptr) {
+    MS_LOG(ERROR) << "Buffer is a nullptr.";
+    return "";
+  }
+  if (kOffsetPrefixName == nullptr) {
+    MS_LOG(ERROR) << "Offset is a nullptr.";
+    return "";
+  }
+  return "(" + std::string(kBufferPrefixName) + " + " + kOffsetPrefixName + "[" +
+         std::to_string(offsets_all_scenes_.begin()->second.size() - 1) + "])";
+}
 }  // namespace mindspore::lite::micro
