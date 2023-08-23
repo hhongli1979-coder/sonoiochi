@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,36 +19,32 @@
 
 #include <string>
 #include <memory>
+#include "utils/info.h"
 
 namespace mindspore {
-class TraceInfo;
-using TraceInfoPtr = std::shared_ptr<TraceInfo>;
-class Location;
-using LocationPtr = std::shared_ptr<Location>;
-class DebugInfo;
-using DebugInfoPtr = std::shared_ptr<DebugInfo>;
-
 class TraceInfo {
  public:
-  explicit TraceInfo(const DebugInfoPtr &info) : debug_info_(info) {}
+  explicit TraceInfo(const DebugInfoPtr &info) {
+    if (info != nullptr) {
+      trace_info_ = info->trace_info();
+    }
+  }
   TraceInfo(const TraceInfo &other) = default;
   TraceInfo &operator=(const TraceInfo &) = default;
   virtual ~TraceInfo() = default;
   virtual std::string name() const { return ""; }
   virtual std::string symbol() const { return ""; }
   virtual std::string full_name() const { return name(); }
-  virtual TraceInfoPtr clone() { return std::make_shared<TraceInfo>(*this); }
-  virtual std::string action_name() const { return ""; }
-  std::string GetActionBetweenNode(const DebugInfoPtr &info) const;
-  void set_debug_info(const DebugInfoPtr &info) { debug_info_ = info; }
-  const DebugInfoPtr &debug_info() const { return debug_info_; }
+  virtual std::shared_ptr<TraceInfo> clone() { return std::make_shared<TraceInfo>(*this); }
+  void set_trace_info(const std::shared_ptr<TraceInfo> &info) { trace_info_ = info; }
+  const std::shared_ptr<TraceInfo> &trace_info() const { return trace_info_; }
   template <typename T>
   bool isa() const {
     return dynamic_cast<const T *>(this) != nullptr;
   }
 
  protected:
-  DebugInfoPtr debug_info_;
+  std::shared_ptr<TraceInfo> trace_info_;
 };
 
 #define MS_DECLARE_TRACE_NAME_SYMBOL(trace_name, trace_symbol) \

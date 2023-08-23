@@ -276,7 +276,6 @@ CNodePtr KernelGraph::NewCNodeWithInfos(const std::vector<AnfNodePtr> &inputs, c
   if (ori_cnode != nullptr) {
     cnode->set_attrs(ori_cnode->attrs());
     cnode->set_primal_attrs(ori_cnode->primal_attrs());
-    cnode->set_primal_debug_infos(ori_cnode->primal_debug_infos());
   }
   return cnode;
 }

@@ -22,6 +22,7 @@
 #include <sstream>
 #include <vector>
 #include <queue>
+#include <limits>
 
 #include "mindspore/core/ops/structure_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
@@ -33,14 +34,28 @@
 #include "utils/anf_utils.h"
 
 namespace mindspore {
-AnfNode::AnfNode(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
+AnfNode::AnfNode(const FuncGraphPtr &func_graph)
     : func_graph_(FuncGraphWeakPtr(func_graph)),
       abstract_(nullptr),
-      debug_info_(std::move(debug_info)),
       fullname_with_scope_(""),
-      scope_(ScopeManager::GetInstance().GetCurrentScope()) {}
+      scope_(ScopeManager::GetInstance().GetCurrentScope()) {
+  unique_id_ = gen_unique_id();
+  unique_id_through_copy_ = unique_id_;
+  auto top_action = NodeTransGuard::GetTopAction();
+  if (top_action == nullptr) {
+    debug_info_ = std::make_shared<NodeDebugInfo>();
+    return;
+  }
+  top_action->DoAction(this);
+}
 
-AnfNode::AnfNode(const FuncGraphPtr &func_graph) : AnfNode(func_graph, std::make_shared<NodeDebugInfo>()) {}
+size_t AnfNode::gen_unique_id() {
+  static std::atomic<size_t> cur_unique_id{0};
+  if (cur_unique_id == std::numeric_limits<size_t>::max()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "unique id overflow";
+  }
+  return ++cur_unique_id;
+}
 
 void AnfNode::accept(AnfIrVisitor *) {}
 
@@ -71,9 +86,6 @@ NodeDebugInfoPtr AnfNode::debug_info() {
 void AnfNode::set_debug_info(const NodeDebugInfoPtr &debug_info) {
   MS_EXCEPTION_IF_NULL(debug_info);
   debug_info_ = debug_info;
-  if (debug_info_->get_node() == nullptr) {
-    debug_info_->set_node(shared_from_base<AnfNode>());
-  }
 }
 
 std::size_t AnfNode::hash() const { return PointerHash<AnfNode>{}(this); }
@@ -88,9 +100,15 @@ std::string AnfNode::DebugString(bool recursive) const { return DebugString(recu
 
 void AnfNode::dump() const { std::cout << DebugString() << std::endl; }
 
-std::string AnfNode::UniqueId() { return std::to_string(debug_info()->unique_id()); }
+std::string AnfNode::UniqueId() { return std::to_string(unique_id_); }
 
-std::string AnfNode::UniqueIdThroughCopy() { return std::to_string(debug_info()->unique_id_through_copy()); }
+std::string AnfNode::UniqueIdThroughCopy() { return std::to_string(unique_id_through_copy_); }
+
+size_t AnfNode::unique_id_through_copy() const { return unique_id_through_copy_; }
+
+void AnfNode::set_unique_id_through_copy(size_t unique_id_through_copy) {
+  unique_id_through_copy_ = unique_id_through_copy;
+}
 
 bool AnfNode::operator==(const AnfNode &other) const { return &other == this; }
 
@@ -123,27 +141,16 @@ void AnfNode::set_abstract(const AbstractBasePtr &abs) {
 
 // namespace to support intermediate representation definition
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph)
-    : AnfNode(func_graph),
-      inputs_(inputs),
-      primal_attrs_(PrimalAttrManager::GetInstance().GetCurrentPrimalAttr()),
-      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()) {}
+    : AnfNode(func_graph), inputs_(inputs), primal_attrs_(PrimalAttrManager::GetInstance().GetCurrentPrimalAttr()) {}
 
 CNode::CNode(std::vector<AnfNodePtr> &&inputs, const FuncGraphPtr &func_graph)
     : AnfNode(func_graph),
       inputs_(std::move(inputs)),
-      primal_attrs_(PrimalAttrManager::GetInstance().GetCurrentPrimalAttr()),
-      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()) {}
-
-CNode::CNode(std::vector<AnfNodePtr> &&inputs, const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
-    : AnfNode(func_graph, std::move(debug_info)),
-      inputs_(std::move(inputs)),
-      primal_attrs_(PrimalAttrManager::GetInstance().GetCurrentPrimalAttr()),
-      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()) {}
+      primal_attrs_(PrimalAttrManager::GetInstance().GetCurrentPrimalAttr()) {}
 
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const VarPtr &func_graph_as_var)
     : AnfNode(nullptr), inputs_(inputs) {
   primal_attrs_ = PrimalAttrManager::GetInstance().GetCurrentPrimalAttr();
-  primal_debug_infos_ = PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo();
   set_user_data(kFuncGraphVarKey, func_graph_as_var);
 }
 
@@ -210,55 +217,6 @@ std::string CNode::DebugString(int recursive_level) const {
   }
   return buffer.str();
 }
-
-void CNode::AddFusedDebugInfo(const AnfNodePtr &node) {
-  if (node == nullptr || !node->isa<CNode>()) {
-    return;
-  }
-  if (shared_from_this() == node) {
-    this->AddFusedDebugInfo(node->debug_info());
-    return;
-  }
-  auto cnode = node->cast_ptr<CNode>();
-  auto node_fused_debug_infos = cnode->fused_debug_infos();
-  if (!node_fused_debug_infos.empty()) {
-    (void)std::for_each(node_fused_debug_infos.begin(), node_fused_debug_infos.end(),
-                        [this](const NodeDebugInfoPtr &debug_info) { this->AddFusedDebugInfo(debug_info); });
-  } else {
-    this->AddFusedDebugInfo(cnode->debug_info());
-  }
-
-  auto primal_debug_infos = cnode->primal_debug_infos();
-  if (!primal_debug_infos.empty()) {
-    (void)std::for_each(primal_debug_infos.begin(), primal_debug_infos.end(),
-                        [this](const NodeDebugInfoPtr &debug_info) { this->AddPrimalDebugInfo(debug_info); });
-  }
-}
-
-void CNode::AddFusedDebugInfoList(const std::vector<AnfNodePtr> &nodes) {
-  (void)std::for_each(nodes.begin(), nodes.end(), [this](const AnfNodePtr &node) { this->AddFusedDebugInfo(node); });
-}
-
-void CNode::AddFusedDebugInfo(const NodeDebugInfoPtr &debug_info) {
-  if (debug_info == nullptr) {
-    return;
-  }
-  (void)fused_debug_infos_.emplace(debug_info);
-}
-
-void CNode::AddFusedDebugInfoList(const std::vector<NodeDebugInfoPtr> &debug_infos) {
-  (void)std::for_each(debug_infos.begin(), debug_infos.end(),
-                      [this](const NodeDebugInfoPtr &debug_info) { this->AddFusedDebugInfo(debug_info); });
-}
-
-NodeDebugInfoSet CNode::primal_debug_infos() const { return primal_debug_infos_; }
-
-void CNode::set_primal_debug_infos(const NodeDebugInfoSet &debug_infos) {
-  (void)std::for_each(debug_infos.begin(), debug_infos.end(),
-                      [this](const NodeDebugInfoPtr &debug_info) { this->AddPrimalDebugInfo(debug_info); });
-}
-
-void CNode::AddPrimalDebugInfo(const NodeDebugInfoPtr &debug_info) { (void)primal_debug_infos_.emplace(debug_info); }
 
 void CNode::set_forward(const ValueNodePtr &forward, const std::string &id) {
   set_user_data(kOutputValueKey, std::make_shared<OutputValue>(forward, id));
@@ -336,8 +294,6 @@ void CNode::CloneCNodeInfo(const CNodePtr &node) {
   set_load_flag(node->get_load_flag());
   CloneUserData(node);
   set_kernel_info(node->kernel_info_ptr());
-  set_primal_debug_infos(node->primal_debug_infos());
-  set_fused_debug_infos(node->fused_debug_infos());
 }
 
 void CNode::set_input_tensor_num(ssize_t input_tensor_num) { input_tensor_num_ = input_tensor_num; }
@@ -346,18 +302,11 @@ bool CNode::IsEffectHandled() const { return flags_[kEffectHandled]; }
 
 void CNode::SetEffectHandled(bool handled) { flags_[kEffectHandled] = handled; }
 
-NodeDebugInfoSet CNode::fused_debug_infos() const { return fused_debug_infos_; }
-
-void CNode::set_fused_debug_infos(const NodeDebugInfoSet &fused_debug_infos) { fused_debug_infos_ = fused_debug_infos; }
-
 bool CNode::has_side_effect_node() const { return has_side_effect_node_; }
 
 void CNode::set_has_side_effect_node(bool has_side_effect_node) { has_side_effect_node_ = has_side_effect_node; }
 
 Parameter::Parameter(const FuncGraphPtr &func_graph) : ANode(func_graph) {}
-
-Parameter::Parameter(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
-    : ANode(func_graph, std::move(debug_info)) {}
 
 std::string Parameter::name() const { return name_; }
 
@@ -462,9 +411,6 @@ Value &Value::operator=(const Value &other) {
 }
 
 ValueNode::ValueNode(const ValuePtr &value) : value_(value) {}
-
-ValueNode::ValueNode(const ValuePtr &value, NodeDebugInfoPtr &&debug_info)
-    : ANode(nullptr, std::move(debug_info)), value_(value) {}
 
 void ValueNode::set_func_graph(const FuncGraphPtr &) {
   MS_INTERNAL_EXCEPTION(ValueError) << "ValueNode should not set its func_graph.";

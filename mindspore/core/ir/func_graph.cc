@@ -30,28 +30,17 @@ namespace mindspore {
 /*
  * Methods of Graph
  */
-FuncGraph::FuncGraph() : FuncGraph(std::make_shared<GraphDebugInfo>()) {}
+FuncGraph::FuncGraph() : phase_(PhaseManager::GetInstance().phase()) {
+  auto top_action = GraphTransGuard::GetTopAction();
+  if (top_action == nullptr) {
+    debug_info_ = std::make_shared<GraphDebugInfo>();
+    return;
+  }
+  top_action->DoAction(this);
+}
 
 FuncGraph::FuncGraph(GraphDebugInfoPtr &&debug_info)
-    : attrs_(),
-      transforms_(),
-      parameter_default_value_(),
-      seen_(0),
-      parameters_(),
-      has_vararg_(false),
-      has_kwarg_(false),
-      exist_multi_target_(false),
-      kw_only_args_count_(0),
-      fv_param_count_(0),
-      is_generated_(false),
-      return_(nullptr),
-      manager_(),
-      debug_info_(std::move(debug_info)),
-      stub_(false),
-      switch_input_(std::make_shared<bool>(false)),
-      switch_layer_input_(std::make_shared<bool>(false)),
-      stage_(-1),
-      phase_(PhaseManager::GetInstance().phase()) {}
+    : debug_info_(std::move(debug_info)), phase_(PhaseManager::GetInstance().phase()) {}
 
 FuncGraph::~FuncGraph() { subclass_destruct_flag_ = true; }
 
@@ -106,13 +95,6 @@ ParameterPtr FuncGraph::add_parameter() {
   return param;
 }
 
-ParameterPtr FuncGraph::add_parameter(NodeDebugInfoPtr &&debug_info) {
-  FuncGraphPtr this_func_graph = shared_from_base<FuncGraph>();
-  ParameterPtr param = std::make_shared<Parameter>(this_func_graph, std::move(debug_info));
-  add_parameter(param);
-  return param;
-}
-
 void FuncGraph::add_parameter(const ParameterPtr &param) {
   if (manager_.lock()) {
     manager_.lock()->AddParameter(shared_from_base<FuncGraph>(), param);
@@ -142,7 +124,6 @@ ParameterPtr FuncGraph::AddFvParameter(const std::string &name, const ValuePtr &
   param->set_name(name);
   MS_EXCEPTION_IF_NULL(param->debug_info());
   param->debug_info()->set_name(name);
-  param->debug_info()->set_trace_info(nullptr);
   MS_EXCEPTION_IF_NULL(default_value);
   param->set_default_param(default_value);
   param->set_abstract(default_value->ToAbstract());

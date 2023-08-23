@@ -323,7 +323,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   mindspore::HashMap<std::string, FuncGraphTransform> transforms_;
   // Parameter default value.
   std::map<std::string, AnfNodePtr> parameter_default_value_;
-  SeenNum seen_;
+  SeenNum seen_{0};
 
   std::list<CNodePtr> GetOrderedCnodes();
   void EraseUnusedNodeInOrder(const AnfNodePtr &node);
@@ -425,15 +425,15 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   std::vector<AnfNodePtr> parameter_obj_nodes_;
 
   // Whether there is a *args and **kwargs, and count kw_only_args'number.
-  bool has_vararg_;
-  bool has_kwarg_;
-  bool exist_multi_target_;
-  int kw_only_args_count_;
+  bool has_vararg_{false};
+  bool has_kwarg_{false};
+  bool exist_multi_target_{false};
+  int kw_only_args_count_{0};
   // Hyper param is used as free variable and placed on the top graph.
   // and positioned in the end of the param list, so we record the number to trace the position.
-  size_t fv_param_count_;
+  size_t fv_param_count_{0};
   // Argument input list for the graph used to generate this graph.
-  bool is_generated_;
+  bool is_generated_{false};
   // CNode that calls 'return' primitive.
   // We use shared pointer to manage it.
   CNodePtr return_;
@@ -457,12 +457,12 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   // CNode order which relates to origin code order.
   OrderedSet<CNodePtr> order_;
-  bool stub_;
+  bool stub_{false};
   // Design switch_input and switch_layer_input as a ptr to
   // share between derived backpropagator and cloned graphs.
-  std::shared_ptr<bool> switch_input_;
-  std::shared_ptr<bool> switch_layer_input_;
-  int64_t stage_;
+  std::shared_ptr<bool> switch_input_{std::make_shared<bool>(false)};
+  std::shared_ptr<bool> switch_layer_input_{std::make_shared<bool>(false)};
+  int64_t stage_{-1};
   std::unordered_map<AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
                      abstract::AbstractBasePtrListEqual>
     func_graph_cache_;

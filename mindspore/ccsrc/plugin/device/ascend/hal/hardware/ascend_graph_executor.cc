@@ -466,7 +466,7 @@ std::string AscendGraphExecutor::GetRandomStatus(const std::vector<FuncGraphPtr>
       }
       auto random_node = list.add_nodes();
       std::string key = {};
-      auto debug_info = trace::GetSourceCodeDebugInfo(node->debug_info());
+      auto debug_info = node->debug_info();
       if (debug_info != nullptr) {
         auto location = debug_info->location();
         if (location != nullptr) {

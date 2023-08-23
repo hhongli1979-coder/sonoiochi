@@ -107,8 +107,8 @@ static AnfNodePtr DoTransform(const OptimizerPtr &optimizer, const AnfNodePtr &n
   MS_EXCEPTION_IF_NULL(manager);
   bool is_match = substitution->predicate_(node);
   if (is_match) {
-    TraceGuard trace_guard(std::make_shared<TraceOpt>(node->debug_info()));
     ScopeGuard scope_guard(node->scope());
+    NodeTransGuard guard(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoCopy>(node->debug_info())));
     auto res = (*substitution)(optimizer, node);
     if (res != nullptr && res != node) {
 #ifdef ENABLE_PROFILE
@@ -392,7 +392,7 @@ bool SimpleRewriter::Run() {
         add_todo(fg->return_node());
       }
     }
-    TraceGuard trace_guard(std::make_shared<TraceOpt>(node->debug_info()));
+    NodeTransGuard guard(MakeAddAction()->SetDebugInfoAction(std::make_shared<NodeDebugInfoCopy>(node->debug_info())));
     ScopeGuard scope_guard(node->scope());
     auto new_node = NodeRewrite(node);
     if (new_node != nullptr) {

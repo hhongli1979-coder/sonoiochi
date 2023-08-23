@@ -100,8 +100,8 @@ void FuncGraph::GenerateVarParams(const FuncGraphPtr &specialized_graph, int var
     specialized_parameter_list->push_back(specialized_graph->parameters()[i]);
   }
   MS_EXCEPTION_IF_NULL(specialized_graph->GetVariableArgParameter());
-  TraceGuard trace_guard(
-    std::make_shared<TraceGenerateVarArg>(specialized_graph->GetVariableArgParameter()->debug_info()));
+  NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(
+    std::make_shared<NodeDebugInfoCopy>(specialized_graph->GetVariableArgParameter()->debug_info())));
   std::vector<AnfNodePtr> var_param_tuple_nodes;
   var_param_tuple_nodes.push_back(NewValueNode(prim::kPrimMakeTuple));
 
@@ -190,8 +190,8 @@ void FuncGraph::GenerateKwargReplNode(const FuncGraphPtr &specialized_graph,
                                       mindspore::HashMap<AnfNodePtr, AnfNodePtr> *repl_nodes) const {
   if (has_kwarg() && !kwarg_keys_tuple_nodes.empty()) {
     MS_EXCEPTION_IF_NULL(specialized_graph);
-    TraceGuard guard(
-      std::make_shared<TraceGenerateKwArg>(specialized_graph->GetVariableKwargParameter()->debug_info()));
+    NodeTransGuard g(MakeAddAction()->SetDebugInfoAction(
+      std::make_shared<NodeDebugInfoCopy>(specialized_graph->GetVariableKwargParameter()->debug_info())));
     auto make_tuple_keys = specialized_graph->NewCNode(kwarg_keys_tuple_nodes);
     auto make_tuple_values = specialized_graph->NewCNode(kwarg_values_tuple_nodes);
     auto make_dict_node =

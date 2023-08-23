@@ -116,10 +116,6 @@ FuncGraphPtr GetCloneBpropGraph(const MetaFuncGraphPtr &meta_func_graph, const F
                                << "', the evaluator should have the bound cnode.";
   }
   PrimalAttrGuard primal_attr_guard(bound_cnode->primal_attrs());
-  const auto &primal_debug_infos = bound_cnode->primal_debug_infos();
-  std::vector<NodeDebugInfoPtr> primal_debug_infos_vec;
-  (void)std::copy(primal_debug_infos.begin(), primal_debug_infos.end(), std::back_inserter(primal_debug_infos_vec));
-  PrimalDebugInfoGuard primal_debug_info_guard(primal_debug_infos_vec);
   FuncGraphPtr cloned_func_graph =
     BasicClone(generated_func_graph, false, std::make_shared<UpdateInfo>(scope, bound_cnode->debug_info()));
   return cloned_func_graph;
@@ -628,11 +624,12 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   FuncGraphPtr generated_func_graph;
   if (this->bound_node() != nullptr) {
     auto node_debug_info = bound_node()->debug_info();
-    TraceGuard trace_guard(std::make_shared<TraceGenMetaFuncGraph>(node_debug_info));
-    auto node_location = trace::GetSourceCodeDebugInfo(node_debug_info)->location();
+    auto node_location = node_debug_info->location();
     if (node_location != nullptr) {
       meta_func_graph_->set_node_expr_src(node_location->expr_src());
     }
+    GraphTransGuard guard(MakeAddAction()->SetDebugInfoAction(std::make_shared<GraphDebugInfoNew>(
+      std::make_shared<TraceGenMetaFuncGraph>(bound_node()->func_graph()->debug_info()))));
     generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);
   } else {
     generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);
