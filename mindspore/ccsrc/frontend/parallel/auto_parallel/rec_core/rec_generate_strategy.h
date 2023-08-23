@@ -60,6 +60,7 @@ class RecStrategyPropagator {
   size_t GenerateEliminatedOperatorStrategyBackward(size_t min_devices = 1);
   size_t GenerateRemainingOperatorStrategy();
   size_t ModifyParamSharingOpsStrategy();
+  size_t AssignStandaloneAndBatchParallelOpStrategy();
 
   std::map<std::string, std::vector<std::pair<size_t, size_t>>> GetParamUsers();
   void SetParamStrategy();
@@ -168,6 +169,8 @@ Dimensions ModifyStrategyIfReduceIncoming(const std::vector<std::shared_ptr<Oper
 Dimensions GetDimListFromAttrs(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops);
 Dimensions ModifyStrategyIfArgIncoming(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
                                        const size_t incoming_op_index, Dimensions s);
+Dimensions ModifyStrategyIfFlattenIncoming(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
+                                           const size_t incoming_op_index, Dimensions s);
 Dimensions CopyIncomingOperatorInputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
                                              const size_t iter_ops, const size_t incoming_op_index);
 Strategies GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,

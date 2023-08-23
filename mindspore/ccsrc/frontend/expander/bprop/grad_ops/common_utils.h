@@ -41,6 +41,7 @@ inline const auto pi = std::acos(-1.0);
 inline const auto log_2 = std::log(2.0);
 inline const auto log_pi = std::log(pi);
 
+NodePtrList ReturnZeros(BpropIRBuilder *ib);
 // normalize the axis to [0, rank)
 int64_t NormalizeAxis(int64_t axis, size_t rank);
 
@@ -99,5 +100,7 @@ bool CheckType(const TypePtr &check_type, const std::set<TypePtr> &template_type
 ShapeVector PoolToNHWC(const ShapeVector &v);
 ShapeVector ConvToNHWC(const ShapeVector &v);
 ShapeVector GetShapeByRange(const ShapeVector &v, int64_t begin = 0, int64_t end = -1);
+NodePtr MatrixTranspose(BpropIRBuilder *ib, const NodePtr &x);
+NodePtr Adjoint(BpropIRBuilder *ib, const NodePtr &x);
 }  // namespace mindspore::expander::bprop
 #endif  // MINDSPORE_CCSRC_FRONTEND_EXPANDER_BPROP_GRAD_OPS_COMMON_UTILS_H_

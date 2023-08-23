@@ -135,6 +135,7 @@
 #include "src/common/common.h"
 #include "tools/optimizer/graph/miniaturization_pass.h"
 #include "tools/optimizer/graph/scalar_op_pass.h"
+#include "tools/optimizer/fusion/tile_matmul_fusion.h"
 
 using std::string;
 namespace mindspore::lite {
@@ -317,7 +318,8 @@ std::vector<opt::PassPtr> InitFusions(const std::shared_ptr<ConverterPara> &para
                                     std::make_shared<opt::MulActivationFusion>(),
                                     std::make_shared<opt::AddActivationFusion>(),
                                     std::make_shared<opt::ExpandDimsReshapeFusion>(),
-                                    std::make_shared<opt::SqueezeExpandDimsFusion>()};
+                                    std::make_shared<opt::SqueezeExpandDimsFusion>(),
+                                    std::make_shared<opt::TileMatMulFusion>()};
   if (param->optimize_transformer) {
     fusions.push_back(std::make_shared<opt::MultiHeadAttentionFusion>());
     fusions.push_back(std::make_shared<opt::EncoderLayerFusion>());
@@ -652,7 +654,6 @@ int AnfTransform::RunPass(const FuncGraphPtr &old_graph, const std::shared_ptr<C
     MS_LOG(ERROR) << "Run convert pass failed.";
     return RET_ERROR;
   }
-
   if (!RunExternalPass(old_graph, registry::POSITION_BEGIN)) {
     MS_LOG(ERROR) << "Run external pass failed, place is BEGIN";
     return RET_ERROR;
@@ -663,7 +664,6 @@ int AnfTransform::RunPass(const FuncGraphPtr &old_graph, const std::shared_ptr<C
     MS_LOG(ERROR) << "RunInt64CastInt32Pass failed.";
     return RET_ERROR;
   }
-
   status = RunConstFoldPass(old_graph, param);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "Run const fold pass failed.";

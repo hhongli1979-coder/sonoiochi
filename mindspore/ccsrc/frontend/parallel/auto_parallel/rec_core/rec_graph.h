@@ -58,7 +58,10 @@ enum OperatorType {
   kRecArgWithValue,
   kRecUnsortedSegmentOp,
   kRecBatchMatMul,
-  kRecCum
+  kRecFlatten,
+  kRecCum,
+  kRecStandAlone,
+  kRecBatchParallel
 };
 
 enum InfoType { kApplication, kConstant };

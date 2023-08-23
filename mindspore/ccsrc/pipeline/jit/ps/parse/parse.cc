@@ -1398,10 +1398,6 @@ bool Parser::CompareEqual(const FunctionBlockPtr &block, const py::object &left_
   auto comparator_type_name = ast_->GetNodeType(comparator_obj)->node_name();
   MS_LOG(DEBUG) << "comparator_type_name: " << comparator_type_name;
   if (comparator_type_name == "Num") {
-    if (!py::isinstance<py::int_>(left_obj) && !py::isinstance<py::float_>(left_obj)) {
-      *bool_res = false;
-      return true;
-    }
     py::object num_value = python_adapter::GetPyObjAttr(comparator_obj, "n");
     MS_LOG(DEBUG) << "num_value: " << py::str(num_value);
     if (!py::isinstance<py::int_>(num_value) && !py::isinstance<py::float_>(num_value)) {
@@ -1653,7 +1649,12 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
       // be interpretive executived. Otherwise, call_cnode will be a graph node.
       if (args_context.has_interpret_without_internal) {
         call_cnode->set_interpret(true);
-        call_cnode = HandleInterpret(block, call_cnode, node);
+        if (name_id == "print") {
+          // Ensure the order of print
+          call_cnode = fallback::ConvertCNodeToPyExecuteForPrim(call_cnode->cast<CNodePtr>(), name_id);
+        } else {
+          call_cnode = HandleInterpret(block, call_cnode, node);
+        }
       }
       auto new_expr_src = fallback::GeneratePyExecuteScriptForCallNode(call_cnode, name_id);
       fallback::SetNodeExprSrc(call_cnode, new_expr_src);
@@ -1917,6 +1918,18 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   }
   if (attr_str == "pop") {
     list_pop_target_obj_ = value_body;
+  }
+  if (py::hasattr(value_body, "id")) {
+    // Check the value is side effect operate from third-party module. eg: np.load(xx) or ts.save(xxx)
+    auto name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(value_body, "id"));
+    MS_LOG(DEBUG) << "The Name id is " << name_id;
+    bool is_third_party_side_effect =
+      ast_->CallParserObjMethod(PYTHON_PARSE_CHECK_THIRD_PARTY_LIBRARY_SIDE_EFFECT, name_id, attr_str).cast<bool>();
+    if (is_third_party_side_effect) {
+      auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(attr_cnode->cast<CNodePtr>(), "getattr");
+      MS_LOG(DEBUG) << "pyexecute_node:" << pyexecute_node->DebugString();
+      return pyexecute_node;
+    }
   }
   return attr_cnode;
 }
@@ -3622,6 +3635,7 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
                                      const AnfNodePtr &value_node) {
   MS_EXCEPTION_IF_NULL(block);
   const py::object target_obj = python_adapter::GetPyObjAttr(target, "value");
+  TraceGuard trace_guard(GetLocation(target_obj));
   std::string target_id_str;
   AnfNodePtr target_node = nullptr;
   auto node_type = ast()->GetNodeType(target_obj);
@@ -3644,7 +3658,10 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
       target_node = ParseExprNode(block, target_obj);
     }
   }
-  MS_EXCEPTION_IF_NULL(target_node);
+  if (target_node == nullptr) {
+    MS_LOG(EXCEPTION) << "In graph mode, only attribute and name of class members can be assigned. But got "
+                      << node_type_name << ".";
+  }
   const auto &attr_str = python_adapter::GetPyObjAttr(target, "attr").cast<std::string>();
   MS_LOG(DEBUG) << "target node: " << target_node->DebugString() << ", target name: " << target_id_str
                 << ", attr: " << attr_str;

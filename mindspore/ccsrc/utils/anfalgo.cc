@@ -396,6 +396,21 @@ size_t AnfAlgo::GetOutputNumByAbstract(const AbstractBasePtr &node_abstract) {
   return result;
 }
 
+std::vector<KernelWithIndex> AnfAlgo::GetAllOutputWithOutMonadAndParameter(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(node);
+  std::vector<KernelWithIndex> real_output;
+  for (const auto &node_with_index : graph_outputs) {
+    MS_EXCEPTION_IF_NULL(node_with_index.first);
+    if (HasAbstractMonad(node_with_index.first) || node_with_index.first->isa<Parameter>() ||
+        node_with_index.first->isa<ValueNode>()) {
+      continue;
+    }
+    real_output.emplace_back(node_with_index);
+  }
+  return real_output;
+}
+
 std::vector<KernelWithIndex> AnfAlgo::GetAllOutputWithIndex(const AnfNodePtr &node) {
   auto ret = GetAllOutputWithIndexInner(node);
   std::map<AnfNodePtr, size_t> value_node_index;
@@ -2014,6 +2029,8 @@ std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr &tensor) {
     fn(reinterpret_cast<double *>(tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeFloat || dtype->type_id() == kNumberTypeFloat32) {
     fn(reinterpret_cast<float *>(tensor->data_c()));
+  } else if (dtype->type_id() == kNumberTypeBFloat || dtype->type_id() == kNumberTypeBFloat16) {
+    fn(reinterpret_cast<bfloat16 *>(tensor->data_c()));
   } else {
     MS_LOG(INTERNAL_EXCEPTION) << "The dtype of the constant input is " << dtype->ToString();
   }

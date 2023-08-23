@@ -56,6 +56,8 @@
 #endif
 #include "include/common/profiler.h"
 #include "include/common/utils/compile_cache_context.h"
+#include "utils/phase.h"
+#include "pipeline/jit/ps/base.h"
 
 namespace mindspore {
 namespace runtime {
@@ -286,7 +288,13 @@ bool IsEnableZeroCopy(bool run_in_pynative) {
   // If there are auto parallel in graph, the flag should not be set. In parallel, the continue memory in communication
   // ops not support addr change.
   // force zero copy when use ge
-  if (is_parallel_mode && common::GetEnv("MS_GE_TRAIN") != "1") {
+  bool is_enable_ge = ms_context->backend_policy() == "ge";
+  const std::string &phase = PhaseManager::GetInstance().phase();
+  bool is_train = false;
+  if (phase.length() != 0) {
+    is_train = pipeline::GetPhasePrefix(phase) == "train";
+  }
+  if (is_parallel_mode && (!is_enable_ge || !is_train)) {
     return false;
   }
   return true;
@@ -347,6 +355,26 @@ void UseCacheToCompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext
   }
 }
 
+void CollectValueNodeForKernelGraph(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  const auto &nodes = TopoSort(graph->get_return());
+  for (const auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (!node->isa<ValueNode>()) {
+      continue;
+    }
+    const auto &value_node = node->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    const auto &value = value_node->value();
+    MS_EXCEPTION_IF_NULL(value);
+    if (value->isa<Primitive>()) {
+      continue;
+    }
+    MS_LOG(DEBUG) << "Add value node:" << node->DebugString() << " for kernel graph:" << graph->ToString();
+    graph->AddValueNodeToGraph(value_node);
+  }
+}
+
 GraphId CompileAnyTypeInputGraph(const KernelGraphPtr &graph, const AnfNodePtrList &outputs,
                                  const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -394,7 +422,8 @@ GraphId CompileAnyTypeInputGraph(const KernelGraphPtr &graph, const AnfNodePtrLi
     AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), output.get());
     MS_LOG(DEBUG) << "Set kernel build info for node:" << output->DebugString() << " output num:" << output_num;
   }
-
+  CollectValueNodeForKernelGraph(graph);
+  DeviceAddressUtils::CreateValueNodeDeviceAddress(device_context, graph);
   DeviceAddressUtils::CreateGraphOutputDeviceAddress(device_context, graph);
   return graph->graph_id();
 }
@@ -436,7 +465,9 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
     manager->AddFuncGraph(graph);
     graph->set_manager(manager);
   }
-  if (MsContext::GetInstance()->backend_policy() == "ge" && device_target == device::DeviceType::kAscend &&
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->backend_policy() == "ge" && device_target == device::DeviceType::kAscend &&
       !common::IsEnableRefMode()) {
     MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
     if (!device_context->graph_executor_->CompileGraph(graph, {})) {

@@ -22,6 +22,7 @@
 #include <regex>
 #include <string>
 #include <vector>
+#include <utility>
 
 #include "mindspore/core/ops/structure_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
@@ -228,7 +229,9 @@ TypePtr HandleContainerTypeForAnnotation(const std::string &dtype_str, const std
 CNodePtr CreatePyExecuteCNode(const FuncGraphPtr &fg, const AnfNodePtr &script, const AnfNodePtr &keys,
                               const AnfNodePtr &values, const NodeDebugInfoPtr &debug_info) {
   const auto interpreted_cnode = fg->NewCNode({NewValueNode(prim::kPrimPyExecute), script, keys, values});
-  interpreted_cnode->set_debug_info(debug_info);
+  if (debug_info != nullptr) {
+    interpreted_cnode->set_debug_info(debug_info);
+  }
   // Record the PyExecute node.
   InterpretNodeRecorder::GetInstance().PushPyExecuteNode(interpreted_cnode);
   return interpreted_cnode;
@@ -377,6 +380,27 @@ TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node, const FormatedVa
     return HandleContainerTypeForAnnotation(dtype_str, container_type_str, format_type_func, node, comment);
   }
   return nullptr;
+}
+
+bool GetJitAnnotationSideEffectFromComment(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &debug_info = trace::GetSourceCodeDebugInfo(node->debug_info());
+  const auto &location = debug_info->location();
+  if (location == nullptr) {
+    MS_LOG(DEBUG) << "Location info is null, node: " << node->DebugString();
+    return false;
+  }
+  const auto &comments = location->comments();
+  if (comments.empty()) {
+    return false;
+  }
+  // Only use the last comment.
+  const auto &comment = comments.back();
+  std::regex regex("^#\\s*@jit.typing:\\s*side_effect");
+  if (std::regex_match(comment, regex)) {
+    return true;
+  }
+  return false;
 }
 
 std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index) {

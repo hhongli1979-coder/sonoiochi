@@ -28,6 +28,20 @@
 #include "utils/ms_context.h"
 
 namespace mindspore::expander::bprop {
+NodePtrList ReturnZeros(BpropIRBuilder *ib) {
+  const auto &inputs = ib->GetInputs();
+  if (inputs.size() <= kDim2) {
+    MS_LOG(EXCEPTION) << "Bprop's inputs size should be greater than 2 (includes out and dout), but got "
+                      << inputs.size();
+  }
+  auto output_num = inputs.size() - kDim2;
+  NodePtrList outputs(output_num);
+  for (size_t i = 0; i < output_num; ++i) {
+    outputs[i] = ib->OutZeros(inputs[i]);
+  }
+  return outputs;
+}
+
 namespace {
 static NodePtr ReduceSumWithReshape(BpropIRBuilder *ib, const NodePtr &dx, const std::vector<int64_t> &axis,
                                     const ShapeVector &shape_x) {
@@ -63,9 +77,10 @@ TypeId GetOutputDtype(TypeId t1, TypeId t2, bool use_complex = false) {
   static std::unordered_map<TypeId, int> complex_priority_map{
     {kNumberTypeFloat32, 0}, {kNumberTypeFloat32, 1}, {kNumberTypeComplex64, 2}, {kNumberTypeComplex128, 4}};
   static std::unordered_map<TypeId, int> type_priority_map{
-    {kNumberTypeBool, 0},  {kNumberTypeUInt8, 1},   {kNumberTypeInt8, 2},     {kNumberTypeUInt16, 3},
-    {kNumberTypeInt16, 4}, {kNumberTypeUInt32, 5},  {kNumberTypeInt32, 6},    {kNumberTypeUInt64, 7},
-    {kNumberTypeInt64, 8}, {kNumberTypeFloat16, 9}, {kNumberTypeFloat32, 10}, {kNumberTypeFloat64, 11}};
+    {kNumberTypeBool, 0},     {kNumberTypeUInt8, 1},   {kNumberTypeInt8, 2},     {kNumberTypeUInt16, 3},
+    {kNumberTypeInt16, 4},    {kNumberTypeUInt32, 5},  {kNumberTypeInt32, 6},    {kNumberTypeUInt64, 7},
+    {kNumberTypeInt64, 8},    {kNumberTypeFloat16, 9}, {kNumberTypeFloat32, 10}, {kNumberTypeFloat64, 11},
+    {kNumberTypeBFloat16, 12}};
   int priority_1 = 0;
   int priority_2 = 0;
   if (use_complex) {
@@ -707,4 +722,24 @@ ShapeVector GetShapeByRange(const ShapeVector &v, int64_t begin, int64_t end) {
   ShapeVector res(v.begin() + real_begin, v.begin() + real_end);
   return res;
 }
+
+NodePtr MatrixTranspose(BpropIRBuilder *ib, const NodePtr &x) {
+  auto shape = ib->GetShape(x);
+  if (IsDynamicRank(shape)) {
+    MS_LOG_EXCEPTION << "MatrixTranspose doesn't support dynamic rank now";
+  }
+  auto dim = shape.size();
+  if (dim < kDim2) {
+    MS_LOG_EXCEPTION << "To do MatrixTranspose for input a's ndim is not greater or equal to 2, which is invalid: "
+                     << dim;
+  }
+  std::vector<int64_t> perm(dim);
+  for (size_t i = 0; i < dim; i++) {
+    perm[i] = static_cast<int64_t>(i);
+  }
+  std::swap(perm[dim - kIndex2], perm[dim - kIndex1]);
+  return ib->Transpose(x, perm);
+}
+
+NodePtr Adjoint(BpropIRBuilder *ib, const NodePtr &x) { return MatrixTranspose(ib, ib->Conj(x)); }
 }  // namespace mindspore::expander::bprop
