@@ -69,6 +69,31 @@ kernel::AddressPtr MallocMemoryForDeviceAddress(const device::DeviceAddressPtr &
   return std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize());
 }
 
+kernel::AddressPtr MallocMemoryForDeviceAddressWithOffset(const AddressAndStorageInfoPtr &addr_info,
+                                                          const device::DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(addr_info);
+  if (!addr_info->addr) {
+    return std::make_shared<kernel::Address>();
+  }
+  auto device_address = addr_info->addr;
+  if (device_address->GetPtr() == nullptr) {
+    if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+      MS_LOG(EXCEPTION) << "Allocate device memory failed!";
+    }
+  }
+
+  if (addr_info == nullptr) {
+    return std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize());
+  }
+
+  auto offset = addr_info->storage_offset() * GetTypeByte(TypeIdToType(device_address->type_id()));
+  if (offset > device_address->GetSize()) {
+    MS_LOG(EXCEPTION) << "offset is out of bounds, offset:" << offset << " device size:" << device_address->GetSize();
+  }
+  return std::make_shared<kernel::Address>(static_cast<uint8_t *>(device_address->GetMutablePtr()) + offset,
+                                           device_address->GetSize() - offset);
+}
+
 bool IdentityFunc(const DeviceAddressPtr &input_address, const TensorStorageInfoPtr &input_storage_info,
                   const DeviceAddressPtr &output_address, const device::DeviceContext *device_context,
                   void *stream_ptr) {
@@ -122,7 +147,8 @@ bool AsStridedFunc(const AddressAndStorageInfoPtr &src_addr_info, const AddressA
   auto prim = std::make_shared<Primitive>(transform::kNameAsStrided);
   prim->set_attr("size", MakeValue(src_addr_info->storage->shape));
   prim->set_attr("stride", MakeValue(src_addr_info->storage->strides));
-  prim->set_attr("storage_offset", MakeValue(static_cast<int64_t>(src_addr_info->storage->storage_offset)));
+  // TODO 是不是设置成0
+  prim->set_attr("storage_offset", MakeValue(static_cast<int64_t>(src_addr_info->storage_offset())));
 
   std::vector<std::string> input_device_formats = {src_addr_info->addr->format(), kOpFormat_DEFAULT, kOpFormat_DEFAULT,
                                                    kOpFormat_DEFAULT};
@@ -160,32 +186,22 @@ void SetStridesAndShapeForViewCopy(const PrimitivePtr &prim, const AddressAndSto
   MS_EXCEPTION_IF_NULL(src_addr_info);
   MS_EXCEPTION_IF_NULL(dst_addr_info);
   MS_EXCEPTION_IF_NULL(prim);
+  auto src_storage = src_addr_info->storage;
 
   if (dst_addr_info->storage != nullptr) {
-    auto src_storage = src_addr_info->storage;
     auto dst_storage = dst_addr_info->storage;
     prim->set_attr("dst_size", MakeValue(dst_storage->shape));
     prim->set_attr("dst_stride", MakeValue(dst_storage->strides));
-    prim->set_attr("dst_storage_offset", MakeValue(static_cast<int64_t>(dst_storage->storage_offset)));
-    prim->set_attr("src_size", MakeValue(src_storage->shape));
-    prim->set_attr("src_stride", MakeValue(src_storage->strides));
-    // std::vector<int64_t> src_storage_offset = {static_cast<int64_t>(src_addr_info->storage_offset())};
-    prim->set_attr("src_storage_offset", MakeValue(static_cast<int64_t>(src_addr_info->storage_offset())));
-    return;
   } else if (src_addr_info->storage != nullptr) {
     // Dst might be null when copy with slice
-    auto src_storage = src_addr_info->storage;
     prim->set_attr("dst_size", MakeValue(src_storage->shape));
     prim->set_attr("dst_stride", MakeValue(GetContiguousStrides(src_storage->shape)));
-    int64_t dst_storage_offset = 0;
-    prim->set_attr("dst_storage_offset", MakeValue(dst_storage_offset));
-    prim->set_attr("src_size", MakeValue(src_storage->shape));
-    prim->set_attr("src_stride", MakeValue(GetContiguousStrides(src_storage->shape)));
-    prim->set_attr("src_storage_offset", MakeValue(static_cast<int64_t>(src_storage->storage_offset)));
-    return;
   }
-
-  MS_LOG(EXCEPTION) << "Src storage is nullptr";
+  int64_t storage_offset = 0;
+  prim->set_attr("dst_storage_offset", MakeValue(static_cast<int64_t>(storage_offset)));
+  prim->set_attr("src_storage_offset", MakeValue(static_cast<int64_t>(storage_offset)));
+  prim->set_attr("src_size", MakeValue(src_storage->shape));
+  prim->set_attr("src_stride", MakeValue(src_storage->strides));
 }
 
 bool ViewCopyFunc(const AddressAndStorageInfoPtr &src_addr_info, const AddressAndStorageInfoPtr &dst_addr_info,
@@ -197,8 +213,8 @@ bool ViewCopyFunc(const AddressAndStorageInfoPtr &src_addr_info, const AddressAn
   auto src_storage = src_addr_info->storage;
   MS_EXCEPTION_IF_NULL(src_storage);
 
-  auto input = MallocMemoryForDeviceAddress(src_addr_info->addr, device_context);
-  auto output = MallocMemoryForDeviceAddress(dst_addr_info->addr, device_context);
+  auto input = MallocMemoryForDeviceAddressWithOffset(src_addr_info, device_context);
+  auto output = MallocMemoryForDeviceAddressWithOffset(dst_addr_info, device_context);
 
   auto prim = std::make_shared<Primitive>(transform::kNameViewCopy);
   SetStridesAndShapeForViewCopy(prim, src_addr_info, dst_addr_info);
@@ -206,10 +222,10 @@ bool ViewCopyFunc(const AddressAndStorageInfoPtr &src_addr_info, const AddressAn
   MS_EXCEPTION_IF_NULL(src_addr_info->addr);
   MS_EXCEPTION_IF_NULL(dst_addr_info->addr);
 
-  std::vector<std::string> input_device_formats = {src_addr_info->addr->format(), src_addr_info->addr->format()};
-  auto output_device_formats = {src_addr_info->addr->format()};
-  auto input_device_types = {src_addr_info->addr->type_id(), src_addr_info->addr->type_id()};
-  auto output_device_types = {src_addr_info->addr->type_id()};
+  std::vector<std::string> input_device_formats = {dst_addr_info->addr->format(), src_addr_info->addr->format()};
+  auto output_device_formats = {dst_addr_info->addr->format()};
+  auto input_device_types = {dst_addr_info->addr->type_id(), src_addr_info->addr->type_id()};
+  auto output_device_types = {dst_addr_info->addr->type_id()};
   kernel::AclKernelModPtr view_copy_kernel = std::make_shared<kernel::AclKernelMod>();
   view_copy_kernel->SetPrimitive(prim);
   view_copy_kernel->CreateAclConverter();
@@ -325,11 +341,17 @@ bool CopyBaseFormatDataDeviceToDevice(const AddressAndStorageInfoPtr &src_addr_i
   }
 
   auto ret = true;
-  if (!src_addr_info->is_contiguous() && dst_size >= 32) {
-    // AsStrided
-    ret = AsStridedFunc(src_addr_info, dst_addr_info, device_context, stream_ptr);
-    if (!ret) {
-      MS_LOG(ERROR) << "AsStridedFunc failed.";
+  if (!src_addr_info->is_contiguous()) {
+    if (dst_size < 32) {
+      ret = ViewCopyFunc(src_addr_info, dst_addr_info, device_context, stream_ptr);
+      if (!ret) {
+        MS_LOG(ERROR) << "ViewCopyFunc failed.";
+      }
+    } else {
+      ret = AsStridedFunc(src_addr_info, dst_addr_info, device_context, stream_ptr);
+      if (!ret) {
+        MS_LOG(ERROR) << "AsStridedFunc failed.";
+      }
     }
   } else if (src_size == dst_size) {
     ret = LaunchAsyncCopy(src_addr_info, dst_addr_info, src_size, device_context, stream_ptr);
@@ -360,6 +382,7 @@ DeviceAddressPtr ConvertAddrToBaseFormat(const DeviceAddressPtr &input_address,
     auto tensor_size = SizeOf(input_storage_info->ori_shape) * GetTypeByte(TypeIdToType(input_address->type_id()));
     baseformat_addr = device_context->device_res_manager_->CreateDeviceAddress(
       nullptr, tensor_size, kOpFormat_DEFAULT, input_address->type_id(), input_storage_info->ori_shape);
+    baseformat_addr->set_device_shape(input_storage_info->ori_shape);
     auto ret = LaunchTransData(input_address, input_storage_info, baseformat_addr, device_context, stream_ptr);
     if (!ret) {
       MS_LOG(EXCEPTION) << "LaunchTransData failed.";
@@ -372,6 +395,7 @@ DeviceAddressPtr ConvertAddrToBaseFormat(const DeviceAddressPtr &input_address,
     auto tensor_size = SizeOf(device_shape) * GetTypeByte(TypeIdToType(input_address->type_id()));
     baseformat_addr = device_context->device_res_manager_->CreateDeviceAddress(nullptr, tensor_size, base_format,
                                                                                input_address->type_id(), device_shape);
+    baseformat_addr->set_device_shape(device_shape);
     auto ret = IdentityFunc(input_address, input_storage_info, baseformat_addr, device_context, stream_ptr);
     if (!ret) {
       MS_LOG(EXCEPTION) << "IdentityFunc failed.";
@@ -398,13 +422,12 @@ bool CopyDataDeviceToDevice(const AddressAndStorageInfoPtr &src_addr_info,
   return ret;
 }
 
-void RefreshFormat(const TensorStorageInfoPtr &input_storage_info, const DeviceAddressPtr &output_address) {
-  // TODO 整成中间变量
-  // if (input_storage_info->dst_device_shape.size() == 4 && output_address->format() == kOpFormat_ND) {
-  //   output_address->set_format(kOpFormat_NCHW);
-  // } else if (input_storage_info->dst_device_shape.size() != 4 && output_address->format() == kOpFormat_NCHW) {
-  //   output_address->set_format(kOpFormat_ND);
-  // }
+void RefreshFormat(const DeviceAddressPtr &output_address) {
+  if (output_address->device_shape().size() == 4 && output_address->format() == kOpFormat_ND) {
+    output_address->set_format(kOpFormat_NCHW);
+  } else if (output_address->device_shape().size() != 4 && output_address->format() == kOpFormat_NCHW) {
+    output_address->set_format(kOpFormat_ND);
+  }
 }
 
 bool AscendContiguousKernelTask::RunWithRet() {
@@ -436,20 +459,23 @@ bool AscendContiguousKernelTask::RunWithRet() {
       input_addr_info->storage->strides != input_addr_info->storage->ori_strides) {
     if (input_addr_info->addr->GetSize() == output_addr_info->addr->GetSize() &&
         !trans::FormatHelper::IsBaseFormatType(input_addr_info->addr->format())) {
+      input_addr_info->addr =
+        ConvertAddrToBaseFormat(input_addr_info->addr, input_addr_info->storage, device_context, stream_ptr);
+
       auto ret = IdentityFunc(input_addr_info->addr, input_addr_info->storage, output_addr_info->addr, device_context,
                               stream_ptr);
       if (!ret) {
         MS_LOG(ERROR) << "IdentityFunc failed.";
         return false;
       }
-      RefreshFormat(input_addr_info->storage, output_addr_info->addr);
+      RefreshFormat(output_addr_info->addr);
     } else {
       auto ret = CopyDataDeviceToDevice(input_addr_info, output_addr_info, device_context, stream_ptr);
       if (!ret) {
         MS_LOG(ERROR) << "CopyDataDeviceToDevice failed.";
         return false;
       }
-      RefreshFormat(input_addr_info->storage, output_addr_info->addr);
+      RefreshFormat(output_addr_info->addr);
     }
     return true;
   }
@@ -459,7 +485,7 @@ bool AscendContiguousKernelTask::RunWithRet() {
     if (!ret) {
       MS_LOG(ERROR) << "CopyDataDeviceToDevice failed.";
     }
-    RefreshFormat(input_addr_info->storage, output_addr_info->addr);
+    RefreshFormat(output_addr_info->addr);
     return ret;
   }
 

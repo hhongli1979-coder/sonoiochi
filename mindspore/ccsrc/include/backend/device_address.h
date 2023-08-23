@@ -163,6 +163,8 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_host_shape(const ShapeVector &shape) { host_shape_ = shape; }
   void set_type_id(TypeId type_id) { type_id_ = type_id; }
   ShapeVector host_shape() const { return host_shape_; }
+  void set_device_shape(const ShapeVector &shape) { device_shape_ = shape; }
+  ShapeVector device_shape() const { return device_shape_; }
   bool from_persistent_mem() const { return from_persistent_mem_; }
   void set_from_persistent_mem(bool from_persistent_mem) { from_persistent_mem_ = from_persistent_mem; }
   virtual bool mem_offloaded() const { return false; }
@@ -284,6 +286,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   mutable bool from_mem_pool_{false};
   uint8_t *communication_ptr_{nullptr};
   ShapeVector host_shape_{};
+  ShapeVector device_shape_{};
   // {node, out_index}
   std::pair<AnfNodeWeakPtr, size_t> node_index_{AnfNodePtr(nullptr), 0};
   // The DeviceAddress is held by ValueNodes. These ValueNodes are outputs of forward network.

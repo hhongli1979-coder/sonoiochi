@@ -1264,6 +1264,7 @@ void MindRTBackend::RunContiguousTask(const tensor::Tensor *tensor, bool enable_
   auto address_size = GetTypeByte(TypeIdToType(tensor->data_type())) * SizeOf(tensor->shape());
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, address_size, kOpFormat_DEFAULT, tensor->data_type(), tensor->shape());
+  new_device_address->set_device_shape(tensor->shape());
   tensor->set_device_address(new_device_address);
   tensor->set_storage_info(nullptr);
 
