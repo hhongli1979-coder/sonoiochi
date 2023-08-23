@@ -19,6 +19,7 @@
 
 #include <vector>
 #include "coder/opcoders/nnacl/fp32/pooling_fp32_coder.h"
+#include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 
 namespace mindspore::lite::micro::nnacl {
 class PoolingFP16Coder final : public PoolingFP32Coder {
@@ -30,7 +31,12 @@ class PoolingFP16Coder final : public PoolingFP32Coder {
 
   int Prepare(CoderContext *const context) override;
 
+  int ReSize(CoderContext *const context) override;
+
   int DoCode(CoderContext *const context) override;
+
+ private:
+  PoolingParameter *pooling_params_{nullptr};
 };
 }  // namespace mindspore::lite::micro::nnacl
 #endif  // MINDSPORE_LITE_MICRO_CODER_OPCODERS_FP16_CODER_H_

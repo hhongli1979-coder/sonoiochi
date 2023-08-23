@@ -19,23 +19,72 @@
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 #include "coder/opcoders/file_collector.h"
 #include "coder/opcoders/parallel.h"
+#include "coder/utils/coder_utils.h"
 
 using mindspore::schema::PrimitiveType_Concat;
 
 namespace mindspore::lite::micro::nnacl {
 int ConcatFP16Coder::Prepare(CoderContext *const context) {
-  if (input_tensor_->data_type() != kNumberTypeFloat16) {
-    MS_LOG(INFO) << "Input tensor data type is invalid";
-    return lite::RET_INPUT_PARAM_INVALID;
+  for (size_t i = 0; i < input_tensors_.size(); ++i) {
+    MS_CHECK_TRUE_MSG(input_tensors_[i]->data_type() == kNumberTypeFloat16, RET_INPUT_PARAM_INVALID,
+                      "Input tensor data type need to be fp16, now is " << input_tensors_[i]->data_type());
   }
   concat_param_ = reinterpret_cast<ConcatParameter *>(parameter_);
   MS_CHECK_PTR(concat_param_);
-  return ReSize();
+  return RET_OK;
 }
 
-int ConcatFP16Coder::ReSize() {
-  axis_ = concat_param_->axis_ >= 0 ? concat_param_->axis_
-                                    : static_cast<int>(input_tensor_->shape().size()) + concat_param_->axis_;
+int ConcatFP16Coder::ReSize(CoderContext *const context) {
+  if (dynamic_mem_manager_ != nullptr) {
+    auto ret = DoInferShape();
+    MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "Concat fp16 do infer shape failed!");
+  }
+  concat_struct_->base_.param_ = parameter_;
+  concat_param_->axis_ = concat_param_->axis_ >= 0
+                           ? concat_param_->axis_
+                           : static_cast<int>(input_tensor_->shape().size()) + concat_param_->axis_;
+  MS_CHECK_FALSE(concat_param_->axis_ < 0, RET_PARAM_INVALID);
+  MS_CHECK_FALSE(concat_param_->axis_ >= static_cast<int>(input_tensor_->shape().size()), RET_PARAM_INVALID);
+  auto ret = InitConcatDynamicStatus();
+  NNACL_CHECK_FALSE(ret != RET_OK, ret);
+  if (concat_struct_->outer_size_ == 0 || concat_struct_->inner_sizes_[input_tensors_.size()] == 0) {
+    return RET_OK;
+  }
+  return RET_OK;
+}
+
+int ConcatFP16Coder::InitConcatDynamicStatus() {
+  size_t i = 0;
+  int64_t output_inner_size = 0;
+  for (; i < input_tensors_.size(); i++) {
+    Tensor *t = input_tensors_.at(i);
+    MS_CHECK_FALSE(concat_param_->axis_ >= static_cast<int>(t->shape().size()), RET_PARAM_INVALID);
+    int64_t outer_size = 1;
+    for (int j = 0; j < concat_param_->axis_; ++j) {
+      outer_size *= t->shape()[j];
+    }
+    int inner_size = DataTypeCSize(concat_struct_->data_type_);
+    MS_CHECK_TRUE_RET(inner_size > 0, RET_PARAM_INVALID);
+
+    for (size_t j = concat_param_->axis_; j < t->shape().size(); ++j) {
+      MS_CHECK_INT_MUL_NOT_OVERFLOW(inner_size, t->shape()[j], RET_ERROR);
+      inner_size *= t->shape()[j];
+    }
+    if (i == 0) {
+      concat_struct_->outer_size_ = outer_size;
+    } else {
+      MS_CHECK_TRUE_RET(concat_struct_->outer_size_ == outer_size, RET_PARAM_INVALID);
+    }
+    if (inner_size == 0) {
+      concat_struct_->is_with_data_[i] = false;
+      concat_struct_->inner_sizes_[i] = inner_size;
+      continue;
+    }
+    concat_struct_->is_with_data_[i] = true;
+    concat_struct_->inner_sizes_[i] = inner_size;
+    output_inner_size += inner_size;
+  }
+  concat_struct_->inner_sizes_[i] = output_inner_size;
   return RET_OK;
 }
 
@@ -53,7 +102,7 @@ int ConcatFP16Coder::DoCode(CoderContext *const context) {
   NNaclFp32Serializer code;
   code << "\t\tvoid *inputs_addr[] = {";
   for (size_t i = 0; i < input_num; ++i) {
-    code << allocator_->GetRuntimeAddr(input_tensors_.at(i)) << ", ";
+    code << GetTensorAddr(input_tensors_.at(i), dynamic_mem_manager_, allocator_) << ", ";
   }
   code << "};\n";
 
@@ -77,8 +126,9 @@ int ConcatFP16Coder::DoCode(CoderContext *const context) {
     code << "shape_" << i << ", ";
   }
   code << "};\n";
+  std::string output_data = GetTensorAddr(output_tensor_, dynamic_mem_manager_, allocator_);
   code.CodeFunction("Concat", "inputs_addr", input_num, axis_, "inputs_output_shape", output_tensor_->shape().size(),
-                    output_tensor_, 0, 1, sizeof(uint16_t));
+                    output_data, 0, 1, sizeof(uint16_t));
   context->AppendCode(code.str());
   return RET_OK;
 }

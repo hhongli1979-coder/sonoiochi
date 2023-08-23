@@ -80,10 +80,10 @@ int ScaleFP32Coder::Prepare(CoderContext *const context) {
     return RET_ERROR;
   }
   MS_CHECK_RET_CODE(InitScaleOffset(), "Scale fp32 InitScaleOffset failed.");
-  return ReSize();
+  return RET_OK;
 }
 
-int ScaleFP32Coder::ReSize() {
+int ScaleFP32Coder::ReSize(CoderContext *const context) {
   MS_CHECK_RET_CODE(CalculateParameter(), "Scale fp32 CalculateParameter failed.");
   return RET_OK;
 }

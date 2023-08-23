@@ -20,6 +20,7 @@
 #include <vector>
 #include "coder/opcoders/nnacl/fp32/concat_fp32_coder.h"
 #include "nnacl/concat_parameter.h"
+#include "nnacl/kernel/concat.h"
 
 namespace mindspore::lite::micro::nnacl {
 class ConcatFP16Coder final : public ConcatFP32Coder {
@@ -33,10 +34,14 @@ class ConcatFP16Coder final : public ConcatFP32Coder {
   int DoCode(CoderContext *const context) override;
 
  private:
-  int ReSize();
-
+  int ReSize(CoderContext *const context) override;
+  int InitConcatDynamicStatus();
   int axis_{0};
   ConcatParameter *concat_param_{nullptr};
+  ConcatStruct *concat_struct_{nullptr};
+  std::string inputs_str_;
+  std::string is_with_data_;
+  std::string inner_sizes_str_;
 };
 }  // namespace mindspore::lite::micro::nnacl
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP16_CONCAT_FP16_CODER_H_

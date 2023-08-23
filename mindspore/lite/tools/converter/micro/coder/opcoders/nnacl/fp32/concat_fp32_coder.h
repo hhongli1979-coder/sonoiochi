@@ -33,8 +33,7 @@ class ConcatFP32Coder : public OperatorCoder {
   int DoCode(CoderContext *const context) override;
 
  private:
-  int ReSize();
-
+  int ReSize(CoderContext *const context) override;
   int axis_{0};
   ConcatParameter *concat_param_{nullptr};
 };

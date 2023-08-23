@@ -25,10 +25,10 @@ using mindspore::schema::PrimitiveType_Concat;
 namespace mindspore::lite::micro::nnacl {
 int ConcatFP32Coder::Prepare(CoderContext *const context) {
   concat_param_ = reinterpret_cast<ConcatParameter *>(parameter_);
-  return ReSize();
+  return ReSize(context);
 }
 
-int ConcatFP32Coder::ReSize() {
+int ConcatFP32Coder::ReSize(CoderContext *const context) {
   axis_ = concat_param_->axis_ >= 0 ? concat_param_->axis_
                                     : static_cast<int>(input_tensor_->shape().size()) + concat_param_->axis_;
   return RET_OK;
