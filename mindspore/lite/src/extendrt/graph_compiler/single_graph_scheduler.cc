@@ -35,7 +35,7 @@ InferKernel *SingleGraphScheduler::Schedule(const CompileResultPtr &node_list) {
   // infer shape
   MS_ASSERT(compile_option_ != nullptr);
   // try infer shape, if failed, will infer shape by kernel
-  (void)FallBackInferShape(node_list, compile_option_->graph_format, context_.get());
+  (void)GraphFallBackInferShape(node_list, compile_option_->graph_format, context_.get());
   DrawDot(node_list.get(), "fallback_infershape");
 
   execution_flow_ = std::make_shared<infer::ExecutionFlow>();

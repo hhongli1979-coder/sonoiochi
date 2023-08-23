@@ -34,4 +34,4 @@ class ActivationFP16Coder final : public ActivationFP32Coder {
   int DoCode(CoderContext *const context) override;
 };
 }  // namespace mindspore::lite::micro::nnacl
-#endif  // MICRO_CODER_OPCODERS_FP16__CODER_H_
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP16_ACTIVATION_FP16_CODER_H_

@@ -691,7 +691,7 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   auto function_name = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "name"));
   MS_LOG(DEBUG) << "The function name is " << function_name;
   // Replace the construct function name with the cell name
-  const std::string cell_construct = "construct";
+  constexpr auto cell_construct = "construct";
   bool is_construct_function = false;
   if (function_name == cell_construct) {
     is_construct_function = true;
@@ -704,6 +704,8 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
     auto class_name =
       py_class_name.substr(py_class_prefix_len, py_class_len - py_class_prefix_len - py_class_suffix_len);
     std::replace(class_name.begin(), class_name.end(), '.', '_');
+    std::replace(class_name.begin(), class_name.end(), '<', '_');
+    std::replace(class_name.begin(), class_name.end(), '>', '_');
     function_name = class_name + '_' + cell_construct;
     MS_LOG(DEBUG) << "The generated function full name: " << function_name;
   }
@@ -782,7 +784,9 @@ FunctionBlockPtr Parser::ParseLambdaFunction(const py::object &node, const Funct
   auto current_fg = func_block->func_graph();
 
   MS_EXCEPTION_IF_NULL(current_fg);
-  auto function_name = ast_->function_name();
+  auto lambda_function_name = ast_->function_name();
+  constexpr auto lambda_prefex = "lambda_";
+  auto function_name = lambda_prefex + lambda_function_name;
   MS_LOG(DEBUG) << "The function name is " << function_name;
   MS_EXCEPTION_IF_NULL(current_fg->debug_info());
   current_fg->debug_info()->set_name(function_name);
@@ -3635,6 +3639,7 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
                                      const AnfNodePtr &value_node) {
   MS_EXCEPTION_IF_NULL(block);
   const py::object target_obj = python_adapter::GetPyObjAttr(target, "value");
+  TraceGuard trace_guard(GetLocation(target_obj));
   std::string target_id_str;
   AnfNodePtr target_node = nullptr;
   auto node_type = ast()->GetNodeType(target_obj);
@@ -3657,7 +3662,10 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
       target_node = ParseExprNode(block, target_obj);
     }
   }
-  MS_EXCEPTION_IF_NULL(target_node);
+  if (target_node == nullptr) {
+    MS_LOG(EXCEPTION) << "In graph mode, only attribute and name of class members can be assigned. But got "
+                      << node_type_name << ".";
+  }
   const auto &attr_str = python_adapter::GetPyObjAttr(target, "attr").cast<std::string>();
   MS_LOG(DEBUG) << "target node: " << target_node->DebugString() << ", target name: " << target_id_str
                 << ", attr: " << attr_str;
