@@ -204,13 +204,13 @@ void MatrixSolveLsCpuKernelMod::ComplexQrSingleCompute(std::complex<T> *aptr, st
 }
 
 template <typename T>
-bool MatrixSolveLsCpuKernelMod::ComplexCholesky(const std::vector<kernel::AddressPtr> &inputs,
-                                                const std::vector<kernel::AddressPtr> &outputs) {
+bool MatrixSolveLsCpuKernelMod::ComplexCholesky(const std::vector<kernel::KernelTensor *> &inputs,
+                                                const std::vector<kernel::KernelTensor *> &outputs) {
   auto dims = matrix_shape_.size();
-  auto l2 = reinterpret_cast<double *>(inputs[2]->addr);
-  auto aptr = reinterpret_cast<std::complex<T> *>(inputs[0]->addr);
-  auto bptr = reinterpret_cast<std::complex<T> *>(inputs[1]->addr);
-  auto xptr = reinterpret_cast<std::complex<T> *>(outputs[0]->addr);
+  auto l2 = reinterpret_cast<double *>(inputs[2]->device_ptr());
+  auto aptr = reinterpret_cast<std::complex<T> *>(inputs[0]->device_ptr());
+  auto bptr = reinterpret_cast<std::complex<T> *>(inputs[1]->device_ptr());
+  auto xptr = reinterpret_cast<std::complex<T> *>(outputs[0]->device_ptr());
   int64_t m = matrix_shape_[dims - kNum2];
   int64_t k = matrix_shape_[dims - 1];
   int64_t n = 1;
@@ -240,12 +240,12 @@ bool MatrixSolveLsCpuKernelMod::ComplexCholesky(const std::vector<kernel::Addres
 }
 
 template <typename T>
-bool MatrixSolveLsCpuKernelMod::RealQr(const std::vector<kernel::AddressPtr> &inputs,
-                                       const std::vector<kernel::AddressPtr> &outputs) {
+bool MatrixSolveLsCpuKernelMod::RealQr(const std::vector<kernel::KernelTensor *> &inputs,
+                                       const std::vector<kernel::KernelTensor *> &outputs) {
   auto dims = matrix_shape_.size();
-  auto aptr = reinterpret_cast<T *>(inputs[0]->addr);
-  auto bptr = reinterpret_cast<T *>(inputs[1]->addr);
-  auto xptr = reinterpret_cast<T *>(outputs[0]->addr);
+  auto aptr = reinterpret_cast<T *>(inputs[0]->device_ptr());
+  auto bptr = reinterpret_cast<T *>(inputs[1]->device_ptr());
+  auto xptr = reinterpret_cast<T *>(outputs[0]->device_ptr());
   int64_t m = matrix_shape_[dims - kNum2];
   int64_t k = matrix_shape_[dims - 1];
   int64_t n = 1;
@@ -275,8 +275,8 @@ bool MatrixSolveLsCpuKernelMod::RealQr(const std::vector<kernel::AddressPtr> &in
 }
 
 template <typename T>
-bool MatrixSolveLsCpuKernelMod::ComplexQr(const std::vector<kernel::AddressPtr> &inputs,
-                                          const std::vector<kernel::AddressPtr> &outputs) {
+bool MatrixSolveLsCpuKernelMod::ComplexQr(const std::vector<kernel::KernelTensor *> &inputs,
+                                          const std::vector<kernel::KernelTensor *> &outputs) {
   auto dims = matrix_shape_.size();
   int64_t m = matrix_shape_[dims - kNum2];
   int64_t k = matrix_shape_[dims - 1];
@@ -291,9 +291,9 @@ bool MatrixSolveLsCpuKernelMod::ComplexQr(const std::vector<kernel::AddressPtr> 
   const int64_t res_size = n * k;
   const int64_t batch = data_num / mat_size;
   const int64_t kParallelDataNum = 16 * mat_size;
-  auto aptr = reinterpret_cast<std::complex<T> *>(inputs[0]->addr);
-  auto bptr = reinterpret_cast<std::complex<T> *>(inputs[1]->addr);
-  auto xptr = reinterpret_cast<std::complex<T> *>(outputs[0]->addr);
+  auto aptr = reinterpret_cast<std::complex<T> *>(inputs[0]->device_ptr());
+  auto bptr = reinterpret_cast<std::complex<T> *>(inputs[1]->device_ptr());
+  auto xptr = reinterpret_cast<std::complex<T> *>(outputs[0]->device_ptr());
   if (data_num >= kParallelDataNum) {
     auto sharder_matrix_solve_ls = [&](int64_t start, int64_t end) {
       for (int64_t i = start; i < end; i++) {
@@ -310,13 +310,13 @@ bool MatrixSolveLsCpuKernelMod::ComplexQr(const std::vector<kernel::AddressPtr> 
 }
 
 template <typename T>
-bool MatrixSolveLsCpuKernelMod::RealCholesky(const std::vector<kernel::AddressPtr> &inputs,
-                                             const std::vector<kernel::AddressPtr> &outputs) {
+bool MatrixSolveLsCpuKernelMod::RealCholesky(const std::vector<kernel::KernelTensor *> &inputs,
+                                             const std::vector<kernel::KernelTensor *> &outputs) {
   auto dims = matrix_shape_.size();
-  auto aptr = reinterpret_cast<T *>(inputs[0]->addr);
-  auto bptr = reinterpret_cast<T *>(inputs[1]->addr);
-  auto xptr = reinterpret_cast<T *>(outputs[0]->addr);
-  auto l2 = reinterpret_cast<double *>(inputs[2]->addr);
+  auto aptr = reinterpret_cast<T *>(inputs[0]->device_ptr());
+  auto bptr = reinterpret_cast<T *>(inputs[1]->device_ptr());
+  auto xptr = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  auto l2 = reinterpret_cast<double *>(inputs[2]->device_ptr());
   int64_t m = matrix_shape_[dims - kNum2];
   int64_t k = matrix_shape_[dims - 1];
   int64_t n = 1;
@@ -429,8 +429,9 @@ bool MatrixSolveLsCpuKernelMod::LaunchKernelAcessCheck(void) {
 }
 
 template <typename T>
-bool MatrixSolveLsCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                             const std::vector<AddressPtr> &outputs) {
+bool MatrixSolveLsCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                             const std::vector<KernelTensor *> &,
+                                             const std::vector<KernelTensor *> &outputs) {
   if (LaunchKernelAcessCheck() != true) {
     return kMatrixSolveLsComputeFailed;
   }

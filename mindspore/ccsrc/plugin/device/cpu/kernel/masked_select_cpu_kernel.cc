@@ -70,13 +70,13 @@ int MaskedSelectCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
 }
 
 template <typename T>
-bool MaskedSelectCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                            const std::vector<kernel::AddressPtr> &outputs) {
+bool MaskedSelectCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                            const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMaskedSelectInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMaskedSelectOutputsNum, kernel_name_);
-  auto x = reinterpret_cast<T *>(inputs[0]->addr);
-  auto mask = reinterpret_cast<bool *>(inputs[1]->addr);
-  auto y = reinterpret_cast<T *>(outputs[0]->addr);
+  auto x = reinterpret_cast<T *>(inputs[0]->device_ptr());
+  auto mask = reinterpret_cast<bool *>(inputs[1]->device_ptr());
+  auto y = reinterpret_cast<T *>(outputs[0]->device_ptr());
   size_t j = 0;
   if (input_shape_a_ == input_shape_b_) {
     for (size_t i = 0; i < tensor_size_; ++i) {

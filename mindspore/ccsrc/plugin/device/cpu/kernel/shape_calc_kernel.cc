@@ -64,9 +64,9 @@ int ShapeCalcCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   return ret;
 }
 
-bool ShapeCalcCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                   const std::vector<kernel::AddressPtr> &,
-                                   const std::vector<kernel::AddressPtr> &outputs) {
+bool ShapeCalcCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
+                                   const std::vector<kernel::KernelTensor *> &,
+                                   const std::vector<kernel::KernelTensor *> &outputs) {
   if (functor_ == nullptr) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', shape func pointer is nullptr";
     return false;
@@ -83,10 +83,10 @@ bool ShapeCalcCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs
   args.reserve(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
     if (inputs_type_.at(i) == kNumberTypeInt32) {
-      auto input_addr = reinterpret_cast<int32_t *>(inputs[i]->addr);
+      auto input_addr = reinterpret_cast<int32_t *>(inputs[i]->device_ptr());
       (void)args.emplace_back(input_addr, input_addr + inputs_size_[i]);
     } else {
-      auto input_addr = reinterpret_cast<int64_t *>(inputs[i]->addr);
+      auto input_addr = reinterpret_cast<int64_t *>(inputs[i]->device_ptr());
       (void)args.emplace_back(input_addr, input_addr + inputs_size_[i]);
     }
   }
@@ -99,7 +99,7 @@ bool ShapeCalcCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs
   }
 
   for (size_t i = 0; i < outputs.size(); ++i) {
-    auto output_addr = reinterpret_cast<int64_t *>(outputs[i]->addr);
+    auto output_addr = reinterpret_cast<int64_t *>(outputs[i]->device_ptr());
     for (size_t j = 0; j < outs_shape_[i].size(); ++j) {
       output_addr[j] = outs_shape_[i][j];
     }
