@@ -33,9 +33,10 @@ class ConvDelegateCoder : public OperatorCoder {
 
  protected:
   std::unique_ptr<OperatorCoder> conv_coder_ = nullptr;
+  ConvParameter *conv_param_{nullptr};
 };
 
-void SetInputOutputShapeInfo(ConvParameter *conv_param, const lite::Tensor *input, const lite::Tensor *output);
+void SetInputOutputStaticInfo(ConvParameter *conv_param, const lite::Tensor *input, const lite::Tensor *output);
 std::unique_ptr<OperatorCoder> CPUConvolutionFP32CoderSelect(const std::vector<Tensor *> &in_tensors,
                                                              const std::vector<Tensor *> &out_tensors,
                                                              const LiteGraph::Node *node, size_t node_index,

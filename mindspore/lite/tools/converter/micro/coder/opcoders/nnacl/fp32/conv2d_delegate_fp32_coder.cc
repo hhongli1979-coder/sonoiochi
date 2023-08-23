@@ -25,8 +25,10 @@
 using mindspore::schema::PrimitiveType_Conv2DFusion;
 namespace mindspore::lite::micro::nnacl {
 int ConvDelegateCoder::Prepare(CoderContext *const context) {
+  conv_param_ = reinterpret_cast<ConvParameter *>(parameter_);
+  MS_CHECK_PTR(conv_param_);
   // Update shape info of input and output
-  SetInputOutputShapeInfo(reinterpret_cast<ConvParameter *>(parameter_), input_tensor_, output_tensor_);
+  SetInputOutputStaticInfo(conv_param_, input_tensor_, output_tensor_);
   if (conv_coder_ == nullptr) {
     // need to select actual execute coder here
     conv_coder_ =
@@ -51,12 +53,10 @@ int ConvDelegateCoder::Prepare(CoderContext *const context) {
 
 int ConvDelegateCoder::DoCode(CoderContext *const context) { return conv_coder_->DoCode(context); }
 
-void SetInputOutputShapeInfo(ConvParameter *conv_param, const lite::Tensor *input, const lite::Tensor *output) {
-  conv_param->input_batch_ = input->Batch();
+void SetInputOutputStaticInfo(ConvParameter *conv_param, const lite::Tensor *input, const lite::Tensor *output) {
   conv_param->input_h_ = input->Height();
   conv_param->input_w_ = input->Width();
   conv_param->input_channel_ = input->Channel();
-  conv_param->output_batch_ = output->Batch();
   conv_param->output_h_ = output->Height();
   conv_param->output_w_ = output->Width();
   conv_param->output_channel_ = output->Channel();

@@ -348,12 +348,10 @@ int Conv2DBaseCoder::Init() {
   } else {
     MS_CHECK_TRUE(input_tensors_.size() == kInputSize1, "wrong input size");
   }
-
-  conv_param_->input_batch_ = input_tensor_->Batch();
+  // init static shape info
   conv_param_->input_h_ = input_tensor_->Height();
   conv_param_->input_w_ = input_tensor_->Width();
   conv_param_->input_channel_ = input_tensor_->Channel();
-  conv_param_->output_batch_ = output_tensor_->Batch();
   conv_param_->output_h_ = output_tensor_->Height();
   conv_param_->output_w_ = output_tensor_->Width();
   conv_param_->output_channel_ = output_tensor_->Channel();

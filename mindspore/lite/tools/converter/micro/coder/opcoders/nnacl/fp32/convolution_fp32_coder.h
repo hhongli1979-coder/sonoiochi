@@ -32,6 +32,8 @@ class ConvolutionFP32Coder : public Conv2DBaseCoder {
 
   int Prepare(CoderContext *const context) override;
 
+  int Resize(CoderContext *const context) override;
+
   int DoCode(CoderContext *const context) override;
 
   ~ConvolutionFP32Coder() override = default;
@@ -42,8 +44,6 @@ class ConvolutionFP32Coder : public Conv2DBaseCoder {
   virtual int InitWeightBias(CoderContext *const context);
 
   virtual int InitTmpBuffer();
-
-  int Resize();
 
   void *packed_weight_{nullptr};
 

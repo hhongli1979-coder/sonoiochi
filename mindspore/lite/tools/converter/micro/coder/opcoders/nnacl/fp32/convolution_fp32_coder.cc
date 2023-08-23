@@ -46,12 +46,13 @@ int ConvolutionFP32Coder::Prepare(CoderContext *const context) {
     de_quant_flag_ = Dequant::GetInstance()->CheckDequantFlag(filter_tensor_);
   }
   MS_CHECK_RET_CODE(InitWeightBias(context), "Init weight bias failed.");
-  return Resize();
+  return RET_OK;
 }
 
-int ConvolutionFP32Coder::Resize() {
+int ConvolutionFP32Coder::Resize(CoderContext *const context) {
+  conv_param_->input_batch_ = input_tensor_->Batch();
+  conv_param_->output_batch_ = output_tensor_->Batch();
   MS_CHECK_RET_CODE(Conv2DBaseCoder::CheckResizeValid(), "Resize is invalid.");
-  MS_CHECK_RET_CODE(Conv2DBaseCoder::Init(), "init failed.");
   MS_CHECK_RET_CODE(InitTmpBuffer(), "init tmp buffer failed.");
   return RET_OK;
 }

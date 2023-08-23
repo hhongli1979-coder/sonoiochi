@@ -32,6 +32,8 @@ class MatMulFP16Coder final : public MatMulFP16BaseCoder {
 
   int Prepare(CoderContext *const context) override;
 
+  int ReSize(CoderContext *const context) override;
+
   int DoCode(CoderContext *const context) override;
 
  private:

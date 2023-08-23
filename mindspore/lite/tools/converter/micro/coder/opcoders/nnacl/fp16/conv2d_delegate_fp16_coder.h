@@ -30,6 +30,7 @@ class ConvDelegateFP16Coder : public ConvDelegateCoder {
 
   ~ConvDelegateFP16Coder() override = default;
   int Prepare(CoderContext *const context) override;
+  int ReSize(CoderContext *const context) override;
   int DoCode(CoderContext *const context) override;
 
  protected:
