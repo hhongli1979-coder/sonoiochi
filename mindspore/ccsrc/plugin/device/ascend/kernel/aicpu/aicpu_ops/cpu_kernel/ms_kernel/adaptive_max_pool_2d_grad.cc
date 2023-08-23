@@ -165,7 +165,7 @@ uint32_t AdaptiveMaxPool2dGradOutCpuTemplate(const CpuKernelContext &ctx) {
 }
 
 template <typename SCALAR_T>
-uint32_t AdaptiveMaxPool2dGrad::DoCompute(CpuKernelContext &ctx, DataType indices_type) {
+uint32_t AdaptiveMaxPool2dGrad::DoCompute(const CpuKernelContext &ctx, DataType indices_type) {
   // Compute by indices_type
   switch (indices_type) {
     case DT_INT32:

@@ -21,7 +21,7 @@
 #include <algorithm>
 #include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "cpu_kernel/inc/cpu_types.h"
-#include "cpu_kernel/common/kernel_log.h"
+#include "common/kernel_log.h"
 #include "cpu_kernel/common/status.h"
 #include "utils/kernel_util.h"
 
@@ -204,7 +204,8 @@ inline std::uint32_t ExtraCheckAdjustSaturation(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-inline std::uint32_t CheckAdjustSaturation(const CpuKernelContext &ctx, std::uint32_t inputs_num, std::uint32_t outputs_num) {
+inline std::uint32_t CheckAdjustSaturation(const CpuKernelContext &ctx, std::uint32_t inputs_num,
+                                           std::uint32_t outputs_num) {
   return NormalCheck(ctx, kAdjustSaturationInputNum, kAdjustSaturationOutputNum) ? KERNEL_STATUS_PARAM_INVALID
                                                                                  : ExtraCheckAdjustSaturation(ctx);
 }

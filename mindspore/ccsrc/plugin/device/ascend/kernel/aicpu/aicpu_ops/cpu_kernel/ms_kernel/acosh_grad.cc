@@ -66,7 +66,7 @@ uint32_t AcoshGradCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t AcoshGradCpuKernel::AcoshGradParamCheck(CpuKernelContext &ctx) {
+uint32_t AcoshGradCpuKernel::AcoshGradParamCheck(const CpuKernelContext &ctx) {
   // the non null of input_0, input_1, output has been verified in NormalCheck
   Tensor *input_y = ctx.Input(0);
   Tensor *input_dy = ctx.Input(1);
@@ -99,7 +99,7 @@ void AcoshGradCpuKernel::SpecialComputeComplex(int64_t start, int64_t end, const
 }
 
 template <typename T>
-uint32_t AcoshGradCpuKernel::AcoshGradComputeComplex(CpuKernelContext &ctx) {
+uint32_t AcoshGradCpuKernel::AcoshGradComputeComplex(const CpuKernelContext &ctx) {
   auto in0 = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto in1 = reinterpret_cast<T *>(ctx.Input(1)->GetData());
   auto out = reinterpret_cast<T *>(ctx.Output(0)->GetData());
@@ -139,7 +139,7 @@ void AcoshGradCpuKernel::SpecialComputeFP16(int64_t start, int64_t end, const T 
 }
 
 template <typename T>
-uint32_t AcoshGradCpuKernel::AcoshGradComputeFP16(CpuKernelContext &ctx) {
+uint32_t AcoshGradCpuKernel::AcoshGradComputeFP16(const CpuKernelContext &ctx) {
   auto in0 = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto in1 = reinterpret_cast<T *>(ctx.Input(1)->GetData());
   auto out = reinterpret_cast<T *>(ctx.Output(0)->GetData());
@@ -179,7 +179,7 @@ void AcoshGradCpuKernel::SpecialCompute(int64_t start, int64_t end, const T *inp
 }
 
 template <typename T>
-uint32_t AcoshGradCpuKernel::AcoshGradCompute(CpuKernelContext &ctx) {
+uint32_t AcoshGradCpuKernel::AcoshGradCompute(const CpuKernelContext &ctx) {
   auto in0 = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto in1 = reinterpret_cast<T *>(ctx.Input(1)->GetData());
   auto out = reinterpret_cast<T *>(ctx.Output(0)->GetData());

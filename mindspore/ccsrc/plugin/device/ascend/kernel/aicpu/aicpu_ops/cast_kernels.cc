@@ -28,7 +28,7 @@
 namespace aicpu {
 
 template <typename T, typename S>
-uint32_t CastTask(std::vector<uintptr_t> &ioAddrs, size_t &input_size) {
+uint32_t CastTask(const std::vector<uintptr_t> &ioAddrs, const size_t &input_size) {
   if constexpr ((std::is_same_v<T, std::complex<float>>) || (std::is_same_v<T, std::complex<double>>)) {
     for (size_t i = 0; i < input_size; i++) {
       auto *input_addr = reinterpret_cast<T *>(ioAddrs[0]);

@@ -191,7 +191,7 @@ uint32_t NormalCheck(CpuKernelContext &ctx, const uint32_t inputs_num, const uin
   return KERNEL_STATUS_OK;
 }
 
-uint32_t NormalCheck(CpuKernelContext &ctx, const uint32_t inputs_num, const uint32_t outputs_num,
+uint32_t NormalCheck(const CpuKernelContext &ctx, const uint32_t inputs_num, const uint32_t outputs_num,
                      const std::vector<std::string> &attr_names) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, inputs_num, outputs_num), "Check Greater params failed.");
   for (auto const &attr_name : attr_names) {

@@ -22,7 +22,7 @@
 
 namespace aicpu {
 class AddV2CpuKernel final : public CpuKernel {
-  int32_t Compute(CpuKernelContext &ctx) override;
+  std::uint32_t Compute(CpuKernelContext &ctx) override;
 };
 }  // namespace aicpu
 #endif
