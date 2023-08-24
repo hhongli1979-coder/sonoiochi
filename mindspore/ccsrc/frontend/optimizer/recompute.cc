@@ -17,9 +17,12 @@
 #include "frontend/optimizer/recompute.h"
 #include <list>
 #include <vector>
+#include "frontend/optimizer/auto_recompute.h"
 #include "ir/func_graph.h"
+#include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/recompute_helper.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace opt {
@@ -69,6 +72,11 @@ void AddRecomputeSubGraphForBpNodes(const std::vector<CNodePtr> &origin_nodes_to
 
 void InsertRecomputedNodes(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
+  DumpIR("before_recompute.ir", graph, true);
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_AUTO_RECOMPUTE)) {
+    opt::AutoRecompute recompute;
+    recompute.Run(graph);
+  }
   auto mng = graph->manager();
   MS_EXCEPTION_IF_NULL(mng);
   std::list<CNodePtr> orders = graph->GetOrderedCnodes();
@@ -123,6 +131,7 @@ void InsertRecomputedNodes(const FuncGraphPtr &graph) {
   std::list<CNodePtr> new_orders = graph->GetOrderedCnodes();
   std::vector<CNodePtr> new_origin_nodes_topological(new_orders.cbegin(), new_orders.cend());
   AddRecomputeSubGraphForBpNodes(new_origin_nodes_topological);
+  DumpIR("after_recompute.ir", graph, true);
 }
 }  // namespace opt
 }  // namespace mindspore
