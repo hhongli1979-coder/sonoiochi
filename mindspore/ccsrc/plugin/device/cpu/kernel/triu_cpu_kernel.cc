@@ -33,9 +33,6 @@ bool TriuCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
   MS_EXCEPTION_IF_NULL(inputs[kIndex0]);
   kernel_name_ = base_operator->name();
   input_dtype_ = inputs.at(kIndex0)->GetDtype();
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Triu>(base_operator);
-  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
-  diagonal_ = kernel_ptr->get_diagonal();
   return true;
 }
 
@@ -61,11 +58,13 @@ int TriuCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
 template <typename T>
 bool TriuCpuKernelMod::TriuCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(inputs[kIndex0]);
+  MS_EXCEPTION_IF_NULL(inputs[kIndex1]);
   MS_EXCEPTION_IF_NULL(outputs[kIndex0]);
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kTriuInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kTriuOutputsNum, kernel_name_);
 
   auto input_addr = reinterpret_cast<T *>(inputs[kIndex0]->addr);
+  auto diagonal = *(reinterpret_cast<int64_t *>(inputs[kIndex1]->addr));
   auto output_addr = reinterpret_cast<T *>(outputs[kIndex0]->addr);
 
   size_t input_size = 1;
@@ -84,15 +83,15 @@ bool TriuCpuKernelMod::TriuCompute(const std::vector<AddressPtr> &inputs, const 
     MatrixMap input(input_addr + k * SizeToLong(matrix_size), matrix_width, matrix_height);
     MatrixMap output(output_addr + k * SizeToLong(matrix_size), matrix_width, matrix_height);
     output = input.template triangularView<Eigen::Upper>();
-    if (diagonal_ < 0) {
+    if (diagonal < 0) {
       for (int64_t j = 0; j < SizeToLong(matrix_height); j++) {
-        for (int64_t i = j + 1; i <= j - diagonal_ && i < SizeToLong(matrix_width); i++) {
+        for (int64_t i = j + 1; i <= j - diagonal && i < SizeToLong(matrix_width); i++) {
           output(i, j) = input(i, j);
         }
       }
     } else {
       for (int64_t i = 0; i < SizeToLong(matrix_width); i++) {
-        for (int64_t j = i; j < i + diagonal_ && j < SizeToLong(matrix_height); j++) {
+        for (int64_t j = i; j < i + diagonal && j < SizeToLong(matrix_height); j++) {
           output(i, j) = static_cast<T>(0.0);
         }
       }
@@ -136,18 +135,18 @@ bool TriuCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, con
 
 std::vector<KernelAttr> TriuCpuKernelMod::GetOpSupport() {
   static std::vector<KernelAttr> support_list = {
-    KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
-    KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
-    KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
-    KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
-    KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
-    KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
-    KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-    KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
-    KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-    KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-    KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-    KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool)};
+    KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeUInt8),
+    KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeUInt16),
+    KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeUInt32),
+    KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeUInt64),
+    KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt8),
+    KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt16),
+    KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt32),
+    KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+    KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
+    KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+    KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
+    KernelAttr().AddInputAttr(kNumberTypeBool).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool)};
   return support_list;
 }
 

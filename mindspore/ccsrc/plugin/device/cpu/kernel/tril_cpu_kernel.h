@@ -20,7 +20,6 @@
 #include <vector>
 #include <memory>
 #include <map>
-#include "ops/tril.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
@@ -46,7 +45,6 @@ class TrilCpuKernelMod : public NativeCpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  int64_t diagonal_{0};
   std::vector<int64_t> input_shape_;
   size_t input_dims_{0};
   TypeId dtype_{kTypeUnknown};

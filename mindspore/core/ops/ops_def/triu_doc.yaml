@@ -1,0 +1,61 @@
+triu:
+  description: |
+    Returns the upper triangular portion of the 2-D matrix or the set of matrices
+    in a batch. The remaining elements of the resulting Tensor are assigned a value of 0.
+    The upper triangular section of the matrix comprises of the
+    elements present on and above the main diagonal.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        diagonal (int, optional): The index of diagonal. Default: ``0`` , indicating the main diagonal.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor with shape :math:`(M, N, *)`
+          where :math:`*` means any number of additional dimensions.
+
+    Outputs:
+        - **y** (Tensor) - A tensor has the same shape and data type as input.
+
+    Raises:
+        TypeError: If `x` is not an Tensor.
+        TypeError: If `diagonal` is not an int.
+        ValueError: If the dimension of `input` is less than 2.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
+        >>> result = ops.triu(x)
+        >>> print(result)
+        [[ 1  2  3  4]
+         [ 0  6  7  8]
+         [ 0  0 12 13]
+         [ 0  0  0 17]]
+        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
+        >>> result = ops.triu(x, 1)
+        >>> print(result)
+        [[ 0  2  3  4]
+         [ 0  0  7  8]
+         [ 0  0  0 13]
+         [ 0  0  0  0]]
+        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
+        ...                      [ 5,  6,  7,  8],
+        ...                      [10, 11, 12, 13],
+        ...                      [14, 15, 16, 17]]))
+        >>> result = ops.triu(x, -1)
+        >>> print(result)
+        [[ 1  2  3  4]
+         [ 5  6  7  8]
+         [ 0 11 12 13]
+         [ 0  0 16 17]]
