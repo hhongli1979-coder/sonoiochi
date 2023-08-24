@@ -30,6 +30,7 @@ OP_FUNC_IMPL_TEST_CASES(
     EltwiseOpParams{{2, 3}, kFloat32, {2, 3}, kFloat32, {CreateScalar<int64_t>(-1)}},
     EltwiseOpParams{{2, -1}, kFloat32, {2, -1}, kFloat32, {CreateScalar(kValueAny)}},
     EltwiseOpParams{{-1, -1}, kFloat32, {-1, -1}, kFloat32, {CreateScalar(kValueAny)}},
+    EltwiseOpParams{{-2}, kFloat32, {-2}, kFloat32, {CreateScalar<int64_t>(2)}},
     EltwiseOpParams{{-2}, kFloat32, {-2}, kFloat32, {CreateScalar(kValueAny)}}
   ));
 }  // namespace ops
