@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,6 @@
 #include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "include/common/thread_pool.h"
-#include "ops/topk.h"
 
 namespace mindspore {
 namespace kernel {
@@ -43,6 +42,7 @@ void TopKCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
   }
   auto input = reinterpret_cast<T *>(inputs[0]->addr);
   int k = reinterpret_cast<int *>(inputs[1]->addr)[0];
+  bool sorted = reinterpret_cast<bool *>(inputs[kIndex2]->addr)[0];
   size_t *workspace = GetDeviceAddress<size_t>(workspaces, 0);
   auto output = reinterpret_cast<T *>(outputs[0]->addr);
   auto indices = reinterpret_cast<int *>(outputs[1]->addr);
@@ -65,7 +65,7 @@ void TopKCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const
       auto base_input = i * inner_size_;
       std::iota(idx, idx + inner_size_, base_input);
 
-      if (sorted_) {
+      if (sorted) {
         constexpr float fraction = 0.5;
         const size_t threshold = FloatToSize(inner_size_ * fraction);
         // fall back to stable_sort
@@ -94,8 +94,6 @@ bool TopKCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
                             const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->name();
-  auto kernel_ptr = std::make_shared<ops::TopK>(base_operator->GetPrim());
-  sorted_ = kernel_ptr->get_attr("sorted");
   return true;
 }
 
@@ -116,9 +114,6 @@ int TopKCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
     outer_size_ *= x_shape_[i];
   }
   inner_size_ = x_shape_[x_shape_.size() - 1];
-
-  auto kernel_ptr = std::make_shared<ops::TopK>(base_operator->GetPrim());
-  sorted_ = kernel_ptr->get_attr("sorted");
   dtype_ = inputs[0]->GetDtype();
 
   size_t element_size = outer_size_ * inner_size_;
@@ -165,56 +160,67 @@ std::vector<KernelAttr> TopKCpuKernelMod::GetOpSupport() {
   static std::vector<KernelAttr> kernel_attr_list = {KernelAttr()
                                                        .AddInputAttr(kNumberTypeFloat16)
                                                        .AddInputAttr(kNumberTypeInt32)
+                                                       .AddInputAttr(kNumberTypeBool)
                                                        .AddOutputAttr(kNumberTypeFloat16)
                                                        .AddOutputAttr(kNumberTypeInt32),
                                                      KernelAttr()
                                                        .AddInputAttr(kNumberTypeFloat32)
                                                        .AddInputAttr(kNumberTypeInt32)
+                                                       .AddInputAttr(kNumberTypeBool)
                                                        .AddOutputAttr(kNumberTypeFloat32)
                                                        .AddOutputAttr(kNumberTypeInt32),
                                                      KernelAttr()
                                                        .AddInputAttr(kNumberTypeFloat64)
                                                        .AddInputAttr(kNumberTypeInt32)
+                                                       .AddInputAttr(kNumberTypeBool)
                                                        .AddOutputAttr(kNumberTypeFloat64)
                                                        .AddOutputAttr(kNumberTypeInt32),
                                                      KernelAttr()
                                                        .AddInputAttr(kNumberTypeInt8)
                                                        .AddInputAttr(kNumberTypeInt32)
+                                                       .AddInputAttr(kNumberTypeBool)
                                                        .AddOutputAttr(kNumberTypeInt8)
                                                        .AddOutputAttr(kNumberTypeInt32),
                                                      KernelAttr()
                                                        .AddInputAttr(kNumberTypeUInt8)
                                                        .AddInputAttr(kNumberTypeInt32)
+                                                       .AddInputAttr(kNumberTypeBool)
                                                        .AddOutputAttr(kNumberTypeUInt8)
                                                        .AddOutputAttr(kNumberTypeInt32),
                                                      KernelAttr()
                                                        .AddInputAttr(kNumberTypeInt16)
                                                        .AddInputAttr(kNumberTypeInt32)
+                                                       .AddInputAttr(kNumberTypeBool)
                                                        .AddOutputAttr(kNumberTypeInt16)
                                                        .AddOutputAttr(kNumberTypeInt32),
                                                      KernelAttr()
                                                        .AddInputAttr(kNumberTypeUInt16)
                                                        .AddInputAttr(kNumberTypeInt32)
+                                                       .AddInputAttr(kNumberTypeBool)
                                                        .AddOutputAttr(kNumberTypeUInt16)
                                                        .AddOutputAttr(kNumberTypeInt32),
                                                      KernelAttr()
                                                        .AddInputAttr(kNumberTypeInt32)
                                                        .AddInputAttr(kNumberTypeInt32)
+                                                       .AddInputAttr(kNumberTypeBool)
                                                        .AddOutputAttr(kNumberTypeInt32)
                                                        .AddOutputAttr(kNumberTypeInt32),
                                                      KernelAttr()
                                                        .AddInputAttr(kNumberTypeUInt32)
                                                        .AddInputAttr(kNumberTypeInt32)
+                                                       .AddInputAttr(kNumberTypeBool)
                                                        .AddOutputAttr(kNumberTypeUInt32)
                                                        .AddOutputAttr(kNumberTypeInt32),
                                                      KernelAttr()
                                                        .AddInputAttr(kNumberTypeInt64)
                                                        .AddInputAttr(kNumberTypeInt32)
+                                                       .AddInputAttr(kNumberTypeBool)
                                                        .AddOutputAttr(kNumberTypeInt64)
                                                        .AddOutputAttr(kNumberTypeInt32),
                                                      KernelAttr()
                                                        .AddInputAttr(kNumberTypeUInt64)
                                                        .AddInputAttr(kNumberTypeInt32)
+                                                       .AddInputAttr(kNumberTypeBool)
                                                        .AddOutputAttr(kNumberTypeUInt64)
                                                        .AddOutputAttr(kNumberTypeInt32)};
   return kernel_attr_list;

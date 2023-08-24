@@ -1,0 +1,17 @@
+#operator topk
+topk:
+  args:
+    x:
+      dtype: tensor
+    k:
+      dtype: int
+    sorted:
+      dtype: bool
+      init: True
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: TopK
+  function:
+    name: topk_
