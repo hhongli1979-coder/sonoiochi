@@ -218,6 +218,15 @@ void RuntimeModel::DistributeTask() {
   MS_LOG(INFO) << "DistributeTask success.";
 }
 
+void RuntimeModel::AbortModel() const {
+  MS_LOG(INFO) << "AbortModel start.";
+  rtError_t ret = rtModelAbort(rt_model_handle_);
+  if (ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rt api rtModelAbort failed, ret: " << ret;
+  }
+  MS_LOG(INFO) << "AbortModel success.";
+}
+
 void RuntimeModel::Run() const {
   MS_LOG(INFO) << "Davinci task run start.";
   rtError_t ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0);

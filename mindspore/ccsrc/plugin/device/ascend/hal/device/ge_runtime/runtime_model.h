@@ -44,6 +44,7 @@ class RuntimeModel {
   rtModel_t GetModelHandle() const { return rt_model_handle_; }
   rtStream_t GetModelStream() const { return rt_model_stream_; }
   void Run() const;
+  void AbortModel() const;
 
  private:
   void InitResource(const std::shared_ptr<DavinciModel> &davinci_model);

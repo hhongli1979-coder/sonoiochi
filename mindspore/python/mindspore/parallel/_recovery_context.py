@@ -45,7 +45,8 @@ _get_recovery_context_func_map = {
     "latest_ckpt_step": recovery_context().latest_ckpt_step,
     "need_reset": recovery_context().need_reset,
     "recovery_path": recovery_context().recovery_path,
-    "ckpt_path": recovery_context().ckpt_path
+    "ckpt_path": recovery_context().ckpt_path,
+    "abort_model": recovery_context().abort_model
 }
 
 _check_bool_keys = ["need_reset"]

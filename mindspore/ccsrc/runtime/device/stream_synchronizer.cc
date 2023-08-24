@@ -60,10 +60,12 @@ bool StreamSynchronizer::SyncStream(const std::string &device_name, uint32_t tim
 
   // If disable recovery or timeout==0, sync stream directly to improve performance.
   if (!RecoveryContext::GetInstance()->enable_recovery() || timeout == 0) {
+    MS_LOG(INFO) << "SyncStream normal in: " << timeout;
     device_context->Initialize();
     return device_context->device_res_manager_->SyncAllStreams();
   }
 
+  MS_LOG(INFO) << "SyncStream recovery in: " << timeout;
   std::unique_lock<std::mutex> lock(task_mutex_);
   if (stop_) {
     MS_LOG(EXCEPTION) << "The synchronization stream task has stopped";
@@ -75,9 +77,11 @@ bool StreamSynchronizer::SyncStream(const std::string &device_name, uint32_t tim
     if (!sync_stream_ret_) {
       MS_LOG(ERROR) << "Synchronize stream failed.";
     }
+    MS_LOG(INFO) << "SyncStream recovery in if wait_for: " << timeout;
     return sync_stream_ret_;
   } else {
     CollectiveManager::instance()->set_need_reinit(true);
+    MS_LOG(INFO) << "SyncStream recovery in else wait_for: " << timeout;
     if (!CollectiveManager::instance()->Finalize()) {
       MS_LOG(ERROR) << "Finalize collective manager failed.";
       return false;
@@ -99,8 +103,10 @@ void StreamSynchronizer::DoSyncStreamTask() {
     }
 
     device_context_->Initialize();
+    MS_LOG(INFO) << "SyncStream recovery in DoSyncStreamTask1";
     // Really sync stream.
     sync_stream_ret_ = device_context_->device_res_manager_->SyncAllStreams();
+    MS_LOG(INFO) << "SyncStream recovery in DoSyncStreamTask2";
 
     {
       std::unique_lock<std::mutex> lock(task_mutex_);

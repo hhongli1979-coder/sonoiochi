@@ -21,6 +21,8 @@
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
+#include "distributed/collective/collective_manager.h"
+#include "distributed/recovery/recovery_context.h"
 
 namespace mindspore {
 namespace runtime {
@@ -99,6 +101,7 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
     MS_EXCEPTION_IF_NULL(device_contexts_[0]->graph_executor_);
     auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, inputs, &outputs, compile_options);
     if (!ret) {
+      distributed::collective::CollectiveManager::instance()->set_need_reinit(true);
       std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }

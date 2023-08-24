@@ -181,6 +181,7 @@ void FinalizeHccl();
 uint32_t GetHcclRankId();
 uint32_t GetHcclRankSize();
 void InitPipeline();
+void AbortModel();
 void FinalizeBackend();
 void MS_API ClearResAtexit();
 void CloseTsd(bool force = false);

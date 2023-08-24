@@ -15,6 +15,7 @@
 """Model."""
 from __future__ import absolute_import
 
+from collections import OrderedDict
 from collections.abc import Iterable
 from functools import wraps
 
@@ -22,11 +23,13 @@ import os
 import math
 import copy
 import numpy as np
+import json
 
 from mindspore import log as logger
-from mindspore.train.serialization import save_checkpoint, load_checkpoint
+from mindspore.train.serialization import save_checkpoint, load_checkpoint, load_param_into_net
 from mindspore.train.callback._checkpoint import ModelCheckpoint, _chg_ckpt_file_name_if_same_exist
 from mindspore.common.tensor import Tensor
+from mindspore.common.parameter import Parameter
 from mindspore.nn.metrics import get_metrics, get_metric_fn
 from mindspore._checkparam import check_input_data, check_output_data, Validator
 from mindspore.train.callback import _InternalCallbackParam, RunContext, _CallbackManager, Callback, TimeMonitor
@@ -47,6 +50,7 @@ from mindspore.train.dataset_helper import DatasetHelper, connect_network_with_d
 from mindspore.common.api import _pynative_executor
 from mindspore.dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 from mindspore.train import amp
+from mindspore.train.comm_net import SendNet, RecvNet
 
 
 def _transfer_tensor_to_tuple(inputs):
@@ -621,6 +625,7 @@ class Model:
                             "So the training process will be performed with dataset not sink.")
                 self._train_process(epoch, train_dataset, list_callback, cb_params, initial_epoch, valid_infos)
             else:
+                logger.info("_train_dataset_sink_process start")
                 self._train_dataset_sink_process(epoch, train_dataset, list_callback,
                                                  cb_params, sink_size, initial_epoch, valid_infos)
 
@@ -672,6 +677,7 @@ class Model:
         is_embedding_cache_server = _is_role_pserver() and _cache_enable()
 
         while self.epoch_iter < (epoch - initial_epoch):
+            logger.info("epoch_iter test1")
             cb_params.cur_epoch_num = self.epoch_iter + 1 + initial_epoch
             self._current_epoch_num = cb_params.cur_epoch_num
             self._current_step_num = 0
@@ -692,6 +698,7 @@ class Model:
 
             # For data sink dataset_helper only iter once, other wise iter epoch_size times.
             for inputs in dataset_helper:
+                logger.info("dataset_helper test1")
                 if is_graph:
                     cb_params.cur_step_num += dataset_helper.sink_size()
                 else:
@@ -704,7 +711,10 @@ class Model:
                 cb_params.net_outputs = outputs
                 # In disaster recovery scenarios, need not to execute callbacks if this step executes failed.
                 need_exec_callback_step_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
+                logger.info("need_exec_callback_step_end enable_recovery: {}".format(self.enable_recovery))
+                logger.info("need_exec_callback_step_end need_reset: {}".format(_get_recovery_context("need_reset")))
                 if need_exec_callback_step_end:
+                    logger.info("need_exec_callback_step_end callback in: {}".format(need_exec_callback_step_end))
                     list_callback.on_train_step_end(run_context)
 
                 if (_is_role_pserver() and not _enable_distributed_mindrt()) or _is_role_sched():
@@ -714,6 +724,7 @@ class Model:
                     break
 
             dataset_helper.continue_send()
+            logger.info("dataset_helper test2")
 
             self._eval_during_train(valid_infos, cb_params, list_callback)
 
@@ -782,7 +793,10 @@ class Model:
         else:
             if context.get_context("mode") != context.GRAPH_MODE:
                 raise RuntimeError("Recovery for training only support graph mode currently.")
-            self.enable_recovery = enable_recovery and _is_role_worker()
+            logger.info("_check_enable_recovery in")
+            # self.enable_recovery = enable_recovery and _is_role_worker()
+            self.enable_recovery = enable_recovery
+        logger.info("_check_enable_recovery: {}".format(enable_recovery))
 
     def _check_need_load_ckpt(self, cb_params, dataset_size, sink_size=-1):
         """
@@ -800,14 +814,32 @@ class Model:
         cb_params.latest_ckpt_file = _get_recovery_context("latest_ckpt_file")
         if cb_params.latest_ckpt_file:
             recovery_epoch_num = _get_recovery_context("latest_ckpt_epoch")
+            logger.info("latest_ckpt_file recovery_epoch_num:{}".format(recovery_epoch_num))
             recovery_step_num = _get_recovery_context("latest_ckpt_step")
+            logger.info("latest_ckpt_file recovery_step_num:{}".format(recovery_step_num))
             dataset_sink_size = sink_size if sink_size > 0 else dataset_size
+            logger.info("latest_ckpt_file dataset_sink_size:{}".format(dataset_sink_size))
             cb_params.cur_step_num = (recovery_epoch_num - 1) * dataset_sink_size + recovery_step_num
+            logger.info("latest_ckpt_file cb_params.cur_step_num:{}".format(cb_params.cur_step_num))
             cb_params.last_save_ckpt_step = cb_params.cur_step_num
             self.epoch_iter = recovery_epoch_num
             self.need_load_ckpt = True
+            logger.info("latest_ckpt_file in")
         else:
             self.need_load_ckpt = False
+        logger.info("latest_ckpt_file: {}".format(cb_params.latest_ckpt_file))
+
+    def _get_recovery_rank_info(self, rank_type):
+        recovery_rank_file = os.environ.get("RECOVERY_RANK_FILE")
+        if not recovery_rank_file or not os.path.exists(recovery_rank_file):
+            raise ValueError("No recovery_rank_file exists")
+        with open(recovery_rank_file) as f:
+            info = json.load(f)
+        logger.info(f"loaded recovery_rank_file info: {info}")
+        from mindspore.log import _get_rank_id
+        rank_id = _get_rank_id()
+        logger.info(f"loaded recovery_rank_file info: {rank_id}")
+        return int(info[rank_type][rank_id])
 
     def _reset_training_step_for_abnormal_process(self, cb_params):
         """
@@ -819,12 +851,27 @@ class Model:
 
         if self.need_load_ckpt:
             try:
-                load_checkpoint(cb_params.latest_ckpt_file, cb_params.train_network)
+                logger.info("_reset_training_step_for_abnormal_process in")
+                pair_rank = self._get_recovery_rank_info('abnormal_rank')
+                param_dict = OrderedDict()
+                for _, param in cb_params.train_network.parameters_and_names():
+                    logger.info(f"recv data: {param.name}")
+                    data = Tensor(param.data.asnumpy())
+                    net = RecvNet(param.name, data.shape, data.dtype, cb_params.cur_step_num, pair_rank)
+                    param_dict[param.name] = Parameter(
+                        net(0),
+                        name=param.name,
+                        requires_grad=param.requires_grad,
+                        layerwise_parallel=param.layerwise_parallel,
+                        parallel_optimizer=param.parallel_optimizer
+                    )
+                    load_param_into_net(cb_params.train_network, param_dict)
+                # load_checkpoint(cb_params.latest_ckpt_file, cb_params.train_network)
             except BaseException as e:
                 os.remove(cb_params.latest_ckpt_file)
                 raise RuntimeError(e.__str__() + ", load ckpt failed and remove the ckpt: "\
                                    + cb_params.latest_ckpt_file) from e
-            _reset_training_dataset(cb_params.cur_step_num)
+            # _reset_training_dataset(cb_params.cur_step_num)
             self.need_load_ckpt = False
 
     def _reset_training_step_for_normal_process(self, cb_params, dataset_helper):
@@ -838,10 +885,19 @@ class Model:
         """
 
         if self.enable_recovery and _get_recovery_context("need_reset"):
+            logger.info("_reset_training_step_for_normal_process in")
             cb_params.latest_ckpt_file = _get_recovery_context("latest_ckpt_file")
             if cb_params.latest_ckpt_file:
                 try:
-                    load_checkpoint(cb_params.latest_ckpt_file, cb_params.train_network)
+                    logger.info("load_checkpoint in")
+                    pair_rank = self._get_recovery_rank_info('normal_rank')
+                    for _, param in cb_params.train_network.parameters_and_names():
+                        logger.info(f"send data: {param.name}")
+                        data = Tensor(param.data.asnumpy())
+                        net = SendNet(param.name, cb_params.cur_step_num, pair_rank)
+                        net(data)
+                    os.environ["MS_RELOAD_TASK"] = "1"
+                    # load_checkpoint(cb_params.latest_ckpt_file, cb_params.train_network)
                 except BaseException as e:
                     os.remove(cb_params.latest_ckpt_file)
                     raise RuntimeError(e.__str__() + ", load ckpt failed and remove the ckpt: "\
@@ -853,7 +909,7 @@ class Model:
                 self.epoch_iter = recovery_epoch_num
                 cb_params.cur_epoch_num = self.epoch_iter + 1
                 cb_params.last_save_ckpt_step = cb_params.cur_step_num
-                _reset_training_dataset(cb_params.cur_step_num)
+                # _reset_training_dataset(cb_params.cur_step_num)
             else:
                 _reset_training_dataset(0)
 

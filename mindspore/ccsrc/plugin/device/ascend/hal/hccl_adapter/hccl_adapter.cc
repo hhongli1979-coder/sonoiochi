@@ -414,7 +414,7 @@ bool HcclAdapter::InitKernelInfoStore(const std::map<std::string, std::string> o
   if (ret != ge::SUCCESS) {
     MS_LOG(EXCEPTION) << "Init info store failed.";
   }
-  MS_LOG(INFO) << "Init hccl kernel info store success.";
+  MS_LOG(INFO) << "Init hccl kernel info store success." << ops_kernel_info_store_;
   return true;
 }
 

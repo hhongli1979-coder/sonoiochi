@@ -24,6 +24,8 @@
 #include "plugin/device/ascend/hal/device/kernel_adjust.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
+#include "distributed/collective/collective_manager.h"
+#include "distributed/recovery/recovery_context.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
 using mindspore::profiler::ascend::MemoryProfiling;
@@ -196,6 +198,10 @@ void AscendGraphExecutor::Destroy() {
   res_manager_ = nullptr;
 }
 
+void AscendGraphExecutor::AbortModel() {
+  MS_LOG(INFO) << "Status record: start launch graph. graph id:";
+}
+
 bool AscendGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                                    std::vector<tensor::Tensor> *outputs,
                                    const std::map<string, string> &compile_options) {
@@ -311,6 +317,22 @@ void AscendGraphExecutor::LoadModel(const NotNull<KernelGraphPtr> &root_graph) c
   MS_LOG(INFO) << "Status record: start load model. graph id: " << root_graph->graph_id();
   PROF_START(load_model);
   MS_EXCEPTION_IF_NULL(runtime_instance_);
+  // static bool has_reinit = false;
+  if (distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+      distributed::collective::CollectiveManager::instance()->need_reinit()) {
+    // test when hccl task timeout reload tasks
+    MS_LOG(INFO) << "run task exception, start reload task.";
+    // Destroy hccl fisrt
+    (void)runtime_instance_->DestroyHccl();
+    MS_LOG(INFO) << "Destroy hccl success.";
+
+    if (!runtime_instance_->HcclInit()) {
+      MS_LOG(ERROR) << "HcclInit failed.";
+    }
+    MS_LOG(INFO) << "HcclInit success.";
+    // has_reinit = true;
+    distributed::collective::CollectiveManager::instance()->set_need_reinit(false);
+  }  
   bool ret_ok = runtime_instance_->Load(*root_graph.get(), true);
   if (!ret_ok) {
     MS_LOG(EXCEPTION) << "Load task error!";
