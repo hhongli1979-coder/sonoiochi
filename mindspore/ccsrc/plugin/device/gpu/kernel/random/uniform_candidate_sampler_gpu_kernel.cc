@@ -67,9 +67,9 @@ int UniformCandidateSamplerGpuKernelMod::Resize(const BaseOperatorPtr &base_oper
 }
 
 template <typename T, typename S>
-bool UniformCandidateSamplerGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                                       const std::vector<AddressPtr> &,
-                                                       const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool UniformCandidateSamplerGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                                       const std::vector<KernelTensor *> &,
+                                                       const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   if (init_seed_ == 0) {
     cur_seed_ = time(NULL);
     generator_.seed(cur_seed_);

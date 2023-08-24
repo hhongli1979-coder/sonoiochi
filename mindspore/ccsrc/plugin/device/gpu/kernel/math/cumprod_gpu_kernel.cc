@@ -28,9 +28,9 @@ constexpr size_t kDimSize2 = 2;
 }  // namespace
 
 template <typename T>
-bool CumProdGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                       const std::vector<kernel::AddressPtr> &workspace,
-                                       const std::vector<kernel::AddressPtr> &outputs) {
+bool CumProdGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                       const std::vector<kernel::KernelTensor *> &workspace,
+                                       const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kCumProdOutputsNum, kernel_name_);
   auto input_addr = GetDeviceAddress<T>(inputs, kIndex0);
   auto output_addr = GetDeviceAddress<T>(outputs, kIndex0);
@@ -45,7 +45,7 @@ bool CumProdGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &in
   }
   int64_t axis_tmp;
   cudaStreamSynchronize((cudaStream_t)cuda_stream_);
-  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpy(&axis_tmp, axis_addr, inputs[kIndex1]->size, cudaMemcpyDeviceToHost),
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpy(&axis_tmp, axis_addr, inputs[kIndex1]->size(), cudaMemcpyDeviceToHost),
                                      "For '" << kernel_name_ << "', cudaMemcpy input 'axis' device to host failed.");
   axis_ = static_cast<int>(axis_tmp);
   if (axis_ >= input_dim_length_) {
