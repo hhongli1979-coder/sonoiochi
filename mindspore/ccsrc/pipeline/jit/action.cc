@@ -733,11 +733,13 @@ bool AbstractSpecializeAction(const ResourcePtr &resource) {
 
   // Check isolated side-effect nodes.
   engine->set_check_side_effect(true);
+  // Analyze
   AnalysisResult result = AbstractAnalyze(resource, resource->func_graph(), GetArgsAbs(resource));
-  // The top graph may be replaced by infer, update the top graph when the infer is done
-  parse::Parser::UpdateTopFuncGraph(result.context->func_graph());
+
   // Specialize
   FuncGraphPtr new_fg = ProgramSpecialize(resource, result.context->func_graph(), result.context);
+  // Update the top func graph with the specialized graph.
+  parse::Parser::UpdateTopFuncGraph(new_fg);
   resource->set_func_graph(new_fg);
   engine->set_check_side_effect(false);
 
