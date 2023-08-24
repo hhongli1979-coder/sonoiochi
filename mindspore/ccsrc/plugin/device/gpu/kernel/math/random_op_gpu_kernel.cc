@@ -19,10 +19,10 @@
 #include <memory>
 namespace mindspore {
 namespace kernel {
-const size_t UNIFORM_INT_INPUT_NUM = 3;
+const size_t UNIFORM_INT_INPUT_NUM = 5;
+const size_t UNIFORM_OTHER_INPUT_NUM = 3;
 bool RandomOpGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                 const std::vector<KernelTensorPtr> &outputs) {
-  kernel_type_ = base_operator->name();
   auto iter = kRandomOpTypeMap.find(kernel_type_);
   if (iter == kRandomOpTypeMap.end()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_type_
@@ -34,13 +34,22 @@ bool RandomOpGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
   if (random_op_type_ == RANDOM_OP_UNIFORM_INT) {
     input_num_ = UNIFORM_INT_INPUT_NUM;
   } else {
-    input_num_ = 1;
+    input_num_ = UNIFORM_OTHER_INPUT_NUM;
   }
-  seed_ = LongToInt(GetValue<int64_t>(base_operator->GetAttr("seed")));
-  seed2_ = LongToInt(GetValue<int64_t>(base_operator->GetAttr("seed2")));
-  if (base_operator->HasAttr("use_curand")) {
+
+  // Set in user net shell to speed up....
+  if (random_op_type_ == RANDOM_OP_NORMAL && base_operator->HasAttr("use_curand")) {
     use_curand_ = GetValue<bool>(base_operator->GetAttr("use_curand"));
   }
+
+  if (random_op_type_ == RANDOM_OP_UNIFORM_INT) {
+    seed_idx_ = kIndex3;
+    seed2_idx_ = kIndex4;
+  } else {
+    seed_idx_ = kIndex1;
+    seed2_idx_ = kIndex2;
+  }
+
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
@@ -66,9 +75,13 @@ int RandomOpGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
+
+  seed_ = LongToInt(inputs[seed_idx_]->GetValueWithCheck<int64_t>());
+  seed2_ = LongToInt(inputs[seed2_idx_]->GetValueWithCheck<int64_t>());
+
   workspace_size_list_.clear();
   if (random_op_type_ != RANDOM_OP_CUDNN_UNIFORM_REAL) {
-    auto output_shape = outputs[0]->GetShapeVector();
+    auto output_shape = outputs[kIndex0]->GetShapeVector();
     auto workspace_size = sizeof(curandStatePhilox4_32_10_t);
     for (size_t i = 0; i < output_shape.size(); i++) {
       workspace_size *= output_shape[i];
@@ -120,7 +133,7 @@ bool RandomOpGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
       } else {
         auto status = StandardNormal(seed_, seed2_, seed_offset_, devStates, output_addr, outputs[0]->size / sizeof(T),
                                      reinterpret_cast<cudaStream_t>(cuda_stream_));
-        CHECK_CUDA_STATUS(status, kernel_name_);
+        CHECK_CUDA_STATUS(status, kernel_type_);
         seed_offset_ += 1;
       }
       break;
@@ -132,7 +145,7 @@ bool RandomOpGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
       auto status = UniformInt(seed_, seed2_, devStates, input_addr_1, inputs[1]->size / sizeof(T), input_addr_2,
                                inputs[2]->size / sizeof(T), output_addr, outputs[0]->size / sizeof(T),
                                reinterpret_cast<cudaStream_t>(cuda_stream_), &ret);
-      CHECK_CUDA_STATUS(status, kernel_name_);
+      CHECK_CUDA_STATUS(status, kernel_type_);
       if (!ret) {
         MS_LOG(ERROR) << "For '" << kernel_type_ << "', `minval` should be strictly less than `maxval`";
         return false;
@@ -142,7 +155,7 @@ bool RandomOpGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
     case RANDOM_OP_UNIFORM_REAL: {
       auto status = UniformReal(seed_, seed2_, devStates, output_addr, outputs[0]->size / sizeof(T),
                                 reinterpret_cast<cudaStream_t>(cuda_stream_));
-      CHECK_CUDA_STATUS(status, kernel_name_);
+      CHECK_CUDA_STATUS(status, kernel_type_);
       break;
     }
     case RANDOM_OP_CUDNN_UNIFORM_REAL: {
@@ -171,29 +184,44 @@ bool RandomOpGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
 }
 
 std::map<std::string, std::vector<std::pair<KernelAttr, RandomOpGpuKernelMod::OpFunc>>>
-  RandomOpGpuKernelMod::kernel_attr_map_ = {
-    {"StandardNormal",
-     {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-       &RandomOpGpuKernelMod::LaunchKernel<float>}}},
-    {"UniformReal",
-     {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-       &RandomOpGpuKernelMod::LaunchKernel<float>}}},
-    {"CudnnUniformReal",
-     {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-       &RandomOpGpuKernelMod::LaunchKernel<float>}}},
-    {"UniformInt",
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeInt32)
-         .AddInputAttr(kNumberTypeInt32)
-         .AddInputAttr(kNumberTypeInt32)
-         .AddOutputAttr(kNumberTypeInt32),
-       &RandomOpGpuKernelMod::LaunchKernel<int>},
-      {KernelAttr()
-         .AddInputAttr(kNumberTypeInt64)
-         .AddInputAttr(kNumberTypeInt32)
-         .AddInputAttr(kNumberTypeInt32)
-         .AddOutputAttr(kNumberTypeInt32),
-       &RandomOpGpuKernelMod::LaunchKernel<int>}}}};
+  RandomOpGpuKernelMod::kernel_attr_map_ = {{"StandardNormal",
+                                             {{KernelAttr()
+                                                 .AddInputAttr(kNumberTypeInt32)
+                                                 .AddInputAttr(kNumberTypeInt64)
+                                                 .AddInputAttr(kNumberTypeInt64)
+                                                 .AddOutputAttr(kNumberTypeFloat32),
+                                               &RandomOpGpuKernelMod::LaunchKernel<float>}}},
+                                            {"UniformReal",
+                                             {{KernelAttr()
+                                                 .AddInputAttr(kNumberTypeInt32)
+                                                 .AddInputAttr(kNumberTypeInt64)
+                                                 .AddInputAttr(kNumberTypeInt64)
+                                                 .AddOutputAttr(kNumberTypeFloat32),
+                                               &RandomOpGpuKernelMod::LaunchKernel<float>}}},
+                                            {"CudnnUniformReal",
+                                             {{KernelAttr()
+                                                 .AddInputAttr(kNumberTypeInt32)
+                                                 .AddInputAttr(kNumberTypeInt64)
+                                                 .AddInputAttr(kNumberTypeInt64)
+                                                 .AddOutputAttr(kNumberTypeFloat32),
+                                               &RandomOpGpuKernelMod::LaunchKernel<float>}}},
+                                            {"UniformInt",
+                                             {{KernelAttr()
+                                                 .AddInputAttr(kNumberTypeInt32)
+                                                 .AddInputAttr(kNumberTypeInt32)
+                                                 .AddInputAttr(kNumberTypeInt32)
+                                                 .AddInputAttr(kNumberTypeInt64)
+                                                 .AddInputAttr(kNumberTypeInt64)
+                                                 .AddOutputAttr(kNumberTypeInt32),
+                                               &RandomOpGpuKernelMod::LaunchKernel<int>},
+                                              {KernelAttr()
+                                                 .AddInputAttr(kNumberTypeInt64)
+                                                 .AddInputAttr(kNumberTypeInt32)
+                                                 .AddInputAttr(kNumberTypeInt32)
+                                                 .AddInputAttr(kNumberTypeInt64)
+                                                 .AddInputAttr(kNumberTypeInt64)
+                                                 .AddOutputAttr(kNumberTypeInt32),
+                                               &RandomOpGpuKernelMod::LaunchKernel<int>}}}};
 
 std::vector<KernelAttr> RandomOpGpuKernelMod::GetOpSupport() {
   auto iter = kernel_attr_map_.find(kernel_type_);
