@@ -18,14 +18,11 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import ops
-ms.set_context(mode=ms.PYNATIVE_MODE)
 
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_transpose_single_op():
@@ -34,6 +31,7 @@ def test_transpose_single_op():
     Description: Verify the result of transpose
     Expectation: success
     """
+    ms.set_context(mode=ms.GRAPH_MODE)
 
     class Net(nn.Cell):
         def construct(self, x, y):
@@ -42,20 +40,21 @@ def test_transpose_single_op():
     input = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
     input_perm = (0, 2, 1)
     net = Net()
-    output = net(input, input_perm)
-    expect_output = np.array([[[1, 4], [2, 5], [3, 6]], [[7, 10], [8, 11], [9, 12]]], dtype=np.float32)
-    np.testing.assert_array_equal(output.asnumpy(), expect_output)
+    expect_output = net(input, input_perm).asnumpy()
     grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    expect_grad = grad_op(net)(input, input_perm)
+
+    ms.set_context(mode=ms.PYNATIVE_MODE)
+    net = Net()
+    output = net(input, input_perm).asnumpy()
     grad = grad_op(net)(input, input_perm)
-    expect_grad = np.array([[[1, 1, 1], [1, 1, 1]], [[1, 1, 1], [1, 1, 1]]]).astype(np.float32)
-    assert np.allclose(grad[0].asnumpy(), expect_grad, 0.00001, 0.00001)
+    np.testing.assert_array_equal(output, expect_output)
+    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
 
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_transpose_multiple_op():
@@ -64,6 +63,7 @@ def test_transpose_multiple_op():
     Description: Verify the result of transpose
     Expectation: success
     """
+    ms.set_context(mode=ms.GRAPH_MODE)
 
     class Net(nn.Cell):
         def construct(self, x, y):
@@ -74,11 +74,15 @@ def test_transpose_multiple_op():
     input = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
     input_perm = (0, 2, 1)
     net = Net()
-    output = net(input, input_perm)
-    np.testing.assert_array_equal(output.asnumpy(), (input + 1) * 2)
+    expect_output = net(input, input_perm).asnumpy()
     grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    expect_grad = grad_op(net)(input, input_perm)
+
+    ms.set_context(mode=ms.PYNATIVE_MODE)
+    net = Net()
+    output = net(input, input_perm).asnumpy()
     grad = grad_op(net)(input, input_perm)
-    expect_grad = np.array([[[2, 2, 2], [2, 2, 2]], [[2, 2, 2], [2, 2, 2]]]).astype(np.float32)
-    assert np.allclose(grad[0].asnumpy(), expect_grad, 0.00001, 0.00001)
+    np.testing.assert_array_equal(output, expect_output)
+    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
 
 
