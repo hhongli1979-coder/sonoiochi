@@ -1,3 +1,10 @@
-relu6:
+relu6_grad:
   description: |
-    Performs grad of ReLU6 operation.
+    Computes gradient for the ReLU6 activation.
+
+    Args:
+        y_backprop (Tensor): Input gradients tensor,　has the same dtype and shape as `x`.
+        x (Tensor): Origin input tensor.
+
+    Returns:
+        Tensor, has the same dtype and shape as `x`.
