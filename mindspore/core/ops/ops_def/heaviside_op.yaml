@@ -1,0 +1,10 @@
+#operator heaviside
+heaviside:
+    args:
+        x:
+            dtype: tensor
+        value:
+            dtype: tensor
+    returns:
+        output: 
+            dtype: tensor
