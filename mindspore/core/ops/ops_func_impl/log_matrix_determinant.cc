@@ -27,7 +27,7 @@ BaseShapePtr LogMatrixDeterminantFuncImpl::InferShape(const PrimitivePtr &primit
                                                       const std::vector<AbstractBasePtr> &input_args) const {
   const auto x_shape = input_args[kIndex0]->GetShape();
   const auto x_shape_vec = x_shape->GetShapeVector();
-  if (IsDynamicRank(x_shape_vec)) {
+  if (MS_UNLIKELY(IsDynamicRank(x_shape_vec))) {
     auto dyn_shape = std::make_shared<abstract::TensorShape>(ShapeVector{abstract::TensorShape::kShapeRankAny});
     return std::make_shared<abstract::TupleShape>(abstract::BaseShapePtrList{dyn_shape, dyn_shape});
   }
@@ -40,7 +40,7 @@ BaseShapePtr LogMatrixDeterminantFuncImpl::InferShape(const PrimitivePtr &primit
   auto x_col = x_shape_vec[x_rank - kIndex2];
   auto shape = std::make_shared<abstract::TensorShape>(ShapeVector(x_shape_vec.begin(), x_shape_vec.end() - kIndex2));
   auto output_shapes = std::make_shared<abstract::TupleShape>(abstract::BaseShapePtrList{shape, shape});
-  if (x_row == abstract::TensorShape::kShapeDimAny || x_col == abstract::TensorShape::kShapeDimAny) {
+  if (MS_UNLIKELY(x_row == abstract::TensorShape::kShapeDimAny || x_col == abstract::TensorShape::kShapeDimAny)) {
     return output_shapes;
   }
   MS_CHECK_VALUE(x_row == x_col,
