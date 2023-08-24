@@ -254,10 +254,10 @@ uint32_t AffineGridGradCpuKernel::DoCompute_5D(const CpuKernelContext &ctx, Eige
 
   Eigen::MatrixXf y_grad(D * H * W, col_num_3);
   Eigen::MatrixXf result(row_num_4, col_num_3);
-  float result_0 = 0.0;
-  float result_1 = 0.0;
-  float result_2 = 0.0;
-  float result_3 = 0.0;
+  float result_0;
+  float result_1;
+  float result_2;
+  float result_3;
   int64_t k_num = 0;
 
   for (int64_t n = 0; n < N; n++) {
@@ -369,9 +369,9 @@ uint32_t AffineGridGradCpuKernel::DoCompute_4D(const CpuKernelContext &ctx, Eige
 
   Eigen::MatrixXf y_grad(H * W, col_num_2);
   Eigen::MatrixXf result(row_num_3, col_num_2);
-  float result_0 = 0.0;
-  float result_1 = 0.0;
-  float result_2 = 0.0;
+  float result_0;
+  float result_1;
+  float result_2;
   int64_t k_num = 0;
 
   for (int64_t n = 0; n < N; n++) {

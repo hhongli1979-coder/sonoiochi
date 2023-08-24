@@ -18,6 +18,7 @@
 #define AICPU_KERNELS_NORMALIZED_ACOS_GRAD_H_
 
 #include "cpu_kernel/inc/cpu_ops_kernel.h"
+#include <limits>
 #include "utils/bcast.h"
 
 namespace aicpu {

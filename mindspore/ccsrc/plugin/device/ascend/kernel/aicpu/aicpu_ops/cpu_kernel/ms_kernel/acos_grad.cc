@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-#include "acos_grad.h"
-
+#include "cpu_kernel/ms_kernel/acos_grad.h"
+#include <limits>
+#include <algorithm>
 #include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
