@@ -1,0 +1,24 @@
+list_to_tensor:
+  description: |
+    Convert list to tensor
+
+    If the type of the first number in the list is integer, the data type of the output tensor is int.
+    Otherwise, the data type of the output tensor is float.
+
+    .. note::
+        This it is only for internal used. The input_list can be constant/variable value or dynamic length list.
+        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+    Inputs:
+        - **input_list** (List) - A tuple of numbers. These numbers have the same type. The shape is :math:`(N,)`
+        - **dtype** (mindspore.dtype): The target data type. Default: mindspore.float32.
+
+    Outputs:
+        Tensor, if the input tuple contains `N` numbers, then the shape of the output tensor is (N,).
+
+    Raises:
+        TypeError: If `input_list` is not a list.
+        ValueError: If length of `input_list` is less than 0.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``

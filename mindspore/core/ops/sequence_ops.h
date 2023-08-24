@@ -97,7 +97,6 @@ GVAR_DEF(PrimitivePtr, kPrimListInplacePop,
                                                                                  MakeValue(true)}})));
 
 // Sequence and Tensor
-GVAR_DEF(PrimitivePtr, kPrimListToTensor, std::make_shared<Primitive>(kListToTensorOpName));
 GVAR_DEF(PrimitivePtr, kPrimTensorToTuple, std::make_shared<Primitive>(kTensorToTupleOpName));
 GVAR_DEF(PrimitivePtr, kPrimTensorToList, std::make_shared<Primitive>(kTensorToListOpName));
 

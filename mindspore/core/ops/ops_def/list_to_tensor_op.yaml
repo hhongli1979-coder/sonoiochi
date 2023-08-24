@@ -1,0 +1,11 @@
+#operator list_to_tensor
+list_to_tensor:
+  args:
+    input_list:
+      dtype: list[any]
+    dtype:
+      dtype: int
+      arg_handler: dtype_to_enum
+  returns:
+    output:
+      dtype: tensor
