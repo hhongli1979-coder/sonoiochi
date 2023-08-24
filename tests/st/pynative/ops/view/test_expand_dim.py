@@ -18,6 +18,7 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import ops
+
 ms.set_context(mode=ms.PYNATIVE_MODE)
 
 
@@ -42,17 +43,13 @@ def test_expand_dim_single_op():
     input = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
     net = Net()
     output = net(input)
-    print(output.shape)
-    print(output)
-    expect_output = np.array([[7, 8, 9], [10, 11, 12]], dtype=np.float32)
-    assert output.shape == [1, 2, 2, 3]
+    expect_output = np.array([[[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]], dtype=np.float32)
+    assert output.shape == (1, 2, 2, 3)
     np.testing.assert_array_equal(output.asnumpy(), expect_output)
-    # TODO
-    # grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
-    # grad = grad_op(net)(input)
-    # print(grad)
-    # expect_grad = np.array([[[0, 0, 0], [0, 0, 0]], [[1, 1, 1], [1, 1, 1]]]).astype(np.float32)
-    # assert np.allclose(grad[0].asnumpy(), expect_grad, 0.00001, 0.00001)
+    grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    grad = grad_op(net)(input)
+    expect_grad = np.array([[[1, 1, 1], [1, 1, 1]], [[1, 1, 1], [1, 1, 1]]]).astype(np.float32)
+    assert np.allclose(grad[0].asnumpy(), expect_grad, 0.00001, 0.00001)
 
 
 @pytest.mark.level1
@@ -71,21 +68,17 @@ def test_expand_dim_multiple_op():
 
     class Net(nn.Cell):
         def construct(self, x):
-            y = x[1]
-            print(y)
+            y = ops.expand_dims(x, 0)
             temp = (y + 1) * 2
-            print(temp)
-            return temp[0][0]
+            return ops.expand_dims(temp, 0)
 
     input = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
     net = Net()
     output = net(input)
-    np.testing.assert_array_equal(output.asnumpy(), 16)
-    # TODO
-    # grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
-    # grad = grad_op(net)(input)
-    # print(grad)
-    # expect_grad = np.array([[[0, 0, 0], [0, 0, 0]], [[2, 0, 0], [0, 0, 0]]]).astype(np.float32)
-    # assert np.allclose(grad[0].asnumpy(), expect_grad, 0.00001, 0.00001)
-
-
+    expect_output = np.array([[[[[4, 6, 8], [10, 12, 14]], [[16, 18, 20], [22, 24, 26]]]]], dtype=np.float32)
+    assert output.shape == (1, 1, 2, 2, 3)
+    np.testing.assert_array_equal(output.asnumpy(), expect_output)
+    grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    grad = grad_op(net)(input)
+    expect_grad = np.ones((2, 2, 3), dtype=np.float32)
+    assert np.allclose(grad[0].asnumpy(), expect_grad * 2, 0.00001, 0.00001)
