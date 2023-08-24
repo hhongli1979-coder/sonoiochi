@@ -1,7 +1,7 @@
 import pytest
 import numpy as onp
 from mindspore import numpy as np
-from mindspore import Tensor, jit, context, GraphJit
+from mindspore import Tensor, jit, context
 import mindspore.ops as ops
 
 
@@ -26,7 +26,7 @@ def match_array(actual, expected, error=0, err_msg=''):
         onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
-@GraphJit
+@jit(mode="PIJit")
 def func_with_anotion(a, b):
     x = a[0][0] + b[0][0]
     if a[0][0] > b[0][0]:
@@ -56,7 +56,7 @@ def func(a, b):
     return out
 
 
-@GraphJit
+@jit(mode="PIJit")
 def grad_func_with_anotion(x, y, z):
     x = x * z
     grad_op = ops.GradOperation()

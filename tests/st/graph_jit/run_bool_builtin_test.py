@@ -1,6 +1,6 @@
 import pytest
 import numpy as onp
-from mindspore import Tensor, jit, GraphJit
+from mindspore import Tensor, jit
 
 
 def match_array(actual, expected, error=0, err_msg=''):
@@ -17,67 +17,67 @@ def match_array(actual, expected, error=0, err_msg=''):
         onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_bool_empty():
     res = bool()
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_bool_int():
     res = bool(int)
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_bool_zero():
     res = bool(0)
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_bool_no_zero():
     res = bool(1)
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_bool_list():
     res = bool([1, 2, 3, 4])
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_bool_tuple():
     res = bool((1, 2))
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_bool_empty_list():
     res = bool([])
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_bool_empty_tuple():
     res = bool(tuple())
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_bool_str():
     res = bool("123")
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_bool_numpy(a):
     res = bool(a)
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_bool_complex():
     res1 = bool(complex(0, 0))
     res2 = bool(complex(1, 0))
@@ -85,13 +85,13 @@ def fallback_bool_complex():
     return res1, res2, res3
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_bool_none():
     res = bool(None)
     return res
 
 
-@GraphJit
+@jit(mode="PIJit")
 def fallback_bool_tensor(a, b, c, d):
     res1 = bool(a)
     res2 = bool(b)

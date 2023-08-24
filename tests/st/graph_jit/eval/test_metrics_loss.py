@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from mindspore.train.metrics import Loss
-from mindspore import Tensor, GraphJit
+from mindspore import Tensor, jit
 
 
 def match_array(actual, expected, error=0, err_msg=''):
@@ -25,7 +25,7 @@ def match_array(actual, expected, error=0, err_msg=''):
         np.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
-@GraphJit
+@jit(mode="PIJit")
 def metrics_loss_input_tensor():
     inputs = np.array([0.1, 0.2, 0.3, 0.4])
     loss = Loss()
@@ -37,7 +37,7 @@ def metrics_loss_input_tensor():
     return result1, result2
 
 
-@GraphJit
+@jit(mode="PIJit")
 def metrics_loss_input_list():
     inputs = np.array([0.1, 0.2, 0.3, 0.4])
     loss = Loss()
@@ -49,7 +49,7 @@ def metrics_loss_input_list():
     return result1, result2
 
 
-@GraphJit
+@jit(mode="PIJit")
 def metrics_loss_input_array():
     inputs = np.array([0.5, 0.5])
     loss = Loss()
@@ -61,7 +61,7 @@ def metrics_loss_input_array():
     return result1, result2
 
 
-@GraphJit
+@jit(mode="PIJit")
 def metrics_loss_input_vector():
     inputs = [0.1, 0.2, 0.3, 0.4]
     loss = Loss()
@@ -72,7 +72,7 @@ def metrics_loss_input_vector():
     return result1, result2
 
 
-@GraphJit
+@jit(mode="PIJit")
 def metrics_loss_increame_update():
     inputs = [0.1, 0.2, 0.3, 0.4]
     loss = Loss()

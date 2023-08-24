@@ -1,5 +1,5 @@
-from mindspore._c_expression import MindSporeJit_Enable, MindSporeJit_Disable
-from mindspore import ops, Tensor, GraphJit, Tensor
+from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable
+from mindspore import ops, Tensor, jit
 import mindspore.common.dtype as mstype
 import numpy as np
 
@@ -53,7 +53,7 @@ class Obj:
     def func(self):
         return 1
 
-@GraphJit
+@jit(mode="PIJit")
 def func(self, x):
     tpe = kw_inline_test()
     lst=list(tpe)
@@ -73,9 +73,9 @@ def test_self_reference():
     lst[0]=rec
     d={"k": 1}
     d["self"] = d
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     b = func(d, rec)
-    MindSporeJit_Disable()
+    jit_mode_pi_disable()
     a = func(d, rec)
     assert a == b
 
@@ -87,7 +87,7 @@ class UserDict:
     def __getitem__(i, k):
         return i.item[k]
 
-@GraphJit
+@jit(mode="PIJit")
 def dict_test(self : dict, **kwvargs):
     seq = (("k2", 1), ("k3", 2))
     self.update()
@@ -98,14 +98,14 @@ def dict_test(self : dict, **kwvargs):
     return self
 
 def test_dict_update():
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     a=dict_test({})
-    MindSporeJit_Disable()
+    jit_mode_pi_disable()
     b=dict_test({})
     assert a==b
 
 
-@GraphJit
+@jit(mode="PIJit")
 def test_creat_builtins_instance():
     a=[1,2,3,4]
     c=bool(a)
@@ -125,7 +125,7 @@ def test_creat_builtins_instance():
     p=type(a[0])
     q=zip(a,b,j)
 
-@GraphJit
+@jit(mode="PIJit")
 def slice_test(x):
     # NOTE: mindspore can't resolve call 'slice' class
     a=x[slice(None)]
@@ -138,13 +138,13 @@ def slice_test(x):
 
 def test_slice():
     x = Tensor(np.random.randn(6, 6, 6, 6), mstype.float32) * 1.3
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     a,b,c,d,e,f=slice_test(x)
     match_array(a,b, 0)
     match_array(c,d, 0)
     match_array(e,f, 0)
 
-@GraphJit
+@jit(mode="PIJit")
 def builtin_func_test(x, *args):
     a=len(x)
     b=abs(x)
@@ -163,8 +163,8 @@ def builtin_func_test(x, *args):
 
 def test_builtin_func():
     x = Tensor([True])
-    MindSporeJit_Enable()
+    jit_mode_pi_enable()
     a=builtin_func_test(x, True, False)
-    MindSporeJit_Disable()
+    jit_mode_pi_disable()
     b=builtin_func_test(x, True, False)
     assert a == b
