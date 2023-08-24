@@ -1455,12 +1455,7 @@ REG_BPROP_BUILDER("SelectView").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto out_shp = ib->GetShape(dout);
   auto indices = ib->Tensor(GetIntValue(idx), kInt64);
   auto ori_indices = indices;  // indices may be changed latter.
-
   auto ind_shp = ib->GetShape(indices);
-
-  if (out_shp.empty()) {
-    dout = ib->Emit("ExpandDims", {dout, ib->Tensor(-1)});
-  }
 
   int64_t axis_v = 0;
   MS_EXCEPTION_IF_NULL(axis);
@@ -1469,6 +1464,12 @@ REG_BPROP_BUILDER("SelectView").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   MS_EXCEPTION_IF_NULL(axis_tmp);
   axis_v = CheckRange(GetIntValue(axis), SizeToLong(x_shp.size()));
   int64_t batch_dims = 0;
+
+  if (out_shp.empty()) {
+    dout = ib->Emit("ExpandDims", {dout, ib->Tensor(-1)});
+  } else {
+    dout = ib->ExpandDims(dout, axis_v);
+  }
 
   if (ind_shp.empty()) {
     indices = ib->Emit("ExpandDims", {indices, ib->Tensor(-1)});
@@ -1480,7 +1481,6 @@ REG_BPROP_BUILDER("SelectView").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   out_shp = ib->GetShape(dout);
   auto perm_1 = GenerateShapeIndex(out_shp, ind_shp, axis_v, batch_dims);
   auto values_transpose = ib->Transpose(dout, perm_1);
-  values_transpose = ib->ExpandDims(dout, axis_v);
   NodePtr x_grad = nullptr;
   auto num_segment = CalcNumSegment(ib, x, axis);
   x_grad = ib->UnsortedSegmentSum(values_transpose, indices, num_segment);
@@ -1489,12 +1489,6 @@ REG_BPROP_BUILDER("SelectView").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   return {params_grad, ib->OutZeros(ori_indices), ib->OutZeros(axis)};
 });
 
-REG_BPROP_BUILDER("Fill").SetUnusedInputs({i0, i1, i2, i3, i4}).SetBody(BODYFUNC(ib) {
-  auto dtype = ib->GetInput(kIndex0);
-  auto dims = ib->GetInput(kIndex1);
-  auto x = ib->GetInput(kIndex2);
-  return {ib->OutZeros(dtype), ib->OutZeros(dims), ib->OutZeros(x)};
-});
 
 REG_BPROP_BUILDER("MatrixBandPart").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto lower = ib->GetInput(kIndex1);

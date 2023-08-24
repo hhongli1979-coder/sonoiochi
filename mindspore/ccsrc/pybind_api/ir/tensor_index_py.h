@@ -330,7 +330,7 @@ class TensorIndex final {
   static py::object GetItemByTensor(const ShapeVector &data_shape, const TensorPtr &index);
   static py::object GetItemByList(const ShapeVector &data_shape, const TensorIndex &tensor_index);
   static py::object GetItemByTuple(const ShapeVector &data_shape, const std::vector<TensorIndex> &tensor_indexes);
-  static bool GetItemByTupleWithView(const ShapeVector &data_shape, const std::vector<TensorIndex> &tensor_indexes,
+  static bool GetItemByTupleWithView(const ShapeVector &data_shape, const py::object &py_index,
                                      std::vector<int64_t> *data_transfer_types,
                                      std::vector<py::object> *data_transfer_args);
   static py::object GetItemByBool(const ShapeVector &data_shape, bool index);
