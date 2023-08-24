@@ -64,6 +64,7 @@
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "src/common/common.h"
 #include "pipeline/jit/parse/resolve.h"
+#include "tools/optimizer/graph/scalar_op_pass.h"
 
 namespace mindspore {
 namespace opt {
@@ -81,6 +82,8 @@ constexpr auto kConstFoldPass = "ConstFoldPass";
 constexpr auto kRemoveRedundantOpPass = "RemoveRedundantOpPass";
 constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr auto kRemoveUnusedAddNodePass = "RemoveUnusedAddNodePass";
+constexpr auto kScalarOpPass = "ScalarOpPass";
+constexpr auto kCustomOpFusionForFlashAttention = "FlashAttentionFusion";
 constexpr auto kFuncType = "func_type";
 constexpr auto kUniqueName = "uniq_name";
 constexpr size_t kDependInputNum = 3;
@@ -218,7 +221,8 @@ STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Convert make_list to MakeTuple failed.";
     return lite::RET_ERROR;
   }
-  if (!lite::RunOptimizerPass(func_graph, {kRemoveRedundantOpPass, kRemoveUnusedAddNodePass})) {
+  if (!lite::RunOptimizerPass(func_graph, {kScalarOpPass, kRemoveRedundantOpPass, kRemoveUnusedAddNodePass,
+                                           kCustomOpFusionForFlashAttention})) {
     MS_LOG(ERROR) << "Remove redundant op pass failed.";
     return lite::RET_ERROR;
   }
@@ -618,11 +622,13 @@ std::string AclPassImpl::AdjustCnodeName(const PrimitivePtr &prim) {
   return name;
 }
 
-STATUS AclPassImpl::RunPrimitiveMapper(const FuncGraphPtr &func_graph) {
+STATUS AclPassImpl::RunPrimitiveMapper(const FuncGraphPtr &func_graph, bool is_ptq_mindir) {
   MS_LOG(INFO) << "Deparser graph start.";
   MS_CHECK_TRUE_MSG(func_graph != nullptr, lite::RET_ERROR, "func_graph is nullptr.");
   std::set<FuncGraphPtr> all_func_graphs = {};
   lite::GetAllFuncGraph(func_graph, &all_func_graphs);
+  const std::set<PrimitivePtr> support_ptq_mindir_types = {prim::kPrimQuantDTypeCast, prim::kPrimAddFusion,
+                                                           prim::kPrimMulFusion};
   for (auto graph : all_func_graphs) {
     auto node_list = TopoSort(graph->get_return());
     for (auto &node : node_list) {
@@ -630,6 +636,9 @@ STATUS AclPassImpl::RunPrimitiveMapper(const FuncGraphPtr &func_graph) {
         continue;
       }
       auto cnode = node->cast<CNodePtr>();
+      if (is_ptq_mindir && !lite::quant::CheckNodeInSet(cnode, support_ptq_mindir_types)) {
+        continue;
+      }
       MS_CHECK_TRUE_MSG(cnode != nullptr, lite::RET_ERROR, "cnode is nullptr.");
       auto prim = GetCNodePrimitive(cnode);
       CHECK_NULL_RETURN(prim);
@@ -688,11 +697,21 @@ STATUS AclPassImpl::MapperForOrgMindIR(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::DeparseGraph(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &manager) {
-  if (!(is_ptq_quant_ || param_->ascendQuantParam.mode != lite::quant::NONE) && fmk_type_ == converter::kFmkTypeMs) {
+  bool ascend_quant = param_->ascendQuantParam.mode != lite::quant::NONE || is_ptq_quant_;
+  if (ascend_quant && fmk_type_ == converter::kFmkTypeMs) {
+    MS_LOG(INFO) << "only run Ascend quant primitive mapper";
+    if (RunPrimitiveMapper(func_graph, true) != lite::RET_OK) {
+      MS_LOG(ERROR) << "Run mapper primitive failed.";
+      return lite::RET_ERROR;
+    }
+    return lite::RET_OK;
+  }
+
+  if (!ascend_quant && fmk_type_ == converter::kFmkTypeMs) {
     MapperForOrgMindIR(func_graph);
     return lite::RET_OK;
   }
-  if (RunPrimitiveMapper(func_graph) != lite::RET_OK) {
+  if (RunPrimitiveMapper(func_graph, false) != lite::RET_OK) {
     MS_LOG(ERROR) << "Run mapper primitive failed.";
     return lite::RET_ERROR;
   }
@@ -762,12 +781,7 @@ STATUS AclPassImpl::ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_
     MS_LOG(ERROR) << "Om data is nullptr.";
     return lite::RET_ERROR;
   }
-  auto ret = SetAclModelOptions(func_graph);
-  if (ret != lite::RET_OK) {
-    MS_LOG(ERROR) << "Set acl model options error!";
-    return lite::RET_ERROR;
-  }
-  ret = SetGraphInputShape(func_graph);
+  auto ret = SetGraphInputShape(func_graph);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Failed to set graph input shape";
     return lite::RET_ERROR;
@@ -815,6 +829,8 @@ STATUS AclPassImpl::SetAclModelOptions(const FuncGraphPtr &func_graph) {
   options_->SetAoeMode(user_options_cfg_.aoe_mode);
   options_->SetInitOptionsMap(user_options_cfg_.init_options_map);
   options_->SetBuildOptionsMap(user_options_cfg_.build_options_map);
+  options_->SetAoeGlobalOptionsMap(user_options_cfg_.aoe_global_options_map);
+  options_->SetAoeTuningOptionsMap(user_options_cfg_.aoe_tuning_options_map);
   MS_LOG(INFO) << "Set acl model options success.";
   return lite::RET_OK;
 }
@@ -1298,12 +1314,18 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   if (param_->ascendQuantParam.mode == lite::quant::AscendQuantMode::GE) {
     return true;
   }
+
+  auto ret = SetAclModelOptions(func_graph);
+  if (ret != lite::RET_OK) {
+    MS_LOG(ERROR) << "Set acl model options error!";
+    return false;
+  }
 #ifdef MSLITE_ENABLE_GRAPH_KERNEL
-  if (param_->device.find("Ascend") != std::string::npos) {
-    if (GraphKernelOptimize(func_graph, param_) != lite::RET_OK) {
-      MS_LOG(ERROR) << "Run graphkernel optimization failed.";
-      return false;
-    }
+  auto soc_version = this->options_->GetSocVersion();
+  param_->device = soc_version;
+  if (GraphKernelOptimize(func_graph, param_) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Run graphkernel optimization failed.";
+    return false;
   }
 #endif
 

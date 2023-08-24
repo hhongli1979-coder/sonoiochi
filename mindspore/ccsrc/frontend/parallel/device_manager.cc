@@ -114,6 +114,7 @@ bool InitDevice(int64_t device_num, int64_t global_rank, const std::string &back
   }
   if (g_device_manager->Init(devices, global_rank, stage_map, backend) == SUCCESS) {
     MS_LOG(INFO) << "Device initialization succeeds.";
+    MS_LOG(INFO) << "g_device_manager: DeviceNum: " << g_device_manager->DeviceNum();
     return true;
   }
 

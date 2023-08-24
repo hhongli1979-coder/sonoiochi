@@ -65,7 +65,7 @@ std::shared_ptr<ConverterPara> ParseGraphKernelConfigs(const ConfigInfos &maps) 
   for (const auto &item : gk_map) {
     oss << "--" << item.first << "=" << item.second << " ";
   }
-  param->device = "Ascend";
+  param->device = GetSocVersion();
   param->graphKernelParam.graph_kernel_flags = oss.str();
   return param;
 }
@@ -371,14 +371,26 @@ transform::DfGraphPtr GeGraphExecutor::CompileGraphCommon(const FuncGraphPtr &an
     return nullptr;
   }
   auto &ge_options = *ge_options_ptr;
+  GetGeGraphOptions(anf_graph, &ge_options);
+
 #ifdef MSLITE_ENABLE_GRAPH_KERNEL
   auto param = ParseGraphKernelConfigs(config_infos_);
-  if (GraphKernelOptimize(anf_graph, param) != lite::RET_OK) {
-    MS_LOG(ERROR) << "Run graphkernel optimization failed.";
-    return nullptr;
+  if (param != nullptr) {
+    auto rank_id = common::GetEnv("RANK_ID");
+    if (rank_id.empty()) {
+      auto ascend_device_info = GeUtils::GetAscendDeviceInfo(context_);
+      if (ascend_device_info != nullptr) {
+        auto rank_id_value = ascend_device_info->GetRankID();
+        common::SetEnv("RANK_ID", std::to_string(rank_id_value).c_str());
+      }
+    }
+    if (GraphKernelOptimize(anf_graph, param) != lite::RET_OK) {
+      MS_LOG(ERROR) << "Run graphkernel optimization failed.";
+      return nullptr;
+    }
   }
 #endif
-  GetGeGraphOptions(anf_graph, &ge_options);
+
   if (!UpdateGraphInputs(anf_graph)) {
     MS_LOG(ERROR) << "Failed to update graph inputs";
     return nullptr;
@@ -508,7 +520,7 @@ bool GeGraphExecutor::RunGeInitGraph(uint32_t init_graph_id, const std::vector<t
   std::vector<::ge::Tensor> ge_inputs;
   for (size_t i = 0; i < init_tensors.size(); i++) {
     auto &input = init_tensors[i];
-    auto ge_tensor = transform::TransformUtil::ConvertTensor(input, kOpFormat_NCHW);
+    auto ge_tensor = transform::TransformUtil::ConvertTensor(input, kOpFormat_NCHW, false);
     if (ge_tensor == nullptr) {
       MS_LOG(ERROR) << "Failed to converter input " << i << " ME Tensor to GE Tensor";
       return false;
@@ -527,23 +539,21 @@ bool GeGraphExecutor::RunGeInitGraph(uint32_t init_graph_id, const std::vector<t
 
 bool GeGraphExecutor::RunGeGraphAsync(uint32_t graph_id, const std::vector<::ge::Tensor> &inputs,
                                       std::vector<::ge::Tensor> *outputs) {
-  std::mutex mutex;
-  std::condition_variable condition;
   bool is_finished = false;
   bool end_of_sequence = false;
-  std::unique_lock<std::mutex> lock(mutex);
-  auto call_back = [=, &is_finished, &end_of_sequence, &condition](ge::Status ge_status,
-                                                                   const std::vector<ge::Tensor> &ge_outputs) {
+  std::promise<void> promise;
+  auto call_back = [outputs, &is_finished, &end_of_sequence, &promise](ge::Status ge_status,
+                                                                       const std::vector<ge::Tensor> &ge_outputs) {
     if (ge_status == ge::GRAPH_SUCCESS) {
       *outputs = ge_outputs;
       is_finished = true;
     } else if (ge_status == ge::END_OF_SEQUENCE) {
-      MS_LOG(WARNING) << "RunAsync out of range: End of sequence.";
+      MS_LOG(ERROR) << "RunAsync out of range: End of sequence.";
       end_of_sequence = true;
     } else {
       MS_LOG(ERROR) << "RunAsync failed.";
     }
-    condition.notify_all();
+    promise.set_value();
     return;
   };
   if (ge_session_ == nullptr) {
@@ -555,11 +565,11 @@ bool GeGraphExecutor::RunGeGraphAsync(uint32_t graph_id, const std::vector<::ge:
     MS_LOG(ERROR) << "Call GE RunGraphAsync Failed: " << ge::GEGetErrorMsg();
     return false;
   }
-  if (!is_finished) {
-    condition.wait(lock);
-  }
+  auto future = promise.get_future();
+  future.wait();
   if (end_of_sequence) {
-    throw(std::runtime_error("End of sequence."));
+    MS_LOG(ERROR) << "Failed to call GE RunGraphAsync: End of sequence";
+    return false;
   }
   return is_finished;
 }
@@ -593,7 +603,8 @@ bool GeGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<tensor::Tens
   for (size_t i = 0; i < inputs.size(); i++) {
     auto &input = inputs[i];
     MS_LOG(INFO) << "Input " << i << " shape " << input.shape_c() << ", datatype " << input.data_type();
-    auto ge_tensor = transform::TransformUtil::ConvertTensor(std::make_shared<tensor::Tensor>(input), kOpFormat_NCHW);
+    auto ge_tensor =
+      transform::TransformUtil::ConvertTensor(std::make_shared<tensor::Tensor>(input), kOpFormat_NCHW, false);
     if (ge_tensor == nullptr) {
       MS_LOG(ERROR) << "Failed to converter input " << i << " ME Tensor to GE Tensor";
       return false;

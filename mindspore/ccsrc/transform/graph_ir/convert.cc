@@ -43,6 +43,7 @@
 #include "mindspore/core/ops/other_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
 #include "mindspore/core/ops/structure_ops.h"
+#include "mindspore/core/ops/lite_ops.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
@@ -296,6 +297,7 @@ void DfGraphConvertor::InitLoopVar(std::vector<::ge::Operator> *init_input) {
   } else {
     MS_LOG(INFO) << "Run with normal(non-sink) mode, the iterator number will always be 1";
     ConfigManager::GetInstance().ResetIterNum();
+    return;
   }
   GeTensorDesc desc(GeShape(), ::ge::FORMAT_NCHW, ::ge::DT_INT64);
   auto var_iter_num = std::make_shared<Variable>("npu_runconfig/iterations_per_loop");
@@ -419,12 +421,13 @@ void DfGraphConvertor::SetupParamInitSubGraph(const TensorOrderMap &tensors,
   }
 
   // set up init sub graph
-  bool is_eval_after_train = common::GetEnv("MS_GE_TRAIN") == "1" && phase_prefix_ != "train";
-  if (init_input->size() != 0 && !is_eval_after_train) {
+  static bool is_inited = false;
+  if (init_input->size() != 0 && !is_inited) {
     // init sub graph needs no input
     MS_LOG(INFO) << "Build data init subgraph.";
     (void)init_graph->SetInputs(*init_input);
     this->init_graph_ = init_graph;
+    is_inited = true;
   } else {
     this->init_graph_ = nullptr;
   }
@@ -457,15 +460,15 @@ void DfGraphConvertor::SetupParamInitSubGraph() {
   }
 
   // set up init sub graph
-
-  bool is_eval_after_train = common::GetEnv("MS_GE_TRAIN") == "1" && phase_prefix_ != "train";
   std::vector<::ge::Operator> init_input;
   InitLoopVar(&init_input);
-  if (!init_input.empty() && !is_eval_after_train) {
+  static bool is_inited = false;
+  if (!init_input.empty() && !is_inited) {
     // init sub graph needs no input
     MS_LOG(INFO) << "Build data init subgraph.";
     (void)init_graph->SetInputs(init_input);
     this->init_graph_ = init_graph;
+    is_inited = true;
   } else {
     this->init_graph_ = nullptr;
   }
@@ -486,6 +489,12 @@ void DfGraphConvertor::SetupBroadcast(const std::shared_ptr<HcomBroadcast> &broa
   }
   (void)broadcast_graph->SetInputs(broadcast_input);
   this->broadcast_graph_ = broadcast_graph;
+}
+
+bool DfGraphConvertor::NodeInputKeepUpdate(const AnfNodePtr &node) {
+  std::vector<PrimitivePtr> vec{prim::kPrimAssign, prim::kPrimKVCacheMgr};
+  return std::any_of(vec.begin(), vec.end(),
+                     [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
 }
 
 void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
@@ -521,30 +530,6 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
       continue;
     }
 
-    bool will_be_update = false;
-    auto user_it = node_users.find(node);
-    if (user_it != node_users.end()) {
-      auto &users = user_it->second;
-      for (auto &user_node : users) {
-        if (user_node.first && IsPrimitiveCNode(user_node.first, prim::kPrimAssign)) {
-          will_be_update = true;
-        }
-      }
-    }
-    if (!training_ && !will_be_update) {
-      auto adpt_const = FindAdapter(kNameConst, training_);
-      if (adpt_const == nullptr) {
-        continue;
-      }
-      auto const_op = adpt_const->generate(name + "_const");
-      (void)adpt_const->setAttr(const_op, "value", it.second);
-      (void)std::static_pointer_cast<Constant>(const_op)->update_output_desc_y(*desc);
-      const_op_to_value_[const_op] = it.second;
-      vars_[name] = const_op;
-      op_itor->second = const_op;
-      continue;
-    }
-
     if (common::IsEnableRefMode()) {
       auto variable = std::make_shared<RefData>(name);
       (void)variable->update_output_desc_y(*desc);
@@ -556,6 +541,30 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
       op_itor->second = variable;  // replace parameter with variable
       vars_[name] = variable;      // prevent the variable operator from being freed
     } else {
+      const auto &node_users = manager->node_users();
+      bool will_be_update = false;
+      auto user_it = node_users.find(node);
+      if (user_it != node_users.end()) {
+        auto &users = user_it->second;
+        for (auto &user_node : users) {
+          if (user_node.first && NodeInputKeepUpdate(user_node.first)) {
+            will_be_update = true;
+          }
+        }
+      }
+      if (!training_ && !will_be_update) {
+        auto adpt_const = FindAdapter(kNameConst, training_);
+        if (adpt_const == nullptr) {
+          continue;
+        }
+        auto const_op = adpt_const->generate(name + "_const");
+        (void)adpt_const->setAttr(const_op, "value", it.second);
+        (void)std::static_pointer_cast<Constant>(const_op)->update_output_desc_y(*desc);
+        const_op_to_value_[const_op] = it.second;
+        vars_[name] = const_op;
+        op_itor->second = const_op;
+        continue;
+      }
       // we need three variable ops for each graph with same name
       // build init subgraph
       auto adpt = FindAdapter(kNameParam, training_);
@@ -2995,6 +3004,17 @@ void DfGraphConvertor::ConvertAllToAllv(const CNodePtr &node) {
   (void)op->SetAttr("_is_inserted_by_ge", is_inserted);
 }
 
+void DfGraphConvertor::ConvertUniformReal(const CNodePtr &node) {
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    return;
+  }
+  auto op = adpt->generate(node);
+  MS_EXCEPTION_IF_NULL(op);
+  op_cache_[node.get()] = op;
+  (void)op->SetAttr("dtype", ::ge::DataType::DT_FLOAT);
+}
+
 void DfGraphConvertor::ConvertHcclNode(const CNodePtr &node) {
   OpAdapterPtr adpt = FindAdapter(node, training_);
   if (adpt == nullptr) {
@@ -3152,6 +3172,7 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
       {prim::kPrimSend->name(), &DfGraphConvertor::ConvertHcclNode},
       {prim::kPrimReceive->name(), &DfGraphConvertor::ConvertHcclNode},
       {prim::kPrimAllToAllv->name(), &DfGraphConvertor::ConvertAllToAllv},
+      {prim::kPrimUniformReal->name(), &DfGraphConvertor::ConvertUniformReal},
     };
 
   if (const auto it = auxiliary_node_converters.find(name); it != auxiliary_node_converters.cend()) {

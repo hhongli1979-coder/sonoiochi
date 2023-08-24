@@ -381,14 +381,6 @@ void HandleNoUsedParameter(const FuncGraphPtr &root) {
     return;
   }
 
-  // in grad accumulation mode, if use dynamic lr, it has some parameters in optimizer which no used for first graph,
-  // but used for second graph(such as global_step), so can not change their shapes
-  int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
-  if (grad_accumulation_step > 1) {
-    MS_LOG(INFO) << "In grad accumulation mode, do not handle no used parameters";
-    return;
-  }
-
   auto dev_num = g_device_manager->stage_device_num();
   auto parameters = root->parameters();
   if (parameters.empty()) {
@@ -500,7 +492,7 @@ void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &ten
   }
 }
 
-void SliceTensorObj(const ParameterPtr &parameter, const TensorLayoutPtr &tensor_layout) {
+void SliceTensorObj(const ParameterPtr &parameter, const TensorLayoutPtr &tensor_layout, size_t rank_id) {
   auto param = parameter->default_param();
   MS_EXCEPTION_IF_NULL(param);
   auto p_tensor = param->cast<tensor::TensorPtr>();
@@ -530,13 +522,14 @@ void SliceTensorObj(const ParameterPtr &parameter, const TensorLayoutPtr &tensor
   py::tuple layout =
     py::make_tuple(device_arrangement, tensor_map, slice_shape, field_size, uniform_split, opt_shard_group);
 
-  MS_LOG(INFO) << "origin p_tensor:" << p_tensor->name() << p_tensor->Size();
+  MS_LOG(INFO) << "origin p_tensor:" << p_tensor->name() << p_tensor->Size() << p_tensor->shape();
   auto tensor_py = python_adapter::CastToPyObj(p_tensor);
   // Call Python _slice_tensor Fn to slice python tensor obj
-  auto new_tensor_py = python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_TENSOR_FN_NAME, tensor_py, layout);
+  auto new_tensor_py =
+    python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_TENSOR_FN_NAME, tensor_py, layout, rank_id);
   MS_LOG(INFO) << "Success Call Python _slice_parameter Fn to slice python parameter obj";
   auto new_tensor = new_tensor_py.cast<tensor::TensorPtr>();
-  MS_LOG(INFO) << "new p_tensor:" << new_tensor->name() << new_tensor->Size();
+  MS_LOG(INFO) << "new p_tensor:" << new_tensor->name() << new_tensor->Size() << new_tensor->shape();
   parameter->set_default_param(new_tensor);
 }
 
@@ -627,59 +620,6 @@ void AutoParallelPostProcess(const FuncGraphPtr &root) {
       continue;
     }
     SliceParameterObj(param_ptr, layout);
-  }
-}
-
-static void InsertFullySplitParamGradAccu(const std::pair<AnfNodePtr, int> &node_user,
-                                          const FuncGraphManagerPtr &manager, const AnfNodePtr &accu_parameter) {
-  auto cnode = node_user.first->cast<CNodePtr>();
-  auto prim = GetCNodePrimitive(cnode);
-  if (prim == nullptr) {
-    MS_LOG(WARNING) << cnode->DebugString() << " can not insert fully split param grad accumulation node";
-    return;
-  }
-  OperatorAttrs attrs;
-  auto py_instance = CreateOpInstance(attrs, "_VirtualAdd", "grad_accu");
-  auto value_node = NewValueNode(py_instance);
-  std::vector<AnfNodePtr> virtual_node_input = {value_node, cnode->input(IntToSize(node_user.second)), accu_parameter};
-  auto graph = cnode->func_graph();
-  auto virtual_node = graph->NewCNode(virtual_node_input);
-  manager->SetEdge(cnode, node_user.second, virtual_node);
-}
-
-void HandleFullySplitParameters(const FuncGraphPtr &root) {
-  int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
-  if ((grad_accumulation_step <= 1) || root->has_flag(kAccumulation)) {
-    return;
-  }
-
-  auto parameters = root->parameters();
-  auto node_users_map = root->manager()->node_users();
-  for (auto &parameter : parameters) {
-    auto param_ptr = parameter->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(param_ptr);
-
-    if (!IsFullySplitParameter(param_ptr)) {
-      continue;
-    }
-
-    auto accu_parameter = FindGradAccuParameter(parameters, param_ptr->name());
-    if (!accu_parameter) {
-      continue;  // some parameters no need to handle, such as itself or lr
-    }
-
-    auto node_users = node_users_map[parameter];
-    for (auto &user : node_users) {
-      auto node = user.first;
-      auto cnode = node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(cnode);
-      if (!cnode->in_forward_flag()) {
-        continue;
-      }
-      InsertFullySplitParamGradAccu(user, root->manager(), accu_parameter);
-      MS_LOG(INFO) << "Insert full split assign add node for " << param_ptr->name();
-      break;  // only need to insert once, if the parameter has many users
-    }
   }
 }
 
@@ -1566,19 +1506,22 @@ std::shared_ptr<TensorLayout> CreateParameterLayout(const AnfNodePtr &node) {
   }
   CheckGlobalDeviceManager();
   int64_t dev_num = g_device_manager->stage_device_num();
+  MS_EXCEPTION_IF_ZERO("dev_num", dev_num);
   TensorLayout input_tensor_layout;
   // create input_shape
   Shapes inputs_shape = GetNodeShape(node);
   Shape input_shape_array = inputs_shape[0];
-  if (input_shape_array.empty()) {
-    MS_LOG(EXCEPTION) << "Don't support reshape a scalar parameter.";
-  }
-  // create tensor_map
-  size_t shape_size = input_shape_array.size();
-  TensorMap input_tensor_map_array(SizeToLong(shape_size) - 1, -1);
-  (void)input_tensor_map_array.insert(input_tensor_map_array.cbegin(), 0);
+
   // create dev_matrix
   Shape dev_matrix_array = {dev_num};
+
+  // create tensor_map
+  size_t shape_size = input_shape_array.size();
+  TensorMap input_tensor_map_array(shape_size, MAP_NONE);
+  if ((shape_size > 0) && (input_shape_array[0] % dev_num == 0)) {
+    input_tensor_map_array[0] = 0;  // shard parameter's first dimension when parameter->Reshape->Op
+  }
+
   if (input_tensor_layout.InitFromVector(dev_matrix_array, input_tensor_map_array, input_shape_array) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Create tensor layout for parameter failed.";
   }

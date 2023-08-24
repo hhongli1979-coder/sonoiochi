@@ -44,13 +44,17 @@ std::vector<MSTensor> MSTensorPtrToMSTensor(const std::vector<MSTensorPtr> &tens
   return tensors;
 }
 
-std::vector<MSTensorPtr> PyModelPredict(Model *model, const std::vector<MSTensorPtr> &inputs_ptr) {
+std::vector<MSTensorPtr> PyModelPredict(Model *model, const std::vector<MSTensorPtr> &inputs_ptr,
+                                        const std::vector<MSTensorPtr> &outputs_ptr) {
   if (model == nullptr) {
     MS_LOG(ERROR) << "Model object cannot be nullptr";
     return {};
   }
   std::vector<MSTensor> inputs = MSTensorPtrToMSTensor(inputs_ptr);
   std::vector<MSTensor> outputs;
+  if (!outputs_ptr.empty()) {
+    outputs = MSTensorPtrToMSTensor(outputs_ptr);
+  }
   if (!model->Predict(inputs, &outputs).IsOk()) {
     return {};
   }
@@ -65,6 +69,21 @@ Status PyModelResize(Model *model, const std::vector<MSTensorPtr> &inputs_ptr,
   }
   auto inputs = MSTensorPtrToMSTensor(inputs_ptr);
   return model->Resize(inputs, new_shapes);
+}
+
+Status PyModelUpdateConfig(Model *model, const std::string &key, const std::map<std::string, std::string> &value) {
+  if (model == nullptr) {
+    MS_LOG(ERROR) << "Model object cannot be nullptr";
+    return kLiteError;
+  }
+  for (auto &item : value) {
+    if (model->UpdateConfig(key, item).IsError()) {
+      MS_LOG(ERROR) << "Update config failed, section: " << key << ", config name: " << item.first
+                    << ", config value: " << item.second;
+      return kLiteError;
+    }
+  }
+  return kSuccess;
 }
 
 std::vector<MSTensorPtr> PyModelGetInputs(Model *model) {
@@ -135,6 +154,7 @@ void ModelPyBind(const py::module &m) {
          py::overload_cast<const std::string &, ModelType, const std::shared_ptr<Context> &, const Key &,
                            const std::string &, const std::string &>(&Model::Build))
     .def("load_config", py::overload_cast<const std::string &>(&Model::LoadConfig))
+    .def("update_config", &PyModelUpdateConfig)
     .def("resize", &PyModelResize)
     .def("predict", &PyModelPredict, py::call_guard<py::gil_scoped_release>())
     .def("get_inputs", &PyModelGetInputs)
@@ -216,7 +236,8 @@ void ModelParallelRunnerPyBind(const py::module &m) {
   (void)py::class_<ModelParallelRunner, std::shared_ptr<ModelParallelRunner>>(m, "ModelParallelRunnerBind")
     .def(py::init<>())
     .def("init",
-         py::overload_cast<const std::string &, const std::shared_ptr<RunnerConfig> &>(&ModelParallelRunner::Init))
+         py::overload_cast<const std::string &, const std::shared_ptr<RunnerConfig> &>(&ModelParallelRunner::Init),
+         py::call_guard<py::gil_scoped_release>())
     .def("get_inputs", &PyModelParallelRunnerGetInputs)
     .def("get_outputs", &PyModelParallelRunnerGetOutputs)
     .def("predict", &PyModelParallelRunnerPredict, py::call_guard<py::gil_scoped_release>());

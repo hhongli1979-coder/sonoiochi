@@ -24,6 +24,7 @@ import re
 import hashlib
 import inspect
 import types
+from typing import NamedTuple
 from textwrap import dedent
 import numpy
 
@@ -583,6 +584,7 @@ def get_obj_defined_from_obj_type(obj_type):
         "List": list,
         "Tuple": tuple,
         "Dictionary": dict,
+        "NamedTuple": NamedTuple,
     }
 
     return obj_type_defined_map.get(obj_type)
@@ -1192,11 +1194,12 @@ class Parser:
             "json": {"load", "loads", "dump", "dumps"},
             "pickle": {"load", "loads", "dump", "dumps"},
             "h5py": {"File", "Group", "Dataset"},
-            "os": {"listdir", "isfile", "exists", "isdir", "mkdir", "remove", "rmdir", "symlink"},
+            "os": {"listdir", "isfile", "exists", "isdir", "mkdir", "remove", "rmdir", "symlink", "rename"},
             "shutil": {"copy", "copy2", "copytree", "move", "rmtree"},
             "pathlib": {"Path", "mkdir", "rmdir", "unlink", "rename", "symlink_to"},
             "glob": {"glob", "iglob"},
-            "zipfile": {"zipfile", "ZipFile", "write", "extractall"}}
+            "zipfile": {"zipfile", "ZipFile", "write", "extractall"},
+            "troubleshooter": {"save", "load"}}
         if var in self.global_namespace:
             logger.debug(f"Found '{var}' in global_namespace {self.global_namespace.__str__()}.")
             value = self.global_namespace[var]

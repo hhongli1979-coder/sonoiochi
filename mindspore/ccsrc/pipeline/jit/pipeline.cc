@@ -45,6 +45,7 @@
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
 #include "frontend/parallel/pass/handle_group_info.h"
+#include "frontend/parallel/step_assigned_parallel.h"
 #include "frontend/expander/pack/packfunc.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/utils/convert_utils.h"
@@ -1667,7 +1668,7 @@ void GraphExecutorPy::KernelBuildServerDir(const py::object &kernel_build_server
 
 bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t batch_size,
                      const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
-                     const std::vector<int64_t> &input_indexes, const std::string &, bool need_run) {
+                     const std::vector<int64_t> &input_indexes, const std::string &phase, bool need_run) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   std::string name = ms_context->backend_policy();
@@ -1688,10 +1689,12 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
     if (iter_num == -1) {
       iter_num = INT32_MAX;
     }
-    return InitExecDatasetVm(queue_name, iter_num, batch_size, types, shapes, input_indexes, need_run);
+    PhaseManager::GetInstance().set_phase(phase);
+    bool status = InitExecDatasetVm(queue_name, iter_num, batch_size, types, shapes, input_indexes, need_run);
+    PhaseManager::GetInstance().ClearPhase();
+    return status;
 #endif
   }
-
   return name == "ge" ? true : false;
 }
 
@@ -1747,8 +1750,10 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   compile::SetMindRTEnable();
   auto backend = compile::CreateBackend();
   MS_EXCEPTION_IF_NULL(backend);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
   // The data set graph compiling and running of mindRT.
-  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
 #if defined(__linux__) && defined(WITH_BACKEND)
     if (ps::PSContext::instance()->is_worker() && ps::PSContext::instance()->cache_enable()) {
       ps::PsDataPrefetch::GetInstance().CreateDataChannel(queue_name, LongToSize(size));
@@ -1760,7 +1765,8 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
     SetRunMode(func_graph, mindrt_backend.get());
     auto &actor_info = mindrt_backend->CompileGraphs(func_graph);
     VectorRef args;
-    if (need_run) {
+    bool is_enable_ge = context_ptr->backend_policy() == "ge";
+    if (!is_enable_ge && need_run) {
       VectorRef outputs;
       mindrt_backend->RunGraph(actor_info, args, &outputs);
     }
@@ -1982,6 +1988,79 @@ FuncGraphPtr SplitMindIR(const std::string &file_name) {
 
   parallel::HandleGroupInfo();
 
+  return func_graph;
+}
+
+FuncGraphPtr SplitDynamicMindIR(const std::string &file_name, size_t device_num, size_t rank_id) {
+  MS_LOG(INFO) << "Start split dynamic mindir for transformer network";
+  FuncGraphPtr func_graph = nullptr;
+  MindIRLoader mindir_loader;
+  func_graph = mindir_loader.LoadMindIR(file_name);
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "Load MindIR file failed. Please check model file.";
+    return nullptr;
+  }
+#ifdef ENABLE_DUMP_IR
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->CanDump(kIntroductory)) {
+    DumpIR("load.ir", func_graph);
+  }
+#endif
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  parallel_context->Reset();
+  parallel_context->set_parallel_mode(parallel::kAutoParallel);
+  parallel_context->set_strategy_search_mode(parallel::kRecursiveProgramming);
+  parallel_context->set_direct_split(true);
+  parallel_context->set_full_batch(true);
+  parallel_context->set_group_ckpt_save_file("group_info");
+
+  FuncGraphManagerPtr func_graph_manager = func_graph->manager();
+
+  MS_LOG(INFO) << "func_graph_manager is not null";
+  if (func_graph_manager == nullptr) {
+    std::vector<FuncGraphPtr> graphs{func_graph};
+    func_graph_manager = std::make_shared<FuncGraphManager>(graphs);
+    func_graph_manager->AddFuncGraph(func_graph);
+  }
+  pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
+  resource->set_manager(func_graph_manager);
+  resource->set_func_graph(func_graph);
+
+  // Get the parameters items and add the value to args_abs.
+
+  auto inputs = func_graph->get_inputs();
+  for (std::size_t i = 0; i < inputs.size(); i++) {
+    auto input = inputs[i]->abstract();
+    (void)parallel::ExtendInputArgsAbstractShape(input, i);
+  }
+
+  auto res = parallel::StepAssignedParallel(func_graph, func_graph_manager, device_num, rank_id);
+  if (!res) {
+    MS_LOG(ERROR) << "StepAssignedParallel failed. Please check.";
+    return nullptr;
+  }
+  resource->set_is_load(False);
+  resource->set_manager(func_graph_manager);
+  resource->set_func_graph(func_graph);
+  auto params = func_graph->parameters();
+  AbstractBasePtrList args_abs_list;
+  (void)std::transform(params.begin(), params.end(), std::back_inserter(args_abs_list),
+                       [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
+  func_graph = pipeline::Renormalize(resource, func_graph, args_abs_list);
+
+  parallel::HandleGroupInfo();
+  DumpIR("Renormalize.ir", func_graph);
+  MindIRExporter mindir_exporter;
+  res = mindir_exporter.ExportProto(func_graph, "split_net", nullptr);
+  if (!res) {
+    MS_LOG(ERROR) << "Export MindIR file failed failed. Please check.";
+    return nullptr;
+  }
+
+  func_graph = mindir_loader.LoadMindIR("split_net_graph.mindir");
   return func_graph;
 }
 

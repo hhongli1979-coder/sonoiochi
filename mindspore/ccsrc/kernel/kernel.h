@@ -120,6 +120,7 @@ class BACKEND_EXPORT KernelTensor {
     meta_ = copy_tensor.meta_;
     data_ = copy_tensor.data_;
     host_data_ = copy_tensor.host_data_;
+    device_id_ = copy_tensor.device_id_;
   }
   KernelTensor &operator=(const KernelTensor &copy_tensor) {
     if (&copy_tensor == this) {
@@ -129,6 +130,7 @@ class BACKEND_EXPORT KernelTensor {
     meta_ = copy_tensor.meta_;
     data_ = copy_tensor.data_;
     host_data_ = copy_tensor.host_data_;
+    device_id_ = copy_tensor.device_id_;
     dyn_output_data_ = nullptr;
     return *this;
   }
@@ -185,11 +187,19 @@ class BACKEND_EXPORT KernelTensor {
     meta_type_ = kObjectTypeList;
     meta_ = info;
   }
-  void SetDynOutput(std::unique_ptr<uint8_t[]> &&new_buffer) { dyn_output_data_ = std::move(new_buffer); }
+  void SetDynOutput(std::unique_ptr<uint8_t[]> &&new_buffer) {
+    if (dyn_output_data_ != nullptr) {
+      dyn_output_data_.reset();
+    }
+    dyn_output_data_ = std::move(new_buffer);
+  }
   uint8_t *GetDynOutput() const { return dyn_output_data_.get(); }
   // deprecated field for dynamic shape
   const ShapeVector &GetDeviceShapeAdaptively() const;
   void SetDeviceShapeAdaptively(const ShapeVector &device_shape_adaptively);
+
+  int32_t GetDeviceId() const { return device_id_; }
+  void SetDeviceId(int32_t device_id) { device_id_ = device_id; }
 
  private:
   TypeId meta_type_{kObjectTypeTensorType};
@@ -198,6 +208,7 @@ class BACKEND_EXPORT KernelTensor {
   AddressPtr data_{nullptr};                             // Device data address.
   AddressPtr host_data_{nullptr};                        // Host data address.
   std::unique_ptr<uint8_t[]> dyn_output_data_{nullptr};  // Create new output memory buffer for dynamic output
+  int32_t device_id_{0};
   string GetAbstractName() const;
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;

@@ -43,11 +43,13 @@ struct AclTensorInfo {
   aclDataType data_type;
   std::vector<int64_t> dims;
   std::string name;
+  aclTensorDesc *dynamic_acl_tensor_desc = nullptr;
+  aclDataBuffer *dynamic_acl_data_buffer = nullptr;
 };
 
 class ModelProcess {
  public:
-  explicit ModelProcess(const AclModelOptionsPtr &options) : options_(options) {}
+  explicit ModelProcess(const AclModelOptionsPtr &options) : options_(options), device_id_(options->device_id) {}
   ~ModelProcess();
 
   bool Load(const void *om_data, size_t om_data_size);
@@ -95,7 +97,8 @@ class ModelProcess {
   bool ResizeDynamicInputShape(const std::vector<ShapeVector> &new_shapes);
   bool ResizeDynamicInputShapeRange(const std::vector<ShapeVector> &new_shapes);
   bool ResizeDynamicBatchAndImageSize(const std::vector<ShapeVector> &new_shapes);
-  void FreeResource(std::vector<AclTensorInfo> acl_tensor_info);
+  void FreeResourceInput(std::vector<AclTensorInfo> acl_tensor_info);
+  void FreeResourceOutput(std::vector<AclTensorInfo> acl_tensor_info);
 
   AclModelOptionsPtr options_;
   uint32_t model_id_ = UINT32_MAX;
@@ -121,6 +124,7 @@ class ModelProcess {
   aclmdlIODims *dynamic_dims_ = nullptr;
   void *weight_ptr_ = nullptr;
   bool is_sharing_workspace_ = false;
+  int32_t device_id_ = 0;
 };
 }  // namespace acl
 }  // namespace mindspore::kernel

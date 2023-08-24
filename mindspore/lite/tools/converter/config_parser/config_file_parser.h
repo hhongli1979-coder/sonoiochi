@@ -96,6 +96,8 @@ struct AclOptionCfgString {
   std::string custom_opp_path;
   std::map<std::string, std::string> init_options_map;
   std::map<std::string, std::string> build_options_map;
+  std::map<std::string, std::string> aoe_global_options_map;
+  std::map<std::string, std::string> aoe_tuning_options_map;
 };
 
 struct MicroParamString {
@@ -134,7 +136,7 @@ class ConfigFileParser {
   int ParseConfigFile(const std::string &config_file_path,
                       std::map<int, std::map<std::string, std::string>> *model_param_infos);
   int ParseConfigParam(std::map<std::string, std::map<std::string, std::string>> *maps);
-  void SetParamByConfigfile(const std::shared_ptr<mindspore::ConverterPara> &param,
+  bool SetParamByConfigfile(const std::shared_ptr<mindspore::ConverterPara> &param,
                             const std::map<std::string, std::string> &ascend_map);
   DataPreProcessString GetDataPreProcessString() const { return this->data_pre_process_string_; }
   CommonQuantString GetCommonQuantString() const { return this->common_quant_string_; }
@@ -166,6 +168,7 @@ class ConfigFileParser {
   int ParseAscendQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseDynamicQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseGraphKernelString(const std::map<std::string, std::map<std::string, std::string>> &maps);
+  STATUS ParseCustomPattern(const std::shared_ptr<mindspore::ConverterPara> &param, std::string custom_pattern_str);
 
  private:
   DataPreProcessString data_pre_process_string_;

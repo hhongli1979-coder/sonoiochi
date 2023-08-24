@@ -188,33 +188,47 @@ int AscendDistributeFakeQuantTransform::SetWeightQuantParam(const FuncGraphPtr &
       return {};
     }
     auto quantization_param = quantization_params.front();
-    quantization_param->AddAttr(kChannelAxis, primitive->GetAttr(kChannelAxis));
+    if (primitive->HasAttr(kChannelAxis)) {
+      quantization_param->AddAttr(kChannelAxis, primitive->GetAttr(kChannelAxis));
+    } else {
+      MS_LOG(ERROR) << "fakequant node dont have kChannelAxis attr";
+      return RET_ERROR;
+    }
 
     // Remove FakeQuant Node
     for (auto &node_user : node_users) {
       manager->SetEdge(node_user.first, node_user.second, input_node);
     }
 
-    const std::set<PrimitivePtr> support_weight_quant_types = {prim::kPrimMatMul, prim::kPrimBatchMatMul};
+    const std::set<PrimitivePtr> support_weight_quant_types = {prim::kPrimMatMul, prim::kPrimBatchMatMul,
+                                                               prim::kPrimGather};
     for (auto &node_user : node_users) {
-      auto matmul_cnode = node_user.first->cast<CNodePtr>();
-      if (!CheckNodeInSet(matmul_cnode, support_weight_quant_types)) {
+      auto follow_cnode = node_user.first->cast<CNodePtr>();
+      if (!CheckNodeInSet(follow_cnode, support_weight_quant_types)) {
         MS_LOG(INFO) << cnode->fullname_with_scope() << " of type: " << primitive->name() << " dont need weight quant.";
         continue;
       }
 
-      auto idx = node_user.second;
       ParameterPtr parameter;
       tensor::TensorPtr weight;
       GetParameterAndTensor(input_node, &parameter, &weight);
-      int preferred_dim = GetPreferredDim(matmul_cnode, idx - 1, ConvertShapeVectorToInt32(weight->shape()));
+      int preferred_dim = GetValue<int64_t>(primitive->GetAttr(kChannelAxis));
 
       auto status = quant_node_pass.QuantFilter(parameter, weight, quant_params, preferred_dim);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "QuantFilter failed : " << status;
         return status;
       }
-      status = weight_quantizer.InsertAscendDequantNode(func_graph, matmul_cnode, parameter, idx, weight);
+
+      // insert Ascend AntiQuant Node
+      TypeId type_id;
+      if (opt::GetDataTypeFromAnfNode(follow_cnode, &type_id) != RET_OK) {
+        MS_LOG(WARNING) << follow_cnode->fullname_with_scope() << " Get data type failed.";
+        return RET_NO_CHANGE;
+      }
+      InsertQuantNodeManager quant_manager;
+      status = quant_manager.InsertAscendAntiQuantNode(func_graph, follow_cnode, node_user.second, kNumberTypeInt8,
+                                                       type_id, preferred_dim, param_->ascendQuantParam.ascend_backend);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "InsertAscendDequantNode failed : " << status;
         return status;
@@ -301,6 +315,11 @@ int AscendDistributeFakeQuantTransform::SetInputQuantParam(const FuncGraphPtr &f
     MS_CHECK_TRUE_MSG(cnode_primitive != nullptr, RET_NULL_PTR, "Primitive is nullptr.");
     cnode_primitive->AddAttr(quant::kQuantType, MakeValue(static_cast<int>(quant::QUANT_ALL)));
 
+    // support quant param holder
+    auto quant_param_holder = GetCNodeQuantHolder(cnode);
+    CHECK_NULL_RETURN(quant_param_holder);
+    quant_param_holder->set_quant_type(quant::QUANT_ALL);
+
     MS_LOG(INFO) << "Remove FakeQuant Node: " << pre_cnode->fullname_with_scope();
     bool success = manager->Replace(input_node, input_cnode->input(kInputIndex + kPrimOffset));
     if (!success) {
@@ -321,7 +340,7 @@ int AscendDistributeFakeQuantTransform::InsertAscendQuantDeQuantNode(const FuncG
   // Insert QuantDtypeCast for matmul
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
     lite::quant::QuantType curr_quant_type;
-    if (GetQuantType(cnode, &curr_quant_type) != RET_OK) {
+    if (GetQuantTypeNew(cnode, &curr_quant_type) != RET_OK) {
       MS_LOG(ERROR) << "Get quant type failed, cnode name: " << cnode->fullname_with_scope();
       return RET_ERROR;
     }
@@ -329,14 +348,14 @@ int AscendDistributeFakeQuantTransform::InsertAscendQuantDeQuantNode(const FuncG
       continue;
     }
     lite::quant::InsertQuantNodeManager insert_node_manager;
-    auto ret = insert_node_manager.InsertAscendQuantNode(func_graph, cnode);
-    if (ret != RET_OK) {
-      MS_LOG(ERROR) << "Insert AscendQuant node failed, cnode name: " << cnode->fullname_with_scope();
-      return ret;
-    }
-    ret = insert_node_manager.InsertAscendDeQuantNode(func_graph, cnode);
+    auto ret = insert_node_manager.InsertAscendDeQuantNode(func_graph, cnode);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Insert AscendDeQuant node failed, cnode name: " << cnode->fullname_with_scope();
+      return ret;
+    }
+    ret = insert_node_manager.InsertAscendQuantNode(func_graph, cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Insert AscendQuant node failed, cnode name: " << cnode->fullname_with_scope();
       return ret;
     }
     ret = UpdateDataType(cnode, kNumberTypeInt32);

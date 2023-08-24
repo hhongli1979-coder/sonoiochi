@@ -336,30 +336,6 @@ class MS_CORE_API AbstractType final : public AbstractBase {
 };
 using AbstractTypePtr = std::shared_ptr<AbstractType>;
 
-/// \brief Class AbstractClass describes the abstract value from a class.
-class MS_CORE_API AbstractClass final : public AbstractBase {
- public:
-  /// \brief Constructor of AbstractClass.
-  ///
-  /// \param[in] value A class value.
-  explicit AbstractClass(const ValuePtr &value) : AbstractBase(value, kClassType) {}
-
-  /// \brief Destructor of AbstractClass.
-  ~AbstractClass() override = default;
-  MS_DECLARE_PARENT(AbstractClass, AbstractBase)
-
-  std::string ToString() const override;
-
-  bool operator==(const AbstractBase &other) const override;
-
-  TypePtr BuildType() const override { return std::make_shared<MsClassType>(); }
-
-  AbstractBasePtr Clone() const override;
-
-  AbstractBasePtr Broaden() const override { return Clone(); }
-};
-using AbstractClassPtr = std::shared_ptr<AbstractClass>;
-
 /// \brief Class AbstractProblem describes the abstract value from an error.
 class MS_CORE_API AbstractProblem final : public AbstractBase {
  public:
@@ -1137,6 +1113,27 @@ class MS_CORE_API AbstractList final : public AbstractSequence {
   const std::string py_obj_key = "py_obj_key";
 };
 using AbstractListPtr = std::shared_ptr<AbstractList>;
+
+/// \brief Class AbstractNamedTuple describes a namedtuple node's abstract value.
+class MS_CORE_API AbstractNamedTuple : public AbstractTuple {
+ public:
+  /// \brief Constructor of AbstractTuple.
+  ///
+  /// \param[in] values  A List of data in namedtuple.
+  /// \param[in] keys A list of label in namedtuple.
+  explicit AbstractNamedTuple(const AbstractBasePtrList &values, const AbstractBasePtrList &keys)
+      : AbstractTuple(values), keys_(keys) {}
+
+  /// \brief Destructor of  AbstractNamedTuple.
+  ~AbstractNamedTuple() override = default;
+  MS_DECLARE_PARENT(AbstractNamedTuple, AbstractTuple)
+
+  const AbstractBasePtrList &key() const { return keys_; }
+
+ private:
+  AbstractBasePtrList keys_;
+};
+using AbstractNamedTuplePtr = std::shared_ptr<AbstractNamedTuple>;
 
 /// \brief Class AbstractDictionary describes a dictionary node's abstract value.
 class MS_CORE_API AbstractDictionary final : public AbstractBase {

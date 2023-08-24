@@ -23,6 +23,7 @@
 #include "src/common/utils.h"
 #include "src/common/log_util.h"
 #include "src/litert/kernel/ascend/src/acl_mem_manager.h"
+#include "src/extendrt/kernel/ascend/model/acl_allocator.h"
 
 namespace mindspore::kernel {
 namespace acl {
@@ -425,6 +426,7 @@ bool ModelProcess::CreateDataBuffer(void **data_mem_buffer, size_t buffer_size, 
     if (data_mem_buffer != nullptr) {
       free_data_buffer(*data_mem_buffer);
     }
+    aclDestroyDataBuffer(data_buffer);
     return false;
   }
   ret = aclmdlAddDatasetBuffer(dataset, data_buffer);
@@ -445,6 +447,9 @@ void ModelProcess::DestroyInputsBuffer() {
       aclrtFree(item.device_data);
     } else {
       aclrtFreeHost(item.device_data);
+    }
+    if (item.dynamic_acl_tensor_desc != nullptr) {
+      aclDestroyTensorDesc(item.dynamic_acl_tensor_desc);
     }
   }
   input_infos_.clear();
@@ -683,8 +688,13 @@ bool ModelProcess::ResizeDynamicInputShape(const std::vector<ShapeVector> &new_s
   MS_LOG(INFO) << "Start to resize dynamic input shape";
   // If it is not the first time to resize input shape, the old addr need to be free
   ResetInputSize(new_shapes);
+  FreeResourceInput(input_infos_);
   if (is_dynamic_resize_input_) {
-    FreeResource(input_infos_);
+    inputs_ = aclmdlCreateDataset();
+    if (inputs_ == nullptr) {
+      MS_LOG(ERROR) << "Create input dataset failed";
+      return false;
+    }
   }
   for (size_t i = 0; i < new_shapes.size(); ++i) {
     if (is_dynamic_resize_input_) {
@@ -704,11 +714,14 @@ bool ModelProcess::ResizeDynamicInputShape(const std::vector<ShapeVector> &new_s
       input_infos_[i].device_data = data_buf;
       input_infos_[i].data_type = data_type;
       input_infos_[i].name = input_name;
+      auto data_buffer = aclmdlGetDatasetBuffer(inputs_, i);
+      input_infos_[i].dynamic_acl_data_buffer = data_buffer;
     }
 
     aclTensorDesc *input_desc =
       aclCreateTensorDesc(ACL_FLOAT, new_shapes[i].size(), &new_shapes[i][0], ACL_FORMAT_NCHW);
     auto ret = aclmdlSetDatasetTensorDesc(inputs_, input_desc, i);
+    input_infos_[i].dynamic_acl_tensor_desc = input_desc;
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Acl set dataset tensor desc failed";
       return false;
@@ -887,9 +900,9 @@ bool ModelProcess::CheckOutputTensors(const std::vector<KernelTensorPtr> &output
         return false;
       }
     } else if (host_data != nullptr && host_data->addr != nullptr) {
-      if (host_data->size != info.buffer_size) {
+      if (host_data->size < info.buffer_size) {
         MS_LOG(ERROR) << "Output " << i << " host data size not match, required size " << info.buffer_size
-                      << ", given count " << tensor->GetData()->size;
+                      << ", given count " << host_data->size;
         return false;
       }
     } else {
@@ -915,7 +928,18 @@ bool ModelProcess::CheckAndInitInput(const std::vector<KernelTensorPtr> &inputs)
     auto device_data = input->GetData();
     auto host_data = input->GetHostData();
     if (device_data && device_data->addr) {
-      input_buffer = device_data->addr;
+      auto input_device_id = input->GetDeviceId();
+      if (input_device_id == device_id_) {
+        input_buffer = device_data->addr;
+      } else {
+        // memcpy device data from src device to current device.
+        if (AscendAllocatorPlugin::GetInstance().CopyDeviceDataToDevice(
+              device_data->addr, info.device_data, info.buffer_size, input_device_id, device_id_) != kSuccess) {
+          MS_LOG(ERROR) << "Copy input data from device to current device failed.";
+          return false;
+        }
+        input_buffer = info.device_data;
+      }
     } else {
       auto data = host_data->addr;
       auto size = host_data->size;
@@ -960,7 +984,8 @@ bool ModelProcess::CheckAndInitOutput(const std::vector<KernelTensorPtr> &output
     void *output_buffer = nullptr;
     auto device_data = output->GetData();
     auto host_data = output->GetHostData();
-    if (device_data && device_data->addr) {
+    auto output_device_id = output->GetDeviceId();
+    if (device_data && device_data->addr && output_device_id == device_id_) {
       output_buffer = device_data->addr;
     } else if (host_data && host_data->addr && is_run_on_device_) {
       output_buffer = host_data->addr;
@@ -1077,13 +1102,37 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
   }
   // The device_data is malloced by acl, user need to free the addr
   if (is_dynamic_output_) {
-    FreeResource(output_infos_);
+    FreeResourceOutput(output_infos_);
   }
   MS_LOG(INFO) << "Execute model success";
   return true;
 }
 
-void ModelProcess::FreeResource(std::vector<AclTensorInfo> acl_tensor_info) {
+void ModelProcess::FreeResourceInput(std::vector<AclTensorInfo> acl_tensor_info) {
+  for (const auto &item : acl_tensor_info) {
+    if (item.dynamic_acl_tensor_desc != nullptr) {
+      aclDestroyTensorDesc(item.dynamic_acl_tensor_desc);
+    }
+    if (is_dynamic_resize_input_) {
+      if (item.device_data != nullptr) {
+        if (!is_run_on_device_) {
+          aclrtFree(item.device_data);
+        } else {
+          aclrtFreeHost(item.device_data);
+        }
+      }
+      if (item.dynamic_acl_data_buffer != nullptr) {
+        aclDestroyDataBuffer(item.dynamic_acl_data_buffer);
+      }
+    }
+  }
+  if (is_dynamic_resize_input_) {
+    aclmdlDestroyDataset(inputs_);
+    inputs_ = nullptr;
+  }
+}
+
+void ModelProcess::FreeResourceOutput(std::vector<AclTensorInfo> acl_tensor_info) {
   for (const auto &item : acl_tensor_info) {
     if (item.device_data != nullptr) {
       if (!is_run_on_device_) {
@@ -1091,6 +1140,12 @@ void ModelProcess::FreeResource(std::vector<AclTensorInfo> acl_tensor_info) {
       } else {
         aclrtFreeHost(item.device_data);
       }
+    }
+    if (item.dynamic_acl_data_buffer != nullptr) {
+      aclDestroyDataBuffer(item.dynamic_acl_data_buffer);
+    }
+    if (item.dynamic_acl_tensor_desc != nullptr) {
+      aclDestroyTensorDesc(item.dynamic_acl_tensor_desc);
     }
   }
 }
@@ -1105,8 +1160,9 @@ bool ModelProcess::GetOutputs(const std::vector<KernelTensorPtr> &outputs) {
       continue;
     }
     auto host_data = output->GetHostData();
+    auto output_device_id = output->GetDeviceId();
     if (host_data && host_data->addr && !is_run_on_device_) {
-      if (host_data->size != output_info.buffer_size) {
+      if (host_data->size < output_info.buffer_size) {
         MS_LOG(ERROR) << "Specified output host data size " << host_data->size << " != execute output data size "
                       << output_info.buffer_size << ", output shape: " << output_info.dims;
         return false;
@@ -1116,6 +1172,14 @@ bool ModelProcess::GetOutputs(const std::vector<KernelTensorPtr> &outputs) {
       if (ret != ACL_ERROR_NONE) {
         MS_LOG(ERROR) << "Memcpy input " << i << " from " << (is_run_on_device_ ? "host" : "device")
                       << " to host failed, memory size " << output_info.buffer_size;
+        return false;
+      }
+    } else if (output_device_id != device_id_) {
+      // memcpy output data from current device to output device.
+      if (AscendAllocatorPlugin::GetInstance().CopyDeviceDataToDevice(output_info.cur_device_data,
+                                                                      output->GetData()->addr, output_info.buffer_size,
+                                                                      device_id_, output_device_id) != kSuccess) {
+        MS_LOG(ERROR) << "Copy output data from device to current device failed.";
         return false;
       }
     }

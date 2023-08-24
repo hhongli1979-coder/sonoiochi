@@ -925,9 +925,9 @@ bool IsSplittableOperator(const std::string &op_name) {
      UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, SCATTER_ND_UPDATE, SCATTER_ND_ADD, SCATTER_ND_SUB,
      TENSOR_SCATTER_UPDATE, TENSOR_SCATTER_ADD, TENSOR_SCATTER_SUB, TENSOR_SCATTER_MAX, TENSOR_SCATTER_MIN, WKV,
      TENSOR_SCATTER_MUL, TENSOR_SCATTER_DIV, VIRTUAL_OUTPUT, CONV2D_BACK_PROP_INPUT, CONV2D_TRANSPOSE, SORT, PAD_V3,
-     MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, RESIZE_BILINEAR, RESIZE_NEAREST_NEIGHBOR, FAST_GELU, IOU, BOUNDING_BOX_ENCODE,
+     MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, STANDARD_NORMAL, RESIZE_BILINEAR, RESIZE_NEAREST_NEIGHBOR, FAST_GELU, IOU,
+     BOUNDING_BOX_ENCODE, UNSORTED_SEGMENT_PROD, SQUARE_SUM_ALL, UNIQUE_CONSECUTIVE,
      RANDOM_CHOICE_WITH_MASK, CROP_AND_RESIZE, ROI_ALIGN, REDUCE_PROD, REDUCE_ANY, REDUCE_ALL, ARGMAX, ARGMIN, ARGMINV2,
-     UNSORTED_SEGMENT_PROD, SQUARE_SUM_ALL, MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, RESIZE_BILINEAR, UNIQUE_CONSECUTIVE,
      RESIZE_NEAREST_NEIGHBOR, CUM_SUM, FAST_GELU, IOU, BOUNDING_BOX_ENCODE, RANDOM_CHOICE_WITH_MASK, CROP_AND_RESIZE,
      ROI_ALIGN, IS_FINITE, RINT, HSHRINK, HSIGMOID, MISH, SELU, SOFT_SHRINK, XLOGY, XDIVY, CUM_PROD, BITWISE_AND,
      BITWISE_OR, BITWISE_XOR, MUL_NO_NAN, TRUNCATE_DIV, TRUNCATE_MOD, INPLACE_ADD, INPLACE_SUB, INPLACE_UPDATE,
@@ -1080,6 +1080,7 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
       }
       std::pair<AnfNodePtr, int64_t> node_pair = std::make_pair(node, SizeToLong(i));
       g_RefMap[parameters[0]] = node_pair;
+      MS_LOG(INFO) << "Find parameter by ref key node" << node_pair.first;
       input_shapes = GetRefKeyNodeShape(input, func_graph);
     } else if (input->isa<CNode>() || IsValueNode<Tensor>(input) || input->isa<Parameter>() ||
                ((IsValueNode<ValueList>(input) || IsValueNode<ValueTuple>(input)) && (inputs_size == concat_size))) {
@@ -1088,7 +1089,12 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
         MS_LOG(INFO) << "may be dynamic shape, no need to get input's shape, the node is " << node->ToString();
         continue;
       }
-      input_shapes = GetNodeShape(input);
+
+      if (IsPrimitiveCNode(input, prim::kPrimShape)) {
+        input_shapes = GetNodeShape(input->cast<CNodePtr>()->input(1));
+      } else {
+        input_shapes = GetNodeShape(input);
+      }
     } else {
       continue;
     }
@@ -1240,6 +1246,7 @@ OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
   auto attrs = prim->attrs();
   OperatorInfoPtr op_info = OperatorInstance(prim, attrs, shape_list);
   MS_EXCEPTION_IF_NULL(op_info);
+  MS_LOG(INFO) << "shape_list.size(): " << shape_list.size();
 
   // When the 'inputs' contains numerical values for some operators, these values should be extracted from
   // ANF graph
@@ -1584,9 +1591,7 @@ std::string MirrorOpName() {
   int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
   int64_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
   std::string mirror_op_name;
-  if (grad_accumulation_step > 1) {
-    mirror_op_name = MIRROR_MINI_STEP_OPERATOR;
-  } else if (split_stage_num > 1) {
+  if (split_stage_num > 1 || grad_accumulation_step > 1) {
     mirror_op_name = MIRROR_MICRO_STEP_OPERATOR;
   } else {
     mirror_op_name = MIRROR_OPERATOR;
@@ -1679,7 +1684,7 @@ ParameterMap NodeParameterName(const CNodePtr &node, int64_t index, size_t curr_
   return param_names;
 }
 
-Status ParallelInit() {
+Status ParallelInit(size_t rank_id, const size_t devices) {
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   int32_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
 
@@ -1689,9 +1694,20 @@ Status ParallelInit() {
                   << split_stage_num;
     return FAILED;
   }
-  auto comm_info = GetCommInfo();
-  int64_t device_num = comm_info.device_num;
-  int64_t global_rank = comm_info.global_rank;
+  int64_t device_num;
+  int64_t global_rank;
+  std::string backend;
+  if (devices == 0) {
+    auto comm_info = GetCommInfo();
+    device_num = comm_info.device_num;
+    global_rank = comm_info.global_rank;
+    backend = comm_info.communication_backend;
+  } else {
+    device_num = devices;
+    global_rank = rank_id;
+    backend = HCCL_BACKEND;
+  }
+
   if ((device_num <= 0) || (device_num > MAX_DEVICE_NUM)) {
     MS_LOG(ERROR) << "The context configuration parameter 'device_num' must be positive, "
                      "but got the value of device_num: "
@@ -1727,13 +1743,15 @@ Status ParallelInit() {
     return FAILED;
   }
 
-  if (!InitDevice(device_num, global_rank, comm_info.communication_backend, stages)) {
+  if (!InitDevice(device_num, global_rank, backend, stages)) {
     MS_LOG(ERROR) << "Init device failed";
     return FAILED;
   }
 
-  MS_LOG(INFO) << "The parallel context: device_num: " << device_num << ", global_rank: " << global_rank
-               << ", communication_backend: " << comm_info.communication_backend
+  MS_LOG(INFO) << "The parallel context: device_num: " << device_num << ", global_rank: "
+               << global_rank
+               //               << ", communication_backend: " << comm_info.communication_backend
+               << ", communication_backend: " << HCCL_BACKEND
                << ", gradients_mean: " << ParallelContext::GetInstance()->gradients_mean()
                << ", gradient_fp32_sync: " << ParallelContext::GetInstance()->gradient_fp32_sync();
   return SUCCESS;

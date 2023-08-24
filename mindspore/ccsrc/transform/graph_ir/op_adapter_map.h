@@ -27,6 +27,7 @@ constexpr const char kNameCustomOp[] = "Custom";
 constexpr const char kNameConst[] = "Const";
 constexpr const char kNameParam[] = "parameter";
 constexpr const char kNameRandomUniform[] = "RandomUniform";
+constexpr const char kNameUniformReal[] = "UniformReal";
 constexpr const char kNameSimpleMean[] = "SimpleMean";
 constexpr const char kNameSimpleMeanGrad[] = "SimpleMeanGrad";
 constexpr const char kNameAllReduce[] = "AllReduce";
@@ -451,6 +452,8 @@ constexpr const char kNameReduceLogSumExp[] = "ReduceLogSumExp";
 constexpr const char kNameReduceLogSum[] = "ReduceLogSum";
 constexpr const char kNameSize[] = "Size";
 constexpr const char kNameTfIdfVectorizer[] = "TfIdfVectorizer";
+constexpr const char kNameGridSampler3D[] = "GridSampler3D";
+constexpr const char kNameConv2DTransposeV2[] = "Conv2DTransposeV2";
 
 class OpAdapterDesc;
 

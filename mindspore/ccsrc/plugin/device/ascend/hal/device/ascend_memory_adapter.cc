@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 
 #include <algorithm>
+#include <set>
 #include "ir/func_graph.h"
 #include "runtime/mem.h"
 #include "acl/acl_rt.h"
@@ -27,6 +28,7 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+
 constexpr uint64_t kAscendMemAlignSize = 512;
 constexpr double kMSMemoryRatio = 0.9375;           // 15/16
 constexpr double kReservedMemoryRatio = 0.0625;     // 1/16
@@ -71,10 +73,10 @@ bool AscendMemAdapter::Initialize() {
   auto recommend_mem_size_for_others = LongToSize(DoubleToLong(device_hbm_free_size_ * kReservedMemoryRatio));
   size_t reserved_mem_size_for_others;
   if (user_define_ms_size == 0) {
-    ms_used_hbm_size_ = LongToSize(DoubleToLong(device_hbm_free_size_ * kMSMemoryRatio));
+    ms_used_hbm_size_ = DoubleToLong(device_hbm_free_size_ * kMSMemoryRatio);
     // sub the extra reserved 10mb after rounding down the 2mb
     ms_used_hbm_size_ = (ms_used_hbm_size_ / kPerHugePageMemorySize) * kPerHugePageMemorySize - kExtraReservedMemory;
-    reserved_mem_size_for_others = device_hbm_free_size_ - ms_used_hbm_size_;
+    reserved_mem_size_for_others = device_hbm_free_size_ - SizeToLong(ms_used_hbm_size_);
   } else {
     if (user_define_ms_size >= device_hbm_free_size_) {
       MS_LOG(EXCEPTION)
@@ -85,9 +87,9 @@ bool AscendMemAdapter::Initialize() {
         << (SizeToFloat(user_define_ms_size) / kMBToByte)
         << "MB, please set the context key 'variable_memory_max_size'/'max_device_memory' in valid range.";
     }
-    ms_used_hbm_size_ = user_define_ms_size;
+    ms_used_hbm_size_ = SizeToLong(user_define_ms_size);
 
-    reserved_mem_size_for_others = device_hbm_total_size_ - ms_used_hbm_size_;
+    reserved_mem_size_for_others = device_hbm_total_size_ - LongToSize(ms_used_hbm_size_);
     if (reserved_mem_size_for_others < recommend_mem_size_for_others) {
       MS_LOG(WARNING) << "Reserved memory size for other components(" << reserved_mem_size_for_others
                       << ") is less than recommend size(" << recommend_mem_size_for_others
@@ -96,7 +98,7 @@ bool AscendMemAdapter::Initialize() {
     }
   }
 
-  ms_used_hbm_size_ = GetRoundDownAlignSize(ms_used_hbm_size_);
+  ms_used_hbm_size_ = SizeToLong(GetRoundDownAlignSize(ms_used_hbm_size_));
   MS_LOG(INFO) << "Device HBM Size:" << device_hbm_total_size_ / kMBToByte
                << "M, Device free HBM Size:" << device_hbm_free_size_ / kMBToByte
                << "M, Reserved HBM size for Other Components(HCCL/rts/etc.):"
@@ -123,6 +125,9 @@ bool AscendMemAdapter::DeInitialize() {
   auto ret = FreeToRts(device_mem_base_addr_);
   if (ret) {
     MS_LOG(INFO) << " Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
+    if (common::IsNeedProfileMemory()) {
+      MS_LOG(WARNING) << " Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
+    }
     device_hbm_total_size_ = 0;
     device_hbm_free_size_ = 0;
     max_available_ms_hbm_size_ = 0;
@@ -145,14 +150,15 @@ bool AscendMemAdapter::DeInitialize() {
 uint8_t *AscendMemAdapter::MallocStaticDevMem(size_t size, const std::string &tag) {
   std::lock_guard<std::mutex> locker(mutex_);
   size = GetRoundUpAlignSize(size);
-  if (static_mem_offset_ < size || (static_mem_offset_ - size) < max_dynamic_mem_offset_) {
+  if (!common::IsNeedProfileMemory() && (static_mem_offset_ < static_cast<int64_t>(size) ||
+                                         (static_mem_offset_ - static_cast<int64_t>(size)) < max_dynamic_mem_offset_)) {
     MS_LOG(INFO) << DevMemDetailInfo();
     MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Out of Memory!!! Request memory size: " << size
                       << "B, Memory Statistic:" << DevMemStatistics()
                       << "\nPlease try to reduce 'batch_size' or check whether exists extra large shape. For more "
                          "details, please refer to 'Out of Memory' at https://www.mindspore.cn .";
   }
-  auto new_static_offset = static_mem_offset_ - size;
+  int64_t new_static_offset = static_mem_offset_ - static_cast<int64_t>(size);
   auto memory_block_ptr = device_mem_base_addr_ + new_static_offset;
   static_mem_offset_ = new_static_offset;
   static_memory_block_list_.push_back(std::make_shared<MemoryBlock>(memory_block_ptr, size, tag));
@@ -162,8 +168,8 @@ uint8_t *AscendMemAdapter::MallocStaticDevMem(size_t size, const std::string &ta
 uint8_t *AscendMemAdapter::MallocDynamicDevMem(size_t size, const std::string &tag) {
   std::lock_guard<std::mutex> locker(mutex_);
   size = GetRoundUpAlignSize(size);
-  auto new_dynamic_offset = cur_dynamic_mem_offset_ + size;
-  if (new_dynamic_offset > static_mem_offset_) {
+  int64_t new_dynamic_offset = cur_dynamic_mem_offset_ + static_cast<int64_t>(size);
+  if (!common::IsNeedProfileMemory() && new_dynamic_offset > static_mem_offset_) {
     MS_LOG(INFO) << DevMemDetailInfo();
     MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Out of Memory!!! Request memory size: " << size
                       << "B, Memory Statistic:" << DevMemStatistics()

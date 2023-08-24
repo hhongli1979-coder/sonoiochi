@@ -40,6 +40,9 @@ constexpr auto kTransformQuantParam = "transform_quant_param";
 constexpr auto kAscendQuantParam = "ascend_quant_param";
 constexpr auto kDynamicQuantParam = "dynamic_quant_param";
 constexpr auto kGraphKernelParam = "graph_kernel_param";
+constexpr int kNumSize3 = 3;
+constexpr int kNumSize2 = 2;
+
 }  // namespace
 using ShapeVector = std::vector<int64_t>;
 const int kBatchDim = 0;
@@ -158,24 +161,24 @@ std::string FindInAscendMap(const std::string &key, const std::map<std::string, 
   return "";
 }
 
-void SetDynParams(const std::shared_ptr<mindspore::ConverterPara> &param,
+bool SetDynParams(const std::shared_ptr<mindspore::ConverterPara> &param,
                   const std::map<std::string, std::string> &ascend_map) {
   struct mindspore::ProfileConfigs profile_configs;
   if (!mindspore::ProfileParser::Parse(ascend_map, false, &profile_configs)) {
     MS_LOG(ERROR) << "Parse input_shape and dynamic_dims failed";
-    return;
+    return false;
   }
   const auto &input_infos = profile_configs.input_infos;
   auto it = ascend_map.find("dynamic_dims");
   if (it == ascend_map.end()) {
     MS_LOG(INFO) << "Inputs are not dynamic";
-    return;
+    return true;
   }
   std::vector<std::string> dynamic_dims_strs = mindspore::lite::SplitStringToVector(it->second, ';');
   if (dynamic_dims_strs.size() != input_infos.size()) {
     MS_LOG(ERROR) << "Invalid dynamic_dims, size " << dynamic_dims_strs.size() << " != input size "
                   << input_infos.size();
-    return;
+    return false;
   }
   std::string one_dym_dims;
   size_t dynamic_input_index = 0;
@@ -190,7 +193,7 @@ void SetDynParams(const std::shared_ptr<mindspore::ConverterPara> &param,
     } else if (one_dym_dims != dynamic_dims_strs[i]) {
       MS_LOG(ERROR) << "Do not support different dynamic_dims, one " << one_dym_dims << ", other "
                     << dynamic_dims_strs[i];
-      return;
+      return false;
     }
   }
   int dynamic_type = DynBatchOrDynImage(profile_configs, dynamic_input_index);
@@ -204,10 +207,42 @@ void SetDynParams(const std::shared_ptr<mindspore::ConverterPara> &param,
       break;
     default:
       MS_LOG(ERROR) << "Do not support input shape";
+      return false;
   }
+  return true;
 }
 
-void ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::ConverterPara> &param,
+STATUS ConfigFileParser::ParseCustomPattern(const std::shared_ptr<mindspore::ConverterPara> &param,
+                                            std::string custom_pattern_str) {
+  std::vector<std::string> custom_pattern_strs = mindspore::lite::SplitStringToVector(custom_pattern_str, ";");
+  for (auto custom_pattern : custom_pattern_strs) {
+    std::vector<std::string> item = mindspore::lite::SplitStringToVector(custom_pattern, ":");
+    if (item.size() != kNumSize3) {
+      return RET_ERROR;
+    }
+    std::string op_type = item[0];
+    auto names_list = mindspore::lite::SplitStringToVector(item[1], ",");
+    std::string status = item[kNumSize2];
+    if (status == "enable") {
+      if (param->aclModelOptionCfgParam.enable_custom_fusion_pattern.find(op_type) !=
+          param->aclModelOptionCfgParam.enable_custom_fusion_pattern.end()) {
+        return RET_ERROR;
+      }
+      param->aclModelOptionCfgParam.enable_custom_fusion_pattern[op_type] = names_list;
+    } else if (status == "disable") {
+      if (param->aclModelOptionCfgParam.disable_custom_fusion_pattern.find(op_type) !=
+          param->aclModelOptionCfgParam.disable_custom_fusion_pattern.end()) {
+        return RET_ERROR;
+      }
+      param->aclModelOptionCfgParam.disable_custom_fusion_pattern[op_type] = names_list;
+    } else {
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
+bool ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::ConverterPara> &param,
                                             const std::map<std::string, std::string> &ascend_map) {
   std::string ascend_string = "";
   auto set_option = [&ascend_map](const std::string &key, std::string *option) {
@@ -232,6 +267,21 @@ void ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::Con
   } else if (!(ascend_string = FindInAscendMap(kEnableCustomOp, ascend_map)).empty()) {
     param->ascendGeOptionCfg.plugin_custom_ops = ascend_string;
   }
+  auto acl_plugin_custom_ops_string = FindInAscendMap(kPluginCustomOps, ascend_map);
+  if (!acl_plugin_custom_ops_string.empty()) {
+    param->aclModelOptionCfgParam.plugin_custom_ops = acl_plugin_custom_ops_string;
+  }
+  auto custom_fusion_pattern_str = FindInAscendMap("custom_fusion_pattern", ascend_map);
+  if (!custom_fusion_pattern_str.empty()) {
+    auto status = ParseCustomPattern(param, custom_fusion_pattern_str);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "custom fusion pattern wrong, eg:\n"
+                       "custom_fusion_pattern=Fusion_op_type:node_name_1,node_name_2:enable\n"
+                       "or: "
+                       "custom_fusion_pattern=Fusion_op_type:node_name_1,node_name_2:disable";
+      return false;
+    }
+  }
 
   auto it = ascend_map.find("input_shape");
   if (it != ascend_map.end()) {
@@ -245,6 +295,7 @@ void ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::Con
       param->aclModelOptionCfgParam.device_id = val;
     } else {
       MS_LOG(ERROR) << "Convert device id failed";
+      return false;
     }
   }
 
@@ -261,7 +312,7 @@ void ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::Con
       MS_LOG(WARNING) << "Unsupported or invalid output_type, using default type";
     }
   }
-  SetDynParams(param, ascend_map);
+  return SetDynParams(param, ascend_map);
 }
 
 int ConfigFileParser::ParseConfigFile(const std::string &config_file_path,
@@ -498,6 +549,18 @@ int ConfigFileParser::ParseAclOptionCfgString(const std::map<std::string, std::m
     const auto &map = maps.at(kAclBuildOptionParam);
     for (const auto &item : map) {
       acl_option_cfg_string_.build_options_map.emplace(item.first, item.second);
+    }
+  }
+  if (maps.find(kAoeGlobalOptionsSection) != maps.end()) {
+    const auto &map = maps.at(kAoeGlobalOptionsSection);
+    for (const auto &item : map) {
+      acl_option_cfg_string_.aoe_global_options_map.emplace(item.first, item.second);
+    }
+  }
+  if (maps.find(kAoeTuningOptionsSection) != maps.end()) {
+    const auto &map = maps.at(kAoeTuningOptionsSection);
+    for (const auto &item : map) {
+      acl_option_cfg_string_.aoe_tuning_options_map.emplace(item.first, item.second);
     }
   }
   return RET_OK;

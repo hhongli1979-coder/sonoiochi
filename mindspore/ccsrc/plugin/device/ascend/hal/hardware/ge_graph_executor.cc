@@ -39,6 +39,7 @@
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
+#include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 #include "runtime/dev.h"
 #include "runtime/stream.h"
 #include "runtime/mem.h"
@@ -49,12 +50,15 @@
 #include "inc/ops/array_ops.h"
 #include "ops/array_ops.h"
 #include "pybind_api/gil_scoped_long_running.h"
+#include "utils/phase.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
 namespace {
 const std::set<std::string> kIgnoreGEShapeOps = {kSoftMarginLossOpName};
+mindspore::HashMap<std::string, size_t> feature_memorys;
+mindspore::HashMap<std::string, size_t> streams;
 
 void GetMeRetDataType(const AbstractBasePtr &cnode_data, std::vector<TypeId> *me_types) {
   MS_EXCEPTION_IF_NULL(cnode_data);
@@ -440,39 +444,54 @@ void GeGraphExecutor::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) 
   }
 }
 
-void GeGraphExecutor::AllocConstMemory(const transform::RunOptions &options, size_t memory_size) const {
+void GeGraphExecutor::AllocConstMemory(const transform::RunOptions &options, const KernelGraphPtr &graph,
+                                       size_t memory_size) const {
   if (memory_size == 0) {
     return;
   }
+  MS_LOG(INFO) << "Start AllocConstMemory, memory_size: " << memory_size;
   auto memory = ResManager()->AllocateMemory(memory_size);
+  if (memory == nullptr) {
+    MS_LOG(EXCEPTION) << "Allocate memory failed, memory size:" << memory_size << ", graph: " << graph->ToString();
+  }
+  if (common::IsNeedProfileMemory()) {
+    MS_LOG(WARNING) << "Need Profile Memory, alloc type: ConstMemory, size: " << memory_size
+                    << ", graph: " << graph->ToString() << ", device address addr: " << memory;
+  }
   auto graph_runner = transform::GetGraphRunner();
   MS_EXCEPTION_IF_NULL(graph_runner);
   auto ret = graph_runner->SetConstMemory(options, memory, memory_size);
   if (ret != transform::Status::SUCCESS) {
     MS_LOG(EXCEPTION) << "SetConstMemory for graph " << options.name << " failed.";
   }
+  MS_LOG(INFO) << "End AllocConstMemory";
 }
 
 void GeGraphExecutor::AllocFeatureMemory(const transform::RunOptions &options, size_t memory_size) const {
   if (memory_size == 0) {
     return;
   }
+  MS_LOG(INFO) << "Start AllocFeatureMemory, memory_size: " << memory_size;
   auto memory_manager = ResManager()->mem_manager_;
   MS_EXCEPTION_IF_NULL(memory_manager);
   memory_manager->ResetDynamicMemory();
   auto memory = memory_manager->MallocWorkSpaceMem(memory_size);
+  if (memory == nullptr) {
+    MS_LOG(EXCEPTION) << "AllocFeatureMemory error, memory not enough, memory size: " << memory_size;
+  }
   auto graph_runner = transform::GetGraphRunner();
   MS_EXCEPTION_IF_NULL(graph_runner);
   auto ret = graph_runner->UpdateFeatureMemory(options, memory, memory_size);
   if (ret != transform::Status::SUCCESS) {
     MS_LOG(EXCEPTION) << "UpdateFeatureMemory for graph " << options.name << " failed.";
   }
+  MS_LOG(INFO) << "End AllocFeatureMemory";
 }
 
 void GeGraphExecutor::AllocParameterMemory(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *memo) const {
   // Set Device Type to be same as Host Type, AssignStaticMemoryInput will ignore parameters without DeviceType
   if (memo == nullptr) {
-    MS_LOG(INFO) << "Start AllocParameterMemory.";
+    MS_LOG(INFO) << "Start AllocParameterMemory, kernel graph: " << kernel_graph->ToString();
     std::set<KernelGraphPtr> memo_set;
     AllocParameterMemory(kernel_graph, &memo_set);
     MS_LOG(INFO) << "AllocParameterMemory finish.";
@@ -505,7 +524,7 @@ void GeGraphExecutor::AllocParameterMemory(const KernelGraphPtr &kernel_graph, s
 }
 
 void GeGraphExecutor::BuildInputDataGeTensor(const KernelGraphPtr &kernel_graph) {
-  MS_LOG(INFO) << "Start BuildInputDataGeTensor.";
+  MS_LOG(INFO) << "Start BuildInputDataGeTensor, kernel graph: " << kernel_graph->ToString();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   std::vector<GeTensor> ge_inputs;
   std::vector<std::pair<AnfNodePtr, size_t>> need_update_input;
@@ -577,7 +596,7 @@ void GeGraphExecutor::BuildInputDataGeTensor(const KernelGraphPtr &kernel_graph)
 }
 
 void GeGraphExecutor::BuildOutputDataGeTensor(const KernelGraphPtr &kernel_graph) {
-  MS_LOG(INFO) << "Start BuildOutputDataGeTensor.";
+  MS_LOG(INFO) << "Start BuildOutputDataGeTensor, kernel graph: " << kernel_graph->ToString();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   std::vector<GeTensor> ge_outputs;
   std::vector<std::pair<AnfNodePtr, size_t>> graph_outputs;
@@ -606,8 +625,8 @@ void GeGraphExecutor::BuildOutputDataGeTensor(const KernelGraphPtr &kernel_graph
   MS_LOG(INFO) << "BuildOutputDataGeTensor finish.";
 }
 
-void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph, const std::vector<ShapeVector> &) const {
-  MS_LOG(INFO) << "Start AllocOutputMemory.";
+void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) const {
+  MS_LOG(INFO) << "Start AllocOutputMemory, kernel graph: " << kernel_graph->ToString();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -631,10 +650,14 @@ void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph, cons
     auto shapes = trans::GetRuntimePaddingShape(output_node, real_index);
     auto tensor_size =
       shapes.empty() ? type_size : std::accumulate(shapes.begin(), shapes.end(), type_size, std::multiplies<size_t>());
+    bool need_not_alloc = kernel_graph->has_flag(kFlagEnableZeroCopyInGraph) && !output_node->isa<ValueNode>();
     // When ValueNode is a graph output, runtime does not manage this memory
-    void *mem = kernel_graph->has_flag(kFlagEnableZeroCopyInGraph) && !output_node->isa<ValueNode>()
-                  ? nullptr
-                  : ResManager()->AllocateMemory(tensor_size);
+    void *mem = need_not_alloc ? nullptr : ResManager()->AllocateMemory(tensor_size);
+    if (common::IsNeedProfileMemory() && !need_not_alloc) {
+      MS_LOG(WARNING) << "Need Profile Memory, alloc type: ValueNodeOutput, size:" << tensor_size
+                      << ", graph: " << kernel_graph->ToString() << ", node: " << output_node->fullname_with_scope()
+                      << ", device address addr: " << mem;
+    }
     auto output_device_addr = std::make_shared<AscendDeviceAddress>(mem, tensor_size, kOpFormat_DEFAULT, output_type_id,
                                                                     kAscendDevice, device_id);
     output_device_addr->set_is_ptr_persisted(true);
@@ -673,7 +696,8 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
     MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
   }
   // create loop var
-  RunInitGraph(run_options.name);
+  std::string init_graph_name = "init_subgraph." + run_options.name;
+  RunInitGraph(init_graph_name);
   ::ge::CompiledGraphSummaryPtr ge_graph_summary = nullptr;
   {
     // Release GIL before calling into (potentially long-running) C++ code
@@ -685,10 +709,12 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
   }
   GraphSummary summary(ge_graph_summary);
   MS_LOG(INFO) << "Graph " << run_options.name << " summary: " << summary.ToString();
-  AllocConstMemory(run_options, summary.const_memory_size);
+  feature_memorys[run_options.name] = summary.feature_memory_size;
+  streams[run_options.name] = summary.stream_num;
+  AllocConstMemory(run_options, graph, summary.const_memory_size);
   AllocFeatureMemory(run_options, summary.feature_memory_size);
   AllocParameterMemory(graph);
-  AllocOutputMemory(graph, summary.output_shapes);
+  AllocOutputMemory(graph);
   BuildInputDataGeTensor(graph);
   BuildOutputDataGeTensor(graph);
   EnableGraphInputZeroCopy(graph);
@@ -704,11 +730,20 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
 
 bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) {
   MS_EXCEPTION_IF_NULL(graph);
-  if (common::IsEnableRefMode()) {
+  const std::string &phase = PhaseManager::GetInstance().phase();
+  if (phase == "dataset") {
     KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
-    return CompileGraph(kg, compile_options);
+    MS_EXCEPTION_IF_NULL(kg);
+    std::map<std::string, ShapeVector> m_origin_shape;
+    (void)BuildDFGraph(kg, GetParams(kg, &m_origin_shape), false);
+    kg->set_run_mode(RunMode::kGraphMode);
+    if (ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE) {
+      kg->set_is_loop_count_sink(true);
+    }
+  } else if (common::IsEnableRefMode()) {
+    KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
+    (void)CompileGraph(kg, compile_options);
   } else {
-    MS_EXCEPTION_IF_NULL(graph);
     KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
     MS_EXCEPTION_IF_NULL(kg);
     AscendGraphOptimization::GetInstance().OptimizeGEGraph(kg);
@@ -724,8 +759,14 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     // copy init weight to device
     RunGEInitGraph(kg);
     RevertOriginShape(kg, m_origin_shape);
-    return true;
   }
+  static bool is_inited_dataset_graph = false;
+  if (!is_inited_dataset_graph && phase != "dataset") {
+    std::string init_data_graph_name = "init_datagraph.";
+    RunInitGraph(init_data_graph_name);
+    is_inited_dataset_graph = true;
+  }
+  return true;
 }
 
 void SetOutputs(const std::vector<KernelWithIndex> &graph_outputs,
@@ -763,6 +804,21 @@ void SetOutputs(const std::vector<KernelWithIndex> &graph_outputs,
     auto actual_shapes = tensor->GetTensorDesc().GetShape().GetDims();
     UpdateOutputNodeShape(output_node, idx, me_types[i], actual_shapes);
   }
+}
+
+size_t GeGraphExecutor::GetGraphFeatureMemory(const FuncGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto graph_name = GetGraphName(graph);
+  auto iter = feature_memorys.find(graph_name);
+  if (iter == feature_memorys.end()) {
+    MS_LOG(EXCEPTION) << "Graph " << graph_name << " feature memory not found.";
+  }
+  auto stream_iter = streams.find(graph_name);
+  if (stream_iter == streams.end()) {
+    MS_LOG(EXCEPTION) << "Graph " << graph_name << " stream not found.";
+  }
+  MS_LOG(WARNING) << "Need Profile Memory, graph: " << graph_name << ", stream: " << stream_iter->second;
+  return iter->second;
 }
 
 bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs) const {
@@ -907,13 +963,23 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
     DumpIR("anf_graph.ir", anf_graph, true);
   }
 #endif
-  (void)setenv("GE_TRAIN", IsGeTrain() ? "1" : "0", 1);
+
+  const std::string &phase = PhaseManager::GetInstance().phase();
+  if (phase == "dataset") {
+    std::string init_dataset_graph = "init_datagraph.";
+    OptionMap options;
+    auto converter = transform::NewConverter(anf_graph, phase);
+    transform::BuildGraph(anf_graph->ToString(), converter, {});
+    (void)transform::AddGraph(init_dataset_graph, transform::GetComputeGraph(converter), options);
+    return anf_graph;
+  }
+
   if (!AddDFGraph(anf_graph, init_inputs_map, export_air)) {
     MS_LOG(ERROR) << "GenConvertor failed";
     return nullptr;
   }
 
-  GeDeviceResManager::CreateSessionAndGraphRunner(IsGeTrain());
+  GeDeviceResManager::CreateSessionAndGraphRunner();
   auto graph_runner = transform::GetGraphRunner();
   if (graph_runner == nullptr) {
     MS_LOG(ERROR) << "Can not found GraphRunner";
@@ -936,9 +1002,20 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
     auto output_addr = AnfAlgo::GetMutableOutputAddr(kv.first, 0, false);
     MS_EXCEPTION_IF_NULL(output_addr);
     if (output_addr->GetMutablePtr() == nullptr) {
-      MS_LOG(EXCEPTION) << "Input " << kv.first->fullname_with_scope()
-                        << " address is nullptr, kernel graph: " << kernel_graph->ToString() << ", "
-                        << kv.first->DebugString();
+      // alloc static memory for unused inputs
+      // error in ge when set nullptr into ge tensor
+      std::vector<size_t> shape = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(kv.first, 0));
+      size_t type_size = GetTypeByte(TypeIdToType(common::AnfAlgo::GetOutputInferDataType(kv.first, 0)));
+      size_t memory_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>{});
+      MS_EXCEPTION_IF_NULL(ResManager());
+      auto memory = ResManager()->AllocateMemory(memory_size);
+      output_addr->set_ptr(memory);
+      output_addr->SetSize(memory_size);
+      if (common::IsNeedProfileMemory()) {
+        MS_LOG(WARNING) << "Need Profile Memory, alloc type: UnusedInput, size:" << memory_size
+                        << ", graph: " << kernel_graph->ToString() << ", node: " << kv.first->fullname_with_scope()
+                        << ", device address addr: " << memory;
+      }
     }
     if (kv.second >= ge_inputs.size()) {
       MS_LOG(EXCEPTION) << kv.first->DebugString() << ", index: " << kv.second << " is greater than "
@@ -975,8 +1052,11 @@ std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphP
     auto output_device_addr = AnfAlgo::GetMutableOutputAddr(output_node, index, false);
     MS_LOG(INFO) << "Output addr " << output_device_addr->GetMutablePtr();
     if (output_device_addr->GetMutablePtr() == nullptr) {
-      MS_LOG(EXCEPTION) << "Input " << output_node->fullname_with_scope() << ", index: " << index
-                        << " address is nullptr, kernel graph: " << kernel_graph->ToString();
+      MS_LOG(EXCEPTION) << "Output " << output_node->fullname_with_scope() << ", index: " << index
+                        << " address is nullptr, kernel graph: " << kernel_graph->ToString()
+                        << ", addr memory size: " << output_device_addr->GetSize()
+                        << "\n Maybe memory is not enough, memory statistics:"
+                        << AscendMemAdapter::GetInstance().DevMemStatistics();
     }
     ge_outputs[idx].SetData(reinterpret_cast<uint8_t *>(output_device_addr->GetMutablePtr()),
                             output_device_addr->GetSize(), [](void *) {});
@@ -991,7 +1071,7 @@ std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphP
 
 void GeGraphExecutor::RunInitGraph(const std::string &graph_name) const {
   transform::RunOptions run_options;
-  run_options.name = "init_subgraph." + graph_name;
+  run_options.name = graph_name;
   if (transform::GetGraphByName(run_options.name) == nullptr) {
     MS_LOG(WARNING) << "Can not find " << run_options.name
                     << " sub graph, don't need data init subgraph in INFER mode.";

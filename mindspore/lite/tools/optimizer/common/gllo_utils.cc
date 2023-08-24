@@ -309,6 +309,8 @@ std::vector<int> CastToInt(const ValuePtr &value) {
       cur_value.push_back(static_cast<int>(GetValue<int64_t>(value)));
     } else if (data_type == kNumberTypeInt || data_type == kNumberTypeInt32) {
       cur_value.push_back(GetValue<int>(value));
+    } else if (data_type == kNumberTypeBool) {
+      cur_value.push_back(static_cast<int>(GetValue<bool>(value)));
     } else {
       MS_LOG(ERROR) << "the function only process integer data.";
       return {};
@@ -1042,7 +1044,10 @@ CNodePtr GenCastNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node, co
     return nullptr;
   }
 
-  auto param_node = opt::BuildIntValueParameterNode(graph, static_cast<int32_t>(dst_type), cnode_name + "_type");
+  auto dtype_value = MakeValue(dst_type_ptr);
+  auto dtype_value_node = NewValueNode(dtype_value);
+  dtype_value_node->set_abstract(dtype_value->ToAbstract());
+  graph->AddValueNode(dtype_value_node);
 
   auto cast_cnode = graph->NewCNode({value_node});
   if (cast_cnode == nullptr) {
@@ -1054,7 +1059,7 @@ CNodePtr GenCastNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node, co
   auto manager = Manage(graph);
   (void)manager->Replace(input_node, cast_cnode);
   manager->AddEdge(cast_cnode, input_node);
-  manager->AddEdge(cast_cnode, param_node);
+  manager->AddEdge(cast_cnode, dtype_value_node);
   return cast_cnode;
 }
 
