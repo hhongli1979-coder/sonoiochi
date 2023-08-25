@@ -63,6 +63,8 @@ constexpr size_t DROPOUT_DO_MASK_CNODE_INPUT_SIZE = 4;
 constexpr size_t DROPOUT_GEN_MASK_CNODE_INPUT_SIZE = 3;
 constexpr size_t DROPOUT_GEN_MASK_INDEX = 2;
 constexpr size_t DROPOUT_DO_MASK_KEEP_PROB_INDEX = 3;
+constexpr size_t DROPOUT_MASK_DECODER_INPUTS_SIZE = 1;
+constexpr size_t DROPOUT_MASK_DECODER_OUTPUTS_SIZE = 1;
 constexpr size_t DSD_MATMUL_INPUTS_SIZE = 3;
 constexpr size_t DSD_MATMUL_OUTPUTS_SIZE = 1;
 constexpr size_t DSD_MATMUL_STRATEGY_W_SIZE = 7;
@@ -580,6 +582,8 @@ constexpr char LIN_SPACE[] = "LinSpace";
 constexpr char SORT[] = "SORT";
 constexpr char FILLV2[] = "FillV2";
 constexpr char WKV[] = "WKV";
+constexpr char DROPOUT_MASK_DECODER_PRIMITIVE[] = "DropoutMaskDecoderPrimitive";
+constexpr char DROPOUT_MASK[] = "DropoutMask";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;

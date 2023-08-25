@@ -30,8 +30,9 @@ namespace mindspore {
 constexpr auto kGradientsFlag = "Gradients";
 const int64_t fusion_id_increasement_size = 2000;
 bool CanNotRecomputed(const CNodePtr &node) {
-  static mindspore::HashSet<PrimitivePtr> not_recomputed_op_list{
-    prim::kPrimDropoutGenMask, prim::kPrimLoad, prim::kPrimTupleGetItem, prim::kPrimSend, prim::kPrimReceive};
+  static mindspore::HashSet<PrimitivePtr> not_recomputed_op_list{prim::kPrimDropoutGenMask, prim::kPrimLoad,
+                                                                 prim::kPrimTupleGetItem,   prim::kPrimSend,
+                                                                 prim::kPrimReceive,        prim::kPrimDropoutMask};
 
   return std::any_of(not_recomputed_op_list.begin(), not_recomputed_op_list.end(),
                      [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
