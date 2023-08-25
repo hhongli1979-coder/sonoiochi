@@ -32,8 +32,8 @@ OUTPUT_MAP(CumulativeLogsumexp) = {{0, OUTPUT_DESC(y)}};
 // Cumsum
 INPUT_MAP(Cumsum) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axis)}};
 ATTR_INPUT_MAP(Cumsum) = {{"axis", "axis"}};
-ATTR_MAP(Cumsum) = {{"exclusive", ATTR_DESC(exclusive, AnyTraits<bool>())},
-                    {"reverse", ATTR_DESC(reverse, AnyTraits<bool>())}};
+ATTR_MAP(Cumsum) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(Cumsum) = {{3, ATTR_DESC(exclusive, AnyTraits<bool>())}, {4, ATTR_DESC(reverse, AnyTraits<bool>())}};
 OUTPUT_MAP(Cumsum) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(CumsumD, kNameCumsumD, ADPT_DESC(Cumsum))
 REG_ADPT_DESC(Cumsum, kNameCumsum, ADPT_DESC(Cumsum))
