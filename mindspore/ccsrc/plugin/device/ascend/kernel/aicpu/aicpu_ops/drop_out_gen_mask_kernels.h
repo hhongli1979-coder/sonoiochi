@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,18 +13,25 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef AICPU_OPS_DROP_GEN_MASK_KERNELS_H_
-#define AICPU_OPS_DROP_GEN_MASK_KERNELS_H_
+#ifndef AICPU_OPS_DROP_MASK_KERNELS_H_
+#define AICPU_OPS_DROP_MASK_KERNELS_H_
 
 #include "common/kernel_base.h"
 
 namespace aicpu {
-class DropOutGenMaskKernel : public KernelBase {
- public:
-  DropOutGenMaskKernel()
-      : KernelBase("DropOutGenMask"), seed0_(0), seed1_(0), keep_prob_(0), count_(0), out_(nullptr) {}
+class DropoutMaskKernel : public KernelBase {
+  DropoutMaskKernel()
+      : KernelBase("DropoutMask"),
+        seed0_(0),
+        seed1_(0),
+        keep_prob_(0),
+        count_(0),
+        g_key{0, 0},
+        g_offset{0, 0},
+        out_(nullptr) {}
 
-  ~DropOutGenMaskKernel() = default;
+ public:
+  ~DropoutMaskKernel() = default;
 
   uint64_t seed0_;
   uint64_t seed1_;
