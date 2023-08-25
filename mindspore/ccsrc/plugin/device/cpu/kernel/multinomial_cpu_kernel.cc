@@ -60,9 +60,9 @@ bool MultinomialCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
     return false;
   }
   kernel_func_ = func_list_[index].second;
-  output_dtype_ = outputs[0]->GetDtype();
-  input0_dtype_ = inputs[0]->GetDtype();
-  input1_dtype_ = inputs[1]->GetDtype();
+  output_dtype_ = outputs[0]->dtype_id();
+  input0_dtype_ = inputs[0]->dtype_id();
+  input1_dtype_ = inputs[1]->dtype_id();
   auto kernel_ptr = std::make_shared<ops::Multinomial>(base_operator->GetPrim());
   seed_ = kernel_ptr->get_seed();
   seed2_ = kernel_ptr->get_seed2();
