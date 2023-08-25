@@ -19,6 +19,8 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <chrono>
+#include <iostream>
 #include "ir/tensor.h"
 #include "pybind11/pybind11.h"
 #include "include/common/utils/utils.h"
@@ -63,24 +65,6 @@ std::string GetParseType(const aclDataType &acl_data_type) {
   return type_iter->second;
 }
 
-bool PrintTensorToString(const char *str_data_ptr, mindspore::tensor::Tensor *const print_tensor,
-                         const size_t &memory_size) {
-  MS_EXCEPTION_IF_NULL(str_data_ptr);
-  MS_EXCEPTION_IF_NULL(print_tensor);
-  auto *tensor_data_ptr = static_cast<uint8_t *>(print_tensor->data_c());
-  MS_EXCEPTION_IF_NULL(tensor_data_ptr);
-
-  size_t dest_size = static_cast<size_t>(print_tensor->data().nbytes());
-  size_t target_size = memory_size;
-
-  auto cp_ret = memcpy_s(tensor_data_ptr, dest_size, str_data_ptr, target_size);
-  if (cp_ret != EOK) {
-    MS_LOG(ERROR) << "Print op Failed to copy the memory to py::tensor " << cp_ret;
-    return false;
-  }
-  return true;
-}
-
 template <typename T>
 void PrintScalarToString(const void *str_data_ptr, const aclDataType &acl_data_type, std::ostringstream *const buf) {
   MS_EXCEPTION_IF_NULL(str_data_ptr);
@@ -95,120 +79,12 @@ void PrintScalarToString(const void *str_data_ptr, const aclDataType &acl_data_t
   }
 }
 
-void PrintScalarToBoolString(const char *str_data_ptr, const aclDataType &acl_data_type,
-                             std::ostringstream *const buf) {
-  MS_EXCEPTION_IF_NULL(str_data_ptr);
-  MS_EXCEPTION_IF_NULL(buf);
-  const bool *data_ptr = reinterpret_cast<const bool *>(str_data_ptr);
-  *buf << "Tensor(shape=[], dtype=" << GetParseType(acl_data_type) << ", value=";
-  if (*data_ptr) {
-    *buf << "True)\n";
-  } else {
-    *buf << "False)\n";
-  }
-}
-
-void ConvertDataItem2Scalar(const void *str_data_ptr, const aclDataType &acl_data_type, std::ostringstream *const buf) {
-  MS_EXCEPTION_IF_NULL(str_data_ptr);
-  MS_EXCEPTION_IF_NULL(buf);
-  auto type_iter = kPrintAclDataTypeMap.find(acl_data_type);
-  auto type_id = type_iter->second;
-  if (type_id == TypeId::kNumberTypeBool) {
-    PrintScalarToBoolString(reinterpret_cast<const char *>(str_data_ptr), acl_data_type, buf);
-  } else if (type_id == TypeId::kNumberTypeInt8) {
-    PrintScalarToString<int8_t>(str_data_ptr, acl_data_type, buf);
-  } else if (type_id == TypeId::kNumberTypeUInt8) {
-    PrintScalarToString<uint8_t>(str_data_ptr, acl_data_type, buf);
-  } else if (type_id == TypeId::kNumberTypeInt16) {
-    PrintScalarToString<int16_t>(str_data_ptr, acl_data_type, buf);
-  } else if (type_id == TypeId::kNumberTypeUInt16) {
-    PrintScalarToString<uint16_t>(str_data_ptr, acl_data_type, buf);
-  } else if (type_id == TypeId::kNumberTypeInt32) {
-    PrintScalarToString<int32_t>(str_data_ptr, acl_data_type, buf);
-  } else if (type_id == TypeId::kNumberTypeUInt32) {
-    PrintScalarToString<uint32_t>(str_data_ptr, acl_data_type, buf);
-  } else if (type_id == TypeId::kNumberTypeInt64) {
-    PrintScalarToString<int64_t>(str_data_ptr, acl_data_type, buf);
-  } else if (type_id == TypeId::kNumberTypeUInt64) {
-    PrintScalarToString<uint64_t>(str_data_ptr, acl_data_type, buf);
-  } else if (type_id == TypeId::kNumberTypeFloat16) {
-    PrintScalarToString<float16>(str_data_ptr, acl_data_type, buf);
-  } else if (type_id == TypeId::kNumberTypeFloat32) {
-    PrintScalarToString<float>(str_data_ptr, acl_data_type, buf);
-  } else if (type_id == TypeId::kNumberTypeFloat64) {
-    PrintScalarToString<double>(str_data_ptr, acl_data_type, buf);
-  } else {
-    MS_LOG(EXCEPTION) << "Cannot print scalar because of unsupported data type: " << GetParseType(acl_data_type) << ".";
-  }
-}
-
 bool judgeLengthValid(const size_t str_len, const aclDataType &acl_data_type) {
   auto type_iter = kAclDataTypeSizeMap.find(acl_data_type);
   if (type_iter == kAclDataTypeSizeMap.end()) {
     MS_LOG(EXCEPTION) << "type of scalar to print is not support.";
   }
   return str_len == type_iter->second;
-}
-
-bool ConvertDataset2Tensor(acltdtDataset *acl_dataset) {
-  //  Acquire Python GIL
-  py::gil_scoped_acquire gil_acquire;
-  std::ostringstream buf;
-  bool ret_end_sequence = false;
-
-  size_t acl_dataset_size = acltdtGetDatasetSize(acl_dataset);
-
-  for (size_t i = 0; i < acl_dataset_size; i++) {
-    acltdtDataItem *item = acltdtGetDataItem(acl_dataset, i);
-    if (acltdtGetTensorTypeFromItem(item) == ACL_TENSOR_DATA_END_OF_SEQUENCE) {
-      ret_end_sequence = true;
-      MS_LOG(INFO) << "end of sequence" << std::endl;
-      break;
-    }
-
-    size_t dim_num = acltdtGetDimNumFromItem(item);
-    void *acl_addr = acltdtGetDataAddrFromItem(item);
-    size_t acl_data_size = acltdtGetDataSizeFromItem(item);
-    aclDataType acl_data_type = acltdtGetDataTypeFromItem(item);
-    char *acl_data = reinterpret_cast<char *>(acl_addr);
-    if (AclHandle::GetInstance().GetChannelType() != ChannelType::kMbuf) {
-      acl_data = reinterpret_cast<std::string *>(acl_data)->data();
-    }
-    MS_EXCEPTION_IF_NULL(acl_data);
-
-    ShapeVector tensor_shape;
-    tensor_shape.resize(dim_num);
-
-    if (acltdtGetDimsFromItem(item, tensor_shape.data(), dim_num) != ACL_SUCCESS) {
-      MS_LOG(ERROR) << "ACL failed to get dim-size from acl channel data";
-    }
-
-    if ((tensor_shape.size() == 1 && tensor_shape[0] == 0) || tensor_shape.size() == 0) {
-      if (!judgeLengthValid(acl_data_size, acl_data_type)) {
-        MS_LOG(EXCEPTION) << "Print op receive data length is invalid.";
-      }
-      ConvertDataItem2Scalar(reinterpret_cast<void *>(acl_data), acl_data_type, &buf);
-      continue;
-    }
-
-    if (acl_data_type == ACL_STRING) {
-      std::string data(reinterpret_cast<const char *>(acl_data), acl_data_size);
-      buf << data << std::endl;
-    } else {
-      auto type_iter = kPrintAclDataTypeMap.find(acl_data_type);
-      if (type_iter == kPrintAclDataTypeMap.end()) {
-        MS_LOG(ERROR) << "type of tensor need to print is not support " << GetParseType(acl_data_type);
-        continue;
-      }
-      auto type_id = type_iter->second;
-      mindspore::tensor::Tensor print_tensor(type_id, tensor_shape);
-      if (PrintTensorToString(acl_data, &print_tensor, acl_data_size)) {
-        buf << print_tensor.ToStringNoLimit() << std::endl;
-      }
-    }
-  }
-  std::cout << buf.str() << std::endl;
-  return ret_end_sequence;
 }
 
 bool SaveDataset2File(acltdtDataset *acl_dataset, const std::string &print_file_path, prntpb::Print print,
@@ -286,15 +162,24 @@ bool SaveDataset2File(acltdtDataset *acl_dataset, const std::string &print_file_
 void TensorPrintStdOut(const acltdtChannelHandle *acl_handle) {
   int ret = ACL_SUCCESS;
   acltdtDataset *acl_dataset;
+  uint32_t tensor_print_count = 0;
 
   while (true) {
     do {
+      tensor_print_count = tensor_print_count + 1;
+      std::cout << "tensor_print_count is :" << tensor_print_count << std::endl;
+      auto now_time = std::chrono::high_resolution_clock::now();
+      auto start_time = std::chrono::duration_cast<std::chrono::nanoseconds>(now_time.time_since_epoch()).count();
+      std::cout << "Start time is :" << start_time << std::endl;
       acl_dataset = acltdtCreateDataset();
       if (acl_dataset == nullptr) {
         ret = -1;
         MS_LOG(ERROR) << "Failed to create acl dateaset.";
         break;
       }
+      now_time = std::chrono::high_resolution_clock::now();
+      auto start_time1 = std::chrono::duration_cast<std::chrono::nanoseconds>(now_time.time_since_epoch()).count();
+      std::cout << "First time consuming time is :" << start_time1 - start_time << std::endl;
       // no timeout
       ret = acltdtReceiveTensor(acl_handle, acl_dataset, -1);
       if (AclHandle::GetInstance().GetChannelType() == ChannelType::kMbuf && ret == ACL_ERROR_RT_QUEUE_EMPTY) {
@@ -306,10 +191,10 @@ void TensorPrintStdOut(const acltdtChannelHandle *acl_handle) {
         MS_LOG(ERROR) << "AclHandle failed to receive tensor.ret = " << ret;
         break;
       }
-      if (ConvertDataset2Tensor(acl_dataset)) {
-        ret = -1;
-        break;
-      }
+      now_time = std::chrono::high_resolution_clock::now();
+      auto start_time2 = std::chrono::duration_cast<std::chrono::nanoseconds>(now_time.time_since_epoch()).count();
+      std::cout << "Second time consuming is :" << start_time2 - start_time1 << std::endl;
+      std::cout << "End time is :" << start_time2 << std::endl;
     } while (0);
 
     if (acl_dataset != nullptr && acltdtDestroyDataset(acl_dataset) != ACL_SUCCESS) {
