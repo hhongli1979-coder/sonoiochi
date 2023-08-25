@@ -235,6 +235,7 @@ from .unique_consecutive import _unique_consecutive_aicpu
 from .sparse_tensor_to_csr_sparse_matrix import _sparse_tensor_to_csr_sparse_matrix_aicpu
 from .csr_sparse_matrix_to_sparse_tensor import _csr_sparse_matrix_to_sparse_tensor_aicpu
 from .linear_sum_assignment import _linear_sum_assignment_aicpu
+from .dropout_mask import _dropout_mask_aicpu
 from .random_shuffle import _random_shuffle_aicpu
 from .reservoir_replay_buffer import _rrb_create_op_cpu
 from .reservoir_replay_buffer import _rrb_push_op_cpu
