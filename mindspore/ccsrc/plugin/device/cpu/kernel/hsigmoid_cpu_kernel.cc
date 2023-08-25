@@ -17,7 +17,7 @@
 #include "plugin/device/cpu/kernel/hsigmoid_cpu_kernel.h"
 #include <algorithm>
 #include <functional>
-#include "mindspore/core/ops/hsigmoid.h"
+#include "mindspore/core/ops/ops_func_impl/hsigmoid.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore::kernel {
@@ -76,10 +76,8 @@ const std::vector<std::pair<KernelAttr, HSigmoidCpuKernelMod::KernelRunFunc>> &H
 
 bool HSigmoidCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                 const std::vector<KernelTensorPtr> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::HSigmoid>(base_operator);
-  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
-
-  kernel_name_ = kernel_ptr->name();
+  auto prim = base_operator->GetPrim();
+  kernel_name_ = prim->name();
   if (inputs.size() != kHSigmoidInputsNum || outputs.size() != kHSigmoidOutputsNum) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', input and output size must be " << kHSigmoidInputsNum << " and "
                   << kHSigmoidOutputsNum << ", but got " << inputs.size() << " and " << outputs.size();

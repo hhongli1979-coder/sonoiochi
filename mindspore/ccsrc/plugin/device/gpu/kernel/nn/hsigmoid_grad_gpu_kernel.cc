@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
-#include "mindspore/core/ops/grad/hsigmoid_grad.h"
+#include "mindspore/core/ops/ops_func_impl/hsigmoid_grad.h"
 
 namespace mindspore {
 namespace kernel {
@@ -67,10 +67,8 @@ std::vector<KernelAttr> HSigmoidGradGpuKernelMod::GetOpSupport() {
 
 bool HSigmoidGradGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                     const std::vector<KernelTensorPtr> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::HSigmoidGrad>(base_operator);
-  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
-
-  kernel_name_ = kernel_ptr->name();
+  auto prim = base_operator->GetPrim();
+  kernel_name_ = prim->name();
   if (inputs.size() != kHSigmoidGradInputsNum || outputs.size() != kHSigmoidGradOutputsNum) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', input and output size must be " << kHSigmoidGradInputsNum << " and "
                   << kHSigmoidGradOutputsNum << ", but got " << inputs.size() << " and " << outputs.size();
