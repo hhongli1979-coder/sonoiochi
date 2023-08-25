@@ -25,6 +25,13 @@
 
 namespace mindspore {
 namespace pynative {
+
+struct ViewPromiseInfo {
+  mindspore::HashMap<size_t, DeviceAddressPromisePtr> input_promises;
+  mindspore::HashMap<size_t, DeviceAddressPromisePtr> output_promises;
+};
+using ViewPromiseInfoPtr = std::shared_ptr<ViewPromiseInfo>;
+
 class FrontendTask : public AsyncTask {
  public:
   FrontendTask(std::function<void(const FrontendOpRunInfoPtr &op_run_info)> run_func, FrontendOpRunInfoPtr op_run_info)
@@ -80,26 +87,33 @@ class ViewKernelBackendTask : public AsyncTask {
 
 class AllocViewMemBackendTask : public AsyncTask {
  public:
-  AllocViewMemBackendTask(std::function<void(const FrontendOpRunInfoPtr &op_run_info,
-                                             const tensor::TensorPtr &input_tensor, const size_t &input_idx)>
-                            run_func,
-                          FrontendOpRunInfoPtr op_run_info, const tensor::TensorPtr &input_tensor,
-                          const size_t &input_idx)
+  AllocViewMemBackendTask(
+    std::function<void(const FrontendOpRunInfoPtr &op_run_info,
+                       const ViewPromiseInfoPtr &promise_info, const tensor::TensorPtr &input_tensor,
+                       const tensor::TensorPtr &output_tensor, const size_t &input_idx)>
+      run_func,
+    FrontendOpRunInfoPtr op_run_info, const ViewPromiseInfoPtr &promise_info, const tensor::TensorPtr &input_tensor,
+    const tensor::TensorPtr &output_tensor, const size_t &input_idx)
       : AsyncTask(kBackendTask),
         run_func_(std::move(run_func)),
         op_run_info_(std::move(op_run_info)),
+        promise_info_(promise_info),
         input_tensor_(input_tensor),
+        output_tensor_(output_tensor),
         input_idx_(input_idx) {}
   ~AllocViewMemBackendTask() override = default;
   void Run() override;
   void SetException(const std::exception_ptr &e) override;
 
  private:
-  std::function<void(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
-                     const size_t &input_idx)>
+  std::function<void(const FrontendOpRunInfoPtr &op_run_info,
+                     const ViewPromiseInfoPtr &promise_info,const tensor::TensorPtr &input_tensor,
+                     const tensor::TensorPtr &output_tensor, const size_t &input_idx)>
     run_func_;
   FrontendOpRunInfoPtr op_run_info_;
+  ViewPromiseInfoPtr promise_info_;
   tensor::TensorPtr input_tensor_;
+  tensor::TensorPtr output_tensor_;
   size_t input_idx_{0};
 };
 
