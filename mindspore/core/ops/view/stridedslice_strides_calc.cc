@@ -73,18 +73,10 @@ TensorStorageInfoPtr StridedSliceCalc(const PrimitivePtr &prim, const std::vecto
   auto input_tensor = inputs[0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
   auto size = input_tensor->shape().size();
-  StridesVecotr old_strides;
-  ShapeVector old_shape;
-  size_t storage_offset{0};
-  auto &storage_info = input_tensor->storage_info();
-  if (storage_info == nullptr) {
-    old_shape = input_tensor->shape();
-    old_strides = GetOriStrides(old_shape);
-  } else {
-    old_shape = storage_info->shape;
-    old_strides = storage_info->strides;
-    storage_offset = storage_info->storage_offset;
-  }
+  auto old_tensor_info = GetOldTensorInfo(input_tensor);
+  auto old_shape = old_tensor_info->old_shape;
+  auto old_strides = old_tensor_info->old_strides;
+  auto old_storage_offset = old_tensor_info->old_offset;
   if (inputs[1]->isa<tensor::Tensor>() || inputs[2]->isa<tensor::Tensor>() || inputs[2]->isa<tensor::Tensor>()) {
     return nullptr;
   }
@@ -100,7 +92,7 @@ TensorStorageInfoPtr StridedSliceCalc(const PrimitivePtr &prim, const std::vecto
   ConvertNegToPos(&begin, &end, old_shape);
 
   for (size_t i = 0; i < begin.size(); ++i) {
-    storage_offset += begin[i] * old_strides[i];
+    old_storage_offset += begin[i] * old_strides[i];
   }
   ShapeVector new_shape;
   auto new_strides = old_strides;
@@ -117,8 +109,9 @@ TensorStorageInfoPtr StridedSliceCalc(const PrimitivePtr &prim, const std::vecto
     new_strides[dim] *= step[dim];
   }
 
-  auto new_storage_info = std::make_shared<TensorStorageInfo>(new_shape, new_strides, storage_offset, old_shape,
-                                                              old_strides, IsContiguous(new_shape, new_strides));
+  auto new_storage_info =
+    std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_storage_offset, old_tensor_info->ori_shape,
+                                        old_tensor_info->ori_strides, IsContiguous(new_shape, new_strides));
   return new_storage_info;
 }
 

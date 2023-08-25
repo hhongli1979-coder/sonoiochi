@@ -25,19 +25,10 @@ TensorStorageInfoPtr ExpandDimsCalc(const PrimitivePtr &prim, const std::vector<
   }
   auto input_tensor = inputs[0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
-  ShapeVector old_shape;
-  StridesVecotr old_strides;
-  size_t storage_offset = 0;
-
-  auto &storage_info = input_tensor->storage_info();
-  if (storage_info == nullptr) {
-    old_shape = input_tensor->shape();
-    old_strides = GetOriStrides(old_shape);
-  } else {
-    old_shape = storage_info->shape;
-    old_strides = storage_info->strides;
-    storage_offset = storage_info->storage_offset;
-  }
+  auto old_tensor_info = GetOldTensorInfo(input_tensor);
+  auto old_shape = old_tensor_info->old_shape;
+  auto old_strides = old_tensor_info->old_strides;
+  auto old_storage_offset = old_tensor_info->old_offset;
 
   auto new_shape = old_shape;
   auto new_strides = old_strides;
@@ -48,8 +39,9 @@ TensorStorageInfoPtr ExpandDimsCalc(const PrimitivePtr &prim, const std::vector<
   int64_t tmp_strides = axis >= dim_size ? 1 : new_shape[axis] * new_strides[axis];
   (void)new_strides.insert(new_strides.begin() + axis, tmp_strides);
   (void)new_shape.insert(new_shape.begin() + axis, 1);
-  auto new_storage_info = std::make_shared<TensorStorageInfo>(new_shape, new_strides, storage_offset, old_shape,
-                                                              old_strides, IsContiguous(new_shape, new_strides));
+  auto new_storage_info =
+    std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_storage_offset, old_tensor_info->ori_shape,
+                                        old_tensor_info->ori_strides, IsContiguous(new_shape, new_strides));
   return new_storage_info;
 }
 

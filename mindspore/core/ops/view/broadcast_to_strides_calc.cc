@@ -59,18 +59,10 @@ TensorStorageInfoPtr BroadCastToCalc(const PrimitivePtr &prim, const std::vector
   if (input_x.empty()) {
     MS_EXCEPTION(ValueError) << value_ptr;
   }
-  StridesVecotr old_strides;
-  ShapeVector old_shape;
-  size_t old_storage_offset{0};
-  auto &storage_info = input_tensor->storage_info();
-  if (storage_info == nullptr) {
-    old_shape = input_tensor->shape();
-    old_strides = GetOriStrides(old_shape);
-  } else {
-    old_shape = storage_info->shape;
-    old_strides = storage_info->strides;
-    old_storage_offset = storage_info->storage_offset;
-  }
+  auto old_tensor_info = GetOldTensorInfo(input_tensor);
+  auto old_shape = old_tensor_info->old_shape;
+  auto old_strides = old_tensor_info->old_strides;
+  auto old_storage_offset = old_tensor_info->old_offset;
   if (!BroadcastToCheck(input_x, old_shape)) {
     return nullptr;
   }
@@ -78,8 +70,9 @@ TensorStorageInfoPtr BroadCastToCalc(const PrimitivePtr &prim, const std::vector
   auto tensor_ndim = old_shape.size();
   std::vector<int64_t> new_strides(ndim);
   if (tensor_ndim == 0) {
-    auto new_storage_info = std::make_shared<TensorStorageInfo>(input_x, new_strides, old_shape, old_strides,
-                                                                IsContiguous(input_x, new_strides));
+    auto new_storage_info =
+      std::make_shared<TensorStorageInfo>(input_x, new_strides, old_storage_offset, old_tensor_info->ori_shape,
+                                          old_tensor_info->ori_strides, IsContiguous(input_x, new_strides));
     return new_storage_info;
   }
   std::vector<int64_t> new_shape(ndim);
@@ -99,8 +92,9 @@ TensorStorageInfoPtr BroadCastToCalc(const PrimitivePtr &prim, const std::vector
     new_shape[i] = size;
     new_strides[i] = stride;
   }
-  auto new_storage_info = std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_storage_offset, old_shape,
-                                                              old_strides, IsContiguous(new_shape, new_strides));
+  auto new_storage_info =
+    std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_storage_offset, old_tensor_info->ori_shape,
+                                        old_tensor_info->ori_strides, IsContiguous(new_shape, new_strides));
   return new_storage_info;
 }
 

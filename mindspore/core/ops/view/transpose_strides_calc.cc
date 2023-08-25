@@ -34,21 +34,13 @@ TensorStorageInfoPtr TransposeCalc(const PrimitivePtr &prim, const std::vector<V
     MS_LOG(EXCEPTION) << "inputs is invaild, size:" << inputs.size();
   }
 
-  ShapeVector old_shape;
-  StridesVecotr old_strides;
   auto tensor = inputs[0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor);
 
-  auto &storage_info = tensor->storage_info();
-  size_t old_storage_offset{0};
-  if (storage_info == nullptr) {
-    old_shape = tensor->shape();
-    old_strides = GetOriStrides(old_shape);
-  } else {
-    old_shape = storage_info->shape;
-    old_strides = storage_info->strides;
-    old_storage_offset = storage_info->storage_offset;
-  }
+  auto old_tensor_info = GetOldTensorInfo(tensor);
+  auto old_shape = old_tensor_info->old_shape;
+  auto old_strides = old_tensor_info->old_strides;
+  auto old_storage_offset = old_tensor_info->old_offset;
 
   auto dims = GetValue<std::vector<int64_t>>(inputs[1]);
   const auto ndim = old_shape.size();
@@ -68,8 +60,9 @@ TensorStorageInfoPtr TransposeCalc(const PrimitivePtr &prim, const std::vector<V
   }
 
   bool is_contiguouts = IsContiguous(new_shape, new_strides);
-  auto new_storage_info = std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_storage_offset, old_shape,
-                                                              old_strides, is_contiguouts);
+  auto new_storage_info =
+    std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_storage_offset, old_tensor_info->ori_shape,
+                                        old_tensor_info->ori_strides, is_contiguouts);
   return new_storage_info;
 }
 
