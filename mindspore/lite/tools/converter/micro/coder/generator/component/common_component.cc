@@ -23,8 +23,11 @@
 #include "include/errorcode.h"
 #include "nnacl/op_base.h"
 #include "include/c_api/model_c.h"
+#include "tools/common/string_util.h"
 
 namespace mindspore::lite::micro {
+const std::vector<int> kMultiBatch = {4, 2, 1};
+
 const char handle_array_destroy_state[] = R"RAW(
 void MSTensorHandleArrayDestroy(MSTensorHandleArray inputs);
 )RAW";
@@ -245,21 +248,23 @@ void CodeMSModelCreateDefault(std::ofstream &ofs) { ofs << "MSModelHandle MSMode
 void CodeMSModelCreate(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx, const Configurator &config) {
   if (config.target() != kCortex_M) {
     ofs << "MSStatus MSModelCreate" << ctx->GetCurModelIndex() << "(MicroModel *micro_model) {";
-    ofs << R"RAW(
-  if (micro_model == NULL) {
-    return kMSStatusLiteNullptr;
-  }
+    ofs << "  if (micro_model == NULL) {\n"
+        << "    return kMSStatusLiteNullptr;\n"
+        << "  }\n";
+    if (!config.dynamic_shape()) {
+      ofs << "  void *runtime_buffer = GlobalMemory();\n"
+          << "  if (runtime_buffer == NULL) {\n"
+          << "    return kMSStatusLiteNullptr;\n"
+          << "  }\n"
+          << "  micro_model->runtime_buffer = runtime_buffer;\n";
+      ofs << "  int ret = SetBuffer" << ctx->GetCurModelIndex() << "(((MemBlock *)runtime_buffer)->addr);\n"
+          << "  if (ret != kMSStatusSuccess) {\n"
+          << "    return kMSStatusLiteMemoryFailed;\n"
+          << "  }\n\n";
+    } else {
+      ofs << "  micro_model->runtime_buffer = NULL;\n";
+    }
 
-  void *runtime_buffer = GlobalMemory();
-  if (runtime_buffer == NULL) {
-    return kMSStatusLiteNullptr;
-  }
-  micro_model->runtime_buffer = runtime_buffer;
-)RAW";
-    ofs << "  int ret = SetBuffer" << ctx->GetCurModelIndex() << "(((MemBlock *)runtime_buffer)->addr);\n"
-        << "  if (ret != kMSStatusSuccess) {\n"
-        << "    return kMSStatusLiteMemoryFailed;\n"
-        << "  }\n\n";
     if (config.code_mode() == CodeMode::Inference) {
       ofs << "  micro_model->train_mode = false;\n";
     } else if (config.code_mode() == CodeMode::Train) {
@@ -330,7 +335,7 @@ void CodeMSModelBuildCommon(std::ofstream &ofs, const Configurator &config) {
     return kMSStatusLiteNullptr;
   }
 )RAW";
-  if (config.target() != kCortex_M) {
+  if (config.target() != kCortex_M && !config.dynamic_shape()) {
     ofs << "  IncRefCount();\n";
   }
   ofs << R"RAW(
@@ -384,6 +389,145 @@ void CodeMSModelBuild(std::ofstream &ofs, const int model_index, const size_t we
   ofs << "}\n";
 }
 
+void CodeMSModelResizeInit(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx, const Configurator &config) {
+  auto &dynamic_symbols_num = config.dynamic_symbols_num();
+  std::string array_index;
+  for (auto num : dynamic_symbols_num) {
+    array_index += "[" + std::to_string(num) + "]";
+  }
+  auto shapes = ctx->shape_all_scenes();
+  if (!shapes.empty()) {
+    auto num_of_each_scene = shapes.begin()->second.size();
+    ofs << "  static int shapes" << array_index << "[" + std::to_string(num_of_each_scene) + "] = {";
+    for (auto &item : shapes) {
+      auto &shape_val = item.second;
+      for (size_t j = 0; j < shape_val.size(); ++j) {
+        ofs << shape_val[j] << ", ";
+      }
+    }
+    ofs << "};\n";
+  }
+  auto offsets = ctx->offset_all_scenes();
+  if (!offsets.empty()) {
+    auto num_of_each_scene = offsets.begin()->second.size();
+    ofs << "  static int offsets" << array_index << "[" + std::to_string(num_of_each_scene) + "] = {";
+    for (auto &item : offsets) {
+      auto &offset_val = item.second;
+      for (size_t j = 0; j < offset_val.size(); ++j) {
+        ofs << offset_val[j] << ", ";
+      }
+    }
+    ofs << "};\n";
+  }
+  ofs << "  size_t buffer_sizes" << array_index << " = {";
+  auto buffer_size = ctx->buffer_sizes();
+  auto workspace = ctx->workspaces();
+  if (buffer_size.size() != workspace.size()) {
+    return;
+  }
+  for (size_t i = 0; i < buffer_size.size(); i++) {
+    ofs << buffer_size[i] + workspace[i] << ", ";
+  }
+  ofs << "};\n";
+}
+void CodeMSModelResize(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx, const Configurator &config) {
+  if (!config.dynamic_shape()) {
+    return;
+  }
+  auto &shape_templates = ctx->shape_templates();
+  ofs << "MSStatus MSModelResize" << ctx->GetCurModelIndex()
+      << "(MSModelHandle model, const MSTensorHandleArray inputs, MSShapeInfo *shape_infos, size_t shape_info_num) {\n"
+         "  if (model == NULL) {\n"
+         "    return kMSStatusLiteParamInvalid;\n"
+         "  }\n";
+  if (!config.dynamic_shape()) {
+    ofs << "  return kMSStatusNotSupport;\n";
+  } else {
+    ofs << "  MicroModel *micro_model = (MicroModel *)model;\n"
+        << "  if (micro_model == NULL) {\n"
+           "    return kMSStatusLiteNullptr;\n"
+           "  }\n";
+    CodeMSModelResizeInit(ofs, ctx, config);
+    auto &dynamic_symbols = config.dynamic_symbols();
+    for (size_t i = 0; i < dynamic_symbols.size(); ++i) {
+      ofs << "  static int store_" << i << " = -1;\n";
+    }
+    ofs << "  for (int i = 0; i < inputs.handle_num; ++i) {\n"
+        << "    MSTensorSetData(inputs.handle_list[i], NULL);\n"
+        << "  }\n";
+    std::map<std::string, std::vector<int>> symbol_to_indexes;
+    std::map<std::string, std::string> user_to_inner;
+    auto &user_graph_inputs_template = config.user_graph_inputs_template();
+    for (size_t i = 0; i < ctx->graph_inputs().size(); ++i) {
+      auto cur_tensor = ctx->graph_inputs()[i];
+      auto cur_shapes = shape_templates.at(cur_tensor);
+      for (size_t j = 0; j < cur_shapes.size(); ++j) {
+        if (IsNumber(cur_shapes.at(j))) {
+          continue;
+        }
+        ofs << "  ((MicroTensor *)(inputs.handle_list[" << i << "]))->shape[" << j << "] = shape_infos[" << i
+            << "].shape[" << j << "];\n";
+        if (symbol_to_indexes.find(cur_shapes.at(j)) != symbol_to_indexes.end()) {
+          continue;
+        }
+        symbol_to_indexes[cur_shapes.at(j)] = {static_cast<int>(i), static_cast<int>(j)};
+        user_to_inner[user_graph_inputs_template[i][j]] = cur_shapes.at(j);
+      }
+    }
+    ofs << "  for (int i = 0; i < inputs.handle_num; ++i) {\n"
+        << "    (void)MSTensorGetMutableData(inputs.handle_list[i]);\n"
+        << "  }\n";
+    int index = 0;
+    std::map<std::string, std::string> inner_to_outer;
+    for (auto &item : symbol_to_indexes) {
+      ofs << "  int dim" << index << " = shape_infos[" << item.second[0] << "].shape[" << item.second[1] << "];\n";
+      inner_to_outer[item.first] = "dim" + std::to_string(index);
+      ++index;
+    }
+    std::string condition;
+    index = 0;
+    for (; index < static_cast<int>(symbol_to_indexes.size()) - 1; ++index) {
+      condition += "store_" + std::to_string(index) + " == dim" + std::to_string(index) + " && ";
+    }
+    condition += "store_" + std::to_string(index) + " == dim" + std::to_string(index);
+    ofs << "  if (" << condition << ") {\n"
+        << "    return kMSStatusSuccess;\n"
+        << "  }\n";
+    for (size_t i = 0; i < symbol_to_indexes.size(); ++i) {
+      ofs << "  store_" << i << " = dim" << i << ";\n";
+    }
+    ofs << "  if (" << kBufferPrefixName << " != NULL) {\n";
+    ofs << "    free(" << kBufferPrefixName << ");\n";
+    ofs << "  }\n";
+    std::string real_array_index;
+    for (auto &symbol : dynamic_symbols) {
+      real_array_index += "[" + inner_to_outer[user_to_inner[symbol]] + " - 1]";
+    }
+    ofs << "  " << kBufferPrefixName << " = malloc(buffer_sizes" << real_array_index << ");\n";
+    ofs << "  micro_model->runtime_buffer = " << kBufferPrefixName << ";\n";
+    ofs << "  " << kShapePrefixName << " = &shapes" << real_array_index << "[0];\n";
+    ofs << "  " << kOffsetPrefixName << " = &offsets" << real_array_index << "[0];\n";
+    ofs << "  MSTensorHandleArray outputs = MSModelGetOutputs(model);\n";
+    for (size_t i = 0; i < ctx->graph_outputs().size(); ++i) {
+      ofs << "  MSTensorSetData(outputs.handle_list[" << i << "], NULL);\n";
+      auto cur_tensor = ctx->graph_outputs()[i];
+      auto cur_shapes = shape_templates.at(cur_tensor);
+      for (size_t j = 0; j < cur_shapes.size(); ++j) {
+        if (IsNumber(cur_shapes.at(j))) {
+          continue;
+        }
+        ofs << "  ((MicroTensor *)(outputs.handle_list[" << i << "]))->shape[" << j << "] = " << cur_shapes.at(j)
+            << ";\n";
+      }
+    }
+    ofs << "  for (int i = 0; i < outputs.handle_num; ++i) {\n"
+        << "    (void)MSTensorGetMutableData(outputs.handle_list[i]);\n"
+        << "  }\n";
+  }
+  ofs << "  return kMSStatusSuccess;\n";
+  ofs << "}\n";
+}
+
 void CodeMSModelDestory(std::ofstream &ofs, const Configurator *config) {
   if (config->target() != kCortex_M) {
     ofs << handle_array_destroy;
@@ -392,16 +536,22 @@ void CodeMSModelDestory(std::ofstream &ofs, const Configurator *config) {
   if (config->target() != kCortex_M) {
     ofs << "  if (*model) {\n"
            "    MicroModel *micro_model = (MicroModel *)*model;\n";
-    ofs << "    if (micro_model->runtime_buffer) {\n"
-           "      micro_model->runtime_buffer = NULL;\n"
-           "    }\n";
+    ofs << "    if (micro_model->runtime_buffer) {\n";
+    if (config->dynamic_shape()) {
+      ofs << "      free(micro_model->runtime_buffer);\n";
+    } else {
+      ofs << "      micro_model->runtime_buffer = NULL;\n";
+    }
+    ofs << "    }\n";
     ofs << "    MSTensorHandleArrayDestroy(micro_model->inputs);\n"
            "    MSTensorHandleArrayDestroy(micro_model->outputs);\n"
            "    micro_model->inputs.handle_list = NULL;\n"
            "    micro_model->outputs.handle_list = NULL;\n"
-           "    micro_model->free_resource();\n"
-           "    DecRefCount();\n"
-           "  }\n";
+           "    micro_model->free_resource();\n";
+    if (!config->dynamic_shape()) {
+      ofs << "    DecRefCount();\n";
+    }
+    ofs << "  }\n";
 
     if (config->support_parallel()) {
       ofs << "  ClearThreadPool();\n";
@@ -456,7 +606,7 @@ void CodeMSModelPredict(std::ofstream &ofs, const std::unique_ptr<CoderContext> 
   ofs << "  if (outputs->handle_num != " << outputs_num << ") {\n";
   ofs << "    return kMSStatusLiteParamInvalid;\n";
   ofs << "  }\n";
-  if (config.target() != kCortex_M) {
+  if (config.target() != kCortex_M && !config.dynamic_shape()) {
     ofs << "  if (!LockBuffer(micro_model->runtime_buffer)) {\n"
         << "    void *buffer = Malloc(GetBufferSize" << ctx->GetCurModelIndex() << "());\n"
         << "    if (buffer == NULL) {\n"
@@ -487,7 +637,22 @@ void CodeMSModelPredict(std::ofstream &ofs, const std::unique_ptr<CoderContext> 
          "&type_changed[i]);\n";
   ofs << "  }\n";
   ofs << "  SetInputs" << ctx->GetCurModelIndex() << "(inputs_data_array, " << inputs_num << ");\n";
-  ofs << "  Execute" << ctx->GetCurModelIndex() << "(micro_model->train_mode);\n";
+  if (config.dynamic_batch()) {
+    int count = static_cast<int>(config.dynamic_symbols_num()[0]);
+    while (count > 0) {
+      for (auto batch : kMultiBatch) {
+        int num = count / batch;
+        if (num > 0) {
+          ofs << "  Execute" << ctx->GetCurModelIndex() << "_" << batch << "(micro_model->train_mode);\n";
+          count %= batch;
+          break;
+        }
+      }
+    }
+  } else {
+    ofs << "  Execute" << ctx->GetCurModelIndex() << "_1"
+        << "(micro_model->train_mode);\n";
+  }
   ofs << "\n";
   ofs << "  for (int i = 0; i < " << inputs_num << "; i++) {\n";
   ofs << "    if (type_changed[i]) {\n";
@@ -495,7 +660,6 @@ void CodeMSModelPredict(std::ofstream &ofs, const std::unique_ptr<CoderContext> 
   ofs << "    }\n";
   ofs << "  }\n";
   ofs << "\n";
-  ofs << "  void *outputs_data_array[" << outputs_num << "];\n";
   ofs << "  int expect_out_types[" << outputs_num << "] = {";
   for (size_t i = 0; i < outputs_num; ++i) {
     ofs << ctx->graph_outputs().at(i)->data_type() << ", ";
@@ -506,43 +670,37 @@ void CodeMSModelPredict(std::ofstream &ofs, const std::unique_ptr<CoderContext> 
     ofs << "false, ";
   }
   ofs << "};\n";
-  ofs << "  for (int i = 0; i < " << outputs_num << "; i++) {\n";
-  ofs << "    outputs_data_array[i] = MSTensorGetMutableData(outputs->handle_list[i]);\n";
-  ofs << "  }\n";
-  ofs << "  CopyOutputsData" << ctx->GetCurModelIndex()
-      << "(outputs, outputs_data_array, expect_out_types, out_type_changed);\n";
-  if (config.target() != kCortex_M) {
+  ofs << "  MSStatus ret = CopyOutputsData" << ctx->GetCurModelIndex()
+      << "(outputs, expect_out_types, out_type_changed);\n";
+  if (config.target() != kCortex_M && !config.dynamic_shape()) {
     ofs << "  UnLockBuffer(micro_model->runtime_buffer);\n";
   }
-  ofs << "  return kMSStatusSuccess;\n";
+  ofs << "  return ret;\n";
   ofs << "}\n";
 }
 
 void CodeCopyOutputsState(std::ofstream &ofs, const int model_index) {
-  ofs << "int CopyOutputsData" << model_index
-      << "(MSTensorHandleArray *outputs_ori, void **outputs, int *expect_types, bool *type_changed);\n\n";
+  ofs << "MSStatus CopyOutputsData" << model_index
+      << "(MSTensorHandleArray *outputs_ori, int *expect_types, bool *type_changed);\n\n";
 }
 
 void CodeCopyOutputsImplement(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx) {
   auto tensor_map = ctx->tensors_map();
   std::vector<Tensor *> outputs = ctx->graph_outputs();
   size_t outputs_size = outputs.size();
-
-  ofs << "int CopyOutputsData" << ctx->GetCurModelIndex()
-      << "(MSTensorHandleArray *outputs_ori, void **outputs, int *expect_types, bool *type_changed) {\n"
-         "  if (outputs_ori == NULL || outputs == NULL) {\n"
-         "    return RET_ERROR;\n"
+  ofs << "MSStatus CopyOutputsData" << ctx->GetCurModelIndex()
+      << "(MSTensorHandleArray *outputs_ori, int *expect_types, bool *type_changed) {\n"
+         "  if (outputs_ori == NULL || expect_types == NULL || type_changed == NULL) {\n"
+         "    return kMSStatusLiteNullptr;\n"
          "  }\n";
   ofs << "  unsigned char *buffer[" << outputs_size << "] = {";
   for (size_t i = 0; i < outputs_size; ++i) {
-    ofs << tensor_map[outputs[i]] << ", ";
-  }
-  ofs << "};\n";
-  ofs << "  size_t buffer_size[" << outputs_size << "] = {";
-  for (size_t i = 0; i < outputs_size; ++i) {
-    Tensor *output = outputs[i];
-    MS_CHECK_PTR_IF_NULL(output);
-    ofs << output->Size() << ", ";
+    auto out_str = ctx->tensor_addr(outputs[i]);
+    if (out_str.empty()) {
+      ofs << tensor_map[outputs[i]] << ", ";
+    } else {
+      ofs << out_str << ", ";
+    }
   }
   ofs << "};\n";
   ofs << "  for (int i = 0; i < " << outputs_size << "; i++) {\n"
@@ -550,8 +708,15 @@ void CodeCopyOutputsImplement(std::ofstream &ofs, const std::unique_ptr<CoderCon
       << "    int cur_type = micro_tensor->type;\n"
       << "    int expect_type = expect_types[i];\n";
   ofs << "    if (cur_type == expect_type) {\n"
-      << "      memcpy(outputs[i], buffer[i], buffer_size[i]);\n"
+      << "      micro_tensor->data = buffer[i];\n"
+      << "      micro_tensor->owned = false;\n"
       << "      continue;\n"
+      << "    }\n"
+      << "#ifdef ENABLE_FP16\n"
+      << "    int shape_size = micro_tensor->ndim;\n"
+      << "    int num = 1;\n"
+      << "    for (int i = 0; i < shape_size; ++i) {\n"
+      << "      num *= micro_tensor->shape[i];\n"
       << "    }\n";
   ofs << "    int type_trans_mode = TypeTransMode_MAX;\n"
          "    if (expect_type == kMSDataTypeNumberTypeFloat16 && cur_type == kMSDataTypeNumberTypeFloat32) {\n"
@@ -562,22 +727,19 @@ void CodeCopyOutputsImplement(std::ofstream &ofs, const std::unique_ptr<CoderCon
   ofs << "    if (type_trans_mode == TypeTransMode_UNSUPPORT) {\n"
       << "      return kMSStatusLiteNotSupport;\n"
       << "    }\n";
-  ofs << "#ifdef ENABLE_FP16\n"
-      << "    int shape_size = micro_tensor->ndim;\n"
-      << "    int num = 1;\n"
-      << "    for (int i = 0; i < shape_size; ++i) {\n"
-      << "      num *= micro_tensor->shape[i];\n"
-      << "    }\n"
-      << "    if (type_trans_mode == TypeTransMode_FP32_TO_FP16) {\n"
-      << "      Fp32CastToFp16((float *)(buffer[i]), (float16_t *)&outputs, num);\n"
+  ofs << "    void *out_data = MSTensorGetMutableData(micro_tensor);\n";
+  ofs << "    if (type_trans_mode == TypeTransMode_FP32_TO_FP16) {\n"
+      << "      Fp32CastToFp16((float *)(buffer[i]), (float16_t *)out_data, num);\n"
       << "      type_changed[i] = true;\n"
       << "    } else if (type_trans_mode == TypeTransMode_FP16_TO_FP32) {\n"
-      << "      Fp16CastToFp32((float16_t *)&outputs, (float *)(buffer[i]), num);\n"
+      << "      Fp16CastToFp32((float16_t *)(buffer[i]), (float *)out_data, num);\n"
       << "      type_changed[i] = true;\n"
       << "    }\n"
+      << "#else\n"
+      << "    return kMSStatusLiteNotSupport;\n"
       << "#endif\n"
       << "  }\n";
-  ofs << "  return RET_OK;\n"
+  ofs << "  return kMSStatusSuccess;\n"
          "}\n\n";
 }
 
