@@ -48,7 +48,7 @@ int ShapeCalcCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
     auto sz = std::accumulate(input_shape.begin(), input_shape.end(), 1, std::multiplies<int64_t>());
     inputs_size_.push_back(sz);
 
-    auto type_id = inputs[i]->GetDtype();
+    auto type_id = inputs[i]->dtype_id();
     if (type_id != kNumberTypeInt32 && type_id != kNumberTypeInt64) {
       MS_LOG(EXCEPTION) << "For ShapeCalc input should be int32 or int64, but got " << TypeIdToString(type_id);
     }
@@ -56,7 +56,7 @@ int ShapeCalcCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   }
 
   for (size_t i = 0; i < outputs.size(); ++i) {
-    auto type_id = outputs[i]->GetDtype();
+    auto type_id = outputs[i]->dtype_id();
     if (type_id != kNumberTypeInt64) {
       MS_LOG(EXCEPTION) << "For ShapeCalc output should be int64, but got " << TypeIdToString(type_id);
     }
