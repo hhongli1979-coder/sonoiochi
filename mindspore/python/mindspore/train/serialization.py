@@ -26,11 +26,12 @@ import threading
 from threading import Thread, Lock
 from collections import defaultdict, OrderedDict
 from io import BytesIO
-
+import secrets
 import math
 import sys
 import time
 import numpy as np
+from pathlib import Path
 
 from mindspore.train.checkpoint_pb2 import Checkpoint
 from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
@@ -63,6 +64,7 @@ from mindspore.train._utils import read_proto
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, dynamic_obfuscate_mindir, \
     split_mindir, split_dynamic_mindir
 from ..ops.operations._opaque_predicate_registry import add_opaque_predicate, clean_funcs
+from ..rewrite.rewrite_obfuscation import obfuscate_network
 
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
                      "Int32": mstype.int32, "UInt32": mstype.uint32, "Int64": mstype.int64, "UInt64": mstype.uint64,
@@ -821,6 +823,11 @@ def obfuscate_model(obf_config, **kwargs):
     """
     if not isinstance(obf_config, dict):
         raise TypeError("'obf_config' must be a dict, but got {}.".format(type(obf_config)))
+    # obfuscate nn.Cell network
+    if 'nn_cell_obf_params' in obf_config:
+        return _obfuscate_nn_model(obf_config['nn_cell_obf_params'], **kwargs)
+
+    # obfuscate MindIR model
     file_path = _check_param_type(obf_config, "original_model_path", str, True)
     if not file_path.endswith(".mindir"):
         raise ValueError("For 'obfuscate_model', the argument 'file_path'(MindIR file) should end with '.mindir', "
@@ -871,6 +878,77 @@ def obfuscate_model(obf_config, **kwargs):
         append_y_tensor = Tensor(np.ones((1, 1)).astype(np.int32))
         model_inputs += [append_y_tensor,]
     export(obf_net, *model_inputs, file_name=saved_path, file_format="MINDIR", **kwargs)
+
+
+def _obfuscate_nn_model(obf_config, **kwargs):
+    if 'task' in obf_config:
+        obf_task = obf_config['task']
+    else:
+        raise ValueError("nn_cell_obf_params must contains 'task'.")
+    if obf_task not in ['obfuscate_ckpt', 'get_obf_network']:
+        raise ValueError("'task' of nn_cell_obf_params can only be 'obfuscate_ckpt' or 'get_obf_network', but got ")
+    if 'target_modules' not in obf_config:
+        raise ValueError("nn_cell_obf_params must contains 'target_modules'.")
+    if obf_task == 'obfuscate_ckpt':
+        _obfuscate_ckpt(obf_config, **kwargs)
+        return None
+    else:
+        target_modules = obf_config['target_modules']
+        if 'target_network' not in kwargs.keys():
+            raise ValueError("kwargs must contains 'target_network' if nn_cell_obf_params is set.")
+        target_network = kwargs.get('target_network')
+        return obfuscate_network(target_network, target_modules)
+
+
+def _obfuscate_ckpt(obf_config, **kwargs):
+    target_modules = obf_config['target_modules']
+    if 'original_ckpt_path_list' not in obf_config:
+        raise ValueError("obf_config must contains 'original_ckpt_path_list'.")
+    original_ckpt_path_list = obf_config['original_ckpt_path_list']
+    if 'obf_ckpt_saved_path' in obf_config:
+        obf_ckpt_saved_path = obf_config['obf_ckpt_saved_path']
+        if not Path(obf_ckpt_saved_path).is_dir():
+            raise ValueError("obf_ckpt_saved_path must be directory path.")
+    else:
+        obf_ckpt_saved_path = './'
+    if 'obf_ratios_saved_path' in obf_config:
+        obf_ratios_saved_path = obf_config['obf_ratios_saved_path']
+        if not Path(obf_ratios_saved_path).is_dir():
+            raise ValueError("obf_ratios_saved_path must be directory path.")
+    else:
+        obf_ratios_saved_path = './'
+    ckpt_files = []
+    for item in original_ckpt_path_list:
+        if not os.path.exists(item):
+            raise ValueError("{} is not exist, please check the file path.".format(item))
+        if Path(item).is_dir():
+            files = os.listdir(item)
+            ckpt_files.extend(files)
+        else:
+            ckpt_files.append(item)
+    # temp, need to modify
+    secrets_generator = secrets.SystemRandom()
+    obf_ratios = []
+    number_of_ratios = 3
+    for _ in range(number_of_ratios):
+        secure_float = secrets_generator.uniform(0.01, 100)
+        obf_ratios.append(secure_float)
+    np.save(obf_ratios_saved_path + 'obf_ratios.npy', np.array(obf_ratios))
+    for ckpt_file in ckpt_files:
+        ckpt_param = load_checkpoint(ckpt_file)
+        for item in ckpt_param:
+            if 'dense1' in item:
+                ckpt_param[item].set_data(ckpt_param[item].value() / obf_ratios[0])
+            if 'dense2' in item:
+                ckpt_param[item].set_data(ckpt_param[item].value() / obf_ratios[1])
+            if 'dense3' in item:
+                ckpt_param[item].set_data(ckpt_param[item].value() / obf_ratios[2])
+        obf_param_list = []
+        for item in ckpt_param:
+            obf_param_list.append({'name': item, 'data': ckpt_param[item]})
+        ckpt_file_name = ckpt_file.split('/')[-1]
+        obf_ckpt_file_name = ckpt_file_name.split('.')[0] + '_obf' + '.ckpt'
+        save_checkpoint(obf_param_list, obf_ckpt_saved_path + obf_ckpt_file_name)
 
 
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None,

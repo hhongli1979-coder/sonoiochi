@@ -78,7 +78,7 @@ class ForParser(Parser):
 
         iter_var_name = iter_code.split(".")[-1]
         index = stree.get_ast_root().body.index(node) + 1
-        if isinstance(iter_obj, (list,nn.CellList):
+        if isinstance(iter_obj, (list,nn.CellList)):
             for obj in iter_obj:
                 if not isinstance(obj, nn.Cell):
                     stree.try_append_python_node(node, node)

@@ -25,6 +25,7 @@ import importlib
 import numpy as np
 
 import mindspore
+import mindspore.dataset as ds
 from mindspore import log as logger
 from mindspore.train.serialization import save_checkpoint, load_checkpoint
 from mindspore.train.callback._checkpoint import ModelCheckpoint, _chg_ckpt_file_name_if_same_exist
@@ -210,6 +211,7 @@ class Model:
         self._loss_scale_manager = None
         self._loss_scale_manager_set = False
         self._keep_bn_fp32 = None
+        self._weight_obf_ratios = None
         self._check_kwargs(kwargs)
         self._amp_level = amp_level
         self._boost_level = boost_level
@@ -255,6 +257,8 @@ class Model:
         if 'loss_scale_manager' in kwargs:
             self._loss_scale_manager = kwargs['loss_scale_manager']
             self._loss_scale_manager_set = True
+        if 'weight_obf_ratio' in kwargs:
+            self._weight_obf_ratios = kwargs['weight_obf_ratio']
 
     def _check_amp_level_arg(self, optimizer, amp_level):
         """Check amp level arg"""
@@ -265,9 +269,10 @@ class Model:
 
     def _check_kwargs(self, kwargs):
         for arg in kwargs:
-            if arg not in ['loss_scale_manager', 'keep_batchnorm_fp32', 'boost_config_dict', 'acc_level']:
-                raise ValueError(f"The argument in 'kwargs' should be 'loss_scale_manager' or "
-                                 f"'keep_batchnorm_fp32' or 'boost_config_dict' or 'acc_level', but got '{arg}'.")
+            if arg not in ['loss_scale_manager', 'keep_batchnorm_fp32', 'boost_config_dict', 'acc_level',
+                           'weight_obf_ratio']:
+                raise ValueError(f"The argument in 'kwargs' should be 'loss_scale_manager' or 'weight_obf_ratio'"
+                                 f"'keep_batchnorm_fp32' or 'boost_config_dict' or 'acc_level' or , but got '{arg}'.")
 
     def _check_reuse_dataset(self, dataset):
         if not hasattr(dataset, '__model_hash__'):
@@ -1015,6 +1020,9 @@ class Model:
             ...                  loss_scale_manager=loss_scale_manager)
             >>> model.train(2, dataset)
         """
+        # prepare dataset for obfuscated model
+        if self._weight_obf_ratios is not None:
+            train_dataset = self._prepare_obf_dataset(train_dataset)
         device_target = context.get_context("device_target")
         if _is_ps_mode() and not _cache_enable() and (device_target in ["Ascend", "CPU"]) and dataset_sink_mode:
             logger.info("For PS mode, reset datasink mode to False when using Ascend or CPU backend.")
@@ -1432,6 +1440,8 @@ class Model:
             - `Advanced Encapsulation: Model - Train and Save Model
               <https://mindspore.cn/tutorials/en/r2.1/advanced/model.html#train-and-save-model>`_
         """
+        if self._weight_obf_ratios is not None:
+            valid_dataset = self._prepare_obf_dataset(valid_dataset)
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
 
         _device_number_check(self._parallel_mode, self._device_number)
@@ -1789,6 +1799,16 @@ class Model:
             Object, the instance of evaluate network.
         """
         return self._eval_network
+
+    def _prepare_obf_dataset(self, dataset):
+        data_size = dataset.get_dataset_size()
+        obf_ratio_dataset = []
+        for _ in range(data_size):
+            obf_ratio_dataset.append(self._weight_obf_ratios)
+        obf_ratio_dataset = ds.NumpySlicesDataset(data=obf_ratio_dataset, column_names=["y_obf"])
+        dataset = ds.zip((dataset, obf_ratio_dataset))
+        return dataset
+
 
 
 __all__ = ["Model"]
