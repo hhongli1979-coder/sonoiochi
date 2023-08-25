@@ -31,6 +31,21 @@
 namespace mindspore {
 using tensor::TensorPtr;
 namespace runtime {
+namespace {
+void SetKernelTensorInfoToAddress(const BaseShapePtr &base_shape, const TypePtr &type, const ValuePtr &value,
+                                  const device::DeviceAddressPtr &device_address) {
+  MS_EXCEPTION_IF_NULL(base_shape);
+  MS_EXCEPTION_IF_NULL(type);
+  MS_EXCEPTION_IF_NULL(value);
+  MS_EXCEPTION_IF_NULL(device_address);
+  const auto &kernel_tensor_ptr = device_address->kernel_tensor();
+  MS_EXCEPTION_IF_NULL(kernel_tensor_ptr);
+  kernel_tensor_ptr->SetType(type);
+  kernel_tensor_ptr->SetShape(base_shape);
+  kernel_tensor_ptr->SetValue(value);
+}
+}  // namespace
+
 // Whether device address of anf node is valid and device address type
 // is consistent with device type, for example, device address type
 // DeviceType::kGPU should be used on GPU device
@@ -77,6 +92,8 @@ void DeviceAddressUtils::CreateDeviceAddressByMapTensorNode(const DeviceContext 
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, 1, kOpFormat_DEFAULT, TypeId::kNumberTypeInt8, ShapeVector(), user_data);
   MS_LOG(DEBUG) << "Create device tensor:" << device_address << " type:" << device_address->type_id();
+  SetKernelTensorInfoToAddress(abstract_base->GetShape(), abstract_base->GetType(), abstract_base->GetValue(),
+                               device_address);
   AnfAlgo::SetOutputAddr(device_address, index, node.get());
 }
 
@@ -154,6 +171,7 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
       device_address->set_from_persistent_mem(item->isa<Parameter>());
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(item)
                     << " addr:" << device_address << " type:" << device_address->type_id();
+      SetKernelTensorInfoToAddress(abstract->GetShape(), abstract->GetType(), abstract->GetValue(), device_address);
       AnfAlgo::SetOutputAddr(device_address, index, item.get());
     }
   }
@@ -203,6 +221,9 @@ void DeviceAddressUtils::CreateDeviceAddressForTensorValue(const DeviceContext *
     MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(value_node) << " addr:" << address;
     MS_EXCEPTION_IF_NULL(address);
     address->set_from_persistent_mem(true);
+    auto abstract = tensor->ToAbstract();
+    MS_EXCEPTION_IF_NULL(abstract);
+    SetKernelTensorInfoToAddress(abstract->GetShape(), abstract->GetType(), tensor, address);
     AnfAlgo::SetOutputAddr(address, output_idx++, value_node.get());
   }
 }
@@ -250,6 +271,7 @@ void DeviceAddressUtils::CreateValueNodeDeviceAddress(const DeviceContext *devic
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(value_node)
                     << " addr:" << address;
       address->set_from_persistent_mem(true);
+      SetKernelTensorInfoToAddress(abstract->GetShape(), abstract->GetType(), abstract->GetValue(), address);
       AnfAlgo::SetOutputAddr(address, 0, value_node.get());
     } else {
       MS_LOG(INFO) << "No device address for value node:" << value_node->fullname_with_scope()
@@ -315,6 +337,7 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
       }
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel)
                     << " addr:" << device_address << " type:" << device_address->type_id();
+      SetKernelTensorInfoToAddress(abstract->GetShape(), abstract->GetType(), abstract->GetValue(), device_address);
       AnfAlgo::SetOutputAddr(device_address, i, kernel.get());
     }
   }
@@ -346,6 +369,10 @@ void DeviceAddressUtils::CreateGraphOutputDeviceAddress(const DeviceContext *dev
         nullptr, address_size, output_format, output_type, trans::GetRuntimePaddingShape(output, i));
       MS_LOG(DEBUG) << "Create addr for node:" << output->DebugString() << " addr:" << device_address
                     << " type:" << device_address->type_id();
+
+      const auto &abstract = common::AnfAlgo::GetNodeAbstractByIndex(output_with_index.first, output_with_index.second);
+      MS_EXCEPTION_IF_NULL(abstract);
+      SetKernelTensorInfoToAddress(abstract->GetShape(), abstract->GetType(), abstract->GetValue(), device_address);
       AnfAlgo::SetOutputAddr(device_address, i, output.get());
     }
   }
@@ -464,6 +491,8 @@ vector<device::DeviceAddressPtr> DeviceAddressUtils::CreateGraphOutputDeviceAddr
                                                                                      output_format, output_type, shape);
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(output_node)
                     << " addr:" << device_address;
+      SetKernelTensorInfoToAddress(real_abstract->GetShape(), real_abstract->GetType(), real_abstract->GetValue(),
+                                   device_address);
       real_output_address_list[i] = device_address;
     }
   }

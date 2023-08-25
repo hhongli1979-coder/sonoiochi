@@ -341,6 +341,7 @@ void UseCacheToCompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext
     MS_EXCEPTION_IF_NULL(cpu_context);
     auto cpu_executor = dynamic_cast<device::cpu::CPUKernelExecutor *>(cpu_context->GetKernelExecutor(false).get());
     MS_EXCEPTION_IF_NULL(cpu_executor);
+    cpu_executor->BackoffKernelSelect(graph->execution_order());
     cpu_executor->RebuildKernelSelectBackoffOp(graph->execution_order());
   }
 #endif
@@ -714,13 +715,43 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageOptimizeGraph, 1, 0, 0);
     device_context->GetKernelExecutor(false)->OptimizeGraph(graph);
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageOptimizeGraph, 1, 0, 1);
+
+    // Optimize the nop node.
+    if (!run_in_pynative) {
+      OptimizeNopNode(graph.get());
+#ifdef ENABLE_DUMP_IR
+      if (context->CanDump(kIntroductory)) {
+        DumpIR("hwopt_comm_after_eliminate_nopnode_" + graph->ToString() + ".ir", graph, true);
+      }
+#endif
+    }
+
+    // Kernels that are not supported by other device can be backed off kernel select on the CPU.
+#ifdef WITH_BACKEND
+    if (!graph->is_from_single_op()) {
+      auto cpu_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {kCPUDevice, device_context->device_context_key().device_id_});
+      MS_EXCEPTION_IF_NULL(cpu_device_context);
+      auto cpu_executor =
+        dynamic_cast<device::cpu::CPUKernelExecutor *>(cpu_device_context->GetKernelExecutor(false).get());
+      MS_EXCEPTION_IF_NULL(cpu_executor);
+      cpu_executor->BackoffKernelSelect(graph->execution_order());
+    }
+#endif
+
+    // Set device target for parameter affinity.
+    AnfAlgo::SetParameterDeviceTarget(graph);
+
+    // Create device address for all anf nodes of graph.
+    CreateDeviceAddress(graph, device_context);
+
     // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
     // 'KernelMod' is real executive object of kernel.
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 0);
     device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 1);
 
-    // Kernels that are not supported by other device can be backed off and rebuilt on the CPU.
+    // Kernels that are not supported by other device can be rebuilt on the CPU.
 #ifdef WITH_BACKEND
     if (!graph->is_from_single_op()) {
       auto cpu_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
@@ -735,16 +766,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
     // Read the output and input ref map and set to the kernel graph.
     AnfAlgo::AddOutInRefToGraph(graph);
-
-    // Optimize the nop node.
-    if (!run_in_pynative) {
-      OptimizeNopNode(graph.get());
-#ifdef ENABLE_DUMP_IR
-      if (context->CanDump(kIntroductory)) {
-        DumpIR("hwopt_comm_after_eliminate_nopnode_" + graph->ToString() + ".ir", graph, true);
-      }
-#endif
-    }
 
 #ifndef ENABLE_SECURITY
     session_->SetSummaryNodes(graph.get());
@@ -767,11 +788,8 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   // Adjust kernel graph before run graph.
   device_context->GetKernelExecutor(false)->PreprocessBeforeRun(graph);
   graph->UpdateInternalParameter();
-  // Set device target for parameter affinity.
-  AnfAlgo::SetParameterDeviceTarget(graph);
 
-  // Create device address for all anf nodes of graph.
-  CreateDeviceAddress(graph, device_context);
+  DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
 
 #if defined(__linux__) && defined(WITH_BACKEND)
   // Set device address for embedding cache parameter, only enable when enable embedding cache mode.
@@ -813,7 +831,7 @@ void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph, const Devic
   DeviceAddressUtils::CreateParameterDeviceAddress(device_context, graph);
   DeviceAddressUtils::CreateValueNodeDeviceAddress(device_context, graph);
   DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context, graph, false);
-  DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
+  // DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
   DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
   DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
   MS_LOG(INFO) << "Status record: end create device address. graph id: " << graph->graph_id();
