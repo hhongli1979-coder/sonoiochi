@@ -139,7 +139,7 @@ int AclKernelMod::GetOutputInfo(const std::vector<KernelTensor *> &outputs) {
   for (size_t i = 0; i < output_params_.size(); i++) {
     auto &output = outputs[i];
     MS_EXCEPTION_IF_NULL(output);
-    auto shape = output->shape_vector();
+    auto shape = output->GetShapeVector();
     if (!IsValidShape(shape)) {
       // TODO(fanrui)
       // shape = output->GetMaxShape();

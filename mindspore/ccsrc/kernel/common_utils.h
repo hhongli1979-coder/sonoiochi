@@ -292,6 +292,14 @@ inline void GetRawAddress(const std::vector<AddressPtr> &addrs, std::vector<void
                        });
 }
 
+inline void PackKernelAddresses(const std::vector<kernel::KernelTensor *> &tensors, std::vector<void *> *raw_addrs) {
+  (void)std::transform(std::begin(tensors), std::end(tensors), std::back_inserter(*raw_addrs),
+                       [](const kernel::KernelTensor *tensor) -> void * {
+                         MS_EXCEPTION_IF_NULL(tensor);
+                         return tensor->device_ptr();
+                       });
+}
+
 #define CHECK_KERNEL_INPUTS_NUM(actual_inputs_num, expect_inputs_num, kernel_name)                     \
   do {                                                                                                 \
     if ((actual_inputs_num) != (expect_inputs_num)) {                                                  \
