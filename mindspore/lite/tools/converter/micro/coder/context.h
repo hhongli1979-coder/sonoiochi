@@ -25,6 +25,8 @@
 #include <vector>
 #include <algorithm>
 #include "src/tensor.h"
+#include "tools/converter/micro/coder/shape_info_container.h"
+#include "tools/converter/micro/coder/dynamic_mem_manager.h"
 
 namespace mindspore::lite::micro {
 class CoderContext {
@@ -37,8 +39,8 @@ class CoderContext {
 
   void set_model_name(const std::string &model_name) { model_name_ = model_name; }
 
-  void set_code_blocks(const std::vector<std::string> &code_block) { code_blocks_ = code_block; }
-  std::vector<std::string> code_blocks() const { return code_blocks_; }
+  void set_code_blocks(const std::vector<std::vector<std::string>> &code_block) { code_blocks_ = code_block; }
+  std::vector<std::vector<std::string>> code_blocks() const { return code_blocks_; }
 
   void set_inference_blocks(const std::vector<std::string> &inference_blocks) { inference_blocks_ = inference_blocks; }
   std::vector<std::string> inference_blocks() const { return inference_blocks_; }
@@ -133,6 +135,9 @@ class CoderContext {
 
   int GetCurModelIndex() { return model_index_; }
 
+  int batch_index() { return batch_index_; }
+  void set_batch_index(const int batch_index) { batch_index_ = batch_index; }
+
   std::set<std::string> c_files() const { return c_files_; }
   void set_c_files(const std::set<std::string> &files) { c_files_.insert(files.begin(), files.end()); }
 
@@ -145,6 +150,17 @@ class CoderContext {
   size_t max_buffer_size() { return max_buffer_size_; }
 
   bool end_flag() { return end_flag_; }
+
+  void set_shape_info_container(ShapeInfoContainer *shape_info_container) {
+    shape_info_container_ = shape_info_container;
+  }
+  void set_dynamic_mem_manager(DynamicMemManager *dynamic_mem_manager) { dynamic_mem_manager_ = dynamic_mem_manager; }
+  const std::map<int, std::vector<int>> shape_all_scenes() const;
+  const std::map<const Tensor *, std::vector<std::string>> shape_templates();
+  const std::map<int, std::vector<size_t>> offset_all_scenes();
+  const std::vector<size_t> buffer_sizes() const;
+  const std::vector<size_t> workspaces() const;
+  std::string tensor_addr(const Tensor *tensor);
 
  private:
   std::string model_name_;
@@ -183,7 +199,7 @@ class CoderContext {
   std::set<std::string> h_files_;
 
   // net.c's content, include the Inference and Training implementation
-  std::vector<std::string> code_blocks_;
+  std::vector<std::vector<std::string>> code_blocks_;
   std::vector<std::string> global_code_blocks_;
   std::vector<std::string> train_blocks_;
   std::vector<std::string> inference_blocks_;
@@ -191,10 +207,13 @@ class CoderContext {
   std::vector<std::string> weight_buffer_size_code_blocks_;
   std::size_t weight_buffer_size_ = 0;
   int model_index_;
+  int batch_index_{0};
   bool end_flag_{false};
   // operator C Lang files list, depended by the net.c. it will be add to CMakeLists.txt
   static std::set<std::string> c_files_;
   static size_t max_buffer_size_;
+  ShapeInfoContainer *shape_info_container_;
+  DynamicMemManager *dynamic_mem_manager_;
 };
 }  // namespace mindspore::lite::micro
 #endif  // MINDSPORE_LITE_MICRO_CODER_CONTEXT_H_

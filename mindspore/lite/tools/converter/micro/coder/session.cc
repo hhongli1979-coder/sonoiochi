@@ -37,6 +37,8 @@
 
 namespace mindspore::lite::micro {
 namespace {
+static std::vector<int> kBatchType = {4, 2, 1};
+
 bool IsBuiltInCustomNode(const void *primitive, int schema_version) {
   if (!IsCustomNode(primitive, schema_version)) {
     return false;
@@ -75,12 +77,17 @@ int CoderSession::PassArgsToContext(const std::string &model_name) {
   context_->set_total_buffer_size(final_total_size);
   context_->set_graph_inputs(coder_graph_->input_tensors());
   context_->set_graph_outputs(coder_graph_->output_tensors());
+  context_->set_shape_info_container(&shape_info_container_);
+  context_->set_dynamic_mem_manager(&dynamic_mem_manager_);
   if (Configurator::GetInstance()->debug_mode()) {
-    std::vector<std::string> blocks;
-    blocks = AddDumpDataInfo(context_->code_blocks(), op_coders_);
-    if (blocks.size() == 0) {
-      MS_LOG(ERROR) << "AddDumpDataInfo failed.";
-      return RET_ERROR;
+    std::vector<std::vector<std::string>> blocks;
+    for (size_t i = 0; i < context_->code_blocks().size(); ++i) {
+      auto block = AddDumpDataInfo(context_->code_blocks()[i], op_coders_);
+      if (block.size() == 0) {
+        MS_LOG(ERROR) << "AddDumpDataInfo failed.";
+        return RET_ERROR;
+      }
+      blocks.emplace_back(block);
     }
     context_->set_code_blocks(blocks);
   }
@@ -99,6 +106,15 @@ int CoderSession::Preprocess() {
   int ret = allocator_->Assign(inputs, coder_graph_->output_tensors(), op_coders_, coder_graph_->all_tensors(),
                                Configurator::GetInstance()->changeable_weights_name());
   MS_CHECK_RET_CODE(ret, "assign memory failed");
+  if (dynamic_ || batch_dynamic_) {
+    auto config = Configurator::GetInstance();
+    MS_CHECK_TRUE_MSG(config != nullptr, RET_NULL_PTR, "Config is a nullptr.");
+    ret = shape_info_container_.Init(op_coders_, graph_inputs_shape_infos_);
+    MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "Init ShapeInfoContainer failed.");
+    auto outputs = coder_graph_->output_tensors();
+    ret = dynamic_mem_manager_.AllocDynamicMem(op_coders_, inputs, outputs, &shape_info_container_);
+    MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "DynamicMemManager AllocDynamicMem failed.");
+  }
 
   // prepare, init model parameters
   for (const auto &op_coder : op_coders_) {
@@ -109,6 +125,35 @@ int CoderSession::Preprocess() {
     allocator_->enable_is_next();
   }
   return RET_OK;
+}
+
+void CoderSession::UpdateInputShapes(Configurator *config, int batch) {
+  for (size_t j = 0; j < coder_graph_->input_indices().size(); ++j) {
+    uint32_t index = coder_graph_->input_indices().at(j);
+    auto ori_shapes = config->user_graph_inputs_template()[0];
+    std::vector<int> new_shapes{static_cast<int>(ori_shapes.size()), 0};
+    auto iter = std::find(ori_shapes.begin(), ori_shapes.end(), config->dynamic_symbols()[0]);
+    if (iter != ori_shapes.end()) {
+      new_shapes.at(iter - ori_shapes.begin()) = batch;
+    }
+    for (size_t k = 0; k < new_shapes.size(); ++k) {
+      if (new_shapes[k] == 0) {
+        new_shapes[k] = std::stoi(ori_shapes[k]);
+      }
+    }
+    coder_graph_->all_tensors().at(index)->set_shape(new_shapes);
+  }
+}
+
+int CoderSession::ReSize() {
+  int ret = RET_OK;
+  for (const auto &op_coder : op_coders_) {
+    MS_CHECK_PTR(op_coder);
+    MS_LOG(DEBUG) << "resize: " << op_coder->name();
+    ret = op_coder->ReSize(this->context_.get());
+    MS_CHECK_RET_CODE(ret, "resize " << op_coder->name() << " failed");
+  }
+  return ret;
 }
 
 int CoderSession::DoCode() {
@@ -127,8 +172,18 @@ int CoderSession::Run(const std::string &model_name) {
   int ret = Preprocess();
   MS_CHECK_RET_CODE(ret, "preprocess failed");
 
-  ret = DoCode();
-  MS_CHECK_RET_CODE(ret, "do code failed");
+  if (batch_dynamic_) {
+    Configurator *config = Configurator::GetInstance();
+    MS_CHECK_TRUE_MSG(config != nullptr, RET_NULL_PTR, "Config is a nullptr.");
+    for (int i = 0; i < static_cast<int>(kBatchType.size()); ++i) {
+      UpdateInputShapes(config, kBatchType[i]);
+      ret = ReSize();
+      MS_CHECK_RET_CODE(ret, "resize failed");
+      ret = DoCode();
+      MS_CHECK_RET_CODE(ret, "do code failed");
+      this->context_->set_batch_index(++i);
+    }
+  }
 
   ret = PassArgsToContext(model_name);
   MS_CHECK_RET_CODE(ret, "PassArgsToContext failed");
@@ -161,6 +216,10 @@ int CoderSession::Init(const void *content, int size, const int model_index, boo
   context_ = std::make_unique<CoderContext>(model_index);
   context_->set_end_flag(end_flag);
   enable_fp16_ = enable_fp16;
+  Configurator *config = Configurator::GetInstance();
+  MS_CHECK_TRUE_MSG(config != nullptr, RET_NULL_PTR, "Config is a nullptr.");
+  dynamic_ = !config->graph_inputs_shape_infos().empty() && config->dynamic_symbols().size() == C2NUM;
+  batch_dynamic_ = !config->graph_inputs_shape_infos().empty() && config->dynamic_symbols().size() == C1NUM;
   MS_LOG(INFO) << "CoderSession::Init done";
   return RET_OK;
 }
@@ -325,6 +384,7 @@ int CoderSession::CreateOpCoders() {
                                                 .input_indices(input_indices)
                                                 .output_indices(output_indices)
                                                 .is_builtin_custom(is_built_in_custom_op)
+                                                .is_dynamic(dynamic_)
                                                 .build(schema_version_);
     if (op_coder == nullptr) {
       coder_graph_->DumpUnSupportLayer(code_target);
@@ -351,6 +411,25 @@ int CoderSession::CompileGraph() {
   MS_CHECK_RET_CODE(InitCodeGraph(), "InitGraphInOutTensors failed");
   MS_CHECK_RET_CODE(CreateOpCoders(), "CreateOpCoders failed!");
   MS_CHECK_RET_CODE(InitTensorsRef(), "InitTensorsRefcount failed!");
+  if (dynamic_) {
+    Configurator::GetInstance()->set_dynamic_shape(true);
+  }
+  if (batch_dynamic_) {
+    Configurator::GetInstance()->set_dynamic_batch(batch_dynamic_);
+  }
+  if (dynamic_ || batch_dynamic_) {
+    std::vector<lite::Tensor *> inputs = coder_graph_->input_tensors();
+    auto &graph_inputs_shape_infos = Configurator::GetInstance()->graph_inputs_shape_infos();
+    MS_CHECK_TRUE_MSG(inputs.size() == graph_inputs_shape_infos.size(), RET_ERROR,
+                      "Config graph_inputs_shape's num cannot match.");
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      graph_inputs_shape_infos_[inputs[i]] = graph_inputs_shape_infos[i];
+    }
+  }
+  for (auto &op_coder : op_coders_) {
+    op_coder->set_shape_info_container(&shape_info_container_);
+    op_coder->set_dynamic_mem_manager(&dynamic_mem_manager_);
+  }
   return RET_OK;
 }
 CoderSession::~CoderSession() { allocator_->Free(); }

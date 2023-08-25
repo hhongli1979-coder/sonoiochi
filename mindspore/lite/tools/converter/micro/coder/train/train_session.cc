@@ -63,13 +63,13 @@ int CoderTrainSession::GenerateCode() {
 }
 int CoderTrainSession::DoCode() {
   int ret = RET_OK;
-  size_t last_idx = context_->code_blocks().size();
+  size_t last_idx = context_->code_blocks()[context_->code_blocks().size() - 1].size();
   for (const auto &op_coder : op_coders_) {
     MS_CHECK_PTR(op_coder);
     MS_LOG(DEBUG) << "code: " << op_coder->name();
     ret = op_coder->DoCode(this->context_.get());
     MS_CHECK_RET_CODE(ret, "do coder " << op_coder->name() << " failed");
-    auto code_blocks = context_->code_blocks();
+    auto code_blocks = context_->code_blocks()[0];
     auto cur_indx = code_blocks.size();
     MS_CHECK_TRUE_MSG(cur_indx > last_idx, RET_ERROR, "append code failed.");
     bool is_train_only =
@@ -82,7 +82,7 @@ int CoderTrainSession::DoCode() {
 }
 
 int CoderTrainSession::UpdateCodeBlocksWithFlag() {
-  auto code_blocks = context_->code_blocks();
+  auto code_blocks = context_->code_blocks()[0];
   MS_CHECK_TRUE_MSG(code_blocks.size() == code_blocks_with_flag_.size(), RET_ERROR, "code blocks size is unmatched.");
   for (size_t i = 0; i < code_blocks.size(); i++) {
     code_blocks_with_flag_.at(i).first = code_blocks.at(i);
