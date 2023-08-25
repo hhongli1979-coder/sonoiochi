@@ -166,6 +166,7 @@ def test_dict_return_1():
     Description: Support dict return.
     Expectation: No exception.
     """
+
     @ms.jit
     def dict_net_1():
         x = {'a': 'a', 'b': 'b'}
@@ -188,6 +189,7 @@ def test_return_empty_dict_pyexecute():
     Description: Return empty dict.
     Expectation: No error.
     """
+
     @ms.jit
     def dict_func():
         return {}
@@ -207,6 +209,7 @@ def test_dict_return_2():
     Description: Support dict return.
     Expectation: No exception.
     """
+
     @ms.jit
     def dict_net_2():
         x = {'a': 1, 'b': 2}
@@ -230,6 +233,7 @@ def test_dict_get_2():
     Description: Support dict return.
     Expectation: No exception.
     """
+
     @ms.jit
     def dict_net_2():
         x = {'a': 1, 'b': 2}
@@ -253,6 +257,7 @@ def test_dict_get_3():
     Description: Support dict return.
     Expectation: No exception.
     """
+
     @ms.jit
     def dict_net_3():
         x = {'a': 1, 'b': 2}
@@ -276,6 +281,7 @@ def test_multiple_return_contains_dict():
     Description: Support dict return.
     Expectation: No exception.
     """
+
     @ms.jit
     def dict_net_2():
         x = {'a': 1, 'b': 2}
@@ -302,6 +308,7 @@ def test_multiple_return_contains_dict_2():
     Description: Support dict return.
     Expectation: No exception.
     """
+
     @ms.jit
     def dict_net_2(a):
         x = {'a': a, 'b': 2}
@@ -326,6 +333,7 @@ def test_multiple_return_contains_dict_2_grad():
     Description: Support grad for dict return.
     Expectation: Get expected gradient.
     """
+
     @ms.jit
     def dict_net_2(a):
         x = {'a': a, 'b': 2}
@@ -346,6 +354,7 @@ def test_multiple_return_contains_dict_3():
     Description: Support dict return.
     Expectation: No exception.
     """
+
     @ms.jit
     def dict_net_3():
         return None, {"a": 1}
@@ -385,6 +394,7 @@ def test_net_dict_1():
     Description: Support dict return.
     Expectation: No exception.
     """
+
     class DictLeNetNet(ms.nn.Cell):
         def __init__(self, num_class=10):
             super(DictLeNetNet, self).__init__()
@@ -435,6 +445,7 @@ def test_net_dict_1_grad():
     Description: Support grad for dict return.
     Expectation: Get expected gradient.
     """
+
     class DictLeNetNet(ms.nn.Cell):
         def __init__(self, num_class=10):
             super(DictLeNetNet, self).__init__()
@@ -483,6 +494,7 @@ def test_net_dict_2():
     Description: Support dict return.
     Expectation: No exception.
     """
+
     class DictLeNetNet(ms.nn.Cell):
         def __init__(self, num_class=10):
             super(DictLeNetNet, self).__init__()
@@ -533,6 +545,7 @@ def test_net_dict_2_grad():
     Description: Support grad for dict return.
     Expectation: Get expected gradients.
     """
+
     class LeNet(ms.nn.Cell):
         def __init__(self, num_class=10):
             super(LeNet, self).__init__()
@@ -613,6 +626,7 @@ def test_getattr_cust_class():
     Description: Support getattr for custom class.
     Expectation: No exception.
     """
+
     class GetattrClass():
         def __init__(self):
             self.attr1 = 99
@@ -837,6 +851,7 @@ def test_parser_fallback_nested_class_outer():
     Description: Graph syntax getattr support custom class input.
     Expectation: AttributeError.
     """
+
     class Inner:
         def __init__(self):
             self.number = ms.Tensor(2, dtype=ms.int32)
@@ -873,6 +888,7 @@ def test_parser_fallback_nested_class_outer_grad():
     Description: Graph syntax getattr support custom class input.
     Expectation: AttributeError.
     """
+
     class Inner:
         def __init__(self):
             self.number = ms.Tensor(2, dtype=ms.int32)
@@ -1100,6 +1116,7 @@ def test_pyexecute_with_scalar_input():
     Description: The pyexecute node has scalar input.
     Expectation: No error.
     """
+
     def _check_is_inf_nan(x):
         if math.isinf(x) or math.isnan(x) or np.isinf(x) or np.isnan(x):
             return True
@@ -1128,6 +1145,7 @@ def test_pyexecute_with_scalar_input_2():
     Description: The pyexecute node has scalar input.
     Expectation: No error.
     """
+
     def _check_is_inf_nan(x):
         if math.isinf(x) or math.isnan(x) or np.isinf(x) or np.isnan(x):
             return True
@@ -1203,12 +1221,13 @@ def test_pyexecute_as_multitype_fg_input():
     Description: Pyexecute node can not be used as multitype function graph.
     Expectation: No error.
     """
+
     class sub_class:
         def __getitem__(self, item):
             pass
+
         def __setitem__(self, key, target):
             pass
-
 
     class InnerNet(nn.Cell):
         def __init__(self, tuple_input):
@@ -1294,6 +1313,7 @@ def test_pyexecute_raise_error_with_dynamic_length_sequence():
     Description: Pyexecute node can not be used as multitype function graph.
     Expectation: No error.
     """
+
     def _check_dim_shape_valid(data, tensor_index):
         if data.shape[:tensor_index.ndim] != tensor_index.shape[:]:
             raise IndexError(f"The shape of index {tensor_index.shape} does not match the shape "
@@ -1325,6 +1345,7 @@ def test_pyexecute_raise_error_with_dynamic_length_sequence_2():
     Description: Pyexecute node can not be used as multitype function graph.
     Expectation: No error.
     """
+
     def _check_dim_shape_valid(data, tensor_index):
         if data.shape[:tensor_index.ndim] == tensor_index.shape[:]:
             raise IndexError(f"The shape of index {tensor_index.shape} does not match the shape "
@@ -1357,6 +1378,7 @@ def test_np_save_with_args():
     Description: Test numpy.save() and isolated side effect for top args.
     Expectation: No error.
     """
+
     def _save_tensor(data):
         np.save("data_from_args.npy", data.asnumpy())
 
@@ -1386,6 +1408,7 @@ def test_np_save_with_call_kw1():
     Description: Test numpy.save() and isolated side effect for calling kw function.
     Expectation: No error.
     """
+
     def _save_tensor(data):
         np.save("data_from_kw.npy", data.asnumpy())
 
@@ -1414,6 +1437,7 @@ def test_np_save_with_call_kw2():
     Description: Test numpy.save() and isolated side effect for calling kw function with if.
     Expectation: No error.
     """
+
     def _save_tensor_with_if(data):
         if True:  # pylint: disable=using-constant-test
             np.save("data_from_kw_with_if.npy", data.asnumpy())
@@ -1430,3 +1454,30 @@ def test_np_save_with_call_kw2():
     x_load = np.load("data_from_kw_with_if.npy")
     assert np.all(x_load == x.asnumpy())
     os.remove("data_from_kw_with_if.npy")
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_return_dict_with_dict_items():
+    """
+    Feature: Return dict when using dict.items.
+    Description: Support dict return.
+    Expectation: No exception.
+    """
+
+    @ms.jit
+    def dict_net(x, y):
+        z = {'x': x, 'y': y}
+        t = ()
+        for _, v in z.items():
+            t += (v,)
+        out = {'a': t}
+        return out
+
+    x = ms.Tensor(np.array(1), ms.int32)
+    y = ms.Tensor(np.array(2), ms.int32)
+    out = dict_net(x, y)
+    assert out == {'a': (x, y)}
