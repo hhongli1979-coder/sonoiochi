@@ -26,7 +26,7 @@
 #undef HAVE_STDLIB_H
 #endif
 
-#include "./securec.h"
+#include "include/securec.h"
 #ifndef ENABLE_ANDROID
 #include "proto/example.pb.h"
 #endif
@@ -365,8 +365,13 @@ class DATASET_API Tensor {
   Status Zero() {
     CHECK_FAIL_RETURN_UNEXPECTED(!type_.IsString(), "Can not fill zeros on tensor of type string or bytes.");
     dsize_t size = SizeInBytes();
+#if defined(_WIN32) || defined(_WIN64)
+    CHECK_FAIL_RETURN_UNEXPECTED(memset_s(GetMutableBuffer(), size, 0, size) == 0,
+                                 "Failed to fill tensor with zeroes.");
+#else
     CHECK_FAIL_RETURN_UNEXPECTED(memset_sp(GetMutableBuffer(), size, 0, size) == 0,
                                  "Failed to fill tensor with zeroes.");
+#endif
     return Status::OK();
   }
 

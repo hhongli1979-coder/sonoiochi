@@ -15,7 +15,7 @@
  */
 #include "sparse_apply_centered_rms_prop.h"
 
-#include <securec.h>
+#include "include/securec.h"
 
 #include <iostream>
 

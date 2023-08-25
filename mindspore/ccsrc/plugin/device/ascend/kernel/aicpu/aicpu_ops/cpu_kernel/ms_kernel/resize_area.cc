@@ -15,7 +15,7 @@
  */
 
 #include "resize_area.h"
-#include <securec.h>
+#include "include/securec.h"
 #include <vector>
 #include "cpu_kernel_utils.h"
 #include "utils/kernel_util.h"

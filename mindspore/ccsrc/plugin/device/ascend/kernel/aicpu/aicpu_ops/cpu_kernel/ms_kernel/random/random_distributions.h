@@ -17,7 +17,7 @@
 #ifndef AI_CPU_RANDOM_DISTRIBUTIONS_H
 #define AI_CPU_RANDOM_DISTRIBUTIONS_H
 
-#include <securec.h>
+#include "include/securec.h"
 #include <string.h>
 #include <cmath>
 #include "utils.h"

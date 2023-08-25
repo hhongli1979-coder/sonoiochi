@@ -29,10 +29,10 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
 endif()
 
 if(ENABLE_D OR ENABLE_GPU)
-    target_link_libraries(mindspore_c_api PRIVATE ${SECUREC_LIBRARY} mindspore_backend mindspore_core
+    target_link_libraries(mindspore_c_api PRIVATE mindspore::securec mindspore_backend mindspore_core
             mindspore_common proto_input mindspore::protobuf)
 else()
-    target_link_libraries(mindspore_c_api PRIVATE ${SECUREC_LIBRARY} mindspore_backend mindspore
+    target_link_libraries(mindspore_c_api PRIVATE mindspore::securec mindspore_backend mindspore
             mindspore_core mindspore_common proto_input mindspore::protobuf)
 endif()
 

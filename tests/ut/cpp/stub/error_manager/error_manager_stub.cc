@@ -23,8 +23,8 @@
 #include <nlohmann/json.hpp>
 #include <sstream>
 #include <cstdarg>
-#include <securec.h>
 
+#include "include/securec.h"
 #include "mmpa/mmpa_api.h"
 #include "toolchain/slog.h"
 

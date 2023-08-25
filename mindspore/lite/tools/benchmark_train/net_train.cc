@@ -27,7 +27,7 @@
 #include "tools/benchmark_train/net_runner.h"
 #include "src/common/common.h"
 #include "include/api/serialization.h"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 
 namespace mindspore {
 namespace lite {

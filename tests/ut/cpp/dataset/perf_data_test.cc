@@ -15,7 +15,7 @@
  */
 #include "common/common.h"
 #include "gtest/gtest.h"
-#include "securec.h"
+#include "include/securec.h"
 #include "minddata/dataset/engine/perf/cyclic_array.h"
 #include "minddata/dataset/engine/perf/perf_data.h"
 

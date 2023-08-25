@@ -20,7 +20,7 @@
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #include "Eigen/Dense"
-#include "securec.h"
+#include "include/securec.h"
 namespace {
 const uint32_t kOutputNum = 1;
 const uint32_t kInputNum = 1;

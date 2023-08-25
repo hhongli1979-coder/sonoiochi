@@ -19,7 +19,7 @@
 #include <complex>
 #include "cpu_types.h"
 #include "kernel_log.h"
-#include "securec.h"
+#include "include/securec.h"
 #include "status.h"
 #include "utils/kernel_util.h"
 

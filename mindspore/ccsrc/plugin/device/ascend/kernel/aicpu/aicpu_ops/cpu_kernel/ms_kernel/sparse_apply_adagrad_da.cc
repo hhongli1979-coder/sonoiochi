@@ -15,7 +15,7 @@
  */
 #include "sparse_apply_adagrad_da.h"
 
-#include <securec.h>
+#include "include/securec.h"
 
 #include "cpu_kernel_utils.h"
 #include "cpu_types.h"

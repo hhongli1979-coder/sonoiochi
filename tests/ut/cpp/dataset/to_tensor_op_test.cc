@@ -24,7 +24,7 @@
 #include "minddata/dataset/core/data_type.h"
 #include "minddata/dataset/core/tensor.h"
 #include "gtest/gtest.h"
-#include "securec.h"
+#include "include/securec.h"
 
 namespace common = mindspore::common;
 using namespace mindspore::dataset;

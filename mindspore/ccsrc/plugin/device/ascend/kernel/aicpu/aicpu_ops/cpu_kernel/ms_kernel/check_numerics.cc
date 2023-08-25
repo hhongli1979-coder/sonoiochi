@@ -17,7 +17,7 @@
 
 #include "check_numerics.h"
 
-#include <securec.h>
+#include "include/securec.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 
 #include "cpu_kernel_utils.h"

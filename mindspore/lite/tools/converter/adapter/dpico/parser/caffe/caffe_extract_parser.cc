@@ -23,7 +23,7 @@
 #include "common/op_attr.h"
 #include "ops/custom.h"
 #include "ops/op_name.h"
-#include "third_party/securec/include/securec.h"
+#include "include/securec.h"
 
 namespace mindspore {
 namespace lite {
