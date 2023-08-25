@@ -224,7 +224,6 @@ constexpr auto kQuantDTypeCast = "QuantDTypeCast";
 constexpr auto kFSEDecode = "FSEDecode";
 constexpr auto kSparseSegmentSum = "SparseSegmentSum";
 constexpr auto kRealDiv = "RealDiv";
-constexpr auto kDropoutMask = "DropoutMask";
 constexpr auto kMaskedFill = "MaskedFill";
 constexpr auto kDeformableOffsets = "DeformableOffsets";
 constexpr auto kDeformableOffsetsGrad = "DeformableOffsetsGrad";
@@ -306,7 +305,6 @@ const std::set<std::string> kCpuKernelOps{kIdentity,
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
 const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
-                                              kDropoutMaskOpName,
                                               kRandomChoiceWithMask,
                                               kEnvironCreate,
                                               kEnvironSet,
@@ -337,7 +335,8 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kFlatten,
                                               kSqueeze,
                                               kUniformCandidateSampler,
-                                              kExpandDims};
+                                              kExpandDims,
+                                              kCast};
 const std::set<std::string> kDynamicInputOps{kRaggedTensorToTensor,
                                              kSparseCross,
                                              kRaggedTensorToSparse,

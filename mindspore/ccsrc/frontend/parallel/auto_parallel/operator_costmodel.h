@@ -214,7 +214,6 @@ using SplitCost = CastCost;
 using ScatterUpdateCost = CastCost;
 using RandomDistributeCost = CastCost;
 using FillV2Cost = CastCost;
-using DropoutMaskCost = CastCost;
 using ResizeBilinearCost = CastCost;
 using BoundingBoxEncodeCost = CastCost;
 using IOUCost = CastCost;

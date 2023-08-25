@@ -21,8 +21,7 @@
 #include "include/backend/optimizer/optimizer.h"
 
 namespace mindspore::opt {
-inline const std::set<std::string> kRandomNodeWhiteList = {kDropoutGenMaskOpName, kMultinomialOpName,
-                                                           kDropoutMaskOpName};
+inline const std::set<std::string> kRandomNodeWhiteList = {kDropoutGenMaskOpName, kMultinomialOpName};
 
 class AddStatusInputForRandomOperator : public Pass {
  public:
