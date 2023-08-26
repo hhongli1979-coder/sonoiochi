@@ -35,6 +35,17 @@ int64_t DynamicDimWrap(int64_t dim, int64_t dim_post_expr);
 bool IsDynamic(const std::vector<int64_t> &shape);
 bool HasZero(const std::vector<int64_t> &value);
 
+struct OldTensorInfo {
+  std::vector<int64_t> old_shape;
+  std::vector<int64_t> old_strides;
+  std::vector<int64_t> ori_shape;
+  std::vector<int64_t> ori_strides;
+  size_t old_offset;
+};
+using OldTensorInfoPtr = std::shared_ptr<OldTensorInfo>;
+
+OldTensorInfoPtr GetOldTensorInfo(const tensor::TensorPtr &tensor);
+
 class MIND_API ViewStridesCalcFactory {
  public:
   static ViewStridesCalcFactory &GetInstance();

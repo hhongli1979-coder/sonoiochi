@@ -79,4 +79,25 @@ int64_t DynamicDimWrap(int64_t dim, int64_t dim_post_expr) {
   }
   MS_LOG(EXCEPTION) << "dim:" << dim << " dim_post_expr:" << dim_post_expr;
 }
+
+OldTensorInfoPtr GetOldTensorInfo(const tensor::TensorPtr &tensor) {
+  OldTensorInfo old_tensor_info;
+  if (tensor->storage_info() == nullptr) {
+    auto shape = tensor->shape();
+    auto strides = GetOriStrides(tensor->shape());
+    old_tensor_info.old_shape = shape;
+    old_tensor_info.ori_shape = shape;
+    old_tensor_info.ori_strides = strides;
+    old_tensor_info.old_strides = strides;
+    old_tensor_info.old_offset = 0;
+  } else {
+    auto storage_info = tensor->storage_info();
+    old_tensor_info.old_shape = storage_info->shape;
+    old_tensor_info.old_strides = storage_info->strides;
+    old_tensor_info.ori_shape = storage_info->ori_shape;
+    old_tensor_info.ori_strides = storage_info->ori_strides;
+    old_tensor_info.old_offset = storage_info->storage_offset;
+  }
+  return std::make_shared<OldTensorInfo>(old_tensor_info);
+}
 }  // namespace mindspore::ops
