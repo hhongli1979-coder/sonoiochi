@@ -18,7 +18,7 @@
 
 namespace mindspore::ops {
 constexpr size_t kExpandDimsInputsNum = 2;
-// Torch Slice
+
 TensorStorageInfoPtr ExpandDimsCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (inputs.size() != kExpandDimsInputsNum) {
     return nullptr;

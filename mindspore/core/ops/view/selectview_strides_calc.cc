@@ -19,7 +19,6 @@
 namespace mindspore::ops {
 constexpr size_t kGatherInputsNum = 3;
 
-// Torch select
 TensorStorageInfoPtr SelectViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (inputs.size() != kGatherInputsNum) {
     return nullptr;

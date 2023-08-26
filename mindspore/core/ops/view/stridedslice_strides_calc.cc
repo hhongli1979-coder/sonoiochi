@@ -65,7 +65,6 @@ bool CheckAttrIsNull(const PrimitivePtr &primitive) {
   return false;
 }
 
-// Torch Slice
 TensorStorageInfoPtr StridedSliceCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (!CheckAttrIsNull(prim) || inputs.size() != kStridedSliceInputsNum) {
     return nullptr;

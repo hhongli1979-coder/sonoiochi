@@ -920,7 +920,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   std::vector<std::shared_ptr<QuantizationParam>> quant_params_;
   std::string tensor_name_;
   mutable std::shared_ptr<FutureBase<DeviceSync>> address_future_{};
-  mutable TensorStorageInfoPtr storage_info_;
+  mutable TensorStorageInfoPtr storage_info_{nullptr};
 };
 
 // CSRTensor entity class

@@ -46,7 +46,7 @@ bool BroadcastToCheck(const std::vector<int64_t> &input_x, const std::vector<int
   }
   return true;
 }
-// Torch expand
+
 TensorStorageInfoPtr BroadCastToCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (inputs.size() != kBroadCastToInputsNum) {
     return nullptr;
