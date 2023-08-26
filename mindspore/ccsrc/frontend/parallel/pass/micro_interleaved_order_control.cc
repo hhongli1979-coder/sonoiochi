@@ -26,6 +26,7 @@
 #include "mindspore/core/ops/framework_ops.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/step_parallel.h"
+#include "frontend/parallel/step_parallel_utils.h"
 
 namespace mindspore {
 namespace parallel {
@@ -34,6 +35,7 @@ constexpr auto kGradientsFlag = "Gradients";
 const size_t interleaved_size = 2;
 const size_t node_size_two = 2;
 const size_t node_size_three = 3;
+constexpr char kAttrFineGrainedInterleavedBlockIndex[] = "fine_grained_interleved_index";
 using interleaved_node_pair_vector = std::vector<std::pair<size_t, std::vector<CNodePtr>>>;
 bool IsBpropNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -70,9 +72,27 @@ bool CheckCommNodeEqual(const CNodePtr comm_node1, const CNodePtr comm_node2) {
   return true;
 }
 
+std::unordered_map<int64_t, std::vector<CNodePtr>> ExtractBlockIdCommNode(
+  const std::vector<CNodePtr> &origin_nodes_topological, std::string block_index = "micro") {
+  std::unordered_map<int64_t, std::vector<CNodePtr>> result_map;
+  for (size_t i = 0; i < origin_nodes_topological.size(); ++i) {
+    auto cnode = origin_nodes_topological[i];
+    if (!common::AnfAlgo::IsCommunicationOp(cnode) || !cnode->HasAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER) ||
+        !cnode->HasAttr(parallel::MICRO_INTERLEAVED_INDEX) || cnode->HasAttr(kAttrDuplicated)) {
+      continue;
+    }
+    if (!cnode->HasPrimalAttr(block_index)) {
+      continue;
+    }
+    auto block_id = GetValue<int64_t>(cnode->GetPrimalAttr(block_index));
+    result_map[block_id].push_back(cnode);
+  }
+  return result_map;
+}
+
 bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topological, bool is_forward,
-                                interleaved_node_pair_vector *micro_interleaved_fp_bp_node_list,
-                                int64_t pipeline_micro = -1) {
+                                interleaved_node_pair_vector *micro_interleaved_fp_bp_node_list, int64_t block_id = -1,
+                                std::string block_index = "micro") {
   std::vector<std::pair<std::pair<size_t, size_t>, CNodePtr>> micro_interleaved_fp_bp_node_list0;
   std::vector<std::pair<std::pair<size_t, size_t>, CNodePtr>> micro_interleaved_fp_bp_node_list1;
   for (size_t i = 0; i < origin_nodes_topological.size(); ++i) {
@@ -86,12 +106,13 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
       continue;
     }
 
-    if (pipeline_micro >= 0 && cnode->HasPrimalAttr(parallel::MICRO) &&
-        GetValue<int64_t>(cnode->GetPrimalAttr(parallel::MICRO)) != pipeline_micro) {
+    if (block_id >= 0 && cnode->HasPrimalAttr(block_index) &&
+        GetValue<int64_t>(cnode->GetPrimalAttr(block_index)) != block_id) {
       continue;
     }
-    if (pipeline_micro >= 0 && !cnode->HasPrimalAttr(parallel::MICRO)) {
-      MS_LOG(INFO) << "communication cnode :" << cnode->DebugString() << " dose not contains micro info.";
+    if (block_id >= 0 && !cnode->HasPrimalAttr(block_index)) {
+      MS_LOG(INFO) << "communication cnode :" << cnode->DebugString() << " dose not contains " << block_index
+                   << " info.";
       continue;
     }
     size_t micro_interleaved_fp_bp_comm_order =
@@ -147,7 +168,7 @@ void CreateGroupForMicroInterleaved(const CNodePtr &comm_cnode, size_t micro_int
 
 void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
                                   const interleaved_node_pair_vector &micro_interleaved_node_list) {
-  for (size_t i = 0; i < micro_interleaved_node_list.size() - 1; ++i) {
+  for (size_t i = 0; i + 1 < micro_interleaved_node_list.size(); ++i) {
     auto comm_node_list = micro_interleaved_node_list[i].second;
     auto next_comm_node_list = micro_interleaved_node_list[i + 1].second;
     auto comm_node_a = comm_node_list[0];
@@ -223,23 +244,10 @@ void CreateExtraGroupForModelParallelCommNode(const std::vector<CNodePtr> &origi
   }
 }
 
-void MicroInterleavedOrderControl(const FuncGraphManagerPtr &manager,
-                                  const std::vector<CNodePtr> &origin_nodes_topological, int pipeline_micro = -1) {
-  // 1 order forward_node, and the node with same MICRO_INTERLEAVED_FORWARD_COMM_ORDER is the micro interleaved pair
-  // nodes.
-  interleaved_node_pair_vector micro_interleaved_forward_node_list;
-  if (!ExtractInterLeavedCommNode(origin_nodes_topological, true, &micro_interleaved_forward_node_list,
-                                  pipeline_micro)) {
-    MS_LOG(INFO) << "Cannot match micro interleaved conditions.";
-    return;
-  }
-  interleaved_node_pair_vector micro_interleaved_backward_node_list;
-  if (!ExtractInterLeavedCommNode(origin_nodes_topological, false, &micro_interleaved_backward_node_list,
-                                  pipeline_micro)) {
-    MS_LOG(INFO) << "Cannot match micro interleaved conditions.";
-    return;
-  }
-
+void MicroInterleavedOrderControlProcess(const FuncGraphManagerPtr &manager,
+                                         const interleaved_node_pair_vector &micro_interleaved_forward_node_list,
+                                         const interleaved_node_pair_vector &micro_interleaved_backward_node_list,
+                                         const std::vector<CNodePtr> &origin_nodes_topological, int block_id = -1) {
   if (micro_interleaved_forward_node_list.empty() || micro_interleaved_backward_node_list.empty()) {
     MS_LOG(INFO) << "Cannot find micro interleaved nodes.";
     return;
@@ -270,17 +278,81 @@ void MicroInterleavedOrderControl(const FuncGraphManagerPtr &manager,
   InsertInterleavedNodesDepend(manager, micro_interleaved_backward_node_list);
 }
 
-void MicroInterleavedOrderControlPipeline(const FuncGraphManagerPtr &manager,
-                                          const std::vector<CNodePtr> &origin_nodes_topological) {
+void MicroInterleavedOrderControlInBlock(const FuncGraphManagerPtr &manager,
+                                         const std::vector<CNodePtr> &origin_nodes_topological,
+                                         std::string block_index = "micro") {
   // 1 order forward_node, and the node with same MICRO_INTERLEAVED_FORWARD_COMM_ORDER is the micro interleaved pair
   // nodes.
   MS_EXCEPTION_IF_NULL(parallel::g_device_manager);
-  size_t pipeline_micro_size = parallel::ParallelContext::GetInstance()->pipeline_micro_size();
-  MS_LOG(INFO) << "The pipeline micro size in micro interleaved is: " << pipeline_micro_size;
-  for (size_t pipeline_micro_id = 0; pipeline_micro_id < pipeline_micro_size; ++pipeline_micro_id) {
-    MicroInterleavedOrderControl(manager, origin_nodes_topological, pipeline_micro_id);
+  auto micro_comm_nodes_map = ExtractBlockIdCommNode(origin_nodes_topological, block_index);
+  for (auto block_iter : micro_comm_nodes_map) {
+    auto block_id = block_iter.first;
+    auto comm_nodes_list = block_iter.second;
+    interleaved_node_pair_vector micro_interleaved_forward_node_list;
+    if (!ExtractInterLeavedCommNode(comm_nodes_list, true, &micro_interleaved_forward_node_list)) {
+      MS_LOG(INFO) << "Cannot match forward micro interleaved conditions for block: " << block_id << " " << block_index;
+    }
+    interleaved_node_pair_vector micro_interleaved_backward_node_list;
+    if (!ExtractInterLeavedCommNode(comm_nodes_list, false, &micro_interleaved_backward_node_list)) {
+      MS_LOG(INFO) << "Cannot match backward micro interleaved conditions for block: " << block_id << " "
+                   << block_index;
+    }
+    MicroInterleavedOrderControlProcess(manager, micro_interleaved_forward_node_list,
+                                        micro_interleaved_backward_node_list, origin_nodes_topological, block_id);
   }
   return;
+}
+
+bool IsFineGrained(const std::vector<CNodePtr> &origin_nodes_topological) {
+  for (size_t i = 0; i < origin_nodes_topological.size(); ++i) {
+    auto cnode = origin_nodes_topological[i];
+    auto prim = GetCNodePrimitive(cnode);
+    if (!prim) {
+      continue;
+    }
+    if (prim->HasAttr(kAttrFineGrainedInterleavedBlockIndex)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void CellReuseProcess(const FuncGraphManagerPtr &manager, std::string find_rained_block_id = "") {
+  for (const auto &each_graph : manager->func_graphs()) {
+    if (IsCellReuseForwardGraph(each_graph)) {
+      auto forward_graph = each_graph;
+      auto backward_graph = GetCellReuseBackwardGraph(forward_graph);
+      if (backward_graph == nullptr) {
+        MS_LOG(WARNING) << "Failed to find backward cell reuse graph, skip pass.";
+        return;
+      }
+      std::list<CNodePtr> forward_orders = forward_graph->GetOrderedCnodes();
+      std::vector<CNodePtr> forward_origin_nodes_topological(forward_orders.cbegin(), forward_orders.cend());
+      std::list<CNodePtr> backward_orders = backward_graph->GetOrderedCnodes();
+      std::vector<CNodePtr> backward_origin_nodes_topological(backward_orders.cbegin(), backward_orders.cend());
+      bool is_fine_rained = IsFineGrained(forward_origin_nodes_topological);
+      if (is_fine_rained) {
+        MicroInterleavedOrderControlInBlock(manager, forward_origin_nodes_topological, find_rained_block_id);
+        MicroInterleavedOrderControlInBlock(manager, backward_origin_nodes_topological, find_rained_block_id);
+        return;
+      }
+      interleaved_node_pair_vector micro_interleaved_forward_node_list;
+      if (!ExtractInterLeavedCommNode(forward_origin_nodes_topological, true, &micro_interleaved_forward_node_list)) {
+        MS_LOG(INFO) << "Cannot match micro interleaved conditions.";
+        return;
+      }
+      interleaved_node_pair_vector micro_interleaved_backward_node_list;
+      if (!ExtractInterLeavedCommNode(backward_origin_nodes_topological, false,
+                                      &micro_interleaved_backward_node_list)) {
+        MS_LOG(INFO) << "Cannot match micro interleaved conditions.";
+        return;
+      }
+      MicroInterleavedOrderControlProcess(manager, micro_interleaved_forward_node_list,
+                                          micro_interleaved_backward_node_list, forward_origin_nodes_topological);
+      MicroInterleavedOrderControlProcess(manager, micro_interleaved_forward_node_list,
+                                          micro_interleaved_backward_node_list, backward_origin_nodes_topological);
+    }
+  }
 }
 }  // namespace
 
@@ -289,27 +361,47 @@ void MicroInterleavedOrderControl(const FuncGraphPtr &graph) {
       parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
     return;
   }
-  static const auto graph_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
-  static const auto graph_reuse = (graph_reuse_env == "1" || graph_reuse_env == "2");
-  if (graph_reuse) {
-    return;
-  }
+  MS_EXCEPTION_IF_NULL(graph);
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
   if (!parallel::ParallelContext::GetInstance()->enable_micro_interleaved()) {
     return;
   }
   if (common::GetEnv("MS_ENABLE_FRONTEND_SCHEDULING_OPTIMIZATION") == "1") {
     return;
   }
-  MS_EXCEPTION_IF_NULL(graph);
-  auto manager = graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  std::list<CNodePtr> orders = graph->GetOrderedCnodes();
-  std::vector<CNodePtr> origin_nodes_topological(orders.cbegin(), orders.cend());
-  if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() == 1) {
-    MicroInterleavedOrderControl(manager, origin_nodes_topological);
+  static const auto graph_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
+  static const auto graph_reuse = (graph_reuse_env == "1" || graph_reuse_env == "2");
+
+  if (graph_reuse) {
+    CellReuseProcess(manager, kAttrFineGrainedInterleavedBlockIndex);
     return;
   }
-  MicroInterleavedOrderControlPipeline(manager, origin_nodes_topological);
+  std::list<CNodePtr> orders = graph->GetOrderedCnodes();
+  std::vector<CNodePtr> origin_nodes_topological(orders.cbegin(), orders.cend());
+  bool is_fine_grained = IsFineGrained(origin_nodes_topological);
+  if (is_fine_grained) {
+    MicroInterleavedOrderControlInBlock(manager, origin_nodes_topological, kAttrFineGrainedInterleavedBlockIndex);
+    return;
+  }
+  if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() == 1) {
+    // 1 order forward_node, and the node with same MICRO_INTERLEAVED_FORWARD_COMM_ORDER is the micro interleaved pair
+    // nodes.
+    interleaved_node_pair_vector micro_interleaved_forward_node_list;
+    if (!ExtractInterLeavedCommNode(origin_nodes_topological, true, &micro_interleaved_forward_node_list)) {
+      MS_LOG(INFO) << "Cannot match micro interleaved conditions.";
+      return;
+    }
+    interleaved_node_pair_vector micro_interleaved_backward_node_list;
+    if (!ExtractInterLeavedCommNode(origin_nodes_topological, false, &micro_interleaved_backward_node_list)) {
+      MS_LOG(INFO) << "Cannot match micro interleaved conditions.";
+      return;
+    }
+    MicroInterleavedOrderControlProcess(manager, micro_interleaved_forward_node_list,
+                                        micro_interleaved_backward_node_list, origin_nodes_topological);
+    return;
+  }
+  MicroInterleavedOrderControlInBlock(manager, origin_nodes_topological);
 }
 }  // namespace parallel
 }  // namespace mindspore

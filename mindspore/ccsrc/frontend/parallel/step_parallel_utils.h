@@ -132,6 +132,8 @@ TensorLayout GetInputLayoutFromCNode(const std::pair<AnfNodePtr, int64_t> &node_
 Shape mirror_group_list(const TensorLayoutPtr &layout);
 // Transfer number to serial number string
 std::string GetSerialNumberString(size_t number);
+bool IsCellReuseForwardGraph(const FuncGraphPtr &graph);
+FuncGraphPtr GetCellReuseBackwardGraph(const FuncGraphPtr &forward_graph);
 bool IsIgnoreSplitTensor(const CNodePtr &node, int64_t index);
 void UpdateMicroBatchInterleavedStatus(const std::vector<AnfNodePtr> &all_nodes);
 }  // namespace parallel
