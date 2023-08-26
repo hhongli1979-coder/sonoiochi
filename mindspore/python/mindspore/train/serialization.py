@@ -26,12 +26,10 @@ import threading
 from threading import Thread, Lock
 from collections import defaultdict, OrderedDict
 from io import BytesIO
-import secrets
 import math
 import sys
 import time
 import numpy as np
-from pathlib import Path
 
 from mindspore.train.checkpoint_pb2 import Checkpoint
 from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
@@ -47,7 +45,6 @@ from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor as _executor
 from mindspore.common.api import _MindsporeFunctionExecutor
 from mindspore.common.api import _get_parameter_layout
-from mindspore.common.api import _generate_branch_control_input
 from mindspore.common.initializer import initializer, One
 from mindspore.common.parameter import Parameter, _offload_if_config
 from mindspore.common.tensor import Tensor
@@ -61,10 +58,8 @@ from mindspore.parallel._utils import _infer_rank_list, _remove_repeated_slices,
 from mindspore.parallel._parallel_serialization import _convert_to_list, _convert_to_layout, _build_searched_strategy, \
     _restore_group_info_list
 from mindspore.train._utils import read_proto
-from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, dynamic_obfuscate_mindir, \
-    split_mindir, split_dynamic_mindir
+from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, split_mindir, split_dynamic_mindir
 from ..ops.operations._opaque_predicate_registry import add_opaque_predicate, clean_funcs
-from ..rewrite.rewrite_obfuscation import obfuscate_network
 
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
                      "Int32": mstype.int32, "UInt32": mstype.uint32, "Int64": mstype.int64, "UInt64": mstype.uint64,
@@ -763,192 +758,6 @@ def _check_obfuscate_params(obf_config):
         customized_funcs.append(_check_customized_func(obf_config['customized_func']))
     obf_random_seed = _check_param_type(obf_config, "obf_random_seed", int, False)
     return obf_ratio, customized_funcs, obf_random_seed
-
-
-def obfuscate_model(obf_config, **kwargs):
-    """
-    Obfuscate a model of MindIR format. Obfuscation means changing the struct of a network without affecting its
-    predict correctness. The obfuscated model can prevent attackers from stealing the model.
-
-    Args:
-        obf_config (dict): obfuscation config.
-
-            - type (str): The type of obfuscation, only 'dynamic' is supported until now.
-            - original_model_path (str): The path of MindIR format model that need to be obfuscated. If the original
-              model is encrypted, then enc_key and enc_mode should be provided.
-            - save_model_path (str): The path to save the obfuscated model.
-            - model_inputs (list(Tensor)): The inputs of the original model, the values of Tensor can be random, which
-              is the same as using :func:`mindspore.export`.
-            - obf_ratio (Union(float, str)): The ratio of nodes in original model that would be obfuscated. `obf_ratio`
-              should be in range of (0, 1] or in ["small", "medium", "large"].
-            - customized_func (function): A python function used for customized function mode, which used for control
-              the switch branch of obfuscation structure. The outputs of customized_func should be boolean. This
-              function needs to ensure that its result is constant for any input. Users can refer to opaque
-              predicates. If customized_func is set, then it should be passed to :func:`mindspore.load` interface
-              when loading obfuscated model.
-            - obf_random_seed (int): The random seed used for determine the distribution of confusion branches and the
-              weight confusion coefficient, which should be in (0, 9223372036854775807]. If `obf_random_seed` is set,
-              then it should be passed to :class:`nn.GraphCell()` interface when loading obfuscated model. It should be
-              noted that at least one of `customized_func` or `obf_random_seed` should be set, and the latter mode
-              would be applied if both of them are set.
-
-        kwargs (dict): Configuration options dictionary.
-
-            - enc_key (bytes): Byte type key used for encryption. The valid length is 16, 24, or 32.
-            - enc_mode (str): Specifies the encryption mode, to take effect when dec_key is set.
-              Option: 'AES-GCM' | 'AES-CBC' | 'SM4-CBC'. Default: 'AES-GCM'.
-
-    Raises:
-        TypeError: If `obf_config` is not a dict.
-        ValueError: If `enc_key` is passed and `enc_mode` is not in ["AES-GCM", "AES-CBC", "SM4-CBC"].
-        ValueError: If `original_model_path` is not provided in `obf_config`.
-        ValueError: If the model saved in `original_model_path` has been obfuscated.
-        ValueError: If `save_model_path` is not provided in `obf_config`.
-        ValueError: If `obf_ratio` is not provided in `obf_config`.
-        ValueError: If both `customized_func` and `obf_random_seed` are not provided in `obf_config`.
-        ValueError: If `obf_random_seed` is not in (0, 9223372036854775807].
-        ValueError: If `original_model_path` is not exist or `original_model_path` is not end with '.mindir'.
-
-    Examples:
-        >>> import mindspore as ms
-        >>> import mindspore.nn as nn
-        >>> obf_config = {'original_model_path': "./net.mindir",
-        ...          'save_model_path': "./obf_net",
-        ...          'model_inputs': [input1, ],
-        ...          'obf_ratio': 0.1, 'obf_random_seed': 173262358423}
-        >>> ms.obfuscate_model(obf_config)
-        >>> obf_func = ms.load("obf_net.mindir")
-        >>> obf_net = nn.GraphCell(obf_func, obf_random_seed=173262358423)
-        >>> print(obf_net(input1).asnumpy())
-    """
-    if not isinstance(obf_config, dict):
-        raise TypeError("'obf_config' must be a dict, but got {}.".format(type(obf_config)))
-    # obfuscate nn.Cell network
-    if 'nn_cell_obf_params' in obf_config:
-        return _obfuscate_nn_model(obf_config['nn_cell_obf_params'], **kwargs)
-
-    # obfuscate MindIR model
-    file_path = _check_param_type(obf_config, "original_model_path", str, True)
-    if not file_path.endswith(".mindir"):
-        raise ValueError("For 'obfuscate_model', the argument 'file_path'(MindIR file) should end with '.mindir', "
-                         "please input the correct 'file_path'.")
-    if not os.path.exists(file_path):
-        raise ValueError("For 'obfuscate_model', the argument 'file_path'(MindIR file) does not exist, "
-                         "please check whether the 'file_path' is correct.")
-    saved_path = _check_param_type(obf_config, "save_model_path", str, True)
-    model_inputs = _check_param_type(obf_config, "model_inputs", list, True)
-    for item in model_inputs:
-        if not isinstance(item, Tensor):
-            raise TypeError("The item in 'model_inputs' must be Tensor, but got {}.".format(type(item)))
-        if -1 in item.shape:
-            raise ValueError(
-                "Dynamic shape input is not supported now, but got the shape of inputs: {}.".format(item.shape))
-    obf_ratio, customized_funcs, obf_random_seed = _check_obfuscate_params(obf_config)
-    if customized_funcs and obf_random_seed > 0:
-        logger.warning("Although 'customized_func' and 'obf_random_seed' are set, the 'obf_random_seed' mode would be"
-                       " applied, remember to set 'obf_random_seed' when loading obfuscated model.")
-
-    if obf_random_seed == 0:  # apply customized_func mode
-        clean_funcs()
-        for func in customized_funcs:
-            add_opaque_predicate(func.__name__, func)
-        branch_control_input = 0
-    else:  # apply password mode
-        branch_control_input = _generate_branch_control_input(obf_random_seed)
-
-    if 'enc_key' in kwargs.keys():
-        enc_key = Validator.check_isinstance('enc_key', kwargs.get('enc_key'), bytes)
-        enc_mode = "AES-GCM"
-        if 'enc_mode' in kwargs.keys():
-            enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
-            if enc_mode not in ["AES-GCM", "AES-CBC", "SM4-CBC"]:
-                raise ValueError(
-                    "Only MindIR files that encrypted with 'AES-GCM', 'AES-CBC' or 'SM4-CBC' is supported for"
-                    "obfuscate_model(), but got {}.".format(enc_mode))
-        obf_graph = dynamic_obfuscate_mindir(file_name=file_path, obf_ratio=obf_ratio,
-                                             branch_control_input=branch_control_input, dec_key=enc_key,
-                                             key_len=len(enc_key),
-                                             dec_mode=enc_mode)
-    else:
-        obf_graph = dynamic_obfuscate_mindir(file_name=file_path, obf_ratio=obf_ratio,
-                                             branch_control_input=branch_control_input)
-
-    obf_net = nn.GraphCell(obf_graph)
-    if obf_random_seed != 0:
-        append_y_tensor = Tensor(np.ones((1, 1)).astype(np.int32))
-        model_inputs += [append_y_tensor,]
-    export(obf_net, *model_inputs, file_name=saved_path, file_format="MINDIR", **kwargs)
-
-
-def _obfuscate_nn_model(obf_config, **kwargs):
-    if 'task' in obf_config:
-        obf_task = obf_config['task']
-    else:
-        raise ValueError("nn_cell_obf_params must contains 'task'.")
-    if obf_task not in ['obfuscate_ckpt', 'get_obf_network']:
-        raise ValueError("'task' of nn_cell_obf_params can only be 'obfuscate_ckpt' or 'get_obf_network', but got ")
-    if 'target_modules' not in obf_config:
-        raise ValueError("nn_cell_obf_params must contains 'target_modules'.")
-    if obf_task == 'obfuscate_ckpt':
-        _obfuscate_ckpt(obf_config, **kwargs)
-        return None
-    else:
-        target_modules = obf_config['target_modules']
-        if 'target_network' not in kwargs.keys():
-            raise ValueError("kwargs must contains 'target_network' if nn_cell_obf_params is set.")
-        target_network = kwargs.get('target_network')
-        return obfuscate_network(target_network, target_modules)
-
-
-def _obfuscate_ckpt(obf_config, **kwargs):
-    target_modules = obf_config['target_modules']
-    if 'original_ckpt_path_list' not in obf_config:
-        raise ValueError("obf_config must contains 'original_ckpt_path_list'.")
-    original_ckpt_path_list = obf_config['original_ckpt_path_list']
-    if 'obf_ckpt_saved_path' in obf_config:
-        obf_ckpt_saved_path = obf_config['obf_ckpt_saved_path']
-        if not Path(obf_ckpt_saved_path).is_dir():
-            raise ValueError("obf_ckpt_saved_path must be directory path.")
-    else:
-        obf_ckpt_saved_path = './'
-    if 'obf_ratios_saved_path' in obf_config:
-        obf_ratios_saved_path = obf_config['obf_ratios_saved_path']
-        if not Path(obf_ratios_saved_path).is_dir():
-            raise ValueError("obf_ratios_saved_path must be directory path.")
-    else:
-        obf_ratios_saved_path = './'
-    ckpt_files = []
-    for item in original_ckpt_path_list:
-        if not os.path.exists(item):
-            raise ValueError("{} is not exist, please check the file path.".format(item))
-        if Path(item).is_dir():
-            files = os.listdir(item)
-            ckpt_files.extend(files)
-        else:
-            ckpt_files.append(item)
-    # temp, need to modify
-    secrets_generator = secrets.SystemRandom()
-    obf_ratios = []
-    number_of_ratios = 3
-    for _ in range(number_of_ratios):
-        secure_float = secrets_generator.uniform(0.01, 100)
-        obf_ratios.append(secure_float)
-    np.save(obf_ratios_saved_path + 'obf_ratios.npy', np.array(obf_ratios))
-    for ckpt_file in ckpt_files:
-        ckpt_param = load_checkpoint(ckpt_file)
-        for item in ckpt_param:
-            if 'dense1' in item:
-                ckpt_param[item].set_data(ckpt_param[item].value() / obf_ratios[0])
-            if 'dense2' in item:
-                ckpt_param[item].set_data(ckpt_param[item].value() / obf_ratios[1])
-            if 'dense3' in item:
-                ckpt_param[item].set_data(ckpt_param[item].value() / obf_ratios[2])
-        obf_param_list = []
-        for item in ckpt_param:
-            obf_param_list.append({'name': item, 'data': ckpt_param[item]})
-        ckpt_file_name = ckpt_file.split('/')[-1]
-        obf_ckpt_file_name = ckpt_file_name.split('.')[0] + '_obf' + '.ckpt'
-        save_checkpoint(obf_param_list, obf_ckpt_saved_path + obf_ckpt_file_name)
 
 
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None,

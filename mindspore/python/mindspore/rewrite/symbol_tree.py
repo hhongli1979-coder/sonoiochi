@@ -22,6 +22,7 @@ import importlib.util
 import types
 import time
 import astunparse
+import collections
 
 from mindspore.nn import Cell
 from mindspore import log as logger

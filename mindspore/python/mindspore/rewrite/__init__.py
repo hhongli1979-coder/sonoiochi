@@ -35,6 +35,7 @@ from .api.pattern_engine import PatternEngine, PatternNode, VarNode, Replacement
 from .api.tree_node_helper import TreeNodeHelper
 from .sparsify.sparsify import sparsify
 from .sparsify.utils import ArgType, SparseFunc
+from .rewrite_obfuscation import obfuscate_model
 
 __all__ = ["SymbolTree", "Node", "NodeType", "ScopedValue", "ValueType", "PatternEngine", "PatternNode", "VarNode",
-           "Replacement", "TreeNodeHelper", "sparsify", "ArgType", "SparseFunc"]
+           "Replacement", "TreeNodeHelper", "sparsify", "ArgType", "SparseFunc", 'obfuscate_model']
