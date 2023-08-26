@@ -828,7 +828,7 @@ bool GraphBuilder::DoCompare(const Instr &instr) {
   auto r = pop();
   auto l = pop();
 
-#if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 7)
+#if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 9)
   AObject *tmp;
   int opcode = instr.op();
   bool invert = false;
