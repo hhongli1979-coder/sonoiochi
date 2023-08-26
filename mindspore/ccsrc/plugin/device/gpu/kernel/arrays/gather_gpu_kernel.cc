@@ -278,7 +278,7 @@ bool GatherFwdGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel type: " << kernel_attr;
     return false;
   }
-  dim_type_ = inputs.at(1)->GetDtype();
+  dim_type_ = inputs.at(1)->dtype_id();
   kernel_func_ = func_list_[index].second;
 
   return true;
