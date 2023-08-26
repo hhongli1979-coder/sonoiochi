@@ -330,6 +330,7 @@ constexpr auto kAttrTupleIndexTypes = "tuple_index_types";
 constexpr auto kAttrTupleIndexAxis = "tuple_index_axis";
 constexpr auto kAttrInitByNone = "init_by_none";
 constexpr auto kAttrExpandDimsCnt = "expand_dims_cnt";
+constexpr auto kAttrNotCut = "not_cut";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";

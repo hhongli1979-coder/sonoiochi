@@ -267,6 +267,18 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
     if (IsOneOfPrimitiveCNode(node, {prim::kPrimSend, prim::kPrimNPUClearFloatStatusV2})) {
       ProcessNodeWithoutOutput(graph, node->cast<CNodePtr>());
     }
+    if (IsOneOfPrimitiveCNode(node, {prim::kPrimPartial, prim::kPrimSwitch})) {
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      cnode->AddPrimalAttr(kAttrNotCut, MakeValue(true));
+    } else if (utils::isa<CNodePtr>(node)) {
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto primitive_input = cnode->input(kAnfPrimitiveIndex);
+      if (IsPrimitiveCNode(primitive_input, prim::kPrimSwitch)) {
+        cnode->AddPrimalAttr(kAttrNotCut, MakeValue(true));
+      }
+    }
   }
 }
 }  // namespace mindspore::opt

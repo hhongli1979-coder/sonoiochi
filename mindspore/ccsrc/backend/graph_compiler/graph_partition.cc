@@ -699,7 +699,13 @@ bool GraphPartition::IsCut(const AnfNodePtr &node) {
       if (common::AnfAlgo::HasNodeAttr(kAttrJitCallNode, cnode)) {
         return false;
       }
+      if (IsPrimitiveCNode(fn, prim::kPrimSwitch) && fn->cast<CNodePtr>()->HasPrimalAttr(kAttrNotCut)) {
+        return false;
+      }
       return true;
+    }
+    if (cnode->HasPrimalAttr(kAttrNotCut)) {
+      return false;
     }
     auto node_prim = GetValueNode<PrimitivePtr>(fn);
     for (auto &prim : cut_list_) {
