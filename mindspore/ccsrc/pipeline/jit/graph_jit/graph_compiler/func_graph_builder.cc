@@ -249,10 +249,31 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::StoreNodePtr &node) {
 }
 
 ir::NodePtr FuncGraphBuilder::Mutate_(const ir::CompareNodePtr &node) {
-  std::vector<std::string> ops = {"less", "less_equal", "equal", "not_equal", "greater", "greater_equal"};
+  std::vector<std::string> ops = {
+    "less",
+    "less_equal",
+    "equal",
+    "not_equal",
+    "greater",
+    "greater_equal"
+#if (PY_MAJOR_VERSION == 3 && (PY_MINOR_VERSION == 7 || PY_MINOR_VERSION == 8))
+    ,
+    "in_",
+    "not_in_",
+    "is",
+    "is_not"
+#endif  // #if (PY_MAJOR_VERSION == 3 && (PY_MINOR_VERSION == 7 || PY_MINOR_VERSION == 8))
+  };
   auto left = GetAnfNode(node->GetLeftArg());
   auto right = GetAnfNode(node->GetRightArg());
-  CNodePtr n = func_graph_->NewCNodeInOrder({GraphUtils::GetMetaFuncGraph(ops[node->GetInstrArg()]), left, right});
+  const std::string &op = ops[node->GetInstrArg()];
+#if (PY_MAJOR_VERSION == 3 && (PY_MINOR_VERSION == 7 || PY_MINOR_VERSION == 8))
+  if (op == "is" || op == "is_not") {
+    auto prim = (op == "is") ? prim::kPrimIs_ : prim::kPrimIsNot;
+    return std::make_shared<MindNode>(func_graph_->NewCNodeInOrder(prim, {left, right}));
+  }
+#endif  // #if (PY_MAJOR_VERSION == 3 && (PY_MINOR_VERSION == 7 || PY_MINOR_VERSION == 8))
+  CNodePtr n = func_graph_->NewCNodeInOrder({GraphUtils::GetMetaFuncGraph(op), left, right});
   return std::make_shared<MindNode>(n);
 }
 
@@ -260,6 +281,11 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::UpdateNodePtr &node) {
   auto left = GetAnfNode(node->GetLeftArg());
   auto right = GetAnfNode(node->GetRightArg());
   AnfNodePtrList array = {left, right};
+#if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 7)
+  if (node->GetOpCode() == MAP_ADD) {
+    std::reverse(array.begin(), array.end());
+  }
+#endif  // #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 7)
   CNodePtr n = nullptr;
   if (node->GetOpCode() == LIST_EXTEND) {
     n = MergeList(array);
