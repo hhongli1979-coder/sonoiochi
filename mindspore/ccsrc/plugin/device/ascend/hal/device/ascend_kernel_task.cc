@@ -82,7 +82,7 @@ kernel::AddressPtr MallocMemoryForDeviceAddressWithOffset(const AddressAndStorag
     }
   }
 
-  if (addr_info == nullptr) {
+  if (addr_info->storage == nullptr) {
     return std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize());
   }
 
