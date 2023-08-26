@@ -16,6 +16,7 @@
  */
 #include "runtime/device/ms_device_shape_transfer.h"
 #include <functional>
+#include <unordered_map>
 #include <numeric>
 #include <utility>
 #include <algorithm>

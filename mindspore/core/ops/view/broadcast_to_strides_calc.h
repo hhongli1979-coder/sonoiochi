@@ -16,7 +16,8 @@
 #ifndef MINDSPORE_CORE_OPS_VIEW_BROADCAST_TO_STRIDES_CALC_H
 #define MINDSPORE_CORE_OPS_VIEW_BROADCAST_TO_STRIDES_CALC_H
 
-#include "view_strides_calculator.h"
+#include <vector>
+#include "ops/view/view_strides_calculator.h"
 
 namespace mindspore {
 namespace ops {

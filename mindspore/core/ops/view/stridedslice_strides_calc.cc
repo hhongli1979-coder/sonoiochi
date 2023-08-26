@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "ops/view/stridedslice_strides_calc.h"
+#include <vector>
+#include <memory>
 
 namespace mindspore::ops {
 constexpr size_t kStridedSliceInputsNum = 4;

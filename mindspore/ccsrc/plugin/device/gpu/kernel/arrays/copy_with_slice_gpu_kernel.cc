@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/gpu/kernel/arrays/copy_with_slice_gpu_kernel.h"
+#include <functional>
 #include "plugin/device/gpu/hal/device/cuda_driver.h"
 #include "utils/log_adapter.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/copy_with_slice_impl.cuh"

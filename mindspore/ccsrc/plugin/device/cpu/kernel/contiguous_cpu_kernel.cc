@@ -16,6 +16,7 @@
 
 #include "plugin/device/cpu/kernel/contiguous_cpu_kernel.h"
 #include <complex>
+#include <functional>
 #include "utils/log_adapter.h"
 #include "kernel/kernel.h"
 

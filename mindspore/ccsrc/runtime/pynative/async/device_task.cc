@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <string>
 #include "runtime/pynative/async/device_task.h"
 #include "include/common/profiler.h"
 

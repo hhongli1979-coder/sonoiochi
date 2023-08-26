@@ -15,6 +15,8 @@
  */
 
 #include "ops/view/selectview_strides_calc.h"
+#include <vector>
+#include <memory>
 
 namespace mindspore::ops {
 constexpr size_t kGatherInputsNum = 3;

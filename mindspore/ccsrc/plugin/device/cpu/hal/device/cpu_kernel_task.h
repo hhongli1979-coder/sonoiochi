@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_CPU_CPU_KERNEL_TASK_H_
 #include <vector>
 #include <memory>
+#include <utility>
 #include "include/backend/device_address.h"
 #include "ir/tensor_storage_info.h"
 #include "runtime/hardware/device_context.h"
@@ -26,7 +27,7 @@
 namespace mindspore::device::cpu {
 class CpuContiguousKernelTask : public pynative::KernelTask {
  public:
-  CpuContiguousKernelTask(std::shared_ptr<pynative::KernelTaskContext> context)
+  explicit CpuContiguousKernelTask(std::shared_ptr<pynative::KernelTaskContext> context)
       : pynative::KernelTask(std::move(context)) {}
   ~CpuContiguousKernelTask() = default;
 
@@ -34,7 +35,7 @@ class CpuContiguousKernelTask : public pynative::KernelTask {
 };
 class CpuCopyWithSliceKernelTask : public pynative::KernelTask {
  public:
-  CpuCopyWithSliceKernelTask(std::shared_ptr<pynative::KernelTaskContext> context)
+  explicit CpuCopyWithSliceKernelTask(std::shared_ptr<pynative::KernelTaskContext> context)
       : pynative::KernelTask(std::move(context)) {}
   ~CpuCopyWithSliceKernelTask() = default;
 

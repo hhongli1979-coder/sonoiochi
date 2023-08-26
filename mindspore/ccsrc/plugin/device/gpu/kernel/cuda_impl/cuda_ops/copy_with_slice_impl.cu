@@ -38,8 +38,9 @@ class VectorWrapper {
 };
 
 template <typename DataType>
-__global__ void CopyWithSliceKernelDFST(const size_t input_size, const DataType *src_addr, DataType *self_addr, size_t ndim,
-                                    VectorWrapper<kMaxDim> output_shape, VectorWrapper<kMaxDim> strides,
+__global__ void CopyWithSliceKernelDFST(const size_t input_size, const DataType *src_addr, DataType *self_addr,
+                                        size_t ndim,
+                                        VectorWrapper<kMaxDim> output_shape, VectorWrapper<kMaxDim> strides,
                                         size_t src_storage_offset, size_t dst_storage_offset) {
   for (size_t idx = blockIdx.x * blockDim.x + threadIdx.x; idx < input_size; idx += blockDim.x * gridDim.x) {
     int64_t tmp_idx = idx;
@@ -54,9 +55,10 @@ __global__ void CopyWithSliceKernelDFST(const size_t input_size, const DataType 
 }
 
 template <typename DataType>
-__global__ void CopyWithSliceKernelDTSF(const size_t input_size, const DataType *src_addr, DataType *self_addr, size_t src_ndim,
-                                    VectorWrapper<kMaxDim> input_shape, VectorWrapper<kMaxDim> src_strides,
-                                    size_t src_storage_offset, size_t dst_storage_offset) {
+__global__ void CopyWithSliceKernelDTSF(const size_t input_size, const DataType *src_addr, DataType *self_addr,
+                                        size_t src_ndim,
+                                        VectorWrapper<kMaxDim> input_shape, VectorWrapper<kMaxDim> src_strides,
+                                        size_t src_storage_offset, size_t dst_storage_offset) {
   for (size_t idx = blockIdx.x * blockDim.x + threadIdx.x; idx < input_size; idx += blockDim.x * gridDim.x) {
     int64_t tmp_idx = idx;
     int64_t offset = 0;
@@ -105,14 +107,14 @@ void CalCopyWithSlice(const size_t &input_size,
   VectorWrapper<kMaxDim> dst_strides(dst_storage_info->strides);
   bool src_is_contiguous = src_storage_info == nullptr || src_storage_info->is_contiguous;
   bool dst_is_contiguous = dst_storage_info->is_contiguous;
-  if(dst_is_contiguous && !src_is_contiguous) {
+  if (dst_is_contiguous && !src_is_contiguous) {
     VectorWrapper<kMaxDim> input_shape(src_storage_info->shape);
     VectorWrapper<kMaxDim> src_strides(src_storage_info->strides);
     size_t src_ndim = src_storage_info->shape.size();
     CopyWithSliceKernelDTSF<<<GET_BLOCKS(input_size), GET_THREADS, 0, cuda_stream>>>(
       input_size, src_addr, self_addr, src_ndim, input_shape, src_strides,
       src_storage_info->storage_offset, dst_storage_info->storage_offset);
-  } else if(!dst_is_contiguous && src_is_contiguous) {
+  } else if (!dst_is_contiguous && src_is_contiguous) {
     CopyWithSliceKernelDFST<<<GET_BLOCKS(input_size), GET_THREADS, 0, cuda_stream>>>(
       input_size, src_addr, self_addr, dst_ndim, output_shape, dst_strides,
       src_storage_info->storage_offset, dst_storage_info->storage_offset);

@@ -25,6 +25,7 @@
 #include <vector>
 #include <numeric>
 #include <optional>
+#include <unordered_map>
 #include "kernel/oplib/oplib.h"
 #include "ir/dtype.h"
 #include "kernel/kernel.h"

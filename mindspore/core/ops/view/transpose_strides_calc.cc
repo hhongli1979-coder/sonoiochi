@@ -15,6 +15,8 @@
  */
 
 #include "ops/view/transpose_strides_calc.h"
+#include <vector>
+#include <memory>
 
 namespace mindspore::ops {
 TensorStorageInfoPtr TransposeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {

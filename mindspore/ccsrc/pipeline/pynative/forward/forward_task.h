@@ -19,6 +19,7 @@
 
 #include <functional>
 #include <utility>
+#include <memory>
 #include "runtime/pynative/async/task.h"
 #include "pipeline/pynative/base.h"
 #include "backend/common/session/session_basic.h"

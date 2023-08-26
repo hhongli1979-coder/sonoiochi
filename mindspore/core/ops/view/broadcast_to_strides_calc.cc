@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-#include "broadcast_to_strides_calc.h"
+#include "ops/view/broadcast_to_strides_calc.h"
+#include <memory>
 
 namespace mindspore::ops {
 constexpr size_t kBroadCastToInputsNum = 1;

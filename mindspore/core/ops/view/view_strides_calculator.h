@@ -18,6 +18,7 @@
 
 #include <string>
 #include <memory>
+#include <vector>
 #include "ir/tensor.h"
 #include "utils/hash_map.h"
 #include "ir/value.h"

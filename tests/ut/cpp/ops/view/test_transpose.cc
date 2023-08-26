@@ -24,6 +24,9 @@ class TestViewTranspose : public TestView {
   TestViewTranspose() {}
 };
 
+/// Feature: transpose strides calculator
+/// Description: Test view transpose strides calculator is right
+/// Expectation: success
 TEST_F(TestViewTranspose, View) {
   auto prim = std::make_shared<Primitive>("Transpose");
   std::vector<int64_t> tensor_data = {1, 2, 3, 4};

@@ -41,7 +41,6 @@ template <typename DataType>
 __global__ void AsStridedKernel(const size_t input_size, const DataType *input_ptr, DataType *output_ptr, size_t ndim,
                                 VectorWrapper<kMaxDim> output_shape, VectorWrapper<kMaxDim> strides,
                                 size_t storage_offset) {
-  // TODO 越界判断
   for (size_t idx = blockIdx.x * blockDim.x + threadIdx.x; idx < input_size; idx += blockDim.x * gridDim.x) {
     int64_t tmp_idx = idx;
     int64_t offset = 0;

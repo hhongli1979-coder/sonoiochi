@@ -39,7 +39,7 @@ class KernelTaskContext {
         stream_(stream) {}
   ~KernelTaskContext() = default;
 
-  const device::DeviceContext *device_context() { return device_context_; };
+  const device::DeviceContext *device_context() { return device_context_; }
   void *stream() { return stream_; }
 
   const device::DeviceAddressPtr GetInputAddr(size_t idx) {
@@ -49,7 +49,7 @@ class KernelTaskContext {
     auto addr = input_addr_list_[idx];
     MS_EXCEPTION_IF_NULL(addr);
     return addr;
-  };
+  }
 
   const device::DeviceAddressPtr GetOutputAddr(size_t idx) {
     if (idx >= output_addr_list_.size()) {
@@ -58,7 +58,7 @@ class KernelTaskContext {
     auto addr = output_addr_list_[idx];
     MS_EXCEPTION_IF_NULL(addr);
     return addr;
-  };
+  }
 
   const TensorStorageInfoPtr GetInputStorage(size_t idx) {
     if (idx >= input_storage_list_.size()) {
@@ -67,7 +67,7 @@ class KernelTaskContext {
     }
     auto addr = input_storage_list_[idx];
     return addr;
-  };
+  }
 
  private:
   const device::DeviceContext *device_context_;
@@ -79,7 +79,8 @@ class KernelTaskContext {
 
 class KernelTask : public AsyncTask {
  public:
-  KernelTask(std::shared_ptr<KernelTaskContext> context) : AsyncTask(kKernelTask), context_(std::move(context)) {}
+  explicit KernelTask(std::shared_ptr<KernelTaskContext> context)
+      : AsyncTask(kKernelTask), context_(std::move(context)) {}
   ~KernelTask() override = default;
   void Run() override {}
 

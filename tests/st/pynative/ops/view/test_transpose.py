@@ -37,17 +37,17 @@ def test_transpose_single_op():
         def construct(self, x, y):
             return ops.transpose(x, y)
 
-    input = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
+    input_x = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
     input_perm = (0, 2, 1)
     net = Net()
-    expect_output = net(input, input_perm).asnumpy()
+    expect_output = net(input_x, input_perm).asnumpy()
     grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
-    expect_grad = grad_op(net)(input, input_perm)
+    expect_grad = grad_op(net)(input_x, input_perm)
 
     ms.set_context(mode=ms.PYNATIVE_MODE)
     net = Net()
-    output = net(input, input_perm).asnumpy()
-    grad = grad_op(net)(input, input_perm)
+    output = net(input_x, input_perm).asnumpy()
+    grad = grad_op(net)(input_x, input_perm)
     np.testing.assert_array_equal(output, expect_output)
     assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
 
@@ -71,18 +71,16 @@ def test_transpose_multiple_op():
             temp = (temp + 1) * 2
             return ops.transpose(temp, y)
 
-    input = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
+    input_x = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
     input_perm = (0, 2, 1)
     net = Net()
-    expect_output = net(input, input_perm).asnumpy()
+    expect_output = net(input_x, input_perm).asnumpy()
     grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
-    expect_grad = grad_op(net)(input, input_perm)
+    expect_grad = grad_op(net)(input_x, input_perm)
 
     ms.set_context(mode=ms.PYNATIVE_MODE)
     net = Net()
-    output = net(input, input_perm).asnumpy()
-    grad = grad_op(net)(input, input_perm)
+    output = net(input_x, input_perm).asnumpy()
+    grad = grad_op(net)(input_x, input_perm)
     np.testing.assert_array_equal(output, expect_output)
     assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
-
-

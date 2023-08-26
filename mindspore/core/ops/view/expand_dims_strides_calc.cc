@@ -15,6 +15,7 @@
  */
 
 #include "ops/view/expand_dims_strides_calc.h"
+#include <memory>
 
 namespace mindspore::ops {
 constexpr size_t kExpandDimsInputsNum = 2;

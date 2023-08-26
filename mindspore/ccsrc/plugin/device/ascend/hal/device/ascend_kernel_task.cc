@@ -15,6 +15,8 @@
  */
 
 #include "plugin/device/ascend/hal/device/ascend_kernel_task.h"
+#include <functional>
+#include <string>
 #include "transform/graph_ir/op_adapter_map.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_mod.h"
 #include "plugin/device/ascend/hal/device/ascend_launch_transdata.h"
@@ -147,7 +149,7 @@ bool AsStridedFunc(const AddressAndStorageInfoPtr &src_addr_info, const AddressA
   auto prim = std::make_shared<Primitive>(transform::kNameAsStrided);
   prim->set_attr("size", MakeValue(src_addr_info->storage->shape));
   prim->set_attr("stride", MakeValue(src_addr_info->storage->strides));
-  // TODO 是不是设置成0
+  // TODO(wangchangheng): 是不是设置成0
   prim->set_attr("storage_offset", MakeValue(static_cast<int64_t>(src_addr_info->storage_offset())));
 
   std::vector<std::string> input_device_formats = {src_addr_info->addr->format(), kOpFormat_DEFAULT, kOpFormat_DEFAULT,
@@ -291,8 +293,6 @@ bool LaunchTransData(const DeviceAddressPtr &input_address, const TensorStorageI
   MS_EXCEPTION_IF_NULL(input_address);
   MS_EXCEPTION_IF_NULL(output_address);
   MS_LOG(DEBUG) << "LaunchTransData begin";
-
-  auto input = MallocMemoryForDeviceAddress(input_address, device_context);
 
   int64_t groups = 1;
   if (input_address->format() == kOpFormat_FRAC_Z) {

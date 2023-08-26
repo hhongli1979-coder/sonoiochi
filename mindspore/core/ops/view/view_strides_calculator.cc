@@ -22,12 +22,7 @@ ViewStridesCalcFactory &ViewStridesCalcFactory::GetInstance() {
 }
 
 bool IsDynamic(const std::vector<int64_t> &shape) {
-  for (auto &value : shape) {
-    if (value < 0) {
-      return true;
-    }
-  }
-  return false;
+  return std::any_of(shape.begin(), shape.end(), [](int64_t value) { return value < 0; });
 }
 
 bool HasZero(const std::vector<int64_t> &value) {

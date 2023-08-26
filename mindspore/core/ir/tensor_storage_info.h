@@ -20,6 +20,7 @@
 #include <memory>
 #include <vector>
 #include <string>
+#include <utility>
 #include <sstream>
 
 namespace mindspore {
@@ -66,7 +67,7 @@ struct TensorStorageInfo {
     buf << "  is_contiguous=" << std::to_string(is_contiguous);
     buf << ")";
     return buf.str();
-  };
+  }
 
   std::vector<int64_t> shape;
   std::vector<int64_t> strides;

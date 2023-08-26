@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <memory>
+#include <utility>
 #include "include/backend/device_address.h"
 #include "ir/tensor_storage_info.h"
 #include "runtime/hardware/device_context.h"
@@ -27,7 +28,8 @@
 namespace mindspore::device::ascend {
 class AscendContiguousKernelTask : public pynative::KernelTask {
  public:
-  AscendContiguousKernelTask(std::shared_ptr<pynative::KernelTaskContext> context) : pynative::KernelTask(std::move(context)) {}
+  explicit AscendContiguousKernelTask(std::shared_ptr<pynative::KernelTaskContext> context)
+      : pynative::KernelTask(std::move(context)) {}
   ~AscendContiguousKernelTask() = default;
 
   bool RunWithRet() override;
@@ -35,7 +37,8 @@ class AscendContiguousKernelTask : public pynative::KernelTask {
 
 class AscendCopyWithSliceKernelTask : public pynative::KernelTask {
  public:
-  AscendCopyWithSliceKernelTask(std::shared_ptr<pynative::KernelTaskContext> context) : pynative::KernelTask(std::move(context)) {}
+  explicit AscendCopyWithSliceKernelTask(std::shared_ptr<pynative::KernelTaskContext> context)
+      : pynative::KernelTask(std::move(context)) {}
   ~AscendCopyWithSliceKernelTask() = default;
 
   bool RunWithRet() override;

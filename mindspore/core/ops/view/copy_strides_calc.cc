@@ -15,6 +15,8 @@
  */
 
 #include "ops/view/copy_strides_calc.h"
+#include <vector>
+#include <memory>
 
 namespace mindspore::ops {
 constexpr size_t kCopyInputsNum = 2;

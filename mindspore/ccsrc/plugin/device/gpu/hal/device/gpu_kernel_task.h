@@ -18,6 +18,7 @@
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_DEVICE_GPU_GPU_KERNEL_TASK_H_
 #include <vector>
 #include <memory>
+#include <utility>
 #include "include/backend/device_address.h"
 #include "ir/tensor_storage_info.h"
 #include "runtime/hardware/device_context.h"
@@ -26,7 +27,8 @@
 namespace mindspore::device::gpu {
 class GpuContiguousKernelTask : public pynative::KernelTask {
  public:
-  GpuContiguousKernelTask(std::shared_ptr<pynative::KernelTaskContext> context) : pynative::KernelTask(std::move(context)) {}
+  explicit GpuContiguousKernelTask(std::shared_ptr<pynative::KernelTaskContext> context)
+      : pynative::KernelTask(std::move(context)) {}
   ~GpuContiguousKernelTask() = default;
 
   bool RunWithRet() override;
@@ -34,7 +36,8 @@ class GpuContiguousKernelTask : public pynative::KernelTask {
 
 class GpuCopyWithSliceKernelTask : public pynative::KernelTask {
  public:
-  GpuCopyWithSliceKernelTask(std::shared_ptr<pynative::KernelTaskContext> context) : pynative::KernelTask(std::move(context)) {}
+  explicit GpuCopyWithSliceKernelTask(std::shared_ptr<pynative::KernelTaskContext> context)
+      : pynative::KernelTask(std::move(context)) {}
   ~GpuCopyWithSliceKernelTask() = default;
 
   bool RunWithRet() override;

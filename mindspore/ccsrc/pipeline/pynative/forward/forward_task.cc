@@ -16,6 +16,7 @@
 
 #include "pipeline/pynative/forward/forward_task.h"
 
+#include <string>
 #include <memory>
 #include "include/common/utils/tensor_future.h"
 #include "include/common/profiler.h"

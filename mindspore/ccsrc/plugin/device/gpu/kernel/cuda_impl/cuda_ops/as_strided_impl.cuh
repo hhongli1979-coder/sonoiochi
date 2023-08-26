@@ -17,8 +17,8 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_AS_STRIDED_IMPL_CUH_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_CUDA_IMPL_CUDA_OPS_AS_STRIDED_IMPL_CUH_
 
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 #include <vector>
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 #include "ir/tensor_storage_info.h"
 
 template <typename DataType>

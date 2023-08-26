@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_ARRAYS_COPY_GPU_KERNEL_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_ARRAYS_COPY_GPU_KERNEL_H_
 
+#include <unordered_map>
 #include "ir/tensor_storage_info.h"
 #include "kernel/kernel.h"
 
