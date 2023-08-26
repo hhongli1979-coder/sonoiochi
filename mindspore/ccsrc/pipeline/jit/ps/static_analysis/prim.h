@@ -27,9 +27,38 @@
 #include "utils/hash_map.h"
 #include "pipeline/jit/ps/static_analysis/evaluator.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "ops/op_def.h"
+#include "frontend/operator/ops_frontend_func_impl.h"
 
 namespace mindspore {
 namespace abstract {
+class PrimitiveFunctionEvaluator final : public TrivialPrimEvaluator {
+ public:
+  PrimitiveFunctionEvaluator(const PrimitivePtr &primitive, const mindspore::ops::OpDefPtr &op_def,
+                             const mindspore::ops::OpFrontendFuncImplPtr &frontend_func_impl)
+      : TrivialPrimEvaluator("PrimitiveFunctionEvaluator"),
+        prim_(primitive),
+        op_def_(op_def),
+        frontend_func_impl_(frontend_func_impl) {}
+  explicit PrimitiveFunctionEvaluator(const PrimitivePtr &primitive)
+      : TrivialPrimEvaluator("PrimitiveFunctionEvaluator"), prim_(primitive) {}
+  ~PrimitiveFunctionEvaluator() override = default;
+  MS_DECLARE_PARENT(PrimitiveFunctionEvaluator, TrivialPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) override;
+  PrimitivePtr prim() { return prim_; }
+
+  std::string ToString() const override { return identifier_ + "_PrimitiveFunction_" + prim_->name(); }
+
+ protected:
+  bool inplace_prim() const override { return prim_->inplace_prim(); }
+
+ private:
+  AbstractBasePtr CheckAndInfer(const PrimitivePtr &primitive, const AbstractBasePtrList &args);
+  PrimitivePtr prim_;
+  mindspore::ops::OpDefPtr op_def_{nullptr};
+  mindspore::ops::OpFrontendFuncImplPtr frontend_func_impl_{nullptr};
+};
+
 class StandardPrimEvaluator final : public TrivialPrimEvaluator {
  public:
   StandardPrimEvaluator(const PrimitivePtr &primitive, const StandardPrimitiveImplReg &eval_impl)
