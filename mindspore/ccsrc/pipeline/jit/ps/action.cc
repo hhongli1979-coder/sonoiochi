@@ -1546,7 +1546,9 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 #ifndef WITH_BACKEND
-  if (ms_context->backend_policy() != "ge") {
+  auto is_precompile_only = MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY);
+  if (ms_context->backend_policy() != "ge" && !is_precompile_only) {
+    MS_LOG(INFO) << "is_precompile_only:" << is_precompile_only;
 #endif
     // Compile the ANF graph
     (void)actions.emplace_back(std::make_pair(kTaskEmit, TaskEmitAction));
