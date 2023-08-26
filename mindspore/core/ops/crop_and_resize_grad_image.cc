@@ -128,15 +128,14 @@ abstract::ShapePtr CropAndResizeGradImageInferShape(const PrimitivePtr &primitiv
                                                     const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  MS_EXCEPTION_IF_NULL(input_args[ImagekGrads]);
-  auto input_shape0 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[ImagekGrads]->BuildShape())[kShape];
-  MS_EXCEPTION_IF_NULL(input_args[ImagekBoxes]);
-  auto input_shape1 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[ImagekBoxes]->BuildShape())[kShape];
-  MS_EXCEPTION_IF_NULL(input_args[ImagekBoxIndex]);
-  auto input_shape2 = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[ImagekBoxIndex]->BuildShape())[kShape];
-  MS_EXCEPTION_IF_NULL(input_args[ImagekImagesSize]);
-  auto input_shape3 =
-    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[ImagekImagesSize]->BuildShape())[kShape];
+  const int64_t ImagekInputNums = 4;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, ImagekInputNums, prim_name);
+
+  auto input_shape0 = CheckAndConvertUtils::GetShapeFromInputArg(input_args[ImagekGrads]);
+  auto input_shape1 = CheckAndConvertUtils::GetShapeFromInputArg(input_args[ImagekBoxes]);
+  auto input_shape2 = CheckAndConvertUtils::GetShapeFromInputArg(input_args[ImagekBoxIndex]);
+  auto input_shape3 = CheckAndConvertUtils::GetShapeFromInputArg(input_args[ImagekImagesSize]);
+
   if (IsDynamicRank(input_shape0) || IsDynamicRank(input_shape1) || IsDynamicRank(input_shape2) ||
       IsDynamicRank(input_shape3)) {
     return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
@@ -148,6 +147,7 @@ abstract::ShapePtr CropAndResizeGradImageInferShape(const PrimitivePtr &primitiv
   CheckShapes(prim_name, input_shape0, input_shape1, input_shape2, input_shape3);
 
   auto dtype_value = primitive->GetAttr("T");
+  MS_EXCEPTION_IF_NULL(dtype_value);
   auto output_type = dtype_value->cast<TypePtr>();
   auto type_size = GetTypeByte(output_type);
   if (type_size == 0) {
@@ -182,7 +182,9 @@ TypePtr CropAndResizeGradImageInferType(const PrimitivePtr &prim, const std::vec
                                                    prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("image_size", input_args[ImagekImagesSize]->BuildType(), {kInt32},
                                                    prim_name);
-  auto out_T = prim->GetAttr("T")->cast<TypePtr>();
+  auto dtype_value = prim->GetAttr("T");
+  MS_EXCEPTION_IF_NULL(dtype_value);
+  auto out_T = dtype_value->cast<TypePtr>();
   (void)CheckAndConvertUtils::CheckSubClass("T", out_T, valid_types, prim_name);
   return out_T;
 }

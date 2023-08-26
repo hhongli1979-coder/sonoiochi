@@ -102,6 +102,7 @@ class CropAndResizeInfer : public abstract::OpInferBase {
       MS_EXCEPTION_IF_NULL(value_tuple);
       const auto &elements = value_tuple->value();
       for (const auto &element : elements) {
+        MS_EXCEPTION_IF_NULL(element);
         if (element->isa<Int64Imm>()) {
           crop_size.push_back(GetValue<int64_t>(element));
         } else {

@@ -613,6 +613,16 @@ ShapeMap CheckAndConvertUtils::ConvertShapePtrToShapeMap(const BaseShapePtr &sha
   return shape_map;
 }
 
+ShapeVector CheckAndConvertUtils::GetShapeFromInputArg(const AbstractBasePtr &input_arg) {
+  MS_EXCEPTION_IF_NULL(input_arg);
+  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_arg->BuildShape());
+  if (shape_map.empty()) {
+    MS_EXCEPTION(ValueError) << "shape_map is empty";
+  }
+  auto input_shape = shape_map[kShape];
+  return input_shape;
+}
+
 abstract::ShapePtr CheckAndConvertUtils::GetTensorInputShape(const std::string &prim_name,
                                                              const std::vector<AbstractBasePtr> &input_args,
                                                              size_t index) {
