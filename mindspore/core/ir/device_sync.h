@@ -46,6 +46,7 @@ class DeviceSync {
 
   virtual void *GetMutablePtr() const = 0;
   virtual void ClearDeviceMemory() = 0;
+  virtual const std::string &format() const = 0;
 
   // The related interface of reference count operation.
   void set_original_ref_count(size_t original_ref_count) { original_ref_count_ = original_ref_count; }

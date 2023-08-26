@@ -90,6 +90,42 @@ bool EnableTupleBroaden(const abstract::AbstractBasePtr &abs) {
   return abs->isa<abstract::AbstractTuple>() && abs->cast<abstract::AbstractTuplePtr>()->ContainsAllBroadenTensors();
 }
 
+void SetAbstractFormat(const ValuePtr &value, const AbstractBasePtr &abstract) {
+  MS_EXCEPTION_IF_NULL(value);
+  MS_EXCEPTION_IF_NULL(abstract);
+  if (value->isa<ValueSequence>()) {
+    if (!abstract->isa<abstract::AbstractSequence>()) {
+      MS_LOG(EXCEPTION) << "Value is sequence but abstract is not";
+    }
+    auto value_sequence = value->cast<ValueSequencePtr>();
+    auto value_list = value_sequence->value();
+
+    auto abs_sequence = abstract->cast<abstract::AbstractSequencePtr>();
+    if (abs_sequence->dynamic_len()) {
+      return;
+    }
+
+    auto abs_elements = abs_sequence->elements();
+    if (value_list.size() != abs_elements.size()) {
+      MS_LOG(EXCEPTION) << "Sequence value size " << value_list.size() << " not equal to " << abs_elements.size();
+    }
+
+    auto seq_size = value_list.size();
+    for (size_t i = 0; i < seq_size; ++i) {
+      SetAbstractFormat(value_list[i], abs_elements[i]);
+    }
+  } else {
+    if (value->isa<tensor::Tensor>()) {
+      auto tensor = value->cast<tensor::TensorPtr>();
+      if (tensor->device_address() != nullptr) {
+        abstract->set_user_data(kUserDataFormat, MakeValue(tensor->device_address()->format()));
+        MS_LOG(DEBUG) << "Update abstract format " << tensor->device_address()->format() << " for "
+                      << tensor->ToString();
+      }
+    }
+  }
+}
+
 void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<ValuePtr> &arguments) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> new_paras;
@@ -102,16 +138,21 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
       continue;
     }
 
+    AbstractBasePtr param_abs = param_node->abstract();
+    MS_EXCEPTION_IF_NULL(param_abs);
     // Handle the Parameter from input arguments.
     if (i < arguments.size()) {
       auto param_value = dyn_cast<tensor::MetaTensor>(arguments[i]);
-      if (param_value != nullptr && param_value->is_parameter()) {
-        param_node->set_default_param(param_value);
+      if (param_value != nullptr) {
+        if (param_value->is_parameter()) {
+          param_node->set_default_param(param_value);
+        } else {
+          // Set format for graph input.
+          SetAbstractFormat(arguments[i], param_abs);
+        }
       }
     }
 
-    AbstractBasePtr param_abs = param_node->abstract();
-    MS_EXCEPTION_IF_NULL(param_abs);
     if (param_abs->BuildValue() == kValueAny || EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
       new_paras.push_back(param_node);
     } else {
@@ -179,6 +220,7 @@ void TaskEmitActionForMindRT(const ResourcePtr &resource) {
     // Check the dynamic len attr for tuple in control flow.
     backend_adapter::CheckDynamicLenUnify(resource);
   }
+
   auto actor_info = mindrt_bc_ptr->CompileGraphs(resource->func_graph());
   resource->SetResult(kOutput, actor_info);
   resource->SetResult(kActorInfo, actor_info);

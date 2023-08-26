@@ -385,6 +385,14 @@ void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
     bool is_weight = common::AnfAlgo::IsParameterWeight(parameter);
     kernel_info->set_feature_map_flag(!is_weight);
     types.push_back(is_weight ? kTypeUnknown : common::AnfAlgo::GetOutputInferDataType(parameter, 0));
+
+    auto abstract = parameter->abstract();
+    if (abstract->has_user_data(kUserDataFormat)) {
+      const auto &format_value = abstract->user_data<Value>(kUserDataFormat);
+      const auto &format = GetValue<std::string>(format_value);
+      formats = {format};
+      MS_LOG(DEBUG) << "Update parameter " << parameter->name() << " format " << format << " from abstract";
+    }
   }
   // set parameter initaial device data type
   auto abs = node->abstract();
