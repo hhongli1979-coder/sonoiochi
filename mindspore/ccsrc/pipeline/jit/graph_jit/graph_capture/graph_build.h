@@ -55,6 +55,7 @@ class GraphBuilder {
   static py::object GetFuncInfo(ValueNode *func_node);
 
   static bool HandleCallClass(CallNode *call_node);
+  static bool IsByteCodeImplemented(int bytecode);
 
  private:
   GraphBuilder *root_;
