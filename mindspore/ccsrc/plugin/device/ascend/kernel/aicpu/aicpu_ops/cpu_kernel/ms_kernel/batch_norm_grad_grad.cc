@@ -85,7 +85,7 @@ uint32_t BatchNormGradGradCpuKernel::ParallelCompute(const CpuKernelContext &ctx
   if (data_format == "NCHW") {
     if (is_training) {
       TrainingComputeNCHW<T>(ctx);
-    } else if (!is_training) {
+    } else {
       InferenceComputeNCHW<T>(ctx);
     }
   } else if (data_format == "NHWC") {
@@ -105,7 +105,7 @@ uint32_t BatchNormGradGradCpuKernel::ParallelCompute(const CpuKernelContext &ctx
       auto sharder_BNGG = [&](int start, int end) {
         if (is_training) {
           TrainingComputeNHWC<T>(ctx, start, end);
-        } else if (!is_training) {
+        } else {
           InferenceComputeNHWC<T>(ctx, start, end);
         }
       };
@@ -115,7 +115,7 @@ uint32_t BatchNormGradGradCpuKernel::ParallelCompute(const CpuKernelContext &ctx
     } else {
       if (is_training) {
         TrainingComputeNHWC<T>(ctx, 0, C_num);
-      } else if (!is_training) {
+      } else {
         InferenceComputeNHWC<T>(ctx, 0, C_num);
       }
     }

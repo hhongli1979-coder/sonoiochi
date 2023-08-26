@@ -254,10 +254,6 @@ uint32_t AffineGridGradCpuKernel::DoCompute_5D(const CpuKernelContext &ctx, Eige
 
   Eigen::MatrixXf y_grad(D * H * W, col_num_3);
   Eigen::MatrixXf result(row_num_4, col_num_3);
-  float result_0;
-  float result_1;
-  float result_2;
-  float result_3;
   int64_t k_num = 0;
 
   for (int64_t n = 0; n < N; n++) {
@@ -270,10 +266,10 @@ uint32_t AffineGridGradCpuKernel::DoCompute_5D(const CpuKernelContext &ctx, Eige
     }
     result = all * y_grad;
     for (int64_t k = 0; k < col_num_3; k++) {
-      result_0 = result(0, k);
-      result_1 = result(row_num_1, k);
-      result_2 = result(row_num_2, k);
-      result_3 = result(row_num_3, k);
+      float result_0 = result(0, k);
+      float result_1 = result(row_num_1, k);
+      float result_2 = result(row_num_2, k);
+      float result_3 = result(row_num_3, k);
       *(output + k_num) = static_cast<T>(result_0);
       *(output + k_num + col_num_1) = static_cast<T>(result_1);
       *(output + k_num + col_num_2) = static_cast<T>(result_2);
@@ -369,9 +365,6 @@ uint32_t AffineGridGradCpuKernel::DoCompute_4D(const CpuKernelContext &ctx, Eige
 
   Eigen::MatrixXf y_grad(H * W, col_num_2);
   Eigen::MatrixXf result(row_num_3, col_num_2);
-  float result_0;
-  float result_1;
-  float result_2;
   int64_t k_num = 0;
 
   for (int64_t n = 0; n < N; n++) {
@@ -382,9 +375,9 @@ uint32_t AffineGridGradCpuKernel::DoCompute_4D(const CpuKernelContext &ctx, Eige
     result = all * y_grad;
 
     for (int64_t k = 0; k < col_num_2; k++) {
-      result_0 = result(0, k);
-      result_1 = result(row_num_1, k);
-      result_2 = result(row_num_2, k);
+      float result_0 = result(0, k);
+      float result_1 = result(row_num_1, k);
+      float result_2 = result(row_num_2, k);
       *(output + k_num) = static_cast<T>(result_0);
       *(output + k_num + col_num_1) = static_cast<T>(result_1);
       *(output + k_num + col_num_2) = static_cast<T>(result_2);

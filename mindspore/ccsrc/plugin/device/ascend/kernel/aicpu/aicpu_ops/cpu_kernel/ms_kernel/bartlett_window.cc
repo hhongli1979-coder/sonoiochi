@@ -92,7 +92,7 @@ uint32_t BartlettWindowCpuKernel::BartlettWindowCompute(const CpuKernelContext &
   auto output_y = reinterpret_cast<DT_VAL *>(output_info->GetData());
   AttrValue *attr_per = ctx.GetAttr("periodic");
   bool attr_per_value = (attr_per == nullptr) ? true : attr_per->GetBool();
-  const int64_t window_length = (*input_x);
+  const int64_t window_length = static_cast<int64_t>(*input_x);
 
   if (*input_x == 1) {
     *output_y = static_cast<DT_VAL>(1.);

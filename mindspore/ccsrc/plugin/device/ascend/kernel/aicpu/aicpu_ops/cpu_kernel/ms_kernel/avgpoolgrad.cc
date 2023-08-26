@@ -130,10 +130,12 @@ uint32_t CheckAvgPoolGrad(const CpuKernelContext &ctx) {
   // check data format string, optional
   AttrValue *attr_data_format = ctx.GetAttr("data_format");
   std::string data_format_NCHW("NCHW"), data_format_NHWC("NHWC");
+  std::string data_format;
+
   if (attr_data_format == nullptr) {
-    std::string data_format = data_format_NHWC;
+    data_format = data_format_NHWC;
   } else {
-    std::string data_format = attr_data_format->GetString();
+    data_format = attr_data_format->GetString();
     bool data_format_cond = (data_format_NCHW == data_format) || (data_format_NHWC == data_format);
     if (!data_format_cond) {
       KERNEL_LOG_ERROR(
