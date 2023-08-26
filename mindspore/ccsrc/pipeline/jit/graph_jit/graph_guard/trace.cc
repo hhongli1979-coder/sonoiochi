@@ -309,7 +309,7 @@ static bool support_create_primitive(PyObject *obj) {
 }
 
 static PyObject *RichCompare(PyObject *left, PyObject *right, int oparg) {
-#if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 7)
+#if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 9)
   int stat;
   switch (oparg) {
     case PyCmp_IS:
