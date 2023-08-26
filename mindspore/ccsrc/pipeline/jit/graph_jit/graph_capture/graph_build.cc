@@ -176,6 +176,13 @@ const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> GraphBuilde
 #endif
 };
 
+bool GraphBuilder::IsByteCodeImplemented(int bytecode) {
+  if (bytecode_meth_map_.find(bytecode) != bytecode_meth_map_.end()) {
+    return bytecode_meth_map_.find(bytecode)->second != &GraphBuilder::NotImplementBytecode;
+  }
+  return false;
+}
+
 ValueNode *GraphBuilder::NewValueNode(AObject *o, int op, int arg, std::vector<ValueNode *> p) {
   ValueNode *v;
   if (Utils::IsCallOp(op)) {
