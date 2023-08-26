@@ -812,7 +812,7 @@ static AbstractNode *findLoopEnd(AbstractNode *loop_begin) {
 }
 
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 7)
-static InstrNode *FindBlock(InstrNode *stop_trace_at, int *stack_off) {
+static InstrNode *FindBlock(InstrNode *stop_trace_at, int *stack_off, bool is_loop) {
   InstrNode *block_end = nullptr;
   switch (stop_trace_at->getOpcode()) {
     case SETUP_EXCEPT:
@@ -836,6 +836,8 @@ static InstrNode *FindBlock(InstrNode *stop_trace_at, int *stack_off) {
       *stack_off = -1;
       break;
     default:
+      // loop_body = { loop_begin, loop_body_end }
+      block_end = is_loop ? reinterpret_cast<InstrNode *>(findLoopEnd(stop_trace_at)) : nullptr;
       break;
   }
   return block_end;
@@ -895,16 +897,9 @@ static InstrNode *findTryBlockEnd(InstrNode *n) {
   normally_finally_block_start = reinterpret_cast<InstrNode *>(res->getNext());
   return findFinallyBlockEnd(reraise_finally_block_start, normally_finally_block_start);
 }
-#endif
 
-// BUG: loop variable analyze
-bool CodeGenerator::breakAtInterpretBlocks(InstrNode *stop_trace_at, const FrameStates &f, bool is_loop) {
-  InstrNode *block_end;
-  int stack_off = 0;
-#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 7)
-  block_end = FindBlock(stop_trace_at, &stack_off);
-#endif
-
+static InstrNode *FindBlock(InstrNode *stop_trace_at, int *stack_off, bool is_loop) {
+  InstrNode *block_end = nullptr;
   switch (stop_trace_at->getOpcode()) {
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION > 7)
     case SETUP_FINALLY:
@@ -912,19 +907,28 @@ bool CodeGenerator::breakAtInterpretBlocks(InstrNode *stop_trace_at, const Frame
       break;
     case SETUP_WITH:
       block_end = findWithBlockEnd(stop_trace_at);
-      stack_off = -1;
+      *stack_off = -1;
       break;
 #endif
     case FOR_ITER:
       block_end = reinterpret_cast<InstrNode *>(stop_trace_at->getJump()->getPres()[0]);
-      stack_off = -1;
+      *stack_off = -1;
       break;
     default:
-      // TODO(30316449): loop body analizy, loop body compile
       // loop_body = { loop_begin, loop_body_end }
       block_end = is_loop ? reinterpret_cast<InstrNode *>(findLoopEnd(stop_trace_at)) : nullptr;
       break;
   }
+  return block_end;
+}
+#endif
+
+// BUG: loop variable analyze
+bool CodeGenerator::breakAtInterpretBlocks(InstrNode *stop_trace_at, const FrameStates &f, bool is_loop) {
+  InstrNode *block_end;
+  int stack_off = 0;
+  block_end = FindBlock(stop_trace_at, &stack_off, is_loop);
+
   if (block_end == nullptr) {
     return false;
   }
