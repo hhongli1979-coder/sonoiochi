@@ -1471,6 +1471,41 @@ REG_BPROP_BUILDER("SelectView").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
     dout = ib->ExpandDims(dout, axis_v);
   }
 
+  auto is_axis_mutable = IsMutable(axis);
+  if ((!is_axis_mutable && (IsDynamicRank(x_shp) || IsDynamicRank(ind_shp) || IsDynamicRank(out_shp))) ||
+      (is_axis_mutable && (IsDynamic(x_shp) || IsDynamic(ind_shp) || IsDynamic(out_shp)))) {
+    auto batch_dims_tensor = ib->Tensor(batch_dims, kInt64);
+    if (ind_shp.empty()) {
+      indices = ib->Emit("ExpandDims", {indices, ib->Tensor(-1)});
+      auto out_shp1 = ib->ShapeCalc(g_regenerate_output, {x, indices, axis, batch_dims_tensor}, {kIndex2, kIndex3})[0];
+      dout = ib->Reshape(dout, out_shp1);
+    }
+
+    // Calculate perm.
+    auto perms = ib->ShapeCalc(g_perms, {x, dout, indices, axis, batch_dims_tensor}, {kIndex3, kIndex4});
+    const size_t perm_num = 2;
+    MS_EXCEPTION_IF_CHECK_FAIL(perms.size() == perm_num, "Perms number should be 2 for gradient of Gather.");
+    auto perm_1 = perms[0];
+    auto perm_2 = perms[1];
+    auto values_transpose = ib->Transpose(dout, perm_1);
+    NodePtr x_grad = nullptr;
+    if (batch_dims > 0) {
+      x_grad = CalBatchGather(ib, values_transpose, indices, x, axis_v, batch_dims);
+    } else {
+      auto num_segment = CalcNumSegment(ib, x, axis);
+      x_grad = ib->UnsortedSegmentSum(values_transpose, indices, num_segment);
+    }
+    x_grad = ib->Transpose(x_grad, perm_2);
+    return {x_grad, ib->OutZeros(ori_indices), ib->OutZeros(axis)};
+  }
+
+  if (ind_shp.empty()) {
+    indices = ib->Emit("ExpandDims", {indices, ib->Tensor(-1)});
+    ind_shp = ib->GetShape(indices);
+    auto out_shp1 = RegenerateOutputShape(x_shp, ind_shp, axis_v);
+    dout = ib->Reshape(dout, out_shp1);
+  }
+
   if (ind_shp.empty()) {
     indices = ib->Emit("ExpandDims", {indices, ib->Tensor(-1)});
     ind_shp = ib->GetShape(indices);
