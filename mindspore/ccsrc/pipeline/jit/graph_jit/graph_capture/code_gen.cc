@@ -15,6 +15,7 @@
  */
 
 #include "pipeline/jit/graph_jit/graph_capture/code_gen.h"
+#include "pipeline/jit/graph_jit/graph_capture/graph_build.h"
 #include <algorithm>
 #include <set>
 #include <string>
@@ -730,6 +731,11 @@ void CodeGenerator::CutoffBytecodesIfGraphBreak() {
     call_compiled = reshapeCapturedBytecodes(f, reads);
   }
   instrs_.insert(instrs_.head(), &call_compiled);
+
+  if (!GraphBuilder::IsByteCodeImplemented(stop_trace_at->getOpcode())) {
+    // break graph directly when bytecode is not implemented
+    return;
+  }
 
   switch (stop_trace_at->getOpcode()) {
     case JUMP_IF_FALSE_OR_POP: /* fall-through */
