@@ -20,6 +20,7 @@
 #include "mindspore/core/ops/math_ops.h"
 #include "mindspore/core/ops/array_ops.h"
 #include "include/common/utils/anfalgo.h"
+#include "ops/gen_ops_primitive.h"
 
 namespace mindspore {
 namespace kernel {

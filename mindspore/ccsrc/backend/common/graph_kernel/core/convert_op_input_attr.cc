@@ -28,6 +28,7 @@
 #include "mindspore/core/ops/math_ops.h"
 #include "mindspore/core/ops/nn_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
+#include "ops/gen_ops_primitive.h"
 #include "ops/primitive_c.h"
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
