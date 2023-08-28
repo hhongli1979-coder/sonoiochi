@@ -555,6 +555,7 @@ class BACKEND_EXPORT FormatHelper {
 
  private:
   typedef struct FormatInfo_ {
+    FormatInfo_(std::string format, bool is_padded) : baseFormat(format), isPadded(is_padded) {}
     std::string baseFormat = kOpFormat_ND;
     bool isPadded = false;
   } FormatInfo;
