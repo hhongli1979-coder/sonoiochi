@@ -109,7 +109,7 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
 }
 
 uint64_t AscendProfiler::GetOptionsMask() const {
-  uint64_t mask = ACL_PROF_ACL_API | ACL_PROF_AICORE_METRICS;
+  uint64_t mask = ACL_PROF_ACL_API | ACL_PROF_AICORE_METRICS | ACL_PROF_MSPROFTX;
 
   nlohmann::json options_json;
   try {
