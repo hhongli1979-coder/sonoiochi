@@ -23,6 +23,10 @@
 
 namespace mindspore::ops {
 constexpr auto kNameDemo = "Demo";
+constexpr auto kNameHSigmoid = "HSigmoid";
+constexpr auto kNameHSigmoidGrad = "HSigmoidGrad";
 GVAR_DEF(PrimitivePtr, kPrimDemo, std::make_shared<Primitive>(kNameDemo));
+GVAR_DEF(PrimitivePtr, kPrimHSigmoid, std::make_shared<Primitive>(kNameHSigmoid));
+GVAR_DEF(PrimitivePtr, kPrimHSigmoidGrad, std::make_shared<Primitive>(kNameHSigmoidGrad));
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CCSRC_BACKEND_OPERATOR_OPS_BACKEND_DEF
