@@ -17,6 +17,7 @@
 #include "pipeline/jit/graph_jit/graph_compiler/inliner/func_inliner.h"
 #include <memory>
 #include <string>
+#include <algorithm>
 #include "pipeline/jit/graph_jit/graph_compiler/parser/byte_code_parser.h"
 #include "pybind11/pytypes.h"
 #include "utils/log_adapter.h"

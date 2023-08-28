@@ -22,9 +22,9 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "pipeline/jit/graph_jit/graph_compiler/ir/ctrl_flow.h"
-#include "pipeline/jit/graph_jit/graph_compiler/ir/custom_nodes.h"
-#include "pipeline/jit/graph_jit/graph_compiler/ir/value.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/ctrl_flow.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/custom_nodes.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/value.h"
 
 namespace mindspore {
 namespace jit {
