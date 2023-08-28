@@ -27,7 +27,7 @@
 #include "ops/math_ops.h"
 #include "ops/sequence_ops.h"
 #include "ops/structure_ops.h"
-#include "pipeline/jit/graph_jit/graph_compiler/ir/custom_nodes.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/custom_nodes.h"
 #include "pipeline/jit/graph_jit/graph_compiler/utils.h"
 #include "frontend/operator/composite/unpack_call.h"
 #include "include/common/debug/anf_ir_dump.h"

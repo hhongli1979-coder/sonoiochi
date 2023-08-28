@@ -15,12 +15,12 @@
  */
 
 #include "pipeline/jit/graph_jit/graph_capture/code_gen.h"
-#include "pipeline/jit/graph_jit/graph_capture/graph_build.h"
 #include <algorithm>
 #include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include "pipeline/jit/graph_jit/graph_capture/graph_build.h"
 
 namespace mindspore {
 namespace jit {

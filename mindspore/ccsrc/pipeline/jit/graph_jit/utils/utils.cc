@@ -34,7 +34,7 @@ std::string GetStopTraceReasonDesc(StopTraceReason res) {
 #include "stop_trace_reason.def"
 #undef STOP_TRACE_REASON_KIND
     default: {
-      MS_EXCEPTION_IF_CHECK_FAIL(false, "Undefined STOP_TRACE_REASON " + static_cast<uint8_t>(res));
+      MS_EXCEPTION_IF_CHECK_FAIL(false, "Undefined STOP_TRACE_REASON");
       return "";
     }
   }
@@ -49,7 +49,7 @@ std::string GetInlineReasonDesc(InlineReason res) {
 #include "inline_reason.def"
 #undef INLINE_REASON_KIND
     default: {
-      MS_EXCEPTION_IF_CHECK_FAIL(false, "Undefined INLINE_REASON " + static_cast<uint8_t>(res));
+      MS_EXCEPTION_IF_CHECK_FAIL(false, "Undefined INLINE_REASON");
       return "";
     }
   }
@@ -64,7 +64,7 @@ std::string GetLoopUnrollingReasonDesc(LoopUnrollingReason res) {
 #include "loop_unrolling_reason.def"
 #undef LOOP_UNROLLING_REASON_KIND
     default: {
-      MS_EXCEPTION_IF_CHECK_FAIL(false, "Undefined LOOP_UNROLLING_REASON " + static_cast<uint8_t>(res));
+      MS_EXCEPTION_IF_CHECK_FAIL(false, "Undefined LOOP_UNROLLING_REASON");
       return "";
     }
   }

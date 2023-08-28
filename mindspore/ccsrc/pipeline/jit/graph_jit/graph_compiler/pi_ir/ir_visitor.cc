@@ -13,7 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "pipeline/jit/graph_jit/graph_compiler/ir/ir_visitor.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/ir_visitor.h"
+#include <algorithm>
 
 namespace mindspore {
 namespace jit {

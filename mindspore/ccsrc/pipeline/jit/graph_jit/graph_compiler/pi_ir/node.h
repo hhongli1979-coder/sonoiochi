@@ -21,7 +21,7 @@
 #include <list>
 #include <string>
 #include <vector>
-#include "pipeline/jit/graph_jit/graph_compiler/ir/type.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/type.h"
 #include "utils/hashing.h"
 
 namespace mindspore {

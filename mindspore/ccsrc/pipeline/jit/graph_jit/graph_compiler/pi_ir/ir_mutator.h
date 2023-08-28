@@ -16,10 +16,10 @@
 #ifndef MINDSPORE_JIT_GRAPH_IR_MUTATOR_H_
 #define MINDSPORE_JIT_GRAPH_IR_MUTATOR_H_
 
-#include "pipeline/jit/graph_jit/graph_compiler/ir/ctrl_flow.h"
-#include "pipeline/jit/graph_jit/graph_compiler/ir/custom_nodes.h"
-#include "pipeline/jit/graph_jit/graph_compiler/ir/functor.h"
-#include "pipeline/jit/graph_jit/graph_compiler/ir/value.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/ctrl_flow.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/custom_nodes.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/functor.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/value.h"
 
 namespace mindspore {
 namespace jit {
