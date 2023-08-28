@@ -29,7 +29,6 @@
 #include "ir/cell.h"
 #include "runtime/pynative/async/async_queue.h"
 #include "ops/view/view_strides_calculator.h"
-#include "pipeline/pynative/forward/forward_task.h"
 
 namespace mindspore {
 namespace pynative {
@@ -38,8 +37,6 @@ using GradExecutorPtr = std::shared_ptr<GradExecutor>;
 using GradExecutorWeakPtr = std::weak_ptr<GradExecutor>;
 
 using MindrtBackendMap = std::map<std::string, std::shared_ptr<compile::MindRTBackend>>;
-
-using IndexPromiseMap = mindspore::HashMap<size_t, DeviceAddressPromisePtr>;
 
 class ForwardExecutor {
  public:
@@ -126,10 +123,9 @@ class ForwardExecutor {
   void PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info);
   void PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) const;
   void OpRunInfoUsePrimC(const FrontendOpRunInfoPtr &op_run_info) const;
-  void CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op_run_info, const ViewPromiseInfoPtr &promise_info);
+  void CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op_run_info);
   void PrepareViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
-                            const ViewPromiseInfoPtr &promise_info, const TensorStorageInfoPtr &storage_info,
-                            const KernelTaskType &task_type);
+                            const TensorStorageInfoPtr &storage_info, const KernelTaskType &task_type);
   void DispatchViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type);
   void ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type,
                                 bool enable_async);
@@ -137,19 +133,14 @@ class ForwardExecutor {
 
   bool ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const ops::StridesCalcFunc &func_info);
   void RefreshTensorContiguous(const tensor::Tensor *tensor);
-  void CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
-                              const ViewPromiseInfoPtr &promise_info, const TensorStorageInfoPtr &storage_info,
+  void CreateViewOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
+                              const tensor::TensorPtr &input_tensor, const TensorStorageInfoPtr &storage_info,
                               const KernelTaskType &task_type);
 
-  void DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run_info, const ViewPromiseInfoPtr &promise_info,
-                               const tensor::TensorPtr &input_tensor, const tensor::TensorPtr &output_tensor,
+  void DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
                                const size_t &input_idx);
-  void CreateDeviceAddressForViewInputAsync(const FrontendOpRunInfoPtr &op_run_info,
-                                            const ViewPromiseInfoPtr &promise_info,
-                                            const tensor::TensorPtr &input_tensor,
-                                            const tensor::TensorPtr &output_tensor, const size_t &input_idx);
-  void CreateDeviceAddressForViewInputSync(const FrontendOpRunInfoPtr &op_run_info,
-                                           const tensor::TensorPtr &input_tensor, const size_t &input_idx);
+  void CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
+                                       const size_t &input_idx, bool enable_async);
   void RunContiguousTask(const tensor::Tensor *tensor, bool enable_async);
 
  private:

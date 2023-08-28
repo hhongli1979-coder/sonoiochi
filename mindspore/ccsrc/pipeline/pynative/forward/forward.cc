@@ -29,6 +29,7 @@
 #include "include/common/utils/python_fallback_running.h"
 #include "backend/graph_compiler/transform.h"
 #include "utils/ms_context.h"
+#include "pipeline/pynative/forward/forward_task.h"
 #include "pipeline/pynative/predict_out_type_map.h"
 #include "include/common/utils/stub_tensor.h"
 #include "runtime/pynative/op_executor.h"
@@ -401,9 +402,9 @@ void ForwardExecutor::DispatchBackendTask(const FrontendOpRunInfoPtr &op_run_inf
   backend_queue_->Push(backend_task);
 }
 
-void ForwardExecutor::CreateDeviceAddressForViewInputSync(const FrontendOpRunInfoPtr &op_run_info,
-                                                          const tensor::TensorPtr &input_tensor,
-                                                          const size_t &input_idx) {
+void ForwardExecutor::CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr &op_run_info,
+                                                      const tensor::TensorPtr &input_tensor, const size_t &input_idx,
+                                                      bool enable_async) {
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {op_run_info->base_op_run_info.device_target, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context);
@@ -412,43 +413,15 @@ void ForwardExecutor::CreateDeviceAddressForViewInputSync(const FrontendOpRunInf
   auto address_size = GetTypeByte(TypeIdToType(input_tensor->data_type())) * SizeOf(input_tensor->shape());
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, address_size, kOpFormat_DEFAULT, input_tensor->data_type(), input_tensor->shape());
-  input_tensor->set_device_address(device_address);
-
-  const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
-  MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
-  cur_mind_rt_backend->RunAllocMemTask(device_context, input_tensor, false);
-}
-
-void ForwardExecutor::CreateDeviceAddressForViewInputAsync(const FrontendOpRunInfoPtr &op_run_info,
-                                                           const ViewPromiseInfoPtr &promise_info,
-                                                           const tensor::TensorPtr &input_tensor,
-                                                           const tensor::TensorPtr &output_tensor,
-                                                           const size_t &input_idx) {
-  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {op_run_info->base_op_run_info.device_target, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(promise_info);
-
-  device_context->Initialize();
-  auto address_size = GetTypeByte(TypeIdToType(input_tensor->data_type())) * SizeOf(input_tensor->shape());
-  auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, address_size, kOpFormat_DEFAULT, input_tensor->data_type(), input_tensor->shape());
-
-  auto input_promise_iter = promise_info->input_promises.find(input_idx);
-  if (input_promise_iter != promise_info->input_promises.end()) {
-    MS_EXCEPTION_IF_NULL(input_promise_iter->second);
-    input_promise_iter->second->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
-  }
-
-  auto output_promise_iter = promise_info->output_promises.find(input_idx);
-  if (output_promise_iter != promise_info->output_promises.end()) {
-    MS_EXCEPTION_IF_NULL(output_promise_iter->second);
-    output_promise_iter->second->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
+  if (!op_run_info->device_sync_promises.empty()) {
+    MS_LOG(DEBUG) << "Has promise and update tensor address.";
+    const auto &output_promise = op_run_info->device_sync_promises[input_idx];
+    output_promise->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
   }
 
   const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
-  cur_mind_rt_backend->RunAllocMemTask(device_context, input_tensor, true);
+  cur_mind_rt_backend->RunAllocMemTask(device_context, input_tensor, enable_async);
 }
 
 void ForwardExecutor::RunContiguousTask(const tensor::Tensor *tensor, bool enable_async) {
@@ -499,12 +472,10 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
   op_run_info->base_op_run_info.abstract =
     abstract::MakeAbstractTensor(std::make_shared<abstract::Shape>(storage_info->shape), view_input_tensor->Dtype());
   UpdateOutputStubNodeAbs(op_run_info);
-
-  auto promise_info = std::make_shared<ViewPromiseInfo>();
-  CreateInputAddressForViewOp(op_run_info, promise_info);
+  CreateInputAddressForViewOp(op_run_info);
 
   KernelTaskType task_type = GetViewOpTaskType(op_run_info->base_op_run_info.op_name);
-  PrepareViewOpOutputs(op_run_info, view_input_tensor, promise_info, storage_info, task_type);
+  PrepareViewOpOutputs(op_run_info, view_input_tensor, storage_info, task_type);
   if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
     DispatchViewKernelTask(op_run_info, task_type);
   } else {
@@ -897,12 +868,10 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,
   return RunOpInMsInner(op_run_info, backend_op_run_info);
 }
 
-void ForwardExecutor::CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op_run_info,
-                                                  const ViewPromiseInfoPtr &promise_info) {
+void ForwardExecutor::CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op_run_info) {
   if (op_run_info->base_op_run_info.input_tensor.empty()) {
     MS_LOG(EXCEPTION) << "input_tensor is empty";
   }
-  MS_EXCEPTION_IF_NULL(promise_info);
 
   // Default view output reuse first input storage info.
   const size_t input_idx = 0;
@@ -919,37 +888,21 @@ void ForwardExecutor::CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op
     auto future = promise->GetFuture();
     auto device_address_future = std::make_shared<DeviceAddressFuture>(std::move(future));
     input_tensor->set_address_future(device_address_future);
-    promise_info->input_promises[input_idx] = std::move(promise);
+    (void)op_run_info->device_sync_promises.emplace_back(std::move(promise));
+    DispatchAllocateMemTask(op_run_info, input_tensor, input_idx);
   } else {
-    CreateDeviceAddressForViewInputSync(op_run_info, input_tensor, input_idx);
+    CreateDeviceAddressForViewInput(op_run_info, input_tensor, input_idx, false);
   }
 }
 
 void ForwardExecutor::DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run_info,
-                                              const ViewPromiseInfoPtr &promise_info,
-                                              const tensor::TensorPtr &input_tensor,
-                                              const tensor::TensorPtr &output_tensor, const size_t &input_idx) {
-  static auto alloc_mem_func = [this](const FrontendOpRunInfoPtr &op_run_info, const ViewPromiseInfoPtr &promise_info,
-                                      const tensor::TensorPtr &input_tensor, const tensor::TensorPtr &output_tensor,
+                                              const tensor::TensorPtr &input_tensor, const size_t &input_idx) {
+  static auto alloc_mem_func = [this](const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
                                       const size_t &input_idx) {
-    MS_EXCEPTION_IF_NULL(promise_info);
-
-    if (promise_info->input_promises.find(input_idx) == promise_info->input_promises.end()) {
-      auto input_address = input_tensor->device_address();
-
-      auto output_promise_iter = promise_info->output_promises.find(input_idx);
-      if (output_promise_iter != promise_info->output_promises.end()) {
-        MS_EXCEPTION_IF_NULL(output_promise_iter->second);
-        output_promise_iter->second->SetValue(
-          std::make_shared<pynative::DeviceAddressFutureData>(input_address, nullptr));
-      }
-      return;
-    }
-    CreateDeviceAddressForViewInputAsync(op_run_info, promise_info, input_tensor, output_tensor, input_idx);
+    CreateDeviceAddressForViewInput(op_run_info, input_tensor, input_idx, true);
   };
 
-  auto view_task = std::make_shared<AllocViewMemBackendTask>(alloc_mem_func, op_run_info, promise_info, input_tensor,
-                                                             output_tensor, input_idx);
+  auto view_task = std::make_shared<AllocViewMemBackendTask>(alloc_mem_func, op_run_info, input_tensor, input_idx);
   backend_queue_->Push(view_task);
 }
 
@@ -982,51 +935,41 @@ void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
 
 void ForwardExecutor::PrepareViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info,
                                            const tensor::TensorPtr &input_tensor,
-                                           const ViewPromiseInfoPtr &promise_info,
                                            const TensorStorageInfoPtr &storage_info, const KernelTaskType &task_type) {
   MS_EXCEPTION_IF_NULL(input_tensor);
-  CreateViewOutputTensor(op_run_info, input_tensor, promise_info, storage_info, task_type);
+  CreateViewOutputTensor(op_run_info->base_op_run_info.abstract, &op_run_info->base_op_run_info.output_tensors,
+                         input_tensor, storage_info, task_type);
   TransformOutputValues(op_run_info);
   UpdateOutputStubNodeValue(op_run_info);
 }
 
-void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_info,
+void ForwardExecutor::CreateViewOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
                                              const tensor::TensorPtr &input_tensor,
-                                             const ViewPromiseInfoPtr &promise_info,
                                              const TensorStorageInfoPtr &storage_info,
                                              const KernelTaskType &task_type) {
   MS_EXCEPTION_IF_NULL(input_tensor);
-  MS_EXCEPTION_IF_NULL(promise_info);
 
   if (task_type == KernelTaskType::COPY_TASK) {
     MS_LOG(DEBUG) << "Ref view op use " << input_tensor->ToString() << " as output tensor.";
-    (void)op_run_info->base_op_run_info.output_tensors.emplace_back(input_tensor);
+    (void)outputs->emplace_back(input_tensor);
     return;
   }
-  auto create_tensor = [&op_run_info, input_tensor, storage_info, &promise_info, this](
-                         const TypePtr &type, const ShapeVector &shape_vector) {
+  auto create_tensor = [&outputs, input_tensor, storage_info, this](const TypePtr &type,
+                                                                    const ShapeVector &shape_vector) {
     auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
     output_tensor->set_storage_info(storage_info);
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
     output_tensor->set_contiguous_callback([this](const tensor::Tensor *tensor) { RefreshTensorContiguous(tensor); });
 
     if (input_tensor->address_future() != nullptr) {
-      DeviceAddressPromisePtr promise =
-        std::make_unique<DeviceAddressPromise>(std::promise<DeviceAddressFutureDataPtr>());
-      auto future = promise->GetFuture();
-      auto device_address_future = std::make_shared<DeviceAddressFuture>(std::move(future));
-      output_tensor->set_address_future(device_address_future);
-      // Support single input first
-      promise_info->output_promises[0] = std::move(promise);
-      DispatchAllocateMemTask(op_run_info, promise_info, input_tensor, output_tensor, 0);
+      output_tensor->set_address_future(input_tensor->address_future());
     } else {
       output_tensor->set_device_address(input_tensor->device_address());
     }
-    (void)op_run_info->base_op_run_info.output_tensors.emplace_back(output_tensor);
+    (void)outputs->emplace_back(output_tensor);
     MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
   };
 
-  auto abstract = op_run_info->base_op_run_info.abstract;
   MS_EXCEPTION_IF_NULL(abstract);
   if (abstract->isa<abstract::AbstractTensor>()) {
     auto abstract_tensor = abstract->cast<abstract::AbstractTensorPtr>();
