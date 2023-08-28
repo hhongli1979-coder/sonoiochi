@@ -386,11 +386,14 @@ TensorIndex TensorIndex::BroadCastTensor(const ShapeVector &broadcast_shape, con
 
 std::tuple<int64_t, py::object, ShapeVector> TensorIndex::GetValueTransferType(const TensorIndexType &py_value_type,
                                                                                int64_t op_type,
-                                                                               const TypePtr &data_type) {
+                                                                               const TypePtr &data_type, bool is_view) {
   ValueTransferType value_transfer_type = ValueTransferType::kByPass;
-  py::object value_transfer_arg;
+  py::object value_transfer_arg = py::none();;
   ShapeVector value_shape = {};
   if (py_value_type == TensorIndexType::Tensor) {
+    if (is_view) {
+      return std::make_tuple(static_cast<int>(value_transfer_type), value_transfer_arg, value_shape);
+    }
     value_transfer_arg = py::none();
     if (IsStubTensor(TensorIndex::py_value_handle_)) {
       value_shape = GetStubTensorInfo(TensorIndex::py_value_handle_).first;
@@ -1218,7 +1221,7 @@ py::object TensorIndex::SetitemBySliceWithTensor(const ShapeVector &data_shape, 
       py::make_tuple(slice_info.start()), py::make_tuple(slice_info.stop()), py::make_tuple(slice_info.step())));
     (void)data_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kCopyView));
     (void)data_transfer_args.emplace_back(py::none());
-    return py::make_tuple(py::none(), VectorToPyTuple<int64_t>(*value_transfer_types),
+    return py::make_tuple(py::str("view"), VectorToPyTuple<int64_t>(*value_transfer_types),
                           VectorToPyTuple<py::object>(*value_transfer_args), VectorToPyTuple(data_transfer_types),
                           VectorToPyTuple(data_transfer_args));
   }
@@ -1454,7 +1457,7 @@ py::object TensorIndex::GetItemByTuple(const ShapeVector &data_shape, const std:
 }
 
 py::object TensorIndex::GetItemByBool(const ShapeVector &data_shape, bool index) {
-  MS_LOG(DEBUG) << "(View) In branch get item by bool, data_shape: " << data_shape << " tensor_indexes: " << index;
+  MS_LOG(INFO) << "(View) In branch get item by bool, data_shape: " << data_shape << " tensor_indexes: " << index;
   constexpr int min_data_dim = 0;
   constexpr int max_data_dim = 7;
   int64_t data_dim = SizeToLong(data_shape.size());
@@ -1467,7 +1470,7 @@ py::object TensorIndex::GetItemByBool(const ShapeVector &data_shape, bool index)
 }
 
 py::object TensorIndex::GetItemByNumber(const ShapeVector &data_shape, int64_t index) {
-  MS_LOG(DEBUG) << "(View) In branch get item by number, data_shape: " << data_shape << " tensor_indexes: " << index;
+  MS_LOG(INFO) << "(View) In branch get item by number, data_shape: " << data_shape << " tensor_indexes: " << index;
   if (data_shape.empty()) {
     MS_EXCEPTION(TypeError) << "Cannot iterate over a scalar tensor.";
   }
@@ -1487,7 +1490,7 @@ py::object TensorIndex::GetItemByNumber(const ShapeVector &data_shape, int64_t i
 }
 
 py::object TensorIndex::GetItemBySlice(const ShapeVector &data_shape, const TensorIndex &py_index) {
-  MS_LOG(DEBUG) << "(View) In branch get item by slice, data_shape: " << data_shape << " tensor_indexes: " << py_index;
+  MS_LOG(INFO) << "(View) In branch get item by slice, data_shape: " << data_shape << " tensor_indexes: " << py_index;
   constexpr int min_data_dim = 1;
   constexpr int max_data_dim = 8;
   size_t data_dim = data_shape.size();
@@ -1553,11 +1556,11 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
   std::vector<int64_t> data_transfer_types;
   std::vector<py::object> data_transfer_args;
   if (py::isinstance<py::tuple>(py_index) && GetItemByTupleWithView(data_shape, py_index, &data_transfer_types, &data_transfer_args)) {
-    MS_LOG(DEBUG) << "(View) In branch get item by tuple with view, data_shape: " << data_shape
+    MS_LOG(INFO) << "(View) In branch get item by tuple with view, data_shape: " << data_shape
                   << " tensor_indexes: " << py_index;
     return py::make_tuple(py::none(), VectorToPyTuple(data_transfer_types), VectorToPyTuple(data_transfer_args));
   }
-  MS_LOG(DEBUG) << "(Tensor) Get item datashape is: " << data_shape << ", index is: " << py_index;
+  MS_LOG(INFO) << "(Tensor) Get item datashape is: " << data_shape << ", index is: " << py_index;
   py::object new_py_index = IsStubTensor(py_index) ? py::cast(ConvertStubTensor(py_index)) : py_index;
   TensorIndex::py_index_handle_ = new_py_index;
   TensorIndex::is_ascend_ = is_ascend;
@@ -1602,11 +1605,11 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
 py::object TensorIndex::SetItemByNumber(const ShapeVector &data_shape, const TypePtr &data_type, bool is_parameter,
                                         const TensorIndex &tensor_index, const TensorIndexType &py_value_type) {
   // If tensor is small, we use method in IntToTensor for faster
-  MS_LOG(DEBUG) << "(View) In branch set item by number, data_shape: " << data_shape << " tensor_indexes: " << tensor_index
+  MS_LOG(INFO) << "(View) In branch set item by number, data_shape: " << data_shape << " tensor_indexes: " << tensor_index
                 << "value: " << TensorIndex::py_value_handle_;
 
   std::tuple<int64_t, py::object, ShapeVector> value_transfer =
-    GetValueTransferType(py_value_type, set_item_by_non_tensor, data_type);
+    GetValueTransferType(py_value_type, set_item_by_non_tensor, data_type, true);
   std::vector<int64_t> value_transfer_types = {std::get<0>(value_transfer)};
   std::vector<py::object> value_transfer_args = {std::get<1>(value_transfer)};
   if (data_shape.empty()) {
@@ -1628,7 +1631,7 @@ py::object TensorIndex::SetItemByNumber(const ShapeVector &data_shape, const Typ
   (void)data_transfer_args.emplace_back(py::make_tuple(py::int_(transformed_number), py::int_(0)));
   (void)data_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kCopyView));
   (void)data_transfer_args.emplace_back(py::none());
-  return py::make_tuple(py::none(), VectorToPyTuple<int64_t>(value_transfer_types),
+  return py::make_tuple(py::str("view"), VectorToPyTuple<int64_t>(value_transfer_types),
                         VectorToPyTuple<py::object>(value_transfer_args), VectorToPyTuple(data_transfer_types),
                         VectorToPyTuple(data_transfer_args));
 }
@@ -1741,7 +1744,7 @@ py::object TensorIndex::SetItemByTuple(const ShapeVector &data_shape, const Type
   }
 
   std::tuple<int64_t, py::object, ShapeVector> value_transfer =
-    GetValueTransferType(py_value_type, set_item_by_non_tensor, data_type);
+    GetValueTransferType(py_value_type, set_item_by_non_tensor, data_type, false);
   constexpr size_t value_transfer_types_index = 0;
   constexpr size_t value_transfer_args_index = 1;
   constexpr size_t value_transfer_shapes_index = 2;
@@ -1763,7 +1766,7 @@ py::object TensorIndex::SetItemByTuple(const ShapeVector &data_shape, const Type
 
 py::object TensorIndex::SetItemBySlice(const ShapeVector &data_shape, const TypePtr &data_type,
                                        const TensorIndex &tensor_index, const TensorIndexType &py_value_type) {
-  MS_LOG(DEBUG) << "(View) In branch set item by slice, data_shape: " << data_shape << " tensor_indexes: " << tensor_index
+  MS_LOG(INFO) << "(View) In branch set item by slice, data_shape: " << data_shape << " tensor_indexes: " << tensor_index
                 << "value: " << TensorIndex::py_value_handle_;
   if (!CheckTypeIsInstance<TensorIndexType>(py_value_type,
                                             {TensorIndexType::Integer, TensorIndexType::Float, TensorIndexType::Boolean,
@@ -1771,8 +1774,9 @@ py::object TensorIndex::SetItemBySlice(const ShapeVector &data_shape, const Type
     MS_EXCEPTION(TypeError) << "Only support int, float, bool, Tensor, list, tuple as value, but got "
                             << TensorIndex::py_value_handle_.get_type();
   }
+  Slice slice_info = Slice(tensor_index.slice(), data_shape[0]);
   std::tuple<int64_t, py::object, ShapeVector> value_transfer =
-    GetValueTransferType(py_value_type, set_item_by_non_tensor, data_type);
+    GetValueTransferType(py_value_type, set_item_by_non_tensor, data_type, slice_info.step()!=-1);
   std::vector<int64_t> value_transfer_types = {std::get<0>(value_transfer)};
   std::vector<py::object> value_transfer_args = {std::get<1>(value_transfer)};
   return SetitemBySliceWithTensor(data_shape, tensor_index, &value_transfer_types, &value_transfer_args);
@@ -1805,29 +1809,30 @@ py::object TensorIndex::SetItemIndexInfo(const py::object &py_data, const py::ob
   }
   if(py::isinstance<py::none>(py_index) || py::isinstance<py::ellipsis>(py_index)) {
     auto output = py::make_tuple(
-      py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kByPass)), py::make_tuple(py::none()),
+      py::str("view"), py::make_tuple(static_cast<int>(ValueTransferType::kByPass)), py::make_tuple(py::none()),
       py::make_tuple(static_cast<int>(ValueTransferType::kSetItemByEllipsis)), py::make_tuple(py::none()));
     return output;
   }
   std::vector<int64_t> data_transfer_types;
   std::vector<py::object> data_transfer_args;
   if (py::isinstance<py::tuple>(py_index) && GetItemByTupleWithView(data_shape, py_index, &data_transfer_types, &data_transfer_args)) {
-    MS_LOG(DEBUG) << "(View) In branch set item by tuple with view, data_shape: " << data_shape
+    MS_LOG(INFO) << "(View) In branch set item by tuple with view, data_shape: " << data_shape
                  << " tensor_indexes: " << py_index;
     std::tuple<int64_t, py::object, ShapeVector> value_transfer =
-      GetValueTransferType(value_type, set_item_by_non_tensor, data_type);
+      GetValueTransferType(value_type, set_item_by_non_tensor, data_type, true);
     constexpr size_t value_transfer_types_index = 0;
     constexpr size_t value_transfer_args_index = 1;
     std::vector<int64_t> value_transfer_types = {std::get<value_transfer_types_index>(value_transfer)};
     std::vector<py::object> value_transfer_args = {std::get<value_transfer_args_index>(value_transfer)};
     (void)data_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kCopyView));
     (void)data_transfer_args.emplace_back(py::none());
-    return py::make_tuple(py::none(), VectorToPyTuple(value_transfer_types), VectorToPyTuple(value_transfer_args),
+    return py::make_tuple(py::str("view"), VectorToPyTuple(value_transfer_types), VectorToPyTuple(value_transfer_args),
                           VectorToPyTuple(data_transfer_types),
                           VectorToPyTuple(data_transfer_args));
   }
-  MS_LOG(DEBUG) << "(Tensor) Set item data shape is: " << data_shape << ", index is: " << py_index << ", value is: " << py_value;
+  MS_LOG(INFO) << "(Tensor) Set item data shape is: " << data_shape << ", index is: " << py_index << ", value is: " << py_value;
   TensorIndex::py_index_handle_ = py_index;
+
   TensorIndex::is_ascend_ = is_ascend;
   TensorIndex::index_op_type_ = IndexOpType::SetItem;
   TensorIndex::np_module_ = py::module::import("numpy");

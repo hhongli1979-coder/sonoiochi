@@ -524,7 +524,7 @@ class TensorIndex final {
   static constexpr int64_t set_item_by_non_tensor = 2;
   static constexpr int64_t int32_bytes_number = 4;
   static std::tuple<int64_t, py::object, ShapeVector> GetValueTransferType(const TensorIndexType &py_value_type,
-                                                                           int64_t op_type, const TypePtr &data_type);
+                                                                           int64_t op_type, const TypePtr &data_type, bool is_view);
 
   // This is the c++ version of format_tuple_indices in
   // "mindspore/python/mindspore/ops/composite/multitype_ops/_compile_utils.py"
