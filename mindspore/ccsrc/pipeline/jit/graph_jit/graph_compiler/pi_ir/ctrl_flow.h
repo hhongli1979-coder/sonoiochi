@@ -20,7 +20,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "pipeline/jit/graph_jit/graph_compiler/ir/node.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/node.h"
 #include "pybind11/stl.h"
 
 namespace mindspore {

@@ -21,7 +21,7 @@
 #include <memory>
 #include <string>
 #include "ir/func_graph.h"
-#include "pipeline/jit/graph_jit/graph_compiler/ir/ir_mutator.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/ir_mutator.h"
 
 namespace mindspore {
 namespace jit {

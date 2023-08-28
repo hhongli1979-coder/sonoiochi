@@ -20,8 +20,8 @@
 #include <map>
 #include <memory>
 #include <string>
-#include "pipeline/jit/graph_jit/graph_compiler/ir/ir_mutator.h"
-#include "pipeline/jit/graph_jit/graph_compiler/ir/ir_visitor.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/ir_mutator.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/ir_visitor.h"
 
 namespace mindspore {
 namespace jit {

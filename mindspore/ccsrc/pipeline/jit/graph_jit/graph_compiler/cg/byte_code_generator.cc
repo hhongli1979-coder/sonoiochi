@@ -16,6 +16,7 @@
 #include "pipeline/jit/graph_jit/graph_compiler/cg/byte_code_generator.h"
 #include <memory>
 #include <string>
+#include <algorithm>
 #include "utils/log_adapter.h"
 
 namespace mindspore {
