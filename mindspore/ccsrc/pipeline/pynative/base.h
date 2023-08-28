@@ -148,6 +148,13 @@ struct InputArgsInfo {
   }
 };
 using InputArgsInfoPtr = std::shared_ptr<InputArgsInfo>;
+
+struct ViewOpInfo {
+  std::string view_op_name;
+  std::vector<ValuePtr> inputs;
+};
+using ViewOpInfoPtr = std::shared_ptr<ViewOpInfo>;
+
 }  // namespace pynative
 }  // namespace mindspore
 

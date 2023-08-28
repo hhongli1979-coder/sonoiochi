@@ -27,6 +27,7 @@
 #include "ir/map_tensor.h"
 #include "pybind_api/ir/tensor_py.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "pipeline/pynative/base.h"
 
 namespace py = pybind11;
 
@@ -331,6 +332,7 @@ class TensorIndex final {
   static py::object GetItemByNumber(const ShapeVector &data_shape, int64_t index);
   static py::object GetItemBySlice(const ShapeVector &data_shape, const TensorIndex &py_index);
   static py::object GetItemIndexInfo(const py::object &data, const py::object &index, const py::bool_ &is_ascend);
+  static py::object GetItemIndexInfoDemo(const py::object &data, const py::object &index, const py::bool_ &is_ascend);
 
   static py::object SetItemByNumber(const ShapeVector &data_shape, const TypePtr &data_type, bool is_parameter,
                                     const TensorIndex &tensor_index, const TensorIndexType &py_value_type);
@@ -522,7 +524,8 @@ class TensorIndex final {
   static constexpr int64_t set_item_by_non_tensor = 2;
   static constexpr int64_t int32_bytes_number = 4;
   static std::tuple<int64_t, py::object, ShapeVector> GetValueTransferType(const TensorIndexType &py_value_type,
-                                                                           int64_t op_type, const TypePtr &data_type, bool is_view);
+                                                                           int64_t op_type, const TypePtr &data_type,
+                                                                           bool is_view);
 
   // This is the c++ version of format_tuple_indices in
   // "mindspore/python/mindspore/ops/composite/multitype_ops/_compile_utils.py"

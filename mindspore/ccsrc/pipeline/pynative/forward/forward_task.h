@@ -39,6 +39,30 @@ class FrontendTask : public AsyncTask {
   FrontendOpRunInfoPtr op_run_info_;
 };
 
+class SliceOpFrontendTask : public AsyncTask {
+ public:
+  SliceOpFrontendTask(std::function<void(const ValuePtr &input_value, const std::vector<ViewOpInfoPtr> &view_ops,
+                                  const stub::StubNodePtr &stub_output)>
+                 run_func,
+               const ValuePtr &input_value, std::vector<ViewOpInfoPtr> view_ops, const stub::StubNodePtr &stub_output)
+      : AsyncTask(kFrontendTask),
+        run_func_(std::move(run_func)),
+        input_value_(input_value),
+        view_ops_(std::move(view_ops)),
+        stub_output_(stub_output) {}
+  ~SliceOpFrontendTask() override = default;
+  void Run() override;
+  void SetException(const std::exception_ptr &e) override;
+
+ private:
+  std::function<void(const ValuePtr &input_value, const std::vector<ViewOpInfoPtr> &view_ops,
+                     const stub::StubNodePtr &stub_output)>
+    run_func_;
+  ValuePtr input_value_;
+  std::vector<ViewOpInfoPtr> view_ops_;
+  stub::StubNodePtr stub_output_;
+};
+
 using BackendOpRunInfoPtr = session::BackendOpRunInfoPtr;
 class BackendTask : public AsyncTask {
  public:

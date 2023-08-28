@@ -460,27 +460,31 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
   InferOutputAbstract(op_run_info);
 
   CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
-  const auto &top_cell = op_run_info->requires_grad ? grad()->top_cell() : nullptr;
-  for (size_t index = 0; index < op_run_info->input_size; ++index) {
-    const ValuePtr &input_object = op_run_info->op_grad_info->input_value[index];
-    PyNativeAlgo::DataConvert::ConvertValueToTensor(op_run_info, input_object, index, top_cell);
+  if (op_run_info->requires_grad) {
+    const auto &top_cell = grad()->top_cell();
+    for (size_t index = 0; index < op_run_info->input_size; ++index) {
+      const ValuePtr &input_object = op_run_info->op_grad_info->input_value[index];
+      PyNativeAlgo::DataConvert::ConvertValueToTensor(op_run_info, input_object, index, top_cell);
+    }
   }
 
-  if (op_run_info->base_op_run_info.input_tensor.empty()) {
-    MS_LOG(EXCEPTION) << "input_tensor is nullptr";
-  }
-
-  auto view_input_tensor = op_run_info->base_op_run_info.input_tensor[0];
+  auto view_value = op_run_info->op_grad_info->input_value[0];
+  MS_EXCEPTION_IF_NULL(view_value);
+  auto view_input_tensor = view_value->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(view_input_tensor);
 
   // Generate output abs by storage_info.
   op_run_info->base_op_run_info.abstract =
     abstract::MakeAbstractTensor(std::make_shared<abstract::Shape>(storage_info[0]->shape), view_input_tensor->Dtype());
   UpdateOutputStubNodeAbs(op_run_info);
-  CreateInputAddressForViewOp(op_run_info);
+  CreateInputAddressForViewOp(view_input_tensor, op_run_info);
 
   KernelTaskType task_type = GetViewOpTaskType(op_run_info->base_op_run_info.op_name);
-  PrepareViewOpOutputs(op_run_info, view_input_tensor, storage_info[0], task_type);
+  PrepareViewOpOutputs(op_run_info, view_input_tensor, storage_info[0]);
   if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
+    if (task_type == KernelTaskType::NORMAL_VIEW_TASK && !op_run_info->requires_grad) {
+      return true;
+    }
     DispatchViewKernelTask(op_run_info, task_type);
   } else {
     // Gil might be release  by ACL, so release here to reduce conflict
@@ -490,6 +494,44 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
     ForwardOpGradImpl(op_run_info);
   }
   return true;
+}
+
+void ForwardExecutor::DispatchSilceOpFrontendTask(const ValuePtr &input_value,
+                                                  const std::vector<ViewOpInfoPtr> &view_ops,
+                                                  const stub::StubNodePtr &stub_output) {
+  auto forward_task = std::make_shared<SliceOpFrontendTask>(
+    [this](const ValuePtr &input_value, const std::vector<ViewOpInfoPtr> &view_ops,
+           const stub::StubNodePtr &stub_output) { (void)RunSilceOpFrontend(input_value, view_ops, stub_output); },
+    input_value, view_ops, stub_output);
+  frontend_queue_->Push(forward_task);
+}
+
+ValuePtr ForwardExecutor::RunSilceOpFrontend(const ValuePtr &input_value, const std::vector<ViewOpInfoPtr> &view_ops,
+                                             const stub::StubNodePtr &stub_output) {
+  MS_EXCEPTION_IF_NULL(input_value);
+
+  auto view_tensor = input_value;
+  for (size_t i = 0; i < view_ops.size(); i++) {
+    auto view_op_info = view_ops[i];
+    std::vector<ValuePtr> inputs;
+    (void)inputs.emplace_back(view_tensor);
+    inputs.insert(inputs.end(), view_op_info->inputs.begin(), view_op_info->inputs.end());
+
+    // Only last op need to update stub node.
+    auto cur_op_stub_output = (i + 1 == view_ops.size() ? stub_output : nullptr);
+    auto op_run_info = GenerateSliceOpRunInfo(view_op_info->view_op_name, inputs, stub_output);
+    PyNativeAlgo::Common::StubNodeToValue(op_run_info);
+
+    auto strides_calc_info =
+      ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
+    if (!strides_calc_info.has_value()) {
+      MS_LOG(DEBUG) << "op:" << op_run_info->base_op_run_info.op_name << " is not view.";
+      continue;
+    }
+    ProcessViewOp(op_run_info, strides_calc_info.value());
+    view_tensor = op_run_info->real_out;
+  }
+  return view_tensor;
 }
 
 void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
@@ -562,6 +604,25 @@ void ForwardExecutor::OpRunInfoUsePrimC(const FrontendOpRunInfoPtr &op_run_info)
     new_prim->EnableSharedMutex();
     op_run_info->op_grad_info->op_prim = new_prim;
   }
+}
+
+FrontendOpRunInfoPtr ForwardExecutor::GenerateSliceOpRunInfo(const std::string &op_name,
+                                                             const std::vector<ValuePtr> &inputs,
+                                                             const stub::StubNodePtr &stub_output) const {
+  const auto &op_run_info = std::make_shared<FrontendOpRunInfo>();
+  op_run_info->base_op_run_info.op_name = op_name;
+  op_run_info->requires_grad = grad()->RequiresGrad();
+  // 需不需要use_dynamic_shape_process
+
+  // BroadCastTo需要设置属性，暂时每次create
+  if (op_run_info->requires_grad) {
+    op_run_info->op_grad_info->op_prim = std::make_shared<Primitive>(op_name);
+  }
+  op_run_info->op_grad_info->input_value = inputs;
+  op_run_info->stub_output = stub_output;
+  op_run_info->base_op_run_info.device_target = device_target_;
+
+  return op_run_info;
 }
 
 FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args, bool stub) {
@@ -877,10 +938,9 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,
   return RunOpInMsInner(op_run_info, backend_op_run_info);
 }
 
-void ForwardExecutor::CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op_run_info) {
-  if (op_run_info->base_op_run_info.input_tensor.empty()) {
-    MS_LOG(EXCEPTION) << "input_tensor is empty";
-  }
+void ForwardExecutor::CreateInputAddressForViewOp(const tensor::TensorPtr &input_tensor,
+                                                  const FrontendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(input_tensor);
 
   // Default view output reuse first input storage info.
   const size_t input_idx = 0;
@@ -952,56 +1012,33 @@ void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
 
 void ForwardExecutor::PrepareViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info,
                                            const tensor::TensorPtr &input_tensor,
-                                           const TensorStorageInfoPtr &storage_info, const KernelTaskType &task_type) {
+                                           const TensorStorageInfoPtr &storage_info) {
   MS_EXCEPTION_IF_NULL(input_tensor);
-  CreateViewOutputTensor(op_run_info->base_op_run_info.abstract, &op_run_info->base_op_run_info.output_tensors,
-                         input_tensor, storage_info, task_type);
-  TransformOutputValues(op_run_info);
+  tensor::TensorPtr output_tensor;
+
+  CreateViewOutputTensor(op_run_info, input_tensor, storage_info, &output_tensor);
+  MS_EXCEPTION_IF_NULL(output_tensor);
+  op_run_info->real_out = output_tensor;
   UpdateOutputStubNodeValue(op_run_info);
 }
 
-void ForwardExecutor::CreateViewOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
+void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_info,
                                              const tensor::TensorPtr &input_tensor,
-                                             const TensorStorageInfoPtr &storage_info,
-                                             const KernelTaskType &task_type) {
+                                             const TensorStorageInfoPtr &storage_info, tensor::TensorPtr *outputs) {
   MS_EXCEPTION_IF_NULL(input_tensor);
+  MS_EXCEPTION_IF_NULL(outputs);
+  MS_EXCEPTION_IF_NULL(storage_info);
 
-  if (task_type == KernelTaskType::kCOPY_TASK) {
-    MS_LOG(DEBUG) << "Ref view op use " << input_tensor->ToString() << " as output tensor.";
-    (void)outputs->emplace_back(input_tensor);
-    return;
+  auto output_tensor = std::make_shared<tensor::Tensor>(*input_tensor);
+  output_tensor->set_shape(storage_info->shape);
+  output_tensor->set_storage_info(storage_info);
+  output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
+  output_tensor->set_contiguous_callback([this](const tensor::Tensor *tensor) { RefreshTensorContiguous(tensor); });
+  if (op_run_info->requires_grad) {
+    output_tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>());
+    output_tensor->auto_grad_meta_data()->set_grad_type(TensorGradType::kOpOutput);
   }
-  auto create_tensor = [&outputs, input_tensor, storage_info, this](const TypePtr &type,
-                                                                    const ShapeVector &shape_vector) {
-    auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
-    output_tensor->set_storage_info(storage_info);
-    output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
-    output_tensor->set_contiguous_callback(
-      [this](const tensor::TensorPtr &tensor) { RefreshTensorContiguous(tensor); });
-
-    if (input_tensor->address_future() != nullptr) {
-      output_tensor->set_address_future(input_tensor->address_future());
-    } else {
-      output_tensor->set_device_address(input_tensor->device_address());
-    }
-    (void)outputs->emplace_back(output_tensor);
-    MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
-  };
-
-  MS_EXCEPTION_IF_NULL(abstract);
-  if (abstract->isa<abstract::AbstractTensor>()) {
-    auto abstract_tensor = abstract->cast<abstract::AbstractTensorPtr>();
-    auto shape = abstract_tensor->BuildShape();
-    auto type = abstract_tensor->element()->BuildType();
-    MS_LOG(DEBUG) << "get abstract tensor shape " << shape->ToString() << " type " << type->ToString();
-    if (!shape->isa<abstract::Shape>()) {
-      MS_LOG(EXCEPTION) << "AbstractTensor shape is valid " << shape->ToString();
-    }
-    auto shape_vector = shape->cast<abstract::ShapePtr>()->shape();
-    create_tensor(type, shape_vector);
-  } else {
-    MS_LOG(EXCEPTION) << "Not support abstract " << abstract->ToString();
-  }
+  *outputs = output_tensor;
 }
 
 void ForwardExecutor::PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) const {

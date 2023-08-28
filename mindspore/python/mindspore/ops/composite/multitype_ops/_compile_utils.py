@@ -33,6 +33,7 @@ from mindspore.common import mutable
 from mindspore import ops
 from mindspore.ops.primitive import _primexpr
 from mindspore import _checkparam as validator
+from mindspore.common._stub_tensor import _convert_stub
 
 slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
@@ -42,6 +43,7 @@ toptypeof = TopTypeof()
 is_parameter = IsParameter()
 getitem_tensor_index_info = GetitemTensorIndexInfo(const_utils.is_ascend())
 setitem_tensor_index_info = SetitemTensorIndexInfo(const_utils.is_ascend())
+getitem_tensor_index_info_demo = GetitemTensorIndexInfoDemo(const_utils.is_ascend())
 
 selevt_view = SelectView()
 copy_with_slice = CopyWithSlice()
@@ -186,9 +188,14 @@ def value_update(transfer_types, args, data, value):
 
 def _tensor_getitem(self, index):
     """Handle tensor getitem"""
+    """
     new_index, tensor_update_types, tensor_update_args = getitem_tensor_index_info(
         self, index)
     return data_update(tensor_update_types, tensor_update_args, self, new_index)
+    """
+    stub = getitem_tensor_index_info_demo(self, index)
+    return _convert_stub(stub)
+
 
 
 def _tensor_setitem(self, index, value):

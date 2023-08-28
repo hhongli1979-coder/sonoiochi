@@ -59,6 +59,10 @@ class ForwardExecutor {
   // If sub is true, this function will not convert StubTensor to Tensor.
   // Used to reduce the overhead of StubTensor WaitValue.
   FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args, bool stub = false);
+  ValuePtr RunSilceOpFrontend(const ValuePtr &input_value, const std::vector<ViewOpInfoPtr> &view_ops,
+                              const stub::StubNodePtr &stub_output);
+  void DispatchSilceOpFrontendTask(const ValuePtr &input_value, const std::vector<ViewOpInfoPtr> &view_ops,
+                                   const stub::StubNodePtr &stub_output);
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
   void ClearNodeAbsMap() const;
   void SetNodeAbsMapByValue(const FrontendOpRunInfoPtr &op_run_info) const;
@@ -123,9 +127,9 @@ class ForwardExecutor {
   void PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info);
   void PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) const;
   void OpRunInfoUsePrimC(const FrontendOpRunInfoPtr &op_run_info) const;
-  void CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op_run_info);
+  void CreateInputAddressForViewOp(const tensor::TensorPtr &input_tensor, const FrontendOpRunInfoPtr &op_run_info);
   void PrepareViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
-                            const TensorStorageInfoPtr &storage_info, const KernelTaskType &task_type);
+                            const TensorStorageInfoPtr &storage_info);
   void DispatchViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type);
   void ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type,
                                 bool enable_async);
@@ -133,15 +137,16 @@ class ForwardExecutor {
 
   bool ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const ops::StridesCalcFunc &func_info);
   void RefreshTensorContiguous(const tensor::TensorPtr &tensor);
-  void CreateViewOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
-                              const tensor::TensorPtr &input_tensor, const TensorStorageInfoPtr &storage_info,
-                              const KernelTaskType &task_type);
+  void CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
+                              const TensorStorageInfoPtr &storage_info, tensor::TensorPtr *outputs);
 
   void DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
                                const size_t &input_idx);
   void CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
                                        const size_t &input_idx, bool enable_async);
   void RunContiguousTask(const tensor::TensorPtr &tensor, bool enable_async);
+  FrontendOpRunInfoPtr GenerateSliceOpRunInfo(const std::string &op_name, const std::vector<ValuePtr> &inputs,
+                                              const stub::StubNodePtr &stub_output) const;
 
  private:
   bool init_{false};

@@ -122,6 +122,21 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   return node.first;
 }
 
+py::object PyNativeExecutor::RunSilceOpStub(const ValuePtr &input_value,
+                                            const std::vector<ViewOpInfoPtr> &view_ops) const {
+  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
+  if (!forward_executor()->EnablePipeline("")) {
+    forward_executor()->WaitForwardTask();
+    auto ret = forward_executor()->RunSilceOpFrontend(input_value, view_ops, nullptr);
+    return PyNativeAlgo::DataConvert::ValueToPyObj(ret);
+  }
+  auto top_type = kTensorType;
+  auto node = stub::MakeTopNode(top_type);
+  GilReleaseWithCheck release_gil;
+  forward_executor()->DispatchSilceOpFrontendTask(input_value, view_ops, node.second);
+  return node.first;
+}
+
 py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args);
   StoreAsyncStatus(op_run_info);
