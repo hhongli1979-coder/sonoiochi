@@ -386,11 +386,14 @@ TensorIndex TensorIndex::BroadCastTensor(const ShapeVector &broadcast_shape, con
 
 std::tuple<int64_t, py::object, ShapeVector> TensorIndex::GetValueTransferType(const TensorIndexType &py_value_type,
                                                                                int64_t op_type,
-                                                                               const TypePtr &data_type) {
+                                                                               const TypePtr &data_type, bool is_view) {
   ValueTransferType value_transfer_type = ValueTransferType::kByPass;
-  py::object value_transfer_arg;
+  py::object value_transfer_arg = py::none();;
   ShapeVector value_shape = {};
   if (py_value_type == TensorIndexType::Tensor) {
+    if (is_view) {
+      return std::make_tuple(static_cast<int>(value_transfer_type), value_transfer_arg, value_shape);
+    }
     value_transfer_arg = py::none();
     if (IsStubTensor(TensorIndex::py_value_handle_)) {
       value_shape = GetStubTensorInfo(TensorIndex::py_value_handle_).first;
@@ -1370,7 +1373,7 @@ py::object TensorIndex::GetItemByTuple(const ShapeVector &data_shape, const std:
 }
 
 py::object TensorIndex::GetItemByBool(const ShapeVector &data_shape, bool index) {
-  MS_LOG(DEBUG) << "In branch get item by bool, data_shape: " << data_shape << " tensor_indexes: " << index;
+  MS_LOG(INFO) << "(View) In branch get item by bool, data_shape: " << data_shape << " tensor_indexes: " << index;
   constexpr int min_data_dim = 0;
   constexpr int max_data_dim = 7;
   int64_t data_dim = SizeToLong(data_shape.size());
@@ -1383,7 +1386,7 @@ py::object TensorIndex::GetItemByBool(const ShapeVector &data_shape, bool index)
 }
 
 py::object TensorIndex::GetItemByNumber(const ShapeVector &data_shape, int64_t index) {
-  MS_LOG(DEBUG) << "In branch get item by number, data_shape: " << data_shape << " tensor_indexes: " << index;
+  MS_LOG(INFO) << "(View) In branch get item by number, data_shape: " << data_shape << " tensor_indexes: " << index;
   if (data_shape.empty()) {
     MS_EXCEPTION(TypeError) << "Cannot iterate over a scalar tensor.";
   }
@@ -1429,7 +1432,7 @@ py::object TensorIndex::GetItemByNumber(const ShapeVector &data_shape, int64_t i
 }
 
 py::object TensorIndex::GetItemBySlice(const ShapeVector &data_shape, const TensorIndex &py_index) {
-  MS_LOG(DEBUG) << "In branch get item by slice, data_shape: " << data_shape << " tensor_indexes: " << py_index;
+  MS_LOG(INFO) << "(View) In branch get item by slice, data_shape: " << data_shape << " tensor_indexes: " << py_index;
   constexpr int min_data_dim = 1;
   constexpr int max_data_dim = 8;
   size_t data_dim = data_shape.size();
@@ -1471,6 +1474,24 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
     MS_EXCEPTION(TypeError) << "First input of Tensor index must be tensor but got " << py_data;
   }
   MS_LOG(DEBUG) << "Get item datashape is: " << data_shape << ", index is: " << py_index;
+
+  if(py::isinstance<py::int_>(py_index)) {
+    return TensorIndex::GetItemByNumber(data_shape, TensorIndex(py_index).integer());
+  }
+  if(py::isinstance<py::slice>(py_index) || TensorIndex(py_index).slice().step() == -1) {
+    return TensorIndex::GetItemBySlice(data_shape, TensorIndex(py_index));
+  }
+  if(py::isinstance<py::none>(py_index)) {
+    return TensorIndex::GetItemByBool(data_shape, TensorIndex(py_index).boolean());
+  }
+  std::vector<int64_t> data_transfer_types;
+  std::vector<py::object> data_transfer_args;
+  if (py::isinstance<py::tuple>(py_index) && GetItemByTupleWithView(data_shape, py_index, &data_transfer_types, &data_transfer_args)) {
+    MS_LOG(INFO) << "(View) In branch get item by tuple with view, data_shape: " << data_shape
+                  << " tensor_indexes: " << py_index;
+    return py::make_tuple(py::none(), VectorToPyTuple(data_transfer_types), VectorToPyTuple(data_transfer_args));
+  }
+  MS_LOG(INFO) << "(Tensor) Get item datashape is: " << data_shape << ", index is: " << py_index;
   py::object new_py_index = IsStubTensor(py_index) ? py::cast(ConvertStubTensor(py_index)) : py_index;
   TensorIndex::py_index_handle_ = new_py_index;
   TensorIndex::is_ascend_ = is_ascend;
@@ -1528,11 +1549,11 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
 py::object TensorIndex::SetItemByNumber(const ShapeVector &data_shape, const TypePtr &data_type, bool is_parameter,
                                         const TensorIndex &tensor_index, const TensorIndexType &py_value_type) {
   // If tensor is small, we use method in IntToTensor for faster
-  MS_LOG(DEBUG) << "In branch Set item by number, data_shape: " << data_shape << " tensor_indexes: " << tensor_index
+  MS_LOG(INFO) << "(View) In branch set item by number, data_shape: " << data_shape << " tensor_indexes: " << tensor_index
                 << "value: " << TensorIndex::py_value_handle_;
 
   std::tuple<int64_t, py::object, ShapeVector> value_transfer =
-    GetValueTransferType(py_value_type, set_item_by_non_tensor, data_type);
+    GetValueTransferType(py_value_type, set_item_by_non_tensor, data_type, true);
   std::vector<int64_t> value_transfer_types = {std::get<0>(value_transfer)};
   std::vector<py::object> value_transfer_args = {std::get<1>(value_transfer)};
   if (data_shape.empty()) {
@@ -1543,26 +1564,20 @@ py::object TensorIndex::SetItemByNumber(const ShapeVector &data_shape, const Typ
   if (index < -dim_size || index >= dim_size) {
     MS_EXCEPTION(IndexError) << "Index " << index << " is out of bounds for axis 0 with size " << dim_size;
   }
-  TensorPtr new_index = std::make_shared<Tensor>();
-  if (!CheckLargeTensor(data_shape)) {
-    new_index = IntToTensor(index, data_shape);
-    (void)value_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kBroadCast));
-    MS_EXCEPTION_IF_NULL(new_index);
-    ShapeVector value_shape(new_index->shape().begin(), new_index->shape().end() - 1);
-    value_transfer_args.push_back(VectorToPyTuple<int64_t>(value_shape));
-  } else {
-    auto out_i = static_cast<int32_t>(CheckRange(index, dim_size));
-    new_index = std::make_shared<Tensor>(kNumberTypeInt32, ShapeVector({1, 1}), &out_i, int32_bytes_number);
-    ShapeVector updates_shape = {1};
-    (void)updates_shape.insert(updates_shape.end(), data_shape.begin() + 1, data_shape.end());
-    (void)value_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kBroadCast));
-    (void)value_transfer_args.emplace_back(VectorToPyTuple(updates_shape));
-  }
-  ValueTransferType data_transfer_type =
-    is_parameter ? ValueTransferType::kScatterNdUpdate : ValueTransferType::kTensorScatterUpdate;
-  return py::make_tuple(new_index, VectorToPyTuple<int64_t>(value_transfer_types),
-                        VectorToPyTuple<py::object>(value_transfer_args),
-                        py::make_tuple(static_cast<int>(data_transfer_type)), py::make_tuple(py::none()));
+  ShapeVector updates_shape = {1};
+  (void)updates_shape.insert(updates_shape.end(), data_shape.begin() + 1, data_shape.end());
+  //  (void)value_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kBroadCast));
+  //  (void)value_transfer_args.emplace_back(VectorToPyTuple(updates_shape));
+  std::vector<int64_t> data_transfer_types;
+  std::vector<py::object> data_transfer_args;
+  int64_t transformed_number = CheckRange(index, data_shape[0]);
+  (void)data_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kSelectView));
+  (void)data_transfer_args.emplace_back(py::make_tuple(py::int_(transformed_number), py::int_(0)));
+  (void)data_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kCopyView));
+  (void)data_transfer_args.emplace_back(py::none());
+  return py::make_tuple(py::str("view"), VectorToPyTuple<int64_t>(value_transfer_types),
+                        VectorToPyTuple<py::object>(value_transfer_args), VectorToPyTuple(data_transfer_types),
+                        VectorToPyTuple(data_transfer_args));
 }
 
 py::object TensorIndex::SetItemByTensor(const ShapeVector &data_shape, bool is_parameter,
@@ -1673,7 +1688,7 @@ py::object TensorIndex::SetItemByTuple(const ShapeVector &data_shape, const Type
   }
 
   std::tuple<int64_t, py::object, ShapeVector> value_transfer =
-    GetValueTransferType(py_value_type, set_item_by_non_tensor, data_type);
+    GetValueTransferType(py_value_type, set_item_by_non_tensor, data_type, false);
   constexpr size_t value_transfer_types_index = 0;
   constexpr size_t value_transfer_args_index = 1;
   constexpr size_t value_transfer_shapes_index = 2;
@@ -1696,6 +1711,7 @@ py::object TensorIndex::SetItemByTuple(const ShapeVector &data_shape, const Type
 py::object TensorIndex::SetItemBySlice(const ShapeVector &data_shape, const TypePtr &data_type,
                                        const TensorIndex &tensor_index, const TensorIndexType &py_value_type) {
   MS_LOG(DEBUG) << "In branch Set item by slice, data_shape: " << data_shape << " tensor_indexes: " << tensor_index
+  MS_LOG(INFO) << "(View) In branch set item by slice, data_shape: " << data_shape << " tensor_indexes: " << tensor_index
                 << "value: " << TensorIndex::py_value_handle_;
   if (!CheckTypeIsInstance<TensorIndexType>(py_value_type,
                                             {TensorIndexType::Integer, TensorIndexType::Float, TensorIndexType::Boolean,
@@ -1703,8 +1719,9 @@ py::object TensorIndex::SetItemBySlice(const ShapeVector &data_shape, const Type
     MS_EXCEPTION(TypeError) << "Only support int, float, bool, Tensor, list, tuple as value, but got "
                             << TensorIndex::py_value_handle_.get_type();
   }
+  Slice slice_info = Slice(tensor_index.slice(), data_shape[0]);
   std::tuple<int64_t, py::object, ShapeVector> value_transfer =
-    GetValueTransferType(py_value_type, set_item_by_non_tensor, data_type);
+    GetValueTransferType(py_value_type, set_item_by_non_tensor, data_type, slice_info.step()!=-1);
   std::vector<int64_t> value_transfer_types = {std::get<0>(value_transfer)};
   std::vector<py::object> value_transfer_args = {std::get<1>(value_transfer)};
   if (CheckTypeIsInstance<TensorIndexType>(
