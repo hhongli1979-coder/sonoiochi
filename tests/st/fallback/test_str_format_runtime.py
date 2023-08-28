@@ -132,10 +132,8 @@ def test_format_with_key_input():
 
     x = Tensor([0])
     y = Tensor([1])
-    with pytest.raises(KeyError):
-        # TODO(LianLiguang): fix when the kwargs is move to after_opt_a_rewriter
-        result_st = foo(x, y)
-        assert result_st == "hello {name2},It's me, {name1}".format(name2=x, name1=y)
+    result_st = foo(x, y)
+    assert result_st == "hello {name2},It's me, {name1}".format(name2=x, name1=y)
 
 
 @pytest.mark.level0
@@ -215,12 +213,9 @@ def test_format_with_map():
     x = Tensor([0])
     y = Tensor([1])
 
-    with pytest.raises(TypeError) as err:
-        # TODO(LianLiguang): fix when the dict convert is move to after opt a
-        result_st = foo(x, y)
-        names = {"name1": x, "name2": y}
-        assert result_st == "hello {0[name2]},It's me {0[name1]}".format(names)
-    assert "tuple indices must be integers or slices, not str." in str(err.value)
+    result_st = foo(x, y)
+    names = {"name1": x, "name2": y}
+    assert result_st == "hello {0[name2]},It's me {0[name1]}".format(names)
 
 
 @pytest.mark.level0
