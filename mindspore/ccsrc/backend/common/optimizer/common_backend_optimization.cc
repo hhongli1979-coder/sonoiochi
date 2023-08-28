@@ -230,12 +230,78 @@ void CommonFinalOptimization(const std::shared_ptr<session::KernelGraph> &kernel
 #endif
 }
 
+class RemoveUselessValueNodeOp : public Pass {
+ public:
+  RemoveUselessValueNodeOp() : Pass("remove_useless_value_node_op") {}
+  ~RemoveUselessValueNodeOp() override = default;
+  bool Run(const FuncGraphPtr &func_graph) override {
+    auto kernel_graph_ptr = dynamic_cast<session::KernelGraph *>(func_graph.get());
+    if (kernel_graph_ptr != nullptr) {
+      RemoveGraphNodeUnusedValueNodes(kernel_graph_ptr);
+      return true;
+    }
+    return false;
+  }
+
+ private:
+  std::unordered_map<ValueNodePtr, u_int32_t> CalcGraphNodeRefCounts(const session::KernelGraph *kernel_graph) {
+    std::unordered_map<ValueNodePtr, u_int32_t> ref_counts;
+    // Calc graph execution nodes.
+    auto execution_nodes = kernel_graph->execution_order();
+    MS_LOG(INFO) << "CalcGraphNodeRefCounts execution_order cnodes size : " << execution_nodes.size();
+    for (auto &cnode : execution_nodes) {
+      MS_LOG(INFO) << "Traverse cnode : " << cnode->ToString();
+      if (AnfUtils::IsRealCNodeKernel(cnode)) {
+        std::vector<session::KernelWithIndex> real_inputs;
+        common::AnfAlgo::GetRealInputs(cnode, &real_inputs);
+        for (auto &kernel_index : real_inputs) {
+          if (kernel_index.first != nullptr && kernel_index.first->isa<ValueNode>()) {
+            auto value_node = (kernel_index.first)->cast<ValueNodePtr>();
+            ref_counts[value_node] += 1;
+            MS_LOG(INFO) << "anf_node : " << value_node->ToString()
+                        << " is cnode, current ref count : " << ref_counts[value_node];
+          }
+        }
+      }
+      
+    }
+    // Calc graph outputs.
+    auto outputs = common::AnfAlgo::GetAllOutput(kernel_graph->output());
+    MS_LOG(INFO) << "CalcGraphNodeRefCounts outputs size : " << outputs.size();
+    for (auto &anf_node : outputs) {
+      if (anf_node != nullptr && anf_node->isa<ValueNode>()) {
+        auto value_node = anf_node->cast<ValueNodePtr>();
+        ref_counts[value_node] += 1;
+        MS_LOG(INFO) << "anf_node : " << value_node->ToString()
+                     << " is cnode, current ref count : " << ref_counts[value_node];
+      }
+    }
+    return ref_counts;
+  }
+
+  void RemoveGraphNodeUnusedValueNodes(session::KernelGraph *kernel_graph) {
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    MS_LOG(INFO) << "CalcGraphNodeUnusedValueNodes for kernel_graph : " << kernel_graph->ToString();
+    std::unordered_map<ValueNodePtr, u_int32_t> ref_counts = CalcGraphNodeRefCounts(kernel_graph);
+    std::vector<ValueNodePtr> unused_nodes;
+    const auto &value_nodes = kernel_graph->graph_value_nodes();
+    std::copy_if(value_nodes.begin(), value_nodes.end(), std::back_inserter(unused_nodes),
+                 [&ref_counts](ValueNodePtr node) { return ref_counts.count(node) == 0; });
+    MS_LOG(INFO) << "CalcGraphNodeUnusedValueNodes - unused_nodes count : " << unused_nodes.size();
+    std::for_each(unused_nodes.begin(), unused_nodes.end(), [&kernel_graph](const ValueNodePtr &node) {
+      MS_LOG(INFO) << "Remove node : " << node->ToString() << " from kernel_graph : " << kernel_graph->ToString();
+      kernel_graph->RemoveNodeFromGraph(node);
+    });
+  }
+};
+
 PassManagerPtr GetCommonUnifyMindIRPassManager() {
   auto pm = std::make_shared<PassManager>("common_unify_mindir_pm");
   pm->AddPass(std::make_shared<ConvTransposeToConvBackpropInputPass>());
   pm->AddPass(std::make_shared<CustomOpRegInfoToAttr>());
   pm->AddPass(std::make_shared<InplaceAssignForCustomOp>());
   pm->AddPass(std::make_shared<ConvertAttrToUnifyMindIR>());
+  pm->AddPass(std::make_shared<RemoveUselessValueNodeOp>());
   return pm;
 }
 
@@ -363,6 +429,7 @@ void OptimizationForAnyTypeKernelGraph(const std::shared_ptr<session::KernelGrap
   common_pm->AddPass(std::make_shared<ConvertConstInputToAttr>());
   common_pm->AddPass(std::make_shared<opt::ConvertConstInputToTensorInput>());
   common_pm->AddPass(std::make_shared<opt::ConvertTupleOutputToMaketuple>());
+  common_pm->AddPass(std::make_shared<RemoveUselessValueNodeOp>());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   optimizer->AddPassManager(common_pm);
   optimizer->Optimize(kernel_graph);
