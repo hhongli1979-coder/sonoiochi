@@ -1446,6 +1446,10 @@ void GraphExecutorPy::TerminateDebugger() {
 
 py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase) {
   py::object res;
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY)) {
+    MS_LOG(INFO) << "PrecompileOnly, stop run graph";
+    return py::none();
+  }
   HandleExceptionRethrow(
     [this, &res, &args, &phase]() {
       executor_running_ = true;
