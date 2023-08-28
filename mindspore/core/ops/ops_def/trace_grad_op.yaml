@@ -1,0 +1,13 @@
+#operator trace_grad
+trace_grad:
+  args:
+    y_grad:
+      dtype: tensor
+    x_shape:
+      dtype: tensor
+  returns:
+    x_grad:
+      dtype: tensor
+  function:
+    name: trace_grad
+    disable: true
