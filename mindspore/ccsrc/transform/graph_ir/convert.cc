@@ -51,6 +51,7 @@
 #include "transform/graph_ir/op_adapter.h"
 #include "transform/graph_ir/op_adapter_desc.h"
 #include "transform/graph_ir/op_adapter_map.h"
+#include "transform/graph_ir/stroage_format_convertor.h"
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
@@ -549,15 +550,16 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
   MS_EXCEPTION_IF_NULL(manager);
   auto &infer_need_update_parameter_names =
     Singleton<mindspore::device::ascend::InferNeedUpdateParaNames>::Instance().GetInferParameterNames();
-  for (auto it : tensors) {
+  for (const auto &it : tensors) {
     std::string name = it.first;
     auto node_itor = params_.find(name);
     // if name not in params_, create a node in graph
     if (node_itor == params_.end()) {
+      // Why ?
       MS_LOG(WARNING) << name << " is not in params, and create a new node.";
       ParameterPtr param = std::make_shared<Parameter>(nullptr);
       if (!common::IsEnableRefMode()) {
-        name = name + "_temp";
+        name += "_temp";
       }
       param->set_name(name);
       (void)ConvertParameter(param);
@@ -575,10 +577,11 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
     }
 
     if (common::IsEnableRefMode()) {
+      StorageFormatConvertor::SetupStorageFormat(anf_graph_, node, desc);
       auto variable = std::make_shared<RefData>(name);
       (void)variable->update_output_desc_y(*desc);
       (void)variable->update_input_desc_x(*desc);
-      (void)variable->set_attr_index(ref_datas_.size());
+      (void)variable->set_attr_index(SizeToInt(ref_datas_.size()));
       (void)ref_datas_.emplace_back(variable);
       // do not use read variable while variable sink
       MS_LOG(DEBUG) << "InitParam, op_name = " << name << ", var = " << variable->GetName() << ".";
@@ -658,7 +661,7 @@ DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
     return *this;
   }
 
-  if (tensors.size() == 0) {
+  if (tensors.empty()) {
     return *this;
   }
 
@@ -833,6 +836,7 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
   MS_LOG(INFO) << "Convert all node, graph: " << anf_graph_->ToString();
   std::vector<AnfNodePtr> nodes = GetOrderedCNodes(anf_graph_, while_cond_node_);
   if (common::IsEnableRefMode()) {
+    // Ref mode need build all node(cnode && parameter).
     for (auto &p : anf_graph_->parameters()) {
       if (std::find(nodes.begin(), nodes.end(), p) == nodes.end()) {
         MS_LOG(WARNING) << "Parameter " << p->DebugString() << " cannot found in toposort lists.";
