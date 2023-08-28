@@ -25,6 +25,7 @@
 #include "pipeline/pynative/forward/do_infer.h"
 namespace mindspore {
 namespace pynative {
+static constexpr size_t KCounterPolicy = 2;
 struct NodeInfo {
   NodeInfo() = default;
   explicit NodeInfo(const TensorGradType &grad_type, size_t op_index = 0, ValuePtr value = nullptr)
@@ -39,6 +40,7 @@ struct DynamicDetectNodeInfo {
   DynamicDetectNodeInfo(PrimitivePtr op_prim, abstract::AbstractBasePtrList input_abs,
                         abstract::AbstractBasePtr out_abs)
       : op_prim(std::move(op_prim)), input_abs(std::move(input_abs)), out_abs(std::move(out_abs)) {}
+
   PrimitivePtr op_prim{nullptr};
   abstract::AbstractBasePtrList input_abs{};
   abstract::AbstractBasePtr out_abs{nullptr};
@@ -116,7 +118,7 @@ class DynamicShapeStrategy {
   inline bool enable_unknown_shape() const { return enable_unknown_shape_; }
 
  private:
-  bool enable_unknown_shape_{true};
+  bool enable_unknown_shape_{false};
 };
 using DynamicShapeStrategyPtr = std::shared_ptr<DynamicShapeStrategy>;
 
@@ -242,6 +244,73 @@ class DynamicShape {
   DynamicShapeStrategyPtr dynamic_shape_strategy_;
 };
 using DynamicShapePtr = std::shared_ptr<DynamicShape>;
+
+struct DynamicNode {
+  AnfNodePtr anf_node;
+  //  abstract::AbstractBasePtrList input_abs;
+  //  abstract::AbstractBasePtr out_abs;
+  std::vector<int32_t> op_index_of_node;
+  DynamicNode(const AnfNodePtr &anf_node, const std::vector<int32_t> &op_index_of_node)
+      : anf_node(anf_node), op_index_of_node(op_index_of_node) {}
+};
+using DynamicNodeUniquePtr = std::unique_ptr<DynamicNode>;
+
+using ObjIdWithDynamicNodesMap = mindspore::HashMap<std::string, std::vector<DynamicNodeUniquePtr>>;
+
+class DynamicOptimization {
+ public:
+  bool IsDynamicDetectCnodeChange(const DynamicNodeUniquePtr &old_node_info, const CNodePtr &new_cnode,
+                                  size_t node_index,
+                                  const mindspore::HashMap<size_t, int32_t> &cnode_hash_with_op_index);
+  bool IsCnodeInputsDynamic(const CNodePtr &old_parent_node, const CNodePtr &new_parent_node, size_t node_index,
+                            const std::vector<int32_t> &old_op_index_of_cnode_inputs);
+  bool IsNeedSaveDynamicNodes(const std::string &obj_id_with_grad_order);
+  void SaveDynamicNodeInfoInFirstTime(const std::string &obj_id_with_grad_order, const AnfNodePtr &anf_node);
+  bool IsGradNodeDynamic(const TopCellInfoPtr &top_cell, const AnfNodePtr &node, size_t node_idx);
+  bool CheckGradGraphDynamic(const TopCellInfoPtr &top_cell, const FuncGraphPtr &grad_graph);
+  bool set_need_replace_data(bool is_need_replace_data) { is_need_replace_data_ = is_need_replace_data; }
+  FuncGraphPtr GetOptimizedGraph() const {
+    MS_EXCEPTION_IF_NULL(analyzed_grad_graph_);
+    return analyzed_grad_graph_;
+  }
+ private:
+  std::vector<std::pair<std::pair<CNodePtr, size_t>, abstract::AbstractBasePtr>> index_of_parameters_;
+  std::vector<std::pair<AnfNodePtr, abstract::AbstractBasePtr>> lazy_update_abstract_;
+  FuncGraphPtr analyzed_grad_graph_;
+  FuncGraphPtr optimized_grad_graph_;
+  ObjIdWithDynamicNodesMap obj_id_with_dynamic_nodes_;
+  mindspore::HashMap<size_t, int32_t> cnode_hash_with_op_index_;
+  bool is_need_replace_data_{false};
+};
+using DynamicOptimizationUniquePtr = std::unique_ptr<DynamicOptimization>;
+class DynamicShapeParser {
+ public:
+  DynamicShapeParser() : dynamic_optimization_(std::make_unique<DynamicOptimization>()) {}
+  bool CheckGradGraphDynamic(const TopCellInfoPtr &top_cell, const FuncGraphPtr &grad_graph) {
+    return dynamic_optimization_->CheckGradGraphDynamic(top_cell, grad_graph);
+  }
+  bool ParseGradGraph(const TopCellInfoPtr &top_cell, const FuncGraphPtr &grad_graph);
+  FuncGraphPtr GetOptimizedGraph() {
+    return dynamic_optimization_->GetOptimizedGraph();
+  }
+  TopCellInfoPtr GetpOtimizedTopCell(const TopCellInfoPtr &top_cell) {
+    return already_run_unknown_shape_cell_.at(top_cell->obj_id_with_grad_order());
+  }
+  bool IsGraphDataAnalyzed() {
+    return is_graph_prepared_;
+  }
+  mindspore::OrderedMap<std::string, TopCellInfoPtr> &already_run_unknown_shape_cell() {
+    return already_run_unknown_shape_cell_;
+  }
+
+ private:
+  DynamicOptimizationUniquePtr dynamic_optimization_;
+  mindspore::OrderedMap<std::string, TopCellInfoPtr> already_run_unknown_shape_cell_;
+  size_t counter_;
+  bool is_graph_prepared_{false};
+};
+using DynamicShapeParserUniquePtr = std::unique_ptr<DynamicShapeParser>;
+
 }  // namespace pynative
 }  // namespace mindspore
 

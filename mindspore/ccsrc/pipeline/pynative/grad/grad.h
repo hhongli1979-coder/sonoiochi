@@ -47,6 +47,7 @@ class GradExecutor {
       : forward_executor_(ForwardExecutorWeakPtr(forward_executor)),
         jit_(std::make_shared<Jit>()),
         dynamic_shape_(std::make_shared<DynamicShape>()),
+        dynamic_shape_parser_(std::make_unique<DynamicShapeParser>()),
         async_executor_(std::make_shared<AsyncHqueue>("grad_queue")) {}
 
   void Init();
@@ -72,6 +73,10 @@ class GradExecutor {
   inline DynamicShapePtr dynamic_shape() const {
     MS_EXCEPTION_IF_NULL(dynamic_shape_);
     return dynamic_shape_;
+  }
+  inline const DynamicShapeParserUniquePtr &dynamic_shape_parser() const {
+    MS_EXCEPTION_IF_NULL(dynamic_shape_parser_);
+    return dynamic_shape_parser_;
   }
   inline JitPtr jit() const {
     MS_EXCEPTION_IF_NULL(jit_);
@@ -246,6 +251,7 @@ class GradExecutor {
   ForwardExecutorWeakPtr forward_executor_;
   JitPtr jit_;
   DynamicShapePtr dynamic_shape_{nullptr};
+  DynamicShapeParserUniquePtr dynamic_shape_parser_{nullptr};
   AsyncHqueuePtr async_executor_;
   std::set<std::string> dynamic_inputs_cells_;
   std::vector<TopCellInfoPtr> need_gc_top_cell_list_;

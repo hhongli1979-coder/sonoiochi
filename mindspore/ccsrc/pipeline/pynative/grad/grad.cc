@@ -1066,6 +1066,20 @@ void GradExecutor::GetGradGraph(const autograd::GradAttr &grad_attr, const std::
     MS_LOG(DEBUG) << "Grad graph is not dynamic";
     return;
   }
+  if (dynamic_shape_parser()->IsGraphDataAnalyzed()) {
+    bool ret = dynamic_shape_parser()->ParseGradGraph(top_cell(), bprop_graph);
+    if (ret) {
+      auto optimized_top_cell = dynamic_shape_parser()->GetpOtimizedTopCell(top_cell());
+      (void)need_gc_top_cell_list_.emplace_back(top_cell());
+      top_cell()->ClearParamGradInfo();
+      AsyncClearTopCell();
+      set_top_cell(optimized_top_cell);
+      top_cell()->UpdateTopCellInfo(false, false, false);
+      MS_LOG(DEBUG) << "analysis grad graph successfully!";
+    }
+  } else {
+    (void)dynamic_shape_parser()->ParseGradGraph(top_cell(), bprop_graph);
+  }
   if (top_cell()->use_dynamic_shape_process() &&
       (top_cell()->is_unknown_shape() || !top_cell()->has_dynamic_output())) {
     set_dynamic_structure(true);
