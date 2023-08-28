@@ -438,14 +438,12 @@ void ForwardExecutor::CreateDeviceAddressForViewInputAsync(const FrontendOpRunIn
   if (input_promise_iter != promise_info->input_promises.end()) {
     MS_EXCEPTION_IF_NULL(input_promise_iter->second);
     input_promise_iter->second->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
-    input_tensor->set_device_address(device_address);
   }
 
   auto output_promise_iter = promise_info->output_promises.find(input_idx);
   if (output_promise_iter != promise_info->output_promises.end()) {
     MS_EXCEPTION_IF_NULL(output_promise_iter->second);
     output_promise_iter->second->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
-    output_tensor->set_device_address(device_address);
   }
 
   const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
@@ -945,7 +943,6 @@ void ForwardExecutor::DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run
         output_promise_iter->second->SetValue(
           std::make_shared<pynative::DeviceAddressFutureData>(input_address, nullptr));
       }
-      output_tensor->set_device_address(input_address);
       return;
     }
     CreateDeviceAddressForViewInputAsync(op_run_info, promise_info, input_tensor, output_tensor, input_idx);
