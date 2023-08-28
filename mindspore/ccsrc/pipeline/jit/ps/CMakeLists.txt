@@ -12,7 +12,6 @@ file(GLOB_RECURSE _PIPELINE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "parse/*.cc"
     "static_analysis/*.cc"
     "debug/*.cc"
-    "../graph_jit/*.cc"
 )
 
 file(GLOB PIPELINE_SRC_FILES "*.cc")

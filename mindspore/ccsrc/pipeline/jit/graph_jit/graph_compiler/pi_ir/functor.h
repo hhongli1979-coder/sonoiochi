@@ -18,7 +18,7 @@
 
 #include <map>
 #include <utility>
-#include "pipeline/jit/graph_jit/graph_compiler/ir/node.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/node.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
