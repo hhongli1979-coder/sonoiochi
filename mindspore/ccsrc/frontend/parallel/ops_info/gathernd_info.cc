@@ -56,7 +56,7 @@ Status GatherNdInfo::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
 
-  if (stra[1].back() != 1) {
+  if (stra[1].back() != 1 && stra[1].size() > 1) {
     MS_LOG(ERROR) << name_ << ": The last dimension of indices can not be split";
     return FAILED;
   }
