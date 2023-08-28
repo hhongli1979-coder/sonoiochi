@@ -30,9 +30,6 @@
 
 namespace mindspore::opt {
 namespace {
-constexpr const char kNeedAllGather[] = "parallel_optimizer_allgather";
-constexpr const char kNodeCloseFollowing[] = "node_close_following";
-constexpr const char kNodeWithoutOutput[] = "node_without_output";
 
 bool IsSendRecvOps(const AnfNodePtr &node) {
   static const PrimitiveSet kSendRecvOpsPrim = {prim::kPrimSend, prim::kPrimReceive};
@@ -129,9 +126,9 @@ void ProcessNodeWithoutOutput(const FuncGraphPtr &graph, const CNodePtr &node) {
   depend->set_abstract(value_abs);
   auto tensor_move = graph->NewCNode({NewValueNode(prim::kPrimTensorMove), depend});
   tensor_move->set_abstract(value_abs);
-  node->AddPrimalAttr(kNodeWithoutOutput, MakeValue(true));
-  depend->AddPrimalAttr(kNodeCloseFollowing, MakeValue(true));
-  tensor_move->AddPrimalAttr(kNodeCloseFollowing, MakeValue(true));
+  node->AddPrimalAttr(kAttrNodeWithoutOutput, MakeValue(true));
+  depend->AddPrimalAttr(kAttrNodeCloseFollowing, MakeValue(true));
+  tensor_move->AddPrimalAttr(kAttrNodeCloseFollowing, MakeValue(true));
   (void)manager->Replace(node, tensor_move);
 }
 
@@ -150,7 +147,7 @@ void AddAllGatherRecvDepend(const FuncGraphPtr &graph) {
       auto cnode = node->cast<CNodePtr>();
       auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
       const auto &instance_name = prim->instance_name();
-      if (instance_name.find(kNeedAllGather) != std::string::npos) {
+      if (instance_name.find(kAttrNeedAllGather) != std::string::npos) {
         (void)all_gather_nodes.emplace_back(cnode);
       }
     } else if (IsPrimitiveCNode(node, prim::kPrimReceive)) {
@@ -279,6 +276,33 @@ void AddSendClosureDepend(const FuncGraphPtr &graph) {
     }
   }
 }
+
+void ProcessSpecialNodes(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &all_nodes, size_t send_cnt) {
+  size_t now_send_cnt = 0;
+  for (auto &node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimSend)) {
+      now_send_cnt++;
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimSend) && now_send_cnt == send_cnt) {
+      // cut last send
+      ProcessSend(graph, node->cast<CNodePtr>());
+    } else if (IsOneOfPrimitiveCNode(node, {prim::kPrimSend, prim::kPrimNPUClearFloatStatusV2})) {
+      ProcessNodeWithoutOutput(graph, node->cast<CNodePtr>());
+    }
+    if (IsOneOfPrimitiveCNode(node, {prim::kPrimPartial, prim::kPrimSwitch})) {
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      cnode->AddPrimalAttr(kAttrNotCut, MakeValue(true));
+    } else if (utils::isa<CNodePtr>(node)) {
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto primitive_input = cnode->input(kAnfPrimitiveIndex);
+      if (IsPrimitiveCNode(primitive_input, prim::kPrimSwitch)) {
+        cnode->AddPrimalAttr(kAttrNotCut, MakeValue(true));
+      }
+    }
+  }
+}
 }  // namespace
 
 void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
@@ -337,17 +361,6 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
     }
   }
 
-  size_t now_send_cnt = 0;
-  for (auto &node : all_nodes) {
-    if (IsPrimitiveCNode(node, prim::kPrimSend)) {
-      now_send_cnt++;
-    }
-    if (IsPrimitiveCNode(node, prim::kPrimSend) && now_send_cnt == send_cnt) {
-      // cut last send
-      ProcessSend(graph, node->cast<CNodePtr>());
-    } else if (IsOneOfPrimitiveCNode(node, {prim::kPrimSend, prim::kPrimNPUClearFloatStatusV2})) {
-      ProcessNodeWithoutOutput(graph, node->cast<CNodePtr>());
-    }
-  }
+  ProcessSpecialNodes(graph, all_nodes, send_cnt);
 }
 }  // namespace mindspore::opt
