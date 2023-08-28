@@ -31,7 +31,7 @@
 #include <tuple>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
-#include "mindspore/core/ops/grad/grid_sampler_2d_grad.h"
+#include "mindspore/core/ops/ops_func_impl/grid_sampler_2d_grad.h"
 
 namespace mindspore {
 const int64_t hZero = 0;
