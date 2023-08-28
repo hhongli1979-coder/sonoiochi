@@ -620,8 +620,12 @@ void SaveNodesKernelInfoAndParamsName(const KernelGraphPtr &kg, const std::vecto
   // 存储交叉引用的节点
   auto &context = CompileCacheContext::GetInstance();
   for (const auto &[name, node] : context.cross_ref_node_) {
-    const auto &kernel_info_json = SaveAnfKernelInfo(node);
     MS_LOG(ERROR) << "save anf kernel info, name : " << name << ", node : " << node->DebugString();
+    if (node->kernel_info() == nullptr) {
+      MS_LOG(ERROR) << "node : kernel info is null";
+      continue;
+    }
+    const auto &kernel_info_json = SaveAnfKernelInfo(node);
     MS_LOG(ERROR) << "kernel_info_json : " << kernel_info_json.dump();
     kernels_info_json[name] = kernel_info_json;
   }
