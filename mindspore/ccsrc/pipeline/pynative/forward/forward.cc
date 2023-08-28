@@ -435,7 +435,7 @@ void ForwardExecutor::RunContiguousTask(const tensor::Tensor *tensor, bool enabl
     MS_LOG(DEBUG) << "Tensor is already contiguous.";
     return;
   }
-  MS_LOG(DEBUG) << "Tensor storage_info is not nullptr.";
+  MS_LOG(DEBUG) << "Tensor storage_info is not nullptr, id:" << tensor->id();
 
   MS_EXCEPTION_IF_NULL(tensor->device_address());
   auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
