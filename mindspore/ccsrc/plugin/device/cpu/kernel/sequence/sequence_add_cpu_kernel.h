@@ -22,7 +22,6 @@
 #include <map>
 #include <string>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "mindspore/core/ops/sequence_add.h"
 #include "plugin/factory/ms_factory.h"
 
 namespace mindspore {

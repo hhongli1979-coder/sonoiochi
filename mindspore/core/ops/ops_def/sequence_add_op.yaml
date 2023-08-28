@@ -1,0 +1,14 @@
+#operator sequence_add
+sequence_add:
+    args:
+        input_1:
+            dtype: tuple[int]
+            type_cast: tuple[float], tuple[tensor], list[int], list[float], list[tensor]
+        input_2:
+            dtype: tuple[int]
+            type_cast: tuple[float], tuple[tensor], list[int], list[float], list[tensor]
+    returns:
+        output_data:
+            dtype: tuple[int], tuple[float], tuple[tensor], list[int], list[float], list[tensor]
+    #if func_name is not set, operator name will be use as operator function name.
+    func_name: _sequence_add

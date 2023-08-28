@@ -102,7 +102,6 @@ GVAR_DEF(PrimitivePtr, kPrimListAppend, std::make_shared<Primitive>(kListAppendO
 GVAR_DEF(PrimitivePtr, kPrimListInplaceAppend, std::make_shared<Primitive>(kListInplaceAppendOpName));
 GVAR_DEF(PrimitivePtr, kPrimListInsert, std::make_shared<Primitive>(kListInsertOpName));
 GVAR_DEF(PrimitivePtr, kPrimListAppendAndInsertGrad, std::make_shared<Primitive>(kListAppendAndInsertGradOpName));
-GVAR_DEF(PrimitivePtr, kPrimSequenceAdd, std::make_shared<Primitive>(kSequenceAddOpName));
 GVAR_DEF(PrimitivePtr, kPrimSequenceCount, std::make_shared<Primitive>(kSequenceCountOpName));
 GVAR_DEF(PrimitivePtr, kPrimSequenceIndex, std::make_shared<Primitive>(kSequenceIndexOpName));
 GVAR_DEF(PrimitivePtr, kPrimSequenceMul, std::make_shared<Primitive>(kSequenceMulOpName));
