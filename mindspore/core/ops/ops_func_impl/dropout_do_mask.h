@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace ops {
-class MIND_API DropoutDoMaskGradFuncImpl : public OpFuncImpl {
+class MIND_API DropoutDoMaskFuncImpl : public OpFuncImpl {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
