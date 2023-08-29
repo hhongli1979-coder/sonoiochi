@@ -39,6 +39,8 @@ struct ExtInfoMsg {
   std::vector<FWKAdapter::ShapeAndType *> output_shape_and_type;
   std::map<uint32_t, uint64_t> unknown_shape_input_index_addr;
   std::map<uint32_t, uint64_t> unknown_shape_output_index_addr;
+  uint64_t workspace_size = 0UL;
+  uint64_t workspace_addr = 0UL;
 };
 
 struct CpuCacheData {
@@ -111,6 +113,9 @@ class CpuKernelCache : public KernelCache<CpuCacheData> {
    */
   uint32_t ParseExtShapeType(const FWKAdapter::ExtInfo *ext_info, bool &unknown_shape) const;
 
+  uint32_t ParseExtWorkSpaceInfo(FWKAdapter::ExtInfo *ext_info, uint64_t &workspace_size,
+                                 uint64_t &workspace_addr) const;
+
   /*
    * parse extend tensor bitmap information.
    * @param ext_info: extend information
@@ -178,7 +183,7 @@ class CpuKernelCache : public KernelCache<CpuCacheData> {
    * @param kernel_id: kernel id, the key of cache
    * @return uint32_t: 0 indicates success, while the others fail
    */
-  std::shared_ptr<CpuKernelContext> GetCpuKernelContext(bool has_sess_info, uint64_t kernel_id, const char *nodedef,
+  std::shared_ptr<CpuKernelContext> GetCpuKernelContext(std::shared_ptr<ExtInfoMsg> ext_info_msg, const char *nodedef,
                                                         uint32_t nodedef_len, std::shared_ptr<NodeDef> &nodedef_proto);
 
   /*

@@ -19,6 +19,7 @@
 #include <random>
 #include <securec.h>
 #include "utils/philox_random.h"
+#include "common/kernel_log.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 
 namespace aicpu {

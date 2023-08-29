@@ -203,6 +203,20 @@ uint32_t KernelBase::ParseExtOutputShape(FWKAdapter::ExtInfo *ext_info) {
   return kAicpuKernelStateSucess;
 }
 
+uint32_t KernelBase::ParseExtWorkSpaceInfo(FWKAdapter::ExtInfo *ext_info) {
+  if (ext_info->infoLen != sizeof(FWKAdapter::WorkSpaceInfo)) {
+    AICPU_LOGE(
+      "Parse extend workspace_size info failed, as info length must be "
+      "[%zu], but got [%u].",
+      sizeof(FWKAdapter::WorkSpaceInfo), ext_info->infoLen);
+    return kAicpuKernelStateInvalid;
+  }
+  FWKAdapter::WorkSpaceInfo *workspace_info = reinterpret_cast<FWKAdapter::WorkSpaceInfo *>(ext_info->infoMsg);
+  workspace_size_ = workspace_info->size;
+  workspace_addr_ = reinterpret_cast<void *>(workspace_info->addr);
+  return kAicpuKernelStateSucess;
+}
+
 uint32_t KernelBase::ParseExtInfo() {
   uint32_t offset = 0;
   FWKAdapter::ExtInfo *ext_info_ptr = nullptr;
@@ -223,6 +237,9 @@ uint32_t KernelBase::ParseExtInfo() {
         break;
       case FWKAdapter::FWK_ADPT_EXT_OUTPUT_SHAPE:
         AICPU_CHK_STATUS_RET(ParseExtOutputShape(ext_info_ptr))
+        break;
+      case FWKAdapter::FWK_ADPT_EXT_WORKSPACE_INFO:
+        AICPU_CHK_STATUS_RET(ParseExtWorkSpaceInfo(ext_info_ptr))
         break;
       default:
         AICPU_LOGI("Kernel:%s ignore infoType=%d, infoLen=%u.", kernel_name_.c_str(), ext_info_ptr->infoType,
