@@ -182,16 +182,19 @@ def grad_return_ids_pos_weight():
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_pos0])
 def test_grad_return_ids_pos0_graph(func):
-    '''
-    TEST_SUMMARY:
-    Test Steps:
-        1. create a net, w * x + y + b
-        2. run grad pos=0
-        3. get grad of pos 0
-    Expected Result:
-        1. the network run ok
-        2. the result is the same as torch
-    '''
+    """
+    Feature:
+        Validate the computation of gradients at position 0 in graph mode.
+
+    Description:
+        1. Initialize a neural network with the equation: w * x + y + b.
+        2. Compute the gradient at position 0.
+        3. Retrieve the calculated gradient at position 0.
+
+    Expectation:
+        The neural network should execute without errors.
+        The computed gradient should match the reference gradient from PyTorch.
+    """
 
     # condition1
     jit(Net.construct, mode="PIJit")
@@ -213,16 +216,19 @@ def test_grad_return_ids_pos0_graph(func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_pos0])
 def test_grad_return_ids_pos0_pynative(func):
-    '''
-    TEST_SUMMARY:
-    Test Steps:
-        1. create a net, w * x + y + b
-        2. run grad pos=0
-        3. get grad of pos 0
-    Expected Result:
-        1. the network run ok
-        2. the result is the same as torch
-    '''
+    """
+    Feature:
+        Validate the computation of gradients at position 0 in Pynative mode.
+
+    Description:
+        1. Initialize a neural network with the equation: w * x + y + b.
+        2. Compute the gradient at position 0.
+        3. Retrieve the calculated gradient at position 0.
+
+    Expectation:
+        The neural network should execute without errors.
+        The computed gradient should match the reference gradient from PyTorch.
+    """
 
     # condition1
     jit(Net.construct, mode="PIJit")
@@ -244,16 +250,19 @@ def test_grad_return_ids_pos0_pynative(func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_pos01])
 def test_grad_return_ids_pos01_graph(func):
-    '''
-    TEST_SUMMARY:
-    Test Steps:
-        1. create a net, w * x + y + b
-        2. run grad pos = (0, 1)
-        3. get grad of pos 0 and 1
-    Expected Result:
-        1. the network run ok
-        2. the result is the same as torch
-    '''
+    """
+    Feature:
+        Validate the computation of gradients at positions 0 and 1 in graph mode.
+
+    Description:
+        1. Initialize a neural network with the equation: w * x + y + b.
+        2. Compute the gradient at positions 0 and 1.
+        3. Retrieve the calculated gradients at positions 0 and 1.
+
+    Expectation:
+        The neural network should execute without errors.
+        The computed gradients should match the reference gradients from PyTorch.
+    """
 
     jit(Net.construct, mode="PIJit")
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
@@ -275,16 +284,19 @@ def test_grad_return_ids_pos01_graph(func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_pos01])
 def test_grad_return_ids_pos01_pynative(func):
-    '''
-    TEST_SUMMARY:
-    Test Steps:
-        1. create a net, w * x + y + b
-        2. run grad pos=0
-        3. get grad of pos 0
-    Expected Result:
-        1. the network run ok
-        2. the result is the same as torch
-    '''
+    """
+    Feature:
+        Validate the computation of gradients at positions 0 and 1 in Pynative mode.
+
+    Description:
+        1. Initialize a neural network with the equation: w * x + y + b.
+        2. Compute the gradient at positions 0 and 1.
+        3. Retrieve the calculated gradients at positions 0 and 1.
+
+    Expectation:
+        The neural network should execute without errors.
+        The computed gradients should match the reference gradients from PyTorch.
+    """
 
     # condition1
     jit(Net.construct, mode="PIJit")
@@ -306,16 +318,19 @@ def test_grad_return_ids_pos01_pynative(func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_weight_w])
 def test_grad_return_ids_weight_w_graph(func):
-    '''
-    TEST_SUMMARY:
-    Test Steps:
-        1. create a net, w * x + y + b
-        2. run grad weights = net.w
-        3. get grad of param w and b
-    Expected Result:
-        1. the network run ok
-        2. the result is the same as torch
-    '''
+    """
+    Feature:
+        Validate the computation of gradients for parameter w in graph mode.
+
+    Description:
+        1. Initialize a neural network with the equation: w * x + y + b.
+        2. Compute the gradient for weights w.
+        3. Retrieve the calculated gradients for parameters w and b.
+
+    Expectation:
+        The neural network should execute without errors.
+        The computed gradient should match the reference gradient from PyTorch.
+    """
 
     jit(Net.construct, mode="PIJit")
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
@@ -337,16 +352,19 @@ def test_grad_return_ids_weight_w_graph(func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_weight_w])
 def test_grad_return_ids_weight_w_pynative(func):
-    '''
-    TEST_SUMMARY:
-    Test Steps:
-        1. create a net, w * x + y + b
-        2. run grad weights = net.w
-        3. get grad of param w and b
-    Expected Result:
-        1. the network run ok
-        2. the result is the same as torch
-    '''
+    """
+    Feature:
+        Validate the computation of gradients for parameter w in Pynative mode.
+
+    Description:
+        1. Initialize a neural network with the equation: w * x + y + b.
+        2. Compute the gradient for weights w.
+        3. Retrieve the calculated gradients for parameters w and b.
+
+    Expectation:
+        The neural network should execute without errors.
+        The computed gradient should match the reference gradient from PyTorch.
+    """
     # function
     jit(Net.construct, mode="PIJit")
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
@@ -367,16 +385,19 @@ def test_grad_return_ids_weight_w_pynative(func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_weight_wb])
 def test_grad_return_ids_weight_wb_graph(func):
-    '''
-    TEST_SUMMARY:
-    Test Steps:
-        1. create a net, w * x + y + b
-        2. run grad weights = net.w
-        3. get grad of param w
-    Expected Result:
-        1. the network run ok
-        2. the result is the same as torch
-    '''
+    """
+    Feature:
+        Validate gradient computation for parameter w in graph mode.
+
+    Description:
+        1. Create a network: w * x + y + b.
+        2. Compute the gradient for weights w.
+        3. Retrieve the calculated gradient of parameter w.
+
+    Expectation:
+        The network should execute without errors.
+        The computed gradient should match the reference gradient from PyTorch.
+    """
     # function
     jit(Net.construct, mode="PIJit")
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
@@ -397,16 +418,19 @@ def test_grad_return_ids_weight_wb_graph(func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_weight_wb])
 def test_grad_return_ids_weight_wb_pynative(func):
-    '''
-    TEST_SUMMARY:
-    Test Steps:
-        1. create a net, w * x + y + b
-        2. run grad weights = net.w
-        3. get grad of param w
-    Expected Result:
-        1. the network run ok
-        2. the result is the same as torch
-    '''
+    """
+    Feature:
+        Validate gradient computation for parameter w in Pynative mode.
+
+    Description:
+        1. Create a network: w * x + y + b.
+        2. Compute the gradient for weights w.
+        3. Retrieve the calculated gradient of parameter w.
+
+    Expectation:
+        The network should execute without errors.
+        The computed gradient should match the reference gradient from PyTorch.
+    """
     # function
     jit(Net.construct, mode="PIJit")
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
@@ -427,16 +451,19 @@ def test_grad_return_ids_weight_wb_pynative(func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_pos_weight])
 def test_grad_return_ids_pos_weight_graph(func):
-    '''
-    TEST_SUMMARY:
-    Test Steps:
-        1. create a net, w * x + y + b
-        2. run grad all inputs and all weights
-        3. get grad of all
-    Expected Result:
-        1. the network run ok
-        2. the result is the same as torch
-    '''
+    """
+    Feature:
+        Validate gradient computation for all inputs and weights in graph mode.
+
+    Description:
+        1. Create a network: w * x + y + b.
+        2. Compute the gradient for all inputs and weights.
+        3. Retrieve the calculated gradients of all parameters.
+
+    Expectation:
+        The network should execute without errors.
+        The computed gradients should match the reference gradients from PyTorch.
+    """
     jit(Net.construct, mode="PIJit")
     context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos_weight_graph_condition1"))
@@ -457,16 +484,19 @@ def test_grad_return_ids_pos_weight_graph(func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_pos_weight])
 def test_grad_return_ids_pos_weight_pynative(func):
-    '''
-    TEST_SUMMARY:
-    Test Steps:
-        1. create a net, w * x + y + b
-        2. run grad all inputs and all weights
-        3. get grad of all
-    Expected Result:
-        1. the network run ok
-        2. the result is the same as torch
-    '''
+    """
+    Feature:
+        Validate gradient computation for all inputs and weights in Pynative mode.
+
+    Description:
+        1. Create a network: w * x + y + b.
+        2. Compute the gradient for all inputs and weights.
+        3. Retrieve the calculated gradients of all parameters.
+
+    Expectation:
+        The network should execute without errors.
+        The computed gradients should match the reference gradients from PyTorch.
+    """
     jit(Net.construct, mode="PIJit")
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
         "test_grad_return_ids_pos_weight_pynative_condition1"))
