@@ -45,11 +45,6 @@ bool GridSampler3DCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
     return false;
   }
   dtype_ = inputs[kZero]->dtype_id();
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::GridSampler3D>(base_operator);
-  MS_EXCEPTION_IF_NULL(kernel_ptr);
-  interpolation_mode_ = kernel_ptr->get_interpolation_mode();
-  padding_mode_ = kernel_ptr->get_padding_mode();
-  align_corners_ = kernel_ptr->get_align_corners();
   return true;
 }
 
@@ -62,6 +57,9 @@ int GridSampler3DCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
   }
   x_shape_ = inputs[kZero]->GetDeviceShapeVector();
   grid_shape_ = inputs[kOne]->GetDeviceShapeVector();
+  interpolation_mode_ = inputs[kTwo]->GetDeviceShapeVector();
+  padding_mode_ = inputs[kThree]->GetDeviceShapeVector();
+  align_corners_ = inputs[kFour]->GetDeviceShapeVector();
   output_shape_ = outputs[kZero]->GetDeviceShapeVector();
   x_stride_.clear();
   grid_stride_.clear();
@@ -120,7 +118,7 @@ void GridSampler3DCpuKernelMod::ComputeTask(T *x_addr, T *grid_addr, T *output_a
   auto x_ptr_NC = out_iter[kZero] * x_stride_[kZero];
   auto output_ptr_NCDHW = out_iter[kZero] * output_stride_[kZero] + out_iter[kTwo] * output_stride_[kTwo] +
                           out_iter[kThree] * output_stride_[kThree] + out_iter[kFour] * output_stride_[kFour];
-  if (interpolation_mode_ == "bilinear") {
+  if (interpolation_mode_ == InterpolationMode::bilinear) {
     int64_t x_tnw = static_cast<int64_t>(std::floor(x));
     int64_t y_tnw = static_cast<int64_t>(std::floor(y));
     int64_t z_tnw = static_cast<int64_t>(std::floor(z));
@@ -179,7 +177,7 @@ void GridSampler3DCpuKernelMod::ComputeTask(T *x_addr, T *grid_addr, T *output_a
         output_addr[output_ptr_NCDHW] += x_addr[x_index] * bse;
       }
     }
-  } else if (interpolation_mode_ == "nearest") {
+  } else if (interpolation_mode_ == InterpolationMode::nearest) {
     int64_t x_nearest = static_cast<int64_t>(std::round(x));
     int64_t y_nearest = static_cast<int64_t>(std::round(y));
     int64_t z_nearest = static_cast<int64_t>(std::round(z));
@@ -216,16 +214,16 @@ void GridSampler3DCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &
 }
 
 template <typename T>
-T GridSampler3DCpuKernelMod::grid_sampler_compute_source_index(T coord, int64_t size, const std::string &padding_mode,
+T GridSampler3DCpuKernelMod::grid_sampler_compute_source_index(T coord, int64_t size, const int64_t &padding_mode,
                                                                bool align_corners) {
   if (align_corners) {
     coord = ((coord + 1.f) / kTwo) * (static_cast<size_t>(size) - kOne);
   } else {
     coord = ((coord + 1.f) * size - kOne) / kTwo;
   }
-  if (padding_mode == "border") {
+  if (padding_mode == PaddingMode::border) {
     coord = std::min(static_cast<T>(static_cast<size_t>(size) - kOne), std::max(coord, static_cast<T>(kZero)));
-  } else if (padding_mode == "reflection") {
+  } else if (padding_mode == PaddingMode::reflection) {
     if (align_corners) {
       coord = reflect_coordinates(coord, static_cast<int64_t>(kZero), kTwo * (size - kOne));
     } else {

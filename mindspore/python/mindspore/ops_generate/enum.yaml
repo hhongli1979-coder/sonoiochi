@@ -2,3 +2,10 @@
 format:
   NCHW: 0
   NHWC: 1
+interpolation_mode:
+  bilinear: 0
+  nearest: 1
+padding_mode:
+  zeros: 0
+  border: 1
+  reflection: 2
