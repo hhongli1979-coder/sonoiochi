@@ -23,6 +23,8 @@
 
 namespace mindspore::ops {
 constexpr auto kNameDemo = "Demo";
+constexpr auto kNameSqrt = "Sqrt";
+constexpr auto kNmaeSqrtGrad = "SqrtGrad";
 GVAR_DEF(PrimitivePtr, kPrimDemo, std::make_shared<Primitive>(kNameDemo));
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CCSRC_BACKEND_OPERATOR_OPS_BACKEND_DEF
