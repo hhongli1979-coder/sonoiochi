@@ -35,4 +35,4 @@ def test_tuple_mul_non_integer_number():
         return x * 2.0
     with pytest.raises(TypeError) as error_info:
         foo()
-    assert "can't multiply sequence by non-int of type" in str(error_info)
+    assert "can't multiply sequence by non-int of type" in str(error_info.value)

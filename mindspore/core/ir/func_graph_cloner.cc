@@ -113,11 +113,7 @@ void Cloner::CloneCNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
   AnfNodePtrList inputs;
   inputs.reserve(old_node->size());
   DebugInfoPtr debug_info;
-  if (this->update_info() != nullptr && this->update_info()->debug_info_ != nullptr) {
-    debug_info = this->update_info()->debug_info_;
-  } else {
-    debug_info = node->debug_info();
-  }
+  debug_info = node->debug_info();
 
   if (inline_call_node_debug_info_ != nullptr) {
     MS_LOG(DEBUG) << "Start move inlined node:" << node->DebugString();
@@ -132,12 +128,7 @@ void Cloner::CloneCNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
     node_debug_info->set_node(new_node);
   }
   new_node->CloneCNodeInfo(old_node);
-  ScopePtr scope;
-  if (this->update_info() != nullptr && this->update_info()->scope_ != nullptr) {
-    scope = this->update_info()->scope_;
-  } else {
-    scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
-  }
+  ScopePtr scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   new_node->set_scope(scope);
   replace_node_[node] = std::move(new_node);
 }
