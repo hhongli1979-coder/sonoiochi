@@ -33,6 +33,7 @@ from mindspore.parallel import set_algo_parameters, get_algo_parameters, reset_a
 from mindspore.rewrite import SymbolTree, ScopedValue, Node, NodeType, TreeNodeHelper
 from mindspore._check_jit_forbidden_api import get_obj_module_and_name_info, is_jit_forbidden_module, \
     is_invalid_or_jit_forbidden_method
+from mindspore.ops_generate import arg_dtype_cast, arg_handler
 
 
 __all__ = ["run_check"]
