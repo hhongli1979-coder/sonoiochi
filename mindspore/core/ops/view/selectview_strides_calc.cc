@@ -1,0 +1,61 @@
+/**
+ * Copyright 2023 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "ops/view/selectview_strides_calc.h"
+
+namespace mindspore::ops {
+constexpr size_t kGatherInputsNum = 3;
+
+// Torch select
+TensorStorageInfoPtr SelectViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  if (inputs.size() != kGatherInputsNum) {
+    return nullptr;
+  }
+  auto input_tensor = inputs[0]->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  int64_t dim;
+  if (inputs[2]->isa<tensor::Tensor>()) {
+    auto dim_tensor = inputs[2]->cast<tensor::TensorPtr>();
+    dim = *(static_cast<int64_t *>(dim_tensor->data_c()));
+  } else {
+    dim = GetValue<int64_t>(inputs[2]);
+  }
+  auto &storage_info = input_tensor->storage_info();
+  StridesVecotr old_strides;
+  ShapeVector old_shape;
+  size_t storage_offset{0};
+  if (storage_info == nullptr) {
+    old_shape = input_tensor->shape();
+    old_strides = GetOriStrides(old_shape);
+  } else {
+    old_shape = storage_info->shape;
+    old_strides = storage_info->strides;
+    storage_offset = storage_info->storage_offset;
+  }
+  dim = DynamicDimWrap(dim, old_shape.size());
+  auto index = GetValue<int64_t>(inputs[1]);
+  storage_offset += index * old_strides[dim];
+  auto new_strides = old_strides;
+  auto new_shape = old_shape;
+  (void)new_shape.erase(new_shape.begin() + dim);
+  (void)new_strides.erase(new_strides.begin() + dim);
+  auto new_storage_info = std::make_shared<TensorStorageInfo>(new_shape, new_strides, storage_offset, old_shape,
+                                                              old_strides, IsContiguous(new_shape, new_strides));
+  return new_storage_info;
+}
+
+REG_VIEW_STRIDES_CALC_FUN(SelectView, SelectViewCalc);
+}  // namespace mindspore::ops

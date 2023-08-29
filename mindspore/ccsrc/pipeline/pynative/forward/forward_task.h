@@ -25,6 +25,13 @@
 
 namespace mindspore {
 namespace pynative {
+
+struct ViewPromiseInfo {
+  mindspore::HashMap<size_t, DeviceAddressPromisePtr> input_promises;
+  mindspore::HashMap<size_t, DeviceAddressPromisePtr> output_promises;
+};
+using ViewPromiseInfoPtr = std::shared_ptr<ViewPromiseInfo>;
+
 class FrontendTask : public AsyncTask {
  public:
   FrontendTask(std::function<void(const FrontendOpRunInfoPtr &op_run_info)> run_func, FrontendOpRunInfoPtr op_run_info)
@@ -58,6 +65,68 @@ class BackendTask : public AsyncTask {
     run_func_;
   FrontendOpRunInfoPtr op_run_info_;
   BackendOpRunInfoPtr backend_op_run_info_;
+};
+
+class ViewKernelBackendTask : public AsyncTask {
+ public:
+  ViewKernelBackendTask(
+    std::function<void(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type)> run_func,
+    FrontendOpRunInfoPtr op_run_info, const KernelTaskType &task_type)
+      : AsyncTask(kBackendTask),
+        run_func_(std::move(run_func)),
+        op_run_info_(std::move(op_run_info)),
+        task_type_(task_type) {}
+  ~ViewKernelBackendTask() override = default;
+  void Run() override;
+
+ private:
+  std::function<void(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type)> run_func_;
+  FrontendOpRunInfoPtr op_run_info_;
+  KernelTaskType task_type_;
+};
+
+class AllocViewMemBackendTask : public AsyncTask {
+ public:
+  AllocViewMemBackendTask(
+    std::function<void(const FrontendOpRunInfoPtr &op_run_info,
+                       const ViewPromiseInfoPtr &promise_info, const tensor::TensorPtr &input_tensor,
+                       const tensor::TensorPtr &output_tensor, const size_t &input_idx)>
+      run_func,
+    FrontendOpRunInfoPtr op_run_info, const ViewPromiseInfoPtr &promise_info, const tensor::TensorPtr &input_tensor,
+    const tensor::TensorPtr &output_tensor, const size_t &input_idx)
+      : AsyncTask(kBackendTask),
+        run_func_(std::move(run_func)),
+        op_run_info_(std::move(op_run_info)),
+        promise_info_(promise_info),
+        input_tensor_(input_tensor),
+        output_tensor_(output_tensor),
+        input_idx_(input_idx) {}
+  ~AllocViewMemBackendTask() override = default;
+  void Run() override;
+  void SetException(const std::exception_ptr &e) override;
+
+ private:
+  std::function<void(const FrontendOpRunInfoPtr &op_run_info,
+                     const ViewPromiseInfoPtr &promise_info,const tensor::TensorPtr &input_tensor,
+                     const tensor::TensorPtr &output_tensor, const size_t &input_idx)>
+    run_func_;
+  FrontendOpRunInfoPtr op_run_info_;
+  ViewPromiseInfoPtr promise_info_;
+  tensor::TensorPtr input_tensor_;
+  tensor::TensorPtr output_tensor_;
+  size_t input_idx_{0};
+};
+
+class ContiguousBackendTask : public AsyncTask {
+ public:
+  ContiguousBackendTask(std::function<void(const tensor::Tensor *tensor)> run_func, const tensor::Tensor *tensor)
+      : AsyncTask(kBackendTask), run_func_(std::move(run_func)), tensor_(tensor) {}
+  ~ContiguousBackendTask() override = default;
+  void Run() override;
+
+ private:
+  std::function<void(const tensor::Tensor *tensor)> run_func_;
+  const tensor::Tensor *tensor_;
 };
 }  // namespace pynative
 }  // namespace mindspore

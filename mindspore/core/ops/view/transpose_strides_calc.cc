@@ -1,0 +1,77 @@
+/**
+ * Copyright 2023 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "ops/view/transpose_strides_calc.h"
+
+namespace mindspore::ops {
+TensorStorageInfoPtr TransposeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  if (inputs.size() != 2) {
+    MS_LOG(EXCEPTION) << "inputs is invaild, size:" << inputs.size();
+  }
+
+  if (inputs[0] == nullptr || inputs[1] == nullptr) {
+    MS_LOG(EXCEPTION) << "input is null";
+  }
+
+  if (!inputs[0]->isa<tensor::Tensor>()) {
+    MS_LOG(EXCEPTION) << "inputs is invaild, size:" << inputs.size();
+  }
+
+  if (!inputs[1]->isa<ValueSequence>()) {
+    MS_LOG(EXCEPTION) << "inputs is invaild, size:" << inputs.size();
+  }
+
+  ShapeVector old_shape;
+  StridesVecotr old_strides;
+  auto tensor = inputs[0]->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(tensor);
+
+  auto &storage_info = tensor->storage_info();
+  size_t old_storage_offset{0};
+  if (storage_info == nullptr) {
+    old_shape = tensor->shape();
+    old_strides = GetOriStrides(old_shape);
+  } else {
+    old_shape = storage_info->shape;
+    old_strides = storage_info->strides;
+    old_storage_offset = storage_info->storage_offset;
+  }
+
+  auto dims = GetValue<std::vector<int64_t>>(inputs[1]);
+  const auto ndim = old_shape.size();
+
+  ShapeVector new_shape(ndim);
+  std::vector<int64_t> new_strides(ndim);
+  std::vector<bool> seen_dims(ndim, false);
+
+  for (size_t i = 0; i < ndim; i++) {
+    const auto wrap_dim = DynamicDimWrap(dims[i], ndim);
+    if (seen_dims[wrap_dim]) {
+      MS_LOG(EXCEPTION) << "duplicate dims";
+    }
+    seen_dims[wrap_dim] = true;
+    new_shape[i] = old_shape[wrap_dim];
+    new_strides[i] = old_strides[wrap_dim];
+  }
+
+  bool is_contiguouts = IsContiguous(new_shape, new_strides);
+  auto new_storage_info = std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_storage_offset, old_shape,
+                                                              old_strides, is_contiguouts);
+  return new_storage_info;
+}
+
+REG_VIEW_STRIDES_CALC_FUN(Transpose, TransposeCalc);
+}  // namespace mindspore::ops

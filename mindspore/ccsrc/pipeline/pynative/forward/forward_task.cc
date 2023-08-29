@@ -52,5 +52,30 @@ void BackendTask::SetException(const std::exception_ptr &e) {
     }
   }
 }
+
+void AllocViewMemBackendTask::Run() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeBackendTask,
+                                     std::string("AllocView"), false);
+  run_func_(op_run_info_, promise_info_, input_tensor_, output_tensor_, input_idx_);
+}
+
+void AllocViewMemBackendTask::SetException(const std::exception_ptr &e) {
+  if (op_run_info_ == nullptr) {
+    return;
+  }
+  op_run_info_->stub_output->SetException(e);
+}
+
+void ContiguousBackendTask::Run() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeBackendTask,
+                                     std::string("Contiguous"), false);
+  run_func_(tensor_);
+}
+
+void ViewKernelBackendTask::Run() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeBackendTask,
+                                     std::string("ViewKernel"), false);
+  run_func_(op_run_info_, task_type_);
+}
 }  // namespace pynative
 }  // namespace mindspore
