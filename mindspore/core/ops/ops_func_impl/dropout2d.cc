@@ -17,6 +17,9 @@
 #include "ops/ops_func_impl/dropout2d.h"
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
+#include "abstract/dshape.h"
+#include "ops/op_name.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -28,8 +31,9 @@ BaseShapePtr Dropout2DFuncImpl::InferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(base_shape);
   auto x_shape = base_shape->GetShapeVector();
   if (IsDynamicRank(x_shape)) {
-    abstract::ShapePtr out_shape =
-      std::make_shared<abstract::Shape>(std::vector<int64_t>{kShapeDimAny, kShapeDimAny, kShapeDimAny, kShapeDimAny});
+    abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(
+      std::vector<int64_t>{abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny,
+                           abstract::Shape::kShapeDimAny});
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape, out_shape});
   }
   const int64_t kValidDimSize = 4;
@@ -52,9 +56,10 @@ int32_t Dropout2DFuncImpl::CheckValidation(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]);
   auto keep_prob_value = input_args[kInputIndex1]->GetValue();
-  auto keep_prob = GetValue(float)(keep_prob_value);
-  MS_CHECK_VALUE(0.0 <= keep_prob <= 1.0, CheckaAndConvertUtils::FormatInRangeMsg("value of 'keep_prob'", keep_prob,
-                                                                                  kIncludeBoth, {0, 1}, primitive));
+  auto keep_prob = GetValue<float>(keep_prob_value);
+  MS_CHECK_VALUE(
+    0.0 <= keep_prob && keep_prob <= 1.0,
+    CheckAndConvertUtils::FormatCheckInRangeMsg("value of 'keep_prob'", keep_prob, kIncludeBoth, {0, 1}, primitive));
   return OP_CHECK_SUCCESS;
 }
 

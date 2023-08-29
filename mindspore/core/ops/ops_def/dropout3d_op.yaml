@@ -11,3 +11,5 @@ dropout3d:
             dtype: tensor
         mask:
             dtype: tensor
+    class:
+        name: Dropout3D

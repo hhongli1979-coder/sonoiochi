@@ -17,6 +17,9 @@
 #include "ops/ops_func_impl/dropout.h"
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
+#include "abstract/dshape.h"
+#include "ops/op_name.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -50,9 +53,10 @@ int32_t DropoutFuncImpl::CheckValidation(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]);
   auto keep_prob_value = input_args[kInputIndex1]->GetValue();
-  auto keep_prob = GetValue(float)(keep_prob_value);
-  MS_CHECK_VALUE(0.0 < keep_prob <= 1.0, CheckaAndConvertUtils::FormatInRangeMsg("value of 'keep_prob'", keep_prob,
-                                                                                 kIncludeRight, {0, 1}, primitive));
+  auto keep_prob = GetValue<float>(keep_prob_value);
+  MS_CHECK_VALUE(
+    0.0 < keep_prob && keep_prob <= 1.0,
+    CheckAndConvertUtils::FormatCheckInRangeMsg("value of 'keep_prob'", keep_prob, kIncludeRight, {0, 1}, primitive));
   return OP_CHECK_SUCCESS;
 }
 
