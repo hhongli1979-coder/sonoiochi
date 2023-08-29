@@ -20,6 +20,7 @@
 #include "proto/cpu_attr.pb.h"
 #include "proto/cpu_node_def.pb.h"
 #include "cpu_kernel/common/status.h"
+#include "securec.h"
 
 namespace aicpu {
 CpuKernelContext::CpuKernelContext(DeviceType type) {
@@ -56,6 +57,9 @@ uint32_t CpuKernelContext::Init(NodeDef *node_def) {
       return KERNEL_STATUS_INNER_ERROR;
     }
   }
+
+  workspace_size_ = 0UL;
+  workspace_addr_ = 0UL;
 
   KERNEL_LOG_DEBUG("Construct the ctx of the op[%s] success.", op_.c_str());
   return KERNEL_STATUS_OK;
@@ -124,4 +128,20 @@ uint32_t CpuKernelContext::GetInputsSize() const { return inputs_.size(); }
  * @return uint32_t: output size
  */
 uint32_t CpuKernelContext::GetOutputsSize() const { return outputs_.size(); }
+
+void CpuKernelContext::UpdateWorkSpaceInfo(uint64_t workspace_size, uint64_t workspace_addr) {
+  workspace_size_ = workspace_size;
+  workspace_addr_ = workspace_addr;
+  auto ret =
+    memset_s(reinterpret_cast<void *>(static_cast<uintptr_t>(workspace_addr_)), workspace_size_, 0x00, workspace_size_);
+  if (ret != EOK) {
+    KERNEL_LOG_ERROR("UpdateWorkSpaceInfo memeset_s failed.");
+  }
+  return;
+}
+
+WorkspaceInfo CpuKernelContext::GetWorkspaceInfo() const {
+  void *workspace_addr = reinterpret_cast<void *>(static_cast<uintptr_t>(workspace_addr_));
+  return {workspace_addr, workspace_size_};
+}
 }  // namespace aicpu

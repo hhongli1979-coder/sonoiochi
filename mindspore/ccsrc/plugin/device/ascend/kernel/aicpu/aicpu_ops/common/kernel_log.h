@@ -22,6 +22,7 @@
 #include <utility>
 #include "common/kernel_errcode.h"
 #include "toolchain/slog.h"
+#include "cpu_kernel/utils/cust_cpu_utils.h"
 
 inline int64_t GetTid(void) {
   thread_local static const int64_t tid = syscall(__NR_gettid);
