@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <functional>
 #include <memory.h>
+#include <securec.h>
 #include "Eigen/Core"
 #include "unsupported/Eigen/CXX11/Tensor"
 
