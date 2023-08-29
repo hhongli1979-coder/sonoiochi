@@ -1,0 +1,13 @@
+#operator dropout_grad
+dropout:
+    args:
+        x:
+            dtype: tensor
+        mask:
+            dtype: tensor
+        keep_prob:
+            dtype: float
+            init: 0.5
+    returns:
+        output:
+            dtype: tensor
