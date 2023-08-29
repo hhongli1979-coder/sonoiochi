@@ -417,6 +417,8 @@ void ForwardExecutor::CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr
     MS_LOG(DEBUG) << "Has promise and update tensor address.";
     const auto &output_promise = op_run_info->device_sync_promises[input_idx];
     output_promise->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
+  } else {
+    input_tensor->set_device_address(device_address);
   }
 
   const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
