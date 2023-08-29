@@ -36,9 +36,10 @@ class GraphAdapter {
   static void RemoveUnusedValueNodes(const KernelGraphPtr &graph);
   static void HandleHeterogeneousTensors(const std::vector<std::vector<tensor::TensorPtr>> &tensors,
                                          const std::vector<device::DeviceContext *> &device_contexts);
+  static void SetPyNativeGraphRunMode(const FuncGraphPtr &func_graph);
   static bool IsPynativeGeGraphSink(const GraphCompilerInfo &graph_compiler_info);
   static bool IsPynativeGeGraphSink(const FuncGraphPtr &func_graph);
-  static bool PyNativeEnableTaskSink(const FuncGraphPtr &func_graph);
+  static bool EnableTaskSink(const FuncGraphPtr &func_graph);
   static bool IsAutoParallel();
   static void UpdateDynamicValueNodeAbstract(const KernelGraphPtr &graph);
   static void SensTensorToDevice(const KernelGraphPtr &graph, const device::DeviceContext *device_context);
