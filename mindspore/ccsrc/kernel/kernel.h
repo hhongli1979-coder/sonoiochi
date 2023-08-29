@@ -549,6 +549,12 @@ class BACKEND_EXPORT KernelMod {
     return KRET_OK;
   }
 
+  virtual int Resize(
+    const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) {
+    return KRET_OK;
+  }
+
   virtual bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                       const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
     return true;

@@ -542,11 +542,33 @@ void ResizeNodeInput(const CNodePtr &kernel, const kernel::KernelArgs &args) {
   kernel_mod->set_use_kernel_tensor(true);
   std::vector<kernel::KernelTensor *> input_tensors, output_tensors;
   (void)std::transform(args.inputs.begin(), args.inputs.end(), std::back_inserter(input_tensors),
-                       [](const kernel::KernelTensorPtr &ptr) { return ptr.get(); });
+                       [](const kernel::KernelTensorPtr &ptr) {
+                         kernel::KernelTensor *tensor_ptr = ptr.get();
+                         if (tensor_ptr->GetMetaType() != kObjectTypeTensorType) {
+                           return tensor_ptr;
+                         }
+
+                         auto meta = tensor_ptr->GetMeta();
+                         const kernel::TensorInfo &info = std::get<kernel::TensorInfo>(meta);
+                         if (info.base_ == nullptr) {
+                           return tensor_ptr;
+                         }
+
+                         tensor_ptr->SetType(info.base_->BuildType());
+                         tensor_ptr->SetShape(info.base_->BuildShape());
+
+                         auto base_shape_ptr = tensor_ptr->GetBaseShape();
+                         if (base_shape_ptr != nullptr && base_shape_ptr->isa<abstract::Shape>()) {
+                           auto shape = base_shape_ptr->cast<abstract::ShapePtr>()->shape();
+                           tensor_ptr->SetShapeVector(shape);
+                         }
+
+                         return tensor_ptr;
+                       });
   (void)std::transform(args.outputs.begin(), args.outputs.end(), std::back_inserter(output_tensors),
                        [](const kernel::KernelTensorPtr &ptr) { return ptr.get(); });
-  // if (kernel_mod->Resize(args.inputs, args.outputs, args.depend_tensor_map) ==
-  if (kernel_mod->Resize(input_tensors, output_tensors) == static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
+  if (kernel_mod->Resize(input_tensors, output_tensors, args.depend_tensor_map) ==
+      static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
     MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
   }
 }

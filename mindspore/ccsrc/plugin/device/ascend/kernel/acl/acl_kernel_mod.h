@@ -20,7 +20,7 @@
 #include <map>
 #include <string>
 #include "ops/base_operator.h"
-#include "kernel/kernel.h"
+#include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "transform/acl_ir/acl_convert.h"
 
@@ -28,29 +28,27 @@ namespace mindspore {
 namespace kernel {
 using TensorParams = transform::TensorParams;
 
-class AclKernelMod : public KernelMod {
+class AclKernelMod : public AscendKernelMod {
  public:
-  explicit AclKernelMod(const AnfNodePtr &anf_node_ptr)
-      : KernelMod(anf_node_ptr->fullname_with_scope(), GetCNodePrimitive(anf_node_ptr)) {
+  explicit AclKernelMod(const AnfNodePtr &anf_node_ptr) : AscendKernelMod(anf_node_ptr) {
     if (converter_ == nullptr) {
       converter_ = std::make_shared<transform::AclConverter>();
     }
-    kernel_name_ = primitive_->name();
-  }
-
-  AclKernelMod(const std::string &fullname, const PrimitivePtr &primitive) : KernelMod(fullname, primitive) {
-    if (converter_ == nullptr) {
-      converter_ = std::make_shared<transform::AclConverter>();
-    }
-    kernel_name_ = primitive_->name();
   }
 
   ~AclKernelMod() = default;
 
-  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
-
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
               const std::vector<KernelTensor *> &workspace, void *stream_ptr) override;
+
+  std::vector<TaskInfoPtr> GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+                                   const std::vector<AddressPtr> &, uint32_t) override {
+    MS_LOG(EXCEPTION) << "Acl kernels do not support task sink mode.";
+  }
+
+  int Resize(
+    const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
 
   void SetDeviceInfo(const std::vector<std::string> &input_device_formats,
                      const std::vector<std::string> &output_device_formats,
@@ -79,8 +77,6 @@ class AclKernelMod : public KernelMod {
   std::vector<TensorParams> input_params_;
   std::vector<TensorParams> output_params_;
   transform::AclInputToHost input_to_host_array_;
-
-  std::string kernel_name_;
 
   std::vector<std::string> ms_attr_str_;
   transform::AclConverterPtr converter_;

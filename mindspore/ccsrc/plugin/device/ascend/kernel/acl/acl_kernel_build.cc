@@ -36,8 +36,6 @@ KernelModPtr AclOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
 
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  MS_LOG(WARNING) << "huaweidebug acl op build " << kernel_mod_ptr->GetPrimitive()->name()
-                  << ", has_mutable_kerenl = " << common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode);
   if (common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode)) {
     return kernel_mod_ptr;
   }

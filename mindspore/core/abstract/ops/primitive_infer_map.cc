@@ -145,10 +145,6 @@ std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode) {
     MS_LOG(EXCEPTION) << "Invalid inputs";
   }
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
-  return GetValueDependArgIndices(primitive);
-}
-
-std::set<int64_t> GetValueDependArgIndices(const PrimitivePtr &primitive) {
   if (primitive == nullptr) {
     return {};
   }
@@ -175,14 +171,12 @@ std::set<int64_t> GetValueDependArgIndices(const PrimitivePtr &primitive) {
   if (ori.empty()) {
     return ori;
   }
-  // TODO(fanrui)
-  return ori;
-  // size_t input_num = cnode->inputs().size() - 1;
-  // std::set<int64_t> res = {};
+  size_t input_num = cnode->inputs().size() - 1;
+  std::set<int64_t> res = {};
 
-  // (void)std::copy_if(ori.begin(), ori.end(), std::inserter(res, res.begin()),
-  //                    [&](int64_t idx) { return idx < SizeToLong(input_num); });
-  // return RectifyDependListFromDynamicInputAttr(cnode, primitive, res);
+  (void)std::copy_if(ori.begin(), ori.end(), std::inserter(res, res.begin()),
+                     [&](int64_t idx) { return idx < SizeToLong(input_num); });
+  return RectifyDependListFromDynamicInputAttr(cnode, primitive, res);
 }
 
 PrimitiveEvalImplMap *GetPrimitiveInferMapPtr() {
