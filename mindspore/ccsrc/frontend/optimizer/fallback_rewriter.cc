@@ -555,11 +555,14 @@ class BeforeOptARewriter : public BaseRewriter {
   static inline const ConverterMap converters_{
     {prim::kPrimDictGetItem, &ThisClass::ConvertDictGetItem},
     {prim::kPrimDictSetItem, &ThisClass::ConvertDictSetItem},
-    {prim::kPrimDictGetValues, &ThisClass::EraseDictGetValues},
     {prim::kPrimMakeDict, &ThisClass::ConvertMakeDict},
+
     {prim::kPrimMakeKeywordArg, &ThisClass::EraseMakeKeywordArgNode},
     {prim::kPrimExtractKeywordArg, &ThisClass::EraseExtractKeywordArg},
+
     {prim::kPrimDictItems, &ThisClass::EraseDictItems},
+    {prim::kPrimDictGetValues, &ThisClass::EraseDictGetValues},
+
   };
 
   AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode) override {
