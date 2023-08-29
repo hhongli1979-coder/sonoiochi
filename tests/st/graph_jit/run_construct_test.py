@@ -79,6 +79,11 @@ def check(output):
 
 @pytest.mark.parametrize('input_data', [Tensor(np.ones([32, 1, 32, 32]).astype(np.float32) * 0.01)])
 def test_cell_lenet(input_data):
+    """
+    Feature: LeNet-5 Model Testing
+    Description: Test the LeNet-5 model with given input data.
+    Expectation: The output size should match the expected size.
+    """
     net = LeNet5()
     output = net(Tensor(input_data))
     check(output)

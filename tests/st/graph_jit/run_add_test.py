@@ -52,6 +52,18 @@ TEST_CASES = [
 @pytest.mark.parametrize('ms_func', [jit_add])
 @pytest.mark.parametrize('test_data', TEST_CASES)
 def test_add(func, ms_func, test_data):
+    """
+    Feature:
+        Addition Operation Across Different Data Types
+
+    Description:
+        Evaluate the addition operation for various data types (e.g., integers, floats, strings)
+        using specified functions.
+
+    Expectation:
+        Computed result should match the expected result for each data type.
+        No errors should occur during execution.
+    """
     a, b, data_type = test_data
     res = func(a, b)
     if data_type == str:

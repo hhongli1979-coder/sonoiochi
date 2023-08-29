@@ -22,6 +22,11 @@ def cross_inline_make_func_test(a=True):
 
 
 def test_cross_file_inline_make_func():
+    """
+    Feature: Cross File Inline Function Testing
+    Description: Test the cross_inline_make_func_test function from another file.
+    Expectation: The results of step 1 and step 2 should match for both variables and function calls.
+    """
     global g
     jit_mode_pi_enable()
     xxxx1, yyyy1, func1 = cross_inline_make_func_test()

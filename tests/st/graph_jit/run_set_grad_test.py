@@ -44,7 +44,9 @@ class CustomLoss(nn.Cell):
 @pytest.mark.parametrize('y', [Tensor(np.array([[2.0], [4.0], [6.0]]), mstype.float32)])
 def test_forward_time(Net1, CustomLoss1, x, y):
     """
-    When set_grad() in loss function's init(), run forward 1 times only.
+    Feature: Forward Time Evaluation
+    Description: Test the forward pass time when set_grad() is used in the loss function's init() method.
+    Expectation: The forward pass time of the network should be 1.
     """
     context.set_context(mode=context.PYNATIVE_MODE,
                         save_graphs=True, save_graphs_path=("./set_grad_test"))
