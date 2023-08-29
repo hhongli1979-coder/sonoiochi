@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "utils/profile.h"
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 
 #include <tuple>
@@ -172,15 +173,36 @@ bool AddFakeGraph(const FuncGraphPtr &anf_graph) {
 }
 
 bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map, bool export_air) {
+  std::cout << "AddDFGraph" << std::endl;
   MS_EXCEPTION_IF_NULL(anf_graph);
+  auto start1 = GetTime();
   auto converter = transform::NewConverter(anf_graph, GetPhasePrefix());
+  auto end1 = GetTime();
+  std::cout << "AddDFGraph::NewConverter" << std::endl;
+  MsProfile::StatTime("AddDFGraph::NewConverter", end1 - start1);
+
   if (export_air) {
     MS_LOG(INFO) << "Set DfGraphConvertor training : false";
     transform::SetTraining(converter, false);
   }
-  transform::BuildGraph(anf_graph->ToString(), converter, init_inputs_map);
+  auto start2 = GetTime();
+  transform::BuildGraph(anf_graph->ToString(), converter, init_inputs_map); // 每Add一个子图就会触发一次Build，utils.cc::332
+  auto end2 = GetTime();
+  std::cout << "AddDFGraph::BuildGraph" << std::endl;
+  MsProfile::StatTime("AddDFGraph::BuildGraph", end2 - start2);
+
+  auto start3 = GetTime();
   transform::GenerateBroadcastGraph(converter, init_inputs_map);
+  auto end3 = GetTime();
+  std::cout << "AddDFGraph::GenerateBroadcastGraph" << std::endl;
+  MsProfile::StatTime("AddDFGraph::GenerateBroadcastGraph", end3 - start3);
+
+  auto start4 = GetTime();
   transform::GenerateCheckpointGraph(converter);
+  auto end4 = GetTime();
+  std::cout << "AddDFGraph::GenerateCheckpointGraph" << std::endl;
+  MsProfile::StatTime("AddDFGraph::GenerateCheckpointGraph", end4 - start4);
+
   auto err_code = transform::ErrCode(converter);
   if (err_code != 0) {
     transform::ClearGraph();
@@ -197,25 +219,60 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   }
   std::string init_graph = "init_subgraph." + graph_name;
   std::string checkpoint_name = "save." + graph_name;
+
+  auto start5 = GetTime();
   auto options = GetComputeGraphOptions(converter->input_shapes(), converter->dynamic_shape_inputs());
+  auto end5 = GetTime();
+  std::cout << "AddDFGraph::GetComputeGraphOptions" << std::endl;
+  MsProfile::StatTime("AddDFGraph::GetComputeGraphOptions", end5 - start5);
+
+  auto start6 = GetTime();
   GetComputeGraphReuseOptions(anf_graph, &options);
+  auto end6 = GetTime();
+  std::cout << "AddDFGraph::GetComputeGraphReuseOptions" << std::endl;
+  MsProfile::StatTime("AddDFGraph::GetComputeGraphReuseOptions", end6 - start6);
+
   MS_LOG(INFO) << "Set options of compute graph: " << graph_name << " to " << MapToString(options);
+
+  auto start7 = GetTime();
   (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter), options);
+  auto end7 = GetTime();
+  std::cout << "AddDFGraph::AddGraph(graph_name, transform::GetComputeGraph(converter), options)" << std::endl;
+  MsProfile::StatTime("AddDFGraph::AddGraph(graph_name, transform::GetComputeGraph(converter), options)", end7 - start7);
+
+  auto start8 = GetTime();
   if (common::IsEnableRefMode()) {
     (void)transform::AddGraph(init_graph, converter->GetInitGraph());
   } else {
     (void)transform::AddGraph(init_graph, transform::GetInitGraph(converter));
   }
-  (void)transform::AddGraph(BROADCAST_GRAPH_NAME, transform::GetBroadcastGraph(converter));
+  auto end8 = GetTime();
+  std::cout << "AddDFGraph::AddGraph(init_graph, converter->GetInitGraph())" << std::endl;
+  MsProfile::StatTime("AddDFGraph::AddGraph(init_graph, converter->GetInitGraph())", end8 - start8);
 
+  auto start9 = GetTime();
+  (void)transform::AddGraph(BROADCAST_GRAPH_NAME, transform::GetBroadcastGraph(converter));
+  auto end9 = GetTime();
+  std::cout << "AddDFGraph::AddGraph(BROADCAST_GRAPH_NAME, transform::GetBroadcastGraph(converter))" << std::endl;
+  MsProfile::StatTime("AddDFGraph::AddGraph(BROADCAST_GRAPH_NAME, transform::GetBroadcastGraph(converter))", end9 - start9);
+
+  auto start10 = GetTime();
   if (!common::IsEnableRefMode()) {
     transform::Status ret = transform::AddGraph(checkpoint_name, transform::GetSaveCheckpointGraph(converter));
     if (ret == transform::Status::SUCCESS) {
       transform::SetAnfGraph(checkpoint_name, anf_graph);
     }
   }
+  auto end10 = GetTime();
+  std::cout << "AddDFGraph::transform::AddGraph(checkpoint_name, transform::GetSaveCheckpointGraph(converter))" << std::endl;
+  MsProfile::StatTime("AddDFGraph::transform::AddGraph(checkpoint_name, transform::GetSaveCheckpointGraph(converter))", end10 - start10);
 
+  auto start11 = GetTime();
   transform::AddOptimizeGraph(graph_name);
+  auto end11 = GetTime();
+  std::cout << "AddDFGraph::AddOptimizeGraph(graph_name)" << std::endl;
+  MsProfile::StatTime("AddDFGraph::AddOptimizeGraph(graph_name)", end11 - start11);
+
   return true;
 }
 }  // namespace ascend

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "utils/profile.h"
 #include "transform/graph_ir/convert.h"
 
 #include <algorithm>
@@ -804,6 +805,7 @@ DfGraphConvertor &DfGraphConvertor::GenerateCheckpointGraph() {
 }
 
 DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
+  std::cout << "DfGraphConvertor::ConvertAllNode" << std::endl;
   if (error_ != SUCCESS) {
     return *this;
   }
@@ -831,7 +833,13 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
   TransDataType(anf_graph_);
   // Convert all anf node to Operator
   MS_LOG(INFO) << "Convert all node, graph: " << anf_graph_->ToString();
+
+  auto start1 = GetTime();
   std::vector<AnfNodePtr> nodes = GetOrderedCNodes(anf_graph_, while_cond_node_);
+  auto end1 = GetTime();
+  std::cout << "DfGraphConvertor::ConvertAllNode::GetOrderedCNodes" << std::endl;
+  MsProfile::StatTime("DfGraphConvertor::ConvertAllNode::GetOrderedCNodes", end1 - start1);
+
   if (common::IsEnableRefMode()) {
     for (auto &p : anf_graph_->parameters()) {
       if (std::find(nodes.begin(), nodes.end(), p) == nodes.end()) {
@@ -840,18 +848,23 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
       }
     }
   }
+
+  auto start2 = GetTime();
   for (auto &it : nodes) {
     if (IsSubGraph() && it->isa<Parameter>()) {
       continue;
     }
     if (IsSubGraph() && (IsPartialSuccNode(it) || IsPartialCNode(it))) {
       continue;
-    }
-    (void)Convert(it);
+    }                  // 需要测试编译性能时间，视频19:30
+    (void)Convert(it); // 对每个节点调用这个Convert，完成mindir转geir
     if (this->error_ != SUCCESS) {
       MS_LOG(ERROR) << "Failed to convert node: " << it->DebugString() << ".";
     }
   }
+  auto end2 = GetTime();
+  std::cout << "DfGraphConvertor::ConvertAllNode::Convert" << std::endl;
+  MsProfile::StatTime("DfGraphConvertor::ConvertAllNode::Convert", end2 - start2);
 
   // return the data flow graph
   return *this;

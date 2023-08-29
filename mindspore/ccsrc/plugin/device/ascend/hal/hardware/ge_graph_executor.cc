@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "utils/profile.h"
 #include "plugin/device/ascend/hal/hardware/ge_graph_executor.h"
 #include <tuple>
 #include <functional>
@@ -714,7 +715,7 @@ GeDeviceResManager *GeGraphExecutor::ResManager() const {
 }
 
 void GeGraphExecutor::PreprocessBeforeRun(const KernelGraphPtr &graph) {
-  auto ret = CompileGraph(graph, {});
+  auto ret = CompileGraph(graph, {}); // 这里开始走GE的CompileGraph
   if (!ret) {
     MS_LOG(EXCEPTION) << "Compile graph fail, graph id: " << graph->graph_id();
   }
@@ -722,6 +723,7 @@ void GeGraphExecutor::PreprocessBeforeRun(const KernelGraphPtr &graph) {
 
 bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
                                    const std::map<string, string> & /* compile_options */) {
+  std::cout << "GeGraphExecutor::CompileGraph" << std::endl;
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(WARNING) << "ge graph executor compile graph " << graph->ToString();
   std::map<std::string, ShapeVector> m_origin_shape;
@@ -734,25 +736,50 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
       return false;
     }
   } else {
-    AscendGraphOptimization::GetInstance().OptimizeGEGraph(graph);
-    (void)BuildDFGraph(graph, tensor_order_map, false);
+    auto start1 = GetTime();
+    AscendGraphOptimization::GetInstance().OptimizeGEGraph(graph); // 也有一些pass，都是ge流程特有的，这些也需要测一下，ascend_graph_optimization.cc::271-272
+    auto end1 = GetTime();
+    std::cout << "GeGraphExecutor::CompileGraph::OptimizeGEGraph" << std::endl;
+    MsProfile::StatTime("GeGraphExecutor::CompileGraph::OptimizeGEGraph", end1 - start1);
+
+    auto start2 = GetTime();                            // 通过这里之后KernelGraph已经做完了，后面触发GE的编译流程
+    (void)BuildDFGraph(graph, tensor_order_map, false); // 将mindir转换为geir, ge_graph_executor::910
+    auto end2 = GetTime();
+    std::cout << "GeGraphExecutor::CompileGraph::BuildDFGraph" << std::endl;
+    MsProfile::StatTime("GeGraphExecutor::CompileGraph::BuildDFGraph", end2 - start2);
   }
+  auto start3 = GetTime();
   SetDynamicShapeAttr(graph);
+  auto end3 = GetTime();
+  std::cout << "GeGraphExecutor::CompileGraph::SetDynamicShapeAttr" << std::endl;
+  MsProfile::StatTime("GeGraphExecutor::CompileGraph::SetDynamicShapeAttr", end3 - start3);
+
   transform::RunOptions run_options;
   run_options.name = GetGraphName(graph);
   auto graph_runner = transform::GetGraphRunner();
   if (graph_runner == nullptr) {
     MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
   }
+
+  auto start4 = GetTime();
   // create loop var
   std::string init_graph_name = "init_subgraph." + run_options.name;
   RunInitGraph(init_graph_name);
+  auto end4 = GetTime();
+  std::cout << "GeGraphExecutor::CompileGraph::RunInitGraph" << std::endl;
+  MsProfile::StatTime("GeGraphExecutor::CompileGraph::RunInitGraph", end4 - start4);
+
   ::ge::CompiledGraphSummaryPtr ge_graph_summary = nullptr;
   {
     // Release GIL before calling into (potentially long-running) C++ code
     GilReleaseWithCheck gil_release;
-    auto ret = graph_runner->CompileGraph(run_options, &ge_graph_summary);
-    if (ret != transform::Status::SUCCESS) {
+    // auto start5 = GetTime();
+    auto ret = graph_runner->CompileGraph(run_options, &ge_graph_summary); // 触发GE编译流程，海思封闭,graph_runner.cc::366
+    // auto end5 = GetTime();
+    std::cout << "GeGraphExecutor::CompileGraph::CompileGraph" << std::endl;
+    // MsProfile::StatTime("GeGraphExecutor::CompileGraph::CompileGraph", end5 - start5);
+
+    if (ret != transform::Status::SUCCESS) {                   
       MS_LOG(EXCEPTION) << "Compile graph " << run_options.name << " failed.";
     }
   }
@@ -1043,13 +1070,27 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
     return anf_graph;
   }
 
-  if (!AddDFGraph(anf_graph, init_inputs_map, export_air)) {
+  auto start1 = GetTime();
+  if (!AddDFGraph(anf_graph, init_inputs_map, export_air)) { // 开始add切分后的子图，ge_utils.cc::134
     MS_LOG(ERROR) << "GenConvertor failed";
     return nullptr;
   }
+  auto end1 = GetTime();
+  std::cout << "GeGraphExecutor::BuildDFGraph::AddDFGraph" << std::endl;
+  MsProfile::StatTime("GeGraphExecutor::BuildDFGraph::AddDFGraph", end1 - start1);
 
+  auto start2 = GetTime();
   GeDeviceResManager::CreateSessionAndGraphRunner();
+  auto end2 = GetTime();
+  std::cout << "GeGraphExecutor::BuildDFGraph::CreateSessionAndGraphRunner" << std::endl;
+  MsProfile::StatTime("GeGraphExecutor::BuildDFGraph::CreateSessionAndGraphRunner", end2 - start2);
+
+  auto start3 = GetTime();
   auto graph_runner = transform::GetGraphRunner();
+  auto end3 = GetTime();
+  std::cout << "GeGraphExecutor::BuildDFGraph::GetGraphRunner" << std::endl;
+  MsProfile::StatTime("GeGraphExecutor::BuildDFGraph::GetGraphRunner", end3 - start3);
+
   if (graph_runner == nullptr) {
     MS_LOG(ERROR) << "Can not found GraphRunner";
     return nullptr;

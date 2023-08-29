@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "utils/profile.h"
 #include "plugin/device/ascend/hal/hardware/ascend_graph_optimization.h"
 
 #include <set>
@@ -296,6 +297,7 @@ void AscendGraphOptimization::OptimizeACLGraph(const KernelGraphPtr &graph) {
 }
 
 void AscendGraphOptimization::OptimizeGEGraph(const KernelGraphPtr &graph) {
+  std::cout << "AscendGraphOptimization::OptimizeGEGraph" << std::endl;
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(DEBUG) << "Status record: start optimize ge graph. graph id: " << graph->graph_id();
   // empty graph dont entry to backend
@@ -305,8 +307,18 @@ void AscendGraphOptimization::OptimizeGEGraph(const KernelGraphPtr &graph) {
     graph->set_executable(false);
     MS_LOG(DEBUG) << "Status record: end optimize ge graph. graph id: " << graph->graph_id();
   }
-  opt::AscendBackendOptimizeACL(graph);
-  opt::AscendBackendOptimizeGE(graph);
+
+  auto start1 = GetTime();
+  opt::AscendBackendOptimizeACL(graph); // 需要测试编译性能时间，视频17:17
+  auto end1 = GetTime();
+  std::cout << "AscendGraphOptimization::OptimizeGEGraph::AscendBackendOptimizeACL" << std::endl;
+  MsProfile::StatTime("AscendGraphOptimization::OptimizeGEGraph::AscendBackendOptimizeACL", end1 - start1);
+
+  auto start2 = GetTime();
+  opt::AscendBackendOptimizeGE(graph); // 需要测试编译性能时间，视频17:17
+  auto end2 = GetTime();
+  std::cout << "AscendGraphOptimization::OptimizeGEGraph::AscendBackendOptimizeGE" << std::endl;
+  MsProfile::StatTime("AscendGraphOptimization::OptimizeGEGraph::AscendBackendOptimizeGE", end2 - start2);
 
   memo_.clear();
   // clear and reset graph_manager_ after optimization
@@ -361,6 +373,7 @@ void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph)
 }
 
 void AscendGraphOptimization::AclOpOptimize(const KernelGraphPtr &graph) {
+  std::cout << "AscendGraphOptimization::AclOpOptimize" << std::endl;
   MS_EXCEPTION_IF_NULL(graph);
   opt::RunOpAscendBackendIRFusionOptimization(graph);
 
@@ -679,6 +692,7 @@ void AscendGraphOptimization::UpdateRefOutputMap(const KernelGraphPtr &graph) {
 }
 
 void AscendGraphOptimization::UnifyMindIR(const KernelGraphPtr &graph) {
+  std::cout << "AscendGraphOptimization::UnifyMindIRStart" << std::endl;
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start unify mindir. graph id: " << graph->graph_id();
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "UnifyMindIR", 0, 0, 0);
@@ -690,6 +704,7 @@ void AscendGraphOptimization::UnifyMindIR(const KernelGraphPtr &graph) {
   // must clear memo_ which holds kernelgraph after using AscendGraphOptimization class.
   memo_.clear();
   MS_LOG(INFO) << "Status record: end unify mindir. graph id: " << graph->graph_id();
+  std::cout << "AscendGraphOptimization::UnifyMindIREnd" << std::endl;
 }
 
 void AscendGraphOptimization::AscendMindIRPass(const KernelGraphPtr &graph) const { opt::AscendUnifyMindIR(graph); }
