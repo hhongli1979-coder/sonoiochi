@@ -39,11 +39,11 @@ class IndexPutCpuKernel : public CpuKernel {
   int64_t Multiplicative(const std::vector<int64_t> &tensorshapes, int64_t start, int64_t end);
 
   template <typename T>
-  bool ComputeNospecial(std::vector<int64_t> x1_shape, T *x2, size_t x2_nums,
+  bool ComputeNospecial(const CpuKernelContext &ctx, std::vector<int64_t> x1_shape, T *x2, size_t x2_nums,
                         std::vector<std::vector<int64_t>> indices_value, T *y, int accumulate);
 
   template <typename T>
-  bool ComputeSpecial(std::vector<int64_t> x1_shape, T *x2, size_t x2_nums,
+  bool ComputeSpecial(const CpuKernelContext &ctx, std::vector<int64_t> x1_shape, T *x2, size_t x2_nums,
                       std::vector<std::vector<int64_t>> indices_value, T *y, int accumulate);
 
   template <typename T, typename T0>

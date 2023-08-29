@@ -175,31 +175,33 @@ template <typename T>
 inline std::uint32_t ComputeAdjustSaturation(const CpuKernelContext &ctx) {
   std::uint32_t result{ComputeAdjustSaturationKernel<T>(ctx)};
   if (result != KERNEL_STATUS_OK) {
-    KERNEL_LOG_ERROR("AdjustSaturation compute failed.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "AdjustSaturation compute failed.");
   }
   return result;
 }
 
 inline std::uint32_t ExtraCheckAdjustSaturation(const CpuKernelContext &ctx) {
   if (ctx.Input(0)->GetDataType() != ctx.Output(0)->GetDataType()) {
-    KERNEL_LOG_ERROR("The data type of the input [%s] need be the same as the output [%s].",
-                     DTypeStr(ctx.Input(0)->GetDataType()).c_str(), DTypeStr(ctx.Output(0)->GetDataType()).c_str());
+    CUST_KERNEL_LOG_ERROR(
+      ctx.GetWorkspaceInfo(), "The data type of the input [%s] need be the same as the output [%s].",
+      DTypeStr(ctx.Input(0)->GetDataType()).c_str(), DTypeStr(ctx.Output(0)->GetDataType()).c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (ctx.Input(0)->GetDataSize() != ctx.Output(0)->GetDataSize()) {
-    KERNEL_LOG_ERROR(
-      "The data size of the input [%llu] need be the same as the output "
-      "[%llu].",
-      ctx.Input(0)->GetDataSize(), ctx.Output(0)->GetDataSize());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "The data size of the input [%llu] need be the same as the output "
+                          "[%llu].",
+                          ctx.Input(0)->GetDataSize(), ctx.Output(0)->GetDataSize());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (ctx.Input(1)->GetDataType() != aicpu::DataType::DT_FLOAT) {
-    KERNEL_LOG_ERROR("The data type of the input [%s] need be [%s].", DTypeStr(ctx.Input(1)->GetDataType()).c_str(),
-                     DTypeStr(aicpu::DataType::DT_FLOAT).c_str());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "The data type of the input [%s] need be [%s].",
+                          DTypeStr(ctx.Input(1)->GetDataType()).c_str(), DTypeStr(aicpu::DataType::DT_FLOAT).c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (ctx.Input(1)->GetDataSize() != 4) {
-    KERNEL_LOG_ERROR("The data size of the input [%llu] need be [%llu].", ctx.Input(1)->GetDataSize(), 4);
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "The data size of the input [%llu] need be [%llu].",
+                          ctx.Input(1)->GetDataSize(), 4);
     return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -220,7 +222,7 @@ inline std::uint32_t ComputeAdjustSaturation(const CpuKernelContext &ctx) {
     case DT_FLOAT:
       return ComputeAdjustSaturation<std::float_t>(ctx);
     default:
-      KERNEL_LOG_ERROR("Unsupported input data type [%s].", DTypeStr(input_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Unsupported input data type [%s].", DTypeStr(input_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }

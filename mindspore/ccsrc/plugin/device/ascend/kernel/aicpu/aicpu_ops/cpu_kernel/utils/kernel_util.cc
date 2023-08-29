@@ -21,6 +21,8 @@
 #include <string>
 #include <vector>
 
+#include "utils/cust_cpu_utils.h"
+
 namespace aicpu {
 namespace {
 const std::map<Format, std::string> kFormatToStringMap = {
@@ -153,19 +155,20 @@ uint32_t NormalMathCheck(const CpuKernelContext &ctx) {
 
 uint32_t NormalCheck(const CpuKernelContext &ctx, const uint32_t inputs_num, const uint32_t outputs_num) {
   if (inputs_num != kDynamicInput) {
-    KERNEL_CHECK_FALSE((ctx.GetInputsSize() >= inputs_num), KERNEL_STATUS_PARAM_INVALID,
-                       "[%s] need [%u] inputs, but got [%u].", ctx.GetOpType().c_str(), inputs_num,
-                       ctx.GetInputsSize());
+    CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (ctx.GetInputsSize() >= inputs_num), KERNEL_STATUS_PARAM_INVALID,
+                            "[%s] need [%u] inputs, but got [%u].", ctx.GetOpType().c_str(), inputs_num,
+                            ctx.GetInputsSize());
     for (uint32_t i = 0; i < inputs_num; ++i) {
       Tensor *input = ctx.Input(i);
-      KERNEL_CHECK_NULLPTR(input, KERNEL_STATUS_INNER_ERROR, "[%s] get input[%u] failed.", ctx.GetOpType().c_str(), i);
+      CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input, KERNEL_STATUS_INNER_ERROR, "[%s] get input[%u] failed.",
+                                ctx.GetOpType().c_str(), i);
       auto input_shape = input->GetTensorShape();
-      KERNEL_CHECK_NULLPTR(input_shape, KERNEL_STATUS_PARAM_INVALID, "%s input[%u] tensor shape is nullptr.",
-                           ctx.GetOpType().c_str(), i);
+      CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input_shape, KERNEL_STATUS_PARAM_INVALID,
+                                "%s input[%u] tensor shape is nullptr.", ctx.GetOpType().c_str(), i);
       if (!IsEmptyTensor(input)) {
         auto input_data = input->GetData();
-        KERNEL_CHECK_NULLPTR(input_data, KERNEL_STATUS_PARAM_INVALID, "%s input[%u] tensor data is nullptr.",
-                             ctx.GetOpType().c_str(), i);
+        CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input_data, KERNEL_STATUS_PARAM_INVALID,
+                                  "%s input[%u] tensor data is nullptr.", ctx.GetOpType().c_str(), i);
       }
     }
   }
@@ -176,15 +179,15 @@ uint32_t NormalCheck(const CpuKernelContext &ctx, const uint32_t inputs_num, con
                        ctx.GetOutputsSize());
     for (uint32_t i = 0; i < outputs_num; ++i) {
       Tensor *output = ctx.Output(i);
-      KERNEL_CHECK_NULLPTR(output, KERNEL_STATUS_INNER_ERROR, "[%s] get output[%u] failed.", ctx.GetOpType().c_str(),
-                           i);
+      CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), output, KERNEL_STATUS_INNER_ERROR,
+                                "[%s] get output[%u] failed.", ctx.GetOpType().c_str(), i);
       auto output_shape = output->GetTensorShape();
-      KERNEL_CHECK_NULLPTR(output_shape, KERNEL_STATUS_PARAM_INVALID, "%s output[%u] tensor shape is nullptr.",
-                           ctx.GetOpType().c_str(), i);
+      CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), output_shape, KERNEL_STATUS_PARAM_INVALID,
+                                "%s output[%u] tensor shape is nullptr.", ctx.GetOpType().c_str(), i);
       if (!IsEmptyTensor(output)) {
         auto output_data = output->GetData();
-        KERNEL_CHECK_NULLPTR(output_data, KERNEL_STATUS_PARAM_INVALID, "%s output[%u] tensor data is nullptr.",
-                             ctx.GetOpType().c_str(), i);
+        CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), output_data, KERNEL_STATUS_PARAM_INVALID,
+                                  "%s output[%u] tensor data is nullptr.", ctx.GetOpType().c_str(), i);
       }
     }
   }
@@ -193,11 +196,12 @@ uint32_t NormalCheck(const CpuKernelContext &ctx, const uint32_t inputs_num, con
 
 uint32_t NormalCheck(const CpuKernelContext &ctx, const uint32_t inputs_num, const uint32_t outputs_num,
                      const std::vector<std::string> &attr_names) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, inputs_num, outputs_num), "Check Greater params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, inputs_num, outputs_num),
+                           "Check Greater params failed.");
   for (auto const &attr_name : attr_names) {
     auto attr = ctx.GetAttr(attr_name);
-    KERNEL_CHECK_NULLPTR(attr, KERNEL_STATUS_PARAM_INVALID, "%s get attr[%s] is nullptr.", ctx.GetOpType().c_str(),
-                         attr_name.c_str());
+    CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), attr, KERNEL_STATUS_PARAM_INVALID, "%s get attr[%s] is nullptr.",
+                              ctx.GetOpType().c_str(), attr_name.c_str());
   }
   return KERNEL_STATUS_OK;
 }

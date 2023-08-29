@@ -35,7 +35,8 @@ const char *kCoalesce = "Coalesce";
 
 namespace aicpu {
 uint32_t CoalesceCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Coalesce normal check failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum),
+                           "Coalesce normal check failed.");
   auto x_values_type = ctx.Input(1)->GetDataType();
   if (x_values_type == DT_DOUBLE) {
     return ComputeKernel<double>(ctx);
@@ -66,14 +67,15 @@ uint32_t CoalesceCpuKernel::ComputeKernel(const CpuKernelContext &ctx) {
 
   for (int64_t i = 0; i < x_nnz; i++) {
     for (int64_t j = 0; j < num_dims; j++) {
-      KERNEL_CHECK_FALSE(
-        (x_indices_ptr[j * x_nnz + i] >= 0), KERNEL_STATUS_PARAM_INVALID,
+      CUST_KERNEL_CHECK_FALSE(
+        ctx.GetWorkspaceInfo(), (x_indices_ptr[j * x_nnz + i] >= 0), KERNEL_STATUS_PARAM_INVALID,
         "For Coalesce, values of elements of x_indices should be non-negative, but got x_indices[%d][%d] = %d.", j, i,
         x_indices_ptr[j * x_nnz + i])
-      KERNEL_CHECK_FALSE((x_indices_ptr[j * x_nnz + i] < x_shape_ptr[j]), KERNEL_STATUS_PARAM_INVALID,
-                         "For Coalesce, values of elements of x_indices should not exceed the limit set by x_shape, "
-                         "but got x_indices[%d][%d] = %d, got x_shape[%d] = %d.",
-                         j, i, x_indices_ptr[j * x_nnz + i], j, x_shape_ptr[j])
+      CUST_KERNEL_CHECK_FALSE(
+        ctx.GetWorkspaceInfo(), (x_indices_ptr[j * x_nnz + i] < x_shape_ptr[j]), KERNEL_STATUS_PARAM_INVALID,
+        "For Coalesce, values of elements of x_indices should not exceed the limit set by x_shape, "
+        "but got x_indices[%d][%d] = %d, got x_shape[%d] = %d.",
+        j, i, x_indices_ptr[j * x_nnz + i], j, x_shape_ptr[j])
     }
   }
 

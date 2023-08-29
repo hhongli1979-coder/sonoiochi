@@ -33,7 +33,7 @@ class AdaptiveMaxPool3dCpuKernel : public CpuKernel {
   uint32_t AdaptiveMaxPool3dCheckAndSetShape(const CpuKernelContext &ctx);
   template <typename T>
   uint32_t AdaptiveMaxPool3dCompute(const CpuKernelContext &ctx);
-  int64_t ComputeStride(const std::vector<int64_t> &shape, size_t index);
+  int64_t ComputeStride(const CpuKernelContext &ctx, const std::vector<int64_t> &shape, size_t index);
 };
 }  // namespace aicpu
 #endif

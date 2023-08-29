@@ -47,12 +47,12 @@ uint32_t SparseMatrixNNZCpuKernel::Compute(CpuKernelContext &ctx) {
       status = DoCompute<int64_t>(ctx);
       break;
     default:
-      KERNEL_LOG_ERROR("data type of batch pointers is not int32 or int64");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "data type of batch pointers is not int32 or int64");
       status = KERNEL_STATUS_PARAM_INVALID;
   }
 
   if (status != KERNEL_STATUS_OK) {
-    KERNEL_LOG_ERROR("error in do the actual compute!");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "error in do the actual compute!");
     return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -76,7 +76,7 @@ uint32_t SparseMatrixNNZCpuKernel::DoCompute(const CpuKernelContext &ctx) {
   int32_t *output_y = static_cast<int32_t *>(ctx.Output(0)->GetData());
   std::copy(result_nnz.data(), result_nnz.data() + (int32_t)batch_size, output_y);
 
-  KERNEL_LOG_DEBUG("DoCompute end!!");
+  CUST_KERNEL_LOG_DEBUG(ctx.GetWorkspaceInfo(), "DoCompute end!!");
   return KERNEL_STATUS_OK;
 }
 

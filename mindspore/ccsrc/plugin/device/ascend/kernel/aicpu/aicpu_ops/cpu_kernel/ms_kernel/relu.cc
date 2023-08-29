@@ -30,21 +30,22 @@ const int64_t kParallelDataNumMid = 16 * 1024;
 const int64_t kParallelDataNumSameShape = 7 * 1024;
 const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
 
-#define RELU_COMPUTE_CASE(DTYPE, TYPE, CTX)            \
-  case (DTYPE): {                                      \
-    uint32_t result = ReluCompute<TYPE>(CTX);          \
-    if (result != KERNEL_STATUS_OK) {                  \
-      KERNEL_LOG_ERROR("Relu kernel compute failed."); \
-      return result;                                   \
-    }                                                  \
-    break;                                             \
+#define RELU_COMPUTE_CASE(DTYPE, TYPE, CTX)                                         \
+  case (DTYPE): {                                                                   \
+    uint32_t result = ReluCompute<TYPE>(CTX);                                       \
+    if (result != KERNEL_STATUS_OK) {                                               \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Relu kernel compute failed."); \
+      return result;                                                                \
+    }                                                                               \
+    break;                                                                          \
   }
 }  // namespace
 
 namespace aicpu {
 uint32_t ReluCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Relu check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum),
+                           "Relu check input and output number failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     RELU_COMPUTE_CASE(DT_INT8, int8_t, ctx)
@@ -57,7 +58,8 @@ uint32_t ReluCpuKernel::Compute(CpuKernelContext &ctx) {
     RELU_COMPUTE_CASE(DT_FLOAT, float, ctx)
     RELU_COMPUTE_CASE(DT_DOUBLE, double, ctx)
     default:
-      KERNEL_LOG_ERROR("Relu kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Relu kernel data type [%s] not support.",
+                            DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -92,10 +94,11 @@ uint32_t ReluCpuKernel::ReluCompute(const CpuKernelContext &ctx) {
 
     auto sharder_relu = [&](int64_t start, int64_t end) { DoCompute<T>(start, end, in0, out); };
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0.");
     }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_relu),
-                        "Relu Compute failed.");
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(),
+                             CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_relu),
+                             "Relu Compute failed.");
   } else {
     DoCompute<T>(0, data_num, in0, out);
   }

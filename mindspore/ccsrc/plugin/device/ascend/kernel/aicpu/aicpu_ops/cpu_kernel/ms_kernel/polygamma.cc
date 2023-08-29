@@ -176,7 +176,7 @@ template <typename T1, typename T2>
 inline std::uint32_t ComputePolygamma(const CpuKernelContext &ctx) {
   std::uint32_t result{ComputePolygammaKernel<T1, T2>(ctx)};
   if (result != KERNEL_STATUS_OK) {
-    KERNEL_LOG_ERROR("Polygamma compute failed.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Polygamma compute failed.");
   }
   return result;
   return KERNEL_STATUS_OK;
@@ -199,7 +199,8 @@ inline std::uint32_t ComputePolygamma(const CpuKernelContext &ctx) {
         case DT_DOUBLE:
           return ComputePolygamma<std::int32_t, std::double_t>(ctx);
         default:
-          KERNEL_LOG_ERROR("Unsupported input1 data type [%s].", DTypeStr(input1_type).c_str());
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Unsupported input1 data type [%s].",
+                                DTypeStr(input1_type).c_str());
       }
     case DT_INT64:
       switch (input1_type) {
@@ -210,10 +211,12 @@ inline std::uint32_t ComputePolygamma(const CpuKernelContext &ctx) {
         case DT_DOUBLE:
           return ComputePolygamma<std::int64_t, std::double_t>(ctx);
         default:
-          KERNEL_LOG_ERROR("Unsupported input1 data type [%s].", DTypeStr(input1_type).c_str());
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Unsupported input1 data type [%s].",
+                                DTypeStr(input1_type).c_str());
       }
     default:
-      KERNEL_LOG_ERROR("Unsupported input0 data type [%s].", DTypeStr(input0_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Unsupported input0 data type [%s].",
+                            DTypeStr(input0_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }

@@ -36,36 +36,39 @@ uint32_t CropAndResizeGradImageCpuKernel::cheakInputTypeAndGetDatas(const CpuKer
   Tensor *box_index = ctx.Input(2);
   Tensor *image_size = ctx.Input(3);
   Tensor *output = ctx.Output(0);
-  KERNEL_HANDLE_ERROR(NormalCheck(const_cast<CpuKernelContext &>(ctx), kInputNum, kOutputNum),
-                      "CropAndResizeGradImage check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(),
+                           NormalCheck(const_cast<CpuKernelContext &>(ctx), kInputNum, kOutputNum),
+                           "CropAndResizeGradImage check params failed.");
   grads_shape_ = grads->GetTensorShape()->GetDimSizes();
   boxes_shape_ = boxes->GetTensorShape()->GetDimSizes();
   box_ind_shape_ = box_index->GetTensorShape()->GetDimSizes();
   image_size_shape_ = image_size->GetTensorShape()->GetDimSizes();
   output_shape_ = output->GetTensorShape()->GetDimSizes();
 
-  KERNEL_CHECK_FALSE((grads_shape_.size() == 4), KERNEL_STATUS_PARAM_INVALID,
-                     "Dim of grads must be 4, but the grads is %zu.", grads_shape_.size());
-  KERNEL_CHECK_FALSE((boxes_shape_.size() == 2), KERNEL_STATUS_PARAM_INVALID,
-                     "Dim of boxes must be 2, but the boxes is %zu.", boxes_shape_.size());
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (grads_shape_.size() == 4), KERNEL_STATUS_PARAM_INVALID,
+                          "Dim of grads must be 4, but the grads is %zu.", grads_shape_.size());
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (boxes_shape_.size() == 2), KERNEL_STATUS_PARAM_INVALID,
+                          "Dim of boxes must be 2, but the boxes is %zu.", boxes_shape_.size());
 
-  KERNEL_CHECK_FALSE((box_ind_shape_.size() == 1), KERNEL_STATUS_PARAM_INVALID, "Dim of box_index must be 1.");
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (box_ind_shape_.size() == 1), KERNEL_STATUS_PARAM_INVALID,
+                          "Dim of box_index must be 1.");
 
-  KERNEL_CHECK_FALSE((image_size_shape_.size() == 1 && image_size_shape_[0] == 4), KERNEL_STATUS_PARAM_INVALID,
-                     "the input of image_size must be 1D and have 4 elements.");
-  KERNEL_CHECK_FALSE((output_shape_.size() == 4), KERNEL_STATUS_PARAM_INVALID, "Dim of output must be 4.");
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (image_size_shape_.size() == 1 && image_size_shape_[0] == 4),
+                          KERNEL_STATUS_PARAM_INVALID, "the input of image_size must be 1D and have 4 elements.");
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (output_shape_.size() == 4), KERNEL_STATUS_PARAM_INVALID,
+                          "Dim of output must be 4.");
 
-  KERNEL_CHECK_FALSE((grads_shape_[1] > 0 && grads_shape_[2] > 0), KERNEL_STATUS_PARAM_INVALID,
-                     "grads dimensions must be positive.");
-  KERNEL_CHECK_FALSE((grads_shape_[0] == boxes_shape_[0]), KERNEL_STATUS_PARAM_INVALID,
-                     "boxes and grads have incompatible shape.");
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (grads_shape_[1] > 0 && grads_shape_[2] > 0),
+                          KERNEL_STATUS_PARAM_INVALID, "grads dimensions must be positive.");
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (grads_shape_[0] == boxes_shape_[0]), KERNEL_STATUS_PARAM_INVALID,
+                          "boxes and grads have incompatible shape.");
   data_type_ = output->GetDataType();
   return KERNEL_STATUS_OK;
 }
 
 uint32_t CropAndResizeGradImageCpuKernel::Compute(CpuKernelContext &ctx) {
   uint32_t res = cheakInputTypeAndGetDatas(ctx);
-  KERNEL_CHECK_FALSE((res == KERNEL_STATUS_OK), res, "GetInputAndCheck failed.");
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (res == KERNEL_STATUS_OK), res, "GetInputAndCheck failed.");
   switch (data_type_) {
     case DT_FLOAT16:
       res = GradOfImageComputeShared<Eigen::half>(ctx);
@@ -77,11 +80,13 @@ uint32_t CropAndResizeGradImageCpuKernel::Compute(CpuKernelContext &ctx) {
       res = GradOfImageComputeShared<double>(ctx);
       break;
     default:
-      KERNEL_LOG_ERROR("CropAndResizeGradImage op doesn't support input tensor types: [%s]",
-                       DTypeStr(data_type_).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                            "CropAndResizeGradImage op doesn't support input tensor types: [%s]",
+                            DTypeStr(data_type_).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
-  KERNEL_CHECK_FALSE((res == KERNEL_STATUS_OK), res, "CropAndResizeGradImage Compute failed.");
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (res == KERNEL_STATUS_OK), res,
+                          "CropAndResizeGradImage Compute failed.");
   return KERNEL_STATUS_OK;
 }
 
@@ -192,11 +197,12 @@ uint32_t CropAndResizeGradImageCpuKernel::GradOfImageComputeShared(const CpuKern
   const int64_t image_height = static_cast<int64_t>(*(image_size + 1));
   const int64_t image_width = static_cast<int64_t>(*(image_size + 2));
   const int64_t depth = static_cast<int64_t>(*(image_size + 3));
-  KERNEL_CHECK_FALSE((image_height > 0 && image_width > 0), KERNEL_STATUS_PARAM_INVALID,
-                     "image dimensions must be positive.");
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (image_height > 0 && image_width > 0), KERNEL_STATUS_PARAM_INVALID,
+                          "image dimensions must be positive.");
   const int64_t nums_boxes = grads_shape_[0];
   const int64_t crop_depth = grads_shape_[3];
-  KERNEL_CHECK_FALSE((depth == crop_depth), KERNEL_STATUS_PARAM_INVALID, "image_size and grads are incompatible.");
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (depth == crop_depth), KERNEL_STATUS_PARAM_INVALID,
+                          "image_size and grads are incompatible.");
   const int64_t num_image1 = output_tensor->NumElements();
 
   // Set the output data to 0.

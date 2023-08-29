@@ -20,30 +20,31 @@
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
+namespace aicpu {
 namespace {
 constexpr int64_t kValueTwo = 2;
 const uint32_t kInputNum = 2;
 const uint32_t kOutputNum = 1;
 const char *kSegmentProd = "SegmentProd";
 
-#define SEGMENTPROD_COMPUTE_CASE(DTYPE, TYPE1, TYPE2, CTX)    \
-  case (DTYPE): {                                             \
-    uint32_t result = SegmentProdCompute<TYPE1, TYPE2>(CTX);  \
-    if (result != KERNEL_STATUS_OK) {                         \
-      KERNEL_LOG_ERROR("SegmentProd kernel compute failed."); \
-      return result;                                          \
-    }                                                         \
-    break;                                                    \
+#define SEGMENTPROD_COMPUTE_CASE(DTYPE, TYPE1, TYPE2, CTX)                                 \
+  case (DTYPE): {                                                                          \
+    uint32_t result = SegmentProdCompute<TYPE1, TYPE2>(CTX);                               \
+    if (result != KERNEL_STATUS_OK) {                                                      \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "SegmentProd kernel compute failed."); \
+      return result;                                                                       \
+    }                                                                                      \
+    break;                                                                                 \
   }
 
-#define SEGMENTPROD_COMPUTE_CASE_CP(DTYPE, TYPE1, TYPE2, CTX)        \
-  case (DTYPE): {                                                    \
-    uint32_t result = SegmentProdCompute_Complex<TYPE1, TYPE2>(CTX); \
-    if (result != KERNEL_STATUS_OK) {                                \
-      KERNEL_LOG_ERROR("SegmentProd kernel compute failed.");        \
-      return result;                                                 \
-    }                                                                \
-    break;                                                           \
+#define SEGMENTPROD_COMPUTE_CASE_CP(DTYPE, TYPE1, TYPE2, CTX)                              \
+  case (DTYPE): {                                                                          \
+    uint32_t result = SegmentProdCompute_Complex<TYPE1, TYPE2>(CTX);                       \
+    if (result != KERNEL_STATUS_OK) {                                                      \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "SegmentProd kernel compute failed."); \
+      return result;                                                                       \
+    }                                                                                      \
+    break;                                                                                 \
   }
 
 #define SEGMENTPROD_COMPUTE_CASE_ALL(TYPE, CTX)                               \
@@ -62,16 +63,16 @@ const char *kSegmentProd = "SegmentProd";
   SEGMENTPROD_COMPUTE_CASE(DT_DOUBLE, double, TYPE, CTX)
 
 template <typename T>
-uint32_t SegmentIdsCompute(const T *segment_ids_data_addr, const int64_t segment_ids_data_num,
-                           std::vector<int64_t> *const segments) {
+uint32_t SegmentIdsCompute(const CpuKernelContext &ctx, const T *segment_ids_data_addr,
+                           const int64_t segment_ids_data_num, std::vector<int64_t> *const segments) {
   if (segment_ids_data_addr[0] < 0) {
-    KERNEL_LOG_ERROR("Input[1] must be nonnegative data.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[1] must be nonnegative data.");
     return aicpu::KERNEL_STATUS_PARAM_INVALID;
   }
   int64_t seg_tmp = 1;
   for (int64_t i = 0; i < segment_ids_data_num - 1; i++) {
     if (segment_ids_data_addr[i] > segment_ids_data_addr[i + 1]) {
-      KERNEL_LOG_ERROR("Input[1] must be an ascending ordered sequence.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[1] must be an ascending ordered sequence.");
       return aicpu::KERNEL_STATUS_PARAM_INVALID;
     }
     if (segment_ids_data_addr[i] == segment_ids_data_addr[i + 1]) {
@@ -103,16 +104,18 @@ void InnerCompute(size_t start, size_t end, const int64_t input_addr_base, const
 }
 }  // namespace
 
-namespace aicpu {
-
 uint32_t SegmentProdCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "SegmentProd check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum),
+                           "SegmentProd check input and output number failed.");
   Tensor *input_data = ctx.Input(0);
-  KERNEL_CHECK_NULLPTR(input_data->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input[0] failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input_data->GetData(), KERNEL_STATUS_PARAM_INVALID,
+                            "Get input[0] failed.")
   Tensor *segment_ids_data = ctx.Input(1);
-  KERNEL_CHECK_NULLPTR(segment_ids_data->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input[1] failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), segment_ids_data->GetData(), KERNEL_STATUS_PARAM_INVALID,
+                            "Get input[1] failed.")
   Tensor *output_data = ctx.Output(0);
-  KERNEL_CHECK_NULLPTR(output_data->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output[0] failed.");
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), output_data->GetData(), KERNEL_STATUS_PARAM_INVALID,
+                            "Get output[0] failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   auto segment_ids_type = ctx.Input(1)->GetDataType();
   switch (segment_ids_type) {
@@ -120,7 +123,8 @@ uint32_t SegmentProdCpuKernel::Compute(CpuKernelContext &ctx) {
       switch (data_type) {
         SEGMENTPROD_COMPUTE_CASE_ALL(int32_t, ctx)
         default:
-          KERNEL_LOG_ERROR("Input[0] data type[%s] not supported.", DTypeStr(data_type).c_str());
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[0] data type[%s] not supported.",
+                                DTypeStr(data_type).c_str());
           return KERNEL_STATUS_PARAM_INVALID;
       }
       break;
@@ -129,13 +133,15 @@ uint32_t SegmentProdCpuKernel::Compute(CpuKernelContext &ctx) {
       switch (data_type) {
         SEGMENTPROD_COMPUTE_CASE_ALL(int64_t, ctx)
         default:
-          KERNEL_LOG_ERROR("Input[0] data type[%s] not supported.", DTypeStr(data_type).c_str());
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[0] data type[%s] not supported.",
+                                DTypeStr(data_type).c_str());
           return KERNEL_STATUS_PARAM_INVALID;
       }
       break;
     }
     default: {
-      KERNEL_LOG_ERROR("Input[1] data type[%s] not supported.", DTypeStr(segment_ids_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[1] data type[%s] not supported.",
+                            DTypeStr(segment_ids_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
     }
   }
@@ -176,10 +182,11 @@ uint32_t SegmentProdCpuKernel::SegmentProdCompute(const CpuKernelContext &ctx) {
   }
   std::vector<int64_t> segments;
   if (segment_ids_data_num != (input_data->GetTensorShape()->GetDimSize(0))) {
-    KERNEL_LOG_ERROR("The amount of data for input[1] must be equal to the first dimension of input[0].");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "The amount of data for input[1] must be equal to the first dimension of input[0].");
     return KERNEL_STATUS_PARAM_INVALID;
   }
-  if (auto status = SegmentIdsCompute(segment_ids_data_addr, segment_ids_data_num, &segments);
+  if (auto status = SegmentIdsCompute(ctx, segment_ids_data_addr, segment_ids_data_num, &segments);
       status != KERNEL_STATUS_OK) {
     return status;
   }
@@ -206,7 +213,8 @@ uint32_t SegmentProdCpuKernel::SegmentProdCompute(const CpuKernelContext &ctx) {
           InnerCompute(start, end, input_addr_base, num_compare_per, count, count_no, input_data_addr, output_data_addr,
                        segment_ids_data_addr);
         };
-        KERNEL_HANDLE_ERROR(
+        CUST_KERNEL_HANDLE_ERROR(
+          ctx.GetWorkspaceInfo(),
           CpuKernelUtils::ParallelFor(ctx, num_compare_per, num_compare_per / prod_core_num, shard_compute),
           "SegmentProd Compute failed.");
       }
@@ -229,7 +237,8 @@ uint32_t SegmentProdCpuKernel::SegmentProdCompute(const CpuKernelContext &ctx) {
                      output_data_addr, segment_ids_data_addr);
       }
     };
-    KERNEL_HANDLE_ERROR(
+    CUST_KERNEL_HANDLE_ERROR(
+      ctx.GetWorkspaceInfo(),
       CpuKernelUtils::ParallelFor(ctx, num_segments, num_segments / prod_core_num_seg, shard_compute_seg),
       "SegmentProd Compute failed.");
   }
@@ -255,17 +264,18 @@ uint32_t SegmentProdCpuKernel::SegmentProdCompute_Complex(const CpuKernelContext
   }
   std::vector<int64_t> segments;
   if (segment_ids_data_num != (input_data->GetTensorShape()->GetDimSize(0))) {
-    KERNEL_LOG_ERROR("The amount of data for input[1] must be equal to the first dimension of input[0].");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "The amount of data for input[1] must be equal to the first dimension of input[0].");
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (segment_ids_data_addr[0] < 0) {
-    KERNEL_LOG_ERROR("Input[1] must be nonnegative data.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[1] must be nonnegative data.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
   int64_t seg_tmp = 1;
   for (int64_t i = 0; i < segment_ids_data_num - 1; i++) {
     if (segment_ids_data_addr[i] > segment_ids_data_addr[i + 1]) {
-      KERNEL_LOG_ERROR("Input[1] must be an ascending ordered sequence.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[1] must be an ascending ordered sequence.");
       return KERNEL_STATUS_PARAM_INVALID;
     }
     if (segment_ids_data_addr[i] == segment_ids_data_addr[i + 1]) {
@@ -315,7 +325,8 @@ uint32_t SegmentProdCpuKernel::SegmentProdCompute_Complex(const CpuKernelContext
             output_data_addr[segment_ids_data_addr[count_no] * num_compare_per + j] = prod_value;
           }
         };
-        KERNEL_HANDLE_ERROR(
+        CUST_KERNEL_HANDLE_ERROR(
+          ctx.GetWorkspaceInfo(),
           CpuKernelUtils::ParallelFor(ctx, num_compare_per, num_compare_per / prod_core_num, shard_compute),
           "SegmentProd Compute failed.");
       }
@@ -345,7 +356,8 @@ uint32_t SegmentProdCpuKernel::SegmentProdCompute_Complex(const CpuKernelContext
         }
       }
     };
-    KERNEL_HANDLE_ERROR(
+    CUST_KERNEL_HANDLE_ERROR(
+      ctx.GetWorkspaceInfo(),
       CpuKernelUtils::ParallelFor(ctx, num_segments, num_segments / prod_core_num_seg, shard_compute_seg),
       "SegmentProd Compute failed.");
   }

@@ -134,7 +134,8 @@ uint32_t AdaptiveMaxPool2dGradOutCpuTemplate(const CpuKernelContext &ctx) {
   int64_t size_b = 1;
   Tensor &input = *(ctx.Input(kSecondInputIndex));
   auto input_shape_ptr = input.GetTensorShape();
-  KERNEL_CHECK_NULLPTR(input_shape_ptr, KERNEL_STATUS_PARAM_INVALID, "Get input x0 shape failed.");
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input_shape_ptr, KERNEL_STATUS_PARAM_INVALID,
+                            "Get input x0 shape failed.");
   int32_t input_dims = input_shape_ptr->GetDims();
   if (input_dims == four) {
     size_b = input_shape_ptr->GetDimSize(0);
@@ -174,14 +175,15 @@ uint32_t AdaptiveMaxPool2dGrad::DoCompute(const CpuKernelContext &ctx, DataType 
     case DT_INT64:
       return AdaptiveMaxPool2dGradOutCpuTemplate<SCALAR_T, int64_t>(ctx);
     default:
-      KERNEL_LOG_ERROR("Output data_type [%s] must be in [{DT_INT32, DT_INT64}].", DTypeStr(indices_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Output data_type [%s] must be in [{DT_INT32, DT_INT64}].",
+                            DTypeStr(indices_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }
 
 uint32_t AdaptiveMaxPool2dGrad::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum),
-                      "AdaptiveMaxPool2dGrad check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum),
+                           "AdaptiveMaxPool2dGrad check input and output number failed.");
 
   auto data_type = static_cast<DataType>(ctx.Input(1)->GetDataType());
   // Compute by data_type
@@ -194,7 +196,8 @@ uint32_t AdaptiveMaxPool2dGrad::Compute(CpuKernelContext &ctx) {
     case DT_FLOAT16:
       return DoCompute<Eigen::half>(ctx, indices_type);
     default:
-      KERNEL_LOG_ERROR("AdptetiveMaxPool2dGrad kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "AdptetiveMaxPool2dGrad kernel data type [%s] not support.",
+                            DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 

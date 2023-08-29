@@ -57,7 +57,7 @@ class DeformableOffsetsGradKernel : public CpuKernel {
 
  private:
   uint32_t ParseKernelParam(const CpuKernelContext &ctx);
-  uint32_t CheckInOutNum(size_t inputs_num, size_t outputs_num) const;
+  uint32_t CheckInOutNum(const CpuKernelContext &ctx, size_t inputs_num, size_t outputs_num) const;
 
   uint32_t SetDims(const CpuKernelContext &ctx);
 

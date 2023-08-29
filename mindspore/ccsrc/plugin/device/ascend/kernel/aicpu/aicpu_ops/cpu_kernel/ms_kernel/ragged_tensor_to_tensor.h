@@ -65,30 +65,33 @@ class RaggedTensorToTensorCpuKernel : public CpuKernel {
 
   string RowPartitionTypeToString(RowPartitionType row_partition_type);
 
-  graphStatus ValidateDefaultValueShape(const TensorShapeProto &default_value_shape,
+  graphStatus ValidateDefaultValueShape(const CpuKernelContext &ctx, const TensorShapeProto &default_value_shape,
                                         const TensorShapeProto &value_shape, const char *op_name);
 
-  graphStatus AsProto(Tensor *tshape, TensorShapeProto *proto, std::string name) const;
+  graphStatus AsProto(const CpuKernelContext &ctx, Tensor *tshape, TensorShapeProto *proto, std::string name) const;
 
-  graphStatus CombineRaggedTensorToTensorShapes(int32_t ragged_rank, const TensorShapeProto &shape,
-                                                const TensorShapeProto &value_shape, TensorShapeProto *output_shape,
-                                                const char *op_name);
-
-  template <typename INDEX_TYPE>
-  uint32_t CalculateOutputSize(INDEX_TYPE first_dim, const CpuKernelContext &c, vector<INDEX_TYPE> *result);
+  graphStatus CombineRaggedTensorToTensorShapes(const CpuKernelContext &ctx, int32_t ragged_rank,
+                                                const TensorShapeProto &shape, const TensorShapeProto &value_shape,
+                                                TensorShapeProto *output_shape, const char *op_name);
 
   template <typename INDEX_TYPE>
-  vector<INDEX_TYPE> CalculateFirstParentOutputIndex(INDEX_TYPE first_dimension, INDEX_TYPE output_index_multiplier,
+  uint32_t CalculateOutputSize(const CpuKernelContext &ctx, INDEX_TYPE first_dim, const CpuKernelContext &c,
+                               vector<INDEX_TYPE> *result);
+
+  template <typename INDEX_TYPE>
+  vector<INDEX_TYPE> CalculateFirstParentOutputIndex(const CpuKernelContext &ctx, INDEX_TYPE first_dimension,
+                                                     INDEX_TYPE output_index_multiplier,
                                                      INDEX_TYPE first_dimension_output);
 
   template <typename INDEX_TYPE>
-  uint32_t CalculateOutputIndexRowSplit(const typename TTypes<INDEX_TYPE>::Flat &row_split,
+  uint32_t CalculateOutputIndexRowSplit(const CpuKernelContext &ctx, const typename TTypes<INDEX_TYPE>::Flat &row_split,
                                         const vector<INDEX_TYPE> &parent_output_index,
                                         INDEX_TYPE output_index_multiplier, INDEX_TYPE output_size,
                                         vector<INDEX_TYPE> *result);
 
   template <typename INDEX_TYPE>
-  uint32_t CalculateOutputIndexValueRowID(const typename TTypes<INDEX_TYPE>::Flat &value_rowids,
+  uint32_t CalculateOutputIndexValueRowID(const CpuKernelContext &ctx,
+                                          const typename TTypes<INDEX_TYPE>::Flat &value_rowids,
                                           const vector<INDEX_TYPE> &parent_output_index,
                                           INDEX_TYPE output_index_multiplier, INDEX_TYPE output_size,
                                           vector<INDEX_TYPE> *result);

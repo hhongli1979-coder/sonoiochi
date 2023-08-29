@@ -79,7 +79,7 @@ class SDBBExt2CpuKernel : public CpuKernel {
 
   random::PhiloxRandom generator_;
 
-  float RandFloat();
+  float RandFloat(const CpuKernelContext &ctx);
   uint32_t Uniform(uint32_t n);
 
   uint64_t New64();

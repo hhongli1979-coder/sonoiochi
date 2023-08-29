@@ -30,33 +30,34 @@ const uint32_t kOutputNum = 1;
 const uint32_t kInputNum = 3;
 constexpr int64_t kParallelDataNums = 64;
 const char *const kBetainc = "Betainc";
-#define BETAINC_COMPUTE_CASE(DTYPE, TYPE, CTX)            \
-  case (DTYPE): {                                         \
-    uint32_t result = BetaincCompute<TYPE>(CTX);          \
-    if (result != KERNEL_STATUS_OK) {                     \
-      KERNEL_LOG_ERROR("Betainc kernel compute failed."); \
-      return result;                                      \
-    }                                                     \
-    break;                                                \
+#define BETAINC_COMPUTE_CASE(DTYPE, TYPE, CTX)                                         \
+  case (DTYPE): {                                                                      \
+    uint32_t result = BetaincCompute<TYPE>(CTX);                                       \
+    if (result != KERNEL_STATUS_OK) {                                                  \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Betainc kernel compute failed."); \
+      return result;                                                                   \
+    }                                                                                  \
+    break;                                                                             \
   }
 }  // namespace
 
 namespace aicpu {
 uint32_t BetaincCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Betainc check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum),
+                           "Betainc check input and output number failed.");
   auto a_shape = ctx.Input(0)->GetTensorShape();
   auto b_shape = ctx.Input(1)->GetTensorShape();
   auto x_shape = ctx.Input(2)->GetTensorShape();
 
   // dims check
   if (a_shape->GetDims() > 0 && b_shape->GetDims() > 0) {
-    KERNEL_CHECK_FALSE((a_shape->GetDimSizes() == b_shape->GetDimSizes()), KERNEL_STATUS_PARAM_INVALID,
-                       "Shapes of a and b are inconsistent")
+    CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (a_shape->GetDimSizes() == b_shape->GetDimSizes()),
+                            KERNEL_STATUS_PARAM_INVALID, "Shapes of a and b are inconsistent")
   }
   if (a_shape->GetDims() > 0 && x_shape->GetDims() > 0) {
-    KERNEL_CHECK_FALSE((a_shape->GetDimSizes() == x_shape->GetDimSizes()), KERNEL_STATUS_PARAM_INVALID,
-                       "Shapes of a and x are inconsistent")
+    CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (a_shape->GetDimSizes() == x_shape->GetDimSizes()),
+                            KERNEL_STATUS_PARAM_INVALID, "Shapes of a and x are inconsistent")
   }
 
   // check input datatype
@@ -64,18 +65,19 @@ uint32_t BetaincCpuKernel::Compute(CpuKernelContext &ctx) {
   DataType b_dtype = ctx.Input(1)->GetDataType();
   DataType x_dtype = ctx.Input(2)->GetDataType();
 
-  KERNEL_CHECK_FALSE((b_dtype == a_dtype), KERNEL_STATUS_PARAM_INVALID,
-                     "The data type of input[1] [%s] need be same with input[0] [%s].", DTypeStr(b_dtype).c_str(),
-                     DTypeStr(a_dtype).c_str());
-  KERNEL_CHECK_FALSE((x_dtype == a_dtype), KERNEL_STATUS_PARAM_INVALID,
-                     "The data type of input[2] [%s] need be same with input[0] [%s].", DTypeStr(x_dtype).c_str(),
-                     DTypeStr(a_dtype).c_str());
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (b_dtype == a_dtype), KERNEL_STATUS_PARAM_INVALID,
+                          "The data type of input[1] [%s] need be same with input[0] [%s].", DTypeStr(b_dtype).c_str(),
+                          DTypeStr(a_dtype).c_str());
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (x_dtype == a_dtype), KERNEL_STATUS_PARAM_INVALID,
+                          "The data type of input[2] [%s] need be same with input[0] [%s].", DTypeStr(x_dtype).c_str(),
+                          DTypeStr(a_dtype).c_str());
 
   switch (a_dtype) {
     BETAINC_COMPUTE_CASE(DT_FLOAT, float, ctx)
     BETAINC_COMPUTE_CASE(DT_DOUBLE, double, ctx)
     default:
-      KERNEL_LOG_ERROR("Betainc kernel data type [%s] not support.", DTypeStr(a_dtype).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Betainc kernel data type [%s] not support.",
+                            DTypeStr(a_dtype).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -87,8 +89,9 @@ uint32_t SwitchParallel(const std::function<void(int64_t, int64_t)> &func, int64
   if (data_num <= kParallelDataNums) {
     func(0, end_num);
   } else {
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, end_num, end_num / max_core_num, func),
-                        "Betainc func Compute failed.");
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(),
+                             CpuKernelUtils::ParallelFor(ctx, end_num, end_num / max_core_num, func),
+                             "Betainc func Compute failed.");
   }
   return KERNEL_STATUS_OK;
 }
