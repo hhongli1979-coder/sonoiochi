@@ -541,7 +541,7 @@ void CreateExtInfo(const std::shared_ptr<AnfNode> &anf_node, const std::shared_p
   // 5.addr:session info
   ext_info_len += ext_info_head_len + sizeof(SessionInfo);
 
-  // 5.addr:getnext async wait
+  // 6.addr:getnext async wait
   if (op_name == kGetNextOpName) {
     ext_info_len += (ext_info_head_len + sizeof(aicpu::FWKAdapter::AsyncWait));
   }

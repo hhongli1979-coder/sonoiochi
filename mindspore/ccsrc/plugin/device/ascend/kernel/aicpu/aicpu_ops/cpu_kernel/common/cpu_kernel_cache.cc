@@ -355,6 +355,9 @@ uint32_t CpuKernelCache::ParseExtMsg(AicpuParamHead *param_head, ExtInfoMsg &ext
       case FWKAdapter::FWK_ADPT_EXT_BITMAP:
         ret = ParseExtBitMap(ext_info, ext_info_msg.unknown_shape);
         break;
+      case FWKAdapter::FWK_ADPT_EXT_WORKSPACE_INFO:
+        ret = ParseExtWorkSpaceInfo(ext_info, ext_info_msg.workspace_size, ext_info_msg.workspace_addr);
+        break;
       case FWKAdapter::FWK_ADPT_EXT_ASYNCWAIT: {
         ret = ParseAsyncWait(ext_info, ext_info_msg.wait_type, ext_info_msg.wait_id);
         bool flag = ((ret == KERNEL_STATUS_OK) &&
@@ -385,6 +388,21 @@ uint32_t CpuKernelCache::ParseExtMsg(AicpuParamHead *param_head, ExtInfoMsg &ext
     offset += ext_info->infoLen;
   }
 
+  return KERNEL_STATUS_OK;
+}
+
+uint32_t CpuKernelCache::ParseExtWorkSpaceInfo(FWKAdapter::ExtInfo *ext_info, uint64_t &workspace_size,
+                                               uint64_t &workspace_addr) const {
+  if (ext_info->infoLen != sizeof(FWKAdapter::WorkSpaceInfo)) {
+    KERNEL_LOG_ERROR(
+      "Parse extend workspace_size info failed, as info length must be "
+      "[%zu], but got [%u].",
+      sizeof(FWKAdapter::WorkSpaceInfo), ext_info->infoLen);
+    return KERNEL_STATUS_PARAM_INVALID;
+  }
+  FWKAdapter::WorkSpaceInfo *workspace_info = reinterpret_cast<FWKAdapter::WorkSpaceInfo *>(ext_info->infoMsg);
+  workspace_size = workspace_info->size;
+  workspace_addr = workspace_info->addr;
   return KERNEL_STATUS_OK;
 }
 
@@ -438,13 +456,13 @@ uint32_t CpuKernelCache::ParseIoAddr(AicpuParamHead *param_head, std::vector<uin
 /*
  * get cpu kernel context from cache
  */
-std::shared_ptr<CpuKernelContext> CpuKernelCache::GetCpuKernelContext(bool has_sess_info, uint64_t kernel_id,
+std::shared_ptr<CpuKernelContext> CpuKernelCache::GetCpuKernelContext(std::shared_ptr<ExtInfoMsg> ext_info_msg,
                                                                       const char *nodedef, uint32_t nodedef_len,
                                                                       std::shared_ptr<NodeDef> &nodedef_proto) {
   std::shared_ptr<CpuKernelContext> ctx = nullptr;
-  KERNEL_LOG_INFO("Get cpu kernel context begin, kernel id[%lu].", kernel_id);
-  if (has_sess_info) {
-    CpuCacheData *cache = GetCache(kernel_id);
+  KERNEL_LOG_INFO("Get cpu kernel context begin, kernel id[%lu].", ext_info_msg->kernel_id);
+  if (ext_info_msg->has_sess_info) {
+    CpuCacheData *cache = GetCache(ext_info_msg->kernel_id);
     if (cache != nullptr) {
       KERNEL_LOG_INFO("Get kernel from cache success.");
       return cache->context;
@@ -466,14 +484,18 @@ std::shared_ptr<CpuKernelContext> CpuKernelCache::GetCpuKernelContext(bool has_s
     return std::shared_ptr<CpuKernelContext>(nullptr);
   }
 
-  if (has_sess_info) {
+  if (ext_info_msg->has_sess_info) {
     CpuCacheData *cache_ptr = new (std::nothrow) CpuCacheData(nodedef_proto, ctx);
     KERNEL_CHECK_NULLPTR(cache_ptr, std::shared_ptr<CpuKernelContext>(nullptr), "Create cpu cache data failed.")
     std::shared_ptr<CpuCacheData> cache_shared = std::shared_ptr<CpuCacheData>(cache_ptr);
-    SetCache(kernel_id, cache_shared);
-    KERNEL_LOG_INFO("Cache cpu kernel data success, kernel id[%lu].", kernel_id);
+    SetCache(ext_info_msg->kernel_id, cache_shared);
+    KERNEL_LOG_INFO("Cache cpu kernel data success, kernel id[%lu].", ext_info_msg->kernel_id);
   }
-  KERNEL_LOG_INFO("Get cpu kernel context success, kernel id[%lu].", kernel_id);
+  if (ext_info_msg->workspace_size > 0UL) {
+    ctx->UpdateWorkSpaceInfo(ext_info_msg->workspace_size, ext_info_msg->workspace_addr);
+    KERNEL_LOG_DEBUG("UpdateWorkSpaceInfo success, workspace size is [%lu].", ext_info_msg->workspace_size);
+  }
+  KERNEL_LOG_INFO("Get cpu kernel context success, kernel id[%lu].", ext_info_msg->kernel_id);
   return ctx;
 }
 
@@ -502,8 +524,7 @@ int32_t CpuKernelCache::RunKernel(void *param) {
   }
 
   std::shared_ptr<NodeDef> nodedef_proto = nullptr;
-  auto ctx =
-    GetCpuKernelContext(ext_info_msg->has_sess_info, ext_info_msg->kernel_id, nodedef, nodedef_len, nodedef_proto);
+  auto ctx = GetCpuKernelContext(ext_info_msg, nodedef, nodedef_len, nodedef_proto);
   KERNEL_CHECK_NULLPTR(ctx, KERNEL_STATUS_INNER_ERROR, "Get cpu kernel context from buff failed.")
 
   ret = UpdateTensor(io_addrs, *ext_info_msg, *ctx);
