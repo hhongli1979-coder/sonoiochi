@@ -2478,7 +2478,9 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
     const auto &shape = fallback::GetRealShape<AnfNode, BaseShape>(node);
     MS_LOG(DEBUG) << "shape: " << shape->ToString();
     if (preset_type->isa<List>()) {
-      AbstractListPtr res_list = fallback::GenerateAbstractList(shape, preset_type, true);
+      auto res_seq = fallback::GenerateAbstractSequence(shape, preset_type, true);
+      auto res_list = res_seq->cast<abstract::AbstractListPtr>();
+      MS_EXCEPTION_IF_NULL(res_list);
       auto list_obj = GetPySeqObjectFromNode(node);
       res_list->set_list_py_obj<py::list>(list_obj, false);
       res = res_list;
