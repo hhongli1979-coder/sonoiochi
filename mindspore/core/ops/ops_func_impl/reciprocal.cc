@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,23 +14,22 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_RECIPROCAL_GRAD_H_
-#define MINDSPORE_CORE_OPS_RECIPROCAL_GRAD_H_
-#include <map>
-#include <memory>
-#include <string>
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+#include "ops/ops_func_impl/reciprocal.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameReciprocalGrad = "ReciprocalGrad";
-class MIND_API ReciprocalGrad : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(ReciprocalGrad);
-  ReciprocalGrad() : BaseOperator(kNameReciprocalGrad) {}
-};
+BaseShapePtr ReciprocalFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) const {
+  auto x_shape = input_args[kIndex0]->GetShape();
+  MS_EXCEPTION_IF_NULL(x_shape);
+  return x_shape->Clone();
+}
+
+TypePtr ReciprocalFuncImpl::InferType(const PrimitivePtr &primitive,
+                                      const std::vector<AbstractBasePtr> &input_args) const {
+  auto x_type = input_args[kIndex0]->GetType();
+  MS_EXCEPTION_IF_NULL(x_type);
+  return x_type->Clone();
+}
 }  // namespace ops
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CORE_OPS_RECIPROCAL_GRAD_H_
