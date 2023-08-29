@@ -1,0 +1,30 @@
+from run_cross_file_inline_func import inlinef
+from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable
+from mindspore import jit
+
+conf = {
+    "print_after_all": False,
+    "interpret_captured_code": True,
+    "allowed_inline_modules": ["mindspore", "run_cross_file_inline_func"],
+    "MAX_INLINE_DEPTH": 10,
+}
+
+g = "yyyyy"
+
+
+@jit(mode="PIJit", jit_config=conf)
+def cross_inline_make_func_test(a=True):
+    inner = inlinef()
+    iinner = inlinef()()
+    if a:
+        return iinner(), g, inner()
+    return g
+
+
+def test_cross_file_inline_make_func():
+    global g
+    jit_mode_pi_enable()
+    xxxx1, yyyy1, func1 = cross_inline_make_func_test()
+    jit_mode_pi_disable()
+    xxxx2, yyyy2, func2 = cross_inline_make_func_test()
+    assert xxxx1 == xxxx2 and func1() == func2() and yyyy1 == yyyy2
