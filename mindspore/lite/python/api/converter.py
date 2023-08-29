@@ -520,12 +520,24 @@ class Converter:
             self._converter.set_no_fusion(False)
             self.device = "GPU"
             self.optimize_user_defined = "gpu_oriented"
-        elif optimize == "ascend_oriented":
+        elif "ascend_oriented" in optimize:
             self._converter.set_no_fusion(False)
             self.device = "Ascend"
+            split_str = optimize.split(":")
+            if len(split_str) == 1:
+                chip_name = "default"
+            elif len(split_str) == 2:
+                chip_name = split_str[1]
+            else:
+                raise ValueError(f"chip_name must be single")
+            check_isinstance("chip_name", chip_name, str)
+            if chip_name not in ["default", "910b"]:
+                raise ValueError(f"chip_name must be in [default, 910b], but got {chip_name}.")
+            self._converter.set_chip_name(chip_name)
             self.optimize_user_defined = "ascend_oriented"
         else:
-            raise ValueError(f"optimize must be 'none', 'general', 'gpu_oriented' or 'ascend_oriented'.")
+            raise ValueError(
+                f"optimize must be 'none', 'general', 'gpu_oriented', 'ascend_oriented' or 'ascend_oriented:910b'.")
 
     @property
     def output_data_type(self):

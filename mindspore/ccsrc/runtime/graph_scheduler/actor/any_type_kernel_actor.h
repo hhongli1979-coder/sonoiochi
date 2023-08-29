@@ -67,8 +67,10 @@ class AnyTypeKernelActor : public SuperKernelActor {
   // 3. compile the corresponding kernel_graph according to the type and generate the corresponding actor_set
   // 4. send graph inputs to kernel actor of current graph
   void RunForGraphInput(OpContext<DeviceTensor> *const context);
+  void FetchInputDeviceTensor(OpContext<DeviceTensor> *const context) override;
   void UpdataDynamicShapeParameter(OpContext<DeviceTensor> *const context);
   void SendOutput(OpContext<DeviceTensor> *const context) override;
+  void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override;
 
   // Handle the graph output.
   bool CheckGraphOutputRunningCondition(const OpContext<DeviceTensor> *context);
@@ -81,7 +83,7 @@ class AnyTypeKernelActor : public SuperKernelActor {
                         const AnfNodePtr &output_node, OpContext<DeviceTensor> *const context) override;
 
  private:
-  friend class GraphScheduler;
+  friend class AnyTypeGraphScheduler;
 
   // When the actor receives the input of the graph, it can determine the data type of the parameter and then compile
   // an executable kernel graph and actors.
@@ -117,8 +119,8 @@ class AnyTypeKernelActor : public SuperKernelActor {
   mindspore::HashMap<int, std::vector<OpData<DeviceTensor> *>> graph_output_op_data_;
   mindspore::HashMap<int, std::vector<AID *>> graph_output_op_control_;
   std::vector<DeviceTensor *> graph_ouput_device_tensors_;
-  size_t graph_output_data_num_{0};
-  size_t graph_output_control_num_{0};
+  mindspore::HashMap<std::string, size_t> graph_output_data_num_;
+  mindspore::HashMap<std::string, size_t> graph_output_control_num_;
 
   AnyTypeKernelActorState actor_state_{kAnyTypeKernelActorInit};
 

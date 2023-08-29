@@ -430,8 +430,8 @@ void GetParameterAndTensor(const AnfNodePtr &node, ParameterPtr *param_node, ten
   }
 }
 
-int UpdateTensorDataAndSize(const AnfNodePtr &node, const tensor::TensorPtr &weight, void *quant_datas, size_t new_size,
-                            TypeId new_data_type) {
+int UpdateTensorDataAndSize(const AnfNodePtr &node, const tensor::TensorPtr &weight, const void *quant_datas,
+                            size_t new_size, TypeId new_data_type) {
   CHECK_NULL_RETURN(quant_datas);
   MS_CHECK_TRUE_RET(weight != nullptr, RET_NULL_PTR);
   MS_CHECK_TRUE_RET(new_size > 0, RET_NULL_PTR);
@@ -550,6 +550,26 @@ int GetPreferredDim(const CNodePtr &cnode, int input_index, const std::vector<in
   return 0;
 }
 
+int GetFollowedNodePreferredDim(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> &dims) {
+  auto manager = mindspore::Manage(func_graph, true);
+  auto node_users = manager->node_users()[cnode];
+  if (node_users.empty()) {
+    MS_LOG(WARNING) << cnode->fullname_with_scope() << " cnode is isolated.";
+    return 0;
+  }
+  if (node_users.size() > 1) {
+    MS_LOG(WARNING) << "The cnode dont has only one followed node";
+    return 0;
+  }
+  auto node_user = node_users.begin();
+  if (!utils::isa<CNodePtr>(node_user->first)) {
+    MS_LOG(WARNING) << "The followed op: " << node_user->first->fullname_with_scope() << " is not cnode";
+    return 0;
+  }
+  auto node_user_cnode = utils::cast<CNodePtr>(node_user->first);
+  return GetPreferredDim(node_user_cnode, node_user->second - 1, dims);
+}
+
 std::vector<int> ConvertShapeVectorToInt32(const ShapeVector &dims) {
   std::vector<int> shape;
   for (auto dim : dims) {
@@ -570,6 +590,27 @@ bool CheckNodeInSet(const CNodePtr &cnode, const std::set<PrimitivePtr> &support
     }
   }
   return false;
+}
+
+bool CheckFollowedNodeInSet(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                            const std::set<PrimitivePtr> &support_primitive_types) {
+  auto manager = mindspore::Manage(func_graph, true);
+  auto node_users = manager->node_users()[cnode];
+  if (node_users.empty()) {
+    MS_LOG(WARNING) << cnode->fullname_with_scope() << " cnode is isolated.";
+    return false;
+  }
+  for (auto &node_user : node_users) {
+    if (!utils::isa<CNodePtr>(node_user.first)) {
+      MS_LOG(INFO) << "The followed op: " << node_user.first->fullname_with_scope() << " is not cnode";
+      return false;
+    }
+    auto node_user_cnode = utils::cast<CNodePtr>(node_user.first);
+    if (!CheckNodeInSet(node_user_cnode, support_primitive_types)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 int DeQuantData(const mindspore::MSTensor *tensor, std::vector<double> *dequant_data) {
@@ -664,6 +705,9 @@ int MarkOriginDataType(const FuncGraphPtr &func_graph) {
   auto cnodes = func_graph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
     TypeId type_id = kTypeUnknown;
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimUpdateState)) {
+      continue;
+    }
     auto ret = opt::GetDataTypeFromAnfNode(cnode, &type_id);
     if (ret != RET_OK) {
       MS_LOG(INFO) << "CNode data type is unknown.";
@@ -750,7 +794,11 @@ int ConvertCNodeFp32ToFp16(const CNodePtr &cnode) {
 int ConvertFp32ToFp16(const FuncGraphPtr &func_graph) {
   auto cnodes = func_graph->GetOrderedCnodes();
   for (auto &cnode : cnodes) {
-    ConvertCNodeFp32ToFp16(cnode);
+    auto ret = ConvertCNodeFp32ToFp16(cnode);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " convert cnode fp32 to fp16.";
+      return ret;
+    }
   }
   return RET_OK;
 }

@@ -86,7 +86,7 @@ bool RecvActor::StartServer() {
       MS_LOG(EXCEPTION) << "Failed to initialize RDMAServer.";
     }
   } else {
-    server_ = std::make_unique<TCPServer>();
+    server_ = std::make_unique<TCPServer>(false, distributed::cluster::ClusterContext::instance()->port_range());
     MS_EXCEPTION_IF_NULL(server_);
     // Set the memory allocating callback using void* message.
     std::function<void *(size_t size)> allocate_callback =
@@ -96,7 +96,7 @@ bool RecvActor::StartServer() {
     }
   }
 #else
-  server_ = std::make_unique<TCPServer>();
+  server_ = std::make_unique<TCPServer>(false, distributed::cluster::ClusterContext::instance()->port_range());
   MS_EXCEPTION_IF_NULL(server_);
   // Set the memory allocating callback using void* message.
   std::function<void *(size_t size)> allocate_callback =
@@ -287,7 +287,6 @@ void RecvActor::AddArgSpecForInput(AbstractBasePtrList *args_spec_list, const Sh
   auto out_tensor = std::make_shared<tensor::Tensor>(data_type, shapes);
   MS_EXCEPTION_IF_NULL(out_tensor);
   out_tensor->set_device_address(output_addr, false);
-  out_tensor->data_sync();
 
   auto real_abs = real_input->abstract();
   MS_EXCEPTION_IF_NULL(real_abs);

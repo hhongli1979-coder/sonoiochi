@@ -154,35 +154,36 @@ EvalResultPtr DoSignatureEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   return engine->ForwardConfig(out_conf, new_conf);
 }
 
-static AbstractBasePtrList GetUnpackGraphSpecArgsList(AbstractBasePtrList args_abs_list, bool need_unpack) {
-  // arg[0] is the func graph to unpack, ignore it
-  AbstractBasePtrList specialize_args_before_unpack(args_abs_list.begin() + 1, args_abs_list.end());
+static AbstractBasePtrList GetUnpackGraphSpecArgsList(const AbstractBasePtrList &args_abs_list, bool need_unpack) {
+  if (!need_unpack) {
+    // arg[0] is the func graph to unpack, ignore it
+    AbstractBasePtrList specialize_args_before_unpack(args_abs_list.begin() + 1, args_abs_list.end());
+    return specialize_args_before_unpack;
+  }
+
   AbstractBasePtrList graph_specialize_args;
-  if (need_unpack) {
-    for (size_t index = 0; index < specialize_args_before_unpack.size(); index++) {
-      MS_EXCEPTION_IF_NULL(specialize_args_before_unpack[index]);
-      if (specialize_args_before_unpack[index]->isa<AbstractTuple>()) {
-        auto arg_tuple = specialize_args_before_unpack[index]->cast_ptr<AbstractTuple>();
-        (void)std::transform(arg_tuple->elements().cbegin(), arg_tuple->elements().cend(),
-                             std::back_inserter(graph_specialize_args), [](AbstractBasePtr abs) { return abs; });
-      } else if (specialize_args_before_unpack[index]->isa<AbstractDictionary>()) {
-        auto arg_dict = specialize_args_before_unpack[index]->cast_ptr<AbstractDictionary>();
-        MS_EXCEPTION_IF_NULL(arg_dict);
-        auto dict_elems = arg_dict->elements();
-        (void)std::transform(dict_elems.cbegin(), dict_elems.cend(), std::back_inserter(graph_specialize_args),
-                             [](const AbstractElementPair &item) {
-                               MS_EXCEPTION_IF_NULL(item.first);
-                               // Dict_elems's first element represents parameter names, which should be string type.
-                               return std::make_shared<AbstractKeywordArg>(
-                                 GetValue<std::string>(item.first->BuildValue()), item.second);
-                             });
-      } else {
-        MS_LOG(INTERNAL_EXCEPTION) << "UnpackGraph require args should be tuple or dict, but got "
-                                   << specialize_args_before_unpack[index]->ToString();
-      }
+  // arg[0] is the func graph to unpack, ignore it
+  for (size_t index = 1; index < args_abs_list.size(); index++) {
+    MS_EXCEPTION_IF_NULL(args_abs_list[index]);
+    if (args_abs_list[index]->isa<AbstractTuple>()) {
+      const auto &arg_tuple = args_abs_list[index]->cast_ptr<AbstractTuple>();
+      (void)std::transform(arg_tuple->elements().cbegin(), arg_tuple->elements().cend(),
+                           std::back_inserter(graph_specialize_args), [](AbstractBasePtr abs) { return abs; });
+    } else if (args_abs_list[index]->isa<AbstractDictionary>()) {
+      auto arg_dict = args_abs_list[index]->cast_ptr<AbstractDictionary>();
+      MS_EXCEPTION_IF_NULL(arg_dict);
+      const auto &dict_elems = arg_dict->elements();
+      (void)std::transform(dict_elems.cbegin(), dict_elems.cend(), std::back_inserter(graph_specialize_args),
+                           [](const AbstractElementPair &item) {
+                             MS_EXCEPTION_IF_NULL(item.first);
+                             // Dict_elems's first element represents parameter names, which should be string type.
+                             return std::make_shared<AbstractKeywordArg>(
+                               GetValue<std::string>(item.first->BuildValue()), item.second);
+                           });
+    } else {
+      MS_LOG(INTERNAL_EXCEPTION) << "UnpackGraph require args should be tuple or dict, but got "
+                                 << args_abs_list[index]->ToString();
     }
-  } else {
-    graph_specialize_args = specialize_args_before_unpack;
   }
   return graph_specialize_args;
 }
@@ -226,7 +227,7 @@ EvalResultPtr UnpackGraphEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   }
   AbstractBasePtrList graph_specialize_args_without_sens;
   FuncGraphAbstractClosure *real_fn = nullptr;
-  // If it's Partial closure.
+  // If it's Partial closure, fetch the func graph from it.
   const auto &partial_fn_abs = fn->cast_ptr<PartialAbstractClosure>();
   if (partial_fn_abs != nullptr) {
     const auto &partial_fn = partial_fn_abs->fn();
@@ -243,10 +244,16 @@ EvalResultPtr UnpackGraphEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   if (unpack_graph->with_sens_in_args() && graph_specialize_args.empty()) {
     MS_EXCEPTION(ValueError) << "Grad with sens, but the sens is not provided.";
   }
+  // If it's Partial closure, copy the arg list in advance.
+  if (partial_fn_abs != nullptr) {
+    (void)std::copy(partial_fn_abs->args().begin(), partial_fn_abs->args().end(),
+                    std::back_inserter(graph_specialize_args_without_sens));
+  }
   (void)std::transform(graph_specialize_args.begin(),
                        graph_specialize_args.end() - (unpack_graph->with_sens_in_args() ? 1 : 0),
                        std::back_inserter(graph_specialize_args_without_sens), [](AbstractBasePtr abs) { return abs; });
-  MS_LOG(DEBUG) << "graph_specialize_args_without_sens size: " << graph_specialize_args_without_sens.size();
+  MS_LOG(DEBUG) << "forward_graph: " << forward_graph->ToString()
+                << ", graph_specialize_args_without_sens size: " << graph_specialize_args_without_sens.size();
   auto new_forward_graph = forward_graph->GenerateFuncGraph(graph_specialize_args_without_sens);
   MS_EXCEPTION_IF_NULL(engine->func_graph_manager());
   engine->func_graph_manager()->AddFuncGraph(new_forward_graph);
@@ -1470,6 +1477,42 @@ inline void AddToManager(const AnalysisEnginePtr &engine, const FuncGraphPtr fun
 
 enum class REQUIRE_TYPE { ATTR, METHOD };
 
+bool IsPyExecuteData(const AbstractBasePtr &data_abstract) {
+  MS_EXCEPTION_IF_NULL(data_abstract);
+  if (data_abstract->isa<abstract::AbstractAny>()) {
+    return true;
+  }
+  return false;
+}
+
+void CheckObjAttrValid(const TypePtr &data_type, const std::string &item_name, const AbstractBasePtr &data_args) {
+  MS_EXCEPTION_IF_NULL(data_type);
+  MS_EXCEPTION_IF_NULL(data_args);
+  // Check if the obj's attr is invalid or decoratored by @jit_forbidden_register
+  std::string data_type_str = TypeIdLabel(NormalizeTypeId(data_type->type_id()));
+  if (data_args->isa<AbstractRefTensor>()) {
+    data_type_str = "Parameter";
+  } else if (data_args->isa<AbstractNamedTuple>()) {
+    data_type_str = "NamedTuple";
+  }
+  py::module mod1 = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+  py::object obj_define = python_adapter::CallPyModFn(mod1, parse::PYTHON_MOD_GET_OBJ_DEFINED, data_type_str);
+  if (py::isinstance<py::none>(obj_define)) {
+    return;
+  }
+  py::module mod2 = python_adapter::GetPyModule(parse::PYTHON_MOD_MODULE);
+  auto is_jit_forbidden_method =
+    python_adapter::CallPyModFn(mod2, parse::PYTHON_MOD_IS_INVALID_METHOD, obj_define, data_type_str, item_name);
+  if (py::cast<bool>(is_jit_forbidden_method) || data_args->isa<AbstractRefTensor>()) {
+    MS_LOG(EXCEPTION) << "Failed to compile in GRAPH_MODE because the '" << data_type_str << "' object's method '"
+                      << item_name << "' is not supported in 'construct' or function with @jit decorator. "
+                      << "Try to use the '" << data_type_str << "." << item_name << "' externally "
+                      << "such as initialized in the method '__init__' before assigning"
+                      << ".\nFor more details, please refer to "
+                      << "https://www.mindspore.cn/docs/zh-CN/master/design/dynamic_graph_and_static_graph.html \n";
+  }
+}
+
 EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, const AnfNodeConfigPtr &out_conf) {
   MS_EXCEPTION_IF_NULL(out_conf);
   auto out_node = out_conf->node();
@@ -1477,6 +1520,21 @@ EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, con
   const auto cnode = dyn_cast<CNode>(out_node);
   MS_EXCEPTION_IF_NULL(cnode);
   auto fg = cnode->func_graph();
+
+  auto data_args = args_abs_list[0];
+  MS_EXCEPTION_IF_NULL(data_args);
+  // Not check if the data is from PyExecute CNode.
+  if (!IsPyExecuteData(data_args)) {
+    TypePtr data_type = data_args->BuildType();
+    MS_EXCEPTION_IF_NULL(data_type);
+    auto item_args = args_abs_list[1];
+    MS_EXCEPTION_IF_NULL(item_args);
+    ValuePtr item_value = item_args->BuildValue();
+    auto item_str = item_value->cast_ptr<StringImm>();
+    MS_EXCEPTION_IF_NULL(item_str);
+    std::string item_name = item_str->value();
+    CheckObjAttrValid(data_type, item_name, data_args);
+  }
 
   constexpr auto debug_recursive_level = 2;
   const auto &debug_info = trace::GetSourceCodeDebugInfo(out_node->debug_info());
@@ -1837,42 +1895,6 @@ EvalResultPtr GetEvaluatedValueForAdapterTensorAttrOrMethod(const AnalysisEngine
   return StaticGetterInferred(converted_value, data_conf, out_conf, require_type);
 }
 
-bool IsPyExecuteData(const AbstractBasePtr &data_abstract) {
-  MS_EXCEPTION_IF_NULL(data_abstract);
-  if (data_abstract->isa<abstract::AbstractAny>()) {
-    return true;
-  }
-  return false;
-}
-
-void CheckObjAttrValid(const TypePtr &data_type, const std::string &item_name, const AbstractBasePtr &data_args) {
-  MS_EXCEPTION_IF_NULL(data_type);
-  MS_EXCEPTION_IF_NULL(data_args);
-  // Check if the obj's attr is invalid or decoratored by @jit_forbidden_register
-  std::string data_type_str = TypeIdLabel(NormalizeTypeId(data_type->type_id()));
-  if (data_args->isa<AbstractRefTensor>()) {
-    data_type_str = "Parameter";
-  } else if (data_args->isa<AbstractNamedTuple>()) {
-    data_type_str = "NamedTuple";
-  }
-  py::module mod1 = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-  py::object obj_define = python_adapter::CallPyModFn(mod1, parse::PYTHON_MOD_GET_OBJ_DEFINED, data_type_str);
-  if (py::isinstance<py::none>(obj_define)) {
-    return;
-  }
-  py::module mod2 = python_adapter::GetPyModule(parse::PYTHON_MOD_MODULE);
-  auto is_jit_forbidden_method =
-    python_adapter::CallPyModFn(mod2, parse::PYTHON_MOD_IS_INVALID_METHOD, obj_define, data_type_str, item_name);
-  if (py::cast<bool>(is_jit_forbidden_method)) {
-    MS_LOG(EXCEPTION) << "Failed to compile in GRAPH_MODE because the '" << data_type_str << "' object's method '"
-                      << item_name << "' is not supported in 'construct' or function with @jit decorator. "
-                      << "Try to use the '" << data_type_str << "." << item_name << "' externally "
-                      << "such as initialized in the method '__init__' before assigning"
-                      << ".\nFor more details, please refer to "
-                      << "https://www.mindspore.cn/docs/zh-CN/master/design/dynamic_graph_and_static_graph.html \n";
-  }
-}
-
 EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePtr &engine,
                                                           const AbstractBasePtrList &args_abs_list,
                                                           const ConfigPtr &data_conf,
@@ -1929,9 +1951,6 @@ EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePt
         MS_LOG(DEBUG) << "Evaluate " << data_type->ToString() << " attribute: " << item_name
                       << ".\nnode: " << out_conf->node()->DebugString(recursive_level) << "\n"
                       << trace::GetDebugInfo(out_conf->node()->debug_info());
-        if (!IsPyExecuteData(data_args)) {  // Not check if the data is from PyExecute CNode.
-          CheckObjAttrValid(data_type, item_name, data_args);
-        }
         auto res = InterpretGetAttrNode(args_abs_list, out_conf);
         if (res == nullptr) {
           MS_EXCEPTION(AttributeError) << data_type->ToString() << " object has no attribute: " << item_name;
@@ -2374,7 +2393,7 @@ EvalResultPtr MakeListEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abstr
   auto abs = std::make_shared<AbstractList>(args_abs_list, sequence_nodes);
   MS_LOG(DEBUG) << "Generate python object for new value node.";
   py::object py_list_obj = fallback::GeneratePyObj(abs);
-  fallback::AttachListObjToAbs(abs, py_list_obj);
+  fallback::AttachListObjToAbs(abs, py_list_obj, true);
   auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
   evaluator_cache_mgr_->SetValue(args_abs_list, res);
   return res;
@@ -2461,7 +2480,7 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
     if (preset_type->isa<List>()) {
       AbstractListPtr res_list = fallback::GenerateAbstractList(shape, preset_type, true);
       auto list_obj = GetPySeqObjectFromNode(node);
-      res_list->set_list_py_obj<py::list>(list_obj);
+      res_list->set_list_py_obj<py::list>(list_obj, false);
       res = res_list;
     } else {
       res = std::make_shared<AbstractTensor>(preset_type, shape);

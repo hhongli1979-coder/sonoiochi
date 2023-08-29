@@ -377,9 +377,10 @@ int64_t CheckRange(int64_t idx, int64_t dim_size) {
 }
 
 NodePtr GetEps(BpropIRBuilder *ib, const TypePtr &type) {
+  constexpr auto epsilon = 0.000977;
   switch (type->type_id()) {
     case kNumberTypeFloat16:
-      return ib->Tensor(0.000977, type);
+      return ib->Tensor(epsilon, type);
     case kNumberTypeFloat32:
       return ib->Tensor(std::numeric_limits<float>::epsilon(), type);
     case kNumberTypeFloat64:
@@ -583,8 +584,11 @@ NodePtr ArgminOrArgmaxGrad(BpropIRBuilder *ib, const NodePtr &x, const int64_t &
                            const NodePtr &out, const NodePtr &dout, const bool is_max) {
   auto x_shape = ib->GetShape(x);
   int64_t x_axis = axis;
-  if (!IsDynamic(x_shape)) {
+  if (!IsDynamicRank(x_shape)) {
     x_axis = CheckRange(axis, SizeToLong(x_shape.size()));
+  } else if (axis < 0) {
+    MS_LOG_EXCEPTION << "For ArgminOrArgmaxGrad, when axis is negative,"
+                     << "input_x is currently not supported as a dynamic rank.";
   }
   NodePtr dout_expand;
   NodePtr new_out = out;

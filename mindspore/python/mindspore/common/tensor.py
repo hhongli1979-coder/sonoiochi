@@ -485,6 +485,16 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             return "Unknown Tensor type!"
         return str(self.asnumpy())
 
+    def __getstate__(self):
+        state = self.__dict__.copy()
+        state["value"] = Tensor_.__getstate__(self)
+        return state
+
+    def __setstate__(self, state):
+        value = state.pop("value")
+        Tensor_.__setstate__(self, value)
+        self.__dict__.update(state)
+
     @property
     def shape(self):
         """
@@ -2721,7 +2731,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                     self.init.seed, _ = self.seed
 
         with seed_context(self.init):
-            self.init(data)
+            if slice_num_of_persistent_data == 1:
+                self.init(data)
         self.init = None
 
         # At embedding cache scenes. When size of tensor is out of range, we store data to persistent storage

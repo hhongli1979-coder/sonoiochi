@@ -98,10 +98,10 @@ abstract::AbstractBasePtr MsClassObject::ToAbstract() {
     // Class type as func, such as Net(x, y)
     auto abs_class = std::make_shared<abstract::AbstractClass>(shared_from_base<MsClassObject>());
     AbstractBasePtrList args_abs_list = {abs_class};
-    auto func_ptr = std::make_shared<abstract::PrimitiveAbstractClosure>(prim::kPrimCreateInstance);
-    auto ret_val = std::make_shared<abstract::PartialAbstractClosure>(func_ptr, args_abs_list);
-    ret_val->set_value_desc(ToString());
-    return ret_val;
+    auto func = std::make_shared<abstract::PrimitiveAbstractClosure>(prim::kPrimCreateInstance);
+    auto res_val = std::make_shared<abstract::PartialAbstractClosure>(func, args_abs_list);
+    res_val->set_value_desc(ToString());
+    return res_val;
   } else {
     // Class instance as func, such as net(x, y)
     return std::make_shared<abstract::AbstractClass>(shared_from_base<MsClassObject>());
@@ -128,10 +128,10 @@ abstract::AbstractBasePtr ClassType::ToAbstract() {
   }
   AbstractBasePtrList args_abs_list = {abs_scalar};
 
-  auto func_ptr = std::make_shared<abstract::PrimitiveAbstractClosure>(prim::kPrimCreateInstance);
-  auto ret_val = std::make_shared<abstract::PartialAbstractClosure>(func_ptr, args_abs_list);
-  ret_val->set_value_desc(ToString());
-  return ret_val;
+  auto func = std::make_shared<abstract::PrimitiveAbstractClosure>(prim::kPrimCreateInstance);
+  auto res_val = std::make_shared<abstract::PartialAbstractClosure>(func, args_abs_list);
+  res_val->set_value_desc(ToString());
+  return res_val;
 }
 
 using tensor::MapTensorPtr;
@@ -399,6 +399,7 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
       resolved_node = new_node;
     }
   }
+  fallback::SetPyObjectToNode(resolved_node, obj);
   return resolved_node;
 }
 }  // namespace
@@ -514,6 +515,7 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
   TraceGuard trace_guard(std::make_shared<TraceResolve>(node->debug_info()));
   auto obj = GetSymbolObject(name_space, symbol, node);
   AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
+  fallback::SetPyObjectToNode(resolved_node, obj);
   return resolved_node;
 }
 

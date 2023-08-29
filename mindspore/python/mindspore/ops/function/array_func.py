@@ -680,7 +680,7 @@ def one_hot(indices, depth, on_value=1, off_value=0, axis=-1):
 
     Raises:
         TypeError: If `axis` or `depth` is not an int.
-        TypeError: If dtype of `indices` is not uint8, int32 or int64.
+        TypeError: If dtype of `indices` is not int32 or int64.
         TypeError: If `indices`, `on_value` or `off_value` is not a Tensor.
         ValueError: If `axis` is not in range [-1, ndim].
         ValueError: If `depth` is less than 0.
@@ -2282,7 +2282,8 @@ def unbind(input, dim=0):
 
 def expand_dims(input_x, axis):
     """
-    Adds an additional dimension to `input_x` at the given axis.
+    Adds an additional dimension to `input_x` at the given axis, the dimension
+    of `input_x` should be greater than or equal to 1.
 
     Note:
         If the specified axis is a negative number, the index is counted
@@ -3490,8 +3491,8 @@ def gather(input_params, input_indices, axis, batch_dims=0):
 
     .. note::
         1. The value of input_indices must be in the range of `[0, input_param.shape[axis])`.
-           On CPU, an error is raised if an out of bound indice is found. On Ascend and GPU, the result is undefined
-           when any indice is out of range.
+           On CPU and GPU, an error is raised if an out of bound indice is found. On Ascend, the results may be
+           undefined.
 
         2. The data type of input_params cannot be
            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_ on Ascend
@@ -3516,6 +3517,7 @@ def gather(input_params, input_indices, axis, batch_dims=0):
         ValueError: If `axis` is a Tensor and its size is not 1.
         TypeError:  If `input_params` is not a tensor.
         TypeError:  If `input_indices` is not a tensor of type int.
+        RuntimeError: If `input_indices` is out of range `[0, input_param.shape[axis])` on CPU or GPU.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

@@ -325,6 +325,20 @@ std::vector<char> Converter::GetProviderChar() {
   return StringToChar(provider);
 }
 
+void Converter::SetChipName(const std::vector<char> &chip_name) {
+  if (data_ != nullptr) {
+    data_->chip_name = CharToString(chip_name);
+  }
+}
+
+std::vector<char> Converter::GetChipNameChar() {
+  std::string chip_name = "";
+  if (data_ != nullptr) {
+    chip_name = data_->chip_name;
+  }
+  return StringToChar(chip_name);
+}
+
 Status Converter::Convert() {
   if (data_ != nullptr) {
     Status ret = Status(static_cast<StatusCode>(lite::RunConverter(data_, nullptr, nullptr, false)));
