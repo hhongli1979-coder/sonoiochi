@@ -1,0 +1,17 @@
+#operator real_div
+real_div:
+  args:
+    input:
+      dtype: tensor
+      type_cast: scalar
+    other:
+      dtype: tensor
+      type_cast: scalar
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: RealDiv
+  function:
+    name: _real_div
+        
