@@ -1197,12 +1197,12 @@ void MindRTBackend::RunViewKernelTaskAsyncImpl(const pynative::KernelTaskType &t
                                                const device::DeviceAddressPtrList &input_addr_list,
                                                const TensorStorageInfoPtrList &input_storage_list,
                                                const device::DeviceAddressPtrList &output_addr_list) {
-  static auto kernel_task_func = [this](const pynative::KernelTaskType &task_type, DeviceContext *device_context,
-                                        const device::DeviceAddressPtrList &input_addr_list,
-                                        const TensorStorageInfoPtrList &input_storage_list,
-                                        const device::DeviceAddressPtrList &output_addr_list) {
-    runtime::LaunchKernelTask(task_type, device_context, input_addr_list, input_storage_list, output_addr_list);
-  };
+  static auto kernel_task_func =
+    [](const pynative::KernelTaskType &task_type, const device::DeviceAddressPtrList &input_addr_list,
+       const TensorStorageInfoPtrList &input_storage_list, const device::DeviceAddressPtrList &output_addr_list,
+       DeviceContext *device_context) {
+      runtime::LaunchKernelTask(task_type, device_context, input_addr_list, input_storage_list, output_addr_list);
+    };
 
   auto kernel_task = std::make_shared<pynative::KernelDeviceTask>(
     kernel_task_func, task_type, device_context, input_addr_list, input_storage_list, output_addr_list);
@@ -1248,6 +1248,7 @@ void MindRTBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run
   if (enable_async) {
     RunViewKernelTaskAsyncImpl(task_type, device_context, input_addr_list, input_storage_list, output_addr_list);
   } else {
+    WaitTaskFinish();
     runtime::LaunchKernelTask(task_type, device_context, input_addr_list, input_storage_list, output_addr_list);
   }
 }
@@ -1269,20 +1270,22 @@ void MindRTBackend::RunContiguousTask(const tensor::Tensor *tensor, bool enable_
   tensor->set_storage_info(nullptr);
 
   if (enable_async) {
-    RunViewKernelTaskAsyncImpl(pynative::KernelTaskType::CONTIGUOUS_TASK, device_context, {old_device_address},
+    RunViewKernelTaskAsyncImpl(pynative::KernelTaskType::kCONTIGUOUS_TASK, device_context, {old_device_address},
                                {old_storage_info}, {new_device_address});
   } else {
-    runtime::LaunchKernelTask(pynative::KernelTaskType::CONTIGUOUS_TASK, device_context, {old_device_address},
+    WaitTaskFinish();
+    runtime::LaunchKernelTask(pynative::KernelTaskType::kCONTIGUOUS_TASK, device_context, {old_device_address},
                               {old_storage_info}, {new_device_address});
   }
 }
 
 void MindRTBackend::RunAllocMemTask(DeviceContext *device_context, const tensor::TensorPtr &tensor, bool enable_async) {
   if (!enable_async) {
+    WaitTaskFinish();
     return AllocateMemForTensor(tensor, device_context);
   }
 
-  static auto alloc_mem_func = [this](DeviceContext *device_context, const tensor::TensorPtr &tensor) {
+  static auto alloc_mem_func = [](DeviceContext *device_context, const tensor::TensorPtr &tensor) {
     AllocateMemForTensor(tensor, device_context);
   };
 

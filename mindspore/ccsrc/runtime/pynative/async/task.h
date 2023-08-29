@@ -34,7 +34,7 @@ enum TaskType {
   kWaitTask
 };
 
-enum class KernelTaskType { NORMAL_VIEW_TASK = 0, CONTIGUOUS_TASK, COPY_TASK };
+enum class KernelTaskType { kNORMAL_VIEW_TASK = 0, kCONTIGUOUS_TASK, kCOPY_TASK };
 
 class AsyncTask {
  public:

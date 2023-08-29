@@ -119,15 +119,14 @@ class AllocViewMemDeviceTask : public AsyncTask {
 
 class KernelDeviceTask : public AsyncTask {
  public:
-  KernelDeviceTask(std::function<void(const KernelTaskType &task_type, device::DeviceContext *device_context,
-                                      const device::DeviceAddressPtrList &input_addr_list,
-                                      const TensorStorageInfoPtrList &input_storage_list,
-                                      const device::DeviceAddressPtrList &output_addr_list)>
-                     run_func,
-                   const KernelTaskType &task_type, device::DeviceContext *device_context,
-                   const device::DeviceAddressPtrList &input_addr_list,
-                   const TensorStorageInfoPtrList &input_storage_list,
-                   const device::DeviceAddressPtrList &output_addr_list)
+  KernelDeviceTask(
+    std::function<void(const KernelTaskType &task_type, const device::DeviceAddressPtrList &input_addr_list,
+                       const TensorStorageInfoPtrList &input_storage_list,
+                       const device::DeviceAddressPtrList &output_addr_list, device::DeviceContext *device_context)>
+      run_func,
+    const KernelTaskType &task_type, device::DeviceContext *device_context,
+    const device::DeviceAddressPtrList &input_addr_list, const TensorStorageInfoPtrList &input_storage_list,
+    const device::DeviceAddressPtrList &output_addr_list)
       : AsyncTask(kDeviceOpTask),
         run_func_(std::move(run_func)),
         task_type_(task_type),
@@ -139,10 +138,9 @@ class KernelDeviceTask : public AsyncTask {
   void Run() override;
 
  private:
-  std::function<void(const KernelTaskType &task_type, device::DeviceContext *device_context,
-                     const device::DeviceAddressPtrList &input_addr_list,
+  std::function<void(const KernelTaskType &task_type, const device::DeviceAddressPtrList &input_addr_list,
                      const TensorStorageInfoPtrList &input_storage_list,
-                     const device::DeviceAddressPtrList &output_addr_list)>
+                     const device::DeviceAddressPtrList &output_addr_list, device::DeviceContext *device_context)>
     run_func_;
   KernelTaskType task_type_;
   device::DeviceContext *device_context_;

@@ -2040,7 +2040,7 @@ const std::string FormatHelper::GetBaseFormat(const std::string &format) {
   if (iter != info.end()) {
     return iter->second.baseFormat;
   } else {
-    // 待实现
+    // TODO(wangchangheng): other format
     // MS_LOG(EXCEPTION) << "not found:" << format;
     return "";
   }

@@ -826,7 +826,7 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args) {
       auto value_tuple = value->cast<ValueSequencePtr>();
       MS_EXCEPTION_IF_NULL(value_tuple);
       auto tuple_value = value_tuple->value();
-      for (const auto v : tuple_value) {
+      for (const auto &v : tuple_value) {
         if (!v->isa<tensor::Tensor>()) {
           continue;
         }
@@ -862,8 +862,9 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
   // For pynative and graph mix execution.
-  WaitTaskFinish();
+
   ContiguousArgs(args);
+  WaitTaskFinish();
 
   // Run in the pynative mode.
   MS_EXCEPTION_IF_NULL(outputs);

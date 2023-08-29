@@ -36,9 +36,8 @@ bool BroadcastToCheck(const std::vector<int64_t> &input_x, const std::vector<int
       }
     }
   }
-  auto x_shape_ptr = std::make_shared<abstract::Shape>(input_x);
   for (size_t i = 0; i < x_shape.size(); i++) {
-    if (x_shape[i] == -1) {
+    if (input_x[i + outer_dim_offset] == -1) {
       continue;
     }
     if (input_x[i + outer_dim_offset] != x_shape[i] && x_shape[i] != 1) {

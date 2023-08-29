@@ -124,9 +124,9 @@ void RemovePlaceHolder(const KernelGraphPtr &graph) {
 pynative::KernelTaskPtr GetTaskByTaskType(const pynative::KernelTaskType &task_type,
                                           const std::shared_ptr<pynative::KernelTaskContext> &context) {
   switch (task_type) {
-    case pynative::KernelTaskType::CONTIGUOUS_TASK:
+    case pynative::KernelTaskType::kCONTIGUOUS_TASK:
       return std::make_shared<AscendContiguousKernelTask>(context);
-    case pynative::KernelTaskType::COPY_TASK:
+    case pynative::KernelTaskType::kCOPY_TASK:
       return std::make_shared<AscendCopyWithSliceKernelTask>(context);
     default:
       MS_LOG(EXCEPTION) << "KernelTaskType is invalid, task_type:" << task_type;

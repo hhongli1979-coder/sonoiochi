@@ -95,10 +95,10 @@ std::string GetCurrentDir() {
 pynative::KernelTaskPtr GetTaskByTaskType(const pynative::KernelTaskType &task_type,
                                           const std::shared_ptr<pynative::KernelTaskContext> &task_context) {
   switch (task_type) {
-    case pynative::KernelTaskType::CONTIGUOUS_TASK:
+    case pynative::KernelTaskType::kCONTIGUOUS_TASK:
       return std::make_shared<GpuContiguousKernelTask>(task_context);
       break;
-    case pynative::KernelTaskType::COPY_TASK:
+    case pynative::KernelTaskType::kCOPY_TASK:
       return std::make_shared<GpuCopyWithSliceKernelTask>(task_context);
       break;
     default:

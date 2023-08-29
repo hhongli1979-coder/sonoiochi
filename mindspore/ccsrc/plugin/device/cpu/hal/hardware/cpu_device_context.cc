@@ -79,10 +79,10 @@ const char kStageSetKernelInfo[] = "SetKernelInfo";
 pynative::KernelTaskPtr GetTaskByTaskType(const pynative::KernelTaskType &task_type,
                                           const std::shared_ptr<pynative::KernelTaskContext> &task_context) {
   switch (task_type) {
-    case pynative::KernelTaskType::CONTIGUOUS_TASK:
+    case pynative::KernelTaskType::kCONTIGUOUS_TASK:
       return std::make_shared<CpuContiguousKernelTask>(task_context);
       break;
-    case pynative::KernelTaskType::COPY_TASK:
+    case pynative::KernelTaskType::kCOPY_TASK:
       return std::make_shared<CpuCopyWithSliceKernelTask>(task_context);
       break;
     default:
@@ -513,7 +513,7 @@ bool CPUKernelExecutor::ExecuteKernelTask(const pynative::KernelTaskType &task_t
   auto task = GetTaskByTaskType(task_type, task_context);
   MS_EXCEPTION_IF_NULL(task);
 
-  // 需要补充PROFILER_END
+  // TODO(wangchangheng): need PROFILER_END
   // PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
   // kernel->fullname_with_scope(), false);
 

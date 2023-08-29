@@ -53,7 +53,7 @@ void AllocViewMemDeviceTask::Run() {
 void KernelDeviceTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeDeviceTask,
                                      std::string("KernelTask"), false);
-  run_func_(task_type_, device_context_, input_addr_list_, input_storage_list_, output_addr_list_);
+  run_func_(task_type_, input_addr_list_, input_storage_list_, output_addr_list_, device_context_);
 }
 }  // namespace pynative
 }  // namespace mindspore

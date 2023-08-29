@@ -263,10 +263,10 @@ bool EnableBackendAsync(const FrontendOpRunInfoPtr &op_run_info) {
 }
 
 KernelTaskType GetViewOpTaskType(const std::string &op_name) {
-  if (op_name == "CopyWithSlice") {
-    return KernelTaskType::COPY_TASK;
+  if (op_name == kCopyWithScileOpName) {
+    return KernelTaskType::kCOPY_TASK;
   }
-  return KernelTaskType::NORMAL_VIEW_TASK;
+  return KernelTaskType::kNORMAL_VIEW_TASK;
 }
 }  // namespace
 
@@ -367,7 +367,7 @@ void ForwardExecutor::ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info)
 
 void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type,
                                                bool enable_async) {
-  if (task_type == KernelTaskType::NORMAL_VIEW_TASK) {
+  if (task_type == KernelTaskType::kNORMAL_VIEW_TASK) {
     return;
   }
   MS_LOG(DEBUG) << "Start, task_type:" << task_type;
@@ -413,6 +413,7 @@ void ForwardExecutor::CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr
   auto address_size = GetTypeByte(TypeIdToType(input_tensor->data_type())) * SizeOf(input_tensor->shape());
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, address_size, kOpFormat_DEFAULT, input_tensor->data_type(), input_tensor->shape());
+  device_address->set_is_view(true);
   if (!op_run_info->device_sync_promises.empty()) {
     MS_LOG(DEBUG) << "Has promise and update tensor address.";
     const auto &output_promise = op_run_info->device_sync_promises[input_idx];
@@ -454,7 +455,7 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
     return false;
   }
   MS_LOG(DEBUG) << "View op " << op_run_info->base_op_run_info.op_name << "  " << storage_info->ToString();
-  op_run_info->is_view_oper = true;
+  op_run_info->is_view_op = true;
   InferOutputAbstract(op_run_info);
 
   CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
@@ -483,6 +484,7 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
   } else {
     // Gil might be release  by ACL, so release here to reduce conflict
     GilReleaseWithCheck release_gil;
+    backend_queue_->Wait();
     ForwardRunViewKernelTask(op_run_info, task_type, false);
     ForwardOpGradImpl(op_run_info);
   }
@@ -496,12 +498,15 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   PyNativeAlgo::Common::StubNodeToValue(op_run_info);
   // 1.Set cast for inputs
   SetCastForInputs(op_run_info);
-
+#ifndef ENABLE_TEST
   auto strides_calc_info =
     ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
-  if (strides_calc_info.has_value() && ProcessViewOp(op_run_info, strides_calc_info.value())) {
+  // Ascend Op not support, We will remove it next week;
+  if (!(op_run_info->base_op_run_info.device_target == kAscendDevice) && strides_calc_info.has_value() &&
+      ProcessViewOp(op_run_info, strides_calc_info.value())) {
     return;
   }
+#endif
 
   // Infer output abstract
   InferOutputAbstract(op_run_info);
@@ -893,6 +898,7 @@ void ForwardExecutor::CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op
     (void)op_run_info->device_sync_promises.emplace_back(std::move(promise));
     DispatchAllocateMemTask(op_run_info, input_tensor, input_idx);
   } else {
+    backend_queue_->Wait();
     CreateDeviceAddressForViewInput(op_run_info, input_tensor, input_idx, false);
   }
 }
@@ -922,6 +928,7 @@ void ForwardExecutor::RefreshTensorContiguous(const tensor::Tensor *tensor) {
     auto contiguous_task = std::make_shared<ContiguousBackendTask>(contiguous_func, tensor);
     backend_queue_->Push(contiguous_task);
   } else {
+    backend_queue_->Wait();
     RunContiguousTask(tensor, false);
   }
 }
@@ -951,7 +958,7 @@ void ForwardExecutor::CreateViewOutputTensor(const AbstractBasePtr &abstract, st
                                              const KernelTaskType &task_type) {
   MS_EXCEPTION_IF_NULL(input_tensor);
 
-  if (task_type == KernelTaskType::COPY_TASK) {
+  if (task_type == KernelTaskType::kCOPY_TASK) {
     MS_LOG(DEBUG) << "Ref view op use " << input_tensor->ToString() << " as output tensor.";
     (void)outputs->emplace_back(input_tensor);
     return;

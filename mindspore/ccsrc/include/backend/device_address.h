@@ -164,7 +164,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_type_id(TypeId type_id) { type_id_ = type_id; }
   ShapeVector host_shape() const { return host_shape_; }
   void set_device_shape(const ShapeVector &shape) { device_shape_ = shape; }
-  ShapeVector device_shape() const { return device_shape_; }
+  const ShapeVector &device_shape() const { return device_shape_; }
   bool from_persistent_mem() const { return from_persistent_mem_; }
   void set_from_persistent_mem(bool from_persistent_mem) { from_persistent_mem_ = from_persistent_mem; }
   virtual bool mem_offloaded() const { return false; }
@@ -274,6 +274,8 @@ class DeviceAddress : public mindspore::DeviceSync {
   std::pair<AnfNodeWeakPtr, size_t> node_index() const { return node_index_; }
   void set_deleter(const std::function<void(uint8_t *)> &deleter) { deleter_ = deleter; }
   std::function<void(uint8_t *)> deleter() const { return deleter_; }
+  void set_is_view(bool is_view) { is_view_ = is_view; }
+  bool is_view() { return is_view_; }
 
  protected:
   const void *ptr() const { return ptr_; }
@@ -287,6 +289,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   uint8_t *communication_ptr_{nullptr};
   ShapeVector host_shape_{};
   ShapeVector device_shape_{};
+  bool is_view_{false};
   // {node, out_index}
   std::pair<AnfNodeWeakPtr, size_t> node_index_{AnfNodePtr(nullptr), 0};
   // The DeviceAddress is held by ValueNodes. These ValueNodes are outputs of forward network.

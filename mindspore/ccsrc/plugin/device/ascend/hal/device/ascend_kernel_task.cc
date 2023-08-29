@@ -23,6 +23,17 @@
 #include "runtime/device/ms_device_shape_transfer.h"
 
 namespace mindspore::device::ascend {
+namespace {
+constexpr auto kSize = "size";
+constexpr auto kStride = "stride";
+constexpr auto kStorageOffset = "storage_offset";
+constexpr auto kDstSize = "dst_size";
+constexpr auto kDstStride = "dst_stride";
+constexpr auto kSrcSize = "src_size";
+constexpr auto kSrcStride = "src_stride";
+constexpr auto kDstStorageOffset = "dst_storage_offset";
+constexpr auto kSrcStorageOffset = "src_storage_offset";
+}  // namespace
 std::vector<int64_t> GetContiguousStrides(const std::vector<int64_t> &shape) {
   if (shape.empty()) {
     return {};
@@ -147,10 +158,10 @@ bool AsStridedFunc(const AddressAndStorageInfoPtr &src_addr_info, const AddressA
   auto output = MallocMemoryForDeviceAddress(dst_addr_info->addr, device_context);
 
   auto prim = std::make_shared<Primitive>(transform::kNameAsStrided);
-  prim->set_attr("size", MakeValue(src_addr_info->storage->shape));
-  prim->set_attr("stride", MakeValue(src_addr_info->storage->strides));
+  prim->set_attr(kSize, MakeValue(src_addr_info->storage->shape));
+  prim->set_attr(kStride, MakeValue(src_addr_info->storage->strides));
   // TODO(wangchangheng): 是不是设置成0
-  prim->set_attr("storage_offset", MakeValue(static_cast<int64_t>(src_addr_info->storage_offset())));
+  prim->set_attr(kStorageOffset, MakeValue(static_cast<int64_t>(src_addr_info->storage_offset())));
 
   std::vector<std::string> input_device_formats = {src_addr_info->addr->format(), kOpFormat_DEFAULT, kOpFormat_DEFAULT,
                                                    kOpFormat_DEFAULT};
@@ -192,18 +203,18 @@ void SetStridesAndShapeForViewCopy(const PrimitivePtr &prim, const AddressAndSto
 
   if (dst_addr_info->storage != nullptr) {
     auto dst_storage = dst_addr_info->storage;
-    prim->set_attr("dst_size", MakeValue(dst_storage->shape));
-    prim->set_attr("dst_stride", MakeValue(dst_storage->strides));
+    prim->set_attr(kDstSize, MakeValue(dst_storage->shape));
+    prim->set_attr(kDstStride, MakeValue(dst_storage->strides));
   } else if (src_addr_info->storage != nullptr) {
     // Dst might be null when copy with slice
-    prim->set_attr("dst_size", MakeValue(src_storage->shape));
-    prim->set_attr("dst_stride", MakeValue(GetContiguousStrides(src_storage->shape)));
+    prim->set_attr(kDstSize, MakeValue(src_storage->shape));
+    prim->set_attr(kDstStride, MakeValue(GetContiguousStrides(src_storage->shape)));
   }
   int64_t storage_offset = 0;
-  prim->set_attr("dst_storage_offset", MakeValue(static_cast<int64_t>(storage_offset)));
-  prim->set_attr("src_storage_offset", MakeValue(static_cast<int64_t>(storage_offset)));
-  prim->set_attr("src_size", MakeValue(src_storage->shape));
-  prim->set_attr("src_stride", MakeValue(src_storage->strides));
+  prim->set_attr(kDstStorageOffset, MakeValue(static_cast<int64_t>(storage_offset)));
+  prim->set_attr(kSrcStorageOffset, MakeValue(static_cast<int64_t>(storage_offset)));
+  prim->set_attr(kSrcSize, MakeValue(src_storage->shape));
+  prim->set_attr(kSrcStride, MakeValue(src_storage->strides));
 }
 
 bool ViewCopyFunc(const AddressAndStorageInfoPtr &src_addr_info, const AddressAndStorageInfoPtr &dst_addr_info,
