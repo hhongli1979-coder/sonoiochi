@@ -428,19 +428,9 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
 
   // convert parameters from Address to KernelTensor
   std::vector<kernel::KernelTensorPtr> input_tensors, workspace_tensors, output_tensors;
-  auto param_cvt = [](const std::vector<AddressPtr> &addrs, std::vector<kernel::KernelTensorPtr> &tensors) {
-    tensors.resize(addrs.size());
-    for (size_t i = 0; i < addrs.size(); ++i) {
-      auto &addr = addrs[i];
-      auto tensor_ptr = std::make_shared<kernel::KernelTensor>();
-      tensor_ptr->set_device_ptr(addr->addr);
-      tensor_ptr->set_size(addr->size);
-      tensors[i] = tensor_ptr;
-    }
-  };
-  param_cvt(real_inputs, input_tensors);
-  param_cvt(workspace, workspace_tensors);
-  param_cvt(outputs, output_tensors);
+  GenKernelTensors(real_inputs, &input_tensors);
+  GenKernelTensors(workspace, &workspace_tensors);
+  GenKernelTensors(outputs, &output_tensors);
 
   std::vector<kernel::KernelTensor *> input_raw_tensors, workspace_raw_tensors, output_raw_tensors;
   (void)std::transform(input_tensors.begin(), input_tensors.end(), std::back_inserter(input_raw_tensors),
@@ -458,8 +448,6 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     }
   } else {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
-
-    // ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
     ret = kernel_mod->Launch(input_raw_tensors, workspace_raw_tensors, output_raw_tensors, stream);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
     if (!ret) {

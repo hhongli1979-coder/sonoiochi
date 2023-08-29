@@ -30,13 +30,8 @@ using TensorParams = transform::TensorParams;
 
 class AclKernelMod : public KernelMod {
  public:
-  // AclKernelMod() {
-  //   if (converter_ == nullptr) {
-  //     converter_ = std::make_shared<transform::AclConverter>();
-  //   }
-  // }
   explicit AclKernelMod(const AnfNodePtr &anf_node_ptr)
-      : KernelMod(anf_node_ptr->UniqueName(), GetCNodePrimitive(anf_node_ptr)) {
+      : KernelMod(anf_node_ptr->fullname_with_scope(), GetCNodePrimitive(anf_node_ptr)) {
     if (converter_ == nullptr) {
       converter_ = std::make_shared<transform::AclConverter>();
     }

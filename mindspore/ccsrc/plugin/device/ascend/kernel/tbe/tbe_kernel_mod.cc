@@ -47,10 +47,14 @@ bool TbeKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
       auto kernel_mod = AnfAlgo::GetKernelMod(atomic_clean_node.lock());
       MS_EXCEPTION_IF_NULL(kernel_mod);
       device::KernelRuntime::GenLaunchArgs(*kernel_mod, atomic_clean_node.lock(), &kernel_launch_info);
-      auto atomic_inputs = kernel_launch_info.inputs_;
-      std::vector<AddressPtr> atomic_outputs;
-      std::vector<AddressPtr> atomic_workspace;
-      kernel_mod->Launch(atomic_inputs, atomic_workspace, atomic_outputs, stream_ptr);
+      std::vector<kernel::KernelTensorPtr> atomic_inputs;
+      GenKernelTensors(kernel_launch_info.inputs_, &atomic_inputs);
+      std::vector<kernel::KernelTensor *> input_raw_tensors;
+      (void)std::transform(atomic_inputs.begin(), atomic_inputs.end(), std::back_inserter(input_raw_tensors),
+                           [](kernel::KernelTensorPtr &ptr) { return ptr.get(); });
+      std::vector<kernel::KernelTensor *> atomic_outputs;
+      std::vector<kernel::KernelTensor *> atomic_workspace;
+      kernel_mod->Launch(input_raw_tensors, atomic_workspace, atomic_outputs, stream_ptr);
     }
   }
 
