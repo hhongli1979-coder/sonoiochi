@@ -92,21 +92,12 @@ def metrics_loss_increame_update():
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('ms_func', [metrics_loss_input_tensor])
 def test_metrics_loss_input_tensor(ms_func):
-    '''
-    TEST SUMMARY: Evaluate the "Loss" function.
-    Inputs: tensor
-    Outputs: Loss metrics
-
-    Test Steps:
-    1. Instantiate a Loss() object.
-    2. Update the internal evaluation results.
-    3. Calculate the loss metrics using the "eval" method.
-    4. Calculate the loss metrics without updating.
-
-    Expected Result:
-    - The calculated loss should match the predicted loss.
-
-    '''
+    """
+    Feature: Testing "Loss" function with Tensor inputs
+    Description: Evaluate the "Loss" function with Tensor inputs
+    and compare the result of the evaluation methods.
+    Expectation: The loss calculated from both methods should match.
+    """
     ms_func()
 
 
@@ -116,20 +107,12 @@ def test_metrics_loss_input_tensor(ms_func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('ms_func', [metrics_loss_input_list])
 def test_metrics_loss_input_list(ms_func):
-    '''
-    TEST SUMMARY: Evaluate the "Loss" function.
-    Inputs: list
-    Outputs: Loss metrics
-
-    Test Steps:
-    1. Instantiate a Loss() object.
-    2. Update the internal evaluation results.
-    3. Calculate the loss metrics using the "eval" method.
-    4. Calculate the loss metrics without updating.
-
-    Expected Result:
-    - The calculated loss should match the predicted loss.
-    '''
+    """
+    Feature: Testing "Loss" function with List inputs
+    Description: Evaluate the "Loss" function with List inputs
+    and compare the result of the evaluation methods.
+    Expectation: The loss calculated from both methods should match.
+    """
     res1, res2 = ms_func()
     match_array(res1, res2, error=6, err_msg=str("res match error"))
 
@@ -140,20 +123,12 @@ def test_metrics_loss_input_list(ms_func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('ms_func', [metrics_loss_input_array])
 def test_metrics_loss_input_array(ms_func):
-    '''
-    TEST SUMMARY: Evaluate the "Loss" function.
-    Inputs: ndarray
-    Outputs: Loss metrics
-
-    Test Steps:
-    1. Instantiate a Loss() object.
-    2. Update the internal evaluation results.
-    3. Calculate the loss metrics using the "eval" method.
-    4. Calculate the loss metrics without updating.
-
-    Expected Result:
-    - The calculated loss should match the predicted loss.
-    '''
+    """
+    Feature: Testing "Loss" function with ndarray inputs
+    Description: Evaluate the "Loss" function with ndarray inputs
+    and compare the result of the evaluation methods.
+    Expectation: The loss calculated from both methods should match.
+    """
     res1, res2 = ms_func()
     match_array(res1, res2, error=6, err_msg=str("res match error"))
 
@@ -164,20 +139,12 @@ def test_metrics_loss_input_array(ms_func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('ms_func', [metrics_loss_input_vector])
 def test_metrics_loss_input_vector(ms_func):
-    '''
-    TEST SUMMARY: Evaluate the "Loss" function.
-    Inputs: vector
-    Outputs: Loss metrics
-
-    Test Steps:
-    1. Instantiate a Loss() object.
-    2. Update the internal evaluation results.
-    3. Calculate the loss metrics using the "eval" method.
-    4. Calculate the loss metrics without updating.
-
-    Expected Result:
-    - The calculated loss should match the predicted loss.
-    '''
+    """
+    Feature: Testing "Loss" function with vector inputs
+    Description: Evaluate the "Loss" function with vector inputs
+    and compare the result of the evaluation methods.
+    Expectation: The loss calculated from both methods should match.
+    """
     res1, res2 = ms_func()
     match_array(res1, res2, error=6, err_msg=str("res match error"))
 
@@ -188,19 +155,11 @@ def test_metrics_loss_input_vector(ms_func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('ms_func', [metrics_loss_increame_update])
 def test_metrics_loss_increame_update(ms_func):
-    '''
-    TEST SUMMARY: Evaluation of the "Loss" function with incremental update counts.
-    Inputs: tensor
-    Outputs: Loss metrics
-
-    Test Steps:
-    1. Instantiate a Loss() object.
-    2. Update the internal evaluation results.
-    3. Calculate the loss metrics using the "eval" method.
-    4. Calculate the loss metrics without any further updates.
-
-    Expected Result:
-    - The calculated loss should match the expected loss.
-    '''
+    """
+    Feature: Testing "Loss" function with incremental updates
+    Description: Evaluate the "Loss" function with inputs that get incrementally updated
+    and compare the result of the evaluation methods.
+    Expectation: The loss calculated from both methods should match.
+    """
     res1, res2 = ms_func()
     match_array(res1, res2, error=6, err_msg=str("res match error"))

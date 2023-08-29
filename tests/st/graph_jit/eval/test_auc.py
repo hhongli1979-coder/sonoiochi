@@ -40,15 +40,18 @@ def auc_reorder_true():
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('ms_func', [auc_default])
 def test_auc_default(ms_func):
-    '''
-    TEST_SUMMARY: Calculate the accuracy of "Auc" with all default initialization parameters.
-    Test Steps:
-    1. Calculate the ROC curve.
-    2. Compute the MindSpore AUC result.
-    3. Compute the sklearn AUC result.
-    Expected Result:
-    - The difference between the MindSpore and sklearn results is within an acceptable range.
-    '''
+    """
+    Feature:
+        Testing AUC Calculation with Default Settings
+
+    Description:
+        This test calculates the AUC with all default initialization parameters
+        using MindSpore and scikit-learn libraries.
+
+    Expectation:
+        The difference between MindSpore and scikit-learn results
+        should be within an acceptable range.
+    """
     ms_func()
 
 
@@ -58,13 +61,16 @@ def test_auc_default(ms_func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('ms_func', [auc_reorder_true])
 def test_auc_reorder_true(ms_func):
-    '''
-    TEST_SUMMARY: Calculate the accuracy of "Auc" with the parameter: reorder set to True.
-    Test Steps:
-    1. Calculate the ROC curve.
-    2. Compute the MindSpore AUC result.
-    3. Compute the sklearn AUC result.
-    Expected Result:
-    - The difference between the MindSpore and sklearn results is within an acceptable range.
-    '''
+    """
+    Feature:
+        Testing AUC Calculation with Reorder Set to True
+
+    Description:
+        This test calculates the AUC with the reorder parameter set to True
+        using MindSpore and scikit-learn libraries.
+
+    Expectation:
+        The difference between MindSpore and scikit-learn results
+        should be within an acceptable range.
+    """
     ms_func()

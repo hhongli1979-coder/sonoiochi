@@ -66,9 +66,8 @@ def accuracy_set_indexes4():
 @pytest.mark.parametrize('ms_func', [accuracy_set_indexes2])
 def test_accuracy_set_indexes2(ms_func):
     '''
-    TEST_SUMMARY: when calling self.update(),
-    rerange_inputs reorder inputs according to the index,
-    the number of inputs are 2
+    Description: Test for reranging inputs according to the index when calling self.update().
+    Expectation: Should return accuracies that match for the number of inputs being 2.
     '''
     res1, res2 = ms_func()
     match_array(res1, res2, error=6, err_msg=str("res match error"))
@@ -81,9 +80,8 @@ def test_accuracy_set_indexes2(ms_func):
 @pytest.mark.parametrize('ms_func', [accuracy_set_indexes4])
 def test_accuracy_set_indexes4(ms_func):
     '''
-    TEST_SUMMARY: when calling self.update(),
-    rerange_inputs reorder inputs according to the index,
-    the number of inputs are 4
+    Description: Test for reranging inputs according to the index when calling self.update().
+    Expectation: Should return accuracies that match for the number of inputs being 4.
     '''
     res1, res2 = ms_func()
     match_array(res1, res2, error=6, err_msg=str("res match error"))

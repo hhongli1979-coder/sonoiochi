@@ -73,11 +73,14 @@ def metrics_precision_tensor_classification_true():
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('ms_func', [metrics_precision_tensor_default])
 def test_metrics_precision_tensor_default(ms_func):
-    '''
-    TEST_SUMMARY: Calculate precision.
-    Inputs: tensor.
-    Methodology: Use the default Precision() method and compare results with PyTorch.
-    '''
+    """
+    Description:
+        This test verifies the precision calculation using tensor inputs when
+        using the default 'Precision()' method in MindSpore.
+
+    Expectation:
+        The computed precision from MindSpore should match the computed precision from PyTorch.
+    """
     ms_func()
 
 
@@ -88,11 +91,14 @@ def test_metrics_precision_tensor_default(ms_func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('ms_func', [metrics_precision_tensor_classification])
 def test_metrics_precision_tensor_classification(ms_func):
-    '''
-    TEST_SUMMARY: Calculate precision.
-    Inputs: tensor.
-    Methodology: Use the default Precision("classification") method and compare results with PyTorch.
-    '''
+    """
+    Description:
+        This test verifies the precision calculation using tensor inputs for classification tasks
+        using the 'Precision("classification")' method in MindSpore.
+
+    Expectation:
+        The computed precision from MindSpore should match the computed precision from PyTorch.
+    """
     ms_func()
 
 
@@ -103,9 +109,12 @@ def test_metrics_precision_tensor_classification(ms_func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('ms_func', [metrics_precision_tensor_classification_true])
 def test_metrics_precision_tensor_classification_true(ms_func):
-    '''
-    TEST_SUMMARY: Calculate precision.
-    Inputs: tensor.
-    Methodology: Use the default Precision("classification") method and compare results with PyTorch.
-    '''
+    """
+    Description:
+        This test verifies the precision calculation using tensor inputs for classification tasks
+        with average=True using the 'Precision("classification")' method in MindSpore.
+
+    Expectation:
+        The computed precision from MindSpore should match the computed precision from PyTorch.
+    """
     ms_func()

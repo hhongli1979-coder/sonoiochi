@@ -177,6 +177,17 @@ def with_block_test(o, u):
 
 
 def test_kw_inline():
+    """
+    Feature:
+        Testing Keyword Inline Behavior
+
+    Description:
+        Evaluate the behavior of the kw_inline_test function by comparing its output
+        with PIJit disabled and enabled.
+
+    Expectation:
+        The outputs should be identical regardless of the status of PIJit.
+    """
     jit_mode_pi_disable()
     a = kw_inline_test()
     jit_mode_pi_enable()
@@ -185,6 +196,16 @@ def test_kw_inline():
 
 
 def test_cell_free():
+    """
+    Feature:
+        Testing Cell-Free Behavior
+
+    Description:
+        Evaluate the behavior of the cell_free_test function by comparing its output with PIJit enabled and disabled.
+
+    Expectation:
+        The outputs should be identical regardless of the status of PIJit.
+    """
     jit_mode_pi_enable()
     res2 = cell_free_test()
     jit_mode_pi_disable()
@@ -193,6 +214,18 @@ def test_cell_free():
 
 
 def test_branch():
+    """
+    Feature:
+        Testing Branch Behavior
+
+    Description:
+        Evaluate the branch_test function with different input parameters to
+        test the function's branching behavior.
+
+    Expectation:
+        The output for each set of parameters should match the expected output
+        based on the function's defined behavior.
+    """
     jit_mode_pi_enable()
     r1 = branch_test()
     r2 = branch_test(a=1, use_default=False)
@@ -206,6 +239,17 @@ def test_branch():
 
 @pytest.mark.parametrize('a', [1])
 def test_break_at_loop(a):
+    """
+    Feature:
+        Testing Loop Behavior
+
+    Description:
+        Evaluate the loop_test function with a specific value of 'a' to
+        test the function's loop behavior.
+
+    Expectation:
+        The output with and without PIJit enabled should be the same.
+    """
     jit_mode_pi_enable()
     r1 = loop_test(a, 0)
     jit_mode_pi_disable()
@@ -216,6 +260,16 @@ def test_break_at_loop(a):
 @pytest.mark.parametrize('a', [numpy.rand(10)])
 @pytest.mark.parametrize('b', [numpy.rand(10)])
 def test_toy_example(a, b):
+    """
+    Feature:
+        Testing Toy Example Behavior
+
+    Description:
+        Evaluate the toy_example function's behavior with PIJit and PSJit enabled, using different array inputs.
+
+    Expectation:
+        The outputs should match when PIJit and PSJit are enabled or disabled.
+    """
     jit_mode_pi_enable()
     r1 = jit(toy_example, mode="PIJit", jit_config=config)(a, b)
     jit_mode_pi_disable()
@@ -225,6 +279,17 @@ def test_toy_example(a, b):
 
 @pytest.mark.parametrize('param', [int, 1, print])
 def test_stack_restore(param):
+    """
+    Feature:
+        Testing Stack Restore Behavior
+
+    Description:
+        Evaluate the stack_restore_test function's behavior with PIJit and PSJit enabled,
+        using different parameter types.
+
+    Expectation:
+        The outputs should match when PIJit and PSJit are enabled or disabled.
+    """
     jit_mode_pi_enable()
     res2 = stack_restore_test(param)
     jit_mode_pi_disable()
@@ -237,6 +302,18 @@ obj = None
 
 @pytest.mark.parametrize('attr', ["correct attr"])
 def test_store_att(attr):
+    """
+    Feature:
+        Testing Attribute Storage
+
+    Description:
+        Evaluate the store_attr_test function's behavior with PIJit and PSJit enabled,
+        using a user-defined object and attribute.
+
+    Expectation:
+        The object attribute should be updated consistently,
+        and the function should return the same value in both modes.
+    """
     global obj
     jit_mode_pi_enable()
     obj = UserDefineObject()
@@ -248,6 +325,16 @@ def test_store_att(attr):
 
 @pytest.mark.parametrize('file', [__file__, "error file"])
 def test_try_block(file):
+    """
+    Feature:
+        Testing Exception Handling
+
+    Description:
+        Evaluate the try_catch_block function's behavior with PIJit and PSJit enabled, using different file names.
+
+    Expectation:
+        The function should handle exceptions consistently and return the same value in both modes.
+    """
     jit_mode_pi_enable()
     a = try_catch_block_test(file)
     jit_mode_pi_disable()
@@ -257,6 +344,17 @@ def test_try_block(file):
 
 @pytest.mark.parametrize('attr', [__file__, "error file"])
 def test_with_block(attr):
+    """
+    Feature:
+        Testing With Blocks
+
+    Description:
+        Evaluate the block_test function with PIJit and PSJit,
+        using a user-defined object and different file attributes.
+
+    Expectation:
+        The function should behave consistently and return the same value in both modes.
+    """
     o1 = UserDefineObject()
     o2 = UserDefineObject()
     jit_mode_pi_enable()
@@ -277,6 +375,16 @@ def unpack_test(c):
 
 @pytest.mark.parametrize('c', [(1, 2), [1, 2], "12", {'a': 1, 'b': 2}, Tensor([[1], [2]])])
 def test_unpack(c):
+    """
+    Feature:
+        Testing Unpacking
+
+    Description:
+        Evaluate the unpack_test function with PIJit and PSJit, using various types of iterable objects.
+
+    Expectation:
+        The function should unpack variables consistently and return the same value in both modes.
+    """
     jit_mode_pi_enable()
     r1 = unpack_test(c)
     jit_mode_pi_disable()
@@ -294,6 +402,16 @@ def unpack_test2(a, b, c):
 
 
 def test_unpack2():
+    """
+    Feature:
+        Testing Multiple Unpacking
+
+    Description:
+        Evaluate the unpack_test2 function with PIJit and PSJit.
+
+    Expectation:
+        The function should unpack variables consistently and return the same value in both modes.
+    """
     jit_mode_pi_enable()
     r1 = unpack_test2(1, 2, 3)
     jit_mode_pi_disable()
