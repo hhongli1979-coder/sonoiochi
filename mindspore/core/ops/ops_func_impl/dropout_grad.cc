@@ -14,18 +14,25 @@
  * limitations under the License.
  */
 #include "ops/ops_func_impl/dropout_grad.h"
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
+#include "abstract/dshape.h"
+#include "ops/op_name.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ops {
 BaseShapePtr DropoutGradFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                       const std::vector<AbstractBasePtr> &input_args) const {
+                                             const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   auto x_shape = input_args[kIndex0]->GetShape();
   MS_EXCEPTION_IF_NULL(x_shape);
   return x_shape->Clone();
 }
 
-TypePtr DropoutGradFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+TypePtr DropoutGradFuncImpl::InferType(const PrimitivePtr &primitive,
+                                       const std::vector<AbstractBasePtr> &input_args) const {
+  auto prim_name = primitive->name();
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   MS_EXCEPTION_IF_NULL(input_args[kIndex1]);
   auto x_type = input_args[kIndex0]->GetType();
@@ -36,13 +43,13 @@ TypePtr DropoutGradFuncImpl::InferType(const PrimitivePtr &primitive, const std:
 }
 
 int32_t DropoutGradFuncImpl::CheckValidation(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(primitive);
+                                             const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex2]);
   auto keep_prob_value = input_args[kInputIndex1]->GetValue();
-  auto keep_prob = GetValue(float)(keep_prob_value);
-  MS_CHECK_VALUE(0.0 < keep_prob <= 1.0, CheckaAndConvertUtils::FormatInRangeMsg("value of 'keep_prob'", keep_prob,
-                                                                                 kIncludeRight, {0, 1}, primitive));
+  auto keep_prob = GetValue<float>(keep_prob_value);
+  MS_CHECK_VALUE(
+    0.0 < keep_prob && keep_prob <= 1.0,
+    CheckAndConvertUtils::FormatCheckInRangeMsg("value of 'keep_prob'", keep_prob, kIncludeRight, {0, 1}, primitive));
   return OP_CHECK_SUCCESS;
 }
 }  // namespace ops
