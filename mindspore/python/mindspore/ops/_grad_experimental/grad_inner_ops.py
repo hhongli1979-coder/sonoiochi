@@ -86,8 +86,8 @@ def get_bprop_parallel_resize_bilinear(self):
 def get_bprop_gpu_convert_to_dynamic_rank(self):
     """Get backprop for ConvertToDynamic."""
 
-    def bprop(x, out, dout):
-        return (dout,)
+    def bprop(x, is_dynamic_rank, out, dout):
+        return (dout, zeros_like(is_dynamic_rank))
     return bprop
 
 
