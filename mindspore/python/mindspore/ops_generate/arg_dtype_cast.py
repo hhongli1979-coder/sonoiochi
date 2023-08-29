@@ -33,7 +33,7 @@ def list_to_tuple(data):
 
 
 def tensor_to_tuple(data):
-    raise NotImplementedError
+    return tuple(data.asnumpy().reshape(1, -1)[0])
 
 
 def scalar_to_tensor(data):
@@ -48,6 +48,13 @@ def list_to_tensor(data):
     return ops.tuple_to_array(tuple(data))
 
 
+def tensor_to_number(data):
+    list_data = data.asnumpy().reshape(-1)
+    if list_data.size != 1:
+        raise ValueError(f"For tensor to number cast, the tensor must has one value, bug got: ", list_data.size)
+    return list_data[0]
+
+
 def type_it(data, src_type, dst_type):
     """
     cast operator argument data type.
@@ -59,6 +66,9 @@ def type_it(data, src_type, dst_type):
     if dst_type is float:
         if isinstance(data, int):
             return int_to_float(data)
+    if dst_type is number:
+        if isinstance(data, tensor):
+            return tensor_to_number(data)
     elif dst_type is tuple:
         if isinstance(data, (int, float, bool)):
             return scalar_to_tuple(data)
@@ -74,4 +84,4 @@ def type_it(data, src_type, dst_type):
         if isinstance(data, list):
             return list_to_tensor(data)
 
-    raise TypeError("Unsupported type cast.")
+    raise TypeError(f"Unsupported type cast. The src_type is {src_type}, the dst_type is {dst_type}.")

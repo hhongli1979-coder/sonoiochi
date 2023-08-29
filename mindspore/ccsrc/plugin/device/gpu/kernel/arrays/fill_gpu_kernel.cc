@@ -20,7 +20,6 @@
 #include <algorithm>
 #include "base/float16.h"
 #include "abstract/utils.h"
-#include "mindspore/core/ops/fill.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "plugin/device/gpu/kernel/arrays/fill_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/fill_impl.cuh"
