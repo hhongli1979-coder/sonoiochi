@@ -23,6 +23,7 @@ random_categorical_op_info = AiCPURegOp("RandomCategorical") \
     .input(2, "seed", "required") \
     .input(3, "counts", "required") \
     .input(4, "states", "required") \
+    .attr("dtype", "Type") \
     .output(0, "output", "required") \
     .dtype_format(DataType.F16_Default, DataType.I32_Default, DataType.I32_Default, DataType.U64_Default,
                   DataType.U64_Default, DataType.I16_Default) \

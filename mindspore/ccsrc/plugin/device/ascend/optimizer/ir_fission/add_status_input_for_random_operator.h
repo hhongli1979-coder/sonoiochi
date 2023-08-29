@@ -21,6 +21,8 @@
 #include "include/backend/optimizer/optimizer.h"
 #include "ops/nn_op_name.h"
 #include "ops/random_op_name.h"
+#include "ops/nn_optimizer_ops.h"
+
 
 namespace mindspore::opt {
 inline const std::set<std::string> kRandomNodeWhiteList = {kDropoutGenMaskOpName,

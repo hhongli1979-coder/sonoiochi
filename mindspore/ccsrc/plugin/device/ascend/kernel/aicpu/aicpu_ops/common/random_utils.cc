@@ -53,6 +53,7 @@ uint64_t GetKernelBaseRandomStates(const std::vector<uintptr_t> &ioAddrs, const 
                                    const std::string &kernel_name, uint32_t *kernel_ret) {
   uint64_t *counts_ptr = reinterpret_cast<uint64_t *>(ioAddrs[counts_index]);
   uint64_t *states_ptr = reinterpret_cast<uint64_t *>(ioAddrs[states_index]);
+  AICPU_LOGE("WZBLOG::counts_addr %lu, states_addr %lu", counts_ptr, states_ptr);
 
   if (counts_ptr == nullptr) {
     AICPU_LOGE("For AICPU ops ", kernel_name, ", the points of counts is a nullptr, which is invalid!");
@@ -69,6 +70,7 @@ uint64_t GetKernelBaseRandomStates(const std::vector<uintptr_t> &ioAddrs, const 
   uint64_t counts = *counts_ptr;
   // seed of the op, passed between executions, which make op stateful
   uint64_t states = *states_ptr;
+  AICPU_LOGE("WZBLOG::counts %lu, states %lu", counts, states);
 
   // setup seed
   std::mt19937 seed_rng;

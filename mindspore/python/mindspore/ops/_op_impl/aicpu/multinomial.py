@@ -18,8 +18,8 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 
 multinomial_op_info = AiCPURegOp("Multinomial") \
     .fusion_type("OPAQUE") \
-    .input(0, "input", "required") \
-    .input(1, "num_sample", "required") \
+    .input(0, "x", "required") \
+    .input(1, "num_samples", "required") \
     .input(2, "counts", "required") \
     .input(3, "states", "required") \
     .output(0, "output", "required") \

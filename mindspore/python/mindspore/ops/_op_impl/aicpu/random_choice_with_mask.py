@@ -21,7 +21,7 @@ random_choice_with_mask_op_info = AiCPURegOp("RandomChoiceWithMask") \
     .input(0, "x", "required") \
     .input(1, "counts", "required") \
     .input(2, "states", "required") \
-    .output(0, "y", "required") \
+    .output(0, "index", "required") \
     .output(1, "mask", "required") \
     .attr("count", "int") \
     .attr("seed", "int") \

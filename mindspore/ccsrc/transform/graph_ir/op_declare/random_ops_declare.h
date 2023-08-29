@@ -23,9 +23,7 @@
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "utils/hash_map.h"
 
-DECLARE_OP_ADAPTER(DropOutGenMask)
-DECLARE_OP_USE_OUTPUT(DropOutGenMask)
-
+// GE Process + CANN Ops
 DECLARE_OP_ADAPTER(DropOutGenMaskV4)
 DECLARE_OP_USE_OUTPUT(DropOutGenMaskV4)
 
@@ -35,17 +33,8 @@ DECLARE_OP_USE_OUTPUT(StatelessDropOutGenMask)
 DECLARE_OP_ADAPTER(LinSpace)
 DECLARE_OP_USE_OUTPUT(LinSpace)
 
-DECLARE_OP_ADAPTER(RandomChoiceWithMask)
-DECLARE_OP_USE_OUTPUT(RandomChoiceWithMask)
-
-DECLARE_OP_ADAPTER(TruncatedNormal)
-DECLARE_OP_USE_OUTPUT(TruncatedNormal)
-
 DECLARE_OP_ADAPTER(RandomStandardNormal)
 DECLARE_OP_USE_OUTPUT(RandomStandardNormal)
-
-DECLARE_OP_ADAPTER(Multinomial)
-DECLARE_OP_USE_OUTPUT(Multinomial)
 
 DECLARE_OP_ADAPTER(Dropout)
 DECLARE_OP_USE_OUTPUT(Dropout)
@@ -64,4 +53,50 @@ DECLARE_OP_USE_OUTPUT(NonDeterministicInts)
 
 DECLARE_CUST_OP_ADAPTER(Dropout2D)
 DECLARE_CUST_OP_USE_OUTPUT(Dropout2D)
+
+// GE Process + MS Ops
+DECLARE_CUST_OP_ADAPTER(DropoutGenMask)
+DECLARE_CUST_OP_USE_OUTPUT(DropoutGenMask)
+
+DECLARE_CUST_OP_ADAPTER(Multinomial)
+DECLARE_CUST_OP_USE_OUTPUT(Multinomial)
+
+DECLARE_CUST_OP_ADAPTER(ParameterizedTruncatedNormal)
+DECLARE_CUST_OP_USE_OUTPUT(ParameterizedTruncatedNormal)
+
+DECLARE_CUST_OP_ADAPTER(RandomCategorical)
+DECLARE_CUST_OP_USE_OUTPUT(RandomCategorical)
+
+DECLARE_CUST_OP_ADAPTER(RandomChoiceWithMask)
+DECLARE_CUST_OP_USE_OUTPUT(RandomChoiceWithMask)
+
+DECLARE_CUST_OP_ADAPTER(RandomPoisson)
+DECLARE_CUST_OP_USE_OUTPUT(RandomPoisson)
+
+DECLARE_CUST_OP_ADAPTER(RandomShuffle)
+DECLARE_CUST_OP_USE_OUTPUT(RandomShuffle)
+
+DECLARE_CUST_OP_ADAPTER(StandardLaplace)
+DECLARE_CUST_OP_USE_OUTPUT(StandardLaplace)
+
+DECLARE_CUST_OP_ADAPTER(StandardNormal)
+DECLARE_CUST_OP_USE_OUTPUT(StandardNormal)
+
+DECLARE_CUST_OP_ADAPTER(TruncatedNormal)
+DECLARE_CUST_OP_USE_OUTPUT(TruncatedNormal)
+
+DECLARE_CUST_OP_ADAPTER(Uniform)
+DECLARE_CUST_OP_USE_OUTPUT(Uniform)
+
+DECLARE_CUST_OP_ADAPTER(UniformInt)
+DECLARE_CUST_OP_USE_OUTPUT(UniformInt)
+
+DECLARE_CUST_OP_ADAPTER(UniformReal)
+DECLARE_CUST_OP_USE_OUTPUT(UniformReal)
+
+DECLARE_CUST_OP_ADAPTER(LogUniformCandidateSampler)
+DECLARE_CUST_OP_USE_OUTPUT(LogUniformCandidateSampler)
+
+DECLARE_CUST_OP_ADAPTER(UniformCandidateSampler)
+DECLARE_CUST_OP_USE_OUTPUT(UniformCandidateSampler)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_RANDOM_OPS_DECLARE_H_
