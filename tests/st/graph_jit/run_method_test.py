@@ -34,6 +34,11 @@ class ExpandDimsTest():
 
 @pytest.mark.parametrize('input_x', [Tensor(np.ones((2, 2, 2, 2)).astype(np.float32))])
 def test_method_annotation(input_x):
+    """
+    Feature: Method Annotation Testing
+    Description: Test the methods of a class with annotation using different inputs.
+    Expectation: The results of the test1 and test2 methods should match for the given input.
+    """
     axis = 0
     expand_dim = ExpandDimsTest(axis)
     res = expand_dim.test1(input_x)

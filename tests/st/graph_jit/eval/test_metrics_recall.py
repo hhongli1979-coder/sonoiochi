@@ -72,11 +72,14 @@ def metrics_recall_tensor_classification_true():
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('ms_func', [metrics_recall_tensor_default])
 def test_metrics_recall_tensor_default(ms_func):
-    '''
-    TEST_SUMMARY: Calculate recall.
-    Inputs: tensor.
-    Methodology: Use the default Recall() method and compare results with PyTorch.
-    '''
+    """
+    Description:
+        This test verifies the recall calculation using tensor inputs
+        when using the default 'Recall()' method in MindSpore.
+
+    Expectation:
+        The computed recall from MindSpore should match the computed recall from PyTorch.
+    """
     ms_func()
 
 
@@ -87,11 +90,14 @@ def test_metrics_recall_tensor_default(ms_func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('ms_func', [metrics_recall_tensor_classification])
 def test_metrics_recall_tensor_classification(ms_func):
-    '''
-    TEST_SUMMARY: Calculate recall.
-    Inputs: tensor.
-    Methodology: Use the default Recall("classification") method and compare results with PyTorch.
-    '''
+    """
+    Description:
+        This test verifies the recall calculation using tensor inputs for classification tasks
+        using the 'Recall("classification")' method in MindSpore.
+
+    Expectation:
+        The computed recall from MindSpore should match the computed recall from PyTorch.
+    """
     ms_func()
 
 
@@ -102,9 +108,12 @@ def test_metrics_recall_tensor_classification(ms_func):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('ms_func', [metrics_recall_tensor_classification_true])
 def test_metrics_recall_tensor_classification_true(ms_func):
-    '''
-    TEST_SUMMARY: Calculate recall.
-    Inputs: tensor.
-    Methodology: Use the default Recall("classification") method and compare results with PyTorch.
-    '''
+    """
+    Description:
+        This test verifies the recall calculation using tensor inputs for classification tasks
+        with average=True using the 'Recall("classification")' method in MindSpore.
+
+    Expectation:
+        The computed recall from MindSpore should match the computed recall from PyTorch.
+    """
     ms_func()
