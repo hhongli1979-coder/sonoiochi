@@ -77,6 +77,11 @@ def func(self, x):
 
 
 def test_self_reference():
+    """
+    Feature: Self Reference Test
+    Description: Evaluate the self-reference behavior with PIJit and PSJit.
+    Expectation: The results should match for both modes.
+    """
     rec = [1, 2, 3]
     lst = [4, 5, 6]
     rec[0] = lst
@@ -113,6 +118,11 @@ def dict_test(self: dict, **kwvargs):
 
 
 def test_dict_update():
+    """
+    Feature: Dictionary Update Test
+    Description: Evaluate the dictionary update behavior with PIJit and PSJit.
+    Expectation: The results should match for both modes.
+    """
     jit_mode_pi_enable()
     a = dict_test({})
     jit_mode_pi_disable()
@@ -122,6 +132,11 @@ def test_dict_update():
 
 @jit(mode="PIJit")
 def test_creat_builtins_instance():
+    """
+    Feature: Builtin Instances Test
+    Description: Evaluate the creation of built-in instances with PIJit and PSJit.
+    Expectation: The results should match for both modes.
+    """
     a = [1, 2, 3, 4]
     c = bool(a)
     d = complex(a[0], a[1])
@@ -155,6 +170,11 @@ def slice_test(x):
 
 
 def test_slice():
+    """
+    Feature: Slice Test
+    Description: Evaluate the slicing behavior on Tensors using PIJit.
+    Expectation: Sliced Tensors should match the expected results.
+    """
     x = Tensor(np.random.randn(6, 6, 6, 6), mstype.float32) * 1.3
     jit_mode_pi_enable()
     a, b, c, d, e, f = slice_test(x)
@@ -182,6 +202,11 @@ def builtin_func_test(x, *args):
 
 
 def test_builtin_func():
+    """
+    Feature: Builtin Function Test
+    Description: Evaluate the behavior of built-in Python functions when applied to Tensors using PIJit and PSJit.
+    Expectation: The results should match for both modes.
+    """
     x = Tensor([True])
     jit_mode_pi_enable()
     a = builtin_func_test(x, True, False)

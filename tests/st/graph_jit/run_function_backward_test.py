@@ -68,6 +68,11 @@ tensor_params = [
 @pytest.mark.parametrize('func, ms_func', [(func_with_anotion, ms_func_with_anotion)])
 @pytest.mark.parametrize('x, y', [(tensor_params[0][0], tensor_params[0][1])])
 def test_forward(func, ms_func, x, y):
+    """
+    Feature: Forward Function Testing
+    Description: Test the forward function with different inputs and modes (PYNATIVE_MODE, GRAPH_MODE).
+    Expectation: The results of MindSpore and custom functions should match for each mode.
+    """
     for mode in [context.PYNATIVE_MODE, context.GRAPH_MODE]:
         context.set_context(mode=mode)
         res = func(x, y)
@@ -82,6 +87,11 @@ def test_forward(func, ms_func, x, y):
 @pytest.mark.parametrize('func, ms_func', [(grad_func, ms_grad_func)])
 @pytest.mark.parametrize('x, y, z', tensor_params)
 def test_backward(func, ms_func, x, y, z):
+    """
+    Feature: Backward Function Testing
+    Description: Test the backward function with different inputs and modes (PYNATIVE_MODE, GRAPH_MODE).
+    Expectation: The results of MindSpore and custom functions should match for each mode.
+    """
     for mode in [context.PYNATIVE_MODE, context.GRAPH_MODE]:
         context.set_context(mode=mode)
         res = func(x, y, z)
