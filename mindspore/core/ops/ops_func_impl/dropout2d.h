@@ -24,7 +24,6 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameDropout2D = "Dropout2D";
 class MIND_API Dropout2DFuncImpl : public OpFuncImpl {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
