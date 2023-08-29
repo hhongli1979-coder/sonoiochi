@@ -468,8 +468,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   }
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->backend_policy() == "ge" && device_target == device::DeviceType::kAscend &&
-      !common::IsEnableRefMode()) {
+  if (context_ptr->backend_policy() == "ge" && device_target == device::DeviceType::kAscend) {
     MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
     if (!device_context->graph_executor_->CompileGraph(graph, {})) {
       MS_LOG(EXCEPTION) << "Compile graph failed: " << graph->graph_id();
