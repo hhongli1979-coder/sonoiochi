@@ -29,11 +29,15 @@
 #include "ops/concat.h"
 #include "ops/reshape.h"
 #include "ops/cast.h"
+#include "ops/affine_grid.h"
 #include "include/errorcode.h"
 #include "nnacl/op_base.h"
 #include "tools/common/tensor_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/common/node_util.h"
+#include "tools/converter/ops/rot90.h"
+#include "ops/reverse_v2.h"
+#include "ops/transpose.h"
 
 namespace mindspore::lite {
 namespace {
@@ -545,7 +549,65 @@ STATUS AdjustROIAlign(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   opt::UpdateManager(func_graph);
   return RET_OK;
 }
+
+STATUS AdjustAffineGrid(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool *need_update_manager) {
+  MS_ASSERT(func_graph != nullptr && cnode != nullptr);
+  auto affine_grid_node = ops::GetOperator<ops::AffineGrid>(cnode->input(0));
+  MS_CHECK_TRUE_RET(affine_grid_node != nullptr, RET_ERROR);
+
+  auto prim = affine_grid_node->GetPrim();
+  MS_CHECK_TRUE_RET(prim != nullptr, RET_ERROR);
+
+  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kSize) != nullptr, RET_ERROR);
+  std::vector<int32_t> size = GetValue<std::vector<int32_t>>(prim->GetAttr(ops::kSize));
+  std::vector<int64_t> shape = {static_cast<int64_t>(size.size())};
+  size_t data_size = abstract::TypeIdSize(kNumberTypeInt32);
+  auto tensor_info = CreateTensorInfo(size.data(), data_size * size.size(), shape, kNumberTypeInt32);
+  MS_CHECK_TRUE_RET(tensor_info != nullptr, RET_ERROR);
+  auto parameter = opt::BuildParameterNode(func_graph, tensor_info, cnode->fullname_with_scope() + "_size");
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "BuildParameterNode failed.";
+    return RET_ERROR;
+  }
+  std::vector<AnfNodePtr> new_inputs = cnode->inputs();
+  new_inputs.push_back(static_cast<AnfNodePtr>(parameter));
+  cnode->set_inputs(new_inputs);
+  *need_update_manager = true;
+  return RET_OK;
+}
+
+STATUS AdjustRot90(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool *need_update_manager) {
+  MS_ASSERT(func_graph != nullptr && cnode != nullptr);
+  auto reversev2_op = std::make_shared<ops::ReverseV2>();
+  MS_CHECK_TRUE_RET(reversev2_op != nullptr, RET_ERROR);
+  auto inputs = cnode->inputs();
+  MS_CHECK_TRUE_RET(inputs.size() == 4, RET_ERROR);
+  AnfNodePtrList reversev2_inputs = {NewValueNode(reversev2_op->GetPrim()), inputs[1], inputs[2]};
+  auto reversev2_cnode = func_graph->NewCNode(reversev2_inputs);
+  auto transpose_op = std::make_shared<ops::Transpose>();
+  MS_CHECK_TRUE_RET(transpose_op != nullptr, RET_ERROR);
+  AnfNodePtrList transpose_inputs = {NewValueNode(transpose_op->GetPrim()), reversev2_cnode, inputs[3]};
+  auto transpose_op_cnode = func_graph->NewCNode(transpose_inputs);
+  auto manager = Manage(func_graph, true);
+  MS_CHECK_TRUE_RET(manager != nullptr, RET_ERROR);
+  auto node_users = manager->node_users()[cnode];
+  for (auto &node_user : node_users) {
+    manager->SetEdge(node_user.first, node_user.second, transpose_op_cnode);
+  }
+  return RET_OK;
+}
 }  // namespace
+
+STATUS CheckOpsPrimitiveType(const FuncGraphPtr &func_graph, const CNodePtr cnode, const AnfNodePtr node,
+                             bool *need_update_manager) {
+  int status = RET_OK;
+  std::string primitive_name = "";
+  status = opt::GetPrimitiveType(node, &primitive_name);
+  if (primitive_name == kNameRot90) {
+    status = AdjustRot90(func_graph, cnode, need_update_manager);
+  }
+  return status;
+}
 
 bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph, const converter::ConverterParameters &flag) {
   MS_ASSERT(func_graph != nullptr);
@@ -592,8 +654,10 @@ bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph, const converter::Co
       status = AdjustUnsqueeze(&need_update_manager, cnode);
     } else if (opt::CheckPrimitiveType(node, prim::kPrimROIAlign)) {
       status = AdjustROIAlign(func_graph, cnode);
+    } else if (opt::CheckPrimitiveType(node, prim::kPrimAffineGrid)) {
+      status = AdjustAffineGrid(func_graph, cnode, &need_update_manager);
     } else {
-      continue;
+      status = CheckOpsPrimitiveType(func_graph, cnode, node, &need_update_manager);
     }
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
       MS_LOG(ERROR) << "adjust input pass is failed.";
