@@ -135,7 +135,8 @@ static const std::unordered_set<PrimitivePtr> kNNACLToOpsInfer = {
 namespace {
 constexpr int kInputChannal = 3;
 constexpr size_t INITIAL_SIZE = 1024;
-void RectifyFormat(const std::vector<lite::Tensor *> &inputs, FmkType fmk_type) {
+void RectifyFormat(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
+                   FmkType fmk_type, const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
   if (fmk_type != converter::kFmkTypeOnnx) {
     return;
@@ -144,6 +145,14 @@ void RectifyFormat(const std::vector<lite::Tensor *> &inputs, FmkType fmk_type) 
     auto shape = input->shape();
     if (shape.size() == kInputSizeFour && shape[kInputIndexThree] == kInputChannal && shape[1] == -1) {
       input->set_format(mindspore::NHWC);
+    }
+  }
+  if (opt::CheckPrimitiveType(cnode, prim::kPrimAddFusion)) {
+    if (inputs[0]->shape().size() == outputs[0]->shape().size()) {
+      inputs[0]->set_format(outputs[0]->format());
+    }
+    if (inputs[1]->shape().size() == outputs[0]->shape().size()) {
+      inputs[1]->set_format(outputs[0]->format());
     }
   }
 }
@@ -270,7 +279,7 @@ STATUS NodeInferShape::InferShapeByNNACL(const CNodePtr &cnode) {
       fbb.Clear();
       return lite::RET_ERROR;
     }
-    RectifyFormat(inputs, fmk_type_);
+    RectifyFormat(inputs, outputs, fmk_type_, cnode);
     ret = KernelInferShape(inputs, outputs, parameter);
     if (parameter->destroy_func_ != nullptr) {
       parameter->destroy_func_(parameter);
