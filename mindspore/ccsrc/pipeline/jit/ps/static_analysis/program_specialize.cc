@@ -61,6 +61,21 @@ AnfNodePtr BuildValueNode(const ValuePtr &v, const AnfNodePtr &origin_node, cons
   AnfNodePtr value_node = NewValueNode(v);
   value_node->set_abstract(abs_base);
   value_node->set_debug_info(origin_node->debug_info());
+  if (abs_base->isa<AbstractSequence>()) {
+    auto abs_seq = abs_base->cast<AbstractSequencePtr>();
+    auto elements = abs_seq->elements();
+    auto new_elements = value_node->abstract()->cast<AbstractSequencePtr>()->elements();
+    for (size_t index = 0; index < elements.size(); ++index) {
+      auto ele = elements[index];
+      auto new_ele = new_elements[index];
+      if (ele != nullptr && new_ele != nullptr) {
+        new_ele->set_is_iter(ele->is_iter());
+      }
+    }
+  }
+  if (abs_base->is_iter()) {
+    value_node->abstract()->set_is_iter(abs_base->is_iter());
+  }
   MS_LOG(DEBUG) << "Create ValueNode: " << value_node->ToString() << ", with abstract: " << abs_base->ToString();
   return value_node;
 }

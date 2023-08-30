@@ -56,6 +56,15 @@ class InnerLenEvaluator : public TransitionPrimEvaluator {
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
                          const AnfNodeConfigPtr &out_conf) override;
 };
+
+class IteratorEvaluator : public TransitionPrimEvaluator {
+ public:
+  IteratorEvaluator() : TransitionPrimEvaluator("IteratorEvaluator") {}
+  ~IteratorEvaluator() override = default;
+  MS_DECLARE_PARENT(IteratorEvaluator, TransitionPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override;
+};
 }  // namespace abstract
 }  // namespace mindspore
 

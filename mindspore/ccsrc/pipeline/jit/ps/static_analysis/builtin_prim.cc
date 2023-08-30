@@ -249,5 +249,17 @@ EvalResultPtr InnerLenEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const
   AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
   return engine->ForwardConfig(out_conf, fn_conf);
 }
+
+EvalResultPtr IteratorEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
+                                          const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
+  if (args_abs_list.empty()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "iter() requires 1 argument.";
+  }
+  MS_EXCEPTION_IF_NULL(args_abs_list[0]);
+  args_abs_list[0]->set_is_iter(true);
+  auto infer_result = std::make_shared<EvalResult>(args_abs_list[0], std::make_shared<AttrValueMap>());
+  return infer_result;
+}
+
 }  // namespace abstract
 }  // namespace mindspore

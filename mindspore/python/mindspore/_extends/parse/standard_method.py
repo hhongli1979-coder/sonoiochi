@@ -3617,6 +3617,12 @@ def dict_hasnext(xs):
     return len(xs) > 0
 
 
+def dict_iter(xs):
+    """iter(dict)"""
+    keys = xs.keys()
+    return iter(keys)
+
+
 def array_next(xs):
     """Next array."""
     return xs[0], xs[1:]
