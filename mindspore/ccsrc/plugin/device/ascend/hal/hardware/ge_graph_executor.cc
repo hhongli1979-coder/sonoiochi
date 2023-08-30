@@ -736,6 +736,7 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
   } else {
     AscendGraphOptimization::GetInstance().OptimizeGEGraph(graph);
     (void)BuildDFGraph(graph, tensor_order_map, false);
+    MS_LOG(INFO) << "BuildDFGraph success";
   }
   SetDynamicShapeAttr(graph);
   transform::RunOptions run_options;

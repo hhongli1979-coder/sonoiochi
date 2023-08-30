@@ -66,6 +66,7 @@ inline void *GetOpApiFuncFromLib(void *handler, const char *lib_name, const char
   if (func == nullptr) {
     MS_LOG(WARNING) << "Dlsym " << api_name << " from " << lib_name << " failed!" << dlerror();
   }
+  MS_LOG(INFO) << "Dlsym " << api_name << " from " << lib_name << " success!";
   return func;
 }
 
@@ -74,6 +75,7 @@ inline void *GetOpApiLibHandler(const std::string &lib_path) {
   if (handler == nullptr) {
     MS_LOG(WARNING) << "Dlopen " << lib_path << " failed!" << dlerror();
   }
+  MS_LOG(INFO) << "Dlopen " << lib_path << " success!";
   return handler;
 }
 
@@ -89,13 +91,15 @@ inline void *GetOpApiFunc(const char *api_name) {
       }
     }
   }
-
+  MS_LOG(INFO) << cust_path << " is empty!";
   auto ascend_path = device::ascend::GetAscendPath();
+  MS_LOG(INFO) << "ascend_path: " << ascend_path;
   auto lib_path = ascend_path + GetOpApiLibName();
   static auto handle = GetOpApiLibHandler(lib_path);
   if (handle == nullptr) {
     return nullptr;
   }
+  MS_LOG(INFO) << "get : " << lib_path << " success";
   return GetOpApiFuncFromLib(handle, lib_path.c_str(), api_name);
 }
 

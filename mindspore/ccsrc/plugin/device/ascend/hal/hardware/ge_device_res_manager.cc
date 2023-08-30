@@ -153,6 +153,10 @@ void GeDeviceResManager::CreateSessionAndGraphRunner() {
     transform::DfGraphManager::GetInstance().AoeGeGraph();
   }
   auto graph_runner = transform::NewGraphRunner(options);
+  if (graph_runner == nullptr) {
+    MS_LOG(ERROR) << "Create new graph runner failed";
+    return;
+  }
   transform::SetGraphRunner(graph_runner);
 }
 
