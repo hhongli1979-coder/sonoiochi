@@ -143,6 +143,11 @@ class MS_CORE_API TensorShape final : public BaseShape {
   /// \param[in] list Initial shape dimensions.
   explicit TensorShape(ShapeVector &&list) : shape_(std::move(list)) {}
 
+  /// \brief Constructor of Shape with rvalue input.
+  ///
+  /// \param[in] list Initial shape dimensions.
+  explicit Shape(ShapeVector &&list) : shape_(std::move(list)) {}
+
   /// \brief Constructor of Shape.
   ///
   /// \param[in] list Initial shape dimensions.

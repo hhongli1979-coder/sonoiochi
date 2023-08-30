@@ -24,8 +24,8 @@ namespace mindspore {
 namespace kernel {
 bool GerGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                            const std::vector<KernelTensorPtr> &outputs) {
-  auto kernel_ptr_ = std::dynamic_pointer_cast<ops::Ger>(base_operator);
-  kernel_name_ = kernel_ptr_->name();
+  auto prim = base_operator->GetPrim();
+  kernel_name_ = prim->name();
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
     return false;
