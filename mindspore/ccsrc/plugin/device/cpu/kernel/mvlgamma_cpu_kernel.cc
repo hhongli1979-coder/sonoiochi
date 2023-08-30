@@ -54,7 +54,7 @@ int MvlgammaCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
   if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
     return ret;
   }
-  input_shape_ = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  input_shape_ = inputs[kIndex0]->GetDeviceShapeVector();
   input_tensor_size_ = static_cast<int64_t>(SizeOf(input_shape_));
   return KRET_OK;
 }
@@ -73,10 +73,11 @@ T MvlgammaCpuKernelMod::MvlgammaSingle(const T &x, const int64_t &p) const {
 }
 
 template <typename T>
-bool MvlgammaCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                        const std::vector<kernel::AddressPtr> &outputs) {
-  auto input_x = static_cast<T *>(inputs[0]->addr);
-  auto output_y = static_cast<T *>(outputs[0]->addr);
+bool MvlgammaCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                        const std::vector<KernelTensor *> &,
+                                        const std::vector<kernel::KernelTensor *> &outputs) {
+  auto input_x = static_cast<T *>(inputs[0]->device_ptr());
+  auto output_y = static_cast<T *>(outputs[0]->device_ptr());
 
   for (size_t i = 0; i < static_cast<size_t>(input_tensor_size_); i++) {
     *(output_y + i) = MvlgammaSingle<T>(*(input_x + i), attr_p_);

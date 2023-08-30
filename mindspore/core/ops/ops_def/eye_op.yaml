@@ -1,0 +1,16 @@
+#operator eye
+eye:
+  args:
+    n:
+      dtype: int
+    m:
+      dtype: int
+    t:
+      arg_handler: dtype_to_enum
+      dtype: int
+      init: mstype.int32
+  returns:
+    output:
+      dtype: tensor
+  function:
+    name: eye_

@@ -43,14 +43,14 @@ int MemcpyGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
   if (is_null_input_) {
     return KRET_OK;
   }
-  size_t input_data_size = abstract::TypeIdSize(inputs[kIndex0]->GetDtype());
+  size_t input_data_size = abstract::TypeIdSize(inputs[kIndex0]->dtype_id());
   input_size_ = std::accumulate(shape.begin(), shape.end(), input_data_size, std::multiplies{});
 
   return KRET_OK;
 }
 
-bool MemcpyGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool MemcpyGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+                                const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   if (is_null_input_) {
     return true;
   }

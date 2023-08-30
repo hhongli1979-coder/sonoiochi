@@ -329,15 +329,15 @@ int ResizeBicubicCPUKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
   if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
     return ret;
   }
-  x_shape = inputs.at(kIndex0)->GetDeviceShapeAdaptively();
-  y_shape = outputs.at(kIndex0)->GetDeviceShapeAdaptively();
+  x_shape = inputs.at(kIndex0)->GetDeviceShapeVector();
+  y_shape = outputs.at(kIndex0)->GetDeviceShapeVector();
   sta.CalculateSize();
   return KRET_OK;
 }
 
 template <typename T1, typename T2>
-bool ResizeBicubicCPUKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<AddressPtr> &outputs) {
+bool ResizeBicubicCPUKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                             const std::vector<KernelTensor *> &outputs) {
   auto out = GetDeviceAddress<T2>(outputs, kIndex0);
   MS_EXCEPTION_IF_NULL(out);
   auto input = GetDeviceAddress<T1>(inputs, kIndex0);

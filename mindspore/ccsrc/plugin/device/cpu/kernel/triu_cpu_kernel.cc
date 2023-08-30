@@ -32,7 +32,7 @@ bool TriuCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
   MS_EXCEPTION_IF_NULL(base_operator);
   MS_EXCEPTION_IF_NULL(inputs[kIndex0]);
   kernel_name_ = base_operator->name();
-  input_dtype_ = inputs.at(kIndex0)->GetDtype();
+  input_dtype_ = inputs.at(kIndex0)->dtype_id();
   auto kernel_ptr = std::dynamic_pointer_cast<ops::Triu>(base_operator);
   MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
   diagonal_ = kernel_ptr->get_diagonal();
@@ -59,14 +59,15 @@ int TriuCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
 }
 
 template <typename T>
-bool TriuCpuKernelMod::TriuCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
+bool TriuCpuKernelMod::TriuCompute(const std::vector<KernelTensor *> &inputs,
+                                   const std::vector<KernelTensor *> &outputs) {
   MS_EXCEPTION_IF_NULL(inputs[kIndex0]);
   MS_EXCEPTION_IF_NULL(outputs[kIndex0]);
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kTriuInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kTriuOutputsNum, kernel_name_);
 
-  auto input_addr = reinterpret_cast<T *>(inputs[kIndex0]->addr);
-  auto output_addr = reinterpret_cast<T *>(outputs[kIndex0]->addr);
+  auto input_addr = reinterpret_cast<T *>(inputs[kIndex0]->device_ptr());
+  auto output_addr = reinterpret_cast<T *>(outputs[kIndex0]->device_ptr());
 
   size_t input_size = 1;
   for (size_t i = 0; i < input_dims_; ++i) {
@@ -101,8 +102,9 @@ bool TriuCpuKernelMod::TriuCompute(const std::vector<AddressPtr> &inputs, const 
   return true;
 }
 
-bool TriuCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                              const std::vector<kernel::AddressPtr> &outputs) {
+bool TriuCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
+                              const std::vector<kernel::KernelTensor *> &,
+                              const std::vector<kernel::KernelTensor *> &outputs) {
   switch (input_dtype_) {
     case kNumberTypeUInt8:
       return TriuCompute<uint8_t>(inputs, outputs);

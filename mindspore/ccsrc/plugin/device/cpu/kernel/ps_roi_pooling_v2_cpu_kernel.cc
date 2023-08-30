@@ -167,7 +167,7 @@ int PSROIPoolingCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
     return KRET_RESIZE_FAILED;
   }
 
-  data_type_id_ = inputs[0]->GetDtype();
+  data_type_id_ = inputs[0]->dtype_id();
 
   auto input_size = inputs[0]->GetShapeVector();
   feature_channels_ = static_cast<int32_t>(input_size[kInputChannelsIndex]);
@@ -217,39 +217,39 @@ int PSROIPoolingCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
   output_size_list_.clear();
 
   for (auto tensor_ptr : inputs) {
-    input_size_list_.push_back(tensor_ptr->GetSizeInBytes());
+    input_size_list_.push_back(tensor_ptr->size());
   }
 
   for (auto tensor_ptr : outputs) {
-    output_size_list_.push_back(tensor_ptr->GetSizeInBytes());
+    output_size_list_.push_back(tensor_ptr->size());
   }
 
   return KRET_OK;
 }
 
 template <typename T>
-bool PSROIPoolingCpuKernelMod::PSROIPoolingLauncher(const std::vector<AddressPtr> &inputs,
-                                                    const std::vector<AddressPtr> &outputs, const int output_size) {
-  auto input_data = reinterpret_cast<T *>(inputs[0]->addr);
+bool PSROIPoolingCpuKernelMod::PSROIPoolingLauncher(const std::vector<KernelTensor *> &inputs,
+                                                    const std::vector<KernelTensor *> &outputs, const int output_size) {
+  auto input_data = reinterpret_cast<T *>(inputs[0]->device_ptr());
   MS_EXCEPTION_IF_NULL(input_data);
-  auto rois = reinterpret_cast<T *>(inputs[1]->addr);
+  auto rois = reinterpret_cast<T *>(inputs[1]->device_ptr());
   MS_EXCEPTION_IF_NULL(rois);
-  auto output_data = reinterpret_cast<T *>(outputs[0]->addr);
+  auto output_data = reinterpret_cast<T *>(outputs[0]->device_ptr());
   MS_EXCEPTION_IF_NULL(output_data);
 
   constexpr size_t unit_size = sizeof(T);
   auto memset_task = [&](size_t start, size_t end) {
     (void)memset_s(output_data + start, (end - start) * unit_size, '\0', (end - start) * unit_size);
   };
-  ParallelLaunchAutoSearch(memset_task, outputs[0]->size / unit_size, this, &parallel_search_info_);
+  ParallelLaunchAutoSearch(memset_task, outputs[0]->size() / unit_size, this, &parallel_search_info_);
 
   auto task = [&](size_t start, size_t end) { return PSROIPoolForward<T>(start, end, input_data, rois, output_data); };
   ParallelLaunchAutoSearch(task, output_size, this, &parallel_search_info_);
   return true;
 }
 
-bool PSROIPoolingCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                      const std::vector<AddressPtr> &outputs) {
+bool PSROIPoolingCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+                                      const std::vector<KernelTensor *> &outputs) {
   auto output_size = output_channels_ * pooled_height_ * pooled_width_ * output_n_;
 
   if (data_type_id_ == kNumberTypeFloat64) {

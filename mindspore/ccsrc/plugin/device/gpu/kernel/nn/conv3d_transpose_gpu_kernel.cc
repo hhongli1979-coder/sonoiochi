@@ -20,9 +20,9 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-bool Conv3dTransposeFwdGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                                  const std::vector<kernel::AddressPtr> &workspace,
-                                                  const std::vector<kernel::AddressPtr> &outputs) {
+bool Conv3dTransposeFwdGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                                  const std::vector<kernel::KernelTensor *> &workspace,
+                                                  const std::vector<kernel::KernelTensor *> &outputs) {
   if (is_null_input_) {
     return true;
   }
@@ -115,7 +115,7 @@ bool Conv3dTransposeFwdGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
     return false;
   }
 
-  cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs.at(kIndex0)->GetDtype()));
+  cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs.at(kIndex0)->dtype_id()));
   data_format_ = kOpFormat_NCDHW;  // only support NCDHW right now
   format_attr_ = kernel_ptr->get_data_format();
   group_ = static_cast<int>(kernel_ptr->get_group());

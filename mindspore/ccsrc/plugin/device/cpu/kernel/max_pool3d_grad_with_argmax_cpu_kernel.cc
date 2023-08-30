@@ -38,8 +38,8 @@ bool MaxPool3DGradWithArgmaxCpuKernelMod::Init(const BaseOperatorPtr &base_opera
   MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->GetPrim()->name();
 
-  x_dtype_ = inputs[kZero]->GetDtype();
-  argmax_dtype_ = inputs[kTwo]->GetDtype();
+  x_dtype_ = inputs[kZero]->dtype_id();
+  argmax_dtype_ = inputs[kTwo]->dtype_id();
 
   auto kernel_ptr = std::dynamic_pointer_cast<ops::MaxPool3DGradWithArgmax>(base_operator);
   MS_EXCEPTION_IF_NULL(kernel_ptr);
@@ -66,9 +66,9 @@ int MaxPool3DGradWithArgmaxCpuKernelMod::Resize(const BaseOperatorPtr &base_oper
     return ret;
   }
 
-  x_shape_ = inputs[kZero]->GetDeviceShapeAdaptively();
-  grads_shape_ = inputs[kOne]->GetDeviceShapeAdaptively();
-  y_shape_ = outputs[kZero]->GetDeviceShapeAdaptively();
+  x_shape_ = inputs[kZero]->GetDeviceShapeVector();
+  grads_shape_ = inputs[kOne]->GetDeviceShapeVector();
+  y_shape_ = outputs[kZero]->GetDeviceShapeVector();
   return KRET_OK;
 }
 
@@ -156,14 +156,14 @@ void MaxPool3DGradWithArgmaxCpuKernelMod::CheckDilationValue(size_t d_width, siz
 }
 
 template <typename DATA_T, typename INDICES_T>
-bool MaxPool3DGradWithArgmaxCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                                       const std::vector<AddressPtr> &,
-                                                       const std::vector<AddressPtr> &outputs) {
+bool MaxPool3DGradWithArgmaxCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                                       const std::vector<KernelTensor *> &,
+                                                       const std::vector<KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMaxPool3DGradWithArgmaxInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMaxPool3DGradWithArgmaxOutputsNum, kernel_name_);
-  auto input_grads = static_cast<DATA_T *>(inputs[kOne]->addr);
-  auto input_argmax = static_cast<INDICES_T *>(inputs[kTwo]->addr);
-  auto output_y = static_cast<DATA_T *>(outputs[kZero]->addr);
+  auto input_grads = static_cast<DATA_T *>(inputs[kOne]->device_ptr());
+  auto input_argmax = static_cast<INDICES_T *>(inputs[kTwo]->device_ptr());
+  auto output_y = static_cast<DATA_T *>(outputs[kZero]->device_ptr());
   auto input_shape_vec = x_shape_;
   auto output_shape_vec = grads_shape_;
   const size_t in_width = static_cast<size_t>(input_shape_vec[kFour]);

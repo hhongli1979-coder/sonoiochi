@@ -23,9 +23,9 @@ const uint32_t kNumInput = 1;
 const uint32_t kNumOutput = 1;
 }  // namespace
 
-bool LogNormalReverseGpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                          const std::vector<kernel::AddressPtr> &workspace,
-                                          const std::vector<kernel::AddressPtr> &outputs, void *stream_ptr) {
+bool LogNormalReverseGpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
+                                          const std::vector<kernel::KernelTensor *> &workspace,
+                                          const std::vector<kernel::KernelTensor *> &outputs, void *stream_ptr) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kNumInput, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kNumOutput, kernel_name_);
   stream_ptr_ = stream_ptr;
@@ -62,8 +62,8 @@ bool LogNormalReverseGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
 
   input_shape_ = inputs.at(kIndex0)->GetShapeVector();
   output_shape_ = outputs.at(kIndex0)->GetShapeVector();
-  input_dtype_ = inputs.at(kIndex0)->GetDtype();
-  output_dtype_ = outputs.at(kIndex0)->GetDtype();
+  input_dtype_ = inputs.at(kIndex0)->dtype_id();
+  output_dtype_ = outputs.at(kIndex0)->dtype_id();
   if (input_dtype_ != kNumberTypeFloat32 && input_dtype_ != kNumberTypeFloat16 && input_dtype_ != kNumberTypeFloat64) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the datatype of the input should be in "
                       << "[ float16, float32, float64 ], "
@@ -106,8 +106,8 @@ int LogNormalReverseGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
     }
   }
   ResetResource();
-  std::vector<int64_t> input_shape = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                          inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
+  std::vector<int64_t> input_shape = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeVector().begin(),
+                                                          inputs.at(kIndex0)->GetDeviceShapeVector().end());
   input_elements_ = std::accumulate(input_shape.begin(), input_shape.end(), size_t(1), std::multiplies<int64_t>());
   size_t input_size = input_elements_ * unit_size_;
   input_size_list_.push_back(input_size);
@@ -123,20 +123,20 @@ void LogNormalReverseGpuKernelMod::ResetResource() noexcept {
   workspace_size_list_.clear();
 }
 
-bool LogNormalReverseGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                                const std::vector<AddressPtr> &workspace,
-                                                const std::vector<kernel::AddressPtr> &outputs) {
+bool LogNormalReverseGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                                const std::vector<KernelTensor *> &workspace,
+                                                const std::vector<kernel::KernelTensor *> &outputs) {
   cuda_stream_ = reinterpret_cast<cudaStream_t>(stream_ptr_);
 
   if (output_dtype_ == kNumberTypeFloat32) {
     float *output = GetDeviceAddress<float>(outputs, kIndex0);
-    size_t elem_num = inputs[0]->size / sizeof(float);
+    size_t elem_num = inputs[0]->size() / sizeof(float);
 
     CHECK_CURAND_RET_WITH_EXCEPT(curandGenerateLogNormal(mask_generator_, output, elem_num, input_mean_, input_std_),
                                  "Failed to generate lognormal");
   } else if (output_dtype_ == kNumberTypeFloat64) {
     double *output = GetDeviceAddress<double>(outputs, kIndex0);
-    size_t elem_num = inputs[0]->size / sizeof(double);
+    size_t elem_num = inputs[0]->size() / sizeof(double);
 
     CHECK_CURAND_RET_WITH_EXCEPT(
       curandGenerateLogNormalDouble(mask_generator_, output, elem_num, input_mean_, input_std_),
@@ -145,7 +145,7 @@ bool LogNormalReverseGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &i
     half *input = GetDeviceAddress<half>(inputs, kIndex0);
     half *output = GetDeviceAddress<half>(outputs, kIndex0);
     float *mask_h = GetDeviceAddress<float>(workspace, kDim0);
-    size_t elem_num = inputs[0]->size / sizeof(half);
+    size_t elem_num = inputs[0]->size() / sizeof(half);
 
     CHECK_CURAND_RET_WITH_EXCEPT(curandGenerateLogNormal(mask_generator_, mask_h, elem_num, input_mean_, input_std_),
                                  "Failed to generate lognormal");

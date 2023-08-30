@@ -84,8 +84,8 @@ int ResizeBilinearGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   dy_w_ = LongToInt(dy_shape[kDyIndexForW]);
   dx_h_ = LongToInt(dx_shape[kDxIndexForH]);
   dx_w_ = LongToInt(dx_shape[kDxIndexForW]);
-  dx_size_ = abstract::TypeIdSize(inputs[1]->GetDtype()) * SizeOf(dx_shape);
-  if (inputs[0]->GetDtype() == kNumberTypeFloat16) {
+  dx_size_ = abstract::TypeIdSize(inputs[1]->dtype_id()) * SizeOf(dx_shape);
+  if (inputs[0]->dtype_id() == kNumberTypeFloat16) {
     workspace_size_ = SizeOf(dx_shape) * sizeof(float);
   } else {
     workspace_size_ = dx_size_;
@@ -95,9 +95,9 @@ int ResizeBilinearGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
 }
 
 template <typename T>
-bool ResizeBilinearGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                                  const std::vector<AddressPtr> &workspace,
-                                                  const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool ResizeBilinearGradGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                                  const std::vector<KernelTensor *> &workspace,
+                                                  const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   T *dy = GetDeviceAddress<T>(inputs, 0);
   T *interim = GetDeviceAddress<T>(workspace, 0);
   T *dx = GetDeviceAddress<T>(outputs, 0);
@@ -118,9 +118,9 @@ bool ResizeBilinearGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> 
 }
 
 template <typename T>
-bool ResizeBilinearGradGpuKernelMod::LaunchHalfKernel(const std::vector<AddressPtr> &inputs,
-                                                      const std::vector<AddressPtr> &workspace,
-                                                      const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool ResizeBilinearGradGpuKernelMod::LaunchHalfKernel(const std::vector<KernelTensor *> &inputs,
+                                                      const std::vector<KernelTensor *> &workspace,
+                                                      const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   T *dy = GetDeviceAddress<T>(inputs, 0);
   float *interim = GetDeviceAddress<float>(workspace, 0);
   T *dx = GetDeviceAddress<T>(outputs, 0);

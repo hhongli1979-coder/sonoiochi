@@ -17,7 +17,6 @@
 #include "plugin/device/gpu/kernel/nn/softmax_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/transpose_impl.cuh"
 #include "mindspore/core/ops/softmax.h"
-#include "mindspore/core/ops/log_softmax.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,7 +34,7 @@ bool SoftmaxGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
     return false;
   }
   kernel_func_ = func_list_[index].second;
-  auto input_data_type = inputs.at(kIndex0)->GetDtype();
+  auto input_data_type = inputs.at(kIndex0)->dtype_id();
   type_id_size_ = abstract::TypeIdSize(input_data_type);
 
   return true;
@@ -56,9 +55,10 @@ int SoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
   std::vector<int> axis;
   if (kernel_name_ == "LogSoftmax") {
     is_log_softmax_ = true;
-    auto log_soft_max_ptr = std::dynamic_pointer_cast<ops::LogSoftmax>(base_operator);
-    auto log_soft_axis = LongToInt(log_soft_max_ptr->get_axis());
-    axis.push_back(log_soft_axis);
+    // Todo, dynamic shape
+    // auto log_soft_max_ptr = std::dynamic_pointer_cast<ops::LogSoftmax>(base_operator);
+    // auto log_soft_axis = LongToInt(log_soft_max_ptr->get_axis());
+    // axis.push_back(log_soft_axis);
   } else {
     is_log_softmax_ = false;
     auto soft_max_ptr = std::dynamic_pointer_cast<ops::Softmax>(base_operator);
@@ -99,8 +99,9 @@ int SoftmaxGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std:
 }
 
 template <typename T>
-bool SoftmaxGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                       const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool SoftmaxGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                       const std::vector<KernelTensor *> &workspace,
+                                       const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   if (is_null_input_) {
     return true;
   }

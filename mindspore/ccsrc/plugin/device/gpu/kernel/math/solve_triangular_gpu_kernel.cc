@@ -79,7 +79,7 @@ int SolveTriangularGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   lda_ = SizeToInt(m_);
   ldb_ = SizeToInt(m_);
 
-  const size_t unit_size = GetTypeByte(TypeIdToType(inputs.at(kIndex0)->GetDtype()));
+  const size_t unit_size = GetTypeByte(TypeIdToType(inputs.at(kIndex0)->dtype_id()));
   constexpr size_t pointer_size = sizeof(float *);
   size_t b_size = batch_ * m_ * n_ * unit_size;
   workspace_size_list_.clear();
@@ -109,9 +109,9 @@ int SolveTriangularGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
 }
 
 template <typename T>
-bool SolveTriangularGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                               const std::vector<AddressPtr> &workspace,
-                                               const std::vector<AddressPtr> &outputs) {
+bool SolveTriangularGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                               const std::vector<KernelTensor *> &workspace,
+                                               const std::vector<KernelTensor *> &outputs) {
   CHECK_CUBLAS_RET_WITH_ERROR(cublasSetStream(blas_handle_, cuda_stream_), "cublasSetStream failed");
   auto inputa_addr = GetDeviceAddress<T>(inputs, 0);
   auto inputb_addr = GetDeviceAddress<T>(inputs, 1);

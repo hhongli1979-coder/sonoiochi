@@ -148,6 +148,12 @@ const BaseShapePtr &AbstractBase::GetShapeTrack() const { return shape_; }
 
 BaseShapePtr AbstractBase::BuildShape() const { return kNoShape; }
 
+BaseShapePtr AbstractBase::GetShape() const { return BuildShape(); }
+
+TypePtr AbstractBase::GetType() const { return BuildType(); }
+
+ValuePtr AbstractBase::GetValue() const { return BuildValue(); }
+
 void AbstractBase::set_trace_node_provider(const TraceNodeProvider &trace_node_provider) {
   trace_node_provider_ = trace_node_provider;
 }
@@ -1185,10 +1191,6 @@ ValuePtr AbstractSequence::ElementsBuildValue() const {
       continue;
     }
     element_value = element->BuildValue();
-    MS_EXCEPTION_IF_NULL(element_value);
-    if (element_value->isa<ValueAny>()) {
-      return kValueAny;
-    }
     element_value_list.push_back(element_value);
   }
   return std::make_shared<T>(element_value_list);

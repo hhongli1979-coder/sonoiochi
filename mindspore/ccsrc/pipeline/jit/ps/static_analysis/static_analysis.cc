@@ -42,6 +42,7 @@
 #include "include/common/utils/python_adapter.h"
 #include "pipeline/jit/ps/static_analysis/async_eval_result.h"
 #include "frontend/operator/ops_front_infer_function.h"
+#include "ops/op_def.h"
 
 namespace mindspore {
 namespace abstract {
@@ -868,6 +869,20 @@ EvaluatorPtr GetPyEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr &e
   return nullptr;
 }
 
+inline StandardPrimEvaluatorPtr GetStandardPrimEvaluator(const PrimitivePtr &prim) {
+  auto eval_impl_opt = GetFrontendPrimitiveInferImpl(prim);
+  if (eval_impl_opt.has_value()) {
+    // Find prim infer function in the prim function map return a standard evaluator
+    auto eval_impl = eval_impl_opt.value();
+    if (eval_impl.IsImplInferShapeAndType() && !IsPrimitiveEquals(prim, prim::kPrimMakeTuple) &&
+        !IsPrimitiveEquals(prim, prim::kPrimMakeList)) {
+      return std::make_shared<StandardPrimEvaluator>(prim, eval_impl);
+    }
+  }
+
+  return nullptr;
+}
+
 EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr &engine) {
   // Custom Primitive with python infer_shape, infer_type
   MS_EXCEPTION_IF_NULL(prim);
@@ -888,14 +903,24 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
     return std::make_shared<SwitchEvaluator>();
   }
 
-  // Find prim infer function in the prim function map return a standard evaluator
-  auto eval_impl_opt = GetFrontendPrimitiveInferImpl(prim);
-  if (eval_impl_opt.has_value()) {
-    auto eval_impl = eval_impl_opt.value();
-    if (eval_impl.IsImplInferShapeAndType() && !IsPrimitiveEquals(prim, prim::kPrimMakeTuple) &&
-        !IsPrimitiveEquals(prim, prim::kPrimMakeList)) {
-      return std::make_shared<StandardPrimEvaluator>(prim, eval_impl);
-    }
+  if (PrimNeedFrontendInferValue(prim) && prim->HasPyEvaluator()) {
+    return GetPyEvaluator(prim, engine);
+  }
+
+  // Convert PrimitivePy to PrimitiveFunction.
+  if (prim->isa<PrimitivePy>()) {
+    return std::make_shared<PrimitiveFunctionTransformEvaluator>(prim);
+  }
+
+  if (prim->isa<PrimitiveFunction>()) {
+    auto frontend_func_impl = mindspore::ops::GetOpFrontendFuncImplPtr(prim->name());
+    auto op_def = mindspore::ops::GetOpDef(prim->name());
+    return std::make_shared<PrimitiveFunctionEvaluator>(prim, op_def, frontend_func_impl);
+  }
+
+  auto standard_evaluator = GetStandardPrimEvaluator(prim);
+  if (standard_evaluator != nullptr) {
+    return standard_evaluator;
   }
 
   // Use python infer function if the infer function not founded in the map return a python evaluator
@@ -925,6 +950,7 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
       evaluator = iter->second;
     }
   }
+
   if (evaluator == nullptr) {
     MS_LOG(DEBUG) << "The evaluator of the primitive is not defined (" << prim->name() << ").";
   }
@@ -940,7 +966,8 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PrimitiveAbs
     if (is_new) {
       iter->second = GetPrimEvaluator(primitive, shared_from_this());
       if (iter->second == nullptr) {
-        MS_LOG(EXCEPTION) << "Operator '" << primitive->name() << "' is invalid.";
+        MS_LOG(EXCEPTION) << "Operator '" << primitive->name()
+                          << "' is invalid, or no matching evaluator could be found.";
       }
     }
     return iter->second;
@@ -1025,8 +1052,13 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PartialAbstr
   if (iter != constructors_app_.end()) {
     return iter->second;
   }
-  auto primal_evaluator = GetEvaluatorFor(primal_func);
-  auto partial_evaluator = std::make_shared<PartialAppEvaluator>(primal_evaluator, func->args());
+  EvaluatorPtr partial_evaluator = nullptr;
+  if (func->is_primitive_function_partial()) {
+    partial_evaluator = std::make_shared<PrimitiveFunctionPartialEvaluator>(primal_func, func->node());
+  } else {
+    auto primal_evaluator = GetEvaluatorFor(primal_func);
+    partial_evaluator = std::make_shared<PartialAppEvaluator>(primal_evaluator, func->args());
+  }
   auto result = constructors_app_.emplace(std::move(part_pair), std::move(partial_evaluator));
   return result.first->second;
 }

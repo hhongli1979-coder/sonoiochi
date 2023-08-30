@@ -47,7 +47,7 @@ int LuGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vect
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  unit_size_ = abstract::TypeIdSize(inputs.at(kIndex0)->GetDtype());
+  unit_size_ = abstract::TypeIdSize(inputs.at(kIndex0)->dtype_id());
   auto in_shape = inputs.at(kIndex0)->GetShapeVector();
   if (in_shape.size() <= 1) {
     MS_LOG(ERROR) << kernel_name_ << " input shape is " << in_shape.size() << " which is invalid.";
@@ -103,9 +103,9 @@ void LuGpuKernelMod::BufferSize(T *batch_output_addr, int *lwork) {
 }
 
 template <typename T, typename S>
-void LuGpuKernelMod::LaunchKernel_CuSolve(const std::vector<AddressPtr> &inputs,
-                                          const std::vector<AddressPtr> &workspace,
-                                          const std::vector<AddressPtr> &outputs) {
+void LuGpuKernelMod::LaunchKernel_CuSolve(const std::vector<KernelTensor *> &inputs,
+                                          const std::vector<KernelTensor *> &workspace,
+                                          const std::vector<KernelTensor *> &outputs) {
   CHECK_CUSOLVER_RET_WITH_ERROR(cusolverDnSetStream(handle_, reinterpret_cast<cudaStream_t>(cuda_stream_)),
                                 "cusolverDnSetStream failed");
   T *batch_input_addr = GetDeviceAddress<T>(inputs, kDim0);
@@ -185,9 +185,9 @@ void LuGpuKernelMod::LaunchKernel_CuSolve(const std::vector<AddressPtr> &inputs,
 }
 
 template <typename T, typename S>
-void LuGpuKernelMod::LaunchKernel_Cublas(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<AddressPtr> &workspace,
-                                         const std::vector<AddressPtr> &outputs) {
+void LuGpuKernelMod::LaunchKernel_Cublas(const std::vector<KernelTensor *> &inputs,
+                                         const std::vector<KernelTensor *> &workspace,
+                                         const std::vector<KernelTensor *> &outputs) {
   T *batch_input_addr = GetDeviceAddress<T>(inputs, kDim0);
   T *batch_output_addr = GetDeviceAddress<T>(outputs, kDim0);
   S *batch_piv_output_addr = nullptr;
@@ -273,8 +273,9 @@ void LuGpuKernelMod::LaunchKernel_Cublas(const std::vector<AddressPtr> &inputs,
 }
 
 template <typename T, typename S>
-bool LuGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                  const std::vector<AddressPtr> &outputs) {
+bool LuGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                  const std::vector<KernelTensor *> &workspace,
+                                  const std::vector<KernelTensor *> &outputs) {
   // If m_ / batch_size_ <= 128 :
   // We use batched cublas api is faster by empiricism, for small matrices or large batch.
   // Otherwise:

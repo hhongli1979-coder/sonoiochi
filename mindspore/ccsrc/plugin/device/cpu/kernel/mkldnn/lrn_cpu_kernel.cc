@@ -76,7 +76,7 @@ int LrnCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vec
   }
   constexpr size_t kInputsNum = 1;
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
-  TypeId ms_type_id = inputs.at(kIndex0)->GetDtype();
+  TypeId ms_type_id = inputs.at(kIndex0)->dtype_id();
   auto dnnl_type_id = GetDnnlDataType(ms_type_id);
   if (dnnl_type_id == dnnl::memory::data_type::undef) {
     MS_LOG(ERROR) << "For '" << kernel_name_
@@ -99,14 +99,14 @@ int LrnCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vec
   return KRET_OK;
 }
 
-bool LrnCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                   const std::vector<kernel::AddressPtr> &outputs) {
+bool LrnCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                   const std::vector<kernel::KernelTensor *> &outputs) {
   constexpr size_t kInputsNum = 1;
   constexpr size_t kOutputsNum = 1;
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
-  SetArgumentHandle(DNNL_ARG_SRC, inputs.at(kIndex0)->addr);
-  SetArgumentHandle(DNNL_ARG_DST, outputs.at(kIndex0)->addr);
+  SetArgumentHandle(DNNL_ARG_SRC, inputs.at(kIndex0)->device_ptr());
+  SetArgumentHandle(DNNL_ARG_DST, outputs.at(kIndex0)->device_ptr());
   ExecutePrimitive();
   return true;
 }

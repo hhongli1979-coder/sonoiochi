@@ -96,7 +96,7 @@ bool CustomAOTCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
 
   for (size_t i = 0; i < inputs.size(); i++) {
     auto in_shape = inputs[i]->GetShapeVector();
-    auto dtype = inputs[i]->GetDtype();
+    auto dtype = inputs[i]->dtype_id();
     (void)shape_list_.emplace_back(in_shape);
     ndims_.push_back(SizeToInt(in_shape.size()));
     (void)type_list_.emplace_back(TypeIdToString(dtype, true));
@@ -104,7 +104,7 @@ bool CustomAOTCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
 
   for (size_t i = 0; i < outputs.size(); i++) {
     auto out_shape = outputs[i]->GetShapeVector();
-    auto dtype = outputs[i]->GetDtype();
+    auto dtype = outputs[i]->dtype_id();
     (void)shape_list_.emplace_back(out_shape);
     ndims_.push_back(SizeToInt(out_shape.size()));
     (void)type_list_.emplace_back(TypeIdToString(dtype, true));
@@ -153,19 +153,20 @@ bool CustomAOTCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   return true;
 }
 
-bool CustomAOTCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                   const std::vector<AddressPtr> &outputs) {
+bool CustomAOTCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
+                                   const std::vector<KernelTensor *> &workspace,
+                                   const std::vector<KernelTensor *> &outputs) {
   std::vector<void *> params;
 
   for (size_t i = 0; i < inputs.size(); i++) {
-    params.push_back(static_cast<void *>(inputs[i]->addr));
+    params.push_back(static_cast<void *>(inputs[i]->device_ptr()));
   }
   for (size_t i = 0; i < outputs.size(); i++) {
-    params.push_back(static_cast<void *>(outputs[i]->addr));
+    params.push_back(static_cast<void *>(outputs[i]->device_ptr()));
   }
 
   for (size_t i = 0; i < workspace.size(); i++) {
-    params.push_back(static_cast<void *>(workspace[i]->addr));
+    params.push_back(static_cast<void *>(workspace[i]->device_ptr()));
   }
 
 #if !defined(_WIN32) && !defined(_WIN64)

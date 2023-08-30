@@ -80,8 +80,8 @@ bool OneHotCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::v
   check_input_num(input_size, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num, kernel_name_);
 
-  input_dtype_ = inputs[kIndex0]->GetDtype();
-  output_dtype_ = outputs[kIndex0]->GetDtype();
+  input_dtype_ = inputs[kIndex0]->dtype_id();
+  output_dtype_ = outputs[kIndex0]->dtype_id();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto is_match = MatchKernelAttr(kernel_attr, GetOpSupport()).first;
   if (!is_match) {
@@ -120,8 +120,9 @@ int OneHotCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
   return KRET_OK;
 }
 
-bool OneHotCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                                const std::vector<kernel::AddressPtr> &outputs) {
+bool OneHotCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
+                                const std::vector<kernel::KernelTensor *> &,
+                                const std::vector<kernel::KernelTensor *> &outputs) {
   check_input_num(inputs.size(), kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOneHotOutputsNum, kernel_name_);
   switch (input_dtype_) {
@@ -137,12 +138,13 @@ bool OneHotCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, c
 }
 
 template <typename ID, typename OD>
-void OneHotCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
-  const auto *indices = reinterpret_cast<ID *>(inputs[0]->addr);
+void OneHotCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                      const std::vector<KernelTensor *> &outputs) {
+  const auto *indices = reinterpret_cast<ID *>(inputs[0]->device_ptr());
   auto on_value = GetDeviceAddress<OD>(inputs, kIndex2)[0];
   auto off_value = GetDeviceAddress<OD>(inputs, kIndex3)[0];
-  auto *output = reinterpret_cast<OD *>(outputs[0]->addr);
-  size_t elem_num = inputs[0]->size / sizeof(ID);
+  auto *output = reinterpret_cast<OD *>(outputs[0]->device_ptr());
+  size_t elem_num = inputs[0]->size() / sizeof(ID);
   auto task = [this, &indices, &on_value, &off_value, &output](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       size_t stride_num = i / stride_;

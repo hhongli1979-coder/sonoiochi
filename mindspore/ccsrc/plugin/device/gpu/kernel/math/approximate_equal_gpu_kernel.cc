@@ -54,8 +54,8 @@ int ApproximateEqualGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
       return KRET_UNKNOWN_SHAPE;
     }
   }
-  std::vector<int64_t> input_shape_ = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                           inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
+  std::vector<int64_t> input_shape_ = std::vector<int64_t>(inputs.at(kIndex0)->GetDeviceShapeVector().begin(),
+                                                           inputs.at(kIndex0)->GetDeviceShapeVector().end());
   input_elements_ = std::accumulate(input_shape_.begin(), input_shape_.end(), 1, std::multiplies<size_t>());
   size_t input_size = input_elements_ * unit_size_;
   input_size_list_.push_back(input_size);
@@ -72,9 +72,9 @@ void ApproximateEqualGpuKernelMod::ResetResource() noexcept {
 }
 
 template <typename T>
-bool ApproximateEqualGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                                const std::vector<AddressPtr> &workspace,
-                                                const std::vector<AddressPtr> &outputs) {
+bool ApproximateEqualGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                                const std::vector<KernelTensor *> &workspace,
+                                                const std::vector<KernelTensor *> &outputs) {
   T *input_x1 = GetDeviceAddress<T>(inputs, 0);
   T *input_x2 = GetDeviceAddress<T>(inputs, 1);
   bool *output = GetDeviceAddress<bool>(outputs, 0);

@@ -42,7 +42,7 @@ int ReluV2GpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
   if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
     return ret;
   }
-  auto x_shape = LongVecToSizeVec(inputs[kIndex0]->GetDeviceShapeAdaptively());
+  auto x_shape = LongVecToSizeVec(inputs[kIndex0]->GetDeviceShapeVector());
   element_num_ = std::accumulate(x_shape.begin(), x_shape.end(), size_t(1), std::multiplies<>());
   output_size_list_.pop_back();
   auto mask_size = (element_num_ + 31) / 32 * sizeof(uint32_t);
@@ -51,8 +51,8 @@ int ReluV2GpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
 }
 
 template <typename T>
-bool ReluV2GpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                      const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool ReluV2GpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+                                      const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   auto x = GetDeviceAddress<T>(inputs, 0);
   MS_ERROR_IF_NULL_W_RET_VAL(x, false);
   auto y = GetDeviceAddress<T>(outputs, 0);

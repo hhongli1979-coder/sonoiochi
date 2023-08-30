@@ -38,7 +38,7 @@ bool MeshgridGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std:
                   << indexing;
     return false;
   }
-  auto data_type = inputs.at(kIndex0)->GetDtype();
+  auto data_type = inputs.at(kIndex0)->dtype_id();
   data_size_ = GetTypeByte(TypeIdToType(data_type));
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
@@ -98,8 +98,9 @@ int MeshgridGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
 }
 
 template <typename T>
-bool MeshgridGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                        const std::vector<AddressPtr> &outputs) {
+bool MeshgridGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                        const std::vector<KernelTensor *> &workspace,
+                                        const std::vector<KernelTensor *> &outputs) {
   if (is_null_input_) {
     return true;
   }

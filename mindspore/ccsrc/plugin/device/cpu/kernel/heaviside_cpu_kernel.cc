@@ -40,8 +40,8 @@ bool HeavisideCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   kernel_name_ = base_operator->name();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kHeavisideInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kHeavisideOutputsNum, kernel_name_);
-  input0_dtype_ = inputs[0]->GetDtype();
-  input1_dtype_ = inputs[1]->GetDtype();
+  input0_dtype_ = inputs[0]->dtype_id();
+  input1_dtype_ = inputs[1]->dtype_id();
   if (input0_dtype_ != input1_dtype_) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', 'x' and 'values' should have the same data "
@@ -72,12 +72,12 @@ int HeavisideCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
 }
 
 template <typename T>
-bool HeavisideCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<AddressPtr> &outputs) {
+bool HeavisideCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                         const std::vector<KernelTensor *> &outputs) {
   BroadcastIterator base_iter(input0_shape, input1_shape, output_shape);
-  const T *input0 = static_cast<const T *>(inputs[0]->addr);
-  const T *input1 = static_cast<const T *>(inputs[1]->addr);
-  auto *output = static_cast<T *>(outputs[0]->addr);
+  const T *input0 = static_cast<const T *>(inputs[0]->device_ptr());
+  const T *input1 = static_cast<const T *>(inputs[1]->device_ptr());
+  auto *output = static_cast<T *>(outputs[0]->device_ptr());
   auto task = [this, &input0, &input1, &output, &base_iter](size_t start, size_t end) {
     auto iter = base_iter;
     iter.SetPos(start);

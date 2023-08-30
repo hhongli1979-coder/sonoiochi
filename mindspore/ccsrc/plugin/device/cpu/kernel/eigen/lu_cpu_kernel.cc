@@ -66,7 +66,7 @@ bool LUCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vecto
                           const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
   kernel_name_ = base_operator->GetPrim()->name();
-  dtype_ = inputs[0]->GetDtype();
+  dtype_ = inputs[0]->dtype_id();
   size_t input_num = inputs.size();
   CHECK_KERNEL_INPUTS_NUM(input_num, kLUInputsNum, kernel_name_);
   size_t output_num = outputs.size();
@@ -151,16 +151,16 @@ void LUCpuKernelMod::SetPermutatedValue(T *lu_value, const std::vector<int> &per
 }
 
 template <typename T>
-bool LUCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                  const std::vector<kernel::AddressPtr> &workspace,
-                                  const std::vector<kernel::AddressPtr> &outputs) {
+bool LUCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                  const std::vector<kernel::KernelTensor *> &workspace,
+                                  const std::vector<kernel::KernelTensor *> &outputs) {
   // input matrix of (m,n) PA = LU
-  T *batch_a_value = reinterpret_cast<T *>(inputs[kLUaIndex]->addr);
-  T *batch_lu_value = reinterpret_cast<T *>(outputs[kLuIndex]->addr);
-  batch_pivots_ = reinterpret_cast<int *>(outputs[kPivotsIndex]->addr);
-  int *batch_permutation_value = reinterpret_cast<int *>(outputs[kPermutationIndex]->addr);
-  T *lu_ori_wk = reinterpret_cast<T *>(workspace[kLuIndex]->addr);
-  T *lu_trans_wk = reinterpret_cast<T *>(workspace[kPivotsIndex]->addr);
+  T *batch_a_value = reinterpret_cast<T *>(inputs[kLUaIndex]->device_ptr());
+  T *batch_lu_value = reinterpret_cast<T *>(outputs[kLuIndex]->device_ptr());
+  batch_pivots_ = reinterpret_cast<int *>(outputs[kPivotsIndex]->device_ptr());
+  int *batch_permutation_value = reinterpret_cast<int *>(outputs[kPermutationIndex]->device_ptr());
+  T *lu_ori_wk = reinterpret_cast<T *>(workspace[kLuIndex]->device_ptr());
+  T *lu_trans_wk = reinterpret_cast<T *>(workspace[kPivotsIndex]->device_ptr());
   for (size_t batch = 0; batch < batch_size_; ++batch) {
     T *a_value = batch_a_value + batch * a_row_ * a_col_;
     T *lu_value = batch_lu_value + batch * lu_row_ * lu_col_;

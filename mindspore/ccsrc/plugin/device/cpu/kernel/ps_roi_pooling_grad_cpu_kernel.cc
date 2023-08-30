@@ -156,7 +156,7 @@ int PSROIPoolingGradCpuKernelMod::ResizeCheckInputs(const std::vector<KernelTens
     return KRET_RESIZE_FAILED;
   }
 
-  auto dy_type = inputs[0]->GetDtype();
+  auto dy_type = inputs[0]->dtype_id();
   if (!IsSupportedDtype(dy_type)) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', input[0] is expected to have type_id kNumberTypeFloat32("
                   << kNumberTypeFloat32 << ") or kNumberTypeFloat16(" << kNumberTypeFloat16 << "), but got type_id "
@@ -171,7 +171,7 @@ int PSROIPoolingGradCpuKernelMod::ResizeCheckInputs(const std::vector<KernelTens
     return KRET_RESIZE_FAILED;
   }
 
-  auto rois_type = inputs[1]->GetDtype();
+  auto rois_type = inputs[1]->dtype_id();
   if (!IsSupportedDtype(rois_type)) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', input[1] is expected to have type_id kNumberTypeFloat32("
                   << kNumberTypeFloat32 << ") or kNumberTypeFloat16(" << kNumberTypeFloat16 << "), but got type_id "
@@ -222,7 +222,7 @@ int PSROIPoolingGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
     return KRET_RESIZE_FAILED;
   }
 
-  data_type_id_ = inputs[0]->GetDtype();
+  data_type_id_ = inputs[0]->dtype_id();
   auto rois_shape = inputs[1]->GetShapeVector();
   batch_size_ = static_cast<int32_t>(rois_shape[0]);
   rois_num_ = static_cast<int32_t>(rois_shape[ROIS_NUM_INDEX]);
@@ -293,36 +293,37 @@ int PSROIPoolingGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   output_size_list_.clear();
 
   for (auto tensor_ptr : inputs) {
-    input_size_list_.push_back(tensor_ptr->GetSizeInBytes());
+    input_size_list_.push_back(tensor_ptr->size());
   }
 
   for (auto tensor_ptr : outputs) {
-    output_size_list_.push_back(tensor_ptr->GetSizeInBytes());
+    output_size_list_.push_back(tensor_ptr->size());
   }
 
   return KRET_OK;
 }
 
-bool PSROIPoolingGradCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                          const std::vector<AddressPtr> &outputs) {
+bool PSROIPoolingGradCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
+                                          const std::vector<KernelTensor *> &,
+                                          const std::vector<KernelTensor *> &outputs) {
   auto output_size = output_channels_ * pooled_height_ * pooled_width_ * output_n_;
   constexpr size_t kInputsNum = 2;
   constexpr size_t kOutputsNum = 1;
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
   if (data_type_id_ == kNumberTypeFloat32) {
-    auto top_diff = static_cast<float *>(inputs[0]->addr);
+    auto top_diff = static_cast<float *>(inputs[0]->device_ptr());
     MS_EXCEPTION_IF_NULL(top_diff);
-    auto rois = static_cast<float *>(inputs[1]->addr);
+    auto rois = static_cast<float *>(inputs[1]->device_ptr());
     MS_EXCEPTION_IF_NULL(rois);
-    auto output_diff = static_cast<float *>(outputs[0]->addr);
+    auto output_diff = static_cast<float *>(outputs[0]->device_ptr());
     MS_EXCEPTION_IF_NULL(output_diff);
 
     constexpr size_t unit_size = sizeof(float);
     auto memset_task = [&](size_t start, size_t end) {
       (void)memset_s(output_diff + start, (end - start) * unit_size, '\0', (end - start) * unit_size);
     };
-    ParallelLaunchAutoSearch(memset_task, outputs[0]->size / unit_size, this, &parallel_search_info_);
+    ParallelLaunchAutoSearch(memset_task, outputs[0]->size() / unit_size, this, &parallel_search_info_);
 
     auto task = [&](size_t start, size_t end) {
       return PSROIPoolBackward<float>(start, end, top_diff, output_diff, rois);
@@ -332,18 +333,18 @@ bool PSROIPoolingGradCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
   }
 
   if (data_type_id_ == kNumberTypeFloat16) {
-    auto top_diff = static_cast<float16 *>(inputs[0]->addr);
+    auto top_diff = static_cast<float16 *>(inputs[0]->device_ptr());
     MS_EXCEPTION_IF_NULL(top_diff);
-    auto rois = static_cast<float16 *>(inputs[1]->addr);
+    auto rois = static_cast<float16 *>(inputs[1]->device_ptr());
     MS_EXCEPTION_IF_NULL(rois);
-    auto output_diff = static_cast<float16 *>(outputs[0]->addr);
+    auto output_diff = static_cast<float16 *>(outputs[0]->device_ptr());
     MS_EXCEPTION_IF_NULL(output_diff);
 
     constexpr size_t unit_size = sizeof(float16);
     auto memset_task = [&](size_t start, size_t end) {
       (void)memset_s(output_diff + start, (end - start) * unit_size, '\0', (end - start) * unit_size);
     };
-    ParallelLaunchAutoSearch(memset_task, outputs[0]->size / unit_size, this, &parallel_search_info_);
+    ParallelLaunchAutoSearch(memset_task, outputs[0]->size() / unit_size, this, &parallel_search_info_);
 
     auto task = [&](size_t start, size_t end) {
       return PSROIPoolBackward<float16>(start, end, top_diff, output_diff, rois);

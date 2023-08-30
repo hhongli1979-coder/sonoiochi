@@ -62,8 +62,8 @@ int RandomPoissonGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
     return ret;
   }
   ResetResource();
-  std::vector<int64_t> rate_shape = inputs.at(kIndex1)->GetDeviceShapeAdaptively();
-  std::vector<int64_t> output_shape = outputs.at(kIndex0)->GetDeviceShapeAdaptively();
+  std::vector<int64_t> rate_shape = inputs.at(kIndex1)->GetDeviceShapeVector();
+  std::vector<int64_t> output_shape = outputs.at(kIndex0)->GetDeviceShapeVector();
   rate_elements_ = std::accumulate(rate_shape.begin(), rate_shape.end(), 1, std::multiplies<int64_t>());
   output_elements_ = std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>());
   if (output_elements_ == 0) {
@@ -74,9 +74,9 @@ int RandomPoissonGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
 }
 
 template <typename R, typename T>
-bool RandomPoissonGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                             const std::vector<AddressPtr> &workspace,
-                                             const std::vector<kernel::AddressPtr> &outputs) {
+bool RandomPoissonGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                             const std::vector<KernelTensor *> &workspace,
+                                             const std::vector<kernel::KernelTensor *> &outputs) {
   R *rate_addr = GetDeviceAddress<R>(inputs, 1);
   T *output = GetDeviceAddress<T>(outputs, 0);
   void *workspace_addr = GetDeviceAddress<void *>(workspace, 0);

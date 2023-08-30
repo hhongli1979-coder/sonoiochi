@@ -27,8 +27,9 @@ template <typename T>
 using Complex = mindspore::utils::Complex<T>;
 
 template <typename T>
-bool SplitFwdGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                        const std::vector<AddressPtr> &outputs) {
+bool SplitFwdGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                        const std::vector<KernelTensor *> &workspace,
+                                        const std::vector<KernelTensor *> &outputs) {
   if (is_null_input_) {
     return true;
   }
@@ -82,7 +83,7 @@ int SplitFwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
     axis_ += dims;
   }
   std::string origin_data_format = kOpFormat_DEFAULT;
-  auto input_format = GetFormatFromEnumToStr(inputs[0]->GetFormat());
+  auto input_format = GetFormatFromEnumToStr(inputs[0]->format());
   axis_ = AxisTransform(origin_data_format, input_format, axis_);
   (void)CheckParam(inputs, outputs);
 

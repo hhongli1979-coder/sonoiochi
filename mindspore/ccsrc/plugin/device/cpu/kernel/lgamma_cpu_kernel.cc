@@ -64,18 +64,18 @@ int LgammaCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
   input_shape_ = inputs[kInputIndex]->GetShapeVector();
   output_shape_ = outputs[kOutputIndex]->GetShapeVector();
   input_tensor_size_ = SizeToLong(SizeOf(input_shape_));
-  dtype_ = inputs[kInputIndex]->GetDtype();
+  dtype_ = inputs[kInputIndex]->dtype_id();
   return 0;
 }
 
 template <typename Tin, typename Tout>
-bool LgammaCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                      const std::vector<kernel::AddressPtr> &outputs) {
+bool LgammaCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                      const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
 
-  auto input_x = reinterpret_cast<Tin *>(inputs[0]->addr);
-  auto output_y = reinterpret_cast<Tout *>(outputs[0]->addr);
+  auto input_x = reinterpret_cast<Tin *>(inputs[0]->device_ptr());
+  auto output_y = reinterpret_cast<Tout *>(outputs[0]->device_ptr());
 
   for (int64_t i = 0; i < input_tensor_size_; i++) {
     *(output_y + i) = ScalarLgamma<Tin, Tout>(*(input_x + i));
@@ -83,8 +83,8 @@ bool LgammaCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inp
   return true;
 }
 
-bool LgammaCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                const std::vector<AddressPtr> &outputs) {
+bool LgammaCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                                const std::vector<KernelTensor *> &outputs) {
   if (dtype_ == kNumberTypeFloat16) {
     return LaunchKernel<Eigen::half, Eigen::half>(inputs, outputs);
   } else if (dtype_ == kNumberTypeFloat32) {

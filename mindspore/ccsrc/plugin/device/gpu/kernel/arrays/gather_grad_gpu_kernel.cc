@@ -40,8 +40,9 @@ constexpr size_t kDynamicIndexIdx = 2;
 constexpr size_t kDynamicGradIdx = 3;
 }  // namespace
 
-bool GatherGradGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                    const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool GatherGradGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
+                                    const std::vector<KernelTensor *> &workspace,
+                                    const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   if (is_v2_) {
     int dim = GetDimValue<int>(inputs, kIndex1, kernel_name_, dim_type_);
     CalculateDim(dim);
@@ -51,8 +52,8 @@ bool GatherGradGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
 }
 
 template <typename T, typename S>
-bool GatherGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs,
-                                          void *stream_ptr) {
+bool GatherGradGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                          const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   T *index_addr = GetDeviceAddress<T>(inputs, index_idx_);
   S *grad_addr = GetDeviceAddress<S>(inputs, grad_idx_);
   S *output_addr = GetDeviceAddress<S>(outputs, 0);
@@ -86,10 +87,10 @@ bool GatherGradGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
     return false;
   }
   kernel_func_ = kernel_attr_map_.at(kernel_name_)[index].second;
-  idx_type_size_ = abstract::TypeIdSize(inputs.at(index_idx_)->GetDtype());
-  grad_type_size_ = abstract::TypeIdSize(inputs.at(grad_idx_)->GetDtype());
+  idx_type_size_ = abstract::TypeIdSize(inputs.at(index_idx_)->dtype_id());
+  grad_type_size_ = abstract::TypeIdSize(inputs.at(grad_idx_)->dtype_id());
   if (is_v2_) {
-    dim_type_ = inputs.at(dim_idx_)->GetDtype();
+    dim_type_ = inputs.at(dim_idx_)->dtype_id();
   }
   return true;
 }

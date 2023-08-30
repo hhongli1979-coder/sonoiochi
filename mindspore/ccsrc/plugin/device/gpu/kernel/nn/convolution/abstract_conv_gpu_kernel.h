@@ -63,7 +63,7 @@ class AbstractConvolutionGpuKernel {
   }
   template <typename T>
   bool LaunchKernel(const ConvolutionArgs &conv_args, const T *input0_addr, const T *input1_addr, T *output_addr,
-                    const std::vector<AddressPtr> &workspace, void *stream_ptr) {
+                    const std::vector<KernelTensor *> &workspace, void *stream_ptr) {
     switch (conv_type_) {
       case ConvType::kForward:
         return LaunchForward(conv_args, input0_addr, input1_addr, output_addr, workspace, stream_ptr);
@@ -94,11 +94,11 @@ class AbstractConvolutionGpuKernel {
                                 std::vector<size_t> *workspace_size_list) = 0;
 
   virtual bool LaunchForward(const ConvolutionArgs &conv_args, const void *input0_addr, const void *input1_addr,
-                             void *output_addr, const std::vector<AddressPtr> &workspace, void *stream_ptr) = 0;
+                             void *output_addr, const std::vector<KernelTensor *> &workspace, void *stream_ptr) = 0;
   virtual bool LaunchInputGrad(const ConvolutionArgs &conv_args, const void *input0_addr, const void *input1_addr,
-                               void *output_addr, const std::vector<AddressPtr> &workspace, void *stream_ptr) = 0;
+                               void *output_addr, const std::vector<KernelTensor *> &workspace, void *stream_ptr) = 0;
   virtual bool LaunchFilterGrad(const ConvolutionArgs &conv_args, const void *input0_addr, const void *input1_addr,
-                                void *output_addr, const std::vector<AddressPtr> &workspace, void *stream_ptr) = 0;
+                                void *output_addr, const std::vector<KernelTensor *> &workspace, void *stream_ptr) = 0;
   ConvType conv_type_;
   std::string kernel_name_;
 };
@@ -141,9 +141,9 @@ static bool InitialAttributes(ConvolutionArgs *conv_args, const BaseOperatorPtr 
   auto group = static_cast<int>(GetValue<int64_t>(prim->GetAttr("group")));
   auto pad_mode = GetValue<std::string>(prim->GetAttr("pad_mode"));
 
-  auto data_type = inputs[0]->GetDtype();
+  auto data_type = inputs[0]->dtype_id();
   auto data_format_attr = GetValue<std::string>(prim->GetAttr("format"));
-  auto data_format = mindspore::FormatEnumToString(inputs[0]->GetFormat());
+  auto data_format = mindspore::FormatEnumToString(inputs[0]->format());
   if (data_format == kOpFormat_DEFAULT) {
     data_format = kOpFormat_NCHW;
   }

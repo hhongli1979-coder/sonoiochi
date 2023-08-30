@@ -54,7 +54,7 @@ int NMSWithMaskFwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, con
 
   num_input_ = LongToSizeClipNeg(in_shape[0]);  // Get N value in [N,5] data
   auto ceil_power_2 = NmsRoundUpPower2(num_input_);
-  auto dtype_byte = abstract::TypeIdSize(inputs[kIndex0]->GetDtype());
+  auto dtype_byte = abstract::TypeIdSize(inputs[kIndex0]->dtype_id());
 
   input_size_list_.clear();
   input_size_list_.push_back(num_input_ * dtype_byte * box_size_);
@@ -72,9 +72,9 @@ int NMSWithMaskFwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, con
 }
 
 template <typename T>
-bool NMSWithMaskFwdGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                              const std::vector<AddressPtr> &workspace,
-                                              const std::vector<AddressPtr> &outputs) {
+bool NMSWithMaskFwdGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                              const std::vector<KernelTensor *> &workspace,
+                                              const std::vector<KernelTensor *> &outputs) {
   T *input = GetDeviceAddress<T>(inputs, kIndex0);
   T *data_buff = GetDeviceAddress<T>(workspace, kIndex0);
   int *index_buff = GetDeviceAddress<int>(workspace, kIndex1);

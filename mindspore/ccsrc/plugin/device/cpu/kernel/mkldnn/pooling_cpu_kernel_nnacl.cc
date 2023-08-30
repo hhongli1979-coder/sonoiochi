@@ -100,7 +100,7 @@ bool PoolingCpuKernelNnaclMod::Init(const BaseOperatorPtr &base_operator, const 
     MS_LOG(ERROR) << "Pooling only supports Avg or Max, but got " << kernel_name_;
     return false;
   }
-  dtype_ = inputs[0]->GetDtype();
+  dtype_ = inputs[0]->dtype_id();
   format_ = GetValue<std::string>(base_operator->GetAttr(FORMAT));
   pad_mode_ = GetValue<std::string>(base_operator->GetAttr(PAD_MODE));
   kernel_size_ = GetValue<std::vector<int64_t>>(base_operator->GetAttr(KERNEL_SIZE));
@@ -120,8 +120,8 @@ int PoolingCpuKernelNnaclMod::Resize(const BaseOperatorPtr &base_operator, const
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  in_size_ = inputs[0]->GetDeviceShapeAdaptively();
-  out_size_ = outputs[0]->GetDeviceShapeAdaptively();
+  in_size_ = inputs[0]->GetDeviceShapeVector();
+  out_size_ = outputs[0]->GetDeviceShapeVector();
   auto src_dim = in_size_.size();
   if (!(src_dim == SHAPE_4D && out_size_.size() == SHAPE_4D) &&
       !(src_dim == SHAPE_5D && out_size_.size() == SHAPE_5D)) {
@@ -183,8 +183,8 @@ int PoolingCpuKernelNnaclMod::Resize(const BaseOperatorPtr &base_operator, const
   batches_ = in_size_[0];
   channels_ = in_size_[1];
   output_num_ = batches_ * channels_ * out_size_[kD] * out_size_[kH] * out_size_[kW];
-  auto in_dtype_size = GetTypeByte(TypeIdToType(inputs[0]->GetDtype()));
-  auto out_dtype_size = GetTypeByte(TypeIdToType(outputs[0]->GetDtype()));
+  auto in_dtype_size = GetTypeByte(TypeIdToType(inputs[0]->dtype_id()));
+  auto out_dtype_size = GetTypeByte(TypeIdToType(outputs[0]->dtype_id()));
 
   use_channel_last_ = src_dim == SHAPE_5D && dtype_ == kNumberTypeFloat32 && channels_ >= kMinChannelBlock;
   if (use_channel_last_) {
@@ -347,11 +347,11 @@ void PoolingCpuKernelNnaclMod::LaunchPoolingChannelLastFp32(float *input_addr, f
 }
 
 template <typename T>
-bool PoolingCpuKernelNnaclMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                            const std::vector<kernel::AddressPtr> &,
-                                            const std::vector<kernel::AddressPtr> &outputs) {
-  T *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
-  T *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
+bool PoolingCpuKernelNnaclMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                            const std::vector<kernel::KernelTensor *> &,
+                                            const std::vector<kernel::KernelTensor *> &outputs) {
+  T *input_addr = reinterpret_cast<T *>(inputs[0]->device_ptr());
+  T *output_addr = reinterpret_cast<T *>(outputs[0]->device_ptr());
   CTask task =
     pool_mode_ == MEAN_POOLING ? KernelAvgPool<T>(input_addr, output_addr) : KernelMaxPool<T>(input_addr, output_addr);
   ParallelLaunch(task, output_num_, 1.0);
@@ -364,15 +364,15 @@ bool PoolingCpuKernelNnaclMod::LaunchKernel(const std::vector<kernel::AddressPtr
     break;                                               \
   }
 
-bool PoolingCpuKernelNnaclMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                      const std::vector<kernel::AddressPtr> &workspaces,
-                                      const std::vector<kernel::AddressPtr> &outputs) {
+bool PoolingCpuKernelNnaclMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
+                                      const std::vector<kernel::KernelTensor *> &workspaces,
+                                      const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), 1, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), 1, kernel_name_);
 
   if (use_channel_last_) {
-    float *input_addr = reinterpret_cast<float *>(inputs[0]->addr);
-    float *output_addr = reinterpret_cast<float *>(outputs[0]->addr);
+    float *input_addr = reinterpret_cast<float *>(inputs[0]->device_ptr());
+    float *output_addr = reinterpret_cast<float *>(outputs[0]->device_ptr());
     float *transpose_out = GetDeviceAddress<float>(workspaces, 0);
     float *pooling_out = GetDeviceAddress<float>(workspaces, 1);
     LaunchPoolingChannelLastFp32(input_addr, transpose_out, pooling_out, output_addr);

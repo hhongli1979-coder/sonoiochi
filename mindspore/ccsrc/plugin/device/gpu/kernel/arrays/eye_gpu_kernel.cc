@@ -51,17 +51,19 @@ int EyeGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vec
     MS_LOG(WARNING) << kernel_name_ << " reinit failed.";
     return ret;
   }
-  auto out_shape = outputs.at(kIndex0)->GetDeviceShapeAdaptively();
+  auto out_shape = outputs.at(kIndex0)->GetDeviceShapeVector();
   num_n_ = out_shape[kIndex0];
   num_m_ = out_shape[kIndex1];
   return 0;
 }
 
 template <typename T>
-bool EyeGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                   const std::vector<kernel::AddressPtr> &outputs) {
+bool EyeGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                   const std::vector<KernelTensor *> &,
+                                   const std::vector<kernel::KernelTensor *> &outputs) {
   T *ouput_ptr = GetDeviceAddress<T>(outputs, kIndex0);
-  auto status = CudaEye(outputs[kIndex0]->size, num_n_, num_m_, ouput_ptr, reinterpret_cast<cudaStream_t>(stream_ptr_));
+  auto status =
+    CudaEye(outputs[kIndex0]->size(), num_n_, num_m_, ouput_ptr, reinterpret_cast<cudaStream_t>(stream_ptr_));
   CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }

@@ -32,8 +32,8 @@ class ConcatOffsetGpuKernelMod : public NativeGpuKernelMod {
   ConcatOffsetGpuKernelMod() {}
   ~ConcatOffsetGpuKernelMod() override = default;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+              const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
     S *output_device_address = GetDeviceAddress<S>(outputs, 0);
     size_t out_size = out_offset_.size() * sizeof(S);
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
@@ -82,7 +82,7 @@ class ConcatOffsetGpuKernelMod : public NativeGpuKernelMod {
     size_t input_num = inputs.size();
     for (size_t i = 0; i < input_num; i++) {
       int64_t input_size = 1;
-      auto input_shape_i = inputs[i]->GetDeviceShapeAdaptively();
+      auto input_shape_i = inputs[i]->GetDeviceShapeVector();
       for (size_t j = 0; j < input_shape_i.size(); j++) {
         input_size *= input_shape_i[j];
       }

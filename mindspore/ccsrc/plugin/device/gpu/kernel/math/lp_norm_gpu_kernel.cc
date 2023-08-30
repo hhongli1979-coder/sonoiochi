@@ -84,7 +84,7 @@ int LpNormGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  data_type_ = inputs.at(kIndex0)->GetDtype();
+  data_type_ = inputs.at(kIndex0)->dtype_id();
   input_shape_.clear();
   auto input_shape = inputs.at(kIndex0)->GetShapeVector();
   if (input_shape.empty()) {
@@ -131,12 +131,13 @@ int LpNormGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
 }
 
 template <typename T>
-bool LpNormGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                      const std::vector<AddressPtr> &outputs) {
+bool LpNormGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                      const std::vector<KernelTensor *> &workspace,
+                                      const std::vector<KernelTensor *> &outputs) {
   auto input = GetDeviceAddress<T>(inputs, kIndex0);
   auto output = GetDeviceAddress<T>(outputs, kIndex0);
   if (is_scalar_input_) {
-    UnaryOpsCudaFunc<ElwiseOpType::kAbs, T, T>(outputs.at(kIndex0)->size / sizeof(T), input, output,
+    UnaryOpsCudaFunc<ElwiseOpType::kAbs, T, T>(outputs.at(kIndex0)->size() / sizeof(T), input, output,
                                                reinterpret_cast<cudaStream_t>(cuda_stream_));
     return true;
   }

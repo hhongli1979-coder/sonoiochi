@@ -62,8 +62,8 @@ bool BitwiseCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::
                   << kBitwiseOutputsNum << ", but get " << inputs.size() << " and " << outputs.size();
     return false;
   }
-  input_type_1_ = inputs[0]->GetDtype();
-  input_type_2_ = inputs[1]->GetDtype();
+  input_type_1_ = inputs[0]->dtype_id();
+  input_type_2_ = inputs[1]->dtype_id();
   if (input_type_1_ != input_type_2_) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', input1 and input2 must have the same type. But got input1 type "
                   << input_type_1_ << ", input2 type " << input_type_2_;
@@ -190,11 +190,11 @@ void BitwiseCpuKernelMod::BitwiseParallelMaxThread(const CTask &task) {
 }
 
 template <typename T, typename BitwiseFunT>
-bool BitwiseCpuKernelMod::LaunchBroadcast(const std::vector<kernel::AddressPtr> &inputs,
-                                          const std::vector<kernel::AddressPtr> &outputs) {
-  const auto *input1 = reinterpret_cast<T *>(inputs[kIndex0]->addr);
-  const auto *input2 = reinterpret_cast<T *>(inputs[kIndex1]->addr);
-  auto *output = reinterpret_cast<T *>(outputs[kIndex0]->addr);
+bool BitwiseCpuKernelMod::LaunchBroadcast(const std::vector<kernel::KernelTensor *> &inputs,
+                                          const std::vector<kernel::KernelTensor *> &outputs) {
+  const auto *input1 = reinterpret_cast<T *>(inputs[kIndex0]->device_ptr());
+  const auto *input2 = reinterpret_cast<T *>(inputs[kIndex1]->device_ptr());
+  auto *output = reinterpret_cast<T *>(outputs[kIndex0]->device_ptr());
 
   BitwiseFunT bitwise_func;
   BroadcastIterator base_iter(input_shape_1_, input_shape_2_, output_shape_);
@@ -211,11 +211,11 @@ bool BitwiseCpuKernelMod::LaunchBroadcast(const std::vector<kernel::AddressPtr> 
 }
 
 template <typename T, typename BitwiseFunT>
-bool BitwiseCpuKernelMod::LaunchNoBroadcast(const std::vector<kernel::AddressPtr> &inputs,
-                                            const std::vector<kernel::AddressPtr> &outputs) {
-  const auto *input1 = reinterpret_cast<T *>(inputs[kIndex0]->addr);
-  const auto *input2 = reinterpret_cast<T *>(inputs[kIndex1]->addr);
-  auto *output = reinterpret_cast<T *>(outputs[kIndex0]->addr);
+bool BitwiseCpuKernelMod::LaunchNoBroadcast(const std::vector<kernel::KernelTensor *> &inputs,
+                                            const std::vector<kernel::KernelTensor *> &outputs) {
+  const auto *input1 = reinterpret_cast<T *>(inputs[kIndex0]->device_ptr());
+  const auto *input2 = reinterpret_cast<T *>(inputs[kIndex1]->device_ptr());
+  auto *output = reinterpret_cast<T *>(outputs[kIndex0]->device_ptr());
 
   BitwiseFunT bitwise_func;
   auto task = [&input1, &input2, &output, bitwise_func](size_t start, size_t end) {
@@ -228,9 +228,9 @@ bool BitwiseCpuKernelMod::LaunchNoBroadcast(const std::vector<kernel::AddressPtr
 }
 
 template <typename T>
-bool BitwiseCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                       const std::vector<kernel::AddressPtr> &,
-                                       const std::vector<kernel::AddressPtr> &outputs) {
+bool BitwiseCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                       const std::vector<kernel::KernelTensor *> &,
+                                       const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kBitwiseInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBitwiseOutputsNum, kernel_name_);
   return bitwise_launch_func_(this, inputs, outputs);

@@ -27,17 +27,17 @@ template <typename T>
 using Complex = mindspore::utils::Complex<T>;
 
 template <typename T, typename S>
-bool GatherFwdGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<AddressPtr> &workspace,
-                                         const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool GatherFwdGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                         const std::vector<KernelTensor *> &workspace,
+                                         const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   if (is_null_input_) {
     return true;
   }
   VARIABLE_NOT_USED(workspace);
 
-  auto input_addr = reinterpret_cast<T *>(inputs.at(kIndex0)->addr);
-  auto index_addr = reinterpret_cast<S *>(inputs.at(kIndex2)->addr);
-  auto output_addr = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
+  auto input_addr = reinterpret_cast<T *>(inputs.at(kIndex0)->device_ptr());
+  auto index_addr = reinterpret_cast<S *>(inputs.at(kIndex2)->device_ptr());
+  auto output_addr = reinterpret_cast<T *>(outputs.at(kIndex0)->device_ptr());
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream_ptr);
 
   auto status = Gather(input_addr, index_addr, output_addr, dims_[0], dims_[1], dims_[kIndex2], dims_[kIndex3],
@@ -278,7 +278,7 @@ bool GatherFwdGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it does not support this kernel type: " << kernel_attr;
     return false;
   }
-  dim_type_ = inputs.at(1)->GetDtype();
+  dim_type_ = inputs.at(1)->dtype_id();
   kernel_func_ = func_list_[index].second;
 
   return true;
