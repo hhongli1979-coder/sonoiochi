@@ -45,7 +45,7 @@ HcclTask::HcclTask(const ModelContext &model_context, const std::shared_ptr<Hccl
   } else {
     MS_LOG(EXCEPTION) << "Index: " << task_info_->stream_id() << " >= stream_list.size(): " << stream_list.size();
   }
-  static uint32_t task_id = 0;
+  static uint32_t task_id = 100000;
   task_id_ = task_id++;
   SetSecondaryStream();
 
