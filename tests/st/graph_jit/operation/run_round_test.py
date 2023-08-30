@@ -25,12 +25,12 @@ def match_array(actual, expected, error=0, err_msg=''):
 
 
 @jit(mode="PIJit")
-def jit_fallback_round(x, n=None):
+def fallback_round(x, n=None):
     return round(x, n)
 
 
 @jit
-def fallback_round(x, n=None):
+def jit_fallback_round(x, n=None):
     return round(x, n)
 
 
@@ -47,7 +47,7 @@ test_data = [
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('func, ms_func', [(jit_fallback_round, fallback_round)])
+@pytest.mark.parametrize('func, ms_func', [(fallback_round, jit_fallback_round)])
 @pytest.mark.parametrize('x, n, error', test_data)
 def test_round_operations(func, ms_func, x, n, error):
     """

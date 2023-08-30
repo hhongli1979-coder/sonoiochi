@@ -32,6 +32,10 @@ class ExpandDimsTest():
         return self.expandDims(input_x, self.axis)
 
 
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 @pytest.mark.parametrize('input_x', [Tensor(np.ones((2, 2, 2, 2)).astype(np.float32))])
 def test_method_annotation(input_x):
     """

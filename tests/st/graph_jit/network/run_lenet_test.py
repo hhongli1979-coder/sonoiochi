@@ -61,7 +61,7 @@ class BaseLeNet5(nn.Cell):
         return x
 
 
-class LeNet5Org(BaseLeNet5):
+class LeNet5(BaseLeNet5):
     def construct(self, x):
         return self.forward(x)
 
@@ -86,7 +86,7 @@ def method_lenet(x):
 
 @jit(mode="PIJit", jit_config=cfg)
 def func_lenet(x):
-    net = LeNet5Org()
+    net = LeNet5()
     res = net(x)
     return res
 
@@ -141,12 +141,10 @@ def test_method_lenet(func, ms_func, x):
     Description: test cases for args support in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True,
-                        save_graphs_path=("./lenet_method_GraphJit"))
+    context.set_context(mode=context.PYNATIVE_MODE)
     onp.random.seed(0)
     res = func(x)
-    context.set_context(mode=context.GRAPH_MODE,
-                        save_graphs=True, save_graphs_path=("./lenet_method"))
+    context.set_context(mode=context.GRAPH_MODE)
     onp.random.seed(0)
     ms_res = ms_func(x)
     match_array(res.asnumpy(), ms_res.asnumpy(), error=6, err_msg=str(ms_res))
@@ -165,12 +163,10 @@ def test_func_lenet(func, ms_func, x):
     Description: test cases for args support in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True,
-                        save_graphs_path=("./lenet_function_GraphJit"))
+    context.set_context(mode=context.PYNATIVE_MODE)
     onp.random.seed(0)
     res = func(x)
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True,
-                        save_graphs_path=("./lenet_function"))
+    context.set_context(mode=context.GRAPH_MODE)
     onp.random.seed(0)
     ms_res = ms_func(x)
     match_array(res.asnumpy(), ms_res.asnumpy(), error=6, err_msg=str(ms_res))

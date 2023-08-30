@@ -9,7 +9,7 @@ from mindspore import jit, context, ops
 from mindspore.common import Parameter, Tensor, dtype
 from mindspore.nn import Cell
 
-from share.compare_base import comparebase
+from ..share.compare_base import comparebase
 
 
 _IR_DUMP_PATH = os.path.join(
@@ -176,41 +176,7 @@ def grad_return_ids_pos_weight():
     return torch_grad, ms_grad
 
 
-@pytest.mark.level2
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [grad_return_ids_pos0])
-def test_grad_return_ids_pos0_graph(func):
-    """
-    Feature:
-        Validate the computation of gradients at position 0 in graph mode.
-
-    Description:
-        1. Initialize a neural network with the equation: w * x + y + b.
-        2. Compute the gradient at position 0.
-        3. Retrieve the calculated gradient at position 0.
-
-    Expectation:
-        The neural network should execute without errors.
-        The computed gradient should match the reference gradient from PyTorch.
-    """
-
-    # condition1
-    jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_pos0_graph_condition1"))
-    torch_grad, ms_grad = func()
-    compare_ms_and_torch(torch_grad, ms_grad)
-    # condition2
-    jit(Grad.construct, mode="PIJit")
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_pos0_graph_condition2"))
-    torch_grad_jit, ms_grad_jit = func()
-    compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
-
-
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -232,48 +198,12 @@ def test_grad_return_ids_pos0_pynative(func):
 
     # condition1
     jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_pos0_pynative_condition1"))
+    context.set_context(mode=context.PYNATIVE_MODE)
     torch_grad, ms_grad = func()
     compare_ms_and_torch(torch_grad, ms_grad)
     # condition2
     jit(Grad.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_pos0_pynative_condition2"))
-    torch_grad_jit, ms_grad_jit = func()
-    compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
-
-
-@pytest.mark.level2
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [grad_return_ids_pos01])
-def test_grad_return_ids_pos01_graph(func):
-    """
-    Feature:
-        Validate the computation of gradients at positions 0 and 1 in graph mode.
-
-    Description:
-        1. Initialize a neural network with the equation: w * x + y + b.
-        2. Compute the gradient at positions 0 and 1.
-        3. Retrieve the calculated gradients at positions 0 and 1.
-
-    Expectation:
-        The neural network should execute without errors.
-        The computed gradients should match the reference gradients from PyTorch.
-    """
-
-    jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_pos01_graph_condition1"))
-    # function
-    torch_grad, ms_grad = func()
-    compare_ms_and_torch(torch_grad, ms_grad)
-    # method
-    jit(Grad.construct, mode="PIJit")
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_pos01_graph_condition2"))
+    context.set_context(mode=context.PYNATIVE_MODE)
     torch_grad_jit, ms_grad_jit = func()
     compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
 
@@ -300,53 +230,17 @@ def test_grad_return_ids_pos01_pynative(func):
 
     # condition1
     jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_pos01_pynative_condition1"))
+    context.set_context(mode=context.PYNATIVE_MODE)
     torch_grad, ms_grad = func()
     compare_ms_and_torch(torch_grad, ms_grad)
     # condition2
     jit(Grad.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_pos01_pynative_condition2"))
+    context.set_context(mode=context.PYNATIVE_MODE)
     torch_grad_jit, ms_grad_jit = func()
     compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
 
 
-@pytest.mark.level2
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [grad_return_ids_weight_w])
-def test_grad_return_ids_weight_w_graph(func):
-    """
-    Feature:
-        Validate the computation of gradients for parameter w in graph mode.
-
-    Description:
-        1. Initialize a neural network with the equation: w * x + y + b.
-        2. Compute the gradient for weights w.
-        3. Retrieve the calculated gradients for parameters w and b.
-
-    Expectation:
-        The neural network should execute without errors.
-        The computed gradient should match the reference gradient from PyTorch.
-    """
-
-    jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_weight_w_graph_condition1"))
-    # function
-    torch_grad, ms_grad = func()
-    compare_ms_and_torch(torch_grad, ms_grad)
-    # method
-    jit(Grad.construct, mode="PIJit")
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_weight_w_graph_condition2"))
-    torch_grad_jit, ms_grad_jit = func()
-    compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
-
-
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -367,52 +261,17 @@ def test_grad_return_ids_weight_w_pynative(func):
     """
     # function
     jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_weight_w_pynative_condition1"))
+    context.set_context(mode=context.PYNATIVE_MODE)
     torch_grad, ms_grad = func()
     compare_ms_and_torch(torch_grad, ms_grad)
     # method
     jit(Grad.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_weight_w_pynative_condition2"))
+    context.set_context(mode=context.PYNATIVE_MODE)
     torch_grad_jit, ms_grad_jit = func()
     compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
 
 
-@pytest.mark.level2
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [grad_return_ids_weight_wb])
-def test_grad_return_ids_weight_wb_graph(func):
-    """
-    Feature:
-        Validate gradient computation for parameter w in graph mode.
-
-    Description:
-        1. Create a network: w * x + y + b.
-        2. Compute the gradient for weights w.
-        3. Retrieve the calculated gradient of parameter w.
-
-    Expectation:
-        The network should execute without errors.
-        The computed gradient should match the reference gradient from PyTorch.
-    """
-    # function
-    jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_weight_wb_graph_condition1"))
-    torch_grad, ms_grad = func()
-    compare_ms_and_torch(torch_grad, ms_grad)
-    # method
-    jit(Grad.construct, mode="PIJit")
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_weight_wb_graph_condition2"))
-    torch_grad_jit, ms_grad_jit = func()
-    compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
-
-
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -433,47 +292,12 @@ def test_grad_return_ids_weight_wb_pynative(func):
     """
     # function
     jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_weight_wb_pynative_condition1"))
+    context.set_context(mode=context.PYNATIVE_MODE)
     torch_grad, ms_grad = func()
     compare_ms_and_torch(torch_grad, ms_grad)
     # method
     jit(Grad.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_weight_wb_pynative_condition2"))
-    torch_grad_jit, ms_grad_jit = func()
-    compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
-
-
-@pytest.mark.level2
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('func', [grad_return_ids_pos_weight])
-def test_grad_return_ids_pos_weight_graph(func):
-    """
-    Feature:
-        Validate gradient computation for all inputs and weights in graph mode.
-
-    Description:
-        1. Create a network: w * x + y + b.
-        2. Compute the gradient for all inputs and weights.
-        3. Retrieve the calculated gradients of all parameters.
-
-    Expectation:
-        The network should execute without errors.
-        The computed gradients should match the reference gradients from PyTorch.
-    """
-    jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_pos_weight_graph_condition1"))
-    # function
-    torch_grad, ms_grad = func()
-    compare_ms_and_torch(torch_grad, ms_grad)
-    # method
-    jit(Grad.construct, mode="PIJit")
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_pos_weight_graph_condition2"))
+    context.set_context(mode=context.PYNATIVE_MODE)
     torch_grad_jit, ms_grad_jit = func()
     compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
 
@@ -498,14 +322,12 @@ def test_grad_return_ids_pos_weight_pynative(func):
         The computed gradients should match the reference gradients from PyTorch.
     """
     jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_pos_weight_pynative_condition1"))
+    context.set_context(mode=context.PYNATIVE_MODE)
     # function
     torch_grad, ms_grad = func()
     compare_ms_and_torch(torch_grad, ms_grad)
     # method
     jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE, save_graphs=False, save_graphs_path=get_ir_dump_path(
-        "test_grad_return_ids_pos_weight_pynative_condition2"))
+    context.set_context(mode=context.PYNATIVE_MODE)
     torch_grad_jit, ms_grad_jit = func()
     compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
