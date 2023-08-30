@@ -6145,28 +6145,6 @@ class ApplyAdagradV2(Primitive):
         self.add_prim_attr('side_effect_mem', True)
 
 
-class SparseApplyAdagrad(Primitive):
-    """
-    Deprecated
-    """
-
-    __mindspore_signature__ = (
-        sig.make_sig('var', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('accum', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('grad', dtype=sig.sig_dtype.T),
-        sig.make_sig('indices', dtype=sig.sig_dtype.T1)
-    )
-
-    @deprecated("1.9", "SparseApplyAdagrad", False)
-    @prim_attr_register
-    def __init__(self, lr, update_slots=True, use_locking=False):
-        """Initialize SparseApplyAdagrad."""
-        validator.check_is_float(lr, "lr", self.name)
-        validator.check_value_type("update_slots", update_slots, [bool], self.name)
-        validator.check_value_type("use_locking", use_locking, [bool], self.name)
-        self.add_prim_attr('side_effect_mem', True)
-
-
 class SparseApplyAdagradV2(Primitive):
     r"""
     Updates relevant entries according to the adagrad scheme, one more epsilon attribute than SparseApplyAdagrad.

@@ -30,7 +30,6 @@ from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, PrimitiveWith
 from mindspore import _checkparam as validator
 from mindspore._checkparam import _check_3d_int_or_tuple, is_pack_tensor
 from mindspore.common import dtype as mstype
-from mindspore.common._decorator import deprecated
 from mindspore.common.parameter import Parameter
 from mindspore.common import Tensor, CSRTensor, COOTensor
 from mindspore._c_expression import Tensor as Tensor_
@@ -1087,29 +1086,6 @@ class Gather(Primitive):
         validator.check_value_type("batch_dims", batch_dims, [int], self.name)
         self.add_prim_attr("batch_dims", batch_dims)
         self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
-
-
-class GatherV2(PrimitiveWithCheck):
-    """
-    Same as operator Gather. GatherV2 will be deprecated in the future.
-    Please use Gather instead.
-    """
-
-    @deprecated("1.1", "Gather", True)
-    @prim_attr_register
-    def __init__(self):
-        """Initialize GatherV2"""
-        self.add_prim_attr("batch_dims", 0)
-        self.init_prim_io_names(inputs=['params', 'indices', 'axis'], outputs=['output'])
-
-    def __check__(self, params, indices, axis):
-        validator.check_subclass("params", params['dtype'], mstype.tensor_type, self.name)
-        validator.check_tensor_dtype_valid("indices", indices['dtype'], mstype.int_type, self.name)
-        validator.check_subclass("axis", axis['dtype'], [mstype.number], self.name)
-        axis_v = axis['value']
-        validator.check_value_type('axis', axis_v, [int], self.name)
-        rank = len(params['shape'])
-        validator.check_int_range(axis_v, -rank, rank, validator.INC_LEFT, "axis", self.name)
 
 
 class SparseGatherV2(Primitive):
@@ -7538,47 +7514,6 @@ class ExtractVolumePatches(Primitive):
         validator.check_value_type("padding_dtype", padding, (str), self.name)
         self.padding = validator.check_string(padding.upper(), ['VALID', 'SAME'], 'padding', self.name)
         self.add_prim_attr("padding", self.padding)
-
-
-class ScatterAddWithAxis(Primitive):
-    """
-    'ops.ScatterAddWithAxis' is deprecated from version 2.0 and will be removed in a future version,
-    use 'ops.TensorScatterElements' instead.
-
-    Supported Platforms:
-        Deprecated
-
-    Examples:
-        >>> op = ops.ScatterAddWithAxis(0)
-        >>> input_x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
-        >>> indices = Tensor(np.array([[1, 0, 2], [0, 2, 1]]), mindspore.int32)
-        >>> updates = Tensor(np.array([[1, 1, 1], [1, 1, 1]]), mindspore.float32)
-        >>> output = op(input_x, indices, updates)
-        >>> print(output)
-        [[ 2.  3.  3.]
-         [ 5.  5.  7.]
-         [ 7.  9.  10.]]
-        >>> op = ops.ScatterAddWithAxis(1)
-        >>> input_x = Tensor(np.array([[1, 2, 3, 4, 5]]), mindspore.int32)
-        >>> indices = Tensor(np.array([[2, 4]]), mindspore.int32)
-        >>> updates = Tensor(np.array([[8, 8]]), mindspore.int32)
-        >>> output = op(input_x, indices, updates)
-        >>> print(output)
-        [[ 1  2  11  4  13]]
-    """
-    __mindspore_signature__ = (
-        sig.make_sig('input_x', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('indices', dtype=sig.sig_dtype.T1),
-        sig.make_sig('updates', dtype=sig.sig_dtype.T)
-    )
-
-    @deprecated("2.0", "ops.TensorScatterElements", False)
-    @prim_attr_register
-    def __init__(self, axis=0):
-        """Initialize ScatterAddWithAxis"""
-        validator.check_value_type("axis", axis, [int], self.name)
-        self.init_prim_io_names(
-            inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
 
 class Lstsq(Primitive):

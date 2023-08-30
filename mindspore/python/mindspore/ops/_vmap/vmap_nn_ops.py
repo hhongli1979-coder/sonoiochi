@@ -1926,8 +1926,8 @@ def get_upsample_nearest_3d_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(NN.SparseApplyAdagrad)
-@vmap_rules_getters.register(NN.SparseApplyAdagradV2)
+@vmap_rules_getters.register(P.SparseApplyAdagrad)
+@vmap_rules_getters.register(P.SparseApplyAdagradV2)
 def get_sparse_apply_adagrad_vmap_rule(prim, axis_size):
     """VmapRule for `SparseApplyAdagrad`."""
     if hasattr(prim, 'batch_rank'):
