@@ -1057,6 +1057,20 @@ bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr
   return false;
 }
 
+bool ExistCall(const std::vector<AnfNodePtr> &all_nodes) {
+  for (const auto &node : all_nodes) {
+    if (node == nullptr || !node->isa<CNode>()) {
+      continue;
+    }
+    const auto cnode = node->cast<CNodePtr>();
+    auto input0 = cnode->input(0);
+    if (IsValueNode<FuncGraph>(input0)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool SetModeForControlFlow(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &all_nodes, bool pynative_mode,
                            compile::Backend *backend_ptr) {
   auto context_ptr = MsContext::GetInstance();
@@ -1087,7 +1101,8 @@ bool SetModeForControlFlow(const FuncGraphPtr &func_graph, const std::vector<Anf
   bool exist_while =
     std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
   MS_LOG(INFO) << func_graph->ToString() << " exist_while: " << exist_while;
-  if (exist_while || ExistSwitchRef(func_graph, all_nodes)) {
+  bool enable_ge = context_ptr->backend_policy() == "ge";
+  if (exist_while || ExistSwitchRef(func_graph, all_nodes) || (ExistCall(all_nodes) && enable_ge)) {
     if (!pynative_mode) {
       MS_LOG(INFO) << "Run graph mode with sub graph sink because graph exist while or switch ref.";
       set_ctx(true, false, false);
