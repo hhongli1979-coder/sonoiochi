@@ -23,7 +23,8 @@
 #include <functional>
 #include "mindspore/core/ops/nn_ops.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "mindspore/core/ops/dropout_nd.h"
+// #include "mindspore/core/ops/ops_func_impl/dropout2d.h"
+// #include "mindspore/core/ops/ops_func_impl/dropout3d.h"
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
 #include "plugin/device/cpu/kernel/nnacl//fp32/dropout_fp32.h"
 
@@ -70,23 +71,13 @@ bool DropoutNdCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
     return false;
   }
   // Get Self primitive attribute by primitive.
-  if (kernel_name_ == prim::kPrimDropout2D->name()) {
-    auto kernel_ptr = std::make_shared<ops::Dropout2D>(base_operator->GetPrim());
-    keep_prob_ = kernel_ptr->get_keep_prob();
-  } else if (kernel_name_ == prim::kPrimDropout3D->name()) {
-    auto kernel_ptr = std::make_shared<ops::Dropout3D>(base_operator->GetPrim());
-    keep_prob_ = kernel_ptr->get_keep_prob();
-  } else {
-    MS_LOG(ERROR) << "For 'DropoutNDGpuKernelMod', it's must be Dropout2D or Dropout3D, but get invalid kernel name : "
-                  << kernel_name_;
-    return false;
-  }
-  if ((keep_prob_ < 0.0f) || (keep_prob_ > 1.0f)) {
+  keep_prob_ = reinterpret_cast<float *>(inputs[2]->device_ptr());
+  if ((*keep_prob_ < 0.0f) || (*keep_prob_ > 1.0f)) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'keep_prob' should be in range [0.0, 1.0], "
-                  << "but got " << keep_prob_;
+                  << "but got " << *keep_prob_;
     return false;
   }
-  std::bernoulli_distribution::param_type dis_param(keep_prob_);
+  std::bernoulli_distribution::param_type dis_param(*keep_prob_);
   distribution_.param(dis_param);
   return MatchKernelFunc(base_operator, inputs, outputs);
 }
@@ -105,7 +96,7 @@ int DropoutNdCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
                   << " but got " << input_shape_.size() << "D";
     return KRET_RESIZE_FAILED;
   }
-  scale_ = 1.0f / keep_prob_;
+  scale_ = 1.0f / *keep_prob_;
   return KRET_OK;
 }
 
@@ -116,7 +107,7 @@ bool DropoutNdCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inpu
   auto output = GetDeviceAddress<T>(outputs, kIndex0);
   auto mask = GetDeviceAddress<bool>(outputs, kIndex1);
   // When keep_prob equal to 0.0, output default to zero, mask default to false.
-  if (std::equal_to<float>()(keep_prob_, 0)) {
+  if (std::equal_to<float>()(*keep_prob_, 0)) {
     auto ret = memset_s(output, outputs.at(kIndex0)->size(), 0, outputs.at(kIndex0)->size());
     if (ret != EOK) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', it does memset_s error.";
@@ -165,17 +156,41 @@ bool DropoutNdCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inpu
 const std::vector<std::pair<KernelAttr, DropoutNdCpuKernelMod::KernelRunFunc>> &DropoutNdCpuKernelMod::GetFuncList()
   const {
   static const std::vector<std::pair<KernelAttr, DropoutNdCpuKernelMod::KernelRunFunc>> func_list = {
-    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeBool),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt8)
+       .AddOutputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeInt8)
+       .AddOutputAttr(kNumberTypeBool),
      &DropoutNdCpuKernelMod::LaunchKernel<int8_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeBool),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt16)
+       .AddOutputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeInt16)
+       .AddOutputAttr(kNumberTypeBool),
      &DropoutNdCpuKernelMod::LaunchKernel<int16_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeInt32)
+       .AddOutputAttr(kNumberTypeBool),
      &DropoutNdCpuKernelMod::LaunchKernel<int>},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeBool),
      &DropoutNdCpuKernelMod::LaunchKernel<int64_t>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeBool),
      &DropoutNdCpuKernelMod::LaunchKernel<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeBool),
      &DropoutNdCpuKernelMod::LaunchKernel<double>},
   };
   return func_list;

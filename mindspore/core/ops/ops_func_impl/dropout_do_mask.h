@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_DROPOUT_DO_MASK_H_
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_DROPOUT_DO_MASK_H_
 
+#include <vector>
 #include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {

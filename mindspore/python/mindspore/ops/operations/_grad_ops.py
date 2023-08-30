@@ -571,7 +571,7 @@ class DepthwiseConv2dNativeBackpropInput(PrimitiveWithInfer):
 class DropoutGrad(Primitive):
     """
     The gradient of Dropout. During training, randomly zeroes some of the elements
-    of the input tensor with probability.  
+    of the input tensor with probability.
     """
 
     @prim_attr_register

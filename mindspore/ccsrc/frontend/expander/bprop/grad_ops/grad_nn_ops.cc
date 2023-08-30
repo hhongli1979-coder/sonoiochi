@@ -508,7 +508,7 @@ REG_BPROP_BUILDER("BinaryCrossEntropy").SetUnusedInputs({i3}).SetBody(BODYFUNC(i
 
 REG_BPROP_BUILDER("DropoutGrad").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto mask = ib->GetInput(kIndex1);
-  auto keep_prob = ib->GetInput(kInput2)
+  auto keep_prob = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
   auto dy = dout;
   auto dx = ib->Emit(kDropoutGradOpName, {dy, mask, keep_prob});

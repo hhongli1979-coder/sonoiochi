@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "ops/ops_func_impl/dropout_grad.h"
+#include <vector>
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
 #include "abstract/dshape.h"

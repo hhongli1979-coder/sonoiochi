@@ -15,6 +15,7 @@
  */
 
 #include "ops/ops_func_impl/dropout.h"
+#include <set>
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
 #include "abstract/dshape.h"

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "ops/ops_func_impl/dropout_do_mask.h"
+#include <functional>
+#include <set>
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
 #include "abstract/dshape.h"
@@ -31,7 +33,6 @@ BaseShapePtr DropoutDoMaskFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   auto x_shape = input_args[kIndex0]->GetShape();
   auto mask_shape = input_args[kIndex1]->GetShape();
-  auto keep_prob_shape = input_args[kIndex2]->GetShape();
   auto x_shape_vector = x_shape->GetShapeVector();
   auto mask_shape_vector = mask_shape->GetShapeVector();
 
@@ -127,5 +128,3 @@ int32_t DropoutDoMaskFuncImpl::CheckValidation(const PrimitivePtr &primitive,
 }
 }  // namespace ops
 }  // namespace mindspore
-
-// 101-115有问题
