@@ -462,7 +462,7 @@ def get_bias_add_grad_vmap_rule(prim, axis_size):
 
 
 @vmap_rules_getters.register(P.Dropout)
-def get_dropout_nd_vmap_rule(prim, axis_size):
+def get_dropout_vmap_rule(prim, axis_size):
     """VmapRule for 'Dropout' operation."""
     dropout_nd_dim = 4
 

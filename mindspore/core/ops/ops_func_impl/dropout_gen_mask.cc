@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 #include "ops/ops_func_impl/dropout_gen_mask.h"
+#include <limits>
+#include <memory>
+#include <algorithm>
+#include <set>
 #include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
 #include "abstract/dshape.h"
@@ -119,8 +123,8 @@ BaseShapePtr DropoutGenMaskFuncImpl::InferShape(const PrimitivePtr &primitive,
     auto shape = shape_base->cast<abstract::ShapePtr>();
     MS_EXCEPTION_IF_NULL(shape);
     if (shape->shape().size() != 1) {
-      MS_EXCEPTION(TypeError) << "For '" << op_name
-                              << "', input 'shape' must be a 1-D Tensor, but got " << shape->shape().size() << "-D Tensor.";
+      MS_EXCEPTION(TypeError) << "For '" << op_name << "', input 'shape' must be a 1-D Tensor, but got "
+                              << shape->shape().size() << "-D Tensor.";
     }
     ShapeVector any_shape{abstract::Shape::kShapeDimAny};
     return std::make_shared<abstract::Shape>(any_shape);
