@@ -38,6 +38,21 @@ def jit_div(a, b):
     return a / b
 
 
+TEST_CASES =  [
+    (11, 10, 5),
+    (10.0, 11.0, 5),
+    (20, 11.0, 5),
+    (2.0, Tensor(np.ones((2, 3)).astype(np.float32)), 0),
+    (Tensor(ops.fill(np.float32, (2, 3), 8)), 2.0, 0),
+    (Tensor(ops.fill(np.float32, (2, 3), 8)), Tensor(
+        np.ones((2, 3)).astype(np.float32)), 0),
+    ((1.0, 2.0, 3.0), Tensor(np.ones((2, 3)).astype(np.float32)), 0),
+    (Tensor(np.ones((2, 3)).astype(np.float32)), (1.0, 2.0, 3.0), 0),
+    ([1.0, 2.0, 3.0], Tensor(np.ones((2, 3)).astype(np.float32)), 0),
+    (Tensor(np.ones((2, 3)).astype(np.float32)), [1.0, 2.0, 3.0], 0)
+]
+
+
 class TestDiv:
     funcs = [div]
     ms_funcs = [jit_div]
@@ -59,18 +74,7 @@ class TestDiv:
     @pytest.mark.env_onecard
     @pytest.mark.parametrize('func', [f for f in funcs])
     @pytest.mark.parametrize('ms_func', [mf for mf in ms_funcs])
-    @pytest.mark.parametrize('a, b, error', [
-        (11, 10, 5),
-        (10.0, 11.0, 5),
-        (20, 11.0, 5),
-        (2.0, Tensor(np.ones((2, 3)).astype(np.float32)), 0),
-        (Tensor(ops.fill(np.float32, (2, 3), 8)), 2.0, 0),
-        (Tensor(ops.fill(np.float32, (2, 3), 8)), Tensor(
-            np.ones((2, 3)).astype(np.float32)), 0),
-        ((1.0, 2.0, 3.0), Tensor(np.ones((2, 3)).astype(np.float32)), 0),
-        (Tensor(np.ones((2, 3)).astype(np.float32)), (1.0, 2.0, 3.0), 0),
-        ([1.0, 2.0, 3.0], Tensor(np.ones((2, 3)).astype(np.float32)), 0),
-        (Tensor(np.ones((2, 3)).astype(np.float32)), [1.0, 2.0, 3.0], 0)
-    ])
-    def test_div_cases(self, func, ms_func, a, b, error):
+    @pytest.mark.parametrize('test_data', TEST_CASES)
+    def test_div_cases(self, func, ms_func, test_data):
+        a, b, error = test_data
         self.generic_div_test(func, ms_func, a, b, error)

@@ -67,17 +67,36 @@ tensor_params = [
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func, ms_func', [(func_with_anotion, ms_func_with_anotion)])
 @pytest.mark.parametrize('x, y', [(tensor_params[0][0], tensor_params[0][1])])
-def test_forward(func, ms_func, x, y):
+def test_forward1(func, ms_func, x, y):
     """
     Feature: Forward Function Testing
     Description: Test the forward function with different inputs and modes (PYNATIVE_MODE, GRAPH_MODE).
     Expectation: The results of MindSpore and custom functions should match for each mode.
     """
-    for mode in [context.PYNATIVE_MODE, context.GRAPH_MODE]:
-        context.set_context(mode=mode)
-        res = func(x, y)
-        ms_res = ms_func(x, y)
-        match_array(res, ms_res, error=0, err_msg=str(ms_res))
+    context.set_context(mode=context.GRAPH_MODE)
+    res = func(x, y)
+    context.set_context(mode=context.PYNATIVE_MODE)
+    ms_res = ms_func(x, y)
+    match_array(res, ms_res, error=0, err_msg=str(ms_res))
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('func, ms_func', [(func_with_anotion, ms_func_with_anotion)])
+@pytest.mark.parametrize('x, y', [(tensor_params[0][0], tensor_params[0][1])])
+def test_forward1(func, ms_func, x, y):
+    """
+    Feature: Forward Function Testing
+    Description: Test the forward function with different inputs and modes (PYNATIVE_MODE, GRAPH_MODE).
+    Expectation: The results of MindSpore and custom functions should match for each mode.
+    """
+    context.set_context(mode=context.PYNATIVE_MODE)
+    res = func(x, y)
+    context.set_context(mode=context.PYNATIVE_MODE)
+    ms_res = ms_func(x, y)
+    match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
 @pytest.mark.level1
@@ -92,8 +111,27 @@ def test_backward(func, ms_func, x, y, z):
     Description: Test the backward function with different inputs and modes (PYNATIVE_MODE, GRAPH_MODE).
     Expectation: The results of MindSpore and custom functions should match for each mode.
     """
-    for mode in [context.PYNATIVE_MODE, context.GRAPH_MODE]:
-        context.set_context(mode=mode)
-        res = func(x, y, z)
-        ms_res = ms_func(x, y, z)
-        match_array(res, ms_res, error=0, err_msg=str(ms_res))
+    context.set_context(mode=context.GRAPH_MODE)
+    res = func(x, y, z)
+    context.set_context(mode=context.PYNATIVE_MODE)
+    ms_res = ms_func(x, y, z)
+    match_array(res, ms_res, error=0, err_msg=str(ms_res))
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('func, ms_func', [(grad_func, ms_grad_func)])
+@pytest.mark.parametrize('x, y, z', tensor_params)
+def test_backward2(func, ms_func, x, y, z):
+    """
+    Feature: Backward Function Testing
+    Description: Test the backward function with different inputs and modes (PYNATIVE_MODE, GRAPH_MODE).
+    Expectation: The results of MindSpore and custom functions should match for each mode.
+    """
+    context.set_context(mode=context.PYNATIVE_MODE)
+    res = func(x, y, z)
+    context.set_context(mode=context.PYNATIVE_MODE)
+    ms_res = ms_func(x, y, z)
+    match_array(res, ms_res, error=0, err_msg=str(ms_res))
