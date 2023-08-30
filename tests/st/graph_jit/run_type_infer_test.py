@@ -1,3 +1,4 @@
+import pytest
 from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable
 from mindspore import Tensor, jit
 import mindspore.common.dtype as mstype
@@ -76,6 +77,10 @@ def func(self, x):
     return {e: d, **self, "rec_tuple": x}
 
 
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_self_reference():
     """
     Feature: Self Reference Test
@@ -117,6 +122,10 @@ def dict_test(self: dict, **kwvargs):
     return self
 
 
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_dict_update():
     """
     Feature: Dictionary Update Test
@@ -169,6 +178,10 @@ def slice_test(x):
     return a, b, c, d, e, f
 
 
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_slice():
     """
     Feature: Slice Test
@@ -201,6 +214,10 @@ def builtin_func_test(x, *args):
     return a, b, c, d, e, f, g, h, i, j, k, l, m
 
 
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_builtin_func():
     """
     Feature: Builtin Function Test
