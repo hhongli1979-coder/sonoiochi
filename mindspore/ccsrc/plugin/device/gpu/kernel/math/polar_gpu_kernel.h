@@ -24,7 +24,7 @@
 #include <utility>
 #include <algorithm>
 #include <functional>
-#include "mindspore/core/ops/polar.h"
+#include "mindspore/core/ops/gen_lite_ops.h"
 #include "abstract/utils.h"
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
