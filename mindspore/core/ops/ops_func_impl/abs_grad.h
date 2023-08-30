@@ -23,6 +23,9 @@
 namespace mindspore {
 namespace ops {
 class MIND_API AbsGradFuncImpl : public EltwiseGradOpFuncImpl {};
+
+
+
 }  // namespace ops
 }  // namespace mindspore
 
