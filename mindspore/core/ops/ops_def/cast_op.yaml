@@ -1,0 +1,14 @@
+#operator cast
+cast:
+  args:
+    input_x:
+      dtype: tensor
+      type_cast: number
+    type:
+      dtype: int
+      arg_handler: dtype_to_enum
+  returns:
+    output:
+      dtype: tensor
+  function:
+    name: cast_
