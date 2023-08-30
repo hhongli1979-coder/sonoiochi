@@ -234,4 +234,10 @@ INPUT_MAP(Tril) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(Tril) = {{"diagonal", ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Tril) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Tril, kNameTril, ADPT_DESC(Tril))
+
+// SwinAttentionFFNV2
+INPUT_MAP(SwinAttentionFFNV2) = {{1, INPUT_DESC(A)}, {2, INPUT_DESC(C)}, {3, INPUT_DESC(B)}, {3, INPUT_DESC(Bias)}};
+ATTR_MAP(SwinAttentionFFNV2) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(SwinAttentionFFNV2) = {{0, OUTPUT_DESC(D)}};
+REG_ADPT_DESC(SwinAttentionFFNV2, kNameSwinAttentionFFNV2, ADPT_DESC(SwinAttentionFFNV2))
 }  // namespace mindspore::transform
