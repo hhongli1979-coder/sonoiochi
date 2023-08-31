@@ -31,7 +31,6 @@ void AscendBackendOptimizeACL(const std::shared_ptr<session::KernelGraph> &kerne
 void AscendBackendOptimizeGE(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 void AscendBackendOptimizeACLAfterKernelSelect(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph);
-void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 void AscendUnifyMindIR(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 void AscendOpAdaptation(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 void AscendUnfoldInputsForSpecialNodes(const std::shared_ptr<session::KernelGraph> &kernel_graph);
