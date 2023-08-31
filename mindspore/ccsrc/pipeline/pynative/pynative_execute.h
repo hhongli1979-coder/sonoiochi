@@ -28,7 +28,6 @@
 #include "ir/anf.h"
 #include "mindrt/include/fork_utils.h"
 
-
 namespace mindspore::pynative {
 namespace py = pybind11;
 
@@ -86,7 +85,8 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   void SetJitCompileStatus(bool is_compiling, const std::string &phase) const;
   void WaitBeforeFork();
   void ReinitAfterFork();
-  py::object RunSilceOpStub(const ValuePtr &input_v, const std::vector<ViewOpInfoPtr> &view_ops) const;
+  py::object RunSliceOpStub(const std::vector<ValuePtr> &input_v,
+                            const std::vector<SliceOpInfoPtr> &slice_op_infos) const;
 
  private:
   PyNativeExecutor() {

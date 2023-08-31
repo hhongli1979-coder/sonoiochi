@@ -41,9 +41,9 @@ void FrontendTask::SetException(const std::exception_ptr &e) {
 void SliceOpFrontendTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
                                      "Slice Op", false);
-  run_func_(input_value_, view_ops_, stub_output_);
-  input_value_ = nullptr;
-  view_ops_.clear();
+  run_func_(input_values_, slice_op_infos_, stub_output_);
+  input_values_.clear();
+  slice_op_infos_.clear();
   stub_output_ = nullptr;
 }
 

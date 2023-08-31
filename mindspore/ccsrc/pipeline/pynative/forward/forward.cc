@@ -449,6 +449,7 @@ void ForwardExecutor::RunContiguousTask(const tensor::TensorPtr &tensor, bool en
 
 bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
                                     const ops::StridesCalcFunc &strides_calc_func) {
+  MS_LOG(DEBUG) << "Start, op:" << op_run_info->base_op_run_info.op_name;
   auto storage_info = strides_calc_func(op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_value);
   if (storage_info.empty()) {
     MS_LOG(DEBUG) << "Not View op " << op_run_info->base_op_run_info.op_name;
@@ -460,13 +461,6 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
   InferOutputAbstract(op_run_info);
 
   CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
-  if (op_run_info->requires_grad) {
-    const auto &top_cell = grad()->top_cell();
-    for (size_t index = 0; index < op_run_info->input_size; ++index) {
-      const ValuePtr &input_object = op_run_info->op_grad_info->input_value[index];
-      PyNativeAlgo::DataConvert::ConvertValueToTensor(op_run_info, input_object, index, top_cell);
-    }
-  }
 
   auto view_value = op_run_info->op_grad_info->input_value[0];
   MS_EXCEPTION_IF_NULL(view_value);
@@ -481,6 +475,13 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
 
   KernelTaskType task_type = GetViewOpTaskType(op_run_info->base_op_run_info.op_name);
   PrepareViewOpOutputs(op_run_info, view_input_tensor, storage_info[0]);
+  if (op_run_info->requires_grad) {
+    const auto &top_cell = grad()->top_cell();
+    for (size_t index = 0; index < op_run_info->input_size; ++index) {
+      const ValuePtr &input_object = op_run_info->op_grad_info->input_value[index];
+      PyNativeAlgo::DataConvert::ConvertValueToTensor(op_run_info, input_object, index, top_cell);
+    }
+  }
   if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
     if (task_type == KernelTaskType::NORMAL_VIEW_TASK && !op_run_info->requires_grad) {
       return true;
@@ -493,30 +494,48 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
     ForwardRunViewKernelTask(op_run_info, task_type, false);
     ForwardOpGradImpl(op_run_info);
   }
+  MS_LOG(DEBUG) << "End";
   return true;
 }
 
-void ForwardExecutor::DispatchSilceOpFrontendTask(const ValuePtr &input_value,
-                                                  const std::vector<ViewOpInfoPtr> &view_ops,
+void ForwardExecutor::DispatchSilceOpFrontendTask(const std::vector<ValuePtr> &input_values,
+                                                  const std::vector<SliceOpInfoPtr> &slice_op_infos,
                                                   const stub::StubNodePtr &stub_output) {
   auto forward_task = std::make_shared<SliceOpFrontendTask>(
-    [this](const ValuePtr &input_value, const std::vector<ViewOpInfoPtr> &view_ops,
-           const stub::StubNodePtr &stub_output) { (void)RunSilceOpFrontend(input_value, view_ops, stub_output); },
-    input_value, view_ops, stub_output);
+    [this](const std::vector<ValuePtr> &input_values, const std::vector<SliceOpInfoPtr> &slice_op_infos,
+           const stub::StubNodePtr &stub_output) {
+      (void)RunSliceOpFrontend(input_values, slice_op_infos, stub_output);
+    },
+    input_values, slice_op_infos, stub_output);
   frontend_queue_->Push(forward_task);
 }
 
-ValuePtr ForwardExecutor::RunSilceOpFrontend(const ValuePtr &input_value, const std::vector<ViewOpInfoPtr> &view_ops,
+ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_values,
+                                             const std::vector<SliceOpInfoPtr> &slice_op_infos,
                                              const stub::StubNodePtr &stub_output) {
-  MS_EXCEPTION_IF_NULL(input_value);
+  if (input_values.empty()) {
+    MS_LOG(EXCEPTION) << "input_values is empty.";
+  }
 
-  auto view_tensor = input_value;
-  for (size_t i = 0; i < view_ops.size(); i++) {
-    auto view_op_info = view_ops[i];
+  MS_LOG(DEBUG) << "Start";
+
+  auto intermediate_tensor = input_values;
+  auto last_tensor = input_values[0];
+
+  for (size_t i = 0; i < slice_op_infos.size(); i++) {
+    auto view_op_info = slice_op_infos[i];
+    MS_EXCEPTION_IF_NULL(view_op_info);
+
+    auto data_idx = view_op_info->data_index;
+    if (data_idx >= intermediate_tensor.size()) {
+      MS_LOG(EXCEPTION) << "data_idx is out of bounds, data_idx:" << data_idx
+                        << " intermediate_tensor.size():" << intermediate_tensor.size();
+    }
+
     std::vector<ValuePtr> inputs;
-    (void)inputs.emplace_back(view_tensor);
-    (void)std::transform(view_op_info->inputs.cbegin(), view_op_info->inputs.cend(), std::back_inserter(inputs),
-                         [](const FastValuePtr &v) {
+    (void)inputs.emplace_back(intermediate_tensor[data_idx]);
+    (void)std::transform(view_op_info->slice_index_inputs.cbegin(), view_op_info->slice_index_inputs.cend(),
+                         std::back_inserter(inputs), [](const FastValuePtr &v) {
                            if (v->is_int()) {
                              return MakeValue(v->int_value());
                            } else {
@@ -524,11 +543,9 @@ ValuePtr ForwardExecutor::RunSilceOpFrontend(const ValuePtr &input_value, const 
                            }
                          });
 
-    // inputs.insert(inputs.end(), view_op_info->inputs.begin(), view_op_info->inputs.end());
-
     // Only last op need to update stub node.
-    auto cur_op_stub_output = (i + 1 == view_ops.size() ? stub_output : nullptr);
-    auto op_run_info = GenerateSliceOpRunInfo(view_op_info->view_op_name, inputs, stub_output);
+    auto cur_op_stub_output = (i + 1 == slice_op_infos.size() ? stub_output : nullptr);
+    auto op_run_info = GenerateSliceOpRunInfo(view_op_info->slice_op_name, inputs, cur_op_stub_output);
     PyNativeAlgo::Common::StubNodeToValue(op_run_info);
 
     auto strides_calc_info =
@@ -538,9 +555,11 @@ ValuePtr ForwardExecutor::RunSilceOpFrontend(const ValuePtr &input_value, const 
       continue;
     }
     ProcessViewOp(op_run_info, strides_calc_info.value());
-    view_tensor = op_run_info->real_out;
+    intermediate_tensor[data_idx] = op_run_info->real_out;
+    last_tensor = op_run_info->real_out;
   }
-  return view_tensor;
+  MS_LOG(DEBUG) << "End";
+  return last_tensor;
 }
 
 void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
@@ -615,9 +634,28 @@ void ForwardExecutor::OpRunInfoUsePrimC(const FrontendOpRunInfoPtr &op_run_info)
   }
 }
 
+PrimitivePtr ForwardExecutor::GetSlicePrimFromCache(const std::string &op_name) {
+  auto iter = slice_prim_cache_.find(op_name);
+  if (iter != slice_prim_cache_.end()) {
+    return iter->second;
+  }
+
+  auto prim = std::make_shared<Primitive>(op_name);
+  if (op_name == kStridedSliceOpName) {
+    int64_t v = 0;
+    prim->set_attr(kAttrBeginMask, MakeValue(v));
+    prim->set_attr(kAttrEndMask, MakeValue(v));
+    prim->set_attr(kAttrEllipsisMask, MakeValue(v));
+    prim->set_attr(kAttrNewAxisMask, MakeValue(v));
+    prim->set_attr(kAttrShrinkAxisMask, MakeValue(v));
+  }
+  slice_prim_cache_[op_name] = prim;
+  return prim;
+}
+
 FrontendOpRunInfoPtr ForwardExecutor::GenerateSliceOpRunInfo(const std::string &op_name,
                                                              const std::vector<ValuePtr> &inputs,
-                                                             const stub::StubNodePtr &stub_output) const {
+                                                             const stub::StubNodePtr &stub_output) {
   const auto &op_run_info = std::make_shared<FrontendOpRunInfo>();
   op_run_info->base_op_run_info.op_name = op_name;
   op_run_info->requires_grad = grad()->RequiresGrad();
@@ -625,11 +663,13 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateSliceOpRunInfo(const std::string &
 
   // BroadCastTo需要设置属性，暂时每次create
   if (op_run_info->requires_grad) {
-    op_run_info->op_grad_info->op_prim = std::make_shared<Primitive>(op_name);
+    op_run_info->op_grad_info->op_prim = GetSlicePrimFromCache(op_name);
   }
   op_run_info->op_grad_info->input_value = inputs;
+  op_run_info->input_size = inputs.size();
   op_run_info->stub_output = stub_output;
   op_run_info->base_op_run_info.device_target = device_target_;
+  PyNativeAlgo::PyParser::PrepareOpGradInfo(op_run_info);
 
   return op_run_info;
 }
@@ -1027,6 +1067,7 @@ void ForwardExecutor::PrepareViewOpOutputs(const FrontendOpRunInfoPtr &op_run_in
 
   CreateViewOutputTensor(op_run_info, input_tensor, storage_info, &output_tensor);
   MS_EXCEPTION_IF_NULL(output_tensor);
+  // TODO 多输出场景修改
   op_run_info->real_out = output_tensor;
   UpdateOutputStubNodeValue(op_run_info);
 }
@@ -1038,15 +1079,21 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(storage_info);
 
-  auto output_tensor = std::make_shared<tensor::Tensor>(*input_tensor);
-  output_tensor->set_shape(storage_info->shape);
+  auto output_tensor = std::make_shared<tensor::Tensor>(input_tensor->data_type(), storage_info->shape);
   output_tensor->set_storage_info(storage_info);
   output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
   output_tensor->set_contiguous_callback([this](const tensor::Tensor *tensor) { RefreshTensorContiguous(tensor); });
+
+  if (input_tensor->address_future() != nullptr) {
+    output_tensor->set_address_future(input_tensor->address_future());
+  } else {
+    output_tensor->set_device_address(input_tensor->device_address());
+  }
   if (op_run_info->requires_grad) {
     output_tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>());
     output_tensor->auto_grad_meta_data()->set_grad_type(TensorGradType::kOpOutput);
   }
+  (void)op_run_info->base_op_run_info.output_tensors.emplace_back(output_tensor);
   *outputs = output_tensor;
 }
 
@@ -1093,6 +1140,7 @@ void ForwardExecutor::ClearRes() {
   infer_operation()->ClearConstFlagPrimCache();
   std::stack<CellPtr>().swap(forward_cell_stack_);
   mindrt_backends_.clear();
+  slice_prim_cache_.clear();
 }
 }  // namespace pynative
 }  // namespace mindspore

@@ -65,6 +65,7 @@ enum class ValueTransferType {
   kFormatIndexTensor,
   kGetitemByBoolTensor,
   kSetitemByBoolTensor,
+  kJustReturn,
   kRaiseIndexError
 };
 
@@ -329,10 +330,9 @@ class TensorIndex final {
   static py::object GetItemByList(const ShapeVector &data_shape, const TensorIndex &tensor_index);
   static py::object GetItemByTuple(const ShapeVector &data_shape, const std::vector<TensorIndex> &tensor_indexes);
   static py::object GetItemByBool(const ShapeVector &data_shape, bool index);
-  static py::object GetItemByNumber(const ShapeVector &data_shape, int64_t index);
+  static py::object GetItemByNumber(const ValuePtr &data_value, const ShapeVector &data_shape, int64_t index);
   static py::object GetItemBySlice(const ShapeVector &data_shape, const TensorIndex &py_index);
   static py::object GetItemIndexInfo(const py::object &data, const py::object &index, const py::bool_ &is_ascend);
-  static py::object GetItemIndexInfoDemo(const py::object &data, const py::object &index, const py::bool_ &is_ascend);
 
   static py::object SetItemByNumber(const ShapeVector &data_shape, const TypePtr &data_type, bool is_parameter,
                                     const TensorIndex &tensor_index, const TensorIndexType &py_value_type);

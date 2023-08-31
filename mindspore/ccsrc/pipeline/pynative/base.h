@@ -150,7 +150,7 @@ struct InputArgsInfo {
 using InputArgsInfoPtr = std::shared_ptr<InputArgsInfo>;
 
 class FastValue {
-public:
+ public:
   FastValue() = default;
   ~FastValue() = default;
 
@@ -168,11 +168,14 @@ public:
 };
 using FastValuePtr = std::shared_ptr<FastValue>;
 
-struct ViewOpInfo {
-  std::string view_op_name;
-  std::vector<FastValuePtr> inputs;
+struct SliceOpInfo {
+  SliceOpInfo() = default;
+  ~SliceOpInfo() = default;
+  std::string slice_op_name;
+  size_t data_index{0};
+  std::vector<FastValuePtr> slice_index_inputs;
 };
-using ViewOpInfoPtr = std::shared_ptr<ViewOpInfo>;
+using SliceOpInfoPtr = std::shared_ptr<SliceOpInfo>;
 
 }  // namespace pynative
 }  // namespace mindspore

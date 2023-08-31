@@ -122,18 +122,18 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   return node.first;
 }
 
-py::object PyNativeExecutor::RunSilceOpStub(const ValuePtr &input_value,
-                                            const std::vector<ViewOpInfoPtr> &view_ops) const {
+py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_values,
+                                            const std::vector<SliceOpInfoPtr> &slice_op_infos) const {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
   if (!forward_executor()->EnablePipeline("")) {
     forward_executor()->WaitForwardTask();
-    auto ret = forward_executor()->RunSilceOpFrontend(input_value, view_ops, nullptr);
+    auto ret = forward_executor()->RunSliceOpFrontend(input_values, slice_op_infos, nullptr);
     return PyNativeAlgo::DataConvert::ValueToPyObj(ret);
   }
   auto top_type = kTensorType;
   auto node = stub::MakeTopNode(top_type);
   GilReleaseWithCheck release_gil;
-  forward_executor()->DispatchSilceOpFrontendTask(input_value, view_ops, node.second);
+  forward_executor()->DispatchSilceOpFrontendTask(input_values, slice_op_infos, node.second);
   return node.first;
 }
 

@@ -59,9 +59,10 @@ class ForwardExecutor {
   // If sub is true, this function will not convert StubTensor to Tensor.
   // Used to reduce the overhead of StubTensor WaitValue.
   FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args, bool stub = false);
-  ValuePtr RunSilceOpFrontend(const ValuePtr &input_value, const std::vector<ViewOpInfoPtr> &view_ops,
-                              const stub::StubNodePtr &stub_output);
-  void DispatchSilceOpFrontendTask(const ValuePtr &input_value, const std::vector<ViewOpInfoPtr> &view_ops,
+  ValuePtr RunSliceOpFrontend(const std::vector<ValuePtr> &input_values,
+                              const std::vector<SliceOpInfoPtr> &slice_op_infos, const stub::StubNodePtr &stub_output);
+  void DispatchSilceOpFrontendTask(const std::vector<ValuePtr> &input_values,
+                                   const std::vector<SliceOpInfoPtr> &slice_op_infos,
                                    const stub::StubNodePtr &stub_output);
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
   void ClearNodeAbsMap() const;
@@ -145,8 +146,9 @@ class ForwardExecutor {
   void CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
                                        const size_t &input_idx, bool enable_async);
   void RunContiguousTask(const tensor::TensorPtr &tensor, bool enable_async);
+  PrimitivePtr GetSlicePrimFromCache(const std::string &op_name);
   FrontendOpRunInfoPtr GenerateSliceOpRunInfo(const std::string &op_name, const std::vector<ValuePtr> &inputs,
-                                              const stub::StubNodePtr &stub_output) const;
+                                              const stub::StubNodePtr &stub_output);
 
  private:
   bool init_{false};
@@ -162,6 +164,7 @@ class ForwardExecutor {
   MindrtBackendMap mindrt_backends_;
   AsyncQueuePtr frontend_queue_;
   AsyncQueuePtr backend_queue_;
+  mindspore::HashMap<std::string, PrimitivePtr> slice_prim_cache_;
 };
 }  // namespace pynative
 }  // namespace mindspore
