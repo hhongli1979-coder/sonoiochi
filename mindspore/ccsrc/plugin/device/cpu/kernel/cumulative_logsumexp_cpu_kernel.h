@@ -51,6 +51,7 @@ class CumulativeLogsumexpCpuKernelMod : public NativeCpuKernelMod {
   ShapeVector shape_;
   bool exclusive_{false};
   bool reverse_{false};
+  int64_t axis_{0};
   TypeId dtype_{kTypeUnknown};
 };
 }  // namespace kernel

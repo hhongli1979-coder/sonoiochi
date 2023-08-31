@@ -21,11 +21,10 @@
 #include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/mkldnn/mkl_cpu_kernel.h"
-#include "mindspore/core/ops/cumulative_logsumexp.h"
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kCumulativeLogsumexpInputsNum = 2;
+constexpr size_t kCumulativeLogsumexpInputsNum = 4;
 constexpr size_t kCumulativeLogsumexpOutputsNum = 1;
 constexpr size_t kAxisDimension = 1;
 constexpr size_t kAxisShapeSize = 1;
@@ -39,8 +38,9 @@ bool CumulativeLogsumexpCpuKernelMod::Init(const std::vector<KernelTensor *> &in
                                            const std::vector<KernelTensor *> &outputs) {
   shape_ = inputs[kInputIndex0]->GetShapeVector();
   dtype_ = inputs[kInputIndex0]->dtype_id();
-  exclusive_ = GetValue<bool>(primitive_->GetAttr(ops::kExclusive));
-  reverse_ = GetValue<int64_t>(primitive_->GetAttr(ops::kReverse));
+  // exclusive_ = GetValue<bool>(primitive_->GetAttr(ops::kExclusive));
+  // reverse_ = GetValue<int64_t>(primitive_->GetAttr(ops::kReverse)); //为啥这里是int64_t?
+
   return true;
 }
 
@@ -51,8 +51,12 @@ int CumulativeLogsumexpCpuKernelMod::Resize(const std::vector<KernelTensor *> &i
     return ret;
   }
 
-  shape_ = inputs[kInputIndex0]->GetShapeVector();
-  dtype_ = inputs[kInputIndex0]->dtype_id();
+  // shape_ = inputs[kInputIndex0]->GetShapeVector();
+  // dtype_ = inputs[kInputIndex0]->dtype_id();
+
+  axis_ = inputs[kIndex1]->GetValueWithCheck<int64_t>();
+  exclusive_ = inputs[kIndex2]->GetValueWithCheck<bool>();
+  reverse_ = inputs[kIndex3]->GetValueWithCheck<bool>();
   return KRET_OK;
 }
 
@@ -144,25 +148,25 @@ template <typename T>
 void CumulativeLogsumexpCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                                    const std::vector<KernelTensor *> &outputs) {
   auto *input_data = static_cast<T *>(inputs[kIndex0]->device_ptr());
-  auto axis_ = static_cast<int32_t *>(inputs[kIndex1]->device_ptr());
+  // auto axis_ = static_cast<int32_t *>(inputs[kIndex1]->device_ptr());
   auto *output_data = static_cast<T *>(outputs[kIndex0]->device_ptr());
   size_t lens = inputs[kIndex0]->size() > 0 ? static_cast<size_t>(inputs[kIndex0]->size() / sizeof(T)) : 1;
-  auto task = [this, input_data, axis_, output_data](const size_t start, const size_t end) {
+  auto task = [this, input_data, output_data](const size_t start, const size_t end) {
     int32_t x_rank = SizeToInt(shape_.size());
-    if (axis_[0] >= x_rank || axis_[0] < -x_rank) {
+    if (axis_ >= x_rank || axis_ < -x_rank) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", 'axis' must be in range [" << -x_rank << ", " << x_rank
-                        << "), but got: " << axis_[0];
+                        << "), but got: " << axis_;
     }
-    if (axis_[0] < 0) {
-      axis_[0] += x_rank;
+    if (axis_ < 0) {
+      axis_ += x_rank;
     }
     uint32_t inner = 1;
-    uint32_t depth = static_cast<uint32_t>(shape_[IntToSize(axis_[0])]);
+    uint32_t depth = static_cast<uint32_t>(shape_[IntToSize(axis_)]);
     uint32_t outer = 1;
-    for (size_t i = 0; i < IntToSize(axis_[0]); i++) {
+    for (size_t i = 0; i < IntToSize(axis_); i++) {
       inner *= static_cast<uint32_t>(shape_[i]);
     }
-    for (size_t i = IntToSize(axis_[0]) + 1; i < shape_.size(); i++) {
+    for (size_t i = IntToSize(axis_) + 1; i < shape_.size(); i++) {
       outer *= static_cast<uint32_t>(shape_[i]);
     }
     CumulativeProcess<T>(input_data, output_data, outer, inner, depth);
@@ -171,10 +175,24 @@ void CumulativeLogsumexpCpuKernelMod::LaunchKernel(const std::vector<KernelTenso
 }
 
 std::vector<KernelAttr> CumulativeLogsumexpCpuKernelMod::GetOpSupport() {
-  std::vector<KernelAttr> support_list = {
-    KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
-    KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-    KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64)};
+  std::vector<KernelAttr> support_list = {KernelAttr()
+                                            .AddInputAttr(kNumberTypeFloat16)
+                                            .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                                            .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+                                            .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+                                            .AddOutputAttr(kNumberTypeFloat16),
+                                          KernelAttr()
+                                            .AddInputAttr(kNumberTypeFloat32)
+                                            .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                                            .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+                                            .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+                                            .AddOutputAttr(kNumberTypeFloat32),
+                                          KernelAttr()
+                                            .AddInputAttr(kNumberTypeFloat64)
+                                            .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                                            .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+                                            .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+                                            .AddOutputAttr(kNumberTypeFloat64)};
   return support_list;
 }
 
