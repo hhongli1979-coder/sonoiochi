@@ -38,7 +38,7 @@ def jit_div(a, b):
     return a / b
 
 
-TEST_CASES =  [
+TEST_CASES = [
     (11, 10, 5),
     (10.0, 11.0, 5),
     (20, 11.0, 5),
