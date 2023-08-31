@@ -846,6 +846,13 @@ DeviceAddressPtr AnfRuntimeAlgorithm::GetMutableOutputAddr(const AnfNodePtr &nod
   return addr;
 }
 
+KernelTensorPtr AnfRuntimeAlgorithm::GetOutputKernelTensor(const AnfNodePtr &node, size_t output_idx,
+                                                           bool skip_nop_node) {
+  auto device_address = GetOutputAddr(node, output_idx, skip_nop_node);
+  MS_EXCEPTION_IF_NULL(device_address);
+  return device_address->kernel_tensor();
+}
+
 // get output device addr of anf_node
 bool AnfRuntimeAlgorithm::OutputAddrExist(const AnfNodePtr &node, size_t output_idx, bool skip_nop_node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -882,6 +889,33 @@ DeviceAddressPtr AnfRuntimeAlgorithm::GetPrevNodeMutableOutputAddr(const AnfNode
                                                                    bool skip_nop_node) {
   KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(anf_node, input_idx);
   return AnfRuntimeAlgorithm::GetMutableOutputAddr(kernel_with_index.first, kernel_with_index.second, skip_nop_node);
+}
+
+KernelTensorPtr AnfRuntimeAlgorithm::GetPrevNodeOutputKernelTensor(const AnfNodePtr &node, size_t input_idx,
+                                                                   bool skip_nop_node) {
+  auto device_address = GetPrevNodeOutputAddr(node, input_idx, skip_nop_node);
+  MS_EXCEPTION_IF_NULL(device_address);
+  return device_address->kernel_tensor();
+}
+
+std::vector<KernelTensor *> AnfRuntimeAlgorithm::GetAllInputKernelTensors(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
+  std::vector<KernelTensor *> input_kernel_tensors(input_num);
+  for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
+    input_kernel_tensors[input_idx] = GetPrevNodeOutputKernelTensor(node, input_idx).get();
+  }
+  return input_kernel_tensors;
+}
+
+std::vector<KernelTensor *> AnfRuntimeAlgorithm::GetAllOutputKernelTensors(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  size_t output_num = AnfAlgo::GetOutputTensorNum(node);
+  std::vector<KernelTensor *> output_kernel_tensors(output_num);
+  for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
+    output_kernel_tensors[output_idx] = GetOutputKernelTensor(node, output_idx).get();
+  }
+  return output_kernel_tensors;
 }
 
 size_t AnfRuntimeAlgorithm::GetOutputAddressNum(const AnfNodePtr &node) {

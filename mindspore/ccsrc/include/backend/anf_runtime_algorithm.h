@@ -46,6 +46,8 @@ using DeviceAddressPtr = device::DeviceAddressPtr;
 using Address = kernel::Address;
 using AddressPtr = kernel::AddressPtr;
 using kernel::KernelObjectType;
+using kernel::KernelTensor;
+using kernel::KernelTensorPtr;
 
 class BACKEND_EXPORT AnfRuntimeAlgorithm {
  public:
@@ -113,6 +115,8 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static DeviceAddressPtr GetMutableOutputAddr(const KernelWithIndex &node_output_index, bool skip_nop_node) {
     return GetMutableOutputAddr(node_output_index.first, node_output_index.second, skip_nop_node);
   }
+  // get output kernel tensor of anf_node
+  static KernelTensorPtr GetOutputKernelTensor(const AnfNodePtr &node, size_t output_idx, bool skip_nop_node = true);
   // check whether output addr is exist or not
   static bool OutputAddrExist(const AnfNodePtr &node, size_t output_idx, bool skip_nop_node = false);
   // check whether workspace addr is exist or not
@@ -122,6 +126,11 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
                                                     bool skip_nop_node = true);
   static DeviceAddressPtr GetPrevNodeMutableOutputAddr(const AnfNodePtr &anf_node, size_t input_idx,
                                                        bool skip_nop_node = true);
+  // get input kernel tensor of anf_node
+  static KernelTensorPtr GetPrevNodeOutputKernelTensor(const AnfNodePtr &node, size_t input_idx,
+                                                       bool skip_nop_node = true);
+  static std::vector<KernelTensor *> GetAllInputKernelTensors(const AnfNodePtr &node);
+  static std::vector<KernelTensor *> GetAllOutputKernelTensors(const AnfNodePtr &node);
   static size_t GetOutputAddressNum(const AnfNodePtr &node);
   // set output device addr of anf_node
   static void SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node);

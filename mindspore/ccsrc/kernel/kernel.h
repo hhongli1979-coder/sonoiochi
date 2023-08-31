@@ -142,11 +142,12 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
   // Constructor of KernelTensor by shape, type, value.
   KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value) {
-    if (shape) {
-      SetShape(shape);
-    }
     if (type) {
       SetType(type);
+    }
+    if (shape) {
+      // Note: for performance, the function `SetShape` uses type_id_, so need to SetType first.
+      SetShape(shape);
     }
     if (value) {
       SetValue(value);
@@ -171,11 +172,12 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value,
                mindspore::Format format, void *device_ptr, size_t size, const string &device_name, uint32_t device_id)
       : format_(format), device_ptr_(device_ptr), size_(size), device_name_(device_name), device_id_(device_id) {
-    if (shape) {
-      SetShape(shape);
-    }
     if (type) {
       SetType(type);
+    }
+    if (shape) {
+      // Note: for performance, the function `SetShape` uses type_id_, so need to SetType first.
+      SetShape(shape);
     }
     if (value) {
       SetValue(value);
@@ -271,8 +273,20 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   template <typename T, typename std::enable_if<std::is_scalar<std::decay_t<T>>::value>::type * = nullptr>
   std::optional<T> GetValue() {
     if (value_ && !value_->isa<ValueAny>()) {
+      // Get value store in a scalar tensor.
+      if (value_->isa<tensor::Tensor>()) {
+        auto tensor_ptr = value_->cast<tensor::TensorPtr>();
+        MS_EXCEPTION_IF_NULL(tensor_ptr);
+        size_t element_size = tensor_ptr->DataSize();
+        MS_EXCEPTION_IF_CHECK_FAIL((element_size == 1), "The element number of a scalar tensor should be 1, but got: " +
+                                                          std::to_string(element_size));
+        T *data_ptr = reinterpret_cast<T *>(tensor_ptr->data_c());
+        MS_EXCEPTION_IF_NULL(data_ptr);
+        return *data_ptr;
+      }
       return mindspore::GetValue<T>(value_);
     }
+
     if (host_value_.empty() && device_ptr_ == nullptr) {
       return std::nullopt;
     }
@@ -284,12 +298,26 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   template <typename T, typename std::enable_if<IsValidContainer<T>::value>::type * = nullptr>
   std::optional<T> GetValue() {
     if (value_ && !value_->isa<ValueAny>()) {
+      // Get array(vector or string) value store in a tensor.
+      if (value_->isa<tensor::Tensor>()) {
+        auto tensor_ptr = value_->cast<tensor::TensorPtr>();
+        MS_EXCEPTION_IF_NULL(tensor_ptr);
+        size_t element_size = tensor_ptr->DataSize();
+        T ret;
+        ret.reserve(element_size);
+        typename T::value_type *tensor_data = reinterpret_cast<typename T::value_type *>(tensor_ptr->data_c());
+        MS_EXCEPTION_IF_NULL(tensor_data);
+        ret.assign(tensor_data, tensor_data + element_size);
+        return ret;
+      }
       return mindspore::GetValue<T>(value_);
     }
+
     if (host_value_.empty() && device_ptr_ == nullptr) {
       return std::nullopt;
     }
     typename T::value_type *data = reinterpret_cast<typename T::value_type *>(host_value_.data());
+    MS_EXCEPTION_IF_NULL(data);
     size_t type_in_byte = GetTypeByte(dtype_);
     if (type_in_byte == 0) {
       // For kTypeNone or kTypeAny, return empty value.
@@ -321,28 +349,14 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     return std::nullopt;
   }
 
-  // Temp GetValueWithCheck
+  // Get the value in KernelTensor, return it if there is specific value, otherwise throw an exception.
   template <typename T>
   T GetValueWithCheck() {
-    mindspore::abstract::AbstractBasePtr abs = nullptr;
-    if (meta_type_ == kObjectTypeTuple) {
-      // Tuple
-      const TupleInfo &info = std::get<TupleInfo>(meta_);
-      abs = info.base_;
-    } else if (meta_type_ == kObjectTypeNumber) {
-      // Scalar
-      const ScalarInfo &info = std::get<ScalarInfo>(meta_);
-      abs = info.base_;
-    } else if (meta_type_ == kObjectTypeList) {
-      // List
-      const ListInfo &info = std::get<ListInfo>(meta_);
-      abs = info.base_;
-    } else {
-      MS_LOG(EXCEPTION) << "Not support " << meta_type_;
+    auto value_opt = GetValue<T>();
+    if (!value_opt.has_value()) {
+      MS_LOG(EXCEPTION) << "Get value failed, there is no any value in KernelTensor.";
     }
-    auto value = abs->BuildValue();
-    T v = mindspore::GetValue<T>(value);
-    return v;
+    return value_opt.value();
   }
 
   // Get the data format.
@@ -464,7 +478,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
  private:
   // Set the element data type to KernelTensor for Sequence type(Tuple or List).
-  void SetSequenceDType(const TypePtrList &element_types);
+  void SetSequenceDType(const TypePtr &element_type);
 
   // The flatten shape vector for Tensor/Scalar/Tuple/List.
   // 1. For Tensor type, means its shape. For example, a Tensor with shape (8, 16), shape_vector_ is {8, 16}.
@@ -543,11 +557,18 @@ class BACKEND_EXPORT KernelMod {
     return true;
   }
 
+  inline bool Init(const PrimitivePtr &primitive, const std::vector<KernelTensor *> &inputs,
+                   const std::vector<KernelTensor *> &outputs) {
+    primitive_ = primitive;
+    MS_EXCEPTION_IF_NULL(primitive_);
+    kernel_name_ = primitive_->name();
+
+    return Init(inputs, outputs);
+  }
+
   // Resize() is for validating input/output shape and calculating the workspace size, framework will invoke this
   // routine after infer shape.
-  virtual int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-    return KRET_OK;
-  }
+  virtual int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
 
   virtual bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                       const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
@@ -578,6 +599,9 @@ class BACKEND_EXPORT KernelMod {
   void set_inputs_addr(const std::vector<AddressPtr> &addr) { inputs_addr_ = addr; }
   void set_workspaces_addr(const std::vector<AddressPtr> &addr) { workspaces_addr_ = addr; }
   void set_outputs_addr(const std::vector<AddressPtr> &addr) { outputs_addr_ = addr; }
+
+  const PrimitivePtr &primitive() const { return primitive_; }
+  const std::string &kernel_name() const { return kernel_name_; }
 
   // =======================Old interface, will deleted after all kernel modified used new interface=================
   KernelMod() {}
