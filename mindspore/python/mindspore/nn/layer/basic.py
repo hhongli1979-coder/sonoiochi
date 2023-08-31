@@ -170,8 +170,10 @@ class Dropout(Cell):
             logger.warning(
                 "This parameter `dtype` will be deleted or invisible in the future. Please don't use it.")
         if p is None:
-            logger.warning("For Dropout, this parameter `keep_prob` will be deprecated, please use `p` instead.")
-            Validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
+            logger.warning(
+                "For Dropout, this parameter `keep_prob` will be deprecated, please use `p` instead.")
+            Validator.check_value_type('keep_prob', keep_prob, [
+                                       float], self.cls_name)
             if keep_prob <= 0 or keep_prob > 1:
                 raise ValueError(f"For '{self.cls_name}', the 'keep_prob' must be a number in range (0, 1], "
                                  f"but got {keep_prob}.")
@@ -196,7 +198,8 @@ class Dropout(Cell):
 
     def extend_repr(self):
         if self.p is None:
-            logger.warning("For Dropout, this parameter `keep_prob` will be deprecated, please use `p` instead.")
+            logger.warning(
+                "For Dropout, this parameter `keep_prob` will be deprecated, please use `p` instead.")
             return f'keep_prob={self.keep_prob}'
         return f'p={self.p}'
 
@@ -471,7 +474,8 @@ def check_dense_input_shape(x, prim_name=None):
     """ check the shape of inputs"""
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if len(x) < 2:
-        raise ValueError(f"{msg_prefix} dimension of 'x' should not be less than 2, but got {len(x)}.")
+        raise ValueError(
+            f"{msg_prefix} dimension of 'x' should not be less than 2, but got {len(x)}.")
 
 
 class Identity(Cell):
@@ -502,7 +506,7 @@ class Identity(Cell):
         """Initialize Identity."""
         super(Identity, self).__init__()
 
-    def construct(self, x):
+    def construct(self, x, *args, **kwargs):
         return x
 
 
@@ -1158,7 +1162,8 @@ class Triu(Cell):
 @_primexpr
 def _get_matrix_diag_assist(x_shape, x_dtype):
     """Get matrix diag assist"""
-    Validator.check_int(len(x_shape), 1, Validator.GE, "x rank", "_get_matrix_diag_assist")
+    Validator.check_int(len(x_shape), 1, Validator.GE,
+                        "x rank", "_get_matrix_diag_assist")
     base_eye = F.reshape(
         F.eye(x_shape[-1], x_shape[-1], x_dtype), (x_shape[-1] * x_shape[-1],))
     if len(x_shape) == 1:
@@ -1173,7 +1178,8 @@ def _get_matrix_diag_assist(x_shape, x_dtype):
 @constexpr
 def _get_matrix_diag_part_assist(x_shape, x_dtype):
     """Get matrix diag part assist"""
-    Validator.check_int(len(x_shape), 2, Validator.GE, "x rank", "_get_matrix_diag_part_assist")
+    Validator.check_int(len(x_shape), 2, Validator.GE,
+                        "x rank", "_get_matrix_diag_part_assist")
     base_eye = F.reshape(
         F.eye(x_shape[-2], x_shape[-1], x_dtype), (x_shape[-2] * x_shape[-1],))
     if len(x_shape) <= 2:
@@ -1289,7 +1295,8 @@ class MatrixSetDiag(Cell):
 
 @constexpr
 def _check_input_dim(axis, dim, cls_name):
-    Validator.check_int_range(axis, -dim, dim, Validator.INC_LEFT, 'axis', cls_name)
+    Validator.check_int_range(
+        axis, -dim, dim, Validator.INC_LEFT, 'axis', cls_name)
 
 
 class Roll(Cell):
@@ -1317,8 +1324,10 @@ class Roll(Cell):
         if not isinstance(self.shift, (list, tuple)):
             self.shift = [self.shift]
         if context.get_context("device_target") == "GPU":
-            Validator.check_int(len(self.shift), 1, Validator.GE, "shift", "Roll")
-            Validator.check_int(len(self.axis), 1, Validator.GE, "axis", "Roll")
+            Validator.check_int(len(self.shift), 1,
+                                Validator.GE, "shift", "Roll")
+            Validator.check_int(len(self.axis), 1,
+                                Validator.GE, "axis", "Roll")
             for s_axis in self.axis:
                 Validator.check_is_int(s_axis, "axis", "Roll")
             for s_shift in self.shift:
