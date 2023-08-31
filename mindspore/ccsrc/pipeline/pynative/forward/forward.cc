@@ -884,7 +884,14 @@ void ForwardExecutor::CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op
   const size_t input_idx = 0;
   auto input_tensor = op_run_info->base_op_run_info.input_tensor[input_idx];
   MS_EXCEPTION_IF_NULL(input_tensor);
-  if (input_tensor->address_future() != nullptr || input_tensor->device_address() != nullptr) {
+  auto check_device_address = [&]() {
+    return input_tensor->address_future() != nullptr || input_tensor->device_address() != nullptr;
+  };
+  if (check_device_address()) {
+    return;
+  }
+  backend_queue_->Wait();
+  if (check_device_address()) {
     return;
   }
 
@@ -898,7 +905,6 @@ void ForwardExecutor::CreateInputAddressForViewOp(const FrontendOpRunInfoPtr &op
     (void)op_run_info->device_sync_promises.emplace_back(std::move(promise));
     DispatchAllocateMemTask(op_run_info, input_tensor, input_idx);
   } else {
-    backend_queue_->Wait();
     CreateDeviceAddressForViewInput(op_run_info, input_tensor, input_idx, false);
   }
 }
