@@ -26,6 +26,7 @@
 #include "mindspore/core/ops/array_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
 #include "include/common/utils/convert_utils.h"
+#include "utils/ms_context.h"
 #include "mindspore/ccsrc/include/backend/optimizer/helper.h"
 
 #include "ops/op_name.h"
@@ -458,5 +459,17 @@ AnfNodePtr FuncGraphUtils::RefSubGraphNode(const FuncGraphPtr &fg, const AnfNode
     eqv[node]->set_kernel_info(node->kernel_info_ptr());
   }
   return eqv[node];
+}
+
+std::string FuncGraphUtils::GetBackendTagFromCNode(const AnfNodePtr &node) {
+  std::string backend;
+  if (!FuncGraphUtils::GetTagFromCNode(node, kPrimitiveTarget, &backend)) {
+    return kDeviceUnDefined;
+  }
+  return backend;
+}
+
+bool FuncGraphUtils::SetBackendTagToCNode(const AnfNodePtr &node, const std::string &backend) {
+  return FuncGraphUtils::SetTagToCNode(node, kPrimitiveTarget, backend);
 }
 }  // namespace mindspore

@@ -1049,6 +1049,7 @@ MS_CORE_API std::string get_id(const AnfNodePtr &node);
 MS_CORE_API void reset_id();
 MS_CORE_API void reset_id_with_offset();
 }  // namespace id_generator
+auto constexpr kPrimitiveTarget = "primitive_target";
 using TaggedNodeMap = mindspore::HashMap<AnfNodePtr, size_t>;
 using TaggedGraph = std::pair<FuncGraphPtr, TaggedNodeMap>;
 MS_CORE_API std::string GetCNodeTarget(const AnfNodePtr &node);

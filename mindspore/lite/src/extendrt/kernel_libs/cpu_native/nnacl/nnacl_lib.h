@@ -19,7 +19,7 @@
 
 #include <vector>
 #include <string>
-#include "src/extendrt/kernel/kernel_lib.h"
+#include "src/extendrt/kernel_libs/kernel_lib.h"
 #include "src/litert/kernel/cpu/nnacl/nnacl_kernel.h"
 #include "src/common/tensor_util.h"
 #include "src/extendrt/kernel/kernel_spec_infos.h"
@@ -28,7 +28,7 @@ namespace mindspore {
 namespace kernel {
 class NNACLLib : public KernelLib {
  public:
-  NNACLLib() : KernelLib(kNNACLLibName, kBackendCPU) {}
+  NNACLLib() : KernelLib(kNNACLLibName, kCPUDevice) {}
 
   bool Support(const PrimitiveType &op_type, const KernelAttr &dt, const std::string &backend,
                const Format &format = DEFAULT_FORMAT) const override;

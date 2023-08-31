@@ -21,7 +21,7 @@
 #include "include/api/delegate_api.h"
 #include "ir/func_graph.h"
 #include "src/extendrt/kernel/base_kernel.h"
-#include "extendrt/kernel/kernel_lib.h"
+#include "src/extendrt/kernel_libs/kernel_lib.h"
 
 namespace mindspore {
 class ExtendDelegate : public IDelegate<FuncGraph, AnfNode, kernel::BaseKernel> {

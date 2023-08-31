@@ -20,9 +20,9 @@
 #include <memory>
 #include <vector>
 #include <tuple>
-#include "src/extendrt/kernel/default/kernel_mod_kernel.h"
+#include "src/extendrt/kernel_libs/cpu_native/kernel_mod/kernel_mod_kernel.h"
 #include "src/extendrt/session/single_op_session.h"
-#include "src/extendrt/graph_compiler/compile_result_builder.h"
+#include "src/extendrt/kernel_libs/cpu_native/compile_result_builder.h"
 #include "src/extendrt/memory_offload/infer_strategy_builder.h"
 namespace mindspore::lite {
 /// \brief memory offload implementation.

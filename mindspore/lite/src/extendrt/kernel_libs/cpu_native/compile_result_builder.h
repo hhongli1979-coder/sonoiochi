@@ -22,7 +22,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-#include "src/extendrt/graph_compiler/compile_result.h"
+#include "src/extendrt/kernel_libs/cpu_native/compile_result.h"
 #include "src/extendrt/graph_compiler/compile_option.h"
 #include "src/infer/tensor.h"
 #include "abstract/abstract_value.h"

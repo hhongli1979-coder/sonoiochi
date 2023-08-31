@@ -28,25 +28,11 @@ class ExecutionPlan : public std::enable_shared_from_this<ExecutionPlan> {
  public:
   virtual ~ExecutionPlan() = default;
 
-  /// \brief Get list of execution flow in execution plan.
-  ///
-  /// \return vector of ExecutionFlow.
-  virtual std::vector<std::shared_ptr<ExecutionFlow>> GetExecutionFLows() = 0;
-
-  /// \brief Set Execution Flows for the execution plan.
-  ///
-  /// \param[in] execution_flows, the list of execution flows need run
-  ///
-  /// \return void.
-  virtual void SetExecutionFlows(std::vector<std::shared_ptr<ExecutionFlow>> execution_flows) = 0;
-
-  /// \brief Add a Execution Flow at end of the execution plan.
+  /// \brief Add a Subgraph Kernel at end of the execution plan.
   ///
   /// \param[in] execution_flow, the execution flow need to add
   ///
   /// \return void.
-  virtual void AddExecutionFlow(std::shared_ptr<ExecutionFlow> execution_flow) = 0;
-
   virtual void AddKernel(abstract::Kernel *kernel) = 0;
 
   /// \brief Get FuncGraph of Model need to run.

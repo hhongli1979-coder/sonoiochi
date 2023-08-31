@@ -19,13 +19,12 @@
 #include "src/extendrt/kernel/acl/acl_lite_kernel.h"
 #include "src/extendrt/kernel/kernel_spec_infos.h"
 #include "plugin/factory/ms_factory.h"
-#include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "src/infer/graph_compiler.h"
 
 namespace mindspore::kernel {
 std::shared_ptr<KernelMod> AclKernelLib::CreateKernelMod(const PrimitiveType &op_type, const KernelAttr &attr,
                                                          const Format &format, const std::string &backend) {
-  if (backend != kBackendAscend) {
+  if (backend != kAscendDevice) {
     MS_LOG(INFO) << "AclKernelLib only support Ascend backend, but got: " << backend << ".";
     return nullptr;
   }

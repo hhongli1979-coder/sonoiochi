@@ -22,7 +22,7 @@
 #include <set>
 #include "runtime/device/gsm/swap_strategy.h"
 #include "runtime/device/gsm/swap_strategy_builder.h"
-#include "src/extendrt/graph_compiler/compile_result_builder.h"
+#include "src/extendrt/kernel_libs/cpu_native/compile_result_builder.h"
 
 namespace mindspore {
 namespace lite {

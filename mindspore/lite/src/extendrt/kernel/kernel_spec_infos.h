@@ -17,17 +17,15 @@
 #ifndef MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_KERNEL_LIB_INFOS_H_
 #define MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_KERNEL_LIB_INFOS_H_
 
+#include "utils/ms_context.h"
+
 namespace mindspore::kernel {
 // kernel library names
-constexpr char kNNACLLibName[] = "NNACL";
-constexpr char kAclKernelLibName[] = "Acl";
-constexpr char kDefaultKernelLibName[] = "Default";
+constexpr char kNNACLLibName[] = "NNACLKernelLib";
+constexpr char kAclKernelLibName[] = "AclKernelLib";
+constexpr char kKernelModKernelLibName[] = "KernelModKernelLib";
 
-// backend
-constexpr char kBackendCPU[] = "CPU";
-constexpr char kBackendGPU[] = "GPU";
-constexpr char kBackendNPU[] = "NPU";
-constexpr char kBackendAscend[] = "Ascend";
+// backend refer to utils/ms_context.h
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_KERNEL_LIB_INFOS_H_

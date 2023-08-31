@@ -65,6 +65,45 @@ class FuncGraphUtils {
   static AnfNodePtr RefSubGraphNode(const FuncGraphPtr &fg, const AnfNodePtr &node, AnfNodePtrList *inputs_ptr,
                                     mindspore::HashMap<AnfNodePtr, AnfNodePtr> *eqv_ptr);
 
+  template <typename T>
+  static bool GetTagFromCNode(const AnfNodePtr &node, const std::string &key, T *value) {
+    if (value == nullptr) {
+      MS_LOG(INFO) << "Input `value` is nullptr";
+      return false;
+    }
+    auto primitive = GetCNodePrimitive(node);
+    if (primitive == nullptr) {
+      MS_LOG(INFO) << "Primitive of node: " << node->fullname_with_scope() << " is nullptr while getting tag " << key;
+      return false;
+    }
+    auto value_ptr = primitive->GetAttr(key);
+    if (value_ptr == nullptr) {
+      MS_LOG(INFO) << "No attr named " << key << " exist in node: " << node->fullname_with_scope();
+      return false;
+    }
+    *value = GetValue<T>(value_ptr);
+    return true;
+  }
+
+  template <typename T>
+  static bool SetTagToCNode(const AnfNodePtr &node, const std::string &key, const T &tag) {
+    auto primitive = GetCNodePrimitive(node);
+    if (primitive == nullptr) {
+      MS_LOG(INFO) << "Primitive of node: " << node->fullname_with_scope() << " is nullptr while adding tag " << key;
+      return false;
+    }
+    auto value_ptr = MakeValue(tag);
+    if (value_ptr == nullptr) {
+      MS_LOG(INFO) << "Create value failed while adding tag " << key << " to node: " << node->fullname_with_scope();
+      return false;
+    }
+    primitive->AddAttr(key, value_ptr);
+    return true;
+  }
+
+  static std::string GetBackendTagFromCNode(const AnfNodePtr &node);
+  static bool SetBackendTagToCNode(const AnfNodePtr &node, const std::string &backend);
+
  private:
   static ValuePtr GetNodeValuePtr(AnfNodePtr input_node);
 };

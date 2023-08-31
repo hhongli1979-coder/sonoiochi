@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "src/extendrt/kernel/nnacl/nnacl_lib.h"
+#include "src/extendrt/kernel_libs/cpu_native/nnacl/nnacl_lib.h"
 #include <unordered_set>
 #include <vector>
 #include <memory>
 #include "src/litert/kernel_registry.h"
 #include "src/common/ops/operator_populate/operator_populate_register.h"
 #include "src/infer/graph_compiler.h"
-#include "src/extendrt/kernel/nnacl/nnacl_base_kernel.h"
+#include "src/extendrt/kernel_libs/cpu_native/nnacl/nnacl_base_kernel.h"
 
 namespace mindspore::kernel {
 namespace {
@@ -49,7 +49,7 @@ TypeId GetFirstFp32Fp16OrInt8Type(const KernelAttr &attr) {
 
 bool NNACLLib::Support(const PrimitiveType &op_type, const KernelAttr &attr, const std::string &backend,
                        const Format &format) const {
-  if (backend != kBackendCPU) {
+  if (backend != kCPUDevice) {
     MS_LOG(INFO) << "NNACL only support CPU backend, but got: " << backend << ".";
     return false;
   }

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/extendrt/graph_compiler/compile_result.h"
+#include "src/extendrt/kernel_libs/cpu_native/compile_result.h"
 #include <string>
 #include <memory>
 #include <sstream>

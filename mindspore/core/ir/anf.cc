@@ -759,7 +759,6 @@ void reset_id_with_offset() {
   offset++;
 }
 }  // namespace id_generator
-auto constexpr kPrimitiveTarget = "primitive_target";
 namespace {
 PrimitivePtr GetPrimitiveFromValueNode(const AnfNodePtr &node) {
   auto value_node = dyn_cast_ptr<ValueNode>(node);

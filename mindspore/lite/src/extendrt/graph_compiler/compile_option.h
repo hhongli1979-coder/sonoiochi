@@ -27,7 +27,7 @@ namespace mindspore::lite {
 struct CompileOption {
   Format graph_format{Format::NCHW};
   Format graph_input_format{Format::NCHW};
-  std::string backend{kernel::kBackendCPU};
+  std::string backend{kCPUDevice};
   TypeId datatype{kNumberTypeFloat32};
 };
 

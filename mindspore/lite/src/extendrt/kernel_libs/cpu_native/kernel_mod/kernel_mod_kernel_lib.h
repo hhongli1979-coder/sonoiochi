@@ -20,13 +20,13 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "src/extendrt/kernel/kernel_lib.h"
+#include "src/extendrt/kernel_libs/kernel_lib.h"
 #include "src/extendrt/kernel/kernel_spec_infos.h"
 
 namespace mindspore::kernel {
-class DefaultKernelLib : public KernelLib {
+class KernelModKernelLib : public KernelLib {
  public:
-  DefaultKernelLib() : KernelLib(kDefaultKernelLibName, kBackendCPU) {}
+  KernelModKernelLib() : KernelLib(kKernelModKernelLibName, kCPUDevice) {}
 
   bool Support(const PrimitiveType &op_type, const KernelAttr &attr, const std::string &backend,
                const Format &format = DEFAULT_FORMAT) const override;

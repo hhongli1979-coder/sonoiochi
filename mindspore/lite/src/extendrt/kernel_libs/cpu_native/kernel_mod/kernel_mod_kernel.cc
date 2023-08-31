@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-#include "src/extendrt/kernel/default/kernel_mod_kernel.h"
+#include "src/extendrt/kernel_libs/cpu_native/kernel_mod/kernel_mod_kernel.h"
 #include "src/extendrt/utils/tensor_utils.h"
-#include "src/extendrt/kernel/default/cnode_infer_manager.h"
+#include "src/extendrt/kernel_libs/cpu_native/kernel_mod/cnode_infer_manager.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
