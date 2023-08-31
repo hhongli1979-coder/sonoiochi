@@ -447,6 +447,12 @@ void ModelProcess::DestroyInputsBuffer() {
     } else {
       aclrtFreeHost(item.device_data);
     }
+    if (item.dynamic_acl_tensor_desc != nullptr) {
+      aclDestroyTensorDesc(item.dynamic_acl_tensor_desc);
+    }
+    if (item.dynamic_acl_data_buffer != nullptr) {
+      aclDestroyDataBuffer(tem.dynamic_acl_data_buffer);
+    }
   }
   input_infos_.clear();
 
@@ -701,10 +707,12 @@ bool ModelProcess::ResizeDynamicInputShape(const std::vector<ShapeVector> &new_s
         return false;
       }
       MS_LOG(INFO) << "Name of input " << i << " is " << input_name;
+      auto data_buffer = aclmdlGetDatasetBuffer(inputs_, i);
       input_infos_[i].cur_device_data = data_buf;
       input_infos_[i].device_data = data_buf;
       input_infos_[i].data_type = data_type;
       input_infos_[i].name = input_name;
+      input_infos_[i].dynamic_acl_data_buffer = data_buffer;
     }
 
     aclTensorDesc *input_desc =
@@ -714,6 +722,7 @@ bool ModelProcess::ResizeDynamicInputShape(const std::vector<ShapeVector> &new_s
       MS_LOG(ERROR) << "Acl set dataset tensor desc failed";
       return false;
     }
+    input_infos_[i].dynamic_acl_tensor_desc = input_desc;
   }
   is_dynamic_resize_input_ = false;
   MS_LOG(INFO) << "Resize dynamic input shape success";
@@ -1022,6 +1031,8 @@ bool ModelProcess::ResetDynamicOutputTensor(const std::vector<KernelTensorPtr> &
     output_info.cur_device_data = device_data;
     output_info.buffer_size = output_desc_size;
     output_info.malloc_buffer_size = output_desc_size;
+    output_info.dynamic_acl_tensor_desc = tensor_info;
+    output_info.dynamic_acl_data_buffer = data_buffer;
   }
   return true;
 }
@@ -1090,7 +1101,7 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensorPtr> &inputs,
   return true;
 }
 
-void ModelProcess::FreeResource(std::vector<AclTensorInfo> acl_tensor_info) {
+void ModelProcess::FreeResource(std::vector<AclTensorInfo> acl_tensor_info, ) {
   for (const auto &item : acl_tensor_info) {
     if (item.device_data != nullptr) {
       if (!is_run_on_device_) {
@@ -1098,6 +1109,12 @@ void ModelProcess::FreeResource(std::vector<AclTensorInfo> acl_tensor_info) {
       } else {
         aclrtFreeHost(item.device_data);
       }
+    }
+    if (item.dynamic_acl_tensor_desc != nullptr) {
+      aclDestroyTensorDesc(item.dynamic_acl_tensor_desc);
+    }
+    if (item.dynamic_acl_data_buffer != nullptr) {
+      aclDestroyDataBuffer(tem.dynamic_acl_data_buffer);
     }
   }
 }
