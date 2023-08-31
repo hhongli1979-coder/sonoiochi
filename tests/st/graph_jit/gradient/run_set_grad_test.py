@@ -48,8 +48,7 @@ def test_forward_time(Net1, CustomLoss1, x, y):
     Description: Test the forward pass time when set_grad() is used in the loss function's init() method.
     Expectation: The forward pass time of the network should be 1.
     """
-    context.set_context(mode=context.PYNATIVE_MODE,
-                        save_graphs=True, save_graphs_path=("./set_grad_test"))
+    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net1()
     loss = CustomLoss1(net)
     loss(y, x)
