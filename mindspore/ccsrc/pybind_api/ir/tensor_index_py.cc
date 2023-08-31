@@ -1331,6 +1331,150 @@ static void JudgeTupleIndexDim(int64_t data_dim, const std::vector<TensorIndex> 
   }
 }
 
+bool TensorIndex::GetItemByTupleWithView(const ShapeVector &data_shape, const py::object &py_index,
+                                         std::vector<int64_t> *data_transfer_types,
+                                         std::vector<py::object> *data_transfer_args) {
+  MS_LOG(DEBUG) << "In branch get item by tuple with view, data_shape: " << data_shape
+                << " tensor_indexes: " << py_index;
+
+  size_t data_dims = data_shape.size();
+  size_t specified_dimensions = 0;
+  auto new_tuple_index = py_index.cast<py::tuple>();
+  for (auto const &obj : new_tuple_index) {
+    if (obj != Py_None && obj != Py_Ellipsis && obj != Py_True && obj != Py_False) {
+      specified_dimensions++;
+    }
+  }
+
+  if (specified_dimensions > data_dims) {
+    MS_EXCEPTION(IndexError) << "too many indices for tensor of dimension" << data_dims;
+  }
+  auto new_data_shape = data_shape;
+  size_t dim = 0;
+  for (auto const &obj : py_index.cast<py::tuple>()) {
+    if (py::isinstance<py::int_>(obj)) {
+      auto index = py::cast<int64_t>(obj);
+      if (index >= data_shape[dim] || index < -data_shape[dim]) {
+        // Raise exception in python, because python iterator need raise IndexError to stop for loop.
+        data_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kRaiseIndexError));
+        data_transfer_args->emplace_back(py::make_tuple(index, data_shape[dim]));
+        return true;
+      }
+      int64_t transformed_number = CheckRange(index, data_shape[dim]);
+      data_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kSelectView));
+      data_transfer_args->emplace_back(py::make_tuple(py::int_(transformed_number), py::int_(dim)));
+      (void)new_data_shape.erase(new_data_shape.begin() + dim);
+    } else if (py::isinstance<py::slice>(obj)) {
+      auto slice_info = Slice(TensorIndex(obj).slice(), new_data_shape[dim]);
+      std::vector<int64_t> begin_info(new_data_shape.size(), 0);
+      std::vector<int64_t> end_info(new_data_shape);
+      std::vector<int64_t> step_info(new_data_shape.size(), 1);
+      begin_info[dim] = slice_info.start();
+      end_info[dim] = slice_info.stop();
+      step_info[dim] = slice_info.step();
+      data_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kStrideSlice));
+      data_transfer_args->emplace_back(
+        py::make_tuple(VectorToPyTuple(begin_info), VectorToPyTuple(end_info), VectorToPyTuple(step_info)));
+      dim++;
+    } else if (py::isinstance<py::ellipsis>(obj)) {
+      dim += data_shape.size() - specified_dimensions;
+    } else if (py::isinstance<py::none>(obj)) {
+      data_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kUnsqueeze));
+      data_transfer_args->emplace_back(py::int_(dim));
+      new_data_shape.insert(new_data_shape.begin() + dim, 1);
+      dim++;
+    } else {
+      data_transfer_types->clear();
+      data_transfer_args->clear();
+      return false;
+    }
+  }
+  return true;
+}
+
+bool TensorIndex::GetItemByTupleWithViewDemo(const ValuePtr &data_value, const ShapeVector &data_shape,
+                                             const py::object &py_index,
+                                             std::vector<pynative::ViewOpInfoPtr> *view_ops) {
+  MS_LOG(DEBUG) << "In branch get item by tuple with view, data_shape: " << data_shape
+                << " tensor_indexes: " << py_index;
+
+  size_t data_dims = data_shape.size();
+  size_t specified_dimensions = 0;
+  auto new_tuple_index = py_index.cast<py::tuple>();
+  for (auto const &obj : new_tuple_index) {
+    if (obj != Py_None && obj != Py_Ellipsis && obj != Py_True && obj != Py_False) {
+      specified_dimensions++;
+    }
+  }
+
+  if (specified_dimensions > data_dims) {
+    MS_EXCEPTION(IndexError) << "too many indices for tensor of dimension" << data_dims;
+  }
+  auto new_data_shape = data_shape;
+  int64_t dim = 0;
+  for (auto const &obj : py_index.cast<py::tuple>()) {
+    if (py::isinstance<py::int_>(obj)) {
+      auto index = py::cast<int64_t>(obj);
+      if (index >= data_shape[dim] || index < -data_shape[dim]) {
+        // Raise exception in python, because python iterator need raise IndexError to stop for loop.
+        MS_LOG(EXCEPTION) << "ERROR";
+
+        // data_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kRaiseIndexError));
+        // data_transfer_args->emplace_back(py::make_tuple(index, data_shape[dim]));
+        // return true;
+      }
+      int64_t transformed_number = CheckRange(index, data_shape[dim]);
+      auto view_op_info = std::make_shared<pynative::ViewOpInfo>();
+      view_op_info->view_op_name = "SelectView";
+      (void)view_op_info->inputs.emplace_back(std::make_shared<pynative::FastValue>(transformed_number));
+      (void)view_op_info->inputs.emplace_back(std::make_shared<pynative::FastValue>(dim));
+      (void)view_ops->emplace_back(view_op_info);
+
+      // data_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kSelectView));
+      // data_transfer_args->emplace_back(py::make_tuple(py::int_(transformed_number), py::int_(dim)));
+      (void)new_data_shape.erase(new_data_shape.begin() + dim);
+    } else if (py::isinstance<py::slice>(obj)) {
+      auto slice_info = Slice(TensorIndex(obj).slice(), new_data_shape[dim]);
+      std::vector<int64_t> begin_info(new_data_shape.size(), 0);
+      std::vector<int64_t> end_info(new_data_shape);
+      std::vector<int64_t> step_info(new_data_shape.size(), 1);
+      begin_info[dim] = slice_info.start();
+      end_info[dim] = slice_info.stop();
+      step_info[dim] = slice_info.step();
+      auto view_op_info = std::make_shared<pynative::ViewOpInfo>();
+
+      view_op_info->view_op_name = "StridedSlice";
+      (void)view_op_info->inputs.emplace_back(std::make_shared<pynative::FastValue>(begin_info));
+      (void)view_op_info->inputs.emplace_back(std::make_shared<pynative::FastValue>(end_info));
+      (void)view_op_info->inputs.emplace_back(std::make_shared<pynative::FastValue>(step_info));
+      (void)view_ops->emplace_back(view_op_info);
+
+      // data_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kStrideSlice));
+      // data_transfer_args->emplace_back(
+      //   py::make_tuple(VectorToPyTuple(begin_info), VectorToPyTuple(end_info), VectorToPyTuple(step_info)));
+      dim++;
+    } else if (py::isinstance<py::ellipsis>(obj)) {
+      dim += data_shape.size() - specified_dimensions;
+    } else if (py::isinstance<py::none>(obj)) {
+      // data_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kUnsqueeze));
+      // data_transfer_args->emplace_back(py::int_(dim));
+      auto view_op_info = std::make_shared<pynative::ViewOpInfo>();
+      view_op_info->view_op_name = "ExpandDims";
+      (void)view_op_info->inputs.emplace_back(std::make_shared<pynative::FastValue>(dim));
+      new_data_shape.insert(new_data_shape.begin() + dim, 1);
+      (void)view_ops->emplace_back(view_op_info);
+      dim++;
+    } else {
+      MS_LOG(EXCEPTION) << "ERROR";
+      // data_transfer_types->clear();
+      // data_transfer_args->clear();
+      return false;
+    }
+  }
+
+  return true;
+}
+
 py::object TensorIndex::GetItemByTuple(const ShapeVector &data_shape, const std::vector<TensorIndex> &tensor_indexes) {
   MS_LOG(DEBUG) << "In branch get item by tuple, data_shape: " << data_shape << " tensor_indexes: " << tensor_indexes;
   std::vector<int64_t> data_transfer_types;

@@ -515,7 +515,16 @@ ValuePtr ForwardExecutor::RunSilceOpFrontend(const ValuePtr &input_value, const 
     auto view_op_info = view_ops[i];
     std::vector<ValuePtr> inputs;
     (void)inputs.emplace_back(view_tensor);
-    inputs.insert(inputs.end(), view_op_info->inputs.begin(), view_op_info->inputs.end());
+    (void)std::transform(view_op_info->inputs.cbegin(), view_op_info->inputs.cend(), std::back_inserter(inputs),
+                         [](const FastValuePtr &v) {
+                           if (v->is_int()) {
+                             return MakeValue(v->int_value());
+                           } else {
+                             return MakeValue(v->vec_value());
+                           }
+                         });
+
+    // inputs.insert(inputs.end(), view_op_info->inputs.begin(), view_op_info->inputs.end());
 
     // Only last op need to update stub node.
     auto cur_op_stub_output = (i + 1 == view_ops.size() ? stub_output : nullptr);
