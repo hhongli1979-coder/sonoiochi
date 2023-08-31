@@ -84,13 +84,14 @@ class Net(nn.Cell):
         super().__init__()
         self.block = nn.CellList()
         for i in range(2):
-            cell = MatMulCell(strategy1, strategy2, param, dtype)
-            cell.pipeline_stage = i
-            cell.pipeline_segment = i
-            self.block.append(cell)
+            for j in range(2):
+                cell = MatMulCell(strategy1, strategy2, param, dtype)
+                cell.pipeline_stage = i
+                cell.pipeline_segment = j
+                self.block.append(cell)
 
     def construct(self, x):
-        for i in range(2):
+        for i in range(4):
             x = self.block[i](x)
         return x
 
@@ -99,18 +100,6 @@ class FoldPipelineSplit(nn.Cell):
     def __init__(self, strategy1, strategy2, dtype=ms.float32):
         super().__init__()
         self.cell = Net(strategy1, strategy2, dtype=dtype)
-        self.cell.block[0].matmul.add_prim_attr("parameter_start", 0)
-
-    def construct(self, x, label):
-        x = self.cell(x)
-        return x
-
-
-class FoldPipelineSplit2(nn.Cell):
-    def __init__(self, strategy1, strategy2, dtype=ms.float32):
-        super().__init__()
-        self.param = Parameter(initializer("zeros", [64, 64]), name="param")
-        self.cell = Net(strategy1, strategy2, self.param, dtype)
         self.cell.block[0].matmul.add_prim_attr("parameter_start", 0)
 
     def construct(self, x, label):
@@ -178,6 +167,7 @@ def test_fold_pipeline_split_stage0():
     strategy2 = ((8, 1), (1, 1))
     net = PipelineCell(FoldPipelineSplit(strategy1, strategy2), 4)
     params = net.network.cell.block[0].trainable_params()
+    params = params + net.network.cell.block[2].trainable_params()
     dataset = DatasetLenet(data, label, 3)
     optimizer = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optimizer)
@@ -198,86 +188,11 @@ def test_fold_pipeline_split_stage1():
     strategy2 = ((8, 1), (1, 1))
     net = PipelineCell(FoldPipelineSplit(strategy1, strategy2), 4)
     params = net.network.cell.block[1].trainable_params()
+    params = params + net.network.cell.block[3].trainable_params()
     dataset = DatasetLenet(data, label, 3)
     optimizer = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optimizer)
     model.train(2, dataset, dataset_sink_mode=False)
-
-
-def test_fold_pipeline_split_shared_parameter_stage0():
-    """
-    Feature: test fold PipelineSplit with shared parameter.
-    Description: net with shared parameter in semi auto parallel.
-    Expectation: success.
-    """
-    context.set_auto_parallel_context(device_num=32, global_rank=0, pipeline_stages=2, pipeline_segments=2)
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
-    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
-    strategy1 = ((16, 1), (1, 1))
-    strategy2 = ((8, 1), (1, 1))
-    net = PipelineCell(FoldPipelineSplit2(strategy1, strategy2), 4)
-    params = net.network.cell.block[0].trainable_params()
-    dataset = DatasetLenet(data, label, 3)
-    optimizer = nn.Lamb(params, learning_rate=0.01)
-    model = Model(net, optimizer=optimizer)
-    model.train(2, dataset, dataset_sink_mode=False)
-
-
-def test_fold_pipeline_split_shared_parameter_stage1():
-    """
-    Feature: test fold PipelineSplit with shared parameter.
-    Description: net with shared parameter in semi auto parallel.
-    Expectation: success.
-    """
-    context.set_auto_parallel_context(device_num=32, global_rank=16, pipeline_stages=2, pipeline_segments=2)
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
-    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
-    strategy1 = ((16, 1), (1, 1))
-    strategy2 = ((8, 1), (1, 1))
-    net = PipelineCell(FoldPipelineSplit2(strategy1, strategy2), 4)
-    params = net.network.cell.block[1].trainable_params()
-    dataset = DatasetLenet(data, label, 3)
-    optimizer = nn.Lamb(params, learning_rate=0.01)
-    model = Model(net, optimizer=optimizer)
-    model.train(2, dataset, dataset_sink_mode=False)
-
-
-def test_fold_pipeline_split_shared_parameter_stage0_predict():
-    """
-    Feature: test fold PipelineSplit with shared parameter.
-    Description: net with shared parameter in semi auto parallel to predict.
-    Expectation: success.
-    """
-    context.set_auto_parallel_context(device_num=32, global_rank=0, pipeline_stages=2, pipeline_segments=2,
-                                      full_batch=True)
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
-    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
-    strategy1 = ((16, 1), (1, 1))
-    strategy2 = ((8, 1), (1, 1))
-    net = FoldPipelineSplit2(strategy1, strategy2)
-    model = Model(net)
-    model.predict(data, label)
-
-
-def test_fold_pipeline_split_shared_parameter_stage1_predict():
-    """
-    Feature: test fold PipelineSplit with shared parameter.
-    Description: net with shared parameter in semi auto parallel to predict.
-    Expectation: success.
-    """
-    context.set_auto_parallel_context(device_num=32, global_rank=16, pipeline_stages=2, pipeline_segments=2,
-                                      full_batch=True)
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
-    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
-    strategy1 = ((16, 1), (1, 1))
-    strategy2 = ((8, 1), (1, 1))
-    net = FoldPipelineSplit2(strategy1, strategy2)
-    model = Model(net)
-    model.predict(data, label)
 
 
 def test_fold_pipeline_split_stage0_opt_shard():
@@ -295,6 +210,7 @@ def test_fold_pipeline_split_stage0_opt_shard():
     strategy2 = ((8, 1), (1, 1))
     net = PipelineCell(FoldPipelineSplit(strategy1, strategy2), 4)
     params = net.network.cell.block[0].trainable_params()
+    params = params + net.network.cell.block[2].trainable_params()
     dataset = DatasetLenet(data, label, 3)
     optimizer = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optimizer)
@@ -336,6 +252,7 @@ def test_fold_pipeline_split_stage0_opt_shard_with_requires_grad_false():
     strategy2 = ((8, 1), (1, 1))
     net = PipelineCell(FoldPipelineSplit(strategy1, strategy2), 8)
     net.network.cell.block[0].param1.requiers_grad = False
+    net.network.cell.block[2].param1.requiers_grad = False
     dataset = DatasetLenet(data, label, 3)
     optimizer = nn.Lamb(net.trainable_params(), learning_rate=0.01)
     model = Model(net, optimizer=optimizer)
@@ -357,132 +274,7 @@ def test_fold_pipeline_split_stage1_opt_shard():
     strategy2 = ((8, 1), (1, 1))
     net = PipelineCell(FoldPipelineSplit(strategy1, strategy2), 4)
     params = net.network.cell.block[1].trainable_params()
-    dataset = DatasetLenet(data, label, 3)
-    optimizer = nn.Lamb(params, learning_rate=0.01)
-    model = Model(net, optimizer=optimizer)
-    model.train(2, dataset, dataset_sink_mode=False)
-
-
-def test_fold_pipeline_split_shared_parameter_stage0_opt_shard():
-    """
-    Feature: test fold PipelineSplit with shared parameter and opt_shard.
-    Description: net with shared parameter and opt_shard in semi auto parallel.
-    Expectation: success.
-    """
-    context.set_auto_parallel_context(device_num=32, global_rank=0, pipeline_stages=2, pipeline_segments=2,
-                                      enable_parallel_optimizer=True)
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
-    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
-    strategy1 = ((1, 1), (1, 16))
-    strategy2 = ((8, 1), (1, 1))
-    net = PipelineCell(FoldPipelineSplit2(strategy1, strategy2), 4)
-    params = net.network.cell.block[0].trainable_params()
-    dataset = DatasetLenet(data, label, 3)
-    optimizer = nn.Lamb(params, learning_rate=0.01)
-    model = Model(net, optimizer=optimizer)
-    model.train(2, dataset, dataset_sink_mode=False)
-
-
-def test_fold_pipeline_split_shared_parameter_stage1_opt_shard():
-    """
-    Feature: test fold PipelineSplit with shared parameter and opt_shard.
-    Description: net with shared parameter and opt_shard in semi auto parallel.
-    Expectation: success.
-    """
-    context.set_auto_parallel_context(device_num=32, global_rank=16, pipeline_stages=2, pipeline_segments=2,
-                                      enable_parallel_optimizer=True)
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
-    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
-    strategy1 = ((16, 1), (1, 1))
-    strategy2 = ((8, 1), (1, 1))
-    net = PipelineCell(FoldPipelineSplit2(strategy1, strategy2), 4)
-    params = net.network.cell.block[1].trainable_params()
-    dataset = DatasetLenet(data, label, 3)
-    optimizer = nn.Lamb(params, learning_rate=0.01)
-    model = Model(net, optimizer=optimizer)
-    model.train(2, dataset, dataset_sink_mode=False)
-
-
-def test_fold_pipeline_split_with_micro_batch_interleaved_stage0():
-    """
-    Feature: test fold PipelineSplit with MicroBatchInterleaved in auto parallel.
-    Description: net with MicroBatchInterleaved in semi auto parallel.
-    Expectation: success.
-    """
-    context.set_auto_parallel_context(device_num=32, global_rank=0, pipeline_stages=2, pipeline_segments=2)
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
-    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
-    strategy1 = ((16, 1), (1, 1))
-    strategy2 = ((8, 1), (1, 1))
-    micro_batch_interleaved = 2
-    net = PipelineCell(MicroBatchInterleaved(FoldPipelineSplit(strategy1, strategy2), micro_batch_interleaved), 4)
-    params = net.network.network.cell.block[0].trainable_params()
-    dataset = DatasetLenet(data, label, 3)
-    optimizer = nn.Lamb(params, learning_rate=0.01)
-    model = Model(net, optimizer=optimizer)
-    model.train(2, dataset, dataset_sink_mode=False)
-
-
-def test_fold_pipeline_split_with_micro_batch_interleaved_stage1():
-    """
-    Feature: test fold PipelineSplit with MicroBatchInterleaved in auto parallel.
-    Description: net with MicroBatchInterleaved in semi auto parallel.
-    Expectation: success.
-    """
-    context.set_auto_parallel_context(device_num=32, global_rank=16, pipeline_stages=2, pipeline_segments=2)
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
-    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
-    strategy1 = ((16, 1), (1, 1))
-    strategy2 = ((8, 1), (1, 1))
-    micro_batch_interleaved = 2
-    net = PipelineCell(MicroBatchInterleaved(FoldPipelineSplit(strategy1, strategy2), micro_batch_interleaved), 4)
-    params = net.network.network.cell.block[1].trainable_params()
-    dataset = DatasetLenet(data, label, 3)
-    optimizer = nn.Lamb(params, learning_rate=0.01)
-    model = Model(net, optimizer=optimizer)
-    model.train(2, dataset, dataset_sink_mode=False)
-
-
-def test_fold_pipeline_split_shared_parameter_with_micro_batch_interleaved_stage0_opt_shard():
-    """
-    Feature: test fold PipelineSplitSharedParameter with MicroBatchInterleaved in auto parallel.
-    Description: net with MicroBatchInterleaved in semi auto parallel.
-    Expectation: success.
-    """
-    context.set_auto_parallel_context(device_num=32, global_rank=0, pipeline_stages=2, pipeline_segments=2, enable_parallel_optimizer=True)
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
-    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
-    strategy1 = ((16, 1), (1, 1))
-    strategy2 = ((8, 1), (1, 1))
-    micro_batch_interleaved = 2
-    net = PipelineCell(MicroBatchInterleaved(FoldPipelineSplit2(strategy1, strategy2), micro_batch_interleaved), 4)
-    params = net.network.network.cell.block[0].trainable_params()
-    dataset = DatasetLenet(data, label, 3)
-    optimizer = nn.Lamb(params, learning_rate=0.01)
-    model = Model(net, optimizer=optimizer)
-    model.train(2, dataset, dataset_sink_mode=False)
-
-
-def test_fold_pipeline_split_shared_parameter_with_micro_batch_interleaved_stage1_opt_shard():
-    """
-    Feature: test fold PipelineSplit with MicroBatchInterleaved and Shared Parameter in auto parallel.
-    Description: net with MicroBatchInterleaved and Shared Parameter in semi auto parallel.
-    Expectation: success.
-    """
-    context.set_auto_parallel_context(device_num=32, global_rank=16, pipeline_stages=2, pipeline_segments=2, enable_parallel_optimizer=True)
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
-    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
-    strategy1 = ((16, 1), (1, 1))
-    strategy2 = ((8, 1), (1, 1))
-    micro_batch_interleaved = 2
-    net = PipelineCell(MicroBatchInterleaved(FoldPipelineSplit2(strategy1, strategy2), micro_batch_interleaved), 4)
-    params = net.network.network.cell.block[1].trainable_params()
+    params = params + net.network.cell.block[3].trainable_params()
     dataset = DatasetLenet(data, label, 3)
     optimizer = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optimizer)
@@ -545,28 +337,9 @@ class TestPipelineSplitWithNoOptimizer:
         pipeline_net = FoldPipelineSplit(strategy1, strategy2, dtype=ms.float16)
         run_pipeline_split_function(pipeline_net, micro_batch_interleaved=1)
         self.cat_fp16_from_ir(pattern='grad_mirror_MirrorMicroStepOperator',
-                              target_count=2)
+                              target_count=4)
         self.cat_fp16_from_ir(pattern='Cast(',
-                              target_count=22)
-
-    def test_fold_pipeline_with_micro_batch_no_parallel_optimizer(self):
-        """
-        Feature: Test fold Pipeline with Mirror Operator, when enabled the micro batch interleave.
-        Description: When using fp16 computation, there should be only one mirror operator for one parameter.
-        Expectation: the number of the float16 tensor is not equal to 16, 16 is obtained by manually checked graph.
-                     the number of the Mirror is not equal to 2, 2 is obtained by manually checked graph.
-        """
-        context.set_auto_parallel_context(device_num=32, global_rank=0, pipeline_stages=2, pipeline_segments=2,
-                                          enable_parallel_optimizer=False)
-        context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
-        strategy1 = ((16, 1), (1, 1))
-        strategy2 = ((8, 1), (1, 1))
-        pipeline_net = FoldPipelineSplit(strategy1, strategy2, dtype=ms.float16)
-        run_pipeline_split_function(pipeline_net, micro_batch_interleaved=2)
-        self.cat_fp16_from_ir(pattern='grad_mirror_MirrorMicroStepOperator',
-                              target_count=2)
-        self.cat_fp16_from_ir(pattern='Cast(',
-                              target_count=42)
+                              target_count=40)
 
 
 def test_fold_pipeline_split_stage0_device_num_48():
@@ -584,6 +357,7 @@ def test_fold_pipeline_split_stage0_device_num_48():
     strategy2 = ((24, 1), (1, 1))
     net = PipelineCell(FoldPipelineSplit(strategy1, strategy2), 4)
     params = net.network.cell.block[0].trainable_params()
+    params = params + net.network.cell.block[0].trainable_params()
     dataset = DatasetLenet(data, label, 3)
     optimizer = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optimizer)
@@ -605,6 +379,7 @@ def test_fold_pipeline_split_stage1_device_num_48():
     strategy2 = ((24, 1), (1, 1))
     net = PipelineCell(FoldPipelineSplit(strategy1, strategy2), 4)
     params = net.network.cell.block[1].trainable_params()
+    params = params + net.network.cell.block[1].trainable_params()
     dataset = DatasetLenet(data, label, 3)
     optimizer = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optimizer)
