@@ -23,12 +23,12 @@
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 #include "plugin/device/cpu/kernel/nnacl/fp32_grad/dropout_grad.h"
-#include "mindspore/core/ops/grad/dropout_grad.h"
+// #include "mindspore/core/ops/ops_func_impl/dropout_grad.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kDropoutGradInputsNum = 2;
+constexpr size_t kDropoutGradInputsNum = 3;
 constexpr size_t kDropoutGradOutputsNum = 1;
 }  // namespace
 
@@ -37,11 +37,7 @@ using FuncVec = const std::vector<std::pair<KernelAttr, DropoutGradBwdCpuKernelM
 bool DropoutGradBwdCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                       const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::DropoutGrad>(base_operator);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast DropoutGrad ops failed!";
-    return false;
-  }
+  auto kernel_ptr = base_operator->GetPrim();
 
   kernel_name_ = kernel_ptr->name();
   if (inputs.size() != kDropoutGradInputsNum || outputs.size() != kDropoutGradOutputsNum) {
@@ -49,9 +45,9 @@ bool DropoutGradBwdCpuKernelMod::Init(const BaseOperatorPtr &base_operator, cons
                   << " and " << kDropoutGradOutputsNum << ", but got " << inputs.size() << " and " << outputs.size();
     return false;
   }
-  keep_prob_ = kernel_ptr->get_keep_prob();
-  if (keep_prob_ <= 0.0 || keep_prob_ > 1.0) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", the 'keep_prob' must be in (0.0, 1.0], but got " << keep_prob_;
+  auto keep_prob_ = reinterpret_cast<double *>(inputs[2]->device_ptr());
+  if (*keep_prob_ <= 0.0 || *keep_prob_ > 1.0) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", the 'keep_prob' must be in (0.0, 1.0], but got " << *keep_prob_;
   }
   return MatchKernelFunc(base_operator, inputs, outputs);
 }
@@ -99,11 +95,23 @@ bool DropoutGradBwdCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTe
 
 FuncVec &DropoutGradBwdCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, DropoutGradBwdCpuKernelMod::KernelRunFunc>> func_list = {
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeFloat16),
      &DropoutGradBwdCpuKernelMod::LaunchKernel<float16>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeFloat32),
      &DropoutGradBwdCpuKernelMod::LaunchKernel<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddOutputAttr(kNumberTypeFloat64),
      &DropoutGradBwdCpuKernelMod::LaunchKernel<double>},
   };
   return func_list;

@@ -462,6 +462,35 @@ def get_bias_add_grad_vmap_rule(prim, axis_size):
 
 
 @vmap_rules_getters.register(P.Dropout)
+def get_dropout_vmap_rule(prim, axis_size):
+    """VmapRule for 'Dropout' operation."""
+    dropout_nd_dim = 4
+
+    def vmap_rule(x_bdim, keep_prob_bdim, Seed0_bdim, Seed1_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim)
+        if is_all_none:
+            return result
+
+        x, x_dim = x_bdim
+        keep_prob, _ = keep_prob_bdim
+        Seed0, _ = Seed0_bdim
+        Seed1, _ = Seed1_bdim
+        x = _bdim_at_front(x, x_dim, axis_size)
+        x_ndim = F.rank(x)
+        if x_ndim > dropout_nd_dim:
+            x_ori_shape = F.shape(x)
+            x = F.reshape(x, (-1,) + x_ori_shape[2:x_ndim])
+            output, mask = prim(x, keep_prob, Seed0, Seed1)
+            output = F.reshape(output, x_ori_shape)
+            mask = F.reshape(mask, x_ori_shape)
+        else:
+            output, mask = prim(x, keep_prob, Seed0, Seed1)
+
+        return (output, 0), (mask, 0)
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.Dropout2D)
 @vmap_rules_getters.register(P.Dropout3D)
 def get_dropout_nd_vmap_rule(prim, axis_size):
@@ -471,22 +500,23 @@ def get_dropout_nd_vmap_rule(prim, axis_size):
     if prim_name == "Dropout3D":
         dropout_nd_dim = 5
 
-    def vmap_rule(x_bdim):
+    def vmap_rule(x_bdim, keep_prob_bdim):
         is_all_none, result = vmap_general_preprocess(prim, x_bdim)
         if is_all_none:
             return result
 
         x, x_dim = x_bdim
+        keep_prob, _ = keep_prob_bdim
         x = _bdim_at_front(x, x_dim, axis_size)
         x_ndim = F.rank(x)
         if x_ndim > dropout_nd_dim:
             x_ori_shape = F.shape(x)
             x = F.reshape(x, (-1,) + x_ori_shape[2:x_ndim])
-            output, mask = prim(x)
+            output, mask = prim(x, keep_prob)
             output = F.reshape(output, x_ori_shape)
             mask = F.reshape(mask, x_ori_shape)
         else:
-            output, mask = prim(x)
+            output, mask = prim(x, keep_prob)
 
         return (output, 0), (mask, 0)
 

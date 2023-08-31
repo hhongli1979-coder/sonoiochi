@@ -1,0 +1,15 @@
+#operator dropout3d
+dropout3d:
+    args:
+        x:
+            dtype: tensor
+        keep_prob:
+            dtype: float
+            init: 0.5
+    returns:
+        output:
+            dtype: tensor
+        mask:
+            dtype: tensor
+    class:
+        name: Dropout3D
