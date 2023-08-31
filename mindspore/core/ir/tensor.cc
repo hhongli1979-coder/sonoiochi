@@ -883,7 +883,10 @@ bool Tensor::ValueEqual(const Tensor &tensor) const {
 
 void Tensor::ExecuteLazyTask() const {
   if (storage_info_ != nullptr && contiguous_callback_ != nullptr) {
-    contiguous_callback_(this);
+    auto this_tensor = std::make_shared<Tensor>(*this);
+    contiguous_callback_(this_tensor);
+    this->device_sync_ = this_tensor->device_address();
+    this->storage_info_ = nullptr;
   }
 
   if (lazy_callback_ != nullptr) {
@@ -901,7 +904,7 @@ DeviceSyncPtr Tensor::device_address() const {
   return device_sync_;
 }
 
-void Tensor::set_device_address(const DeviceSyncPtr &device_sync, bool need_update_ref_count) const {
+void Tensor::set_device_address(const DeviceSyncPtr &device_sync, bool need_update_ref_count) {
   address_future_ = nullptr;
   device_sync_ = device_sync;
   // To support the old and new runtime coexistence, the output of old runtime may be the input of new runtime, so the

@@ -810,7 +810,7 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args) {
       return;
     }
     MS_LOG(DEBUG) << "Tensor storage_info is not nullptr, id:" << t->id();
-    RunContiguousTask(t.get(), false);
+    RunContiguousTask(t, false);
   };
 
   for (const auto &arg : args) {

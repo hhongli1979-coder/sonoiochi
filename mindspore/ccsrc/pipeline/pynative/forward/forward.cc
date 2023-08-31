@@ -427,7 +427,7 @@ void ForwardExecutor::CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr
   cur_mind_rt_backend->RunAllocMemTask(device_context, input_tensor, enable_async);
 }
 
-void ForwardExecutor::RunContiguousTask(const tensor::Tensor *tensor, bool enable_async) {
+void ForwardExecutor::RunContiguousTask(const tensor::TensorPtr &tensor, bool enable_async) {
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->storage_info() == nullptr) {
     return;
@@ -920,7 +920,7 @@ void ForwardExecutor::DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run
   backend_queue_->Push(view_task);
 }
 
-void ForwardExecutor::RefreshTensorContiguous(const tensor::Tensor *tensor) {
+void ForwardExecutor::RefreshTensorContiguous(const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->storage_info() == nullptr) {
     return;
@@ -929,7 +929,7 @@ void ForwardExecutor::RefreshTensorContiguous(const tensor::Tensor *tensor) {
   // Gil might be release  by ACL, so release here to reduce conflict
   GilReleaseWithCheck release_gil;
   if (!ScopedFallbackRunning::on() && enable_async()) {
-    static auto contiguous_func = [this](const tensor::Tensor *tensor) { RunContiguousTask(tensor, true); };
+    static auto contiguous_func = [this](const tensor::TensorPtr &tensor) { RunContiguousTask(tensor, true); };
 
     auto contiguous_task = std::make_shared<ContiguousBackendTask>(contiguous_func, tensor);
     backend_queue_->Push(contiguous_task);
@@ -944,7 +944,7 @@ void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
   CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
   PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, op_run_info->requires_grad ? grad()->top_cell() : nullptr);
   for (const auto &tensor : op_run_info->base_op_run_info.input_tensor) {
-    RefreshTensorContiguous(tensor.get());
+    RefreshTensorContiguous(tensor);
   }
 }
 
@@ -974,7 +974,8 @@ void ForwardExecutor::CreateViewOutputTensor(const AbstractBasePtr &abstract, st
     auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
     output_tensor->set_storage_info(storage_info);
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
-    output_tensor->set_contiguous_callback([this](const tensor::Tensor *tensor) { RefreshTensorContiguous(tensor); });
+    output_tensor->set_contiguous_callback(
+      [this](const tensor::TensorPtr &tensor) { RefreshTensorContiguous(tensor); });
 
     if (input_tensor->address_future() != nullptr) {
       output_tensor->set_address_future(input_tensor->address_future());

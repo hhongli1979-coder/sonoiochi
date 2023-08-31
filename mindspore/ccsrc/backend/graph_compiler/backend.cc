@@ -1253,7 +1253,7 @@ void MindRTBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run
   }
 }
 
-void MindRTBackend::RunContiguousTask(const tensor::Tensor *tensor, bool enable_async) {
+void MindRTBackend::RunContiguousTask(const tensor::TensorPtr &tensor, bool enable_async) {
   MS_EXCEPTION_IF_NULL(tensor);
 
   auto old_storage_info = tensor->storage_info();

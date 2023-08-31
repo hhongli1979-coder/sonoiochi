@@ -106,14 +106,14 @@ class AllocViewMemBackendTask : public AsyncTask {
 
 class ContiguousBackendTask : public AsyncTask {
  public:
-  ContiguousBackendTask(std::function<void(const tensor::Tensor *tensor)> run_func, const tensor::Tensor *tensor)
+  ContiguousBackendTask(std::function<void(const tensor::TensorPtr &tensor)> run_func, const tensor::TensorPtr &tensor)
       : AsyncTask(kBackendTask), run_func_(std::move(run_func)), tensor_(tensor) {}
   ~ContiguousBackendTask() override = default;
   void Run() override;
 
  private:
-  std::function<void(const tensor::Tensor *tensor)> run_func_;
-  const tensor::Tensor *tensor_;
+  std::function<void(const tensor::TensorPtr &tensor)> run_func_;
+  tensor::TensorPtr tensor_;
 };
 }  // namespace pynative
 }  // namespace mindspore

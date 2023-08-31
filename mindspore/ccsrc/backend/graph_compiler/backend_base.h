@@ -101,7 +101,7 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
   virtual void WaitTaskFinish() const {}
   virtual void RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                                    const VectorRef &args, VectorRef *outputs) {}
-  virtual void RunContiguousTask(const tensor::Tensor *tensor, bool enable_async) {}
+  virtual void RunContiguousTask(const tensor::TensorPtr &tensor, bool enable_async) {}
 
  protected:
   // Convert the nodes which are not supported in the backend.
