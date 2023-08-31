@@ -1,0 +1,16 @@
+#operator cumulative_logsumexp
+cumulative_logsumexp:
+  args:
+    x:
+      dtype: tensor
+    axis:
+      dtype: tensor
+    exclusive:
+      dtype: bool
+      init: False
+    reverse:
+      dtype: bool
+      init: False
+  returns:
+    output:
+      dtype: tensor

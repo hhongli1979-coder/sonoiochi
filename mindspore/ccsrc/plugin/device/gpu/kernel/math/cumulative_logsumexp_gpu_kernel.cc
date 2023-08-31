@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/gpu/kernel/math/cumulative_logsumexp_gpu_kernel.h"
-#include "mindspore/core/ops/cumulative_logsumexp.h"
+// #include "mindspore/core/ops/cumulative_logsumexp.h"
 
 namespace mindspore {
 namespace kernel {
