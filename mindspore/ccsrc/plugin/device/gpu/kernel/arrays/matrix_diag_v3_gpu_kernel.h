@@ -34,8 +34,7 @@ class MatrixDiagV3GpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
-    cuda_stream_ = reinterpret_cast<cudaStream_t>(stream_ptr);
-    return kernel_func_(this, inputs, workspace, outputs);
+    return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
   }
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -50,11 +49,11 @@ class MatrixDiagV3GpuKernelMod : public NativeGpuKernelMod {
   void ResetResource() noexcept;
   template <typename DataType>
   bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
-                    const std::vector<KernelTensor *> &outputs);
+                    const std::vector<KernelTensor *> &outputs, void *stream_ptr);
 
   using MatrixDiagV3LaunchFunc =
     std::function<bool(MatrixDiagV3GpuKernelMod *, const std::vector<KernelTensor *> &,
-                       const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &)>;
+                       const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &, void *)>;
   static std::vector<std::pair<KernelAttr, MatrixDiagV3LaunchFunc>> func_list_;
   MatrixDiagV3LaunchFunc kernel_func_;
   int64_t x_size_;

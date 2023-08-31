@@ -37,8 +37,7 @@ class CumulativeLogsumexpGpuKernelMod : public NativeGpuKernelMod {
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
-    cuda_stream_ = reinterpret_cast<cudaStream_t>(stream_ptr);
-    return kernel_func_(this, inputs, workspace, outputs);
+    return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
   }
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
@@ -55,11 +54,11 @@ class CumulativeLogsumexpGpuKernelMod : public NativeGpuKernelMod {
   void ResetResource() noexcept;
   template <typename T>
   bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
-                    const std::vector<KernelTensor *> &outputs);
+                    const std::vector<KernelTensor *> &outputs, void *stream_ptr);
 
   using CumulativeLogsumexpLaunchFunc =
     std::function<bool(CumulativeLogsumexpGpuKernelMod *, const std::vector<KernelTensor *> &,
-                       const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &)>;
+                       const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &, void *)>;
   static std::vector<std::pair<KernelAttr, CumulativeLogsumexpLaunchFunc>> func_list_;
   CumulativeLogsumexpLaunchFunc kernel_func_;
   int axis_{0};

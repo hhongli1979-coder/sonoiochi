@@ -110,8 +110,8 @@ bool RandomOpGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *
           curandGenerateNormal(mask_generator_, mask_f, outputs[0]->size() / sizeof(float), 0.0, 1.0),
           "Failed to generate normal");
       } else {
-        auto status = StandardNormal(seed_, seed_offset_, devStates, output_addr, outputs[0]->size() / sizeof(T),
-                                     reinterpret_cast<cudaStream_t>(cuda_stream_));
+        auto status = StandardNormal(seed_, seed2_, seed_offset_, devStates, output_addr,
+                                     outputs[0]->size() / sizeof(T), reinterpret_cast<cudaStream_t>(cuda_stream_));
         CHECK_CUDA_STATUS(status, kernel_name_);
         seed_offset_ += 1;
       }
@@ -121,8 +121,8 @@ bool RandomOpGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *
       T *input_addr_1 = GetDeviceAddress<T>(inputs, 1);
       T *input_addr_2 = GetDeviceAddress<T>(inputs, 2);
       bool ret = false;
-      auto status = UniformInt(seed_, seed_offset_, devStates, input_addr_1, inputs[1]->size() / sizeof(T),
-                               input_addr_2, inputs[2]->size() / sizeof(T), output_addr, outputs[0]->size() / sizeof(T),
+      auto status = UniformInt(seed_, seed2_, devStates, input_addr_1, inputs[1]->size() / sizeof(T), input_addr_2,
+                               inputs[2]->size() / sizeof(T), output_addr, outputs[0]->size() / sizeof(T),
                                reinterpret_cast<cudaStream_t>(cuda_stream_), &ret);
       CHECK_CUDA_STATUS(status, kernel_name_);
       if (!ret) {
@@ -133,7 +133,7 @@ bool RandomOpGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *
       break;
     }
     case RANDOM_OP_UNIFORM_REAL: {
-      auto status = UniformReal(seed_, seed_offset_, devStates, output_addr, outputs[0]->size() / sizeof(T),
+      auto status = UniformReal(seed_, seed2_, devStates, output_addr, outputs[0]->size() / sizeof(T),
                                 reinterpret_cast<cudaStream_t>(cuda_stream_));
       CHECK_CUDA_STATUS(status, kernel_name_);
       seed_offset_ += 1;

@@ -48,19 +48,9 @@ bool DenseGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
   kernel_func_ = kernel_attr_map_.at(kernel_name_)[index].second;
 
   handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCublasHandle();
-  auto dtype_str = TypeIdLabel(inputs[kIndex0]->GetDtype());
-  const std::vector<std::string> need_cast_dtypes = {"Int8", "Int16", "Int32", "Int64", "UInt8"};
-  auto it = std::find(need_cast_dtypes.begin(), need_cast_dtypes.end(), dtype_str);
-  need_cast_ = it != need_cast_dtypes.end();
-  if (need_cast_) {
-    dtype_a_ = CUDA_R_32F;
-    dtype_b_ = CUDA_R_32F;
-    dtype_c_ = CUDA_R_32F;
-  } else {
-    dtype_a_ = GetCudaDataType(TypeIdLabel(inputs[kIndex0]->dtype_id()));
-    dtype_b_ = GetCudaDataType(TypeIdLabel(inputs[kIndex1]->dtype_id()));
-    dtype_c_ = GetCudaDataType(TypeIdLabel(outputs[kIndex0]->dtype_id()));
-  }
+  dtype_a_ = GetCudaDataType(TypeIdLabel(inputs[kIndex0]->dtype_id()));
+  dtype_b_ = GetCudaDataType(TypeIdLabel(inputs[kIndex1]->dtype_id()));
+  dtype_c_ = GetCudaDataType(TypeIdLabel(outputs[kIndex0]->dtype_id()));
 
   if (dtype_a_ == CUDA_R_16F) {
     algo_ = CUBLAS_GEMM_DEFAULT_TENSOR_OP;

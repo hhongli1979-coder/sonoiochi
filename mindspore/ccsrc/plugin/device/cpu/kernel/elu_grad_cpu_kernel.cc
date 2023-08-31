@@ -29,7 +29,9 @@ constexpr size_t kEleGradOutputsNum = 1;
 
 bool EluGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                const std::vector<KernelTensorPtr> &outputs) {
-  kernel_name_ = base_operator->name();
+  auto kernel_ptr = std::dynamic_pointer_cast<ops::EluGrad>(base_operator);
+  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
+  kernel_name_ = kernel_ptr->name();
   dtype_ = inputs[0]->dtype_id();
   auto dtype_1 = inputs[1]->dtype_id();
   if (dtype_ != dtype_1) {

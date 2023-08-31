@@ -64,10 +64,19 @@ bool MultinomialCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
   output_dtype_ = outputs[0]->dtype_id();
   input0_dtype_ = inputs[0]->dtype_id();
   input1_dtype_ = inputs[1]->dtype_id();
-  uint64_t seed = static_cast<uint64_t>(GetValue<int64_t>(base_operator->GetAttr("seed")));
-  uint64_t seed2 = static_cast<uint64_t>(GetValue<int64_t>(base_operator->GetAttr("seed2")));
-  uint64_t init_seed = random::GetSeed(seed, seed2);
-  rng_.seed(init_seed);
+  auto kernel_ptr = std::make_shared<ops::Multinomial>(base_operator->GetPrim());
+  seed_ = kernel_ptr->get_seed();
+  seed2_ = kernel_ptr->get_seed2();
+  int64_t RNG_seed = 0;
+  if (seed2_ != 0) {
+    RNG_seed = seed2_;
+  } else if (seed_ != 0) {
+    RNG_seed = seed_;
+  } else {
+    std::random_device rd;
+    RNG_seed = static_cast<int64_t>(rd());
+  }
+  rng_.seed(LongToUlong(RNG_seed));
   return true;
 }
 

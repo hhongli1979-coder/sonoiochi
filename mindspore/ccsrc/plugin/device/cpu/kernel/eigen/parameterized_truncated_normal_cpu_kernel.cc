@@ -53,10 +53,8 @@ bool ParameterizedTruncatedNormalCpuKernelMod::Init(const BaseOperatorPtr &base_
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
   auto kernel_ptr = std::dynamic_pointer_cast<ops::ParameterizedTruncatedNormal>(base_operator);
   MS_EXCEPTION_IF_NULL(kernel_ptr);
-  uint64_t seed = static_cast<uint64_t>(GetValue<int64_t>(base_operator->GetAttr("seed")));
-  uint64_t seed2 = static_cast<uint64_t>(GetValue<int64_t>(base_operator->GetAttr("seed2")));
-  uint64_t init_seed = random::GetSeed(seed, seed2);
-  rng_.seed(init_seed);
+  seed_ = kernel_ptr->get_seed();
+  seed2_ = kernel_ptr->get_seed2();
   input_type_ = inputs[kInput0]->dtype_id();
   input_means_type_ = inputs[kInput1]->dtype_id();
   input_stdevs_type_ = inputs[kInput2]->dtype_id();
@@ -105,6 +103,19 @@ bool ParameterizedTruncatedNormalCpuKernelMod::LaunchKernel(const std::vector<Ke
   auto stdevs = reinterpret_cast<T *>(inputs[kInput2]->device_ptr());
   auto minvals = reinterpret_cast<T *>(inputs[kInput3]->device_ptr());
   auto maxvals = reinterpret_cast<T *>(inputs[kInput4]->device_ptr());
+
+  // setup seed
+  int64_t final_seed = 0;
+  if (seed_ > 0) {
+    final_seed = seed_;
+  } else if (seed2_ > 0) {
+    final_seed = seed2_;
+  } else {
+    std::random_device r;
+    final_seed = static_cast<int64_t>(r());
+  }
+  // setup random engine
+  rng.seed(LongToUlong(final_seed));
 
   std::vector<T *> params = {means, stdevs, minvals, maxvals};
 

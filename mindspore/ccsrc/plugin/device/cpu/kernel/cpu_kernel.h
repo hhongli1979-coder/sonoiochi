@@ -160,7 +160,11 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
                       const std::vector<AddressPtr> &outputs) {
     return true;
   }
-  /////////////////////////////////////////////////
+  virtual bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                      const std::vector<KernelTensor *> &outputs) {
+    return true;
+  }
+
   // Must be called before Init.
   void SetThreadPool(ThreadPool *pool) { pool_ = pool; }
 
@@ -224,7 +228,6 @@ class BACKEND_EXPORT DeprecatedNativeCpuKernelMod : public NativeCpuKernelMod {
 
     return reinterpret_cast<T *>(addr_list[index]->addr);
   }
-  ////////////////////////////////////////////
   template <typename T>
   inline T *GetDeviceAddress(const std::vector<KernelTensor *> &addr_list, size_t index) {
     if (index >= addr_list.size()) {
@@ -289,7 +292,10 @@ class CpuKernelFunc {
                        const std::vector<AddressPtr> &outputs) {
     return true;
   }
-  ////////////////////////////////////
+  virtual bool RunFunc(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                       const std::vector<KernelTensor *> &outputs) {
+    return true;
+  }
   ParallelSearchInfo parallel_search_info_;
 };
 

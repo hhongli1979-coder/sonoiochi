@@ -30,5 +30,9 @@ class DemoFrontendFuncImpl : public OpFrontendFuncImpl {
   }
 };
 
+<<<<<<< HEAD
 REGISTER_PRIMITIVE_FUNCTION_FRONTEND_FUNC_IMPL("Demo", DemoFrontendFuncImpl);
+=======
+REGISTER_PRIMITIVE_FRONTEND_FUNC_IMPL("Demo", DemoFrontendFuncImpl);
+>>>>>>> support InferAbstract
 }  // namespace  mindspore::ops
