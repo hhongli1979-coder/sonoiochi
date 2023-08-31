@@ -88,6 +88,12 @@ ATTR_MAP(Swish) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Swish) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Swish, kSiLUOpName, ADPT_DESC(Swish))
 
+// SwishGrad
+INPUT_MAP(SwishGrad) = {{1, INPUT_DESC(grad)}, {2, INPUT_DESC(x)}, {3, INPUT_DESC(y)}};
+ATTR_MAP(SwishGrad) = {{"scale", ATTR_DESC(scale, AnyTraits<float>())}};
+OUTPUT_MAP(SwishGrad) = {{0, OUTPUT_DESC(grad_x)}};
+REG_ADPT_DESC(SwishGrad, kSiLUGradOpName, ADPT_DESC(SwishGrad))
+
 // HardSwish
 INPUT_MAP(HardSwish) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(HardSwish) = EMPTY_ATTR_MAP;

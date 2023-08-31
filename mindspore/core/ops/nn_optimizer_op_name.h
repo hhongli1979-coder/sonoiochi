@@ -41,6 +41,7 @@ constexpr auto kReLUOpName = "ReLU";
 constexpr auto kReLUGradOpName = "ReluGrad";
 constexpr auto kReLU6OpName = "ReLU6";
 constexpr auto kSiLUOpName = "SiLU";
+constexpr auto kSiLUGradOpName = "SiLUGrad";
 constexpr auto kReLUV2OpName = "ReLUV2";
 constexpr auto kReLUV3OpName = "ReLUV3";
 constexpr auto kReLUGradV2OpName = "ReluGradV2";
