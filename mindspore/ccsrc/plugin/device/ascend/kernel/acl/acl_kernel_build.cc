@@ -40,10 +40,7 @@ KernelModPtr AclOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
     return kernel_mod_ptr;
   }
 
-  auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
-  MS_EXCEPTION_IF_NULL(primitive);
-  kernel_mod_ptr->SetPrimitive(primitive);
-  std::string format = transform::AclHelper::GetFormatFromAttr(primitive);
+  std::string format = transform::AclHelper::GetFormatFromAttr(kernel_mod_ptr->GetPrimitive());
   for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(cnode); ++i) {
     auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, i);
     kernel_mod_ptr->PackageInput(i, format, &shape);

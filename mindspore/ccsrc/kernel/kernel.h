@@ -549,6 +549,12 @@ class BACKEND_EXPORT KernelMod {
     return KRET_OK;
   }
 
+  virtual int Resize(
+    const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
+    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) {
+    return KRET_OK;
+  }
+
   virtual bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                       const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
     return true;
@@ -572,6 +578,7 @@ class BACKEND_EXPORT KernelMod {
   virtual const std::vector<size_t> &GetOutputSizeList() const { return output_size_list_; }
   virtual const std::vector<size_t> &GetWorkspaceSizeList() const { return workspace_size_list_; }
 
+  const PrimitivePtr &GetPrimitive() const { return primitive_; }
   const std::vector<AddressPtr> &GetInputsAddr() const { return inputs_addr_; }
   const std::vector<AddressPtr> &GetWorkSpacesAddr() const { return workspaces_addr_; }
   const std::vector<AddressPtr> &GetOutputsAddr() const { return outputs_addr_; }

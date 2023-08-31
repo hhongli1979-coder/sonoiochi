@@ -28,9 +28,9 @@ namespace mindspore {
 namespace kernel {
 using TbeTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::TbeTaskInfo>;
 using tbe::KernelManager;
-bool TbeKernelMod::Launch(const std::vector<mindspore::kernel::AddressPtr> &inputs,
-                          const std::vector<mindspore::kernel::AddressPtr> &workspace,
-                          const std::vector<mindspore::kernel::AddressPtr> &outputs, void *stream_ptr) {
+
+bool TbeKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                          const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   if (stream_ptr == nullptr) {
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
@@ -47,10 +47,14 @@ bool TbeKernelMod::Launch(const std::vector<mindspore::kernel::AddressPtr> &inpu
       auto kernel_mod = AnfAlgo::GetKernelMod(atomic_clean_node.lock());
       MS_EXCEPTION_IF_NULL(kernel_mod);
       device::KernelRuntime::GenLaunchArgs(*kernel_mod, atomic_clean_node.lock(), &kernel_launch_info);
-      auto atomic_inputs = kernel_launch_info.inputs_;
-      std::vector<AddressPtr> atomic_outputs;
-      std::vector<AddressPtr> atomic_workspace;
-      kernel_mod->Launch(atomic_inputs, atomic_workspace, atomic_outputs, stream_ptr);
+      std::vector<kernel::KernelTensorPtr> atomic_inputs;
+      GenKernelTensors(kernel_launch_info.inputs_, &atomic_inputs);
+      std::vector<kernel::KernelTensor *> input_raw_tensors;
+      (void)std::transform(atomic_inputs.begin(), atomic_inputs.end(), std::back_inserter(input_raw_tensors),
+                           [](kernel::KernelTensorPtr &ptr) { return ptr.get(); });
+      std::vector<kernel::KernelTensor *> atomic_outputs;
+      std::vector<kernel::KernelTensor *> atomic_workspace;
+      kernel_mod->Launch(input_raw_tensors, atomic_workspace, atomic_outputs, stream_ptr);
     }
   }
 
@@ -66,15 +70,17 @@ bool TbeKernelMod::Launch(const std::vector<mindspore::kernel::AddressPtr> &inpu
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
-  std::vector<mindspore::kernel::AddressPtr> real_inputs;
-  std::vector<mindspore::kernel::AddressPtr> real_outputs;
-  GetRealIOAddress(cnode, inputs, outputs, &real_inputs, &real_outputs);
-
   // pack all addresses into a vector.
   std::vector<void *> runtimeargs;
-  GetRawAddress(real_inputs, &runtimeargs);
-  GetRawAddress(real_outputs, &runtimeargs);
-  GetRawAddress(workspace, &runtimeargs);
+  // NPUClearFloatStatusV2 and NPUGetFloatStatusV2 have no inputs
+  if (kernel_name_ != kNPUClearFloatStatusV2OpName && kernel_name_ != kNPUGetFloatStatusV2OpName) {
+    PackKernelAddresses(inputs, &runtimeargs);
+  }
+  // NPUClearFloatStatusV2 has no output
+  if (kernel_name_ != kNPUClearFloatStatusV2OpName) {
+    PackKernelAddresses(outputs, &runtimeargs);
+  }
+  PackKernelAddresses(workspace, &runtimeargs);
 
   AddressPtr overflow_address_ptr = GetOverflowAddress();
   if (overflow_address_ptr != nullptr) {
