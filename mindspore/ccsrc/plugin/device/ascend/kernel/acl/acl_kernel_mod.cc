@@ -164,8 +164,8 @@ void AclKernelMod::CreateAclConverter() {
   converter_->ProcessRunnerSpecialInfo(kernel_name_, output_params_);
 }
 
-int AclKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
-                         const std::map<uint32_t, tensor::TensorPtr> &inputs_on_host) {
+int AclKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  std::map<uint32_t, tensor::TensorPtr> inputs_on_host;
   GetInputInfo(inputs);
   int ret = GetOutputInfo(outputs);
   input_to_host_array_.build(inputs_on_host);

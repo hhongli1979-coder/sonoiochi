@@ -46,9 +46,7 @@ class AclKernelMod : public AscendKernelMod {
     MS_LOG(EXCEPTION) << "Acl kernels do not support task sink mode.";
   }
 
-  int Resize(
-    const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
   void SetDeviceInfo(const std::vector<std::string> &input_device_formats,
                      const std::vector<std::string> &output_device_formats,

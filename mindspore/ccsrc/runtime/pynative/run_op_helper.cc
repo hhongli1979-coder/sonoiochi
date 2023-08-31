@@ -567,8 +567,7 @@ void ResizeNodeInput(const CNodePtr &kernel, const kernel::KernelArgs &args) {
                        });
   (void)std::transform(args.outputs.begin(), args.outputs.end(), std::back_inserter(output_tensors),
                        [](const kernel::KernelTensorPtr &ptr) { return ptr.get(); });
-  if (kernel_mod->Resize(input_tensors, output_tensors, args.depend_tensor_map) ==
-      static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
+  if (kernel_mod->Resize(input_tensors, output_tensors) == static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
     MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
   }
 }
