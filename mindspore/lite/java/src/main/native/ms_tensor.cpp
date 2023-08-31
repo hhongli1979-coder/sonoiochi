@@ -451,9 +451,28 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_mindspore_MSTensor_tensorName(JNIE
   return env->NewStringUTF(ms_tensor_ptr->Name().c_str());
 }
 
+extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_MSTensor_createTensorByInfos(JNIEnv *env, jobject thiz,
+jstring tensor_name, jint data_type,
+jintArray tensor_shape) {
+// check inputs
+auto size = static_cast<int>(env->GetArrayLength(tensor_shape));
+std::vector<int64_t> c_shape(size);
+jint *shape_pointer = env->GetIntArrayElements(tensor_shape, nullptr);
+for (int i = 0; i < size; i++) {
+c_shape[i] = static_cast<int64_t>(shape_pointer[i]);
+}
+const char *c_tensor_name = env->GetStringUTFChars(tensor_name, nullptr);
+std::string str_tensor_name(c_tensor_name, env->GetStringLength(tensor_name));
+auto tensor = mindspore::MSTensor::CreateTensor(str_tensor_name, static_cast<mindspore::DataType>(data_type), c_shape,
+                                                nullptr, 0);
+env->ReleaseIntArrayElements(tensor_shape, shape_pointer, JNI_ABORT);
+env->ReleaseStringUTFChars(tensor_name, c_tensor_name);
+return jlong(tensor);
+}
+
 extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_MSTensor_createTensorByNative(JNIEnv *env, jobject thiz,
-                                                                                    jstring tensor_name, jint data_type,
-                                                                                    jintArray tensor_shape,
+jstring tensor_name, jint data_type,
+jintArray tensor_shape,
                                                                                     jobject buffer) {
   // check inputs
   if (buffer == nullptr || tensor_name == nullptr || tensor_shape == nullptr) {
