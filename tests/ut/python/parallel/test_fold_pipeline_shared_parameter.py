@@ -82,8 +82,8 @@ class Net(nn.Cell):
         for i in range(2):
             for j in range(2):
                 cell = MatMulCell(strategy1, strategy2, param, dtype)
-                cell.pipeline_stage = i
-                cell.pipeline_segment = j
+                cell.pipeline_segment = i
+                cell.pipeline_stage = j
                 self.block.append(cell)
 
     def construct(self, x):
@@ -222,7 +222,7 @@ def test_fold_pipeline_split_shared_parameter_stage1_opt_shard():
     strategy2 = ((8, 1), (1, 1))
     net = PipelineCell(FoldPipelineSplit2(strategy1, strategy2), 4)
     params = net.network.cell.block[1].trainable_params()
-    params = params + net.network.cell.block[1].trainable_params()
+    params = params + net.network.cell.block[3].trainable_params()
     params = list(set(params))
     dataset = DatasetLenet(data, label, 3)
     optimizer = nn.Lamb(params, learning_rate=0.01)
