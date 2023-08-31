@@ -67,7 +67,7 @@ tensor_params = [
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func, ms_func', [(func_with_anotion, ms_func_with_anotion)])
 @pytest.mark.parametrize('x, y', [(tensor_params[0][0], tensor_params[0][1])])
-def test_forward1(func, ms_func, x, y):
+def test_forward(func, ms_func, x, y):
     """
     Feature: Forward Function Testing
     Description: Test the forward function with different inputs and modes (PYNATIVE_MODE, GRAPH_MODE).
@@ -86,7 +86,7 @@ def test_forward1(func, ms_func, x, y):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func, ms_func', [(func_with_anotion, ms_func_with_anotion)])
 @pytest.mark.parametrize('x, y', [(tensor_params[0][0], tensor_params[0][1])])
-def test_forward1(func, ms_func, x, y):
+def test_forward2(func, ms_func, x, y):
     """
     Feature: Forward Function Testing
     Description: Test the forward function with different inputs and modes (PYNATIVE_MODE, GRAPH_MODE).
