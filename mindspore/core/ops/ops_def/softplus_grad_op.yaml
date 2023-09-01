@@ -1,0 +1,12 @@
+#operator softplus_grad
+softplus_grad:
+    args:
+        gradients:
+            dtype: tensor
+        features:
+            dtype: tensor
+    returns:
+        backprops:
+            dtype: tensor
+    function:
+        disable: True
