@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/soft_shrink_cpu_kernel.h"
-#include "mindspore/core/ops/soft_shrink.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32/activation_fp32.h"
 
 namespace mindspore {
@@ -68,13 +67,6 @@ bool SoftShrinkCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
     return false;
   }
-
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SoftShrink>(base_operator);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "Cast SoftShrink ops failed!";
-    return false;
-  }
-  lambd_ = kernel_ptr->get_lambd();
 
   if (auto ret = MatchKernelFunc(base_operator, inputs, outputs); !ret) {
     return ret;

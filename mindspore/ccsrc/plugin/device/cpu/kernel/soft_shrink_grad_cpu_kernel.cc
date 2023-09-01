@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/soft_shrink_grad_cpu_kernel.h"
-#include "mindspore/core/ops/grad/soft_shrink_grad.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32_grad/activation_grad_fp32.h"
 
 namespace mindspore {
@@ -65,13 +64,6 @@ bool SoftShrinkGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, cons
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
     return false;
   }
-
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SoftShrinkGrad>(base_operator);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "Cast SoftShrinkGrad ops failed!";
-    return false;
-  }
-  lambd_ = kernel_ptr->get_lambd();
 
   if (auto ret = MatchKernelFunc(base_operator, inputs, outputs); !ret) {
     return ret;

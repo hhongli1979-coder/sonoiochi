@@ -1,0 +1,15 @@
+#operator soft_shrink_grad
+soft_shrink_grad:
+    args:
+        input_grad:
+            dtype: tensor
+        input_x:
+            dtype: tensor
+        lambd:
+            dtype: float
+            init: 0.5
+    returns:
+        output:
+            dtype: tensor
+    function:
+        disable: True

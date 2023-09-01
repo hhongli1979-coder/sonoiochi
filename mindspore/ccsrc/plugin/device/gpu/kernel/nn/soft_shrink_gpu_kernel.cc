@@ -16,7 +16,6 @@
 
 #include "plugin/device/gpu/kernel/nn/soft_shrink_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/soft_shrink_impl.cuh"
-#include "mindspore/core/ops/soft_shrink.h"
 
 namespace mindspore {
 namespace kernel {
@@ -42,13 +41,6 @@ bool SoftShrinkGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
     return false;
   }
-
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SoftShrink>(base_operator);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "Cast SoftShrink ops failed!";
-    return false;
-  }
-  lambd_ = kernel_ptr->get_lambd();
 
   if (auto ret = MatchKernelFunc(base_operator, inputs, outputs); !ret) {
     return ret;

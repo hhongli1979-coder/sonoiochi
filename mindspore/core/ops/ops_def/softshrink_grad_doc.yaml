@@ -1,0 +1,21 @@
+softshrink_grad:
+    description: |
+        Gradients for SoftShrink operation.
+
+            Args:
+                input_grad (Tensor): The input gradient.
+                input_x (Tensor): The input of SoftShrink with data type of float16 or float32.
+                    Any number of additional dimensions.
+                lambd (float): The \lambdaλ (must be no less than zero) value for the Softshrink formulation.
+                    Default: 0.5.
+
+            Returns:
+                output - Tensor, has the same shape and data type as input_x.
+
+            Raises:
+                TypeError: If lambd is not a float.
+                TypeError: If dtype of input_x is neither float16 nor float32.
+                ValueError: If lambd is less than to 0.
+
+            Supported Platforms:
+                ``Ascend`` ``GPU`` ``CPU``
