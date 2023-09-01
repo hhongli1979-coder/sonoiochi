@@ -1,0 +1,27 @@
+#operator ctcloss_v2
+ctcloss_v2:
+    args:
+        log_probs:
+            dtype: tensor
+        targets:
+            dtype: tensor
+        input_lengths:
+            dtype: tuple[int]
+            type_cast: tensor
+        target_lengths:
+            dtype: tuple[int]
+            type_cast: tensor
+        blank:
+            dtype: int
+            init: 0
+        reduction:
+            dtype: str
+            init: "'none'"
+        zero_infinity:
+            dtype: bool
+            init: False
+    returns:
+        neg_log_likelihood:
+            dtype: tensor
+        log_alpha:
+            dtype: tensor
