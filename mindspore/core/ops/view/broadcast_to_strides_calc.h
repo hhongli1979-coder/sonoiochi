@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace ops {
 
-TensorStorageInfoPtr BroadCastToCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs);
+TensorStorageInfoPtrList BroadCastToCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs);
 
 }  // namespace ops
 }  // namespace mindspore

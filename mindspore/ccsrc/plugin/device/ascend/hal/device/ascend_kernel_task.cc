@@ -385,7 +385,7 @@ DeviceAddressPtr ConvertAddrToBaseFormat(const DeviceAddressPtr &input_address,
   auto baseformat_addr = input_address;
 
   const auto &ori_format = input_address->format();
-  const auto &base_format = trans::FormatHelper::GetBaseFormat(ori_format);
+  const auto &base_format = trans::FormatHelper::GetInstance().GetBaseFormat(ori_format);
   MS_LOG(DEBUG) << "Input format:" << ori_format << " base_format:" << base_format;
 
   if (base_format.empty()) {
@@ -469,7 +469,7 @@ bool AscendContiguousKernelTask::RunWithRet() {
   if (input_addr_info->storage->shape != input_addr_info->storage->ori_shape ||
       input_addr_info->storage->strides != input_addr_info->storage->ori_strides) {
     if (input_addr_info->addr->GetSize() == output_addr_info->addr->GetSize() &&
-        !trans::FormatHelper::IsBaseFormatType(input_addr_info->addr->format())) {
+        !trans::FormatHelper::GetInstance().IsBaseFormatType(input_addr_info->addr->format())) {
       input_addr_info->addr =
         ConvertAddrToBaseFormat(input_addr_info->addr, input_addr_info->storage, device_context, stream_ptr);
 
@@ -491,7 +491,8 @@ bool AscendContiguousKernelTask::RunWithRet() {
     return true;
   }
 
-  if (trans::FormatHelper::IsPadded(input_addr_info->addr->format()) && input_addr_info->storage_offset() > 0) {
+  if (trans::FormatHelper::GetInstance().IsPadded(input_addr_info->addr->format()) &&
+      input_addr_info->storage_offset() > 0) {
     auto ret = CopyDataDeviceToDevice(input_addr_info, output_addr_info, device_context, stream_ptr);
     if (!ret) {
       MS_LOG(ERROR) << "CopyDataDeviceToDevice failed.";

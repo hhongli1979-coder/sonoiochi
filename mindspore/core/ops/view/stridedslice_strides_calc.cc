@@ -67,9 +67,9 @@ bool CheckAttrIsNull(const PrimitivePtr &primitive) {
   return false;
 }
 
-TensorStorageInfoPtr StridedSliceCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+TensorStorageInfoPtrList StridedSliceCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (!CheckAttrIsNull(prim) || inputs.size() != kStridedSliceInputsNum) {
-    return nullptr;
+    return {};
   }
   auto input_tensor = inputs[0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
@@ -79,13 +79,13 @@ TensorStorageInfoPtr StridedSliceCalc(const PrimitivePtr &prim, const std::vecto
   auto old_strides = old_tensor_info->old_strides;
   auto old_storage_offset = old_tensor_info->old_offset;
   if (inputs[1]->isa<tensor::Tensor>() || inputs[2]->isa<tensor::Tensor>() || inputs[2]->isa<tensor::Tensor>()) {
-    return nullptr;
+    return {};
   }
   auto begin = GetValue<std::vector<int64_t>>(inputs[1]);
   auto end = GetValue<std::vector<int64_t>>(inputs[2]);
   auto step = GetValue<std::vector<int64_t>>(inputs[3]);
   if (IsDynamic(step) || begin.size() != end.size() || begin.size() != step.size() || HasZero(step)) {
-    return nullptr;
+    return {};
   }
   VectorEmplace(&begin, 0, size);
   VectorEmplace(&end, size, size);
@@ -113,7 +113,7 @@ TensorStorageInfoPtr StridedSliceCalc(const PrimitivePtr &prim, const std::vecto
   auto new_storage_info =
     std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_storage_offset, old_tensor_info->ori_shape,
                                         old_tensor_info->ori_strides, IsContiguous(new_shape, new_strides));
-  return new_storage_info;
+  return {new_storage_info};
 }
 
 REG_VIEW_STRIDES_CALC_FUN(StridedSlice, StridedSliceCalc);

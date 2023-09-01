@@ -20,9 +20,9 @@
 namespace mindspore::ops {
 constexpr size_t kExpandDimsInputsNum = 2;
 
-TensorStorageInfoPtr ExpandDimsCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+TensorStorageInfoPtrList ExpandDimsCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (inputs.size() != kExpandDimsInputsNum) {
-    return nullptr;
+    return {};
   }
   auto input_tensor = inputs[0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
@@ -43,7 +43,7 @@ TensorStorageInfoPtr ExpandDimsCalc(const PrimitivePtr &prim, const std::vector<
   auto new_storage_info =
     std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_storage_offset, old_tensor_info->ori_shape,
                                         old_tensor_info->ori_strides, IsContiguous(new_shape, new_strides));
-  return new_storage_info;
+  return {new_storage_info};
 }
 
 REG_VIEW_STRIDES_CALC_FUN(ExpandDims, ExpandDimsCalc);

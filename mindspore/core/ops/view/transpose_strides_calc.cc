@@ -19,7 +19,7 @@
 #include <memory>
 
 namespace mindspore::ops {
-TensorStorageInfoPtr TransposeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+TensorStorageInfoPtrList TransposeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (inputs.size() != 2) {
     MS_LOG(EXCEPTION) << "inputs is invaild, size:" << inputs.size();
   }
@@ -65,7 +65,7 @@ TensorStorageInfoPtr TransposeCalc(const PrimitivePtr &prim, const std::vector<V
   auto new_storage_info =
     std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_storage_offset, old_tensor_info->ori_shape,
                                         old_tensor_info->ori_strides, is_contiguouts);
-  return new_storage_info;
+  return {new_storage_info};
 }
 
 REG_VIEW_STRIDES_CALC_FUN(Transpose, TransposeCalc);

@@ -39,9 +39,9 @@ TEST_F(TestViewTranspose, View) {
   inputs_a.emplace_back(input_perm);
   auto storage_info = TransposeCalc(prim,inputs_a);
   std::vector<int64_t> expect_out({4, 1});
-  ASSERT_NE(storage_info, nullptr);
-  ASSERT_FALSE(storage_info->is_contiguous);
-  ASSERT_TRUE(storage_info->shape == expect_out);
+  ASSERT_FALSE(storage_info.empty());
+  ASSERT_FALSE(storage_info[0]->is_contiguous);
+  ASSERT_TRUE(storage_info[0]->shape == expect_out);
 }
 }  // namespace ops
 }  // namespace mindspore

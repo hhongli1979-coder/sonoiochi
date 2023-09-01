@@ -47,9 +47,9 @@ bool BroadcastToCheck(const std::vector<int64_t> &input_x, const std::vector<int
   return true;
 }
 
-TensorStorageInfoPtr BroadCastToCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+TensorStorageInfoPtrList BroadCastToCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (inputs.size() != kBroadCastToInputsNum) {
-    return nullptr;
+    return {};
   }
   auto input_tensor = inputs[0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
@@ -64,7 +64,7 @@ TensorStorageInfoPtr BroadCastToCalc(const PrimitivePtr &prim, const std::vector
   auto old_strides = old_tensor_info->old_strides;
   auto old_storage_offset = old_tensor_info->old_offset;
   if (!BroadcastToCheck(input_x, old_shape)) {
-    return nullptr;
+    return {};
   }
   auto ndim = input_x.size();
   auto tensor_ndim = old_shape.size();
@@ -73,7 +73,7 @@ TensorStorageInfoPtr BroadCastToCalc(const PrimitivePtr &prim, const std::vector
     auto new_storage_info =
       std::make_shared<TensorStorageInfo>(input_x, new_strides, old_storage_offset, old_tensor_info->ori_shape,
                                           old_tensor_info->ori_strides, IsContiguous(input_x, new_strides));
-    return new_storage_info;
+    return {new_storage_info};
   }
   std::vector<int64_t> new_shape(ndim);
   for (int i = ndim - 1; i >= 0; --i) {
@@ -95,7 +95,7 @@ TensorStorageInfoPtr BroadCastToCalc(const PrimitivePtr &prim, const std::vector
   auto new_storage_info =
     std::make_shared<TensorStorageInfo>(new_shape, new_strides, old_storage_offset, old_tensor_info->ori_shape,
                                         old_tensor_info->ori_strides, IsContiguous(new_shape, new_strides));
-  return new_storage_info;
+  return {new_storage_info};
 }
 
 REG_VIEW_STRIDES_CALC_FUN(BroadcastTo, BroadCastToCalc);
