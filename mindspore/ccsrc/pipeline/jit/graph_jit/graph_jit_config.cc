@@ -20,12 +20,47 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
+
+static py::object GetConfig(const py::object &dict, const std::string &key) {
+  PyObject *value = _PyDict_Pop(dict.ptr(), py::str(key).ptr(), Py_None);
+  return py::reinterpret_steal<py::object>(value);
+}
+
 static bool CheckConfigBoolValue(const py::object &c, const std::string &key, bool default_value = false) {
-  PyObject *value = PyDict_GetItemString(c.ptr(), key.c_str());
-  if (value == nullptr) {
+  py::object o = GetConfig(c, key.c_str());
+  PyObject *value = o.ptr();
+  if (value == Py_None) {
     return default_value;
   }
   return value == Py_True;
+}
+
+static int CheckConfigIntValue(const py::object &c, const std::string &key, int default_value = 0) {
+  py::object o = GetConfig(c, key.c_str());
+  PyObject *value = o.ptr();
+  if (value == Py_None) {
+    return default_value;
+  }
+  int res = PyLong_AsLong(value);
+  if (PyErr_Occurred()) {
+    PyErr_Clear();
+    return default_value;
+  }
+  return res;
+}
+
+static std::set<std::string> GetAllowedInlineModules(const py::object &c) {
+  std::set<std::string> modules = {"mindspore"};
+  py::object l = GetConfig(c, "allowed_inline_modules");
+  if (l.ptr() == Py_None) {
+    return modules;
+  }
+  for (const auto &i : py::iter(l)) {
+    if (PyUnicode_Check(i.ptr())) {
+      modules.insert(PyUnicode_AsUTF8(i.ptr()));
+    }
+  }
+  return modules;
 }
 
 GraphJitConfig::GraphJitConfig(const py::object &c) {
@@ -37,7 +72,7 @@ GraphJitConfig::GraphJitConfig(const py::object &c) {
   bool_conf[kPrintLastFrameIfBreakGraph - kBoolConf] = CheckConfigBoolValue(c, "print_last_frame_if_break_graph");
   bool_conf[kInterpretCapturedCode - kBoolConf] = CheckConfigBoolValue(c, "interpret_captured_code");
   bool_conf[kCompileWithoutCapture - kBoolConf] = CheckConfigBoolValue(c, "compile_without_capture");
-  bool_conf[kNotInineAnyFunction - kBoolConf] = CheckConfigBoolValue(c, "not_inline_any_function");
+  bool_conf[kNotInlineAnyFunction - kBoolConf] = CheckConfigBoolValue(c, "not_inline_any_function");
   bool_conf[kDebugGraphBreakAtUnsupportedOperations - kBoolConf] =
     CheckConfigBoolValue(c, "graph_break_at_unsupported_operations", true);
   bool_conf[kEnableGuard - kBoolConf] = CheckConfigBoolValue(c, "enable_guard", true);
@@ -55,48 +90,17 @@ GraphJitConfig::GraphJitConfig(const py::object &c) {
    */
   bool_conf[kEnableOptimizeForAttrItem - kBoolConf] = CheckConfigBoolValue(c, "EnableOptimizeForAttrItem", true);
 
-  int inline_depth = PyLong_AsLong(PyDict_GetItemString(c.ptr(), "MAX_INLINE_DEPTH"));
-  if (PyErr_Occurred()) {
-    PyErr_Clear();
-    inline_depth = 8;
-  }
-  int prune_limit = PyLong_AsLong(PyDict_GetItemString(c.ptr(), "MAX_PRUNE_CASE"));
-  if (PyErr_Occurred()) {
-    PyErr_Clear();
-    prune_limit = -1;
-  }
-  int max_loop_count = PyLong_AsLong(PyDict_GetItemString(c.ptr(), "MAX_LOOP_UNROLLING"));
-  if (PyErr_Occurred()) {
-    PyErr_Clear();
-    max_loop_count = 100;
-  }
-  int primitive_mask = PyLong_AsLong(PyDict_GetItemString(c.ptr(), "INFER_PRIMITIVE_MASK"));
-  if (PyErr_Occurred()) {
-    PyErr_Clear();
-    primitive_mask = 7;
-  }
-  int primitive_max = PyLong_AsLong(PyDict_GetItemString(c.ptr(), "INFER_PRIMITIVE_MAX"));
-  if (PyErr_Occurred()) {
-    PyErr_Clear();
-    primitive_max = 0;
-  }
-  int_conf[kMaxInineDepth - kIntConf] = inline_depth < 0 ? 8 : inline_depth;
-  int_conf[kMaxPruneCase - kIntConf] = prune_limit;
-  int_conf[kMaxLoopUnrolling - kIntConf] = max_loop_count;
-  int_conf[kInferPrimitiveMask - kIntConf] = primitive_mask;
-  int_conf[kInferPrimitiveMax - kIntConf] = primitive_max;
+  int inline_depth = CheckConfigIntValue(c, "MAX_INLINE_DEPTH", 8);
+  int_conf[kMaxInlineDepth - kIntConf] = inline_depth < 0 ? 8 : inline_depth;
+  int_conf[kMaxPruneCase - kIntConf] = CheckConfigIntValue(c, "MAX_PRUNE_CASE", -1);
+  int_conf[kMaxLoopUnrolling - kIntConf] = CheckConfigIntValue(c, "MAX_LOOP_UNROLLING", 100);
+  int_conf[kInferPrimitiveMask - kIntConf] = CheckConfigIntValue(c, "INFER_PRIMITIVE_MASK", 7);
+  int_conf[kInferPrimitiveMax - kIntConf] = CheckConfigIntValue(c, "INFER_PRIMITIVE_MAX", 0);
 
-  PyObject *l = PyDict_GetItemString(c.ptr(), "allowed_inline_modules");
-  if (l && PyList_Check(l)) {
-    auto &inline_module_list = set_conf[kAllowedInlineModules - kStrListConf];
-    for (int i = Py_SIZE(l) - 1; i >= 0; i--) {
-      const char *n = PyUnicode_AsUTF8(PyList_GET_ITEM(l, i));
-      if (n) {
-        inline_module_list.insert(n);
-      }
-    }
+  set_conf[kAllowedInlineModules - kStrListConf] = GetAllowedInlineModules(c);
+  if (PyDict_Size(c.ptr()) > 0) {
+    MS_LOG(WARNING) << "unknown PIJit jit_config options: " << std::string(py::str(c));
   }
-  PyErr_Clear();
 }
 }  // namespace graph
 }  // namespace jit

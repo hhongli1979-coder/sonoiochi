@@ -104,13 +104,13 @@ bool Utils::IsNameRelated(int op) { return code::GetOpcodeInfo(op).flag_ & code:
 bool Utils::IsCallOp(int op) { return code::GetOpcodeInfo(op).flag_ & code::kCall; }
 bool Utils::IsNonFall(int op) { return code::GetOpcodeInfo(op).flag_ & code::kNoFall; }
 bool Utils::IsIfJump(int op) { return (code::GetOpcodeInfo(op).flag_ & (code::kJAbs | code::kNoFall)) == code::kJAbs; }
-bool Utils::IsLocalAaccessOp(int op) { return code::GetOpcodeInfo(op).flag_ & code::kLocalAccess; }
+bool Utils::IsLocalAccessOp(int op) { return code::GetOpcodeInfo(op).flag_ & code::kLocalAccess; }
 // it is PyCellObject access op, only used for cell/free/closure
 bool Utils::IsCellAccessOp(int op) { return code::GetOpcodeInfo(op).flag_ & code::kCellAccess; }
 bool Utils::IsGeneralNoSideEffectOp(int op) { return code::GetOpcodeInfo(op).flag_ & code::kGeneralNoSideEffect; }
 bool Utils::IsNoSideEffectOp(int op) { return code::GetOpcodeInfo(op).flag_ & code::kNoSideEffect; }
 bool Utils::IsLoadOp(int op) { return code::GetOpcodeInfo(op).flag_ & code::kLoad; }
-bool Utils::IsMsUnsupport(int op) { return code::GetOpcodeInfo(op).flag_ & code::kMsUnsupport; }
+bool Utils::IsMsUnsupported(int op) { return code::GetOpcodeInfo(op).flag_ & code::kMsUnsupported; }
 const std::string &Utils::GetOpName(int op) { return code::GetOpcodeInfo(op).name_; }
 
 void Utils::PyBuiltinPrint(PyObject *str) {
@@ -129,7 +129,7 @@ void Utils::PyBuiltinPrint(PyObject *str) {
 
 void Utils::DisFuncObject(PyObject *func) {
   if (func == nullptr) {
-    GRAGH_JIT_LOG_F("(nil)\n");
+    GRAPH_JIT_LOG_F("(nil)\n");
     return;
   }
   auto dis = py::module::import("dis").attr("dis");
@@ -141,6 +141,155 @@ void Utils::DisFuncObject(PyObject *func) {
   if (PyErr_Occurred()) {
     PyErr_Print();
   }
+}
+
+py::object Utils::GetModuleAttr(const std::string &mod_name, const std::string &attr_name, bool _import, bool _throw) {
+  PyObject *name = PyUnicode_FromString(mod_name.c_str());
+  PyObject *mod = _import ? PyImport_Import(name) : PyImport_GetModule(name);
+  PyObject *attr = nullptr;
+  Py_DECREF(name);
+  if (mod != nullptr) {
+    attr = PyObject_GetAttrString(mod, attr_name.c_str());
+    Py_DECREF(mod);
+  }
+  if (attr == nullptr) {
+    if (_throw) {
+      throw py::error_already_set();
+    }
+    Utils::ReportPythonException();
+    PyErr_Clear();
+  }
+  return py::reinterpret_steal<py::object>(attr);
+}
+
+std::string Utils::ReportPythonException() {
+  if (PyErr_Occurred()) {
+    PyObject *et, *ev, *tb;
+    PyErr_Fetch(&et, &ev, &tb);
+    py::object s = py::str(ev);
+    MS_LOG(DEBUG) << "has python exception " << PyUnicode_AsUTF8(s.ptr());
+    return PyUnicode_AsUTF8(s.ptr());
+  }
+  return std::string();
+}
+
+static std::pair<py::object, py::object> PackExArgs(const std::vector<py::object> &args, bool ret_vector_args) {
+  std::pair<py::object, py::object> failed;
+  py::object pargs;
+  py::object kwargs;
+  const int args_size = args.size();
+  do {
+    if (args_size == 0) {
+      return failed;
+    }
+    if (PyTuple_Check(args[0].ptr())) {
+      pargs = args[0];
+    } else {
+      pargs = py::reinterpret_steal<py::object>(PySequence_Tuple(args[0].ptr()));
+      PyErr_Clear();
+    }
+    if (args_size == 1 || pargs.ptr() == nullptr) {
+      break;
+    }
+    if (PyDict_Check(args[1].ptr())) {
+      kwargs = args[1];
+    } else {
+      kwargs = py::dict();
+      PyDict_Update(kwargs.ptr(), args[1].ptr());
+    }
+    if (PyErr_Occurred()) {
+      PyErr_Clear();
+      return failed;
+    }
+    if (ret_vector_args) {
+      PyObject *vals = PyDict_Values(kwargs.ptr());
+      PyObject *keys = PyDict_Keys(kwargs.ptr());
+      PyObject *new_args = PySequence_Concat(pargs.ptr(), vals);
+      pargs = py::reinterpret_steal<py::object>(new_args);
+      kwargs = py::reinterpret_steal<py::object>(keys);
+      Py_DECREF(vals);
+    }
+    break;
+  } while (0);
+  return {pargs, kwargs};
+}
+
+std::pair<py::object, py::object> Utils::PackCallStackArgs(const std::vector<py::object> &args, int callop,
+                                                           bool ret_vector_args) {
+  std::pair<py::object, py::object> failed;
+  size_t args_size = args.size();
+  if (std::find_if(args.begin(), args.end(), [](const py::object &o) { return o.ptr() == nullptr; }) != args.end()) {
+    return failed;
+  }
+  Py_ssize_t psize = args_size;
+  Py_ssize_t kwsize = 0;
+  py::object pargs;
+  py::object kwargs;
+  switch (callop) {
+    case CALL_FUNCTION_KW: {
+      py::object keys = args.back();
+      if (!PyTuple_Check(keys.ptr())) {
+        return failed;
+      }
+      psize--;
+      kwsize = PyTuple_GET_SIZE(keys.ptr());
+      if (psize < kwsize) {
+        return failed;
+      }
+      if (ret_vector_args) {
+        kwargs = keys;
+      } else {
+        psize -= kwsize;
+        kwargs = kwsize ? py::dict() : py::object();
+        for (auto i = 0; i < kwsize; ++i) {
+          PyDict_SetItem(kwargs.ptr(), PyTuple_GET_ITEM(keys.ptr(), i), args[psize + i].ptr());
+        }
+      }
+      // handle tuple
+    }
+    /* fall-through */
+    case CALL_FUNCTION:
+    case CALL_METHOD:
+      pargs = py::tuple(psize);
+      for (Py_ssize_t i = 0; i < psize; ++i) {
+        PyTuple_SET_ITEM(pargs.ptr(), i, args[i].inc_ref().ptr());
+      }
+      break;
+    case CALL_FUNCTION_EX:
+      return PackExArgs(args, ret_vector_args);
+    default:
+      return failed;
+  }
+  return {pargs, kwargs};
+}
+
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION < 9)
+static PyObject *RetFrame(PyFrameObject *f, int) {
+  Py_INCREF(f);
+  return reinterpret_cast<PyObject *>(f);
+}
+#else
+static PyObject *RetFrame(PyThreadState *, PyFrameObject *f, int) {
+  Py_INCREF(f);
+  return reinterpret_cast<PyObject *>(f);
+}
+#endif
+
+PyFrameObject *Utils::PrepareFrame(PyObject *callable, PyObject *args, PyObject *kwargs) {
+  if (callable == nullptr || args == nullptr) {
+    return nullptr;
+  }
+  PyInterpreterState *inter = PyInterpreterState_Main();
+  _PyFrameEvalFunction prev = _PyInterpreterState_GetEvalFrameFunc(inter);
+  _PyInterpreterState_SetEvalFrameFunc(inter, RetFrame);
+  PyObject *frame = PyObject_Call(callable, args, kwargs);
+  _PyInterpreterState_SetEvalFrameFunc(inter, prev);
+  if (frame != nullptr) {
+    return reinterpret_cast<PyFrameObject *>(frame);
+  }
+  MS_LOG(DEBUG) << "prepare frame for " << std::string(py::str(callable)) << " failed because "
+                << Utils::ReportPythonException();
+  return nullptr;
 }
 
 }  // namespace graph

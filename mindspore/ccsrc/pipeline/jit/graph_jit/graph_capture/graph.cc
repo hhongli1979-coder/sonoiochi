@@ -54,7 +54,7 @@ Graph::Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf)
     LoopFinder loop_finder(this);
     loop_finder.FormSimpleLoopInfo();
     if (conf_.GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
-      GRAGH_JIT_LOG_F("%s", DumpLoops().c_str());
+      GRAPH_JIT_LOG_F("%s", DumpLoops().c_str());
     }
   }
 }
@@ -158,7 +158,6 @@ static TracePtr getTrace(ValueNode *node, bool print, int depth = 0) {
       }
     } break;
     case AbstractNode::Type::Merged:
-      // TODO(30316449): phi node
       break;
     case AbstractNode::Type::Param: {
       ParamNode *p = reinterpret_cast<ParamNode *>(node);
@@ -191,19 +190,27 @@ bool Graph::GuardValueNode(ValueNode *node) {
   return false;
 }
 
+TracePtr Graph::TraceValueNode(ValueNode *node) {
+  AObject *vo = node->getVobj();
+  if (guard_ == nullptr || !vo || vo->GetPyObject().ptr() == nullptr) {
+    return nullptr;
+  }
+  return getTrace(node, Config().GetBoolConfig(GraphJitConfig::kPrintGuard));
+}
+
 void Graph::print(int depth) const {
   std::string prefix(depth, ' ');
   if (!cfg_.get()) {
-    GRAGH_JIT_LOG_F("%sempty graph\n", prefix.c_str());
+    GRAPH_JIT_LOG_F("%s empty graph\n", prefix.c_str());
     return;
   }
   if (depth == 0) {
-    GRAGH_JIT_LOG_F("%sparams:\n", prefix.c_str());
+    GRAPH_JIT_LOG_F("%s params:\n", prefix.c_str());
     const FrameStates &f = GetFrame(0);
     int param_cnt = 0;
     for (auto i : f.GetLocals()) {
       if (i != &ValueNode::UnboundLocal) {
-        GRAGH_JIT_LOG_F("%s%d:%s\n", prefix.c_str(), param_cnt++, i->to_str().c_str());
+        GRAPH_JIT_LOG_F("%s%d:%s\n", prefix.c_str(), param_cnt++, i->to_str().c_str());
       }
     }
   }
@@ -211,9 +218,9 @@ void Graph::print(int depth) const {
     if (b->GetNodes().empty()) {
       continue;
     }
-    GRAGH_JIT_LOG_F("\n%s--- %s ---\n", prefix.c_str(), b->Dump(false).c_str());
+    GRAPH_JIT_LOG_F("\n%s--- %s ---\n", prefix.c_str(), b->Dump(false).c_str());
     for (auto i : b->GetNodes()) {
-      GRAGH_JIT_LOG_F("%s%s\n", prefix.c_str(), i->to_str().c_str());
+      GRAPH_JIT_LOG_F("%s%s\n", prefix.c_str(), i->to_str().c_str());
       if (i->getType() != AbstractNode::Call) {
         continue;
       }
@@ -221,38 +228,38 @@ void Graph::print(int depth) const {
       bool has_sub_graph = node->getSubGraph();
       PyCodeObject *co = has_sub_graph ? node->getSubGraph()->getCodeObj() : nullptr;
       std::string code_name = co ? py::str(reinterpret_cast<PyObject *>(co)) : "";
-      GRAGH_JIT_LOG_F("%s{--inline %s stat %s --\n", prefix.c_str(), code_name.c_str(),
+      GRAPH_JIT_LOG_F("%s{--inline %s stat %s --\n", prefix.c_str(), code_name.c_str(),
                       GetInlineReasonDesc(node->getInlineReason()).c_str());
       if (!has_sub_graph) {
-        GRAGH_JIT_LOG_F("%s}\n", prefix.c_str());
+        GRAPH_JIT_LOG_F("%s}\n", prefix.c_str());
         continue;
       }
       node->getSubGraph()->print(depth + 1);
-      GRAGH_JIT_LOG_F("%s}--inlined--\n", prefix.c_str());
+      GRAPH_JIT_LOG_F("%s}--inlined--\n", prefix.c_str());
     }
   }
-  GRAGH_JIT_LOG_F("\n%sreturn: %s\n", prefix.c_str(),
+  GRAPH_JIT_LOG_F("\n%s return: %s\n", prefix.c_str(),
                   getRetVal() ? getRetVal()->to_str().c_str() : "track break or no return");
-  GRAGH_JIT_LOG_F("%s%s\n", prefix.c_str(), GetStopTraceReasonDesc(stop_trace_info_.reason).c_str());
-  GRAGH_JIT_LOG_F("%sbreak bci: %d\n", prefix.c_str(), stop_trace_info_.bci);
-  GRAGH_JIT_LOG_F("\n\n");
+  GRAPH_JIT_LOG_F("%s%s\n", prefix.c_str(), GetStopTraceReasonDesc(stop_trace_info_.reason).c_str());
+  GRAPH_JIT_LOG_F("%sbreak bci: %d\n", prefix.c_str(), stop_trace_info_.bci);
+  GRAPH_JIT_LOG_F("\n\n");
 }
 
 void FrameStates::print() {
-  GRAGH_JIT_LOG_F("locals:\n");
+  GRAPH_JIT_LOG_F("locals:\n");
   int c = 0;
   for (auto i : locals) {
-    GRAGH_JIT_LOG_F("%d:%s\n", c++, i == &ValueNode::UnboundLocal ? "(UnboundLocal)" : i->to_str().c_str());
+    GRAPH_JIT_LOG_F("%d:%s\n", c++, i == &ValueNode::UnboundLocal ? "(UnboundLocal)" : i->to_str().c_str());
   }
-  GRAGH_JIT_LOG_F("\nstacks:\n");
+  GRAPH_JIT_LOG_F("\nstacks:\n");
   for (auto i : stack) {
-    GRAGH_JIT_LOG_F("%d:%s\n", c++, i == &ValueNode::UnboundLocal ? "(UnboundLocal)" : i->to_str().c_str());
+    GRAPH_JIT_LOG_F("%d:%s\n", c++, i == &ValueNode::UnboundLocal ? "(UnboundLocal)" : i->to_str().c_str());
   }
-  GRAGH_JIT_LOG_F("\ncell_free:\n");
+  GRAPH_JIT_LOG_F("\ncell_free:\n");
   for (auto i : cell_free) {
-    GRAGH_JIT_LOG_F("%s\n", i == &ValueNode::UnboundLocal ? "(UnboundLocal)" : i->to_str().c_str());
+    GRAPH_JIT_LOG_F("%s\n", i == &ValueNode::UnboundLocal ? "(UnboundLocal)" : i->to_str().c_str());
   }
-  GRAGH_JIT_LOG_F("\n");
+  GRAPH_JIT_LOG_F("\n");
 }
 
 std::string Graph::DumpLoops() const {

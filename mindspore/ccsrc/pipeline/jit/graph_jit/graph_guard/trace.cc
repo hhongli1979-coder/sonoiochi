@@ -21,10 +21,14 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "pipeline/jit/graph_jit/graph_guard/infer.h"
 #include "pipeline/jit/graph_jit/utils/utils.h"
+#include "include/common/utils/python_adapter.h"
 
 namespace mindspore {
 namespace jit {
 namespace graph {
+
+extern bool check_builtin_cfunc(const py::object &func);
+
 Trace::Trace(PyObject *pObj, std::shared_ptr<Trace> pOrigin) : obj_(pObj), origin_(pOrigin) {
   if (pOrigin != nullptr) {
     originType_ = pOrigin->GetOriginType();
@@ -58,10 +62,34 @@ TraceType Trace::GetTraceType() { return curType_; }
 
 TraceType Trace::GetOriginType() { return originType_; }
 
+void Trace::Replace(std::shared_ptr<Trace> dst, std::shared_ptr<Trace> src) {
+  if (origin_ != nullptr) {
+    if (*origin_ == *src) {
+      origin_ = dst;
+    } else {
+      origin_->Replace(dst, src);
+    }
+  }
+}
+
+bool Trace::operator==(const Trace &trace) {
+  if (curType_ == trace.curType_ && obj_ == trace.obj_) {
+    return true;
+  } else {
+    return false;
+  }
+}
+
 RootTrace::RootTrace(PyObject *pObj, TraceType tt, int index, std::string name, std::string module_name)
     : Trace(pObj, nullptr), idx_(index), name_(name), module_name_(module_name) {
   originType_ = tt;
   curType_ = tt;
+}
+
+void RootTrace::GetParam(int *index, std::string *name, std::string *module_name) {
+  *index = idx_;
+  *name = name_;
+  *module_name = module_name_;
 }
 
 PyObject *RootTrace::Retrieve(PTraceContext context) {
@@ -149,11 +177,34 @@ std::string RootTrace::ToString() {
   return ret;
 }
 
+bool RootTrace::operator==(const Trace &trace) {
+  bool ret = false;
+  if (Trace::operator==(trace)) {
+    const RootTrace &t = (const RootTrace &)trace;
+    ret = idx_ == t.idx_;
+    if (ret && idx_ == -1) {
+      ret = name_ == t.name_ && module_name_ == t.module_name_;
+    }
+  }
+  return ret;
+}
+
 ItemTrace::ItemTrace(PyObject *pObj, TracePtr pOrigin, TracePtr pItem) : Trace(pObj, pOrigin), item_(pItem) {
   curType_ = TraceType::Item;
 }
 
 TracePtr ItemTrace::GetItem() { return item_; }
+
+void ItemTrace::Replace(std::shared_ptr<Trace> dst, std::shared_ptr<Trace> src) {
+  Trace::Replace(dst, src);
+  if (item_ != nullptr) {
+    if (*item_ == *src) {
+      item_ = dst;
+    } else {
+      item_->Replace(dst, src);
+    }
+  }
+}
 
 PyObject *ItemTrace::Retrieve(PTraceContext context) {
   PyObject *ret = NULL;
@@ -182,6 +233,18 @@ std::string ItemTrace::ToString() {
     ret = ori + "[" + itm + "]";
   }
   return ret;
+}
+
+bool ItemTrace::operator==(const Trace &trace) {
+  if (Trace::operator==(trace)) {
+    const ItemTrace &t = (const ItemTrace &)trace;
+    if (!item_ && !(t.item_)) {
+      return true;
+    } else if (item_ != nullptr && t.item_ != nullptr) {
+      return *item_ == *(t.item_);
+    }
+  }
+  return false;
 }
 
 AttrTrace::AttrTrace(PyObject *pObj, TracePtr pOrigin, std::string strAttr) : Trace(pObj, pOrigin), attr_(strAttr) {
@@ -218,6 +281,14 @@ std::string AttrTrace::ToString() {
   return ret;
 }
 
+bool AttrTrace::operator==(const Trace &trace) {
+  if (Trace::operator==(trace)) {
+    const AttrTrace &t = (const AttrTrace &)trace;
+    return attr_ == t.attr_;
+  }
+  return false;
+}
+
 ConstTrace::ConstTrace(PyObject *pObj, int iIndex) : Trace(pObj, nullptr), index_(iIndex) {
   curType_ = TraceType::Const;
   originType_ = TraceType::Const;
@@ -241,9 +312,28 @@ PyObject *ConstTrace::Retrieve(PTraceContext context) {
   return ret;
 }
 
+void OpTrace::Replace(std::shared_ptr<Trace> dst, std::shared_ptr<Trace> src) {
+  Trace::Replace(dst, src);
+  for (size_t i = 0; i < params_.size(); ++i) {
+    if (*params_[i] == *src) {
+      params_[i] = dst;
+    } else {
+      params_[i]->Replace(dst, src);
+    }
+  }
+}
+
 std::string ConstTrace::ToString() {
   std::string ret = "co_consts";
   return ret + "[" + std::to_string(index_) + "]";
+}
+
+bool ConstTrace::operator==(const Trace &trace) {
+  if (Trace::operator==(trace)) {
+    const ConstTrace &t = (const ConstTrace &)trace;
+    return index_ == t.index_;
+  }
+  return false;
 }
 
 TypeTrace::TypeTrace(PyObject *pObj, TracePtr pOrigin) : Trace(pObj, pOrigin) {
@@ -271,10 +361,20 @@ std::string TypeTrace::ToString() {
   return ret;
 }
 
+bool TypeTrace::operator==(const Trace &trace) {
+  if (Trace::operator==(trace)) {
+    const TypeTrace &t = (const TypeTrace &)trace;
+    return pType_ == t.pType_;
+  }
+  return false;
+}
+
 static std::map<int, std::string> g_mapOp = {
-  {LOAD_GLOBAL, "LOAD_GLOBAL"}, {LOAD_CONST, "LOAD_CONST"},       {LOAD_ATTR, "LOAD_ATTR"},
-  {COMPARE_OP, "COMPARE_OP"},   {CONTAINS_OP, "CONTAINS_OP"},     {IS_OP, "IS_OP"},
-  {BUILD_TUPLE, "BUILD_TUPLE"}, {CALL_FUNCTION, "CALL_FUNCTION"}, {BINARY_SUBSCR, "BINARY_SUBSCR"},
+  {LOAD_GLOBAL, "LOAD_GLOBAL"},     {LOAD_CONST, "LOAD_CONST"},       {LOAD_ATTR, "LOAD_ATTR"},
+  {COMPARE_OP, "COMPARE_OP"},       {CONTAINS_OP, "CONTAINS_OP"},     {IS_OP, "IS_OP"},
+  {BUILD_TUPLE, "BUILD_TUPLE"},     {CALL_FUNCTION, "CALL_FUNCTION"}, {BINARY_SUBSCR, "BINARY_SUBSCR"},
+  {LIST_TO_TUPLE, "LIST_TO_TUPLE"}, {LIST_APPEND, "LIST_APPEND"},     {LIST_EXTEND, "LIST_EXTEND"},
+  {BUILD_LIST, "BUILD_LIST"},
 };
 
 OpTrace::OpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, std::string name)
@@ -333,22 +433,47 @@ static PyObject *RichCompare(PyObject *left, PyObject *right, int oparg) {
   return PyObject_RichCompare(left, right, oparg);
 }
 
+static PyObject *DoCall(const std::vector<PyObject *> &params, int op) {
+  if (!Utils::IsCallOp(op) || params.size() < 1) {
+    return nullptr;
+  }
+  if (support_infer_primitive(params[0])) {
+    std::vector<PyObject *> list;
+    auto inst = mindspore::jit::graph::InferEngine::GetInstance();
+    list.insert(list.begin(), params.begin() + 1, params.end());
+    bool is_abstract = false;
+    return inst->InferPrimitive(params[0], list, &is_abstract);
+  }
+  if (!support_create_primitive(params[0])) {
+    // current only for builtin func
+    MS_EXCEPTION_IF_CHECK_FAIL(check_builtin_cfunc(py::cast<py::object>(params[0])),
+                               "not implement guard none builtin function");
+  }
+
+  size_t nargs = (params.size() - 1);
+  switch (op) {
+    case CALL_FUNCTION:
+      return PyObject_Vectorcall(params[0], params.data() + 1, nargs, NULL);
+    case CALL_FUNCTION_KW:
+      return PyObject_Vectorcall(params[0], params.data() + 1, nargs - 1, params.back());
+    case CALL_FUNCTION_EX:
+      return PyObject_Call(params[0], params[1], params.size() > 2 ? params[2] : nullptr);
+    default:
+      break;
+  }
+  return nullptr;
+}
+
 PyObject *OpTrace::Retrieve(PTraceContext context) {
   PyObject *ret = NULL;
   std::vector<PyObject *> params;
-  bool fail = false;
-  for (auto p : params_) {
+  auto iter = std::find_if(params_.begin(), params_.end(), [&params, &context](const TracePtr &p) {
     params.push_back(p->Retrieve(context));
-    if (params.back() == nullptr) {
-      MS_LOG(DEBUG) << "Guard Check Retrieve fail for " + p->ToString();
-      fail = true;
-      break;
-    }
-  }
-  if (fail) {
-    for (auto p : params) {
-      Py_XDECREF(p);
-    }
+    return params.back() == nullptr;
+  });
+  if (iter != params_.end()) {
+    MS_LOG(DEBUG) << "Guard Check Retrieve fail for " + (*iter)->ToString();
+    std::for_each(params.begin(), params.end(), [](PyObject *p) { Py_XDECREF(p); });
     return nullptr;
   }
   switch (opcode_) {
@@ -367,39 +492,36 @@ PyObject *OpTrace::Retrieve(PTraceContext context) {
       ret = (PySequence_Contains(params[0], params[1]) ^ opargs_) ? Py_True : Py_False;
       Py_INCREF(ret);
       break;
-    case CALL_FUNCTION:
-      if (support_infer_primitive(params[0])) {
-        std::vector<PyObject *> list;
-        auto inst = mindspore::jit::graph::InferEngine::GetInstance();
-        list.insert(list.begin(), params.begin() + 1, params.end());
-        ret = inst->InferPrimitive(params[0], list);
-      } else if (support_create_primitive(params[0])) {
-        PyObject *tup = PyTuple_New(params.size() - 1);
-        for (size_t i = 1; i < params.size(); i++) {
-          Py_INCREF(params[i]);
-          PyTuple_SetItem(tup, i - 1, params[i]);
-        }
-        ret = PyObject_Call(params[0], tup, NULL);
-        Py_DECREF(tup);
-      } else {
-        // current only for len
-        PyObject *tup = PyTuple_New(1);
-        Py_INCREF(params[1]);
-        PyTuple_SetItem(tup, 0, params[1]);
-        ret = PyObject_Call(params[0], tup, NULL);
-        Py_DECREF(tup);
-      }
-      Py_INCREF(ret);
-      break;
-    case BUILD_TUPLE:
-      ret = PyTuple_New(opargs_);
-      for (Py_ssize_t i = 0; i < opargs_; ++i) {
-        Py_INCREF(params[i]);
-        PyTuple_SetItem(ret, i, params[i]);
-      }
-      break;
     case BINARY_SUBSCR:
       ret = PyObject_GetItem(params[0], params[1]);
+      break;
+    case CALL_FUNCTION:
+      ret = DoCall(params, opcode_);
+      break;
+    case BUILD_TUPLE:
+    case BUILD_LIST:
+      ret = PyList_New(opargs_);
+      for (Py_ssize_t i = 0; i < opargs_; ++i) {
+        Py_INCREF(params[i]);
+        PyList_SetItem(ret, i, params[i]);
+      }
+      if (opcode_ == BUILD_LIST) {
+        break;
+      }
+      Py_SETREF(params[0], ret);
+    /* fall-through */
+    case LIST_TO_TUPLE:
+      ret = PyList_AsTuple(params[0]);
+      break;
+    case LIST_APPEND:
+      PyList_Append(params[0], params[1]);
+      ret = params[0];
+      Py_INCREF(ret);
+      break;
+    case LIST_EXTEND:
+      _PyList_Extend(reinterpret_cast<PyListObject *>(params[0]), params[1]);
+      ret = params[0];
+      Py_INCREF(ret);
       break;
     default:
       break;
@@ -422,11 +544,34 @@ std::string OpTrace::ToString() {
   return ret + ")";
 }
 
+bool OpTrace::operator==(const Trace &trace) {
+  bool ret = false;
+  if (Trace::operator==(trace)) {
+    const OpTrace &t = (const OpTrace &)trace;
+    ret = opcode_ == t.opcode_ && opargs_ == t.opargs_ && name_ == t.name_ && params_.size() == t.params_.size();
+    if (ret) {
+      for (size_t i = 0; i < params_.size(); i++) {
+        if (*(params_[i]) == *(t.params_[i])) {
+          continue;
+        } else {
+          ret = false;
+          break;
+        }
+      }
+    }
+  }
+  return ret;
+}
+
+bool SupportCall(PyObject *func, const std::string &name) {
+  return support_infer_primitive(func) || support_create_primitive(func) || name == "len" || name == "isinstance";
+}
+
 TracePtr CreateOpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, std::string module_name,
                        std::string name, bool print) {
   if (g_mapOp.find(opcode) == g_mapOp.end()) {
     if (print) {
-      GRAGH_JIT_LOG_F("Unsupported bytecode %d args %d!\n", opcode, opargs);
+      GRAPH_JIT_LOG_F("Unsupported bytecode %d args %d!\n", opcode, opargs);
     } else {
       MS_LOG(DEBUG) << "Unsupported bytecode " << opcode << " args " << opargs << "!";
     }
@@ -437,24 +582,14 @@ TracePtr CreateOpTrace(PyObject *obj, int opcode, int opargs, TraceVector params
       return std::make_shared<RootTrace>(obj, TraceType::Global, opargs, name, module_name);
     case LOAD_CONST:
       return std::make_shared<ConstTrace>(obj, opargs);
-    case LOAD_ATTR:
-    case COMPARE_OP:
-    case IS_OP:
-    case CONTAINS_OP:
-      return std::make_shared<OpTrace>(obj, opcode, opargs, params, name);
     case CALL_FUNCTION:
-      if (params.size() < 1 || (!support_infer_primitive(params[0]->GetObject()) &&
-                                !support_create_primitive(params[0]->GetObject()) && name != "len")) {
+      if (params.size() < 1 || !SupportCall(params[0]->GetObject(), name)) {
         return nullptr;
       }
-      return std::make_shared<OpTrace>(obj, opcode, opargs, params, name);
-    case BUILD_TUPLE:
-    case BINARY_SUBSCR:
-      return std::make_shared<OpTrace>(obj, opcode, opargs, params, name);
     default:
       break;
   }
-  return nullptr;
+  return std::make_shared<OpTrace>(obj, opcode, opargs, params, name);
 }
 
 CustomizedTrace::CustomizedTrace(PyObject *obj, RetrieveFunc rfunc, ToStringFunc sfunc)

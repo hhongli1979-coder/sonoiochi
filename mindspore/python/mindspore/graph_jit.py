@@ -51,7 +51,6 @@ GraphJit_config_Default = {
     "prune_case": True,
     "loop_unrolling": True,
     "infer_primitive": True,
-    "test_graph_code_gen": False,
     # inilne whitelist, only inline the function of the list,
     # default 'mindspore', the top module of @GraphJit decorated function
     "allowed_inline_modules": ["mindspore"],
@@ -122,15 +121,14 @@ def GraphJit(fn=None, **kwvargs):
         # check options
         config = deepcopy(GraphJit_config_Default)
         if isinstance(tag, dict):
+            if tag.get("test_graph_code_gen"):
+                return TestGraphIRCodeGen(fn)
             for k, v in tag.items():
                 if GraphJit_config_Default.get(k) is None:
                     raise Exception("unkonw options {}".format(k))
                 if k == "allowed_inline_modules":
                     v.extend(GraphJit_config_Default.get(k))
             config.update(tag)
-
-        if config.get("test_graph_code_gen"):
-            return TestGraphIRCodeGen(fn)
 
         func_obj = None
         if isinstance(fn, (types.FunctionType, types.MethodType)):

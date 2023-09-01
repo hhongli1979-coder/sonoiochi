@@ -35,7 +35,7 @@ class Allocator {
   const std::vector<AbstractNode *> &node_pool() const { return node_pool_; }
 
   InstrNode *NewInstrNode(int op, int arg);
-  ValueNode *NewValueNode(AObject *a, int b, int c, std::vector<ValueNode *> d);
+  ValueNode *NewValueNode(AObject *a, int b, int c, const std::vector<ValueNode *> &d);
 
   template <class T, typename... Args>
   T *NewNode(Args &&... args) {

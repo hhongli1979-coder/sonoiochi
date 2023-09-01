@@ -79,7 +79,6 @@ class AbstractNode {
   const Type type_;
 };
 
-// TODO(30316449): remove InstrNode
 class InstrNode : public AbstractNode {
  public:
   InstrNode(int op, int arg) : AbstractNode(kInstr), op_(op), arg_(arg) {}
@@ -125,12 +124,10 @@ class ValueNode : public InstrNode {
   void setVobj(AObject *vobj) { vobj_ = vobj; }
   const auto &getVobj() const { return vobj_; }
 
-  // TODO(30316449): track attr
   void store_attr(const char *nam, ValueNode *v) { attr_ = true; }
   void del_attr(const char *nam) {}
   AObject *get_attr(const char *nam) { return (!attr_ && vobj_) ? vobj_->GetAttr(nam) : nullptr; }
 
-  // TODO(30316449): track subscr
   void store_subscr(ValueNode *sub, ValueNode *v) { subscr_ = true; }
   void del_subscr(ValueNode *sub) {}
   AObject *binary_subscr(ValueNode *sub) { return (!subscr_ && vobj_) ? vobj_->GetItem(sub->getVobj()) : nullptr; }
@@ -145,7 +142,7 @@ class ValueNode : public InstrNode {
   std::string to_str() const override;
 
  protected:
-  ValueNode(Type type, AObject *vobj, int opcode, int oparg, std::vector<ValueNode *> inputs = {})
+  ValueNode(Type type, AObject *vobj, int opcode, int oparg, const std::vector<ValueNode *> &inputs = {})
       : InstrNode(type, opcode, oparg), vobj_(vobj), inputs_(inputs), attr_(false), subscr_(false) {}
 
  private:
@@ -207,7 +204,6 @@ class CallNode : public ValueNode {
   Graph *sub_graph_;
 
   /**
-   * TODO(30316449): maybe remove this to code generator
    * this is unused if not need execute inlined bytecode
    * this is unused if parameter processed by graph executor
    */
@@ -217,7 +213,7 @@ class CallNode : public ValueNode {
   int stack_size_;
   InlineReason reason_ = InlineReason::kInlineUnknown;
 
-  std::vector<ValueNode *> params_;  // handle parameters by bytecode, TODO(30316449): replace extra_oper_
+  std::vector<ValueNode *> params_;  // handle parameters by bytecode
 };
 
 class MergeNode : public ValueNode {

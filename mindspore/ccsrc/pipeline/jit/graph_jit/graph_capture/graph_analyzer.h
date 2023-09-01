@@ -28,12 +28,13 @@ class GraphAnalyzer {
   // escaped_locals and captured.values do not intersect
   struct CapturedInfo {
     struct {
-      std::set<ValueNode *> inputs;    // graph inputs
-      std::set<ValueNode *> values;    // graph produce value
-      std::vector<ValueNode *> order;  // value produce order
+      std::set<ValueNode *> inputs;
+      std::set<ValueNode *> values;
+      std::vector<ValueNode *> order;
     } captured_locals;
-    std::set<ValueNode *> escaped_locals;             // all interpret values
-    std::vector<ValueNode *> ordered_escaped_locals;  // value produce order
+    std::set<ValueNode *> escaped_locals;
+    std::vector<ValueNode *> ordered_escaped_locals;
+    bool must_be_graph_mode_ = false;
   };
 
   explicit GraphAnalyzer(Graph *g) : graph_(g) {}
@@ -43,7 +44,7 @@ class GraphAnalyzer {
   bool HasTensorOperation() const;
 
  private:
-  bool AnalyzeRecusion(Graph *g);
+  bool AnalyzeRecursive(Graph *g);
   bool AnalyzeBlock(Block *g);
   bool AnalyzeCall(CallNode *);
   bool TryToCapture(AbstractNode *value);
