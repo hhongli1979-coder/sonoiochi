@@ -20,6 +20,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "build/mindspore/_deps/pybind11-src/include/pybind11/pytypes.h"
 #include "frontend/operator/ops.h"
 #include "ir/anf.h"
 #include "ir/value.h"
@@ -151,8 +152,22 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::FunctionNodePtr &node) {
   return node;
 }
 
+bool IsGraphCell(const py::object &node) {
+  if (!py::hasattr(node, "__class__")) {
+    return false;
+  }
+  auto cls = py::getattr(node, "__class__");
+  if (!py::hasattr(cls, "__name__")) {
+    return false;
+  }
+  return py::cast<std::string>(py::getattr(cls, "__name__")) == "GraphCell";
+}
+
 ir::NodePtr FuncGraphBuilder::Mutate_(const ir::ValuePtr &node) {
   auto value = GraphUtils::ConvertPythonObjectToAnfNode(node->GetValue());
+  if (IsValueNode<FuncGraph>(value) && IsGraphCell(node->GetValue())) {
+    GetValueNode<FuncGraphPtr>(value)->set_flag("is_load", true);
+  }
   return std::make_shared<MindNode>(value);
 }
 
@@ -365,11 +380,20 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::BuildNodePtr &node) {
 
 ir::NodePtr FuncGraphBuilder::Mutate_(const ir::CallNodePtr &node) {
   AnfNodePtrList nodes;
+  size_t index = 0;
   if (node->GetOpCode() == CALL_FUNCTION_KW || node->GetOpCode() == CALL_FUNCTION_KW) {
     nodes.push_back(NewValueNode(std::make_shared<prim::UnpackCall>("unpack_call")));
+    index++;
   }
   std::transform(node->GetArgs().begin(), node->GetArgs().end(), std::back_inserter(nodes),
                  [&](const ir::NodePtr &arg) { return GetAnfNode(arg); });
+  if (IsValueNode<FuncGraph>(nodes[index])) {
+    auto func_graph = GetValueNode<FuncGraphPtr>(nodes[index]);
+    if (func_graph->has_flag("is_load")) {
+      func_graph_mgr_->AddFuncGraph(func_graph);
+      GraphUtils::ResolveFuncGraph(func_graph);
+    }
+  }
   if (node->GetOpCode() == CALL_FUNCTION_KW) {
     MS_EXCEPTION_IF_CHECK_FAIL(IsValueNode<ValueTuple>(nodes.back()), "Expected tuple node.");
     auto keys_tuple = GetValueNode<ValueTuplePtr>(nodes.back());

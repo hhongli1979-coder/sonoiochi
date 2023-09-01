@@ -107,13 +107,9 @@ AbstractBasePtr GetDefaultValueAbstract(const ParameterPtr &param) {
 }
 
 AbstractBasePtr InferFuncGraph(const FuncGraphPtr &func_graph) {
-  FuncGraphManagerPtr manager = func_graph->manager();
-  auto resource = std::make_shared<pipeline::Resource>();
-  resource->set_func_graph(func_graph);
-  resource->set_manager(manager);
-  (void)parse::ResolveFuncGraph(func_graph, resource);
+  GraphUtils::ResolveFuncGraph(func_graph);
   abstract::AnalysisEnginePtr engine =
-    std::make_shared<abstract::AnalysisEngine>(abstract::GetPrimEvaluatorConstructors(), manager);
+    std::make_shared<abstract::AnalysisEngine>(abstract::GetPrimEvaluatorConstructors(), func_graph->manager());
   abstract::AbstractBasePtrList args_abs;
   // Handle the Parameter from FV inputs.
   for (const auto &param : func_graph->parameters()) {
@@ -352,6 +348,14 @@ py::object GraphUtils::CreatePythonClassInstance(const py::object &cls, const py
   MS_EXCEPTION_IF_CHECK_FAIL((instance.ptr() != nullptr),
                              "Create the instance of " + py::str(cls).cast<std::string>() + " fail.");
   return instance;
+}
+
+void GraphUtils::ResolveFuncGraph(const FuncGraphPtr &func_graph) {
+  FuncGraphManagerPtr manager = func_graph->manager();
+  auto resource = std::make_shared<pipeline::Resource>();
+  resource->set_func_graph(func_graph);
+  resource->set_manager(manager);
+  (void)parse::ResolveFuncGraph(func_graph, resource);
 }
 
 void GraphUtils::InferAnfNode(const AnfNodePtr &node) {
