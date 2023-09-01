@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,28 +14,21 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_SPLIT_V_H_
-#define MINDSPORE_CORE_OPS_SPLIT_V_H_
-#include <memory>
-#include <vector>
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SPLIT_V_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SPLIT_V_H_
 
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+#include <vector>
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameSplitV = "SplitV";
 /// \brief Splits the input tensor into num_split tensors along the given dimension.
 /// Refer to Python API @ref mindspore.ops.SplitV for more details.
-class MIND_API SplitV : public BaseOperator {
+class MIND_API SplitVFuncImpl : public OpFuncImpl {
  public:
-  MIND_API_BASE_MEMBER(SplitV);
-  /// \brief Constructor.
-  SplitV() : BaseOperator(kNameSplitV) { InitIOName({"input_x"}, {"output"}); }
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
-
-MIND_API abstract::AbstractBasePtr SplitVInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                               const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_OPS_Split_V_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SPLIT_V_H_
