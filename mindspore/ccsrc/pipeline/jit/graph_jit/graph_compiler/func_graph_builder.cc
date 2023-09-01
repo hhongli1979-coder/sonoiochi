@@ -164,8 +164,15 @@ bool IsGraphCell(const py::object &node) {
 }
 
 ir::NodePtr FuncGraphBuilder::Mutate_(const ir::ValuePtr &node) {
-  auto value = GraphUtils::ConvertPythonObjectToAnfNode(node->GetValue());
-  if (IsValueNode<FuncGraph>(value) && IsGraphCell(node->GetValue())) {
+  auto obj = node->GetValue();
+  auto dict = python_adapter::GetPyObjAttr(python_adapter::GetPyModule("mindspore._extends.parse.resources"),
+                                           "convert_object_map");
+  auto special_obj = PyDict_GetItem(dict.ptr(), obj.ptr());
+  if (special_obj != nullptr) {
+    obj = py::cast<py::object>(special_obj);
+  }
+  auto value = GraphUtils::ConvertPythonObjectToAnfNode(obj);
+  if (IsValueNode<FuncGraph>(value) && IsGraphCell(obj)) {
     GetValueNode<FuncGraphPtr>(value)->set_flag("is_load", true);
   }
   return std::make_shared<MindNode>(value);
