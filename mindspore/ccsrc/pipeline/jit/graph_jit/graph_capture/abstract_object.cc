@@ -21,14 +21,15 @@
 #include "utils/log_adapter.h"
 #include "pipeline/jit/graph_jit/utils/utils.h"
 #include "pipeline/jit/graph_jit/pydef.h"
+#include "pipeline/jit/graph_jit/graph_guard/infer.h"
 
 namespace mindspore {
 namespace jit {
 namespace graph {
 #define FIND_MAP_CACHE(map, target) \
   do {                              \
-    auto iter = map.find(target);   \
-    if (iter != map.end()) {        \
+    auto iter = (map).find(target); \
+    if (iter != (map).end()) {      \
       return iter->second;          \
     }                               \
   } while (0)
@@ -100,7 +101,16 @@ bool AbstractObjectBase::IsMindSporeSupportedType() {
   return kMsSupportedType.find(GetType()) != kMsSupportedType.end();
 }
 
-std::string AbstractObjectBase::ToString() const { return GetTypeDesc(GetType()); }
+std::string AbstractObjectBase::ToString() const {
+  std::string s = " ";
+#define ABSTRACT_MS_FLAG_DEF(unit, bit) s += ((ms_flag_ & kMsFlag##unit) ? #unit "|" : "");
+#include "abstract_ms_flag.def"
+#undef ABSTRACT_MS_FLAG_DEF
+  if (s.back() == '|') {
+    s.pop_back();
+  }
+  return GetTypeDesc(GetType()) + s;
+}
 
 AbstractObjectBase::Type AbstractObjectBase::GetPyType(PyTypeObject *tp) {
   FIND_MAP_CACHE(exact_type_map, tp);
@@ -142,47 +152,19 @@ AbstractObjectBase::Type AbstractObjectBase::GetPyType(PyObject *o) {
   return GetPyType(Py_TYPE(o));
 }
 
-AbstractObjectBase::Type AbstractObjectBase::GetMsType(PyTypeObject *o) {
-  if (o == nullptr) {
+AbstractObjectBase::Type AbstractObjectBase::GetMsType(PyTypeObject *tp) {
+  static const std::unordered_map<bool (*)(PyTypeObject *), AObject::Type> match_func = {
+    {IsStubTensorType, kTypeStubTensor},        {IsTensorTypeOrSubType, kTypeTensor},
+    {IsCellListType, kTypeNNCellList},          {IsCellTypeOrSubType, kTypeCell},
+    {IsPrimitiveTypeOrSubType, kTypePrimitive}, {IsMetaFuncGraphTypeOrSubType, kTypeMetaFuncGraph},
+  };
+  if (tp == nullptr) {
     return kTypeUnknown;
   }
-  /**
-   * NOTE:
-   * if module reload, these Object will release.
-   * only module pointer not change
-   */
-  py::object t;
-  py::object m = py::reinterpret_steal<py::object>(PyImport_GetModule(py::str("mindspore._c_expression").ptr()));
-  if (m.ptr() == nullptr) {
-    PyErr_Clear();
-    return kTypeAnyValue;
-  }
-  // TODO(30316449): check user defined class
-  t = py::reinterpret_steal<py::object>(PyObject_GetAttrString(m.ptr(), "MetaTensor"));
-  if (PyType_IsSubtype(o, reinterpret_cast<PyTypeObject *>(t.ptr()))) {
-    return kTypeTensor;
-  }
-  t = py::reinterpret_steal<py::object>(PyObject_GetAttrString(m.ptr(), "Primitive_"));
-  if (PyType_IsSubtype(o, reinterpret_cast<PyTypeObject *>(t.ptr()))) {
-    return kTypePrimitive;
-  }
-  t = py::reinterpret_steal<py::object>(PyObject_GetAttrString(m.ptr(), "Cell_"));
-  if (PyType_IsSubtype(o, reinterpret_cast<PyTypeObject *>(t.ptr()))) {
-    m = py::reinterpret_steal<py::object>(PyImport_GetModule(py::str("mindspore.nn").ptr()));
-    t = py::reinterpret_steal<py::object>(PyObject_GetAttrString(m.ptr(), "CellList"));
-    if (PyType_IsSubtype(o, reinterpret_cast<PyTypeObject *>(t.ptr()))) {
-      return kTypeNNCellList;
+  for (auto i : match_func) {
+    if (i.first(tp)) {
+      return i.second;
     }
-    return kTypeCell;
-  }
-  m = py::reinterpret_steal<py::object>(PyImport_GetModule(py::str("mindspore.common._stub_tensor").ptr()));
-  if (m.ptr() == nullptr) {
-    PyErr_Clear();
-    return kTypeAnyValue;
-  }
-  t = py::reinterpret_steal<py::object>(PyObject_GetAttrString(m.ptr(), "StubTensor"));
-  if (o == reinterpret_cast<PyTypeObject *>(t.ptr())) {
-    return kTypeStubTensor;
   }
   return kTypeAnyValue;
 }
@@ -213,20 +195,21 @@ AObject *AbstractObjectBase::MakeAObject(AObject::Type type, PyObject *o, RecMap
   return aobject_mem_pool_.New<AbstractObject>(type, h);  // return known object
 }
 
-AObject *AbstractObjectBase::MakeFunction(std::vector<AObject *> args, py::object globals, int oparg) {
+AObject *AbstractObjectBase::MakeFunction(const std::vector<AObject *> &args, const py::object &globals, int oparg) {
   std::vector<py::object> pyarg;
-  for (auto &i : args) {
-    py::object arg = i->GetPyObject();
-    pyarg.push_back(arg);
-  }
+  std::transform(args.begin(), args.end(), std::back_inserter(pyarg), [](AObject *i) { return i->GetPyObject(); });
   auto iter = pyarg.end() - 1;
   PyObject *qualname = (*iter--).ptr();
-  PyObject *codeobj = (*iter--).ptr();
-  PyFunctionObject *func =
-    reinterpret_cast<PyFunctionObject *>(PyFunction_NewWithQualName(codeobj, globals.ptr(), qualname));
+  PyObject *code = (*iter--).ptr();
+  py::object f_handle = py::reinterpret_steal<py::object>(PyFunction_NewWithQualName(code, globals.ptr(), qualname));
+  PyFunctionObject *func = reinterpret_cast<PyFunctionObject *>(f_handle.ptr());
   MS_EXCEPTION_IF_CHECK_FAIL(func, "MAKE_FUNCTION failed");
   if (oparg & 0x08) {
-    iter--;
+    py::object closure = *(iter--);
+    PyCodeObject *co = reinterpret_cast<PyCodeObject *>(code);
+    if (closure.ptr() != nullptr && PyTuple_GET_SIZE(closure.ptr()) == PyTuple_GET_SIZE(co->co_freevars)) {
+      func->func_closure = closure.inc_ref().ptr();
+    }
   }
   if (oparg & 0x04) {
     func->func_annotations = (*iter--).inc_ref().ptr();
@@ -240,8 +223,7 @@ AObject *AbstractObjectBase::MakeFunction(std::vector<AObject *> args, py::objec
     func->func_defaults = (*iter--).inc_ref().ptr();
     MS_EXCEPTION_IF_CHECK_FAIL(func->func_defaults, "must be has python objects, and it is const tuple");
   }
-  AObject *res = AObject::Convert(reinterpret_cast<PyObject *>(func));
-  Py_DECREF(func);
+  AObject *res = AObject::Convert(f_handle);
   return res;
 }
 
@@ -273,7 +255,8 @@ py::object AbstractObjectBase::BuildOperations(const std::vector<py::object> &ar
       break;
     case BUILD_CONST_KEY_MAP:
       res = PyDict_New();
-      tmp = &PyTuple_GET_ITEM(args.back().ptr(), 0);    // must be tuple, here has a cast check
+      // must be tuple, here has a cast check
+      tmp = &PyTuple_GET_ITEM(args.back().ptr(), 0);
       (void)std::find_if(args.begin(), args.end() - 1, [&res, &tmp](const py::object &i) {
         return PyDict_SetItem(res, *(tmp++), i.ptr());  // break if err_ocurred
       });
@@ -315,6 +298,7 @@ AObject *AbstractObjectBase::BuildOperations(const std::vector<AObject *> &input
     case BUILD_TUPLE:
       res = MakeAObject(opcode == BUILD_LIST ? kTypeList : kTypeTuple);
       static_cast<AbstractTuple *>(res)->items() = inputs;
+      static_cast<AbstractTuple *>(res)->UpdateCache();
       break;
     case BUILD_CONST_KEY_MAP:
       res = MakeAObject(kTypeDict);
@@ -564,11 +548,16 @@ static AObject::Type BinaryAdd(AObject::Type l, AObject::Type r) {
 static AObject::Type BinaryInferDefault(AObject::Type, AObject::Type) { return AObject::kTypeAnyValue; }
 
 static AObject *BinaryIs(AObject *l, AObject *r) {
-  PyObject *o = l->GetPyObject().ptr();
-  PyObject *c = r->GetPyObject().ptr();
-  auto end = const_object_type_map.end();
-  if (const_object_type_map.find(o) != end && const_object_type_map.find(c) != end) {
-    return AObject::Convert(o == c ? Py_True : Py_False);
+  PyObject *a = l->GetPyObject().ptr();
+  PyObject *b = r->GetPyObject().ptr();
+  const auto &map = const_object_type_map;
+  bool const_a = map.find(a) != map.end();
+  bool const_b = map.find(b) != map.end();
+  if (const_a && const_b) {
+    return AObject::Convert(a == b ? Py_True : Py_False);
+  }
+  if (const_a || const_b) {
+    return AObject::Convert(Py_False);
   }
   return AObject::MakeAObject(AObject::kTypeBool);
 }
@@ -604,7 +593,7 @@ AObject *InferBinary(AObject *a, AObject *b) {
   return res;
 }
 
-// the inpalce binary operations of known type don't modify original python object
+// the inplace binary operations of known type don't modify original python object
 // list, tuple, dict already override binary
 static std::unordered_map<int, InferBinaryFunc> infer_binary_func = {
   {BINARY_MATRIX_MULTIPLY, InferBinary<PyNumber_MatrixMultiply, BinaryInferDefault>},          // '@'
@@ -644,46 +633,6 @@ AObject *AbstractObject::Binary(AObject *other, int op) {
   return iter == infer_binary_func.end() ? Convert(nullptr) : iter->second(this, other);
 }
 
-// TODO(30316449): remove to utils
-// return tuple args, dict kwargs
-static std::pair<py::object, py::object> CollectArgs(const std::vector<py::object> &args, int opcode) {
-  switch (opcode) {
-    case CALL_FUNCTION:
-    case CALL_METHOD: {
-      py::tuple pos_args(args.size());
-      for (auto i = 0; i < static_cast<int>(args.size()); ++i) {
-        PyTuple_SET_ITEM(pos_args.ptr(), i, args[i].inc_ref().ptr());
-      }
-      return {pos_args, py::object()};
-    }
-    case CALL_FUNCTION_EX:
-      return {args[0], args.size() > 1 ? args[1] : py::object()};
-    case CALL_FUNCTION_KW: {
-      MS_EXCEPTION_IF_CHECK_FAIL(PyTuple_Check(args.back().ptr()), "parameter not match opcode");
-      py::object keys = args.back();
-      int kwsize = PyTuple_GET_SIZE(keys.ptr());
-      py::object kwargs;
-      if (kwsize != 0) {
-        kwargs = py::dict();
-      }
-      int pos = args.size() - 2;
-      for (int i = 0; i < kwsize; ++i) {
-        PyDict_SetItem(kwargs.ptr(), PyTuple_GET_ITEM(keys.ptr(), i), args[pos].ptr());
-        --pos;
-      }
-      MS_EXCEPTION_IF_CHECK_FAIL(pos + 1 + kwsize + 1 == static_cast<int>(args.size()), "parameter not match opcode");
-      py::object pos_args = py::tuple(pos + 1);
-      for (int i = 0; i <= pos; ++i) {
-        PyTuple_SET_ITEM(pos_args.ptr(), i, args[i].inc_ref().ptr());
-      }
-      return {pos_args, kwargs};
-    }
-    default:
-      break;
-  }
-  return {py::object(), py::object()};
-}
-
 AObject *AbstractType::BuildAbstractInstance(const std::vector<AObject *> &args, int opcode) {
   Type type = kTypeAnyValue;
   AbstractTuple *res;
@@ -719,29 +668,19 @@ AObject *AbstractType::BuildAbstractInstance(const std::vector<AObject *> &args,
 // this function call object without error
 py::object AbstractType::BuildInstance(const std::vector<py::object> &args, int opcode) {
   if (value_.ptr() == nullptr) {
-    MS_LOG(DEBUG) << "create instance failed, unkonw class";
+    MS_LOG(DEBUG) << "create instance failed, unknown class";
     return py::object();
   }
-  MS_LOG(DEBUG) << "create the instance of " << std::string(py::str(value_.ptr()));
-  for (auto &i : args) {
-    if (i.ptr() == nullptr) {
-      MS_LOG(DEBUG) << "create the instance failed, has unkonw arguments";
-      return py::object();
-    }
-  }
-  auto pyargs = CollectArgs(args, opcode);
-  if (pyargs.first.ptr() == nullptr) {
-    MS_LOG(DEBUG) << "create the instance failed, unkonw opcode";
+  auto pair = Utils::PackCallStackArgs(args, opcode, true);
+  if (pair.first.ptr() == nullptr) {
+    MS_LOG(DEBUG) << "create instance failed, unknown opcode or arguments";
     return py::object();
   }
-  PyObject *t = PyObject_Call(value_.ptr(), pyargs.first.ptr(), pyargs.second.ptr());
-  if (PyErr_Occurred()) {
-    PyObject *et, *ev, *tb;
-    PyErr_Fetch(&et, &ev, &tb);
-    MS_LOG(DEBUG) << "create the instance failed " << std::string(py::str(ev));
-    PyErr_Clear();
-  }
-  return py::reinterpret_steal<py::object>(t);
+  PyObject *const *vector_args = &PyTuple_GET_ITEM(pair.first.ptr(), 0);
+  Py_ssize_t nargs = PyTuple_GET_SIZE(pair.first.ptr());
+  PyObject *inst = PyObject_Vectorcall(value_.ptr(), vector_args, nargs, pair.second.ptr());
+  CHECK_PYTHON_EXCEPTION(inst);
+  return py::reinterpret_steal<py::object>(inst);
 }
 
 AObject *AbstractTuple::Binary(AObject *o, int op) {
@@ -758,7 +697,6 @@ AObject *AbstractTuple::Binary(AObject *o, int op) {
   if (op == INPLACE_ADD) {
     AbstractTuple *lst = static_cast<AbstractTuple *>(o);
     std::copy(lst->items_.begin(), lst->items_.end(), std::back_inserter(items_));
-    // TODO(30316449): concat PyListObject
     cache_ = py::object();
     return this;
   }
@@ -905,7 +843,7 @@ AObject *AbstractTuple::GetItem(AObject *k) {
   if (k == nullptr || k->GetPyObject().ptr() == nullptr) {
     return Convert(nullptr);
   }
-  if (k->GetType() == kTypeSlice) {
+  if (k->GetType() == kTypeSlice && this->GetPyObject().ptr() != nullptr) {
     PyObject *sub = PyObject_GetItem(this->GetPyObject().ptr(), k->GetPyObject().ptr());
     AObject *res = Convert(sub);
     Py_DECREF(sub);
@@ -970,7 +908,8 @@ AObject *AbstractDict::GetItem(AObject *k) {
 
 bool AbstractDict::DictMerge(AObject *o) {
   MarkModify();
-  if (o == nullptr || PyDict_Merge(dict_.ptr(), static_cast<AbstractDict *>(o)->dict_.ptr(), 0)) {
+  if (o == nullptr || o->GetPtrRealType() != kTypeDict ||
+      PyDict_Merge(dict_.ptr(), static_cast<AbstractDict *>(o)->dict_.ptr(), 0)) {
     PyErr_Clear();
     modify_ = -1;  // infer fail
     return false;
@@ -980,7 +919,8 @@ bool AbstractDict::DictMerge(AObject *o) {
 
 bool AbstractDict::DictUpdate(AObject *o) {
   MarkModify();
-  if (o == nullptr || PyDict_Merge(dict_.ptr(), static_cast<AbstractDict *>(o)->dict_.ptr(), 1)) {
+  if (o == nullptr || o->GetPtrRealType() != kTypeDict ||
+      PyDict_Merge(dict_.ptr(), static_cast<AbstractDict *>(o)->dict_.ptr(), 1)) {
     PyErr_Clear();
     modify_ = -1;  // infer fail
     return false;
@@ -1017,6 +957,24 @@ AbstractTuple *AbstractList::ListToTuple() {
   return res;
 }
 
+bool AbstractTuple::UpdateCache() {
+  PyObject *c = (this->type_ == kTypeTuple) ? PyTuple_New(items_.size()) : PyList_New(items_.size());
+  cache_ = py::reinterpret_steal<py::object>(c);
+  for (Py_ssize_t i = items_.size() - 1; i >= 0; --i) {
+    py::object item = (items_[i] != nullptr) ? items_[i]->GetPyObject() : py::object();
+    if (item.ptr() == nullptr) {
+      cache_ = py::object();
+      return false;
+    }
+    if (this->type_ == kTypeTuple) {
+      PyTuple_SET_ITEM(c, i, item.inc_ref().ptr());
+    } else {
+      PyList_SET_ITEM(c, i, item.inc_ref().ptr());
+    }
+  }
+  return true;
+}
+
 py::object AbstractList::GetPyObject() {
   if (modify_ == 0) {
     return cache_;
@@ -1025,15 +983,8 @@ py::object AbstractList::GetPyObject() {
     return py::object();
   }
   modify_ = 0;
-  cache_ = py::list(items_.size());
-  for (size_t i = 0; i < items_.size(); ++i) {
-    py::object item;
-    if (items_[i] == nullptr || (item = items_[i]->GetPyObject()).ptr() == nullptr) {
-      cache_ = py::object();
-      modify_ = -1;
-      break;
-    }
-    PyList_SET_ITEM(cache_.ptr(), i, item.inc_ref().ptr());
+  if (!this->AbstractTuple::UpdateCache()) {
+    modify_ = -1;
   }
   return cache_;
 }
@@ -1065,16 +1016,29 @@ py::object AbstractDict::GetPyObject() {
 AObject *AbstractInstance::GetAttr(const std::string &name) {
   FIND_MAP_CACHE(attrs_, name);
   AObject *attr = tp_->GetAttr(name);
-  if (attr && attr->GetType() == kTypeFunction) {
-    // BUGS: here maybe got @staticmethod, no __self__ member
-    PyObject *meth = PyMethod_New(attr->GetPyObject().ptr(), Py_None);
-    AObject *m = Convert(meth);
-    m->SetAttr("__self__", this);
-    m->SetAttr("__func__", attr);
-    Py_XDECREF(meth);
-    attr = m;
-  } else {
-    attr = Convert(nullptr);
+  if (!attr) {
+    attrs_[name] = attr;
+    return attr;
+  }
+  PyTypeObject *tp = reinterpret_cast<PyTypeObject *>(tp_->GetPyObject().ptr());
+
+  // look up mro, borrowed
+  PyObject *descr = _PyType_Lookup(tp, py::str(name).ptr());
+  if (descr) {
+    // check @staticmethod and @classmethod
+    if (Py_IS_TYPE(descr, &PyStaticMethod_Type) || Py_IS_TYPE(descr, &PyClassMethod_Type)) {
+      // attr not modify
+    } else if (PyFunction_Check(descr)) {
+      PyObject *meth = PyMethod_New(attr->GetPyObject().ptr(), Py_None);
+      AObject *m = Convert(meth);
+      m->SetAttr("__self__", this);
+      m->SetAttr("__func__", attr);
+      Py_DECREF(meth);
+      attr = m;
+    } else {
+      // other type
+      attr = Convert(nullptr);
+    }
   }
   attrs_[name] = attr;
   return attr;
@@ -1107,6 +1071,16 @@ py::object AbstractTensor::GetPyObject() {
   attrs_[attr_key] = AObject::Convert(res);
   return py::reinterpret_steal<py::object>(res);
 }
+
+std::string AbstractTensor::ToString() const {
+  std::stringstream s;
+  py::object dtype = value_.ptr() ? value_.attr("dtype") : py::object();
+  py::object shape = value_.ptr() ? value_.attr("shape") : py::object();
+  s << this->AbstractObjectBase::ToString() << '\'' << std::string(py::str(dtype.ptr())) << ','
+    << std::string(py::str(shape.ptr())) << '\'';
+  return s.str();
+}
+
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore

@@ -53,6 +53,8 @@ class CodeGenerator {
     py::object co_filename;
     std::string co_name;
     std::vector<char> co_lnotab;
+    bool ms_mode_;
+    JitCompileResults::State stat;
   };
 
   // will generate instrs list
@@ -156,7 +158,7 @@ class CodeGenerator {
   bool breakAtInterpretBlocks(InstrNode *, const FrameStates &f, bool is_loop);
 
   // return make function bytecodes, generate code object for LOAD_CONST instruction node
-  AbstractNodeList GeneratMakeFunc(Code *ccode, const std::set<int> &freevars, JitCompileResults::State);
+  AbstractNodeList GenerateMakeFunc(Code *ccode, const std::set<int> &freevars, JitCompileResults::State);
 
   // copy instruction node and rewrite local index, cell index, add load actions for inputs and outputs
   AbstractNodeList generateNewInstrs(const AbstractNodeList &list, int in_stack, int out_stack,
@@ -204,7 +206,7 @@ class CodeGenerator {
   // code status
   bool code_changed_;
 
-  std::vector<Graph *> inlined_call_;  // TODO(30316449): produce guard
+  std::vector<Graph *> inlined_call_;
 
   // information for rewrite cell index
 

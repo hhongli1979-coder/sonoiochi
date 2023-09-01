@@ -15,6 +15,7 @@
  */
 #include "pipeline/jit/graph_jit/graph_capture/graph_build.h"
 #include <algorithm>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -183,7 +184,7 @@ bool GraphBuilder::IsByteCodeImplemented(int bytecode) {
   return false;
 }
 
-ValueNode *GraphBuilder::NewValueNode(AObject *o, int op, int arg, std::vector<ValueNode *> p) {
+ValueNode *GraphBuilder::NewValueNode(AObject *o, int op, int arg, const std::vector<ValueNode *> &p) {
   ValueNode *v;
   if (Utils::IsCallOp(op)) {
     v = graph_->allocator().NewNode<CallNode>(op, arg, p);
@@ -194,7 +195,7 @@ ValueNode *GraphBuilder::NewValueNode(AObject *o, int op, int arg, std::vector<V
   return v;
 }
 
-ValueNode *GraphBuilder::NewValueNode(AObject *o, const Instr &i, std::vector<ValueNode *> p) {
+ValueNode *GraphBuilder::NewValueNode(AObject *o, const Instr &i, const std::vector<ValueNode *> &p) {
   ValueNode *v = NewValueNode(o, i.op(), i.arg(), p);
   v->setName(i.name().c_str());
   v->setLineNo(i.line());
@@ -309,6 +310,29 @@ void GraphBuilder::mergeFrameState(Block *tar_block) {
   graph_->SetFrame(target_bci, tar);
 }
 
+int CondIsTrue(ValueNode *cond) {
+  // if cond is tensor attrs, infer tensor attrs
+  // if tensor is return node of cell, if tensor is return node of primitive
+  // if tensor is result of math operation(+-*/...)
+  AObject *cond_value = cond->getVobj();
+  int ret = -1;
+  if (cond_value == nullptr) {
+    return ret;
+  }
+  py::object value = cond_value->GetPyObject();
+  if (cond_value->GetType() == AObject::kTypeTensor) {
+    py::object init_tensor = value.attr("init_flag");
+    // check tensor is initialized
+    if (init_tensor.ptr() == Py_True) {
+      ret = PyObject_IsTrue(value.ptr());
+    }
+  } else {
+    ret = PyObject_IsTrue(value.ptr());
+  }
+  PyErr_Clear();
+  return ret;
+}
+
 bool GraphBuilder::PruneBranch(const Instr &instr) {
   int opcode = instr.op();
   int oparg = instr.arg();
@@ -322,7 +346,7 @@ bool GraphBuilder::PruneBranch(const Instr &instr) {
 
   if ((limit_prune < 0 || limit_prune > graph_->GetPruneBranchCount()) && graph_->GuardValueNode(cond)) {
     graph_->SetPruneBranchCount(graph_->GetPruneBranchCount() + 1);
-    int ret = PyObject_IsTrue(cond->getVobj()->GetPyObject().ptr());
+    int ret = CondIsTrue(cond);
     if (ret == 0 || ret == 1) {
       bool fall_through = (ret == 1 && opcode == POP_JUMP_IF_FALSE) || (ret == 0 && opcode == POP_JUMP_IF_TRUE);
       graph_->setInstr(cur_bci_, NewInstrNode(POP_TOP, 0));
@@ -338,17 +362,17 @@ bool GraphBuilder::PruneBranch(const Instr &instr) {
       MS_ASSERT(!graph_->FindFrame(target_block->begin_ci()));
       graph_->SetFrame(target_block->begin_ci(), frame_);
       if (conf.GetBoolConfig(GraphJitConfig::kPrintGuard)) {
-        GRAGH_JIT_LOG_F("Prune bytecode %d args %d in %s branche!\n", opcode, oparg, fall_through ? "if" : "else");
+        GRAPH_JIT_LOG_F("Prune bytecode %d args %d in %s branch!\n", opcode, oparg, fall_through ? "if" : "else");
       } else {
         MS_LOG(DEBUG) << "Prune bytecode " << opcode << " args " << oparg << " in " << (fall_through ? "if" : "else")
-                      << " branche!";
+                      << " branch!";
       }
       return true;
     }
   }
   PyErr_Clear();
   if (conf.GetBoolConfig(GraphJitConfig::kPrintGuard)) {
-    GRAGH_JIT_LOG_F("Fail to prune bytecode %d args %d!\n", opcode, oparg);
+    GRAPH_JIT_LOG_F("Fail to prune bytecode %d args %d!\n", opcode, oparg);
   } else {
     MS_LOG(DEBUG) << "Fail to prune bytecode " << opcode << " args " << oparg << "!\n";
   }
@@ -362,16 +386,16 @@ static std::vector<AObject *> CollectObjects(const std::vector<ValueNode *> &nod
   return res;
 }
 
-static void GenUnpackValue(std::function<void(int, int)> genitem, int cnt, int cnt_after, Py_ssize_t size) {
+static void GenUnpackValue(const std::function<void(int, int)> &gen_item, int cnt, int cnt_after, Py_ssize_t size) {
   if (cnt_after != -1) {
     const int end_pos = size - cnt_after;
     for (int i = size; i > end_pos; --i) {
-      genitem(i - 1, -1);
+      gen_item(i - 1, -1);
     }
-    genitem(cnt, end_pos);
+    gen_item(cnt, end_pos);
   }
   for (; cnt > 0; --cnt) {
-    genitem(cnt - 1, -1);
+    gen_item(cnt - 1, -1);
   }
 }
 
@@ -406,7 +430,7 @@ void GraphBuilder::GenIndexItemGeneral(ValueNode *iterable, int i, int end_pos) 
 
 Py_ssize_t GetUnpackSize(ValueNode *iterable, int cnt, int cnt_after) {
   int op = iterable->getOpcode();
-  Py_ssize_t totalargs = cnt + cnt_after + 1;
+  Py_ssize_t total_args = cnt + cnt_after + 1;
   Py_ssize_t size;
   if (op == BUILD_LIST || op == BUILD_TUPLE) {
     size = iterable->getInputs().size();
@@ -415,7 +439,7 @@ Py_ssize_t GetUnpackSize(ValueNode *iterable, int cnt, int cnt_after) {
     PyObject *o = (seq == nullptr) ? nullptr : seq->GetPyObject().ptr();
     size = (o == nullptr) ? -1 : PyObject_Size(o);
   }
-  if (size == -1 || (cnt_after == -1 && cnt != size) || totalargs > size + 1) {
+  if (size == -1 || (cnt_after == -1 && cnt != size) || total_args > size + 1) {
     PyErr_Clear();
     return -1;
   }
@@ -434,7 +458,7 @@ bool GraphBuilder::DoUnpack(const Instr &instr) {
   ValueNode *iterable = pop();
 
   if (iterable->getOpcode() == BUILD_LIST || iterable->getOpcode() == BUILD_TUPLE) {
-    auto genitem = [this, &iterable](int i, int j) {
+    auto gen_item = [this, &iterable](int i, int j) {
       if (j == -1) {
         this->push(iterable->input(i));
         return;
@@ -447,7 +471,7 @@ bool GraphBuilder::DoUnpack(const Instr &instr) {
       this->current_block_->AddNode(node);
       this->push(node);
     };
-    GenUnpackValue(genitem, cnt, cnt_after, size);
+    GenUnpackValue(gen_item, cnt, cnt_after, size);
     return true;
   }
 
@@ -458,8 +482,8 @@ bool GraphBuilder::DoUnpack(const Instr &instr) {
     case AObject::kTypeList:
     case AObject::kTypeNNCellList:
     case AObject::kTypeTensor: {
-      auto genitem = [this, iterable](int i, int j) { this->GenIndexItemGeneral(iterable, i, j); };
-      GenUnpackValue(genitem, cnt, cnt_after, size);
+      auto gen_item = [this, iterable](int i, int j) { this->GenIndexItemGeneral(iterable, i, j); };
+      GenUnpackValue(gen_item, cnt, cnt_after, size);
       return true;
     }
     case AObject::kTypeDict:
@@ -527,29 +551,50 @@ bool GraphBuilder::DoJumpDirect(const Instr &instr) {
 bool GraphBuilder::DoCall(const Instr &instr) {
   int opcode = instr.op();
   int oparg = instr.arg();
-  int tmparg = oparg;
+  int tmp_arg = oparg;
+  std::vector<ValueNode *> params;
   switch (opcode) {
-    case CALL_FUNCTION_EX:      /* fall-through */
-      tmparg = (tmparg & 0x01); /* fall-through */
-    case CALL_FUNCTION_KW:      /* fall-through */
-      tmparg += 1;
-    case CALL_FUNCTION: {
-      std::vector<ValueNode *> p(frame_.GetStacks().end() - tmparg - 1, frame_.GetStacks().end());
-      popn(tmparg + 1);
-      push(NewValueNode(nullptr, instr, p));
+    case CALL_FUNCTION_EX:
+      tmp_arg = (tmp_arg & 0x01); /* fall-through */
+    case CALL_FUNCTION_KW:        /* fall-through */
+      tmp_arg += 1;
+    case CALL_METHOD:
+    case CALL_FUNCTION:
+      params = {frame_.GetStacks().end() - tmp_arg - 1, frame_.GetStacks().end()};
+      opcode = (opcode == CALL_METHOD) ? CALL_FUNCTION : opcode;
+      popn(tmp_arg + 1);
+      push(NewValueNode(nullptr, opcode, oparg, params));
       break;
-    }
-    case CALL_METHOD: {
-      // NOTE: LOAD_METHOD is already rewrite to LOAD_ATTR
-      std::vector<ValueNode *> p(frame_.GetStacks().end() - oparg - 1, frame_.GetStacks().end());
-      popn(oparg + 1);
-      push(NewValueNode(nullptr, instr, p));
-      seek(0)->setOpcode(CALL_FUNCTION);
-      break;
-    }
     default:
       return false;
   }
+  ValueNode *func_node = *params.begin();
+  ValueNode *call_node = seek(0);
+  this->graph_->setInstr(instr.bci(), call_node);
+
+  // replace CALL_FUNCTION_EX node with new opcode, guard function and parameters (tuple size and dict size)
+  // UnpackCallExParams
+  // append new operation nodes of parameters unpack to current block
+  // this->current_block_->AddNode(i)
+  AbstractNodeList extra_oper;
+  bool has_kw = false;
+  params.erase(params.begin());
+
+  if (opcode == CALL_FUNCTION_EX && UnpackCallExParams(&params, 0, &extra_oper, &has_kw)) {
+    opcode = has_kw ? CALL_FUNCTION_KW : CALL_FUNCTION;
+    oparg = has_kw ? params.size() - 1 : params.size();
+    params.insert(params.begin(), func_node);
+    CallNode *node = static_cast<CallNode *>(call_node);
+    call_node = NewValueNode(nullptr, opcode, oparg, params);
+    std::for_each(node->GetParams().begin(), node->GetParams().end(),
+                  [this](ValueNode *i) { this->current_block_->AddNode(i); });
+  }
+
+  call_node->setName(instr.name().c_str());
+  call_node->setLineNo(instr.line());
+  call_node->set_bci(instr.bci());
+  this->current_block_->AddNode(call_node);
+  seek(0) = call_node;
   return true;
 }
 
@@ -731,20 +776,20 @@ bool GraphBuilder::DoItemAccess(const Instr &instr) {
 bool GraphBuilder::DoStackOp(const Instr &instr) {
   int opcode = instr.op();
   int oparg = instr.arg();
-  int tmparg = oparg;
+  int tmp_arg = oparg;
   switch (opcode) {
     case POP_TOP:
       pop();
       break;
     case ROT_TWO:
-      tmparg = 1;
+      tmp_arg = 1;
       /* fall-through */
     case ROT_THREE:
-      tmparg = tmparg ? tmparg : 2;
+      tmp_arg = tmp_arg ? tmp_arg : 2;
       /* fall-through */
     case ROT_FOUR: {
-      tmparg = tmparg ? tmparg : 3;
-      frame_.Rot(tmparg);
+      tmp_arg = tmp_arg ? tmp_arg : 3;
+      frame_.Rot(tmp_arg);
       break;
     }
     case DUP_TOP_TWO:
@@ -869,12 +914,12 @@ bool GraphBuilder::DoCompare(const Instr &instr) {
 bool GraphBuilder::DoBuildOp(const Instr &instr) {
   int opcode = instr.op();
   int oparg = instr.arg();
-  int tmparg = oparg;
-  tmparg += opcode == BUILD_CONST_KEY_MAP;
-  tmparg += opcode == BUILD_MAP ? tmparg : 0;
-  std::vector<ValueNode *> p(frame_.GetStacks().end() - tmparg, frame_.GetStacks().end());
+  int tmp_arg = oparg;
+  tmp_arg += opcode == BUILD_CONST_KEY_MAP;
+  tmp_arg += opcode == BUILD_MAP ? tmp_arg : 0;
+  std::vector<ValueNode *> p(frame_.GetStacks().end() - tmp_arg, frame_.GetStacks().end());
   AObject *vo = AObject::BuildOperations(CollectObjects(p), opcode);
-  popn(tmparg);
+  popn(tmp_arg);
   auto v = NewValueNode(vo, instr, p);
   push(v);
   return true;
@@ -888,7 +933,6 @@ bool GraphBuilder::DoMergeOp(const Instr &instr) {
   if (opcode == MAP_ADD) {
     auto v = pop();
     auto k = pop();
-    // TODO(30316449): flat container.inputs
     AObject *vo = AObject::MergeOperations(container->getVobj(), {k->getVobj(), v->getVobj()}, opcode);
     container = NewValueNode(vo, instr, {container, k, v});
     return true;
@@ -925,10 +969,10 @@ bool GraphBuilder::DoImport(const Instr &instr) {
       break;
     }
     case IMPORT_NAME: {
-      auto fromlist = pop();
+      auto from_list = pop();
       auto level = pop();
       auto vo = AObject::MakeAObject(AObject::kTypeModule);
-      auto v = NewValueNode(vo, instr, {level, fromlist});
+      auto v = NewValueNode(vo, instr, {level, from_list});
       push(v);
       break;
     }
@@ -943,7 +987,7 @@ bool GraphBuilder::DoByteCode(const Instr &instr) {
   int pos = this->frame_.GetStacks().size();
 #endif
   MS_EXCEPTION_IF_CHECK_FAIL(bytecode_meth_map_.find(instr.op()) != bytecode_meth_map_.end(),
-                             "unkonw opcode " + std::to_string(instr.op()));
+                             "unknown opcode " + std::to_string(instr.op()));
   const auto func = bytecode_meth_map_.find(instr.op())->second;
   bool support = (this->*func)(instr);
 
@@ -1008,13 +1052,12 @@ void GraphBuilder::CollectInlineInfo(CallNode *node, int depth) {
   std::string func_name = graph_->GetCodeName();
   std::string root_name = root_->GetGraph()->GetCodeName();
   JitCompileResults *jcr = getJitCompileResults(reinterpret_cast<PyObject *>(root_->GetGraph()->getCodeObj()), false);
-  if (!func_name.empty()) {
+  if (jcr && jcr->tbs && !func_name.empty()) {
     jcr->tbs->PushInlineInfo(
       {func_name, inline_name, root_name, node->getInlineReason(), code_size, depth, node->getLineNo()});
   }
 }
 
-// copy instrs, TODO(30316449): replace InstrNode with Instr
 static void FillInstrNode(Graph *g) {
   const auto &nodes = g->getInstrs();
   const FrameStates &f = g->GetFrame(0);
@@ -1063,14 +1106,35 @@ void GraphBuilder::Reset() {
   graph_->Reset();
 }
 
-StopTraceReason GraphBuilder::HandleLoop(Block *loop_head) {
+StopTraceReason GraphBuilder::HandleLoop() {
+  Block *loop_head = current_block_;
   Graph *graph = loop_head->GetGraph();
   if (!graph->Config().GetBoolConfig(GraphJitConfig::kLoopUnrolling)) {
     return StopTraceReason::kStopTraceLoop_Unsupported;
   }
 
+  // produce values of loop
+  int end_bci = loop_head->end_ci();
+  for (; cur_bci_ < end_bci; ++cur_bci_) {
+    const Instr &instr = *graph_->instr_map().find(cur_bci_)->second;
+    if (!DoByteCode(instr)) {
+      break;
+    }
+    if (Utils::IsCallOp(instr.op()) && StopTraceReason::kNonStopTrace != HandleCall(0)) {
+      break;
+    }
+  }
+
+  // loop unrolling by loop values
   LoopUnrolling loopUnrollingExe = LoopUnrolling(*graph);
   (void)loopUnrollingExe.ExecuteLoopUnroll(loop_head);
+
+  // clear values of loop
+  loop_head->ClearTrackInfo();
+  for (int bci = loop_head->begin_ci(); bci < end_bci; ++bci) {
+    graph_->setInstr(bci, nullptr);
+  }
+
   if (!loopUnrollingExe.IsCFGChanged()) {
     return StopTraceReason::kStopTraceLoop_Unsupported;
   }
@@ -1098,6 +1162,10 @@ void GraphBuilder::HandleBlockSwitch() {
 }
 
 StopTraceReason GraphBuilder::BuildGraph(int depth) {
+  PyObject *code = reinterpret_cast<PyObject *>(GetGraph()->getCodeObj());
+  bool is_sub_routine = getJitCompileResults(code)->sub_routine;
+  this->is_break_graph_ = is_sub_routine;
+
   graph_->SetFrame(0, frame_);
   int stop_trace_at = -1;
   StopTraceReason ret = StopTraceReason::kNonStopTrace;
@@ -1119,8 +1187,8 @@ StopTraceReason GraphBuilder::BuildGraph(int depth) {
       break;
     }
     // check bb is loop header when bb tail
-    if (current_block_->is_loop_head() && cur_bci_ == current_block_->end_ci() - 1) {
-      ret = HandleLoop(current_block_);
+    if (current_block_->is_loop_head()) {
+      ret = HandleLoop();
       if (ret == StopTraceReason::kNonStopTrace) {
         return BuildGraph(depth);
       }
@@ -1225,10 +1293,10 @@ bool GraphBuilder::WhiteListFuncCheckAndInfer(CallNode *call_node, const py::obj
   }
   infer_primitive &= (conf.getIntConfig(GraphJitConfig::kInferPrimitiveMask) & infer_primitive_func) != 0;
   std::string special_func_key;
-  if (isNoNeedInineAndMinsporeSupportFunc(callable, &special_func_key, infer_primitive)) {
+  if (IsFuncInWhiteList(callable, &special_func_key, infer_primitive)) {
     call_node->setSubGraph(NewGraph(nullptr, nullptr));
     call_node->getSubGraph()->SetGuard(root_->GetGraph()->GetGuard());
-    bool has_sub_graph = handleSpecialFunc(special_func_key, call_node);
+    bool has_sub_graph = HandleFuncInWhiteList(special_func_key, call_node);
     if (!has_sub_graph) {
       call_node->setInlineReason(InlineReason::kInlineGraphSupportedByMS);
       MS_ASSERT(!call_node->getSubGraph());  // check infer function
@@ -1259,14 +1327,12 @@ bool GraphBuilder::WhiteListFuncCheckAndInfer(CallNode *call_node, const py::obj
   return !allow_inline;
 }
 
-bool GraphBuilder::RecusionCheck(PyCodeObject *co) {
-  for (auto p = parent_; p; p = p->parent_) {
-    if (co == p->graph_->getCodeObj()) {
-      MS_LOG(DEBUG) << "recursion, not inline";
-      return true;
-    }
+bool GraphBuilder::RecursionCheck(PyCodeObject *co) {
+  bool rec = co == this->GetGraph()->getCodeObj();
+  for (auto p = parent_; !rec && p; p = p->parent_) {
+    rec = co == p->graph_->getCodeObj();
   }
-  return false;
+  return rec;
 }
 
 static bool UnsupportedCodeTypeCheck(PyCodeObject *co) {
@@ -1277,7 +1343,6 @@ static bool UnsupportedCodeTypeCheck(PyCodeObject *co) {
   return false;
 }
 
-// TODO(30316449): do this in inline parse
 static bool ApplyInlinePolicy(Graph *g) {
   for (auto &i : g->GetCFG()->bb_pool()) {
     if (i->HasUnresolvedSideEffect()) {
@@ -1319,7 +1384,6 @@ bool GraphBuilder::HandleCallClass(CallNode *call_node) {
   } else if ((type >= AObject::kTypeSlice && type <= AObject::kTypeType) || type == AObject::kTypePrimitive ||
              other_builtins_class.find(reinterpret_cast<PyTypeObject *>(t->GetPyObject().ptr())) !=
                other_builtins_class.end()) {
-    // TODO(30316449): check hook for each item
     // e.g. user defined iterable object as builtin 'list' parameters
     std::vector<py::object> args;
     for (int i = 1; i < static_cast<int>(params.size()); ++i) {
@@ -1395,6 +1459,11 @@ bool GraphBuilder::UnpackDictParams(ValueNode *kwargs_node, std::vector<ValueNod
     return false;  // user-defined dict
   }
   params->clear();
+  AbstractDict *dict = static_cast<AbstractDict *>(kwargs_node->getVobj());
+  if (dict->size() == 0) {
+    extra_oper->push_back(this->NewInstrNode(POP_TOP, 0));
+    return true;
+  }
   if (kwargs_node->getOpcode() == BUILD_MAP) {
     const int kw_cnt = kwargs_node->getInputs().size() / 2;
     py::tuple kwnames(kw_cnt);
@@ -1402,7 +1471,7 @@ bool GraphBuilder::UnpackDictParams(ValueNode *kwargs_node, std::vector<ValueNod
       ValueNode *k_node = kwargs_node->input(i * 2);
       ValueNode *v_node = kwargs_node->input(i * 2 + 1);
       if (k_node->getOpcode() != LOAD_CONST || k_node->getVobj()->GetType() != AObject::kTypeString) {
-        return false;  // illegle arguments
+        return false;  // illegal arguments
       }
       kwnames[i] = k_node->getVobj()->GetPyObject();
       params->push_back(v_node);
@@ -1416,8 +1485,8 @@ bool GraphBuilder::UnpackDictParams(ValueNode *kwargs_node, std::vector<ValueNod
   } else {
     return false;  // unpack none const keys dict
   }
-  auto opers = GenerateDictUnpack(kwargs_node);
-  std::for_each(opers.begin(), opers.end(), [this, &extra_oper](AbstractNode *n) { extra_oper->push_back(n); });
+  auto oper = GenerateDictUnpack(kwargs_node);
+  std::for_each(oper.begin(), oper.end(), [this, &extra_oper](AbstractNode *n) { extra_oper->push_back(n); });
   return true;
 }
 
@@ -1439,7 +1508,7 @@ bool GraphBuilder::UnpackCallExParams(std::vector<ValueNode *> *params, int extr
   AObject *seq = args_node->getVobj();
   AObject::Type seq_type = seq ? seq->GetType() : AObject::kTypeUnknown;
   bool generate_node = true;
-  if (args_node->getOpcode() == BUILD_LIST || args_node->getOpcode() == BUILD_TUPLE) {
+  if (args_node->getOpcode() == BUILD_TUPLE) {
     params->insert(params->begin(), args_node->getInputs().begin(), args_node->getInputs().end());
     generate_node = false;
   } else if (seq_type != AObject::kTypeTuple && seq_type != AObject::kTypeList) {
@@ -1488,12 +1557,12 @@ std::vector<ValueNode *> GraphBuilder::PackKwParams(const py::object &func, std:
   }
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION > 7)
-  const int posnoly_argc = co->co_posonlyargcount;
+  const int posonlyargcount = co->co_posonlyargcount;
 #else
-  const int posnoly_argc = 0;
+  const int posonlyargcount = 0;
 #endif
 
-  PyObject **covars = &PyTuple_GET_ITEM(co->co_varnames, 0);
+  PyObject **vars = &PyTuple_GET_ITEM(co->co_varnames, 0);
   const int argc = co->co_argcount + co->co_kwonlyargcount;
   PyObject **kwnames = &PyTuple_GET_ITEM(keys_info->GetPyObject().ptr(), 0);
   const int k_cnt = PyTuple_GET_SIZE(keys_info->GetPyObject().ptr());
@@ -1513,9 +1582,9 @@ std::vector<ValueNode *> GraphBuilder::PackKwParams(const py::object &func, std:
   for (int i = k_cnt - 1; i >= 0; --i) {
     PyObject *key = kwnames[i];
     // find position and kwonly argument for key
-    int pos = std::find_if(covars, covars + argc, [&key](PyObject *k) { return !PyUnicode_Compare(key, k); }) - covars;
-    if (pos < posnoly_argc) {
-      MS_LOG(DEBUG) << "posonlyarg specified by key-word";
+    int pos = std::find_if(vars, vars + argc, [&key](PyObject *k) { return !PyUnicode_Compare(key, k); }) - vars;
+    if (pos < posonlyargcount) {
+      MS_LOG(DEBUG) << "position only argument specified by key-word";
       return {};
     }
 
@@ -1656,7 +1725,7 @@ static ValueNode *GetBoundSelf(CallNode *call_node, AbstractNodeList *extra_oper
     case AObject::kTypeFunction:
       break;
     default:
-      MS_LOG(EXCEPTION) << "unimplement type " << vo->ToString();
+      MS_LOG(EXCEPTION) << "unimplemented type " << vo->ToString();
   }
   if (self != nullptr) {
     extra_oper->push_back(alloc.NewNode<InstrNode>(STORE_FAST, 0));
@@ -1735,7 +1804,7 @@ bool GraphBuilder::HandlePositionParams(const py::object &func, std::vector<Valu
     }
   }
   if (argc > 0) {  // self is position arguments
-    // top of stack is only left callalbe object
+    // top of stack is only left callable object
     extra_oper->insert(nullptr, &load_self);
   }
   return CheckAndSetDefaultParams(func, extra_oper, frame, pargc);
@@ -1780,6 +1849,8 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
   return true;
 }
 
+static void SetGradFuncInfo(mindspore::jit::graph::CallNode *call_node);
+
 py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) {
   AObject *callable = call_node->input(0)->getVobj();
   py::object callable_info;
@@ -1796,6 +1867,14 @@ py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *s
   }
   AObject::Type callable_type = callable->GetType();
   if (callable_info.ptr() == nullptr) {
+    if (callable->TestMsFlag(AObject::kMsFlagGradFunc | AObject::kMsFlagShardFunc | AObject::kMsFlagVmapFunc)) {
+      SetGradFuncInfo(call_node);
+      PyObject *code = reinterpret_cast<PyObject *>(root_->GetGraph()->getCodeObj());
+      bool is_sub_routine = getJitCompileResults(code)->sub_routine;
+      this->is_break_graph_ = is_sub_routine || !callable->TestMsFlag(AObject::kMsFlagGradFunc);
+      *stop_reason = StopTraceReason::kNonStopTrace;
+      return py::object();
+    }
     return callable_info;
   }
 
@@ -1813,7 +1892,7 @@ py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *s
   // find code object
   callable_info = GetFuncInfo(call_node->input(0));
   if (callable_info.ptr() == nullptr) {
-    call_node->setInlineReason(InlineReason::kInlineCFunction_Unsuppported);
+    call_node->setInlineReason(InlineReason::kInlineCFunction_Unsupported);
     return callable_info;
   }
   return callable_info;
@@ -1854,11 +1933,11 @@ StopTraceReason GraphBuilder::HandleCall(int depth) {
   CallNode *call_node = reinterpret_cast<CallNode *>(seek(0));
   call_node->setStackSize(frame_.GetStacks().size() - 1 + call_node->getInputs().size());
 
-  if (root_->graph_->Config().GetBoolConfig(GraphJitConfig::kNotInineAnyFunction)) {
+  if (root_->graph_->Config().GetBoolConfig(GraphJitConfig::kNotInlineAnyFunction)) {
     call_node->setInlineReason(InlineReason::kInlineDisabledInCfg);
     return StopTraceReason::kNonStopTrace;
   }
-  if (depth > root_->graph_->Config().getIntConfig(GraphJitConfig::kMaxInineDepth)) {
+  if (depth > root_->graph_->Config().getIntConfig(GraphJitConfig::kMaxInlineDepth)) {
     call_node->setInlineReason(InlineReason::kInlineTooDeep);
     return StopTraceReason::kNonStopTrace;
   }
@@ -1876,7 +1955,7 @@ StopTraceReason GraphBuilder::HandleCall(int depth) {
     call_node->setInlineReason(InlineReason::kInlineFunc_Type_Unsupported);
     return StopTraceReason::kStopTraceFunc_Type_Unsupported;
   }
-  if (RecusionCheck(co)) {
+  if (RecursionCheck(co)) {
     call_node->setInlineReason(InlineReason::kInlineRecurse_Unsupported);
     return StopTraceReason::kStopTraceRecurse_Unsupported;
   }
@@ -1898,8 +1977,124 @@ StopTraceReason GraphBuilder::HandleCall(int depth) {
   return stop_reason;
 }
 
+extern void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard);
+extern void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard);
+
+/**
+ * Generate a graph from callable, this function will actually create python frame
+ */
+static std::unique_ptr<GraphBuilder> GenerateRootGraph(const py::object &callable, const py::object &args,
+                                                       const py::object &kwargs, const GraphJitConfig &conf) {
+  PyFrameObject *frame = Utils::PrepareFrame(callable.ptr(), args.ptr(), kwargs.ptr());
+  if (frame == nullptr) {
+    PyErr_Clear();
+    return nullptr;
+  }
+  auto jcr = getJitCompileResults(reinterpret_cast<PyObject *>(frame->f_code));
+  if (jcr->conf == nullptr) {
+    jcr->conf = new GraphJitConfig(conf);
+  }
+  auto res = std::make_unique<GraphBuilder>(frame);
+
+  auto code = res->GetGraph()->GetGuard();
+  AddConfigToGuard(conf, code->GetGuard());
+  AddGuardForParam(frame, code->GetGuard());
+
+  Py_DECREF(frame);
+  return res;
+}
+
+/**
+ * build graph and infer func result
+ * it used to infer mindspore function, maybe replace with mindspore func_graph to infer.
+ */
+AObject *InferFuncResult(const py::object &callable, const py::object &args, const py::object &kwargs,
+                         const GraphJitConfig &conf, bool clear_guard) {
+  auto g = GenerateRootGraph(callable, args, kwargs, conf);
+  if (g == nullptr) {
+    return AObject::Convert(nullptr);
+  }
+  g->BuildGraph();
+
+  if (clear_guard) {
+    Graph *graph = g->GetGraph();
+    auto jcr = getJitCompileResults(reinterpret_cast<PyObject *>(graph->getCodeObj()));
+    OptOptionPtr opt = OptOption::CreateOptionByPoint(jcr);
+    jcr->codehub->DelOptTarget(opt, graph->GetGuard());
+  }
+
+  ValueNode *res = g->GetGraph()->getRetVal();
+  if (res == nullptr) {
+    return AObject::Convert(nullptr);
+  }
+  return res->getVobj();
+}
+
+AObject *InferFuncResult(const py::object &func, const std::vector<AObject *> &stack_args, int opcode,
+                         const GraphJitConfig &conf, bool clear_guard) {
+  std::vector<py::object> args;
+  std::transform(stack_args.begin(), stack_args.end(), std::back_inserter(args),
+                 [](AObject *i) { return i ? i->GetPyObject() : py::object(); });
+  auto pair = Utils::PackCallStackArgs(args, opcode);
+  if (pair.first.ptr() == nullptr) {
+    return AObject::Convert(nullptr);
+  }
+  return InferFuncResult(func, pair.first, pair.second, conf, clear_guard);
+}
+
+AObject *InferFuncResult(const py::object &callable, const py::object &args, const py::object &kwargs,
+                         const GraphJitConfig &conf) {
+  return InferFuncResult(callable, args, kwargs, conf, true);
+}
+
+static bool GetGradSens(ValueNode *grad_node) {
+  AObject *grad_object = grad_node->getVobj();
+  if (grad_object->GetPyObject().ptr() != nullptr) {
+    return grad_object->GetAttr("sens_param")->GetPyObject().ptr() == Py_True;
+  }
+  MS_EXCEPTION_IF_CHECK_FAIL(grad_object->GetPtrRealType() == AObject::kTypeAbstractInstance,
+                             "unknown GradOperations object source");
+  bool sens_param = false;
+  if (grad_node->getOpcode() == CALL_FUNCTION && grad_node->getInputs().size() > 3) {
+    AObject *tmp = grad_node->input(3)->getVobj();
+    sens_param = tmp ? tmp->GetPyObject().ptr() == Py_True : false;
+  } else if (grad_node->getOpcode() == CALL_FUNCTION_KW) {
+    py::object kwnames = grad_node->getInputs().back()->getVobj()->GetPyObject();
+    PyObject **arr = &PyTuple_GET_ITEM(kwnames.ptr(), 0);
+    Py_ssize_t size = PyTuple_GET_SIZE(kwnames.ptr());
+    PyObject **iter = std::find_if(arr, arr + size, [](PyObject *k) {
+      // find sens_param key
+      return !PyUnicode_CompareWithASCIIString(k, "sens_param");
+    });
+    AObject *tmp = iter - arr != size ? grad_node->input(iter - arr)->getVobj() : nullptr;
+    sens_param = tmp ? tmp->GetPyObject().ptr() == Py_True : false;
+  }
+  return sens_param;
+}
+
+static void SetGradFuncInfo(CallNode *call_node) {
+  const int flag = AObject::kMsFlagGradFunc | AObject::kMsFlagShardFunc | AObject::kMsFlagVmapFunc;
+  ValueNode *grad_func_node = call_node->input(0);
+  if (grad_func_node->getInputs().size() < 2) {
+    grad_func_node->getVobj()->ClearMsFlag(flag);
+    return;
+  }
+  ValueNode *grad_node = grad_func_node->input(0);
+  ValueNode *deco_func_node = grad_func_node->input(1);
+  AObject *grad_object = grad_node->getVobj();
+  AObject *deco_func = deco_func_node->getVobj();
+  bool sens_param = false;
+  if (grad_func_node->getVobj()->TestMsFlag(AObject::kMsFlagGradFunc) &&
+      grad_object->GetType() == AObject::kTypeMetaFuncGraph) {
+    sens_param = GetGradSens(grad_node);
+  }
+  TracePtr trace =
+    deco_func->GetType() == AObject::kTypeCell ? call_node->GetGraph()->TraceValueNode(deco_func_node) : nullptr;
+  HandleGradFuncCall(call_node, deco_func, sens_param, trace);
+}
+
 void GraphBuilder::DumpDFG() {
-  GRAGH_JIT_LOG_F("\n*** Dump ByteCode After Data Flow Graph on [%s] ***\n", graph_->getCodeInfoName().c_str());
+  GRAPH_JIT_LOG_F("\n*** Dump ByteCode After Data Flow Graph on [%s] ***\n", graph_->getCodeInfoName().c_str());
   graph_->print();
 }
 }  // namespace graph

@@ -45,7 +45,6 @@ void Block::AddNode(AbstractNode *n) {
 }
 
 void Block::ClearTrackInfo() {
-  graph_ = nullptr;
   nodes_.clear();  // tracked instructions. transform to use-def node
   track_result_ = (1 << kNotTrack);
 }
@@ -225,7 +224,7 @@ void CFG::GenerateCFG() {
     MarkDeadBB();
   }
   if (conf_.GetBoolConfig(GraphJitConfig::kPrintBB)) {
-    GRAGH_JIT_LOG_F("%s\n\n", DumpBBs().c_str());
+    GRAPH_JIT_LOG_F("%s\n\n", DumpBBs().c_str());
   }
   if (conf_.GetBoolConfig(GraphJitConfig::kPrintCFG)) {
     DumpCFGGraph();

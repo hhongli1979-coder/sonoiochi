@@ -39,11 +39,11 @@ enum OpcodeFlag {
   // can't modify any object
   kNoSideEffect = 1 << 8,
   kLoad = 1 << 9,
-  kMsUnsupport = 1 << 10,  // mindspore support operation
+  kMsUnsupported = 1 << 10,  // mindspore support operation
 };
 
 struct Opcode {
-  std::string name_ = "unkonw opcode";
+  std::string name_ = "unknown opcode";
   int flag_ = 0;
   int code_ = 0;
   bool operator==(const Opcode &o) { return code_ == o.code_; }

@@ -51,10 +51,10 @@ LoopUnrollingReason LoopUnrolling::ExecuteLoopUnroll(Block *header) {
   Run();
   // Dump loop unrolling info
   if (graph_.Config().GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
-    GRAGH_JIT_LOG_F("%s\n\n", DumpLoopUnrolling().c_str());
+    GRAPH_JIT_LOG_F("%s\n\n", DumpLoopUnrolling().c_str());
   }
   if (IsloopUnorlling(res_) && graph_.Config().GetBoolConfig(GraphJitConfig::kPrintBB)) {
-    GRAGH_JIT_LOG_F("%s\n\n", graph_.GetCFG()->DumpBBs("after loop unrolling ").c_str());
+    GRAPH_JIT_LOG_F("%s\n\n", graph_.GetCFG()->DumpBBs("after loop unrolling ").c_str());
   }
   return res_;
 }
