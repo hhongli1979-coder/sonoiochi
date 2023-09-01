@@ -19,22 +19,21 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <map>
+#include <memory>
 #include <utility>
 #include <vector>
-#include <memory>
-#include <map>
 
-#include "mindspore/core/ops/sort.h"
+#include "ir/dtype/type_id.h"
+#include "plugin/device/gpu/kernel/arrays/sort_key_value_inplace.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/tensor_layout_helper.cuh"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/tensor_layout_helper.cuh"
-#include "plugin/device/gpu/kernel/arrays/sort_key_value_inplace.h"
-#include "ir/dtype/type_id.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {
-constexpr int kFastSortInputsNum = 1;
+constexpr int kFastSortInputsNum = 3;
 constexpr int kFastSortOutputsNum = 2;
 
 template <typename K, typename V>
@@ -59,7 +58,7 @@ class FastSortGpuKernelMod : public NativeGpuKernelMod {
       return ret;
     }
 
-    input_shape_ = inputs[0]->GetShapeVector();
+    input_shape_ = inputs[kIndex0]->GetShapeVector();
     is_null_input_ = CHECK_SHAPE_NULL(input_shape_, kernel_name_, "input");
     if (is_null_input_) {
       return KRET_OK;
@@ -71,8 +70,9 @@ class FastSortGpuKernelMod : public NativeGpuKernelMod {
     for (int64_t i = 0; i < input_rank_; i++) {
       input_size_ *= input_shape_[i];
     }
-    descending_ = GetValue<bool>(primitive_->GetAttr("descending"));
-    axis_ = GetValue<int64_t>(primitive_->GetAttr("axis"));
+
+    axis_ = inputs[kIndex1]->GetValueWithCheck<int64_t>();
+    descending_ = inputs[kIndex2]->GetValueWithCheck<bool>();
     if (axis_ < 0) {
       axis_ += input_rank_;
     }

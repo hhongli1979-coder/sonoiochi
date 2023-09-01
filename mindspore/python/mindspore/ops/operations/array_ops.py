@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
+# pylint: disable=unused-import
 """Operators for array."""
 import copy
 import itertools
@@ -24,6 +25,7 @@ from mindspore import log as logger
 from mindspore import context
 from mindspore.common.initializer import Zero
 from mindspore.ops import signature as sig
+from mindspore.ops.auto_generate import Sort
 from mindspore.ops._utils import get_broadcast_shape
 from mindspore.common._utils import is_shape_unknown, is_dim_unknown
 from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
@@ -6155,61 +6157,6 @@ class TransShape(PrimitiveWithInfer):
         return {'shape': shp,
                 'dtype': dtype,
                 'value': None}
-
-
-class Sort(Primitive):
-    """
-    Sorts the elements of the input tensor along the given dimension in the specified order.
-
-    .. warning::
-        Currently, the data types of Float16 is well supported.
-        Using Float32 might cause loss of accuracy.
-
-    Args:
-        axis (int, optional): The dimension to sort along. Default: ``-1``, means the last dimension.
-            The Ascend backend only supports sorting the last dimension.
-        descending (bool, optional): Controls the sort order. If descending is ``True`` then the elements
-            are sorted in descending order by value. Default: ``False`` .
-
-    Inputs:
-        - **x** (Tensor) - The input tensor.
-
-    Outputs:
-        - **y1** (Tensor) - A tensor whose values are the sorted values, with the same shape and data type as input.
-        - **y2** (Tensor) - the indices of the elements in the original input tensor. Data type is int32.
-
-    Raises:
-        TypeError: If `axis` is not an int.
-        TypeError: If `descending` is not a bool.
-        ValueError: If `axis` is not in range of [-len(x.shape), len(x.shape)).
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[8, 2, 1], [5, 9, 3], [4, 6, 7]]), mindspore.float16)
-        >>> sort = ops.Sort()
-        >>> output = sort(x)
-        >>> # The output below is based on the Ascend platform.
-        >>> print(output)
-        (Tensor(shape=[3, 3], dtype=Float16, value=
-        [[ 1.0000e+00,  2.0000e+00,  8.0000e+00],
-         [ 3.0000e+00,  5.0000e+00,  9.0000e+00],
-         [ 4.0000e+00,  6.0000e+00,  7.0000e+00]]), Tensor(shape=[3, 3], dtype=Int32, value=
-        [[2, 1, 0],
-         [2, 0, 1],
-         [0, 1, 2]]))
-    """
-
-    @prim_attr_register
-    def __init__(self, axis=-1, descending=False):
-        """Initialize Sort"""
-        self.axis = validator.check_value_type("axis", axis, [int], self.name)
-        self.descending = validator.check_value_type("descending", descending, [bool], self.name)
-        self.init_prim_io_names(inputs=['x'], outputs=['y1', 'y2'])
 
 
 class EmbeddingLookup(Primitive):

@@ -183,31 +183,76 @@ bool SortGpuKernelMod<int32_t, float>::LaunchKernel(const std::vector<KernelTens
 }
 
 MS_REG_GPU_KERNEL_TWO(
-  Sort, KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeInt32),
+  Sort, KernelAttr()
+    .AddInputAttr(kNumberTypeBool)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+    .AddOutputAttr(kNumberTypeBool)
+    .AddOutputAttr(kNumberTypeInt32),
   SortGpuKernelMod, int32_t, bool);
 MS_REG_GPU_KERNEL_TWO(
-  Sort, KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt32),
+  Sort, KernelAttr()
+    .AddInputAttr(kNumberTypeInt8)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+    .AddOutputAttr(kNumberTypeInt8)
+    .AddOutputAttr(kNumberTypeInt32),
   SortGpuKernelMod, int32_t, int8_t);
 MS_REG_GPU_KERNEL_TWO(
-  Sort, KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt32),
+  Sort, KernelAttr()
+    .AddInputAttr(kNumberTypeInt16)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+    .AddOutputAttr(kNumberTypeInt16)
+    .AddOutputAttr(kNumberTypeInt32),
   SortGpuKernelMod, int32_t, int16_t);
 MS_REG_GPU_KERNEL_TWO(
-  Sort, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+  Sort, KernelAttr()
+    .AddInputAttr(kNumberTypeInt32)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+    .AddOutputAttr(kNumberTypeInt32)
+    .AddOutputAttr(kNumberTypeInt32),
   SortGpuKernelMod, int32_t, int32_t);
 MS_REG_GPU_KERNEL_TWO(
-  Sort, KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt32),
+  Sort, KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+    .AddOutputAttr(kNumberTypeInt64)
+    .AddOutputAttr(kNumberTypeInt32),
   SortGpuKernelMod, int32_t, int64_t);
 MS_REG_GPU_KERNEL_TWO(
-  Sort, KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeInt32),
+  Sort, KernelAttr()
+    .AddInputAttr(kNumberTypeUInt8)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+    .AddOutputAttr(kNumberTypeUInt8)
+    .AddOutputAttr(kNumberTypeInt32),
   SortGpuKernelMod, int32_t, uint8_t);
 MS_REG_GPU_KERNEL_TWO(
-  Sort, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32),
+  Sort, KernelAttr()
+    .AddInputAttr(kNumberTypeFloat16)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+    .AddOutputAttr(kNumberTypeFloat16)
+    .AddOutputAttr(kNumberTypeInt32),
   SortGpuKernelMod, int32_t, half);
 MS_REG_GPU_KERNEL_TWO(
-  Sort, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),
+  Sort, KernelAttr()
+    .AddInputAttr(kNumberTypeFloat32)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+    .AddOutputAttr(kNumberTypeFloat32)
+    .AddOutputAttr(kNumberTypeInt32),
   SortGpuKernelMod, int32_t, float);
 MS_REG_GPU_KERNEL_TWO(
-  Sort, KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeInt32),
+  Sort, KernelAttr()
+    .AddInputAttr(kNumberTypeFloat64)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+    .AddOutputAttr(kNumberTypeFloat64)
+    .AddOutputAttr(kNumberTypeInt32),
   SortGpuKernelMod, int32_t, double);
 }  // namespace kernel
 }  // namespace mindspore

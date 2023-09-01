@@ -1,0 +1,16 @@
+#operator sort
+sort:
+    args:
+        x:
+            dtype: tensor
+        axis:
+            dtype: int
+            init: -1
+        descending:
+            dtype: bool
+            init: False
+    returns:
+        y1:
+            dtype: tensor
+        y2:
+            dtype: tensor
