@@ -1,0 +1,31 @@
+#operator ctcloss_v2_grad
+ctcloss_v2_grad:
+    args:
+        grad_out:
+            dtype: tensor
+        log_probs:
+            dtype: tensor
+        targets:
+            dtype: tensor
+        input_lengths:
+            dtype: tuple[int]
+            type_cast: tensor
+        target_lengths:
+            dtype: tuple[int]
+            type_cast: tensor
+        log_alpha:
+            dtype: tensor
+        neg_log_likelihood:
+            dtype: tensor
+        blank:
+            dtype: int
+            init: 0
+        reduction:
+            dtype: str
+            init: "'none'"
+        zero_infinity:
+            dtype: bool
+            init: False
+    returns:
+        grad:
+            dtype: tensor

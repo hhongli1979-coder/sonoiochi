@@ -1854,15 +1854,24 @@ REG_BPROP_BUILDER("CTCLossV2").SetBody(BODYFUNC(ib) {
   auto targets = ib->GetInput(kIndex1);
   auto input_lengths = ib->GetInput(kIndex2);
   auto target_lengths = ib->GetInput(kIndex3);
-  auto out = ib->GetInput(kIndex4);
-  auto dout = ib->GetInput(kIndex5);
+  auto blank = ib->GetInput(kIndex4);
+  auto reduction = ib->GetInput(kIndex5);
+  auto zero_infinity = ib->GetInput(kIndex6);
+  auto out = ib->GetInput(kIndex7);
+  auto dout = ib->GetInput(kIndex8);
   auto grad = ib->Emit("CTCLossV2Grad",
-                       {ib->TupleGetItem(dout, 0), log_probs, targets, input_lengths, target_lengths,
-                        ib->TupleGetItem(out, 0), ib->TupleGetItem(out, 1)},
-                       {{"blank", ib->GetAttr("blank")},
-                        {"reduction", ib->GetAttr("reduction")},
-                        {"zero_infinity", ib->GetAttr("zero_infinity")}});
-  return {grad, ib->OutZeros(targets), ib->OutZeros(input_lengths), ib->OutZeros(target_lengths)};
+                       {ib->TupleGetItem(dout, 0), log_probs, targets, input_lengths, target_lengths, blank, reduction,
+                        zero_infinity, ib->TupleGetItem(out, 0), ib->TupleGetItem(out, 1)},
+                       {});
+  return {
+    grad,
+    ib->OutZeros(targets),
+    ib->OutZeros(input_lengths),
+    ib->OutZeros(target_lengths),
+    ib->OutZeros(blank),
+    ib->OutZeros(reduction),
+    ib->OutZeros(zero_infinity),
+  };
 });
 
 REG_BPROP_BUILDER("InstanceNormV2").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
