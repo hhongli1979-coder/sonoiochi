@@ -1,0 +1,52 @@
+cumulative_logsumexp:
+    description: |
+        Compute the cumulative log-sum-exp of the input tensor `x` along `axis` . For example, with all parameters at
+        default values, if the input `x` is a tensor [a, b, c], the output will be [a, log(exp(a) + exp(b)),
+        log(exp(a) + exp(b) + exp(c))].
+
+        Args:
+            x (Tensor): The input tensor. Must be one of the following types: float16, float32, float64. The
+              dimension of `x` must greater than 0.
+            axis (Tensor): A 0-D tensor describing the dimension to compute the cumulative product. Must be one of
+              the following types: int64, int32, int16. Must be in the range [-rank(x), rank(x)). Default: ``0`` .
+            exclusive (bool, optional): If ``True`` , the last element will be skipped during the calculation and thus an
+                                        exclusive cumulative log-sum-exp will be performed. For example, this operation
+                                        will output [-inf, a, log(exp(a) * exp(b))] with tensor [a, b, c] as the input.
+                                        Note that the minimal value -inf, for performance reasons, is representable by the
+                                        floating point type. Default: ``False`` .
+            reverse (bool, optional): If ``True`` , the function accumulation values will be calculated after the elements
+                                      of `x` on `axis` are flipped, and the calculation result will be flipped afterwards.
+                                      For example, this operation will output [log(exp(c) + exp(b) + exp(a)), log(exp(c) +
+                                      exp(b)), c] with tensor [a, b, c] as the input. Default: ``False`` .
+
+        Returns:
+            Tensor, has the same dtype and shape as the `x`.
+
+        Raises:
+            TypeError: If `x` or `axis` not a Tensor.
+            TypeError: If dtype of `x` is not in [float16, float32, float64].
+            TypeError: If dtype of `axis` is not in [int16, int32, int64].
+            TypeError: If `exclusive` or `reverse` is not a bool.
+            ValueError: If the dimension of `x` is not greater than 0.
+            RuntimeError: If `axis` is out of range [-rank(x), rank(x)).
+
+        Supported Platforms:
+            ``Ascend`` ``CPU`` ``GPU``
+
+        Examples:
+            >>> x = Tensor(np.array([1.0, 2.0, 3.0]).astype(np.float32))
+            >>> output = ops.cumulative_logsumexp(x, Tensor(0), exclusive=False, reverse=False)
+            >>> print(output)
+            [1.        2.3132617 3.407606 ]
+            >>> x = Tensor(np.array([1.0, 2.0, 3.0]).astype(np.float32))
+            >>> output = ops.cumulative_logsumexp(x, Tensor(0), exclusive=True, reverse=False)
+            >>> print(output)
+            [-3.4028235e+38  1.0000000e+00  2.3132617e+00]
+            >>> x = Tensor(np.array([1.0, 2.0, 3.0]).astype(np.float32))
+            >>> output = ops.cumulative_logsumexp(x, Tensor(0), exclusive=False, reverse=True)
+            >>> print(output)
+            [3.407606  3.3132617 3.       ]
+            >>> x = Tensor(np.array([1.0, 2.0, 3.0]).astype(np.float32))
+            >>> output = ops.cumulative_logsumexp(x, Tensor(0), exclusive=True, reverse=True)
+            >>> print(output)
+            [ 3.3132617e+00  3.0000000e+00 -3.4028235e+38]
