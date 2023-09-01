@@ -330,6 +330,10 @@ constexpr auto kAttrTupleIndexTypes = "tuple_index_types";
 constexpr auto kAttrTupleIndexAxis = "tuple_index_axis";
 constexpr auto kAttrInitByNone = "init_by_none";
 constexpr auto kAttrExpandDimsCnt = "expand_dims_cnt";
+constexpr auto kAttrNotCut = "not_cut";
+constexpr const char kAttrNeedAllGather[] = "parallel_optimizer_allgather";
+constexpr const char kAttrNodeCloseFollowing[] = "node_close_following";
+constexpr const char kAttrNodeWithoutOutput[] = "node_without_output";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";

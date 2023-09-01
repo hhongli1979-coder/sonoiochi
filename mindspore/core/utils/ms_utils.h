@@ -199,7 +199,6 @@ inline bool IsNeedProfileMemory() {
   static bool skip_launch = (launch_skipped == "all" || launch_skipped == "ALL");
   return skip_launch && IsNeedMemoryStatistic();
 }
-
 }  // namespace common
 }  // namespace mindspore
 
