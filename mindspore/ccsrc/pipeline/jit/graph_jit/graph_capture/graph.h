@@ -25,6 +25,7 @@
 #include "pipeline/jit/graph_jit/graph_capture/loop.h"
 #include "pipeline/jit/graph_jit/graph_capture/node.h"
 #include "pipeline/jit/graph_jit/utils/allocator.h"
+#include "pipeline/jit/graph_jit/graph_guard/trace.h"
 
 namespace mindspore {
 namespace jit {
@@ -107,7 +108,6 @@ class Graph {
   virtual ~Graph() {}
 
   void Init();
-  // TODO(30316449): remove
   const std::map<int, Instr *> &instr_map() const { return instrs_; }
   const std::vector<InstrNode *> &getInstrs() const { return instr_nodes_; }
   void setInstr(int bci, InstrNode *n) { instr_nodes_[bci] = (n); }
@@ -149,6 +149,7 @@ class Graph {
   std::string getCodeInfoName() const { return py::str(co_.ptr()).cast<std::string>(); }
 
   bool GuardValueNode(ValueNode *);
+  TracePtr TraceValueNode(ValueNode *);
   int GetPruneBranchCount() const { return prune_branch_count_; }
   void SetPruneBranchCount(int count) { prune_branch_count_ = count; }
   const std::shared_ptr<OptCode> &GetGuard() { return guard_; }
@@ -166,7 +167,6 @@ class Graph {
   std::unique_ptr<CFG> cfg_;
   std::vector<LoopInfo *> loops_;
 
-  // TODO(30316449): remove
   std::map<int, Instr *> instrs_;
   std::map<int, Block *> bb_cache_;
   // bytecode copy, maybe changed to fit in trace

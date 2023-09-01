@@ -19,9 +19,9 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <functional>
 #include "pipeline/jit/graph_jit/pydef.h"
 #include "pybind11/pybind11.h"
-#include "include/common/utils/python_adapter.h"
 
 namespace py = pybind11;
 
@@ -61,6 +61,8 @@ class Trace {
   virtual PyObject *GetObject();
   virtual TraceType GetTraceType();
   virtual TraceType GetOriginType();
+  virtual void Replace(std::shared_ptr<Trace> dst, std::shared_ptr<Trace> src);
+  virtual bool operator==(const Trace &trace);
   /// \brief Get the reference for the object by Py_INCREF and call Py_DECREF by yourself.
   /// \param[out] borrow reference for PyObject
   virtual PyObject *Retrieve(PTraceContext context) = 0;
@@ -81,6 +83,8 @@ class RootTrace : public Trace {
   virtual ~RootTrace() = default;
   virtual PyObject *Retrieve(PTraceContext context);
   virtual std::string ToString();
+  virtual void GetParam(int *index, std::string *name, std::string *module_name);
+  virtual bool operator==(const Trace &trace);
 
  protected:
   int idx_;
@@ -94,8 +98,10 @@ class ItemTrace : public Trace {
   ItemTrace(PyObject *obj, TracePtr origin, TracePtr item);
   virtual ~ItemTrace() = default;
   virtual TracePtr GetItem();
+  virtual void Replace(std::shared_ptr<Trace> dst, std::shared_ptr<Trace> src);
   virtual PyObject *Retrieve(PTraceContext context);
   virtual std::string ToString();
+  virtual bool operator==(const Trace &trace);
 
  protected:
   TracePtr item_;
@@ -109,6 +115,7 @@ class AttrTrace : public Trace {
   virtual std::string GetAttribute();
   virtual PyObject *Retrieve(PTraceContext context);
   virtual std::string ToString();
+  virtual bool operator==(const Trace &trace);
 
  protected:
   std::string attr_;
@@ -122,6 +129,7 @@ class ConstTrace : public Trace {
   virtual int GetIndex();
   virtual PyObject *Retrieve(PTraceContext context);
   virtual std::string ToString();
+  virtual bool operator==(const Trace &trace);
 
  protected:
   int index_;
@@ -135,6 +143,7 @@ class TypeTrace : public Trace {
   virtual PyTypeObject *GetType();
   virtual PyObject *Retrieve(PTraceContext context);
   virtual std::string ToString();
+  virtual bool operator==(const Trace &trace);
 
  protected:
   PyTypeObject *pType_;
@@ -145,8 +154,10 @@ class OpTrace : public Trace {
  public:
   OpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, std::string name = "");
   virtual ~OpTrace() = default;
+  virtual void Replace(std::shared_ptr<Trace> dst, std::shared_ptr<Trace> src);
   virtual PyObject *Retrieve(PTraceContext context);
   virtual std::string ToString();
+  virtual bool operator==(const Trace &trace);
 
  protected:
   int opcode_;

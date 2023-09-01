@@ -18,7 +18,8 @@
 
 #include <memory>
 #include <vector>
-#include <Python.h>
+#include <string>
+#include "pybind11/pybind11.h"
 #include "pybind_api/ir/primitive_py.h"
 
 namespace mindspore {
@@ -28,18 +29,49 @@ namespace graph {
 class InferEngine : public std::enable_shared_from_this<InferEngine> {
  public:
   static std::shared_ptr<InferEngine> GetInstance();
-  PyObject *InferPrimitive(PyObject *primitive, std::vector<PyObject *> args);
-  PyObject *InferSpecialPrimitive(PyObject *primitive, const std::vector<PyObject *> &arglist, PrimitivePyPtr prim);
+  PyObject *InferPrimitive(PyObject *primitive, const std::vector<PyObject *> &args, bool *is_abstract);
+  PyObject *InferSpecialPrimitive(PyObject *primitive, const std::vector<PyObject *> &arglist,
+                                  const PrimitivePyPtr &prim);
   bool SupportInfer(PyObject *primitive);
   bool Init();
   bool Deinit();
 
  protected:
   InferEngine();
-  bool bInited = false;
+  bool bInit_ = false;
 };
 
 using InferEnginePtr = std::shared_ptr<InferEngine>;
+
+namespace py = pybind11;
+
+template <class T>
+PyTypeObject *GetPybindType() {
+  py::handle mapped_type = py::detail::get_type_handle(typeid(T), false);
+  return reinterpret_cast<PyTypeObject *>(mapped_type.ptr());
+}
+
+template <class T>
+bool IsPybindTypeOrSubType(PyTypeObject *tp) {
+  PyTypeObject *tar = GetPybindType<T>();
+  if (tar == nullptr || tp == nullptr) {
+    return false;
+  }
+  return tp == tar || PyType_IsSubtype(tp, tar);
+}
+
+bool IsGradOperationTypeOrSubType(PyTypeObject *tp);
+bool IsVmapOperationTypeOrSubType(PyTypeObject *tp);
+bool IsShardTypeOrSubType(PyTypeObject *tp);
+bool IsStubTensorType(PyTypeObject *tp);
+bool IsTensorTypeOrSubType(PyTypeObject *tp);
+bool IsCellListType(PyTypeObject *tp);
+bool IsCellTypeOrSubType(PyTypeObject *tp);
+bool IsPrimitiveTypeOrSubType(PyTypeObject *tp);
+bool IsMetaFuncGraphTypeOrSubType(PyTypeObject *tp);
+
+py::object FindTensorMethodMap(const std::string &name);
+
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore

@@ -45,6 +45,11 @@ class AbstractObjectBase {
 #include "abstract_type_kind.def"
 #undef ABSTRACT_TYPE_DEF
   };
+  enum MindsporeFlag {
+#define ABSTRACT_MS_FLAG_DEF(unit, bit) kMsFlag##unit = 1 << (bit),
+#include "abstract_ms_flag.def"
+#undef ABSTRACT_MS_FLAG_DEF
+  };
   static_assert(static_cast<int>(kTypeSlice) + 8 == static_cast<int>(kTypeType));  // builtin type
   static_assert(static_cast<int>(kTypeUnknown) == 0);
 
@@ -53,7 +58,7 @@ class AbstractObjectBase {
 
   static MemPool<AbstractObjectBase> aobject_mem_pool_;
 
-  explicit AbstractObjectBase(Type type) : type_(type) {}
+  explicit AbstractObjectBase(Type type) : type_(type), ms_flag_(0) {}
   virtual ~AbstractObjectBase() {}
 
   Type GetPtrRealType() const { return type_; }
@@ -73,6 +78,11 @@ class AbstractObjectBase {
   virtual bool IsMindSporeSupportedType();
   virtual std::string ToString() const;
 
+  void SetMsFlag(MindsporeFlag flag) { ms_flag_ |= flag; }
+  void ClearMsFlag(int flag) { ms_flag_ &= ~flag; }
+  bool HasMsFlag(MindsporeFlag flag) { return ms_flag_ &= flag; }
+  bool TestMsFlag(int flag) { return ms_flag_ &= flag; }
+
   static Type GetPyType(PyObject *op);
   static Type GetPyType(PyTypeObject *tp);
   static Type GetMsType(PyTypeObject *tp);
@@ -80,7 +90,7 @@ class AbstractObjectBase {
   static AObject *Convert(PyObject *o) { return MakeAObject(GetPyType(o), o); }
   static AObject *MakeAObject(Type real_type) { return MakeAObject(real_type, nullptr); }
 
-  static AObject *MakeFunction(std::vector<AObject *> args, py::object globals, int oparg);
+  static AObject *MakeFunction(const std::vector<AObject *> &args, const py::object &globals, int oparg);
 
   /**
    * BUILD_SLICE,BUILD_STRING,BUILD_SET,BUILD_LIST,BUILD_TUPLE,BUILD_CONST_KEY_MAP,BUILD_MAP
@@ -99,12 +109,12 @@ class AbstractObjectBase {
  protected:
   static AObject *MakeAObject(Type type, PyObject *op, RecMap *m = nullptr);
   const Type type_;
+  int ms_flag_;
 };
 
-// TODO(30316449): map<PyObject *, AbstractObject>
 class AbstractObject : public AbstractObjectBase {
  public:
-  AbstractObject(Type type, py::object o) : AbstractObjectBase(type), value_(o) {}
+  AbstractObject(Type type, const py::object &o) : AbstractObjectBase(type), value_(o) {}
   virtual ~AbstractObject() {}
 
   py::object GetPyObject() override { return value_; }
@@ -169,7 +179,7 @@ class AbstractSequence : public AbstractObject {
 
 class AbstractTuple : public AbstractObjectBase {
  public:
-  explicit AbstractTuple(py::object l, RecMap *m = nullptr) : AbstractTuple(kTypeTuple, l, m) {}
+  explicit AbstractTuple(const py::object &l, RecMap *m = nullptr) : AbstractTuple(kTypeTuple, l, m) {}
   virtual ~AbstractTuple() {}
   auto &items() { return items_; }
 
@@ -183,6 +193,7 @@ class AbstractTuple : public AbstractObjectBase {
   bool IsMindSporeSupportedType() override;
   auto begin() const { return items_.begin(); }
   auto end() const { return items_.end(); }
+  bool UpdateCache();
 
  protected:
   AbstractTuple(Type type, py::object list, RecMap *);
@@ -193,7 +204,7 @@ class AbstractTuple : public AbstractObjectBase {
 
 class AbstractList : public AbstractTuple {
  public:
-  explicit AbstractList(py::object l, RecMap *m = nullptr) : AbstractTuple(kTypeList, l, m), modify_(0) {}
+  explicit AbstractList(const py::object &l, RecMap *m = nullptr) : AbstractTuple(kTypeList, l, m), modify_(0) {}
   virtual ~AbstractList() {}
 
   py::object GetPyObject() override;
@@ -213,7 +224,7 @@ class AbstractList : public AbstractTuple {
 
 class AbstractDict : public AbstractObjectBase {
  public:
-  explicit AbstractDict(py::object dict, RecMap *m = nullptr) : AbstractDict(kTypeDict, dict, m) {}
+  explicit AbstractDict(const py::object &dict, RecMap *m = nullptr) : AbstractDict(kTypeDict, dict, m) {}
   virtual ~AbstractDict() {}
   PyObject *dict() const { return dict_.ptr(); }
   int size() const { return PyDict_Size(dict_.ptr()); }
@@ -266,12 +277,12 @@ class AbstractDict : public AbstractObjectBase {
 
 class AbstractTensor : public AbstractObject {
  public:
-  AbstractTensor(py::object o, bool is_stub) : AbstractObject(kTypeTensor, o), is_stub_(is_stub) {}
+  AbstractTensor(const py::object &o, bool is_stub) : AbstractObject(kTypeTensor, o), is_stub_(is_stub) {}
   virtual ~AbstractTensor() {}
-  // TODO(30316449): infer Tensor shape, covert to MetaTensor
   AObject *Binary(AObject *, int op) override { return MakeAObject(kTypeTensor); }
   AObject *Unary(int op) const override { return MakeAObject(kTypeTensor); }
   AObject *GetIter() const override { return Convert(nullptr); }
+  std::string ToString() const override;
 
   AObject *GetItem(AObject *key) override { return MakeAObject(kTypeTensor); }
   bool SetItem(AObject *key, AObject *value) override { return true; }

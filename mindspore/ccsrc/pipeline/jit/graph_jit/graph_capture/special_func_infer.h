@@ -18,6 +18,7 @@
 
 #include <string>
 #include "pipeline/jit/graph_jit/graph_capture/node.h"
+#include "pipeline/jit/graph_jit/graph_guard/trace.h"
 
 namespace mindspore {
 namespace jit {
@@ -25,11 +26,14 @@ namespace graph {
 // check the function is special function that mindspore support and not inline,
 // the return values or type can be infer
 // set key for handler
-bool isNoNeedInineAndMinsporeSupportFunc(const py::object &, std::string *key, bool bInferPrimitive);
+bool IsFuncInWhiteList(const py::object &, std::string *key, bool bInferPrimitive);
 
 // infer the return value of special function and generate subgraph, or clear subgraph
 // return true if special function has subgraph
-bool handleSpecialFunc(const std::string &, CallNode *);
+bool HandleFuncInWhiteList(const std::string &, CallNode *);
+
+void HandleGradFuncCall(CallNode *call_node, AObject *decorated, bool sens_param, const TracePtr &trace);
+
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore
