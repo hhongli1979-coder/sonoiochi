@@ -230,9 +230,26 @@ void CopyValueNodeDataToDevice(const KernelGraphPtr &graph, const device::Device
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(DEBUG) << "Start";
   const auto &value_nodes = graph->graph_value_nodes();
+  MS_LOG(WARNING) << "lzylog run copy data for value node 1";
+  AnfNodePtrList nodes = FuncGraph::TopoSort(graph->get_return());
+  for (const auto &n : nodes) {
+    MS_LOG(WARNING) << "lzylog debug string: " << n->DebugString() << ", full name: " << n->fullname_with_scope();
+  }
+
   for (const auto &value_node : value_nodes) {
     MS_EXCEPTION_IF_NULL(value_node);
     auto &node_value = value_node->value();
+
+    // if (node_value->isa<ValueTuple>()) {
+    //   auto manager = graph->manager();
+    //   MS_EXCEPTION_IF_NULL(manager);
+    //   auto user_node = manager->node_users();
+    //   MS_LOG(WARNING) << "lzylog user number: " << user_node.size();
+    //   if (user_node.size() > 0) {
+    //     MS_LOG(WARNING) << "lzylog user[0] debug string: " << user_node.begin()->first->DebugString()
+    //                     << ", full name: " << user_node.begin()->first->fullname_with_scope();
+    //   }
+    // }
     MS_EXCEPTION_IF_NULL(node_value);
     if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>()) {
       CopyValueNodeTensorToDevice(value_node, device_context);
@@ -242,6 +259,7 @@ void CopyValueNodeDataToDevice(const KernelGraphPtr &graph, const device::Device
       MS_LOG(INFO) << "Unknown value node type:" << value_node->DebugString();
     }
   }
+  MS_LOG(WARNING) << "lzylog run copy data for value node 2";
   MS_LOG(DEBUG) << "End";
 }
 
