@@ -1209,7 +1209,7 @@ def get_lrn_grad_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(P.BatchNorm)
+@vmap_rules_getters.register("BatchNorm")
 def get_batchnorm_vmap_rule(prim, axis_size):
     """VmapRule for `BatchNorm` operation."""
     bn_min_dim = 3

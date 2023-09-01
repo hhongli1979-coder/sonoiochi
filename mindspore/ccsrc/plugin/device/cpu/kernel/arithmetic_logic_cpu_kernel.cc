@@ -16,14 +16,14 @@
 
 #include "plugin/device/cpu/kernel/arithmetic_logic_cpu_kernel.h"
 
-#include <string>
+#include <algorithm>
 #include <cmath>
-#include <unordered_map>
+#include <complex>
 #include <functional>
 #include <map>
-#include <algorithm>
+#include <string>
+#include <unordered_map>
 #include <utility>
-#include <complex>
 
 #include "mindspore/core/ops/comparison_ops.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
@@ -155,9 +155,7 @@ class ArithComplexLogicCpuTypeFunc : public CpuKernelFunc {
     return true;
   }
 
-  void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                const std::vector<KernelTensorPtr> &outputs) override {
-    kernel_name_ = base_operator->name();
+  void InitFunc(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
     dtype_ = inputs.at(kIndex0)->dtype_id();
     auto dtype_1 = inputs.at(kIndex1)->dtype_id();
     if (dtype_ != dtype_1) {
@@ -175,8 +173,7 @@ class ArithComplexLogicCpuTypeFunc : public CpuKernelFunc {
     compute_func_ = arithmetic_logic_func_map.at(kernel_name_);
   }
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
     input_shape1_ = inputs.at(kIndex0)->GetShapeVector();
     input_shape2_ = inputs.at(kIndex1)->GetShapeVector();
     output_shape_ = outputs.at(kIndex0)->GetShapeVector();

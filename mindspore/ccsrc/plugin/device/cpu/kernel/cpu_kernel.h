@@ -18,24 +18,24 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_CPU_KERNEL_H_
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <numeric>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
-#include <map>
-#include <set>
 
-#include "kernel/kernel.h"
-#include "plugin/factory/ms_factory.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_mod.h"
-#include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "kernel/common_utils.h"
-#include "ir/anf.h"
 #include "actor/actormgr.h"
-#include "include/common/thread_pool.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/visible.h"
+#include "include/common/thread_pool.h"
+#include "include/common/utils/anfalgo.h"
+#include "ir/anf.h"
+#include "kernel/common_utils.h"
+#include "kernel/kernel.h"
+#include "plugin/device/cpu/kernel/cpu_kernel_mod.h"
+#include "plugin/factory/ms_factory.h"
 
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
@@ -268,8 +268,8 @@ class CpuKernelFunc {
   CpuKernelFunc() = default;
   virtual ~CpuKernelFunc() = default;
   ///////////// new func ///////////////
-  virtual void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                        const std::vector<KernelTensorPtr> &outputs) {}
+  virtual void InitFunc(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {}
+
   virtual int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
     return KRET_OK;
   }
@@ -278,7 +278,8 @@ class CpuKernelFunc {
     return true;
   }
   ///////////// old func ///////////////
-  virtual void InitFunc(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {}
+  virtual void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
+                        const std::vector<KernelTensorPtr> &outputs) {}
   virtual int Resize(
     const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
     const std::vector<KernelTensorPtr> &outputs,

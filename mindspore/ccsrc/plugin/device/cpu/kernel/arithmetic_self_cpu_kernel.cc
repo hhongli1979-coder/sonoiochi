@@ -23,20 +23,20 @@
 #include <thread>
 #include <unordered_map>
 #include <utility>
+#include "nnacl/fp32/activation_fp32.h"
+#include "nnacl/fp32/arithmetic_self_fp32.h"
+#include "nnacl/fp32/exp_fp32.h"
 #include "ops/array_ops.h"
 #include "ops/framework_ops.h"
+#include "ops/gen_ops_name.h"
 #include "ops/lite_ops.h"
 #include "ops/math_ops.h"
 #include "ops/nn_ops.h"
 #include "ops/nn_optimizer_ops.h"
+#include "ops/op_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32/activation_fp32.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32/arithmetic_self_fp32.h"
-#include "nnacl/fp32/activation_fp32.h"
-#include "nnacl/fp32/arithmetic_self_fp32.h"
-#include "nnacl/fp32/exp_fp32.h"
-#include "ops/op_utils.h"
-#include "ops/gen_ops_name.h"
 
 namespace mindspore {
 namespace kernel {
@@ -1163,9 +1163,8 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc}}}};
 }  // namespace
 
-bool ArithmeticSelfCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                      const std::vector<KernelTensorPtr> &outputs) {
-  kernel_name_ = base_operator->name();
+bool ArithmeticSelfCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
+                                      const std::vector<KernelTensor *> &outputs) {
   auto iter = arith_kernel_attr_list_map.find(kernel_name_);
   if (iter == arith_kernel_attr_list_map.end()) {
     MS_LOG(ERROR) << "For 'ArithmeticSelf', the kernel name must be in "
@@ -1185,14 +1184,13 @@ bool ArithmeticSelfCpuKernelMod::Init(const BaseOperatorPtr &base_operator, cons
   return true;
 }
 
-int ArithmeticSelfCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                       const std::vector<KernelTensorPtr> &outputs,
-                                       const std::map<uint32_t, tensor::TensorPtr> &) {
-  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+int ArithmeticSelfCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
+                                       const std::vector<KernelTensor *> &outputs) {
+  if (int ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
   // Note: This is to call the Resize of SqrtMKLKernelFunc.
-  if (int ret = func_obj_->Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+  if (int ret = func_obj_->Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
   auto input_shape = inputs.at(kIndex0)->GetShapeVector();

@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,21 +16,17 @@
 
 #ifndef MINDSPORE_CORE_OPS_SOFTPLUS_GRAD_H_
 #define MINDSPORE_CORE_OPS_SOFTPLUS_GRAD_H_
-#include <map>
-#include <memory>
-#include <string>
-#include <vector>
 
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+#include <vector>
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameSoftplusGrad = "SoftplusGrad";
-class MIND_API SoftplusGrad : public BaseOperator {
+class MIND_API SoftplusGradFuncImpl : public OpFuncImpl {
  public:
-  MIND_API_BASE_MEMBER(SoftplusGrad);
-  SoftplusGrad() : BaseOperator(kNameSoftplusGrad) { InitIOName({"x"}, {"output"}); }
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
 }  // namespace ops
 }  // namespace mindspore
