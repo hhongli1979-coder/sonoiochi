@@ -16,15 +16,15 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_EXPANDER_BPROP_BPROP_IRBUILDER_H_
 #define MINDSPORE_CCSRC_FRONTEND_EXPANDER_BPROP_BPROP_IRBUILDER_H_
 
-#include <memory>
-#include <vector>
-#include <string>
-#include <map>
-#include <unordered_set>
 #include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <unordered_set>
+#include <vector>
 
-#include "include/common/expander/core/node.h"
 #include "include/common/expander/core/emitter.h"
+#include "include/common/expander/core/node.h"
 #include "utils/hash_map.h"
 
 namespace mindspore {
@@ -72,7 +72,7 @@ class BpropIRBuilder : public Emitter {
   NodePtr DynSize(const NodePtr &node);
   NodePtr Range(const NodePtr &limit) { return Range(Tensor(0, kInt64), limit, Tensor(1, kInt64)); }
   NodePtr Range(const NodePtr &start, const NodePtr &limit, const NodePtr &delta, int64_t max_len = 1000000) {
-    return Emit("Range", {start, limit, delta}, {{"maxlen", MakeValue(max_len)}});
+    return Emit("Range", {start, limit, delta, Value(max_len)});
   }
 
   NodePtr SequenceToTensor(const NodePtr &node, const TypePtr &dtype = kInt64);

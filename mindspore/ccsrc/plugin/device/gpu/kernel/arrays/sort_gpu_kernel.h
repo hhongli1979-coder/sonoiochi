@@ -24,7 +24,6 @@
 #include <utility>
 #include <vector>
 
-#include "mindspore/core/ops/sort.h"
 #include "plugin/device/gpu/kernel/arrays/fast_sort_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/eltwise_ops_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/topk_impl.cuh"
@@ -62,11 +61,6 @@ class SortGpuKernelMod : public NativeGpuKernelMod {
                     << transpose_max_dimension << ", or less than 1"
                     << ", but got " << input_rank_;
       return KRET_RESIZE_FAILED;
-    }
-    descending_ = GetValue<int64_t>(primitive_->GetAttr("descending"));
-    axis_ = GetValue<int64_t>(primitive_->GetAttr("axis"));
-    if (axis_ < 0) {
-      axis_ += input_rank_;
     }
     if (static_cast<size_t>(axis_) >= input_rank_) {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'axis' must be less than the dimension of input"

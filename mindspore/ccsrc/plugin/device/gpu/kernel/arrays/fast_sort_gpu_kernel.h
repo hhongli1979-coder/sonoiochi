@@ -19,17 +19,16 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <map>
+#include <memory>
 #include <utility>
 #include <vector>
-#include <memory>
-#include <map>
 
-#include "mindspore/core/ops/sort.h"
+#include "ir/dtype/type_id.h"
+#include "plugin/device/gpu/kernel/arrays/sort_key_value_inplace.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/tensor_layout_helper.cuh"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/tensor_layout_helper.cuh"
-#include "plugin/device/gpu/kernel/arrays/sort_key_value_inplace.h"
-#include "ir/dtype/type_id.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -70,17 +69,6 @@ class FastSortGpuKernelMod : public NativeGpuKernelMod {
     input_size_ = 1;
     for (int64_t i = 0; i < input_rank_; i++) {
       input_size_ *= input_shape_[i];
-    }
-    descending_ = GetValue<bool>(primitive_->GetAttr("descending"));
-    axis_ = GetValue<int64_t>(primitive_->GetAttr("axis"));
-    if (axis_ < 0) {
-      axis_ += input_rank_;
-    }
-    if (axis_ >= input_rank_) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'axis' must be less than the dimension of input"
-                    << ", but got the dimension of input: "
-                    << ", got the value of 'axis': ";
-      return KRET_RESIZE_FAILED;
     }
 
     constexpr int kMaxFixedSortSize = 4096;
