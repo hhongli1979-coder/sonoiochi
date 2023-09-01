@@ -172,7 +172,7 @@ struct SliceOpInfo {
   SliceOpInfo() = default;
   ~SliceOpInfo() = default;
   std::string slice_op_name;
-  size_t data_index{0};
+  std::vector<size_t> data_indexs;
   std::vector<FastValuePtr> slice_index_inputs;
 };
 using SliceOpInfoPtr = std::shared_ptr<SliceOpInfo>;

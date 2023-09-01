@@ -1367,6 +1367,7 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
       slice_op_info->slice_op_name = prim::kPrimSelectView->name();
       (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(transformed_number));
       (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(dim));
+      (void)slice_op_info->data_indexs.emplace_back(0);
       (void)slice_op_infos.emplace_back(slice_op_info);
       (void)new_data_shape.erase(new_data_shape.begin() + dim);
     } else if (py::isinstance<py::slice>(obj)) {
@@ -1388,6 +1389,7 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
       (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(begin_info));
       (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(end_info));
       (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(step_info));
+      (void)slice_op_info->data_indexs.emplace_back(0);
       (void)slice_op_infos.emplace_back(slice_op_info);
 
       dim++;
@@ -1397,6 +1399,7 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
       auto slice_op_info = std::make_shared<pynative::SliceOpInfo>();
       slice_op_info->slice_op_name = prim::kPrimExpandDims->name();
       (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(dim));
+      (void)slice_op_info->data_indexs.emplace_back(0);
       (void)slice_op_infos.emplace_back(slice_op_info);
       new_data_shape.insert(new_data_shape.begin() + dim, 1);
 
@@ -1620,6 +1623,50 @@ py::object TensorIndex::GetItemByNumber(const ValuePtr &data_value, const ShapeV
                           py::make_tuple(py::make_tuple(index, data_shape[0])));
   }
   int64_t transformed_number = CheckRange(index, data_shape[0]);
+  // return py::make_tuple(py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kSelectView)),
+  //                       py::make_tuple(py::make_tuple(py::int_(transformed_number), py::int_(0))));
+  int64_t dim = 0;
+  auto slice_op_info = std::make_shared<pynative::SliceOpInfo>();
+
+  slice_op_info->slice_op_name = prim::kPrimSelectView->name();
+  (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(transformed_number));
+  (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(dim));
+  (void)slice_op_info->data_indexs.emplace_back(0);
+
+  auto slice_output = pynative::PyNativeExecutor::GetInstance()->RunSliceOpStub({data_value}, {slice_op_info});
+  return py::make_tuple(py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kJustReturn)),
+                        py::make_tuple(slice_output));
+}
+
+py::object TensorIndex::GetItemBySlice(const ShapeVector &data_shape, const TensorIndex &py_index) {
+  MS_LOG(INFO) << "(View) In branch get item by slice, data_shape: " << data_shape << " tensor_indexes: " << py_index;
+  constexpr int min_data_dim = 1;
+  constexpr int max_data_dim = 8;
+  size_t data_dim = data_shape.size();
+  JudgeDataDim(SizeToLong(data_dim), min_data_dim, max_data_dim);
+  if (data_shape.empty()) {
+    MS_EXCEPTION(TypeError) << "Cannot iterate over a scalar tensor.";
+  }
+  Slice slice_info = Slice(py_index.slice(), data_shape[0]);
+  if (slice_info.step() != -1) {
+    std::vector<int64_t> begin_info(data_dim, 0);
+    std::vector<int64_t> end_info(data_shape);
+    std::vector<int64_t> step_info(data_dim, 1);
+    begin_info[0] = slice_info.start();
+    end_info[0] = slice_info.stop();
+    step_info[0] = slice_info.step();
+    return py::make_tuple(
+      py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kStrideSlice)),
+      py::make_tuple(py::make_tuple(py::make_tuple(slice_info.start()), py::make_tuple(slice_info.stop()),
+                                    py::make_tuple(slice_info.step()))));
+  }
+  int64_t begin_mask = slice_info.start_init_by_none() ? 1 : 0;
+  int64_t end_mask = slice_info.stop_init_by_none() ? 1 : 0;
+  for (size_t i = 1; i < data_dim; i++) {
+    const auto mask_bit = 1 << i;
+    begin_mask += mask_bit;
+    end_mask += mask_bit;
+  }
   if (begin_mask != 0 || end_mask != 0) {
     py::tuple stride_info = py::make_tuple(py::make_tuple(slice_info.start()), py::make_tuple(slice_info.stop()),
                                            py::make_tuple(slice_info.step()));
