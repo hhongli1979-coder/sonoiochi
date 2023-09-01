@@ -37,6 +37,7 @@ class GuardItem {
   virtual bool Check(PyFrameObject *frame) = 0;
   virtual bool Check(PyObject *obj) = 0;
   virtual std::string ToString() = 0;
+  virtual void Replace(TracePtr dst, TracePtr src);
 
  protected:
   TracePtr var_;

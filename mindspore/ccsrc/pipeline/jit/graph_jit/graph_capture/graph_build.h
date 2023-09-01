@@ -46,6 +46,9 @@ class GraphBuilder {
   StopTraceReason BuildGraph(int depth = 0);
   void Reset();
 
+  // return true if func inputs and return is all support and no unsupported operations
+  bool IsBreakGraph() { return is_break_graph_; }
+
   void CollectInlineInfo(CallNode *node, int depth);
   Graph *GetGraph() const { return graph_; }
   void DumpDFG();
@@ -64,12 +67,13 @@ class GraphBuilder {
   FrameStates frame_;
   Block *current_block_;
   int cur_bci_;
+  bool is_break_graph_;
 
   // return true if switch to next block
   void HandleBlockSwitch();
 
   // loop analyze
-  StopTraceReason HandleLoop(Block *loop_head);
+  StopTraceReason HandleLoop();
 
   /**
    * Handle call node. Infer call result. Inline call node bytecode
@@ -79,7 +83,7 @@ class GraphBuilder {
   StopTraceReason HandleCall(int depth);
 
   /**
-   * Resolve callable object, if it's unkonw object, return infer failed reason.
+   * Resolve callable object, if it's unknown object, return infer failed reason.
    * Check inline white list, infer result and not inline bytecode
    * If call a class, try to handle class
    * \param [in] call_node
@@ -101,7 +105,7 @@ class GraphBuilder {
    * \param func_info The function of call target
    * \param call_node This calling information
    * \param frame FrameStates to place parameters nodes
-   * \return false if parameters is illegle
+   * \return false if parameters is illegal
    */
   bool HandleCallParameters(const py::object &func_info, CallNode *call_node, FrameStates *frame);
 
@@ -134,7 +138,7 @@ class GraphBuilder {
    * \param[in] params This calling stack
    * \param[in] frame FrameStates to place parameters nodes
    * \param[out] extra_oper the move operations to move parameters to locals
-   * \return false if parameters is illegle
+   * \return false if parameters is illegal
    */
   bool HandleKWParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame,
                       AbstractNodeList *extra_oper);
@@ -147,7 +151,7 @@ class GraphBuilder {
    * \param[in] frame FrameStates to place parameters nodes
    * \param[out] dict_gen the move operations to move parameters to locals
    * \param[out] dict_op the opcode of dict generation
-   * \return false if parameters is illegle
+   * \return false if parameters is illegal
    */
   std::vector<ValueNode *> PackKwParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame,
                                         AbstractNodeList *dict_gen, int *dict_op);
@@ -155,7 +159,7 @@ class GraphBuilder {
   bool CheckAndSetDefaultParams(const py::object &func, AbstractNodeList *extra_oper, FrameStates *frame, int pargc);
 
   /**
-   * Use the call stakc without key-word arguments to fill the frame locals
+   * Use the call stack without key-word arguments to fill the frame locals
    */
   bool HandlePositionParams(const py::object &func, std::vector<ValueNode *> *params, AbstractNodeList *extra_oper,
                             FrameStates *frame);
@@ -179,7 +183,7 @@ class GraphBuilder {
   bool WhiteListFuncCheckAndInfer(CallNode *, const py::object &f);
 
   // return true if function is recursion call
-  bool RecusionCheck(PyCodeObject *);
+  bool RecursionCheck(PyCodeObject *);
 
   // create merge node
   ValueNode *merge(ValueNode *a, ValueNode *b, Block *tar_block);
@@ -197,8 +201,8 @@ class GraphBuilder {
 
   // pointers
   std::vector<Graph *> graph_pool_;
-  ValueNode *NewValueNode(AObject *o, int op, int arg, std::vector<ValueNode *> p);
-  ValueNode *NewValueNode(AObject *o, const Instr &, std::vector<ValueNode *> p);
+  ValueNode *NewValueNode(AObject *o, int op, int arg, const std::vector<ValueNode *> &p);
+  ValueNode *NewValueNode(AObject *o, const Instr &, const std::vector<ValueNode *> &p);
   InstrNode *NewInstrNode(int op, int arg);
   Graph *NewGraph(PyCodeObject *co, PyObject *f_globals);
 

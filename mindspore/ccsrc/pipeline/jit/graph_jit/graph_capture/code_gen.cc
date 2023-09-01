@@ -45,7 +45,7 @@ static PyObject *MakeFuncHandler(PyObject *, PyObject *args) {
     globals = PyFunction_GET_GLOBALS(outer_func);
   } else {
     object_call = PyObject_GetAttrString(reinterpret_cast<PyObject *>(Py_TYPE(outer_func)), "__call__");
-    MS_EXCEPTION_IF_CHECK_FAIL(object_call != nullptr, "unkonw callable object " + std::string(py::str(outer_func)));
+    MS_EXCEPTION_IF_CHECK_FAIL(object_call != nullptr, "unknown callable object " + std::string(py::str(outer_func)));
     globals = PyFunction_GET_GLOBALS(object_call);
   }
   PyObject *module_name = PyDict_GetItemString(globals, "__name__");
@@ -102,7 +102,7 @@ static PyCodeObject *TransformCode(const CodeGenerator::Code &ccode) {
     PyTuple_SET_ITEM(pyconsts.ptr(), i.second, i.first);
     Py_XINCREF(i.first);
   }
-  for (auto i : ccode.co_names) {
+  for (const auto &i : ccode.co_names) {
     PyTuple_SET_ITEM(pynames.ptr(), i.second, PyUnicode_FromString(i.first.c_str()));
   }
 
@@ -242,7 +242,7 @@ void CodeGenerator::inlineCall(CallNode *call_node, int local_off) {
 }
 
 bool CodeGenerator::fixInstr(Graph *graph, InstrNode *i, int local_off) {
-  if (Utils::IsLocalAaccessOp(i->getOpcode())) {
+  if (Utils::IsLocalAccessOp(i->getOpcode())) {
     i->setOparg(i->getOparg() + local_off);
     return true;
   }
@@ -288,7 +288,7 @@ AbstractNodeList CodeGenerator::copyInstrList(const AbstractNodeList &instrs) {
   return new_list;
 }
 
-static int instrsize(unsigned int oparg) { return oparg <= 0xff ? 1 : oparg <= 0xffff ? 2 : oparg <= 0xffffff ? 3 : 4; }
+static int InstrSize(unsigned int oparg) { return oparg <= 0xff ? 1 : oparg <= 0xffff ? 2 : oparg <= 0xffffff ? 3 : 4; }
 
 static void insert_EXTENDED_ARG(InstrNode *list_beg) {
   // insert EXTENDED_ARG
@@ -297,20 +297,20 @@ static void insert_EXTENDED_ARG(InstrNode *list_beg) {
     re_calc = false;
     InstrNode *n = list_beg;
     for (int bci = -1; n; n = reinterpret_cast<InstrNode *>(n->getNext())) {
-      bci += instrsize(n->getOparg());
+      bci += InstrSize(n->getOparg());
       n->marker_ = bci;
     }
     n = list_beg;
     for (; n; n = reinterpret_cast<InstrNode *>(n->getNext())) {
-      int isize = instrsize(n->getOparg());
+      int isize = InstrSize(n->getOparg());
       if (n->getJump()) {
         InstrNode *tar = reinterpret_cast<InstrNode *>(n->getJump());
         // fix jump oparg
         int oparg = Utils::IsRelativeJump(n->getOpcode()) ? tar->marker_ - n->marker_ - 1 : tar->marker_;
-        oparg -= (instrsize(tar->getOparg()) - 1);
+        oparg -= (InstrSize(tar->getOparg()) - 1);
         n->setOparg(oparg * sizeof(_Py_CODEUNIT));
       }
-      re_calc |= isize != instrsize(n->getOparg());
+      re_calc |= isize != InstrSize(n->getOparg());
     }
   } while (re_calc);
 }
@@ -326,8 +326,6 @@ py::object CodeGenerator::generateCode(const AbstractNodeList &list, Code *ccode
     // collect globals, names, consts, and rewrite oparg
     int op = n->getOpcode();
     if (op == LOAD_GLOBAL && n->GetGraph()) {
-      // TODO(30316449): add guard to check globals
-      // TODO(30316449): bind globals variable to co_const may be cause circular reference
       MS_EXCEPTION_IF_CHECK_FAIL(strlen(n->getName()), "check");
       auto key = py::str(n->getName());
       // NOTE: will call __get__, __hash__ method
@@ -365,11 +363,11 @@ py::object CodeGenerator::generateCode(const AbstractNodeList &list, Code *ccode
   // NOTE: insert_EXTENDED_ARG use the ValueNode::marker_ as bci
   int line = ccode->co_firstlineno;
   int bci = 0;
-  Graph *firstline_func = nullptr;
+  Graph *first_line_func = nullptr;
   ccode->co_lnotab.clear();
   for (InstrNode *n = reinterpret_cast<InstrNode *>(list.head()); n; n = reinterpret_cast<InstrNode *>(n->getNext())) {
-    firstline_func = firstline_func ? firstline_func : n->GetGraph();
-    if (n->GetGraph() == firstline_func && n->getLineNo() != -1 && (n->getLineNo() - line) != 0) {
+    first_line_func = first_line_func ? first_line_func : n->GetGraph();
+    if (n->GetGraph() == first_line_func && n->getLineNo() != -1 && (n->getLineNo() - line) != 0) {
       ccode->co_lnotab.push_back(sizeof(_Py_CODEUNIT) * (n->marker_ - bci));
       ccode->co_lnotab.push_back(n->getLineNo() - line);
       bci = n->marker_;
@@ -440,8 +438,8 @@ static void build_rws(InstrNode *beg, std::set<int> *maybe_reads, std::set<int> 
   }
 }
 
-AbstractNodeList CodeGenerator::GeneratMakeFunc(Code *ccode, const std::set<int> &freevars,
-                                                JitCompileResults::State compile_state) {
+AbstractNodeList CodeGenerator::GenerateMakeFunc(Code *ccode, const std::set<int> &freevars,
+                                                 JitCompileResults::State compile_state) {
   AbstractNodeList res = {nullptr, nullptr};
   JitCompileResults *r = getJitCompileResults(reinterpret_cast<PyObject *>(graph_->getCodeObj()), false);
   MS_EXCEPTION_IF_NULL(r);
@@ -464,6 +462,7 @@ AbstractNodeList CodeGenerator::GeneratMakeFunc(Code *ccode, const std::set<int>
     c->sub_routine = true;
     c->conf = r->conf;
     c->tbs = r->tbs;
+    c->ms_mode_ = ccode->ms_mode_ && compile_state == JitCompileResults::GRAPH_CAPTURED;
   }
 
   ValueNode *load_compiled = alloc_.NewValueNode(AObject::Convert(code), LOAD_CONST, -1, {});
@@ -501,7 +500,7 @@ AbstractNodeList CodeGenerator::generateNewInstrs(const AbstractNodeList &list, 
   for (auto n = reinterpret_cast<InstrNode *>(new_list.head()); n;
        n = reinterpret_cast<InstrNode *>(n->getNext()), ++c) {
     int arg = n->getOparg();
-    if (Utils::IsLocalAaccessOp(n->getOpcode())) {
+    if (Utils::IsLocalAccessOp(n->getOpcode())) {
       if (local_map.find(arg) != local_map.end()) {
         n->setOparg(local_map[arg]);
       } else if (in_stack > 0) {
@@ -579,19 +578,24 @@ AbstractNodeList CodeGenerator::callSubList(const AbstractNodeList &list, int in
   // code info
   PyCodeObject *origin_co = this->graph_->getCodeObj();
   PyObject *file_name = list.head()->GetGraph()->getCodeObj()->co_filename;
-  Code ccode = {in_stack + static_cast<int>(inputs.size()),                 // co_argcount
-                0,                                                          // co_kwonlyargcount
-                0,                                                          // co_nlocals, will set by generateNewInstrs
-                co_stacksize_,                                              // co_stacksize
-                (origin_co->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS)),     // co_flags
-                (reinterpret_cast<InstrNode *>(list.head()))->getLineNo(),  // co_firstlineno
-                static_cast<int>(visit_cells.size()),                       // nfrees
-                std::vector<int>(),                                         // co_cell2arg
-                std::vector<_Py_CODEUNIT>(),                                // co_code
-                std::unordered_map<std::string, int>(),                     // co_names
-                std::unordered_map<PyObject *, int>(),                      // co_consts
-                py::reinterpret_borrow<py::object>(file_name),              // co_filename
-                ""};                                                        // co_name
+  Code ccode = {
+    in_stack + static_cast<int>(inputs.size()),                 // co_argcount
+    0,                                                          // co_kwonlyargcount
+    0,                                                          // co_nlocals, will set by generateNewInstrs
+    co_stacksize_,                                              // co_stacksize
+    (origin_co->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS)),     // co_flags
+    (reinterpret_cast<InstrNode *>(list.head()))->getLineNo(),  // co_firstlineno
+    static_cast<int>(visit_cells.size()),                       // nfrees
+    std::vector<int>(),                                         // co_cell2arg
+    std::vector<_Py_CODEUNIT>(),                                // co_code
+    std::unordered_map<std::string, int>(),                     // co_names
+    std::unordered_map<PyObject *, int>(),                      // co_consts
+    py::reinterpret_borrow<py::object>(file_name),              // co_filename
+    "",                                                         // co_name
+    std::vector<char>(),                                        // co_lnotab
+    0,                                                          // ms_mode_
+    stat,                                                       // compile stat
+  };
 
   AbstractNodeList instrs = generateNewInstrs(list, in_stack, out_stack, inputs, outputs, visit_cells, &ccode);
 
@@ -600,7 +604,7 @@ AbstractNodeList CodeGenerator::callSubList(const AbstractNodeList &list, int in
   UpdateGlobals(globals);
 
   // make func and call
-  AbstractNodeList res = GeneratMakeFunc(&ccode, visit_cells, stat);
+  AbstractNodeList res = GenerateMakeFunc(&ccode, visit_cells, stat);
   // produce sub-func inputs
   switch (in_stack) {
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION >= 7)
@@ -648,7 +652,7 @@ AbstractNodeList CodeGenerator::callSubListWithReturn(const AbstractNodeList &li
   build_rws(reinterpret_cast<InstrNode *>(list.head()), &reads, &unused, &unused, &cell_visit, f);
   unused.clear();
   AbstractNodeList call_sub = callSubList(list, f.GetStacks().size() + stack_off, 1, reads, unused, unused, cell_visit,
-                                          JitCompileResults::GRAPH_CANDIATE);
+                                          JitCompileResults::GRAPH_CANDIDATE);
   if ((reinterpret_cast<InstrNode *>(call_sub.back()))->getOpcode() != RETURN_VALUE) {
     call_sub.push_back(NewInstr(RETURN_VALUE, 0));
   }
@@ -727,7 +731,7 @@ void CodeGenerator::CutoffBytecodesIfGraphBreak() {
     call_compiled = callSubList(tracked, 0, f.GetStacks().size(), inputs, outputs, deletes, cell_visit1,
                                 JitCompileResults::GRAPH_CAPTURED);
   } else {
-    // due to reored locals, the outputs is all reads after
+    // due to reorder locals, the outputs is all reads after
     call_compiled = reshapeCapturedBytecodes(f, reads);
   }
   instrs_.insert(instrs_.head(), &call_compiled);
@@ -759,7 +763,6 @@ void CodeGenerator::CutoffBytecodesIfGraphBreak() {
   }
 }
 
-// TODO(30316449): stop_trace_at should interpret or compile ?
 // set break reason while build graph, avoid recursion trace fail
 void CodeGenerator::breakAtUnsupportedOperation(InstrNode *stop_trace_at, const FrameStates &f) {
   int opcode = stop_trace_at->getOpcode();
@@ -767,7 +770,7 @@ void CodeGenerator::breakAtUnsupportedOperation(InstrNode *stop_trace_at, const 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 9)
   if (stop_trace_at->getType() != ValueNode::Value && stop_trace_at->getType() != ValueNode::Call &&
       opcode != UNPACK_SEQUENCE && opcode != UNPACK_EX) {
-    MS_LOG(EXCEPTION) << "unimplement break graph at " << Utils::GetOpName(stop_trace_at->getOpcode());
+    MS_LOG(EXCEPTION) << "unimplemented break graph at " << Utils::GetOpName(stop_trace_at->getOpcode());
     return;
   }
 #endif
@@ -796,25 +799,30 @@ void CodeGenerator::breakAtIf(InstrNode *stop_trace_at, const FrameStates &last_
   stop_trace_at->setJump(tmp.head());
 }
 
-static AbstractNode *findLoopEnd(AbstractNode *loop_begin) {
-  AbstractNode *loop_branch = loop_begin;
-  AbstractNode *loop_body_end = nullptr;
-  // TODO(30316449): loop while, check loop exit
-  for (; loop_branch; loop_branch = loop_branch->getNext()) {
-    if (!loop_branch->getJump()) {
+// e.g. while..., for..., while...else..., for...else...,
+static AbstractNode *FindLoopEnd(AbstractNode *loop_begin) {
+  AbstractNode *loop_exit = loop_begin;
+  AbstractNode *target = nullptr;
+  // find loop last exit
+  for (; loop_exit != target; loop_exit = loop_exit->getNext()) {
+    if (loop_exit->getJump() == nullptr) {
       continue;
     }
-    auto tar = loop_branch->getJump();
-    loop_body_end = tar->getPres().size() ? tar->getPres()[0] : nullptr;
-    break;
+    // if jump forward, reset target
+    if (target == nullptr || target->marker_ < loop_exit->getJump()->marker_) {
+      target = loop_exit->getJump();
+    }
   }
-  return loop_body_end;
+  // get last exit target node, it is loop blocks end
+  AbstractNode *result = target->getPres().size() ? target->getPres()[0] : nullptr;
+  return result;
 }
 
-#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 7)
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION < 9)
 static InstrNode *FindBlock(InstrNode *stop_trace_at, int *stack_off, bool is_loop) {
   InstrNode *block_end = nullptr;
   switch (stop_trace_at->getOpcode()) {
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 7)
     case SETUP_EXCEPT:
       block_end = reinterpret_cast<InstrNode *>(stop_trace_at->getJump());
       if (!block_end || block_end->getOpcode() != DUP_TOP) {
@@ -824,10 +832,24 @@ static InstrNode *FindBlock(InstrNode *stop_trace_at, int *stack_off, bool is_lo
         block_end = reinterpret_cast<InstrNode *>(block_end->getNext());
       }
       break;
-    case SETUP_FINALLY:
     case SETUP_LOOP:
       block_end = reinterpret_cast<InstrNode *>(stop_trace_at->getJump()->getPres()[0]);
       break;
+    case FOR_ITER:
+      MS_EXCEPTION_IF_CHECK_FAIL(false, "shouldn't reach here, must be break at SETUP_LOOP");
+      break;
+#endif
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 8)
+    case BEGIN_FINALLY:
+    case CALL_FINALLY:
+      MS_EXCEPTION_IF_CHECK_FAIL(false, "shouldn't reach here, must be break at SETUP_FINALLY");
+      break;
+    case FOR_ITER:
+      block_end = reinterpret_cast<InstrNode *>(FindLoopEnd(stop_trace_at));
+      *stack_off = -1;
+      break;
+#endif
+    case SETUP_FINALLY: /* fall-through */
     case SETUP_WITH:
       block_end = reinterpret_cast<InstrNode *>(stop_trace_at->getJump());
       while (block_end && block_end->getOpcode() != END_FINALLY) {
@@ -836,8 +858,7 @@ static InstrNode *FindBlock(InstrNode *stop_trace_at, int *stack_off, bool is_lo
       *stack_off = -1;
       break;
     default:
-      // loop_body = { loop_begin, loop_body_end }
-      block_end = is_loop ? reinterpret_cast<InstrNode *>(findLoopEnd(stop_trace_at)) : nullptr;
+      block_end = is_loop ? reinterpret_cast<InstrNode *>(FindLoopEnd(stop_trace_at)) : nullptr;
       break;
   }
   return block_end;
@@ -901,7 +922,6 @@ static InstrNode *findTryBlockEnd(InstrNode *n) {
 static InstrNode *FindBlock(InstrNode *stop_trace_at, int *stack_off, bool is_loop) {
   InstrNode *block_end = nullptr;
   switch (stop_trace_at->getOpcode()) {
-#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION > 7)
     case SETUP_FINALLY:
       block_end = findTryBlockEnd(stop_trace_at);
       break;
@@ -909,14 +929,11 @@ static InstrNode *FindBlock(InstrNode *stop_trace_at, int *stack_off, bool is_lo
       block_end = findWithBlockEnd(stop_trace_at);
       *stack_off = -1;
       break;
-#endif
     case FOR_ITER:
-      block_end = reinterpret_cast<InstrNode *>(stop_trace_at->getJump()->getPres()[0]);
       *stack_off = -1;
-      break;
+    /* fall-through */
     default:
-      // loop_body = { loop_begin, loop_body_end }
-      block_end = is_loop ? reinterpret_cast<InstrNode *>(findLoopEnd(stop_trace_at)) : nullptr;
+      block_end = is_loop ? reinterpret_cast<InstrNode *>(FindLoopEnd(stop_trace_at)) : nullptr;
       break;
   }
   return block_end;
@@ -927,6 +944,12 @@ static InstrNode *FindBlock(InstrNode *stop_trace_at, int *stack_off, bool is_lo
 bool CodeGenerator::breakAtInterpretBlocks(InstrNode *stop_trace_at, const FrameStates &f, bool is_loop) {
   InstrNode *block_end;
   int stack_off = 0;
+
+  // reset bci
+  int bci = 0;
+  for (auto i = instrs_.head(); i; i = i->getNext()) {
+    i->marker_ = bci++;
+  }
   block_end = FindBlock(stop_trace_at, &stack_off, is_loop);
 
   if (block_end == nullptr) {
@@ -1146,7 +1169,6 @@ AbstractNodeList CodeGenerator::reshapeGraphBytecodes(std::unordered_map<ValueNo
     --global_input_pos;
     graph_local_map->insert({i, global_input_pos});
     // interpret load arguments
-    // TODO(30316449): produce guard for mindspore global value
     InstrNode *n = NewInstr(STORE_GLOBAL);
     auto nam = getGraphInputsKey(i);
     n->setName(nam.c_str());
@@ -1179,23 +1201,28 @@ AbstractNodeList CodeGenerator::reshapeGraphBytecodes(std::unordered_map<ValueNo
 
   // code info
   PyCodeObject *origin_co = this->graph_->getCodeObj();
-  Code ccode = {argc,                                                    // co_argcount
-                0,                                                       // co_kwonlyargcount
-                static_cast<int>(graph_local_map->size()),               // co_nlocals
-                co_stacksize_,                                           // co_stacksize
-                (origin_co->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS)),  // co_flags
-                origin_co->co_firstlineno,                               // co_firstlineno
-                0,                                                       // nfrees
-                std::vector<int>(),                      // co_cell2arg, closure is mindspore unsupported
-                std::vector<_Py_CODEUNIT>(),             // co_code
-                std::unordered_map<std::string, int>(),  // co_names
-                std::unordered_map<PyObject *, int>(),   // co_consts
-                py::reinterpret_borrow<py::object>(origin_co->co_filename),  // co_filename
-                "_compile"};                                                 // co_name
+  Code ccode = {
+    argc,                                                        // co_argcount
+    0,                                                           // co_kwonlyargcount
+    static_cast<int>(graph_local_map->size()),                   // co_nlocals
+    co_stacksize_,                                               // co_stacksize
+    (origin_co->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS)),      // co_flags
+    origin_co->co_firstlineno,                                   // co_firstlineno
+    0,                                                           // nfrees
+    std::vector<int>(),                                          // co_cell2arg, closure is mindspore unsupported
+    std::vector<_Py_CODEUNIT>(),                                 // co_code
+    std::unordered_map<std::string, int>(),                      // co_names
+    std::unordered_map<PyObject *, int>(),                       // co_consts
+    py::reinterpret_borrow<py::object>(origin_co->co_filename),  // co_filename
+    "_compile",                                                  // co_name
+    std::vector<char>(),                                         // co_lnotab
+    this->captured_info_.must_be_graph_mode_,                    // ms_mode_
+    JitCompileResults::GRAPH_CAPTURED,                           // compile stat
+  };
   py::object globals = generateCode(compile, &ccode);
   UpdateGlobals(globals);
   std::set<int> unused;
-  AbstractNodeList make_func = GeneratMakeFunc(&ccode, unused, JitCompileResults::GRAPH_CAPTURED);
+  AbstractNodeList make_func = GenerateMakeFunc(&ccode, unused, JitCompileResults::GRAPH_CAPTURED);
 
   make_func.insert(nullptr, &interpret_load_inputs);
   make_func.push_back(NewInstr(CALL_FUNCTION, argc));
@@ -1334,7 +1361,7 @@ bool CodeGenerator::TryToBreakGraphIfUnsupported() {
     }
   }
   if (this->captured_info_.ordered_escaped_locals.empty() && support_param) {
-    // no unspoort operations
+    // no unsupported operations
     return false;
   }
   FrameStates empty;
@@ -1346,9 +1373,9 @@ bool CodeGenerator::TryToBreakGraphIfUnsupported() {
 
 void CodeGenerator::print(const InstrNode *list_beg) {
   for (const InstrNode *n = list_beg; n; n = reinterpret_cast<InstrNode *>(n->getNext())) {
-    GRAGH_JIT_LOG_F("%s\n", n->to_str().c_str());
+    GRAPH_JIT_LOG_F("%s\n", n->to_str().c_str());
   }
-  GRAGH_JIT_LOG_F("\n");
+  GRAPH_JIT_LOG_F("\n");
 }
 
 std::string CodeGenerator::getGraphInputsKey(const ValueNode *v) {

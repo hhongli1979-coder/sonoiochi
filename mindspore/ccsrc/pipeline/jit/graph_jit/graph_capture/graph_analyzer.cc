@@ -98,32 +98,41 @@ bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
   bool attr_access = op == LOAD_ATTR || op == BINARY_SUBSCR;
   if (attr_access && (!repeat_op || !v->GetBlock() || v->GetBlock()->HasAttrSideEffect())) {
     // if operation can't be repeated, or block has attr access side effect
-    // can't reorder attr access op, must be interpret all attr, item access opertaiton
+    // can't reorder attr access op, must be interpret all attr, item access operation
     return false;
   }
 
   if (Utils::IsCallOp(v->getOpcode())) {
-    AObject::Type type = v->input(0)->getVobj() ? v->input(0)->getVobj()->GetType() : AObject::kTypeUnknown;
-    // don't pass unkonw callable to graph
-    if (type != AObject::kTypeCell && type != AObject::kTypePrimitive) {
+    AObject *f = v->input(0)->getVobj();
+    if (f == nullptr) {
       return false;
     }
+    // don't pass unknown callable to graph
+    bool is_known_func = f->GetType() == AObject::kTypeCell || f->GetType() == AObject::kTypePrimitive;
+    bool is_ms_support_func =
+      f->TestMsFlag(AObject::kMsFlagGradFunc | AObject::kMsFlagStandardFunc | AObject::kMsFlagShardFunc |
+                    AObject::kMsFlagVmapFunc | AObject::kMsFlagJitFunc);
+    if (!is_known_func && !is_ms_support_func) {
+      return false;
+    }
+    GetCaptureInfo().must_be_graph_mode_ |= f->TestMsFlag(AObject::kMsFlagGradFunc);
   }
 
   auto &locals = GetCaptureInfo().escaped_locals;          // interpret values
   auto &values = GetCaptureInfo().captured_locals.values;  // graph produced values
-  bool support_produce_in_graph = true;
   for (auto i : v->getInputs()) {
-    MS_EXCEPTION_IF_CHECK_FAIL(values.find(i) != values.end() || locals.find(i) != locals.end() || IsNonLocalValue(i),
+    bool produced_in_graph = values.find(i) != values.end() || IsNonLocalValue(i);
+    MS_EXCEPTION_IF_CHECK_FAIL(produced_in_graph || locals.find(i) != locals.end(),
                                "check values order, all input must be generate before this value " + i->to_str());
     AObject::Type type = i->getVobj() ? i->getVobj()->GetType() : AObject::kTypeUnknown;
     if (type == AObject::kTypeUnknown || type == AObject::kTypeAnyValue) {
-      // don't pass unkonw object to graph
-      support_produce_in_graph = false;
+      // don't pass unknown object to graph
+      return false;
     }
-  }
-  if (!support_produce_in_graph) {
-    return false;
+    if (type == AObject::kTypeCell && !Utils::IsCallOp(op)) {
+      // don't pass a cell object that not call to graph.
+      return false;
+    }
   }
 
   GetCaptureInfo().captured_locals.values.insert(v);
@@ -140,14 +149,23 @@ void GraphAnalyzer::AddToEscaped(ValueNode *v) {
 
 bool GraphAnalyzer::TryToCapture(AbstractNode *n) {
   ValueNode *v = static_cast<ValueNode *>(n);
+  AObject *o = v->getVobj();
   if (IsNonLocalValue(v)) {
     return true;
   }
-  if (Utils::IsMsUnsupport(v->getOpcode()) || !v->IsMindsporeSupportedOperation()) {
+  if (Utils::IsMsUnsupported(v->getOpcode()) || !v->IsMindsporeSupportedOperation()) {
     // if mindspore unsupported, must be interpret
   } else if (AddToCaptured(v)) {
     return true;
   }
+
+  const int ms_flag =
+    AObject::kMsFlagGradFunc | AObject::kMsFlagShardFunc | AObject::kMsFlagVmapFunc | AObject::kMsFlagJitFunc;
+  if (o && o->TestMsFlag(ms_flag) && AddToCaptured(v)) {
+    GetCaptureInfo().must_be_graph_mode_ = o->TestMsFlag(AObject::kMsFlagGradFunc);
+    return true;
+  }
+
   if (ProduceInterpretValue(v)) {
     return true;
   }
@@ -168,13 +186,12 @@ bool GraphAnalyzer::AnalyzeCall(CallNode *call_node) {
       TryToCapture(i);  // first captured
       i->set_bci(-1);
     }
-    if (!AnalyzeRecusion(call_node->getSubGraph())) {
+    if (!AnalyzeRecursive(call_node->getSubGraph())) {
       g->stopTraceAt(call_node->bci(), call_node->getSubGraph()->GetStopTraceReason());
       return false;
     }
     return true;
   }
-  // TODO(30316449): if (call_node->getInlineReason() == InlineReason::InlineFunc_ArgType_IsClass)
   // class build in graph if it's life cycle only in graph
   g->stopTraceAt(call_node->bci(), call_node->getSubGraph()->GetStopTraceReason());
   return false;
@@ -201,7 +218,7 @@ bool GraphAnalyzer::AnalyzeBlock(Block *b) {
   return true;
 }
 
-bool GraphAnalyzer::AnalyzeRecusion(Graph *g) {
+bool GraphAnalyzer::AnalyzeRecursive(Graph *g) {
   if (!g->GetCFG().get()) {
     return true;  // empty graph
   }
@@ -258,12 +275,11 @@ void GraphAnalyzer::CollectInputs() {
 void GraphAnalyzer::Analyze() {
   const FrameStates &enter_frame = graph_->GetFrame(0);
   GetCaptureInfo().escaped_locals.insert(enter_frame.GetLocals().begin(), enter_frame.GetLocals().end());
-  AnalyzeRecusion(graph_);
+  AnalyzeRecursive(graph_);
   if (!HasTensorOperation()) {
     CleanCapturedValue();
   }
   CollectInputs();
-  // TODO(30316449): find block is branch
 }
 
 bool GraphAnalyzer::HasTensorOperation() const {

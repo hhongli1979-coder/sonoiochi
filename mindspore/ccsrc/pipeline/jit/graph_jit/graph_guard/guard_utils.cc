@@ -1458,6 +1458,17 @@ static ItemDataPtr CreateItem(PyObject *obj, bool need_specialize, int recurse_d
 
 GuardItem::GuardItem(TracePtr tt) : var_(tt) {}
 
+void GuardItem::Replace(TracePtr dst, TracePtr src) {
+  if (!var_) {
+    return;
+  }
+  if (*var_ == *src) {
+    var_ = dst;
+  } else {
+    var_->Replace(dst, src);
+  }
+}
+
 class EqGuard : public GuardItem {
  public:
   EqGuard(TracePtr obj, bool needSpecialize, int recurseDepth)

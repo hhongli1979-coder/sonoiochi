@@ -121,7 +121,7 @@ bool OptGuard::Check(PyFrameObject *frame, bool print) {
       guardList_.erase(guardList_.begin() + i);
       guardList_.insert(guardList_.begin(), tmp);
       if (print) {
-        GRAGH_JIT_LOG_F("Guard check fail: %s\n", item->ToString().c_str());
+        GRAPH_JIT_LOG_F("Guard check fail: %s\n", item->ToString().c_str());
       } else {
         MS_LOG(DEBUG) << "Guard check fail:" << item->ToString();
       }
@@ -245,6 +245,19 @@ GuardItemPtr OptGuard::GuardOnTensor(TracePtr var) {
     item = GuardEqual(var, true, INT_MAX);
   }
   return item;
+}
+
+void OptGuard::AddTraceFromGuard(const std::vector<TracePtr> &traces, OptGuardPtr other) {
+  for (size_t i = 0; i < traces.size(); ++i) {
+    auto dst = traces[i];
+    auto src = std::make_shared<RootTrace>(dst->GetObject(), TraceType::Param, i);
+    for (auto item : other->guardList_) {
+      item->Replace(dst, src);
+    }
+  }
+  for (auto item : other->guardList_) {
+    guardList_.push_back(item);
+  }
 }
 
 std::string OptGuard::GetDescript() {

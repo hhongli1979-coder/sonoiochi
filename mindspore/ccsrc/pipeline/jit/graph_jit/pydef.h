@@ -34,6 +34,12 @@ inline void _PyInterpreterState_SetEvalFrameFunc(PyInterpreterState *interp, _Py
   interp->eval_frame = eval_frame;
 }
 
+inline PyObject *PyObject_Vectorcall(PyObject *func, PyObject *const *stack, Py_ssize_t nargs, PyObject *kwnames) {
+  return _PyObject_FastCallKeywords(func, stack, nargs, kwnames);
+}
+#define PY_VECTORCALL_ARGUMENTS_OFFSET 0
+#define Py_IS_TYPE(ob, type) Py_TYPE(ob) == type
+
 #define _PyEval_EvalFrameDefault(state, f, exc) _PyEval_EvalFrameDefault(f, exc)
 #define _PyTuple_CAST(op) (MS_ASSERT(PyTuple_Check(op)), reinterpret_cast<PyTupleObject *>(op))
 

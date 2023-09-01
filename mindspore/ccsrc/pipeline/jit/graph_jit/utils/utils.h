@@ -16,13 +16,16 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_UTILS_H
 #define MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_UTILS_H
 
-#define PY_SSIZE_T_CLEAN
 #include <string>
-#include <Python.h>
+#include <vector>
+#include <utility>
+#include "pybind11/pybind11.h"
 
 namespace mindspore {
 namespace jit {
 namespace graph {
+
+namespace py = pybind11;
 
 enum StopTraceReason : uint8_t {
 #define STOP_TRACE_REASON_KIND(kind, description) k##kind,
@@ -59,7 +62,7 @@ class Utils {
   static bool IsNameRelated(int op);
   static bool IsCallOp(int op);
   static bool IsCellAccessOp(int op);
-  static bool IsLocalAaccessOp(int op);
+  static bool IsLocalAccessOp(int op);
   static bool IsRelativeJump(int op);
   static bool IsAbsoluteJump(int op);
   static bool IsIfJump(int op);
@@ -67,7 +70,29 @@ class Utils {
   static bool IsNoSideEffectOp(int op);
   static bool IsGeneralNoSideEffectOp(int op);
   static bool IsLoadOp(int op);
-  static bool IsMsUnsupport(int op);
+  static bool IsMsUnsupported(int op);
+
+  static PyFrameObject *PrepareFrame(PyObject *callable, PyObject *args, PyObject *kwargs);
+
+  // find a object from specified module. default not import, not throw.
+  static py::object GetModuleAttr(const std::string &mod_name, const std::string &attr_name, bool _import = false,
+                                  bool _throw = false);
+
+  // if has a python exception, log it and return the exception information
+  static std::string ReportPythonException();
+
+  /**
+   * Pack stack arguments to PyObject by opcode
+   *
+   * \param args stack arguments, the layout match opcode.
+   * \param callop CALL_FUNCTION/CALL_METHOD/CALL_FUNCTION_KW/CALL_FUNCTION_EX.
+   * \param ret_vector_args if true, return a tuple arguments with names tuple.
+   *                        default, return a tuple arguments with a dict arguments.
+   *                        if failed, pair.first is empty.
+   * \return a pair of arguments for object call
+   */
+  static std::pair<py::object, py::object> PackCallStackArgs(const std::vector<py::object> &args, int opcode,
+                                                             bool ret_vector_args = false);
 
   // debug tools
   static const std::string &GetOpName(int opcode);
@@ -77,7 +102,7 @@ class Utils {
   static void PyBuiltinPrint(PyObject *);
 };
 
-#define GRAGH_JIT_LOG_F PY_PRINT_F
+#define GRAPH_JIT_LOG_F PY_PRINT_F
 
 #define PY_PRINT_F(fmt, ...)                                       \
   do {                                                             \
@@ -93,12 +118,12 @@ class Utils {
     Py_DECREF(_pystr);                                             \
   } while (0)
 
-#define REPLACE_PY_MEMBER(member, o)   \
-  do {                                 \
-    PyObject *py_replace_tmp = member; \
-    Py_XINCREF(o);                     \
-    member = o;                        \
-    Py_XDECREF(py_replace_tmp);        \
+#define REPLACE_PY_MEMBER(member, o)     \
+  do {                                   \
+    PyObject *py_replace_tmp = (member); \
+    Py_XINCREF(o);                       \
+    (member) = (o);                      \
+    Py_XDECREF(py_replace_tmp);          \
   } while (0)
 
 #ifdef DEBUG

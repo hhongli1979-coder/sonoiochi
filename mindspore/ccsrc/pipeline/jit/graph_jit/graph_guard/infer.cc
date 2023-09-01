@@ -22,6 +22,9 @@
 #include "utils/flags.h"
 #include "pipeline/jit/graph_jit/utils/utils.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
+#include "frontend/operator/composite/composite.h"
+#include "ir/cell.h"
+#include "pipeline/jit/ps/resource.h"
 
 namespace mindspore {
 namespace parse {
@@ -80,14 +83,14 @@ static bool InitMsTensor() {
 }
 
 bool InferEngine::Init() {
-  if (!bInited) {
-    bInited = InitMsModule() && InitMsType() && InitMsTensor();
+  if (!bInit_) {
+    bInit_ = InitMsModule() && InitMsType() && InitMsTensor();
   }
-  return bInited;
+  return bInit_;
 }
 
 bool InferEngine::Deinit() {
-  if (bInited) {
+  if (bInit_) {
     if (!g_tensor_type) {
       Py_DECREF(g_tensor_type);
     }
@@ -97,9 +100,9 @@ bool InferEngine::Deinit() {
     if (!g_ms_module) {
       Py_DECREF(g_ms_module);
     }
-    bInited = false;
+    bInit_ = false;
   }
-  return bInited;
+  return bInit_;
 }
 
 static std::map<mindspore::TypeId, std::string> g_type2attr = {
@@ -116,37 +119,17 @@ static std::map<mindspore::TypeId, std::string> g_type2attr = {
 };
 
 static py::object CreateMetaTensor(const ShapeVector &shape, const mindspore::TypePtr &type) {
-  if (InferEngine::GetInstance() != nullptr) {
-    mindspore::TypePtr elemType;
-    if (type->isa<mindspore::TensorType>()) {
-      elemType = type->cast<mindspore::TensorTypePtr>()->element();
-    } else {
-      elemType = type;
-    }
-    PyObject *dtype = nullptr;
-    if (g_type2attr.find(elemType->type_id()) != g_type2attr.end()) {
-      dtype = PyObject_GetAttrString(g_ms_type, g_type2attr[elemType->type_id()].c_str());
-    }
-    if (dtype == nullptr) {
-      MS_LOG(EXCEPTION) << "Cannot find suitable type for " << type->ToString();
-      return py::cast<py::object>(nullptr);
-    }
-    PyObject *listShape = PyList_New(shape.size());
-    for (size_t i = 0; i < shape.size(); ++i) {
-      py::int_ ss(shape[i]);
-      PyList_SetItem(listShape, i, ss.ptr());
-      Py_INCREF(ss.ptr());
-    }
-    PyObject *tupleArgs = PyTuple_New(2);
-    PyTuple_SetItem(tupleArgs, 0, dtype);
-    PyTuple_SetItem(tupleArgs, 1, listShape);
-    PyObject *tensor = PyObject_Call(g_tensor_type, tupleArgs, NULL);
-    Py_DECREF(tupleArgs);
-    if (py::isinstance<mindspore::tensor::MetaTensor>(tensor)) {
-      return py::reinterpret_steal<py::object>(tensor);
-    }
+  mindspore::TypePtr dtype;
+  if (type->isa<mindspore::TensorType>()) {
+    dtype = type->cast<mindspore::TensorTypePtr>()->element();
+  } else {
+    dtype = type;
   }
-  return py::cast<py::object>(nullptr);
+  /**
+   * NOTE: here create a lazy initialized tensor, avoid allocate data
+   */
+  auto tensor = std::make_shared<mindspore::tensor::Tensor>(dtype->type_id(), shape);
+  return py::cast(tensor);
 }
 
 static py::object CreateMetaTensor(const mindspore::abstract::ShapePtr &shape, const mindspore::TypePtr &type) {
@@ -185,17 +168,19 @@ static py::object CreateScalar(const mindspore::TypePtr &type) {
 }
 
 static py::object MakeObjectFromAbstract(const mindspore::abstract::BaseShapePtr &base_shape,
-                                         const mindspore::TypePtr &type) {
+                                         const mindspore::TypePtr &type, bool *is_abstract) {
+  *is_abstract = false;
   if (base_shape->isa<mindspore::abstract::Shape>()) {
     return CreateMetaTensor(base_shape->cast<mindspore::abstract::ShapePtr>(), type);
   } else if (base_shape->isa<mindspore::abstract::NoShape>() && type->isa<mindspore::Number>()) {
+    *is_abstract = true;
     return CreateScalar(type);
   } else if (base_shape->isa<mindspore::abstract::TupleShape>() && type->isa<mindspore::Tuple>()) {
     auto shape_tuple = base_shape->cast_ptr<mindspore::abstract::TupleShape>();
     auto type_tuple = type->cast_ptr<mindspore::Tuple>();
     py::tuple tuple = py::tuple(shape_tuple->size());
-    for (size_t it = 0; it < shape_tuple->size(); ++it) {
-      auto tensor_it = MakeObjectFromAbstract((*shape_tuple)[it], (*type_tuple)[it]);
+    for (size_t it = 0; !(*is_abstract) && it < shape_tuple->size(); ++it) {
+      auto tensor_it = MakeObjectFromAbstract((*shape_tuple)[it], (*type_tuple)[it], is_abstract);
       Py_INCREF(tensor_it.ptr());
       PyTuple_SetItem(tuple.ptr(), it, tensor_it.ptr());
     }
@@ -204,8 +189,8 @@ static py::object MakeObjectFromAbstract(const mindspore::abstract::BaseShapePtr
     auto shape_list = base_shape->cast_ptr<mindspore::abstract::ListShape>();
     auto type_list = type->cast_ptr<mindspore::List>();
     py::list list = py::list(shape_list->size());
-    for (size_t it = 0; it < shape_list->size(); ++it) {
-      auto tensor_it = MakeObjectFromAbstract((*shape_list)[it], (*type_list)[it]);
+    for (size_t it = 0; !(*is_abstract) && it < shape_list->size(); ++it) {
+      auto tensor_it = MakeObjectFromAbstract((*shape_list)[it], (*type_list)[it], is_abstract);
       Py_INCREF(tensor_it.ptr());
       PyList_SetItem(list.ptr(), it, tensor_it.ptr());
     }
@@ -223,26 +208,32 @@ static py::object MakeObjectFromAbstract(const mindspore::abstract::BaseShapePtr
   }
 }
 
-static py::object MakeObjectFromPyObject(const py::object &shape_obj, const py::object &type_obj) {
+static py::object MakeObjectFromPyObject(const py::object &shape_obj, const py::object &type_obj, bool *is_abstract) {
+  *is_abstract = false;
   if ((py::isinstance<py::list>(shape_obj) || py::isinstance<py::tuple>(shape_obj)) && py::isinstance<Type>(type_obj)) {
     auto res_vec = shape_obj.cast<ShapeVector>();
     auto res_dtype = type_obj.cast<TypePtr>();
     if (res_vec.empty() && (!res_dtype->isa<TensorType>())) {
+      *is_abstract = true;
       return CreateScalar(res_dtype);
     }
     return CreateMetaTensor(res_vec, res_dtype);
   } else if (py::isinstance<py::tuple>(shape_obj) && py::isinstance<py::tuple>(type_obj)) {
     auto typeid_tuple = type_obj.cast<py::tuple>();
     py::tuple ptr_list(typeid_tuple.size());
-    for (size_t it = 0; it < typeid_tuple.size(); ++it) {
-      ptr_list[it] = MakeObjectFromPyObject(shape_obj.cast<py::tuple>()[it], type_obj.cast<py::tuple>()[it]);
+    for (size_t it = 0; !(*is_abstract) && it < typeid_tuple.size(); ++it) {
+      py::object tmp =
+        MakeObjectFromPyObject(shape_obj.cast<py::tuple>()[it], type_obj.cast<py::tuple>()[it], is_abstract);
+      ptr_list[it] = tmp;
     }
     return ptr_list;
   } else if (py::isinstance<py::list>(shape_obj) && py::isinstance<py::list>(type_obj)) {
     auto typeid_list = type_obj.cast<py::list>();
     py::list ptr_list;
-    for (size_t it = 0; it < typeid_list.size(); ++it) {
-      ptr_list.append(MakeObjectFromPyObject(shape_obj.cast<py::list>()[it], type_obj.cast<py::list>()[it]));
+    for (size_t it = 0; !(*is_abstract) && it < typeid_list.size(); ++it) {
+      py::object tmp =
+        MakeObjectFromPyObject(shape_obj.cast<py::list>()[it], type_obj.cast<py::list>()[it], is_abstract);
+      ptr_list.append(tmp);
     }
     return ptr_list;
   } else if (shape_obj.is_none() && type_obj.is_none()) {
@@ -323,7 +314,7 @@ static AbstractBasePtrList ChangAbstractArgList(std::vector<PyObject *> args, bo
 }
 
 // return new reference
-PyObject *InferEngine::InferPrimitive(PyObject *primitive, std::vector<PyObject *> args) {
+PyObject *InferEngine::InferPrimitive(PyObject *primitive, const std::vector<PyObject *> &args, bool *is_abstract) {
   if (!Init()) {
     return nullptr;
   }
@@ -338,13 +329,14 @@ PyObject *InferEngine::InferPrimitive(PyObject *primitive, std::vector<PyObject 
     prim = std::make_shared<mindspore::PrimitivePy>(adapter_obj);
     prim_adapter->set_attached_primitive(prim);
   }
+  *is_abstract = false;
   auto eval_impl = mindspore::abstract::GetPrimitiveInferImpl(prim);
-  if (eval_impl->Get().get() != nullptr) {
+  if (eval_impl != std::nullopt && eval_impl->Get().get() != nullptr) {
     PyObject *special_type = InferSpecialPrimitive(primitive, arglist, prim);
     if (special_type == nullptr) {
       mindspore::abstract::BaseShapePtr shape = eval_impl->InferShape(prim, list);
       mindspore::TypePtr type = eval_impl->InferType(prim, list);
-      auto pyObj = MakeObjectFromAbstract(shape, type);
+      auto pyObj = MakeObjectFromAbstract(shape, type, is_abstract);
       return pyObj.inc_ref().ptr();
     } else {
       return special_type;
@@ -357,7 +349,7 @@ PyObject *InferEngine::InferPrimitive(PyObject *primitive, std::vector<PyObject 
       }
       py::dict output = prim->RunInfer(py_vals);
       if (output[ATTR_VALUE].is_none()) {
-        auto ret = MakeObjectFromPyObject(output[ATTR_SHAPE], output[ATTR_DTYPE]);
+        auto ret = MakeObjectFromPyObject(output[ATTR_SHAPE], output[ATTR_DTYPE], is_abstract);
         Py_INCREF(ret.ptr());
         return ret.ptr();
       } else {
@@ -365,6 +357,7 @@ PyObject *InferEngine::InferPrimitive(PyObject *primitive, std::vector<PyObject 
         return output[ATTR_VALUE].ptr();
       }
     } else if (!has_tensor && py::hasattr(adapter_obj, PY_PRIM_METHOD_INFER_VALUE)) {
+      // Tensor maybe uninitialized, avoid infer value and allocate data.
       // because tensor has no data when doing inference for type, infer_value will crash!
       py::tuple py_vals(arglist.size());
       for (size_t i = 0; i < arglist.size(); ++i) {
@@ -380,7 +373,7 @@ PyObject *InferEngine::InferPrimitive(PyObject *primitive, std::vector<PyObject 
 }
 
 PyObject *InferEngine::InferSpecialPrimitive(PyObject *primitive, const std::vector<PyObject *> &arglist,
-                                             PrimitivePyPtr prim) {
+                                             const PrimitivePyPtr &prim) {
   if (prim->name() == "Shape" && arglist.size() == 1 && py::isinstance<mindspore::tensor::MetaTensor>(arglist[0])) {
     auto pyObj = py::cast<py::object>(arglist[0]);
     auto tensor_ptr = pyObj.cast<mindspore::tensor::MetaTensorPtr>();
@@ -440,11 +433,54 @@ bool InferEngine::SupportInfer(PyObject *primitive) {
     prim_adapter->set_attached_primitive(prim);
   }
   auto eval_impl = mindspore::abstract::GetPrimitiveInferImpl(prim);
-  if (eval_impl->Get().get() != nullptr) {
+  if (eval_impl != std::nullopt && eval_impl->Get().get() != nullptr) {
     return true;
   } else {
     return false;
   }
+}
+
+#define TYPE_CHECK(mod_name, type_name, check_sub_type)                             \
+  py::object cls = Utils::GetModuleAttr(mod_name, type_name);                       \
+  MS_EXCEPTION_IF_CHECK_FAIL(PyType_Check(cls.ptr()), "must be type");              \
+  bool check_res = reinterpret_cast<PyObject *>(tp) == cls.ptr();                   \
+  if (!check_res && (check_sub_type)) {                                             \
+    check_res |= PyType_IsSubtype(tp, reinterpret_cast<PyTypeObject *>(cls.ptr())); \
+  }                                                                                 \
+  return check_res;
+
+bool IsGradOperationTypeOrSubType(PyTypeObject *tp) {
+  return IsPybindTypeOrSubType<mindspore::prim::GradOperation>(tp);
+}
+bool IsVmapOperationTypeOrSubType(PyTypeObject *tp) {
+  return IsPybindTypeOrSubType<mindspore::prim::VmapOperation>(tp);
+}
+bool IsShardTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubType<mindspore::prim::Shard>(tp); }
+bool IsStubTensorType(PyTypeObject *tp) { TYPE_CHECK("mindspore.common._stub_tensor", "StubTensor", false); }
+bool IsTensorTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubType<mindspore::tensor::MetaTensor>(tp); }
+bool IsCellListType(PyTypeObject *tp) { TYPE_CHECK("mindspore.nn", "CellList", false); }
+bool IsCellTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubType<mindspore::Cell>(tp); }
+bool IsPrimitiveTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubType<mindspore::PrimitivePyAdapter>(tp); }
+bool IsMetaFuncGraphTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubType<mindspore::MetaFuncGraph>(tp); }
+
+#undef TYPE_CHECK
+
+py::object FindTensorMethodMap(const std::string &name) {
+  const auto &tensor_meth_map = mindspore::pipeline::GetMethodMap().find(TypeId::kObjectTypeTensorType)->second;
+  auto iter = tensor_meth_map.find(name);
+  if (iter == tensor_meth_map.end()) {
+    return py::object();
+  }
+  const mindspore::Any &any = iter->second;
+  if (any.is<std::string>()) {
+    const std::string &method_name = any.cast<std::string>();
+    py::object func = Utils::GetModuleAttr(parse::kStandardMethodModelName, method_name.c_str(), false, true);
+    return func;
+  }
+  if (any.is<PrimitivePtr>()) {
+    return py::object();
+  }
+  return py::object();
 }
 
 }  // namespace graph

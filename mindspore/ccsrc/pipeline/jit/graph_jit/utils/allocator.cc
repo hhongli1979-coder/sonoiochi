@@ -38,7 +38,7 @@ Allocator::~Allocator() {
 
 InstrNode *Allocator::NewInstrNode(int op, int arg) { return NewNode<InstrNode>(op, arg); }
 
-ValueNode *Allocator::NewValueNode(AObject *a, int b, int c, std::vector<ValueNode *> d) {
+ValueNode *Allocator::NewValueNode(AObject *a, int b, int c, const std::vector<ValueNode *> &d) {
   return NewNode<ValueNode>(a, b, c, d);
 }
 }  // namespace graph

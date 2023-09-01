@@ -37,7 +37,7 @@ class GraphJitConfig {
     kPrintLastFrameIfBreakGraph,
     kInterpretCapturedCode,
     kCompileWithoutCapture,
-    kNotInineAnyFunction,
+    kNotInlineAnyFunction,
     kDebugGraphBreakAtUnsupportedOperations,
     kEnableGuard,
     kGuardSubRoutine,
@@ -52,7 +52,7 @@ class GraphJitConfig {
     kEnableEliminateUnusedOperation,
     /* ------------------------------ */
     kIntConf,
-    kMaxInineDepth,
+    kMaxInlineDepth,
     kMaxPruneCase,
     kMaxLoopUnrolling,
     kInferPrimitiveMask,

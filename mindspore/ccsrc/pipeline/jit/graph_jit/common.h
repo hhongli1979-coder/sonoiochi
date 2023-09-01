@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_PIPELINE_JIT_JITBYTECODE_COMMON_H
-#define MINDSPORE_CCSRC_PIPELINE_JIT_JITBYTECODE_COMMON_H
+#ifndef MINDSPORE_CCSRC_PIPELINE_JIT_GRAPH_JIT_COMMON_H
+#define MINDSPORE_CCSRC_PIPELINE_JIT_GRAPH_JIT_COMMON_H
 
 #define PY_SSIZE_T_CLEAN
 #include <functional>
@@ -59,7 +59,7 @@ class Tracebackes {
     int depth;
     int line;
   };
-  Tracebackes(std::string raw_func_name, std::string raw_func_info_name, int raw_code_size)
+  Tracebackes(const std::string &raw_func_name, const std::string &raw_func_info_name, int raw_code_size)
       : raw_func_name_(raw_func_name), raw_func_info_name_(raw_func_info_name), raw_code_size_(raw_code_size) {}
   ~Tracebackes() { Clear(); }
   void Clear() {
@@ -69,10 +69,10 @@ class Tracebackes {
   }
 
   std::string raw_func_name() const { return raw_func_name_; }
-  void PushTbs(Tracebacke tb) { tbs_.push_back(tb); }
-  void PushStopTraceRes(std::string func_name, StopTraceReason res) { stop_trace_res_.emplace(func_name, res); }
+  void PushTbs(const Tracebacke &tb) { tbs_.push_back(tb); }
+  void PushStopTraceRes(const std::string &func_name, StopTraceReason res) { stop_trace_res_.emplace(func_name, res); }
   void PushInlineInfo(InlineInfo info);
-  void DumpInlineInfo(std::stringstream &os, std::string func_name) const;
+  void DumpInlineInfo(std::stringstream &os, const std::string &func_name) const;
   int FindMaxNameLength(const std::list<Tracebacke> &tbs) const;
   std::string Dump(bool is_all = false) const;
   std::string DumpSummary() const;
@@ -94,7 +94,7 @@ typedef struct CodeExtra {
   PyFrameObject *f;  // frame object
   enum State {
     NEVER_COMPILE = 0,
-    GRAPH_CANDIATE,
+    GRAPH_CANDIDATE,
     GRAPH_CAPTURED,
     GRAPH_BUILDING,
     GRAPH_CALLABLE,
@@ -104,15 +104,17 @@ typedef struct CodeExtra {
   struct {
     PyObject *callable;
     NativeFunc cFunc;
-  } compiled;        // compiled callable object
+  } compiled;
 
-  Tracebackes *tbs;  // list of traceback
+  Tracebackes *tbs;
 
   mindspore::jit::graph::OptCodeHubPtr codehub;
 
   GraphJitConfig *conf;
 
   bool sub_routine;
+
+  bool ms_mode_;
 
   bool output_modified;
 } JitCompileResults;

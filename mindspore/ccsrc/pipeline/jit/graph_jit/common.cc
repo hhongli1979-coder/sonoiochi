@@ -38,8 +38,8 @@ namespace jit {
 namespace graph {
 static Py_tss_t *tss = NULL;
 
-static void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard);
-static void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard);
+void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard);
+void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard);
 static void AddGradFlagForParam(bool grad_flag, OptGuardPtr guard);
 static void CollectTraceBack(JitCompileResults *c, const py::object &new_func, bool is_graph_mode);
 
@@ -86,16 +86,17 @@ std::string Tracebackes::Dump(bool is_all) const {
   if (is_all) {
     candidates = tbs_;
   } else {
-    candidates.emplace_back(tbs_.back());  // last one traceback
+    // last one traceback
+    candidates.emplace_back(tbs_.back());
   }
-  // dump tracebace list head
+  // dump traceback list head
   int name_length = FindMaxNameLength(candidates);
   os << std::left << std::setw(name_length) << "func_name:"
      << "  -->  " << std::left << std::setw(name_length) << "changed_func:" << std::left << std::setw(10)
      << "run_mode:" << std::left << std::setw(30) << "stop_trace:" << std::left << std::setw(10)
      << "code_size:" << std::endl;
   os << "--------------------------------------------------------------------------------------\n";
-  // dump tracebace list content
+  // dump traceback list content
   for (const auto &tb : candidates) {
     os << std::left << std::setw(name_length) << tb.func_name_ << "  -->  ";
     os << std::left << std::setw(name_length) << tb.changed_func_;
@@ -122,7 +123,7 @@ std::string Tracebackes::Dump(bool is_all) const {
   return os.str();
 }
 
-void Tracebackes::DumpInlineInfo(std::stringstream &os, std::string func_name) const {
+void Tracebackes::DumpInlineInfo(std::stringstream &os, const std::string &func_name) const {
   const auto &it = inline_infos_.find(func_name);
   if (it == inline_infos_.cend()) {
     return;
@@ -149,7 +150,7 @@ std::string Tracebackes::DumpSummary() const {
   PrintLabel(os, "traceback_num");
   os << tbs_.size() << "\n";
 
-  std::array<int, kStopTrace_Raeson_Count> stop_trace_reason_array{0};
+  std::array<int, kStopTrace_Reason_Count> stop_trace_reason_array{0};
   std::array<int, kInline_Reason_Count> inline_reason_array{0};
   int graph_mode_num = 0;
   int raw_code_size = raw_code_size_;
@@ -202,17 +203,17 @@ std::string Tracebackes::DumpSummary() const {
 }
 
 int Tracebackes::FindMaxNameLength(const std::list<Tracebacke> &tbs) const {
-  int max_lenght = 15;
+  int max_length = 15;
   for (const auto &tb : tbs) {
     int len1 = tb.func_name_.length();
     int len2 = tb.changed_func_.length();
-    max_lenght = std::max(max_lenght, std::max(len1, len2)) + 2;
+    max_length = std::max(max_length, std::max(len1, len2)) + 2;
   }
-  max_lenght = std::min(max_lenght, 35);
-  return max_lenght;
+  max_length = std::min(max_length, 35);
+  return max_length;
 }
 
-static void freeJitCompileResuts(void *jitCompileResults) {
+static void freeJitCompileResults(void *jitCompileResults) {
   // maybe nullptr if other module use _PyEval_RequestCodeExtraIndex
   if (jitCompileResults == nullptr) {
     return;
@@ -238,22 +239,29 @@ static void freeJitCompileResuts(void *jitCompileResults) {
   delete c;
 }
 
-static JitCompileResults *allocJitCompileResuts() {
+static JitCompileResults *allocJitCompileResults() {
   JitCompileResults *c = new JitCompileResults();
   c->codehub = std::make_shared<OptCodeHub>();
   c->sub_routine = false;
   c->output_modified = false;
+  c->ms_mode_ = false;
   return c;
 }
 
 JitCompileResults *getJitCompileResults(PyObject *code, bool alloc) {
+  if (PyMethod_Check(code)) {
+    code = PyMethod_GET_FUNCTION(code);
+  }
+  if (PyFunction_Check(code)) {
+    code = PyFunction_GET_CODE(code);
+  }
   if (!PyCode_Check(code)) {
     return NULL;
   }
   ensureInitialize();
   Py_ssize_t index = (Py_ssize_t)PyThread_tss_get(tss);
   if (index == 0) {
-    index = _PyEval_RequestCodeExtraIndex(freeJitCompileResuts);
+    index = _PyEval_RequestCodeExtraIndex(freeJitCompileResults);
     if (index == -1) {
       return NULL;
     }
@@ -271,15 +279,15 @@ JitCompileResults *getJitCompileResults(PyObject *code, bool alloc) {
     if (!alloc) {
       return NULL;
     }
-    c = allocJitCompileResuts();
+    c = allocJitCompileResults();
     if (c == NULL) {
       return NULL;
     }
     if (!_PyCode_SetExtra(code, index, c)) {
-      MS_LOG(DEBUG) << "allocJitCompileResuts " << c << " for " << std::string(py::str(code));
+      MS_LOG(DEBUG) << "allocJitCompileResults " << c << " for " << std::string(py::str(code));
       return c;
     }
-    freeJitCompileResuts(c);
+    freeJitCompileResults(c);
   }
   PyErr_Clear();
   return NULL;
@@ -365,7 +373,7 @@ static PyFrameObject *PrepareCallCompiledCallable(PyThreadState *tstate, const P
     co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(c->compiled.callable));
     closure = PyFunction_GET_CLOSURE(c->compiled.callable);
   } else {
-    MS_LOG(EXCEPTION) << "unkwon compile results error";
+    MS_LOG(EXCEPTION) << "unknown compile results error";
   }
   return RebuildFrame(tstate, co, f, closure, globals);
 }
@@ -376,7 +384,7 @@ static void GuardForFrame(PyFrameObject *frame, const OptCodePtr &oc, const Grap
   AddGuardForParam(frame, oc->GetGuard());
   AddGradFlagForParam(pynative::PyNativeExecutor::GetInstance()->grad_flag(), oc->GetGuard());
   if (conf.GetBoolConfig(GraphJitConfig::kPrintGuard)) {
-    GRAGH_JIT_LOG_F("Guard on %s by %s!\n", code_name, oc->GetGuard()->GetDescript().c_str());
+    GRAPH_JIT_LOG_F("Guard on %s by %s!\n", code_name, oc->GetGuard()->GetDescript().c_str());
     return;
   }
   MS_LOG(DEBUG) << "Guard on " << code_name << " by " << oc->GetGuard()->GetDescript() << "!" << std::endl;
@@ -450,7 +458,7 @@ static void GraphCapture(JitCompileResults *jcr) {
 
   if (conf.GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
     Utils::DisFuncObject(jcr->compiled.callable);
-    GRAGH_JIT_LOG_F("\n\n");
+    GRAPH_JIT_LOG_F("\n\n");
   }
   jcr->stat = JitCompileResults::GRAPH_CALLABLE;
 
@@ -497,13 +505,13 @@ std::string GetFuncGraphPhase(const PyFrameObject &frame, const OptCodePtr &oc) 
   return phase;
 }
 
-static void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard) {
+void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard) {
   std::map<std::string, bool> cfg;
   cfg[CFG_SPECIALIZE_INT_FLOAT] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeIntFloat);
   cfg[CFG_SPECIALIZE_TENSOR] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeTensor);
 }
 
-static void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard) {
+void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard) {
   int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount;
   PyTupleObject *vargs = NULL;
   PyDictObject *kwargs = NULL;
@@ -555,6 +563,11 @@ static void AddGradFlagForParam(bool grad_flag, OptGuardPtr guard) {
 
 static void CallGraphCompiler(JitCompileResults *jcr, PyFunctionObject *func, PyFrameObject *frame,
                               const std::string &phase) {
+  int prev_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (jcr->ms_mode_ && prev_mode == kPynativeMode) {
+    MsContext::GetInstance()->set_param(MS_CTX_EXECUTION_MODE, kGraphMode);
+  }
+
   MS_LOG(DEBUG) << "Phase is " << phase << "!";
   CallableGraph callable = mindspore::jit::graph::Compiler::Compile(*func, *frame, phase);
   auto executor = pipeline::GraphExecutorPy::GetInstance();
@@ -568,6 +581,10 @@ static void CallGraphCompiler(JitCompileResults *jcr, PyFunctionObject *func, Py
   jcr->compiled.cFunc = callable;
   jcr->stat = JitCompileResults::GRAPH_CALLABLE;
   CollectTraceBack(jcr, py::cast<py::object>(reinterpret_cast<PyObject *>(func)), true);
+
+  if (jcr->ms_mode_ && prev_mode == kPynativeMode) {
+    MsContext::GetInstance()->set_param(MS_CTX_EXECUTION_MODE, prev_mode);
+  }
 }
 
 static void GuardForGraph(JitCompileResults *c, const std::string &graph_phase, const OptCodePtr &oc) {
@@ -644,7 +661,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   OptCodePtr oc;
   py::object func = py::reinterpret_borrow<py::object>(c->func);
   py::object frame = py::reinterpret_borrow<py::object>(reinterpret_cast<PyObject *>(c->f));
-  if (c->stat == JitCompileResults::GRAPH_CANDIATE) {
+  if (c->stat == JitCompileResults::GRAPH_CANDIDATE) {
     size_t guard_ocs_size = c->codehub->GetOptTarget(OptOption::CreateOptionByPoint(c)).size();
     GraphCapture(c);
     if (c->conf->GetBoolConfig(GraphJitConfig::kEnableGuard)) {
@@ -664,9 +681,9 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   }
   MS_LOG(DEBUG) << "---compile " << origin_code_name << " successful---";
   if (c->conf->GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
-    GRAGH_JIT_LOG_F("%s\n", c->tbs->Dump().c_str());
+    GRAPH_JIT_LOG_F("%s\n", c->tbs->Dump().c_str());
   }
-  MS_EXCEPTION_IF_CHECK_FAIL(c->stat == JitCompileResults::GRAPH_CALLABLE, "unkonw compile state");
+  MS_EXCEPTION_IF_CHECK_FAIL(c->stat == JitCompileResults::GRAPH_CALLABLE, "unknown compile state");
   return true;
 }
 
@@ -713,7 +730,7 @@ static py::object CallCompiledCallable(PyThreadState *tstate, const PyFrameObjec
   PyFrameObject *new_f = PrepareCallCompiledCallable(tstate, f, c);
   res = _PyEval_EvalFrameDefault(tstate, new_f, 0);
   if (res == NULL && !PyErr_Occurred()) {
-    PyErr_Format(PyExc_RuntimeError, "compiled function failed with unkonw error, error bci %d", new_f->f_lasti);
+    PyErr_Format(PyExc_RuntimeError, "compiled function failed with unknown error, error bci %d", new_f->f_lasti);
   }
   Py_DECREF(new_f);
   return py::reinterpret_steal<py::object>(res);
@@ -731,7 +748,7 @@ static py::object CallCompiledResults(PyThreadState *tstate, const PyFrameObject
   // dump traceback
   if (c->conf->GetBoolConfig(GraphJitConfig::kPrintTraceback) && c->func != nullptr) {
     // dump all traceback for the root function
-    GRAGH_JIT_LOG_F("%s\n", c->tbs->Dump(true).c_str());
+    GRAPH_JIT_LOG_F("%s\n", c->tbs->Dump(true).c_str());
   }
   return res;
 }
@@ -773,7 +790,7 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c) {
         break;
       }
     /* fallthrough */
-    case JitCompileResults::GRAPH_CANDIATE:
+    case JitCompileResults::GRAPH_CANDIDATE:
       if (c->conf->GetBoolConfig(GraphJitConfig::kCompileWithoutCapture)) {
         c->stat = JitCompileResults::GRAPH_CAPTURED;
       }
@@ -788,7 +805,7 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c) {
         return CallCompiledResults(tstate, frame, c);
       }
       if (!just_compiled) {
-        c->stat = JitCompileResults::GRAPH_CANDIATE;
+        c->stat = JitCompileResults::GRAPH_CANDIDATE;
         return CodeHook(tstate, c);
       }
     /* fallthrough */
@@ -847,7 +864,7 @@ py::bool_ graph_jit_disable() {
   return true;
 }
 
-// belowing code is used for debugging code generate, and will be remove soon
+// bellowing code is used for debugging code generate, and will be remove soon
 py::object test_graph_ir_code_gen(const py::object &func) {
   mindspore::jit::graph::Utils::DisFuncObject(func.ptr());
   auto byteCodeParser = std::make_shared<mindspore::jit::graph::ByteCodeParser>(func);
@@ -875,7 +892,7 @@ py::bool_ graph_jit_should_compile(const py::object &funcHandle, const py::objec
   if (c == NULL) {
     return false;
   }
-  c->stat = mindspore::jit::graph::JitCompileResults::GRAPH_CANDIATE;
+  c->stat = mindspore::jit::graph::JitCompileResults::GRAPH_CANDIDATE;
   c->func = func;
   std::string raw_func_name = "";
   if (func != nullptr && PyFunction_Check(func)) {
@@ -904,10 +921,10 @@ py::bool_ graph_jit_enable() { return py::bool_(false); }
 py::bool_ graph_jit_disable() { return py::bool_(false); }
 py::bool_ graph_jit_should_compile(const py::object &func, const py::object &tag) {
   MS_LOG(ERROR) << "GraphJit not support this python version " << PY_MAJOR_VERSION << '.' << PY_MINOR_VERSION
-                << " only supoort on python3.9";
+                << " only support on python3.9";
   return py::bool_(false);
 }
-// belowing code is used for debugging code generate, and will be remove soon
+// bellowing code is used for debugging code generate, and will be remove soon
 py::object test_graph_ir_code_gen(const py::object &func) { return py::bool_(false); }
 
 #endif
