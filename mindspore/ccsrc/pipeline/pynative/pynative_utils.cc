@@ -396,7 +396,7 @@ void Common::DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph)
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (context->CanDump(kIntroductory)) {
-    DumpIR(filename, graph);
+    DumpIR(filename, graph, true);
   }
 #endif
 }
@@ -692,6 +692,67 @@ void Common::ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position)
   auto tr = manager->Transact();
   (void)tr.Replace(target_param, make_tuple_param);
   tr.Commit();
+}
+
+void Common::UpdatePreTensorInfo(const tensor::TensorPtr &new_tensor, const tensor::TensorPtr &old_tensor) {
+  MS_EXCEPTION_IF_NULL(new_tensor);
+  MS_EXCEPTION_IF_NULL(old_tensor);
+  MS_LOG(DEBUG) << "Replace old tensor id " << old_tensor->id() << " device_address: " << old_tensor->device_address()
+                << " shape and type " << old_tensor->GetShapeAndDataTypeInfo() << " with new tensor id "
+                << new_tensor->id() << " device_address " << new_tensor->device_address() << " shape and dtype "
+                << new_tensor->GetShapeAndDataTypeInfo();
+  (void)old_tensor->set_shape(new_tensor->shape());
+  (void)old_tensor->set_data_type(new_tensor->data_type());
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(new_tensor->device_address());
+  // Like cell CellBackwardHook is first op, its input is input param have but no device address
+  if (device_address == nullptr) {
+    return;
+  }
+  auto forward = PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor();
+  if (forward->device_target() != kCPUDevice && device_address->GetDeviceType() != device::DeviceType::kCPU) {
+    old_tensor->set_device_address(new_tensor->device_address());
+    return;
+  }
+  for (const auto &item : forward->mindrt_backend()) {
+    MS_EXCEPTION_IF_NULL(item.second);
+    item.second->WaitTaskFinish();
+  }
+  // Replace data in device address when run in CPU device.
+  if (old_tensor->device_address() != nullptr) {
+    // If tensor is dynamic shape, Just replace device address.
+    if (PyNativeAlgo::Common::ValueHasDynamicShape(old_tensor)) {
+      old_tensor->set_device_address(new_tensor->device_address());
+      return;
+    }
+    auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(old_tensor->device_address());
+    MS_EXCEPTION_IF_NULL(old_device_address);
+    auto new_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(new_tensor->device_address());
+    MS_EXCEPTION_IF_NULL(new_device_address);
+
+    // CPU host tensor data_c is different from device address if the address is from mem_pool.
+    if (new_device_address->from_mem_pool()) {
+      old_tensor->set_device_address(new_device_address);
+      return;
+    }
+
+    auto old_ptr = old_device_address->GetMutablePtr();
+    MS_EXCEPTION_IF_NULL(old_ptr);
+    auto new_ptr = new_device_address->GetPtr();
+    MS_EXCEPTION_IF_NULL(new_ptr);
+    MS_EXCEPTION_IF_CHECK_FAIL(old_device_address->GetSize() == new_device_address->GetSize(), "Size not equal");
+    if (old_device_address->GetSize() < SECUREC_MEM_MAX_LEN) {
+      auto ret_code = memcpy_s(old_ptr, old_device_address->GetSize(), new_ptr, new_device_address->GetSize());
+      MS_EXCEPTION_IF_CHECK_FAIL(ret_code == EOK, "Memory copy failed, ret code: " + std::to_string(ret_code));
+    } else {
+      auto ret_code = std::memcpy(old_ptr, new_ptr, old_device_address->GetSize());
+      MS_EXCEPTION_IF_CHECK_FAIL(ret_code == old_ptr, "Memory copy failed");
+    }
+  } else {
+    old_tensor->set_device_address(device_address);
+    old_tensor->data_sync();
+    old_tensor->set_device_address(nullptr);
+    old_tensor->set_sync_status(kNeedSyncHostToDevice);
+  }
 }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {

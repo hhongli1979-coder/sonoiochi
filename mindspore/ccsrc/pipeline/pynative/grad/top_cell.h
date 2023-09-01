@@ -93,7 +93,11 @@ class TopCellInfo {
   inline void set_need_save_dynamic_detect_nodes(bool is_need_save_dynamic_detect_nodes) {
     is_need_save_dynamic_detect_nodes_ = is_need_save_dynamic_detect_nodes;
   }
+  inline void set_need_save_dynamic_detect_grad_nodes(bool is_need_save_dynamic_detect_grad_nodes) {
+    is_need_save_dynamic_detect_grad_nodes_ = is_need_save_dynamic_detect_grad_nodes;
+  }
   inline bool is_need_save_dynamic_detect_nodes() const { return is_need_save_dynamic_detect_nodes_; }
+  inline bool is_need_save_dynamic_detect_grad_nodes() const { return is_need_save_dynamic_detect_grad_nodes_; }
   inline pipeline::ResourcePtr resource() const { return resource_; }
   inline FuncGraphPtr fg() const {
     MS_EXCEPTION_IF_NULL(fg_);
@@ -113,6 +117,8 @@ class TopCellInfo {
   inline const std::string &input_args_id() const { return input_args_id_; }
   const std::string &grad_operation() const { return grad_operation_; }
   void set_grad_operation(const std::string &grad_operation) { grad_operation_ = grad_operation; }
+  void set_args(std::vector<ValuePtr> &args) { args_ = std::move(args); }
+  const std::vector<ValuePtr> &args() const { return args_; }
   inline void CheckSubCellHookChanged() { sub_cell_hook_changed_.clear(); }
   inline void SetGraphInfoMap(const FuncGraphPtr &fg, const GraphInfoPtr &graph_info) {
     graph_info_map_[fg] = graph_info;
@@ -174,6 +180,7 @@ class TopCellInfo {
   bool is_high_order_top_cell_{false};
   bool need_do_final_opt_{false};
   bool is_need_save_dynamic_detect_nodes_{false};
+  bool is_need_save_dynamic_detect_grad_nodes_{false};
   bool has_call_graph_{false};
   bool has_control_flow_{false};
   bool is_unknown_shape_{false};
@@ -202,6 +209,7 @@ class TopCellInfo {
   bool use_dynamic_shape_process_{false};
   // Judge whether need resume param grad info.
   bool resume_flag_{false};
+  std::vector<ValuePtr> args_;
 };
 using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
 }  // namespace pynative

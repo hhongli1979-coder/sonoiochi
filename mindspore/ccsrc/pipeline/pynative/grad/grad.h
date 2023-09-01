@@ -32,6 +32,7 @@
 #include "pipeline/pynative/grad/bprop_task.h"
 #include "pipeline/pynative/grad/dynamic_shape.h"
 #include "pipeline/jit/ps/resource.h"
+#include "pipeline/pynative/grad/dynamic_shape_analyzer.h"
 namespace mindspore {
 namespace pynative {
 namespace py = pybind11;
@@ -48,7 +49,8 @@ class GradExecutor {
         jit_(std::make_shared<Jit>()),
         dynamic_shape_(std::make_shared<DynamicShape>()),
         bprop_queue_(std::make_shared<AsyncHqueue>("bprop_queue")),
-        assist_queue_(std::make_shared<AsyncHqueue>("assist_queue")) {}
+        assist_queue_(std::make_shared<AsyncHqueue>("assist_queue")),
+        dynamic_shape_analyzer_(std::make_unique<DynamicShapeAnalyzer>()) {}
 
   void Init();
   std::function<void(const py::object &, const py::args &)> InitGraph = [this](auto &&PH1, auto &&PH2) {
@@ -73,6 +75,10 @@ class GradExecutor {
   inline DynamicShapePtr dynamic_shape() const {
     MS_EXCEPTION_IF_NULL(dynamic_shape_);
     return dynamic_shape_;
+  }
+  inline const DynamicShapeAnalyzerUniquePtr &dynamic_shape_analyzer() const {
+    MS_EXCEPTION_IF_NULL(dynamic_shape_analyzer_);
+    return dynamic_shape_analyzer_;
   }
   inline JitPtr jit() const {
     MS_EXCEPTION_IF_NULL(jit_);
@@ -218,6 +224,8 @@ class GradExecutor {
   void DispatchGradQueueTask(std::function<void(void)> &&task) const;
   void WaitBpropTask() const;
   void ClearBpropTask() const;
+  bool CompileDynamicShapeGraph(const FuncGraphPtr &grad_graph);
+
   bool init_{false};
   bool grad_flag_{false};
   bool enable_grad_{true};
@@ -247,6 +255,7 @@ class GradExecutor {
   DynamicShapePtr dynamic_shape_{nullptr};
   AsyncHqueuePtr bprop_queue_;
   AsyncHqueuePtr assist_queue_;
+  DynamicShapeAnalyzerUniquePtr dynamic_shape_analyzer_{nullptr};
   std::set<std::string> dynamic_inputs_cells_;
   std::vector<TopCellInfoPtr> need_gc_top_cell_list_;
   bool forward_use_dynamic_shape_process_{false};

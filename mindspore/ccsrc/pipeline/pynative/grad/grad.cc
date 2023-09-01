@@ -895,7 +895,6 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
   MS_LOG(DEBUG) << "Need compile graph";
   WaitBpropTask();
   set_top_cell(already_run_top_cell);
-  AsyncClearTopCell();
   op_num_in_bprop_graph_ = top_cell()->op_index();
   top_cell()->set_grad_operation(grad_operation_);
   SetBpropGraphJitLevel(obj);
@@ -981,6 +980,10 @@ void GradExecutor::GetGradGraph(const autograd::GradAttr &grad_attr, const std::
     PyNativeAlgo::Common::ProcessTupleParam(bprop_graph, top_input_args_info_->input_size);
   }
   top_cell()->SaveForwardOutputTensorInfoInBpropGraph(resource->func_graph());
+  if (CompileDynamicShapeGraph(resource->func_graph())) {
+    return;
+  }
+  AsyncClearTopCell();
   PyNativeAlgo::Common::DumpGraphIR("launch_bprop_graph.ir", bprop_graph);
   resource->SetBackendAsync([]() { return compile::CreateBackend(); });
   MS_LOG(DEBUG) << "Start task emit action";
@@ -1217,6 +1220,10 @@ py::object GradExecutor::RunGradGraph() {
     top_input_args_info_->input_arg_value_vec, resource, top_cell()->initial_graph_param_size(),
     top_input_args_info_->has_sens && top_input_args_info_->input_arg_value_vec.back()->isa<ValueSequence>(),
     &arg_list);
+  // If exist value args, insert it to arg_list.
+  if (!top_cell()->args().empty()) {
+    arg_list.insert(arg_list.end(), top_cell()->args().begin(), top_cell()->args().end());
+  }
   MS_LOG(DEBUG) << "Convert args size " << top_input_args_info_->input_arg_value_vec.size() << ", graph param size "
                 << arg_list.size();
   compile::VmEvalFuncPtr run = resource->GetResult(pipeline::kOutput).cast<compile::VmEvalFuncPtr>();
@@ -1947,6 +1954,30 @@ void GradExecutor::DispatchAssistQueueTask(std::function<void(void)> task) const
   if (!success) {
     assist_queue_->CheckException();
   }
+}
+bool GradExecutor::CompileDynamicShapeGraph(const FuncGraphPtr &grad_graph) {
+  if (dynamic_shape_analyzer()->EnableAnalyzeDynamicShape()) {
+    const auto &analysis_data = dynamic_shape_analyzer()->AnalyzeGraph(top_cell(), grad_graph);
+    if (analysis_data->graph_status == GraphStatus::kDynamicStructure) {
+      return false;
+    }
+    if (analysis_data->top_cell != nullptr) {
+      if (!analysis_data->is_need_compile_graph) {
+        need_gc_top_cell_list_.clear();
+        (void)need_gc_top_cell_list_.emplace_back(top_cell());
+        top_cell()->ClearParamGradInfo();
+        AsyncClearTopCell();
+        set_top_cell(analysis_data->top_cell);
+        top_cell()->set_args(analysis_data->value_args);
+        top_cell()->UpdateTopCellInfo(false, false, false);
+        MS_LOG(DEBUG) << "Analyze dynamic shape successful, using unknown shape graph!";
+        return true;
+      }
+      set_top_cell(analysis_data->top_cell);
+      top_cell()->set_args(analysis_data->value_args);
+    }
+  }
+  return false;
 }
 }  // namespace pynative
 }  // namespace mindspore

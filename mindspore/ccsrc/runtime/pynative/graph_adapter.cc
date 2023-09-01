@@ -437,9 +437,7 @@ void GraphAdapter::UpdateDynamicValueNodeAbstract(const KernelGraphPtr &graph) {
     if (value->isa<tensor::Tensor>()) {
       auto tensor = value->cast<tensor::TensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
-      if (tensor->is_forward_output()) {
-        UpdateValueNodeAbstractFromTensor(value_node, tensor);
-      }
+      UpdateValueNodeAbstractFromTensor(value_node, tensor);
     }
   }
 }
