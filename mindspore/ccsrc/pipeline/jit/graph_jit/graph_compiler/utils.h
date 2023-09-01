@@ -66,6 +66,8 @@ class GraphUtils {
 
   static py::object CreatePythonClassInstance(const py::object &cls, const py::object &args, const py::object &kwargs);
 
+  static void ResolveFuncGraph(const FuncGraphPtr &func_graph);
+
   static void InferAnfNode(const AnfNodePtr &node);
 
  private:
