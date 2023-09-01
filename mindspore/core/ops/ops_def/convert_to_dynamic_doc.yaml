@@ -1,0 +1,17 @@
+convert_to_dynamic:
+  description: |
+    This op is used for dynamic rank testing. Its inferred shape will be unknown
+    during compile time, so that its output will appear to be dynamically ranked.
+    The input will not be altered in any way. Put this operator before the operator
+    being tested for dynamic rank support.
+
+    Args:
+        - **input** (Tensor) - The tensor used for testing.
+        - **is_dynamic_rank** (bool) - If true, convert to dynamic rank.
+                                       If false, convert to dynamic shape. Default: ``False``.
+
+    Outputs:
+        - **output** (Tensor) - Same shape, type and value as `input`.
+
+    Supported Platforms:
+        ``CPU``

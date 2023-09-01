@@ -1,0 +1,11 @@
+#operator convert_to_dynamic
+convert_to_dynamic:
+  args:
+    input:
+      dtype: tensor
+    is_dynamic_rank:
+      dtype: bool
+      init: false
+  returns:
+    output:
+      dtype: tensor

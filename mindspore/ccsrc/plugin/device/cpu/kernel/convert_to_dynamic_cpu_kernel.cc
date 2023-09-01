@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -74,7 +74,7 @@ bool ConvertToDynamicCpuKernelMod::Launch(const std::vector<kernel::KernelTensor
   if (inputs.empty()) {
     MS_LOG(EXCEPTION) << "For 'ConvertToDynamic', the inputs can not be empty.";
   }
-  const size_t kOutputsNum = 1;
+  const size_t kOutputsNum = 2;
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
   if (inputs[0]->size() != outputs[0]->size()) {
     MS_LOG(EXCEPTION) << "For 'ConvertToDynamic', the size of 'input_x': {" << inputs[0]->size()
