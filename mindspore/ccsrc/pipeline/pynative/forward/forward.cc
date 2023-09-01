@@ -450,11 +450,12 @@ void ForwardExecutor::RunContiguousTask(const tensor::TensorPtr &tensor, bool en
 bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
                                     const ops::StridesCalcFunc &strides_calc_func) {
   auto storage_info = strides_calc_func(op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_value);
-  if (storage_info == nullptr) {
+  if (storage_info.empty()) {
     MS_LOG(DEBUG) << "Not View op " << op_run_info->base_op_run_info.op_name;
     return false;
   }
-  MS_LOG(INFO) << "View op " << op_run_info->base_op_run_info.op_name << "  " << storage_info->ToString();
+  // storage_info is vector, but now it only supports size = 1
+  MS_LOG(INFO) << "View op " << op_run_info->base_op_run_info.op_name << "  " << storage_info[0]->ToString();
   op_run_info->is_view_op = true;
   InferOutputAbstract(op_run_info);
 
@@ -473,12 +474,12 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
 
   // Generate output abs by storage_info.
   op_run_info->base_op_run_info.abstract =
-    abstract::MakeAbstractTensor(std::make_shared<abstract::Shape>(storage_info->shape), view_input_tensor->Dtype());
+    abstract::MakeAbstractTensor(std::make_shared<abstract::Shape>(storage_info[0]->shape), view_input_tensor->Dtype());
   UpdateOutputStubNodeAbs(op_run_info);
   CreateInputAddressForViewOp(op_run_info);
 
   KernelTaskType task_type = GetViewOpTaskType(op_run_info->base_op_run_info.op_name);
-  PrepareViewOpOutputs(op_run_info, view_input_tensor, storage_info, task_type);
+  PrepareViewOpOutputs(op_run_info, view_input_tensor, storage_info[0], task_type);
   if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
     DispatchViewKernelTask(op_run_info, task_type);
   } else {

@@ -28,8 +28,9 @@
 
 namespace mindspore {
 namespace ops {
-// unsupported will return nullptr
-using StridesCalcFunc = std::function<TensorStorageInfoPtr(const PrimitivePtr &, const std::vector<ValuePtr> &)>;
+using TensorStorageInfoPtrList = std::vector<TensorStorageInfoPtr>;
+// unsupported will return {}
+using StridesCalcFunc = std::function<TensorStorageInfoPtrList(const PrimitivePtr &, const std::vector<ValuePtr> &)>;
 using StridesVecotr = std::vector<int64_t>;
 std::vector<int64_t> GetOriStrides(const std::vector<int64_t> &shape);
 bool IsContiguous(const ShapeVector &shape, const std::vector<int64_t> &strides);

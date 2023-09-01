@@ -21,7 +21,7 @@
 namespace mindspore::ops {
 constexpr size_t kCopyInputsNum = 2;
 
-TensorStorageInfoPtr CopyWithSliceCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+TensorStorageInfoPtrList CopyWithSliceCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (inputs.size() != kCopyInputsNum) {
     MS_LOG(EXCEPTION) << "inputs num is invalid, num:" << inputs.size();
   }
@@ -56,7 +56,7 @@ TensorStorageInfoPtr CopyWithSliceCalc(const PrimitivePtr &prim, const std::vect
                       << self_tensor->data_type() << ",  src_tensor->data_type:" << src_tensor->data_type();
   }
 
-  return storage_info;
+  return {storage_info};
 }
 
 REG_VIEW_STRIDES_CALC_FUN(CopyWithSlice, CopyWithSliceCalc);
