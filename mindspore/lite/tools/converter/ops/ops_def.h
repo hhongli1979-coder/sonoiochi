@@ -54,6 +54,7 @@ ADD_CONVERTER_ONLY_OP(MegatronScaledMaskedSoftmax);
 ADD_CONVERTER_ONLY_OP(Shrink);
 ADD_CONVERTER_ONLY_OP(TfIdfVectorizer);
 ADD_CONVERTER_ONLY_OP(MVN);
+ADD_CONVERTER_ONLY_OP(SwinAttentionFFNV2);
 }  // namespace lite
 }  // namespace mindspore
 
