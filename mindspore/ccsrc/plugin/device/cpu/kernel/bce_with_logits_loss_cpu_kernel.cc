@@ -24,7 +24,6 @@
 #include "mindspore/core/ops/nn_ops.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32/bce_with_logits_loss_fp32.h"
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
-#include "mindspore/core/ops/bce_with_logits_loss.h"
 
 namespace mindspore {
 namespace kernel {
@@ -43,8 +42,6 @@ bool BCEWithLogitsLossCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
     MS_LOG(ERROR) << "For 'BCEWithLogitsLoss', it's kernel name invalid, got " << kernel_name_;
     return false;
   }
-  auto kernel_ptr = std::make_shared<ops::BCEWithLogitsLoss>(base_operator->GetPrim());
-  const auto reduction = kernel_ptr->get_reduction();
   if (reduction == NONE) {
     reduction_ = kNone;
     is_reduction_ = false;
