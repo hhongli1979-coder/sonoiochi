@@ -43,6 +43,8 @@ using mindspore::profiler::ProfilerManager;
 namespace mindspore {
 namespace pynative {
 namespace {
+const mindspore::HashMap<std::string, mindspore::HashMap<size_t, std::string>> kSliceOpInputToAttr = {
+  {kBroadcastToOpName, {{0, ops::kShape}}}};
 const std::set<std::string> kVmOperators = {"InsertGradientOf", "StopGradient", "HookBackward", "CellBackwardHook"};
 constexpr char kBegin[] = "Begin";
 constexpr char kEnd[] = "End";
@@ -268,6 +270,46 @@ KernelTaskType GetViewOpTaskType(const std::string &op_name) {
   }
   return KernelTaskType::kNORMAL_VIEW_TASK;
 }
+
+void EmplaceSliceInputs(const FrontendOpRunInfoPtr &op_run_info, const std::vector<ValuePtr> &input_values,
+                        const SliceOpInfoPtr &slice_op_info) {
+  for (auto idx : slice_op_info->data_indexs) {
+    if (idx >= input_values.size()) {
+      MS_LOG(EXCEPTION) << "data_idx is out of bounds, data_idx:" << idx
+                        << " input_values.size():" << input_values.size();
+    }
+    (void)op_run_info->op_grad_info->input_value.emplace_back(input_values[idx]);
+  }
+
+  mindspore::HashMap<size_t, std::string> input_to_attr;
+  auto iter = kSliceOpInputToAttr.find(op_run_info->base_op_run_info.op_name);
+  if (iter != kSliceOpInputToAttr.end()) {
+    input_to_attr = iter->second;
+  }
+
+  for (size_t i = 0; i < slice_op_info->slice_index_inputs.size(); i++) {
+    auto slice_index = slice_op_info->slice_index_inputs[i];
+    ValuePtr v = nullptr;
+    if (slice_index->is_int()) {
+      v = MakeValue(slice_index->int_value());
+    } else {
+      v = MakeValue(slice_index->vec_value());
+    }
+
+    auto idx_iter = input_to_attr.find(i);
+    if (idx_iter == input_to_attr.end()) {
+      (void)op_run_info->op_grad_info->input_value.emplace_back(v);
+      continue;
+    }
+
+    MS_EXCEPTION_IF_NULL(op_run_info->op_grad_info->op_prim);
+    const auto &attr_name = idx_iter->second;
+    op_run_info->op_grad_info->op_prim->set_attr(attr_name, v);
+  }
+
+  op_run_info->input_size = op_run_info->op_grad_info->input_value.size();
+  PyNativeAlgo::PyParser::PrepareOpGradInfo(op_run_info);
+}
 }  // namespace
 
 void ForwardExecutor::ClearForwardTask() {
@@ -461,7 +503,6 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
   InferOutputAbstract(op_run_info);
 
   CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
-
   auto view_value = op_run_info->op_grad_info->input_value[0];
   MS_EXCEPTION_IF_NULL(view_value);
   auto view_input_tensor = view_value->cast<tensor::TensorPtr>();
@@ -518,44 +559,42 @@ ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_
   }
 
   MS_LOG(DEBUG) << "Start";
-
   auto intermediate_tensor = input_values;
   auto last_tensor = input_values[0];
 
   for (size_t i = 0; i < slice_op_infos.size(); i++) {
-    auto view_op_info = slice_op_infos[i];
-    MS_EXCEPTION_IF_NULL(view_op_info);
-
-    auto data_idx = view_op_info->data_index;
-    if (data_idx >= intermediate_tensor.size()) {
-      MS_LOG(EXCEPTION) << "data_idx is out of bounds, data_idx:" << data_idx
+    auto slice_op_info = slice_op_infos[i];
+    MS_EXCEPTION_IF_NULL(slice_op_info);
+    MS_EXCEPTION_IF_CHECK_FAIL(!slice_op_info->data_indexs.empty(), "data_indexs can not be empty");
+    auto first_data_idx = slice_op_info->data_indexs[0];
+    if (first_data_idx >= intermediate_tensor.size()) {
+      MS_LOG(EXCEPTION) << "data_idx is out of bounds, data_idx:" << first_data_idx
                         << " intermediate_tensor.size():" << intermediate_tensor.size();
     }
 
-    std::vector<ValuePtr> inputs;
-    (void)inputs.emplace_back(intermediate_tensor[data_idx]);
-    (void)std::transform(view_op_info->slice_index_inputs.cbegin(), view_op_info->slice_index_inputs.cend(),
-                         std::back_inserter(inputs), [](const FastValuePtr &v) {
-                           if (v->is_int()) {
-                             return MakeValue(v->int_value());
-                           } else {
-                             return MakeValue(v->vec_value());
-                           }
-                         });
-
     // Only last op need to update stub node.
     auto cur_op_stub_output = (i + 1 == slice_op_infos.size() ? stub_output : nullptr);
-    auto op_run_info = GenerateSliceOpRunInfo(view_op_info->slice_op_name, inputs, cur_op_stub_output);
-    PyNativeAlgo::Common::StubNodeToValue(op_run_info);
+    auto op_run_info = GenerateSliceOpRunInfo(slice_op_info->slice_op_name, cur_op_stub_output);
+    if (slice_op_info->slice_op_name == kCastOpName) {
+      // slice_index_inputs of Cast op is type
+      MS_EXCEPTION_IF_CHECK_FAIL(slice_op_info->slice_index_inputs.size() == 1, "Size of cast type input should be 1");
+      auto type_value = slice_op_info->slice_index_inputs[0];
+      MS_EXCEPTION_IF_CHECK_FAIL(type_value->is_int(), "type_value should be int.");
+      auto type_id = static_cast<TypeId>(type_value->int_value());
+      cast_operation()->DoNormalCast(op_run_info, intermediate_tensor[first_data_idx], type_id);
+    } else {
+      EmplaceSliceInputs(op_run_info, intermediate_tensor, slice_op_info);
+      PyNativeAlgo::Common::StubNodeToValue(op_run_info);
 
-    auto strides_calc_info =
-      ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
-    if (!strides_calc_info.has_value()) {
-      MS_LOG(DEBUG) << "op:" << op_run_info->base_op_run_info.op_name << " is not view.";
-      continue;
+      auto strides_calc_info =
+        ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
+      if (!strides_calc_info.has_value()) {
+        MS_LOG(DEBUG) << "op:" << op_run_info->base_op_run_info.op_name << " is not view.";
+        continue;
+      }
+      ProcessViewOp(op_run_info, strides_calc_info.value());
     }
-    ProcessViewOp(op_run_info, strides_calc_info.value());
-    intermediate_tensor[data_idx] = op_run_info->real_out;
+    intermediate_tensor[first_data_idx] = op_run_info->real_out;
     last_tensor = op_run_info->real_out;
   }
   MS_LOG(DEBUG) << "End";
@@ -637,6 +676,9 @@ void ForwardExecutor::OpRunInfoUsePrimC(const FrontendOpRunInfoPtr &op_run_info)
 PrimitivePtr ForwardExecutor::GetSlicePrimFromCache(const std::string &op_name) {
   auto iter = slice_prim_cache_.find(op_name);
   if (iter != slice_prim_cache_.end()) {
+    if (kSliceOpInputToAttr.find(op_name) != kSliceOpInputToAttr.end()) {
+      return std::make_shared<Primitive>(*iter->second);
+    }
     return iter->second;
   }
 
@@ -654,23 +696,22 @@ PrimitivePtr ForwardExecutor::GetSlicePrimFromCache(const std::string &op_name) 
 }
 
 FrontendOpRunInfoPtr ForwardExecutor::GenerateSliceOpRunInfo(const std::string &op_name,
-                                                             const std::vector<ValuePtr> &inputs,
                                                              const stub::StubNodePtr &stub_output) {
   const auto &op_run_info = std::make_shared<FrontendOpRunInfo>();
   op_run_info->base_op_run_info.op_name = op_name;
   op_run_info->requires_grad = grad()->RequiresGrad();
-  // 需不需要use_dynamic_shape_process
+  op_run_info->base_op_run_info.device_target = device_target_;
+
+  if (op_name == kCastOpName) {
+    // Cast prim will be set in DoNormalCast.
+    return op_run_info;
+  }
 
   // BroadCastTo需要设置属性，暂时每次create
   if (op_run_info->requires_grad) {
     op_run_info->op_grad_info->op_prim = GetSlicePrimFromCache(op_name);
   }
-  op_run_info->op_grad_info->input_value = inputs;
-  op_run_info->input_size = inputs.size();
   op_run_info->stub_output = stub_output;
-  op_run_info->base_op_run_info.device_target = device_target_;
-  PyNativeAlgo::PyParser::PrepareOpGradInfo(op_run_info);
-
   return op_run_info;
 }
 
