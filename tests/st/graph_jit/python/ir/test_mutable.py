@@ -13,10 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """test mutable"""
-import numpy as np
 import pytest
 from mindspore.common import mutable
-from mindspore.ops import functional as F
 import mindspore.common.dtype as mstype
 from mindspore import Tensor
 from mindspore import jit

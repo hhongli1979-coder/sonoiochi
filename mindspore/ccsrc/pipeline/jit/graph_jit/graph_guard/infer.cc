@@ -118,6 +118,9 @@ static std::map<mindspore::TypeId, std::string> g_type2attr = {
   {mindspore::kNumberTypeComplex64, "complex64"}, {mindspore::kNumberTypeComplex128, "complex128"},
 };
 
+static py::object MakeObjectFromAbstract(const mindspore::abstract::BaseShapePtr &base_shape,
+                                         const mindspore::TypePtr &type, bool *is_abstract);
+
 static py::object CreateMetaTensor(const ShapeVector &shape, const mindspore::TypePtr &type) {
   mindspore::TypePtr dtype;
   if (type->isa<mindspore::TensorType>()) {
@@ -167,6 +170,58 @@ static py::object CreateScalar(const mindspore::TypePtr &type) {
   }
 }
 
+static py::object CreateTuple(const mindspore::abstract::BaseShapePtr &base_shape, const mindspore::TypePtr &type,
+                              bool *is_abstract) {
+  bool dynamic;
+  mindspore::abstract::SequenceShapePtr shape_tuple;
+  size_t elem_count = 0;
+  auto type_tuple = type->cast_ptr<mindspore::Tuple>();
+  if (base_shape->isa<mindspore::abstract::DynamicSequenceShape>()) {
+    dynamic = true;
+    elem_count = type_tuple->elements().size();
+  } else {
+    dynamic = false;
+    shape_tuple = base_shape->cast<mindspore::abstract::TupleShapePtr>();
+    elem_count = shape_tuple->size();
+  }
+  py::tuple tuple = py::tuple(elem_count);
+  for (size_t it = 0; it < elem_count; ++it) {
+    bool is_abstract_obj = false;
+    auto tensor_it =
+      MakeObjectFromAbstract(dynamic ? base_shape : (*shape_tuple)[it], type_tuple->elements()[it], &is_abstract_obj);
+    Py_INCREF(tensor_it.ptr());
+    PyTuple_SetItem(tuple.ptr(), it, tensor_it.ptr());
+    *is_abstract |= is_abstract_obj;
+  }
+  return tuple;
+}
+
+static py::object CreateList(const mindspore::abstract::BaseShapePtr &base_shape, const mindspore::TypePtr &type,
+                             bool *is_abstract) {
+  bool dynamic;
+  mindspore::abstract::SequenceShapePtr shape_list;
+  size_t elem_count = 0;
+  auto type_list = type->cast_ptr<mindspore::List>();
+  if (base_shape->isa<mindspore::abstract::DynamicSequenceShape>()) {
+    dynamic = true;
+    elem_count = type_list->elements().size();
+  } else {
+    dynamic = false;
+    shape_list = base_shape->cast<mindspore::abstract::ListShapePtr>();
+    elem_count = shape_list->size();
+  }
+  py::list list = py::list(elem_count);
+  for (size_t it = 0; it < elem_count; ++it) {
+    bool is_abstract_obj = false;
+    auto tensor_it =
+      MakeObjectFromAbstract(dynamic ? base_shape : (*shape_list)[it], type_list->elements()[it], &is_abstract_obj);
+    Py_INCREF(tensor_it.ptr());
+    PyList_SetItem(list.ptr(), it, tensor_it.ptr());
+    *is_abstract |= is_abstract_obj;
+  }
+  return list;
+}
+
 static py::object MakeObjectFromAbstract(const mindspore::abstract::BaseShapePtr &base_shape,
                                          const mindspore::TypePtr &type, bool *is_abstract) {
   *is_abstract = false;
@@ -176,31 +231,30 @@ static py::object MakeObjectFromAbstract(const mindspore::abstract::BaseShapePtr
     *is_abstract = true;
     return CreateScalar(type);
   } else if (base_shape->isa<mindspore::abstract::TupleShape>() && type->isa<mindspore::Tuple>()) {
-    auto shape_tuple = base_shape->cast_ptr<mindspore::abstract::TupleShape>();
-    auto type_tuple = type->cast_ptr<mindspore::Tuple>();
-    py::tuple tuple = py::tuple(shape_tuple->size());
-    for (size_t it = 0; !(*is_abstract) && it < shape_tuple->size(); ++it) {
-      auto tensor_it = MakeObjectFromAbstract((*shape_tuple)[it], (*type_tuple)[it], is_abstract);
-      Py_INCREF(tensor_it.ptr());
-      PyTuple_SetItem(tuple.ptr(), it, tensor_it.ptr());
-    }
-    return tuple;
+    return CreateTuple(base_shape, type, is_abstract);
   } else if (base_shape->isa<mindspore::abstract::ListShape>() && type->isa<mindspore::List>()) {
-    auto shape_list = base_shape->cast_ptr<mindspore::abstract::ListShape>();
-    auto type_list = type->cast_ptr<mindspore::List>();
-    py::list list = py::list(shape_list->size());
-    for (size_t it = 0; !(*is_abstract) && it < shape_list->size(); ++it) {
-      auto tensor_it = MakeObjectFromAbstract((*shape_list)[it], (*type_list)[it], is_abstract);
-      Py_INCREF(tensor_it.ptr());
-      PyList_SetItem(list.ptr(), it, tensor_it.ptr());
-    }
-    return list;
+    return CreateList(base_shape, type, is_abstract);
   } else if (base_shape->isa<mindspore::abstract::NoShape>() && type->isa<mindspore::TypeNone>()) {
     // AbstractNone indicates there is no output for this CNode node.
     return py::cast<py::object>(Py_None);
   } else if (type->isa<mindspore::Monad>()) {
     // Return monad abstract if it is monad type.
     return py::cast<py::object>(nullptr);
+  } else if (base_shape->isa<mindspore::abstract::DynamicSequenceShape>()) {
+    *is_abstract = true;
+    if (type->isa<mindspore::Tuple>()) {
+      return CreateTuple(base_shape, type, is_abstract);
+    } else if (type->isa<mindspore::List>()) {
+      return CreateList(base_shape, type, is_abstract);
+    } else if (type->isa<mindspore::TensorType>()) {
+      return CreateMetaTensor({-2}, type);
+    } else if (type->isa<mindspore::Number>()) {
+      return CreateScalar(type);
+    } else {
+      MS_LOG(EXCEPTION) << "Evaluator return invalid shape " << base_shape->ToString() << " or type. "
+                        << type->ToString();
+      return py::cast<py::object>(nullptr);
+    }
   } else {
     MS_LOG(EXCEPTION) << "Evaluator return invalid shape " << base_shape->ToString() << " or type. "
                       << type->ToString();
