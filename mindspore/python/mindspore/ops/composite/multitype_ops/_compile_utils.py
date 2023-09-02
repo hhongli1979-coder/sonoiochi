@@ -70,21 +70,6 @@ class ValueTransferType(IntEnum):
     kGatherND = 9
     kScatterNdUpdate = 10
     kReshape = 11
-<<<<<<< HEAD
-    kScatterND = 12
-    kNumberToTensor = 13
-    kHandleSequenceValue = 14
-    kByPass = 15
-    kReSetItemByIndex = 16
-    kCopySlice = 17
-    kSetItemByBool = 18
-    kEmptyTensor = 19
-    kSetItemByEllipsis = 20
-    kFormatIndexTensor = 21
-    kGetitemByBoolTensor = 22
-    kSetitemByBoolTensor = 23
-    kRaiseIndexError = 24
-=======
     kSelectView = 12
     kUnsqueeze = 13
     kCopyView = 14
@@ -102,7 +87,6 @@ class ValueTransferType(IntEnum):
     kSetitemByBoolTensor = 26
     kJustReturn = 27
     kRaiseIndexError = 28
->>>>>>> 69e8f3a6973 (slice)
 
 
 def data_update(transfer_types, args, data, new_index, value=None):
@@ -110,17 +94,14 @@ def data_update(transfer_types, args, data, new_index, value=None):
     We finally generate a new tensor when handling tensor getitem/setitem
     by transfer data and value with index.
     """
+    origin_data = data
     for transfer_type, arg in zip(transfer_types, args):
         if transfer_type == ValueTransferType.kUnknown:
             raise IndexError(f"Inlvaid transfer type {transfer_type}.")
         if transfer_type <= ValueTransferType.kScatterND:
-<<<<<<< HEAD
-            data = data_update_by_ops(transfer_type, arg, data, new_index, value)
-=======
             data = data_update_by_ops(transfer_type, arg, data, new_index, origin_data, value)
         if transfer_type == ValueTransferType.kJustReturn:
             return _convert_stub(arg)
->>>>>>> 69e8f3a6973 (slice)
         if transfer_type == ValueTransferType.kSetItemByBool:
             return tensor_setitem_by_bool(data, new_index, value)
         if transfer_type == ValueTransferType.kCopySlice:
@@ -144,7 +125,7 @@ def data_update(transfer_types, args, data, new_index, value=None):
     return data
 
 
-def data_update_by_ops(transfer_type, arg, data, new_index, value=None):
+def data_update_by_ops(transfer_type, arg, data, new_index, origin_data,value=None):
     """
     Generate a new tensor when handling tensor getitem/setitem
     by ops.
@@ -177,8 +158,10 @@ def data_update_by_ops(transfer_type, arg, data, new_index, value=None):
         data = F.gather(data, new_index, 0)
     elif transfer_type == ValueTransferType.kExpandDims:
         data = F.expand_dims(data, 0)
+    elif transfer_type == ValueTransferType.kUnsqueeze:
+        data = F.unsqueeze(data, arg)
     elif transfer_type == ValueTransferType.kStrideSlice:
-        data = F.strided_slice(data, arg[0], arg[1], arg[2])
+        data = strided_slice(data, arg[0], arg[1], arg[2])
     else:
         raise IndexError(f"Inlvaid transfer type {transfer_type}.")
     return data
