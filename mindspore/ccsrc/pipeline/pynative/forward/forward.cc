@@ -492,13 +492,13 @@ void ForwardExecutor::RunContiguousTask(const tensor::TensorPtr &tensor, bool en
 bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
                                     const ops::StridesCalcFunc &strides_calc_func) {
   MS_LOG(DEBUG) << "Start, op:" << op_run_info->base_op_run_info.op_name;
-  auto storage_info = strides_calc_func(op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_value);
-  if (storage_info.empty()) {
+  auto storage_infos = strides_calc_func(op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_value);
+  if (storage_infos.empty()) {
     MS_LOG(DEBUG) << "Not View op " << op_run_info->base_op_run_info.op_name;
     return false;
   }
   // storage_info is vector, but now it only supports size = 1
-  MS_LOG(INFO) << "View op " << op_run_info->base_op_run_info.op_name << "  " << storage_info[0]->ToString();
+  MS_LOG(INFO) << "View op " << op_run_info->base_op_run_info.op_name << "  " << storage_infos[0]->ToString();
   op_run_info->is_view_op = true;
   InferOutputAbstract(op_run_info);
 
@@ -509,13 +509,13 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
   MS_EXCEPTION_IF_NULL(view_input_tensor);
 
   // Generate output abs by storage_info.
-  op_run_info->base_op_run_info.abstract =
-    abstract::MakeAbstractTensor(std::make_shared<abstract::Shape>(storage_info[0]->shape), view_input_tensor->Dtype());
+  op_run_info->base_op_run_info.abstract = abstract::MakeAbstractTensor(
+    std::make_shared<abstract::Shape>(storage_infos[0]->shape), view_input_tensor->Dtype());
   UpdateOutputStubNodeAbs(op_run_info);
-  CreateInputAddressForViewOp(view_input_tensor, op_run_info);
+  CreateInputAddressForViewOp(view_input_tensor, op_run_info, 0);
 
   KernelTaskType task_type = GetViewOpTaskType(op_run_info->base_op_run_info.op_name);
-  PrepareViewOpOutputs(op_run_info, view_input_tensor, storage_info[0]);
+  PrepareViewOpOutputs(op_run_info, view_input_tensor, storage_infos[0]);
   if (op_run_info->requires_grad) {
     const auto &top_cell = grad()->top_cell();
     for (size_t index = 0; index < op_run_info->input_size; ++index) {
@@ -524,7 +524,7 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
     }
   }
   if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
-    if (task_type == KernelTaskType::NORMAL_VIEW_TASK && !op_run_info->requires_grad) {
+    if (task_type == KernelTaskType::kNORMAL_VIEW_TASK && !op_run_info->requires_grad) {
       return true;
     }
     DispatchViewKernelTask(op_run_info, task_type);
@@ -1029,12 +1029,7 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,
 }
 
 void ForwardExecutor::CreateInputAddressForViewOp(const tensor::TensorPtr &input_tensor,
-                                                  const FrontendOpRunInfoPtr &op_run_info) {
-  MS_EXCEPTION_IF_NULL(input_tensor);
-
-  // Default view output reuse first input storage info.
-  const size_t input_idx = 0;
-  auto input_tensor = op_run_info->base_op_run_info.input_tensor[input_idx];
+                                                  const FrontendOpRunInfoPtr &op_run_info, const size_t &input_idx) {
   MS_EXCEPTION_IF_NULL(input_tensor);
   auto check_device_address = [&]() {
     return input_tensor->address_future() != nullptr || input_tensor->device_address() != nullptr;
@@ -1123,7 +1118,7 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   auto output_tensor = std::make_shared<tensor::Tensor>(input_tensor->data_type(), storage_info->shape);
   output_tensor->set_storage_info(storage_info);
   output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
-  output_tensor->set_contiguous_callback([this](const tensor::Tensor *tensor) { RefreshTensorContiguous(tensor); });
+  output_tensor->set_contiguous_callback([this](const tensor::TensorPtr &tensor) { RefreshTensorContiguous(tensor); });
 
   if (input_tensor->address_future() != nullptr) {
     output_tensor->set_address_future(input_tensor->address_future());
