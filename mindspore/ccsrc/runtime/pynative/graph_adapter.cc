@@ -17,6 +17,7 @@
 #include "runtime/pynative/graph_adapter.h"
 
 #include <string>
+#include <map>
 #include <memory>
 #include <vector>
 #include "ir/tensor.h"
@@ -222,6 +223,68 @@ void GraphAdapter::GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph
   }
   graph->set_attr(kAttrBpropValueNodeRefCount, MakeValue(value_node_ref_count_list));
   graph->set_attr(kAttrValueNodeForwardOuputFlags, MakeValue(value_node_forward_output_flags));
+}
+
+void GraphAdapter::GenerateRefCountForBpropParameter(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  std::map<tensor::TensorPtr, size_t> tensor_ref_counts;
+  const auto &nodes = graph->execution_order();
+  for (const auto &node : nodes) {
+    std::vector<KernelWithIndex> inputs;
+    common::AnfAlgo::GetRealInputs(node, &inputs);
+    for (auto &input_with_index : inputs) {
+      MS_EXCEPTION_IF_NULL(input_with_index.first);
+      if (!input_with_index.first->isa<Parameter>()) {
+        continue;
+      }
+      auto parameter = input_with_index.first->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(parameter);
+      if (parameter->has_user_data(kUserDataForwardOutput)) {
+        auto value = parameter->user_data<Value>(kUserDataForwardOutput);
+        MS_EXCEPTION_IF_NULL(value);
+        if (!value->isa<tensor::Tensor>()) {
+          MS_LOG(EXCEPTION) << "Forward output is not a Tensor";
+        }
+        auto tensor = value->cast<tensor::TensorPtr>();
+        MS_EXCEPTION_IF_NULL(tensor);
+        tensor_ref_counts[tensor] += 1;
+        MS_LOG(DEBUG) << "RefCount for Parameter " << parameter->name() << " is " << tensor_ref_counts[tensor];
+      }
+    }
+  }
+
+  for (auto &[tensor, ref_count] : tensor_ref_counts) {
+    MS_EXCEPTION_IF_NULL(tensor);
+    auto device_sync = tensor->device_address();
+    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+    if (device_address->GetDeviceType() == device::DeviceType::kCPU) {
+      MS_LOG(DEBUG) << "Skip generate ref count for cpu tensor";
+      continue;
+    }
+    auto tensor_ref_info = std::make_shared<tensor::TensorRefInfo>(ref_count);
+    tensor->set_user_data(kUserDataTensorRefInfo, tensor_ref_info);
+  }
+}
+
+void GraphAdapter::ResetForwardOutputRefCountInBpropGraph(const KernelGraphPtr &graph, bool no_control_flow) {
+  if (!no_control_flow) {
+    MS_LOG(DEBUG) << "Skip for control flow";
+    return;
+  }
+  auto parameters = graph->parameters();
+  for (const auto &parameter : parameters) {
+    auto tensor = AnfAlgo::GetForwardOutputTensorFromParameter(parameter);
+    if (tensor == nullptr) {
+      continue;
+    }
+    if (!tensor->has_user_data(kUserDataTensorRefInfo)) {
+      MS_LOG(DEBUG) << "Don't have ref_info for cpu tensor";
+      continue;
+    }
+    auto tensor_ref_info = tensor->user_data<tensor::TensorRefInfo>(kUserDataTensorRefInfo);
+    MS_EXCEPTION_IF_NULL(tensor_ref_info);
+    tensor_ref_info->ResetRefCount();
+  }
 }
 
 void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,

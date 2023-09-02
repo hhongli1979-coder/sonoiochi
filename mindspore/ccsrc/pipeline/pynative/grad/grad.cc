@@ -176,6 +176,11 @@ void SetGraphInputArgs(const std::vector<ValuePtr> &input_vec, const pipeline::R
       MS_EXCEPTION_IF_NULL(graph_params[i]);
       auto param_ptr = (graph_params[i])->cast_ptr<Parameter>();
       MS_EXCEPTION_IF_NULL(param_ptr);
+      if (param_ptr->has_user_data(kUserDataForwardOutput)) {
+        auto value = param_ptr->user_data<Value>(kUserDataForwardOutput);
+        arg_list->push_back(value);
+        continue;
+      }
       if (!param_ptr->has_default()) {
         MS_LOG(EXCEPTION) << "Parameter[" << i << "] has no default param, " << param_ptr->DebugString();
       }
@@ -398,6 +403,44 @@ void KPynativeGraph(const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr, con
   grad_param->source_fg = graph_grad_info->ori_graph;
   grad_param->graph_cache_key = std::to_string(graph_grad_info->graph_id);
   auto_grad_cell_ptr->KPynativeWithFProp(grad_param);
+}
+
+void ReplaceValueNodeWithParameter(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(manager);
+  auto tr = manager->Transact();
+  auto node_list = TopoSort(graph->get_return());
+  for (auto &node : node_list) {
+    if (!node->isa<CNode>()) {
+      MS_LOG(DEBUG) << "Not cnode " << node->DebugString();
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    auto input_num = common::AnfAlgo::GetInputNum(cnode);
+    for (size_t i = 0; i < input_num; ++i) {
+      auto input = common::AnfAlgo::GetInputNode(cnode, i);
+      if (input->isa<ValueNode>()) {
+        auto value_node = input->cast<ValueNodePtr>();
+        auto value = value_node->value();
+        MS_EXCEPTION_IF_NULL(value);
+        if (value->isa<tensor::Tensor>()) {
+          auto tensor = value->cast<tensor::TensorPtr>();
+          if (tensor->is_forward_output()) {
+            // Do replace ValueNode to Parameter
+            auto new_parameter = graph->add_parameter();
+            MS_EXCEPTION_IF_NULL(new_parameter);
+            new_parameter->set_abstract(tensor->ToAbstract()->Broaden());
+            new_parameter->set_name(new_parameter->UniqueName());
+            new_parameter->set_user_data(kUserDataForwardOutput, value);
+            tr.Replace(value_node, new_parameter);
+            MS_LOG(DEBUG) << "Replace ValueNode " << value_node->ToString() << " with Parameter "
+                          << new_parameter->name();
+          }
+        }
+      }
+    }
+  }
+  tr.Commit();
 }
 }  // namespace
 
@@ -992,6 +1035,10 @@ void GradExecutor::GetGradGraph(const autograd::GradAttr &grad_attr, const std::
     PyNativeAlgo::Common::ProcessTupleParam(bprop_graph, top_input_args_info_->input_size);
   }
   top_cell()->SaveForwardOutputTensorInfoInBpropGraph(resource->func_graph());
+
+  ReplaceValueNodeWithParameter(bprop_graph, manager);
+  top_cell()->set_initial_graph_param_size(bprop_graph->parameters().size());
+
   PyNativeAlgo::Common::DumpGraphIR("launch_bprop_graph.ir", bprop_graph);
   resource->SetBackendAsync([]() { return compile::CreateBackend(); });
   MS_LOG(DEBUG) << "Start task emit action";

@@ -28,10 +28,12 @@ class GraphAdapter {
  public:
   static void UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph, const device::DeviceContext *device_context,
                                               bool no_control_flow);
+  static void ResetForwardOutputRefCountInBpropGraph(const KernelGraphPtr &graph, bool no_control_flow);
   static void ReplaceGraphParameterProperties(const KernelGraphPtr &graph,
                                               const std::vector<tensor::TensorPtr> &input_tensors,
                                               const device::DeviceContext *device_context);
   static void GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph);
+  static void GenerateRefCountForBpropParameter(const KernelGraphPtr &graph);
   static void ClearForwardOutputValueNodeDeviceAddress(const KernelGraphPtr &graph);
   static void RemoveUnusedValueNodes(const KernelGraphPtr &graph);
   static void HandleHeterogeneousTensors(const std::vector<std::vector<tensor::TensorPtr>> &tensors,
