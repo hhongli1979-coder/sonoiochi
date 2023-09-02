@@ -27,7 +27,7 @@ static py::object GetConfig(const py::object &dict, const std::string &key) {
 }
 
 static bool CheckConfigBoolValue(const py::object &c, const std::string &key, bool default_value = false) {
-  py::object o = GetConfig(c, key.c_str());
+  py::object o = GetConfig(c, key);
   PyObject *value = o.ptr();
   if (value == Py_None) {
     return default_value;
@@ -36,7 +36,7 @@ static bool CheckConfigBoolValue(const py::object &c, const std::string &key, bo
 }
 
 static int CheckConfigIntValue(const py::object &c, const std::string &key, int default_value = 0) {
-  py::object o = GetConfig(c, key.c_str());
+  py::object o = GetConfig(c, key);
   PyObject *value = o.ptr();
   if (value == Py_None) {
     return default_value;
