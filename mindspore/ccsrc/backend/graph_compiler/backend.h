@@ -87,6 +87,8 @@ class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
 
   void RunContiguousTask(const tensor::TensorPtr &tensor, bool enable_async) override;
 
+  device::DeviceAddressPtr RunContiguousTaskByAddress(const device::DeviceAddressPtr &old_device_address,
+                                                      const TensorStorageInfoPtr &old_storage_info, bool enable_async);
   // Sync default stream in PyNative mode.
   void SyncStream();
 

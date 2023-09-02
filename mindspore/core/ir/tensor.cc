@@ -882,15 +882,13 @@ bool Tensor::ValueEqual(const Tensor &tensor) const {
 }
 
 void Tensor::ExecuteLazyTask() const {
-  if (storage_info_ != nullptr && contiguous_callback_ != nullptr) {
-    auto this_tensor = std::make_shared<Tensor>(*this);
-    contiguous_callback_(this_tensor);
-    this->device_sync_ = this_tensor->device_address();
-    this->storage_info_ = nullptr;
-  }
-
   if (lazy_callback_ != nullptr) {
     lazy_callback_();
+  }
+
+  if (storage_info_ != nullptr && contiguous_callback_ != nullptr) {
+    this->device_sync_ = contiguous_callback_(this->device_address(), this->storage_info());
+    this->storage_info_ = nullptr;
   }
 }
 
