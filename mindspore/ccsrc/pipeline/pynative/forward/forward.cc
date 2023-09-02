@@ -524,15 +524,14 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
     CreateViewOutputTensor(op_run_info, view_input_tensor, storage_infos[i]);
   }
 
-  for (auto &output_tensor : op_run_info->base_op_run_info.output_tensors) {
-    MS_EXCEPTION_IF_NULL(output_tensor);
-    (void)output_values.emplace_back(output_tensor);
-  }
-
   if (op_run_info->base_op_run_info.output_tensors.size() == 1) {
     op_run_info->real_out = op_run_info->base_op_run_info.output_tensors[0];
   } else {
     std::vector<ValuePtr> output_values;
+    for (auto &output_tensor : op_run_info->base_op_run_info.output_tensors) {
+      MS_EXCEPTION_IF_NULL(output_tensor);
+      (void)output_values.emplace_back(output_tensor);
+    }
     const auto &output_tensors = op_run_info->base_op_run_info.output_tensors;
     std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(output_values),
                    [](const auto &t) { return t; });
@@ -657,8 +656,7 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   auto strides_calc_info =
     ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
   // Ascend Op not support, We will remove it next week;
-  if (!(op_run_info->base_op_run_info.device_target == kAscendDevice) && strides_calc_info.has_value() &&
-      ProcessViewOp(op_run_info, strides_calc_info.value())) {
+  if (strides_calc_info.has_value() && ProcessViewOp(op_run_info, strides_calc_info.value())) {
     return;
   }
 #endif

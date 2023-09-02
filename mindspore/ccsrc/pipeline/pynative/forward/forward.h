@@ -147,6 +147,7 @@ class ForwardExecutor {
   void RunContiguousTask(const tensor::TensorPtr &tensor, bool enable_async);
   PrimitivePtr GetSlicePrimFromCache(const std::string &op_name);
   FrontendOpRunInfoPtr GenerateSliceOpRunInfo(const std::string &op_name, const stub::StubNodePtr &stub_output);
+  void CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info, const TensorStorageInfoPtrList &storage_infos);
 
  private:
   bool init_{false};
