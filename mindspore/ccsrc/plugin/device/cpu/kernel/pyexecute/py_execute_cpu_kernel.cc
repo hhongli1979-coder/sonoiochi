@@ -144,7 +144,7 @@ void ScalarToRawMemory(const py::object &obj, const KernelTensor *address, size_
   MS_LOG(INTERNAL_EXCEPTION) << "Scalar to raw memory failed!";
 }
 
-void SequenceToWholeRawMemory(const py::sequence &obj, const std::vector<KernelTensor *> &output) {
+void SequenceToWholeRawMemory(const py::sequence &obj, const KernelTensor *output) {
   size_t obj_len = py::len(obj);
   for (size_t i = 0; i < obj_len; ++i) {
     auto element_obj = obj[i];
@@ -180,8 +180,8 @@ void SequenceToRawMemory(const py::sequence &obj, const std::vector<KernelTensor
   SequenceToSeparateMemory(obj, outputs);
 }
 
-  // This function will be moved to runtime compile pass later.
-void ToRawMemory(const py::object &obj, const std::vector<KernelTensor *> &outputs) {
+// This function will be moved to runtime compile pass later.
+void PyExecuteOutputToRawMemory(const py::object &obj, const std::vector<KernelTensor *> &outputs) {
   if (py::isinstance<tensor::Tensor>(obj)) {
     TensorToRawMemory(obj.cast<tensor::TensorPtr>(), outputs[0]);
     return;
