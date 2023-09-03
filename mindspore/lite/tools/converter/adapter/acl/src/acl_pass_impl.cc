@@ -85,6 +85,8 @@ constexpr auto kRemoveRedundantOpPass = "RemoveRedundantOpPass";
 constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr auto kRemoveUnusedAddNodePass = "RemoveUnusedAddNodePass";
 constexpr auto kCustomOpFusionForFlashAttention = "FlashAttentionFusion";
+constexpr auto kCustomOpPromptFlashAttentionFusion = "PromptFlashAttentionFusion";
+constexpr auto kCustomOpIncreFlashAttentionFusion = "IncreFlashAttentionFusion";
 constexpr auto kScalarOpPass = "ScalarOpPass";
 constexpr auto kMakeListPass = "MakeListPass";
 constexpr auto kFuncType = "func_type";
@@ -249,8 +251,8 @@ STATUS AclPassImpl::CommonPass(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Remove single input concat node failed.";
     return lite::RET_ERROR;
   }
-  if (!lite::RunOptimizerPass(func_graph, {kMakeListPass, kScalarOpPass, kRemoveRedundantOpPass,
-                                           kRemoveUnusedAddNodePass, kCustomOpFusionForFlashAttention})) {
+  if (!lite::RunOptimizerPass(func_graph,
+                              {kMakeListPass, kScalarOpPass, kRemoveRedundantOpPass, kRemoveUnusedAddNodePass})) {
     MS_LOG(ERROR) << "Run optimizer pass failed.";
     return lite::RET_ERROR;
   }
@@ -576,6 +578,33 @@ STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
     }
   } else {
     MS_LOG(WARNING) << "Not support fmk type " << fmk_type_;
+  }
+  // flash attention fusion after infer shape
+  if (param_->provider != "ge") {
+    // if provider is ge, it will fusion in anf_transform_for_ge.cc
+    auto plugin_custom_ops = user_options_cfg_.plugin_custom_ops;
+    if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "PromptFlashAttention") != plugin_custom_ops.end()) {
+      MS_LOG(ERROR) << "using PromptFlashAttention";
+      if (!lite::RunOptimizerPass(func_graph, {kCustomOpPromptFlashAttentionFusion})) {
+        MS_LOG(ERROR) << kCustomOpPromptFlashAttentionFusion << " op pass failed.";
+        return lite::RET_ERROR;
+      }
+    }
+    if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "IncreFlashAttention") != plugin_custom_ops.end()) {
+      MS_LOG(ERROR) << "using IncreFlashAttention";
+      if (!lite::RunOptimizerPass(func_graph, {kCustomOpIncreFlashAttentionFusion})) {
+        MS_LOG(ERROR) << kCustomOpIncreFlashAttentionFusion << " op pass failed.";
+        return lite::RET_ERROR;
+      }
+    }
+    if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FlashAttention") != plugin_custom_ops.end() ||
+        find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end()) {
+      MS_LOG(ERROR) << "using FlashAttention";
+      if (!lite::RunOptimizerPass(func_graph, {kCustomOpFusionForFlashAttention})) {
+        MS_LOG(ERROR) << kCustomOpFusionForFlashAttention << " op pass failed.";
+        return lite::RET_ERROR;
+      }
+    }
   }
   MS_LOG(DEBUG) << "Pre proc graph success.";
   return lite::RET_OK;

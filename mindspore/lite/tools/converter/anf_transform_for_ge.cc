@@ -41,6 +41,8 @@
 #include "tools/optimizer/fusion/kv_cache_mgr_concat_fusion.h"
 #include "tools/optimizer/fusion/kv_cache_mgr_load_fusion.h"
 #include "tools/optimizer/fusion/kv_cache_mgr_assign_fusion.h"
+#include "tools/optimizer/fusion/prompt_flash_attention_fusion.h"
+#include "tools/optimizer/fusion/incre_flash_attention.h"
 #include "tools/optimizer/graph/scalar_op_pass.h"
 #include "tools/optimizer/graph/make_list_pass.h"
 
@@ -56,7 +58,18 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
   CHECK_NULL_RETURN(fusion_pm);
 
   std::vector<opt::PassPtr> fusions{std::make_shared<opt::MakeListPass>(), std::make_shared<opt::ScalarOpPass>()};
-  if (param->ascendGeOptionCfg.plugin_custom_ops == "All") {
+  auto plugin_custom_ops = param->ascendGeOptionCfg.plugin_custom_ops;
+  MS_LOG(ERROR) << "plugin_custom_ops: " << plugin_custom_ops;
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "PromptFlashAttention") != plugin_custom_ops.end()) {
+    MS_LOG(INFO) << "using PromptFlashAttention";
+    fusions.push_back(std::make_shared<opt::PromptFlashAttentionFusion>());
+  }
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "IncreFlashAttention") != plugin_custom_ops.end()) {
+    MS_LOG(INFO) << "using IncreFlashAttention";
+    fusions.push_back(std::make_shared<opt::IncreFlashAttentionFusion>());
+  }
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
+      find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "KVCache") != plugin_custom_ops.end()) {
     fusions.push_back(std::make_shared<opt::KVCacheMgrOneBranchFusion>());
     fusions.push_back(std::make_shared<opt::KVCacheMgrConcatFusion>());
     fusions.push_back(std::make_shared<opt::KVCacheMgrLoadFusion>());
