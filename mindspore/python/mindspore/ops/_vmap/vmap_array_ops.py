@@ -1641,13 +1641,6 @@ def get_gather_vmap_rule(prim, axis_size):
 @vmap_rules_getters.register(TensorScatterElements)
 def get_tensor_scatter_elements_vmap_rule(prim, axis_size):
     """VmapRule for TensorScatterElements operations."""
-    if isinstance(prim, str):
-        axis = 0
-        reduction = 'none'
-    else:
-        axis = prim.axis
-        reduction = prim.reduction
-
     def two_dims_are_none(i_bdim, j_no_dim, k_no_dim, axis_size):
         i, i_dim = i_bdim
         j = _broadcast_by_axis(j_no_dim, i_dim, axis_size)
@@ -1672,15 +1665,18 @@ def get_tensor_scatter_elements_vmap_rule(prim, axis_size):
         new_inputs = (i, j, k)
         return new_inputs, i_dim
 
-    def vmap_rule(x_bdim, index_bdim, update_bdim):
-        is_all_none, result = vmap_general_preprocess(
-            prim, x_bdim, index_bdim, update_bdim)
+    def vmap_rule(x_bdim, index_bdim, update_bdim, axis_bdim, reduction_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, index_bdim,
+                                                      update_bdim, axis_bdim,
+                                                      reduction_bdim)
         if is_all_none:
             return result
 
         x, x_dim = x_bdim
         index, index_dim = index_bdim
         update, update_dim = update_bdim
+        axis, _ = axis_bdim
+        reduction, _ = reduction_bdim
 
         numbers = [x_dim, index_dim, update_dim].count(None)
         if numbers == 2:
@@ -1716,7 +1712,7 @@ def get_tensor_scatter_elements_vmap_rule(prim, axis_size):
         # Adapt `axis` to vmap case.
         new_axis = axis + 1 if axis >= out_dim else axis
 
-        out = TensorScatterElements(new_axis, reduction)(x, index, update)
+        out = prim(x, index, update, new_axis, reduction)
         return out, out_dim
 
     return vmap_rule

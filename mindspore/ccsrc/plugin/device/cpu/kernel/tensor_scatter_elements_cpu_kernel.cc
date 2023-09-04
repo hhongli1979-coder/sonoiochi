@@ -16,10 +16,10 @@
 
 #include "plugin/device/cpu/kernel/tensor_scatter_elements_cpu_kernel.h"
 #include <algorithm>
-#include <limits>
 #include <functional>
+#include <limits>
+#include "ops/auto_generate/gen_enum_def.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "mindspore/core/ops/tensor_scatter_elements.h"
 
 namespace mindspore::kernel {
 constexpr size_t kTensorScatterElementsInputsNum = 3;
@@ -37,12 +37,29 @@ struct ReductionAssignment {
 };
 }  // namespace
 
+bool TensorScatterElementsCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
+                                             const std::vector<KernelTensor *> &outputs) {
+  if (!MatchKernelFunc(kernel_name_, inputs, outputs)) {
+    return false;
+  }
+  return true;
+}
+
 int TensorScatterElementsCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
                                               const std::vector<KernelTensor *> &outputs) {
   int ret = 0;
   if ((ret = KernelMod::Resize(inputs, outputs)) != 0) {
     return ret;
   }
+
+  axis_ = inputs[kIndex3]->GetValueWithCheck<int64_t>();
+  auto reduction = static_cast<ops::Reduction>(inputs[kIndex4]->GetValueWithCheck<int64_t>());
+  if (reduction == ops::Reduction::NONE) {
+    reduction_type_ = REDUCTION_ASSIGNMENT;
+  } else if (reduction == ops::Reduction::ADD) {
+    reduction_type_ = REDUCTION_ADD;
+  }
+
   auto input_shape = inputs[kIndex0]->GetShapeVector();
   input_dims_ = input_shape.size();
   if (input_dims_ < 1) {
@@ -169,8 +186,14 @@ bool TensorScatterElementsCpuKernelMod::LaunchKernel(const std::vector<kernel::K
   }
 }
 
-#define TENSOR_SCATTER_ELEMENTS_CPU_REG(MS_T, MS_S, T, S)                                    \
-  KernelAttr().AddInputAttr(MS_T).AddInputAttr(MS_S).AddInputAttr(MS_T).AddOutputAttr(MS_T), \
+#define TENSOR_SCATTER_ELEMENTS_CPU_REG(MS_T, MS_S, T, S) \
+  KernelAttr()                                            \
+    .AddInputAttr(MS_T)                                   \
+    .AddInputAttr(MS_S)                                   \
+    .AddInputAttr(MS_T)                                   \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)    \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)    \
+    .AddOutputAttr(MS_T),                                 \
     &TensorScatterElementsCpuKernelMod::LaunchKernel<T, S>
 
 const std::vector<std::pair<KernelAttr, TensorScatterElementsCpuKernelMod::KernelRunFunc>>
@@ -184,7 +207,6 @@ const std::vector<std::pair<KernelAttr, TensorScatterElementsCpuKernelMod::Kerne
     {TENSOR_SCATTER_ELEMENTS_CPU_REG(kNumberTypeFloat32, kNumberTypeInt32, float, int32_t)},
     {TENSOR_SCATTER_ELEMENTS_CPU_REG(kNumberTypeFloat64, kNumberTypeInt32, double, int32_t)},
     {TENSOR_SCATTER_ELEMENTS_CPU_REG(kNumberTypeInt64, kNumberTypeInt32, int64_t, int32_t)},
-
     {TENSOR_SCATTER_ELEMENTS_CPU_REG(kNumberTypeBool, kNumberTypeInt64, bool, int64_t)},
     {TENSOR_SCATTER_ELEMENTS_CPU_REG(kNumberTypeInt8, kNumberTypeInt64, int8_t, int64_t)},
     {TENSOR_SCATTER_ELEMENTS_CPU_REG(kNumberTypeUInt8, kNumberTypeInt64, uint8_t, int64_t)},
@@ -194,30 +216,6 @@ const std::vector<std::pair<KernelAttr, TensorScatterElementsCpuKernelMod::Kerne
     {TENSOR_SCATTER_ELEMENTS_CPU_REG(kNumberTypeFloat64, kNumberTypeInt64, double, int64_t)},
     {TENSOR_SCATTER_ELEMENTS_CPU_REG(kNumberTypeInt64, kNumberTypeInt64, int64_t, int64_t)}};
   return func_list;
-}
-
-bool TensorScatterElementsCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
-                                             const std::vector<KernelTensor *> &outputs) {
-  if (kernel_name_ != kernel_type_) {
-    MS_LOG(ERROR) << "Need to be " << kernel_type_ << " but got kernel name as " << kernel_name_;
-    return false;
-  }
-
-  std::string reduction = GetValue<std::string>(primitive_->GetAttr(ops::kReduction));
-  if (reduction == "none") {
-    reduction_type_ = REDUCTION_ASSIGNMENT;
-  } else if (reduction == "add") {
-    reduction_type_ = REDUCTION_ADD;
-  } else {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', reduction_type: " << reduction_type_ << " not support now.";
-    return false;
-  }
-
-  if (!MatchKernelFunc(kernel_name_, inputs, outputs)) {
-    return false;
-  }
-
-  return true;
 }
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, TensorScatterElements, []() {

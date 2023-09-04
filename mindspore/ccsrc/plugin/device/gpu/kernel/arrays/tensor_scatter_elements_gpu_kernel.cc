@@ -16,6 +16,7 @@
 
 #include "plugin/device/gpu/kernel/arrays/tensor_scatter_elements_gpu_kernel.h"
 #include "mindspore/core/abstract/utils.h"
+#include "ops/auto_generate/gen_enum_def.h"
 
 namespace mindspore {
 namespace kernel {
@@ -77,16 +78,6 @@ void TensorScatterElementsGpuKernelMod::GetSize() {
 
 bool TensorScatterElementsGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                              const std::vector<KernelTensor *> &outputs) {
-  std::string reduction = GetValue<std::string>(primitive_->GetAttr("reduction"));
-  if (reduction == "none") {
-    type_ = TensorScatterElementsReductionType::REDUCTION_ASSIGNMENT;
-  } else if (reduction == "add") {
-    type_ = TensorScatterElementsReductionType::REDUCTION_ADD;
-  } else {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', reduction type: " << reduction << " not support now.";
-    return false;
-  }
-
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto pair = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!pair.first) {
@@ -150,6 +141,14 @@ int TensorScatterElementsGpuKernelMod::Resize(const std::vector<KernelTensor *> 
   if ((ret = KernelMod::Resize(inputs, outputs)) != KRET_OK) {
     return ret;
   }
+
+  auto reduction = static_cast<ops::Reduction>(inputs[kIndex4]->GetValueWithCheck<int64_t>());
+  if (reduction == ops::Reduction::NONE) {
+    type_ = TensorScatterElementsReductionType::REDUCTION_ASSIGNMENT;
+  } else if (reduction == ops::Reduction::ADD) {
+    type_ = TensorScatterElementsReductionType::REDUCTION_ADD;
+  }
+
   FreeResource();
   sync_resource_ = true;
 
@@ -169,11 +168,9 @@ int TensorScatterElementsGpuKernelMod::Resize(const std::vector<KernelTensor *> 
     return ret;
   }
 
-  if (primitive_->HasAttr(kAttrAxis)) {
-    axis_ = GetValue<int64_t>(primitive_->GetAttr("axis"));
-    if (axis_ < 0) {
-      axis_ += input_dims_;
-    }
+  axis_ = inputs[kIndex3]->GetValueWithCheck<int64_t>();
+  if (axis_ < 0) {
+    axis_ += input_dims_;
   }
 
   ret = AxisCheck();
@@ -223,8 +220,14 @@ bool TensorScatterElementsGpuKernelMod::LaunchKernel(const std::vector<KernelTen
   return true;
 }
 
-#define SCATTER_ELEMENTS_GPU_REG(MS_T, MS_S, T, S)                                           \
-  KernelAttr().AddInputAttr(MS_T).AddInputAttr(MS_S).AddInputAttr(MS_T).AddOutputAttr(MS_T), \
+#define SCATTER_ELEMENTS_GPU_REG(MS_T, MS_S, T, S)     \
+  KernelAttr()                                         \
+    .AddInputAttr(MS_T)                                \
+    .AddInputAttr(MS_S)                                \
+    .AddInputAttr(MS_T)                                \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) \
+    .AddOutputAttr(MS_T),                              \
     &TensorScatterElementsGpuKernelMod::LaunchKernel<T, S>
 
 std::vector<std::pair<KernelAttr, TensorScatterElementsGpuKernelMod::TensorScatterElementsFunc>>

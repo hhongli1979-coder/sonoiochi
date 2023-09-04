@@ -1,0 +1,18 @@
+tensor_scatter_elements:
+    args:
+        data:
+            dtype: tensor
+        indices:
+            dtype: tensor
+        updates:
+            dtype: tensor
+        axis:
+            dtype: int
+            init: 0
+        reduction:
+            dtype: int
+            init: "'NONE'"
+            arg_handler: reduction_to_enum
+    returns:
+        output:
+            dtype: tensor

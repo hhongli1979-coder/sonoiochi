@@ -1,0 +1,11 @@
+tensor_scatter_update:
+    args:
+        input_x:
+            dtype:  tensor
+        indices:
+            dtype: tensor
+        updates:
+            dtype: tensor
+    returns:
+        y:
+            dtype: tensor

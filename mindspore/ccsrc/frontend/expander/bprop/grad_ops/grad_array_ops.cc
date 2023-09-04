@@ -1925,12 +1925,12 @@ REG_BPROP_BUILDER("SegmentMin").SetBody(SegmentMinOrMaxGrad);
 REG_BPROP_BUILDER("TensorScatterElements").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto indices = ib->GetInput(kIndex1);
   auto update = ib->GetInput(kIndex2);
-  auto dout = ib->GetInput(kIndex4);
-  auto axis = ib->GetAttr("axis");
-  auto x_grad = ib->Emit("TensorScatterElements", {dout, indices, ib->ZerosLike(update)},
-                         {{"axis", axis}, {"reduction", ib->GetAttr("reduction")}});
-  auto update_grad = ib->GatherD(dout, ib->EmitValue(axis), indices);
-  return {x_grad, ib->OutZeros(indices), update_grad};
+  auto axis = ib->GetInput(kIndex3);
+  auto reduction = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  auto x_grad = ib->Emit("TensorScatterElements", {dout, indices, ib->ZerosLike(update), axis, reduction});
+  auto update_grad = ib->GatherD(dout, axis, indices);
+  return {x_grad, ib->OutZeros(indices), update_grad, ib->OutZeros(axis), ib->OutZeros(reduction)};
 });
 
 REG_BPROP_BUILDER("ScatterAddWithAxis").SetUnusedInputs({i0, i2, i3}).SetBody(BODYFUNC(ib) {
