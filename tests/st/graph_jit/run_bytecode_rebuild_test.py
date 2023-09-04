@@ -218,6 +218,7 @@ def test_cell_free():
     res2 = cell_free_test()
     jit_mode_pi_disable()
     res1 = cell_free_test()
+    jit_mode_pi_enable()
     assert res1 == res2
 
 
@@ -270,6 +271,7 @@ def test_break_at_loop(a):
     r1 = loop_test(a, 0)
     jit_mode_pi_disable()
     r2 = loop_test(a, 0)
+    jit_mode_pi_enable()
     assert r1 == r2
 
 
@@ -294,6 +296,7 @@ def test_toy_example(a, b):
     r1 = jit(toy_example, mode="PIJit", jit_config=config)(a, b)
     jit_mode_pi_disable()
     r2 = jit(toy_example)(a, b)
+    jit_mode_pi_enable()
     match_array(r1, r2)
 
 
@@ -318,6 +321,7 @@ def test_stack_restore(param):
     res2 = stack_restore_test(param)
     jit_mode_pi_disable()
     res1 = stack_restore_test(param)
+    jit_mode_pi_enable()
     assert res1 == res2
 
 
@@ -371,6 +375,7 @@ def test_try_block(file):
     a = try_catch_block_test(file)
     jit_mode_pi_disable()
     b = try_catch_block_test(file)
+    jit_mode_pi_enable()
     assert a == b
 
 
@@ -399,6 +404,7 @@ def test_with_block(attr):
     jit_mode_pi_disable()
     r2 = with_block_test(o2, 4)
     r2 = (r2, o2.res, o2.enter_set, o2.exit_set)
+    jit_mode_pi_enable()
     assert r1 == r2
 
 
@@ -429,6 +435,7 @@ def test_unpack(c):
     r1 = unpack_test(c)
     jit_mode_pi_disable()
     r2 = unpack_test(c)
+    jit_mode_pi_enable()
     assert r1 == r2
 
 
@@ -460,4 +467,5 @@ def test_unpack2():
     r1 = unpack_test2(1, 2, 3)
     jit_mode_pi_disable()
     r2 = unpack_test2(1, 2, 3)
+    jit_mode_pi_enable()
     assert r1 == r2
