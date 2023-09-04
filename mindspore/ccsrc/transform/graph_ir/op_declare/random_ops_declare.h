@@ -19,6 +19,7 @@
 
 #include "inc/ops/random_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
+#include "transform/graph_ir/custom_op_proto/cust_random_ops.h"
 #include "utils/hash_map.h"
 
 DECLARE_OP_ADAPTER(DropOutGenMask)
@@ -42,8 +43,8 @@ DECLARE_OP_USE_OUTPUT(TruncatedNormal)
 DECLARE_OP_ADAPTER(RandomStandardNormal)
 DECLARE_OP_USE_OUTPUT(RandomStandardNormal)
 
-DECLARE_OP_ADAPTER(Multinomial)
-DECLARE_OP_USE_OUTPUT(Multinomial)
+DECLARE_CUST_OP_ADAPTER(Multinomial)
+DECLARE_CUST_OP_USE_OUTPUT(Multinomial)
 
 DECLARE_OP_ADAPTER(Dropout)
 DECLARE_OP_USE_OUTPUT(Dropout)
