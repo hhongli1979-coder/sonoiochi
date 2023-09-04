@@ -148,7 +148,7 @@ class ForwardExecutor {
   void CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
                                        const size_t &input_idx, bool enable_async);
   void RunContiguousTask(const tensor::TensorPtr &tensor, bool enable_async);
-  PrimitivePtr GetSlicePrimFromCache(const std::string &op_name);
+  PrimitivePtr GetSlicePrimFromCache(const std::string &op_name, bool is_input_to_attr);
   FrontendOpRunInfoPtr GenerateSliceOpRunInfo(const std::string &op_name, const stub::StubNodePtr &stub_output);
   void CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info, const TensorStorageInfoPtrList &storage_infos);
 

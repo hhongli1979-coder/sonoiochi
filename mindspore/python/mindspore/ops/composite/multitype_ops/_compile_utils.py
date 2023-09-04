@@ -125,7 +125,7 @@ def data_update(transfer_types, args, data, new_index, value=None):
     return data
 
 
-def data_update_by_ops(transfer_type, arg, data, new_index, origin_data,value=None):
+def data_update_by_ops(transfer_type, arg, data, new_index, origin_data, value=None):
     """
     Generate a new tensor when handling tensor getitem/setitem
     by ops.
@@ -197,12 +197,6 @@ def value_update(transfer_types, args, data, value):
 
 def _tensor_getitem(self, index):
     """Handle tensor getitem"""
-    """
-    new_index, tensor_update_types, tensor_update_args = getitem_tensor_index_info(
-        self, index)
-    return data_update(tensor_update_types, tensor_update_args, self, new_index)
-    """
-    # stub = GetitemTensorIndexInfo(self, index)
     new_index, tensor_update_types, tensor_update_args = getitem_tensor_index_info(
         self, index)
     return data_update(tensor_update_types, tensor_update_args, self, new_index)
@@ -219,7 +213,7 @@ def _tensor_setitem(self, index, value):
     value = value_update(v_transfer_types, v_transfer_args, self, value)
     output = data_update(data_update_types, data_update_args, self, new_index, value)
     if new_index == "view":
-        return (output,)
+        return (self,)
     return output
 
 

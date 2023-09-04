@@ -293,6 +293,7 @@ ValuePtr CastOperation::DoNormalCast(const FrontendOpRunInfoPtr &cast_run_info, 
   ValuePtr dst_value = ScalarToDstDtypeValue(v, type_id);
   if (dst_value != nullptr) {
     MS_LOG(DEBUG) << "Source value: " << v->ToString() << " cast to value: " << dst_value->ToString();
+    cast_run_info->real_out = dst_value;
     return dst_value;
   }
 

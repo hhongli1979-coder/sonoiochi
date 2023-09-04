@@ -555,17 +555,17 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
   InferOutputAbstract(op_run_info);
   CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
 
-  // Create view output tensor, and
+  // Create view output tensor
   CreateViewOpOutputs(op_run_info, storage_infos);
 
-  if (op_run_info->requires_grad) {
-    const auto &top_cell = grad()->top_cell();
+  KernelTaskType task_type = GetViewOpTaskType(op_run_info->base_op_run_info.op_name);
+  if (op_run_info->requires_grad || task_type != KernelTaskType::kNORMAL_VIEW_TASK) {
+    const auto &top_cell = op_run_info->requires_grad ? grad()->top_cell() : nullptr;
     for (size_t index = 0; index < op_run_info->input_size; ++index) {
       const ValuePtr &input_object = op_run_info->op_grad_info->input_value[index];
       PyNativeAlgo::DataConvert::ConvertValueToTensor(op_run_info, input_object, index, top_cell);
     }
   }
-  KernelTaskType task_type = GetViewOpTaskType(op_run_info->base_op_run_info.op_name);
   if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
     if (task_type == KernelTaskType::kNORMAL_VIEW_TASK && !op_run_info->requires_grad) {
       return true;
@@ -601,13 +601,14 @@ ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_
     MS_LOG(EXCEPTION) << "input_values is empty.";
   }
 
-  MS_LOG(DEBUG) << "Start";
+  MS_LOG(DEBUG) << "Start, slice_op_infos size:" << slice_op_infos.size();
   auto intermediate_tensor = input_values;
   auto last_tensor = input_values[0];
 
   for (size_t i = 0; i < slice_op_infos.size(); i++) {
     auto slice_op_info = slice_op_infos[i];
     MS_EXCEPTION_IF_NULL(slice_op_info);
+    MS_LOG(DEBUG) << "Run slice op name:" << slice_op_info->slice_op_name;
     MS_EXCEPTION_IF_CHECK_FAIL(!slice_op_info->data_indexs.empty(), "data_indexs can not be empty");
     auto first_data_idx = slice_op_info->data_indexs[0];
     if (first_data_idx >= intermediate_tensor.size()) {
@@ -632,8 +633,7 @@ ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_
       auto strides_calc_info =
         ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
       if (!strides_calc_info.has_value()) {
-        MS_LOG(DEBUG) << "op:" << op_run_info->base_op_run_info.op_name << " is not view.";
-        continue;
+        MS_LOG(EXCEPTION) << "op:" << op_run_info->base_op_run_info.op_name << " is not view.";
       }
       ProcessViewOp(op_run_info, strides_calc_info.value());
     }
@@ -715,10 +715,10 @@ void ForwardExecutor::OpRunInfoUsePrimC(const FrontendOpRunInfoPtr &op_run_info)
   }
 }
 
-PrimitivePtr ForwardExecutor::GetSlicePrimFromCache(const std::string &op_name) {
+PrimitivePtr ForwardExecutor::GetSlicePrimFromCache(const std::string &op_name, bool is_input_to_attr) {
   auto iter = slice_prim_cache_.find(op_name);
   if (iter != slice_prim_cache_.end()) {
-    if (kSliceOpInputToAttr.find(op_name) != kSliceOpInputToAttr.end()) {
+    if (is_input_to_attr) {
       return std::make_shared<Primitive>(*iter->second);
     }
     return iter->second;
@@ -749,9 +749,9 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateSliceOpRunInfo(const std::string &
     return op_run_info;
   }
 
-  // BroadCastTo需要设置属性，暂时每次create
-  if (op_run_info->requires_grad) {
-    op_run_info->op_grad_info->op_prim = GetSlicePrimFromCache(op_name);
+  bool is_input_to_attr = kSliceOpInputToAttr.find(op_name) != kSliceOpInputToAttr.end();
+  if (op_run_info->requires_grad || is_input_to_attr) {
+    op_run_info->op_grad_info->op_prim = GetSlicePrimFromCache(op_name, is_input_to_attr);
   }
   op_run_info->stub_output = stub_output;
   return op_run_info;
