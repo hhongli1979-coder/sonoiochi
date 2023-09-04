@@ -57,7 +57,12 @@ enum OperatorType {
   kRecStridedSlice,
   kRecArgWithValue,
   kRecUnsortedSegmentOp,
-  kRecBatchMatMul
+  kRecBatchMatMul,
+  kRecFlatten,
+  kRecCum,
+  kRecStandAlone,
+  kRecBatchParallel,
+  kRecPadV3
 };
 
 enum InfoType { kApplication, kConstant };
@@ -78,7 +83,7 @@ class Graph {
     std::vector<size_t> node_in;
     // Nodes that point from this node
     std::vector<size_t> node_out;
-    // Nodes that point to this node via auxliary edges
+    // Nodes that point to this node via auxiliary edges
     std::vector<size_t> node_in_aux;
     // Input indices of the nodes that point to this node via auxliary edges
     std::vector<size_t> node_in_aux_idx;
@@ -89,7 +94,11 @@ class Graph {
     OperatorRec apply;
     // Tensor info. Defined in tensor.h struct <TensorParam> .
     TensorParam tensor_parm;
+
+    std::string param_name;
   };
+
+  bool dyn_shape_tmp_fix = false;
 
   int64_t batch_size;
 
