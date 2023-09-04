@@ -11,12 +11,17 @@ class Net(nn.Cell):
         super(Net, self).__init__()
         self.fc = nn.Dense(1, 1)
         self.forward_time = 0
+        self.step_time = 1
+
+    def inc_time(self):
+        print("1st=>cur_time:", self.forward_time, " step:", self.step_time)
+        self.forward_time += self.step_time
+        print("2nd=>cur_time:", self.forward_time, " step:", self.step_time)
 
     @jit(mode="PIJit")
     def construct(self, x):
         x = self.fc(x)
-        self.forward_time = self.forward_time + 1
-        print('Forward runs %d times' % self.forward_time)
+        self.inc_time()
         return x
 
 
