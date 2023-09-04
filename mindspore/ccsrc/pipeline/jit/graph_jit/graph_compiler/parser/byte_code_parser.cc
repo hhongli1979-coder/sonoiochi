@@ -769,9 +769,14 @@ void ByteCodeParser::ParseBuild(const InstrPtr &instr) {
   if (instr->GetOpCode() == BUILD_CONST_KEY_MAP) {
     size++;
   }
-  ir::NodePtrList opnds(size);
+  ir::NodePtrList opnds((instr->GetOpCode() == BUILD_MAP) ? (size + size) : size);
   for (int i = size - 1; i >= 0; i--) {
-    opnds[i] = PopStack();
+    if (instr->GetOpCode() != BUILD_MAP) {
+      opnds[i] = PopStack();
+    } else {
+      opnds[i + i] = PopStack();
+      opnds[i + i + 1] = PopStack();
+    }
   }
   ir::NodePtr node = std::make_shared<ir::BuildNode>(instr->GetOpCode(), opnds);
   node->SetLineNo(instr->GetStartsLine());
