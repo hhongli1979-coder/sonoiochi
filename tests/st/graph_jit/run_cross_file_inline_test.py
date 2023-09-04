@@ -37,4 +37,5 @@ def test_cross_file_inline_make_func():
     xxxx1, yyyy1, func1 = cross_inline_make_func_test()
     jit_mode_pi_disable()
     xxxx2, yyyy2, func2 = cross_inline_make_func_test()
+    jit_mode_pi_enable()
     assert xxxx1 == xxxx2 and func1() == func2() and yyyy1 == yyyy2
