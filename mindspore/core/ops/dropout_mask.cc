@@ -23,7 +23,7 @@
 #include <algorithm>
 
 #include "ops/op_utils.h"
-#include "ops/nn_ops.h"
+#include "ops/core_ops.h"
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
