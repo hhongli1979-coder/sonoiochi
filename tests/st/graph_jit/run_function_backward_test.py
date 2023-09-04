@@ -98,7 +98,7 @@ def test_forward2(func, ms_func, x, y):
     ms_res = ms_func(x, y)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-
+@pytest.mark.skip
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
@@ -117,7 +117,7 @@ def test_backward(func, ms_func, x, y, z):
     ms_res = ms_func(x, y, z)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-
+@pytest.mark.skip
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu

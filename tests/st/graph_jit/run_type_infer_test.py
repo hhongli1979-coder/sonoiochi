@@ -97,6 +97,7 @@ def test_self_reference():
     b = func(d, rec)
     jit_mode_pi_disable()
     a = func(d, rec)
+    jit_mode_pi_enable()
     assert a == b
 
 
@@ -136,6 +137,7 @@ def test_dict_update():
     a = dict_test({})
     jit_mode_pi_disable()
     b = dict_test({})
+    jit_mode_pi_enable()
     assert a == b
 
 
@@ -229,4 +231,5 @@ def test_builtin_func():
     a = builtin_func_test(x, True, False)
     jit_mode_pi_disable()
     b = builtin_func_test(x, True, False)
+    jit_mode_pi_enable()
     assert a == b
