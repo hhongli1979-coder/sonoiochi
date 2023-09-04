@@ -25,8 +25,8 @@
 namespace mindspore::lite::pass {
 class EliminateTranspose : public FormatPass {
  public:
-  explicit EliminateTranspose(Format format, CreateFormatTransposeFunc create_format_transpose_func)
-      : FormatPass(format, "EliminateTranspose", std::move(create_format_transpose_func)) {}
+  explicit EliminateTranspose(CreateFormatTransposeFunc create_format_transpose_func)
+      : FormatPass("EliminateTranspose", std::move(create_format_transpose_func)) {}
   virtual ~EliminateTranspose() = default;
   int RunPass(kernel::SubGraphKernel *graph, std::vector<lite::Tensor *> *tensors);
 
@@ -36,7 +36,6 @@ class EliminateTranspose : public FormatPass {
   int HorizontalTransposeFusionPass(kernel::SubGraphKernel *subgraph);
 
   TransposeStrategy transpose_strategy_;
-  Format format_;
   int max_pass_count_ = 10;
   bool graph_changed_ = true;
 };

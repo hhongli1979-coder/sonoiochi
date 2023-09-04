@@ -197,7 +197,7 @@ kernel::KernelExec *CreateFormatTransFunc(InferTensor *input, InferTensor *outpu
 
 Status SingleGraphScheduler::OptimizeTranspose(std::vector<InferKernel *> *kernels) {
   auto tensors = execution_flow_->GetTensors();
-  auto ret = pass::DoFormatPass(kernels, &tensors, compile_option_->graph_format, CreateFormatTransFunc);
+  auto ret = pass::DoFormatPass(kernels, &tensors, CreateFormatTransFunc);
   if (ret != RET_OK) {
     MS_LOG(INFO) << "Run Optimize transpose pass failed.";
     return kLiteError;

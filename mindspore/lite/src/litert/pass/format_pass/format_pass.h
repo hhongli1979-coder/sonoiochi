@@ -28,18 +28,14 @@
 namespace mindspore::lite::pass {
 class FormatPass {
  public:
-  explicit FormatPass(mindspore::Format format, std::string name,
-                      CreateFormatTransposeFunc create_format_transpose_func)
-      : format_(format),
-        name_(std::move(name)),
-        create_format_transpose_func_(std::move(create_format_transpose_func)) {}
+  explicit FormatPass(std::string name, CreateFormatTransposeFunc create_format_transpose_func)
+      : name_(std::move(name)), create_format_transpose_func_(std::move(create_format_transpose_func)) {}
   virtual ~FormatPass() = default;
   virtual int RunPass(kernel::SubGraphKernel *graph, std::vector<lite::Tensor *> *tensors) = 0;
 
   std::string name() const { return name_; }
 
  protected:
-  Format format_ = DEFAULT_FORMAT;
   std::string name_{};
   CreateFormatTransposeFunc create_format_transpose_func_ = nullptr;
 };
@@ -56,7 +52,7 @@ class FormatOptimize {
 using FormatOptimizePtr = std::shared_ptr<FormatOptimize>;
 
 int DoFormatPass(std::vector<mindspore::kernel::KernelExec *> *subgraph_list,
-                 std::vector<mindspore::lite::Tensor *> *tensors, mindspore::Format graph_format,
+                 std::vector<mindspore::lite::Tensor *> *tensors,
                  const CreateFormatTransposeFunc &create_format_transpose_func);
 
 int RuntimeFormatPass(std::vector<mindspore::kernel::KernelExec *> *subgraph_list,

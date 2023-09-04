@@ -86,13 +86,13 @@ int FormatOptimize::RunPass(kernel::SubGraphKernel *graph, std::vector<Tensor *>
 }
 
 int DoFormatPass(std::vector<mindspore::kernel::KernelExec *> *subgraph_list,
-                 std::vector<mindspore::lite::Tensor *> *tensors, mindspore::Format graph_format,
+                 std::vector<mindspore::lite::Tensor *> *tensors,
                  const CreateFormatTransposeFunc &create_format_transpose_func) {
   for (const auto &subgraph : *subgraph_list) {
     FormatOptimizePtr optimize = std::make_shared<FormatOptimize>();
 
-    optimize->AddPass(std::make_shared<InsertTranspose>(graph_format, create_format_transpose_func));
-    optimize->AddPass(std::make_shared<EliminateTranspose>(graph_format, create_format_transpose_func));
+    optimize->AddPass(std::make_shared<InsertTranspose>(create_format_transpose_func));
+    optimize->AddPass(std::make_shared<EliminateTranspose>(create_format_transpose_func));
 
     auto graph = reinterpret_cast<kernel::SubGraphKernel *>(subgraph);
     auto ret = optimize->RunPass(graph, tensors);
