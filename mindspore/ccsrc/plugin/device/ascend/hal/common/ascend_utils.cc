@@ -215,6 +215,7 @@ std::string GetAscendPath() {
   if (pos == std::string::npos) {
     MS_EXCEPTION(ValueError) << "Get ascend path failed, please check the run package.";
   }
+  MS_LOG(INFO) << "GetAscendPath: " << path_tmp.substr(0, pos);
   return path_tmp.substr(0, pos);
 }
 
