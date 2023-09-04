@@ -61,7 +61,14 @@ int InsertTranspose::RunPass(kernel::SubGraphKernel *graph, std::vector<lite::Te
     kernel::KernelExec *kernel = kernels.at(kernel_index);
     CHECK_NULL_RETURN(kernel);
     Format kernel_format = kernel->desc().format;
-    if (kernel_format == format_) {
+    Format incoming_format = kernel->in_tensors().at(0)->format();
+    for (size_t i = 1; i < kernel->in_tensors().size(); i++) {
+      if (kernel->in_tensors()[i]->format() != incoming_format) {
+        MS_LOG(ERROR) << "Kernel " << kernel->name() << " has different format inputs.";
+        return RET_ERROR;
+      }
+    }
+    if (kernel_format == incoming_format) {
       continue;
     }
 
@@ -70,8 +77,8 @@ int InsertTranspose::RunPass(kernel::SubGraphKernel *graph, std::vector<lite::Te
     auto find_result = cloud_format_kernel_list.find(type_name);
     if (find_result == cloud_format_kernel_list.end()) {
       MS_LOG(INFO) << "Kernel(" << kernel->name() << ") has different format(" << FormatEnumToString(kernel_format)
-                   << ") with graph format(" << FormatEnumToString(format_) << "), but not in insert-transpose white "
-                   << "list and will not insert transpose kernel, type name: " << type_name;
+                   << ") with incomint format(" << FormatEnumToString(incoming_format) << "), but not in "
+                   << "insert-transpose white list and will not insert transpose kernel, type name: " << type_name;
       continue;
     }
 
@@ -85,7 +92,7 @@ int InsertTranspose::RunPass(kernel::SubGraphKernel *graph, std::vector<lite::Te
         TransposeConstData(kernel, index);
         continue;
       }
-      auto ret = InsertPreTranspose(graph, kernel, tensors, TransInfoPair(format_, kernel_format), index,
+      auto ret = InsertPreTranspose(graph, kernel, tensors, TransInfoPair(incoming_format, kernel_format), index,
                                     create_format_transpose_func_);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Insert pre transpose for op: " << kernel->name() << ", index: " << index << ", failed";
@@ -94,7 +101,7 @@ int InsertTranspose::RunPass(kernel::SubGraphKernel *graph, std::vector<lite::Te
     }
 
     for (size_t i = 0; i < kernel->out_kernels().size(); i++) {
-      auto ret = InsertPostTranspose(graph, kernel, tensors, TransInfoPair(kernel_format, format_), i,
+      auto ret = InsertPostTranspose(graph, kernel, tensors, TransInfoPair(kernel_format, incoming_format), i,
                                      create_format_transpose_func_);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Insert post transpose for op: " << kernel->name() << ", index: " << i << ", failed";
@@ -104,7 +111,7 @@ int InsertTranspose::RunPass(kernel::SubGraphKernel *graph, std::vector<lite::Te
     // graph output node has no output kernels, take care of these nodes
     if (IsContain(graph->out_nodes(), kernel)) {
       for (size_t i = 0; i < kernel->out_tensors().size(); i++) {
-        auto ret = InsertPostTranspose(graph, kernel, tensors, TransInfoPair(kernel_format, format_), i,
+        auto ret = InsertPostTranspose(graph, kernel, tensors, TransInfoPair(kernel_format, incoming_format), i,
                                        create_format_transpose_func_);
         if (ret != RET_OK) {
           MS_LOG(ERROR) << "Insert post transpose for op: " << kernel->name() << ", index: " << i << ", failed";

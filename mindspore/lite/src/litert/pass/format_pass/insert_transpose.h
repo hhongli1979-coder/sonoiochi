@@ -27,8 +27,8 @@
 namespace mindspore::lite::pass {
 class InsertTranspose : public FormatPass {
  public:
-  explicit InsertTranspose(Format format, CreateFormatTransposeFunc create_format_transpose_func)
-      : FormatPass(format, "InsertTranspose", std::move(create_format_transpose_func)) {}
+  explicit InsertTranspose(CreateFormatTransposeFunc create_format_transpose_func)
+      : FormatPass("InsertTranspose", std::move(create_format_transpose_func)) {}
   virtual ~InsertTranspose() = default;
   int RunPass(kernel::SubGraphKernel *graph, std::vector<lite::Tensor *> *tensors);
 
