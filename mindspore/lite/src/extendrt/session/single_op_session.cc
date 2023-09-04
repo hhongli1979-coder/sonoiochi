@@ -69,6 +69,7 @@ Status SingleOpInferSession::AscendInit(const std::shared_ptr<Context> &context)
 }
 
 Status SingleOpInferSession::Init(const std::shared_ptr<Context> &context, const ConfigInfos &config_info) {
+  auto t1 = lite::GetTimeUs();
   MS_LOG(INFO) << "SingleOpInferSession::Init";
   if (context == nullptr) {
     MS_LOG(ERROR) << "Input argument context cannot be nullptr";
@@ -79,6 +80,8 @@ Status SingleOpInferSession::Init(const std::shared_ptr<Context> &context, const
     return kLiteError;
   }
   config_infos_ = config_info;
+  auto t2 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "session init time: " << t2 - t1 << " us";
   return kSuccess;
 }
 
