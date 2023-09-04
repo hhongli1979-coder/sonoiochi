@@ -330,6 +330,11 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::LoadNodePtr &node) {
     n = assigned_vars_[key];
   } else if (op_code == LOAD_GLOBAL || op_code == LOAD_CLOSURE) {
     n = GetAnfNode(node->GetArg(1));
+  } else if (op_code == LOAD_DEREF || op_code == LOAD_CLASSDEREF) {
+    auto arg = node->GetArg(1);
+    MS_EXCEPTION_IF_CHECK_FAIL(arg->isa<ir::Value>(), "Excepted a python object as arg of load_closure.");
+    auto cell = arg->cast<ir::ValuePtr>()->GetValue();
+    n = GraphUtils::ConvertPythonObjectToAnfNode(py::cast<py::object>(PyCell_Get(cell.ptr())));
   } else {
     auto base = GetAnfNode(node->GetArg(1));
     auto attr = GetAnfNode(node->GetArg(0));
@@ -372,7 +377,7 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::BuildNodePtr &node) {
       auto tuple = GetValueNode<ValueTuplePtr>(const_key);
       MS_EXCEPTION_IF_CHECK_FAIL((tuple->size() == array.size()), "The count of keys not match the size of Dict.");
       std::transform(tuple->value().begin(), tuple->value().end(), std::back_inserter(keys),
-                     [&](const ValuePtr &value) { return NewValueNode(value); });
+                     [](const ValuePtr &value) { return NewValueNode(value); });
       values.insert(values.begin(), array.begin(), array.end());
     }
     CNodePtr cnode_keys = func_graph_->NewCNodeInOrder(prim::kPrimMakeTuple, keys);
@@ -388,7 +393,7 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::BuildNodePtr &node) {
 ir::NodePtr FuncGraphBuilder::Mutate_(const ir::CallNodePtr &node) {
   AnfNodePtrList nodes;
   size_t index = 0;
-  if (node->GetOpCode() == CALL_FUNCTION_KW || node->GetOpCode() == CALL_FUNCTION_KW) {
+  if (node->GetOpCode() == CALL_FUNCTION_KW || node->GetOpCode() == CALL_FUNCTION_EX) {
     nodes.push_back(NewValueNode(std::make_shared<prim::UnpackCall>("unpack_call")));
     index++;
   }
@@ -401,13 +406,21 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::CallNodePtr &node) {
       GraphUtils::ResolveFuncGraph(func_graph);
     }
   }
+  if (node->GetOpCode() == CALL_FUNCTION_EX && !IsPrimitiveCNode(nodes.back(), prim::kPrimMakeDict)) {
+    MS_EXCEPTION_IF_CHECK_FAIL(IsPrimitiveCNode(nodes.back(), prim::kPrimMakeTuple), "Expected tuple node.");
+    nodes.erase(nodes.begin());
+    auto inputs = nodes[index]->cast<CNodePtr>()->inputs();
+    nodes.resize(1);
+    std::transform(inputs.begin() + 1, inputs.end(), std::back_inserter(nodes),
+                   [](const AnfNodePtr &input) { return input; });
+  }
   if (node->GetOpCode() == CALL_FUNCTION_KW) {
     MS_EXCEPTION_IF_CHECK_FAIL(IsValueNode<ValueTuple>(nodes.back()), "Expected tuple node.");
     auto keys_tuple = GetValueNode<ValueTuplePtr>(nodes.back());
     nodes.pop_back();
     AnfNodePtrList keys;
     std::transform(keys_tuple->value().begin(), keys_tuple->value().end(), std::back_inserter(keys),
-                   [&](const ValuePtr &key) { return NewValueNode(key); });
+                   [](const ValuePtr &key) { return NewValueNode(key); });
     CNodePtr keys_cnode = func_graph_->NewCNodeInOrder(prim::kPrimMakeTuple, std::move(keys));
     size_t args_cnt = nodes.size() - keys_tuple->size();
     AnfNodePtrList values(nodes.begin() + args_cnt, nodes.end());
@@ -460,7 +473,7 @@ CNodePtr FuncGraphBuilder::MergeList(const AnfNodePtrList &nodes) {
   }
   auto valueTuple = GetValuePtr<ValueTuple>(nodes.back());
   std::transform(valueTuple->value().begin(), valueTuple->value().end(), std::back_inserter(list),
-                 [&](const ValuePtr &value) { return NewValueNode(value); });
+                 [](const ValuePtr &value) { return NewValueNode(value); });
   return func_graph_->NewCNodeInOrder(prim::kPrimMakeList, list);
 }
 
