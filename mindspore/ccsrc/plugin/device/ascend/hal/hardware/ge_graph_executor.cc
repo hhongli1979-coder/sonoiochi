@@ -37,6 +37,7 @@
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/optimizer/ge_optimization.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/device/ascend/hal/hardware/ge_graph_allocator.h"
 #include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
@@ -919,6 +920,10 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
   if (graph_runner == nullptr) {
     MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
   }
+  if (graph->is_dynamic_shape()) {
+    auto ge_allocator = std::make_shared<GeGraphAllocator>();
+    graph_runner->GetGeSession()->RegisterExternalAllocator(ResManager()->GetStream(), ge_allocator);
+  }
   std::vector<GeTensor> ge_inputs = GenerateInputGeTensor(kg);
   std::vector<GeTensor> ge_outputs = GenerateOutputGeTensor(kg);
   {
@@ -947,6 +952,9 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
   if (real_output_size != ge_outputs.size()) {
     MS_LOG(EXCEPTION) << "Invalid output size, graph's size " << real_output_size << " tensor size "
                       << ge_outputs.size();
+  }
+  if (graph->is_dynamic_shape()) {
+    graph_runner->GetGeSession()->UnregisterExternalAllocator(ResManager()->GetStream());
   }
   return true;
 }
