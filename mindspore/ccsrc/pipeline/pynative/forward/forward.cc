@@ -1128,6 +1128,21 @@ void ForwardExecutor::RefreshTensorContiguous(const tensor::TensorPtr &tensor) {
   }
 }
 
+device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceSyncPtr &device_address,
+                                                                   const TensorStorageInfoPtr &storage_info) {
+  // Gil might be release  by ACL, so release here to reduce conflict
+  GilReleaseWithCheck release_gil;
+  bool enable_async_flag = !ScopedFallbackRunning::on() && enable_async();
+
+  auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(device_address);
+  if (storage_info == nullptr) {
+    return device_addr;
+  }
+  const auto &cur_mind_rt_backend = GetMindRtBackend(device_addr->device_name());
+  MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
+  return cur_mind_rt_backend->RunContiguousTaskByAddress(device_addr, storage_info, enable_async_flag);
+}
+
 void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
@@ -1146,7 +1161,10 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   auto output_tensor = std::make_shared<tensor::Tensor>(input_tensor->data_type(), storage_info->shape);
   output_tensor->set_storage_info(storage_info);
   output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
-  output_tensor->set_contiguous_callback([this](const tensor::TensorPtr &tensor) { RefreshTensorContiguous(tensor); });
+  output_tensor->set_contiguous_callback(
+    [this](const DeviceSyncPtr &device_address, const TensorStorageInfoPtr &storage_info) {
+      return TensorContiguousCallback(device_address, storage_info);
+    });
 
   if (input_tensor->address_future() != nullptr) {
     output_tensor->set_address_future(input_tensor->address_future());

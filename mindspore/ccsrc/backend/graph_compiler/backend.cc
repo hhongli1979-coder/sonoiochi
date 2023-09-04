@@ -1273,16 +1273,28 @@ void MindRTBackend::RunContiguousTask(const tensor::TensorPtr &tensor, bool enab
 
   auto old_storage_info = tensor->storage_info();
   auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+
+  auto new_device_address = RunContiguousTaskByAddress(old_device_address, old_storage_info, enable_async);
+  MS_EXCEPTION_IF_NULL(new_device_address);
+
+  tensor->set_device_address(new_device_address);
+  tensor->set_storage_info(nullptr);
+}
+
+device::DeviceAddressPtr MindRTBackend::RunContiguousTaskByAddress(const device::DeviceAddressPtr &old_device_address,
+                                                                   const TensorStorageInfoPtr &old_storage_info,
+                                                                   bool enable_async) {
+  MS_EXCEPTION_IF_NULL(old_device_address);
+  MS_EXCEPTION_IF_NULL(old_storage_info);
+
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {old_device_address->device_name(), old_device_address->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
 
-  auto address_size = GetTypeByte(TypeIdToType(tensor->data_type())) * SizeOf(tensor->shape());
+  auto address_size = GetTypeByte(TypeIdToType(old_device_address->type_id())) * SizeOf(old_storage_info->shape);
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, address_size, kOpFormat_DEFAULT, tensor->data_type(), tensor->shape());
-  new_device_address->set_device_shape(tensor->shape());
-  tensor->set_device_address(new_device_address);
-  tensor->set_storage_info(nullptr);
+    nullptr, address_size, kOpFormat_DEFAULT, old_device_address->type_id(), old_storage_info->shape);
+  new_device_address->set_device_shape(old_storage_info->shape);
 
   if (enable_async) {
     RunViewKernelTaskAsyncImpl(pynative::KernelTaskType::kCONTIGUOUS_TASK, device_context, {old_device_address},
@@ -1292,6 +1304,7 @@ void MindRTBackend::RunContiguousTask(const tensor::TensorPtr &tensor, bool enab
     runtime::LaunchKernelTask(pynative::KernelTaskType::kCONTIGUOUS_TASK, device_context, {old_device_address},
                               {old_storage_info}, {new_device_address});
   }
+  return new_device_address;
 }
 
 void MindRTBackend::RunAllocMemTask(DeviceContext *device_context, const tensor::TensorPtr &tensor, bool enable_async) {

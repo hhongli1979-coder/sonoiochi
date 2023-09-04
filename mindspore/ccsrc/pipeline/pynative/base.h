@@ -154,8 +154,8 @@ class FastValue {
   FastValue() = default;
   ~FastValue() = default;
 
-  FastValue(const int64_t &v) : int_value_(v), is_int_{true} {}
-  FastValue(std::vector<int64_t> v) : vec_value_(std::move(v)), is_int_{false} {}
+  explicit FastValue(const int64_t &v) : int_value_(v), is_int_{true} {}
+  explicit FastValue(std::vector<int64_t> v) : vec_value_(std::move(v)), is_int_{false} {}
 
   bool is_int() const { return is_int_; }
   int64_t int_value() const { return int_value_; }

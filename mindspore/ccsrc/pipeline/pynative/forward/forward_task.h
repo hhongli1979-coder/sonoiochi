@@ -19,6 +19,7 @@
 
 #include <functional>
 #include <utility>
+#include <vector>
 #include <memory>
 #include "runtime/pynative/async/task.h"
 #include "pipeline/pynative/base.h"
