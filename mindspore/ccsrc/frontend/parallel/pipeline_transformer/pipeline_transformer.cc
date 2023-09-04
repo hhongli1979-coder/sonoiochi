@@ -898,7 +898,7 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
   auto tensor_info = GetTensorInfo(op_info_pair, is_param);
   auto tensor_layout = tensor_info.tensor_layout();
   Shape slice_shape = tensor_info.slice_shape();
-  auto shape_type_pair = GetShapeType(node, slice_shape, 0);
+  auto shape_type_pair = GetShapeType(graph_param, slice_shape, 0);
   Attr attr_shape = std::make_pair(SHAPE, shape_type_pair.first);
   Attr attr_dtype = std::make_pair(DTYPE, shape_type_pair.second);
   Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
@@ -1012,12 +1012,6 @@ AnfNodePtr PipelineTransformer::HandleParameterGraph(const AnfNodePtr &node, con
 
   auto use_cnode = use_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(use_cnode);
-  if (!IsValueNode<FuncGraph>(use_cnode->input(0))) {
-    MS_LOG(EXCEPTION) << "Parameter must be used by a graph, but got: " << use_cnode->DebugString();
-  }
-  auto use_graph = GetValueNode<FuncGraphPtr>(use_cnode->input(0));
-  auto use_parameter_list = use_graph->parameters();
-  auto parameter = use_parameter_list.at(pos - 1);
   // insert receive
   if (stage_ == user_stage) {
     auto recv = Reuse(argument, stage, ops, SRC_RANK);
@@ -1031,7 +1025,7 @@ AnfNodePtr PipelineTransformer::HandleParameterGraph(const AnfNodePtr &node, con
     }
     (void)parameter_color_map_[root_param].insert(user_stage);
     auto graph = enable_share_cell_ ? shared_cell_ : main_graph_;
-    return InsertReceive(graph, argument, use_node, SizeToInt(pos), user_stage, stage, micro, parameter);
+    return InsertReceive(graph, argument, use_node, SizeToInt(pos), user_stage, stage, micro, node);
   }
   // insert send
   if (Reuse(argument, user_stage, ops, DEST_RANK)) {
