@@ -345,8 +345,10 @@ Status GraphRunner::RunGraphWithStreamAsync(const RunOptions &options, void *str
       MS_LOG(ERROR) << "The GE session is null, can't run the graph!";
       return Status::FAILED;
     }
+    sess_->RegisterExternalAllocator(stream, allocator_);
     std::lock_guard<std::mutex> lock(wrap_ptr->mutex_);
     wrap_ptr->times_++;
+
     ge::Status ret = sess_->RunGraphWithStreamAsync(static_cast<uint32_t>(wrap_ptr->id_), stream, inputs, *outputs);
     if (ret != ge::GRAPH_SUCCESS) {
       MS_LOG(ERROR) << "Call GE RunGraphWithStreamAsync Failed, ret is: " << ret;

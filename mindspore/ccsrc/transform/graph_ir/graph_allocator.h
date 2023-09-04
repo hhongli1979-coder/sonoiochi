@@ -1,0 +1,39 @@
+/**
+ * Copyright 2023 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_GRAPH_ALLOCAOTR_H_
+#define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_GRAPH_ALLOCAOTR_H_
+
+#include "external/ge/ge_allocator.h"
+#include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
+namespace mindspore {
+namespace transform {
+
+
+class GeGraphAllocator : public ::ge::Allocator {
+   public:
+  GeGraphAllocator() = default;
+  ~GeGraphAllocator() = default;
+
+  ::ge::MemBlock *Malloc(size_t size) override;
+  ::ge::MemBlock *MallocAdvise(size_t size, void *addr) override;
+  void Free(::ge::MemBlock *block) override;
+
+ private:
+  std::shared_ptr<device::ascend::AscendMemoryManager> mem_manager_;
+};
+}  // namespace transform
+}  // namespace mindspore
+#endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_GRAPH_ALLOCAOTR_H_

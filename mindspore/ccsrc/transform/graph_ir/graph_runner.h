@@ -21,6 +21,7 @@
 #include <memory>
 #include <string>
 
+#include "transform/graph_ir/graph_allocator.h"
 #include "transform/graph_ir/transform_util.h"
 #include "transform/graph_ir/df_graph_manager.h"
 #include "ir/tensor.h"
@@ -44,7 +45,7 @@ class GraphRunner {
 
  private:
   Status GetWrapper(const std::string &name, DfGraphWrapperPtr *wrapper) const;
-
+  std::shared_ptr<GeGraphAllocator> allocator_;
   std::shared_ptr<::ge::Session> sess_;
   transform::GraphRunnerOptions options_;
   DfGraphManager &graph_manager_;
