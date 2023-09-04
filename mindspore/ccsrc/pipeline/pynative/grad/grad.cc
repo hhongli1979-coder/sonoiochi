@@ -172,7 +172,7 @@ void SetGraphInputArgs(const std::vector<ValuePtr> &input_vec, const pipeline::R
   if (arg_size != graph_param_size) {
     // Maybe have some default parameter for input
     MS_LOG(DEBUG) << "Get args size " << (*arg_list).size() << ", graph param size " << graph_param_size;
-    for (std::size_t i = arg_size; i < graph_param_size; ++i) {
+    for (std::size_t i = arg_size; i < graph_params.size(); ++i) {
       MS_EXCEPTION_IF_NULL(graph_params[i]);
       auto param_ptr = (graph_params[i])->cast_ptr<Parameter>();
       MS_EXCEPTION_IF_NULL(param_ptr);

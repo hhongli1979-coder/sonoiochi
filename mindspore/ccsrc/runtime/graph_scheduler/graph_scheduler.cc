@@ -1145,7 +1145,7 @@ void SetKernelActorInputTensors(const CNodePtr &node, const KernelActorPtr &kern
   std::vector<TensorPtr> input_tensors;
   for (auto &input : inputs) {
     auto tensor = AnfAlgo::GetForwardOutputTensorFromParameter(input.first);
-    if (tensor != nullptr) {
+    if (tensor != nullptr && tensor->has_user_data(kUserDataTensorRefInfo)) {
       (void)input_tensors.emplace_back(tensor);
     }
   }
