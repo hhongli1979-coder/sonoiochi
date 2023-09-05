@@ -41,6 +41,7 @@ class GraphRunner {
   Status SetConstMemory(const RunOptions &options, const void *const memory, size_t size);
   Status UpdateFeatureMemory(const RunOptions &options, const void *const memory, size_t size);
   static std::shared_ptr<::ge::Session> NewSession(const SessionOptions &sess_options);
+  std::shared_ptr<::ge::Session> GetGeSession() const { return sess_; }
 
  private:
   Status GetWrapper(const std::string &name, DfGraphWrapperPtr *wrapper) const;
