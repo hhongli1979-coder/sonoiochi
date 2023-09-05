@@ -337,7 +337,7 @@ AnfNodePtr GraphUtils::ConvertPythonObjectToAnfNode(const py::object &object) {
     MS_LOG(EXCEPTION) << "Convert " << (std::string)py::str(object) << " To AnfNode Fail.";
   }
   auto node = NewValueNode(value);
-  node->set_abstract(value->ToAbstract());
+  node->set_abstract(ArgsToAbstract(object, value));
   return node;
 }
 
