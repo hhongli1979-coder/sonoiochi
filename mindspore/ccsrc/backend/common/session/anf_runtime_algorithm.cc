@@ -445,9 +445,15 @@ std::string AnfRuntimeAlgorithm::GetOutputFormat(const AnfNodePtr &node, size_t 
     return AnfAlgo::GetPrevNodeOutputFormat(node, output_idx);
   }
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
-  MS_EXCEPTION_IF_NULL(kernel_info);
+  if (kernel_info == nullptr) {
+    MS_LOG(EXCEPTION) << node->DebugString() << " kernel_info is null";
+  }
+
   auto build_info = kernel_info->select_kernel_build_info();
-  MS_EXCEPTION_IF_NULL(build_info);
+  if (build_info == nullptr) {
+    MS_LOG(EXCEPTION) << node->DebugString() << " build_info is null";
+  }
+
   std::string format;
   // If the output is TUPLE, output format list's size is 1. So we use the first element as the output format.
   // This scenario could happen before 'insert_type_transform_op' pass.
