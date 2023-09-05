@@ -446,13 +446,6 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
     stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
   }
   MS_EXCEPTION_IF_NULL(stream);
-#ifdef ENABLE_DEBUGGER
-  if (DumpJsonParser::GetInstance().async_dump_enabled()) {
-    auto register_dumper = debug::OverflowDumper::GetInstance(kAscendDevice);
-    register_dumper->Init();
-    register_dumper->OpDebugRegisterForStream(kernel);
-  }
-#endif
   // launch kernel
   if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
     if (!MemoryCopyAsync(kernel, inputs, outputs)) {
@@ -469,12 +462,6 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
       return false;
     }
   }
-#ifdef ENABLE_DEBUGGER
-  if (DumpJsonParser::GetInstance().async_dump_enabled()) {
-    auto kernel_dumper = debug::OverflowDumper::GetInstance(kAscendDevice);
-    kernel_dumper->OpLoadDumpInfo(kernel);
-  }
-#endif
 #ifndef ENABLE_SECURITY
   auto ascend_instance = profiler::ascend::AscendProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(ascend_instance);
