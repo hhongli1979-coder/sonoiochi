@@ -42,16 +42,16 @@ def test_broadcast_to_single_op():
         def construct(self, x):
             return ops.broadcast_to(x, (2, 2, 2, 3))
 
-    input = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
+    x = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
     net = Net()
-    expect_output = net(input).asnumpy()
+    expect_output = net(x).asnumpy()
     grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
-    expect_grad = grad_op(net)(input)
+    expect_grad = grad_op(net)(x)
 
     ms.set_context(mode=ms.PYNATIVE_MODE)
     net = Net()
-    output = net(input).asnumpy()
-    grad = grad_op(net)(input)
+    output = net(x).asnumpy()
+    grad = grad_op(net)(x)
     np.testing.assert_array_equal(output, expect_output)
     assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
 
@@ -78,16 +78,16 @@ def test_broadcast_to_multiple_op():
             temp = (temp + 1) * 2
             return ops.broadcast_to(temp, (1, 2, 2, 2, 3))
 
-    input = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
+    x = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
     net = Net()
-    expect_output = net(input).asnumpy()
+    expect_output = net(x).asnumpy()
     grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
-    expect_grad = grad_op(net)(input)
+    expect_grad = grad_op(net)(x)
 
     ms.set_context(mode=ms.PYNATIVE_MODE)
     net = Net()
-    output = net(input).asnumpy()
-    grad = grad_op(net)(input)
+    output = net(x).asnumpy()
+    grad = grad_op(net)(x)
     np.testing.assert_array_equal(output, expect_output)
     assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
 
@@ -109,13 +109,13 @@ def test_strided_slice_single_op():
         def construct(self, x):
             return x[0:2:1, True, ...]
 
-    input = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
+    x = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
     net = Net()
-    output = net(input)
+    output = net(x)
     expect_output = np.array([[[4, 5, 6]], [[10, 11, 12]]], dtype=np.float32)
     np.testing.assert_array_equal(output.asnumpy(), expect_output)
     grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
-    grad = grad_op(net)(input)
+    grad = grad_op(net)(x)
     expect_grad = np.array([[[0, 0, 0], [1, 1, 1]], [[0, 0, 0], [1, 1, 1]]]).astype(np.float32)
     assert np.allclose(grad[0].asnumpy(), expect_grad, 0.00001, 0.00001)
 
@@ -139,13 +139,13 @@ def test_strided_slice_multiple_op():
             y = x[0:2:1, None, ...]
             return y[1]
 
-    input = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
+    x = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
     net = Net()
-    output = net(input)
+    output = net(x)
     expect_output = np.array([[[10, 12]]], dtype=np.float32)
     np.testing.assert_array_equal(output.asnumpy(), expect_output)
     grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
-    grad = grad_op(net)(input)
+    grad = grad_op(net)(x)
     expect_grad = np.array([[[0, 0, 0], [0, 0, 0]], [[0, 0, 0], [1, 0, 1]]]).astype(np.float32)
     assert np.allclose(grad[0].asnumpy(), expect_grad, 0.00001, 0.00001)
 
@@ -169,16 +169,16 @@ def test_expand_dim_single_op():
         def construct(self, x):
             return ops.expand_dims(x, 0)
 
-    input = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
+    x = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
     net = Net()
-    expect_output = net(input).asnumpy()
+    expect_output = net(x).asnumpy()
     grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
-    expect_grad = grad_op(net)(input)
+    expect_grad = grad_op(net)(x)
 
     ms.set_context(mode=ms.PYNATIVE_MODE)
     net = Net()
-    output = net(input).asnumpy()
-    grad = grad_op(net)(input)
+    output = net(x).asnumpy()
+    grad = grad_op(net)(x)
     np.testing.assert_array_equal(output, expect_output)
     assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
 
@@ -205,16 +205,16 @@ def test_expand_dim_multiple_op():
             temp = (y + 1) * 2
             return ops.expand_dims(temp, 0)
 
-    input = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
+    x = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
     net = Net()
-    expect_output = net(input).asnumpy()
+    expect_output = net(x).asnumpy()
     grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
-    expect_grad = grad_op(net)(input)
+    expect_grad = grad_op(net)(x)
 
     ms.set_context(mode=ms.PYNATIVE_MODE)
     net = Net()
-    output = net(input).asnumpy()
-    grad = grad_op(net)(input)
+    output = net(x).asnumpy()
+    grad = grad_op(net)(x)
     np.testing.assert_array_equal(output, expect_output)
     assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
 
@@ -330,4 +330,304 @@ def test_transpose_multiple_op():
     output = net(input_x, input_perm).asnumpy()
     grad = grad_op(net)(input_x, input_perm)
     np.testing.assert_array_equal(output, expect_output)
+    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_gather_single_op():
+    """
+    Feature: gather
+    Description: Verify the result of gather
+    Expectation: success
+    """
+
+    class Net(nn.Cell):
+        def construct(self, x):
+            return x[1]
+          
+    ms.set_context(mode=ms.GRAPH_MODE)
+
+    x = Tensor(np.random.randn(2, 5, 8).astype(np.float32))
+    net = Net()
+    expect_output = net(x)
+    grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    expect_grad = grad_op(net)(x)
+
+    ms.set_context(mode=ms.PYNATIVE_MODE)
+    net = Net()
+    output = net(x)
+    grad = grad_op(net)(x)
+    assert np.allclose(expect_output.asnumpy(), output.asnumpy(), 0.00001, 0.00001)
+    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_large_conv_slice_op():
+    """
+    Feature: gather
+    Description: Verify the result of gather
+    Expectation: success
+    """
+
+    class Net(nn.Cell):
+        def construct(self, x, weight):
+            out = ops.conv2d(x, weight)
+            return out[1]
+          
+    ms.set_context(mode=ms.GRAPH_MODE)
+
+    x = Tensor(np.random.randn(10, 32, 32, 32), ms.float32)
+    weight = Tensor(np.random.randn(32, 32, 3, 3), ms.float32)
+    net = Net()
+    expect_output = net(x, weight)
+    grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    expect_grad = grad_op(net)(x, weight)
+
+    ms.set_context(mode=ms.PYNATIVE_MODE)
+    net = Net()
+    output = net(x, weight)
+    grad = grad_op(net)(x, weight)
+    assert np.allclose(expect_output.asnumpy(), output.asnumpy(), 0.00001, 0.00001)
+    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_small_conv_slice_op():
+    """
+    Feature: gather
+    Description: Verify the result of gather
+    Expectation: success
+    """
+
+    class Net(nn.Cell):
+        def construct(self, x, weight):
+            out = ops.conv2d(x, weight)
+            return out[1]
+          
+    ms.set_context(mode=ms.GRAPH_MODE)
+
+    x = Tensor(np.random.randn(2, 4, 4, 4), ms.float32)
+    weight = Tensor(np.random.randn(4, 4, 3, 3), ms.float32)
+    net = Net()
+    expect_output = net(x, weight)
+    grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    expect_grad = grad_op(net)(x, weight)
+
+    ms.set_context(mode=ms.PYNATIVE_MODE)
+    net = Net()
+    output = net(x, weight)
+    grad = grad_op(net)(x, weight)
+    assert np.allclose(expect_output.asnumpy(), output.asnumpy(), 0.00001, 0.00001)
+    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_small_conv_tranpose_op():
+    """
+    Feature: gather
+    Description: Verify the result of gather
+    Expectation: success
+    """
+
+    ms.set_context(mode=ms.GRAPH_MODE)
+    class Net(nn.Cell):
+        def construct(self, x, weight):
+            out = ops.conv2d(x, weight)
+            return ops.transpose(out, (2, 1, 0, 3))
+          
+
+    x = Tensor(np.random.randn(2, 4, 4, 4), ms.float32)
+    weight = Tensor(np.random.randn(4, 4, 3, 3), ms.float32)
+    net = Net()
+    expect_output = net(x, weight)
+    grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    expect_grad = grad_op(net)(x, weight)
+
+    ms.set_context(mode=ms.PYNATIVE_MODE)
+    net = Net()
+    output = net(x, weight)
+    grad = grad_op(net)(x, weight)
+    assert np.allclose(expect_output.asnumpy(), output.asnumpy(), 0.00001, 0.00001)
+    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_large_conv_tranpose_op():
+    """
+    Feature: gather
+    Description: Verify the result of gather
+    Expectation: success
+    """
+
+    class Net(nn.Cell):
+        def construct(self, x, weight):
+            out = ops.conv2d(x, weight)
+            return ops.transpose(out, (2, 1, 0, 3))
+          
+    ms.set_context(mode=ms.GRAPH_MODE)
+
+    x = Tensor(np.random.randn(10, 32, 32, 32), ms.float32)
+    weight = Tensor(np.random.randn(32, 32, 3, 3), ms.float32)
+    net = Net()
+    expect_output = net(x, weight)
+    grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    expect_grad = grad_op(net)(x, weight)
+
+    ms.set_context(mode=ms.PYNATIVE_MODE)
+    net = Net()
+    output = net(x, weight)
+    grad = grad_op(net)(x, weight)
+    assert np.allclose(expect_output.asnumpy(), output.asnumpy(), 0.00001, 0.00001)
+    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_small_mix_op():
+    """
+    Feature: gather
+    Description: Verify the result of gather
+    Expectation: success
+    """
+
+    class Net(nn.Cell):
+        def construct(self, x):
+            return x[0:3:1, 1, ..., None]
+          
+    ms.set_context(mode=ms.GRAPH_MODE)
+
+    x = Tensor(np.random.randn(2, 4, 4, 4), ms.float32)
+    net = Net()
+    expect_output = net(x)
+    grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    expect_grad = grad_op(net)(x)
+
+    ms.set_context(mode=ms.PYNATIVE_MODE)
+    net = Net()
+    output = net(x)
+    grad = grad_op(net)(x)
+    assert np.allclose(expect_output.asnumpy(), output.asnumpy(), 0.00001, 0.00001)
+    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_large_mix_op():
+    """
+    Feature: gather
+    Description: Verify the result of gather
+    Expectation: success
+    """
+
+    class Net(nn.Cell):
+        def construct(self, x):
+            return x[0:3:1, 1, ..., None]
+          
+    ms.set_context(mode=ms.GRAPH_MODE)
+
+    x = Tensor(np.random.randn(10, 32, 32, 32), ms.float32)
+    net = Net()
+    expect_output = net(x)
+    grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    expect_grad = grad_op(net)(x)
+
+    ms.set_context(mode=ms.PYNATIVE_MODE)
+    net = Net()
+    output = net(x)
+    grad = grad_op(net)(x)
+    assert np.allclose(expect_output.asnumpy(), output.asnumpy(), 0.00001, 0.00001)
+    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_small_conv_mix_op():
+    """
+    Feature: gather
+    Description: Verify the result of gather
+    Expectation: success
+    """
+
+    class Net(nn.Cell):
+        def construct(self, x, weight):
+            out = ops.conv2d(x, weight)
+            return out[0:3:1, 1, ..., None]
+          
+    ms.set_context(mode=ms.GRAPH_MODE)
+
+    x = Tensor(np.random.randn(2, 4, 4, 4), ms.float32)
+    weight = Tensor(np.random.randn(4, 4, 3, 3), ms.float32)
+    net = Net()
+    expect_output = net(x, weight)
+    grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    expect_grad = grad_op(net)(x, weight)
+
+    ms.set_context(mode=ms.PYNATIVE_MODE)
+    net = Net()
+    output = net(x, weight)
+    grad = grad_op(net)(x, weight)
+    assert np.allclose(expect_output.asnumpy(), output.asnumpy(), 0.00001, 0.00001)
+    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_large_conv_mix_op():
+    """
+    Feature: gather
+    Description: Verify the result of gather
+    Expectation: success
+    """
+
+    class Net(nn.Cell):
+        def construct(self, x, weight):
+            out = ops.conv2d(x, weight)
+            return out[0:3:1, 1, ..., None]
+          
+    ms.set_context(mode=ms.GRAPH_MODE)
+
+    x = Tensor(np.random.randn(10, 32, 32, 32), ms.float32)
+    weight = Tensor(np.random.randn(32, 32, 3, 3), ms.float32)
+    net = Net()
+    expect_output = net(x, weight)
+    grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    expect_grad = grad_op(net)(x, weight)
+
+    ms.set_context(mode=ms.PYNATIVE_MODE)
+    net = Net()
+    output = net(x, weight)
+    grad = grad_op(net)(x, weight)
+    assert np.allclose(expect_output.asnumpy(), output.asnumpy(), 0.00001, 0.00001)
     assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
