@@ -28,6 +28,7 @@
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "kernel/graph_kernel/graph_kernel_json_flags.h"
+#include "backend/common/graph_kernel/core/convert_op_input_attr.h"
 #ifdef MSLITE_ENABLE_GRAPH_KERNEL
 #ifdef ENABLE_GPU
 #include <cuda.h>
@@ -257,7 +258,7 @@ class OpInfoExtractor {
 };
 }  // namespace
 
-bool GraphKernelJsonGenerator::GetInputTensorValue(const AnfNodePtr &anf_node, size_t input_idx,
+bool GraphKernelJsonGenerator::GetInputTensorValue(const AnfNodePtr &anf_node, size_t input_idx, ShapeVector &input_shape,
                                                    nlohmann::json *node_json) const {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(node_json);
@@ -281,12 +282,28 @@ bool GraphKernelJsonGenerator::GetInputTensorValue(const AnfNodePtr &anf_node, s
 
   auto type_id = tensor->data_type();
   auto *data = tensor->data_c();
+  auto data_size = tensor->DataSize();
   MS_EXCEPTION_IF_NULL(data);
-  if (tensor->DataSize() > 1) {
-    // not const tensor.
-    MS_LOG(WARNING) << "Not take value of tensor whose datasize greater than 1, ["
-                    << input_node->DebugString(kDebugStrDepth) << "]";
-    return false;
+  if (data_size > 1) {
+    if (type_id == kInt32->type_id()) {
+      std::vector<int32_t> vec;
+      auto data_ptr = static_cast<int32_t *>(data);
+      for (size_t i = 0; i < data_size; i++) {
+        vec.push_back(data_ptr[i]);
+      }
+      (*node_json)["value"] = vec;
+    } else if (type_id == kInt64->type_id()) {
+      std::vector<int64_t> vec;
+      auto data_ptr = static_cast<int64_t *>(data);
+      for (size_t i = 0; i < data_size; i++) {
+        vec.push_back(data_ptr[i]);
+      }
+      (*node_json)["value"] = vec;
+    } else {
+      MS_LOG(EXCEPTION) << "The input with index " << input_idx << " of node " << cnode->DebugString() << " should be a int tensor.";
+    }
+    input_shape = ShapeVector{static_cast<ShapeValueDType>(data_size)};
+    return true;
   }
 
   if (type_id == kFloat64->type_id()) {
@@ -320,6 +337,7 @@ bool GraphKernelJsonGenerator::GetInputTensorValue(const AnfNodePtr &anf_node, s
                       << " is not in supported list: [float64, float32, float16, uint64, uint32, uint16, uint8, int64, "
                          "int32, int16, int8, bool].";
   }
+  input_shape.clear();
   return true;
 }
 
@@ -357,11 +375,17 @@ bool GraphKernelJsonGenerator::CreateInputDescJson(const AnfNodePtr &anf_node, c
       input_desc_json[kJsonKeyFormat] = this->cb_->GetInputFormat(anf_node, real_input_index);
       input_desc_json[kJsonKeyName] = input_ptr->name();
       input_desc_json[kJsonKeyTensorName] = "input_" + std::to_string(GetInputTensorIdxInc(anf_node, real_input_index));
+      auto cnode = anf_node->cast<CNodePtr>();
+      auto input = cnode->input(real_input_index + 1);
+      if (symbol_engine_) {
+        auto symbolic_shape = symbol_engine_->QuerySymbolicShape(input);
+        (void)symbol_engine_->QuerySymbolExpr(input, symbol_calc_exprs_);
+        input_desc_json[kJsonKeySymbolicShape] = symbolic_shape;
+      }
       auto input_shape = this->cb_->GetInputShape(anf_node, real_input_index);
-      if (!is_basic_op_ && GetInputTensorValue(anf_node, real_input_index, &input_desc_json)) {
-        MS_LOG(DEBUG) << "Pick single value [" << input_desc_json[kJsonKeyValue] << "] from input[" << real_input_index
+      if (!is_basic_op_ && GetInputTensorValue(anf_node, real_input_index, input_shape, &input_desc_json)) {
+        MS_LOG(WARNING) << "Pick value [" << input_desc_json[kJsonKeyValue] << "] from input[" << real_input_index
                       << "] of node [" << anf_node->DebugString(kDebugStrDepth);
-        input_shape.clear();
       }
       if (input_shape.empty()) {
         input_shape.push_back(1);
@@ -397,6 +421,11 @@ bool GraphKernelJsonGenerator::CreateOutputDescJson(const AnfNodePtr &anf_node, 
     output_json[kJsonKeyFormat] = this->cb_->GetOutputFormat(anf_node, i);
     output_json[kJsonKeyName] = output_name;
     output_json[kJsonKeyTensorName] = "output_" + std::to_string(i) + "_" + std::to_string(GetOutputTensorIdxInc());
+    if (symbol_engine_) {
+      auto symbolic_shape = symbol_engine_->QuerySymbolicShape(anf_node);
+      (void)symbol_engine_->QuerySymbolExpr(anf_node, symbol_calc_exprs_);
+      output_json[kJsonKeySymbolicShape] = symbolic_shape;
+    }
     auto output_shape = this->cb_->GetOutputShape(anf_node, i);
     if (output_shape.empty()) {
       output_shape.push_back(1);
@@ -859,7 +888,13 @@ bool GraphKernelJsonGenerator::CollectFusedJson(const std::vector<AnfNodePtr> &a
   (*kernel_json)[kJsonKeyInputDesc] = inputs_json;
   (*kernel_json)[kJsonKeyOutputDesc] =
     CreateOutputsJson(anf_nodes, input_list, output_list, inputs_json, node_json_map);
-
+  nlohmann::json symbols_json;
+  if (symbol_calc_exprs_.size() != 0) {
+    for (const auto &it : symbol_calc_exprs_) {
+      symbols_json[it.first] = it.second;
+    }
+  }
+  (*kernel_json)[kJsonKeySymbolCalcExpr] = symbols_json;
   // Add parallel fusion information.
   GenParallelJson(anf_nodes, input_list, output_list, node_json_map, kernel_json);
   GenStitchJson(anf_nodes, &node_json_map, kernel_json);
@@ -963,6 +998,13 @@ nlohmann::json GraphKernelJsonGenerator::CreateInputsJson(const std::vector<AnfN
       input_shape.push_back(1);
     }
     input_desc_json[kJsonKeyShape] = input_shape;
+    auto cnode = tmp_input.first->cast<CNodePtr>();
+    auto input = cnode->input(tmp_input.second.first + 1);
+    if (symbol_engine_) {
+      auto symbolic_shape = symbol_engine_->QuerySymbolicShape(input);
+      (void)symbol_engine_->QuerySymbolExpr(input, symbol_calc_exprs_);
+      input_desc_json[kJsonKeySymbolicShape] = symbolic_shape;
+    }
     (void)inputs_json.emplace_back(std::vector<nlohmann::json>{input_desc_json});
   }
   return inputs_json;
@@ -1059,6 +1101,11 @@ nlohmann::json GraphKernelJsonGenerator::CreateOutputsJson(const std::vector<Anf
         GetTensorName(node_json_map.at(tmp_output.first), kJsonKeyOutputDesc, std::make_pair(0, tmp_output.second));
       output_desc_json[kJsonKeyDataType] = dtype;
       output_desc_json[kJsonKeyFormat] = this->cb_->GetOutputFormat(tmp_output.first, tmp_output.second);
+      if (symbol_engine_) {
+        auto symbolic_shape = symbol_engine_->QuerySymbolicShape(tmp_output.first);
+        (void)symbol_engine_->QuerySymbolExpr(tmp_output.first, symbol_calc_exprs_);
+        output_desc_json[kJsonKeySymbolicShape] = symbolic_shape;
+      }
       auto output_shape = this->cb_->GetOutputShape(tmp_output.first, tmp_output.second);
       if (output_shape.empty()) {
         output_shape.push_back(1);

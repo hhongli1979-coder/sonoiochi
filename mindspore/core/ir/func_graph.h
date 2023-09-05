@@ -90,6 +90,7 @@ const char FUNC_GRAPH_FLAG_AFTER_BLOCK[] = "after_block";
 const char FUNC_GRAPH_FLAG_CORE[] = "core";
 const char FUNC_GRAPH_FLAG_K_GRAPH[] = "k_graph";
 const char FUNC_GRAPH_ATTR_GRAPH_KERNEL[] = "graph_kernel";
+const char FUNC_GRAPH_ATTR_SHAPE_PACKET[] = "shape_packet";
 const char FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER[] = "spec_param";
 const char FUNC_GRAPH_OUTPUT_NO_RECOMPUTE[] = "output_no_recompute";
 const char FUNC_GRAPH_RECOMPUTE_K_GRAPH[] = "recompute_k_graph";

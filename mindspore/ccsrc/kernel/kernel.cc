@@ -254,15 +254,13 @@ void KernelTensor::SetDtype(const TypePtr &dtype) {
   info.base_->set_type(dtype);
 }
 
-void KernelTensor::SetShapeVector(const std::vector<int64_t> &shape) const {
-  auto base_shape_ptr = GetBaseShape();
-  if (base_shape_ptr == nullptr || !base_shape_ptr->isa<abstract::Shape>()) {
+void KernelTensor::SetShapeVector(const std::vector<int64_t> &shape) {
+  // TODO, a BUG, revert the change of master.
+  TensorInfo &info = std::get<TensorInfo>(meta_);
+  if (info.base_ == nullptr) {
     return;
   }
-  auto shape_ptr = base_shape_ptr->cast<abstract::ShapePtr>();
-  if (shape_ptr) {
-    shape_ptr->set_shape(shape);
-  }
+  info.base_->set_shape(std::make_shared<abstract::Shape>(shape));
 }
 
 abstract::BaseShapePtr KernelTensor::GetBaseShape() const {

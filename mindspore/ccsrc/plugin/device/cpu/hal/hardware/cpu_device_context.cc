@@ -17,6 +17,8 @@
 #include "plugin/device/cpu/hal/hardware/cpu_device_context.h"
 #include <map>
 #include <string>
+#include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
 #include "plugin/device/cpu/optimizer/reg_cpu_const_input_to_attr.h"
@@ -66,6 +68,7 @@
 #include "include/common/debug/anf_ir_dump.h"
 #endif
 #include "include/common/profiler.h"
+#include "backend/common/graph_kernel/shape_fusion/shape_packet_kernel_mod.h"
 
 namespace mindspore {
 namespace device {
@@ -327,6 +330,108 @@ void SetKernelInfoBeforeCreateKernel(const std::vector<CNodePtr> &nodes) {
     }
   }
 }
+
+kernel::KernelArgs CreateAndSetKernelModToNode(const CNodePtr &node, std::vector<AnfNodePtr> *akg_nodes) {
+  MS_EXCEPTION_IF_NULL(node);
+  kernel::KernelArgs args;
+  if (common::AnfAlgo::IsBpropCutOpExecInBackend(node)) {
+    return args;
+  }
+  if (session::AnfRuntimeAlgorithm::GetKernelType(node) == KernelType::AKG_KERNEL) {
+    kernel::KernelMeta *bin_map = kernel::KernelMeta::GetInstance();
+    if (!bin_map->initialized()) {
+      bin_map->Initialize();
+    }
+    akg_nodes->push_back(node);
+    return args;
+  }
+  std::string kernel_name = common::AnfAlgo::GetCNodeName(node);
+
+  std::shared_ptr<kernel::NativeCpuKernelMod> cpu_kernel =
+    kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Create(kernel_name);
+
+  if (cpu_kernel == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Build cpu operator[" << node->fullname_with_scope()
+                               << "] failed";
+  }
+
+  // This branch would be removed When KernelMode rectification is complete
+  auto discard_cpu_kernel_mod = std::dynamic_pointer_cast<kernel::DeprecatedNativeCpuKernelMod>(cpu_kernel);
+  args = kernel::AbstractArgsFromCNode(node);
+  // inputs_tensor_map is ops's valueDepend input. if this input is const_value tensor,
+  // we will put this tensor in args.inputs.data_.
+  auto inputs_tensor_map = std::map<uint32_t, tensor::TensorPtr>();
+  kernel::SetInputsByConstInputs(node, &inputs_tensor_map);
+  kernel::SetInputsByDependMap(inputs_tensor_map, &args.inputs, true);
+  if (discard_cpu_kernel_mod != nullptr) {
+    kernel::SetArgsToCNode(node, args);
+    discard_cpu_kernel_mod->SetCpuRefMapToKernelInfo(node);
+    discard_cpu_kernel_mod->Init(node);
+    AnfAlgo::SetKernelMod(discard_cpu_kernel_mod, node.get());
+  } else {
+    auto kernel_attrs = cpu_kernel->GetOpSupport();
+    kernel::SetCpuRefMapToKernelInfo(node, kernel_attrs);
+    auto thread_pool = kernel::GetActorMgrInnerThreadPool();
+    cpu_kernel->SetThreadPool(thread_pool);
+    auto op = kernel::CreateOperatorByCNode(node);
+    auto ret = cpu_kernel->Init_(op, args.inputs, args.outputs);
+    if (!ret) {
+      MS_LOG(EXCEPTION) << trace::DumpSourceLines(node);
+    }
+    if (!kernel::IfNeedSkipResize(node)) {
+      if (cpu_kernel->Resize(args.inputs, args.outputs, inputs_tensor_map) == kernel::KRET_RESIZE_FAILED) {
+        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#CPU kernel op [" << node->fullname_with_scope()
+                                   << "] resize failed.";
+      }
+    }
+
+    AnfAlgo::SetKernelMod(cpu_kernel, node.get());
+  }
+
+  return args;
+}
+
+void CreateShapePacketKenrelMods(const std::vector<CNodePtr> &kernels, std::vector<AnfNodePtr> *akg_nodes) {
+  for (auto kernel : kernels) {
+    OrderedMap<AnfNodePtr, kernel::KernelArgs> elements;
+    if (!common::AnfAlgo::HasNodeAttr("func_graph", kernel)) {
+      MS_LOG(EXCEPTION) << "Graph is empty for ShapePacket node " << kernel->fullname_with_scope();
+    }
+    auto func_graph = common::AnfAlgo::GetNodeAttr<FuncGraphPtr>(kernel, "func_graph");
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto cnodes = func_graph->GetOrderedCnodes();
+    for (const auto &cnode : cnodes) {
+      if (!AnfUtils::IsRealKernel(cnode)) {
+        continue;
+      }
+      if (IsPrimitiveCNode(cnode, prim::kPrimShapeCalc)) {
+        elements.emplace(cnode, kernel::KernelArgs{});
+        continue;
+      }
+
+      auto args = CreateAndSetKernelModToNode(cnode, akg_nodes);
+      elements.emplace(cnode, args);
+    }
+
+    // Create ShapePacketKernelMod.
+    auto args = kernel::AbstractArgsFromCNode(kernel);
+    auto kernel_mod = std::make_shared<kernel::ShapePacketKernelMod>(
+      elements, kernel::ShapePacketCallback{[](void *dst, const void *src, size_t count, void *) -> bool {
+        int ret = memcpy_s(dst, count, src, count);
+        if (ret != 0) {
+          MS_LOG(ERROR) << "The memcpy_s error, errorno(" << ret << ")";
+          return false;
+        }
+        return true;
+      }});
+    auto op = kernel::CreateOperatorByCNode(kernel);
+    if (!kernel_mod->Init_(op, args.inputs, args.outputs)) {
+      MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize cpu kernel op[" << kernel->fullname_with_scope()
+                        << "] failed.";
+    }
+    session::AnfRuntimeAlgorithm::SetKernelMod(kernel_mod, kernel.get());
+  }
+}
 }  // namespace
 
 void CPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
@@ -375,64 +480,17 @@ void CPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
 void CPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   SetKernelInfoBeforeCreateKernel(nodes);
 
-  kernel::KernelMeta *bin_map = kernel::KernelMeta::GetInstance();
   std::vector<AnfNodePtr> akg_nodes;
+  std::vector<CNodePtr> shape_packet_nodes;
   for (const auto &node : nodes) {
-    MS_EXCEPTION_IF_NULL(node);
-    if (common::AnfAlgo::IsBpropCutOpExecInBackend(node)) {
+    if (!IsPrimitiveCNode(node, prim::kPrimShapePacket)) {
+      (void)CreateAndSetKernelModToNode(node, &akg_nodes);
       continue;
     }
-    if (session::AnfRuntimeAlgorithm::GetKernelType(node) == KernelType::AKG_KERNEL) {
-      if (!bin_map->initialized()) {
-        bin_map->Initialize();
-      }
-      akg_nodes.push_back(node);
-      continue;
-    }
-    std::string kernel_name = common::AnfAlgo::GetCNodeName(node);
-
-    std::shared_ptr<kernel::NativeCpuKernelMod> cpu_kernel =
-      kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Create(kernel_name);
-
-    if (cpu_kernel == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Build cpu operator[" << node->fullname_with_scope()
-                                 << "] failed";
-    }
-
-    // This branch would be removed When KernelMode rectification is complete
-    auto discard_cpu_kernel_mod = std::dynamic_pointer_cast<kernel::DeprecatedNativeCpuKernelMod>(cpu_kernel);
-    auto args = kernel::AbstractArgsFromCNode(node);
-    // inputs_tensor_map is ops's valueDepend input. if this input is const_value tensor,
-    // we will put this tensor in args.inputs.data_.
-    auto inputs_tensor_map = std::map<uint32_t, tensor::TensorPtr>();
-    kernel::SetInputsByConstInputs(node, &inputs_tensor_map);
-    kernel::SetInputsByDependMap(inputs_tensor_map, &args.inputs, true);
-    if (discard_cpu_kernel_mod != nullptr) {
-      kernel::SetArgsToCNode(node, args);
-      discard_cpu_kernel_mod->SetCpuRefMapToKernelInfo(node);
-      discard_cpu_kernel_mod->Init(node);
-      AnfAlgo::SetKernelMod(discard_cpu_kernel_mod, node.get());
-    } else {
-      auto kernel_attrs = cpu_kernel->GetOpSupport();
-      kernel::SetCpuRefMapToKernelInfo(node, kernel_attrs);
-      auto thread_pool = kernel::GetActorMgrInnerThreadPool();
-      cpu_kernel->SetThreadPool(thread_pool);
-      auto op = kernel::CreateOperatorByCNode(node);
-      auto ret = cpu_kernel->Init_(op, args.inputs, args.outputs);
-      if (!ret) {
-        MS_LOG(EXCEPTION) << trace::DumpSourceLines(node);
-      }
-      if (!kernel::IfNeedSkipResize(node)) {
-        if (cpu_kernel->Resize(args.inputs, args.outputs, inputs_tensor_map) == kernel::KRET_RESIZE_FAILED) {
-          MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#CPU kernel op [" << node->fullname_with_scope()
-                                     << "] resize failed.";
-        }
-      }
-
-      AnfAlgo::SetKernelMod(cpu_kernel, node.get());
-    }
+    shape_packet_nodes.push_back(node);
   }
 #ifdef ENABLE_AKG
+  CreateShapePacketKenrelMods(shape_packet_nodes, &akg_nodes);
   kernel::AkgCpuKernelBuilder akg_cpu_kernel_builder;
   (void)akg_cpu_kernel_builder.SingleOpParallelBuild(akg_nodes);
 #endif

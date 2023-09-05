@@ -19,16 +19,25 @@
 #include <unordered_map>
 #include <tuple>
 #include <string>
+#include <functional>
 #include "ir/anf.h"
 
 namespace mindspore::graphkernel {
 using AnfNodePtrToAnfNodePtrMap = std::unordered_map<AnfNodePtr, AnfNodePtr>;
+using BuildGraphFunc = std::function<std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList>(const AnfNodePtrList &)>;
 
-std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildGraphFromNodes(const AnfNodePtrList &nodes);
+std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildGraphFromNodes(const AnfNodePtrList &nodes,
+                                                                             const FuncGraphPtr &func_graph = nullptr);
 std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildSingleGraphFromNodes(const AnfNodePtrList &nodes);
+std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildGraphFromNodesForShapePacket(const AnfNodePtrList &nodes);
 AnfNodePtr CreateNewFuseCNode(const FuncGraphPtr &main_fg, const FuncGraphPtr &sub_fg, const AnfNodePtrList &inputs);
+AnfNodePtr ReplaceNodesWithNewNode(const AnfNodePtrList &nodes, const FuncGraphPtr &main_graph,
+                                   const std::string &prefix, const std::string &postfix,
+                                   const BuildGraphFunc &build_graph_func, const std::string &graph_attr_name);
 AnfNodePtr ReplaceNodesWithGraphKernelNode(const AnfNodePtrList &nodes, const FuncGraphPtr &main_graph,
                                            const std::string &postfix = "");
+AnfNodePtr ReplaceNodesWithShapePacketNode(const AnfNodePtrList &nodes, const FuncGraphPtr &main_graph,
+                                           const std::string &prefix = "");
 bool ConvertNonscalarTensorToParameter(const FuncGraphPtr &fg, AnfNodePtrList *inputs_ptr);
 bool EliminateMaketupleGetitem(const FuncGraphPtr &fg);
 void EliminateRedundantParameters(const FuncGraphPtr &func_graph, AnfNodePtrList *inputs);

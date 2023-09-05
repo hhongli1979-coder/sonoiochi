@@ -33,6 +33,7 @@
 #include "mindspore/core/ops/image_ops.h"
 #include "mindspore/core/ops/array_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 
@@ -144,6 +145,12 @@ std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode) {
   if (cnode->inputs().empty()) {
     MS_LOG(EXCEPTION) << "Invalid inputs";
   }
+  if (common::AnfAlgo::HasNodeAttr("value_depend_indices", cnode)) {
+    auto value_depend_indices_attr = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, "value_depend_indices");
+    std::set<int64_t> res(value_depend_indices_attr.begin(), value_depend_indices_attr.end());
+    return res;
+  }
+
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (primitive == nullptr) {
     return {};

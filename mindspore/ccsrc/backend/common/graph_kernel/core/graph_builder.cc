@@ -23,6 +23,10 @@
 #include <vector>
 
 #include "mindspore/core/ops/sequence_ops.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "kernel/common_utils.h"
+#include "include/backend/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "ir/func_graph.h"
 #include "include/common/utils/utils.h"
 #include "utils/anf_utils.h"
@@ -30,6 +34,8 @@
 #include "backend/common/graph_kernel/core/graph_kernel_callback.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "ir/func_graph_cloner.h"
+// todo(dayschan), remove kernelgraph from graph_kernel/core
+#include "include/backend/kernel_graph.h"
 
 namespace mindspore::graphkernel {
 // find outputs of nodes
@@ -126,6 +132,37 @@ bool IsFiniteScalar(void *data, TypeId type_id) {
     float16 *val = static_cast<float16 *>(data);
     auto value = static_cast<float>(val[0]);
     return IsFinite(value);
+  }
+  return true;
+}
+
+bool ConvertValueNodeToParameter(const FuncGraphPtr &fg, AnfNodePtrList *inputs_ptr) {
+  auto cnodes = fg->GetOrderedCnodes();
+  mindspore::OrderedSet<AnfNodePtr> value_nodes;
+  for (const auto &cnode : cnodes) {
+    auto &inputs = cnode->inputs();
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      const auto &node = inputs[i];
+      auto value_node = node->cast<ValueNodePtr>();
+      if (value_node != nullptr) {
+        (void)value_nodes.insert(node);
+      }
+    }
+  }
+  if (value_nodes.empty()) {
+    return false;
+  }
+  auto mng = fg->manager();
+  if (mng == nullptr) {
+    mng = Manage(fg, false);
+    fg->set_manager(mng);
+  }
+  for (const auto &vnode : value_nodes) {
+    auto parameter = fg->add_parameter();
+    parameter->set_abstract(vnode->abstract());
+    parameter->set_kernel_info(vnode->kernel_info_ptr());
+    (void)mng->Replace(vnode, parameter);
+    inputs_ptr->push_back(vnode);
   }
   return true;
 }
@@ -250,9 +287,10 @@ void EliminateRedundantParameters(const FuncGraphPtr &func_graph, AnfNodePtrList
   *inputs = std::move(new_inputs);
 }
 
-std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildGraphFromNodes(const AnfNodePtrList &nodes) {
-  FuncGraphPtr fg = nullptr;
-  {
+std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildGraphFromNodes(const AnfNodePtrList &nodes,
+                                                                             const FuncGraphPtr &func_graph) {
+  FuncGraphPtr fg = func_graph;
+  if (fg == nullptr) {
     // limit the lifetime of guard.
     TraceGuard guard(std::make_shared<TraceSegmentTransform>(nodes[0]->cast<CNodePtr>()->func_graph()->debug_info()));
     fg = std::make_shared<FuncGraph>();
@@ -306,6 +344,29 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildSingleGraphFromNod
   return std::make_tuple(fg, inputs, outputs);
 }
 
+// Transform nodes(including basic and composite node) to a new graph, and collect their inputs and outputs.
+std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildGraphFromNodesForShapePacket(
+  const AnfNodePtrList &nodes) {
+  FuncGraphPtr fg;
+  AnfNodePtrList inputs;
+  AnfNodePtrList outputs;
+  auto kg = std::make_shared<session::KernelGraph>();
+  static uint32_t gid = 100000;
+  kg->set_graph_id(gid++);
+  std::tie(fg, inputs, outputs) = BuildGraphFromNodes(nodes, kg);
+
+  FuncGraphManagerPtr mng = GkUtils::GetFuncGraphManager(fg);
+  MS_EXCEPTION_IF_NULL(mng);
+
+  (void)InlineInnerFuncGraph(fg);
+  // eliminate tuple of tuple, and set Abstract for output MakeTuple
+  EliminateTupleOfTuple(fg);
+  (void)EliminateMaketupleGetitem(fg);
+  (void)ConvertValueNodeToParameter(fg, &inputs);
+
+  return std::make_tuple(fg, inputs, outputs);
+}
+
 AnfNodePtr CreateNewFuseCNode(const FuncGraphPtr &main_fg, const FuncGraphPtr &sub_fg, const AnfNodePtrList &inputs) {
   std::vector<AnfNodePtr> fn_inputs{NewValueNode(sub_fg)};
   (void)fn_inputs.insert(fn_inputs.end(), inputs.cbegin(), inputs.cend());
@@ -316,8 +377,9 @@ AnfNodePtr CreateNewFuseCNode(const FuncGraphPtr &main_fg, const FuncGraphPtr &s
   return fuse_cnode;
 }
 
-AnfNodePtr ReplaceNodesWithGraphKernelNode(const AnfNodePtrList &nodes, const FuncGraphPtr &main_graph,
-                                           const std::string &postfix) {
+AnfNodePtr ReplaceNodesWithNewNode(const AnfNodePtrList &nodes, const FuncGraphPtr &main_graph,
+                                   const std::string &prefix, const std::string &postfix,
+                                   const BuildGraphFunc &build_graph_func, const std::string &graph_attr_name) {
   auto mng = main_graph->manager();
   if (mng == nullptr) {
     mng = Manage(main_graph, true);
@@ -326,12 +388,24 @@ AnfNodePtr ReplaceNodesWithGraphKernelNode(const AnfNodePtrList &nodes, const Fu
   FuncGraphPtr fg;
   AnfNodePtrList inputs;
   AnfNodePtrList outputs;
-  std::tie(fg, inputs, outputs) = BuildSingleGraphFromNodes(nodes);
+  std::tie(fg, inputs, outputs) = build_graph_func(nodes);
   auto fuse_new_node = CreateNewFuseCNode(main_graph, fg, inputs);
   ReplaceNewFuseCNode(main_graph, fuse_new_node, outputs);
-  auto fuse_op_name = GkUtils::ExtractGraphKernelName(nodes, "", postfix);
-  fg->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(fuse_op_name));
+  auto fuse_op_name = GkUtils::ExtractGraphKernelName(nodes, prefix, postfix);
+  fg->set_attr(graph_attr_name, MakeValue(fuse_op_name));
   return fuse_new_node;
+}
+
+AnfNodePtr ReplaceNodesWithGraphKernelNode(const AnfNodePtrList &nodes, const FuncGraphPtr &main_graph,
+                                           const std::string &postfix) {
+  return ReplaceNodesWithNewNode(nodes, main_graph, "", postfix, BuildSingleGraphFromNodes,
+                                 FUNC_GRAPH_ATTR_GRAPH_KERNEL);
+}
+
+AnfNodePtr ReplaceNodesWithShapePacketNode(const AnfNodePtrList &nodes, const FuncGraphPtr &main_graph,
+                                           const std::string &prefix) {
+  return ReplaceNodesWithNewNode(nodes, main_graph, prefix, "", BuildGraphFromNodesForShapePacket,
+                                 FUNC_GRAPH_ATTR_SHAPE_PACKET);
 }
 
 // Eliminate redundant MakeTuple-Getitem edges

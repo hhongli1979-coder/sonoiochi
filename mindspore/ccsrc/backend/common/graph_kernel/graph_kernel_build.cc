@@ -171,6 +171,12 @@ kernel::JsonNodePair GraphKernelBuild::CollectNode(const AnfNodePtr &node) const
   DumpOption option;
   option.get_target_info = true;
   GraphKernelJsonGenerator graph_kernel_json_generator(option);
+  if (common::AnfAlgo::IsDynamicShape(node)) {
+    auto symbol_engine = GetValue<SymbolEnginePtr>(sub_func_graph->get_attr(kAttrSymbolEngine));
+    graph_kernel_json_generator.set_symbol_engine(symbol_engine);
+    MS_EXCEPTION_IF_NULL(graph_kernel_json_generator.get_symbol_engine());
+    MS_LOG(WARNING) << "Is a dynamic graph, and successfully find symbol engine.";
+  }
   if (!graph_kernel_json_generator.CollectFusedJson(node_list, input_list, output_list)) {
     MS_EXCEPTION(UnknownError) << "Collect op info file failed. op[" << node->fullname_with_scope() << "].";
   }

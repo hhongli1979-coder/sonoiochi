@@ -128,6 +128,7 @@ GVAR_DEF(PrimitivePtr, kPrimMakeDict, std::make_shared<Primitive>("make_dict"));
 
 // GraphKernel ops
 GVAR_DEF(PrimitivePtr, kPrimInplaceAssign, std::make_shared<Primitive>("InplaceAssign"));
+GVAR_DEF(PrimitivePtr, kPrimShapePacket, std::make_shared<Primitive>("ShapePacket"));
 
 // Custom
 GVAR_DEF(PrimitivePtr, kPrimCustom, std::make_shared<Primitive>("Custom"));

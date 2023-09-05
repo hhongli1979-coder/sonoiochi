@@ -24,6 +24,7 @@
 #include <map>
 #include <utility>
 #include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/shape_packet.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/anfalgo.h"
@@ -34,7 +35,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 #include "include/common/profiler.h"
-
+#include "backend/common/graph_kernel/shape_fusion/symbol_engine.h"
 namespace mindspore {
 namespace opt::dynamic_shape {
 InfPyHandler cpp_infer_py_handler_{nullptr};
@@ -319,48 +320,35 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
 
 void InferShapeForGraph(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
                         const AbstractBasePtrList &args_spec_list) {
-  std::map<AnfNodePtr, AbstractBasePtr> node_abs_spec_map;
-  if (args_spec_list.size() != func_graph->parameters().size()) {
-    MS_LOG(EXCEPTION)
-      << "The args_spec_list size should be the same as that of func_graph parameters, but get args_spec_list: "
-      << args_spec_list.size() << " vs func_graph parameters: " << func_graph->parameters().size();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_CHECK_FAIL(func_graph->has_attr(kAttrSymbolEngine),
+                             "Sub graph doesn't have symbol engine, please check");
+  if (!func_graph->has_attr(kAttrSymbolEngine)) {
+    auto engine = std::make_shared<graphkernel::symbolshape::SymbolEngineImpl>(func_graph->ToString());
+    engine->Build(func_graph);
+    func_graph->set_attr(kAttrSymbolEngine, engine);
   }
-  for (size_t i = 0; i < args_spec_list.size(); i++) {
-    (void)node_abs_spec_map.emplace(func_graph->parameters()[i], args_spec_list[i]);
+  auto output = func_graph->output();
+  auto symbol_engine = GetValue<SymbolEnginePtr>(func_graph->get_attr(kAttrSymbolEngine));
+  if (!symbol_engine->Propagate(args_spec_list)) {
+    MS_LOG(EXCEPTION) << "Propagate fail, please check.";
+    return;
   }
-  std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return());
-  for (auto &node : nodes) {
-    if (!node->isa<CNode>() || !IsValueNode<Primitive>(node->cast<CNodePtr>()->input(0))) {
-      continue;
-    }
-    if (!IsPrimitiveCNode(node, prim::kPrimReturn)) {
-      auto cnode_primitive = GetCNodePrimitive(node);
-      MS_EXCEPTION_IF_NULL(cnode_primitive);
-      auto prim_cnode = node->cast<CNodePtr>();
-
-      AbstractBasePtrList cnode_args_spec_list;
-
-      for (size_t i = 1; i < prim_cnode->size(); i++) {
-        auto input_node = prim_cnode->input(i);
-        auto para_spec = node_abs_spec_map.find(input_node);
-        if (para_spec != node_abs_spec_map.end()) {
-          (void)cnode_args_spec_list.emplace_back(para_spec->second);
-        } else {
-          (void)cnode_args_spec_list.emplace_back(input_node->abstract());
-        }
-      }
-      opt::CppInferShape(cnode_primitive, cnode_args_spec_list, cnode);
-      (void)node_abs_spec_map.emplace(node, cnode->abstract());
-    } else {
-      auto return_cnode = node->cast<CNodePtr>();
-      auto return_spec = node_abs_spec_map.find(return_cnode->input(1));
-      if (return_spec == node_abs_spec_map.end()) {
-        MS_LOG(EXCEPTION) << "There is no inferred result for the return value of the node: "
-                          << return_cnode->DebugString();
-      }
-      cnode->set_abstract(return_spec->second);
-    }
+  auto out_shapes = symbol_engine->QueryShape(output);
+  BaseShapePtr abs_shape = nullptr;
+  if (out_shapes.size() == 1) {
+    abs_shape = std::make_shared<abstract::Shape>(out_shapes[0]);
+  } else {
+    abstract::BaseShapePtrList shape_list;
+    shape_list.reserve(out_shapes.size());
+    (void)std::transform(out_shapes.cbegin(), out_shapes.cend(), std::back_insert_iterator(shape_list),
+                         [](const ShapeVector &s) { return std::make_shared<abstract::Shape>(s); });
+    abs_shape = std::make_shared<abstract::TupleShape>(shape_list);
   }
+  auto output_abs = output->abstract();
+  output_abs->set_shape(abs_shape);
+  cnode->set_abstract(output_abs);
   return;
 }
 

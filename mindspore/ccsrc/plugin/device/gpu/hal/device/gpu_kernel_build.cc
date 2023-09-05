@@ -30,6 +30,7 @@
 #include "kernel/framework_utils.h"
 #include "plugin/device/gpu/hal/device/cuda_env_checker.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
+#include "backend/common/graph_kernel/shape_fusion/shape_packet_kernel_mod.h"
 namespace mindspore {
 namespace device {
 namespace gpu {
@@ -60,97 +61,163 @@ void SetGpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<ke
 }
 }  // namespace
 
-void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
-  kernel::KernelMeta *bin_map = kernel::KernelMeta::GetInstance();
-  MS_EXCEPTION_IF_NULL(bin_map);
-  bool already_check_nvcc = false;
-  std::vector<AnfNodePtr> akg_nodes;
-  for (const auto &kernel : kernels) {
+kernel::KernelArgs CreateAndSetKernelModToNode(const CNodePtr &kernel, std::vector<AnfNodePtr> *akg_nodes,
+                                               bool *already_check_nvcc) {
+  MS_EXCEPTION_IF_NULL(kernel);
+
+  kernel::KernelArgs args;
+  // Need backoff to create CPU kernel.
+  if (AnfAlgo::IsKernelSelectBackoffOp(kernel)) {
+    return args;
+  }
+
+  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> virtual_prims = {
+    prim::kPrimTupleGetItem, prim::kPrimMakeTuple, prim::kPrimDepend, prim::kPrimStateSetItem};
+  if (IsOneOfPrimitiveCNode(kernel, virtual_prims)) {
+    return args;
+  }
+
+  if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) == KernelType::AKG_KERNEL) {
+    kernel::KernelMeta *bin_map = kernel::KernelMeta::GetInstance();
+    MS_EXCEPTION_IF_NULL(bin_map);
+    if (!bin_map->initialized()) {
+      bin_map->Initialize();
+    }
+    if (!(*already_check_nvcc)) {
+      *already_check_nvcc = true;
+      if (!CudaEnvChecker::GetInstance().CheckNvccInPath()) {
+        MS_LOG(EXCEPTION)
+          << "#umsg#Failed to find nvcc compiler:#umsg#Please add nvcc position to the PATH environment variable, "
+             "run the command: export PATH=${CUDA_PATH}/bin:${PATH}, CUDA_PATH is the installation path of the "
+             "cuda library(eg. /usr/local/cuda).";
+      }
+    }
+    MS_EXCEPTION_IF_NULL(akg_nodes);
+    akg_nodes->push_back(kernel);
+  } else if (!common::AnfAlgo::IsBpropCutOpExecInBackend(kernel)) {
+    std::shared_ptr<kernel::NativeGpuKernelMod> gpu_kernel_mod = nullptr;
+    bool new_factory = true;
+    const auto &kernel_name = common::AnfAlgo::GetCNodeName(kernel);
+    if (kernel::Factory<kernel::NativeGpuKernelMod>::Instance().IsRegistered(kernel_name)) {
+      gpu_kernel_mod = kernel::Factory<kernel::NativeGpuKernelMod>::Instance().Create(kernel_name);
+    } else {
+      gpu_kernel_mod =
+        (std::shared_ptr<kernel::NativeGpuKernelMod>)(kernel::NativeGpuKernelModFactory::GetInstance().Create(
+          kernel_name, kernel));
+      new_factory = false;
+    }
+    if (!gpu_kernel_mod) {
+      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Build gpu kernel op["
+                                 << kernel->fullname_with_scope() << "] failed";
+    }
     MS_EXCEPTION_IF_NULL(kernel);
-    // Need backoff to create CPU kernel.
-    if (AnfAlgo::IsKernelSelectBackoffOp(kernel)) {
-      continue;
-    }
-    const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> virtual_prims = {
-      prim::kPrimTupleGetItem, prim::kPrimMakeTuple, prim::kPrimDepend, prim::kPrimStateSetItem};
-    if (IsOneOfPrimitiveCNode(kernel, virtual_prims)) {
-      continue;
-    }
 
-    if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) == KernelType::AKG_KERNEL) {
-      if (!bin_map->initialized()) {
-        bin_map->Initialize();
+    auto old_gpu_kernel_mod = std::dynamic_pointer_cast<kernel::DeprecatedNativeGpuKernelMod>(gpu_kernel_mod);
+    args = kernel::AbstractArgsFromCNode(kernel);
+    // inputs_tensor_map is ops's valueDepend input. if this input is const_value tensor,
+    // we will put this tensor in args.inputs.host_data_.
+    auto inputs_tensor_map = std::map<uint32_t, tensor::TensorPtr>();
+    kernel::SetInputsByConstInputs(kernel, &inputs_tensor_map);
+    kernel::SetInputsByDependMap(inputs_tensor_map, &args.inputs);
+    if (old_gpu_kernel_mod) {
+      kernel::SetArgsToCNode(kernel, args);
+      if (new_factory) {
+        old_gpu_kernel_mod->SetGpuRefMapToKernelInfo(kernel);
       }
-      if (!already_check_nvcc) {
-        already_check_nvcc = true;
-        if (!CudaEnvChecker::GetInstance().CheckNvccInPath()) {
-          MS_LOG(EXCEPTION)
-            << "#umsg#Failed to find nvcc compiler:#umsg#Please add nvcc position to the PATH environment variable, "
-               "run the command: export PATH=${CUDA_PATH}/bin:${PATH}, CUDA_PATH is the installation path of the "
-               "cuda library(eg. /usr/local/cuda).";
+      if (!old_gpu_kernel_mod->Init(kernel)) {
+        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize gpu kernel op["
+                                   << kernel->fullname_with_scope() << "] failed.";
+      }
+      session::AnfRuntimeAlgorithm::SetKernelMod(old_gpu_kernel_mod, kernel.get());
+    } else {
+      if (new_factory) {
+        auto kernel_attrs = gpu_kernel_mod->GetOpSupport();
+        SetGpuRefMapToKernelInfo(kernel, kernel_attrs);
+      }
+      auto ms_context = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(ms_context);
+      auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+      gpu_kernel_mod->SetDevicedId(device_id);
+      auto op = kernel::CreateOperatorByCNode(kernel);
+      if (!gpu_kernel_mod->Init_(op, args.inputs, args.outputs)) {
+        MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize gpu kernel op["
+                          << kernel->fullname_with_scope() << "] failed.";
+      }
+      if (!kernel::IfNeedSkipResize(kernel)) {
+        if (gpu_kernel_mod->Resize(args.inputs, args.outputs, inputs_tensor_map) == kernel::KRET_RESIZE_FAILED) {
+          MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Gpu kernel op[" << kernel->fullname_with_scope()
+                            << "] Resize failed.";
         }
       }
-      akg_nodes.push_back(kernel);
-    } else if (!common::AnfAlgo::IsBpropCutOpExecInBackend(kernel)) {
-      std::shared_ptr<kernel::NativeGpuKernelMod> gpu_kernel_mod = nullptr;
-      bool new_factory = true;
-      const auto &kernel_name = common::AnfAlgo::GetCNodeName(kernel);
-      if (kernel::Factory<kernel::NativeGpuKernelMod>::Instance().IsRegistered(kernel_name)) {
-        gpu_kernel_mod = kernel::Factory<kernel::NativeGpuKernelMod>::Instance().Create(kernel_name);
-      } else {
-        gpu_kernel_mod =
-          (std::shared_ptr<kernel::NativeGpuKernelMod>)(kernel::NativeGpuKernelModFactory::GetInstance().Create(
-            kernel_name, kernel));
-        new_factory = false;
-      }
-      if (!gpu_kernel_mod) {
-        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Build gpu kernel op["
-                                   << kernel->fullname_with_scope() << "] failed";
-      }
-      MS_EXCEPTION_IF_NULL(kernel);
-
-      auto old_gpu_kernel_mod = std::dynamic_pointer_cast<kernel::DeprecatedNativeGpuKernelMod>(gpu_kernel_mod);
-      auto args = kernel::AbstractArgsFromCNode(kernel);
-      // inputs_tensor_map is ops's valueDepend input. if this input is const_value tensor,
-      // we will put this tensor in args.inputs.host_data_.
-      auto inputs_tensor_map = std::map<uint32_t, tensor::TensorPtr>();
-      kernel::SetInputsByConstInputs(kernel, &inputs_tensor_map);
-      kernel::SetInputsByDependMap(inputs_tensor_map, &args.inputs);
-      if (old_gpu_kernel_mod) {
-        kernel::SetArgsToCNode(kernel, args);
-        if (new_factory) {
-          old_gpu_kernel_mod->SetGpuRefMapToKernelInfo(kernel);
-        }
-        if (!old_gpu_kernel_mod->Init(kernel)) {
-          MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize gpu kernel op["
-                                     << kernel->fullname_with_scope() << "] failed.";
-        }
-        session::AnfRuntimeAlgorithm::SetKernelMod(old_gpu_kernel_mod, kernel.get());
-      } else {
-        if (new_factory) {
-          auto kernel_attrs = gpu_kernel_mod->GetOpSupport();
-          SetGpuRefMapToKernelInfo(kernel, kernel_attrs);
-        }
-        auto ms_context = MsContext::GetInstance();
-        MS_EXCEPTION_IF_NULL(ms_context);
-        auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-        gpu_kernel_mod->SetDevicedId(device_id);
-        auto op = kernel::CreateOperatorByCNode(kernel);
-        if (!gpu_kernel_mod->Init_(op, args.inputs, args.outputs)) {
-          MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize gpu kernel op["
-                            << kernel->fullname_with_scope() << "] failed.";
-        }
-        if (!kernel::IfNeedSkipResize(kernel)) {
-          if (gpu_kernel_mod->Resize(args.inputs, args.outputs, inputs_tensor_map) == kernel::KRET_RESIZE_FAILED) {
-            MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Gpu kernel op[" << kernel->fullname_with_scope()
-                              << "] Resize failed.";
-          }
-        }
-        session::AnfRuntimeAlgorithm::SetKernelMod(gpu_kernel_mod, kernel.get());
-      }
+      session::AnfRuntimeAlgorithm::SetKernelMod(gpu_kernel_mod, kernel.get());
     }
   }
+
+  return args;
+}
+
+void CreateShapePacketKenrelMods(const std::vector<CNodePtr> &kernels, std::vector<AnfNodePtr> *akg_nodes,
+                                 bool *already_check_nvcc) {
+  for (auto kernel : kernels) {
+    OrderedMap<AnfNodePtr, kernel::KernelArgs> elements;
+    if (!common::AnfAlgo::HasNodeAttr("func_graph", kernel)) {
+      MS_LOG(EXCEPTION) << "Graph is empty for ShapePacket node " << kernel->fullname_with_scope();
+    }
+    auto func_graph = common::AnfAlgo::GetNodeAttr<FuncGraphPtr>(kernel, "func_graph");
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto cnodes = func_graph->GetOrderedCnodes();
+    for (const auto &cnode : cnodes) {
+      if (!AnfUtils::IsRealKernel(cnode)) {
+        continue;
+      }
+      if (IsPrimitiveCNode(cnode, prim::kPrimShapeCalc)) {
+        elements.emplace(cnode, kernel::KernelArgs{});
+        continue;
+      }
+
+      auto args = CreateAndSetKernelModToNode(cnode, akg_nodes, already_check_nvcc);
+      elements.emplace(cnode, args);
+    }
+
+    // Create ShapePacketKernelMod.
+    auto args = kernel::AbstractArgsFromCNode(kernel);
+    auto kernel_mod = std::make_shared<kernel::ShapePacketKernelMod>(
+      elements, kernel::ShapePacketCallback{[](void *dst, const void *src, size_t count, void *stream_ptr) -> bool {
+        cudaError_t status =
+          cudaMemcpyAsync(dst, src, count, cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr));
+        if (status != cudaSuccess) {
+          MS_LOG(ERROR) << "#umsg#CUDA Error:#umsg#cudaMemcpyAsync prev_node_output_shape failed | Error Number: "
+                        << status << " " << cudaGetErrorString(status);
+          return false;
+        }
+        return true;
+      }});
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    kernel_mod->SetDevicedId(device_id);
+    auto op = kernel::CreateOperatorByCNode(kernel);
+    if (!kernel_mod->Init_(op, args.inputs, args.outputs)) {
+      MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize gpu kernel op[" << kernel->fullname_with_scope()
+                        << "] failed.";
+    }
+    session::AnfRuntimeAlgorithm::SetKernelMod(kernel_mod, kernel.get());
+  }
+}
+
+void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
+  bool already_check_nvcc = false;
+  std::vector<AnfNodePtr> akg_nodes;
+  std::vector<CNodePtr> shape_packet_nodes;
+  for (const auto &kernel : kernels) {
+    if (!IsPrimitiveCNode(kernel, prim::kPrimShapePacket)) {
+      (void)CreateAndSetKernelModToNode(kernel, &akg_nodes, &already_check_nvcc);
+      continue;
+    }
+    shape_packet_nodes.push_back(kernel);
+  }
 #ifndef _MSC_VER
+  CreateShapePacketKenrelMods(shape_packet_nodes, &akg_nodes, &already_check_nvcc);
   kernel::AkgGpuKernelBuilder akg_gpu_kernel_builder;
   (void)akg_gpu_kernel_builder.SingleOpParallelBuild(akg_nodes);
 #endif

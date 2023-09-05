@@ -1480,6 +1480,9 @@ bool AnfAlgo::IsDynamicRankNode(const AnfNodePtr &node) {
   if (node->isa<Parameter>()) {
     return IsOutputAnchorDynamicRank(node, 0);
   }
+  if (node->isa<ValueNode>()) {
+    return false;
+  }
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if ((!HasNodeAttr(kAttrInputIsDynamicRank, cnode)) && (!HasNodeAttr(kAttrOutputIsDynamicRank, cnode))) {

@@ -27,7 +27,7 @@
 #include "backend/common/graph_kernel/add_atomic_clean.h"
 #include "backend/common/graph_kernel/add_stitch_atomic_clean_gpu.h"
 #include "backend/common/graph_kernel/core/arithmetic_simplify.h"
-#include "backend/common/graph_kernel/core/graph_kernel_cluster.h"
+#include "backend/common/graph_kernel/adapter/graph_kernel_cluster_cloud.h"
 #include "backend/common/graph_kernel/core/eliminate_redundant_output.h"
 #include "backend/common/graph_kernel/insert_pad.h"
 #include "backend/common/graph_kernel/adapter/graph_kernel_splitter_with_py.h"
@@ -62,7 +62,11 @@
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/compact_tensor_liveness.h"
 #include "backend/common/graph_kernel/core/convert_op_input_attr.h"
+#include "backend/common/graph_kernel/core/shape_cluster.h"
+#include "backend/common/graph_kernel/shape_fusion/symbol_engine_builder.h"
+#include "backend/common/graph_kernel/search_shape_calc_ops.h"
 #include "backend/common/graph_kernel/core/graph_kernel_op_combiner.h"
+#include "backend/common/graph_kernel/core/dynamic_kernel_cluster.h"
 
 #ifdef ENABLE_AKG
 #include "backend/common/graph_kernel/graph_kernel_build.h"
@@ -105,6 +109,9 @@ PassManagerPtr GraphKernelOptimizer::PreProcess() const {
 PassManagerPtr GraphKernelOptimizer::Cluster() const {
   auto pm = std::make_shared<GraphKernelPassManager>(1, "cluster");
 
+  // Cluster operators to partial ShapeCalc.
+  pm->Add(std::make_shared<SearchShapeCalcOps>(), OptLevel_3, is_gpu || is_cpu);
+
   // Expand FloatStatus(AddN)
   pm->Add(std::make_shared<FloatStatusAddNFusion>(), OptLevel_2, is_gpu);
 
@@ -116,7 +123,7 @@ PassManagerPtr GraphKernelOptimizer::Cluster() const {
           GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_parallel_op_combine));
 
   // Cluster basic kernels and composite kernels
-  pm->Add(std::make_shared<GraphKernelCluster>(), OptLevel_1);
+  pm->Add(std::make_shared<GraphKernelClusterCloud>(), OptLevel_1);
 
   // Eliminate the outputs without external user
   pm->Add(std::make_shared<EliminateRedundantOutput>(), OptLevel_1);
@@ -238,6 +245,9 @@ PassManagerPtr GraphKernelOptimizer::Build() const {
   // Reduce fake output memory.
   pm->Add(std::make_shared<ReduceFakeOutMem>(), OptLevel_1);
   // Compile graph kernel nodes, and inline nodes if compile failed.
+  pm->Add(std::make_shared<DynamicKernelCluster>(), OptLevel_1);
+  pm->Add(std::make_shared<GraphKernelInputToAttrConverter>(), OptLevel_1);
+  pm->Add(std::make_shared<SymbolEngineBuilder>(), OptLevel_1);
 #ifdef ENABLE_AKG
   pm->Add(std::make_shared<GraphKernelBuild>(), OptLevel_1);
 #endif
@@ -257,6 +267,17 @@ PassManagerPtr GraphKernelOptimizer::PostProcess() const {
 
   // Add the new tensors to the kernel_graph
   pm->Add(std::make_shared<BindValueToGraph>(), OptLevel_1);
+  return pm;
+}
+
+PassManagerPtr GraphKernelOptimizer::ShapePack() const {
+  auto pm = std::make_shared<GraphKernelPassManager>(8, "shape_pack");
+  // Cluster nodes whose shapes can be inferred by one single call into a intergratedKernel
+  pm->Add(std::make_shared<ConvertCallToPrim>(FUNC_GRAPH_ATTR_SHAPE_CALC, prim::kPrimShapeCalc->name()), OptLevel_1);
+  pm->Add(std::make_shared<ShapeCluster>(), OptLevel_1);
+  pm->Add(std::make_shared<SymbolEngineBuilder>(), OptLevel_1);
+  pm->Add(std::make_shared<ConvertCallToPrim>(FUNC_GRAPH_ATTR_SHAPE_PACKET, prim::kPrimShapePacket->name()),
+          OptLevel_1);
   return pm;
 }
 
@@ -282,6 +303,7 @@ void GraphKernelOptimizer::Run(const KernelGraphPtr &kernel_graph) {
   optimizer->AddPassManager(Combine());
   optimizer->AddPassManager(Build());
   optimizer->AddPassManager(PostProcess());
+  optimizer->AddPassManager(ShapePack());
 
   auto mng = GkUtils::GetFuncGraphManager(kernel_graph);
   GkUtils::UpdateFuncGraphManager(mng, kernel_graph);
@@ -301,7 +323,7 @@ bool GraphKernelSupported(const std::vector<AnfNodePtr> &nodes) {
   static std::vector<PrimitivePtr> supported_nodes;
   if (supported_nodes.empty()) {
     supported_nodes = GraphKernelExpanderWithPy::GetExpanderOps();
-    auto cluster_nodes = GraphKernelCluster::GetClusterOps();
+    auto cluster_nodes = GraphKernelClusterCloud::GetClusterOps();
     (void)std::copy(cluster_nodes.begin(), cluster_nodes.end(), std::back_inserter(supported_nodes));
   }
   for (const auto &node : nodes) {

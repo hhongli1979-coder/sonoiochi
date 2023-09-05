@@ -117,6 +117,8 @@ class KernelActor : public DebugAwareActor {
   // The received input device type and format may be different from the formal parameter in the control flow scenarios,
   // so it needs to be copied from the input data to real data that kernel launch needs.
   std::vector<DeviceTensorPtr> copy_input_device_tensors_;
+  // To keep device address active for now.
+  device::DeviceAddressPtrList incremental_workspace_address_;
   // Real data info that kernel launch needs, used to check the consistency of received input data.
   std::vector<std::shared_ptr<InputDataInfo>> real_input_data_infos_;
 

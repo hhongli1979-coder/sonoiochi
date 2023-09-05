@@ -44,6 +44,8 @@ class GraphKernelOptimizer {
   PassManagerPtr Build() const;
   // Post-process
   PassManagerPtr PostProcess() const;
+  // Pack kernels for further dynamic shape inferrence and kernel launch.
+  PassManagerPtr ShapePack() const;
 
   bool is_gpu{false};
   bool is_ascend{false};

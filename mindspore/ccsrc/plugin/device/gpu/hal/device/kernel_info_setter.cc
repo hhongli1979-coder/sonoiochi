@@ -496,6 +496,26 @@ std::pair<std::string, ExceptionType> PrintUnsupportedTypeWarning(const CNodePtr
   }
   return {ss.str(), etype};
 }
+
+std::pair<std::string, ExceptionType> SetKernelInfoForShapePacket(const CNodePtr &kernel_node, KernelType kernel_type) {
+  auto primitive = GetCNodePrimitive(kernel_node);
+  if (!primitive->HasAttr("func_graph")) {
+    MS_LOG(EXCEPTION) << "Func graph is null!!!";
+  }
+  auto func_graph = GetValue<FuncGraphPtr>(primitive->GetAttr("func_graph"));
+  auto cnodes = func_graph->GetOrderedCnodes();
+  for (const auto &cnode : cnodes) {
+    if (!AnfUtils::IsRealKernel(cnode)) {
+      continue;
+    }
+
+    const auto &failure_info = SetKernelInfoWithMsg(cnode, kernel_type);
+    if (!failure_info.first.empty()) {
+      return failure_info;
+    }
+  }
+  return {};
+}
 }  // namespace
 
 void FormatTransformChecker::CheckSupportFormatTransform(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
@@ -658,6 +678,10 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
     SetGraphKernelInfo(kernel_node, func_graph);
     return {};
   }
+  if (IsPrimitiveCNode(kernel_node, prim::kPrimShapePacket)) {
+    return SetKernelInfoForShapePacket(kernel_node, kernel_type);
+  }
+
   auto builder = std::make_shared<KernelBuildInfo::KernelBuildInfoBuilder>();
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel_node.get());
   auto selected = GetSelectKernelObjectTypeResult(kernel_node, kernel_type);
