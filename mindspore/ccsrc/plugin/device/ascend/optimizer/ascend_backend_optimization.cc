@@ -14,21 +14,15 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ascend_backend_optimization.h"
-#include <algorithm>
-#include <list>
 #include <memory>
-#include <vector>
 #include <string>
 #include "include/backend/optimizer/optimizer.h"
 #include "plugin/device/ascend/optimizer/ir_fission/dynamic_rnn_grad_fission_v2.h"
 #include "plugin/device/ascend/optimizer/ir_fission/dynamic_gru_v2_grad_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/bn_split.h"
 #include "plugin/device/ascend/optimizer/ir_fission/bn_grad_split.h"
-#include "plugin/device/ascend/optimizer/ir_fission/batch_norm_grad_split.h"
-#include "plugin/device/ascend/optimizer/ir_fission/batch_norm_bert_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/single_batch_norm_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/reduce_min_fission.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/fused_batch_norm_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fission/layer_norm_grad_split.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/unsorted_segment_sum_replace.h"
 #include "plugin/device/ascend/optimizer/ir_fission/unsorted_segment_sum_fission.h"
@@ -42,7 +36,6 @@
 #include "plugin/device/ascend/optimizer/ir_fission/add_status_input_for_random_operator.h"
 #include "plugin/device/ascend/optimizer/ir_fission/renorm_split.h"
 #include "plugin/device/ascend/optimizer/ir_fission/tensor_scatter_fission.h"
-#include "plugin/device/ascend/optimizer/ir_fission/ascend_clip_by_norm_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/resize_linear1d_fission.h"
 #include "backend/common/pass/communication_op_fusion.h"
 #include "backend/common/pass/dropout_gen_mask_fusion.h"
@@ -80,7 +73,6 @@
 #include "plugin/device/ascend/optimizer/ir_fusion/avgpool_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/avgpool_3d_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/avgpool_3d_grad_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/stateless_dropout_genmask_replace.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/momentum_lossscale_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/mul_add_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/mul_addn_fusion.h"
@@ -119,25 +111,6 @@
 #include "plugin/device/ascend/optimizer/format_type/remove_host_kernel.h"
 #include "plugin/device/ascend/optimizer/format_type/check_consistency.h"
 #include "plugin/device/ascend/optimizer/format_type/eliminate_graph_output_transdata.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/ub_pattern_fusion.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/eltwise_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/multi_output_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/conv2dbackprop_eltwise_eltwise_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/conv2dbackprop_eltwise_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/conv_single_in_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/conv_double_in_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/matmul_eltwise_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/matmul_confusiontranspose_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/matmul_dropoutdomaskv3_add_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/batchmatmul_dropoutdomaskv3_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/batchmatmul_reducesum_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/batchmatmul_eltwise_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/depthwiseconv_eltwise_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/bnupdate_eltwise_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/bnupdate_eltwise_eltwise_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/conv_bnreduce_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/reduce_eltwise_fusion_pass.h"
-#include "plugin/device/ascend/optimizer/buffer_fusion/segment_eltwise_fusion_pass.h"
 #include "plugin/device/ascend/optimizer/format_type/deal_ref_output.h"
 #include "plugin/device/ascend/optimizer/enhancer/skip_empty_tensor_output.h"
 #include "plugin/device/ascend/optimizer/enhancer/insert_tensor_move_for_hccl_op.h"
@@ -186,8 +159,6 @@
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
 #include "backend/common/pass/gradients_allreduce_depend_last_send.h"
 #include "backend/common/pass/optimize_gradients_allreduce_overlap.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
-#include "utils/ms_context.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
@@ -200,11 +171,6 @@
 #include "plugin/device/ascend/optimizer/ge/clip_by_norm_fission.h"
 #include "plugin/device/ascend/optimizer/ge/lamb_fission.h"
 #include "plugin/device/ascend/optimizer/ge/squeeze_axis_ge.h"
-#include "plugin/device/ascend/optimizer/ge/convert_resize_nearest_neighbor_x_dtype.h"
-#include "plugin/device/ascend/optimizer/ge/convert_attr_to_input.h"
-#include "plugin/device/ascend/optimizer/ge/batchnorm_transform.h"
-#include "plugin/device/ascend/optimizer/ge/dropout_for_ge.h"
-#include "plugin/device/ascend/optimizer/ge/avg_pool_grad_for_ge.h"
 #include "plugin/device/ascend/optimizer/ge/ge_specialized_prepare.h"
 #include "plugin/device/ascend/optimizer/ge/ge_tensor_array.h"
 #include "plugin/device/ascend/optimizer/ge/tensorshape_for_ge.h"
@@ -222,12 +188,11 @@
 #include "plugin/device/ascend/optimizer/ge/expander_fallback.h"
 #include "plugin/device/ascend/optimizer/ge/dropout_gen_mask_depend.h"
 #include "plugin/device/ascend/optimizer/ge/uniform_real_dtype_ge.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/ub_fusion_optimizer.h"
 
 namespace mindspore {
 namespace opt {
 namespace {
-constexpr char kDisablePrebuildEnv[] = "MS_DEV_DISABLE_PREBUILD";
-
 void AddAscendIRFusionRulesPass(PassManager *ir_fusion_pm) {
   MS_EXCEPTION_IF_NULL(ir_fusion_pm);
   ir_fusion_pm->AddPass(std::make_shared<LambUpdateWithLRRuleFusion>());
@@ -785,65 +750,6 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_Optimization", 0, 0, 1);
   MS_LOG(INFO) << "Status record: end ascend backend(data layer & mix precision ...) pass. graph id: "
                << kernel_graph->graph_id();
-}
-
-void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!context_ptr->get_param<bool>(MS_CTX_IR_FUSION_FLAG)) {
-    MS_LOG(INFO) << "UBFusion is not enable, skip";
-    return;
-  }
-  if (kernel_graph->is_dynamic_shape()) {
-    MS_LOG(INFO) << "Dynamic shape skip fusion";
-    return;
-  }
-  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_UBFusionOptimization", 0, 0, 0);
-  auto pre_build = common::GetEnv(kDisablePrebuildEnv);
-  if (pre_build.empty() || (pre_build != "true" && pre_build != "True")) {
-    auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
-    build_manager.TbePreBuild(kernel_graph);
-  }
-#ifdef ENABLE_DUMP_IR
-  if (context_ptr->CanDump(kIntroductory)) {
-    std::string file_name = "hwopt_d_ub_fusion_before_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_name, kernel_graph);
-  }
-#endif
-  auto fusion_id_allocator = std::make_shared<FusionIdAllocator>();
-  MS_EXCEPTION_IF_NULL(fusion_id_allocator);
-  fusion_id_allocator->Init();
-  auto optimizer = std::make_shared<GraphOptimizer>();
-  auto ub_fusion_pm = std::make_shared<PassManager>("ub_fusion_pm");
-  ub_fusion_pm->AddPass(std::make_shared<Conv2DBackpropEltwiseEltwiseFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<Conv2DBackpropEltwiseFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<ConvBnReduceFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<ConvSingleInFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<BnupdateEltwiseFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<BnupdateEltwiseEltwiseFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<MatmulEltwiseFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<MatmulDropoutDoMaskV3AddFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<BatchMatmulReduceSumFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<ConvDoubleInFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<ReduceEltwiseFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<SegmentEltwiseFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<MultiOutputFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<EltwiseFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<DepthwiseConvEltwiseFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<MatmulConfusionTranposeFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<BatchMatmulEltwiseFusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<BatchMatmulDropoutDoMaskV3FusionPass>(fusion_id_allocator));
-  ub_fusion_pm->AddPass(std::make_shared<UbPatternFusion>());
-  optimizer->AddPassManager(ub_fusion_pm);
-  (void)optimizer->Optimize(kernel_graph);
-  kernel_graph->SetExecOrderByDefault();
-#ifdef ENABLE_DUMP_IR
-  if (context_ptr->CanDump(kIntroductory)) {
-    std::string file_name = "hwopt_d_ub_fusion_after_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_name, kernel_graph);
-  }
-#endif
-  profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_UBFusionOptimization", 0, 0, 1);
 }
 
 PassManagerPtr GetAscendUnifyMindIRPassManager() {
