@@ -133,6 +133,7 @@ class VariableAdjoint {
   AnfNodePtr k_node() const { return k_node_; }
   void set_k_node(const AnfNodePtr &k_node) { k_node_ = k_node; }
   AnfNodePtr RealDout();
+  void ClearResource();
   std::string ToString() const;
 
  private:
@@ -184,6 +185,8 @@ class AutoGradCellImpl {
   void UpdateOutputNodeOfTopCell(const ValuePtr &sens_out);
   FuncGraphPtr Finish(const tensor::TensorPtrList &weights, const std::vector<size_t> &grad_position,
                       const GradAttr &grad_attr);
+  void ClearResourceAsync(size_t task_id);
+  void ClearResource();
 
  private:
   // Grad for function graph
