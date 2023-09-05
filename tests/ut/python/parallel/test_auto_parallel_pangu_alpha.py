@@ -24,7 +24,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.nn import Cell
 from mindspore import context
-from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell
+from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell, PipelineCell
 from mindspore.parallel import set_algo_parameters
 from mindspore.nn.layer.activation import get_activation
 from mindspore.train import Model
@@ -54,9 +54,9 @@ class Dataset(MindData):
         self.index = 0
 
 
-def set_parallel_configure_for_layer(network, layer_id, offset, layers):
-    pp_dis = max(int((layers + 1) / 1), 1)
-    pp_id = min((layer_id + offset) // pp_dis, 0)
+def set_parallel_configure_for_layer(network, layer_id, offset, layers, pipeline_stage):
+    pp_dis = max(int((layers + 1) / pipeline_stage), 1)
+    pp_id = min((layer_id + offset) // pp_dis, pipeline_stage - 1)
     network.pipeline_stage = pp_id
     dis = max(int((layers + 1) / 4), 1)
     network.set_comm_fusion(int((layer_id + offset) / dis) + 1)
@@ -424,7 +424,8 @@ class TransformerEncoder(Cell):
                  softmax_compute_type=mstype.float32,
                  param_init_type=mstype.float32,
                  lambda_func=None,
-                 offset=0):
+                 offset=0,
+                 pipeline_stage=1):
         super(TransformerEncoder, self).__init__()
         self.add = P.Add().shard(((), ()))
         self.aux_loss = Tensor(0.0, mstype.float32)
@@ -443,7 +444,7 @@ class TransformerEncoder(Cell):
                                             hidden_act=hidden_act,
                                             param_init_type=param_init_type)
             lambda_func(block, layer_id=i, layers=num_layers,
-                        offset=offset)
+                        offset=offset, pipeline_stage=pipeline_stage)
             self.blocks.append(block)
 
     def construct(self, hidden_states, attention_mask, init_reset=True, batch_valid_length=None):
@@ -542,13 +543,17 @@ class PanGuHead(Cell):
 
 
 class PanguAlphaRawModel(Cell):
-    def __init__(self):
+    def __init__(self, num_layers=1, pipeline_stage=1):
         super(PanguAlphaRawModel, self).__init__()
+        is_pipeline = pipeline_stage > 1
         self.embedding = EmbeddingLayer()
         self.layernorm = _LayerNorm((2560,)).to_float(mstype.float32)
-        self.layernorm.set_comm_fusion(4)
+        if is_pipeline:
+            self.layernorm.set_comm_fusion(2)
+        else:
+            self.layernorm.set_comm_fusion(4)
         self.embedding.pipeline_stage = 0
-        self.blocks = TransformerEncoder(num_layers=1,
+        self.blocks = TransformerEncoder(num_layers=num_layers,
                                          batch_size=32,
                                          hidden_size=2560,
                                          ffn_hidden_size=10240,
@@ -558,10 +563,14 @@ class PanguAlphaRawModel(Cell):
                                          hidden_dropout_rate=0.1,
                                          lambda_func=set_parallel_configure_for_layer,
                                          param_init_type=mstype.float32,
-                                         softmax_compute_type=mstype.float16).blocks
+                                         softmax_compute_type=mstype.float16,
+                                         pipeline_stage=pipeline_stage).blocks
         self.top_query_embedding = VocabEmbedding(vocab_size=1024,
                                                   embedding_size=2560)
-        self.top_query_embedding.set_comm_fusion(4)
+        if is_pipeline:
+            self.top_query_embedding.set_comm_fusion(2)
+        else:
+            self.top_query_embedding.set_comm_fusion(4)
         self.top_query_layer = QueryLayer(batch_size=32,
                                           hidden_size=2560,
                                           ffn_hidden_size=10240,
@@ -572,6 +581,7 @@ class PanguAlphaRawModel(Cell):
                                           hidden_act="fast_gelu",
                                           param_init_type=mstype.float32)
         self.top_query_layer.set_comm_fusion(4)
+        self.top_query_layer.pipeline_stage = pipeline_stage - 1
         self.dtype = mstype.float16
 
     def construct(self, input_ids,
@@ -601,11 +611,12 @@ class PanguAlphaRawModel(Cell):
 
 
 class PanguAlphaModel(nn.Cell):
-    def __init__(self):
+    def __init__(self, num_layers=1, pipeline_stage=1):
         super(PanguAlphaModel, self).__init__()
         self.head = PanGuHead(hidden_size=2560)
-        self.backbone = PanguAlphaRawModel()
-        self.backbone.embedding.word_embedding.embedding_table.add_pipeline_stage(0)
+        self.head.pipeline_stage = pipeline_stage - 1
+        self.backbone = PanguAlphaRawModel(num_layers, pipeline_stage)
+        self.backbone.embedding.word_embedding.embedding_table.add_pipeline_stage(pipeline_stage - 1)
 
     def construct(self, input_ids, input_position, attention_mask,
                   init_reset=True, batch_valid_length=None):
@@ -665,7 +676,7 @@ class CrossEntropyLoss(Cell):
 
 
 class PanGUAlphaWithLoss(Cell):
-    def __init__(self, network, loss):
+    def __init__(self, network, loss, micro_batch_num=1):
         super(PanGUAlphaWithLoss, self).__init__(auto_prefix=False)
         self.batch_size = 32
         self.seq_length = 1024
@@ -677,7 +688,7 @@ class PanGUAlphaWithLoss(Cell):
         self.not_equal = P.NotEqual()
         self.len = self.seq_length
         self.slice2 = P.StridedSlice()
-        self.micro_batch_step = 1
+        self.micro_batch_step = micro_batch_num
 
     def construct(self, input_ids, input_position=None, attention_mask=None):
         tokens = self.slice(input_ids, (0, 0), (self.batch_size, -1), (1, 1))
@@ -770,4 +781,30 @@ def test_pangu_alpha_infer_recursive_programming():
     input_position = Tensor(np.ones((2, 1024)), mstype.int32)
     attention_mask = Tensor(np.ones((2, 1024, 1024)), mstype.float16)
     _cell_graph_executor.compile(net, input_ids, input_position, attention_mask, phase="eval")
+    context.reset_auto_parallel_context()
+
+def test_pangu_alpha_pipeline_recursive_programming():
+    '''
+    Feature: pieline recursive_programming
+    Description: pangu with pipeline recursive_programming
+    Expectation: success
+    '''
+    pipeline_stage = 2
+    micro_batch_num = 16
+    num_layers = 4
+    context.reset_auto_parallel_context()
+    context.set_auto_parallel_context(parallel_mode="auto_parallel", device_num=16,
+                                      search_mode="recursive_programming", pipeline_stages=pipeline_stage)
+    set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
+    pangu_alpha = PanguAlphaModel(num_layers, pipeline_stage)
+    loss = CrossEntropyLoss()
+    pangu_alpha_loss = PanGUAlphaWithLoss(pangu_alpha, loss, micro_batch_num)
+    pangu_alpha_pipeline = PipelineCell(pangu_alpha_loss, micro_batch_num)
+    net = _VirtualDatasetCell(pangu_alpha_pipeline)
+    input_ids = Tensor(np.ones((2, 1025)), mstype.int32)
+    input_position = Tensor(np.ones((2, 1024)), mstype.int32)
+    attention_mask = Tensor(np.ones((2, 1024, 1024)), mstype.float16)
+    dataset = Dataset(input_ids, input_position, attention_mask)
+    model = Model(net)
+    model.train(1, dataset, dataset_sink_mode=False)
     context.reset_auto_parallel_context()
