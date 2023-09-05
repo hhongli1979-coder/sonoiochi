@@ -409,35 +409,22 @@ void ReplaceValueNodeWithParameter(const FuncGraphPtr &graph, const FuncGraphMan
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(manager);
   auto tr = manager->Transact();
-  auto node_list = TopoSort(graph->get_return());
-  for (auto &node : node_list) {
-    if (!node->isa<CNode>()) {
-      MS_LOG(DEBUG) << "Not cnode " << node->DebugString();
-      continue;
-    }
-    auto cnode = node->cast<CNodePtr>();
-    auto input_num = common::AnfAlgo::GetInputNum(cnode);
-    for (size_t i = 0; i < input_num; ++i) {
-      auto input = common::AnfAlgo::GetInputNode(cnode, i);
-      if (input->isa<ValueNode>()) {
-        auto value_node = input->cast<ValueNodePtr>();
-        auto value = value_node->value();
-        MS_EXCEPTION_IF_NULL(value);
-        if (value->isa<tensor::Tensor>()) {
-          auto tensor = value->cast<tensor::TensorPtr>();
-          if (tensor->is_forward_output()) {
-            // Do replace ValueNode to Parameter
-            auto new_parameter = graph->add_parameter();
-            MS_EXCEPTION_IF_NULL(new_parameter);
-            new_parameter->set_abstract(tensor->ToAbstract()->Broaden());
-            new_parameter->set_name(new_parameter->UniqueName());
-            new_parameter->set_user_data(kUserDataForwardOutput, value);
-            tr.Replace(value_node, new_parameter);
-            MS_LOG(DEBUG) << "Replace ValueNode " << value_node->ToString() << " with Parameter "
-                          << new_parameter->name();
-          }
-        }
-      }
+  const auto &value_node_list = graph->value_nodes();
+  for (const auto &iter : value_node_list) {
+    auto value_node = iter.first->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    auto value = value_node->value();
+    MS_EXCEPTION_IF_NULL(value);
+    auto tensor = value->cast<tensor::TensorPtr>();
+    if (tensor != nullptr && tensor->is_forward_output()) {
+      auto new_parameter = graph->add_parameter();
+      MS_EXCEPTION_IF_NULL(new_parameter);
+      new_parameter->set_abstract(tensor->ToAbstract()->Broaden());
+      new_parameter->set_name(new_parameter->UniqueName());
+      new_parameter->set_user_data(kUserDataForwardOutput, value);
+      tr.Replace(value_node, new_parameter);
+      MS_LOG(DEBUG) << "Replace ValueNode " << value_node->ToString() << " with Parameter "
+                    << new_parameter->name();
     }
   }
   tr.Commit();
