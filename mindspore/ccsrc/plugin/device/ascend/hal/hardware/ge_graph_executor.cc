@@ -233,8 +233,9 @@ void SetDynamicShapeAttr(const KernelGraphPtr &kernel_graph) {
 void EnableGraphInputZeroCopy(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   // Zero copy is only enabled for PyNative and Subgraph sink.
-  if ((!graph->has_flag(kFlagPyNativeRunInGraph) && !graph->has_flag(kFlagEnableZeroCopyInGraph)) ||
-      !graph->is_graph_run_mode()) {
+  if (true) {
+  //if ((!graph->has_flag(kFlagPyNativeRunInGraph) && !graph->has_flag(kFlagEnableZeroCopyInGraph)) ||
+  //    !graph->is_graph_run_mode()) {
     return;
   }
   const auto &input_nodes = graph->input_nodes();
