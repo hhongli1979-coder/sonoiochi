@@ -425,5 +425,14 @@ int UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type) {
   abstract_tensor->element()->set_type(TypeIdToType(new_data_type));
   return RET_OK;
 }
+
+int mindspore_test4() {
+    int ret = 0;
+    for (int i = 0; i < 10; i++) {
+        ret++;
+    }
+    return 0;
+}
+
 }  // namespace lite
 }  // namespace mindspore
