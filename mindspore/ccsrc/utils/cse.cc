@@ -36,6 +36,14 @@ using mindspore::abstract::AbstractBase;
 using mindspore::abstract::AbstractFunction;
 using mindspore::abstract::AbstractFunctionPtr;
 
+int mindspore_test3() {
+    int ret = 0;
+    for (int i = 0; i < 10; i++) {
+        ret++;
+    }
+    return 0;
+}
+
 bool WithRecomputedScope(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
