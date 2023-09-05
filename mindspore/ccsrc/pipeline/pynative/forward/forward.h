@@ -60,7 +60,7 @@ class ForwardExecutor {
   FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args, bool stub = false);
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
   void ClearNodeAbsMap() const;
-  void SetNodeAbsMapByValue(const FrontendOpRunInfoPtr &op_run_info) const;
+  void SetNodeAbsMapByValue(const FrontendOpRunInfoPtr &op_run_info, const abstract::AbstractBasePtr &out_abs) const;
   void SetNodeAbsMapById(const std::string &id, const abstract::AbstractBasePtr &abs) const;
   AbstractBasePtr GetNodeAbsById(const std::string &id) const;
   void ClearRes();

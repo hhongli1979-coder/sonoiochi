@@ -158,9 +158,7 @@ const mindspore::HashSet<std::string> kNotRealOP{
 
 AbstractBasePtr Common::SetAbstractValueToAnyValue(const AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
-  if (abs->isa<abstract::AbstractTensor>()) {
-    abs->set_value(kValueAny);
-  } else if (abs->isa<abstract::AbstractTuple>() || abs->isa<abstract::AbstractList>()) {
+  if (abs->isa<abstract::AbstractTuple>() || abs->isa<abstract::AbstractList>()) {
     const auto &abs_seq = abs->cast<abstract::AbstractSequencePtr>();
     for (const auto &elem : abs_seq->elements()) {
       (void)SetAbstractValueToAnyValue(elem);
@@ -171,6 +169,8 @@ AbstractBasePtr Common::SetAbstractValueToAnyValue(const AbstractBasePtr &abs) {
       (void)SetAbstractValueToAnyValue(elem.first);
       (void)SetAbstractValueToAnyValue(elem.second);
     }
+  } else {
+    abs->set_value(kValueAny);
   }
   return abs;
 }
@@ -255,11 +255,11 @@ std::string Common::GetCellId(const std::string &obj_id, const std::vector<std::
     cell_id += type->ToString();
   };
 
-  const auto &forward = GetPyNativeExecutor()->forward_executor();
+  const auto &dynamic_shape = GetPyNativeExecutor()->grad_executor()->dynamic_shape();
   for (size_t i = 0; i < input_arg_id_vec.size(); ++i) {
     const auto &arg_id = input_arg_id_vec[i];
     // Find in step process
-    auto cache_abs = forward->GetNodeAbsById(arg_id);
+    auto cache_abs = dynamic_shape->GetNodeAbsById(arg_id);
     if (cache_abs != nullptr) {
       fn(cache_abs);
     } else {
@@ -395,7 +395,7 @@ void Common::DumpGraphIR(const std::string &filename, const FuncGraphPtr &graph)
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (context->CanDump(kIntroductory)) {
-    DumpIR(filename, graph);
+    DumpIR(filename, graph, true);
   }
 #endif
 }

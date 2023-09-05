@@ -69,6 +69,7 @@ struct OpGradInfo {
   abstract::AbstractBasePtrList input_abs{};
   abstract::AbstractBasePtr out_abs{nullptr};
   std::vector<ValuePtr> input_value{};
+  std::vector<std::string> input_value_id{};
   ValuePtr out_value{nullptr};
   std::vector<TensorGradType> input_value_grad_type{};
   // Currently only packfunc will use the grad_graph_id, and it will not be used in other scenarios.
@@ -98,7 +99,6 @@ struct FrontendOpRunInfo {
   std::string cell_obj_id;
   std::vector<bool> input_unused_in_bprop{};
   // Hold tensorGradType
-  std::vector<std::string> input_value_id{};
   stub::StubNodePtr stub_output{nullptr};
   std::vector<Signature> signatures{};
   AsyncStatus async_status;

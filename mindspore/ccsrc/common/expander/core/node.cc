@@ -21,7 +21,9 @@
 
 namespace mindspore {
 namespace expander {
-Node::Node(const AnfNodePtr &node, Emitter *emitter) : anf_node_(node), emitter_(emitter) {
+
+Node::Node(const AnfNodePtr &node, Emitter *emitter, bool is_depend_value)
+    : anf_node_(node), emitter_(emitter), is_depend_value_(is_depend_value) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(emitter);
 }
@@ -29,6 +31,9 @@ Node::Node(const AnfNodePtr &node, Emitter *emitter) : anf_node_(node), emitter_
 AbstractBasePtr Node::abstract() { return emitter()->infer()->GetAbstract(shared_from_this()); }
 
 ValuePtr Node::BuildValue() {
+  if (!is_depend_value_) {
+    return kValueAny;
+  }
   if (value_ == nullptr) {
     if (anf_node_->isa<ValueNode>()) {
       value_ = anf_node_->cast<ValueNodePtr>()->value();

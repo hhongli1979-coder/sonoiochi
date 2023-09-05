@@ -741,7 +741,8 @@ bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
   // Gradient outputs
   std::vector<CNodePtr> outputs;
   if (!is_custom_prim) {
-    auto ret = BpropExpander(&outputs, &ad_param()->users_).Run(input_node, grad_param->op_grad_info->input_value);
+    auto ret = BpropExpander(&outputs, &ad_param()->users_)
+                 .Run(input_node, grad_param->op_grad_info->input_value, grad_param->is_real_shape);
     // cppcheck-suppress unreadVariable
     if (MS_UNLIKELY(!ret || outputs.empty())) {
       MS_LOG(DEBUG) << "Expander has no bprop of this prim: " << prim->name();
