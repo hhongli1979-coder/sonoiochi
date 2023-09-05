@@ -38,12 +38,14 @@ STATUS SplitMapper::Mapper(const CNodePtr &cnode) {
   ValuePtr axis_value = prim->GetAttr("axis");
   ValuePtr size_splits_value = prim->GetAttr("size_splits");
 
-  auto size_splits_vector = GetValue<std::vector<int64_t>>(size_splits_value);
-  // SplitV not support dynamic shape in CANN.
   bool size_split_is_equla = true;
-  for (size_t i = 1; i < size_splits_vector.size(); i++) {
-    if (size_splits_vector[i] != size_splits_vector[0]) {
-      size_split_is_equla = false;
+  if (size_splits_value != nullptr) {
+    auto size_splits_vector = GetValue<std::vector<int64_t>>(size_splits_value);
+    // SplitV not support dynamic shape in CANN.
+    for (size_t i = 1; i < size_splits_vector.size(); i++) {
+      if (size_splits_vector[i] != size_splits_vector[0]) {
+        size_split_is_equla = false;
+      }
     }
   }
   PrimitivePtr dst_prim = nullptr;
