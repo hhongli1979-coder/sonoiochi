@@ -15,7 +15,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef MINDSPORE_JIT_GRAPH_COMPILER_UTILS_H_
 #define MINDSPORE_JIT_GRAPH_COMPILER_UTILS_H_
 
@@ -49,8 +48,7 @@ class GraphUtils {
 
   static bool IsTensor(const py::object &obj);
 
-  static AbstractBasePtr ArgsToAbstract(const py::object &arg, const ValuePtr &value,
-                                        bool enable_tuple_broaden = false);
+  static AbstractBasePtr ArgsToAbstract(const py::object &arg, const ValuePtr &value, bool enable_tuple_broaden = true);
 
   static PrimitivePtr GetPrimitive(int op_code);
 

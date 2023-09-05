@@ -20,7 +20,6 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "build/mindspore/_deps/pybind11-src/include/pybind11/pytypes.h"
 #include "frontend/operator/ops.h"
 #include "ir/anf.h"
 #include "ir/value.h"
