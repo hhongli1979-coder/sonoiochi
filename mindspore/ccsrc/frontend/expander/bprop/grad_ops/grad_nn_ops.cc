@@ -1614,7 +1614,7 @@ REG_BPROP_BUILDER("CeLU").SetBody(BODYFUNC(ib) {
 
   auto dx = ib->Mul(dout, ib->Select(greater, ib->Fill(1.0, ib->Shape(x), x_dtype->type_id()),
                                      ib->Add((ib->RealDiv(out, ib->Cast(alpha, x_dtype))), ib->Tensor(1.0, x_dtype))));
-  return {dx};
+  return {dx, ib->OutZeros(alpha)};
 });
 
 REG_BPROP_BUILDER("Pdist").SetBody(BODYFUNC(ib) {
