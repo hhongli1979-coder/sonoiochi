@@ -56,6 +56,7 @@ struct BaseOpRunInfo {
   AbstractBasePtr abstract;
   std::vector<size_t> output_indexes;
   std::vector<int64_t> dyn_input_sizes;
+  std::vector<tensor::TensorPtr> output_tensors;
 };
 
 struct AsyncStatus {
@@ -89,6 +90,7 @@ struct FrontendOpRunInfo {
   bool output_get_by_infer_value = false;
   bool should_be_cache = false;
   bool is_jit_input = false;
+  bool is_view_op = false;
   int mix_type{0};
   size_t input_size = 0;
   // real_out return to python; out_value in OpGradInfo may be fake value;
@@ -103,7 +105,6 @@ struct FrontendOpRunInfo {
   std::vector<Signature> signatures{};
   AsyncStatus async_status;
   mindspore::HashSet<size_t> input_to_attr{};
-  std::vector<tensor::TensorPtr> output_tensors;
   std::vector<DeviceAddressPromisePtr> device_sync_promises;
 };
 using FrontendOpRunInfoPtr = std::shared_ptr<FrontendOpRunInfo>;
@@ -147,6 +148,35 @@ struct InputArgsInfo {
   }
 };
 using InputArgsInfoPtr = std::shared_ptr<InputArgsInfo>;
+
+class FastValue {
+ public:
+  FastValue() = default;
+  ~FastValue() = default;
+
+  explicit FastValue(const int64_t &v) : int_value_(v), is_int_{true} {}
+  explicit FastValue(std::vector<int64_t> v) : vec_value_(std::move(v)), is_int_{false} {}
+
+  bool is_int() const { return is_int_; }
+  int64_t int_value() const { return int_value_; }
+  std::vector<int64_t> vec_value() const { return vec_value_; }
+
+ private:
+  int64_t int_value_;
+  std::vector<int64_t> vec_value_;
+  bool is_int_{false};
+};
+using FastValuePtr = std::shared_ptr<FastValue>;
+
+struct SliceOpInfo {
+  SliceOpInfo() = default;
+  ~SliceOpInfo() = default;
+  std::string slice_op_name;
+  std::vector<size_t> data_indexs;
+  std::vector<FastValuePtr> slice_index_inputs;
+};
+using SliceOpInfoPtr = std::shared_ptr<SliceOpInfo>;
+
 }  // namespace pynative
 }  // namespace mindspore
 
