@@ -348,6 +348,12 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   // Set the data type for inputs and outputs of this OperatorInfo
   auto inputs_type_length = ExtractInputTypeLengthByNode(cnode);
   auto outputs_type = ExtractOutputTypeByNode(cnode);
+  if (ParallelContext::GetInstance()->strategy_search_mode() == kRecursiveProgramming) {
+    std::string param_name = ExtractInputParameterNameByNode(cnode);
+    if (!param_name.empty()) {
+      operator_info->set_involved_param_name(param_name);
+    }
+  }
   std::vector<size_t> outputs_type_length;
   outputs_type_length.reserve(outputs_type.size());
   (void)std::transform(outputs_type.begin(), outputs_type.end(), std::back_inserter(outputs_type_length),
@@ -710,8 +716,10 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
   bool use_sp = (ParallelContext::GetInstance()->strategy_search_mode() == kShardingPropagation) ||
                 (ParallelContext::GetInstance()->sharding_propagation());
   // Init costs for this edge
-  if (!use_sp && edge_ptr->InitEdgeCost() != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Edge cost initialization failed";
+  if (ParallelContext::GetInstance()->strategy_search_mode() != kRecursiveProgramming) {
+    if (!use_sp && edge_ptr->InitEdgeCost() != SUCCESS) {
+      MS_LOG(EXCEPTION) << "Edge cost initialization failed";
+    }
   }
   node_op_info->AddPrevEdge(edge_ptr);
   prev_op_info->AddSuccEdge(edge_ptr);
@@ -1015,6 +1023,7 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
     if (ParallelContext::GetInstance()->strategy_search_mode() == kRecursiveProgramming) {
       (void)GenerateStrategiesByOperatorInfoPtr(operator_info);
       (void)GenerateStrategiesByOperatorInfoPtr(pre_operator_info);
+      ConstructCNodeCostGraphEdges(cnode, all_nodes);
     }
     if (is_prev_param) {
       auto reshape_info1 = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
@@ -1042,6 +1051,7 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
         // 如果是双递归的话枚举reshape的后向算子的策略
         if (ParallelContext::GetInstance()->strategy_search_mode() == kRecursiveProgramming) {
           (void)GenerateStrategiesByOperatorInfoPtr(op_index.first);
+          ConstructCNodeCostGraphEdges(op_index.first->cnode(), all_nodes);
         }
         auto op_cost = op_index.first->strategy_cost();
         (void)next_costs_index.emplace_back(std::make_pair(op_cost, op_index.second));
@@ -1321,7 +1331,7 @@ void CalculateRealBatchSize(const std::shared_ptr<Graph> &graph, const FuncGraph
   }
 }
 
-void ReInitCostGraph(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
+void ReInitCostGraph(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, bool dyn_shape_tmp_fix) {
   InitCostGraph();
 
   if (CostModelContext::GetInstance()->is_multi_subgraphs()) {
@@ -1340,10 +1350,32 @@ void ReInitCostGraph(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPt
     }
   }
 
-  ReshapeCostCompute(all_nodes);
+  if (!dyn_shape_tmp_fix) {
+    ReshapeCostCompute(all_nodes);
+  }
 }
 
-Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
+void WriteStrategiesBackToAnfGraph(const std::vector<std::shared_ptr<OperatorInfo>> &ops) {
+  for (auto &op : ops) {
+    auto prim_anf_node = op->cnode()->input(0)->cast<ValueNodePtr>();
+    auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
+    if (prim->HasAttr(parallel::IN_STRATEGY)) {
+      std::vector<ValuePtr> strategies;
+      auto op_strategy = op->selected_strategy()->GetInputDim();
+      (void)std::transform(op_strategy.begin(), op_strategy.end(), std::back_inserter(strategies),
+                           [](const Dimensions &dim) { return MakeValue(dim); });
+      ValueTuplePtr var = std::make_shared<ValueTuple>(strategies);
+      prim->set_attr(parallel::IN_STRATEGY, var);
+    }
+  }
+}
+
+Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, size_t rank_id,
+                                 const size_t device_num) {
+  bool dyn_shape_tmp_fix = false;
+  if (device_num > 0) {
+    dyn_shape_tmp_fix = true;
+  }
   InitCostGraph();
   if (CostModelContext::GetInstance()->is_multi_subgraphs()) {
     if (ConstructCostGraphNodesByUniqueIdTC(all_nodes, root) == SUCCESS) {
@@ -1360,7 +1392,10 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
       MS_LOG(EXCEPTION) << "Constructing nodes for cost graph failed.";
     }
   }
-  ReshapeCostCompute(all_nodes);
+  if (!dyn_shape_tmp_fix) {
+    ReshapeCostCompute(all_nodes);
+  }
+
   auto ops = entire_costgraph->GetOperators();
   std::vector<std::vector<std::string>> input_tensor_names = entire_costgraph->get_inputs_tensor_name_list();
   // Needed by rec_parser 2
@@ -1370,12 +1405,13 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
     input_tensor_names = RecInputTensorNames(it++, input_tensor_names);
   }
   std::shared_ptr<Graph> graph = ParseGraph(ops, input_tensor_names);
+
   std::vector<std::vector<size_t>> param_users_ops_index =
     GetIndexOfOpsSharingInputTensor(param_users_uniqueid_list, input_tensor_names);
-
   std::shared_ptr<std::vector<std::vector<size_t>>> eli_list = std::make_shared<std::vector<std::vector<size_t>>>();
   std::shared_ptr<std::vector<size_t>> index_list = std::make_shared<std::vector<size_t>>();
   graph = EliminateGraph(graph, eli_list, index_list);
+  graph->dyn_shape_tmp_fix = dyn_shape_tmp_fix;
 
   CalculateRealBatchSize(graph, root);
 
@@ -1391,26 +1427,20 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
     return FAILED;
   }
 
-  bool is_training = true;
-  if (!root->has_flag(kTraining)) {
-    is_training = false;
-  }
-
   // Needed when changing stage number
-  if (ParallelInit() != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Parallel init failed after Rec search";
+  if (!graph->dyn_shape_tmp_fix) {
+    if (ParallelInit() != SUCCESS) {
+      MS_LOG(EXCEPTION) << "Parallel init failed after Rec search";
+    }
+  } else {
+    if (ParallelInit(rank_id, device_num) != SUCCESS) {
+      MS_LOG(EXCEPTION) << "Parallel init failed";
+    }
   }
-  ReInitCostGraph(all_nodes, root);
+  ReInitCostGraph(all_nodes, root, graph->dyn_shape_tmp_fix);
   ops = entire_costgraph->GetOperators();
 
-  GenerateStrategy(graph, ops, eli_list, input_tensor_names, index_list, is_training, param_users_ops_index, root);
-
-  if (entire_costgraph->InitSelectedStrategy() == SUCCESS) {
-    MS_LOG(INFO) << "Init selected strategy succeeded.";
-  } else {
-    MS_LOG(ERROR) << "Init selected strategy failed.";
-    return FAILED;
-  }
+  GenerateStrategy(graph, ops, eli_list, input_tensor_names, index_list, isTraining, param_users_ops_index, root);
 
   // print the selected strategy
   for (auto &op : entire_costgraph->GetOperators()) {
@@ -1418,6 +1448,22 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
     if (s_strategy != nullptr) {
       MS_LOG(INFO) << op->name() << ": The strategy is: " << s_strategy->ToString();
     }
+  }
+
+  if (graph->dyn_shape_tmp_fix) {
+    (void)WriteStrategiesBackToAnfGraph(ops);
+    (void)IgnoreOperatorsInCostGraph();
+    ops_in_a_loop_.clear();
+    configured_stra_ops_.clear();
+    ignore_candidate_.clear();
+    return SUCCESS;
+  }
+
+  if (entire_costgraph->InitSelectedStrategy() == SUCCESS) {
+    MS_LOG(INFO) << "Init selected strategy succeeded.";
+  } else {
+    MS_LOG(ERROR) << "Init selected strategy failed.";
+    return FAILED;
   }
 
   (void)IgnoreOperatorsInCostGraph();
