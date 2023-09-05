@@ -38,7 +38,6 @@
 #include "frontend/expander/bprop/bprop.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "frontend/expander/pack/packfunc_grad.h"
-
 namespace mindspore {
 namespace pynative {
 namespace {
@@ -493,6 +492,7 @@ void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_i
   // error.
   {
     GilReleaseWithCheck gil_release;
+    assist_queue_->Wait();
     async_executor_->Wait();
   }
   if (input_args_info->is_grad_topest_cell && !input_args_info->grad_is_running) {
@@ -892,6 +892,7 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
     (void)need_gc_top_cell_list_.emplace_back(top_cell());
     {
       GilReleaseWithCheck release_gil;
+      assist_queue_->Wait();
       async_executor_->Clear();
     }
     async_executor_->CheckException();
@@ -904,6 +905,7 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
   MS_LOG(DEBUG) << "Need compile graph";
   {
     GilReleaseWithCheck release_gil;
+    assist_queue_->Wait();
     async_executor_->Wait();
   }
   async_executor_->CheckException();
@@ -1444,12 +1446,31 @@ void GradExecutor::AsyncClearTopCell() {
 }
 
 void GradExecutor::AsyncClearAutoGradCell(const TopCellInfoPtr &top_cell) {
+  static constexpr size_t kTaskId0 = 0;
+  static constexpr size_t kTaskId1 = 1;
   if (forward()->enable_async()) {
-    auto task = [top_cell] { top_cell->set_auto_grad_cell_ptr(nullptr); };
-    DispatchGradQueueTask(task);
+    auto auto_grad_cell = top_cell->auto_grad_cell_ptr();
+    auto clear_resource_task = [auto_grad_cell] { auto_grad_cell->ClearResource(); };
+    DispatchGradQueueTask(clear_resource_task);
+    // Split clear resource tasks.
+    auto split_task = [this, auto_grad_cell, top_cell] {
+      auto task = [auto_grad_cell](...) { auto_grad_cell->ClearResourceAsync(kTaskId0); };
+      DispatchClearResourceTask(task);
+      auto grad_task = [auto_grad_cell, top_cell]() {
+        auto_grad_cell->ClearResourceAsync(kTaskId1);
+        top_cell->set_auto_grad_cell_ptr(nullptr);
+      };
+      DispatchGradQueueTask(grad_task);
+    };
+    DispatchGradQueueTask(split_task);
   } else {
     top_cell->set_auto_grad_cell_ptr(nullptr);
   }
+}
+
+void GradExecutor::WorkerJoin() {
+  async_executor_->WorkerJoin();
+  assist_queue_->WorkerJoin();
 }
 
 AnfNodePtr GradExecutor::GetInput(const ValuePtr &v, const string &obj_id) const {
@@ -1930,6 +1951,13 @@ void GradExecutor::DispatchGradQueueTask(std::function<void(void)> task) const {
   bool success = async_executor_->Push(new (std::nothrow) BpropTask(std::move(task)));
   if (!success) {
     async_executor_->CheckException();
+  }
+}
+
+void GradExecutor::DispatchClearResourceTask(std::function<void(void)> task) const {
+  bool success = assist_queue_->Push(new (std::nothrow) BpropTask(std::move(task)));
+  if (!success) {
+    assist_queue_->CheckException();
   }
 }
 }  // namespace pynative
