@@ -335,18 +335,18 @@ class TensorIndex final {
   static bool GetItemByTupleWithView(const ValuePtr &data_value, const ShapeVector &data_shape,
                                      const py::object &py_index, std::vector<int64_t> *data_transfer_types,
                                      std::vector<py::object> *data_transfer_args, const TypePtr &data_type);
-  static bool GetItemByTupleWithViewDemo(const ValuePtr &data_value, const ShapeVector &data_shape,
-                                         const py::object &py_index, std::vector<pynative::SliceOpInfoPtr> *slice_info);
-  static bool GetItemByTupleWithViewOrigin(const ShapeVector &data_shape, const py::object &py_index,
-                                           std::vector<int64_t> *data_transfer_types,
-                                           std::vector<py::object> *data_transfer_args);
-  static py::object GetItemByBool(const ShapeVector &data_shape, bool index);
-  static py::object GetItemByNumber(const ValuePtr &data_value, const ShapeVector &data_shape, int64_t index);
-  static py::object GetItemBySlice(const ShapeVector &data_shape, const TensorIndex &py_index);
+  static py::object GetItemByBool(const ValuePtr &data_value, const ShapeVector &data_shape, bool index);
+  static py::object GetItemByNumber(const ShapeVector &data_shape, int64_t index);
+  static py::object GetItemByNumberWithView(const ValuePtr &data_value, const ShapeVector &data_shape, int64_t index);
+  static py::object GetItemBySlice(const ValuePtr &data_value, const ShapeVector &data_shape,
+                                   const TensorIndex &py_index);
   static py::object GetItemIndexInfo(const py::object &data, const py::object &index, const py::bool_ &is_ascend);
 
   static py::object SetItemByNumber(const ShapeVector &data_shape, const TypePtr &data_type, bool is_parameter,
-                                    const TensorIndex &tensor_index, const TensorIndexType &py_value_type, const ValuePtr &data_value);
+                                    const TensorIndex &tensor_index, const TensorIndexType &py_value_type);
+  static py::object SetItemByNumberWithView(const ShapeVector &data_shape, const TypePtr &data_type, bool is_parameter,
+                                            const TensorIndex &tensor_index, const TensorIndexType &py_value_type,
+                                            const ValuePtr &data_value);
   static py::object SetItemByTensor(const ShapeVector &data_shape, bool is_parameter, const TensorIndex &tensor_index,
                                     const TensorIndexType &py_value_type);
 
@@ -651,7 +651,8 @@ class TensorIndex final {
 
   static py::object SetitemBySliceWithTensor(const ShapeVector &data_shape, const TensorIndex &slice_index,
                                              std::vector<int64_t> *value_transfer_type,
-                                             std::vector<py::object> *value_transfer_args, const ValuePtr &data_value, const TypePtr &data_type);
+                                             std::vector<py::object> *value_transfer_args, const ValuePtr &data_value,
+                                             const TypePtr &data_type);
 
   static py::array SetItemByTensorByBool(const ShapeVector &data_shape, const TensorPtr &index, int64_t data_dims,
                                          std::vector<int64_t> *value_transfer_types,
