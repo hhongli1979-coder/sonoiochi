@@ -311,6 +311,15 @@ bool AlignedBroadCastShape(size_t align_rank, std::vector<size_t> *broadcast, st
   *rhs = aligned_rhs;
   return true;
 }
+
+int mindspore_test1() {
+    int ret = 0;
+    for (int i = 0; i < 10; i++) {
+        ret++;
+    }
+    return 0;
+}
+
 }  // namespace broadcast_utils
 }  // namespace kernel
 }  // namespace mindspore
