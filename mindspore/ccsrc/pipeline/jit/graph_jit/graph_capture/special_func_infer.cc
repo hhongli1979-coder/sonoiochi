@@ -83,9 +83,83 @@ static constexpr const char *kMindsporeNameTensorMethod = "Tensor.__method__";
  * any([True for x in except_module if func.__module__.startswith(x)])
  */
 static constexpr const char *kMindsporeNameStandardFunction = "mindspore.P.C.F.standard";
+/**
+ * convert function map
+ * refer to convert_object_map in mindspore._extends.parse.resources.py
+ */
+static constexpr const char *kMindsporeNameConvertMap = "mindspore._extends.parse.resources.convert_object_map";
 // ------------------------------mindspore functions-------------------------------
 
 static py::object GetGradClass() { return Utils::GetModuleAttr("mindspore._c_expression", "GradOperation_"); }
+
+template <AObject::Type type>
+bool SetCallResType(CallNode *call_node) {
+  call_node->setVobj(AObject::MakeAObject(type));
+  call_node->setSubGraph(nullptr);
+  return false;
+}
+
+static bool check_ConvertMap(const py::object &func) {
+  if (func.ptr() == nullptr || !PyFunction_Check(func.ptr())) {
+    return false;
+  }
+  py::object tmp = Utils::GetModuleAttr("mindspore._extends.parse.resources", "convert_object_map");
+  auto dict_obj = py::cast<py::dict>(tmp);
+  if (dict_obj.contains(func)) {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+static bool infer_ConvertMap(CallNode *call_node) {
+  AObject *func_info = call_node->input(0)->getVobj();
+  func_info->SetMsFlag(AObject::kMsFlagStandardFunc);
+  py::object func = func_info->GetPyObject();
+  py::object tmp = Utils::GetModuleAttr("mindspore._extends.parse.resources", "convert_object_map");
+  auto dict_obj = py::cast<py::dict>(tmp);
+  auto infer_obj = dict_obj[func];
+  AObject *res = nullptr;
+  call_node->setSubGraph(nullptr);
+  SetCallResType<AObject::kTypeTensor>(call_node);
+  if (PyFunction_Check(infer_obj.ptr())) {
+    MS_LOG(DEBUG) << "infer function " << std::string(py::str(PyFunction_GET_CODE(infer_obj.ptr())));
+    int op = call_node->getOpcode();
+    const auto &conf = call_node->GetGraph()->Config();
+    std::vector<AObject *> args;
+    std::transform(call_node->getInputs().begin() + 1, call_node->getInputs().end(), std::back_inserter(args),
+                   [](ValueNode *n) { return n->getVobj(); });
+    res = InferFuncResult(func, {args.begin() + 1, args.end()}, op, conf, true);
+  } else if (IsPrimitiveTypeOrSubType(Py_TYPE(infer_obj.ptr()))) {
+    MS_LOG(DEBUG) << "infer primitive " << std::string(py::str(infer_obj));
+    std::vector<PyObject *> list;
+    bool infer_fail = false;
+    for (size_t i = 1; !infer_fail && i < call_node->getInputs().size(); i++) {
+      AObject *p = call_node->input(i)->getVobj();
+      PyObject *o = p ? p->GetPyObject().ptr() : nullptr;
+      list.push_back(o);
+      infer_fail = o == nullptr;
+    }
+    if (infer_fail) {
+      return false;
+    }
+    auto inst = mindspore::jit::graph::InferEngine::GetInstance();
+    bool is_abstract = false;
+    PyObject *ret = inst->InferPrimitive(infer_obj.ptr(), list, &is_abstract);
+    if (ret == nullptr) {
+      return false;
+    }
+    AObject::Type type = AObject::GetPyType(ret);
+    res = is_abstract ? AObject::MakeAObject(type) : AObject::Convert(ret);
+    Py_DECREF(ret);
+  } else {
+    return false;
+  }
+  if (res) {
+    call_node->setVobj(res);
+  }
+  return false;
+}
 
 bool check__get_cache_prim(const py::object &f) {
   py::object tmp = Utils::GetModuleAttr("mindspore.ops._primitive_cache", kMindsporeNameGetCachePrim);
@@ -207,13 +281,6 @@ static inline bool InferBuiltinOneArg(CallNode *call_node, PyCFunction cpython_f
     DECLARE_BUILTIN_CFUNCTION(func_name);        \
     return InferBuiltinOneArg(n, cpython_func);  \
   }
-
-template <AObject::Type type>
-bool SetCallResType(CallNode *call_node) {
-  call_node->setVobj(AObject::MakeAObject(type));
-  call_node->setSubGraph(nullptr);
-  return false;
-}
 
 bool InferBuiltinGlobals(CallNode *call_node) {
   py::object global = call_node->GetGraph()->GetGlobals();
@@ -758,14 +825,18 @@ static const std::unordered_map<std::string, SpecialAction> kFuncWhiteListMap = 
   {kBuiltinNameCallable, {check_builtin_cfunc, DECLARE_INFER_BUILTIN_ONE_ARG(kBuiltinNameCallable)}},
   {kBuiltinNameGetattr, {check_builtin_cfunc, infer_builtin_getattr}},
   {kBuiltinNameHasattr, {check_builtin_cfunc, SetCallResType<AObject::kTypeBool>}},
+  // object convert map
+  {kMindsporeNameConvertMap, {check_ConvertMap, infer_ConvertMap}},
 };
 
 static const std::vector<std::pair<CheckFunc, std::string>> kFuncWhiteListFuzzyMatcher = {
-  {check_MetaFunc_, kMindsporeNameMetaFuncGraph}, {check_GradFunc, kMindsporeNameGradFunc},
+  {check_MetaFunc_, kMindsporeNameMetaFuncGraph},
+  {check_GradFunc, kMindsporeNameGradFunc},
   // guard these call by short traces
   // {check_TensorMethod, kMindsporeNameTensorMethod},
   // {check_StandardFunction, kMindsporeNameStandardFunction},
   // {check_MsCell, kMindsporeNameMsCell},
+  {check_ConvertMap, kMindsporeNameConvertMap},
 };
 
 static const char *GetFuncName(const py::object &f) {
