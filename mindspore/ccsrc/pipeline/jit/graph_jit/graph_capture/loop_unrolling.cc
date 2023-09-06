@@ -65,6 +65,12 @@ void LoopUnrolling::Run() {
     res_ = kCanNotSplitGoto;
     return;
   }
+  // check pred of exit has only succ block
+  Block *exit = *loop_->exits().begin();
+  if (exit->pred_bbs().size() != 1) {
+    res_ = kCanNotSplitGoto;
+    return;
+  }
   Block *backedge = *loop_->backedges().begin();
   if (backedge->GetFallBB() != nullptr) {
     res_ = kCanNotJumpBackedge;
@@ -196,7 +202,12 @@ void LoopUnrolling::RemoveBackedge() {
   loop_->header()->SetJumpBB(nullptr);
   MS_EXCEPTION_IF_CHECK_FAIL(loop_->backedges().size() == 1, "backedges has only one block");
   Block *backedge = *loop_->backedges().begin();
-  backedge->RemoveInstr(&backedge->instrs().back());  // remove JUMP_ABSOLUTE
+  if (!backedge->instrs().empty() && &backedge->instrs().front() == &backedge->instrs().back()) {
+    backedge->instrs().front().set_op(NOP);  // replace JUMP_ABSOLUTE
+    backedge->instrs().front().set_arg(0);
+  } else {
+    backedge->RemoveInstr(&backedge->instrs().back());  // remove JUMP_ABSOLUTE
+  }
   backedge->SetJumpBB(nullptr);
   backedge->SetFallBB(*loop_->exits().begin());
 }
@@ -267,12 +278,13 @@ std::map<int, Block *> LoopUnrolling::CopyBB() {
 }
 
 void LoopUnrolling::FixupInstr() {
-  int bci = loop_->header()->instrs().front().bci();  // first instruction bci of header is computed
+  int head_bci = loop_->header()->instrs().front().bci();  // first instruction bci of header is computed
+  int bci = head_bci;
   // fixup bci
   std::queue<Block *> queue;
   queue.push(loop_->header());
   std::vector<bool> visited(graph_.GetCFG()->bb_pool().size(), false);
-  // dfs search
+  // dfs search falled bb
   while (!queue.empty()) {
     Block *bb = queue.front();
     queue.pop();
@@ -300,6 +312,14 @@ void LoopUnrolling::FixupInstr() {
     Instr &curr_instr = bb->instrs().back();
     int jump_arg = Utils::GetBranchDestArg(curr_instr.op(), jump_bci, curr_instr.bci());
     curr_instr.set_arg(jump_arg);
+  }
+  // fixup deaded bb bci, because BuildGraph traverse instructions in bci order
+  for (const auto &bb : graph_.GetCFG()->bb_pool()) {
+    if (bb && bb->is_dead() && !bb->instrs().empty() && bb->instrs().front().bci() > head_bci) {
+      for (auto &instr : bb->instrs()) {
+        instr.set_bci(bci++);
+      }
+    }
   }
 }
 
