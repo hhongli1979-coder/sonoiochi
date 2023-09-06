@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,7 +40,7 @@ BuiltInTypeMap &GetMethodMap() {
     {kObjectTypeString,
      {{"__bool__", std::string("str_bool")},  // C.str_bool
       {"format", std::string("_format")},
-      {"__ms_iter__", prim::kPrimIdentity},
+      {"__ms_iter__", prim::kPrimIterator},
       {"lower", prim::kPrimLower}}},
     {kMetaTypeNone,
      {
@@ -126,10 +126,10 @@ BuiltInTypeMap &GetMethodMap() {
      }},
     {kObjectTypeTuple,
      {
-       {"__len__", prim::kPrimSequenceLen},               // P.sequence_len,
-       {"__getitem__", prim::kPrimTupleGetItem},          // P.tuple_getitem,
-       {"__setitem__", prim::kPrimTupleSetItem},          // P.tuple_setitem,
-       {"__ms_iter__", prim::kPrimIdentity},              // P.identity,
+       {"__len__", prim::kPrimSequenceLen},               // P.sequence_len
+       {"__getitem__", prim::kPrimTupleGetItem},          // P.tuple_getitem
+       {"__setitem__", prim::kPrimTupleSetItem},          // P.tuple_setitem
+       {"__ms_iter__", prim::kPrimIterator},              // P.iterator
        {"__ms_next__", std::string("tuple_next")},        // C.tuple_next,
        {"__ms_hasnext__", std::string("tuple_hasnext")},  // C.tuple_hasnext
        {"count", prim::kPrimSequenceCount},               // P.sequence_count
@@ -140,7 +140,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__len__", prim::kPrimSequenceLen},              // P.sequence_len,
        {"__getitem__", prim::kPrimListGetItem},          // P.list_getitem,
        {"__setitem__", prim::kPrimListSetItem},          // P.list_setitem,
-       {"__ms_iter__", prim::kPrimIdentity},             // P.identity
+       {"__ms_iter__", prim::kPrimIterator},             // P.iterator
        {"__ms_next__", std::string("list_next")},        // C.list_next
        {"append", std::string("list_append")},           // C.list_append
        {"__ms_hasnext__", std::string("list_hasnext")},  // C.list_hasnext
@@ -156,10 +156,10 @@ BuiltInTypeMap &GetMethodMap() {
      {
        {"__len__", prim::kPrimDictLen},                  // P.dict_len
        {"__getitem__", prim::kPrimDictGetItem},          // P.dict_getitem
-       {"__setitem__", prim::kPrimDictSetItem},          // P.dict_setitem,
-       {"__ms_iter__", prim::kPrimDictGetKeys},          // P.dict_getkeys,
-       {"__ms_hasnext__", std::string("dict_hasnext")},  // C.array_hasnext
-       {"__ms_next__", std::string("dict_next")},        // C.array_next
+       {"__setitem__", prim::kPrimDictSetItem},          // P.dict_setitem
+       {"__ms_iter__", std::string("dict_iter")},        // C.dict_iter
+       {"__ms_hasnext__", std::string("dict_hasnext")},  // C.dict_hasnext
+       {"__ms_next__", std::string("dict_next")},        // C.dict_next
        {"keys", prim::kPrimDictGetKeys},                 // P.dict_getkeys,
        {"values", prim::kPrimDictGetValues},             // P.dict_getvalues,
        {"items", prim::kPrimDictItems},                  // P.dict_items
@@ -214,7 +214,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__len__", prim::kPrimArrayLen},                                   // P.array_len,
        {"__getitem__", prim::kPrimArrayGetItem},                           // P.array_getitem,
        {"__setitem__", prim::kPrimArraySetItem},                           // P.array_setitem,
-       {"__ms_iter__", prim::kPrimIdentity},                               // C.array_iter
+       {"__ms_iter__", prim::kPrimIterator},                               // P.iterator
        {"__ms_hasnext__", std::string("array_hasnext")},                   // C.array_hasnext
        {"__ms_next__", std::string("array_next")},                         // C.array_next
        {"__ms_to_array__", prim::kPrimIdentity},                           // P.identity,

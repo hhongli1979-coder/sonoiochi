@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -78,6 +78,17 @@ AnfNodePtr ArithmeticSimplify::operator()(const OptimizerPtr &, const AnfNodePtr
   MATCH_REPLACE(node, PPrimitive(prim::kPrimIdentity, x), x);
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     return nullptr;
+  }
+
+  if (IsPrimitiveCNode(node, prim::kPrimIterator)) {
+    auto input = node->cast<CNodePtr>()->input(1);
+    MS_EXCEPTION_IF_NULL(input);
+    auto abs = node->abstract();
+    if (abs != nullptr) {
+      input->set_abstract(abs);
+      input->abstract()->set_is_iter(abs->is_iter());
+    }
+    return input;
   }
 
   // ConstantDuplicateMul

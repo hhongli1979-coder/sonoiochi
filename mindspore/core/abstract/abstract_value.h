@@ -217,6 +217,9 @@ class MS_CORE_API AbstractBase : public Base {
   AbstractBasePtr inplace_abstract() const;
   void set_inplace_abstract(const AbstractBasePtr &inplace_abstract);
 
+  void set_is_iter(bool is_iter) { is_iter_ = is_iter; }
+  bool is_iter() const { return is_iter_; }
+
  protected:
   /// \brief Build a value when value is not set.
   ///
@@ -230,6 +233,7 @@ class MS_CORE_API AbstractBase : public Base {
   std::string value_desc_;                     // Store initial value description for error report.
   std::string name_;                           // Store for mindir input and output names.
   AbstractBasePtr inplace_abstract_{nullptr};  // Cover *this abstract for inplace primitive.
+  bool is_iter_{false};
 };
 
 /// \brief Class AbstractScalar describes a scalar's type and value.
