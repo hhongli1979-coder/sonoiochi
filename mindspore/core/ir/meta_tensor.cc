@@ -29,7 +29,7 @@ MetaTensor::MetaTensor(const TypePtr &type_ptr, const ShapeVector &shape)
     : data_type_(type_ptr != nullptr ? type_ptr->type_id() : TypeId::kTypeUnknown), shape_(shape) {}
 
 MetaTensor::MetaTensor(const MetaTensor &meta_tensor)
-    : Value(meta_tensor), data_type_(meta_tensor.data_type()), shape_(meta_tensor.shape()) {}
+    : Value(meta_tensor), data_type_(meta_tensor.data_type()), shape_(meta_tensor.shape()), device_info_(meta_tensor.device_info()), is_parameter_(meta_tensor.is_parameter()), param_info_(meta_tensor.param_info()){}
 
 MetaTensor &MetaTensor::operator=(const MetaTensor &meta_tensor) {
   if (&meta_tensor == this) {
@@ -39,7 +39,9 @@ MetaTensor &MetaTensor::operator=(const MetaTensor &meta_tensor) {
   data_type_ = meta_tensor.data_type();
   shape_ = meta_tensor.shape();
   device_info_ = meta_tensor.device_info();
-
+  is_parameter_ = meta_tensor.is_parameter();
+  param_info_ = meta_tensor.param_info();
+  
   return *this;
 }
 
