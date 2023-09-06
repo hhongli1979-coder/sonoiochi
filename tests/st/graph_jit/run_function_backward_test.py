@@ -73,9 +73,9 @@ def test_forward(func, ms_func, x, y):
     Description: Test the forward function with different inputs and modes (PYNATIVE_MODE, GRAPH_MODE).
     Expectation: The results of MindSpore and custom functions should match for each mode.
     """
-    context.set_context(mode=context.GRAPH_MODE)
-    res = func(x, y)
     context.set_context(mode=context.PYNATIVE_MODE)
+    res = func(x, y)
+    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(x, y)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -98,7 +98,7 @@ def test_forward2(func, ms_func, x, y):
     ms_res = ms_func(x, y)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-@pytest.mark.skip
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
@@ -111,13 +111,13 @@ def test_backward(func, ms_func, x, y, z):
     Description: Test the backward function with different inputs and modes (PYNATIVE_MODE, GRAPH_MODE).
     Expectation: The results of MindSpore and custom functions should match for each mode.
     """
-    context.set_context(mode=context.GRAPH_MODE)
-    res = func(x, y, z)
     context.set_context(mode=context.PYNATIVE_MODE)
+    res = func(x, y, z)
+    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(x, y, z)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-@pytest.mark.skip
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
