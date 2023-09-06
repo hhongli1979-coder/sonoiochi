@@ -134,7 +134,9 @@ void RegCompositeOpsGroup(const py::module *m) {
     .def(py::init<const std::string &>())
     .def("register_fn", &MultitypeFuncGraph::PyRegister)
     .def("set_doc_url_", &MultitypeFuncGraph::set_doc_url)
-    .def("set_need_raise_", &MultitypeFuncGraph::set_need_raise);
+    .def("set_need_raise_", &MultitypeFuncGraph::set_need_raise)
+    .def("name", &MultitypeFuncGraph::name)
+    .def("set_variable_name", &MultitypeFuncGraph::set_variable_name);
 
   // Reg UnpackCall
   (void)py::class_<UnpackCall, MetaFuncGraph, std::shared_ptr<UnpackCall>>(*m, "UnpackCall_")

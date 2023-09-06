@@ -19,6 +19,7 @@ import numpy as np
 import mindspore as ms
 from mindspore import nn
 from mindspore import Tensor, mutable
+from . import utils
 
 ms.set_context(mode=ms.GRAPH_MODE)
 
@@ -655,7 +656,8 @@ def test_fallback_meta_fg_not_support_type_greater_equal_1():
     net = InnerClass()
     with pytest.raises(TypeError) as err:
         net()
-    assert "'>=' not supported between instances of 'list' and 'tuple'." in str(err.value)
+    assert "'>=' not supported between instances of 'list' and 'tuple'." in str(
+        err.value)
 
 
 @pytest.mark.level0
@@ -725,7 +727,8 @@ def test_fallback_meta_fg_not_support_type_aug_assign():
     net = InnerClass()
     with pytest.raises(TypeError) as err:
         net()
-    assert "For 'Sub', the 2th input var can not be implicitly converted" in str(err.value)
+    assert "For 'Sub', the 2th input var can not be implicitly converted" in str(
+        err.value)
 
 
 @pytest.mark.level0
@@ -1038,3 +1041,67 @@ def test_shift_operator_error_list_input():
     with pytest.raises(TypeError) as err:
         net()
     assert "unsupported operand type" in str(err.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_user_made_meta_fg():
+    """
+    Feature: shift operator
+    Description: test shift operator with lists
+    Expectation: throw RuntimeError
+    """
+
+    class Inner:
+        def __init__(self):
+            self.number = 2
+
+
+    class Net(nn.Cell):
+        def __init__(self, inner):
+            super().__init__()
+            self.inner = inner
+
+        def construct(self, input2):
+            x1_1 = utils.add(self.inner.number, input2)
+            return x1_1
+
+    input2 = 1
+    net = Net(Inner())
+    res = net(input2)
+    assert res == 3
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_user_made_meta_fg_with_error():
+    """
+    Feature: shift operator
+    Description: test shift operator with lists
+    Expectation: throw RuntimeError
+    """
+
+    class Inner:
+        def __init__(self):
+            self.number = Tensor(2)
+
+    class Net(nn.Cell):
+        def __init__(self, inner):
+            super().__init__()
+            self.inner = inner
+
+        def construct(self, input2):
+            x1_1 = utils.add(self.inner.number, input2)
+            return x1_1
+
+    input2 = 1
+    net = Net(Inner())
+    with pytest.raises(ValueError) as err:
+        net(input2)
+    assert "cannot find fn match given args." in str(err.value)
