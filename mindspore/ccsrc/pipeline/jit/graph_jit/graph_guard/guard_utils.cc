@@ -912,7 +912,6 @@ class TensorData : public MetaTensorData {
   }
 
   void StoreTensor(mindspore::tensor::TensorPtr tensor_ptr) {
-    specialized_ = false;
     init_flag_ = tensor_ptr->is_init();
     is_forward_output_ = tensor_ptr->is_forward_output();
     id_ = tensor_ptr->id();
@@ -927,6 +926,10 @@ class TensorData : public MetaTensorData {
       QuantizationParamPtr qptr = std::make_shared<mindspore::QuantizationParam>(quant->quant_algo_name());
       quant_params_.push_back(qptr);
       qptr->set_attrs(quant->attrs());
+    }
+    if (specialized_) {
+      tensor_ptr->data_sync(true);
+      data_ = tensor_ptr->data_ptr();
     }
   }
 

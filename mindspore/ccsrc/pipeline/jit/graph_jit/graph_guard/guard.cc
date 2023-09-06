@@ -31,6 +31,10 @@ static std::map<std::string, bool> g_mapDefaultConfig = {
   {CFG_SPECIALIZE_TENSOR, false},
 };
 
+static GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj, const std::map<std::string, bool> &config);
+static GuardItemPtr GuardOnLiteral(TracePtr var, const std::map<std::string, bool> &config);
+static GuardItemPtr GuardOnTensor(TracePtr var, const std::map<std::string, bool> &config);
+
 class ReprRecursionScope {
  public:
   explicit ReprRecursionScope(PyObject *v) : v_(v), stat_(Py_ReprEnter(v_)) {}
@@ -142,7 +146,7 @@ bool OptGuard::GuardOn(TracePtr var, GuardLevel tp, bool needSpecialize, int rec
       obj = py_obj.ptr();
     }
     if (tp == GuardLevel::GDeduce) {
-      item = GuardOnGDeduce(var, obj);
+      item = GuardOnGDeduce(var, obj, config_);
     } else if (tp == GuardLevel::GId) {
       item = GuardId(var);
     } else if (tp == GuardLevel::GType) {
@@ -171,10 +175,10 @@ static bool IsTensorPyObject(PyObject *obj) {
          py::isinstance<mindspore::tensor::TensorData>(obj);
 }
 
-GuardItemPtr OptGuard::GuardOnGDeduce(TracePtr var, PyObject *obj) {
+static GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj, const std::map<std::string, bool> &config) {
   GuardItemPtr item = nullptr;
   if (CheckLiteral(obj)) {
-    item = GuardOnLiteral(var);
+    item = GuardOnLiteral(var, config);
   } else if (PyFrozenSet_Check(obj)) {
     item = GuardId(var);
   } else if (PyFunction_Check(obj) || PyMethod_Check(obj) || PyInstanceMethod_Check(obj)) {
@@ -191,7 +195,7 @@ GuardItemPtr OptGuard::GuardOnGDeduce(TracePtr var, PyObject *obj) {
   } else if (py::isinstance<mindspore::Type>(obj)) {
     item = GuardEqual(var, true, INT_MAX);
   } else if (IsTensorPyObject(obj)) {
-    item = GuardOnTensor(var);
+    item = GuardOnTensor(var, config);
   } else if (py::isinstance<mindspore::PrimitivePyAdapter>(obj)) {
     if (CheckOwnerIsCell(var)) {
       item = GuardEqual(var, true, INT_MAX);
@@ -208,11 +212,15 @@ GuardItemPtr OptGuard::GuardOnGDeduce(TracePtr var, PyObject *obj) {
   return item;
 }
 
-GuardItemPtr OptGuard::GuardOnLiteral(TracePtr var) {
+static GuardItemPtr GuardOnLiteral(TracePtr var, const std::map<std::string, bool> &config) {
   GuardItemPtr item = nullptr;
+  bool need_specialize = false;
+  auto cfg = config.find(CFG_SPECIALIZE_INT_FLOAT);
+  if (cfg != config.end()) {
+    need_specialize = cfg->second;
+  }
   PyObject *obj = var->GetObject();
-  if ((PyLong_Check(obj) || PyFloat_Check(obj)) &&
-      (config_.find(CFG_SPECIALIZE_INT_FLOAT) != config_.end() && config_[CFG_SPECIALIZE_INT_FLOAT])) {
+  if ((PyLong_Check(obj) || PyFloat_Check(obj)) && need_specialize) {
     // need take dynamic symbolic into account
     if ((var->GetOriginType() == TraceType::Global || var->GetOriginType() == TraceType::BuiltIn) ||
         var->GetOriginType() == TraceType::Param || var->GetTraceType() == TraceType::Item ||
@@ -227,8 +235,13 @@ GuardItemPtr OptGuard::GuardOnLiteral(TracePtr var) {
   return item;
 }
 
-GuardItemPtr OptGuard::GuardOnTensor(TracePtr var) {
+static GuardItemPtr GuardOnTensor(TracePtr var, const std::map<std::string, bool> &config) {
   GuardItemPtr item = nullptr;
+  bool need_specialize = false;
+  auto cfg = config.find(CFG_SPECIALIZE_TENSOR);
+  if (cfg != config.end()) {
+    need_specialize = cfg->second;
+  }
   // Tensor data will be checked for (!is_parameter || param->requires_grad())
   // to decide whether it need specialize
   if (CheckOwnerIsCell(var)) {
@@ -239,10 +252,10 @@ GuardItemPtr OptGuard::GuardOnTensor(TracePtr var) {
     }
   } else if (var->GetOriginType() == TraceType::Const) {
     item = GuardId(var);
-  } else if (config_.find(CFG_SPECIALIZE_TENSOR) == config_.end() || !config_[CFG_SPECIALIZE_TENSOR]) {
-    item = GuardEqual(var, false, INT_MAX);
-  } else {
+  } else if (need_specialize) {
     item = GuardEqual(var, true, INT_MAX);
+  } else {
+    item = GuardEqual(var, false, INT_MAX);
   }
   return item;
 }
