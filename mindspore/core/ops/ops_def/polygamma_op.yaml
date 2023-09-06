@@ -1,0 +1,11 @@
+# operator polygamma
+polygamma:
+  args:
+    n:
+      dtype: int
+      type_cast: tensor
+    input:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
