@@ -65,9 +65,6 @@ class OptGuard {
   /// \brief return the description for the guard
   virtual std::string GetDescript();
   virtual void UpdateConfig(const std::map<std::string, bool> &config);
-  GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj);
-  GuardItemPtr GuardOnLiteral(TracePtr var);
-  GuardItemPtr GuardOnTensor(TracePtr var);
 
  protected:
   std::vector<GuardItemPtr> guardList_;
