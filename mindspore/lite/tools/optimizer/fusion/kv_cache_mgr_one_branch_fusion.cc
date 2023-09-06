@@ -163,6 +163,7 @@ const AnfNodePtr KVCacheMgrOneBranchFusion::Process(const FuncGraphPtr &func_gra
 
   auto kv_cache_prim = std::make_shared<ops::KVCacheMgr>();
   MS_CHECK_TRUE_RET(kv_cache_prim != nullptr, nullptr);
+  kv_cache_prim->Init("update", -2);
   auto kv_cache_prim_c = kv_cache_prim->GetPrim();
   MS_CHECK_TRUE_RET(kv_cache_prim_c != nullptr, nullptr);
 

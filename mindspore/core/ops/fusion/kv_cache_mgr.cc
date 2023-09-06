@@ -23,7 +23,24 @@
 #include "mindspore/core/ops/lite_ops.h"
 
 namespace mindspore::ops {
-void KVCacheMgr::Init() const {}
+void KVCacheMgr::Init(const std::string reduce, const int32_t axis) {
+  this->set_reduce(reduce);
+  this->set_axis(axis);
+}
+
+void KVCacheMgr::set_axis(const int32_t axis) { (void)this->AddAttr(kAxis, api::MakeValue(axis)); }
+
+int32_t KVCacheMgr::get_axis() const {
+  auto value_ptr = this->GetAttr(kAxis);
+  return GetValue<int32_t>(value_ptr);
+}
+
+void KVCacheMgr::set_reduce(const std::string reduce) { (void)this->AddAttr("reduce", api::MakeValue(reduce)); }
+
+std::string KVCacheMgr::get_reduce() const {
+  auto value_ptr = this->GetAttr("reduce");
+  return GetValue<std::string>(value_ptr);
+}
 
 MIND_API_OPERATOR_IMPL(KVCacheMgr, BaseOperator);
 
@@ -38,7 +55,7 @@ class MIND_API KVCacheMgrInfer : public abstract::OpInferBase {
   }
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    const std::set<TypePtr> valid_types = {kFloat16};
+    const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt32, kInt8, kUInt8};
     const std::set<TypePtr> indices_types = {kInt32};
     auto past_type = input_args[kInputIndex0]->BuildType();
     auto cur_type = input_args[kInputIndex1]->BuildType();

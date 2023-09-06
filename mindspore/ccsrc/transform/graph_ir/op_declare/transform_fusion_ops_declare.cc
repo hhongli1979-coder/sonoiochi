@@ -20,11 +20,11 @@
 #include "ops/fusion/flash_attention.h"
 
 namespace mindspore::transform {
-// KVCacheMgr
-INPUT_MAP(KVCacheMgr) = {{1, INPUT_DESC(past)}, {2, INPUT_DESC(cur)}, {3, INPUT_DESC(index)}};
-ATTR_MAP(KVCacheMgr) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(KVCacheMgr) = {{0, OUTPUT_DESC(past)}};
-REG_ADPT_DESC(KVCacheMgr, "KVCacheMgr", ADPT_DESC(KVCacheMgr))
+INPUT_MAP(Scatter) = {{1, INPUT_DESC(var)}, {3, INPUT_DESC(indices)}, {2, INPUT_DESC(updates)}};
+ATTR_MAP(Scatter) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>())},
+                     {"reduce", ATTR_DESC(reduce, AnyTraits<std::string>())}};
+OUTPUT_MAP(Scatter) = {{0, OUTPUT_DESC(var)}};
+REG_ADPT_DESC(Scatter, "KVCacheMgr", ADPT_DESC(Scatter))
 
 // FlashAttention
 INPUT_MAP(FlashAttention) = {
