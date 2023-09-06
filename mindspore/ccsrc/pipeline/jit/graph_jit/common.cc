@@ -841,7 +841,7 @@ PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
 
 namespace mindspore {
 
-#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 9)
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 9 || PY_MINOR_VERSION == 7)
 
 py::bool_ graph_jit_enable() {
   PyInterpreterState *inter = PyInterpreterState_Main();
@@ -920,8 +920,8 @@ py::bool_ graph_jit_should_compile(const py::object &funcHandle, const py::objec
 py::bool_ graph_jit_enable() { return py::bool_(false); }
 py::bool_ graph_jit_disable() { return py::bool_(false); }
 py::bool_ graph_jit_should_compile(const py::object &func, const py::object &tag) {
-  MS_LOG(ERROR) << "GraphJit not support this python version " << PY_MAJOR_VERSION << '.' << PY_MINOR_VERSION
-                << " only support on python3.9";
+  MS_LOG(WARNING) << "GraphJit not support this python version " << PY_MAJOR_VERSION << '.' << PY_MINOR_VERSION
+                  << " only support on python3.9 or python3.7";
   return py::bool_(false);
 }
 // bellowing code is used for debugging code generate, and will be remove soon
