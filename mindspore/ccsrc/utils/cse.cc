@@ -22,6 +22,7 @@
 #include <set>
 
 #include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "ir/anf.h"
 #include "utils/hash_map.h"
 #include "abstract/abstract_function.h"
@@ -229,7 +230,7 @@ bool CSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node) {
     auto c_main = main->cast<CNodePtr>();
     auto c_node = node->cast<CNodePtr>();
     // Not do cse for the node set recompute before the recompute pass.
-    if (IsSetRecomputed(c_main, c_node)) {
+    if (IsSetRecomputed(c_main, c_node) && !IsPrimitiveCNode(c_node, prim::kPrimGatherD)) {
       return false;
     }
     // Can not merge J because the J user size should be 1.
