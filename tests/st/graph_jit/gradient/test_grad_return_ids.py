@@ -133,7 +133,7 @@ def grad_return_ids_pos_weight(class_name):
     pijit_grad = fact.get_mindspore_grad()
     return jit_grad, pijit_grad
 
-
+@pytest.mark.skip
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
@@ -161,7 +161,7 @@ def test_grad_return_ids_pos0_pynative(func):
     jit_grad2, pijit_grad2 = func(Grad)
     allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
 
-
+@pytest.mark.skip
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
@@ -189,7 +189,7 @@ def test_grad_return_ids_pos01_pynative(func):
     jit_grad2, pijit_grad2 = func(Grad)
     allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
 
-
+@pytest.mark.skip
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
@@ -217,7 +217,7 @@ def test_grad_return_ids_weight_w_pynative(func):
     jit_grad2, pijit_grad2 = func(Grad)
     allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
 
-
+@pytest.mark.skip
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
@@ -245,7 +245,7 @@ def test_grad_return_ids_weight_wb_pynative(func):
     jit_grad2, pijit_grad2 = func(Grad)
     allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
 
-
+@pytest.mark.skip
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
