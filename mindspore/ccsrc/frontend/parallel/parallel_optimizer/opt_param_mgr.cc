@@ -114,7 +114,7 @@ class OptParamMgrImpl : public OptParamMgr {
     int64_t user_define_threshold = GetThresholdFromUsrInput();
     if (user_define_threshold != -1) {
       MS_LOG(INFO) << "Parallel optimizer: use user-define threshold = " << user_define_threshold << "KB.";
-      param_split_threshold = user_define_threshold * KB_SIZE;
+      param_split_threshold = static_cast<size_t>(user_define_threshold) * KB_SIZE;
     } else {
       MS_LOG(INFO) << "Parallel optimizer: use DEFAULT threshold = " << DEFAULT_VAL << "KB.";
     }

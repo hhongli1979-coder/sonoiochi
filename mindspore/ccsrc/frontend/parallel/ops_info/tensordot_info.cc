@@ -213,7 +213,8 @@ Status TensorDotInfo::InferForwardCommunication() {
 void TensorDotInfo::InferTensorMapAxesInt(const TensorMap &tensor_map_index) {
   // infer input_b tensor map
   // for example: the dimension of input_b is 4, the tensor map is [3, 2, 1, 0]
-  TensorMap input_b_tensor_map, output_tensor_map;
+  TensorMap input_b_tensor_map;
+  TensorMap output_tensor_map;
   for (size_t i = 0; i < inputs_shape_[1].size(); i++) {
     input_b_tensor_map.push_back(SizeToLong(inputs_shape_[1].size() - i - 1));
   }
@@ -233,7 +234,9 @@ void TensorDotInfo::InferTensorMapAxesTuple(size_t size, const TensorMap &input_
   // for example: [a, b, c, d] + [e, f, b, c, d] -> [a, e, f], axes is ((1, 2, 3), (2, 3, 4))
   // the tensor map of inputs:[5, 4, 3, 2], [1, 0, 4, 3, 2], and the tensor map of output: [5, 1, 0]
   // infer input_b tensor map
-  TensorMap input_b_tensor_map, output_tensor_map, tmp_b_map_index;
+  TensorMap input_b_tensor_map;
+  TensorMap output_tensor_map;
+  TensorMap tmp_b_map_index;
   for (size_t i = 0; i < size - inputs_shape_[0].size(); ++i) {
     tmp_b_map_index.push_back(SizeToLong(size - inputs_shape_[0].size() - i - 1));  // [1, 0]
   }

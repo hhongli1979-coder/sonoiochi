@@ -149,7 +149,8 @@ Status TileInfo::InferMirrorOps() {
     return SUCCESS;
   }
 
-  OperatorVector input_op, multiples_op;
+  OperatorVector input_op;
+  OperatorVector multiples_op;
   input_op = CreateMirrorOps(group[0].name(), group[0].GetDevNum());
   mirror_ops_.push_back(input_op);
   mirror_ops_.push_back(multiples_op);

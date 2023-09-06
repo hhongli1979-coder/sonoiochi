@@ -1082,7 +1082,8 @@ static Shapes GetRefKeyNodeShape(const AnfNodePtr &node, const FuncGraphPtr &fun
 
 std::vector<Shapes> ExtractShape(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  Shapes shape_inputs, shape_outputs;
+  Shapes shape_inputs;
+  Shapes shape_outputs;
   std::vector<Shapes> shape_all;
   std::vector<AnfNodePtr> all_inputs = node->inputs();
 
