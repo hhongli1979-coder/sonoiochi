@@ -564,13 +564,13 @@ void Log(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size)
       auto ret = ::ElementLog(in + start, out + start, SizeToInt(end - start));
       if (ret == NNACL_ERRCODE_LOG_NEGATIVE_OR_ZERO) {
         for (size_t i = start; i < end; i++) {
-          out[i] = static_cast<T>(log(static_cast<double>(in[i])));
+          out[i] = static_cast<T>(log(in[i]));
         }
       }
       return;
     }
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(log(static_cast<double>(in[i])));
+      out[i] = static_cast<T>(log(in[i]));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
