@@ -40,7 +40,7 @@ def ms_fallback_float_and_int_empty():
     return float(), int()
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -57,7 +57,7 @@ def test_int_float_conversion_with_args(func, ms_func):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard

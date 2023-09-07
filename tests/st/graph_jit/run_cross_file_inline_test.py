@@ -22,7 +22,7 @@ def cross_inline_make_func_test(a=True):
     return g
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard

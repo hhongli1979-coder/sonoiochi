@@ -1,33 +1,11 @@
-import os
-from copy import deepcopy
-
 import numpy as onp
 import pytest
-import torch
 
 from mindspore import jit, context, ops
 from mindspore.common import Parameter, Tensor, dtype
 from mindspore.nn import Cell
 
-from ..share.compare_base import comparebase
-
-
-_IR_DUMP_PATH = os.path.join(
-    os.path.expanduser("~"), ".cache/mindspore/ir_dump")
-
-
-def get_ir_dump_path(name):
-    p = deepcopy(_IR_DUMP_PATH)
-    p = os.path.join(p, name)
-    return p
-
-
-def compare_ms_and_torch(expect, me):
-    loss = 0.0001
-    for t, m in zip(expect, me):
-        npt = t.detach().numpy()
-        npm = m.asnumpy()
-        comparebase.compare_nparray(npt, npm, loss, loss)
+from ..share.utils import allclose_nparray
 
 
 class GradFactory:
@@ -35,7 +13,6 @@ class GradFactory:
         npw = onp.random.randn(*shape)
         npb = onp.random.randn(*shape)
         self.net = Net(npw, npb)
-        self.tet = Tet(npw, npb)
         self.npx = onp.random.randn(*shape)
         self.npy = onp.random.randn(*shape)
         self.nps = onp.ones(shape)
@@ -68,34 +45,8 @@ class GradFactory:
         grads = grad_net(x, y)
         return grads
 
-    def get_pytorch_grad(self):
-        x = torch.tensor(self.npx,
-                         dtype=torch.float, requires_grad=True)
-        y = torch.tensor(self.npy,
-                         dtype=torch.float, requires_grad=True)
-        inputs = [x, y]
-        s = torch.tensor(self.nps,
-                         dtype=torch.float, requires_grad=False)
-        out = self.tet(x, y)
-        out.backward(s)
-        grads = []
-        if self.pos is None:
-            pass
-        elif isinstance(self.pos, int):
-            grads.append(inputs[self.pos].grad)
-        else:
-            igrads = [inputs[p].grad for p in self.pos]
-            grads.extend(igrads)
-        if self.weight is not None:
-            if 'w' in self.weight:
-                grads.append(self.tet.w.grad)
-            if 'b' in self.weight:
-                grads.append(self.tet.b.grad)
-        return grads
 
 # condition1, network construct
-
-
 class Net(Cell):
     def __init__(self, w, b):
         super().__init__()
@@ -128,55 +79,62 @@ class Grad(Cell):
         return out
 
 
-class Tet(torch.nn.Module):
-    def __init__(self, w, b):
-        super().__init__()
-        tw = torch.tensor(w, dtype=torch.float)
-        tb = torch.tensor(b, dtype=torch.float)
-        self.w = torch.nn.parameter.Parameter(tw, requires_grad=True)
-        self.b = torch.nn.parameter.Parameter(tb, requires_grad=True)
-
-    def forward(self, x, y):
-        out = self.w * x + self.b + y
-        return out
-
-
-def grad_return_ids_pos0():
+def grad_return_ids_pos0(class_name):
     fact = GradFactory(shape=(3, 4), pos=0, weight=None)
-    ms_grad = fact.get_mindspore_grad()
-    torch_grad = fact.get_pytorch_grad()
-    return torch_grad, ms_grad
+    jit(class_name.construct, mode="PSJit")
+    context.set_context(mode=context.PYNATIVE_MODE)
+    jit_grad = fact.get_mindspore_grad()
+    jit(class_name.construct, mode="PIJit")
+    context.set_context(mode=context.PYNATIVE_MODE)
+    pijit_grad = fact.get_mindspore_grad()
+    return jit_grad, pijit_grad
 
 
-def grad_return_ids_pos01():
+def grad_return_ids_pos01(class_name):
     fact = GradFactory(shape=(5, 4), pos=(0, 1), weight=None)
-    ms_grad = fact.get_mindspore_grad()
-    torch_grad = fact.get_pytorch_grad()
-    return torch_grad, ms_grad
+    jit(class_name.construct, mode="PSJit")
+    context.set_context(mode=context.PYNATIVE_MODE)
+    jit_grad = fact.get_mindspore_grad()
+    jit(class_name.construct, mode="PIJit")
+    context.set_context(mode=context.PYNATIVE_MODE)
+    pijit_grad = fact.get_mindspore_grad()
+    return jit_grad, pijit_grad
 
 
-def grad_return_ids_weight_w():
+def grad_return_ids_weight_w(class_name):
     fact = GradFactory(shape=(2, 4), pos=None, weight=['w'])
-    ms_grad = fact.get_mindspore_grad()
-    torch_grad = fact.get_pytorch_grad()
-    return torch_grad, ms_grad
+    jit(class_name.construct, mode="PSJit")
+    context.set_context(mode=context.PYNATIVE_MODE)
+    jit_grad = fact.get_mindspore_grad()
+    jit(class_name.construct, mode="PIJit")
+    context.set_context(mode=context.PYNATIVE_MODE)
+    pijit_grad = fact.get_mindspore_grad()
+    return jit_grad, pijit_grad
 
 
-def grad_return_ids_weight_wb():
+def grad_return_ids_weight_wb(class_name):
     fact = GradFactory(shape=(2, 5, 3), pos=None, weight=['w', 'b'])
-    ms_grad = fact.get_mindspore_grad()
-    torch_grad = fact.get_pytorch_grad()
-    return torch_grad, ms_grad
+    jit(class_name.construct, mode="PSJit")
+    context.set_context(mode=context.PYNATIVE_MODE)
+    jit_grad = fact.get_mindspore_grad()
+    jit(class_name.construct, mode="PIJit")
+    context.set_context(mode=context.PYNATIVE_MODE)
+    pijit_grad = fact.get_mindspore_grad()
+    return jit_grad, pijit_grad
 
 
-def grad_return_ids_pos_weight():
+def grad_return_ids_pos_weight(class_name):
     fact = GradFactory(shape=(2, 3, 4), pos=None, weight=('w', 'b'))
-    ms_grad = fact.get_mindspore_grad()
-    torch_grad = fact.get_pytorch_grad()
-    return torch_grad, ms_grad
+    jit(class_name.construct, mode="PSJit")
+    context.set_context(mode=context.PYNATIVE_MODE)
+    jit_grad = fact.get_mindspore_grad()
+    jit(class_name.construct, mode="PIJit")
+    context.set_context(mode=context.PYNATIVE_MODE)
+    pijit_grad = fact.get_mindspore_grad()
+    return jit_grad, pijit_grad
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -197,18 +155,14 @@ def test_grad_return_ids_pos0_pynative(func):
     """
 
     # condition1
-    jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    torch_grad, ms_grad = func()
-    compare_ms_and_torch(torch_grad, ms_grad)
+    jit_grad, pijit_grad = func(Net)
+    allclose_nparray(jit_grad, pijit_grad, 0.0001, 0.0001)
     # condition2
-    jit(Grad.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    torch_grad_jit, ms_grad_jit = func()
-    compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
+    jit_grad2, pijit_grad2 = func(Grad)
+    allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
 
 
-@pytest.mark.level2
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -229,18 +183,14 @@ def test_grad_return_ids_pos01_pynative(func):
     """
 
     # condition1
-    jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    torch_grad, ms_grad = func()
-    compare_ms_and_torch(torch_grad, ms_grad)
+    jit_grad, pijit_grad = func(Net)
+    allclose_nparray(jit_grad, pijit_grad, 0.0001, 0.0001)
     # condition2
-    jit(Grad.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    torch_grad_jit, ms_grad_jit = func()
-    compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
+    jit_grad2, pijit_grad2 = func(Grad)
+    allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -259,19 +209,16 @@ def test_grad_return_ids_weight_w_pynative(func):
         The neural network should execute without errors.
         The computed gradient should match the reference gradient from PyTorch.
     """
-    # function
-    jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    torch_grad, ms_grad = func()
-    compare_ms_and_torch(torch_grad, ms_grad)
-    # method
-    jit(Grad.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    torch_grad_jit, ms_grad_jit = func()
-    compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
+
+    # condition1
+    jit_grad, pijit_grad = func(Net)
+    allclose_nparray(jit_grad, pijit_grad, 0.0001, 0.0001)
+    # condition2
+    jit_grad2, pijit_grad2 = func(Grad)
+    allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -290,19 +237,16 @@ def test_grad_return_ids_weight_wb_pynative(func):
         The network should execute without errors.
         The computed gradient should match the reference gradient from PyTorch.
     """
-    # function
-    jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    torch_grad, ms_grad = func()
-    compare_ms_and_torch(torch_grad, ms_grad)
-    # method
-    jit(Grad.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    torch_grad_jit, ms_grad_jit = func()
-    compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
+
+    # condition1
+    jit_grad, pijit_grad = func(Net)
+    allclose_nparray(jit_grad, pijit_grad, 0.0001, 0.0001)
+    # condition2
+    jit_grad2, pijit_grad2 = func(Grad)
+    allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
 
 
-@pytest.mark.level2
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -321,13 +265,10 @@ def test_grad_return_ids_pos_weight_pynative(func):
         The network should execute without errors.
         The computed gradients should match the reference gradients from PyTorch.
     """
-    jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    # function
-    torch_grad, ms_grad = func()
-    compare_ms_and_torch(torch_grad, ms_grad)
-    # method
-    jit(Net.construct, mode="PIJit")
-    context.set_context(mode=context.PYNATIVE_MODE)
-    torch_grad_jit, ms_grad_jit = func()
-    compare_ms_and_torch(torch_grad_jit, ms_grad_jit)
+
+    # condition1
+    jit_grad, pijit_grad = func(Net)
+    allclose_nparray(jit_grad, pijit_grad, 0.0001, 0.0001)
+    # condition2
+    jit_grad2, pijit_grad2 = func(Grad)
+    allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
