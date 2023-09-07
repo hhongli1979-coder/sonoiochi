@@ -108,8 +108,8 @@ py::tuple ExpandVariableArgs(const py::tuple &args, const PyCodeObject &code) {
 
 CallableGraph Compiler::Compile(const PyFunctionObject &func, const PyFrameObject &frame, const std::string &phase) {
   const PyCodeObject *code = frame.f_code;
-  std::string func_name = py::cast<std::string>(code->co_name);
-  MS_EXCEPTION_IF_CHECK_FAIL(!phase.empty(), "Phase name should not be empty for function " + func_name + ".");
+  std::string name = py::cast<std::string>(code->co_name);
+  MS_EXCEPTION_IF_CHECK_FAIL(!phase.empty(), "Phase name should not be empty for function " + name + ".");
 
   PyObject *f = reinterpret_cast<PyObject *>(const_cast<PyFunctionObject *>(&func));
   bool enable_tuple_broaden = GraphUtils::IsTupleBroadenEnable(py::cast<py::object>(f));
@@ -120,8 +120,8 @@ CallableGraph Compiler::Compile(const PyFunctionObject &func, const PyFrameObjec
 
     py::tuple tuple = MergeAllArgments(args, kwargs);
     tuple = ExpandVariableArgs(tuple, *code);
-    std::string func_name = py::cast<std::string>(code->co_name);
-    tuple = EliminateSelf(tuple, func_name);
+    std::string name = py::cast<std::string>(code->co_name);
+    tuple = EliminateSelf(tuple, name);
     tuple = EliminateStubTensor(tuple);
     tuple = EliminateInvalidArgs(tuple, enable_tuple_broaden);
     py::object ret = mindspore::pipeline::GraphExecutorPy::GetInstance()->Run(tuple, py::str(phase));
@@ -150,12 +150,14 @@ CallableGraph Compiler::Compile(const PyFunctionObject &func, const PyFrameObjec
   py::dict kwargs = (code->co_flags & CO_VARKEYWORDS) == 0x0 ? py::dict() : py::cast<py::dict>(locals[arg_cnt]);
   args = EliminateStubTensor(args);
   auto byteCodeParser = std::make_shared<ByteCodeParser>(func);
+  bool is_method = !args.empty() && !GraphUtils::IsTensor(args[0]) && py::hasattr(args[0], common::SafeCStr(name));
+  byteCodeParser->MarkMethod(is_method);
   ir::FunctionNodePtr func_node = byteCodeParser->Parse();
   FuncGraphPtr graph = FuncGraphBuilder::BuildFuncGraph(func_node, args, kwargs);
   if (graph == nullptr) {
     return nullptr;
   }
-  args = EliminateSelf(args, func_name);
+  args = EliminateSelf(args, name);
   args = ExpandVariableArgs(args, *code);
   (void)graph_executor->CompileInner(graph, args, kwargs, phase, true);
 
