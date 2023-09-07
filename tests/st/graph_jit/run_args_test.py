@@ -446,7 +446,7 @@ def ms_parser_key_value_not_tensor():
                 err_msg=str("ms_parser_key_value_not_tensor match failed"))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -464,7 +464,7 @@ def test_arg1(func, ms_func, a):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -483,7 +483,7 @@ def test_arg2(func, ms_func, a, b):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -503,7 +503,7 @@ def test_arg_vargs(func, ms_func, a, b, c):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -524,7 +524,7 @@ def test_arg_vargs_kwargs(func, ms_func, a, b, c, d):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -545,7 +545,7 @@ def test_default_scalar_arg(func, ms_func, a, b):
     match_array(res[1], ms_res[1], error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -566,7 +566,7 @@ def test_default_tuple_arg(func, ms_func, a, b):
     match_array(res[1], ms_res[1], error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -587,7 +587,7 @@ def test_default_scalar_arg_relu(func, ms_func, a, b):
     match_array(res[1], ms_res[1], error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -608,7 +608,7 @@ def test_default_none_arg(func, ms_func, a, b):
     match_array(res[1], ms_res[1], error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -627,7 +627,7 @@ def test_parser_key_value_unsed(func, ms_func, a):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -645,7 +645,7 @@ def test_parser_arg_scalar_subnet(func, ms_func):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -663,7 +663,7 @@ TEST_SUMMARY:define a scalar default arg, use it in outside network
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -682,7 +682,7 @@ def test_parser_arg_tensor_subnet(func, ms_func):
     match_array(res[1], ms_res[1], error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -699,7 +699,7 @@ def test_parser_three_default_arg_tensor_subnet(func, ms_func):
     ms_func()
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -716,7 +716,7 @@ def test_parser_key_value1(func, ms_func):
     ms_func()
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -731,7 +731,7 @@ def test_parser_key_value2(func):
     func()
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -746,7 +746,7 @@ def test_parser_key_value3(func):
     func()
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -761,7 +761,7 @@ def test_parser_key_value4(func):
     func()
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
