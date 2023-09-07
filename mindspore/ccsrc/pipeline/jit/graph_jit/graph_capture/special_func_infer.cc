@@ -204,13 +204,13 @@ bool infer_builtin_len(CallNode *n) {
     return false;
   }
   Py_ssize_t siz = 0;
-  switch (arg->GetPtrRealType()) {
+  switch (arg->GetType()) {
     case AObject::kTypeTuple:
     case AObject::kTypeList:
-      siz = static_cast<AbstractTuple *>(arg)->items().size();
+      siz = static_cast<AbstractTuple *>(arg)->size();
       break;
     case AObject::kTypeDict:
-      siz = PyDict_Size(static_cast<AbstractDict *>(arg)->dict());
+      siz = static_cast<AbstractDict *>(arg)->size();
       break;
     default:
       if (!arg->GetPyObject().ptr()) {
@@ -231,6 +231,7 @@ bool infer_builtin_len(CallNode *n) {
     auto retVal = alloc.NewValueNode(res, LOAD_CONST, -1, {});
     retVal->setGraph(n->GetGraph());
     g->addInstr(retVal);
+    g->addInstr(alloc.NewInstrNode(RETURN_VALUE, 0));
     g->setRetVal(retVal);
     n->setInlineReason(kInline);
 
@@ -259,7 +260,7 @@ bool infer_builtin_getattr(CallNode *call_node) {
 
 static inline bool InferBuiltinOneArg(CallNode *call_node, PyCFunction cpython_func) {
   auto &arg = call_node->input(1)->getVobj();
-  if (arg && arg->GetPyObject().ptr() && arg->GetType() != AObject::kTypeUnknown) {
+  if (arg && arg->GetPyObject().ptr() && arg->GetType() != AObject::kTypeAnyValue) {
     py::object res = py::reinterpret_steal<py::object>(cpython_func(nullptr, arg->GetPyObject().ptr()));
     call_node->setVobj(AObject::Convert(res));
     PyErr_Clear();
@@ -294,6 +295,7 @@ bool InferBuiltinGlobals(CallNode *call_node) {
   retVal->setName(key);
   retVal->setGraph(call_node->GetGraph());
   g->addInstr(retVal);
+  g->addInstr(alloc.NewInstrNode(RETURN_VALUE, 0));
   g->setRetVal(retVal);
   call_node->setInlineReason(kInline);
 
@@ -329,6 +331,7 @@ bool InferBuiltinInstanceSubclassCheck(CallNode *call_node) {
     auto retVal = alloc.NewValueNode(res, LOAD_CONST, -1, {});
     retVal->setGraph(call_node->GetGraph());
     g->addInstr(retVal);
+    g->addInstr(alloc.NewInstrNode(RETURN_VALUE, 0));
     g->setRetVal(retVal);
     call_node->setInlineReason(kInline);
 
@@ -444,13 +447,7 @@ static bool infer_MetaFunc_(CallNode *call_node) {
     GraphBuilder::HandleCallClass(call_node);
     return false;
   }
-  PyTypeObject *tp;
-  if (vo->GetPtrRealType() == AObject::kTypeAbstractInstance) {
-    AbstractInstance *inst = static_cast<AbstractInstance *>(vo);
-    tp = reinterpret_cast<PyTypeObject *>(inst->TypeInfo()->GetPyObject().ptr());
-  } else {
-    tp = Py_TYPE(vo->GetPyObject().ptr());
-  }
+  PyTypeObject *tp = vo->GetTypeObject();
   if (IsGradOperationTypeOrSubType(tp)) {
     // set grad flag
     return InferGradOperation(call_node, AObject::MindsporeFlag::kMsFlagGradFunc);
