@@ -77,7 +77,7 @@ def func(self, x):
     return {e: d, **self, "rec_tuple": x}
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -123,7 +123,7 @@ def dict_test(self: dict, **kwvargs):
     return self
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -180,7 +180,7 @@ def slice_test(x):
     return a, b, c, d, e, f
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -216,7 +216,7 @@ def builtin_func_test(x, *args):
     return a, b, c, d, e, f, g, h, i, j, k, l, m
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
