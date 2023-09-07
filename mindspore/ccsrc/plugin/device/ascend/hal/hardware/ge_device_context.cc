@@ -23,6 +23,7 @@
 #include "include/transform/graph_ir/utils.h"
 #include "include/common/utils/utils.h"
 #include "include/common/debug/common.h"
+#include "debug/utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/scoped_long_running.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -315,7 +316,11 @@ void GeDeviceContext::SetDumpOptions(std::map<std::string, std::string> *ge_opti
   dump_parser.Parse();
   if (dump_parser.async_dump_enabled()) {
     (*ge_options)["ge.exec.enableDump"] = std::to_string(static_cast<int>(dump_parser.async_dump_enabled()));
-    (*ge_options)["ge.exec.dumpPath"] = dump_parser.path();
+    auto dump_path = FileUtils::CreateNotExistDirs(dump_parser.path());
+    if (!dump_path.has_value()) {
+      MS_LOG(EXCEPTION) << "Invalid dump path: " << dump_parser.path();
+    }
+    (*ge_options)["ge.exec.dumpPath"] = dump_path.value();
     // Parse() make sure that input_output is less than 3.
     (*ge_options)["ge.exec.dumpMode"] = kGeDumpMode[dump_parser.input_output()];
     // DumpStep is set to "all" by default
@@ -331,19 +336,22 @@ void GeDeviceContext::SetDumpOptions(std::map<std::string, std::string> *ge_opti
     } else {
       (*ge_options)["ge.exec.dumpData"] = "stats";
     }
-    switch (dump_parser.op_debug_mode()) {
-      case 1:
-        (*ge_options)["ge.exec.dumpDebugMode"] = "aicore_overflow";
-        break;
-      case 2:
-        (*ge_options)["ge.exec.dumpDebugMode"] = "atomic_overflow";
-        break;
-      case 3:
-        (*ge_options)["ge.exec.dumpDebugMode"] = "all";
-        break;
-      case 0:
-      default:
-        break;
+    if (dump_parser.op_debug_mode() > 0) {
+      (*ge_options)["ge.exec.enableDump"] = "0";
+      (*ge_options)["ge.exec.enableDumpDebug"] = "1";
+      switch (dump_parser.op_debug_mode()) {
+        case 1:
+          (*ge_options)["ge.exec.dumpDebugMode"] = "aicore_overflow";
+          break;
+        case 2:
+          (*ge_options)["ge.exec.dumpDebugMode"] = "atomic_overflow";
+          break;
+        case 3:
+          (*ge_options)["ge.exec.dumpDebugMode"] = "all";
+          break;
+        default:
+          break;
+      }
     }
     MS_LOG(INFO) << "The enable dump state is " << (*ge_options)["ge.exec.enableDump"] << ", save dump path is "
                  << (*ge_options)["ge.exec.dumpPath"] << ", dump mode is " << kGeDumpMode[dump_parser.input_output()]
