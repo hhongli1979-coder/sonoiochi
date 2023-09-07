@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-#include "src/extendrt/kernel/kernel_selector/kernel_selector.h"
-#include "src/extendrt/kernel/kernel_selector/nnacl_first_kernel_selector.h"
+#include "src/extendrt/kernel_libs/kernel_selector/kernel_selector.h"
+#include <memory>
+#include <utility>
+#include "src/extendrt/kernel_libs/kernel_selector/nnacl_first_kernel_selector.h"
 
 namespace mindspore::kernel {
 std::vector<const KernelLib *> KernelSelector::Candidates(const PrimitiveType &op_type, const KernelAttr &require,

@@ -21,9 +21,9 @@
 #include <map>
 #include <memory>
 #include <string>
-#include "src/extendrt/kernel/kernel_selector/kernel_selector.h"
-#include "src/extendrt/kernel/nnacl/nnacl_lib.h"
-#include "src/extendrt/kernel/default/default_kernel_lib.h"
+#include "src/extendrt/kernel_libs/kernel_selector/kernel_selector.h"
+#include "src/extendrt/kernel_libs/cpu_native/nnacl/nnacl_lib.h"
+#include "src/extendrt/kernel_libs/cpu_native/kernel_mod/kernel_mod_kernel_lib.h"
 #include "src/extendrt/kernel/kernel_spec_infos.h"
 #include "src/extendrt/graph_compiler/compile_option.h"
 
@@ -68,7 +68,7 @@ class NNACLFirstKernelSelector : public KernelSelector {
       }
     }
 
-    auto kernelmod_lib = KernelLibRegister::Instance().GetKernelLib(kDefaultKernelLibName);
+    auto kernelmod_lib = KernelLibRegister::Instance().GetKernelLib(kKernelModKernelLibName);
     if (kernelmod_lib == nullptr) {
       MS_LOG(ERROR) << "Can not find kernelmod kernellib.";
       return nullptr;

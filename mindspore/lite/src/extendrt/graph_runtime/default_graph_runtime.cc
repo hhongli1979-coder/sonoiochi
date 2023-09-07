@@ -149,7 +149,7 @@ Status DefaultGraphRuntime::Resize(const std::vector<infer::abstract::Tensor *> 
 }
 
 bool DefaultGraphRuntime::ResizeKernels() {
-  auto infer_execution_plan = std::dynamic_pointer_cast<infer::ExecutionPlan>(execution_plan_);
+  auto infer_execution_plan = std::dynamic_pointer_cast<lite::ExecutionPlan>(execution_plan_);
   if (infer_execution_plan == nullptr) {
     MS_LOG(ERROR) << "MindRTGraphExecutor::MindRTGraphExecutor Not Supported execution plan is passed";
     return false;

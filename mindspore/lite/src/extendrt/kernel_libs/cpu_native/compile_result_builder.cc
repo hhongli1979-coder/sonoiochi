@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "src/extendrt/graph_compiler/compile_result_builder.h"
+#include "src/extendrt/kernel_libs/cpu_native/compile_result_builder.h"
 #include <algorithm>
 #include "mindspore/core/ops/structure_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"

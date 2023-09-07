@@ -19,22 +19,13 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${MSLITE_KERNEL_PLUGIN}
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend/plugin/ascend_kernel_plugin.cc)
 
-    set(MSLITE_EXTEND_NNACL_KERNEL_LIB_SRC
-        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/nnacl/nnacl_lib.cc
-        )
-
-    set(MSLITE_EXTEND_DEFAULT_KERNEL_LIB_SRC
-            ${CMAKE_CURRENT_SOURCE_DIR}/kernel/default/cnode_infer_manager.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/kernel/default/kernel_mod_kernel.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/kernel/default/default_kernel_lib.cc)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/kernel_libs/cpu_native)
 
     file(GLOB DELEGATE_OPS ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ops/*.cc)
 
     set(MSLITE_EXTEND_RUNTIME_SRC
         ${MSLITE_KERNEL_PLUGIN}
-        ${MSLITE_EXTEND_NNACL_KERNEL_LIB_SRC}
-        ${MSLITE_EXTEND_DEFAULT_KERNEL_LIB_SRC}
-        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/kernel_selector/kernel_selector.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel_libs/kernel_selector/kernel_selector.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/subgraph_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/numa_adapter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/model_manager.cc
@@ -71,9 +62,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/execution_flow.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/execution_plan.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../infer/primitive_type.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/compile_result.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/single_graph_scheduler.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/compile_result_builder.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/anfnode_tensor_adapter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/infershape_helper.cc
         ${DELEGATE_OPS}
@@ -137,7 +125,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
 
     add_library(mindspore-extendrt SHARED ${MSLITE_EXTEND_RUNTIME_SRC} ${MSLITE_EXTEND_CPU_RUNTIME_SRC})
     add_dependencies(mindspore-extendrt lite_src_common_mid)
-    target_link_libraries(mindspore-extendrt lite_src_common_mid)
+    target_link_libraries(mindspore-extendrt lite_src_common_mid cpu_native_mid)
     add_dependencies(mindspore-extendrt fbs_src fbs_inner_src)
     add_dependencies(mindspore-extendrt mindspore-infer-anfalgo)
     add_dependencies(mindspore-extendrt mindspore-kernel-graph)

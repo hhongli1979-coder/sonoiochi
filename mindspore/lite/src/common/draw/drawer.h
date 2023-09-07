@@ -22,7 +22,7 @@
 #include "src/executor/sub_graph_kernel.h"
 
 #ifdef ENABLE_CLOUD_INFERENCE
-#include "src/extendrt/graph_compiler/compile_result.h"
+#include "src/extendrt/kernel_libs/cpu_native/compile_result.h"
 #endif
 
 namespace mindspore {

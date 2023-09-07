@@ -27,6 +27,7 @@ namespace infer::abstract {
 using Kernel = mindspore::kernel::KernelExec;
 }
 using InferKernel = infer::abstract::Kernel;
+using InferKernelPtr = std::shared_ptr<InferKernel>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_INFER_KERNEL_H_

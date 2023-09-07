@@ -16,7 +16,7 @@
 
 #include "src/extendrt/graph_compiler/anfnode_tensor_adapter.h"
 #include <algorithm>
-#include "src/extendrt/graph_compiler/compile_result_builder.h"
+#include "src/extendrt/kernel_libs/cpu_native/compile_result_builder.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
@@ -165,6 +165,7 @@ TensorAdapterPtr TensorAdapter::Create(const ParameterPtr &param_node, Format fo
   adapter->shape_ = shape_vector;
   adapter->format_ = format;
   adapter->is_const_ = param_node->has_default();
+  adapter->name_ = param_node->name();
   if (!adapter->is_const_) {
     return adapter;
   }
@@ -429,6 +430,7 @@ TensorAdapterPtr TensorAdapter::Create(const ValueNodePtr &value_node, Format fo
     return nullptr;
   }
   adapter->format_ = format;
+  adapter->name_ = value_node->fullname_with_scope();
   return adapter;
 }
 

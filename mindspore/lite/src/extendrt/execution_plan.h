@@ -24,107 +24,104 @@
 
 #include "infer/execution_plan.h"
 #include "src/executor/sub_graph_kernel.h"
+#include "include/api/status.h"
 
-namespace mindspore::infer {
-class ExecutionPlan : public abstract::ExecutionPlan {
+namespace mindspore::lite {
+class ExecutionPlan : public infer::abstract::ExecutionPlan {
  public:
   ExecutionPlan() = default;
   ~ExecutionPlan() override;
 
-  std::vector<std::shared_ptr<abstract::ExecutionFlow>> GetExecutionFLows() override { return {}; }
-  std::vector<abstract::Kernel *> GetKernels() { return kernels_; }
+  Status InferShape();
 
-  void SetExecutionFlows(std::vector<std::shared_ptr<abstract::ExecutionFlow>> execution_flows) override {}
-  void SetKernels(std::vector<abstract::Kernel *> kernels) { this->kernels_ = std::move(kernels); }
+  std::vector<InferKernel *> GetKernels() { return kernels_; }
 
-  void AddExecutionFlow(std::shared_ptr<abstract::ExecutionFlow> execution_flow) override {}
-  void AddKernel(abstract::Kernel *kernel) override { this->kernels_.emplace_back(kernel); }
+  size_t GetKernelSize() { return kernels_.size(); }
+
+  void SetKernels(std::vector<InferKernel *> kernels) { this->kernels_ = std::move(kernels); }
+
+  void AddKernel(InferKernel *kernel) override { this->kernels_.emplace_back(kernel); }
 
   FuncGraphPtr GetFuncGraph() override { return func_graph_; }
 
   void SetFuncGraph(FuncGraphPtr func_graph) override { func_graph_ = func_graph; }
 
-  std::vector<abstract::Tensor *> GetInputs() override { return inputs_; }
+  std::vector<InferTensor *> GetInputs() override { return inputs_; }
 
-  void SetInputs(const std::vector<abstract::Tensor *> &inputs) override { inputs_ = inputs; }
+  size_t GetInputSize() { return inputs_.size(); }
 
-  std::vector<abstract::Tensor *> GetOutputs() override { return outputs_; }
+  void SetInputs(const std::vector<InferTensor *> &inputs) override { inputs_ = inputs; }
 
-  void SetOutputs(const std::vector<abstract::Tensor *> &outputs) override { outputs_ = outputs; }
+  std::vector<InferTensor *> GetOutputs() override { return outputs_; }
 
-  std::shared_ptr<abstract::Context> GetContext() override { return context_; }
+  size_t GetOutputSize() { return outputs_.size(); }
 
-  void SetContext(std::shared_ptr<abstract::Context> context) override { context_ = context; }
+  void SetOutputs(const std::vector<InferTensor *> &outputs) override { outputs_ = outputs; }
 
-  const abstract::KernelCallBack &GetKernelBeforeCallBack() override { return before_; }
+  std::shared_ptr<InferContext> GetContext() override { return context_; }
 
-  void SetKernelBeforeCallBack(const abstract::KernelCallBack &callback) override { before_ = callback; }
+  void SetContext(std::shared_ptr<InferContext> context) override { context_ = context; }
 
-  const abstract::KernelCallBack &GetKernelAfterCallBack() override { return after_; }
+  const infer::abstract::KernelCallBack &GetKernelBeforeCallBack() override { return before_; }
 
-  void SetKernelAfterCallBack(const abstract::KernelCallBack &callback) override { after_ = callback; }
+  void SetKernelBeforeCallBack(const infer::abstract::KernelCallBack &callback) override { before_ = callback; }
 
-  void SetInputsMap(std::unordered_map<abstract::Tensor *, abstract::Tensor *> *input_isolate_map) {
-    FreeInputIsolateMap();
+  const infer::abstract::KernelCallBack &GetKernelAfterCallBack() override { return after_; }
+
+  void SetKernelAfterCallBack(const infer::abstract::KernelCallBack &callback) override { after_ = callback; }
+
+  void SetInputsMap(std::unordered_map<InferTensor *, InferTensor *> *input_isolate_map) {
+    if (input_isolate_map_ != nullptr) {
+      for (auto iter : *input_isolate_map_) {
+        link_info_.erase(iter.second);
+      }
+      delete input_isolate_map_;
+    }
     input_isolate_map_ = input_isolate_map;
-    own_input_isolate_map_ = false;
-  }
-
-  std::unordered_map<abstract::Tensor *, abstract::Tensor *> *GetInputsMap() {
-    if (input_isolate_map_ == nullptr) {
-      input_isolate_map_ = new std::unordered_map<abstract::Tensor *, abstract::Tensor *>();
-      this->own_input_isolate_map_ = true;
+    for (auto iter : *input_isolate_map_) {
+      link_info_[iter.second] = iter.first;
     }
-    return input_isolate_map_;
   }
 
-  void SetOutputsMap(std::unordered_map<abstract::Tensor *, abstract::Tensor *> *output_isolate_map) {
-    FreeOutputIsolateMap();
+  std::unordered_map<InferTensor *, InferTensor *> *GetInputsMap() { return input_isolate_map_; }
+
+  void SetOutputsMap(std::unordered_map<InferTensor *, InferTensor *> *output_isolate_map) {
+    if (output_isolate_map_ != nullptr) {
+      for (auto iter : *output_isolate_map_) {
+        link_info_.erase(iter.first);
+      }
+      delete output_isolate_map_;
+    }
     output_isolate_map_ = output_isolate_map;
-    own_output_isolate_map_ = false;
-  }
-
-  std::unordered_map<abstract::Tensor *, abstract::Tensor *> *GetOutputsMap() {
-    if (output_isolate_map_ == nullptr) {
-      output_isolate_map_ = new std::unordered_map<abstract::Tensor *, abstract::Tensor *>();
-      this->own_output_isolate_map_ = true;
+    for (auto iter : *output_isolate_map_) {
+      link_info_[iter.first] = iter.second;
     }
-    return output_isolate_map_;
   }
 
-  std::vector<abstract::Kernel *> ToKernelList() override;
+  std::unordered_map<InferTensor *, InferTensor *> *GetOutputsMap() { return output_isolate_map_; }
+
+  std::vector<InferKernel *> ToKernelList() override;
 
   bool PrepareKernels();
 
  private:
-  bool MallocTensorData(abstract::Kernel *kernel);
-  void FreeInputIsolateMap() {
-    if (this->own_input_isolate_map_) {
-      delete this->input_isolate_map_;
-      this->own_input_isolate_map_ = false;
-    }
-  }
-  void FreeOutputIsolateMap() {
-    if (this->own_output_isolate_map_) {
-      delete this->output_isolate_map_;
-      this->own_output_isolate_map_ = false;
-    }
-  }
+  bool MallocTensorData(InferKernel *kernel);
+  void SyncTensorInfoBetweenLinkInfo(const std::vector<InferTensor *> &src_tensors);
 
  private:
-  std::vector<abstract::Kernel *> kernels_;
+  std::vector<InferKernel *> kernels_;
   FuncGraphPtr func_graph_;
-  std::vector<abstract::Tensor *> inputs_;
-  std::vector<abstract::Tensor *> outputs_;
-  std::shared_ptr<abstract::Context> context_;
-  abstract::KernelCallBack before_;
-  abstract::KernelCallBack after_;
-  std::unordered_map<abstract::Tensor *, abstract::Tensor *> *input_isolate_map_ = nullptr;
-  std::unordered_map<abstract::Tensor *, abstract::Tensor *> *output_isolate_map_ = nullptr;
-  bool own_input_isolate_map_{false};
-  bool own_output_isolate_map_{false};
-  std::vector<abstract::Kernel *> kernel_list_;
+  std::vector<InferTensor *> inputs_;
+  std::vector<InferTensor *> outputs_;
+  std::shared_ptr<InferContext> context_;
+  infer::abstract::KernelCallBack before_;
+  infer::abstract::KernelCallBack after_;
+  std::unordered_map<InferTensor *, InferTensor *> *input_isolate_map_ = nullptr;
+  std::unordered_map<InferTensor *, InferTensor *> *output_isolate_map_ = nullptr;
+  std::unordered_map<InferTensor *, InferTensor *> link_info_{};
 };
-}  // namespace mindspore::infer
+
+using ExecutionPlanPtr = std::shared_ptr<ExecutionPlan>;
+}  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_EXECUTION_PLAN_H_

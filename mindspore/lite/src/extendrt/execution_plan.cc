@@ -22,24 +22,49 @@
 #include "litert/kernel_exec_util.h"
 #include "executor/sub_graph_kernel.h"
 
-namespace mindspore::infer {
-ExecutionPlan::~ExecutionPlan() {
-  FreeInputIsolateMap();
-  FreeOutputIsolateMap();
-
-  for (auto tensor : inputs_) {
-    if (tensor != nullptr) {
-      delete tensor;
+namespace mindspore::lite {
+void ExecutionPlan::SyncTensorInfoBetweenLinkInfo(const std::vector<InferTensor *> &src_tensors) {
+  for (auto &src_tensor : src_tensors) {
+    auto iter = link_info_.find(src_tensor);
+    if (iter == link_info_.end()) {
+      continue;
     }
-  }
-  for (auto tensor : outputs_) {
-    if (tensor != nullptr) {
-      delete tensor;
-    }
+    auto dst_tensor = iter->second;
+    dst_tensor->set_format(src_tensor->format());
+    dst_tensor->set_data_type(src_tensor->data_type());
+    dst_tensor->set_shape(src_tensor->shape());
   }
 }
 
-std::vector<abstract::Kernel *> ExecutionPlan::ToKernelList() { return kernel_list_; }
+Status ExecutionPlan::InferShape() {
+  Status infer_ret = kSuccess;
+  SyncTensorInfoBetweenLinkInfo(inputs_);
+  for (auto kernel : kernels_) {
+    auto ret = kernel->InferShape();
+    if (ret == RET_INFER_INVALID) {
+      infer_ret = kLiteInferInvalid;
+    }
+    if (ret != RET_OK && ret != RET_INFER_INVALID) {
+      return kLiteError;
+    }
+    SyncTensorInfoBetweenLinkInfo(kernel->out_tensors());
+  }
+  return infer_ret;
+}
+
+ExecutionPlan::~ExecutionPlan() {
+  delete input_isolate_map_;
+  delete output_isolate_map_;
+
+  for (auto tensor : inputs_) {
+    delete tensor;
+  }
+  for (auto tensor : outputs_) {
+    delete tensor;
+  }
+}
+
+std::vector<InferKernel *> ExecutionPlan::ToKernelList() { return kernels_; }
 
 bool ExecutionPlan::PrepareKernels() {
   for (auto kernel : kernels_) {
@@ -66,12 +91,11 @@ bool ExecutionPlan::PrepareKernels() {
                     << " failed.";
       return false;
     }
-    kernel_list_.emplace_back(kernel);
   }
   return true;
 }
 
-bool ExecutionPlan::MallocTensorData(abstract::Kernel *subgraph_kernel) {
+bool ExecutionPlan::MallocTensorData(InferKernel *subgraph_kernel) {
   auto subgraph = dynamic_cast<kernel::SubGraphKernel *>(subgraph_kernel);
   if (subgraph == nullptr) {
     MS_LOG(ERROR) << "kernel is not sub graph kernel";
@@ -88,4 +112,4 @@ bool ExecutionPlan::MallocTensorData(abstract::Kernel *subgraph_kernel) {
   }
   return true;
 }
-}  // namespace mindspore::infer
+}  // namespace mindspore::lite

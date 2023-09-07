@@ -28,7 +28,7 @@
 #include "src/common/draw/adapter_graph.h"
 #include "src/common/draw/graphviz_graph_builder.h"
 #include "include/errorcode.h"
-#include "src/extendrt/graph_compiler/compile_result.h"
+#include "src/extendrt/kernel_libs/cpu_native/compile_result.h"
 
 namespace mindspore::lite {
 class CompileNodeAdapterNode : public AdapterNode {

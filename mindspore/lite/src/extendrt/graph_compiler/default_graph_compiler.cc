@@ -17,34 +17,34 @@
 #include <algorithm>
 #include <unordered_map>
 
-#include "abstract/abstract_value.h"
 #include "backend/graph_compiler/graph_partition.h"
 #include "base/base_ref.h"
-#include "extendrt/execution_plan.h"
-#include "extendrt/graph_compiler/anfnode_tensor_adapter.h"
-#include "extendrt/graph_compiler/default_graph_compiler.h"
-#include "extendrt/graph_compiler/factory.h"
-#include "extendrt/mock/lite_runtime/converters.h"
-#include "extendrt/utils/func_graph_utils.h"
+#include "src/extendrt/execution_plan.h"
+#include "src/extendrt/graph_compiler/anfnode_tensor_adapter.h"
+#include "src/extendrt/graph_compiler/default_graph_compiler.h"
+#include "src/extendrt/graph_compiler/factory.h"
+#include "src/extendrt/mock/lite_runtime/converters.h"
+#include "src/extendrt/utils/func_graph_utils.h"
 #include "ir/manager.h"
 #include "mindspore/core/ops/framework_ops.h"
 #include "mindspore/core/ops/nn_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
 #include "ops/op_name.h"
-#include "src/extendrt/graph_compiler/compile_result_builder.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/common.h"
-#include "extendrt/delegate/factory.h"
+#include "src/extendrt/delegate/factory.h"
+#include "src/extendrt/delegate/type.h"
+#include "include/api/context.h"
 
 namespace mindspore::lite {
 static const std::vector<PrimitivePtr> ms_infer_cut_list = {prim::kPrimReturn, prim::kPrimPartial, prim::kPrimSwitch,
                                                             prim::kPrimBpropCut, prim::kPrimSwitchLayer};
 static constexpr auto ms_infer_backend_name = "mindspore_lite_backend";
 
-void DefaultGraphCompiler::InitCompileOption(const FuncGraphPtr &graph) {
+Status DefaultGraphCompiler::Init(const FuncGraphPtr &graph) {
   if (option_ != nullptr) {
     MS_LOG(INFO) << "CompileOption is already inited.";
-    return;
+    return kLiteError;
   }
   option_ = std::make_shared<CompileOption>();
   auto format_value = graph->get_attr(mindspore::ops::kFormat);
@@ -56,37 +56,51 @@ void DefaultGraphCompiler::InitCompileOption(const FuncGraphPtr &graph) {
     option_->graph_input_format = Format(GetValue<int32_t>(input_format_value));
   }
 
-  if (inner_context_->IsDeviceTypeEnabled(lite::DT_ASCEND)) {
-    option_->backend = kernel::kBackendAscend;
+  inner_context_ = ContextUtils::Convert(context_.get());
+  if (inner_context_ == nullptr || inner_context_->Init() != RET_OK) {
+    MS_LOG(ERROR) << "DefaultGraphCompiler::Compile init inner context failed";
+    return kLiteNullptr;
   }
+  if (inner_context_->IsDeviceTypeEnabled(lite::DT_ASCEND)) {
+    option_->backend = kAscendDevice;
+  }
+
+  cpu_backend_ = std::make_shared<CPUNativeBackend>(option_, context_);
+  if (cpu_backend_ == nullptr) {
+    MS_LOG(ERROR) << "Create cpu native backend failed.";
+    return kLiteError;
+  }
+  auto ret = cpu_backend_->Init();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init cpu native backend failed: " << ret;
+    return kLiteError;
+  }
+  return kSuccess;
 }
 
 void DefaultGraphCompiler::ReplaceNodes(const std::shared_ptr<FuncGraph> &graph) {
-  const ConfigInfos config_infos;
   auto &device_contexts = context_->MutableDeviceInfo();
   if (device_contexts.empty()) {
     MS_LOG(ERROR) << "no context found";
   }
   auto device_type = device_contexts.at(0)->GetDeviceType();
   auto provider = device_contexts.at(0)->GetProvider();
-  auto delegate =
-    DelegateRegistry<ExtendDelegate *>::GetInstance().GetDelegate(device_type, provider, context_, config_infos);
+  auto delegate = DelegateRegistry<ExtendDelegate *>::GetInstance().GetDelegate(device_type, provider, context_, {});
   if (delegate != nullptr) {
     delegate->ReplaceNodes(graph);
   }
-  // other delegate // implement by plugin later
+  // fallback to cpu backend
+  cpu_backend_->ReplaceNodes(graph);
 }
 
 std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::Compile(FuncGraphPtr graph) {
   MS_LOG(INFO) << "DefaultGraphCompiler::Compile";
 
-  inner_context_ = ContextUtils::Convert(context_.get());
-  if (inner_context_ == nullptr || inner_context_->Init() != RET_OK) {
-    MS_LOG(ERROR) << "DefaultGraphCompiler::Compile init inner context failed";
+  auto ret = Init(graph);
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Init DefaultGraphCompiler failed.";
     return nullptr;
   }
-
-  InitCompileOption(graph);
 
   ReplaceNodes(graph);
 
@@ -118,19 +132,6 @@ std::vector<GraphSegmentPtr> DefaultGraphCompiler::Partition(const FuncGraphPtr 
   // multi_target set false
   bool is_multi_target;
   return partition->Partition(graph, &is_multi_target);
-}
-
-CompileResultPtr DefaultGraphCompiler::Compile(const GraphSegmentPtr &segment, const std::vector<AnfNodePtr> &inputs,
-                                               const std::vector<AnfNodePtr> &outputs) {
-  auto builder = std::make_shared<CompileResultBuilder>(option_);
-  return builder->Build(segment, inputs, outputs);
-}
-
-std::vector<InferKernel *> DefaultGraphCompiler::Schedule(const CompileResultPtr &compile_result) {
-  if (MS_UNLIKELY(scheduler_ == nullptr)) {
-    scheduler_ = std::make_shared<SingleGraphScheduler>(this->inner_context_, context_, option_);
-  }
-  return {scheduler_->Schedule(compile_result)};
 }
 
 std::vector<AnfNodePtr> DefaultGraphCompiler::SkipMakeTuple(const AnfNodePtr &origin_node) {
@@ -205,6 +206,28 @@ std::tuple<AnfNodePtrList, AnfNodePtrList> DefaultGraphCompiler::GetSegmentInout
   return std::make_tuple(inputs, real_outputs);
 }
 
+std::shared_ptr<DeviceInfoContext> DefaultGraphCompiler::FindDeviceCtx(const std::string &device_target) {
+  mindspore::DeviceType target_device_type;
+  if (device_target == kCPUDevice) {
+    target_device_type = mindspore::DeviceType::kCPU;
+  } else if (device_target == kGPUDevice) {
+    target_device_type = mindspore::DeviceType::kGPU;
+  } else if (device_target == kAscendDevice) {
+    target_device_type = mindspore::DeviceType::kAscend;
+  } else if (device_target == kDavinciDevice) {
+    target_device_type = mindspore::DeviceType::kKirinNPU;
+  } else {
+    return nullptr;
+  }
+  auto &device_contexts = context_->MutableDeviceInfo();
+  for (auto context : device_contexts) {
+    if (context->GetDeviceType() == target_device_type) {
+      return context;
+    }
+  }
+  return nullptr;
+}
+
 Status DefaultGraphCompiler::CreateExecPlanKernels(const std::vector<GraphSegmentPtr> &graph_segments,
                                                    std::vector<AnfNodePtrList> *segments_outputs) {
   MS_ASSERT(execution_plan_ != nullptr);
@@ -213,38 +236,66 @@ Status DefaultGraphCompiler::CreateExecPlanKernels(const std::vector<GraphSegmen
       MS_LOG(ERROR) << "graph segment is nullptr.";
       return kLiteNullptr;
     }
+    if (graph_segment->nodes_.empty()) {
+      MS_LOG(ERROR) << "graph segment is empty.";
+      return kLiteNullptr;
+    }
+    auto &first_node = graph_segment->nodes_[0];
     if (graph_segment->nodes_.size() == 1) {
-      auto &node = graph_segment->nodes_[0];
-      if (opt::CheckPrimitiveType(node, prim::kPrimReturn)) {
+      if (opt::CheckPrimitiveType(first_node, prim::kPrimReturn)) {
         continue;
       }
     }
     AnfNodePtrList inputs;
     AnfNodePtrList outputs;
     std::tie(inputs, outputs) = GetSegmentInout(*graph_segment);
-    // maketuple tuplegetitem is deleted inside of Compile
-    auto compile_result = this->Compile(graph_segment, inputs, outputs);
-    if (compile_result == nullptr) {
-      MS_LOG(ERROR) << "DefaultGraphCompiler::CreateExecPlanKernels convert to CompileResult failed";
+    auto backend_tag = FuncGraphUtils::GetBackendTagFromCNode(first_node);
+    auto device_context = FindDeviceCtx(backend_tag);
+    if (device_context == nullptr) {
+      MS_LOG(ERROR) << "Can not found corresponding device context: " << backend_tag;
+      return kLiteNotSupport;
+    }
+    InferKernel *sub_graph_kernel;
+    if (device_context->GetDeviceType() == kCPU) {
+      sub_graph_kernel = cpu_backend_->Compile(graph_segment, inputs, outputs);
+    } else {
+      if (graph_segment->nodes_.size() != 1) {
+        MS_LOG(ERROR) << "Only support one node for delegate per subgraph now.";
+        return kLiteNotSupport;
+      }
+      auto delegate = DelegateRegistry<ExtendDelegate *>::GetInstance().GetDelegate(
+        device_context->GetDeviceType(), device_context->GetProvider(), context_, {});
+      if (delegate == nullptr) {
+        MS_LOG(ERROR) << "Can not found corresponding delegate, device: " << backend_tag
+                      << ", with provider: " << device_context->GetProvider();
+        return kLiteNotSupport;
+      }
+      auto delegate_kernel = delegate->CreateKernel(first_node);
+      if (delegate_kernel == nullptr) {
+        MS_LOG(ERROR) << "Create kernel return nullptr, device: " << backend_tag
+                      << ", with provider: " << device_context->GetProvider()
+                      << ", node: " << first_node->fullname_with_scope();
+        return kLiteError;
+      }
+      sub_graph_kernel = new kernel::ExtendRTKernelExec(delegate_kernel);
+      sub_graph_kernel->set_name(first_node->fullname_with_scope());
+      auto desc = sub_graph_kernel->desc();
+      desc.format = Format::NCHW;  // now all delegate should be nchw, but this will cause bad performance.
+      sub_graph_kernel->set_desc(desc);
+      sub_graph_kernel->set_context(inner_context_.get());  // not safety
+    }
+    if (sub_graph_kernel == nullptr) {
+      MS_LOG(ERROR) << "Create sub_graph_kernel return nullptr, device: " << backend_tag
+                    << ", with provider: " << device_context->GetProvider();
       return kLiteError;
     }
-    auto kernels = this->Schedule(compile_result);
-    if (kernels.size() != 1) {
-      MS_LOG(ERROR) << "Only support one subgraph from one graph segment now, got " << kernels.size();
-      return kLiteError;
-    }
-    auto kernel = kernels[0];
-    if (kernel == nullptr) {
-      MS_LOG(ERROR) << "Schedule failed, return nullptr.";
-      return kLiteError;
-    }
-    auto ret = UpdateSubGraphInoutMap(*kernel, inputs, outputs);
+    auto ret = UpdateSubGraphInoutMap(*sub_graph_kernel, inputs, outputs);
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "UpdateSubGraphInoutMap failed: " << ret;
       return ret;
     }
     segments_outputs->emplace_back(outputs);
-    execution_plan_->AddKernel(kernel);
+    execution_plan_->AddKernel(sub_graph_kernel);
   }
   return kSuccess;
 }
@@ -352,7 +403,7 @@ Status DefaultGraphCompiler::IsolateSubGraphs() {
 
 std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::NonCFGCompile(
   const std::vector<GraphSegmentPtr> &graph_segments, const FuncGraphPtr &func_graph) {
-  execution_plan_ = std::make_shared<infer::ExecutionPlan>();
+  execution_plan_ = std::make_shared<ExecutionPlan>();
   execution_plan_->SetContext(inner_context_);
 
   // set func graph manager
@@ -380,6 +431,11 @@ std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::NonCFGComp
   ret = IsolateSubGraphs();
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "Isolate subgraphs failed";
+    return nullptr;
+  }
+  ret = execution_plan_->InferShape();
+  if (ret != kSuccess && ret != kLiteInferInvalid) {
+    MS_LOG(ERROR) << "InferShape SubGraph kernel failed.";
     return nullptr;
   }
   return execution_plan_;

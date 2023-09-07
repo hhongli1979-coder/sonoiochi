@@ -18,34 +18,27 @@
 
 #include <memory>
 #include <vector>
+#include <string>
 #include <tuple>
 #include "infer/graph_compiler.h"
 #include "infer/context.h"
-#include "src/extendrt/graph_compiler/compile_result.h"
-#include "src/extendrt/graph_compiler/single_graph_scheduler.h"
+#include "src/extendrt/kernel_libs/cpu_native/cpu_native_backend.h"
 #include "src/extendrt/graph_compiler/compile_option.h"
 
 namespace mindspore::lite {
 class DefaultGraphCompiler : public infer::abstract::GraphCompiler {
  public:
-  explicit DefaultGraphCompiler(const std::shared_ptr<Context> &context) : context_(context) {
-    inner_context_ = nullptr;
-  }
+  explicit DefaultGraphCompiler(const std::shared_ptr<Context> &context) : context_(context) {}
   ~DefaultGraphCompiler() override = default;
 
   std::shared_ptr<infer::abstract::ExecutionPlan> Compile(FuncGraphPtr graph) override;
 
  protected:
-  void InitCompileOption(const FuncGraphPtr &graph);
+  Status Init(const FuncGraphPtr &graph);
   std::shared_ptr<infer::abstract::ExecutionPlan> NonCFGCompile(const std::vector<GraphSegmentPtr> &graph_segments,
                                                                 const FuncGraphPtr &func_graph);
 
   virtual std::vector<GraphSegmentPtr> Partition(const FuncGraphPtr &graph);
-
-  CompileResultPtr Compile(const GraphSegmentPtr &segment, const std::vector<AnfNodePtr> &inputs,
-                           const std::vector<AnfNodePtr> &outputs);
-
-  std::vector<InferKernel *> Schedule(const CompileResultPtr &compile_result);
 
  private:
   Status CreateExecPlanKernels(const std::vector<GraphSegmentPtr> &graph_segments,
@@ -59,14 +52,15 @@ class DefaultGraphCompiler : public infer::abstract::GraphCompiler {
   static std::vector<InferTensor *> CreateTensors(const std::vector<AnfNodePtr> &nodes);
   std::vector<AnfNodePtr> SkipMakeTuple(const AnfNodePtr &origin_node);
   void ReplaceNodes(const std::shared_ptr<FuncGraph> &graph);
+  std::shared_ptr<DeviceInfoContext> FindDeviceCtx(const std::string &device_target);
 
  private:
-  std::shared_ptr<infer::ExecutionPlan> execution_plan_{nullptr};
+  std::shared_ptr<ExecutionPlan> execution_plan_{nullptr};
   std::vector<InferTensor *> graph_input_tensors_;
   mindspore::HashMap<AnfNodePtr, InferTensor *> anf_tensor_map_;
   mindspore::HashMap<InferTensor *, AnfNodePtr> subgraph_input_map_;
   mindspore::HashMap<AnfNodePtr, InferTensor *> subgraph_output_map_;
-  SingleGraphSchedulerPtr scheduler_{nullptr};
+  std::shared_ptr<CPUNativeBackend> cpu_backend_{nullptr};
   const std::shared_ptr<Context> &context_;
   InferContextPtr inner_context_{nullptr};
   CompileOptionPtr option_{nullptr};

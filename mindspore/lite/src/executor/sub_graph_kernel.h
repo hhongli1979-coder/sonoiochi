@@ -84,7 +84,15 @@ class SubGraphKernel : public KernelExec {
       delete node;
     }
     nodes_.clear();
+    for (auto *tensor : tensors_) {
+      delete tensor;
+    }
+    tensors_.clear();
   }
+
+  void set_tensors(std::vector<lite::Tensor *> tensors) { tensors_ = std::move(tensors); }
+
+  std::vector<lite::Tensor *> &mutable_tensors() { return tensors_; }
 
   bool IsReady(const std::vector<lite::Tensor *> &scope_tensors) override {
     return std::all_of(this->in_nodes_.begin(), this->in_nodes_.end(),
@@ -159,6 +167,7 @@ class SubGraphKernel : public KernelExec {
   mindspore::lite::Executor *executor_ = nullptr;
   int schema_version_ = lite::SCHEMA_VERSION::SCHEMA_CUR;
   bool graph_changed_ = false;
+  std::vector<lite::Tensor *> tensors_{};
 };
 
 class CpuSubGraph : public SubGraphKernel {

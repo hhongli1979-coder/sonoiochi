@@ -23,7 +23,8 @@
 #include "src/infer/primitive_type.h"
 #include "kernel/common_utils.h"
 #include "src/infer/graph_compiler.h"
-#include "src/extendrt/kernel/kernel_lib.h"
+#include "src/extendrt/kernel_libs/kernel_lib.h"
+#include "src/extendrt/kernel/kernel_spec_infos.h"
 #include "src/infer/kernel.h"
 #include "src/extendrt/graph_compiler/compile_option.h"
 

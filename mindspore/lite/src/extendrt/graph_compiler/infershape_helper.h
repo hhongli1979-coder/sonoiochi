@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_EXTENDRT_GRAPH_COMPILER_INFERSHAPE_HELPER_H_
 #define MINDSPORE_LITE_EXTENDRT_GRAPH_COMPILER_INFERSHAPE_HELPER_H_
 
-#include "src/extendrt/graph_compiler/compile_result.h"
+#include "src/extendrt/kernel_libs/cpu_native/compile_result.h"
 #include "src/infer/context.h"
 
 namespace mindspore {

@@ -67,9 +67,9 @@ class KernelLib {
       return nullptr;
     }
     auto desc = kernel_exec->desc();
-    if (backend_ == kernel::kBackendAscend) {
+    if (backend_ == kAscendDevice) {
       desc.arch = kernel::KERNEL_ARCH::kACL;
-    } else if (backend_ == kernel::kBackendGPU) {
+    } else if (backend_ == kGPUDevice) {
       desc.arch = kernel::KERNEL_ARCH::kGPU;
     } else {
       desc.arch = kernel::KERNEL_ARCH::kCPU;
