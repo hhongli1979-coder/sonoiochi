@@ -114,6 +114,8 @@ const std::map<std::string, std::vector<std::pair<std::string, TypeId>>> kTransA
   {kSpaceToBatchNDOpName, {{"block_shape", kNumberTypeInt32}}},
   {kBatchToSpaceNDOpName, {{"block_shape", kNumberTypeInt32}}}};
 
+const std::set<std::string> kIgnoreDynamicInputOp = {"Case", "If", "IdentityN", "While", "PartitionedCall", "Merge"};
+
 bool IsValidConversion(TypeId src_type, TypeId dst_type) {
   if (src_type == dst_type) {
     MS_LOG(DEBUG) << "No need convert, src type and dst type is same, type:" << TypeIdToString(src_type);
@@ -2323,11 +2325,15 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
     return;
   }
 
-  for (size_t i = 1; i < input_size; i++) {
+  bool is_single_dyn_input = false;
+  for (size_t i = 1; i < input_size; ++i) {
     AnfNodePtr pred = branch_flag ? branch_input_handle_cache_[node.get()]->at(i - 1) : inputs[i];
     MS_EXCEPTION_IF_NULL(pred);
     if (!IsDataInput(node, pred, i)) {
       SetNodeControlInput(node, pred);
+      continue;
+    }
+    if (is_single_dyn_input) {
       continue;
     }
     TransformConstOp(node, pred);
@@ -2340,6 +2346,22 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
 
     int ret;
     if (adpt->IsDynInputOp(i)) {
+      MS_LOG(ERROR) << "Process dynamic input for " << node->fullname_with_scope() << ", index is: " << i;
+      const auto &dyn_input_map = adpt->getDynInputMap();
+      const std::string &op_type = adpt->getOpType();
+      if (kIgnoreDynamicInputOp.count(op_type) == 0 && dyn_input_map.size() == 1) {
+        is_single_dyn_input = true;
+        for (size_t j = i + 1; j < input_size; ++j) {
+          auto input_node = inputs[j];
+          MS_EXCEPTION_IF_NULL(input_node);
+          if (HasAbstractMonad(input_node)) {
+            continue;
+          }
+          MS_LOG(ERROR) << "j: " << j;
+          auto input_handles = GetInputHandles(node, input_node);
+          handles.insert(handles.end(), input_handles.begin(), input_handles.end());
+        }
+      }
       ret = adpt->setInput(Convert(node), static_cast<int>(i), std::make_shared<std::vector<OutHandler>>(handles));
     } else {
       if (handles.size() != 1) {
@@ -2357,7 +2379,14 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
       AddGraphConstInput(handles[0].op);
     }
   }
-  // Set input from attr.
+  // Set op input from attr.
+  SetOpAttrToInput(adpt, node);
+}
+
+void DfGraphConvertor::SetOpAttrToInput(const OpAdapterPtr &adpt, const CNodePtr &node) {
+  OperatorPtr src = Convert(node);
+  auto &inputs = node->inputs();
+  size_t input_size = inputs.size();
   const auto &primitive = GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(primitive);
   const auto monad_size = std::count_if(inputs.begin() + kIndex1, inputs.end(), [](const AnfNodePtr &input) {
@@ -2685,11 +2714,12 @@ void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr 
   }
 
   std::string graph_name = anf_graph->ToString();
-  if (branches_repeat_times_.count(graph_name) == 0) {
+  auto iter = branches_repeat_times_.find(graph_name);
+  if (iter == branches_repeat_times_.end()) {
     branches_repeat_times_[graph_name] = 1;
   } else {
-    branches_repeat_times_[graph_name] += 1;
-    graph_name = graph_name + "_" + std::to_string(branches_repeat_times_[graph_name]);
+    iter->second += 1;
+    graph_name = graph_name + "_" + std::to_string(iter->second);
   }
   (void)converter.ConvertAllNode().BuildGraph(graph_name);
 #ifdef ENABLE_DUMP_IR
