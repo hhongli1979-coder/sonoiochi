@@ -23,6 +23,7 @@ from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
@@ -57,7 +58,8 @@ def test_hypermap_specialize_param():
         ret2 = hypermap(F.partial(net, factor1), [x, y])
         return ret1, ret2
 
-    expected_ret = (Tensor(np.full(1, 5).astype(np.int32)), Tensor(np.full(2, 5).astype(np.int32)))
+    expected_ret = (Tensor(np.full(1, 5).astype(np.int32)),
+                    Tensor(np.full(2, 5).astype(np.int32)))
     ret = hypermap_specialize_param()
     assert ret[0][0].asnumpy() == expected_ret[0].asnumpy()
     assert np.all(ret[0][1].asnumpy() == expected_ret[1].asnumpy())
