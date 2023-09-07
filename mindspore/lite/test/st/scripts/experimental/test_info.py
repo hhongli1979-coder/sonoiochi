@@ -55,9 +55,9 @@ class TestInfo:
         return self.__str__()
 
     @classmethod
-    def create(cls, model_name, info: dict):
+    def create(cls, model_fmk: Fmk, model_name, info: dict):
         config = cls()
-        fmk = Fmk.from_str(info.get("fmk"))
+        fmk = model_fmk
         network_suffix = info.get("network_suffix", "")
         weight_suffix = info.get("weight_suffix", "")
         config.model = ModelInfo(model_name, fmk, network_suffix, weight_suffix)
