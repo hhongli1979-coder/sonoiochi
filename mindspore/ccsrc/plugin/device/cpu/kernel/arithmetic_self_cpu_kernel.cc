@@ -563,7 +563,7 @@ void Log(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size)
     if constexpr (std::is_same_v<T, float>) {
       for (size_t i = start; i < end; i++) {
         out[i] = log(in[i]);
-        }
+      }
       return;
     }
     for (size_t i = start; i < end; i++) {
