@@ -43,6 +43,7 @@ def test_fallback_tuple_with_mindspore_function():
 
     assert foo()
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
