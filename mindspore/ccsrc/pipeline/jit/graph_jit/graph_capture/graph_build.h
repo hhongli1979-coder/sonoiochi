@@ -120,15 +120,6 @@ class GraphBuilder {
   bool UnpackCallExParams(std::vector<ValueNode *> *params, int extra_local, AbstractNodeList *extra_oper,
                           bool *has_kw);
 
-  /**
-   * Unpack dict to stack like [value1, value2, ..., (key2, key2 ...)]
-   * \param[in] kwargs_node dict node
-   * \param[in] params the call stack
-   * \param[out] extra_oper the unpack operations
-   * \return false if can't unpack dict
-   */
-  bool UnpackDictParams(ValueNode *kwargs_node, std::vector<ValueNode *> *params, AbstractNodeList *extra_oper);
-
   // generate the general unpack operations of dict, return operations
   std::vector<AbstractNode *> GenerateDictUnpack(ValueNode *kwargs_node);
 
