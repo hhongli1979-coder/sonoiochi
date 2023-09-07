@@ -121,7 +121,7 @@ def ms_class_method():
     return net.func()
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -138,7 +138,7 @@ def test_parser_class1(func, ms_func):
     match_array(result_static, result_ms)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -155,7 +155,7 @@ def test_parser_class2(func, ms_func):
     match_array(result_static, result_ms)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
