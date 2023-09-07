@@ -187,7 +187,11 @@ void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_conte
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
   MS_EXCEPTION_IF_NULL(ge_options);
 
-  (*ge_options)["ge.topoSortingMode"] = "0";
+  if (ms_context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    (*ge_options)["ge.topoSortingMode"] = "2";
+  } else {
+    (*ge_options)["ge.topoSortingMode"] = "0";
+  }
   (*ge_options)["ge.exec.memoryOptimizationPolicy"] = "MemoryPriority";
   MS_LOG(INFO) << "Set GE topo mode to memory-priority.";
 
