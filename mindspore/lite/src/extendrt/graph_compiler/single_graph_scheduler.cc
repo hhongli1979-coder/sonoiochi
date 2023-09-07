@@ -114,14 +114,14 @@ int SingleGraphScheduler::SelectKernel(const CompileResultPtr &node_list) {
       continue;
     }
     auto kernel_exec =
-      kernel_selector_->CreateKernel({node->GetType(), node->GetKernelAttr(), compile_option_->graph_format,
+      kernel_selector_->CreateKernel({node->type(), node->GetKernelAttr(), compile_option_->graph_format,
                                       compile_option_->backend, node->GetBaseOperator(), node->GetCNode()},
-                                     node->GetInputs(), node->GetOutputs(), context_.get());
+                                     node->in_tensors(), node->out_tensors(), context_.get());
     if (kernel_exec == nullptr) {
-      MS_LOG(ERROR) << "Create kernel exec for node: " << node->GetName() << " failed.";
+      MS_LOG(ERROR) << "Create kernel exec for node: " << node->name() << " failed.";
       return RET_NOT_SUPPORT;
     }
-    kernel_exec->set_name(node->GetName());
+    kernel_exec->set_name(node->name());
     kernels.emplace_back(kernel_exec);
   }
   execution_flow_->SetKernels(kernels);

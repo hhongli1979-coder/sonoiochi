@@ -77,6 +77,9 @@ std::string KernelExec::ToString() const {
 }
 
 int KernelExec::DoExecute() {
+  if (MS_UNLIKELY(kernel_ == nullptr)) {
+    return lite::RET_ERROR;
+  }
   auto ret = kernel_->Execute();
   if ((ret == lite::RET_OK) && (desc_.provider != kBuiltin)) {
     for (auto *output : out_tensors()) {

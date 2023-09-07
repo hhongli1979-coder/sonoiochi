@@ -83,17 +83,26 @@ enum SubGraphType {
 
 class KernelExec {
  public:
-  KernelExec() {
+  KernelExec(std::string name, const kernel::PrimitiveType &type) : name_(std::move(name)), op_type_(type) {
     this->in_kernels_.clear();
     this->out_kernels_.clear();
   }
 
-  explicit KernelExec(std::shared_ptr<MSKernel> kernel) : kernel_(std::move(kernel)) {
+  explicit KernelExec(std::shared_ptr<MSKernel> kernel) {
+    set_kernel(std::move(kernel));
     this->in_kernels_.clear();
     this->out_kernels_.clear();
   }
 
   virtual ~KernelExec() = default;
+
+  void set_kernel(std::shared_ptr<MSKernel> kernel) {
+    kernel_ = std::move(kernel);
+    if (kernel_ != nullptr) {
+      name_ = kernel_->name();
+      op_type_ = PrimitiveType(std::static_pointer_cast<Abstractkernel>(kernel_)->type());
+    }
+  }
 
   virtual int Execute() { return DoExecute(); }
 
@@ -116,39 +125,51 @@ class KernelExec {
 
   // called while compiling graph
   virtual int Prepare() {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      return lite::RET_ERROR;
+    }
     return kernel_->Prepare();
   }
 
   virtual bool IsBuiltin() { return desc_.provider == kBuiltin; }
 
-  virtual int InferShape() { return kernel_->InferShape(); }
+  virtual int InferShape() {
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      return lite::RET_ERROR;
+    }
+    return kernel_->InferShape();
+  }
 
   virtual int ReSize() {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      return lite::RET_ERROR;
+    }
     return kernel_->ReSize();
   }
 
   virtual OpParameter *op_parameter() const {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      return nullptr;
+    }
     if (desc_.provider == kBuiltin) {
       return std::static_pointer_cast<LiteKernel>(kernel_)->op_parameter();
     }
     return nullptr;
   }
 
-  std::string name() const {
-    MS_ASSERT(kernel_ != nullptr);
-    return kernel_->name();
-  }
+  std::string name() const { return name_; }
 
   void set_name(const std::string &name) {
-    MS_ASSERT(kernel_ != nullptr);
-    kernel_->set_name(name);
+    name_ = name;
+    if (kernel_ != nullptr) {
+      kernel_->set_name(name);
+    }
   }
 
   virtual int Train() {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      return lite::RET_ERROR;
+    }
     if (desc_.provider == kBuiltin) {
       return std::static_pointer_cast<Abstractkernel>(kernel_)->Train();
     }
@@ -156,7 +177,9 @@ class KernelExec {
   }
 
   virtual bool IsTrain() const {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      return false;
+    }
     if (desc_.provider == kBuiltin) {
       return std::static_pointer_cast<Abstractkernel>(kernel_)->IsTrain();
     }
@@ -164,7 +187,9 @@ class KernelExec {
   }
 
   virtual int Eval() {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      return lite::RET_ERROR;
+    }
     if (desc_.provider == kBuiltin) {
       return std::static_pointer_cast<Abstractkernel>(kernel_)->Eval();
     }
@@ -172,7 +197,9 @@ class KernelExec {
   }
 
   virtual bool IsEval() const {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      return false;
+    }
     if (desc_.provider == kBuiltin) {
       return std::static_pointer_cast<Abstractkernel>(kernel_)->IsEval();
     }
@@ -180,14 +207,15 @@ class KernelExec {
   }
 
   virtual void SetTrainable(bool trainable = true) {
-    MS_ASSERT(kernel_ != nullptr);
-    if (desc_.provider == kBuiltin) {
+    if (kernel_ != nullptr && desc_.provider == kBuiltin) {
       std::static_pointer_cast<Abstractkernel>(kernel_)->SetTrainable(trainable);
     }
   }
 
   virtual bool IsTrainable() const {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      return false;
+    }
     if (desc_.provider == kBuiltin) {
       return std::static_pointer_cast<Abstractkernel>(kernel_)->IsTrainable();
     }
@@ -206,12 +234,16 @@ class KernelExec {
   }
 
   virtual PrimitiveType type() const {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      return op_type_;
+    }
     return PrimitiveType(std::static_pointer_cast<Abstractkernel>(kernel_)->type());
   }
 
   virtual void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      MS_LOG(EXCEPTION) << "Kernel is nullptr";
+    }
     if (desc_.provider == kBuiltin) {
       std::static_pointer_cast<Abstractkernel>(kernel_)->set_in_tensors(in_tensors);
     } else {
@@ -226,7 +258,9 @@ class KernelExec {
   }
 
   virtual void set_in_tensor(lite::Tensor *in_tensor, size_t index) {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      MS_LOG(EXCEPTION) << "Kernel is nullptr";
+    }
     if (desc_.provider == kBuiltin) {
       std::static_pointer_cast<Abstractkernel>(kernel_)->set_in_tensor(in_tensor, index);
     } else {
@@ -238,7 +272,9 @@ class KernelExec {
   }
 
   virtual void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      MS_LOG(EXCEPTION) << "Kernel is nullptr";
+    }
     if (desc_.provider == kBuiltin) {
       std::static_pointer_cast<Abstractkernel>(kernel_)->set_out_tensors(out_tensors);
     } else {
@@ -253,7 +289,9 @@ class KernelExec {
   }
 
   virtual void set_out_tensor(lite::Tensor *out_tensor, size_t index) {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      MS_LOG(EXCEPTION) << "Kernel is nullptr";
+    }
     if (desc_.provider == kBuiltin) {
       std::static_pointer_cast<Abstractkernel>(kernel_)->set_out_tensor(out_tensor, index);
     } else {
@@ -265,7 +303,9 @@ class KernelExec {
   }
 
   virtual const std::vector<lite::Tensor *> &in_tensors() const {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      MS_LOG(EXCEPTION) << "Kernel is nullptr";
+    }
     if (desc_.provider == kBuiltin) {
       return std::static_pointer_cast<Abstractkernel>(kernel_)->in_tensors();
     } else {
@@ -285,7 +325,9 @@ class KernelExec {
   }
 
   virtual const std::vector<lite::Tensor *> &out_tensors() const {
-    MS_ASSERT(kernel_ != nullptr);
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      MS_LOG(EXCEPTION) << "Kernel is nullptr";
+    }
     if (desc_.provider == kBuiltin) {
       return std::static_pointer_cast<Abstractkernel>(kernel_)->out_tensors();
     } else {
@@ -365,15 +407,27 @@ class KernelExec {
 
   virtual std::string ToString() const;
 
-  MSKernel *kernel() const { return kernel_.get(); }
+  MSKernel *kernel() const {
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      return nullptr;
+    }
+    return kernel_.get();
+  }
 
   void SetOpenGLTextureEnable(bool enable) { enable_gl_texture_ = enable; }
 
   bool GetOpenGLTextureEnable() const { return enable_gl_texture_; }
 
  protected:
-  Kernel *get_schema_primitive_kernel() const { return reinterpret_cast<Kernel *>(kernel_.get()); }
+  Kernel *get_schema_primitive_kernel() const {
+    if (MS_UNLIKELY(kernel_ == nullptr)) {
+      return nullptr;
+    }
+    return reinterpret_cast<Kernel *>(kernel_.get());
+  }
 
+  std::string name_{};
+  PrimitiveType op_type_;
   std::shared_ptr<MSKernel> kernel_ = nullptr;
   KernelKey desc_;
   // tensor will free in ~lite_session()

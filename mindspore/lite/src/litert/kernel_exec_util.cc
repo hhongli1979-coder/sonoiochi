@@ -318,9 +318,9 @@ std::vector<KernelExec *> KernelExecUtil::FindOutKernelsForTensorInSubGraph(lite
   return out_kernels;
 }
 
-int KernelExecUtil::SetKernelTensorDataType(const kernel::KernelExec *kernel) {
+int KernelExecUtil::SetKernelTensorDataType(const KernelExec *kernel) {
   CHECK_NULL_RETURN(kernel);
-  if (kernel->desc().arch != kernel::KERNEL_ARCH::kCPU) {
+  if (kernel->desc().arch != KERNEL_ARCH::kCPU) {
     return RET_OK;
   }
   if (kernel->desc().data_type == kNumberTypeFloat16) {
@@ -490,10 +490,10 @@ int KernelExecUtil::ReplaceSubGraphNodesOutTensor(KernelExec *kernel, const lite
 
 SubGraphKernel *KernelExecUtil::BelongToWhichSubGraph(const std::vector<KernelExec *> &subgraphs, KernelExec *kernel) {
   for (auto &item : subgraphs) {
-    if (item->subgraph_type() == kernel::kNotSubGraph) {
+    if (item->subgraph_type() == kNotSubGraph) {
       continue;
     }
-    auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(item);
+    auto subgraph = reinterpret_cast<SubGraphKernel *>(item);
     if (subgraph == nullptr) {
       continue;
     }
@@ -677,7 +677,6 @@ KernelExec *KernelExecUtil::GetPartialOutputCall(const KernelExec *partial_node)
 }
 
 #else
-
 bool KernelExecUtil::IsSwitchTypeCall(KernelExec *kernel) { return false; }
 
 bool KernelExecUtil::IsNonTailCall(const KernelExec *node) { return false; }
@@ -695,6 +694,5 @@ std::vector<KernelExec *> KernelExecUtil::GetCallInputPartialsCorrespondingOutpu
 }
 
 KernelExec *KernelExecUtil::GetPartialOutputCall(const KernelExec *partial_node) { return nullptr; }
-
 #endif
 }  // namespace mindspore::kernel
