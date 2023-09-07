@@ -44,6 +44,7 @@
 #include "plugin/device/gpu/optimizer/bce_with_logits_loss_fusion.h"
 #include "plugin/device/gpu/optimizer/remove_format_transform_pair.h"
 #include "plugin/device/gpu/optimizer/remove_redundant_format_transform.h"
+#include "plugin/device/gpu/optimizer/replace_reshape_transform_pattern.h"
 #include "plugin/device/gpu/optimizer/reduce_precision_fusion.h"
 #include "plugin/device/gpu/optimizer/insert_cast_gpu.h"
 #include "plugin/device/gpu/optimizer/relu_v2_pass.h"

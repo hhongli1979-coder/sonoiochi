@@ -45,6 +45,7 @@
 #include "plugin/device/gpu/optimizer/print_reduce_fusion.h"
 #include "plugin/device/gpu/optimizer/remove_format_transform_pair.h"
 #include "plugin/device/gpu/optimizer/remove_redundant_format_transform.h"
+#include "plugin/device/gpu/optimizer/replace_reshape_transform_pattern.h"
 #include "plugin/device/gpu/optimizer/reduce_precision_fusion.h"
 #include "plugin/device/gpu/optimizer/relu_v2_pass.h"
 #include "plugin/device/gpu/optimizer/add_relu_v2_fusion.h"
