@@ -601180,7 +601180,7 @@ index ea21014..66cf2af 100644
    $<TARGET_OBJECTS:word_list>
    $<TARGET_OBJECTS:online_softmax_beamsearch_kernels>
    $<TARGET_OBJECTS:quantization_int8_kernels>
-@@ -387,14 +378,22 @@ add_library(transformer-shared SHARED
+@@ -387,14 +378,23 @@ add_library(transformer-shared SHARED
    $<TARGET_OBJECTS:trt_fused_multi_head_attention>
    $<TARGET_OBJECTS:unfused_attention_kernels>
    $<TARGET_OBJECTS:logprob_kernels>)
@@ -601195,6 +601195,7 @@ index ea21014..66cf2af 100644
  set_target_properties(transformer-shared PROPERTIES LINKER_LANGUAGE CXX)
 -target_link_libraries(transformer-shared PUBLIC -lcudart -lnccl -lmpi -lcublas -lcublasLt -lcurand)
 +target_link_libraries(transformer-shared PUBLIC -lcudart -lcublas -lcublasLt -lcurand)
++target_link_options(transformer-shared PUBLIC -Wl,-z,now,-s,-fstack-protector-strong)
  
 -include(GNUInstallDirs)
 +#include(GNUInstallDirs)
