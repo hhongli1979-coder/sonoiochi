@@ -561,16 +561,11 @@ template <typename T>
 void Log(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     if constexpr (std::is_same_v<T, float>) {
-      auto ret = ::ElementLog(in + start, out + start, SizeToInt(end - start));
-      if (ret == NNACL_ERRCODE_LOG_NEGATIVE_OR_ZERO) {
-        for (size_t i = start; i < end; i++) {
-          out[i] = static_cast<T>(log(in[i]));
-        }
-      }
+      out[i] = log(in[i]);
       return;
     }
     for (size_t i = start; i < end; i++) {
-      out[i] = static_cast<T>(log(in[i]));
+      out[i] = static_cast<T>(log(static_cast<double>(in[i])));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
