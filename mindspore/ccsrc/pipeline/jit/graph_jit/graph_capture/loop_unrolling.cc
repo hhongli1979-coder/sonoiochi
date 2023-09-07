@@ -114,8 +114,12 @@ LoopUnrollingReason LoopUnrolling::AnalyzeForItem() {
   PyObject *obj = loop_vobj->GetPyObject().ptr();
   // check unrolling count
   if (loop_vobj->GetType() == AObject::kTypeList || loop_vobj->GetType() == AObject::kTypeTuple) {
+    AbstractTuple *list = static_cast<AbstractTuple *>(loop_vobj);
+    if (!list->IsElementValid()) {
+      return kCanNotUnroll;
+    }
     AddLoopGurad(loop_value_);
-    unrolling_count_ = (reinterpret_cast<AbstractTuple *>(loop_vobj))->items().size();
+    unrolling_count_ = list->size();
     loop_op_ = NOP;
     loop_arg_ = 0;
   } else if (loop_vobj->GetType() == AObject::kTypeNNCellList && obj != nullptr) {

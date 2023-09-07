@@ -199,9 +199,6 @@ void CodeGenerator::processGraph(Graph *graph, int local_off) {
     }
     pushInstr(i);
   }
-  if ((reinterpret_cast<InstrNode *>(instrs_.back()))->getOpcode() != RETURN_VALUE) {
-    pushInstr(NewInstr(RETURN_VALUE));
-  }
 }
 
 void CodeGenerator::inlineCall(CallNode *call_node, int local_off) {
@@ -705,7 +702,9 @@ AbstractNodeList CodeGenerator::callSubListWithReturn(const AbstractNodeList &li
   unused.clear();
   AbstractNodeList call_sub = callSubList(list, f.GetStacks().size() + stack_off, 1, reads, unused, unused, cell_visit,
                                           JitCompileResults::GRAPH_CANDIDATE);
-  if ((reinterpret_cast<InstrNode *>(call_sub.back()))->getOpcode() != RETURN_VALUE) {
+
+  int opcode = reinterpret_cast<InstrNode *>(call_sub.back())->getOpcode();
+  if (opcode != RETURN_VALUE && opcode != RAISE_VARARGS && opcode != RERAISE) {
     call_sub.push_back(NewInstr(RETURN_VALUE, 0));
   }
   return call_sub;
@@ -1193,6 +1192,16 @@ AbstractNodeList CodeGenerator::buildValues(std::unordered_map<ValueNode *, int>
   return res;
 }
 
+/**
+ * mindspore func_graph assume all scale and tuple, list, dict parameter is const,
+ * is same as globals value. so if top func not guard these value, it should passed
+ * to graph by global value and guard all inputs that passed by global.
+ */
+static bool IsPassedByParameter(ValueNode *param) {
+  AObject *value_info = param->getVobj();
+  return value_info->IsMindSporeSupportedType();
+}
+
 AbstractNodeList CodeGenerator::reshapeGraphBytecodes(std::unordered_map<ValueNode *, int> *graph_local_map,
                                                       std::unordered_map<ValueNode *, int> *interpret_local_map,
                                                       std::unordered_map<ValueNode *, int> *graph_outputs) {
@@ -1212,13 +1221,13 @@ AbstractNodeList CodeGenerator::reshapeGraphBytecodes(std::unordered_map<ValueNo
       MS_EXCEPTION_IF_CHECK_FAIL(has_input, "must be has input");
       interpret_load_inputs.insert(nullptr, &ld);
     }
-    auto t = i->getVobj()->GetType();
     // Identify parameters and global variables
-    if (t == AObject::kTypeInt || t == AObject::kTypeBool || t == AObject::kTypeFloat || t == AObject::kTypeNone ||
-        t == AObject::kTypeTensor) {
+    bool pass_parameter = IsPassedByParameter(i);
+    if (pass_parameter) {
       graph_local_map->insert({i, argc++});
       continue;
     }
+    // guard globals input for func graph when the func_graph called
     --global_input_pos;
     graph_local_map->insert({i, global_input_pos});
     // interpret load arguments
