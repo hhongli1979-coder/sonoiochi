@@ -477,7 +477,7 @@ bool GraphBuilder::DoUnpack(const Instr &instr) {
   }
 
   AObject *seq = iterable->getVobj();
-  switch ((seq == nullptr) ? AObject::kTypeUnknown : seq->GetType()) {
+  switch ((seq == nullptr) ? AObject::kTypeAnyValue : seq->GetType()) {
     case AObject::kTypeString:
     case AObject::kTypeTuple:
     case AObject::kTypeList:
@@ -496,7 +496,7 @@ bool GraphBuilder::DoUnpack(const Instr &instr) {
 
 bool GraphBuilder::DoForIter(const Instr &instr) {
   ValueNode *iter = pop();
-  ValueNode *element = NewValueNode(AObject::Convert(nullptr), instr, {iter});
+  ValueNode *element = NewValueNode(AObject::MakeAObject(AObject::kTypeAnyValue), instr, {iter});
   CreateAndSetConditionNode(iter);
   push(iter);
   push(element);
@@ -569,7 +569,6 @@ bool GraphBuilder::DoCall(const Instr &instr) {
     default:
       return false;
   }
-  ValueNode *func_node = *params.begin();
   ValueNode *call_node = seek(0);
   this->graph_->setInstr(instr.bci(), call_node);
 
@@ -577,19 +576,7 @@ bool GraphBuilder::DoCall(const Instr &instr) {
   // UnpackCallExParams
   // append new operation nodes of parameters unpack to current block
   // this->current_block_->AddNode(i)
-  AbstractNodeList extra_oper;
-  bool has_kw = false;
-  params.erase(params.begin());
-
-  if (opcode == CALL_FUNCTION_EX && UnpackCallExParams(&params, 0, &extra_oper, &has_kw)) {
-    opcode = has_kw ? CALL_FUNCTION_KW : CALL_FUNCTION;
-    oparg = has_kw ? params.size() - 1 : params.size();
-    params.insert(params.begin(), func_node);
-    CallNode *node = static_cast<CallNode *>(call_node);
-    call_node = NewValueNode(nullptr, opcode, oparg, params);
-    std::for_each(node->GetParams().begin(), node->GetParams().end(),
-                  [this](ValueNode *i) { this->current_block_->AddNode(i); });
-  }
+  // guard dynamic length tuple arguments
 
   call_node->setName(instr.name().c_str());
   call_node->setLineNo(instr.line());
@@ -812,10 +799,10 @@ bool GraphBuilder::DoLoadConst(const Instr &instr) {
 bool GraphBuilder::DoListToTuple(const Instr &instr) {
   auto tuple = pop();
   AObject *vo = tuple->getVobj();
-  if (vo && vo->GetPtrRealType() == AObject::kTypeList) {
+  if (vo && vo->GetType() == AObject::kTypeList) {
     vo = static_cast<AbstractList *>(vo)->ListToTuple();
   } else {
-    vo = AObject::Convert(nullptr);
+    vo = AObject::MakeAObject(AObject::kTypeAnyValue);
   }
   auto list = NewValueNode(vo, instr, {tuple});
   push(list);
@@ -825,7 +812,7 @@ bool GraphBuilder::DoListToTuple(const Instr &instr) {
 bool GraphBuilder::DoGetIter(const Instr &instr) {
   auto obj = pop();
   auto o = obj->getVobj();
-  auto iter = NewValueNode(o ? o->GetIter() : AObject::Convert(nullptr), instr, {obj});
+  auto iter = NewValueNode(o ? o->GetIter() : AObject::MakeAObject(AObject::kTypeAnyValue), instr, {obj});
   push(iter);
   return true;
 }
@@ -847,7 +834,7 @@ bool GraphBuilder::DoUnary(const Instr &instr) {
   int opcode = instr.op();
   auto o = pop();
   auto t = o->getVobj();
-  auto r = NewValueNode(t ? t->Unary(opcode) : AObject::Convert(nullptr), instr, {o});
+  auto r = NewValueNode(t ? t->Unary(opcode) : AObject::MakeAObject(AObject::kTypeAnyValue), instr, {o});
   push(r);
   return true;
 }
@@ -857,7 +844,7 @@ bool GraphBuilder::DoBinary(const Instr &instr) {
   int oparg = instr.arg();
   auto r = pop();
   auto l = pop();
-  auto o = l->getVobj() ? l->getVobj()->Binary(r->getVobj(), opcode) : AObject::Convert(nullptr);
+  auto o = l->getVobj() ? l->getVobj()->Binary(r->getVobj(), opcode) : AObject::MakeAObject(AObject::kTypeAnyValue);
   if ((opcode == CONTAINS_OP || opcode == IS_OP) && o && o->GetPyObject().ptr()) {
     bool res = (o->GetPyObject().ptr() == Py_True) ^ oparg;
     o = AObject::Convert(py::bool_(res));
@@ -883,7 +870,7 @@ bool GraphBuilder::DoCompare(const Instr &instr) {
     case PyCmp_IN:
     case PyCmp_NOT_IN:
       tmp = l->getVobj() ? l->getVobj()->Binary(r->getVobj(), opcode == IS_OP ? IS_OP : CONTAINS_OP)
-                         : AObject::Convert(nullptr);
+                         : AObject::MakeAObject(AObject::kTypeAnyValue);
       invert = (oparg == PyCmp_IS_NOT || oparg == PyCmp_NOT_IN);
       if (invert && tmp && tmp->GetPyObject().ptr()) {
         bool res = (tmp->GetPyObject().ptr() == Py_True) ^ invert;
@@ -959,12 +946,12 @@ bool GraphBuilder::DoImport(const Instr &instr) {
   switch (opcode) {
     case IMPORT_FROM: {
       // any object
-      push(NewValueNode(AObject::Convert(nullptr), instr, {seek(0)}));
+      push(NewValueNode(AObject::MakeAObject(AObject::kTypeAnyValue), instr, {seek(0)}));
       break;
     }
     case IMPORT_STAR: {
       auto from = pop();
-      NewValueNode(AObject::Convert(nullptr), instr, {from});
+      NewValueNode(AObject::MakeAObject(AObject::kTypeAnyValue), instr, {from});
       break;
     }
     case IMPORT_NAME: {
@@ -1136,11 +1123,15 @@ StopTraceReason GraphBuilder::HandleLoop() {
 }
 
 void GraphBuilder::HandleBlockSwitch() {
+  Block *next_block = graph_->GetBlockByBci(cur_bci_);
+  if (current_block_ != next_block) {
+    MS_LOG(DEBUG) << "=== block changed " << current_block_->Dump(false) << " -> " << next_block->Dump(false);
+  }
   if (cur_bci_ == current_block_->end_ci() && !current_block_->GetJumpBB() && current_block_->GetFallBB()) {
     // merge to fall-through frame
     mergeFrameState(current_block_->GetFallBB());
   }
-  current_block_ = graph_->GetBlockByBci(cur_bci_);
+  current_block_ = next_block;
   if (current_block_->is_dead()) {
     cur_bci_ = current_block_->end_ci() - 1;
     return;
@@ -1348,23 +1339,33 @@ static bool ApplyInlinePolicy(Graph *g) {
 }
 
 bool GraphBuilder::HandleCallClass(CallNode *call_node) {
-  static const std::set<PyTypeObject *> other_builtins_class = {&PyComplex_Type, &PyMap_Type, &PyBaseObject_Type,
-                                                                &PyRange_Type, &PyZip_Type};
+  /**
+   * only support exactly type, sub-class not create
+   * list, tuple, set, dict, will reduce generator, chang the parameter object
+   * here not actually create it
+   */
+  static const std::set<PyTypeObject *> support_create_instance_type = {
+    &PyComplex_Type, &PyMap_Type,  &PyBaseObject_Type, &PyRange_Type, &PyZip_Type,
+    &PySlice_Type,   &PyBool_Type, &PyFloat_Type,      &PyLong_Type,  &PyType_Type,
+  };
 
   AObject *vobj = call_node->input(0)->getVobj();
   if (!vobj || vobj->GetType() != AObject::kTypeType) {
     return false;
   }
-  MS_EXCEPTION_IF_CHECK_FAIL(vobj->GetPtrRealType() == AObject::kTypeType, "check pointer");
   AbstractType *t = static_cast<AbstractType *>(vobj);
   const auto &params = call_node->getInputs();
 
   AObject *instance = nullptr;
   AObject::Type type = t->GetTypeType();
+  bool support_create_instance =
+    support_create_instance_type.end() !=
+    support_create_instance_type.find(reinterpret_cast<PyTypeObject *>(t->GetPyObject().ptr()));
+
   if (type == AObject::kTypeString) {
     AObject::Type param_type = params.size() == (size_t)2 && params[1]->getVobj() != nullptr
                                  ? params[1]->getVobj()->GetType()
-                                 : AObject::kTypeUnknown;
+                                 : AObject::kTypeAnyValue;
     PyObject *arg = nullptr;
     if (param_type > AObject::kTypeAnyValue && param_type < AObject::kTypeNNCellList) {
       // call nn.CellList.__repr__ maybe get an exception
@@ -1373,9 +1374,7 @@ bool GraphBuilder::HandleCallClass(CallNode *call_node) {
       // str(user-defined object), unknown side effect
     }
     instance = arg == nullptr ? AObject::MakeAObject(AObject::kTypeString) : AObject::Convert(py::str(arg));
-  } else if ((type >= AObject::kTypeSlice && type <= AObject::kTypeType) || type == AObject::kTypePrimitive ||
-             other_builtins_class.find(reinterpret_cast<PyTypeObject *>(t->GetPyObject().ptr())) !=
-               other_builtins_class.end()) {
+  } else if (type == AObject::kTypePrimitive || support_create_instance) {
     // e.g. user defined iterable object as builtin 'list' parameters
     std::vector<py::object> args;
     for (int i = 1; i < static_cast<int>(params.size()); ++i) {
@@ -1392,8 +1391,7 @@ bool GraphBuilder::HandleCallClass(CallNode *call_node) {
     instance = t->BuildAbstractInstance(CollectObjects({params.begin() + 1, params.end()}), call_node->getOpcode());
   }
   call_node->setVobj(instance);
-  // has known type
-  return instance != nullptr && instance->GetPtrRealType() != AObject::kTypeAbstractInstance;
+  return instance != nullptr;
 }
 
 // build sub-graph
@@ -1418,87 +1416,23 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, Grap
   return StopTraceReason::kNonStopTrace;
 }
 
-std::vector<AbstractNode *> GraphBuilder::GenerateDictUnpack(ValueNode *kwargs_node) {
-  AObject *map = kwargs_node->getVobj();
-  MS_EXCEPTION_IF_CHECK_FAIL(map && map->GetPtrRealType() == AObject::kTypeDict, "unpack none dict");
-  AbstractDict *dict = static_cast<AbstractDict *>(map);
-  AbstractTuple *kwnames;
-  {
-    PyObject *keys = PyDict_Keys(dict->dict());
-    kwnames = static_cast<AbstractTuple *>(AObject::Convert(keys));
-    Py_DECREF(keys);
-  }
-  std::vector<AbstractNode *> extra_oper;
-
-  int kw_cnt = 0;
-  for (auto value : *dict) {
-    extra_oper.push_back(this->NewInstrNode(DUP_TOP, 0));
-    ValueNode *name = this->NewValueNode(kwnames->items()[kw_cnt++], LOAD_CONST, -1, {});
-    extra_oper.push_back(name);
-    extra_oper.push_back(this->NewValueNode(value, BINARY_SUBSCR, 0, {kwargs_node, name}));
-    extra_oper.push_back(this->NewInstrNode(ROT_TWO, 0));
-  }
-  extra_oper.push_back(this->NewInstrNode(POP_TOP, 0));
-  if (kw_cnt != 0) {
-    extra_oper.push_back(this->NewValueNode(kwnames, LOAD_CONST, -1, {}));
-  }
-  return extra_oper;
-}
-
-bool GraphBuilder::UnpackDictParams(ValueNode *kwargs_node, std::vector<ValueNode *> *params,
-                                    AbstractNodeList *extra_oper) {
-  if (!kwargs_node->getVobj() || kwargs_node->getVobj()->GetPtrRealType() != AObject::kTypeDict) {
-    return false;  // user-defined dict
-  }
-  params->clear();
-  AbstractDict *dict = static_cast<AbstractDict *>(kwargs_node->getVobj());
-  if (dict->size() == 0) {
-    extra_oper->push_back(this->NewInstrNode(POP_TOP, 0));
-    return true;
-  }
-  if (kwargs_node->getOpcode() == BUILD_MAP) {
-    const int kw_cnt = kwargs_node->getInputs().size() / 2;
-    py::tuple kwnames(kw_cnt);
-    for (int i = 0; i < kw_cnt; ++i) {
-      ValueNode *k_node = kwargs_node->input(i * 2);
-      ValueNode *v_node = kwargs_node->input(i * 2 + 1);
-      if (k_node->getOpcode() != LOAD_CONST || k_node->getVobj()->GetType() != AObject::kTypeString) {
-        return false;  // illegal arguments
-      }
-      kwnames[i] = k_node->getVobj()->GetPyObject();
-      params->push_back(v_node);
-    }
-    if (kw_cnt != 0) {
-      ValueNode *kwnames_node = NewValueNode(AObject::Convert(kwnames), LOAD_CONST, -1, {});
-      params->push_back(kwnames_node);
-    }
-  } else if (kwargs_node->getOpcode() == BUILD_CONST_KEY_MAP) {
-    *params = kwargs_node->getInputs();
-  } else {
-    return false;  // unpack none const keys dict
-  }
-  auto oper = GenerateDictUnpack(kwargs_node);
-  std::for_each(oper.begin(), oper.end(), [this, &extra_oper](AbstractNode *n) { extra_oper->push_back(n); });
-  return true;
-}
-
 // unpack CALL_FUNCTION_EX parameters
 // should do this when bytecode analyze ? replace origin opcode
 bool GraphBuilder::UnpackCallExParams(std::vector<ValueNode *> *params, int extra_local, AbstractNodeList *extra_oper,
                                       bool *has_kw) {
   bool has_dict = params->size() > 1;
-  ValueNode *kwargs_node = has_dict ? params->back() : nullptr;
   ValueNode *args_node = params->operator[](0);
   params->clear();
-  AbstractNodeList dict_unpack;
-  if (has_dict && !UnpackDictParams(kwargs_node, params, &dict_unpack)) {
-    return false;  // user-defined map or none const keys
+  if (has_dict) {
+    // user-defined map or none const keys
+    // dynamic length dictionary unpack
+    return false;
   }
   *has_kw = params->size();
   int new_op = params->size() ? CALL_FUNCTION_KW : CALL_FUNCTION;
   int new_arg = params->size() ? params->size() - 1 : 0;
   AObject *seq = args_node->getVobj();
-  AObject::Type seq_type = seq ? seq->GetType() : AObject::kTypeUnknown;
+  AObject::Type seq_type = seq ? seq->GetType() : AObject::kTypeAnyValue;
   bool generate_node = true;
   if (args_node->getOpcode() == BUILD_TUPLE && seq) {
     params->insert(params->begin(), args_node->getInputs().begin(), args_node->getInputs().end());
@@ -1506,8 +1440,12 @@ bool GraphBuilder::UnpackCallExParams(std::vector<ValueNode *> *params, int extr
   } else if (seq_type != AObject::kTypeTuple && seq_type != AObject::kTypeList) {
     return false;  // user-defined sequence
   }
-  AbstractNodeList tuple_unpack;
   AbstractTuple *args = static_cast<AbstractTuple *>(seq);
+  if (!args->IsElementValid()) {
+    return false;
+  }
+  // guard dynamic length tuple
+  AbstractNodeList tuple_unpack;
   new_arg += args->items().size();
   std::vector<ValueNode *> unpack_nodes;
   for (size_t i = 0; i < args->items().size(); ++i) {
@@ -1528,15 +1466,7 @@ bool GraphBuilder::UnpackCallExParams(std::vector<ValueNode *> *params, int extr
   }
 
   MS_LOG(DEBUG) << "CALL_FUNCTION_EX " << has_dict << " is same as" << Utils::GetOpName(new_op) << " " << new_arg;
-
-  if (has_dict) {
-    extra_oper->push_back(this->NewInstrNode(STORE_FAST, extra_local));
-    extra_oper->insert(nullptr, &tuple_unpack);
-    extra_oper->push_back(this->NewInstrNode(LOAD_FAST, extra_local));
-    extra_oper->insert(nullptr, &dict_unpack);
-  } else {
-    extra_oper->insert(nullptr, &tuple_unpack);
-  }
+  extra_oper->insert(nullptr, &tuple_unpack);
   return true;
 }
 
@@ -1861,12 +1791,11 @@ py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *s
   if (!callable) {
     return callable_info;
   }
-  if (callable->GetPtrRealType() == AObject::kTypeAbstractInstance) {
-    AbstractInstance *ins = static_cast<AbstractInstance *>(callable);
-    callable_info = ins->TypeInfo()->GetPyObject();
-  } else {
-    callable_info = callable->GetPyObject();
+  callable_info = callable->GetPyObject();
+  if (callable_info.ptr() == nullptr) {
+    callable_info = py::cast<py::object>(reinterpret_cast<PyObject *>(callable->GetTypeObject()));
   }
+
   AObject::Type callable_type = callable->GetType();
   if (callable_info.ptr() == nullptr) {
     if (callable->TestMsFlag(AObject::kMsFlagGradFunc | AObject::kMsFlagShardFunc | AObject::kMsFlagVmapFunc)) {
@@ -1875,9 +1804,8 @@ py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *s
       bool is_sub_routine = getJitCompileResults(code)->sub_routine;
       this->is_break_graph_ = is_sub_routine || !callable->TestMsFlag(AObject::kMsFlagGradFunc);
       *stop_reason = StopTraceReason::kNonStopTrace;
-      return py::object();
     }
-    return callable_info;
+    return py::object();
   }
 
   *stop_reason = StopTraceReason::kNonStopTrace;
@@ -2015,7 +1943,7 @@ AObject *InferFuncResult(const py::object &callable, const py::object &args, con
                          const GraphJitConfig &conf, bool clear_guard) {
   auto g = GenerateRootGraph(callable, args, kwargs, conf);
   if (g == nullptr) {
-    return AObject::Convert(nullptr);
+    return AObject::MakeAObject(AObject::kTypeAnyValue);
   }
   g->BuildGraph();
 
@@ -2028,7 +1956,7 @@ AObject *InferFuncResult(const py::object &callable, const py::object &args, con
 
   ValueNode *res = g->GetGraph()->getRetVal();
   if (res == nullptr) {
-    return AObject::Convert(nullptr);
+    return AObject::MakeAObject(AObject::kTypeAnyValue);
   }
   return res->getVobj();
 }
@@ -2040,7 +1968,7 @@ AObject *InferFuncResult(const py::object &func, const std::vector<AObject *> &s
                  [](AObject *i) { return i ? i->GetPyObject() : py::object(); });
   auto pair = Utils::PackCallStackArgs(args, opcode);
   if (pair.first.ptr() == nullptr) {
-    return AObject::Convert(nullptr);
+    return AObject::MakeAObject(AObject::kTypeAnyValue);
   }
   return InferFuncResult(func, pair.first, pair.second, conf, clear_guard);
 }
@@ -2055,9 +1983,11 @@ static bool GetGradSens(ValueNode *grad_node) {
   if (grad_object->GetPyObject().ptr() != nullptr) {
     return grad_object->GetAttr("sens_param")->GetPyObject().ptr() == Py_True;
   }
-  MS_EXCEPTION_IF_CHECK_FAIL(grad_object->GetPtrRealType() == AObject::kTypeAbstractInstance,
-                             "unknown GradOperations object source");
   bool sens_param = false;
+  AObject *cls = grad_node->getInputs().size() > 0 ? grad_node->input(0)->getVobj() : nullptr;
+  if (!(Utils::IsCallOp(grad_node->getOpcode()) && cls != nullptr && cls->GetType() == AObject::kTypeType)) {
+    return sens_param;
+  }
   if (grad_node->getOpcode() == CALL_FUNCTION && grad_node->getInputs().size() > 3) {
     AObject *tmp = grad_node->input(3)->getVobj();
     sens_param = tmp ? tmp->GetPyObject().ptr() == Py_True : false;

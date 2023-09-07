@@ -491,8 +491,12 @@ PyObject *OpTrace::Retrieve(PTraceContext context) {
       Py_INCREF(ret);
       break;
     case CONTAINS_OP:
-      ret = (PySequence_Contains(params[0], params[1]) ^ opargs_) ? Py_True : Py_False;
-      Py_INCREF(ret);
+      ret = (PySequence_Contains(params[1], params[0]) ^ opargs_) ? Py_True : Py_False;
+      if (ret == nullptr) {
+        PyErr_Clear();
+      } else {
+        Py_INCREF(ret);
+      }
       break;
     case BINARY_SUBSCR:
       ret = PyObject_GetItem(params[0], params[1]);

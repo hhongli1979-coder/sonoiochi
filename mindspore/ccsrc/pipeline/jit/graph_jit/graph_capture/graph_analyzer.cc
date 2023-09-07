@@ -125,8 +125,8 @@ bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
     bool produced_in_graph = values.find(i) != values.end() || IsNonLocalValue(i);
     MS_EXCEPTION_IF_CHECK_FAIL(produced_in_graph || locals.find(i) != locals.end(),
                                "check values order, all input must be generate before this value " + i->to_str());
-    AObject::Type type = i->getVobj() ? i->getVobj()->GetType() : AObject::kTypeUnknown;
-    if (type == AObject::kTypeUnknown || type == AObject::kTypeAnyValue) {
+    AObject::Type type = i->getVobj() ? i->getVobj()->GetType() : AObject::kTypeAnyValue;
+    if (type == AObject::kTypeAnyValue) {
       // don't pass unknown object to graph
       return false;
     }
