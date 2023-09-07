@@ -162,7 +162,6 @@ void DumpJsonParser::Parse() {
 
   ParseE2eDumpSetting(j);
   ParseCommonDumpSetting(j);
-  PyNativeModeCheck();
   JudgeDumpEnabled();
 }
 
