@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import os
+import time
 import numpy as np
 import mindspore as ms
 import mindspore.nn as nn
@@ -189,3 +190,19 @@ def test_pipeline_lazy_inline_stage1():
     model.train(2, dataset, dataset_sink_mode=False)
     exec_shell = "unset MS_DEV_CELL_REUSE"
     os.system(exec_shell)
+
+
+def test_pipeline_lazy_inline_compile_time():
+    """
+    Feature: share parameter in lazy inline compile time
+    Description: two cell share one parameter compile time
+    Expectation: success
+    """
+    t1 = time.time()
+    test_pipeline_split_stage0()
+    t2 = time.time()
+    test_pipeline_lazy_inline_stage0()
+    t3 = time.time()
+    no_cell_reuse_time = t2 - t1
+    cell_reuse_time = t3 - t2
+    assert cell_reuse_time < no_cell_reuse_time
