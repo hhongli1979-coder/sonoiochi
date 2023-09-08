@@ -127,6 +127,7 @@ void RegModule(py::module *m) {
   RegCNode(m);
   RegCell(m);
   RegMetaFuncGraph(m);
+  ReGetWeihgtOfGraph(m);
   RegFuncGraph(m);
   RegUpdateFuncGraphHyperParams(m);
   RegParamInfo(m);
