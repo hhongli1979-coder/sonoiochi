@@ -14,7 +14,7 @@
 # ============================================================================
 """ test graph fallback control flow."""
 import numpy as np
-from mindspore import Tensor, jit, context
+from mindspore import Tensor, jit
 
 def test_while_after_while_in_while_numpy():
     """
