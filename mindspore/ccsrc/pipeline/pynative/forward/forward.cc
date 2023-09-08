@@ -1140,10 +1140,17 @@ device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceS
   if (storage_info == nullptr) {
     return device_addr;
   }
+
+  if (storage_info->shape == storage_info->ori_shape && storage_info->is_contiguous) {
+    MS_LOG(DEBUG) << "Tensor is already contiguous.";
+    return device_addr;
+  }
   const auto &cur_mind_rt_backend = GetMindRtBackend(device_addr->device_name());
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
   // as_numpy sync promise contiguous run_sync
-  return cur_mind_rt_backend->RunContiguousTaskByAddress(device_addr, storage_info, false);
+  auto ret = cur_mind_rt_backend->RunContiguousTaskByAddress(device_addr, storage_info, false);
+  runtime::OpExecutor::GetInstance().WaitAll();
+  return ret;
 }
 
 void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
