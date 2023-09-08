@@ -29,6 +29,8 @@
 #include "src/common/log_adapter.h"
 #include "src/common/log_util.h"
 
+#include "utils/ms_allocator.h"
+
 #ifndef SECUREC_MEM_MAX_LEN
 #define SECUREC_MEM_MAX_LEN 0x7fffffffUL
 #endif
@@ -309,7 +311,7 @@ std::unique_ptr<Byte[]> Decrypt(const std::string &lib_path, size_t *decrypt_len
     }
     block_buf.assign(model_data + offset, model_data + offset + block_size);
     offset += block_buf.size();
-    Byte *decrypt_block_buf = static_cast<Byte *>(malloc(MAX_BLOCK_SIZE * sizeof(Byte)));
+    Byte *decrypt_block_buf = static_cast<Byte *>(MsAllocate(MAX_BLOCK_SIZE * sizeof(Byte)));
     if (decrypt_block_buf == nullptr) {
       MS_LOG(ERROR) << "decrypt_block_buf is nullptr.";
       return nullptr;
@@ -317,11 +319,11 @@ std::unique_ptr<Byte[]> Decrypt(const std::string &lib_path, size_t *decrypt_len
     if (!(BlockDecrypt(decrypt_block_buf, &decrypt_block_len, reinterpret_cast<Byte *>(block_buf.data()),
                        block_buf.size(), key, static_cast<int32_t>(key_len), dec_mode, tag))) {
       MS_LOG(ERROR) << "Failed to decrypt data, please check if dec_key or dec_mode is valid";
-      free(decrypt_block_buf);
+      MsDeallocate(decrypt_block_buf);
       return nullptr;
     }
     memcpy(decrypt_data.get() + *decrypt_len, decrypt_block_buf, static_cast<size_t>(decrypt_block_len));
-    free(decrypt_block_buf);
+    MsDeallocate(decrypt_block_buf);
     *decrypt_len += static_cast<size_t>(decrypt_block_len);
   }
   ret = loader.Close();
