@@ -1,0 +1,12 @@
+#operator dynamic_broadcast_gradient_args
+dynamic_broadcast_gradient_args:
+    args:
+        s0:
+            dtype: tensor
+            type_cast: tuple[int]
+        s1:
+            dtype: tensor
+            type_cast: tuple[int]
+    returns:
+        output:
+            dtype: tuple[tensor]
