@@ -1,0 +1,43 @@
+#operator avg_pool_3d_grad
+avg_pool_3d_grad:
+    args:
+        origin_input_shape:
+            dtype: tuple[int]
+        grads:
+            dtype: tensor
+        kernel_size:
+            dtype: tuple[int]
+            init: 1
+            arg_handler: to_3d_kernel_size
+        strides:
+            dtype: tuple[int]
+            init: 1
+            arg_handler: to_3d_strides
+        pad:
+            dtype: tuple[int]
+            init: 0
+            arg_handler: to_3d_paddings
+        ceil_mode:
+            dtype: bool
+            init: false
+        count_include_pad:
+            dtype: bool
+            init: true
+        divisor_override:
+            dtype: int
+            init: 0
+        data_format:
+            dtype: int
+            init: "'NCDHW'"
+            arg_handler: format_to_enum
+        pad_mode:
+            dtype: int
+            init: "'pad'"
+            arg_handler: pad_mode_to_enum
+    returns:
+        output:
+            dtype: tensor
+    class:
+        name: AvgPool3DGrad
+    function:
+        name: _avg_pool_3d_grad
