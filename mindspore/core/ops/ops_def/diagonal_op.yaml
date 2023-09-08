@@ -1,0 +1,17 @@
+#operator diagonal
+diagonal:
+    args:
+        x:
+            dtype: tensor
+        offset:
+            dtype: int
+            init: 0
+        dim1:
+            dtype: int
+            init: 0
+        dim2:
+            dtype: int
+            init: 1
+    returns:
+        y:
+            dtype: tensor
