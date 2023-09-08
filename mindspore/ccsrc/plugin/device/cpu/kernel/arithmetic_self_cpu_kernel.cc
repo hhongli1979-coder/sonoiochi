@@ -563,6 +563,7 @@ void Log(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size)
     if constexpr (std::is_same_v<T, float>) {
       auto ret = ::ElementLog(in + start, out + start, SizeToInt(end - start));
       if (ret == NNACL_ERRCODE_LOG_NEGATIVE_OR_ZERO) {
+        MS_LOG(INFO) << "NNACL ERRCODE: " << ret;
         for (size_t i = start; i < end; i++) {
           out[i] = static_cast<T>(log(static_cast<double>(in[i])));
         }
