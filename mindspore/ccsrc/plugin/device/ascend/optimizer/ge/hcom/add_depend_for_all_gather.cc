@@ -174,12 +174,12 @@ bool AddDependForAllGather::Run(const FuncGraphPtr &graph) {
     bool is_recompute = cnode->GetAttr(kAttrDuplicated) != nullptr && GetValue<bool>(cnode->GetAttr(kAttrDuplicated));
     if (common::AnfAlgo::GetCNodeName(cnode) == kAllGatherOpName && common::AnfAlgo::HasNodeAttr(kAttrFusion, cnode) &&
         common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion) > 0 && !is_recompute) {
-      fusion_allgather_nodes[common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion)].push_back(node);
       auto succ_node = GetFirstNextUsers(graph, node, node_index_map, node_list);
       if (succ_node == nullptr) {
         MS_LOG(DEBUG) << "allgather node " << node->fullname_with_scope() << "has no outputs.";
         continue;
       }
+      fusion_allgather_nodes[common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion)].push_back(node);
       all_gather_node[common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFusion)] = node;
     }
   }
@@ -197,10 +197,20 @@ bool AddDependForAllGather::Run(const FuncGraphPtr &graph) {
     auto fusion_first_succ = GetFirstNextUsers(graph, fusion_first_node, node_index_map, node_list);
     auto fusion_second_succ = GetFirstNextUsers(graph, fusion_first_succ, node_index_map, node_list);
     auto fusion_last_succ = GetFirstNextUsers(graph, fusion_last_node, node_index_map, node_list);
+    auto fusion_last_second_succ = GetFirstNextUsers(graph, fusion_last_succ, node_index_map, node_list);
     for (auto &next_fusion_node : next_fusion_nodes) {
       AddDependCtrl(next_fusion_node, fusion_last_succ, graph);
       AddDependCtrl(next_fusion_node, fusion_second_succ, graph);
     }
+    for (size_t j = 1; j < fusion_nodes.size(); ++j) {
+      auto first_succ1 = GetFirstNextUsers(graph, fusion_nodes[j - 1], node_index_map, node_list);
+      auto first_succ2 = GetFirstNextUsers(graph, fusion_nodes[j], node_index_map, node_list);
+      if (first_succ1 == nullptr || first_succ2 == nullptr) {
+        continue;
+      }
+      AddDependCtrl(first_succ2, first_succ1, graph);
+    }
+    AddDependCtrl(fusion_last_second_succ, next_fusion_nodes.at(0), graph);
     changed = true;
   }
   return InsertDependForAllGatherParallel(graph, node_list, fusion_allgather_nodes, node_index_map) || changed;
