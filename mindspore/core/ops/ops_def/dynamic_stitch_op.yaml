@@ -1,0 +1,12 @@
+#operator dynamic_stitch
+dynamic_stitch:
+    args:
+        indices:
+            dtype: tuple[tensor]
+            type_cast: list[tensor]
+        data:
+            dtype: tuple[tensor]
+            type_cast: list[tensor]
+    returns:
+        output:
+            dtype: tensor
