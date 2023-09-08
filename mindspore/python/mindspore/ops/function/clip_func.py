@@ -75,7 +75,7 @@ def clip_by_norm(x, max_norm, norm_type=2.0, error_if_nonfinite=False):
           RuntimeError: If the total norm from the `x` is nan, inf or -inf.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> from mindspore import Tensor, ops
