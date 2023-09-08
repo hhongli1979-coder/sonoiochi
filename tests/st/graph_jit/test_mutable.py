@@ -28,8 +28,8 @@ def not_mutable():
     output = mutable((Tensor([1]), Tensor([2])), False)
     return F.is_sequence_value_unknown(output), F.is_sequence_shape_unknown(output)
 
+
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('fun', [is_mutable])
@@ -44,8 +44,8 @@ def test_mutable_case1(fun):
     assert unknown_value
     assert unknown_shape
 
+
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('fun', [not_mutable])

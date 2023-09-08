@@ -18,7 +18,6 @@ class Net(nn.Cell):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('x_train', [Tensor(np.array([3.1415926]), dtype=ms.float32)])

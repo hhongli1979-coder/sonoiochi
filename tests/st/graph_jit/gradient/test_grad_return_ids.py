@@ -5,7 +5,25 @@ from mindspore import jit, context, ops
 from mindspore.common import Parameter, Tensor, dtype
 from mindspore.nn import Cell
 
-from ..share.utils import allclose_nparray
+
+def match_array(actual, expected, error=0, err_msg=''):
+    if isinstance(actual, int):
+        actual = onp.asarray(actual)
+
+    if isinstance(actual, Tensor):
+        actual = actual.asnumpy()
+
+    if isinstance(expected, (int, tuple, list)):
+        expected = onp.asarray(expected)
+
+    if isinstance(expected, Tensor):
+        expected = expected.asnumpy()
+
+    if error > 0:
+        onp.testing.assert_almost_equal(
+            actual, expected, decimal=error, err_msg=err_msg)
+    else:
+        onp.testing.assert_equal(actual, expected, err_msg=err_msg)
 
 
 class GradFactory:
@@ -125,17 +143,17 @@ def grad_return_ids_weight_wb(class_name):
 
 def grad_return_ids_pos_weight(class_name):
     fact = GradFactory(shape=(2, 3, 4), pos=None, weight=('w', 'b'))
+    fact_pijit = GradFactory(shape=(2, 3, 4), pos=None, weight=('w', 'b'))
     jit(class_name.construct, mode="PSJit")
     context.set_context(mode=context.PYNATIVE_MODE)
     jit_grad = fact.get_mindspore_grad()
     jit(class_name.construct, mode="PIJit")
     context.set_context(mode=context.PYNATIVE_MODE)
-    pijit_grad = fact.get_mindspore_grad()
+    pijit_grad = fact_pijit.get_mindspore_grad()
     return jit_grad, pijit_grad
 
-@pytest.mark.skip
+
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_pos0])
@@ -156,14 +174,13 @@ def test_grad_return_ids_pos0_pynative(func):
 
     # condition1
     jit_grad, pijit_grad = func(Net)
-    allclose_nparray(jit_grad, pijit_grad, 0.0001, 0.0001)
+    match_array(jit_grad, pijit_grad)
     # condition2
     jit_grad2, pijit_grad2 = func(Grad)
-    allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
+    match_array(jit_grad2, pijit_grad2)
 
-@pytest.mark.skip
+
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_pos01])
@@ -184,14 +201,13 @@ def test_grad_return_ids_pos01_pynative(func):
 
     # condition1
     jit_grad, pijit_grad = func(Net)
-    allclose_nparray(jit_grad, pijit_grad, 0.0001, 0.0001)
+    match_array(jit_grad, pijit_grad)
     # condition2
     jit_grad2, pijit_grad2 = func(Grad)
-    allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
+    match_array(jit_grad2, pijit_grad2)
 
 @pytest.mark.skip
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_weight_w])
@@ -212,14 +228,13 @@ def test_grad_return_ids_weight_w_pynative(func):
 
     # condition1
     jit_grad, pijit_grad = func(Net)
-    allclose_nparray(jit_grad, pijit_grad, 0.0001, 0.0001)
+    match_array(jit_grad, pijit_grad)
     # condition2
     jit_grad2, pijit_grad2 = func(Grad)
-    allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
+    match_array(jit_grad2, pijit_grad2)
 
 @pytest.mark.skip
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_weight_wb])
@@ -240,14 +255,13 @@ def test_grad_return_ids_weight_wb_pynative(func):
 
     # condition1
     jit_grad, pijit_grad = func(Net)
-    allclose_nparray(jit_grad, pijit_grad, 0.0001, 0.0001)
+    match_array(jit_grad, pijit_grad)
     # condition2
     jit_grad2, pijit_grad2 = func(Grad)
-    allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
+    match_array(jit_grad2, pijit_grad2)
 
 @pytest.mark.skip
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [grad_return_ids_pos_weight])
@@ -268,7 +282,7 @@ def test_grad_return_ids_pos_weight_pynative(func):
 
     # condition1
     jit_grad, pijit_grad = func(Net)
-    allclose_nparray(jit_grad, pijit_grad, 0.0001, 0.0001)
+    match_array(jit_grad, pijit_grad)
     # condition2
     jit_grad2, pijit_grad2 = func(Grad)
-    allclose_nparray(jit_grad2, pijit_grad2, 0.0001, 0.0001)
+    match_array(jit_grad2, pijit_grad2)

@@ -25,7 +25,6 @@ from mindspore.ops import operations as P
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_hypermap_specialize_param():

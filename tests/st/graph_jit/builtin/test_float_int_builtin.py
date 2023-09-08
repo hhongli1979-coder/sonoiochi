@@ -41,7 +41,6 @@ def ms_fallback_float_and_int_empty():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [fallback_float_and_int])
@@ -58,7 +57,6 @@ def test_int_float_conversion_with_args(func, ms_func):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func', [fallback_float_and_int_empty])

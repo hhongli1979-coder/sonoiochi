@@ -51,7 +51,6 @@ def python_test(x):
     return func(x), func(*y), func(x, k=10), func(x, **d), func(*y, k=10), func(*y, **d)
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('python_func', [python_test])

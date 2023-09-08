@@ -62,7 +62,6 @@ tensor_params = [
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func, ms_func', [(func_with_anotion, ms_func_with_anotion)])
@@ -81,7 +80,6 @@ def test_forward(func, ms_func, x, y):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func, ms_func', [(func_with_anotion, ms_func_with_anotion)])
@@ -100,7 +98,6 @@ def test_forward2(func, ms_func, x, y):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func, ms_func', [(grad_func, ms_grad_func)])
@@ -119,7 +116,6 @@ def test_backward(func, ms_func, x, y, z):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func, ms_func', [(grad_func, ms_grad_func)])

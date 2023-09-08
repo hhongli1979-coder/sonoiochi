@@ -30,7 +30,6 @@ class SingleWhileNet(nn.Cell):
         return y
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_jit_function_while():

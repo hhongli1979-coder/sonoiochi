@@ -69,7 +69,6 @@ class TestDiv:
         match_array(res, ms_res, error=error, err_msg=str(ms_res))
 
     @pytest.mark.level0
-    @pytest.mark.platform_x86_gpu_training
     @pytest.mark.platform_x86_cpu
     @pytest.mark.env_onecard
     @pytest.mark.parametrize('func', [f for f in funcs])
