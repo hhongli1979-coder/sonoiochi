@@ -2181,9 +2181,7 @@ std::vector<OutHandler> DfGraphConvertor::GetInputHandles(const AnfNodePtr &node
     TraceTupleGetItem(node->cast<CNodePtr>(), &output_index);
     if (output_index >= handles.size()) {
       MS_EXCEPTION_IF_ZERO("handles_size", handles.size());
-      auto input_node = handles[0].node;
-      MS_EXCEPTION_IF_NULL(input_node);
-      auto abs = input_node->abstract();
+      auto abs = input->abstract();
       MS_EXCEPTION_IF_NULL(abs);
       if (abs->isa<abstract::AbstractSequence>()) {
         auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
