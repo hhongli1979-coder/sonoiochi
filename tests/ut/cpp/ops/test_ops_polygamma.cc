@@ -16,46 +16,19 @@
 #include <vector>
 #include <memory>
 #include "common/common_test.h"
-#include "ops/polygamma.h"
+#include "ops/ops_func_impl/polygamma.h"
 #include "ir/dtype/type.h"
-#include "abstract/dshape.h"
-#include "utils/tensor_construct_utils.h"
-#include "ir/primitive.h"
-#include "abstract/abstract_value.h"
-#include "utils/ms_context.h"
 #include "ops/test_ops.h"
-#include "include/backend/optimizer/helper.h"
+#include "ops/test_ops_cmp_utils.h"
 
 namespace mindspore {
 namespace ops {
-struct PolygammaParams {
-  ShapeVector n_shape;
-  TypePtr n_type;
-  ShapeVector x_shape;
-  TypePtr x_type;
-  ShapeVector out_shape;
-  TypePtr out_type;
-};
+OP_FUNC_IMPL_TEST_DECLARE(Polygamma, MultiInputOpParams);
 
-class TestPolygamma : public TestOps, public testing::WithParamInterface<PolygammaParams> {};
-
-TEST_P(TestPolygamma, dyn_shape) {
-  const auto &param = GetParam();
-  auto n = std::make_shared<abstract::AbstractTensor>(param.n_type, param.n_shape);
-  auto x = std::make_shared<abstract::AbstractTensor>(param.x_type, param.x_shape);
-  auto expect = std::make_shared<abstract::AbstractTensor>(param.out_type, param.out_shape);
-  ASSERT_NE(n, nullptr);
-  ASSERT_NE(x, nullptr);
-  auto prim = std::make_shared<Primitive>(kNamePolygamma);
-  auto out_abstract = opt::CppInferShapeAndType(prim, {n, x});
-  ASSERT_NE(out_abstract, nullptr);
-  ASSERT_TRUE(*out_abstract == *expect);
-}
-
-INSTANTIATE_TEST_CASE_P(TestPolygammaGroup, TestPolygamma,
-                        testing::Values(
-                          PolygammaParams{{}, kInt32, {2, 3}, kFloat32, {2, 3}, kFloat32},
-                          PolygammaParams{{}, kInt32, {-1, -1}, kFloat32, {-1, -1}, kFloat32},
-                          PolygammaParams{{}, kInt32, {-2}, kFloat32, {-2}, kFloat32}));
+OP_FUNC_IMPL_TEST_CASES(Polygamma,
+                        testing::Values(MultiInputOpParams{{{}, {2, 3}}, {kInt32, kFloat32}, {{2, 3}}, {kFloat32}, {}},
+                                        MultiInputOpParams{{{}, {-1, -1}}, {kInt32, kFloat32}, {{-1, -1}}, {kFloat32},
+                                                           {}},
+                                        MultiInputOpParams{{{}, {-2}}, {kInt32, kFloat32}, {{-2}}, {kFloat32}, {}}));
 }  // namespace ops
 }  // namespace mindspore
