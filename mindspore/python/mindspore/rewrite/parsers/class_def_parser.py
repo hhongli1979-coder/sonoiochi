@@ -16,6 +16,7 @@
 import sys
 import ast
 import inspect
+import os
 from mindspore import log as logger
 from mindspore.nn import Cell
 from mindspore._extends.parse.namespace import CellNamespace
@@ -24,7 +25,7 @@ from ..parser import Parser
 from ..parser_register import ParserRegister, reg_parser
 from ..ast_helpers import AstReplacer
 from ..common import error_str
-
+from .module_parser import ModuleParser
 
 class AstScopeChecker:
     """
@@ -139,6 +140,7 @@ class ClassDefParser(Parser):
         """Parse target type"""
         return ast.ClassDef
 
+    # zz
     def process(self, stree: SymbolTree, node: ast.ClassDef):
         """
         Parse init and construct in ast.ClassDef.
@@ -149,17 +151,17 @@ class ClassDefParser(Parser):
         """
         replacer = AstReplacer(node)
         replacer.replace_all(stree.get_ori_cls_name(), stree.get_opt_cls_name())
-
         stree.set_class_ast(node)
-        has_father_class = self._handle_father_class(stree, node)
+        has_father_class, has_father_class_cell = self._handle_father_class(stree, node)
 
         if self._need_add_init_func(stree, node):
             self._add_init_func(node)
 
         for body in node.body:
             if isinstance(body, ast.FunctionDef):
+                self._func_decorator_process(body)
                 if body.name == "__init__":
-                    self._process_init_func_ast(body, has_father_class)
+                    self._process_init_func_ast(body, has_father_class, has_father_class_cell)
                     stree.set_init_func_ast(body)
                 elif body.name == "construct":
                     parser: Parser = ParserRegister.instance().get_parser(ast.FunctionDef)
@@ -175,10 +177,11 @@ class ClassDefParser(Parser):
         op = getattr(ori_net, field)
         return not type(op).__name__ in self._cell_namespace
 
-    def _process_init_func_ast(self, init_ast: ast.FunctionDef, has_father_class: bool):
+    # zz
+    def _process_init_func_ast(self, init_ast: ast.FunctionDef, has_father_class: bool, has_father_class_cell: bool):
         """Process init func"""
         ClassDefParser._modify_arguments_of_init_func(init_ast)
-        new_bodies = self._replace_ori_field_of_init_func(init_ast.body, has_father_class)
+        new_bodies = self._replace_ori_field_of_init_func(init_ast.body, has_father_class, has_father_class_cell)
         init_ast.body = new_bodies
 
     def _need_add_init_func(self, stree: SymbolTree, cls_ast: ast.ClassDef) -> bool:
@@ -196,7 +199,8 @@ class ClassDefParser(Parser):
         cls_ast.body.insert(0, init_func_ast)
         ast.fix_missing_locations(cls_ast)
 
-    def _replace_ori_field_of_init_func(self, bodies: [], has_father_class: bool):
+    # zz
+    def _replace_ori_field_of_init_func(self, bodies: [], has_father_class: bool, has_father_class_cell: bool):
         """
         Replace original field in init func to self.XX = getattr(self._handler, "XX").
         Only keep following two kinds of ast nodes in bodies right now:
@@ -214,7 +218,10 @@ class ClassDefParser(Parser):
         new_bodies = []
         for body in bodies:
             if self._is_super_expr(body):
-                if has_father_class:
+                if has_father_class_cell:
+                    body.value.args = []
+                    body.value.keywords = []
+                elif has_father_class:
                     body.value.args = [ast.Name(id='obj', ctx=ast.Load())]
                     body.value.keywords = []
                 new_bodies.append(body)
@@ -224,38 +231,77 @@ class ClassDefParser(Parser):
         new_bodies.append(ast_copy_attr)
         return new_bodies
 
-    def _handle_father_class(self, stree, node: ast.ClassDef) -> bool:
+    # zz
+    def _handle_father_class(self, stree, node: ast.ClassDef) -> [bool]:
         """Handle father class."""
         has_father_class = False
+        has_father_class_cell = False
         for base in node.bases:
             parser: Parser = ParserRegister.instance().get_parser(type(base))
             father_class = parser.process(stree, base)
             if "Cell" not in father_class:
+                import_modules_dict = stree.get_import_modules_dict()
                 for k, m in sys.modules.items():
                     if k in ("_ast", "ast"):
+                        continue
+                    if k not in import_modules_dict:
+                        continue
+                    if father_class not in import_modules_dict[k]:
                         continue
                     if hasattr(m, father_class):
                         cls = getattr(m, father_class)
                         if not inspect.isclass(cls):
                             continue
                         source_code = inspect.getsource(cls)
+                        father_class_source_code_file = inspect.getfile(cls)
+                        if not os.path.exists(father_class_source_code_file):
+                            raise RuntimeError("For MindSpore Rewrite, in module parser, File ",
+                                               father_class_source_code_file,
+                                               " not exist")
+                        try:
+                            with open(father_class_source_code_file, "r", encoding="utf-8") as f:
+                                father_class_source_code = f.read()
+                                import_nodes = ModuleParser._get_import_node(ast.parse(father_class_source_code))
+                        except RuntimeError:
+                            raise RuntimeError("For MindSpore Rewrite, in module parser, get import nodes error")
                         father_class_ast: ast.Module = ast.parse(source_code)
+                        if import_nodes:
+                            for import_index, import_node in enumerate(import_nodes):
+                                father_class_ast.body.insert(import_index, import_node)
+                        ModuleParser._process_relative_import(stree, father_class_ast, cls)
+
+                        for clazz in father_class_ast.body:
+                            if isinstance(clazz, ast.ClassDef):
+                                for body in clazz.body:
+                                    if isinstance(body, ast.FunctionDef):
+                                        self._func_decorator_process(body)
+
                         self._father_class_process_init_func_ast(stree, father_class_ast)
                         stree._father_class_ast.append(father_class_ast) # pylint: disable=protected-access
                         has_father_class = True
                         break
-        return has_father_class
+            else:
+                has_father_class_cell = True
+        return has_father_class, has_father_class_cell
 
     def _father_class_process_init_func_ast(self, stree: SymbolTree, father_class_ast: ast.Module):
         father_class_stree: SymbolTree = SymbolTree(stree.get_origin_network(), father_class_ast)
         for ast_body in father_class_ast.body:
             if isinstance(ast_body, ast.ClassDef):
-                has_father_class = self._handle_father_class(stree, ast_body)
+                has_father_class, has_father_class_cell = self._handle_father_class(stree, ast_body)
                 if self._need_add_init_func(father_class_stree, ast_body):
                     self._add_init_func(ast_body)
                 for body in ast_body.body:
                     if isinstance(body, ast.FunctionDef) and body.name == "__init__":
-                        self._process_init_func_ast(body, has_father_class)
+                        self._process_init_func_ast(body, has_father_class, has_father_class_cell)
 
+    # zz a temp method to parse decorator
+    def _func_decorator_process(self, node:ast.FunctionDef):
+        for decorator in node.decorator_list:
+            if isinstance(decorator, ast.Call):
+                func = decorator.func
+                if isinstance(func, ast.Name):
+                    if func.id == "_args_type_validator_check":
+                        node.decorator_list.remove(decorator)
 
 g_classdef_parser = reg_parser(ClassDefParser())

@@ -62,6 +62,11 @@ class FunctionDefParser(Parser):
                 stree.append_python_node(node, body)
             else:
                 parser.process(stree, body)
+        # zz
+        for i, body in enumerate(node.body):
+            if isinstance(body, ast.Return):
+                stree.get_ast_root().body = stree.get_ast_root().body[:i + 1]
+                break
         self.remove_dead_code(stree)
 
 

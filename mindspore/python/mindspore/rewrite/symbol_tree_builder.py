@@ -118,6 +118,7 @@ class SymbolTreeBuilder:
             ast_root = transformer.transform(ast_root)
         return ast_root
 
+    # zz
     @staticmethod
     def _merge_import_of_module(main_mod: ast.Module, sub_mod: ast.Module):
         """
@@ -134,10 +135,27 @@ class SymbolTreeBuilder:
 
         """
 
-        sub_mod_finder = AstFinder(sub_mod)
-        main_mod_finder = AstFinder(main_mod)
-        imports_in_sub = copy(sub_mod_finder.find_all((ast.Import, ast.ImportFrom)))
-        imports_in_main = copy(main_mod_finder.find_all((ast.Import, ast.ImportFrom)))
+        def _get_import_of_module(mod: ast.Module):
+            mod_finder = AstFinder(mod)
+            imports_in_mod = copy(mod_finder.find_all((ast.Import, ast.ImportFrom)))
+            try_in_mod = copy(mod_finder.find_all((ast.Try)))
+            try_nodes = []
+            for node in try_in_mod:
+                if isinstance(node.body[0], (ast.Import,ast.ImportFrom)):
+                    if node not in try_nodes:
+                        try_nodes.append(node)
+                    for body in node.body:
+                        if body in imports_in_mod:
+                            imports_in_mod.remove(body)
+                    for handler in node.handlers:
+                        for body in handler.body:
+                            if body in imports_in_mod:
+                                imports_in_mod.remove(body)
+            imports_in_mod.extend(try_nodes)
+            return imports_in_mod
+
+        imports_in_sub = _get_import_of_module(sub_mod)
+        imports_in_main = _get_import_of_module(main_mod)
         first_import = imports_in_main[0]
         for clazz in imports_in_sub:
             AstModifier.insert_sub_ast(main_mod, clazz, first_import, True)
@@ -204,6 +222,7 @@ class SymbolTreeBuilder:
             if isinstance(node, TreeNode) and node.get_instance():
                 SymbolTreeBuilder.merge_module_of_subtree(self._root_tree, node.symbol_tree)
 
+    # zz
     def _reduce_redundant_import(self):
         """
         Reduce redundant imports of ast.Module.
@@ -215,7 +234,14 @@ class SymbolTreeBuilder:
         import_list = []
         exist_import = []
         exist_import_from = []
+        exist_try = []
         for body in module.body:
+            if isinstance(body, ast.Try):
+                try_hash = hash(ast.dump(body))
+                if try_hash in exist_try:
+                    continue
+                exist_try.append(try_hash)
+                import_list.append(body)
             if isinstance(body, ast.Import):
                 names = body.names
                 for name in names:
@@ -227,6 +253,7 @@ class SymbolTreeBuilder:
             if isinstance(body, ast.ImportFrom):
                 import_module = body.module
                 names = body.names
+                level = body.level
                 for name in names:
                     import_hash = hash((import_module, name.name, name.asname))
                     if import_hash in exist_import_from:
@@ -234,14 +261,18 @@ class SymbolTreeBuilder:
                     exist_import_from.append(import_hash)
                     import_list.append(ast.ImportFrom(module=import_module,
                                                       names=[ast.alias(name=name.name, asname=name.asname)],
-                                                      level=0))
+                                                      level=level))
         insert_pos = None
         for i in range(len(module.body) - 1, -1, -1):
             body = module.body[i]
-            if not isinstance(body, (ast.Import, ast.ImportFrom)):
+            if isinstance(body, ast.Try):
+                if isinstance(body.body[0], (ast.Import, ast.ImportFrom)):
+                    module.body.pop(i)
+            elif not isinstance(body, (ast.Import, ast.ImportFrom)):
                 insert_pos = body
                 continue
-            module.body.pop(i)
+            else:
+                module.body.pop(i)
         for import_ast in import_list:
             AstModifier.insert_sub_ast(module, import_ast, insert_pos, True)
 

@@ -34,7 +34,8 @@ class ForParser(Parser):
     @staticmethod
     def modify_init_ast(stree, i, obj, iter_var_name):
         """Modify the ast node in init function."""
-        target = f"{iter_var_name.strip()}_{str(i)}"
+        # zz
+        target = f"{iter_var_name.strip()}{str(i)}"
         setattr(stree.get_origin_network(), target, obj)
         stree.get_origin_network().insert_child_to_cell(target, obj)
         AstModifier.insert_assign_to_function(stree.get_init_func_ast(),
@@ -77,7 +78,7 @@ class ForParser(Parser):
 
         iter_var_name = iter_code.split(".")[-1]
         index = stree.get_ast_root().body.index(node) + 1
-        if isinstance(iter_obj, list):
+        if isinstance(iter_obj, (list,nn.CellList)):
             for obj in iter_obj:
                 if not isinstance(obj, nn.Cell):
                     stree.try_append_python_node(node, node)
@@ -85,10 +86,15 @@ class ForParser(Parser):
             for i, obj in enumerate(iter_obj):
                 ForParser.modify_init_ast(stree, i, obj, iter_var_name)
                 for body in node.body:
-                    new_func_name = f"self.{iter_var_name.strip()}_{str(i)}".strip()
+                    # zz
+                    new_func_name = f"self.{iter_var_name.strip()}{str(i)}".strip()
                     new_node = ForParser.modify_construct_ast(stree, body, targets, new_func_name)
                     stree.get_ast_root().body.insert(index, new_node)
                     index += 1
+            for body in node.body:
+                node.body.remove(body)
+            node.body.append(ast.Pass())
+
             if stree.get_ori_cls_name() == "SequentialCell":
                 stree.on_change(Event.CodeChangeEvent)
             stree.get_ast_root().body.remove(node)

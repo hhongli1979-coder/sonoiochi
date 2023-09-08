@@ -110,6 +110,16 @@ class Node:
             Validator.check_element_type_of_dict("kwargs", kwargs, [str], [ScopedValue], "Node")
         return Node(NodeImpl.create_call_op(cell, None, targets, ScopedValue.create_naming_value(name, "self"),
                                             args, kwargs, name, is_sub_net))
+    # zz create
+    @staticmethod
+    def create_input(param_name:str, default: Optional[ScopedValue] = None) -> 'Node':
+        """
+        Create an Input node.
+        """
+        Validator.check_value_type("param_name", param_name, [str], "Node")
+        if default is not None:
+            Validator.check_value_type("default", default, [ScopedValue], "Node")
+        return Node(NodeImpl.create_input_node(None, param_name, default, name=f"input_{param_name}"))
 
     def get_handler(self) -> NodeImpl:
         return self._node
