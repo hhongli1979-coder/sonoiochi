@@ -35,8 +35,8 @@ def fr(x):
     z = y + 1
     return z
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_gpu_training
+
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('fun', [fr])

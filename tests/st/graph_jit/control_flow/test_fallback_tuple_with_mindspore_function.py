@@ -21,7 +21,6 @@ import pytest
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_fallback_tuple_with_mindspore_function():
@@ -45,7 +44,6 @@ def test_fallback_tuple_with_mindspore_function():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_prune_if_in_while():

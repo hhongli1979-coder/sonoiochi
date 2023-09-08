@@ -3,6 +3,9 @@ from mindspore.common import dtype as mstype
 import pytest
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_if_raise_raise():
     """
     Feature: Parallel if transformation

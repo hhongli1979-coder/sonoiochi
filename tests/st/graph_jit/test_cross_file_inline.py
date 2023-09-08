@@ -1,5 +1,5 @@
 import pytest
-from .run_cross_file_inline_func import inlinef
+from .test_cross_file_inline_func import inlinef
 from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable
 from mindspore import jit
 
@@ -23,7 +23,6 @@ def cross_inline_make_func_test(a=True):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_cross_file_inline_make_func():

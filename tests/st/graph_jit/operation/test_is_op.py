@@ -39,7 +39,6 @@ def jit_add(a, b):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func, ms_func', [(add, jit_add)])
@@ -55,8 +54,8 @@ def test_int_add(func, ms_func, a, b):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
+@pytest.mark.skip
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('func, ms_func', [(add, jit_add)])

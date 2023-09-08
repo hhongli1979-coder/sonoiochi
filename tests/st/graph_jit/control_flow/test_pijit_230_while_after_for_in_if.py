@@ -18,7 +18,6 @@ import numpy as np
 from mindspore import Tensor, jit
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_after_for_in_if_1():
@@ -48,7 +47,6 @@ def test_while_after_for_in_if_1():
     assert res == 11
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_after_for_in_if_2():
@@ -82,7 +80,6 @@ def test_while_after_for_in_if_2():
     assert res_z == 1
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_after_for_in_if_3():
@@ -110,7 +107,6 @@ def test_while_after_for_in_if_3():
     assert (res.asnumpy() == [-3, -4]).all()
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_while_after_for_in_if_4():

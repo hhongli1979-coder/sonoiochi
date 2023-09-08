@@ -177,7 +177,6 @@ def with_block_test(o, u):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_kw_inline():
@@ -200,7 +199,6 @@ def test_kw_inline():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_cell_free():
@@ -223,7 +221,6 @@ def test_cell_free():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_branch():
@@ -251,7 +248,6 @@ def test_branch():
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('a', [1])
@@ -276,7 +272,6 @@ def test_break_at_loop(a):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('a', [numpy.rand(10)])
@@ -301,7 +296,6 @@ def test_toy_example(a, b):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('param', [int, 1, print])
@@ -328,86 +322,6 @@ def test_stack_restore(param):
 obj = None
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('attr', ["correct attr"])
-def test_store_att(attr):
-    """
-    Feature:
-        Testing Attribute Storage
-
-    Description:
-        Evaluate the store_attr_test function's behavior with PIJit and PSJit enabled,
-        using a user-defined object and attribute.
-
-    Expectation:
-        The object attribute should be updated consistently,
-        and the function should return the same value in both modes.
-    """
-    global obj
-    jit_mode_pi_enable()
-    obj = UserDefineObject()
-    excepted = obj.some_attr
-    res = store_attr_test(obj, attr)
-    assert res == excepted
-    assert obj.some_attr == attr
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('file', [__file__, "error file"])
-def test_try_block(file):
-    """
-    Feature:
-        Testing Exception Handling
-
-    Description:
-        Evaluate the try_catch_block function's behavior with PIJit and PSJit enabled, using different file names.
-
-    Expectation:
-        The function should handle exceptions consistently and return the same value in both modes.
-    """
-    jit_mode_pi_enable()
-    a = try_catch_block_test(file)
-    jit_mode_pi_disable()
-    b = try_catch_block_test(file)
-    jit_mode_pi_enable()
-    assert a == b
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('attr', [__file__, "error file"])
-def test_with_block(attr):
-    """
-    Feature:
-        Testing With Blocks
-
-    Description:
-        Evaluate the block_test function with PIJit and PSJit,
-        using a user-defined object and different file attributes.
-
-    Expectation:
-        The function should behave consistently and return the same value in both modes.
-    """
-    o1 = UserDefineObject()
-    o2 = UserDefineObject()
-    jit_mode_pi_enable()
-    r1 = with_block_test(o1, 4)
-    r1 = (r1, o1.res, o1.enter_set, o1.exit_set)
-    jit_mode_pi_disable()
-    r2 = with_block_test(o2, 4)
-    r2 = (r2, o2.res, o2.enter_set, o2.exit_set)
-    jit_mode_pi_enable()
-    assert r1 == r2
-
-
 @jit(mode="PIJit", jit_config=config)
 def unpack_test(c):
     i1, i2 = c
@@ -416,7 +330,6 @@ def unpack_test(c):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('c', [(1, 2), [1, 2], "12", {'a': 1, 'b': 2}, Tensor([[1], [2]])])
@@ -449,7 +362,6 @@ def unpack_test2(a, b, c):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_unpack2():

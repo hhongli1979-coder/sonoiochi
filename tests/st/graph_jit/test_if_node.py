@@ -149,8 +149,8 @@ def return_branch_5(x, y):
         else:
             return x * 10
 
+
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('jit_func', [single_branch])
@@ -168,7 +168,6 @@ def test_single_branch(jit_func):
     assert jit_func(x, y) == Tensor(0, mstype.float32)
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('jit_func', [repeat_single_branch])
@@ -185,8 +184,8 @@ def test_repeat_single_branch(jit_func):
     x = Tensor(0, mstype.float32)
     assert jit_func(x, y) == Tensor(20, mstype.float32)
 
+
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('jit_func', [nest_single_branch])
@@ -203,8 +202,8 @@ def test_nest_single_branch(jit_func):
     x = Tensor(0, mstype.float32)
     assert jit_func(x, y) == Tensor(0, mstype.float32)
 
+
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('jit_func', [full_branch])
@@ -220,8 +219,8 @@ def test_full_branch(jit_func):
     x = Tensor(0, mstype.float32)
     assert jit_func(x, y) == Tensor(-10, mstype.float32)
 
+
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('jit_func', [repeat_full_branch])
@@ -237,8 +236,8 @@ def test_repeat_full_branch(jit_func):
     x = Tensor(0, mstype.float32)
     assert jit_func(x, y) == Tensor(-20, mstype.float32)
 
+
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('jit_func', [nest_full_branch])
@@ -254,8 +253,8 @@ def test_nest_full_branch(jit_func):
     x = Tensor(0, mstype.float32)
     assert jit_func(x, y) == Tensor(-60, mstype.float32)
 
+
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('jit_func', [multi_branch])

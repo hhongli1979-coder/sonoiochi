@@ -19,8 +19,8 @@ import mindspore.common.dtype as mstype
 from mindspore import Tensor
 from mindspore import jit
 
+
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_mutable_with_scalar():

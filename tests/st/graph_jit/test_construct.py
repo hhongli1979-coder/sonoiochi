@@ -77,6 +77,9 @@ def check(output):
     assert output.size == 320
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 @pytest.mark.parametrize('input_data', [Tensor(np.ones([32, 1, 32, 32]).astype(np.float32) * 0.01)])
 def test_cell_lenet(input_data):
     """

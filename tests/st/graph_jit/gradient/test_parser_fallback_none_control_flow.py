@@ -39,7 +39,6 @@ class NoneNet(nn.Cell):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('x', [np.array([1.2, 1.3, 1.1]).astype(np.float32)])
