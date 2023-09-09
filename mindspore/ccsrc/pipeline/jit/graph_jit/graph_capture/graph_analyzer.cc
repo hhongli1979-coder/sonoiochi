@@ -22,6 +22,9 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
+
+const int kMsFlagSet = AObject::kMsFlagGradFunc | AObject::kMsFlagStandardFunc | AObject::kMsFlagShardFunc |
+                       AObject::kMsFlagVmapFunc | AObject::kMsFlagJitFunc;
 static bool IsRepeatWithoutSideEffect(ValueNode *v, bool repeat_attr_item_access);
 
 static bool CheckBuildTupleRepeatable(ValueNode *value, bool repeat_attr_item_access) {
@@ -109,9 +112,7 @@ bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
     }
     // don't pass unknown callable to graph
     bool is_known_func = f->GetType() == AObject::kTypeCell || f->GetType() == AObject::kTypePrimitive;
-    bool is_ms_support_func =
-      f->TestMsFlag(AObject::kMsFlagGradFunc | AObject::kMsFlagStandardFunc | AObject::kMsFlagShardFunc |
-                    AObject::kMsFlagVmapFunc | AObject::kMsFlagJitFunc);
+    bool is_ms_support_func = f->TestMsFlag(kMsFlagSet);
     if (!is_known_func && !is_ms_support_func) {
       return false;
     }
@@ -285,9 +286,12 @@ void GraphAnalyzer::Analyze() {
 bool GraphAnalyzer::HasTensorOperation() const {
   bool has_tensor_cal = false;
   for (auto i : info_.captured_locals.values) {
-    AObject::Type type = i->getVobj()->GetType();
+    AObject *value = i->getVobj();
     int op = i->getOpcode();
-    if (type == AObject::kTypeTensor && !Utils::IsLoadOp(op)) {
+    if (Utils::IsCallOp(op)) {
+      return true;
+    }
+    if (Utils::IsBinaryMathOp(op) && value->GetType() == AObject::kTypeTensor) {
       has_tensor_cal = true;
       break;
     }

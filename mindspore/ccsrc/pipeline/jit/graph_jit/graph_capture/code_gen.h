@@ -106,7 +106,9 @@ class CodeGenerator {
    * return used globals
    **/
   static py::object generateCode(const AbstractNodeList &list, Code *);
-  static void print(const InstrNode *list_beg);
+
+  // debug function
+  static void Print(const AbstractNode *list_beg, const char *marker_info);
 
   // alloc id to code object
   static void setId(Code *c) {
@@ -199,9 +201,6 @@ class CodeGenerator {
 
   // new locals
   int nlocals_;
-
-  // max stack size after inline and break graph
-  int co_stacksize_;
 
   // code status
   bool code_changed_;

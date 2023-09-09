@@ -40,6 +40,7 @@ enum OpcodeFlag {
   kNoSideEffect = 1 << 8,
   kLoad = 1 << 9,
   kMsUnsupported = 1 << 10,  // mindspore support operation
+  kBinaryMath = 1 << 11,     //+,-,*,**,/,//,@,&,|,^,<<,>>
 };
 
 struct Opcode {

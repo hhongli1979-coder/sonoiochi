@@ -146,12 +146,7 @@ static PyCodeObject *TransformCode(const CodeGenerator::Code &ccode) {
 }
 
 CodeGenerator::CodeGenerator(Graph *g, GraphAnalyzer::CapturedInfo &info)
-    : instrs_({nullptr, nullptr}),
-      graph_(g),
-      captured_info_(info),
-      nlocals_(g->getNlocals()),
-      co_stacksize_(g->GetStackSize()),
-      code_changed_(false) {
+    : graph_(g), captured_info_(info), nlocals_(g->getNlocals()), code_changed_(false) {
   make_func_handler_ = py::reinterpret_steal<py::object>(PyCFunction_New(&makeFuncHandlerDef, nullptr));
 
   processGraph(this->graph_);
@@ -230,10 +225,7 @@ void CodeGenerator::inlineCall(CallNode *call_node, int local_off) {
     tmp->setOpcode(NOP);
   }
   // maybe builtin func
-  int t;
-  t = call_node->getStackSize() + call_node->getSubGraph()->GetStackSize();
-  co_stacksize_ = t > co_stacksize_ ? t : co_stacksize_;
-  t = local_off + call_node->getSubGraph()->getNlocals();
+  int t = local_off + call_node->getSubGraph()->getNlocals();
   nlocals_ = t > nlocals_ ? t : nlocals_;
   if (call_node->GetGraph()->getInstrs().size()) {
     inlined_call_.push_back(call_node->getSubGraph());
@@ -288,6 +280,49 @@ AbstractNodeList CodeGenerator::copyInstrList(const AbstractNodeList &instrs) {
   return new_list;
 }
 
+static int GetOpcodeMaxStackEffect(int op, int arg, bool jump) {
+  int off;
+#if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 8
+  off = PyCompile_OpcodeStackEffect(op, arg);
+#else
+  off = PyCompile_OpcodeStackEffectWithJump(op, arg, jump ? 1 : -1);
+#endif
+  return off;
+}
+
+/**
+ * Calculate max stack size, and set stack position for each instruction node to node->marker_
+ *
+ * \param sp start of stack depth
+ * \param list instruct nodes list
+ * \param clear_marker=true clear nodes marker
+ * \return max depth of stack, or -1 if stack out of bound
+ */
+static int CalculateStackSize(const AbstractNodeList &list, int sp = 0) {
+  std::unordered_map<AbstractNode *, int> blocks;
+  int max_depth = 0;
+  AbstractNode *head = list.head();
+  for (auto i = head; sp >= 0 && i; i = i->getNext()) {
+    InstrNode *instr = reinterpret_cast<InstrNode *>(i);
+    int op = instr->getOpcode();
+    int arg = instr->getOparg();
+    AbstractNode *jump = i->getJump();
+    auto iter = blocks.find(i);
+    if (iter != blocks.end()) {
+      sp = iter->second;
+    }
+    i->marker_ = sp;
+    if (jump != nullptr) {
+      iter = blocks.find(jump);
+      int jump_sp = sp + GetOpcodeMaxStackEffect(op, arg, true);
+      blocks[jump] = (iter == blocks.end()) ? jump_sp : std::max(iter->second, jump_sp);
+    }
+    sp += GetOpcodeMaxStackEffect(op, arg, false);
+    max_depth = std::max(sp, max_depth);
+  }
+  return sp < 0 ? -1 : max_depth;
+}
+
 static int InstrSize(unsigned int oparg) { return oparg <= 0xff ? 1 : oparg <= 0xffff ? 2 : oparg <= 0xffffff ? 3 : 4; }
 
 static void insert_EXTENDED_ARG(InstrNode *list_beg) {
@@ -315,35 +350,34 @@ static void insert_EXTENDED_ARG(InstrNode *list_beg) {
   } while (re_calc);
 }
 
+static void SetGlobal(InstrNode *n, const py::dict &used_globals) {
+  MS_EXCEPTION_IF_CHECK_FAIL(strlen(n->getName()) && n->GetGraph(), "check LOAD_GLOBAL node" + n->to_str());
+  PyObject *dict = n->GetGraph()->GetGlobals().ptr();
+  PyObject *val = PyDict_GetItemString(dict, n->getName());
+  if (val == nullptr) {
+    return;
+  }
+  char buf[20];
+  snprintf(buf, sizeof(buf), "%p", val);  // hex string
+  n->setName(buf);
+  py::str key(buf);
+  if (!used_globals.contains(key)) {
+    used_globals[key] = val;
+  }
+}
+
 py::object CodeGenerator::generateCode(const AbstractNodeList &list, Code *ccode) {
   ccode->co_names.clear();
   ccode->co_consts.clear();
   ccode->co_code.clear();
   py::dict used_globals;
 
-  // collect names, consts, globals, rewrite index, delete unused instrs
-  for (auto n = reinterpret_cast<InstrNode *>(list.head()); n; n = reinterpret_cast<InstrNode *>(n->getNext())) {
+  for (auto i = list.head(); i; i = i->getNext()) {
+    InstrNode *n = reinterpret_cast<InstrNode *>(i);
     // collect globals, names, consts, and rewrite oparg
     int op = n->getOpcode();
     if (op == LOAD_GLOBAL && n->GetGraph()) {
-      MS_EXCEPTION_IF_CHECK_FAIL(strlen(n->getName()), "check");
-      auto key = py::str(n->getName());
-      // NOTE: will call __get__, __hash__ method
-      auto obj = py::reinterpret_steal<py::object>(PyObject_GetItem(n->GetGraph()->GetGlobals().ptr(), key.ptr()));
-      if (obj.ptr() == nullptr) {
-        // builtin
-        PyErr_Clear();
-      } else {
-        std::string s = n->GetGraph()->getModuleName();
-        s.append(n->getName());
-        py::str kobj(s.c_str());
-        {  // debug
-          auto tmp = PyDict_GetItem(used_globals.ptr(), key.ptr());
-          MS_EXCEPTION_IF_CHECK_FAIL(tmp == nullptr || tmp == obj.ptr(), "duplicate key !");
-        }
-        PyDict_SetItem(used_globals.ptr(), kobj.ptr(), obj.ptr());
-        n->setName(s.c_str());
-      }
+      SetGlobal(n, used_globals);
     }
     if (Utils::IsNameRelated(op)) {
       MS_EXCEPTION_IF_CHECK_FAIL(strlen(n->getName()), "check");
@@ -356,6 +390,12 @@ py::object CodeGenerator::generateCode(const AbstractNodeList &list, Code *ccode
       ccode->co_consts.insert({o, ccode->co_consts.size()});
       n->setOparg(ccode->co_consts[o]);
     }
+    MS_EXCEPTION_IF_CHECK_FAIL(op != LOAD_METHOD && op != CALL_METHOD, "must be rewrite to LOAD_ATTR, CALL_FUNCTION");
+  }
+  ccode->co_stacksize = CalculateStackSize(list);
+  if (ccode->co_stacksize < 0) {
+    CodeGenerator::Print(reinterpret_cast<InstrNode *>(list.head()), "sp");
+    MS_LOG(EXCEPTION) << "check instruction list, computer stack size failed";
   }
 
   insert_EXTENDED_ARG(reinterpret_cast<InstrNode *>(list.head()));
@@ -388,7 +428,7 @@ PyCodeObject *CodeGenerator::MakeCodeObj() {
   Code ccode = {origin_co->co_argcount,
                 origin_co->co_kwonlyargcount,
                 nlocals_,
-                co_stacksize_,
+                0,
                 origin_co->co_flags,
                 origin_co->co_firstlineno,
                 getNfrees(),
@@ -571,18 +611,15 @@ AbstractNodeList CodeGenerator::callSubList(const AbstractNodeList &list, int in
                                             const std::set<int> &deletes, const std::set<int> &visit_cells,
                                             JitCompileResults::State stat) {
   MS_EXCEPTION_IF_CHECK_FAIL(in_stack >= 0 && out_stack >= 0, "check");
-  co_stacksize_ = std::max(co_stacksize_, in_stack + static_cast<int>(inputs.size()));
-  co_stacksize_ =
-    std::max(co_stacksize_, out_stack + static_cast<int>(outputs.size()) + 2);  // restore frame BINARY_SUBSCR
 
   // code info
   PyCodeObject *origin_co = this->graph_->getCodeObj();
-  PyObject *file_name = list.head()->GetGraph()->getCodeObj()->co_filename;
+  PyObject *file_name = origin_co->co_filename;
   Code ccode = {
     in_stack + static_cast<int>(inputs.size()),                 // co_argcount
     0,                                                          // co_kwonlyargcount
     0,                                                          // co_nlocals, will set by generateNewInstrs
-    co_stacksize_,                                              // co_stacksize
+    0,                                                          // co_stacksize
     (origin_co->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS)),     // co_flags
     (reinterpret_cast<InstrNode *>(list.head()))->getLineNo(),  // co_firstlineno
     static_cast<int>(visit_cells.size()),                       // nfrees
@@ -648,6 +685,18 @@ AbstractNodeList CodeGenerator::callSubList(const AbstractNodeList &list, int in
 
 AbstractNodeList CodeGenerator::callSubListWithReturn(const AbstractNodeList &list, int stack_off,
                                                       const FrameStates &f) {
+  AbstractNode *node = list.head();
+  for (int nodes_count = 4; node && nodes_count > 0; node = node->getNext(), --nodes_count) {
+    InstrNode *instr = reinterpret_cast<InstrNode *>(node);
+    if (Utils::IsCallOp(instr->getOpcode())) {
+      break;
+    }
+  }
+  if (node == nullptr) {
+    // too few nodes, maybe only return
+    return copyInstrList(list);
+  }
+
   std::set<int> reads, unused, cell_visit;
   build_rws(reinterpret_cast<InstrNode *>(list.head()), &reads, &unused, &unused, &cell_visit, f);
   unused.clear();
@@ -697,8 +746,6 @@ void CodeGenerator::CutoffBytecodesIfGraphBreak() {
   if (this->graph_->Config().GetBoolConfig(GraphJitConfig::kPrintLastFrameIfBreakGraph)) {
     f.print();
   }
-
-  nlocals_ = std::max(1, nlocals_);
   f.ResizeLocal(nlocals_);
 
   // no operations captured, break at code start
@@ -955,6 +1002,9 @@ bool CodeGenerator::breakAtInterpretBlocks(InstrNode *stop_trace_at, const Frame
   if (block_end == nullptr) {
     return false;
   }
+  if (block_end == instrs_.back()) {
+    return true;
+  }
   AbstractNodeList fall_block;
   instrs_.cutList(block_end->getNext(), &fall_block);
   // reset jump
@@ -1205,7 +1255,7 @@ AbstractNodeList CodeGenerator::reshapeGraphBytecodes(std::unordered_map<ValueNo
     argc,                                                        // co_argcount
     0,                                                           // co_kwonlyargcount
     static_cast<int>(graph_local_map->size()),                   // co_nlocals
-    co_stacksize_,                                               // co_stacksize
+    0,                                                           // co_stacksize
     (origin_co->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS)),      // co_flags
     origin_co->co_firstlineno,                                   // co_firstlineno
     0,                                                           // nfrees
@@ -1255,10 +1305,6 @@ static void collectAliveValue(const FrameStates &last_frame, const std::set<int>
 AbstractNodeList CodeGenerator::reshapeCapturedBytecodes(const FrameStates &last_frame, const std::set<int> &outputs,
                                                          ValueNode *ret_v) {
   const auto &nodes = this->captured_info_;
-  // subgraph stack size, load graph outputs
-  co_stacksize_ = std::max((size_t)co_stacksize_, outputs.size() + last_frame.GetStacks().size());
-  // load arguments and make function
-  co_stacksize_ = std::max((size_t)co_stacksize_, nodes.captured_locals.inputs.size() + 4);
 
   std::set<ValueNode *> alive_v;
   collectAliveValue(last_frame, outputs, ret_v, &alive_v);
@@ -1371,9 +1417,9 @@ bool CodeGenerator::TryToBreakGraphIfUnsupported() {
   return true;
 }
 
-void CodeGenerator::print(const InstrNode *list_beg) {
-  for (const InstrNode *n = list_beg; n; n = reinterpret_cast<InstrNode *>(n->getNext())) {
-    GRAPH_JIT_LOG_F("%s\n", n->to_str().c_str());
+void CodeGenerator::Print(const AbstractNode *list_beg, const char *marker_info) {
+  for (auto i = list_beg; i; i = i->getNext()) {
+    GRAPH_JIT_LOG_F("%s %s:%d\n", i->to_str().c_str(), marker_info, i->marker_);
   }
   GRAPH_JIT_LOG_F("\n");
 }

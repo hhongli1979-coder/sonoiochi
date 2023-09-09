@@ -71,6 +71,7 @@ class Utils {
   static bool IsGeneralNoSideEffectOp(int op);
   static bool IsLoadOp(int op);
   static bool IsMsUnsupported(int op);
+  static bool IsBinaryMathOp(int op);
 
   static PyFrameObject *PrepareFrame(PyObject *callable, PyObject *args, PyObject *kwargs);
 
