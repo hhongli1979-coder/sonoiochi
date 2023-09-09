@@ -69,11 +69,7 @@ void ConvertObjectToTensors(const py::dict &dict, transform::TensorOrderMap *con
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     bool enable_ge = context_ptr->backend_policy() == "ge";
-    bool is_train = false;
-    if (anf_graph->has_attr("phase")) {
-      std::string phase = anf_graph->get_attr("phase")->ToString();
-      is_train = phase == "train";
-    }
+    bool is_train = GetPhasePrefix() == "train";
     if (enable_ge && !is_train) {
       infer = true;
     }
