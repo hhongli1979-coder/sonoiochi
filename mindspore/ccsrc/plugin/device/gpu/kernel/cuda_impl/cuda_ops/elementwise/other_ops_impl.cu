@@ -15,77 +15,77 @@
  */
 #include <unsupported/Eigen/SpecialFunctions>
 #include <limits>
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/eltwise_ops_func.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elt_unary_impl.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elt_binary_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_ops_func.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_ops_common.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_ops_impl.cuh"
 
 template <typename Type>
-struct UnaryFunc<ElwiseOpType::kErfinv, Type, Type> {
+struct UnaryFunc<ElementwiseOpType::kErfinv, Type, Type> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE Type operator()(const Type val) const { return erfinv(val); }
 };
 
 template <>
-struct UnaryFunc<ElwiseOpType::kErfinv, float, float> {
+struct UnaryFunc<ElementwiseOpType::kErfinv, float, float> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE float operator()(const float val) const { return erfinvf(val); }
 };
 
 template <>
-struct UnaryFunc<ElwiseOpType::kErfinv, half, half> {
+struct UnaryFunc<ElementwiseOpType::kErfinv, half, half> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE half operator()(const half val) const { return __float2half(erfinvf(__half2float(val))); }
 };
-REGISTER_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElwiseOpType::kErfinv);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElementwiseOpType::kErfinv);
 
 template <typename Type>
-struct UnaryFunc<ElwiseOpType::kErf, Type, Type> {
+struct UnaryFunc<ElementwiseOpType::kErf, Type, Type> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE Type operator()(const Type val) const { return erf(val); }
 };
 
 template <>
-struct UnaryFunc<ElwiseOpType::kErf, float, float> {
+struct UnaryFunc<ElementwiseOpType::kErf, float, float> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE float operator()(const float val) const { return erff(val); }
 };
 
 template <>
-struct UnaryFunc<ElwiseOpType::kErf, half, half> {
+struct UnaryFunc<ElementwiseOpType::kErf, half, half> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE half operator()(const half val) const { return __float2half(erff(__half2float(val))); }
 };
-REGISTER_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElwiseOpType::kErf);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElementwiseOpType::kErf);
 
 template <typename Type>
-struct UnaryFunc<ElwiseOpType::kErfc, Type, Type> {
+struct UnaryFunc<ElementwiseOpType::kErfc, Type, Type> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE Type operator()(const Type val) const { return erfc(val); }
 };
 
 template <>
-struct UnaryFunc<ElwiseOpType::kErfc, float, float> {
+struct UnaryFunc<ElementwiseOpType::kErfc, float, float> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE float operator()(const float val) const { return erfcf(val); }
 };
 
 template <>
-struct UnaryFunc<ElwiseOpType::kErfc, half, half> {
+struct UnaryFunc<ElementwiseOpType::kErfc, half, half> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE half operator()(const half val) const { return __float2half(erfcf(__half2float(val))); }
 };
-REGISTER_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElwiseOpType::kErfc);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElementwiseOpType::kErfc);
 
 template <typename Type>
-struct UnaryFunc<ElwiseOpType::kInvert, Type, Type> {
+struct UnaryFunc<ElementwiseOpType::kInvert, Type, Type> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE Type operator()(const Type val) const { return ~val; }
 };
-REGISTER_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElwiseOpType::kInvert);
-REGISTER_UNARY_OP_CUDA_FUNC_INT_TYPE(ElwiseOpType::kInvert);
-REGISTER_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElwiseOpType::kInvert);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElementwiseOpType::kInvert);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_INT_TYPE(ElementwiseOpType::kInvert);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElementwiseOpType::kInvert);
 template <typename Type>
-struct UnaryFunc<ElwiseOpType::kSign, Type, Type> {
+struct UnaryFunc<ElementwiseOpType::kSign, Type, Type> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE Type operator()(const Type val) const {
     return val < Type(0.0) ? Type(-1.0) : (val > Type(0.0) ? Type(1.0) : Type(0.0));
@@ -93,10 +93,10 @@ struct UnaryFunc<ElwiseOpType::kSign, Type, Type> {
 };
 
 template <typename Type>
-struct UnaryFunc<ElwiseOpType::kSign, Complex<Type>, Complex<Type>> {
+struct UnaryFunc<ElementwiseOpType::kSign, Complex<Type>, Complex<Type>> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE Complex<Type> operator()(const Complex<Type> val) const {
-    Type sum = cuda::elwise::Sqrt<Type>(val.real() * val.real() + val.imag() * val.imag());
+    Type sum = cuda::elementwise::Sqrt<Type>(val.real() * val.real() + val.imag() * val.imag());
     if (sum != static_cast<Type>(0.0)) {
       return Complex<Type>(val.real() / sum, val.imag() / sum);
     } else {
@@ -104,22 +104,22 @@ struct UnaryFunc<ElwiseOpType::kSign, Complex<Type>, Complex<Type>> {
     }
   }
 };
-REGISTER_UNARY_OP_CUDA_FUNC_INT_TYPE(ElwiseOpType::kSign);
-REGISTER_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElwiseOpType::kSign);
-REGISTER_UNARY_OP_CUDA_FUNC_COMPLEX_TYPE(ElwiseOpType::kSign);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_INT_TYPE(ElementwiseOpType::kSign);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElementwiseOpType::kSign);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_COMPLEX_TYPE(ElementwiseOpType::kSign);
 template <typename Type>
-struct UnaryFunc<ElwiseOpType::kNeg, Type, Type> {
+struct UnaryFunc<ElementwiseOpType::kNeg, Type, Type> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE Type operator()(const Type val) const { return Type(-1) * val; }
 };
-REGISTER_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElwiseOpType::kNeg);
-REGISTER_UNARY_OP_CUDA_FUNC_INT_TYPE(ElwiseOpType::kNeg);
-REGISTER_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElwiseOpType::kNeg);
-REGISTER_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElwiseOpType::kNeg);
-REGISTER_UNARY_OP_CUDA_FUNC_COMPLEX_TYPE(ElwiseOpType::kNeg);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElementwiseOpType::kNeg);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_INT_TYPE(ElementwiseOpType::kNeg);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElementwiseOpType::kNeg);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElementwiseOpType::kNeg);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_COMPLEX_TYPE(ElementwiseOpType::kNeg);
 
 template <typename Type>
-struct UnaryFunc<ElwiseOpType::kReciprocal, Type, Type> {
+struct UnaryFunc<ElementwiseOpType::kReciprocal, Type, Type> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE Type operator()(const Type val) const {
     if (val != Type(0)) {
@@ -128,59 +128,59 @@ struct UnaryFunc<ElwiseOpType::kReciprocal, Type, Type> {
     return std::numeric_limits<Type>::max() + Type(1);
   }
 };
-REGISTER_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElwiseOpType::kReciprocal);
-REGISTER_UNARY_OP_CUDA_FUNC_INT_TYPE(ElwiseOpType::kReciprocal);
-REGISTER_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElwiseOpType::kReciprocal);
-REGISTER_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElwiseOpType::kReciprocal);
-REGISTER_UNARY_OP_CUDA_FUNC_COMPLEX_TYPE(ElwiseOpType::kReciprocal);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElementwiseOpType::kReciprocal);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_INT_TYPE(ElementwiseOpType::kReciprocal);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElementwiseOpType::kReciprocal);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElementwiseOpType::kReciprocal);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_COMPLEX_TYPE(ElementwiseOpType::kReciprocal);
 
 template <typename Type>
-struct UnaryFunc<ElwiseOpType::kExpm1, Type, Type> {
+struct UnaryFunc<ElementwiseOpType::kExpm1, Type, Type> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE Type operator()(const Type val) const { return expm1(val); }
 };
 template <typename Type>
-struct UnaryFunc<ElwiseOpType::kExpm1, Complex<Type>, Complex<Type>> {
+struct UnaryFunc<ElementwiseOpType::kExpm1, Complex<Type>, Complex<Type>> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE Complex<Type> operator()(const Complex<Type> val) const { return exp(val) - Complex<Type>(1.0); }
 };
 template <>
-struct UnaryFunc<ElwiseOpType::kExpm1, float, float> {
+struct UnaryFunc<ElementwiseOpType::kExpm1, float, float> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE float operator()(const float val) const { return expm1f(val); }
 };
 template <>
-struct UnaryFunc<ElwiseOpType::kExpm1, half, half> {
+struct UnaryFunc<ElementwiseOpType::kExpm1, half, half> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE half operator()(const half val) const { return __float2half(expm1f(__half2float(val))); }
 };
-REGISTER_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElwiseOpType::kExpm1);
-REGISTER_UNARY_OP_CUDA_FUNC_COMPLEX_TYPE(ElwiseOpType::kExpm1);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElementwiseOpType::kExpm1);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_COMPLEX_TYPE(ElementwiseOpType::kExpm1);
 template <typename Type>
-struct UnaryFunc<ElwiseOpType::kOnesLike, Type, Type> {
+struct UnaryFunc<ElementwiseOpType::kOnesLike, Type, Type> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE Type operator()(const Type val) const { return Type(1.0); }
 };
-REGISTER_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElwiseOpType::kOnesLike);
-REGISTER_UNARY_OP_CUDA_FUNC_INT_TYPE(ElwiseOpType::kOnesLike);
-REGISTER_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElwiseOpType::kOnesLike);
-REGISTER_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElwiseOpType::kOnesLike);
-REGISTER_UNARY_OP_CUDA_FUNC_COMPLEX_TYPE(ElwiseOpType::kOnesLike);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElementwiseOpType::kOnesLike);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_INT_TYPE(ElementwiseOpType::kOnesLike);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElementwiseOpType::kOnesLike);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElementwiseOpType::kOnesLike);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_COMPLEX_TYPE(ElementwiseOpType::kOnesLike);
 template <>
-struct UnaryFunc<ElwiseOpType::kLogicalNot, bool, bool> {
+struct UnaryFunc<ElementwiseOpType::kLogicalNot, bool, bool> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE bool operator()(const bool val) const { return !val; }
 };
-REGISTER_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElwiseOpType::kLogicalNot);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElementwiseOpType::kLogicalNot);
 
 template <typename In0_t, typename In1_t, typename Out_t>
-struct BinaryFunc<ElwiseOpType::kZeta, In0_t, In1_t, Out_t> {
+struct BinaryFunc<ElementwiseOpType::kZeta, In0_t, In1_t, Out_t> {
   DEVICE_HOST BinaryFunc() {}
   DEVICE Out_t operator()(const In0_t val0, const In1_t val1) const {
     return Eigen::internal::scalar_zeta_op<Out_t>()(val0, val1);
   }
 };
-template CUDA_LIB_EXPORT cudaError_t BinaryOpsCudaFunc<ElwiseOpType::kZeta, float, float, float>(
+template CUDA_LIB_EXPORT cudaError_t ElementwiseOpsBinaryCudaFunc<ElementwiseOpType::kZeta, float, float, float>(
   const size_t num, const float *in0, const float *in1, float *out, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t BinaryOpsCudaFunc<ElwiseOpType::kZeta, double, double, double>(
+template CUDA_LIB_EXPORT cudaError_t ElementwiseOpsBinaryCudaFunc<ElementwiseOpType::kZeta, double, double, double>(
   const size_t num, const double *in0, const double *in1, double *out, cudaStream_t cuda_stream);

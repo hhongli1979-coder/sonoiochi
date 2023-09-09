@@ -25,6 +25,7 @@
 #include "mindspore/core/ops/sparse_dense_cwise_mul.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "plugin/device/gpu/kernel/sparse/sparse_dense_cwise_operation_gpu_kernel.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_pub_func.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -109,7 +110,7 @@ int SparseDenseCwiseOperationGpuKernelMod::Resize(const BaseOperatorPtr &base_op
                                                            inputs.at(kIndex1)->GetDeviceShapeAdaptively().end());
   std::vector<int64_t> shape_shape = std::vector<int64_t>(inputs.at(kIndex2)->GetDeviceShapeAdaptively().begin(),
                                                           inputs.at(kIndex2)->GetDeviceShapeAdaptively().end());
-  std::vector<int64_t> dense_shape = std::vector<int64_t>(inputs.at(kIndex3)->GetDeviceShapeAdaptively().begin(),
+  dense_shape_ = std::vector<int64_t>(inputs.at(kIndex3)->GetDeviceShapeAdaptively().begin(),
                                                           inputs.at(kIndex3)->GetDeviceShapeAdaptively().end());
 
   if (indices_shape.size() != INPUT_DIMS_2) {
@@ -158,6 +159,8 @@ bool SparseDenseCwiseOperationGpuKernelMod::LaunchKernel(const std::vector<Addre
   int64_t *x1_shape = GetDeviceAddress<int64_t>(inputs, kIndex2);
   T *x2 = GetDeviceAddress<T>(inputs, kIndex3);
   T *y = GetDeviceAddress<T>(outputs, kIndex0);
+  T* x2_broadcast_ptr = x2;
+
 
   int64_t dense_dims_ = static_cast<int64_t>(dense_shape_.size());
   std::vector<int64_t> x1_shape_host(dimension_);
@@ -192,13 +195,7 @@ bool SparseDenseCwiseOperationGpuKernelMod::LaunchKernel(const std::vector<Addre
   for (size_t i = 0; i < static_cast<size_t>(dimension_); i++) {
     sparse_shape[i] = static_cast<int64_t>(x1_shape_host[i]);
   }
-  bool isNotNeedBcast_ = (dense_shape_ == sparse_shape || dense_num_ == 1);
-  if (isNotNeedBcast_) {
-    auto status = CalSparseDenseCwiseOperationNoBcastCompute(op_func_type_, x1_indices, x1_values, x1_shape, x2, y,
-                                                             dimension_, value_num_, dense_dims_, device_id_,
-                                                             reinterpret_cast<cudaStream_t>(stream_ptr_));
-    CHECK_CUDA_STATUS(status, kernel_name_);
-  } else if (dense_dims_ <= dimension_) {
+  if (dense_dims_ <= dimension_) {
     size_t offset_x = sparse_shape.size() - dense_shape_.size();
     for (size_t i = 0; i < dense_shape_.size(); ++i) {
       i_[i + offset_x] = dense_shape_[i];
@@ -217,10 +214,8 @@ bool SparseDenseCwiseOperationGpuKernelMod::LaunchKernel(const std::vector<Addre
         return false;
       }
     }
-
-    auto status = CalSparseDenseCwiseOperationBcastCompute(op_func_type_, x1_indices, x1_values, x1_shape, x2, y, i_,
-                                                           o_, dimension_, value_num_, device_id_,
-                                                           reinterpret_cast<cudaStream_t>(stream_ptr_));
+    auto status = UnaryOpWithBroadcastCudaFunc<BroadcastOpType::kCopy, T, T>(o_, i_, x2,
+                                                                            x2_broadcast_ptr, cuda_stream_);
     CHECK_CUDA_STATUS(status, kernel_name_);
   } else {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', dims of 'x2' should be smaller or equal to Number of"
@@ -228,6 +223,11 @@ bool SparseDenseCwiseOperationGpuKernelMod::LaunchKernel(const std::vector<Addre
                   << "but got dims of dense:" << dense_dims_ << "dims of sparse:" << dimension_ << ".";
     return false;
   }
+
+    auto status = CalSparseDenseCwiseOperationNoBcastCompute(op_func_type_, x1_indices, x1_values, x1_shape, x2_broadcast_ptr, y,
+                                                             dimension_, value_num_, dense_dims_, device_id_,
+                                                             reinterpret_cast<cudaStream_t>(stream_ptr_));
+    CHECK_CUDA_STATUS(status, kernel_name_);
 
   return true;
 }

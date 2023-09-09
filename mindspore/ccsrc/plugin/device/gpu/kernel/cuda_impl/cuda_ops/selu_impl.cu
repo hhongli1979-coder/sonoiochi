@@ -17,7 +17,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/selu_impl.cuh"
 #include "include/cuda_fp16.h"
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementswise_pub_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_vectorized_impl.cuh"
 template <typename T, typename IsInteger = void>
 struct SeLUFunctor {
   T scale_;
@@ -53,7 +53,7 @@ template <typename T>
 cudaError_t CalculateSeLU(const T *input, size_t input_elements, float scale_dot_alpha, float scale, T *output,
                           const uint32_t &device_id, cudaStream_t cuda_stream) {
   SeLUFunctor<T> functor{scale, scale_dot_alpha};
-  cuda::elementwise::Unary(functor, (uint)(input_elements), output, input, cuda_stream);
+  cuda::elementwise::UnaryInUnaryOut(functor, (uint)(input_elements), output, input, cuda_stream);
   return GetCudaStatus();
 }
 

@@ -18,32 +18,12 @@
 #include <cub/cub.cuh>
 #include <algorithm>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_to_impl.cuh"
 
 struct BoolToSize {
   typedef size_t index_type;
 
   __device__ index_type operator()(bool x) const { return x ? 1 : 0; }
 };
-
-__device__ __forceinline__ size_t Index(const size_t &index, const size_t &dim) { return dim == 1 ? 0 : index; }
-
-// BroadcastTo
-template <typename T>
-__global__ void GetResultKernel(size_t dim_size, size_t output_num, UnaryBroadcastStrideInfo strides,
-                                T *input_grad_addr, T *broadcasted_input_grad_addr) {
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < output_num; pos += blockDim.x * gridDim.x) {
-    int64_t cur_out_idx = 0;
-    size_t cur_pos = pos;
-    size_t inp_pos = 0;
-    for (int idx = 0; idx < dim_size; ++idx) {
-      cur_out_idx = cur_pos / strides.output_stride[idx];
-      inp_pos += cur_out_idx * strides.input_stride[idx];
-      cur_pos -= cur_out_idx * strides.output_stride[idx];
-    }
-    MsAtomicAdd(input_grad_addr + inp_pos, broadcasted_input_grad_addr[pos]);
-  }
-}
 
 template <typename T>
 __global__ void MaskedSelectGradKernel(T *broadcasted_input_grad_ptr, const size_t *index_ptr, T *output_grad_ptr,
@@ -59,32 +39,11 @@ __global__ void MaskedSelectGradKernel(T *broadcasted_input_grad_ptr, const size
 }
 
 template <typename T>
-cudaError_t MaskedSelectGrad(T *input_grad_ptr, bool *mask_ptr, size_t *index_ptr,
-                             const std::vector<int64_t> input_shape, const std::vector<int64_t> mask_shape,
-                             const std::vector<int64_t> broadcast_shape, T *input_broadcast_grad_ptr,
-                             bool *mask_broadcast_ptr, T *output_grad_ptr, size_t device_id, cudaStream_t cuda_stream) {
-  const bool *last_mask = nullptr;
-  size_t dim_size = broadcast_shape.size();
-  UnaryBroadcastStrideInfo input_strides = UnaryBroadcastCalStride(dim_size, input_shape, broadcast_shape);
-  UnaryBroadcastStrideInfo mask_strides = UnaryBroadcastCalStride(dim_size, mask_shape, broadcast_shape);
-  size_t output_num = 1;
-  for (auto val : broadcast_shape) {
-    output_num *= val;
-  }
-
-  // broadcast the mask_ptr
-  if (mask_broadcast_ptr != nullptr) {
-    size_t thread_num = output_num > 1024 ? 1024 : output_num;
-    BroadcastToCpyCuda<<<CUDA_BLOCKS_CAL(device_id, output_num, thread_num), thread_num, 0, cuda_stream>>>(
-      dim_size, output_num, mask_strides, mask_ptr, mask_broadcast_ptr);
-    last_mask = mask_broadcast_ptr;
-  } else {
-    last_mask = mask_ptr;
-  }
-
+cudaError_t MaskedSelectGrad(size_t output_num,T *input_grad_ptr, bool *mask_ptr, size_t *index_ptr,
+                              T *output_grad_ptr, T * input_broadcast_grad_ptr, cudaStream_t cuda_stream) {
   // using cub to calculate prefix sum of 01 transformed sequence
   BoolToSize op;
-  cub::TransformInputIterator<size_t, BoolToSize, const bool *> iter(last_mask, op);
+  cub::TransformInputIterator<size_t, BoolToSize, const bool *> iter(mask_ptr, op);
   size_t temp_storage_bytes = 0;
   (void)cub::DeviceScan::InclusiveSum(nullptr, temp_storage_bytes, iter, index_ptr, output_num, cuda_stream);
   void *d_temp_storage = nullptr;
@@ -95,8 +54,6 @@ cudaError_t MaskedSelectGrad(T *input_grad_ptr, bool *mask_ptr, size_t *index_pt
   if (input_broadcast_grad_ptr != nullptr) {
     MaskedSelectGradKernel<<<GET_BLOCKS(output_num), GET_THREADS, 0, cuda_stream>>>(input_broadcast_grad_ptr, index_ptr,
                                                                                     output_grad_ptr, output_num);
-    GetResultKernel<<<GET_BLOCKS(output_num), GET_THREADS, 0, cuda_stream>>>(dim_size, output_num, input_strides,
-                                                                             input_grad_ptr, input_broadcast_grad_ptr);
   } else {
     MaskedSelectGradKernel<<<GET_BLOCKS(output_num), GET_THREADS, 0, cuda_stream>>>(input_grad_ptr, index_ptr,
                                                                                     output_grad_ptr, output_num);
@@ -105,47 +62,36 @@ cudaError_t MaskedSelectGrad(T *input_grad_ptr, bool *mask_ptr, size_t *index_pt
   return GetCudaStatus();
 }
 
-template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<uint8_t>(
-  uint8_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, uint8_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, uint8_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<uint16_t>(
-  uint16_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, uint16_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, uint16_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<uint32_t>(
-  uint32_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, uint32_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, uint32_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<uint64_t>(
-  uint64_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, uint64_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, uint64_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<int8_t>(
-  int8_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, int8_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, int8_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<int16_t>(
-  int16_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, int16_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, int16_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<int32_t>(
-  int32_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, int32_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, int32_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<int64_t>(
-  int64_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, int64_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, int64_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<half>(
-  half *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, half *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, half *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<float>(
-  float *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, float *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, float *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<double>(
-  double *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, double *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, double *output_ptr, size_t device_id, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<uint8_t>(size_t output_num,
+  uint8_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, 
+   uint8_t *output_grad_ptr,  uint8_t * input_broadcast_grad_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<uint16_t>(size_t output_num,
+  uint16_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, 
+   uint16_t *output_grad_ptr,  uint16_t * input_broadcast_grad_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<uint32_t>(size_t output_num,
+  uint32_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, 
+   uint32_t *output_grad_ptr, uint32_t * input_broadcast_grad_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<uint64_t>(size_t output_num,
+  uint64_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, 
+   uint64_t *output_grad_ptr, uint64_t * input_broadcast_grad_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<int8_t>(size_t output_num,
+  int8_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, 
+   int8_t *output_grad_ptr, int8_t * input_broadcast_grad_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<int16_t>(size_t output_num,
+  int16_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, 
+   int16_t *output_grad_ptr, int16_t * input_broadcast_grad_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<int32_t>(size_t output_num,
+  int32_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, 
+   int32_t *output_grad_ptr, int32_t * input_broadcast_grad_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<int64_t>(size_t output_num,
+  int64_t *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, 
+   int64_t *output_grad_ptr, int64_t * input_broadcast_grad_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<half>(size_t output_num,
+  half *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, 
+   half *output_grad_ptr, half * input_broadcast_grad_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<float>(size_t output_num,
+  float *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, 
+   float *output_grad_ptr, float * input_broadcast_grad_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelectGrad<double>(size_t output_num,
+  double *input_grad_ptr, bool *mask_ptr, size_t *index_ptr, 
+   double *output_grad_ptr, double * input_broadcast_grad_ptr, cudaStream_t cuda_stream);

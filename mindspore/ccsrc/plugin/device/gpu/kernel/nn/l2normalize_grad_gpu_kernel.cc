@@ -138,14 +138,9 @@ bool L2NormalizeGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
   }
   GetMaxWithEpsAndValue(workspace_size_list_[0] / sizeof(T), epsilon_, reduce_workspace_addr,
                         reinterpret_cast<cudaStream_t>(stream_ptr));
-  std::vector<int64_t> simplified_in0_shape;
-  std::vector<int64_t> simplified_in1_shape;
-  std::vector<int64_t> simplified_out_shape;
-  SimplifyBinaryBroadcastShape(output_shape_, output_shape_, output_shape_, &simplified_in0_shape,
-                               &simplified_in1_shape, &simplified_out_shape);
-  BinaryOpWithBroadcastCudaFunc<BinaryOpType::kMul, T, T, T>(false, simplified_in0_shape, simplified_in1_shape,
-                                                             simplified_out_shape, y_addr, dy_addr, dx_addr, device_id_,
-                                                             reinterpret_cast<cudaStream_t>(stream_ptr));
+  auto status = BinaryOpWithBroadcastCudaFunc<BroadcastOpType::kMul, T, T, T>(
+    output_shape_, output_shape_, output_shape_, y_addr, dy_addr, dx_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
+  CHECK_CUDA_STATUS(status, kernel_name_);
 
   if (all_match_) {
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
@@ -170,23 +165,18 @@ bool L2NormalizeGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
     }
   }
 
-  SimplifyBinaryBroadcastShape(rhs_shape_, lhs_shape_, output_shape_, &simplified_in0_shape, &simplified_in1_shape,
-                               &simplified_out_shape);
-  bool is_broadcast = IsBinaryBroadcast(simplified_in0_shape, simplified_in1_shape);
-  BinaryOpWithBroadcastCudaFunc<BinaryOpType::kMul, T, T, T>(
-    is_broadcast, simplified_in0_shape, simplified_in1_shape, simplified_out_shape, reduce_y_dy_workspace_addr, y_addr,
-    dx_addr, device_id_, reinterpret_cast<cudaStream_t>(stream_ptr));
-  SimplifyBinaryBroadcastShape(output_shape_, output_shape_, output_shape_, &simplified_in0_shape,
-                               &simplified_in1_shape, &simplified_out_shape);
-  BinaryOpWithBroadcastCudaFunc<BinaryOpType::kSub, T, T, T>(false, simplified_in0_shape, simplified_in1_shape,
-                                                             simplified_out_shape, dy_addr, dx_addr, dx_addr,
-                                                             device_id_, reinterpret_cast<cudaStream_t>(stream_ptr));
-  SimplifyBinaryBroadcastShape(output_shape_, rhs_shape_, output_shape_, &simplified_in0_shape, &simplified_in1_shape,
-                               &simplified_out_shape);
-  is_broadcast = IsBinaryBroadcast(simplified_in0_shape, simplified_in1_shape);
-  BinaryOpWithBroadcastCudaFunc<BinaryOpType::kRealDiv, T, T, T>(
-    is_broadcast, simplified_in0_shape, simplified_in1_shape, simplified_out_shape, dx_addr, reduce_workspace_addr,
-    dx_addr, device_id_, reinterpret_cast<cudaStream_t>(stream_ptr));
+  status = BinaryOpWithBroadcastCudaFunc<BroadcastOpType::kMul, T, T, T>(rhs_shape_, lhs_shape_, output_shape_,
+                                                                         reduce_y_dy_workspace_addr, y_addr, dx_addr,
+                                                                         reinterpret_cast<cudaStream_t>(stream_ptr));
+  CHECK_CUDA_STATUS(status, kernel_name_);
+
+  status = BinaryOpWithBroadcastCudaFunc<BroadcastOpType::kSub, T, T, T>(
+    rhs_shape_, lhs_shape_, output_shape_, dy_addr, dx_addr, dx_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
+  CHECK_CUDA_STATUS(status, kernel_name_);
+  status = BinaryOpWithBroadcastCudaFunc<BroadcastOpType::kRealDiv, T, T, T>(
+    output_shape_, rhs_shape_, output_shape_, dx_addr, reduce_workspace_addr, dx_addr,
+    reinterpret_cast<cudaStream_t>(stream_ptr));
+  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 

@@ -21,6 +21,7 @@
 #include <algorithm>
 #include "mindspore/core/abstract/utils.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/masked_select_grad_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_pub_func.cuh"
 #include "kernel/common_utils.h"
 
 namespace mindspore {
@@ -210,17 +211,35 @@ bool MaskedSelectGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &i
     cudaMemsetAsync(input_grad_ptr, 0, outputs[kIndex0]->size, reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "MaskedSelectGradGpuKernelMod cudaMemSet Failed");
 
+  auto status = cudaSuccess;
   if (input_broadcast_) {
     CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemsetAsync(input_broadcast_grad_ptr, 0, broadcast_size_ * input_type_size_,
                                                       reinterpret_cast<cudaStream_t>(cuda_stream_)),
                                       "MaskedSelectGradGpuKernelMod cudaMemSet Failed");
   }
 
-  // kernel
-  auto status =
-    MaskedSelectGrad(input_grad_ptr, mask_ptr, index_ptr, input_shape_, mask_shape_, broadcast_shape_,
-                     input_broadcast_grad_ptr, mask_broadcast_ptr, output_grad_ptr, device_id_, cuda_stream_);
+  T* real_input_grad_ptr = input_ptr;
+  bool* real_mask_ptr = mask_ptr;
+  if (mask_broadcast_ptr != nullptr) {
+    status = UnaryOpWithBroadcastCudaFunc<BroadcastOpType::kCopy, bool, bool>(mask_shape_, broadcast_shape_, mask_ptr,
+                                                                     mask_broadcast_ptr, cuda_stream_);
+    real_mask_ptr = mask_broadcast_ptr;
+  }
+
+  size_t output_num = 1;
+  for (auto val : broadcast_shape_) {
+    output_num *= val;
+  }
+  status =
+    MaskedSelectGrad(output_num, real_input_grad_ptr, real_mask_ptr, index_ptr, output_grad_ptr, input_broadcast_grad_ptr, cuda_stream_);
   CHECK_CUDA_STATUS(status, kernel_name_);
+
+  if (input_broadcast_grad_ptr != nullptr) {
+     BinaryOpWithBroadcastCudaFunc<BroadcastOpType::kAdd, T, T, T>(input_shape_, broadcast_shape_, input_shape_,
+                                                                   real_input_grad_ptr, input_broadcast_grad_ptr,
+                                                                   real_input_grad_ptr, cuda_stream_);
+     CHECK_CUDA_STATUS(status, kernel_name_);
+  }
   return true;
 }
 

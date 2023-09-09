@@ -25,8 +25,7 @@
 #include <algorithm>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/eltwise_ops_impl.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/eltwise_ops_type.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_pub_func.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -55,10 +54,10 @@ class ElementwiseOpsGpuKernel : public NativeGpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
-  template <ElwiseOpType Op, typename Inp_t, typename Out_t>
+  template <ElementwiseOpType Op, typename Inp_t, typename Out_t>
   bool UnaryLaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
 
-  template <ElwiseOpType Op, typename In0_t, typename In1_t, typename Out_t>
+  template <ElementwiseOpType Op, typename In0_t, typename In1_t, typename Out_t>
   bool BinaryLaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                           const std::vector<kernel::AddressPtr> &outputs);
 

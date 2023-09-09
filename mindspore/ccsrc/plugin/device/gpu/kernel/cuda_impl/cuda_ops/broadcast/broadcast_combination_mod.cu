@@ -1,0 +1,84 @@
+/**
+ * Copyright 2023 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_ops_common.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_ops_impl.cuh"
+
+template <typename T>
+struct BinaryFunc<BroadcastOpType::kMod, T, T, T, typename std::is_integral<T>::type> {
+  DEVICE_HOST BinaryFunc() {}
+  DEVICE T operator()(const T &lhs, const T &rhs) const { return lhs % rhs; }
+};
+template <typename T>
+struct BinaryFunc<BroadcastOpType::kMod, T, T, T, typename std::is_floating_point<T>::type> {
+  DEVICE_HOST BinaryFunc() {}
+  DEVICE T operator()(const T &lhs, const T &rhs) const { return fmod(lhs, rhs); }
+};
+template <>
+struct BinaryFunc<BroadcastOpType::kMod, half, half, half> {
+  DEVICE_HOST BinaryFunc() {}
+  DEVICE half operator()(const half &lhs, const half &rhs) const {
+    return __float2half(fmod(__half2float(lhs), __half2float(rhs)));
+  }
+};
+REGISTER_BROADCAST_BINARY_OP_CUDA_FUNC_FLOAT_TYPE(BroadcastOpType::kMod);
+REGISTER_BROADCAST_BINARY_OP_CUDA_FUNC_INT_TYPE(BroadcastOpType::kMod);
+
+template <typename T>
+struct BinaryFunc<BroadcastOpType::kFloorMod, T, T, T, typename std::is_floating_point<T>::type> {
+  DEVICE_HOST BinaryFunc() {}
+  DEVICE T operator()(const T &lhs, const T &rhs) const { return lhs - floor(lhs / rhs) * rhs; }
+};
+template <>
+struct BinaryFunc<BroadcastOpType::kFloorMod, half, half, half> {
+  DEVICE_HOST BinaryFunc() {}
+  DEVICE half operator()(const half &lhs, const half &rhs) const {
+    float l = __half2float(lhs);
+    float r = __half2float(rhs);
+    return __float2half_rn(l - floorf(l / r) * r);
+  }
+};
+
+template <typename T>
+struct BinaryFunc<BroadcastOpType::kFloorMod, T, T, T, typename std::is_integral<T>::type> {
+  DEVICE_HOST BinaryFunc() {}
+  DEVICE T operator()(const T &lhs, const T &rhs) const {
+    T res = lhs - floor(static_cast<float>(lhs) / static_cast<float>(rhs)) * rhs;
+    return res;
+  }
+};
+REGISTER_BROADCAST_BINARY_OP_CUDA_FUNC_FLOAT_TYPE(BroadcastOpType::kFloorMod);
+REGISTER_BROADCAST_BINARY_OP_CUDA_FUNC_INT_TYPE(BroadcastOpType::kFloorMod);
+
+template <typename T>
+struct BinaryFunc<BroadcastOpType::kTruncateMod, T, T, T> {
+  DEVICE_HOST BinaryFunc() {}
+  DEVICE T operator()(const T &lhs, const T &rhs) const {
+    T res = static_cast<T>(lhs - static_cast<int>(lhs / rhs) * rhs);
+    return res;
+  }
+};
+template <>
+struct BinaryFunc<BroadcastOpType::kTruncateMod, half, half, half> {
+  DEVICE_HOST BinaryFunc() {}
+  DEVICE half operator()(const half &lhs, const half &rhs) const {
+    float l = __half2float(lhs);
+    float r = __half2float(rhs);
+    float res = l - static_cast<int>(l / r) * r;
+    return __float2half_rn(res);
+  }
+};
+REGISTER_BROADCAST_BINARY_OP_CUDA_FUNC_FLOAT_TYPE(BroadcastOpType::kTruncateMod);
+REGISTER_BROADCAST_BINARY_OP_CUDA_FUNC_INT_TYPE(BroadcastOpType::kTruncateMod);

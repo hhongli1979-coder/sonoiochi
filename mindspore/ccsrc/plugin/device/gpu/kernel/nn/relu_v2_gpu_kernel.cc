@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/gpu/kernel/nn/relu_v2_gpu_kernel.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/relu_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/relu_v2_impl.cuh"
 
 namespace mindspore {
 namespace kernel {

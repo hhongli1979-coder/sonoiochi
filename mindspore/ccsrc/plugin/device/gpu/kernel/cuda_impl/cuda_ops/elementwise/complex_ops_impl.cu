@@ -13,52 +13,63 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/eltwise_ops_func.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elt_unary_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_ops_func.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_ops_common.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_ops_impl.cuh"
 
 template <typename Inp_t, typename Out_t>
-struct UnaryFunc<ElwiseOpType::kConj, Inp_t, Out_t> {
+struct UnaryFunc<ElementwiseOpType::kConj, Inp_t, Out_t> {
   DEVICE_HOST UnaryFunc() {}
-  DEVICE Out_t operator()(const Inp_t val) const { return cuda::elwise::Conj<Out_t>(val); }
+  DEVICE Out_t operator()(const Inp_t val) const { return cuda::elementwise::Conj<Out_t>(val); }
 };
-REGISTER_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElwiseOpType::kConj);
-REGISTER_UNARY_OP_CUDA_FUNC_INT_TYPE(ElwiseOpType::kConj);
-REGISTER_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElwiseOpType::kConj);
-REGISTER_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElwiseOpType::kConj);
-REGISTER_UNARY_OP_CUDA_FUNC_COMPLEX_TYPE(ElwiseOpType::kConj);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElementwiseOpType::kConj);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_INT_TYPE(ElementwiseOpType::kConj);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElementwiseOpType::kConj);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElementwiseOpType::kConj);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_COMPLEX_TYPE(ElementwiseOpType::kConj);
 template <typename Inp_t, typename Out_t>
-struct UnaryFunc<ElwiseOpType::kReal, Inp_t, Out_t> {
+struct UnaryFunc<ElementwiseOpType::kReal, Inp_t, Out_t> {
   DEVICE_HOST UnaryFunc() {}
-  DEVICE Out_t operator()(const Inp_t val) const { return cuda::elwise::Real<Inp_t, Out_t>(val); }
+  DEVICE Out_t operator()(const Inp_t val) const { return cuda::elementwise::Real<Inp_t, Out_t>(val); }
 };
 
 // Complex<T> to T
-#define REGISTER_UNARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(Op)                                \
-  template CUDA_LIB_EXPORT cudaError_t UnaryOpsCudaFunc<Op, Complex<float>, float>(     \
-    const size_t num, const Complex<float> *inp, float *out, cudaStream_t cuda_stream); \
-  template CUDA_LIB_EXPORT cudaError_t UnaryOpsCudaFunc<Op, Complex<double>, double>(   \
+#define REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(Op)                             \
+  template CUDA_LIB_EXPORT cudaError_t ElementwiseOpsUnaryCudaFunc<Op, Complex<float>, float>(   \
+    const size_t num, const Complex<float> *inp, float *out, cudaStream_t cuda_stream);          \
+  template CUDA_LIB_EXPORT cudaError_t ElementwiseOpsUnaryCudaFunc<Op, Complex<double>, double>( \
     const size_t num, const Complex<double> *inp, double *out, cudaStream_t cuda_stream)
 
-REGISTER_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElwiseOpType::kReal);
-REGISTER_UNARY_OP_CUDA_FUNC_INT_TYPE(ElwiseOpType::kReal);
-REGISTER_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElwiseOpType::kReal);
-REGISTER_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElwiseOpType::kReal);
-REGISTER_UNARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(ElwiseOpType::kReal);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElementwiseOpType::kReal);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_INT_TYPE(ElementwiseOpType::kReal);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElementwiseOpType::kReal);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElementwiseOpType::kReal);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(ElementwiseOpType::kReal);
 template <typename Inp_t, typename Out_t>
-struct UnaryFunc<ElwiseOpType::kImag, Inp_t, Out_t> {
+struct UnaryFunc<ElementwiseOpType::kImag, Inp_t, Out_t> {
   DEVICE_HOST UnaryFunc() {}
-  DEVICE Out_t operator()(const Inp_t val) const { return cuda::elwise::Imag<Inp_t, Out_t>(val); }
+  DEVICE Out_t operator()(const Inp_t val) const { return cuda::elementwise::Imag<Inp_t, Out_t>(val); }
 };
-REGISTER_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElwiseOpType::kImag);
-REGISTER_UNARY_OP_CUDA_FUNC_INT_TYPE(ElwiseOpType::kImag);
-REGISTER_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElwiseOpType::kImag);
-REGISTER_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElwiseOpType::kImag);
-REGISTER_UNARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(ElwiseOpType::kImag);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElementwiseOpType::kImag);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_INT_TYPE(ElementwiseOpType::kImag);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElementwiseOpType::kImag);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElementwiseOpType::kImag);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(ElementwiseOpType::kImag);
 template <typename Inp_t, typename Out_t>
-struct UnaryFunc<ElwiseOpType::kComplexAbs, Inp_t, Out_t> {
+struct UnaryFunc<ElementwiseOpType::kComplexAbs, Inp_t, Out_t> {
   DEVICE_HOST UnaryFunc() {}
   DEVICE Out_t operator()(const Inp_t val) const {
-    return cuda::elwise::Sqrt<Out_t>(val.real() * val.real() + val.imag() * val.imag());
+    return cuda::elementwise::Sqrt<Out_t>(val.real() * val.real() + val.imag() * val.imag());
   }
 };
-REGISTER_UNARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(ElwiseOpType::kComplexAbs);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_MIX_COMPLEX_TYPE(ElementwiseOpType::kComplexAbs);
+
+template <typename Inp_t, typename Out_t>
+struct UnaryFunc<ElementwiseOpType::kCopy, Inp_t, Out_t> {
+  DEVICE_HOST UnaryFunc() {}
+  DEVICE Out_t operator()(const Inp_t val) const { return val; }
+};
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_BOOL_TYPE(ElementwiseOpType::kCopy);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_INT_TYPE(ElementwiseOpType::kCopy);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_UINT_TYPE(ElementwiseOpType::kCopy);
+REGISTER_ELEMENTWISE_UNARY_OP_CUDA_FUNC_FLOAT_TYPE(ElementwiseOpType::kCopy);

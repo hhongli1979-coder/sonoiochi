@@ -18,7 +18,7 @@
 #include <iostream>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cast_impl.cuh"
 #include "include/cuda_fp16.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementswise_pub_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_vectorized_impl.cuh"
 
 template <typename S, typename T>
 struct CastFunctor {
@@ -137,7 +137,7 @@ struct CastFunctor<int8_t, half> {
 template <typename S, typename T>
 cudaError_t Cast(const int input_size, const S *input, T *output, cudaStream_t cuda_stream) {
   CastFunctor<S, T> functor;
-  cuda::elementwise::Unary(functor, (uint)(input_size), output, input, cuda_stream);
+  cuda::elementwise::UnaryInUnaryOut(functor, (uint)(input_size), output, input, cuda_stream);
   return GetCudaStatus();
 }
 

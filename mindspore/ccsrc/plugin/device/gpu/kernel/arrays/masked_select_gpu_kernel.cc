@@ -23,6 +23,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/masked_select_impl.cuh"
 #include "kernel/common_utils.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_pub_func.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -173,25 +174,39 @@ bool MaskedSelectGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
   auto index_ptr = GetDeviceAddress<size_t>(workspace, kIndex0);  // save prefix sum of mask
   MS_EXCEPTION_IF_NULL(index_ptr);
 
-  T *input_broadcast_ptr = nullptr;    // save broadcast result of input
-  bool *mask_broadcast_ptr = nullptr;  // save broadcast result of mask
+  T *input_broadcast_ptr = input_ptr;    // save broadcast result of input
+  bool *mask_broadcast_ptr = mask_ptr;  // save broadcast result of mask
+  auto status = cudaSuccess;
   if (input_broadcast_) {
     input_broadcast_ptr = GetDeviceAddress<T>(workspace, kIndex1);
     MS_EXCEPTION_IF_NULL(input_broadcast_ptr);
+    status = UnaryOpWithBroadcastCudaFunc<BroadcastOpType::kCopy, T, T>(input_shape_, broadcast_shape_, input_ptr,
+                                                                        input_broadcast_ptr, cuda_stream_);
+    CHECK_CUDA_STATUS(status, kernel_name_);
+
     if (mask_broadcast_) {
       mask_broadcast_ptr = GetDeviceAddress<bool>(workspace, kIndex2);
       MS_EXCEPTION_IF_NULL(mask_broadcast_ptr);
+      status = UnaryOpWithBroadcastCudaFunc<BroadcastOpType::kCopy, bool, bool>(mask_shape_, broadcast_shape_, mask_ptr,
+                                                                              mask_broadcast_ptr, cuda_stream_);
+      CHECK_CUDA_STATUS(status, kernel_name_);
     }
   } else if (mask_broadcast_) {
     mask_broadcast_ptr = GetDeviceAddress<bool>(workspace, kIndex1);
     MS_EXCEPTION_IF_NULL(mask_broadcast_ptr);
+          status = UnaryOpWithBroadcastCudaFunc<BroadcastOpType::kCopy, bool, bool>(mask_shape_, broadcast_shape_, mask_ptr,
+                                                                              mask_broadcast_ptr, cuda_stream_);
+      CHECK_CUDA_STATUS(status, kernel_name_);
   }
   auto output_ptr = GetDeviceAddress<T>(outputs, kIndex0);
   MS_EXCEPTION_IF_NULL(output_ptr);
 
+  size_t output_num = 1;
+  for (auto val : broadcast_shape_) {
+    output_num *= val;
+  }
   // kernel
-  auto status = MaskedSelect(input_ptr, mask_ptr, index_ptr, input_shape_, mask_shape_, broadcast_shape_,
-                             input_broadcast_ptr, mask_broadcast_ptr, output_ptr, device_id_, cuda_stream_);
+  status = MaskedSelect(output_num, input_broadcast_ptr, mask_broadcast_ptr, index_ptr, output_ptr, cuda_stream_);
   CHECK_CUDA_STATUS(status, kernel_name_);
 
   // The last element of index_ptr is the final output size of MaskedSelect.

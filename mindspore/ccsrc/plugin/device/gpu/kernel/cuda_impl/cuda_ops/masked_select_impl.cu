@@ -18,7 +18,6 @@
 #include <cub/cub.cuh>
 #include <algorithm>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_to_impl.cuh"
 
 template <typename T>
 using Complex = mindspore::utils::Complex<T>;
@@ -44,40 +43,11 @@ __global__ void MaskedSelectKernel(const T *input_ptr, const size_t *index_ptr, 
 }
 
 template <typename T>
-cudaError_t MaskedSelect(T *input_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-                         const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape,
-                         T *input_broadcast_ptr, bool *mask_broadcast_ptr, T *output_ptr, size_t device_id,
+cudaError_t MaskedSelect(size_t output_num, T *input_ptr, bool *mask_ptr, size_t *index_ptr, T *output_ptr,
                          cudaStream_t cuda_stream) {
-  const T *last_input = nullptr;
-  const bool *last_mask = nullptr;
-  size_t dim_size = broadcast_shape.size();
-  UnaryBroadcastStrideInfo input_strides = UnaryBroadcastCalStride(dim_size, input_shape, broadcast_shape);
-  UnaryBroadcastStrideInfo mask_strides = UnaryBroadcastCalStride(dim_size, mask_shape, broadcast_shape);
-  size_t output_num = 1;
-  for (auto val : broadcast_shape) {
-    output_num *= val;
-  }
-  size_t thread_num = output_num > 1024 ? 1024 : output_num;
-
-  if (input_broadcast_ptr != nullptr) {
-    BroadcastToCpyCuda<<<CUDA_BLOCKS_CAL(device_id, output_num, thread_num), thread_num, 0, cuda_stream>>>(
-      dim_size, output_num, input_strides, input_ptr, input_broadcast_ptr);
-    last_input = input_broadcast_ptr;
-  } else {
-    last_input = input_ptr;
-  }
-
-  if (mask_broadcast_ptr != nullptr) {
-    BroadcastToCpyCuda<<<CUDA_BLOCKS_CAL(device_id, output_num, thread_num), thread_num, 0, cuda_stream>>>(
-      dim_size, output_num, mask_strides, mask_ptr, mask_broadcast_ptr);
-    last_mask = mask_broadcast_ptr;
-  } else {
-    last_mask = mask_ptr;
-  }
-
   // using cub to calculate prefix sum of 01 transformed sequence
   BoolToSize op;
-  cub::TransformInputIterator<size_t, BoolToSize, const bool *> iter(last_mask, op);
+  cub::TransformInputIterator<size_t, BoolToSize, const bool *> iter(mask_ptr, op);
   size_t temp_storage_bytes = 0;
   (void)cub::DeviceScan::InclusiveSum(nullptr, temp_storage_bytes, iter, index_ptr, output_num, cuda_stream);
   void *d_temp_storage = nullptr;
@@ -85,73 +55,50 @@ cudaError_t MaskedSelect(T *input_ptr, bool *mask_ptr, size_t *index_ptr, const 
   (void)cub::DeviceScan::InclusiveSum(d_temp_storage, temp_storage_bytes, iter, index_ptr, output_num, cuda_stream);
 
   // Extract the first index to appear and transform into output index
-  MaskedSelectKernel<<<GET_BLOCKS(output_num), GET_THREADS, 0, cuda_stream>>>(last_input, index_ptr, output_ptr,
+  MaskedSelectKernel<<<GET_BLOCKS(output_num), GET_THREADS, 0, cuda_stream>>>(input_ptr, index_ptr, output_ptr,
                                                                               output_num);
   (void)cudaFree(d_temp_storage);
   return GetCudaStatus();
 }
 
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<uint8_t>(
-  uint8_t *input_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, uint8_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, uint8_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<uint16_t>(
-  uint16_t *input_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, uint16_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, uint16_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<uint32_t>(
-  uint32_t *input_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, uint32_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, uint32_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<uint64_t>(
-  uint64_t *input_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, uint64_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, uint64_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<int8_t>(
-  int8_t *input_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, int8_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, int8_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<int16_t>(
-  int16_t *input_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, int16_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, int16_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<int32_t>(
-  int32_t *input_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, int32_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, int32_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<int64_t>(
-  int64_t *input_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, int64_t *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, int64_t *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<half>(half *input_ptr, bool *mask_ptr, size_t *index_ptr,
-                                                        const std::vector<int64_t> input_shape,
-                                                        const std::vector<int64_t> mask_shape,
-                                                        const std::vector<int64_t> broadcast_shape,
-                                                        half *input_broadcast_ptr, bool *mask_broadcast_ptr,
-                                                        half *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<float>(float *input_ptr, bool *mask_ptr, size_t *index_ptr,
-                                                         const std::vector<int64_t> input_shape,
-                                                         const std::vector<int64_t> mask_shape,
-                                                         const std::vector<int64_t> broadcast_shape,
-                                                         float *input_broadcast_ptr, bool *mask_broadcast_ptr,
-                                                         float *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<double>(
-  double *input_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape, double *input_broadcast_ptr,
-  bool *mask_broadcast_ptr, double *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<bool>(bool *input_ptr, bool *mask_ptr, size_t *index_ptr,
-                                                        const std::vector<int64_t> input_shape,
-                                                        const std::vector<int64_t> mask_shape,
-                                                        const std::vector<int64_t> broadcast_shape,
-                                                        bool *input_broadcast_ptr, bool *mask_broadcast_ptr,
-                                                        bool *output_ptr, size_t device_id, cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<Complex<float>>(
-  Complex<float> *input_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape,
-  Complex<float> *input_broadcast_ptr, bool *mask_broadcast_ptr, Complex<float> *output_ptr, size_t device_id,
-  cudaStream_t cuda_stream);
-template CUDA_LIB_EXPORT cudaError_t MaskedSelect<Complex<double>>(
-  Complex<double> *input_ptr, bool *mask_ptr, size_t *index_ptr, const std::vector<int64_t> input_shape,
-  const std::vector<int64_t> mask_shape, const std::vector<int64_t> broadcast_shape,
-  Complex<double> *input_broadcast_ptr, bool *mask_broadcast_ptr, Complex<double> *output_ptr, size_t device_id,
-  cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<uint8_t>(size_t output_num, uint8_t *input_ptr, bool *mask_ptr,
+                                                           size_t *index_ptr, uint8_t *output_ptr,
+                                                           cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<uint16_t>(size_t output_num, uint16_t *input_ptr, bool *mask_ptr,
+                                                            size_t *index_ptr, uint16_t *output_ptr,
+                                                            cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<uint32_t>(size_t output_num, uint32_t *input_ptr, bool *mask_ptr,
+                                                            size_t *index_ptr, uint32_t *output_ptr,
+                                                            cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<uint64_t>(size_t output_num, uint64_t *input_ptr, bool *mask_ptr,
+                                                            size_t *index_ptr, uint64_t *output_ptr,
+                                                            cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<int8_t>(size_t output_num, int8_t *input_ptr, bool *mask_ptr,
+                                                          size_t *index_ptr, int8_t *output_ptr,
+                                                          cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<int16_t>(size_t output_num, int16_t *input_ptr, bool *mask_ptr,
+                                                           size_t *index_ptr, int16_t *output_ptr,
+                                                           cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<int32_t>(size_t output_num, int32_t *input_ptr, bool *mask_ptr,
+                                                           size_t *index_ptr, int32_t *output_ptr,
+                                                           cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<int64_t>(size_t output_num, int64_t *input_ptr, bool *mask_ptr,
+                                                           size_t *index_ptr, int64_t *output_ptr,
+                                                           cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<half>(size_t output_num, half *input_ptr, bool *mask_ptr,
+                                                        size_t *index_ptr, half *output_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<float>(size_t output_num, float *input_ptr, bool *mask_ptr,
+                                                         size_t *index_ptr, float *output_ptr,
+                                                         cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<double>(size_t output_num, double *input_ptr, bool *mask_ptr,
+                                                          size_t *index_ptr, double *output_ptr,
+                                                          cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<bool>(size_t output_num, bool *input_ptr, bool *mask_ptr,
+                                                        size_t *index_ptr, bool *output_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<Complex<float>>(size_t output_num, Complex<float> *input_ptr,
+                                                                  bool *mask_ptr, size_t *index_ptr,
+                                                                  Complex<float> *output_ptr, cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t MaskedSelect<Complex<double>>(size_t output_num, Complex<double> *input_ptr,
+                                                                   bool *mask_ptr, size_t *index_ptr,
+                                                                   Complex<double> *output_ptr,
+                                                                   cudaStream_t cuda_stream);
