@@ -1029,6 +1029,12 @@ static bool CopyMonadArguments(const CNodePtr &primal_user, const CNodePtr &j_us
       manager->SetEdge(j_user, i, input);
       has_monad = true;
     } else if (input != j_user_inputs.at(i)) {
+      auto input_value_node = dyn_cast<ValueNode>(input);
+      auto j_user_input_value_node = dyn_cast<ValueNode>(j_user_inputs.at(i));
+      if (input_value_node != nullptr && j_user_input_value_node != nullptr &&
+          *(input_value_node->value()) == *(j_user_input_value_node->value())) {
+        continue;
+      }
       // Skip if there are different non-monad inputs.
       return false;
     }
