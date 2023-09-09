@@ -186,8 +186,8 @@ std::string ValueNode::to_str() const {
 
 std::string InstrNode::to_str() const {
   std::stringstream s;
-  s << this->AbstractNode::to_str() << "bci " << bci() << " lno " << getLineNo() << ' ' << Utils::GetOpName(getOpcode())
-    << ' ' << getOparg() << ' ' << getName();
+  s << this->AbstractNode::to_str() << " bci " << bci() << " lno " << getLineNo() << ' '
+    << Utils::GetOpName(getOpcode()) << ' ' << getOparg() << ' ' << getName();
   return s.str();
 }
 

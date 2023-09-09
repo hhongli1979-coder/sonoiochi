@@ -24,6 +24,7 @@
 #include "pipeline/jit/graph_jit/common.h"
 #include "pipeline/jit/graph_jit/graph_capture/loop_unrolling.h"
 #include "pipeline/jit/graph_jit/graph_capture/special_func_infer.h"
+#include "pipeline/jit/graph_jit/graph_guard/infer.h"
 
 namespace mindspore {
 namespace jit {
@@ -316,20 +317,19 @@ int CondIsTrue(ValueNode *cond) {
   // if tensor is result of math operation(+-*/...)
   AObject *cond_value = cond->getVobj();
   int ret = -1;
-  if (cond_value == nullptr) {
+  if (cond_value == nullptr || cond_value->GetPyObject().ptr() == nullptr) {
     return ret;
   }
   py::object value = cond_value->GetPyObject();
+  bool call_bool = true;
   if (cond_value->GetType() == AObject::kTypeTensor) {
-    py::object init_tensor = value.attr("init_flag");
-    // check tensor is initialized
-    if (init_tensor.ptr() == Py_True) {
-      ret = PyObject_IsTrue(value.ptr());
-    }
-  } else {
-    ret = PyObject_IsTrue(value.ptr());
+    AbstractTensor *tensor = static_cast<AbstractTensor *>(cond_value);
+    call_bool = tensor->IsStubTensor() || CheckTensorDataInitialized(value);
   }
-  PyErr_Clear();
+  if (call_bool) {
+    ret = PyObject_IsTrue(value.ptr());
+    PyErr_Clear();
+  }
   return ret;
 }
 
@@ -635,40 +635,37 @@ bool GraphBuilder::DoLocalAccess(const Instr &instr) {
 bool GraphBuilder::DoCellAccess(const Instr &instr) {
   int opcode = instr.op();
   int oparg = instr.arg();
+  ValueNode *node;
+  ValueNode *value;
+  PyObject *cell = frame_.Closure(oparg)->getVobj()->GetPyObject().ptr();
+  MS_EXCEPTION_IF_CHECK_FAIL(cell && PyCell_Check(cell), "must be a cell object");
   switch (opcode) {
     case LOAD_CLOSURE:
       push(frame_.Closure(oparg));
       break;
-    case LOAD_DEREF: {
-      ValueNode *n = loadDeref(oparg);
-      if (n != nullptr) {
-        push(n);
+    case LOAD_DEREF:
+      value = frame_.Closure(oparg)->getValue();
+      if (value != nullptr) {
+        push(value);
         break;
       }
-      AObject *o = nullptr;
-      if (frame_.Closure(oparg)->getVobj()->GetPyObject().ptr()) {
-        PyObject *obj = PyCell_GET(frame_.Closure(oparg)->getVobj()->GetPyObject().ptr());
-        o = AObject::Convert(obj);
-      }
-      n = NewValueNode(o, instr, {});
-      storeDeref(oparg, n);
-      push(n);
-      frame_.Closure(oparg)->addCellOper(n);
+      value = NewValueNode(AObject::Convert(PyCell_GET(cell)), instr, {});
+      push(value);
+      // first LOAD_DEREF
+      frame_.Closure(oparg)->setValue(value);
+      frame_.Closure(oparg)->addCellOper(value);
       break;
-    }
-    case STORE_DEREF: {
-      auto v = pop();
-      storeDeref(oparg, v);
-      ValueNode *n = NewValueNode(nullptr, instr, {v});
-      frame_.Closure(oparg)->addCellOper(n);
+    case STORE_DEREF:
+      value = pop();
+      node = NewValueNode(nullptr, instr, {value});
+      frame_.Closure(oparg)->setValue(value);
+      frame_.Closure(oparg)->addCellOper(node);
       break;
-    }
-    case DELETE_DEREF: {
-      storeDeref(oparg, &ValueNode::UnboundLocal);
-      ValueNode *n = NewValueNode(nullptr, instr, {});
-      frame_.Closure(oparg)->addCellOper(n);
+    case DELETE_DEREF:
+      node = NewValueNode(nullptr, instr, {});
+      frame_.Closure(oparg)->setValue(&ValueNode::UnboundLocal);
+      frame_.Closure(oparg)->addCellOper(node);
       break;
-    }
     default:
       return false;
   }
@@ -841,6 +838,7 @@ bool GraphBuilder::DoMakeFunction(const Instr &instr) {
   AObject *f = AObject::MakeFunction(CollectObjects(p), graph_->GetGlobals(), oparg);
   ValueNode *func = NewValueNode(f, instr, p);
   push(func);
+  // maybe has a side effect, current_block_->SetTrackResult(Block::kHasGlobalSideEffect);
   return true;
 }
 
@@ -983,23 +981,10 @@ bool GraphBuilder::DoImport(const Instr &instr) {
 }
 
 bool GraphBuilder::DoByteCode(const Instr &instr) {
-#ifdef DEBUG
-  int pos = this->frame_.GetStacks().size();
-#endif
   MS_EXCEPTION_IF_CHECK_FAIL(bytecode_meth_map_.find(instr.op()) != bytecode_meth_map_.end(),
                              "unknown opcode " + std::to_string(instr.op()));
   const auto func = bytecode_meth_map_.find(instr.op())->second;
   bool support = (this->*func)(instr);
-
-#ifdef DEBUG
-  if (support && !Utils::IsIfJump(instr.op())) {
-    int top = this->frame_.GetStacks().size();
-    int off = PyCompile_OpcodeStackEffect(instr.op(), instr.arg());
-    off = instr.op() == LOAD_METHOD ? off - 1 : off;  // LOAD_METHOD has been set LOAD_ATTR
-    off = instr.op() == CALL_METHOD ? off + 1 : off;  // CALL_METHOD has been set CALL_FUNCTION
-    MS_EXCEPTION_IF_CHECK_FAIL(top - pos == off, "check stack operation");
-  }
-#endif
   return support;
 }
 
@@ -1077,6 +1062,12 @@ static void FillInstrNode(Graph *g) {
       }
       if (Utils::IsCellAccessOp(instr.op())) {
         f.Closure(instr.arg())->addCellOper(n);
+      }
+      if (instr.op() == LOAD_METHOD) {
+        n->setOpcode(LOAD_ATTR);
+      }
+      if (instr.op() == CALL_METHOD) {
+        n->setOpcode(CALL_FUNCTION);
       }
       g->setInstr(instr.bci(), n);
       n->set_bci(instr.bci());
@@ -1177,15 +1168,6 @@ StopTraceReason GraphBuilder::BuildGraph(int depth) {
     if (current_block_->is_dead()) {
       continue;
     }
-    MS_EXCEPTION_IF_CHECK_FAIL(graph_->instr_map().find(cur_bci_) != graph_->instr_map().end(),
-                               "not found index:" + std::to_string(cur_bci_));
-    const auto &instr = *graph_->instr_map().find(cur_bci_)->second;
-    MS_ASSERT(cur_bci_ == instr.bci());
-    if (!DoByteCode(instr)) {
-      stop_trace_at = instr.bci();
-      ret = StopTraceReason::kStopTraceByteCode_Unsupported;
-      break;
-    }
     // check bb is loop header when bb tail
     if (current_block_->is_loop_head()) {
       ret = HandleLoop();
@@ -1193,6 +1175,15 @@ StopTraceReason GraphBuilder::BuildGraph(int depth) {
         return BuildGraph(depth);
       }
       stop_trace_at = current_block_->begin_ci();
+      break;
+    }
+    MS_EXCEPTION_IF_CHECK_FAIL(graph_->instr_map().find(cur_bci_) != graph_->instr_map().end(),
+                               "not found index:" + std::to_string(cur_bci_));
+    const auto &instr = *graph_->instr_map().find(cur_bci_)->second;
+    MS_ASSERT(cur_bci_ == instr.bci());
+    if (!DoByteCode(instr)) {
+      stop_trace_at = instr.bci();
+      ret = StopTraceReason::kStopTraceByteCode_Unsupported;
       break;
     }
     if (Utils::IsCallOp(instr.op())) {
@@ -1508,7 +1499,7 @@ bool GraphBuilder::UnpackCallExParams(std::vector<ValueNode *> *params, int extr
   AObject *seq = args_node->getVobj();
   AObject::Type seq_type = seq ? seq->GetType() : AObject::kTypeUnknown;
   bool generate_node = true;
-  if (args_node->getOpcode() == BUILD_TUPLE) {
+  if (args_node->getOpcode() == BUILD_TUPLE && seq) {
     params->insert(params->begin(), args_node->getInputs().begin(), args_node->getInputs().end());
     generate_node = false;
   } else if (seq_type != AObject::kTypeTuple && seq_type != AObject::kTypeList) {
@@ -1832,17 +1823,27 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
 
   // after store all params
   // cell2arg
-  for (int i = 0; i < PyTuple_GET_SIZE(co->co_cellvars); ++i) {
-    if (co->co_cell2arg != NULL && co->co_cell2arg[i] != CO_CELL_NOT_AN_ARG) {
-      Py_ssize_t arg = co->co_cell2arg[i];
-      extra_oper.push_back(NewInstrNode(LOAD_FAST, arg));
-      extra_oper.push_back(NewInstrNode(DELETE_FAST, arg));
-      ValueNode *n = NewValueNode(nullptr, STORE_DEREF, i, {frame->Local(arg)});
+  const Py_ssize_t ncells = PyTuple_GET_SIZE(co->co_cellvars);
+  const Py_ssize_t *c2a_arr = co->co_cell2arg;
+  for (int i = 0; c2a_arr != nullptr && i < ncells; ++i) {
+    if (c2a_arr[i] != CO_CELL_NOT_AN_ARG) {
+      Py_ssize_t arg_index = c2a_arr[i];
+      CellVarNode *cell_node = frame->Closure(i);
+      ValueNode *arg_node = frame->Local(arg_index);
+      frame->SetLocal(arg_index, &ValueNode::UnboundLocal);
+
+      PyObject *cell = cell_node->getVobj()->GetPyObject().ptr();
+      PyObject *cell_contents = arg_node->getVobj() ? arg_node->getVobj()->GetPyObject().inc_ref().ptr() : nullptr;
+      MS_EXCEPTION_IF_CHECK_FAIL(cell && PyCell_Check(cell) && PyCell_GET(cell) == nullptr, "must be a empty closure");
+
+      extra_oper.push_back(NewInstrNode(LOAD_FAST, arg_index));
+      ValueNode *n = NewValueNode(nullptr, STORE_DEREF, i, {arg_node});
       extra_oper.push_back(n);
-      frame->Closure(i)->setValue(frame->Local(arg));
-      frame->Closure(i)->addCellOper(n);
+
+      cell_node->addCellOper(n);
+      cell_node->setValue(arg_node);
+      Py_XSETREF(PyCell_GET(cell), cell_contents);
       call_node->AddParam(n);
-      frame->SetLocal(arg, &ValueNode::UnboundLocal);
     }
   }
   call_node->setExtraOper(reinterpret_cast<ValueNode *>(extra_oper.head()));
@@ -1907,7 +1908,7 @@ void GraphBuilder::ResolveClosure(const py::object &func_info, ValueNode *callab
   frame->ResizeClosure(ncells + nfrees);
   for (int i = 0; i < ncells; i++) {
     CellVarNode *n = graph_->allocator().NewNode<CellVarNode>(CellVarNode::CellVar);
-    n->setVobj(AObject::MakeAObject(AObject::kTypeAnyValue));
+    n->setVobj(AObject::Convert(py::reinterpret_steal<py::object>(PyCell_New(nullptr))));
     frame->SetClosure(i, n);
   }
   // track free variable
@@ -1916,6 +1917,7 @@ void GraphBuilder::ResolveClosure(const py::object &func_info, ValueNode *callab
     CellVarNode *freevar = nullptr;
     if (make_func) {
       ValueNode *tuple = *(callable_node->getInputs().end() - 3);
+      MS_EXCEPTION_IF_CHECK_FAIL(tuple->getOpcode() == BUILD_TUPLE, "unknown closure source");
       freevar = reinterpret_cast<CellVarNode *>(tuple->input(i));
     } else if (closure) {
       auto v = PyTuple_GET_ITEM(closure, i);

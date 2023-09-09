@@ -42,13 +42,13 @@ Graph::Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf)
     i->SetGraph(this);
   }
   Init();
-  auto pyname = PyDict_GetItem(globals, py::str("__name__").ptr());
+  auto pyname = PyDict_GetItemString(globals, "__name__");
   if (pyname) {
     module_name_ = PyUnicode_AsUTF8(pyname);
   } else {
     module_name_ = "";
+    PyErr_Clear();
   }
-  PyErr_Clear();
 
   if (conf_.GetBoolConfig(GraphJitConfig::kLoopUnrolling)) {
     LoopFinder loop_finder(this);

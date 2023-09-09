@@ -153,7 +153,7 @@ AbstractObjectBase::Type AbstractObjectBase::GetPyType(PyObject *o) {
 }
 
 AbstractObjectBase::Type AbstractObjectBase::GetMsType(PyTypeObject *tp) {
-  static const std::unordered_map<bool (*)(PyTypeObject *), AObject::Type> match_func = {
+  static const std::vector<std::pair<bool (*)(PyTypeObject *), AObject::Type>> match_func = {
     {IsStubTensorType, kTypeStubTensor},        {IsTensorTypeOrSubType, kTypeTensor},
     {IsCellListType, kTypeNNCellList},          {IsCellTypeOrSubType, kTypeCell},
     {IsPrimitiveTypeOrSubType, kTypePrimitive}, {IsMetaFuncGraphTypeOrSubType, kTypeMetaFuncGraph},
@@ -205,11 +205,10 @@ AObject *AbstractObjectBase::MakeFunction(const std::vector<AObject *> &args, co
   PyFunctionObject *func = reinterpret_cast<PyFunctionObject *>(f_handle.ptr());
   MS_EXCEPTION_IF_CHECK_FAIL(func, "MAKE_FUNCTION failed");
   if (oparg & 0x08) {
-    py::object closure = *(iter--);
-    PyCodeObject *co = reinterpret_cast<PyCodeObject *>(code);
-    if (closure.ptr() != nullptr && PyTuple_GET_SIZE(closure.ptr()) == PyTuple_GET_SIZE(co->co_freevars)) {
-      func->func_closure = closure.inc_ref().ptr();
-    }
+    func->func_closure = (*iter--).inc_ref().ptr();
+    Py_ssize_t nfrees = PyTuple_GET_SIZE(reinterpret_cast<PyCodeObject *>(code)->co_freevars);
+    bool is_valid = func->func_closure && nfrees == PyTuple_GET_SIZE(func->func_closure);
+    MS_EXCEPTION_IF_CHECK_FAIL(is_valid, "must be has python objects, and it is tuple of cell objects");
   }
   if (oparg & 0x04) {
     func->func_annotations = (*iter--).inc_ref().ptr();
@@ -330,6 +329,17 @@ AObject *AbstractObjectBase::BuildOperations(const std::vector<AObject *> &input
   return err ? Convert(nullptr) : res;
 }
 
+static bool SetUpdateOrAdd(AObject *container, AObject *arg, bool is_update) {
+  py::object set1 = container ? container->GetPyObject() : py::object();
+  py::object set2 = arg ? arg->GetPyObject() : py::object();
+  if (set1.ptr() == nullptr || set2.ptr() == nullptr) {
+    return false;
+  }
+  int success = is_update ? _PySet_Update(set1.ptr(), set2.ptr()) : PySet_Add(set1.ptr(), set2.ptr());
+  PyErr_Clear();
+  return success == -1 ? false : success;
+}
+
 AObject *AbstractObjectBase::MergeOperations(AObject *container, std::vector<AObject *> args, int opcode) {
   Type type = container ? container->GetPtrRealType() : kTypeUnknown;
   bool success = false;
@@ -349,17 +359,10 @@ AObject *AbstractObjectBase::MergeOperations(AObject *container, std::vector<AOb
     case MAP_ADD:
       success = type == kTypeDict && (static_cast<AbstractDict *>(container))->MapAdd(args[0], args[1]);
       break;
-    case SET_UPDATE:
-    case SET_ADD: {
-      py::object s = container->GetPyObject();
-      py::object i = args[0]->GetPyObject();
-      if (s.ptr() == nullptr || i.ptr() == nullptr) {
-        break;
-      }
-      success = opcode == SET_UPDATE ? _PySet_Update(s.ptr(), i.ptr()) : PySet_Add(s.ptr(), i.ptr());
-      PyErr_Clear();
+    case SET_UPDATE: /* fall-through */
+    case SET_ADD:
+      success = SetUpdateOrAdd(container, args[0], opcode == SET_UPDATE);
       break;
-    }
     default:
       break;
   }
@@ -677,8 +680,9 @@ py::object AbstractType::BuildInstance(const std::vector<py::object> &args, int 
     return py::object();
   }
   PyObject *const *vector_args = &PyTuple_GET_ITEM(pair.first.ptr(), 0);
+  Py_ssize_t kw_cnt = pair.second.ptr() == nullptr ? 0 : PyTuple_GET_SIZE(pair.second.ptr());
   Py_ssize_t nargs = PyTuple_GET_SIZE(pair.first.ptr());
-  PyObject *inst = PyObject_Vectorcall(value_.ptr(), vector_args, nargs, pair.second.ptr());
+  PyObject *inst = PyObject_Vectorcall(value_.ptr(), vector_args, nargs - kw_cnt, pair.second.ptr());
   CHECK_PYTHON_EXCEPTION(inst);
   return py::reinterpret_steal<py::object>(inst);
 }
@@ -1074,10 +1078,18 @@ py::object AbstractTensor::GetPyObject() {
 
 std::string AbstractTensor::ToString() const {
   std::stringstream s;
-  py::object dtype = value_.ptr() ? value_.attr("dtype") : py::object();
-  py::object shape = value_.ptr() ? value_.attr("shape") : py::object();
+  py::object dtype, shape;
+  std::stringstream extra_info;
+  if (value_.ptr()) {
+    dtype = value_.attr("dtype");
+    shape = value_.attr("shape");
+    if (is_stub_) {
+      extra_info << "stub_tensor ";
+    }
+    extra_info << "init=" << (CheckTensorDataInitialized(value_) ? "True" : "False");
+  }
   s << this->AbstractObjectBase::ToString() << '\'' << std::string(py::str(dtype.ptr())) << ','
-    << std::string(py::str(shape.ptr())) << '\'';
+    << std::string(py::str(shape.ptr())) << "' " << extra_info.str() << ' ';
   return s.str();
 }
 
