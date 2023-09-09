@@ -2361,7 +2361,7 @@ def itemset(data, *args):
 
 def ms_iter(xs):
     """Implementation of `iter`."""
-    return xs.__ms_iter__()
+    return xs.__iter__()
 
 
 def ms_next(it):
@@ -2487,7 +2487,7 @@ def list_func(*data):
     if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
         const_utils.raise_type_error(
             "list() does not support single sparse tensor input.")
-    if not isinstance(data, Tensor) and not hasattr(data, "__ms_iter__"):
+    if not isinstance(data, Tensor) and not hasattr(data, "__iter__"):
         data_type = F.typeof(data)
         const_utils.raise_type_error(
             str(data_type) + " object is not iterable.")
@@ -2515,7 +2515,7 @@ def tuple_func(*data):
     if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
         const_utils.raise_type_error(
             "tuple() does not support single sparse tensor input.")
-    if not isinstance(data, Tensor) and not hasattr(data, "__ms_iter__"):
+    if not isinstance(data, Tensor) and not hasattr(data, "__iter__"):
         data_type = F.typeof(data)
         const_utils.raise_type_error(
             str(data_type) + " object is not iterable.")
@@ -2759,7 +2759,7 @@ def ms_sum(*data):
     if len_data <= 0 or len_data > 2:
         const_utils.raise_type_error("sum() requires 1 or 2 arguments.")
     x = data[0]
-    if not isinstance(x, Tensor) and not hasattr(x, "__ms_iter__"):
+    if not isinstance(x, Tensor) and not hasattr(x, "__iter__"):
         data_type = F.typeof(x)
         const_utils.raise_type_error(
             str(data_type) + " object is not iterable.")

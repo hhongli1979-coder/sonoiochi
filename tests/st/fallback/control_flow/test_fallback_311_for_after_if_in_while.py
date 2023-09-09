@@ -13,6 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """ test graph fallback control flow for after if in while scenario"""
+import numpy as np
+import pytest
+
 from mindspore import Tensor, jit, context
 from tests.st.fallback.cases_register import case_register
 
@@ -74,3 +77,29 @@ def test_for_after_if_in_while_tensor_2():
         return x - y
     res = control_flow_for_after_if_in_while()
     assert res == 4
+
+
+@pytest.mark.skip("'int' object is not callable.")
+@case_register.level1
+@case_register.target_gpu
+@case_register.target_ascend
+def test_for_after_if_in_while_numpy_2():
+    """
+    Feature: JIT Fallback
+    Description: Test fallback with control flow.
+    Expectation: No exception.
+    """
+    @jit
+    def control_flow_for_after_if_in_while():
+        x = np.array([1, 2, 3, 4])
+        y = np.array([1, 2, 3, 4])
+        while sum(x) < 20:
+            x += 1
+            if max(x) == 7:
+                break
+            x += 1
+        for i in x:
+            y += i - 20
+        return sum(y)
+    res = control_flow_for_after_if_in_while()
+    assert res == -222

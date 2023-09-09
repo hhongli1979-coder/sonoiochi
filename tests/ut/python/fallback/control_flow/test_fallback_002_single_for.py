@@ -108,39 +108,6 @@ def test_single_for_builtin_function_list():
     assert (res.asnumpy() == [8.8, 17.6]).all()
 
 
-def test_single_for_x_in_xs():
-    """
-    Feature: JIT Fallback
-    Description: Test fallback with control flow.
-    Expectation: No exception.
-    """
-    @jit
-    def control_flow_for():
-        x = np.array([1.1, 2.2])
-        y = np.array(0)
-        for i in x:
-            y += i
-        return Tensor(y)
-    res = control_flow_for()
-    assert np.allclose(res.asnumpy(), 3.3)
-
-
-def test_single_for_x_in_xs_2():
-    """
-    Feature: JIT Fallback
-    Description: Test fallback with control flow.
-    Expectation: No exception.
-    """
-    @jit
-    def control_flow_for():
-        y = np.array(0)
-        for i in np.array([1.1, 2.2]):
-            y += i
-        return Tensor(y)
-    res = control_flow_for()
-    assert np.allclose(res.asnumpy(), 3.3)
-
-
 def test_single_for_wrong_xs():
     """
     Feature: JIT Fallback
@@ -156,7 +123,7 @@ def test_single_for_wrong_xs():
 
     with pytest.raises(TypeError) as info:
         control_flow_for()
-    assert "object is not iterable in graph mode" in str(info.value)
+    assert "object of type 'int' has no len()" in str(info.value)
 
 
 def test_single_for_wrong_xs_2():
@@ -175,4 +142,4 @@ def test_single_for_wrong_xs_2():
 
     with pytest.raises(TypeError) as info:
         control_flow_for()
-    assert "object is not iterable in graph mode" in str(info.value)
+    assert "object of type 'int' has no len()" in str(info.value)

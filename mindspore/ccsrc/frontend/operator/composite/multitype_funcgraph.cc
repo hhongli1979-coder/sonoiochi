@@ -1,8 +1,7 @@
-
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -267,19 +266,18 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
     for (auto type : types) {
       node_inputs.push_back(func_graph->add_parameter());
     }
+    AnfNodePtr template_node = nullptr;
     if (name_ == "ones_like_leaf") {
-      AnfNodePtr template_node = fallback::GenerateOnesOrZerosLikeNode(func_graph, node_inputs[0], "ones_like");
-      func_graph->set_output(template_node);
-      return func_graph;
+      template_node = fallback::GenerateOnesOrZerosLikeNode(func_graph, node_inputs[0], "ones_like");
+    } else if (name_ == "zeros_like_leaf") {
+      template_node = fallback::GenerateOnesOrZerosLikeNode(func_graph, node_inputs[0], "zeros_like");
+    } else if (name_ == "getitem") {
+      template_node = fallback::GenerateGetItemNode(func_graph, node_inputs);
+    } else {
+      template_node = fallback::GeneratePyExecuteNodeWithScriptSrc(func_graph, types, node_inputs, node_expr_src_);
     }
-    if (name_ == "zeros_like_leaf") {
-      AnfNodePtr template_node = fallback::GenerateOnesOrZerosLikeNode(func_graph, node_inputs[0], "zeros_like");
+    if (template_node != nullptr) {
       func_graph->set_output(template_node);
-      return func_graph;
-    }
-    auto ret_node = fallback::GeneratePyExecuteNodeWithScriptSrc(func_graph, types, node_inputs, node_expr_src_);
-    if (ret_node != nullptr) {
-      func_graph->set_output(ret_node);
       return func_graph;
     }
   }

@@ -1844,6 +1844,30 @@ class AfterOptARewriter : public BaseRewriter {
     return convert_node;
   }
 
+  AnfNodePtr ConvertMakeRange(const CNodePtr &cnode) const {
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    if (!allow_fallback_runtime) {
+      return nullptr;
+    }
+    const auto &fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    if (!CheckInputsHasAnyType(cnode) && !HasPyExecuteInput(cnode)) {
+      return nullptr;
+    }
+    auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, "range");
+    // Only this scenario is currently considered: for _ in range(iterable_obj)  -->  for _ in list(range(iterable_obj))
+    // iterable_obj is a PyExecute node.
+    auto script_node = NewValueNode(std::make_shared<StringImm>("list(range_input)"));
+    std::vector<ValuePtr> range_input{std::make_shared<StringImm>("range_input")};
+    const auto key_tuple = std::make_shared<ValueTuple>(range_input);
+    auto key_tuple_node = NewValueNode(key_tuple);
+    auto values_tuple_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), pyexecute_node});
+    AnfNodePtr list_pyexecute_node =
+      fallback::CreatePyExecuteCNodeInOrder(fg, script_node, key_tuple_node, values_tuple_node, cnode->debug_info());
+    MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
+    return list_pyexecute_node;
+  }
+
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &) const;
   using ConverterMap = std::unordered_map<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
@@ -1878,7 +1902,8 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimIsInstance, &ThisClass::ConvertIsInstance},
     {prim::kPrimJoinedStr, &ThisClass::ConvertJoinedStr},
     {prim::kPrimPrint, &ThisClass::ConvertPrint},
-    {prim::kPrimFormat, &ThisClass::ConvertFormat}};
+    {prim::kPrimFormat, &ThisClass::ConvertFormat},
+    {prim::kPrimMakeRange, &ThisClass::ConvertMakeRange}};
 
   static inline const PrimitiveSet seq_prim_set_{
     prim::kPrimInSequence,      prim::kPrimSequenceMul,       prim::kPrimSequenceCount,    prim::kPrimSequenceIndex,
@@ -2471,8 +2496,7 @@ bool CheckNeedConvertList(const AbstractBasePtr &abs) {
 AnfNodePtr ConvertToPyExecuteListInner(const AnfNodePtr &node, const FuncGraphPtr &fg) {
   MS_EXCEPTION_IF_NULL(node);
   auto abs = node->abstract();
-  MS_EXCEPTION_IF_NULL(abs);
-  if (!CheckNeedConvertList(abs)) {
+  if (abs == nullptr || !CheckNeedConvertList(abs)) {
     return nullptr;
   }
   auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();

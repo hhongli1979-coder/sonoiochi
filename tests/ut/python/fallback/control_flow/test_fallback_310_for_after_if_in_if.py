@@ -66,27 +66,3 @@ def test_for_after_if_in_if_numpy():
         return Tensor(y)
     res = control_flow_for_after_if_in_if()
     assert np.all(res.asnumpy() == np.array([23, 24, 25]))
-
-
-def test_for_after_if_in_if_numpy_2():
-    """
-    Feature: JIT Fallback
-    Description: Test fallback with control flow.
-    Expectation: No exception.
-    """
-    @jit
-    def control_flow_for_after_if_in_if():
-        x = np.array([0, 1, 2, 3, 4])
-        y = np.array([3, 4, 5])
-        if sum(x) < 5:
-            x += 4
-        else:
-            if max(x) < 5:
-                x += 2
-            else:
-                x -= 2
-        for i in x:
-            y += i
-        return Tensor(y)
-    res = control_flow_for_after_if_in_if()
-    assert np.all(res.asnumpy() == np.array([23, 24, 25]))

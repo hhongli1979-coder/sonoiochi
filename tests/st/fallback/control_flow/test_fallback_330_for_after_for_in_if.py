@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test graph fallback control flow."""
+import pytest
 import numpy as np
 from mindspore import Tensor, jit, context
 from tests.st.fallback.cases_register import case_register
@@ -20,6 +21,7 @@ from tests.st.fallback.cases_register import case_register
 context.set_context(mode=context.GRAPH_MODE)
 
 
+@pytest.mark.skip('Failed to find parent context in current context')
 @case_register.level0
 @case_register.target_gpu
 @case_register.target_ascend

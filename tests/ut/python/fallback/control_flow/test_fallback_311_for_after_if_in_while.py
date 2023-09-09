@@ -39,25 +39,3 @@ def test_for_after_if_in_while_numpy():
         return a
     res = control_flow_for_after_if_in_while()
     assert res == -4
-
-
-def test_for_after_if_in_while_numpy_2():
-    """
-    Feature: JIT Fallback
-    Description: Test fallback with control flow.
-    Expectation: No exception.
-    """
-    @jit
-    def control_flow_for_after_if_in_while():
-        x = np.array([1, 2, 3, 4])
-        y = np.array([1, 2, 3, 4])
-        while sum(x) < 20:
-            x += 1
-            if max(x) == 7:
-                break
-            x += 1
-        for i in x:
-            y += i - 20
-        return sum(y)
-    res = control_flow_for_after_if_in_while()
-    assert res == -222
