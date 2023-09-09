@@ -584,14 +584,8 @@ REG_BPROP_BUILDER("Minimum").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto y = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
 
-  if (IsExpandMinMaxGrad(ib, x, y)) {
-    MS_LOG(DEBUG) << "Expand MinimumGrad to ops.";
-    return MinimumMaximumGrad(ib, x, y, dout, true);
-  }
-  auto tmp = ib->Emit("MinimumGrad", {x, y, dout}, {{"grad_x", MakeValue(true)}, {"grad_y", MakeValue(true)}});
-  auto dx = ib->TupleGetItem(tmp, 0);
-  auto dy = ib->TupleGetItem(tmp, 1);
-  return {dx, dy};
+  MS_LOG(DEBUG) << "Expand MinimumGrad to ops.";
+  return MinimumMaximumGrad(ib, x, y, dout, true);
 });
 
 REG_BPROP_BUILDER("Maximum").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
@@ -599,15 +593,8 @@ REG_BPROP_BUILDER("Maximum").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto y = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
 
-  if (IsExpandMinMaxGrad(ib, x, y)) {
-    MS_LOG(DEBUG) << "Expand MaximumGrad to ops.";
-    return MinimumMaximumGrad(ib, x, y, dout, false);
-  }
-
-  auto tmp = ib->Emit("MaximumGrad", {x, y, dout}, {{"grad_x", MakeValue(true)}, {"grad_y", MakeValue(true)}});
-  auto dx = ib->TupleGetItem(tmp, 0);
-  auto dy = ib->TupleGetItem(tmp, 1);
-  return {dx, dy};
+  MS_LOG(DEBUG) << "Expand MaximumGrad to ops.";
+  return MinimumMaximumGrad(ib, x, y, dout, false);
 });
 
 REG_BPROP_BUILDER("CumSum").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
