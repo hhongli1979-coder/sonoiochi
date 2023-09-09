@@ -877,6 +877,10 @@ void LabelGenMaskMicro(const FuncGraphPtr &root) {
 
 void SetCastForParamNotRecompute(const std::vector<AnfNodePtr> &all_nodes) {
   for (const auto &node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimGatherD)) {
+      auto prim_gatherd = GetCNodePrimitive(node->cast<CNodePtr>());
+      prim_gatherd->AddAttr("recompute", MakeValue(false));
+    }
     if (!IsPrimitiveCNode(node, prim::kPrimCast)) {
       continue;
     }
