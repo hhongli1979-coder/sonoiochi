@@ -22,7 +22,7 @@
 #include "ops/grad/batch_norm_grad.h"
 #include "ops/nn_op_name.h"
 #include "ops/op_name.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/eltwise_ops_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_pub_func.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -215,8 +215,8 @@ bool BatchNormGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
   }
   if (activation_type_ == mindspore::ActivationType::SWISH) {
     y = GetDeviceAddress<T>(inputs, kIndex7);
-    BinaryOpsCudaFunc<ElwiseOpType::kSiLUGrad, T, T, T>(x_size_ / sizeof(T), y, dy, dy,
-                                                        reinterpret_cast<cudaStream_t>(cuda_stream_));
+    ElementwiseOpsBinaryCudaFunc<ElementwiseOpType::kSiLUGrad, T, T, T>(x_size_ / sizeof(T), dy, y, dy,
+                                                                        reinterpret_cast<cudaStream_t>(cuda_stream_));
   }
   if (is_train_) {
     auto reserve_addr = GetPossiblyNullDeviceAddress<float>(inputs, kIndex5);

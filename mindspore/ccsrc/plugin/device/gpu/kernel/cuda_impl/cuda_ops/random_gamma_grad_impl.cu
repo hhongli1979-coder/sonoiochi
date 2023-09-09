@@ -16,8 +16,8 @@
 #include "random_gamma_grad_impl.cuh"
 #include <limits>
 #include <algorithm>
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/binary_common.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_to_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_ops_common.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_pub_func.cuh"
 
 template <typename T>
 __device__ inline T polevl(const T x, const T A[], size_t len) {
@@ -191,8 +191,8 @@ cudaError_t CalRandomGammaGrad(const T *alpha, const T *sample, T *output, int e
 
 template <typename T>
 cudaError_t BroadcastRandomGammaGrad(const std::vector<int64_t> &alpha_shape, const std::vector<int64_t> &sample_shape,
-                              const std::vector<int64_t> &output_shape, const T *alpha, const T *sample, T *output,
-                              const uint32_t &device_id, cudaStream_t cuda_stream) {
+                                     const std::vector<int64_t> &output_shape, const T *alpha, const T *sample,
+                                     T *output, const uint32_t &device_id, cudaStream_t cuda_stream) {
   size_t dim_size = output_shape.size();
   size_t output_num = 1;
   for (auto val : output_shape) {

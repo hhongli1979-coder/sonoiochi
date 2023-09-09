@@ -17,7 +17,7 @@
 #include <limits>
 #include "include/cuda_fp16.h"
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementswise_pub_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_vectorized_impl.cuh"
 constexpr size_t kThreadsPerBlock = 256;
 
 template <typename T>

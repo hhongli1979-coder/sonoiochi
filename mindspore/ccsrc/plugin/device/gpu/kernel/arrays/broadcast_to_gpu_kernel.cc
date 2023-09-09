@@ -16,7 +16,6 @@
 
 #include "plugin/device/gpu/kernel/arrays/broadcast_to_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
-#include "plugin/device/gpu/kernel/math/broadcast_public.h"
 
 namespace mindspore {
 namespace kernel {
@@ -40,15 +39,13 @@ int BroadcastToGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
   if ((ret = KernelMod::Resize(base_operator, inputs, outputs)) != 0) {
     return ret;
   }
-  auto inp_shape = inputs[kIndex0]->GetShapeVector();
-  auto out_shape = outputs[kIndex0]->GetShapeVector();
-  if (inp_shape.size() > SHAPE_SIZE || out_shape.size() > SHAPE_SIZE) {
+  inp_shape_ = inputs[kIndex0]->GetShapeVector();
+  out_shape_ = outputs[kIndex0]->GetShapeVector();
+  if (inp_shape_.size() > SHAPE_SIZE || out_shape_.size() > SHAPE_SIZE) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input and output cannot be greater than "
-                      << SHAPE_SIZE << ", but got the dimension of input: " << inp_shape.size()
-                      << ", the dimension of output: " << out_shape.size();
+                      << SHAPE_SIZE << ", but got the dimension of input: " << inp_shape_.size()
+                      << ", the dimension of output: " << out_shape_.size();
   }
-  SimplifyBroadcastToShape(inp_shape, out_shape, &simplified_inp_shape_, &simplified_out_shape_);
-  is_broadcast_ = IsBinaryBroadcast(simplified_inp_shape_, simplified_out_shape_);
   return KRET_OK;
 }
 
@@ -58,15 +55,9 @@ bool BroadcastToGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
                                            const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   T *input_addr = GetDeviceAddress<T>(inputs, 0);
   T *output_addr = GetDeviceAddress<T>(outputs, 0);
-  if (is_broadcast_) {
-    BroadcastTo(simplified_inp_shape_, simplified_out_shape_, input_addr, output_addr, device_id_,
-                reinterpret_cast<cudaStream_t>(stream_ptr));
-  } else {
-    size_t cpy_size = SizeOf(simplified_out_shape_) * sizeof(T);
-    cudaMemcpyAsync(output_addr, input_addr, cpy_size, cudaMemcpyDeviceToDevice,
-                    reinterpret_cast<cudaStream_t>(stream_ptr));
-  }
-
+  auto status = UnaryOpWithBroadcastCudaFunc<BroadcastOpType::kCopy, T, T>(
+    inp_shape_, out_shape_, input_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
+  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 

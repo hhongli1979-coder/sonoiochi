@@ -24,9 +24,8 @@
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "mindspore/core/ops/math_ops.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/binary_ops_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_pub_func.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/l2normalize_impl.cuh"
-#include "plugin/device/gpu/kernel/math/broadcast_public.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
 #include "mindspore/core/ops/l2_normalize.h"
 
@@ -91,15 +90,9 @@ class L2NormalizeGpuKernelMod : public NativeGpuKernelMod {
     auto status = GetMaxWithEpsAndValue(workspace_size_list_[0] / sizeof(T), epsilon_, reduce_workspace_addr,
                                         reinterpret_cast<cudaStream_t>(stream_ptr));
     CHECK_CUDA_STATUS(status, kernel_name_);
-    std::vector<int64_t> simplified_in0_shape;
-    std::vector<int64_t> simplified_in1_shape;
-    std::vector<int64_t> simplified_out_shape;
-    SimplifyBinaryBroadcastShape(lhs_shape_, rhs_shape_, output_shape_, &simplified_in0_shape, &simplified_in1_shape,
-                                 &simplified_out_shape);
-    bool is_broadcast = IsBinaryBroadcast(simplified_in0_shape, simplified_in1_shape);
-    status = BinaryOpWithBroadcastCudaFunc<BinaryOpType::kRealDiv, T, T, T>(
-      is_broadcast, simplified_in0_shape, simplified_in1_shape, simplified_out_shape, input_addr, reduce_workspace_addr,
-      output_addr, GET_CTX_DEVICE_ID, reinterpret_cast<cudaStream_t>(stream_ptr));
+    status = BinaryOpWithBroadcastCudaFunc<BroadcastOpType::kRealDiv, T, T, T>(
+      lhs_shape_, rhs_shape_, output_shape_, input_addr, reduce_workspace_addr, output_addr,
+      reinterpret_cast<cudaStream_t>(stream_ptr));
     CHECK_CUDA_STATUS(status, kernel_name_);
     return true;
   }

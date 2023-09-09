@@ -64,9 +64,9 @@ bool AddNFwdGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, co
   std::vector<int64_t> ele_shape = {static_cast<int64_t>(outputs[0]->size / sizeof(T))};
   for (size_t i = 0; i < num_input_; i++) {
     T *input_addr = GetDeviceAddress<T>(inputs, i);
-    status = BinaryOpWithBroadcastCudaFunc<BinaryOpType::kAdd, T, T, T>(
-      false, ele_shape, ele_shape, ele_shape, input_addr, output_addr, output_addr, device_id_,
-      reinterpret_cast<cudaStream_t>(stream_ptr_));
+    status = BinaryOpWithBroadcastCudaFunc<BroadcastOpType::kAdd, T, T, T>(ele_shape, ele_shape, ele_shape, input_addr,
+                                                                           output_addr, output_addr,
+                                                                           reinterpret_cast<cudaStream_t>(stream_ptr_));
     CHECK_CUDA_STATUS(status, kernel_name_);
   }
   return true;

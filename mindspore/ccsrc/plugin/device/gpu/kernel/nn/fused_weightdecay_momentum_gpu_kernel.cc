@@ -18,26 +18,26 @@
 
 namespace mindspore {
 namespace kernel {
-MS_REG_GPU_KERNEL_TWO(FusedWeightApplyMomentum,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeFloat32)  // weight decay
-                        .AddInputAttr(kNumberTypeFloat32)  // variable
-                        .AddInputAttr(kNumberTypeFloat32)  // accumulation
-                        .AddInputAttr(kNumberTypeFloat32)  // learning_rate
-                        .AddInputAttr(kNumberTypeFloat32)  // gradient
-                        .AddInputAttr(kNumberTypeFloat32)  // momentum
-                        .AddOutputAttr(kNumberTypeFloat32),
-                      FusedWeightDecayMomentumGpuKernelMod, float, float)
-MS_REG_GPU_KERNEL_TWO(FusedWeightApplyMomentum,
-                      KernelAttr()
-                        .AddInputAttr(kNumberTypeFloat32)  // variable
-                        .AddInputAttr(kNumberTypeFloat32)  // accumulation
-                        .AddInputAttr(kNumberTypeFloat32)  // variable
-                        .AddInputAttr(kNumberTypeFloat32)  // accumulation
-                        .AddInputAttr(kNumberTypeFloat32)  // learning_rate
-                        .AddInputAttr(kNumberTypeFloat16)  // gradient
-                        .AddInputAttr(kNumberTypeFloat32)  // momentum
-                        .AddOutputAttr(kNumberTypeFloat32),
-                      FusedWeightDecayMomentumGpuKernelMod, float, half)
+MS_REG_GPU_KERNEL_THREE(FusedWeightApplyMomentum,
+                        KernelAttr()
+                          .AddInputAttr(kNumberTypeFloat32)  // weight decay
+                          .AddInputAttr(kNumberTypeFloat32)  // variable
+                          .AddInputAttr(kNumberTypeFloat32)  // accumulation
+                          .AddInputAttr(kNumberTypeFloat32)  // learning_rate
+                          .AddInputAttr(kNumberTypeFloat32)  // gradient
+                          .AddInputAttr(kNumberTypeFloat32)  // momentum
+                          .AddOutputAttr(kNumberTypeFloat32),
+                        FusedWeightDecayMomentumGpuKernelMod, float, float, float)
+MS_REG_GPU_KERNEL_THREE(FusedWeightApplyMomentum,
+                        KernelAttr()
+                          .AddInputAttr(kNumberTypeFloat32)  // variable
+                          .AddInputAttr(kNumberTypeFloat32)  // accumulation
+                          .AddInputAttr(kNumberTypeFloat32)  // variable
+                          .AddInputAttr(kNumberTypeFloat32)  // accumulation
+                          .AddInputAttr(kNumberTypeFloat32)  // learning_rate
+                          .AddInputAttr(kNumberTypeFloat16)  // gradient
+                          .AddInputAttr(kNumberTypeFloat32)  // momentum
+                          .AddOutputAttr(kNumberTypeFloat32),
+                        FusedWeightDecayMomentumGpuKernelMod, float, float, half)
 }  // namespace kernel
 }  // namespace mindspore

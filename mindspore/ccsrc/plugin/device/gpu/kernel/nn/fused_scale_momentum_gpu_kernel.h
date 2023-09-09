@@ -20,11 +20,12 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/momentum_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/optimizer/optimizer_pub_func.cuh"
+
 namespace mindspore {
 namespace kernel {
 constexpr size_t INPUT_NUM = 6;
-template <typename T, typename S>
+template <typename T, typename S, typename G>
 class FusedScaleMomentumGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   FusedScaleMomentumGpuKernelMod() : element_num_(1), is_null_input_(false) {}
@@ -35,15 +36,20 @@ class FusedScaleMomentumGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     if (is_null_input_) {
       return true;
     }
-    T *scale = GetDeviceAddress<T>(inputs, 0);
+    S *scale = GetDeviceAddress<S>(inputs, 0);
     T *variable = GetDeviceAddress<T>(inputs, 1);
     T *accumulation = GetDeviceAddress<T>(inputs, 2);
-    T *learning_rate = GetDeviceAddress<T>(inputs, 3);
-    S *gradient = GetDeviceAddress<S>(inputs, 4);
-    T *momentum = GetDeviceAddress<T>(inputs, 5);
+    S *learning_rate = GetDeviceAddress<S>(inputs, 3);
+    G *gradient = GetDeviceAddress<G>(inputs, 4);
+    S *momentum = GetDeviceAddress<S>(inputs, 5);
 
-    auto status = FusedScaleMomentum(element_num_, scale, variable, accumulation, learning_rate, gradient, momentum,
-                                     reinterpret_cast<cudaStream_t>(stream_ptr));
+    OptimizerInfo<T, S, G> info;
+    info.inputs = std::vector<T *>{variable, accumulation};
+    info.scalars = std::vector<S *>{learning_rate, momentum, scale};
+    info.gradient = gradient;
+    MS_LOG(ERROR) << "111111111111---------------";
+    auto status = OptimizerOpsCudaFunc<OptimizerOpType::kMomentumScale, T, S, G>(
+      element_num_, info, reinterpret_cast<cudaStream_t>(stream_ptr));
     CHECK_CUDA_STATUS(status, kernel_name_);
     return true;
   }

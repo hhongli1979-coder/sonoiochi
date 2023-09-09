@@ -18,8 +18,7 @@
 #include <vector>
 #include "mindspore/core/ops/lu_solve_.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/matrix_transpose_impl.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_to_impl.cuh"
-#include "plugin/device/gpu/kernel/math/broadcast_public.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_pub_func.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 
 namespace mindspore {
@@ -152,15 +151,12 @@ bool LuSolveGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, co
                            cuda_stream_);
   CHECK_CUDA_STATUS(status, kernel_name_);
   if (need_broadcast_) {
-    std::vector<int64_t> simplified_inp_shape;
-    std::vector<int64_t> simplified_out_shape;
     // expand_size :(*,m,m)
     auto origin_size = lhs_shape_;
     auto expand_size = output_shape_;
     expand_size[out_shape_len_ - kIndex1] = m_;
-    SimplifyBroadcastToShape(origin_size, expand_size, &simplified_inp_shape, &simplified_out_shape);
-    status =
-      BroadcastTo(simplified_inp_shape, simplified_out_shape, a_col_major, a_broadcast, device_id_, cuda_stream_);
+    auto status = UnaryOpWithBroadcastCudaFunc<BroadcastOpType::kCopy, T, T>(origin_size, expand_size, a_col_major,
+                                                                             a_broadcast, cuda_stream_);
     CHECK_CUDA_STATUS(status, kernel_name_);
 
     // expand_size :(*,k,m)
@@ -168,20 +164,19 @@ bool LuSolveGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, co
     expand_size = output_shape_;
     std::swap(origin_size[out_shape_len_ - kIndex1], origin_size[out_shape_len_ - kIndex2]);
     std::swap(expand_size[out_shape_len_ - kIndex1], expand_size[out_shape_len_ - kIndex2]);
-    SimplifyBroadcastToShape(origin_size, expand_size, &simplified_inp_shape, &simplified_out_shape);
-    status =
-      BroadcastTo(simplified_inp_shape, simplified_out_shape, b_col_major, b_broadcast, device_id_, cuda_stream_);
-    CHECK_CUDA_STATUS(status, kernel_name_);
+    status = UnaryOpWithBroadcastCudaFunc<BroadcastOpType::kCopy, T, T>(origin_size, expand_size, b_col_major,
+                                                                        b_broadcast, cuda_stream_);
 
+    CHECK_CUDA_STATUS(status, kernel_name_);
     // origin_size:(*,m,1)
     // expand_size :(*,m,1)
     origin_size = lhs_shape_;
     origin_size[out_shape_len_ - kIndex1] = 1;
     expand_size = output_shape_;
     expand_size[out_shape_len_ - kIndex1] = 1;
-    SimplifyBroadcastToShape(origin_size, expand_size, &simplified_inp_shape, &simplified_out_shape);
-    status =
-      BroadcastTo(simplified_inp_shape, simplified_out_shape, piv_array, piv_broadcast, device_id_, cuda_stream_);
+    status = UnaryOpWithBroadcastCudaFunc<BroadcastOpType::kCopy, int, int>(origin_size, expand_size, piv_array,
+                                                                        piv_broadcast, cuda_stream_);
+
     CHECK_CUDA_STATUS(status, kernel_name_);
   } else {
     a_broadcast = a_col_major;

@@ -26,7 +26,7 @@
 #include "mindspore/core/ops/math_ops.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/avg_pool3d_helper_impl.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/binary_ops_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_pub_func.cuh"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
 
 namespace mindspore {
@@ -105,9 +105,8 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
         CHECK_CUDA_STATUS(status, kernel_name_);
       }
       std::vector<int64_t> shape = {static_cast<int64_t>(output_num)};
-      auto status = BinaryOpWithBroadcastCudaFunc<BinaryOpType::kMul, T, T, T>(
-        false, shape, shape, shape, output_addr, work_addr, output_addr, device_id_,
-        reinterpret_cast<cudaStream_t>(stream_ptr));
+      auto status = BinaryOpWithBroadcastCudaFunc<BroadcastOpType::kMul, T, T, T>(
+        shape, shape, shape, output_addr, work_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
       CHECK_CUDA_STATUS(status, kernel_name_);
     }
     return true;

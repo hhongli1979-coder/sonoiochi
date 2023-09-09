@@ -18,6 +18,7 @@
 #include <functional>
 #include "mindspore/core/ops/matrix_band_part.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_pub_func.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -187,10 +188,12 @@ bool MatrixBandPartGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressP
   const auto lower_ptr = reinterpret_cast<LU *>(inputs.at(kIndex1)->addr);
   const auto upper_ptr = reinterpret_cast<LU *>(inputs.at(kIndex2)->addr);
   auto output_ptr = reinterpret_cast<T *>(outputs.at(kIndex0)->addr);
+  auto status = cudaSuccess;
   if (need_broadcast_) {
-    auto status = MatrixBandPartBroadcast(
-      output_element_num_, broadcast_x_shape_, broadcast_lower_shape_, broadcast_upper_shape_, broadcast_output_shape_,
-      x_ptr, m_, n_, lower_ptr, upper_ptr, output_ptr, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+    std::vector<int64_t> scalars = {static_cast<int64_t>(m_), static_cast<int64_t>(n_)};
+    status = TernaryOpWithBroadcastCudaFunc<BroadcastOpType::kMatrixBandPart, T, LU, LU, T>(
+      broadcast_x_shape_, broadcast_lower_shape_, broadcast_upper_shape_, broadcast_output_shape_, x_ptr, lower_ptr,
+      upper_ptr, output_ptr, scalars, reinterpret_cast<cudaStream_t>(cuda_stream_));
     CHECK_CUDA_STATUS(status, kernel_name_);
     return true;
   } else {

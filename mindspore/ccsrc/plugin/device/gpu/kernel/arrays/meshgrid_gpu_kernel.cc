@@ -17,9 +17,8 @@
 #include <algorithm>
 #include "mindspore/core/ops/math_ops.h"
 #include "mindspore/core/ops/meshgrid.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/binary_ops_impl.cuh"
-#include "plugin/device/gpu/kernel/math/broadcast_public.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/eltwise_ops_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_pub_func.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_pub_func.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -104,11 +103,8 @@ bool MeshgridGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
     return true;
   }
   T *ones_device = GetDeviceAddress<T>(workspace, 0);
-  UnaryOpsCudaFunc<ElwiseOpType::kOnesLike, T, T>(output_size_, static_cast<T *>(nullptr), ones_device,
-                                                  reinterpret_cast<cudaStream_t>(cuda_stream_));
-  std::vector<int64_t> simplified_in0_shape;
-  std::vector<int64_t> simplified_in1_shape;
-  std::vector<int64_t> simplified_out_shape;
+  ElementwiseOpsUnaryCudaFunc<ElementwiseOpType::kOnesLike, T, T>(output_size_, static_cast<T *>(nullptr), ones_device,
+                                                                  reinterpret_cast<cudaStream_t>(cuda_stream_));
   for (size_t i = 0; i < outputs.size(); i++) {
     T *input_device = GetDeviceAddress<T>(inputs, i);
     T *output_device = GetDeviceAddress<T>(outputs, i);
@@ -117,12 +113,9 @@ bool MeshgridGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
     if (swap_indexing_ && i <= 1) {
       std::swap(broadcasted_input_shape[0], broadcasted_input_shape[1]);
     }
-    SimplifyBinaryBroadcastShape(broadcasted_input_shape, output_shape_, output_shape_, &simplified_in0_shape,
-                                 &simplified_in1_shape, &simplified_out_shape);
-    bool is_broadcast = IsBinaryBroadcast(simplified_in0_shape, simplified_in1_shape);
-    BinaryOpWithBroadcastCudaFunc<BinaryOpType::kMul, T, T, T>(
-      is_broadcast, simplified_in0_shape, simplified_in1_shape, simplified_out_shape, input_device, ones_device,
-      output_device, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
+    BinaryOpWithBroadcastCudaFunc<BroadcastOpType::kMul, T, T, T>(broadcasted_input_shape, output_shape_, output_shape_,
+                                                                  input_device, ones_device, output_device,
+                                                                  reinterpret_cast<cudaStream_t>(cuda_stream_));
   }
   return true;
 }

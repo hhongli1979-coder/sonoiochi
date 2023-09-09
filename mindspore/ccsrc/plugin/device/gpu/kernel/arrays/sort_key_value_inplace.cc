@@ -16,8 +16,7 @@
 
 #include "plugin/device/gpu/kernel/arrays/sort_key_value_inplace.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/sort_fixed_size.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_to_impl.cuh"
-#include "plugin/device/gpu/kernel/math/broadcast_public.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_pub_func.cuh"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 
 constexpr int MAX_DIMS = 8;
@@ -135,11 +134,9 @@ bool InitIndexBySlice(const TensorLayoutHelper &t, int64_t axis, K *data, cudaSt
   for (int i = t.dim_size_ - 1; i >= 0; i--) {
     out_size[i + MAX_DIMS - t.dim_size_] = t.sizes_[i];
   }
-  std::vector<int64_t> simplified_inp_shape;
-  std::vector<int64_t> simplified_out_shape;
-  SimplifyBroadcastToShape(in_size, out_size, &simplified_inp_shape, &simplified_out_shape);
   auto status =
-    BroadcastTo<K>(simplified_inp_shape, simplified_out_shape, slice_data_device, data, GET_CTX_DEVICE_ID, cuda_stream);
+    UnaryOpWithBroadcastCudaFunc<BroadcastOpType::kCopy, K, K>(in_size, out_size, slice_data_device, data, cuda_stream);
+
   CHECK_CUDA_STATUS(status, "InitIndexBySlice called by FastSort");
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaFree(slice_data_device), "Free slice data failed.");
   return true;

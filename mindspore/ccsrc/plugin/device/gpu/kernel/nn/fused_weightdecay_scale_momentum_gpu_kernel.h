@@ -20,11 +20,12 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/momentum_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/optimizer/optimizer_pub_func.cuh"
+
 namespace mindspore {
 namespace kernel {
 constexpr size_t INPUT_NUM = 7;
-template <typename T, typename S>
+template <typename T, typename S, typename G>
 class FusedWeightDecayScaleMomentumGpuKernelMod : public DeprecatedNativeGpuKernelMod {
  public:
   FusedWeightDecayScaleMomentumGpuKernelMod() : element_num_(1), is_null_input_(false) {}
@@ -35,17 +36,23 @@ class FusedWeightDecayScaleMomentumGpuKernelMod : public DeprecatedNativeGpuKern
     if (is_null_input_) {
       return true;
     }
-    T *weight_decay = GetDeviceAddress<T>(inputs, 0);
-    T *scale = GetDeviceAddress<T>(inputs, 1);
+    S *weight_decay = GetDeviceAddress<S>(inputs, 0);
+    S *scale = GetDeviceAddress<S>(inputs, 1);
     T *variable = GetDeviceAddress<T>(inputs, 2);
     T *accumulation = GetDeviceAddress<T>(inputs, 3);
-    T *learning_rate = GetDeviceAddress<T>(inputs, 4);
-    S *gradient = GetDeviceAddress<S>(inputs, 5);
-    T *momentum = GetDeviceAddress<T>(inputs, 6);
+    S *learning_rate = GetDeviceAddress<S>(inputs, 4);
+    G *gradient = GetDeviceAddress<G>(inputs, 5);
+    S *momentum = GetDeviceAddress<S>(inputs, 6);
+    MS_LOG(ERROR) << "111111111111---------------";
 
-    auto status =
-      FusedWeightDecayScaleMomentum(element_num_, weight_decay, scale, variable, accumulation, learning_rate, gradient,
-                                    momentum, reinterpret_cast<cudaStream_t>(stream_ptr));
+    OptimizerInfo<T, S, G> info;
+    info.inputs = std::vector<T *>{variable, accumulation};
+    info.scalars = std::vector<S *>{learning_rate, momentum, weight_decay, scale};
+    info.gradient = gradient;
+
+    auto status = OptimizerOpsCudaFunc<OptimizerOpType::kMomentumWeightDecayScale, T, S, G>(
+      element_num_, info, reinterpret_cast<cudaStream_t>(stream_ptr));
+
     CHECK_CUDA_STATUS(status, kernel_name_);
     return true;
   }

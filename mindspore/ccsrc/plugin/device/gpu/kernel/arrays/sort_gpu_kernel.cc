@@ -62,7 +62,7 @@ bool SortGpuKernelMod<int32_t, half>::LaunchKernel(const std::vector<AddressPtr>
   cudaError_t status = cudaErrorNotReady;
   // if sort not in descending order, negate input and negate back after sorting
   if (!descending_) {
-    status = UnaryOpsCudaFunc<ElwiseOpType::kNeg, half, half>(
+    status = ElementwiseOpsUnaryCudaFunc<ElementwiseOpType::kNeg, half, half>(
       input_size_, intermediate_input_device, intermediate_output_device, reinterpret_cast<cudaStream_t>(stream_ptr));
     CHECK_CUDA_STATUS(status, kernel_name_);
     intermediate_input_device = output_device;
@@ -97,7 +97,7 @@ bool SortGpuKernelMod<int32_t, half>::LaunchKernel(const std::vector<AddressPtr>
   // negate back the sorted values if we negated prior to sorting
   if (!descending_) {
     std::swap(intermediate_input_device, intermediate_output_device);
-    status = UnaryOpsCudaFunc<ElwiseOpType::kNeg, half, half>(
+    status = ElementwiseOpsUnaryCudaFunc<ElementwiseOpType::kNeg, half, half>(
       input_size_, intermediate_input_device, intermediate_output_device, reinterpret_cast<cudaStream_t>(stream_ptr));
     CHECK_CUDA_STATUS(status, kernel_name_);
   }
@@ -137,7 +137,7 @@ bool SortGpuKernelMod<int32_t, float>::LaunchKernel(const std::vector<AddressPtr
   // if sort not in descending order, negate input and negate back after sorting
   cudaError_t status = cudaErrorNotReady;
   if (!descending_) {
-    status = UnaryOpsCudaFunc<ElwiseOpType::kNeg, float, float>(
+    status = ElementwiseOpsUnaryCudaFunc<ElementwiseOpType::kNeg, float, float>(
       input_size_, intermediate_input_device, intermediate_output_device, reinterpret_cast<cudaStream_t>(stream_ptr));
     CHECK_CUDA_STATUS(status, kernel_name_);
     intermediate_input_device = output_device;
@@ -172,7 +172,7 @@ bool SortGpuKernelMod<int32_t, float>::LaunchKernel(const std::vector<AddressPtr
   // negate back the sorted values if we negated prior to sorting
   if (!descending_) {
     std::swap(intermediate_input_device, intermediate_output_device);
-    status = UnaryOpsCudaFunc<ElwiseOpType::kNeg, float, float>(
+    status = ElementwiseOpsUnaryCudaFunc<ElementwiseOpType::kNeg, float, float>(
       input_size_, intermediate_input_device, intermediate_output_device, reinterpret_cast<cudaStream_t>(stream_ptr));
     CHECK_CUDA_STATUS(status, kernel_name_);
   }
