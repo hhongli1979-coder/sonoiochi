@@ -356,6 +356,7 @@ bool GraphBuilder::PruneBranch(const Instr &instr) {
       // avoid being remove again after loop unrolling
       if (prune_bb != nullptr) {
         current_block_->RemoveEdge(prune_bb);
+        graph_->GetCFG()->MarkDeadBB();
       }
       ResetBci(target_block->begin_ci() - 1);
       // set frame
