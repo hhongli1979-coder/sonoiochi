@@ -537,6 +537,14 @@ py::object FindTensorMethodMap(const std::string &name) {
   return py::object();
 }
 
+bool CheckTensorDataInitialized(const py::object &py_tensor) {
+  if (py::isinstance<mindspore::tensor::Tensor>(py_tensor)) {
+    auto tensor = py_tensor.cast<mindspore::tensor::TensorPtr>();
+    return tensor->data().const_data() != nullptr;
+  }
+  return false;
+}
+
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore

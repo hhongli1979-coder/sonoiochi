@@ -196,8 +196,6 @@ class GraphBuilder {
   void popn(int n) { frame_.Popn(n); }
   ValueNode *getLocal(int i) { return frame_.Local(i); }
   void setLocal(int i, ValueNode *n) { frame_.SetLocal(i, n); }
-  ValueNode *loadDeref(int i) { return frame_.Closure(i)->getValue(); }
-  void storeDeref(int i, ValueNode *n) { frame_.Closure(i)->setValue(n); }
 
   // pointers
   std::vector<Graph *> graph_pool_;

@@ -451,11 +451,13 @@ static PyObject *DoCall(const std::vector<PyObject *> &params, int op) {
   }
 
   size_t nargs = (params.size() - 1);
+  size_t kw_cnt = 0;
   switch (op) {
     case CALL_FUNCTION:
       return PyObject_Vectorcall(params[0], params.data() + 1, nargs, NULL);
     case CALL_FUNCTION_KW:
-      return PyObject_Vectorcall(params[0], params.data() + 1, nargs - 1, params.back());
+      kw_cnt = PyTuple_GET_SIZE(params.back());
+      return PyObject_Vectorcall(params[0], params.data() + 1, nargs - 1 - kw_cnt, params.back());
     case CALL_FUNCTION_EX:
       return PyObject_Call(params[0], params[1], params.size() > 2 ? params[2] : nullptr);
     default:

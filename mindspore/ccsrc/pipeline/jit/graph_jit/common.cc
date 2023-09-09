@@ -419,13 +419,8 @@ static void ValidateCompiledResults(JitCompileResults *c) {
 
 static py::object MakeFunctionFromCodeGen(CodeGenerator *cg, PyObject *builtins, PyObject *default_globals) {
   PyObject *new_code = reinterpret_cast<PyObject *>(cg->MakeCodeObj());
-  PyObject *new_globals = cg->GetGlobals().ptr();
-  if (new_globals != nullptr) {
-    PyDict_SetItemString(new_globals, "__builtins__", builtins);
-  } else {
-    new_globals = default_globals;
-  }
-  PyObject *new_func = PyFunction_New(new_code, new_globals);
+  PyDict_Merge(default_globals, cg->GetGlobals().ptr(), 0);
+  PyObject *new_func = PyFunction_New(new_code, default_globals);
   Py_DECREF(new_code);
   Py_XSETREF(PyFunction_GET_CLOSURE(new_func), cg->GetClosure().inc_ref().ptr());
   return py::reinterpret_steal<py::object>(new_func);
@@ -730,6 +725,10 @@ static py::object CallCompiledCallable(PyThreadState *tstate, const PyFrameObjec
 }
 
 static py::object CallCompiledResults(PyThreadState *tstate, const PyFrameObject *f, const JitCompileResults *c) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY)) {
+    return py::none();
+  }
+
   std::vector<py::object> packed_args = PackArgs(f);
   if (packed_args[1].ptr() != nullptr) {
     PyList_Append(packed_args[0].ptr(), packed_args[1].ptr());
@@ -824,7 +823,15 @@ PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
     return _PyEval_EvalFrameDefault(tstate, f, exc);
   }
   c->f = f;
-  py::object res = CodeHook(tstate, c);
+  py::object res;
+  try {
+    res = CodeHook(tstate, c);
+  } catch (py::error_already_set &e) {
+    e.restore();
+  }
+  if (PyErr_Occurred()) {
+    res = py::object();
+  }
   c->f = nullptr;
   return res.inc_ref().ptr();
 }

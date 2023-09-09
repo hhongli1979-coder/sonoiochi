@@ -111,6 +111,7 @@ bool Utils::IsGeneralNoSideEffectOp(int op) { return code::GetOpcodeInfo(op).fla
 bool Utils::IsNoSideEffectOp(int op) { return code::GetOpcodeInfo(op).flag_ & code::kNoSideEffect; }
 bool Utils::IsLoadOp(int op) { return code::GetOpcodeInfo(op).flag_ & code::kLoad; }
 bool Utils::IsMsUnsupported(int op) { return code::GetOpcodeInfo(op).flag_ & code::kMsUnsupported; }
+bool Utils::IsBinaryMathOp(int op) { return code::GetOpcodeInfo(op).flag_ & code::kBinaryMath; }
 const std::string &Utils::GetOpName(int op) { return code::GetOpcodeInfo(op).name_; }
 
 void Utils::PyBuiltinPrint(PyObject *str) {
