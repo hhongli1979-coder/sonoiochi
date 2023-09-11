@@ -16,7 +16,6 @@
 #include "ops/view/squeeze_strides_calc.h"
 #include <vector>
 #include <memory>
-#include <bitset>
 
 namespace mindspore::ops {
 constexpr size_t dim_bitset_size = 64;
@@ -53,7 +52,8 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
     return {newStorageInfo};
   }
 
-  std::bitset<dim_bitset_size> seen;
+  std::vector<bool> seen_dims(dim_bitset_size, false);
+  // std::bitset<dim_bitset_size> seen;
   if (ndims > dim_bitset_size) {
     MS_LOG(EXCEPTION) << "only tensors up to " << dim_bitset_size << "dims are supported";
   }
@@ -61,15 +61,15 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
   if (axis.empty()) {
     // 全部维度为1都可见
     for (size_t ndim = 0; ndim < ndims; ndim++) {
-      seen[ndim] = true;
+      seen_dims[ndim] = true;
     }
   } else {
     for (int64_t dim : axis) {
-      size_t wrap_dim = static_cast<size_t>(DynamicDimWrap(dim, static_cast<int64_t>(ndims)));
-      if (seen[wrap_dim]) {
-        MS_LOG(EXCEPTION) << "dim " << dim << " appears multiple times in the list of dims";
+      const auto wrap_dim = DynamicDimWrap(dim, static_cast<int64_t>(ndims));
+      if (seen_dims[wrap_dim]) {
+        MS_LOG(EXCEPTION) << "duplicate dims";
       }
-      seen[wrap_dim] = true;
+      seen_dims[wrap_dim] = true;
     }
   }
 
@@ -77,7 +77,7 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
   ShapeVector newShape;
   StridesVecotr newStrides;
   for (size_t ndim = 0; ndim < ndims; ndim++) {
-    if (!seen[ndim] || oldShape[ndim] != 1) {
+    if (!seen_dims[ndim] || oldShape[ndim] != 1) {
       newShape.push_back(oldShape[ndim]);
       newStrides.push_back(oldStrides[ndim]);
     }
