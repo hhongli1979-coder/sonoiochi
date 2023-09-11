@@ -60,8 +60,8 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
 
   if (axis.empty()) {
     // 全部维度为1都可见
-    for (size_t d = 0; d < ndims; d++) {
-      seen[d] = true;
+    for (size_t ndim = 0; ndim < ndims; ndim++) {
+      seen[ndim] = true;
     }
   } else {
     for (int64_t dim : axis) {
@@ -76,10 +76,10 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
   // 开始删除可见维度中维度为1的shape
   ShapeVector newShape;
   StridesVecotr newStrides;
-  for (size_t d = 0; d < ndims; d++) {
-    if (!seen[d] || oldShape[d] != 1) {
-      newShape.push_back(oldShape[d]);
-      newStrides.push_back(oldStrides[d]);
+  for (size_t ndim = 0; ndim < ndims; ndim++) {
+    if (!seen[ndim] || oldShape[ndim] != 1) {
+      newShape.push_back(oldShape[ndim]);
+      newStrides.push_back(oldStrides[ndim]);
     }
   }
 
