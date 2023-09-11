@@ -13,13 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include <vector>
 #include <memory>
 #include <bitset>
 #include "ops/view/squeeze_strides_calc.h"
-
-constexpr size_t dim_bitset_size = 64;
 
 namespace mindspore::ops {
 TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
@@ -44,7 +41,7 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
   auto oldShape = old_tensor_info->old_shape;
   auto oldStrides = old_tensor_info->old_strides;
   auto oldStorageOffset = old_tensor_info->old_offset;
-  const size_t ndims = oldShape.size();
+  size_t ndims = oldShape.size();
 
   if (ndims == 0) {
     // 无需变换，直接return
@@ -53,6 +50,7 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
       oldShape, oldStrides, oldStorageOffset, old_tensor_info->ori_shape, old_tensor_info->ori_strides, is_contiguous);
     return {newStorageInfo};
   } else {
+    const size_t dim_bitset_size = 64;
     std::bitset<dim_bitset_size> seen;
     if (ndims > dim_bitset_size) {
       MS_LOG(EXCEPTION) << "only tensors up to " << dim_bitset_size << "dims are supported";
@@ -65,7 +63,7 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
       }
     } else {
       for (int64_t dim : axis) {
-        size_t wrap_dim = (size_t)DynamicDimWrap(dim, (int64_t)ndims);
+        size_t wrap_dim = static_cast<size_t> DynamicDimWrap(dim, static_cast<int64_> ndims);
         if (seen[wrap_dim]) {
           MS_LOG(EXCEPTION) << "dim " << dim << " appears multiple times in the list of dims";
         }
@@ -89,6 +87,6 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
     return {newStorageInfo};
   }
 }
-REG_VIEW_STRIDES_CALC_FUN(Squeeze, SqueezeCalc);
 
+REG_VIEW_STRIDES_CALC_FUN(Squeeze, SqueezeCalc);
 }  // namespace mindspore::ops
