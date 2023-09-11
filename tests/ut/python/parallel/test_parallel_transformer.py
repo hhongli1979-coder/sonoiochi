@@ -35,6 +35,7 @@ from mindspore.nn.wrap.loss_scale import _TrainGradAccuWithLossScaleCell
 from mindspore.parallel._cost_model_context import _set_multi_subgraphs
 from mindspore.train import Model
 from mindspore.parallel import set_algo_parameters
+from mindspore._extends import cell_attr_register
 from parallel.utils.utils import BasicValidator
 from tests.dataset_mock import MindData
 from tests.ut.python.ops.test_math_ops import VirtualLoss
@@ -85,6 +86,32 @@ class TransformerNet(nn.Cell):
 class TransformerEncoderNet(nn.Cell):
     def __init__(self, batch_size, en_layer, de_layer, parallel_config):
         super(TransformerEncoderNet, self).__init__()
+        self.embedding = VocabEmbedding(vocab_size=240, embedding_size=64,
+                                        parallel_config=parallel_config.embedding_dp_mp_config)
+        self.network = Transformer(encoder_layers=en_layer,
+                                   decoder_layers=de_layer,
+                                   batch_size=batch_size,
+                                   src_seq_length=20,
+                                   tgt_seq_length=10,
+                                   hidden_size=64,
+                                   num_heads=8,
+                                   ffn_hidden_size=64,
+                                   parallel_config=parallel_config)
+        self.loss = CrossEntropyLoss(parallel_config=parallel_config.dp_mp_config)
+
+    def construct(self, x, encoder_mask, label, input_mask):
+        embedded, _ = self.embedding(x)
+        logits, _, = self.network(embedded, encoder_mask)
+        logits = P.Reshape()(logits, (-1, F.shape(logits)[-1]))
+        label = P.Reshape()(label, (-1,))
+        input_mask = P.Reshape()(input_mask, (-1,))
+        return self.loss(logits, label, input_mask)
+
+
+class TransformerEncoderNetLazyInline(nn.Cell):
+    @cell_attr_register
+    def __init__(self, batch_size, en_layer, de_layer, parallel_config):
+        super(TransformerEncoderNetLazyInline, self).__init__()
         self.embedding = VocabEmbedding(vocab_size=240, embedding_size=64,
                                         parallel_config=parallel_config.embedding_dp_mp_config)
         self.network = Transformer(encoder_layers=en_layer,
@@ -350,6 +377,51 @@ class TestTransformerEmbeddingHead(BasicValidator):
         context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="sharding_propagation")
         set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
         self.run_pipeline_with_embedding()
+
+    def test_pipeline_with_embedding_rec(self):
+        """
+        Feature: Test Transformer with embedding as shared, using recursive programming.
+        Description: When do pipeline training and applied optimzier shard, the embedding which is model parallel will
+                     raise the shape error. This test cast is ensure there is no error raised.
+        Expectation: The number of AssignAdd is not as expected.
+        """
+        context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="recursive_programming")
+        set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
+        self.run_pipeline_with_embedding()
+
+
+class TestTransformerEmbeddingHeadLazyInline(TestTransformerEmbeddingHead):
+    def run_pipeline_with_embedding_lazy_inline(self):
+        bs = 16
+        pp = 2
+        context.set_auto_parallel_context(device_num=8, global_rank=0, pipeline_stages=pp,
+                                          full_batch=True,
+                                          enable_parallel_optimizer=True)
+        cf = TransformerOpParallelConfig(data_parallel=1, model_parallel=4, pipeline_stage=pp, vocab_emb_dp=False)
+        pipeline_net = TransformerEncoderNetLazyInline(batch_size=bs // pp,
+                                                       en_layer=2, de_layer=0, parallel_config=cf)
+        pipeline_net.embedding.pipeline_stage = 0
+        pipeline_net.network.encoder.blocks[0].pipeline_stage = 0
+        pipeline_net.network.encoder.blocks[1].pipeline_stage = 1
+
+        pipeline_cell_net = PipelineCell(pipeline_net, 2)
+        encoder_input_value = Tensor(np.ones((bs, 20)), mstype.int32)
+        encoder_input_mask = Tensor(np.ones((bs, 20, 20)), mstype.float16)
+        label = Tensor(np.ones((bs, 20)), mstype.int32)
+        mask = Tensor(np.ones((bs, 20)), mstype.float32)
+        dataset = Dataset(encoder_input_value, encoder_input_mask, label, mask)
+        run_network_function(dataset, pipeline_cell_net)
+
+    def test_pipeline_with_embedding_rec(self):
+        """
+        Feature: Test Transformer with embedding as shared, using recursive programming and lazy inline.
+        Description: When do pipeline training and applied optimzier shard, the embedding which is model parallel will
+                     raise the shape error. This test cast is ensure there is no error raised.
+        Expectation: compile success and run success.
+        """
+        context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="recursive_programming")
+        set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
+        self.run_pipeline_with_embedding_lazy_inline()
 
 
 def run_transformer_model_int64_inputs():
