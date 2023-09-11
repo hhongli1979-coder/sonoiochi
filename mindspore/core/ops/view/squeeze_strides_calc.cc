@@ -18,8 +18,6 @@
 #include <memory>
 
 namespace mindspore::ops {
-constexpr size_t dim_bitset_size = 64;
-
 TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (inputs.size() != 2) {
     return {};
@@ -55,7 +53,7 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
   std::vector<bool> seen_dims(ndims, false);
 
   for (int64_t dim : axis) {
-    const auto wrap_dim = DynamicDimWrap(dim, static_cast<int64_t>(ndims));
+    const auto wrap_dim = DynamicDimWrap(dim, ndims);
     if (seen_dims[wrap_dim]) {
       MS_LOG(EXCEPTION) << "duplicate dims";
     }
