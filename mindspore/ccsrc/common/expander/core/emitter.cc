@@ -386,26 +386,28 @@ NodePtr Emitter::Gather(const NodePtr &params, const NodePtr &indices, int64_t a
 
 NodePtrList Emitter::ShapeCalc(const ShapeCalcFunctorPtr &functor, const NodePtrList &inputs,
                                const std::vector<int64_t> &value_depend, const ShapeValidFunc &valid_func) {
-  if (inputs.empty()) {
-    MS_LOG(EXCEPTION) << "ShapeCalc got empty inputs";
+  size_t const_size = 0;
+  std::vector<bool> value_depend_all(inputs.size(), false);
+  for (auto i : value_depend) {
+    value_depend_all[i] = true;
   }
-  std::unordered_set<size_t> const_args_indices;
+
   ShapeArray const_args(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
-    if (std::find(value_depend.begin(), value_depend.end(), static_cast<int64_t>(i)) == value_depend.end()) {
+    if (!value_depend_all[i]) {
       // input[i]'s shape is used
       auto input_shape = inputs[i]->shape();
       auto input_valid = valid_func ? valid_func(i, input_shape) : !IsDynamic(input_shape);
       if (input_valid) {
-        (void)const_args_indices.insert(i);
+        ++const_size;
         const_args[i] = input_shape;
       }
     } else {
       // input[i]'s value is used
       auto [success, vec] = GetIntList(inputs[i]);
       if (success) {
-        (void)const_args_indices.insert(i);
+        ++const_size;
         const_args[i] = std::move(vec);
       }
     }
@@ -413,7 +415,7 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcFunctorPtr &functor, const NodePtr
 
   NodePtrList res;
   // all inputs are static-shape tensors,
-  if (const_args_indices.size() == inputs.size()) {
+  if (const_size == inputs.size()) {
     auto out = functor->Calc(const_args);
     res.reserve(out.size());
     (void)std::transform(out.begin(), out.end(), std::back_inserter(res),
@@ -421,17 +423,8 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcFunctorPtr &functor, const NodePtr
     return res;
   }
 
-  NodePtrList args(inputs.size());
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    if (const_args_indices.count(i) != 0) {
-      args[i] = Value(const_args[i]);
-    } else if (std::find(value_depend.begin(), value_depend.end(), static_cast<int64_t>(i)) == value_depend.end()) {
-      args[i] = Emit("TensorShape", {inputs[i]});
-    } else {
-      args[i] = inputs[i];
-    }
-  }
-  auto out = Emit(kShapeCalcOpName, args, {{kAttrFunctor, functor}, {ops::kAttrValueDepend, MakeValue(value_depend)}});
+  auto out =
+    Emit(kShapeCalcOpName, inputs, {{kAttrFunctor, functor}, {ops::kAttrValueDepend, MakeValue(value_depend)}});
   MS_EXCEPTION_IF_NULL(out);
   auto abs = out->abstract();
   MS_EXCEPTION_IF_NULL(abs);
