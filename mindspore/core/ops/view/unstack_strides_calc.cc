@@ -8,10 +8,8 @@ TensorStorageInfoPtrList UnstackCalc(const PrimitivePtr &prim, const std::vector
     return {};
   }
 
-  for (auto it : inputs) {
-    if (it == nullptr) {
-      return {};
-    }
+  if (inputs[0] == nullptr || inputs[1] == nullptr) {
+    return {};
   }
 
   if (!inputs[0]->isa<tensor::Tensor>() || !inputs[1]->isa<Int64Imm>()) {
