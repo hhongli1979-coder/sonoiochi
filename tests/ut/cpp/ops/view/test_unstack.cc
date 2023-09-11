@@ -63,12 +63,12 @@ TEST_F(TestViewUnstack, View) {
   std::vector<ValuePtr> inputs_unbind;
   inputs_unbind.push_back(input_tensor);
   inputs_unbind.push_back(input_axis);
-  auto storage_info_vec = UnstackCalc(prim, inputs_unbind);
+  TensorStorageInfoPtrList storage_info_vec = UnstackCalc(prim, inputs_unbind);
   std::vector<int64_t> expect_shape({1, 5});
 
   ASSERT_TRUE(storage_info_vec.size() == 2);
 
-  for (auto storage_info : storage_info_vec) {
+  for (TensorStorageInfoPtr storage_info : storage_info_vec) {
     ASSERT_TRUE(storage_info->is_contiguous);
     ASSERT_TRUE(storage_info->shape == expect_shape);
   }
@@ -77,10 +77,10 @@ TEST_F(TestViewUnstack, View) {
   axis_data = 2;
   input_axis = MakeValue(axis_data);
   inputs_unbind[1] = input_axis;
-  auto storage_info_vec = UnstackCalc(prim, inputs_unbind);
+  TensorStorageInfoPtrList storage_info_vec = UnstackCalc(prim, inputs_unbind);
   std::vector<int64_t> expect_shape_2({2, 1});
   ASSERT_TRUE(storage_info_vec.size() == 5);
-  for (auto storage_info : storage_info_vec) {
+  for (TensorStorageInfoPtr storage_info : storage_info_vec) {
     ASSERT_FALSE(storage_info->is_contiguous);
     ASSERT_TRUE(storage_info->shape == expect_shape_2);
   }
