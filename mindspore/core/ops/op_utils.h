@@ -117,6 +117,9 @@ std::optional<T> GetScalarValue(const ValuePtr &value);
 template <typename T>
 std::optional<ArrayValue<T>> GetArrayValue(const ValuePtr &value);
 
+// This interface is only used to get value from shape-meaning data.
+BaseShapePtr GetTensorShapeValue(const PrimitivePtr &primitive, const ValuePtr &value_ptr);
+
 const std::set<TypePtr> common_valid_types_with_bool = {
   kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kBool, kBFloat16};
 

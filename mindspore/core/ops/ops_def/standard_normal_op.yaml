@@ -1,0 +1,18 @@
+standard_normal:
+    args:
+        shape:
+            dtype: tuple[int]
+        seed:
+            dtype: int
+            init: 0
+        seed2:
+            dtype: int
+            init: 0
+    returns:
+        output:
+            dtype: tensor
+    function:
+        name: standard_normal_
+        disable: False
+    labels:
+        side_effect_hidden: True
