@@ -25,7 +25,7 @@
 #include <map>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_to_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_pub_func.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -57,11 +57,10 @@ class BroadcastToGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   std::string kernel_name_{};
+  std::vector<int64_t> inp_shape_;
+  std::vector<int64_t> out_shape_;
   BroadcastToLaunchFunc kernel_func_;
   static std::vector<std::pair<KernelAttr, BroadcastToLaunchFunc>> func_list_;
-  bool is_broadcast_;
-  std::vector<int64_t> simplified_inp_shape_;
-  std::vector<int64_t> simplified_out_shape_;
 };
 }  // namespace kernel
 }  // namespace mindspore

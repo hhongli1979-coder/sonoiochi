@@ -26,8 +26,21 @@ void MomentumGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &i
   S *learning_rate = GetDeviceAddress<S>(inputs, kIndex2);
   G *gradient = GetDeviceAddress<G>(inputs, kIndex3);
   S *momentum = GetDeviceAddress<S>(inputs, kIndex4);
-  auto status = MomentumUpdateVariable(inputs[kIndex0]->size / sizeof(T), variable, accumulation, learning_rate,
-                                       gradient, momentum, use_nesterov_, reinterpret_cast<cudaStream_t>(stream_ptr));
+  auto element_num = inputs[kIndex0]->size / sizeof(T);
+
+  OptimizerInfo<T, S, G> info;
+  info.inputs = std::vector<T *>{variable, accumulation};
+  info.scalars = std::vector<S *>{learning_rate, momentum};
+  info.gradient = gradient;
+  auto status = cudaErrorNotReady;
+  if (use_nesterov_) {
+    status = OptimizerOpsCudaFunc<OptimizerOpType::kMomentumNesterov, T, S, G>(
+      element_num, info, reinterpret_cast<cudaStream_t>(stream_ptr));
+  } else {
+    status = OptimizerOpsCudaFunc<OptimizerOpType::kMomentum, T, S, G>(element_num, info,
+                                                                       reinterpret_cast<cudaStream_t>(stream_ptr));
+  }
+
   CHECK_CUDA_STATUS(status, kernel_name_);
 }
 

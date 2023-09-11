@@ -23,7 +23,8 @@
 #include "ops/nn_optimizer_op_name.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/momentum_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/optimizer/optimizer_pub_func.cuh"
+
 namespace mindspore {
 namespace kernel {
 constexpr int kCombineMomentumInputsNum = 5;
@@ -41,33 +42,43 @@ class CombineMomentumGpuKernelMod : public DeprecatedNativeGpuKernelMod {
     if (is_null_input_) {
       return true;
     }
+    OptimizerInfo<T, S, G> info;
     cudaError_t status = cudaErrorNotReady;
     auto stream = reinterpret_cast<cudaStream_t>(stream_ptr);
     for (size_t i = 0; i < combine_num_; i++) {
       if (input_num_ == kCombineMomentumInputsNum) {
         T *variable = GetDeviceAddress<T>(inputs, i * input_num_);
-        T *acc = GetDeviceAddress<T>(inputs, i * input_num_ + 1);
-        S *lr = GetDeviceAddress<S>(inputs, i * input_num_ + 2);
-        G *grad = GetDeviceAddress<G>(inputs, i * input_num_ + 3);
-        S *mom = GetDeviceAddress<S>(inputs, i * input_num_ + 4);
-        status = MomentumUpdateVariable(elements_[i], variable, acc, lr, grad, mom, false, stream);
+        T *accumulation = GetDeviceAddress<T>(inputs, i * input_num_ + 1);
+        S *learning_rate = GetDeviceAddress<S>(inputs, i * input_num_ + 2);
+        G *gradient = GetDeviceAddress<G>(inputs, i * input_num_ + 3);
+        S *momentum = GetDeviceAddress<S>(inputs, i * input_num_ + 4);
+        info.inputs = std::vector<T *>{variable, accumulation};
+        info.scalars = std::vector<S *>{learning_rate, momentum};
+        info.gradient = gradient;
+        status = OptimizerOpsCudaFunc<OptimizerOpType::kMomentum, T, S, G>(elements_[i], info, stream);
       } else if (input_num_ == kCombineScaleMomentumInputsNum) {
         S *scale = GetDeviceAddress<S>(inputs, i * input_num_);
         T *variable = GetDeviceAddress<T>(inputs, i * input_num_ + 1);
-        T *acc = GetDeviceAddress<T>(inputs, i * input_num_ + 2);
-        S *lr = GetDeviceAddress<S>(inputs, i * input_num_ + 3);
-        G *grad = GetDeviceAddress<G>(inputs, i * input_num_ + 4);
-        S *mom = GetDeviceAddress<S>(inputs, i * input_num_ + 5);
-        status = FusedScaleMomentum(elements_[i], scale, variable, acc, lr, grad, mom, stream);
+        T *accumulation = GetDeviceAddress<T>(inputs, i * input_num_ + 2);
+        S *learning_rate = GetDeviceAddress<S>(inputs, i * input_num_ + 3);
+        G *gradient = GetDeviceAddress<G>(inputs, i * input_num_ + 4);
+        S *momentum = GetDeviceAddress<S>(inputs, i * input_num_ + 5);
+        info.inputs = std::vector<T *>{variable, accumulation};
+        info.scalars = std::vector<S *>{learning_rate, momentum, scale};
+        info.gradient = gradient;
+        status = OptimizerOpsCudaFunc<OptimizerOpType::kMomentumScale, T, S, G>(elements_[i], info, stream);
       } else if (input_num_ == kCombineWeightDecayMomentumInputsNum) {
         S *weight_decay = GetDeviceAddress<S>(inputs, i * input_num_);
         S *scale = GetDeviceAddress<S>(inputs, i * input_num_ + 1);
         T *variable = GetDeviceAddress<T>(inputs, i * input_num_ + 2);
-        T *acc = GetDeviceAddress<T>(inputs, i * input_num_ + 3);
-        S *lr = GetDeviceAddress<S>(inputs, i * input_num_ + 4);
-        G *grad = GetDeviceAddress<G>(inputs, i * input_num_ + 5);
-        S *mom = GetDeviceAddress<S>(inputs, i * input_num_ + 6);
-        status = FusedWeightDecayScaleMomentum(elements_[i], weight_decay, scale, variable, acc, lr, grad, mom, stream);
+        T *accumulation = GetDeviceAddress<T>(inputs, i * input_num_ + 3);
+        S *learning_rate = GetDeviceAddress<S>(inputs, i * input_num_ + 4);
+        G *gradient = GetDeviceAddress<G>(inputs, i * input_num_ + 5);
+        S *momentum = GetDeviceAddress<S>(inputs, i * input_num_ + 6);
+        info.inputs = std::vector<T *>{variable, accumulation};
+        info.scalars = std::vector<S *>{learning_rate, momentum, weight_decay, scale};
+        info.gradient = gradient;
+        status = OptimizerOpsCudaFunc<OptimizerOpType::kMomentumWeightDecayScale, T, S, G>(elements_[i], info, stream);
       } else {
         MS_LOG(EXCEPTION) << "Combine kernel input num is invalid.";
       }

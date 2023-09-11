@@ -18,7 +18,7 @@
 #include <cub/cub.cuh>
 #include <algorithm>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_to_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_pub_func.cuh"
 
 template <typename T>
 using Complex = mindspore::utils::Complex<T>;
@@ -50,31 +50,25 @@ cudaError_t MaskedSelect(T *input_ptr, bool *mask_ptr, size_t *index_ptr, const 
                          cudaStream_t cuda_stream) {
   const T *last_input = nullptr;
   const bool *last_mask = nullptr;
-  size_t dim_size = broadcast_shape.size();
-  UnaryBroadcastStrideInfo input_strides = UnaryBroadcastCalStride(dim_size, input_shape, broadcast_shape);
-  UnaryBroadcastStrideInfo mask_strides = UnaryBroadcastCalStride(dim_size, mask_shape, broadcast_shape);
-  size_t output_num = 1;
-  for (auto val : broadcast_shape) {
-    output_num *= val;
-  }
-  size_t thread_num = output_num > 1024 ? 1024 : output_num;
-
   if (input_broadcast_ptr != nullptr) {
-    BroadcastToCpyCuda<<<CUDA_BLOCKS_CAL(device_id, output_num, thread_num), thread_num, 0, cuda_stream>>>(
-      dim_size, output_num, input_strides, input_ptr, input_broadcast_ptr);
+    UnaryOpWithBroadcastCudaFunc<BroadcastOpType::kCopy, T, T>(input_shape, broadcast_shape, input_ptr,
+                                                                             input_broadcast_ptr, cuda_stream);
     last_input = input_broadcast_ptr;
   } else {
     last_input = input_ptr;
   }
 
   if (mask_broadcast_ptr != nullptr) {
-    BroadcastToCpyCuda<<<CUDA_BLOCKS_CAL(device_id, output_num, thread_num), thread_num, 0, cuda_stream>>>(
-      dim_size, output_num, mask_strides, mask_ptr, mask_broadcast_ptr);
+    UnaryOpWithBroadcastCudaFunc<BroadcastOpType::kCopy, T, T>(mask_shape, broadcast_shape, mask_ptr,
+                                                                             mask_broadcast_ptr, cuda_stream);
     last_mask = mask_broadcast_ptr;
   } else {
     last_mask = mask_ptr;
   }
-
+  size_t output_num = 1;
+  for (auto val : broadcast_shape) {
+    output_num *= val;
+  }
   // using cub to calculate prefix sum of 01 transformed sequence
   BoolToSize op;
   cub::TransformInputIterator<size_t, BoolToSize, const bool *> iter(last_mask, op);

@@ -20,7 +20,7 @@
 #include <complex.h>
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementswise_pub_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_vectorized_impl.cuh"
 constexpr uint kThreadsPerBlock = cuda::elementwise::kThreadsPerBlock;
 
 template <typename R>

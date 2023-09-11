@@ -18,32 +18,14 @@
 #include <cub/cub.cuh>
 #include <algorithm>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_to_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_pub_func.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 
 struct BoolToSize {
   typedef size_t index_type;
 
   __device__ index_type operator()(bool x) const { return x ? 1 : 0; }
 };
-
-__device__ __forceinline__ size_t Index(const size_t &index, const size_t &dim) { return dim == 1 ? 0 : index; }
-
-// BroadcastTo
-template <typename T>
-__global__ void GetResultKernel(size_t dim_size, size_t output_num, UnaryBroadcastStrideInfo strides,
-                                T *input_grad_addr, T *broadcasted_input_grad_addr) {
-  for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < output_num; pos += blockDim.x * gridDim.x) {
-    int64_t cur_out_idx = 0;
-    size_t cur_pos = pos;
-    size_t inp_pos = 0;
-    for (int idx = 0; idx < dim_size; ++idx) {
-      cur_out_idx = cur_pos / strides.output_stride[idx];
-      inp_pos += cur_out_idx * strides.input_stride[idx];
-      cur_pos -= cur_out_idx * strides.output_stride[idx];
-    }
-    MsAtomicAdd(input_grad_addr + inp_pos, broadcasted_input_grad_addr[pos]);
-  }
-}
 
 template <typename T>
 __global__ void MaskedSelectGradKernel(T *broadcasted_input_grad_ptr, const size_t *index_ptr, T *output_grad_ptr,
@@ -65,8 +47,6 @@ cudaError_t MaskedSelectGrad(T *input_grad_ptr, bool *mask_ptr, size_t *index_pt
                              bool *mask_broadcast_ptr, T *output_grad_ptr, size_t device_id, cudaStream_t cuda_stream) {
   const bool *last_mask = nullptr;
   size_t dim_size = broadcast_shape.size();
-  UnaryBroadcastStrideInfo input_strides = UnaryBroadcastCalStride(dim_size, input_shape, broadcast_shape);
-  UnaryBroadcastStrideInfo mask_strides = UnaryBroadcastCalStride(dim_size, mask_shape, broadcast_shape);
   size_t output_num = 1;
   for (auto val : broadcast_shape) {
     output_num *= val;
@@ -74,9 +54,7 @@ cudaError_t MaskedSelectGrad(T *input_grad_ptr, bool *mask_ptr, size_t *index_pt
 
   // broadcast the mask_ptr
   if (mask_broadcast_ptr != nullptr) {
-    size_t thread_num = output_num > 1024 ? 1024 : output_num;
-    BroadcastToCpyCuda<<<CUDA_BLOCKS_CAL(device_id, output_num, thread_num), thread_num, 0, cuda_stream>>>(
-      dim_size, output_num, mask_strides, mask_ptr, mask_broadcast_ptr);
+    UnaryOpWithBroadcastCudaFunc < BroadcastOpType::kCopy, T, T > (mask_shape, broadcast_shape, mask_ptr, mask_broadcast_ptr, cuda_stream);
     last_mask = mask_broadcast_ptr;
   } else {
     last_mask = mask_ptr;
@@ -95,8 +73,9 @@ cudaError_t MaskedSelectGrad(T *input_grad_ptr, bool *mask_ptr, size_t *index_pt
   if (input_broadcast_grad_ptr != nullptr) {
     MaskedSelectGradKernel<<<GET_BLOCKS(output_num), GET_THREADS, 0, cuda_stream>>>(input_broadcast_grad_ptr, index_ptr,
                                                                                     output_grad_ptr, output_num);
-    GetResultKernel<<<GET_BLOCKS(output_num), GET_THREADS, 0, cuda_stream>>>(dim_size, output_num, input_strides,
-                                                                             input_grad_ptr, input_broadcast_grad_ptr);
+    BinaryOpWithBroadcastCudaFunc<BroadcastOpType::kAdd, T, T, T>(
+      input_shape, broadcast_shape, broadcast_shape, input_grad_ptr, input_broadcast_grad_ptr, input_broadcast_grad_ptr,
+      cuda_stream);
   } else {
     MaskedSelectGradKernel<<<GET_BLOCKS(output_num), GET_THREADS, 0, cuda_stream>>>(input_grad_ptr, index_ptr,
                                                                                     output_grad_ptr, output_num);

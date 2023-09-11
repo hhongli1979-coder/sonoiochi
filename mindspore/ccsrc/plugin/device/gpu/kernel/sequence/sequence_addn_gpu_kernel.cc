@@ -72,9 +72,8 @@ bool SequenceAddNGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
   std::vector<int64_t> ele_shape = {static_cast<int64_t>(element_num)};
   for (int64_t i = 0; i < tuple_shape_[0]; i++) {
     T *input_addr = element_num * i + input_0;
-    status = BinaryOpWithBroadcastCudaFunc<BinaryOpType::kAdd, T, T, T>(false, ele_shape, ele_shape, ele_shape,
-                                                                        input_addr, work_addr, work_addr, device_id_,
-                                                                        reinterpret_cast<cudaStream_t>(stream_ptr_));
+    status = BinaryOpWithBroadcastCudaFunc<BroadcastOpType::kAdd, T, T, T>(
+      ele_shape, ele_shape, ele_shape, input_addr, work_addr, work_addr, reinterpret_cast<cudaStream_t>(stream_ptr_));
     CHECK_CUDA_STATUS(status, kernel_name_);
   }
 

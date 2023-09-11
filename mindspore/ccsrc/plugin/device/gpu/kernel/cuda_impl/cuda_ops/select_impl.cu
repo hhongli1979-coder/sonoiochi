@@ -18,7 +18,7 @@
 #include <stdint.h>
 #include <limits>
 #include "include/cuda_fp16.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementswise_pub_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_vectorized_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
 // Select
 template <typename T>
@@ -30,7 +30,7 @@ template <typename T>
 cudaError_t CalSelect(const bool *cond, const T *input_x, const T *input_y, T *output, const size_t count,
                       cudaStream_t cuda_stream) {
   SelectFunctor<T> functor;
-  cuda::elementwise::Ternary(functor, (uint)(count), output, cond, input_x, input_y, cuda_stream);
+  cuda::elementwise::TernaryInUnaryOut(functor, (uint)(count), output, cond, input_x, input_y, cuda_stream);
   return GetCudaStatus();
 }
 

@@ -23,7 +23,7 @@
 #include "ops/math_op_name.h"
 #include "ops/nn_op_name.h"
 #include "ops/op_name.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/eltwise_ops_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/elementwise_pub_func.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -73,8 +73,8 @@ bool BatchNormGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
       "Kernel launch failed");
   }
   if (kernel_name_ == kBatchNormWithActivationOpName && activation_type_ == mindspore::ActivationType::SWISH) {
-    UnaryOpsCudaFunc<ElwiseOpType::kSiLU, T, T>(output_size_ / sizeof(T), y, y,
-                                                reinterpret_cast<cudaStream_t>(cuda_stream_));
+    ElementwiseOpsUnaryCudaFunc<ElementwiseOpType::kSiLU, T, T>(output_size_ / sizeof(T), y, y,
+                                                                reinterpret_cast<cudaStream_t>(cuda_stream_));
   }
   return true;
 }

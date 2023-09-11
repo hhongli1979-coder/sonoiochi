@@ -17,7 +17,7 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/sparse_dense_cwise_operation_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/util.cuh"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_to_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast/broadcast_ops_impl.cuh"
 
 template <typename T>
 using Complex = mindspore::utils::Complex<T>;
@@ -455,11 +455,11 @@ cudaError_t CalSparseDenseCwiseOperationNoBcastCompute(const enum SparseDenseCwi
 
 template <typename T>
 cudaError_t CalSparseDenseCwiseOperationBcastCompute(const enum SparseDenseCwiseOperationFunctionType &func_type,
-                                              const int64_t *x1_indices, const T *x1_values, const int64_t *x1_shape,
-                                              const T *x2, T *y, const std::vector<int64_t> i,
-                                              const std::vector<int64_t> o, const int64_t dimension,
-                                              const int64_t value_nums, const uint32_t &device_id,
-                                              cudaStream_t cuda_stream) {
+                                                     const int64_t *x1_indices, const T *x1_values,
+                                                     const int64_t *x1_shape, const T *x2, T *y,
+                                                     const std::vector<int64_t> i, const std::vector<int64_t> o,
+                                                     const int64_t dimension, const int64_t value_nums,
+                                                     const uint32_t &device_id, cudaStream_t cuda_stream) {
   const size_t dim_size = o.size();
   UnaryBroadcastStrideInfo strides = UnaryBroadcastCalStride(dim_size, i, o);
   switch (func_type) {

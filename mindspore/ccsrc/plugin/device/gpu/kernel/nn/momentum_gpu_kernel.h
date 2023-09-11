@@ -24,7 +24,8 @@
 #include "mindspore/core/ops/apply_momentum.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/momentum_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/optimizer/optimizer_pub_func.cuh"
+
 namespace mindspore {
 namespace kernel {
 constexpr size_t INPUT_NUM = 5;
