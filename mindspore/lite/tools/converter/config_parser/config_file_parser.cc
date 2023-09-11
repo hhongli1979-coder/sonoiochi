@@ -284,20 +284,37 @@ STATUS ConfigFileParser::ParseCustomPattern(const std::shared_ptr<mindspore::Con
     if (status == "enable") {
       if (param->aclModelOptionCfgParam.enable_custom_fusion_pattern.find(op_type) !=
           param->aclModelOptionCfgParam.enable_custom_fusion_pattern.end()) {
+        MS_LOG(ERROR) << op_type << " has define, can not defined repeat.";
         return RET_ERROR;
       }
       param->aclModelOptionCfgParam.enable_custom_fusion_pattern[op_type] = names_list;
     } else if (status == "disable") {
       if (param->aclModelOptionCfgParam.disable_custom_fusion_pattern.find(op_type) !=
           param->aclModelOptionCfgParam.disable_custom_fusion_pattern.end()) {
+        MS_LOG(ERROR) << op_type << " has define, can not defined repeat.";
         return RET_ERROR;
       }
       param->aclModelOptionCfgParam.disable_custom_fusion_pattern[op_type] = names_list;
     } else {
+      MS_LOG(ERROR) << "status only support enable or disable";
       return RET_ERROR;
     }
   }
   return RET_OK;
+}
+
+bool ConfigFileParser::CheckPluginCustomOps(const std::vector<std::string> &plugin_custom_ops) {
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() &&
+      plugin_custom_ops.size() != 1) {
+    MS_LOG(ERROR) << "plugin_custom_ops include All, can not include other param.";
+    return false;
+  }
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "None") != plugin_custom_ops.end() &&
+      plugin_custom_ops.size() != 1) {
+    MS_LOG(ERROR) << "plugin_custom_ops include None, can not include other param.";
+    return false;
+  }
+  return true;
 }
 
 bool ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::ConverterPara> &param,
@@ -320,15 +337,23 @@ bool ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::Con
   set_option(kDumpModelNameKey, &param->aclModelOptionCfgParam.dump_model_name);
   set_option("provider", &param->provider);
 
-  if (!(ascend_string = FindInAscendMap(kPluginCustomOps, ascend_map)).empty()) {
-    param->ascendGeOptionCfg.plugin_custom_ops = ascend_string;
+  auto plugin_custom_ops_str = FindInAscendMap(kPluginCustomOps, ascend_map);
+  std::vector<std::string> plugin_custom_ops_vec = {};
+  if (!plugin_custom_ops_str.empty()) {
+    MS_LOG(INFO) << "plugin_custom_ops: " << plugin_custom_ops_str;
+    plugin_custom_ops_vec = mindspore::lite::SplitStringToVector(plugin_custom_ops_str, ",");
+    if (!CheckPluginCustomOps(plugin_custom_ops_vec)) {
+      return false;
+    }
+  }
+  if (!plugin_custom_ops_vec.empty()) {
+    param->ascendGeOptionCfg.plugin_custom_ops = plugin_custom_ops_vec;
   } else if (!(ascend_string = FindInAscendMap(kEnableCustomOp, ascend_map)).empty()) {
-    param->ascendGeOptionCfg.plugin_custom_ops = ascend_string;
+    param->ascendGeOptionCfg.plugin_custom_ops = {"All"};
   }
   // parse for ascend custom fusion op
-  auto acl_plugin_custom_ops_string = FindInAscendMap(kPluginCustomOps, ascend_map);
-  if (!acl_plugin_custom_ops_string.empty()) {
-    param->aclModelOptionCfgParam.plugin_custom_ops = acl_plugin_custom_ops_string;
+  if (!plugin_custom_ops_vec.empty()) {
+    param->aclModelOptionCfgParam.plugin_custom_ops = plugin_custom_ops_vec;
   }
   auto custom_fusion_pattern_str = FindInAscendMap("custom_fusion_pattern", ascend_map);
   if (!custom_fusion_pattern_str.empty()) {
