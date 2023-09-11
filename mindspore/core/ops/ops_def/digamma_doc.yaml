@@ -1,0 +1,30 @@
+digamma:
+    description: |
+        Computes the grad of the lgamma function on input.
+
+            .. math::
+                P(x) = grad(ln(gamma(x)))
+
+            .. warning::
+                This is an experimental API that is subject to change or deletion.
+
+            Args:
+                - **x** (Tensor) - The input tensor. With type of float16 or float32 or float64.
+
+            Returns:
+                Tensor, has the same dtype as `x`.
+
+            Raises:
+                TypeError: If x is not a Tensor.
+                TypeError: If dtype of input x is not float16 or float32 or float64.
+
+            Supported Platforms:
+                ``GPU`` ``CPU``
+
+            Examples:
+                >>> import numpy as np
+                >>> from mindspore import Tensor, ops
+                >>> x = Tensor(np.array([1.5, 0.5, 9]).astype(np.float16))
+                >>> output = ops.digamma(x)
+                >>> print(output)
+                [ 0.0365 -1.964   2.14  ]

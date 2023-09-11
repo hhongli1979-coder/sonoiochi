@@ -7709,45 +7709,6 @@ class Lgamma(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
-class Digamma(Primitive):
-    r"""
-    Computes the grad of the lgamma function on input.
-
-    .. math::
-        P(x) = grad(ln(gamma(x)))
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
-    Inputs:
-        - **x** (Tensor) - The input tensor. With type of float16 or float32 or float64.
-
-    Outputs:
-        Tensor, has the same dtype as `x`.
-
-    Raises:
-        TypeError: If x is not a Tensor.
-        TypeError: If dtype of input x is not float16 or float32 or float64.
-
-    Supported Platforms:
-        ``GPU`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([1.5, 0.5, 9]).astype(np.float16))
-        >>> digamma = ops.Digamma()
-        >>> output = digamma(x)
-        >>> print(output)
-        [ 0.0365 -1.964   2.14  ]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize Digamma"""
-        self.init_prim_io_names(inputs=['input'], outputs=['output'])
-
-
 class Polygamma(Primitive):
     r"""
     Computes the :math:`a`th derivative of the polygamma function on `x`.
