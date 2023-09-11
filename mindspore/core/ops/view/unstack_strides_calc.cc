@@ -13,9 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "ops/view/unstack_strides_calc.h"
 #include <vector>
 #include <memory>
-#include "ops/view/unstack_strides_calc.h"
 
 namespace mindspore::ops {
 TensorStorageInfoPtrList UnstackCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {

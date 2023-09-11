@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CORE_OPS_VIEW_UNSTACK_STRIDES_CALC_H
-#define MINDSPORE_CORE_OPS_VIEW_UNSTACK_STRIDES_CALC_H
+#ifndef MINDSPORE_CORE_OPS_VIEW_UNSTACK_STRIDES_CALC_H_
+#define MINDSPORE_CORE_OPS_VIEW_UNSTACK_STRIDES_CALC_H_
 
 #include <vector>
 #include "ops/view/view_strides_calculator.h"
@@ -25,4 +25,4 @@ TensorStorageInfoPtrList UnstackCalc(const PrimitivePtr &prim, const std::vector
 
 }  // namespace ops
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_OPS_VIEW_UNSTACK_STRIDES_CALC_H
+#endif  // MINDSPORE_CORE_OPS_VIEW_UNSTACK_STRIDES_CALC_H_
