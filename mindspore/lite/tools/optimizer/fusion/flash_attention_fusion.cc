@@ -372,7 +372,7 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBSH(const FuncG
                                                                      int64_t next_token, float scale_value) const {
   MS_LOG(INFO) << "CreatePromptFlashAttentionCnodeForBSH";
   // create op
-  auto incre_flash_attention_prim = std::make_shared<ops::IncreFlashAttention>();
+  auto incre_flash_attention_prim = std::make_shared<ops::PromptFlashAttention>();
   if (incre_flash_attention_prim == nullptr) {
     MS_LOG(ERROR) << "incre_flash_attention_prim is nullptr.";
     return nullptr;
@@ -497,7 +497,7 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForSD(const std::string &
     return nullptr;
   }
 
-  if (input_tensor_q_shape[kNumIndex2] < 1024 || input_tensor_q_shape[kNumIndex2] < 1024) {
+  if (input_tensor_q_shape[kNumIndex2] < 1024 || input_tensor_k_shape[kNumIndex2] < 1024) {
     MS_LOG(ERROR) << "tensor shape is small, not do flash attention fusion.";
     return nullptr;
   }
@@ -514,13 +514,10 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForSD(const std::string &
   }
   float scale_value = 1 / (pow(input_tensor_q_shape[kNumIndex3], 0.5));  // can not use auto, must use flot
   int64_t seq_len = input_tensor_q_shape[kNumIndex2];
-  if (seq_len == 1) {
+  if (seq_len != 1) {
     return CreatePromptFlashAttentionCnodeForBSH(func_graph, node, q_trans_reshape->input(1), k_trans_reshape->input(1),
                                                  v_trans_reshape->input(1), nullptr, input_tensor_q_shape[kNumIndex1],
                                                  input_tensor_q_shape[kNumIndex2], scale_value);
-  } else {
-    return CreatePromptFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, nullptr, input_tensor_q_shape[kNumIndex1],
-                                                  input_tensor_q_shape[kNumIndex2], scale_value);
   }
   return nullptr;
 }
@@ -583,11 +580,7 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForPg(const std::string &
   }
   float scale_value = 1 / (pow(input_tensor_q_shape[kNumIndex3], 0.5));
   int64_t seq_len = input_tensor_q_shape[kNumIndex2];
-  if (seq_len == 1) {
-    return CreateIncreFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask,
-                                                 input_tensor_q_shape[kNumIndex1], input_tensor_q_shape[kNumIndex2],
-                                                 scale_value);
-  } else {
+  if (seq_len != 1) {
     return CreatePromptFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask,
                                                   input_tensor_q_shape[kNumIndex1], input_tensor_q_shape[kNumIndex2],
                                                   scale_value);
@@ -653,11 +646,7 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForLLAMAPatternV1(const s
   }
   float scale_value = 1 / (pow(input_tensor_q_shape[kNumIndex3], 0.5));
   int64_t seq_len = input_tensor_q_shape[kNumIndex2];
-  if (seq_len == 1) {
-    return CreateIncreFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask,
-                                                 input_tensor_q_shape[kNumIndex1], input_tensor_q_shape[kNumIndex2],
-                                                 scale_value);
-  } else {
+  if (seq_len != 1) {
     return CreatePromptFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask,
                                                   input_tensor_q_shape[kNumIndex1], input_tensor_q_shape[kNumIndex2],
                                                   scale_value);
@@ -719,11 +708,7 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForLLAMAPatternV2(const s
   }
   float scale_value = 1 / (pow(input_tensor_q_shape[kNumIndex3], 0.5));
   int64_t seq_len = input_tensor_q_shape[kNumIndex2];
-  if (seq_len == 1) {
-    return CreateIncreFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask,
-                                                 input_tensor_q_shape[kNumIndex1], input_tensor_q_shape[kNumIndex2],
-                                                 scale_value);
-  } else {
+  if (seq_len != 1) {
     return CreatePromptFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask,
                                                   input_tensor_q_shape[kNumIndex1], input_tensor_q_shape[kNumIndex2],
                                                   scale_value);
