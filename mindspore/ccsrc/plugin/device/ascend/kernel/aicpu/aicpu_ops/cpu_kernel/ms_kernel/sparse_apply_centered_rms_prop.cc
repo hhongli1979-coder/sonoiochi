@@ -28,6 +28,7 @@
 #include "utils/kernel_util.h"
 
 namespace {
+constexpr size_t kNumTwo = 2;
 const int32_t kInputNum = 10;
 const int32_t kOutputNum = 1;
 const char *kSparseApplyCenteredRMSProp = "SparseApplyCenteredRMSProp";
@@ -188,15 +189,15 @@ uint32_t SparseApplyCenteredRMSPropCpuKernel::DoCompute(CpuKernelContext &ctx) {
                          "Index [%d] at offset [%d] in indices is out of range[%d].", index, i, first_dim_size);
     }
 
-    Eigen::TensorMap<Eigen::Tensor<T, 2, Eigen::RowMajor>> var_flat(
+    Eigen::TensorMap<Eigen::Tensor<T, kNumTwo, Eigen::RowMajor>> var_flat(
       (T *)var->GetData(), var_shape->GetDimSize(0), var_shape->NumElements() / var_shape->GetDimSize(0));
-    Eigen::TensorMap<Eigen::Tensor<T, 2, Eigen::RowMajor>> ms_flat((T *)ms->GetData(), ms_shape->GetDimSize(0),
-                                                                   ms_shape->NumElements() / ms_shape->GetDimSize(0));
-    Eigen::TensorMap<Eigen::Tensor<T, 2, Eigen::RowMajor>> mg_flat((T *)mg->GetData(), mg_shape->GetDimSize(0),
-                                                                   mg_shape->NumElements() / mg_shape->GetDimSize(0));
-    Eigen::TensorMap<Eigen::Tensor<T, 2, Eigen::RowMajor>> mom_flat(
+    Eigen::TensorMap<Eigen::Tensor<T, kNumTwo, Eigen::RowMajor>> ms_flat(
+      (T *)ms->GetData(), ms_shape->GetDimSize(0), ms_shape->NumElements() / ms_shape->GetDimSize(0));
+    Eigen::TensorMap<Eigen::Tensor<T, kNumTwo, Eigen::RowMajor>> mg_flat(
+      (T *)mg->GetData(), mg_shape->GetDimSize(0), mg_shape->NumElements() / mg_shape->GetDimSize(0));
+    Eigen::TensorMap<Eigen::Tensor<T, kNumTwo, Eigen::RowMajor>> mom_flat(
       (T *)mom->GetData(), mom_shape->GetDimSize(0), mom_shape->NumElements() / mom_shape->GetDimSize(0));
-    Eigen::TensorMap<Eigen::Tensor<T, 2, Eigen::RowMajor>> grad_flat(
+    Eigen::TensorMap<Eigen::Tensor<T, kNumTwo, Eigen::RowMajor>> grad_flat(
       (T *)grad->GetData(), grad_shape->GetDimSize(0), grad_shape->NumElements() / grad_shape->GetDimSize(0));
 
     T lr_scalar = *(reinterpret_cast<const T *>(lr->GetData()));

@@ -30,8 +30,6 @@ class SegmentMeanCpuKernel : public CpuKernel {
  private:
   template <typename T1, typename T2>
   static uint32_t SegmentMeanCompute(CpuKernelContext &ctx);
-  template <typename T1, typename T2>
-  static uint32_t SegmentMeanCompute_Complex(CpuKernelContext &ctx);
 };
 }  // namespace aicpu
 #endif
