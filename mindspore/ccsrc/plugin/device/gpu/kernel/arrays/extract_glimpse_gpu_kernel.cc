@@ -95,17 +95,17 @@ int ExtractGlimpseGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, con
     }
     return res;
   };
-  inputs_size_ = abstract::TypeIdSize(inputs[kIndex0]->GetDtype()) * GetNums(inputs_shape);
-  size_size_ = abstract::TypeIdSize(inputs[kIndex1]->GetDtype()) * GetNums(size_shape);
-  offsets_size_ = abstract::TypeIdSize(inputs[kIndex2]->GetDtype()) * GetNums(offsets_shape);
-  output_size_ = abstract::TypeIdSize(outputs[kIndex0]->GetDtype()) * output_elements_;
+  inputs_size_ = abstract::TypeIdSize(inputs[kIndex0]->dtype_id()) * GetNums(inputs_shape);
+  size_size_ = abstract::TypeIdSize(inputs[kIndex1]->dtype_id()) * GetNums(size_shape);
+  offsets_size_ = abstract::TypeIdSize(inputs[kIndex2]->dtype_id()) * GetNums(offsets_shape);
+  output_size_ = abstract::TypeIdSize(outputs[kIndex0]->dtype_id()) * output_elements_;
   return 0;
 }
 
 template <typename T>
-bool ExtractGlimpseGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                              const std::vector<AddressPtr> &workspace,
-                                              const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool ExtractGlimpseGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                              const std::vector<KernelTensor *> &workspace,
+                                              const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   T *x = GetDeviceAddress<T>(inputs, kIndex0);
   int *size = GetDeviceAddress<int>(inputs, kIndex1);
   T *offsets = GetDeviceAddress<T>(inputs, kIndex2);

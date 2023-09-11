@@ -74,7 +74,7 @@ bool PadV3GradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   }
   kernel_func_ = func_list_[index].second;
 
-  dtype_ = inputs[kIndex0]->GetDtype();
+  dtype_ = inputs[kIndex0]->dtype_id();
   return true;
 }
 
@@ -86,8 +86,8 @@ int PadV3GradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   }
   auto input_shape = inputs[kIndex0]->GetShapeVector();
   input_dim_ = SizeToLong(input_shape.size());
-  input_shape_ = inputs[kIndex0]->GetDeviceShapeAdaptively();
-  output_shape_ = outputs[kIndex0]->GetDeviceShapeAdaptively();
+  input_shape_ = inputs[kIndex0]->GetDeviceShapeVector();
+  output_shape_ = outputs[kIndex0]->GetDeviceShapeVector();
 
   auto padding_shape = inputs[kIndex1]->GetShapeVector();
   // get padding_num
@@ -100,9 +100,9 @@ int PadV3GradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
 }
 
 template <typename S>
-bool PadV3GradCpuKernelMod::GetPaddings(const std::vector<AddressPtr> &inputs) {
+bool PadV3GradCpuKernelMod::GetPaddings(const std::vector<KernelTensor *> &inputs) {
   // get paddings
-  auto paddings_arg = static_cast<S *>(inputs[1]->addr);
+  auto paddings_arg = static_cast<S *>(inputs[1]->device_ptr());
   if (paddings_num_ == 1) {
     paddings_num_ = k2Num * (input_dim_ - k2Num);
     for (int64_t i = 0; i < paddings_num_; ++i) {
@@ -214,8 +214,8 @@ int64_t PadV3GradCpuKernelMod::IndexCalculate(int64_t pad_value, int64_t pad_end
 }
 
 template <typename T, typename S>
-bool PadV3GradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                         const std::vector<AddressPtr> &outputs) {
+bool PadV3GradCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+                                         const std::vector<KernelTensor *> &outputs) {
   if (!GetPaddings<S>(inputs)) {
     MS_LOG(EXCEPTION) << "get paddings failed";
   }
@@ -245,8 +245,8 @@ bool PadV3GradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, 
     output_num_ *= output_shape_[i];
   }
 
-  auto input = static_cast<T *>(inputs[0]->addr);
-  auto output = static_cast<T *>(outputs[0]->addr);
+  auto input = static_cast<T *>(inputs[0]->device_ptr());
+  auto output = static_cast<T *>(outputs[0]->device_ptr());
 
   if (dtype_ == kNumberTypeComplex64 || dtype_ == kNumberTypeComplex128) {
     for (size_t i = 0; i < LongToSize(output_num_); ++i) {

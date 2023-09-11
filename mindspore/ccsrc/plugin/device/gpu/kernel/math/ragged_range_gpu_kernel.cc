@@ -92,8 +92,9 @@ const std::vector<std::pair<KernelAttr, RaggedRangePtrCreatorFunc>> kernel_attr 
 };
 }  // namespace
 
-bool RaggedRangeGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                     const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool RaggedRangeGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
+                                     const std::vector<KernelTensor *> &workspace,
+                                     const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
@@ -139,13 +140,13 @@ int RaggedRangeGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
     }
   }
   auto starts_shape = inputs[startsIdx]->GetShapeVector();
-  auto starts_type = inputs[startsIdx]->GetDtype();
+  auto starts_type = inputs[startsIdx]->dtype_id();
   size_t starts_dim = starts_shape.size();
   auto limits_shape = inputs[limitsIdx]->GetShapeVector();
-  auto limits_type = inputs[limitsIdx]->GetDtype();
+  auto limits_type = inputs[limitsIdx]->dtype_id();
   size_t limits_dim = limits_shape.size();
   auto deltas_shape = inputs[deltasIdx]->GetShapeVector();
-  auto deltas_type = inputs[deltasIdx]->GetDtype();
+  auto deltas_type = inputs[deltasIdx]->dtype_id();
   size_t deltas_dim = deltas_shape.size();
   if (starts_dim > 1) {
     MS_LOG(EXCEPTION) << "For RaggedRange, the dimension of RaggedRange input starts must be less than 2, but got "

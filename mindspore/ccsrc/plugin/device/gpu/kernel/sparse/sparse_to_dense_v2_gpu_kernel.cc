@@ -63,12 +63,12 @@ int SparseToDenseV2GpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
     }
   }
   ResetResource();
-  indices_shape_ = std::vector<size_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                       inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
-  output_shape_ = std::vector<size_t>(inputs.at(kIndex1)->GetDeviceShapeAdaptively().begin(),
-                                      inputs.at(kIndex1)->GetDeviceShapeAdaptively().end());
-  std::vector<size_t> input_shape_values = std::vector<size_t>(inputs.at(kIndex2)->GetDeviceShapeAdaptively().begin(),
-                                                               inputs.at(kIndex2)->GetDeviceShapeAdaptively().end());
+  indices_shape_ = std::vector<size_t>(inputs.at(kIndex0)->GetDeviceShapeVector().begin(),
+                                       inputs.at(kIndex0)->GetDeviceShapeVector().end());
+  output_shape_ = std::vector<size_t>(inputs.at(kIndex1)->GetDeviceShapeVector().begin(),
+                                      inputs.at(kIndex1)->GetDeviceShapeVector().end());
+  std::vector<size_t> input_shape_values = std::vector<size_t>(inputs.at(kIndex2)->GetDeviceShapeVector().begin(),
+                                                               inputs.at(kIndex2)->GetDeviceShapeVector().end());
   indices_dims_ = indices_shape_.size();
   ndims = indices_shape_.size() > 1 ? indices_shape_[1] : 1;
   num_elems = indices_shape_.size() > 0 ? indices_shape_[0] : 1;
@@ -105,12 +105,12 @@ void SparseToDenseV2GpuKernelMod::ResetResource() noexcept {
 }
 
 template <typename I, typename T>
-void SparseToDenseV2GpuKernelMod::CheckValidateTwoDim(const std::vector<kernel::AddressPtr> &inputs,
-                                                      const std::vector<kernel::AddressPtr> &workspace,
-                                                      const std::vector<kernel::AddressPtr> &outputs) {
+void SparseToDenseV2GpuKernelMod::CheckValidateTwoDim(const std::vector<kernel::KernelTensor *> &inputs,
+                                                      const std::vector<kernel::KernelTensor *> &workspace,
+                                                      const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseToDenseV2InputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseToDenseV2OutputsNum, kernel_name_);
-  if (outputs[0]->size == 0) {
+  if (outputs[0]->size() == 0) {
     MS_LOG(WARNING) << "For '" << kernel_name_ << "', output memory size should be greater than 0, but got 0.";
   }
   I *input_indices = GetDeviceAddress<I>(inputs, kIndex0);
@@ -174,12 +174,12 @@ void SparseToDenseV2GpuKernelMod::CheckValidateTwoDim(const std::vector<kernel::
 }
 
 template <typename I, typename T>
-void SparseToDenseV2GpuKernelMod::CheckValidateOneDim(const std::vector<kernel::AddressPtr> &inputs,
-                                                      const std::vector<kernel::AddressPtr> &workspace,
-                                                      const std::vector<kernel::AddressPtr> &outputs) {
+void SparseToDenseV2GpuKernelMod::CheckValidateOneDim(const std::vector<kernel::KernelTensor *> &inputs,
+                                                      const std::vector<kernel::KernelTensor *> &workspace,
+                                                      const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseToDenseV2InputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseToDenseV2OutputsNum, kernel_name_);
-  if (outputs[0]->size == 0) {
+  if (outputs[0]->size() == 0) {
     MS_LOG(WARNING) << "For '" << kernel_name_ << "', output memory size should be greater than 0, but got 0.";
   }
   I *input_indices = GetDeviceAddress<I>(inputs, kIndex0);
@@ -233,9 +233,9 @@ void SparseToDenseV2GpuKernelMod::CheckValidateOneDim(const std::vector<kernel::
 }
 
 template <typename I, typename T>
-bool SparseToDenseV2GpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                               const std::vector<AddressPtr> &workspace,
-                                               const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool SparseToDenseV2GpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                               const std::vector<KernelTensor *> &workspace,
+                                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   if (validate_indices_ == true && indices_dims_ == kSparseToDenseV2TwoDims) {
     (void)SparseToDenseV2GpuKernelMod::CheckValidateTwoDim<I, T>(inputs, workspace, outputs);
   } else if (validate_indices_ == true && indices_dims_ == kSparseToDenseV2OneDim) {

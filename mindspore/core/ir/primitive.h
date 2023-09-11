@@ -99,7 +99,6 @@ class MS_CORE_API Primitive : public Named {
   Primitive &operator=(const Primitive &other);
   MS_DECLARE_PARENT(Primitive, Named);
   abstract::AbstractBasePtr ToAbstract() override;
-  abstract::AbstractBasePtr ToPrimAbstract(const AnfNodePtr &anf_node);
   std::string ToString() const override { return name(); }
   /// \brief Ready to recording the attribute if the attribute needs to be added when deducing shape and type.
   /// This attributes has been recorded needs to add in infer cache.
@@ -347,6 +346,19 @@ inline std::ostream &operator<<(std::ostream &os, const PrimitivePtr &p) {
   os << *p;
   return os;
 }
+
+class MS_CORE_API PrimitiveFunction : public Primitive {
+ public:
+  explicit PrimitiveFunction(const PrimitivePtr &prim);
+  explicit PrimitiveFunction(const std::string &name);
+  ~PrimitiveFunction() override = default;
+  MS_DECLARE_PARENT(PrimitiveFunction, Primitive);
+  bool operator==(const Value &other) const override;
+  bool operator==(const PrimitiveFunction &other) const;
+  abstract::AbstractBasePtr ToAbstract() override;
+  std::string ToString() const override { return "PrimFunc_" + name(); }
+};
+using PrimitiveFunctionPtr = std::shared_ptr<PrimitiveFunction>;
 
 /// \brief Equal operator for Primitive.
 struct MS_CORE_API PrimitiveEqual {

@@ -34,8 +34,8 @@ class SquareSumAllFwdGpuKernelMod : public NativeGpuKernelMod {
   SquareSumAllFwdGpuKernelMod() = default;
   ~SquareSumAllFwdGpuKernelMod() override = default;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+              const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
     if (is_null_input_) {
       return true;
     }
@@ -58,7 +58,7 @@ class SquareSumAllFwdGpuKernelMod : public NativeGpuKernelMod {
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override {
     kernel_name_ = base_operator->name();
-    dtype_ = inputs.at(kIndex0)->GetDtype();
+    dtype_ = inputs.at(kIndex0)->dtype_id();
     dtype_size_ = abstract::TypeIdSize(dtype_);
     return true;
   }

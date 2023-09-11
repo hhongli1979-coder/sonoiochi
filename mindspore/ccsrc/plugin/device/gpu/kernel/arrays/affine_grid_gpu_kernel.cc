@@ -110,7 +110,7 @@ bool AffineGridGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
     return false;
   }
   kernel_func_ = func_list_[index].second;
-  data_type_bytes_ = GetTypeByte(TypeIdToType(inputs[0]->GetDtype()));
+  data_type_bytes_ = GetTypeByte(TypeIdToType(inputs[0]->dtype_id()));
   return true;
 }
 
@@ -193,9 +193,9 @@ int AffineGridGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const s
 }
 
 template <typename T>
-bool AffineGridGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                          const std::vector<AddressPtr> &workspace,
-                                          const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool AffineGridGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                          const std::vector<KernelTensor *> &workspace,
+                                          const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   if (!IsValidShape(grid_shape_)) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', "
                   << "the shape of output is invalid, since all the inputs are not ready.";

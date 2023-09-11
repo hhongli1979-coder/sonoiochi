@@ -172,8 +172,8 @@ int ROIAlignCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
     return KRET_RESIZE_FAILED;
   }
   // Calculate the sizes of inputs and output
-  auto x_type_size = abstract::TypeIdSize(inputs[kIndex0]->GetDtype());
-  auto rois_type_size = abstract::TypeIdSize(inputs[kIndex1]->GetDtype());
+  auto x_type_size = abstract::TypeIdSize(inputs[kIndex0]->dtype_id());
+  auto rois_type_size = abstract::TypeIdSize(inputs[kIndex1]->dtype_id());
   x_size_ = LongToSize(std::accumulate(x_shape.begin(), x_shape.end(), 1, std::multiplies{})) * x_type_size;
   rois_size_ = LongToSize(std::accumulate(rois_shape.begin(), rois_shape.end(), 1, std::multiplies{})) * rois_type_size;
   output_size_ = LongToSize(rois_shape[kIndex0] * x_shape[kIndex1] * pooled_height_ * pooled_width_) * x_type_size;
@@ -193,14 +193,12 @@ int ROIAlignCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std
 }
 
 template <typename T>
-bool ROIAlignCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                        const std::vector<kernel::AddressPtr> &workspace,
-                                        const std::vector<kernel::AddressPtr> &outputs) {
-  MS_EXCEPTION_IF_NULL(inputs[0]);
-  MS_EXCEPTION_IF_NULL(inputs[1]);
-  const T *input = static_cast<T *>(inputs[0]->addr);
-  const T *rois = static_cast<T *>(inputs[1]->addr);
-  auto out_data = static_cast<T *>(outputs[0]->addr);
+bool ROIAlignCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                        const std::vector<kernel::KernelTensor *> &workspace,
+                                        const std::vector<kernel::KernelTensor *> &outputs) {
+  const T *input = static_cast<T *>(inputs[0]->device_ptr());
+  const T *rois = static_cast<T *>(inputs[1]->device_ptr());
+  auto out_data = static_cast<T *>(outputs[0]->device_ptr());
 
   const T rois_min = static_cast<T>(0);
   const T rois_max = static_cast<T>(batch_ - 1);

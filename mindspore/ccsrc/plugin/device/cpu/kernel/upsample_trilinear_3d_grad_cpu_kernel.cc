@@ -62,7 +62,7 @@ bool UpsampleTrilinear3DGradCpuKernelMod::Init(const BaseOperatorPtr &base_opera
   align_corners_ = kernel_ptr->get_align_corners();
   auto x = inputs.at(kIndex0);
   MS_EXCEPTION_IF_NULL(x);
-  x_type_ = x->GetDtype();
+  x_type_ = x->dtype_id();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
@@ -81,8 +81,8 @@ int UpsampleTrilinear3DGradCpuKernelMod::Resize(const BaseOperatorPtr &base_oper
     return ret;
   }
   // shape
-  output_shape_ = inputs.at(kIndex0)->GetDeviceShapeAdaptively();
-  input_shape_ = outputs.at(kIndex0)->GetDeviceShapeAdaptively();
+  output_shape_ = inputs.at(kIndex0)->GetDeviceShapeVector();
+  input_shape_ = outputs.at(kIndex0)->GetDeviceShapeVector();
   // workspace
   size_t unit_size = sizeof(WeightsAndIndices<float>);
   if (x_type_ == kNumberTypeFloat64) {
@@ -108,9 +108,9 @@ int UpsampleTrilinear3DGradCpuKernelMod::Resize(const BaseOperatorPtr &base_oper
 }
 
 template <typename T, typename S>
-bool UpsampleTrilinear3DGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                                       const std::vector<kernel::AddressPtr> &workspace,
-                                                       const std::vector<kernel::AddressPtr> &outputs) {
+bool UpsampleTrilinear3DGradCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                                       const std::vector<kernel::KernelTensor *> &workspace,
+                                                       const std::vector<kernel::KernelTensor *> &outputs) {
   // the input grad of backward process is the output of forward process
   auto grad_output_ptr = GetDeviceAddress<T>(inputs, kIndex0);
   MS_EXCEPTION_IF_NULL(grad_output_ptr);
@@ -126,7 +126,7 @@ bool UpsampleTrilinear3DGradCpuKernelMod::LaunchKernel(const std::vector<kernel:
   } else {
     grad_input_ptr = GetDeviceAddress<S>(outputs, kIndex0);
     MS_EXCEPTION_IF_NULL(grad_input_ptr);
-    int ret = memset_s(outputs[kIndex0]->addr, outputs[kIndex0]->size, 0, outputs[kIndex0]->size);
+    int ret = memset_s(outputs[kIndex0]->device_ptr(), outputs[kIndex0]->size(), 0, outputs[kIndex0]->size());
     if (ret != EOK) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset_s error. Error no: " << ret;
     }

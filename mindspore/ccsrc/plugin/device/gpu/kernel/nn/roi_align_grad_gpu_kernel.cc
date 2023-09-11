@@ -78,12 +78,12 @@ int ROIAlignGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
     return KRET_RESIZE_FAILED;
   }
   // Calculate the sizes of inputs and output
-  auto dy_type_size = abstract::TypeIdSize(inputs[kIndex0]->GetDtype());
+  auto dy_type_size = abstract::TypeIdSize(inputs[kIndex0]->dtype_id());
   dy_size_ = dy_shape[kIndex0] * dy_shape[kIndex1] * dy_shape[kIndex2] * dy_shape[kIndex3] * dy_type_size;
 
   roi_rows_ = rois_shape[kIndex0];
   roi_cols_ = rois_shape[kIndex1];
-  auto rois_type_size = abstract::TypeIdSize(inputs[kIndex1]->GetDtype());
+  auto rois_type_size = abstract::TypeIdSize(inputs[kIndex1]->dtype_id());
   rois_size_ = roi_rows_ * roi_cols_ * rois_type_size;
 
   batch_ = xdiff_shape[kIndex0];
@@ -120,9 +120,9 @@ const ROIAlignGradGpuKernelMod::FuncList &ROIAlignGradGpuKernelMod::GetFuncList(
 }
 
 template <typename T>
-bool ROIAlignGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                            const std::vector<AddressPtr> &workspace,
-                                            const std::vector<AddressPtr> &outputs) {
+bool ROIAlignGradGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                            const std::vector<KernelTensor *> &workspace,
+                                            const std::vector<KernelTensor *> &outputs) {
   const T *dy = GetDeviceAddress<T>(inputs, 0);
   const T *rois = GetDeviceAddress<T>(inputs, 1);
   T *dx = GetDeviceAddress<T>(outputs, 0);

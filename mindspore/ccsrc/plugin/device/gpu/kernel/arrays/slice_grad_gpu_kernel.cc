@@ -106,8 +106,9 @@ SliceGradGpuKernelMod::SliceGradGpuKernelMod() : kernel_name_("SliceGrad") {
   attr_ptr_ = std::make_shared<cukernel::SliceGradAttr>();
 }
 
-bool SliceGradGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                   const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool SliceGradGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
+                                   const std::vector<KernelTensor *> &workspace,
+                                   const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
@@ -156,8 +157,8 @@ int SliceGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
   std::vector<std::vector<int64_t>> input_shapes;
   std::vector<std::vector<int64_t>> output_shapes;
   std::transform(inputs.begin(), inputs.end(), std::back_inserter(input_shapes),
-                 [](const KernelTensorPtr &input) { return input->GetDeviceShapeAdaptively(); });
-  std::vector<int64_t> out_shapes = outputs[0]->GetDeviceShapeAdaptively();
+                 [](const KernelTensorPtr &input) { return input->GetDeviceShapeVector(); });
+  std::vector<int64_t> out_shapes = outputs[0]->GetDeviceShapeVector();
   output_shapes.emplace_back(out_shapes);
   if (helper_ptr_->CalMemSize(input_shapes, output_shapes) == -1) {
     return KRET_RESIZE_FAILED;
@@ -168,7 +169,7 @@ int SliceGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
 
 void SliceGradGpuKernelMod::ProccessAttr(const std::vector<KernelTensorPtr> &inputs) {
   auto input_shape = inputs[1]->GetShapeVector();
-  auto data_format = inputs[1]->GetFormat();
+  auto data_format = inputs[1]->format();
   auto dy_shape = inputs[0]->GetShapeVector();
   if (dy_shape.size() <= kSliceGradDefaultInputShapeSize) {
     ShapeNdToMd(dy_shape, &dy_shape_, kDim4);

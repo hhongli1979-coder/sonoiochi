@@ -202,6 +202,21 @@ void CheckAndConvertUtils::GetPadModEnumValue(const ValuePtr &value, int64_t *en
   *enum_value = iter->second;
 }
 
+std::string CheckAndConvertUtils::GetPadModStringVal(const int64_t pad_id, bool is_upper) {
+  if (is_upper) {
+    auto iter = PadModToStrUpperMap.find(pad_id);
+    if (iter == PadModToStrUpperMap.end()) {
+      MS_LOG(EXCEPTION) << "Invalid pad enum " << pad_id << " use 0, 1 or 2";
+    }
+    return iter->second;
+  }
+  auto iter = PadModToStrMap.find(pad_id);
+  if (iter == PadModToStrMap.end()) {
+    MS_LOG(EXCEPTION) << "Invalid pad enum " << pad_id << " use 0, 1 or 2";
+  }
+  return iter->second;
+}
+
 void CheckAndConvertUtils::GetReductionEnumValue(const ValuePtr &value, int64_t *enum_value) {
   MS_EXCEPTION_IF_NULL(value);
   if (!value->isa<StringImm>()) {
@@ -311,6 +326,14 @@ void CheckAndConvertUtils::GetFormatStringVal(const PrimitivePtr &prim, std::str
       *format = DataFormatToStrMap.at(data_format);
     }
   }
+}
+
+std::string CheckAndConvertUtils::GetFormatStringVal(const int64_t format_id) {
+  auto iter = DataFormatToStrMap.find(format_id);
+  if (iter == DataFormatToStrMap.end()) {
+    MS_LOG(EXCEPTION) << "The data format enum " << format_id << " not be converted to string.";
+  }
+  return iter->second;
 }
 
 size_t CheckAndConvertUtils::CheckAbstractShapeSame(const std::vector<AbstractBasePtr> &abs_list) {
@@ -587,6 +610,33 @@ int64_t CheckAndConvertUtils::CheckInteger(const std::string &arg_name, int64_t 
   }
   buffer << iter_to_string->second << match_value << ", but got " << arg_value << ".";
   MS_EXCEPTION(ValueError) << buffer.str();
+}
+
+std::string CheckAndConvertUtils::FormatCheckMsg(const std::string &arg_name, const std::vector<int64_t> &arg_value,
+                                                 CompareEnum compare_type, const std::vector<int64_t> &value,
+                                                 const PrimitivePtr &prim) {
+  std::ostringstream buffer;
+  if (prim == nullptr) {
+    buffer << "The attribute[" << arg_name << "]:";
+  } else {
+    buffer << "For primitive[" << prim->name() << "], the " << arg_name << ":";
+  }
+  auto iter_to_string = kCompareToString.find(compare_type);
+  if (iter_to_string == kCompareToString.end()) {
+    MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_type << " cannot find in the compare string map";
+  }
+
+  buffer << " [";
+  for (auto item : arg_value) {
+    buffer << item << ",";
+  }
+  buffer << "]";
+  buffer << " must " << iter_to_string->second << "[";
+  for (auto item : value) {
+    buffer << item << ",";
+  }
+  buffer << "]";
+  return buffer.str();
 }
 
 void CheckAndConvertUtils::CheckInputArgs(const std::vector<AbstractBasePtr> &input_args,

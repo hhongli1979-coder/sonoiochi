@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,78 +35,99 @@
 #include "mindapi/src/helper.h"
 #include "ops/op_name.h"
 #include "ops/op_utils.h"
+#include "ops/op_def.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ops {
-std::vector<int64_t> CalBroadCastShape(std::vector<int64_t> x_shape, std::vector<int64_t> y_shape,
-                                       const std::string &op_name, const std::string &, const std::string &) {
+std::vector<int64_t> CalBroadCastShape(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape,
+                                       const std::string &op_name, const std::string &op_x_name,
+                                       const std::string &op_y_name) {
   if (x_shape == y_shape) {
     return x_shape;
   }
-  constexpr int dynamic_rank_len = 1;
-  constexpr int dynamic_rank_value = -2;
-  if ((x_shape.size() == dynamic_rank_len && x_shape[0] == dynamic_rank_value) ||
-      (y_shape.size() == dynamic_rank_len && y_shape[0] == dynamic_rank_value)) {
-    return std::vector<int64_t>({dynamic_rank_value});
+
+  if (IsDynamicRank(x_shape) || IsDynamicRank(y_shape)) {
+    return {abstract::Shape::kShapeRankAny};
   }
-  auto x_length = static_cast<int64_t>(x_shape.size());
-  auto y_length = static_cast<int64_t>(y_shape.size());
-  auto length = x_length < y_length ? x_length : y_length;
+
   std::vector<int64_t> broadcast_shape;
-  if (x_length == length) {
-    (void)std::copy(y_shape.begin(), y_shape.end() - length, std::back_inserter(broadcast_shape));
-  } else {
-    (void)std::copy(x_shape.begin(), x_shape.end() - length, std::back_inserter(broadcast_shape));
-  }
-  for (int64_t i = -length; i < 0; i++) {
-    if (x_shape[LongToSize(x_length + i)] == 1) {
-      broadcast_shape.push_back(y_shape[LongToSize(y_length + i)]);
-    } else if (y_shape[LongToSize(y_length + i)] == 1) {
-      broadcast_shape.push_back(x_shape[LongToSize(x_length + i)]);
-    } else if (x_shape[LongToSize(x_length + i)] == y_shape[LongToSize(y_length + i)]) {
-      broadcast_shape.push_back(x_shape[LongToSize(x_length + i)]);
-    } else if ((x_shape[LongToSize(x_length + i)] == abstract::Shape::kShapeDimAny) &&
-               (y_shape[LongToSize(y_length + i)] > 1)) {
-      broadcast_shape.push_back(y_shape[LongToSize(y_length + i)]);
-    } else if ((x_shape[LongToSize(x_length + i)] > 1) &&
-               (y_shape[LongToSize(y_length + i)] == abstract::Shape::kShapeDimAny)) {
-      broadcast_shape.push_back(x_shape[LongToSize(x_length + i)]);
-    } else if ((x_shape[LongToSize(x_length + i)] == abstract::Shape::kShapeDimAny) ||
-               (y_shape[LongToSize(y_length + i)] == abstract::Shape::kShapeDimAny)) {
-      broadcast_shape.push_back(abstract::Shape::kShapeDimAny);
-    } else {
-      MS_EXCEPTION(ValueError) << "For '" << op_name
-                               << "', x.shape and y.shape need to broadcast. The value of x.shape["
-                               << std::to_string(LongToSize(x_length + i)) << "] or y.shape["
-                               << std::to_string(LongToSize(y_length + i))
-                               << "] must be 1 or -1 when they are not the same, but got x.shape = " << x_shape
-                               << " and y.shape = " << y_shape;
+  auto x_length = x_shape.size();
+  auto y_length = y_shape.size();
+  auto res = x_length > y_length;
+  size_t max_len = res ? x_length : y_length;
+  size_t min_len = res ? y_length : x_length;
+  const std::vector<int64_t> &max_shape = res ? x_shape : y_shape;
+  const std::vector<int64_t> &min_shape = res ? y_shape : x_shape;
+
+  broadcast_shape = max_shape;
+  auto miss = max_len - min_len;
+  for (size_t i = 0; i < min_len; i++) {
+    auto dst_i = miss + i;
+    if (max_shape[dst_i] == 1) {
+      broadcast_shape[dst_i] = min_shape[i];
+    } else if (MS_UNLIKELY(max_shape[dst_i] == -1)) {
+      if (min_shape[i] != 1) {
+        broadcast_shape[dst_i] = min_shape[i];
+      }
+    } else if (MS_UNLIKELY(max_shape[dst_i] != min_shape[i] && min_shape[i] != -1 && min_shape[i] != 1)) {
+      auto x_shape_name = op_x_name + ".shape";
+      auto y_shape_name = op_y_name + ".shape";
+      MS_EXCEPTION(ValueError) << "For '" << op_name << "', " << x_shape_name << " and " << y_shape_name
+                               << " need to broadcast. The value of " << x_shape_name << "["
+                               << std::to_string(x_length + i) << "] or " << y_shape_name << "["
+                               << std::to_string(y_length + i)
+                               << "] must be 1 or -1 when they are not the same, but got " << x_shape_name << " = "
+                               << x_shape << " and " << y_shape_name << " = " << y_shape;
     }
   }
   return broadcast_shape;
 }
+
 abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args) {
-  const int64_t input_num = 2;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);
-  auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack());
-  auto y_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->GetShapeTrack());
-  auto x_shape = x_shape_map[kShape];
-  auto y_shape = y_shape_map[kShape];
+  MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
+  MS_EXCEPTION_IF_NULL(input_args[kIndex1]);
+  auto x_shape = GetShapeFromTensor(input_args[0]);
+  auto y_shape = GetShapeFromTensor(input_args[1]);
 
-  // ToSupport Dynamic rank
-  if (IsDynamicRank(x_shape) || IsDynamicRank(y_shape)) {
-    return std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
-  }
-
-  if (x_shape == y_shape) {
-    return std::make_shared<abstract::Shape>(x_shape);
-  }
   auto broadcast_shape = CalBroadCastShape(x_shape, y_shape, op_name);
   return std::make_shared<abstract::Shape>(broadcast_shape);
 }
+
+BaseShapePtr EltwiseGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  MS_EXCEPTION_IF_NULL(input_args[0]->GetShape());
+  auto grad_shape = input_args[0]->GetShape()->GetShapeVector();
+  MS_EXCEPTION_IF_NULL(input_args[1]);
+  MS_EXCEPTION_IF_NULL(input_args[1]->GetShape());
+  auto x_shape = input_args[1]->GetShape()->GetShapeVector();
+  if (grad_shape != x_shape) {
+    MS_LOG_EXCEPTION << "For " << primitive
+                     << ", the grad shape must be equal to input shape, but got grad_shape: " << grad_shape
+                     << " and x_type: " << x_shape;
+  }
+  return input_args[0]->GetShape()->Clone();
+}
+
+TypePtr EltwiseGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  MS_EXCEPTION_IF_NULL(input_args[1]);
+  auto grad_type = input_args[0]->GetType();
+  MS_EXCEPTION_IF_NULL(grad_type);
+  auto x_type = input_args[1]->GetType();
+  MS_EXCEPTION_IF_NULL(x_type);
+  if (grad_type->type_id() != x_type->type_id()) {
+    MS_LOG_EXCEPTION << "For " << primitive->name()
+                     << ", the grad type must be same as input type, but got grad_type: " << grad_type->ToString()
+                     << " and x_type: " << x_type->ToString();
+  }
+  return grad_type->Clone();
+}
+
 void ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, std::vector<int64_t> *axis, const size_t dim) {
   MS_EXCEPTION_IF_NULL(axis);
   int64_t dim_ = static_cast<int64_t>(dim);
@@ -280,9 +301,7 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
                                         const std::vector<abstract::AbstractBasePtr> &input_args,
                                         const std::string &prim_name) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
-  MS_EXCEPTION_IF_NULL(shape_ptr);
-  auto x_shape = shape_ptr->shape();
+  auto x_shape = GetShapeFromTensor(input_args[0]);
   bool skip_mode = false;
   if (primitive->HasAttr(kSkipMode)) {
     auto skip_mode_value_ptr = primitive->GetAttr(kSkipMode);
@@ -874,5 +893,99 @@ bool IsValueKnown(const ValuePtr &value) {
 
   return true;
 }
+
+size_t GetInputIndexByName(const std::string &op_name, const std::string &input_name) {
+  mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
+  MS_EXCEPTION_IF_NULL(op_def);
+  auto ks_iter = op_def->indexes_.find(input_name);
+  if (ks_iter != op_def->indexes_.end()) {
+    size_t index = ks_iter->second;
+    MS_LOG(WARNING) << "Find " << input_name << "in " << index << "th input of OP " << op_name;
+    return index;
+  }
+  MS_LOG(EXCEPTION) << "Not Find " << input_name << "in OP " << op_name;
+}
+
+template <typename T>
+std::optional<T> GetScalarValue(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<ValueAny>()) {
+    return std::nullopt;
+  }
+  return GetValue<T>(value);
+}
+
+template std::optional<int64_t> GetScalarValue(const ValuePtr &value);
+template std::optional<int32_t> GetScalarValue(const ValuePtr &value);
+template std::optional<int16_t> GetScalarValue(const ValuePtr &value);
+template std::optional<int8_t> GetScalarValue(const ValuePtr &value);
+template std::optional<uint64_t> GetScalarValue(const ValuePtr &value);
+template std::optional<uint32_t> GetScalarValue(const ValuePtr &value);
+template std::optional<uint16_t> GetScalarValue(const ValuePtr &value);
+template std::optional<uint8_t> GetScalarValue(const ValuePtr &value);
+template std::optional<double> GetScalarValue(const ValuePtr &value);
+template std::optional<float> GetScalarValue(const ValuePtr &value);
+template std::optional<bool> GetScalarValue(const ValuePtr &value);
+template std::optional<std::string> GetScalarValue(const ValuePtr &value);
+
+// This interface is only used to convert values of type Sequence or Tensor to std::vector.
+template <typename T>
+std::optional<ArrayValue<T>> GetArrayValue(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<ValueAny>()) {
+    return std::nullopt;
+  }
+
+  std::vector<T> array_data;
+  std::set<size_t> unknown_value_indexes;
+
+  if (value->isa<ValueSequence>()) {
+    // Sequence structure: Data is stored discretely.
+    auto value_seq = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(value_seq);
+
+    const auto &element_values = value_seq->value();
+    size_t element_size = element_values.size();
+    array_data.reserve(element_size);
+    for (size_t i = 0; i < element_size; i++) {
+      const auto &element = element_values[i];
+      MS_EXCEPTION_IF_NULL(element);
+      if (element == kValueAny) {
+        array_data.push_back(static_cast<T>(0));
+        unknown_value_indexes.insert(i);
+        continue;
+      }
+
+      array_data.push_back(GetValue<T>(element));
+    }
+  } else if (value->isa<tensor::Tensor>()) {
+    // Tensor structure: Data is stored continuously.
+    auto tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    size_t element_size = tensor->DataSize();
+    array_data.resize(element_size);
+    void *data = tensor->data_c();
+    auto ret = memcpy_s(array_data.data(), array_data.size() * sizeof(T), data, element_size * sizeof(T));
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s, errno[" << ret << "].";
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "Failed to get array value, expect sequence or tensor type, but got: " << value->ToString();
+  }
+
+  return ArrayValue<T>(std::move(array_data), std::move(unknown_value_indexes));
+}
+
+template std::optional<ArrayValue<int64_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<int32_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<int16_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<int8_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<uint64_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<uint32_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<uint16_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<uint8_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<double>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<float>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<std::string>> GetArrayValue(const ValuePtr &value);
 }  // namespace ops
 }  // namespace mindspore

@@ -28,6 +28,7 @@
 #include "ops/arithmetic_ops.h"
 #include "ops/nn_ops.h"
 #include "ops/sequence_ops.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace opt {

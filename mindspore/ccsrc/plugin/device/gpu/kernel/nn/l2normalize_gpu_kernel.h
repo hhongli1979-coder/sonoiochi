@@ -54,8 +54,8 @@ class L2NormalizeGpuKernelMod : public NativeGpuKernelMod {
         axis_(0) {}
   ~L2NormalizeGpuKernelMod() override { DestroyResource(); }
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+              const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
     if (is_null_input_) {
       return true;
     }
@@ -165,7 +165,7 @@ class L2NormalizeGpuKernelMod : public NativeGpuKernelMod {
     auto kernel_ptr = std::dynamic_pointer_cast<ops::L2Normalize>(base_operator);
     MS_EXCEPTION_IF_NULL(kernel_ptr);
     InitResource();
-    data_type_ = GetCudnnDataType(TypeIdLabel(inputs.at(kIndex0)->GetDtype()));
+    data_type_ = GetCudnnDataType(TypeIdLabel(inputs.at(kIndex0)->dtype_id()));
     (void)CheckIONumber(inputs, outputs);
     epsilon_ = kernel_ptr->get_epsilon();
     return true;

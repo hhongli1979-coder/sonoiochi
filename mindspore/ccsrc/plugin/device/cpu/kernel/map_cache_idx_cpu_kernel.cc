@@ -68,7 +68,7 @@ bool MapCacheIdxCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
   is_need_retrieve_output_shape_ = true;
   outputs_size_ = outputs.size();
   for (size_t i = 0; i < outputs_size_; i++) {
-    dtypes_.push_back(outputs[i]->GetDtype());
+    dtypes_.push_back(outputs[i]->dtype_id());
   }
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
@@ -105,18 +105,18 @@ int MapCacheIdxCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const 
 }
 
 template <typename T>
-bool MapCacheIdxCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                           const std::vector<kernel::AddressPtr> &,
-                                           const std::vector<kernel::AddressPtr> &outputs) {
-  HashmapEntry<T> *hashmap = reinterpret_cast<HashmapEntry<T> *>(inputs[0]->addr);
-  auto input_indices = reinterpret_cast<T *>(inputs[1]->addr);
-  T *step_ = reinterpret_cast<T *>(inputs[2]->addr);
-  T emb_max_num = *reinterpret_cast<T *>(inputs[3]->addr);
-  T offset = *reinterpret_cast<T *>(inputs[4]->addr);
-  auto output_cache_idx = reinterpret_cast<T *>(outputs[0]->addr);
-  auto output_old_emb_idx = reinterpret_cast<T *>(outputs[1]->addr);
-  auto output_miss_emb_idx = reinterpret_cast<T *>(outputs[2]->addr);
-  auto output_swap_cache_idx = reinterpret_cast<T *>(outputs[3]->addr);
+bool MapCacheIdxCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                           const std::vector<kernel::KernelTensor *> &,
+                                           const std::vector<kernel::KernelTensor *> &outputs) {
+  HashmapEntry<T> *hashmap = reinterpret_cast<HashmapEntry<T> *>(inputs[0]->device_ptr());
+  auto input_indices = reinterpret_cast<T *>(inputs[1]->device_ptr());
+  T *step_ = reinterpret_cast<T *>(inputs[2]->device_ptr());
+  T emb_max_num = *reinterpret_cast<T *>(inputs[3]->device_ptr());
+  T offset = *reinterpret_cast<T *>(inputs[4]->device_ptr());
+  auto output_cache_idx = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  auto output_old_emb_idx = reinterpret_cast<T *>(outputs[1]->device_ptr());
+  auto output_miss_emb_idx = reinterpret_cast<T *>(outputs[2]->device_ptr());
+  auto output_swap_cache_idx = reinterpret_cast<T *>(outputs[3]->device_ptr());
   std::vector<T> miss_idx;
   miss_count_ = 0;
   float total_count = 0;

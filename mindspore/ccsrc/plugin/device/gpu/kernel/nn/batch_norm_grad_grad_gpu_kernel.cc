@@ -31,30 +31,26 @@ constexpr size_t kBatchNormGradGradOutputsNum = 3;
 bool BatchNormGradGradGpuKernelMod::Init(const BaseOperatorPtr &base_operator,
                                          const std::vector<KernelTensorPtr> &inputs,
                                          const std::vector<KernelTensorPtr> &outputs) {
-  auto op = std::dynamic_pointer_cast<ops::BatchNormGradGrad>(base_operator);
-  kernel_name_ = op->name();
+  kernel_name_ = base_operator->name();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
     MS_LOG(EXCEPTION) << kernel_name_ << " does not support this kernel data type: " << kernel_attr;
   }
   execute_func_ = func_list_[index].second;
-  is_training_ = op->get_is_training();
-  epsilon_ = op->get_epsilon();
-  format_ = op->get_format() == kOpFormat_NCHW ? DataFormat::NCHW : DataFormat::NHWC;
   return true;
 }
 
-bool BatchNormGradGradGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
-                                           const std::vector<AddressPtr> &workspace,
-                                           const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool BatchNormGradGradGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
+                                           const std::vector<KernelTensor *> &workspace,
+                                           const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   return execute_func_(this, inputs, workspace, outputs, stream_ptr);
 }
 
 template <typename T>
-bool BatchNormGradGradGpuKernelMod::Execute(const std::vector<AddressPtr> &inputs,
-                                            const std::vector<AddressPtr> &workspace,
-                                            const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool BatchNormGradGradGpuKernelMod::Execute(const std::vector<KernelTensor *> &inputs,
+                                            const std::vector<KernelTensor *> &workspace,
+                                            const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kBatchNormGradGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBatchNormGradGradOutputsNum, kernel_name_);
   CHECK_KERNEL_WORKSPACE_SIZE(

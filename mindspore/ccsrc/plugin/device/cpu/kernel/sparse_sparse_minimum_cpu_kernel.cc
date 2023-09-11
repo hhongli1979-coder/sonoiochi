@@ -25,9 +25,9 @@ constexpr int64_t kSparseSparseMinimumInputsNum = 6;
 constexpr int64_t kSparseSparseMinimumOutputsNum = 2;
 }  // namespace
 
-bool SparseSparseMinimumCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                             const std::vector<kernel::AddressPtr> &,
-                                             const std::vector<kernel::AddressPtr> &outputs) {
+bool SparseSparseMinimumCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
+                                             const std::vector<kernel::KernelTensor *> &,
+                                             const std::vector<kernel::KernelTensor *> &outputs) {
   if (dtype_ == kNumberTypeUInt8) {
     LaunchKernel<uint8_t>(inputs, outputs);
   } else if (dtype_ == kNumberTypeUInt16) {
@@ -60,11 +60,11 @@ bool SparseSparseMinimumCpuKernelMod::Init(const BaseOperatorPtr &base_operator,
   kernel_name_ = base_operator->name();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseSparseMinimumInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseSparseMinimumOutputsNum, kernel_name_);
-  dtype_ = inputs.at(kIndex1)->GetDtype();
-  itype_ = inputs.at(kIndex0)->GetDtype();
+  dtype_ = inputs.at(kIndex1)->dtype_id();
+  itype_ = inputs.at(kIndex0)->dtype_id();
   value_size_ = SizeToLong(abstract::TypeIdSize(dtype_));
   indice_size_ = SizeToLong(abstract::TypeIdSize(itype_));
-  shape_size_ = SizeToLong(abstract::TypeIdSize(inputs.at(kIndex2)->GetDtype()));
+  shape_size_ = SizeToLong(abstract::TypeIdSize(inputs.at(kIndex2)->dtype_id()));
   return true;
 }
 
@@ -95,16 +95,16 @@ int SparseSparseMinimumCpuKernelMod::Resize(const BaseOperatorPtr &base_operator
 }
 
 template <typename T>
-void SparseSparseMinimumCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                                   const std::vector<kernel::AddressPtr> &outputs) {
-  auto x1_indices_addr = static_cast<int64_t *>(inputs[0]->addr);
-  auto x1_values_addr = static_cast<T *>(inputs[1]->addr);
-  auto x1_shape_addr = static_cast<int64_t *>(inputs[2]->addr);
-  auto x2_indices_addr = static_cast<int64_t *>(inputs[3]->addr);
-  auto x2_values_addr = static_cast<T *>(inputs[4]->addr);
-  auto x2_shape_addr = static_cast<int64_t *>(inputs[5]->addr);
-  auto y_indices_addr = static_cast<int64_t *>(outputs[0]->addr);
-  auto y_values_addr = static_cast<T *>(outputs[1]->addr);
+void SparseSparseMinimumCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                                   const std::vector<kernel::KernelTensor *> &outputs) {
+  auto x1_indices_addr = static_cast<int64_t *>(inputs[0]->device_ptr());
+  auto x1_values_addr = static_cast<T *>(inputs[1]->device_ptr());
+  auto x1_shape_addr = static_cast<int64_t *>(inputs[2]->device_ptr());
+  auto x2_indices_addr = static_cast<int64_t *>(inputs[3]->device_ptr());
+  auto x2_values_addr = static_cast<T *>(inputs[4]->device_ptr());
+  auto x2_shape_addr = static_cast<int64_t *>(inputs[5]->device_ptr());
+  auto y_indices_addr = static_cast<int64_t *>(outputs[0]->device_ptr());
+  auto y_values_addr = static_cast<T *>(outputs[1]->device_ptr());
 
   for (size_t n = 0; n < static_cast<size_t>(num_dims_); n++) {
     if (x1_shape_addr[n] != x2_shape_addr[n]) {

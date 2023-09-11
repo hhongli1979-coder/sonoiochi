@@ -37,7 +37,7 @@ bool GridSampler2DCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
   kernel_name_ = base_operator->GetPrim()->name();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num, kernel_name_);
-  dtype_ = inputs[kZero]->GetDtype();
+  dtype_ = inputs[kZero]->dtype_id();
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto match = MatchKernelAttr(kernel_attr, GetOpSupport());
@@ -62,9 +62,9 @@ int GridSampler2DCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
     return ret;
   }
 
-  x_shape_ = inputs[kZero]->GetDeviceShapeAdaptively();
-  grid_shape_ = inputs[kOne]->GetDeviceShapeAdaptively();
-  output_shape_ = outputs[kZero]->GetDeviceShapeAdaptively();
+  x_shape_ = inputs[kZero]->GetDeviceShapeVector();
+  grid_shape_ = inputs[kOne]->GetDeviceShapeVector();
+  output_shape_ = outputs[kZero]->GetDeviceShapeVector();
   output_number_ = LongToSize(output_shape_[kZero] * output_shape_[kOne] * output_shape_[kTwo] * output_shape_[kThree]);
   x_stride_.clear();
   grid_stride_.clear();
@@ -84,9 +84,9 @@ int GridSampler2DCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
   return ret;
 }
 
-bool GridSampler2DCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                       const std::vector<kernel::AddressPtr> &,
-                                       const std::vector<kernel::AddressPtr> &outputs) {
+bool GridSampler2DCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
+                                       const std::vector<kernel::KernelTensor *> &,
+                                       const std::vector<kernel::KernelTensor *> &outputs) {
   if (dtype_ == kNumberTypeFloat16) {
     LaunchKernel(inputs, outputs);
   } else if (dtype_ == kNumberTypeFloat32) {
@@ -291,11 +291,11 @@ void GridSampler2DCpuKernelMod::BilinearHalf(float x, float y, const float16 *x_
 }
 
 template <typename T>
-void GridSampler2DCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<AddressPtr> &outputs) {
-  auto x_data_addr = static_cast<T *>(inputs[0]->addr);
-  auto grid_data_addr = static_cast<T *>(inputs[1]->addr);
-  auto output_data_addr = static_cast<T *>(outputs[0]->addr);
+void GridSampler2DCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                             const std::vector<KernelTensor *> &outputs) {
+  auto x_data_addr = static_cast<T *>(inputs[0]->device_ptr());
+  auto grid_data_addr = static_cast<T *>(inputs[1]->device_ptr());
+  auto output_data_addr = static_cast<T *>(outputs[0]->device_ptr());
   size_t loop_count = LongToSize(output_shape_[0] * output_shape_[2] * output_shape_[3]);
   auto task = [this, &x_data_addr, &grid_data_addr, &output_data_addr](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
@@ -309,11 +309,11 @@ void GridSampler2DCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
   }
 }
 
-void GridSampler2DCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<AddressPtr> &outputs) {
-  auto x_data_addr = static_cast<float16 *>(inputs[0]->addr);
-  auto grid_data_addr = static_cast<float16 *>(inputs[1]->addr);
-  auto output_data_addr = static_cast<float16 *>(outputs[0]->addr);
+void GridSampler2DCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                             const std::vector<KernelTensor *> &outputs) {
+  auto x_data_addr = static_cast<float16 *>(inputs[0]->device_ptr());
+  auto grid_data_addr = static_cast<float16 *>(inputs[1]->device_ptr());
+  auto output_data_addr = static_cast<float16 *>(outputs[0]->device_ptr());
   size_t loop_count = LongToSize(output_shape_[0] * output_shape_[2] * output_shape_[3]);
   auto task = [this, &x_data_addr, &grid_data_addr, &output_data_addr](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {

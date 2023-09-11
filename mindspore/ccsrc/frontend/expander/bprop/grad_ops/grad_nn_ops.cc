@@ -707,13 +707,14 @@ REG_BPROP_BUILDER("ResizeBilinear").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
-REG_BPROP_BUILDER("OneHot").SetUnusedInputs({i0, i1, i2, i3, i4, i5}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("OneHot").SetUnusedInputs({i0, i1, i2, i3, i5, i6}).SetBody(BODYFUNC(ib) {
   auto indices = ib->GetInput(kIndex0);
   auto depth = ib->GetInput(kIndex1);
   auto on_value = ib->GetInput(kIndex2);
   auto off_value = ib->GetInput(kIndex3);
+  auto axis = ib->GetInput(kIndex4);
   return {ib->OutZeros(indices), ib->OutZeros(ib->Tensor(0, ib->GetDtype(depth))), ib->OutZeros(on_value),
-          ib->OutZeros(off_value)};
+          ib->OutZeros(off_value), ib->OutZeros(axis)};
 });
 
 REG_BPROP_BUILDER("SmoothL1Loss").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
@@ -1008,22 +1009,14 @@ REG_BPROP_BUILDER("MaxPool3DGradGrad").SetUnusedInputs({i2, i3}).SetBody(BODYFUN
 
 REG_BPROP_BUILDER("AvgPool").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
-  auto out = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex2);
-  auto format = GetValue<std::string>(ib->GetAttr("format"));
-  auto kernel_size = GetValue<ShapeVector>(ib->GetAttr("kernel_size"));
-  auto strides = GetValue<ShapeVector>(ib->GetAttr("strides"));
-  if (format == "NHWC") {
-    kernel_size = PoolToNHWC(kernel_size);
-    strides = PoolToNHWC(strides);
-  }
-  auto dx = ib->Emit("AvgPoolGrad", {x, out, dout},
-                     {{"kernel_size", MakeValue(kernel_size)},
-                      {"strides", MakeValue(strides)},
-                      {"pad_mode", ib->GetAttr("pad_mode")},
-                      {"data_format", ib->GetAttr("format")},
-                      {"format", ib->GetAttr("format")}});
-  return {dx};
+  auto kernel_size = ib->GetInput(kIndex1);
+  auto strides = ib->GetInput(kIndex2);
+  auto pad_mode = ib->GetInput(kIndex3);
+  auto format = ib->GetInput(kIndex4);
+  auto out = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex6);
+  auto dx = ib->Emit("AvgPoolGrad", {x, out, dout, kernel_size, strides, pad_mode, format}, {});
+  return {dx, ib->OutZeros(kernel_size), ib->OutZeros(strides), ib->OutZeros(pad_mode), ib->OutZeros(format)};
 });
 
 REG_BPROP_BUILDER("AvgPool3D").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
@@ -1205,10 +1198,11 @@ REG_BPROP_BUILDER("SigmoidGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("LogSoftmax").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
-  auto out = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("LogSoftmaxGrad", {out, dout}, {{"axis", ib->GetAttr("axis")}});
-  return {dx};
+  auto axis = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Emit("LogSoftmaxGrad", {out, dout, axis});
+  return {dx, ib->OutZeros(axis)};
 });
 
 REG_BPROP_BUILDER("Softplus").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
@@ -1276,50 +1270,69 @@ REG_BPROP_BUILDER("InstanceNorm").SetUnusedInputs({i2, i3, i4}).SetBody(BODYFUNC
 });
 
 REG_BPROP_BUILDER("BatchNorm").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
-  auto is_training = GetValue<bool>(ib->GetAttr("is_training"));
   auto x = ib->GetInput(kIndex0);
   auto scale = ib->GetInput(kIndex1);
   auto mean = ib->GetInput(kIndex3);
   auto variance = ib->GetInput(kIndex4);
-  auto out = ib->GetInput(kIndex5);
-  auto dout = ib->GetInput(kIndex6);
-  NodePtr saved_mean, saved_variance, reserve;
-  if (is_training) {
-    saved_mean = ib->TupleGetItem(out, 3);
-    saved_variance = ib->TupleGetItem(out, 4);
-    reserve = ib->TupleGetItem(out, 2);
-  } else {
-    saved_mean = mean;
-    saved_variance = variance;
-    reserve = ib->TupleGetItem(out, 2);
-  }
-  out = ib->Emit(
-    "BatchNormGrad", {ib->TupleGetItem(dout, 0), x, scale, saved_mean, saved_variance, reserve},
-    {{"is_training", MakeValue(is_training)}, {"epsilon", ib->GetAttr("epsilon")}, {"format", ib->GetAttr("format")}});
+  auto is_training = ib->GetInput(kIndex5);
+  auto epsilon = ib->GetInput(kIndex6);
+  auto momentum = ib->GetInput(kIndex7);
+  auto data_format = ib->GetInput(kIndex8);
+  auto out = ib->GetInput(kIndex9);
+  auto dout = ib->GetInput(kIndex10);
+  auto cond_out = ib->Conditional(
+    is_training,
+    [&](Emitter *e) -> NodePtrList {
+      return {e->TupleGetItem(out, 3), e->TupleGetItem(out, 4), e->TupleGetItem(out, 2)};
+    },
+    [&](Emitter *e) -> NodePtrList {
+      return {mean, variance, e->TupleGetItem(out, 2)};
+    });
+  auto saved_mean = ib->TensorGetItem(cond_out, 0);
+  auto saved_variance = ib->TensorGetItem(cond_out, 1);
+  auto reserve = ib->TensorGetItem(cond_out, 2);
+  out = ib->Emit("BatchNormGrad", {ib->TupleGetItem(dout, 0), x, scale, saved_mean, saved_variance, reserve,
+                                   is_training, epsilon, data_format});
   auto dx = ib->TupleGetItem(out, 0);
   auto dscale = ib->TupleGetItem(out, 1);
   auto dbias = ib->TupleGetItem(out, 2);
-  return {dx, dscale, dbias, ib->OutZeros(mean), ib->OutZeros(variance)};
+  return {dx,
+          dscale,
+          dbias,
+          ib->OutZeros(mean),
+          ib->OutZeros(variance),
+          ib->OutZeros(is_training),
+          ib->OutZeros(epsilon),
+          ib->OutZeros(momentum),
+          ib->OutZeros(data_format)};
 });
 
-REG_BPROP_BUILDER("BatchNormGrad").SetUnusedInputs({i5, i6}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("BatchNormGrad").SetUnusedInputs({i5, i9}).SetBody(BODYFUNC(ib) {
   auto dy = ib->GetInput(kIndex0);
   auto x = ib->GetInput(kIndex1);
   auto scale = ib->GetInput(kIndex2);
   auto mean = ib->GetInput(kIndex3);
   auto variance = ib->GetInput(kIndex4);
   auto reserve = ib->GetInput(kIndex5);
-  auto dout = ib->GetInput(kIndex7);
-  auto tmp = ib->Emit(
-    "BatchNormGradGrad",
-    {x, dy, scale, mean, variance, ib->TupleGetItem(dout, 0), ib->TupleGetItem(dout, 1), ib->TupleGetItem(dout, 2)},
-    {{"is_training", ib->GetAttr("is_training")},
-     {"epsilon", ib->GetAttr("epsilon")},
-     {"format", ib->GetAttr("format")}});
+  auto is_training = ib->GetInput(kIndex6);
+  auto epsilon = ib->GetInput(kIndex7);
+  auto data_format = ib->GetInput(kIndex8);
+  auto dout = ib->GetInput(kIndex10);
+  auto tmp =
+    ib->Emit("BatchNormGradGrad", {x, dy, scale, mean, variance, ib->TupleGetItem(dout, 0), ib->TupleGetItem(dout, 1),
+                                   ib->TupleGetItem(dout, 2), is_training, epsilon, data_format});
   auto dx = ib->TupleGetItem(tmp, 0);
   auto ddy = ib->TupleGetItem(tmp, 1);
   auto dscale = ib->TupleGetItem(tmp, 2);
-  return {ddy, dx, dscale, ib->OutZeros(mean), ib->OutZeros(variance), ib->OutZeros(reserve)};
+  return {ddy,
+          dx,
+          dscale,
+          ib->OutZeros(mean),
+          ib->OutZeros(variance),
+          ib->OutZeros(reserve),
+          ib->OutZeros(is_training),
+          ib->OutZeros(epsilon),
+          ib->OutZeros(data_format)};
 });
 
 REG_BPROP_BUILDER("Softmax").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
@@ -1601,16 +1614,15 @@ REG_BPROP_BUILDER("Dilation2D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("CeLU").SetBody(BODYFUNC(ib) {
-  auto alpha = GetValue<float>(ib->GetAttr("alpha"));
   auto x = ib->GetInput(kIndex0);
   auto x_dtype = ib->GetDtype(x);
-  auto out = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex2);
+  auto alpha = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
   auto greater = ib->GreaterEqual(x, ib->Tensor(0.0, x_dtype));
 
-  auto dx =
-    ib->Mul(dout, ib->Select(greater, ib->Fill(1.0, ib->Shape(x), x_dtype->type_id()),
-                             ib->Add((ib->RealDiv(out, ib->Tensor(alpha, x_dtype))), ib->Tensor(1.0, x_dtype))));
+  auto dx = ib->Mul(dout, ib->Select(greater, ib->Fill(1.0, ib->Shape(x), x_dtype->type_id()),
+                                     ib->Add((ib->RealDiv(out, ib->Cast(alpha, x_dtype))), ib->Tensor(1.0, x_dtype))));
   return {dx};
 });
 

@@ -62,10 +62,10 @@ int MaxUnpool2DGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
     return ret;
   }
 
-  input_shape_ = inputs[kIndex0]->GetDeviceShapeAdaptively();
-  grads_shape_ = inputs[kIndex1]->GetDeviceShapeAdaptively();
-  indices_shape_ = inputs[kIndex2]->GetDeviceShapeAdaptively();
-  output_shape_ = outputs[kIndex0]->GetDeviceShapeAdaptively();
+  input_shape_ = inputs[kIndex0]->GetDeviceShapeVector();
+  grads_shape_ = inputs[kIndex1]->GetDeviceShapeVector();
+  indices_shape_ = inputs[kIndex2]->GetDeviceShapeVector();
+  output_shape_ = outputs[kIndex0]->GetDeviceShapeVector();
   return KRET_OK;
 }
 
@@ -77,18 +77,18 @@ void MaxUnpool2DGradCpuKernelMod::OutPutInitKernel(DATA_T *raw_output, size_t le
 }
 
 template <typename DATA_T, typename INDICES_T>
-bool MaxUnpool2DGradCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                               const std::vector<kernel::AddressPtr> &outputs) {
+bool MaxUnpool2DGradCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                               const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMaxUnpool2DGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMaxUnpool2DGradOutputsNum, kernel_name_);
 
-  if (outputs[kInputIndex0]->size == 0) {
+  if (outputs[kInputIndex0]->size() == 0) {
     MS_LOG(WARNING) << "MaxUnpool2DGrad output memory size should be greater than 0, but got 0.";
     return false;
   }
-  auto *raw_grads = static_cast<DATA_T *>(inputs[kInputIndex1]->addr);
-  auto *raw_indices = static_cast<INDICES_T *>(inputs[kInputIndex2]->addr);
-  auto *raw_output = static_cast<DATA_T *>(outputs[kInputIndex0]->addr);
+  auto *raw_grads = static_cast<DATA_T *>(inputs[kInputIndex1]->device_ptr());
+  auto *raw_indices = static_cast<INDICES_T *>(inputs[kInputIndex2]->device_ptr());
+  auto *raw_output = static_cast<DATA_T *>(outputs[kInputIndex0]->device_ptr());
   if (data_format_ == "NHWC") {
     size_t num_batch = LongToSize(grads_shape_[kInputIndex0]);
     size_t oheight = LongToSize(grads_shape_[kInputIndex1]);

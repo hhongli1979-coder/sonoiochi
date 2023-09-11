@@ -50,11 +50,11 @@ class ArithLogicCpuTypeFunc : public CpuKernelFunc {
  public:
   ArithLogicCpuTypeFunc() = default;
   ~ArithLogicCpuTypeFunc() override = default;
-  bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-               const std::vector<AddressPtr> &outputs) override {
-    const auto *input1 = reinterpret_cast<T *>(inputs[0]->addr);
-    const auto *input2 = reinterpret_cast<T *>(inputs[1]->addr);
-    bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
+  bool RunFunc(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+               const std::vector<KernelTensor *> &outputs) override {
+    const auto *input1 = reinterpret_cast<T *>(inputs[0]->device_ptr());
+    const auto *input2 = reinterpret_cast<T *>(inputs[1]->device_ptr());
+    bool *output = reinterpret_cast<bool *>(outputs[0]->device_ptr());
     compute_func_(this, input1, input2, output);
     return true;
   }
@@ -62,8 +62,8 @@ class ArithLogicCpuTypeFunc : public CpuKernelFunc {
   void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                 const std::vector<KernelTensorPtr> &outputs) override {
     kernel_name_ = base_operator->name();
-    dtype_ = inputs.at(kIndex0)->GetDtype();
-    auto dtype_1 = inputs.at(kIndex1)->GetDtype();
+    dtype_ = inputs.at(kIndex0)->dtype_id();
+    auto dtype_1 = inputs.at(kIndex1)->dtype_id();
     if (dtype_ != dtype_1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
                         << "', the 'input1' and 'input2' should have the same data type, but got type of 'input1': "
@@ -146,11 +146,11 @@ class ArithComplexLogicCpuTypeFunc : public CpuKernelFunc {
  public:
   ArithComplexLogicCpuTypeFunc() = default;
   ~ArithComplexLogicCpuTypeFunc() override = default;
-  bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-               const std::vector<AddressPtr> &outputs) override {
-    const auto *input1 = reinterpret_cast<T *>(inputs[0]->addr);
-    const auto *input2 = reinterpret_cast<T *>(inputs[1]->addr);
-    bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
+  bool RunFunc(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+               const std::vector<KernelTensor *> &outputs) override {
+    const auto *input1 = reinterpret_cast<T *>(inputs[0]->device_ptr());
+    const auto *input2 = reinterpret_cast<T *>(inputs[1]->device_ptr());
+    bool *output = reinterpret_cast<bool *>(outputs[0]->device_ptr());
     compute_func_(this, input1, input2, output);
     return true;
   }
@@ -158,8 +158,8 @@ class ArithComplexLogicCpuTypeFunc : public CpuKernelFunc {
   void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                 const std::vector<KernelTensorPtr> &outputs) override {
     kernel_name_ = base_operator->name();
-    dtype_ = inputs.at(kIndex0)->GetDtype();
-    auto dtype_1 = inputs.at(kIndex1)->GetDtype();
+    dtype_ = inputs.at(kIndex0)->dtype_id();
+    auto dtype_1 = inputs.at(kIndex1)->dtype_id();
     if (dtype_ != dtype_1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
                         << "', the 'input1' and 'input2' should have the same data type, but got type of 'input1': "

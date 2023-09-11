@@ -40,8 +40,8 @@ class GatherV2FwdGpuKernelMod : public NativeGpuKernelMod {
   explicit GatherV2FwdGpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
   ~GatherV2FwdGpuKernelMod() = default;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+              const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
     return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
   }
 
@@ -57,8 +57,8 @@ class GatherV2FwdGpuKernelMod : public NativeGpuKernelMod {
 
  protected:
   template <typename T, typename S, typename G>
-  bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                    const std::vector<AddressPtr> &outputs, void *stream_ptr);
+  bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                    const std::vector<KernelTensor *> &outputs, void *stream_ptr);
 
   void Reshape() {
     if (axis_ < 0) {
@@ -89,8 +89,9 @@ class GatherV2FwdGpuKernelMod : public NativeGpuKernelMod {
   }
 
  private:
-  using GatherV2Func = std::function<bool(GatherV2FwdGpuKernelMod *, const std::vector<AddressPtr> &,
-                                          const std::vector<AddressPtr> &, const std::vector<AddressPtr> &, void *)>;
+  using GatherV2Func =
+    std::function<bool(GatherV2FwdGpuKernelMod *, const std::vector<KernelTensor *> &,
+                       const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &, void *)>;
   static std::vector<std::pair<KernelAttr, GatherV2Func>> func_list_;
   GatherV2Func kernel_func_;
 

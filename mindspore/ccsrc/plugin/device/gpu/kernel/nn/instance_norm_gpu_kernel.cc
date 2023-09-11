@@ -43,7 +43,7 @@ bool InstanceNormGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const 
   epsilon_ = kernel_ptr->get_epsilon();
   exp_avg_factor_ = kernel_ptr->get_momentum();
 
-  cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs.at(kIndex0)->GetDtype()));
+  cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs.at(kIndex0)->dtype_id()));
 
   if (!MatchKernelFunc(base_operator, inputs, outputs)) {
     return false;
@@ -113,9 +113,9 @@ int InstanceNormGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
 }
 
 template <typename T>
-bool InstanceNormGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                            const std::vector<AddressPtr> &workspace,
-                                            const std::vector<AddressPtr> &outputs) {
+bool InstanceNormGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                            const std::vector<KernelTensor *> &workspace,
+                                            const std::vector<KernelTensor *> &outputs) {
   auto x_addr = GetDeviceAddress<T>(inputs, kIndex0);
   auto gamma_addr = GetDeviceAddress<float>(inputs, kIndex1);
   auto beta_addr = GetDeviceAddress<float>(inputs, kIndex2);

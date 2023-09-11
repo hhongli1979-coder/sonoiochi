@@ -59,8 +59,8 @@ int QrGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vect
     is_null_input_ = true;
   }
 
-  std::vector<size_t> x_shape = std::vector<size_t>(inputs.at(kIndex0)->GetDeviceShapeAdaptively().begin(),
-                                                    inputs.at(kIndex0)->GetDeviceShapeAdaptively().end());
+  std::vector<size_t> x_shape = std::vector<size_t>(inputs.at(kIndex0)->GetDeviceShapeVector().begin(),
+                                                    inputs.at(kIndex0)->GetDeviceShapeVector().end());
   total_size_ = std::accumulate(x_shape.begin(), x_shape.end(), size_t(1), std::multiplies<size_t>());
   input_dims_ = x_shape.size();
   if (input_dims_ < kDim2) {
@@ -162,9 +162,9 @@ void QrGpuKernelMod::LaunchQr(T *d_input, T *d_A, T *d_tau, T *d_output_q, T *d_
 }
 
 template <typename T>
-bool QrGpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                  const std::vector<kernel::AddressPtr> &workspace,
-                                  const std::vector<kernel::AddressPtr> &outputs) {
+bool QrGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                  const std::vector<kernel::KernelTensor *> &workspace,
+                                  const std::vector<kernel::KernelTensor *> &outputs) {
   cudaStream_t stream = reinterpret_cast<cudaStream_t>(cuda_stream_);
   CHECK_CUSOLVER_RET_WITH_ERROR(cusolverDnSetStream(cusolverH_, stream), "CusolverDnSetStream failed");
   T *input = GetDeviceAddress<T>(inputs, kIndex0);

@@ -58,9 +58,9 @@ bool DenseGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::ve
     dtype_b_ = CUDA_R_32F;
     dtype_c_ = CUDA_R_32F;
   } else {
-    dtype_a_ = GetCudaDataType(TypeIdLabel(inputs[kIndex0]->GetDtype()));
-    dtype_b_ = GetCudaDataType(TypeIdLabel(inputs[kIndex1]->GetDtype()));
-    dtype_c_ = GetCudaDataType(TypeIdLabel(outputs[kIndex0]->GetDtype()));
+    dtype_a_ = GetCudaDataType(TypeIdLabel(inputs[kIndex0]->dtype_id()));
+    dtype_b_ = GetCudaDataType(TypeIdLabel(inputs[kIndex1]->dtype_id()));
+    dtype_c_ = GetCudaDataType(TypeIdLabel(outputs[kIndex0]->dtype_id()));
   }
 
   if (dtype_a_ == CUDA_R_16F) {
@@ -142,8 +142,9 @@ cudaError_t DenseGpuKernelMod::FillBias(T *src, T *dst, cudaStream_t stream) {
 }
 
 template <typename T, typename S>
-bool DenseGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                     const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool DenseGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                     const std::vector<KernelTensor *> &workspace,
+                                     const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   auto x = GetDeviceAddress<T>(inputs, kIndex0);
   auto w = GetDeviceAddress<T>(inputs, kIndex1);
   auto out = GetDeviceAddress<T>(outputs, kIndex0);

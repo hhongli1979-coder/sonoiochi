@@ -43,8 +43,8 @@ bool LstmGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
   kernel_func_ = func_list_[index].second;
 
   InitResource();
-  cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[kIndex0]->GetDtype()));
-  type_size_ = GetTypeByte(TypeIdToType(inputs[kIndex0]->GetDtype()));
+  cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[kIndex0]->dtype_id()));
+  type_size_ = GetTypeByte(TypeIdToType(inputs[kIndex0]->dtype_id()));
   auto kernel_ptr = std::dynamic_pointer_cast<ops::LSTM>(base_operator);
   if (!kernel_ptr) {
     MS_LOG(ERROR) << "Cast LSTM ops failed!";
@@ -150,8 +150,9 @@ int LstmGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
 }
 
 template <typename T>
-bool LstmGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                    const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool LstmGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                    const std::vector<KernelTensor *> &workspace,
+                                    const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   if (is_null_input_) {
     return true;
   }

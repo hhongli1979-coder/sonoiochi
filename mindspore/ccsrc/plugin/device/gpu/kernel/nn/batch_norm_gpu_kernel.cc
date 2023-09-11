@@ -19,7 +19,6 @@
 #include <map>
 #include <memory>
 #include <utility>
-#include "ops/batch_norm.h"
 #include "ops/math_op_name.h"
 #include "ops/nn_op_name.h"
 #include "ops/op_name.h"
@@ -33,9 +32,9 @@ constexpr size_t kBatchNormInputShapeMinSize = 2;
 float kExpAvgFactorDefault = 0.1;
 }  // namespace
 template <typename T>
-bool BatchNormGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<AddressPtr> &workspace,
-                                         const std::vector<AddressPtr> &outputs) {
+bool BatchNormGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                         const std::vector<KernelTensor *> &workspace,
+                                         const std::vector<KernelTensor *> &outputs) {
   VARIABLE_NOT_USED(workspace);
   if (is_null_input_) {
     return true;
@@ -82,15 +81,8 @@ bool BatchNormGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
 bool BatchNormGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
-  auto prim = base_operator->GetPrim();
-  MS_EXCEPTION_IF_NULL(prim);
   auto kernel_name_ = base_operator->name();
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::BatchNorm>(base_operator);
-  if (kernel_ptr == nullptr) {
-    MS_LOG(ERROR) << "Cast BatchNorm failed!";
-    return false;
-  }
-  auto activation_type_attr = prim->GetAttr(mindspore::ops::kActivationType);
+  auto activation_type_attr = base_operator->GetAttr(mindspore::ops::kActivationType);
   if (activation_type_attr != nullptr) {
     activation_type_ = ActivationType(GetValue<int64_t>(activation_type_attr));
   }
@@ -129,12 +121,7 @@ bool BatchNormGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   kernel_func_ = kernel_attr_map_.at(kernel_name_)[index].second;
 
   InitResource();
-  is_train_ = kernel_ptr->get_is_training();
-  epsilon_ = kernel_ptr->get_epsilon();
-  format_ = kernel_ptr->get_format();
-  exp_avg_factor_ = kernel_ptr->get_momentum();
-
-  cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[kIndex0]->GetDtype()));
+  cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[kIndex0]->dtype_id()));
   size_t input_num = inputs.size();
   if (bn_ops_ == CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION) {
     if (input_num != CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION_INPUT_NUM) {
@@ -158,10 +145,10 @@ int BatchNormGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
     return ret;
   }
 
-  auto x_shape = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  auto x_shape = inputs[kIndex0]->GetDeviceShapeVector();
   const size_t x_shape_size = x_shape.size();
 
-  auto format = inputs[kIndex0]->GetFormat();
+  auto format = inputs[kIndex0]->format();
   if (x_shape_size == kBatchNormInputShapeMinSize) {
     format = Format::NCHW;
   } else if (format_ == Format::NHWC) {

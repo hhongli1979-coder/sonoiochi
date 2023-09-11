@@ -39,8 +39,8 @@ const std::vector<std::pair<KernelAttr, LogitPtrCreatorFunc>> kernel_attr = {
   {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateLogitKernelPtr<half, float>}};
 }  // namespace
 
-bool LogitGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                               const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool LogitGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
@@ -52,14 +52,16 @@ bool LogitGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std:
 
 bool LogitGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                              const std::vector<KernelTensorPtr> &outputs) {
-  auto kernel_ptr = std::make_shared<ops::Logit>(base_operator->GetPrim());
-  kernel_name_ = kernel_ptr->name();
+  //  Todo, dynamic shape
+  //  auto kernel_ptr = std::make_shared<ops::Logit>(base_operator->GetPrim());
+  //  kernel_name_ = kernel_ptr->name();
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());
   if (!is_match) {
     return false;
   }
-  attr_ptr_->eps = kernel_ptr->get_eps();
+  //  Todo, dynamic shape
+  //  attr_ptr_->eps = kernel_ptr->get_eps();
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
   return true;

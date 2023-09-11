@@ -17,7 +17,6 @@
 #include "plugin/device/cpu/kernel/mkldnn/batch_norm_grad_cpu_kernel.h"
 #include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "mindspore/core/ops/grad/batch_norm_grad.h"
 
 namespace mindspore {
 namespace kernel {
@@ -31,15 +30,7 @@ constexpr size_t kScaleShiftNum = 2;
 bool BatchNormGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                      const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::BatchNormGrad>(base_operator);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast BatchNormGrad ops failed!";
-    return false;
-  }
-  is_train_ = kernel_ptr->get_is_training();
-  epsilon_ = kernel_ptr->get_epsilon();
-  kernel_name_ = kernel_ptr->GetPrim()->name();
-
+  kernel_name_ = base_operator->name();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   bool is_match = MatchKernelAttr(kernel_attr, GetOpSupport()).first;
   if (!is_match) {
@@ -56,7 +47,7 @@ int BatchNormGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
     return ret;
   }
 
-  auto x_shape = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  auto x_shape = inputs[kIndex0]->GetDeviceShapeVector();
   const size_t x_shape_size = x_shape.size();
   (void)x_shape.insert(x_shape.end(), kBatchNormGradInputShapeMaxSize - x_shape_size, 1);
 
@@ -105,7 +96,7 @@ int BatchNormGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
 
 void BatchNormGradCpuKernelMod::InitWorkspaceSize(const std::vector<KernelTensorPtr> &inputs) {
   size_t type_size = sizeof(float);
-  auto shape = inputs[kIndex0]->GetDeviceShapeAdaptively();
+  auto shape = inputs[kIndex0]->GetDeviceShapeVector();
   size_t tensor_size = static_cast<size_t>(shape[C]) * kScaleShiftNum * type_size;
   input_size_list_.pop_back();
   // [2, c] to store scale and bias
@@ -114,9 +105,9 @@ void BatchNormGradCpuKernelMod::InitWorkspaceSize(const std::vector<KernelTensor
   (void)workspace_size_list_.emplace_back(tensor_size);
 }
 
-bool BatchNormGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                       const std::vector<kernel::AddressPtr> &workspace,
-                                       const std::vector<kernel::AddressPtr> &outputs) {
+bool BatchNormGradCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
+                                       const std::vector<kernel::KernelTensor *> &workspace,
+                                       const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kBatchNormGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBatchNormGradOutputsNum, kernel_name_);
   // From CPUKernelExecutor::LaunchKernel
@@ -130,33 +121,34 @@ bool BatchNormGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
     return false;
   }
 
-  auto wksp_in = reinterpret_cast<float *>(workspace[SCALE_BIAS]->addr);
-  auto scale_ret = memcpy_s(wksp_in, workspace[SCALE_BIAS]->size, inputs[SCALE]->addr, inputs[SCALE]->size);
+  auto wksp_in = reinterpret_cast<float *>(workspace[SCALE_BIAS]->device_ptr());
+  auto scale_ret = memcpy_s(wksp_in, workspace[SCALE_BIAS]->size(), inputs[SCALE]->device_ptr(), inputs[SCALE]->size());
   if (scale_ret != EOK) {
     MS_LOG(EXCEPTION) << "Scale memcpy error!";
   }
-  auto max_size = workspace[SCALE_BIAS]->size - inputs[SCALE]->size;
-  auto bias_ret = memset_s(wksp_in + (inputs[SCALE]->size / sizeof(float)), max_size, 0, max_size);
+  auto max_size = workspace[SCALE_BIAS]->size() - inputs[SCALE]->size();
+  auto bias_ret = memset_s(wksp_in + (inputs[SCALE]->size() / sizeof(float)), max_size, 0, max_size);
   if (bias_ret != EOK) {
     MS_LOG(EXCEPTION) << "Bias memset 0 error.";
   }
 
-  SetArgumentHandle(DNNL_ARG_DIFF_DST, inputs[Y_BACKPROP]->addr);
-  SetArgumentHandle(DNNL_ARG_SRC, inputs[X]->addr);
-  SetArgumentHandle(DNNL_ARG_MEAN, inputs[SAVE_MEAN]->addr);
-  SetArgumentHandle(DNNL_ARG_VARIANCE, inputs[SAVE_VARIANCE]->addr);
-  SetArgumentHandle(DNNL_ARG_SCALE_SHIFT, workspace[SCALE_BIAS]->addr);
-  SetArgumentHandle(DNNL_ARG_DIFF_SRC, outputs[DX]->addr);
-  SetArgumentHandle(DNNL_ARG_DIFF_SCALE_SHIFT, workspace[DIFF_SCALE_BIAS]->addr);
+  SetArgumentHandle(DNNL_ARG_DIFF_DST, inputs[Y_BACKPROP]->device_ptr());
+  SetArgumentHandle(DNNL_ARG_SRC, inputs[X]->device_ptr());
+  SetArgumentHandle(DNNL_ARG_MEAN, inputs[SAVE_MEAN]->device_ptr());
+  SetArgumentHandle(DNNL_ARG_VARIANCE, inputs[SAVE_VARIANCE]->device_ptr());
+  SetArgumentHandle(DNNL_ARG_SCALE_SHIFT, workspace[SCALE_BIAS]->device_ptr());
+  SetArgumentHandle(DNNL_ARG_DIFF_SRC, outputs[DX]->device_ptr());
+  SetArgumentHandle(DNNL_ARG_DIFF_SCALE_SHIFT, workspace[DIFF_SCALE_BIAS]->device_ptr());
   ExecutePrimitive();
 
-  auto wksp_out = reinterpret_cast<float *>(workspace[DIFF_SCALE_BIAS]->addr);
-  auto diff_scale_ret = memcpy_s(outputs[DSCALE]->addr, outputs[DSCALE]->size, wksp_out, inputs[SCALE]->size);
+  auto wksp_out = reinterpret_cast<float *>(workspace[DIFF_SCALE_BIAS]->device_ptr());
+  auto diff_scale_ret =
+    memcpy_s(outputs[DSCALE]->device_ptr(), outputs[DSCALE]->size(), wksp_out, inputs[SCALE]->size());
   if (diff_scale_ret != EOK) {
     MS_LOG(EXCEPTION) << "Diff_scale memcpy to output[1] error.";
   }
-  auto diff_bias_ret = memcpy_s(outputs[DBIAS]->addr, outputs[DBIAS]->size,
-                                wksp_out + (outputs[DSCALE]->size / sizeof(float)), outputs[DBIAS]->size);
+  auto diff_bias_ret = memcpy_s(outputs[DBIAS]->device_ptr(), outputs[DBIAS]->size(),
+                                wksp_out + (outputs[DSCALE]->size() / sizeof(float)), outputs[DBIAS]->size());
   if (diff_bias_ret != EOK) {
     MS_LOG(EXCEPTION) << "Diff_bias memcpy to  to output[2] error.";
   }

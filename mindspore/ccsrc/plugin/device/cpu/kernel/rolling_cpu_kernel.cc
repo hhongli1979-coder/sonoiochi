@@ -36,8 +36,8 @@ class RollingCpuKernelFunc : public DeprecatedCpuKernelFunc {
 
   void InitFunc(const CNodePtr &kernel_node) override;
 
-  bool RunFunc(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-               const std::vector<AddressPtr> &outputs) override;
+  bool RunFunc(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+               const std::vector<KernelTensor *> &outputs) override;
 
  protected:
   void InitInputOutputSize(const CNodePtr &, std::vector<size_t> *, std::vector<size_t> *,
@@ -209,15 +209,15 @@ void RollingCpuKernelFunc<T, S>::MethodSwitch() {
 }
 
 template <typename T, typename S>
-bool RollingCpuKernelFunc<T, S>::RunFunc(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<AddressPtr> &workspace,
-                                         const std::vector<AddressPtr> &outputs) {
+bool RollingCpuKernelFunc<T, S>::RunFunc(const std::vector<KernelTensor *> &inputs,
+                                         const std::vector<KernelTensor *> &workspace,
+                                         const std::vector<KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), 1, kernel_name_);
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), 1, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), 1, kernel_name_);
-  auto input_addr = reinterpret_cast<T *>(inputs[0]->addr);
-  auto workspace_addr = reinterpret_cast<size_t *>(workspace[0]->addr);
-  auto output_addr = reinterpret_cast<S *>(outputs[0]->addr);
+  auto input_addr = reinterpret_cast<T *>(inputs[0]->device_ptr());
+  auto workspace_addr = reinterpret_cast<size_t *>(workspace[0]->device_ptr());
+  auto output_addr = reinterpret_cast<S *>(outputs[0]->device_ptr());
 
   T nan_value;
   if constexpr (std::is_same_v<T, float>) {

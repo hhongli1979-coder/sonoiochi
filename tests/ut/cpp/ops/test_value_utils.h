@@ -19,8 +19,8 @@
 
 #include <utility>
 #include <vector>
-#include "ir/dtype/type.h"
 #include "abstract/abstract_value.h"
+#include "ir/dtype/type.h"
 
 namespace mindspore {
 namespace ops {
@@ -48,6 +48,8 @@ ValuePtr CreateScalar(T v) {
   return std::make_shared<NumberContainer>(v)->value_;
 }
 
+static inline ValuePtr CreatePyInt(int v) { return std::make_shared<Int64Imm>(v); }
+
 static inline ValuePtr CreateTuple(const std::vector<NumberContainer> &values) {
   std::vector<ValuePtr> value_vec;
   value_vec.reserve(values.size());
@@ -62,6 +64,24 @@ static inline ValuePtr CreateList(const std::vector<NumberContainer> &values) {
   value_vec.reserve(values.size());
   for (const auto &v : values) {
     value_vec.push_back(v.value_);
+  }
+  return std::make_shared<ValueList>(value_vec);
+}
+
+static inline bool CmpTupleShape(const std::vector<ShapeVector> &shapes, const abstract::BaseShapePtr &out) {
+  std::vector<abstract::BaseShapePtr> vec;
+  for (auto &shape : shapes) {
+    vec.emplace_back(std::make_shared<abstract::TensorShape>(shape));
+  }
+  auto expect = std::make_shared<abstract::TupleShape>(vec);
+  return ((*expect) == (*out));
+}
+
+static inline ValuePtr CreatePyIntList(const std::vector<int32_t> &values) {
+  std::vector<ValuePtr> value_vec;
+  value_vec.reserve(values.size());
+  for (const auto &v : values) {
+    value_vec.push_back(CreatePyInt(v));
   }
   return std::make_shared<ValueList>(value_vec);
 }

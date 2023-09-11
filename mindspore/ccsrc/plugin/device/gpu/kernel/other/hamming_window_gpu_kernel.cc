@@ -57,7 +57,7 @@ int HammingWindowGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
   auto output = outputs.at(kIndex0);
   MS_ERROR_IF_NULL_W_RET_VAL(output, KRET_RESIZE_FAILED);
   std::vector<int64_t> output_shape =
-    std::vector<int64_t>(output->GetDeviceShapeAdaptively().begin(), output->GetDeviceShapeAdaptively().end());
+    std::vector<int64_t>(output->GetDeviceShapeVector().begin(), output->GetDeviceShapeVector().end());
   output_elements_ = std::accumulate(output_shape.begin(), output_shape.end(), 1, std::multiplies<int64_t>());
   if (output_elements_ == 0) {
     is_null_input_ = true;
@@ -69,9 +69,9 @@ int HammingWindowGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
 }
 
 template <typename T, typename S>
-bool HammingWindowGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                             const std::vector<AddressPtr> &workspace,
-                                             const std::vector<AddressPtr> &outputs) {
+bool HammingWindowGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                             const std::vector<KernelTensor *> &workspace,
+                                             const std::vector<KernelTensor *> &outputs) {
   T *input = GetDeviceAddress<T>(inputs, 0);
   S *output = GetDeviceAddress<S>(outputs, 0);
   T N = 0;

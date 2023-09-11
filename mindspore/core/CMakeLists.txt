@@ -4,6 +4,9 @@ include_directories(${CMAKE_SOURCE_DIR}/mindspore/core)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset)
 
+if(ENABLE_GEN_CODE)
+    include(${CMAKE_SOURCE_DIR}/cmake/gencode.cmake)
+endif()
 if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
     string(REPLACE " -Werror " " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
@@ -89,7 +92,6 @@ if(NOT TARGET_AOS_ARM)
     add_library(core_proto_obj OBJECT ${PROTO_SRCS})
     list(APPEND CORE_OBJECT_LIST $<TARGET_OBJECTS:core_proto_obj>)
 endif()
-
 src_separate_compile(
     OBJECT_NAME core_obj
     OBJECT_SIZE CORE_OBJECT_COUNT

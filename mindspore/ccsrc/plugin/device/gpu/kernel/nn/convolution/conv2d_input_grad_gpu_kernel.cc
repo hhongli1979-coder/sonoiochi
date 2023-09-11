@@ -37,9 +37,9 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &Conv2dInputGradGpuKerne
   return func_list;
 }
 
-bool Conv2dInputGradGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<AddressPtr> &workspace,
-                                         const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool Conv2dInputGradGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
+                                         const std::vector<KernelTensor *> &workspace,
+                                         const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   stream_ptr_ = stream_ptr;
   return kernel_func_(this, inputs, workspace, outputs);
 }
@@ -66,8 +66,8 @@ int Conv2dInputGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
     return ret;
   }
-  auto dy_shape = inputs[0]->GetDeviceShapeAdaptively();
-  auto filter_shape = inputs[kIndex1]->GetDeviceShapeAdaptively();
+  auto dy_shape = inputs[0]->GetDeviceShapeVector();
+  auto filter_shape = inputs[kIndex1]->GetDeviceShapeVector();
   std::vector<int64_t> input_shape;
   if (!TryGetIntValue(inputs, kShapeIndex, kernel_name_, &input_shape, true)) {
     MS_LOG(EXCEPTION) << "For " << kernel_name_ << " can't get input_sizes input!";
@@ -95,9 +95,9 @@ int Conv2dInputGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
 }
 
 template <typename T>
-bool Conv2dInputGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                               const std::vector<AddressPtr> &workspace,
-                                               const std::vector<AddressPtr> &outputs) {
+bool Conv2dInputGradGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                               const std::vector<KernelTensor *> &workspace,
+                                               const std::vector<KernelTensor *> &outputs) {
   T *dy = GetDeviceAddress<T>(inputs, 0);
   T *w = GetDeviceAddress<T>(inputs, 1);
   T *dx = GetDeviceAddress<T>(outputs, 0);

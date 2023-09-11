@@ -66,7 +66,7 @@ int IOUGpuKernelMod::Resize(const mindspore::kernel::BaseOperatorPtr &base_opera
     return ret;
   }
 
-  size_t type_size = GetTypeByte(TypeIdToType(inputs[ANCHOR_BOXES]->GetDtype()));
+  size_t type_size = GetTypeByte(TypeIdToType(inputs[ANCHOR_BOXES]->dtype_id()));
   const size_t anchor_boxes_size_ = input_size_list_[ANCHOR_BOXES] / type_size;
   const size_t gt_boxes_size_ = input_size_list_[GT_BOXES] / type_size;
   if ((anchor_boxes_size_ % kBoxCoordinateLen) != 0 || (gt_boxes_size_ % kBoxCoordinateLen) != 0) {
@@ -79,8 +79,8 @@ int IOUGpuKernelMod::Resize(const mindspore::kernel::BaseOperatorPtr &base_opera
 }
 
 template <typename T>
-bool IOUGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs,
-                                   void *stream_ptr) {
+bool IOUGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                   const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   auto *anchor_boxes_addr = GetDeviceAddress<T>(inputs, ANCHOR_BOXES);
   auto *gt_boxes_addr = GetDeviceAddress<T>(inputs, GT_BOXES);
   auto *iou_addr = GetDeviceAddress<T>(outputs, IOU_VALUE);

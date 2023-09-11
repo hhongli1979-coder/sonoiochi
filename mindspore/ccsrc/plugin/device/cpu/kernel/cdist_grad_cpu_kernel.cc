@@ -85,7 +85,7 @@ bool CdistGradCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   kernel_name_ = kernel_ptr->name();
   p_ = kernel_ptr->get_p();
 
-  auto input_type_id = inputs[0]->GetDtype();
+  auto input_type_id = inputs[0]->dtype_id();
   switch (input_type_id) {
     case kNumberTypeFloat32:
       InitFunc(p_);
@@ -131,14 +131,15 @@ int CdistGradCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const st
 
 std::vector<KernelAttr> CdistGradCpuKernelMod::GetOpSupport() { return kernel_attr; }
 
-bool CdistGradCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                   const std::vector<AddressPtr> &outputs) {
-  float *grad_start = reinterpret_cast<float *>(inputs[0]->addr);
-  float *dist_start = reinterpret_cast<float *>(inputs[3]->addr);
-  float *t1_start = reinterpret_cast<float *>(inputs[1]->addr);
-  float *t2_start = reinterpret_cast<float *>(inputs[2]->addr);
-  float *res_start = reinterpret_cast<float *>(outputs[0]->addr);
-  auto ret = memset_s(res_start, outputs[0]->size, 0, outputs[0]->size);
+bool CdistGradCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
+                                   const std::vector<KernelTensor *> &workspace,
+                                   const std::vector<KernelTensor *> &outputs) {
+  float *grad_start = reinterpret_cast<float *>(inputs[0]->device_ptr());
+  float *dist_start = reinterpret_cast<float *>(inputs[3]->device_ptr());
+  float *t1_start = reinterpret_cast<float *>(inputs[1]->device_ptr());
+  float *t2_start = reinterpret_cast<float *>(inputs[2]->device_ptr());
+  float *res_start = reinterpret_cast<float *>(outputs[0]->device_ptr());
+  auto ret = memset_s(res_start, outputs[0]->size(), 0, outputs[0]->size());
   if (ret != EOK) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset_s failed, ret=" << ret;
   }

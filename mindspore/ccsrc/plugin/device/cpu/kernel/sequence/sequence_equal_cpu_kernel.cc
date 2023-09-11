@@ -49,15 +49,16 @@ int SequenceEqualCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
   }
   x_size_ = inputs[0]->GetShapeVector()[0];
   y_size_ = inputs[1]->GetShapeVector()[0];
-  if (inputs[0]->GetDtype() != inputs[1]->GetDtype()) {
+  if (inputs[0]->dtype_id() != inputs[1]->dtype_id()) {
     is_inputs_type_diff_ = true;
   }
   return KRET_OK;
 }
 
 template <typename T, typename S>
-bool SequenceEqualCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                             const std::vector<AddressPtr> &outputs) {
+bool SequenceEqualCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                             const std::vector<KernelTensor *> &,
+                                             const std::vector<KernelTensor *> &outputs) {
   const auto x_addr = GetDeviceAddress<T>(inputs, 0);
   const auto y_addr = GetDeviceAddress<S>(inputs, 1);
   bool *output_addr = GetDeviceAddress<bool>(outputs, 0);

@@ -87,6 +87,7 @@ struct Address {
 using AddressPtr = std::shared_ptr<Address>;
 using AddressPtrList = std::vector<AddressPtr>;
 using StreamType = void *;
+using abstract::AbstractBase;
 // The memory info of kernel launch.
 struct KernelLaunchInfo {
   AddressPtrList inputs_;
@@ -111,11 +112,309 @@ using TensorInfoPtr = std::shared_ptr<TensorInfo>;
 using BaseOperatorPtr = std::shared_ptr<ops::BaseOperator>;
 
 class KernelAttr;
-// we extend KernelTensor to represent tensor/map_tensor/list/tuple/scalar data type.
-class BACKEND_EXPORT KernelTensor {
+
+// A template class used to detect whether it is a valid container.
+template <typename T>
+struct ValidContainerChecker : std::false_type {};
+
+// A ValidContainerChecker's specialization to detect whether the type is std::vector.
+template <typename... Args>
+struct ValidContainerChecker<std::vector<Args...>> : std::true_type {};
+
+// A ValidContainerChecker's specialization to detect whether the type is std::string.
+template <>
+struct ValidContainerChecker<std::string> : std::true_type {};
+
+// A wrapper used to check the types std::string and std::vector.
+template <typename T>
+struct IsValidContainer {
+  static constexpr bool value = ValidContainerChecker<std::decay_t<T>>::value;
+};
+
+// KernelTensor is used to express input and output parameters of kernels.
+// KernelTensor is a generalized Tensor semantics, which can represent not only Tensor, but also the meta-information
+// of Scalar, Tuple, List and other data structures. It saves the shape, type, value and format information required by
+// operators Infer and Launch, and provides related Get/Set interfaces.
+class BACKEND_EXPORT KernelTensor : public AbstractBase {
  public:
   KernelTensor() = default;
   ~KernelTensor() = default;
+
+  // Constructor of KernelTensor by shape, type, value.
+  KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value) {
+    if (type) {
+      SetType(type);
+    }
+    if (shape) {
+      // Note: for performance, the function `SetShape` uses type_id_, so need to SetType first.
+      SetShape(shape);
+    }
+    if (value) {
+      SetValue(value);
+    }
+  }
+
+  // Constructor of KernelTensor by AbstractBase and device info.
+  KernelTensor(const abstract::AbstractBasePtr abs, mindspore::Format format, void *device_ptr, size_t size,
+               const string &device_name, uint32_t device_id) {
+    if (abs) {
+      KernelTensor(abs->GetShape(), abs->GetType(), abs->GetValue(), format, device_ptr, size, device_name, device_id);
+    } else {
+      format_ = format;
+      device_ptr_ = device_ptr;
+      size_ = size;
+      device_name_ = device_name;
+      device_id_ = device_id;
+    }
+  }
+
+  // Constructor of KernelTensor by shape, type, value and device info.
+  KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value,
+               mindspore::Format format, void *device_ptr, size_t size, const string &device_name, uint32_t device_id)
+      : format_(format), device_ptr_(device_ptr), size_(size), device_name_(device_name), device_id_(device_id) {
+    if (type) {
+      SetType(type);
+    }
+    if (shape) {
+      // Note: for performance, the function `SetShape` uses type_id_, so need to SetType first.
+      SetShape(shape);
+    }
+    if (value) {
+      SetValue(value);
+    }
+  }
+
+  // Move constructor.
+  KernelTensor(KernelTensor &&other) {
+    shape_ = other.shape_;
+    shape_vector_ = std::move(other.shape_vector_);
+
+    type_ = other.type_;
+    type_id_ = other.type_id_;
+    dtype_ = other.dtype_;
+    dtype_id_ = other.dtype_id_;
+
+    value_ = other.value_;
+
+    format_ = other.format_;
+    device_ptr_ = other.device_ptr_;
+    size_ = other.size_;
+    device_name_ = std::move(other.device_name_);
+    device_id_ = other.device_id_;
+  }
+
+  // Move assignment operator.
+  KernelTensor &operator=(KernelTensor &&other) {
+    shape_ = other.shape_;
+    shape_vector_ = std::move(other.shape_vector_);
+
+    type_ = other.type_;
+    type_id_ = other.type_id_;
+    dtype_ = other.dtype_;
+    dtype_id_ = other.dtype_id_;
+
+    value_ = other.value_;
+
+    format_ = other.format_;
+    device_ptr_ = other.device_ptr_;
+    size_ = other.size_;
+    device_name_ = std::move(other.device_name_);
+    device_id_ = other.device_id_;
+
+    return *this;
+  }
+
+  MS_DECLARE_PARENT(KernelTensor, AbstractBase);
+
+  // Copy shape, type and value info from other kernel tensor.
+  void CopyAbstractInfo(KernelTensor &&other) {
+    shape_ = other.shape_;
+    shape_vector_ = std::move(other.shape_vector_);
+
+    type_ = other.type_;
+    type_id_ = other.type_id_;
+    dtype_ = other.dtype_;
+    dtype_id_ = other.dtype_id_;
+
+    value_ = other.value_;
+  }
+
+  // Get the base shape for Tensor/Sequence/Scalar.
+  abstract::BaseShapePtr GetShape() const override { return shape_; }
+
+  // Set the base shape for Tensor/Sequence/Scalar.
+  void SetShape(const abstract::BaseShapePtr &shape);
+
+  // Get the shape vector for Tensor/Sequence/Scalar.
+  const ShapeVector &GetShapeVector() const { return shape_vector_; }
+
+  // Set the shape vector for Tensor/Sequence/Scalar.
+  void SetShapeVector(const ShapeVector &shape_vector);
+
+  // Set the shape vector for Tensor/Sequence/Scalar with rvalue.
+  void SetShapeVector(ShapeVector &&shape_vector);
+
+  // Get the device shape vector for Tensor/Sequence/Scalar.
+  const ShapeVector &GetDeviceShapeVector() const { return shape_vector_; }
+
+  // Get the object type of the KernelTensor.
+  TypePtr GetType() const override { return type_; }
+
+  // Set the type for the KernelTensor.
+  void SetType(const TypePtr &type);
+
+  // Get the object enum type id of the KernelTensor.
+  TypeId type_id() const { return type_id_; }
+
+  // Get the data type of the KernelTensor.
+  TypePtr dtype() const { return dtype_; }
+
+  // Get the data enum type id of the KernelTensor.
+  TypeId dtype_id() const { return dtype_id_; }
+
+  // Set the data enum type id of the KernelTensor.
+  void set_dtype_id(TypeId dtype_id) { dtype_id_ = dtype_id; }
+
+  // Get the value of the KernelTensor.
+  ValuePtr GetValue() const override { return value_; }
+
+  // Set the value for the KernelTensor.
+  void SetValue(const ValuePtr &value) { value_ = value; }
+
+  // Get the scalar value store in KernelTensor if exists.
+  // Return the optional contain value if the KernelTensor has value, otherwise nullopt.
+  template <typename T, typename std::enable_if<std::is_scalar<std::decay_t<T>>::value>::type * = nullptr>
+  std::optional<T> GetValue() {
+    if (value_ && !value_->isa<ValueAny>()) {
+      // Get value store in a scalar tensor.
+      if (value_->isa<tensor::Tensor>()) {
+        auto tensor_ptr = value_->cast<tensor::TensorPtr>();
+        MS_EXCEPTION_IF_NULL(tensor_ptr);
+        size_t element_size = tensor_ptr->DataSize();
+        MS_EXCEPTION_IF_CHECK_FAIL((element_size == 1), "The element number of a scalar tensor should be 1, but got: " +
+                                                          std::to_string(element_size));
+        T *data_ptr = reinterpret_cast<T *>(tensor_ptr->data_c());
+        MS_EXCEPTION_IF_NULL(data_ptr);
+        return *data_ptr;
+      }
+      return mindspore::GetValue<T>(value_);
+    }
+
+    if (host_value_.empty() && device_ptr_ == nullptr) {
+      return std::nullopt;
+    }
+    return *reinterpret_cast<T *>(host_value_.data());
+  }
+
+  // Get the std::vector/std::string value store in KernelTensor if exists.
+  // Return the optional contain value if the KernelTensor has value, otherwise nullopt.
+  template <typename T, typename std::enable_if<IsValidContainer<T>::value>::type * = nullptr>
+  std::optional<T> GetValue() {
+    if (value_ && !value_->isa<ValueAny>()) {
+      // Get array(vector or string) value store in a tensor.
+      if (value_->isa<tensor::Tensor>()) {
+        auto tensor_ptr = value_->cast<tensor::TensorPtr>();
+        MS_EXCEPTION_IF_NULL(tensor_ptr);
+        size_t element_size = tensor_ptr->DataSize();
+        T ret;
+        ret.reserve(element_size);
+        typename T::value_type *tensor_data = reinterpret_cast<typename T::value_type *>(tensor_ptr->data_c());
+        MS_EXCEPTION_IF_NULL(tensor_data);
+        ret.assign(tensor_data, tensor_data + element_size);
+        return ret;
+      }
+      return mindspore::GetValue<T>(value_);
+    }
+
+    if (host_value_.empty() && device_ptr_ == nullptr) {
+      return std::nullopt;
+    }
+    typename T::value_type *data = reinterpret_cast<typename T::value_type *>(host_value_.data());
+    MS_EXCEPTION_IF_NULL(data);
+    size_t type_in_byte = GetTypeByte(dtype_);
+    if (type_in_byte == 0) {
+      // For kTypeNone or kTypeAny, return empty value.
+      return std::nullopt;
+    }
+
+    return T(data, data + size_ / type_in_byte);
+  }
+
+  // Get the value for pointer type, such as the pointer pointing the data of a Tensor store in value.
+  // Return the optional contain value if the KernelTensor has value, otherwise nullopt.
+  template <typename T, typename std::enable_if<std::is_pointer_v<T>>::type * = nullptr>
+  std::optional<T> GetValue() {
+    if (value_ && value_->isa<tensor::Tensor>()) {
+      return reinterpret_cast<T>(value_->cast<tensor::TensorPtr>()->data_c());
+    }
+    return std::nullopt;
+  }
+
+  // Get the value for type which is not scalar, std::vector, std::string and pointer type store in KernelTensor
+  // if exists.
+  // Return the optional contain value if the KernelTensor has value, otherwise nullopt.
+  template <typename T, typename std::enable_if<!IsValidContainer<T>::value &&
+                                                !std::is_scalar<std::decay_t<T>>::value>::type * = nullptr>
+  std::optional<T> GetValue() {
+    if (value_ && !value_->isa<ValueAny>()) {
+      return mindspore::GetValue<T>(value_);
+    }
+    return std::nullopt;
+  }
+
+  // Get the value in KernelTensor, return it if there is specific value, otherwise throw an exception.
+  template <typename T>
+  T GetValueWithCheck() {
+    auto value_opt = GetValue<T>();
+    if (!value_opt.has_value()) {
+      MS_LOG(EXCEPTION) << "Get value failed, there is no any value in KernelTensor.";
+    }
+    return value_opt.value();
+  }
+
+  // Get the data format.
+  mindspore::Format format() const { return format_; }
+
+  // Set the data format.
+  void set_format(mindspore::Format format) { format_ = format; }
+
+  // Get the data format of string type.
+  std::string GetStringFormat() const;
+
+  // Set the data format of string type.
+  void SetStringFormat(const std::string &format);
+
+  // Get pointer to the device side that corresponds to KernelTensor, used in runtime.
+  void *device_ptr() const { return device_ptr_; }
+
+  // Set pointer to the device side that corresponds to KernelTensor, used in runtime.
+  void set_device_ptr(void *ptr) { device_ptr_ = ptr; }
+
+  // Get the memory size in byte of the KernelTensor.
+  size_t size() const { return size_; }
+
+  // Set the memory size in byte of the KernelTensor.
+  void set_size(size_t size) { size_ = size; }
+
+  // Get device target name, such "GPU","Ascend".
+  const std::string &device_name() const { return device_name_; }
+
+  // Set device target name, such "GPU","Ascend".
+  void set_device_name(const std::string &device_name) { device_name_ = device_name; }
+
+  // Get deviec id.
+  uint32_t device_id() const { return device_id_; }
+
+  // Set deviec id.
+  void set_device_id(uint32_t device_id) { device_id_ = device_id; }
+
+  // Get user data maintained by the KernelTensor.
+  const UserDataPtr &user_data() const { return user_data_; }
+
+  // Set user data to the KernelTensor.
+  void set_user_data(const UserDataPtr &user_data) { user_data_ = user_data; }
+
+  // The following member methods are required by the old KernelTensor.
   KernelTensor(const KernelTensor &copy_tensor) {
     meta_type_ = copy_tensor.meta_type_;
     meta_ = copy_tensor.meta_;
@@ -152,8 +451,7 @@ class BACKEND_EXPORT KernelTensor {
   std::variant<TensorInfo, ScalarInfo, TupleInfo, ListInfo> GetMeta() const { return meta_; }
   // If real type is not a list or tuple tensor, it will return kTypeUnknown.
   std::vector<TypeId> GetListOrTupleDtype() const;
-  // If real type is not a single shape vector, it will return empty.
-  ShapeVector GetShapeVector() const;
+
   // If real type is not a list or tuple shape vector, it will return empty.
   std::vector<ShapeVector> GetListOrTupleShapeVector() const;
   void SetData(const AddressPtr &data) { data_ = data; }
@@ -164,7 +462,6 @@ class BACKEND_EXPORT KernelTensor {
     info.format = format;
   }
   void SetMetaType(const TypeId meta_type) { meta_type_ = meta_type; }
-  void SetShapeVector(const ShapeVector &shape) const;
 
   // max shape is only used in compute-depended ops
   ShapeVector GetMaxShape() const;
@@ -197,6 +494,49 @@ class BACKEND_EXPORT KernelTensor {
   void SetDeviceId(int32_t device_id) { device_id_ = device_id; }
 
  private:
+  // Set the element data type to KernelTensor for Sequence type(Tuple or List).
+  void SetSequenceDType(const TypePtr &element_type);
+
+  // The flatten shape vector for Tensor/Scalar/Tuple/List.
+  // 1. For Tensor type, means its shape. For example, a Tensor with shape (8, 16), shape_vector_ is {8, 16}.
+  // 2. For Scalar type, shape_vector_ is an empty ShapeVector, i.e. {}.
+  // 3. For Tuple/List (all elements must be Tensor with same shape or Scalar) type, the shape_vector_
+  // consists of the element number and the shape of element in Tuple/List. For example, if a Tuple of the structure
+  // ((8,16), (8,16)) contains two Tensors of shape (8, 16), then shape_vector_ is {2, 8, 16}, 2 means elements number
+  // in Tuple/List. A Tuple with a structure such as ((), ()) that contains two Scalar, the shape_vector_ of this
+  // Tuple is {2}.
+  ShapeVector shape_vector_;
+
+  // The object enum type id of the KernelTensor.
+  TypeId type_id_{kTypeUnknown};
+
+  // The data type of the KernelTensor.
+  TypePtr dtype_{kTypeNone};
+  // The data enum type id of the KernelTensor.
+  TypeId dtype_id_{kTypeUnknown};
+
+  // The data format of the KernelTensor.
+  mindspore::Format format_{Format::DEFAULT_FORMAT};
+
+  // The buffer used to store the content which is copied from device side.
+  std::vector<uint8_t> host_value_;
+
+  // The pointer to the device side that corresponds to KernelTensor, used in runtime.
+  void *device_ptr_{nullptr};
+
+  // The memory size in byte of the KernelTensor.
+  size_t size_{0};
+
+  // The device target name, such "GPU","Ascend".
+  std::string device_name_;
+
+  // Represents the device card id associated with the KernelTensor.
+  uint32_t device_id_;
+
+  // User data is the extra data required by the kernel or framework.
+  UserDataPtr user_data_{nullptr};
+
+  // The following member variables are required by the old KernelTensor.
   TypeId meta_type_{kObjectTypeTensorType};
   // meta is a type-safe union of TensorInfo, ScalarInfo, TupleInfo, ListInfo.
   std::variant<TensorInfo, ScalarInfo, TupleInfo, ListInfo> meta_{TensorInfo()};
@@ -204,7 +544,6 @@ class BACKEND_EXPORT KernelTensor {
   AddressPtr host_data_{nullptr};                        // Host data address.
   std::unique_ptr<uint8_t[]> dyn_output_data_{nullptr};  // Create new output memory buffer for dynamic output
   string GetAbstractName() const;
-  int32_t device_id_{0};
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
 
@@ -225,13 +564,68 @@ enum KernelErrorCode : int { KRET_OK = 0, KRET_RESIZE_FAILED = 1, KRET_UNKNOWN_S
 
 class BACKEND_EXPORT KernelMod {
  public:
-  KernelMod() {}
-  explicit KernelMod(const BaseOperatorPtr &op) : op_(op) {}
+  // ===========================New interface==========================================================
+  KernelMod() = default;
   virtual ~KernelMod() = default;
+
+  virtual std::vector<KernelAttr> GetOpSupport() = 0;
+
+  virtual bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+    return true;
+  }
+
+  inline bool Init(const PrimitivePtr &primitive, const std::vector<KernelTensor *> &inputs,
+                   const std::vector<KernelTensor *> &outputs) {
+    primitive_ = primitive;
+    MS_EXCEPTION_IF_NULL(primitive_);
+    kernel_name_ = primitive_->name();
+
+    return Init(inputs, outputs);
+  }
+
+  // Resize() is for validating input/output shape and calculating the workspace size, framework will invoke this
+  // routine after infer shape.
+  virtual int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
+
+  virtual bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                      const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+    return true;
+  }
+
+  // Some kernels, e.g., Unique, can only get its output shape after its computing finished.
+  virtual bool IsNeedUpdateOutputShapeAndSize() { return false; }
+  virtual void UpdateOutputShapeAndSize(const std::vector<KernelTensor *> &inputs,
+                                        const std::vector<KernelTensor *> &outputs, void *stream_ptr) {}
+
+  // Some kernels, e.g., Shape/Reshape, don't use some input addresses in the kernel launch.
+  virtual std::vector<size_t> GetLaunchIgnoredInputAddressIdx() const { return {}; }
+
+  void SetDevicedId(uint32_t device_id) { device_id_ = device_id; }
+  virtual enum KernelModType GetKernelModType() const { return KernelModType::KernelMod; }
+
+  virtual void SetInputSizeList(const std::vector<size_t> &size_list) { input_size_list_ = size_list; }
+  virtual void SetOutputSizeList(const std::vector<size_t> &size_list) { output_size_list_ = size_list; }
+  virtual void SetWorkspaceSizeList(const std::vector<size_t> &size_list) { workspace_size_list_ = size_list; }
+  virtual const std::vector<size_t> &GetInputSizeList() const { return input_size_list_; }
+  virtual const std::vector<size_t> &GetOutputSizeList() const { return output_size_list_; }
+  virtual const std::vector<size_t> &GetWorkspaceSizeList() const { return workspace_size_list_; }
+
+  const std::vector<AddressPtr> &GetInputsAddr() const { return inputs_addr_; }
+  const std::vector<AddressPtr> &GetWorkSpacesAddr() const { return workspaces_addr_; }
+  const std::vector<AddressPtr> &GetOutputsAddr() const { return outputs_addr_; }
+  void set_inputs_addr(const std::vector<AddressPtr> &addr) { inputs_addr_ = addr; }
+  void set_workspaces_addr(const std::vector<AddressPtr> &addr) { workspaces_addr_ = addr; }
+  void set_outputs_addr(const std::vector<AddressPtr> &addr) { outputs_addr_ = addr; }
+
+  const PrimitivePtr &primitive() const { return primitive_; }
+  const std::string &kernel_name() const { return kernel_name_; }
+
+  // =======================Old interface, will deleted after all kernel modified used new interface=================
+  explicit KernelMod(const BaseOperatorPtr &op) : op_(op) {}
   // Initialization for the kernel mod.
   inline bool Init_(const BaseOperatorPtr &op, const std::vector<KernelTensorPtr> &inputs,
                     const std::vector<KernelTensorPtr> &outputs) {
-    MS_EXCEPTION_IF_NULL(op);
+    // MS_EXCEPTION_IF_NULL(op);
     this->op_ = op;
     inputs_ = inputs;
     outputs_ = outputs;
@@ -239,17 +633,13 @@ class BACKEND_EXPORT KernelMod {
   }
   inline std::vector<KernelTensorPtr> &GetInputs() { return inputs_; }
   inline std::vector<KernelTensorPtr> &GetOutputs() { return outputs_; }
-  virtual void SetInputSizeList(const std::vector<size_t> &size_list) { input_size_list_ = size_list; }
-  virtual void SetOutputSizeList(const std::vector<size_t> &size_list) { output_size_list_ = size_list; }
-  virtual void SetWorkspaceSizeList(const std::vector<size_t> &size_list) { workspace_size_list_ = size_list; }
-  virtual const std::vector<size_t> &GetInputSizeList() const { return input_size_list_; }
-  virtual const std::vector<size_t> &GetOutputSizeList() const { return output_size_list_; }
-  virtual const std::vector<size_t> &GetWorkspaceSizeList() const { return workspace_size_list_; }
+
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                      const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
+                      const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+    return true;
+  }
   virtual std::vector<size_t> GenParameters() { return {}; }
   virtual void GenAtomicInitInfo(AtomicInitInfo *info) {}
-  virtual std::vector<KernelAttr> GetOpSupport() = 0;
   // Resize() is for validating input/output shape and calculating the workspace size, framework will invoke this
   // routine after infer shape.
   virtual int Resize(
@@ -263,24 +653,23 @@ class BACKEND_EXPORT KernelMod {
     SyncOutputShape();
     return outputs_;
   }
-  // Some kernels, e.g., Shape/Reshape, don't use some input addresses in the kernel launch.
-  virtual std::vector<size_t> GetLaunchIgnoredInputAddressIdx() const { return {}; }
-  void set_unique_name(const std::string &unique_name) { unique_name_ = unique_name; }
-  void set_fullname(const std::string &fullname) { fullname_ = fullname; }
-  void set_is_monad(bool is_monad) { is_monad_ = is_monad; }
-  void set_inputs_addr(const std::vector<AddressPtr> &addr) { inputs_addr_ = addr; }
-  void set_workspaces_addr(const std::vector<AddressPtr> &addr) { workspaces_addr_ = addr; }
-  void set_outputs_addr(const std::vector<AddressPtr> &addr) { outputs_addr_ = addr; }
+
+  virtual void set_unique_name(const std::string &unique_name) {
+    MS_LOG(EXCEPTION) << "Call the method which doesn't implement";
+  }
+
+  virtual void set_fullname(const std::string &fullname) {
+    MS_LOG(EXCEPTION) << "Call the method which doesn't implement";
+  }
+
+  virtual void set_is_monad(bool is_monad) { MS_LOG(EXCEPTION) << "Call the method which doesn't implement"; }
+
   // User data is the extra dat-a required when the kernel is launched, It will be set before launch by runtime.
   virtual void set_input_user_data(UserData *user_data, size_t input_index) {}
   virtual void set_output_user_data(UserData *user_data, size_t output_index) {}
   // If output of kernel has a user_data, it needs to return true, and the framework will create user_data for it.
   virtual bool need_user_data() const { return false; }
-  const std::vector<AddressPtr> &GetInputsAddr() const { return inputs_addr_; }
-  const std::vector<AddressPtr> &GetWorkSpacesAddr() const { return workspaces_addr_; }
-  const std::vector<AddressPtr> &GetOutputsAddr() const { return outputs_addr_; }
-  void SetDevicedId(uint32_t device_id) { device_id_ = device_id; }
-  virtual enum KernelModType GetKernelModType() const { return KernelModType::KernelMod; }
+
   bool Launch(const KernelLaunchInfo &kernel_launch_address, void *stream_ptr) {
     return Launch(kernel_launch_address.inputs_, kernel_launch_address.workspaces_, kernel_launch_address.outputs_,
                   stream_ptr);
@@ -308,19 +697,20 @@ class BACKEND_EXPORT KernelMod {
   virtual void SyncOutputShape() {}
 
  protected:
+  // ===========================New member==========================================================
   std::string kernel_name_;
-  std::string unique_name_;
-  std::string fullname_;
-  bool is_monad_{false};
+  PrimitivePtr primitive_;
+  uint32_t device_id_ = 0;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
-  bool is_need_retrieve_output_shape_ = false;
-  uint32_t device_id_ = 0;
-  int32_t task_id_ = -1;
   std::vector<AddressPtr> inputs_addr_;
   std::vector<AddressPtr> workspaces_addr_;
   std::vector<AddressPtr> outputs_addr_;
+
+  // =======================Old member, will deleted after all kernel modified used new interface=================
+  bool is_need_retrieve_output_shape_ = false;
+  int32_t task_id_ = -1;
   BaseOperatorPtr op_;
   std::vector<KernelTensorPtr> inputs_;
   std::vector<KernelTensorPtr> outputs_;
@@ -328,6 +718,7 @@ class BACKEND_EXPORT KernelMod {
 };
 using KernelModPtr = std::shared_ptr<KernelMod>;
 
+// Delete after KernelMod rectified.
 template <typename T>
 inline T *GetDeviceAddress(const std::vector<AddressPtr> &addr_list, size_t index) {
   if (index >= addr_list.size()) {
@@ -354,6 +745,34 @@ inline T *GetDeviceAddress(const std::vector<AddressPtr> &addr_list, size_t inde
     return nullptr;
   }
   return reinterpret_cast<T *>(addr_list[index]->addr);
+}
+
+template <typename T>
+inline T *GetDeviceAddress(const std::vector<KernelTensor *> &addr_list, size_t index) {
+  if (index >= addr_list.size()) {
+    MS_LOG(ERROR) << "Address index(" << index << ") out of range(" << addr_list.size() << ")";
+    return nullptr;
+  }
+
+  if (addr_list[index] == nullptr) {
+    MS_LOG(ERROR) << "The device address is nullptr, address index: " << index << ", and the length of 'addr_list' is "
+                  << addr_list.size();
+    return nullptr;
+  }
+
+  if (addr_list[index]->device_ptr() == nullptr) {
+    MS_LOG(WARNING) << "The memory of device address is nullptr, address index: " << index
+                    << ", and the length of 'addr_list' is " << addr_list.size();
+    return nullptr;
+  }
+
+  // When the input is an empty tuple, the input size will be 0.
+  if (addr_list[index]->size() == 0) {
+    MS_LOG(INFO) << "The size of device address is zero, address index: " << index
+                 << ", and the length of 'addr_list' is " << addr_list.size();
+    return nullptr;
+  }
+  return reinterpret_cast<T *>(addr_list[index]->device_ptr());
 }
 
 BACKEND_EXPORT std::vector<std::vector<int64_t>> GetShapes(const std::vector<KernelTensorPtr> &tensors);

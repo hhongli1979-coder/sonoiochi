@@ -71,15 +71,15 @@ int MaskedScatterCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
 }
 
 template <typename T>
-bool MaskedScatterCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                             const std::vector<kernel::AddressPtr> &outputs) {
+bool MaskedScatterCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                             const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMaskedScatterInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMaskedScatterOutputsNum, kernel_name_);
 
-  auto x = static_cast<T *>(inputs[0]->addr);
-  auto mask = static_cast<bool *>(inputs[1]->addr);
-  auto updates = static_cast<T *>(inputs[2]->addr);
-  auto y = static_cast<T *>(outputs[0]->addr);
+  auto x = static_cast<T *>(inputs[0]->device_ptr());
+  auto mask = static_cast<bool *>(inputs[1]->device_ptr());
+  auto updates = static_cast<T *>(inputs[2]->device_ptr());
+  auto y = static_cast<T *>(outputs[0]->device_ptr());
   uint64_t j = 0;
   if (!need_broadcast_) {
     for (uint64_t i = 0; i < x_numElements_; i++) {

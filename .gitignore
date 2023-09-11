@@ -112,3 +112,12 @@ mindspore/lite/test/do_test/
 
 # lite opencl compile file
 *.cl.inc
+
+# auto gen code files
+mindspore/core/ops/gen_lite_ops.h
+mindspore/core/ops/gen_ops_name.h
+mindspore/core/ops/gen_ops_primitive.h
+mindspore/core/ops/gen_enum_def.h
+mindspore/core/ops/gen_ops_def.cc
+mindspore/python/mindspore/ops/auto_generate/gen_labels.py
+mindspore/python/mindspore/ops/auto_generate/arg_handler.py

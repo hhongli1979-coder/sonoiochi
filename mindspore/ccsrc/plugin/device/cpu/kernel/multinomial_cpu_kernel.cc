@@ -61,9 +61,9 @@ bool MultinomialCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
     return false;
   }
   kernel_func_ = func_list_[index].second;
-  output_dtype_ = outputs[0]->GetDtype();
-  input0_dtype_ = inputs[0]->GetDtype();
-  input1_dtype_ = inputs[1]->GetDtype();
+  output_dtype_ = outputs[0]->dtype_id();
+  input0_dtype_ = inputs[0]->dtype_id();
+  input1_dtype_ = inputs[1]->dtype_id();
   uint64_t seed = static_cast<uint64_t>(GetValue<int64_t>(base_operator->GetAttr("seed")));
   uint64_t seed2 = static_cast<uint64_t>(GetValue<int64_t>(base_operator->GetAttr("seed2")));
   uint64_t init_seed = random::GetSeed(seed, seed2);
@@ -93,9 +93,9 @@ void MultinomialCpuKernelMod::ResetResource() noexcept {
 }
 
 template <typename T_in, typename T_out>
-bool MultinomialCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
-                                           const std::vector<kernel::AddressPtr> &workspace,
-                                           const std::vector<kernel::AddressPtr> &outputs) {
+bool MultinomialCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                           const std::vector<kernel::KernelTensor *> &workspace,
+                                           const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), 2, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), 1, kernel_name_);
   CHECK_KERNEL_WORKSPACE_SIZE(workspace.size(), 1, kernel_name_);
@@ -105,10 +105,10 @@ bool MultinomialCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr>
   MS_EXCEPTION_IF_NULL(workspace[0]);
   MS_EXCEPTION_IF_NULL(outputs[0]);
 
-  auto *input_tensor = reinterpret_cast<T_in *>(inputs[0]->addr);
-  int num_sample = reinterpret_cast<int *>(inputs[1]->addr)[0];
-  auto *output = reinterpret_cast<T_out *>(outputs[0]->addr);
-  auto *cumulative_value = reinterpret_cast<T_in *>(workspace[0]->addr);
+  auto *input_tensor = reinterpret_cast<T_in *>(inputs[0]->device_ptr());
+  int num_sample = reinterpret_cast<int *>(inputs[1]->device_ptr())[0];
+  auto *output = reinterpret_cast<T_out *>(outputs[0]->device_ptr());
+  auto *cumulative_value = reinterpret_cast<T_in *>(workspace[0]->device_ptr());
 
   // check num_samples nonnegative
   if (num_sample < 0.0) {

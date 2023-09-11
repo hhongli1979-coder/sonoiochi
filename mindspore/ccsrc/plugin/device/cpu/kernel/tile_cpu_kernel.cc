@@ -92,7 +92,7 @@ bool TileCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
   }
 
   multiples_.clear();
-  dtype_ = inputs[kIndex0]->GetDtype();
+  dtype_ = inputs[kIndex0]->dtype_id();
   launch_map_[kNumberTypeInt8] = &TileCpuKernelMod::LaunchKernel<int8_t>;
   launch_map_[kNumberTypeInt16] = &TileCpuKernelMod::LaunchKernel<int16_t>;
   launch_map_[kNumberTypeInt32] = &TileCpuKernelMod::LaunchKernel<int>;
@@ -130,13 +130,14 @@ int TileCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::ve
   x_shape_ = inputs[kIndex0]->GetShapeVector();
   y_shape_ = outputs[kIndex0]->GetShapeVector();
   multiple_shape_ = inputs[kIndex1]->GetShapeVector();
-  multiple_dtype_ = inputs[kIndex1]->GetDtype();
+  multiple_dtype_ = inputs[kIndex1]->dtype_id();
 
   return KRET_OK;
 }
 
-bool TileCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                              const std::vector<kernel::AddressPtr> &outputs) {
+bool TileCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
+                              const std::vector<kernel::KernelTensor *> &,
+                              const std::vector<kernel::KernelTensor *> &outputs) {
   if (inputs.size() != kTileInputsNum) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of input must be " << kTileInputsNum << ", but got "
                       << inputs.size();
@@ -147,9 +148,10 @@ bool TileCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, con
 }
 
 template <typename T>
-void TileCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
-  auto x_addr = reinterpret_cast<T *>(inputs[0]->addr);
-  auto y_addr = reinterpret_cast<T *>(outputs[0]->addr);
+void TileCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                    const std::vector<KernelTensor *> &outputs) {
+  auto x_addr = reinterpret_cast<T *>(inputs[0]->device_ptr());
+  auto y_addr = reinterpret_cast<T *>(outputs[0]->device_ptr());
   multiples_.clear();
   auto multiple_nums = std::accumulate(multiple_shape_.begin(), multiple_shape_.end(), 1, std::multiplies<int64_t>());
   if (multiple_dtype_ == kNumberTypeInt32) {

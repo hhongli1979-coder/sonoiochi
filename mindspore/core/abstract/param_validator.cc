@@ -156,11 +156,7 @@ TypePtr CheckDtypeSame(const std::string &op, const AbstractTensorPtr &tensor_ba
   TypePtr type = tensor_elem->BuildType();
   MS_EXCEPTION_IF_NULL(type_base);
   MS_EXCEPTION_IF_NULL(type);
-  if (*type != *type_base) {
-    MS_EXCEPTION(TypeError) << "For '" << op << "', the dtype of two args should be same, but the first arg dtype "
-                            << type_base->ToString() << " are not consistent with second arg dtype "
-                            << type->ToString();
-  }
+  CheckDtypeSame(op, type_base, type);
   return type_base;
 }
 

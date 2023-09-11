@@ -125,6 +125,64 @@ class MS_CORE_API CheckAndConvertUtils {
   static int64_t CheckInteger(const std::string &arg_name, int64_t arg_value, CompareEnum compare_operator,
                               int64_t match_value, const std::string &prim_name = "");
 
+  template <class T, class U>
+  static std::string FormatCheckIntegerMsg(const std::string &arg_name, T arg_value, CompareEnum compare_operator,
+                                           U match_value, const PrimitivePtr &prim) {
+    std::ostringstream buffer;
+    if (prim == nullptr) {
+      buffer << "The argument[" << arg_name << "] must ";
+    } else {
+      auto prim_name = prim->name();
+      buffer << "For primitive[" << prim_name << "], the " << arg_name << " must ";
+    }
+    auto iter_to_string = kCompareToString.find(compare_operator);
+    if (iter_to_string == kCompareToString.end()) {
+      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator
+                                   << " cannot find in the compare string map";
+    }
+    buffer << iter_to_string->second << match_value << ", but got " << arg_value << ".";
+    return buffer.str();
+  }
+
+  static std::string FormatCheckMsg(const std::string &arg_name, const std::vector<int64_t> &arg_value,
+                                    CompareEnum compare_type, const std::vector<int64_t> &value,
+                                    const PrimitivePtr &prim);
+
+  template <typename T>
+  static std::string FormatCommMsg(T arg0) {
+    std::ostringstream buffer;
+    buffer << arg0;
+    return buffer.str();
+  }
+
+  template <typename T, typename... Args>
+  static std::string FormatCommMsg(T arg0, Args... args) {
+    std::ostringstream buffer;
+    buffer << arg0 << FormatCommMsg(args...);
+    return buffer.str();
+  }
+
+  template <typename T>
+  static std::string FormatCheckInRangeMsg(const std::string &arg_name, T arg_value, CompareRange compare_operator,
+                                           const std::pair<T, T> &range, const PrimitivePtr &prim) {
+    std::ostringstream buffer;
+    if (prim == nullptr) {
+      buffer << "The attribute[" << arg_name << "] must be ";
+    } else {
+      auto prim_name = prim->name();
+      buffer << "For primitive[" << prim_name << "], the " << arg_name << " must be ";
+    }
+    auto iter_to_string = kCompareRangeToString.find(compare_operator);
+    if (iter_to_string == kCompareRangeToString.end()) {
+      MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator
+                                   << " cannot find in the compare string map";
+    }
+    auto range_strng = iter_to_string->second;
+    buffer << range_strng.first << range.first << "," << range.second << range_strng.second << ", but got " << arg_value
+           << ".";
+    return buffer.str();
+  }
+
   template <typename T>
   static std::vector<T> CheckPositiveVectorExcludeZero(const std::string &arg_name, const std::vector<T> &arg_value,
                                                        const std::string &prim_name) {
@@ -321,6 +379,7 @@ class MS_CORE_API CheckAndConvertUtils {
   static AttrConverterPair GetAttrConvertPair(const std::string &op_type, const std::string &attr_name);
   static bool GetDataFormatEnumValue(const ValuePtr &value, int64_t *enum_value);
   static void GetPadModEnumValue(const ValuePtr &value, int64_t *enum_value, bool is_upper = false);
+  static std::string GetPadModStringVal(const int64_t pad_id, bool is_upper = false);
   static void GetReductionEnumValue(const ValuePtr &value, int64_t *enum_value);
   static bool CheckIrAttrtoOpAttr(const std::string &op_type, const std::string &attr_name, ValuePtr *const value);
   static void CheckSummaryParam(const AbstractBasePtr &name, const AbstractBasePtr &value,
@@ -342,6 +401,7 @@ class MS_CORE_API CheckAndConvertUtils {
                              const int64_t match_value, const std::string &prim_name);
   static bool HasDynamicShapeInput(const AbstractBasePtrList &abs_list);
   static void GetFormatStringVal(const PrimitivePtr &prim, std::string *format);
+  static std::string GetFormatStringVal(const int64_t format_id);
   static size_t CheckAbstractShapeSame(const std::vector<AbstractBasePtr> &abs_list);
   static size_t CheckAbstractTypeSame(const std::vector<AbstractBasePtr> &abs_list);
   static void CheckAbstractTypeAndShapeSame(const std::vector<AbstractBasePtr> &abs_list,

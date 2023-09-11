@@ -48,7 +48,7 @@ bool CustomJULIACpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
   func_name_ = exec_info.substr(pos2 + 1);
 
   for (size_t i = 0; i < inputs.size(); i++) {
-    auto dtype = inputs[i]->GetDtype();
+    auto dtype = inputs[i]->dtype_id();
     auto in_shape = inputs[i]->GetShapeVector();
     ndims_.push_back(in_shape.size());
     shape_list_.push_back(in_shape);
@@ -56,7 +56,7 @@ bool CustomJULIACpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
   }
 
   for (size_t i = 0; i < outputs.size(); i++) {
-    auto dtype = outputs[i]->GetDtype();
+    auto dtype = outputs[i]->dtype_id();
     auto out_shape = outputs[i]->GetShapeVector();
     ndims_.push_back(out_shape.size());
     shape_list_.push_back(out_shape);
@@ -70,14 +70,14 @@ bool CustomJULIACpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
   return true;
 }
 
-bool CustomJULIACpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                     const std::vector<AddressPtr> &outputs) {
+bool CustomJULIACpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+                                     const std::vector<KernelTensor *> &outputs) {
   std::vector<void *> params;
   for (size_t i = 0; i < inputs.size(); i++) {
-    params.push_back(reinterpret_cast<void *>(inputs[i]->addr));
+    params.push_back(reinterpret_cast<void *>(inputs[i]->device_ptr()));
   }
   for (size_t i = 0; i < outputs.size(); i++) {
-    params.push_back(reinterpret_cast<void *>(outputs[i]->addr));
+    params.push_back(reinterpret_cast<void *>(outputs[i]->device_ptr()));
   }
   size_t nparam = params.size();
   JuliaAPI *julia = JuliaAPI::GetInstance();

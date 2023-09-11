@@ -599,7 +599,18 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
         MS_LOG(DEBUG) << "Prepare data for value node:" << value_node->fullname_with_scope()
                       << ", debug name:" << value_node->DebugString() << ", front node:" << front_node->DebugString()
                       << " for graph:" << graph->ToString();
-        PrepareDataForValueNode(value_node, front_node, device_context, context);
+        const auto &device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
+        const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(value_node, 0, false);
+        MS_EXCEPTION_IF_NULL(device_tensor);
+        // If front_node has more than one device tensor, it means the node may used in multi graphs.
+        // so we will clear the deviceaddress flag of ignore.
+        if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr) && device_tensors.size() > 1) {
+          device_tensor->ClearFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
+        }
+        // If node address has flag ignore, we will not prepare device data for it.
+        if (!TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+          PrepareDataForValueNode(value_node, front_node, device_context, context);
+        }
       }
     }
 
@@ -688,8 +699,7 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
   MS_EXCEPTION_IF_NULL(context);
 
   std::vector<TensorPtr> tensors;
-  if (node_value->isa<ValueSequence>() && node_value->cast<ValueSequencePtr>()->size() != 0 &&
-      common::AnfAlgo::IsDynamicSequence(node)) {
+  if (node_value->isa<ValueSequence>() && node_value->cast<ValueSequencePtr>()->size() != 0) {
     (void)tensors.emplace_back(AnfAlgo::SequenceToTensor(node_value));
   } else {
     TensorValueToTensor(node_value, &tensors);

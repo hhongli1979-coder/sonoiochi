@@ -76,12 +76,12 @@ int CombinedNonMaxSuppressionGpuKernelMod::Resize(const BaseOperatorPtr &base_op
   }
 
   ResetResource();
-  std::vector<size_t> input0_shape = std::vector<size_t>(inputs[kIndex0]->GetDeviceShapeAdaptively().begin(),
-                                                         inputs[kIndex0]->GetDeviceShapeAdaptively().end());
-  std::vector<size_t> input1_shape = std::vector<size_t>(inputs[kIndex1]->GetDeviceShapeAdaptively().begin(),
-                                                         inputs[kIndex1]->GetDeviceShapeAdaptively().end());
-  std::vector<size_t> output0_shape = std::vector<size_t>(outputs[kIndex0]->GetDeviceShapeAdaptively().begin(),
-                                                          outputs[kIndex0]->GetDeviceShapeAdaptively().end());
+  std::vector<size_t> input0_shape =
+    std::vector<size_t>(inputs[kIndex0]->GetDeviceShapeVector().begin(), inputs[kIndex0]->GetDeviceShapeVector().end());
+  std::vector<size_t> input1_shape =
+    std::vector<size_t>(inputs[kIndex1]->GetDeviceShapeVector().begin(), inputs[kIndex1]->GetDeviceShapeVector().end());
+  std::vector<size_t> output0_shape = std::vector<size_t>(outputs[kIndex0]->GetDeviceShapeVector().begin(),
+                                                          outputs[kIndex0]->GetDeviceShapeVector().end());
   batch_size_ = static_cast<int>(input0_shape[kIndex0]);
   num_boxes_ = static_cast<int>(input0_shape[kIndex1]);
   q_ = static_cast<int>(input0_shape[kIndex2]);
@@ -93,9 +93,9 @@ int CombinedNonMaxSuppressionGpuKernelMod::Resize(const BaseOperatorPtr &base_op
 }
 
 template <typename T>
-bool CombinedNonMaxSuppressionGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                                         const std::vector<AddressPtr> &workspace,
-                                                         const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool CombinedNonMaxSuppressionGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                                         const std::vector<KernelTensor *> &workspace,
+                                                         const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   cuda_stream_ = reinterpret_cast<cudaStream_t>(stream_ptr);
   T *boxes = GetDeviceAddress<T>(inputs, kIndex0);
   T *scores = GetDeviceAddress<T>(inputs, kIndex1);

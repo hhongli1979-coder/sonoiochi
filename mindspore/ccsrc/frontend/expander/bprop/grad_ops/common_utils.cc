@@ -709,6 +709,7 @@ ShapeVector PoolToNHWC(const ShapeVector &v) {
   new_v[kIndex3] = v[kIndex1];
   return new_v;
 }
+
 ShapeVector ConvToNHWC(const ShapeVector &v) {
   ShapeVector new_v(v);
   new_v[kIndex0] = v[kIndex1];

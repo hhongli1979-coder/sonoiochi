@@ -135,15 +135,15 @@ int SparseMatrixTransposeGpuKernelMod::Resize(const BaseOperatorPtr &base_operat
 
   rank_ = input_dense_shape_shapes_[kIndex0];
   batched = (rank_ == kBatchCSR) ? true : false;
-  ms_type_ = inputs[kIndex4]->GetDtype();
-  output_values_size_ = abstract::TypeIdSize(outputs[kIndex4]->GetDtype()) * SizeOf(output_values_shapes_);
+  ms_type_ = inputs[kIndex4]->dtype_id();
+  output_values_size_ = abstract::TypeIdSize(outputs[kIndex4]->dtype_id()) * SizeOf(output_values_shapes_);
   return 0;
 }
 
 template <class S, class T>
-bool SparseMatrixTransposeGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                                     const std::vector<AddressPtr> &workspace,
-                                                     const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool SparseMatrixTransposeGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                                     const std::vector<KernelTensor *> &workspace,
+                                                     const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   if (is_null_input_) {
     return true;
   }

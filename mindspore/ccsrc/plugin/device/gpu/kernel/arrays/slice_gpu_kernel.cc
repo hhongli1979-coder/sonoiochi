@@ -203,8 +203,8 @@ const std::vector<std::pair<KernelAttr, SlicePtrCreatorFunc>> kernel_attr = {
    CreateSliceKernelPtr<Complex<double>, int64_t>}};
 }  // namespace
 
-bool SliceGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                               const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool SliceGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
@@ -251,8 +251,8 @@ int SliceGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::v
   std::vector<std::vector<int64_t>> input_shapes;
   std::vector<std::vector<int64_t>> output_shapes;
   std::transform(inputs.begin(), inputs.end(), std::back_inserter(input_shapes),
-                 [](const KernelTensorPtr &input) { return input->GetDeviceShapeAdaptively(); });
-  std::vector<int64_t> out_shape = outputs[0]->GetDeviceShapeAdaptively();
+                 [](const KernelTensorPtr &input) { return input->GetDeviceShapeVector(); });
+  std::vector<int64_t> out_shape = outputs[0]->GetDeviceShapeVector();
   output_shapes.emplace_back(out_shape);
   if (helper_ptr_->CalMemSize(input_shapes, output_shapes) == -1) {
     return KRET_RESIZE_FAILED;
@@ -319,7 +319,7 @@ void SliceGpuKernelMod::ProccessAttr(const std::vector<KernelTensorPtr> &inputs)
   constexpr auto kIdx2 = 2;
   constexpr auto kIdx3 = 3;
   constexpr auto kIdx4 = 4;
-  auto data_format = inputs[0]->GetFormat();
+  auto data_format = inputs[0]->format();
   if (data_format == mindspore::Format::NHWC) {
     std::swap(begin_[1], begin_[kIdx3]);
     std::swap(begin_[1], begin_[kIdx2]);

@@ -55,8 +55,8 @@ void TransposeFwdCpuKernelMod::CheckPermValue() {
 }
 
 template <typename T>
-void TransposeFwdCpuKernelMod::InitPerm(const std::vector<kernel::AddressPtr> &inputs) {
-  auto perm_ptr = static_cast<T *>(inputs[kIndex1]->addr);
+void TransposeFwdCpuKernelMod::InitPerm(const std::vector<kernel::KernelTensor *> &inputs) {
+  auto perm_ptr = static_cast<T *>(inputs[kIndex1]->device_ptr());
   std::vector<T> perm{perm_ptr, perm_ptr + perm_shape_[0]};
   perm_.clear();
   (void)std::transform(perm.begin(), perm.end(), std::back_inserter(perm_),
@@ -88,10 +88,10 @@ int TransposeFwdCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
 
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kTransposeInputNum, kernel_name_);
 
-  input_shape_ = inputs[kIndex0]->GetDeviceShapeAdaptively();
-  output_shape_ = outputs[kIndex0]->GetDeviceShapeAdaptively();
+  input_shape_ = inputs[kIndex0]->GetDeviceShapeVector();
+  output_shape_ = outputs[kIndex0]->GetDeviceShapeVector();
   output_size_ = SizeOf(output_shape_);
-  dtype_ = inputs[kIndex0]->GetDtype();
+  dtype_ = inputs[kIndex0]->dtype_id();
   num_axes_ = input_shape_.size();
   strides_.resize(num_axes_);
   out_strides_.resize(num_axes_);
@@ -102,8 +102,8 @@ int TransposeFwdCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
     out_strides_[i - 1] = output_shape_[i] * out_strides_[i];
   }
 
-  perm_type_ = inputs[kIndex1]->GetDtype();
-  perm_shape_ = inputs[kIndex1]->GetDeviceShapeAdaptively();
+  perm_type_ = inputs[kIndex1]->dtype_id();
+  perm_shape_ = inputs[kIndex1]->GetDeviceShapeVector();
 
   perm_.clear();
   got_perm_value_ = TryGetIntValue(inputs, kIndex1, kernel_name_, &perm_, false);
@@ -121,9 +121,9 @@ int TransposeFwdCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const
   return KRET_OK;
 }
 
-bool TransposeFwdCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                      const std::vector<kernel::AddressPtr> &,
-                                      const std::vector<kernel::AddressPtr> &outputs) {
+bool TransposeFwdCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
+                                      const std::vector<kernel::KernelTensor *> &,
+                                      const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kTransposeInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kTransposeOutputsNum, kernel_name_);
 
@@ -207,10 +207,10 @@ std::vector<KernelAttr> TransposeFwdCpuKernelMod::GetOpSupport() {
 }
 
 template <typename T>
-void TransposeFwdCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                            const std::vector<AddressPtr> &outputs) {
-  const auto *input_addr = static_cast<T *>(inputs[0]->addr);
-  auto *output_addr = static_cast<T *>(outputs[0]->addr);
+void TransposeFwdCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
+                                            const std::vector<KernelTensor *> &outputs) {
+  const auto *input_addr = static_cast<T *>(inputs[0]->device_ptr());
+  auto *output_addr = static_cast<T *>(outputs[0]->device_ptr());
 
   if (got_perm_value_) {
     auto task = [&](size_t start, size_t end) {
@@ -222,8 +222,8 @@ void TransposeFwdCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &input
     return;
   }
 
-  data_num_ = inputs[0]->size / sizeof(T);
-  size_t data_count = (inputs[0]->size) / sizeof(T);
+  data_num_ = inputs[0]->size() / sizeof(T);
+  size_t data_count = (inputs[0]->size()) / sizeof(T);
   if (perm_.size() > kIndex7 || data_count >= kMaxTransposeSerialSize) {
     ParallelRun(input_addr, output_addr, data_count);
     return;
