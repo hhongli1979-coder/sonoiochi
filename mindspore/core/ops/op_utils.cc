@@ -33,9 +33,9 @@
 #include "ir/value.h"
 #include "mindapi/base/type_id.h"
 #include "mindapi/src/helper.h"
+#include "ops/op_def.h"
 #include "ops/op_name.h"
 #include "ops/op_utils.h"
-#include "ops/op_def.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/shape_utils.h"
@@ -987,5 +987,28 @@ template std::optional<ArrayValue<uint8_t>> GetArrayValue(const ValuePtr &value)
 template std::optional<ArrayValue<double>> GetArrayValue(const ValuePtr &value);
 template std::optional<ArrayValue<float>> GetArrayValue(const ValuePtr &value);
 template std::optional<ArrayValue<std::string>> GetArrayValue(const ValuePtr &value);
+
+BaseShapePtr GetTensorShapeValue(const PrimitivePtr &primitive, const ValuePtr &value_ptr) {
+  std::optional<ArrayValue<int64_t>> value_optional = GetArrayValue<int64_t>(value_ptr);
+  if (!value_optional.has_value()) {
+    return std::make_shared<abstract::TensorShape>(std::move(ShapeVector{abstract::TensorShape::kShapeRankAny}));
+  }
+  ArrayValue<int64_t> value = value_optional.value();
+  if (!value.HasUnknownValue()) {
+    return std::make_shared<abstract::TensorShape>(value.ToVector());
+  }
+  ShapeVector out_shape{};
+  for (size_t i = 0; i < value.size(); ++i) {
+    if (value.IsValueUnknown(i)) {
+      out_shape.push_back(abstract::TensorShape::kShapeDimAny);
+    } else {
+      auto e = value[i];
+      MS_CHECK_VALUE(e >= 0, CheckAndConvertUtils::FormatCheckIntegerMsg("shape[" + std::to_string(i) + "]", e,
+                                                                         kGreaterEqual, 0, primitive));
+      out_shape.push_back(e);
+    }
+  }
+  return std::make_shared<abstract::TensorShape>(std::move(out_shape));
+}
 }  // namespace ops
 }  // namespace mindspore

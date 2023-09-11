@@ -68,6 +68,10 @@ static inline ValuePtr CreateList(const std::vector<NumberContainer> &values) {
   return std::make_shared<ValueList>(value_vec);
 }
 
+ValuePtr CreatePyIntList(const std::vector<NumberContainer> &values);
+
+ValuePtr CreatePyIntTuple(const std::vector<NumberContainer> &values);
+
 static inline bool CmpTupleShape(const std::vector<ShapeVector> &shapes, const abstract::BaseShapePtr &out) {
   std::vector<abstract::BaseShapePtr> vec;
   for (auto &shape : shapes) {
@@ -75,15 +79,6 @@ static inline bool CmpTupleShape(const std::vector<ShapeVector> &shapes, const a
   }
   auto expect = std::make_shared<abstract::TupleShape>(vec);
   return ((*expect) == (*out));
-}
-
-static inline ValuePtr CreatePyIntList(const std::vector<int32_t> &values) {
-  std::vector<ValuePtr> value_vec;
-  value_vec.reserve(values.size());
-  for (const auto &v : values) {
-    value_vec.push_back(CreatePyInt(v));
-  }
-  return std::make_shared<ValueList>(value_vec);
 }
 }  // namespace ops
 }  // namespace mindspore
