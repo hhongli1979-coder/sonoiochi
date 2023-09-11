@@ -48,7 +48,7 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
         seen[d] = true;
       }
     } else {
-      for (auto dim : axis) {
+      for (int64_t dim : axis) {
         size_t wrap_dim = (size_t)DynamicDimWrap(dim, (int64_t)ndims);
         if (seen[wrap_dim]) {
           MS_LOG(EXCEPTION) << "dim " << dim << " appears multiple times in the list of dims";
