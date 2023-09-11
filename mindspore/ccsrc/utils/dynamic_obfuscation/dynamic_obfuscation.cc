@@ -271,6 +271,13 @@ FuncGraphPtr DynamicObfuscator::ObfuscateMindIR(const FuncGraphPtr &func_graph) 
     MS_LOG(WARNING)
       << "The model has not been obfuscated, which means obf_random_seed or customized_func is not need to set.";
   }
+#ifdef __linux__
+  // dynamic obfuscation only support linux
+  auto ret = memset_s(const_cast<int *>(&branch_control_input_), sizeof(int), 0, sizeof(int));
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "memset_s error, errno: " << ret;
+  }
+#endif
   return func_graph;
 }
 

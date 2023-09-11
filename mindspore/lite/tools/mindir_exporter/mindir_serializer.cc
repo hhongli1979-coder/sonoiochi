@@ -676,6 +676,14 @@ int MindIRSerializer::SaveProtoToFile(mind_ir::ModelProto *model_proto, const st
     size_t encrypt_len = 0;
     auto encrypt_content =
       Encrypt(&encrypt_len, reinterpret_cast<Byte *>(buffer), size, enc_key, key_len, param->encrypt_mode);
+
+    auto memset_ret = memset_s(enc_key, key_len, 0, key_len);
+    if (memset_ret != EOK) {
+      MS_LOG(ERROR) << "memset_s error, errno: " << memset_ret;
+      free(buffer);
+      fout.close();
+      return RET_ERROR;
+    }
     if (encrypt_content == nullptr || encrypt_len == 0) {
       MS_LOG(ERROR) << "Encrypt failed.";
       free(buffer);

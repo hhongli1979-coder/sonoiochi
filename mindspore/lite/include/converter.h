@@ -102,6 +102,8 @@ class MS_API Converter {
   inline void SetChipName(const std::string &device);
   inline std::string GetChipName();
 
+  void clean_key_info();
+
   /// \brief Convert model and save .ms format model into `output_file` that passed in constructor.
   Status Convert();
 

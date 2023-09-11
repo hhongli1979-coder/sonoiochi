@@ -127,6 +127,11 @@ Status Serialization::Load(const void *model_data, size_t data_size, ModelType m
         size_t plain_data_size;
         auto plain_data = mindspore::Decrypt(&plain_data_size, static_cast<const unsigned char *>(model_data),
                                              data_size, dec_key.key, dec_key.len, CharToString(dec_mode));
+        // clear key info
+        auto ret = memset_s(const_cast<Byte *>(dec_key.key), dec_key.len, 0, dec_key.len);
+        if (ret != EOK) {
+          MS_LOG(EXCEPTION) << "memset_s error, errno: " << ret;
+        }
         if (plain_data == nullptr) {
           err_msg << "Load model failed. Please check the valid of dec_key and dec_mode or the file integrity.";
           MS_LOG(ERROR) << err_msg.str();

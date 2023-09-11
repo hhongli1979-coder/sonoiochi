@@ -59,6 +59,7 @@ Status DecryptModel(const std::string &cropto_lib_path, const void *model_buf, s
   *decrypt_len = 0;
   *decrypt_buffer = lite::Decrypt(cropto_lib_path, decrypt_len, reinterpret_cast<const Byte *>(model_buf), model_size,
                                   dec_key.key, dec_key.len, dec_mode);
+  memset(const_cast<Byte *>(dec_key.key), 0, dec_key.len);
   if (*decrypt_buffer == nullptr || *decrypt_len == 0) {
     MS_LOG(ERROR) << "Decrypt buffer failed";
     return kLiteError;
