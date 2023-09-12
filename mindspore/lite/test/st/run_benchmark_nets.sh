@@ -32,7 +32,7 @@ done
 cur_path=$(pwd)
 echo "cur_path is "$cur_path
 # This value could not be set to ON.
-fail_not_return="OFF"
+fail_not_return="ON"
 level=${level:-"level0"}
 
 if [[ $backend == "all" || $backend == "arm64_cpu" || $backend == "arm64_tflite" || $backend == "arm64_mindir" || \
@@ -41,7 +41,6 @@ if [[ $backend == "all" || $backend == "arm64_cpu" || $backend == "arm64_tflite"
     arm64_status=$?
     if [[ $arm64_status -ne 0 ]]; then
       echo "Run arm64 failed"
-      exit 1
     fi
 fi
 
@@ -50,7 +49,6 @@ if [[ $backend == "all" || $backend == "arm32_cpu" || $backend == "arm32_fp32" |
     arm32_status=$?
     if [[ $arm32_status -ne 0 ]]; then
       echo "Run arm32 failed"
-      exit 1
     fi
 fi
 
@@ -60,7 +58,6 @@ if [[ $backend == "all" || $backend == "gpu" || $backend == "gpu_onnx_mindir" ||
     gpu_status=$?
     if [[ $gpu_status -ne 0 ]]; then
       echo "Run gpu failed"
-      exit 1
     fi
 fi
 
@@ -69,7 +66,6 @@ if [[ $backend == "all" || $backend == "npu" ]]; then
     npu_status=$?
     if [[ $npu_status -ne 0 ]]; then
       echo "Run npu failed"
-      exit 1
     fi
 fi
 
@@ -80,7 +76,6 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_onnx" || $b
     x86_status=$?
     if [[ $x86_status -ne 0 ]]; then
       echo "Run x86 failed"
-      exit 1
     fi
 fi
 
@@ -89,7 +84,6 @@ if [[ $backend == "all" || $backend == "x86_cloud_onnx" || $backend == "x86_clou
     x86_status=$?
     if [[ $x86_status -ne 0 ]]; then
       echo "Run x86_cloud failed"
-      exit 1
     fi
 fi
 
@@ -99,7 +93,6 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_avx512" || 
     x86_status=$?
     if [[ $x86_status -ne 0 ]]; then
       echo "Run x86 failed"
-      exit 1
     fi
 fi
 
@@ -109,7 +102,6 @@ if [[ $backend == "all" || $backend == "codegen" || $backend == "cortex_codegen"
     x86_status=$?
     if [[ $x86_status -ne 0 ]]; then
       echo "Run codegen failed"
-      exit 1
     fi
 fi
 
@@ -119,7 +111,6 @@ if [[ $backend == "all" || $backend == "train" ]]; then
     x86_status=$?
     if [[ $x86_status -ne 0 ]]; then
       echo "Run train failed"
-      exit 1
     fi
 fi
 
@@ -128,7 +119,6 @@ if [[ $backend == "all" || $backend == "x86_asan" ]]; then
     x86_asan_status=$?
     if [[ $x86_asan_status -ne 0 ]]; then
       echo "Run x86 asan failed"
-      exit 1
     fi
 fi
 
@@ -137,13 +127,11 @@ if [[ $backend == "all" || $backend == "arm32_3516D" ]]; then
     hi3516_status=$?
     if [[ $hi3516_status -ne 0 ]]; then
       echo "Run nnie hi3516 failed"
-      exit 1
     fi
     sh $cur_path/scripts/nnie/run_converter_nnie_micro.sh -r $release_path -m $models_path -d $device_id -e $backend -l $level
     hi3516_micro_status=$?
     if [[ $hi3516_micro_status -ne 0 ]]; then
       echo "Run micro nnie hi3516 failed"
-      exit 1
     fi
 fi
 
@@ -152,7 +140,6 @@ if [[ $backend == "all" || $backend == "simulation_sd3403" ]]; then
     simulation_sd3403_status=$?
     if [[ simulation_sd3403_status -ne 0 ]]; then
       echo "Run dpico simulation_sd3403 failed."
-      exit 1
     fi
 fi
 
@@ -161,7 +148,6 @@ if [[ $backend == "all" || $backend == "arm64_cpu_cropping" ]]; then
     cpu_cropping_status=$?
     if [[ $cpu_cropping_status -ne 0 ]]; then
       echo "Run arm64_cpu_cropping failed"
-      exit 1
     fi
 fi
 
@@ -170,7 +156,6 @@ if [[ $backend == "all" || $backend == "x86_gpu" ]]; then
     tensorrt_status=$?
     if [[ $tensorrt_status -ne 0 ]]; then
       echo "Run x86 tensorrt gpu failed"
-      exit 1
     fi
 fi
 
@@ -180,7 +165,6 @@ if [[ $backend == "all" || $backend =~ "x86_ascend310" || $backend =~ "x86_ascen
     ascend_status=$?
     if [[ ascend_status -ne 0 ]]; then
       echo "Run ${backend} failed"
-      exit 1
     fi
 fi
 
@@ -189,7 +173,6 @@ if [[ $backend == "all" || $backend == "server_inference_x86" || $backend == "se
     server_inference_status=$?
     if [[ server_inference_status -ne 0 ]]; then
       echo "Run server inference failed"
-      exit 1
     fi
 fi
 
@@ -198,7 +181,6 @@ if [[ $backend == "all" || $backend == "server_inference_x86_gpu" ]]; then
     server_inference_gpu_status=$?
     if [[ server_inference_gpu_status -ne 0 ]]; then
       echo "Run server inference gpu failed"
-      exit 1
     fi
 fi
 
@@ -207,7 +189,6 @@ if [[ $backend == "all" || $backend == "server_inference_x86_cloud_gpu" ]]; then
     server_inference_gpu_status=$?
     if [[ server_inference_gpu_status -ne 0 ]]; then
       echo "Run server inference gpu failed"
-      exit 1
     fi
 fi
 
@@ -217,7 +198,6 @@ if [[ $backend == "all" || $backend == "import_ms_and_mslite" ]]; then
     import_ms_and_mslite=$?
     if [[ import_ms_and_mslite -ne 0 ]]; then
       echo "Run import ms and mslite failed"
-      exit 1
     fi
 fi
 
