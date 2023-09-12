@@ -380,6 +380,13 @@ bool IsSourceUsedByMirror(const CNodePtr &node, const NodeUsersMap &node_user_ma
       }
     }
   }
+  if (IsPrimitiveCNode(parameter_node->cast<CNodePtr>(), prim::kPrimMicroStepAllGather)) {
+    for (auto &item : node_user_map.at(parameter_node)) {
+      if (IsPrimitiveCNode(item.first, prim::kPrimMirrorMicroStep)) {
+        return true;
+      }
+    }
+  }
   return false;
 }
 void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const FuncGraphManagerPtr &manager,
