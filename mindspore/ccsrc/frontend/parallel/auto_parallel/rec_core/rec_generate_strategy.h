@@ -107,7 +107,7 @@ Strategies PrepareBatchMatMul(const std::shared_ptr<Graph> &graph,
                               const size_t iter_ops);
 Strategies PrepareBiasAdd(const std::shared_ptr<Dimensions> &s);
 Strategies PrepareStridedSlice(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
-                               Dimensions basic_stra);
+                               Dimensions basic_stra, bool dyn_shape_tmp_fix);
 Strategies PrepareSoftMax(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
                           const Dimensions &basic_stra);
 Strategies PrepareLayerNorm(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
@@ -116,7 +116,8 @@ Strategies PrepareOneHot(const std::vector<std::shared_ptr<OperatorInfo>> &ops, 
 Strategies PrepareAxisRelatedStrategy(const std::shared_ptr<Graph> &graph,
                                       const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_graph,
                                       const size_t iter_ops);
-Strategies PrepareGatherV2(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops, Dimensions s);
+Strategies PrepareGatherV2(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops, Dimensions s,
+                           bool dyn_shape_tmp_fix);
 Dimensions PrepareGatherV2OutputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
                                          const size_t incoming_op_index);
 Strategies PrepareL2Normalize(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
@@ -174,13 +175,13 @@ Dimensions ModifyStrategyIfFlattenIncoming(const std::vector<std::shared_ptr<Ope
 Dimensions CopyIncomingOperatorInputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
                                              const size_t iter_ops, const size_t incoming_op_index);
 Strategies GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
-                                          Dimensions basic_stra);
+                                          Dimensions basic_stra, bool dyn_shape_tmp_fix);
 Dimensions ModifyStrategyIfSqueezeOutgoing(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
                                            Dimensions s);
 Dimensions PrepareTransposeInputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, size_t i_ops,
                                          size_t outgoing_op_index);
 Dimensions CopyOutgoingOperatorInputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, size_t iter_ops,
-                                             size_t outgoing_op_index, size_t iter_op_inputs);
+                                             size_t outgoing_op_index, size_t iter_op_inputs, bool dyn_shape_tmp_fix);
 }  // namespace parallel
 }  // namespace mindspore
 #endif  // PARALLEL_AUTO_PARALLEL_REC_GENERATE_STRATEGY_H_

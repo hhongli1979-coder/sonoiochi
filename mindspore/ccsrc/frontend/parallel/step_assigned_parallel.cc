@@ -38,6 +38,7 @@
 #include "frontend/parallel/ops_info/tmp_identity_info.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 #include "ir/anf.h"
@@ -977,6 +978,12 @@ bool StepAssignedParallel(const FuncGraphPtr &root, const FuncGraphManagerPtr &m
   }
 
   MarkForwardCNode(root);
+
+  if (ParallelStrategyRecSearch(all_nodes, root, rank_id, device_num) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Auto-parallel strategy search failed when using RP searching mode";
+  }
+  root->set_flag(AUTO_PARALLEL_RUN_ONCE_ONLY, true);
+
   InitRefMap(root);
   // extract shape and strategy, set operator_info
   ExtractGraphInformation(all_nodes);

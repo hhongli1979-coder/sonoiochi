@@ -204,7 +204,6 @@ Dimensions PrepareBatchMatMulStrategy(const std::shared_ptr<Graph> &graph, const
 Strategies PrepareBatchMatMul(const std::shared_ptr<Graph> &graph,
                               const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_graph,
                               const size_t iter_ops) {
-  MS_LOG(INFO) << "PrepareBatchMatMul main operator";
   Strategies strategies;
   auto attrs = ops[iter_ops]->attrs();
   bool transpose_a = attrs[TRANSPOSE_A]->cast<BoolImmPtr>()->value();
@@ -287,8 +286,12 @@ Dimensions PrepareOneHotOutputStrategy(const std::vector<std::shared_ptr<Operato
 }
 
 Strategies PrepareStridedSlice(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
-                               Dimensions basic_stra) {
+                               Dimensions basic_stra, bool dyn_shape_tmp_fix) {
   Strategies stra;
+
+  if (dyn_shape_tmp_fix) {
+    return stra;
+  }
 
   auto begin = GetValue<std::vector<int64_t>>(ops[iter_ops]->input_value().at(1));
   auto end = GetValue<std::vector<int64_t>>(ops[iter_ops]->input_value().at(2));
@@ -500,7 +503,30 @@ Dimensions GenGatherStra(Shape targeted_shape) {
   return strategie;
 }
 
-Strategies PrepareGatherV2(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops, Dimensions s) {
+Strategies GatherV2ForDynamicShape(const std::shared_ptr<OperatorInfo> &op, const size_t dim) {
+  Strategies strategies;
+  auto gather_input_0_shape = op->inputs_shape()[0];
+  if (dim >= gather_input_0_shape.size()) {
+    MS_LOG(EXCEPTION) << "Failure: GatherV2' axis out of range.";
+  }
+  Dimensions gather_input_0_strategy(gather_input_0_shape.size(), 1);
+  size_t num_device = LongToSize(g_device_manager->stage_device_num());
+  size_t cut = 1;
+  while (gather_input_0_shape[dim] > 0 && gather_input_0_shape[dim] % SIZE_TWO == 0 && cut < num_device) {
+    gather_input_0_shape[dim] /= SIZE_TWO;
+    cut *= SIZE_TWO;
+    gather_input_0_strategy[dim] *= SIZE_TWO;
+  }
+  strategies.push_back(gather_input_0_strategy);
+  for (size_t i = 1; i < op->inputs_shape().size(); i++) {
+    Dimensions gather_input_i_strategy(op->inputs_shape()[i].size(), 1);
+    strategies.push_back(gather_input_i_strategy);
+  }
+  return strategies;
+}
+
+Strategies PrepareGatherV2(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops, Dimensions s,
+                           bool dyn_shape_tmp_fix) {
   Strategies strategies;
   Shape targeted_shape = ops[iter_ops]->outputs_shape()[0];
   Dimensions strategie = GenGatherStra(targeted_shape);
@@ -510,6 +536,10 @@ Strategies PrepareGatherV2(const std::vector<std::shared_ptr<OperatorInfo>> &ops
     MS_LOG(EXCEPTION) << "Failure: GatherV2' axis out of range.";
   }
   s.clear();
+
+  if (dyn_shape_tmp_fix) {
+    return GatherV2ForDynamicShape(ops[iter_ops], 0);
+  }
 
   if (axis == 0) {
     s.push_back(1);
@@ -1381,7 +1411,7 @@ Dimensions CopyIncomingOperatorInputStrategy(const std::vector<std::shared_ptr<O
 }
 
 Strategies GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const size_t iter_ops,
-                                          Dimensions basic_stra) {
+                                          Dimensions basic_stra, bool dyn_shape_tmp_fix) {
   MS_EXCEPTION_IF_NULL(ops[iter_ops]);
 
   if (iter_ops >= ops.size()) {
@@ -1403,13 +1433,13 @@ Strategies GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<Oper
     return PrepareBiasAdd(s_ptr);
   }
   if (type == STRIDED_SLICE) {
-    return PrepareStridedSlice(ops, iter_ops, basic_stra);
+    return PrepareStridedSlice(ops, iter_ops, basic_stra, dyn_shape_tmp_fix);
   }
   if (type == GATHERV2) {
     auto pos = ops[iter_ops]->name().find("Info");
     auto name = ops[iter_ops]->name().substr(0, pos);
     if (name == "Gather") {
-      return PrepareGatherV2(ops, iter_ops, basic_stra);
+      return PrepareGatherV2(ops, iter_ops, basic_stra, dyn_shape_tmp_fix);
     } else {
       MS_LOG(EXCEPTION) << "Failure: Unknown type of GatherV2.";
     }
@@ -1562,7 +1592,6 @@ Strategies CheckDivisible(const std::vector<std::shared_ptr<OperatorInfo>> &ops,
     // Make sure each tensor's dim shape is greater than 1. If not, push back strategy as 1 instead.
     for (size_t j = 0; j < ops[iter_ops]->inputs_shape()[iter_op_inputs].size(); j++) {
       if (ops[iter_ops]->inputs_shape()[iter_op_inputs][j] == 1) {
-        MS_LOG(INFO) << "dim 1 put at index " << j;
         tmp_stra.push_back(1);
       } else if (j < basic_stra.size()) {
         tmp_stra.push_back(basic_stra[j]);
@@ -1629,7 +1658,11 @@ Dimensions PrepareExpandDimsInputStrategy(const std::vector<std::shared_ptr<Oper
 }
 
 Dimensions PrepareReshapeInputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, size_t i_ops,
-                                       size_t outgoing_op_index) {
+                                       size_t outgoing_op_index, bool dyn_shape_tmp_fix) {
+  if (dyn_shape_tmp_fix) {
+    Dimensions empty_strategy;
+    return empty_strategy;
+  }
   auto output_shape = ops[i_ops]->outputs_shape()[0];
   auto input_shape = ops[i_ops]->inputs_shape()[0];
   auto strategy = ops[outgoing_op_index]->selected_strategy();
@@ -1701,7 +1734,7 @@ Dimensions PrepareTransposeInputStrategy(const std::vector<std::shared_ptr<Opera
 }
 
 Dimensions CopyOutgoingOperatorInputStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, size_t iter_ops,
-                                             size_t outgoing_op_index, size_t iter_op_inputs) {
+                                             size_t outgoing_op_index, size_t iter_op_inputs, bool dyn_shape_tmp_fix) {
   Dimensions s;
   // Propagation not implemented for these operators
   if (ops[iter_ops]->type() == ARGMAXWITHVALUE || ops[iter_ops]->type() == ARGMINWITHVALUE) {
@@ -1718,7 +1751,7 @@ Dimensions CopyOutgoingOperatorInputStrategy(const std::vector<std::shared_ptr<O
     if (type == EXPAND_DIMS) {
       s = PrepareExpandDimsInputStrategy(ops, iter_ops, outgoing_op_index, iter_op_inputs);
     } else if (type == RESHAPE) {
-      s = PrepareReshapeInputStrategy(ops, iter_ops, outgoing_op_index);
+      s = PrepareReshapeInputStrategy(ops, iter_ops, outgoing_op_index, dyn_shape_tmp_fix);
       return s;
     } else if (type == GATHERV2) {
       s = PrepareGatherV2InputStrategy(ops, outgoing_op_index, iter_op_inputs);
@@ -1773,14 +1806,13 @@ bool StopPropAtOP(std::string op_type) {
 }
 
 size_t RecStrategyPropagator::GenerateEliminatedOperatorStrategyForward(size_t min_devices) {
+  MS_LOG(INFO) << "There are " << no_stra_op_list_->size() << " operators left that do not have strategy.";
   size_t changes = 0;
-
   if (no_stra_op_list_->empty()) {
     return changes;
   }
 
   std::vector<size_t> no_stra_op_list_bis;
-
   for (size_t iter_list = no_stra_op_list_->size(); iter_list > 0; iter_list--) {
     size_t iter_ops = no_stra_op_list_->at(iter_list - 1);
     Strategies stra;
@@ -1790,44 +1822,45 @@ size_t RecStrategyPropagator::GenerateEliminatedOperatorStrategyForward(size_t m
         StopPropAtOP(ops_[incoming_op_index]->type())) {
       no_stra_op_list_bis.push_back(iter_ops);
     } else {
-      stra = GenerateStrategiesFromStrategy(ops_, iter_ops, s);
+      stra = GenerateStrategiesFromStrategy(ops_, iter_ops, s, graph_->dyn_shape_tmp_fix);
       ApplyStrategy(iter_ops, stra);
       ++changes;
-      MS_LOG(INFO) << ops_[iter_ops]->name() << " assigned strategy " << StrategyToString(stra);
+      MS_LOG(INFO) << ops_[iter_ops]->name() << " assigned strategies " << StrategyToString(stra) << " from " << s;
     }
   }
-
   *no_stra_op_list_ = no_stra_op_list_bis;
 
   return changes;
 }
 
 size_t RecStrategyPropagator::GenerateEliminatedOperatorStrategyBackward(size_t min_devices) {
+  MS_LOG(INFO) << "There are " << no_stra_op_list_->size() << " operators left that do not have strategy.";
   size_t changes = 0;
-
   if (no_stra_op_list_->empty()) {
     return changes;
   }
-  std::vector<size_t> no_stra_op_list_bis;
 
+  std::vector<size_t> no_stra_op_list_bis;
   for (size_t iter_list = no_stra_op_list_->size(); iter_list > 0; iter_list--) {
     auto iter_ops = no_stra_op_list_->at(iter_list - 1);
     Strategies stra;
     std::pair<size_t, size_t> idx = FindIndexOfOperatorOutgoing(ops_, input_tensor_names_, iter_ops);
     size_t outgoing_op_index = idx.first;
     size_t iter_op_inputs = idx.second;
-    Dimensions s = CopyOutgoingOperatorInputStrategy(ops_, iter_ops, outgoing_op_index, iter_op_inputs);
+    Dimensions s =
+      CopyOutgoingOperatorInputStrategy(ops_, iter_ops, outgoing_op_index, iter_op_inputs, graph_->dyn_shape_tmp_fix);
     if (IsDimensionsEmpty(s) || DevicesForDimensions(s) < min_devices ||
         StopPropAtOP(ops_[outgoing_op_index]->type())) {
       no_stra_op_list_bis.push_back(iter_ops);
     } else {
-      stra = GenerateStrategiesFromStrategy(ops_, iter_ops, s);
-      ++changes;
+      stra = GenerateStrategiesFromStrategy(ops_, iter_ops, s, graph_->dyn_shape_tmp_fix);
       ApplyStrategy(iter_ops, stra);
-      MS_LOG(INFO) << ops_[iter_ops]->name() << " assigned strategy " << StrategyToString(stra);
+      ++changes;
+      MS_LOG(INFO) << ops_[iter_ops]->name() << " assigned strategies " << StrategyToString(stra) << " from " << s;
     }
   }
   *no_stra_op_list_ = no_stra_op_list_bis;
+
   return changes;
 }
 
@@ -1850,11 +1883,11 @@ size_t RecStrategyPropagator::GenerateRemainingOperatorStrategy() {
     auto iter_ops = no_stra_op_list_->at(iter_list);
 
     Dimensions s = GetDefaultStrategy(iter_ops);
-    Strategies stra = GenerateStrategiesFromStrategy(ops_, iter_ops, s);
+    Strategies stra = GenerateStrategiesFromStrategy(ops_, iter_ops, s, graph_->dyn_shape_tmp_fix);
     ApplyStrategy(iter_ops, stra);
-
-    MS_LOG(INFO) << ops_[iter_ops]->name() << " assigned default strategy " << StrategyToString(stra);
     ++changes;
+    MS_LOG(INFO) << ops_[iter_ops]->name() << " assigned default strategies " << StrategyToString(stra) << " from "
+                 << s;
   }
 
   return changes;
@@ -2010,7 +2043,21 @@ size_t RecStrategyPropagator::ApplyParamStrategy() {
   for (auto &param : params_users) {
     if (param_strategy_.find(param.first) != param_strategy_.end()) {
       for (auto &user : param.second) {
-        MS_LOG(INFO) << "Treat User " << ops_[user.first]->name();
+        if (graph_->dyn_shape_tmp_fix && ops_[user.first]->type() == GATHERV2) {
+          if (param.first.find(".output.ffn.projection.weight") != std::string::npos) {
+            ApplyStrategy(user.first, GatherV2ForDynamicShape(ops_[user.first], 1));
+            continue;
+          }
+          if (param.first.find(".output.ffn.mapping.bias") != std::string::npos) {
+            ApplyStrategy(user.first, GatherV2ForDynamicShape(ops_[user.first], 3));
+            continue;
+          }
+          if (param.first.find(".output.ffn.mapping.weight") != std::string::npos) {
+            ApplyStrategy(user.first, GatherV2ForDynamicShape(ops_[user.first], 2));
+            continue;
+          }
+        }
+
         if (!HasStrategy(ops_[user.first]) ||
             param_strategy_[param.first] != ops_[user.first]->selected_strategy()->GetInputDim()[user.second]) {
           Strategies stra;
@@ -2021,7 +2068,8 @@ size_t RecStrategyPropagator::ApplyParamStrategy() {
           } else if (ops_[user.first]->type() == STRIDED_SLICE) {
             stra = CheckDivisible(ops_, user.first, param_strategy_[param.first]);
           } else {
-            stra = GenerateStrategiesFromStrategy(ops_, user.first, param_strategy_[param.first]);
+            stra =
+              GenerateStrategiesFromStrategy(ops_, user.first, param_strategy_[param.first], graph_->dyn_shape_tmp_fix);
           }
           ApplyStrategy(user.first, stra);
           MS_LOG(INFO) << ops_[user.first]->name() << " assigned strategy " << StrategyToString(stra)
@@ -2166,6 +2214,9 @@ void RecStrategyPropagator::FixInvalidStra() {
     if (!HasStrategy(op)) {
       continue;
     }
+    if (graph_->dyn_shape_tmp_fix && (op->type() == ASSIGN || op->type() == ONEHOT)) {
+      continue;
+    }
     StrategyPtr old_strategys = op->selected_strategy();
     Strategies new_strategys;
     for (size_t iter_op_inputs = 0; iter_op_inputs < old_strategys->GetInputDim().size(); iter_op_inputs++) {
@@ -2186,9 +2237,10 @@ void RecStrategyPropagator::FixInvalidStra() {
       new_strategys.push_back(stra);
     }
     if (modified) {
-      MS_LOG(INFO) << "CHANGE INVALID STRATEGY FOR : " << op->name();
       StrategyPtr sp = std::make_shared<Strategy>(0, new_strategys);
       op->SetSelectedStrategyAndCost(sp, op->selected_cost());
+      MS_LOG(INFO) << "CHANGE INVALID STRATEGY FOR : " << op->name() << " from " << old_strategys->GetInputDim()
+                   << " to " << StrategyToString(new_strategys);
     }
   }
 }
@@ -2228,6 +2280,25 @@ void RecStrategyPropagator::GenerateStrategyV1() {
 
   changes = GenerateRemainingOperatorStrategy();
   MS_LOG(INFO) << "The strategies of " << changes << " operators are modified after GenerateRemainingOperatorStrategy.";
+
+  if (graph_->dyn_shape_tmp_fix) {
+    for (auto &op : ops_) {
+      if (op->type() == ASSIGN) {
+        Strategies strategies;
+        auto assign_input_0_shape = op->inputs_shape()[0];
+        Dimensions assign_input_0_strategy(assign_input_0_shape.size(), 1);
+        size_t num_device = LongToSize(g_device_manager->stage_device_num());
+        if (assign_input_0_shape[1] > 0 && assign_input_0_shape[1] % num_device == 0) {
+          assign_input_0_strategy[1] = num_device;
+        }
+        for (size_t i = 0; i < op->inputs_shape().size(); i++) {
+          strategies.push_back(assign_input_0_strategy);
+        }
+        StrategyPtr sp = std::make_shared<Strategy>(0, strategies);
+        op->SetSelectedStrategyAndCost(sp, op->selected_cost());
+      }
+    }
+  }
 
   SetParamStrategy();
   changes = ApplyParamStrategy();
