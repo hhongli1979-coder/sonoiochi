@@ -85,7 +85,7 @@ abstract::ShapePtr BCEWithLogitsLossInferShape(const PrimitivePtr &primitive,
       << "For '" << op_name
       << "', the two input 'weight' and 'pos_weight' shape can not broadcast to logits and label.";
   }
-  if (!isDynamic(logits_shape) && !isDynamic(broadcast_weight_shape)) {
+  if (!IsDynamic(logits_shape) && !IsDynamic(broadcast_weight_shape)) {
     (void)CheckAndConvertUtils::Check("label_shape", logits_shape, kEqual, broadcast_weight_shape, op_name);
   }
 
