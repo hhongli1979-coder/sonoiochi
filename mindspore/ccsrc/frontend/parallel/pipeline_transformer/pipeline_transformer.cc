@@ -571,7 +571,14 @@ std::pair<OperatorInfoPtr, int> PipelineTransformer::GetParameterPair(const AnfN
   auto node_users_map = manager_->node_users();
   auto node_users = node_users_map[node];
   for (auto &node_user : node_users) {
-    auto load_users = GetActualOpUsers(node_user, &node_users_map);
+    AnfNodeIndexSet load_users;
+    MS_EXCEPTION_IF_NULL(node_user.first);
+    auto cnode = node_user.first->cast<CNodePtr>();
+    if (IsPrimitiveCNode(cnode, prim::kPrimLoad) || IsPrimitiveCNode(cnode, prim::kPrimCast)) {
+      load_users = GetActualOpUsers(node_user, &node_users_map);
+    } else {
+      load_users = node_users;
+    }
     for (auto &user_pair : load_users) {
       auto user_node = user_pair.first->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(user_node);
