@@ -28,6 +28,7 @@
 namespace mindspore {
 namespace opt {
 static const std::unordered_set<std::string> kAICpuOpNames = {kDropoutGenMaskOpName,
+                                                              kDropoutMaskOpName,
                                                               kEnvironCreateOpName,
                                                               kEnvironSetOpName,
                                                               kEnvironGetOpName,
@@ -57,8 +58,7 @@ static const std::unordered_set<std::string> kAICpuOpNames = {kDropoutGenMaskOpN
                                                               kFlattenOpName,
                                                               kSqueezeOpName,
                                                               kUniformCandidateSamplerOpName,
-                                                              kExpandDimsOpName,
-                                                              kCastOpName};
+                                                              kExpandDimsOpName};
 static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kAdaptiveAvgPool2DOpName,
   mindspore::kAdaptiveAvgPool2DGradOpName,
