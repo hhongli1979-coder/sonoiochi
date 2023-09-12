@@ -99,6 +99,11 @@ class AclAdapterInfo {
     return *this;
   }
 
+  AclAdapterInfo &set_all_nd_format(bool is_all_nd) {
+    is_all_nd_format_ = is_all_nd;
+    return *this;
+  }
+
   const std::map<size_t, AclSpecialInfo> &inputs() const { return input_info_; }
   bool no_special_outputs() const { return (output_info_.empty() && output_index_info_.empty()); }
   std::string output_format(size_t index, const std::vector<std::string> &input_formats) const;
@@ -108,6 +113,7 @@ class AclAdapterInfo {
   const bool &is_need_retrieve_output_shape() const { return is_need_retrieve_output_shape_; }
   const bool &is_dynamic() const { return is_dynamic_; }
   const bool &is_const_input() const { return is_const_input_; }
+  const bool &is_all_nd_format() const { return is_all_nd_format_; }
   const AclPrecisionMode &precision_mode() const { return precision_mode_; }
   const std::vector<ge::DataType> &extra_supported_datatype() const { return extra_supported_datatype_; }
   const AclFormatSelector &output_selector() const { return output_selector_; }
@@ -121,6 +127,7 @@ class AclAdapterInfo {
   bool is_need_retrieve_output_shape_{false};
   bool is_dynamic_{true};
   bool is_const_input_{false};
+  bool is_all_nd_format_{false};
   AclPrecisionMode precision_mode_{ALLOW_FP32_TO_FP16};  // 910 default mix precision.
   std::map<size_t, AclSpecialInfo> input_info_{};
   std::map<size_t, std::vector<std::string>> output_info_{};
