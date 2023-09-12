@@ -123,7 +123,7 @@ def compare_result(expect, actual, stage='', index=None):
 
 def check_args(inputs_seq, tensor_dynamic_type, nontensor_dynamic_type, target):
     """validate the args"""
-    if not isinstance(inputs_seq, list):
+    if not isinstance(inputs_seq, list) and not isinstance(inputs_seq, tuple):
         raise TypeError(f"Arg 'inputs_seq' must be type of [list, tuple], but got {type(inputs_seq)}.")
 
     if len(inputs_seq) != 2:

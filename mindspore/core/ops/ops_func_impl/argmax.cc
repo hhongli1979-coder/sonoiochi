@@ -46,7 +46,7 @@ BaseShapePtr ArgmaxFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                        "axis", axis, kIncludeLeft, {-x_rank, x_rank}, primitive));
     axis = axis < 0 ? axis + x_rank : axis;
     output_shape = x_shape_vec;
-    output_shape.erase(output_shape.cbegin() + axis);
+    (void)output_shape.erase(output_shape.cbegin() + axis);
   }
   return std::make_shared<abstract::TensorShape>(output_shape);
 }
@@ -55,8 +55,9 @@ TypePtr ArgmaxFuncImpl::InferType(const PrimitivePtr &primitive, const std::vect
   auto dtype_ptr = GetScalarValue<int64_t>(input_args[kInputIndex2]->GetValue());
   MS_CHECK_VALUE(dtype_ptr.has_value(), primitive->name() + " error: dtype input should has valid value.");
   auto type = TypeIdToType(static_cast<TypeId>(dtype_ptr.value()));
-  MS_CHECK_VALUE(type == kInt32 || type == kInt64, primitive->name() + " error: dtype should be " + kInt32->ToString() +
-                                                     " or " + kInt64->ToString() + " but got " + type->ToString());
+  MS_CHECK_VALUE(type == kInt32 || type == kInt64, primitive->name() + " TypeError: dtype should be " +
+                                                     kInt32->ToString() + " or " + kInt64->ToString() + " but got " +
+                                                     type->ToString());
   return std::make_shared<TensorType>(type);
 }
 }  // namespace ops
