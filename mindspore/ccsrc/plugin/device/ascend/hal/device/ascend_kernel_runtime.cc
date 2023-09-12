@@ -459,10 +459,22 @@ bool AscendKernelRuntime::Init() {
     }
     // for tiling rt2 operator to register
     ::ge::OppSoManager::GetInstance().LoadOppPackage();
-    uint32_t op_timeout = ms_context->get_param<uint32_t>(MS_CTX_OP_TIMEOUT);
-    auto acl_ret = aclrtSetOpWaitTimeout(op_timeout);
+    uint32_t op_execute_timeout = ms_context->get_param<uint32_t>(MS_CTX_OP_TIMEOUT);
+    const char *hccl_exec_timeout = std::getenv("HCCL_EXEC_TIMEOUT");
+    uint32_t notify_wait_timeout = (hccl_exec_timeout == nullptr) ? 1800 : std::stoi(hccl_exec_timeout);
+    if (op_execute_timeout >= notify_wait_timeout) {
+      MS_LOG(WARNING) << "OpExecuteTimeout must be less than NotifyWaitTimeout."
+                      << "1. You can set OpExecuteTimeout via mindspore.set_context(op_timeout=int)."
+                      << "2. You can set NotifyWaitTimeout via environment variable HCCL_EXEC_TIMEOUT. ";
+    }
+    uint32_t op_wait_timeout = notify_wait_timeout + 180;
+    auto acl_ret = aclrtSetOpWaitTimeout(op_wait_timeout);
     if (acl_ret != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Set op wait timeout failed, error: " << acl_ret;
+    }
+    acl_ret = aclrtSetOpExecuteTimeOut(op_execute_timeout);
+    if (acl_ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Set op execute timeout failed, error: " << acl_ret;
     }
   } catch (const std::exception &e) {
     if (init_device) {
