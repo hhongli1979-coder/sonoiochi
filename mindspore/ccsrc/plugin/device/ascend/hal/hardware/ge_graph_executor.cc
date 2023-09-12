@@ -1072,13 +1072,15 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
     MS_LOG(ERROR) << "GenConvertor failed";
     return nullptr;
   }
-
+  MS_LOG(INFO) << "GeGraphExecutor::BuildDFGraph unfixed export_air: " << export_air;
+  //if (!export_air) {
   GeDeviceResManager::CreateSessionAndGraphRunner();
   auto graph_runner = transform::GetGraphRunner();
   if (graph_runner == nullptr) {
     MS_LOG(ERROR) << "Can not found GraphRunner";
     return nullptr;
   }
+  //}
 
   return anf_graph;
 }
