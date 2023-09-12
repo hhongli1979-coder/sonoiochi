@@ -60,6 +60,7 @@ RESOLVE_TYPE_NUMPY_FLOAT_NUMBER = 7     # Resolve numpy float number.
 RESOLVE_TYPE_NUMPY_BOOL_NUMBER = 8      # Resolve numpy bool number.
 RESOLVE_TYPE_TUPLE = 9                  # Resolve builtin tuple type.
 RESOLVE_TYPE_LIST = 10                  # Resolve builtin list type.
+RESOLVE_TYPE_LAMBDA_FUNCTION = 11       # Resolve lambda function.
 RESOLVE_TYPE_INVALID = 0xFF             # Resolve invalid.
 
 # Define the class instance detail type
@@ -328,12 +329,22 @@ def get_obj_id(obj):
     return str(id(obj))
 
 
+def is_lambda_function(obj):
+    """Determine whether is a lambda function."""
+    if isinstance(obj, types.FunctionType):
+        source_code = inspect.getsource(obj)
+        return "lambda" in source_code and "<function" in str(obj) and "<lambda>" in str(obj)
+    return False
+
+
 def get_obj_type(obj):
     """Get the obj type."""
     logger.debug("Get object type: %r", obj)
     obj_type = RESOLVE_TYPE_INVALID
     if obj is None:
         obj_type = RESOLVE_TYPE_NONE
+    elif is_lambda_function(obj):
+        obj_type = RESOLVE_TYPE_LAMBDA_FUNCTION
     elif isinstance(obj, types.FunctionType) or type(obj).__name__ == 'cython_function_or_method':
         obj_type = RESOLVE_TYPE_FUNCTION
     elif isinstance(obj, types.MethodType):

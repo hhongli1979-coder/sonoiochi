@@ -52,6 +52,7 @@ enum ParseTargetType {
   PARSE_TARGET_FUNCTION = 0,         // Function
   PARSE_TARGET_METHOD = 1,           // Method
   PARSE_TARGET_OBJECT_INSTANCE = 2,  // Object instance
+  PARSE_TARGET_LAMBDA_FUNCTION = 3,  // Lambda Function
   PARSE_TARGET_UNKNOW = 0xFF         // Unknown type
 };
 
@@ -198,6 +199,7 @@ enum ResolveType : int64_t {
   RESOLVE_TYPE_NUMPY_BOOL_NUMBER = 8,   // Resolve numpy bool number.
   RESOLVE_TYPE_TUPLE = 9,               // Resolve builtin tuple type.
   RESOLVE_TYPE_LIST = 10,               // Resolve builtin list type.
+  RESOLVE_TYPE_LAMBDA_FUNCTION = 11,    // Resolve lambda function.
   RESOLVE_TYPE_INVALID = 0xFF           // Resolve invalid.
 };
 

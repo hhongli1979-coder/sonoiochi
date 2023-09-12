@@ -4533,7 +4533,10 @@ bool ParseFunctionAst::InitParseAstInfo(const std::string &python_mod_get_parse_
 
   // Get the obj type
   auto type = data_converter::GetObjType(obj_);
-  if (type == RESOLVE_TYPE_FUNCTION) {
+  if (type == RESOLVE_TYPE_LAMBDA_FUNCTION) {
+    target_type_ = PARSE_TARGET_LAMBDA_FUNCTION;
+    function_ = obj_;
+  } else if (type == RESOLVE_TYPE_FUNCTION) {
     target_type_ = PARSE_TARGET_FUNCTION;
     function_ = obj_;
   } else if (type == RESOLVE_TYPE_METHOD) {
