@@ -41,11 +41,11 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
   }
 
   size_t total_allocated_size = graph.somas_whole_block_size();
-  MS_LOG(INFO) << "Graph " << graph.graph_id() << ": TotalSomasReuseDynamicSize [" << total_allocated_size << "]";
+  MS_LOG(ERROR) << "Graph " << graph.graph_id() << ": TotalSomasReuseDynamicSize [" << total_allocated_size << "]";
   if (total_allocated_size > 0) {
     auto base_ptr = MallocDynamicMem(total_allocated_size, false);
-    MS_LOG(INFO) << "Somas Reuse Memory Base Address [" << static_cast<void *>(base_ptr) << "], End Address ["
-                 << static_cast<void *>(base_ptr + total_allocated_size) << "]";
+    MS_LOG(ERROR) << "Somas Reuse Memory Base Address [" << static_cast<void *>(base_ptr) << "], End Address ["
+                  << static_cast<void *>(base_ptr + total_allocated_size) << "]";
     somas_allocator_ptr->set_mem_base_addr(base_ptr);
   }
 }
@@ -72,6 +72,8 @@ uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, Me
       MS_EXCEPTION_IF_NULL(somas_allocator_ptr_);
       ptr = somas_allocator_ptr_->GetNodeOutputPtr(node, index);
     } else {
+      MS_LOG(ERROR) << "111 malloc dynamic mem comm_mem, size: " << size << ", node: " << node->fullname_with_scope()
+                    << ", index: " << index;
       ptr = MallocDynamicMem(size, communication_mem);
     }
     address->ptr_ = ptr;
@@ -82,6 +84,8 @@ uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, Me
     ptr = MallocStaticMem(size, false);
     address->from_mem_pool_ = true;
   } else if (type == kDynamicMem) {
+    MS_LOG(ERROR) << "111 malloc dynamic mem, normal-, size: " << size << ", node: " << node->fullname_with_scope()
+                  << ", index: " << index;
     ptr = MallocDynamicMem(size, false);
   } else if (type == kSomasReuseDynamicMem) {
     MS_EXCEPTION_IF_NULL(somas_allocator_ptr_);
@@ -96,10 +100,15 @@ uint8_t *MemoryManager::MallocWorkSpaceMem(const AnfNodePtr &node, size_t index,
     MS_EXCEPTION_IF_NULL(somas_allocator_ptr_);
     return somas_allocator_ptr_->GetNodeWorkSpacePtr(node, index);
   }
+  MS_LOG(ERROR) << "111 malloc dynamic mem, size: " << size << ", node: " << node->fullname_with_scope()
+                << ", index: " << index;
   return MallocDynamicMem(size, false);
 }
 
-uint8_t *MemoryManager::MallocWorkSpaceMem(size_t size) { return MallocDynamicMem(size, false); }
+uint8_t *MemoryManager::MallocWorkSpaceMem(size_t size) {
+  MS_LOG(ERROR) << "111 malloc dynamic mem, size: " << size;
+  return MallocDynamicMem(size, false);
+}
 
 uint8_t *MemoryManager::MallocMem(MemType type, size_t size, const DeviceAddressPtr &address, uint32_t graph_id) {
   MS_EXCEPTION_IF_NULL(address);
@@ -108,6 +117,7 @@ uint8_t *MemoryManager::MallocMem(MemType type, size_t size, const DeviceAddress
     ptr = MallocStaticMem(size, false, graph_id);
     address->from_mem_pool_ = true;
   } else if (type == kDynamicMem) {
+    MS_LOG(ERROR) << "111 malloc dynamic mem, size: " << size << ", graph_id: " << graph_id;
     ptr = MallocDynamicMem(size, false);
   }
   address->ptr_ = ptr;

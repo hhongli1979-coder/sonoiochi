@@ -179,6 +179,9 @@ uint8_t *AscendMemAdapter::MallocDynamicDevMem(size_t size, const std::string &t
 
   auto memory_block_ptr = device_mem_base_addr_ + cur_dynamic_mem_offset_;
   cur_dynamic_mem_offset_ = new_dynamic_offset;
+  MS_LOG(ERROR) << "1111 MallocDynamicDevMem size: " << size << ", Align size: " << size
+                << ", max_dynamic_mem_offset_: " << max_dynamic_mem_offset_
+                << ", cur_dynamic_mem_offset_: " << cur_dynamic_mem_offset_;
   max_dynamic_mem_offset_ = std::max(cur_dynamic_mem_offset_, max_dynamic_mem_offset_);
   dynamic_memory_block_list_.push_back(std::make_shared<MemoryBlock>(memory_block_ptr, size, tag));
 
