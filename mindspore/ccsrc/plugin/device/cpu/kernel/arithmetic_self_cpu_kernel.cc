@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -85,14 +85,14 @@ constexpr auto kSigmoid = "Sigmoid";
 class ArithmeticSelfCpuKernelFunc : public CpuKernelFunc {
  public:
   ArithmeticSelfCpuKernelFunc() = default;
+  explicit ArithmeticSelfCpuKernelFunc(const std::string &kernel_name) : kernel_name_(kernel_name) {}
   ~ArithmeticSelfCpuKernelFunc() override = default;
-  void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                const std::vector<KernelTensorPtr> &outputs) override;
+  void InitFunc(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   bool RunFunc(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                const std::vector<KernelTensor *> &outputs) override;
 
   BaseOperatorPtr base_op{nullptr};
-  KernelTensorPtr input1{nullptr};
+  KernelTensor *input1{nullptr};
 
  private:
   template <typename T>
@@ -762,13 +762,10 @@ static std::vector<std::pair<KernelAttr, LaunchFunc>> identity_kernel_attr_lists
   {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), IdentityCpuFunc<float16>},
   {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), IdentityCpuFunc<bool>}};
 
-void ArithmeticSelfCpuKernelFunc::InitFunc(const BaseOperatorPtr &base_operator,
-                                           const std::vector<KernelTensorPtr> &inputs,
-                                           const std::vector<KernelTensorPtr> &) {
-  kernel_name_ = base_operator->name();
-  dtype_ = inputs.at(kIndex0)->dtype_id();
-  base_op = base_operator;
-  input1 = inputs.at(kIndex1);
+void ArithmeticSelfCpuKernelFunc::InitFunc(const std::vector<KernelTensor *> &inputs,
+                                           const std::vector<KernelTensor *> &outputs) {
+  dtype_ = inputs[kIndex0]->dtype_id();
+  input1 = inputs[kIndex1];
 }
 
 bool ArithmeticSelfCpuKernelFunc::RunFunc(const std::vector<kernel::KernelTensor *> &inputs,
@@ -949,8 +946,10 @@ void ArithmeticSelfCpuKernelFunc::LaunchKernelFloat16(const std::vector<KernelTe
   func_pair->second(this, input, output, lens);
 }
 
-std::shared_ptr<CpuKernelFunc> CreateArithSelfFunc() { return std::make_shared<ArithmeticSelfCpuKernelFunc>(); }
-using ArithFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>()>;
+std::shared_ptr<CpuKernelFunc> CreateArithSelfFunc(const std::string &kernel_name) {
+  return std::make_shared<ArithmeticSelfCpuKernelFunc>(kernel_name);
+}
+using ArithFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>(const std::string &kernel_name)>;
 static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>>> arith_kernel_attr_list_map = {
   {kRsqrt,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16), CreateArithSelfFunc},
@@ -1163,9 +1162,8 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc}}}};
 }  // namespace
 
-bool ArithmeticSelfCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                      const std::vector<KernelTensorPtr> &outputs) {
-  kernel_name_ = base_operator->name();
+bool ArithmeticSelfCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
+                                      const std::vector<KernelTensor *> &outputs) {
   auto iter = arith_kernel_attr_list_map.find(kernel_name_);
   if (iter == arith_kernel_attr_list_map.end()) {
     MS_LOG(ERROR) << "For 'ArithmeticSelf', the kernel name must be in "
@@ -1180,19 +1178,18 @@ bool ArithmeticSelfCpuKernelMod::Init(const BaseOperatorPtr &base_operator, cons
     MS_LOG(ERROR) << "For 'ArithmeticSelf', it does not support this kernel data type: " << kernel_attr;
     return false;
   }
-  func_obj_ = arith_kernel_attr_list_map[kernel_name_][index].second();
-  func_obj_->InitFunc(base_operator, inputs, outputs);
+  func_obj_ = arith_kernel_attr_list_map[kernel_name_][index].second(kernel_name_);
+  func_obj_->InitFunc(inputs, outputs);
   return true;
 }
 
-int ArithmeticSelfCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                       const std::vector<KernelTensorPtr> &outputs,
-                                       const std::map<uint32_t, tensor::TensorPtr> &) {
-  if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+int ArithmeticSelfCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
+                                       const std::vector<KernelTensor *> &outputs) {
+  if (int ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
   // Note: This is to call the Resize of SqrtMKLKernelFunc.
-  if (int ret = func_obj_->Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+  if (int ret = func_obj_->Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
   auto input_shape = inputs.at(kIndex0)->GetShapeVector();

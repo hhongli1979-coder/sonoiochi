@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -103,10 +103,10 @@ template <typename T>
 class ArithmeticCpuTypeFunc : public CpuKernelFunc {
  public:
   ~ArithmeticCpuTypeFunc() override = default;
+  explicit ArithmeticCpuTypeFunc(const std::string &kernel_name) : kernel_name_(kernel_name) {}
   ArithmeticCpuTypeFunc() = default;
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
     input_shape1_ = inputs.at(kIndex0)->GetShapeVector();
     input_shape2_ = inputs.at(kIndex1)->GetShapeVector();
     output_shape_ = outputs.at(kIndex0)->GetShapeVector();
@@ -138,9 +138,7 @@ class ArithmeticCpuTypeFunc : public CpuKernelFunc {
     return KRET_OK;
   }
 
-  void InitFunc(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                const std::vector<KernelTensorPtr> &outputs) override {
-    kernel_name_ = base_operator->name();
+  void InitFunc(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
     InitComputeFunc();
   }
 
@@ -844,10 +842,10 @@ void ArithmeticCpuTypeFunc<T>::Atan2(const T *input1, const T *input2, T *out) {
 }
 
 template <typename T>
-std::shared_ptr<CpuKernelFunc> SpecializeArithFunc() {
-  return std::make_shared<ArithmeticCpuTypeFunc<T>>();
+std::shared_ptr<CpuKernelFunc> SpecializeArithFunc(const std::string &kernel_name) {
+  return std::make_shared<ArithmeticCpuTypeFunc<T>>(kernel_name);
 }
-using ArithmeticCpuFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>()>;
+using ArithmeticCpuFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>(const std::string &kernel_name)>;
 static std::map<std::string, std::vector<std::pair<KernelAttr, ArithmeticCpuFuncCreator>>> kernel_attr_list = {
   {kAdd,
    {{KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
@@ -1245,9 +1243,8 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithmeticCpuFunc
      SpecializeArithFunc<complex128>}}}};
 }  // namespace
 
-bool ArithmeticCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                  const std::vector<KernelTensorPtr> &outputs) {
-  kernel_name_ = base_operator->name();
+bool ArithmeticCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
+                                  const std::vector<KernelTensor *> &outputs) {
   auto iter = kernel_attr_list.find(kernel_name_);
   if (iter == kernel_attr_list.end()) {
     MS_LOG(ERROR) << "For 'Arithmetic', the kernel name must be in "
@@ -1262,18 +1259,17 @@ bool ArithmeticCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const st
     MS_LOG(ERROR) << "For 'Arithmetic', it does not support this kernel data type: " << kernel_attr;
     return false;
   }
-  func_obj_ = kernel_attr_list[kernel_name_][index].second();
-  func_obj_->InitFunc(base_operator, inputs, outputs);
+  func_obj_ = kernel_attr_list[kernel_name_][index].second(kernel_name_);
+  func_obj_->InitFunc(inputs, outputs);
   return true;
 }
 
-int ArithmeticCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                   const std::vector<KernelTensorPtr> &outputs,
-                                   const std::map<uint32_t, tensor::TensorPtr> &) {
-  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+int ArithmeticCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
+                                   const std::vector<KernelTensor *> &outputs) {
+  if (auto ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  return func_obj_->Resize(base_operator, inputs, outputs);
+  return func_obj_->Resize(inputs, outputs);
 }
 
 std::vector<KernelAttr> ArithmeticCpuKernelMod::GetOpSupport() {
