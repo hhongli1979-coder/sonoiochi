@@ -34,6 +34,7 @@
 "mindspore/mindspore/ccsrc/pipeline/jit/ps/action.cc"                                                 "unreadVariable"
 "mindspore/mindspore/ccsrc/plugin/device/gpu/hal/hardware/gpu_device_context.c"                       "unreadVariable"
 "mindspore/mindspore/ccsrc/frontend/parallel/graph_util/graph_splitter.cc"                            "knownConditionTrueFalse"
+"mindspore/mindspore/ccsrc/distributed/graph/partitioner.cc"                                          "knownConditionTrueFalse"
 "mindspore/mindspore/ccsrc/backend/graph_compiler/backend.cc"                                         "knownConditionTrueFalse"
 "mindspore/mindspore/ccsrc/backend/graph_compiler/backend.cc"                                         "variableScope"
 "mindspore/mindspore/ccsrc/backend/graph_compiler/backend_base.cc"                                    "knownConditionTrueFalse"
