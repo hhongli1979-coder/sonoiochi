@@ -8,7 +8,7 @@ argmax:
       init: -1
     output_type:
       dtype: int
-      init: "mstype.int32"
+      init: mstype.int32
       arg_handler: dtype_to_enum
   returns:
     output:
