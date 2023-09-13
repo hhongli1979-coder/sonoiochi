@@ -43,7 +43,9 @@ class ExecOrderBuilder {
 
   bool CanVisitInput(bool visit_with_refcount, const AnfNodePtr &input, mindspore::HashSet<AnfNodePtr> *visited);
 
-  std::vector<CNodePtr> Build();
+  std::vector<CNodePtr> BFSBuild();
+
+  std::vector<CNodePtr> DFSBuild();
 
   void EnqueueReadyNodes(const AnfNodePtr &node, std::deque<AnfNodePtr> *visit_queue, bool comm_first = true);
 
