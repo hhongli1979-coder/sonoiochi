@@ -28,6 +28,7 @@ void Operation::Build() {
   MS_LOG(DEBUG) << ">>> Building operation " << ToString();
   output_ = Eval();
   MS_EXCEPTION_IF_NULL(output_);
+  UpdateMathInfo();
   if (!output_->CanUpdate()) {
     need_eval_ = false;
   }

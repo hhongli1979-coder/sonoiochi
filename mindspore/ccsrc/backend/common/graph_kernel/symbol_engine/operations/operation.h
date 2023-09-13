@@ -92,6 +92,8 @@ class Operation : public std::enable_shared_from_this<Operation> {
  protected:
   virtual SymbolPtr Eval() = 0;
   virtual void EvalOnRun() { output_->Update(Eval()); }
+  virtual void UpdateMathInfo() {}
+
   bool is_building() const { return is_building_; }
   void DoNotEvalOnRun() {
     if (is_building_) {

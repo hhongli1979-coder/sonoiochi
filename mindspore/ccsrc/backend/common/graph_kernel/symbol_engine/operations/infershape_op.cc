@@ -26,6 +26,15 @@
 
 namespace mindspore::graphkernel::symbol {
 namespace ops::infershape {
+void InferShapeOp::UpdateMathInfo() {
+  for (auto &s : output_as<ListSymbol>()->symbols()) {
+    auto int_s = s->as<IntSymbol>();
+    if (int_s->math_info() == MathInfo::kUNK) {
+      int_s->SetMathInfo(MathInfo::kGT0);
+    }
+  }
+}
+
 SymbolPtr RealShape::Eval() {
   auto base_shape_ptr = input_as<InputSymbol>(0)->abstract()->BuildShape();
   // todo, support tuple shape
@@ -64,11 +73,21 @@ SymbolPtrList BinElemwise::Process(const SymbolPtrList &lhs, const SymbolPtrList
       // rule 1: s1 & s2 -> s3=max(s1, s2)
       // rule 2: s1 & 1  -> s1
       // rule 3: s1 & n  -> n  (n != 1)
-      if (!(*a)->HasData() && !(*b)->HasData()) {
-        result[i] = e.Emit(std::make_shared<ScalarMax>(*a, *b));
-      } else if ((*a)->HasData() && AsInt(*a) == 1) {
+      auto int_a = (*a)->as<IntSymbol>();
+      auto int_b = (*b)->as<IntSymbol>();
+      MS_EXCEPTION_IF_NULL(int_a);
+      MS_EXCEPTION_IF_NULL(int_b);
+      if (!int_a->HasData() && !int_b->HasData()) {
+        if (int_a->is_gt_one()) {
+          result[i] = *a;
+        } else if (int_b->is_gt_one()) {
+          result[i] = *b;
+        } else {
+          result[i] = e.Emit(std::make_shared<ScalarMax>(*a, *b));
+        }
+      } else if (int_a->HasData() && int_a->value() == 1) {
         result[i] = *b;
-      } else if ((*b)->HasData() && AsInt(*b) != 1) {
+      } else if (int_b->HasData() && int_b->value() != 1) {
         result[i] = *b;
       } else {
         result[i] = *a;
@@ -172,7 +191,23 @@ SymbolPtr Reshape::Eval() {
     if (shape->is_dyn_len()) {
       return GenVList();
     } else {
-      return GenVIntList(shape->size());
+      // if the symbol in "shape" is positive number, it's unnecessary to create a new symbol.
+      SymbolPtrList result(shape->size());
+      bool has_new_symbol = false;
+      (void)std::transform(shape->symbols().cbegin(), shape->symbols().cend(), result.begin(),
+                           [this, &has_new_symbol](const SymbolPtr &s) {
+                             auto ints = s->as<IntSymbol>();
+                             MS_EXCEPTION_IF_NULL(ints);
+                             if (ints->is_positive()) {
+                               return s;
+                             }
+                             has_new_symbol = true;
+                             return this->GenVInt();
+                           });
+      if (!has_new_symbol) {
+        DoNotEvalOnRun();
+      }
+      return GenList(std::move(result));
     }
   }
   // "shape" is constant tensor and "-1" exists in it.
