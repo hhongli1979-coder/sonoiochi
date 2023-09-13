@@ -38,7 +38,6 @@ class ByteCodeParser {
   explicit ByteCodeParser(const PyFunctionObject &func);
   ir::FunctionNodePtr Parse();
   void SetEnableTupleBroaden(bool enable) { func_->SetAttr("enable_tuple_broaden", enable); }
-  void MarkMethod(bool is_method) { func_->SetAttr("is_method", is_method); }
 
  private:
   class Instr {

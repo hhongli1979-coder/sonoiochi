@@ -55,21 +55,25 @@ class FuncGraphBuilder : public ir::IRMutator {
  public:
   explicit FuncGraphBuilder(const ir::FunctionNodePtr &func)
       : func_(func),
+        args_({}),
+        kwargs_(nullptr),
         func_graph_(std::make_shared<FuncGraph>()),
-        func_graph_mgr_(nullptr),
-        enable_tuple_broaden_(false) {}
+        func_graph_mgr_(nullptr) {}
   virtual ~FuncGraphBuilder() = default;
   static FuncGraphPtr BuildFuncGraph(const ir::FunctionNodePtr &func, const py::tuple &args, const py::dict &kwargs);
   FuncGraphPtr Build(const py::tuple &args, const py::dict &kwargs);
+  FuncGraphPtr Build(const AnfNodePtrList &args, const AnfNodePtr &kwargs);
 
   FuncGraphManagerPtr GetFuncGraphManager() const { return func_graph_mgr_; }
   void SetFuncGraphManager(const FuncGraphManagerPtr &manager) { func_graph_mgr_ = manager; }
+  void SpecifyLocalVarInitialValue(const std::string &name, const AnfNodePtr &value) { assigned_vars_[name] = value; }
 
   // overloadable Mutate function.
   ir::NodePtr Mutate_(const ir::RefNodePtr &node) override;
   ir::NodePtr Mutate_(const ir::ParameterPtr &node) override;
   ir::NodePtr Mutate_(const ir::FunctionNodePtr &node) override;
   ir::NodePtr Mutate_(const ir::ValuePtr &node) override;
+  ir::NodePtr Mutate_(const ir::IfNodePtr &node) override;
   ir::NodePtr Mutate_(const ir::BinaryOperationPtr &node) override;
   ir::NodePtr Mutate_(const ir::NegativeNodePtr &node) override;
   ir::NodePtr Mutate_(const ir::NotNodePtr &node) override;
@@ -100,11 +104,10 @@ class FuncGraphBuilder : public ir::IRMutator {
   CNodePtr MergeDict(const AnfNodePtrList &nodes);
 
   const ir::FunctionNodePtr func_;
-  py::tuple args_;
-  py::dict kwargs_;
+  AnfNodePtrList args_;
+  AnfNodePtr kwargs_;
   FuncGraphPtr func_graph_;
   FuncGraphManagerPtr func_graph_mgr_;
-  bool enable_tuple_broaden_;
 
   // Store variable's name, variable's node.
   std::map<std::string, AnfNodePtr> assigned_vars_;
