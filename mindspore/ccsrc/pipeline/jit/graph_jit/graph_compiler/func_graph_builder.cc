@@ -505,12 +505,19 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::CallNodePtr &node) {
     }
   }
   if (node->GetOpCode() == CALL_FUNCTION_EX && !IsPrimitiveCNode(nodes.back(), prim::kPrimMakeDict)) {
-    MS_EXCEPTION_IF_CHECK_FAIL(IsPrimitiveCNode(nodes.back(), prim::kPrimMakeTuple), "Expected tuple node.");
+    auto args = nodes.back();
     nodes.erase(nodes.begin());
-    auto inputs = nodes[index]->cast<CNodePtr>()->inputs();
     nodes.resize(1);
-    std::transform(inputs.begin() + 1, inputs.end(), std::back_inserter(nodes),
-                   [](const AnfNodePtr &input) { return input; });
+    if (IsValueNode<ValueSequence>(args)) {
+      auto inputs = GetValueNode<ValueSequencePtr>(args)->value();
+      std::transform(inputs.begin(), inputs.end(), std::back_inserter(nodes),
+                     [](const ValuePtr &input) { return NewValueNode(input); });
+    } else {
+      MS_EXCEPTION_IF_CHECK_FAIL(IsPrimitiveCNode(args, prim::kPrimMakeTuple), "Expected tuple node.");
+      auto inputs = args->cast<CNodePtr>()->inputs();
+      std::transform(inputs.begin() + 1, inputs.end(), std::back_inserter(nodes),
+                     [](const AnfNodePtr &input) { return input; });
+    }
   }
   if (node->GetOpCode() == CALL_FUNCTION_KW) {
     MS_EXCEPTION_IF_CHECK_FAIL(IsValueNode<ValueTuple>(nodes.back()), "Expected tuple node.");
