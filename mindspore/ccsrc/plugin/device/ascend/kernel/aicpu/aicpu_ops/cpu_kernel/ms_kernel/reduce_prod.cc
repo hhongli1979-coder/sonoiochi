@@ -14,13 +14,15 @@
  * limitations under the License.
  */
 
-#include "reduce_prod.h"
+#include "ms_kernel/reduce_prod.h"
 
-#include "cpu_kernel_utils.h"
+#include <iostream>
+#include <vector>
+#include <algorithm>
+
+#include "common/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-#include "algorithm"
-#include "iostream"
 
 namespace {
 const char *kReduceProd = "ReduceProd";
@@ -130,7 +132,7 @@ prod consists of one same base address and different offset addresses
 input_data_address = base_address + offset_address
 */
 template <typename T1, typename T2>
-uint32_t ReduceProdCpuKernel::ReduceProdCompute(CpuKernelContext &ctx) {
+uint32_t ReduceProdCpuKernel::ReduceProdCompute(const CpuKernelContext &ctx) {
   Tensor *input_data = ctx.Input(0);
   auto input_data_addr = reinterpret_cast<T1 *>(input_data->GetData());
   const int64_t input_data_num = input_data->NumElements();
@@ -179,6 +181,7 @@ uint32_t ReduceProdCpuKernel::ReduceProdCompute(CpuKernelContext &ctx) {
   } else {
     keep_dims = static_cast<bool>(attr_value->GetBool());
   }
+  uint32_t ret;
   if (axes_data_num == input_data_dims) {
     if (keep_dims) {
       std::vector<int64_t> dims_new(axes_data_num, 1);
@@ -192,124 +195,157 @@ uint32_t ReduceProdCpuKernel::ReduceProdCompute(CpuKernelContext &ctx) {
       data_prod *= input_data_addr[i];
     }
     output_data_addr[0] = data_prod;
+    ret = KERNEL_STATUS_OK;
   } else {
-    std::vector<int64_t> dims_new(input_data_shape->GetDimSizes());
-    if (keep_dims) {
-      for (auto iter = axes_data_norepeat.cbegin(); iter != axes_data_norepeat.cend(); iter++) {
-        dims_new[*iter] = 1;
-      }
-    } else {
-      for (auto iter = axes_data_norepeat.rbegin(); iter != axes_data_norepeat.rend(); iter++) {
-        dims_new.erase(dims_new.begin() + (*iter));
+    ret =
+      foo(ctx, input_data_shape, keep_dim, axes_data_norepeat, output_data_shape, axes_data_num, input_data_dims,
+          &addr_tmp, input_data_dimsize, input_data_num, output_data_num, dims_addr, input_data_addr, output_data_addr);
+    return ret;
+  }
+}
+
+template <typename T1, typename T2>
+uint32_t foo(const CpuKernelContext &ctx, const TensorShape *input_data_shape, const bool &keep_dims,
+             const std::vector<T2> &axes_data_norepeat, const TensorShape *output_data_shape,
+             const int64_t &axes_data_num, const int32_t &input_data_dims, int64_t *addr_tmp,
+             const std::vector<int64_t> &input_data_dimsize, const int64_t &input_data_num,
+             const int64_t &output_data_num, const std::vector<int64_t> &dims_addr, const T1 *input_data_addr,
+             const T1 *output_data_addr) {
+  std::vector<int64_t> dims_new(input_data_shape->GetDimSizes());
+  if (keep_dims) {
+    for (auto iter = axes_data_norepeat.cbegin(); iter != axes_data_norepeat.cend(); iter++) {
+      dims_new[*iter] = 1;
+    }
+  } else {
+    for (auto iter = axes_data_norepeat.rbegin(); iter != axes_data_norepeat.rend(); iter++) {
+      dims_new.erase(dims_new.begin() + (*iter));
+    }
+  }
+  output_data_shape->SetDimSizes(dims_new);
+  // Extract unspecified dimensions
+  std::vector<T2> dims_base;
+  const int32_t axes_data_num_const = axes_data_num;
+  const int32_t dims_base_num = input_data_dims - axes_data_num_const;
+  for (T2 i = 0; i < (T2)input_data_dims; i++) {
+    bool cflag = true;
+    for (int64_t j = 0; j < axes_data_num_const; j++) {
+      if (axes_data_norepeat[j] == i) {
+        cflag = false;
+        break;
       }
     }
-    output_data_shape->SetDimSizes(dims_new);
-    // Extract unspecified dimensions
-    std::vector<T2> dims_base;
-    const int32_t axes_data_num_const = axes_data_num;
-    const int32_t dims_base_num = input_data_dims - axes_data_num_const;
-    for (T2 i = 0; i < (T2)input_data_dims; i++) {
-      bool cflag = true;
-      for (int64_t j = 0; j < axes_data_num_const; j++) {
-        if (axes_data_norepeat[j] == i) {
-          cflag = false;
+    if (cflag) {
+      dims_base.push_back(i);
+    }
+  }
+  int64_t addr_stride[axes_data_num_const];
+  addr_tmp = 1;
+  addr_stride[axes_data_num_const - 1] = addr_tmp;
+  for (int32_t i = axes_data_num_const - 2; i > -1; i--) {
+    addr_tmp *= input_data_dimsize[axes_data_norepeat[i + 1]];
+    addr_stride[i] = addr_tmp;
+  }
+  int64_t offset_num = addr_tmp * input_data_dimsize[axes_data_norepeat[0]];
+  uint32_t ret;
+  if ((input_data_num > 256 * 1024 && input_data_num / output_data_num > 256) || (output_data_num > 1024)) {
+    ret = foo1(ctx, output_data_num, dims_base_num, input_data_dimsize, dims_base, dims_addr, input_data_addr,
+               offset_num, axes_data_num_const, addr_stride, axes_data_norepeat, output_data_addr);
+  } else {
+    ret = foo2(output_data_num, dims_base_num, input_data_dimsize, dims_base, dims_addr, input_data_addr, offset_num,
+               axes_data_num_const, addr_stride, axes_data_norepeat, output_data_addr);
+  }
+  return ret;
+}
+
+template <typename T1, typename T2>
+uint32_t foo1(const CpuKernelContext &ctx, const int64_t &output_data_num, const int32_t &dims_base_num,
+              const std::vector<int64_t> &input_data_dimsize, const std::vector<T2> &dim_base,
+              const std::vector<int64_t> &dim_addr, const T1 *input_data_addr, const int64_t &offset_num,
+              const int32_t &axes_data_num_const, int64_t *addr_stride, const std::vector<T2> &axes_data_norepeat,
+              const T1 *output_data_addr) {
+  uint32_t min_core_num = 1;
+  int64_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - 2);
+  if (max_core_num > output_data_num) {
+    max_core_num = output_data_num;
+  }
+  auto shard_compute = [&](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      int64_t output_i_addr = 0;
+      int64_t seq_tmp = i;
+      for (int32_t j = dims_base_num - 1; j > -1; j--) {
+        int64_t next = seq_tmp / input_data_dimsize[dims_base[j]];
+        int64_t loc = seq_tmp % input_data_dimsize[dims_base[j]];
+        seq_tmp = next;
+        output_i_addr += loc * dims_addr[dims_base[j]];
+        if (seq_tmp == 0) {
           break;
         }
       }
-      if (cflag) {
-        dims_base.push_back(i);
-      }
-    }
-    int64_t addr_stride[axes_data_num_const];
-    addr_tmp = 1;
-    addr_stride[axes_data_num_const - 1] = addr_tmp;
-    for (int32_t i = axes_data_num_const - 2; i > -1; i--) {
-      addr_tmp *= input_data_dimsize[axes_data_norepeat[i + 1]];
-      addr_stride[i] = addr_tmp;
-    }
-    int64_t offset_num = addr_tmp * input_data_dimsize[axes_data_norepeat[0]];
-    if ((input_data_num > 256 * 1024 && input_data_num / output_data_num > 256) || (output_data_num > 1024)) {
-      uint32_t min_core_num = 1;
-      int64_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - 2);
-      if (max_core_num > output_data_num) {
-        max_core_num = output_data_num;
-      }
-      auto shard_compute = [&](size_t start, size_t end) {
-        for (size_t i = start; i < end; i++) {
-          int64_t output_i_addr = 0;
-          int64_t seq_tmp = i;
-          for (int32_t j = dims_base_num - 1; j > -1; j--) {
-            int64_t next = seq_tmp / input_data_dimsize[dims_base[j]];
-            int64_t loc = seq_tmp % input_data_dimsize[dims_base[j]];
-            seq_tmp = next;
-            output_i_addr += loc * dims_addr[dims_base[j]];
-            if (seq_tmp == 0) {
-              break;
-            }
+      T1 data_prod = input_data_addr[output_i_addr];
+      // In the array, the actual address of the element participating in the calculation.
+      int64_t addr_offset = 0;
+      for (int64_t j = 1; j < offset_num; j++) {
+        int32_t stride = axes_data_num_const - 1;
+        for (int32_t k = stride - 1; k > -1; k--) {
+          if (j % addr_stride[k] == 0) {
+            addr_offset -= (input_data_dimsize[axes_data_norepeat[stride]] - 1) * dims_addr[axes_data_norepeat[stride]];
+            stride = k;
+            continue;
           }
-          T1 data_prod = input_data_addr[output_i_addr];
-          // In the array, the actual address of the element participating in the calculation.
-          int64_t addr_offset = 0;
-          for (int64_t j = 1; j < offset_num; j++) {
-            int32_t stride = axes_data_num_const - 1;
-            for (int32_t k = stride - 1; k > -1; k--) {
-              if (j % addr_stride[k] == 0) {
-                addr_offset -=
-                  (input_data_dimsize[axes_data_norepeat[stride]] - 1) * dims_addr[axes_data_norepeat[stride]];
-                stride = k;
-                continue;
-              }
-              break;
-            }
-            addr_offset += dims_addr[axes_data_norepeat[stride]];
-            data_prod *= input_data_addr[output_i_addr + addr_offset];
-          }
-          output_data_addr[i] = data_prod;
+          break;
         }
-      };
-      KERNEL_HANDLE_ERROR(
-        CpuKernelUtils::ParallelFor(ctx, output_data_num, output_data_num / max_core_num, shard_compute),
-        "ReduceProd Compute failed.");
-    } else {
-      for (int64_t i = 0; i < output_data_num; i++) {
-        // In the array, the actual address of the output.
-        int64_t output_i_addr = 0;
-        int64_t seq_tmp = i;
-        for (int32_t j = dims_base_num - 1; j > -1; j--) {
-          int64_t next = seq_tmp / input_data_dimsize[dims_base[j]];
-          int64_t loc = seq_tmp % input_data_dimsize[dims_base[j]];
-          seq_tmp = next;
-          output_i_addr += loc * dims_addr[dims_base[j]];
-          if (seq_tmp == 0) {
-            break;
-          }
-        }
-        T1 data_prod = input_data_addr[output_i_addr];
-        // In the array, the actual address of the element participating in the calculation.
-        int64_t addr_offset = 0;
-        for (int64_t j = 1; j < offset_num; j++) {
-          int32_t stride = axes_data_num_const - 1;
-          for (int32_t k = stride - 1; k > -1; k--) {
-            if (j % addr_stride[k] == 0) {
-              addr_offset -=
-                (input_data_dimsize[axes_data_norepeat[stride]] - 1) * dims_addr[axes_data_norepeat[stride]];
-              stride = k;
-              continue;
-            }
-            break;
-          }
-          addr_offset += dims_addr[axes_data_norepeat[stride]];
-          data_prod *= input_data_addr[output_i_addr + addr_offset];
-        }
-        output_data_addr[i] = data_prod;
+        addr_offset += dims_addr[axes_data_norepeat[stride]];
+        data_prod *= input_data_addr[output_i_addr + addr_offset];
       }
+      output_data_addr[i] = data_prod;
     }
-  }
+  };
+  KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, output_data_num, output_data_num / max_core_num, shard_compute),
+                      "ReduceProd Compute failed.");
   return KERNEL_STATUS_OK;
 }
 
 template <typename T1, typename T2>
-uint32_t ReduceProdCpuKernel::ReduceProdCompute_Complex(CpuKernelContext &ctx) {
+uint32_t foo2(const int64_t &output_data_num, const int32_t &dims_base_num,
+              const std::vector<int64_t> &input_data_dimsize, const std::vector<T2> &dim_base,
+              const std::vector<int64_t> &dim_addr, const T1 *input_data_addr, const int64_t &offset_num,
+              const int32_t &axes_data_num_const, int64_t *addr_stride, const std::vector<T2> &axes_data_norepeat,
+              const T1 *output_data_addr) {
+  for (int64_t i = 0; i < output_data_num; i++) {
+    // In the array, the actual address of the output.
+    int64_t output_i_addr = 0;
+    int64_t seq_tmp = i;
+    for (int32_t j = dims_base_num - 1; j > -1; j--) {
+      int64_t next = seq_tmp / input_data_dimsize[dims_base[j]];
+      int64_t loc = seq_tmp % input_data_dimsize[dims_base[j]];
+      seq_tmp = next;
+      output_i_addr += loc * dims_addr[dims_base[j]];
+      if (seq_tmp == 0) {
+        break;
+      }
+    }
+    T1 data_prod = input_data_addr[output_i_addr];
+    // In the array, the actual address of the element participating in the calculation.
+    int64_t addr_offset = 0;
+    for (int64_t j = 1; j < offset_num; j++) {
+      int32_t stride = axes_data_num_const - 1;
+      for (int32_t k = stride - 1; k > -1; k--) {
+        if (j % addr_stride[k] == 0) {
+          addr_offset -= (input_data_dimsize[axes_data_norepeat[stride]] - 1) * dims_addr[axes_data_norepeat[stride]];
+          stride = k;
+          continue;
+        }
+        break;
+      }
+      addr_offset += dims_addr[axes_data_norepeat[stride]];
+      data_prod *= input_data_addr[output_i_addr + addr_offset];
+    }
+    output_data_addr[i] = data_prod;
+  }
+  return KERNEL_STATUS_OK;
+}
+
+uint32_t ReduceProdCpuKernel::ReduceProdCompute_Complex(const CpuKernelContext &ctx) {
   Tensor *input_data = ctx.Input(0);
   auto input_data_addr = reinterpret_cast<T1 *>(input_data->GetData());
   const int64_t input_data_num = input_data->NumElements();
