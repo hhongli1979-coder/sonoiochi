@@ -13,14 +13,19 @@
 # limitations under the License.
 # ============================================================================
 """SymbolTree topological-relationship manager."""
+import sys
 from typing import Tuple
-import astunparse
+
 from mindspore import log as logger
 from .api.scoped_value import ScopedValue
 from .node import Node
 from .common.observable import Observable
 from .common.event import Event
 
+if sys.version_info >= (3, 9):
+    import ast as astunparse # pylint: disable=reimported
+else:
+    import astunparse
 
 class TopoManager(Observable):
     """SymbolTree topological-relationship manager."""

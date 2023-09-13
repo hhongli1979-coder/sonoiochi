@@ -17,7 +17,6 @@ from typing import Union
 import ast
 import sys
 import inspect
-import astunparse
 
 from mindspore import log as logger
 from mindspore._extends.parse.namespace import CellNamespace
@@ -36,6 +35,10 @@ from mindspore.rewrite.ast_helpers import AstReplacer
 from mindspore.rewrite.common.event import Event
 from ..common import error_str
 
+if sys.version_info >= (3, 9):
+    import ast as astunparse # pylint: disable=reimported, ungrouped-imports
+else:
+    import astunparse
 
 class AssignParser(Parser):
     """Parse ast.Assign in construct function to node of SymbolTree."""
