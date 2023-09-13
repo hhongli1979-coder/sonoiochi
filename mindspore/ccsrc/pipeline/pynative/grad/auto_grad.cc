@@ -647,6 +647,11 @@ AnfNodePtr VariableAdjoint::RealDout() {
   return accumulate_dout;
 }
 
+void VariableAdjoint::ClearResource() {
+  fn_ = nullptr;
+  out_value_ = nullptr;
+}
+
 std::string VariableAdjoint::ToString() const {
   std::ostringstream buf;
   buf << "Variable id: " << PyNativeAlgo::Common::GetIdByValue(out_value_) << " is_need_grad: " << is_need_grad_
@@ -1563,6 +1568,33 @@ void AutoGradCellImpl::ConvertMakeTupleInputToDynamicInput(const AnfNodePtr &nod
       }
     }
   }
+}
+
+void AutoGradCellImpl::ClearResourceAsync(size_t task_id) {
+  static constexpr size_t kTaskNum = 2;
+  size_t size = ad_param()->variable_adjoint_set_.size();
+  size_t interval = size / kTaskNum;
+  size_t begin_index = task_id * interval;
+  size_t end_index = (task_id == kTaskNum - 1 ? size : (task_id + 1) * interval);
+  auto iter = ad_param()->variable_adjoint_set_.begin();
+  for (size_t i = 0; i < begin_index; ++i) {
+    ++iter;
+  }
+  for (size_t i = begin_index; i < end_index && iter != ad_param()->variable_adjoint_set_.end(); ++i, ++iter) {
+    const auto &variable = *iter;
+    variable->ClearResource();
+  }
+}
+
+void AutoGradCellImpl::ClearResource() {
+  // To clear anfnode user count, so that we can split variable_set resource to different queue.
+  ad_param()->users_.dout_user_.clear();
+  ad_param()->users_.tuple_getitem_user_.clear();
+  ad_param()->last_variable_ = nullptr;
+  ad_param()->sens_value_ = nullptr;
+  cell_inputs_.clear();
+  need_grad_weights_.clear();
+  weights_used_in_graph_.clear();
 }
 
 CNodePtr AutoGradCellImpl::ConvertConstInputToAttr(const CNodePtr &cnode, const std::string &device_target,

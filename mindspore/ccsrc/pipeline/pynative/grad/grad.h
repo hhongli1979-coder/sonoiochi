@@ -47,7 +47,8 @@ class GradExecutor {
       : forward_executor_(ForwardExecutorWeakPtr(forward_executor)),
         jit_(std::make_shared<Jit>()),
         dynamic_shape_(std::make_shared<DynamicShape>()),
-        async_executor_(std::make_shared<AsyncHqueue>("grad_queue")) {}
+        async_executor_(std::make_shared<AsyncHqueue>("grad_queue")),
+        assist_queue_(std::make_shared<AsyncHqueue>("assist_queue")) {}
 
   void Init();
   std::function<void(const py::object &, const py::args &)> InitGraph = [this](auto &&PH1, auto &&PH2) {
@@ -119,7 +120,7 @@ class GradExecutor {
   void ClearRes();
   void AsyncClearTopCell();
   void AsyncClearAutoGradCell(const TopCellInfoPtr &top_cell);
-  void WorkerJoin() { async_executor_->WorkerJoin(); }
+  void WorkerJoin();
   void SaveDynamicInputsCells(const py::object &obj, const py::args &args);
   void SetTopCellDynamicAttr(const py::object &cell);
   bool use_dynamic_shape_process() const {
@@ -214,7 +215,7 @@ class GradExecutor {
   AnfNodePtr CreateTupleGetItemNode(const std::string &obj_id,
                                     const std::pair<AnfNodePtr, std::vector<int64_t>> &out) const;
   void DispatchGradQueueTask(std::function<void(void)> task) const;
-
+  void DispatchClearResourceTask(std::function<void(void)> task) const;
   bool init_{false};
   bool grad_flag_{false};
   bool enable_grad_{true};
@@ -243,6 +244,7 @@ class GradExecutor {
   JitPtr jit_;
   DynamicShapePtr dynamic_shape_{nullptr};
   AsyncHqueuePtr async_executor_;
+  AsyncHqueuePtr assist_queue_;
   std::set<std::string> dynamic_inputs_cells_;
   std::vector<TopCellInfoPtr> need_gc_top_cell_list_;
   bool forward_use_dynamic_shape_process_{false};
