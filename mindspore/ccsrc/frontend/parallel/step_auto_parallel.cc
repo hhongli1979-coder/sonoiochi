@@ -232,7 +232,8 @@ bool IsOperatorsInTwoSeparateLoops(const CNodePtr &a_cnode, const CNodePtr &b_cn
       (ops_in_a_loop_.find(b_op_info->name()) == ops_in_a_loop_.end())) {
     return false;
   }
-  size_t a_loop_index = 0, b_loop_index = 0;
+  size_t a_loop_index = 0;
+  size_t b_loop_index = 0;
   const auto &a_fullname = a_cnode->fullname_with_scope();
   if (!GetLoopIndexFromCNode(a_cnode, &a_loop_index)) {
     MS_LOG(EXCEPTION) << "The operator with fullname_with_scope: " << a_fullname << " was not included in the set.";

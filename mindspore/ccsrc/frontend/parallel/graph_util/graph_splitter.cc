@@ -1008,7 +1008,8 @@ FusedInterProcessOpPairMap ParameterServerMode::FuseRpcNodesForSplitOptimizer(
     if (!common::GetEnv("fusion2").empty()) {
       fused_pairs = FuseCommEdges(inter_process_pairs);
     } else {
-      std::vector<CNodePtr> rpc_send_nodes, rpc_recv_nodes;
+      std::vector<CNodePtr> rpc_send_nodes;
+      std::vector<CNodePtr> rpc_recv_nodes;
       (void)std::for_each(inter_process_pairs.begin(), inter_process_pairs.end(),
                           [&rpc_send_nodes, &rpc_recv_nodes](const auto &node_pair) {
                             (void)rpc_send_nodes.emplace_back(std::get<0>(node_pair));
@@ -1138,7 +1139,8 @@ CNodePtr ParameterServerMode::FuseRpcRecvNodes(const std::vector<CNodePtr> &rpc_
 std::vector<FusedInterProcessOpPair> ParameterServerMode::FuseCommEdges(
   const std::vector<InterProcessOpPair> &inter_process_pairs) {
   std::vector<FusedInterProcessOpPair> fused_op_pairs;
-  std::vector<CNodePtr> rpc_send_nodes, rpc_recv_nodes;
+  std::vector<CNodePtr> rpc_send_nodes;
+  std::vector<CNodePtr> rpc_recv_nodes;
   std::map<size_t, size_t> indices_map;
   for (size_t i = 0; i < inter_process_pairs.size(); i++) {
     auto &op_pair = inter_process_pairs[i];

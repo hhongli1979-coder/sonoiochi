@@ -697,7 +697,8 @@ Status CostGraph::SearchStrategyForMultiNodeFinalGraph(const std::vector<Operato
       all_list.push_back(cost_list_1);
     } else if (one_component->GetOperators().size() == 2) {
       MS_LOG(INFO) << "There are 2 operators in a component in the final graph.";
-      OperatorInfoPtr u, v;
+      OperatorInfoPtr u;
+      OperatorInfoPtr v;
       auto first_op = one_component->GetOperators()[0];
       auto second_op = one_component->GetOperators()[1];
       MS_EXCEPTION_IF_NULL(first_op);
@@ -775,7 +776,8 @@ Status CostGraph::SearchStrategyForTwoNodeFinalGraph(const std::vector<OperatorI
     MS_LOG(INFO) << "0 Operator in the final graph.";
     return SUCCESS;
   }
-  OperatorInfoPtr u, v;
+  OperatorInfoPtr u;
+  OperatorInfoPtr v;
   MS_EXCEPTION_IF_NULL(alive_ops[0]);
   MS_EXCEPTION_IF_NULL(alive_ops[1]);
   const auto phase = CostModelContext::GetInstance()->run_phase();
@@ -1045,7 +1047,8 @@ std::pair<std::vector<EdgePtr>, std::vector<EdgePtr>> UpdateEdgesIncidentToNodes
     std::string new_edge_name = op1->name() + OPERATOR_TO_OPERATOR_CONNECTOR + ith_edge->next_operator()->name();
     std::shared_ptr<Edge> new_edge;
     if (ith_edge->is_combined()) {
-      std::vector<size_t> output_indexs, input_indexs;
+      std::vector<size_t> output_indexs;
+      std::vector<size_t> input_indexs;
       output_indexs = ith_edge->prev_op_output_indexs();
       input_indexs = ith_edge->next_op_input_indexs();
       new_edge =
@@ -1073,7 +1076,8 @@ std::pair<std::vector<EdgePtr>, std::vector<EdgePtr>> UpdateEdgesIncidentToNodes
     std::string new_edge_name = op1->name() + OPERATOR_TO_OPERATOR_CONNECTOR + destination->name();
     std::shared_ptr<Edge> new_edge;
     if (ith_edge->is_combined()) {
-      std::vector<size_t> output_indexs, input_indexs;
+      std::vector<size_t> input_indexs;
+      std::vector<size_t> output_indexs;
       output_indexs = ith_edge->prev_op_output_indexs();
       input_indexs = ith_edge->next_op_input_indexs();
       new_edge = std::make_shared<Edge>(new_edge_name, op1, destination, output_indexs, input_indexs, true);
@@ -1245,9 +1249,10 @@ std::shared_ptr<Edge> CostGraph::EliminationOp(const OperatorInfoPtr &op) const 
   MS_EXCEPTION_IF_NULL(edge_op_v);
   auto u = edge_u_op->prev_operator();
   auto v = edge_op_v->next_operator();
-  std::vector<size_t> output_indexs;
   std::vector<size_t> input_indexs;
-  size_t output_index, input_index;
+  std::vector<size_t> output_indexs;
+  size_t output_index;
+  size_t input_index;
   MS_EXCEPTION_IF_NULL(u);
   MS_EXCEPTION_IF_NULL(v);
   std::string new_edge_name = u->name() + OPERATOR_TO_OPERATOR_CONNECTOR + v->name();
@@ -1291,8 +1296,8 @@ std::shared_ptr<Edge> CostGraph::EliminationEdges(const std::vector<std::shared_
   MS_EXCEPTION_IF_NULL(u);
   MS_EXCEPTION_IF_NULL(v);
   std::string new_edge_name = u->name() + OPERATOR_TO_OPERATOR_CONNECTOR + v->name();
-  std::vector<size_t> output_indexs, input_indexs;
-
+  std::vector<size_t> input_indexs;
+  std::vector<size_t> output_indexs;
   for (auto &edge : edges) {
     MS_EXCEPTION_IF_NULL(edge);
     if (edge->is_combined()) {
@@ -1682,7 +1687,8 @@ void CostGraph::CreateStarEliminationCostList(std::vector<std::shared_ptr<Edge>>
                                               const StrategyPtr &merged_op_stra, const CostPtrList &merged_op_clist,
                                               CostPtrList *first_succ_node_clist_new) const {
   std::vector<StrategyPtr> succ_nodes_stras(succ_edges.size(), nullptr);
-  CostPtrList succ_edges_costs(succ_edges.size(), nullptr), succ_nodes_costs(succ_edges.size(), nullptr);
+  CostPtrList succ_edges_costs(succ_edges.size(), nullptr);
+  CostPtrList succ_nodes_costs(succ_edges.size(), nullptr);
   std::function<void(size_t)> recursive = [&first_succ_node_stra, &first_succ_node_clist, &first_succ_edge_clist,
                                            &merged_op_stra, &merged_op_clist, &succ_nodes_stras, &succ_edges_costs,
                                            &succ_nodes_costs, &first_succ_node_clist_new, &succ_edges, &recursive,

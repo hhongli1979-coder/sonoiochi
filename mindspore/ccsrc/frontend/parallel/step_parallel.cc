@@ -1612,7 +1612,8 @@ static bool CheckExtractInformation(const CNodePtr &cnode) {
 }
 
 static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &prim, const OperatorInfoPtr &op_info) {
-  StrategyPtr in_strategy = nullptr, out_strategy = nullptr;
+  StrategyPtr in_strategy = nullptr;
+  StrategyPtr out_strategy = nullptr;
   auto attrs = prim->attrs();
 
   // load strategy map from checkpoint

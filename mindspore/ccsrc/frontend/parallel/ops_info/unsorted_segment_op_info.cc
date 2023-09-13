@@ -223,7 +223,8 @@ std::shared_ptr<Strategies> UnsortedSegmentOpInfo::GenerateBatchStrategies() {
     MS_LOG(EXCEPTION) << "GetAttrs failed!";
   }
 
-  Dimensions strategy_a, strategy_b;
+  Dimensions strategy_a;
+  Dimensions strategy_b;
   strategy_a.push_back(stage_device_size_);
   for (size_t i = 1; i < inputs_shape_[0].size(); i++) {
     strategy_a.push_back(1);

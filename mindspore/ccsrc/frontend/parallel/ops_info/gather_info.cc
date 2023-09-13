@@ -1136,7 +1136,9 @@ Status GatherInfo::InferMirrorOps() {
     return FAILED;
   }
 
-  OperatorVector op_for_input_a, op_for_input_b, op_for_axis;
+  OperatorVector op_for_input_a;
+  OperatorVector op_for_input_b;
+  OperatorVector op_for_axis;
   if (input_a_group.empty()) {
     MS_LOG(INFO) << name_ << " : The mirror group is empty.";
     return SUCCESS;

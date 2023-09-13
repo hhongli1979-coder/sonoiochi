@@ -1427,7 +1427,9 @@ Status GenerateStrategiesForBroadcastBoth(int64_t stage_id, const Shapes &inputs
 Status GenerateStrategiesForIndependentInputsBase(int64_t stage_id, size_t dev_num, const Shapes &inputs_shape,
                                                   const Shapes &splittable_inputs,
                                                   std::vector<StrategyPtr> *sp_vector) {
-  Shape combined_inputs_shape, combined_splittable_inputs, combined_partitions;
+  Shape combined_inputs_shape;
+  Shape combined_splittable_inputs;
+  Shape combined_partitions;
   for (size_t j = 0; j < inputs_shape.size(); ++j) {
     (void)combined_inputs_shape.insert(combined_inputs_shape.cend(), inputs_shape[j].cbegin(), inputs_shape[j].cend());
     (void)combined_splittable_inputs.insert(combined_splittable_inputs.cend(), splittable_inputs[j].cbegin(),
