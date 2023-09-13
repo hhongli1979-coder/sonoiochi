@@ -22,6 +22,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "include/common/utils/python_adapter.h"
 #include "pipeline/jit/graph_jit/pydef.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "frontend/operator/ops.h"
@@ -332,7 +333,7 @@ AnfNodePtr GraphUtils::GetOperationNode(int op_code, int op_arg, const AbstractB
 
 AnfNodePtr GraphUtils::ConvertPythonObjectToAnfNode(const py::object &object) {
   ValuePtr value = nullptr;
-  bool succ = mindspore::parse::ConvertData(object, &value);
+  bool succ = mindspore::parse::ConvertData(object, &value, python_adapter::UseSignatureInResolve());
   if (!succ) {
     MS_LOG(EXCEPTION) << "Convert " << (std::string)py::str(object) << " To AnfNode Fail.";
   }
