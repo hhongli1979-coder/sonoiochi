@@ -460,6 +460,16 @@ void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &o
       SetCkptOffloadAttr(node);
       continue;
     }
+
+//    for (const auto &input : cnode->inputs()) {
+//      if (!input->isa<CNode>()) continue;
+//      auto input_cnode = input->cast<CNodePtr>();
+//      if (IsPrimitiveCNode(input_cnode, prim::kPrimDepend) &&
+//          IsSetRecomputeCNodeAttr(input_cnode->input(kRealInputIndexInDepend))) {
+//        input_cnode->AddAttr(kAttrRecompute, MakeValue(true));
+//      }
+//    }
+
     // Set attr for the tuple_getitem outputs.
     std::vector<AnfNodePtr> tuple_getitem_output_nodes;
     GetTupleGetItemOutputNodes(mng, node, &tuple_getitem_output_nodes);

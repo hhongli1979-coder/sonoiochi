@@ -48,6 +48,7 @@
 #include "backend/common/pass/dropout_gen_mask_fusion.h"
 #include "backend/common/pass/dynamic_sequence_ops_adaptation.h"
 #include "backend/common/pass/merge_transdata.h"
+#include "backend/common/pass/post_recompute.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/square_sum_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/clip_by_norm_no_div_square_sum_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/lamb_update_with_lr_rule_fusion.h"
@@ -751,6 +752,7 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
     other_pm->AddPass(std::make_shared<InsertDependForGradComm>());
     other_pm->AddPass(std::make_shared<GradientsAllReduceDependLastSend>());
   }
+  other_pm->AddPass(std::make_shared<PostRecompute>());
   other_pm->AddPass(std::make_shared<ParameterTransOpFusion>());
   other_pm->AddPass(std::make_shared<RefreshParameterFormat>());
   other_pm->AddPass(std::make_shared<SplitOpOptimizer>());
@@ -776,16 +778,12 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
   optimizer2->AddPassManager(other2_pm);
   (void)optimizer2->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
-#ifdef ENABLE_DUMP_IR
-  if (context_ptr->CanDump(kIntroductory)) {
-    std::string file_name = "hwopt_d_end_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_name, kernel_graph, true, kWholeStack);
-    DumpIRProto(kernel_graph, "after_hwopt_" + std::to_string(kernel_graph->graph_id()));
-    if (context_ptr->CanDump(kFully)) {
-      draw::Draw("hwopt_d_end.dot", kernel_graph);
-    }
+  std::string file_name = "hwopt_d_end_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+  DumpIR(file_name, kernel_graph, true, kWholeStack);
+  DumpIRProto(kernel_graph, "after_hwopt_" + std::to_string(kernel_graph->graph_id()));
+  if (context_ptr->CanDump(kFully)) {
+    draw::Draw("hwopt_d_end.dot", kernel_graph);
   }
-#endif
   PROF_END(ascend_backend_optimization);
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_Optimization", 0, 0, 1);
   MS_LOG(INFO) << "Status record: end ascend backend(data layer & mix precision ...) pass. graph id: "
