@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "ms_kernel/resize_area.h"
+#include "resize_area.h"
 #include <securec.h>
 #include <vector>
-#include "common/cpu_kernel_utils.h"
+#include "cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 #include "utils/sparse_tensor.h"
 
@@ -50,7 +50,7 @@ float Scaling_(size_t in_size, size_t out_size, bool align_corners) {
 }  // namespace
 
 namespace aicpu {
-void ResizeAreaSt::CalSt(const CpuKernelContext &ctx, const std::vector<int64_t> &in_shape1, bool align_corners) {
+void ResizeAreaSt::CalSt(CpuKernelContext &ctx, std::vector<int64_t> &in_shape1, bool align_corners) {
   Tensor *input_tensor2 = ctx.Input(1);
   auto outsize = reinterpret_cast<int32_t *>(input_tensor2->GetData());
   batch_size = in_shape1[0];
@@ -106,71 +106,83 @@ uint32_t ResizeAreaCpuKernel::Compute(CpuKernelContext &ctx) {
 }
 
 template <typename T>
-uint32_t ResizeAreaCpuKernel::DoCompute(const ResizeAreaSt &st,
-                                        const std::vector<ResizeAreaCachedInterpolation> &x_interps,
-                                        int64_t kKnownNumChannels, const CpuKernelContext &ctx) {
+uint32_t DoComputeParallel(CpuKernelContext &ctx, const ResizeAreaSt &st, T *input_ptr, float *output_ptr,
+                           const int64_t kKnownNumChannels, const std::vector<ResizeAreaCachedInterpolation> &x_interps,
+                           const float scale) {
+  uint32_t min_core_num = 1;
+  uint32_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx));
+  if (max_core_num > st.out_height) {
+    max_core_num = st.out_height;
+  }
+  for (size_t b = 0; b < st.batch_size; ++b) {
+    auto shared_resize_area = [&](size_t start, size_t end) {
+      // compute the weight of pixels in columns
+      for (size_t y = start; y < end; ++y) {
+        const float transit_y0 = y * st.height_scale;
+        const float transit_y1 = (y + 1) * st.height_scale;
+        // The start and end height indices of all the cells that could
+        // contribute to the target cell.
+        const int64_t y_start = std::floor(transit_y0);
+        const int64_t y_end = std::ceil(transit_y1);
+        std::vector<float> y_scales;
+        std::vector<const T *> y_ptrs;
+        y_scales.clear();
+        y_ptrs.clear();
+        for (int64_t i = y_start; i < y_end; ++i) {
+          float scale_y;
+          if (i < transit_y0) {
+            scale_y = (i + 1 > transit_y1 ? st.height_scale : i + 1 - transit_y0);
+          } else {
+            scale_y = (i + 1 > transit_y1 ? transit_y1 - i : 1.0);
+          }
+          y_scales.push_back(scale_y);
+          y_ptrs.push_back(input_ptr + (b * st.in_height * st.in_width * st.channels +
+                                        Bound(i, st.in_height) * st.in_width * st.channels));
+        }
+        float *output_patch_ptr =
+          output_ptr + (b * st.out_height * st.out_width * st.channels + y * st.out_width * st.channels);
+        if (kKnownNumChannels == kIndex3) {
+          for (size_t x = 0; x < st.out_width; ++x) {
+            const ResizeAreaCachedInterpolation &x_interp = x_interps[x];
+            if (x_interp.needs_bounding) {
+              ComputePatchSumOf3Channels<true>(scale, st, y_ptrs, y_scales, x_interp, output_patch_ptr);
+            } else {
+              ComputePatchSumOf3Channels<false>(scale, st, y_ptrs, y_scales, x_interp, output_patch_ptr);
+            }
+            output_patch_ptr += kIndex3;
+          }
+        } else {
+          for (size_t x = 0; x < st.out_width; ++x) {
+            const ResizeAreaCachedInterpolation &x_interp = x_interps[x];
+            if (x_interp.needs_bounding) {
+              ComputePatchSum<true>(scale, st, y_ptrs, y_scales, x_interp, output_patch_ptr);
+            } else {
+              ComputePatchSum<false>(scale, st, y_ptrs, y_scales, x_interp, output_patch_ptr);
+            }
+            output_patch_ptr += st.channels;
+          }
+        }
+      }
+    };
+    KERNEL_HANDLE_ERROR(
+      CpuKernelUtils::ParallelFor(ctx, st.out_height, st.out_height / max_core_num, shared_resize_area),
+      "ResizeArea Compute failed.");
+    return KERNEL_STATUS_OK;
+  }
+}
+
+template <typename T>
+uint32_t ResizeAreaCpuKernel::DoCompute(const ResizeAreaSt &st, std::vector<ResizeAreaCachedInterpolation> &x_interps,
+                                        int64_t kKnownNumChannels, CpuKernelContext &ctx) {
   auto input_ptr = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto output_ptr = reinterpret_cast<float *>(ctx.Output(0)->GetData());
   int64_t data_num = ctx.Input(0)->NumElements();
   float scale = 1.0 / (st.height_scale * st.width_scale);
 
   if (data_num >= kParallelDataNum) {
-    uint32_t min_core_num = 1;
-    uint32_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx));
-    if (max_core_num > st.out_height) {
-      max_core_num = st.out_height;
-    }
-    for (size_t b = 0; b < st.batch_size; ++b) {
-      auto shared_resize_area = [&](size_t start, size_t end) {
-        // compute the weight of pixels in columns
-        for (size_t y = start; y < end; ++y) {
-          const float transit_y0 = y * st.height_scale;
-          const float transit_y1 = (y + 1) * st.height_scale;
-          // The start and end height indices of all the cells that could
-          // contribute to the target cell.
-          const int64_t y_start = std::floor(transit_y0);
-          const int64_t y_end = std::ceil(transit_y1);
-          std::vector<float> y_scales;
-          std::vector<const T *> y_ptrs;
-          y_scales.clear();
-          y_ptrs.clear();
-          for (int64_t i = y_start; i < y_end; ++i) {
-            float scale_y;
-            if (i < transit_y0) {
-              scale_y = (i + 1 > transit_y1 ? st.height_scale : i + 1 - transit_y0);
-            } else {
-              scale_y = (i + 1 > transit_y1 ? transit_y1 - i : 1.0);
-            }
-            y_scales.push_back(scale_y);
-            y_ptrs.push_back(input_ptr + (b * st.in_height * st.in_width * st.channels +
-                                          Bound(i, st.in_height) * st.in_width * st.channels));
-          }
-          float *output_patch_ptr =
-            output_ptr + (b * st.out_height * st.out_width * st.channels + y * st.out_width * st.channels);
-          if (kKnownNumChannels == kIndex3) {
-            for (size_t x = 0; x < st.out_width; ++x) {
-              const ResizeAreaCachedInterpolation &x_interp = x_interps[x];
-              if (x_interp.needs_bounding) {
-                ComputePatchSumOf3Channels<true>(scale, st, y_ptrs, y_scales, x_interp, output_patch_ptr);
-              } else {
-                ComputePatchSumOf3Channels<false>(scale, st, y_ptrs, y_scales, x_interp, output_patch_ptr);
-              }
-              output_patch_ptr += kIndex3;
-            }
-          } else {
-            for (size_t x = 0; x < st.out_width; ++x) {
-              const ResizeAreaCachedInterpolation &x_interp = x_interps[x];
-              if (x_interp.needs_bounding) {
-                ComputePatchSum<true>(scale, st, y_ptrs, y_scales, x_interp, output_patch_ptr);
-              } else {
-                ComputePatchSum<false>(scale, st, y_ptrs, y_scales, x_interp, output_patch_ptr);
-              }
-              output_patch_ptr += st.channels;
-            }
-          }
-        }
-      };
-      CpuKernelUtils::ParallelFor(ctx, st.out_height, st.out_height / max_core_num, shared_resize_area);
+    uint32_t ret = DoComputeParallel(ctx, st, input_ptr, output_ptr, kKnownNumChannels, x_interps, scale);
+    if (ret != KERNEL_STATUS_OK) {
+      return ret;
     }
   } else {
     std::vector<float> y_scales;
@@ -245,10 +257,10 @@ void ResizeAreaCpuKernel::ComputePatchSumOf3Channels(float scale, const ResizeAr
 
     if (x_interp.start + 1 != x_interp.end) {
       for (size_t x = x_interp.start + 1; x < x_interp.end - 1; ++x) {
-        int64_t ofs = 3 * BOUND_IF_NEEDED(x, st.in_width);
-        sum_y_0 += static_cast<float>(ptr[ofs + 0]);
-        sum_y_1 += static_cast<float>(ptr[ofs + 1]);
-        sum_y_2 += static_cast<float>(ptr[ofs + kIndex2]);
+        int64_t offset = 3 * BOUND_IF_NEEDED(x, st.in_width);
+        sum_y_0 += static_cast<float>(ptr[offset + 0]);
+        sum_y_1 += static_cast<float>(ptr[offset + 1]);
+        sum_y_2 += static_cast<float>(ptr[offset + kIndex2]);
       }
       scale_x = x_interp.end_minus_one_scale;
       offset = 3 * BOUND_IF_NEEDED(x_interp.end - 1, st.in_width);
