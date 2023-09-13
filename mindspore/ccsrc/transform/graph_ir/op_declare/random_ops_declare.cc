@@ -118,7 +118,7 @@ CUST_ATTR_MAP(Dropout2D) = {{"keep_prob", ATTR_DESC(keep_prob, AnyTraits<float>(
 CUST_OUTPUT_MAP(Dropout2D) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(mask)}};
 REG_ADPT_DESC(Dropout2D, kNameDropout2D, CUST_ADPT_DESC(Dropout2D))
 
-//LogUniformCandidateSampler
+// LogUniformCandidateSampler
 INPUT_MAP(LogUniformCandidateSampler) = {{1, INPUT_DESC(true_classes)}};
 ATTR_MAP(LogUniformCandidateSampler) = {{"num_true", ATTR_DESC(num_true, AnyTraits<int64_t>())},
                                         {"num_sampled", ATTR_DESC(num_sampled, AnyTraits<int64_t>())},
@@ -130,5 +130,4 @@ OUTPUT_MAP(LogUniformCandidateSampler) = {{0, OUTPUT_DESC(sampled_candidates)},
                                           {1, OUTPUT_DESC(true_expected_count)},
                                           {2, OUTPUT_DESC(sampled_expected_count)}};
 REG_ADPT_DESC(LogUniformCandidateSampler, kLogUniformCandidateSamplerOpName, ADPT_DESC(LogUniformCandidateSampler))
-
 }  // namespace mindspore::transform
