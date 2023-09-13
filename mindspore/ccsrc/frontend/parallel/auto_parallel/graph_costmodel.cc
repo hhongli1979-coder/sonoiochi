@@ -739,7 +739,8 @@ Status CostGraph::SearchStrategyForMultiNodeFinalGraph(const std::vector<Operato
       u->SetSelectedStrategyAndCost(decision_f->u_strategy_, decision_f->u_cost_);
       MS_LOG(INFO) << "Searching the strategy for the component " << k << " final graph ended.";
     } else if (connected_components[k]->GetOperators().size() == 2) {
-      OperatorInfoPtr u = nullptr, v = nullptr;
+      OperatorInfoPtr u = nullptr;
+      OperatorInfoPtr v = nullptr;
       auto first_op = connected_components[k]->GetOperators()[0];
       auto second_op = connected_components[k]->GetOperators()[1];
       MS_EXCEPTION_IF_NULL(first_op);

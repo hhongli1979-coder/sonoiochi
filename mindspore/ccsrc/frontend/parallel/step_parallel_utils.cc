@@ -931,7 +931,7 @@ bool IsSplittableOperator(const std::string &op_name) {
      POPULATION_COUNT, IDENTITY, BESSELI0, BESSELI1, BESSELJ0, BESSELJ1, CUM_MAX, CUM_MIN, HYPOT, IGAMMA, IGAMMAC,
      LEFT_SHIFT, RIGHT_SHIFT, NEXT_AFTER, ZETA, REVERSEV2, LGAMMA, TRUNC, BETAINC, GCD, CHOLESKY, CONV3D, MAXPOOL_3D,
      AVGPOOL_3D, FILLV2, FAKE_QUANT_PER_LAYER, FAKE_QUANT_PER_CHANNEL, MIN_MAX_UPDATE_PER_LAYER,
-     MIN_MAX_UPDATE_PER_CHANNEL};
+     MIN_MAX_UPDATE_PER_CHANNEL, MOE_FFN};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -1012,7 +1012,7 @@ OperatorInfoPtr OperatorInstanceByName(const std::string &name, const PrimitiveA
       (attrs.find(KAttrAsLossDivisor) == attrs.end() || attrs.find(KAttrDevMatrixShape) == attrs.end() ||
        attrs.find(KAttrInputsTensorMap) == attrs.end() || attrs.find(KAttrOutputsTensorMap) == attrs.end())) {
     MS_LOG(WARNING) << "The attr for parallelization settings is not found in the custom op."
-                    << "To enable auto parallelization, set the attrs includeing [" << KAttrAsLossDivisor << ", "
+                    << "To enable auto parallelization, set the attrs including [" << KAttrAsLossDivisor << ", "
                     << KAttrDevMatrixShape << ", " << KAttrInputsTensorMap << ", " << KAttrOutputsTensorMap << "]";
     return nullptr;
   }

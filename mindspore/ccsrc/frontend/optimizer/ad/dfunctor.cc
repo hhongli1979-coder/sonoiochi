@@ -339,7 +339,8 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
 
 // Map a morphism.
 AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
-  MS_LOG(DEBUG) << "start MapMorphism:" << morph->DebugString(4);
+  constexpr int recursive_level = 4;
+  MS_LOG(DEBUG) << "start MapMorphism:" << morph->DebugString(recursive_level);
   // MapMorphism All type except CNode should already be mapped by MapObject.
   if (!morph->isa<CNode>()) {
     return nullptr;
@@ -1013,7 +1014,7 @@ static void RemovePrimalUpdateStates(const FuncGraphManagerPtr &manager, const C
   // Remove UpdateStates by replace them with their monad input.
   for (auto &update_state : update_states) {
     auto &input_monad = update_state->inputs().at(1);
-    manager->Replace(update_state, input_monad);
+    (void)manager->Replace(update_state, input_monad);
   }
 }
 

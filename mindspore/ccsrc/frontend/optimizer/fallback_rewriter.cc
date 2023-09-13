@@ -1011,7 +1011,7 @@ class AfterOptARewriter : public BaseRewriter {
 
   // MakeList(x1, x2, ...) --> PyExecute('[x1, x2, ...]', ...)
   AnfNodePtr ConvertMakeList(const CNodePtr &node) const {
-    if (!fallback::EnableFallbackList()) {
+    if (!fallback::EnableFallbackListDictInplace()) {
       return nullptr;
     }
 
@@ -1060,7 +1060,7 @@ class AfterOptARewriter : public BaseRewriter {
 
     res->set_debug_info(node->debug_info());
 
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
     if (!allow_runtime_compile) {
       // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
       // be inferred as AbstractAny.
@@ -1074,7 +1074,7 @@ class AfterOptARewriter : public BaseRewriter {
 
   // x.extend(y) --> PyExecute(_jit_fallback_list_inplace_extend(x, y))
   AnfNodePtr ConvertListInplaceExtend(const CNodePtr &node) const {
-    if (!fallback::EnableFallbackList()) {
+    if (!fallback::EnableFallbackListDictInplace()) {
       return nullptr;
     }
     auto abs = node->abstract();
@@ -1126,7 +1126,7 @@ class AfterOptARewriter : public BaseRewriter {
 
     res->set_debug_info(node->debug_info());
 
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
     if (!allow_runtime_compile) {
       // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
       // be inferred as AbstractAny.
@@ -1140,7 +1140,7 @@ class AfterOptARewriter : public BaseRewriter {
 
   // x.insert(index, y) --> PyExecute(_jit_fallback_list_inplace_insert(x, index, y))
   AnfNodePtr ConvertDictInplaceSetItem(const CNodePtr &node) const {
-    if (!fallback::EnableFallbackList()) {
+    if (!fallback::EnableFallbackListDictInplace()) {
       return nullptr;
     }
     auto abs = node->abstract();
@@ -1195,7 +1195,7 @@ class AfterOptARewriter : public BaseRewriter {
 
   // x.pop(index) --> PyExecute(_jit_fallback_list_inplace_pop(x, index, y))
   AnfNodePtr ConvertListInplacePop(const CNodePtr &node) const {
-    if (!fallback::EnableFallbackList()) {
+    if (!fallback::EnableFallbackListDictInplace()) {
       return nullptr;
     }
 
@@ -1248,7 +1248,7 @@ class AfterOptARewriter : public BaseRewriter {
 
     res->set_debug_info(node->debug_info());
 
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
     if (!allow_runtime_compile) {
       // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
       // be inferred as AbstractAny.
@@ -1262,7 +1262,7 @@ class AfterOptARewriter : public BaseRewriter {
 
   // x.reverse() --> PyExecute(_jit_fallback_list_inplace_reverse(x))
   AnfNodePtr ConvertListInplaceReverse(const CNodePtr &node) const {
-    if (!fallback::EnableFallbackList()) {
+    if (!fallback::EnableFallbackListDictInplace()) {
       return nullptr;
     }
     auto abs = node->abstract();
@@ -1309,7 +1309,7 @@ class AfterOptARewriter : public BaseRewriter {
 
     res->set_debug_info(node->debug_info());
 
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
     if (!allow_runtime_compile) {
       // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
       // be inferred as AbstractAny.
@@ -1327,7 +1327,7 @@ class AfterOptARewriter : public BaseRewriter {
     if (!allow_fallback_runtime) {
       return nullptr;
     }
-    static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") == "1";
+    static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST_DICT_INPLACE") == "1";
     if (!allow_inplace_ops) {
       return nullptr;
     }
@@ -1363,7 +1363,7 @@ class AfterOptARewriter : public BaseRewriter {
     auto list_abs = abs->cast<abstract::AbstractListPtr>();
     MS_EXCEPTION_IF_NULL(list_abs);
 
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
     if (!allow_runtime_compile) {
       // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
       // be inferred as AbstractAny.
@@ -1377,7 +1377,7 @@ class AfterOptARewriter : public BaseRewriter {
 
   // data[key] = target --> PyExecute(_jit_fallback_dict_inplace_setitem(data, key, target))
   AnfNodePtr ConvertListInplaceInsert(const CNodePtr &node) const {
-    if (!fallback::EnableFallbackList()) {
+    if (!fallback::EnableFallbackListDictInplace()) {
       return nullptr;
     }
     auto abs = node->abstract();
@@ -1433,7 +1433,7 @@ class AfterOptARewriter : public BaseRewriter {
 
     res->set_debug_info(node->debug_info());
 
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
     if (!allow_runtime_compile) {
       // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
       // be inferred as AbstractAny.
@@ -1477,8 +1477,7 @@ class AfterOptARewriter : public BaseRewriter {
     }
     auto target_node = node_inputs[target_index];
     auto target_abs = target_node->abstract();
-    MS_EXCEPTION_IF_NULL(target_abs);
-    if (target_abs->BuildValue() != kValueAny) {
+    if (target_abs == nullptr || target_abs->BuildValue() != kValueAny) {
       return nullptr;
     }
 
@@ -1989,7 +1988,7 @@ class AfterOptARewriter : public BaseRewriter {
   }
 
   bool IsValueListWithInplace(const ValueNodePtr &value_node) const {
-    if (!fallback::EnableFallbackList()) {
+    if (!fallback::EnableFallbackListDictInplace()) {
       return false;
     }
 
@@ -2305,7 +2304,7 @@ class AfterOptARewriter : public BaseRewriter {
     auto list_obj_str = list_obj_str_prefix + list_obj_id + "_";
     auto res = fallback::ConvertPyObjectToPyExecute(fg, list_obj_str, list_object, value_node, false);
 
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
     if (!allow_runtime_compile) {
       // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
       // be inferred as AbstractAny.

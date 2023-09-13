@@ -33,8 +33,8 @@
 namespace mindspore {
 namespace compile {
 namespace {
-constexpr const char kNodeCloseFollowing[] = "node_close_following";
-constexpr const char kNodeWithoutOutput[] = "node_without_output";
+constexpr const char kOnlySupport2DiffTarget[] = "Only support two different target";
+const size_t kMaxDiffTargetNum = 2;
 
 std::string GetOtherTarget(const std::vector<AnfNodePtr> &nodes) {
   auto context_ptr = MsContext::GetInstance();
@@ -51,6 +51,28 @@ std::string GetOtherTarget(const std::vector<AnfNodePtr> &nodes) {
     }
   }
   return "";
+}
+
+void CheckDiffTargetNum(const std::vector<AnfNodePtr> &nodes) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string default_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  std::set<std::string> target_set;
+  (void)target_set.emplace(default_target);
+  for (auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    std::string cur_target = GetCNodeTarget(node);
+    if (target_set.find(cur_target) != target_set.end()) {
+      (void)target_set.emplace(cur_target);
+    }
+  }
+
+  if (target_set.size() > kMaxDiffTargetNum) {
+    MS_LOG(EXCEPTION) << kOnlySupport2DiffTarget;
+  }
 }
 
 void CalcNodeRefCount(const FuncGraphPtr &graph, std::map<AnfNodePtr, size_t> *nodes_ref) {
@@ -211,7 +233,7 @@ std::vector<AnfNodePtr> SplitSort(const FuncGraphPtr &graph, const std::string &
         next_to_visit.push(input);
         next_target = input_target;
       } else {
-        MS_LOG(EXCEPTION) << "Only support two different target";
+        MS_LOG(EXCEPTION) << kOnlySupport2DiffTarget;
       }
     }
   }
@@ -626,12 +648,12 @@ void ProcessCloseFollowing(const FuncGraphPtr &graph, const AnfNodePtr &cut_node
   static const bool is_enable_ge = context_ptr->backend_policy() == "ge";
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  static const auto is_cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
+  const auto is_cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
   if (!is_enable_ge || !is_cell_reuse) {
     return;
   }
   auto cnode = dyn_cast_ptr<CNode>(cut_node);
-  if (cnode == nullptr || !cnode->HasPrimalAttr(kNodeWithoutOutput)) {
+  if (cnode == nullptr || !cnode->HasPrimalAttr(kAttrNodeWithoutOutput)) {
     return;
   }
 
@@ -660,7 +682,7 @@ void ProcessCloseFollowing(const FuncGraphPtr &graph, const AnfNodePtr &cut_node
         continue;
       }
       auto next_cnode = dyn_cast_ptr<CNode>(next_node);
-      if (next_cnode != nullptr && next_cnode->HasPrimalAttr(kNodeCloseFollowing)) {
+      if (next_cnode != nullptr && next_cnode->HasPrimalAttr(kAttrNodeCloseFollowing)) {
         node_queue.push(next_node);
       }
     }
@@ -671,7 +693,10 @@ void ProcessCloseFollowing(const FuncGraphPtr &graph, const AnfNodePtr &cut_node
     if (top_cnode == nullptr) {
       continue;
     }
-    for (auto &next : top_cnode->inputs()) {
+    const auto &inputs = top_cnode->inputs();
+    for (auto iter = inputs.begin() + 1; iter != inputs.end(); iter++) {
+      const auto &next = *iter;
+      MS_EXCEPTION_IF_NULL(next);
       if (next->seen_ == seen) {
         continue;
       }
@@ -700,7 +725,13 @@ bool GraphPartition::IsCut(const AnfNodePtr &node) {
       if (common::AnfAlgo::HasNodeAttr(kAttrJitCallNode, cnode)) {
         return false;
       }
+      if (IsPrimitiveCNode(fn, prim::kPrimSwitch) && fn->cast<CNodePtr>()->HasPrimalAttr(kAttrNotCut)) {
+        return false;
+      }
       return true;
+    }
+    if (cnode->HasPrimalAttr(kAttrNotCut)) {
+      return false;
     }
     auto node_prim = GetValueNode<PrimitivePtr>(fn);
     for (auto &prim : cut_list_) {
@@ -727,7 +758,7 @@ bool GraphPartition::IsCut(const AnfNodePtr &node) {
 
 namespace {
 bool IsAnyTypeCut(const AnfNodePtr &node) {
-  return common::GetEnv("MS_RUNTIME_COMPILE") == "1" &&
+  return common::GetEnv("MS_RUNTIME_COMPILE") != "1" &&
          common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPyExecute) && common::AnfAlgo::IsAnyTypeOutput(node);
 }
 }  // namespace
@@ -755,6 +786,7 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
     nodes = ReorderVirtualNode(nodes, prim::kPrimTupleGetItem);
     nodes = ReorderVirtualNode(nodes, prim::kPrimDepend);
   }
+  CheckDiffTargetNum(nodes);
   std::vector<GraphSegmentPtr> segments;
   std::vector<AnfNodePtr> segment_nodes;
   std::map<AnfNodePtr, GraphSegmentPtr> node_to_segment;

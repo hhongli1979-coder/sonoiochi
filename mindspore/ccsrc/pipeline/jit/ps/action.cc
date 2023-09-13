@@ -35,6 +35,7 @@
 #include "include/common/utils/utils.h"
 #include "abstract/abstract_value.h"
 #include "include/common/utils/parallel_context.h"
+#include "frontend/operator/composite/composite.h"
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
 #include "frontend/parallel/step_parallel_utils.h"
@@ -172,7 +173,9 @@ void TaskEmitActionForMindRT(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   // Get the mindRT backend.
   auto bc_ptr = resource->GetBackend();
-  compile::set_infer_handler([](const py::object &obj, ValuePtr *value) { return parse::ConvertData(obj, value); });
+  // In pyexecute kernel, the input data would be stored in user data which is a python object, this converter
+  // is used to convert user data to device ptr in device address.
+  compile::set_pydata_converter([](const py::object &obj, ValuePtr *value) { return parse::ConvertData(obj, value); });
   auto mindrt_bc_ptr = std::dynamic_pointer_cast<compile::MindRTBackend>(bc_ptr);
   MS_EXCEPTION_IF_NULL(mindrt_bc_ptr);
   MS_EXCEPTION_IF_NULL(resource->func_graph());
@@ -334,18 +337,21 @@ bool ParseAction(const ResourcePtr &resource) {
   parse::Parser::InitParserEnvironment(input);
   parse::Parser::EnableDeferResolve(false);
   py::module path = py::module::import("os.path");
-  std::string dir = path.attr("dirname")(py::globals()["__file__"]).cast<std::string>();
+  auto dir = path.attr("dirname")(py::globals()["__file__"]).cast<std::string>();
 
   python_adapter::set_python_env_flag(true);
   python_adapter::SetPythonPath(dir);
 
-  ValuePtr converted_ret = nullptr;
-  bool converted = parse::ConvertData(input, &converted_ret, true);
-  if (!converted) {
+  ValuePtrList args_value_list;
+  (void)std::transform(resource->args_abs().begin(), resource->args_abs().end(), std::back_inserter(args_value_list),
+                       [](const AbstractBasePtr &abs) { return abs->BuildValue(); });
+  parse::DataConverter data_converter(args_value_list, true);
+  auto converted_ret = data_converter.ConvertData(input);
+  if (converted_ret == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Attribute convert error with type:" << std::string(py::str(input));
   }
 
-  FuncGraphPtr top_graph = converted_ret->cast<FuncGraphPtr>();
+  auto top_graph = converted_ret->cast<FuncGraphPtr>();
   if (top_graph == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
   }
@@ -567,9 +573,6 @@ bool GraphReusingAction(const ResourcePtr &resource) {
   bool cell_reused = false;
   for (const auto &[cell_key, graphs] : obj_map) {
     MS_LOG(DEBUG) << "Start to handle the reusable graph: " << cell_key << ", size: " << graphs.size();
-    if (graphs.size() <= 1) {
-      continue;
-    }
     const auto &fg = graphs[0];
     // fg->parameter_obj_nodes().empty() have been handled by combine like.
     if (!fg->parameter_obj_nodes().empty()) {
@@ -591,18 +594,72 @@ bool GraphReusingAction(const ResourcePtr &resource) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   static const bool enable_ge = context->backend_policy() == "ge";
+  context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   if (cell_reused) {
-    auto cell_reuse_level = enable_ge ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
+    const auto cell_reuse_level = enable_ge ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
     context->SetCellReuseLevel(cell_reuse_level);
   }
   return true;
 }
 
+// Used for excluding the func graphs in VMap.
+bool UsedByVmap(const FuncGraphPtr &func_graph) {
+  const auto &cnodes_index = func_graph->func_graph_cnodes_index();
+  if (cnodes_index.empty()) {
+    return false;
+  }
+  const auto matcher = [&func_graph](const std::pair<const CNodeIndexPairPtr, int64_t> &cnode_index) {
+    const auto &cnode = cnode_index.first->first;
+    const auto &vmap_meta = GetCNodeValueWithoutDoSignature(cnode);
+    if (vmap_meta != nullptr && vmap_meta->isa<prim::VmapOperation>()) {
+      MS_LOG(DEBUG) << "Found VMap CNode: " << cnode->DebugString();
+      return true;
+    }
+    // The func graph is used in MakeTuple or UnpackGraph.
+    const auto user_matcher = [](const FuncGraphPtr &func_graph, const AnfNodePtr &cnode) {
+      auto manager = func_graph->manager();
+      MS_EXCEPTION_IF_NULL(manager);
+      auto &users = manager->node_users()[cnode];
+      for (const auto &user : users) {
+        const auto &user_vmap_meta = GetCNodeValueWithoutDoSignature(user.first);
+        if (user_vmap_meta != nullptr && user_vmap_meta->isa<prim::VmapOperation>()) {
+          MS_LOG(DEBUG) << "Found VMap CNode: " << user.first->DebugString();
+          return true;
+        }
+      }
+      return false;
+    };
+    const auto unpack_graph_prim = GetCNodePrimitive(cnode);
+    if (unpack_graph_prim != nullptr && unpack_graph_prim->isa<prim::UnpackGraphPrimitive>()) {
+      return user_matcher(func_graph, cnode);
+    }
+    if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
+      return user_matcher(func_graph, cnode);
+    }
+    // Deal with F.vmap(fn, ...) in construct().
+    // Not check fn passed from nested func graph calls.
+    if (cnode_index.first->second == 1) {
+      const auto vmap_func = GetCNodeFuncGraph(cnode);
+      if (vmap_func == nullptr) {
+        return false;
+      }
+      auto first_param = vmap_func->parameters()[0];
+      return user_matcher(func_graph, first_param);
+    }
+    return false;
+  };
+  return std::any_of(cnodes_index.cbegin(), cnodes_index.cend(), matcher);
+}
+
 bool PreCConvAction(const ResourcePtr &resource) {
+  static const bool enable_pre_lift = (common::GetEnv("MS_DEV_PRE_LIFT") == "1");
+  if (!enable_pre_lift) {
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(resource);
   MS_EXCEPTION_IF_NULL(resource->func_graph());
   FuncGraphPtr func_graph = resource->func_graph();
-  FuncGraphPtr new_fg = LiftingClone(func_graph, false);
+  FuncGraphPtr new_fg = LiftingClone(func_graph, false, UsedByVmap);
   resource->set_func_graph(new_fg);
   return GradPartialTransformPass(resource);
 }
@@ -1283,7 +1340,7 @@ bool TaskEmitAction(const ResourcePtr &resource) {
   SetRunMode(resource);
   auto bc_ptr = resource->GetBackend();
   MS_EXCEPTION_IF_NULL(bc_ptr);
-  std::string backend = context_ptr->backend_policy();
+  const auto &backend = context_ptr->backend_policy();
   // The graph compiling of mindRT.
   if ((backend == kMsConvert || backend == kGeVm) && context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     TaskEmitActionForMindRT(resource);
@@ -1528,10 +1585,8 @@ static std::vector<ActionItem> CommonPipeline() {
   // Make the reusable cell to be the reusable function graph
   (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
   (void)actions.emplace_back(std::make_pair(kMetaUnpackPrepare, MetaUnpackPrepareAction));
-  static const bool enable_pre_lift = (common::GetEnv("MS_DEV_PRE_LIFT") == "1");
-  if (enable_pre_lift) {
-    (void)actions.emplace_back(std::make_pair(kPreCConv, PreCConvAction));
-  }
+  // Pre-Lift the func graphs.
+  (void)actions.emplace_back(std::make_pair(kPreCConv, PreCConvAction));
   // Evaluate type and shape, and specialize.
   (void)actions.emplace_back(std::make_pair(kAbstractSpecialize, AbstractSpecializeAction));
   // PackFunc Expand.

@@ -34,6 +34,7 @@
 #include "utils/anf_utils.h"
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
+#include "plugin/device/ascend/hal/device/ascend_kernel_task.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "plugin/device/ascend/optimizer/ascend_backend_optimization.h"
 #include "include/backend/optimizer/helper.h"
@@ -241,6 +242,18 @@ bool GraphWithNoRealKernel(const KernelGraphPtr &kernel_graph) {
   }
   return true;
 }
+
+pynative::KernelTaskPtr GetTaskByTaskType(const pynative::KernelTaskType &task_type,
+                                          const std::shared_ptr<pynative::KernelTaskContext> &context) {
+  switch (task_type) {
+    case pynative::KernelTaskType::kCONTIGUOUS_TASK:
+      return std::make_shared<AscendContiguousKernelTask>(context);
+    case pynative::KernelTaskType::kCOPY_TASK:
+      return std::make_shared<AscendCopyWithSliceKernelTask>(context);
+    default:
+      MS_LOG(EXCEPTION) << "KernelTaskType is invalid, task_type:" << task_type;
+  }
+}
 }  // namespace
 
 void GeKernelExecutor::Initialize() {
@@ -289,8 +302,8 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   for (const auto &kernel : kernels) {
     auto [kernel_type, kernel_info_list] = QueryKernelType(kernel);
     if (kernel_type == KernelType::UNKNOWN_KERNEL_TYPE) {
-      MS_LOG(EXCEPTION) << "Query kernel type failed, node name: " << kernel->fullname_with_scope()
-                        << ", node info: " << kernel->DebugString();
+      MS_EXCEPTION(TypeError) << "Query kernel type failed, node name: " << kernel->fullname_with_scope()
+                              << ", node info: " << kernel->DebugString();
     }
     // in this func, no select process, acl/aicpu/host kernel may not support pre node's format.
     GenerateKernelBuildInfo(kernel, kernel_type);
@@ -485,4 +498,23 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
   // for PyNative Sync Run mode
   return PySyncRuning();
 }
+
+bool GeKernelExecutor::ExecuteKernelTask(const pynative::KernelTaskType &task_type,
+                                         const device::DeviceAddressPtrList &input_addr_list,
+                                         const TensorStorageInfoPtrList &input_storage_list,
+                                         const device::DeviceAddressPtrList &output_addr_list) const {
+  auto stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
+
+  auto task_context = std::make_shared<pynative::KernelTaskContext>(device_context_, input_addr_list,
+                                                                    input_storage_list, output_addr_list, stream);
+
+  auto task = GetTaskByTaskType(task_type, task_context);
+  MS_EXCEPTION_IF_NULL(task);
+  auto ret = task->RunWithRet();
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Exec task failed, task_type:" << task_type;
+  }
+  return ret;
+}
+
 }  // namespace mindspore::device::ascend

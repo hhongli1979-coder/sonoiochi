@@ -2827,7 +2827,7 @@ class NLLLoss(Primitive):
     r"""
     Gets the negative log likelihood loss between logits and labels.
 
-    The nll loss with reduction=none can be described as:
+    The nll loss with :math:`reduction = none` can be described as:
 
     .. math::
 
@@ -2838,7 +2838,7 @@ class NLLLoss(Primitive):
     where :math:`x` is the logits, :math:`t` is the labels, :math:`w` is the weight,
     N is the batch size, :math:`c` belonging to [0, C-1] is class index, where :math:`C` is the number of classes.
 
-    If reduction is not ``'none'`` (default ``'mean'`` ), then
+    If :math:`reduction \neq none` (default ``'mean'`` ), then
 
     .. math::
 
@@ -7143,7 +7143,19 @@ class Dropout(PrimitiveWithCheck):
 
     Outputs:
         - **output** (Tensor) - With the same shape and data type as `x`.
-        - **mask** (Tensor) - With the same shape as `x`.
+        - **mask** (Tensor) - The mask applied to `x`.
+
+          - On GPU and CPU, `mask` has the same shape and data type as `x`.
+          - On Ascend, to achieve a better performance, it is denoted as a 1-D Tensor
+            with Uint8 data type. It has shape :math:`(byte\_counts, )` where :math:`byte\_counts` is the
+            number of bytes needed to mask the input `x`, :math:`byte\_counts` is calculated using the
+            following formula:
+
+            .. math::
+
+                byte\_counts = \text{ceil}(\text{cumprod}(x.shape) / 128) * 16
+
+            If shape of `x` is :math:`(2, 3, 4, 5, 6)`, the shape of `mask` will be :math:`(96, )`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -8161,28 +8173,28 @@ class Conv3D(Primitive):
         >>> output = conv3d(x, weight)
         >>> print(output.shape)
         (10, 40, 34, 34, 34)
-         >>> # case 5: dilation=(2, 4, 4), other parameters being default.
+         >>> # case 5: dilation=(1, 1, 1), other parameters being default.
         >>> x = Tensor(np.ones([10, 20, 32, 32, 32]), mindspore.float32)
         >>> weight = Tensor(np.ones([40, 20, 3, 3, 3]), mindspore.float32)
-        >>> conv3d = ops.Conv3D(out_channel=40, kernel_size=3, dilation=(2, 4, 4))
+        >>> conv3d = ops.Conv3D(out_channel=40, kernel_size=3, dilation=(1, 1, 1))
         >>> output = conv3d(x, weight)
         >>> print(output.shape)
-        (10, 40, 28, 24, 24)
-        >>> # case 6: group=4, other parameters being default.
-        >>> x = Tensor(np.ones([10, 80, 32, 32, 32]), mindspore.float32)
+        (10, 40, 30, 30, 30)
+        >>> # case 6: group=1, other parameters being default.
+        >>> x = Tensor(np.ones([10, 20, 32, 32, 32]), mindspore.float32)
         >>> weight = Tensor(np.ones([40, 20, 3, 3, 3]), mindspore.float32)
-        >>> conv3d = ops.Conv3D(out_channel=40, kernel_size=3, group=4)
+        >>> conv3d = ops.Conv3D(out_channel=40, kernel_size=3, group=1)
         >>> output = conv3d(x, weight)
         >>> print(output.shape)
         (10, 40, 30, 30, 30)
         >>> # case 7: All parameters are specified.
-        >>> x = Tensor(np.ones([10, 80, 32, 32, 32]), mindspore.float32)
+        >>> x = Tensor(np.ones([10, 20, 32, 32, 32]), mindspore.float32)
         >>> weight = Tensor(np.ones([40, 20, 3, 3, 3]), mindspore.float32)
         >>> conv3d = ops.Conv3D(out_channel=40, kernel_size=3, stride=(1, 2, 3), pad_mode="pad",
-        ...                     pad=2, dilation=(2, 4, 4), group=4)
+        ...                     pad=2, dilation=(1), group=1)
         >>> output = conv3d(x, weight)
         >>> print(output.shape)
-        (10, 40, 32, 14, 10)
+        (10, 40, 34, 17, 12)
     """
 
     @prim_attr_register
@@ -8938,7 +8950,9 @@ class Dilation2D(Primitive):
         self.pad_mode = validator.check_string(pad_mode, ['VALID', 'SAME', 'valid', 'same'], 'pad_mode', self.name)
         self.add_prim_attr('pad_mode', self.pad_mode.upper())
         self.stride = _check_format_stride_or_dilation("stride", stride, self.name, self.data_format)
-        if self.stride[2] < 1 or self.stride[2] > 255 or self.stride[3] < 1 or self.stride[3] > 255:
+        def is_in_range(x):
+            return 1 <= x <= 255
+        if not is_in_range(self.stride[2]) or not is_in_range(self.stride[3]):
             raise ValueError(f'For Dilation2D, size of stride is not supported, '
                              f'stride should be in the range of [1, 255], '
                              f'but got stride_h: `{self.stride[2]}`, stride_w: `{self.stride[3]}`.')

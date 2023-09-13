@@ -13,12 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "hsv_to_rgb.h"
+#include "cpu_kernel/ms_kernel/hsv_to_rgb.h"
 #include <cmath>
 #include <vector>
+#include <algorithm>
 
 #include "Eigen/Core"
-#include "cpu_kernel_utils.h"
+#include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -71,7 +72,9 @@ void HSVToRGBCpuKernel::ConvertOnePixel(T h, T s, T v, T *r, T *g, T *b) {
   T c = s * v;
   T m = v - c;
   T dh = h * 6;
-  T rr, gg, bb;
+  T rr;
+  T gg;
+  T bb;
   const int32_t h_category = static_cast<int32_t>(std::floor(dh));
   T fmodu = dh;
   if (fmodu <= 0 || fmodu >= 2) {
@@ -142,7 +145,7 @@ uint32_t HSVToRGBCpuKernel::HSVToRGBCheck(CpuKernelContext &ctx) {
 }
 
 template <typename T>
-uint32_t HSVToRGBCpuKernel::HSVToRGBCompute(CpuKernelContext &ctx) {
+uint32_t HSVToRGBCpuKernel::HSVToRGBCompute(const CpuKernelContext &ctx) {
   Tensor *input = ctx.Input(kFirstInputIndex);
   Tensor *output = ctx.Output(kFirstOutputIndex);
   T *input_ptr = reinterpret_cast<T *>(input->GetData());
@@ -172,7 +175,7 @@ uint32_t HSVToRGBCpuKernel::HSVToRGBCompute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t HSVToRGBCpuKernel::HSVToRGBComputeHalf(CpuKernelContext &ctx) {
+uint32_t HSVToRGBCpuKernel::HSVToRGBComputeHalf(const CpuKernelContext &ctx) {
   Tensor *input = ctx.Input(kFirstInputIndex);
   Tensor *output = ctx.Output(kFirstOutputIndex);
   Eigen::half *input_ptr = reinterpret_cast<Eigen::half *>(input->GetData());

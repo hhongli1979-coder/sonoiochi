@@ -276,7 +276,7 @@ AnfNodePtr MixedPrecisionCastHelper(const AnfNodePtr &source_node, const Abstrac
     auto x = node_type->cast_ptr<AbstractTensor>();
     MS_EXCEPTION_IF_NULL(x->element());
     MS_EXCEPTION_IF_NULL(x->element()->BuildType());
-    if (x->element()->BuildType()->isa<Float>()) {
+    if (x->element()->BuildType()->isa<Float>() || x->element()->BuildType()->isa<BFloat>()) {
       auto cast = prim::GetPythonOps("cast", "mindspore.ops.functional");
       MS_EXCEPTION_IF_NULL(cast);
       target_node = func_graph->NewCNodeAfter(source_node, {NewValueNode(cast), source_node, target_type});
@@ -391,20 +391,6 @@ void CheckTensorCondValid(const AbstractBasePtr &cond) {
       MS_LOG(ERROR) << "The condition value of control flow can be a tensor with one element, "
                     << "but got tensor with shape " << base_shape->ToString();
       MS_EXCEPTION(ValueError) << "The truth value of an array with more than one element is ambiguous.";
-    }
-  }
-}
-
-void SetVariableFlag(const AbstractBasePtr &abs) {
-  if (abs->isa<abstract::AbstractFunction>()) {
-    const auto &func_abs = abs->cast<abstract::AbstractFunctionPtr>();
-    MS_EXCEPTION_IF_NULL(func_abs);
-    auto closure_abs = func_abs->cast<abstract::FuncGraphAbstractClosurePtr>();
-    if (closure_abs) {
-      auto func = closure_abs->func_graph();
-      MS_EXCEPTION_IF_NULL(func);
-      func->set_is_tensor_condition_branch(true);
-      MS_LOG(DEBUG) << "Set is_tensor_condition_branch for func_graph:" << func->ToString();
     }
   }
 }
@@ -3151,8 +3137,7 @@ class RaiseEvaluator : public TransitionPrimEvaluator {
     MS_EXCEPTION_IF_NULL(cnode);
 
     // Return Any directly if meet variable condition or content.
-    std::vector<FuncGraphPtr> prev_graph;
-    bool is_variable_condition = raiseutils::HasVariableCondition(cur_graph, &prev_graph);
+    bool is_variable_condition = raiseutils::HasVariableCondition(cur_graph);
     auto &inputs = cnode->inputs();
     bool has_variable = false;
     size_t index_begin = 2;
