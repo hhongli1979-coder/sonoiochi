@@ -14,14 +14,19 @@
 # ============================================================================
 """LRScheduler."""
 from collections import Counter
-from mindspore import ops
+from bisect import bisect_right
+import math
+from mindspore import ops, Tensor, Parameter
 from mindspore.experimental.optim.optimizer import Optimizer
 from mindspore.common.api import jit_class
+import mindspore.common.dtype as mstype
+from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore import _checkparam as Validator
 
 __all__ = ['StepLR', 'LinearLR', 'LRScheduler', 'ExponentialLR', 'PolynomialLR', 'ChainedScheduler',
-           'MultiplicativeLR', 'ConstantLR', 'MultiStepLR', 'LambdaLR']
+           'MultiplicativeLR', 'ConstantLR', 'MultiStepLR', 'LambdaLR', 'SequentialLR',
+           'CyclicLR', 'CosineAnnealingWarmRestarts']
 
 
 @jit_class
