@@ -29,6 +29,7 @@ namespace kernel {
 namespace {
 constexpr int kDiagInputsNum = 1;
 constexpr int kDiagOutputsNum = 1;
+constexpr const char *kBatchRank = "batch_rank";
 }  // namespace
 
 std::vector<std::pair<KernelAttr, DiagGpuKernelMod::DiagLaunchFunc>> DiagGpuKernelMod::diag_func_list_ = {
@@ -65,11 +66,7 @@ std::vector<KernelAttr> DiagGpuKernelMod::GetOpSupport() {
   return support_list;
 }
 
-bool DiagGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                            const std::vector<KernelTensorPtr> &outputs) {
-  MS_EXCEPTION_IF_NULL(base_operator);
-  MS_EXCEPTION_IF_NULL(base_operator->GetPrim());
-  kernel_name_ = base_operator->GetPrim()->name();
+bool DiagGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   // Check the inputs and outputs num.
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kDiagInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kDiagOutputsNum, kernel_name_);
@@ -84,7 +81,7 @@ bool DiagGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vec
 
   // Get kernel launch function.
   kernel_launch_func_ = diag_func_list_[index].second;
-  batch_rank_ = base_operator->get_batch_rank();
+  batch_rank_ = primitive_->GetAttr(kBatchRank);
   return true;
 }
 
