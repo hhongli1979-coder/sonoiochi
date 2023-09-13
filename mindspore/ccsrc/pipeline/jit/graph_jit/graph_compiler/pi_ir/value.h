@@ -75,6 +75,8 @@ class Value : public Node {
   ~Value() override = default;
   JIT_DECLARE_PARENT(Value, Node);
 
+  bool operator==(const Value &other) { return value_.ptr() == other.value_.ptr(); }
+
   /**
    * \brief Get python object.
    *

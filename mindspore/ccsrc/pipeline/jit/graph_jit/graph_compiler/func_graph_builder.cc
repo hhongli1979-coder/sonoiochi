@@ -17,6 +17,7 @@
 #include "pipeline/jit/graph_jit/graph_compiler/func_graph_builder.h"
 #include <algorithm>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,6 +28,8 @@
 #include "ops/math_ops.h"
 #include "ops/sequence_ops.h"
 #include "ops/structure_ops.h"
+#include "pipeline/jit/graph_jit/graph_compiler/func_wrapper.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/ctrl_flow.h"
 #include "pipeline/jit/graph_jit/graph_compiler/pi_ir/custom_nodes.h"
 #include "pipeline/jit/graph_jit/graph_compiler/utils.h"
 #include "frontend/operator/composite/unpack_call.h"
@@ -50,6 +53,19 @@ FuncGraphPtr FuncGraphBuilder::BuildFuncGraph(const ir::FunctionNodePtr &func, c
 }
 
 FuncGraphPtr FuncGraphBuilder::Build(const py::tuple &args, const py::dict &kwargs) {
+  AnfNodePtrList anf_args;
+  bool broaden = func_->GetAttr("enable_tuple_broaden");
+  std::transform(args.begin(), args.end(), std::back_inserter(anf_args), [broaden](const py::handle &arg) {
+    auto node = GraphUtils::ConvertPythonObjectToAnfNode(py::cast<py::object>(arg));
+    node->set_abstract(GraphUtils::ArgsToAbstract(py::cast<py::object>(arg), GetValueNode<ValuePtr>(node), broaden));
+    return node;
+  });
+  AnfNodePtr anf_kwargs = GraphUtils::ConvertPythonObjectToAnfNode(kwargs);
+  anf_kwargs->set_abstract(GraphUtils::ArgsToAbstract(kwargs, GetValueNode<ValuePtr>(anf_kwargs), broaden));
+  return Build(anf_args, anf_kwargs);
+}
+
+FuncGraphPtr FuncGraphBuilder::Build(const AnfNodePtrList &args, const AnfNodePtr &kwargs) {
   func_graph_->debug_info()->set_name(func_->GetName());
   if (func_graph_->manager() == nullptr) {
     if (func_graph_mgr_ == nullptr) {
@@ -60,7 +76,8 @@ FuncGraphPtr FuncGraphBuilder::Build(const py::tuple &args, const py::dict &kwar
   }
   args_ = args;
   kwargs_ = kwargs;
-  enable_tuple_broaden_ = func_->GetAttr("enable_tuple_broaden");
+  // used for create sub function
+  func_->Sort();
   (void)Mutate(func_);
   parse::Parser::UpdateTopFuncGraph(func_graph_);
   return func_graph_;
@@ -107,14 +124,12 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::ParameterPtr &node) {
   auto category = node->GetCategory();
   // kwargs
   py::object object;
-  if (category == 3) {
-    object = kwargs_;
+  if (category == ir::Parameter::KEYWORD) {
+    param->set_abstract(kwargs_->abstract());
   } else {
     MS_EXCEPTION_IF_CHECK_FAIL(node->GetIndex() < args_.size(), "Parameter " + name + " has no arguments");
-    object = args_[node->GetIndex()];
+    param->set_abstract(args_[node->GetIndex()]->abstract());
   }
-  AnfNodePtr value = GraphUtils::ConvertPythonObjectToAnfNode(object);
-  param->set_abstract(GraphUtils::ArgsToAbstract(object, GetValueNode<ValuePtr>(value), enable_tuple_broaden_));
   auto defalut_value = node->GetDefaultValue();
   if (defalut_value != nullptr) {
     AnfNodePtr value_node = GetAnfNode(defalut_value);
@@ -127,8 +142,12 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::FunctionNodePtr &node) {
   func_graph_->set_has_vararg(node->HasVarArg());
   func_graph_->set_kwonlyargs_count(node->GetKwOnlyArgsCnt());
   func_graph_->set_has_kwarg(node->HasKwArg());
-  bool drop_param = node->GetAttr("is_method");
+  bool drop_param = node->IsMethod();
   for (auto &parameter : node->GetParameters()) {
+    auto name = parameter->cast<ir::ParameterPtr>()->GetName();
+    if (assigned_vars_.find(name) != assigned_vars_.end()) {
+      continue;
+    }
     parameter = Mutate(parameter);
     MS_EXCEPTION_IF_CHECK_FAIL(parameter->isa<MindNode>(), "Not Excepted value of parameter.");
     auto param = GetAnfNode(parameter)->cast<ParameterPtr>();
@@ -175,6 +194,86 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::ValuePtr &node) {
     GetValueNode<FuncGraphPtr>(value)->set_flag("is_load", true);
   }
   return std::make_shared<MindNode>(value);
+}
+
+ir::NodePtr FuncGraphBuilder::Mutate_(const ir::IfNodePtr &node) {
+  auto cond = node->GetCondition();
+  MS_EXCEPTION_IF_CHECK_FAIL(cond->isa<ir::JumpNode>(), cond->ToString() + " can't be a condition.");
+  auto jump = cond->cast<ir::JumpNodePtr>();
+  auto condition = Mutate(jump->GetCondition())->cast<MindNodePtr>()->GetAnfNode();
+  if (jump->GetOpCode() == POP_JUMP_IF_TRUE) {
+    condition = func_graph_->NewCNodeInOrder({GraphUtils::GetMetaFuncGraph(UNARY_NOT), condition});
+  }
+  auto _then = node->GetThen();
+  if (!_then.empty() && _then.back()->isa<ir::JumpNode>()) {
+    _then.pop_back();
+  }
+  const std::string prefix = func_->GetName() + "_sub_func_" + std::to_string(cond->GetOffset());
+  FuncWrapperPtr wrapper_then = std::make_shared<FuncWrapper>(prefix + "_true", _then);
+  auto outputs_then = wrapper_then->GetOutputs();
+  auto _else = node->GetElse();
+  if (!_else.empty() && _else.back()->isa<ir::JumpNode>()) {
+    _else.pop_back();
+  }
+  FuncWrapperPtr wrapper_else = std::make_shared<FuncWrapper>(prefix + "_false", _else);
+  auto outputs_else = wrapper_else->GetOutputs();
+  std::set<std::string> var_names;
+  std::vector<ir::ValuePtr> outputs;
+  std::for_each(outputs_then.begin(), outputs_then.end(), [&outputs, &var_names](const ir::ValuePtr &var) {
+    auto var_name = var->GetValue().cast<std::string>();
+    if (var_names.find(var_name) == var_names.end()) {
+      outputs.push_back(var);
+    }
+    var_names.insert(var_name);
+  });
+  std::for_each(outputs_else.begin(), outputs_else.end(), [&outputs, &var_names](const ir::ValuePtr &var) {
+    auto var_name = var->GetValue().cast<std::string>();
+    if (var_names.find(var_name) == var_names.end()) {
+      outputs.push_back(var);
+    }
+    var_names.insert(var_name);
+  });
+  wrapper_then->SpecifyOutputs(outputs);
+  wrapper_else->SpecifyOutputs(outputs);
+
+  ir::FunctionNodePtr func = wrapper_then->Wrapper();
+  FuncGraphBuilderPtr builder = std::make_shared<FuncGraphBuilder>(func);
+  AnfNodePtrList args;
+  std::transform(func->GetParameters().begin(), func->GetParameters().end(), std::back_inserter(args),
+                 [&builder, this](const ir::NodePtr &param) {
+                   auto name = param->cast<ir::ParameterPtr>()->GetName();
+                   MS_EXCEPTION_IF_CHECK_FAIL(assigned_vars_.find(name) != assigned_vars_.end(),
+                                              "Local var " + name + " is not defined.");
+                   builder->SpecifyLocalVarInitialValue(name, assigned_vars_.at(name));
+                   return assigned_vars_.at(name);
+                 });
+  auto graph_true = builder->Build(args, NewValueNode(kNone));
+
+  func = wrapper_else->Wrapper();
+  builder = std::make_shared<FuncGraphBuilder>(func);
+  args.clear();
+  std::transform(func->GetParameters().begin(), func->GetParameters().end(), std::back_inserter(args),
+                 [&builder, this](const ir::NodePtr &param) {
+                   auto name = param->cast<ir::ParameterPtr>()->GetName();
+                   MS_EXCEPTION_IF_CHECK_FAIL(assigned_vars_.find(name) != assigned_vars_.end(),
+                                              "Local var " + name + " is not defined.");
+                   builder->SpecifyLocalVarInitialValue(name, assigned_vars_.at(name));
+                   return assigned_vars_.at(name);
+                 });
+  auto graph_false = builder->Build(args, NewValueNode(kNone));
+  CNodePtr switch_node =
+    func_graph_->NewCNodeInOrder(prim::kPrimSwitch, {condition, NewValueNode(graph_true), NewValueNode(graph_false)});
+  CNodePtr call_switch = func_graph_->NewCNodeInOrder({switch_node});
+  size_t index = 0;
+  std::for_each(outputs.begin(), outputs.end(), [call_switch, &index, this](const ir::ValuePtr &value) {
+    const auto name = py::cast<std::string>(value->GetValue());
+    MS_EXCEPTION_IF_CHECK_FAIL(assigned_vars_.find(name) != assigned_vars_.end(),
+                               "Local var " + name + " is not defined.");
+    auto subscr = NewValueNode(std::make_shared<Int64Imm>(index));
+    assigned_vars_[name] =
+      func_graph_->NewCNodeInOrder({GraphUtils::GetMetaFuncGraph(BINARY_SUBSCR), call_switch, subscr});
+  });
+  return std::make_shared<MindNode>(call_switch);
 }
 
 ir::NodePtr FuncGraphBuilder::Mutate_(const ir::InvertNodePtr &node) {
