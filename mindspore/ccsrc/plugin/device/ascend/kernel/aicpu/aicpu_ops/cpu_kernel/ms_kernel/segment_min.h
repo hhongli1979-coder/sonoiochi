@@ -29,6 +29,8 @@ class SegmentMinCpuKernel : public CpuKernel {
   uint32_t Compute(CpuKernelContext &ctx) override;
 
  private:
+  template <typename T>
+  static uint32_t OutputInit(const CpuKernelContext &ctx, const uint64_t output_len, T *const output_data);
   template <class T1, class T2>
   static uint32_t SegmentMinCompute(CpuKernelContext &ctx);
   static uint32_t SegmentMinCheck(CpuKernelContext &ctx);
