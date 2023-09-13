@@ -17,17 +17,38 @@ import numpy as np
 import pytest
 
 import mindspore.nn as nn
-from mindspore import Tensor, Parameter
+from mindspore import Tensor, Parameter, Model
 from mindspore.common.api import _cell_graph_executor
 from mindspore.nn import TrainOneStepCell, WithLossCell
-from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell
+from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell, PipelineCell
 from mindspore.nn.optim import Adam, AdamWeightDecay, Lamb, Momentum
 from mindspore.ops import operations as P
 from mindspore import context
-
+from tests.dataset_mock import MindData
 
 def setup_function():
     context.set_auto_parallel_context(dataset_strategy="full_batch")
+
+
+class Dataset(MindData):
+    def __init__(self, predict, label, length=3):
+        super(Dataset, self).__init__(size=length)
+        self.predict = predict
+        self.label = label
+        self.index = 0
+        self.length = length
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.index >= self.length:
+            raise StopIteration
+        self.index += 1
+        return self.predict, self.label
+
+    def reset(self):
+        self.index = 0
 
 
 class Net(nn.Cell):
@@ -101,6 +122,48 @@ class Net4(nn.Cell):
     def construct(self, x, y):
         x = self.fc1(x, self.p1)
         x = self.fc2(x, self.p2)
+        return x - y
+
+
+class Stage0(nn.Cell):
+    def __init__(self, strategy1):
+        super(Stage0, self).__init__()
+        self.fc1 = P.MatMul().shard(strategy1)
+        self.p1 = Parameter(Tensor(np.ones([48, 48]).astype(np.float32)), name="weight1")
+
+    def construct(self, x):
+        x = self.fc1(x, self.p1)
+        return x
+
+class Stage1(nn.Cell):
+    def __init__(self, strategy2, strategy3):
+        super(Stage1, self).__init__()
+        self.fc2 = P.MatMul().shard(strategy2)
+        self.fc3 = P.MatMul().shard(strategy3)
+        self.p2 = Parameter(Tensor(np.ones([48, 16]).astype(np.float32)), name="weight2")
+
+    def construct(self, x, table, y):
+        x = self.fc2(x, table)
+        x = self.fc3(x, self.p2)
+
+        return x - y
+
+
+class NetWithSharedEmbedding(nn.Cell):
+    """Net definition"""
+
+    def __init__(self, strategy1, strategy2, strategy3):
+        super(NetWithSharedEmbedding, self).__init__()
+        self.stage0 = Stage0(strategy1)
+        self.stage0.pipeline_stage = 0
+        self.stage1 = Stage1(strategy2, strategy3)
+        self.stage1.pipeline_stage = 1
+
+
+
+    def construct(self, x, y):
+        x = self.stage0(x)
+        x = self.stage1(x, self.stage0.p1, y)
         return x - y
 
 
@@ -249,6 +312,25 @@ def test_lamb_split_fusion():
     train_network = TrainOneStepCell(net_with_loss, optimizer)
     _cell_graph_executor.compile(train_network, inputs, label)
     context.reset_auto_parallel_context()
+
+
+def test_shared_embedding_with_parallel_optimizer():
+    context.set_context(mode=context.GRAPH_MODE)
+    context.set_auto_parallel_context(device_num=8, enable_parallel_optimizer=True,
+                                      parallel_mode="semi_auto_parallel",
+                                      pipeline_stages=2,
+                                      parallel_optimizer_config={"optimizer_weight_shard_size": 4,
+                                                                 "parallel_optimizer_threshold": 0})
+    inputs = Tensor(np.ones([32, 48]).astype(np.float32))
+    label = Tensor(np.zeros([32, 16]).astype(np.float32))
+    net = NetWithSharedEmbedding(strategy1=((2, 1), (1, 1)),
+                                 strategy2=((2, 1), (1, 1)),
+                                 strategy3=((2, 1), (1, 1)))
+    dataset = Dataset(inputs, label)
+    optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
+    net = PipelineCell(net, 2)
+    model = Model(net, optimizer=optimizer)
+    model.train(2, dataset, dataset_sink_mode=False)
 
 
 def test_edge_case():
