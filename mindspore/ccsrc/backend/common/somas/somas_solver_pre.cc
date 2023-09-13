@@ -103,8 +103,12 @@ vector<TensorsDescMap> SomasSolverPre::CreateTensorsMaps(const TensorsDescMap &t
 }
 void FindBest(size_t total_sol, const vector<std::shared_ptr<SomasSolverCore>> &solvers, BestInfo *best_info) {
   MS_EXCEPTION_IF_NULL(best_info);
+  MS_LOG(ERROR) << "1111 total_sol: " << total_sol << ", solvers.size: " << solvers.size();
   for (size_t sol = 0; sol < total_sol; sol++) {
     auto &solver = solvers[sol];
+    MS_LOG(ERROR) << "1111 sol: " << sol << ", solver->upperbound:" << solver->GetUpperbound()
+                  << ", solver->algorithm_: " << solver->algorithm_ << ", best_info->best: " << best_info->best
+                  << ", best_info->worst: " << best_info->worst << ", best_info->best_algo: " << best_info->best_algo;
     auto &upperbound = solver->GetUpperbound();
     if (upperbound > best_info->worst) {
       best_info->worst = upperbound;
@@ -166,6 +170,10 @@ Status SomasSolverPre::Solving(const session::KernelGraph &graph, TensorsDescMap
     auto end = std::chrono::system_clock::now();
     size_t total_time = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
     auto &best_solver = solvers[best_info.best_sol];
+
+    for (size_t xxxx = 0; xxxx < solvers.size(); ++xxxx) {
+      MS_LOG(ERROR) << "somas solver [" << xxxx << "] is GetUpperbound is: " << solvers[xxxx]->GetUpperbound();
+    }
     for (auto &tensor : tensors) {
       *(tensor.second.get()) = *(vecTensorsMap[best_info.best_sol][tensor.first]);
     }
