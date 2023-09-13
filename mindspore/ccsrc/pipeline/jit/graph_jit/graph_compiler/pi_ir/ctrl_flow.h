@@ -161,7 +161,7 @@ class Parameter : public Node {
 
 using ParameterPtr = std::shared_ptr<Parameter>;
 
-using ParameterPtrArray = std::vector<ParameterPtr>;
+using ParameterPtrList = std::vector<ParameterPtr>;
 
 /// \brief FunctionNode is is the class which represent a python function or method
 class FunctionNode : public Node {
@@ -174,6 +174,16 @@ class FunctionNode : public Node {
    * \return The instance of function node.
    */
   explicit FunctionNode(const std::string &name) : name_(name) {}
+
+  /**
+   * \brief The constructor of function node.
+   *
+   * \param[in] name the name of function.
+   * \param[in] name the body of function.
+   *
+   * \return The instance of function node.
+   */
+  FunctionNode(const std::string &name, const NodePtrList &nodes) : name_(name), nodes_(nodes) {}
 
   // \brief Destructor.
   ~FunctionNode() override = default;
@@ -215,6 +225,18 @@ class FunctionNode : public Node {
    * \return the name of function.
    */
   const std::string &GetName() const { return name_; }
+
+  /**
+   * \brief Judgment whether the function is a method.
+   *
+   * \return the result of judgment.
+   */
+  bool IsMethod() const { return is_method_; }
+
+  /**
+   * \brief Mark the function is a method.
+   */
+  void MarkMethod() { is_method_ = true; }
 
   /**
    * \brief Get the count of positional args.
@@ -456,13 +478,13 @@ class FunctionNode : public Node {
   /// \brief The name of function.
   const std::string name_;
   /// \brief whether the node represents a method.
-  bool is_method_;
+  bool is_method_{false};
   /// \brief The count of positional args.
-  int pos_args_cnt_;
+  int pos_args_cnt_{0};
   /// \brief The count of keyword only args.
-  int kw_only_args_cnt_;
+  int kw_only_args_cnt_{0};
   /// \brief An integer encoding a number of flags for the function.
-  uint32_t flags_;
+  uint32_t flags_{0};
   /// \brief the attrs of function.
   std::map<std::string, bool> attrs_;
   /// \brief The parameters of function
@@ -472,9 +494,9 @@ class FunctionNode : public Node {
   /// \brief The name of the file where the function resides.
   std::vector<std::string> file_names_;
   /// \brief The number of the first line.
-  int first_line_no_;
+  int first_line_no_{0};
   /// \brief The size of stack.
-  int stack_size_;
+  int stack_size_{0};
 };
 
 using FunctionNodePtr = std::shared_ptr<FunctionNode>;
@@ -605,11 +627,11 @@ class IfNode : public Node {
    */
   std::string ToString() const override {
     std::string str = condition_jump_->ToString();
-    str += "%" + std::to_string(GetNodeId()) + " = If (%" + std::to_string(condition_jump_->GetNodeId()) + ") {";
+    str += "%" + std::to_string(GetNodeId()) + " = If (%" + std::to_string(condition_jump_->GetNodeId()) + ") {\n";
     for (const auto &node : then_) {
       str += node->ToString();
     }
-    str += "} else {";
+    str += "} else {\n";
     for (const auto &node : else_) {
       str += node->ToString();
     }

@@ -150,9 +150,11 @@ CallableGraph Compiler::Compile(const PyFunctionObject &func, const PyFrameObjec
   py::dict kwargs = (code->co_flags & CO_VARKEYWORDS) == 0x0 ? py::dict() : py::cast<py::dict>(locals[arg_cnt]);
   args = EliminateStubTensor(args);
   auto byteCodeParser = std::make_shared<ByteCodeParser>(func);
-  bool is_method = !args.empty() && !GraphUtils::IsTensor(args[0]) && py::hasattr(args[0], common::SafeCStr(name));
-  byteCodeParser->MarkMethod(is_method);
   ir::FunctionNodePtr func_node = byteCodeParser->Parse();
+  bool is_method = !args.empty() && !GraphUtils::IsTensor(args[0]) && py::hasattr(args[0], common::SafeCStr(name));
+  if (is_method) {
+    func_node->MarkMethod();
+  }
   FuncGraphPtr graph = FuncGraphBuilder::BuildFuncGraph(func_node, args, kwargs);
   if (graph == nullptr) {
     return nullptr;

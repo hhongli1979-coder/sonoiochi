@@ -56,10 +56,9 @@ def test_prune_if_in_while():
     @jit(mode="PIJit")
     def convert_list(list_of_tensor):
         if isinstance(list_of_tensor, list):
-            tuple_of_tensor = ()
             for tensor in list_of_tensor:
                 list_of_tensor += (tensor,)
             return list_of_tensor
         return list_of_tensor
     res = convert_list([Tensor(0), Tensor(0)])
-
+    assert res == [Tensor(0), Tensor(0), Tensor(0), Tensor(0)]

@@ -850,9 +850,9 @@ class CompareNode : public BinaryOperation, public InstrArg {
   std::string ToString() const override {
     auto left = GetLeftArg();
     auto right = GetRightArg();
-    return left->ToString() + "\n" + left->ToString() + "\n%" + std::to_string(GetNodeId()) + " = " + GetNodeName() +
+    return left->ToString() + "\n" + right->ToString() + "\n%" + std::to_string(GetNodeId()) + " = " + GetNodeName() +
            "(" + GetOpName(GetOpCode()) + ", " + std::to_string(GetInstrArg()) + ", %" +
-           std::to_string(left->GetNodeId()) + ", %" + std::to_string(left->GetNodeId()) + ")\n";
+           std::to_string(left->GetNodeId()) + ", %" + std::to_string(right->GetNodeId()) + ")\n";
   }
 };
 

@@ -389,7 +389,13 @@ void ByteCodeParser::ParseInstructions(const py::list &instrs) {
       InstrPtr may_jump = std::make_unique<Instr>(then_[then_.size() - 1]);
       py::list else_;
       if (may_jump->GetOpCode() == JUMP_ABSOLUTE) {
-        ParseWhile(instr, then_);
+        if (may_jump->GetArg() < may_jump->GetOffset()) {
+          ParseWhile(instr, then_);
+        } else {
+          else_ = instrs[py::slice(index, instrs.size(), 1)];
+          index += else_.size();
+          ParseIf(instr, then_, else_);
+        }
       } else {
         if (may_jump->GetOpCode() == JUMP_FORWARD) {
           else_ = instrs[py::slice(index, index + (may_jump->GetArg() / 2), 1)];
