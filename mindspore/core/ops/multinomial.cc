@@ -119,7 +119,7 @@ TypePtr MultinomialInferType(const PrimitivePtr &prim, const std::vector<Abstrac
   MS_EXCEPTION_IF_NULL(x_type);
   auto num_samples_type = input_args[1]->BuildType();
   MS_EXCEPTION_IF_NULL(num_samples_type);
-  const std::set<TypePtr> valid_types_1 = {kFloat16, kFloat32, kFloat64, kInt8,   kInt16, kInt32,
+  const std::set<TypePtr> valid_types_1 = {kFloat16, kBFloat16, kFloat32, kFloat64, kInt8,   kInt16, kInt32,
                                            kInt64,   kUInt8,   kUInt16,  kUInt32, kUInt64};
   const std::set<TypePtr> valid_types_2 = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types_1, prim_name);

@@ -124,7 +124,7 @@ abstract::ShapePtr MaxPoolV1InferShape(const PrimitivePtr &primitive, const std:
 TypePtr MaxPoolV1InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto name = prim->name();
   const std::set<TypePtr> maxpoolv1_valid_types = {kInt8,   kInt16,   kInt32,   kInt64,  kUInt8,
-                                                   kUInt16, kFloat16, kFloat32, kFloat64};
+                                                   kUInt16, kFloat16, kBFloat16, kFloat32, kFloat64};
   auto input_type = input_args[0]->BuildType();
   auto inferred_type = CheckAndConvertUtils::CheckTensorTypeValid("x", input_type, maxpoolv1_valid_types, name);
   return inferred_type;

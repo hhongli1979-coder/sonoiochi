@@ -70,7 +70,7 @@ class MIND_API IdentityNInfer : public abstract::OpInferBase {
                                << " .";
     }
     const std::set<TypePtr> identityn_valid_types = {kBool,   kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,
-                                                     kUInt16, kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
+                                                     kUInt16, kUInt32, kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64};
     for (size_t idx = 0; idx < in_size; ++idx) {
       auto name = "input x[" + std::to_string(idx) + "]";
       (void)CheckAndConvertUtils::CheckTensorTypeValid(name, x_seq[idx]->BuildType(), identityn_valid_types, op_name);

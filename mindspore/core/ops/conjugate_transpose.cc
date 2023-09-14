@@ -97,7 +97,7 @@ TypePtr ConjugateTransposeInferType(const PrimitivePtr &prim, const std::vector<
   MS_EXCEPTION_IF_NULL(prim);
   const std::set<TypePtr> all_types_with_complex = {kBool,    kInt,     kInt8,    kInt16,     kInt32,     kInt64,
                                                     kUInt,    kUInt8,   kUInt16,  kUInt32,    kUInt64,    kFloat,
-                                                    kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+                                                    kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), all_types_with_complex,
                                                    prim->name());
   const std::set<TypePtr> perm_valid_types = {kTuple};

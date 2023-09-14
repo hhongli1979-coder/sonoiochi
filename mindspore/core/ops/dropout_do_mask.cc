@@ -102,7 +102,7 @@ TypePtr DropoutDoMaskInferType(const PrimitivePtr &primitive, const std::vector<
   MS_EXCEPTION_IF_NULL(keep_prop_value);
 
   if (keep_prop->isa<abstract::AbstractTensor>()) {
-    const std::set<TypePtr> keep_prop_valid_types = {kFloat16, kFloat32, kFloat64};
+    const std::set<TypePtr> keep_prop_valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
     (void)CheckAndConvertUtils::CheckTensorTypeValid("keep prop", keep_prop->BuildType(), keep_prop_valid_types,
                                                      op_name);
     if (keep_prop_value->isa<tensor::Tensor>()) {
@@ -135,7 +135,7 @@ TypePtr DropoutDoMaskInferType(const PrimitivePtr &primitive, const std::vector<
   }
 
   (void)CheckAndConvertUtils::CheckTensorTypeValid("inputs", input_args[1]->BuildType(), {kUInt8}, op_name);
-  const std::set<TypePtr> input_valid_types = {kFloat16, kFloat32, kInt32};
+  const std::set<TypePtr> input_valid_types = {kFloat16, kBFloat16, kFloat32, kInt32};
   return CheckAndConvertUtils::CheckTensorTypeValid("inputs", input_args[0]->BuildType(), input_valid_types, op_name);
 }
 }  // namespace

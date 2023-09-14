@@ -80,9 +80,9 @@ TypePtr Atan2InferType(const PrimitivePtr &prim, const std::vector<AbstractBaseP
   if (is_gpu) {
     return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
   } else if (is_cpu) {
-    return CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat16, kFloat32, kFloat64}, prim->name());
+    return CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat16, kBFloat16, kFloat32, kFloat64}, prim->name());
   } else {
-    return CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat16, kFloat32}, prim->name());
+    return CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat16, kBFloat16, kFloat32}, prim->name());
   }
 }
 }  // namespace

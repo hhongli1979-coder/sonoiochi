@@ -56,7 +56,7 @@ TypePtr RealInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   auto input_type = input_args[kInputIndex0]->BuildType();
   const std::set<TypePtr> all_types_with_complex = {kBool,    kInt,     kInt8,    kInt16,     kInt32,     kInt64,
                                                     kUInt,    kUInt8,   kUInt16,  kUInt32,    kUInt64,    kFloat,
-                                                    kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+                                                    kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input", input_type, all_types_with_complex, prim->name());
   auto input_tensor = input_type->cast<TensorTypePtr>();
   TypeId input_tensor_id = input_tensor->element()->type_id();

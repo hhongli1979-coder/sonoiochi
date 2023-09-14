@@ -85,7 +85,7 @@ TypePtr SparseApplyFtrlInferType(const PrimitivePtr &prim, const std::vector<Abs
                                           {"accum", input_args[kAccumIndex]->BuildType()},
                                           {"linear", input_args[kLinearIndex]->BuildType()},
                                           {"grad", input_args[kGradIndex]->BuildType()}};
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat16, kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat16, kBFloat16, kFloat32}, prim_name);
 
   auto indices_dtype = input_args[kIndicesIndex]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("indices", indices_dtype, {kInt32, kInt64}, prim_name);
