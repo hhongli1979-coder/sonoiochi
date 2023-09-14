@@ -36,13 +36,25 @@ using mindspore::abstract::AbstractBase;
 using mindspore::abstract::AbstractFunction;
 using mindspore::abstract::AbstractFunctionPtr;
 
+bool HasRecomputeAttr(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (cnode->HasAttr(kAttrRecompute) && GetValue<bool>(cnode->GetAttr(kAttrRecompute))) {
+    return true;
+  }
+  if (cnode->HasPrimalAttr(kAttrRecompute) && GetValue<bool>(cnode->GetPrimalAttr(kAttrRecompute))) {
+    return true;
+  }
+  return false;
+}
+
 bool WithRecomputedScope(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;
   }
   auto full_name_with_scope = node->fullname_with_scope();
-  return full_name_with_scope.find(kAttrRecompute) == 0;
+  auto cnode = node->cast<CNodePtr>();
+  return full_name_with_scope.find(kAttrRecompute) == 0 || HasRecomputeAttr(cnode);
 }
 
 bool IsSetRecomputed(const CNodePtr &a, const CNodePtr &b) {

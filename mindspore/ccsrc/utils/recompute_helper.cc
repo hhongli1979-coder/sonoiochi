@@ -24,6 +24,7 @@
 #include "mindspore/core/ops/other_ops.h"
 #include "mindspore/core/ops/nn_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/array_ops.h"
 #include "include/common/utils/utils.h"
 
 namespace mindspore {
@@ -31,7 +32,7 @@ constexpr auto kGradientsFlag = "Gradients";
 const int64_t fusion_id_increasement_size = 2000;
 bool CanNotRecomputed(const CNodePtr &node) {
   static mindspore::HashSet<PrimitivePtr> not_recomputed_op_list{
-    prim::kPrimDropoutGenMask, prim::kPrimLoad, prim::kPrimTupleGetItem, prim::kPrimSend, prim::kPrimReceive};
+    prim::kPrimDropoutGenMask, prim::kPrimSend, prim::kPrimReceive, prim::kPrimUpdateState};
 
   return std::any_of(not_recomputed_op_list.begin(), not_recomputed_op_list.end(),
                      [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
@@ -161,6 +162,106 @@ void GetMaxSubGraph(const FuncGraphManagerPtr &mng, mindspore::HashSet<CNodePtr>
     }
   }
 }
+
+bool CanNotDeepcopy(const CNodePtr &node) {
+  static mindspore::HashSet<PrimitivePtr> not_deepcopy_op_list{
+    prim::kPrimLoad, prim::kPrimMakeTuple, prim::kPrimStridedSlice, prim::kPrimSend, prim::kPrimReceive, prim::kPrimUpdateState};
+
+  return std::any_of(not_deepcopy_op_list.begin(), not_deepcopy_op_list.end(),
+                     [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
+}
+
+void GetCheckpoints(const FuncGraphManagerPtr &mng, const mindspore::HashSet<CNodePtr> &recomputed_nodes,
+                    mindspore::HashSet<CNodePtr> *checkpoints_sub_graph) {
+  MS_EXCEPTION_IF_NULL(mng);
+  MS_EXCEPTION_IF_NULL(checkpoints_sub_graph);
+  for(const auto &node : recomputed_nodes) {
+    for (const auto &input : node->inputs()) {
+      MS_EXCEPTION_IF_NULL(input);
+      if (input->isa<CNode>()) {
+          auto input_cnode = input->cast<CNodePtr>();
+          if(CanNotDeepcopy(input_cnode)) {continue;}
+          if(recomputed_nodes.find(input_cnode) == recomputed_nodes.end()) {
+            checkpoints_sub_graph->insert(input_cnode);
+          }
+      }
+    }
+  }
+}
+
+void CreateNewCheckpoints(const FuncGraphPtr &graph,
+                          const mindspore::HashSet<CNodePtr> &recomputed_or_target_nodes,
+                          const mindspore::HashSet<CNodePtr> &checkpoints_sub_graph,
+                          mindspore::HashMap <CNodePtr, CNodePtr > *origin_to_new_checkpoints) {
+    MS_EXCEPTION_IF_NULL(graph);
+    auto mng = graph->manager();
+    MS_EXCEPTION_IF_NULL(mng);
+    MS_EXCEPTION_IF_NULL(origin_to_new_checkpoints);
+    for(const auto &node : recomputed_or_target_nodes) {
+      for(size_t i = 1; i < node->size(); ++ i) {
+        auto input = node->input(i);
+        MS_EXCEPTION_IF_NULL(input);
+        if (!input->isa<CNode>()) {
+          continue;
+        }
+        auto input_cnode = input->cast<CNodePtr>();
+        if(checkpoints_sub_graph.find(input_cnode) == checkpoints_sub_graph.end()) {
+          continue;
+        }
+        auto iter = origin_to_new_checkpoints->find(input_cnode);
+        if(iter == origin_to_new_checkpoints->end()) {
+          auto new_checkpoint = graph->NewCNode({
+            NewValueNode(std::make_shared<Primitive>(kTensorMoveOpName)), input});
+          new_checkpoint->AddAttr(kAttrRecompute, MakeValue(true));
+          auto abs_ref = dyn_cast_ptr<abstract::AbstractRefTensor>(input->abstract());
+          if(abs_ref == nullptr) {
+            new_checkpoint->set_abstract(input->abstract());
+          }
+          else {
+            new_checkpoint->set_abstract(abs_ref->CloneAsTensor());
+          }
+          new_checkpoint->set_scope(input->scope());
+          //mng->SetEdge(node, i, new_checkpoint);
+          origin_to_new_checkpoints->emplace(input_cnode, new_checkpoint);
+          // MS_LOG(ERROR) << "new_checkpoint_map :" << input_cnode->fullname_with_scope()
+          //           << std::endl << new_checkpoint->fullname_with_scope() << std::endl;
+          // MS_LOG(ERROR) << "new_edge :" << new_checkpoint->fullname_with_scope()
+          //           << std::endl << node->fullname_with_scope() << std::endl;
+        }
+        else {
+          //mng->SetEdge(node, i, iter->second);
+          // MS_LOG(ERROR) << "new_edge :" << iter->second->fullname_with_scope()
+          //           << std::endl << node->fullname_with_scope() << std::endl;
+        }
+      }
+    }
+    // for(const auto &checkpoint : checkpoints_sub_graph) {
+    //   const auto &node_users = mng->node_users();
+    //   auto output_set_iter = node_users.find(checkpoint);
+    //   if (output_set_iter == node_users.end()) {
+    //     continue;
+    //   }
+    //   for (const auto &node_index_set : output_set_iter->second) {
+    //     auto output_node = node_index_set.first;
+    //     //auto node_index = node_index_set.second;
+    //     if(output_node == nullptr) {
+    //       MS_LOG(ERROR) << "GGGGGGGGGG: " << "nullptr";
+    //       MS_LOG(ERROR) << "HHHHHHHHHH :" << checkpoint->fullname_with_scope();
+    //       continue;
+    //     }
+    //   }
+    // }
+}
+
+void CreateNewCheckpoints(const FuncGraphPtr &graph,
+                          const mindspore::HashSet<CNodePtr> &recomputed_nodes,
+                          const mindspore::HashSet<CNodePtr> &target_nodes,
+                          const mindspore::HashSet<CNodePtr> &checkpoints_sub_graph,
+                          mindspore::HashMap <CNodePtr, CNodePtr> *origin_to_new_checkpoints) {
+  CreateNewCheckpoints(graph, recomputed_nodes, checkpoints_sub_graph, origin_to_new_checkpoints);
+  CreateNewCheckpoints(graph, target_nodes, checkpoints_sub_graph, origin_to_new_checkpoints);
+}
+
 
 void GetOriginRecomputeAndTargetNodes(const FuncGraphManagerPtr &mng,
                                       const mindspore::HashSet<CNodePtr> &max_recomputed_sub_graph,
@@ -426,19 +527,31 @@ void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &o
     // The node may be set the non-recomputed before such as the cell outputs.
     if (IsSetNoRecomputeCNodeAttr(node)) {
       SetCkptOffloadAttr(node);
+      if(IsPrimitiveCNode(node, prim::kPrimLoad)) {
+        MS_LOG(ERROR) << "11111111: " << node->fullname_with_scope();
+      }
       continue;
     }
     if (IsBpropNode(node)) {
       SetCkptOffloadAttr(node);
+      if(IsPrimitiveCNode(node, prim::kPrimLoad)) {
+        MS_LOG(ERROR) << "22222222: " << node->fullname_with_scope();
+      }
       continue;
     }
     // Filter some unrecomputable operators.
     if (CanNotRecomputed(node)) {
       SetCkptOffloadAttr(node);
+      if(IsPrimitiveCNode(node, prim::kPrimLoad)) {
+        MS_LOG(ERROR) << "33333333: " << node->fullname_with_scope();
+      }
       continue;
     }
     if (!HasForwardOutput(mng, node) || HasGradInputs(node, &has_grad_inputs_map)) {
       SetCkptOffloadAttr(node);
+      if(IsPrimitiveCNode(node, prim::kPrimLoad)) {
+        MS_LOG(ERROR) << "44444444: " << node->fullname_with_scope();
+      }
       continue;
     }
 
@@ -453,13 +566,26 @@ void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &o
     if (prim_recompute_attr != nullptr && prim_recompute_attr->isa<BoolImm>()) {
       prim_recompute_val = static_cast<int>(GetValue<bool>(prim_recompute_attr));
     }
-    if ((SetRecomputedScope(cnode) && prim_recompute_val != 0) || prim_recompute_val == 1) {
+    if ((SetRecomputedScope(cnode) && prim_recompute_val != 0) || prim_recompute_val == 1 || IsPrimitiveCNode(cnode, prim::kPrimLoad)) {
       cnode->AddAttr(kAttrRecompute, MakeValue(true));
     }
     if (!IsSetRecomputeCNodeAttr(node)) {
       SetCkptOffloadAttr(node);
+      if(IsPrimitiveCNode(node, prim::kPrimLoad)) {
+        MS_LOG(ERROR) << "55555555: " << node->fullname_with_scope();
+      }
       continue;
     }
+
+//    for (const auto &input : cnode->inputs()) {
+//      if (!input->isa<CNode>()) continue;
+//      auto input_cnode = input->cast<CNodePtr>();
+//      if (IsPrimitiveCNode(input_cnode, prim::kPrimDepend) &&
+//          IsSetRecomputeCNodeAttr(input_cnode->input(kRealInputIndexInDepend))) {
+//        input_cnode->AddAttr(kAttrRecompute, MakeValue(true));
+//      }
+//    }
+
     // Set attr for the tuple_getitem outputs.
     std::vector<AnfNodePtr> tuple_getitem_output_nodes;
     GetTupleGetItemOutputNodes(mng, node, &tuple_getitem_output_nodes);

@@ -59,6 +59,7 @@ class SetCellOutputNoRecompute : public AnfVisitor {
       for (const auto &real_output : real_outputs) {
         // Set the attr of cnode in case of shared primitives.
         if (no_cell_reuse) {
+          MS_LOG(ERROR) << "cell_reuse :" << real_output->fullname_with_scope() << std::endl;
           real_output->AddAttr(kAttrRecompute, MakeValue(false));
         }
 
