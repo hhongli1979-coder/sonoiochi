@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -1283,9 +1283,10 @@ def broadcast_to(array, shape):
         [1 2 3]
         [1 2 3]]
     """
-    def _check(shape_a, shape):
+    def _check(shape_a, shape):  # pylint: disable=R1711
         if not _check_can_broadcast_to(shape_a, shape):
             _raise_value_error('cannot broadcast with ', shape)
+        return None
     shape_a = F.shape(array)
     _check(shape_a, shape)
     return _broadcast_to_shape(array, shape)

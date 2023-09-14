@@ -166,14 +166,20 @@ void Parser::CheckFuncReturn(const FuncGraphManagerPtr &manager, const FuncGraph
     const auto &location = GetLocation(node);
     py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, ast_->function(),
                                                location->file_name(), location->line());
-    MS_LOG(INFO) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
-                 << ". FuncGraph: " << func_graph->ToString()
-                 << ". We will add a 'return None' statement automatically.";
-    // If the def function has no return statement, mean that return none.
-    TraceGuard trace_guard_none(fn->debug_info()->location());
-    auto none_node = NewValueNode(kNone);
-    auto return_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
-    func_graph->set_return(return_node);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    if (allow_fallback_runtime) {
+      MS_LOG(INFO) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
+                   << ". FuncGraph: " << func_graph->ToString()
+                   << ". We will add a 'return None' statement automatically.";
+      // If the def function has no return statement, mean that return none.
+      TraceGuard trace_guard_none(fn->debug_info()->location());
+      auto none_node = NewValueNode(kNone);
+      auto return_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
+      func_graph->set_return(return_node);
+    } else {
+      MS_EXCEPTION(TypeError) << "Function must has 'return' statement in strict mode, but missing in "
+                              << desc.cast<std::string>() << ". FuncGraph: " << func_graph->ToString();
+    }
   }
 }
 
@@ -745,18 +751,27 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
   py::object func_obj = python_adapter::GetPyObjAttr(node, "body");
   (void)ParseStatements(func_block, func_obj);
   if (current_fg->get_return() == nullptr) {
-    // If the def function has no return statement, mean that return none.
-    py::object location_node = ast_->GetAstNode();
-    const auto &location = GetLocation(location_node);
-    py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, ast_->function(),
-                                               location->file_name(), location->line());
-    MS_LOG(INFO) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
-                 << ". FuncGraph: " << current_fg->ToString()
-                 << ". We will add a 'return None' statement automatically.";
-    TraceGuard trace_guard_none(current_fg->debug_info()->location());
-    auto none_node = NewValueNode(kNone);
-    auto return_node = current_fg->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
-    current_fg->set_return(return_node);
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    if (allow_fallback_runtime) {
+      // If the def function has no return statement, mean that return none.
+      py::object location_node = ast_->GetAstNode();
+      const auto &location = GetLocation(location_node);
+      py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, ast_->function(),
+                                                 location->file_name(), location->line());
+      MS_LOG(INFO) << "Function must has 'return' statement, but missing in " << desc.cast<std::string>()
+                   << ". FuncGraph: " << current_fg->ToString()
+                   << ". We will add a 'return None' statement automatically.";
+      TraceGuard trace_guard_none(current_fg->debug_info()->location());
+      auto none_node = NewValueNode(kNone);
+      auto return_node = current_fg->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), none_node});
+      current_fg->set_return(return_node);
+    } else {
+      const auto &location = GetLocation(node);
+      py::str desc = python_adapter::CallPyModFn(ast_->module(), PYTHON_MOD_GET_OBJECT_DESCRIPTION, node,
+                                                 location->file_name(), location->line());
+      MS_EXCEPTION(TypeError) << "Function must has 'return' statement in strict mode, but missing in "
+                              << desc.cast<std::string>() << ".";
+    }
   }
 
   // Add unused variables as isolate nodes.

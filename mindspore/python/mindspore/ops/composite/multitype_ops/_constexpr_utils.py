@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -215,11 +215,12 @@ def make_tensor(a, dtype=mstype.int64, data_shape=None, dim_size=None):
 tensor_operator_registry.register('make_tensor', make_tensor)
 
 
-def judge_data_dim(data_dim, min_data_dim=0, max_data_dim=8):
+def judge_data_dim(data_dim, min_data_dim=0, max_data_dim=8):  # pylint: disable=R1711
     """Judges whether the data dim is valid."""
     if data_dim < min_data_dim or data_dim > max_data_dim:
         raise ValueError(f"The input data's dim must in the range of [{min_data_dim}, "
                          f"{max_data_dim}], but got '{data_dim}'.")
+    return None
 
 
 def get_source_shape(data_shape, value_shape):
@@ -830,9 +831,10 @@ def is_slice(x):
 @_primexpr
 def filter_expanded_dims(shape, not_expanded_dim):
     """filter_expanded_dims"""
-    def _check(diff, shape):
+    def _check(diff, shape):  # pylint: disable=R1711
         if diff < 0:
             raise ValueError(f'unable to broadcast {shape}')
+        return None
 
     diff = len(not_expanded_dim) - len(shape)
     _check(diff, shape)
@@ -863,9 +865,10 @@ def sequence_to_index(sequence, dim_size):
 @_primexpr
 def int_to_index(i, shape):
     """Converts integer to tensor indices."""
-    def _check(i, dim_size):
+    def _check(i, dim_size):  # pylint: disable=R1711
         if i < -dim_size or i >= dim_size:
             raise IndexError(f'index {i} is out of bounds for axis 0 with size {dim_size}')
+        return None
 
     dim_size = shape[0]
     _check(i, dim_size)

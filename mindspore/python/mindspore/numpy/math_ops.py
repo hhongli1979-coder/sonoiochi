@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -741,9 +741,10 @@ def dot(a, b):
         [[[105. 105. 105. 105.]
         [105. 105. 105. 105.]]]
     """
-    def _check(dim_a, dim_b):
+    def _check(dim_a, dim_b):  # pylint: disable=R1711
         if dim_a != dim_b:
             raise ValueError('shapes are not aligned')
+        return None
 
     ndim_a, ndim_b = F.rank(a), F.rank(b)
     if ndim_a == 0 or ndim_b == 0:

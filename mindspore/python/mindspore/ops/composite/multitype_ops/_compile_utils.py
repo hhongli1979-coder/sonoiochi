@@ -640,7 +640,8 @@ def _tensor_index_by_integer(data, int_index):
         end_mask += 2 ** i
     return strided_slice(data, begin_strides, end_strides, step_strides, begin_mask, end_mask, 0, 0, shrink_axis_mask)
 
-def _check_dim_shape_valid(data, tensor_index):
+
+def _check_dim_shape_valid(data, tensor_index):  # pylint: disable=R1711
     """check dim and shape of tensor_index for tensor(bool) indexing"""
     if data.ndim < tensor_index.ndim:
         raise IndexError(f"The dim of index cannot be greater than indexed data, but got "
@@ -648,6 +649,7 @@ def _check_dim_shape_valid(data, tensor_index):
     if data.shape[:tensor_index.ndim] != tensor_index.shape[:]:
         raise IndexError(f"The shape of index {tensor_index.shape} does not match the shape "
                          f"of the indexed data {data.shape}")
+    return None
 
 
 def tensor_index_by_bool_tensor(data, tensor_index):
@@ -706,11 +708,12 @@ def convert_tupleslice_to_tensor(tuple_index):
     return tuple(new_tuple_index)
 
 
-def judge_tuple_index_dim_check_error(index_dim, data_dim):
+def judge_tuple_index_dim_check_error(index_dim, data_dim):  # pylint: disable=R1711
     """raise IndexError when tuple_index's dim is invalid"""
     if index_dim > data_dim:
         raise IndexError(f"The dim of index cannot be greater than indexed data, but got "
                          f"dim of index:{index_dim}, dim of data:{data_dim}")
+    return None
 
 
 class _HandleEmptySlice(base.HandleEmptySlice_):
@@ -736,7 +739,7 @@ class _HandleEmptySlice(base.HandleEmptySlice_):
 _handle_empty_slice = _HandleEmptySlice('handle_zero_tuple_index')
 
 
-def judge_tuple_index_dim(data, tuple_index):
+def judge_tuple_index_dim(data, tuple_index):  # pylint: disable=R1711
     """Judge whether tuple_index's dim is valid"""
     data_dim = data.ndim
     index_dim = 0
@@ -746,6 +749,7 @@ def judge_tuple_index_dim(data, tuple_index):
         elif not isinstance(toptypeof(index), (mstype.NoneType, mstype.Ellipsis_, mstype.Bool)):
             index_dim += 1
     judge_tuple_index_dim_check_error(index_dim, data_dim)
+    return None
 
 
 def tensor_index_by_tuple(data, tuple_index):
