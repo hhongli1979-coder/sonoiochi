@@ -552,6 +552,7 @@ def matrix_band_part(x, lower, upper):
 
     Raises:
         TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not valid.
         TypeError: If `lower` is neither a number nor a Tensor.
         TypeError: If `upper` is neither a number nor a Tensor.
         TypeError: If dtype of `lower` is neither int32 nor int64.
