@@ -284,6 +284,9 @@ static int GetOpcodeMaxStackEffect(int op, int arg, bool jump) {
   int off;
 #if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 8
   off = PyCompile_OpcodeStackEffect(op, arg);
+  if (op == NOP || op == EXTENDED_ARG) {
+    return 0;
+  }
 #else
   off = PyCompile_OpcodeStackEffectWithJump(op, arg, jump ? 1 : -1);
 #endif
