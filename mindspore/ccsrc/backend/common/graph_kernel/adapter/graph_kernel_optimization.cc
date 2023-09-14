@@ -107,7 +107,9 @@ PassManagerPtr GraphKernelOptimizer::Cluster() const {
   auto pm = std::make_shared<GraphKernelPassManager>(1, "cluster");
 
   // Expand FloatStatus(AddN)
-  pm->Add(std::make_shared<FloatStatusAddNFusion>(), OptLevel_2, is_gpu);
+  if (!GraphKernelFlags::GetInstance().enable_dynamic_shape_fusion) {
+    pm->Add(std::make_shared<FloatStatusAddNFusion>(), OptLevel_2, is_gpu);
+  }
 
   // Expand complex basic kernels to composite kernels
   pm->Add(std::make_shared<GraphKernelExpanderCloud>(), OptLevel_1);
