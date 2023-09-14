@@ -6,7 +6,7 @@ pad_v3:
     paddings:
       dtype: tensor
     constant_value:
-      dtype: scalar
+      dtype: number
       init: 0
       type_cast: tensor
     mode:
