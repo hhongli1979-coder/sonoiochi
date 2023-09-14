@@ -85,7 +85,7 @@ abstract::ShapePtr CompareAndBitpackInferShape(const PrimitivePtr &primitive,
 
 TypePtr CompareAndBitpackInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  const std::set<TypePtr> valid_types = {kBool, kFloat16, kFloat32, kFloat64, kInt8, kInt16, kInt32, kInt64};
+  const std::set<TypePtr> valid_types = {kBool, kFloat16, kBFloat16, kFloat32, kFloat64, kInt8, kInt16, kInt32, kInt64};
   std::map<std::string, TypePtr> types;
   auto x_type = input_args[kInputIndex0]->BuildType();
   MS_EXCEPTION_IF_NULL(x_type);

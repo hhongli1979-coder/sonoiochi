@@ -52,10 +52,10 @@ TypePtr CosInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
   auto x_dtype = input_args[0]->BuildType();
   auto prim_attrs = prim->attrs();
   if (prim_attrs.find(kLiteQuantAttrName) != prim_attrs.end()) {
-    const std::set<TypePtr> valid_types_lite = {kInt8, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+    const std::set<TypePtr> valid_types_lite = {kInt8, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
     (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, valid_types_lite, prim->name());
   } else {
-    const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+    const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
     (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, valid_types, prim->name());
   }
   return x_dtype;

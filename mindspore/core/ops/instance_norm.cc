@@ -120,7 +120,7 @@ TuplePtr InstanceNormInferType(const PrimitivePtr &primitive, const std::vector<
   const auto mean = input_args[kInputIndex3]->BuildType();
   const auto variance = input_args[kInputIndex4]->BuildType();
 
-  (void)CheckAndConvertUtils::CheckTypeValid("input_x", input_x, {kFloat16, kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTypeValid("input_x", input_x, {kFloat16, kBFloat16, kFloat32}, prim_name);
   const std::map<std::string, TypePtr> types = {
     {"gamma", gamma},
     {"beta", beta},

@@ -49,7 +49,7 @@ abstract::ShapePtr TruncInferShape(const PrimitivePtr &, const std::vector<Abstr
 TypePtr TruncInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, 1, prim->name());
-  std::set<TypePtr> check_list = {kFloat16, kFloat32, kInt8, kInt32, kUInt8, kFloat64};
+  std::set<TypePtr> check_list = {kFloat16, kBFloat16, kFloat32, kInt8, kInt32, kUInt8, kFloat64};
   auto input_type = input_args[0]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_type, check_list, prim->name());
   return input_type;

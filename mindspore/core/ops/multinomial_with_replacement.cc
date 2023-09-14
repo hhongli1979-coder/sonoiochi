@@ -115,7 +115,7 @@ TypePtr MultinomialWithReplacementInferType(const PrimitivePtr &primitive,
   auto seed_dtype = input_args[1]->BuildType();
   auto offset_dtype = input_args[2]->BuildType();
   TypePtr y_type = {kInt64};
-  const std::set<TypePtr> valid_types_x = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types_x = {kFloat16, kBFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> valid_types_seed = {kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", x_dtype, valid_types_x, op_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("seed_dtype", seed_dtype, valid_types_seed, op_name);

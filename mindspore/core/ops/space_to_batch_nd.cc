@@ -145,7 +145,7 @@ TypePtr SpaceToBatchNDInferType(const PrimitivePtr &prim, const std::vector<Abst
     MS_EXCEPTION_IF_NULL(item);
   }
   const std::set<TypePtr> valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
-                                         kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
+                                         kUInt32, kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64};
   auto var_type = input_args[0]->BuildType();
 
   return CheckAndConvertUtils::CheckTensorTypeValid("input type", var_type, valid_types, prim->name());

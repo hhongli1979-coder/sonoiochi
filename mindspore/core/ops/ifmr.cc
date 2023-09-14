@@ -105,7 +105,7 @@ TuplePtr IFMRInferType(const PrimitivePtr &primitive, const std::vector<Abstract
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  std::set<TypePtr> valid_type = {kFloat16, kFloat32};
+  std::set<TypePtr> valid_type = {kFloat16, kBFloat16, kFloat32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("data", input_args[kInputIndex0]->BuildType(), valid_type,
                                                    prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("data_min", input_args[kInputIndex1]->BuildType(), valid_type,

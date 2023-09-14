@@ -38,7 +38,7 @@ TypePtr FmaxInferType(const PrimitivePtr &primitive, const std::vector<AbstractB
   auto op_name = primitive->name();
   const int64_t kInputNum = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, op_name);
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kInt32, kInt64};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kInt32, kInt64};
   auto x_type = input_args[0]->BuildType();
   auto y_type = input_args[1]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x1", x_type, valid_types, op_name);

@@ -93,7 +93,7 @@ TypeId MaxPoolWithArgmaxV2::get_argmax_type() const {
 
 TuplePtr MaxPoolWithArgmaxV2InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   const std::set<TypePtr> valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
-                                         kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
+                                         kUInt32, kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input", input_args[0]->BuildType(), valid_types, prim->name());
   auto output_dtype = input_args[0]->BuildType();
   auto context = MsContext::GetInstance();

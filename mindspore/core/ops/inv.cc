@@ -63,7 +63,7 @@ TypePtr InvInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
   if (is_gpu || is_cpu) {
     valid_types = common_valid_types_with_complex_and_bool;
   } else {
-    valid_types = {kFloat16, kFloat32, kInt32};
+    valid_types = {kFloat16, kBFloat16, kFloat32, kInt32};
   }
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, valid_types, prim->name());
   return x_dtype;

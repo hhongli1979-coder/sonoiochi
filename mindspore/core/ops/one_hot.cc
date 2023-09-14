@@ -121,7 +121,7 @@ class OneHotInfer : public abstract::OpInferBase {
                                            {"off_dtype", input_args[kInputIndex3]->BuildType()}};
     return CheckAndConvertUtils::CheckTensorTypeSame(
       args,
-      {kBool, kInt, kInt8, kInt16, kInt32, kInt64, kUInt, kUInt8, kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kFloat32,
+      {kBool, kInt, kInt8, kInt16, kInt32, kInt64, kUInt, kUInt8, kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kBFloat16, kFloat32,
        kFloat64, kComplex64, kComplex128},
       op_name);
   }

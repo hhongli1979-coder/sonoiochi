@@ -100,7 +100,7 @@ TuplePtr ApplyKerasMomentumInferType(const PrimitivePtr &prim, const std::vector
   auto lr_type = input_args[2]->BuildType();
   auto grad_type = input_args[3]->BuildType();
   auto momentum_type = input_args[4]->BuildType();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   // var, accum and grad must have the same type
   std::map<std::string, TypePtr> args;
   (void)args.insert(std::make_pair("var", var_type));

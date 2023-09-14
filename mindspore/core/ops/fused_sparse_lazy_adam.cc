@@ -98,7 +98,7 @@ TypePtr FusedSparseLazyAdamInferType(const PrimitivePtr &prim, const std::vector
     {"beta2", input_args[kBeta2Index]->BuildType()},
     {"epsilon", input_args[kEpsilonIndex]->BuildType()},
   };
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(types, {kFloat16, kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(types, {kFloat16, kBFloat16, kFloat32}, prim_name);
 
   auto indices_dtype = input_args[kIndicesIndex]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("indices", indices_dtype, {kInt32}, prim_name);

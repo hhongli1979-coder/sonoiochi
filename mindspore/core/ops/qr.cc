@@ -86,7 +86,7 @@ abstract::TupleShapePtr QrInferShape(const PrimitivePtr &primitive, const std::v
 }
 
 TuplePtr QrInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   auto out_type =
     CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types, prim->name());
   return std::make_shared<Tuple>(std::vector<TypePtr>{out_type, out_type});

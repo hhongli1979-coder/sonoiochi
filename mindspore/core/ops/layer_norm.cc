@@ -135,7 +135,7 @@ class MIND_API LayerNormInfer : public abstract::OpInferBase {
     auto gamma_type = input_args[kInputIndex1]->BuildType();
     auto beta_type = input_args[kInputIndex2]->BuildType();
     // the beta and gama shape must be x_shape[begin_params_axis:]
-    auto valid_types = {kFloat16, kFloat32, kFloat64};
+    auto valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
     (void)CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", x_type, valid_types, op_name);
     (void)CheckAndConvertUtils::CheckTensorTypeValid("gamma_dtype", gamma_type, valid_types, op_name);
     (void)CheckAndConvertUtils::CheckTensorTypeValid("beta_dtype", beta_type, valid_types, op_name);
@@ -147,7 +147,7 @@ class MIND_API LayerNormInfer : public abstract::OpInferBase {
     if (is_ascend) {
       types_list = {x_type, x_type, x_type};
     } else {
-      types_list = {x_type, kFloat32, kFloat32};
+      types_list = {x_type, kBFloat16, kFloat32, kFloat32};
     }
 
     return std::make_shared<Tuple>(types_list);

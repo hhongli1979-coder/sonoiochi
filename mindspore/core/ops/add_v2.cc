@@ -52,7 +52,7 @@ TypePtr AddV2InferType(const PrimitivePtr &prim, const std::vector<AbstractBaseP
   const size_t kInputNum = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, prim->name());
   const std::set<TypePtr> valid_types = {kInt8,   kInt16, kInt32,   kInt64,   kUInt8,   kUInt16,    kUInt32,
-                                         kUInt64, kFloat, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+                                         kUInt64, kFloat, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   (void)types.emplace("x", input_args[0]->BuildType());
   (void)types.emplace("y", input_args[1]->BuildType());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());

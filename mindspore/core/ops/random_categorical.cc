@@ -125,7 +125,7 @@ abstract::ShapePtr RandomCategoricalInferShape(const PrimitivePtr &primitive,
 TypePtr RandomCategoricalInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  const std::set<TypePtr> valid_logits_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_logits_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTypeValid("logits", input_args[kInputIndex0]->BuildType(), valid_logits_types,
                                              prim_name);
   const std::set<TypePtr> valid_num_sample_types = {kInt32, kInt64};
