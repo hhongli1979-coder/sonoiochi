@@ -100,6 +100,11 @@ size_t AscendMemoryPool::CalMemBlockAllocSize(size_t size, bool from_persistent_
   }
 
   alloc_mem_size = std::min(alloc_mem_size, device_free_mem_size);
+  static const bool is_cell_reuse =
+    (common::GetEnv("MS_DEV_CELL_REUSE") == "1" || common::GetEnv("MS_DEV_CELL_REUSE") == "2");
+  if (is_cell_reuse) {
+    alloc_mem_size = std::min(alloc_mem_size, size);
+  }
   return alloc_mem_size;
 }
 
