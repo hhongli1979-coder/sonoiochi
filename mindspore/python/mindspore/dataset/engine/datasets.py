@@ -3848,12 +3848,26 @@ class _ToDevice:
         self._to_device = cde.ToDevice(num_epochs)
         self._to_device.Init(ir_tree)
         self._runtime_context.AssignConsumer(self._to_device)
+        self.watchdog = None
+        self.watchdog_exit = None
 
         ITERATORS_LIST.append(weakref.ref(self))
         _unset_iterator_cleanup()
 
+    def sink_watchdog(self, pid, event):
+        while True and not event.is_set():
+            try:
+                self._to_device.SinkStatus()
+                time.sleep(5)
+            except RuntimeError as e:
+                logger.critical(e)
+                os.kill(pid, signal.SIGTERM)
+
     def send(self):
         self._to_device.Send()
+        self.watchdog_exit = threading.Event()
+        self.watchdog = threading.Thread(target=self.sink_watchdog, args=(os.getpid(), self.watchdog_exit))
+        self.watchdog.start()
 
     def stop_send(self):
         """
@@ -3879,6 +3893,8 @@ class _ToDevice:
         """
         if hasattr(self, '_runtime_context') and self._runtime_context:
             if hasattr(self, '_to_device') and self._to_device:
+                self.watchdog_exit.set()
+                self.watchdog.join()
                 self._runtime_context.Terminate()
                 del self._to_device
             del self._runtime_context

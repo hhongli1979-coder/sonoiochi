@@ -239,6 +239,10 @@ class ToDevice : public TreeConsumer {
   /// \return  Status error code
   virtual Status GetDataInfo(std::vector<DataType> *const types, std::vector<TensorShape> *const shapes);
 
+  /// Get pipeline status in sink mode
+  /// \return  Status error code
+  virtual Status SinkStatus();
+
  protected:
   /// Method to return the name of the consumer
   /// \return string
