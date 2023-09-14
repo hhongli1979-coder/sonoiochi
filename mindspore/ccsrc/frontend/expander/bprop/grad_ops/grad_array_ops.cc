@@ -189,30 +189,30 @@ ShapeArray PermsShapeFunc(const ShapeArray &inputs) {
   constexpr size_t inputs_num = 5;
   MS_EXCEPTION_IF_CHECK_FAIL(inputs.size() == inputs_num, "inputs num should equal to 4.");
 
-  auto x_shape = inputs.at(kIndex0);
-  auto dout_shape = inputs.at(kIndex1);
-  auto indices_shape = inputs.at(kIndex2);
-  auto axis = inputs.at(kIndex3);
+  auto &x_shape = inputs.at(kIndex0);
+  auto &dout_shape = inputs.at(kIndex1);
+  auto &indices_shape = inputs.at(kIndex2);
+  auto &axis = inputs.at(kIndex3);
   MS_EXCEPTION_IF_CHECK_FAIL(axis.size() == 1, "axis should be a scalar.");
   auto axis_value = axis[0];
-  auto batch_dims = inputs.at(kIndex4);
+  auto &batch_dims = inputs.at(kIndex4);
   MS_EXCEPTION_IF_CHECK_FAIL(batch_dims.size() == 1, "batch_dims should be a scalar.");
   auto batch_dims_value = batch_dims[0];
 
   auto perm_1 = GenerateShapeIndex(dout_shape, indices_shape, axis_value, batch_dims_value);
   auto perm_2 = GenerateInverseIndex(x_shape, axis_value, batch_dims_value);
 
-  return {perm_1, perm_2};
+  return {perm_1, perm_2, axis};
 }
 
 std::vector<int64_t> PermsInferFunc(const ShapeArray &inputs, const HashSet<size_t> &invalid_indices) {
   auto x = inputs.at(kIndex0);
   auto dout = inputs.at(kIndex1);
   if (!invalid_indices.empty() || IsDynamicRank(x) || IsDynamicRank(dout)) {
-    return {-1, -1};
+    return {-1, -1, 1};
   }
 
-  return {SizeToLong(dout.size()), SizeToLong(x.size())};
+  return {SizeToLong(dout.size()), SizeToLong(x.size()), 1};
 }
 
 DEF_PURE_SHAPE_CALC(g_calc_num_segment)
@@ -309,37 +309,40 @@ std::vector<int64_t> GatherReshapeInferFunc(const ShapeArray &inputs, const Hash
   auto delta_rank = indices_rank;
   auto params_grad_rank = SizeToLong(params_grad.size());
 
-  ShapeVector res = {values_rank, indices_rank, delta_rank, params_grad_rank};
-  return res;
+  return {values_rank, indices_rank, delta_rank, params_grad_rank};
 }
 
 class CalBatchGatherShapeCalc : public ShapeCalcFunctor {
  public:
   // cppcheck-suppress unknownMacro
   DECLARE_SHAPE_CALC("ShapeCalc_CalBatchGather", CalBatchGatherShapeCalc)
-  CalBatchGatherShapeCalc(int64_t axis, int64_t batch_dims)
-      : ShapeCalcFunctor("ShapeCalc_CalBatchGather"), axis_(axis), batch_dims_(batch_dims) {}
-  ValuePtr ToValue() const override {
-    auto values = {MakeValue(axis_), MakeValue(batch_dims_)};
-    return std::make_shared<ValueTuple>(values);
-  }
+  explicit CalBatchGatherShapeCalc(int64_t batch_dims)
+      : ShapeCalcFunctor("ShapeCalc_CalBatchGather"), batch_dims_(batch_dims) {}
+  ValuePtr ToValue() const override { return MakeValue(batch_dims_); }
   void FromValue(const ValuePtr &value) override {
-    auto values = value->cast<ValueTuplePtr>();
-    MS_EXCEPTION_IF_NULL(values);
-    if (values->value().size() != i2) {
-      MS_LOG(EXCEPTION) << "CalBatchGatherShapeCalc's value size should be 2, but got " << values->value().size();
+    if (value->isa<Scalar>()) {
+      batch_dims_ = GetValue<int64_t>(value);
+    } else {
+      // the first version of CalBatchGatherShapeCalc exports two attributes, to support loading mindir that exported by
+      // mindspore 2.0, load value from ValueTuple here.
+      auto values = value->cast<ValueTuplePtr>();
+      MS_EXCEPTION_IF_NULL(values);
+      if (values->value().size() != i2) {
+        MS_LOG(EXCEPTION) << "CalBatchGatherShapeCalc's value size should be 2, but got " << values->value().size();
+      }
+      axis_ = GetValue<int64_t>(values->value()[0]);
+      batch_dims_ = GetValue<int64_t>(values->value()[1]);
     }
-    axis_ = GetValue<int64_t>(values->value()[0]);
-    batch_dims_ = GetValue<int64_t>(values->value()[1]);
   }
   ShapeArray Calc(const ShapeArray &inputs) const override {
     auto x_shp = inputs.at(0);
+    int64_t axis = inputs.size() > 1 ? inputs[1][0] : axis_;
     int64_t batch_size = 1;
     for (int64_t i = 0; i < batch_dims_; i++) {
       batch_size *= x_shp[i];
     }
-    ShapeVector aixs_dim = {x_shp[axis_]};
-    ShapeVector limit = {batch_size * x_shp[axis_]};
+    ShapeVector aixs_dim = {x_shp[axis]};
+    ShapeVector limit = {batch_size * x_shp[axis]};
     return {aixs_dim, limit};
   }
   std::vector<int64_t> Infer(const ShapeArray &, const HashSet<size_t> &) const override { return {1, 1}; }
@@ -375,19 +378,19 @@ class ResizeNearestNeighborV2ShapeCalc : public ShapeCalcFunctor {
 REG_FUNCTOR("ShapeCalc_ResizeNearestNeighborV2", ResizeNearestNeighborV2ShapeCalc);
 
 NodePtr CalBatchGather(BpropIRBuilder *ib, const NodePtr &values, const NodePtr &indices, const NodePtr &x,
-                       int64_t axis, int64_t batch_dims) {
+                       const NodePtr &axis, int64_t batch_dims) {
   auto reshape_shape =
-    ib->ShapeCalc(g_gather_reshape, {values, indices, x, ib->Tensor(axis), ib->Tensor(batch_dims)}, {3, 4});
+    ib->ShapeCalc(g_gather_reshape, {values, indices, x, axis, ib->Tensor(batch_dims)}, {kIndex3, kIndex4});
   constexpr size_t reshape_size = 4;
   MS_EXCEPTION_IF_CHECK_FAIL(reshape_shape.size() == reshape_size, "reshape_shape should equal to 4.");
-  auto values_reshape = reshape_shape[0];
-  auto indices_reshape = reshape_shape[1];
-  auto delta_reshape = reshape_shape[2];
-  auto params_grad_reshape = reshape_shape[3];
+  auto &values_reshape = reshape_shape[0];
+  auto &indices_reshape = reshape_shape[1];
+  auto &delta_reshape = reshape_shape[2];
+  auto &params_grad_reshape = reshape_shape[3];
 
   auto values_rshp = ib->Reshape(values, values_reshape);
   auto indices_rshp = ib->Reshape(indices, indices_reshape);
-  auto res = ib->ShapeCalc(std::make_shared<CalBatchGatherShapeCalc>(axis, batch_dims), {x});
+  auto res = ib->ShapeCalc(std::make_shared<CalBatchGatherShapeCalc>(batch_dims), {x, axis}, {kIndex1});
   auto axis_dim = ib->TupleToTensor(res[0]);
   auto limit = ib->TupleToTensor(res[1]);
   ShapeVector a = {};
@@ -426,21 +429,11 @@ NodePtrList BinopGatherCommon(BpropIRBuilder *ib) {
   if (out_shp.empty()) {
     dout = ib->Emit("ExpandDims", {dout, ib->Tensor(-1)});
   }
-
-  int64_t axis_v = 0;
-  MS_EXCEPTION_IF_NULL(axis);
-  MS_EXCEPTION_IF_NULL(axis->abstract());
-  auto axis_tmp = axis->BuildValue();
-  MS_EXCEPTION_IF_NULL(axis_tmp);
-  if (axis_tmp->isa<tensor::Tensor>()) {
-    axis_v = CheckAndConvertUtils::CheckTensorIntValue("axis value", axis_tmp, "Gather")[0];
-  } else {
-    axis_v = CheckRange(GetIntValue(axis), SizeToLong(x_shp.size()));
-  }
   if (batch_dims < 0) {
     batch_dims += SizeToLong(ind_shp.size());
   }
 
+  MS_EXCEPTION_IF_NULL(axis->abstract());
   auto is_axis_mutable = IsMutable(axis);
   if ((!is_axis_mutable && (IsDynamicRank(x_shp) || IsDynamicRank(ind_shp) || IsDynamicRank(out_shp))) ||
       (is_axis_mutable && (IsDynamic(x_shp) || IsDynamic(ind_shp) || IsDynamic(out_shp)))) {
@@ -453,10 +446,11 @@ NodePtrList BinopGatherCommon(BpropIRBuilder *ib) {
 
     // Calculate perm.
     auto perms = ib->ShapeCalc(g_perms, {x, dout, indices, axis, batch_dims_tensor}, {kIndex3, kIndex4});
-    const size_t perm_num = 2;
-    MS_EXCEPTION_IF_CHECK_FAIL(perms.size() == perm_num, "Perms number should be 2 for gradient of Gather.");
+    constexpr const size_t perms_out_num = 3;
+    MS_EXCEPTION_IF_CHECK_FAIL(perms.size() == perms_out_num, "Perms number should be 3 for gradient of Gather.");
     auto perm_1 = perms[0];
     auto perm_2 = perms[1];
+    auto axis_v = perms[2];
     auto values_transpose = ib->Transpose(dout, perm_1);
     NodePtr x_grad = nullptr;
     if (batch_dims > 0) {
@@ -467,6 +461,15 @@ NodePtrList BinopGatherCommon(BpropIRBuilder *ib) {
     }
     x_grad = ib->Transpose(x_grad, perm_2);
     return {x_grad, ib->OutZeros(ori_indices), ib->OutZeros(axis)};
+  }
+
+  int64_t axis_v = 0;
+  auto axis_tmp = axis->BuildValue();
+  MS_EXCEPTION_IF_NULL(axis_tmp);
+  if (axis_tmp->isa<tensor::Tensor>()) {
+    axis_v = CheckAndConvertUtils::CheckTensorIntValue("axis value", axis_tmp, "Gather")[0];
+  } else {
+    axis_v = CheckRange(GetIntValue(axis), SizeToLong(x_shp.size()));
   }
 
   if (ind_shp.empty()) {
@@ -481,7 +484,7 @@ NodePtrList BinopGatherCommon(BpropIRBuilder *ib) {
   auto values_transpose = ib->Transpose(dout, perm_1);
   NodePtr x_grad = nullptr;
   if (batch_dims > 0) {
-    x_grad = CalBatchGather(ib, values_transpose, indices, x, axis_v, batch_dims);
+    x_grad = CalBatchGather(ib, values_transpose, indices, x, ib->Tensor(axis_v), batch_dims);
   } else {
     auto num_segment = CalcNumSegment(ib, x, axis);
     x_grad = ib->UnsortedSegmentSum(values_transpose, indices, num_segment);
