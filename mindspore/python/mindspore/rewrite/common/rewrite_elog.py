@@ -15,8 +15,11 @@
 """Error Log for Rewrite."""
 
 import ast
-import astunparse
-
+import sys
+if sys.version_info >= (3, 9):
+    import ast as astunparse # pylint: disable=reimported, ungrouped-imports
+else:
+    import astunparse
 
 def error_str(reason: str, child_node: ast.expr = None, father_node: ast.expr = None) -> str:
     """Raise error func for Rewrite."""

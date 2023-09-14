@@ -21,7 +21,6 @@ import ast
 import importlib.util
 import types
 import time
-import astunparse
 
 from mindspore.nn import Cell
 from mindspore import log as logger
@@ -36,6 +35,11 @@ from .namer import TargetNamer, NodeNamer, ClassNamer
 from .common.observer import Observer
 from .common.observable import Observable
 from .common.event import Event
+
+if sys.version_info >= (3, 9):
+    import ast as astunparse # pylint: disable=reimported, ungrouped-imports
+else:
+    import astunparse
 
 
 class Position:
@@ -940,7 +944,10 @@ class SymbolTree(Observer, Observable):
                 continue
             if body.name in allow_class_name:
                 bodies.append(body)
-        gencode_module = ast.Module(body=bodies)
+        if sys.version_info >= (3, 9):
+            gencode_module = ast.Module(body=bodies, type_ignores=[])
+        else:
+            gencode_module = ast.Module(body=bodies)
         if_fixer = IfFixer()
         if_fixer.fix(gencode_module)
         code = astunparse.unparse(gencode_module)
