@@ -116,7 +116,7 @@ REG_ADPT_DESC(LogNormalReverse, kNameLogNormalReverse, CUST_ADPT_DESC(LogNormalR
 CUST_INPUT_MAP(Dropout2D) = {{1, INPUT_DESC(x)}};
 CUST_ATTR_MAP(Dropout2D) = {{"keep_prob", ATTR_DESC(keep_prob, AnyTraits<float>())}};
 CUST_OUTPUT_MAP(Dropout2D) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(mask)}};
-REG_ADPT_DESC(Dropout2D, kNameDropout2D, CUST_ADPT_DESC(Dropout2D))
+REG_ADPT_DESC(Dropout2D, kNameDropout2D, CUST_ADPT_DESC(Dropout2D));
 
 // LogUniformCandidateSampler
 INPUT_MAP(LogUniformCandidateSampler) = {{1, INPUT_DESC(true_classes)}};
