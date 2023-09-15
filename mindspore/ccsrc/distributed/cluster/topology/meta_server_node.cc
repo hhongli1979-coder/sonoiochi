@@ -668,6 +668,44 @@ bool MetaServerNode::RegisterMessageHandler(
   message_handlers_[name] = handler;
   return true;
 }
+
+// void StartElasticHTTPServer(const std::string &address, std::uint16_t port, size_t thread_num) {
+void MetaServerNode::InitElasticHTTPServer() {
+  MS_LOG(INFO) << "Scheduler start https server.";
+  http_server_ = std::make_shared<HttpServer>(address, port, thread_num);
+  MS_EXCEPTION_IF_NULL(http_server_);
+
+  OnRequestReceive scale_post = std::bind(ProcessScalePost, this, std::placeholders::_1);
+  callbacks_["/scalepost"] = scale_post;
+  http_server_->RegisterRoute("/scalepost", &callbacks_["/scalepost"]);
+
+  OnRequestReceive scale_get = std::bind(&SchedulerNode::ProcessScaleGet, this, std::placeholders::_1);
+  callbacks_["/scaleget"] = scale_in;
+  http_server_->RegisterRoute("/scaleget", &callbacks_["/scaleget"]);
+
+  if (!http_server_->InitServer()) {
+    MS_LOG(EXCEPTION) << "The scheduler init http server failed.";
+  }
+
+  if (!http_server_->Start(false)) {
+    MS_LOG(EXCEPTION) << "The scheduler start http server failed.";
+  }
+  restful_thread_ = std::make_unique<std::thread>([&]() { http_server_->Wait(); });
+  MS_EXCEPTION_IF_NULL(restful_thread_);
+}
+
+void StopElasticHTTPServer() {
+  MS_LOG(INFO) << "Scheduler stop https server.";
+  MS_ERROR_IF_NULL_WO_RET_VAL(http_server_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(restful_thread_);
+  if (!http_server_->Stop()) {
+    MS_LOG(WARNING) << "Scheduler stop https server failed.";
+  }
+  if (restful_thread_ != nullptr && restful_thread_->joinable()) {
+    restful_thread_->join();
+  }
+}
+
 }  // namespace topology
 }  // namespace cluster
 }  // namespace distributed

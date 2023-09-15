@@ -18,7 +18,7 @@ import multiprocessing
 import sys
 from ._utils import _generate_cmd, _generate_url, _is_local_ip, _send_scale_num, _get_status_and_params
 
-class _Node:
+class _NodeBase:
     """
     Base class for dynamic networking nodes.
 
@@ -38,7 +38,7 @@ class _Node:
         os.environ["MS_SCHED_HOST"] = self.sched_host
         os.environ["MS_SCHED_PORT"] = str(self.sched_port)
 
-class _MetaServerNode(_Node):
+class _MetaServerNode(_NodeBase):
     """
     Scheduler node for dynamic networking. Inherits from the Node class.
 
@@ -53,7 +53,7 @@ class _MetaServerNode(_Node):
         os.environ["MS_ROLE"] = "MS_SCHED"
         os.system(self.entrypoint)
 
-class _ComputeGraphNode(_Node):
+class _ComputeGraphNode(_NodeBase):
     """
     Worker node for dynamic networking. Inherits from the Node class.
 
