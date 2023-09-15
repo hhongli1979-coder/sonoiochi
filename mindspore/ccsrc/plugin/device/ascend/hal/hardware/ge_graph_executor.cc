@@ -377,7 +377,7 @@ std::string RemoveSuffix(const std::string &str, const std::string &suffix) {
   return str;
 }
 
-bool BuildFakeGraph(const FuncGraphPtr &anf_graph) {
+bool BuildFakeGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map) {
   MS_EXCEPTION_IF_NULL(anf_graph);
 #ifdef ENABLE_DUMP_IR
   auto context = MsContext::GetInstance();
@@ -390,7 +390,7 @@ bool BuildFakeGraph(const FuncGraphPtr &anf_graph) {
   }
 #endif
   (void)setenv("GE_TRAIN", IsGeTrain() ? "1" : "0", 1);
-  if (!AddFakeGraph(anf_graph)) {
+  if (!AddFakeGraph(anf_graph, init_inputs_map)) {
     MS_LOG(ERROR) << "Add fake graph failed";
     return false;
   }
@@ -730,7 +730,7 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
   auto use_compile_cache = compile_cache_context.UseCompileCache();
   if (use_compile_cache) {
     MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
-    if (!BuildFakeGraph(graph)) {
+    if (!BuildFakeGraph(graph, tensor_order_map)) {
       return false;
     }
   } else {
@@ -784,16 +784,17 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
     MS_EXCEPTION_IF_NULL(kg);
     std::map<std::string, ShapeVector> m_origin_shape;
+    const auto &tensor_order_map = GetParams(kg, &m_origin_shape);
     auto &compile_cache_context = CompileCacheContext::GetInstance();
     auto use_compile_cache = compile_cache_context.UseCompileCache();
     if (use_compile_cache) {
       MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
-      if (!BuildFakeGraph(graph)) {
+      if (!BuildFakeGraph(kg, tensor_order_map)) {
         return false;
       }
     } else {
       AscendGraphOptimization::GetInstance().OptimizeGEGraph(kg);
-      (void)BuildDFGraph(kg, GetParams(kg, &m_origin_shape), false);
+      (void)BuildDFGraph(kg, tensor_order_map, false);
     }
     kg->set_run_mode(RunMode::kGraphMode);
     if (ConfigManager::GetInstance().dataset_mode() == DatasetMode::DS_SINK_MODE) {
@@ -811,7 +812,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     auto use_compile_cache = compile_cache_context.UseCompileCache();
     if (use_compile_cache) {
       MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
-      if (!BuildFakeGraph(graph)) {
+      if (!BuildFakeGraph(graph, tensor_order_map)) {
         return false;
       }
     } else {
