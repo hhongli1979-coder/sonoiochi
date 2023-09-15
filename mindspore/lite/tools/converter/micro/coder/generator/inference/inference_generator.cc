@@ -21,13 +21,27 @@
 #include "coder/opcoders/parallel.h"
 
 namespace mindspore::lite::micro {
+namespace {
+std::vector<int> kMultiBatchType = {1, 2, 4};
+}
 void InferenceGenerator::CodeNetExecuteFunc(std::ofstream &ofs) {
-  ofs << "void Execute" << ctx_->GetCurModelIndex() << "(bool train_mode) {\n";
+  if (config_->dynamic_batch()) {
+    for (auto i = 0; i < kMultiBatchType.size(); ++i) {
+      CodeExecuteFuncUnit(ofs, i);
+    }
+    return;
+  }
+  CodeExecuteFuncUnit(ofs, 0);
+}
+
+void InferenceGenerator::CodeExecuteFuncUnit(std::ofstream &ofs, int index) {
+  ofs << "void Execute" << ctx_->GetCurModelIndex() << "_" << kMultiBatchType[index] << "(bool train_mode) {\n";
   if (config_->support_parallel()) {
     ofs << "  " << gThreadNum << " = GetCurrentThreadNum();\n";
     ofs << "  SetSpinCountMaxValue();\n";
   }
-  for (const auto &block : ctx_->code_blocks()) {
+  auto code_block = ctx_->code_blocks().at(index);
+  for (const auto &block : code_block) {
     ofs << "  {\n" << block << "  }\n";
   }
 

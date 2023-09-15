@@ -29,6 +29,7 @@ class InferenceGenerator : public Generator {
 
  private:
   void CodeNetExecuteFunc(std::ofstream &ofs) override;
+  void CodeExecuteFuncUnit(std::ofstream &ofs, int index);
   int CodeNetHFile() override;
   int CodeNetCFile() override;
 };
