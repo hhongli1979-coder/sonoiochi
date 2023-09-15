@@ -116,5 +116,18 @@ REG_ADPT_DESC(LogNormalReverse, kNameLogNormalReverse, CUST_ADPT_DESC(LogNormalR
 CUST_INPUT_MAP(Dropout2D) = {{1, INPUT_DESC(x)}};
 CUST_ATTR_MAP(Dropout2D) = {{"keep_prob", ATTR_DESC(keep_prob, AnyTraits<float>())}};
 CUST_OUTPUT_MAP(Dropout2D) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(mask)}};
-REG_ADPT_DESC(Dropout2D, kNameDropout2D, CUST_ADPT_DESC(Dropout2D))
+REG_ADPT_DESC(Dropout2D, kNameDropout2D, CUST_ADPT_DESC(Dropout2D));
+
+// LogUniformCandidateSampler
+INPUT_MAP(LogUniformCandidateSampler) = {{1, INPUT_DESC(true_classes)}};
+ATTR_MAP(LogUniformCandidateSampler) = {{"num_true", ATTR_DESC(num_true, AnyTraits<int64_t>())},
+                                        {"num_sampled", ATTR_DESC(num_sampled, AnyTraits<int64_t>())},
+                                        {"unique", ATTR_DESC(unique, AnyTraits<bool>())},
+                                        {"range_max", ATTR_DESC(range_max, AnyTraits<int64_t>())},
+                                        {"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
+                                        {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
+OUTPUT_MAP(LogUniformCandidateSampler) = {{0, OUTPUT_DESC(sampled_candidates)},
+                                          {1, OUTPUT_DESC(true_expected_count)},
+                                          {2, OUTPUT_DESC(sampled_expected_count)}};
+REG_ADPT_DESC(LogUniformCandidateSampler, kLogUniformCandidateSamplerOpName, ADPT_DESC(LogUniformCandidateSampler))
 }  // namespace mindspore::transform
