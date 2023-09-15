@@ -222,6 +222,8 @@ bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId
     ShortToInt(ptr_, host_ptr, size >> 1);
   } else if (type_id_ == kNumberTypeInt32 && type == kNumberTypeInt64) {
     LongToInt(ptr_, host_ptr, size / sizeof(int64_t));
+  } else if (type_id_ == kNumberTypeFloat64 && type == kNumberTypeInt64) {
+    LongToInt(ptr_, host_ptr, size / sizeof(int64_t));
   } else {
     MS_LOG(ERROR) << "Types not match. Device type: " << TypeIdLabel(type_id_) << ", host type: " << TypeIdLabel(type)
                   << "!";
