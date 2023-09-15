@@ -28,6 +28,7 @@
 #include "distributed/recovery/file_configuration.h"
 #include "distributed/cluster/topology/meta_server_node.h"
 #include "utils/convert_utils_base.h"
+#include "distributed/elastic/scaling/elastic_http_server.h"
 
 namespace mindspore {
 namespace distributed {
@@ -98,6 +99,19 @@ bool MetaServerNode::Finalize(bool force) {
     if (topo_monitor_.joinable()) {
       topo_monitor_.join();
     }
+
+    // Stop the HTTP server
+    MS_LOG(INFO) << "Scheduler stop https server.";
+    MS_ERROR_IF_NULL_WO_RET_VAL(http_server_);
+    MS_ERROR_IF_NULL_WO_RET_VAL(restful_thread_);
+    if (!http_server_->Stop()) {
+      MS_LOG(WARNING) << "Scheduler stop https server failed.";
+    }
+    // Stop the elastic restfull thread.
+    if (restful_thread_ != nullptr && restful_thread_->joinable()) {
+      restful_thread_->join();
+    }
+
     if (force) {
       MS_LOG(INFO) << "The meta server node is forced to finalized.";
     }
@@ -400,6 +414,75 @@ MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const messag
   return response.release();
 }
 
+// for eastic begin
+
+void MetaServerNode::ProcessElasticPost(const std::shared_ptr<ps::core::HttpMessageHandler> &resp) {
+  MS_EXCEPTION_IF_NULL(resp);
+  ps::core::RequestProcessResult status(ps::core::RequestProcessResultCode::kSuccess);
+  status = resp->ParsePostMessageToJson();
+  if (status != ps::core::RequestProcessResultCode::kSuccess) {
+    resp->ErrorResponse(HTTP_BADREQUEST, status);
+    return;
+  }
+
+  int32_t scale_num = std::stoi(resp->GetPostParam("kScaleNum"));
+  // 需要添加一下scale_num的判断
+  bool host_existed = false;
+  // scale为负且set find为空返回failed，否则success
+  status =
+    elastic::scaling::CheckAndSetLocalNodeNum(resp->GetRequestHost(), scale_num, host_existed, each_host_node_num);
+  if (status != ps::core::RequestProcessResultCode::kSuccess) {
+    resp->ErrorResponse(HTTP_BADREQUEST, status);
+    return;
+  }
+
+  state_for_elastic_ = ElasticState::kScaled;
+
+  total_node_num_for_elastic_ += scale_num;
+  MS_LOG(INFO) << "After scale out, the total node num:" << total_node_num_for_elastic_;
+
+  nlohmann::json js;
+  js["host-existed"] = host_existed;
+  resp->AddRespString(js.dump());
+  resp->AddRespHeadParam("Content-Type", "application/json");
+
+  resp->SetRespCode(HTTP_OK);
+  resp->SendResponse();
+}
+
+void MetaServerNode::ProcessElasticGet(const std::shared_ptr<ps::core::HttpMessageHandler> &resp) {
+  MS_EXCEPTION_IF_NULL(resp);
+  ps::core::RequestProcessResult status(ps::core::RequestProcessResultCode::kSuccess);
+  status = resp->ParsePostMessageToJson();
+  if (status != ps::core::RequestProcessResultCode::kSuccess) {
+    resp->ErrorResponse(HTTP_BADREQUEST, status);
+  }
+
+  std::string resp_string = std::to_string(static_cast<int>(state_for_elastic_));
+
+  if (state_for_elastic_ == ElasticState::kScaled) {
+    size_t local_node_num = 0;
+    // find为空返回failed，否则success
+    status = elastic::scaling::GetLocalNodeNum(resp->GetRequestHost(), local_node_num, each_host_node_num);
+    if (status != ps::core::RequestProcessResultCode::kSuccess) {
+      resp->ErrorResponse(HTTP_BADREQUEST, status);
+      return;
+    }
+    resp_string += total_node_num_for_elastic_;
+    resp_string += total_node_num_for_elastic_;
+  }
+
+  nlohmann::json js;
+  js["message"] = resp_string;
+  resp->AddRespString(js.dump());
+  resp->AddRespHeadParam("Content-Type", "application/json");
+
+  resp->SetRespCode(HTTP_OK);
+  resp->SendResponse();
+}
+
+// for eastic end
+
 void MetaServerNode::UpdateTopoState() {
   try {
     while (enable_monitor_) {
@@ -668,6 +751,44 @@ bool MetaServerNode::RegisterMessageHandler(
   message_handlers_[name] = handler;
   return true;
 }
+
+void MetaServerNode::RegisterRequestHandle() {
+  // 不出意外的话。。。是靠http_server完成的输入参数的保证吧
+  ps::core::OnRequestReceive request_post = std::bind(&MetaServerNode::ProcessElasticPost, this, std::placeholders::_1);
+  request_url_handlers_["/post"] = request_post;
+
+  ps::core::OnRequestReceive request_get = std::bind(&MetaServerNode::ProcessElasticGet, this, std::placeholders::_1);
+  request_url_handlers_["/get"] = request_get;
+}
+
+// void StartElasticHTTPServer(const std::string &address, std::uint16_t port, size_t thread_num) {
+bool MetaServerNode::InitElasticHTTPServer() {
+  MS_LOG(INFO) << "Scheduler start https server.";
+  //  这三个参数怎么定？
+
+  http_server_ = std::make_shared<ps::core::HttpServer>(meta_server_addr_.ip, meta_server_addr_.port + 2, 10);
+  MS_EXCEPTION_IF_NULL(http_server_);
+
+  // 遍历map传入键值对（RegisterRoute本来就是一个key对应一个value了，要注册的话可以放别的地方注册，得到callbacks
+  MetaServerNode::RegisterRequestHandle();
+
+  for (auto &url_handler : request_url_handlers_) {
+    http_server_->RegisterRoute(url_handler.first, &url_handler.second);
+  }
+
+  if (!http_server_->InitServer()) {
+    MS_LOG(EXCEPTION) << "The scheduler init http server failed.";
+  }
+
+  if (!http_server_->Start()) {
+    MS_LOG(EXCEPTION) << "The scheduler start http server failed.";
+  }
+  restful_thread_ = std::make_unique<std::thread>([&]() { http_server_->Wait(); });
+  MS_EXCEPTION_IF_NULL(restful_thread_);
+
+  return true;
+}
+
 }  // namespace topology
 }  // namespace cluster
 }  // namespace distributed
