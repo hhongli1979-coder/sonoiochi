@@ -19,15 +19,10 @@
 #include "ops/math_op_name.h"
 #include "ops/nn_op_name.h"
 #include "ops/random_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
+#include "mindspore/core/ops/random_ops.h"
 
 namespace mindspore::transform {
-// DropOutGenMask
-INPUT_MAP(DropOutGenMask) = {{1, INPUT_DESC(shape)}, {2, INPUT_DESC(prob)}};
-ATTR_MAP(DropOutGenMask) = {{"Seed0", ATTR_DESC(seed, AnyTraits<int64_t>())},
-                            {"Seed1", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
-OUTPUT_MAP(DropOutGenMask) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(DropOutGenMask, kDropoutGenMaskOpName, ADPT_DESC(DropOutGenMask))
-
 // DropOutGenMaskV4
 INPUT_MAP(DropOutGenMaskV4) = {{1, INPUT_DESC(shape)}, {2, INPUT_DESC(prob)}};
 ATTR_MAP(DropOutGenMaskV4) = {{"Seed0", ATTR_DESC(seed, AnyTraits<int64_t>())},
@@ -53,21 +48,6 @@ OUTPUT_MAP(LinSpace) = {{0, OUTPUT_DESC(output)}};
 REG_ADPT_DESC(LinSpace, kNameLinSpace, ADPT_DESC(LinSpace))
 REG_ADPT_DESC(LinSpaceD, kLinSpaceDOpName, ADPT_DESC(LinSpace))
 
-// RandomChoiceWithMask
-INPUT_MAP(RandomChoiceWithMask) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(RandomChoiceWithMask) = {{"count", ATTR_DESC(count, AnyTraits<int64_t>())},
-                                  {"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
-                                  {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
-OUTPUT_MAP(RandomChoiceWithMask) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(mask)}};
-REG_ADPT_DESC(RandomChoiceWithMask, kNameRandomChoiceWithMask, ADPT_DESC(RandomChoiceWithMask))
-
-// TruncatedNormal
-INPUT_MAP(TruncatedNormal) = {{1, INPUT_DESC(shape)}};
-ATTR_MAP(TruncatedNormal) = {{"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
-                             {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
-OUTPUT_MAP(TruncatedNormal) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(TruncatedNormal, kNameTruncatedNormal, ADPT_DESC(TruncatedNormal))
-
 // RandomStandardNormal
 INPUT_MAP(RandomStandardNormal) = {{1, INPUT_DESC(shape)}};
 ATTR_MAP(RandomStandardNormal) = {{"dtype", ATTR_DESC(dtype, AnyTraits<GEType>())},
@@ -75,14 +55,6 @@ ATTR_MAP(RandomStandardNormal) = {{"dtype", ATTR_DESC(dtype, AnyTraits<GEType>()
                                   {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
 OUTPUT_MAP(RandomStandardNormal) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(RandomStandardNormal, kNameStandardNormal, ADPT_DESC(RandomStandardNormal))
-
-// Multinomial
-INPUT_MAP(Multinomial) = {{1, INPUT_DESC(logits)}, {2, INPUT_DESC(num_samples)}};
-ATTR_MAP(Multinomial) = {{"dtype", ATTR_DESC(dtype, AnyTraits<GEType>())},
-                         {"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
-                         {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
-OUTPUT_MAP(Multinomial) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Multinomial, prim::kPrimMultinomial->name(), ADPT_DESC(Multinomial))
 
 // Dropout
 INPUT_MAP(Dropout) = {{1, INPUT_DESC(x)}};
@@ -103,7 +75,6 @@ ATTR_MAP(RandomUniform) = {{"dtype", ATTR_DESC(dtype, AnyTraits<GEType>())},
                            {"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
                            {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
 OUTPUT_MAP(RandomUniform) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(UniformReal, kNameUniformReal, ADPT_DESC(RandomUniform))
 
 // LogNormalReverse
 CUST_INPUT_MAP(LogNormalReverse) = {{1, INPUT_DESC(input)}};
@@ -117,4 +88,140 @@ CUST_INPUT_MAP(Dropout2D) = {{1, INPUT_DESC(x)}};
 CUST_ATTR_MAP(Dropout2D) = {{"keep_prob", ATTR_DESC(keep_prob, AnyTraits<float>())}};
 CUST_OUTPUT_MAP(Dropout2D) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(mask)}};
 REG_ADPT_DESC(Dropout2D, kNameDropout2D, CUST_ADPT_DESC(Dropout2D))
+
+// DropoutGenMask
+CUST_INPUT_MAP(DropoutGenMask) = {
+  {1, INPUT_DESC(shape)}, {2, INPUT_DESC(prob)}, {3, INPUT_DESC(offset1)}, {4, INPUT_DESC(offset2)}};
+CUST_ATTR_MAP(DropoutGenMask) = {{"Seed0", ATTR_DESC(seed, AnyTraits<int64_t>())},
+                                 {"Seed1", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(DropoutGenMask) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(DropoutGenMask, kDropoutGenMaskOpName, CUST_ADPT_DESC(DropoutGenMask))
+
+// Multinomial
+CUST_INPUT_MAP(Multinomial) = {
+  {1, INPUT_DESC(x)}, {2, INPUT_DESC(num_samples)}, {3, INPUT_DESC(counts)}, {4, INPUT_DESC(states)}};
+CUST_ATTR_MAP(Multinomial) = {{"dtype", ATTR_DESC(dtype, AnyTraits<GEType>())},
+                              {"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
+                              {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(Multinomial) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(Multinomial, kMultinomialOpName, CUST_ADPT_DESC(Multinomial))
+
+// ParameterizedTruncatedNormal
+CUST_INPUT_MAP(ParameterizedTruncatedNormal) = {
+  {1, INPUT_DESC(shape)}, {2, INPUT_DESC(mean)},   {3, INPUT_DESC(stdevs)}, {4, INPUT_DESC(min)},
+  {5, INPUT_DESC(max)},   {6, INPUT_DESC(counts)}, {7, INPUT_DESC(states)},
+};
+CUST_ATTR_MAP(ParameterizedTruncatedNormal) = {{"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
+                                               {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(ParameterizedTruncatedNormal) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(ParameterizedTruncatedNormal, kParameterizedTruncatedNormalOpName,
+              CUST_ADPT_DESC(ParameterizedTruncatedNormal))
+
+// RandomCategorical
+CUST_INPUT_MAP(RandomCategorical) = {{1, INPUT_DESC(logits)},
+                                     {2, INPUT_DESC(num_sample)},
+                                     {3, INPUT_DESC(seed)},
+                                     {4, INPUT_DESC(counts)},
+                                     {5, INPUT_DESC(states)}};
+CUST_ATTR_MAP(RandomCategorical) = {{"dtype", ATTR_DESC(dtype, AnyTraits<GEType>())}};
+CUST_OUTPUT_MAP(RandomCategorical) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(RandomCategorical, kRandomCategoricalOpName, CUST_ADPT_DESC(RandomCategorical))
+
+// RandomChoiceWithMask
+CUST_INPUT_MAP(RandomChoiceWithMask) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(counts)}, {3, INPUT_DESC(states)}};
+CUST_ATTR_MAP(RandomChoiceWithMask) = {{"count", ATTR_DESC(count, AnyTraits<int64_t>())},
+                                       {"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
+                                       {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(RandomChoiceWithMask) = {{0, OUTPUT_DESC(index)}, {1, OUTPUT_DESC(mask)}};
+REG_ADPT_DESC(RandomChoiceWithMask, kRandomChoiceWithMaskOpName, CUST_ADPT_DESC(RandomChoiceWithMask))
+
+// RandomPoisson
+CUST_INPUT_MAP(RandomPoisson) = {
+  {1, INPUT_DESC(shape)}, {2, INPUT_DESC(rate)}, {3, INPUT_DESC(counts)}, {4, INPUT_DESC(states)}};
+CUST_ATTR_MAP(RandomPoisson) = {{"dtype", ATTR_DESC(dtype, AnyTraits<GEType>())},
+                                {"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
+                                {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(RandomPoisson) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(RandomPoisson, kRandomPoissonOpName, CUST_ADPT_DESC(RandomPoisson))
+
+// RandomShuffle
+CUST_INPUT_MAP(RandomShuffle) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(counts)}, {3, INPUT_DESC(states)}};
+CUST_ATTR_MAP(RandomShuffle) = {{"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
+                                {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(RandomShuffle) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(RandomShuffle, kRandomShuffleOpName, CUST_ADPT_DESC(RandomShuffle))
+
+// StandardLaplace
+CUST_INPUT_MAP(StandardLaplace) = {{1, INPUT_DESC(shape)}, {2, INPUT_DESC(counts)}, {3, INPUT_DESC(states)}};
+CUST_ATTR_MAP(StandardLaplace) = {{"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
+                                  {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(StandardLaplace) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(StandardLaplace, kStandardLaplaceOpName, CUST_ADPT_DESC(StandardLaplace))
+
+// StandardNormal
+CUST_INPUT_MAP(StandardNormal) = {{1, INPUT_DESC(shape)}, {2, INPUT_DESC(counts)}, {3, INPUT_DESC(states)}};
+CUST_ATTR_MAP(StandardNormal) = {{"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
+                                 {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(StandardNormal) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(StandardNormal, kStandardNormalOpName, CUST_ADPT_DESC(StandardNormal))
+
+// TruncatedNormal
+CUST_INPUT_MAP(TruncatedNormal) = {{1, INPUT_DESC(shape)}, {2, INPUT_DESC(counts)}, {3, INPUT_DESC(states)}};
+CUST_ATTR_MAP(TruncatedNormal) = {{"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
+                                  {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(TruncatedNormal) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(TruncatedNormal, kTruncatedNormalOpName, CUST_ADPT_DESC(TruncatedNormal))
+
+// Uniform
+CUST_INPUT_MAP(Uniform) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(counts)}, {3, INPUT_DESC(states)}};
+CUST_ATTR_MAP(Uniform) = {{"from", ATTR_DESC(from, AnyTraits<float>())},
+                          {"to", ATTR_DESC(to, AnyTraits<float>())},
+                          {"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
+                          {"offset", ATTR_DESC(offset, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(Uniform) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Uniform, kUniformOpName, CUST_ADPT_DESC(Uniform))
+
+// UniformInt
+CUST_INPUT_MAP(UniformInt) = {{1, INPUT_DESC(shape)},
+                              {2, INPUT_DESC(minval)},
+                              {3, INPUT_DESC(maxval)},
+                              {4, INPUT_DESC(counts)},
+                              {5, INPUT_DESC(states)}};
+CUST_ATTR_MAP(UniformInt) = {{"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
+                             {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(UniformInt) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(UniformInt, kUniformIntOpName, CUST_ADPT_DESC(UniformInt))
+
+// UniformReal
+CUST_INPUT_MAP(UniformReal) = {{1, INPUT_DESC(shape)}, {2, INPUT_DESC(counts)}, {3, INPUT_DESC(states)}};
+CUST_ATTR_MAP(UniformReal) = {{"seed", ATTR_DESC(seed, AnyTraits<int64_t>())},
+                              {"seed2", ATTR_DESC(seed2, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(UniformReal) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(UniformReal, kUniformRealOpName, CUST_ADPT_DESC(UniformReal))
+
+// LogUniformCandidateSampler
+CUST_INPUT_MAP(LogUniformCandidateSampler) = {
+  {1, INPUT_DESC(true_classes)}, {2, INPUT_DESC(counts)}, {3, INPUT_DESC(states)}};
+CUST_ATTR_MAP(LogUniformCandidateSampler) = {{"num_true", ATTR_DESC(num_true, AnyTraits<int64_t>())},
+                                             {"num_sampled", ATTR_DESC(num_sampled, AnyTraits<int64_t>())},
+                                             {"unique", ATTR_DESC(unique, AnyTraits<bool>())},
+                                             {"range_max", ATTR_DESC(range_max, AnyTraits<int64_t>())},
+                                             {"seed", ATTR_DESC(seed, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(LogUniformCandidateSampler) = {{0, OUTPUT_DESC(sampled_candidates)},
+                                               {1, OUTPUT_DESC(true_expected_count)},
+                                               {2, OUTPUT_DESC(sampled_expected_count)}};
+REG_ADPT_DESC(LogUniformCandidateSampler, kLogUniformCandidateSamplerOpName, CUST_ADPT_DESC(LogUniformCandidateSampler))
+
+// UniformCandidateSampler
+CUST_INPUT_MAP(UniformCandidateSampler) = {
+  {1, INPUT_DESC(true_classes)}, {2, INPUT_DESC(counts)}, {3, INPUT_DESC(states)}};
+CUST_ATTR_MAP(UniformCandidateSampler) = {{"num_true", ATTR_DESC(num_true, AnyTraits<int64_t>())},
+                                          {"num_sampled", ATTR_DESC(num_sampled, AnyTraits<int64_t>())},
+                                          {"unique", ATTR_DESC(unique, AnyTraits<bool>())},
+                                          {"range_max", ATTR_DESC(range_max, AnyTraits<int64_t>())},
+                                          {"seed", ATTR_DESC(seed, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(UniformCandidateSampler) = {{0, OUTPUT_DESC(sampled_candidates)},
+                                            {1, OUTPUT_DESC(true_expected_count)},
+                                            {2, OUTPUT_DESC(sampled_expected_count)}};
+REG_ADPT_DESC(UniformCandidateSampler, kUniformCandidateSamplerOpName, CUST_ADPT_DESC(UniformCandidateSampler))
 }  // namespace mindspore::transform

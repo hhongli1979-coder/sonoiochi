@@ -18,8 +18,8 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 
 dropout_genmask_op_info = AiCPURegOp("DropoutGenMask") \
     .fusion_type("OPAQUE") \
-    .input(0, "x1", "required") \
-    .input(1, "x2", "required") \
+    .input(0, "shape", "required") \
+    .input(1, "prob", "required") \
     .input(2, "offset1", "required") \
     .input(3, "offset2", "required") \
     .output(0, "y", "required") \

@@ -81,6 +81,7 @@ uint32_t RandomShuffleKernel::ParseKernelParam() {
   ::google::protobuf::Map<::std::string, ::aicpuops::AttrValue> attrs = node_def_.attrs();
   seed_ = static_cast<uint64_t>(attrs["seed"].i());
   seed2_ = static_cast<uint64_t>(attrs["seed2"].i());
+  AICPU_LOGE("AICPU::MyOps RandomShuffle VM Process.");
 
   const size_t &num_input = node_def_.inputs_size();
   if (num_input != 3) {
@@ -109,6 +110,8 @@ uint32_t RandomShuffleKernel::ParseKernelParam() {
 }
 
 uint32_t RandomShuffleKernel::DoCompute() {
+  uint8_t *input = reinterpret_cast<uint8_t *>(io_addrs_[0]);
+  AICPU_LOGE("WZBLOG::input %d", input);
   if (block_num_ == 1) {
     const size_t size_in_bytes = block_size_ * data_size_;
     auto ret = memcpy_s(reinterpret_cast<void *>(io_addrs_[3]), size_in_bytes, reinterpret_cast<void *>(io_addrs_[0]),
@@ -126,6 +129,7 @@ uint32_t RandomShuffleKernel::DoCompute() {
   if (kernel_ret != kAicpuKernelStateSucess) {
     return kAicpuKernelStateFailed;
   }
+  AICPU_LOGE("AICPU::MyOps RandomShuffle VM Process Seed: %lu.", rng_seed);
   rng_.seed(rng_seed);
 
   const size_t &block_size_in_bytes = block_size_ * data_size_;

@@ -19,8 +19,8 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 uniform_int_op_info = AiCPURegOp("UniformInt") \
     .fusion_type("OPAQUE") \
     .input(0, "shape", "required") \
-    .input(1, "a", "required") \
-    .input(2, "b", "required") \
+    .input(1, "minval", "required") \
+    .input(2, "maxval", "required") \
     .input(3, "counts", "required") \
     .input(4, "states", "required") \
     .output(0, "output", "required") \
