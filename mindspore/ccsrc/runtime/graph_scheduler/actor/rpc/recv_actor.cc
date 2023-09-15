@@ -114,10 +114,7 @@ bool RecvActor::StartServer() {
   std::string server_url = ip_ + ":" + std::to_string(port_);
   // Step 3: Register the server address to route table. The server should not be connected before this step is done.
   for (const auto &inter_process_edge_name : inter_process_edge_names_) {
-    MS_LOG(INFO) << "Start server for recv actor. Server address: " << server_url
-                 << ", remote function id: " << kRemoteFuncId
-                 << ", inter-process edge name: " << inter_process_edge_name;
-    distributed::cluster::topology::ActorAddress recv_actor_addresss;
+        distributed::cluster::topology::ActorAddress recv_actor_addresss;
     recv_actor_addresss.set_actor_id(inter_process_edge_name);
     recv_actor_addresss.set_ip(ip_);
     recv_actor_addresss.set_port(port_);
@@ -127,6 +124,9 @@ bool RecvActor::StartServer() {
       MS_LOG(EXCEPTION) << "Failed to register route for " << inter_process_edge_name << " " << server_url
                         << " when starting server.";
     }
+    MS_LOG(INFO) << "Start server for recv actor. Server address: " << server_url
+                 << ", remote function id: " << kRemoteFuncId
+                 << ", inter-process edge name: " << inter_process_edge_name;
   }
   return true;
 }

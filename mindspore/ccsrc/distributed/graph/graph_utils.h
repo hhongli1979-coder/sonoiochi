@@ -31,7 +31,6 @@
 
 namespace mindspore {
 namespace distributed {
-namespace graph {
 constexpr char kEnvNeedFusion[] = "fusion";
 
 // The distributed label of the operators(kernel) used to split graph with send/recv nodes.
@@ -203,7 +202,6 @@ CNodePtr CreateRecvNode(const FuncGraphPtr &func_graph, const InterProcessOpEdge
 std::map<size_t, size_t> GetRealIndexToSeg(const std::vector<size_t> &split_segment, size_t real_size);
 
 bool IsOneOfRealGraphInput(const FuncGraphPtr &func_graph, const AnfNodePtr &input);
-}  // namespace graph
 }  // namespace distributed
 }  // namespace mindspore
 

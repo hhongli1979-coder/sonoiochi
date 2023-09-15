@@ -41,6 +41,13 @@ bool OperatorLabel::operator<(const OperatorLabel &label) const { return to_stri
 
 bool OperatorLabel::operator==(const OperatorLabel &label) const { return to_string() == label.to_string(); }
 
+bool OperatorLabel::operator==(const RankListLabel &label) const {
+  if (rank_id >= label.rank_list[kIndex0] && rank_id <= label.rank_list[kIndex1]) {
+    return true;
+  }
+  return false;
+}
+
 bool OperatorLabel::operator!=(const OperatorLabel &label) const { return !(*this == label); }
 
 bool OperatorLabel::LooseEqual(const OperatorLabel &label, distributed::DistExecutionMode mode) const {
@@ -194,6 +201,31 @@ void SetSendNodeAttr(const AnfNodePtr &send_node, const InterProcessOpEdge &inte
   common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), send_node);
 }
 
+void SetSendNodeAttrRankList(const AnfNodePtr &send_node, const InterProcessOpEdge &inter_process_edge) {
+  const auto &send_src_node = inter_process_edge.src_node;
+  const auto &send_dst_node = inter_process_edge.dst_node;
+  MS_EXCEPTION_IF_NULL(send_src_node);
+  MS_EXCEPTION_IF_NULL(send_dst_node);
+  MS_EXCEPTION_IF_NULL(send_node);
+
+  std::string src_node_name = send_src_node->fullname_with_scope();
+  std::string dst_node_name = send_dst_node->fullname_with_scope();
+
+  // These attributes are the inter-process edge information.
+  std::vector<uint32_t> dst_ranks = inter_process_edge.dst_rank_label.rank_list;
+  common::AnfAlgo::SetNodeAttr(kAttrSendDstRanks, MakeValue(dst_ranks), send_node);
+  std::vector<std::string> dst_roles = {inter_process_edge.dst_rank_label.ms_role};
+  common::AnfAlgo::SetNodeAttr(kAttrSendDstRoles, MakeValue(dst_roles), send_node);
+
+  common::AnfAlgo::SetNodeAttr(kAttrSendSrcNodeName, MakeValue(src_node_name), send_node);
+  common::AnfAlgo::SetNodeAttr(kAttrSendDstNodeName, MakeValue(dst_node_name), send_node);
+  std::vector<std::string> inter_process_edges = {inter_process_edge.to_string()};
+  common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeNames, MakeValue(inter_process_edges), send_node);
+
+  // Set send node to CPU for now.
+  common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), send_node);
+}
+
 void SetRecvNodeAttr(const AnfNodePtr &recv_node, const InterProcessOpEdge &inter_process_edge) {
   const auto &recv_src_node = inter_process_edge.src_node;
   const auto &recv_dst_node = inter_process_edge.dst_node;
@@ -214,6 +246,32 @@ void SetRecvNodeAttr(const AnfNodePtr &recv_node, const InterProcessOpEdge &inte
   common::AnfAlgo::SetNodeAttr(kAttrRecvDstNodeName, MakeValue(dst_node_name), recv_node);
   std::vector<std::string> inter_process_edges = {inter_process_edge.to_string()};
   common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeNames, MakeValue(inter_process_edges), recv_node);
+
+  // Set recv node to CPU for now.
+  common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), recv_node);
+}
+
+void SetRecvNodeAttrRankList(const AnfNodePtr &recv_node, const InterProcessOpEdge &inter_process_edge) {
+  const auto &recv_src_node = inter_process_edge.src_node;
+  const auto &recv_dst_node = inter_process_edge.dst_node;
+  MS_EXCEPTION_IF_NULL(recv_src_node);
+  MS_EXCEPTION_IF_NULL(recv_dst_node);
+  MS_EXCEPTION_IF_NULL(recv_node);
+
+  std::string src_node_name = recv_src_node->fullname_with_scope();
+  std::string dst_node_name = recv_dst_node->fullname_with_scope();
+
+  // These attributes are the inter-process edge information.
+  std::vector<uint32_t> src_ranks = inter_process_edge.src_rank_label.rank_list;
+  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcRanks, MakeValue(src_ranks), recv_node);
+  std::vector<std::string> src_roles = {inter_process_edge.src_rank_label.ms_role};
+  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcRoles, MakeValue(src_roles), recv_node);
+
+  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcNodeName, MakeValue(src_node_name), recv_node);
+  common::AnfAlgo::SetNodeAttr(kAttrRecvDstNodeName, MakeValue(dst_node_name), recv_node);
+  std::vector<std::string> inter_process_edges = {inter_process_edge.to_string()};
+  common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeNames, MakeValue(inter_process_edges), recv_node);
+  common::AnfAlgo::SetNodeAttr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(true), recv_node);
 
   // Set recv node to CPU for now.
   common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), recv_node);
@@ -247,6 +305,49 @@ CNodePtr CreateSendNode(const FuncGraphPtr &func_graph, const InterProcessOpEdge
   send_node->set_abstract(mock_value->abstract());
 
   SetSendNodeAttr(send_node, inter_process_edge);
+  return send_node;
+}
+
+CNodePtr CreateSendNodeByRankList(const FuncGraphPtr &func_graph, const InterProcessOpEdge &inter_process_edge) {
+  const auto &src_node = inter_process_edge.src_node;
+  const auto &dst_node = inter_process_edge.dst_node;
+  MS_EXCEPTION_IF_NULL(src_node);
+  MS_EXCEPTION_IF_NULL(dst_node);
+
+  const FuncGraphPtr &src_located_graph = src_node->func_graph();
+  MS_EXCEPTION_IF_NULL(src_located_graph);
+  const FuncGraphPtr &dst_located_graph = dst_node->func_graph();
+  MS_EXCEPTION_IF_NULL(dst_located_graph);
+  if (src_located_graph != dst_located_graph) {
+    MS_LOG(EXCEPTION)
+      << "Graph src node belongs to should be the same as the graph dst node belongs to. But got src node graph: "
+      << src_located_graph->ToString() << ", dst node graph: " << dst_located_graph->ToString();
+  }
+  const FuncGraphPtr &located_graph = src_located_graph;
+  AnfNodePtrList send_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcSendOpName))};
+  ValueNodePtr mock_value = nullptr;
+  if (IsPrimitiveCNode(src_node, prim::kPrimUpdateState)) {
+    mock_value = CreateFakeValueNode(false);
+    std::vector<AnfNodePtr> depend_inputs = {NewValueNode(prim::kPrimDepend), mock_value, src_node};
+    auto depend_node = located_graph->NewCNode(depend_inputs);
+    send_inputs.push_back(depend_node);
+    depend_node->set_abstract(mock_value->abstract());
+  } else {
+    if (src_node->abstract()->isa<abstract::AbstractTuple>()) {
+      // If src_node's output is a tuple, get the first element of the tuple as Send's input.
+      auto tuple_get_item_node = CreateTupleGetItemNode(located_graph, src_node, kIndex0);
+      send_inputs.push_back(tuple_get_item_node);
+      mock_value = CreateFakeValueNode(true, tuple_get_item_node);
+    } else {
+      send_inputs.push_back(src_node);
+      mock_value = CreateFakeValueNode(true, src_node, false);
+    }
+  }
+  CNodePtr send_node = located_graph->NewCNode(send_inputs);
+  MS_EXCEPTION_IF_NULL(send_node);
+  send_node->set_abstract(mock_value->abstract());
+
+  SetSendNodeAttrRankList(send_node, inter_process_edge);
   return send_node;
 }
 
@@ -320,6 +421,99 @@ CNodePtr CreateRecvNode(const FuncGraphPtr &func_graph, const InterProcessOpEdge
   return recv_node;
 }
 
+CNodePtr CreateRecvNodeByRankList(const FuncGraphPtr &func_graph, const InterProcessOpEdge &inter_process_edge) {
+  const auto &src_node = inter_process_edge.src_node;
+  const auto &dst_node = inter_process_edge.dst_node;
+  MS_EXCEPTION_IF_NULL(src_node);
+  MS_EXCEPTION_IF_NULL(dst_node);
+
+  const FuncGraphPtr &src_located_graph = src_node->func_graph();
+  MS_EXCEPTION_IF_NULL(src_located_graph);
+  const FuncGraphPtr &dst_located_graph = dst_node->func_graph();
+  MS_EXCEPTION_IF_NULL(dst_located_graph);
+  if (src_located_graph != dst_located_graph) {
+    MS_LOG(EXCEPTION)
+      << "Graph src node belongs to should be the same as the graph dst node belongs to. But got src node graph: "
+      << src_located_graph->ToString() << ", dst node graph: " << dst_located_graph->ToString();
+  }
+  const FuncGraphPtr &located_graph = src_located_graph;
+
+  std::vector<AnfNodePtr> recv_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcRecvOpName))};
+  CNodePtr recv_node = nullptr;
+  AbstractBasePtr recv_node_abs = nullptr;
+  if (IsPrimitiveCNode(src_node, prim::kPrimUpdateState)) {
+    ValuePtr monad_value = nullptr;
+    if (HasAbstractUMonad(src_node)) {
+      monad_value = kUMonad;
+    } else if (HasAbstractIOMonad(src_node)) {
+      monad_value = kIOMonad;
+    } else {
+      MS_LOG(EXCEPTION) << "The src_node is PrimUpdateState must have monad abstract.";
+    }
+    // Give a fake input for recv node because it must has a input.
+    auto mock_recv_value = CreateFakeValueNode(false, src_node, true);
+    MS_EXCEPTION_IF_NULL(mock_recv_value);
+    recv_inputs.push_back(mock_recv_value);
+    recv_node_abs = mock_recv_value->abstract();
+
+    auto monad_input = NewValueNode(monad_value);
+    MS_EXCEPTION_IF_NULL(monad_input);
+    monad_input->set_abstract(monad_value->ToAbstract());
+    recv_inputs.push_back(monad_input);
+  } else {
+    if (src_node->isa<CNode>() && common::AnfAlgo::HasNodeAttr(kAttrUpdateParameter, src_node->cast<CNodePtr>()) &&
+        common::AnfAlgo::HasNodeAttr(kAttrParameterInputIndex, src_node->cast<CNodePtr>())) {
+      int64_t parameter_index = common::AnfAlgo::GetNodeAttr<int64_t>(src_node, kAttrParameterInputIndex);
+      auto kernel_with_index = common::AnfAlgo::VisitKernel(
+        common::AnfAlgo::GetInputNode(src_node->cast<CNodePtr>(), parameter_index), kIndex0);
+      auto param_node = kernel_with_index.first;
+      recv_inputs.push_back(param_node);
+
+      // To update the parameter on the device side in heterogeneous case, side-effect node should be added to recv's
+      // input.
+      ValuePtr monad_value = kUMonad;
+      auto monad_input = NewValueNode(monad_value);
+      MS_EXCEPTION_IF_NULL(monad_input);
+      monad_input->set_abstract(monad_value->ToAbstract());
+      recv_inputs.push_back(monad_input);
+
+      recv_node_abs = param_node->abstract();
+    } else if (src_node->isa<CNode>() && common::AnfAlgo::GetCNodeName(src_node) == distributed::kDataSyncSrcOpName) {
+      auto kernel_with_index =
+        common::AnfAlgo::VisitKernel(common::AnfAlgo::GetInputNode(src_node->cast<CNodePtr>(), kIndex0), kIndex0);
+      auto param_node = kernel_with_index.first;
+      recv_inputs.push_back(param_node);
+
+      ValuePtr monad_value = kUMonad;
+      auto monad_input = NewValueNode(monad_value);
+      MS_EXCEPTION_IF_NULL(monad_input);
+      monad_input->set_abstract(monad_value->ToAbstract());
+      recv_inputs.push_back(monad_input);
+      if (IsPrimitiveCNode(dst_node, prim::kPrimUpdateState)) {
+        recv_inputs.push_back(NewValueNode(kUMonad));
+      }
+
+      recv_node_abs = param_node->abstract();
+    } else {
+      // Use the same shape as origin node's.
+      auto mock_value = CreateFakeValueNode(true, src_node, false);
+      MS_EXCEPTION_IF_NULL(mock_value);
+      recv_inputs.push_back(mock_value);
+      recv_node_abs = src_node->abstract();
+      ValuePtr monad_value = kUMonad;
+      auto monad_input = NewValueNode(monad_value);
+      monad_input->set_abstract(monad_value->ToAbstract());
+      recv_inputs.push_back(monad_input);
+    }
+  }
+  recv_node = located_graph->NewCNode(recv_inputs);
+  MS_EXCEPTION_IF_NULL(recv_node);
+  recv_node->set_abstract(recv_node_abs);
+
+  SetRecvNodeAttrRankList(recv_node, inter_process_edge);
+  return recv_node;
+}
+
 std::map<size_t, size_t> GetRealIndexToSeg(const std::vector<size_t> &split_segment, size_t real_size) {
   std::map<size_t, size_t> result;
   // If split_segment is empty, return an empty map.
@@ -377,6 +571,8 @@ distributed::DistExecutionMode GenerateStrategy() {
   } else if (enable_ps) {
     strategy = distributed::DistExecutionMode::kPSMode;
   } else if (using_parallel) {
+    // If using parallel mode, we consider one graph could be assigned to multiple processes, which is, graphs could be
+    // placed to a rank list.
     strategy = distributed::DistExecutionMode::kParallelMode;
   } else {
     strategy = distributed::DistExecutionMode::kGeneralMode;
@@ -545,6 +741,41 @@ std::map<AnfNodePtr, AnfNodePtrSet> FilterDependencyToTargetNode(const FuncGraph
   return depend_matrix;
 }
 
+std::map<AnfNodePtr, AnfNodePtrSet> FilterDependencyToTargetNodeWithMultipleGraphs(const FuncGraphSet &all_fg,
+                                                                                   const AnfNodePtrSet &target_nodes) {
+  std::map<AnfNodePtr, AnfNodePtrSet> depend_matrix;
+  for (const auto &fg : all_fg) {
+    auto return_node = fg->get_return();
+    MS_EXCEPTION_IF_NULL(return_node);
+    AnfNodePtrList nodes = FuncGraph::TopoSort(return_node);
+    // Trasverse all nodes in topo-sort so that time complexity is O(n).
+    for (const auto &node : nodes) {
+      MS_EXCEPTION_IF_NULL(node);
+      if (!node->isa<CNode>()) {
+        continue;
+      }
+      CNodePtr cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      const auto &inputs = cnode->inputs();
+      // Traverse all inputs and only filter out inputs which is in target nodes set.
+      for (const auto &input : inputs) {
+        MS_EXCEPTION_IF_NULL(input);
+        // If the input is stored already, this means it depends on some of target nodes, so we expand its inputs and
+        // insert them.
+        if (depend_matrix.count(input) != 0) {
+          (void)depend_matrix[node].insert(depend_matrix[input].begin(), depend_matrix[input].end());
+        }
+        // If input itself is in target nodes set, insert it as well.
+        if (target_nodes.count(input) != 0) {
+          (void)depend_matrix[node].insert(input);
+        }
+      }
+    }
+  }
+
+  return depend_matrix;
+}
+
 AnfNodePtrSet UpdateDependedSet(const AnfNodePtr &new_node, const AnfNodePtrSet &old_depended_set,
                                 const std::map<AnfNodePtr, AnfNodePtrSet> &node_dependency) {
   AnfNodePtrSet updated = old_depended_set;
@@ -598,6 +829,50 @@ void HandleHungNodes(const FuncGraphPtr &func_graph, const NodeLabels &node_labe
   MS_EXCEPTION_IF_NULL(final_output_node);
   final_output_node->set_abstract(replaced_output->abstract());
   (void)func_graph->manager()->SetEdge(func_graph->get_return(), 1, final_output_node);
+}
+
+void HandleHungNodesWithMultiGraphs(const NodeRankListLabels &node_rank_list_labels, const OperatorLabel &process_label,
+                                    const std::map<FuncGraphPtr, AnfNodePtrList> &hung_nodes_map) {
+  for (const auto &fg_to_hung_nodes : hung_nodes_map) {
+    const FuncGraphPtr &func_graph = fg_to_hung_nodes.first;
+    MS_EXCEPTION_IF_NULL(func_graph);
+    const AnfNodePtrList &hung_nodes_list = fg_to_hung_nodes.second;
+    auto make_tuple_node = CreateMakeTupleNode(func_graph, hung_nodes_list);
+    MS_EXCEPTION_IF_NULL(make_tuple_node);
+
+    const auto &origin_output = func_graph->output();
+    MS_EXCEPTION_IF_NULL(origin_output);
+    if (node_rank_list_labels.count(origin_output) == 0) {
+      MS_LOG(EXCEPTION) << "The origin output node " << origin_output->fullname_with_scope()
+                        << " should have corresponding operator label.";
+    }
+    AnfNodePtr replaced_output = nullptr;
+    if (node_rank_list_labels.at(origin_output) == process_label) {
+      replaced_output = origin_output;
+    } else {
+      replaced_output = CreateReplacedOutputNode(func_graph, origin_output);
+    }
+    MS_EXCEPTION_IF_NULL(replaced_output);
+
+    // Add dependency and replace.
+    std::vector<AnfNodePtr> depend_inputs = {NewValueNode(prim::kPrimDepend), replaced_output, make_tuple_node};
+    auto final_output_node = func_graph->NewCNode(depend_inputs);
+    MS_EXCEPTION_IF_NULL(final_output_node);
+    final_output_node->set_abstract(replaced_output->abstract());
+    (void)func_graph->manager()->SetEdge(func_graph->get_return(), 1, final_output_node);
+  }
+}
+
+std::vector<uint32_t> GetFuncGraphRankList(const FuncGraphPtr &fg) {
+  MS_EXCEPTION_IF_NULL(fg);
+  if (fg->get_attr(kAttrRankList) != nullptr) {
+    auto rank_list = GetValue<std::vector<uint32_t>>(fg->get_attr(kAttrRankList));
+    if (!rank_list.empty()) {
+      MS_LOG(INFO) << "'rank_list' of graph " << fg->ToString() << " is " << rank_list;
+      return rank_list;
+    }
+  }
+  return {};
 }
 
 void ParameterServerMode::PreBuildDistributedGraph() {
@@ -1170,20 +1445,6 @@ std::vector<FusedInterProcessOpPair> ParameterServerMode::FuseCommEdges(
   return fused_op_pairs;
 }
 
-GraphSplitter::GraphSplitter(const FuncGraphPtr &func_graph, uint32_t rank_id, const std::string &role)
-    : func_graph_(func_graph),
-      rank_id_(rank_id),
-      role_(role),
-      exec_mode_(nullptr),
-      this_process_label_({rank_id, role}),
-      node_labels_{},
-      need_fuse_rpc_nodes_(true) {
-  // The distributed strategy is not explicitly defined by user. Distributed module generates the distributed strategy
-  // and default label according to some flags set by other modules.
-  mode_ = GenerateStrategy();
-  default_label_ = {0, distributed::kEnvRoleOfWorker};
-}
-
 void EmbeddingCacheMode::PreBuildDistributedGraph() {
   // Only need add embedding cache ops of remote cache.
   if (role_ != distributed::kEnvRoleOfPServer) {
@@ -1252,6 +1513,44 @@ OperatorLabel EmbeddingCacheMode::GetNodeLabel(const AnfNodePtr &node) const {
   return {rank_id_, role_};
 }
 
+void ParallelMode::PreBuildDistributedGraph() { MS_LOG(INFO) << "Parallel mode starts prebuilding distributed graph."; }
+
+void ParallelMode::PostBuildDistributedGraph(const InterProcessOpEdgesInfo &comm_edges) {
+  MS_LOG(INFO) << "Parallel mode starts postbuilding distributed graph.";
+  for (const auto &e : comm_edges) {
+    const InterProcessOpEdge &edge_info = e.first;
+    const InterProcessOpPair &pair = e.second;
+    if (IsPrimitiveCNode(edge_info.src_node, prim::kPrimUpdateState)) {
+      auto update_node = CreateUpdateStateNode(edge_info.dst_node->func_graph(), {std::get<1>(pair)});
+      MS_LOG(INFO) << "Replace " << std::get<1>(pair)->DebugString() << " with update state "
+                   << update_node->DebugString() << " " << update_node.get();
+      edge_info.dst_node->func_graph()->manager()->Replace(std::get<1>(pair), update_node);
+
+      auto recv_node = std::get<1>(pair);
+      common::AnfAlgo::SetNodeAttrSafely("depend_edge", MakeValue(true), recv_node);
+    }
+    if (IsPrimitiveCNode(edge_info.dst_node, prim::kPrimUpdateState)) {
+      auto recv_node = std::get<1>(pair);
+      common::AnfAlgo::SetNodeAttrSafely("depend_edge", MakeValue(true), recv_node);
+    }
+  }
+}
+
+GraphSplitter::GraphSplitter(const FuncGraphPtr &func_graph, uint32_t rank_id, const std::string &role)
+    : func_graph_(func_graph),
+      root_graph_(func_graph),
+      rank_id_(rank_id),
+      role_(role),
+      exec_mode_(nullptr),
+      this_process_label_({rank_id, role}),
+      node_labels_{},
+      need_fuse_rpc_nodes_(true) {
+  // The distributed strategy is not explicitly defined by user. Distributed module generates the distributed strategy
+  // and default label according to some flags set by other modules.
+  mode_ = GenerateStrategy();
+  default_label_ = {0, distributed::kEnvRoleOfWorker};
+}
+
 GraphSplitter::~GraphSplitter() { node_labels_.clear(); }
 
 void GraphSplitter::Run() {
@@ -1260,8 +1559,12 @@ void GraphSplitter::Run() {
 
   // Step 1: Dye all the nodes of the whole func_graph_.
   DyeGraph();
+  if (func_graph_rank_list_labels_.empty()) {
+    MS_LOG(ERROR) << "no rank list label set, so do not do splitting.";
+    return;
+  }
   // If all nodes are all on this process, no need to split the graph. So return.
-  if (!NeedSplitGraph()) {
+  if (!NeedSplitGraph() && mode_ != distributed::DistExecutionMode::kParallelMode) {
     MS_LOG(INFO) << "All nodes are on this precoess so there's no need to build and split distributed graph.";
     return;
   }
@@ -1278,7 +1581,7 @@ void GraphSplitter::Run() {
   // Step 3: Prebuild the distributed graph before it gets split.
   exec_mode_->PreBuildDistributedGraph();
 
-  if (!NeedSplitGraph()) {
+  if (!NeedSplitGraph() && mode_ != distributed::DistExecutionMode::kParallelMode) {
     MS_LOG(INFO) << "All nodes are on this precoess so there's no need to build and split distributed graph.";
     return;
   }
@@ -1307,27 +1610,53 @@ void GraphSplitter::Run() {
     // Step 7: Postbuild the graph after splitting with fused edges.
     exec_mode_->PostBuildDistributedGraph(fused_inter_process_op_pairs);
   } else {
-    // Step 5: Generate the node segments with different labels.
-    std::vector<SplitGraphSegment> segments = GenerateSplitSegments();
-    // If the segment number is 0, there will be no distributed execution.
-    if (segments.empty()) {
-      return;
+    if (mode_ == distributed::DistExecutionMode::kParallelMode) {
+      SplitGraphByRankList(comm_edges);
+      exec_mode_->PostBuildDistributedGraph(comm_edges);
+    } else {
+      // Step 5: Generate the node segments with different labels.
+      std::vector<SplitGraphSegment> segments = GenerateSplitSegments();
+      // If the segment number is 0, there will be no distributed execution.
+      if (segments.empty()) {
+        return;
+      }
+
+      // Step 6: Split the graph and eliminate extra nodes.
+      SplitGraph(segments, comm_edges);
+
+      // Step 7: Postbuild the graph after splitting.
+      exec_mode_->PostBuildDistributedGraph(comm_edges);
     }
-
-    // Step 6: Split the graph and eliminate extra nodes.
-    SplitGraph(segments, comm_edges);
-
-    // Step 7: Postbuild the graph after splitting.
-    exec_mode_->PostBuildDistributedGraph(comm_edges);
   }
   // Only eliminate the data-sync node pairs in general mode.
   if (mode_ == distributed::DistExecutionMode::kGeneralMode) {
     EliminateDataSyncNode();
     EliminateControlEdgeNode();
   }
+  if (mode_ == distributed::DistExecutionMode::kParallelMode) {
+    for (const auto &fg : all_fgs_) {
+      if (fg->has_attr(kAttrRankList)) {
+        fg->erase_flag(kAttrRankList);
+      }
+      // Add StopGradient operator so that the grad op of Send/Recv will not be generated.
+      for (const auto &n : FuncGraph::TopoSort(fg->get_return())) {
+        if (IsPrimitiveCNode(n, prim::kPrimRpcSend) || IsPrimitiveCNode(n, prim::kPrimRpcRecv)) {
+          if (common::AnfAlgo::HasNodeAttr("depend_edge", n->cast<CNodePtr>())) {
+            MS_LOG(INFO) << "stop gradient for send/recv node " << n->DebugString();
+            continue;
+          }
+
+          auto stop_grad = fg->NewCNode({NewValueNode(std::make_shared<Primitive>("StopGradient")), n});
+          stop_grad->set_abstract(n->abstract()->Clone());
+          fg->manager()->Replace(n, stop_grad);
+        }
+      }
+    }
+  }
 }
 
 void GraphSplitter::DyeGraph() {
+  DyeGraphByRankList();
   MS_EXCEPTION_IF_NULL(func_graph_);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(func_graph_->get_return());
   (void)std::for_each(all_nodes.begin(), all_nodes.end(), [this](const AnfNodePtr &node) {
@@ -1346,6 +1675,59 @@ void GraphSplitter::DyeGraph() {
     // If the node's label is the same as this process's, set its label to this_process_label_.
     if (this_process_label_.LooseEqual(node_labels_[node], mode_)) {
       node_labels_[node] = this_process_label_;
+    }
+  });
+}
+
+void GraphSplitter::DyeGraphByRankList() {
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  all_fgs_ = func_graph_->manager()->func_graphs();
+  // In general, every func_graph should have rank list. If not, we set rank list with 0 rank to these graphs.
+  std::vector<uint32_t> rank_list_has_0_rank;
+  bool has_rank_list = false;
+  (void)std::for_each(all_fgs_.begin(), all_fgs_.end(), [&](const FuncGraphPtr &fg) {
+    MS_EXCEPTION_IF_NULL(fg);
+    std::vector<uint32_t> rank_list = GetFuncGraphRankList(fg);
+    if (!rank_list.empty() && rank_list[kIndex0] == 0) {
+      rank_list_has_0_rank = rank_list;
+      has_rank_list = true;
+    }
+    RankListLabel rank_list_label = {rank_list, "MS_WORKER"};
+    func_graph_rank_list_labels_[fg] = rank_list_label;
+    MS_LOG(ERROR) << "Rank list for fg " << fg->ToString() << " is " << rank_list_label.to_string();
+  });
+
+  if (!has_rank_list) {
+    func_graph_rank_list_labels_.clear();
+    return;
+  }
+
+  (void)std::for_each(all_fgs_.begin(), all_fgs_.end(), [&](const FuncGraphPtr &fg) {
+    if (func_graph_rank_list_labels_[fg].rank_list.empty()) {
+      func_graph_rank_list_labels_[fg] = {rank_list_has_0_rank, "MS_WORKER"};
+    }
+  });
+
+  (void)std::for_each(all_fgs_.begin(), all_fgs_.end(), [this](const FuncGraphPtr &fg) {
+    const auto &rank_list_label = func_graph_rank_list_labels_[fg];
+    for (const auto &node : FuncGraph::TopoSort(fg->get_return())) {
+      if (node->isa<CNode>()) {
+        // Set cnodes rank list, but we need to reset Call nodes' rank list again.
+        node_rank_list_labels_[node] = rank_list_label;
+        if (!common::AnfAlgo::IsCallNode(node)) {
+          // common::AnfAlgo::SetNodeAttrSafely(kAttrRankList, MakeValue(rank_list_label.rank_list), node);
+        } else {
+          // Try to reset call node.
+          const auto &fgs = abstract::GetFuncGraphsFromCallNode(node->cast<CNodePtr>());
+          if (fgs.size() == kSizeOne) {
+            MS_LOG(INFO) << "Set call node " << node->DebugString() << " with one func_graph rank list to "
+                         << func_graph_rank_list_labels_[fgs[kIndex0]].rank_list;
+            node_rank_list_labels_[node] = func_graph_rank_list_labels_[fgs[kIndex0]];
+          } else {
+            MS_LOG(INFO) << "Call node " << node->DebugString() << " has multiple graphs. So do not reset rank list.";
+          }
+        }
+      }
     }
   });
 }
@@ -1464,7 +1846,7 @@ InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOperators() {
     }
 
     // Generating send/recv nodes for each nodes' inputs will be enough.
-    auto node_inputs_comm_edges = GenerateInterProcessOpsForNodeInputs(node);
+    auto node_inputs_comm_edges = GenerateInterProcessOpsForNodeInputsByRankList(node);
     (void)comm_edges.insert(node_inputs_comm_edges.cbegin(), node_inputs_comm_edges.cend());
   }
   MS_LOG(INFO) << "The communication edge number is " << comm_edges.size();
@@ -1489,6 +1871,14 @@ void GraphSplitter::SplitGraph(const std::vector<SplitGraphSegment> &segments,
 
   // Step 3: Eliminate nodes not on this process.
   EliminateExtraNodes(comm_edges);
+}
+
+void GraphSplitter::SplitGraphByRankList(const InterProcessOpEdgesInfo &comm_edges) {
+  // Step 1: Add dependency between communication edges on this process.
+  AddDependencyBetweenEdgesByRankList(comm_edges);
+
+  // Step 2: Eliminate nodes not on this process.
+  EliminateExtraNodesByRankList(comm_edges);
 }
 
 void GraphSplitter::SplitGraph(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs) {
@@ -1800,6 +2190,17 @@ OperatorLabel GraphSplitter::GetSplitLabel(const AnfNodePtr &node) {
       return {rank_id, ms_role};
     }
   }
+
+  if (node_rank_list_labels_.count(node) != 0) {
+    const auto &rank_list_label = node_rank_list_labels_[node];
+    const auto &rank_list = rank_list_label.rank_list;
+    MS_LOG(INFO) << "rank list for node " << node->DebugString() << " is " << rank_list;
+    if (rank_id_ >= rank_list[kIndex0] && rank_id_ <= rank_list[kIndex1]) {
+      return {rank_id_, distributed::kEnvRoleOfWorker};
+    } else {
+      return {(rank_id_ < 4) ? (4 + rank_id_) : (rank_id_ - 4), distributed::kEnvRoleOfWorker};
+    }
+  }
   return default_label_;
 }
 
@@ -1836,6 +2237,47 @@ InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOpsForNodeInputs(cons
     MS_EXCEPTION_IF_NULL(recv_node);
     // The label should be the same as the node which Receives the 'input'.
     node_labels_[recv_node] = edge.dst_label;
+
+    auto comm_node_pair = std::make_tuple(send_node, recv_node, cnode, SizeToInt(i));
+    (void)comm_edges.insert(std::make_pair(edge, comm_node_pair));
+  }
+  return comm_edges;
+}
+
+InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOpsForNodeInputsByRankList(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  MS_EXCEPTION_IF_NULL(node);
+  CNodePtr cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  InterProcessOpEdgesInfo comm_edges;
+  for (size_t i = 1; i < cnode->inputs().size(); i++) {
+    auto input_i = cnode->inputs()[i];
+    MS_EXCEPTION_IF_NULL(input_i);
+
+    // If the input's not a cnode, or its label is the same as this node's, or the input is 'Load' node for parameter,
+    // there's no need to add communication nodes.
+    if (!input_i->isa<CNode>() || IsNodesWithSameRankListLabel(input_i, cnode) ||
+        common::AnfAlgo::GetCNodeName(input_i) == "Load") {
+      continue;
+    }
+
+    InterProcessOpEdge edge = {input_i,
+                               node_labels_[input_i],
+                               cnode,
+                               node_labels_[cnode],
+                               {},
+                               node_rank_list_labels_[input_i],
+                               node_rank_list_labels_[cnode]};
+
+    auto send_node = CreateSendNodeByRankList(func_graph_, edge);
+    MS_EXCEPTION_IF_NULL(send_node);
+    // The label should be the same as the node which will 'launch' Send node.
+    node_rank_list_labels_[send_node] = edge.src_rank_label;
+
+    auto recv_node = CreateRecvNodeByRankList(func_graph_, edge);
+    MS_EXCEPTION_IF_NULL(recv_node);
+    // The label should be the same as the node which Receives the 'input'.
+    node_rank_list_labels_[recv_node] = edge.dst_rank_label;
 
     auto comm_node_pair = std::make_tuple(send_node, recv_node, cnode, SizeToInt(i));
     (void)comm_edges.insert(std::make_pair(edge, comm_node_pair));
@@ -2013,6 +2455,65 @@ void GraphSplitter::AddDependencyBetweenEdges(const InterProcessOpEdgesInfo &com
   }
 }
 
+void GraphSplitter::AddDependencyBetweenEdgesByRankList(const InterProcessOpEdgesInfo &comm_edges) {
+  // 'in_degree_comm_edges' is the edges with recv node on this process.
+  InterProcessOpEdgesInfo in_degree_comm_edges;
+  // 'out_degree_comm_edges' is the edges with send node on this process.
+  InterProcessOpEdgesInfo out_degree_comm_edges;
+
+  // Src nodes of RpcSend nodes.
+  AnfNodePtrSet send_src_nodes;
+  // Map of src nodes to its all RpcSend nodes.
+  std::map<AnfNodePtr, AnfNodePtrSet> src_nodes_to_send_nodes;
+  // This map represents which send nodes are hung. Key is RpcSend node.
+  std::map<AnfNodePtr, bool> is_send_node_hung;
+  for (const auto &e : comm_edges) {
+    const InterProcessOpEdge &edge_info = e.first;
+    const InterProcessOpPair &op_pair = e.second;
+
+    if (edge_info.src_rank_label == this_process_label_) {
+      const AnfNodePtr &send_src_node = edge_info.src_node;
+      const AnfNodePtr &rpc_send_node = std::get<0>(op_pair);
+      (void)send_src_nodes.insert(send_src_node);
+      (void)src_nodes_to_send_nodes[send_src_node].insert(rpc_send_node);
+      is_send_node_hung[rpc_send_node] = true;
+
+      MS_LOG(DEBUG) << "Out degree edge: " << edge_info.to_string() << ". Send src node "
+                    << send_src_node->fullname_with_scope() << " has RpcSend node "
+                    << rpc_send_node->fullname_with_scope();
+      out_degree_comm_edges[edge_info] = op_pair;
+    }
+
+    if (edge_info.dst_rank_label == this_process_label_) {
+      MS_LOG(DEBUG) << "In degree edge: " << edge_info.to_string();
+      in_degree_comm_edges[edge_info] = op_pair;
+    }
+  }
+
+  // This step is vital. It builds a map consists of all dependencies to send src nodes, which helps to
+  // add explicit dependency edges for RpcSend and RpcRecv nodes.
+  std::map<AnfNodePtr, AnfNodePtrSet> node_dependency =
+    FilterDependencyToTargetNodeWithMultipleGraphs(all_fgs_, send_src_nodes);
+  MS_LOG(INFO) << "After filtering out the dependencies, add dependency edges between RpcSend and RpcRecv nodes.";
+
+  // Connect RpcSend and RpcRecv with minimal dependencies.
+  AddSendRecvDependency(in_degree_comm_edges, send_src_nodes, src_nodes_to_send_nodes, node_dependency,
+                        &is_send_node_hung);
+
+  // Some RpcSend nodes may be hung, we need to connect these nodes to output in case they are optimized out.
+  std::map<FuncGraphPtr, AnfNodePtrList> hung_nodes_map;
+  for (const auto &is_hung : is_send_node_hung) {
+    if (is_hung.second) {
+      MS_LOG(INFO) << "RpcSend node: " << is_hung.first->fullname_with_scope() << " is hung.";
+      const FuncGraphPtr &fg = is_hung.first->func_graph();
+      hung_nodes_map[fg].push_back(is_hung.first);
+    }
+  }
+  if (!hung_nodes_map.empty()) {
+    HandleHungNodesWithMultiGraphs(node_rank_list_labels_, this_process_label_, hung_nodes_map);
+  }
+}
+
 void GraphSplitter::AddDependencyBetweenSegments(const InOutDegreeList &in_out_degree_list) {
   MS_LOG(INFO) << "Start adding dependency between segments.";
   // This tuple is key to the dependency of send nodes so that they will not be optimized out in some cases.
@@ -2094,6 +2595,30 @@ void GraphSplitter::EliminateExtraNodes(const InterProcessOpEdgesInfo &comm_edge
   MS_LOG(INFO) << "End eliminating nodes not on this process.";
 }
 
+void GraphSplitter::EliminateExtraNodesByRankList(const InterProcessOpEdgesInfo &comm_edges) {
+  MS_LOG(INFO) << "Start eliminating nodes not on this process.";
+  // Eliminate nodes which should be launched by other processes by set output edge.
+  for (auto &edge : comm_edges) {
+    InterProcessOpPair send_recv_pair = edge.second;
+    auto send_node = std::get<0>(send_recv_pair);
+    auto recv_node = std::get<1>(send_recv_pair);
+    auto user_node = std::get<2>(send_recv_pair);
+    int user_node_index = std::get<3>(send_recv_pair);
+
+    const auto &send_label = node_rank_list_labels_[send_node];
+    const auto &recv_label = node_rank_list_labels_[recv_node];
+    if (send_label == recv_label) {
+      MS_LOG(EXCEPTION) << "The Send and Recv must have different label. But got Send: " << send_label.to_string()
+                        << ", Recv: " << recv_label.to_string();
+    }
+
+    if (recv_label == this_process_label_) {
+      user_node->func_graph()->manager()->SetEdge(user_node, user_node_index, recv_node);
+    }
+  }
+  MS_LOG(INFO) << "End eliminating nodes not on this process.";
+}
+
 void GraphSplitter::ReplaceOriginNodesWithRecv(const FusedInterProcessOpPairMap &fused_inter_process_op_pairs) {
   MS_EXCEPTION_IF_NULL(func_graph_);
   for (const auto &op_pair_info : fused_inter_process_op_pairs) {
@@ -2136,6 +2661,7 @@ void GraphSplitter::AddSendRecvDependency(const InterProcessOpEdgesInfo &in_degr
                                           std::map<AnfNodePtr, bool> *is_send_node_hung) {
   for (const auto &in_edge : in_degree_comm_edges) {
     const auto &rpc_recv_node = std::get<1>(in_edge.second);
+    const FuncGraphPtr &func_graph = rpc_recv_node->func_graph();
     const auto &recv_dst_node = std::get<2>(in_edge.second);
     MS_LOG(DEBUG) << "Add dependency for RpcRecv node " << rpc_recv_node->fullname_with_scope()
                   << " with recv dst node " << recv_dst_node->fullname_with_scope();
@@ -2163,7 +2689,7 @@ void GraphSplitter::AddSendRecvDependency(const InterProcessOpEdgesInfo &in_degr
       }
     }
     if (!rpc_send_list.empty()) {
-      AnfNodePtr send_node_make_tuple = CreateMakeTupleNode(func_graph_, rpc_send_list);
+      AnfNodePtr send_node_make_tuple = CreateMakeTupleNode(func_graph, rpc_send_list);
       MS_EXCEPTION_IF_NULL(send_node_make_tuple);
       MS_LOG(DEBUG) << "Connect " << send_node_make_tuple->fullname_with_scope() << " with RpcRecv node "
                     << rpc_recv_node->fullname_with_scope();
@@ -2172,10 +2698,10 @@ void GraphSplitter::AddSendRecvDependency(const InterProcessOpEdgesInfo &in_degr
       MS_EXCEPTION_IF_NULL(recv_data);
 
       AnfNodePtrList depend_node_inputs = {NewValueNode(prim::kPrimDepend), recv_data, send_node_make_tuple};
-      auto depend_node = func_graph_->NewCNode(depend_node_inputs);
+      auto depend_node = func_graph->NewCNode(depend_node_inputs);
       MS_EXCEPTION_IF_NULL(depend_node);
       depend_node->set_abstract(recv_data->abstract());
-      func_graph_->manager()->SetEdge(rpc_recv_node, kIndex1, depend_node);
+      func_graph->manager()->SetEdge(rpc_recv_node, kIndex1, depend_node);
     }
   }
 }
@@ -2232,6 +2758,14 @@ bool GraphSplitter::IsNodesWithSameLabel(const AnfNodePtr &node1, const AnfNodeP
                       << " or 'node2': " << node2->fullname_with_scope() << " is not marked with split label.";
   }
   return node_labels_[node1] == node_labels_[node2];
+}
+
+bool GraphSplitter::IsNodesWithSameRankListLabel(const AnfNodePtr &node1, const AnfNodePtr &node2) {
+  if (node_rank_list_labels_.count(node1) == 0 || node_rank_list_labels_.count(node2) == 0) {
+    MS_LOG(EXCEPTION) << "Either 'node1': " << node1->fullname_with_scope()
+                      << " or 'node2': " << node2->fullname_with_scope() << " is not marked with rank list label.";
+  }
+  return node_rank_list_labels_[node1] == node_rank_list_labels_[node2];
 }
 
 bool GraphSplitter::NeedSplitGraph() const {

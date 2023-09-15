@@ -909,6 +909,11 @@ void SetFuncGraphByCellObj(const FuncGraphPtr &func_graph, const py::object &obj
     auto segment = py::cast<int>(py::getattr(obj, SEGMENT_NAME));
     func_graph->set_segment(segment);
   }
+  if (py::hasattr(obj, kAttrRankList)) {
+    auto py_list_rank_list = py::cast<py::list>(py::getattr(obj, "rank_list"));
+    std::vector<uint32_t> rank_list = py_list_rank_list.cast<std::vector<uint32_t>>();
+    func_graph->set_attr(kAttrRankList, MakeValue(rank_list));
+  }
   auto cell = py::cast<CellPtr>(obj);
   if (cell != nullptr && cell->HasAttr(kAttrRandomOpSnapShot)) {
     auto value = cell->GetAttr(kAttrRandomOpSnapShot);

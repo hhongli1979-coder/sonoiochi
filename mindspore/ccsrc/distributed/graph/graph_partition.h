@@ -24,19 +24,18 @@
 #include <memory>
 #include <vector>
 #include "distributed/graph/graph_utils.h"
-#include "distributed/strategy/distributed_strategy.h"
+#include "distributed/execution_mode/distributed_exec_mode.h"
 
 namespace mindspore {
 namespace distributed {
-namespace graph {
-using distributed::strategy::DistributedStrategy;
+using distributed::mode::DistributedExecMode;
 
 // The class is used as an action in pipeline. It will process the graph and split the nodes to each process in the
 // cluster.
-class GraphSplitter {
+class GraphPartition {
  public:
-  GraphSplitter(const FuncGraphPtr &func_graph, uint32_t rank_id, const std::string &role);
-  ~GraphSplitter();
+  GraphPartition(const FuncGraphPtr &func_graph, uint32_t rank_id, const std::string &role);
+  ~GraphPartition();
 
   // Launch the action.
   void Run();
@@ -117,7 +116,7 @@ class GraphSplitter {
 
   // Created according to the execution mode. Used to build the distributed graph.
   distributed::DistExecutionMode mode_;
-  std::unique_ptr<DistributedStrategy> exec_mode_;
+  std::unique_ptr<DistributedExecMode> exec_mode_;
 
   // The label of this process which consists of its rank and role.
   OperatorLabel this_process_label_;
@@ -132,8 +131,7 @@ class GraphSplitter {
   // Whether need to fuse rpc nodes.
   bool need_fuse_rpc_nodes_;
 };
-using GraphSplitterPtr = std::shared_ptr<GraphSplitter>;
-}  // namespace graph
+using GraphPartitionPtr = std::shared_ptr<GraphPartition>;
 }  // namespace distributed
 }  // namespace mindspore
 

@@ -2412,7 +2412,7 @@ class Cell(Cell_):
                 params.append(param)
         return params
 
-    def place(self, role, rank_id):
+    def place(self, role="MS_WORKER", rank_id=None, rank_list=[]):
         """
         Set the label for all operators in this cell.
         This label tells MindSpore compiler on which process this cell should be launched.
@@ -2437,9 +2437,16 @@ class Cell(Cell_):
             >>> fc = nn.Dense(2, 3)
             >>> fc.place('MS_WORKER', 0)
         """
+        if rank_id == None and len(rank_list) == 0:
+            raise ValueError("At least set value to either 'rank_id' or 'rank_list'.")
+        for cell in self.cells():
+            cell.place(role, rank_id, rank_list)
+        if rank_id != None and len(rank_list) > 0:
+            raise ValueError("Please don't set 'rank_id' and 'rank_list' at the same time.")
         all_ops = self._get_prims_recursively()
         for op in all_ops:
-            op.place(role, rank_id)
+            op.place(role, rank_id, rank_list)
+        self.rank_list = rank_list
 
     def _check_dynamic_tensor(self, set_input, net_input, index):
         """

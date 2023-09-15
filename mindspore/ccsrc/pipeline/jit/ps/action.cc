@@ -68,6 +68,7 @@
 #include "include/backend/distributed/ps/ps_context.h"
 #include "include/backend/distributed/ps/util.h"
 #endif
+#include "distributed/graph/graph_partition.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -1436,6 +1437,32 @@ bool DistributedSplitAction(const ResourcePtr &resource) {
 }
 #endif
 
+bool DistributedGraphPartitionAction(const ResourcePtr &resource) {
+  // Only run this action when the cluster is initialized.
+  if (!distributed::cluster::ClusterContext::instance()->initialized()) {
+    return true;
+  }
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  auto node = distributed::cluster::ClusterContext::instance()->node();
+  MS_EXCEPTION_IF_NULL(node);
+  auto node_role = distributed::cluster::ClusterContext::instance()->node_role();
+
+  parallel::GraphSplitterPtr dist_graph_partition =
+    std::make_shared<parallel::GraphSplitter>(func_graph, node->rank_id(), node_role);
+  MS_EXCEPTION_IF_NULL(dist_graph_partition);
+  dist_graph_partition->Run();
+
+  abstract::AbstractBasePtrList args_abs;
+  auto parameters = func_graph->parameters();
+  (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
+                       [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
+  FuncGraphPtr new_fg = Renormalize(resource, func_graph, args_abs);
+  resource->set_func_graph(new_fg);
+  resource->set_args_abs(args_abs);
+  return true;
+}
+
 // The parallel primitive related valuenode might be partitioned so that its value changes by device,
 // that will result in a synchronization error due to different executing order.
 // Here we temporarily avoid the problem by skipping valuenode merging used by parallel related primitive,
@@ -1597,6 +1624,8 @@ static std::vector<ActionItem> CommonPipeline() {
   (void)actions.emplace_back(std::make_pair(kAutoMonad, AutoMonadAction));
   // Do data structure simplifications and inline.
   (void)actions.emplace_back(std::make_pair(kInline, OptInlineAction));
+  // Do DistributedGraphPartition action.
+  (void)actions.emplace_back(std::make_pair("distributed_graph_partition", DistributedGraphPartitionAction));
   // Do prepositive auto parallel.
   (void)actions.emplace_back(std::make_pair(kPreAutoParallel, AutoParallelAction));
   // Do PipelineSplit action.
