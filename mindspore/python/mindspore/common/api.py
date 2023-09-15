@@ -355,6 +355,21 @@ class _MindsporeFunctionExecutor:
         return output
 
 
+    def print_tips(self, full_function_name, is_dynamic_shape, create_time):
+        """print tips."""
+        warning_times = 1
+        if len(function_phases[full_function_name]) >= warning_times and \
+            create_time not in function_phases[full_function_name] and not is_dynamic_shape:
+            tips = "Try to decorate the function with @jit(hash_args=...) " \
+                    "or @jit(compile_once=True). " \
+                    "For more details, get instructions about `jit` at " \
+                    "https://www.mindspore.cn/search?inputValue=jit."
+
+            logger.warning(f"The function '{full_function_name}' has been compiled for "
+                           f"{len(function_phases[full_function_name])} times. "
+                           f"{tips} ")
+
+
     def compile(self, method_name, *args, **kwargs):
         """Returns pipeline for the given args."""
         # Check whether hook function registered on Cell object.
@@ -373,8 +388,8 @@ class _MindsporeFunctionExecutor:
         if _pynative_executor.grad_flag():
             key_id = key_id + ".grad"
 
-        compile_args = get_auto_dynamic_shape_args_with_check_input_signature(compile_args, key_id,
-                                                                              self.input_signature)
+        compile_args, is_dynamic_shape = get_auto_dynamic_shape_args_with_check_input_signature(compile_args, key_id,
+                                                                                                self.input_signature)
 
         # Restore the mutable attr for every arg.
         compile_args = _restore_mutable_attr(args, compile_args)
@@ -419,16 +434,7 @@ class _MindsporeFunctionExecutor:
             return phase
 
         if full_function_name in function_phases:
-            warning_times = 1
-            if len(function_phases[full_function_name]) >= warning_times:
-                tips = "Try to decorate the function with @jit(hash_args=...) " \
-                       "or @jit(compile_once=True). " \
-                       "For more details, get instructions about `jit` at " \
-                       "https://www.mindspore.cn/search?inputValue=jit."
-
-                logger.warning(f"The function '{full_function_name}' has been compiled for "
-                               f"{len(function_phases[full_function_name])} times. "
-                               f"{tips} ")
+            self.print_tips(full_function_name, is_dynamic_shape, create_time)
         else:
             function_phases[full_function_name] = set()
 

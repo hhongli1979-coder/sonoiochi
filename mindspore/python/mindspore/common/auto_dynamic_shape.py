@@ -316,7 +316,7 @@ class _AutoIdentifyDynamicShape:
         if not self._check_input_number_and_type(args_list) or \
             not self._is_enable_auto_dynamic_shape(args_list, is_sink_mode):
             self.is_enable_auto_dynamic_shape = False
-            return args_list
+            return args_list, False
         self.is_sink_mode = is_sink_mode
 
         res_shape = self.auto_dynamic_shape_manager.get_compile_args_shape(args_list, is_sink_mode)
@@ -327,22 +327,22 @@ class _AutoIdentifyDynamicShape:
         if real_cache_number < 2:
             logger.info((f'real shape cache cap is {real_cache_number}, smaller than 2, '
                          f'compile args shape={res_shape}.'))
-            return args_list
+            return args_list, False
 
         is_real_shape_exist = self.auto_dynamic_shape_manager.find_compile_args_in_shape_cache(args_list, "real")
         if is_real_shape_exist:
             logger.debug((f'find compile args in real shape cache, compile args shape={res_shape}'))
-            return args_list
+            return args_list, False
 
         # step2: if can not find cache in real_shape_cache, then generate it
         generalize_shape_args, can_generalize = self._do_generalize_shape("real", args_list, is_sink_mode)
         if not can_generalize:
-            return args_list
+            return args_list, False
 
         if self.auto_dynamic_shape_manager.get_generalize_shape_cache_number() == 0:
             res_shape = self.auto_dynamic_shape_manager.get_compile_args_shape(generalize_shape_args, is_sink_mode)
             logger.info((f'generalize shape cache cap is smaller than 1, compile args shape = {res_shape}.'))
-            return generalize_shape_args
+            return generalize_shape_args, True
 
         # step3: find generalize_shape in generalize_shape_cache
         is_generalize_shape_exist = \
@@ -353,15 +353,15 @@ class _AutoIdentifyDynamicShape:
             new_generalize_shape, can_generalize = self._do_generalize_shape("generalize", generalize_shape_args,
                                                                              is_sink_mode)
             if not can_generalize:
-                return args_list
+                return args_list, False
 
             res_shape = self.auto_dynamic_shape_manager.get_compile_args_shape(new_generalize_shape, is_sink_mode)
             logger.info((f'generalize with generalize shape cache, compile args shape = {res_shape}'))
-            return new_generalize_shape
+            return new_generalize_shape, True
 
         res_shape = self.auto_dynamic_shape_manager.get_compile_args_shape(generalize_shape_args, is_sink_mode)
         logger.debug((f'find compile args in generalize shape cache, compile args shape={res_shape}'))
-        return generalize_shape_args
+        return generalize_shape_args, True
 
 
     def _cal_unknown_shape_count(self, generalize_shape_args, is_sink_mode):
@@ -466,8 +466,9 @@ def get_auto_dynamic_shape_args(compile_args, key_id):
     """get auto dynamic shape args."""
     if key_id not in auto_dynamic_shepe_dict:
         auto_dynamic_shepe_dict[key_id] = _AutoIdentifyDynamicShape()
-    compile_args = auto_dynamic_shepe_dict[key_id].auto_dynamic_generate_compile_args(compile_args, False)
-    return compile_args
+    compile_args, is_dynamic_shape = auto_dynamic_shepe_dict[key_id].auto_dynamic_generate_compile_args(compile_args,
+                                                                                                        False)
+    return compile_args, is_dynamic_shape
 
 
 def update_auto_dynamic_shape_phase(compile_args, key_id, phase):
@@ -480,7 +481,7 @@ def get_auto_dynamic_shape_args_with_check_input_signature(compile_args, key_id,
     """get auto dynamic shape args."""
     if input_signature is None:
         return get_auto_dynamic_shape_args(compile_args, key_id)
-    return compile_args
+    return compile_args, False
 
 
 def update_auto_dynamic_shape_phase_with_check_input_signature(compile_args, key_id, phase, input_signature):
