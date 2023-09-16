@@ -245,6 +245,7 @@ void RegAllInferFunc2() {
   g_infer_func[PrimType_FftImag] = FftImagInferShape;
   g_infer_func[PrimType_FftReal] = FftRealInferShape;
   g_infer_func[PrimType_Fill] = FillInferShape;
+  g_infer_func[PrimType_FillV2] = FillInferShape;
   g_infer_func[PrimType_Flatten] = FlattenInferShape;
   g_infer_func[PrimType_FlattenGrad] = FlattenGradInferShape;
   g_infer_func[PrimType_Floor] = CommonInferShapeWithOneInput;
