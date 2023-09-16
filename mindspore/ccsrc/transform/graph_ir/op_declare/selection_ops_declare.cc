@@ -57,11 +57,9 @@ REG_ADPT_DESC(CumprodD, kNameCumprodD, ADPT_DESC(Cumprod))
 REG_ADPT_DESC(CumProd, kNameCumProd, ADPT_DESC(Cumprod))
 
 INPUT_MAP(Tile) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(multiples)}};
-ATTR_INPUT_MAP(Tile) = {{"multiples", "multiples"}};
 ATTR_MAP(Tile) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Tile) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Tile, kNameTile, ADPT_DESC(Tile))
-REG_ADPT_DESC(TileD, kNameTileD, ADPT_DESC(Tile))
 
 INPUT_MAP(Slice) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(offsets)}, {3, INPUT_DESC(size)}};
 ATTR_MAP(Slice) = EMPTY_ATTR_MAP;
