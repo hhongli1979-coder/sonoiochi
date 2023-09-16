@@ -103,7 +103,7 @@ abstract::ShapePtr NthElementInferShape(const PrimitivePtr &primitive,
 }
 TypePtr NthElementInferType(const PrimitivePtr &primitive, const std::vector<abstract::AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kInt64, kInt32, kInt16, kInt8, kUInt8, kUInt16, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kInt64, kInt32, kInt16, kInt8, kUInt8, kUInt16, kFloat64};
   return CheckAndConvertUtils::CheckTensorTypeValid("input", input_args[0]->BuildType(), valid_types,
                                                     primitive->name());
 }

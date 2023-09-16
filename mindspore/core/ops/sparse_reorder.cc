@@ -72,7 +72,7 @@ TuplePtr SparseReorderInferType(const PrimitivePtr &prim, const std::vector<Abst
   auto shape_type = input_args[2]->BuildType();
   // Args values must be a scalar type
   const std::set<TypePtr> valid_types_values = {kBool,   kInt8,    kInt16,   kInt32,   kInt64,     kUInt8,
-                                                kUInt16, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+                                                kUInt16, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   const std::set<TypePtr> valid_types_indices = {kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("values", values_type, valid_types_values, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("indices", indices_type, valid_types_indices, prim_name);

@@ -115,7 +115,7 @@ TuplePtr SparseApplyProximalAdagradInferType(const PrimitivePtr &primitive,
   auto grad_type = input_args[5]->BuildType();
   auto indices_type = input_args[6]->BuildType();
 
-  std::set<TypePtr> tensor_valid_types = {kFloat16, kFloat32};
+  std::set<TypePtr> tensor_valid_types = {kFloat16, kBFloat16, kFloat32};
   std::map<std::string, TypePtr> args;
   (void)args.insert({"var", var_type});
   (void)args.insert({"accum", accum_type});

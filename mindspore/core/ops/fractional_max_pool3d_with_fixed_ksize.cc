@@ -209,8 +209,8 @@ TuplePtr FractionalMaxPool3DWithFixedKsizeInferType(const PrimitivePtr &primitiv
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set<TypePtr> x_valid_types = {kFloat16, kFloat32, kFloat64, kInt32, kInt64};
-  const std::set<TypePtr> random_samples_valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> x_valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kInt32, kInt64};
+  const std::set<TypePtr> random_samples_valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("random_samples", input_args[1]->BuildType(),
                                                    random_samples_valid_types, op_name);
   auto x_dtype = CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), x_valid_types, op_name);

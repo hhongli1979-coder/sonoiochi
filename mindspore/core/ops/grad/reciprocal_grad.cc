@@ -52,7 +52,7 @@ abstract::ShapePtr ReciprocalGradInferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr ReciprocalGradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(input_args[0]);
   auto x_type = input_args[0]->BuildType();

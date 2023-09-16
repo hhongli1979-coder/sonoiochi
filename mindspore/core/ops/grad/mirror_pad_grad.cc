@@ -131,7 +131,7 @@ TypePtr MirrorPadGradInferType(const PrimitivePtr &prim, const std::vector<Abstr
                                                    prim->name());
   return CheckAndConvertUtils::CheckTensorTypeValid(
     "input_x", input_args[0]->BuildType(),
-    {kInt8, kInt16, kInt32, kInt64, kUInt, kUInt8, kUInt16, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128},
+    {kInt8, kInt16, kInt32, kInt64, kUInt, kUInt8, kUInt16, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128},
     prim->name());
 }
 }  // namespace

@@ -65,7 +65,7 @@ abstract::TupleShapePtr ListDiffInferShape(const PrimitivePtr &, const std::vect
 
 TuplePtr ListDiffInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kUInt8, kUInt16, kInt8, kInt16, kInt32, kInt64};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kUInt8, kUInt16, kInt8, kInt16, kInt32, kInt64};
   auto x_type =
     CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[kInputIndex0]->BuildType(), valid_types, op_name);
   auto y_type =

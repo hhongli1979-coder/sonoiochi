@@ -47,7 +47,7 @@ abstract::ShapePtr ErfinvInferShape(const PrimitivePtr &, const std::vector<Abst
 }
 
 TypePtr ErfinvInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   auto infer_type = input_args[0]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", infer_type, valid_types, prim->name());
   return infer_type;

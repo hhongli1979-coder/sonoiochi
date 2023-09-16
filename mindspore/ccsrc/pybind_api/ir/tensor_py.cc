@@ -505,6 +505,11 @@ void TensorPy::Offload(const Tensor &tensor) {
   const_cast<Tensor &>(tensor).set_device_address(nullptr);
 }
 
+py::bytes TensorPy::RawData(const Tensor &tensor) {
+  py::gil_scoped_release gil_release;
+  return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
+}
+
 py::array TensorPy::AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key, const int slice_index) {
   py::gil_scoped_acquire acquire;
   py::object owner = py::cast(tensor.data_ptr());
@@ -843,6 +848,7 @@ void RegMetaTensor(const py::module *m) {
     .def("__str__", &Tensor::ToString)
     .def("__repr__", &Tensor::ToStringRepr)
     .def("_offload", &TensorPy::Offload)
+    .def("_raw_data", &TensorPy::RawData)
     .def(py::pickle(
       [](const Tensor &t) {  // __getstate__
         /* Return a tuple that fully encodes the state of the object */

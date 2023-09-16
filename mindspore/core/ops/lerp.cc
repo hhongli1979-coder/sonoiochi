@@ -72,7 +72,7 @@ TypePtr LerpInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   } else {
     (void)CheckAndConvertUtils::CheckSubClass("weight", input_args[kInputIndex2]->BuildType(), {kFloat}, op_name);
   }
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat16, kFloat32, kFloat64}, op_name);
+  return CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat16, kBFloat16, kFloat32, kFloat64}, op_name);
 }
 }  // namespace
 

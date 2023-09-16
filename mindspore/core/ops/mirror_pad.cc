@@ -168,7 +168,7 @@ class MirrorPadInfer : public abstract::OpInferBase {
                                                      prim->name());
     return CheckAndConvertUtils::CheckTensorTypeValid(
       "input_x", input_args[0]->BuildType(),
-      {kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBool},
+      {kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBool},
       prim->name());
   }
 

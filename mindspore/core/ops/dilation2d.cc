@@ -140,7 +140,7 @@ TypePtr Dilation2DInferType(const PrimitivePtr &prim, const std::vector<Abstract
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kUInt8, kUInt16, kUInt32,
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kUInt8, kUInt16, kUInt32,
                                          kUInt64,  kInt8,    kInt16,   kInt32, kInt64};
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[kInputIndex0]->BuildType());

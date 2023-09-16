@@ -133,7 +133,7 @@ TypePtr AffineGridGradInferType(const PrimitivePtr &prim, const std::vector<Abst
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, kInputIndex0);
   auto y_grad_type = input_args[kInputIndex0]->BuildType();
   MS_EXCEPTION_IF_NULL(y_grad_type);
-  const std::set<TypePtr> y_grad_valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> y_grad_valid_types = {kFloat16, kBFloat16, kFloat32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("y_grad", y_grad_type, y_grad_valid_types, op_name);
   auto x_size_type = input_args[kInputIndex1]->BuildType();
   MS_EXCEPTION_IF_NULL(x_size_type);

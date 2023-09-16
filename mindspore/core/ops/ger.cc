@@ -89,7 +89,7 @@ abstract::ShapePtr GerInferShape(const PrimitivePtr &primitive, const std::vecto
 TypePtr GerInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }

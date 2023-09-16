@@ -101,7 +101,7 @@ TypePtr SparseSegmentMeanInferType(const PrimitivePtr &prim, const std::vector<A
   auto x_type = input_args[kInputIndex0]->BuildType();
   auto indices_type = input_args[kInputIndex1]->BuildType();
   auto segment_ids_type = input_args[kInputIndex2]->BuildType();
-  const std::set<TypePtr> valid_data_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_data_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> valid_index_types = {kInt32, kInt64};
 
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_data_types, prim->name());

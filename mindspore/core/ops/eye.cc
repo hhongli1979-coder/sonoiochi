@@ -103,7 +103,7 @@ TypePtr EyeInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
   }
   auto output_type = dtype_value->cast<TypePtr>();
   const std::set<TypePtr> valid_types = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,     kUInt32,
-                                         kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBool};
+                                         kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBool};
   auto dtype_ret = CheckAndConvertUtils::CheckSubClass("dtype", output_type, valid_types, prim_name);
   return dtype_ret;
 }

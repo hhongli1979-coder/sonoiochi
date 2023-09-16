@@ -74,7 +74,7 @@ TuplePtr BroadcastGradGradInferType(const PrimitivePtr &primitive, const std::ve
   (void)abstract::CheckDtypeSame(prim_name, x1, dy1);
   auto x_type = input_args[kInputIndex0]->BuildType();
   MS_EXCEPTION_IF_NULL(x_type);
-  const std::set<TypePtr> broadcast_grad_grad_valid_types = {kInt32, kInt64, kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> broadcast_grad_grad_valid_types = {kInt32, kInt64, kFloat16, kBFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, broadcast_grad_grad_valid_types, prim_name);
   std::vector<TypePtr> type_tuple{x_type, x_type, x_type};
   return std::make_shared<Tuple>(type_tuple);

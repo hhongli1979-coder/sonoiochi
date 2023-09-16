@@ -63,7 +63,7 @@ TypePtr MaxPoolGradGradWithArgmaxInferType(const PrimitivePtr &prim, const std::
   CheckAndConvertUtils::CheckTensorTypeSame(types, valid_index_types, prim->name());
 
   types.clear();
-  const std::set<TypePtr> valid_data_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_data_types = {kFloat16, kBFloat16, kFloat32};
   (void)types.emplace("x", input_args[0]->BuildType());
   (void)types.emplace("grad", input_args[kInputIndex1]->BuildType());
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_data_types, prim->name());

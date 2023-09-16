@@ -126,7 +126,7 @@ TypePtr SparseFillEmptyRowsInferType(const PrimitivePtr &primitive, const std::v
   auto op_name = primitive->name();
   const std::set<TypePtr> common_valid_types_with_bool_and_complex = {
     kInt8,   kInt16,   kInt32,   kInt64,   kUInt8, kUInt16,    kUInt32,
-    kUInt64, kFloat16, kFloat32, kFloat64, kBool,  kComplex64, kComplex128};
+    kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64, kBool,  kComplex64, kComplex128};
   auto indices_type = input_args[kInputIndex0]->BuildType();
   auto values_type = input_args[kInputIndex1]->BuildType();
   auto dense_shape_type = input_args[kInputIndex2]->BuildType();

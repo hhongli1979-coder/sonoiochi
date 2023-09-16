@@ -121,7 +121,7 @@ TypePtr VmapAssignInferType(const PrimitivePtr &primitive, const std::vector<Abs
     (void)types.emplace(element_i, input_args[i]->BuildType());
   }
   std::set<TypePtr> valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8, kUInt16,
-                                   kUInt32, kUInt64, kFloat16, kFloat32, kBool};
+                                   kUInt32, kUInt64, kFloat16, kBFloat16, kFloat32, kBool};
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
   return std::make_shared<TensorType>(kInt32);
 }

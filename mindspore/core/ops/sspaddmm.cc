@@ -489,10 +489,10 @@ TuplePtr SspaddmmInferType(const PrimitivePtr &prim, const std::vector<AbstractB
                                                    op_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid(
     "alpha", input_args[kInputIndex7]->BuildType(),
-    {kUInt8, kUInt16, kUInt32, kUInt64, kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64}, op_name);
+    {kUInt8, kUInt16, kUInt32, kUInt64, kInt8, kInt16, kInt32, kInt64, kFloat16, kBFloat16, kFloat32, kFloat64}, op_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid(
     "beta", input_args[kInputIndex8]->BuildType(),
-    {kUInt8, kUInt16, kUInt32, kUInt64, kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64}, op_name);
+    {kUInt8, kUInt16, kUInt32, kUInt64, kInt8, kInt16, kInt32, kInt64, kFloat16, kBFloat16, kFloat32, kFloat64}, op_name);
   auto expect_dtype = input_args[kInputIndex1]->BuildType()->cast<TensorTypePtr>()->element();
   auto beta_dtype = input_args[kInputIndex8]->BuildType()->cast<TensorTypePtr>()->element();
   if (!(expect_dtype->type_id() == kNumberTypeFloat32 || expect_dtype->type_id() == kNumberTypeFloat64)) {

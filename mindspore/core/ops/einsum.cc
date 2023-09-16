@@ -312,7 +312,7 @@ TypePtr EinsumInferType(const PrimitivePtr &primitive, const std::vector<Abstrac
     }
     elements = input_args[0]->cast<abstract::AbstractSequencePtr>()->elements();
   }
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   std::map<std::string, TypePtr> types;
   (void)types.emplace("out_type", elements[0]->BuildType());
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());

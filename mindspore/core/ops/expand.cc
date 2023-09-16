@@ -152,7 +152,7 @@ TypePtr ExpandInferType(const PrimitivePtr &primitive, const std::vector<Abstrac
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
   TypePtr x_type = input_args[0]->BuildType();
   TypePtr shape_type = input_args[1]->BuildType();
-  std::set<TypePtr> x_valid_types = {kFloat16, kFloat32, kInt32, kInt8, kUInt8};
+  std::set<TypePtr> x_valid_types = {kFloat16, kBFloat16, kFloat32, kInt32, kInt8, kUInt8};
   std::set<TypePtr> shape_valid_types = {kInt16, kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, x_valid_types, primitive->name());
   (void)CheckAndConvertUtils::CheckTensorTypeValid("shape", shape_type, shape_valid_types, primitive->name());

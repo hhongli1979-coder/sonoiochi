@@ -134,7 +134,7 @@ TypePtr TruncatedNormalInferType(const PrimitivePtr &prim, const std::vector<Abs
     MS_EXCEPTION(TypeError) << "The dtype of " + prim_name + " is invalid!";
   }
   auto output_type = dtype_value->cast<TypePtr>();
-  const std::set<TypePtr> valid_output_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_output_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   return CheckAndConvertUtils::CheckSubClass("dtype", output_type, valid_output_types, prim_name);
 }
 }  // namespace

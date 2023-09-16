@@ -59,7 +59,7 @@ TypePtr ClipByNormNoDivSumInferType(const PrimitivePtr &prim, const std::vector<
   (void)types.emplace("input_1", input_args[kIndex1]->BuildType());
   (void)types.emplace("input_2", input_args[kIndex2]->BuildType());
   (void)types.emplace("input_3", input_args[kIndex2]->BuildType());
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
 }
 }  // namespace

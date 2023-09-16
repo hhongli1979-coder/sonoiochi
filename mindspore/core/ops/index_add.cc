@@ -109,7 +109,7 @@ TypePtr IndexAddInferType(const PrimitivePtr &prim, const std::vector<AbstractBa
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set<TypePtr> valid_types = {kInt8, kInt16, kInt32, kUInt8, kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kInt8, kInt16, kInt32, kUInt8, kFloat16, kBFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> indices_types = {kInt32};
   auto var_type = input_args[kInputIndex0]->BuildType();
   auto indices_type = input_args[kInputIndex1]->BuildType();

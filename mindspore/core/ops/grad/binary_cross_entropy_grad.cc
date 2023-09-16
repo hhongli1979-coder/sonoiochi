@@ -88,7 +88,7 @@ class BinaryCrossEntropyGradInfer : public abstract::OpInferBase {
     const int64_t kInputNum = 3;
     auto prim_name = prim->name();
     CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
-    std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+    std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
     std::map<std::string, TypePtr> types;
     (void)types.emplace("logits", input_args[kInputIndex0]->BuildType());
     (void)types.emplace("labels", input_args[kInputIndex1]->BuildType());

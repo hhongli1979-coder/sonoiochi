@@ -102,7 +102,7 @@ TypePtr SparseTensorDenseAddInferType(const PrimitivePtr &prim, const std::vecto
   auto x2_type = input_args[kInputIndex3]->BuildType();
   const std::set<TypePtr> valid_indices_types = {kInt32, kInt64};
   const std::set<TypePtr> valid_values_types = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,    kUInt32,
-                                                kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+                                                kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   (void)CheckAndConvertUtils::CheckTensorTypeSame({{"indices", indices_type}, {"shape", shape_type}},
                                                   valid_indices_types, prim->name());
   (void)CheckAndConvertUtils::CheckTensorTypeSame({{"values", values_type}, {"x2", x2_type}}, valid_values_types,

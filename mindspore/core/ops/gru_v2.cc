@@ -137,7 +137,7 @@ abstract::TupleShapePtr GRUV2InferShape(const PrimitivePtr &primitive, const std
 }
 
 TuplePtr GRUV2InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   auto op_name = prim->name();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("seq_lengths", input_args[3]->BuildType(), {kInt32}, op_name);
   std::map<std::string, TypePtr> types;

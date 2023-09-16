@@ -133,7 +133,7 @@ abstract::TupleShapePtr CudnnGRUInferShape(const PrimitivePtr &primitive,
 }
 
 TuplePtr CudnnGRUInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   auto op_name = prim->name();
   std::map<std::string, TypePtr> types;
   (void)types.emplace("input", input_args[kInputIndex0]->BuildType());

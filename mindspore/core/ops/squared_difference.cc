@@ -38,7 +38,7 @@ TypePtr SquaredDifferenceInferType(const PrimitivePtr &prim, const std::vector<A
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[0]->BuildType());
   (void)types.emplace("y", input_args[1]->BuildType());
-  const std::set<TypePtr> valid_types = {kInt32, kInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+  const std::set<TypePtr> valid_types = {kInt32, kInt64, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   auto type_x = input_args[0]->BuildType();
   auto type_y = input_args[1]->BuildType();
   MS_EXCEPTION_IF_NULL(type_x);

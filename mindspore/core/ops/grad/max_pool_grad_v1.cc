@@ -66,7 +66,7 @@ abstract::ShapePtr MaxPoolGradV1InferShape(const PrimitivePtr &primitive,
 }
 TypePtr MaxPoolGradV1InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto name = prim->name();
-  const std::set<TypePtr> valid_types = {kInt8,    kInt16, kInt32,  kInt64,  kFloat16, kFloat32,
+  const std::set<TypePtr> valid_types = {kInt8,    kInt16, kInt32,  kInt64,  kFloat16, kBFloat16, kFloat32,
                                          kFloat64, kUInt8, kUInt16, kUInt32, kUInt64};
   auto orig_input_type = input_args[0]->BuildType();
   auto orig_output_type = input_args[0]->BuildType();

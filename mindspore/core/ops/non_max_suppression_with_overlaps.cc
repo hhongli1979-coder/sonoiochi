@@ -100,7 +100,7 @@ TypePtr NonMaxSuppressionWithOverlapsInferType(const PrimitivePtr &prim,
   auto overlap_threshold_type = input_args[kInputIndex3]->BuildType();
   auto score_threshold_type = input_args[kInputIndex4]->BuildType();
 
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   std::map<std::string, TypePtr> args;
   (void)args.emplace("overlaps", overlaps_type);
   (void)args.emplace("scores", scores_type);

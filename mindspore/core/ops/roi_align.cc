@@ -103,7 +103,7 @@ class ROIAlignInfer : public abstract::OpInferBase {
     MS_EXCEPTION_IF_NULL(feature_type);
     auto rois_type = input_args[kInputIndex1]->BuildType();
     MS_EXCEPTION_IF_NULL(rois_type);
-    const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+    const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
     (void)CheckAndConvertUtils::CheckTensorTypeValid("feature", feature_type, valid_types, op_name);
     (void)CheckAndConvertUtils::CheckTensorTypeValid("rois", rois_type, valid_types, op_name);
     return feature_type;

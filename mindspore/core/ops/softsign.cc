@@ -63,9 +63,9 @@ TypePtr SoftsignInferType(const PrimitivePtr &prim, const std::vector<AbstractBa
   bool is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
   std::set<TypePtr> valid_types{};
   if (is_gpu || is_cpu) {
-    valid_types = {kFloat16, kFloat32, kFloat64};
+    valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   } else {
-    valid_types = {kFloat16, kFloat32};
+    valid_types = {kFloat16, kBFloat16, kFloat32};
   }
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_type, valid_types, prim_name);
   return x_type;

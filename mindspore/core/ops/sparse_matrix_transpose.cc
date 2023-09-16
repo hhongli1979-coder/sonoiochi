@@ -128,7 +128,7 @@ TuplePtr SparseMatrixTransposeInferType(const PrimitivePtr &prim, const std::vec
 
   const std::set<TypePtr> index_valid_types = {kInt32, kInt64};
   const std::set<TypePtr> values_valid_types = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,    kUInt32,
-                                                kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+                                                kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   auto dense_shape_type = input_args[kInputIndex0]->BuildType();
   auto batch_type = input_args[kInputIndex1]->BuildType();
   auto row_type = input_args[kInputIndex2]->BuildType();

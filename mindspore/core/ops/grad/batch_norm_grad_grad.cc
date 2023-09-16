@@ -105,14 +105,14 @@ TuplePtr BatchNormGradGradInferType(const PrimitivePtr &primitive, const std::ve
   std::map<std::string, TypePtr> x_with_ddx_types;
   (void)x_with_ddx_types.emplace("x", x_type);
   (void)x_with_ddx_types.emplace("ddx", ddx_type);
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, {kFloat16, kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, {kFloat16, kBFloat16, kFloat32}, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("scale", scale_type, {kFloat32}, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("reserve_space_1", reserve_space_1_type, {kFloat32}, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("reserve_space_2", reserve_space_2_type, {kFloat32}, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("ddscale", ddscale_type, {kFloat32}, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("ddoffset", ddoffset_type, {kFloat32}, prim_name);
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(x_with_dy_types, {kFloat16, kFloat32}, prim_name);
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(x_with_ddx_types, {kFloat16, kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(x_with_dy_types, {kFloat16, kBFloat16, kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(x_with_ddx_types, {kFloat16, kBFloat16, kFloat32}, prim_name);
   return std::make_shared<Tuple>(std::vector<TypePtr>{x_type, dy_type, scale_type});
 }
 

@@ -113,7 +113,7 @@ TuplePtr InstanceNormGradInferType(const PrimitivePtr &primitive, const std::vec
     {"y_backprop", y_backprop_type},
     {"x", x_type},
   };
-  const auto type = CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat16, kFloat32}, prim_name);
+  const auto type = CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat16, kBFloat16, kFloat32}, prim_name);
   const std::map<std::string, TypePtr> grad_types = {
     {"gamma", gamma_type},
     {"save_mean", save_mean_type},

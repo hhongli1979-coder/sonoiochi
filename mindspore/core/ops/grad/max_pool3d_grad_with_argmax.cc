@@ -124,7 +124,7 @@ TypePtr MaxPool3DGradWithArgmaxInferType(const PrimitivePtr &prim,
   (void)CheckAndConvertUtils::CheckTensorTypeValid("argmax", input_args[kInputIndex2]->BuildType(), {kInt64, kInt32},
                                                    prim->name());
   const std::set<TypePtr> valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
-                                         kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
+                                         kUInt32, kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[kInputIndex0]->BuildType(), valid_types,
                                                    prim->name());
   return input_args[0]->BuildType();

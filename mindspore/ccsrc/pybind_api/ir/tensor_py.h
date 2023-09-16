@@ -133,6 +133,8 @@ class TensorPy {
   static void FlushFromCache(const Tensor &tensor);
 
   static void Offload(const Tensor &tensor);
+
+  static py::bytes RawData(const Tensor &tensor);
 };
 
 // CSRTensor python wrapper and adapter class.

@@ -127,7 +127,7 @@ class ScalarCastInfer : public abstract::OpInferBase {
     auto output_dtype = attr->cast<TypePtr>();
 
     const std::set<TypePtr> valid_types = {kBool,   kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,
-                                           kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+                                           kUInt32, kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
     return CheckAndConvertUtils::CheckSubClass("dtype", output_dtype, valid_types, op_name);
   }
 

@@ -265,9 +265,9 @@ class MapParameter(Parameter):
         """
         return self._map_tensor.export_data(incremental)
 
-    def export_bytes(self, incremental=False):
+    def export_raw_data(self, incremental=False):
         """
-        Export bytes from this map parameter.
+        Export raw data from this map parameter.
 
         Args:
             incremental (bool): False for full export, otherwise for incremental export. Default: False.
@@ -275,9 +275,9 @@ class MapParameter(Parameter):
             of the key_array and the length of the status_array are consistent.
 
         Returns:
-            Tuple(bytes, bytes, bytes), The exported bytes as a tuple.
+            Tuple(bytes, bytes, bytes), The exported raw data as a tuple.
         """
-        return self._map_tensor.export_bytes(incremental)
+        return self._map_tensor.export_raw_data(incremental)
 
     def import_data(self, data):
         """

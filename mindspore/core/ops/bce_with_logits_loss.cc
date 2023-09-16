@@ -102,7 +102,7 @@ TypePtr BCEWithLogitsLossInferType(const PrimitivePtr &prim, const std::vector<A
   const int64_t input_num = 4;
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, op_name);
   const std::vector<std::string> input_args_name = {"logits", "label", "weight", "pos_weight"};
-  const std::set<TypePtr> data_type_check_list = {kFloat16, kFloat32};
+  const std::set<TypePtr> data_type_check_list = {kFloat16, kBFloat16, kFloat32};
   for (size_t index = kInputIndex1; index < input_args.size(); ++index) {
     auto input_item = input_args.at(index);
     MS_EXCEPTION_IF_NULL(input_item);

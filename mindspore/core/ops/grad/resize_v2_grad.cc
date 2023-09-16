@@ -86,8 +86,8 @@ abstract::ShapePtr ResizeV2GradInferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr ResizeV2GradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypePtr> x_nearest_valid_type = {kInt8, kUInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64};
-  const std::set<TypePtr> x_linear_cubic_valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> x_nearest_valid_type = {kInt8, kUInt8, kInt16, kInt32, kInt64, kFloat16, kBFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> x_linear_cubic_valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> roi_valid_types = {kFloat32};
   const std::set<TypePtr> scales_valid_types = {kFloat32};
   const std::set<TypePtr> sizes_valid_types = {kInt64, kInt32};

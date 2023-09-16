@@ -123,7 +123,7 @@ TypePtr FractionalMaxPoolGradWithFixedKsizeInferType(const PrimitivePtr &primiti
                                                      const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
 
-  const std::set<TypePtr> out_backprop_valid_types = {kFloat16, kFloat32, kFloat64, kInt32, kInt64};
+  const std::set<TypePtr> out_backprop_valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kInt32, kInt64};
   const std::set<TypePtr> argmax_valid_types = {kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("origin_input dtype", input_args[kInputsIndex0]->BuildType(),
                                                    out_backprop_valid_types, prim_name);

@@ -64,7 +64,7 @@ TypePtr SoftMarginLossGradInferType(const PrimitivePtr &primitive, const std::ve
   auto op_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual,
                                            kSoftMarginLossGradInputSize, op_name);
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   std::map<std::string, TypePtr> types;
   (void)types.emplace("logits", input_args[kInputIndex0]->BuildType());
   (void)types.emplace("labels", input_args[kInputIndex1]->BuildType());

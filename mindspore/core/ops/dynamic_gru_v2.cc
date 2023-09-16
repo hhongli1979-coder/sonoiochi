@@ -160,7 +160,7 @@ TuplePtr DynamicGRUV2InferType(const PrimitivePtr &primitive, const std::vector<
     {"x_dtype", x_dtype}, {"winput_dtype", winput_dtype}, {"whidden_dtype", whidden_dtype}};
   (void)CheckAndConvertUtils::CheckTensorTypeSame(check_types, {kFloat16}, prim_name);
 
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   std::map<std::string, TypePtr> check_types_h;
   (void)check_types_h.insert({"init_h", h_dtype});
   if (input_args[kInputIndex3]->BuildType()->type_id() != kMetaTypeNone) {

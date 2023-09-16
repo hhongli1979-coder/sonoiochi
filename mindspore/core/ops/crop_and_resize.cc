@@ -135,7 +135,7 @@ class CropAndResizeInfer : public abstract::OpInferBase {
     }
     (void)CheckAndConvertUtils::CheckTensorTypeValid(
       "x", input_args[kInputIndex0]->BuildType(),
-      {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64, kUInt8, kUInt16}, prim_name);
+      {kInt8, kInt16, kInt32, kInt64, kFloat16, kBFloat16, kFloat32, kFloat64, kUInt8, kUInt16}, prim_name);
     (void)CheckAndConvertUtils::CheckTensorTypeValid("boxes", input_args[kInputIndex1]->BuildType(), {kFloat32},
                                                      prim_name);
     (void)CheckAndConvertUtils::CheckTensorTypeValid("box_index", input_args[kInputIndex2]->BuildType(), {kInt32},

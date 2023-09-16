@@ -215,7 +215,7 @@ class Conv3DBackpropFilterInfer : public abstract::OpInferBase {
     std::map<std::string, TypePtr> types;
     (void)types.emplace("x", input_args[kConv3DBackpropFilterInputIndex]->BuildType());
     (void)types.emplace("doutput", input_args[kConv3DBackpropFilterDoutIndex]->BuildType());
-    std::set<TypePtr> valid_x_type = {kFloat16, kFloat32};
+    std::set<TypePtr> valid_x_type = {kFloat16, kBFloat16, kFloat32};
     (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_x_type, prim_name);
     return kFloat32;
   }

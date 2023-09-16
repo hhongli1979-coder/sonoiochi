@@ -86,7 +86,7 @@ TypePtr AdaptiveMaxPool2DGradInferType(const PrimitivePtr &primitive, const std:
   auto y_grad_dtype = input_args[0]->BuildType();
   auto argmax_dtype = input_args[2]->BuildType();
 
-  const std::set<TypePtr> floating_data_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> floating_data_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> argmax_valid_types = {kInt64};
 
   std::map<std::string, TypePtr> args;

@@ -182,7 +182,7 @@ abstract::TupleShapePtr DynamicGRUV2GradInferShape(const PrimitivePtr &primitive
 TuplePtr DynamicGRUV2GradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   auto x_dtype = input_args[kInputIndex0]->BuildType();
   auto winput_dtype = input_args[kInputIndex1]->BuildType();
   auto whidden_dtype = input_args[kInputIndex2]->BuildType();

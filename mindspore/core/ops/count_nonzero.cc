@@ -122,7 +122,7 @@ TypePtr CountNonZeroInferType(const PrimitivePtr &prim, const std::vector<Abstra
   TypePtr input_x_type = input_args[0]->BuildType();
   MS_EXCEPTION_IF_NULL(input_x_type);
   const std::set<TypePtr> valid_types = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,    kUInt32,
-                                         kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+                                         kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_x_type, valid_types, prim->name());
   auto y_type = std::make_shared<TensorType>(kInt64);
   return y_type;

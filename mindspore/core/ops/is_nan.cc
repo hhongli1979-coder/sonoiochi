@@ -53,7 +53,7 @@ class IsNanInfer : public abstract::OpInferBase {
     MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
     (void)CheckAndConvertUtils::CheckTensorTypeValid(
       "x", input_args[0]->BuildType(),
-      {kBool, kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64, kUInt8, kUInt16, kUInt32, kUInt64},
+      {kBool, kInt8, kInt16, kInt32, kInt64, kFloat16, kBFloat16, kFloat32, kFloat64, kUInt8, kUInt16, kUInt32, kUInt64},
       primitive->name());
     return std::make_shared<TensorType>(kBool);
   }

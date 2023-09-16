@@ -68,7 +68,7 @@ TypePtr SparseToDenseInferType(const PrimitivePtr &primitive, const std::vector<
   const std::set<TypePtr> valid_types = {kInt64, kInt32};
   (void)CheckAndConvertUtils::CheckTensorTypeSame({{"indices", indice_type}}, valid_types, op_name);
   const std::set<TypePtr> valid_types_value = {kInt64,  kInt32, kInt16,   kInt8,    kUInt64,  kUInt32,
-                                               kUInt16, kUInt8, kFloat16, kFloat32, kFloat64, kBool};
+                                               kUInt16, kUInt8, kFloat16, kBFloat16, kFloat32, kFloat64, kBool};
   std::map<std::string, TypePtr> types_value;
   (void)types_value.insert({"values", values_type});
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types_value, valid_types_value, op_name);

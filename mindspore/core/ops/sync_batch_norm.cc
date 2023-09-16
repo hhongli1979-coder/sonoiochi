@@ -76,7 +76,7 @@ TuplePtr SyncBatchNormInferType(const PrimitivePtr &prim, const std::vector<Abst
   CheckSyncBatchNormInputNum(prim, input_args);
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   auto x_dtype = input_args[0]->BuildType();
   auto scale_dtype = input_args[1]->BuildType();
   auto bias_dtype = input_args[2]->BuildType();
