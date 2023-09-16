@@ -1934,19 +1934,20 @@ REG_BPROP_BUILDER("FlashAttentionScore").SetBody((BODYFUNC(ib) {
   auto attention_out = ib->TupleGetItem(out, kIndex0);
   auto softmax_max = ib->TupleGetItem(out, kIndex1);
   auto softmax_sum = ib->TupleGetItem(out, kIndex2);
-  auto softmax_out = ib->EmitValue(kNone);
+  auto softmax_out = ib->Tensor(std::vector<double>(), ib->GetDtype((softmax_sum)));
   auto dout = ib->GetInput(kIndex8);
   auto d_attention_out = ib->TupleGetItem(dout, kIndex0);
   auto grad = ib->Emit("FlashAttentionScoreGrad",
                        {query, key, value, attn_mask, drop_mask, pse_shift, padding_mask, attention_out, softmax_max,
                         softmax_sum, softmax_out, d_attention_out},
-                       {{"is_flash", ib->GetAttr("is_flash")},
-                        {"head_num", ib->GetAttr("head_num")},
-                        {"keep_prob", ib->GetAttr("keep_prob")},
-                        {"scale_value", ib->GetAttr("scale_value")},
-                        {"pre_tockens", ib->GetAttr("pre_tockens")},
-                        {"next_tockens", ib->GetAttr("next_tockens")},
-                        {"input_layout", ib->GetAttr("input_layout")}});
+                       {
+                         {"head_num", ib->GetAttr("head_num")},
+                         {"keep_prob", ib->GetAttr("keep_prob")},
+                         {"scale_value", ib->GetAttr("scale_value")},
+                         {"pre_tokens", ib->GetAttr("pre_tokens")},
+                         {"next_tokens", ib->GetAttr("next_tokens")},
+                         {"input_layout", ib->GetAttr("input_layout")},
+                       });
   auto g_query = ib->TupleGetItem(grad, kIndex0);
   auto g_key = ib->TupleGetItem(grad, kIndex1);
   auto g_value = ib->TupleGetItem(grad, kIndex2);
@@ -1956,7 +1957,9 @@ REG_BPROP_BUILDER("FlashAttentionScore").SetBody((BODYFUNC(ib) {
     return {g_query, g_key, g_value, g_attn_mask};
   }
   auto g_drop_mask = ib->ZerosLike(drop_mask);
-  return {g_query, g_key, g_value, g_attn_mask, g_drop_mask};
+  auto g_pse_shift = ib->ZerosLike(pse_shift);
+  auto g_padding_mask = ib->ZerosLike(padding_mask);
+  return {g_query, g_key, g_value, g_attn_mask, g_drop_mask, g_pse_shift, g_padding_mask};
 }));
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

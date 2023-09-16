@@ -127,17 +127,21 @@ class FlashAttention(Cell):
             self.reshape = ops.Reshape()
             self.zeros_like = ops.ZerosLike().shard(((dp, mp, 1, 1),))
             self.zeros = ops.Zeros()
-            fa_strategy = ((dp, 1, mp),
-                        (dp, 1, mp),
-                        (dp, 1, mp),
-                        (dp, 1, 1, 1)
-                        )
-            if dropout_rate > 1e-5:
-                fa_strategy += ((dp, mp, 1, 1),)
+            self.attn_expend_dims = ops.ExpandDims().shard(((dp, 1, 1),))
+            self.placeholder_fp16 = Tensor([], mstype.float16)
+            self.placeholder_u8 = Tensor([], mstype.uint8)
+            drop_mask_strategy = (dp, mp, 1, 1) if dropout_rate > 1e-5 else ()
+            fa_strategies = ((dp, 1, mp),
+                             (dp, 1, mp),
+                             (dp, 1, mp),
+                             (dp, 1, 1, 1),
+                             drop_mask_strategy,
+                             (),
+                             ())
             self.flash_attention = ops.FlashAttentionScore(head_num=head_num, pre_tokens=prev_block_num,
                                                            next_tokens=next_block_num, is_flash=True,
                                                            keep_prob=1 - dropout_rate,
-                                                           scale_value=1.0).shard(fa_strategy)
+                                                           scale_value=1.0).shard(fa_strategies)
 
         self.ones = ops.Ones()
         self.dim_mask = Tensor([1 for _ in range(head_dim)], dtype=mstype.int8)
@@ -244,7 +248,7 @@ class FlashAttention(Cell):
                 drop_mask_bits = self.reshape(self.drop_gen_mask((bsz, head_num, seq_len, seq_len), self.keep_prob),
                                               (bsz, head_num, seq_len, seq_len // 8))
             else:
-                drop_mask_bits = None
+                drop_mask_bits = self.placeholder_u8
             # (B, N, S, D) -> (B, S, H)
             query = self.reshape(self.transpose_4d_pre(query, (0, 2, 1, 3)), (bsz, seq_len, -1))
             key = self.reshape(self.transpose_4d_pre(key, (0, 2, 1, 3)), (bsz, seq_len, -1))
@@ -254,8 +258,8 @@ class FlashAttention(Cell):
                                                 value,
                                                 attn_mask,
                                                 drop_mask_bits,
-                                                None,
-                                                None)
+                                                self.placeholder_fp16,
+                                                self.placeholder_fp16)
             output = self.transpose_4d_post(self.reshape(output, (bsz, seq_len, head_num, head_dim)), (0, 2, 1, 3))
 
         return output

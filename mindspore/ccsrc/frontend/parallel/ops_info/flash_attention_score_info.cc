@@ -34,8 +34,6 @@ namespace {
 constexpr size_t kInputQueryBatchDim = 0;
 constexpr size_t kInputQuerySeqDim = 1;
 constexpr size_t kInputQueryHiddenDim = 2;
-constexpr size_t kInputDropMaskBatchDim = 0;
-constexpr size_t kInputDropMaskHeadDim = 1;
 constexpr char kAttrHeadNum[] = "head_num";
 constexpr char kAttrKeepProb[] = "keep_prob";
 static int64_t SEED_NUM = 1;
@@ -195,21 +193,14 @@ Status FlashAttentionScoreInfo::GetAttrs() {
   head_num_ = GetIntAttr(kAttrHeadNum);
   keep_prob_ = GetFloatAttr(kAttrKeepProb);
   has_drop_mask_input_ = !common::IsFloatEqual(keep_prob_, 1.0);
-  expect_strategies_size_ = has_drop_mask_input_ ? ops::kFlashAttentionScoreInputDropMaskIndex + 1
-                                                 : ops::kFlashAttentionScoreInputDropMaskIndex;
   return SUCCESS;
 }
 
 Status FlashAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) {
-  if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
-    return FAILED;
-  }
+  //  if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
+  //    return FAILED;
+  //  }
   auto strategies = strategy->GetInputDim();
-  if (strategies.size() != expect_strategies_size_) {
-    MS_LOG(ERROR) << name_ << ": The size of in_strategy must be " << expect_strategies_size_ << ", but got size "
-                  << strategies.size();
-    return FAILED;
-  }
   auto query_strategy = strategies[ops::kFlashAttentionScoreInputQueryIndex];
   auto key_strategy = strategies[ops::kFlashAttentionScoreInputKeyIndex];
   auto value_strategy = strategies[ops::kFlashAttentionScoreInputValueIndex];
@@ -256,6 +247,11 @@ Status FlashAttentionScoreInfo::InferTensorMap() {
   if (has_drop_mask_input_) {
     (void)inputs_tensor_map_.emplace_back(Shape{1, 0, -1, -1});
   }
+  //  } else {
+  //    (void)inputs_tensor_map_.emplace_back(Shape{});
+  //  }
+  //  (void)inputs_tensor_map_.emplace_back(Shape{});  // real_shift
+  //  (void)inputs_tensor_map_.emplace_back(Shape{});  // padding_mask
 
   outputs_tensor_map_.push_back({1, -1, 0});      // attention_out
   outputs_tensor_map_.push_back({1, 0, -1, -1});  // softmax_max
@@ -307,10 +303,17 @@ std::vector<StrategyPtr> FlashAttentionScoreInfo::GenerateOpStrategies(int64_t s
   Shape splitable_key{1, 0, 2};
   Shape splitable_value{1, 0, 2};
   Shape splitable_attn_mask{1, 0, 0, 0};
+  Shape splitable_real_shift{};
+  Shape splitable_padding_mask{};
   Shapes splitable_inputs = {splitable_query, splitable_key, splitable_value, splitable_attn_mask};
   if (has_drop_mask_input_) {
-    splitable_inputs.emplace_back(Shape{1, 2, 0, 0});
+    (void)splitable_inputs.emplace_back(Shape{1, 2, 0, 0});
   }
+  //  } else {
+  //    (void)splitable_inputs.emplace_back(Shape{});
+  //  }
+  //  splitable_inputs.push_back(splitable_real_shift);
+  //  splitable_inputs.push_back(splitable_padding_mask);
 
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesForDependentInputs(stage_id, inputs_shape_, splitable_inputs, &sp_vector) != SUCCESS) {
@@ -327,25 +330,25 @@ void FlashAttentionScoreInfo::ReComputeBatchSplitFlagList() {
   split_flag_list_[ops::kFlashAttentionScoreInputKeyIndex] = true;
   split_flag_list_[ops::kFlashAttentionScoreInputValueIndex] = true;
   split_flag_list_[ops::kFlashAttentionScoreInputAttnMaskIndex] = true;
-  if (ops::kFlashAttentionScoreInputDropMaskIndex < split_flag_list_.size()) {
-    split_flag_list_[ops::kFlashAttentionScoreInputDropMaskIndex] = true;
-  }
+  split_flag_list_[ops::kFlashAttentionScoreInputDropMaskIndex] = has_drop_mask_input_;
+  split_flag_list_[ops::kFlashAttentionScoreInputRealShiftIndex] = false;
+  split_flag_list_[ops::kFlashAttentionScoreInputPaddingMaskIndex] = false;
 }
 
-Status FlashAttentionScoreInfo::InferMirrorOps() {
-  if (OperatorInfo::InferMirrorOps() != SUCCESS) {
-    return FAILED;
-  }
-  if (mirror_ops_.empty()) {
-    // No need to insert mirror ops
-    return SUCCESS;
-  }
-  for (size_t i = mirror_ops_.size(); i < ops::kFlashAttentionScoreInputsNum; ++i) {
-    // Push empty mirror op for optional input
-    (void)mirror_ops_.emplace_back(OperatorVector());
-  }
-  return SUCCESS;
-}
+// Status FlashAttentionScoreInfo::InferMirrorOps() {
+//   if (OperatorInfo::InferMirrorOps() != SUCCESS) {
+//     return FAILED;
+//   }
+//   if (mirror_ops_.empty()) {
+//     // No need to insert mirror ops
+//     return SUCCESS;
+//   }
+//   for (size_t i = mirror_ops_.size(); i < ops::kFlashAttentionScoreInputsNum; ++i) {
+//     // Push empty mirror op for optional input
+//     (void)mirror_ops_.emplace_back(OperatorVector());
+//   }
+//   return SUCCESS;
+// }
 
 REGISTER(FlashAttentionScoreInfo);
 }  // namespace parallel

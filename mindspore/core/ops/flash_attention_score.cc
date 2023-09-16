@@ -25,18 +25,19 @@
 namespace mindspore {
 namespace ops {
 namespace {
-constexpr size_t kFloat16TilingSize = 16;
-constexpr size_t kFloat32TilingSize = 8;
+constexpr size_t kSoftmaxLastDim = 8;
 
-bool IsInputNone(const AbstractBasePtr &input) {
+// Tensor([]) indicates that the optional input is not passed
+bool IsOptionalInputNotPass(const AbstractBasePtr &input) {
   MS_EXCEPTION_IF_NULL(input);
-  return input->BuildType()->type_id() == kMetaTypeNone;
+  auto shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input->BuildShape())[kShape];
+  return shape == std::vector<int64_t>{0};
 }
 
 void CheckInputShape(const AbstractBasePtr &input, const std::vector<ShapeValueDType> &expect_shape,
                      const std::string &op_name, const std::string &input_name, bool optional = false) {
   MS_EXCEPTION_IF_NULL(input);
-  if (IsInputNone(input) && optional) {
+  if (IsOptionalInputNotPass(input) && optional) {
     return;
   }
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input->BuildShape())[kShape];
@@ -67,23 +68,14 @@ abstract::TupleShapePtr FlashAttentionScoreInferShape(const PrimitivePtr &primit
   CheckInputShape(input_args[kFlashAttentionScoreInputAttnMaskIndex], {B, 1, S, S}, op_name, "attn_mask");
   CheckInputShape(input_args[kFlashAttentionScoreInputDropMaskIndex], {B, N, S, S / 8}, op_name, "drop_mask", true);
 
-  auto dtype = input_args[kInputIndex0]->BuildType();
-  int64_t tilling_dim;
-  if (CheckAndConvertUtils::CheckTensorTypeValid("compute_dtype", dtype, {kFloat16}, op_name)) {
-    tilling_dim = kFloat16TilingSize;
-  } else if (CheckAndConvertUtils::CheckTensorTypeValid("compute_dtype", dtype, {kFloat32}, op_name)) {
-    tilling_dim = kFloat32TilingSize;
-  } else {
-    MS_LOG(EXCEPTION) << op_name << ": Dtype of input must be either float16 or float32, but got " << dtype->ToString();
-  }
   abstract::BaseShapePtrList output_shape_ptr_list(kFlashAttentionScoreOutputsNum);
   ShapeVector attention_out_shape = {B, S, H};
   output_shape_ptr_list[kFlashAttentionScoreOutputAttentionOutIndex] =
     std::make_shared<abstract::Shape>(attention_out_shape);
-  ShapeVector softmax_max_shape = {B, N, S, tilling_dim};
+  ShapeVector softmax_max_shape = {B, N, S, kSoftmaxLastDim};
   output_shape_ptr_list[kFlashAttentionScoreOutputSoftmaxMaxIndex] =
     std::make_shared<abstract::Shape>(softmax_max_shape);
-  ShapeVector softmax_sum_shape = {B, N, S, tilling_dim};
+  ShapeVector softmax_sum_shape = {B, N, S, kSoftmaxLastDim};
   output_shape_ptr_list[kFlashAttentionScoreOutputSoftmaxSumIndex] =
     std::make_shared<abstract::Shape>(softmax_sum_shape);
   return std::make_shared<abstract::TupleShape>(output_shape_ptr_list);
@@ -99,11 +91,11 @@ TuplePtr FlashAttentionScoreInferType(const PrimitivePtr &prim, const std::vecto
   (void)types.emplace("value", input_args[kFlashAttentionScoreInputValueIndex]->BuildType());
   (void)types.emplace("attn_mask", input_args[kFlashAttentionScoreInputAttnMaskIndex]->BuildType());
   auto type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, op_name);
-  if (!IsInputNone(input_args[kFlashAttentionScoreInputPaddingMaskIndex])) {
-    MS_LOG(EXCEPTION) << op_name << ": 'padding_mask' must be None currently.";
+  if (!IsOptionalInputNotPass(input_args[kFlashAttentionScoreInputPaddingMaskIndex])) {
+    MS_LOG(EXCEPTION) << op_name << ": 'padding_mask' must be Tensor([]) currently.";
   }
-  if (!IsInputNone(input_args[kFlashAttentionScoreInputRealShiftIndex])) {
-    MS_LOG(EXCEPTION) << op_name << ": 'real_shift' must be None currently.";
+  if (!IsOptionalInputNotPass(input_args[kFlashAttentionScoreInputRealShiftIndex])) {
+    MS_LOG(EXCEPTION) << op_name << ": 'real_shift' must be Tensor([]) currently.";
   }
 
   auto keep_prob_value_ptr = prim->GetAttr("keep_prob");
@@ -114,8 +106,8 @@ TuplePtr FlashAttentionScoreInferType(const PrimitivePtr &prim, const std::vecto
                       << keep_prob;
   }
   if (common::IsFloatEqual(keep_prob, 1.0)) {
-    if (!IsInputNone(input_args[kFlashAttentionScoreInputDropMaskIndex])) {
-      MS_LOG(EXCEPTION) << op_name << ": 'drop_mask' must be None when keep_prob is 1.0.";
+    if (!IsOptionalInputNotPass(input_args[kFlashAttentionScoreInputDropMaskIndex])) {
+      MS_LOG(EXCEPTION) << op_name << ": 'drop_mask' must be Tensor([]) when keep_prob is 1.0.";
     }
   } else {
     auto drop_mask_type = input_args[kFlashAttentionScoreInputDropMaskIndex]->BuildType();

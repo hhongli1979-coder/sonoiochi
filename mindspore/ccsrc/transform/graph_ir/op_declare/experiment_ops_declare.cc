@@ -67,23 +67,17 @@ OUTPUT_MAP(FlashAttentionScore) = {
 REG_ADPT_DESC(FlashAttentionScore, kNameFlashAttentionScore, ADPT_DESC(FlashAttentionScore))
 
 // FlashAttentionScoreGrad
-// INPUT_MAP(FlashAttentionScoreGrad) = {
-//  {1, INPUT_DESC(query)},        {2, INPUT_DESC(key)},          {3, INPUT_DESC(value)},
-//  {4, INPUT_DESC(atten_mask)},   {5, INPUT_DESC(drop_mask)},    {6, INPUT_DESC(pse_shift)},
-//  {7, INPUT_DESC(padding_mask)}, {8, INPUT_DESC(attention_in)}, {9, INPUT_DESC(softmax_max)},
-//  {10, INPUT_DESC(softmax_sum)}, {11, INPUT_DESC(softmax_in)},  {12, INPUT_DESC(dy)}};
-// Temporary adjustment
 INPUT_MAP(FlashAttentionScoreGrad) = {
-  {1, INPUT_DESC(query)},       {2, INPUT_DESC(key)},         {3, INPUT_DESC(value)},
-  {4, INPUT_DESC(atten_mask)},  {5, INPUT_DESC(drop_mask)},   {6, INPUT_DESC(attention_in)},
-  {7, INPUT_DESC(softmax_max)}, {8, INPUT_DESC(softmax_sum)}, {9, INPUT_DESC(dy)}};
+  {1, INPUT_DESC(query)},        {2, INPUT_DESC(key)},          {3, INPUT_DESC(value)},
+  {4, INPUT_DESC(atten_mask)},   {5, INPUT_DESC(drop_mask)},    {6, INPUT_DESC(pse_shift)},
+  {7, INPUT_DESC(padding_mask)}, {8, INPUT_DESC(attention_in)}, {9, INPUT_DESC(softmax_max)},
+  {10, INPUT_DESC(softmax_sum)}, {11, INPUT_DESC(softmax_in)},  {12, INPUT_DESC(dy)}};
 ATTR_MAP(FlashAttentionScoreGrad) = {
   {"scale_value", ATTR_DESC(scale_value, AnyTraits<float>())},
   {"keep_prob", ATTR_DESC(keep_prob, AnyTraits<float>())},
   {"pre_tokens", ATTR_DESC(pre_tockens, AnyTraits<int64_t>())},
   {"next_tokens", ATTR_DESC(next_tockens, AnyTraits<int64_t>())},
   {"head_num", ATTR_DESC(head_num, AnyTraits<int64_t>())},
-  {"is_flash", ATTR_DESC(is_flash, AnyTraits<bool>())},
   {"input_layout", ATTR_DESC(input_layout, AnyTraits<std::string>())},
 };
 OUTPUT_MAP(FlashAttentionScoreGrad) = {{0, OUTPUT_DESC(dq)}, {1, OUTPUT_DESC(dk)}, {2, OUTPUT_DESC(dv)}};

@@ -50,7 +50,7 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   Status GetAttrs() override;
   Status InferAsLossDivisor() override;
   Status CheckStrategy(const StrategyPtr &strategy) override;
-  Status InferMirrorOps() override;
+  //  Status InferMirrorOps() override;
 
  private:
   std::vector<Operator> GetDropoutGenMaskReplaceOp(const CNodePtr &cnode);

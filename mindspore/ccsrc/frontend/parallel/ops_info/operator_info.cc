@@ -370,10 +370,10 @@ Status OperatorInfo::InferMirrorOps() {
     return SUCCESS;
   }
 
-  if (inputs_tensor_map_.size() != inputs_shape_.size()) {
-    MS_LOG(ERROR) << name_ << ": The size of inputs tensor map is not equal to the size of inputs shape";
-    return FAILED;
-  }
+  //  if (inputs_tensor_map_.size() != inputs_shape_.size()) {
+  //    MS_LOG(ERROR) << name_ << ": The size of inputs tensor map is not equal to the size of inputs shape";
+  //    return FAILED;
+  //  }
 
   bool group_is_empty = true;
   for (size_t i = 0; i < inputs_tensor_map_.size(); ++i) {

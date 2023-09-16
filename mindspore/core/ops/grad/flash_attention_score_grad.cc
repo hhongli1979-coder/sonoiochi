@@ -49,16 +49,19 @@ enum FlashAttentionScoreOutputIndex : size_t {
 constexpr size_t kInputQueryDim = 3;
 constexpr size_t kFloat16TilingSize = 16;
 constexpr size_t kFloat32TilingSize = 8;
+constexpr size_t kSoftmaxLastDim = 8;
 
-bool IsInputNone(const AbstractBasePtr &input) {
+// Tensor([]) indicates that the optional input is not passed
+bool IsOptionalInputNotPass(const AbstractBasePtr &input) {
   MS_EXCEPTION_IF_NULL(input);
-  return input->BuildType()->type_id() == kMetaTypeNone;
+  auto shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input->BuildShape())[kShape];
+  return shape == std::vector<int64_t>{0};
 }
 
 void CheckInputShape(const AbstractBasePtr &input, const std::vector<ShapeValueDType> &expect_shape,
                      const std::string &op_name, const std::string &input_name, bool optional = false) {
   MS_EXCEPTION_IF_NULL(input);
-  if (IsInputNone(input) && optional) {
+  if (IsOptionalInputNotPass(input) && optional) {
     return;
   }
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input->BuildShape())[kShape];
@@ -87,22 +90,15 @@ abstract::TupleShapePtr FlashAttentionScoreGradInferShape(const PrimitivePtr &pr
   if (H % N != 0) {
     MS_LOG(EXCEPTION) << op_name << ": 'hidden_size` must be divisible by `head_num`, but got " << H << " and " << N;
   }
-  auto dtype = input_args[kInputIndex0]->BuildType();
-  int64_t tilling_dim;
-  if (CheckAndConvertUtils::CheckTensorTypeValid("compute_dtype", dtype, {kFloat16}, op_name)) {
-    tilling_dim = kFloat16TilingSize;
-  } else if (CheckAndConvertUtils::CheckTensorTypeValid("compute_dtype", dtype, {kFloat32}, op_name)) {
-    tilling_dim = kFloat32TilingSize;
-  } else {
-    MS_LOG(EXCEPTION) << op_name << ": Dtype of input must be either float16 or float32, but got " << dtype->ToString();
-  }
+  auto dtype = input_args[kFlashAttentionScoreGradInputSoftmaxMaxIndex]->BuildType();
+
   CheckInputShape(input_args[kFlashAttentionScoreGradInputKeyIndex], {B, S, H}, op_name, "key");
   CheckInputShape(input_args[kFlashAttentionScoreGradInputValueIndex], {B, S, H}, op_name, "value");
   CheckInputShape(input_args[kFlashAttentionScoreGradInputAttnMaskIndex], {B, 1, S, S}, op_name, "attn_mask");
   CheckInputShape(input_args[kFlashAttentionScoreGradInputDropMaskIndex], {B, N, S, S / 8}, op_name, "drop_mask", true);
-  CheckInputShape(input_args[kFlashAttentionScoreGradInputSoftmaxMaxIndex], {B, N, S, tilling_dim}, op_name,
+  CheckInputShape(input_args[kFlashAttentionScoreGradInputSoftmaxMaxIndex], {B, N, S, kSoftmaxLastDim}, op_name,
                   "softmax_max");
-  CheckInputShape(input_args[kFlashAttentionScoreGradInputSoftmaxSumIndex], {B, N, S, tilling_dim}, op_name,
+  CheckInputShape(input_args[kFlashAttentionScoreGradInputSoftmaxSumIndex], {B, N, S, kSoftmaxLastDim}, op_name,
                   "softmax_sum");
   CheckInputShape(input_args[kFlashAttentionScoreGradInputSoftmaxOutIndex], {B, N, S, S}, op_name, "softmax_out", true);
   CheckInputShape(input_args[kFlashAttentionScoreGradInputAttentionInIndex], {B, S, H}, op_name, "attention_in");
@@ -119,7 +115,6 @@ abstract::TupleShapePtr FlashAttentionScoreGradInferShape(const PrimitivePtr &pr
 }
 
 TuplePtr FlashAttentionScoreGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set valid_types = {kFloat16, kFloat32};
   auto op_name = prim->name();
   std::map<std::string, TypePtr> types1;
   std::map<std::string, TypePtr> types2;
@@ -128,21 +123,21 @@ TuplePtr FlashAttentionScoreGradInferType(const PrimitivePtr &prim, const std::v
   (void)types1.emplace("key", input_args[kFlashAttentionScoreGradInputKeyIndex]->BuildType());
   (void)types1.emplace("value", input_args[kFlashAttentionScoreGradInputValueIndex]->BuildType());
   (void)types1.emplace("attn_mask", input_args[kFlashAttentionScoreGradInputAttnMaskIndex]->BuildType());
-  if (!IsInputNone(input_args[kFlashAttentionScoreGradInputPaddingMaskIndex])) {
+  if (!IsOptionalInputNotPass(input_args[kFlashAttentionScoreGradInputPaddingMaskIndex])) {
     MS_LOG(EXCEPTION) << op_name << ": 'padding_mask' must be None currently.";
   }
-  if (!IsInputNone(input_args[kFlashAttentionScoreGradInputRealShiftIndex])) {
+  if (!IsOptionalInputNotPass(input_args[kFlashAttentionScoreGradInputRealShiftIndex])) {
     MS_LOG(EXCEPTION) << op_name << ": 'real_shift' must be None currently.";
   }
   (void)types1.emplace("attention_in", input_args[kFlashAttentionScoreGradInputAttentionInIndex]->BuildType());
   (void)types2.emplace("softmax_max", input_args[kFlashAttentionScoreGradInputSoftmaxMaxIndex]->BuildType());
   (void)types2.emplace("softmax_sum", input_args[kFlashAttentionScoreGradInputSoftmaxSumIndex]->BuildType());
-  if (!IsInputNone(input_args[kFlashAttentionScoreGradInputSoftmaxOutIndex])) {
+  if (!IsOptionalInputNotPass(input_args[kFlashAttentionScoreGradInputSoftmaxOutIndex])) {
     MS_LOG(EXCEPTION) << op_name << ": 'softmax_out' must be None currently.";
   }
   (void)types1.emplace("dy", input_args[kFlashAttentionScoreGradInputDyIndex]->BuildType());
-  auto type = CheckAndConvertUtils::CheckTensorTypeSame(types1, valid_types, op_name);
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(types2, valid_types, op_name);
+  auto type = CheckAndConvertUtils::CheckTensorTypeSame(types1, {kFloat16, kFloat32}, op_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(types2, {kFloat32}, op_name);
 
   auto keep_prob_value_ptr = prim->GetAttr("keep_prob");
   MS_EXCEPTION_IF_NULL(keep_prob_value_ptr);
@@ -152,7 +147,7 @@ TuplePtr FlashAttentionScoreGradInferType(const PrimitivePtr &prim, const std::v
                       << keep_prob;
   }
   if (common::IsFloatEqual(keep_prob, 1.0)) {
-    if (!IsInputNone(input_args[kFlashAttentionScoreGradInputDropMaskIndex])) {
+    if (!IsOptionalInputNotPass(input_args[kFlashAttentionScoreGradInputDropMaskIndex])) {
       MS_LOG(EXCEPTION) << op_name << ": 'drop_mask' must be None when keep_prob is 1.0.";
     }
   } else {
