@@ -136,6 +136,8 @@ constexpr auto kSparseSoftmaxCrossEntropyWithLogitsV2OpName = "SparseSoftmaxCros
 constexpr auto kSoftMarginLossOpName = "SoftMarginLoss";
 constexpr auto kSoftplusOpName = "Softplus";
 constexpr auto kSoftsignOpName = "Softsign";
+constexpr auto kFlashPromptFlashAttentionOpName = "PromptFlashAttention";
+constexpr auto kFlashIncreFlashAttentionOpName = "IncreFlashAttention";
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_BASE_NN_OP_NAME_H_
