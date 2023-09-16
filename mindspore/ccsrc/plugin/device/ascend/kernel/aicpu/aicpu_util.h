@@ -355,8 +355,8 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kFlatten,
                                               kSqueeze,
                                               kUniformCandidateSampler,
-                                              kExpandDims,
-                                              kCast};
+                                              kExpandDims};
+
 const std::set<std::string> kDynamicInputOps{kRaggedTensorToTensor,
                                              kSparseCross,
                                              kRaggedTensorToSparse,
