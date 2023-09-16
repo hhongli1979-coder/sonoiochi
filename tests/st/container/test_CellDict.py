@@ -83,7 +83,7 @@ def test_celldict_setitem_method(mode):
     Description: Verify the result of CellDict.__setitem__().
     Expectation: success
     """
-    net = TestGetitemMethodNet()
+    net = TestSetitemMethodNet()
     x = Tensor(np.ones([1, 6, 16, 5]), ms.float32)
     conv2d_op = nn.Conv2d(6, 16, 5, pad_mode='valid')
     expect_output = conv2d_op(x)
@@ -91,6 +91,65 @@ def test_celldict_setitem_method(mode):
     output = net_op(x)
     assert np.allclose(output.shape, expect_output.shape)
 
+
+class TestSetitemMethodErrCaseNet(nn.Cell):
+    def __init__(self):
+        super(TestSetitemMethodErrCaseNet, self).__init__()
+        self.cell_dict = nn.CellDict([['conv', nn.Conv2d(10, 16, 5, pad_mode='valid')],
+                                      ['relu', nn.ReLU()],
+                                      ['max_pool2d', nn.MaxPool2d(kernel_size=4, stride=4)]]
+                                     )
+
+    def construct(self, key, cell):
+        self.cell_dict[key] = cell
+        return self.cell_dict[key]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
+def test_celldict_setitem_error_case_method(mode):
+    """
+    Feature: CellDict.__setitem__()
+    Description: Verify the result of CellDict.__setitem__() in error input.
+    Expectation: success
+    """
+    net = TestSetitemMethodErrCaseNet()
+
+    cell = nn.Conv1d(120, 240, 4, has_bias=False, weight_init='normal')
+    key = 1
+    with pytest.raises(TypeError):
+        net(key, cell)
+
+    cell = nn.Conv1d(120, 240, 4, has_bias=False, weight_init='normal')
+    key = "_scope"
+    with pytest.raises(KeyError):
+        net(key, cell)
+
+    cell = nn.Conv1d(120, 240, 4, has_bias=False, weight_init='normal')
+    key = ".conv1d"
+    with pytest.raises(KeyError):
+        net(key, cell)
+
+    cell = nn.Conv1d(120, 240, 4, has_bias=False, weight_init='normal')
+    key = ""
+    with pytest.raises(KeyError):
+        net(key, cell)
+
+    cell = None
+    key = "conv1d"
+    with pytest.raises(TypeError):
+        net(key, cell)
+
+    cell = 1
+    key = "conv1d"
+    with pytest.raises(TypeError):
+        net(key, cell)
 
 class TestDelitemMethodNet(nn.Cell):
     def __init__(self):
@@ -147,7 +206,7 @@ class TestContainsMethodNet(nn.Cell):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_celldict_contains_method(mode):
     """
     Feature: CellDict.__contains__()
@@ -253,7 +312,7 @@ class TestKeysMethodNet(nn.Cell):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_celldict_keys_method(mode):
     """
     Feature: CellDict.keys()
@@ -286,7 +345,7 @@ class TestValuesMethodNet(nn.Cell):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_celldict_values_method(mode):
     """
     Feature: CellDict.values()
@@ -328,7 +387,7 @@ class TestItemsMethodNet(nn.Cell):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_celldict_items_method(mode):
     """
     Feature: CellDict.items()
@@ -437,6 +496,50 @@ def test_celldict_update_method(mode):
     assert np.allclose(expect_output.shape, output2.shape)
     assert np.allclose(expect_output.shape, output3.shape)
 
+
+class TestUpdateMethodEmbeddedNet(nn.Cell):
+    def __init__(self):
+        super(TestUpdateMethodEmbeddedNet, self).__init__()
+        self.cell_dict = nn.CellDict([['conv', nn.Conv2d(10, 16, 5, pad_mode='same')],
+                                      ['relu', nn.ReLU()],
+                                      ['max_pool2d', nn.MaxPool2d(kernel_size=4, stride=4)]]
+                                     )
+    def construct(self, object_list):
+        self.cell_dict.update(object_list)
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
+def test_celldict_update_method_embedded_case(mode):
+    """
+    Feature: CellDict.update()
+    Description: Verify the result of CellDict.update() in embedded_case.
+    Expectation: success
+    """
+    net = TestUpdateMethodEmbeddedNet()
+    cell_dict = nn.CellDict({'conv': nn.Conv2d(1, 1, 3), 'Dense': nn.Dense(2, 2)})
+    cell_list = nn.CellList([nn.Dense(2, 2)])
+    conv = nn.Conv2d(3, 2, 3, pad_mode='valid', weight_init="ones")
+    relu = nn.ReLU()
+    seq_cell = nn.SequentialCell([conv, relu])
+
+    celldict_embedded_list = [['cell_dict', cell_dict]]
+    celllist_embedded_list = [['cell_list', cell_list]]
+    seqcell_embedded_list = [['seq_cell', seq_cell]]
+
+    with pytest.raises(TypeError):
+        net(celldict_embedded_list)
+
+    with pytest.raises(TypeError):
+        net(celllist_embedded_list)
+
+    with pytest.raises(TypeError):
+        net(seqcell_embedded_list)
 
 class DupParaNameNet1(nn.Cell):
     def __init__(self):

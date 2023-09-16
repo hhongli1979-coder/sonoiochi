@@ -388,8 +388,8 @@ NodePtr CalBatchGather(BpropIRBuilder *ib, const NodePtr &values, const NodePtr 
   auto values_rshp = ib->Reshape(values, values_reshape);
   auto indices_rshp = ib->Reshape(indices, indices_reshape);
   auto res = ib->ShapeCalc(std::make_shared<CalBatchGatherShapeCalc>(axis, batch_dims), {x});
-  auto axis_dim = ib->TupleToTensor(res[0]);
-  auto limit = ib->TupleToTensor(res[1]);
+  auto axis_dim = ib->SequenceToTensor(res[0]);
+  auto limit = ib->SequenceToTensor(res[1]);
   ShapeVector a = {};
   auto delta = ib->Range(ib->Tensor(0, kInt64), ib->Reshape(limit, a), ib->Reshape(axis_dim, a));
   delta = ib->Reshape(delta, delta_reshape);
@@ -769,8 +769,8 @@ REG_BPROP_BUILDER("Sort").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
       k = ib->TupleGetItem(k, 0);
     }
   }
-  auto transposition = ib->TupleToTensor(res1[1]);
-  auto invert_perm = ib->TupleToTensor(res1[2]);
+  auto transposition = ib->SequenceToTensor(res1[1]);
+  auto invert_perm = ib->SequenceToTensor(res1[2]);
   auto dvalue = ib->TupleGetItem(dout, 0);
   if (!descending) {
     input_x = ib->Neg(input_x);
@@ -783,8 +783,8 @@ REG_BPROP_BUILDER("Sort").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto res = ib->ShapeCalc(g_sort_2, {indices, top_k_input});
   auto indices_dtype = ib->GetDtype(indices);
   ShapeVector a = {};
-  auto range_flatten_index = ib->Cast(ib->Range(ib->Tensor(0, kInt64), ib->Reshape(ib->TupleToTensor(res[4]), a),
-                                                ib->Reshape(ib->TupleToTensor(res[2]), a)),
+  auto range_flatten_index = ib->Cast(ib->Range(ib->Tensor(0, kInt64), ib->Reshape(ib->SequenceToTensor(res[4]), a),
+                                                ib->Reshape(ib->SequenceToTensor(res[2]), a)),
                                       indices_dtype);
   range_flatten_index = ib->ExpandDims(range_flatten_index, -1);
   auto ind_2d = ib->Reshape(indices, res[1]);
@@ -1289,13 +1289,26 @@ REG_BPROP_BUILDER("NormalizeDimIndex").SetUnusedInputs({i0, i1, i2}).SetBody(BOD
   return {ib->ZerosLike(data)};
 });
 
-REG_BPROP_BUILDER("SliceToIndices").SetUnusedInputs({i0, i1, i2, i3, i4, i5}).SetBody(BODYFUNC(ib) {
-  auto data_shape = ib->GetInput(kIndex0);
-  auto start = ib->GetInput(kIndex1);
-  auto stop = ib->GetInput(kIndex2);
-  auto step = ib->GetInput(kIndex3);
-  return {ib->ZerosLike(data_shape), ib->ZerosLike(start), ib->ZerosLike(stop), ib->ZerosLike(step)};
+REG_BPROP_BUILDER("NormalizeTupleIndex").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
+
+REG_BPROP_BUILDER("GetSqueezeSliceShape").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
+  auto data = ib->GetInput(kIndex0);
+  return {ib->ZerosLike(data)};
 });
+
+REG_BPROP_BUILDER("EllipsisToSlice").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);
+
+REG_BPROP_BUILDER("RemakeTupleIndex")
+  .SetUnusedInputs({i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10})
+  .SetBody(ReturnZeros);
+
+REG_BPROP_BUILDER("GetTupleIndexInfo")
+  .SetUnusedInputs({i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10})
+  .SetBody(ReturnZeros);
+
+REG_BPROP_BUILDER("RemoveExpandedDims").SetUnusedInputs({i0, i1, i2, i3, i4, i5, i6}).SetBody(ReturnZeros);
+
+REG_BPROP_BUILDER("SliceToIndices").SetUnusedInputs({i0, i1, i2, i3, i4, i5, i6}).SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("Fills").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 

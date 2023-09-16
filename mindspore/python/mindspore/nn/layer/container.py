@@ -34,6 +34,20 @@ def _valid_index(cell_num, index, op_name=None):
     return index % cell_num
 
 
+def _valid_index_for_inserting(cell_num, index, op_name=None):
+    """
+    Internal function, used to detect the value and type of index for inserting Cell in
+    SequentialCell or CellList.
+    """
+    msg_prefix = f"For '{op_name}', the" if op_name else "The"
+    if not isinstance(index, int):
+        raise TypeError(f"{msg_prefix} type of 'index' must be int, but got {type(index).__name__}.")
+    if not -cell_num <= index <= cell_num:
+        raise IndexError(f"{msg_prefix} value of 'index' must be a number in range [{-cell_num}, {cell_num}], "
+                         f"but got {index}.")
+    return index % cell_num if cell_num != 0 else index
+
+
 def _valid_cell(cell, op_name=None):
     """Internal function, used to check whether the input cell is a subclass of Cell."""
     if issubclass(cell.__class__, Cell):
@@ -290,7 +304,7 @@ class SequentialCell(Cell):
             cell(Cell): The Cell to be inserted.
         """
         cls_name = self.__class__.__name__
-        idx = _valid_index(len(self), index, cls_name)
+        idx = _valid_index_for_inserting(len(self), index, cls_name)
         _valid_cell(cell, cls_name)
         length = len(self)
         prefix, key_index = _get_prefix_and_index(self._cells)
@@ -413,7 +427,7 @@ class CellList(_CellListBase, Cell):
             cell(Cell): The Cell to be inserted.
         """
         cls_name = self.__class__.__name__
-        idx = _valid_index(len(self), index, cls_name)
+        idx = _valid_index_for_inserting(len(self), index, cls_name)
         _valid_cell(cell, cls_name)
         length = len(self)
         prefix, key_index = _get_prefix_and_index(self._cells)
@@ -506,8 +520,11 @@ class CellDict(_CellDictBase, Cell):
     `CellDict` can be used like a regular Python dictionary.
 
     Args:
-        args (iterable, optional): An iterable of key-value pairs of type(string, Cell) or
-                                   a mapping(dictionary) from string to Cell.
+        args (iterable, optional): An iterable of key-value pairs of (key, cell), or a mapping(dictionary) from string
+                                   to Cell. The type of key-value pairs is (string, Cell).
+                                   The type of cell can not be CellDict, CellList or SequentialCell.
+                                   The key can not be same with the attributes of class Cell, can not contain '.',
+                                   can not be an empty string.
                                    The key of type string is used to search corresponding Cell in the CellDict.
         kwargs (dict): Reserved for keyword argument to be expanded.
 
@@ -531,18 +548,18 @@ class CellDict(_CellDictBase, Cell):
         0
         >>> ordered_cells = OrderedDict([('conv', nn.Conv2d(10, 6, 5, pad_mode='valid')),
         ...                              ('relu', nn.ReLU()),
-        ...                              ('max_pool2d', nn.MaxPool2d(kernel_size=4, stride=4))])
+        ...                              ('max_pool2d', nn.MaxPool2d(kernel_size=2, stride=2))])
         >>> cell_dict.update(ordered_cells)
         >>> x = Tensor(np.ones([1, 10, 6, 10]), ms.float32)
         >>> for cell in cell_dict.values():
         ...     x = cell(x)
         >>> print(x.shape)
-        (1, 6, 1, 1)
+        (1, 6, 1, 3)
         >>> x = Tensor(np.ones([1, 10, 6, 10]), ms.float32)
         >>> for item in cell_dict.items():
         ...     x = item[1](x)
         >>> print(x.shape)
-        (1, 6, 1, 1)
+        (1, 6, 1, 3)
         >>> print(cell_dict.keys())
         odict_keys(['conv', 'relu', 'max_pool2d'])
         >>> pop_cell = cell_dict.pop('conv')
@@ -562,16 +579,15 @@ class CellDict(_CellDictBase, Cell):
             self.update(args[0])
 
     def __getitem__(self, key):
-        self._validate_key_type(key)
         return self._cells[key]
 
     def __setitem__(self, key, cell):
-        self._validate_key_type(key)
+        self._validate_key(key)
+        self._validate_cell_type(cell)
         self._update_cell_para_name(key, cell)
         self._cells[key] = cell
 
     def __delitem__(self, key):
-        self._validate_key_type(key)
         del self._cells[key]
 
     def __len__(self):
@@ -583,13 +599,36 @@ class CellDict(_CellDictBase, Cell):
     def __contains__(self, key):
         return key in self._cells
 
-    def _validate_key_type(self, key):
+    def _validate_key(self, key):
+        """validate key."""
         cls_name = self.__class__.__name__
         if not isinstance(key, str):
             raise TypeError(f"For '{cls_name}', the type of key should be string "
                             f"but got {type(key).__name__}.")
+        if hasattr(self, key) and key not in self._cells:
+            raise KeyError(f"For '{cls_name}', the key can not be same with the attributes of Cell, "
+                           f"but got key {key}.")
+        if '.' in key:
+            raise KeyError(f"For '{cls_name}', key can not contain \".\", "
+                           f"but got key {key}")
+        if key == '':
+            raise KeyError(f"For '{cls_name}', key can not be empty string \"\", "
+                           f"but got key {key}")
+
+    def _validate_cell_type(self, cell):
+        """validate cell type."""
+        cls_name = self.__class__.__name__
+        if cell is None:
+            raise TypeError(f"For '{cls_name}', cell can not be None.")
+        if not isinstance(cell, Cell):
+            raise TypeError(f"For '{cls_name}', the type of cell should be Cell, "
+                            f"but got {type(cell).__name__}.")
+        if isinstance(cell, (CellDict, CellList, SequentialCell)):
+            raise TypeError(f"For '{cls_name}', the type of cell can not be CellDict, CellList or SequentialCell, "
+                            f"but got {type(cell).__name__}.")
 
     def _update_cell_para_name(self, key, cell):
+        """update cell para name."""
         if self._auto_prefix:
             prefix, _ = _get_prefix_and_index(self._cells)
             cell.update_parameters_name(prefix + key + ".")
@@ -608,10 +647,8 @@ class CellDict(_CellDictBase, Cell):
             key (string): key to pop from the CellDict.
 
         Raises:
-            TypeError: If the key is not string.
-            KeyError: If the key not exist in CellDict when attempt to access cell.
+            KeyError: If `key` not exist in CellDict when attempt to access cell.
         """
-        self._validate_key_type(key)
         value = self[key]
         del self[key]
         return value
@@ -619,18 +656,27 @@ class CellDict(_CellDictBase, Cell):
     def keys(self):
         """
         Return an iterable of the CellDict keys.
+
+        Returns:
+            An iterable object.
         """
         return self._cells.keys()
 
     def values(self):
         """
         Return an iterable of the CellDict values.
+
+        Returns:
+            An iterable object.
         """
         return self._cells.values()
 
     def items(self):
         """
         Return an iterable of the CellDict key-value pairs.
+
+        Returns:
+            An iterable object.
         """
         return self._cells.items()
 
@@ -639,12 +685,27 @@ class CellDict(_CellDictBase, Cell):
         Update the CellDict by overwriting the existing keys with the key-value pairs from a mapping or an iterable.
 
         Args:
-            cells (iterable): An iterable of key-value pairs of type(string, Cell) or
-                              a mapping(dictionary) from string to Cell.
+            cells (iterable): An iterable of key-value pairs of (key, cell),
+                              or a mapping(dictionary) from string to Cell. The type of key-value pairs is
+                              (string, Cell).The type of cell can not be CellDict, CellList or SequentialCell.
+                              The key can not be same with the attributes of class Cell, can not contain '.',
+                              can not be an empty string.
 
         Note:
             If the `cells` is a CellDict, an OrderedDict or an iterable containing key-value pairs,
             the order of newly added elements is maintained.
+
+        Raises:
+            TypeError: If `cells` is not an iterable object.
+            TypeError: If key-value pairs in `cells` are not iterable objects.
+            ValueError: If the length of key-value pairs in `cells` is not 2.
+            TypeError: If the cell in `cells` is None.
+            TypeError: If the type of cell in `cells` is not Cell.
+            TypeError: If the type of cell in `cells` is CellDict, CellList or SequentialCell.
+            TypeError: If the type of key in `cells` is not string.
+            KeyError: If the key in `cells` is same with the attributes of class Cell.
+            KeyError: If the key in `cells` contain ".".
+            KeyError: If the key in `cells` is an empty string.
         """
         if not isinstance(cells, abc.Iterable):
             raise TypeError("CellDict.update() should be called with an "

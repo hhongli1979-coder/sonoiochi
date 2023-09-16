@@ -157,6 +157,7 @@ class Cell(Cell_):
         self.grad_ops_label = False
         self.ge_sync_data = False
         self._is_check_and_refresh = False
+        self._amp_level = ""
 
     def __getstate__(self):
         base = Cell_.__getstate__(self)
@@ -1423,9 +1424,6 @@ class Cell(Cell_):
 
     # pylint: disable=missing-docstring
     def check_names_and_refresh_name(self):
-        """
-        Check the names of cell parameters and update parameters' name.
-        """
         if not hasattr(self, "_params"):
             return
         all_name = [i.name for i in dict(self.parameters_and_names()).values()]
@@ -1751,7 +1749,7 @@ class Cell(Cell_):
             >>> net = Net()
             >>> net.add_flags(sink_mode=True)
             >>> print(net.get_flags())
-            {'sink_mode':False}
+            {'sink_mode':True}
         """
         if not hasattr(self, "_func_graph_flags"):
             self._func_graph_flags = {}
@@ -2531,6 +2529,14 @@ class Cell(Cell_):
         cast_type = mstype.float16 if mixed_type == MixedPrecisionType.FP16 else mstype.float32
         cast_inputs = self._cast_mixed_precision_inputs(inputs, cast_type)
         return cast_inputs
+
+    def _get_attr_from_cell(self, network):
+        if not isinstance(network, Cell):
+            return
+        if hasattr(network, "jit_config_dict"):
+            self._jit_config_dict = network.jit_config_dict
+        if hasattr(network, "_amp_level"):
+            self._amp_level = getattr(network, "_amp_level")
 
 
 class GraphCell(Cell):

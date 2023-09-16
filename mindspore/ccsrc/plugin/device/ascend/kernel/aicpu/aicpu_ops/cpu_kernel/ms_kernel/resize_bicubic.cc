@@ -14,16 +14,17 @@
  * limitations under the License.
  */
 
-#include "resize_bicubic.h"
+#include "ms_kernel/resize_bicubic.h"
 
 #include <securec.h>
-
+#include <algorithm>
 #include <vector>
+#include <limits>
 
-#include "cpu_kernel_utils.h"
-#include "cpu_types.h"
-#include "kernel_log.h"
-#include "status.h"
+#include "common/cpu_kernel_utils.h"
+#include "inc/cpu_types.h"
+#include "common/kernel_log.h"
+#include "common/status.h"
 #include "utils/kernel_util.h"
 #include "utils/sparse_tensor.h"
 
@@ -171,14 +172,14 @@ uint32_t ResizeBicubicCpuKernel::GetInputAndCheck(CpuKernelContext &ctx) {
 }
 
 struct HalfPixelScaler {
-  HalfPixelScaler(){};
+  HalfPixelScaler() {}
   inline float operator()(const int64_t x, const float scale) const {
     return (static_cast<float>(x) + 0.5f) * scale - 0.5f;
   }
 };
 
 struct LegacyScaler {
-  LegacyScaler(){};
+  LegacyScaler() {}
   inline float operator()(const int64_t x, const float scale) const { return static_cast<float>(x) * scale; }
 };
 
@@ -346,7 +347,12 @@ static float ComputeYInterpolation(int which, const int64_t &channel_num, const 
 }
 
 static float ComputeOneD(float values_[4], const float xw_0, const float xw_1, const float xw_2, const float xw_3) {
-  return Interpolate1D<float>(xw_0, xw_1, xw_2, xw_3, values_[0], values_[1], values_[2], values_[3]);
+  int kIndex0 = 0;
+  int kIndex1 = 1;
+  int kIndex2 = 2;
+  int kIndex3 = 3;
+  return Interpolate1D<float>(xw_0, xw_1, xw_2, xw_3, values_[kIndex0], values_[kIndex1], values_[kIndex2],
+                              values_[kIndex3]);
 }
 
 template <typename T1, typename T2>
@@ -467,7 +473,7 @@ inline void interpolate_with_caching(const T1 *input_data, const ResizerState &r
 }
 
 template <typename T1, typename T2>
-uint32_t DoCompute(CpuKernelContext &ctx) {
+uint32_t DoCompute(const CpuKernelContext &ctx) {
   auto input_addr = reinterpret_cast<T1 *>(ctx.Input(0)->GetData());
   auto output_addr = reinterpret_cast<T2 *>(ctx.Output(0)->GetData());
   ResizerState sta;

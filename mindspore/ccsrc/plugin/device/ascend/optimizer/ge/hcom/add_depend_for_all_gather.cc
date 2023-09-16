@@ -105,7 +105,7 @@ bool InsertDependForAllGatherParallel(const FuncGraphPtr &graph, const std::vect
         continue;
       }
       if (!IsPrimitiveCNode(allgather_first_succ, prim::kPrimLoad)) {
-        MS_LOG(DEBUG) << "AllGather successor node it not Load, but is: " << node->fullname_with_scope()
+        MS_LOG(DEBUG) << "AllGather successor node is not Load, but is: " << node->fullname_with_scope()
                       << ", AllGather node:" << node->fullname_with_scope();
         continue;
       }
@@ -153,7 +153,7 @@ bool AddDependForAllGather::Run(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  static const auto cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
+  const auto cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
   if (cell_reuse) {
     return false;
   }

@@ -71,7 +71,7 @@ bool ContainsSequenceAnyType(const AbstractBasePtr &abs);
 std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index);
 
 std::string GetPyObjectPtrStr(const py::object &obj);
-bool EnableFallbackList();
+bool EnableFallbackListDictInplace();
 
 // Generate python object according to abstract.
 py::object GeneratePyObj(const abstract::AbstractBasePtr &abs);
@@ -144,7 +144,7 @@ bool CheckNeedSymbol(const AbstractBasePtr &abs);
 
 std::string MakeRaiseKey(int index);
 
-bool HasVariableCondition(const FuncGraphPtr &cur_graph, std::vector<FuncGraphPtr> *prev_graph);
+bool HasVariableCondition(const FuncGraphPtr &cur_graph);
 }  // namespace raiseutils
 }  // namespace mindspore
 

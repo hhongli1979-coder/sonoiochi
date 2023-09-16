@@ -24,6 +24,7 @@
 #include <utility>
 #include <memory>
 #include <vector>
+#include <set>
 #include <unordered_map>
 #include "ops/structure_ops.h"
 #include "ops/sparse_tensor_ops.h"
@@ -72,10 +73,10 @@ using StringSetPtr = std::shared_ptr<StringSet>;
 constexpr auto kInternalDictSelfStr = "__internal_dict_self__";
 constexpr auto kInternalDictKeyStr = "__internal_dict_key__";
 constexpr auto kInternalDictValueStr = "__internal_dict_value__";
-static const PrimitiveSet inplace_prim_set{
-  prim::kPrimPyExecute,         prim::kPrimListInplaceAppend, prim::kPrimListInplaceReverse,
-  prim::kPrimListInplaceExtend, prim::kPrimListInplaceInsert, prim::kPrimListInplacePop,
-};
+static const PrimitiveSet inplace_prim_set{prim::kPrimPyExecute,          prim::kPrimListInplaceAppend,
+                                           prim::kPrimListInplaceReverse, prim::kPrimListInplaceExtend,
+                                           prim::kPrimListInplaceInsert,  prim::kPrimListInplacePop,
+                                           prim::kPrimDictInplaceSetItem};
 
 namespace {
 static constexpr size_t kMaxSeqRecursiveDepth = 6;
@@ -726,6 +727,67 @@ std::pair<AnfNodePtr, AnfNodePtr> ExtractKwargsNode(const AnfNodePtr &node) {
                     << node->DebugString();
 }
 
+// TupleGetItem/ListGetItem(sequence, index) -> PyExecute(sequence[index], ...)
+AnfNodePtr ConvertSequenceGetItemInner(const CNodePtr &node) {
+  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+  if (!allow_fallback_runtime) {
+    return nullptr;
+  }
+
+  constexpr size_t prim_index = 0;
+  constexpr size_t sequence_index = 1;
+  constexpr size_t target_index = 2;
+  constexpr size_t node_inputs_size = 3;
+  const auto &node_inputs = node->inputs();
+  auto prim = GetValueNode<PrimitivePtr>(node_inputs[prim_index]);
+  MS_EXCEPTION_IF_NULL(prim);
+  const auto &prim_name = prim->name();
+  if (node_inputs.size() != node_inputs_size) {
+    MS_LOG(EXCEPTION) << "The size of input to " << prim_name << " should be " << node_inputs_size << " but got "
+                      << node_inputs.size();
+  }
+
+  std::vector<AbstractBasePtr> inputs_abs;
+  for (size_t i = 1; i < node_inputs.size(); ++i) {
+    inputs_abs.push_back(node_inputs[i]->abstract());
+  }
+  auto output_abs = node->abstract();
+  MS_EXCEPTION_IF_NULL(output_abs);
+  if (!CheckAndConvertUtils::CheckContainNestedOrIrregularSequence(inputs_abs) &&
+      !output_abs->isa<abstract::AbstractAny>()) {
+    return nullptr;
+  }
+  auto target_node = node_inputs[target_index];
+  auto target_abs = target_node->abstract();
+  if (target_abs == nullptr || target_abs->BuildValue() != kValueAny) {
+    return nullptr;
+  }
+
+  const auto &fg = node->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+
+  const std::string internal_sequence_input = "__iternal_sequence_input__";
+  const std::string internal_sequence_target = "__internal_sequence_index__";
+
+  std::stringstream script_buffer;
+  script_buffer << internal_sequence_input << "[" << internal_sequence_target << "]";
+  const std::string &script = script_buffer.str();
+  const auto script_str = std::make_shared<StringImm>(script);
+
+  std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+  (void)key_value_names_list.emplace_back(NewValueNode(internal_sequence_input));
+  (void)key_value_names_list.emplace_back(NewValueNode(internal_sequence_target));
+  const auto key_value_name_tuple = fg->NewCNode(key_value_names_list);
+  std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+  (void)key_value_list.emplace_back(node_inputs[sequence_index]);
+  (void)key_value_list.emplace_back(target_node);
+  const auto key_value_tuple = fg->NewCNode(key_value_list);
+  auto res = fallback::CreatePyExecuteCNode(node, NewValueNode(script_str), key_value_name_tuple, key_value_tuple);
+
+  MS_LOG(DEBUG) << "Convert sequence getitem node to PyExecute node: " << res->DebugString();
+  return res;
+}
+
 // ==================================================================
 // AfterOptARewriter converts List, Sparse, RowTensor to Tuple.
 // ==================================================================
@@ -1011,7 +1073,7 @@ class AfterOptARewriter : public BaseRewriter {
 
   // MakeList(x1, x2, ...) --> PyExecute('[x1, x2, ...]', ...)
   AnfNodePtr ConvertMakeList(const CNodePtr &node) const {
-    if (!fallback::EnableFallbackList()) {
+    if (!fallback::EnableFallbackListDictInplace()) {
       return nullptr;
     }
 
@@ -1060,7 +1122,7 @@ class AfterOptARewriter : public BaseRewriter {
 
     res->set_debug_info(node->debug_info());
 
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
     if (!allow_runtime_compile) {
       // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
       // be inferred as AbstractAny.
@@ -1074,13 +1136,9 @@ class AfterOptARewriter : public BaseRewriter {
 
   // x.extend(y) --> PyExecute(_jit_fallback_list_inplace_extend(x, y))
   AnfNodePtr ConvertListInplaceExtend(const CNodePtr &node) const {
-    if (!fallback::EnableFallbackList()) {
+    if (!fallback::EnableFallbackListDictInplace()) {
       return nullptr;
     }
-    auto abs = node->abstract();
-    MS_EXCEPTION_IF_NULL(abs);
-    auto list_abs = abs->cast<abstract::AbstractListPtr>();
-    MS_EXCEPTION_IF_NULL(list_abs);
 
     const auto &fg = node->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
@@ -1126,10 +1184,14 @@ class AfterOptARewriter : public BaseRewriter {
 
     res->set_debug_info(node->debug_info());
 
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
     if (!allow_runtime_compile) {
       // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
       // be inferred as AbstractAny.
+      auto abs = node->abstract();
+      MS_EXCEPTION_IF_NULL(abs);
+      auto list_abs = abs->cast<abstract::AbstractListPtr>();
+      MS_EXCEPTION_IF_NULL(list_abs);
       fallback::SetRealType(res, list_abs->BuildType());
       fallback::SetRealShape(res, list_abs->BuildShape());
     }
@@ -1139,14 +1201,242 @@ class AfterOptARewriter : public BaseRewriter {
   }
 
   // x.insert(index, y) --> PyExecute(_jit_fallback_list_inplace_insert(x, index, y))
-  AnfNodePtr ConvertListInplaceInsert(const CNodePtr &node) const {
-    if (!fallback::EnableFallbackList()) {
+  AnfNodePtr ConvertDictInplaceSetItem(const CNodePtr &node) const {
+    if (!fallback::EnableFallbackListDictInplace()) {
       return nullptr;
     }
-    auto abs = node->abstract();
-    MS_EXCEPTION_IF_NULL(abs);
-    auto list_abs = abs->cast<abstract::AbstractListPtr>();
-    MS_EXCEPTION_IF_NULL(list_abs);
+
+    const auto &fg = node->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    constexpr auto internal_dict_input = "__internal_dict_input__";
+    constexpr auto internal_key_input = "__internal_key_input__";
+    constexpr auto internal_target_input = "__internal_target_input__";
+    std::stringstream script_buffer;
+    script_buffer << "__import__('mindspore').common._jit_fallback_utils.dict_inplace_setitem(" << internal_dict_input
+                  << ", " << internal_key_input << ", " << internal_target_input << ")";
+    const std::string &script = script_buffer.str();
+    const auto script_str = std::make_shared<StringImm>(script);
+    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_names_list.emplace_back(NewValueNode(internal_dict_input));
+    (void)key_value_names_list.emplace_back(NewValueNode(internal_key_input));
+    (void)key_value_names_list.emplace_back(NewValueNode(internal_target_input));
+    const auto key_value_name_tuple = fg->NewCNode(key_value_names_list);
+
+    const auto &node_inputs = node->inputs();
+    constexpr size_t min_node_inputs_size = 4;
+    constexpr size_t max_node_inputs_size = 5;
+    size_t inputs_size = node_inputs.size();
+    if (inputs_size != min_node_inputs_size && inputs_size != max_node_inputs_size) {
+      MS_LOG(EXCEPTION) << "The size of input to DictInplaceSetItem should be " << min_node_inputs_size << " or "
+                        << max_node_inputs_size << " but got " << inputs_size;
+    }
+    constexpr size_t node_list_index = 1;
+    constexpr size_t node_index_index = 2;
+    constexpr size_t node_target_index = 3;
+    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_list.emplace_back(node_inputs[node_list_index]);
+    (void)key_value_list.emplace_back(node_inputs[node_index_index]);
+    (void)key_value_list.emplace_back(node_inputs[node_target_index]);
+    const auto key_value_tuple = fg->NewCNode(key_value_list);
+
+    auto res = fallback::CreatePyExecuteCNode(node, NewValueNode(script_str), key_value_name_tuple, key_value_tuple);
+
+    if (inputs_size == max_node_inputs_size) {
+      res->add_input(node_inputs[max_node_inputs_size - 1]);
+    }
+
+    res->set_debug_info(node->debug_info());
+
+    MS_LOG(DEBUG) << "Convert dict inplace setitem node to PyExecute node: " << res->DebugString();
+    return res;
+  }
+
+  // x.pop(index) --> PyExecute(_jit_fallback_list_inplace_pop(x, index, y))
+  AnfNodePtr ConvertListInplacePop(const CNodePtr &node) const {
+    if (!fallback::EnableFallbackListDictInplace()) {
+      return nullptr;
+    }
+
+    const auto &fg = node->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    constexpr auto internal_list_input = "__internal_list_input__";
+    constexpr auto internal_index_input = "__internal_index_input__";
+    std::stringstream script_buffer;
+    script_buffer << "__import__('mindspore').common._jit_fallback_utils.list_inplace_pop(" << internal_list_input
+                  << ", " << internal_index_input << ")";
+    const std::string &script = script_buffer.str();
+    const auto script_str = std::make_shared<StringImm>(script);
+    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_names_list.emplace_back(NewValueNode(internal_list_input));
+    (void)key_value_names_list.emplace_back(NewValueNode(internal_index_input));
+    const auto key_value_name_tuple = fg->NewCNode(key_value_names_list);
+
+    const auto &node_inputs = node->inputs();
+    constexpr size_t min_node_inputs_size = 3;
+    constexpr size_t max_node_inputs_size = 4;
+    size_t inputs_size = node_inputs.size();
+    if (inputs_size != min_node_inputs_size && inputs_size != max_node_inputs_size) {
+      MS_LOG(EXCEPTION) << "The size of input to ListInplacePop should be " << min_node_inputs_size << " or "
+                        << max_node_inputs_size << " but got " << inputs_size;
+    }
+    constexpr size_t node_list_index = 1;
+    constexpr size_t node_index_index = 2;
+    auto list_input_node = node_inputs[node_list_index];
+    if (IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
+      TraceGuard trace_guard(std::make_shared<TraceCopy>(list_input_node->debug_info()));
+      auto new_node = ConvertMakeList(list_input_node->cast<CNodePtr>());
+      (void)manager_->Replace(list_input_node, new_node);
+      list_input_node = new_node;
+    }
+    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_list.emplace_back(list_input_node);
+    (void)key_value_list.emplace_back(node_inputs[node_index_index]);
+    const auto key_value_tuple = fg->NewCNode(key_value_list);
+
+    auto res = fallback::CreatePyExecuteCNode(node, NewValueNode(script_str), key_value_name_tuple, key_value_tuple);
+
+    if (inputs_size == max_node_inputs_size) {
+      res->add_input(node_inputs[max_node_inputs_size - 1]);
+    }
+
+    res->set_debug_info(node->debug_info());
+
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
+    if (!allow_runtime_compile) {
+      // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
+      // be inferred as AbstractAny.
+      auto abs = node->abstract();
+      MS_EXCEPTION_IF_NULL(abs);
+      auto list_abs = abs->cast<abstract::AbstractListPtr>();
+      MS_EXCEPTION_IF_NULL(list_abs);
+      fallback::SetRealType(res, list_abs->BuildType());
+      fallback::SetRealShape(res, list_abs->BuildShape());
+    }
+
+    MS_LOG(DEBUG) << "Convert list inplace pop node to PyExecute node: " << res->DebugString();
+    return res;
+  }
+
+  // x.reverse() --> PyExecute(_jit_fallback_list_inplace_reverse(x))
+  AnfNodePtr ConvertListInplaceReverse(const CNodePtr &node) const {
+    if (!fallback::EnableFallbackListDictInplace()) {
+      return nullptr;
+    }
+
+    const auto &fg = node->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    constexpr auto internal_list_input = "__internal_list_input__";
+    std::stringstream script_buffer;
+    script_buffer << "__import__('mindspore').common._jit_fallback_utils.list_inplace_reverse(" << internal_list_input
+                  << ")";
+    const std::string &script = script_buffer.str();
+    const auto script_str = std::make_shared<StringImm>(script);
+    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_names_list.emplace_back(NewValueNode(internal_list_input));
+    const auto key_value_name_tuple = fg->NewCNode(key_value_names_list);
+
+    const auto &node_inputs = node->inputs();
+    constexpr size_t min_node_inputs_size = 2;
+    constexpr size_t max_node_inputs_size = 3;
+    size_t inputs_size = node_inputs.size();
+    if (inputs_size != min_node_inputs_size && inputs_size != max_node_inputs_size) {
+      MS_LOG(EXCEPTION) << "The size of input to ListInplaceAppend should be " << min_node_inputs_size << " or "
+                        << max_node_inputs_size << " but got " << inputs_size;
+    }
+    constexpr size_t node_list_index = 1;
+    auto list_input_node = node_inputs[node_list_index];
+    if (IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
+      TraceGuard trace_guard(std::make_shared<TraceCopy>(list_input_node->debug_info()));
+      auto new_node = ConvertMakeList(list_input_node->cast<CNodePtr>());
+      (void)manager_->Replace(list_input_node, new_node);
+      list_input_node = new_node;
+    }
+    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_list.emplace_back(list_input_node);
+    const auto key_value_tuple = fg->NewCNode(key_value_list);
+    auto res = fallback::CreatePyExecuteCNode(node, NewValueNode(script_str), key_value_name_tuple, key_value_tuple);
+
+    if (inputs_size == max_node_inputs_size) {
+      res->add_input(node_inputs[max_node_inputs_size - 1]);
+    }
+
+    res->set_debug_info(node->debug_info());
+
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
+    if (!allow_runtime_compile) {
+      // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
+      // be inferred as AbstractAny.
+      auto abs = node->abstract();
+      MS_EXCEPTION_IF_NULL(abs);
+      auto list_abs = abs->cast<abstract::AbstractListPtr>();
+      MS_EXCEPTION_IF_NULL(list_abs);
+      fallback::SetRealType(res, list_abs->BuildType());
+      fallback::SetRealShape(res, list_abs->BuildShape());
+    }
+
+    MS_LOG(DEBUG) << "Convert list inplace reverse node to PyExecute node: " << res->DebugString();
+    return res;
+  }
+
+  // x.clear() --> PyExecute(_jit_fallback_list_inplace_clear(x))
+  AnfNodePtr ConvertListInplaceClear(const CNodePtr &node) const {
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    if (!allow_fallback_runtime) {
+      return nullptr;
+    }
+    static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST_DICT_INPLACE") == "1";
+    if (!allow_inplace_ops) {
+      return nullptr;
+    }
+
+    const auto &fg = node->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    constexpr auto internal_list_input = "__internal_list_input__";
+    std::stringstream script_buffer;
+    script_buffer << "__import__('mindspore').common._jit_fallback_utils.list_inplace_clear(" << internal_list_input
+                  << ")";
+    const std::string &script = script_buffer.str();
+    const auto script_str = std::make_shared<StringImm>(script);
+    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_names_list.emplace_back(NewValueNode(internal_list_input));
+    const auto key_value_name_tuple = fg->NewCNode(key_value_names_list);
+
+    const auto &node_inputs = node->inputs();
+    constexpr size_t node_inputs_size = 2;
+    if (node_inputs.size() != node_inputs_size) {
+      MS_LOG(EXCEPTION) << "The size of input to ListInplaceClear should be " << node_inputs_size << " but got "
+                        << node_inputs.size();
+    }
+    constexpr size_t node_list_index = 1;
+    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_list.emplace_back(node_inputs[node_list_index]);
+    const auto key_value_tuple = fg->NewCNode(key_value_list);
+
+    auto res = fallback::CreatePyExecuteCNode(node, NewValueNode(script_str), key_value_name_tuple, key_value_tuple);
+
+    res->set_debug_info(node->debug_info());
+
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
+    if (!allow_runtime_compile) {
+      // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
+      // be inferred as AbstractAny.
+      auto abs = node->abstract();
+      MS_EXCEPTION_IF_NULL(abs);
+      auto list_abs = abs->cast<abstract::AbstractListPtr>();
+      MS_EXCEPTION_IF_NULL(list_abs);
+      fallback::SetRealType(res, list_abs->BuildType());
+      fallback::SetRealShape(res, list_abs->BuildShape());
+    }
+
+    MS_LOG(DEBUG) << "Convert list inplace clear node to PyExecute node: " << res->DebugString();
+    return res;
+  }
+
+  // data[key] = target --> PyExecute(_jit_fallback_dict_inplace_setitem(data, key, target))
+  AnfNodePtr ConvertListInplaceInsert(const CNodePtr &node) const {
+    if (!fallback::EnableFallbackListDictInplace()) {
+      return nullptr;
+    }
 
     const auto &fg = node->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
@@ -1196,10 +1486,14 @@ class AfterOptARewriter : public BaseRewriter {
 
     res->set_debug_info(node->debug_info());
 
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
     if (!allow_runtime_compile) {
       // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
       // be inferred as AbstractAny.
+      auto abs = node->abstract();
+      MS_EXCEPTION_IF_NULL(abs);
+      auto list_abs = abs->cast<abstract::AbstractListPtr>();
+      MS_EXCEPTION_IF_NULL(list_abs);
       fallback::SetRealType(res, list_abs->BuildType());
       fallback::SetRealShape(res, list_abs->BuildShape());
     }
@@ -1208,249 +1502,8 @@ class AfterOptARewriter : public BaseRewriter {
     return res;
   }
 
-  // x.pop(index) --> PyExecute(_jit_fallback_list_inplace_pop(x, index, y))
-  AnfNodePtr ConvertListInplacePop(const CNodePtr &node) const {
-    if (!fallback::EnableFallbackList()) {
-      return nullptr;
-    }
-
-    auto abs = node->abstract();
-    MS_EXCEPTION_IF_NULL(abs);
-    auto list_abs = abs->cast<abstract::AbstractListPtr>();
-    MS_EXCEPTION_IF_NULL(list_abs);
-
-    const auto &fg = node->func_graph();
-    MS_EXCEPTION_IF_NULL(fg);
-    constexpr auto internal_list_input = "__internal_list_input__";
-    constexpr auto internal_index_input = "__internal_index_input__";
-    std::stringstream script_buffer;
-    script_buffer << "__import__('mindspore').common._jit_fallback_utils.list_inplace_pop(" << internal_list_input
-                  << ", " << internal_index_input << ")";
-    const std::string &script = script_buffer.str();
-    const auto script_str = std::make_shared<StringImm>(script);
-    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
-    (void)key_value_names_list.emplace_back(NewValueNode(internal_list_input));
-    (void)key_value_names_list.emplace_back(NewValueNode(internal_index_input));
-    const auto key_value_name_tuple = fg->NewCNode(key_value_names_list);
-
-    const auto &node_inputs = node->inputs();
-    constexpr size_t min_node_inputs_size = 3;
-    constexpr size_t max_node_inputs_size = 4;
-    size_t inputs_size = node_inputs.size();
-    if (inputs_size != min_node_inputs_size && inputs_size != max_node_inputs_size) {
-      MS_LOG(EXCEPTION) << "The size of input to ListInplacePop should be " << min_node_inputs_size << " or "
-                        << max_node_inputs_size << " but got " << inputs_size;
-    }
-    constexpr size_t node_list_index = 1;
-    constexpr size_t node_index_index = 2;
-    auto list_input_node = node_inputs[node_list_index];
-    if (IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
-      TraceGuard trace_guard(std::make_shared<TraceCopy>(list_input_node->debug_info()));
-      auto new_node = ConvertMakeList(list_input_node->cast<CNodePtr>());
-      (void)manager_->Replace(list_input_node, new_node);
-      list_input_node = new_node;
-    }
-    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
-    (void)key_value_list.emplace_back(list_input_node);
-    (void)key_value_list.emplace_back(node_inputs[node_index_index]);
-    const auto key_value_tuple = fg->NewCNode(key_value_list);
-
-    auto res = fallback::CreatePyExecuteCNode(node, NewValueNode(script_str), key_value_name_tuple, key_value_tuple);
-
-    if (inputs_size == max_node_inputs_size) {
-      res->add_input(node_inputs[max_node_inputs_size - 1]);
-    }
-
-    res->set_debug_info(node->debug_info());
-
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
-    if (!allow_runtime_compile) {
-      // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
-      // be inferred as AbstractAny.
-      fallback::SetRealType(res, list_abs->BuildType());
-      fallback::SetRealShape(res, list_abs->BuildShape());
-    }
-
-    MS_LOG(DEBUG) << "Convert list inplace pop node to PyExecute node: " << res->DebugString();
-    return res;
-  }
-
-  // x.reverse() --> PyExecute(_jit_fallback_list_inplace_reverse(x))
-  AnfNodePtr ConvertListInplaceReverse(const CNodePtr &node) const {
-    if (!fallback::EnableFallbackList()) {
-      return nullptr;
-    }
-    auto abs = node->abstract();
-    MS_EXCEPTION_IF_NULL(abs);
-    auto list_abs = abs->cast<abstract::AbstractListPtr>();
-    MS_EXCEPTION_IF_NULL(list_abs);
-
-    const auto &fg = node->func_graph();
-    MS_EXCEPTION_IF_NULL(fg);
-    constexpr auto internal_list_input = "__internal_list_input__";
-    std::stringstream script_buffer;
-    script_buffer << "__import__('mindspore').common._jit_fallback_utils.list_inplace_reverse(" << internal_list_input
-                  << ")";
-    const std::string &script = script_buffer.str();
-    const auto script_str = std::make_shared<StringImm>(script);
-    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
-    (void)key_value_names_list.emplace_back(NewValueNode(internal_list_input));
-    const auto key_value_name_tuple = fg->NewCNode(key_value_names_list);
-
-    const auto &node_inputs = node->inputs();
-    constexpr size_t min_node_inputs_size = 2;
-    constexpr size_t max_node_inputs_size = 3;
-    size_t inputs_size = node_inputs.size();
-    if (inputs_size != min_node_inputs_size && inputs_size != max_node_inputs_size) {
-      MS_LOG(EXCEPTION) << "The size of input to ListInplaceAppend should be " << min_node_inputs_size << " or "
-                        << max_node_inputs_size << " but got " << inputs_size;
-    }
-    constexpr size_t node_list_index = 1;
-    auto list_input_node = node_inputs[node_list_index];
-    if (IsPrimitiveCNode(list_input_node, prim::kPrimMakeList)) {
-      TraceGuard trace_guard(std::make_shared<TraceCopy>(list_input_node->debug_info()));
-      auto new_node = ConvertMakeList(list_input_node->cast<CNodePtr>());
-      (void)manager_->Replace(list_input_node, new_node);
-      list_input_node = new_node;
-    }
-    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
-    (void)key_value_list.emplace_back(list_input_node);
-    const auto key_value_tuple = fg->NewCNode(key_value_list);
-    auto res = fallback::CreatePyExecuteCNode(node, NewValueNode(script_str), key_value_name_tuple, key_value_tuple);
-
-    if (inputs_size == max_node_inputs_size) {
-      res->add_input(node_inputs[max_node_inputs_size - 1]);
-    }
-
-    res->set_debug_info(node->debug_info());
-
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
-    if (!allow_runtime_compile) {
-      // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
-      // be inferred as AbstractAny.
-      fallback::SetRealType(res, list_abs->BuildType());
-      fallback::SetRealShape(res, list_abs->BuildShape());
-    }
-
-    MS_LOG(DEBUG) << "Convert list inplace reverse node to PyExecute node: " << res->DebugString();
-    return res;
-  }
-
-  // x.clear() --> PyExecute(_jit_fallback_list_inplace_clear(x))
-  AnfNodePtr ConvertListInplaceClear(const CNodePtr &node) const {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime) {
-      return nullptr;
-    }
-    static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") == "1";
-    if (!allow_inplace_ops) {
-      return nullptr;
-    }
-
-    const auto &fg = node->func_graph();
-    MS_EXCEPTION_IF_NULL(fg);
-    constexpr auto internal_list_input = "__internal_list_input__";
-    std::stringstream script_buffer;
-    script_buffer << "__import__('mindspore').common._jit_fallback_utils.list_inplace_clear(" << internal_list_input
-                  << ")";
-    const std::string &script = script_buffer.str();
-    const auto script_str = std::make_shared<StringImm>(script);
-    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
-    (void)key_value_names_list.emplace_back(NewValueNode(internal_list_input));
-    const auto key_value_name_tuple = fg->NewCNode(key_value_names_list);
-
-    const auto &node_inputs = node->inputs();
-    constexpr size_t node_inputs_size = 2;
-    if (node_inputs.size() != node_inputs_size) {
-      MS_LOG(EXCEPTION) << "The size of input to ListInplaceClear should be " << node_inputs_size << " but got "
-                        << node_inputs.size();
-    }
-    constexpr size_t node_list_index = 1;
-    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
-    (void)key_value_list.emplace_back(node_inputs[node_list_index]);
-    const auto key_value_tuple = fg->NewCNode(key_value_list);
-
-    auto res = fallback::CreatePyExecuteCNode(node, NewValueNode(script_str), key_value_name_tuple, key_value_tuple);
-
-    res->set_debug_info(node->debug_info());
-    auto abs = node->abstract();
-    MS_EXCEPTION_IF_NULL(abs);
-    auto list_abs = abs->cast<abstract::AbstractListPtr>();
-    MS_EXCEPTION_IF_NULL(list_abs);
-
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
-    if (!allow_runtime_compile) {
-      // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
-      // be inferred as AbstractAny.
-      fallback::SetRealType(res, list_abs->BuildType());
-      fallback::SetRealShape(res, list_abs->BuildShape());
-    }
-
-    MS_LOG(DEBUG) << "Convert list inplace clear node to PyExecute node: " << res->DebugString();
-    return res;
-  }
-
   // TupleGetItem/ListGetItem(sequence, index) -> PyExecute(sequence[index], ...)
-  AnfNodePtr ConvertSequenceGetItem(const CNodePtr &node) const {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime) {
-      return nullptr;
-    }
-
-    constexpr size_t prim_index = 0;
-    constexpr size_t sequence_index = 1;
-    constexpr size_t target_index = 2;
-    constexpr size_t node_inputs_size = 3;
-    const auto &node_inputs = node->inputs();
-    auto prim = GetValueNode<PrimitivePtr>(node_inputs[prim_index]);
-    MS_EXCEPTION_IF_NULL(prim);
-    const auto &prim_name = prim->name();
-    if (node_inputs.size() != node_inputs_size) {
-      MS_LOG(EXCEPTION) << "The size of input to " << prim_name << " should be " << node_inputs_size << " but got "
-                        << node_inputs.size();
-    }
-
-    std::vector<AbstractBasePtr> inputs_abs;
-    for (size_t i = 1; i < node_inputs.size(); ++i) {
-      inputs_abs.push_back(node_inputs[i]->abstract());
-    }
-    auto output_abs = node->abstract();
-    MS_EXCEPTION_IF_NULL(output_abs);
-    if (!CheckAndConvertUtils::CheckContainNestedOrIrregularSequence(inputs_abs) &&
-        !output_abs->isa<abstract::AbstractAny>()) {
-      return nullptr;
-    }
-    auto target_node = node_inputs[target_index];
-    auto target_abs = target_node->abstract();
-    MS_EXCEPTION_IF_NULL(target_abs);
-    if (target_abs->BuildValue() != kValueAny) {
-      return nullptr;
-    }
-
-    const auto &fg = node->func_graph();
-    MS_EXCEPTION_IF_NULL(fg);
-
-    const std::string internal_sequence_input = "__iternal_sequence_input__";
-    const std::string internal_sequence_target = "__internal_sequence_index__";
-
-    std::stringstream script_buffer;
-    script_buffer << internal_sequence_input << "[" << internal_sequence_target << "]";
-    const std::string &script = script_buffer.str();
-    const auto script_str = std::make_shared<StringImm>(script);
-
-    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
-    (void)key_value_names_list.emplace_back(NewValueNode(internal_sequence_input));
-    (void)key_value_names_list.emplace_back(NewValueNode(internal_sequence_target));
-    const auto key_value_name_tuple = fg->NewCNode(key_value_names_list);
-    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
-    (void)key_value_list.emplace_back(node_inputs[sequence_index]);
-    (void)key_value_list.emplace_back(target_node);
-    const auto key_value_tuple = fg->NewCNode(key_value_list);
-    auto res = fallback::CreatePyExecuteCNode(node, NewValueNode(script_str), key_value_name_tuple, key_value_tuple);
-
-    MS_LOG(DEBUG) << "Convert sequence getitem node to PyExecute node: " << res->DebugString();
-    return res;
-  }
+  AnfNodePtr ConvertSequenceGetItem(const CNodePtr &node) const { return ConvertSequenceGetItemInner(node); }
 
   // raise(string, keys, values, io) --> PyExecute(string, keys, values, io)
   AnfNodePtr ConvertRaise(const CNodePtr &cnode) const {
@@ -1815,6 +1868,7 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimListInplacePop, &ThisClass::ConvertListInplacePop},
     {prim::kPrimListInplaceReverse, &ThisClass::ConvertListInplaceReverse},
     {prim::kPrimListInplaceClear, &ThisClass::ConvertListInplaceClear},
+    {prim::kPrimDictInplaceSetItem, &ThisClass::ConvertDictInplaceSetItem},
     {prim::kPrimListGetItem, &ThisClass::ConvertSequenceGetItem},
     {prim::kPrimTupleGetItem, &ThisClass::ConvertSequenceGetItem},
     {prim::kPrimMakeDict, &ThisClass::ConvertMakeDict},
@@ -1933,7 +1987,7 @@ class AfterOptARewriter : public BaseRewriter {
   }
 
   bool IsValueListWithInplace(const ValueNodePtr &value_node) const {
-    if (!fallback::EnableFallbackList()) {
+    if (!fallback::EnableFallbackListDictInplace()) {
       return false;
     }
 
@@ -2249,7 +2303,7 @@ class AfterOptARewriter : public BaseRewriter {
     auto list_obj_str = list_obj_str_prefix + list_obj_id + "_";
     auto res = fallback::ConvertPyObjectToPyExecute(fg, list_obj_str, list_object, value_node, false);
 
-    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") == "1";
+    static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
     if (!allow_runtime_compile) {
       // After runtime compile for AbstractAny is supported, PyExecute with list output only need to
       // be inferred as AbstractAny.
@@ -2380,6 +2434,19 @@ void FindValueWithInplace(const FuncGraphPtr &root, const pipeline::ResourcePtr 
   FindValueWithInplaceInner(root, value_with_inplace);
 }
 
+AnfNodePtr ConvertToPyExecuteGetItem(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!IsPrimitiveCNode(node, prim::kPrimListGetItem) && !IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+    return nullptr;
+  }
+  auto abs = node->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  if (!abs->isa<abstract::AbstractAny>()) {
+    return nullptr;
+  }
+  return ConvertSequenceGetItemInner(node->cast<CNodePtr>());
+}
+
 bool CheckNeedConvertList(const AbstractBasePtr &abs) {
   if (abs == nullptr || !abs->isa<abstract::AbstractSequence>()) {
     return false;
@@ -2402,10 +2469,11 @@ bool CheckNeedConvertList(const AbstractBasePtr &abs) {
 }
 
 AnfNodePtr ConvertToPyExecuteListInner(const AnfNodePtr &node, const FuncGraphPtr &fg) {
-  MS_EXCEPTION_IF_NULL(fg);
+  MS_EXCEPTION_IF_NULL(node);
   auto abs = node->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
   if (!CheckNeedConvertList(abs)) {
-    return node;
+    return nullptr;
   }
   auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();
   MS_EXCEPTION_IF_NULL(seq_abs);
@@ -2422,6 +2490,9 @@ AnfNodePtr ConvertToPyExecuteListInner(const AnfNodePtr &node, const FuncGraphPt
         fg->NewCNode({NewValueNode(prim::kPrimListGetItem), node, NewValueNode(MakeValue<int64_t>(i))});
       element_node->set_abstract(element_abs);
       auto new_element_node = ConvertToPyExecuteListInner(element_node, fg);
+      if (new_element_node == nullptr) {
+        new_element_node = element_node;
+      }
       std::string element_name = element_prefix + std::to_string(i) + "__";
       script_buffer << element_name << ",";
       (void)key_value_names_list.emplace_back(NewValueNode(element_name));
@@ -2442,38 +2513,54 @@ AnfNodePtr ConvertToPyExecuteListInner(const AnfNodePtr &node, const FuncGraphPt
       fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), node, NewValueNode(MakeValue<int64_t>(i))});
     element_node->set_abstract(element_abs);
     auto new_element_node = ConvertToPyExecuteListInner(element_node, fg);
+    if (new_element_node == nullptr) {
+      new_element_node = element_node;
+    }
     (void)new_make_tuple_inputs.emplace_back(new_element_node);
   }
   return fg->NewCNode(new_make_tuple_inputs);
 }
 
-bool ConvertToPyExecuteList(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager) {
+AnfNodePtr ConvertToPyExecuteList(const AnfNodePtr &node, const FuncGraphPtr &fg) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(fg);
+  if (!IsPrimitiveCNode(node, prim::kPrimPyExecute)) {
+    return nullptr;
+  }
+  constexpr size_t pyexecute_min_len = 4;
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode->size() < pyexecute_min_len) {
+    MS_LOG(INTERNAL_EXCEPTION) << "The minimum len of input to PyExecute should " << pyexecute_min_len << " but got "
+                               << cnode->size() << " for node: " << cnode->DebugString();
+  }
+  constexpr size_t pyexecute_value_index = 3;
+  return ConvertToPyExecuteListInner(cnode->input(pyexecute_value_index), fg);
+}
+
+bool ConvertPyExecuteAfterRewriter(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager) {
   MS_EXCEPTION_IF_NULL(graph);
   AnfNodePtr return_node = graph->get_return();
   MS_EXCEPTION_IF_NULL(return_node);
   std::vector<AnfNodePtr> all_nodes = TopoSort(return_node);
   bool change = false;
-  constexpr size_t pyexecute_min_len = 4;
   constexpr size_t pyexecute_value_index = 3;
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
-    if (!IsPrimitiveCNode(node, prim::kPrimPyExecute)) {
-      continue;
-    }
-    auto cnode = node->cast<CNodePtr>();
-    if (cnode->size() < pyexecute_min_len) {
-      MS_LOG(INTERNAL_EXCEPTION) << "The minimum len of input to PyExecute should " << pyexecute_min_len << " but got "
-                                 << cnode->size() << " for node: " << cnode->DebugString();
-    }
-    auto value_input = cnode->input(pyexecute_value_index);
-    auto new_value_input = ConvertToPyExecuteListInner(value_input, graph);
-    if (value_input == new_value_input) {
-      continue;
-    }
     auto tr = manager->Transact();
-    tr.SetEdge(cnode, pyexecute_value_index, new_value_input);
-    tr.Commit();
-    change = true;
+    auto new_node = ConvertToPyExecuteGetItem(node);
+    if (new_node != nullptr) {
+      tr.Replace(node, new_node);
+      tr.Commit();
+      change = true;
+      continue;
+    }
+    auto new_value_input = ConvertToPyExecuteList(node, graph);
+    if (new_value_input != nullptr) {
+      tr.SetEdge(node, pyexecute_value_index, new_value_input);
+      tr.Commit();
+      change = true;
+      continue;
+    }
   }
   return change;
 }
@@ -2546,15 +2633,15 @@ bool RewriterAfterOptA(const FuncGraphPtr &root, const pipeline::ResourcePtr &re
   return change;
 }
 
-bool ConvertPyExecuteListInput(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource) {
+bool ConvertAfterRewriter(const FuncGraphPtr &root, const pipeline::ResourcePtr &resource) {
   auto manager = resource->manager();
   const auto func_graphs_used_total = root->func_graphs_used_total();
   bool change = false;
   for (const auto &fg : func_graphs_used_total) {
-    auto cur_change = ConvertToPyExecuteList(fg, manager);
+    auto cur_change = ConvertPyExecuteAfterRewriter(fg, manager);
     change = change || cur_change;
   }
-  bool root_change = ConvertToPyExecuteList(root, manager);
+  bool root_change = ConvertPyExecuteAfterRewriter(root, manager);
   change = change || root_change;
   if (change) {
     abstract::AbstractBasePtrList new_args_spec;

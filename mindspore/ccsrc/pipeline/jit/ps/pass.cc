@@ -153,11 +153,11 @@ bool RewriterAfterOptAPass(const ResourcePtr &resource) {
   return true;
 }
 
-bool ConvertPyExecuteListInputPass(const ResourcePtr &resource) {
+bool ConvertAfterRewriterPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  (void)opt::ConvertPyExecuteListInput(func_graph, resource);
+  (void)opt::ConvertAfterRewriter(func_graph, resource);
   UpdateArgsSpec(func_graph, resource);
   return true;
 }
@@ -423,6 +423,11 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig accelerated_algorithm = opt::OptPassConfig({irpass.less_batch_normalization_});
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
   opt::OptPassConfig after_resolve_pass = opt::OptPassConfig({irpass.replace_old_param_});
+  // Disable after_resolve_pass if Pre-Lift is enabled.
+  static const bool enable_pre_lift = (common::GetEnv("MS_DEV_PRE_LIFT") == "1");
+  if (enable_pre_lift) {
+    after_resolve_pass.set_disabled(true);
+  }
   opt::OptPassConfig updatestate_depend_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater());
   opt::OptPassConfig updatestate_assign_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateAssignEliminater());
   opt::OptPassConfig updatestate_loads_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateLoadsEliminater());
@@ -436,7 +441,6 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.partial_eliminate_,
   });
   // Disable c_1 if Pre-Lift is not enabled.
-  static const bool enable_pre_lift = (common::GetEnv("MS_DEV_PRE_LIFT") == "1");
   if (!enable_pre_lift) {
     c_1.set_disabled(true);
   }
@@ -1027,7 +1031,7 @@ std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExec
                                    {"py_interpret_to_execute_after_opt_a", PyInterpretToExecutePass},
                                    {"slice_cell_reuse_recomputed_activation", SliceReuseRecomputedActivationPass},
                                    {"rewriter_after_opt_a", RewriterAfterOptAPass},
-                                   {"convert_pyexecute_list_input", ConvertPyExecuteListInputPass},
+                                   {"convert_after_rewriter", ConvertAfterRewriterPass},
                                    {"order_py_execute_after_rewriter", OrderPyExecuteAfterRewriterPass},
                                    {"opt_b", OptPassBGroup},
                                    {"cconv", CconvPass},

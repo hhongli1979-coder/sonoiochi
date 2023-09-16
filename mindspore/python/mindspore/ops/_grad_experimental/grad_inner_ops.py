@@ -16,13 +16,11 @@
 """inner_ops"""
 from __future__ import absolute_import
 
-from mindspore.ops.operations.comm_ops import _VirtualPipelineEnd
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
-from mindspore.ops.primitive import _primexpr
 from mindspore.ops._grad_experimental.grad_base import bprop_getters, sum_grad_reduce_axis
 import mindspore as ms
 
@@ -40,17 +38,6 @@ def get_bprop_tensor_copy_slices(self):
         res = (x_grad, update_grad, zeros_like(begin), zeros_like(end), zeros_like(stride))
         return res
 
-    return bprop
-
-
-@bprop_getters.register(_VirtualPipelineEnd)
-def get_bprop_virtual_pipeline_end(self):
-    """Backpropagator for _VirtualPipelineEnd."""
-    grad = _VirtualPipelineEnd()
-
-    def bprop(x, out, dout):
-        dx = grad(dout)
-        return (dx,)
     return bprop
 
 
@@ -88,106 +75,6 @@ def get_bprop_gpu_convert_to_dynamic_rank(self):
 
     def bprop(x, out, dout):
         return (dout,)
-    return bprop
-
-
-def _get_matrix_diag_assist(x_shape, x_dtype):
-    base_eye = P.Eye()(x_shape[-1], x_shape[-1], x_dtype).flatten()
-    tile = P.Tile()(base_eye, x_shape[:-1])
-    assist = P.Reshape()(tile, x_shape + (x_shape[-1],))
-    return assist
-
-
-def _get_matrix_diag_part_assist(x_shape, x_dtype):
-    base_eye = P.Eye()(x_shape[-2], x_shape[-1], x_dtype).flatten()
-    tile = P.Tile()(base_eye, x_shape[:-2])
-    assist = P.Reshape()(tile, x_shape)
-    return assist
-
-
-@_primexpr
-def _get_min(x):
-    return min(x)
-
-
-@bprop_getters.register(inner.MatrixDiag)
-def get_bprop_matrix_diag(self):
-    """Generate bprop for MatrixDiag"""
-    get_dtype = P.DType()
-
-    def bprop(x, y, out, dout):
-        shape = F.shape(dout)
-        dtype = get_dtype(dout)
-        assist = _get_matrix_diag_part_assist(shape, dtype)
-        dx = inner.MatrixDiagPart()(dout, assist)
-        return dx, zeros_like(y)
-
-    return bprop
-
-
-@bprop_getters.register(inner.MatrixDiagPart)
-def get_bprop_matrix_diag_part(self):
-    """Generate bprop for MatrixDiagPart"""
-    get_dtype = P.DType()
-
-    def bprop(x, y, out, dout):
-        x_shape = F.shape(x)[-2:]
-        if x_shape[0] == x_shape[1]:
-            shape = F.shape(dout)
-            dtype = get_dtype(dout)
-            assist = _get_matrix_diag_assist(shape, dtype)
-            return inner.MatrixDiag()(dout, assist), zeros_like(y)
-        shape = F.shape(x)
-        dtype = get_dtype(x)
-        assist = _get_matrix_diag_part_assist(shape, dtype)
-        return inner.MatrixSetDiag()(zeros_like(x), dout, assist), zeros_like(y)
-
-    return bprop
-
-
-@bprop_getters.register(inner.MatrixSetDiag)
-def get_bprop_matrix_set_diag(self):
-    """Generate bprop for MatrixSetDiag"""
-    get_dtype = P.DType()
-
-    def bprop(x, y, z, out, dout):
-        input_shape = F.shape(x)
-        batch_shape = input_shape[:-2]
-        matrix_shape = input_shape[-2:]
-        diag_shape = batch_shape + (_get_min(matrix_shape),)
-
-        grad_shape = F.shape(dout)
-        grad_dtype = get_dtype(dout)
-        assist = _get_matrix_diag_part_assist(grad_shape, grad_dtype)
-        dx = inner.MatrixSetDiag()(dout, P.Zeros()(diag_shape, grad_dtype), assist)
-        dy = inner.MatrixDiagPart()(dout, assist)
-        dz = zeros_like(z)
-        return dx, dy, dz
-
-    return bprop
-
-
-@bprop_getters.register(inner.DSDMatmul)
-def get_dsd_matmul_bprop(self):
-    def bprop(w1_gm, w2_gm, v_gm, out, dout):
-        d_w1_gm, d_w2_gm, d_v_gm = inner.DSDGrad()(w1_gm, w2_gm, v_gm, out, dout)
-        return d_w1_gm, d_w2_gm, d_v_gm
-
-    return bprop
-
-
-@bprop_getters.register(inner.MatmulDDS)
-def get_bprop(self):
-    """brop of the matmulDDS operator"""
-
-    def bprop(q, k, local_mask, global_mask, out, d_out):
-        lc, gc = out
-        d_lc, d_gc = d_out
-        dq, dk = inner.MatmulDDSGrad()(q, k, lc, gc, d_lc, d_gc)
-        dk = P.Transpose()(dk, (1, 0, 3, 2))
-        all_d = (dq, dk, zeros_like(local_mask), zeros_like(global_mask))
-        return all_d
-
     return bprop
 
 
@@ -245,26 +132,6 @@ def get_bprop_dynamic_broadcast_to(self):
             reduced_grad = sum_grad_reduce_axis(dout, reduction_axes, keep_dims=True)
         dx = reshape(reduced_grad, x_shape)
         return dx, zeros_like(shp)
-
-    return bprop
-
-
-@bprop_getters.register(inner.ConvertToAdapterTensor)
-def get_bprop_convert_to_adapter_tensor(self):
-    """Generate bprop for ConvertToAdapterTensor"""
-
-    def bprop(x, out, dout):
-        return (dout,)
-
-    return bprop
-
-
-@bprop_getters.register(inner.ConvertToMsTensor)
-def get_bprop_convert_to_ms_tensor(self):
-    """Generate bprop for ConvertToMsTensor"""
-
-    def bprop(x, out, dout):
-        return (dout,)
 
     return bprop
 

@@ -204,7 +204,7 @@ std::vector<FuncGraphPtr> TopoSortForFuncGraph(const FuncGraphPtr &root, FuncGra
 
   FuncGraphSet subs = root->manager()->func_graphs();
   for (auto sub : subs) {
-    if (sub != root && root != nullptr) {
+    if (sub != root) {
       (void)nodes.emplace(sub);
     }
   }
@@ -1637,7 +1637,7 @@ void CollectDeviceContextByDynamicLen(const CNodePtr &cnode, const FuncGraphPtr 
   for (size_t i = para_num - arg_num; i < para_num; ++i) {
     size_t output_num = common::AnfAlgo::GetOutputNumByAbstract(cnode->input(i + 1)->abstract());
     for (size_t j = 0; j < output_num; ++j) {
-      arg_context->emplace_back(parameter_contexts[j]);
+      arg_context->emplace_back(parameter_contexts[0]);
     }
   }
 }

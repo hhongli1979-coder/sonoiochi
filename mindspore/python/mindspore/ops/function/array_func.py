@@ -745,7 +745,7 @@ def fill(type, shape, value):  # pylint: disable=redefined-outer-name
     return _get_cache_prim(P.FillV2)()(shape, value)
 
 
-def full(size, fill_value, *, dtype=None): # pylint: disable=redefined-outer-name
+def full(size, fill_value, *, dtype=None):  # pylint: disable=redefined-outer-name
     """
     Create a Tensor of the specified shape and fill it with the specified value.
 
@@ -910,12 +910,12 @@ def fills(x, value):
         value_ = float(value)
     elif isinstance(value, Tensor):
         if value.ndim != 0:
-            raise ValueError("For 'ops.fills', if the argument 'value' is a tensor, the number of its dimension"
-                             " should be 0, but got {}".format(value.ndim))
+            raise ValueError(f"For 'ops.fills', if the argument 'value' is a tensor, the number of its dimension"
+                             f" should be 0, but got {value.ndim}")
         value_ = value.astype(mstype.float32)
     else:
-        raise TypeError("For 'ops.fills', the type of argument 'value' should be int, float or Tensor,"
-                        " but got {}".format(type(value)))
+        raise TypeError(f"For 'ops.fills', the type of argument 'value' should be int, float or Tensor,"
+                        f" but got {type(value)}")
     return fills_(x, value_)
 
 
@@ -951,7 +951,7 @@ def ones(shape, dtype=None):  # pylint: disable=redefined-outer-name
          [1. 1.]]
     """
     _dtype = mstype.float32 if dtype is None else dtype
-    ones_op = P.FillV2()
+    ones_op = _get_cache_prim(P.FillV2)()
     value = Tensor(1, _dtype)
     if isinstance(shape, int):
         shape = tuple([shape])
@@ -992,7 +992,7 @@ def ones_like(input, *, dtype=None):
         [[1 1]
          [1 1]]
     """
-    ones_like_op = P.OnesLike()
+    ones_like_op = _get_cache_prim(P.OnesLike)()
     output = ones_like_op(input)
     _dtype = input.dtype if dtype is None else dtype
     output = cast_(output, _dtype)
@@ -1027,7 +1027,7 @@ def zeros(size, dtype=None):  # pylint: disable=redefined-outer-name
         [[0. 0.]
          [0. 0.]]
     """
-    zero_op = P.FillV2()
+    zero_op = _get_cache_prim(P.FillV2)()
     _dtype = mstype.float32 if dtype is None else dtype
     value = Tensor(0, _dtype)
     if isinstance(size, int):
@@ -1073,9 +1073,10 @@ def zeros_like(input, *, dtype=None):
          [0. 0.]]
     """
     _dtype = input.dtype if dtype is None else dtype
-    zeros_like_op = P.ZerosLike()
-    output = zeros_like_op(input)
-    output = cast_(output, _dtype)
+    _zeros_like = _get_cache_prim(P.ZerosLike)()
+    _cast = _get_cache_prim(P.Cast)()
+    output = _zeros_like(input)
+    output = _cast(output, _dtype)
     return output
 
 
@@ -1729,7 +1730,7 @@ def flatten(input, order='C', *, start_dim=1, end_dim=-1):
     if not isinstance(input, Tensor):
         raise TypeError(f"For 'flatten', argument 'input' must be Tensor.")
     if not isinstance(start_dim, int) or not isinstance(end_dim, int) or \
-        isinstance(start_dim, bool) or isinstance(end_dim, bool):
+            isinstance(start_dim, bool) or isinstance(end_dim, bool):
         raise TypeError(f"For 'flatten', both 'start_dim' and 'end_dim' must be int.")
     check_flatten_order_const(order)
     if order == 'F':
@@ -2361,18 +2362,19 @@ def squeeze(input, axis=None):
     If `axis` is specified, it will remove the dimensions of size 1 in the given `axis`.
     For example, if the dimension is not specified :math:`axis=None`, input shape is (A, 1, B, C, 1, D),
     then the shape of the output Tensor is (A, B, C, D). If the dimension is specified, the squeeze operation
-    is only performed in the specified dimension. If input shape is (A, 1, B), input Tensor will not be
-    changed when :math:`axis=0` , but when :math:`axis=1` , the shape of the input Tensor will be changed to (A, B).
+    is only performed in the specified dimension. If input shape is (A, 1, B), input Tensor will be changed
+    to (A, B) when :math:`axis=1`, but when :math:`axis=0` or :math:`axis=2`, an error will occur.
 
     Note:
+        - Squeezing a dimension that is not 1 will raise an error.
         - Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,
           and there is no Tensor data copy process.
         - The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim]`.
 
     Args:
         input (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-        axis (Union[int, tuple(int)]): Specifies the dimension indexes of shape to be removed, which will remove
-            all the dimensions of size 1 in the given axis parameter. If specified, it must be int32 or int64.
+        axis (Union[int, tuple(int), list(int)]): Specifies the dimension indexes of shape to be removed, which will
+            remove all the dimensions of size 1 in the given axis parameter. If specified, it must be int32 or int64.
             Default: ``None`` , an empty tuple will be used.
 
     Returns:
@@ -2380,8 +2382,8 @@ def squeeze(input, axis=None):
 
     Raises:
         TypeError: If `input` is not a tensor.
-        TypeError: If `axis` is neither an int nor tuple.
-        TypeError: If `axis` is a tuple whose elements are not all int.
+        TypeError: If `axis` is not an int, tuple or list.
+        TypeError: If `axis` is a tuple or list whose elements are not all int.
         ValueError: If the corresponding dimension of the specified axis isn't equal to 1.
 
     Supported Platforms:
@@ -2400,6 +2402,8 @@ def squeeze(input, axis=None):
     """
     if axis is None:
         axis = ()
+    if isinstance(axis, list):
+        axis = tuple(axis)
     squeeze_ = _get_cache_prim(P.Squeeze)(axis)
     return squeeze_(input)
 
@@ -4507,7 +4511,7 @@ def matrix_diag_part(x, k=0, padding_value=0, align="RIGHT_LEFT"):
     return matrix_diag_part_v3(x, k, padding_value)
 
 
-def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"): # pylint: disable=redefined-outer-name
+def matrix_set_diag(x, diagonal, k=0, align="RIGHT_LEFT"):  # pylint: disable=redefined-outer-name
     r"""
     Returns a batched matrix tensor with new batched diagonal values.
     Given x and diagonal, this operation returns a tensor with the same shape and values as x, except for the specified
@@ -4719,7 +4723,7 @@ def affine_grid(theta, size, align_corners=False):
     return affine_grid_op(theta, size)
 
 
-def broadcast_to(input, shape): # pylint: disable=redefined-outer-name
+def broadcast_to(input, shape):  # pylint: disable=redefined-outer-name
     """
     Broadcasts input tensor to a given shape. The dim of input shape must be smaller
     than or equal to that of target shape. Suppose input shape is :math:`(x_1, x_2, ..., x_m)`,
@@ -5586,10 +5590,10 @@ def _split_int(x, split_size_or_sections, axis):
     arr_shape = x.shape
     length_along_dim = arr_shape[axis]
     if split_size_or_sections > length_along_dim:
-        res = P.Split(axis, 1)(x)
+        res = _get_cache_prim(P.Split)(axis, 1)(x)
     elif length_along_dim % split_size_or_sections == 0:
         sections = length_along_dim // split_size_or_sections
-        res = P.Split(axis, sections)(x)
+        res = _get_cache_prim(P.Split)(axis, sections)(x)
     else:
         num_sections = length_along_dim // split_size_or_sections
         length1 = num_sections * split_size_or_sections
@@ -5598,8 +5602,8 @@ def _split_int(x, split_size_or_sections, axis):
         size1 = _tuple_setitem(arr_shape, axis, length1)
         start2 = _tuple_setitem(start1, axis, length1)
         size2 = _tuple_setitem(arr_shape, axis, length2)
-        res = P.Split(axis, num_sections)(tensor_slice(x, start1, size1)) + \
-              P.Split(axis, 1)(tensor_slice(x, start2, size2))
+        res = _get_cache_prim(P.Split)(axis, num_sections)(tensor_slice(x, start1, size1)) + \
+              _get_cache_prim(P.Split)(axis, 1)(tensor_slice(x, start2, size2))
     return res
 
 
@@ -5693,7 +5697,7 @@ def split(tensor, split_size_or_sections, axis=0):
     return tuple(res)
 
 
-def tril(input, diagonal=0): # pylint: disable=redefined-outer-name
+def tril(input, diagonal=0):  # pylint: disable=redefined-outer-name
     """
     Returns the lower triangle part of 'input' (elements that contain the diagonal and below),
     and set the other elements to zeros.
@@ -6108,7 +6112,7 @@ def dsplit(input, indices_or_sections):
     return tensor_split(input, indices_or_sections, 2)
 
 
-def _init_and_select_elem(input, initial, where, cmp_fn):    # pylint: disable=redefined-outer-name
+def _init_and_select_elem(input, initial, where, cmp_fn):  # pylint: disable=redefined-outer-name
     """Initialize the input according to Initial, and select the element according to where."""
     if initial is not None:
         initial = ops.fill(input.dtype, input.shape, initial)
@@ -6126,7 +6130,7 @@ def _init_and_select_elem(input, initial, where, cmp_fn):    # pylint: disable=r
     return input
 
 
-def max(input, axis=None, keepdims=False, *, initial=None, where=None):    # pylint: disable=redefined-outer-name
+def max(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylint: disable=redefined-outer-name
     """
     Calculates the maximum value along with the given axis for the input tensor. It returns the maximum values and
     indices.
@@ -6187,7 +6191,8 @@ def max(input, axis=None, keepdims=False, *, initial=None, where=None):    # pyl
     if not input.shape:
         return (input, Tensor(0, dtype=mstype.int32))
     if axis is None:
-        return (reduce_max(input), Tensor(0, dtype=mstype.int32))
+        reduce_max_op = _get_cache_prim(P.ReduceMax)()
+        return (reduce_max_op(input), Tensor(0, dtype=mstype.int32))
     if initial is not None and not isinstance(initial, numbers.Number):
         raise TypeError(f"For 'max', 'initial' must be a scalar, but got {type(initial)}")
     if axis is not None and not isinstance(axis, int):
@@ -6243,7 +6248,7 @@ def argmax(input, dim=None, keepdim=False):
     return out
 
 
-def min(input, axis=None, keepdims=False, *, initial=None, where=None):    # pylint: disable=redefined-outer-name
+def min(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylint: disable=redefined-outer-name
     """
     Calculates the minimum value along with the given axis for the input tensor. It returns the minimum values and
     indices.
@@ -6486,7 +6491,6 @@ def unsorted_segment_sum(input_x, segment_ids, num_segments):
     return unsorted_segment_sum_(input_x, segment_ids, num_segments)
 
 
-
 def topk(input, k, dim=None, largest=True, sorted=True):
     r"""
     Finds values and indices of the `k` largest or smallest entries along a given dimension.
@@ -6600,14 +6604,6 @@ def _check_fold_param(param, param_name):
     return param
 
 
-@_primexpr
-def _check_fold_input(input):
-    """Check the rank of fold's input."""
-    if not isinstance(input, (Tensor, Tensor_)) or F.rank(input) != 3:
-        raise ValueError(
-            f"For array function 'fold', 'input' must be a 3-D tensor.")
-
-
 def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):
     r"""
     Combines an array of sliding local blocks into a large containing tensor.
@@ -6669,7 +6665,6 @@ def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):
         >>> print(output.shape)
         (16, 16, 8, 8)
     """
-    _check_fold_input(input)
     kernel_size = _check_fold_param(kernel_size, "kernel_size")
     dilation = _check_fold_param(dilation, "dilation")
     padding = _check_fold_param(padding, "padding")
@@ -7387,7 +7382,7 @@ def _check_is_int(arg_value, arg_name, op_name):
 
 @_primexpr
 def _check_positive_int(arg_value, arg_name, op_name):
-    arg_value = validator.check_positive_int(arg_value, arg_name, op_name)
+    arg_value = validator.check_int_range(arg_value, 0, 2147483647, validator.INC_RIGHT, arg_name, op_name)
     return arg_value
 
 

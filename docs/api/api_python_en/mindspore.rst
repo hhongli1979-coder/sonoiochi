@@ -63,6 +63,7 @@ DataType
     ``mindspore.float16`` ,  ``mindspore.half``      16-bit floating-point number
     ``mindspore.float32`` ,  ``mindspore.single``    32-bit floating-point number
     ``mindspore.float64`` ,  ``mindspore.double``    64-bit floating-point number
+    ``mindspore.bfloat16``                           16-bit brain-floating-point number
     ``mindspore.complex64``                          64-bit complex number
     ``mindspore.complex128``                         128-bit complex number
     ==============================================   =============================
@@ -122,6 +123,8 @@ Context
     mindspore.set_algo_parameters
     mindspore.get_algo_parameters
     mindspore.reset_algo_parameters
+    mindspore.set_offload_context
+    mindspore.get_offload_context
 
 Seed
 ----
@@ -149,6 +152,7 @@ Serialization
     mindspore.load
     mindspore.load_checkpoint
     mindspore.load_distributed_checkpoint
+    mindspore.load_mindir
     mindspore.load_param_into_net
     mindspore.merge_pipeline_strategys
     mindspore.merge_sliced_parameter
@@ -157,6 +161,7 @@ Serialization
     mindspore.rank_list_for_transform
     mindspore.restore_group_info_list
     mindspore.save_checkpoint
+    mindspore.save_mindir
     mindspore.transform_checkpoint_by_rank
     mindspore.transform_checkpoints
 
@@ -214,6 +219,7 @@ JIT
     mindspore.ms_function
     mindspore.ms_memory_recycle
     mindspore.mutable
+    mindspore.constexpr
     mindspore.lazy_inline
 
 Tool

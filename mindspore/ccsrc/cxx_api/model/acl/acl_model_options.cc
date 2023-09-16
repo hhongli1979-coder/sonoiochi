@@ -69,6 +69,15 @@ AclModelOptions::AclModelOptions(const std::shared_ptr<Context> &context) {
   soc_version_ = soc_name;
 }
 
+std::string AclModelOptions::GetSocName() {
+  const char *soc_name = aclrtGetSocName();
+  if (soc_name == nullptr) {
+    MS_LOG(WARNING) << "Get soc version failed.";
+    return "";
+  }
+  return soc_name;
+}
+
 void AclModelOptions::RenameInput(const std::vector<std::string> &input_names) {
   if (input_names.size() != input_shape_map_.size()) {
     MS_LOG(INFO) << "Inputs count not match";
@@ -136,6 +145,15 @@ std::tuple<std::map<std::string, std::string>, std::map<std::string, std::string
   // init by config file param
   for (auto item : init_options_map_) {
     MS_LOG(INFO) << "Option " << item.first << " : " << item.second;
+    if (item.first == ge::ir_option::SOC_VERSION) {
+      auto soc_version = item.second;
+      if (soc_version != soc_version_) {
+        MS_LOG(WARNING) << "ge.socVersion: " << soc_version
+                        << " is different with this machine core type: " << soc_version_;
+      }
+      init_options[item.first] = item.second;
+      continue;
+    }
     if (init_options.find(item.first) != init_options.end()) {
       MS_LOG(WARNING) << "the parameters[" << item.first
                       << "] have been set through the API and do not need to be repeated.";

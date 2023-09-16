@@ -59,11 +59,6 @@ size_t TOTAL_OPS = 0;
 // it will be one item in map with key: C, and value: (B, i)
 std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
 
-// maybe the input value is dynamic for these ops
-static const std::set<std::string> CANDIDATE_DYNAMIC_VALUE_OPS = {RESHAPE, STRIDED_SLICE, PAD_V3};
-// split tensor only for first input
-static const std::set<std::string> SPLIT_TENSOR_ONLY_FOR_FIRST_INPUT_OPS = {PAD_V3};
-
 bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
   if (!cnode) {
     return false;
@@ -931,7 +926,7 @@ bool IsSplittableOperator(const std::string &op_name) {
      POPULATION_COUNT, IDENTITY, BESSELI0, BESSELI1, BESSELJ0, BESSELJ1, CUM_MAX, CUM_MIN, HYPOT, IGAMMA, IGAMMAC,
      LEFT_SHIFT, RIGHT_SHIFT, NEXT_AFTER, ZETA, REVERSEV2, LGAMMA, TRUNC, BETAINC, GCD, CHOLESKY, CONV3D, MAXPOOL_3D,
      AVGPOOL_3D, FILLV2, FAKE_QUANT_PER_LAYER, FAKE_QUANT_PER_CHANNEL, MIN_MAX_UPDATE_PER_LAYER,
-     MIN_MAX_UPDATE_PER_CHANNEL};
+     MIN_MAX_UPDATE_PER_CHANNEL, MOE_FFN};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -1012,7 +1007,7 @@ OperatorInfoPtr OperatorInstanceByName(const std::string &name, const PrimitiveA
       (attrs.find(KAttrAsLossDivisor) == attrs.end() || attrs.find(KAttrDevMatrixShape) == attrs.end() ||
        attrs.find(KAttrInputsTensorMap) == attrs.end() || attrs.find(KAttrOutputsTensorMap) == attrs.end())) {
     MS_LOG(WARNING) << "The attr for parallelization settings is not found in the custom op."
-                    << "To enable auto parallelization, set the attrs includeing [" << KAttrAsLossDivisor << ", "
+                    << "To enable auto parallelization, set the attrs including [" << KAttrAsLossDivisor << ", "
                     << KAttrDevMatrixShape << ", " << KAttrInputsTensorMap << ", " << KAttrOutputsTensorMap << "]";
     return nullptr;
   }
@@ -1757,6 +1752,14 @@ Status ParallelInit(size_t rank_id, const size_t devices) {
   if (device_num % split_stage_num != 0) {
     MS_LOG(ERROR) << "The parameter 'device_num' must be divided by 'split_stage_num', but got the device_num : "
                   << device_num << "and the split_stage_num : " << split_stage_num;
+    return FAILED;
+  }
+
+  int64_t optimizer_weight_shard_size = ParallelContext::GetInstance()->optimizer_weight_shard_size();
+  if (ParallelContext::GetInstance()->enable_parallel_optimizer() && optimizer_weight_shard_size > 0 &&
+      device_num < optimizer_weight_shard_size) {
+    MS_LOG(ERROR) << "When parallel_optimizer is enabled, the optimizer_weight_shard_size "
+                  << optimizer_weight_shard_size << " should not exceed the device num " << device_num << ".";
     return FAILED;
   }
 

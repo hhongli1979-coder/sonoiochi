@@ -290,6 +290,31 @@ def test_return_local_list_4():
     assert ret == [1.0, 2, 3.0, Tensor([1]), 2]
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_return_local_list_5():
+    """
+    Feature: Enable list inplace operation
+    Description: List create inside graph should be converted to PyExecute.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(a, b):
+        x = [1.0, 2, 3.0, a, b]
+        return (x,)
+
+    input_a = Tensor([1])
+    input_b = 2
+    ret = foo(input_a, input_b)
+    assert isinstance(ret, tuple)
+    assert len(ret) == 1
+    assert isinstance(ret[0], list)
+    assert ret[0] == [1.0, 2, 3.0, Tensor([1]), 2]
+
+
 @pytest.mark.skip(reason="No need to convert to PyExecute node. SequenceMul execute fail in Ascend.")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -1185,7 +1210,7 @@ def test_list_inplace_with_attribute_3():
     assert id(x[0]) == id(ret)
 
 
-@pytest.mark.skip(reason="Parse assign subscript is wrong")
+@pytest.mark.skip(reason="SetItem with AbstractAny input can not convert to pyexecute")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
@@ -1330,3 +1355,49 @@ def test_list_inplace_with_stub_tensor():
     ret = net(index)
     assert ret == Tensor(2)
     context.set_context(mode=context.GRAPH_MODE)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_any_input():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(m):
+        x = [[2], [3], [4], [5]]
+        x.pop()
+        x.extend(m[Tensor([1])])
+        return x
+
+    ret = foo([[1], [2], [3], [4]])
+    assert ret == [[2], [3], [4], 2]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_any_input_2():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(m):
+        x = [[2], [3], [4], [5]]
+        while x[1] < [4]:
+            x.extend([[2]])
+            x.insert(2, [6])
+            x.reverse()
+            x.pop()
+            x.extend(m[Tensor(1)])
+        return x
+
+    ret = foo([[1], [2], [3], [4]])
+    assert ret == [[2], [5], [4], [6], [3], 2]

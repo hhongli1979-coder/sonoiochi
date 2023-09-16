@@ -212,7 +212,7 @@ AbstractBasePtr ArgsToAbstract(const py::object &arg, const ValuePtr &value, boo
     ret = AbstractBroaden(ret);
   }
   auto is_dynamic_len = CheckAndConvertToVariableLenSequence(arg, ret);
-  if (fallback::EnableFallbackList() && !broaden && !is_dynamic_len) {
+  if (fallback::EnableFallbackListDictInplace() && !broaden && !is_dynamic_len) {
     // Attach corresponding list python object for constant list input.
     fallback::AttachPyObjToAbs(ret, arg, false);
   }
@@ -393,9 +393,15 @@ py::object GetVectorRefPyDataWithAbstract(const VectorRef &value_list, const abs
 }
 
 py::object GetVectorRefPyData(const VectorRef &value_list, const AbstractBasePtr &abs) {
-  const auto &[py_res, use_as_total] = GetTotalVectorRefPyData(value_list);
-  if (use_as_total) {
-    return py_res;
+  static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
+  if (!allow_runtime_compile) {
+    // If Runtime compile is supported, all the PyExecute will be AbstractAny in frontend (no AbstractSequence).
+    // There will not exist the scene when multiple elements with the same user data should return as
+    // a whole python object. GetTotalVectorRefPyData will be deleted when MS_RUNTIME_COMPILE is deleted.
+    const auto &[py_res, use_as_total] = GetTotalVectorRefPyData(value_list);
+    if (use_as_total) {
+      return py_res;
+    }
   }
   if (abs == nullptr || abs->isa<abstract::AbstractCSRTensor>() || abs->isa<abstract::AbstractCOOTensor>()) {
     return BaseRefToPyData(value_list, abs);
@@ -456,16 +462,13 @@ std::string GetObjDesc(const py::object &source) {
 }
 
 void CheckArgsValid(const py::object &source, const py::tuple &args) {
-  std::string obj_desc = GetObjDesc(source);
+  if (!IS_OUTPUT_ON(mindspore::kInfo)) {
+    return;
+  }
   for (size_t i = 0; i < args.size(); i++) {
     if (!CheckArgValid(args[i])) {
-      MS_EXCEPTION(TypeError)
-        << "The inputs types of the outermost network " << obj_desc
-        << " support bool, int, float, None, Tensor, Parameter, string, "
-           "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), "
-           "and tuple or list containing only these types, and dict whose values are these types, but the "
-        << ToOrdinal(i + 1) << " arg type is " << args[i].get_type() << ", value is '" << py::str(args[i]) << "'.\n"
-        << "For more details, please search 'outermost network' at https://www.mindspore.cn.";
+      MS_LOG(INFO) << "The " << ToOrdinal(i + 1) << " arg type is " << args[i].get_type() << ", value is '"
+                   << py::str(args[i]) << "'.";
     }
   }
 }
@@ -1223,7 +1226,7 @@ void CheckInterpretNodeLineInfos() {
         MS_EXCEPTION_IF_NULL(script_value);
         auto script_value_str = script_value->cast<StringImmPtr>();
         MS_EXCEPTION_IF_NULL(script_value_str);
-        script_str = script->value();
+        script_str = script_value_str->value();
       }
     }
     if (!script_str.empty()) {
@@ -2002,7 +2005,7 @@ FuncGraphPtr SplitMindIR(const std::string &file_name) {
   return func_graph;
 }
 
-FuncGraphPtr SplitDynamicMindIR(const std::string &file_name, size_t device_num, size_t rank_id) {
+FuncGraphPtr SplitDynamicMindIR(const std::string &file_name, size_t device_num, size_t rank_id, bool sapp) {
   MS_LOG(INFO) << "Start split dynamic mindir for transformer network";
   FuncGraphPtr func_graph = nullptr;
   MindIRLoader mindir_loader;
@@ -2048,7 +2051,7 @@ FuncGraphPtr SplitDynamicMindIR(const std::string &file_name, size_t device_num,
     (void)parallel::ExtendInputArgsAbstractShape(input, i);
   }
 
-  auto res = parallel::StepAssignedParallel(func_graph, func_graph_manager, device_num, rank_id);
+  auto res = parallel::StepAssignedParallel(func_graph, func_graph_manager, device_num, rank_id, sapp);
   if (!res) {
     MS_LOG(ERROR) << "StepAssignedParallel failed. Please check.";
     return nullptr;

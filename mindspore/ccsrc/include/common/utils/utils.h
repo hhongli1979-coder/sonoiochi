@@ -72,6 +72,7 @@ constexpr auto kAttrAxis = "axis";
 constexpr auto kAttrAxes = "axes";
 constexpr auto kAttrAlpha = "alpha";
 constexpr auto kAttrAclSpecialFormat = "acl_special_format";
+constexpr auto kAttrAclSpecialInputFormat = "acl_special_input_format";
 constexpr auto kAttrBatchDims = "batch_dims";
 constexpr auto kAttrKeepDims = "keep_dims";
 constexpr auto kTransposeA = "transpose_a";
@@ -346,6 +347,10 @@ constexpr auto kSetitemByTuple = "setitem_by_tuple";
 constexpr auto kPreSetitemByTuple = "pre_setitem_by_tuple";
 constexpr auto kAttrTupleIndexInfoType = "tuple_index_info_type";
 constexpr auto kAttrSimpleSliceInfo = "simple_slice_info";
+constexpr auto kAttrNotCut = "not_cut";
+constexpr const char kAttrNeedAllGather[] = "parallel_optimizer_allgather";
+constexpr const char kAttrNodeCloseFollowing[] = "node_close_following";
+constexpr const char kAttrNodeWithoutOutput[] = "node_without_output";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";

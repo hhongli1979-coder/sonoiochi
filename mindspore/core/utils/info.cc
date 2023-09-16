@@ -282,7 +282,7 @@ std::string NodeDebugInfo::debug_name() {
   std::string prefix = "";
   if (node_.lock() != nullptr) {
     std::ostringstream oss;
-    oss << "[" << node_.lock()->type_name() << "]";
+    oss << node_.lock()->type_name() << "_";
     prefix = oss.str();
   }
   name_ = prefix + std::to_string(get_id());
@@ -304,7 +304,7 @@ DebugInfoPtr NodeDebugInfo::Copy() const {
 
 std::string GraphDebugInfo::debug_name() {
   if (name_.empty()) {
-    name_ = std::to_string(get_id());
+    name_ = "_anonymous_";  // Represent <anonymous>
   }
   return name_;
 }

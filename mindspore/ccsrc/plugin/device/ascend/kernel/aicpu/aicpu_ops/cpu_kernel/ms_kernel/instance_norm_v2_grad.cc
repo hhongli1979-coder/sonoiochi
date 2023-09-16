@@ -13,19 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "instance_norm_v2_grad.h"
+#include "cpu_kernel/ms_kernel/instance_norm_v2_grad.h"
 
-#include "Eigen/Dense"
-#include "cpu_kernel_utils.h"
-#include "cpu_types.h"
-#include "utils/kernel_util.h"
-#include "kernel_log.h"
-#include "securec.h"
-#include "status.h"
-#include "utils/eigen_tensor.h"
-#include <vector>
+#include <securec.h>
+#include <Eigen/Dense>
 #include <map>
+#include <string>
+#include <vector>
 #include <iostream>
+#include <algorithm>
+
+#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "cpu_kernel/inc/cpu_types.h"
+#include "utils/kernel_util.h"
+#include "common/kernel_log.h"
+#include "cpu_kernel/common/status.h"
+#include "utils/eigen_tensor.h"
 
 namespace {
 const char *const kInstanceNormV2Grad = "InstanceNormV2Grad";
@@ -94,7 +97,7 @@ uint32_t InstanceNormV2GradCpuKernel::InstanceNormV2GradShapeCheck(const CpuKern
   auto res = CheckTensorShapeSame({{"input x", x_shape_ptr}}, dy_shape, kInstanceNormV2Grad);
   if (res != KERNEL_STATUS_OK) {
     return res;
-  };
+  }
   auto x_format = x_shape_ptr->GetFormat();
   std::vector<int64_t> check_shape;
   check_shape = dy_shape;
@@ -182,7 +185,7 @@ uint32_t InstanceNormV2GradCpuKernel::InstanceNormV2GradParamCheck(const CpuKern
 }
 
 template <typename T>
-uint32_t InstanceNormV2GradCpuKernel::DoCompute(CpuKernelContext &ctx) {
+uint32_t InstanceNormV2GradCpuKernel::DoCompute(const CpuKernelContext &ctx) {
   const int64_t batch = dy_shape_4d_[kFormatNHWCIndexN];
   const int64_t channel = dy_shape_4d_[kFormatNHWCIndexC];
   const int64_t image_size = dy_shape_4d_[kFormatNHWCIndexH] * dy_shape_4d_[kFormatNHWCIndexW];
@@ -209,12 +212,14 @@ uint32_t InstanceNormV2GradCpuKernel::DoCompute(CpuKernelContext &ctx) {
     for (int64_t idx = begin; idx < end; ++idx) {
       for (int64_t c_idx = 0; c_idx < channel; ++c_idx) {
         float w = weight_matrix(idx, c_idx);
-        float mean = float_init_zero, invstd = float_init_zero;
+        float mean = float_init_zero;
+        float invstd = float_init_zero;
         mean = is_training_ ? save_mean_matrix(idx, c_idx) : running_mean_matrix(idx, c_idx);
         float _invstd_ = std::sqrt(running_var_matrix(idx, c_idx) + epsilon_);
         invstd = is_training_ ? save_invstd_matrix(idx, c_idx) : float_init_one / _invstd_;
 
-        double sum = double_init_zero, dotp = double_init_zero;
+        double sum = double_init_zero;
+        double dotp = double_init_zero;
         for (int64_t img_idx = 0; img_idx < image_size; ++img_idx) {
           sum += static_cast<double>(dy_3d(idx, img_idx, c_idx));
           dotp += (static_cast<double>(in_x_3d(idx, img_idx, c_idx)) - FloatToDouble(mean)) *

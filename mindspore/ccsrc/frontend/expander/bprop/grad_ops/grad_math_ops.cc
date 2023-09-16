@@ -1826,8 +1826,8 @@ REG_BPROP_BUILDER("ReduceStd").SetBody(BODYFUNC(ib) {
   auto mean_d = ib->TupleGetItem(dout, 1);
   auto mean = ib->TupleGetItem(out, 1);
   auto res = ib->ShapeCalc(std::make_shared<ReduceStdShapeCalc>(axis), {x});
-  res[1] = ib->TupleToTensor(res[1]);
-  res[2] = ib->TupleToTensor(res[2]);
+  res[1] = ib->SequenceToTensor(res[1]);
+  res[2] = ib->SequenceToTensor(res[2]);
   if (!keep_dims && !ib->GetShape(x).empty()) {
     std_d = ib->Reshape(std_d, res[0]);
     std = ib->Reshape(std, res[0]);
@@ -1921,7 +1921,7 @@ REG_BPROP_BUILDER("BatchMatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
     dw = ib->BatchMatMul(x, dout, !ta, false);
   }
 
-  return BinopGradCommonWithShift(ib, x, w, dx, dw, 2);
+  return BinopGradCommon(ib, x, w, dx, dw, 2);
 });
 
 REG_BPROP_BUILDER("Eps").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);

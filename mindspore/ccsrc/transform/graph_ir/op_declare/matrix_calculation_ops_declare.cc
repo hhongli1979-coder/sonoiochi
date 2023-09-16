@@ -16,9 +16,9 @@
 
 #include "transform/graph_ir/op_declare/matrix_calculation_ops_declare.h"
 #include <string>
-#include "ops/math_op_name.h"
 #include "ops/array_op_name.h"
 #include "ops/ascend_op_name.h"
+#include "ops/math_op_name.h"
 #include "ops/math_ops.h"
 
 namespace mindspore::transform {
@@ -39,6 +39,18 @@ INPUT_MAP(ScatterNdUpdate) = {{1, INPUT_DESC(var)}, {2, INPUT_DESC(indices)}, {3
 ATTR_MAP(ScatterNdUpdate) = {{"use_locking", ATTR_DESC(use_locking, AnyTraits<bool>())}};
 OUTPUT_MAP(ScatterNdUpdate) = {{0, OUTPUT_DESC(var)}};
 REG_ADPT_DESC(ScatterNdUpdate, kNameScatterNdUpdate, ADPT_DESC(ScatterNdUpdate))
+
+// ScatterNdMax
+INPUT_MAP(ScatterNdMax) = {{1, INPUT_DESC(var)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(updates)}};
+ATTR_MAP(ScatterNdMax) = {{"use_locking", ATTR_DESC(use_locking, AnyTraits<bool>())}};
+OUTPUT_MAP(ScatterNdMax) = {{0, OUTPUT_DESC(var)}};
+REG_ADPT_DESC(ScatterNdMax, kScatterNdMaxOpName, ADPT_DESC(ScatterNdMax))
+
+// ScatterNdMin
+INPUT_MAP(ScatterNdMin) = {{1, INPUT_DESC(var)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(updates)}};
+ATTR_MAP(ScatterNdMin) = {{"use_locking", ATTR_DESC(use_locking, AnyTraits<bool>())}};
+OUTPUT_MAP(ScatterNdMin) = {{0, OUTPUT_DESC(var)}};
+REG_ADPT_DESC(ScatterNdMin, kScatterNdMinOpName, ADPT_DESC(ScatterNdMin))
 
 // ScatterMax
 INPUT_MAP(ScatterMax) = {{1, INPUT_DESC(var)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(updates)}};
@@ -103,42 +115,32 @@ OUTPUT_MAP(MatMulV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MatMulV2, prim::kPrimMatMul->name(), ADPT_DESC(MatMulV2))
 REG_ADPT_DESC(MatMulV2Duplicate, prim::kPrimMatMulV2->name(), ADPT_DESC(MatMulV2))
 
-// MatrixDiag
-INPUT_MAP(MatrixDiag) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(MatrixDiag) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(MatrixDiag) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(MatrixDiag, kNameMatrixDiag, ADPT_DESC(MatrixDiag))
-REG_ADPT_DESC(MatrixDiagD, kMatrixDiagDOpName, ADPT_DESC(MatrixDiag))
+// MatrixDiagD
+INPUT_MAP(MatrixDiagD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(assist)}};
+ATTR_MAP(MatrixDiagD) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(MatrixDiagD) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(MatrixDiag, kMatrixDiagOpName, ADPT_DESC(MatrixDiagD))
+REG_ADPT_DESC(MatrixDiagD, kMatrixDiagDOpName, ADPT_DESC(MatrixDiagD))
 
 // MatrixDiagPartD
 INPUT_MAP(MatrixDiagPartD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(assist)}};
 ATTR_MAP(MatrixDiagPartD) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(MatrixDiagPartD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(MatrixDiagPartD, kNameMatrixDiagPartD, ADPT_DESC(MatrixDiagPartD))
+REG_ADPT_DESC(MatrixDiagPartD, kMatrixDiagPartDOpName, ADPT_DESC(MatrixDiagPartD))
+REG_ADPT_DESC(MatrixDiagPart, kMatrixDiagPartOpName, ADPT_DESC(MatrixDiagPartD))
 
 // MatrixSetDiagD
 INPUT_MAP(MatrixSetDiagD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(diagonal)}, {3, INPUT_DESC(assist)}};
 ATTR_MAP(MatrixSetDiagD) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(MatrixSetDiagD) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MatrixSetDiagD, kNameMatrixSetDiagD, ADPT_DESC(MatrixSetDiagD))
-
-// MatrixDiagPart
-INPUT_MAP(MatrixDiagPart) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(MatrixDiagPart) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(MatrixDiagPart) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(MatrixDiagPart, kMatrixDiagPartOpName, ADPT_DESC(MatrixDiagPart))
+REG_ADPT_DESC(MatrixSetDiag, kMatrixSetDiagOpName, ADPT_DESC(MatrixSetDiagD))
 
 // MatrixDiagPartV3
 INPUT_MAP(MatrixDiagPartV3) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(k)}, {3, INPUT_DESC(padding_value)}};
 ATTR_MAP(MatrixDiagPartV3) = {{"align", ATTR_DESC(align, AnyTraits<std::string>())}};
 OUTPUT_MAP(MatrixDiagPartV3) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MatrixDiagPartV3, kMatrixDiagPartV3OpName, ADPT_DESC(MatrixDiagPartV3))
-
-// MatrixSetDiag
-INPUT_MAP(MatrixSetDiag) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(diagonal)}};
-ATTR_MAP(MatrixSetDiag) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(MatrixSetDiag) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(MatrixSetDiag, kMatrixSetDiagOpName, ADPT_DESC(MatrixSetDiag))
 
 // MatrixSetDiagV3
 INPUT_MAP(MatrixSetDiagV3) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(diagonal)}, {3, INPUT_DESC(k)}};
@@ -234,4 +236,31 @@ INPUT_MAP(Tril) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(Tril) = {{"diagonal", ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Tril) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Tril, kNameTril, ADPT_DESC(Tril))
+
+// Eye
+INPUT_MAP(Eye) = EMPTY_INPUT_MAP;
+ATTR_MAP(Eye) = {{"num_rows", ATTR_DESC(num_rows, AnyTraits<int64_t>())},
+                 {"num_columns", ATTR_DESC(num_columns, AnyTraits<int64_t>())},
+                 {"dtype", ATTR_DESC(dtype, AnyTraits<int64_t>())}};
+OUTPUT_MAP(Eye) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Eye, kNameEye, ADPT_DESC(Eye));
+
+// FillDiagonal
+INPUT_MAP(FillDiagonal) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(FillDiagonal) = {{"fill_value", ATTR_DESC(fill_value, AnyTraits<float>())},
+                          {"wrap", ATTR_DESC(wrap, AnyTraits<bool>())}};
+OUTPUT_MAP(FillDiagonal) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(FillDiagonal, kNameFillDiagonal, ADPT_DESC(FillDiagonal));
+
+// Trace
+INPUT_MAP(Trace) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(Trace) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(Trace) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Trace, prim::kPrimTrace->name(), ADPT_DESC(Trace));
+
+// TraceGrad
+CUST_INPUT_MAP(TraceGrad) = {{1, INPUT_DESC(y_grad)}, {2, INPUT_DESC(x_shape)}};
+CUST_ATTR_MAP(TraceGrad) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(TraceGrad) = {{0, OUTPUT_DESC(x_grad)}};
+REG_ADPT_DESC(TraceGrad, prim::kPrimTraceGrad->name(), CUST_ADPT_DESC(TraceGrad));
 }  // namespace mindspore::transform

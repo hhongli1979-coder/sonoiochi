@@ -61,7 +61,7 @@ void SuperKernelActor::Init() {
     if (output_node->isa<CNode>() && (!HasAbstractMonad(output_node))) {
       auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, output_with_index.second, false);
       MS_EXCEPTION_IF_NULL(device_address);
-      if (device_address->is_ptr_persisted()) {
+      if (device_address->is_ptr_persisted() || graph_->is_dynamic_shape()) {
         continue;
       }
       // Free the ptr in device address of output node.
@@ -205,6 +205,8 @@ void SuperKernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context),
                                                   "Invalid device context for super kernel actor:" + GetAID().Name());
   }
+  sort(memory_alloc_list_.begin(), memory_alloc_list_.end(),
+       [](const DeviceTensor *a, const DeviceTensor *b) { return a->GetSize() > b->GetSize(); });
   if (ActorDispatcher::is_memory_allocation_sync()) {
     ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
                               device_contexts_[0], context, GetAID());
@@ -326,7 +328,6 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
         node_device_tensor->set_ptr(input_device_tensor->GetMutablePtr());
         node_device_tensor->set_user_data(input_device_tensor->user_data());
         node_device_tensor->set_sync_user_data_handler(input_device_tensor->sync_user_data_handler());
-        node_device_tensor->set_need_sync_user_data(input_device_tensor->need_sync_user_data());
         MS_LOG(DEBUG) << "set need sync flag from:" << input_device_tensor << " to:" << node_device_tensor
                       << " sync user data handler:" << node_device_tensor->sync_user_data_handler();
         node_device_tensor->set_from_mem_pool(false);

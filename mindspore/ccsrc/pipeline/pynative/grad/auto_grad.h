@@ -22,11 +22,13 @@
 #include <map>
 #include <vector>
 #include <string>
+#include <tuple>
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "frontend/expander/bprop/bprop.h"
 #include "pipeline/pynative/base.h"
 #include "mindspore/ccsrc/include/backend/kernel_graph.h"
+#include "runtime/pynative/async/async_hqueue.h"
 
 namespace mindspore {
 namespace pynative {
@@ -48,40 +50,6 @@ struct GradAttr {
   bool weight_param_is_tuple;
 };
 
-struct GradParam {
-  GradParam(OpGradInfoPtr op_grad_info, bool grad_by_value, bool use_dynamic_shape_process)
-      : op_grad_info(op_grad_info), grad_by_value(grad_by_value), use_dynamic_shape_process(use_dynamic_shape_process) {
-    input_size = op_grad_info->input_value.size();
-  }
-
-  OpGradInfoPtr op_grad_info;
-
-  // High order used this
-  bool grad_by_value{true};
-  // Dynamic shape or dynamic structure
-  bool use_dynamic_shape_process{false};
-
-  // For other used
-  bool out_used_in_bporp_graph{false};
-  bool is_control_flow{false};
-  size_t input_size{0};
-
-  // For jit domain
-  bool has_added_v{false};
-  bool is_jit_graph{false};
-  bool is_jit_self_dynamic_shape{false};
-
-  // For KPynativeWithFProp used
-  FuncGraphPtr fg{nullptr};
-  // grad func graph for jit or fg
-  FuncGraphPtr source_fg{nullptr};
-  // Op forward output used in bprop graph
-  std::string graph_cache_key;
-  // Used for pyexecute
-  CNodePtr cnode;
-};
-
-using GradParamPtr = std::shared_ptr<GradParam>;
 class VariableAdjoint;
 class FunctionNode {
  public:
@@ -171,10 +139,11 @@ struct AdParam {
   expander::bprop::UserMap users_;
 };
 using AdParamPtr = std::shared_ptr<AdParam>;
+
 class AutoGradCellImpl {
  public:
   AutoGradCellImpl(const std::vector<ValuePtr> &input_param_values, const AbstractBasePtrList &abs_list,
-                   size_t op_num_in_bprop_graph);
+                   size_t op_num_in_bprop_graph, const AsyncHqueuePtr &assist_queue, bool enable_async);
   ~AutoGradCellImpl() = default;
   // Reverse connect bprop of op
   bool KPynativeOp(const GradParamPtr &grad_param);
@@ -184,13 +153,16 @@ class AutoGradCellImpl {
   void UpdateOutputNodeOfTopCell(const ValuePtr &sens_out);
   FuncGraphPtr Finish(const tensor::TensorPtrList &weights, const std::vector<size_t> &grad_position,
                       const GradAttr &grad_attr);
-
- private:
   // Grad for function graph
   inline AdParamPtr ad_param() const {
     MS_EXCEPTION_IF_NULL(ad_param_);
     return ad_param_;
   }
+  // Input node is user cnode one of input, index is user input index
+  // User->input(index) is input node
+  void AddUser(const AnfNodePtr &input, const CNodePtr &user, size_t index);
+
+ private:
   FuncGraphPtr GradFuncGraph(const GradParamPtr &grad_param);
   AnfNodePtr GetKnode(const PrimitivePtr &prim, const CNodePtr &cnode, const AnfNodePtrList &cnode_inputs,
                       bool jit_by_value);
@@ -209,6 +181,8 @@ class AutoGradCellImpl {
   CNodePtr ConstructBpropGraphInput(const GradParamPtr &grad_param, const AnfNodePtr &dout,
                                     const VariableAdjointPtr &variable_adjoint, bool is_custom_prim);
   // Back propagate for one node;
+  void UpdateNextEdgesAsync(const VariableAdjointPtr &variable, const std::vector<CNodePtr> &dins,
+                            const GradParamPtr &grad_param);
   void UpdateNextEdges(const VariableAdjointPtr &variable, const std::vector<CNodePtr> &dins,
                        const ValuePtrList &input_value, const abstract::AbstractBasePtrList &abs, bool grad_by_value);
   void UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePtr &din, const ValuePtr &input_arg,
@@ -228,9 +202,10 @@ class AutoGradCellImpl {
   void BuildCustomBpropCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs);
   void BuildFakeBpropCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs) const;
   // Replace input or weights parameter from primal funcgraph to parameters of tape_;
-  void ReplacePrimalParameter(const AnfNodePtrList &weights, bool has_sens_arg);
-  void DoParameterReplaceByManager(const AnfNodePtrList &weights, bool has_sens_arg);
-  void DoParameterReplaceByUser(const AnfNodePtrList &weights, bool has_sens_arg);
+  void ReplacePrimalParameter(bool has_sens_arg);
+  void UpdateTapeParameter(const tensor::TensorPtr &tensor);
+  void DoParameterReplaceByManager(bool has_sens_arg);
+  void DoParameterReplaceByUser(bool has_sens_arg);
   // Set sens and weights parameter nodes by user input info
   void SetSensAndWeights(const tensor::TensorPtrList &weights, bool has_sens_arg);
   // get last reverse iterator
@@ -243,9 +218,7 @@ class AutoGradCellImpl {
   AnfNodePtr GetGradNodeByIndex(const tensor::TensorPtr &tensor);
   AnfNodePtr GetInputGrad(bool grad_all_inputs, bool get_by_position, const std::vector<size_t> &grad_position);
   AnfNodePtr GetWeightGrad(bool grad_weights, const tensor::TensorPtrList &weights, bool weight_param_is_tuple);
-  // Input node is user cnode one of input, index is user input index
-  // User->input(index) is input node
-  void AddUser(const AnfNodePtr &input, const CNodePtr &user, size_t index);
+  void LazyAddUser(const AnfNodePtr &node, const CNodePtr &user, size_t index);
   void AddTupleGetItemUser(const AnfNodePtr &input, const CNodePtr &user, size_t index);
   void Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node, UserType *user, bool need_update = false);
   // To elimate tuplegetitem cnode
@@ -263,22 +236,19 @@ class AutoGradCellImpl {
   AnfNodePtr BuildKNodeForMakeTuple(const AnfNodePtr &input_node);
   AnfNodePtr BuildKNodeForTupleGetItem(const AnfNodePtr &input_node);
 
-  // Convert pass
-  void ConvertValueNodeValueToTensor(const AnfNodePtr &din);
-  CNodePtr ConvertConstInputToAttr(const CNodePtr &cnode, const std::string &device_target, bool grad_by_value,
-                                   bool is_dynamic_shape = false);
-  void ConvertMakeTupleInputToDynamicInput(const AnfNodePtr &node);
-
   // Last cnode of this Cell, may be a primitive op or cell with user defined bprop.
   AdParamPtr ad_param_{nullptr};
   // Top cell inputs
   std::vector<std::pair<AnfNodePtr, VariableAdjointPtr>> cell_inputs_;
+  std::vector<std::tuple<AnfNodePtr, CNodePtr, size_t>> lazy_user_data_;
   // These weights need to calculate gradient.
   mindspore::HashSet<std::string> need_grad_weights_;
   AnfNodePtrList weights_used_in_graph_;
   AnfNodePtrList k_nodes_used_in_graph_;
   // Flag for ms_funtcion and high order
   bool need_do_manager_replace_{false};
+  AsyncHqueuePtr assist_queue_{nullptr};
+  bool enable_async_{false};
   std::string device_target_;
 };
 using AutoGradCellImplPtr = std::shared_ptr<AutoGradCellImpl>;

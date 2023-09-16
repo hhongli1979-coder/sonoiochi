@@ -715,7 +715,7 @@ ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract:
       return GetShape(b_shp);
     } else if (b_shp->isa<abstract::NoShape>()) {
       return ShapeVector();
-    } else if (b_shp->isa<abstract::TupleShape>()) {
+    } else if (b_shp->isa<abstract::SequenceShape>()) {
       // Usually there is no tuple in tuple for the shape of the kernel graph parameter, but there will be such a
       // scenario when dump ir is in the compilation process, here return an empty shape so that dump ir can work
       // normally.
@@ -966,11 +966,11 @@ void AnfAlgo::SetOutputInferTypeAndShape(const std::vector<TypeId> &types, const
     DeleteDynamicLen(node);
   }
   auto node_ptr = node->cast<AnfNodePtr>();
+  MS_EXCEPTION_IF_NULL(node_ptr);
   std::string node_name = "";
   if (node_ptr->isa<CNode>()) {
     node_name = GetCNodeName(node_ptr);
   }
-  MS_EXCEPTION_IF_NULL(node_ptr);
   if (types.size() != shapes.size()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Types size " << types.size() << "should be same with shapes size " << shapes.size()
                                << "." << trace::DumpSourceLines(node);

@@ -34,6 +34,7 @@
 #include "utils/anf_utils.h"
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
+#include "plugin/device/ascend/hal/device/ascend_kernel_task.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "plugin/device/ascend/optimizer/ascend_backend_optimization.h"
 #include "include/backend/optimizer/helper.h"
@@ -241,12 +242,25 @@ bool GraphWithNoRealKernel(const KernelGraphPtr &kernel_graph) {
   }
   return true;
 }
+
+pynative::KernelTaskPtr GetTaskByTaskType(const pynative::KernelTaskType &task_type,
+                                          const std::shared_ptr<pynative::KernelTaskContext> &context) {
+  switch (task_type) {
+    case pynative::KernelTaskType::kCONTIGUOUS_TASK:
+      return std::make_shared<AscendContiguousKernelTask>(context);
+    case pynative::KernelTaskType::kCOPY_TASK:
+      return std::make_shared<AscendCopyWithSliceKernelTask>(context);
+    default:
+      MS_LOG(EXCEPTION) << "KernelTaskType is invalid, task_type:" << task_type;
+  }
+}
 }  // namespace
 
 void GeKernelExecutor::Initialize() {
   if (initialized_) {
     return;
   }
+  MS_EXCEPTION_IF_NULL(device_context_);
   res_manager_ = device_context_->device_res_manager_.get();
   MS_EXCEPTION_IF_NULL(res_manager_);
   graph_executor_ = dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get());
@@ -289,8 +303,8 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   for (const auto &kernel : kernels) {
     auto [kernel_type, kernel_info_list] = QueryKernelType(kernel);
     if (kernel_type == KernelType::UNKNOWN_KERNEL_TYPE) {
-      MS_LOG(EXCEPTION) << "Query kernel type failed, node name: " << kernel->fullname_with_scope()
-                        << ", node info: " << kernel->DebugString();
+      MS_EXCEPTION(TypeError) << "Query kernel type failed, node name: " << kernel->fullname_with_scope()
+                              << ", node info: " << kernel->DebugString();
     }
     // in this func, no select process, acl/aicpu/host kernel may not support pre node's format.
     GenerateKernelBuildInfo(kernel, kernel_type);
@@ -367,10 +381,6 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   const auto &nodes = kernel_graph->execution_order();
   for (const auto &node : nodes) {
     auto op_name = common::AnfAlgo::GetCNodeName(node);
-    // Save the nop_op that needs to be memcpy
-    static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(), prim::kPrimExpandDims->name(),
-                                                        prim::kPrimSqueeze->name(), prim::kPrimFlatten->name(),
-                                                        prim::kPrimFlattenGrad->name()};
     // If the 2nd input of reshape is not a value node, then there are two inputs to select the host reshape operator
     bool is_host_reshape_op = false;
     if (op_name == prim::kPrimReshape->name()) {
@@ -378,7 +388,7 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
       MS_EXCEPTION_IF_NULL(kernel_mod);
       is_host_reshape_op = kernel_mod->GetKernelModType() == kernel::KernelModType::HostKernelMod;
     }
-    bool is_nop_op = nop_nodes.find(op_name) != nop_nodes.end();
+    bool is_nop_op = transform::AclHelper::IsNopNode(node);
     bool is_transpose_nop = (op_name == prim::kPrimTranspose->name() || op_name == prim::kPrimTransposeD->name()) &&
                             common::AnfAlgo::HasNodeAttr(kAttrNopOp, node);
     bool is_dynamic_shape_skip_execute = AnfAlgo::IsDynamicShapeSkipExecute(node);
@@ -397,6 +407,7 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
 bool GeKernelExecutor::PySyncRuning() const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  MS_EXCEPTION_IF_NULL(res_manager_);
   if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
       ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) &&
       !res_manager_->SyncStream(kDefaultStreamIndex)) {
@@ -485,4 +496,23 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
   // for PyNative Sync Run mode
   return PySyncRuning();
 }
+
+bool GeKernelExecutor::ExecuteKernelTask(const pynative::KernelTaskType &task_type,
+                                         const device::DeviceAddressPtrList &input_addr_list,
+                                         const TensorStorageInfoPtrList &input_storage_list,
+                                         const device::DeviceAddressPtrList &output_addr_list) const {
+  auto stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
+
+  auto task_context = std::make_shared<pynative::KernelTaskContext>(device_context_, input_addr_list,
+                                                                    input_storage_list, output_addr_list, stream);
+
+  auto task = GetTaskByTaskType(task_type, task_context);
+  MS_EXCEPTION_IF_NULL(task);
+  auto ret = task->RunWithRet();
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Exec task failed, task_type:" << task_type;
+  }
+  return ret;
+}
+
 }  // namespace mindspore::device::ascend

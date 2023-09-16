@@ -14,15 +14,19 @@
 # ============================================================================
 """Ast optimizer for flatten recursive call."""
 
+import sys
 from typing import Any, Tuple
 import keyword
 import ast
 from ast import FunctionDef
-import astunparse
 
 from mindspore import log as logger
 from ..common import error_str
 
+if sys.version_info >= (3, 9):
+    import ast as astunparse # pylint: disable=reimported, ungrouped-imports
+else:
+    import astunparse
 
 class FlattenRecursiveStmt(ast.NodeTransformer):
     """Ast optimizer for flatten recursive call."""
@@ -41,6 +45,7 @@ class FlattenRecursiveStmt(ast.NodeTransformer):
             ast.BoolOp: ["values"],
             ast.UnaryOp: ["operand"],
             ast.Compare: ["left", "comparators"],
+            ast.If: ["test"]
         }
         self._transform_functions = []
 
@@ -160,7 +165,7 @@ class FlattenRecursiveStmt(ast.NodeTransformer):
                 continue
             targets = child.targets
             for target in targets:
-                if not isinstance(target, (ast.Name, ast.Tuple)):
+                if not isinstance(target, (ast.Name, ast.Tuple, ast.List)):
                     raise RuntimeError(
                         error_str(f"currently only support ast.Name targets, but got ast type "
                                   f"'{type(target).__name__}'", child_node=target, father_node=child))
@@ -168,7 +173,7 @@ class FlattenRecursiveStmt(ast.NodeTransformer):
                     target_name = target.id
                     if target_name not in target_names:
                         target_names.append(target_name)
-                elif isinstance(target, ast.Tuple):
+                elif isinstance(target, (ast.Tuple, ast.List)):
                     for elt in target.elts:
                         if not isinstance(elt, ast.Name):
                             raise RuntimeError(

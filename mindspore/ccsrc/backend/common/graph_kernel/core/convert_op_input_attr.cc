@@ -260,7 +260,7 @@ bool GraphKernelInputToAttrConverter::SetConstInputToAttr(const AnfNodePtr &grap
   return changed;
 }
 
-bool GraphKernelInputToAttrConverter::EliminateConstInput(const AnfNodePtr &graph_kernel_node) const {
+bool GraphKernelInputToAttrConverter::AdaptConstInput(const AnfNodePtr &graph_kernel_node) const {
   bool changed = false;
   auto gk_graph = common::AnfAlgo::GetCNodeFuncGraphPtr(graph_kernel_node);
   MS_EXCEPTION_IF_NULL(gk_graph);
@@ -281,7 +281,9 @@ bool GraphKernelInputToAttrConverter::EliminateConstInput(const AnfNodePtr &grap
           continue;
         }
         auto indices = ConvertOpUtils::GetIndices(primitive->name());
-        (void)ConvertOpUtils::ConstInputToAttr(node, indices);
+        if (!common::AnfAlgo::IsDynamicShape(graph_kernel_node)) {
+          (void)ConvertOpUtils::ConstInputToAttr(node, indices);
+        }
         changed = true;
       }
     }
@@ -304,8 +306,12 @@ bool GraphKernelInputToAttrConverter::Process(const FuncGraphPtr &func_graph) co
   for (auto iter = todos.crbegin(); iter != todos.crend(); ++iter) {
     auto node = (*iter)->cast<CNodePtr>();
     if (node != nullptr && AnfUtils::IsGraphKernel(node)) {
-      changed = SetConstInputToAttr(*iter) || changed;
-      (void)EliminateConstInput(*iter);
+      if (common::AnfAlgo::IsDynamicShape(node)) {
+        changed = AdaptConstInput(*iter) || changed;
+      } else {
+        changed = SetConstInputToAttr(*iter) || changed;
+        (void)AdaptConstInput(*iter);
+      }
     }
   }
   return changed;
