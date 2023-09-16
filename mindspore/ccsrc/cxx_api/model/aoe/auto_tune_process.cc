@@ -15,6 +15,8 @@
  */
 
 #include "cxx_api/model/aoe/auto_tune_process.h"
+#include "aoe/aoe.h"
+#include "aoe/aoe_errcodes.h"
 #include <cstdio>
 #include <iostream>
 #include <tuple>
@@ -147,6 +149,110 @@ Status AutoTuneProcess::AoeOfflineTurningGraph(const std::weak_ptr<AclModelOptio
     MS_LOG(ERROR) << "Remove air file failed, file path= " << air_path;
     return kMCFailed;
   }
+  return kSuccess;
+}
+
+Status InvokeAoeTuningGraph(ge::Session *ge_session, const transform::DfGraphPtr &graph,
+                            const std::map<ge::AscendString, ge::AscendString> &tuningOptions) {
+  uint64_t sessionId = 0;
+  Aoe::AoeStatus status = Aoe::AoeCreateSession(sessionId);
+  if (status != Aoe::AOE_SUCCESS) {
+    MS_LOG(ERROR) << "AoeCreateSession failed.";
+    return kMCFailed;
+  }
+  std::cout << "->AoeCreateSession success." << std::endl;
+
+  status = Aoe::AoeSetGeSession(sessionId, ge_session);
+  if (status != Aoe::AOE_SUCCESS) {
+    MS_LOG(ERROR) << "AoeSetGeSession failed.";
+    return kMCFailed;
+  }
+  std::cout << "->AoeSetGeSession success." << std::endl;
+
+  status = Aoe::AoeSetTuningGraph(sessionId, *graph);
+  if (status != Aoe::AOE_SUCCESS) {
+    MS_LOG(ERROR) << "AoeSetTuningGraph failed.";
+    return kMCFailed;
+  }
+  std::cout << "->AoeSetTuningGraph success." << std::endl;
+
+  status = Aoe::AoeTuningGraph(sessionId, tuningOptions);
+  if (status != Aoe::AOE_SUCCESS) {
+    MS_LOG(ERROR) << "AoeTuningGraph failed.";
+    (void)Aoe::AoeDestroySession(sessionId);
+    return kMCFailed;
+  }
+  std::cout << "->AoeTuningGraph success." << std::endl;
+
+  status = Aoe::AoeDestroySession(sessionId);
+  if (status != Aoe::AOE_SUCCESS) {
+    MS_LOG(ERROR) << "AoeDestroySession failed.";
+    return kMCFailed;
+  }
+  return kSuccess;
+}
+
+Status InvokeAoeFinalization() {
+  const Aoe::AoeStatus status = Aoe::AoeFinalize();
+  if (status != Aoe::AOE_SUCCESS) {
+    MS_LOG(ERROR) << "AoeFinalize failed.";
+    return kMCFailed;
+  }
+  return kSuccess;
+}
+
+Status InvokeAoeInitialize(const std::map<ge::AscendString, ge::AscendString> &globalOptions) {
+  const Aoe::AoeStatus status = Aoe::AoeInitialize(globalOptions);
+  if (status != Aoe::AOE_SUCCESS) {
+    MS_LOG(ERROR) << "AoeInitialize failed.";
+    return kMCFailed;
+  }
+  return kSuccess;
+}
+
+namespace AoeOptions {
+const GeAscendString JOB_TYPE = GeAscendString("job_type");
+const GeAscendString FRAMEWORK = GeAscendString("framework");
+const GeAscendString LOG_LEVEL = GeAscendString("log");
+const GeAscendString PRECISION_MODE = GeAscendString("precision_mode");
+
+}  // namespace AoeOptions
+
+Status AutoTuneProcess::AoeOnlineTuningGraph(ge::Session *ge_session, const transform::DfGraphPtr &graph,
+                                             const std::map<std::string, std::string> &ge_options) {
+  MS_LOG(DEBUG) << "->AoeOnlineTurningGraph start.";
+
+  // TODO: Support passing globalOptions and tuneOptions into AoeOnlineTuningGraph.
+  std::map<ge::AscendString, ge::AscendString> globalOptions = {
+    {AoeOptions::JOB_TYPE, GeAscendString("2")},
+  };
+  // TODO: Support passing globalOptions and tuneOptions into AoeOnlineTuningGraph.
+  std::map<ge::AscendString, ge::AscendString> tuneOptions = {
+    {AoeOptions::FRAMEWORK, GeAscendString("1")},
+    {AoeOptions::PRECISION_MODE, GeAscendString("force_fp16")},
+    {AoeOptions::LOG_LEVEL, GeAscendString("error")},
+  };
+
+  if (InvokeAoeInitialize(globalOptions) != kSuccess) {
+    MS_LOG(ERROR) << "Failed to call Aoe online tuning.";
+    return kMCFailed;
+  }
+  MS_LOG(DEBUG) << "InvokeAoeInitialize success.";
+
+  if (InvokeAoeTuningGraph(ge_session, graph, tuneOptions) != kSuccess) {
+    MS_LOG(ERROR) << "Failed to call Aoe online tuning.";
+    if (InvokeAoeFinalization() != kSuccess) {
+      MS_LOG(ERROR) << "Failed to call Aoe finalization.";
+    }
+    return kMCFailed;
+  }
+  MS_LOG(DEBUG) << "InvokeAoeTuningGraph success.";
+
+  if (InvokeAoeFinalization() != kSuccess) {
+    MS_LOG(ERROR) << "Failed to call Aoe finalization.";
+    return kMCFailed;
+  }
+  MS_LOG(DEBUG) << "InvokeAoeFinalization success.";
   return kSuccess;
 }
 }  // namespace mindspore

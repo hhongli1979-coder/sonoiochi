@@ -28,8 +28,10 @@
 
 #include "graph/tensor.h"
 #include "external/ge/ge_api.h"
+#include "external/graph/ascend_string.h"
 
 using GeTensor = ::ge::Tensor;
+using GeAscendString = ::ge::AscendString;
 
 namespace mindspore {
 namespace transform {
