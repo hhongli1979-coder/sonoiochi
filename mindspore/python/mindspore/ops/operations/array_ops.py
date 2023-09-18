@@ -357,7 +357,7 @@ class Cast(PrimitiveWithCheck):
         return (False, None)
 
     def infer_value(self, x, dst_type):
-        if x is None:
+        if x is None or dst_type == mstype.bfloat16:
             return None
         src_type = mstype.get_py_obj_dtype(x)
         validator.check_subclass("input_x", src_type,
