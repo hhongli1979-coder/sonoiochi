@@ -16,10 +16,10 @@
 #include "coder/opcoders/nnacl/fp16/pooling_fp16_coder.h"
 #include <cfloat>
 #include <string>
-#include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 #include "coder/log.h"
 #include "coder/opcoders/parallel.h"
 #include "coder/opcoders/file_collector.h"
+#include "coder/utils/coder_utils.h"
 
 using mindspore::schema::PrimitiveType_AvgPoolFusion;
 using mindspore::schema::PrimitiveType_MaxPoolFusion;
@@ -33,10 +33,13 @@ int PoolingFP16Coder::Prepare(CoderContext *const context) {
   return RET_OK;
 }
 
-int PoolingFP16Coder::DoCode(CoderContext *const context) {
-  // attribute
-  auto pooling_parameter = reinterpret_cast<PoolingParameter *>(parameter_);
-  MS_CHECK_PTR(pooling_parameter);
+int PoolingFP16Coder::ReSize(CoderContext *const context) {
+  if (dynamic_mem_manager_ != nullptr) {
+    auto ret = DoInferShape();
+    MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "Pooling fp16 do infer shape failed!");
+  }
+  pooling_params_ = reinterpret_cast<PoolingParameter *>(parameter_);
+  MS_CHECK_PTR(pooling_params_);
   // init struct PoolingParameters
   compute_param_.input_batch_ = input_tensor_->Batch();
   compute_param_.input_channel_ = input_tensor_->Channel();
@@ -46,24 +49,11 @@ int PoolingFP16Coder::DoCode(CoderContext *const context) {
   compute_param_.output_channel_ = output_tensor_->Channel();
   compute_param_.output_h_ = output_tensor_->Height();
   compute_param_.output_w_ = output_tensor_->Width();
-  compute_param_.window_h_ = pooling_parameter->window_h_;
-  compute_param_.window_w_ = pooling_parameter->window_w_;
-
-  NNaclFp32Serializer code;
-  std::string param_name = "pooling_parameter";
-  code.CodeStruct(param_name, *pooling_parameter);
+  compute_param_.window_h_ = pooling_params_->window_h_;
+  compute_param_.window_w_ = pooling_params_->window_w_;
   float minf = -FLT16_MAX;
   float maxf = FLT16_MAX;
-  Collect(context,
-          {
-            "nnacl/fp16/pooling_fp16.h",
-            "nnacl/kernel/pooling.h",
-          },
-          {
-            "pooling_fp16.c",
-            "pooling.c",
-          });
-  switch (pooling_parameter->act_type_) {
+  switch (pooling_params_->act_type_) {
     case ActType_Relu: {
       minf = 0.f;
       break;
@@ -80,14 +70,31 @@ int PoolingFP16Coder::DoCode(CoderContext *const context) {
   }
   compute_param_.minf = minf;
   compute_param_.maxf = maxf;
-  code.CodeStruct("pooling_args", compute_param_);
+  return RET_OK;
+}
 
-  if (pooling_parameter->pool_mode_ == PoolMode_MaxPool) {
-    code.CodeFunction("MaxPoolingFp16", input_tensor_, output_tensor_, "&pooling_parameter", "&pooling_args",
-                      kDefaultTaskId, parameter_->thread_num_);
-  } else if (pooling_parameter->pool_mode_ == PoolMode_AvgPool) {
-    code.CodeFunction("AvgPoolingFp16", input_tensor_, output_tensor_, "&pooling_parameter", "&pooling_args",
-                      kDefaultTaskId, parameter_->thread_num_);
+int PoolingFP16Coder::DoCode(CoderContext *const context) {
+  Collect(context,
+          {
+            "nnacl/fp16/pooling_fp16.h",
+            "nnacl/kernel/pooling.h",
+          },
+          {
+            "pooling_fp16.c",
+            "pooling.c",
+          });
+  NNaclFp32Serializer code;
+  std::string param_name = "pooling_parameter";
+  code.CodeStruct(param_name, *pooling_params_);
+  code.CodeStruct("pooling_args", compute_param_);
+  std::string input_str = GetTensorAddr(input_tensor_, dynamic_mem_manager_, allocator_);
+  std::string output_str = GetTensorAddr(output_tensor_, dynamic_mem_manager_, allocator_);
+  if (pooling_params_->pool_mode_ == PoolMode_MaxPool) {
+    code.CodeFunction("MaxPoolingFp16", input_str, output_str, "&pooling_parameter", "&pooling_args", kDefaultTaskId,
+                      parameter_->thread_num_);
+  } else if (pooling_params_->pool_mode_ == PoolMode_AvgPool) {
+    code.CodeFunction("AvgPoolingFp16", input_str, output_str, "&pooling_parameter", "&pooling_args", kDefaultTaskId,
+                      parameter_->thread_num_);
   } else {
     MS_LOG(ERROR) << "Unsupported pooling mode.";
     return lite::RET_ERROR;

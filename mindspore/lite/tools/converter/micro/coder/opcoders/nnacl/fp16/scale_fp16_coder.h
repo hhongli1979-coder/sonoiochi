@@ -31,7 +31,7 @@ class ScaleFP16Coder final : public ScaleFP32Coder {
       : ScaleFP32Coder(in_tensors, out_tensors, node, node_index, target) {}
   ~ScaleFP16Coder() override = default;
   int Prepare(CoderContext *const context) override;
-
+  int ReSize(CoderContext *const context) override;
   int DoCode(CoderContext *const context) override;
 };
 }  // namespace mindspore::lite::micro::nnacl

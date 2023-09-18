@@ -34,7 +34,7 @@ class ScaleFP32Coder : public OperatorCoder {
   int DoCode(CoderContext *const context) override;
 
  protected:
-  virtual int ReSize();
+  int ReSize(CoderContext *const context) override;
   int CalculateParameter();
   int InitScaleOffset();
 
