@@ -29,6 +29,7 @@ class SliceFP16Coder final : public SliceFP32Coder {
                  const LiteGraph::Node *node, size_t node_index, Target target)
       : SliceFP32Coder(in_tensors, out_tensors, node, node_index, target) {}
   int Prepare(CoderContext *const context) override;
+  int ReSize(CoderContext *const context) override;
   int DoCode(CoderContext *const context) override;
   ~SliceFP16Coder() override = default;
 };

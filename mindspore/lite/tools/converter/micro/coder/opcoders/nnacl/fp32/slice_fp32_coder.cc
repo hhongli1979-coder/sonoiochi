@@ -33,14 +33,28 @@ constexpr int kNumInputSize = 3;
 
 int SliceFP32Coder::Prepare(CoderContext *const context) {
   this->slice_struct_.base_.param_ = parameter_;
-
   CHECK_LESS_RETURN(input_tensors_.size(), kNumInputSize);
   CHECK_LESS_RETURN(output_tensors_.size(), 1);
   CHECK_NULL_RETURN(input_tensors_[kNumInput0]);
   CHECK_NULL_RETURN(input_tensors_[kNumInput1]);
   CHECK_NULL_RETURN(input_tensors_[kNumInput2]);
   CHECK_NULL_RETURN(output_tensor_);
+  return RET_OK;
+}
 
+int SliceFP32Coder::ReSize(mindspore::lite::micro::CoderContext *const context) {
+  // if dynamic shape scene, opcoder need to do infer shape first
+  if (dynamic_mem_manager_ != nullptr) {
+    auto ret = DoInferShape();
+    MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "Slice do infer shape failed!");
+  }
+
+  slice_struct_.data_type_size_ = static_cast<int>(lite::DataTypeSize(input_tensor_->data_type()));
+  slice_struct_.param_length_ = static_cast<int>(input_tensor_->shape().size());
+  if (slice_struct_.param_length_ > DIMENSION_8D) {
+    MS_LOG(ERROR) << "input dimension num should <= " << DIMENSION_8D;
+    return RET_ERROR;
+  }
   auto begin_tensor = input_tensors_[kNumInput1];
   auto size_tensor = input_tensors_[kNumInput2];
   MS_CHECK_TRUE_MSG(input_tensor_->shape().size() == static_cast<size_t>(begin_tensor->ElementsNum()), RET_ERROR,
@@ -51,13 +65,6 @@ int SliceFP32Coder::Prepare(CoderContext *const context) {
   CHECK_NULL_RETURN(begin);
   auto size = reinterpret_cast<int32_t *>(size_tensor->data());
   CHECK_NULL_RETURN(size);
-
-  slice_struct_.data_type_size_ = static_cast<int>(lite::DataTypeSize(input_tensor_->data_type()));
-  slice_struct_.param_length_ = static_cast<int>(input_tensor_->shape().size());
-  if (slice_struct_.param_length_ > DIMENSION_8D) {
-    MS_LOG(ERROR) << "input dimension num should <= " << DIMENSION_8D;
-    return RET_ERROR;
-  }
   for (int i = 0; i < slice_struct_.param_length_; ++i) {
     slice_struct_.shape_[i] = input_tensor_->DimensionSize(i);
     slice_struct_.begin_[i] = begin[i];

@@ -18,17 +18,26 @@
 #include "coder/opcoders/file_collector.h"
 #include "coder/opcoders/parallel.h"
 #include "src/litert/kernel/cpu/base/split_base.h"
+#include "coder/utils/coder_utils.h"
 
 using mindspore::schema::PrimitiveType_Split;
 
 namespace mindspore::lite::micro::nnacl {
-int SplitFP32Coder::Prepare(CoderContext *const context) {
-  auto status = mindspore::kernel::SplitBaseCPUKernel::CheckAndInitSplitParam(
-    *input_tensor_, reinterpret_cast<SplitParameter *>(parameter_));
-  if (RET_OK != status) {
-    MS_LOG(ERROR) << "CheckAndInitSplitParam failed";
-    return status;
+int SplitFP32Coder::Prepare(CoderContext *const context) { return RET_OK; }
+
+int SplitFP32Coder::ReSize(CoderContext *const context) {
+  // if dynamic shape scene, opcoder need to do infer shape first
+  if (dynamic_mem_manager_ != nullptr) {
+    auto ret = DoInferShape();
+    MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "Reshape do infer shape failed!");
   }
+  split_param_ = reinterpret_cast<SplitParameter *>(parameter_);
+  auto ret = mindspore::kernel::SplitBaseCPUKernel::CheckAndInitSplitParam(*input_tensor_, split_param_);
+  MS_CHECK_TRUE_MSG(ret == RET_OK, ret, "CheckAndInitSplitParam failed");
+  // split_count means the previous dims num before split dim
+  // e.g. input dims is [1, 3, 4, 8], split axis is 2, num_split is 2, so split_count_ is 1*3, num_unit_ is 1*3*2
+  MS_CHECK_FALSE(INT_MUL_OVERFLOW(split_param_->split_count_, split_param_->num_split_), RET_ERROR);
+  num_unit_ = split_param_->split_count_ * split_param_->num_split_;
   return RET_OK;
 }
 
@@ -37,13 +46,11 @@ int SplitFP32Coder::DoCode(CoderContext *const context) {
   if (support_parallel_) {
     Collect(context, {"wrapper/fp32/split_fp32_wrapper.h"}, {"split_fp32_wrapper.c"});
   }
-  auto param = reinterpret_cast<SplitParameter *>(parameter_);
-  int num_unit = param->split_count_ * param->num_split_;
 
   NNaclFp32Serializer code;
   code << "    void *output_ptrs[" << output_tensors_.size() << "] = {";
-  for (int i = 0; i < param->num_split_; i++) {
-    code << allocator_->GetRuntimeAddr(output_tensors_.at(i)) << ",";
+  for (int i = 0; i < split_param_->num_split_; i++) {
+    code << GetTensorAddr(output_tensors_.at(i), dynamic_mem_manager_, allocator_) << ",";
   }
   code << "};\n";
   code << "    int input_dim[" << input_tensor_->shape().size() << "] = {";
@@ -51,18 +58,19 @@ int SplitFP32Coder::DoCode(CoderContext *const context) {
     code << dim << ",";
   }
   code << "};\n";
-  code << "    int split_sizes[" << param->num_split_ << "] = {";
-  for (int i = 0; i < param->num_split_; i++) {
-    code << param->split_sizes_[i] << ",";
+  code << "    int split_sizes[" << split_param_->num_split_ << "] = {";
+  for (int i = 0; i < split_param_->num_split_; i++) {
+    code << split_param_->split_sizes_[i] << ",";
   }
   code << "};\n";
 
-  code.CodeStruct("split_param", *param);
+  code.CodeStruct("split_param", *split_param_);
+  std::string input_data = GetTensorAddr(input_tensor_, dynamic_mem_manager_, allocator_);
   if (!support_parallel_) {
-    code.CodeFunction("DoSplit", input_tensor_, "(void *)output_ptrs", "input_dim", "0", num_unit, "&split_param",
+    code.CodeFunction("DoSplit", input_data, "(void *)output_ptrs", "input_dim", "0", num_unit_, "&split_param",
                       lite::DataTypeSize(input_tensor_->data_type()));
   } else {
-    code.CodeBaseStruct("SplitFp32Args", kRunArgs, input_tensor_, "(void *)output_ptrs", "input_dim", num_unit,
+    code.CodeBaseStruct("SplitFp32Args", kRunArgs, input_data, "(void *)output_ptrs", "input_dim", num_unit_,
                         lite::DataTypeSize(input_tensor_->data_type()), "&split_param");
     code.CodeFunction(kParallelLaunch, "DoSplitRun", kRunArgsAddr, "split_param.op_parameter_.thread_num_");
   }
@@ -73,5 +81,6 @@ int SplitFP32Coder::DoCode(CoderContext *const context) {
 
 REG_OPERATOR_CODER(kAllTargets, kNumberTypeFloat32, PrimitiveType_Split, CPUOpCoderCreator<SplitFP32Coder>)
 REG_OPERATOR_CODER(kAllTargets, kNumberTypeInt32, PrimitiveType_Split, CPUOpCoderCreator<SplitFP32Coder>)
-REG_OPERATOR_CODER(kAllTargets, kNumberTypeFloat16, PrimitiveType_Split, CPUOpCoderCreator<SplitFP32Coder>)
+REG_OPERATOR_CODER(kARM64, kNumberTypeFloat16, PrimitiveType_Split, CPUOpCoderCreator<SplitFP32Coder>)
+REG_OPERATOR_CODER(kARM32, kNumberTypeFloat16, PrimitiveType_Split, CPUOpCoderCreator<SplitFP32Coder>)
 }  // namespace mindspore::lite::micro::nnacl
