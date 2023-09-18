@@ -534,10 +534,6 @@ void GPUSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_gra
   if (debugger_ && debugger_->CheckDebuggerDumpEnabled()) {
     Dump(kernel_graph);
   }
-
-  if (debugger_) {
-    debugger_->PostExecute();
-  }
 #endif
 }
 

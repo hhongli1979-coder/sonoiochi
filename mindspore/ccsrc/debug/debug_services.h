@@ -16,8 +16,14 @@
 #ifndef MINDSPORE_CCSRC_DEBUG_DEBUG_SERVICES_H_
 #define MINDSPORE_CCSRC_DEBUG_DEBUG_SERVICES_H_
 
+#ifndef OFFLINE_DBG_MODE
+#define DUMP_MODE
+#endif
+
 #ifdef OFFLINE_DBG_MODE
 #include "base/float16.h"
+#include <unordered_map>
+#include <set>
 #endif
 
 #include <cmath>
@@ -26,8 +32,6 @@
 #include <string>
 #include <memory>
 #include <tuple>
-#include <unordered_map>
-#include <set>
 #include <mutex>
 #include <map>
 #include <limits>
@@ -46,6 +50,26 @@ class DebugServices {
   DebugServices &operator=(const DebugServices &other);
 
   ~DebugServices() = default;
+  struct DumpFileAttr {
+    std::string file_path;
+    // name_to_match is the op_name extracted from file name.
+    std::string name_to_match;
+    std::string time_stamp;
+    uint64_t slot = 0;
+    bool is_output{false};
+  };
+
+  struct ProtoDump {
+    bool operator==(const ProtoDump obj) {
+      return (origin_node_name == obj.origin_node_name && dump_name == obj.dump_name && is_output == obj.is_output);
+    }
+    // name_to_match is the op_name between first and second dot in file_name
+    std::string origin_node_name;
+    std::string dump_name;
+    bool is_output{false};
+  };
+
+#ifdef OFFLINE_DBG_MODE
   enum File_ATTR_MATCH { START_POS = 0, END_POS = 1, STR_POS = 2 };
 
   enum CONDITION_TYPE {
@@ -111,25 +135,6 @@ class DebugServices {
     std::vector<std::string> bin_files;
     // key is op_name and value is the vector of matched npy files to that op name.
     std::map<std::string, std::vector<std::string>> npy_files;
-  };
-
-  struct DumpFileAttr {
-    std::string file_path;
-    // name_to_match is the op_name extracted from file name.
-    std::string name_to_match;
-    std::string time_stamp;
-    uint64_t slot = 0;
-    bool is_output{false};
-  };
-
-  struct ProtoDump {
-    bool operator==(const ProtoDump obj) {
-      return (origin_node_name == obj.origin_node_name && dump_name == obj.dump_name && is_output == obj.is_output);
-    }
-    // name_to_match is the op_name between first and second dot in file_name
-    std::string origin_node_name;
-    std::string dump_name;
-    bool is_output{false};
   };
 
   typedef std::vector<std::vector<int>> partitioned_numbers;
@@ -223,6 +228,22 @@ class DebugServices {
     }
   };
 
+  struct ChunkData {
+    partitioned_names chunk_names;
+    partitioned_names chunk_slots;
+    partitioned_numbers chunk_conditions;
+    partitioned_id chunk_watchpoint_id;
+    partitioned_parameters chunk_parameters;
+    partitioned_error_code chunk_error_codes;
+    partitioned_numbers chunk_exec_orders;
+    partitioned_id chunk_device_id;
+    partitioned_id chunk_root_graph_id;
+    std::vector<uint64_t> chunk_tensor_byte_size;
+    partitioned_names chunk_time_stamp;
+  };
+
+#endif
+
   struct TensorBase {
     TensorBase(uint64_t data_size, int dtype, const std::vector<int64_t> &shape)
         : data_size(data_size), dtype(dtype), shape(shape) {}
@@ -269,22 +290,7 @@ class DebugServices {
     uint64_t zero_count = 0;
   };
 
-  struct ChunkData {
-    partitioned_names chunk_names;
-    partitioned_names chunk_slots;
-    partitioned_numbers chunk_conditions;
-    partitioned_id chunk_watchpoint_id;
-    partitioned_parameters chunk_parameters;
-    partitioned_error_code chunk_error_codes;
-    partitioned_numbers chunk_exec_orders;
-    partitioned_id chunk_device_id;
-    partitioned_id chunk_root_graph_id;
-    std::vector<uint64_t> chunk_tensor_byte_size;
-    partitioned_names chunk_time_stamp;
-  };
-
-  static TensorStat GetTensorStatistics(const std::shared_ptr<TensorData> &tensor);
-
+#ifdef OFFLINE_DBG_MODE
   void AddWatchpoint(
     int id, int watch_condition, float parameter, const std::vector<std::tuple<std::string, bool>> &check_node_list,
     const std::vector<parameter_t> &parameter_list,
@@ -293,7 +299,6 @@ class DebugServices {
 
   void RemoveWatchpoint(unsigned int id);
 
-#ifdef OFFLINE_DBG_MODE
   void CheckOutofMemoryandNoValue(const bool no_mem_to_read, const bool error_on_no_value,
                                   const std::vector<watchpoint_t> watchpoints_to_check, const int chunk_id,
                                   ChunkData *chunk_data, std::vector<unsigned int> *const device_id,
@@ -302,7 +307,6 @@ class DebugServices {
                                   const std::string &tensor_slot, const unsigned int device_id_val,
                                   const unsigned int root_graph_id_val,
                                   const std::vector<parameter_t> &parameter_list) const;
-#endif
 
   const void *PreparePrevTensor(uint64_t *prev_num_elements, const std::string &tensor_name);
 
@@ -338,9 +342,7 @@ class DebugServices {
                            std::vector<std::vector<parameter_t>> *parameters, std::vector<int32_t> *error_codes,
                            ChunkData *chunk_data, std::vector<unsigned int> *device_id,
                            std::vector<unsigned int> *root_graph_id) const;
-#ifdef OFFLINE_DBG_MODE
   void SetTensorToNotInUse(const std::shared_ptr<TensorData> &tensor, const void *previous_tensor_ptr);
-#endif
 
   void AddWatchPointsToCheck(bool init_dbg_suspend, bool step_end, bool recheck,
                              const std::shared_ptr<TensorData> &tensor, bool *previous_iter_tensor_needed,
@@ -352,7 +354,6 @@ class DebugServices {
                                  const std::string &tensor_slot, const watchpoint_t &wp,
                                  const unsigned int device_id_val, const unsigned int root_graph_id_val,
                                  const std::vector<parameter_t> &parameter_list, const int32_t error_code) const;
-#ifdef OFFLINE_DBG_MODE
   void AddToTensorData(const std::string &backend_name, const std::string &time_stamp, const std::size_t slot,
                        const unsigned int iteration, const unsigned int device_id, const unsigned int root_graph_id,
                        const bool is_output, const std::size_t data_size, const std::string &type_name,
@@ -443,44 +444,17 @@ class DebugServices {
   void ReadGraphRunIter(std::string file_path, std::tuple<uint32_t, uint32_t> rank_and_graph);
 
   std::string IterationString(unsigned int iteration) const;
-#endif
-  void ReadNodesTensors(const std::vector<std::string> &name, std::vector<std::string> *ret_name,
-                        std::vector<const char *> *data_ptr, std::vector<ssize_t> *data_size,
-                        std::vector<unsigned int> *dtype, std::vector<std::vector<int64_t>> *const shape);
-
-  void SearchNodesTensors(const std::vector<std::string> &name,
-                          std::vector<std::tuple<std::string, std::shared_ptr<TensorData>>> *result_list);
-#ifndef OFFLINE_DBG_MODE
-  bool IsWatchPoint(const std::string &kernel_name, const CNodePtr &kernel = nullptr) const;
-
-  bool IsWatchPointNodeInput(const std::string &w_name, const CNodePtr &kernel) const;
-
-  bool CompareCurrentRootGraph(uint32_t id) const;
-#endif
-
-  std::vector<std::shared_ptr<TensorData>> GetTensor() const;
-
-  std::shared_ptr<TensorData> GetTensor(const std::string &tensor_name) const;
 
   void AddAnalyzedTensorToCache(const bool recheck, const unsigned int id, const std::string &tensor_name);
 
-  void EmptyCurrentTensor();
-
-#ifndef OFFLINE_DBG_MODE
-  bool DumpTensorToFile(const std::string &filepath, const std::string &tensor_name, size_t slot) const;
-#endif
-
-  bool LoadNewTensor(const std::shared_ptr<TensorData> &tensor, bool keep_prev);
-
   uint32_t GetPrevIteration(const std::shared_ptr<TensorData> &tensor);
 
-  void ResetLoadedTensors();
 #ifndef OFFLINE_DBG_MODE
   std::vector<std::shared_ptr<TensorData>> GetNodeTensor(const CNodePtr &kernel);
 #endif
 
   // Find if any operation overflow happened on a particular node name
-  bool CheckOpOverflow(std::string node_name_to_find, unsigned int device_id = 0, unsigned int root_graph_id = 0,
+  bool CheckOpOverflow(std::stResetLoadedTensorsring node_name_to_find, unsigned int device_id = 0, unsigned int root_graph_id = 0,
                        unsigned int iteration = 0);
 
   std::string RemoveKernelGraphPrefix(std::string node_name_to_find) const;
@@ -490,6 +464,15 @@ class DebugServices {
 
   bool GetAttrsFromFilename(const std::string &file_name, std::string *const node_name, uint64_t *const task_id,
                             uint64_t *const stream_id) const;
+
+  void SetMemLimit(uint64_t max_mem_size);
+
+  void CheckWatchpointProgress(size_t tensor_list_size);
+
+  size_t GetProcessedTensorCount() const { return tensor_processed_count_; }
+#endif
+
+  static TensorStat GetTensorStatistics(const std::shared_ptr<TensorData> &tensor);
 
   std::string RealPath(const std::string &input_path) const;
 
@@ -511,14 +494,26 @@ class DebugServices {
 
   bool GetSyncMode() const;
 
-  void SetMemLimit(uint64_t max_mem_size);
+  void ResetLoadedTensors();
 
-  void CheckWatchpointProgress(size_t tensor_list_size);
+  void SearchNodesTensors(const std::vector<std::string> &name,
+                          std::vector<std::tuple<std::string, std::shared_ptr<TensorData>>> *result_list);
 
-  size_t GetProcessedTensorCount() const { return tensor_processed_count_; }
+  std::vector<std::shared_ptr<TensorData>> GetTensor() const;
+
+  std::shared_ptr<TensorData> GetTensor(const std::string &tensor_name) const;
+
+  void EmptyCurrentTensor();
+
+#ifdef DUMP_MODE
+  bool DumpTensorToFile(const std::string &filepath, const std::string &tensor_name, size_t slot) const;
+#endif
+
+  bool LoadNewTensor(const std::shared_ptr<TensorData> &tensor, bool keep_prev);
 
  private:
   std::mutex lock_;
+#ifdef OFFLINE_DBG_MODE
   std::mutex wp_lock_;
   std::mutex overflow_wp_lock_;
 
@@ -527,15 +522,16 @@ class DebugServices {
   std::unordered_map<unsigned int, watchpoint_t> watchpoint_table_;
   // key is the iteration path, value is vector of op_names which have overflowed
   std::unordered_map<std::string, std::vector<std::string>> overflow_ops_;
+  // processed tensors in checkwatchpoint function
+  std::atomic<size_t> tensor_processed_count_{0};
+  bool wp_progress_enabled_{false};
+  std::unique_ptr<std::thread> wp_progress_thread_;
+#endif
   std::string net_name_;
   std::string dump_dir_;
   // store history of graphs that have been run (rank_id, graph_id)
   std::map<std::tuple<uint32_t, uint32_t>, std::vector<uint32_t>> graphs_run_history_;
   bool is_sync_mode_{false};
-  // processed tensors in checkwatchpoint function
-  std::atomic<size_t> tensor_processed_count_{0};
-  bool wp_progress_enabled_{false};
-  std::unique_ptr<std::thread> wp_progress_thread_;
   std::shared_ptr<TensorLoader> tensor_loader_;
 };
 }  // namespace mindspore

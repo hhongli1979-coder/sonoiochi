@@ -92,16 +92,6 @@ void AscendDeviceContext::Destroy() {
 #ifndef ENABLE_SECURITY
   AscendProfiler::GetInstance()->MsprofStopProfiler();
 #endif
-#ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
-  if (debugger && debugger->debugger_enabled()) {
-    debugger->SetTrainingDone(true);
-    bool ret = debugger->SendMetadata(false);
-    if (!ret) {
-      MS_LOG(ERROR) << "Failed to SendMetadata when finalize";
-    }
-  }
-#endif
   MS_LOG(INFO) << "Enter Destroy...";
   if (!initialized_) {
     if (deprecated_interface_ != nullptr) {

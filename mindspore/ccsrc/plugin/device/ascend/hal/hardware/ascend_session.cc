@@ -612,18 +612,6 @@ void AscendSession::PostExecuteGraph(const std::shared_ptr<KernelGraph> &kernel_
   // summary
 #ifndef ENABLE_SECURITY
   Summary(kernel_graph.get());
-#endif
-#ifdef ENABLE_DEBUGGER
-  // load tensor from device for debugger
-  if (debugger_ && debugger_->debugger_enabled()) {
-    LoadTensor(kernel_graph);
-  }
-  // debugger post-execution processing
-  if (debugger_) {
-    debugger_->PostExecute();
-  }
-#endif
-#ifndef ENABLE_SECURITY
   E2eDump::UpdateIterOldRTDump(kernel_graph.get());
 #endif
 }
