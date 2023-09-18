@@ -29,7 +29,7 @@ class AscendNativeGatherKernel : public AscendNativeBaseKernel {
   AscendNativeGatherKernel(const std::vector<InferTensor *> &inputs, const std::vector<InferTensor *> &outputs,
                            InferPrimitive prim, const InferContext *ctx, const void *stream, std::string name)
       : AscendNativeBaseKernel(inputs, outputs, prim, ctx, stream, name) {}
-
+  int InferShape() override;
   int Prepare() override;
   int Run() override;
 };

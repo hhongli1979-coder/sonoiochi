@@ -17,11 +17,34 @@
 #include "extendrt/delegate/ascend_native/ascend_native_encoder_kernel.h"
 #include "extendrt/delegate/ascend_native/ascend_native_kernel_registry.h"
 #include "ops/encoder_layer.h"
+#include "extendrt/delegate/plugin/tensorrt_executor_plugin.h"
 
 namespace mindspore::kernel {
 using mindspore::ops::kNameEncoderLayer;
 
-int AscendNativeEncoderKernel::Prepare() {
+std::vector<int32_t> AscendNativeEncoderKernel::getOutputDimensions() {
+  std::vector<int32_t> dims;
+  if (param_.is_query_) {
+    dims.push_back(param_.B);
+    dims.push_back(param_.embedding_param.get_vcobalary_size());
+  } else if (param_.is_last_norm_) {  // encoder_op_->get_use_past() &&
+    dims.push_back(param_.B * param_.MAX_N);
+    dims.push_back(param_.D);
+  } else {
+    dims.push_back(param_.B);
+    dims.push_back(param_.MAX_N);
+    dims.push_back(param_.D);
+  }
+  return dims;
+}
+
+int AscendNativeEncoderKernel::InferShape() {
+  out_tensors_[0]->set_shape(getOutputDimensions());
+  out_tensors_[0]->set_data_type(TypeId::kNumberTypeFloat16);
+  return kSuccess;
+}
+
+int AscendNativeEncoderKernel::InitEncoderParam() {
   // get encoder primitive
   auto encoder_op = AsOps<ops::EncoderLayer>();
   if (encoder_op == nullptr) {
@@ -38,13 +61,12 @@ int AscendNativeEncoderKernel::Prepare() {
   param_.norm1.set_eps(encoder_op->get_eps_layernorm1());
   param_.norm1.set_gamma(in_tensors_.at(idx++)->device_data());
   param_.norm1.set_beta(in_tensors_.at(idx++)->device_data());
-
   // setup comm param
   param_.comm_param.set_rank_id(0);
   param_.comm_param.set_rank_num(1);
 #ifdef LITE_ASCEND_DISTRIBUTION_TBD_FLAG
-  param_.comm_param.set_rank_id(GetRankID());
-  param_.comm_param.set_rank_num(GetRankNumber());
+  param_.comm_param.set_rank_id(mindspore::lite::TensorRTExecutorPlugin::GetInstance().GetRankID());
+  param_.comm_param.set_rank_num(4);
 #endif
   // setup attention param
   param_.attn_param.set_head_number(encoder_op->get_head_num());
@@ -66,7 +88,7 @@ int AscendNativeEncoderKernel::Prepare() {
   param_.attn_param.set_q_seq_len(in_tensors_.at(C0NUM)->shape()[C1NUM]);
   param_.attn_param.set_kv_seq_len(in_tensors_.at(C0NUM)->shape()[C1NUM]);
   param_.MAX_N = in_tensors_.at(C0NUM)->shape()[C1NUM];
-  param_.B = in_tensors_.at(C0NUM)->shape()[C0NUM];
+  param_.B = in_tensors_.at(in_tensors_.size() - 2)->shape()[C0NUM];
   idx++;  // skip mask
   param_.attn_param.set_projection_weight(in_tensors_.at(idx++)->device_data());
   param_.attn_param.set_projection_bias(in_tensors_.at(idx++)->device_data());
@@ -107,10 +129,17 @@ int AscendNativeEncoderKernel::Prepare() {
     param_.embedding_param.set_word_embedding(t->device_data());
     param_.embedding_param.set_position_embedding(in_tensors_.at(idx++)->device_data());
   }
-
   param_.capacity = 0;       // capacity of tokens per expert
   param_.num_of_tokens = 6;  // total num of tokens (in all batches)
+  return kSuccess;
+}
 
+int AscendNativeEncoderKernel::Prepare() {
+  auto ret = InitEncoderParam();
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Ascend native encoder kernel InitEncoderParam failed.";
+    return kLiteError;
+  }
   if (param_.is_query_) {
     encoder_driver_ = std::make_shared<ascend_native::AscendNativeQuery>();
   } else if (param_.is_last_norm_) {
@@ -119,6 +148,11 @@ int AscendNativeEncoderKernel::Prepare() {
     encoder_driver_ = std::make_shared<ascend_native::AscendNativeEncoder>(param_.is_embedding_);
   }
   build_driver_input_const_tensors();
+  ret = InferShape();
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Ascend native encoder kernel inferShape failed.";
+    return kLiteError;
+  }
   return kSuccess;
 }
 
@@ -153,16 +187,11 @@ void AscendNativeEncoderKernel::build_driver_input_const_tensors() {
 
 int AscendNativeEncoderKernel::Run() {
   const std::vector<InferTensor *> &inputs = in_tensors();
+
   if (param_.is_embedding_) {
     driver_input_tensors_.at(ENCODER_INPUT_IDS_IDX) = inputs.at(0)->device_data();
-    // std::cout << "is_device" <<inputs.at(0)->is_device() << " "<< inputs.at(0)->category() << " "<<
-    // inputs.at(0)->category() << " "<< inputs.at(0)->data_type()<< std::endl; std::cout << inputs.at(0)->ToString() <<
-    // std::endl; PrintInt32(driver_input_tensors_.at(ENCODER_INPUT_IDS_IDX),8,const_cast<void*>(stream_));
-    // PrintInt32(in_tensors_[0]->device_data(),8,const_cast<void*>(stream_));
-
   } else {
     driver_input_tensors_.at(ENCODER_INPUT_IDX) = inputs.at(0)->device_data();
-    // PrintInt32(driver_input_tensors_.at(ENCODER_INPUT_IDX),8,const_cast<void*>(stream_));
   }
   if (param_.is_query_) {
     driver_output_tensors_.at(HEAD_OUTPUT_IDX) = out_tensors_.at(0)->device_data();
@@ -171,56 +200,31 @@ int AscendNativeEncoderKernel::Run() {
   } else {
     driver_output_tensors_.at(ENCODER_OUTPUT_IDX) = out_tensors_.at(0)->device_data();
   }
-
-  printf("do we have anything in data()? %p LEN %ld\n", inputs.at(inputs.size() - C1NUM)->device_data(),
-         inputs.at(inputs.size() - C1NUM)->Size());
   driver_input_tensors_.at(ENCODER_BATCH_VALID_LENGTH_IDX) = inputs.at(inputs.size() - C1NUM)->device_data();
   driver_input_tensors_.at(ENCODER_POS_IDS_IDX) = inputs.at(inputs.size() - C2NUM)->device_data();
-  void *ws = get_workspace();
+  int token = 0;
+  if (param_.is_embedding_)
+    ascend_native::PreapreVSL(driver_input_tensors_.at(ENCODER_BATCH_VALID_LENGTH_IDX), param_.B, token,
+                              const_cast<void *>(stream_));
+  else
+    ascend_native::GetTokenNum(driver_input_tensors_.at(ENCODER_BATCH_VALID_LENGTH_IDX), param_.B, token,
+                               const_cast<void *>(stream_));
+  param_.num_of_tokens = token;
   static bool inc = false;
   if (inc) {
     param_.num_of_tokens = 1 * param_.B;
   }
   if (param_.is_query_ && !inc) inc = true;
-  if (param_.is_embedding_) {
-    if (!inc) {
-      int input_ids[6] = {57, 58, 59, 60, 61, 62};
-      void *input_ids_tmp = nullptr;
-      ascend_native::CopyHostFp32ToDeviceFp32(input_ids, &input_ids_tmp, 6, const_cast<void *>(stream_));
-      driver_input_tensors_.at(ENCODER_INPUT_IDS_IDX) = input_ids_tmp;
-
-      // setup position ids
-      int pos_ids[6] = {0, 1, 2, 3, 4, 5};
-      void *pos_ids_tmp = nullptr;
-      ascend_native::CopyHostFp32ToDeviceFp32(pos_ids, &pos_ids_tmp, 6, const_cast<void *>(stream_));
-      driver_input_tensors_.at(ENCODER_POS_IDS_IDX) = pos_ids_tmp;
-      inputs.at(inputs.size() - C2NUM)->set_device_data(pos_ids_tmp);
-
-      int batch_valid[1] = {6};
-      void *batch_valid_tmp = nullptr;
-      ascend_native::CopyHostFp32ToDeviceFp32(batch_valid, &batch_valid_tmp, 1, const_cast<void *>(stream_));
-      driver_input_tensors_.at(ENCODER_BATCH_VALID_LENGTH_IDX) = batch_valid_tmp;
-      inputs.at(inputs.size() - C1NUM)->set_device_data(batch_valid_tmp);
-    } else {
-      int input_ids[7] = {90, 0, 0, 0, 0, 0};
-      void *input_ids_tmp = nullptr;
-      ascend_native::CopyHostFp32ToDeviceFp32(input_ids, &input_ids_tmp, 7, const_cast<void *>(stream_));
-      driver_input_tensors_.at(ENCODER_INPUT_IDS_IDX) = input_ids_tmp;
-
-      // setup position ids
-      int pos_ids[7] = {6, 7, 8, 9, 10, 11, 12};
-      void *pos_ids_tmp = nullptr;
-      ascend_native::CopyHostFp32ToDeviceFp32(pos_ids, &pos_ids_tmp, 7, const_cast<void *>(stream_));
-      driver_input_tensors_.at(ENCODER_POS_IDS_IDX) = pos_ids_tmp;
-      inputs.at(inputs.size() - C2NUM)->set_device_data(pos_ids_tmp);
-
-      int batch_valid[1] = {7};
-      void *batch_valid_tmp = nullptr;
-      ascend_native::CopyHostFp32ToDeviceFp32(batch_valid, &batch_valid_tmp, 1, const_cast<void *>(stream_));
-      driver_input_tensors_.at(ENCODER_BATCH_VALID_LENGTH_IDX) = batch_valid_tmp;
-      inputs.at(inputs.size() - C1NUM)->set_device_data(batch_valid_tmp);
-    }
-  }
+  void *ws = get_workspace();
+  // if (param_.is_embedding_) {
+  // driver_input_tensors_.at(ENCODER_INPUT_IDS_IDX) = in_tensors_[0]->device_data();
+  // driver_input_tensors_.at(ENCODER_POS_IDS_IDX) = in_tensors_[inputs.size() - C2NUM]->device_data();
+  // inputs.at(inputs.size() - C2NUM)->set_device_data(in_tensors_[inputs.size() - C2NUM]->device_data());
+  //   driver_input_tensors_.at(ENCODER_BATCH_VALID_LENGTH_IDX) = in_tensors_[inputs.size() - C1NUM]->device_data();
+  //   inputs.at(inputs.size() - C1NUM)->set_device_data(in_tensors_[inputs.size() - C1NUM]->device_data());
+  //   if(inc)
+  //     param_.num_of_tokens = 1 * param_.B;
+  // }
 
   encoder_driver_->Forward(&driver_input_tensors_, &driver_output_tensors_, ws, &param_, const_cast<void *>(stream_));
   return kSuccess;

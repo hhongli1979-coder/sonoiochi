@@ -75,7 +75,6 @@ class AscendNativeBaseKernel : public BaseKernel {
   virtual bool IsWeightInputHanledInner() const { return false; }
   virtual bool isFormatAndTypeSupport(int index, TypeId type, Format fmt) { return true; }
   virtual size_t get_workspace_size() const { return 0; }
-
   void *get_workspace() const { return ws_ptr_; }
   void set_workspace(void *ws_ptr) { ws_ptr_ = ws_ptr; }
 
