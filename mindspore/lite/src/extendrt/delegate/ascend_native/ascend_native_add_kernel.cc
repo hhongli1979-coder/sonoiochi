@@ -40,11 +40,13 @@ int AscendNativeAddKernel::Prepare() {
 }
 
 int AscendNativeAddKernel::Run() {
-  MS_LOG(INFO) << "AscendNativeAddKernel::Execute";
+  MS_LOG(INFO) << "AscendNativeAddKernel::Execute Begin";
   const std::vector<InferTensor *> &in_tensors = this->in_tensors();
   auto aBufSize = in_tensors[0]->ElementsNum();
-  ascend_native::AddFp16(in_tensors[0]->device_data(), in_tensors[1]->device_data(), out_tensors()[0]->device_data(),
+  ascend_native::AddFp16(in_tensors_[0]->device_data(), in_tensors[1]->device_data(), out_tensors()[0]->device_data(),
                          aBufSize, const_cast<void *>(get_stream()));
+
+  MS_LOG(INFO) << "AscendNativeAddKernel::Execute End";
   return kSuccess;
 }
 REGISTER_ASCEND_NATIVE_CREATOR(kNameAddFusion, AscendNativeAddKernel)

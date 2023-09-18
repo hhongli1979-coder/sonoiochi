@@ -722,11 +722,12 @@ int TensorRTSubGraph::OnNewInputShapes(const std::vector<ShapeVector> &new_shape
 
 int TensorRTSubGraph::VSLPreExectute(const std::vector<tensor::Tensor> &inputs, int i, bool sync,
                                      const std::string &tensor_name) {
+  bool is_expert_ids = (inputs.size() == C6NUM) ? C1NUM : 0;
   constexpr int input_ids_idx = 0;
-  constexpr int expert_ids_idx = C1NUM;
-  constexpr int attn_mask_idx = C2NUM;
-  constexpr int pos_ids_idx = C3NUM;
-  constexpr int current_idx_idx = C4NUM;
+  constexpr int expert_ids_idx = (is_expert_ids) ? C1NUM : -1;
+  constexpr int attn_mask_idx = C1NUM + is_expert_ids;
+  constexpr int pos_ids_idx = C2NUM + is_expert_ids;
+  constexpr int current_idx_idx = C3NUM + is_expert_ids;
   if (i == input_ids_idx || i == expert_ids_idx || i == pos_ids_idx) {
     int *in_ptr = static_cast<int *>(inputs[i].data_ptr()->data());
     int batch = inputs[trt_in_tensor_name_.size() - C1NUM].ElementsNum();

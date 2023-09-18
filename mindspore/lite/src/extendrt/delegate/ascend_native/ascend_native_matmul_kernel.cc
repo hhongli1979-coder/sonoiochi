@@ -77,7 +77,6 @@ int AscendNativeMatmulKernel::Run() {
   ascend_native::BGemmFp16(const_cast<void *>(get_stream()), transpose_a, transpose_b, m, n, k, 1.0f,
                            in_tensors[0]->device_data(), k, in_tensors[1]->device_data(), n, 0.0f,
                            out_tensors[0]->device_data(), n, tiles, 1);
-
   return kSuccess;
 }
 REGISTER_ASCEND_NATIVE_CREATOR(kNameMatMulFusion, AscendNativeMatmulKernel)
