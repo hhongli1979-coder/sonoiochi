@@ -114,6 +114,7 @@ class AclConverter {
   bool is_dynamic_ = false;
   AclPrecisionMode precision_mode_ = FORCE_FP32;
   bool is_need_retrieve_output_shape_ = false;
+  inline static std::string op_type_;
 };
 
 using AclConverterPtr = std::shared_ptr<AclConverter>;

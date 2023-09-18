@@ -249,6 +249,7 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const AclInputToH
                                      const std::vector<TensorParams> &input_params) {
   auto &prim_name = prim->name();
   auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
+  op_type_ = info->op_type();
   auto flags = info->GetInputMappingFlags();
   if ((flags & GeTensorInfo::kEmptyParam) != 0) {
     return;
@@ -330,6 +331,7 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
   // Get output real index
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
   auto flags = info->GetOutputMappingFlags();
+  op_type_ = info->op_type();
 
   // pre-allocate output buffer
   size_t num_max_outputs = ((flags & GeTensorInfo::kDynamicParam) ? outputs.size() : info->GetNumOutputsOfMsOpProto());
@@ -498,6 +500,7 @@ void AclConverter::ConvertToAclOpType(const std::string &prim_name) {
 void AclConverter::ResizeAclOpInputs(const PrimitivePtr &prim) {
   auto prim_name = prim->name();
   auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
+  op_type_ = info->op_type();
   auto flags = info->GetInputMappingFlags();
   size_t num_max_inputs = info->GetNumInputsOfMsOpProto();
 
@@ -544,6 +547,12 @@ aclFormat AclConverter::ConvertFormat(const std::string &format) {
   auto iter = kMsFormatToAclFormat.find(format);
   if (iter == kMsFormatToAclFormat.end()) {
     MS_LOG(EXCEPTION) << "Invalid format:" << format;
+  }
+  if (AclAdapterManager::GetInstance().CheckAclAdapter(op_type_)) {
+    auto acl_info = AclAdapterManager::GetInstance().GetOpInfo(op_type_);
+    if (acl_info.is_all_nd_format()) {
+      return ACL_FORMAT_ND;
+    }
   }
   return iter->second;
 }
@@ -610,9 +619,10 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
     auto acl_ori_format = ConvertFormat(params.ori_format);
     acl_desc = tensor.Create(acl_data_type, params.ori_shape, acl_ori_format)
                  .SetTensorPlaceMent(ACL_MEMTYPE_HOST)
+                 .SetFormat(acl_ori_format)
                  .SetName(desc_name)
                  .Get();
-    DumpAclString(acl_data_type, params.ori_shape, params.dev_shape, acl_ori_format, ACL_FORMAT_UNDEFINED, dump_str);
+    DumpAclString(acl_data_type, params.ori_shape, params.dev_shape, acl_ori_format, acl_ori_format, dump_str);
   }
   MS_EXCEPTION_IF_NULL(acl_desc);
 
