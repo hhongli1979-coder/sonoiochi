@@ -66,15 +66,16 @@ def test_erf_backward():
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
 def test_erf_vmap():
     """
     Feature: test vmap function.
     Description: test erf op vmap.
     Expectation: expect correct result.
     """
-    x = Tensor(np.arange(6).reshape(1, 1, 3, 2), ms.float32)
-    nest_vmap = ops.vmap(ops.vmap(erf_backward_func, in_axes=-1), in_axes=-1)
+    x = Tensor(np.array([[[-1., 0.], [1., 2.]]]))
+    nest_vmap = ops.vmap(ops.vmap(erf_forward_func, in_axes=0), in_axes=0)
     output = nest_vmap(x)
-    expect = np.array([[[[1.1283791]], [[2.0666985e-02]], [[1.2698234e-07]]],
-                       [[[4.1510752e-01]], [[1.3925304e-04]], [[1.5670867e-11]]]])
-    assert np.allclose(output.asnumpy(), expect, rtol=0.001)
+    expect = [[[-0.8427168, 0.], [0.8427168, 0.99530876]]]
+    assert np.allclose(output.asnumpy(), expect, rtol=1e-4, atol=1e-4)
