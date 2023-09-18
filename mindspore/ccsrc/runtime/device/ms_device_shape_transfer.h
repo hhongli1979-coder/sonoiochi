@@ -126,7 +126,8 @@ class DataTypeTransfer {
     FROM_FLOAT_TO_INT32,
     FROM_FLOAT_TO_FLOAT16,
     FROM_FLOAT32_TO_FLOAT64,
-    FROM_FLOAT64_TO_FLOAT32
+    FROM_FLOAT64_TO_FLOAT32,
+    FROM_INT64_TO_FLOAT64
   };
   const std::map<std::pair<TypeId, TypeId>, DataTypeTransMode> mode_map = {
     {std::pair<TypeId, TypeId>(kNumberTypeFloat64, kNumberTypeFloat32), DataTypeTransMode::FROM_FLOAT64_TO_FLOAT32},
@@ -153,6 +154,7 @@ class DataTypeTransfer {
     {std::pair<TypeId, TypeId>(kNumberTypeInt64, kNumberTypeInt16), DataTypeTransMode::FROM_INT64_TO_INT16},
     {std::pair<TypeId, TypeId>(kNumberTypeInt64, kNumberTypeInt32), DataTypeTransMode::FROM_INT64_TO_INT32},
     {std::pair<TypeId, TypeId>(kNumberTypeUInt16, kNumberTypeInt32), DataTypeTransMode::FROM_UINT16_TO_INT32},
+    {std::pair<TypeId, TypeId>(kNumberTypeInt64, kNumberTypeFloat64), DataTypeTransMode::FROM_INT64_TO_FLOAT64},
     {std::pair<TypeId, TypeId>(kNumberTypeInt16, kNumberTypeInt32), DataTypeTransMode::FROM_INT16_TO_INT32},
     {std::pair<TypeId, TypeId>(kNumberTypeInt16, kNumberTypeInt64), DataTypeTransMode::FROM_INT16_TO_INT64},
     {std::pair<TypeId, TypeId>(kNumberTypeBool, kNumberTypeInt32), DataTypeTransMode::FROM_BOOL_TO_INT32},

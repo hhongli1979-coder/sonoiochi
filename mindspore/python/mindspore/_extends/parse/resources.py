@@ -149,7 +149,7 @@ convert_object_map = {
     T.hasattr:      M.hasattr,
 
     # custom define operation
-    T.iter:         M.ms_iter,
+    T.iter:         Primitive('inner_iter'),
     T.next:         M.ms_next,
     T.hasnext:      M.hasnext,
     T.MakeTuple:    F.make_tuple,
