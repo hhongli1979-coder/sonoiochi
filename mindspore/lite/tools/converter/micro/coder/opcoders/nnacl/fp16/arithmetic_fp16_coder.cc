@@ -18,6 +18,7 @@
 #include "coder/log.h"
 #include "nnacl/broadcast_to_parameter.h"
 #include "base/float16.h"
+#include "coder/utils/coder_utils.h"
 
 namespace mindspore::lite::micro::nnacl {
 void ArithmeticFP16Coder::InitFunTable() {
@@ -58,20 +59,29 @@ void ArithmeticFP16Coder::InitFunTable() {
 }
 
 int ArithmeticFP16Coder::Prepare(CoderContext *const context) {
-  if (input_tensor_->data_type() != kNumberTypeFloat16 ||
-      input_tensors_.at(kWeightIndex)->data_type() != kNumberTypeFloat16 ||
-      output_tensor_->data_type() != kNumberTypeFloat16) {
-    MS_LOG(ERROR) << "Tensor data type is invalid";
-    return lite::RET_INPUT_PARAM_INVALID;
+  for (size_t i = 0; i < input_tensors_.size(); ++i) {
+    MS_CHECK_TRUE_MSG(input_tensors_[i]->data_type() == kNumberTypeFloat16, RET_INPUT_PARAM_INVALID,
+                      "Input tensor data type should be fp16, now is " << input_tensors_[i]->data_type());
   }
+  MS_CHECK_TRUE_MSG(output_tensor_->data_type() == kNumberTypeFloat16, RET_INPUT_PARAM_INVALID,
+                    "Output tensor data type should be fp16, now is " << output_tensor_->data_type());
   return ArithmeticFP32Coder::Prepare(context);
 }
 
 int ArithmeticFP16Coder::ReSize(CoderContext *const context) {
+  if (dynamic_mem_manager_ != nullptr) {
+    auto ret = DoInferShape();
+    MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "Arithmetic fp16 do infer shape failed!");
+  }
   CalcMultiplesAndStrides(arithmetic_parameter_);
   if (input_tensor_->shape() != output_tensor_->shape() && filter_tensor_->shape() != output_tensor_->shape()) {
-    broadcast_temp_ = allocator_->Malloc(kNumberTypeFloat16, output_tensor_->Size(), kWorkspace);
-    MS_CHECK_TRUE_MSG(broadcast_temp_ != nullptr, RET_NULL_PTR, "malloc broadcast temp data failed");
+    if (dynamic_mem_manager_ == nullptr) {
+      broadcast_temp_ = allocator_->Malloc(kNumberTypeFloat16, output_tensor_->Size(), kWorkspace);
+      MS_CHECK_TRUE_MSG(broadcast_temp_ != nullptr, RET_NULL_PTR, "malloc broadcast temp data failed");
+      broadcast_temp_str_ = allocator_->GetRuntimeAddr(static_cast<float16 *>(broadcast_temp_));
+    } else {
+      broadcast_temp_str_ = dynamic_mem_manager_->AllocWorkSpace(output_tensor_->Size());
+    }
   }
   return RET_OK;
 }
@@ -99,9 +109,9 @@ int ArithmeticFP16Coder::ExecuteCode(const std::string &input0, const std::strin
 
 int ArithmeticFP16Coder::DoCode(CoderContext *const context) {
   int element_num = output_tensor_->ElementsNum();
-  input0_ptr_str_ = allocator_->GetRuntimeAddr(input_tensor_, input_tensor_->IsConst());
-  input1_ptr_str_ = allocator_->GetRuntimeAddr(filter_tensor_, filter_tensor_->IsConst());
-  output_ptr_str_ = allocator_->GetRuntimeAddr(output_tensor_);
+  input0_ptr_str_ = GetTensorAddr(input_tensor_, dynamic_mem_manager_, allocator_);
+  input1_ptr_str_ = GetTensorAddr(filter_tensor_, dynamic_mem_manager_, allocator_);
+  output_ptr_str_ = GetTensorAddr(output_tensor_, dynamic_mem_manager_, allocator_);
   NNaclFp32Serializer code;
   Collect(context,
           {
@@ -147,7 +157,7 @@ int ArithmeticFP16Coder::DoCode(CoderContext *const context) {
     code.CodeStruct("in1_broadcast_info", broadcast_info);
     auto temp = output_ptr_str_;
     if (input0_ptr_str_ == output_ptr_str_) {
-      temp = allocator_->GetRuntimeAddr(static_cast<float16 *>(broadcast_temp_));
+      temp = broadcast_temp_str_;
     }
     code.CodeFunction("BroadcastToSize16", input1_ptr_str_, "&in1_broadcast_info", temp);
     input1_ptr_str_ = temp;

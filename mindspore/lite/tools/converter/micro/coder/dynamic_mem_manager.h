@@ -35,9 +35,12 @@ class DynamicMemManager {
 
   std::string GetVarTensorAddr(const Tensor *tensor) const;
   std::string AllocWorkSpace(size_t size, int index);
+  std::string AllocWorkSpace(size_t size);
+
+  const std::vector<size_t> &GetBufferSizes() const { return buffer_sizes_; }
+  const std::vector<size_t> &GetWorkSpaces() const { return workspaces_; }
   const std::map<int, std::vector<size_t>> &GetOffsetAllScenes() { return offsets_all_scenes_; }
-  const std::vector<size_t> GetBufferSizes() { return buffer_sizes_; }
-  const std::vector<size_t> GetWorkSpaces() { return workspaces_; }
+  void SetIndex(int index) { index_ = index; }
 
  private:
   int AllocDynamicMemCore(const std::vector<std::unique_ptr<OperatorCoder>> &nodes,
@@ -47,6 +50,7 @@ class DynamicMemManager {
   std::map<const Tensor *, std::string> graph_inputs_;
   std::vector<size_t> buffer_sizes_;
   std::vector<size_t> workspaces_;
+  int index_{0};
 };
 }  // namespace mindspore::lite::micro
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_DYNAMIC_MEM_MANAGER_H_

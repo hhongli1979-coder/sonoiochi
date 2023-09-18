@@ -35,14 +35,14 @@ class ArithmeticFP16Coder final : public ArithmeticFP32Coder {
 
  private:
   int Prepare(CoderContext *const context) override;
-
   int ReSize(CoderContext *const context) override;
-
   void InitFunTable() override;
-
   int ExecuteCode(const std::string &input0, const std::string &input1, const std::string &output, int size,
                   CoderContext *const context, NNaclFp32Serializer *const code);
+
+ private:
   void *broadcast_temp_;
+  std::string broadcast_temp_str_;
 };
 }  // namespace mindspore::lite::micro::nnacl
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP16_ARITHMETIC_FP16_CODER_H_

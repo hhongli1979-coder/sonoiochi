@@ -103,7 +103,7 @@ class ArithmeticFP32Coder : public OperatorCoder {
 
   virtual void InitFunTable();
 
-  virtual int ReSize(CoderContext *const context);
+  int ReSize(CoderContext *const context) override;
 
   virtual void InitRunFunction(int primitive_type);
 
