@@ -34,7 +34,9 @@ class TransposeFp16Coder final : public TransposeFp32Coder {
   int DoCode(CoderContext *const context) override;
 
  private:
+  int ReSize(CoderContext *const context) override;
   int ResetStatus() override;
+  int CopyInputToOutput(CoderContext *const context);
 };
 }  // namespace mindspore::lite::micro::nnacl
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP16_TRANSPOSE_FP16_CODER_H_

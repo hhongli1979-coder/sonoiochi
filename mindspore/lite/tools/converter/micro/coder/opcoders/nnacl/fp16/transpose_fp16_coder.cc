@@ -20,63 +20,23 @@
 #include "coder/opcoders/serializers/nnacl_serializer/nnacl_fp32_serializer.h"
 #include "coder/opcoders/file_collector.h"
 #include "coder/opcoders/parallel.h"
-#include "coder/utils/common.h"
+#include "coder/utils/coder_utils.h"
 
 using mindspore::schema::PrimitiveType_Transpose;
 namespace mindspore::lite::micro::nnacl {
 int TransposeFp16Coder::Prepare(CoderContext *const context) {
   if (input_tensor_->data_type() != kNumberTypeFloat16) {
     MS_LOG(INFO) << "Input tensor data type is invalid";
-    return lite::RET_INPUT_PARAM_INVALID;
+    return RET_INPUT_PARAM_INVALID;
   }
   thread_num_ = 1;
-  MS_CHECK_RET_CODE(Init(), "init failed");
-  return RET_OK;
+  if (param_->perm_size_ > INT32_MAX) {
+    return RET_PARAM_INVALID;
+  }
+  return TransposeFp32Coder::Prepare(context);
 }
 
-int TransposeFp16Coder::ResetStatus() {
-  auto in_shape = input_tensors_[FIRST_INPUT]->shape();
-  if (in_shape.size() > MAX_TRANSPOSE_DIM_SIZE) {
-    MS_LOG(ERROR) << "input shape out of range.";
-    return RET_ERROR;
-  }
-  int trans_nd[MAX_TRANSPOSE_DIM_SIZE] = {0, 2, 1};
-  int *perm_data{nullptr};
-  if (in_shape.size() != static_cast<size_t>(param_->num_axes_)) {
-    perm_data = trans_nd;
-    if (in_shape.size() == C3NUM && param_->num_axes_ == C4NUM) {
-      param_->num_axes_ = C3NUM;
-    }
-    if (param_->num_axes_ == 0) {
-      for (int i = 0; i < static_cast<int>(in_shape.size()); ++i) {
-        trans_nd[i] = static_cast<int>(in_shape.size()) - 1 - i;
-      }
-      param_->num_axes_ = static_cast<int>(in_shape.size());
-    }
-  } else {
-    if (input_tensors_.size() != C2NUM) {
-      MS_LOG(ERROR) << "input tensors size is not equal to 2.";
-      return RET_ERROR;
-    }
-    auto perm_tensor = input_tensors_.at(SECOND_INPUT);
-    if (perm_tensor->data_type() != kNumberTypeInt32) {
-      MS_LOG(ERROR) << "Unsupported type id: " << perm_tensor->data_type() << " of perm tensor.";
-      return RET_ERROR;
-    }
-    perm_data = reinterpret_cast<int *>(perm_tensor->data());
-    MSLITE_CHECK_PTR(perm_data);
-    std::vector<int> perm(perm_data, perm_data + input_tensors_[SECOND_INPUT]->ElementsNum());
-    if (perm.size() != std::unordered_set<int>(perm.cbegin(), perm.cend()).size()) {
-      MS_LOG(ERROR) << "Invalid perm, the same element exits in perm.";
-      return RET_ERROR;
-    }
-  }
-  MS_CHECK_TRUE_MSG(param_->num_axes_ <= MAX_TRANSPOSE_DIM_SIZE, RET_ERROR, "transpose perm is invalid.");
-  for (int i = 0; i < param_->num_axes_; ++i) {
-    param_->perm_[i] = perm_data[i];
-  }
-  return RET_OK;
-}
+int TransposeFp16Coder::ReSize(CoderContext *const context) { return TransposeFp32Coder::ReSize(context); }
 
 int TransposeFp16Coder::DoCode(CoderContext *const context) {
   Collect(context,
@@ -89,26 +49,40 @@ int TransposeFp16Coder::DoCode(CoderContext *const context) {
             "transpose_fp16.c",
           });
 
-  NNaclFp32Serializer code;
-  if (input_tensor_->data() != output_tensor_->data()) {
-    code.CodeFunction("memcpy", output_tensor_, input_tensor_, input_tensor_->Size());
-    context->AppendCode(code.str());
+  if (!is_valid_) {
+    return CopyInputToOutput(context);
   }
-
+  NNaclFp32Serializer code;
   auto out_shape = output_tensor_->shape();
   dims_ = static_cast<int>(out_shape.size());
   code.CodeArray("output_shape", out_shape.data(), dims_, true);
   code.CodeStruct("trans_param", *param_);
+  std::string input_str = GetTensorAddr(input_tensor_, dynamic_mem_manager_, allocator_);
+  std::string output_str = GetTensorAddr(output_tensor_, dynamic_mem_manager_, allocator_);
   if (param_->num_axes_ > DIMENSION_6D) {
-    code.CodeFunction("TransposeDimsFp16", input_tensor_, output_tensor_, "output_shape", "trans_param.perm_",
+    code.CodeFunction("TransposeDimsFp16", input_str, output_str, "output_shape", "trans_param.perm_",
                       "trans_param.strides_", "trans_param.out_strides_", "trans_param.num_axes_", kDefaultTaskId,
                       kDefaultThreadNum);
   } else {
-    code.CodeFunction("DoTransposeFp16", input_tensor_, output_tensor_, "output_shape", "trans_param.perm_",
+    code.CodeFunction("DoTransposeFp16", input_str, output_str, "output_shape", "trans_param.perm_",
                       "trans_param.strides_", "trans_param.out_strides_", "trans_param.data_num_",
                       "trans_param.num_axes_");
   }
   context->AppendCode(code.str());
+  return RET_OK;
+}
+
+int TransposeFp16Coder::CopyInputToOutput(CoderContext *const context) {
+  NNaclFp32Serializer code;
+  CHECK_NULL_RETURN(input_tensor_->data());
+  CHECK_NULL_RETURN(output_tensor_->data());
+  MS_CHECK_FALSE(input_tensor_->Size() == 0, RET_ERROR);
+  std::string input_str = GetTensorAddr(input_tensor_, dynamic_mem_manager_, allocator_);
+  std::string output_str = GetTensorAddr(output_tensor_, dynamic_mem_manager_, allocator_);
+  if (input_tensor_->data() != output_tensor_->data()) {
+    code.CodeFunction("memcpy", output_str, input_str, input_tensor_->Size());
+    context->AppendCode(code.str());
+  }
   return RET_OK;
 }
 
