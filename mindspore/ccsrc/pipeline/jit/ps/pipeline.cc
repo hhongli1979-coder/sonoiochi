@@ -1198,7 +1198,7 @@ void CheckInterpretNodeLineInfos() {
   ss << "----------------------------------------\n";
   size_t num = 1;
   for (const auto &node : py_interpret_nodes) {
-    const auto line_info = trace::GetDebugInfo(node->debug_info());
+    const auto line_info = trace::GetDebugInfoStr(node->debug_info());
     ss << "# No. " << num << ":\n" << line_info << "\n";
     ++num;
   }
@@ -1234,7 +1234,7 @@ void CheckInterpretNodeLineInfos() {
     } else {
       ss << "Node: " << node->DebugString() << "\n\n";
     }
-    const auto line_info = trace::GetDebugInfo(node->debug_info());
+    const auto line_info = trace::GetDebugInfoStr(node->debug_info());
     ss << line_info << "\n";
     ++num;
   }
@@ -1334,9 +1334,9 @@ void Pipeline::Run() {
       (void)profiler::CollectHostInfo(kCompiler, action.first, action.first, 0, 0, 0);
       bool result = true;
       ProfileExecute(MsProfile::GetProfile()->Step(action.first), [&result, &action, this]() {
-        MS_LOG(INFO) << "Status record: start " << action.first << " action.";
+        MS_LOG(ERROR) << "Status record: start " << action.first << " action.";
         result = action.second(resource_);
-        MS_LOG(INFO) << "Status record: end " << action.first << " action.";
+        MS_LOG(ERROR) << "Status record: end " << action.first << " action.";
       });
       (void)profiler::CollectHostInfo(kCompiler, action.first, action.first, 0, 0, 1);
       ProcessStatus::GetInstance().RecordEnd();

@@ -62,7 +62,7 @@ std::string GetErrorFormatMessage(const AnfNodePtr &node, const std::string &com
   err_buf << "Wrong comment format for JIT type annotation: '" << comment
           << "'.\ne.g. '# @jit.typing: () -> tensor_type[int32]' or:"
           << "\n---\n\tdtype_var = ms.int32\n\t# @jit.typing: () -> tensor_type[{dtype_var}]\n\t...\n---\n\n"
-          << trace::GetDebugInfo(node->debug_info());
+          << trace::GetDebugInfoStr(node->debug_info());
   return err_buf.str();
 }
 
@@ -205,7 +205,7 @@ TypePtr HandleContainerTypeForAnnotation(const std::string &dtype_str, const std
     if (!dtype->isa<Number>()) {
       MS_LOG(EXCEPTION) << "Cannot get dtype for by input string: '" << dtype_str << "', for '" << container_type_str
                         << "'\n"
-                        << trace::GetDebugInfo(node->debug_info());
+                        << trace::GetDebugInfoStr(node->debug_info());
     }
     container_type->cast<TensorTypePtr>()->set_element(dtype);
   } else if (container_type->isa<Tuple>() || container_type->isa<List>()) {  // Handle list_/tuple_ type.
@@ -213,7 +213,7 @@ TypePtr HandleContainerTypeForAnnotation(const std::string &dtype_str, const std
     if (!dtype->isa<Number>() && !dtype->isa<TensorType>()) {
       MS_LOG(EXCEPTION) << "Cannot get element type for by input string: '" << dtype_str << "', for '"
                         << container_type_str << "'\n"
-                        << trace::GetDebugInfo(node->debug_info());
+                        << trace::GetDebugInfoStr(node->debug_info());
     }
     if (container_type->isa<Tuple>()) {
       container_type->cast<TuplePtr>()->set_elements(TypePtrList({dtype}));
