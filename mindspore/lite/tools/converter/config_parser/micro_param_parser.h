@@ -37,6 +37,9 @@ class MicroParamParser {
   STATUS ParseProjName(const std::string &debug_mode, micro::MicroParam *micro_param);
   STATUS ParseKeepOriginalWeight(const std::string &keep_weight, micro::MicroParam *micro_param);
   STATUS ParseChangeableWeightsName(const std::string &changeable_weights_name, micro::MicroParam *micro_param);
+  STATUS ParseGraphInputsShapeTemplate(const std::string &graph_inputs_shape_template,
+                                       const std::map<std::string, std::string> &dynamic_symbols_map,
+                                       micro::MicroParam *micro_param);
 };
 }  // namespace lite
 }  // namespace mindspore

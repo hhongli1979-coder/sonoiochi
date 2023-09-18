@@ -115,6 +115,77 @@ STATUS MicroParamParser::ParseChangeableWeightsName(const std::string &changeabl
   return RET_OK;
 }
 
+STATUS MicroParamParser::ParseGraphInputsShapeTemplate(const std::string &graph_inputs_shape_template,
+                                                       const std::map<std::string, std::string> &dynamic_symbols_map,
+                                                       micro::MicroParam *micro_param) {
+  MS_LOG(DEBUG) << "Micro record graph inputs shape template: " << graph_inputs_shape_template;
+  if (!graph_inputs_shape_template.empty()) {
+    auto graph_inputs_shape_vec = SplitStringToVector(graph_inputs_shape_template, ':');
+    std::vector<std::vector<string>> graph_inputs_shape;
+    for (const auto &graph_input_shape : graph_inputs_shape_vec) {
+      auto input_shape_vec = SplitStringToVector(graph_input_shape, ',');
+      graph_inputs_shape.push_back(input_shape_vec);
+    }
+    micro_param->graph_inputs_template = graph_inputs_shape;
+    micro_param->graph_inputs_shape_infos.resize(graph_inputs_shape_vec.size());
+    std::map<std::string, std::vector<int>> symbols_to_num;
+    std::map<std::string, int> symbols_index;
+    std::vector<std::string> symbols;
+    std::vector<size_t> symbols_size;
+    int index = 0;
+    size_t scene_num = 1;
+    for (const auto &item : dynamic_symbols_map) {
+      symbols_index[item.first] = index++;
+      symbols.push_back(item.first);
+      auto num_str_list = SplitStringToVector(item.second, ',');
+      for (const auto &num_str : num_str_list) {
+        if (!IsNumber(num_str) || std::stoi(num_str) <= 0) {
+          MS_LOG(ERROR) << "Micro param invalid, dynamic symbol must be all positive ints.";
+          return RET_INPUT_PARAM_INVALID;
+        }
+        symbols_to_num[item.first].push_back(std::stoi(num_str));
+      }
+      if (symbols_to_num[item.first].empty()) {
+        MS_LOG(ERROR) << "Micro param invalid, dynamic symbol must have value.";
+        return RET_INPUT_PARAM_INVALID;
+      }
+      symbols_size.push_back(symbols_to_num[item.first].size());
+      scene_num *= symbols_to_num[item.first].size();
+    }
+    micro_param->dynamic_symbols = symbols;
+    micro_param->dynamic_symbols_num = symbols_size;
+    std::vector<size_t> post_multi(symbols.size(), 1);
+    for (int i = static_cast<int>(post_multi.size()) - C2NUM; i >= 0; --i) {
+      post_multi[i] = post_multi[i + 1] * symbols_size[i + 1];
+    }
+    std::vector<int> real_num(symbols.size());
+    for (size_t i = 0; i < scene_num; ++i) {
+      size_t remain = i;
+      for (size_t j = 0; j < symbols.size(); ++j) {
+        real_num[j] = remain / post_multi[j];
+        remain %= post_multi[j];
+      }
+      for (size_t j = 0; j < graph_inputs_shape.size(); ++j) {
+        const auto &input_template = graph_inputs_shape[j];
+        std::vector<int> input_shape;
+        for (const auto &dim : input_template) {
+          if (IsNumber(dim)) {
+            input_shape.push_back(std::stoi(dim));
+            continue;
+          }
+          if (symbols_index.find(dim) == symbols_index.end()) {
+            MS_LOG(ERROR) << "Dynamic symbol cannot find real num.";
+            return RET_INPUT_PARAM_INVALID;
+          }
+          input_shape.push_back(symbols_to_num[dim][real_num[symbols_index[dim]]]);
+        }
+        micro_param->graph_inputs_shape_infos[j].push_back(input_shape);
+      }
+    }
+  }
+  return RET_OK;
+}
+
 STATUS MicroParamParser::ParseMicroParam(const MicroParamString &micro_param_string, micro::MicroParam *micro_param) {
   CHECK_NULL_RETURN(micro_param);
   if (ParseTarget(micro_param_string.target, micro_param) != RET_OK) {
@@ -154,6 +225,11 @@ STATUS MicroParamParser::ParseMicroParam(const MicroParamString &micro_param_str
     return RET_INPUT_PARAM_INVALID;
   }
   if (ParseChangeableWeightsName(micro_param_string.changeable_weights_name, micro_param) != RET_OK) {
+    MS_LOG(ERROR) << "Parse changeable_weights_name failed, the val: " << micro_param_string.changeable_weights_name;
+    return RET_INPUT_PARAM_INVALID;
+  }
+  if (ParseGraphInputsShapeTemplate(micro_param_string.graph_inputs_shape_template,
+                                    micro_param_string.dynamic_symbols_map, micro_param) != RET_OK) {
     MS_LOG(ERROR) << "Parse changeable_weights_name failed, the val: " << micro_param_string.changeable_weights_name;
     return RET_INPUT_PARAM_INVALID;
   }

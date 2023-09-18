@@ -487,8 +487,12 @@ int ConfigFileParser::ParseConfigParam(std::map<std::string, std::map<std::strin
 }
 
 int ConfigFileParser::SetMapData(const std::map<std::string, std::string> &input_map,
-                                 const std::map<std::string, std::string &> &parse_map, const std::string &section) {
+                                 const std::map<std::string, std::string &> &parse_map, const std::string &section,
+                                 const std::set<std::string> &dynamic_key) {
   for (const auto &map : input_map) {
+    if (dynamic_key.find(map.first) != dynamic_key.end()) {
+      continue;
+    }
     if (parse_map.find(map.first) == parse_map.end()) {
       MS_LOG(ERROR) << "INPUT ILLEGAL: `" << map.first << "` is not supported in "
                     << "[" << section << "]";
@@ -637,6 +641,27 @@ int ConfigFileParser::ParseAclOptionCfgString(const std::map<std::string, std::m
 int ConfigFileParser::ParseMicroParamString(const std::map<std::string, std::map<std::string, std::string>> &maps) {
   if (maps.find(kMicroParam) != maps.end()) {
     const auto &map = maps.at(kMicroParam);
+    const std::string graph_inputs_shape_template = "graph_inputs_shape_template";
+    std::set<std::string> dynamic_symbols;
+    if (map.find(graph_inputs_shape_template) != map.end()) {
+      const auto &shape_template = map.at(graph_inputs_shape_template);
+      auto graph_inputs_shape_vec = SplitStringToVector(shape_template, ':');
+      for (const auto &graph_input_shape : graph_inputs_shape_vec) {
+        auto graph_input_shape_vec = SplitStringToVector(graph_input_shape, ',');
+        for (const auto &shape : graph_input_shape_vec) {
+          if (!IsNumber(shape)) {
+            dynamic_symbols.insert(shape);
+          }
+        }
+      }
+    }
+    for (auto key : dynamic_symbols) {
+      if (map.find(key) == map.end()) {
+        MS_LOG(ERROR) << "Dynamic symbol cannot be found.";
+        return RET_INPUT_PARAM_INVALID;
+      }
+      micro_param_string_.dynamic_symbols_map[key] = map.at(key);
+    }
     std::map<std::string, std::string &> parse_map{
       {"target", micro_param_string_.target},
       {"codegen_mode", micro_param_string_.codegen_mode},
@@ -646,8 +671,9 @@ int ConfigFileParser::ParseMicroParamString(const std::map<std::string, std::map
       {"save_path", micro_param_string_.save_path},
       {"project_name", micro_param_string_.project_name},
       {"keep_original_weight", micro_param_string_.keep_original_weight},
-      {"changeable_weights_name", micro_param_string_.changeable_weights_name}};
-    return SetMapData(map, parse_map, kMicroParam);
+      {"changeable_weights_name", micro_param_string_.changeable_weights_name},
+      {"graph_inputs_shape_template", micro_param_string_.graph_inputs_shape_template}};
+    return SetMapData(map, parse_map, kMicroParam, dynamic_symbols);
   }
   return RET_OK;
 }
