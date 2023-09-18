@@ -51,10 +51,9 @@ int MatMulFP16Coder::InitBShape() {
 }
 
 int MatMulFP16Coder::Prepare(CoderContext *const context) {
-  CalculateOutBatchSize();
-  if (input_tensor_->data_type() != kNumberTypeFloat16) {
-    MS_LOG(INFO) << "Input tensor data type is invalid";
-    return RET_INPUT_PARAM_INVALID;
+  for (size_t i = 0; i < input_tensors_.size(); ++i) {
+    MS_CHECK_TRUE_MSG(input_tensors_[i]->data_type() == kNumberTypeFloat16, RET_INPUT_PARAM_INVALID,
+                      "Input tensor data type should be fp16, now is " << input_tensors_[i]->data_type());
   }
   MatMulParameter *matmul_param = reinterpret_cast<MatMulParameter *>(parameter_);
   params_.act_type_ = matmul_param->act_type_;
@@ -72,6 +71,17 @@ int MatMulFP16Coder::Prepare(CoderContext *const context) {
   params_.a_const_ = (input_tensor_->data() != nullptr);
   params_.b_const_ = (filter_tensor_->data() != nullptr);
   MS_CHECK_RET_CODE(MatMulFP16BaseCoder::Prepare(context), "MatMulFP16Coder prepare failed");
+  return RET_OK;
+}
+
+int MatMulFP16Coder::ReSize(CoderContext *const context) {
+  // if dynamic shape scene, opcoder need to do infer shape first
+  if (dynamic_mem_manager_ != nullptr) {
+    auto ret = DoInferShape();
+    MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "Matmul fp16 do infer shape failed!");
+  }
+  CalculateOutBatchSize();
+  MS_CHECK_RET_CODE(MatMulFP16BaseCoder::ReSize(context), "MatMulFP16Coder resize failed");
   return RET_OK;
 }
 

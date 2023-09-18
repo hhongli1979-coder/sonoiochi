@@ -36,6 +36,8 @@ class Convolution1x1FP16Coder final : public Conv2DBaseCoder {
 
   int Prepare(CoderContext *const context) override;
 
+  int ReSize(CoderContext *const context) override;
+
   int DoCode(CoderContext *const context) override;
 
   ~Convolution1x1FP16Coder() override;

@@ -28,7 +28,7 @@
 using mindspore::schema::PrimitiveType_MatMulFusion;
 
 namespace mindspore::lite::micro::nnacl {
-int MatMulFP32BaseCoder::ReSize() {
+int MatMulFP32BaseCoder::ReSize(CoderContext *const context) {
   if (support_parallel_) {
     thread_num_ = 1;
   }

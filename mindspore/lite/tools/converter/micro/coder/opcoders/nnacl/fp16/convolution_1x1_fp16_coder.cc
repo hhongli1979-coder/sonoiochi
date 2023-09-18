@@ -20,6 +20,7 @@
 #include "nnacl/fp32/winograd_utils.h"
 #include "coder/opcoders/file_collector.h"
 #include "coder/opcoders/parallel.h"
+#include "coder/utils/coder_utils.h"
 
 namespace mindspore::lite::micro::nnacl {
 int Convolution1x1FP16Coder::Prepare(CoderContext *const context) {
@@ -48,6 +49,12 @@ int Convolution1x1FP16Coder::Prepare(CoderContext *const context) {
   pack_input_size_ = matmul_param_->row_align_ * matmul_param_->deep_ * DataTypeSize(data_type_);
   pack_input_ = allocator_->Malloc(data_type_, pack_input_size_, kWorkspace);
   MS_CHECK_PTR(pack_input_);
+  return RET_OK;
+}
+
+int Convolution1x1FP16Coder::ReSize(CoderContext *const context) {
+  conv_param_->input_batch_ = input_tensor_->Batch();
+  conv_param_->output_batch_ = output_tensor_->Batch();
   return RET_OK;
 }
 
@@ -167,8 +174,8 @@ int Convolution1x1FP16Coder::DoCode(CoderContext *const context) {
   CollectFilesForFunc(context);
   NNaclFp32Serializer code;
   auto tmp_input_str = MemoryAllocator::GetInstance()->GetRuntimeAddr(static_cast<float16 *>(tmp_input_));
-  auto input_str = MemoryAllocator::GetInstance()->GetRuntimeAddr(input_tensor_);
-  auto output_str = MemoryAllocator::GetInstance()->GetRuntimeAddr(output_tensor_);
+  auto input_str = GetTensorAddr(input_tensor_, dynamic_mem_manager_, allocator_);
+  auto output_str = GetTensorAddr(output_tensor_, dynamic_mem_manager_, allocator_);
   output_ptr_ = output_str + " + batch_index * " + std::to_string(matmul_param_->row_ * matmul_param_->col_);
   auto packed_weight_str = MemoryAllocator::GetInstance()->GetRuntimeAddr(static_cast<float16 *>(packed_weight_));
   auto pack_input_str = MemoryAllocator::GetInstance()->GetRuntimeAddr(static_cast<float16 *>(pack_input_));

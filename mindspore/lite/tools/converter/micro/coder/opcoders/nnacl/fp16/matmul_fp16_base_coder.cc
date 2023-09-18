@@ -21,6 +21,7 @@
 #include "coder/opcoders/file_collector.h"
 #include "coder/opcoders/nnacl/dequant/de_quant.h"
 #include "base/float16.h"
+#include "coder/utils/coder_utils.h"
 
 using mindspore::schema::PrimitiveType_MatMulFusion;
 
@@ -47,6 +48,9 @@ int MatMulFP16BaseCoder::InitBufferA() {
   }
   a_pack_ptr_size_ =
     static_cast<size_t>(params_.a_batch_ * params_.row_align_ * params_.deep_ * DataTypeSize(data_type_));
+  if (dynamic_mem_manager_ != nullptr) {
+    return RET_OK;
+  }
   if (params_.a_const_) {
     a_pack_ptr_ = allocator_->GetSharedWeightAddr(input_tensor_);
     if (a_pack_ptr_ == nullptr) {
@@ -92,10 +96,13 @@ std::string MatMulFP16BaseCoder::InitMatrixA(NNaclFp32Serializer *const code, NN
   if (vec_matmul_) {
     return allocator_->GetRuntimeAddr(input_tensor_, input_tensor_->IsConst());
   }
-  std::string input_a_str = allocator_->GetRuntimeAddr(input_tensor_);
+  std::string input_a_str = GetTensorAddr(input_tensor_, dynamic_mem_manager_, allocator_);
   std::string input_a_pack_str = allocator_->GetRuntimeAddr(static_cast<float16 *>(a_pack_ptr_));
+  if (dynamic_mem_manager_ != nullptr) {
+    input_a_pack_str = dynamic_mem_manager_->AllocWorkSpace(a_pack_ptr_size_);
+  }
   if (params_.a_const_) {
-    init_code->CodeBufferOffsetExpression(a_pack_ptr_, context->weight_name(), context->weight_offset_name(),
+    init_code->CodeBufferOffsetExpression(input_a_pack_str, context->weight_name(), context->weight_offset_name(),
                                           context->weight_size_name(), a_pack_ptr_size_);
     *w_buf = *w_buf + a_pack_ptr_size_;
   }
@@ -203,7 +210,10 @@ int MatMulFP16BaseCoder::Prepare(CoderContext *const context) {
   if (target_ == kARM64) {
     row_tile_ = C4NUM;
   }
+  return RET_OK;
+}
 
+int MatMulFP16BaseCoder::ReSize(CoderContext *const context) {
   auto ret = InitAShape();
   MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "init A-metrics' info failed");
   ret = InitBShape();
@@ -263,7 +273,7 @@ int MatMulFP16BaseCoder::DoCode(CoderContext *const context) {
   auto bias_str = InitBiasData(&init_code, context, &w_buf_size);
   auto input_a_str = InitMatrixA(&code, &init_code, context, &w_buf_size);
   auto input_b_str = InitMatrixB(&code, &init_code, context, &w_buf_size);
-  auto output_str = allocator_->GetRuntimeAddr(output_tensor_);
+  auto output_str = GetTensorAddr(output_tensor_, dynamic_mem_manager_, allocator_);
   code << "    for (int i = 0; i < " << params_.batch << "; ++i) {\n";
   if (vec_matmul_) {
     code << "      const float16_t *batch_a_ptr = " << input_a_str << " + i * " << params_.deep_ << ";\n";

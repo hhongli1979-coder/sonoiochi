@@ -25,6 +25,7 @@
 #include "coder/opcoders/parallel.h"
 #include "src/common/version_manager.h"
 #include "base/float16.h"
+#include "coder/utils/coder_utils.h"
 
 using mindspore::schema::PrimitiveType_Conv2DFusion;
 namespace mindspore::lite::micro::nnacl {
@@ -121,8 +122,8 @@ int ConvolutionFP16Coder::DoCode(CoderContext *const context) {
   auto packed_input_str = MemoryAllocator::GetInstance()->GetRuntimeAddr(static_cast<float16 *>(packed_input_));
   auto col_major_input_str = MemoryAllocator::GetInstance()->GetRuntimeAddr(static_cast<float16 *>(col_major_input_));
   auto packed_weight_str = MemoryAllocator::GetInstance()->GetRuntimeAddr(static_cast<float16 *>(packed_weight_));
-  auto input_str = MemoryAllocator::GetInstance()->GetRuntimeAddr(input_tensor_);
-  auto output_str = MemoryAllocator::GetInstance()->GetRuntimeAddr(output_tensor_);
+  auto input_str = GetTensorAddr(input_tensor_, dynamic_mem_manager_, allocator_);
+  auto output_str = GetTensorAddr(output_tensor_, dynamic_mem_manager_, allocator_);
   code.CodeFunction("memset", packed_input_str, "0", packed_input_size_);
   code.CodeFunction("memset", col_major_input_str, "0", col_major_input_size_);
   code.CodeStruct("conv_parameter", *conv_param_);

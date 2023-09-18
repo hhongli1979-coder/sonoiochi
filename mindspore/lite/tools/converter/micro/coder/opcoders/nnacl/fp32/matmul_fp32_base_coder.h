@@ -35,7 +35,7 @@ class MatMulFP32BaseCoder : public OperatorCoder {
 
   int DoCode(CoderContext *const context) override;
 
-  virtual int ReSize();
+  int ReSize(CoderContext *const context) override;
 
  protected:
   void ResizeParameter();

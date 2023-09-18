@@ -31,12 +31,18 @@
 using mindspore::schema::PrimitiveType_Conv2DFusion;
 namespace mindspore::lite::micro::nnacl {
 int ConvDelegateFP16Coder::Prepare(CoderContext *const context) {
-  if (input_tensor_->data_type() != kNumberTypeFloat16) {
-    MS_LOG(ERROR) << "Tensor data type is invalid";
-    return lite::RET_INPUT_PARAM_INVALID;
+  for (size_t i = 0; i < input_tensors_.size(); ++i) {
+    MS_CHECK_TRUE_MSG(input_tensors_[i]->data_type() == kNumberTypeFloat16, RET_INPUT_PARAM_INVALID,
+                      "Input tensor data type should be fp16, now is " << input_tensors_[i]->data_type());
   }
+  for (size_t i = 0; i < output_tensors_.size(); ++i) {
+    MS_CHECK_TRUE_MSG(output_tensors_[i]->data_type() == kNumberTypeFloat16, RET_INPUT_PARAM_INVALID,
+                      "Output tensor data type should be fp16, now is " << output_tensors_[i]->data_type());
+  }
+  conv_param_ = reinterpret_cast<ConvParameter *>(parameter_);
+  MS_CHECK_PTR(conv_param_);
   // Update shape info of input and output
-  SetInputOutputShapeInfo(reinterpret_cast<ConvParameter *>(parameter_), input_tensor_, output_tensor_);
+  SetInputOutputStaticInfo(conv_param_, input_tensor_, output_tensor_);
   if (conv_coder_ == nullptr) {
     // need to select actual execute coder here
     conv_coder_ =
@@ -57,6 +63,20 @@ int ConvDelegateFP16Coder::Prepare(CoderContext *const context) {
     conv_coder_->set_parameter(reinterpret_cast<OpParameter *>(op_parameter));
   }
   return conv_coder_->Prepare(context);
+}
+
+int ConvDelegateFP16Coder::ReSize(CoderContext *const context) {
+  // if dynamic shape scene, opcoder need to do infer shape first
+  if (dynamic_mem_manager_ != nullptr) {
+    auto ret = DoInferShape();
+    MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "Reshape do infer shape failed!");
+  }
+  conv_param_->input_batch_ = input_tensor_->Batch();
+  conv_param_->output_batch_ = output_tensor_->Batch();
+  if (conv_coder_ != nullptr) {
+    return conv_coder_->ReSize(context);
+  }
+  return RET_OK;
 }
 
 int ConvDelegateFP16Coder::DoCode(CoderContext *const context) { return conv_coder_->DoCode(context); }
