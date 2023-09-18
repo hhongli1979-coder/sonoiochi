@@ -32,6 +32,7 @@
 #include "pipeline/jit/ps/static_analysis/prim.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/debug/trace.h"
+#include "include/common/fallback.h"
 
 namespace mindspore {
 namespace validator {
@@ -231,6 +232,10 @@ void Validate(const FuncGraphPtr &func_graph) {
     CheckAssignReturnValue(node);
     while (IsPrimitiveCNode(node, prim::kPrimReturn) || IsPrimitiveCNode(node, prim::kPrimDepend)) {
       node = node->cast_ptr<CNode>()->input(1);
+    }
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kStrict);
+    if (allow_fallback_runtime && IsValueNode<None>(node)) {
+      MS_LOG(EXCEPTION) << "None is not supported in JIT strict mode. " << trace::GetDebugInfo(node->debug_info());
     }
     if (IsValueNode<ValueTuple>(node)) {
       CheckValueTuple(node);

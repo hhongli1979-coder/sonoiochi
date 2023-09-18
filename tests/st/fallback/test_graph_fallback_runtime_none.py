@@ -858,3 +858,54 @@ def test_none_in_nest_tuple_list_control_flow():
     x = ms.Tensor(10)
     out = func(x)
     assert out == (None, (None, [x, None]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_function_has_not_return_in_strict_mode():
+    """
+    Feature: Support None.
+    Description: Support has no return function.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo():
+        x = 3
+        print(x)
+
+    with pytest.raises(RuntimeError) as error_info:
+        context.set_context(mode=context.GRAPH_MODE, jit_syntax_level=ms.STRICT)
+        res = foo()
+        print("res:", res)
+    assert "None is not supported in JIT strict mode." in str(error_info.value)
+    context.set_context(mode=context.GRAPH_MODE, jit_syntax_level=ms.LAX)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_none_is_return_of_sub_graph_in_strict_mode():
+    """
+    Feature: Support None.
+    Description: Support None is the return of sub_graph.
+    Expectation: No exception.
+    """
+    class RaiseNet(nn.Cell):
+        def inner_func(self, x):  # pylint: disable=R1711
+            if x == 2:
+                raise ValueError("The input should not be ", x)
+
+        def construct(self, x):
+            self.inner_func(x)
+            return x
+
+    with pytest.raises(RuntimeError) as error_info:
+        context.set_context(mode=context.GRAPH_MODE, jit_syntax_level=ms.STRICT)
+        net = RaiseNet()
+        res = net(Tensor(1))
+        print("res:", res)
+        assert res.asnumpy() == 1
+    assert "None is not supported in JIT strict mode." in str(error_info.value)
+    context.set_context(mode=context.GRAPH_MODE, jit_syntax_level=ms.LAX)
