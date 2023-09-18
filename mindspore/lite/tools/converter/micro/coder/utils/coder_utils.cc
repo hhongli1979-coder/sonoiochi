@@ -166,4 +166,11 @@ std::string AccumulateShape(const std::vector<std::string> &shape_template) {
   }
   return accumulate_shape;
 }
+
+std::string GetTensorAddr(lite::Tensor *tensor, DynamicMemManager *dynamic_mem_manager, MemoryAllocator *allocator) {
+  if (tensor->IsConst() || dynamic_mem_manager == nullptr) {
+    return allocator->GetRuntimeAddr(tensor);
+  }
+  return dynamic_mem_manager->GetVarTensorAddr(tensor);
+}
 }  // namespace mindspore::lite::micro
