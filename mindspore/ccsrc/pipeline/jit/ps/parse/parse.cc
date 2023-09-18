@@ -931,7 +931,7 @@ AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object
   }
   // Call the process function
   const std::string &node_type_name = node_type->node_name();
-  MS_LOG(DEBUG) << "Ast node is " << node_type_name << ", location:" << GetLocation(node)->ToString();
+  MS_LOG(ERROR) << "Ast node is " << node_type_name << ", location:" << GetLocation(node)->ToString();
   if (expr_method_map_.count(node_type_name) != 0) {
     auto expr_node = (this->*expr_method_map_[node_type_name])(block, node);
     MS_LOG(DEBUG) << "Get parsed anf node:" << expr_node->DebugString();
@@ -1698,8 +1698,8 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
       loc = top->location();
     }
   }
-  MS_LOG(ERROR) << "Process ast Call, loc: " << loc->ToString();
-  TraceGuard trace_guard(std::make_shared<TraceCall>(std::make_shared<DebugInfo>(loc)));
+  // MS_LOG(ERROR) << "Process ast Call, loc: " << loc->ToString();
+  // TraceGuard trace_guard(std::make_shared<TraceCall>(std::make_shared<DebugInfo>(loc)));
   // Process function call
   py::object function_ast_node = python_adapter::GetPyObjAttr(node, "func");
   py::list args = python_adapter::GetPyObjAttr(node, "args");

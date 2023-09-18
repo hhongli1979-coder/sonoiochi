@@ -72,7 +72,6 @@ std::string Location::DebugString() const {
   ss << "\tline_end_: " << line_end_ << ",\n";
   ss << "\tcolumn_: " << column_ << ",\n";
   ss << "\tcolumn_end_: " << column_end_ << ",\n";
-  ss << "\texpr_src_: " << expr_src_ << ",\n";
   ss << "\tcomments_: " << comments_ << "\n";
   ss << "}\n";
   return ss.str();

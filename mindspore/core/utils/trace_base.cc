@@ -49,8 +49,10 @@ std::vector<DebugInfoPtr> GetSourceCodeDebugInfoVec(DebugInfoPtr debug_info, boo
     (void)visited.insert(debug_info);
     if (is_debug || debug_info->location() != nullptr) {
       debug_with_loc_vec.push_back(debug_info);
+      MS_LOG(ERROR) << "debug loc: " << debug_info->location()->DebugString();
     }
     if (debug_info->trace_info() != nullptr) {
+      MS_LOG(ERROR) << "trace: " << debug_info->trace_info()->name();
       debug_info = debug_info->trace_info()->debug_info();
     } else {
       break;
@@ -255,7 +257,7 @@ std::string GetTracedDebugInfoStr(const DebugInfoPtr &debug_info, bool is_debug)
       oss << "Location miss\n";
       continue;
     }
-    oss << loc->ToString() << "\n";
+    oss << "#" << loc->ToString() << "\t\t#" << info->debug_name() << "\n";
   }
   return oss.str();
 }
