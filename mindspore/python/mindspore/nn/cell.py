@@ -148,7 +148,7 @@ class Cell(Cell_):
         self._cell_backward_hook = None
         self._is_recursion_hook = False
         self.cell_type = None
-        self.cast = Cast()
+        self._cast = Cast()
         self._has_config_recompute = False
         self._user_parameters = []
         self._dynamic_shape_inputs = None
@@ -352,6 +352,11 @@ class Cell(Cell_):
     @property
     def jit_config_dict(self):
         return self._jit_config_dict
+
+    @property
+    def cast(self):
+        """Return Cast objct."""
+        return self._cast
 
     def get_func_graph_proto(self):
         """Return graph binary proto."""
