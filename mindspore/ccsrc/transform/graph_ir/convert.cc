@@ -3281,7 +3281,7 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
       {prim::kPrimDynamicStitch->name(), &DfGraphConvertor::ConvertDynamicStitch},
       // Convert hccl op for comm handle
       {prim::kPrimAllReduce->name(), &DfGraphConvertor::ConvertHcomFusionId},
-      {prim::kPrimAllGather->name(), &DfGraphConvertor::ConvertHcomFusionId},
+      //{prim::kPrimAllGather->name(), &DfGraphConvertor::ConvertHcomFusionId},
       {prim::kPrimLoad->name(), &DfGraphConvertor::ConvertLoad},
       {prim::kPrimAllGather->name(), &DfGraphConvertor::ConvertHcclNode},
       {prim::kPrimBroadcast->name(), &DfGraphConvertor::ConvertHcclNode},
