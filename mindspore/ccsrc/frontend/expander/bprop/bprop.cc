@@ -31,6 +31,7 @@
 namespace mindspore {
 namespace expander {
 namespace bprop {
+constexpr size_t BPROP_CACHE_MAX_SIZE = 1000;
 using BpropGraphCacheMap = std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr,
                                               abstract::AbstractBasePtrListHasher, abstract::AbstractBasePtrListEqual>;
 using KernelGraph = session::KernelGraph;
@@ -93,8 +94,12 @@ class PynativeIRBuilder : public BpropIRBuilder {
     abs_list.reserve(input_nodes.size());
     (void)std::transform(input_nodes.cbegin(), input_nodes.cend(), std::back_insert_iterator(abs_list),
                          [](const NodePtr &no) { return no->abstract(); });
+
     FuncGraphPtr &graph = bprop_map[abs_list];
     if (graph == nullptr) {
+      if (bprop_map.size() > BPROP_CACHE_MAX_SIZE) {
+        bprop_op_graph_map.clear();
+      }
       graph = BuildBpropOpGraph(input_nodes, attrs, handle, instance_name);
     }
 
