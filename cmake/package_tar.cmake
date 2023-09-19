@@ -104,6 +104,26 @@ if(ENABLE_MINDDATA)
             DESTINATION ${INSTALL_LIB_DIR}
             COMPONENT mindspore
     )
+    if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
+        message("ffmpeg thirdparty do not support macOS currently.")
+    elseif(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
+        message("ffmpeg thirdparty do not support Windows currently.")
+    else()
+        file(GLOB_RECURSE FFMPEG_LIB_LIST
+                ${ffmpeg_LIBPATH}/libavcodec*
+                ${ffmpeg_LIBPATH}/libavdevice*
+                ${ffmpeg_LIBPATH}/libavfilter*
+                ${ffmpeg_LIBPATH}/libavformat*
+                ${ffmpeg_LIBPATH}/libavutil*
+                ${ffmpeg_LIBPATH}/libswresample*
+                ${ffmpeg_LIBPATH}/libswscale*
+                )
+        install(
+                FILES ${FFMPEG_LIB_LIST}
+                DESTINATION ${INSTALL_LIB_DIR}
+                COMPONENT mindspore
+        )
+    endif()
 
     if(ENABLE_ACL)
         install(

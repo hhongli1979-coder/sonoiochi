@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@
 #include "minddata/dataset/api/python/pybind_register.h"
 #include "minddata/dataset/include/dataset/transforms.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
+#include "minddata/dataset/kernels/image/video_utils.h"
 
 #include "minddata/dataset/kernels/ir/vision/adjust_brightness_ir.h"
 #include "minddata/dataset/kernels/ir/vision/adjust_contrast_ir.h"
@@ -786,6 +787,17 @@ PYBIND_REGISTER(ReadImageOperation, 1, ([](py::module *m) {
                                  std::shared_ptr<Tensor> output;
                                  THROW_IF_ERROR(mindspore::dataset::ReadImage(filename, &output, mode));
                                  return output;
+                               }));
+                }));
+
+PYBIND_REGISTER(ReadVideoTimestampsOperation, 1, ([](py::module *m) {
+                  (void)m->def("read_video_timestamps", ([](const std::string &filename, const std::string &pts_unit) {
+                                 std::vector<int64_t> pts_int64_vector;
+                                 float video_fps;
+                                 float time_base;
+                                 THROW_IF_ERROR(mindspore::dataset::ReadVideoTimestamps(
+                                   filename, &pts_int64_vector, &video_fps, &time_base, pts_unit));
+                                 return std::make_tuple(pts_int64_vector, video_fps, time_base);
                                }));
                 }));
 
