@@ -166,57 +166,10 @@ bool LiteRTGraphExecutor::RunGraph(uint32_t, const std::vector<tensor::Tensor> &
   MS_EXCEPTION_IF_NULL(lite_session_);
 
   auto input_tensors = lite_session_->GetInputs();
-  if (input_tensors.empty()) {
-    MS_LOG(EXCEPTION) << "Failed to get input tensor.";
-  }
-  if (input_tensors.size() != inputs.size()) {
-    MS_LOG(EXCEPTION) << "Wrong input size.";
-  }
-
-  std::vector<void *> old_data;
-  for (size_t i = 0; i < inputs.size(); i++) {
-    auto input = input_tensors.at(i);
-    auto &user_input = inputs.at(i);
-    if (user_input.data_type() != input->data_type()) {
-      ResetTensorData(old_data, input_tensors);
-      MS_LOG(EXCEPTION) << "Tensor " << user_input.id() << " has a different data type from input"
-                        << input->tensor_name() << ".";
-    }
-    if (user_input.data_c() == nullptr) {
-      ResetTensorData(old_data, input_tensors);
-      MS_LOG(EXCEPTION) << "Tensor " << user_input.id() << " has no data.";
-    }
-    old_data.push_back(input->data());
-    if (input->data_type() == kObjectTypeString) {
-#ifndef STRING_KERNEL_CLIP
-      std::vector<int32_t> shape =
-        TruncateShape(user_input.shape_c(), input->data_type(), user_input.DataSize(), false);
-      if (shape.empty() && !(user_input.shape_c().empty())) {
-        ResetTensorData(old_data, input_tensors);
-        MS_LOG(EXCEPTION) << "Input dims of tensor " << user_input.id() << " is invalid.";
-      }
-      input->set_shape(shape);
-      input->set_data(user_input.data_c(), false);
-#else
-      MS_LOG(ERROR) << unsupport_string_tensor_log;
-      return kLiteError;
-#endif
-    } else {
-      if (user_input.data_c() != input->data()) {
-        if (input->Size() != user_input.Size()) {
-          ResetTensorData(old_data, input_tensors);
-#ifndef ENABLE_LITE_ACL
-          MS_LOG(EXCEPTION) << "Tensor " << user_input.id() << " has wrong data size.";
-#else
-          MS_LOG(WARNING) << "Please check tensor " << user_input.id()
-                          << " has been modified data size by DVPP method.";
-          std::vector<int> truncate_shape = {static_cast<int>(user_input.DataSize())};
-          input->set_shape(truncate_shape);
-#endif
-        }
-        input->set_data(user_input.data_c(), false);
-      }
-    }
+  auto ret = TensorUtils::SyncTensorsToLiteTensors(inputs, &input_tensors);
+  if (ret != lite::RET_OK) {
+    MS_LOG(ERROR) << "Sync user inputs inner tensors failed: " << ret;
+    return false;
   }
   lite::KernelCallBack before_call_back = nullptr;
   lite::KernelCallBack after_call_back = nullptr;
@@ -239,8 +192,8 @@ bool LiteRTGraphExecutor::RunGraph(uint32_t, const std::vector<tensor::Tensor> &
       return after_(inputs, outputs, call_param);
     };
   }
-  auto ret = lite_session_->RunGraph(before_call_back, after_call_back);
-  if (ret != kSuccess) {
+  ret = lite_session_->RunGraph(before_call_back, after_call_back);
+  if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Run graph failed.";
     return false;
   }
@@ -310,12 +263,6 @@ std::vector<tensor::Tensor> LiteRTGraphExecutor::GetOutputInfos(uint32_t) {
   return output_tensors;
 }
 
-void LiteRTGraphExecutor::ResetTensorData(std::vector<void *> old_data, const std::vector<lite::Tensor *> &tensors) {
-  for (size_t j = 0; j < old_data.size(); j++) {
-    tensors.at(j)->set_data(old_data.at(j));
-  }
-}
-
 std::vector<MSTensor> LiteRTGraphExecutor::GetLiteSessionOutputs() {
   std::vector<MSTensor> empty;
   if (lite_session_ == nullptr) {
@@ -352,34 +299,6 @@ std::vector<MSTensor> LiteRTGraphExecutor::GetLiteSessionOutputs() {
     res[i] = tensor;
   }
   return res;
-}
-
-std::vector<int32_t> LiteRTGraphExecutor::TruncateShape(const std::vector<int64_t> &shape, TypeId type, size_t data_len,
-                                                        bool verify_size) {
-  std::vector<int32_t> empty;
-  if (shape.empty()) {
-    return empty;
-  }
-  std::vector<int32_t> truncated_shape;
-  truncated_shape.resize(shape.size());
-  size_t element_size = lite::DataTypeSize(type);
-  for (size_t i = 0; i < shape.size(); i++) {
-    auto dim = shape[i];
-    if (dim < 0 || dim > INT_MAX || (dim != 0 && element_size > INT_MAX / static_cast<size_t>(dim))) {
-      MS_LOG(ERROR) << "Invalid shape!dim: " << dim << ", element_size: " << element_size;
-      return empty;
-    } else {
-      element_size *= static_cast<size_t>(dim);
-      truncated_shape[i] = static_cast<int32_t>(dim);
-    }
-  }
-  if (verify_size) {
-    if (element_size != data_len) {
-      MS_LOG(ERROR) << "Invalid data size!element_size: " << element_size << ", data_len: " << data_len;
-      return empty;
-    }
-  }
-  return truncated_shape;
 }
 
 std::shared_ptr<lite::LiteSession> LiteRTGraphExecutor::CreateLiteSession(

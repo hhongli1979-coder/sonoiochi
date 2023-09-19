@@ -29,6 +29,7 @@
 #include "extendrt/delegate/ascend_native/ops/ascend_native_stub.h"
 #include "extendrt/delegate/factory.h"
 #include "include/common/utils/convert_utils.h"
+#include "src/infer/tensor.h"
 
 #include "ops/encoder_layer.h"
 #include "ops/fusion/mul_fusion.h"
@@ -46,7 +47,7 @@ namespace mindspore {
 
 constexpr auto kAscendNativeProvider = "ascend_native";
 namespace {
-static inline kernel::InferTensor *anfTensorToTensorInfo(const common::KernelWithIndex &tensor_id) {
+static inline InferTensor *anfTensorToTensorInfo(const common::KernelWithIndex &tensor_id) {
   auto [prev_node, index] = tensor_id;
   auto data_type = FuncGraphUtils::GetTensorDataType(tensor_id);
   auto tensor_val = FuncGraphUtils::GetConstNodeValue(prev_node);
@@ -75,7 +76,7 @@ static inline kernel::InferTensor *anfTensorToTensorInfo(const common::KernelWit
   std::vector<int> t_shape;
   t_shape.resize(shape.size());
   std::transform(shape.begin(), shape.end(), t_shape.begin(), [](int64_t x) { return static_cast<int>(x); });
-  auto t = kernel::InferTensor::CreateTensor(name, static_cast<TypeId>(data_type), t_shape, data, data_len);
+  auto t = InferTensor::CreateTensor(name, static_cast<TypeId>(data_type), t_shape, data, data_len);
   t->set_format(format);
   return t;
 }
@@ -190,8 +191,7 @@ bool AscendNativeDelegate::IsDelegateNode(const std::shared_ptr<AnfNode> &node) 
   return false;
 }
 
-void AscendNativeDelegate::CreateInputKernelTensors(const CNodePtr &cnode,
-                                                    std::vector<kernel::InferTensor *> *input_tensors,
+void AscendNativeDelegate::CreateInputKernelTensors(const CNodePtr &cnode, std::vector<InferTensor *> *input_tensors,
                                                     std::shared_ptr<DelegateAllocator> allocator) {
   input_tensors->clear();
   auto input_nodes = FuncGraphUtils::GetNodeInputs(cnode);
@@ -213,8 +213,7 @@ void AscendNativeDelegate::CreateInputKernelTensors(const CNodePtr &cnode,
   }
 }
 
-void AscendNativeDelegate::CreateOutputKernelTensors(const CNodePtr &cnode,
-                                                     std::vector<kernel::InferTensor *> *output_tensors,
+void AscendNativeDelegate::CreateOutputKernelTensors(const CNodePtr &cnode, std::vector<InferTensor *> *output_tensors,
                                                      std::shared_ptr<DelegateAllocator> allocator) {
   output_tensors->clear();
   auto output_num = AnfUtils::GetOutputTensorNum(cnode);
@@ -246,9 +245,9 @@ std::shared_ptr<kernel::BaseKernel> AscendNativeDelegate::CreateKernel(const std
   auto stream = ascend_native::CreateStream();
   auto allocator = std::make_shared<DelegateAllocator>(stream);
   // step II - Prepare kernel attributes
-  std::vector<kernel::InferTensor *> input_tensors;
+  std::vector<InferTensor *> input_tensors;
   CreateInputKernelTensors(cnode, &input_tensors, allocator);
-  std::vector<kernel::InferTensor *> output_tensors;
+  std::vector<InferTensor *> output_tensors;
   CreateOutputKernelTensors(cnode, &output_tensors, allocator);
   kernel::InferPrimitive primitive;
   primitive.base_operator = CreateOperatorByCNode(cnode);

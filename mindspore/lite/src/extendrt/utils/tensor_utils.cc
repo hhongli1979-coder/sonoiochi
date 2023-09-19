@@ -23,6 +23,7 @@
 #include "extendrt/utils/tensor_utils.h"
 #include "mindspore/ccsrc/kernel/common_utils.h"
 #include "mindspore/ccsrc/kernel/framework_utils.h"
+#include "src/litert/cxx_api/tensor_utils.h"
 
 namespace mindspore {
 TensorRefData::TensorRefData(void *data, size_t bytes_size, size_t data_size, size_t ndim,
@@ -140,6 +141,91 @@ std::vector<MSTensor> TensorUtils::TensorToMSTensor(std::vector<mindspore::tenso
     ms_tensors.emplace_back(MSTensor(tensor_impl));
   }
   return ms_tensors;
+}
+
+std::vector<mindspore::tensor::Tensor> TensorUtils::LiteTensorsToTensors(
+  const std::vector<InferTensor *> &lite_tensors) {
+  std::vector<mindspore::tensor::Tensor> tensors;
+  for (auto lite_tensor : lite_tensors) {
+    auto type_id = lite_tensor->data_type();
+    auto shape = lite_tensor->shape64();
+    auto data = lite_tensor->data();
+    auto data_size = lite_tensor->Size();
+    auto ref_tensor_data = std::make_shared<TensorRefData>(data, lite_tensor->ElementsNum(), data_size, shape.size());
+    mindspore::tensor::Tensor tensor(type_id, shape, ref_tensor_data);
+    auto device_address = lite_tensor->device_data();
+    if (device_address != nullptr) {
+      auto lite_device_address = std::make_shared<LiteDeviceAddress>(device_address, data_size);
+      tensor.set_device_address(lite_device_address);
+      // only use device_id now.
+      auto device_info = tensor::DeviceInfo("DefaultFormat", nullptr, "DefaultFormat", lite_tensor->get_device_id());
+      tensor.set_device_info(device_info);
+    }
+    tensors.emplace_back(std::move(tensor));
+  }
+  return tensors;
+}
+
+namespace {
+void ResetTensorData(std::vector<void *> old_data, const std::vector<InferTensor *> &tensors) {
+  for (size_t j = 0; j < old_data.size(); j++) {
+    tensors.at(j)->set_data(old_data.at(j));
+  }
+}
+}  // namespace
+
+int TensorUtils::SyncTensorsToLiteTensors(const std::vector<mindspore::tensor::Tensor> &srcs,
+                                          std::vector<InferTensor *> *dsts) {
+  if (dsts == nullptr || dsts->size() != srcs.size()) {
+    MS_LOG(INFO) << "dsts is nullptr or different size of src and dst vector.";
+    return lite::RET_NO_CHANGE;
+  }
+  std::vector<void *> old_data;
+  for (size_t i = 0; i < srcs.size(); i++) {
+    auto input = dsts->at(i);
+    auto &user_input = srcs.at(i);
+    if (user_input.data_type() != input->data_type()) {
+      ResetTensorData(old_data, *dsts);
+      MS_LOG(EXCEPTION) << "Tensor " << user_input.id() << " has a different data type from input"
+                        << input->tensor_name() << ".";
+    }
+    if (user_input.data_c() == nullptr) {
+      ResetTensorData(old_data, *dsts);
+      MS_LOG(EXCEPTION) << "Tensor " << user_input.id() << " has no data.";
+    }
+    old_data.push_back(input->data());
+    if (input->data_type() == kObjectTypeString) {
+#ifndef STRING_KERNEL_CLIP
+      std::vector<int32_t> shape =
+        TruncateShape(user_input.shape_c(), input->data_type(), user_input.DataSize(), false);
+      if (shape.empty() && !(user_input.shape_c().empty())) {
+        ResetTensorData(old_data, *dsts);
+        MS_LOG(EXCEPTION) << "Input dims of tensor " << user_input.id() << " is invalid.";
+      }
+      input->set_shape(shape);
+      input->set_data(user_input.data_c(), false);
+#else
+      MS_LOG(ERROR) << unsupport_string_tensor_log;
+      return kLiteError;
+#endif
+    } else {
+      if (user_input.data_c() != input->data()) {
+        if (input->Size() != user_input.Size()) {
+          ResetTensorData(old_data, *dsts);
+#ifndef ENABLE_LITE_ACL
+          MS_LOG(EXCEPTION) << "Tensor " << user_input.id() << " has wrong data size.";
+#else
+          MS_LOG(WARNING) << "Please check tensor " << user_input.id()
+                          << " has been modified data size by DVPP method.";
+          std::vector<int> truncate_shape = {static_cast<int>(user_input.DataSize())};
+          input->set_shape(truncate_shape);
+#endif
+        }
+        input->set_data(user_input.data_c(), false);
+      }
+    }
+  }
+  return lite::RET_OK;
 }
 
 std::vector<mindspore::tensor::TensorPtr> TensorUtils::TensorToTensorPtr(

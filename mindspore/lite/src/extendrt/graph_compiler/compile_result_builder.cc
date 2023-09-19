@@ -408,7 +408,7 @@ StatusCode CompileResultBuilder::BuildNodeOutputTensor(const CNodePtr &cnode, co
     MS_LOG(ERROR) << "Build node output twice, node : " << compile_node->GetName();
     return kLiteError;
   }
-  auto results = TensorAdapter::Convert2Tensor(cnode);
+  auto results = TensorAdapter::Convert2Tensors(cnode);
   if (results.empty()) {
     MS_LOG(ERROR) << "Create tensors from cnode failed, cnode : " << cnode->fullname_with_scope();
     return kLiteError;

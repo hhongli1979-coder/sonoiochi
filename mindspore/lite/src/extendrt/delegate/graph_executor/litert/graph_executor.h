@@ -57,9 +57,6 @@ class LiteRTGraphExecutor : public LiteGraphExecutor {
   std::shared_ptr<lite::LiteSession> CreateLiteSession(const std::shared_ptr<lite::InnerContext> &context,
                                                        const ConfigInfos &config_infos);
   std::vector<MSTensor> GetLiteSessionOutputs();
-  void ResetTensorData(std::vector<void *> old_data, const std::vector<lite::Tensor *> &tensors);
-  std::vector<int32_t> TruncateShape(const std::vector<int64_t> &shape, enum TypeId type, size_t data_len,
-                                     bool verify_size);
 
  private:
   bool ExtractTensorData(mindspore::schema::MetaGraphT *meta_graph_t);

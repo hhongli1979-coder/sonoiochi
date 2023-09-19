@@ -393,7 +393,7 @@ std::vector<InferTensor *> DefaultGraphCompiler::CreateTensors(const std::vector
   for (const auto &node : nodes) {
     if (node->isa<CNode>()) {
       auto cnode = node->cast<CNodePtr>();
-      auto tmp = TensorAdapter::Convert2Tensor(cnode);
+      auto tmp = TensorAdapter::Convert2Tensors(cnode);
       if (tmp.empty()) {
         MS_LOG(ERROR) << "Create tensors from cnode failed, node : " << node->fullname_with_scope();
         for (auto tensor : tensors) {
@@ -404,26 +404,12 @@ std::vector<InferTensor *> DefaultGraphCompiler::CreateTensors(const std::vector
       (void)tensors.insert(tensors.cend(), tmp.begin(), tmp.end());
       continue;
     }
-    if (node->isa<Parameter>()) {
-      auto param_node = node->cast<ParameterPtr>();
-      auto tensor = TensorAdapter::Convert2Tensor(param_node);
-      if (tensor == nullptr) {
-        MS_LOG(ERROR) << "Create tensors from parameter failed, node : " << node->fullname_with_scope();
-        return {};
-      }
-      tensors.emplace_back(tensor);
-      continue;
+    auto tensor = TensorAdapter::Convert2Tensor(node);
+    if (tensor == nullptr) {
+      MS_LOG(ERROR) << "Create tensors failed, from node : " << node->fullname_with_scope();
+      return {};
     }
-    if (node->isa<ValueNode>()) {
-      auto value_node = node->cast<ValueNodePtr>();
-      auto tensor = TensorAdapter::Convert2Tensor(value_node);
-      if (tensor == nullptr) {
-        MS_LOG(ERROR) << "Create tensors from value node failed, node : " << node->fullname_with_scope();
-        return {};
-      }
-      tensors.emplace_back(tensor);
-      continue;
-    }
+    tensors.emplace_back(tensor);
   }
   return tensors;
 }

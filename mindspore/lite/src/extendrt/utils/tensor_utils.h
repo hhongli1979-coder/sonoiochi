@@ -225,6 +225,10 @@ class TensorUtils {
     const std::vector<mindspore::tensor::Tensor> &tensors);
   static std::vector<mindspore::tensor::Tensor> TensorPtrToTensor(
     const std::vector<mindspore::tensor::TensorPtr> &tensor_ptrs);
+
+  static std::vector<mindspore::tensor::Tensor> LiteTensorsToTensors(const std::vector<InferTensor *> &lite_tensors);
+  static int SyncTensorsToLiteTensors(const std::vector<mindspore::tensor::Tensor> &srcs,
+                                      std::vector<InferTensor *> *dsts);
 };
 
 class CloudTensorUtils {

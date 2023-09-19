@@ -31,8 +31,6 @@
 
 namespace mindspore::kernel {
 using BaseOperatorPtr = std::shared_ptr<ops::BaseOperator>;
-using InferContext = mindspore::infer::abstract::Context;
-using InferTensor = mindspore::infer::abstract::Tensor;
 struct InferPrimitive {
   BaseOperatorPtr base_operator{nullptr};
   CNodePtr cnode{nullptr};

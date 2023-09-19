@@ -28,6 +28,7 @@ namespace mindspore {
 namespace ops {
 constexpr auto kNameCopy = "Copy";
 constexpr auto kCopyFormat = "copy_format";
+constexpr auto kCopyProvider = "copy_provider";
 
 /// \brief Custom defined user-defined operator prototype.
 class MIND_API Copy : public BaseOperator {
@@ -43,6 +44,8 @@ class MIND_API Copy : public BaseOperator {
   Copy() : BaseOperator(kNameCopy) {}
   void set_copy_format(CopyFormatType format);
   int get_copy_format() const;
+  void set_provider(const std::string &provider);
+  std::string get_provider() const;
 };
 }  // namespace ops
 }  // namespace mindspore

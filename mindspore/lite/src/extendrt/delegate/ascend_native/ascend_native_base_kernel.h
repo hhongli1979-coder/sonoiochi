@@ -33,11 +33,11 @@ using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 }  // namespace common
 struct KernelWithIndexAndTensor {
   KernelWithIndexAndTensor() = default;
-  KernelWithIndexAndTensor(common::KernelWithIndex kernel_index, kernel::InferTensor *tensor_info)
+  KernelWithIndexAndTensor(common::KernelWithIndex kernel_index, InferTensor *tensor_info)
       : kernel_index(kernel_index), tensor_info(tensor_info) {}
 
   common::KernelWithIndex kernel_index;
-  kernel::InferTensor *tensor_info{nullptr};
+  InferTensor *tensor_info{nullptr};
 };
 namespace kernel {
 class AscendNativeBaseKernel : public BaseKernel {

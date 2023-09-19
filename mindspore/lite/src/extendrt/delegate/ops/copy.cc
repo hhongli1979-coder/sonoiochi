@@ -31,11 +31,21 @@ namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(Copy, BaseOperator);
 
-void Copy::set_copy_format(CopyFormatType format) { this->AddAttr(kCopyFormat, api::MakeValue(format)); }
+void Copy::set_copy_format(CopyFormatType format) { (void)this->AddAttr(kCopyFormat, api::MakeValue(format)); }
 
 int Copy::get_copy_format() const {
   auto value_ptr = GetAttr(kCopyFormat);
   return static_cast<int>(GetValue<int64_t>(value_ptr));
+}
+
+void Copy::set_provider(const std::string &provider) { (void)this->AddAttr(kCopyProvider, api::MakeValue(provider)); }
+
+std::string Copy::get_provider() const {
+  auto value_ptr = GetAttr(kCopyProvider);
+  if (value_ptr == nullptr) {
+    return "";
+  }
+  return GetValue<std::string>(value_ptr);
 }
 
 class CopyInfer : public abstract::OpInferBase {

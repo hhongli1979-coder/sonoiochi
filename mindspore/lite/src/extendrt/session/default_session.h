@@ -53,17 +53,11 @@ class DefaultInferSession : public InferSession {
 
   virtual std::shared_ptr<infer::abstract::GraphRuntime> GetGraphRuntime() { return runtime_; }
 
-  void ResetTensorData(const std::vector<void *> &old_data, const std::vector<lite::Tensor *> &tensors);
-
  private:
-  Status CopyDataToInnerTensors(const std::vector<tensor::Tensor> &tensors,
-                                std::vector<infer::abstract::Tensor *> inner_tensors);
   std::vector<MutableTensorImplPtr> AbstractTensorsToTensorImpls(
     const std::vector<infer::abstract::Tensor *> &abstract_tensors);
   std::vector<mindspore::tensor::Tensor> LiteTensorToTensor(
     const std::vector<infer::abstract::Tensor *> &abstract_tensors);
-  std::vector<int32_t> TruncateShape(const std::vector<int64_t> &shape, enum TypeId type, size_t data_len,
-                                     bool verify_size);
 
  private:
   std::shared_ptr<infer::abstract::GraphCompiler> compiler_;

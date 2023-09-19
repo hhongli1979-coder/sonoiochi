@@ -85,17 +85,15 @@ tensor::TensorPtr FuncGraphUtils::GetConstNodeValue(AnfNodePtr input_node) {
   return nullptr;
 }
 
-bool FuncGraphUtils::GetCNodeOperator(const mindspore::CNodePtr &cnode,
-                                      mindspore::kernel::BaseOperatorPtr *base_operator) {
-  if (!cnode || !base_operator) {
-    MS_LOG(ERROR) << "Input cnode or base_operator cannot be nullptr";
-    return false;
+kernel::BaseOperatorPtr FuncGraphUtils::GetCNodeOperator(const CNodePtr &cnode) {
+  if (cnode == nullptr) {
+    MS_LOG(ERROR) << "Input cnode cannot be nullptr";
+    return nullptr;
   }
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  MS_EXCEPTION_IF_NULL(prim);
-  if (!prim) {
+  if (prim == nullptr) {
     MS_LOG(ERROR) << "Primitive of cnode " << cnode->fullname_with_scope() << " cannot be nullptr";
-    return false;
+    return nullptr;
   }
   auto kernel_name = prim->name();
   ops::PrimitiveCPtr primc_ptr = nullptr;
@@ -106,21 +104,32 @@ bool FuncGraphUtils::GetCNodeOperator(const mindspore::CNodePtr &cnode,
   }
   if (primc_ptr == nullptr) {
     MS_LOG(ERROR) << "OpPrimCRegister can not find " << kernel_name;
-    return false;
+    return nullptr;
   }
   (void)primc_ptr->SetAttrs(prim->attrs());
 
-  *base_operator = nullptr;
   static auto &operator_fns = ops::OperatorRegister::GetInstance().GetOperatorMap();
   auto op_it = operator_fns.find(kernel_name);
-  if (op_it != operator_fns.end() && op_it->second) {
-    *base_operator = op_it->second(primc_ptr);
+  if (op_it != operator_fns.end() && op_it->second != nullptr) {
+    return op_it->second(primc_ptr);
   }
-  if (*base_operator == nullptr) {
-    MS_LOG(ERROR) << "Failed to create operator of type " << kernel_name;
+  return nullptr;
+}
+
+bool FuncGraphUtils::GetCNodeOperator(const mindspore::CNodePtr &cnode,
+                                      mindspore::kernel::BaseOperatorPtr *base_operator) {
+  if (base_operator == nullptr) {
+    MS_LOG(ERROR) << "Input base_operator cannot be nullptr";
     return false;
   }
-  return true;
+  auto bop = FuncGraphUtils::GetCNodeOperator(cnode);
+  if (bop != nullptr) {
+    *base_operator = bop;
+    return true;
+  } else {
+    *base_operator = nullptr;
+    return false;
+  }
 }
 
 bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_type) {

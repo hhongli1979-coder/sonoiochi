@@ -73,9 +73,9 @@ std::shared_ptr<AscendNativeBaseKernel> AscendNativeCompositeKernel::CreateKerne
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_EXCEPTION_IF_NULL(prim);
   // step II - Prepare kernel attributes
-  std::vector<kernel::InferTensor *> input_tensors;
+  std::vector<InferTensor *> input_tensors;
   CreateInputKernelTensors(cnode, &input_tensors);
-  std::vector<kernel::InferTensor *> output_tensors;
+  std::vector<InferTensor *> output_tensors;
   CreateOutputKernelTensors(cnode, &output_tensors);
   kernel::InferPrimitive primitive;
   primitive.base_operator = CreateOperatorByCNode(cnode);
@@ -136,7 +136,7 @@ int AscendNativeCompositeKernel::GetIdxFromString(std::string str) {
   return std::stoi(sub);
 }
 
-static inline kernel::InferTensor *anfTensorToTensorInfo(const common::KernelWithIndex &tensor_id) {
+static inline InferTensor *anfTensorToTensorInfo(const common::KernelWithIndex &tensor_id) {
   auto prev_node = tensor_id.first;
   auto tensor_val = FuncGraphUtils::GetConstNodeValue(prev_node);
 
@@ -156,7 +156,7 @@ static inline kernel::InferTensor *anfTensorToTensorInfo(const common::KernelWit
   t_shape.resize(shape.size());
   std::transform(shape.begin(), shape.end(), t_shape.begin(), [](int64_t x) { return static_cast<int>(x); });
 
-  auto t = kernel::InferTensor::CreateTensor(name, static_cast<TypeId>(data_type), t_shape, data, data_len);
+  auto t = InferTensor::CreateTensor(name, static_cast<TypeId>(data_type), t_shape, data, data_len);
   if (t == nullptr) {
     MS_LOG(EXCEPTION) << "Cannot CreateTensor for " << name;
   }
@@ -165,7 +165,7 @@ static inline kernel::InferTensor *anfTensorToTensorInfo(const common::KernelWit
 }
 
 void AscendNativeCompositeKernel::CreateInputKernelTensors(const CNodePtr &cnode,
-                                                           std::vector<kernel::InferTensor *> *input_tensors) {
+                                                           std::vector<InferTensor *> *input_tensors) {
   input_tensors->clear();
   auto graph_inputs = func_graph_->get_inputs();
   auto input_nodes = FuncGraphUtils::GetNodeInputs(cnode);
@@ -222,7 +222,7 @@ void AscendNativeCompositeKernel::CreateInputKernelTensors(const CNodePtr &cnode
 }
 
 void AscendNativeCompositeKernel::CreateOutputKernelTensors(const CNodePtr &cnode,
-                                                            std::vector<kernel::InferTensor *> *output_tensors) {
+                                                            std::vector<InferTensor *> *output_tensors) {
   output_tensors->clear();
   auto output_num = mindspore::AnfUtils::GetOutputTensorNum(cnode);
   bool output_found = false;
@@ -279,7 +279,7 @@ void AscendNativeCompositeKernel::CreateOutputKernelTensors(const CNodePtr &cnod
 
 int AscendNativeCompositeKernel::AllocTensors() {
   OptAllocator allocator;
-  std::unordered_map<kernel::InferTensor *, int> ref_count;
+  std::unordered_map<InferTensor *, int> ref_count;
   offset_map_.clear();
   for (auto &kernel : kernels_) {
     // malloc output tensors
