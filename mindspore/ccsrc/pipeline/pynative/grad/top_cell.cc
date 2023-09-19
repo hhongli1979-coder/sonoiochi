@@ -206,5 +206,11 @@ void TopCellInfo::ChangeTopCellInfo(const std::vector<BaseShapePtr> &args_new_sh
   input_args_info_->already_run_cell_id = already_run_cell_id_;
   is_unknown_shape_ = true;
 }
+
+void TopCellInfo::ClearResourceSync() {
+  if (auto_grad_cell_ptr_ != nullptr) {
+    auto_grad_cell_ptr_->ClearResourceSync();
+  }
+}
 }  // namespace pynative
 }  // namespace mindspore

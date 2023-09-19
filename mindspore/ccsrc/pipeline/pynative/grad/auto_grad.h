@@ -87,7 +87,7 @@ class VariableAdjoint {
       : fn_(std::move(fn)), out_value_(std::move(out_value)), is_leaf_(is_leaf) {}
 
   ValuePtr out_value() const { return out_value_; }
-  FunctionNodePtr fn() const { return fn_; }
+  const FunctionNodePtr &fn() const { return fn_; }
   const string &fake_prim_name() const { return fake_prim_name_; }
   void set_fake_prim_name(const string &fake_prim_name) { fake_prim_name_ = fake_prim_name; }
   bool is_fake_bprop() const { return is_fake_bprop_; }
@@ -96,13 +96,15 @@ class VariableAdjoint {
   void set_is_need_propagate(bool is_need_grad) { is_need_propagate_ = is_need_grad; }
   bool is_need_grad() const { return is_need_grad_; }
   void set_is_need_grad(bool is_need_grad) { is_need_grad_ = is_need_grad; }
+  bool is_sync() { return is_sync_; }
+  void set_is_sync(bool is_sync) { is_sync_ = is_sync; }
   bool is_leaf() const { return is_leaf_; }
   void set_is_leaf(bool is_leaf) { is_leaf_ = is_leaf; }
   AnfNodePtr k_node() const { return k_node_; }
   void set_k_node(const AnfNodePtr &k_node) { k_node_ = k_node; }
   AnfNodePtr RealDout();
   std::string ToString() const;
-
+  void ClearResource();
  private:
   // Abstract bprop function
   FunctionNodePtr fn_{nullptr};
@@ -117,6 +119,8 @@ class VariableAdjoint {
   bool is_need_grad_{true};
   // Flag the variable is a leaf in bprop.
   bool is_leaf_{false};
+  // Flag the variable is on input gradient road link that we need synchronously.
+  bool is_sync_{true};
   // K mapped cnode for primal CNode; primal CNode is owned by primal funcgraph, this is owned by tape_;
   AnfNodePtr k_node_{nullptr};
 };
@@ -161,6 +165,7 @@ class AutoGradCellImpl {
   // Input node is user cnode one of input, index is user input index
   // User->input(index) is input node
   void AddUser(const AnfNodePtr &input, const CNodePtr &user, size_t index);
+  void ClearResourceSync();
 
  private:
   FuncGraphPtr GradFuncGraph(const GradParamPtr &grad_param);
@@ -185,7 +190,7 @@ class AutoGradCellImpl {
                             const GradParamPtr &grad_param);
   void UpdateNextEdges(const VariableAdjointPtr &variable, const std::vector<CNodePtr> &dins,
                        const ValuePtrList &input_value, const abstract::AbstractBasePtrList &abs, bool grad_by_value);
-  void UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePtr &din, const ValuePtr &input_arg,
+  void UpdateNextEdge(const VariableAdjointPtr &root_variable, const AnfNodePtr &din, const ValuePtr &input_arg,
                       const AbstractBasePtr &abs);
 
   AbstractBasePtr BuildForwardLastNode();
