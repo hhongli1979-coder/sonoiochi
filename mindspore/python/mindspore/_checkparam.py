@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -134,13 +134,14 @@ def _check_3d_int_or_tuple(arg_name, arg_value, prim_name, allow_five=False, ret
                          f"a tuple of three {'or five ' if allow_five else ''}positive integer, but got {arg_value}")
 
     def _get_return_value():
-        def _check():
+        def _check():  # pylint: disable=R1711
             if not isinstance(arg_value, int):
                 if len(arg_value) == 5:
                     if not allow_five:
                         _raise_message()
                 elif not len(arg_value) == 3:
                     _raise_message()
+            return None
 
         _check()
         if isinstance(arg_value, int):
@@ -152,7 +153,7 @@ def _check_3d_int_or_tuple(arg_name, arg_value, prim_name, allow_five=False, ret
 
         return ret
 
-    def _check_value(ret_value):
+    def _check_value(ret_value):  # pylint: disable=R1711
         for item in ret_value:
             if isinstance(item, int) and not isinstance(item, bool):
                 if greater_zero and item > 0:
@@ -160,11 +161,13 @@ def _check_3d_int_or_tuple(arg_name, arg_value, prim_name, allow_five=False, ret
                 if not greater_zero and item >= 0:
                     continue
             _raise_message()
+        return None
 
-    def _check_third_one(ret_value):
+    def _check_third_one(ret_value):  # pylint: disable=R1711
         if third_one:
             if ret_value[-3] != 1:
                 _raise_message(third_one_flag=third_one)
+        return None
 
     check_value_type(arg_name, arg_value, (int, tuple), prim_name)
     if three_input and isinstance(arg_value, tuple):
@@ -177,7 +180,7 @@ def _check_3d_int_or_tuple(arg_name, arg_value, prim_name, allow_five=False, ret
     return tuple(ret_value)
 
 
-def _check_dup(axes):
+def _check_dup(axes):  # pylint: disable=R1711
     for item in axes:
         count = 0
         for item2 in axes:
@@ -186,6 +189,7 @@ def _check_dup(axes):
 
         if count > 1:
             raise ValueError(f"The element of parameter 'axis' can not be duplicate, but got {axes}.")
+    return None
 
 
 def _check_number(arg_value, value, rel, arg_type=int, arg_name=None, prim_name=None):
@@ -198,7 +202,7 @@ def _check_number(arg_value, value, rel, arg_type=int, arg_name=None, prim_name=
     prim_name = f"For \'{prim_name}\', the " if prim_name else 'The '
     arg_name = f"\'{arg_name}\'" if arg_name else 'input value'
 
-    def _check_param():
+    def _check_param():  # pylint: disable=R1711
         prim_info = f'{prim_name}' + f'{arg_name}'
         if isinstance(arg_value, arg_type):
             if math.isinf(arg_value) or math.isnan(arg_value) or np.isinf(arg_value) or np.isnan(arg_value):
@@ -215,6 +219,7 @@ def _check_number(arg_value, value, rel, arg_type=int, arg_name=None, prim_name=
             if type_mismatch:
                 raise TypeError(msg)
             raise ValueError(msg)
+        return None
 
     _check_param()
     return arg_value
@@ -232,13 +237,15 @@ def check_is_number(arg_value, arg_type, arg_name=None, prim_name=None):
     prim_name = f"For \'{prim_name}\', the" if prim_name else 'The'
     arg_name = f"\'{arg_name}\'" if arg_name else 'input value'
 
-    def _check_param():
+    def _check_param():  # pylint: disable=R1711
         if isinstance(arg_value, arg_type) and not isinstance(arg_value, bool):
             if math.isinf(arg_value) or math.isnan(arg_value) or np.isinf(arg_value) or np.isnan(arg_value):
                 raise ValueError(f"{prim_name} {arg_name} must be a legal float, but got '{arg_value}'.")
         else:
             raise TypeError(f"{prim_name} type of {arg_name} must be '{arg_type.__name__}', " \
                             f"but got '{type(arg_value).__name__}'.")
+        return None
+
     _check_param()
     return arg_value
 
@@ -254,7 +261,7 @@ def check_number_range(arg_value, lower_limit, upper_limit, rel, value_type, arg
     prim_name = f"For \'{prim_name}\', the" if prim_name else 'The'
     arg_name = f"\'{arg_name}\'" if arg_name else 'input value'
 
-    def _check_param():
+    def _check_param():  # pylint: disable=R1711
         type_mismatch = not isinstance(arg_value, (np.ndarray, np.generic, value_type)) or isinstance(arg_value, bool)
         if type_mismatch:
             raise TypeError(f"{prim_name} {arg_name} must be '{value_type.__name__}',  " \
@@ -264,6 +271,8 @@ def check_number_range(arg_value, lower_limit, upper_limit, rel, value_type, arg
             rel_str = _format_str_two_value(lower_limit, upper_limit, rel)
             raise ValueError(f"{prim_name} {arg_name} must be in range of {rel_str}, " \
                              f"but got {arg_value} with type '{type(arg_value).__name__}'.")
+        return None
+
     _check_param()
     return arg_value
 
@@ -273,12 +282,13 @@ def check(arg_name, arg_value, value_name, value, rel=EQ, prim_name=None, excp_c
     Method for judging relation between two int values or list/tuple made up of ints.
     This method is not suitable for judging relation between floats, since it does not consider float error.
     """
-    def _check():
+    def _check():  # pylint: disable=R1711
         if not _check_binary_rel(arg_value, value, rel):
             rel_str = _format_str_one_value(f'{value_name}: {value}', rel)
             msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
             msg_subject = f"{msg_prefix} \'{arg_name}\'" if " " not in arg_name else f"{msg_prefix} {arg_name}"
             raise excp_cls(f'{msg_subject} should be {rel_str}, but got {arg_value}.')
+        return None
 
     _check()
     return arg_value
@@ -474,20 +484,24 @@ def check_non_negative_float(arg_value, arg_name=None, prim_name=None):
 
 def check_number(arg_name, arg_value, value, rel, prim_name):
     """Number value judgment."""
-    def _check():
+    def _check():  # pylint: disable=R1711
         if not _check_binary_rel(arg_value, value, rel):
             rel_str = _format_str_one_value(value, rel)
             raise ValueError(f'For \'{prim_name}\', the argument \'{arg_name}\' ' \
                              f'must {rel_str}, but got {arg_value}.')
+        return None
+
     _check()
     return arg_value
 
 
 def check_isinstance(arg_name, arg_value, classes):
     """Check arg isinstance of classes"""
-    def _check():
+    def _check():  # pylint: disable=R1711
         if not isinstance(arg_value, classes):
             raise ValueError(f'The parameter \'{arg_name}\' must be isinstance of {classes}, but got {arg_value}.')
+        return None
+
     _check()
     return arg_value
 
@@ -503,9 +517,11 @@ def check_bool(arg_value, arg_name=None, prim_name=None):
     prim_name = f"For '{prim_name}', the" if prim_name else 'The'
     arg_name = f"'{arg_name}'" if arg_name else 'input value'
 
-    def _check():
+    def _check():  # pylint: disable=R1711
         if not isinstance(arg_value, bool):
             raise TypeError(f"{prim_name} {arg_name} must be a bool, but got {type(arg_value).__name__}.")
+        return None
+
     _check()
     return arg_value
 
@@ -542,10 +558,12 @@ def check_string(arg_value, valid_values, arg_name=None, prim_name=None):
     arg_name = arg_name if arg_name else "parameter"
     msg_prefix = f'For \'{prim_name}\', the' if prim_name else "The"
 
-    def _check():
+    def _check():  # pylint: disable=R1711
         if not (isinstance(arg_value, str) and arg_value in valid_values):
             raise ValueError(f"{msg_prefix} '{arg_name}' must be str and must be in '{valid_values}'," \
                              f" but got '{arg_value}'.")
+        return None
+
     _check()
     return arg_value
 
@@ -625,10 +643,12 @@ def check_subclass(arg_name, type_, template_types, prim_name, addition_error_in
 
 def check_valid_input(arg_name, arg_value, prim_name):
     """Checks valid value."""
-    def _check():
+    def _check():  # pylint: disable=R1711
         if arg_value is None:
             raise ValueError(f"For \'{prim_name}\', the argument '{arg_name}'" \
                              f"can not be None, but got {arg_value}.")
+        return None
+
     _check()
     return arg_value
 
@@ -757,7 +777,7 @@ def check_type_name(arg_name, arg_type, valid_types, prim_name):
     return arg_type
 
 
-def check_reduce_shape(ori_shape, shape, axis, prim_name, arg_name1, arg_name2):
+def check_reduce_shape(ori_shape, shape, axis, prim_name, arg_name1, arg_name2):  # pylint: disable=R1711
     """Checks whether shape is ori_shape reduced on axis"""
     axis_origin = axis
     axis = axis if isinstance(axis, Iterable) else (axis,)
@@ -766,6 +786,7 @@ def check_reduce_shape(ori_shape, shape, axis, prim_name, arg_name1, arg_name2):
         raise ValueError(f"For '{prim_name}', " \
                          f"the shape of parameter '{arg_name1}' reduce on 'axis': {axis_origin} must " \
                          f"be equal to the shape of '{arg_name2}': {shape}, but got {ori_shape}.")
+    return None
 
 
 def check_astype_dtype(dtype):
@@ -785,11 +806,12 @@ def check_astype_dtype(dtype):
 
 def check_transpose_axis(axes, ndim):
     """Check the axis argument for tensor.transpose"""
-    def _check_dim():
+    def _check_dim():  # pylint: disable=R1711
         # if multiple arguments provided, it must be `ndim` number of ints
         if len(axes) != ndim:
             raise ValueError(f"For Tensor.transpose, the number of axes must be equal to the dimension of Tensor, " \
                              f"but got {len(axes)} in the number of axes.")
+        return None
 
     if not axes or (len(axes) == 1 and axes[0] is None):
         return tuple(range(ndim-1, -1, -1))
@@ -832,12 +854,13 @@ def check_reshape_shp(shp):
     return shp
 
 
-def check_flatten_order(order):
+def check_flatten_order(order):  # pylint: disable=R1711
     """Check flatten function input order"""
     if not isinstance(order, str):
         raise TypeError(f"For Tensor.flatten, the parameter 'order' must be a string, but got {type(order)}")
     if order not in ('C', 'F'):
         raise ValueError(f"For Tensor.flatten, the parameter 'order' must be 'C' or 'F', but got '{order}'")
+    return None
 
 
 def check_swapaxes_axis(axes, ndim):
@@ -872,14 +895,16 @@ def prepare_shape_for_squeeze(shape, axes):
     new_shape = ()
     ndim = len(shape)
 
-    def _check(axes, ndim):
+    def _check(axes, ndim):  # pylint: disable=R1711
         if axes >= ndim or axes < -ndim:
             raise ValueError(f"For Tensor.squeeze, the 'axis' must be in the range of [-{ndim}, {ndim}), " \
                              f"but got {axes}.")
+        return None
 
-    def _check_for(axes, ndim):
+    def _check_for(axes, ndim):  # pylint: disable=R1711
         for axis in axes:
             _check(axis, ndim)
+        return None
 
     if isinstance(axes, int):
         _check(axes, ndim)
@@ -895,10 +920,11 @@ def prepare_shape_for_squeeze(shape, axes):
         raise TypeError(f"For Tensor.squeeze, the parameter 'axes' must be one of [int, tuple, list], " \
                         f"but got {type(axes)}")
 
-    def _check_axis(s, idx, axes, ndim):
+    def _check_axis(s, idx, axes, ndim):  # pylint: disable=R1711
         # if an axis is selected with shape entry greater than one, an error is raised.
         if s != 1 and ((idx in axes) or (idx - ndim in axes)):
             raise ValueError(f"For Tensor.squeeze, the shape of parameter 'axis' {axes} must be 1, but got {s}.")
+        return None
 
     for idx in range(ndim):
         s = shape[idx]
@@ -911,12 +937,13 @@ def prepare_shape_for_squeeze(shape, axes):
 
 def check_axis_in_range(axis, ndim):
     """Checks axes are with the bounds of ndim"""
-    def _check():
+    def _check():  # pylint: disable=R1711
         if not isinstance(axis, int):
             raise TypeError(f'The axes must be integers, but got {type(axis)}')
 
         if axis >= ndim or axis < -ndim:
             raise ValueError(f"The 'axis' must be in the range of [-{ndim}, {ndim}), but got {axis}.")
+        return None
 
     _check()
     return (axis + ndim) % ndim
@@ -927,9 +954,10 @@ def check_axis_valid(axes, ndim):
     Checks axes are valid given ndim, and returns axes that can be passed
     to the built-in operator (non-negative, int or tuple)
     """
-    def _check_range(axes):
+    def _check_range(axes):  # pylint: disable=R1711
         for axis in axes:
             check_axis_in_range(axis, ndim)
+        return None
 
     if axes is None:
         axes = tuple(range(ndim))
@@ -981,11 +1009,13 @@ def infer_out_shape(*shapes):
     """
     Returns shape of output after broadcasting. Raises ValueError if shapes cannot be broadcast.
     """
-    def _check(items, max_size, shapes):
+    def _check(items, max_size, shapes):  # pylint: disable=R1711
         for item in items:
             if item not in (1, max_size):
                 raise ValueError(f'For Tensor, the dimension on each axis must be 1 or the max value on the axis' \
                                  f'to support broadcasting, but got shapes {shapes,}')
+        return None
+
     shape_out = ()
     max_len = max([len(it) for it in shapes])
     for i in range(max_len):
@@ -1019,11 +1049,12 @@ def check_axis_type(axis, type_int=True, type_tuple=True, type_list=True):
 
 def check_and_canonicalize_axes(axes, ndim):
     """Check whether the types and values of input axes are valid."""
-    def _check(axes, ax, ndim):
+    def _check(axes, ax, ndim):  # pylint: disable=R1711
         if not isinstance(ax, int):
             raise TypeError(f"Each axis should be integer, but got {type(ax)} in {axes}.")
         if ax >= ndim or ax < -ndim:
             raise ValueError(f"The 'axis' must be in the range of [-{ndim}, {ndim}), but got {ax}.")
+        return None
 
     axes = axes if isinstance(axes, tuple) else (axes,)
     new_axes = ()
@@ -1040,7 +1071,7 @@ def check_type_support(dtype, device, supported_dtypes):
     return dtype in supported_dtypes or not context.get_context('device_target') == device
 
 
-def check_sparse_tensor_input(indices, values, shape):
+def check_sparse_tensor_input(indices, values, shape):  # pylint: disable=R1711
     """Common input check for SparseTensors."""
     if not isinstance(indices, Tensor_) and not is_stub_tensor(indices):
         raise TypeError(f"For SparseTensors, 'indices' must be Tensor, but got {type(indices)}.")
@@ -1048,16 +1079,18 @@ def check_sparse_tensor_input(indices, values, shape):
         raise TypeError(f"For SparseTensors, 'values' must be Tensor, but got {type(values)}.")
     if not isinstance(shape, tuple):
         raise TypeError(f"For SparseTensors, 'shape' must be tuple, but got {type(shape)}.")
+    return None
 
 
-def check_csr_tensor_input(indptr, indices, values, shape):
+def check_csr_tensor_input(indptr, indices, values, shape):  # pylint: disable=R1711
     """Checks inputs type for CSRTensor."""
     if not isinstance(indptr, Tensor_) and not is_stub_tensor(indptr):
         raise TypeError(f"For CSRTensor, 'indptr' must be Tensor, but got {type(indptr)}.")
     check_sparse_tensor_input(indices, values, shape)
+    return None
 
 
-def check_csr_tensor_shape(indptr_shp, indices_shp, values_shp, csr_shp):
+def check_csr_tensor_shape(indptr_shp, indices_shp, values_shp, csr_shp):  # pylint: disable=R1710
     """Checks input tensors' shapes for CSRTensor."""
     # Support empty sparse tensor
     if (indptr_shp == (0,)) and (indices_shp == (0,)) and (values_shp == (0,)):
@@ -1097,9 +1130,10 @@ def check_csr_tensor_shape(indptr_shp, indices_shp, values_shp, csr_shp):
         raise ValueError(f"CSRTensor's shape[2: ] must be equal to value's shape[1: ]," \
                          f"but CSRTensor's shape[2: ] got: {csr_shp[2: ]} and value's shape[1: ]" \
                          f"got: {values_shp[1: ]}")
+    return None
 
 
-def check_csr_tensor_dtype(indptr_dtype, indices_dtype):
+def check_csr_tensor_dtype(indptr_dtype, indices_dtype):  # pylint: disable=R1711
     """Checks input tensors' data types for CSRTensor."""
     if indptr_dtype not in (mstype.int16, mstype.int32, mstype.int64):
         raise TypeError(f"For CSRTensor, indptr must have int16 or int32 or int64 data type, " \
@@ -1107,14 +1141,16 @@ def check_csr_tensor_dtype(indptr_dtype, indices_dtype):
     if indices_dtype not in (mstype.int16, mstype.int32, mstype.int64):
         raise TypeError(f"For CSRTensor, indices must have int16 or int32 or int64 data type, " \
                         f"but got {indices_dtype}.")
+    return None
 
 
-def check_coo_tensor_input(indices, values, shape):
+def check_coo_tensor_input(indices, values, shape):  # pylint: disable=R1711
     """Checks inputs type for COOTensor."""
     check_sparse_tensor_input(indices, values, shape)
+    return None
 
 
-def check_coo_tensor_shape(indices_shp, values_shp, coo_shp):
+def check_coo_tensor_shape(indices_shp, values_shp, coo_shp):  # pylint: disable=R1710
     """Checks input tensors' shapes for COOTensor."""
     if len(coo_shp) != 2:
         raise ValueError(f"For COOTensor, the length of 'shape' must be 2, but got {coo_shp}.")
@@ -1140,16 +1176,18 @@ def check_coo_tensor_shape(indices_shp, values_shp, coo_shp):
                          f"'indices.shape[0]' = {indices_shp[0]} and 'values.shape[0]' = {values_shp[0]}.")
     if indices_shp[1] != 2:
         raise ValueError(f"For COOTensor, 'indices.shape[1]' must be 2, but got {indices_shp[1]}.")
+    return None
 
 
-def check_coo_tensor_dtype(indices_dtype):
+def check_coo_tensor_dtype(indices_dtype):  # pylint: disable=R1711
     """Checks input tensors' data types for COOTensor."""
     if indices_dtype not in (mstype.int16, mstype.int32, mstype.int64):
         raise TypeError(f"For COOTensor, the type of 'indices' must be one of [int16, int32, int64], but got " \
                         f"{indices_dtype}.")
+    return None
 
 
-def check_dynamic_shape(dyn_elem, actual_input, i):
+def check_dynamic_shape(dyn_elem, actual_input, i):  # pylint: disable=R1711
     """Check the consistency of dynamic shape tensors and actual input tensors."""
     if dyn_elem.dtype != actual_input.dtype:
         raise TypeError(f"The data type of '{i}'th args in actual input tensors should be '{dyn_elem.dtype}', " \
@@ -1158,9 +1196,10 @@ def check_dynamic_shape(dyn_elem, actual_input, i):
         raise ValueError(f"The dimension of '{i}'th args in actual input tensors should be '{dyn_elem.ndim}', " \
                          f"but got '{actual_input.ndim}'.")
     check_dyn_shape_value_equal(i, dyn_elem.shape, actual_input.shape)
+    return None
 
 
-def check_element_type_of_iterable(arg_name, arg_value, valid_types, prim_name=None):
+def check_element_type_of_iterable(arg_name, arg_value, valid_types, prim_name=None):  # pylint: disable=R1711
     """Check type of the element of a iterabel object, execpt dict."""
     check_value_type(arg_name, arg_value, [list, tuple], prim_name)
     type_names = [t.__name__ if hasattr(t, '__name__') else str(t) for t in valid_types]
@@ -1171,9 +1210,10 @@ def check_element_type_of_iterable(arg_name, arg_value, valid_types, prim_name=N
             raise TypeError(f"{msg_prefix} type of '{arg_name}' should be {'one of ' if num_types > 1 else ''}" \
                             f"{type_names if num_types > 1 else type_names[0]}, " \
                             f"but got '{element}' with type '{type(element).__name__}'.")
+    return None
 
 
-def check_element_type_of_dict(arg_name, arg_value, key_types, value_types, prim_name=None):
+def check_element_type_of_dict(arg_name, arg_value, key_types, value_types, prim_name=None):  # pylint: disable=R1711
     """Check the type of key and value of a dict."""
     check_value_type(arg_name, arg_value, [dict], prim_name)
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
@@ -1192,21 +1232,24 @@ def check_element_type_of_dict(arg_name, arg_value, key_types, value_types, prim
             raise TypeError(f"{msg_prefix} type of '{arg_name}' should be {'one of ' if num_types > 1 else ''}" \
                             f"{type_names if num_types > 1 else type_names[0]}, " \
                             f"but got '{element}' with type '{type(element).__name__}'.")
+    return None
 
-
+# pylint: disable=R1711
 def check_size_and_element_type_of_tuple(arg_name, arg_value, expect_size, expect_element_type, prim_name=None):
     """Check the size and element type of a tuple."""
     check_value_type(arg_name, arg_value, [tuple], prim_name)
     check_equal_int(len(arg_value), expect_size, arg_name + ' size', prim_name)
     check_element_type_of_iterable('arg_name', arg_value, [expect_element_type], prim_name)
+    return None
 
 
-def check_dyn_shape_value_equal(index, dyn_shape, actual_shape):
+def check_dyn_shape_value_equal(index, dyn_shape, actual_shape):  # pylint: disable=R1711
     """Check the consistency of dynamic shape and actual input shape."""
     for i, x in enumerate(dyn_shape):
         if x not in (-1, actual_shape[i]):
             raise ValueError(f"The {i}th shape value of `{index}`th actual input args should be `{x}`, but got " \
                              f"`{actual_shape[i]}`.")
+    return None
 
 
 def check_input_format(input_param):
@@ -1252,7 +1295,7 @@ def _check_data_type_valid(data, valid_type):
     return False
 
 
-def check_input_data(*data, data_class):
+def check_input_data(*data, data_class):  # pylint: disable=R1711
     """Input data check."""
     for item in data:
         if isinstance(item, (list, tuple)):
@@ -1272,6 +1315,7 @@ def check_input_data(*data, data_class):
                 raise TypeError(f'The types of input data must be in the Union({data_class_str}, ' \
                                 f'tuple[{data_class_str}], list[{data_class_str}], dict[{data_class_str}]), ' \
                                 f'but got type {item if item is None else type(item).__name__}.')
+    return None
 
 
 def check_input_dataset(*dataset, dataset_type):
@@ -1284,10 +1328,11 @@ def check_input_dataset(*dataset, dataset_type):
     return True
 
 
-def check_output_data(data):
+def check_output_data(data):  # pylint: disable=R1711
     """Output data check."""
     if data is None:
         raise RuntimeError('The output data can not be None, please check your net or input data.')
+    return None
 
 
 once = _expand_tuple(1)

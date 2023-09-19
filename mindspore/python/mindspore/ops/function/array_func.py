@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2022-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -1713,13 +1713,15 @@ def flatten(input, order='C', *, start_dim=1, end_dim=-1):
         (1, 24)
     """
 
-    def check_axis_valid(axis, ndim):
+    def check_axis_valid(axis, ndim):  # pylint: disable=R1711
         if axis < -ndim or axis >= ndim:
             raise ValueError("'start_dim' or 'end_dim' out of range.")
+        return None
 
-    def check_dim_valid(start_dim, end_dim):
+    def check_dim_valid(start_dim, end_dim):  # pylint: disable=R1711
         if start_dim > end_dim:
             raise ValueError("For 'flatten', 'start_dim' cannot come after 'end_dim'.")
+        return None
 
     def canonicalize_axis(axis, x_rank):
         ndim = x_rank if x_rank != 0 else 1
@@ -1777,9 +1779,10 @@ def _check_select_type_match(scalar, tensor_type, scalar_name, tensor_name):
 
 
 @_primexpr
-def _check_select_shape_match(input_shape, cond_shape, tensor_name):
+def _check_select_shape_match(input_shape, cond_shape, tensor_name):  # pylint: disable=R1711
     if input_shape != cond_shape:
         raise ValueError(f"For functional operator[select], the cond shape must be same as {tensor_name} shape.")
+    return None
 
 
 @constexpr
@@ -6875,17 +6878,19 @@ def diagonal(input, offset=0, dim1=0, dim2=1):
     return res.astype(dtype)
 
 
-def _check_is_tensor(param_name, input, cls_name):
+def _check_is_tensor(param_name, input, cls_name):  # pylint: disable=R1711
     """Returns True if input is Tensor."""
     if not isinstance(input, Tensor):
         raise TypeError(f"For {cls_name}, {param_name} must be a Tensor, but got {type(input)}.")
+    return None
 
 
 @_primexpr
-def _check_diagonal_scatter_shape(diag_shape, src_shape):
+def _check_diagonal_scatter_shape(diag_shape, src_shape):  # pylint: disable=R1711
     if diag_shape != src_shape:
         raise ValueError(f"For diagonal_scatter, the shape of src should equal to the shape of input diagonal,"
                          f"but got src.shape {src_shape} and diagonal shape {diag_shape}.")
+    return None
 
 
 def diagonal_scatter(input, src, offset=0, dim1=0, dim2=1):
@@ -7505,7 +7510,7 @@ def repeat_elements(x, rep, axis=0):
 
 
 @_primexpr
-def _check_sequence_mask_input_len(input_shape, prim_name=None):
+def _check_sequence_mask_input_len(input_shape, prim_name=None):  # pylint: disable=R1711
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
     if not input_shape:
         raise ValueError(f"{msg_prefix} input_shape must be greater than 0, but got {input_shape}.")
@@ -7513,6 +7518,7 @@ def _check_sequence_mask_input_len(input_shape, prim_name=None):
     shape_size = len(input_shape)
     if shape_size >= 7:
         raise ValueError(f"{msg_prefix} dimension of input_shape must be less than 7, but got {shape_size}d.")
+    return None
 
 
 def sequence_mask(lengths, maxlen=None):
