@@ -304,6 +304,7 @@ static int GetOpcodeMaxStackEffect(int op, int arg, bool jump) {
 static int CalculateStackSize(const AbstractNodeList &list, int sp = 0) {
   std::unordered_map<AbstractNode *, int> blocks;
   int max_depth = 0;
+  int flag = 0;
   AbstractNode *head = list.head();
   for (auto i = head; sp >= 0 && i; i = i->getNext()) {
     InstrNode *instr = reinterpret_cast<InstrNode *>(i);
@@ -312,9 +313,15 @@ static int CalculateStackSize(const AbstractNodeList &list, int sp = 0) {
     AbstractNode *jump = i->getJump();
     auto iter = blocks.find(i);
     if (iter != blocks.end()) {
+      flag = 0;
       sp = iter->second;
+    } else if (flag == 1) {
+      continue;
     }
     i->marker_ = sp;
+    if (op == RAISE_VARARGS || op == RETURN_VALUE || op == RERAISE) {
+      flag = 1;
+    }
     if (jump != nullptr) {
       iter = blocks.find(jump);
       int jump_sp = sp + GetOpcodeMaxStackEffect(op, arg, true);
