@@ -176,6 +176,16 @@ void AscendMemoryManager::SwapOut(const void *device_ptr, void *host_ptr, size_t
     }
   }
 }
+
+void *AscendMemoryManager::MallocSemiStaticMem(size_t size) {
+  void *alloc_address = reinterpret_cast<void *>(AscendMemAdapter::GetInstance().MallocSemiStaticDevMem(size));
+  return alloc_address;
+}
+
+bool AscendMemoryManager::FreeSemiStaticMem(void *ptr) {
+  return AscendMemAdapter::GetInstance().FreeSemiStaticDevMem(reinterpret_cast<uint8_t *>(ptr));
+}
+
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

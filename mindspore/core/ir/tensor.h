@@ -554,6 +554,16 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \param[in] flag Whether this Tensor needs to be converted.
   void set_adapter_flag(bool flag) { adapter_flag_ = flag; }
 
+  /// \brief Check whether this Tensor is a cache parameter.
+  ///
+  /// \return Whether this Tensor is a cache parameter.
+  bool is_cache() const { return cache_flag_; }
+
+  /// \brief Set the cache flag of this Tensor.
+  ///
+  /// \param[in] flag Whether this Tensor is cache parameter
+  void set_cache_flag(bool flag) { cache_flag_ = flag; }
+
   /// \brief Check if this Tensor is forward output.
   ///
   /// \return Whether this Tensor is forward output.
@@ -887,11 +897,14 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief unpin tensor memory.
   void UnPinMemory();
 
+  void ReleaseCache();
+
  private:
   void ExecuteLazyTask() const;
 
   bool init_flag_{false};
   bool adapter_flag_{false};
+  bool cache_flag_{false};
   bool is_forward_output_{false};
   TensorDataPtr data_{nullptr};
   std::string id_{""};

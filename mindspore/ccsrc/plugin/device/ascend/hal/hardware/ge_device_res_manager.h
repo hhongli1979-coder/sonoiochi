@@ -91,6 +91,8 @@ class GeDeviceResManager : public DeviceResManager {
 
   transform::GeAllocatorPtr GetAllocator() { return std::make_shared<GeAllocator>(this); }
 
+  std::shared_ptr<MemoryManager> mem_manager() { return mem_manager_; }
+
  private:
   friend class GeGraphExecutor;
   static void GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr, transform::SessionOptions *options);

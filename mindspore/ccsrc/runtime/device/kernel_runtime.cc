@@ -660,6 +660,11 @@ void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
       (*device_address)->UpdateFlag(kDeviceAddressFlagNotUsed);
       return;
     }
+
+    // Skip memory allocation for cache parameter.
+    if (common::AnfAlgo::IsParameterCache(input_param)) {
+      return;
+    }
   }
 
   if (*device_address != nullptr && (*device_address)->GetPtr() == nullptr) {

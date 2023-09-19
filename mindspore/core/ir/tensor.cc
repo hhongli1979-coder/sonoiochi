@@ -1286,6 +1286,8 @@ void Tensor::UnPinMemory() {
   pin_mem_register_->UnRegisterPinnedMem(data_c());
 }
 
+void Tensor::ReleaseCache() { device_sync_->ClearDeviceMemory(); }
+
 CSRTensor::CSRTensor(const TensorPtr indptr, const TensorPtr indices, const TensorPtr values, const ShapeVector &shape)
     : MetaSparseTensor(values->data_type(), shape), indptr_(indptr), indices_(indices), values_(values) {}
 
