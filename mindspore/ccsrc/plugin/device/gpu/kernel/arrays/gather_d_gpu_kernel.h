@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_ARRAYS_GATHER_GPU_KERNEL_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_ARRAYS_GATHER_GPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_ARRAYS_GATHER_D_GPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_ARRAYS_GATHER_D_GPU_KERNEL_H_
 
 #include <vector>
 #include <map>
@@ -27,27 +27,21 @@
 
 namespace mindspore {
 namespace kernel {
-class GatherFwdGpuKernelMod : public NativeGpuKernelMod {
+class GatherDGpuKernelMod : public NativeGpuKernelMod {
  public:
-  GatherFwdGpuKernelMod() {}
-  ~GatherFwdGpuKernelMod() = default;
+  GatherDGpuKernelMod() {}
+  ~GatherDGpuKernelMod() = default;
 
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
     if (!kernel_func_) {
       MS_LOG(ERROR) << "GatherFwdGpu's kernel function is not initialized.";
       return false;
     }
-
     return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
   }
-
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
-
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs,
-             const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) override;
 
   std::vector<KernelAttr> GetOpSupport() override;
 
@@ -58,7 +52,7 @@ class GatherFwdGpuKernelMod : public NativeGpuKernelMod {
 
   bool SetDimParam(int64_t dim_value);
 
-  using GatherFwdFunc = std::function<bool(GatherFwdGpuKernelMod *, const std::vector<kernel::KernelTensor *> &,
+  using GatherFwdFunc = std::function<bool(GatherDGpuKernelMod *, const std::vector<kernel::KernelTensor *> &,
                                            const std::vector<kernel::KernelTensor *> &,
                                            const std::vector<kernel::KernelTensor *> &, void *)>;
 
@@ -70,7 +64,6 @@ class GatherFwdGpuKernelMod : public NativeGpuKernelMod {
   ShapeVector output_shapes_;
 
   size_t dims_[4] = {};
-  TypeId dim_type_{0};
   bool is_null_input_{false};
 };
 }  // namespace kernel
