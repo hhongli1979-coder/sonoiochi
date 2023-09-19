@@ -33,6 +33,7 @@ def erfinv_backward_func(x):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
 def test_erfinv_forward():
     """
     Feature: Ops.
