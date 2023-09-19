@@ -51,6 +51,11 @@ void *MemOperator::Allocate(size_t rounded_size, int node_id, size_t *allocate_s
     return nullptr;
   }
 
+  if (numa_instance_ == nullptr) {
+    MS_LOG(ERROR) << "numa instance is nullptr";
+    return nullptr;
+  }
+
   *allocate_size = allocate_tmp_size;
   void *data = nullptr;
 #ifdef _WIN32
@@ -100,6 +105,9 @@ Block *MemOperator::GetBlock() {
     }
     blocks_[block_count_].index_ = static_cast<int64_t>(block_count_);
     block = &blocks_[block_count_++];
+  }
+  if (block == nullptr) {
+    return nullptr;
   }
   block->used_ = false;
   block->ref_count_ = 0;

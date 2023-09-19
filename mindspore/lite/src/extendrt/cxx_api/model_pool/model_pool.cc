@@ -325,6 +325,10 @@ std::shared_ptr<Context> ModelPool::GetUserDefineContext(const std::shared_ptr<R
   }
   for (size_t i = 0; i < device_list.size(); i++) {
     auto device = device_list[i];
+    if (device == nullptr) {
+      MS_LOG(ERROR) << "get device is nullptr, skip it";
+      continue;
+    }
     if (device->GetDeviceType() != kCPU && device->GetDeviceType() != kGPU && device->GetDeviceType() != kAscend) {
       MS_LOG(ERROR) << "model pool only support cpu or gpu or ascend type.";
       return nullptr;
@@ -444,6 +448,10 @@ std::shared_ptr<Context> ModelPool::CopyContext(const std::shared_ptr<Context> &
   auto &device_list = context->MutableDeviceInfo();
   auto &new_device_list = new_context->MutableDeviceInfo();
   for (auto &device : device_list) {
+    if (device == nullptr) {
+      MS_LOG(WARNING) << "get device it nullptr, skip it";
+      continue;
+    }
     if (device->GetDeviceType() == DeviceType::kCPU) {
       auto cpu_info = device->Cast<CPUDeviceInfo>();
       auto new_cpu_info = std::make_shared<CPUDeviceInfo>();

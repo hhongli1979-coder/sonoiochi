@@ -48,6 +48,10 @@ bool ExecutionPlan::PrepareKernels() {
     }
     auto subgraph_kernel = dynamic_cast<kernel::SubGraphKernel *>(kernel);
     for (auto &node : subgraph_kernel->nodes()) {
+      if (node == nullptr) {
+        MS_LOG(ERROR) << "node is nullptr " << node->ToString();
+        return false;
+      }
       auto ret = node->Prepare();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "ExecutionPlan::PrepareKernels node: " << node->name()

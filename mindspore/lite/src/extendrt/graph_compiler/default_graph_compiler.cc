@@ -80,6 +80,11 @@ void DefaultGraphCompiler::ReplaceNodes(const std::shared_ptr<FuncGraph> &graph)
 std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::Compile(FuncGraphPtr graph) {
   MS_LOG(INFO) << "DefaultGraphCompiler::Compile";
 
+  if (graph == nullptr) {
+    MS_LOG(ERROR) << "DefaultGraphCompiler::Compile graph is nullptr";
+    return nullptr;
+  }
+
   inner_context_ = ContextUtils::Convert(context_.get());
   if (inner_context_ == nullptr || inner_context_->Init() != RET_OK) {
     MS_LOG(ERROR) << "DefaultGraphCompiler::Compile init inner context failed";
