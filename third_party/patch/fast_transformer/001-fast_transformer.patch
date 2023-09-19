@@ -601052,7 +601052,16 @@ index ea21014..66cf2af 100644
 +set(CXX_STD "17" CACHE STRING "C++ standard")
  
  set(CUDA_PATH ${CUDA_TOOLKIT_ROOT_DIR})
- 
+
+@@ -85,7 +85,7 @@ endif()
+
+ # setting compiler flags
+ set(CMAKE_C_FLAGS    "${CMAKE_C_FLAGS}")
+-set(CMAKE_CXX_FLAGS  "${CMAKE_CXX_FLAGS}")
++set(CMAKE_CXX_FLAGS  "${CMAKE_CXX_FLAGS} -fstack-protector-strong -D_FORTIFY_SOURCE=2")
+ set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS}  -Xcompiler -Wall -ldl")
+
+ set(SM_SETS 52 60 61 70 75 80 86)
 @@ -92,13 +94,15 @@ set(FIND_SM False)
  
  foreach(SM_NUM IN LISTS SM_SETS)
