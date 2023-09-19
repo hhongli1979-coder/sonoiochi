@@ -137,3 +137,22 @@ def test_size_dynamic(mode):
     actual_grad = size_grad(input_x)
     expect_grad = np.zeros((3, 4)).astype(np.int32)
     assert (actual_grad[0].asnumpy() == expect_grad).all()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_tensor_size():
+    """
+    Feature: test graph mode
+    Description: Test tensor size
+    Expectation: the result match to expected value
+    """
+    class SizeNet(nn.Cell):
+        def construct(self, x):
+            return x.size()
+
+    net = SizeNet()
+    x = Tensor(np.random.rand(4, 4))
+    out = net(x)
+    assert out == 16
