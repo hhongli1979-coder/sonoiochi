@@ -131,11 +131,6 @@ AnfNodePtr GetFirstNextUsers(const FuncGraphPtr &graph, const AnfNodePtr &input,
 
 bool AddDependForAllGather::Run(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  static const bool is_cell_reuse =
-    (common::GetEnv("MS_DEV_CELL_REUSE") == "1" || common::GetEnv("MS_DEV_CELL_REUSE") == "2");
-  if (is_cell_reuse) {
-    return false;
-  }
   bool changed = false;
   const auto &node_list = TopoSort(graph->get_return());
   std::map<std::string, std::vector<AnfNodePtr>> all_gather_node;

@@ -40,7 +40,7 @@ def hccl_load_lib():
     except Exception:
         raise RuntimeError('Get hccl lib error.')
 
-_HCCL_TEST_AVAILABLE = False
+_HCCL_TEST_AVAILABLE = True
 
 try:
     if MSContext.get_instance().is_ascend_plugin_loaded():

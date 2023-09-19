@@ -3083,11 +3083,6 @@ void DfGraphConvertor::ConvertAllReduce(const CNodePtr &node) {
     fusion = kHcclFusionDefault;
   }
 
-  if (!common::GetEnv("MS_DEV_CELL_REUSE").empty()) {
-    MS_LOG(INFO) << "cell reuse not support all fusion";
-    fusion = 0;
-  }
-
   (void)op->SetAttr("fusion_id", fusion_id);
   (void)op->SetAttr("fusion", fusion);
   AddCommAttrForHcclNode(node, op);
