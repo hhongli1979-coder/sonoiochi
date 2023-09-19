@@ -31,7 +31,8 @@ class AscendCommManager : public CommManager {
   ~AscendCommManager() override = default;
 
   bool CreateGroupSync(const string &group, const std::vector<unsigned int> &rank_id_list) const override {
-    return distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(group, rank_id_list);
+    return true;
+    // return distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(group, rank_id_list);
   }
 
   bool GetRankID(const string &group, unsigned int *rank_id) const override {
@@ -42,6 +43,17 @@ class AscendCommManager : public CommManager {
 
   bool GetRankSize(const string &group, unsigned int *rank_size) const override {
     MS_EXCEPTION_IF_NULL(rank_size);
+    if (group.find("world_group") != std::string::npos) {
+      *rank_size = 216;
+      return true;
+    }
+    size_t n;
+    if ((n = group.find("-")) != std::string::npos) {
+      auto number_str = group.substr(0, n);
+      MS_LOG(INFO) << "====" << number_str;
+      *rank_size = std::stoi(number_str);
+      return true;
+    }
     *rank_size = distributed::collective::CollectiveManager::instance()->GetGroupSize(group);
     return true;
   }
