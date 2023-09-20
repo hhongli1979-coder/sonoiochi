@@ -137,7 +137,11 @@ class PynativeIRBuilder : public BpropIRBuilder {
             cnode_list.emplace_back(NewNode(value_node));
           }
         } else {
-          cnode_list.emplace_back(node_map.at(no));
+          auto ori_node = node_map.at(no);
+          if (ori_node->isa<ValueNode>()) {
+            ori_node->get()->set_abstract(ori_node->get<ValueNodePtr>()->value()->ToAbstract());
+          }
+          (void)cnode_list.emplace_back(ori_node);
         }
       }
       auto new_node = EmitOp(primitive, cnode_list);
