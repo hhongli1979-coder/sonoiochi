@@ -34,11 +34,11 @@ class StridedSliceGpuCommon {
   StridedSliceGpuCommon() : null_output_(false) {}
   ~StridedSliceGpuCommon() = default;
 
-  void CollectInfo(const BaseOperatorPtr &base_operator) {
+  void CollectInfo(const std::string &kernel_name) {
     auto shape_tmp = Convert2Long(input_shape_);
-    FillEmptyDims(base_operator, &begin_, &end_, &strides_, &shape_tmp, true);
+    FillEmptyDims(kernel_name, &begin_, &end_, &strides_, &shape_tmp, true);
     input_shape_ = Convert2SizeT(shape_tmp);
-    ParseStrideSliceMasks(base_operator, &begin_, &end_, &strides_, shape_tmp);
+    ParseStrideSliceMasks(&begin_, &end_, &strides_, shape_tmp);
     FillOutputDim();
     null_output_ = IsNullOutput();
   }
