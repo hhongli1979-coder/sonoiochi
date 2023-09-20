@@ -258,7 +258,6 @@ def test_fallback_side_effect_assign_1():
     assert out[1] == 20
 
 
-@pytest.mark.skip("the PyExecute is in the other graph and the parameter not get user data")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard

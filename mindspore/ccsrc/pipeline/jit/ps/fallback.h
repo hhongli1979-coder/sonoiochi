@@ -120,6 +120,7 @@ std::shared_ptr<U> GetRealShape(const std::shared_ptr<T> &owner) {
 
 AnfNodePtr GenerateOnesOrZerosLikeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
                                        const std::string &type);
+AnfNodePtr GenerateGetItemNode(const FuncGraphPtr &fg, const AnfNodePtrList &node_inputs);
 }  // namespace fallback
 
 namespace raiseutils {

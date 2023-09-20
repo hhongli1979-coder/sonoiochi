@@ -101,3 +101,23 @@ def test_single_for_builtin_function_int():
         return Tensor(x, mstype.float32)
     res = control_flow_for()
     assert res == 8.1
+
+
+@case_register.level0
+@case_register.target_gpu
+@case_register.target_ascend
+def test_single_for_x_in_xs():
+    """
+    Feature: JIT Fallback
+    Description: Test fallback with control flow.
+    Expectation: No exception.
+    """
+    @jit
+    def control_flow_for():
+        x = np.array([1.1, 2.2])
+        y = np.array(0)
+        for i in x:
+            y += i
+        return Tensor(y)
+    res = control_flow_for()
+    assert np.allclose(res.asnumpy(), 3.3)

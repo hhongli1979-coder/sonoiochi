@@ -851,6 +851,31 @@ AnfNodePtr GenerateOnesOrZerosLikeNode(const FuncGraphPtr &func_graph, const Anf
                                                                    values_tuple_node, values_tuple_node->debug_info());
   return template_node;
 }
+
+AnfNodePtr GenerateGetItemNode(const FuncGraphPtr &fg, const AnfNodePtrList &node_inputs) {
+  // Construct global dict node.
+  auto tuple_prim = NewValueNode(prim::kPrimMakeTuple);
+  auto global_dict_key = fg->NewCNodeInOrder({tuple_prim});
+  auto global_dict_value = fg->NewCNodeInOrder({tuple_prim});
+  auto global_dict_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeDict), global_dict_key, global_dict_value});
+
+  // Construct local dict node.
+  auto local_dict_key = fg->NewCNodeInOrder({tuple_prim, NewValueNode("x"), NewValueNode("i")});
+  auto local_dict_value = fg->NewCNodeInOrder({tuple_prim, node_inputs[0], node_inputs[1]});
+  auto local_dict_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeDict), local_dict_key, local_dict_value});
+
+  // Construct script text node.
+  // Only this scenario is currently considered: x[i]  -->  for _ in list(range(iterable_obj))
+  // x is a PyExecute node, and x may be a iterator, so need convert to list which is subscriptable.
+  auto script = std::make_shared<parse::Script>("list(x)[i]");
+  auto script_node = NewValueNode(script);
+
+  auto prim = NewValueNode(prim::kPrimPyInterpret);
+  auto interpret_get_item = fg->NewCNodeInOrder({prim, script_node, global_dict_node, local_dict_node});
+  interpret_get_item->set_debug_info(node_inputs[0]->debug_info());
+  MS_LOG(DEBUG) << "interpret_get_item:" << interpret_get_item->DebugString();
+  return interpret_get_item;
+}
 }  // namespace fallback
 
 namespace raiseutils {

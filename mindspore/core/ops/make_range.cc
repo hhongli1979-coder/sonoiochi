@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -51,12 +51,12 @@ bool CheckMakeRangeInput(const std::vector<AbstractBasePtr> &input_args, const s
     auto element = input_args[i];
     MS_EXCEPTION_IF_NULL(element);
     auto element_type = element->BuildType();
+    if (element->BuildValue() == kValueAny) {
+      return true;
+    }
     if (element_type->type_id() != kInt64->type_id() && element_type->type_id() != kInt32->type_id()) {
       MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the " << i << "th input should be a int scalar but got "
                               << element->ToString();
-    }
-    if (!has_variable && element->BuildValue() == kValueAny) {
-      has_variable = true;
     }
   }
   return has_variable;
