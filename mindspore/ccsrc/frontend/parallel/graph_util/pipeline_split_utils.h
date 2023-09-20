@@ -66,6 +66,7 @@ bool IsValidNode(const AnfNodePtr &node, const AnfNodePtr &return_node, const No
 ValuePtr Micro(const CNodePtr &cnode, NodeUsersMap *node_users_map, size_t max_depth);
 void CheckBorderNode(const PipelinePair &forward_start_pair, const PipelinePair &forward_end_pair,
                      const PipelinePair &backward_start_pair, const PipelinePair &backward_end_pair, size_t micro_size);
+std::string GetWorldGroup();
 }  // namespace parallel
 }  // namespace mindspore
 
