@@ -43,10 +43,10 @@ STATUS PadFusionMapper::Mapper(const CNodePtr &cnode) {
     {"PadV3", std::make_shared<acl::PadV3>()},
     {"MirrorPad", std::make_shared<acl::MirrorPad>()},
   };
-  std::string origin_name = "Pad";
-  if (src_prim->GetAttr(kNamePadContiguous) != nullptr) {
-    origin_name = "PadV3";
-  }
+  bool use_pad = src_prim->GetAttr(kNamePadContiguous) == nullptr;
+  bool use_mirrorpad = src_prim->GetAttr(ops::kPaddingMode) != nullptr &&
+                       GetValue<int64_t>(src_prim->GetAttr(ops::kPaddingMode)) == PaddingMode::REFLECT;
+  std::string origin_name = use_pad ? "Pad" : (use_mirrorpad ? "MirrorPad" : "PadV3");
   auto value_ptr = src_prim->GetAttr(ops::kOriginalOpName);
   if (value_ptr != nullptr) {
     origin_name = GetValue<std::string>(value_ptr);

@@ -32,7 +32,7 @@ done
 cur_path=$(pwd)
 echo "cur_path is "$cur_path
 # This value could not be set to ON.
-fail_not_return="OFF"
+fail_not_return="ON"
 level=${level:-"level0"}
 
 if [[ $backend == "all" || $backend == "arm64_cpu" || $backend == "arm64_tflite" || $backend == "arm64_mindir" || \
