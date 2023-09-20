@@ -551,6 +551,7 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
 
   // extract tensor layout
   if (LongToSize(index - 1) >= op_info->inputs_tensor_info().size()) {
+    return;
     if (IsIgnoreSplitTensor(next_node, index - 1)) {
       MS_LOG(INFO) << op_info->name() << ": no need to split tensor for index " << (index - 1);
       return;
@@ -1134,6 +1135,10 @@ static void InsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_op
     }
   }
 
+  auto prim = GetCNodePrimitive(node);
+  if (prim->name() == "FlashAttentionScore") {
+    node_size = node_size - 3;
+  }
   if (!CheckInsertMirrorOps(mirror_ops, node, node_size)) {
     return;
   }
