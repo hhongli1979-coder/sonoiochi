@@ -63,7 +63,7 @@ void TestOpFuncImplWithMultiInputOpParams(const OpFuncImplPtr &infer_impl, const
     TestOpFuncImplWith##param_name(std::make_shared<op_name##FuncImpl>(), #op_name, GetParam()); \
   }
 
-#define OP_FUNC_IMPL_TEST_CASES(op_name, cases) INSTANTIATE_TEST_CASE_P(TestOpsFuncImpl, Test##op_name, cases);
+#define OP_FUNC_IMPL_TEST_CASES(op_name, cases) INSTANTIATE_TEST_CASE_P(Test##op_name, Test##op_name, cases);
 
 static auto eltwise_op_default_cases = testing::Values(
   EltwiseOpParams{{2, 3}, kFloat16, {2, 3}, kFloat16}, EltwiseOpParams{{2, -1}, kFloat16, {2, -1}, kFloat16},
