@@ -78,28 +78,6 @@ extern void mindspore_log_init();
 }
 #endif
 namespace lite {
-namespace {
-bool ExistCustomCpuKernel() {
-#ifndef CUSTOM_KERNEL_REGISTRY_CLIP
-  const std::string kArchCPU = "CPU";
-  auto custom_kernel_creators = registry::RegistryKernelImpl::GetInstance()->GetCustomKernelCreators();
-  for (const auto &custom_kernel_creator : custom_kernel_creators) {  // <provider, <arch, <type, CreateKernel*>>>
-    if (custom_kernel_creator.second.empty()) {
-      continue;
-    }
-    if (std::any_of(
-          custom_kernel_creator.second.begin(), custom_kernel_creator.second.end(),
-          [kArchCPU](const std::pair<std::string, std::unordered_map<std::string, registry::CreateKernel *>> &pair) {
-            return pair.first == kArchCPU && !pair.second.empty();
-          })) {
-      return true;
-    }
-  }
-#endif
-  return false;
-}
-}  // namespace
-
 LiteSession::LiteSession() {
 #ifdef USE_GLOG
   mindspore::mindspore_log_init();
@@ -598,8 +576,8 @@ int LiteSession::CompileGraph(Model *model) {
 
   // scheduler kernels
   Scheduler scheduler(context_.get(), ms_context_, model, &tensors_, &inputs_, &outputs_, is_train_session_,
-                      &is_infershape_, &is_control_flow_, &infer_along_running_, execution_plan_, delegate_,
-                      delegate_device_type_);
+                      &is_infershape_, &is_control_flow_, &infer_along_running_, &use_provider_kernel_, execution_plan_,
+                      delegate_, delegate_device_type_);
   scheduler.SetupSchedulerCb(std::move(sched_cb_));
   scheduler.SetConfig(config_info_);
   ret = scheduler.Schedule(&kernels_);
@@ -1727,10 +1705,10 @@ void LiteSession::RuntimeAllocatorInitSubgraph() {
 }
 
 int LiteSession::RuntimeAllocatorInit() {
-  if (RuntimeAllocatorValid() != RET_OK) {
+  if (use_provider_kernel_) {
     return RET_OK;
   }
-  if (ExistCustomCpuKernel()) {
+  if (RuntimeAllocatorValid() != RET_OK) {
     return RET_OK;
   }
   if (runtime_allocator_ == nullptr) {
