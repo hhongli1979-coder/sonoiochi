@@ -295,6 +295,11 @@ class DeviceAddress : public mindspore::DeviceSync {
   SyncUserDataHandler sync_user_data_handler() { return sync_user_data_handler_; }
   void set_sync_user_data_handler(SyncUserDataHandler handler) { sync_user_data_handler_ = handler; }
 
+  // Semi-static memory is use for Parameter cache.
+  // It can be used to store cache data, and users could release it to release device memory manually.
+  bool semi_static() { return semi_static_; }
+  void set_semi_static(bool flag) { semi_static_ = flag; }
+
  protected:
   const void *ptr() const { return ptr_; }
   size_t size() const { return size_; }
@@ -329,6 +334,8 @@ class DeviceAddress : public mindspore::DeviceSync {
 
   // The device address flag.
   size_t flag_{0};
+
+  bool semi_static_{false};
 
   // The flag identify where data is stored
   mutable DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};

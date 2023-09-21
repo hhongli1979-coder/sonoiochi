@@ -44,6 +44,7 @@ namespace common {
 using abstract::AbstractSparseTensor;
 using abstract::AbstractTensor;
 using abstract::AbstractTuple;
+using mindspore::tensor::TensorPtr;
 
 namespace {
 constexpr size_t kNopNodeRealInputIndex = 1;
@@ -1029,6 +1030,19 @@ AnfNodePtr AnfAlgo::GetOutputOfGraphkernel(const KernelWithIndex &kernel_with_in
 bool AnfAlgo::IsParameterWeight(const ParameterPtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   return node->has_default();
+}
+
+bool AnfAlgo::IsParameterCache(const ParameterPtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->has_default()) {
+    return false;
+  }
+
+  auto value_ptr = node->default_param();
+  MS_EXCEPTION_IF_NULL(value_ptr);
+  auto tensor_ptr = value_ptr->cast<TensorPtr>();
+  MS_EXCEPTION_IF_NULL(tensor_ptr);
+  return tensor_ptr->is_cache();
 }
 
 bool AnfAlgo::IsLabelIndexInNode(const AnfNodePtr &node, size_t label_index) {

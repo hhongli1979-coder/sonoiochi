@@ -1115,13 +1115,27 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
       size_t type_size = GetTypeByte(TypeIdToType(common::AnfAlgo::GetOutputInferDataType(kv.first, 0)));
       size_t memory_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>{});
       MS_EXCEPTION_IF_NULL(ResManager());
-      auto memory = ResManager()->AllocateMemory(memory_size);
-      output_addr->set_ptr(memory);
-      output_addr->SetSize(memory_size);
+
+      if (kv.first->isa<Parameter>()) {
+        auto param = kv.first->cast<ParameterPtr>();
+        if (common::AnfAlgo::IsParameterCache(param)) {
+          auto mem_manager = ResManager()->mem_manager();
+          MS_EXCEPTION_IF_NULL(mem_manager);
+          auto memory = mem_manager->MallocSemiStaticMem(memory_size);
+          MS_EXCEPTION_IF_NULL(memory);
+          output_addr->set_ptr(memory);
+          output_addr->SetSize(memory_size);
+          output_addr->set_semi_static(true);
+        } else {
+          auto memory = ResManager()->AllocateMemory(memory_size);
+          output_addr->set_ptr(memory);
+          output_addr->SetSize(memory_size);
+        }
+      }
       if (common::IsNeedProfileMemory()) {
         MS_LOG(WARNING) << "Need Profile Memory, alloc type: UnusedInput, size:" << memory_size
                         << ", graph: " << kernel_graph->ToString() << ", node: " << kv.first->fullname_with_scope()
-                        << ", device address addr: " << memory;
+                        << ", device address addr: " << output_addr->GetMutablePtr();
       }
     }
     if (kv.second >= ge_inputs.size()) {

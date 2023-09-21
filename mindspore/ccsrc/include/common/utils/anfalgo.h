@@ -155,6 +155,8 @@ class COMMON_EXPORT AnfAlgo {
   static AnfNodePtr GetOutputOfGraphkernel(const KernelWithIndex &kernel_with_index);
   // check parameter is weight or data
   static bool IsParameterWeight(const ParameterPtr &node);
+  // check parameter is cache parameter
+  static bool IsParameterCache(const ParameterPtr &node);
   // checkout whether the anf node is include the label_index.
   static bool IsLabelIndexInNode(const AnfNodePtr &node, size_t label_index);
   // Check whether the cnode update parameter
