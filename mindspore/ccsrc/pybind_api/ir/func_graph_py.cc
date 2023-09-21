@@ -60,6 +60,27 @@ py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::di
   return hyper_params;
 }
 
+py::dict GetParameters(const FuncGraphPtr &func_graph) {
+  const auto &parameters = func_graph->parameters();
+  py::dict para_dict;
+  for (size_t index = func_graph->parameters().size() - func_graph->fv_param_count(); index < parameters.size();
+       ++index) {
+    auto param = parameters.at(index);
+    auto param_node = param->cast_ptr<Parameter>();
+    if (!param_node->has_default()) {
+      MS_LOG_INTERNAL_EXCEPTION << "The parameter[" << param_node->name() << "] has no default value";
+    }
+    auto default_value = param_node->default_param();
+    auto tensor_value = default_value->cast_ptr<tensor::Tensor>();
+    if (tensor_value == nullptr) {
+      MS_LOG_INTERNAL_EXCEPTION << "The parameter default must be a tensor but got " << default_value->ToString()
+                                << ", type :" << default_value->type_name();
+    }
+    para_dict[py::str(param_node->name())] = tensor_value;
+  }
+  return para_dict;
+}
+
 void RegFuncGraph(const py::module *m) {
   // Define python "FuncGraph" class
   (void)py::class_<FuncGraph, FuncGraphPtr>(*m, "FuncGraph")
@@ -77,5 +98,9 @@ void RegMetaFuncGraph(const py::module *m) {
 void RegUpdateFuncGraphHyperParams(py::module *m) {
   (void)m->def("update_func_graph_hyper_params", &UpdateFuncGraphHyperParams, py::arg("func_graph"),
                py::arg("params_init"), "Update FuncGraph hyper parameters, and return the updated parameters.");
+}
+
+void ReGetWeihgtOfGraph(py::module *m) {
+  (void)m->def("get_weight_of_graph_", &GetParameters, py::arg("func_graph"), "get all parameter weight of graph");
 }
 }  // namespace mindspore

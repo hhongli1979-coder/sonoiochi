@@ -51,6 +51,7 @@ from mindspore.common.initializer import initializer, One
 from mindspore.common.parameter import Parameter, _offload_if_config
 from mindspore.common.tensor import Tensor
 from mindspore.common._utils import is_shape_unknown
+from mindspore.common.api import _convert_python_data
 from mindspore.communication.management import get_rank, get_group_size
 from mindspore.experimental import MapParameter
 from mindspore.parallel._cell_wrapper import get_allgather_cell
@@ -63,7 +64,7 @@ from mindspore.parallel._ps_context import _set_checkpoint_load_status, _store_w
     _store_warm_up_ptr_by_tensor_list, _cache_enable
 from mindspore.train._utils import read_proto
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, dynamic_obfuscate_mindir, \
-    split_mindir, split_dynamic_mindir
+    split_mindir, split_dynamic_mindir, get_weight_of_graph_
 from ..ops.operations._opaque_predicate_registry import add_opaque_predicate, clean_funcs
 
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
@@ -2725,3 +2726,7 @@ def convert_model(mindir_file, convert_file, file_format):
         export(net, net_input, file_name=convert_file, file_format=file_format)
     else:
         export(net, *net_input, file_name=convert_file, file_format=file_format)
+
+def get_weight_of_graph(graph):
+    param_dict = get_weight_of_graph_(graph)
+    return _convert_python_data(param_dict)
