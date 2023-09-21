@@ -94,7 +94,7 @@ class CodeGenerator {
 
   // NOTE: if break graph, do this in CutoffBytecodesIfGraphBreak
   // return true if must be interpret these code
-  bool TryToBreakGraphIfUnsupported();
+  bool TryToBreakGraphIfParameterUnsupported();
 
   // NOTE: graph inputs will passed by globals for mindspore
   // should produce guard for mindspore
@@ -189,6 +189,11 @@ class CodeGenerator {
   void buildValue(std::unordered_map<ValueNode *, int> *local_map, ValueNode *n, int order, AbstractNodeList *res);
 
   AbstractNodeList buildValues(std::unordered_map<ValueNode *, int> *local_map, const std::vector<ValueNode *> &);
+
+  void BuildGraphParameters(std::unordered_map<ValueNode *, int> *graph_local_map,
+                            std::unordered_map<ValueNode *, int> *interpret_local_map,
+                            AbstractNodeList *graph_load_inputs, AbstractNodeList *interpret_load_inputs, int *argc,
+                            int *code_flag);
 
   // build mindspore operation
   AbstractNodeList reshapeGraphBytecodes(std::unordered_map<ValueNode *, int> *graph_local_map,
