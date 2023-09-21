@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import pytest
+import numpy as np
 import mindspore as ms
 from mindspore import context
 from mindspore import ops
@@ -41,14 +42,14 @@ def test_range_forward(mode):
     Expectation: output a sequence of numbers that begins at "start" and extlimits by increments of "delta" up to but
     not including "limit".
     """
-    context.set_context(mode=mode, precompile_only=True)
+    context.set_context(mode=mode)
     start = 0
     limit = 10
     delta = 2
     output = range_forward_func(start, limit, delta)
     print("output:", output)
-    # expect_output = np.array([0., 2., 4., 6., 8.]).astype(np.float32)
-    # np.testing.assert_array_equal(output.asnumpy, expect_output)
+    expect_output = np.array([0, 2, 4, 6, 8]).astype(np.int64)
+    np.testing.assert_array_equal(output.asnumpy(), expect_output)
 
 
 @pytest.mark.level0
@@ -63,7 +64,7 @@ def test_range_backward(mode):
     Description: test auto grad of ops range.
     Expectation: output the right grad.
     """
-    context.set_context(mode=mode, precompile_only=False)
+    context.set_context(mode=mode)
     start = 0
     limit = 10
     delta = 2
