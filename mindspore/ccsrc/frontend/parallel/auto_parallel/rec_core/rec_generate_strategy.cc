@@ -847,7 +847,7 @@ void SetBackToRawStrategy(const std::shared_ptr<OperatorInfo> &op) {
 }
 
 Strategies PrepareStrategy(Graph::NodeType *node, const std::vector<std::shared_ptr<OperatorInfo>> &ops,
-                           const size_t iter_ops) {
+                           const size_t iter_ops, const bool dyn_shape_tmp_fix) {
   if (ops.empty()) {
     MS_LOG(EXCEPTION) << "Failure: Operators is empty.";
   }
@@ -859,6 +859,8 @@ Strategies PrepareStrategy(Graph::NodeType *node, const std::vector<std::shared_
   auto type = ops[iter_ops]->type();
   if (type == MATMUL) {
     return PrepareMatMul(node, ops[iter_ops]);
+  } else if (dyn_shape_tmp_fix && type == BATCH_MATMUL) {
+    return PrepareBatchMatMul(node, ops[iter_ops]);
   } else if (type == LAYER_NORM) {
     return PrepareAxisRelatedStrategy(node, ops, iter_ops);
   } else if (type == SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS) {
@@ -1466,7 +1468,7 @@ Strategies GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<Oper
     strategies.push_back(basic_stra);
     return strategies;
   }
-  if (type == BATCH_MATMUL) {
+  if (!dyn_shape_tmp_fix && type == BATCH_MATMUL) {
     return PreparePropagateBatchMatMul(ops[iter_ops], basic_stra);
   }
 
@@ -1757,7 +1759,7 @@ Dimensions CopyOutgoingOperatorInputStrategy(const std::vector<std::shared_ptr<O
       strategy = PrepareTransposeInputStrategy(ops, iter_ops, outgoing_op_index);
       return strategy;
     } else {
-      for (size_t k = 0; k < ops[iter_ops]->outputs_shape()[0].size(); ++k) {
+      for (size_t k = 0; k < ops[iter_ops]->inputs_shape()[0].size(); ++k) {
         strategy.push_back(ops[outgoing_op_index]->selected_strategy()->GetInputDim()[iter_op_inputs][k]);
       }
     }
@@ -1796,7 +1798,7 @@ Dimensions RecStrategyPropagator::GetDefaultStrategy(size_t i_op) {
 }
 
 bool StopPropAtOP(std::string op_type) {
-  const std::set<std::string> stop_at = {GATHERV2, ASSIGN, EXPAND_DIMS};
+  const std::set<std::string> stop_at = {GATHERV2, ASSIGN, EXPAND_DIMS, RESHAPE};
   return stop_at.find(op_type) != stop_at.end();
 }
 
@@ -2169,7 +2171,7 @@ size_t RecStrategyPropagator::CopyMainOperatorsStrategy() {
     Strategies strategies;
     size_t iter_graph = index_list_->at(i_op);
     if (iter_graph != SIZE_MAX && ops_[i_op]->type() != GET_NEXT) {
-      strategies = PrepareStrategy(&graph_->nodes[iter_graph], ops_, i_op);
+      strategies = PrepareStrategy(&graph_->nodes[iter_graph], ops_, i_op, graph_->dyn_shape_tmp_fix);
     }
     if (!strategies.empty()) {
       source_ops_.push_back(i_op);
