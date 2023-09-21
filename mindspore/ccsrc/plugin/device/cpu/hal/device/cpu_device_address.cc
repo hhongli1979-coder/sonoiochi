@@ -154,6 +154,8 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
     }
   } else if (type == kNumberTypeFloat16 && type_id_ == kNumberTypeFloat32) {
     FloatToHalf(host_ptr, ptr_, size >> 1);
+  } else if (type == kNumberTypeBFloat16 && type_id_ == kNumberTypeFloat32) {
+    FloatToBFloat(host_ptr, ptr_, size >> 1);
   } else if (type == kNumberTypeFloat64 && type_id_ == kNumberTypeFloat32) {
     FloatToDouble(host_ptr, ptr_, size / sizeof(double));
   } else if (type == kNumberTypeFloat32 && type_id_ == kNumberTypeFloat64) {
@@ -216,6 +218,8 @@ bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId
     ref_count_ = SIZE_MAX;
   } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat16) {
     HalfToFloat(ptr_, host_ptr, size >> 1);
+  } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeBFloat16) {
+    BFloatToFloat(ptr_, host_ptr, size >> 1);
   } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
     DoubleToFloat(ptr_, host_ptr, size / sizeof(double));
   } else if (type_id_ == kNumberTypeInt32 && type == kNumberTypeInt16) {
@@ -263,8 +267,12 @@ bool CPUDeviceAddress::SyncDeviceToDevice(const ShapeVector &, size_t size, Type
     return CopySameTypeMem(ptr_, size, src_ptr, size, type);
   } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat16) {
     HalfToFloat(ptr_, src_ptr, size >> 1);
+  } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeBFloat16) {
+    BFloatToFloat(ptr_, src_ptr, size >> 1);
   } else if (type_id_ == kNumberTypeFloat16 && type == kNumberTypeFloat32) {
     FloatToHalf(ptr_, src_ptr, size / sizeof(float));
+  } else if (type_id_ == kNumberTypeBFloat16 && type == kNumberTypeFloat32) {
+    FloatToBFloat(ptr_, src_ptr, size / sizeof(float));
   } else if (type_id_ == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
     DoubleToFloat(ptr_, src_ptr, size / sizeof(double));
   } else if (type_id_ == kNumberTypeFloat64 && type == kNumberTypeFloat32) {
