@@ -41,6 +41,7 @@
 #include "plugin/device/ascend/optimizer/ir_fission/seed_adapter.h"
 #include "plugin/device/ascend/optimizer/ir_fission/add_status_input_for_random_operator.h"
 #include "plugin/device/ascend/optimizer/ir_fission/renorm_split.h"
+#include "plugin/device/ascend/optimizer/ir_fission/resize_bicubic_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/tensor_scatter_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/ascend_clip_by_norm_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/resize_linear1d_fission.h"
@@ -434,6 +435,8 @@ void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGrap
   ir_fusion_pm->AddPass(std::make_shared<RemoveHostKernel>());
   ir_fusion_pm->AddPass(std::make_shared<ResizeLinear1DFission>());
   ir_fusion_pm->AddPass(std::make_shared<ResizeLinear1DGradFission>());
+  ir_fusion_pm->AddPass(std::make_shared<ResizeBicubicFission>());
+  ir_fusion_pm->AddPass(std::make_shared<ResizeBicubicGradFission>());
   AddAscendIRFusionRulesPass(ir_fusion_pm.get());
   AddAscendIRFusionPass(ir_fusion_pm.get());
 
@@ -523,6 +526,8 @@ void RunOpAscendBackendIRFusionOptimization(const std::shared_ptr<session::Kerne
   ir_fusion_pm->AddPass(std::make_shared<ResizeLinear1DGradFission>());
   ir_fusion_pm->AddPass(std::make_shared<opt::MaxPoolWithArgmaxUnifyMindIR>());
   ir_fusion_pm->AddPass(std::make_shared<SkipEmptyTensorOutputPass>());
+  ir_fusion_pm->AddPass(std::make_shared<ResizeBicubicFission>());
+  ir_fusion_pm->AddPass(std::make_shared<ResizeBicubicGradFission>());
   const auto &pass_creators =
     opt::Factory<PatternProcessPass>::Instance().GetPassCreatorsByType(kPassType::kIRFusionFissionPass);
   for (const auto &pass_creator : pass_creators) {
