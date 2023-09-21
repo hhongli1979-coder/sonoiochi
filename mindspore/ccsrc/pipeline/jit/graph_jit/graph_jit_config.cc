@@ -73,8 +73,6 @@ GraphJitConfig::GraphJitConfig(const py::object &c) {
   bool_conf[kInterpretCapturedCode - kBoolConf] = CheckConfigBoolValue(c, "interpret_captured_code");
   bool_conf[kCompileWithoutCapture - kBoolConf] = CheckConfigBoolValue(c, "compile_without_capture");
   bool_conf[kNotInlineAnyFunction - kBoolConf] = CheckConfigBoolValue(c, "not_inline_any_function");
-  bool_conf[kDebugGraphBreakAtUnsupportedOperations - kBoolConf] =
-    CheckConfigBoolValue(c, "graph_break_at_unsupported_operations", true);
   bool_conf[kEnableGuard - kBoolConf] = CheckConfigBoolValue(c, "enable_guard", true);
   bool_conf[kGuardSpecializeIntFloat - kBoolConf] = CheckConfigBoolValue(c, "specialize_int_float", true);
   bool_conf[kGuardSpecializeTensor - kBoolConf] = CheckConfigBoolValue(c, "specialize_tensor");

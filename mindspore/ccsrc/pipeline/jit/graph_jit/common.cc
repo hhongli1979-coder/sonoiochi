@@ -445,7 +445,7 @@ static void GraphCapture(JitCompileResults *jcr) {
   }
 
   CodeGenerator cg(g.GetGraph(), analyzer.GetCaptureInfo());
-  bool is_graph_break = cg.TryToBreakGraphIfUnsupported();
+  bool is_graph_break = cg.TryToBreakGraphIfParameterUnsupported();
   cg.CutoffBytecodesIfGraphBreak();
 
   py::object new_func = MakeFunctionFromCodeGen(&cg, jcr->f->f_builtins, jcr->f->f_globals);

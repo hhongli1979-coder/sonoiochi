@@ -783,13 +783,8 @@ void CodeGenerator::CutoffBytecodesIfGraphBreak() {
   }
 
   AbstractNodeList call_compiled;
-  if (!this->graph_->Config().GetBoolConfig(GraphJitConfig::kDebugGraphBreakAtUnsupportedOperations)) {
-    call_compiled = callSubList(tracked, 0, f.GetStacks().size(), inputs, outputs, deletes, cell_visit1,
-                                JitCompileResults::GRAPH_CAPTURED);
-  } else {
-    // due to reorder locals, the outputs is all reads after
-    call_compiled = reshapeCapturedBytecodes(f, reads);
-  }
+  // due to reorder locals, the outputs is all reads after
+  call_compiled = reshapeCapturedBytecodes(f, reads);
   instrs_.insert(instrs_.head(), &call_compiled);
 
   if (!GraphBuilder::IsByteCodeImplemented(stop_trace_at->getOpcode())) {
@@ -1210,24 +1205,42 @@ static bool IsPassedByParameter(ValueNode *param) {
   return value_info->IsMindSporeSupportedType();
 }
 
-AbstractNodeList CodeGenerator::reshapeGraphBytecodes(std::unordered_map<ValueNode *, int> *graph_local_map,
-                                                      std::unordered_map<ValueNode *, int> *interpret_local_map,
-                                                      std::unordered_map<ValueNode *, int> *graph_outputs) {
+void CodeGenerator::BuildGraphParameters(std::unordered_map<ValueNode *, int> *graph_local_map,
+                                         std::unordered_map<ValueNode *, int> *interpret_local_map,
+                                         AbstractNodeList *graph_load_inputs, AbstractNodeList *interpret_load_inputs,
+                                         int *graph_argc, int *graph_code_flag) {
+  PyCodeObject *co = this->graph_->getCodeObj();
   auto &inputs = this->captured_info_.captured_locals.inputs;
   int argc = 0;
   int global_input_pos = inputs.size();
-  AbstractNodeList graph_load_inputs;
-  AbstractNodeList interpret_load_inputs;
+
+  // NOTE: if *vargs is cell variable, it is not parameter node
+  ValueNode *vargs = nullptr;
+  ValueNode *kwargs = nullptr;
+  int arg_index = co->co_argcount + co->co_kwonlyargcount;
+  if (co->co_flags & CO_VARARGS) {
+    vargs = graph_->GetFrame(0).Local(arg_index);
+    if (vargs == &ValueNode::UnboundLocal || !IsPassedByParameter(vargs)) {
+      vargs = nullptr;
+    }
+  }
+  if (co->co_flags & CO_VARKEYWORDS) {
+    kwargs = graph_->GetFrame(0).Local(arg_index + (static_cast<bool>(co->co_flags & CO_VARARGS)));
+    if (kwargs == &ValueNode::UnboundLocal || !IsPassedByParameter(kwargs)) {
+      kwargs = nullptr;
+    }
+  }
+
   // prepare inputs local map
   for (auto i : inputs) {
-    if (IsNonLocalValue(i)) {
+    if (IsNonLocalValue(i) || i == vargs || i == kwargs) {
       continue;
     }
     {  // interpret load arguments
       AbstractNodeList ld;
       bool has_input = loadValue(interpret_local_map, i, &ld, false);
       MS_EXCEPTION_IF_CHECK_FAIL(has_input, "must be has input");
-      interpret_load_inputs.insert(nullptr, &ld);
+      interpret_load_inputs->insert(nullptr, &ld);
     }
     // Identify parameters and global variables
     bool pass_parameter = IsPassedByParameter(i);
@@ -1242,13 +1255,51 @@ AbstractNodeList CodeGenerator::reshapeGraphBytecodes(std::unordered_map<ValueNo
     InstrNode *n = NewInstr(STORE_GLOBAL);
     auto nam = getGraphInputsKey(i);
     n->setName(nam.c_str());
-    interpret_load_inputs.push_back(n);
+    interpret_load_inputs->push_back(n);
     // graph load input
     n = NewInstr(LOAD_GLOBAL);
     n->setName(nam.c_str());
-    graph_load_inputs.push_back(n);
-    graph_load_inputs.push_back(NewInstr(STORE_FAST, global_input_pos));
+    graph_load_inputs->push_back(n);
+    graph_load_inputs->push_back(NewInstr(STORE_FAST, global_input_pos));
   }
+
+  *graph_argc = argc;
+  if (inputs.find(vargs) != inputs.end()) {
+    *graph_code_flag |= CO_VARARGS;
+    interpret_load_inputs->push_back(NewInstr(BUILD_LIST, argc));
+    AbstractNodeList ld;
+    bool has_input = loadValue(interpret_local_map, vargs, &ld, false);
+    MS_EXCEPTION_IF_CHECK_FAIL(has_input, "must be has input");
+    interpret_load_inputs->insert(nullptr, &ld);
+    interpret_load_inputs->push_back(NewInstr(LIST_EXTEND, 1));
+    interpret_load_inputs->push_back(NewInstr(LIST_TO_TUPLE, 0));
+    graph_local_map->insert({vargs, argc++});
+  }
+  if (inputs.find(kwargs) != inputs.end()) {
+    if (!(*graph_code_flag | CO_VARARGS)) {
+      // only kwargs
+      interpret_load_inputs->push_back(NewInstr(BUILD_TUPLE, argc));
+    }
+    *graph_code_flag |= CO_VARKEYWORDS;
+    AbstractNodeList ld;
+    bool has_input = loadValue(interpret_local_map, kwargs, &ld, false);
+    MS_EXCEPTION_IF_CHECK_FAIL(has_input, "must be has input");
+    interpret_load_inputs->insert(nullptr, &ld);
+    graph_local_map->insert({kwargs, argc++});
+  }
+}
+
+AbstractNodeList CodeGenerator::reshapeGraphBytecodes(std::unordered_map<ValueNode *, int> *graph_local_map,
+                                                      std::unordered_map<ValueNode *, int> *interpret_local_map,
+                                                      std::unordered_map<ValueNode *, int> *graph_outputs) {
+  PyCodeObject *origin_co = this->graph_->getCodeObj();
+  AbstractNodeList graph_load_inputs;
+  AbstractNodeList interpret_load_inputs;
+  int argc;
+  int code_flag = origin_co->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS);
+  // prepare inputs local map
+  BuildGraphParameters(graph_local_map, interpret_local_map, &graph_load_inputs, &interpret_load_inputs, &argc,
+                       &code_flag);
 
   AbstractNodeList compile = buildValues(graph_local_map, this->captured_info_.captured_locals.order);
   if (compile.head() == nullptr) {
@@ -1270,13 +1321,12 @@ AbstractNodeList CodeGenerator::reshapeGraphBytecodes(std::unordered_map<ValueNo
   compile.push_back(NewInstr(RETURN_VALUE));
 
   // code info
-  PyCodeObject *origin_co = this->graph_->getCodeObj();
   Code ccode = {
     argc,                                                        // co_argcount
     0,                                                           // co_kwonlyargcount
     static_cast<int>(graph_local_map->size()),                   // co_nlocals
     0,                                                           // co_stacksize
-    (origin_co->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS)),      // co_flags
+    code_flag,                                                   // co_flags
     origin_co->co_firstlineno,                                   // co_firstlineno
     0,                                                           // nfrees
     std::vector<int>(),                                          // co_cell2arg, closure is mindspore unsupported
@@ -1295,7 +1345,13 @@ AbstractNodeList CodeGenerator::reshapeGraphBytecodes(std::unordered_map<ValueNo
   AbstractNodeList make_func = GenerateMakeFunc(&ccode, unused, JitCompileResults::GRAPH_CAPTURED);
 
   make_func.insert(nullptr, &interpret_load_inputs);
-  make_func.push_back(NewInstr(CALL_FUNCTION, argc));
+  int opcode = CALL_FUNCTION;
+  int oparg = argc;
+  if (code_flag & (CO_VARKEYWORDS | CO_VARARGS)) {
+    opcode = CALL_FUNCTION_EX;
+    oparg = static_cast<bool>(code_flag & CO_VARKEYWORDS);
+  }
+  make_func.push_back(NewInstr(opcode, oparg));
   return make_func;
 }
 
@@ -1407,24 +1463,18 @@ AbstractNodeList CodeGenerator::reshapeCapturedBytecodes(const FrameStates &last
   return res;
 }
 
-bool CodeGenerator::TryToBreakGraphIfUnsupported() {
-  if (!this->graph_->Config().GetBoolConfig(GraphJitConfig::kDebugGraphBreakAtUnsupportedOperations)) {
-    return false;
-  }
+bool CodeGenerator::TryToBreakGraphIfParameterUnsupported() {
   if (this->graph_->GetStopTraceAt()) {
     // do this in fix break graph
     return false;
   }
   bool support_param = true;
   for (auto i : this->graph_->GetFrame(0).GetLocals()) {
-    if (!i || i->getType() != AbstractNode::Param) {
-      continue;
-    }
-    auto t = i->getVobj()->GetType();
-    if (t == AObject::kTypeCell || t == AObject::kTypePrimitive || !i->IsMindsporeSupportedOperation()) {
+    if (i->getType() == AbstractNode::Param && !i->getVobj()->IsMindSporeSupportedType()) {
       support_param = false;
       break;
     }
+    // cell2arg parameter maybe unsupported, check it
   }
   if (this->captured_info_.ordered_escaped_locals.empty() && support_param) {
     // no unsupported operations
