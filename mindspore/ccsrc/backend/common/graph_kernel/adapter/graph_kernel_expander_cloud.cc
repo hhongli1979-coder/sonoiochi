@@ -95,7 +95,18 @@ std::vector<PrimitivePtr> GraphKernelExpanderCloud::GetExpanderOps() {
     {kCPUDevice, OpLevel_1, prim::kPrimSoftplus},
     {kCPUDevice, OpLevel_1, prim::kPrimSoftplusGrad},
   };
+  std::vector<std::string> disable_expand_ops_for_akg_v2 = {
+    prim::kPrimReduceSum->name(),
+    prim::kPrimTranspose->name(),
+    prim::kPrimStridedSlice->name(),
+    prim::kPrimOneHot->name(),
+  };
   const auto &flags = GraphKernelFlags::GetInstance();
+  std::vector<std::string> disable_expand_ops = flags.disable_expand_ops;
+  if (flags.enable_dynamic_shape_fusion) {
+    std::move(disable_expand_ops_for_akg_v2.begin(), disable_expand_ops_for_akg_v2.end(),
+              std::back_inserter(disable_expand_ops));
+  }
   auto ops = GkUtils::GetValidOps(expand_ops_with_level, flags.fusion_ops_level, flags.enable_expand_ops_only,
                                   flags.enable_expand_ops, flags.disable_expand_ops);
   return GkUtils::FilterExcludedOps(ops);

@@ -112,7 +112,30 @@ std::vector<PrimitivePtr> StaticShapeCluster::GetClusterOps() {
     {kCPUDevice, OpLevel_0, prim::kPrimLess},
     {kCPUDevice, OpLevel_0, prim::kPrimLessEqual},
   };
+  std::vector<std::string> disable_cluster_ops_for_akg_v2 = {
+    prim::kPrimLogSoftmax->name(),
+    prim::kPrimLogSoftmaxGrad->name(),
+    prim::kPrimLayerNorm->name(),
+    prim::kPrimLayerNormGrad->name(),
+    prim::kPrimMinimumGrad->name(),
+    prim::kPrimMaximumGrad->name(),
+    prim::kPrimSoftmaxCrossEntropyWithLogits->name(),
+    prim::kPrimSoftmax->name(),
+    prim::kPrimReduceMean->name(),
+    prim::kPrimBiasAddGrad->name(),
+    prim::kPrimSquareSumAll->name(),
+    prim::kPrimEqualCount->name(),
+    prim::kPrimArgMaxWithValue->name(),
+    prim::kPrimArgMinWithValue->name(),
+    prim::kPrimBatchNorm->name(),
+    prim::kPrimBatchNormGrad->name(),
+  };
   const auto &flags = GraphKernelFlags::GetInstance();
+  std::vector<std::string> disable_cluster_ops = flags.disable_cluster_ops;
+  if (flags.enable_dynamic_shape_fusion) {
+    std::move(disable_cluster_ops_for_akg_v2.begin(), disable_cluster_ops_for_akg_v2.end(),
+              std::back_inserter(disable_cluster_ops));
+  }
   auto ops = GkUtils::GetValidOps(clusterable_ops_with_level, flags.fusion_ops_level, flags.enable_cluster_ops_only,
                                   flags.enable_cluster_ops, flags.disable_cluster_ops);
   return GkUtils::FilterExcludedOps(ops);
