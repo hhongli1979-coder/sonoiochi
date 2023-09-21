@@ -1145,10 +1145,6 @@ void GraphBuilder::HandleBlockSwitch() {
 }
 
 StopTraceReason GraphBuilder::BuildGraph(int depth) {
-  PyObject *code = reinterpret_cast<PyObject *>(GetGraph()->getCodeObj());
-  bool is_sub_routine = getJitCompileResults(code)->sub_routine;
-  this->is_break_graph_ = is_sub_routine;
-
   graph_->SetFrame(0, frame_);
   int stop_trace_at = -1;
   StopTraceReason ret = StopTraceReason::kNonStopTrace;
@@ -1800,9 +1796,6 @@ py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *s
   if (callable_info.ptr() == nullptr) {
     if (callable->TestMsFlag(AObject::kMsFlagGradFunc | AObject::kMsFlagShardFunc | AObject::kMsFlagVmapFunc)) {
       SetGradFuncInfo(call_node);
-      PyObject *code = reinterpret_cast<PyObject *>(root_->GetGraph()->getCodeObj());
-      bool is_sub_routine = getJitCompileResults(code)->sub_routine;
-      this->is_break_graph_ = is_sub_routine || !callable->TestMsFlag(AObject::kMsFlagGradFunc);
       *stop_reason = StopTraceReason::kNonStopTrace;
     }
     return py::object();
@@ -2021,9 +2014,13 @@ static void SetGradFuncInfo(CallNode *call_node) {
       grad_object->GetType() == AObject::kTypeMetaFuncGraph) {
     sens_param = GetGradSens(grad_node);
   }
-  TracePtr trace =
-    deco_func->GetType() == AObject::kTypeCell ? call_node->GetGraph()->TraceValueNode(deco_func_node) : nullptr;
-  HandleGradFuncCall(call_node, deco_func, sens_param, trace);
+
+  HandleGradFuncCall(call_node, deco_func, sens_param);
+
+  // guard forward net for grad
+  if (grad_func_node->getVobj()->TestMsFlag(flag) && !call_node->GetGraph()->GuardValueNode(deco_func_node)) {
+    grad_func_node->getVobj()->ClearMsFlag(flag);
+  }
 }
 
 void GraphBuilder::DumpDFG() {

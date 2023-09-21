@@ -515,7 +515,7 @@ static bool infer_TensorMethod(CallNode *call_node) {
 /**
  * find first free variable in names from function
  */
-static py::object FindClosure(const py::object &o, const std::vector<std::string> &names, TracePtr *trace) {
+static py::object FindClosure(const py::object &o, const std::vector<std::string> &names, TracePtr *trace = nullptr) {
   PyObject *func = o.ptr();
   if (PyMethod_Check(func)) {
     func = PyMethod_GET_FUNCTION(func);
@@ -531,17 +531,18 @@ static py::object FindClosure(const py::object &o, const std::vector<std::string
     std::string name = PyUnicode_AsUTF8(PyTuple_GET_ITEM(co->co_freevars, i));
     find = std::find(names.begin(), names.end(), name) != names.end();
   }
-  if (find) {
-    Py_ssize_t idx = i + 1;
-    TracePtr attr = CreateOpTrace(closure, LOAD_ATTR, 0, {*trace}, "", "__closure__");
-    PyObject *cell = PyTuple_GET_ITEM(closure, idx);
-    TracePtr cc = CreateOpTrace(cell, BINARY_SUBSCR, 0, {attr, std::make_shared<ConstTrace>(py::int_(idx).ptr(), -1)});
-    PyObject *content = PyCell_GET(cell);
-    *trace = CreateOpTrace(content, LOAD_ATTR, 0, {cc}, "", "cell_contents");
-    return py::cast<py::object>(content);
+  if (!find) {
+    return py::object();
   }
-  *trace = nullptr;
-  return py::object();
+  Py_ssize_t idx = i + 1;
+  PyObject *cell = PyTuple_GET_ITEM(closure, idx);
+  PyObject *content = PyCell_GET(cell);
+  if (trace) {
+    TracePtr attr = CreateOpTrace(closure, LOAD_ATTR, 0, {*trace}, "", "__closure__");
+    TracePtr cc = CreateOpTrace(cell, BINARY_SUBSCR, 0, {attr, std::make_shared<ConstTrace>(py::int_(idx).ptr(), -1)});
+    *trace = CreateOpTrace(content, LOAD_ATTR, 0, {cc}, "", "cell_contents");
+  }
+  return py::cast<py::object>(content);
 }
 
 /**
@@ -577,35 +578,12 @@ static py::object DeleteGradSensArgs(const py::object &args, const py::object &k
 }
 
 static AObject *InferGradFuncResult(const py::object &func, const py::object &args, const py::object &kwargs,
-                                    const GraphJitConfig &conf, OptCodePtr *guard) {
+                                    const GraphJitConfig &conf) {
   auto jcr = getJitCompileResults(func.ptr());
-  MS_EXCEPTION_IF_CHECK_FAIL(jcr, "must be");
   if (jcr->conf == nullptr) {
     jcr->conf = new GraphJitConfig(conf);
   }
-
-  OptOptionPtr opt = OptOption::CreateOptionByPoint(jcr);
-  auto guard_size = jcr->codehub->GetOptTarget(opt).size();
-
-  AObject *res = InferFuncResult(func, args, kwargs, conf, false);
-  MS_EXCEPTION_IF_CHECK_FAIL(jcr->codehub->GetOptTarget(opt).size() - guard_size <= 1,
-                             "Check, multiple guard generated for one graph");
-
-  OptCodePtr guard_code;
-  if (jcr->codehub->GetOptTarget(opt).size() - guard_size == 1) {
-    guard_code = jcr->codehub->GetOptTarget(opt).back();
-    jcr->codehub->DelOptTarget(opt, guard_code);
-  } else {
-    MS_EXCEPTION_IF_CHECK_FAIL(res == nullptr, "check infer result");
-  }
-
-  if (res == nullptr) {
-    *guard = nullptr;
-    return nullptr;
-  }
-
-  *guard = guard_code;
-  return res;
+  return InferFuncResult(func, args, kwargs, conf, true);
 }
 
 /**
@@ -613,26 +591,20 @@ static AObject *InferGradFuncResult(const py::object &func, const py::object &ar
  * If the function has no unsupported operation, merge the guard of inferred graph to caller graph.
  * else clear the mask of mindspore flag, avoid to capture this function call
  */
-void HandleGradFuncCall(CallNode *call_node, AObject *decorated, bool sens_param, const TracePtr &trace) {
+void HandleGradFuncCall(CallNode *call_node, AObject *decorated, bool sens_param) {
   const int except_flag = AObject::kMsFlagGradFunc | AObject::kMsFlagShardFunc | AObject::kMsFlagVmapFunc;
   ValueNode *grad_func_node = call_node->input(0);
   std::vector<py::object> stack_args;
-  std::vector<TracePtr> traces;
   py::object func;
   py::object args;
   py::object kwargs;
 
   // prepare parameters
   bool param_ready = decorated->GetPyObject().ptr() != nullptr;
-  if (decorated->GetType() == AObject::kTypeCell) {
-    traces.push_back(trace);
-    param_ready = trace != nullptr;
-  }
   for (size_t i = 1; param_ready && i < call_node->getInputs().size(); ++i) {
     AObject *tmp = call_node->input(i)->getVobj();
-    stack_args.push_back(tmp != nullptr ? tmp->GetPyObject() : py::object());
-    traces.push_back(call_node->GetGraph()->TraceValueNode(call_node->input(i)));
-    param_ready = traces.back() != nullptr;
+    stack_args.emplace_back(tmp != nullptr ? tmp->GetPyObject() : py::object());
+    param_ready = stack_args.back().ptr() != nullptr;
   }
   if (param_ready) {
     auto pair = Utils::PackCallStackArgs(stack_args, call_node->getOpcode());
@@ -658,32 +630,28 @@ void HandleGradFuncCall(CallNode *call_node, AObject *decorated, bool sens_param
     func = decorated->GetAttr(GraphBuilder::ID_construct)->GetPyObject();
   }
 
-  OptCodePtr guard;
-  AObject *res = InferGradFuncResult(func, args, kwargs, call_node->GetGraph()->Config(), &guard);
+  AObject *res = InferGradFuncResult(func, args, kwargs, call_node->GetGraph()->Config());
   if (res == nullptr) {
     call_node->setInlineReason(InlineReason::kInlineInfer_Fail);
     grad_func_node->getVobj()->ClearMsFlag(except_flag);
     return;
   }
-
-  auto current_guard = call_node->GetGraph()->GetGuard();
-  current_guard->GetGuard()->AddTraceFromGuard(traces, guard->GetGuard());
-
   call_node->setInlineReason(InlineReason::kInlineGraphSupportedByMS);
   call_node->setVobj(res);
 }
 
 static void HandleGradFunc(CallNode *call_node, const py::object &after_grad, TracePtr *trace) {
   py::object decorated_func = GetGradDecorated(after_grad, trace);
-  TracePtr ptr;
-  py::object grad = FindClosure(after_grad, {"grad_", "self"}, &ptr);
+  py::object grad = FindClosure(after_grad, {"grad_", "self"});
   MS_EXCEPTION_IF_CHECK_FAIL(grad.ptr() != nullptr,
                              "can't find 'grad_' object from " + std::string(py::str(after_grad.ptr())));
   bool sens_param = grad.attr("sens_param").ptr() == Py_True;
   MS_LOG(DEBUG) << "infer function 'after_grad', has sens_param " << (sens_param ? "True" : "False");
 
+  auto guard = call_node->GetGraph()->GetGuard()->GetGuard();
+  guard->GuardOn(*trace, mindspore::jit::graph::GuardLevel::GEqual);
   call_node->setSubGraph(nullptr);
-  HandleGradFuncCall(call_node, AObject::Convert(decorated_func), sens_param, *trace);
+  HandleGradFuncCall(call_node, AObject::Convert(decorated_func), sens_param);
 }
 
 static bool check_GradFunc(const py::object &f) {
@@ -725,24 +693,6 @@ static bool check_JitFunc(const py::object &o) {
   return size > except_size && !strncmp(file + (size - except_size), except_file, except_size);
 }
 
-static bool infer_JitFunc(CallNode *call_node) {
-  AObject *func_info = call_node->input(0)->getVobj();
-  TracePtr trace = call_node->GetGraph()->TraceValueNode(call_node->input(0));
-  TracePtr ptr = trace;
-  func_info->SetMsFlag(AObject::kMsFlagJitFunc);
-  py::object func = func_info->GetPyObject();
-  py::object decorated = FindClosure(func, {"func"}, &ptr);
-  MS_EXCEPTION_IF_CHECK_FAIL(decorated.ptr() != nullptr, "can't find 'func' object from " + std::string(py::str(func)));
-  if (check_GradFunc(decorated) && trace != nullptr) {
-    func_info->SetMsFlag(AObject::kMsFlagGradFunc);
-    HandleGradFunc(call_node, decorated, &ptr);
-  }
-  if (call_node->getVobj() != nullptr) {
-    return false;
-  }
-  return SetCallResType<AObject::kTypeTensor>(call_node);
-}
-
 static bool check_StandardFunction(const py::object &func) {
   if (func.ptr() == nullptr || !PyFunction_Check(func.ptr())) {
     return false;
@@ -775,22 +725,38 @@ static bool infer_StandardFunction(CallNode *call_node) {
   return false;
 }
 
-static bool check_MsCell(const py::object &cell) {
-  PyTypeObject *tp = PyType_Check(cell.ptr()) ? reinterpret_cast<PyTypeObject *>(cell.ptr()) : Py_TYPE(cell.ptr());
-  py::object tp_handle = py::reinterpret_borrow<py::object>(reinterpret_cast<PyObject *>(tp));
-  if (!IsCellTypeOrSubType(tp)) {
-    return false;
-  }
-  py::object mod = tp_handle.attr("__module__");
-  const char *current = PyUnicode_AsUTF8(mod.ptr());
-  const char *except = "mindspore.";
-  return !strncmp(current, except, strlen(except));
-}
+static bool check_MsCell(const py::object &cell) { return IsCellTypeOrSubType(Py_TYPE(cell.ptr())); }
 
-static bool infer_MsCell(CallNode *node) {
-  node->setSubGraph(nullptr);
-  // maybe need infer nn.cell shape and dtype
-  return SetCallResType<AObject::kTypeTensor>(node);
+static bool infer_MsCell(CallNode *call_node) {
+  py::object cell = call_node->getVobj()->GetPyObject();
+  py::object tp = py::cast<py::object>(reinterpret_cast<PyObject *>(Py_TYPE(cell.ptr())));
+  std::string m = tp.attr("__module__").cast<std::string>();
+  static const char *except = "mindspore.";
+  if (!m.compare(0, strlen(except), except)) {
+    // mindspore cell
+    return SetCallResType<AObject::kTypeTensor>(call_node);
+  }
+
+  // user defined cell
+  const auto &conf = call_node->GetGraph()->Config();
+  py::object func = tp.attr("construct");
+  std::vector<AObject *> args;
+  std::transform(call_node->getInputs().begin(), call_node->getInputs().end(), std::back_inserter(args),
+                 [](ValueNode *n) { return n->getVobj(); });
+  AObject *res = InferFuncResult(func, args, call_node->getOpcode(), conf, true);
+  if (res == nullptr) {
+    call_node->setVobj(AObject::MakeAObject(AObject::kTypeTensor));
+  } else {
+    call_node->setVobj(res);
+  }
+
+  // mark to compile
+  (void)graph_jit_should_compile(func, py::dict());
+  auto jcr = getJitCompileResults(PyFunction_GET_CODE(func.ptr()));
+  *jcr->conf = conf;
+
+  call_node->setSubGraph(nullptr);
+  return false;
 }
 
 // special function list
@@ -805,7 +771,7 @@ static const std::unordered_map<std::string, SpecialAction> kFuncWhiteListMap = 
   {kMindsporeNameStandardFunction, {check_StandardFunction, infer_StandardFunction}},
   {kMindsporeNameMsCell, {check_MsCell, infer_MsCell}},
   // name match
-  {kMindsporeNameJitFunc, {check_JitFunc, infer_JitFunc}},
+  {kMindsporeNameJitFunc, {check_JitFunc, SetCallResType<AObject::kTypeTensor>}},
   {kMindsporeNameGetCachePrim, {check__get_cache_prim, infer__get_cache_prim}},
   {kBuiltinNameLen, {check_builtin_cfunc, infer_builtin_len}},
   {kBuiltinNameAbs, {check_builtin_cfunc, DECLARE_INFER_BUILTIN_ONE_ARG(kBuiltinNameAbs)}},

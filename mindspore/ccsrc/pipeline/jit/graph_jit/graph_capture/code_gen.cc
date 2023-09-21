@@ -892,7 +892,8 @@ static InstrNode *FindBlock(InstrNode *stop_trace_at, int *stack_off, bool is_lo
       block_end = reinterpret_cast<InstrNode *>(stop_trace_at->getJump()->getPres()[0]);
       break;
     case FOR_ITER:
-      MS_EXCEPTION_IF_CHECK_FAIL(false, "shouldn't reach here, must be break at SETUP_LOOP");
+      block_end = reinterpret_cast<InstrNode *>(FindLoopEnd(stop_trace_at));
+      *stack_off = -1;
       break;
 #endif
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 8)

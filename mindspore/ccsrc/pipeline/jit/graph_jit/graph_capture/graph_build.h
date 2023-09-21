@@ -46,9 +46,6 @@ class GraphBuilder {
   StopTraceReason BuildGraph(int depth = 0);
   void Reset();
 
-  // return true if func inputs and return is all support and no unsupported operations
-  bool IsBreakGraph() { return is_break_graph_; }
-
   void CollectInlineInfo(CallNode *node, int depth);
   Graph *GetGraph() const { return graph_; }
   void DumpDFG();
@@ -67,7 +64,6 @@ class GraphBuilder {
   FrameStates frame_;
   Block *current_block_;
   int cur_bci_;
-  bool is_break_graph_;
 
   // return true if switch to next block
   void HandleBlockSwitch();
