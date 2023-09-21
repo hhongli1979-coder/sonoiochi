@@ -57,5 +57,5 @@ def test_initial_tensor_body_ref():
     res = jit(mode="PIJit", fn=test_grad_net)(input_a, input_b)
     except_res = jit(mode="PSJit", fn=test_grad_net)(input_a, input_b)
 
-    ms.context.set_context(precompile_only=False, mode=ms.context.GRAPH_MODE)
+    ms.context.set_context(precompile_only=False, mode=ms.context.PYNATIVE_MODE)
     assert res == except_res
