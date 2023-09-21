@@ -245,12 +245,13 @@ class BeforeOptARewriter : public BaseRewriter {
  protected:
   void ConvertParameter() {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime || !is_dict_output_) {
+    if (!allow_fallback_runtime) {
       return;
     }
     for (const auto &para : root_graph_->parameters()) {
-      auto new_node_and_abs = ConvertParameterDictAbstract(para, para->abstract());
-      if (new_node_and_abs.first == para) {
+      bool need_convert = false;
+      auto new_node_and_abs = ConvertParameterDictAbstract(para, para->abstract(), &need_convert);
+      if (!need_convert) {
         continue;
       }
       (void)manager_->Replace(para, new_node_and_abs.first);
@@ -259,8 +260,10 @@ class BeforeOptARewriter : public BaseRewriter {
   }
 
   std::pair<AnfNodePtr, AbstractBasePtr> ConvertParameterDictAbstract(const AnfNodePtr &cur_node,
-                                                                      const AbstractBasePtr &cur_abs) {
+                                                                      const AbstractBasePtr &cur_abs,
+                                                                      bool *need_convert) {
     MS_EXCEPTION_IF_NULL(cur_abs);
+    MS_EXCEPTION_IF_NULL(need_convert);
     auto seq_abs = cur_abs->cast_ptr<AbstractSequence>();
     if (seq_abs != nullptr) {
       bool is_tuple = seq_abs->isa<AbstractTuple>();
@@ -271,7 +274,7 @@ class BeforeOptARewriter : public BaseRewriter {
         auto getitem_prim = is_tuple ? prim::kPrimTupleGetItem : prim::kPrimListGetItem;
         auto next_node =
           root_graph_->NewCNodeInOrder({NewValueNode(getitem_prim), cur_node, NewValueNode(SizeToLong(i))});
-        auto node_and_abs = ConvertParameterDictAbstract(next_node, seq_abs->elements()[i]);
+        auto node_and_abs = ConvertParameterDictAbstract(next_node, seq_abs->elements()[i], need_convert);
         (void)seq_inputs.emplace_back(node_and_abs.first);
         (void)abs_list.emplace_back(node_and_abs.second);
       }
@@ -282,13 +285,14 @@ class BeforeOptARewriter : public BaseRewriter {
     }
     auto dict_abs = cur_abs->cast_ptr<AbstractDictionary>();
     if (dict_abs != nullptr) {
+      *need_convert = true;
       std::vector<AnfNodePtr> key_inputs{NewValueNode(prim::kPrimMakeTuple)};
       std::vector<AnfNodePtr> value_inputs{NewValueNode(prim::kPrimMakeTuple)};
       AbstractBasePtrList abs_list;
       for (size_t i = 0; i < dict_abs->elements().size(); ++i) {
         auto next_node =
           root_graph_->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), cur_node, NewValueNode(SizeToLong(i))});
-        auto node_and_abs = ConvertParameterDictAbstract(next_node, dict_abs->elements()[i].second);
+        auto node_and_abs = ConvertParameterDictAbstract(next_node, dict_abs->elements()[i].second, need_convert);
         (void)key_inputs.emplace_back(NewValueNode(dict_abs->elements()[i].first->BuildValue()));
         (void)value_inputs.emplace_back(node_and_abs.first);
         (void)abs_list.emplace_back(node_and_abs.second);
@@ -346,7 +350,7 @@ class BeforeOptARewriter : public BaseRewriter {
 
   AnfNodePtr ConvertDictGetItem(const CNodePtr &node) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime || (!is_dict_output_ && !CheckUserHasPyExecute(node, node->func_graph()))) {
+    if (!allow_fallback_runtime) {
       return ConvertDictGetItemToTupleGetItem(node);
     }
     return nullptr;
@@ -409,7 +413,7 @@ class BeforeOptARewriter : public BaseRewriter {
 
   AnfNodePtr ConvertDictSetItem(const CNodePtr &node) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime || (!is_dict_output_ && !CheckUserHasPyExecute(node, node->func_graph()))) {
+    if (!allow_fallback_runtime) {
       return ConvertDictSetItemToTupleSetItem(node);
     }
     return nullptr;
@@ -446,7 +450,7 @@ class BeforeOptARewriter : public BaseRewriter {
 
   AnfNodePtr ConvertMakeDict(const CNodePtr &node) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime || (!is_dict_output_ && !CheckUserHasPyExecute(node, node->func_graph()))) {
+    if (!allow_fallback_runtime) {
       auto new_node = EraseMakeDictNode(node);
       return new_node;
     }
@@ -463,7 +467,7 @@ class BeforeOptARewriter : public BaseRewriter {
     CheckInputsSize(node, expect_inputs_size);
     auto input = node->input(1);
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime || (!is_dict_output_ && !CheckUserHasPyExecute(node, node->func_graph()))) {
+    if (!allow_fallback_runtime) {
       return input;
     }
     auto abs_dict = GetAbstract<AbstractDictionary>(input);
@@ -506,14 +510,12 @@ class BeforeOptARewriter : public BaseRewriter {
     new_inputs.reserve(elements.size() + 1);
     (void)new_inputs.emplace_back(NewValueNode(prim::kPrimMakeList));
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    bool convert_to_tuple =
-      !allow_fallback_runtime || (!is_dict_output_ && !CheckUserHasPyExecute(node, node->func_graph()));
     for (size_t i = 0; i < elements.size(); ++i) {
       auto index_node = NewValueNode(static_cast<int64_t>(i));
       MS_EXCEPTION_IF_NULL(elements[i].first->BuildValue());
       auto key_node = NewValueNode(elements[i].first->BuildValue());
       AnfNodePtr value_node;
-      if (convert_to_tuple) {
+      if (!allow_fallback_runtime) {
         value_node = fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), input, index_node});
       } else {
         value_node =
@@ -618,10 +620,8 @@ class BeforeOptARewriter : public BaseRewriter {
   AnfNodePtr ConvertValueNode(const ValueNodePtr &value_node, const ValuePtr &value) override {
     // Convert Dictionary value node.
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    bool convert_dict =
-      !allow_fallback_runtime || (!is_dict_output_ && !CheckUserHasPyExecute(value_node, root_graph_));
     bool need_convert = false;
-    auto new_value = ConvertDictValue(value, 0, convert_dict, &need_convert);
+    auto new_value = ConvertDictValue(value, 0, !allow_fallback_runtime, &need_convert);
     if (need_convert) {
       auto new_node = NewValueNode(new_value);
       new_node->set_debug_info(value_node->debug_info());
@@ -680,9 +680,8 @@ class BeforeOptARewriter : public BaseRewriter {
     }
     // AbstractDictionary --> AbstractTuple.
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    bool convert_to_tuple = !allow_fallback_runtime || !is_dict_output_;
     auto abs_dict = abs->cast<AbstractDictionaryPtr>();
-    if (abs_dict != nullptr && convert_to_tuple) {
+    if (abs_dict != nullptr && !allow_fallback_runtime) {
       const auto &dict_elements = abs_dict->elements();
       std::vector<AbstractBasePtr> elements;
       elements.reserve(dict_elements.size());
