@@ -12,7 +12,7 @@ mindspore.nn.Transformer
         - **num_decoder_layers** (int) - Decoder的层数。默认值：``6``。
         - **dim_feedforward** (int) - FeedForward层的维数。默认值：``2048``。
         - **dropout** (float) - 随机丢弃比例。默认值：``0.1``。
-        - **activation** (Union[str, callable, Cell]) - 中间层的激活函数，可以输入字符串（ ``"relu"`` 、 ``"gelu"`` ）、函数接口（ ：func:`mindspore.ops.relu` 、 ：func:`mindspore.ops.gelu` ）或激活函数层实例（ :class:`mindspore.nn.RELU` 、 :class:`mindspore.nn.GELU` ）。默认值： ``'relu'``。
+        - **activation** (Union[str, callable, Cell]) - 中间层的激活函数，可以输入字符串（ ``"relu"`` 、 ``"gelu"`` ）、函数接口（ :func:`mindspore.ops.relu` 、 :func:`mindspore.ops.gelu` ）或激活函数层实例（ :class:`mindspore.nn.ReLU` 、 :class:`mindspore.nn.GELU` ）。默认值： ``'relu'``。
         - **custom_encoder** (Cell) - 自定义Encoder层。默认值：``None``。
         - **custom_decoder** (Cell) - 自定义Decoder层。默认值：``None``。
         - **layer_norm_eps** (float) - LayerNorm层的eps值，默认值：``1e-5``。
@@ -23,8 +23,8 @@ mindspore.nn.Transformer
     输入：
         - **src** (Tensor) - 源序列。如果源序列没有batch，shape是 :math:`(S, E)` ；否则如果 `batch_first=False` ，则shape为 :math:`(S, N, E)` ，如果 `batch_first=True` ，则shape为 :math:`(S, N, E)`。 :math:`(S)` 是源序列的长度，:math:`(N)` 是batch个数，:math:`(E)` 是特性个数。数据类型：float16、float32或者float64。
         - **tgt** (Tensor) - 目标序列。如果目标序列没有batch，shape是 :math:`(T, E)` ；否则如果 `batch_first=False` ，则shape为 :math:`(T, N, E)` ，如果 `batch_first=True` ，则shape为 :math:`(T, N, E)`。 :math:`(T)` 是目标序列的长度。数据类型：float16、float32或者float64。
-        - **src_mask** (Tensor, 可选) - 源序列的掩码矩阵。shape是 :math:`(S, S)` 或 :math:`(N*nheads, S, S)` 。数据类型：float16、float32、float64或者布尔。默认值：``None``。
-        - **tgt_mask** (Tensor, 可选) - 目标序列的掩码矩阵。shape是 :math:`(T, T)` 或 :math:`(N*nheads, T, T)` 。数据类型：float16、float32、float64或者布尔。默认值：``None``。
+        - **src_mask** (Tensor, 可选) - 源序列的掩码矩阵。shape是 :math:`(S, S)` 或 :math:`(N*nhead, S, S)` 。数据类型：float16、float32、float64或者布尔。默认值：``None``。
+        - **tgt_mask** (Tensor, 可选) - 目标序列的掩码矩阵。shape是 :math:`(T, T)` 或 :math:`(N*nhead, T, T)` 。数据类型：float16、float32、float64或者布尔。默认值：``None``。
         - **memory_mask** (Tensor, 可选) - memory序列的掩码矩阵。shape是 :math:`(T, S)` 。数据类型：：float16、float32、float64或者布尔。默认值：``None``。
         - **src_key_padding_mask** (Tensor, 可选) - 源序列Key矩阵的掩码矩阵。shape是 :math:`(S)` 。数据类型：：float16、float32、float64或者布尔。默认值：``None``。
         - **tgt_key_padding_mask** (Tensor, 可选) - 目标序列Key矩阵的掩码矩阵。shape是 :math:`(T)` 。数据类型：：float16、float32、float64或者布尔。默认值：``None``。

@@ -300,7 +300,7 @@ TypeId GetElementType(const abstract::AbstractBasePtr &abstract) {
     const auto &sequence_abs = abstract->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(sequence_abs);
     if (sequence_abs->dynamic_len() || sequence_abs->elements().empty() || sequence_abs->elements()[0] == nullptr) {
-      MS_LOG(ERROR) << "Invalid abstract:" << abstract->ToString();
+      MS_LOG(INFO) << "Invalid abstract:" << abstract->ToString();
       return TypeId::kNumberTypeInt64;
     }
     return GetElementType(sequence_abs->elements()[0]);
@@ -372,27 +372,33 @@ void AnyTypeKernelActor::RunForGraphInput(OpContext<DeviceTensor> *const context
   MS_LOG(DEBUG) << "Current data type:" << current_data_type_ << " for actor:" << GetAID();
   vector<AbstractActorPtr> actors;
   if (real_graphs_.find(current_data_type_) == real_graphs_.end()) {
-    std::lock_guard<std::mutex> lock(instance_lock_);
-    InferParameterAbstractForModelGraph(graph(), input_device_tensors_, any_type_parameter_indexes_);
-    graph()->InferType();
-    const auto &return_node = graph()->get_return();
-    MS_EXCEPTION_IF_NULL(return_node);
-    if (!return_node->isa<CNode>() || return_node->cast<CNodePtr>()->inputs().size() <= 1) {
-      MS_LOG(EXCEPTION) << "Invalid return node:" << return_node->DebugString() << " for graph:" << graph()->ToString();
+    try {
+      std::lock_guard<std::mutex> lock(instance_lock_);
+      InferParameterAbstractForModelGraph(graph(), input_device_tensors_, any_type_parameter_indexes_);
+      graph()->InferType();
+      const auto &return_node = graph()->get_return();
+      MS_EXCEPTION_IF_NULL(return_node);
+      if (!return_node->isa<CNode>() || return_node->cast<CNodePtr>()->inputs().size() <= 1) {
+        MS_LOG(EXCEPTION) << "Invalid return node:" << return_node->DebugString()
+                          << " for graph:" << graph()->ToString();
+      }
+      if (device_contexts().empty() || device_contexts()[0] == nullptr) {
+        MS_LOG(EXCEPTION) << "Invalid device context for actor:" << GetAID();
+      }
+      AnfNodePtrList inputs{};
+      AnfNodePtrList outputs{return_node->cast<CNodePtr>()->input(1)};
+      auto io_nodes = std::make_pair(inputs, outputs);
+      auto new_graph = compile_func_(BuildSegmentByGraph(graph()), io_nodes, device_contexts()[0], graph()->RunMode());
+      MS_EXCEPTION_IF_NULL(new_graph);
+      MS_LOG(INFO) << "Add new kernel graph:" << new_graph->ToString() << " for graph:" << graph()->ToString();
+      real_graphs_[current_data_type_] = new_graph;
+      actors = transform_func_(graph(), new_graph, device_contexts()[0]);
+      actors_[current_data_type_] = actors;
+      schedule_func_(actors);
+    } catch (const std::exception &e) {
+      MsException::Instance().SetException();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
     }
-    if (device_contexts().empty() || device_contexts()[0] == nullptr) {
-      MS_LOG(EXCEPTION) << "Invalid device context for actor:" << GetAID();
-    }
-    AnfNodePtrList inputs{};
-    AnfNodePtrList outputs{return_node->cast<CNodePtr>()->input(1)};
-    auto io_nodes = std::make_pair(inputs, outputs);
-    auto new_graph = compile_func_(BuildSegmentByGraph(graph()), io_nodes, device_contexts()[0], graph()->RunMode());
-    MS_EXCEPTION_IF_NULL(new_graph);
-    MS_LOG(INFO) << "Add new kernel graph:" << new_graph->ToString() << " for graph:" << graph()->ToString();
-    real_graphs_[current_data_type_] = new_graph;
-    actors = transform_func_(graph(), new_graph, device_contexts()[0]);
-    actors_[current_data_type_] = actors;
-    schedule_func_(actors);
   }
   UpdataDynamicShapeParameterForGraphInput(context);
   EraseInput(context);
@@ -503,8 +509,8 @@ void AnyTypeKernelActor::UpdataDynamicShapeParameterForGraphOutput(OpContext<Dev
     if (real_output_index >= graph_ouput_device_tensors_.size() ||
         graph_ouput_device_tensors_[real_output_index] == nullptr ||
         graph_ouput_device_tensors_[real_output_index]->user_data() == nullptr) {
-      MS_LOG(ERROR) << "Invalid output index:" << real_output_index << " by output node:" << node->DebugString()
-                    << " index:" << index << " for graph:" << graph()->ToString();
+      MS_LOG(INFO) << "Invalid output index:" << real_output_index << " by output node:" << node->DebugString()
+                   << " index:" << index << " for graph:" << graph()->ToString();
       continue;
     }
     const auto &user_data_obj =
@@ -572,8 +578,9 @@ void AnyTypeKernelActor::Init() {
                         << " index:" << node_with_index.second << " for actor:" << GetAID();
     }
     graph_ouput_device_tensors_.emplace_back(
-      AnfAlgo::GetMutableOutputAddr(node_with_index.first, node_with_index.second).get());
+      AnfAlgo::GetMutableOutputAddr(node_with_index.first, node_with_index.second, false).get());
   }
+  fallback_device_tensors_.resize(graph_ouput_device_tensors_.size());
 }
 
 void AnyTypeKernelActor::FetchGraphOutput(OpContext<DeviceTensor> *const context) {
@@ -592,7 +599,8 @@ void AnyTypeKernelActor::FetchGraphOutput(OpContext<DeviceTensor> *const context
         continue;
       }
       index -= graph()->input_nodes().size();
-      if (index >= graph_ouput_device_tensors_.size()) {
+      if (index >= graph_ouput_device_tensors_.size() ||
+          graph_ouput_device_tensors_.size() != fallback_device_tensors_.size()) {
         std::string error_info = "Invalid input index:" + std::to_string(index) +
                                  " total:" + std::to_string(graph_ouput_device_tensors_.size()) +
                                  " for actor:" + GetAID().Name();
@@ -602,6 +610,40 @@ void AnyTypeKernelActor::FetchGraphOutput(OpContext<DeviceTensor> *const context
                     << " size:" << graph_output_data->data_->GetSize()
                     << " from device address:" << graph_output_data->data_
                     << " to:" << graph_ouput_device_tensors_[index] << " for actor:" << GetAID();
+      if (graph_ouput_device_tensors_[index]->GetDeviceType() != graph_output_data->data_->GetDeviceType()) {
+        MS_LOG(INFO) << "Different device type for actor:" << GetAID()
+                     << " front device address:" << graph_ouput_device_tensors_[index]
+                     << " device type:" << graph_ouput_device_tensors_[index]->GetDeviceType()
+                     << " backend device address:" << graph_output_data->data_
+                     << " device type:" << graph_output_data->data_->GetDeviceType();
+        if (fallback_device_tensors_[index] != nullptr) {
+          if (fallback_device_tensors_[index]->GetDeviceType() != graph_output_data->data_->GetDeviceType()) {
+            MS_LOG(ERROR) << "Invalid device type for actor:" << GetAID()
+                          << " fallback device address:" << fallback_device_tensors_[index]
+                          << " device type:" << fallback_device_tensors_[index]->GetDeviceType()
+                          << " backend device address:" << graph_output_data->data_
+                          << " device type:" << graph_output_data->data_->GetDeviceType();
+            SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), GetAID().Name() + " invalid device type.");
+          }
+        } else {
+          auto tmp_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+            {graph_output_data->data_->device_name(), graph_output_data->data_->device_id()});
+          MS_EXCEPTION_IF_NULL(tmp_device_context);
+          fallback_device_tensors_[index] = tmp_device_context->device_res_manager_->CreateDeviceAddress(
+            nullptr, graph_output_data->data_->GetSize(), graph_output_data->data_->format(),
+            graph_output_data->data_->type_id(), graph_output_data->data_->host_shape());
+          MS_EXCEPTION_IF_NULL(fallback_device_tensors_[index]);
+          MS_LOG(DEBUG) << "Create device address:" << fallback_device_tensors_[index] << " for actor:" << GetAID()
+                        << " index:" << index << " device type:" << fallback_device_tensors_[index]->GetDeviceType()
+                        << " size:" << fallback_device_tensors_[index]->GetSize();
+          fallback_device_tensors_[index]->set_ref_count(graph_ouput_device_tensors_[index]->ref_count());
+          fallback_device_tensors_[index]->set_original_ref_count(
+            graph_ouput_device_tensors_[index]->original_ref_count());
+          fallback_device_tensors_[index]->set_dynamic_ref_count(
+            graph_ouput_device_tensors_[index]->dynamic_ref_count());
+        }
+        graph_ouput_device_tensors_[index] = fallback_device_tensors_[index].get();
+      }
       graph_ouput_device_tensors_[index]->set_ptr(graph_output_data->data_->GetMutablePtr());
       graph_ouput_device_tensors_[index]->set_sync_user_data_handler(
         graph_output_data->data_->sync_user_data_handler());

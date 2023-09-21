@@ -14,13 +14,12 @@
 # ============================================================================
 """SymbolTree class define of Rewrite according to forward function of a network."""
 import stat
-from typing import Optional, Union, Tuple, Any
+from typing import Optional, Union, Tuple, Any, Dict, List
 import os
 import sys
 import ast
 import importlib.util
 import time
-import collections
 
 from mindspore.nn import Cell
 from mindspore import log as logger
@@ -181,8 +180,10 @@ class SymbolTree(Observer, Observable, NodeManager):
         self._tmp_import_strs = []
         self._tmp_unmodified_strees: {type, str} = {}
         self._tmp_replacers = []
-
-        self._import_modules_dict = collections.defaultdict(list)
+        # Record imported modules and names of each files
+        # The meanings of `module` and `name` are like code: from `module` import `nameA`, `nameB`
+        # Format: {file_path: {module: [name, ...], ...}, ...}
+        self._imported_modules: Dict[str, Dict[str, List[str]]] = {}
 
     def __del__(self):
         for tmp_file in self._tmp_files:
@@ -422,12 +423,18 @@ class SymbolTree(Observer, Observable, NodeManager):
         """Get _father_class_ast"""
         return self._father_class_ast
 
-    def get_import_modules_dict(self):
-        """Get _import_modules"""
-        return self._import_modules_dict
+    def get_imported_modules(self, file_path: str):
+        """Get all modules and module_paths in file of `file_path` ."""
+        return self._imported_modules.get(file_path, {})
 
-    def extend_import_module(self, module, module_name_list):
-        self._import_modules_dict[module].extend(module_name_list)
+    def save_imported_modules(self, file_path: str, module: str, names: List[str]):
+        """Save module and names into _imported_modules."""
+        imported_modules = self.get_imported_modules(file_path)
+        if imported_modules.get(module):
+            imported_modules[module].extend(names)
+        else:
+            imported_modules[module] = names
+        self._imported_modules[file_path] = imported_modules
 
     def get_node_inputs(self, node_or_name: Union[Node, str]) -> [Node]:
         """
@@ -1147,16 +1154,23 @@ class SymbolTree(Observer, Observable, NodeManager):
     def insert_to_ast_while_insert_node(self, new_node: Node, base_node: Node, before_node: bool,
                                         node_manager: NodeManager):
         """ insert_to_ast_while_insert_node. """
-        new_node_ast = new_node.get_ast()
-        if new_node_ast is None:
-            new_node.set_func_name(ScopedValue.create_naming_value(new_node.get_name(), "self"))
-            new_node_ast = new_node.update_ast_node()
-        if not isinstance(new_node_ast, (ast.Assign, ast.arg)):
-            raise RuntimeError(f"Only support insert ast.Assign or Input now, but get {type(new_node_ast)}")
-        # Save instance into _origin_network.
-        setattr(self._origin_network, new_node.get_name(), new_node.get_instance())
-        if isinstance(new_node_ast, ast.Assign):
-            new_node.set_func_name(ScopedValue.create_naming_value(new_node.get_name(), "self"))
+        if new_node.get_node_type() == NodeType.Input:
+            # insert a new input
+            self._inputs.append(new_node)
+            ast_construct = self.get_ast_root()
+            arg: str = new_node.get_targets()[0].value
+            ast_arg = ast.arg(arg=arg, annotation=None, type_comment=None)
+            AstModifier.append_arg_to_function(ast_construct, ast_arg)
+        else:
+            # insert a new assign statement
+            ast_assign = new_node.get_ast()
+            if ast_assign is None:
+                new_node.set_func_name(ScopedValue.create_naming_value(new_node.get_name(), "self"))
+                ast_assign = new_node.update_ast_node()
+            if not isinstance(ast_assign, ast.Assign):
+                raise ValueError(f"Only support insert ast.Assign or Input now, but get {type(ast_assign)}")
+            # Save instance into _origin_network.
+            setattr(self._origin_network, new_node.get_name(), new_node.get_instance())
             # Insert ast to __init__ function
             if isinstance(new_node, TreeNode):
                 init_code = f"self.{new_node.get_name()} = " \
@@ -1171,13 +1185,7 @@ class SymbolTree(Observer, Observable, NodeManager):
             if not ast_functiondef:
                 raise RuntimeError(f"ast_functiondef is None in node_manager {node_manager.get_manager_name()} "
                                    "when inserting the ast.")
-            AstModifier.insert_assign_ast_to_function(ast_functiondef, new_node_ast, ast_base_node, before_node)
-        elif isinstance(new_node_ast, ast.arg):
-            self._inputs.append(new_node)
-            ast_construct = self.get_ast_root()
-            arg: str = new_node.get_targets()[0].value
-            ast_arg = ast.arg(arg=arg, annotation=None, type_comment=None)
-            AstModifier.append_arg_to_function(ast_construct, ast_arg)
+            AstModifier.insert_assign_ast_to_function(ast_functiondef, ast_assign, ast_base_node, before_node)
 
     def _get_real_node(self, node_or_name: Union[Node, str]) -> Optional[Node]:
         if isinstance(node_or_name, str):
@@ -1221,7 +1229,10 @@ class SymbolTree(Observer, Observable, NodeManager):
         file_path = os.getcwd()
         file_path = os.path.join(file_path, "rewritten_network")
         if not os.path.exists(file_path):
-            os.mkdir(file_path)
+            try:
+                os.mkdir(file_path, mode=0o700)
+            except FileExistsError:
+                pass
         file_name = f"{self._opt_cls_name}_{id(self)}.py"
         network_file = os.path.join(file_path, file_name)
         with os.fdopen(os.open(network_file, os.O_WRONLY | os.O_CREAT, stat.S_IRWXU), 'wb') as f:

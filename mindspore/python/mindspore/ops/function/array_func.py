@@ -2362,10 +2362,11 @@ def squeeze(input, axis=None):
     If `axis` is specified, it will remove the dimensions of size 1 in the given `axis`.
     For example, if the dimension is not specified :math:`axis=None`, input shape is (A, 1, B, C, 1, D),
     then the shape of the output Tensor is (A, B, C, D). If the dimension is specified, the squeeze operation
-    is only performed in the specified dimension. If input shape is (A, 1, B), input Tensor will not be
-    changed when :math:`axis=0` , but when :math:`axis=1` , the shape of the input Tensor will be changed to (A, B).
+    is only performed in the specified dimension. If input shape is (A, 1, B), input Tensor will be changed
+    to (A, B) when :math:`axis=1`, but when :math:`axis=0` or :math:`axis=2`, an error will occur.
 
     Note:
+        - Squeezing a dimension that is not 1 will raise an error.
         - Please note that in dynamic graph mode, the output Tensor will share data with the input Tensor,
           and there is no Tensor data copy process.
         - The dimension index starts at 0 and must be in the range `[-input.ndim, input.ndim]`.
@@ -2485,7 +2486,6 @@ def scatter_mul(input_x, indices, updates):
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
 
     Raises:
-        TypeError: If `use_locking` is not a bool.
         TypeError: If `indices` is not an int32 or int64.
         ValueError: If the shape of `updates` is not equal to `indices.shape + input_x.shape[1:]`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
@@ -3985,7 +3985,7 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
         >>> reduction = "none"
         >>> output = ops.tensor_scatter_elements(input_x, indices, updates, axis, reduction)
         >>> print(output)
-        [[ 1, 2, 8, 4, 8]]
+        [[1 2 8 4 8]]
         >>> input_x = Parameter(Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.int32), name="x")
         >>> indices = Tensor(np.array([[1, -1, 2], [0, 2, 1]]), mindspore.int32)
         >>> updates = Tensor(np.array([[1, 2, 2], [4, 5, 8]]), mindspore.int32)
@@ -3993,7 +3993,9 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
         >>> reduction = "add"
         >>> output = ops.tensor_scatter_elements(input_x, indices, updates, axis, reduction)
         >>> print(output)
-        [[5, 2, 3], [5, 5, 14], [7, 15, 11]]
+        [[ 5  2  3]
+         [ 5  5 14]
+         [ 7 15 11]]
     """
     _tensor_scatter_elements = _get_cache_prim(TensorScatterElements)(axis, reduction)
     return _tensor_scatter_elements(input_x, indices, updates)
@@ -4096,6 +4098,7 @@ def slice_scatter(input, src, axis=0, start=None, end=None, step=1):
         Tensor after embedding, has the same shape and type as `input` .
 
     Raises:
+        ValueError: The shape of `src` is not the same as the shape of `input` slice.
         TypeError: If `input` is not a Tensor.
         TypeError: If `src` is not a Tensor.
         TypeError: If `axis` or `step` is not an integer.
@@ -4124,23 +4127,13 @@ def slice_scatter(input, src, axis=0, start=None, end=None, step=1):
     for _ in builtins.range(axis):
         index_tensor = index_tensor.expand_dims(0)
 
-    if index_shape == src_shape:
-        for _ in builtins.range(input_rank - axis - 1):
-            index_tensor = index_tensor.expand_dims(-1)
-        index_tensor = index_tensor.broadcast_to(src.shape)
-        return tensor_scatter_elements(input, axis=axis, indices=index_tensor, updates=src)
-
-    for _ in builtins.range(axis):
-        src = src.expand_dims(0)
-    if axis == input_rank - 1:
-        src = src.broadcast_to(input.shape[0:axis] + src_shape)
-    else:
-        for _ in builtins.range(len(src_shape)):
-            index_tensor = index_tensor.expand_dims(-1)
-        src = src.broadcast_to(input.shape[0:axis] + (len(index),) + src_shape)
+    if index_shape != src_shape:
+        raise ValueError(f"For slice_scatter, src shape should be equal to the slice size,"
+                         f"but got src shape {src_shape} and slice shape {index_shape}")
+    for _ in builtins.range(input_rank - axis - 1):
+        index_tensor = index_tensor.expand_dims(-1)
     index_tensor = index_tensor.broadcast_to(src.shape)
-    output = tensor_scatter_elements(input, axis=axis, indices=index_tensor, updates=src)
-    return output
+    return tensor_scatter_elements(input, axis=axis, indices=index_tensor, updates=src)
 
 
 def select_scatter(input, src, axis, index):
@@ -4157,6 +4150,7 @@ def select_scatter(input, src, axis, index):
         Tensor after embedding, has the same shape and type as `input` .
 
     Raises:
+        ValueError: The shape of `src` is not the same as the shape scattered over `input` .
         TypeError: If `input` is not a Tensor.
         TypeError: If `src` is not a Tensor.
         TypeError: If `axis` or `index` is not an integer.
@@ -4178,6 +4172,9 @@ def select_scatter(input, src, axis, index):
           [0. 0. 0.]]]
     """
     src = src.expand_dims(axis=axis)
+    x_rank = input.ndim
+    axis = axis if axis >= 0 else axis + x_rank
+    index = index if index >= 0 else index + x_rank
     return slice_scatter(input, src, axis, start=index, end=index + 1)
 
 
@@ -6743,7 +6740,7 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
         A Tensor, with same type as `input` . And its shape is as described above.
 
     Raises:
-        TypeError: If any data type of `kernel_size`, `stride`, `dilation`, `kernel_size` is not int, tuple or list.
+        TypeError: If any data type of `kernel_size`, `stride`, `dilation`, `padding` is not int, tuple or list.
         ValueError: If `kernel_size`, `dilation`, `stride` value is not
             greater than zero or elements number more than `2`.
         ValueError: If `padding` value is less than zero.
@@ -6843,8 +6840,9 @@ def diagonal(input, offset=0, dim1=0, dim2=1):
 
     e = _get_cache_prim(P.Eye)()(n, m, dtype)
     if offset >= m or offset <= -n:
-        e = F.fill(dtype, (n, m), 0)
-    elif offset != 0:
+        zero_shape = x_shape[:-2] + (0,)
+        return ops.zeros(zero_shape, dtype)
+    if offset != 0:
         e = e.astype(mstype.float32)
         if offset > 0:
             e_left = F.fill(mstype.float32, (n, offset), 0)

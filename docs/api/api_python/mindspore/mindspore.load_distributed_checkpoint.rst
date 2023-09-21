@@ -3,7 +3,7 @@ mindspore.load_distributed_checkpoint
 
 .. py:function:: mindspore.load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=None, train_strategy_filename=None, strict_load=False, dec_key=None, dec_mode='AES-GCM')
 
-    给分布式预测加载checkpoint文件到网络。用于分布式推理。关于分布式推理的细节，请参考： `分布式推理 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/distributed_inference.html>`_ 。
+    给分布式预测加载checkpoint文件到网络。用于分布式推理。关于分布式推理的细节，请参考： `分布式模型加载 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/model_loading.html>`_ 。
 
     参数：
         - **network** (Cell) - 分布式预测网络。
@@ -21,7 +21,4 @@ mindspore.load_distributed_checkpoint
     样例：
 
     .. note::
-        - 运行以下样例之前，需要配置好通信环境变量。
-        - 针对Ascend设备，用户需要准备rank表，设置rank_id和device_id，详见 `rank table启动 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/rank_table.html>`_ 。
-        - 针对GPU设备，用户需要准备host文件和mpi，详见 `mpirun启动 <https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/mpirun.html>`_ 。
-        - 该样例需要在多卡环境下运行。
+        .. include:: ../ops/mindspore.ops.comm_note.rst

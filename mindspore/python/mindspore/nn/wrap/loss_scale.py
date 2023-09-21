@@ -71,6 +71,7 @@ def _tensor_ascend_grad_overflow(grad):
     status = ascend_grad_overflow(grad)
     base = Tensor(1.0, dtype=mstype.float32)
     output = base - status.all()
+    output = P.Reshape()(output, ((1,)))
     return output
 
 
@@ -79,6 +80,7 @@ def _tensor_ascend_grad_overflow_row_tensor(grad):
     status = ascend_grad_overflow(grad.values)
     base = Tensor(1.0, dtype=mstype.float32)
     output = base - status.all()
+    output = P.Reshape()(output, ((1,)))
     return output
 
 
@@ -368,7 +370,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         self.ascend_910a_target = (MSContext.get_instance().get_ascend_soc_version() == 'ascend910')
         self.ascend_910b_target = (MSContext.get_instance().get_ascend_soc_version() == 'ascend910b')
         self.loss_scaling_manager = None
-        self._ascend910b_check_overflow_status_mode = os.environ.get('MS_ASCEND_910B_CHECK_OVERFLOW_MODE')
+        self._ascend910b_check_overflow_status_mode = os.environ.get('MS_ASCEND_CHECK_OVERFLOW_MODE')
 
 
         if isinstance(scale_sense, Cell):
@@ -387,7 +389,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
                             "the 'scale_sense' must be Cell or Tensor, but got 'scale_sense' type: {}."
                             .format(type(scale_sense)))
         self.enable_tuple_broaden = True
-        self._jit_config_dict = network.jit_config_dict
+        self._get_attr_from_cell(network)
 
     def construct(self, *inputs):
         weights = self.weights
@@ -448,7 +450,8 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
             is cleaned up when the function returns.
         """
         status = Tensor([0] * 8, mstype.int32)
-        if self.ascend_910a_target:
+        if self.ascend_910a_target or (self.ascend_910b_target and \
+                                       self._ascend910b_check_overflow_status_mode != "INFNAN_MODE"):
             status = F.depend(status, pre_cond)
             # clear overflow buffer
             clear_status = NPUClearFloatStatusV2()(status)
@@ -529,7 +532,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         if self.gpu_target:
             overflow = self._get_gpu_overflow_status(compute_output)
         elif self.ascend_910b_target:
-            if self._ascend910b_check_overflow_status_mode == "SATURATION_MODE":
+            if self._ascend910b_check_overflow_status_mode != "INFNAN_MODE":
                 overflow = self._get_ascend_overflow_status_on_saturation_mode(status, compute_output)
             else:
                 overflow = self._get_ascend_overflow_status_on_infnan_mode(compute_output)

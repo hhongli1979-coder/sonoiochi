@@ -146,9 +146,9 @@ class ForwardExecutor {
                               const TensorStorageInfoPtr &storage_info);
 
   void DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
-                               const size_t &input_idx);
+                               const size_t &input_idx, bool need_wait = false);
   void CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
-                                       const size_t &input_idx, bool enable_async);
+                                       const size_t &input_idx, bool enable_async, bool need_wait = false);
   void RunContiguousTask(const tensor::TensorPtr &tensor, bool enable_async);
   PrimitivePtr GetSlicePrimFromCache(const std::string &op_name, bool is_input_to_attr);
   FrontendOpRunInfoPtr GenerateSliceOpRunInfo(const std::string &op_name, bool requires_grad,
@@ -159,7 +159,6 @@ class ForwardExecutor {
   bool init_{false};
   bool enable_async_{true};
   bool is_jit_compiling_{false};
-  uint32_t device_id_{0};
   std::string device_target_;
   std::string last_target_{"Unknown"};
   std::stack<CellPtr> forward_cell_stack_;

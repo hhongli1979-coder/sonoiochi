@@ -31,17 +31,14 @@ class PositionIterator {
   PositionIterator() {}
   ~PositionIterator() {}
   PositionIterator(std::vector<T> stt, std::vector<T> sh) {
-    if (stt.size() != sh.size()) {
-      PositionIterator();
-    } else {
-      for (unsigned int i = 0; i < sh.size(); i++) {
-        if (stt[i] >= sh[i]) {
-          PositionIterator();
-        }
-      }
-      pos_ = stt;
-      shape_ = sh;
+    MS_EXCEPTION_IF_CHECK_FAIL(stt.size() == sh.size(), "Inputs of PositionIterator must have same size.");
+    for (unsigned int i = 0; i < sh.size(); i++) {
+      MS_EXCEPTION_IF_CHECK_FAIL(sh[i] > 0, "The elements of input [sh] must be positive.");
+      MS_EXCEPTION_IF_CHECK_FAIL(
+        stt[i] < sh[i], "Each element of input [stt] must be less than the corresponding element of input [sh].");
     }
+    pos_ = stt;
+    shape_ = sh;
   }
   PositionIterator operator++() {
     pos_[shape_.size() - 1] += 1;
@@ -161,7 +158,9 @@ bool DiagonalCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, c
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kDiagonalOutputsNum, kernel_name_);
 
   const T *input = GetDeviceAddress<T>(inputs, kIndex0);
+  MS_EXCEPTION_IF_NULL(input);
   T *output = GetDeviceAddress<T>(outputs, kIndex0);
+  MS_EXCEPTION_IF_NULL(output);
   // Get some information of input
   size_t input_size = input_shape.size();
   // Compute

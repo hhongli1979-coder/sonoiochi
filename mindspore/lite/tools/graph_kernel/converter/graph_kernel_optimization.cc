@@ -24,7 +24,6 @@
 #include "mindspore/core/ops/array_ops.h"
 
 #include "backend/common/graph_kernel/core/arithmetic_simplify.h"
-#include "backend/common/graph_kernel/core/convert_op_input_attr.h"
 #include "backend/common/graph_kernel/core/eliminate_redundant_output.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/core/shape_ops_splitter.h"
@@ -112,8 +111,6 @@ GkPassManagerPtr GraphKernelOptimizer::Split() const {
   pm->Add(std::make_shared<ExtendOutputForUpdateState>(), OptLevel_1, is_cpu);
   std::vector<PrimitivePtr> duplicated_ops = {prim::kPrimReshape};
   pm->Add(std::make_shared<ShapeOpsSplitter>(duplicated_ops), OptLevel_1);
-  // add const inputs to attribute then eliminate those inputs for static kernels.
-  pm->Add(std::make_shared<GraphKernelInputToAttrConverter>(), OptLevel_1);
   // Split kernel according to costmodel
   pm->Add(std::make_shared<GraphKernelSplitterWithTuning>(), OptLevel_1);
 

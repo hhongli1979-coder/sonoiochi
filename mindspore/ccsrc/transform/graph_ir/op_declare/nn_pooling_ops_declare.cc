@@ -297,10 +297,10 @@ CUST_OUTPUT_MAP(AdaptiveMaxPool2dGrad) = {{0, OUTPUT_DESC(x_grad)}};
 REG_ADPT_DESC(AdaptiveMaxPool2dGrad, prim::kPrimAdaptiveMaxPool2DGrad->name(), CUST_ADPT_DESC(AdaptiveMaxPool2dGrad));
 
 // AdaptiveAvgPool2D
-CUST_INPUT_MAP(AdaptiveAvgPool2D) = {{1, INPUT_DESC(x)}};
-CUST_ATTR_MAP(AdaptiveAvgPool2D) = {{"output_size", ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())}};
-CUST_OUTPUT_MAP(AdaptiveAvgPool2D) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(AdaptiveAvgPool2D, prim::kPrimAdaptiveAvgPool2D->name(), CUST_ADPT_DESC(AdaptiveAvgPool2D));
+INPUT_MAP(AdaptiveAvgPool2d) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(AdaptiveAvgPool2d) = {{"output_size", ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())}};
+OUTPUT_MAP(AdaptiveAvgPool2d) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(AdaptiveAvgPool2d, kAdaptiveAvgPool2DOpName, ADPT_DESC(AdaptiveAvgPool2d))
 
 // AdaptiveAvgPool3D
 CUST_INPUT_MAP(AdaptiveAvgPool3d) = {{1, INPUT_DESC(x)}};
@@ -376,4 +376,10 @@ ATTR_MAP(FractionalAvgPool) = {{"pooling_ratio", ATTR_DESC(pooling_ratio, AnyTra
 OUTPUT_MAP(FractionalAvgPool) = {
   {0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(row_pooling_sequence)}, {2, OUTPUT_DESC(col_pooling_sequence)}};
 REG_ADPT_DESC(FractionalAvgPool, prim::kPrimFractionalAvgPool->name(), ADPT_DESC(FractionalAvgPool));
+
+// NthElement
+INPUT_MAP(NthElement) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(n)}};
+ATTR_MAP(NthElement) = {{"reverse", ATTR_DESC(reverse, AnyTraits<bool>())}};
+OUTPUT_MAP(NthElement) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(NthElement, prim::kPrimNthElement->name(), ADPT_DESC(NthElement));
 }  // namespace mindspore::transform

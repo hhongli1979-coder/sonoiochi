@@ -24,7 +24,7 @@ from mindspore.ops import operations as P
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -47,7 +47,7 @@ def test_fallback_getattr_asnumpy():
     assert out[0] == out[1] == 4
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -79,7 +79,7 @@ def test_fallback_getattr_asnumpy_custom_class():
     assert out[0] == out[1] == 4
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -138,6 +138,11 @@ def test_get_attr_form_param():
     assert "Failed to compile in GRAPH_MODE" in str(ex.value)
 
 
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_get_attr_form_param_2():
     """
     Feature: Graph mode do not support getattr on Parameter.

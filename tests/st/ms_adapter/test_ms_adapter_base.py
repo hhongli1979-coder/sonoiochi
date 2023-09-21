@@ -23,7 +23,7 @@ from tests.st.ms_adapter._register.utils import convert_to_ms_tensor, convert_to
 ms.set_context(mode=ms.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tensor_attr():
@@ -40,7 +40,7 @@ def test_tensor_attr():
     assert func(x) == 10
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tensor_method():
@@ -57,7 +57,7 @@ def test_tensor_method():
     assert func(x) == 20
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_parameter_attr():
@@ -74,7 +74,7 @@ def test_parameter_attr():
     assert func(x) == 10
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_parameter_method():
@@ -91,7 +91,7 @@ def test_parameter_method():
     assert func(x) == 20
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_tensor_convert_type():
@@ -141,7 +141,7 @@ def test_tensor_isinstance():
     assert out[0] and not out[1] and out[2]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_parameter_isinstance():
@@ -161,3 +161,20 @@ def test_parameter_isinstance():
     y = Parameter(Tensor([2]), name="val")
     out = func(x, y)
     assert not out[0] and out[1] and out[2]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_tensor_create_instance():
+    """
+    Feature: MSAdapter
+    Description: Test isinstance syntax
+    Expectation: No exception
+    """
+    @ms.jit
+    def func():
+        return Tensor([1])
+
+    out = func()
+    assert out == 1

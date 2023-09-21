@@ -327,6 +327,7 @@ constexpr const char kNameSign[] = "Sign";
 constexpr const char kNameLARSUpdate[] = "LARSUpdate";
 constexpr const char kNameRound[] = "Round";
 constexpr const char kNamePrint[] = "Print";
+constexpr const char kNameStringFormat[] = "StringFormat";
 constexpr const char kNameApplyFtrl[] = "ApplyFtrl";
 constexpr const char kNameDiag[] = "Diag";
 constexpr const char kNameDiagPart[] = "DiagPart";
@@ -378,6 +379,7 @@ constexpr const char kNameDynamicShape[] = "DynamicShape";
 constexpr const char kNameGather[] = "Gather";
 constexpr const char kNameUnsqueeze[] = "Unsqueeze";
 constexpr const char kNamePadV3[] = "PadV3";
+constexpr const char kNamePadV3Grad[] = "PadV3Grad";
 constexpr const char kNamePadV2[] = "PadV2";
 constexpr const char kNameGlobalAvgPool[] = "GlobalAveragePool";
 constexpr const char kNameAdaptiveMaxPool2D[] = "AdaptiveMaxPool2D";
@@ -479,6 +481,8 @@ constexpr const char kNameAffineGrid[] = "AffineGrid";
 constexpr const char kNameMoeFFN[] = "MoeFFN";
 constexpr const char kNamePromptFlashAttention[] = "PromptFlashAttention";
 constexpr const char kNameIncreFlashAttention[] = "IncreFlashAttention";
+constexpr const char kNameBlendFaceBgPartOne[] = "BlendFaceBgPartOne";
+constexpr const char kNameNonZeroV2[] = "NonZeroV2";
 
 class OpAdapterDesc;
 

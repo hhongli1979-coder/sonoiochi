@@ -480,9 +480,15 @@ bool AddKernelGraphCompileInfo(const KernelGraphPtr &kernel_graph, const session
     return false;
   }
   // Update parameters info
+  const auto &manager = kernel_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  const auto &users = manager->node_users();
   for (const auto &p : parameters) {
-    (void)session_ptr->CreateNewParameterFromParameter(p, kernel_graph.get());
-    kernel_graph->SetKernelInfoForNode(p);
+    // Exclude parameter not used in graph, such as constant input
+    if (users.find(p) != users.end()) {
+      (void)session_ptr->CreateNewParameterFromParameter(p, kernel_graph.get());
+      kernel_graph->SetKernelInfoForNode(p);
+    }
   }
   // Run by single op will create kernel info in single op graph, so no need do this here;
   // But, run by Actor need kernel info, so do this here
@@ -632,6 +638,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   if ((ms_execution_mode_ == kGraphMode ||
        (ms_execution_mode_ == kPynativeMode && pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_))) &&
       ((!graph_compiler_info->graphs_.empty()) || graph_compiler_info->control_nodes_.size() > 1)) {
+    MS_LOG(DEBUG) << "Start transform";
     // Transform graph to actor DAG, and schedule the actor DAG.
     ParseControlNodes(*graph_compiler_info);
     const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);

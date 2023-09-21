@@ -338,7 +338,7 @@ AnfNodePtr HyperMap::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_a
     if (is_not_same) {
       std::ostringstream oss;
       oss << "There are " << arg_map.size() << " inputs of `" << name_ << "`, corresponding type info:\n"
-          << trace::GetDebugInfo(func_graph->debug_info()) << "\n";
+          << trace::GetDebugInfoStr(func_graph->debug_info()) << "\n";
       int64_t idx = 0;
       std::string str_index = "first";
       const int64_t diff_index = 2;
@@ -574,9 +574,8 @@ FuncGraphPtr MakeDictGradient::GenerateFuncGraph(const AbstractBasePtrList &args
 FuncGraphPtr PyExecuteGradient::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
   int64_t args_size = SizeToLong(args_abs_list.size());
   constexpr auto py_execute_grad_input_count = 3;
-  constexpr auto op_name = "PyExecuteGradient";
   if (args_size < py_execute_grad_input_count) {
-    MS_LOG(INTERNAL_EXCEPTION) << "The inputs size of " << op_name << " should not less than "
+    MS_LOG(INTERNAL_EXCEPTION) << "The inputs size of PyExecuteGradient should not less than "
                                << py_execute_grad_input_count;
   }
 
@@ -655,8 +654,7 @@ FuncGraphPtr PyExecuteGradient::GenerateFuncGraph(const AbstractBasePtrList &arg
     } else if (args_abs_list[i]->isa<abstract::AbstractIOMonad>()) {
       (void)grads.emplace_back(NewValueNode(kIOMonad));
     } else {
-      MS_LOG(INTERNAL_EXCEPTION) << "The extra input of " << op_name << " should be UMonad or IOMonad, but got "
-                                 << args_abs_list[i]->ToString();
+      (void)grads.emplace_back(NewValueNode(kValueAny));
     }
   }
 
@@ -982,14 +980,14 @@ FuncGraphPtr GradAux::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list
   if (elements.size() < args_least_size) {
     MS_LOG(EXCEPTION) << "When has_aux is True, origin fn requires more than one outputs, but got " << elements.size()
                       << " outputs.\n"
-                      << trace::GetDebugInfo(fg->debug_info());
+                      << trace::GetDebugInfoStr(fg->debug_info());
   }
   fg->set_output(fg->NewCNodeInOrder(elements));
   return fg;
 }
 
 GradOperation::GradOperation(const std::string &name, bool get_all, bool get_by_list, bool sens_param,
-                             bool get_by_position, bool has_aux, bool get_value, bool return_ids)
+                             bool get_by_position, bool has_aux, bool get_value, bool return_ids, bool merge_forward)
     : MetaFuncGraph(name),
       get_all_(get_all),
       get_by_list_(get_by_list),
@@ -997,7 +995,8 @@ GradOperation::GradOperation(const std::string &name, bool get_all, bool get_by_
       get_by_position_(get_by_position),
       has_aux_(has_aux),
       get_value_(get_value),
-      return_ids_(return_ids) {
+      return_ids_(return_ids),
+      merge_forward_(merge_forward) {
   if (get_by_position) {
     signatures_ =
       // def grad(func:read, weight_list:ref, position_list:ref):
@@ -1276,6 +1275,9 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
   inputs.push_back(NewValueNode(prim::kPrimJ));
   inputs.push_back(param_graph);
   auto j = grad_fg->NewCNodeInOrder(inputs);
+  if (merge_forward_) {
+    j->AddAttr("merge_forward", MakeValue(true));
+  }
   // df is checked in GetGrad
   FuncGraphPtr k_child = nullptr;
   {

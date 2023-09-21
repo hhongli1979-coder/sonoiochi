@@ -36,7 +36,7 @@
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/graph_kernel/core/graph_kernel_callback.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
-#include "backend/common/graph_kernel/core/convert_op_input_attr.h"
+#include "backend/common/graph_kernel/core/value_depend_op_utils.h"
 
 namespace mindspore::graphkernel {
 std::vector<PrimitivePtr> StaticShapeCluster::GetClusterOps() {
@@ -161,7 +161,7 @@ bool StaticShapeCluster::IsClusterableOp(const AnfNodePtr &node) {
       return false;
     }
   }
-  if (!ConvertOpUtils::CanConvertInputToAttr(node)) {
+  if (!ValueDependOpUtils::IsConstInput(node)) {
     return false;
   }
   return true;
@@ -169,10 +169,11 @@ bool StaticShapeCluster::IsClusterableOp(const AnfNodePtr &node) {
 
 std::vector<PrimitivePtr> DynamicShapeCluster::GetClusterableOpList() {
   std::vector<PrimitivePtr> clusterable_ops_with_level = {
-    prim::kPrimAbs,       prim::kPrimAdd,       prim::kPrimCast,   prim::kPrimExp,     prim::kPrimLog,
-    prim::kPrimMaximum,   prim::kPrimMinimum,   prim::kPrimMul,    prim::kPrimNeg,     prim::kPrimPow,
-    prim::kPrimRealDiv,   prim::kPrimSqrt,      prim::kPrimSub,    prim::kPrimReshape, prim::kPrimReduceSum,
-    prim::kPrimReduceMin, prim::kPrimReduceMax, prim::kPrimBiasAdd};
+    prim::kPrimAbs,       prim::kPrimAdd,       prim::kPrimCast,    prim::kPrimExp,     prim::kPrimLog,
+    prim::kPrimMaximum,   prim::kPrimMinimum,   prim::kPrimMul,     prim::kPrimNeg,     prim::kPrimPow,
+    prim::kPrimRealDiv,   prim::kPrimSqrt,      prim::kPrimSub,     prim::kPrimReshape, prim::kPrimReduceSum,
+    prim::kPrimReduceMin, prim::kPrimReduceMax, prim::kPrimBiasAdd, prim::kPrimMatMul,  prim::kPrimBatchMatMul,
+    prim::kPrimTranspose};
   return clusterable_ops_with_level;
 }
 
@@ -185,7 +186,7 @@ bool DynamicShapeCluster::IsClusterableOp(const AnfNodePtr &node) {
   if (GkUtils::IsKeepBasicNode(node)) {
     return false;
   }
-  if (!ConvertOpUtils::CanConvertInputToAttr(node)) {
+  if (!ValueDependOpUtils::IsConstInput(node)) {
     return false;
   }
   return true;

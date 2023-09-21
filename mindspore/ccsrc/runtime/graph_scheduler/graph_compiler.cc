@@ -387,7 +387,7 @@ void CollectValueNodeForKernelGraph(const KernelGraphPtr &graph) {
   const auto &nodes = TopoSort(graph->get_return());
   for (const auto &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
-    if (!node->isa<ValueNode>()) {
+    if (!node->isa<ValueNode>() || node->kernel_info() == nullptr) {
       continue;
     }
     const auto &value_node = node->cast<ValueNodePtr>();
@@ -486,8 +486,7 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
   MS_EXCEPTION_IF_NULL(kernel_graph);
 
   const auto &outputs = io_nodes.second;
-  if (!run_in_pynative && common::GetEnv("MS_RUNTIME_COMPILE") != "1" &&
-      common::AnfAlgo::IsAnyTypeInput(io_nodes.first)) {
+  if (common::GetEnv("MS_RUNTIME_COMPILE") != "1" && common::AnfAlgo::IsAnyTypeInput(io_nodes.first)) {
     return CompileAnyTypeInputGraph(kernel_graph, outputs, device_context);
   }
   kernel_graph->erase_flag(kFlagPyNativeRunInGraph);
@@ -799,7 +798,9 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
     // dynamic shape pass of graphmode
     if (graph->is_dynamic_shape()) {
-      opt::DynamicShapeConvertPass(graph);
+      if (!graph->is_graph_run_mode()) {
+        opt::DynamicShapeConvertPass(graph);
+      }
       auto profiler_manage_inst = profiler::ProfilerManager::GetInstance();
       MS_EXCEPTION_IF_NULL(profiler_manage_inst);
       profiler_manage_inst->SetNetDynamicShapeStatus();

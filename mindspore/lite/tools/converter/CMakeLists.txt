@@ -42,6 +42,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/parse_config_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/statistic_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/func_graph_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common/custom_ascend_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/parser_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/tf_bidirection_gru_cf_fusion.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unused_node_remove_pass.cc
@@ -70,6 +71,7 @@ add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
 add_subdirectory(parser/onnx)
 add_subdirectory(parser/tf)
+add_subdirectory(parser/om)
 if(ENABLE_CONVERT_PYTORCH_MODEL)
     add_subdirectory(parser/pytorch)
 endif()
@@ -367,6 +369,7 @@ target_link_libraries(mindspore_converter
         tf_parser_mid
         caffe_parser_mid
         onnx_parser_mid
+        om_parser_mid
         lite_exporter_mid
         graph_pass_mid
         fusion_mid

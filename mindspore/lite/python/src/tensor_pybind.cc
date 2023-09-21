@@ -118,6 +118,16 @@ void TensorPyBind(const py::module &m) {
         MS_LOG(ERROR) << "Tensor object cannot be nullptr";
         return py::array();
       }
+      auto shape = tensor->Shape();
+      if (std::any_of(shape.begin(), shape.end(), [](auto item) { return item <= 0; })) {
+        MS_LOG(ERROR) << "Tensor shape " << shape << " is invalid";
+        return py::array();
+      }
+      auto elem_num = tensor->ElementNum();
+      if (elem_num <= 0) {
+        MS_LOG(ERROR) << "Tensor element num " << elem_num << " cannot <= 0";
+        return py::array();
+      }
       auto info = GetPyBufferInfo(tensor);
       py::object self = py::cast(tensor->impl());
       return py::array(py::dtype(info), info.shape, info.strides, info.ptr, self);
@@ -244,28 +254,26 @@ bool SetTensorNumpyData(const MSTensorPtr &tensor_ptr, const py::array &input) {
                   << tensor.Shape() << ", got shape " << py_buffer_info.shape;
     return false;
   }
-  auto tensor_impl = std::make_shared<TensorNumpyImpl>(tensor.Name(), std::move(py_buffer_info), tensor.Shape());
-  tensor_impl->SetDevice(tensor.GetDevice());
-  tensor_impl->SetDeviceId(tensor.GetDeviceId());
-  auto numpy_tensor = MSTensor(tensor_impl);
 #ifdef ENABLE_CLOUD_INFERENCE
   if (tensor.GetDeviceData() != nullptr) {
     MS_LOG(INFO) << "device tensor data ptr is not nullptr, need copy host data to device data.";
     auto status = kernel::AscendAllocatorPlugin::GetInstance().CopyHostDataToDevice(
-      numpy_tensor.MutableData(), tensor.GetDeviceData(), tensor.DataSize());
+      py_buffer_info.ptr, tensor.GetDeviceData(), tensor.DataSize());
     if (status != kSuccess) {
       MS_LOG(ERROR) << "tensor has device data, then copy host data to device failed.";
       return false;
     }
-    numpy_tensor.SetDeviceData(tensor.GetDeviceData());
+    return true;
   }
 #endif
-  tensor = numpy_tensor;
+  auto tensor_impl = std::make_shared<TensorNumpyImpl>(tensor.Name(), std::move(py_buffer_info), tensor.Shape());
+  MS_CHECK_TRUE_RET(tensor_impl != nullptr, false);
+  tensor = MSTensor(tensor_impl);
   return true;
 }
 
 py::buffer_info GetPyBufferInfo(const MSTensorPtr &tensor) {
-  ssize_t item_size = tensor->DataSize() / tensor->ElementNum();
+  ssize_t item_size = static_cast<ssize_t>(tensor->DataSize()) / tensor->ElementNum();
   std::string format = GetPyTypeFormat(tensor->DataType());
   auto lite_shape = tensor->Shape();
   ssize_t ndim = lite_shape.size();

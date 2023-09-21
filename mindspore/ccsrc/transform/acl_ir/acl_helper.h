@@ -27,6 +27,7 @@
 namespace mindspore {
 namespace transform {
 class GeAdapterInfo;
+typedef enum ErrorAclType { kNormalOp, kUnknownOp, kInValidType, kSpecialOp } ErrorAclType;
 
 class AclHelper {
  public:
@@ -37,7 +38,7 @@ class AclHelper {
   // Kernel select by ge_ir.
   static KernelType GetKernelInfoByInputs(const CNodePtr &cnode, const std::shared_ptr<GeAdapterInfo> &info);
   static KernelType GetKernelInfoByOutputs(const AnfNodePtr &node, const std::shared_ptr<GeAdapterInfo> &info);
-  static KernelType GetKernelInfoFromGe(const AnfNodePtr &node);
+  static KernelType GetKernelInfoFromGe(const AnfNodePtr &node, ErrorAclType *err_type);
 
   // Select kernel's device format.
   static void GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
@@ -55,6 +56,7 @@ class AclHelper {
   // Get special information from kernel's attribute.
   static std::string GetFormatFromAttr(const PrimitivePtr &primitive);
   static int64_t GetFracZGroupFromAttr(const PrimitivePtr &primitive);
+  static bool GetDefaultFormatFlagFromAttr(const PrimitivePtr &primitive, bool is_input);
 
   // Get kernel's precision mode is FORCE_FP32.
   static bool GetMoreDataTypeSupported(TypeId data_type, const std::string &op_type);

@@ -365,14 +365,7 @@ class _MindsporeFunctionExecutor:
                                f"pynative mode and remove 'jit' decorator.")
         # Chose dynamic shape tensors or actual input tensors as compile args.
         compile_args = self._generate_compile_args(args)
-        if isinstance(self.obj, ms.nn.Cell):
-            key_id = str(id(self.obj)) + str(self.obj.create_time)
-        else:
-            key_id = str(id(self.obj)) + str(self._create_time)
-
-        if _pynative_executor.grad_flag():
-            key_id = key_id + ".grad"
-
+        key_id = self._get_key_id()
         compile_args = get_auto_dynamic_shape_args_with_check_input_signature(compile_args, key_id,
                                                                               self.input_signature)
 
@@ -418,19 +411,7 @@ class _MindsporeFunctionExecutor:
         if phase in ms_compile_cache:
             return phase
 
-        if full_function_name in function_phases:
-            warning_times = 1
-            if len(function_phases[full_function_name]) >= warning_times:
-                tips = "Try to decorate the function with @jit(hash_args=...) " \
-                       "or @jit(compile_once=True). " \
-                       "For more details, get instructions about `jit` at " \
-                       "https://www.mindspore.cn/search?inputValue=jit."
-
-                logger.warning(f"The function '{full_function_name}' has been compiled for "
-                               f"{len(function_phases[full_function_name])} times. "
-                               f"{tips} ")
-        else:
-            function_phases[full_function_name] = set()
+        self._check_recompile(full_function_name, create_time)
 
         # If enable compile cache, get the dependency files list and set to graph executor.
         self._set_compile_cache_dep_files()
@@ -442,9 +423,15 @@ class _MindsporeFunctionExecutor:
 
         if self.obj is None:
             # Set an attribute to fn as an identifier.
-            setattr(self.fn, "__jit_function__", True)
+            if isinstance(self.fn, types.MethodType):
+                setattr(self.fn.__func__, "__jit_function__", True)
+            else:
+                setattr(self.fn, "__jit_function__", True)
             is_compile = self._graph_executor.compile(self.fn, compile_args, kwargs, phase, True)
-            delattr(self.fn, "__jit_function__")
+            if isinstance(self.fn, types.MethodType):
+                delattr(self.fn.__func__, "__jit_function__")
+            else:
+                delattr(self.fn, "__jit_function__")
         else:
             if isinstance(self.obj, ms.nn.Cell):
                 self._graph_executor.set_weights_values(self.obj.parameters_dict())
@@ -454,13 +441,30 @@ class _MindsporeFunctionExecutor:
             raise RuntimeError("Executor compile failed.")
         ms_compile_cache.add(phase)
 
+        return phase
+
+    def _check_recompile(self, full_function_name, create_time):
+        """Warning when the function has been compiled."""
         ignore_dirs = ["mindspore/ops", "mindspore/nn"]
         if any((lambda x: x in full_function_name)(x) for x in ignore_dirs):
-            return phase
+            return
+
+        if full_function_name in function_phases:
+            warning_times = 1
+            if len(function_phases[full_function_name]) >= warning_times \
+                    and create_time not in function_phases[full_function_name]:
+                tips = "Try to decorate the function with @jit(hash_args=...) " \
+                       "or @jit(compile_once=True). " \
+                       "For more details, get instructions about `jit` at " \
+                       "https://www.mindspore.cn/search?inputValue=jit."
+
+                logger.warning(f"The function '{full_function_name}' has been compiled again. "
+                               f"{tips} ")
+        else:
+            function_phases[full_function_name] = set()
 
         function_phases[full_function_name].add(create_time)
-        logger.info(f"Compile the function '{full_function_name}' create time={create_time} ,key={key}")
-        return phase
+
 
     @staticmethod
     def _optimizer_state_init(opt_states):
@@ -471,6 +475,18 @@ class _MindsporeFunctionExecutor:
             prefix = opt_param.name[:opt_param.name.find(".")]
             if opt_param.has_init and (prefix in prefix_list or opt_param.name == "global_step"):
                 opt_param.init_data()
+
+
+    def _get_key_id(self):
+        """get key id."""
+        if isinstance(self.obj, ms.nn.Cell):
+            key_id = str(id(self.obj)) + str(self.obj.create_time)
+        else:
+            key_id = str(id(self.obj)) + str(self._create_time)
+
+        if _pynative_executor.grad_flag():
+            key_id = key_id + ".grad"
+        return key_id
 
 
     def _get_generate_name(self):
@@ -593,7 +609,9 @@ def jit(fn=None, input_signature=None, hash_args=None, jit_config=None, compile_
             like functions or objects of class defined outside `fn`. Calling `fn` again with change of `hash_args`
             will trigger recompilation. Default: ``None`` .
         jit_config (JitConfig): Jit config for compile. Default: ``None`` .
-        compile_once(bool): The function would be compiled only once with risk even if the free variables were changed.
+        compile_once(bool): ``True``: The function would be compiled once when it was created many times.
+            But it may be wrong if the free variables were changed.``False``: It would be recompiled when
+            it was created again
             Default: ``False`` .
 
     Returns:
@@ -667,6 +685,9 @@ def jit(fn=None, input_signature=None, hash_args=None, jit_config=None, compile_
     """
 
     def wrap_mindspore(func):
+        if not isinstance(compile_once, bool):
+            logger.warning(f"The parameter `compile_once` of jit should be a bool, "
+                           f"but got {type(compile_once)}.")
         if hash_args:
             hash_obj = _get_jit_hash(hash_args)
         elif compile_once:
@@ -1434,12 +1455,12 @@ class _CellGraphExecutor:
         """
         self._graph_executor.set_queue_name(queue_name)
 
-    def get_queue_name(self):
+    def get_queue_name(self, dataset_phase):
         """
         Get cached queue name for the graph loaded from compile cache.
         :return: cached queue name
         """
-        return self._graph_executor.get_queue_name()
+        return self._graph_executor.get_queue_name(dataset_phase)
 
     @staticmethod
     def _set_dataset_mode(obj):

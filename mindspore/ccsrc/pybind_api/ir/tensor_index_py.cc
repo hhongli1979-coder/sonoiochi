@@ -377,7 +377,6 @@ TensorIndex TensorIndex::SliceToArray(const TensorIndex &tensor_index, const Sha
     return TensorIndex(py::bool_(false));
   }
   int64_t n_dim = SizeToLong(shape.size());
-
   py::tuple grids(n_dim);
   grids[0] = TensorIndex::np_module_.attr("arange")(py::int_(start), py::int_(stop), py::int_(step));
   for (size_t i = 1; i < shape.size(); i++) {
@@ -1314,7 +1313,7 @@ py::object TensorIndex::SetitemBySliceWithTensor(const ShapeVector &data_shape, 
     auto new_data_shape = data_shape;
     if (step != 0) {
       auto new_shape_zero = (stop - start) / step;
-      new_data_shape[0] = (new_shape_zero < 0 ? 0 : new_shape_zero);
+      new_data_shape[0] = (new_shape_zero <= 0 ? 0 : 1 + (stop - 1 - start) / step);
     }
     auto slice_output = SetitemCopyView(&slice_op_infos, data_value, new_data_shape, data_type, py_value_handle_);
     if (slice_output != py::none()) {
@@ -1369,7 +1368,6 @@ py::object TensorIndex::SetitemBySliceWithTensor(const ShapeVector &data_shape, 
   value_transfer_args->emplace_back(VectorToPyTuple(broad_cast_shape));
   value_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kCast));
   value_transfer_args->emplace_back(py::none());
-
   return py::make_tuple(indices_tensor, VectorToPyTuple<int64_t>(*value_transfer_types),
                         VectorToPyTuple<py::object>(*value_transfer_args),
                         py::make_tuple(static_cast<int>(tensor_update_type)), py::make_tuple(py::none()));
@@ -1460,10 +1458,20 @@ static void JudgeTupleIndexDim(int64_t data_dim, const std::vector<TensorIndex> 
   }
 }
 
-size_t GetSpecifiedDimensions(const py::tuple &new_tuple_index) {
-  return std::count_if(new_tuple_index.begin(), new_tuple_index.end(), [](auto const &obj) {
+size_t GetSpecifiedDimensions(const py::tuple &new_tuple_index, size_t data_dims) {
+  size_t specified_dimensions = std::count_if(new_tuple_index.begin(), new_tuple_index.end(), [](auto const &obj) {
     return (obj != Py_None && obj != Py_Ellipsis && obj != Py_True && obj != Py_False);
   });
+  constexpr size_t min_data_dim = 1;
+  constexpr size_t max_data_dim = 8;
+  if (data_dims < min_data_dim) {
+    MS_EXCEPTION(ValueError) << "The input data's dim must in the range of [" << min_data_dim << ", " << max_data_dim
+                             << "], but got '" << data_dims << "'.";
+  }
+  if (specified_dimensions > data_dims) {
+    MS_EXCEPTION(IndexError) << "too many indices for tensor of dimension" << data_dims;
+  }
+  return specified_dimensions;
 }
 
 bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const ShapeVector &data_shape,
@@ -1477,14 +1485,12 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
 
   size_t data_dims = data_shape.size();
   auto new_tuple_index = py_index.cast<py::tuple>();
-  size_t specified_dimensions = GetSpecifiedDimensions(new_tuple_index);
+  size_t specified_dimensions = GetSpecifiedDimensions(new_tuple_index, data_dims);
 
-  if (specified_dimensions > data_dims) {
-    MS_EXCEPTION(IndexError) << "too many indices for tensor of dimension" << data_dims;
-  }
   auto new_data_shape = data_shape;
   size_t dim = 0;
   std::vector<pynative::SliceOpInfoPtr> slice_op_infos;
+  size_t ellipsis_count = 0;
   for (auto const &obj : new_tuple_index) {
     if (py::isinstance<py::int_>(obj) && !py::isinstance<py::bool_>(obj)) {
       auto index = py::cast<int64_t>(obj);
@@ -1529,10 +1535,14 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
       (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(step_info));
       (void)slice_op_info->data_indexs.emplace_back(0);
       (void)slice_op_infos.emplace_back(slice_op_info);
-      new_data_shape[dim] = (slice_info.stop() - slice_info.start()) / slice_info.step();
+      new_data_shape[dim] = 1 + (slice_info.stop() - 1 - slice_info.start()) / slice_info.step();
       dim++;
     } else if (py::isinstance<py::ellipsis>(obj)) {
+      if (ellipsis_count > 0) {
+        MS_EXCEPTION(IndexError) << "An index can only have a single ellipsis('...')";
+      }
       dim += data_shape.size() - specified_dimensions;
+      ellipsis_count += 1;
     } else if (py::isinstance<py::none>(obj)) {
       auto slice_op_info = std::make_shared<pynative::SliceOpInfo>();
       slice_op_info->slice_op_name = prim::kPrimExpandDims->name();
@@ -1547,6 +1557,11 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
       data_transfer_args->clear();
       return false;
     }
+  }
+  constexpr size_t max_data_dim = 8;
+  if (new_data_shape.size() > max_data_dim) {
+    MS_EXCEPTION(ValueError) << "The input data's dim must in the range of [1, " << max_data_dim << "], but got '"
+                             << data_dims << "'.";
   }
 
   py::object slice_output;
@@ -2123,7 +2138,19 @@ py::object TensorIndex::SetItemIndexInfo(const py::object &py_data, const py::ob
     is_parameter = data->is_parameter();
   }
   TensorIndex::py_value_handle_ = py_value;
+  TensorIndex::np_module_ = py::module::import("numpy");
+  TensorIndex::py_index_handle_ = py_index;
+  TensorIndex::is_ascend_ = is_ascend;
+  TensorIndex::index_op_type_ = IndexOpType::SetItem;
   const TensorIndexType value_type = IsStubTensor(py_value) ? TensorIndexType::Tensor : TensorIndex(py_value).type();
+  bool valid = CheckTypeIsInstance<TensorIndexType>(
+    value_type, {TensorIndexType::Integer, TensorIndexType::Float, TensorIndexType::Boolean, TensorIndexType::Tensor,
+                 TensorIndexType::List, TensorIndexType::Tuple});
+  if (!valid) {
+    MS_EXCEPTION(TypeError) << "only support numbers, Tensor, tuple, list as value, but got "
+                            << TensorIndex::py_value_handle_ << " with type "
+                            << TensorIndex::py_value_handle_.get_type();
+  }
   if (py::isinstance<py::int_>(py_index) && !py::isinstance<py::bool_>(py_index) && data_value != nullptr) {
     return SetItemByNumberWithView(data_shape, data_type, is_parameter, TensorIndex(py_index), value_type, data_value);
   }
@@ -2147,11 +2174,6 @@ py::object TensorIndex::SetItemIndexInfo(const py::object &py_data, const py::ob
   }
   MS_LOG(INFO) << "(Tensor) Set item data shape is: " << data_shape << ", index is: " << py_index
                << ", value is: " << py_value;
-  TensorIndex::py_index_handle_ = py_index;
-
-  TensorIndex::is_ascend_ = is_ascend;
-  TensorIndex::index_op_type_ = IndexOpType::SetItem;
-  TensorIndex::np_module_ = py::module::import("numpy");
   TensorIndex index = TensorIndex(py_index);
 
   CheckSetItemIndex(index.type(), value_type);

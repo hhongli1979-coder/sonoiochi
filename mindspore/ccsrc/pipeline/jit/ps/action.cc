@@ -39,7 +39,6 @@
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "pipeline/jit/ps/backend_adapter.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "pipeline/jit/ps/pass.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
@@ -91,6 +90,24 @@ bool EnableTupleBroaden(const abstract::AbstractBasePtr &abs) {
   return abs->isa<abstract::AbstractTuple>() && abs->cast<abstract::AbstractTuplePtr>()->ContainsAllBroadenTensors();
 }
 
+bool ContainsAbstractFunction(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractFunction>()) {
+    return true;
+  }
+  if (abs->isa<abstract::AbstractSequence>()) {
+    const auto &abs_list = abs->cast<abstract::AbstractSequencePtr>()->elements();
+    return std::any_of(abs_list.cbegin(), abs_list.cend(),
+                       [](const auto &elem) { return ContainsAbstractFunction(elem); });
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    const auto &abs_pair_list = abs->cast<abstract::AbstractDictionaryPtr>()->elements();
+    return std::any_of(abs_pair_list.cbegin(), abs_pair_list.cend(),
+                       [](const auto &pair) { return ContainsAbstractFunction(pair.second); });
+  }
+  return false;
+}
+
 void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<ValuePtr> &arguments) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> new_paras;
@@ -113,7 +130,8 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
 
     AbstractBasePtr param_abs = param_node->abstract();
     MS_EXCEPTION_IF_NULL(param_abs);
-    if (param_abs->BuildValue() == kValueAny || EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
+    if ((param_abs->BuildValue() == kValueAny && !ContainsAbstractFunction(param_abs)) ||
+        EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
       new_paras.push_back(param_node);
     } else {
       MS_LOG(INFO) << "Remove the " << i << "th parameter, since it's passed a constant argument.";
@@ -179,10 +197,6 @@ void TaskEmitActionForMindRT(const ResourcePtr &resource) {
   auto mindrt_bc_ptr = std::dynamic_pointer_cast<compile::MindRTBackend>(bc_ptr);
   MS_EXCEPTION_IF_NULL(mindrt_bc_ptr);
   MS_EXCEPTION_IF_NULL(resource->func_graph());
-  if (common::GetEnv("MS_ENABLE_DYNAMIC_LEN_RENORMALIZE") == "1") {
-    // Check the dynamic len attr for tuple in control flow.
-    backend_adapter::CheckDynamicLenUnify(resource);
-  }
   auto actor_info = mindrt_bc_ptr->CompileGraphs(resource->func_graph());
   resource->SetResult(kOutput, actor_info);
   resource->SetResult(kActorInfo, actor_info);
@@ -328,7 +342,7 @@ void SetMindIRLoadFlag(const ResourcePtr &resource) {
 
 bool ParseAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-  TraceManager::OpenRecordDebugInfoFlag();
+  TraceManager::OpenParserDebugInfoFlag();
   if (!resource->source_input()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Parse error";
   }
@@ -889,7 +903,7 @@ bool VmOptimizeAction(const ResourcePtr &resource) {
   }
 #endif
   auto ret = OptimizeAction(resource, kVmPasses);
-  TraceManager::CloseRecordDebugInfoFlag();
+  TraceManager::CloseParserDebugInfoFlag();
   return ret;
 }
 
@@ -1126,7 +1140,7 @@ bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr
             MS_LOG(WARNING) << "On the Ascend platform, if you read-only access to the parameter, "
                             << "you can take the value of the parameter, so that the system can do more optimization. "
                             << "For example, change 'return param' to 'return param.value()'\n"
-                            << "Please check your code:" << trace::GetDebugInfo(user_node->debug_info());
+                            << "Please check your code:" << trace::GetDebugInfoStr(user_node->debug_info());
           }
           return true;
         }
@@ -1229,7 +1243,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   }
 
   // GRAPH | Dynamic Shape : KernelByKernel path in MindRT.
-  if (IsDynamicShapeGraph(func_graph)) {
+  if (IsDynamicShapeGraph(func_graph) && (context_ptr->backend_policy() != "ge")) {
     MS_LOG(INFO) << "Run graph mode with kernel by kernel because graph exist dynamic shape.";
     set_ctx(false, false, false);
     return;

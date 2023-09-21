@@ -177,6 +177,9 @@ class Mapping_output(nn.Cell):
         return output
 
 
+
+
+
 class Output(nn.Cell):
     """
     The output mapping module for each layer
@@ -196,8 +199,7 @@ class Output(nn.Cell):
         self.mapping = Mapping_output(config, input_size, output_size)
         # Project back to embedding_size
         self.projection = Mapping(config, output_size, input_size, scale)
-        self.activation = nn.GELU()
-        self.activation.gelu.shard(((config.dp, 1, config.mp),))
+        self.activation = P.GeLU().shard(((config.dp, 1, config.mp),))
         self.dropout = Dropout(1 - config.dropout_rate)
         self.dropout.dropout.shard(((config.dp, 1, 1),))
 
@@ -1168,6 +1170,28 @@ def test_pangu_alpha_batch_dim_dynamic_and_dp_mp_op():
     input_ids = Tensor(shape=[None, 1025], dtype=mstype.int32)
     input_position = Tensor(shape=[None, 1024], dtype=mstype.int32)
     attention_mask = Tensor(shape=[None, 1024, 1024], dtype=mstype.float16)
+    compile_net(net, input_ids, input_position, attention_mask)
+
+
+def test_pangu_alpha_seq_dim_dynamic_and_dp_mp_op():
+    '''
+    Feature: seq dim is dynamic and using data parallel and mode parallel and optimizer parallel
+    Description: all reshape skip redistribution
+    Expectation: compile success
+    '''
+    context.reset_auto_parallel_context()
+    ds_strategy = ((2, 1), (2, 1), (2, 1, 1))
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, dataset_strategy=ds_strategy,
+                                      enable_parallel_optimizer=True)
+    config = PANGUALPHAConfig(data_parallel_num=2, model_parallel_num=4, num_layers=2)
+    pangu_alpha = PanguAlpha(config)
+    loss = CrossEntropyLoss(config)
+    pangu_alpha_loss = PanguAlphaWithLoss(config, pangu_alpha, loss)
+    net = _VirtualDatasetCell(pangu_alpha_loss)
+    net._virtual_dataset.add_prim_attr("repeat_dim_direct", "right")
+    input_ids = Tensor(shape=[32, None], dtype=mstype.int32)
+    input_position = Tensor(shape=[32, None], dtype=mstype.int32)
+    attention_mask = Tensor(shape=[32, None, None], dtype=mstype.float16)
     compile_net(net, input_ids, input_position, attention_mask)
 
 
