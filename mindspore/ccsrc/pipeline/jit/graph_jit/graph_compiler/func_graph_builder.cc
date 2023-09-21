@@ -16,11 +16,13 @@
 
 #include "pipeline/jit/graph_jit/graph_compiler/func_graph_builder.h"
 #include <algorithm>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <string>
 #include <utility>
 #include <vector>
+#include "base/base.h"
 #include "frontend/operator/ops.h"
 #include "ir/anf.h"
 #include "ir/value.h"
@@ -504,17 +506,24 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::CallNodePtr &node) {
       GraphUtils::ResolveFuncGraph(func_graph);
     }
   }
-  if (node->GetOpCode() == CALL_FUNCTION_EX && !IsPrimitiveCNode(nodes.back(), prim::kPrimMakeDict)) {
-    auto args = nodes.back();
+  auto arg = nodes.back();
+  if (node->GetOpCode() == CALL_FUNCTION_EX && !IsPrimitiveCNode(arg, prim::kPrimMakeDict) && !arg->isa<KeywordArg>()) {
     nodes.erase(nodes.begin());
     nodes.resize(1);
-    if (IsValueNode<ValueSequence>(args)) {
-      auto inputs = GetValueNode<ValueSequencePtr>(args)->value();
+    if (arg->isa<Parameter>()) {
+      auto iter = std::find_if(func_graph_->parameters().begin(), func_graph_->parameters().end(),
+                               [&arg](const AnfNodePtr &param) { return arg == param; });
+      auto dis = std::distance(func_graph_->parameters().begin(), iter);
+      MS_EXCEPTION_IF_CHECK_FAIL(static_cast<size_t>(dis) < args_.size(), "Invalid Parameter " + arg->DebugString());
+      arg = args_[dis];
+    }
+    if (IsValueNode<ValueSequence>(arg)) {
+      auto inputs = GetValueNode<ValueSequencePtr>(arg)->value();
       std::transform(inputs.begin(), inputs.end(), std::back_inserter(nodes),
                      [](const ValuePtr &input) { return NewValueNode(input); });
     } else {
-      MS_EXCEPTION_IF_CHECK_FAIL(IsPrimitiveCNode(args, prim::kPrimMakeTuple), "Expected tuple node.");
-      auto inputs = args->cast<CNodePtr>()->inputs();
+      MS_EXCEPTION_IF_CHECK_FAIL(IsPrimitiveCNode(arg, prim::kPrimMakeTuple), "Expected tuple node.");
+      auto inputs = arg->cast<CNodePtr>()->inputs();
       std::transform(inputs.begin() + 1, inputs.end(), std::back_inserter(nodes),
                      [](const AnfNodePtr &input) { return input; });
     }
