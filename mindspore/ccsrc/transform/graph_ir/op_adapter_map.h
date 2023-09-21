@@ -481,6 +481,7 @@ constexpr const char kNameAffineGrid[] = "AffineGrid";
 constexpr const char kNameMoeFFN[] = "MoeFFN";
 constexpr const char kNameBlendFaceBgPartOne[] = "BlendFaceBgPartOne";
 constexpr const char kNameNonZeroV2[] = "NonZeroV2";
+constexpr const char kNamePromptFlashAttention[] = "PromptFlashAttention";
 
 class OpAdapterDesc;
 
