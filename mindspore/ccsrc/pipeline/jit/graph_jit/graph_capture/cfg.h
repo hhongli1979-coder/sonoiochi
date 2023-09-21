@@ -109,6 +109,10 @@ struct BBIdCmp {
   bool operator()(const Block *lhs, const Block *rhs) const;
 };
 
+struct BBIdGreaterCmp {
+  bool operator()(const Block *lhs, const Block *rhs) const;
+};
+
 using UniqueInstr = std::unique_ptr<Instr>;
 using Instrs = PtrListRef<Instr>;
 class CFG;
