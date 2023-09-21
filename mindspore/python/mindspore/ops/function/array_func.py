@@ -29,7 +29,6 @@ from mindspore.ops.primitive import _primexpr
 import mindspore.ops.function as ops
 from mindspore.ops import functional as F
 from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
-from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._sequence_ops import TensorToList
 
@@ -61,8 +60,8 @@ from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore import _checkparam as validator
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops._utils.utils import ms_arrange
+from mindspore.ops.operations.manually_defined._inner import tuple_to_tensor_
 
-tuple_to_tensor_ = TupleToTensor()
 eye_ = P.Eye()
 fills_ = Fills()
 ones_ = P.Ones()

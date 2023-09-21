@@ -39,7 +39,8 @@ from mindspore.ops.operations.nn_ops import PadV3
 from mindspore.ops.operations.nn_ops import ChannelShuffle
 from mindspore.ops.operations.nn_ops import TripletMarginLoss
 from mindspore.ops.operations._inner_ops import SiLU
-from mindspore.ops.operations._sequence_ops import TupleToTensor, TensorToTuple, ListToTensor
+from mindspore.ops.operations._sequence_ops import TensorToTuple, ListToTensor
+from mindspore.ops.operations.manually_defined._inner import TupleToTensor
 from mindspore.common.api import _function_forbid_reuse
 
 slice_ = P.Slice()
@@ -50,7 +51,7 @@ mish_ = NN_OPS.Mish()
 selu_ = NN_OPS.SeLU()
 scalar_to_tensor_ = P.ScalarToTensor()
 list_to_tensor_ = ListToTensor()
-tuple_to_tensor_ = TupleToTensor()
+tuple_to_tensor__ = TupleToTensor()
 tensor_to_tuple_ = TensorToTuple()
 cast_ = P.Cast()
 sigmoid_ = NN_OPS.Sigmoid()
@@ -2148,7 +2149,7 @@ def _is_dim_unknown(shape):
 
 @_primexpr
 def _interploate_make_tuple(rank, value):
-    s = tuple_to_tensor_((rank,), mstype.int32)
+    s = tuple_to_tensor__((rank,), mstype.int32)
     v = Tensor(value)
     t = _get_cache_prim(P.FillV2)()(s, v)
     out = tensor_to_tuple_(t)
@@ -2157,8 +2158,8 @@ def _interploate_make_tuple(rank, value):
 
 @_primexpr
 def _interpolate_scale_factor_convert_size(shape, scale_factor):
-    x = tuple_to_tensor_(shape[2:], mstype.int64)
-    y = tuple_to_tensor_(scale_factor, mstype.float32)
+    x = tuple_to_tensor__(shape[2:], mstype.int64)
+    y = tuple_to_tensor__(scale_factor, mstype.float32)
     t = x * y
     t = ops.TruncateDiv()(t, Tensor(1))
     t = ops.cast(t, mstype.int64)
@@ -2321,7 +2322,7 @@ def interpolate(input,
         # 3D 4D use ResizeNearestNeighborV2, 5D use UpsampleNearest3D
         x_rank = F.rank(x)
         if size is not None and x_rank == 3:
-            t1 = seq.TupleToTensor()(size[:1], mstype.int32)
+            t1 = TupleToTensor()(size[:1], mstype.int32)
             t2 = Tensor([1], mstype.int32)
             size = F.concat([t1, t2])
             x = x.unsqueeze(-1)
@@ -2329,7 +2330,7 @@ def interpolate(input,
                 x, size)
             x = P.Squeeze(-1)(x)
         elif size is not None and x_rank == 4:
-            size = seq.TupleToTensor()(size[:2], mstype.int32)
+            size = TupleToTensor()(size[:2], mstype.int32)
             x = _get_cache_prim(P.ResizeNearestNeighborV2)()(
                 x, size)
         else:
@@ -2355,7 +2356,7 @@ def interpolate(input,
     def run_bicubic(x, size, align_corners=None, scale_factor=None):
         resize = _get_cache_prim(P.image_ops.ResizeBicubic)(
             align_corners=align_corners, half_pixel_centers=not align_corners)
-        size = seq.TupleToTensor()(size, mstype.int32)
+        size = TupleToTensor()(size, mstype.int32)
         x = resize(x, size)
         return x
 
@@ -2372,7 +2373,7 @@ def interpolate(input,
     def run_nearest_exact(x, size, align_corners=None, scale_factor=None):
         x_rank = F.rank(x)
         if x_rank == 3:
-            size = seq.TupleToTensor()((size[0], 1), mstype.int32)
+            size = TupleToTensor()((size[0], 1), mstype.int32)
             # For impl of nearest 3D use 4D.
             x = x.unsqueeze(-1)
             resize = _get_cache_prim(P.ResizeNearestNeighborV2)(
@@ -2384,7 +2385,7 @@ def interpolate(input,
             if isinstance(size, int):
                 size = F.scalar_to_tensor(size, mstype.int32)
             elif isinstance(size, tuple):
-                size = seq.TupleToTensor()(size, mstype.int32)
+                size = TupleToTensor()(size, mstype.int32)
             else:
                 size = seq.ListToTensor()(size, mstype.int32)
             resize = _get_cache_prim(P.ResizeNearestNeighborV2)(

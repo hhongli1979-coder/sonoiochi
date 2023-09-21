@@ -18,6 +18,7 @@ Manually-defined operators.
 """
 
 from . import ops_def
+from . import _inner
 
 from .ops_def import *
 

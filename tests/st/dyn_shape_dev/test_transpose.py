@@ -13,6 +13,10 @@
 # limitations under the License.
 # ============================================================================
 
+"""
+Test Transpose op.
+"""
+
 import numpy as np
 import pytest
 from mindspore import ops
@@ -39,7 +43,7 @@ def transpose_backward_func(x):
 def test_transpose_forward(mode):
     """
     Feature: Ops.
-    Description: test op relu.
+    Description: test op transpose.
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=mode)
@@ -63,7 +67,7 @@ def test_transpose_forward(mode):
 def test_transpose_backward(mode):
     """
     Feature: Auto grad.
-    Description: test auto grad of op relu.
+    Description: test auto grad of op transpose.
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=mode)
@@ -82,7 +86,7 @@ def test_transpose_backward(mode):
 def test_transpose_vmap(mode):
     """
     Feature: test vmap function.
-    Description: test avgpool op vmap.
+    Description: test transpose op vmap.
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=mode)
