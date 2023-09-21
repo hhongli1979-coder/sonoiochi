@@ -32,7 +32,7 @@ bool IsFuncInWhiteList(const py::object &, std::string *key, bool bInferPrimitiv
 // return true if special function has subgraph
 bool HandleFuncInWhiteList(const std::string &, CallNode *);
 
-void HandleGradFuncCall(CallNode *call_node, AObject *decorated, bool sens_param, const TracePtr &trace);
+void HandleGradFuncCall(CallNode *call_node, AObject *decorated, bool sens_param);
 
 }  // namespace graph
 }  // namespace jit
