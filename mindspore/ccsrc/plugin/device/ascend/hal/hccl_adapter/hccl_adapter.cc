@@ -32,6 +32,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/anfalgo.h"
 #include "ops/ascend_op_name.h"
+#include "include/common/utils/utils.h"
 
 static constexpr const auto kHcclPluginFileName = "libhccl_plugin.so";
 static constexpr const auto kHcclDeployModeEnv = "DEPLOY_MODE";
@@ -319,6 +320,9 @@ bool HcclAdapter::GenTask(const AnfNodePtr &node, HcclDataType datatype,
 
 int64_t HcclAdapter::CalcWorkspaceSize(const AnfNodePtr &node, HcclDataType datatype) const {
   MS_EXCEPTION_IF_NULL(node);
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    return 0;
+  }
   if (ops_kernel_builder_ == nullptr) {
     MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Hccl ops kernel builder is null, may not be inited. "
                          "Please call HCCL init() first.";
@@ -445,6 +449,9 @@ bool HcclAdapter::InitKernelInfoStore(const std::map<std::string, std::string> o
     MS_LOG(EXCEPTION) << "Init hccl kernel builder failed.";
   }
 
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    return true;
+  }
   // get ops_kernel_info_store
   ret = init_hcom_graph_adapter_(options);
   if (ret != ge::SUCCESS) {

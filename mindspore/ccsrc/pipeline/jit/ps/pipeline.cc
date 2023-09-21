@@ -1489,6 +1489,9 @@ void GraphExecutorPy::GeFirstInitParams() {
 #endif
 
 py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &phase_obj) {
+  if (common::GetEnv(kCompileLevel) == "0") {
+    return py::none();
+  }
   // Init for dynamic-obfuscated model infer
   (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().init_calling_count();
   // Mindspore debugger notify main thread to exit after one step, and will not run next step
@@ -1835,6 +1838,9 @@ void InitHccl() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    return;
+  }
 #ifdef WITH_BACKEND
   auto backend = ms_context->backend_policy();
   if (backend == "ge") {
@@ -2102,6 +2108,9 @@ FuncGraphPtr DynamicObfuscateMindIR(const std::string &file_name, float obf_rati
 }
 
 void CloseTsd(bool force) {
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    return;
+  }
 #ifdef WITH_BACKEND
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -2121,6 +2130,9 @@ void InitPipeline() {
   mindspore::python_adapter::set_python_env_flag(true);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  if (common::GetEnv(kCompileLevel) == "0") {
+    return;
+  }
 #ifdef WITH_BACKEND
   auto backend = ms_context->backend_policy();
   auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);

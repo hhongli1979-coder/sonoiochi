@@ -400,6 +400,9 @@ void AscendGraphExecutor::AssignInputMemory(const NotNull<KernelGraphPtr> &graph
 }
 
 void AscendGraphExecutor::LoadModel(const NotNull<KernelGraphPtr> &root_graph) const {
+  if (common::GetEnv(kCompileLevel) == "1") {
+    return;
+  }
   MS_LOG(INFO) << "Status record: start load model. graph id: " << root_graph->graph_id();
   profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "AscendPreprocess_LoadModel", 0, 0, 0);
   PROF_START(load_model);
@@ -414,6 +417,9 @@ void AscendGraphExecutor::LoadModel(const NotNull<KernelGraphPtr> &root_graph) c
 }
 
 bool AscendGraphExecutor::ExecuteGraph(const KernelGraphPtr &graph) const {
+  if (common::GetEnv(kCompileLevel) == "1") {
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(graph);
   const uint64_t kUSecondInSecond = 1000000;
   bool ret = false;
