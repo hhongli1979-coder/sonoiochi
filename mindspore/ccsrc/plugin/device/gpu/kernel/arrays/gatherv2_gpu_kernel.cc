@@ -23,14 +23,11 @@
 namespace mindspore {
 namespace kernel {
 const size_t kInputNum = 3;
-bool GatherV2FwdGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                   const std::vector<KernelTensorPtr> &outputs) {
-  MS_EXCEPTION_IF_NULL(base_operator);
-  kernel_name_ = base_operator->name();
+bool GatherV2FwdGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
+                                   const std::vector<KernelTensor *> &outputs) {
   if (kernel_name_ == ops::kNameGather) {
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::Gather>(base_operator);
-    MS_EXCEPTION_IF_NULL(kernel_ptr);
-    batch_dims_ = kernel_ptr->get_batch_dims();
+    auto prim = std::make_shared<ops::Gather>();
+    batch_dims_ = GetValue<int64_t>(prim->GetAttr("batch_dims"));
   }
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
@@ -48,16 +45,12 @@ bool GatherV2FwdGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
   return true;
 }
 
-int GatherV2FwdGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                    const std::vector<KernelTensorPtr> &outputs,
-                                    const std::map<uint32_t, tensor::TensorPtr> &) {
-  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
+int GatherV2FwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
+                                    const std::vector<KernelTensor *> &outputs) {
+  if (auto ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  if (!TryGetIntValue(inputs, kIndex2, kernel_name_, &axis_)) {
-    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', cant get axis.";
-    return KRET_RESIZE_FAILED;
-  }
+  axis_ = inputs[kIndex2]->GetValueWithCheck<int64_t>();
 
   input_shapes_ = inputs[kIndexZero]->GetShapeVector();
   indices_shapes_ = inputs[kIndexOne]->GetShapeVector();

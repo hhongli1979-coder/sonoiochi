@@ -32,7 +32,9 @@ def relu_backward_func(x):
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
-def test_relu_forward():
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+def test_relu():
     """
     Feature: Ops.
     Description: test op relu.
@@ -47,21 +49,27 @@ def test_relu_forward():
                              [10, 1, 0.]]]]).astype(np.float32)
     assert (out.asnumpy() == expect_out).all()
 
-
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-def test_relu_backward():
-    """
-    Feature: Auto grad.
-    Description: test auto grad of op relu.
-    Expectation: expect correct result.
-    """
-    x = ms.Tensor(np.array([[[[-1, 1, 10],
-                              [1, -1, 1],
-                              [10, 1, -1]]]]).astype(np.float32))
     grad = relu_backward_func(x)
     expect_grad = np.array([[[[0, 1, 1],
                               [1, 0, 1],
                               [1, 1, 0]]]]).astype(np.float32)
     assert (grad.asnumpy() == expect_grad).all()
+
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+def test_relu_vmap():
+    """
+    Feature: test vmap function.
+    Description: test relu op vmap.
+    Expectation: expect correct result.
+    """
+    axes = -1
+    x = ms.Tensor(np.random.uniform(low=-1, high=1, size=(4, 3, 2)).astype(np.float32))
+    net_vmap = ops.vmap(ops.vmap(relu_forward_func, in_axes=axes, out_axes=axes), in_axes=axes, out_axes=axes)
+    out = net_vmap(x)
+    expect_out = relu_forward_func(x)
+    assert (out.asnumpy() == expect_out.asnumpy()).all()

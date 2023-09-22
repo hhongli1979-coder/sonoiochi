@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,25 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#ifndef MINDSPORE_CORE_OPS_SQRT_H_
-#define MINDSPORE_CORE_OPS_SQRT_H_
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+#include "ops/ops_func_impl/round.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameSqrt = "Sqrt";
-/// \brief Returns square root of a tensor element-wise. Refer to Python API @ref mindspore.ops.Sqrt for more details.
-class MIND_API Sqrt : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(Sqrt);
-  /// \brief Constructor.
-  Sqrt() : BaseOperator(kNameSqrt) { InitIOName({"x"}, {"output"}); }
-  /// \brief Init.
-  void Init() const {}
-};
+BaseShapePtr RoundFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                       const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(input_args[0]->GetShape());
+  return input_args[0]->GetShape()->Clone();
+}
+
+TypePtr RoundFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(input_args[0]->GetType());
+  return input_args[0]->GetType()->Clone();
+}
 }  // namespace ops
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CORE_OPS_SQRT_H_
