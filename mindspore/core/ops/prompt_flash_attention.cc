@@ -14,81 +14,167 @@
  * limitations under the License.
  */
 
+#include <set>
+#include <string>
 #include "ops/prompt_flash_attention.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "ops/nn_ops.h"
+#include "utils/check_convert_utils.h"
+#include "ops/primitive_c.h"
 #include "mindapi/src/helper.h"
-#include "mindspore/core/ops/math_ops.h"
 
 namespace mindspore {
 namespace ops {
+namespace {
+constexpr size_t kInputQueryBSHRank = 3;
+constexpr size_t kInputQueryBNSDRank = 4;
+enum PromptFlashAttentionInputIndex : size_t {
+  kPromptFlashAttentionInputQueryIndex = 0,
+  kPromptFlashAttentionInputKeyIndex,
+  kPromptFlashAttentionInputValueIndex,
+  kPromptFlashAttentionInputAttnMaskIndex,
+  kPromptFlashAttentionInputPaddingMaskIndex,
+  kPromptFlashAttentionInputActualSeqLengthsIndex,
+  kPromptFlashAttentionInputsNum,
+};
+enum PromptFlashAttentionOutputIndex : size_t {
+  kPromptFlashAttentionOutputAttentionOutIndex = 0,
+  kPromptFlashAttentionOutputsNum,
+};
 
-void PromptFlashAttention::Init(const int64_t num_heads, const int64_t pre_tokens, const int64_t next_tokens,
-                                const std::string input_layout, const int64_t num_key_value_heads,
-                                const float scale_value) {
-  MS_LOG(INFO) << "Prompt Flash Attention init.";
-  set_num_heads(num_heads);
-  set_pre_tokens(pre_tokens);
-  set_next_tokens(next_tokens);
-  set_input_layout(input_layout);
-  set_num_key_value_heads(num_key_value_heads);
-  set_scale_value(scale_value);
+void CheckInputShape(const AbstractBasePtr &input, const std::vector<ShapeValueDType> &expect_shape,
+                     const std::string &op_name, const std::string &input_name, bool optional = false) {
+  MS_EXCEPTION_IF_NULL(input);
+  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input->BuildShape())[kShape];
+  if (optional && input_shape.empty()) {
+    return;
+  }
+  if (input_shape != expect_shape) {
+    MS_LOG(EXCEPTION) << op_name << ": The shape of input `" << input_name << "' must be " << expect_shape
+                      << ", but got shape is " << input_shape;
+  }
 }
 
-void PromptFlashAttention::set_num_heads(const int64_t num_heads) {
-  (void)this->AddAttr("num_heads", api::MakeValue(num_heads));
+abstract::TupleShapePtr GetOutShapeBSH(const string &op_name, const std::vector<int64_t> &query_shape,
+                                       const std::vector<int64_t> &k_shape, int64_t num_heads,
+                                       const std::vector<AbstractBasePtr> &input_args) {
+  auto B = query_shape[0];
+  auto Q_S = query_shape[1];
+  auto H = query_shape[2];
+  auto KV_S = k_shape[1];
+  auto N = num_heads;
+  if (N == 0 || H % N != 0) {
+    MS_LOG(EXCEPTION) << op_name << ": 'hidden_size` must be divisible by `head_num`, but got " << H << " and " << N;
+  }
+  CheckInputShape(input_args[kPromptFlashAttentionInputKeyIndex], {B, KV_S, H}, op_name, "key");
+  CheckInputShape(input_args[kPromptFlashAttentionInputValueIndex], {B, KV_S, H}, op_name, "value");
+
+  ShapeVector attention_out_shape = {B, Q_S, H};
+  abstract::BaseShapePtrList output_shape_ptr_list(kPromptFlashAttentionOutputsNum);
+  output_shape_ptr_list[kPromptFlashAttentionOutputAttentionOutIndex] =
+    std::make_shared<abstract::Shape>(attention_out_shape);
+  return std::make_shared<abstract::TupleShape>(output_shape_ptr_list);
 }
 
-int64_t PromptFlashAttention::get_num_heads() const {
-  auto value_ptr = GetAttr("num_heads");
-  return GetValue<int64_t>(value_ptr);
+abstract::TupleShapePtr GetOutShapeBNSD(const string &op_name, const std::vector<int64_t> &query_shape,
+                                        const std::vector<int64_t> &k_shape, int64_t num_heads,
+                                        const std::vector<AbstractBasePtr> &input_args) {
+  auto B = query_shape[0];
+  auto N = query_shape[1];
+  auto Q_S = query_shape[2];
+  auto D = query_shape[3];
+  auto KV_S = k_shape[2];
+  if (N != num_heads) {
+    MS_LOG(EXCEPTION) << op_name << ": 'num_heads` must be equal `N`, but got " << num_heads << " and " << N;
+  }
+  CheckInputShape(input_args[kPromptFlashAttentionInputKeyIndex], {B, N, KV_S, D}, op_name, "key");
+  CheckInputShape(input_args[kPromptFlashAttentionInputValueIndex], {B, N, KV_S, D}, op_name, "value");
+
+  ShapeVector attention_out_shape = {B, N, Q_S, D};
+  abstract::BaseShapePtrList output_shape_ptr_list(kPromptFlashAttentionOutputsNum);
+  output_shape_ptr_list[kPromptFlashAttentionOutputAttentionOutIndex] =
+    std::make_shared<abstract::Shape>(attention_out_shape);
+  return std::make_shared<abstract::TupleShape>(output_shape_ptr_list);
 }
 
-void PromptFlashAttention::set_pre_tokens(const int64_t pre_tokens) {
-  (void)this->AddAttr("pre_tokens", api::MakeValue(pre_tokens));
+abstract::TupleShapePtr PromptFlashAttentionInferShape(const PrimitivePtr &primitive,
+                                                       const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto op_name = primitive->name();
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kPromptFlashAttentionInputsNum, op_name);
+  auto query_shape_map =
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kPromptFlashAttentionInputQueryIndex]->BuildShape());
+  auto query_shape = query_shape_map[kShape];
+  if (query_shape.size() != kInputQueryBSHRank && query_shape.size() != kInputQueryBNSDRank) {
+    MS_LOG(EXCEPTION) << op_name << ": The rank of 'query' must be " << kInputQueryBSHRank << ", or "
+                      << kInputQueryBNSDRank << ", but got rank " << query_shape.size();
+  }
+
+  auto k_shape_map =
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kPromptFlashAttentionInputKeyIndex]->BuildShape());
+  auto k_shape = k_shape_map[kShape];
+  if (k_shape.size() != query_shape.size()) {
+    MS_LOG(EXCEPTION) << op_name << ": The 'query' and 'k' must have same rank, but got rank of 'query' "
+                      << query_shape.size() << " and rank of 'k' " << k_shape.size();
+  }
+
+  auto input_layout = GetValue<string>(primitive->GetAttr("input_layout"));
+  auto num_heads = GetValue<int64_t>(primitive->GetAttr("num_heads"));
+  if (input_layout == "BSH") {
+    return GetOutShapeBSH(op_name, query_shape, k_shape, num_heads, input_args);
+  } else if (input_layout == "BNSD") {
+    return GetOutShapeBNSD(op_name, query_shape, k_shape, num_heads, input_args);
+  } else {
+    abstract::BaseShapePtrList output_shape_ptr_list(kPromptFlashAttentionOutputsNum);
+    return std::make_shared<abstract::TupleShape>(output_shape_ptr_list);
+  }
 }
 
-int64_t PromptFlashAttention::get_pre_tokens() const {
-  auto value_ptr = GetAttr("pre_tokens");
-  return GetValue<int64_t>(value_ptr);
+TuplePtr PromptFlashAttentionInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  auto op_name = prim->name();
+  std::map<std::string, TypePtr> types;
+  // "x", "kernel_query", "kernel_key", "kernel_value", "gamma", " beta", "bias_query", "bias_key", "bias_value"
+  (void)types.emplace("query", input_args[kPromptFlashAttentionInputQueryIndex]->BuildType());
+  (void)types.emplace("key", input_args[kPromptFlashAttentionInputKeyIndex]->BuildType());
+  (void)types.emplace("value", input_args[kPromptFlashAttentionInputValueIndex]->BuildType());
+  (void)types.emplace("attn_mask", input_args[kPromptFlashAttentionInputAttnMaskIndex]->BuildType());
+  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  auto type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, op_name);
+  TypePtrList output_type_ptr_list(kPromptFlashAttentionOutputsNum);
+  output_type_ptr_list[kPromptFlashAttentionOutputAttentionOutIndex] = type;
+  return std::make_shared<Tuple>(output_type_ptr_list);
 }
+}  // namespace
 
-void PromptFlashAttention::set_next_tokens(const int64_t next_tokens) {
-  (void)this->AddAttr("next_tokens", api::MakeValue(next_tokens));
-}
-
-int64_t PromptFlashAttention::get_next_tokens() const {
-  auto value_ptr = GetAttr("next_tokens");
-  return GetValue<int64_t>(value_ptr);
-}
-
-void PromptFlashAttention::set_input_layout(const std::string input_layout) {
-  (void)this->AddAttr("input_layout", api::MakeValue(input_layout));
-}
-
-std::string PromptFlashAttention::get_input_layout() const {
-  auto value_ptr = GetAttr("input_layout");
-  return GetValue<std::string>(value_ptr);
-}
-
-void PromptFlashAttention::set_num_key_value_heads(const int64_t num_key_value_heads) {
-  (void)this->AddAttr("num_key_value_heads", api::MakeValue(num_key_value_heads));
-}
-
-int64_t PromptFlashAttention::get_num_key_value_heads() const {
-  auto value_ptr = GetAttr("num_key_value_heads");
-  return GetValue<int64_t>(value_ptr);
-}
-
-void PromptFlashAttention::set_scale_value(const float scale_value) {
-  (void)this->AddAttr("scale_value", api::MakeValue(scale_value));
-}
-
-float PromptFlashAttention::get_scale_value() const {
-  auto value_ptr = GetAttr("scale_value");
-  return GetValue<float>(value_ptr);
+AbstractBasePtr PromptFlashAttentionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kPromptFlashAttentionInputsNum, primitive->name());
+  auto infer_shape = PromptFlashAttentionInferShape(primitive, input_args);
+  auto infer_type = PromptFlashAttentionInferType(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
 
 MIND_API_OPERATOR_IMPL(PromptFlashAttention, BaseOperator);
-REGISTER_PRIMITIVE_C(kNamePromptFlashAttention, PromptFlashAttention);
+
+// AG means auto generated
+class MIND_API AGPromptFlashAttentionInfer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    return PromptFlashAttentionInferShape(primitive, input_args);
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    return PromptFlashAttentionInferType(primitive, input_args);
+  }
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const override {
+    return PromptFlashAttentionInfer(engine, primitive, input_args);
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(PromptFlashAttention, prim::kPrimPromptFlashAttention, AGPromptFlashAttentionInfer,
+                                 false);
 }  // namespace ops
 }  // namespace mindspore
