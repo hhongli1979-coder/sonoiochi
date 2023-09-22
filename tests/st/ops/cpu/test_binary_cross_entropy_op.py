@@ -170,7 +170,7 @@ def test_binary_cross_entropy_forward_functional(nptype):
     labels = Tensor(np.array([0., 1., 0.]).astype(nptype))
     weight = Tensor(np.array([1, 2, 2]).astype(nptype))
     output = F.binary_cross_entropy(logits, labels, weight)
-    expected = Tensor(np.array([0.38240486]).astype(nptype))
+    expected = np.array([0.38240486]).astype(nptype)
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 

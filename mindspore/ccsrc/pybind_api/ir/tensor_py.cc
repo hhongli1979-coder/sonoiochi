@@ -492,6 +492,70 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
   return py::array(py::dtype(info), info.shape, info.strides, info.ptr, owner);
 }
 
+template <typename T>
+// Convert tensor with ONE element to scalar
+T TensorPy::ScalarConverter(const Tensor &tensor) {
+  switch (tensor.data_type_c()) {
+    case kNumberTypeBool: {
+      return static_cast<T>(*static_cast<bool *>(tensor.data_c()));
+    }
+    case kNumberTypeUInt8: {
+      return static_cast<T>(*static_cast<uint8_t *>(tensor.data_c()));
+    }
+    case kNumberTypeInt8: {
+      return static_cast<T>(*static_cast<int8_t *>(tensor.data_c()));
+    }
+    case kNumberTypeInt16: {
+      return static_cast<T>(*static_cast<int16_t *>(tensor.data_c()));
+    }
+    case kNumberTypeInt32: {
+      return static_cast<T>(*static_cast<int32_t *>(tensor.data_c()));
+    }
+    case kNumberTypeInt64: {
+      return static_cast<T>(*static_cast<int64_t *>(tensor.data_c()));
+    }
+    case kNumberTypeUInt16: {
+      return static_cast<T>(*static_cast<uint16_t *>(tensor.data_c()));
+    }
+    case kNumberTypeUInt32: {
+      return static_cast<T>(*static_cast<uint32_t *>(tensor.data_c()));
+    }
+    case kNumberTypeUInt64: {
+      return static_cast<T>(*static_cast<uint64_t *>(tensor.data_c()));
+    }
+    case kNumberTypeFloat16: {
+      return static_cast<T>(*static_cast<float16 *>(tensor.data_c()));
+    }
+    case kNumberTypeFloat32: {
+      return static_cast<T>(*static_cast<float *>(tensor.data_c()));
+    }
+    case kNumberTypeFloat64: {
+      return static_cast<T>(*static_cast<double *>(tensor.data_c()));
+    }
+    default:
+      break;
+  }
+  MS_LOG(EXCEPTION) << "Cannot convert complex types without overflow.";
+}
+
+py::int_ TensorPy::ConvertToInt(const Tensor &tensor) {
+  py::gil_scoped_release gil_release;
+  if (tensor.NeedWait()) {
+    tensor.Wait();
+  }
+  tensor.data_sync();
+  return ScalarConverter<int>(tensor);
+}
+
+py::float_ TensorPy::ConvertToFloat(const Tensor &tensor) {
+  py::gil_scoped_release gil_release;
+  if (tensor.NeedWait()) {
+    tensor.Wait();
+  }
+  tensor.data_sync();
+  return ScalarConverter<double>(tensor);
+}
+
 void TensorPy::Offload(const Tensor &tensor) {
   py::gil_scoped_release gil_release;
   if (tensor.NeedWait()) {
@@ -826,6 +890,8 @@ void RegMetaTensor(const py::module *m) {
     .def("__str__", &Tensor::ToString)
     .def("__repr__", &Tensor::ToStringRepr)
     .def("_offload", &TensorPy::Offload)
+    .def("_int", &TensorPy::ConvertToInt)
+    .def("_float", &TensorPy::ConvertToFloat)
     .def(py::pickle(
       [](const Tensor &t) {  // __getstate__
         /* Return a tuple that fully encodes the state of the object */

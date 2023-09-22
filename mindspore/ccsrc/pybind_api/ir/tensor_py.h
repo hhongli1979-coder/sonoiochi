@@ -131,6 +131,13 @@ class TensorPy {
   static void FlushFromCache(const Tensor &tensor);
 
   static void Offload(const Tensor &tensor);
+
+  template <typename T>
+  static T ScalarConverter(const Tensor &tensor);
+
+  static py::int_ ConvertToInt(const Tensor &tensor);
+
+  static py::float_ ConvertToFloat(const Tensor &tensor);
 };
 
 // CSRTensor python wrapper and adapter class.

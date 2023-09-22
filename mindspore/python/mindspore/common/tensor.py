@@ -342,12 +342,22 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         raise ValueError(message)
 
     def __int__(self):
-        data = self.asnumpy()
-        return self._convert_scalar_(data, int, "Only one element tensors can be converted to Python scalars")
+        # Under GRAPH_MODE, int() is overloaded, and it only supports 0D or 1D Tensor.
+        self._init_check()
+        if self.size > 1:
+            raise ValueError(f"Only one element tensors can be converted to Python scalars.")
+        if is_stub_tensor(self):
+            return Tensor_._int(self.stub_sync())
+        return Tensor_._int(self)
 
     def __float__(self):
-        data = self.asnumpy()
-        return self._convert_scalar_(data, float, "Only one element tensors can be converted to Python scalars")
+        # Under GRAPH_MODE, float() is overloaded, and it only supports 0D or 1D Tensor.
+        self._init_check()
+        if self.size > 1:
+            raise ValueError(f"Only one element tensors can be converted to Python scalars.")
+        if is_stub_tensor(self):
+            return Tensor_._float(self.stub_sync())
+        return Tensor_._float(self)
 
     def __index__(self):
         data = self.asnumpy()
@@ -875,8 +885,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(x.item())
             1.2
         """
-        output = tensor_operator_registry.get('item')(self, index)
-        return output
+        self._init_check()
+        return tensor_operator_registry.get('item')(self, index)
 
     def itemset(self, *args):
         r"""
