@@ -37,14 +37,12 @@ class ArgMaxAndMinWithValueGpuKernelMod : public NativeGpuKernelMod {
   ArgMaxAndMinWithValueGpuKernelMod() { ResetResource(); }
   ~ArgMaxAndMinWithValueGpuKernelMod() override = default;
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override {
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
     auto input_shape = inputs.at(kIndex0)->GetShapeVector();
     if (CheckNullInput(input_shape)) {
-      kernel_name_ = base_operator->name();
       MS_EXCEPTION(ValueError) << kernel_name_ << " cannot deal with empty input. Please try other inputs.";
     }
-    if (!InitSize(base_operator, inputs, outputs)) {
+    if (!InitSize(inputs, outputs)) {
       return KRET_RESIZE_FAILED;
     }
     return KRET_OK;
@@ -78,10 +76,7 @@ class ArgMaxAndMinWithValueGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override {
-    MS_EXCEPTION_IF_NULL(base_operator);
-    kernel_name_ = base_operator->name();
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
     if (kernel_name_ != "ArgMaxWithValue" && kernel_name_ != "ArgMinWithValue") {
       MS_EXCEPTION(ArgumentError) << "The kernel must be either ArgMaxWithValue or ArgMinWithValue.";
     }
@@ -102,21 +97,16 @@ class ArgMaxAndMinWithValueGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
 
-  bool InitSize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                const std::vector<KernelTensorPtr> &outputs) {
+  bool InitSize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
     MS_EXCEPTION_IF_NULL(inputs[0]);
     auto shape = Convert2SizeTClipNeg(inputs[0]->GetShapeVector());
     MS_EXCEPTION_IF_NULL(outputs[0]);
     auto output_shape = Convert2SizeTClipNeg(outputs[0]->GetShapeVector());
     int64_t dims = SizeToLong(shape.size());
     if (kernel_name_ == "ArgMinWithValue") {
-      auto kernel_ptr = std::dynamic_pointer_cast<ops::ArgMinWithValue>(base_operator);
-      MS_EXCEPTION_IF_NULL(kernel_ptr);
-      axis_ = kernel_ptr->axis();
+      axis_ = std::make_shared<ops::ArgMinWithValue>()->axis();
     } else {
-      auto kernel_ptr = std::dynamic_pointer_cast<ops::ArgMaxWithValue>(base_operator);
-      MS_EXCEPTION_IF_NULL(kernel_ptr);
-      axis_ = kernel_ptr->axis();
+      axis_ = std::make_shared<ops::ArgMaxWithValue>()->axis();
     }
     is_zero_dim_ = (dims == 0);
 

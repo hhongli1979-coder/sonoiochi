@@ -25,6 +25,37 @@
 
 namespace mindspore {
 namespace kernel {
+// ===========================New interface==========================================================
+BACKEND_EXPORT std::optional<std::vector<int64_t>> TryGetIntValueFromInputs(const std::vector<KernelTensor *> &inputs,
+                                                                            const size_t input_index,
+                                                                            const std::string &kernel_name,
+                                                                            bool data_from_host);
+
+inline bool TryGetIntValue(const std::vector<KernelTensor *> &inputs, const size_t input_index,
+                           const std::string &kernel_name, int64_t *attr_value, bool data_from_host = true) {
+  auto res = TryGetIntValueFromInputs(inputs, input_index, kernel_name, data_from_host);
+  if (!res.has_value()) {
+    return false;
+  }
+  if (res.value().empty()) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', value of the dynamic attr is empty!";
+  }
+  *attr_value = res.value()[0];
+  return true;
+}
+
+inline bool TryGetIntValue(const std::vector<KernelTensor *> &inputs, const size_t input_index,
+                           const std::string &kernel_name, std::vector<int64_t> *attr_value,
+                           bool data_from_host = true) {
+  auto res = TryGetIntValueFromInputs(inputs, input_index, kernel_name, data_from_host);
+  if (!res.has_value()) {
+    return false;
+  }
+  *attr_value = res.value();
+  return true;
+}
+
+// ===========================Old interface==========================================================
 BACKEND_EXPORT std::optional<std::vector<double>> TryGetFloatValueFromInputs(const std::vector<KernelTensorPtr> &inputs,
                                                                              const size_t input_index,
                                                                              const std::string &kernel_name,

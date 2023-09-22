@@ -126,6 +126,8 @@ const std::vector<selectPair> &SelectGpuKernelMod::GetFuncList() const {
 }
 
 bool SelectGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  device_id_ = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+
   if (!MatchKernelFunc(kernel_name_, inputs, outputs)) {
     return false;
   }
