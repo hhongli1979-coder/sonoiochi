@@ -134,7 +134,7 @@ static inline bool UseDynamicCluster() {
 static inline bool UseHostCollective() { return common::UseDynamicCluster() || common::UseMPI(); }
 
 static inline bool IsEnableRefMode() {
-  return (common::GetEnv("MS_ENABLE_REF_MODE") == "1" || !common::GetEnv("MS_DEV_FORCE_ACL").empty());
+  return (common::GetEnv("MS_DISABLE_REF_MODE") != "1" || !common::GetEnv("MS_DEV_FORCE_ACL").empty());
 }
 
 template <typename T>
