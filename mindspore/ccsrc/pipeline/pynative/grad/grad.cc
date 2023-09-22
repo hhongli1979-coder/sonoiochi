@@ -887,6 +887,7 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
     (void)need_gc_top_cell_list_.emplace_back(top_cell());
     ClearBpropTask();
     top_cell()->ClearParamGradInfo();
+    top_cell()->ClearResourceSync();
     AsyncClearTopCell();
     set_top_cell(already_run_top_cell);
     top_cell()->UpdateTopCellInfo(false, false, false);

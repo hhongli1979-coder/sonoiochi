@@ -562,6 +562,11 @@ std::string VariableAdjoint::ToString() const {
   return buf.str();
 }
 
+void VariableAdjoint::ClearResource() {
+  fn_ = nullptr;
+  out_value_ = nullptr;
+}
+
 AutoGradCellImpl::AutoGradCellImpl(const std::vector<ValuePtr> &input_param_values, const AbstractBasePtrList &abs_list,
                                    size_t op_num_in_bprop_graph, const AsyncHqueuePtr &assist_queue, bool enable_async)
     : ad_param_(std::make_shared<AdParam>()) {
@@ -1418,7 +1423,7 @@ void AutoGradCellImpl::UpdateNextEdges(const VariableAdjointPtr &variable, const
     din = bprop_pass::ConvertConstInputToAttr(din, device_target_, false, grad_by_value);
     bprop_pass::ConvertValueNodeValueToTensor(din);
 #endif
-    UpdateNextEdge(fn, din, input_value[i], abs[i]);
+    UpdateNextEdge(variable, din, input_value[i], abs[i]);
   }
   if (fn->next_edges().empty()) {
     variable->set_is_need_grad(false);
@@ -1426,10 +1431,11 @@ void AutoGradCellImpl::UpdateNextEdges(const VariableAdjointPtr &variable, const
   MS_LOG(DEBUG) << "Finish update next edges for variable: " << variable->ToString();
 }
 
-void AutoGradCellImpl::UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePtr &din, const ValuePtr &input_arg,
+void AutoGradCellImpl::UpdateNextEdge(const VariableAdjointPtr &root_variable, const AnfNodePtr &din, const ValuePtr &input_arg,
                                       const AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(din);
   MS_EXCEPTION_IF_NULL(input_arg);
+  const auto &fn = root_variable->fn();
   if (input_arg->isa<tensor::Tensor>()) {
     const auto &input_tensor = input_arg->cast<tensor::TensorPtr>();
     auto auto_grad_meta_data = input_tensor->auto_grad_meta_data();
@@ -1442,6 +1448,10 @@ void AutoGradCellImpl::UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePt
     auto new_din =
       TraceShape(fn, variable->out_value(), variable->fn()->accumulate_dout()->abstract(), input_tensor, real_din);
     fn->AddNextEdge(variable, new_din);
+    // Set sync flag, so that we can clear resource immediately.
+    if (auto_grad_meta_data->grad_type() == TensorGradType::kParameter || !variable->is_sync()) {
+      root_variable->set_is_sync(false);
+    }
   } else if (input_arg->isa<ValueSequence>()) {
     auto value_seq = input_arg->cast<ValueSequencePtr>()->value();
     const auto &abs_seq = abs->cast<abstract::AbstractSequencePtr>();
@@ -1460,14 +1470,14 @@ void AutoGradCellImpl::UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePt
         LazyAddUser(fn->fake_dout(), new_din, 1);
       }
       // Add next edge to fn
-      UpdateNextEdge(fn, new_din, sub_value, abs_seq->elements()[i]);
+      UpdateNextEdge(root_variable, new_din, sub_value, abs_seq->elements()[i]);
     }
   } else if (input_arg->isa<tensor::COOTensor>()) {
     auto input_tensor = input_arg->cast<tensor::COOTensorPtr>()->GetIndices();
-    UpdateNextEdge(fn, din, input_tensor, PyNativeAlgo::Common::SetAbstractValueToAnyValue(input_tensor->ToAbstract()));
+    UpdateNextEdge(root_variable, din, input_tensor, PyNativeAlgo::Common::SetAbstractValueToAnyValue(input_tensor->ToAbstract()));
   } else if (input_arg->isa<tensor::CSRTensor>()) {
     auto input_tensor = input_arg->cast<tensor::CSRTensorPtr>()->GetIndices();
-    UpdateNextEdge(fn, din, input_tensor, PyNativeAlgo::Common::SetAbstractValueToAnyValue(input_tensor->ToAbstract()));
+    UpdateNextEdge(root_variable, din, input_tensor, PyNativeAlgo::Common::SetAbstractValueToAnyValue(input_tensor->ToAbstract()));
   } else {
     MS_LOG(DEBUG) << "It is not tensor, not need derivation " << input_arg->ToString();
     return;
@@ -1488,7 +1498,7 @@ AbstractBasePtr AutoGradCellImpl::BuildForwardLastNode() {
       sens_variable->set_is_need_grad(false);
     }
   }
-  UpdateNextEdge(fn, zeros_like_node, ad_param()->sens_value_, fn->accumulate_dout()->abstract());
+  UpdateNextEdge(sens_variable, zeros_like_node, ad_param()->sens_value_, fn->accumulate_dout()->abstract());
   (void)ad_param()->variable_adjoint_set_.insert(sens_variable);
   ad_param()->last_variable_ = sens_variable;
   return fn->accumulate_dout()->abstract();
@@ -1970,6 +1980,14 @@ void AutoGradCellImpl::AddUser(const AnfNodePtr &node, const CNodePtr &user, siz
     ad_param()->users_.dout_user_[node] = {};
   }
   (void)ad_param()->users_.dout_user_[node].emplace_back(user, index);
+}
+
+void AutoGradCellImpl::ClearResourceSync() {
+  for (auto & variable : ad_param()->variable_adjoint_set_) {
+    if (variable->is_sync()) {
+      variable->ClearResource();
+    }
+  }
 }
 
 void AutoGradCellImpl::AddTupleGetItemUser(const AnfNodePtr &node, const CNodePtr &user, size_t index) {

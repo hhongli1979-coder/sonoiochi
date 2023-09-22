@@ -157,7 +157,7 @@ class TopCellInfo {
   }
   void SaveForwardOutputTensorInfoInBpropGraph(const FuncGraphPtr &func_graph);
   void ChangeTopCellInfo(const std::vector<BaseShapePtr> &args_new_shape);
-
+  void ClearResourceSync();
  private:
   void SetMultipleOutputToGraphInfoMap(const string &id, const AnfNodePtr &node) const;
   void SetNestedMultipleOutputToGraphInfoMap(const string &id, const AnfNodePtr &node,
