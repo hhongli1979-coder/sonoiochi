@@ -88,6 +88,7 @@ bool ContiguousCpuKernel::LaunchContiguousImpl(const kernel::AddressPtr &input,
           tmp_idx = tmp_idx / output_shape[index];
           offset += mod * strides[index];
         }
+        MS_LOG(ERROR) << "pos :" << pos << "offset" << offset << "storage_offset" << storage_offset;
         output_addr[pos] = input_addr[offset + storage_offset];
       }
     };
