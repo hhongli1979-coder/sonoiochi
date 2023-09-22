@@ -243,7 +243,7 @@ class AbstractDict : public AbstractSequence {
     element_valid_ = false;
     modify_ = false;
     value_ = py::object();
-    dict_.release();
+    dict_.clear();
     write_cache_.clear();
   }
   bool Update();
