@@ -24,10 +24,7 @@ template <typename R>
 using Complex = mindspore::utils::Complex<R>;
 
 constexpr size_t kNum2 = 2;
-bool QrGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                          const std::vector<KernelTensorPtr> &outputs) {
-  auto kernel_ptr_ = std::dynamic_pointer_cast<ops::Qr>(base_operator);
-  kernel_name_ = kernel_ptr_->name();
+bool QrGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
     return false;
@@ -41,14 +38,13 @@ bool QrGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vecto
   }
   kernel_func_ = func_list_[index].second;
   unit_input_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).dtype);
-  full_matrices_ = kernel_ptr_->get_full_matrices();
+  full_matrices_ = GetValue<bool>(primitive_->GetAttr("full_matrices"));
   cusolverH_ = device::gpu::GPUDeviceManager::GetInstance().GetCusolverDnHandle();
   return true;
 }
 
-int QrGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                           const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) {
-  int ret = KernelMod::Resize(base_operator, inputs, outputs);
+int QrGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  int ret = KernelMod::Resize(inputs, outputs);
   if (ret != 0) {
     return ret;
   }
