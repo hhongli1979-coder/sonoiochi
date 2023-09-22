@@ -351,7 +351,7 @@ class BeforeOptARewriter : public BaseRewriter {
 
   AnfNodePtr ConvertDictGetItem(const CNodePtr &node) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime || (!is_dict_output_ && !CheckUserHasPyExecute(node, node->func_graph()))) {
+    if (!allow_fallback_runtime) {
       return ConvertDictGetItemToTupleGetItem(node);
     }
     return nullptr;
@@ -414,7 +414,7 @@ class BeforeOptARewriter : public BaseRewriter {
 
   AnfNodePtr ConvertDictSetItem(const CNodePtr &node) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime || (!is_dict_output_ && !CheckUserHasPyExecute(node, node->func_graph()))) {
+    if (!allow_fallback_runtime) {
       return ConvertDictSetItemToTupleSetItem(node);
     }
     return nullptr;
@@ -451,7 +451,7 @@ class BeforeOptARewriter : public BaseRewriter {
 
   AnfNodePtr ConvertMakeDict(const CNodePtr &node) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime || (!is_dict_output_ && !CheckUserHasPyExecute(node, node->func_graph()))) {
+    if (!allow_fallback_runtime) {
       auto new_node = EraseMakeDictNode(node);
       return new_node;
     }
@@ -468,7 +468,7 @@ class BeforeOptARewriter : public BaseRewriter {
     CheckInputsSize(node, expect_inputs_size);
     auto input = node->input(1);
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime || (!is_dict_output_ && !CheckUserHasPyExecute(node, node->func_graph()))) {
+    if (!allow_fallback_runtime) {
       return input;
     }
     auto abs_dict = GetAbstract<AbstractDictionary>(input);
@@ -511,14 +511,12 @@ class BeforeOptARewriter : public BaseRewriter {
     new_inputs.reserve(elements.size() + 1);
     (void)new_inputs.emplace_back(NewValueNode(prim::kPrimMakeList));
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    bool convert_to_tuple =
-      !allow_fallback_runtime || (!is_dict_output_ && !CheckUserHasPyExecute(node, node->func_graph()));
     for (size_t i = 0; i < elements.size(); ++i) {
       auto index_node = NewValueNode(static_cast<int64_t>(i));
       MS_EXCEPTION_IF_NULL(elements[i].first->BuildValue());
       auto key_node = NewValueNode(elements[i].first->BuildValue());
       AnfNodePtr value_node;
-      if (convert_to_tuple) {
+      if (!allow_fallback_runtime) {
         value_node = fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), input, index_node});
       } else {
         value_node =
@@ -559,13 +557,16 @@ class BeforeOptARewriter : public BaseRewriter {
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &) const;
   using ConverterMap = std::unordered_map<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
+    // dict element convert
     {prim::kPrimDictGetItem, &ThisClass::ConvertDictGetItem},
     {prim::kPrimDictSetItem, &ThisClass::ConvertDictSetItem},
-    {prim::kPrimDictGetValues, &ThisClass::EraseDictGetValues},
     {prim::kPrimMakeDict, &ThisClass::ConvertMakeDict},
+    // dict group convert
+    {prim::kPrimDictItems, &ThisClass::EraseDictItems},
+    {prim::kPrimDictGetValues, &ThisClass::EraseDictGetValues},
+    // KWargs convert
     {prim::kPrimMakeKeywordArg, &ThisClass::EraseMakeKeywordArgNode},
     {prim::kPrimExtractKeywordArg, &ThisClass::EraseExtractKeywordArg},
-    {prim::kPrimDictItems, &ThisClass::EraseDictItems},
   };
 
   AnfNodePtr ConvertPrimitiveCNode(const CNodePtr &cnode) override {
@@ -623,10 +624,8 @@ class BeforeOptARewriter : public BaseRewriter {
   AnfNodePtr ConvertValueNode(const ValueNodePtr &value_node, const ValuePtr &value) override {
     // Convert Dictionary value node.
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    bool convert_dict =
-      !allow_fallback_runtime || (!is_dict_output_ && !CheckUserHasPyExecute(value_node, root_graph_));
     bool need_convert = false;
-    auto new_value = ConvertDictValue(value, 0, convert_dict, &need_convert);
+    auto new_value = ConvertDictValue(value, 0, !allow_fallback_runtime, &need_convert);
     if (need_convert) {
       auto new_node = NewValueNode(new_value);
       new_node->set_debug_info(value_node->debug_info());
