@@ -21,6 +21,7 @@
 #include <memory>
 #include <utility>
 #include "utils/hash_map.h"
+#include "utils/hashing.h"
 
 namespace mindspore {
 class UserData {
@@ -68,6 +69,21 @@ class UserData {
     return std::static_pointer_cast<T>(iter->second);
   }
 
+  size_t data_size() const { return data_->size(); }
+
+  size_t hash() const {
+    size_t hash_val = data_size();
+    for (const auto &pairs : *data_) {
+      size_t pair_hash =
+        hash_combine(std::hash<std::string>()(pairs.first), std::hash<size_t>{}((size_t)pairs.second.get()));
+      hash_val = hash_combine(hash_val, pair_hash);
+    }
+    return hash_val;
+  }
+
+  void set_hash(size_t val) { hash_ = hash_combine(hash_, val); }
+  size_t get_hash() { return hash_; }
+
   bool has(const std::string &key) const { return (data_ != nullptr) && (data_->find(key) != data_->end()); }
 
  private:
@@ -77,6 +93,7 @@ class UserData {
     }
   }
   std::unique_ptr<DataMap> data_;
+  size_t hash_ = 1;
 };
 
 // User data key name.

@@ -656,8 +656,17 @@ void AttachPyObjToExtraInfoHolder(const abstract::AbstractBasePtr &abs, const py
   constexpr auto create_in_graph_key = "create_in_graph_key";
   if (abs->isa<abstract::AbstractList>()) {
     auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    if (abs_list->HasData(py_object_key)) {
+      MS_LOG(ERROR) << "AAAAAAAAAAA";
+      return;
+    }
     abs_list->SetData<py::object>(py_object_key, std::make_shared<py::object>(obj));
     abs_list->SetData<bool>(create_in_graph_key, std::make_shared<bool>(create_in_graph));
+
+    py::module mod = python_adapter::GetPyModule("mindspore._extends.parse");
+    auto hash = python_adapter::CallPyModFn(mod, "get_id_hash", obj);
+    abs_list->extra_info()->set_hash(hash.cast<size_t>());
+
     return;
   }
   if (abs->isa<abstract::AbstractDictionary>()) {

@@ -1216,6 +1216,22 @@ AbstractBasePtr AbstractSequence::ElementsJoin(const AbstractSequencePtr &other)
 template AbstractBasePtr AbstractSequence::ElementsJoin<AbstractList>(const AbstractSequencePtr &);
 template AbstractBasePtr AbstractSequence::ElementsJoin<AbstractTuple>(const AbstractSequencePtr &);
 
+std::size_t AbstractList::hash() const {
+  if (dynamic_len_) {
+    size_t hash_val = hash_combine(tid(), static_cast<size_t>(dynamic_len_));
+    if (dynamic_len_element_abs_ != nullptr) {
+      return hash_combine(hash_val, static_cast<size_t>(dynamic_len_element_abs_->hash()));
+    }
+    return hash_val;
+  }
+  auto hash_val = hash_combine(tid(), AbstractBasePtrListHash(elements_));
+  if (extra_info_ != nullptr && extra_info_->data_size() != 0) {
+    //hash_val = hash_combine(hash_val, extra_info_->hash());
+    hash_val = hash_combine(hash_val, extra_info_->get_hash());
+  }
+  return hash_val;
+}
+
 std::size_t AbstractSequence::hash() const {
   if (dynamic_len_) {
     size_t hash_val = hash_combine(tid(), static_cast<size_t>(dynamic_len_));
@@ -1437,6 +1453,9 @@ bool AbstractList::operator==(const AbstractBase &other) const {
     return true;
   }
   if (!other.isa<AbstractList>()) {
+    return false;
+  }
+  if (extra_info_ != static_cast<const AbstractList &>(other).extra_info()) {
     return false;
   }
   return AbstractSequence::operator==(static_cast<const AbstractSequence &>(other));
