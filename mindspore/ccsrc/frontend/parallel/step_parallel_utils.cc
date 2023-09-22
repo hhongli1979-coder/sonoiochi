@@ -1451,7 +1451,12 @@ bool IsCarePrevCNode(const CNodePtr &prev_cnode, const PrimitivePtr &prev_prim) 
   return (IsValueNode<FuncGraph>(prev_cnode->input(0))) || (prev_prim->name() == prim::kTupleGetItem) ||
          (prev_prim->name() == prim::kDepend) || (prev_prim->name() == prim::kMakeList) ||
          (prev_prim->name() == prim::kLoad) || (prev_prim->name() == prim::kMakeTuple) ||
-         IsAutoParallelCareNode(prev_cnode);
+         (prev_prim->name() == SHAPE_OP) || IsAutoParallelCareNode(prev_cnode);
+}
+
+bool IsCrossedCNode(std::string prev_prim_name) {
+  const std::set<std::string> crossed_cnode_list = {kDependOpName, kLoadOpName, SHAPE_OP};
+  return crossed_cnode_list.find(prev_prim_name) != crossed_cnode_list.end();
 }
 
 // Needed by rec_parser
@@ -1503,18 +1508,19 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
           break;
         }
 
-        // In dynamic shape scenarios, the situation op1->Shape->TupleGetItem->op2 will occur.
-        // The incoming operator of op2 should be op1 instead of Shape,
-        // so the Shape operator is skipped when looking for the incoming operator.
-        if (common::AnfAlgo::GetCNodeName(prev_cnode) == SHAPE_OP) {
-          break;
-        }
-
         is_cross = CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
         if (is_cross) {
           name_inputs.push_back(prev_node->UniqueId());
           break;
         }
+
+        // In dynamic shape scenarios, the situation op1->Shape->TupleGetItem->op2 will occur.
+        // The incoming operator of op2 should be op1 instead of Shape,
+        // so the Shape operator is skipped when looking for the incoming operator.
+        if (prev_prim->name() == SHAPE_OP) {
+          continue;
+        }
+
         if (!IsAutoParallelCareNode(prev_cnode) && !IsValueNode<FuncGraph>(prev_cnode->input(0))) {
           MS_LOG(EXCEPTION) << "Did not create OperatorInfo for : " << prev_prim->name();
         }
@@ -1527,7 +1533,7 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
           name_inputs.push_back(prev_node->UniqueId());
           break;
         }
-      } else if (prev_prim->name() == prim::kDepend || prev_prim->name() == prim::kLoad) {
+      } else if (IsCrossedCNode(prev_prim->name())) {
         // In this case, 'prev_anf_node' is 'depend', the actual precursor node is node before
         // this 'depend'
         prev_node = prev_cnode->input(1);
