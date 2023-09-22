@@ -33,11 +33,13 @@ class EyeCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<EyeC
   EyeCpuKernelMod() = default;
   ~EyeCpuKernelMod() override = default;
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
+    return MatchKernelFunc(kernel_name_, inputs, outputs);
+  }
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
+    return NativeCpuKernelMod::Resize(inputs, outputs);
+  }
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs) override {
@@ -50,11 +52,9 @@ class EyeCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<EyeC
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
  private:
-  template <typename S, typename T>
+  template <typename T>
   bool LaunchKernel(const std::vector<kernel::KernelTensor *> &, const std::vector<KernelTensor *> &,
                     const std::vector<kernel::KernelTensor *> &outputs);
-  int64_t num_n_ = 0;
-  int64_t num_m_ = 0;
 };
 }  // namespace kernel
 }  // namespace mindspore
