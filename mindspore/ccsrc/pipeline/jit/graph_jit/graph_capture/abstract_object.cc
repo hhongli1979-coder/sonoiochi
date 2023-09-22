@@ -902,7 +902,13 @@ bool AbstractTuple::IsMindSporeSupportedType() {
 }
 
 bool AbstractDict::IsMindSporeSupportedType() {
-  // MS_SUPPORT_CHECK();
+  if (kMsSupportedType.find(k_type_) != kMsSupportedType.end() &&
+      kMsSupportedType.find(v_type_) != kMsSupportedType.end()) {
+    return true;
+  }
+  if (this->IsElementValid()) {
+    MS_SUPPORT_CHECK();
+  }
   return false;
 }
 
