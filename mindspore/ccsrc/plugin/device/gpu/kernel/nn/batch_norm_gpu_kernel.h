@@ -57,7 +57,7 @@ class BatchNormGpuKernelMod : public NativeGpuKernelMod {
   void ResetResource() noexcept;
   void SetTensorDescriptor(const Format &format, const ShapeVector &shape);
 
-  template <typename T>
+  template <typename T, typename S>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs);
   using BatchNormFunc = std::function<bool(BatchNormGpuKernelMod *, const std::vector<AddressPtr> &,
@@ -87,7 +87,8 @@ class BatchNormGpuKernelMod : public NativeGpuKernelMod {
   cudnnActivationDescriptor_t activation_desc_;
 
   cudnnHandle_t handle_;
-  cudnnDataType_t cudnn_data_type_;
+  cudnnDataType_t cudnn_x_type_;
+  cudnnDataType_t cudnn_scale_type_;
   void *cuda_stream_{nullptr};
   ActivationType activation_type_ = NO_ACTIVATION;
 };

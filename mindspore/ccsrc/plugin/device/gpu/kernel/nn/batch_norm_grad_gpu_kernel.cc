@@ -69,7 +69,9 @@ bool BatchNormGradGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const
   format_ = kernel_ptr->get_format();
   beta_data_diff_ = kernel_ptr->get_inplace_algo() == "cover" ? 0 : 1;
 
-  cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[kIndex0]->GetDtype()));
+  cudnn_x_type_ = GetCudnnDataType(TypeIdLabel(inputs[kIndex0]->GetDtype()));
+  cudnn_scale_type_ = GetCudnnDataType(TypeIdLabel(inputs[kIndex1]->GetDtype()));
+
   size_t input_num = inputs.size();
   if (bn_ops_ == CUDNN_BATCHNORM_OPS_BN) {
     if (input_num != CUDNN_BATCHNORM_OPS_BN_INPUT_NUM && activation_type_ != mindspore::ActivationType::SWISH) {
@@ -101,8 +103,6 @@ int BatchNormGradGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, cons
   if (ret != 0) {
     return ret;
   }
-
-  beta_data_diff_ = 0;
 
   auto x_shape = inputs[kIndex0]->GetDeviceShapeAdaptively();
   const size_t x_shape_size = x_shape.size();
@@ -156,7 +156,6 @@ void BatchNormGradGpuKernelMod::InitSizeLists() {
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetTensorSizeInBytes(x_desc_, &x_size_), "Get x size failed");
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetTensorSizeInBytes(scale_bias_diff_desc_, &para_size_),
                                       "Get para size failed");
-
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnGetBatchNormalizationBackwardExWorkspaceSize(
                                         handle_, mode_, bn_ops_, x_desc_, y_desc_, dy_desc_, dz_desc_, dx_desc_,
                                         scale_bias_diff_desc_, activation_desc_, &workspace_size_),
@@ -165,7 +164,6 @@ void BatchNormGradGpuKernelMod::InitSizeLists() {
     input_size_list_.push_back(para_size_);
     input_size_list_.push_back(x_size_);
   }
-
   workspace_size_list_.push_back(workspace_size_);
 }
 
@@ -185,7 +183,7 @@ void BatchNormGradGpuKernelMod::DestroyResource() noexcept {
   CHECK_CUDNN_RET_WITH_ERROR_NOTRACE(cudnnDestroyTensorDescriptor(scale_bias_diff_desc_), "Destroy para desc failed");
 }
 
-template <typename T>
+template <typename T, typename S>
 bool BatchNormGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                              const std::vector<AddressPtr> &workspace,
                                              const std::vector<AddressPtr> &outputs, void *stream_ptr) {
@@ -196,19 +194,19 @@ bool BatchNormGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
   }
   auto dy = GetDeviceAddress<T>(inputs, kIndex0);
   auto x = GetDeviceAddress<T>(inputs, kIndex1);
-  auto scale = GetDeviceAddress<float>(inputs, kIndex2);
-  auto save_mean = GetDeviceAddress<float>(inputs, kIndex3);
-  auto save_variance = GetDeviceAddress<float>(inputs, kIndex4);
+  auto scale = GetDeviceAddress<S>(inputs, kIndex2);
+  auto save_mean = GetDeviceAddress<S>(inputs, kIndex3);
+  auto save_variance = GetDeviceAddress<S>(inputs, kIndex4);
   void *bias = nullptr;
   T *y = nullptr;
   if (bn_ops_ != CUDNN_BATCHNORM_OPS_BN) {
-    bias = GetDeviceAddress<float>(inputs, kIndex6);
+    bias = GetDeviceAddress<S>(inputs, kIndex6);
     y = GetDeviceAddress<T>(inputs, kIndex7);
   }
 
   auto dx = GetDeviceAddress<T>(outputs, kIndex0);
-  auto dscale = GetDeviceAddress<float>(outputs, kIndex1);
-  auto dbias = GetDeviceAddress<float>(outputs, kIndex2);
+  auto dscale = GetDeviceAddress<S>(outputs, kIndex1);
+  auto dbias = GetDeviceAddress<S>(outputs, kIndex2);
   T *dz = nullptr;
   if (bn_ops_ == CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION) {
     dz = GetDeviceAddress<T>(outputs, kIndex3);
@@ -219,7 +217,7 @@ bool BatchNormGradGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inpu
                                                         reinterpret_cast<cudaStream_t>(cuda_stream_));
   }
   if (is_train_) {
-    auto reserve_addr = GetPossiblyNullDeviceAddress<float>(inputs, kIndex5);
+    auto reserve_addr = GetPossiblyNullDeviceAddress<S>(inputs, kIndex5);
     reserve_size_ = inputs[kIndex5]->size;
     void *workspace_addr = GetPossiblyNullDeviceAddress<T>(workspace, kIndex0);
 
@@ -258,26 +256,26 @@ void BatchNormGradGpuKernelMod::SetTensorDescriptor(const Format &format, const 
   }
 
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-    cudnnSetTensor4dDescriptor(x_desc_, cudnn_format, cudnn_data_type_, batch_, channel_, height_, width_),
+    cudnnSetTensor4dDescriptor(x_desc_, cudnn_format, cudnn_x_type_, batch_, channel_, height_, width_),
     "Set x desc failed");
 
   if (bn_ops_ != CUDNN_BATCHNORM_OPS_BN) {
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-      cudnnSetTensor4dDescriptor(y_desc_, cudnn_format, cudnn_data_type_, batch_, channel_, height_, width_),
+      cudnnSetTensor4dDescriptor(y_desc_, cudnn_format, cudnn_x_type_, batch_, channel_, height_, width_),
       "Set z desc failed");
   }
 
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-    cudnnSetTensor4dDescriptor(dy_desc_, cudnn_format, cudnn_data_type_, batch_, channel_, height_, width_),
+    cudnnSetTensor4dDescriptor(dy_desc_, cudnn_format, cudnn_x_type_, batch_, channel_, height_, width_),
     "Set dy desc failed");
 
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-    cudnnSetTensor4dDescriptor(dx_desc_, cudnn_format, cudnn_data_type_, batch_, channel_, height_, width_),
+    cudnnSetTensor4dDescriptor(dx_desc_, cudnn_format, cudnn_x_type_, batch_, channel_, height_, width_),
     "Set dx desc failed");
 
   if (bn_ops_ == CUDNN_BATCHNORM_OPS_BN_ADD_ACTIVATION) {
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-      cudnnSetTensor4dDescriptor(dz_desc_, cudnn_format, cudnn_data_type_, batch_, channel_, height_, width_),
+      cudnnSetTensor4dDescriptor(dz_desc_, cudnn_format, cudnn_x_type_, batch_, channel_, height_, width_),
       "Set z desc failed");
   }
 
@@ -292,86 +290,64 @@ void BatchNormGradGpuKernelMod::SetTensorDescriptor(const Format &format, const 
   }
 }
 
+#define BATCHNORM_GRAD_GPU_REG(MT, MS, t, s) \
+  KernelAttr()                               \
+    .AddInputAttr(MT)                        \
+    .AddInputAttr(MT)                        \
+    .AddInputAttr(MS)                        \
+    .AddInputAttr(MS)                        \
+    .AddInputAttr(MS)                        \
+    .AddInputAttr(MS)                        \
+    .AddOutputAttr(MT)                       \
+    .AddOutputAttr(MS)                       \
+    .AddOutputAttr(MS),                      \
+    &BatchNormGradGpuKernelMod::LaunchKernel<t, s>
+
+#define BATCHNORM_GRAD_WITH_ACTIVATION_GPU_REG(MT, MS, t, s) \
+  KernelAttr()                                               \
+    .AddInputAttr(MT)                                        \
+    .AddInputAttr(MT)                                        \
+    .AddInputAttr(MS)                                        \
+    .AddInputAttr(MS)                                        \
+    .AddInputAttr(MS)                                        \
+    .AddInputAttr(MS)                                        \
+    .AddInputAttr(MS)                                        \
+    .AddInputAttr(MT)                                        \
+    .AddOutputAttr(MT)                                       \
+    .AddOutputAttr(MS)                                       \
+    .AddOutputAttr(MS),                                      \
+    &BatchNormGradGpuKernelMod::LaunchKernel<t, s>
+
+#define BATCHNORM_GRAD_WITH_ADD_AND_ACTIVATION_GPU_REG(MT, MS, t, s) \
+  KernelAttr()                                                       \
+    .AddInputAttr(MT)                                                \
+    .AddInputAttr(MT)                                                \
+    .AddInputAttr(MS)                                                \
+    .AddInputAttr(MS)                                                \
+    .AddInputAttr(MS)                                                \
+    .AddInputAttr(MS)                                                \
+    .AddInputAttr(MS)                                                \
+    .AddInputAttr(MT)                                                \
+    .AddOutputAttr(MT)                                               \
+    .AddOutputAttr(MS)                                               \
+    .AddOutputAttr(MS)                                               \
+    .AddOutputAttr(MT),                                              \
+    &BatchNormGradGpuKernelMod::LaunchKernel<t, s>
+
 std::map<std::string, std::vector<std::pair<KernelAttr, BatchNormGradGpuKernelMod::BatchNormGradFunc>>>
-  BatchNormGradGpuKernelMod::kernel_attr_map_ = {{kBatchNormGradOpName,
-                                                  {{KernelAttr()
-                                                      .AddInputAttr(kNumberTypeFloat32)    // dy
-                                                      .AddInputAttr(kNumberTypeFloat32)    // x
-                                                      .AddInputAttr(kNumberTypeFloat32)    // scale
-                                                      .AddInputAttr(kNumberTypeFloat32)    // save_mean
-                                                      .AddInputAttr(kNumberTypeFloat32)    // save_variance
-                                                      .AddInputAttr(kNumberTypeFloat32)    // reserve
-                                                      .AddOutputAttr(kNumberTypeFloat32)   // dx
-                                                      .AddOutputAttr(kNumberTypeFloat32)   // dscale
-                                                      .AddOutputAttr(kNumberTypeFloat32),  // dbias
-                                                    &BatchNormGradGpuKernelMod::LaunchKernel<float>},
-                                                   {KernelAttr()
-                                                      .AddInputAttr(kNumberTypeFloat16)    // dy
-                                                      .AddInputAttr(kNumberTypeFloat16)    // x
-                                                      .AddInputAttr(kNumberTypeFloat32)    // scale
-                                                      .AddInputAttr(kNumberTypeFloat32)    // save_mean
-                                                      .AddInputAttr(kNumberTypeFloat32)    // save_variance
-                                                      .AddInputAttr(kNumberTypeFloat32)    // reserve
-                                                      .AddOutputAttr(kNumberTypeFloat16)   // dx
-                                                      .AddOutputAttr(kNumberTypeFloat32)   // dscale
-                                                      .AddOutputAttr(kNumberTypeFloat32),  // dbias
-                                                    &BatchNormGradGpuKernelMod::LaunchKernel<half>}}},
-                                                 {kBatchNormGradWithActivationOpName,
-                                                  {{KernelAttr()
-                                                      .AddInputAttr(kNumberTypeFloat32)    // dy
-                                                      .AddInputAttr(kNumberTypeFloat32)    // x
-                                                      .AddInputAttr(kNumberTypeFloat32)    // scale
-                                                      .AddInputAttr(kNumberTypeFloat32)    // save_mean
-                                                      .AddInputAttr(kNumberTypeFloat32)    // save_variance
-                                                      .AddInputAttr(kNumberTypeFloat32)    // reserve
-                                                      .AddInputAttr(kNumberTypeFloat32)    // b
-                                                      .AddInputAttr(kNumberTypeFloat32)    // y
-                                                      .AddOutputAttr(kNumberTypeFloat32)   // dx
-                                                      .AddOutputAttr(kNumberTypeFloat32)   // dscale
-                                                      .AddOutputAttr(kNumberTypeFloat32),  // dbias
-                                                    &BatchNormGradGpuKernelMod::LaunchKernel<float>},
-                                                   {KernelAttr()
-                                                      .AddInputAttr(kNumberTypeFloat16)    // dy
-                                                      .AddInputAttr(kNumberTypeFloat16)    // x
-                                                      .AddInputAttr(kNumberTypeFloat32)    // scale
-                                                      .AddInputAttr(kNumberTypeFloat32)    // save_mean
-                                                      .AddInputAttr(kNumberTypeFloat32)    // save_variance
-                                                      .AddInputAttr(kNumberTypeFloat32)    // reserve
-                                                      .AddInputAttr(kNumberTypeFloat32)    // b
-                                                      .AddInputAttr(kNumberTypeFloat16)    // y
-                                                      .AddOutputAttr(kNumberTypeFloat16)   // dx
-                                                      .AddOutputAttr(kNumberTypeFloat32)   // dscale
-                                                      .AddOutputAttr(kNumberTypeFloat32),  // dbias
-                                                    &BatchNormGradGpuKernelMod::LaunchKernel<half>}}},
-                                                 {kBatchNormGradWithAddAndActivationOpName,
-                                                  {{KernelAttr()
-                                                      .AddInputAttr(kNumberTypeFloat32)    // dy
-                                                      .AddInputAttr(kNumberTypeFloat32)    // x
-                                                      .AddInputAttr(kNumberTypeFloat32)    // scale
-                                                      .AddInputAttr(kNumberTypeFloat32)    // save_mean
-                                                      .AddInputAttr(kNumberTypeFloat32)    // save_variance
-                                                      .AddInputAttr(kNumberTypeFloat32)    // reserve
-                                                      .AddInputAttr(kNumberTypeFloat32)    // b
-                                                      .AddInputAttr(kNumberTypeFloat32)    // y
-                                                      .AddOutputAttr(kNumberTypeFloat32)   // dx
-                                                      .AddOutputAttr(kNumberTypeFloat32)   // dscale
-                                                      .AddOutputAttr(kNumberTypeFloat32)   // dbias
-                                                      .AddOutputAttr(kNumberTypeFloat32),  // dz
-                                                    &BatchNormGradGpuKernelMod::LaunchKernel<float>},
-                                                   {KernelAttr()
-                                                      .AddInputAttr(kNumberTypeFloat16)    // dy
-                                                      .AddInputAttr(kNumberTypeFloat16)    // x
-                                                      .AddInputAttr(kNumberTypeFloat32)    // scale
-                                                      .AddInputAttr(kNumberTypeFloat32)    // save_mean
-                                                      .AddInputAttr(kNumberTypeFloat32)    // save_variance
-                                                      .AddInputAttr(kNumberTypeFloat32)    // reserve
-                                                      .AddInputAttr(kNumberTypeFloat32)    // b
-                                                      .AddInputAttr(kNumberTypeFloat16)    // y
-                                                      .AddOutputAttr(kNumberTypeFloat16)   // dx
-                                                      .AddOutputAttr(kNumberTypeFloat32)   // dscale
-                                                      .AddOutputAttr(kNumberTypeFloat32)   // dbias
-                                                      .AddOutputAttr(kNumberTypeFloat16),  // dz
-                                                    &BatchNormGradGpuKernelMod::LaunchKernel<half>}}}};
+  BatchNormGradGpuKernelMod::kernel_attr_map_ = {
+    {kBatchNormGradOpName,
+     {{BATCHNORM_GRAD_GPU_REG(kNumberTypeFloat16, kNumberTypeFloat16, half, half)},
+      {BATCHNORM_GRAD_GPU_REG(kNumberTypeFloat32, kNumberTypeFloat32, float, float)},
+      {BATCHNORM_GRAD_GPU_REG(kNumberTypeFloat16, kNumberTypeFloat32, half, float)}}},
+    {kBatchNormGradWithActivationOpName,
+     {{BATCHNORM_GRAD_WITH_ACTIVATION_GPU_REG(kNumberTypeFloat16, kNumberTypeFloat16, half, half)},
+      {BATCHNORM_GRAD_WITH_ACTIVATION_GPU_REG(kNumberTypeFloat32, kNumberTypeFloat32, float, float)},
+      {BATCHNORM_GRAD_WITH_ACTIVATION_GPU_REG(kNumberTypeFloat16, kNumberTypeFloat32, half, float)}}},
+    {kBatchNormGradWithAddAndActivationOpName,
+     {{BATCHNORM_GRAD_WITH_ADD_AND_ACTIVATION_GPU_REG(kNumberTypeFloat16, kNumberTypeFloat16, half, half)},
+      {BATCHNORM_GRAD_WITH_ADD_AND_ACTIVATION_GPU_REG(kNumberTypeFloat32, kNumberTypeFloat32, float, float)},
+      {BATCHNORM_GRAD_WITH_ADD_AND_ACTIVATION_GPU_REG(kNumberTypeFloat16, kNumberTypeFloat32, half, float)}}}};
 
 std::vector<KernelAttr> BatchNormGradGpuKernelMod::GetOpSupport() {
   auto iter = kernel_attr_map_.find(kernel_name_);
