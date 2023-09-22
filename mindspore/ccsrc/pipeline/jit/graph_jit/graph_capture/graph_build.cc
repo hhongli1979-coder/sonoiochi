@@ -1936,7 +1936,7 @@ AObject *InferFuncResult(const py::object &callable, const py::object &args, con
                          const GraphJitConfig &conf, bool clear_guard) {
   auto g = GenerateRootGraph(callable, args, kwargs, conf);
   if (g == nullptr) {
-    return AObject::MakeAObject(AObject::kTypeAnyValue);
+    return nullptr;
   }
   g->BuildGraph();
 
@@ -1949,7 +1949,7 @@ AObject *InferFuncResult(const py::object &callable, const py::object &args, con
 
   ValueNode *res = g->GetGraph()->getRetVal();
   if (res == nullptr) {
-    return AObject::MakeAObject(AObject::kTypeAnyValue);
+    return nullptr;
   }
   return res->getVobj();
 }
@@ -1961,7 +1961,7 @@ AObject *InferFuncResult(const py::object &func, const std::vector<AObject *> &s
                  [](AObject *i) { return i ? i->GetPyObject() : py::object(); });
   auto pair = Utils::PackCallStackArgs(args, opcode);
   if (pair.first.ptr() == nullptr) {
-    return AObject::MakeAObject(AObject::kTypeAnyValue);
+    return nullptr;
   }
   return InferFuncResult(func, pair.first, pair.second, conf, clear_guard);
 }
