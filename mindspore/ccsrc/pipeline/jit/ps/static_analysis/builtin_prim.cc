@@ -22,6 +22,7 @@
 #include "include/common/fallback.h"
 #include "mindspore/core/ops/math_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
 
@@ -246,6 +247,40 @@ EvalResultPtr InnerLenEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const
     MS_EXCEPTION(TypeError) << "The len() only supports types such as Tensor, list, tuple, dict, scalar, and numpy"
                             << " ndarray, but got " << args_abs_list[0]->ToString() << ".";
   }
+  AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
+  return engine->ForwardConfig(out_conf, fn_conf);
+}
+
+EvalResultPtr InnerIterEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
+                                           const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
+  if (args_abs_list.empty()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "iter() requires 1 argument.";
+  }
+  MS_EXCEPTION_IF_NULL(out_conf->node());
+  auto cnode = out_conf->node()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(args_abs_list[0]);
+  // Convert pyexecute.
+  if (fallback::ContainsSequenceAnyType(args_abs_list[0])) {
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    if (allow_fallback_runtime) {
+      auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, "tuple");
+      MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
+      AnfNodeConfigPtr fn_conf = engine->MakeConfig(pyexecute_node, out_conf->context(), out_conf->func_graph());
+      return engine->ForwardConfig(out_conf, fn_conf);
+    }
+  }
+  if (args_abs_list[0]->isa<AbstractDictionary>()) {
+    auto new_cnode = std::make_shared<CNode>(*cnode);
+    new_cnode->set_input(0, NewValueNode(prim::kPrimDictGetKeys));
+    MS_LOG(DEBUG) << "new_cnode:" << new_cnode->DebugString();
+    AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
+    return engine->ForwardConfig(out_conf, fn_conf);
+  }
+  // Convert identity ops.
+  auto new_cnode = std::make_shared<CNode>(*cnode);
+  new_cnode->set_input(0, NewValueNode(prim::kPrimIdentity));
+  MS_LOG(DEBUG) << "new_cnode:" << new_cnode->DebugString();
   AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
   return engine->ForwardConfig(out_conf, fn_conf);
 }

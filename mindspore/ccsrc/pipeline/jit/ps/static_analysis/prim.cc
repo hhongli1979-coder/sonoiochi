@@ -3492,6 +3492,7 @@ void InitBuiltinPrimEvaluatorConstructors() {
   constructor[prim::kPrimInnerAbs] = std::make_shared<InnerAbsEvaluator>();
   constructor[prim::kPrimInnerRound] = std::make_shared<InnerRoundEvaluator>();
   constructor[prim::kPrimInnerLen] = std::make_shared<InnerLenEvaluator>();
+  constructor[prim::kPrimInnerIter] = std::make_shared<InnerIterEvaluator>();
 }
 }  // namespace
 
