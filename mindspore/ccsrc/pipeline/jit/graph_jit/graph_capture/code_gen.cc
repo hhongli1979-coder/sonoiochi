@@ -1276,7 +1276,7 @@ void CodeGenerator::BuildGraphParameters(std::unordered_map<ValueNode *, int> *g
     graph_local_map->insert({vargs, argc++});
   }
   if (inputs.find(kwargs) != inputs.end()) {
-    if (!(*graph_code_flag | CO_VARARGS)) {
+    if (!(*graph_code_flag & CO_VARARGS)) {
       // only kwargs
       interpret_load_inputs->push_back(NewInstr(BUILD_TUPLE, argc));
     }

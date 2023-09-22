@@ -38,9 +38,6 @@ GraphJit_config_Default = {
     "compile_without_capture": False,
     # not inline any function if True
     "not_inline_any_function": False,
-    # capture mindspore support operaions to build new function to compile
-    # reshape bytecodes if True
-    "graph_break_at_unsupported_operations": True,
     # guard control option
     "enable_guard": True,
     "specialize_int_float": True,
