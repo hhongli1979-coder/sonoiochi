@@ -70,11 +70,9 @@ class DynamicRnnOpBaseMod : public NativeGpuKernelMod {
     return kernel_func_(this, inputs, workspace, outputs, stream_ptr);
   }
 
-  bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-            const std::vector<KernelTensorPtr> &outputs) override;
+  bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
-  int Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-             const std::vector<KernelTensorPtr> &outputs, const std::map<uint32_t, tensor::TensorPtr> &) override;
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
   void DestroyResource() noexcept override {
     CHECK_CUDNN_RET_WITH_ERROR_NOTRACE(cudnnDestroyRNNDescriptor(rnn_desc_), "Destroy rnn_desc failed");
@@ -150,7 +148,7 @@ class DynamicRnnOpBaseMod : public NativeGpuKernelMod {
 #endif
   void CreateTensorNdDesc();
   void SetRNNDesc();
-  void CheckWeightSize(const std::vector<KernelTensorPtr> &inputs);
+  void CheckWeightSize(const std::vector<KernelTensor *> &inputs);
   DynamicRnnOpBaseFunc kernel_func_;
   cudaStream_t cuda_stream_;
 
