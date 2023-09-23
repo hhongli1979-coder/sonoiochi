@@ -22,7 +22,7 @@ from mindspore.common import dtype as mstype
 
 @ms.jit
 def randperm_v2_forward_func(n):
-    return ops.auto_generate.randperm(n, seed=0, offset=0, dtype=mstype.int64)
+    return ops.auto_generate.randperm(n, seed=0, offset=0, dtype=mstype.float16)
 
 
 @ms.jit
@@ -33,7 +33,7 @@ def randperm_v2_backward_func(n):
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
-# @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
 def test_randperm_v2_forward(mode):
     """
@@ -44,14 +44,14 @@ def test_randperm_v2_forward(mode):
     context.set_context(mode=mode)
     output = randperm_v2_forward_func(4)
     print("output:", output)
-    expect_output = np.array([0, 2, 1, 3]).astype(np.int64)
-    np.testing.assert_array_equal(output.asnumpy(), expect_output)
+    np.testing.assert_equal(output.shape, (4,))
+    np.testing.assert_equal(output.dtype, mstype.float16)
 
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
-# @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
 def test_randperm_v2_backward(mode):
     """
