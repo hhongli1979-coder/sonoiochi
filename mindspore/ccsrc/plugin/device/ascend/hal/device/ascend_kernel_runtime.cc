@@ -595,7 +595,7 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph &graph) {
   std::vector<uint32_t> wait_active_stream_list;
   assign_instance.GetWaitStreams(&wait_active_stream_list);
   std::vector<uint32_t> force_copy_stream_list;
-  assign_instance.GetHcomStreams(&force_copy_stream_list);
+  assign_instance.GetForceCopyStreams(&force_copy_stream_list);
   MS_LOG(INFO) << "Call DavinciModel total stream num:" << resource_manager.cur_stream_num()
                << ", total event num:" << resource_manager.cur_event_num() << ", total label num:" << graph.label_num()
                << ", wait_active_stream_list size:" << wait_active_stream_list.size()

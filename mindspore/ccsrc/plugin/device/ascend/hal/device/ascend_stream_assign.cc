@@ -993,6 +993,9 @@ void AscendStreamAssign::AssignAllNodesStream(const NotNull<KernelGraphPtr> &gra
     independent_graph_map_[iter_graph.first] = stream_set;
   }
 
+  force_copy_streams_.insert(hcom_stream_.cbegin(), hcom_stream_.cend());
+  force_copy_streams_.insert(comm_sub_graph_stream_.cbegin(), comm_sub_graph_stream_.cend());
+
   auto cur_graph_stream_num =
     resource_manager.cur_stream_num() +
     Uint32tMulWithOverflowCheck(static_cast<uint32_t>(hcom_stream_.size() + comm_sub_graph_stream_.size()),
@@ -1105,6 +1108,10 @@ std::set<uint32_t> AscendStreamAssign::AssignNodeStreamInOrder(const std::vector
         (void)stream_task_map.emplace(cur_stream_id, task_num);
         (void)stream_set.emplace(cur_stream_id);
       }
+    }
+    auto node_name = common::AnfAlgo::GetCNodeName(cur_cnode_ptr);
+    if (node_name == kSendOpName || node_name == kReceiveOpName) {
+      (void)force_copy_streams_.insert(AnfAlgo::GetStreamId(cur_cnode_ptr));
     }
   }
   if (stream_set.empty()) {
@@ -2591,6 +2598,12 @@ void AscendStreamAssign::GetHcomStreams(std::vector<uint32_t> *streams) {
   (void)std::transform(hcom_stream_.begin(), hcom_stream_.end(), std::back_inserter(*streams),
                        [](const uint32_t &item) { return item; });
   (void)std::transform(comm_sub_graph_stream_.begin(), comm_sub_graph_stream_.end(), std::back_inserter(*streams),
+                       [](const uint32_t &item) { return item; });
+}
+
+void AscendStreamAssign::GetForceCopyStreams(std::vector<uint32_t> *streams) {
+  MS_EXCEPTION_IF_NULL(streams);
+  (void)std::transform(force_copy_streams_.begin(), force_copy_streams_.end(), std::back_inserter(*streams),
                        [](const uint32_t &item) { return item; });
 }
 

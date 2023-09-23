@@ -76,6 +76,7 @@ class AscendStreamAssign {
   void AssignStream(const NotNull<KernelGraphPtr> &graph_ptr);
   void GetWaitStreams(vector<uint32_t> *wait_active_stream_list);
   void GetHcomStreams(std::vector<uint32_t> *streams);
+  void GetForceCopyStreams(std::vector<uint32_t> *streams);
   void AssignStreamForNonTaskSink(const std::vector<CNodePtr> &kernels);
   const std::vector<std::vector<uint32_t>> &get_stream_group() const { return stream_groups_; }
   const std::map<CNodePtr, CNodePtr> &get_event_map() const { return event_map_; }
@@ -202,6 +203,7 @@ class AscendStreamAssign {
   std::set<uint32_t> independent_stream_{};
   std::set<uint32_t> hcom_stream_{};
   std::set<uint32_t> comm_sub_graph_stream_{};
+  std::set<uint32_t> force_copy_streams_{};
 
   std::set<uint32_t> processed_streams_{};
   std::vector<uint32_t> need_first_active_streams_{};
