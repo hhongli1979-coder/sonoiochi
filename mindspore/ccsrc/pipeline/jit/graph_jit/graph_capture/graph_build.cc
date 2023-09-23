@@ -1145,10 +1145,6 @@ void GraphBuilder::HandleBlockSwitch() {
 }
 
 StopTraceReason GraphBuilder::BuildGraph(int depth) {
-  PyObject *code = reinterpret_cast<PyObject *>(GetGraph()->getCodeObj());
-  bool is_sub_routine = getJitCompileResults(code)->sub_routine;
-  this->is_break_graph_ = is_sub_routine;
-
   graph_->SetFrame(0, frame_);
   int stop_trace_at = -1;
   StopTraceReason ret = StopTraceReason::kNonStopTrace;
@@ -1800,9 +1796,6 @@ py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *s
   if (callable_info.ptr() == nullptr) {
     if (callable->TestMsFlag(AObject::kMsFlagGradFunc | AObject::kMsFlagShardFunc | AObject::kMsFlagVmapFunc)) {
       SetGradFuncInfo(call_node);
-      PyObject *code = reinterpret_cast<PyObject *>(root_->GetGraph()->getCodeObj());
-      bool is_sub_routine = getJitCompileResults(code)->sub_routine;
-      this->is_break_graph_ = is_sub_routine || !callable->TestMsFlag(AObject::kMsFlagGradFunc);
       *stop_reason = StopTraceReason::kNonStopTrace;
     }
     return py::object();
@@ -1943,7 +1936,7 @@ AObject *InferFuncResult(const py::object &callable, const py::object &args, con
                          const GraphJitConfig &conf, bool clear_guard) {
   auto g = GenerateRootGraph(callable, args, kwargs, conf);
   if (g == nullptr) {
-    return AObject::MakeAObject(AObject::kTypeAnyValue);
+    return nullptr;
   }
   g->BuildGraph();
 
@@ -1956,7 +1949,7 @@ AObject *InferFuncResult(const py::object &callable, const py::object &args, con
 
   ValueNode *res = g->GetGraph()->getRetVal();
   if (res == nullptr) {
-    return AObject::MakeAObject(AObject::kTypeAnyValue);
+    return nullptr;
   }
   return res->getVobj();
 }
@@ -1968,7 +1961,7 @@ AObject *InferFuncResult(const py::object &func, const std::vector<AObject *> &s
                  [](AObject *i) { return i ? i->GetPyObject() : py::object(); });
   auto pair = Utils::PackCallStackArgs(args, opcode);
   if (pair.first.ptr() == nullptr) {
-    return AObject::MakeAObject(AObject::kTypeAnyValue);
+    return nullptr;
   }
   return InferFuncResult(func, pair.first, pair.second, conf, clear_guard);
 }
@@ -2021,9 +2014,13 @@ static void SetGradFuncInfo(CallNode *call_node) {
       grad_object->GetType() == AObject::kTypeMetaFuncGraph) {
     sens_param = GetGradSens(grad_node);
   }
-  TracePtr trace =
-    deco_func->GetType() == AObject::kTypeCell ? call_node->GetGraph()->TraceValueNode(deco_func_node) : nullptr;
-  HandleGradFuncCall(call_node, deco_func, sens_param, trace);
+
+  HandleGradFuncCall(call_node, deco_func, sens_param);
+
+  // guard forward net for grad
+  if (grad_func_node->getVobj()->TestMsFlag(flag) && !call_node->GetGraph()->GuardValueNode(deco_func_node)) {
+    grad_func_node->getVobj()->ClearMsFlag(flag);
+  }
 }
 
 void GraphBuilder::DumpDFG() {
