@@ -29,6 +29,7 @@ namespace {
 const char *AVGPOOLGRAD = "AvgPoolGrad";
 constexpr uint32_t kAvgPoolGradInputNum = 2;
 constexpr uint32_t kAvgPoolGradOutputNum = 1;
+constexpr int64_t kFourDims = 4;
 constexpr int64_t kParallelNum_7K = 7 * 1024;
 constexpr int64_t kParallelNum_16K = 16 * 1024;
 }  // namespace
@@ -88,7 +89,9 @@ uint32_t GetOutputSize(int64_t input_size, int64_t kernel_size, int64_t stride, 
 uint32_t CheckAvgPoolGrad(const CpuKernelContext &ctx) {
   // Check whether input or output is nullptr
   Tensor *tensor_in_shape = ctx.Input(0);
+  KERNEL_CHECK_NULLPTR(tensor_in_shape, KERNEL_STATUS_PARAM_INVALID, "Get tensor_in_shape data failed.");
   Tensor *out_backprop = ctx.Input(1);
+  KERNEL_CHECK_NULLPTR(out_backprop, KERNEL_STATUS_PARAM_INVALID, "Get out_backprop data failed.");
   const std::vector<std::string> attr = {"ksize", "strides", "padding"};
 
   KERNEL_CHECK_FALSE(NormalCheck(const_cast<CpuKernelContext &>(ctx), kAvgPoolGradInputNum, kAvgPoolGradOutputNum,
@@ -96,13 +99,13 @@ uint32_t CheckAvgPoolGrad(const CpuKernelContext &ctx) {
                      KERNEL_STATUS_PARAM_INVALID, "[AvgPoolGrad] NormalCheck input and output failed.");
 
   // For avgpooling, tensor_in_shape should have 1 dimension, and 4 elements.
-  KERNEL_CHECK_FALSE(tensor_in_shape->GetTensorShape()->GetDims() == 1 && tensor_in_shape->NumElements() == 4,
+  KERNEL_CHECK_FALSE(tensor_in_shape->GetTensorShape()->GetDims() == 1 && tensor_in_shape->NumElements() == kFourDims,
                      KERNEL_STATUS_PARAM_INVALID,
                      "[AvgPoolGrad] origin_tensor_shape must be 1-dimensional and 4 "
                      "elements");
 
   // For avgpooling, input_grad should have 4 dimensions.
-  KERNEL_CHECK_FALSE(out_backprop->GetTensorShape()->GetDims() == 4, KERNEL_STATUS_PARAM_INVALID,
+  KERNEL_CHECK_FALSE(out_backprop->GetTensorShape()->GetDims() == kFourDims, KERNEL_STATUS_PARAM_INVALID,
                      "[AvgPoolGrad] input_grad must be 4-dimensional");
 
   // Check tensor_in_shape is int32 or not
@@ -117,7 +120,7 @@ uint32_t CheckAvgPoolGrad(const CpuKernelContext &ctx) {
   // Check size of ksize and other constraints
   AttrValue *attr_ksize = ctx.GetAttr("ksize");
   std::vector<int64_t> ksize = attr_ksize->GetListInt();
-  if (ksize.size() != 4) {
+  if (ksize.size() != kFourDims) {
     KERNEL_LOG_ERROR("[AvgPoolGrad] Size of ksize must be 4.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
@@ -125,7 +128,7 @@ uint32_t CheckAvgPoolGrad(const CpuKernelContext &ctx) {
   // Check size of strides and other constraints
   AttrValue *attr_strides = ctx.GetAttr("strides");
   std::vector<int64_t> strides = attr_strides->GetListInt();
-  if (strides.size() != 4) {
+  if (strides.size() != kFourDims) {
     KERNEL_LOG_ERROR("[AvgPoolGrad] Size of strides must be 4.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
@@ -230,6 +233,7 @@ uint32_t ComputeAvgPoolGradImpl(const CpuKernelContext &ctx) {
   }
 
   Tensor *output = ctx.Output(kFirstOutputIndex);
+  KERNEL_CHECK_NULLPTR(output, KERNEL_STATUS_PARAM_INVALID, "Get output data failed.");
   EigenTensor output_eigen_tensor(output, output->GetData());
   output_eigen_tensor.flat<T>().setZero();
 

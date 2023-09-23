@@ -36,6 +36,9 @@ namespace aicpu {
 uint32_t AcosGradCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "AcosGrad check input and output number failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input0 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(1)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input1 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.");
   KERNEL_HANDLE_ERROR(AcosGradParamCheck(ctx), "AcosGrad check params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   data_num = ctx.Output(0)->NumElements();

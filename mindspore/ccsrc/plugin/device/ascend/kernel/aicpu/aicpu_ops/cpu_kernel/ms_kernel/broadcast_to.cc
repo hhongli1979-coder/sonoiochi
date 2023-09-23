@@ -46,7 +46,9 @@ namespace aicpu {
 
 uint32_t BroadcastToCpuKernel::Compute(CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "BroadcastTo check input and output number failed.");
-
+  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input0 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(1)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input1 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.");
   DataType input_data_type = ctx.Input(0)->GetDataType();
   std::string input1_data_type = "DT_INT32";
   if (ctx.Input(1)->GetDataType() == DT_INT64) {

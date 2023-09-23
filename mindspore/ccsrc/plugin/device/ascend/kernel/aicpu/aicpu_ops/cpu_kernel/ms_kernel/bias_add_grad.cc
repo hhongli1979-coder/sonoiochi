@@ -36,6 +36,8 @@ namespace aicpu {
 uint32_t BiasAddGradCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "BiasAddGrad check input and output number failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.");
   Tensor *input = ctx.Input(kFirstInputIndex);
   if (input->GetDataSize() == 0) {
     KERNEL_LOG_INFO("[%s] Input is empty tensor.", ctx.GetOpType().c_str());
