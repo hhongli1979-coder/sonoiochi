@@ -521,7 +521,7 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
   UpdateOutputStubNodeAbs(op_run_info);
 
   for (size_t i = 0; i < storage_infos.size(); i++) {
-    MS_LOG(INFO) << "View op " << op_run_info->base_op_run_info.op_name << ", i:" << i
+    MS_LOG(ERROR) << "View op " << op_run_info->base_op_run_info.op_name << ", i:" << i
                  << ", storage_info:" << storage_infos[i]->ToString();
 
     CreateInputAddressForViewOp(view_input_tensor, op_run_info, i);
@@ -547,7 +547,7 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
 
 bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
                                     const ops::StridesCalcFunc &strides_calc_func) {
-  MS_LOG(DEBUG) << "Start, op:" << op_run_info->base_op_run_info.op_name;
+  MS_LOG(ERROR) << "Start, op:" << op_run_info->base_op_run_info.op_name;
   auto storage_infos = strides_calc_func(op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_value);
   if (storage_infos.empty()) {
     MS_LOG(DEBUG) << "Not View op " << op_run_info->base_op_run_info.op_name;
@@ -1212,6 +1212,7 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
     output_tensor->auto_grad_meta_data()->set_grad_type(TensorGradType::kOpOutput);
   }
   (void)op_run_info->base_op_run_info.output_tensors.emplace_back(output_tensor);
+  MS_LOG(ERROR) << "output_tensor: " << output_tensor->ToString();
 }
 
 void ForwardExecutor::PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) const {
