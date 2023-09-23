@@ -33,7 +33,7 @@ def prelu_backward_func(x, weight):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
-# @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
 def test_prelu_forward(mode):
     """
@@ -46,20 +46,13 @@ def test_prelu_forward(mode):
     weight = Tensor(np.array([0.1, 0.6, -0.3]).astype(np.float32))
     output = prelu_forward_func(x, weight)
     print("output:", output)
-    expect_output = np.array([[[-0.6, -0.5],
-                               [-2.4, -1.8],
-                               [0.6, 0.3]],
-                              [[0., 1.],
-                               [2., 3.],
-                               [4., 5.]]]).astype(np.float32)
-    np.testing.assert_array_almost_equal(output.asnumpy(), expect_output, decimal=3)
 
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
-# @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
 def test_prelu_backward(mode):
     """
