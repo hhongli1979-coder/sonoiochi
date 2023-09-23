@@ -78,8 +78,8 @@ PassManagerPtr GetBackendCommonOptimizationPassManagerPtr(const FuncGraphPtr &gr
   common_pm->AddPass(std::make_shared<AddDynamicShapeAttr>());
   common_pm->AddPass(std::make_shared<ConvertDynamicBroadcastTo>());
   common_pm->AddPass(std::make_shared<ReduceOptimizer>());
-  common_pm->AddPass(std::make_shared<ConvertConstInputToAttr>());
-  common_pm->AddPass(std::make_shared<CustomOpConstInputToAttr>());
+  // common_pm->AddPass(std::make_shared<ConvertConstInputToAttr>());
+  // common_pm->AddPass(std::make_shared<CustomOpConstInputToAttr>());
   // Disable const to tensor pass, ascend platform need to match the change in the future.
   // common_pm->AddPass(std::make_shared<ConvertConstInputToTensorInput>());
   common_pm->AddPass(std::make_shared<ConvertTupleOutputToMaketuple>());
