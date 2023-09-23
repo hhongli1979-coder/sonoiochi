@@ -17,6 +17,7 @@
 #include <algorithm>
 #include "plugin/device/ascend/hal/device/ascend_memory_pool.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "runtime/mem.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
@@ -136,6 +137,24 @@ DeviceMemPtr AscendMemoryPool::AllocOverflowTensorMem(size_t size, bool from_per
   }
   (void)overflow_memory_info_map_.emplace(kGlobalOverflowWorkspace, overflow_memory_ptr);
   return overflow_memory_ptr;
+}
+
+const bool AscendMemoryPool::IsEnableEagerFree() {
+  return AscendMemAdapter::GetInstance().IsEnableEagerFree();
+}
+
+[[nodiscard]] const uint64_t AscendMemoryPool::MaxHbmSizeForMs() const {
+  return AscendMemAdapter::GetInstance().MaxHbmSizeForMs();
+}
+
+const bool AscendMemoryPool::SyncAllStreams() { return AscendStreamMng::GetInstance().SyncAllStreams(); }
+
+size_t AscendMemoryPool::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size) {
+  return AscendMemAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
+}
+
+size_t AscendMemoryPool::AllocEagerFreeDeviceMem(size_t size, DeviceMemPtr *addr) {
+  return AscendMemAdapter::GetInstance().AllocEagerFreeDeviceMem(size, addr);
 }
 
 bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {

@@ -25,6 +25,7 @@
 #include <limits>
 #include "utils/ms_context.h"
 #include "ir/anf.h"
+#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 
 namespace mindspore {
 namespace device {
@@ -47,11 +48,15 @@ class AscendMemAdapter {
 
   static size_t GetRoundUpAlignSize(size_t input_size);
 
-  [[nodiscard]] uint64_t FreeDevMemSize() const { return std::max(static_mem_offset_ - max_dynamic_mem_offset_, 0L); }
+  [[nodiscard]] uint64_t FreeDevMemSize() const;
   [[nodiscard]] uint64_t MaxHbmSizeForMs() const { return max_available_ms_hbm_size_; }
   [[nodiscard]] int64_t GetMsUsedHbmSize() const { return ms_used_hbm_size_; }
   std::string DevMemStatistics() const;
   std::string DevMemDetailInfo() const;
+
+  const bool IsEnableEagerFree() const;
+  size_t EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size);
+  size_t AllocEagerFreeDeviceMem(size_t size, DeviceMemPtr *addr);
 
  private:
   AscendMemAdapter() = default;
@@ -68,7 +73,7 @@ class AscendMemAdapter {
   };
 
   uint8_t *MallocFromRts(size_t size) const;
-  bool FreeToRts(void *devPtr) const;
+  bool FreeToRts(void *devPtr, const size_t size) const;
   size_t GetDeviceMemSizeFromContext() const;
 
   bool initialized_{false};
@@ -93,6 +98,8 @@ class AscendMemAdapter {
   int64_t static_mem_offset_{0};
   std::vector<std::shared_ptr<MemoryBlock>> static_memory_block_list_;
   static size_t GetRoundDownAlignSize(size_t input_size);
+
+  size_t eager_free_static_malloc_count_{0};
 };
 }  // namespace ascend
 }  // namespace device

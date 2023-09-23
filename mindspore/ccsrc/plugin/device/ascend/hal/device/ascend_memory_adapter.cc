@@ -24,6 +24,7 @@
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/device/ascend/hal/device/ascend_gmem_adapter.h"
 
 namespace mindspore {
 namespace device {
@@ -44,6 +45,10 @@ size_t AscendMemAdapter::GetRoundDownAlignSize(size_t input_size) {
 
 size_t AscendMemAdapter::GetRoundUpAlignSize(size_t input_size) {
   return ((input_size + kAscendMemAlignSize - 1) / kAscendMemAlignSize) * kAscendMemAlignSize;
+}
+
+[[nodiscard]] uint64_t AscendMemAdapter::FreeDevMemSize() const {
+  return std::max(static_mem_offset_ - max_dynamic_mem_offset_, 0L);
 }
 
 bool AscendMemAdapter::Initialize() {
@@ -98,7 +103,12 @@ bool AscendMemAdapter::Initialize() {
     }
   }
 
-  ms_used_hbm_size_ = SizeToLong(GetRoundDownAlignSize(ms_used_hbm_size_));
+  if (IsEnableEagerFree()) {
+    ms_used_hbm_size_ = SizeToLong(GetAscendGmemAdapter()->GetRoundDownAlignSize(ms_used_hbm_size_));
+  } else {
+    ms_used_hbm_size_ = SizeToLong(GetRoundDownAlignSize(ms_used_hbm_size_));
+  }
+  max_available_ms_hbm_size_ = ms_used_hbm_size_;
   MS_LOG(INFO) << "Device HBM Size:" << device_hbm_total_size_ / kMBToByte
                << "M, Device free HBM Size:" << device_hbm_free_size_ / kMBToByte
                << "M, Reserved HBM size for Other Components(HCCL/rts/etc.):"
@@ -122,7 +132,7 @@ bool AscendMemAdapter::DeInitialize() {
     return false;
   }
 
-  auto ret = FreeToRts(device_mem_base_addr_);
+  auto ret = FreeToRts(device_mem_base_addr_, ms_used_hbm_size_);
   if (ret) {
     MS_LOG(INFO) << " Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
     if (common::IsNeedProfileMemory() || common::IsNeedMemoryStatistic()) {
@@ -185,7 +195,12 @@ uint8_t *AscendMemAdapter::MallocDynamicDevMem(size_t size, const std::string &t
   return memory_block_ptr;
 }
 
-void AscendMemAdapter::ResetDynamicMemory() { cur_dynamic_mem_offset_ = 0; }
+void AscendMemAdapter::ResetDynamicMemory() {
+  cur_dynamic_mem_offset_ = 0;
+  if (IsEnableEagerFree()) {
+    GetAscendGmemAdapter()->EagerFreeMemory(device_mem_base_addr_, ms_used_hbm_size_);
+  }
+}
 
 std::string AscendMemAdapter::DevMemStatistics() const {
   std::ostringstream oss;
@@ -247,8 +262,28 @@ size_t AscendMemAdapter::GetDeviceMemSizeFromContext() const {
   return size_from_context;
 }
 
+const bool AscendMemAdapter::IsEnableEagerFree() const { return IsEnabledGmem(); }
+
+size_t AscendMemAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size) {
+  return GetAscendGmemAdapter()->EagerFreeMemory(addr, size);
+}
+
+size_t AscendMemAdapter::AllocEagerFreeDeviceMem(size_t size, DeviceMemPtr *addr) {
+  size_t align_size = GetAscendGmemAdapter()->GetRoundUpAlignSize(size);
+  uint8_t *alloc_addr = GetAscendGmemAdapter()->MallocMemory(align_size, nullptr);
+  if (alloc_addr == nullptr) {
+    return 0;
+  }
+  *addr = alloc_addr;
+  return align_size;
+}
+
 uint8_t *AscendMemAdapter::MallocFromRts(size_t size) const {
   uint8_t *ptr = nullptr;
+  if (IsEnableEagerFree()) {
+    return GetAscendGmemAdapter()->MallocMemory(size, nullptr);
+  }
+
   auto ret = rtMalloc(reinterpret_cast<void **>(&ptr), size, RT_MEMORY_HBM, 0);
   if (ret != ACL_RT_SUCCESS) {
     if (ret == ACL_ERROR_RT_MEMORY_ALLOCATION) {
@@ -273,8 +308,11 @@ uint8_t *AscendMemAdapter::MallocFromRts(size_t size) const {
   return ptr;
 }
 
-bool AscendMemAdapter::FreeToRts(void *devPtr) const {
+bool AscendMemAdapter::FreeToRts(void *devPtr, const size_t size) const {
   if (devPtr != nullptr) {
+    if (IsEnableEagerFree()) {
+      return GetAscendGmemAdapter()->FreeMemory(devPtr, size);
+    }
     auto ret = aclrtFree(devPtr);
     if (ret != RT_ERROR_NONE) {
       MS_LOG(ERROR) << "aclrtFree mem [" << devPtr << "] fail, ret[" << ret << "]";

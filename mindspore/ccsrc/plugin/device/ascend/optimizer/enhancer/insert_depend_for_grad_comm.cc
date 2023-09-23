@@ -37,7 +37,9 @@ namespace opt {
 namespace {
 constexpr auto kGradientsFlag = "Gradients";
 struct AnfNodeCmp {
-  bool operator()(const AnfNodePtr &node1, const AnfNodePtr &node2) { return node1->UniqueId() < node2->UniqueId(); }
+  bool operator()(const AnfNodePtr &node1, const AnfNodePtr &node2) const {
+    return node1->UniqueId() < node2->UniqueId();
+  }
 };
 
 std::vector<AnfNodePtr> GetInputNodeSkipComm(const CNodePtr &node) {
