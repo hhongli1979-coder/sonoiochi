@@ -1177,6 +1177,92 @@ std::vector<std::pair<AnfNodePtr, int>> GetOutputNodesWithFilter(const AnfNodePt
   return res;
 }
 
+std::vector<std::pair<AnfNodePtr, int>> GetOutputNodesSkipDepend(const AnfNodePtr &node) {
+  auto func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  std::vector<std::pair<AnfNodePtr, int>> res;
+  std::queue<AnfNodePtr> anf_queue;
+  anf_queue.push(node);
+  while (!anf_queue.empty()) {
+    auto queue_end = anf_queue.front();
+    anf_queue.pop();
+    auto user_set = manager->node_users()[queue_end];
+    for (auto &pair : user_set) {
+      if (IsPrimitiveCNode(pair.first, prim::kPrimDepend)) {
+        if (pair.second == 1) {
+          anf_queue.push(pair.first);
+        }
+        continue;
+      }
+      res.push_back(pair);
+    }
+  }
+  return res;
+}
+
+void MergeConcatSlice(const std::vector<AnfNodePtr> &all_nodes) {
+  for (const auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimConcat)) {
+      continue;
+    }
+    auto concat_cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(concat_cnode->abstract());
+    auto concat_output_shape = concat_cnode->abstract()->BuildShape();
+    MS_EXCEPTION_IF_NULL(concat_output_shape);
+    MS_EXCEPTION_IF_NULL(concat_output_shape->cast<abstract::ShapePtr>());
+    auto concat_output_shape_element = concat_output_shape->cast<abstract::ShapePtr>()->shape();
+    auto concat_prim = GetCNodePrimitive(concat_cnode);
+    auto concat_axis = GetValue<int64_t>(concat_prim->GetAttr(AXIS));
+    auto next_nodes = GetOutputNodesSkipDepend(node);
+    for (const auto& pair : next_nodes) {
+      if (!IsPrimitiveCNode(pair.first, prim::kPrimStridedSlice)) {
+        continue;
+      }
+      auto slice_cnode = pair.first->cast<CNodePtr>();
+      MS_LOG(INFO) << "concat slice cnode:" << slice_cnode->fullname_with_scope();
+      auto begin_value = GetValueNode(slice_cnode->input(2));
+      auto end_value = GetValueNode(slice_cnode->input(3));
+      auto strided_value = GetValueNode(slice_cnode->input(4));
+      auto begin = GetValue<std::vector<int64_t>>(begin_value);
+      auto end = GetValue<std::vector<int64_t>>(end_value);
+      auto strided = GetValue<std::vector<int64_t>>(strided_value);
+      if (!std::all_of(strided.begin(), strided.end(), [](auto s) { return s == 1; })) {
+        continue;
+      }
+      if (!IsPrimitiveCNode(concat_cnode->input(1), prim::kPrimMakeTuple)) {
+        continue;
+      }
+      auto concat_input_node = concat_cnode->input(1)->cast<CNodePtr>();
+      auto concat_input_size = concat_input_node->size();
+      bool can_merge = false;
+      size_t concat_input_index = 0;
+      for (size_t i = 0; i < begin.size(); ++i) {
+        int64_t slice_len = (end[i] - begin[i]);
+        if (i == size_t(concat_axis)) {
+          int64_t slice_index = begin[i] / slice_len;
+          if (slice_len == concat_output_shape_element[i] || size_t(slice_index + 1) >= concat_input_size) {
+            can_merge = false;
+            break;
+          }
+          concat_input_index = size_t(slice_index + 1);
+          can_merge = true;
+        } else if (slice_len != concat_output_shape_element[i]) {
+          can_merge = false;
+          break;
+        }
+      }
+      if (!can_merge) {
+        continue;
+      }
+      auto concat_real_input_node = concat_input_node->input(concat_input_index);
+      auto manager = slice_cnode->func_graph()->manager();
+      manager->Replace(slice_cnode, concat_real_input_node);
+    }
+  }
+}
+
 AnfNodePtr NewMicroMirrorPrimByMicroMirror(const FuncGraphPtr &func_graph, const CNodePtr &micro_mirror,
                                            const AnfNodePtr &micro_mirror_new_input) {
   auto prim_origin = GetCNodePrimitive(micro_mirror);
@@ -1588,7 +1674,7 @@ bool AttrFound(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std
   return !((iter == attrs.end()) || (iter->second->type_name() == NONE));
 }
 
-static bool IsCommunicationOp(const PrimitivePtr &prim) {
+bool IsCommunicationOp(const PrimitivePtr &prim) {
   MS_EXCEPTION_IF_NULL(prim);
   return (COMMUNICATION_OPS.find(prim->name()) != COMMUNICATION_OPS.end());
 }
@@ -1941,6 +2027,27 @@ TensorLayout GetInputLayoutFromCNode(const std::pair<AnfNodePtr, int64_t> &node_
   TensorInfo tensorinfo_in = distribute_operator->inputs_tensor_info()[LongToSize(index - 1)];
   TensorLayout tensorlayout_in = tensorinfo_in.tensor_layout();
   return tensorlayout_in;
+}
+
+bool IsCellReuseForwardGraph(const FuncGraphPtr &graph) { return graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE); }
+
+FuncGraphPtr GetCellReuseBackwardGraph(const FuncGraphPtr &forward_graph) {
+  AnfNodePtr node = forward_graph->get_return();
+  std::vector<std::pair<PrimitivePtr, int64_t>> patterns = {
+    {prim::kPrimReturn, kIndex1}, {prim::kPrimMakeTuple, kIndex2}, {prim::kPrimPartial, kIndex1}};
+  for (const auto &pattern : patterns) {
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (!IsPrimitiveCNode(cnode, pattern.first)) {
+      return nullptr;
+    }
+    auto prev_node_index = pattern.second;
+    if (prev_node_index >= SizeToLong(cnode->inputs().size())) {
+      return nullptr;
+    }
+    node = cnode->input(prev_node_index);
+  }
+  return GetValueNode<FuncGraphPtr>(node);
 }
 
 Shape mirror_group_list(const TensorLayoutPtr &layout) {
