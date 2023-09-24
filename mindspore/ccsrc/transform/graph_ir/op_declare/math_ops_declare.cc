@@ -309,4 +309,11 @@ CUST_INPUT_MAP(Gcd) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 CUST_ATTR_MAP(Gcd) = EMPTY_ATTR_MAP;
 CUST_OUTPUT_MAP(Gcd) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Gcd, prim::kPrimGcd->name(), CUST_ADPT_DESC(Gcd));
+
+// Real
+INPUT_MAP(Real) = {{kIndex1, INPUT_DESC(input)}};
+ATTR_MAP(Real) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(Real) = {{kIndex2, ATTR_DESC(Tout, AnyTraits<GEType>())}};
+OUTPUT_MAP(Real) = {{kIndex0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(Real, prim::kPrimReal->name(), ADPT_DESC(Real))
 }  // namespace mindspore::transform
