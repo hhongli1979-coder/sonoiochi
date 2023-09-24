@@ -1,0 +1,12 @@
+#operator polar
+polar:
+  args:
+    abs:
+      dtype: tensor
+    angle:
+      dtype: tensor
+  args_signature:
+    same_type: (abs, angle)
+  returns:
+    y:
+      dtype: tensor
