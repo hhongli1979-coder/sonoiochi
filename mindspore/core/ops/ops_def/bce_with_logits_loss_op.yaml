@@ -1,0 +1,22 @@
+bce_with_logits_loss:
+    args:
+        logits:
+            dtype: tensor
+        label:
+            dtype: tensor
+        weight:
+            dtype: tensor
+        pos_weight:
+            dtype: tensor
+        reduction:
+            dtype: int
+            init: "'mean'"
+            arg_handler: reduction_to_enum
+    returns:
+        output:
+            dtype: tensor
+    function:
+        name: bce_with_logits_loss
+        disable: False
+    class:
+        name: BCEWithLogitsLoss

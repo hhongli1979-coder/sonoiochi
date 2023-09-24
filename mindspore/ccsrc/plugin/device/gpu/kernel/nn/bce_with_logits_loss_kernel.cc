@@ -24,7 +24,7 @@ bool BCEWithLogitsLossKernelMod::Init(const BaseOperatorPtr &base_operator, cons
                                       const std::vector<KernelTensorPtr> &outputs) {
   constexpr size_t input_num = 4;
   constexpr size_t output_num = 1;
-  kernel_name_ = base_operator->GetPrim()->name();
+  kernel_name_ = base_operator->name();
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num, kernel_name_);
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);

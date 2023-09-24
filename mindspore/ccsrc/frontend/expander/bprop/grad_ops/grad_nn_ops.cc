@@ -1514,13 +1514,13 @@ REG_BPROP_BUILDER("Conv2DBackpropFilter").SetUnusedInputs({i2, i3}).SetBody(BODY
   return {dw_dy, dw_dx, ib->OutZeros(filter_size)};
 });
 
-REG_BPROP_BUILDER("BCEWithLogitsLoss").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
-  auto reduction = GetValue<std::string>(ib->GetAttr("reduction"));
+REG_BPROP_BUILDER("BCEWithLogitsLoss").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
   auto predict = ib->GetInput(kIndex0);
   auto target = ib->GetInput(kIndex1);
   auto weight = ib->GetInput(kIndex2);
   auto pos_weight = ib->GetInput(kIndex3);
-  auto dout = ib->GetInput(kIndex5);
+  auto reduction = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
   auto sigmoid_input = ib->Emit("Sigmoid", {predict});
 
   auto t = ib->Mul(target, pos_weight);
@@ -1533,7 +1533,7 @@ REG_BPROP_BUILDER("BCEWithLogitsLoss").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib
   dx = ib->Mul(dx, weight);
   grad_target = ib->Mul(grad_target, weight);
 
-  if (reduction == "mean") {
+  auto mean_branch = [&](Emitter *e) -> NodePtrList {
     if (IsDynamic(ib->GetShape(dx))) {
       auto res = ib->DynSize(dx, ib->GetDtype(dx));
       dx = ib->RealDiv(dx, res);
@@ -1543,8 +1543,16 @@ REG_BPROP_BUILDER("BCEWithLogitsLoss").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib
       dx = ib->RealDiv(dx, ib->Tensor(ib->GetSize(dx), ib->GetDtype(dx)));
       grad_target = ib->RealDiv(grad_target, ib->Tensor(ib->GetSize(target), ib->GetDtype(grad_target)));
     }
-  }
-  return {dx, grad_target, ib->OutZeros(weight), ib->OutZeros(pos_weight)};
+    return {dx, grad_target};
+  };
+  auto default_branch = [&](Emitter *e) -> NodePtrList { return {dx, grad_target}; };
+  auto cond = ib->Equal(reduction, ib->EmitValue(MakeValue(1)));
+  auto cond_out = ib->Conditional(cond, mean_branch, default_branch);
+
+  dx = ib->TensorGetItem(cond_out, 0);
+  grad_target = ib->TensorGetItem(cond_out, 1);
+
+  return {dx, grad_target, ib->OutZeros(weight), ib->OutZeros(pos_weight), ib->OutZeros(reduction)};
 });
 
 REG_BPROP_BUILDER("KLDivLoss").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {

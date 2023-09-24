@@ -69,7 +69,6 @@ std::optional<StandardPrimitiveImplReg> GetBackendPrimitiveInferImpl(const Primi
     {prim::kPrimReduceSumD, R{ops::ReduceArithmeticInferFunc, nullptr, true}},
     {prim::kPrimReduceMeanD, R{ops::ReduceArithmeticInferFunc, nullptr, true}},
     {prim::kPrimResizeBilinearV2Grad, R{ops::ResizeBilinearGradInfer, nullptr, true}},
-    {prim::kPrimSigmoidCrossEntropyWithLogitsV2, R{ops::BCEWithLogitsLossInfer, nullptr, true}},
     {prim::kPrimSplitVD, R{ops::SplitVInfer, nullptr, true}},
     {prim::kPrimSparseApplyFtrlD, R{ops::SparseApplyFtrlInfer, nullptr, true}},
     {prim::kPrimSoftmaxV2, R{ops::SoftmaxInfer, nullptr, true}},
