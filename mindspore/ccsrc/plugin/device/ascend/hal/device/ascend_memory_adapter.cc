@@ -272,6 +272,7 @@ size_t AscendMemAdapter::AllocEagerFreeDeviceMem(size_t size, DeviceMemPtr *addr
   size_t align_size = GetAscendGmemAdapter()->GetRoundUpAlignSize(size);
   uint8_t *alloc_addr = GetAscendGmemAdapter()->MallocMemory(align_size, nullptr);
   if (alloc_addr == nullptr) {
+    MS_LOG(WARNING) << "Malloc memory failed.";
     return 0;
   }
   *addr = alloc_addr;

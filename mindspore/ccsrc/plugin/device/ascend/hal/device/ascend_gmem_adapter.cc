@@ -49,7 +49,7 @@ size_t AscendGmemAdapter::GetRoundUpAlignSize(size_t size) {
 uint8_t *AscendGmemAdapter::MallocMemory(size_t size, void *addr) {
   MS_LOG(INFO) << "Enter malloc memory, size : " << size << ".";
   if (size <= 0) {
-    MS_LOG(ERROR) << "size : " << size << " is non positive.";
+    MS_LOG(ERROR) << "Size : " << size << " is non positive.";
     return nullptr;
   }
 
@@ -58,7 +58,7 @@ uint8_t *AscendGmemAdapter::MallocMemory(size_t size, void *addr) {
   int prot = PROT_READ | PROT_WRITE;
   void *mapped_addr = mmap(addr, size, prot, flags, -1, 0);
   if (mapped_addr == MAP_FAILED) {
-    MS_LOG(EXCEPTION) << "Mmap gmem failed";
+    MS_LOG(EXCEPTION) << "Mmap failed.";
   }
   MS_LOG(INFO) << "Exit malloc memory, addr : " << mapped_addr << ".";
   return static_cast<uint8_t *>(mapped_addr);
@@ -74,7 +74,7 @@ bool AscendGmemAdapter::FreeMemory(void *addr, const size_t size) {
 const size_t AscendGmemAdapter::EagerFreeMemory(const void *addr, const size_t size) {
   MS_LOG(INFO) << "Enter ascend eager free device mem, addr : " << addr << ", size : " << size << ".";
   if (size <= 0) {
-    MS_LOG(WARNING) << "size is non positive.";
+    MS_LOG(WARNING) << "Size is non positive.";
     return 0;
   }
   size_t addr_size_t = reinterpret_cast<size_t>(addr);
@@ -82,14 +82,14 @@ const size_t AscendGmemAdapter::EagerFreeMemory(const void *addr, const size_t s
   size_t from_addr = GetRoundUpAlignSize(addr_size_t);
   size_t end_addr = GetRoundDownAlignSize(addr_size_t + size);
   if (end_addr <= from_addr) {
-    MS_LOG(WARNING) << "end addr : " << end_addr << " is not bigger than from_addr : " << from_addr << ".";
+    MS_LOG(WARNING) << "End addr : " << end_addr << " is not bigger than from_addr : " << from_addr << ".";
     return 0;
   }
   size_t real_size = end_addr - from_addr;
-  MS_LOG(INFO) << "start to eager free, real_size : " << real_size;
+  MS_LOG(INFO) << "Start to eager free, real_size : " << real_size << ".";
   int ret = free_eager_(from_addr, real_size, nullptr);
+  MS_LOG(ERROR) << "Eager free return : " << ret << ".";
   if (ret != 0) {
-    MS_LOG(ERROR) << "free_eager_ failed : " << ret;
     return 0;
   }
   return real_size;
@@ -97,7 +97,7 @@ const size_t AscendGmemAdapter::EagerFreeMemory(const void *addr, const size_t s
 
 bool AscendGmemAdapter::AddCallbackThread(rtStream_t stream) {
   MS_LOG(INFO) << "Enter add callback thread, stream : " << stream << ".";
-#ifdef WITH_BACKEND 
+#ifdef WITH_BACKEND
   if (callback_map_.count(stream) > 0) {
     MS_LOG(WARNING) << "Add callback thread failed, stream : " << stream << " is already added.";
     return false;
@@ -134,7 +134,6 @@ bool AscendGmemAdapter::RemoveCallbackThread(rtStream_t stream) {
 
 struct AscendGmemAdapterInitializer {
   std::tuple<bool, std::shared_ptr<void *>, LIB_FUNC(GMEM_FREE_EAGER)> OpenGMemLib() {
-    // if ENV is set
     if (common::GetEnv(kMsEnableGmem) != "1") {
       return std::make_tuple(false, nullptr, nullptr);
     }

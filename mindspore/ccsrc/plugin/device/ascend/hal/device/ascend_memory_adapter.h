@@ -98,8 +98,6 @@ class AscendMemAdapter {
   int64_t static_mem_offset_{0};
   std::vector<std::shared_ptr<MemoryBlock>> static_memory_block_list_;
   static size_t GetRoundDownAlignSize(size_t input_size);
-
-  size_t eager_free_static_malloc_count_{0};
 };
 }  // namespace ascend
 }  // namespace device

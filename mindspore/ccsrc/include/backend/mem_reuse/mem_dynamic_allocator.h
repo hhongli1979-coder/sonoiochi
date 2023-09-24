@@ -91,6 +91,8 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   size_t TotalMemStatistics() const;
   size_t TotalUsedMemStatistics() const;
   size_t UsedMemPeakStatistics() const;
+  const size_t TotalIdleMemSizeStatistics() const;
+  const size_t TotalEagerFreeMemSizeStatistics() const;
 
   // Display the brief state information of memory block and memory buf.
   void DumpDynamicMemPoolStateInfo();
@@ -119,35 +121,31 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   virtual size_t AllocEagerFreeDeviceMem(size_t size, DeviceMemPtr *addr) { return 0; }
   const size_t EagerFreeMem();
 
-  const size_t UsedMemSize();
-  const size_t IdleMemSize();
-  const size_t EagerFreeMemSize();
-
  private:
   // Find the idle memory buf by aligned size when memory alloc.
-    DeviceMemPtr FindMemBufByStatus(size_t size, bool from_persistent_mem, DynamicMemBufStatus target_status);
-    DeviceMemPtr FindIdleMemBuf(size_t size, bool from_persistent_mem);
-    DeviceMemPtr FindEagerFreeMemBuf(size_t size, bool from_persistent_mem);
-    // Add the memory block and memory buf when memory alloc not find the idle memory buf.
-    DeviceMemPtr AddMemBlockIntoPool(size_t size, bool from_persistent_mem, DeviceMemPtr block_addr, size_t block_size,
-                                     DynamicMemBufStatus mem_buf_status);
-    DeviceMemPtr AddMemBlockAndMemBuf(size_t size, bool from_persistent_mem);
-    DeviceMemPtr EagerFreeOrAddMemBlockAndMemBuf(size_t size, bool from_persistent_mem);
-    // Judge whether need split the memory buf by alloc size and memory buf size.
-    bool IsSplit(size_t tensor_size, size_t mem_buf_size) const;
-    // Split the memory buf by alloc size.
-    void SplitMemBuf(size_t size, const DynamicMemBufPtr &mem_buf, const MemStatusManagerPtr &mem_mng);
-    // Find the memory block by device address.
-    DynamicMemBlockPtr FindMemBlock(const DeviceMemPtr &device_addr, const MemStatusManagerPtr &mem_mgr) const;
-    // The Comparator of memory block by device address, because memory blocks are arranged in order by device address.
-    static bool CmpMemBlock(const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block);
-    // Combine the memory buf when memory free, to avoid the memory fragmentation.
-    void CombineMemBuf(const DynamicMemBlockPtr &mem_block, const DeviceMemPtr &device_addr,
-                       const MemStatusManagerPtr &mem_mng, DynamicMemBufStatus origin_status,
-                       DynamicMemBufStatus target_status);
-    // Erase the idle memory buf by size and device address when idle memory buf is combined.
-    void EraseIdleMemBuf(size_t size, const DeviceMemPtr &device_addr, const MemStatusManagerPtr &mem_mng,
-                         DynamicMemBufStatus target_status) const;
+  DeviceMemPtr FindMemBufByStatus(size_t size, bool from_persistent_mem, DynamicMemBufStatus target_status);
+  DeviceMemPtr FindIdleMemBuf(size_t size, bool from_persistent_mem);
+  DeviceMemPtr FindEagerFreeMemBuf(size_t size, bool from_persistent_mem);
+  // Add the memory block and memory buf when memory alloc not find the idle memory buf.
+  DeviceMemPtr AddMemBufIntoPool(size_t size, bool from_persistent_mem, DeviceMemPtr block_addr, size_t block_size,
+                                 DynamicMemBufStatus mem_buf_status);
+  DeviceMemPtr AddMemBlockAndMemBuf(size_t size, bool from_persistent_mem);
+  DeviceMemPtr EagerFreeAndAddMemBlockAndMemBuf(size_t size, bool from_persistent_mem);
+  // Judge whether need split the memory buf by alloc size and memory buf size.
+  bool IsSplit(size_t tensor_size, size_t mem_buf_size) const;
+  // Split the memory buf by alloc size.
+  void SplitMemBuf(size_t size, const DynamicMemBufPtr &mem_buf, const MemStatusManagerPtr &mem_mng);
+  // Find the memory block by device address.
+  DynamicMemBlockPtr FindMemBlock(const DeviceMemPtr &device_addr, const MemStatusManagerPtr &mem_mgr) const;
+  // The Comparator of memory block by device address, because memory blocks are arranged in order by device address.
+  static bool CmpMemBlock(const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block);
+  // Combine the memory buf when memory free, to avoid the memory fragmentation.
+  void CombineMemBuf(const DynamicMemBlockPtr &mem_block, const DeviceMemPtr &device_addr,
+                     const MemStatusManagerPtr &mem_mng, DynamicMemBufStatus origin_status,
+                     DynamicMemBufStatus target_status);
+  // Erase the idle memory buf by size and device address when idle memory buf is combined.
+  void EraseIdleMemBuf(size_t size, const DeviceMemPtr &device_addr, const MemStatusManagerPtr &mem_mng,
+                       DynamicMemBufStatus target_status) const;
 
 #ifdef __APPLE__
   // There are some problems with using mutex on Mac, use spinlocks instead.
@@ -161,8 +159,8 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   // In the graph mode, the unit size set in the context will be modified through the FetchMemUnitSize function, so it
   // needs to be changed back after that
   size_t config_unit_size_{kDynamicMemAllocUnitSize};
-  bool is_triggle_eager_free_{false};
-  };
+  bool is_trigger_eager_free_{false};
+};
 
 // Recording information for debugging the memory allocator.
 struct AllocatorDebugInfo {
