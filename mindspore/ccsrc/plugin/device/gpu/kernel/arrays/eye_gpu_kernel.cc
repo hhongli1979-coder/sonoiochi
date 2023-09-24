@@ -26,10 +26,6 @@ namespace mindspore {
 namespace kernel {
 template <typename T>
 using Complex = mindspore::utils::Complex<T>;
-namespace {
-constexpr size_t kEyeInputsNum = 3;
-constexpr size_t kEyeOutputsNum = 1;
-}  // namespace
 bool EyeGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   return MatchKernelFunc(kernel_name_, inputs, outputs);
 }
@@ -57,41 +53,30 @@ bool EyeGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &in
   return true;
 }
 
-// In Kernel, the type of mstype is kNumberTypeInt64;
-#define EYE_GPU_REG(MS_T, MS_S, T)                                                                       \
-  KernelAttr().AddInputAttr(MS_T).AddInputAttr(MS_T).AddInputAttr(kNumberTypeInt64).AddOutputAttr(MS_S), \
+#define EYE_GPU_REG(MS_T, T)                           \
+  KernelAttr()                                         \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) \
+    .AddOutputAttr(MS_T),                              \
     &EyeGpuKernelMod::LaunchKernel<T>
 
 const std::vector<std::pair<KernelAttr, EyeGpuKernelMod::KernelRunFunc>> &EyeGpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, EyeGpuKernelMod::KernelRunFunc>> func_list = {
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeFloat16, half)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeFloat16, half)},
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeFloat32, float)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeFloat32, float)},
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeFloat64, double)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeFloat64, double)},
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeInt8, int8_t)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeInt8, int8_t)},
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeInt16, int16_t)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeInt16, int16_t)},
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeInt32, int32_t)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeInt32, int32_t)},
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeInt64, int64_t)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeInt64, int64_t)},
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeUInt8, uint8_t)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeUInt8, uint8_t)},
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeUInt16, uint16_t)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeUInt16, uint16_t)},
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeUInt32, uint32_t)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeUInt32, uint32_t)},
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeUInt64, uint64_t)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeUInt64, uint64_t)},
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeComplex64, Complex<float>)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeComplex64, Complex<float>)},
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeComplex128, Complex<double>)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeComplex128, Complex<double>)},
-    {EYE_GPU_REG(kNumberTypeInt32, kNumberTypeBool, bool)},
-    {EYE_GPU_REG(kNumberTypeInt64, kNumberTypeBool, bool)}};
+    {EYE_GPU_REG(kNumberTypeFloat16, half)},
+    {EYE_GPU_REG(kNumberTypeFloat32, float)},
+    {EYE_GPU_REG(kNumberTypeFloat64, double)},
+    {EYE_GPU_REG(kNumberTypeInt8, int8_t)},
+    {EYE_GPU_REG(kNumberTypeInt16, int16_t)},
+    {EYE_GPU_REG(kNumberTypeInt32, int32_t)},
+    {EYE_GPU_REG(kNumberTypeInt64, int64_t)},
+    {EYE_GPU_REG(kNumberTypeUInt8, uint8_t)},
+    {EYE_GPU_REG(kNumberTypeUInt16, uint16_t)},
+    {EYE_GPU_REG(kNumberTypeUInt32, uint32_t)},
+    {EYE_GPU_REG(kNumberTypeUInt64, uint64_t)},
+    {EYE_GPU_REG(kNumberTypeComplex64, Complex<float>)},
+    {EYE_GPU_REG(kNumberTypeComplex128, Complex<double>)},
+    {EYE_GPU_REG(kNumberTypeBool, bool)}};
   return func_list;
 }
 
