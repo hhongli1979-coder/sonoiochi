@@ -1,0 +1,19 @@
+bernoulli:
+    args:
+        x:
+            dtype: tensor
+        p:
+            dtype: tensor
+            type_cast: float
+        seed:
+            dtype: int
+            init: -1
+        offset:
+            dtype: int
+            init: 0
+    returns:
+        y:
+            dtype: tensor
+    function:
+        name: bernoulli_
+        disable: False

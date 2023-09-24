@@ -235,13 +235,16 @@ def get_lerp_vamp_rule(prim, axis_size):
 def get_bernoulli_op_vmap_rule(prim, axis_size):
     """VmapRule for Bernoulli operation."""
 
-    def vmap_rule(x_bdim, p_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, x_bdim, p_bdim)
+    def vmap_rule(x_bdim, p_bdim, seed_bdim, offset_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, x_bdim, p_bdim,
+                                                      seed_bdim, offset_bdim)
         if is_all_none:
             return result
 
         x, x_dim = x_bdim
         p, p_dim = p_bdim
+        seed, _ = seed_bdim
+        offset, _ = offset_bdim
         if F.rank(x):
             x = _bdim_at_front(x, x_dim, 1)
 
@@ -251,7 +254,7 @@ def get_bernoulli_op_vmap_rule(prim, axis_size):
             p_shape = F.shape(p)
             p = _handle_broadcasting(p, p_shape, x_shape)
 
-        out = prim(x, p)
+        out = prim(x, p, seed, offset)
         return out, 0
 
     return vmap_rule

@@ -29,7 +29,6 @@
 #include <functional>
 #include <random>
 
-#include "mindspore/core/ops/bernoulli.h"
 #include "kernel/common_utils.h"
 #include "utils/ms_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
@@ -83,15 +82,12 @@ uint32_t BernoulliCpuKernelMod::GenerateSingle() {
 bool BernoulliCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(base_operator);
-  auto op = std::dynamic_pointer_cast<ops::Bernoulli>(base_operator);
-  kernel_name_ = op->name();
+  kernel_name_ = base_operator->name();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  kernel_ptr_ = std::make_shared<ops::Bernoulli>(base_operator->GetPrim());
   if (!is_match) {
     MS_LOG(EXCEPTION) << "Bernoulli does not support this kernel data type: " << kernel_attr;
   }
-  seed_ = op->get_seed();
   offset_ = kBernoulliDefaultOffset;
   kernel_func_ = func_list_[index].second;
   return true;

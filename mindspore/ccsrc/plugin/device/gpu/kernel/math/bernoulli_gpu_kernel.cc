@@ -21,7 +21,6 @@
 #include <algorithm>
 #include <memory>
 #include "include/curand.h"
-#include "mindspore/core/ops/bernoulli.h"
 #include "abstract/utils.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/bernoulli_impl.cuh"
 #include "include/common/utils/anfalgo.h"
@@ -36,7 +35,6 @@ bool BernoulliGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it got empty inputs or outputs, which is invalid.";
     return false;
   }
-  kernel_ptr_ = std::make_shared<ops::Bernoulli>(base_operator->GetPrim());
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
@@ -46,19 +44,6 @@ bool BernoulliGpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   kernel_func_ = func_list_[index].second;
   unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex0).dtype);
   p_unit_size_ = abstract::TypeIdSize(kernel_attr.GetInputAttr(kIndex1).dtype);
-  if (!states_init_) {
-    constexpr auto seed_str = "seed";
-    if (!kernel_ptr_->HasAttr(seed_str)) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', has no attribute of seed";
-    }
-    seed_ = GetValue<int64_t>(kernel_ptr_->GetAttr(seed_str));
-    if (seed_ < 0 && seed_ != -1) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', the value of 'seed' must be -1 or positive integer, "
-                    << "but got " << seed_;
-      return false;
-    }
-    states_init_ = true;
-  }
   cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
   return true;
 }
