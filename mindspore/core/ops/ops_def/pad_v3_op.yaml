@@ -1,0 +1,23 @@
+# operator pad_v3
+pad_v3:
+  args:
+    x:
+      dtype: tensor
+    paddings:
+      dtype: tensor
+    constant_value:
+      dtype: number
+      init: 0
+      type_cast: tensor
+    mode:
+      dtype: int
+      init: "'CONSTANT'"
+      arg_handler: mode_to_enum
+    paddings_contiguous:
+      dtype: bool
+      init: True
+  args_signature:
+    same_type: (x, constant_value)
+  returns:
+    output:
+      dtype: tensor

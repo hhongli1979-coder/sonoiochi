@@ -34,38 +34,32 @@ constexpr int64_t kPadding3D = 6;
 constexpr int64_t kNum2 = 2;
 constexpr int64_t kNum3 = 3;
 constexpr int64_t kNum4 = 4;
-const std::vector<std::string> mode_list = {ops::kConstant, ops::kReflect, ops::kEdge, ops::kCircular};
+const std::vector<ops::PadFillingMode> mode_list = {ops::PadFillingMode::CONSTANT, ops::PadFillingMode::REFLECT,
+                                                    ops::PadFillingMode::EDGE, ops::PadFillingMode::CIRCULAR};
 }  // namespace
 
-bool PadV3CpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                             const std::vector<KernelTensorPtr> &outputs) {
-  MS_EXCEPTION_IF_NULL(base_operator);
-  kernel_name_ = base_operator->name();
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::PadV3>(base_operator);
+bool PadV3CpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   MS_EXCEPTION_IF_NULL(kernel_ptr);
-  mode_ = kernel_ptr->get_mode();
+  mode_ = static_cast<ops::PadFillingMode>(input[kIndex3]->GetValueWithCheck<int64_t>());
   const bool is_mode_available = std::find(mode_list.begin(), mode_list.end(), mode_) != mode_list.end();
   if (is_mode_available == false) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'mode' should be 'constant', 'reflect' or 'edge', but got "
-                  << mode_;
+    MS_LOG(ERROR) << "For ' PadV3 ', the 'mode' should be 'constant', 'reflect' or 'edge', but got " << mode_;
     return false;
   }
-  if (mode_ == "constant" || inputs.size() == kConstantInputsNum) {
+  if (mode_ == ops::PadFillingMode::CONSTANT || inputs.size() == kConstantInputsNum) {
     CHECK_KERNEL_INPUTS_NUM(inputs.size(), kConstantInputsNum, kernel_name_);
   } else {
     CHECK_KERNEL_INPUTS_NUM(inputs.size(), kOtherInputsNum, kernel_name_);
   }
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
 
-  paddings_contiguous_ = kernel_ptr->get_paddings_contiguous();
+  paddings_contiguous_ = input[kIndex3]->GetValueWithCheck<bool>();
 
-  return MatchKernelFunc(base_operator, inputs, outputs);
+  return MatchKernelFunc(kernel_name_, inputs, outputs);
 }
 
-int PadV3CpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                              const std::vector<KernelTensorPtr> &outputs,
-                              const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+int PadV3CpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  if (auto ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
   auto input_shape = inputs[kIndex0]->GetShapeVector();
@@ -287,21 +281,21 @@ int64_t PadV3CpuKernelMod::IndexCalculate(int64_t pad_value, int64_t pad_end, in
                                           int64_t o_start, int64_t i_start) const {
   int64_t ip = 0;
   if (now < pad_value) {
-    if (mode_ == ops::kReflect) {
+    if (mode_ == ops::PadFillingMode::REFLECT) {
       ip = pad_value + pad_value - now;
-    } else if (mode_ == ops::kEdge) {
+    } else if (mode_ == ops::PadFillingMode::EDGE) {
       ip = pad_value;
-    } else if (mode_ == ops::kCircular) {
+    } else if (mode_ == ops::PadFillingMode::CIRCULAR) {
       ip = input_value + now + std::min(int64_t(0), pad_end);
     }
   } else if (now >= pad_value && now < input_value + pad_value) {
     ip = now;
   } else {
-    if (mode_ == ops::kReflect) {
+    if (mode_ == ops::PadFillingMode::REFLECT) {
       ip = (input_value + pad_value - 1) + (input_value + pad_value - 1) - now;
-    } else if (mode_ == ops::kEdge) {
+    } else if (mode_ == ops::PadFillingMode::EDGE) {
       ip = input_value + pad_value - 1;
-    } else if (mode_ == ops::kCircular) {
+    } else if (mode_ == ops::PadFillingMode::CIRCULAR) {
       ip = now - input_value - std::min(int64_t(0), pad_value);
     }
   }
