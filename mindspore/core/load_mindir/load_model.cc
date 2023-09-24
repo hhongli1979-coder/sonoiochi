@@ -2290,15 +2290,12 @@ AnfNodePtr MSANFModelParser::GetAnfNode(const std::string &node_name) {
   if (it == anfnode_build_map_.end()) {
     return nullptr;
   }
-  // The FunctionGraph node can't been shared.
-  FuncGraphPtr func_graph_ptr = GetValueNode<FuncGraphPtr>(it->second);
-  if (func_graph_ptr != nullptr) {
-    auto node = NewValueNode(func_graph_ptr);
-    node->set_abstract(func_graph_ptr->ToAbstract());
-    return node;
-  } else {
-    return it->second;
+  if (it->second->isa<ValueNode>()) {
+    auto value_node = it->second->cast_ptr<ValueNode>();
+    auto value = value_node->value();
+    return NewValueNodeWithAbstract(value);
   }
+  return it->second;
 }
 
 bool MSANFModelParser::BuildPrimitiveNode(const mind_ir::PrimitiveProto &primitive_proto) {
