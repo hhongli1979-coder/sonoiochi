@@ -132,9 +132,15 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node) {
 }
 
 // if reshape's output connect to several primitive, return the first layout found
-static std::shared_ptr<TensorLayout> FindNextLayout(const CNodePtr &cnode, bool *next_is_reshape,
-                                                    int make_tuple_index) {
+static std::shared_ptr<TensorLayout> FindNextLayout(const AnfNodePtr &cnode, bool *next_is_reshape,
+                                                    mindspore::HashSet<AnfNodePtr> *visit, int make_tuple_index) {
   MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(next_is_reshape);
+  MS_EXCEPTION_IF_NULL(visit);
+  if (visit->find(cnode) != visit->end()) {
+    return nullptr;
+  }
+  (void)visit->insert(cnode);
   MS_EXCEPTION_IF_NULL(cnode->func_graph());
   FuncGraphManagerPtr manager = cnode->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -153,7 +159,7 @@ static std::shared_ptr<TensorLayout> FindNextLayout(const CNodePtr &cnode, bool 
     }
     if (IsPrimitiveCNode(use_apply, prim::kPrimMakeTuple)) {
       make_tuple_index = node_pair.second;
-      return FindNextLayout(use_apply, next_is_reshape, make_tuple_index);
+      return FindNextLayout(use_apply, next_is_reshape, visit, make_tuple_index);
     }
     if (IsParallelCareNode(use_apply) && use_apply->has_user_data<OperatorInfo>()) {
       if (make_tuple_index != -1) {
@@ -167,7 +173,7 @@ static std::shared_ptr<TensorLayout> FindNextLayout(const CNodePtr &cnode, bool 
     MS_LOG(DEBUG) << "FindNextLayout failed node " << use_apply->DebugString() << "  " << IsParallelCareNode(use_apply)
                   << "   " << use_apply->has_user_data<OperatorInfo>();
 
-    auto layout_ptr = FindNextLayout(use_apply, next_is_reshape, -1);
+    auto layout_ptr = FindNextLayout(use_apply, next_is_reshape, visit, -1);
     if (layout_ptr) {
       return layout_ptr;
     }

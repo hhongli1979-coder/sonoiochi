@@ -421,6 +421,7 @@ TensorLayout GetTensorInLayout(const AnfNodePtr &pre_node, int get_item_index) {
 
 static void Redistribution(const std::pair<AnfNodePtr, int64_t> &node_pair, const AnfNodePtr &pre_node,
                            TensorRedistribution tensor_redistribution, int get_item_index) {
+  MS_LOG(WARNING) << "redistribution ==============111.";
   auto next_cnode = node_pair.first->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(next_cnode);
   auto func_graph = next_cnode->func_graph();
@@ -487,10 +488,12 @@ static void Redistribution(const std::pair<AnfNodePtr, int64_t> &node_pair, cons
     // insert node before next node
     InsertRedistribution(redistribution_oplist_ptr, next_cnode, func_graph, node_pair.second, pre_cnode);
   }
+  MS_LOG(WARNING) << "redistribution ==============222.";
 }
 
 static void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution &tensor_redistribution,
                                const NodeUsersMap &node_users_map) {
+  MS_LOG(WARNING) << "step redistribution ==============111.";
   MS_EXCEPTION_IF_NULL(cnode->func_graph());
   FuncGraphManagerPtr manager = cnode->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -501,14 +504,18 @@ static void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution
   }
   // Find Redistribution next_nodes
   std::vector<std::pair<std::pair<AnfNodePtr, int>, int>> next_nodes;
+  MS_LOG(WARNING) << "step redistribution ==============222.";
   RedistributionNextNode(cnode, manager, node_users_map, -1, -1, &next_nodes);
+  MS_LOG(WARNING) << "step redistribution ==============333.";
   if (next_nodes.empty()) {
     return;
   }
 
   // Find Redistribution pre_nodes
   std::vector<AnfNodePtr> pre_nodes;
+  MS_LOG(WARNING) << "step redistribution ==============444.";
   RedistributionPreNode(cnode, manager, &pre_nodes);
+  MS_LOG(WARNING) << "step redistribution ==============555.";
   if (pre_nodes.size() > 1) {
     MS_LOG(EXCEPTION) << " Don't support Redistribution has multiple pre_node.";
   }
@@ -516,6 +523,7 @@ static void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution
   // Insert Redistribution nodes between pre_nodes and next_nodes
   for (auto &pre_node : pre_nodes) {
     for (auto &next_node : next_nodes) {
+      MS_LOG(WARNING) << "call redistribution ============================.";
       Redistribution(next_node.first, pre_node, tensor_redistribution, next_node.second);
     }
     for (const auto &next_node : next_nodes) {
@@ -531,6 +539,7 @@ static void StepRedistribution(const CNodePtr &cnode, const TensorRedistribution
       break;
     }
   }
+  MS_LOG(WARNING) << "step redistribution ==============666.";
 }
 
 static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64_t index) {
@@ -1685,15 +1694,15 @@ static std::shared_ptr<TensorLayout> FindNextLayout(const AnfNodePtr &cnode, boo
   MS_EXCEPTION_IF_NULL(next_is_reshape);
   MS_EXCEPTION_IF_NULL(visit);
   MS_EXCEPTION_IF_NULL(cnode->func_graph());
+  if (visit->find(cnode) != visit->end()) {
+    return nullptr;
+  }
+  (void)(visit->insert(cnode));
   FuncGraphManagerPtr manager = cnode->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
   AnfNodeIndexSet node_set = manager->node_users()[cnode];
   for (auto &node_pair : node_set) {
     auto use_apply = node_pair.first->cast<CNodePtr>();
-    if (visit->find(use_apply) != visit->end()) {
-      continue;
-    }
-    (void)(visit->insert(use_apply));
     if (IsValueNode<FuncGraph>(use_apply->input(0))) {
       auto fg = GetValueNode<FuncGraphPtr>(use_apply->input(0));
       MS_EXCEPTION_IF_NULL(fg);
@@ -2993,8 +3002,10 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
                    << ", shard() only valid in [semi_]auto_parallel.";
       root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
     }
+    MS_LOG(WARNING) << "Reorder for pipeline split and grad acc begin.";
     ReorderForPipelineSplit(root, manager, pipeline_stages);
     ReorderForGradAccumulation(root, manager);
+    MS_LOG(WARNING) << "Reorder for pipeline split and grad acc end.";
     return changes;
   }
 
@@ -3002,6 +3013,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   msTime.Start();
 
   MS_LOG(INFO) << "Now entering step parallel";
+  MS_LOG(WARNING) << "step parallel ==============111.";
   DumpGraph(root, std::string(STEP_PARALLEL_BEGIN));
   AnfNodePtr ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
@@ -3029,51 +3041,70 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     // extract shape and strategy, set operator_info
     ExtractInformation(all_nodes);
   }
+  MS_LOG(WARNING) << "step parallel ==============222.";
   ReshapeInit(all_nodes);
+  MS_LOG(WARNING) << "step parallel ==============333.";
 
   SetCastForParamNotRecompute(all_nodes);
+  MS_LOG(WARNING) << "step parallel ==============444.";
 
   HandleRootReshapeAndSaveStrategy(all_nodes);
+  MS_LOG(WARNING) << "step parallel ==============555.";
 
   HandleForwardMakeTupleAndMakeList(all_nodes);
+  MS_LOG(WARNING) << "step parallel ==============666.";
 
   // if the input or parameter has multiple users, check whether its split strategies are consistent.
   CheckParameterSplit(all_nodes);
+  MS_LOG(WARNING) << "step parallel ==============777.";
 
   HandleSymbolicKeyInstance(root, all_nodes);
+  MS_LOG(WARNING) << "step parallel ==============888.";
 
   // cover Parallel shape
   CoverSliceShape(root);
+  MS_LOG(WARNING) << "step parallel ==============999.";
 
   // handle input is not used
   HandleNoUsedParameter(root);
+  MS_LOG(WARNING) << "step parallel ==============aaa.";
 
   // set the shape for optimizer's clone tensor
   SetClonedTensorShapeForOptimizer(root);
+  MS_LOG(WARNING) << "step parallel ==============bbb.";
 
   HandleAdaFactorOpt(root);
+  MS_LOG(WARNING) << "step parallel ==============ccc.";
 
   InsertUniformRealForTaggedNodes(manager, all_nodes);
+  MS_LOG(WARNING) << "step parallel ==============ddd.";
 
   auto adasum_param_tensor_layout_map = AdaSumParamTensorLayout(root);
   bool is_apply_adasum = HandleAdaSum(root, all_nodes, &adasum_param_tensor_layout_map);
+  MS_LOG(WARNING) << "step parallel ==============eee.";
 
   // save strategy as checkpoint for multi-train
   if (StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {
     CheckpointStrategy(all_nodes, root);
   }
+  MS_LOG(WARNING) << "step parallel ==============fff.";
   // ForwardCommunication BackwardCommunication TensorRedistribution
   ParallelCommunication(root, all_nodes, manager);
+  MS_LOG(WARNING) << "step parallel ==============ggg.";
   if (is_apply_adasum) {
     HandleMirrorInAdaSum(root, &adasum_param_tensor_layout_map);
   }
+  MS_LOG(WARNING) << "step parallel ==============hhh.";
 
   MicroBatchPostProcess(root, all_nodes);
+  MS_LOG(WARNING) << "step parallel ==============iii.";
 
   auto comm_group = FindCommonMirrorGroup(root);
   StrategyCheckpoint::GetInstance().set_common_mirror_group(comm_group);
   HandleGlobalNormScale(root, manager);
+  MS_LOG(WARNING) << "step parallel ==============jjj.";
   MoveMicroMirrorOutCallFunc(root);
+  MS_LOG(WARNING) << "step parallel ==============kkk.";
   DumpGraph(root, std::string(STEP_PARALLEL_END));
 
   // step parallel only run once
