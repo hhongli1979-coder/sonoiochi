@@ -1,0 +1,11 @@
+#operator soft_shrink
+soft_shrink:
+    args:
+        input_x:
+            dtype: tensor
+        lambd:
+            dtype: float
+            init: 0.5
+    returns:
+        output:
+            dtype: tensor
