@@ -17,12 +17,20 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_MEMORY_ADAPTER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_MEMORY_ADAPTER_H_
 
+#include <pthread.h>
+
+#include <atomic>
 #include <algorithm>
 #include <mutex>
 #include <string>
 #include <memory>
 #include <vector>
 #include <limits>
+
+#include "acl/acl.h"
+#include "runtime/kernel.h"
+#include "utils/dlopen_macro.h"
+#include "utils/hash_map.h"
 #include "utils/ms_context.h"
 #include "ir/anf.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
@@ -30,6 +38,39 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+static constexpr const char kGMemLibName[] = "libgmem.so";
+static constexpr const char kMsEnableGmem[] = "MS_ENABLE_GMEM";
+
+#define CONCAT(l, r) l##r
+// Function Object definition marco.
+#define LIB_FUNC(func_name) CONCAT(func_name, FunObj)
+// Function definition marco, and then can ues `LIB_FUNC(func_name)`.
+#define DEFINE_LIB_METHOD(func_name, ...) ORIGIN_METHOD(func_name, __VA_ARGS__)
+
+// GMem mem free eager function name. Need to use origin name when export symbol from lib.
+#define GMEM_FREE_EAGER gmemFreeEager
+// Definition for GMem lib function : GMEM_FREE_EAGER.
+DEFINE_LIB_METHOD(GMEM_FREE_EAGER, size_t, unsigned long, size_t, void *);
+
+void *callback_thread_func(void *data);
+
+struct CallbackThread {
+  ~CallbackThread() { cancel(); }
+
+  void cancel() { flag_.store(false); }
+
+  int create() {
+    flag_.store(true);
+    return pthread_create(&thread_, NULL, &callback_thread_func, this);
+  }
+
+  pthread_t thread_;
+  std::atomic_bool flag_{false};
+  int32_t default_timeout_{100};
+};
+
+using CallbackThreadPtr = std::shared_ptr<CallbackThread>;
+
 class AscendMemAdapter {
  public:
   static AscendMemAdapter &GetInstance() {
@@ -54,9 +95,13 @@ class AscendMemAdapter {
   std::string DevMemStatistics() const;
   std::string DevMemDetailInfo() const;
 
-  const bool IsEnableEagerFree() const;
+  const size_t GetMmapRoundUpAlignSize(size_t input_size) const;
+  const size_t GetMmapRoundDownAlignSize(size_t input_size) const;
   size_t EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size);
   size_t AllocEagerFreeDeviceMem(size_t size, DeviceMemPtr *addr);
+  bool AddCallbackThread(rtStream_t stream);
+  bool RemoveCallbackThread(rtStream_t stream);
+  const bool is_eager_free_enabled() { return is_eager_free_enabled_; }
 
  private:
   AscendMemAdapter() = default;
@@ -72,6 +117,8 @@ class AscendMemAdapter {
     std::string mem_tag;
   };
 
+  uint8_t *MmapMemory(size_t size, void *addr);
+  bool MunmapMemory(void *ptr, const size_t size);
   uint8_t *MallocFromRts(size_t size) const;
   bool FreeToRts(void *devPtr, const size_t size) const;
   size_t GetDeviceMemSizeFromContext() const;
@@ -98,6 +145,11 @@ class AscendMemAdapter {
   int64_t static_mem_offset_{0};
   std::vector<std::shared_ptr<MemoryBlock>> static_memory_block_list_;
   static size_t GetRoundDownAlignSize(size_t input_size);
+
+  const bool is_eager_free_enabled_;
+  std::shared_ptr<void *> handle_;
+  const LIB_FUNC(GMEM_FREE_EAGER) free_eager_;
+  mindspore::HashMap<rtStream_t, CallbackThreadPtr> callback_map_;
 };
 }  // namespace ascend
 }  // namespace device

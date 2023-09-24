@@ -16,6 +16,12 @@
 
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
 #include <algorithm>
 #include <set>
 #include "ir/func_graph.h"
@@ -38,6 +44,17 @@ constexpr size_t kExtraReservedMemory = 10485760;   // 10mb
 constexpr double kHalfRatio = 0.5;
 constexpr uint64_t kOverflowAddrSize = 512;
 constexpr char kGlobalOverflowWorkspace[] = "GLOBAL_OVERFLOW_WORKSPACE";
+constexpr uint64_t kAscendMmapAlignSize = 1 << 21;
+
+void *callback_thread_func(void *data) {
+  pthread_setcancelstate(PTHREAD_CANCEL_ENABLE, nullptr);
+  pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, nullptr);
+  auto callback_thread = reinterpret_cast<CallbackThread *>(data);
+  while (callback_thread->flag_.load()) {
+    aclrtProcessReport(callback_thread->default_timeout_);
+  }
+  return data;
+}
 
 size_t AscendMemAdapter::GetRoundDownAlignSize(size_t input_size) {
   return (input_size / kAscendMemAlignSize) * kAscendMemAlignSize;
@@ -49,6 +66,33 @@ size_t AscendMemAdapter::GetRoundUpAlignSize(size_t input_size) {
 
 [[nodiscard]] uint64_t AscendMemAdapter::FreeDevMemSize() const {
   return std::max(static_mem_offset_ - max_dynamic_mem_offset_, 0L);
+}
+
+std::tuple<bool, std::shared_ptr<void *>, LIB_FUNC(GMEM_FREE_EAGER)> OpenGMemLib() {
+  if (common::GetEnv(kMsEnableGmem) != "1") {
+    return std::make_tuple(false, nullptr, nullptr);
+  }
+  MS_LOG(INFO) << "MS_ENABLE_GMEM is setted, try to open gmem.";
+  gmem_handle_ = dlopen(kGMemLibName, RTLD_NOW);
+  if (gmem_handle_ != nullptr) {
+    MS_LOG(WARNING) << "Open GMem lib success, mindspore will use gmem to optimize memory usage.";
+    LIB_FUNC(GMEM_FREE_EAGER) gmem_free_eager = DlsymFuncObj(gmemFreeEager, gmem_handle_);
+    if (gmem_free_eager != nullptr) {
+      auto handle_ptr = std::shared_ptr<void *>(&gmem_handle_, [](void **handle) {
+        if (handle != nullptr && *handle != nullptr) {
+          MS_LOG(INFO) << "Close GMem lib.";
+          if (dlclose(*handle) != 0) {
+            MS_LOG(ERROR) << "Close GMem lib failed, detail : " << dlerror();
+          }
+        } else {
+          MS_LOG(ERROR) << "GMem handle is nullptr : " << handle << ".";
+        }
+      });
+      return std::make_tuple(true, handle_ptr, gmem_free_eager);
+    }
+  }
+  MS_LOG(INFO) << "Open GMem lib failed.";
+  return std::make_tuple(false, nullptr, nullptr);
 }
 
 bool AscendMemAdapter::Initialize() {
@@ -103,8 +147,8 @@ bool AscendMemAdapter::Initialize() {
     }
   }
 
-  if (IsEnableEagerFree()) {
-    ms_used_hbm_size_ = SizeToLong(GetAscendGmemAdapter()->GetRoundDownAlignSize(ms_used_hbm_size_));
+  if (is_eager_free_enabled_) {
+    ms_used_hbm_size_ = SizeToLong(GetMmapRoundDownAlignSize(ms_used_hbm_size_));
   } else {
     ms_used_hbm_size_ = SizeToLong(GetRoundDownAlignSize(ms_used_hbm_size_));
   }
@@ -122,6 +166,12 @@ bool AscendMemAdapter::Initialize() {
   cur_dynamic_mem_offset_ = 0;
   max_dynamic_mem_offset_ = 0;
   MS_LOG(INFO) << "Ascend Memory Adapter initialize success, Memory Statistics:" << DevMemStatistics();
+
+  auto [flag, handle, free_eager] = OpenGMemLib();
+  is_eager_free_enabled_ = flag;
+  handle_ = handle;
+  free_eager_ = free_eager;
+
   initialized_ = true;
   return true;
 }
@@ -150,6 +200,17 @@ bool AscendMemAdapter::DeInitialize() {
 
     static_mem_offset_ = 0;
     static_memory_block_list_.clear();
+
+    if (is_eager_free_enabled_) {
+      handle_.reset();
+    }
+#ifdef WITH_BACKEND
+    for (auto iter = callback_map_.begin(); iter != callback_map_.end();) {
+      rtStream_t stream = iter->first;
+      iter++;
+      RemoveCallbackThread(stream);
+    }
+#endif
 
     initialized_ = false;
   }
@@ -197,8 +258,8 @@ uint8_t *AscendMemAdapter::MallocDynamicDevMem(size_t size, const std::string &t
 
 void AscendMemAdapter::ResetDynamicMemory() {
   cur_dynamic_mem_offset_ = 0;
-  if (IsEnableEagerFree()) {
-    GetAscendGmemAdapter()->EagerFreeMemory(device_mem_base_addr_, ms_used_hbm_size_);
+  if (is_eager_free_enabled_) {
+    EagerFreeMemory(device_mem_base_addr_, ms_used_hbm_size_);
   }
 }
 
@@ -262,15 +323,41 @@ size_t AscendMemAdapter::GetDeviceMemSizeFromContext() const {
   return size_from_context;
 }
 
-const bool AscendMemAdapter::IsEnableEagerFree() const { return IsEnabledGmem(); }
+const size_t AscendMemAdapter::GetMmapRoundUpAlignSize(size_t input_size) const {
+  return ((size + kAscendMmapAlignSize - 1) / kAscendMmapAlignSize) * kAscendMmapAlignSize;
+}
+
+const size_t AscendMemAdapter::GetMmapRoundDownAlignSize(size_t input_size) const {
+  return (size / kAscendMmapAlignSize) * kAscendMmapAlignSize;
+}
 
 size_t AscendMemAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size) {
-  return GetAscendGmemAdapter()->EagerFreeMemory(addr, size);
+  MS_LOG(INFO) << "Enter ascend eager free device mem, addr : " << addr << ", size : " << size << ".";
+  if (size <= 0) {
+    MS_LOG(WARNING) << "Size is non positive.";
+    return 0;
+  }
+  size_t addr_size_t = reinterpret_cast<size_t>(addr);
+  // Adjust addr -> round up addr, size -> round down size.
+  size_t from_addr = GetMmapRoundUpAlignSize(addr_size_t);
+  size_t end_addr = GetMmapRoundDownAlignSize(addr_size_t + size);
+  if (end_addr <= from_addr) {
+    MS_LOG(WARNING) << "End addr : " << end_addr << " is not bigger than from_addr : " << from_addr << ".";
+    return 0;
+  }
+  size_t real_size = end_addr - from_addr;
+  MS_LOG(INFO) << "Start to eager free, real_size : " << real_size << ".";
+  int ret = free_eager_(from_addr, real_size, nullptr);
+  MS_LOG(ERROR) << "Eager free return : " << ret << ".";
+  if (ret != 0) {
+    return 0;
+  }
+  return real_size;
 }
 
 size_t AscendMemAdapter::AllocEagerFreeDeviceMem(size_t size, DeviceMemPtr *addr) {
-  size_t align_size = GetAscendGmemAdapter()->GetRoundUpAlignSize(size);
-  uint8_t *alloc_addr = GetAscendGmemAdapter()->MallocMemory(align_size, nullptr);
+  size_t align_size = GetMmapRoundUpAlignSize(size);
+  uint8_t *alloc_addr = MmapMemory(align_size, nullptr);
   if (alloc_addr == nullptr) {
     MS_LOG(WARNING) << "Malloc memory failed.";
     return 0;
@@ -279,10 +366,72 @@ size_t AscendMemAdapter::AllocEagerFreeDeviceMem(size_t size, DeviceMemPtr *addr
   return align_size;
 }
 
+bool AscendMemAdapter::AddCallbackThread(rtStream_t stream) {
+  MS_LOG(INFO) << "Enter add callback thread, stream : " << stream << ".";
+#ifdef WITH_BACKEND
+  if (callback_map_.count(stream) > 0) {
+    MS_LOG(WARNING) << "Add callback thread failed, stream : " << stream << " is already added.";
+    return false;
+  }
+
+  auto callback_thread = std::make_shared<CallbackThread>();
+  callback_thread->create();
+  auto ret = aclrtSubscribeReport(callback_thread->thread_, (aclrtStream)stream);
+  if (!ret) {
+    MS_LOG(INFO) << "Add callback thread success, stream : " << stream << ".";
+    (void)callback_map_.emplace(stream, callback_thread);
+    return true;
+  } else {
+    MS_LOG(ERROR) << "Add callback thread failed, stream : " << stream << ", ret : " << ret;
+  }
+#endif
+  return false;
+}
+
+bool AscendMemAdapter::RemoveCallbackThread(rtStream_t stream) {
+  MS_LOG(INFO) << "Enter remove callback thread, stream : " << stream << ".";
+#ifdef WITH_BACKEND
+  if (callback_map_.count(stream) > 0) {
+    MS_LOG(WARNING) << "Remove callback thread failed, stream : " << stream << " is not exist.";
+    return false;
+  }
+  auto callback_thread = callback_map_.at(stream);
+  aclrtUnSubscribeReport(callback_thread->thread_, (aclrtStream)stream);
+  callback_thread->cancel();
+  callback_map_.erase(stream);
+#endif
+  return true;
+}
+
+uint8_t *AscendMemAdapter::MmapMemory(size_t size, void *addr) {
+  MS_LOG(INFO) << "Enter mmap memory, size : " << size << ".";
+  if (size <= 0) {
+    MS_LOG(ERROR) << "Size : " << size << " is non positive.";
+    return nullptr;
+  }
+
+#define MAP_PEER_SHARED 0x8000000
+  int flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_PEER_SHARED;
+  int prot = PROT_READ | PROT_WRITE;
+  void *mapped_addr = mmap(addr, size, prot, flags, -1, 0);
+  if (mapped_addr == MAP_FAILED) {
+    MS_LOG(EXCEPTION) << "Mmap failed.";
+  }
+  MS_LOG(INFO) << "Exit mmap memory, addr : " << mapped_addr << ".";
+  return static_cast<uint8_t *>(mapped_addr);
+}
+
+bool AscendMemAdapter::MunmapMemory(void *ptr, const size_t size) {
+  MS_LOG(INFO) << "Enter munmap memory, addr : " << addr << ", size : " << size << ".";
+  auto ret = munmap(addr, size);
+  MS_LOG(INFO) << "Exit munmap memory, ret : " << ret << ".";
+  return ret != -1;
+}
+
 uint8_t *AscendMemAdapter::MallocFromRts(size_t size) const {
   uint8_t *ptr = nullptr;
-  if (IsEnableEagerFree()) {
-    return GetAscendGmemAdapter()->MallocMemory(size, nullptr);
+  if (is_eager_free_enabled_) {
+    return MmapMemory(size, nullptr);
   }
 
   auto ret = rtMalloc(reinterpret_cast<void **>(&ptr), size, RT_MEMORY_HBM, 0);
@@ -311,8 +460,8 @@ uint8_t *AscendMemAdapter::MallocFromRts(size_t size) const {
 
 bool AscendMemAdapter::FreeToRts(void *devPtr, const size_t size) const {
   if (devPtr != nullptr) {
-    if (IsEnableEagerFree()) {
-      return GetAscendGmemAdapter()->FreeMemory(devPtr, size);
+    if (is_eager_free_enabled_) {
+      return MunmapMemory(devPtr, size);
     }
     auto ret = aclrtFree(devPtr);
     if (ret != RT_ERROR_NONE) {

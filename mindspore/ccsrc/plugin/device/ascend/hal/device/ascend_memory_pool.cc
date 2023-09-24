@@ -140,7 +140,7 @@ DeviceMemPtr AscendMemoryPool::AllocOverflowTensorMem(size_t size, bool from_per
 }
 
 const bool AscendMemoryPool::IsEnableEagerFree() {
-  return AscendMemAdapter::GetInstance().IsEnableEagerFree();
+  return AscendMemAdapter::GetInstance().is_eager_free_enabled();
 }
 
 [[nodiscard]] const uint64_t AscendMemoryPool::MaxHbmSizeForMs() const {
