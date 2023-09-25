@@ -710,6 +710,7 @@ bool IrExportBuilder::SetParamToTensorProto(const ParameterPtr &param, mind_ir::
       }
     }
   }
+
   return true;
 }
 
