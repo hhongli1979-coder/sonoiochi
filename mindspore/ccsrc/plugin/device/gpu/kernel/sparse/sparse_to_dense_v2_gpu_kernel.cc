@@ -91,6 +91,10 @@ int SparseToDenseV2GpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
   input_size_list_.push_back(input_size_values);
   input_size_list_.push_back(input_size_output_shape);
   output_size_list_.push_back(output_size);
+  workspace_size_list_.push_back(input_size_indices);
+  workspace_size_list_.push_back(input_size_output_shape);
+  workspace_size_list_.push_back(values_size_);
+
   return KRET_OK;
 }
 
@@ -102,6 +106,7 @@ void SparseToDenseV2GpuKernelMod::ResetResource() noexcept {
   is_null_input_ = false;
   input_size_list_.clear();
   output_size_list_.clear();
+  workspace_size_list_.clear();
 }
 
 template <typename I, typename T>
@@ -114,9 +119,9 @@ void SparseToDenseV2GpuKernelMod::CheckValidateTwoDim(const std::vector<kernel::
     MS_LOG(WARNING) << "For '" << kernel_name_ << "', output memory size should be greater than 0, but got 0.";
   }
   I *input_indices = GetDeviceAddress<I>(inputs, kIndex0);
-  I *indices_addr = reinterpret_cast<I *>(malloc(input_elements_indices * indice_size_));
+  I *indices_addr = GetDeviceAddress<I>(workspace, kIndex0);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(indices_addr, input_indices, input_elements_indices * indice_size_, cudaMemcpyDeviceToHost,
+    cudaMemcpyAsync(indices_addr, input_indices, input_elements_indices * indice_size_, cudaMemcpyDeviceToDevice,
                     reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "For 'SparseToDenseV2', cudaMemcpyAsync indices failed.");
   if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(cuda_stream_)) != cudaSuccess) {
@@ -125,10 +130,10 @@ void SparseToDenseV2GpuKernelMod::CheckValidateTwoDim(const std::vector<kernel::
   }
 
   I *input_output_shape = GetDeviceAddress<I>(inputs, kIndex1);
-  I *output_shape_addr = reinterpret_cast<I *>(malloc(input_elements_output_shape * indice_size_));
+  I *output_shape_addr = GetDeviceAddress<I>(workspace, kIndex1);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(output_shape_addr, input_output_shape, input_elements_output_shape * indice_size_,
-                    cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(cuda_stream_)),
+                    cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "For 'SparseToDenseV2', cudaMemcpyAsync dense_shape failed");
   if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(cuda_stream_)) != cudaSuccess) {
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_)),
@@ -183,9 +188,9 @@ void SparseToDenseV2GpuKernelMod::CheckValidateOneDim(const std::vector<kernel::
     MS_LOG(WARNING) << "For '" << kernel_name_ << "', output memory size should be greater than 0, but got 0.";
   }
   I *input_indices = GetDeviceAddress<I>(inputs, kIndex0);
-  I *indices_addr = reinterpret_cast<I *>(malloc(input_elements_indices * indice_size_));
+  I *indices_addr = GetDeviceAddress<I>(workspace, kIndex0);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(indices_addr, input_indices, input_elements_indices * indice_size_, cudaMemcpyDeviceToHost,
+    cudaMemcpyAsync(indices_addr, input_indices, input_elements_indices * indice_size_, cudaMemcpyDeviceToDevice,
                     reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "For 'SparseToDenseV2', cudaMemcpyAsync indices failed");
   if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(cuda_stream_)) != cudaSuccess) {
@@ -194,10 +199,10 @@ void SparseToDenseV2GpuKernelMod::CheckValidateOneDim(const std::vector<kernel::
   }
 
   I *input_output_shape = GetDeviceAddress<I>(inputs, kIndex1);
-  I *output_shape_addr = reinterpret_cast<I *>(malloc(input_elements_output_shape * indice_size_));
+  I *output_shape_addr = GetDeviceAddress<I>(workspace, kIndex1);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(output_shape_addr, input_output_shape, input_elements_output_shape * indice_size_,
-                    cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(cuda_stream_)),
+                    cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "For 'SparseToDenseV2', cudaMemcpyAsync dense_shape failed");
   if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(cuda_stream_)) != cudaSuccess) {
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_)),
@@ -247,9 +252,9 @@ bool SparseToDenseV2GpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &in
   T *input_default_value = GetDeviceAddress<T>(inputs, kIndex3);
   T *output = GetDeviceAddress<T>(outputs, kIndex0);
 
-  T *default_value_data = reinterpret_cast<T *>(malloc(value_size_));
+  T *default_value_data = GetDeviceAddress<T>(workspace, kIndex2);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
-    cudaMemcpyAsync(default_value_data, input_default_value, value_size_, cudaMemcpyDeviceToHost,
+    cudaMemcpyAsync(default_value_data, input_default_value, value_size_, cudaMemcpyDeviceToDevice,
                     reinterpret_cast<cudaStream_t>(cuda_stream_)),
     "For 'SparseToDenseV2', cudaMemcpyAsync default_value failed");
   if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(cuda_stream_)) != cudaSuccess) {
