@@ -1147,6 +1147,8 @@ class MS_CORE_API AbstractList final : public AbstractSequence, public ExtraInfo
   /// \brief Check and convert the list to dynamic length list.
   void CheckAndConvertToDynamicLenSequence(bool raise_exception = true) override;
 
+  std::size_t hash() const override;
+
  protected:
   ValuePtr RealBuildValue() const override;
 };

@@ -55,7 +55,6 @@ AbstractBasePtr ListInplaceReverseInfer(const abstract::AnalysisEnginePtr &, con
     (void)new_elements.emplace_back(elements[i]);
   }
   ret = std::make_shared<abstract::AbstractList>(new_elements);
-
   ret = AbstractBroaden(ret)->cast<abstract::AbstractListPtr>();
   ret->set_extra_info(data_abs->extra_info());
 

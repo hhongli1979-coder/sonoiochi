@@ -808,6 +808,9 @@ def eval_script(exp_str, params):
 
     return res
 
+def get_id_hash(obj):
+    return hash(id(obj))
+
 
 def get_script_id_attrs(script):
     """Get the ids for the ast of script"""
