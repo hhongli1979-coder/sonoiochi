@@ -21,6 +21,7 @@
 #include <memory>
 #include <string>
 #include "ir/func_graph.h"
+#include "ir/value.h"
 #include "pipeline/jit/graph_jit/graph_compiler/pi_ir/ir_mutator.h"
 
 namespace mindspore {
@@ -53,20 +54,20 @@ using MindNodePtr = std::shared_ptr<MindNode>;
 // FuncGraphBuilder to convert ir graph to function graph
 class FuncGraphBuilder : public ir::IRMutator {
  public:
-  explicit FuncGraphBuilder(const ir::FunctionNodePtr &func)
+  explicit FuncGraphBuilder(const ir::FunctionNodePtr &func) : FuncGraphBuilder(func, {}, NewValueNode(kNone)) {}
+  FuncGraphBuilder(const ir::FunctionNodePtr &func, const AnfNodePtrList &args, const AnfNodePtr &kwargs)
       : func_(func),
-        args_({}),
-        kwargs_(nullptr),
+        args_(args),
+        kwargs_(kwargs),
         func_graph_(std::make_shared<FuncGraph>()),
         func_graph_mgr_(nullptr) {}
   virtual ~FuncGraphBuilder() = default;
   static FuncGraphPtr BuildFuncGraph(const ir::FunctionNodePtr &func, const py::tuple &args, const py::dict &kwargs);
-  FuncGraphPtr Build(const py::tuple &args, const py::dict &kwargs);
-  FuncGraphPtr Build(const AnfNodePtrList &args, const AnfNodePtr &kwargs);
+  static FuncGraphPtr BuildFuncGraph(const ir::FunctionNodePtr &func, const AnfNodePtrList &args,
+                                     const AnfNodePtr &kwargs);
 
   FuncGraphManagerPtr GetFuncGraphManager() const { return func_graph_mgr_; }
   void SetFuncGraphManager(const FuncGraphManagerPtr &manager) { func_graph_mgr_ = manager; }
-  void SpecifyLocalVarInitialValue(const std::string &name, const AnfNodePtr &value) { assigned_vars_[name] = value; }
 
   // overloadable Mutate function.
   ir::NodePtr Mutate_(const ir::RefNodePtr &node) override;
