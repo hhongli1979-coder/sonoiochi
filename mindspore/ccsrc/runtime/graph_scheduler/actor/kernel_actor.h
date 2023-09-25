@@ -184,6 +184,9 @@ class KernelActor : public DebugAwareActor {
 
   // The information used for integration of dynamic and static memory.
   SomasInfo *somas_info_;
+
+  // To keep device address alive for now.
+  device::DeviceAddressPtrList incremental_workspace_address_;
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;
