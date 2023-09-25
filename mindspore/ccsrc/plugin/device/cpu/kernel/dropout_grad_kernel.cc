@@ -23,43 +23,34 @@
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 #include "plugin/device/cpu/kernel/nnacl/fp32_grad/dropout_grad.h"
-#include "mindspore/core/ops/grad/dropout_grad.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kDropoutGradInputsNum = 2;
+constexpr size_t kDropoutGradInputsNum = 3;
 constexpr size_t kDropoutGradOutputsNum = 1;
 }  // namespace
 
 using FuncVec = const std::vector<std::pair<KernelAttr, DropoutGradBwdCpuKernelMod::KernelRunFunc>>;
 
-bool DropoutGradBwdCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                      const std::vector<KernelTensorPtr> &outputs) {
-  MS_EXCEPTION_IF_NULL(base_operator);
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::DropoutGrad>(base_operator);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast DropoutGrad ops failed!";
-    return false;
-  }
-
-  kernel_name_ = kernel_ptr->name();
+bool DropoutGradBwdCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
+                                      const std::vector<KernelTensor *> &outputs) {
   if (inputs.size() != kDropoutGradInputsNum || outputs.size() != kDropoutGradOutputsNum) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', input and output tensor number must be " << kDropoutGradInputsNum
                   << " and " << kDropoutGradOutputsNum << ", but got " << inputs.size() << " and " << outputs.size();
     return false;
   }
-  keep_prob_ = kernel_ptr->get_keep_prob();
+  // auto keep_prob_ = reinterpret_cast<double *>(inputs[2]->device_ptr());
+  keep_prob_ = inputs[kIndex2]->GetValueWithCheck<double>();
   if (keep_prob_ <= 0.0 || keep_prob_ > 1.0) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", the 'keep_prob' must be in (0.0, 1.0], but got " << keep_prob_;
   }
-  return MatchKernelFunc(base_operator, inputs, outputs);
+  return MatchKernelFunc(kernel_name_, inputs, outputs);
 }
 
-int DropoutGradBwdCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                       const std::vector<KernelTensorPtr> &outputs,
-                                       const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
-  if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
+int DropoutGradBwdCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
+                                       const std::vector<KernelTensor *> &outputs) {
+  if (auto ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
 
@@ -99,11 +90,23 @@ bool DropoutGradBwdCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTe
 
 FuncVec &DropoutGradBwdCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, DropoutGradBwdCpuKernelMod::KernelRunFunc>> func_list = {
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeFloat16),
      &DropoutGradBwdCpuKernelMod::LaunchKernel<float16>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeFloat32),
      &DropoutGradBwdCpuKernelMod::LaunchKernel<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat64)
+       .AddOutputAttr(kNumberTypeFloat64),
      &DropoutGradBwdCpuKernelMod::LaunchKernel<double>},
   };
   return func_list;

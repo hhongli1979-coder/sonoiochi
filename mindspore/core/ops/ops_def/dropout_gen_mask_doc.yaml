@@ -1,0 +1,6 @@
+dropout_gen_mask:
+    description: |
+        The DropoutGenMask interface is deprecated, please use the :class:`mindspore.ops.Dropout` instead.
+
+        Supported Platforms:
+            Deprecated
