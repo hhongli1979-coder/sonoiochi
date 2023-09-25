@@ -387,7 +387,7 @@ void CollectValueNodeForKernelGraph(const KernelGraphPtr &graph) {
   const auto &nodes = TopoSort(graph->get_return());
   for (const auto &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
-    if (!node->isa<ValueNode>()) {
+    if (!node->isa<ValueNode>() || node->kernel_info() == nullptr) {
       continue;
     }
     const auto &value_node = node->cast<ValueNodePtr>();
@@ -486,8 +486,7 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
   MS_EXCEPTION_IF_NULL(kernel_graph);
 
   const auto &outputs = io_nodes.second;
-  if (!run_in_pynative && common::GetEnv("MS_RUNTIME_COMPILE") != "1" &&
-      common::AnfAlgo::IsAnyTypeInput(io_nodes.first)) {
+  if (common::GetEnv("MS_RUNTIME_COMPILE") != "1" && common::AnfAlgo::IsAnyTypeInput(io_nodes.first)) {
     return CompileAnyTypeInputGraph(kernel_graph, outputs, device_context);
   }
   kernel_graph->erase_flag(kFlagPyNativeRunInGraph);
@@ -710,8 +709,6 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
   if (CompileCacheEnable()) {
     CompileCacheContext::GetInstance().Clear();
   }
-  // Set summary nodes for all graphs.
-  session_->SetSummaryNodesForAllGraphs(root_graph.get(), all_graphs);
 
   // dump all graphs.
   // for ascend mindRT.
@@ -792,7 +789,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     }
 
 #ifndef ENABLE_SECURITY
-    session_->SetSummaryNodes(graph.get());
+    session_->RecurseSetSummaryNodesForAllGraphs(graph.get());
     // Update needed dump kernels for mindRT.
     DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
 #endif

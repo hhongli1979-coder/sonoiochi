@@ -597,7 +597,7 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
     bool as_constant = false;
     auto node_will_update = NodeInputKeepUpdate(manager, node);
     if (ref_mode_) {
-      if (ref_mode_type_ == RefModeFlag::kRefModeAll || node_will_update) {
+      if ((ref_mode_type_ == RefModeFlag::kRefModeAll || node_will_update) && !export_air_) {
         as_ref_data = true;
       } else {  // When only variable will be treated as RefData, constant Parameter will be treated as Constant
         as_constant = true;
@@ -629,7 +629,6 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
       const_op_to_value_[const_op] = it.second;
       vars_[name] = const_op;
       op_itor->second = const_op;
-      continue;
     } else {
       // we need three variable ops for each graph with same name
       // build init subgraph
@@ -1893,7 +1892,7 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph(const std::string &name) {
   // set graph input according to the order from anf graph
   std::vector<Operator> inputs;
   std::vector<OperatorPtr> input_datas;
-  if (ref_mode_) {
+  if (ref_mode_ && !export_air_) {
     SetGraphInputs(&inputs, &input_datas);
   } else {
     SetGraphInputs(&inputs);
@@ -2855,6 +2854,7 @@ void DfGraphConvertor::UpdateOpDesc(const AnfNodePtr node) {
 
   // get Operator from op_cache_
   OperatorPtr op = Convert(node);
+  MS_EXCEPTION_IF_NULL(op);
   std::string name = op->GetOpType();
   // When IdentityN's input is Function or IdentityN, it can not find GEType mapping to MSType. There are ERROR logs
   // that do not affect the result. So it no need to set OutputDesc of IdentityN, It can be inferred by GE. eg:
@@ -3174,6 +3174,18 @@ void DfGraphConvertor::ConvertParallelGroupToHcom(const CNodePtr &node) {
   op_cache_[node.get()] = op;
 }
 
+void DfGraphConvertor::ConvertPrint(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    return;
+  }
+  auto op = adpt->generate(node);
+  MS_EXCEPTION_IF_NULL(op);
+  (void)op->SetAttr("_kernel", "extend");
+  op_cache_[node.get()] = op;
+}
+
 void DfGraphConvertor::ConvertHcomFusionId(const CNodePtr &node) {
   MS_LOG(INFO) << "Add Hcom fusion_id";
   OpAdapterPtr adpt = FindAdapter(node, training_);
@@ -3388,6 +3400,8 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
       {kNameConv2DBackpropInputV2, &DfGraphConvertor::ConvertConv2D},
       {prim::kPrimConv2DBackpropInput->name(), &DfGraphConvertor::ConvertConv2D},
       {prim::kPrimConv2DBackpropFilter->name(), &DfGraphConvertor::ConvertConv2D},
+      // Add attr '_kernel' to select AICPU Print ops.
+      {prim::kPrimPrint->name(), &DfGraphConvertor::ConvertPrint},
       // Add attr 'N' to DynamicStitch
       {prim::kPrimDynamicStitch->name(), &DfGraphConvertor::ConvertDynamicStitch},
       // Convert hccl op for comm handle

@@ -439,6 +439,33 @@ py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBaseP
   }
   return BaseRefToPyData(value, abs);
 }
+
+void AddManager(const FuncGraphManagerPtr &manager, const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<FuncGraph>()) {
+    auto fg = value->cast<FuncGraphPtr>();
+    manager->AddFuncGraph(fg);
+  }
+  if (value->isa<ValueSequence>()) {
+    auto value_sequence = value->cast<ValueSequencePtr>();
+    for (const auto &elem : value_sequence->value()) {
+      AddManager(manager, elem);
+    }
+  }
+  if (value->isa<ValueDictionary>()) {
+    for (const auto &elem : value->cast<ValueDictionaryPtr>()->value()) {
+      AddManager(manager, elem.second);
+    }
+  }
+}
+
+void AddManagerForFuncGraphArgs(const ResourcePtr &resource, const ValuePtrList &arguments) {
+  auto manager = resource->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  for (const auto &arg : arguments) {
+    AddManager(manager, arg);
+  }
+}
 }  // namespace
 
 std::string GetObjDesc(const py::object &source) {
@@ -835,7 +862,9 @@ void GraphExecutorPy::ClearRes() {
   executor_ = nullptr;
 }
 
-std::string GraphExecutorPy::get_queue_name() { return CompileCacheManager::GetCachedDataQueueName(); }
+std::string GraphExecutorPy::get_queue_name(const std::string &dataset_phase) {
+  return CompileCacheManager::GetCachedDataQueueName(dataset_phase);
+}
 
 GraphExecutorPy::~GraphExecutorPy() {
   MS_LOG(INFO) << "Release Executor!";
@@ -1025,6 +1054,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   bool is_auto_parallel = is_parallel_mode && !py::hasattr(source, parallel::kSkipAutoParallelCompile) &&
                           !py::hasattr(source, parallel::kKeepInputUnchanged);
   ConvertArgs(args, kwargs, is_auto_parallel, &args_abs, &arguments);
+  AddManagerForFuncGraphArgs(resource, arguments);
   resource->set_arguments(arguments);
   resource->set_args_abs(args_abs);
   executor_info->arg_list_size = args.size() + kwargs.size();
@@ -1198,7 +1228,7 @@ void CheckInterpretNodeLineInfos() {
   ss << "----------------------------------------\n";
   size_t num = 1;
   for (const auto &node : py_interpret_nodes) {
-    const auto line_info = trace::GetDebugInfo(node->debug_info());
+    const auto line_info = trace::GetDebugInfoStr(node->debug_info());
     ss << "# No. " << num << ":\n" << line_info << "\n";
     ++num;
   }
@@ -1234,7 +1264,7 @@ void CheckInterpretNodeLineInfos() {
     } else {
       ss << "Node: " << node->DebugString() << "\n\n";
     }
-    const auto line_info = trace::GetDebugInfo(node->debug_info());
+    const auto line_info = trace::GetDebugInfoStr(node->debug_info());
     ss << line_info << "\n";
     ++num;
   }
@@ -2200,7 +2230,6 @@ void ClearResPart1() {
   device::StreamSynchronizer::GetInstance()->Finalize();
   MS_LOG(INFO) << "End Finalize StreamSynchronizer...";
 
-  (void)distributed::collective::CollectiveManager::instance()->Finalize();
   PrimitivePy::ClearHookRes();
   ad::g_k_prims.clear();
   ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
@@ -2240,6 +2269,9 @@ void ClearResPart2() {
   ConfigManager::GetInstance().ResetIterNum();
   MS_LOG(INFO) << "End clear ConfigManager.";
 #endif
+
+  // for GE, HcclCommDestroy should after RemoveGraph in ClearGraphWrapper
+  (void)distributed::collective::CollectiveManager::instance()->Finalize();
 
   MS_LOG(INFO) << "Start clear device context...";
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();

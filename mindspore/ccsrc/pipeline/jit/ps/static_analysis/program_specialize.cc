@@ -441,7 +441,7 @@ AnfNodePtr FuncGraphSpecializer::ReplicateDisconnectedNode(const AnfNodePtr &nod
     constexpr auto recursive_level = 2;
     MS_LOG(INTERNAL_EXCEPTION) << "Specializer should not be null, node: " << node->DebugString(recursive_level)
                                << ", NodeInfo: \n"
-                               << trace::GetDebugInfo(node->debug_info()) << "\n"
+                               << trace::GetDebugInfoStr(node->debug_info()) << "\n"
                                << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " has no parent context?";
   }
 
@@ -503,7 +503,7 @@ AnfNodePtr FuncGraphSpecializer::GetReplicatedNode(const AnfNodePtr &node) {
     constexpr auto recursive_level = 2;
     MS_LOG(INTERNAL_EXCEPTION) << "Specializer should not be null, node: " << node->DebugString(recursive_level)
                                << ", NodeInfo: \n"
-                               << trace::GetDebugInfo(node->debug_info()) << "\n"
+                               << trace::GetDebugInfoStr(node->debug_info()) << "\n"
                                << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " has no parent context?";
   }
   auto iter = specializer->cloned_nodes().find(node);
@@ -532,12 +532,12 @@ std::shared_ptr<FuncGraphSpecializer> FuncGraphSpecializer::GetTopSpecializer(co
       if (top_context->func_graph() == fg) {  // `fg` is top func graph.
         MS_LOG(INFO) << "Used top func graph specializer as parent for "
                      << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << ", node: " << node->DebugString()
-                     << ", NodeInfo: " << trace::GetDebugInfo(node->debug_info());
+                     << ", NodeInfo: " << trace::GetDebugInfoStr(node->debug_info());
         specializer = specializer_->GetFuncGraphSpecializer(top_context);
         if (specializer == nullptr) {
           constexpr auto recursive_level = 2;
           MS_LOG(INTERNAL_EXCEPTION) << "Specializer must not be null, node: " << node->DebugString(recursive_level)
-                                     << ", NodeInfo: " << trace::GetDebugInfo(node->debug_info());
+                                     << ", NodeInfo: " << trace::GetDebugInfoStr(node->debug_info());
         }
       } else {
         MS_EXCEPTION_IF_NULL(top_context->func_graph());
@@ -590,11 +590,12 @@ void FuncGraphSpecializer::FirstPass() {
         // If `parent_` is null and forwarded `node` is a Parameter, we'll try to use top func graph as parent.
         parent = specializer_->GetFuncGraphSpecializer(specializer_->top_context());
         MS_LOG(INFO) << "Used top func graph specializer as parent for " << func_graph_->ToString()
-                     << ", node: " << node->DebugString() << ", NodeInfo: " << trace::GetDebugInfo(node->debug_info());
+                     << ", node: " << node->DebugString()
+                     << ", NodeInfo: " << trace::GetDebugInfoStr(node->debug_info());
       }
       if (parent == nullptr) {
         MS_LOG(INTERNAL_EXCEPTION) << "Parent must not be null, node: " << node->DebugString()
-                                   << ", NodeInfo: " << trace::GetDebugInfo(node->debug_info());
+                                   << ", NodeInfo: " << trace::GetDebugInfoStr(node->debug_info());
       }
       parent->AddTodoItem(node);
       parent->FirstPass();
@@ -795,6 +796,85 @@ void PurifySequenceValueNode(const CNodePtr &cnode, size_t index, ProgramSpecial
   }
   cnode->set_input(index, new_input);
 }
+
+void PurifyNamedTupleValueNode(const CNodePtr &cnode, size_t index, ProgramSpecializer *const specializer) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &old_input = cnode->input(index);
+  MS_EXCEPTION_IF_NULL(old_input);
+  auto sequence_value = GetValuePtr<ValueNamedTuple>(old_input);
+  if (sequence_value == nullptr) {
+    return;
+  }
+  auto flags = GetSequenceNodeElementsUseFlags(old_input);
+  if (flags == nullptr) {
+    return;
+  }
+  auto old_input_abs = old_input->abstract();
+  MS_EXCEPTION_IF_NULL(old_input_abs);
+  auto old_sequence_abs = dyn_cast<AbstractSequence>(old_input_abs);
+  MS_EXCEPTION_IF_NULL(old_sequence_abs);
+  // Dynamic len abstract sequence no need purify.
+  if (IsInvalidAbstractSequence(old_sequence_abs)) {
+    return;
+  }
+
+  std::vector<size_t> dead_node_positions;
+  ValuePtrList elements;
+  AbstractBasePtrList elements_abs{};
+  auto sequence_value_size = sequence_value->value().size();
+  if (flags->size() < sequence_value_size) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Inner exception. CNode: " << cnode->ToString() << " input: " << old_input->ToString()
+                               << " flags size: " << flags->size()
+                               << " values size: " << sequence_value->value().size();
+  }
+  for (size_t i = 0; i < sequence_value_size; ++i) {
+    ValuePtr old_sequence_value = sequence_value->value()[i];
+    MS_EXCEPTION_IF_NULL(old_sequence_value);
+    auto old_sequence_err_value = old_sequence_value->cast_ptr<ValueProblem>();
+    if (old_sequence_err_value != nullptr && old_sequence_err_value->IsDead()) {
+      MS_LOG(DEBUG) << "Collect for erasing elements[" << i << "] DeadNode as zero for " << old_input->DebugString()
+                    << ", which is inputs[" << index << "] of " << cnode->DebugString();
+      (void)dead_node_positions.emplace_back(i);
+    }
+    if (!(*flags)[i]) {
+      auto zero = MakeValue(0);
+      (void)elements.emplace_back(zero);
+      (void)elements_abs.emplace_back(zero->ToAbstract());
+      MS_LOG(DEBUG) << "Erase elements[" << i << "] as zero for " << old_input->DebugString() << ", which is inputs["
+                    << index << "] of " << cnode->DebugString();
+    } else {
+      (void)elements.emplace_back(old_sequence_value);
+      (void)elements_abs.emplace_back(old_sequence_abs->elements()[i]);
+    }
+  }
+
+  auto name = sequence_value->name();
+  auto keys = sequence_value->key();
+  abstract::AbstractBasePtrList key_abs;
+  (void)std::transform(keys.begin(), keys.end(), std::back_inserter(key_abs), [](const ValuePtr &key) {
+    MS_EXCEPTION_IF_NULL(key);
+    return key->ToAbstract();
+  });
+  auto new_sequence_value = std::make_shared<ValueNamedTuple>(name, keys, elements);
+  auto new_input = NewValueNode(new_sequence_value);
+  auto new_sequence_abs = std::make_shared<AbstractNamedTuple>(name, key_abs, elements_abs);
+  std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes = std::make_shared<AnfNodeWeakPtrList>();
+  (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(new_input));
+  new_sequence_abs->set_sequence_nodes(sequence_nodes);
+
+  new_input->set_abstract(new_sequence_abs);
+
+  // Always reset tuple value node's use flags as non-use.
+  SetSequenceNodeElementsUseFlags(new_input, flags);
+  MS_LOG(DEBUG) << "Update ValueNamedTuple, " << old_input->DebugString() << " --> " << new_input->DebugString()
+                << ", which is inputs[" << index << "] of " << cnode->DebugString() << ", flags: " << (*flags);
+  // Keep the node not to release before we purify its abstract.
+  (void)specializer->sequence_abstract_list().emplace_back(std::pair(new_sequence_abs, old_input));
+  for (size_t pos : dead_node_positions) {
+    (void)specializer->dead_node_list().emplace_back(std::pair(new_input, pos));
+  }
+  cnode->set_input(index, new_input);
+}
 }  // namespace
 
 // First elimination.
@@ -859,7 +939,11 @@ void FuncGraphSpecializer::EliminateUnusedSequenceItem(const CNodePtr &cnode) co
   // Purify each Tuple/List ValueNode in CNode.
   for (size_t i = 1; i < cnode->inputs().size(); ++i) {
     if (IsValueNode<ValueTuple>(cnode->input(i))) {
-      PurifySequenceValueNode<ValueTuple, AbstractTuple>(cnode, i, specializer_);
+      if (IsValueNode<ValueNamedTuple>(cnode->input(i))) {
+        PurifyNamedTupleValueNode(cnode, i, specializer_);
+      } else {
+        PurifySequenceValueNode<ValueTuple, AbstractTuple>(cnode, i, specializer_);
+      }
     } else if (IsValueNode<ValueList>(cnode->input(i))) {
       PurifySequenceValueNode<ValueList, AbstractList>(cnode, i, specializer_);
     }
@@ -1110,7 +1194,7 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const CNodePtr &cnode
 
   if (func_abs->context() == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Func context is nullptr NodeInfo: "
-                               << trace::GetDebugInfo(func_graph_->debug_info());
+                               << trace::GetDebugInfoStr(func_graph_->debug_info());
   }
   auto context = GetAnalysisContext(engine_, real_eval, args_abs_list);
   if (context == nullptr) {
@@ -1779,16 +1863,18 @@ AnfNodePtr FuncGraphSpecializer::BuildValueNodeForAbstractFunction(const AnfNode
   if (!value->isa<FuncGraph>() || value->cast_ptr<FuncGraph>()->parent() == nullptr ||
       (IsValueNode<FuncGraph>(origin_node) && IsVisible(func_graph_, value->cast_ptr<FuncGraph>()->parent()))) {
     if (IS_OUTPUT_ON(MsLogLevel::kDebug)) {
-      MS_LOG(DEBUG) << "Specialize non-value to func graph, value: " << value->ToString()
-                    << ", cnode: " << cnode->DebugString() << ", origin_node: " << origin_node->DebugString()
-                    << ", func_graph_: " << func_graph_->ToString();
+      if (cnode != nullptr) {
+        MS_LOG(DEBUG) << "Specialize non-value to func graph, value: " << value->ToString()
+                      << ", cnode: " << cnode->DebugString() << ", origin_node: " << origin_node->DebugString()
+                      << ", func_graph_: " << func_graph_->ToString();
+      }
       if (value->isa<FuncGraph>() && value->cast_ptr<FuncGraph>()->parent() != nullptr) {
         MS_LOG(DEBUG) << "Specialize func graph, " << value->ToString()
                       << " has_parent, is_visible: " << IsVisible(func_graph_, value->cast_ptr<FuncGraph>()->parent());
       }
     }
     return BuildValueNode(value, origin_node, ival);
-  } else if (IsPrimitiveCNode(cnode, prim::kPrimJ) && origin_node->isa<Parameter>() &&
+  } else if (cnode != nullptr && IsPrimitiveCNode(cnode, prim::kPrimJ) && origin_node->isa<Parameter>() &&
              !value->cast_ptr<FuncGraph>()->has_flag(FUNC_GRAPH_FLAG_K_GRAPH)) {
     // Only if J(Parameter=func_graph) and func_graph(aka 'value') is not K graph.
     MS_LOG(DEBUG) << "Specialize the parameter used by J CNode, cnode: " << cnode->DebugString();

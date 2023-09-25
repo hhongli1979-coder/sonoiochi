@@ -1507,7 +1507,8 @@ EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, con
   auto data_args = args_abs_list[0];
   MS_EXCEPTION_IF_NULL(data_args);
   // Not check if the data is from PyExecute CNode.
-  if (!IsPyExecuteData(data_args)) {
+  // Do not check the validity of the attribute in the variable scenario.
+  if (!IsPyExecuteData(data_args) && !raiseutils::HasVariableCondition(fg)) {
     TypePtr data_type = data_args->BuildType();
     MS_EXCEPTION_IF_NULL(data_type);
     auto item_args = args_abs_list[1];
@@ -1540,8 +1541,13 @@ EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, con
   if (point_pos != std::string::npos && getattr_pos == std::string::npos) {
     constexpr auto internal_getattr_owner_str = "__internal_getattr_owner__";
     std::stringstream script_buffer;
-    script_buffer << internal_getattr_owner_str;
-    script_buffer << expr.substr(point_pos);
+    if (expr.substr(point_pos) == ".__ms_iter__") {
+      // Convert iterable object to tuple.
+      script_buffer << "tuple(" << internal_getattr_owner_str << ")";
+    } else {
+      script_buffer << internal_getattr_owner_str;
+      script_buffer << expr.substr(point_pos);
+    }
     const auto script_getattr_str = std::make_shared<StringImm>(script_buffer.str());
     std::vector<ValuePtr> key_list;
     const auto owner_str = std::make_shared<StringImm>(internal_getattr_owner_str);
@@ -1799,7 +1805,7 @@ EvalResultPtr GetEvaluatedValueForNameSpace(const AbstractBasePtrList &args_abs_
     MS_EXCEPTION_IF_NULL(out_conf->node());
     MS_LOG(DEBUG) << "Evaluate " << data_value->ToString() << " attribute: " << item_value->ToString()
                   << ".\nnode: " << out_conf->node()->DebugString() << "\n"
-                  << trace::GetDebugInfo(out_conf->node()->debug_info());
+                  << trace::GetDebugInfoStr(out_conf->node()->debug_info());
     auto res = InterpretGetAttrNode(args_abs_list, out_conf);
     if (res == nullptr) {
       MS_EXCEPTION(AttributeError) << data_value->ToString() << " object has no attribute: " << item_value->ToString();
@@ -1933,7 +1939,7 @@ EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePt
         constexpr auto recursive_level = 3;
         MS_LOG(DEBUG) << "Evaluate " << data_type->ToString() << " attribute: " << item_name
                       << ".\nnode: " << out_conf->node()->DebugString(recursive_level) << "\n"
-                      << trace::GetDebugInfo(out_conf->node()->debug_info());
+                      << trace::GetDebugInfoStr(out_conf->node()->debug_info());
         auto res = InterpretGetAttrNode(args_abs_list, out_conf);
         if (res == nullptr) {
           MS_EXCEPTION(AttributeError) << data_type->ToString() << " object has no attribute: " << item_name;
@@ -2037,22 +2043,20 @@ EvalResultPtr GetFuncAbstractAttr(const AbstractFunctionPtr &data_args, const Ab
 EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
                            const ConfigPtr &data_conf, const AnfNodeConfigPtr &out_conf) {
   // Inputs: namespace and its static function; or class and its member function
-
   constexpr size_t data_index = 0;
   constexpr size_t item_index = 1;
   auto data_args = args_abs_list[data_index];
   auto item_args = args_abs_list[item_index];
   MS_EXCEPTION_IF_NULL(data_args);
   MS_EXCEPTION_IF_NULL(item_args);
-  MS_LOG(DEBUG) << "StaticGetter, data: " << data_args->ToString() << ", item: " << item_args->ToString();
-  ValuePtr item_value = item_args->BuildValue();
-
-  ScopePtr scope = kDefaultScope;
-  if (out_conf != nullptr) {
-    MS_EXCEPTION_IF_NULL(out_conf->node());
-    scope = out_conf->node()->scope();
-  }
+  MS_EXCEPTION_IF_NULL(out_conf);
+  MS_EXCEPTION_IF_NULL(out_conf->node());
+  constexpr auto recursive_level = 2;
+  MS_LOG(DEBUG) << "StaticGetter, data: " << data_args->ToString() << ", item: " << item_args->ToString()
+                << ", node: " << out_conf->node()->DebugString(recursive_level);
+  ScopePtr scope = out_conf->node()->scope();
   ScopeGuard scope_guard(scope);
+  ValuePtr item_value = item_args->BuildValue();
   MS_EXCEPTION_IF_NULL(item_value);
   if (item_value->isa<ValueAny>()) {
     MS_LOG(INTERNAL_EXCEPTION) << "The value of the attribute could not be inferred: " << item_value->ToString();
@@ -2115,11 +2119,11 @@ TypePtr GetAnnotationType(const AnfNodePtr &node, const AbstractBasePtrList &arg
   fallback::FormatedVariableTypeFunc func = [&node, &args_abs_list](const std::string &type_var_str) -> TypePtr {
     // For PyInterpret, the args[1] is global dict, and the args[2] is local dict.
     // For PyExecute, the args[1] is local dict keys, and the args[2] is local dict values.
+    ValuePtr type_value = nullptr;
     const auto &keys_tuple_abs = args_abs_list[1];
     MS_EXCEPTION_IF_NULL(keys_tuple_abs);
     const auto &keys_tuple = keys_tuple_abs->BuildValue();
     const auto &keys = dyn_cast<ValueSequence>(keys_tuple);
-    ValuePtr type_value = nullptr;
     bool is_py_execute = (keys != nullptr);
     if (is_py_execute) {  // PyExecute.
       bool found = false;
@@ -2221,14 +2225,14 @@ TypePtr GetLocalArgsUniqueDtype(const AnfNodePtr &node, const AbstractBasePtrLis
       MS_EXCEPTION_IF_NULL(node);
       MS_LOG(INFO) << "Tensor dtype found, set as unique dtype: " << dtype->ToString()
                    << ", node: " << node->DebugString() << "\n\n"
-                   << trace::GetDebugInfo(node->debug_info());
+                   << trace::GetDebugInfoStr(node->debug_info());
       res = dtype;
       return true;
     }
     if (res != dtype) {
       MS_EXCEPTION_IF_NULL(node);
       MS_LOG(INFO) << "More than one tensor dtype found, not set unique dtype. node: " << node->DebugString() << "\n\n"
-                   << trace::GetDebugInfo(node->debug_info());
+                   << trace::GetDebugInfoStr(node->debug_info());
       return false;
     }
     return true;
@@ -2260,7 +2264,7 @@ TypePtr GetLocalArgsUniqueDtype(const AnfNodePtr &node, const AbstractBasePtrLis
 
   if (res != nullptr) {
     MS_LOG(INFO) << "Apply unique dtype: " << res->ToString() << " to node: " << node->DebugString() << "\n\n"
-                 << trace::GetDebugInfo(node->debug_info());
+                 << trace::GetDebugInfoStr(node->debug_info());
   }
   return res;
 }
@@ -2579,9 +2583,9 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
                        << "' to be nonconstant. To convert to PyExecute() afterwards";
           non_const_err_ = true;
         } else {
-          MS_EXCEPTION(ValueError) << "When using JIT Fallback to handle script '" << script
+          MS_EXCEPTION(ValueError) << "When handling script '" << script << " in graph mode"
                                    << "', the inputs should be constant, but found variable '" << py_data_name
-                                   << "' to be nonconstant.";
+                                   << "' to be nonconstant. Try to set jit_syntax_level to LAX.";
         }
       }
     }
@@ -2622,11 +2626,29 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     auto params = py::tuple(params_size - 1);
 
     // Make the global parameters.
-    auto global_dict = dyn_cast<AbstractDictionary>(args_abs_list[1]);  // Global parameters dict.
-    if (global_dict == nullptr) {
-      MS_EXCEPTION_IF_NULL(args_abs_list[1]);
-      MS_LOG(INTERNAL_EXCEPTION) << "The second argument should be a dictionary, but got "
+    MS_EXCEPTION_IF_NULL(args_abs_list[1]);
+    // Get global parameters dict from InterpretedObject.
+    auto global_dict_scalar = dyn_cast<AbstractScalar>(args_abs_list[1]);
+    if (global_dict_scalar == nullptr) {
+      MS_LOG(INTERNAL_EXCEPTION) << "The second argument should be a scalar(InterpretedObject), but got "
                                  << args_abs_list[1]->ToString();
+    }
+    auto global_dict_scalar_value = global_dict_scalar->BuildValue();
+    MS_EXCEPTION_IF_NULL(global_dict_scalar_value);
+    auto global_dict_interpreted = dyn_cast<parse::InterpretedObject>(global_dict_scalar_value);
+    MS_EXCEPTION_IF_NULL(global_dict_interpreted);
+    const py::object &global_params_dict_obj = global_dict_interpreted->obj();
+    MS_LOG(DEBUG) << "Convert global dict: " << py::str(global_params_dict_obj);
+    ValuePtr globals_converted_value = nullptr;
+    if (!parse::ConvertData(global_params_dict_obj, &globals_converted_value)) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Convert data failed";
+    }
+    MS_EXCEPTION_IF_NULL(globals_converted_value);
+    // Filter global parameters dict.
+    auto global_dict = dyn_cast<AbstractDictionary>(globals_converted_value->ToAbstract());
+    if (global_dict == nullptr) {
+      MS_LOG(INTERNAL_EXCEPTION) << "The second argument should be a dictionary, but got "
+                                 << globals_converted_value->ToAbstract()->ToString();
     }
     auto filtered_global_dict = FilterParameters(global_dict);
     MS_LOG(DEBUG) << "arg_1, global_dict: " << global_dict->ToString()
@@ -2636,7 +2658,6 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     py::object global_params_dict = ValueToPyData(global_dict_value);
     MS_LOG(DEBUG) << "arg_1, python global_params_dict: " << global_dict_value->ToString() << " -> "
                   << py::str(global_params_dict);
-
     // Add global python function to global_params_dict.
     AddGlobalPythonFunction(global_dict, &global_params_dict);
     params[0] = global_params_dict;
@@ -2658,7 +2679,6 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     MS_LOG(DEBUG) << "arg_2, python local_params_dict: " << local_dict_value->ToString() << " -> "
                   << py::str(local_params_dict);
     params[1] = local_params_dict;
-
     CheckInterpretInput(filtered_local_dict, script);
 
     return params;

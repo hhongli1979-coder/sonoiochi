@@ -42,6 +42,7 @@ class CPUDeviceContext;
 }  // namespace cpu
 namespace ascend {
 class AscendKernelRuntime;
+class AscendRuntimeCore;
 class AscendMemoryManager;
 class AscendDeviceContext;
 #ifndef ENABLE_SECURITY
@@ -155,6 +156,8 @@ class DeviceAddress : public mindspore::DeviceSync {
 
   const std::string &format() const { return format_; }
   void set_format(const std::string &format) { format_ = format; }
+  const std::string &padding_type() const { return padding_type_; }
+  void set_padding_type(const std::string &padding_type) { padding_type_ = padding_type; }
   TypeId type_id() const { return type_id_; }
   bool from_mem_pool() const { return from_mem_pool_; }
   void set_from_mem_pool(bool from_mem_pool) { from_mem_pool_ = from_mem_pool; }
@@ -288,8 +291,6 @@ class DeviceAddress : public mindspore::DeviceSync {
   std::pair<AnfNodeWeakPtr, size_t> node_index() const { return node_index_; }
   void set_deleter(const std::function<void(uint8_t *)> &deleter) { deleter_ = deleter; }
   std::function<void(uint8_t *)> deleter() const { return deleter_; }
-  void set_is_view(bool is_view) { is_view_ = is_view; }
-  bool is_view() { return is_view_; }
 
   using SyncUserDataHandler = void (*)(DeviceAddress *const device_address);
   // For output of pyexecute kernel, the input data is stored in user data and the handler is used to sync data from
@@ -304,12 +305,12 @@ class DeviceAddress : public mindspore::DeviceSync {
   mutable void *ptr_{nullptr};
   size_t size_{0};
   string format_{"DefaultFormat"};
+  std::string padding_type_;
   TypeId type_id_{kNumberTypeFloat16};
   mutable bool from_mem_pool_{false};
   uint8_t *communication_ptr_{nullptr};
   ShapeVector host_shape_{};
   ShapeVector device_shape_{};
-  bool is_view_{false};
   // {node, out_index}
   std::pair<AnfNodeWeakPtr, size_t> node_index_{AnfNodePtr(nullptr), 0};
   // The DeviceAddress is held by ValueNodes. These ValueNodes are outputs of forward network.
@@ -350,6 +351,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   friend class mindspore::device::gpu::GPUMemoryManager;
   friend class mindspore::device::gpu::GPUDeviceContext;
   friend class mindspore::device::ascend::AscendKernelRuntime;
+  friend class mindspore::device::ascend::AscendRuntimeCore;
   friend class mindspore::device::ascend::AscendMemoryManager;
   friend class mindspore::device::ascend::AscendDeviceContext;
 #ifndef ENABLE_SECURITY

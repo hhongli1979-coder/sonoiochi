@@ -450,7 +450,13 @@ void ForwardExecutor::DispatchBackendTask(const FrontendOpRunInfoPtr &op_run_inf
 
 void ForwardExecutor::CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr &op_run_info,
                                                       const tensor::TensorPtr &input_tensor, const size_t &input_idx,
-                                                      bool enable_async) {
+                                                      bool enable_async, bool need_wait) {
+  if (need_wait) {
+    auto device_address = input_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(device_address);
+    device_address->set_is_view(true);
+    return;
+  }
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {op_run_info->base_op_run_info.device_target, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context);
@@ -513,12 +519,11 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
     op_run_info->base_op_run_info.abstract = std::make_shared<abstract::AbstractTuple>(abs_list);
   }
   UpdateOutputStubNodeAbs(op_run_info);
+  CreateInputAddressForViewOp(view_input_tensor, op_run_info, 0);
 
   for (size_t i = 0; i < storage_infos.size(); i++) {
     MS_LOG(INFO) << "View op " << op_run_info->base_op_run_info.op_name << ", i:" << i
                  << ", storage_info:" << storage_infos[i]->ToString();
-
-    CreateInputAddressForViewOp(view_input_tensor, op_run_info, i);
     CreateViewOutputTensor(op_run_info, view_input_tensor, storage_infos[i]);
   }
 
@@ -828,7 +833,6 @@ VectorRef ForwardExecutor::RunOpBackendInner(const FrontendOpRunInfoPtr &op_run_
   MS_EXCEPTION_IF_NULL(op_run_info);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, true);
 
   VectorRef outputs;
@@ -866,7 +870,10 @@ compile::MindRTBackendPtr ForwardExecutor::GetMindRtBackend(const string &cur_de
   if (iter != mindrt_backends_.end()) {
     return iter->second;
   } else {
-    auto backend = std::make_shared<compile::MindRTBackend>("ms", cur_device_target, device_id_);
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    auto backend = std::make_shared<compile::MindRTBackend>("ms", cur_device_target, device_id);
     MS_EXCEPTION_IF_NULL(backend);
     mindrt_backends_[cur_device_target] = backend;
     return backend;
@@ -1076,39 +1083,52 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,
 void ForwardExecutor::CreateInputAddressForViewOp(const tensor::TensorPtr &input_tensor,
                                                   const FrontendOpRunInfoPtr &op_run_info, const size_t &input_idx) {
   MS_EXCEPTION_IF_NULL(input_tensor);
-  auto check_device_address = [&]() {
-    return input_tensor->address_future() != nullptr || input_tensor->device_address() != nullptr;
+  auto check_view_device_address = [&input_tensor]() {
+    if (input_tensor->address_future() == nullptr && input_tensor->device_address() != nullptr) {
+      input_tensor->device_address()->set_is_view(true);
+      return true;
+    }
+    return false;
   };
-  if (check_device_address()) {
+  if (check_view_device_address()) {
     return;
   }
-  backend_queue_->Wait();
-  if (check_device_address()) {
+  if (input_tensor->address_future() == nullptr) {
+    runtime::OpExecutor::GetInstance().WaitAll();
+  }
+  if (check_view_device_address()) {
     return;
   }
 
   MS_LOG(DEBUG) << "Input_tensor address is nullptr, need create address.";
   if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
-    DeviceAddressPromisePtr promise =
-      std::make_unique<DeviceAddressPromise>(std::promise<DeviceAddressFutureDataPtr>());
-    auto future = promise->GetFuture();
-    auto device_address_future = std::make_shared<DeviceAddressFuture>(std::move(future));
-    input_tensor->set_address_future(device_address_future);
-    (void)op_run_info->device_sync_promises.emplace_back(std::move(promise));
-    DispatchAllocateMemTask(op_run_info, input_tensor, input_idx);
+    if (input_tensor->address_future() != nullptr) {
+      DispatchAllocateMemTask(op_run_info, input_tensor, input_idx, true);
+    } else {
+      DeviceAddressPromisePtr promise =
+        std::make_unique<DeviceAddressPromise>(std::promise<DeviceAddressFutureDataPtr>());
+      auto future = promise->GetFuture();
+      auto device_address_future = std::make_shared<DeviceAddressFuture>(std::move(future));
+      input_tensor->set_address_future(device_address_future);
+      (void)op_run_info->device_sync_promises.emplace_back(std::move(promise));
+      DispatchAllocateMemTask(op_run_info, input_tensor, input_idx, false);
+    }
   } else {
+    // Sync address_future is nullptr
     CreateDeviceAddressForViewInput(op_run_info, input_tensor, input_idx, false);
   }
 }
 
 void ForwardExecutor::DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run_info,
-                                              const tensor::TensorPtr &input_tensor, const size_t &input_idx) {
+                                              const tensor::TensorPtr &input_tensor, const size_t &input_idx,
+                                              bool need_wait) {
   static auto alloc_mem_func = [this](const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
-                                      const size_t &input_idx) {
-    CreateDeviceAddressForViewInput(op_run_info, input_tensor, input_idx, true);
+                                      const size_t &input_idx, bool need_wait) {
+    CreateDeviceAddressForViewInput(op_run_info, input_tensor, input_idx, true, need_wait);
   };
 
-  auto view_task = std::make_shared<AllocViewMemBackendTask>(alloc_mem_func, op_run_info, input_tensor, input_idx);
+  auto view_task =
+    std::make_shared<AllocViewMemBackendTask>(alloc_mem_func, op_run_info, input_tensor, input_idx, need_wait);
   backend_queue_->Push(view_task);
 }
 

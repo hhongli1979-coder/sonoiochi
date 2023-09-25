@@ -238,7 +238,8 @@ def arange(start=0, end=None, step=1, *, dtype=None):
     if start.shape != () or end.shape != () or step.shape != ():
         raise ValueError(f"For arange, the input args must be a TensorScalar,"
                          f" but got start shape:{start.shape}, end shape:{end.shape}, step shape:{step.shape}")
-    data = P.Range()(start, end, step)
+    range_op = _get_cache_prim(P.Range)()
+    data = range_op(start, end, step)
     if dtype is not None:
         data = cast_(data, dtype)
     return data
@@ -4098,6 +4099,7 @@ def slice_scatter(input, src, axis=0, start=None, end=None, step=1):
         Tensor after embedding, has the same shape and type as `input` .
 
     Raises:
+        ValueError: The shape of `src` is not the same as the shape of `input` slice.
         TypeError: If `input` is not a Tensor.
         TypeError: If `src` is not a Tensor.
         TypeError: If `axis` or `step` is not an integer.
@@ -4126,23 +4128,13 @@ def slice_scatter(input, src, axis=0, start=None, end=None, step=1):
     for _ in builtins.range(axis):
         index_tensor = index_tensor.expand_dims(0)
 
-    if index_shape == src_shape:
-        for _ in builtins.range(input_rank - axis - 1):
-            index_tensor = index_tensor.expand_dims(-1)
-        index_tensor = index_tensor.broadcast_to(src.shape)
-        return tensor_scatter_elements(input, axis=axis, indices=index_tensor, updates=src)
-
-    for _ in builtins.range(axis):
-        src = src.expand_dims(0)
-    if axis == input_rank - 1:
-        src = src.broadcast_to(input.shape[0:axis] + src_shape)
-    else:
-        for _ in builtins.range(len(src_shape)):
-            index_tensor = index_tensor.expand_dims(-1)
-        src = src.broadcast_to(input.shape[0:axis] + (len(index),) + src_shape)
+    if index_shape != src_shape:
+        raise ValueError(f"For slice_scatter, src shape should be equal to the slice size,"
+                         f"but got src shape {src_shape} and slice shape {index_shape}")
+    for _ in builtins.range(input_rank - axis - 1):
+        index_tensor = index_tensor.expand_dims(-1)
     index_tensor = index_tensor.broadcast_to(src.shape)
-    output = tensor_scatter_elements(input, axis=axis, indices=index_tensor, updates=src)
-    return output
+    return tensor_scatter_elements(input, axis=axis, indices=index_tensor, updates=src)
 
 
 def select_scatter(input, src, axis, index):
@@ -4159,6 +4151,7 @@ def select_scatter(input, src, axis, index):
         Tensor after embedding, has the same shape and type as `input` .
 
     Raises:
+        ValueError: The shape of `src` is not the same as the shape scattered over `input` .
         TypeError: If `input` is not a Tensor.
         TypeError: If `src` is not a Tensor.
         TypeError: If `axis` or `index` is not an integer.
@@ -4180,6 +4173,9 @@ def select_scatter(input, src, axis, index):
           [0. 0. 0.]]]
     """
     src = src.expand_dims(axis=axis)
+    x_rank = input.ndim
+    axis = axis if axis >= 0 else axis + x_rank
+    index = index if index >= 0 else index + x_rank
     return slice_scatter(input, src, axis, start=index, end=index + 1)
 
 
@@ -4448,7 +4444,7 @@ def matrix_diag(x, k=0, num_rows=-1, num_cols=-1, padding_value=0, align="RIGHT_
     return matrix_diag_v3(x, k, num_rows, num_cols, padding_value)
 
 
-def matrix_diag_part(x, k=0, padding_value=0, align="RIGHT_LEFT"):
+def matrix_diag_part(x, k, padding_value, align="RIGHT_LEFT"):
     r"""
     Returns the diagonal part of input tensor.
     Returns a tensor with the k[0]-th to k[1]-th diagonals of `x`. Some diagonals are shorter than
@@ -4456,13 +4452,13 @@ def matrix_diag_part(x, k=0, padding_value=0, align="RIGHT_LEFT"):
 
     Args:
         x (Tensor): The input Tensor with rank r, where r >= 2.
-        k (Union[int, Tensor], optional): A Tensor of type int32. Diagonal offset(s). Positive value means
+        k (Tensor): A Tensor of type int32. Diagonal offset(s). Positive value means
             superdiagonal, 0 refers to the main diagonal, and negative value means subdiagonals. k can be
             a single integer (for a single diagonal) or a pair of integers specifying the low and high ends
             of a matrix band. k[0] must not be larger than k[1]. The value of k has restructions, meaning
-            value of k must be in (-x.shape[-2], x.shape[-1]). Default: ``0``.
-        padding_value (Union[int, float, Tensor], optional): A Tensor with only one value. Have the same dtype as x.
-            The number to fill the area outside the specified diagonal band. Default: ``0`` .
+            value of k must be in (-x.shape[-2], x.shape[-1]).
+        padding_value (Tensor): A Tensor with only one value. Have the same dtype as x.
+            The number to fill the area outside the specified diagonal band.
         align (str, optional): An optional string from: ``"RIGHT_LEFT"`` , ``"LEFT_RIGHT"`` ,
             ``"LEFT_LEFT"`` , ``"RIGHT_RIGHT"`` . Align is a string specifying how superdiagonals and subdiagonals
             should be aligned, respectively. ``"RIGHT_LEFT"`` aligns superdiagonals to the right (left-pads the row)
@@ -6149,7 +6145,8 @@ def max(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylin
 
     Args:
         input (Tensor): The input tensor, can be any dimension. Complex tensor is not supported for now.
-        axis (int): The dimension to reduce. Default: ``None`` .
+        axis (int): The dimension to reduce. When `axis` is ``None``, computing the maximum value of all elements
+            in `input` .Default: ``None`` .
         keepdims (bool): Whether to reduce dimension, if true, the output will keep same dimension with the input,
             the output will reduce dimension if false. Default: ``False`` .
 
@@ -6185,9 +6182,14 @@ def max(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylin
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
-        >>> output, index,  = ops.max(x, keepdims=True)
+        >>> output, index = ops.max(x)
         >>> print(output, index)
         0.7 0
+        >>> y = Tensor(np.array([[0.0, 0.3, 0.4, 0.5, 0.1],
+        ...                      [3.2, 0.4, 0.1, 2.9, 4.0]]), mindspore.float32)
+        >>> output, index = ops.max(y, axis=0, keepdims=True)
+        >>> print(output, index)
+        [[3.2 0.4 0.4 2.9 4. ]] [[1 1 0 1 1]]
     """
     if not input.shape:
         return (input, Tensor(0, dtype=mstype.int32))
@@ -6745,7 +6747,7 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
         A Tensor, with same type as `input` . And its shape is as described above.
 
     Raises:
-        TypeError: If any data type of `kernel_size`, `stride`, `dilation`, `kernel_size` is not int, tuple or list.
+        TypeError: If any data type of `kernel_size`, `stride`, `dilation`, `padding` is not int, tuple or list.
         ValueError: If `kernel_size`, `dilation`, `stride` value is not
             greater than zero or elements number more than `2`.
         ValueError: If `padding` value is less than zero.
@@ -6845,8 +6847,9 @@ def diagonal(input, offset=0, dim1=0, dim2=1):
 
     e = _get_cache_prim(P.Eye)()(n, m, dtype)
     if offset >= m or offset <= -n:
-        e = F.fill(dtype, (n, m), 0)
-    elif offset != 0:
+        zero_shape = x_shape[:-2] + (0,)
+        return ops.zeros(zero_shape, dtype)
+    if offset != 0:
         e = e.astype(mstype.float32)
         if offset > 0:
             e_left = F.fill(mstype.float32, (n, offset), 0)

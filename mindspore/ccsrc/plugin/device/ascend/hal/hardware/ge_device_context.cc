@@ -46,10 +46,23 @@ namespace ascend {
 namespace {
 constexpr auto kOpDebugConfigFile = "ge_op_debug_config.ini";
 constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
+
+bool IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    return false;
+  }
+  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  return std::any_of(nodes.begin(), nodes.end(), [](const AnfNodePtr &node) {
+    if (node == nullptr || common::AnfAlgo::IsCallNode(node)) {
+      return false;
+    }
+    return common::AnfAlgo::IsDynamicShape(node);
+  });
+}
 }  // namespace
 
 bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
-  if (IsDynamicShapeGraph(func_graph)) {
+  if (IsDynamicShapeFuncGraph(func_graph)) {
     bool all_support = true;
     auto mng = func_graph->manager();
     MS_EXCEPTION_IF_NULL(mng);
@@ -96,6 +109,20 @@ void GeDeviceContext::Initialize() {
   }
 
   MS_LOG(DEBUG) << "Start initialize...";
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  // set overflow mode in ascend910b
+  const auto &soc_version = ms_context->ascend_soc_version();
+  if (soc_version == "ascend910b") {
+    bool is_infnan = (common::GetEnv("MS_ASCEND_CHECK_OVERFLOW_MODE") == "INFNAN_MODE");
+    if (is_infnan) {
+      auto mode = aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_INFNAN;
+      auto ret = aclrtSetDeviceSatMode(mode);
+      if (ret != ACL_SUCCESS) {
+        MS_LOG(EXCEPTION) << "aclrtSetDeviceSatMode failed";
+      }
+    }
+  }
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
   if (common::IsEnableRefMode()) {
@@ -108,8 +135,6 @@ void GeDeviceContext::Initialize() {
     GetKernelExecutor(true)->Initialize();
   }
 
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
   int32_t is_heterogenous = 0;
   (void)rtGetIsHeterogenous(&is_heterogenous);
@@ -170,10 +195,10 @@ void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
 void UseOpDebugConfig(std::map<std::string, std::string> *ge_options) {
   auto op_debug_config = common::GetEnv("MS_COMPILER_OP_DEBUG_CONFIG");
   if (!op_debug_config.empty()) {
-    auto config_path = kernel::tbe::TbeUtils::GetOpDebugPath();
+    auto config_path = Common::GetCompilerCachePath();
     DIR *dir = opendir(config_path.c_str());
     if (dir == nullptr) {
-      auto ret = mkdir(config_path.c_str(), S_IRWXG | S_IRWXU);
+      auto ret = mkdir(config_path.c_str(), S_IRWXU);
       if (ret != 0) {
         MS_LOG(INFO) << "kernel dir: " << config_path << "not exist";
         return;
@@ -419,8 +444,10 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
   auto env_rank_id = common::GetEnv("RANK_ID");
   auto env_device_id = std::to_string(inst_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   auto env_cluster_info = common::GetEnv("HELP_CLUSTER");
-  if (!(env_table_file.empty() || env_rank_id.empty()) || !(env_cluster_info.empty() || env_rank_id.empty()) ||
-      hccl::HcclAdapter::GetInstance().UseHcclCM()) {
+  auto enable_hccl = inst_context->get_param<bool>(MS_CTX_ENABLE_HCCL);
+  if (enable_hccl &&
+      (!(env_table_file.empty() || env_rank_id.empty()) || !(env_cluster_info.empty() || env_rank_id.empty()) ||
+       hccl::HcclAdapter::GetInstance().UseHcclCM())) {
     MS_LOG(INFO) << "Initialize Ge for distribute parameter";
     if (!env_table_file.empty()) {
       MS_LOG(INFO) << "Use hccl, make sure hccl lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";

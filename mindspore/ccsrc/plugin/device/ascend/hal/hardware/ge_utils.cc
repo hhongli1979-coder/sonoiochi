@@ -18,6 +18,7 @@
 
 #include <tuple>
 #include <utility>
+#include "include/common/utils/anfalgo.h"
 #include "include/transform/graph_ir/types.h"
 #include "include/transform/graph_ir/utils.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -181,6 +182,7 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   if (export_air) {
     MS_LOG(INFO) << "Set DfGraphConvertor training : false";
     transform::SetTraining(converter, false);
+    transform::SetExportAir(converter, true);
     is_train = false;
   }
   transform::BuildGraph(anf_graph->ToString(), converter, init_inputs_map);

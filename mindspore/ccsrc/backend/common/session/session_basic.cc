@@ -160,7 +160,6 @@ BaseRef CreateNodeOutputTensor(const session::KernelWithIndex &node_output_pair,
     tensor = std::make_shared<tensor::Tensor>(type_id, shape);
   }
   MS_EXCEPTION_IF_NULL(tensor);
-  tensor->set_padding_type(AnfAlgo::GetOutputReshapeType(node, output_index));
   if (is_internal_output) {
     tensor->set_sync_status(kNoNeedSync);
   } else {
@@ -227,7 +226,7 @@ ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, 
     kernel_build_info_builder->SetOutputsDeviceType(std::vector<TypeId>{param_init_data_type});
   } else {
     kernel_build_info_builder->SetOutputsDeviceType(std::vector<TypeId>{device_address->type_id()});
-    kernel_build_info_builder->SetOutputsReshapeType({input_tensor->padding_type()});
+    kernel_build_info_builder->SetOutputsReshapeType({device_address->padding_type()});
     kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{device_address->format()});
     AnfAlgo::SetOutputAddr(device_address, 0, param.get());
   }
@@ -1126,6 +1125,24 @@ void SessionBasic::SetSummaryNodesForAllGraphs(KernelGraph *graph, const std::ve
   RecurseSetSummaryNodes(graph, all_graphs, &summary);
   graph->set_summary_nodes(summary);
   MS_LOG(INFO) << "The total summary nodes is: " << summary.size();
+}
+
+void SessionBasic::RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph) {
+  MS_LOG(INFO) << "Recurse set summary nodes for all graphs in graph: " << graph->graph_id() << " start";
+  MS_EXCEPTION_IF_NULL(graph);
+  SetSummaryNodes(graph);
+  auto &summary_nodes = graph->summary_nodes();
+  std::map<std::string, std::pair<AnfNodePtr, int>> summary;
+  summary.insert(summary_nodes.cbegin(), summary_nodes.cend());
+  auto &child_graphs = graph->child_graph_order();
+  for (auto &child_graph : child_graphs) {
+    SetSummaryNodes(child_graph.lock().get());
+    auto &child_graph_summary = child_graph.lock()->summary_nodes();
+    summary.insert(child_graph_summary.cbegin(), child_graph_summary.cend());
+    RecurseSetSummaryNodesForAllGraphs(child_graph.lock().get());
+  }
+  graph->set_summary_nodes(summary);
+  MS_LOG(INFO) << "The total summary nodes is: " << summary.size() << " for graph: " << graph->graph_id();
 }
 
 void SessionBasic::SetSummaryNodes(KernelGraph *graph) {

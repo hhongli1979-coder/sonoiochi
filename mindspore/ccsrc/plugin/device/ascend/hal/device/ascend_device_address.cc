@@ -28,7 +28,6 @@
 #include "runtime/device/convert_tensor_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "plugin/device/ascend/hal/hardware/ascend_device_context.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_dma_handle.h"
 #include "ir/dtype/type.h"
@@ -433,10 +432,12 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const
     if (!sync_ok) {
       MS_LOG(ERROR) << "Trans data type failed.";
       launch_transdata_->FreeDeviceMem();
+      launch_transdata_ = nullptr;
       return false;
     }
   }
   launch_transdata_->FreeDeviceMem();
+  launch_transdata_ = nullptr;
   return sync_ok;
 }
 

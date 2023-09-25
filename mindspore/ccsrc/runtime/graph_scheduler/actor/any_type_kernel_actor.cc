@@ -300,7 +300,7 @@ TypeId GetElementType(const abstract::AbstractBasePtr &abstract) {
     const auto &sequence_abs = abstract->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(sequence_abs);
     if (sequence_abs->dynamic_len() || sequence_abs->elements().empty() || sequence_abs->elements()[0] == nullptr) {
-      MS_LOG(ERROR) << "Invalid abstract:" << abstract->ToString();
+      MS_LOG(INFO) << "Invalid abstract:" << abstract->ToString();
       return TypeId::kNumberTypeInt64;
     }
     return GetElementType(sequence_abs->elements()[0]);
@@ -395,6 +395,19 @@ void AnyTypeKernelActor::RunForGraphInput(OpContext<DeviceTensor> *const context
       actors = transform_func_(graph(), new_graph, device_contexts()[0]);
       actors_[current_data_type_] = actors;
       schedule_func_(actors);
+
+      for (const auto &node_pair : new_graph->front_backend_anf_map()) {
+        MS_EXCEPTION_IF_NULL(node_pair.first);
+        if (!node_pair.first->isa<CNode>()) {
+          continue;
+        }
+        MS_LOG(WARNING) << "Check for node:" << node_pair.first->DebugString();
+        const auto &cnode = node_pair.first->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(cnode);
+        if (cnode->HasAttr(kAttrReplaceRealKernelInBackend)) {
+          cnode->EraseAttr(kAttrReplaceRealKernelInBackend);
+        }
+      }
     } catch (const std::exception &e) {
       MsException::Instance().SetException();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
@@ -509,8 +522,8 @@ void AnyTypeKernelActor::UpdataDynamicShapeParameterForGraphOutput(OpContext<Dev
     if (real_output_index >= graph_ouput_device_tensors_.size() ||
         graph_ouput_device_tensors_[real_output_index] == nullptr ||
         graph_ouput_device_tensors_[real_output_index]->user_data() == nullptr) {
-      MS_LOG(ERROR) << "Invalid output index:" << real_output_index << " by output node:" << node->DebugString()
-                    << " index:" << index << " for graph:" << graph()->ToString();
+      MS_LOG(INFO) << "Invalid output index:" << real_output_index << " by output node:" << node->DebugString()
+                   << " index:" << index << " for graph:" << graph()->ToString();
       continue;
     }
     const auto &user_data_obj =
