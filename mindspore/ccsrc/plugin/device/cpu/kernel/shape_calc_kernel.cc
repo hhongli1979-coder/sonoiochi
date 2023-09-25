@@ -54,6 +54,16 @@ int ShapeCalcCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
       MS_LOG(EXCEPTION) << "For ShapeCalc output should be int64, but got " << TypeIdToString(type_id);
     }
   }
+  if (ret == KRET_UNKNOWN_OUT_SHAPE) {
+    // It is just a temporary modification.
+    // Formal modification, you need to synchronize the master branch.
+    output_size_list_.clear();
+    constexpr size_t kMaxDim = 8;
+    for (size_t i = 0; i < outputs.size(); ++i) {
+      output_size_list_.push_back(kMaxDim * sizeof(int64_t));
+    }
+    return KRET_OK;
+  }
   return ret;
 }
 
