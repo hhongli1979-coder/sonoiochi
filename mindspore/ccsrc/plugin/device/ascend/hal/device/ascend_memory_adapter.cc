@@ -330,11 +330,11 @@ size_t AscendMemAdapter::GetDeviceMemSizeFromContext() const {
 }
 
 const size_t AscendMemAdapter::GetMmapRoundUpAlignSize(size_t input_size) const {
-  return ((input_size + kAscendMmapAlignSize - 1) / kAscendMmapAlignSize) * kAscendMmapAlignSize;
+  return (input_size + kAscendMmapAlignSize - 1) & ~(kAscendMmapAlignSize - 1);
 }
 
 const size_t AscendMemAdapter::GetMmapRoundDownAlignSize(size_t input_size) const {
-  return (input_size / kAscendMmapAlignSize) * kAscendMmapAlignSize;
+  return input_size & ~(kAscendMmapAlignSize - 1);
 }
 
 size_t AscendMemAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size) const {
