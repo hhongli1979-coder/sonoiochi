@@ -2725,29 +2725,24 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   FunctionBlockPtr after_block = nullptr;
   auto block_fg = block->func_graph();
   MS_EXCEPTION_IF_NULL(block_fg);
-  if (!is_bool_const_cond || is_true_cond) {
-    TraceGuard guard(std::make_shared<TraceIfStmtTrueBranch>(block_fg->debug_info()));
-    true_block = MakeFunctionBlock();
-    MS_LOG(DEBUG) << "Make true branch, " << true_block->ToString();
-  }
-  if (!is_bool_const_cond || !is_true_cond) {
-    TraceGuard guard(std::make_shared<TraceIfStmtFalseBranch>(block_fg->debug_info()));
-    false_block = MakeFunctionBlock();
-    MS_LOG(DEBUG) << "Make false branch, " << false_block->ToString();
-  }
-
   if (!is_bool_const_cond) {
+    {
+      TraceGuard guard(std::make_shared<TraceIfStmtTrueBranch>(block_fg->debug_info()));
+      true_block = MakeFunctionBlock();
+      MS_LOG(DEBUG) << "Make true branch, " << true_block->ToString();
+    }
+    {
+      TraceGuard guard(std::make_shared<TraceIfStmtFalseBranch>(block_fg->debug_info()));
+      false_block = MakeFunctionBlock();
+      MS_LOG(DEBUG) << "Make false branch, " << false_block->ToString();
+    }
     MakeConditionBlocks(block, true_block, false_block);
   } else if (is_true_cond) {
     MS_LOG(DEBUG) << "Connect true branch, " << true_block->ToString();
-    block->Jump(true_block, {});
-    true_block->Mature();
-    true_block->UpdateGlobalPyParam(block->global_py_params());
+    true_block = block;
   } else {  // !is_true_cond
     MS_LOG(DEBUG) << "Connect false branch, " << false_block->ToString();
-    block->Jump(false_block, {});
-    false_block->Mature();
-    false_block->UpdateGlobalPyParam(block->global_py_params());
+    false_block = block;
   }
 
   {
