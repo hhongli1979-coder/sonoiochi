@@ -33,6 +33,7 @@
 #include "mindspore/core/ops/image_ops.h"
 #include "mindspore/core/ops/array_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 
@@ -168,6 +169,8 @@ std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode) {
     }
   } else if (ori.empty()) {
     MS_LOG(DEBUG) << "Not find infer function GetValueDependArgIndices, prim name: " << prim_name;
+    // if not found in infer, consider all the non-tensor inputs as value depend args.
+    ori = ops::GetInputDependValueList(primitive);
   }
   if (ori.empty()) {
     return ori;
@@ -183,7 +186,8 @@ std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode) {
 PrimitiveEvalImplMap *GetPrimitiveInferMapPtr() {
   static PrimitiveEvalImplMap prim_eval_implement_map{
     // core/ops infer
-    // Do not add anything in this initializer anymore since it will be removed soon, core/ops prim should register its
+    // Do not add anything in this initializer anymore since it will be removed soon, core/ops prim should register
+    // its
     // infer in its cc file.
   };
   return &prim_eval_implement_map;

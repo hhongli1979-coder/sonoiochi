@@ -1025,7 +1025,8 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     if (!MallocForKernelInput(runtime_info, device_context, node)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel input failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
-    auto inputs = CreateKernelInputAddress(runtime_info, node);
+    auto inputs = GetInputKernelTensors(runtime_info, node);
+    auto outputs = GetOutputKernelTensors(runtime_info);
     if (is_dynamic_shape) {
       InferNodeRealShape(node);
       auto args = kernel::GetArgsFromCNode(node);
@@ -1035,14 +1036,18 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
         ProfilerManager::GetInstance()->SetNetDynamicShapeStatus();
       }
 #endif
-    }
-
-    auto workspaces = CreateKernelWorkspaceAddress(runtime_info, device_context, node, is_dynamic_shape);
-
+    } else if (common::AnfAlgo::IsDynamicValue(node))) {
+        // If not dynamic shape but skip resize in compile time (value depend input is unknown in compile stage).
+        auto kernel_mod = runtime_info->GetKernelMod();
+        MS_EXCEPTION_IF_NULL(kernel_mod);
+        if (kernel_mod->Resize(inputs, outputs) == static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
+          MS_LOG(EXCEPTION) << "Node " << node->fullname_with_scope() << " Resize failed.";
+        }
+      }
+    auto workspaces = GetWorkspaceKernelTensors(runtime_info, device_context, node, is_dynamic_shape);
     if (!MallocForKernelOutput(runtime_info, node, device_context)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel output failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
-    auto outputs = CreateKernelOutputAddress(runtime_info);
     const size_t stream_id = AnfAlgo::GetStreamId(node);
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->GetKernelExecutor(true));

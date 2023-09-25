@@ -874,5 +874,167 @@ bool IsValueKnown(const ValuePtr &value) {
 
   return true;
 }
+
+std::set<int64_t> GetInputDependValueList(const PrimitivePtr &op_prim) {
+  std::set<int64_t> depend_list;
+  mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_prim->name());
+  if (op_def == nullptr) {
+    return depend_list;
+  }
+  auto op_func_impl = op_def->func_impl_;
+  MS_EXCEPTION_IF_NULL(op_func_impl);
+  depend_list = op_func_impl->GetValueDependArgIndices();
+  if (!depend_list.empty()) {
+    return depend_list;
+  }
+  // if not defined the GetValueDependArgIndices() func in infer, consider all the no-Tensor
+  // input as value depend.
+  auto args = op_def->args_;
+  for (size_t i = 0; i < args.size(); i++) {
+    if (args[i].arg_dtype_ != mindspore::ops::OP_DTYPE::DT_TENSOR) {
+      (void)depend_list.insert(i);
+    }
+  }
+  return depend_list;
+}
+
+size_t GetInputIndexByName(const std::string &op_name, const std::string &input_name) {
+  mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
+  MS_EXCEPTION_IF_NULL(op_def);
+  auto ks_iter = op_def->indexes_.find(input_name);
+  if (ks_iter != op_def->indexes_.end()) {
+    size_t index = ks_iter->second;
+    MS_LOG(WARNING) << "Find " << input_name << "in " << index << "th input of OP " << op_name;
+    return index;
+  }
+  MS_LOG(EXCEPTION) << "Not Find " << input_name << "in OP " << op_name;
+}
+
+template <typename T>
+std::optional<T> GetScalarValue(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<ValueAny>()) {
+    return std::nullopt;
+  }
+
+  if (value->isa<KernelTensorValue>()) {
+    auto kernel_tensor_value = value->cast<KernelTensorValuePtr>();
+    MS_EXCEPTION_IF_NULL(kernel_tensor_value);
+
+    MS_EXCEPTION_IF_CHECK_FAIL((kernel_tensor_value->GetDataSize() == sizeof(T)),
+                               "The data size in kernel tensor value which contains a scalar [" +
+                                 std::to_string(kernel_tensor_value->GetDataSize()) +
+                                 "] is not equal to the data type size [" + std::to_string(sizeof(T)) + "]");
+
+    const T *data_ptr = reinterpret_cast<const T *>(kernel_tensor_value->GetDataPtr());
+    MS_EXCEPTION_IF_NULL(data_ptr);
+    return *data_ptr;
+  }
+
+  return GetValue<T>(value);
+}
+
+// Specialization for std::string type.
+template <>
+std::optional<std::string> GetScalarValue(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<ValueAny>()) {
+    return std::nullopt;
+  }
+
+  if (value->isa<KernelTensorValue>()) {
+    auto kernel_tensor_value = value->cast<KernelTensorValuePtr>();
+    MS_EXCEPTION_IF_NULL(kernel_tensor_value);
+    const char *data_ptr = reinterpret_cast<const char *>(kernel_tensor_value->GetDataPtr());
+    MS_EXCEPTION_IF_NULL(data_ptr);
+    size_t str_len = kernel_tensor_value->GetDataSize();
+
+    return std::string(data_ptr, data_ptr + str_len);
+  }
+
+  return GetValue<std::string>(value);
+}
+
+template std::optional<int64_t> GetScalarValue(const ValuePtr &value);
+template std::optional<int32_t> GetScalarValue(const ValuePtr &value);
+template std::optional<int16_t> GetScalarValue(const ValuePtr &value);
+template std::optional<int8_t> GetScalarValue(const ValuePtr &value);
+template std::optional<uint64_t> GetScalarValue(const ValuePtr &value);
+template std::optional<uint32_t> GetScalarValue(const ValuePtr &value);
+template std::optional<uint16_t> GetScalarValue(const ValuePtr &value);
+template std::optional<uint8_t> GetScalarValue(const ValuePtr &value);
+template std::optional<double> GetScalarValue(const ValuePtr &value);
+template std::optional<float> GetScalarValue(const ValuePtr &value);
+template std::optional<bool> GetScalarValue(const ValuePtr &value);
+template std::optional<std::string> GetScalarValue(const ValuePtr &value);
+
+// This interface is only used to convert values of type Sequence or Tensor to std::vector.
+template <typename T>
+std::optional<ArrayValue<T>> GetArrayValue(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<ValueAny>()) {
+    return std::nullopt;
+  }
+
+  std::vector<T> array_data;
+  std::set<size_t> unknown_value_indexes;
+
+  if (value->isa<KernelTensorValue>()) {
+    auto kernel_tensor_value = value->cast<KernelTensorValuePtr>();
+    MS_EXCEPTION_IF_NULL(kernel_tensor_value);
+
+    const T *data_ptr = reinterpret_cast<const T *>(kernel_tensor_value->GetDataPtr());
+    MS_EXCEPTION_IF_NULL(data_ptr);
+    size_t element_size = kernel_tensor_value->GetDataSize() / sizeof(T);
+    array_data.reserve(element_size);
+    array_data.assign(data_ptr, data_ptr + element_size);
+  } else if (value->isa<ValueSequence>()) {
+    // Sequence structure: Data is stored discretely.
+    auto value_seq = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(value_seq);
+
+    const auto &element_values = value_seq->value();
+    size_t element_size = element_values.size();
+    array_data.reserve(element_size);
+    for (size_t i = 0; i < element_size; i++) {
+      const auto &element = element_values[i];
+      MS_EXCEPTION_IF_NULL(element);
+      if (element == kValueAny) {
+        array_data.push_back(static_cast<T>(0));
+        unknown_value_indexes.insert(i);
+        continue;
+      }
+
+      array_data.push_back(GetValue<T>(element));
+    }
+  } else if (value->isa<tensor::Tensor>()) {
+    // Tensor structure: Data is stored continuously.
+    auto tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    size_t element_size = tensor->DataSize();
+    array_data.resize(element_size);
+    void *data = tensor->data_c();
+    auto ret = memcpy_s(array_data.data(), array_data.size() * sizeof(T), data, element_size * sizeof(T));
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "Failed to memcpy_s, errno[" << ret << "].";
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "Failed to get array value, expect sequence or tensor type, but got: " << value->ToString();
+  }
+
+  return ArrayValue<T>(std::move(array_data), std::move(unknown_value_indexes));
+}
+
+template std::optional<ArrayValue<int64_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<int32_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<int16_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<int8_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<uint64_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<uint32_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<uint16_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<uint8_t>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<double>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<float>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<std::string>> GetArrayValue(const ValuePtr &value);
 }  // namespace ops
 }  // namespace mindspore

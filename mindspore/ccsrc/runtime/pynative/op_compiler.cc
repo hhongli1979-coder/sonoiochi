@@ -20,6 +20,8 @@
 #include <algorithm>
 #include <vector>
 #include <unordered_set>
+#include "mindspore/core/ops/op_def.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "ops/nn_op_name.h"
 #include "ops/conv_pool_op_name.h"
@@ -416,19 +418,6 @@ std::string GetGraphInfoForAscendSpecial(const pynative::BaseOpRunInfo &op_info,
 }
 #endif
 
-std::set<int64_t> GetInputDependValueList(const PrimitivePtr &op_prim) {
-  std::set<int64_t> depend_list;
-  auto op_infer_opt = abstract::GetPrimitiveInferImpl(op_prim);
-  if (op_infer_opt.has_value()) {
-    auto op_infer = op_infer_opt.value().Get();
-    MS_EXCEPTION_IF_NULL(op_infer);
-    if (op_infer != nullptr) {
-      depend_list = op_infer->GetValueDependArgIndices();
-    }
-  }
-  return depend_list;
-}
-
 std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_info,
                                              const PrimitivePtr &op_prim) const {
   MS_EXCEPTION_IF_NULL(op_prim);
@@ -479,6 +468,25 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
           graph_info += shape_str;
         }
       }
+
+      graph_info += GetNumString(input_tensor->data_type());
+      // In the case of the same shape, but dtype and format are inconsistent
+      auto tensor_addr = input_tensor->device_address();
+      if (tensor_addr != nullptr && !has_hidden_side_effect) {
+        auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr);
+        MS_EXCEPTION_IF_NULL(p_address);
+        graph_info += p_address->format();
+        graph_info += p_address->padding_type();
+      }
+      // For constant input or op depend input value
+      const auto &depend_list = mindspore::ops::GetInputDependValueList(op_prim);
+      if (op_info.input_masks[index] == kValueNodeMask ||
+          (!depend_list.empty() && depend_list.find(index) != depend_list.end())) {
+        graph_info += common::AnfAlgo::GetTensorValueString(input_tensor);
+      }
+    }
+    else {
+      graph_info += value->ToString();
     }
 
     graph_info += GetNumString(input_tensor->data_type());
