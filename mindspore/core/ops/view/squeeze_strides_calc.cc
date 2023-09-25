@@ -19,21 +19,23 @@
 
 namespace mindspore::ops {
 TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
-  if (inputs.size() != 2) {
+  if (inputs.size() != 1) {
     return {};
   }
 
-  if (inputs[0] == nullptr || inputs[1] == nullptr) {
+  if (inputs[0] == nullptr) {
     return {};
   }
 
-  if (!inputs[0]->isa<tensor::Tensor>() || !inputs[1]->isa<ValueSequence>()) {
+  if (!inputs[0]->isa<tensor::Tensor>()) {
     return {};
   }
 
   auto tensor = inputs[0]->cast<tensor::TensorPtr>();
-  auto axis = GetValue<std::vector<int64_t>>(inputs[1]);
   MS_EXCEPTION_IF_NULL(tensor);
+  auto value_str = prim->GetAttr(kAxis);
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto axis = GetValue<std::vector<int64_t>>(value_str);
 
   auto old_tensor_info = GetOldTensorInfo(tensor);
 

@@ -35,10 +35,9 @@ TEST_F(TestViewSqueeze, View) {
   std::vector<int64_t> axis_data = {2, 3};
   auto input_axis = MakeValue(axis_data);
 
-  // size 不为2异常处理
+  // size 不为1异常处理
   std::vector<ValuePtr> inputs_squeeze_size;
   inputs_squeeze_size.push_back(input_tensor);
-  inputs_squeeze_size.push_back(input_axis);
   inputs_squeeze_size.push_back(input_axis);
 
   ASSERT_TRUE(SqueezeCalc(prim, inputs_squeeze_size).empty());
@@ -46,23 +45,17 @@ TEST_F(TestViewSqueeze, View) {
   // nullptr 异常处理
   std::vector<ValuePtr> inputs_squeeze_null;
   auto nullinput_tensor = nullptr;
-  auto nullinput_axis = nullptr;
   inputs_squeeze_null.push_back(nullinput_tensor);
-  inputs_squeeze_null.push_back(nullinput_axis);
   ASSERT_TRUE(SqueezeCalc(prim, inputs_squeeze_null).empty());
 
   // 格式异常处理
   std::vector<ValuePtr> inputs_squeeze_type;
   inputs_squeeze_type.push_back(input_axis);
-  inputs_squeeze_type.push_back(input_axis);
-  ASSERT_TRUE(SqueezeCalc(prim, inputs_squeeze_type).empty());
-  inputs_squeeze_type[0] = input_tensor;
-  inputs_squeeze_type[1] = input_tensor;
   ASSERT_TRUE(SqueezeCalc(prim, inputs_squeeze_type).empty());
 
   std::vector<ValuePtr> inputs_squeeze;
   inputs_squeeze.push_back(input_tensor);
-  inputs_squeeze.push_back(input_axis);
+  prim->AddAttr(kAxis, input_axis);
   auto storage_info = SqueezeCalc(prim, inputs_squeeze);
   std::vector<int64_t> expect_shape({2, 1, 5});
 
@@ -73,7 +66,7 @@ TEST_F(TestViewSqueeze, View) {
   // axis_data 为空，删除所有维度中size为1的维度
   axis_data = {};
   input_axis = MakeValue(axis_data);
-  inputs_squeeze[1] = input_axis;
+  prim->AddAttr(kAxis, input_axis);
   storage_info = SqueezeCalc(prim, inputs_squeeze);
   std::vector<int64_t> expect_shape_2({2, 5});
   ASSERT_TRUE(storage_info[0]->shape == expect_shape_2);
