@@ -39,13 +39,16 @@ class InputsCollector final : public ir::IRVisitor {
   virtual ~InputsCollector() = default;
   const ValuePtrList &GetInputs();
   void Visit_(const ir::LoadNodePtr &node) override;
+  void Visit_(const ir::StoreNodePtr &node) override;
 
  private:
   void AddInput(const ir::NodePtr &input);
+  void AddAssignedVar(const ir::NodePtr &var);
 
   const ir::NodePtrList &nodes_;
   ValuePtrList inputs_;
   std::set<py::object> input_names_;
+  std::set<py::object> assigned_vars_;
 };
 
 using InputsCollectorPtr = std::shared_ptr<InputsCollector>;

@@ -100,7 +100,56 @@ def multi_branch(x, y):
 
     return x
 
-@pytest.mark.level1
+@jit(mode="PIJit", jit_config={"compile_without_capture": True})
+def return_branch_1(x, y):
+    if x > 0:
+        return x + y
+
+    return x
+
+# pylint: disable=R1705
+@jit(mode="PIJit", jit_config={"compile_without_capture": True})
+def return_branch_2(x, y):
+    if x > 0:
+        return x + y
+    else:
+        x = x - y
+
+    return x
+
+# pylint: disable=R1705
+@jit(mode="PIJit", jit_config={"compile_without_capture": True})
+def return_branch_3(x, y):
+    if x > 0:
+        return x + y
+    else:
+        return x - y
+
+    return x
+
+# pylint: disable=R1705
+@jit(mode="PIJit", jit_config={"compile_without_capture": True})
+def return_branch_4(x, y):
+    if x > 0:
+        return x + y
+    else:
+        return x
+
+# pylint: disable=R1705
+@jit(mode="PIJit", jit_config={"compile_without_capture": True})
+def return_branch_5(x, y):
+    if x > 0:
+        if x > 5:
+            return x + y
+        else:
+            return x * 5
+    else:
+        if x < -10:
+            return x
+        else:
+            return x * 10
+
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -118,7 +167,7 @@ def test_single_branch(jit_func):
     x = Tensor(0, mstype.float32)
     assert jit_func(x, y) == Tensor(0, mstype.float32)
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -136,7 +185,7 @@ def test_repeat_single_branch(jit_func):
     x = Tensor(0, mstype.float32)
     assert jit_func(x, y) == Tensor(20, mstype.float32)
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -154,7 +203,7 @@ def test_nest_single_branch(jit_func):
     x = Tensor(0, mstype.float32)
     assert jit_func(x, y) == Tensor(0, mstype.float32)
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -171,7 +220,7 @@ def test_full_branch(jit_func):
     x = Tensor(0, mstype.float32)
     assert jit_func(x, y) == Tensor(-10, mstype.float32)
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -188,7 +237,7 @@ def test_repeat_full_branch(jit_func):
     x = Tensor(0, mstype.float32)
     assert jit_func(x, y) == Tensor(-20, mstype.float32)
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -205,7 +254,7 @@ def test_nest_full_branch(jit_func):
     x = Tensor(0, mstype.float32)
     assert jit_func(x, y) == Tensor(-60, mstype.float32)
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -223,3 +272,92 @@ def test_multi_branch(jit_func):
     assert jit_func(x, y) == Tensor(10, mstype.float32)
     x = Tensor(-6, mstype.float32)
     assert jit_func(x, y) == Tensor(-16, mstype.float32)
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('jit_func', [return_branch_1])
+def test_return_branch_1(jit_func):
+    """
+    Feature: Control flow(if) implement
+    Description: test return branch.
+    Expectation: success.
+    """
+    x = Tensor(6, mstype.float32)
+    y = Tensor(10, mstype.float32)
+    assert jit_func(x, y) == Tensor(16, mstype.float32)
+    x = Tensor(-6, mstype.float32)
+    assert jit_func(x, y) == Tensor(-6, mstype.float32)
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('jit_func', [return_branch_2])
+def test_return_branch_2(jit_func):
+    """
+    Feature: Control flow(if) implement
+    Description: test return branch.
+    Expectation: success.
+    """
+    x = Tensor(6, mstype.float32)
+    y = Tensor(10, mstype.float32)
+    assert jit_func(x, y) == Tensor(16, mstype.float32)
+    x = Tensor(-6, mstype.float32)
+    assert jit_func(x, y) == Tensor(-16, mstype.float32)
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('jit_func', [return_branch_3])
+def test_return_branch_3(jit_func):
+    """
+    Feature: Control flow(if) implement
+    Description: test return branch.
+    Expectation: success.
+    """
+    x = Tensor(6, mstype.float32)
+    y = Tensor(10, mstype.float32)
+    assert jit_func(x, y) == Tensor(16, mstype.float32)
+    x = Tensor(-6, mstype.float32)
+    assert jit_func(x, y) == Tensor(-16, mstype.float32)
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('jit_func', [return_branch_4])
+def test_return_branch_4(jit_func):
+    """
+    Feature: Control flow(if) implement
+    Description: test return branch.
+    Expectation: success.
+    """
+    x = Tensor(6, mstype.float32)
+    y = Tensor(10, mstype.float32)
+    assert jit_func(x, y) == Tensor(16, mstype.float32)
+    x = Tensor(-6, mstype.float32)
+    assert jit_func(x, y) == Tensor(-6, mstype.float32)
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('jit_func', [return_branch_5])
+def test_return_branch_5(jit_func):
+    """
+    Feature: Control flow(if) implement
+    Description: test return branch.
+    Expectation: success.
+    """
+    x = Tensor(6, mstype.float32)
+    y = Tensor(10, mstype.float32)
+    assert jit_func(x, y) == Tensor(16, mstype.float32)
+    x = Tensor(2, mstype.float32)
+    assert jit_func(x, y) == Tensor(10, mstype.float32)
+    x = Tensor(-16, mstype.float32)
+    assert jit_func(x, y) == Tensor(-16, mstype.float32)
+    x = Tensor(-6, mstype.float32)
+    assert jit_func(x, y) == Tensor(-60, mstype.float32)
