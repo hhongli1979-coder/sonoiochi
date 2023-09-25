@@ -30,7 +30,6 @@
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "plugin/device/ascend/hal/device/ascend_gmem_adapter.h"
 
 namespace mindspore {
 namespace device {
@@ -68,9 +67,9 @@ size_t AscendMemAdapter::GetRoundUpAlignSize(size_t input_size) {
   return std::max(static_mem_offset_ - max_dynamic_mem_offset_, 0L);
 }
 
-std::tuple<bool, std::shared_ptr<void *>, LIB_FUNC(GMEM_FREE_EAGER)> OpenGMemLib() {
+std::tuple<bool, LIB_FUNC(GMEM_FREE_EAGER)> AscendMemAdapter::OpenGMemLib() {
   if (common::GetEnv(kMsEnableGmem) != "1") {
-    return std::make_tuple(false, nullptr, nullptr);
+    return std::make_tuple(false, nullptr);
   }
   MS_LOG(INFO) << "MS_ENABLE_GMEM is setted, try to open gmem.";
   gmem_handle_ = dlopen(kGMemLibName, RTLD_NOW);
@@ -78,21 +77,28 @@ std::tuple<bool, std::shared_ptr<void *>, LIB_FUNC(GMEM_FREE_EAGER)> OpenGMemLib
     MS_LOG(WARNING) << "Open GMem lib success, mindspore will use gmem to optimize memory usage.";
     LIB_FUNC(GMEM_FREE_EAGER) gmem_free_eager = DlsymFuncObj(gmemFreeEager, gmem_handle_);
     if (gmem_free_eager != nullptr) {
-      auto handle_ptr = std::shared_ptr<void *>(&gmem_handle_, [](void **handle) {
-        if (handle != nullptr && *handle != nullptr) {
-          MS_LOG(INFO) << "Close GMem lib.";
-          if (dlclose(*handle) != 0) {
-            MS_LOG(ERROR) << "Close GMem lib failed, detail : " << dlerror();
-          }
-        } else {
-          MS_LOG(ERROR) << "GMem handle is nullptr : " << handle << ".";
-        }
-      });
-      return std::make_tuple(true, handle_ptr, gmem_free_eager);
+      return std::make_tuple(true, gmem_free_eager);
+    } else {
+      MS_LOG(WARNING) << "Load gmem free eager failed.";
+      if (dlclose(gmem_handle_) != 0) {
+      MS_LOG(ERROR) << "Close GMem lib failed, detail : " << dlerror() << ".";
+    }
     }
   }
   MS_LOG(INFO) << "Open GMem lib failed.";
-  return std::make_tuple(false, nullptr, nullptr);
+  return std::make_tuple(false, nullptr);
+}
+
+void AscendMemAdapter::CloseGMemLib() {
+  if (gmem_handle_ != nullptr) {
+    MS_LOG(INFO) << "Close GMem lib.";
+    if (dlclose(gmem_handle_) != 0) {
+      MS_LOG(ERROR) << "Close GMem lib failed, detail : " << dlerror() << ".";
+    }
+    gmem_handle_ = nullptr;
+  } else {
+    MS_LOG(WARNING) << "GMem handle is nullptr : " << gmem_handle_ << ".";
+  }
 }
 
 bool AscendMemAdapter::Initialize() {
@@ -167,9 +173,8 @@ bool AscendMemAdapter::Initialize() {
   max_dynamic_mem_offset_ = 0;
   MS_LOG(INFO) << "Ascend Memory Adapter initialize success, Memory Statistics:" << DevMemStatistics();
 
-  auto [flag, handle, free_eager] = OpenGMemLib();
+  auto [flag, free_eager] = OpenGMemLib();
   is_eager_free_enabled_ = flag;
-  handle_ = handle;
   free_eager_ = free_eager;
 
   initialized_ = true;
@@ -202,15 +207,16 @@ bool AscendMemAdapter::DeInitialize() {
     static_memory_block_list_.clear();
 
     if (is_eager_free_enabled_) {
-      handle_.reset();
-    }
+      CloseGMemLib();
+
 #ifdef WITH_BACKEND
-    for (auto iter = callback_map_.begin(); iter != callback_map_.end();) {
-      rtStream_t stream = iter->first;
-      iter++;
-      RemoveCallbackThread(stream);
-    }
+      for (auto iter = callback_map_.begin(); iter != callback_map_.end();) {
+        rtStream_t stream = iter->first;
+        iter++;
+        RemoveCallbackThread(stream);
+      }
 #endif
+    }
 
     initialized_ = false;
   }

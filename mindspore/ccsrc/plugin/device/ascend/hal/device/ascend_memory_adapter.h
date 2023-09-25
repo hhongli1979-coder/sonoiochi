@@ -122,6 +122,8 @@ class AscendMemAdapter {
   uint8_t *MallocFromRts(size_t size) const;
   bool FreeToRts(void *devPtr, const size_t size) const;
   size_t GetDeviceMemSizeFromContext() const;
+  std::tuple<bool, LIB_FUNC(GMEM_FREE_EAGER)> OpenGMemLib();
+  void CloseGMemLib();
 
   bool initialized_{false};
 
@@ -146,9 +148,9 @@ class AscendMemAdapter {
   std::vector<std::shared_ptr<MemoryBlock>> static_memory_block_list_;
   static size_t GetRoundDownAlignSize(size_t input_size);
 
-  const bool is_eager_free_enabled_;
-  std::shared_ptr<void *> handle_;
-  const LIB_FUNC(GMEM_FREE_EAGER) free_eager_;
+  void *gmem_handle_;
+  bool is_eager_free_enabled_;
+  LIB_FUNC(GMEM_FREE_EAGER) free_eager_;
   mindspore::HashMap<rtStream_t, CallbackThreadPtr> callback_map_;
 };
 }  // namespace ascend
