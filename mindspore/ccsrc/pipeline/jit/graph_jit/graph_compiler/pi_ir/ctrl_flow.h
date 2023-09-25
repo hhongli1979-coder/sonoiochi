@@ -20,14 +20,12 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/node.h"
-#include "pybind11/stl.h"
+#include "pipeline/jit/graph_jit/graph_compiler/pi_ir/custom_nodes.h"
 
 namespace mindspore {
 namespace jit {
 namespace graph {
 namespace ir {
-namespace py = pybind11;
 
 /// \brief Parameter is is the class which represent a parameter of function or method
 class Parameter : public Node {
@@ -335,6 +333,18 @@ class FunctionNode : public Node {
   void SetAttr(const std::string &key, bool value) { attrs_[key] = value; }
 
   /**
+   * \brief Judgment whether need generate parameters.
+   *
+   * \return Whether need generate parameters.
+   */
+  bool NeedGenParameters() const { return !without_params_gen_; }
+
+  /**
+   * \brief Mark no need generate parameters.
+   */
+  void MarkNoNeedGenParameters() { without_params_gen_ = true; }
+
+  /**
    * \brief Get the parameters of function.
    *
    * \return the parameters of function.
@@ -394,15 +404,14 @@ class FunctionNode : public Node {
    * \brief Add the new node to function node.
    *
    * \param[in] node the new node of function.
-   */
-  void AddNode(const NodePtr &node) { nodes_.push_back(node); }
-
-  /**
-   * \brief Set the new nodes to function node.
    *
-   * \param[in] nodes the new nodes of function.
+   * \note The node after the return will be ignored.
    */
-  void SetNodes(const NodePtrList &nodes) { nodes_ = nodes; }
+  void AddNode(const NodePtr &node) {
+    if (nodes_.empty() || !nodes_.back()->isa<ReturnNode>()) {
+      nodes_.push_back(node);
+    }
+  }
 
   /**
    * \brief Get the file name of the function.
@@ -487,6 +496,8 @@ class FunctionNode : public Node {
   uint32_t flags_{0};
   /// \brief the attrs of function.
   std::map<std::string, bool> attrs_;
+  /// \brief the flag whether generate the parameters of function.
+  bool without_params_gen_{false};
   /// \brief The parameters of function
   NodePtrList parameters_;
   /// \brief The body of function
@@ -583,15 +594,14 @@ class IfNode : public Node {
    * \brief Add the new node to then body of if node.
    *
    * \param[in] node the new node.
-   */
-  void AddThen(const NodePtr &node) { then_.push_back(node); }
-
-  /**
-   * \brief Set the new nodes as then body of if node.
    *
-   * \param[in] nodes the new nodes of then body.
+   * \note The node after the return will be ignored.
    */
-  void SetThen(const NodePtrList &nodes) { then_ = nodes; }
+  void AddThen(const NodePtr &node) {
+    if (then_.empty() || !then_.back()->isa<ReturnNode>()) {
+      then_.push_back(node);
+    }
+  }
 
   /**
    * \brief Get the else body of if node.
@@ -611,15 +621,14 @@ class IfNode : public Node {
    * \brief Add the new node to else body of if node.
    *
    * \param[in] node the new node.
-   */
-  void AddElse(const NodePtr &node) { else_.push_back(node); }
-
-  /**
-   * \brief Set the new nodes as else body of if node.
    *
-   * \param[in] nodes the new nodes.
+   * \note The node after the return will be ignored.
    */
-  void SetElse(const NodePtrList &nodes) { else_ = nodes; }
+  void AddElse(const NodePtr &node) {
+    if (else_.empty() || !else_.back()->isa<ReturnNode>()) {
+      else_.push_back(node);
+    }
+  }
 
   /**
    * \brief Get the description of this If node.
