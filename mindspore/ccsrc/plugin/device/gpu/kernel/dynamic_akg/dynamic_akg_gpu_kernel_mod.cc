@@ -52,6 +52,8 @@ constexpr auto kThreadIdxY = "threadIdx.y";
 constexpr auto kThreadIdxZ = "threadIdx.z";
 constexpr auto kHostShapes = "hostShapes";
 constexpr auto kDeviceShapes = "deviceShapes";
+constexpr auto kRemoveStr = "R";
+constexpr auto kKeepStr = "K";
 
 DynamicAkgGpuKernelManagerPtr DynamicAkgGpuKernelMod::kernel_manager_ = std::make_shared<DynamicAkgGpuKernelManager>();
 DynamicAkgGpuKernelManager::DynamicAkgGpuKernelManager() {}
@@ -182,17 +184,22 @@ void DynamicAkgGpuKernelMod::GetDeviceArgSizeVec() {
   device_shape_list_.clear();
   arg_size_vec_.clear();
   GetDeviceShape();
-  for (size_t i = 0; i < device_shape_list_.size(); i++) {
-    vector<int64_t> arg_size;
-    arg_size.push_back(0);
+  tensor_num_ = device_shape_list_.size();
+  for (size_t i = 0; i < tensor_num_; i++) {
+    arg_size_vec_.push_back(kRemoveStr);  // useless in memref
+    arg_size_vec_.push_back(kKeepStr);    // data ptr
+    arg_size_vec_.push_back("0");         // offset
     auto device_tensor_shape = device_shape_list_[i];
-    arg_size.insert(arg_size.end(), device_tensor_shape.begin(), device_tensor_shape.end());
+    for (auto item : device_tensor_shape) {
+      arg_size_vec_.push_back(std::to_string(item));
+    }
     vector<int64_t> strides(device_tensor_shape.size(), 1);
     for (int j = SizeToInt(device_tensor_shape.size()) - 2; j >= 0; j--) {
       strides[j] = strides[j + 1] * device_tensor_shape[j + 1];
     }
-    (void)arg_size.insert(arg_size.end(), strides.begin(), strides.end());
-    arg_size_vec_.push_back(arg_size);
+    for (auto item : strides) {
+      arg_size_vec_.push_back(std::to_string(item));
+    }
   }
 }
 
@@ -231,7 +238,8 @@ void DynamicAkgGpuKernelMod::ReplacePTX() {
   }
   auto kernel_contents = kernel_pack_->GetKernel()->contents;
   string original_ptx(kernel_contents);
-  replaced_ptx_ = ReplacePTXFunction(original_ptx, arg_size_vec_, kernel_name_);
+  replaced_ptx_ = ReplacePTXFunction(original_ptx, arg_size_vec_, kernel_name_, pos_flags_, splited_strings_,
+                                     tensor_num_, replaced_ptx_);
 }
 
 DynamicAkgGpuKernelMod::DynamicAkgGpuKernelMod(const KernelPackPtr &kernel_pack) : kernel_pack_(kernel_pack) {

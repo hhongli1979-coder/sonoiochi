@@ -104,9 +104,12 @@ class DynamicAkgGpuKernelMod : public GpuKernelMod {
   std::vector<std::vector<int64_t>> shape_list_;
   std::vector<std::vector<int64_t>> device_shape_list_;
   std::unordered_map<std::string, int64_t> map_info_;
-  std::vector<std::vector<int64_t>> arg_size_vec_;
-  std::unordered_map<std::string, int64_t> symbol_map_;
   nlohmann::json parsed_js_;
+  size_t tensor_num_{0};
+  std::vector<std::string> arg_size_vec_;
+  std::unordered_map<std::string, int64_t> symbol_map_;
+  std::vector<int> pos_flags_;
+  std::vector<std::string> splited_strings_;
   std::string replaced_ptx_;
 };
 
