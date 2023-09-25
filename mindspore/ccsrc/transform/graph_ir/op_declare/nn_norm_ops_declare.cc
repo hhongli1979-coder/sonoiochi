@@ -273,4 +273,28 @@ CUST_ATTR_MAP(MultiMarginLoss) = {{"p", ATTR_DESC(p, AnyTraits<int64_t>())},
                                   {"reduction", ATTR_DESC(reduction, AnyTraits<std::string>())}};
 CUST_OUTPUT_MAP(MultiMarginLoss) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MultiMarginLoss, prim::kPrimMultiMarginLoss->name(), CUST_ADPT_DESC(MultiMarginLoss));
+
+// LayerNormGradGrad
+CUST_INPUT_MAP(LayerNormGradGrad) = {{1, INPUT_DESC(x)},    {2, INPUT_DESC(dy)},    {3, INPUT_DESC(variance)},
+                                     {4, INPUT_DESC(mean)}, {5, INPUT_DESC(gamma)}, {6, INPUT_DESC(d_dx)},
+                                     {7, INPUT_DESC(d_dg)}, {8, INPUT_DESC(d_db)}};
+CUST_ATTR_MAP(LayerNormGradGrad) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(LayerNormGradGrad) = {
+  {0, OUTPUT_DESC(sopd_x)}, {1, OUTPUT_DESC(sopd_dy)}, {2, OUTPUT_DESC(sopd_gamma)}};
+REG_ADPT_DESC(LayerNormGradGrad, prim::kPrimLayerNormGradGrad->name(), CUST_ADPT_DESC(LayerNormGradGrad));
+
+// BatchNormGradGrad
+CUST_INPUT_MAP(BatchNormGradGrad) = {{1, INPUT_DESC(x)},
+                                     {2, INPUT_DESC(dy)},
+                                     {3, INPUT_DESC(scale)},
+                                     {4, INPUT_DESC(reserve_space_1)},
+                                     {5, INPUT_DESC(reserve_space_2)},
+                                     {6, INPUT_DESC(ddx)},
+                                     {7, INPUT_DESC(ddscale)},
+                                     {8, INPUT_DESC(ddoffset)}};
+CUST_ATTR_MAP(BatchNormGradGrad) = {{"epsilon", ATTR_DESC(epsilon, AnyTraits<float>())},
+                                    {"format", ATTR_DESC(format, AnyTraits<std::string>())},
+                                    {"is_training", ATTR_DESC(is_training, AnyTraits<bool>())}};
+CUST_OUTPUT_MAP(BatchNormGradGrad) = {{0, OUTPUT_DESC(dx)}, {1, OUTPUT_DESC(ddy)}, {2, OUTPUT_DESC(dscale)}};
+REG_ADPT_DESC(BatchNormGradGrad, prim::kPrimBatchNormGradGrad->name(), CUST_ADPT_DESC(BatchNormGradGrad));
 }  // namespace mindspore::transform

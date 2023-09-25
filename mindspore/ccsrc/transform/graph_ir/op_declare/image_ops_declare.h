@@ -20,6 +20,7 @@
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "utils/hash_map.h"
 #include "inc/ops/image_ops.h"
+#include "transform/graph_ir/custom_op_proto/cust_image_ops.h"
 
 DECLARE_OP_ADAPTER(ResizeNearestNeighborV2)
 DECLARE_OP_USE_OUTPUT(ResizeNearestNeighborV2)
@@ -86,4 +87,16 @@ DECLARE_OP_USE_OUTPUT(ResizeBicubicGrad)
 
 DECLARE_OP_ADAPTER(ScaleAndTranslate)
 DECLARE_OP_USE_OUTPUT(ScaleAndTranslate)
+
+DECLARE_CUST_OP_ADAPTER(UpsampleTrilinear3d)
+DECLARE_CUST_OP_USE_OUTPUT(UpsampleTrilinear3d)
+
+DECLARE_CUST_OP_ADAPTER(UpsampleNearest3d)
+DECLARE_CUST_OP_USE_OUTPUT(UpsampleNearest3d)
+
+DECLARE_CUST_OP_ADAPTER(UpsampleTrilinear3dGrad)
+DECLARE_CUST_OP_USE_OUTPUT(UpsampleTrilinear3dGrad)
+
+DECLARE_CUST_OP_ADAPTER(UpsampleNearest3dGrad)
+DECLARE_CUST_OP_USE_OUTPUT(UpsampleNearest3dGrad)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_IMAGE_OPS_DECLARE_H_

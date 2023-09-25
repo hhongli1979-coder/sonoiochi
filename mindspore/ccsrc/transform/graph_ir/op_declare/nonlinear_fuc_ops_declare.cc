@@ -258,4 +258,16 @@ ATTR_MAP(HardSigmoidGrad) = {{"alpha", ATTR_DESC(alpha, AnyTraits<float>())},
 OUTPUT_MAP(HardSigmoidGrad) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(HSigmoidGrad, prim::kPrimHSigmoidGrad->name(), ADPT_DESC(HardSigmoidGrad))
 REG_ADPT_DESC(HardSigmoidGrad, kHardSigmoidGradOpName, ADPT_DESC(HardSigmoidGrad))
+
+// Glu
+CUST_INPUT_MAP(Glu) = {{1, INPUT_DESC(x)}};
+CUST_ATTR_MAP(Glu) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(Glu) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Glu, prim::kPrimGLU->name(), CUST_ADPT_DESC(Glu));
+
+// GluGrad
+CUST_INPUT_MAP(GluGrad) = {{1, INPUT_DESC(grads)}, {2, INPUT_DESC(x)}};
+CUST_ATTR_MAP(GluGrad) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(GluGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(GluGrad, prim::kPrimGluGrad->name(), CUST_ADPT_DESC(GluGrad));
 }  // namespace mindspore::transform

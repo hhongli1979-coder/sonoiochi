@@ -56,13 +56,16 @@ IMPLEMT_COMMON_INFERFUNC(OneInOneOutCommonInferShape) {
 COMMON_INFER_FUNC_REG(CheckNumerics, OneInOneOutCommonInferShape);
 COMMON_INFER_FUNC_REG(Conj, OneInOneOutCommonInferShape);
 COMMON_INFER_FUNC_REG(Cos, OneInOneOutCommonInferShape);
+COMMON_INFER_FUNC_REG(Eps, OneInOneOutCommonInferShape);
 COMMON_INFER_FUNC_REG(Expm1, OneInOneOutCommonInferShape);
 COMMON_INFER_FUNC_REG(Log1p, OneInOneOutCommonInferShape);
 COMMON_INFER_FUNC_REG(Log, OneInOneOutCommonInferShape);
-COMMON_INFER_FUNC_REG(Tanh, OneInOneOutCommonInferShape);
-COMMON_INFER_FUNC_REG(Sin, OneInOneOutCommonInferShape);
+COMMON_INFER_FUNC_REG(NanToNum, OneInOneOutCommonInferShape);
 COMMON_INFER_FUNC_REG(Reciprocal, OneInOneOutCommonInferShape);
+COMMON_INFER_FUNC_REG(Sin, OneInOneOutCommonInferShape);
+COMMON_INFER_FUNC_REG(Sinc, OneInOneOutCommonInferShape);
 COMMON_INFER_FUNC_REG(Sign, OneInOneOutCommonInferShape);
+COMMON_INFER_FUNC_REG(Tanh, OneInOneOutCommonInferShape);
 // ----------------------------------OneInOneOutCommonInfer END-----------------------------
 
 // ----------------------------------TowInOneOutCommonInfer-----------------------------
@@ -72,6 +75,7 @@ CUST_COMMON_INFER_FUNC_REG(Gcd, TwoInOneOutCommonInferShape);
 CUST_COMMON_INFER_FUNC_REG(Heaviside, TwoInOneOutCommonInferShape);
 CUST_COMMON_INFER_FUNC_REG(Hypot, TwoInOneOutCommonInferShape);
 CUST_COMMON_INFER_FUNC_REG(Lcm, TwoInOneOutCommonInferShape);
+CUST_COMMON_INFER_FUNC_REG(LogicalXor, TwoInOneOutCommonInferShape);
 CUST_COMMON_INFER_FUNC_REG(Pow, TwoInOneOutCommonInferShape);
 CUST_COMMON_INFER_FUNC_REG(Xlogy, TwoInOneOutCommonInferShape);
 CUST_COMMON_INFER_FUNC_REG(Xdivy, TwoInOneOutCommonInferShape);
@@ -435,4 +439,34 @@ IMPLEMT_COMMON_INFERFUNC(SqrtGradInferShape) {
 COMMON_INFER_FUNC_REG(SqrtGrad, SqrtGradInferShape);
 VERIFY_FUNC_REG(SqrtGrad, SqrtGradVerify);
 // ----------------SqrtGrad Op End-------------------
+// ----------------Real Begin-----------------
+IMPLEMT_COMMON_INFERFUNC(ComplexToFloatInferShape) {
+  Shape input_shape = op.GetInputDescByName("input").GetShape();
+  DataType input_dtype = op.GetInputDescByName("input").GetDataType();
+  TensorDesc tensordesc_output = op.GetOutputDescByName("output");
+  tensordesc_output.SetShape(input_shape);
+  DataType output_dtype;
+  switch (input_dtype) {
+    case ge::DT_COMPLEX64:
+      output_dtype = ge::DT_FLOAT;
+      break;
+    case ge::DT_COMPLEX128:
+      output_dtype = ge::DT_DOUBLE;
+      break;
+    default:
+      output_dtype = input_dtype;
+  }
+  tensordesc_output.SetDataType(output_dtype);
+  if (op.UpdateOutputDesc("output", tensordesc_output) != GRAPH_SUCCESS) {
+    std::string err_msg = UpdateParamErrMsg("output");
+    VECTOR_INFER_SHAPE_INNER_ERR_REPORT(TbeGetName(op), err_msg);
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
+}
+
+COMMON_INFER_FUNC_REG(Real, ComplexToFloatInferShape);
+COMMON_INFER_FUNC_REG(Imag, ComplexToFloatInferShape);
+COMMON_INFER_FUNC_REG(Angle, ComplexToFloatInferShape);
+// ----------------Real Op End-------------------
 }  // namespace ge

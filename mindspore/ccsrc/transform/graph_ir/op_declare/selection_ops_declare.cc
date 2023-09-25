@@ -298,4 +298,10 @@ ATTR_MAP(UnsortedSegmentMax) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(UnsortedSegmentMax) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(UnsortedSegmentMax, kUnsortedSegmentMaxOpName, ADPT_DESC(UnsortedSegmentMax))
 REG_ADPT_DESC(UnsortedSegmentMaxD, kUnsortedSegmentMaxDOpName, ADPT_DESC(UnsortedSegmentMax))
+
+// MaskedScatter
+INPUT_MAP(MaskedScatter) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(mask)}, {3, INPUT_DESC(updates)}};
+ATTR_MAP(MaskedScatter) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(MaskedScatter) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(MaskedScatter, prim::kPrimMaskedScatter->name(), ADPT_DESC(MaskedScatter));
 }  // namespace mindspore::transform

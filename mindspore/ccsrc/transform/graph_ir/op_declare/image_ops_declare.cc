@@ -213,4 +213,33 @@ ATTR_MAP(ScaleAndTranslate) = {{"kernel_type", ATTR_DESC(kernel_type, AnyTraits<
                                {"antialias", ATTR_DESC(antialias, AnyTraits<bool>())}};
 OUTPUT_MAP(ScaleAndTranslate) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ScaleAndTranslate, prim::kPrimScaleAndTranslate->name(), ADPT_DESC(ScaleAndTranslate));
+
+// UpsampleTrilinear3d
+CUST_INPUT_MAP(UpsampleTrilinear3d) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(output_size_or_scales)}};
+CUST_ATTR_MAP(UpsampleTrilinear3d) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())},
+                                      {"none_list", ATTR_DESC(none_list, AnyTraits<std::vector<int64_t>>())}};
+CUST_OUTPUT_MAP(UpsampleTrilinear3d) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UpsampleTrilinear3d, prim::kPrimUpsampleTrilinear3D->name(), CUST_ADPT_DESC(UpsampleTrilinear3d));
+
+// UpsampleNearest3d
+CUST_INPUT_MAP(UpsampleNearest3d) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(output_size_or_scales)}};
+CUST_ATTR_MAP(UpsampleNearest3d) = {{"none_list", ATTR_DESC(none_list, AnyTraits<std::vector<int64_t>>())}};
+CUST_OUTPUT_MAP(UpsampleNearest3d) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UpsampleNearest3d, prim::kPrimUpsampleNearest3D->name(), CUST_ADPT_DESC(UpsampleNearest3d));
+
+// UpsampleTrilinear3dGrad
+CUST_INPUT_MAP(UpsampleTrilinear3dGrad) = {
+  {1, INPUT_DESC(grad_output)}, {2, INPUT_DESC(input_size)}, {3, INPUT_DESC(output_size_or_scales)}};
+CUST_ATTR_MAP(UpsampleTrilinear3dGrad) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())},
+                                          {"none_list", ATTR_DESC(none_list, AnyTraits<std::vector<int64_t>>())}};
+CUST_OUTPUT_MAP(UpsampleTrilinear3dGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UpsampleTrilinear3dGrad, prim::kPrimUpsampleTrilinear3DGrad->name(),
+              CUST_ADPT_DESC(UpsampleTrilinear3dGrad));
+
+// UpsampleNearest3dGrad
+CUST_INPUT_MAP(UpsampleNearest3dGrad) = {
+  {1, INPUT_DESC(grad_output)}, {2, INPUT_DESC(input_size)}, {3, INPUT_DESC(output_size_or_scales)}};
+CUST_ATTR_MAP(UpsampleNearest3dGrad) = {{"none_list", ATTR_DESC(none_list, AnyTraits<std::vector<int64_t>>())}};
+CUST_OUTPUT_MAP(UpsampleNearest3dGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UpsampleNearest3dGrad, prim::kPrimUpsampleNearest3DGrad->name(), CUST_ADPT_DESC(UpsampleNearest3dGrad));
 }  // namespace mindspore::transform

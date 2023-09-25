@@ -29,6 +29,7 @@ ATTR_MAP(MaxPool) = {{"kernel_size", ATTR_DESC(ksize, AnyTraits<int64_t>(), AnyT
                      {"format", ATTR_DESC(data_format, AnyTraits<std::string>())}};
 OUTPUT_MAP(MaxPool) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MaxPool, kNameMaxPool, ADPT_DESC(MaxPool))
+REG_ADPT_DESC(MaxPoolV1, kNameMaxPoolV1, ADPT_DESC(MaxPool))
 
 // MaxPool3D
 INPUT_MAP(MaxPool3D) = {{1, INPUT_DESC(x)}};
@@ -382,4 +383,81 @@ INPUT_MAP(NthElement) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(n)}};
 ATTR_MAP(NthElement) = {{"reverse", ATTR_DESC(reverse, AnyTraits<bool>())}};
 OUTPUT_MAP(NthElement) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(NthElement, prim::kPrimNthElement->name(), ADPT_DESC(NthElement));
+
+// FractionalMaxPool3DWithFixedKsize
+CUST_INPUT_MAP(FractionalMaxPool3DWithFixedKsize) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(random_samples)}};
+CUST_ATTR_MAP(FractionalMaxPool3DWithFixedKsize) = {
+  {"ksize", ATTR_DESC(ksize, AnyTraits<std::vector<int64_t>>())},
+  {"output_shape", ATTR_DESC(output_shape, AnyTraits<std::vector<int64_t>>())},
+  {"format", ATTR_DESC(format, AnyTraits<std::string>())}};
+CUST_OUTPUT_MAP(FractionalMaxPool3DWithFixedKsize) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(argmax)}};
+REG_ADPT_DESC(FractionalMaxPool3DWithFixedKsize, prim::kPrimFractionalMaxPool3DWithFixedKsize->name(),
+              CUST_ADPT_DESC(FractionalMaxPool3DWithFixedKsize));
+
+// FractionalMaxPoolGradWithFixedKsize
+CUST_INPUT_MAP(FractionalMaxPoolGradWithFixedKsize) = {
+  {1, INPUT_DESC(origin_input)}, {2, INPUT_DESC(out_backprop)}, {3, INPUT_DESC(argmax)}};
+CUST_ATTR_MAP(FractionalMaxPoolGradWithFixedKsize) = {
+  {"data_format", ATTR_DESC(data_format, AnyTraits<std::string>())}};
+CUST_OUTPUT_MAP(FractionalMaxPoolGradWithFixedKsize) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(FractionalMaxPoolGradWithFixedKsize, prim::kPrimFractionalMaxPoolGradWithFixedKsize->name(),
+              CUST_ADPT_DESC(FractionalMaxPoolGradWithFixedKsize));
+
+// FractionalMaxPoolWithFixedKsize
+CUST_INPUT_MAP(FractionalMaxPoolWithFixedKsize) = {{1, INPUT_DESC(input_x)}, {2, INPUT_DESC(random_samples)}};
+CUST_ATTR_MAP(FractionalMaxPoolWithFixedKsize) = {
+  {"ksize", ATTR_DESC(ksize, AnyTraits<std::vector<int64_t>>())},
+  {"output_shape", ATTR_DESC(output_shape, AnyTraits<std::vector<int64_t>>())},
+  {"data_format", ATTR_DESC(data_format, AnyTraits<std::string>())}};
+CUST_OUTPUT_MAP(FractionalMaxPoolWithFixedKsize) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(argmax)}};
+REG_ADPT_DESC(FractionalMaxPoolWithFixedKsize, prim::kPrimFractionalMaxPoolWithFixedKsize->name(),
+              CUST_ADPT_DESC(FractionalMaxPoolWithFixedKsize));
+
+// FractionalMaxPool3DGradWithFixedKsize
+CUST_INPUT_MAP(FractionalMaxPool3DGradWithFixedKsize) = {
+  {1, INPUT_DESC(origin_input)}, {2, INPUT_DESC(out_backprop)}, {3, INPUT_DESC(argmax)}};
+CUST_ATTR_MAP(FractionalMaxPool3DGradWithFixedKsize) = {{"format", ATTR_DESC(format, AnyTraits<std::string>())}};
+CUST_OUTPUT_MAP(FractionalMaxPool3DGradWithFixedKsize) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(FractionalMaxPool3DGradWithFixedKsize, prim::kPrimFractionalMaxPool3DGradWithFixedKsize->name(),
+              CUST_ADPT_DESC(FractionalMaxPool3DGradWithFixedKsize));
+
+// MaxUnpool2D
+CUST_INPUT_MAP(MaxUnpool2D) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(argmax)}};
+CUST_ATTR_MAP(MaxUnpool2D) = {{"ksize", ATTR_DESC(ksize, AnyTraits<std::vector<int64_t>>())},
+                              {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>())},
+                              {"pads", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>())},
+                              {"output_shape", ATTR_DESC(output_shape, AnyTraits<std::vector<int64_t>>())},
+                              {"format", ATTR_DESC(format, AnyTraits<std::string>())}};
+CUST_OUTPUT_MAP(MaxUnpool2D) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(MaxUnpool2D, prim::kPrimMaxUnpool2D->name(), CUST_ADPT_DESC(MaxUnpool2D));
+
+// MaxUnpool3D
+CUST_INPUT_MAP(MaxUnpool3D) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(argmax)}};
+CUST_ATTR_MAP(MaxUnpool3D) = {{"ksize", ATTR_DESC(ksize, AnyTraits<std::vector<int64_t>>())},
+                              {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>())},
+                              {"pads", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>())},
+                              {"output_shape", ATTR_DESC(output_shape, AnyTraits<std::vector<int64_t>>())},
+                              {"format", ATTR_DESC(format, AnyTraits<std::string>())}};
+CUST_OUTPUT_MAP(MaxUnpool3D) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(MaxUnpool3D, prim::kPrimMaxUnpool3D->name(), CUST_ADPT_DESC(MaxUnpool3D));
+
+// MaxUnpool3DGrad
+CUST_INPUT_MAP(MaxUnpool3DGrad) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(grads)}, {3, INPUT_DESC(argmax)}};
+CUST_ATTR_MAP(MaxUnpool3DGrad) = {{"ksize", ATTR_DESC(ksize, AnyTraits<std::vector<int64_t>>())},
+                                  {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>())},
+                                  {"pads", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>())},
+                                  {"output_shape", ATTR_DESC(output_shape, AnyTraits<std::vector<int64_t>>())},
+                                  {"format", ATTR_DESC(format, AnyTraits<std::string>())}};
+CUST_OUTPUT_MAP(MaxUnpool3DGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(MaxUnpool3DGrad, prim::kPrimMaxUnpool3DGrad->name(), CUST_ADPT_DESC(MaxUnpool3DGrad));
+
+// MaxUnpool2DGrad
+CUST_INPUT_MAP(MaxUnpool2DGrad) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(grads)}, {3, INPUT_DESC(argmax)}};
+CUST_ATTR_MAP(MaxUnpool2DGrad) = {{"ksize", ATTR_DESC(ksize, AnyTraits<std::vector<int64_t>>())},
+                                  {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>())},
+                                  {"pads", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>())},
+                                  {"output_shape", ATTR_DESC(output_shape, AnyTraits<std::vector<int64_t>>())},
+                                  {"format", ATTR_DESC(format, AnyTraits<std::string>())}};
+CUST_OUTPUT_MAP(MaxUnpool2DGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(MaxUnpool2DGrad, prim::kPrimMaxUnpool2DGrad->name(), CUST_ADPT_DESC(MaxUnpool2DGrad));
 }  // namespace mindspore::transform

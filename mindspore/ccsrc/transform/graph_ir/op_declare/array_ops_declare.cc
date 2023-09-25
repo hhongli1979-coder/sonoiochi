@@ -338,4 +338,10 @@ INPUT_MAP(NonZero) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(NonZero) = {{"transpose", ATTR_DESC(transpose, AnyTraits<bool>())}};
 OUTPUT_MAP(NonZero) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(NonZeroV2, kNameNonZeroV2, ADPT_DESC(NonZero))
+
+// MatrixBandPart
+INPUT_MAP(MatrixBandPart) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(num_lower)}, {3, INPUT_DESC(num_upper)}};
+ATTR_MAP(MatrixBandPart) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(MatrixBandPart) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(MatrixBandPart, prim::kPrimMatrixBandPart->name(), ADPT_DESC(MatrixBandPart));
 }  // namespace mindspore::transform

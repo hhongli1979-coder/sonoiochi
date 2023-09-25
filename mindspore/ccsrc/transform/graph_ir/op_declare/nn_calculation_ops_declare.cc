@@ -306,4 +306,10 @@ ATTR_MAP(Conv2DTranspose) = {
   {"offset", ATTR_DESC(offset_x, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Conv2DTranspose) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Conv2DTransposeV2, kNameConv2DTransposeV2, ADPT_DESC(Conv2DTranspose))
+
+// ChannelShuffle
+CUST_INPUT_MAP(ShuffleChannel) = {{1, INPUT_DESC(x)}};
+CUST_ATTR_MAP(ShuffleChannel) = {{"group", ATTR_DESC(group, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(ShuffleChannel) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(ChannelShuffle, prim::kPrimChannelShuffle->name(), CUST_ADPT_DESC(ShuffleChannel))
 }  // namespace mindspore::transform

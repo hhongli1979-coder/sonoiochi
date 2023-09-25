@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NONLINEAR_FUC_OPS_DECLARE_H_
 
 #include "inc/ops/nonlinear_fuc_ops.h"
+#include "transform/graph_ir/custom_op_proto/cust_nonlinear_func_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "utils/hash_map.h"
 
@@ -128,4 +129,10 @@ DECLARE_OP_USE_OUTPUT(LogSigmoid)
 
 DECLARE_OP_ADAPTER(HardSigmoidGrad)
 DECLARE_OP_USE_OUTPUT(HardSigmoidGrad)
+
+DECLARE_CUST_OP_ADAPTER(Glu)
+DECLARE_CUST_OP_USE_OUTPUT(Glu)
+
+DECLARE_CUST_OP_ADAPTER(GluGrad)
+DECLARE_CUST_OP_USE_OUTPUT(GluGrad)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NONLINEAR_FUC_OPS_DECLARE_H_

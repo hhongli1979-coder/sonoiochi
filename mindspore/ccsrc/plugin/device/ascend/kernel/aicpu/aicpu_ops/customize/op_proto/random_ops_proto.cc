@@ -70,8 +70,8 @@ CUST_COMMON_INFER_FUNC_REG(LogNormalReverse, LogNormalReverseInferShape);
 // ----------------LogNormalReverse END-------------------
 
 // ----------------Dropout2D-------------------
-IMPLEMT_COMMON_INFERFUNC(Dropout2DInferShape) {
-  TensorDesc output_desc = op.GetOutputDescByName("output");
+IMPLEMT_COMMON_INFERFUNC(DropoutNDInferShape) {
+  TensorDesc output_desc = op.GetOutputDescByName("y");
   TensorDesc mask_desc = op.GetOutputDescByName("mask");
 
   DataType input_dtype = op.GetInputDescByName("x").GetDataType();
@@ -82,13 +82,14 @@ IMPLEMT_COMMON_INFERFUNC(Dropout2DInferShape) {
   mask_desc.SetShape(shape_input);
   mask_desc.SetDataType(DT_BOOL);
 
-  if (op.UpdateOutputDesc("output", output_desc) != GRAPH_SUCCESS ||
+  if (op.UpdateOutputDesc("y", output_desc) != GRAPH_SUCCESS ||
       op.UpdateOutputDesc("mask", mask_desc) != GRAPH_SUCCESS) {
     return GRAPH_FAILED;
   }
   return GRAPH_SUCCESS;
 }
 
-CUST_COMMON_INFER_FUNC_REG(Dropout2D, Dropout2DInferShape);
+CUST_COMMON_INFER_FUNC_REG(Dropout2D, DropoutNDInferShape);
+CUST_COMMON_INFER_FUNC_REG(Dropout3D, DropoutNDInferShape);
 // ----------------Dropout2D END-------------------
 }  // namespace ge
