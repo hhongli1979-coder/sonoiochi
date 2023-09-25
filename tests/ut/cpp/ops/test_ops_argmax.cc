@@ -18,6 +18,7 @@
 #include "ops/test_ops_cmp_utils.h"
 #include "ir/dtype/number.h"
 #include "ops/ops_func_impl/argmax.h"
+#include "ops/ops_func_impl/argmin.h"
 #include "ops/test_value_utils.h"
 #include "abstract/dshape.h"
 
@@ -46,5 +47,7 @@ static std::vector<MultiInputOpParams> GetCases() {
   INSTANTIATE_TEST_CASE_P(Test##op_name, Test##op_name, testing::ValuesIn(GetCases()));
 
 ARG_OP_FUNC_IMPL_TEST_WITH_DEFAULT_CASES(Argmax)
+
+ARG_OP_FUNC_IMPL_TEST_WITH_DEFAULT_CASES(Argmin)
 }  // namespace ops
 }  // namespace mindspore
