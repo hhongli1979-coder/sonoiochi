@@ -17,15 +17,15 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_BATCH_NORM_GRAD_GPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_BATCH_NORM_GRAD_GPU_KERNEL_H_
 
-#include <string>
-#include <vector>
 #include <map>
+#include <string>
 #include <utility>
+#include <vector>
 #include "include/common/utils/utils.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/batchnorm_grad_impl.cuh"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/batchnorm_grad_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -72,7 +72,8 @@ class BatchNormGradGpuKernelMod : public NativeGpuKernelMod {
     scale_bias_diff_desc_ = nullptr;
     activation_desc_ = nullptr;
     handle_ = nullptr;
-    cudnn_data_type_ = CUDNN_DATA_FLOAT;
+    cudnn_x_type_ = CUDNN_DATA_FLOAT;
+    cudnn_scale_type_ = CUDNN_DATA_FLOAT;
     beta_data_diff_ = 0;
   }
 
@@ -86,7 +87,7 @@ class BatchNormGradGpuKernelMod : public NativeGpuKernelMod {
 
  private:
   void SetTensorDescriptor(const Format &format, const ShapeVector &shape);
-  template <typename T>
+  template <typename T, typename S>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr);
   using BatchNormGradFunc =
@@ -121,7 +122,8 @@ class BatchNormGradGpuKernelMod : public NativeGpuKernelMod {
   cudnnActivationDescriptor_t activation_desc_;
 
   cudnnHandle_t handle_;
-  cudnnDataType_t cudnn_data_type_;
+  cudnnDataType_t cudnn_x_type_;
+  cudnnDataType_t cudnn_scale_type_;
   float beta_data_diff_;
   void *cuda_stream_{nullptr};
   ActivationType activation_type_ = NO_ACTIVATION;

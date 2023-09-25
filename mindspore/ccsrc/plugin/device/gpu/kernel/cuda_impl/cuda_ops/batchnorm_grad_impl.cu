@@ -20,16 +20,16 @@
 #include <thrust/reduce.h>
 #include <thrust/system/cuda/execution_policy.h>
 #include "batchnorm_grad_impl.cuh"
-#include "include/cuda_runtime.h"
 #include "include/cuda_fp16.h"
+#include "include/cuda_runtime.h"
 
 const int kWarpSize = 32;
 const int kBlockSize = 1024;
 const int kNumWarps = 32;
 
-template <typename T>
-__global__ void BatchNormGradKernel(T *x_input, T *dy, float *scale, float *save_mean, float *save_variance, T *dx,
-                                    float *bn_scale, float *bn_bias, double epsilon, int N, int C, int H, int W) {
+template <typename T, typename S>
+__global__ void BatchNormGradKernel(T *x_input, T *dy, S *scale, S *save_mean, S *save_variance, T *dx, S *bn_scale,
+                                    S *bn_bias, double epsilon, int N, int C, int H, int W) {
   __shared__ T shared_dy[kNumWarps];
   __shared__ T shared_p[kNumWarps];
   int warpId = threadIdx.x / kWarpSize;
@@ -38,7 +38,7 @@ __global__ void BatchNormGradKernel(T *x_input, T *dy, float *scale, float *save
   int plane = blockIdx.x;
   int plane_size = N * H * W;
 
-  T invstd = static_cast<T>(1) / static_cast<T>(sqrt(save_variance[plane] + epsilon));
+  T invstd = static_cast<T>(1) / static_cast<T>(sqrt(static_cast<double>(save_variance[plane]) + epsilon));
   T scale_val = scale != nullptr ? static_cast<T>(scale[plane]) : static_cast<T>(1);
   T grad_scale = invstd * scale_val;
 
@@ -97,28 +97,33 @@ __global__ void BatchNormGradKernel(T *x_input, T *dy, float *scale, float *save
 
   // Compute bn_scale & bn_bias
   if (threadIdx.x == 0) {
-    bn_scale[plane] = static_cast<T>(dot_p * invstd);
+    bn_scale[plane] = static_cast<S>(dot_p * invstd);
   }
 
   if (threadIdx.x == 0) {
-    bn_bias[plane] = static_cast<T>(dy_sum);
+    bn_bias[plane] = static_cast<S>(dy_sum);
   }
 }
 
-template <typename T>
-cudaError_t CalBatchNormGrad(T *x, T *dy, float *scale, float *save_mean, float *save_variance, T *dx, float *bn_scale,
-                             float *bn_bias, double epsilon, int N, int C, int H, int W, cudaStream_t cuda_stream) {
+template <typename T, typename S>
+cudaError_t CalBatchNormGrad(T *x, T *dy, S *scale, S *save_mean, S *save_variance, T *dx, S *bn_scale, S *bn_bias,
+                             double epsilon, int N, int C, int H, int W, cudaStream_t cuda_stream) {
   BatchNormGradKernel<<<C, kBlockSize, 0, cuda_stream>>>(x, dy, scale, save_mean, save_variance, dx, bn_scale, bn_bias,
                                                          epsilon, N, C, H, W);
   return GetCudaStatus();
 }
 
-template CUDA_LIB_EXPORT cudaError_t CalBatchNormGrad<float>(float *x, float *dy, float *scale, float *save_mean,
-                                                             float *save_variance, float *dx, float *bn_scale,
-                                                             float *bn_bias, double epsilon, int N, int C, int H, int W,
-                                                             cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t CalBatchNormGrad<half, half>(half *x, half *dy, half *scale, half *save_mean,
+                                                                  half *save_variance, half *dx, half *bn_scale,
+                                                                  half *bn_bias, double epsilon, int N, int C, int H,
+                                                                  int W, cudaStream_t cuda_stream);
 
-template CUDA_LIB_EXPORT cudaError_t CalBatchNormGrad<half>(half *x, half *dy, float *scale, float *save_mean,
-                                                            float *save_variance, half *dx, float *bn_scale,
-                                                            float *bn_bias, double epsilon, int N, int C, int H, int W,
-                                                            cudaStream_t cuda_stream);
+template CUDA_LIB_EXPORT cudaError_t CalBatchNormGrad<float, float>(float *x, float *dy, float *scale, float *save_mean,
+                                                                    float *save_variance, float *dx, float *bn_scale,
+                                                                    float *bn_bias, double epsilon, int N, int C, int H,
+                                                                    int W, cudaStream_t cuda_stream);
+
+template CUDA_LIB_EXPORT cudaError_t CalBatchNormGrad<half, float>(half *x, half *dy, float *scale, float *save_mean,
+                                                                   float *save_variance, half *dx, float *bn_scale,
+                                                                   float *bn_bias, double epsilon, int N, int C, int H,
+                                                                   int W, cudaStream_t cuda_stream);

@@ -164,14 +164,11 @@ TypePtr Resize2DInferType(const PrimitivePtr &primitive, const std::vector<Abstr
 
   auto x_type = input_args[kInputIndex0]->BuildType();
   std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
-  auto size_type = input_args[kInputIndex1]->BuildType();
   if (prim_name == kNameResizeNearestNeighborV2) {
     (void)valid_types.insert(kUInt8);
-    (void)CheckAndConvertUtils::CheckTensorTypeValid("size", size_type, {kInt32, kInt64}, prim_name);
-  } else if (prim_name == kNameResizeBicubic) {
-    (void)CheckAndConvertUtils::CheckTensorTypeValid("size", size_type, {kInt32}, prim_name);
   }
   (void)CheckAndConvertUtils::CheckTensorTypeValid("images", x_type, valid_types, prim_name);
+
   return x_type;
 }
 }  // namespace
