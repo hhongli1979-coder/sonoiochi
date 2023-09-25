@@ -40,13 +40,27 @@ void InputsCollector::Visit_(const ir::LoadNodePtr &node) {
   }
 }
 
+void InputsCollector::Visit_(const ir::StoreNodePtr &node) {
+  Visit(node->GetArg(0));
+  if (node->GetOpCode() == STORE_FAST) {
+    AddAssignedVar(node->GetArg(1));
+  }
+}
+
 void InputsCollector::AddInput(const ir::NodePtr &input) {
   MS_EXCEPTION_IF_CHECK_FAIL(input->isa<ir::Value>(), input->ToString() + " is not excepted.");
   auto value = input->cast<ir::ValuePtr>();
-  if (input_names_.find(value->GetValue()) == input_names_.end()) {
+  if ((assigned_vars_.find(value->GetValue()) == assigned_vars_.end()) &&
+      (input_names_.find(value->GetValue()) == input_names_.end())) {
     input_names_.insert(value->GetValue());
     inputs_.push_back(value);
   }
+}
+
+void InputsCollector::AddAssignedVar(const ir::NodePtr &var) {
+  MS_EXCEPTION_IF_CHECK_FAIL(var->isa<ir::Value>(), var->ToString() + " is not excepted.");
+  auto value = var->cast<ir::ValuePtr>();
+  assigned_vars_.insert(value->GetValue());
 }
 
 const ValuePtrList &OutputsCollector::GetOutputs() {
@@ -105,7 +119,6 @@ void FuncWrapper::GenerateParameters() const {
 void FuncWrapper::GenerateReturn() const {
   auto nodes = func_->GetNodes();
   if (!nodes.empty() && nodes.back()->isa<ir::ReturnNode>()) {
-    MS_EXCEPTION(NotSupportError) << "Not Support Return in If yet.";
     return;
   }
   MS_EXCEPTION_IF_CHECK_FAIL(!outputs_.empty(), "Output can not be empty.");
