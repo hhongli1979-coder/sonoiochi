@@ -285,12 +285,12 @@ void LoopUnrolling::FixupInstr() {
   int head_bci = loop_->header()->instrs().front().bci();  // first instruction bci of header is computed
   int bci = head_bci;
   // fixup bci
-  std::queue<Block *> queue;
+  std::priority_queue<Block *, std::vector<Block *>, BBIdGreaterCmp> queue;
   queue.push(loop_->header());
   std::vector<bool> visited(graph_.GetCFG()->bb_pool().size(), false);
   // dfs search falled bb
   while (!queue.empty()) {
-    Block *bb = queue.front();
+    Block *bb = queue.top();
     queue.pop();
     while (bb != nullptr) {
       if (visited[bb->id()]) {

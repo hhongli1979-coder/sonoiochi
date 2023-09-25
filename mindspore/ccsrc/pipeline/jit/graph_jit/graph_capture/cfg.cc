@@ -175,6 +175,8 @@ Block *Block::Clone(CFG *cfg) {
 
 bool BBIdCmp::operator()(const Block *lhs, const Block *rhs) const { return (lhs->id() < rhs->id()); }
 
+bool BBIdGreaterCmp::operator()(const Block *lhs, const Block *rhs) const { return (lhs->id() > rhs->id()); }
+
 Block *CFG::NewBBAppend() {
   std::unique_ptr<Block> bb_node = std::make_unique<Block>();
   bb_node->set_id(bb_pool_.size());
