@@ -38,6 +38,7 @@ bool SupportFusion(const AbstractActorPtr &actor) {
 constexpr size_t kActorFusionMaxNum = 1000;
 
 void MultiActorFusion::Process(ActorSet *const actor_set, AbstractActor *const) {
+  MS_LOG(INFO) << "Enter MultiActorFusion::Process, actor_set : " << actor_set->name_;
   MS_EXCEPTION_IF_NULL(actor_set);
   if (!actor_set->custom_actors_.empty()) {
     return;
@@ -147,17 +148,24 @@ bool GetDependentActors(std::vector<AbstractActorPtr> *const output_actors, cons
   MS_EXCEPTION_IF_NULL(output_actors);
   MS_EXCEPTION_IF_NULL(actor);
   MS_EXCEPTION_IF_NULL(need_processed_actors);
+  MS_LOG(INFO) << "Enter GetDependentActors, actor : " << actor->GetAID().Name();
+  for (auto const &[name, actor_ptr] : *need_processed_actors) {
+    MS_LOG(INFO) << "need_processed_actors, name : " << name << ", actor_ptr : " << actor_ptr->GetAID().Name();
+  }
 
   bool is_need_processed = SupportFusion(actor) ? true : false;
+  MS_LOG(INFO) << "Initialize is_need_processed : " << is_need_processed;
   std::vector<std::string> output_actor_names;
   // Get all the output actors by output data.
   for (auto &output_data_arrow : actor->output_data_arrows()) {
     MS_EXCEPTION_IF_NULL(output_data_arrow);
+    MS_LOG(INFO) << "enter output_actor_names emplace back : " << output_data_arrow->to_op_id_.Name();
     (void)output_actor_names.emplace_back(output_data_arrow->to_op_id_.Name());
   }
   // Get all the output actors by output control.
   for (auto &output_control_arrow : actor->output_control_arrows()) {
     MS_EXCEPTION_IF_NULL(output_control_arrow);
+    MS_LOG(INFO) << "enter output_actor_names emplace back : " << output_control_arrow->to_op_id_.Name();
     (void)output_actor_names.emplace_back(output_control_arrow->to_op_id_.Name());
   }
   // Get all the output actors by output partial of control actor.
@@ -166,6 +174,7 @@ bool GetDependentActors(std::vector<AbstractActorPtr> *const output_actors, cons
     MS_EXCEPTION_IF_NULL(control_actor);
     for (auto &output_partial_arrow : control_actor->output_partial_arrows()) {
       MS_EXCEPTION_IF_NULL(output_partial_arrow);
+      MS_LOG(INFO) << "enter output_actor_names emplace back : " << output_partial_arrow->to_op_id_.Name();
       (void)output_actor_names.emplace_back(output_partial_arrow->to_op_id_.Name());
     }
   }
@@ -175,6 +184,7 @@ bool GetDependentActors(std::vector<AbstractActorPtr> *const output_actors, cons
     MS_EXCEPTION_IF_NULL(gather_actor);
     for (auto &output_data_with_branch_id_arrow : gather_actor->output_data_with_branch_id_arrows()) {
       for (auto &output_aid : output_data_with_branch_id_arrow.second) {
+        MS_LOG(INFO) << "enter output_actor_names emplace back : " << output_aid.Name();
         (void)output_actor_names.emplace_back(output_aid.Name());
       }
     }
@@ -191,20 +201,23 @@ bool GetDependentActors(std::vector<AbstractActorPtr> *const output_actors, cons
     if (iter != need_processed_actors->end()) {
       (void)output_actors->emplace_back(iter->second);
       if (!SupportFusion(iter->second)) {
+        MS_LOG(INFO) << "actor not support fusion, actor :  " << iter->second->GetAID().Name() << ".";
         is_need_processed = false;
       }
       (void)need_processed_actors->erase(iter);
     } else {
+      MS_LOG(INFO) << "find output actor : " << output_actor_name << "success.";
       is_need_processed = false;
     }
   }
-
+  MS_LOG(INFO) << "is_need_processed : " << is_need_processed << ", output_actors->size() : " << output_actors->size();
   return (is_need_processed && (output_actors->size() == 1));
 }
 
 std::vector<FusionActorPtr> BuildFusionActorBySeed(
   const AbstractActorPtr &seed_actor, std::queue<AbstractActorPtr> *const origin_seed_actors,
   mindspore::HashMap<std::string, AbstractActorPtr> *const need_processed_actors) {
+  MS_LOG(INFO) << "Enter BuildFusionActorBySeed, seed_actor : " << seed_actor->GetAID().Name();
   MS_EXCEPTION_IF_NULL(seed_actor);
   MS_EXCEPTION_IF_NULL(origin_seed_actors);
   MS_EXCEPTION_IF_NULL(need_processed_actors);
@@ -216,7 +229,9 @@ std::vector<FusionActorPtr> BuildFusionActorBySeed(
   while (!current_seed_actors.empty()) {
     auto current_seed_actor = current_seed_actors.front();
     current_seed_actors.pop();
+    MS_LOG(INFO) << "enter current_seed_actor : " << current_seed_actor->GetAID().Name();
     if (SupportFusion(current_seed_actor)) {
+      MS_LOG(INFO) << "current_seed_actor : " << current_seed_actor->GetAID().Name() << " support fusion.";
       (void)need_fused_actors.emplace_back(current_seed_actor);
     }
 
@@ -244,6 +259,7 @@ std::vector<FusionActorPtr> BuildFusionActorBySeed(
     auto end = need_fused_actors.begin() +
                static_cast<std::vector<AbstractActorPtr>::difference_type>(kActorFusionMaxNum * (i + 1));
     sub_fused_actors.assign(first, end);
+    MS_LOG(INFO) << "enter output_fused_actors emplace sub_fused_actors, size " << sub_fused_actors.size();
     (void)output_fused_actors.emplace_back(SchedulerHelper::BuildFusionActor(sub_fused_actors));
     sub_fused_actors.clear();
   }
@@ -251,6 +267,7 @@ std::vector<FusionActorPtr> BuildFusionActorBySeed(
     need_fused_actors.begin() + static_cast<std::vector<AbstractActorPtr>::difference_type>(kActorFusionMaxNum * i),
     need_fused_actors.end());
   if (sub_fused_actors.size() > 1) {
+    MS_LOG(INFO) << "enter output_fused_actors emplace sub_fused_actors, size " << sub_fused_actors.size();
     (void)output_fused_actors.emplace_back(SchedulerHelper::BuildFusionActor(sub_fused_actors));
   }
 
@@ -259,6 +276,7 @@ std::vector<FusionActorPtr> BuildFusionActorBySeed(
 }  // namespace
 
 void MultiActorFusion::FuseMultiActors(ActorSet *const actor_set) const {
+  MS_LOG(INFO) << "Enter MultiActorFusion::FuseMultiActors, actor_set : " << actor_set->name_;
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
 
@@ -266,6 +284,7 @@ void MultiActorFusion::FuseMultiActors(ActorSet *const actor_set) const {
   mindspore::HashMap<std::string, AbstractActorPtr> need_processed_actors;
   for (auto &actor : actors) {
     MS_EXCEPTION_IF_NULL(actor);
+    MS_LOG(INFO) << "enter need_processed_actors add actor : " << actor->GetAID().Name();
     need_processed_actors[actor->GetAID().Name()] = actor;
   }
 
@@ -273,9 +292,11 @@ void MultiActorFusion::FuseMultiActors(ActorSet *const actor_set) const {
   (void)need_processed_actors.erase(actor_set->data_prepare_actor_->GetAID().Name());
   std::queue<AbstractActorPtr> seed_actors;
   for (auto &output_control_arrow : actor_set->data_prepare_actor_->output_control_arrows()) {
+    MS_LOG(INFO) << "enter output_control_arrow : " << output_control_arrow->to_op_id_.Name();
     MS_EXCEPTION_IF_NULL(output_control_arrow);
     auto iter = need_processed_actors.find(output_control_arrow->to_op_id_.Name());
     if (iter != need_processed_actors.end()) {
+      MS_LOG(INFO) << "seed_actors push actor : " << iter->second->GetAID().Name();
       seed_actors.push(iter->second);
       (void)need_processed_actors.erase(iter);
     }
@@ -287,6 +308,7 @@ void MultiActorFusion::FuseMultiActors(ActorSet *const actor_set) const {
     MS_EXCEPTION_IF_NULL(seed_actor);
     auto fusion_actors = BuildFusionActorBySeed(seed_actor, &seed_actors, &need_processed_actors);
     for (auto &fusion_actor : fusion_actors) {
+      MS_LOG(INFO) << "fusion_actors emplace back fusion actor : " << fusion_actor->GetAID().Name();
       (void)actor_set->fusion_actors_.emplace_back(fusion_actor);
     }
   }

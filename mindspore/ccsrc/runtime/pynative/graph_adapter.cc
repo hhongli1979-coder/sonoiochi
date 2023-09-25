@@ -227,7 +227,7 @@ void GraphAdapter::GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph
 void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
                                                    const device::DeviceContext *device_context, bool no_control_flow) {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(DEBUG) << "Update start";
+  MS_LOG(INFO) << "Enter UpdateForwardOutputInBpropGraph, graph : " << graph->ToString();
   auto value_node_ref_counts = GetValue<std::vector<size_t>>(graph->get_attr(kAttrBpropValueNodeRefCount));
   auto value_node_forward_output_flags = GetValue<std::vector<bool>>(graph->get_attr(kAttrValueNodeForwardOuputFlags));
   size_t value_node_size = graph->graph_value_nodes().size();

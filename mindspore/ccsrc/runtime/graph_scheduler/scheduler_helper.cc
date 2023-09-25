@@ -139,6 +139,8 @@ bool SchedulerHelper::HasMonadControl(const AnfNodePtr &input_node, const Kernel
 }
 
 void SchedulerHelper::AddDeviceTensorStore(const AnfNode *anf_node, const DeviceTensorPtr &device_tensor) {
+  MS_LOG(INFO) << "Enter AddDeviceTensorStore, anf_node : " << anf_node->ToString()
+               << ", device_tensor : " << device_tensor;
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(device_tensor);
   MS_LOG(DEBUG) << "Add device tensor store:" << device_tensor << " for node:" << anf_node->DebugString()
@@ -146,6 +148,8 @@ void SchedulerHelper::AddDeviceTensorStore(const AnfNode *anf_node, const Device
   DeviceTensorStore::GetInstance().Insert(const_cast<AnfNode *>(anf_node), device_tensor);
   device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
   UpdateRefCount(device_tensor.get(), true);
+  MS_LOG(INFO) << "Exit AddDeviceTensorStore, anf_node : " << anf_node->ToString()
+               << ", device_tensor : " << device_tensor;
 }
 
 void SchedulerHelper::AddMonadDeviceTensorStore(AbstractActor *const to_actor, const CNodePtr &kernel,
@@ -239,7 +243,7 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
                                    size_t from_output_index, size_t to_input_index, const AnfNodePtr &from_kernel) {
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
-  MS_LOG(DEBUG) << "Add data arrow from actor:" << from_actor->GetAID() << " index:" << from_output_index
+  MS_LOG(INFO) << "Add data arrow from actor:" << from_actor->GetAID() << " index:" << from_output_index
                 << " to actor:" << to_actor->GetAID() << " to index:" << to_input_index
                 << " from kernel:" << (from_kernel == nullptr ? "null" : from_kernel->fullname_with_scope());
   // Check the data arrow legitimacy.
@@ -280,6 +284,7 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
   // Update the reference count of from_kernel.
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_kernel, from_output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
+  MS_LOG(INFO) << "enter device_tensor : " << device_tensor.get();
   // The superkernel actor is linked by input parameter, maybe the not used parameter.
   if (to_actor->type() != KernelTransformType::kSuperKernelActor) {
     device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
@@ -287,7 +292,9 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
   // The device address of super kernel actor can't be changed, so set the max reference count.
   if (IsControlFlowActor(to_actor->type()) || (from_actor->type_ == KernelTransformType::kSuperKernelActor) ||
       (to_actor->type_ == KernelTransformType::kSuperKernelActor)) {
-    UpdateRefCount(device_tensor.get(), true);
+    // TODO: here is a test
+    MS_LOG(INFO) << "enter UpdateRefCount, device_tensor : " << device_tensor.get();
+    UpdateRefCount(device_tensor.get(), false);
   } else {
     UpdateRefCount(device_tensor.get(), false);
   }
@@ -299,6 +306,10 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
 
 void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActor *const to_actor,
                                      const AnfNodePtr &from_kernel, size_t from_output_index, size_t output_position) {
+  if (from_actor  != nullptr) {
+    MS_LOG(INFO) << "Enter AddResultArrow, from_actor : " << from_actor->GetAID().Name();
+  }
+  MS_LOG(INFO) << "Enter AddResultArrow, to_actor : " << to_actor->GetAID().Name();
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(from_kernel);
 
@@ -324,7 +335,7 @@ void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActo
   // The device tensor of graph out need be taken over by host tensor, so set the max reference count.
   UpdateRefCount(device_tensor.get(), true);
 
-  MS_LOG(DEBUG) << "Add result arrow from actor:" << (from_actor != nullptr ? from_actor->GetAID().Name() : "null")
+  MS_LOG(INFO) << "Add result arrow from actor:" << (from_actor != nullptr ? from_actor->GetAID().Name() : "null")
                 << " to actor:" << to_actor->GetAID() << " from kernel"
                 << (from_kernel == nullptr ? "null" : from_kernel->DebugString()) << " device address:" << device_tensor
                 << " original ref count:" << device_tensor->original_ref_count()
@@ -338,6 +349,10 @@ void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActo
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {device_tensor->device_name(), device_tensor->device_id()});
   to_actor->device_contexts_[output_position] = device_context;
+  if (from_actor != nullptr) {
+    MS_LOG(INFO) << "Exit AddResultArrow, from_actor : " << from_actor->GetAID().Name();
+  }
+  MS_LOG(INFO) << "Exit AddResultArrow, to_actor : " << to_actor->GetAID().Name();
 }
 
 void SchedulerHelper::AddControlArrow(AbstractActor *const from_actor, AbstractActor *const to_actor) {
@@ -478,6 +493,8 @@ void SchedulerHelper::AddFormalParameterDeviceTensor(ControlActor *const from_ac
 
 void SchedulerHelper::ConvertDataArrowToControlArrow(AbstractActor *const from_actor, AbstractActor *const to_actor,
                                                      const DataArrowPtr &data_arrow, size_t data_arrow_index) {
+  MS_LOG(INFO) << "Enter ConvertDataArrowToControlArrow, from_actor : " << from_actor->GetAID().Name()
+               << ", to_actor : " << to_actor->GetAID().Name();
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(data_arrow);
@@ -603,13 +620,14 @@ FusionActorPtr SchedulerHelper::BuildFusionActor(const std::vector<AbstractActor
   for (auto &actor : actors) {
     MS_EXCEPTION_IF_NULL(actor);
     actor->parent_fusion_actor_ = fusion_actor.get();
-    MS_LOG(DEBUG) << "Set fusion actor:" << fusion_actor->GetAID() << " to actor:" << actor->GetAID();
+    MS_LOG(INFO) << "Set fusion actor:" << fusion_actor->GetAID() << " to actor:" << actor->GetAID();
     fusion_actor->sub_actors_[actor->GetAID().Name()] = actor;
   }
   return fusion_actor;
 }
 
 void SchedulerHelper::AddArrowForFusionActor(FusionActor *fusion_actor) {
+  MS_LOG(INFO) << "Enter SchedulerHelper::AddArrowForFusionActor, fusion_actor : " << fusion_actor->GetAID().Name();
   MS_EXCEPTION_IF_NULL(fusion_actor);
   for (auto &actor_iter : fusion_actor->sub_actors_) {
     auto &actor = actor_iter.second;
@@ -645,8 +663,7 @@ void SchedulerHelper::AddArrowForFusionActor(FusionActor *fusion_actor) {
     for (auto &input_control_arrow_aid : actor->input_control_arrow_aids_) {
       auto input_control_arrow = input_control_arrow_aid.second;
       MS_EXCEPTION_IF_NULL(input_control_arrow);
-      // Mark the kOutputDataFlagBetweenFusion flag when the input control arrow is the Internal actor in fusion
-      // actor.
+      // Mark the kOutputDataFlagBetweenFusion flag when the input control arrow is the Internal actor in fusion actor.
       if (fusion_actor->sub_actors_.count(input_control_arrow_aid.first.Name()) > 0) {
         SET_FLAG(input_control_arrow->flag_, kOutputDataFlagBetweenFusion);
         continue;

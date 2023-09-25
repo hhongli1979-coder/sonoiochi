@@ -48,9 +48,17 @@ class DeviceSync {
   virtual void ClearDeviceMemory() = 0;
 
   // The related interface of reference count operation.
-  void set_original_ref_count(size_t original_ref_count) { original_ref_count_ = original_ref_count; }
+  void set_original_ref_count(size_t original_ref_count) {
+    MS_LOG(INFO) << "Enter device_address : " << this
+                 << " set_original_ref_count, original_ref_count : " << original_ref_count << ".";
+    original_ref_count_ = original_ref_count;
+  }
   size_t original_ref_count() const { return original_ref_count_; }
-  void set_ref_count(size_t ref_count) { ref_count_ = ref_count; }
+  void set_ref_count(size_t ref_count) {
+    MS_LOG(INFO) << "Enter device_address : " << this
+                 << " set_ref_count, ref_count : " << ref_count << ".";
+    ref_count_ = ref_count;
+  }
   size_t ref_count() const { return ref_count_; }
   void IncreaseOriginalRefCount() {
     if (original_ref_count_ < SIZE_MAX) {
@@ -63,7 +71,11 @@ class DeviceSync {
     }
   }
   void DecreaseRefCount() { ref_count_--; }
-  void ResetRefCount() { ref_count_ = original_ref_count_; }
+  void ResetRefCount() {
+    MS_LOG(INFO) << "Enter device_address : " << this
+                 << " ResetRefCount, ref_count_ to " << original_ref_count_;
+    ref_count_ = original_ref_count_;
+  }
 
   virtual ~DeviceSync() {}
 

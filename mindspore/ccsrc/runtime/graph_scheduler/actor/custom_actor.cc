@@ -23,6 +23,8 @@ namespace mindspore {
 namespace runtime {
 void CustomActor::Init() {
   auto kernel = kernel_.lock();
+  MS_LOG(INFO) << "Enter CustomActor::Init, kernel : " << kernel->DebugString();
+  kernel_name_ = kernel->ToString();
   MS_EXCEPTION_IF_NULL(kernel);
   custom_type_ = AnfUtils::GetCustomActorType(kernel);
   auto base_node = AnfUtils::GetCustomActorBaseNode(kernel);
@@ -37,9 +39,11 @@ void CustomActor::Init() {
 }
 
 void CustomActor::Run(OpContext<DeviceTensor> *const ctx) {
+  MS_LOG(INFO) << "Enter CustomActor::Run " << kernel_name_;
   MS_EXCEPTION_IF_NULL(ctx);
   auto node = kernel_.lock();
   MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(INFO) << "Enter CustomActor::Init, kernel : " << node->ToString();
   MS_EXCEPTION_IF_ZERO("device_contexts_ size", device_contexts_.size());
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
   try {

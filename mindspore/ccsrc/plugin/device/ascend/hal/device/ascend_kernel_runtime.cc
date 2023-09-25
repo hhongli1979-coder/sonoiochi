@@ -386,6 +386,7 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
 
 DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                           TypeId type_id, const KernelWithIndex &node_index) const {
+  MS_LOG(INFO) << "Enter CreateDeviceAddress, device_ptr : " << device_ptr << ", device_size : " << device_size;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -393,6 +394,7 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
                                                                          node_index, kAscendDevice, device_id);
   MS_EXCEPTION_IF_NULL(ascend_device_address_ptr);
   ascend_device_address_ptr->set_is_ptr_persisted(true);
+  MS_LOG(INFO) << "Exit CreateDeviceAddress, device_ptr : " << device_ptr << ", device_size : " << device_size;
   return ascend_device_address_ptr;
 }
 

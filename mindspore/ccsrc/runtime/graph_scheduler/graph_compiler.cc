@@ -63,6 +63,7 @@ namespace mindspore {
 namespace runtime {
 namespace {
 void SetSummaryNodesRefCount(const KernelGraph *graph) {
+  MS_LOG(INFO) << "Enter SetSummaryNodesRefCount, graph : " << graph->ToString();
   MS_EXCEPTION_IF_NULL(graph);
   if (!graph->summary_node_exist()) {
     return;
@@ -463,6 +464,8 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
                                     const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
                                     const DeviceContext *device_context, device::RunMode run_mode,
                                     bool run_in_pynative) {
+  MS_LOG(ERROR) << "Enter compile graph, run_in_pynative : " << run_in_pynative;
+  MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(INFO) << "Status record: start compile graph.";
@@ -484,9 +487,10 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(kernel_graph);
-
+  MS_LOG(INFO) << "Enter CompileGraph, run_mode : " << run_mode;
   const auto &outputs = io_nodes.second;
   if (common::GetEnv("MS_RUNTIME_COMPILE") != "1" && common::AnfAlgo::IsAnyTypeInput(io_nodes.first)) {
+    MS_LOG(INFO) << "CompileGraph with any type";
     return CompileAnyTypeInputGraph(kernel_graph, outputs, device_context);
   }
   kernel_graph->erase_flag(kFlagPyNativeRunInGraph);
@@ -509,6 +513,7 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->backend_policy() == "ge" && device_context->GetDeviceType() == device::DeviceType::kAscend &&
       !common::IsEnableRefMode()) {
+    MS_LOG(INFO) << "CompileGraph with ge ascend";
     MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
     if (!device_context->graph_executor_->CompileGraph(kernel_graph, {})) {
       MS_LOG(EXCEPTION) << "Compile kernel_graph failed: " << kernel_graph->graph_id();
@@ -533,6 +538,7 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
     graphkernel::GraphKernelFlags::GetInstance().CheckSupport();
     graph_id = kernel_graph->graph_id();
   } else {
+    MS_LOG(INFO) << "Compile graph impl, run_in_pynative : " << run_in_pynative;
     graph_id = CompileGraphImpl(kernel_graph, device_context, run_in_pynative);
   }
 
@@ -620,6 +626,7 @@ KernelGraphPtr GraphCompiler::ConstructKernelGraphForGraphRunMode(const FuncGrap
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(all_graphs);
+  MS_LOG(ERROR) << "Enter ConstructKernelGraphForGraphRunMode, func_graph : " << func_graph->ToString();
   auto device_target = device_context->GetDeviceType();
   KernelGraphPtr root_graph = session_->ConstructKernelGraph(func_graph, all_graphs, device_target);
   MS_EXCEPTION_IF_NULL(root_graph);
@@ -653,6 +660,7 @@ KernelGraphPtr GraphCompiler::ConstructKernelGraphForGraphRunMode(const FuncGrap
     }
     root_graph->SetInputNodes();
     MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
+    MS_LOG(ERROR) << "Enter ge compile graph";
     if (!device_context->graph_executor_->CompileGraph(root_graph, {})) {
       MS_LOG(EXCEPTION) << "Compile graph failed: " << root_graph->graph_id();
     }
@@ -681,6 +689,7 @@ KernelGraphPtr GraphCompiler::ConstructKernelGraphForGraphRunMode(const FuncGrap
 
 GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func_graph,
                                                         const DeviceContext *device_context) {
+  MS_LOG(INFO) << "Enter CompileWholeGraphForGraphRunMode, func_graph : " << func_graph->ToString();
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(device_context);

@@ -176,7 +176,7 @@ bool GPUDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) con
   MS_EXCEPTION_IF_NULL(src_device_addr);
   auto src_gpu_device = dynamic_cast<const GPUDeviceAddress *>(src_device_addr);
   MS_EXCEPTION_IF_NULL(src_gpu_device);
-  MS_LOG(DEBUG) << "Sync gpu device address from:" << src_device_addr << " to:" << this;
+  MS_LOG(INFO) << "Sync gpu device address from:" << src_device_addr << " to:" << this;
   src_gpu_device->MoveToDevice(false);
   if (src_gpu_device->mem_offloaded()) {
     return SyncHostToDevice(src_gpu_device->host_shape(), src_gpu_device->GetSize(), src_gpu_device->type_id(),
@@ -189,7 +189,7 @@ bool GPUDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) con
 
 bool GPUDeviceAddress::SyncDeviceToDevice(const ShapeVector &, size_t size, TypeId type, const void *src_ptr,
                                           const std::string &format) const {
-  MS_LOG(DEBUG) << "SyncDeviceToDevice, dst(address:" << ptr_ << " format:" << format_
+  MS_LOG(INFO) << "SyncDeviceToDevice, dst(address:" << ptr_ << " format:" << format_
                 << ", type_id:" << TypeIdLabel(type_id_) << ", size:" << size_ << "), src(address:" << src_ptr
                 << "format:" << format << ", type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
   if (ptr_ == src_ptr) {

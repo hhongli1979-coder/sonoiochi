@@ -43,6 +43,7 @@ class DeviceTensorStore {
 
   //  Support value modifiable.
   void Insert(AnfNode *key, const DeviceTensorPtr &value) {
+    MS_LOG(INFO) << "Enter Insert, key : " << key->ToString() << ", value size : " << value->GetSize();
     MS_EXCEPTION_IF_NULL(key);
     MS_EXCEPTION_IF_NULL(value);
     std::unique_lock<std::shared_mutex> lock(map_mutex_);
@@ -69,6 +70,7 @@ class DeviceTensorStore {
   }
 
   void Remove(AnfNode *key) {
+    MS_LOG(INFO) << "Enter Remove, key : " << key->ToString();
     MS_EXCEPTION_IF_NULL(key);
     std::unique_lock<std::shared_mutex> lock(map_mutex_);
     const auto &iter = device_tensors_.find(key);
@@ -78,6 +80,7 @@ class DeviceTensorStore {
   }
 
   std::vector<DeviceTensorPtr> Fetch(AnfNode *key) const {
+    MS_LOG(INFO) << "Enter Fetch, key : " << key->ToString();
     MS_EXCEPTION_IF_NULL(key);
     std::shared_lock<std::shared_mutex> lock(map_mutex_);
     const auto &iter = device_tensors_.find(key);
@@ -90,6 +93,7 @@ class DeviceTensorStore {
   }
 
   DeviceTensorPtr Fetch(AnfNode *key, DeviceTensorType value_type) const {
+    MS_LOG(INFO) << "Enter Fetch, key : " << key->ToString() << ", value type : " << value_type;
     MS_EXCEPTION_IF_NULL(key);
     std::shared_lock<std::shared_mutex> lock(map_mutex_);
     const auto &iter = device_tensors_.find(key);

@@ -87,20 +87,24 @@ void OutputActor::Init() {
 }
 
 void OutputActor::FreeOutputNodeMem() {
+  MS_LOG(INFO) << "Enter FreeOutputNodeMem";
   for (size_t i = 0; i < output_nodes_.size(); ++i) {
     auto &output_node = output_nodes_[i].first;
     auto &output_device_tensor = output_device_tensors_[i];
     // The output_device_tensor may be repeated.
     if ((output_node == nullptr) || (output_device_tensor == nullptr) || (output_device_tensor->GetPtr() == nullptr)) {
+      MS_LOG(INFO) << "enter FreeOutputNodeMem return";
       return;
     }
     if (!IsOutputAddressPersisted(output_device_tensor, output_nodes_[i])) {
       FreeMemoryByDeviceContext(output_device_tensor, device_contexts_[i]);
     }
   }
+  MS_LOG(INFO) << "Exit FreeOutputNodeMem";
 }
 
 void OutputActor::ClearOutputCache() {
+  MS_LOG(INFO) << "Enter ClearOutputCache";
   output_node_to_tensor_device_address_.clear();
   outputs_.clear();
   outputs_.resize(outputs_num_);
@@ -114,10 +118,11 @@ void OutputActor::ClearOutputCache() {
 }
 
 void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Enter RunOpControl, loop_count_ : " << loop_count_ << ", current_count_ : " << current_count_;
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kOutputProcess, GetAID().Name());
   MS_EXCEPTION_IF_NULL(context);
   ++current_count_;
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input op control and current count:" << current_count_;
+  MS_LOG(INFO) << "Actor(" << GetAID().Name() << ") receive the input op control and current count:" << current_count_;
 
   // Trigger disaster recovery and return empty output.
   if (RecoveryContext::GetInstance()->enable_recovery() && CollectiveManager::instance()->need_reinit()) {
@@ -126,8 +131,10 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
     SET_OPCONTEXT_SUCCESS_RET((*context));
   }
 
+  MS_LOG(INFO) << "enter loop count judge.";
   // The last loop.
   if (loop_count_ == current_count_) {
+    MS_LOG(INFO) << "enter loop.";
     if (current_outputs_num_ + device_tensor_store_keys_.size() != outputs_num_) {
       std::string error_info = "The outputs num is wrong, the total outputs num: " + std::to_string(outputs_num_) +
                                ", the current outputs num: " + std::to_string(current_outputs_num_) +
@@ -150,6 +157,7 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
       output_device_tensors_[device_tensor_store_key.first] = device_tensor.get();
     }
 
+    MS_LOG(INFO) << "enter UpdateOutputTensorShape.";
     // For dynamic_shape, UpdateOp maybe run after RunOpData, so it's needed to update shape of output tensor here.
     UpdateOutputTensorShape(outputs_, output_nodes_);
 
@@ -157,6 +165,7 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
     current_count_ = 0;
     SET_OPCONTEXT_SUCCESS_RET((*context));
   }
+  MS_LOG(INFO) << "exit loop count judge.";
 
   // Maybe the output node is the dynamic shape, need free the output node address to alloc new address by the new shape
   // and size in the next step running.
@@ -171,11 +180,12 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
 }
 
 void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Enter RunOpData";
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kOutputProcess, GetAID().Name());
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
   MS_EXCEPTION_IF_NULL(context);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
+  MS_LOG(INFO) << "Actor(" << GetAID().Name()
                 << ") receive the input op data and output position:" << input_data->index_
                 << " device tensor:" << input_data->data_ << " ptr:" << input_data->data_->GetPtr();
   auto output_position = IntToSize(input_data->index_);
@@ -204,7 +214,7 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
 
 TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index, size_t output_position) {
   MS_EXCEPTION_IF_NULL(output_node);
-  MS_LOG(DEBUG) << "Create output tensor, output node: " << output_node->fullname_with_scope()
+  MS_LOG(INFO) << "Create output tensor, output node: " << output_node->fullname_with_scope()
                 << ", output index: " << output_index << ", output position: " << output_position;
 
   // If output is an empty sequence return an empty tensor directly.
@@ -270,6 +280,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
 }
 
 void OutputActor::UpdateOutputDeviceAddress() {
+  MS_LOG(INFO) << "Enter UpdateOutputDeviceAddress";
   // In the running end, when the device ptr of graph output node is set into host tensor, the graph output node
   // need be set new device ptr, to avoid that the device ptr context of host tensor be rewritten in the next
   // step or next loop. But the graph output nodes corresponding to device tensor store need to be skipped, because
@@ -286,6 +297,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
     }
 
     auto &tensor = outputs_[i];
+    MS_LOG(INFO) << "enter UpdateOutputDeviceAddress, tensor : " << tensor->ToString() << ", i : " << i;
     MS_EXCEPTION_IF_NULL(tensor);
     if (tensor->base_shape_ptr() != nullptr && tensor->base_shape_ptr()->isa<abstract::SequenceShape>() &&
         tensor->base_shape_ptr()->cast<abstract::SequenceShapePtr>()->size() == 0) {
@@ -315,6 +327,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
     }
     // If the output node whose output address ptr can't be changed, then alloc the new device memory and copy the data:
     if (IsOutputAddressPersisted(device_tensor, output_nodes_[i])) {
+      MS_LOG(INFO) << "enter IsOutputAddressPersisted true, device_tensor : " << device_tensor->GetMutablePtr()
+                   << ", tensor_device_address : " << tensor_device_address->GetMutablePtr();
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther);
       if (!device_context->device_res_manager_->AllocateMemory(tensor_device_address.get())) {
         MS_LOG(EXCEPTION) << "Device(id:" << device_context->device_context_key().device_id_
@@ -327,6 +341,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
                           << ", output node: " << output_node->fullname_with_scope();
       }
     } else {
+      MS_LOG(INFO) << "enter IsOutputAddressPersisted false";
       MS_LOG(DEBUG) << "Swap ptr:" << tensor_device_address->GetPtr() << " from device tensor:" << device_tensor
                     << " device type:" << device_tensor->GetDeviceType() << " to :" << tensor_device_address
                     << " device type:" << tensor_device_address->GetDeviceType();
@@ -341,6 +356,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
   output_nodes_.resize(outputs_num_);
   output_device_tensors_.clear();
   output_device_tensors_.resize(outputs_num_);
+  MS_LOG(INFO) << "Exit UpdateOutputDeviceAddress";
 }
 }  // namespace runtime
 }  // namespace mindspore

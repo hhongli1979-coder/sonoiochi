@@ -360,6 +360,7 @@ void GraphScheduler::Clear() {
 }
 
 void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
+  MS_LOG(INFO) << "Enter ClearActorData, actor_set : " << actor_set->name_;
   MS_EXCEPTION_IF_NULL(actor_set);
 
   // Clear the member of DeviceTensorCopyStore.
@@ -502,6 +503,7 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
 }
 
 ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info) {
+  MS_LOG(INFO) << "Enter Transform, graph_compiler_info : " << graph_compiler_info.name_;
   struct ScopeCleaner {
     GraphScheduler *const scheduler_;
     explicit ScopeCleaner(GraphScheduler *scheduler) : scheduler_(scheduler) {}
@@ -537,7 +539,9 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   const auto &actor_set = Build(graph_compiler_info);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageBuild, 1, 0, 1);
   MS_EXCEPTION_IF_NULL(actor_set);
+  MS_LOG(INFO) << "Enter CacheGraphOutputToActor.";
   CacheGraphOutputToActor(graph_compiler_info);
+  MS_LOG(INFO) << "Exit CacheGraphOutputToActor.";
   UpdateDeviceAddressByRefInternalParameter(graph_compiler_info);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageLink, 1, 0, 0);
   Link(actor_set.get(), graph_compiler_info);
@@ -572,6 +576,7 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   RpcActorStatusUpdater::GetInstance().set_rpc_actors(graph_compiler_info.name_, actor_set->rpc_actors_);
 #endif
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageGraphTransform, 1, 0, 1);
+  MS_LOG(INFO) << "Exit Transform, graph_compiler_info : " << graph_compiler_info.name_;
   return actor_set.get();
 }
 
@@ -604,6 +609,8 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
 
 void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vector<TensorPtr>> &input_tensors,
                          GraphExecutionStrategy strategy) {
+  MS_LOG(INFO) << "Enter GraphScheduler Run, actor_set : " << actor_set->execution_count_
+               << ", strategy : " << strategy;
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
@@ -654,6 +661,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   }
   ActorDispatcher::set_is_multi_thread_execution(actor_set->is_multi_thread_execution_);
   double start_time = GetTime();
+  MS_LOG(INFO) << "enter ActorDispatcher::Send";
   ActorDispatcher::Send(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors,
                         &op_context, GraphExecutionStrategy::kPipeline);
 
@@ -807,7 +815,9 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
 }
 
 void GraphScheduler::CacheGraphOutputToActor(const GraphCompilerInfo &graph_compiler_info) {
+  MS_LOG(INFO) << "Enter CacheGraphOutputToActor.";
   if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kStep) {
+    MS_LOG(INFO) << "Exit CacheGraphOutputToActor for step.";
     return;
   }
 
@@ -877,9 +887,11 @@ void GraphScheduler::CacheGraphOutputToActor(const GraphCompilerInfo &graph_comp
       }
     }
   }
+  MS_LOG(INFO) << "Enter CacheGraphOutputToActor.";
 }
 
 void GraphScheduler::UpdateDeviceAddressByRefInternalParameter(const GraphCompilerInfo &graph_compiler_info) {
+  MS_LOG(INFO) << "Enter UpdateDeviceAddressByRefInternalParameter.";
   for (const auto &graph : graph_compiler_info.graphs_) {
     MS_EXCEPTION_IF_NULL(graph);
     // The graph run mode no need update.
@@ -940,9 +952,11 @@ void GraphScheduler::UpdateDeviceAddressByRefInternalParameter(const GraphCompil
       origin_node_output_addr->ResetRefCount();
     }
   }
+  MS_LOG(INFO) << "Exit UpdateDeviceAddressByRefInternalParameter.";
 }
 
 void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info) {
+  MS_LOG(INFO) << "Enter Link.";
   MS_EXCEPTION_IF_NULL(actor_set);
   std::vector<AbstractActor *> auto_monad_actors;
   GroupNameToCommuNodes group_name_to_communication_nodes;
@@ -990,9 +1004,11 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   rpc_node_scheduler_->Link(actor_set);
 #endif
+  MS_LOG(INFO) << "Exit Link.";
 }
 
 void GraphScheduler::Optimize(const ActorSetPtr &actor_set) const {
+  MS_LOG(INFO) << "Enter Optimize, actor_set : " << actor_set->name_;
   MS_EXCEPTION_IF_NULL(actor_set);
 
   auto optimizer = std::make_shared<ActorSetOptimizer>();
@@ -1009,6 +1025,7 @@ void GraphScheduler::Optimize(const ActorSetPtr &actor_set) const {
   }
   optimizer->AddPass(std::make_shared<BatchDataArrowFusion>());
   optimizer->Optimize(actor_set);
+  MS_LOG(INFO) << "Exit Optimize, actor_set : " << actor_set->name_;
 }
 
 std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
@@ -1134,6 +1151,7 @@ std::vector<CustomActorPtr> GraphScheduler::BuildCustomActor(const GraphCompiler
 
       auto actor_name = AnfUtils::GetCustomActorName(node);
       const auto &base_node = AnfUtils::GetCustomActorBaseNode(node);
+      MS_LOG(INFO) << "make CustomActor : " << node->DebugString() << ", graph : " << graph->ToString();
       auto custom_actor = std::make_shared<CustomActor>(
         actor_name, node, device::FetchRealDeviceContext(base_node, device_context), memory_manager_aid_);
       MS_EXCEPTION_IF_NULL(custom_actor);
@@ -1444,6 +1462,7 @@ bool IsNeedLinkForFirstInput(const CNodePtr &cnode,
 
 void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const GraphCompilerInfo &graph_compiler_info,
                                              std::vector<AbstractActor *> *const auto_monad_actors) {
+  MS_LOG(INFO) << "Enter LinkDataArrowInSinkMode, graph : " << graph->ToString();
   MS_EXCEPTION_IF_NULL(graph);
   auto to_actor_name = graph->ToString() + kSuperKernelActorNameSuffix;
   if (graph->is_any_type_input()) {
@@ -1471,6 +1490,7 @@ void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const 
       continue;
     }
 
+    // TODO: here is a test
     UpdateRefCount(input_node, 0, true);
     KernelWithIndex from_kernel_with_output_idx = std::make_pair(input_node, 0);
     KernelWithIndex to_kernel_with_input_idx = std::make_pair(input_node, node_index);
@@ -1556,6 +1576,7 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
 void GraphScheduler::LinkDataArrow(AbstractActor *const to_actor, const GraphCompilerInfo &graph_compiler_info,
                                    const KernelGraphPtr &graph, const KernelWithIndex &from_kernel_with_output_idx,
                                    const KernelWithIndex &to_kernel_with_input_idx) {
+  MS_LOG(INFO) << "Enter LinkDataArrow.";
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(graph);
 
@@ -1581,6 +1602,7 @@ void GraphScheduler::LinkDataArrowForDeviceTensorStore(AbstractActor *const, Abs
                                                        const KernelWithIndex &from_kernel_with_output_idx,
                                                        const KernelWithIndex &to_kernel_with_input_idx,
                                                        const KernelGraphPtr &graph) {
+  MS_LOG(INFO) << "Enter LinkDataArrowForDeviceTensorStore.";
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(graph);
   // Ignore the input address that is not used in the kernel launch.
@@ -1598,6 +1620,7 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
                                                        const KernelWithIndex &from_kernel_with_output_idx,
                                                        const KernelWithIndex &to_kernel_with_input_idx,
                                                        const KernelGraphPtr &graph) {
+  MS_LOG(INFO) << "Enter LinkDataArrowForInternalParameter.";
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(graph);
   auto internal_parameter = from_kernel_with_output_idx.first;
@@ -1692,6 +1715,7 @@ void GraphScheduler::LinkDataArrowForBaseActor(AbstractActor *const from_actor, 
                                                const KernelWithIndex &from_kernel_with_output_idx,
                                                const KernelWithIndex &to_kernel_with_input_idx,
                                                const KernelGraphPtr &) {
+  MS_LOG(INFO) << "Enter LinkDataArrowForBaseActor.";
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
 
@@ -1723,6 +1747,7 @@ void GraphScheduler::LinkDataArrowForHostDSActor(AbstractActor *const from_actor
                                                  const KernelWithIndex &from_kernel_with_output_idx,
                                                  const KernelWithIndex &to_kernel_with_input_idx,
                                                  const KernelGraphPtr &graph) {
+  MS_LOG(INFO) << "Enter LinkDataArrowForHostDSActor.";
   auto host_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(from_actor);
   MS_EXCEPTION_IF_NULL(host_ds_actor);
   MS_EXCEPTION_IF_NULL(from_kernel_with_output_idx.first);
@@ -1739,6 +1764,7 @@ void GraphScheduler::LinkDataArrowForKernelActor(AbstractActor *const from_actor
                                                  const KernelWithIndex &from_kernel_with_output_idx,
                                                  const KernelWithIndex &to_kernel_with_input_idx,
                                                  const KernelGraphPtr &graph) {
+  MS_LOG(INFO) << "Enter LinkDataArrowForKernelActor.";
   auto real_from_actor = from_actor;
   auto real_from_kernel_with_output_idx = from_kernel_with_output_idx;
   auto from_kernel = from_kernel_with_output_idx.first;
@@ -2503,6 +2529,7 @@ void GraphScheduler::LinkControlArrowForOutputActor(OutputActor *output_actor, c
 
 void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
                                                          const GraphCompilerInfo &graph_compiler_info) const {
+  MS_LOG(INFO) << "Enter LinkOutputResultArrowForOutputActor, to_actor : " << to_actor->GetAID().Name();
   if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kStep ||
       (graph_compiler_info.control_node_parser_ != nullptr && graph_compiler_info.control_node_parser_->IsInited())) {
     // In control flow, the exit actor of the root graph sends output data to the output actor.
@@ -2539,6 +2566,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
         auto host_queue_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(from_actor);
         MS_EXCEPTION_IF_NULL(host_queue_ds_actor);
         auto position = host_queue_ds_actor->FetchNodePosition({real_from_kernel, 0});
+        // TODO : add test for ref counter
         UpdateRefCount(real_from_kernel, real_from_index, true);
         real_from_kernel = host_queue_ds_actor->FetchNode(position).first;
       }
@@ -2548,6 +2576,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
       SchedulerHelper::AddResultArrow(from_actor, to_actor, real_from_kernel, real_from_index, output_position);
     }
   }
+  MS_LOG(INFO) << "Exit LinkOutputResultArrowForOutputActor, to_actor : " << to_actor->GetAID().Name();
 }
 
 void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<AbstractActor *> &auto_monad_actors) {
@@ -2630,6 +2659,7 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
 }
 
 void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler_info) const {
+  MS_LOG(INFO) << "Enter PersistDeviceTensor, graph_compiler_info : " << graph_compiler_info.name_;
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info.graphs_[i];
     const auto &device_context = graph_compiler_info.device_contexts_[i];
@@ -2665,6 +2695,7 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
   }
 
   PersistDeviceTensorForRootGraphControlNode(graph_compiler_info);
+  MS_LOG(INFO) << "Exit PersistDeviceTensor, graph_compiler_info : " << graph_compiler_info.name_;
 }
 
 void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_node, const KernelGraphPtr &graph,

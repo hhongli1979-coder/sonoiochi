@@ -36,7 +36,7 @@ void DataSourceActor::Init() {
 }
 
 void DataSourceActor::FetchData(OpContext<DeviceTensor> *const context) {
-  MS_LOG(INFO) << "Data source actor(" << GetAID().Name() << ") fetches data.";
+  MS_LOG(INFO) << "Enter Data source actor(" << GetAID().Name() << ") fetches data.";
   MS_EXCEPTION_IF_NULL(context);
   // Pop the data of last time.
   if (!buffers_.empty()) {
@@ -51,6 +51,7 @@ void DataSourceActor::FetchData(OpContext<DeviceTensor> *const context) {
 
   // Allocate memory for device tensors.
   SendMemoryAllocReq(context);
+  MS_LOG(INFO) << "Exit Data source actor(" << GetAID().Name() << ") fetches data.";
 }
 
 void DataSourceActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, const DataArrowPtr &data_arrow,
@@ -90,6 +91,7 @@ void DeviceQueueDataSourceActor::Init() {
 }
 
 void DeviceQueueDataSourceActor::FillDataBuffer() {
+  MS_LOG(INFO) << "Enter DeviceQueueDataSourceActor::FillDataBuffer.";
   MS_EXCEPTION_IF_NULL(kernel_info_);
   // Construct device tensors.
   std::vector<DeviceTensor *> device_tensors;
@@ -99,9 +101,11 @@ void DeviceQueueDataSourceActor::FillDataBuffer() {
   }
 
   buffers_.push(device_tensors);
+  MS_LOG(INFO) << "Exit DeviceQueueDataSourceActor::FillDataBuffer.";
 }
 
 void DeviceQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Enter DeviceQueueDataSourceActor::SendMemoryAllocReq.";
   auto &device_tensors = buffers_.back();
   if (ActorDispatcher::is_memory_allocation_sync()) {
     ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &device_tensors,
@@ -111,6 +115,7 @@ void DeviceQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *con
     ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &device_tensors,
                           device_contexts_[0], context, GetAID());
   }
+  MS_LOG(INFO) << "Exit DeviceQueueDataSourceActor::SendMemoryAllocReq.";
 }
 
 void DeviceQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
@@ -128,6 +133,7 @@ void DeviceQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *cons
 }
 
 void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "DeviceQueueDataSourceActor::OnMemoryAllocFinish";
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(data_kernel_);
   MS_EXCEPTION_IF_CHECK_FAIL((!device_contexts_.empty()), "The device context doesn't exist.");
@@ -197,6 +203,7 @@ void DeviceQueueDataSourceActor::SendRecorderInfo(OpContext<DeviceTensor> *const
 }
 
 void HostQueueDataSourceActor::FillDataBuffer() {
+  MS_LOG(INFO) << "Enter HostQueueDataSourceActor::FillDataBuffer.";
   // Construct device tensors.
   std::vector<DeviceTensor *> device_tensors;
   for (auto &node_with_index : data_node_with_indexs_) {
@@ -207,13 +214,19 @@ void HostQueueDataSourceActor::FillDataBuffer() {
   }
 
   buffers_.push(device_tensors);
+  MS_LOG(INFO) << "Exit HostQueueDataSourceActor::FillDataBuffer.";
 }
 
 void HostQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Enter HostQueueDataSourceActor::SendMemoryAllocReq.";
   if (device_contexts_.empty()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Empty device contexts in device data source actor.");
   }
   auto &device_tensors = buffers_.back();
+  MS_LOG(INFO) << "enter memory malloc, device_tensors size : " << device_tensors.size();
+  for (auto &tensor : device_tensors) {
+    MS_LOG(INFO) << "tensor size : " << tensor->GetSize();
+  }
   if (ActorDispatcher::is_memory_allocation_sync()) {
     if (IsSameDeviceType()) {
       ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &device_tensors,
@@ -232,13 +245,16 @@ void HostQueueDataSourceActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const
                             &device_contexts_, context, GetAID());
     }
   }
+  MS_LOG(INFO) << "Exit HostQueueDataSourceActor::SendMemoryAllocReq.";
 }
 
 void HostQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Enter SendMemoryFreeReq.";
   if (device_contexts_.empty()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Empty device contexts in device data source actor.");
   }
   auto &device_tensors = buffers_.front();
+  MS_LOG(INFO) << "enter memory free, device_tensors size : " << device_tensors.size();
   if (ActorDispatcher::is_memory_free_sync()) {
     if (IsSameDeviceType()) {
       ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &device_tensors,
@@ -259,6 +275,9 @@ void HostQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const 
 }
 
 void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Enter HostQueueDataSourceActor::OnMemoryAllocFinish.";
+  MS_LOG(INFO) << "host_queue_ size : " << host_queue_->size();
+  MS_LOG(INFO) << "buffers_ size : " << buffers_.size();
   MS_EXCEPTION_IF_NULL(context);
   if (IsRunningFailed(context)) {
     return;
@@ -280,6 +299,7 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *cons
   }
 
   // Copy data from host tensor to device tensor.
+  MS_LOG(INFO) << "Enter copy data from host tensor to device tensor, host_tensors size : " << host_tensors.size();
   uint64_t start_time = 0;
   PROFILER_START(start_time);
   try {
@@ -357,6 +377,7 @@ bool HostQueueDataSourceActor::IsSameDeviceType() const {
 }
 
 void HostQueueDataSourceActor::ReleaseDataNodeAddress() {
+  MS_LOG(INFO) << "Enter ReleaseDataNodeAddress.";
   for (auto &data_node_with_index : data_node_with_indexs_) {
     if (!AnfAlgo::OutputAddrExist(data_node_with_index.first, data_node_with_index.second)) {
       continue;
@@ -375,7 +396,7 @@ void HostQueueDataSourceActor::ReleaseDataNodeAddress() {
       auto new_address = device_context->device_res_manager_->CreateDeviceAddress(
         nullptr, old_address->GetSize(), old_address->format(), old_address->type_id(), old_address->host_shape());
       MS_EXCEPTION_IF_NULL(new_address);
-      MS_LOG(DEBUG) << "Create device tensor:" << new_address << " type:" << new_address->type_id();
+      MS_LOG(INFO) << "Create device tensor:" << new_address << " type:" << new_address->type_id();
       new_address->set_original_ref_count(old_address->original_ref_count());
       new_address->ResetRefCount();
       new_address->set_flag(old_address->flag());
@@ -385,6 +406,7 @@ void HostQueueDataSourceActor::ReleaseDataNodeAddress() {
       AnfAlgo::SetOutputAddr(new_address, data_node_with_index.second, data_node_with_index.first.get());
     }
   }
+  MS_LOG(INFO) << "Exit ReleaseDataNodeAddress.";
 }
 }  // namespace runtime
 }  // namespace mindspore

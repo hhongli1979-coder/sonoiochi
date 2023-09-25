@@ -566,6 +566,7 @@ void CheckDeviceAddressConsist(OpContext<DeviceTensor> *const context, const std
 
 void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
                                       const std::vector<DeviceTensor *> &addr_list, DeviceTensor **device_tensor) {
+  MS_LOG(INFO) << "Enter MergeDeviceAddress.";
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(device_tensor);
   if (addr_list.empty()) {

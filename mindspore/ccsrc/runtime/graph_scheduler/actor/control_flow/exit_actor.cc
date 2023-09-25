@@ -250,6 +250,7 @@ void ExitActor::MergeDynamiclenDeviceAddress(OpContext<DeviceTensor> *const cont
 }
 
 void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Enter CopyDeviceAddress.";
   MS_EXCEPTION_IF_NULL(context);
   // If node is not empty, it is the exit of funcgraph, no need to create device address.
   if (node_ != nullptr) {

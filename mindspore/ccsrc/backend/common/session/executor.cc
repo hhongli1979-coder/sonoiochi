@@ -208,6 +208,7 @@ void Executor::WorkerLoop() {
       if (task->session_ != nullptr) {
         task->session_->SetThreadContext();
       }
+      MS_LOG(INFO) << "enter task Run";
       task->Run();
       if (task->session_ != nullptr) {
         task->session_->ReportWarningMessage();
@@ -351,6 +352,7 @@ void Executor::BuildGraph(const SessionPtr &session, GraphId graphId) {
 
 void Executor::RunGraph(const SessionPtr &session, const GraphId &graph_id,
                         const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
+  MS_LOG(INFO) << "Enter RunGraph, graph_id : " << graph_id;
   MS_EXCEPTION_IF_NULL(session);
   MS_EXCEPTION_IF_NULL(outputs);
   auto task = std::make_shared<RunGraphTask>();
@@ -361,6 +363,7 @@ void Executor::RunGraph(const SessionPtr &session, const GraphId &graph_id,
   task->outputs_ = *outputs;
   task->sync_run_ = true;
   RunTask(task, true, true);
+  MS_LOG(INFO) << "Exit RunGraph, graph_id : " << graph_id;
 }
 
 void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,

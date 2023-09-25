@@ -1061,6 +1061,7 @@ void DataConvert::ConvertTupleValueToTensor(const FrontendOpRunInfoPtr &op_run_i
 
 void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v, size_t index,
                                        const TopCellInfoPtr &top_cell) {
+  MS_LOG(INFO) << "Enter DataConvert::ConvertValueToTensor";
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(v);
   tensor::TensorPtr tensor_ptr = nullptr;
@@ -1120,6 +1121,7 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
   MS_EXCEPTION_IF_NULL(tensor_ptr);
   (void)op_run_info->base_op_run_info.input_tensor.emplace_back(tensor_ptr);
   (void)op_run_info->base_op_run_info.input_mask.emplace_back(tensor_mask);
+  MS_LOG(INFO) << "Exit DataConvert::ConvertValueToTensor";
 }
 
 void ReplaceReduceAxis(const FrontendOpRunInfoPtr &op_run_info) {

@@ -106,6 +106,11 @@ bool IsNeedAllocMem(const AnfNodePtr &node, size_t index) {
   if (!graph->has_flag(kFlagEnableZeroCopyInGraph)) {
     return true;
   }
+  MS_LOG(INFO) << "enter GetAllOutputWithIndex, graph : " << graph->ToString();
+  if (graph->output() == nullptr) {
+    MS_LOG(ERROR) << "Exit IsNeedAllocMem, graph : " << graph->ToString() << " output is nullptr.";
+    return false;
+  }
   const auto &outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
   return std::find_if(outputs.begin(), outputs.end(), [&node, &index](const KernelWithIndex &output) {
            const auto &real_output = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
@@ -152,6 +157,7 @@ bool KernelRuntime::LoadData(const session::KernelGraph &) {
 }
 
 bool KernelRuntime::NodeOutputDeviceAddressExist(const AnfNodePtr &kernel, size_t index) {
+  MS_LOG(INFO) << "Enter NodeOutputDeviceAddressExist, kernel(AnfNodePtr) : " << kernel->ToString();
   MS_EXCEPTION_IF_NULL(kernel);
   if (AnfAlgo::OutputAddrExist(kernel, index)) {
     // In subgraph sink mode, if the kernel does not need allocate memory, it cannot be skipped.
@@ -567,24 +573,42 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
   if (graph.need_inline()) {
     return;
   }
-  MS_LOG(INFO) << "AssignStaticMemoryInput start for graph " << graph.graph_id();
+  MS_LOG(INFO) << "AssignStaticMemoryInput start for graph " << graph.graph_id()
+               << ", graph string : " << graph.ToString();
   auto graph_inputs = GetGraphInputs(graph);
+  MS_LOG(INFO) << "before graph_inputs size : " << graph_inputs.size();
+  for (const auto input : graph_inputs) {
+    MS_LOG(INFO) << "input : " << input->ToString() << ", graph : " << input->func_graph()->ToString();
+  }
   auto graph_valid_input = graph.valid_inputs();
+  MS_LOG(INFO) << "graph_valid_input size : " << graph_inputs.size();
+  for (const auto flag : graph_valid_input) {
+    MS_LOG(INFO) << "validate input : " << flag;
+  }
   (void)graph_inputs.insert(graph_inputs.end(), graph.child_graph_result().begin(), graph.child_graph_result().end());
+  MS_LOG(INFO) << "after graph_inputs size : " << graph_inputs.size();
+  for (const auto input : graph_inputs) {
+    MS_LOG(INFO) << "input : " << input->ToString() << ", graph : " << input->func_graph()->ToString();
+  }
   std::vector<AnfNodePtr> need_alloc_nodes;
   auto add_need_alloc_nodes = [&need_alloc_nodes, this](const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
+    MS_LOG(INFO) << "enter add_need_alloc_nodes, node : " << node->ToString();
     if (!node->isa<Parameter>()) {
+      MS_LOG(INFO) << "exit add_need_alloc_nodes, node : " << node->ToString() << " is not parameter.";
       return;
     }
     if (NodeOutputDeviceAddressExist(node, 0)) {
+      MS_LOG(INFO) << "enter GetOutputAddr, node : " << node->ToString();
       const auto &address = AnfAlgo::GetOutputAddr(node, 0);
+      MS_LOG(INFO) << "enter GetOutputAddr, address : " << address->ptr();
       MS_EXCEPTION_IF_NULL(address);
       if (address->GetPtr() != nullptr) {
         return;
       }
     }
     need_alloc_nodes.push_back(node);
+    MS_LOG(INFO) << "exit add_need_alloc_nodes, node : " << node->ToString();
   };
 
   for (size_t i = 0; i < graph_inputs.size(); ++i) {
@@ -594,8 +618,11 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
       continue;
     }
     if (common::AnfAlgo::CheckPrimitiveType(input_node, prim::kPrimMakeTuple)) {
+      MS_LOG(INFO) << "enter GetAllOutput, input_node : " << input_node->ToString()
+                   << ", graph : " << input_node->func_graph()->ToString();
       auto outs = common::AnfAlgo::GetAllOutput(input_node);
       for (auto &out : outs) {
+        MS_LOG(INFO) << "enter cycle out node : " << out->ToString() << ", graph : " << out->func_graph()->ToString();
         MS_EXCEPTION_IF_NULL(out);
         add_need_alloc_nodes(out);
       }
@@ -603,6 +630,7 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
     add_need_alloc_nodes(input_node);
   }
   std::map<AnfNodePtr, AnfNodePtr> shadow_backend_node_map;
+  MS_LOG(INFO) << "enter GetShadowBackendNodeMap";
   GetShadowBackendNodeMap(graph, &shadow_backend_node_map);
   for (auto &item : need_alloc_nodes) {
     MS_EXCEPTION_IF_NULL(item);
@@ -622,6 +650,8 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
       // cnode cannot use the same device address.
       DeviceAddressPtr device_address =
         (graph.has_flag(kFlagEnableZeroCopyInGraph) ? nullptr : GetInternalDeviceAddress(graph, item));
+      MS_LOG(INFO) << "enter GetDeviceAddress, kFlagEnableZeroCopyInGraph : "
+                   << graph.has_flag(kFlagEnableZeroCopyInGraph) << ", device_address : " << device_address;
       GetDeviceAddress(item, shadow_backend_node_map, index, graph, &device_address);
       AnfAlgo::SetOutputAddr(device_address, index, item.get());
     }
@@ -632,6 +662,8 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
 void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
                                      const std::map<AnfNodePtr, AnfNodePtr> shadow_backend_node_map, size_t index,
                                      const session::KernelGraph &graph, DeviceAddressPtr *device_address) {
+  MS_LOG(INFO) << "Enter GetDeviceAddress, graph : " << graph.ToString() << ", device_address : " << device_address
+               << ", *device_address" << *device_address;
   AnfNodePtr shadow_node = nullptr;
   auto iter = shadow_backend_node_map.find(item);
   if (iter != shadow_backend_node_map.end()) {
@@ -672,6 +704,7 @@ void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
       MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
     }
   }
+  MS_LOG(INFO) << "Exit GetDeviceAddress";
 }
 
 void KernelRuntime::AssignStaticMemoryOutput(const session::KernelGraph &graph) {
