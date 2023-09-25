@@ -50,8 +50,8 @@ ATTR_MAP(Conv2DBackpropInput) = {
   {"group", ATTR_DESC(groups, AnyTraits<int64_t>())},
 };
 OUTPUT_MAP(Conv2DBackpropInput) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Conv2DBackpropInput, prim::kPrimConv2DBackpropInput->name(), ADPT_DESC(Conv2DBackpropInput))
-REG_ADPT_DESC(Conv2DBackpropInputD, kNameConv2DBackpropInputD, ADPT_DESC(Conv2DBackpropInput))
+// Conv2DBackpropInput for tf inference
+REG_ADPT_DESC(Conv2DBackpropInputV2, kNameConv2DBackpropInputV2, ADPT_DESC(Conv2DBackpropInput))
 
 // Conv2DBackpropInputD
 INPUT_MAP(Conv2DBackpropInputD) = {{1, INPUT_DESC(out_backprop)}, {2, INPUT_DESC(filter)}};
@@ -62,12 +62,10 @@ ATTR_MAP(Conv2DBackpropInputD) = {
   {"stride", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>())},
   {"dilation", ATTR_DESC(dilations, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
-  {"group", ATTR_DESC(groups, AnyTraits<int64_t>())},
-};
+  {"group", ATTR_DESC(groups, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Conv2DBackpropInputD) = {{0, OUTPUT_DESC(y)}};
-
-// Conv2DBackpropInput for tf inference
-REG_ADPT_DESC(Conv2DBackpropInputV2, kNameConv2DBackpropInputV2, ADPT_DESC(Conv2DBackpropInput))
+REG_ADPT_DESC(Conv2DBackpropInput, kConv2DBackpropInputOpName, ADPT_DESC(Conv2DBackpropInputD))
+REG_ADPT_DESC(Conv2DBackpropInputD, kNameConv2DBackpropInputD, ADPT_DESC(Conv2DBackpropInputD))
 
 // Deconvolution for caffe inference
 INPUT_MAP(Deconvolution) = {
