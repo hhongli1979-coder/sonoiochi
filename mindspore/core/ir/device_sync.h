@@ -75,12 +75,7 @@ class DeviceSync {
   mutable size_t original_ref_count_{1};
   // It will be decreased in the running, and reset by original_ref_count_ when it is zero.
   mutable size_t ref_count_{1};
-<<<<<<< HEAD
   bool is_view_{false};
-  // User data is the extra data required by the kernel launch in addition to device ptr.
-  UserDataPtr user_data_{nullptr};
-=======
->>>>>>> refactor device address via kernel tensor
 };
 using DeviceSyncPtr = std::shared_ptr<DeviceSync>;
 }  // namespace mindspore
