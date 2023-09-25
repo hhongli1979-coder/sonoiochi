@@ -97,8 +97,8 @@ class AscendMemAdapter {
 
   const size_t GetMmapRoundUpAlignSize(size_t input_size) const;
   const size_t GetMmapRoundDownAlignSize(size_t input_size) const;
-  size_t EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size);
-  size_t AllocEagerFreeDeviceMem(size_t size, DeviceMemPtr *addr);
+  size_t EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size) const;
+  size_t AllocEagerFreeDeviceMem(size_t size, DeviceMemPtr *addr) const;
   bool AddCallbackThread(rtStream_t stream);
   bool RemoveCallbackThread(rtStream_t stream);
   const bool is_eager_free_enabled() { return is_eager_free_enabled_; }
@@ -117,8 +117,8 @@ class AscendMemAdapter {
     std::string mem_tag;
   };
 
-  uint8_t *MmapMemory(size_t size, void *addr);
-  bool MunmapMemory(void *ptr, const size_t size);
+  uint8_t *MmapMemory(size_t size, void *addr) const;
+  bool MunmapMemory(void *addr, const size_t size) const;
   uint8_t *MallocFromRts(size_t size) const;
   bool FreeToRts(void *devPtr, const size_t size) const;
   size_t GetDeviceMemSizeFromContext() const;

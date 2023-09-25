@@ -265,7 +265,7 @@ uint8_t *AscendMemAdapter::MallocDynamicDevMem(size_t size, const std::string &t
 void AscendMemAdapter::ResetDynamicMemory() {
   cur_dynamic_mem_offset_ = 0;
   if (is_eager_free_enabled_) {
-    EagerFreeMemory(device_mem_base_addr_, ms_used_hbm_size_);
+    EagerFreeDeviceMem(device_mem_base_addr_, ms_used_hbm_size_);
   }
 }
 
@@ -330,14 +330,14 @@ size_t AscendMemAdapter::GetDeviceMemSizeFromContext() const {
 }
 
 const size_t AscendMemAdapter::GetMmapRoundUpAlignSize(size_t input_size) const {
-  return ((size + kAscendMmapAlignSize - 1) / kAscendMmapAlignSize) * kAscendMmapAlignSize;
+  return ((input_size + kAscendMmapAlignSize - 1) / kAscendMmapAlignSize) * kAscendMmapAlignSize;
 }
 
 const size_t AscendMemAdapter::GetMmapRoundDownAlignSize(size_t input_size) const {
-  return (size / kAscendMmapAlignSize) * kAscendMmapAlignSize;
+  return (input_size / kAscendMmapAlignSize) * kAscendMmapAlignSize;
 }
 
-size_t AscendMemAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size) {
+size_t AscendMemAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size) const {
   MS_LOG(INFO) << "Enter ascend eager free device mem, addr : " << addr << ", size : " << size << ".";
   if (size <= 0) {
     MS_LOG(WARNING) << "Size is non positive.";
@@ -361,7 +361,7 @@ size_t AscendMemAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_
   return real_size;
 }
 
-size_t AscendMemAdapter::AllocEagerFreeDeviceMem(size_t size, DeviceMemPtr *addr) {
+size_t AscendMemAdapter::AllocEagerFreeDeviceMem(size_t size, DeviceMemPtr *addr) const {
   size_t align_size = GetMmapRoundUpAlignSize(size);
   uint8_t *alloc_addr = MmapMemory(align_size, nullptr);
   if (alloc_addr == nullptr) {
@@ -409,7 +409,7 @@ bool AscendMemAdapter::RemoveCallbackThread(rtStream_t stream) {
   return true;
 }
 
-uint8_t *AscendMemAdapter::MmapMemory(size_t size, void *addr) {
+uint8_t *AscendMemAdapter::MmapMemory(size_t size, void *addr) const {
   MS_LOG(INFO) << "Enter mmap memory, size : " << size << ".";
   if (size <= 0) {
     MS_LOG(ERROR) << "Size : " << size << " is non positive.";
@@ -427,7 +427,7 @@ uint8_t *AscendMemAdapter::MmapMemory(size_t size, void *addr) {
   return static_cast<uint8_t *>(mapped_addr);
 }
 
-bool AscendMemAdapter::MunmapMemory(void *ptr, const size_t size) {
+bool AscendMemAdapter::MunmapMemory(void *addr, const size_t size) const {
   MS_LOG(INFO) << "Enter munmap memory, addr : " << addr << ", size : " << size << ".";
   auto ret = munmap(addr, size);
   MS_LOG(INFO) << "Exit munmap memory, ret : " << ret << ".";
@@ -437,7 +437,7 @@ bool AscendMemAdapter::MunmapMemory(void *ptr, const size_t size) {
 uint8_t *AscendMemAdapter::MallocFromRts(size_t size) const {
   uint8_t *ptr = nullptr;
   if (is_eager_free_enabled_) {
-    return MmapMemory(size, nullptr);
+    return MmapMemory(size, reinterpret_cast<void *>(ptr));
   }
 
   auto ret = rtMalloc(reinterpret_cast<void **>(&ptr), size, RT_MEMORY_HBM, 0);
