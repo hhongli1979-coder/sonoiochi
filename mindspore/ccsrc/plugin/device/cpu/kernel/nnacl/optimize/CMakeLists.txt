@@ -1,7 +1,7 @@
 project(optimize)
 
 set(NNACL_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
-include_directories(NNACL_DIR)
+include_directories(${NNACL_DIR})
 
 ########################### optimized files ###########################
 file(GLOB FP16_C_SRC ${NNACL_DIR}/fp16/*.c ${NNACL_DIR}/kernel/f16/*.c)
