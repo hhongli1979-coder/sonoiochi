@@ -4708,7 +4708,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         return tensor_operator_registry.get('ormqr')(self, input2, input3, left, transpose)
 
 
-    def masked_scatter(self, mask, x):
+    def masked_scatter(self, mask, tensor):
         r"""
         Returns a Tensor. Updates the value in the "self Tensor" with the `tensor` value according to the mask.
         The shape of `mask` and the "self Tensor" must be the same or `mask` is broadcastable.
@@ -4718,19 +4718,19 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
         Args:
             mask (Tensor[bool]): A bool tensor with a shape broadcastable to the "self Tensor".
-            x (Tensor): A tensor with the same data type as the "self Tensor". The number
+            tensor (Tensor): A tensor with the same data type as the "self Tensor". The number
                 of elements must be greater than or equal to the number of True's in `mask`.
 
         Returns:
             Tensor, with the same type and shape as the "self Tensor".
 
         Raises:
-            TypeError: If `mask` or `x` is not a Tensor.
+            TypeError: If `mask` or `tensor` is not a Tensor.
             TypeError: If data type of the "self Tensor" is not be supported.
             TypeError: If dtype of `mask` is not bool.
-            TypeError: If the dim of the "self Tensor" less than the dim of `mask`.
+            TypeError: If the dim of the "self Tensor" less than the dim of `mask` .
             ValueError: If `mask` can not be broadcastable to the "self Tensor".
-            ValueError: If the number of elements in `x` is less than the number required for the updates.
+            ValueError: If the number of elements in `tensor` is less than the number required for the updates.
 
         Supported Platforms:
             ``Ascend`` ``CPU``
@@ -4747,7 +4747,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [5. 6. 3. 7.]
         """
         self._init_check()
-        return tensor_operator_registry.get('masked_scatter')()(self, mask, x)
+        return tensor_operator_registry.get('masked_scatter')()(self, mask, tensor)
 
 
     def index_put(self, indices, values, accumulate=False):
