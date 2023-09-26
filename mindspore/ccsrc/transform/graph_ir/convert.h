@@ -56,7 +56,7 @@ enum class RefModeFlag {
   kRefModeNone,
   kRefModeVariable,  // Only Variables will be treated as RefData
   kRefModeAll,       // All Parameter including Variables and Constants will be treated as RefData
-  kRefModeEnv        // depend on MS_ENABLE_REF_MODE, when it's 1, ref mode type will be kRefModeAll
+  kRefModeEnv        // depend on REF_MODE, default value is on, ref mode type will be kRefModeAll
 };
 constexpr char kGraphFlagHasGetNext[] = "graph_has_getnext";
 
