@@ -65,8 +65,6 @@ constexpr auto kStackInit = "StackInit";
 constexpr auto kStackPush = "StackPush";
 constexpr auto kStackPop = "StackPop";
 constexpr auto kStackDestroy = "StackDestroy";
-constexpr auto kStridedSliceV2 = "StridedSliceV2";
-constexpr auto kStridedSliceV2Grad = "StridedSliceV2Grad";
 constexpr auto kEditDistance = "EditDistance";
 constexpr auto kGatherD = "GatherD";
 constexpr auto kGather = "Gather";
@@ -424,10 +422,8 @@ const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
   {kResizeV2Grad, "ResizeGrad"},
   {kGLU, "Glu"},
   {kChannelShuffle, "ShuffleChannel"},
-  {kStridedSliceV2, "StridedSlice"},
   {kAdaptiveMaxPool3D, "AdaptiveMaxPool3d"},
   {kRandpermV2, "StatelessRandperm"},
-  {kStridedSliceV2Grad, "StridedSliceGrad"},
   {kAdaptiveMaxPool3DGrad, "AdaptiveMaxPool3dGrad"}};
 
 class AicpuOpUtil {
