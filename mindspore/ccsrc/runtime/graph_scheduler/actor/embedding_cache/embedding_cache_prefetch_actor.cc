@@ -714,6 +714,7 @@ bool EmbeddingCachePrefetchActor::ResetEmbeddingHashMap() {
   return true;
 }
 
+// 从input_addr处拷贝数据至output_addr，indices_addr记录input_addr的偏移
 void EmbeddingCachePrefetchActor::LookupEmbeddingTable(size_t indices_num, size_t embedding_size, size_t first_dim_size,
                                                        const float *input_addr, const int *indices_addr,
                                                        float *output_addr) {
@@ -902,6 +903,7 @@ bool EmbeddingCachePrefetchActor::InsertLocalHostCache(size_t embedding_size, si
   return running_;
 }
 
+// 从hash_table_addr拷贝数据至output_addr
 bool EmbeddingCachePrefetchActor::LookupLocalHostCache(size_t embedding_size, size_t indices_num,
                                                        const float *hash_table_addr, const int *indices_addr,
                                                        float *output_addr) {

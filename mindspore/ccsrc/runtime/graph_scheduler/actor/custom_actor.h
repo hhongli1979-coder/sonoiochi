@@ -50,6 +50,7 @@ class CustomActor : public MemoryAwareActor {
 
   // The info of kernel.
   AnfNodeWeakPtr kernel_;
+  std::string kernel_name_;
   AnfUtils::CustomActorCallback custom_func_ = {};
   GraphExecutionStrategy strategy_{GraphExecutionStrategy::kPipeline};
   // The device tensors for launch.

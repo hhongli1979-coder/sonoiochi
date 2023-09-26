@@ -29,7 +29,7 @@ bool MemReuseUtil::InitDynamicOutputKernelRef() {
   if (kernel_cnodes.empty()) {
     return true;
   }
-  int kernel_out_ref_num = 0;
+  // int kernel_out_ref_num = 0;
   for (auto &kernel_cnode : kernel_cnodes) {
 #ifdef MEM_REUSE_DEBUG
     MemReuseChecker::GetInstance().CheckSignalOps(kernel_cnode);
@@ -80,7 +80,7 @@ bool MemReuseUtil::InitDynamicOutputKernelRef() {
           }
         }
         kernel_refs.push_back(kernel_ref);
-        kernel_out_ref_num++;
+        // kernel_out_ref_num++;
         total_refs_list_.push_back(kernel_ref);
         output_index++;
       }

@@ -958,6 +958,7 @@ bool EliminateSpecialOpNode(const ResourcePtr &resource) {
 }
 
 bool SupportInlinePartial(const AnfNodePtr &input0) {
+  MS_LOG(INFO) << "Enter SupportInlinePartial";
   // inline partial
   if (IsPrimitiveCNode(input0, prim::kPrimTupleGetItem)) {
     auto tuple_get_node = input0->cast<CNodePtr>();
@@ -989,6 +990,7 @@ bool SupportInlinePartial(const AnfNodePtr &input0) {
             MS_LOG(INFO) << "Partial func cnt: " << partial_cnt
                          << ", last return value: " << partial->fullname_with_scope();
           }
+          MS_LOG(INFO) << "Enter SupportInlinePartial with false";
           return false;
         }
         auto partial_inputs = partial->cast<CNodePtr>()->inputs();
@@ -997,10 +999,12 @@ bool SupportInlinePartial(const AnfNodePtr &input0) {
           std::any_of(partial_inputs.begin() + kSecondInput, partial_inputs.end(), [](const AnfNodePtr &partial_input) {
             return IsValueNode<FuncGraph>(partial_input) || IsPrimitiveCNode(partial_input, prim::kPrimPartial);
           });
+        MS_LOG(INFO) << "Enter SupportInlinePartial with " << !has_illegal_input;
         return !has_illegal_input;
       }
     }
   }
+  MS_LOG(INFO) << "Enter SupportInlinePartial with false";
   return false;
 }
 
@@ -1029,20 +1033,29 @@ bool IsCellReuse(const AnfNodePtr &input) {
 }
 
 bool AcceptableReturnValue(const CNodePtr &cnode, const AnfNodePtr &input0) {
+  MS_LOG(INFO) << "Enter AcceptableReturnValue, cnode : " << cnode->ToString() << ", input0 : " << input0->ToString();
   if (IsCellReuse(input0)) {
+    MS_LOG(INFO) << "Exit AcceptableReturnValue is cell reuse, return true.";
     return true;
   }
   auto func_graphs = abstract::GetFuncGraphsFromCallNode(cnode);
-  auto graph_has_function_output = [](const FuncGraphPtr &fg) { return HasAbstractFunction(fg->output()->abstract()); };
+  auto graph_has_function_output = [](const FuncGraphPtr &fg) {
+    MS_LOG(INFO) << "HasAbstractFunction for graph : " << fg->ToString();
+    return HasAbstractFunction(fg->output()->abstract());
+  };
   if (std::all_of(func_graphs.cbegin(), func_graphs.cend(), std::not_fn(graph_has_function_output))) {
+    MS_LOG(INFO) << "Exit AcceptableReturnValue, cnode : " << cnode->ToString() << ", input0 : " << input0->ToString() << " return true";
     return true;
   }
+  MS_LOG(INFO) << "Exit AcceptableReturnValue, cnode : " << cnode->ToString() << ", input0 : " << input0->ToString() << " return false";
   return false;
 }
 
 bool HasIncorporateCallNode(const CNodePtr &cnode) {
+  MS_LOG(INFO) << "Enter HasIncorporateCallNode, cnode : " << cnode->ToString();
   if (!IsValueNode<Primitive>(cnode->input(0))) {  // If cnode is a call node.
     auto input0 = cnode->input(0);
+    MS_LOG(INFO) << "HasIncorporateCallNode, cnode input0 : " << input0->ToString();
     if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
         IsValueNode<FuncGraph>(input0)) {
       if (IsCellReuse(input0) && common::IsEnableRefMode()) {
@@ -1059,16 +1072,21 @@ bool HasIncorporateCallNode(const CNodePtr &cnode) {
     MS_LOG(INFO) << "Call has indirect call: " << cnode->DebugString();
     return true;
   }
+  MS_LOG(INFO) << "Exit HasIncorporateCallNode, cnode : " << cnode->ToString() << " with false";
   return false;
 }
 
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
+  MS_LOG(INFO) << "Enter HasIncorporateCall";
   for (const auto &node : all_nodes) {
     if (node == nullptr || !node->isa<CNode>()) {
+      MS_LOG(INFO) << "HasIncorporateCall continue";
       continue;
     }
+    MS_LOG(INFO) << "HasIncorporateCall traverse, node : " << node->ToString();
     auto cnode = node->cast<CNodePtr>();
     if (IsPrimitiveCNode(cnode, prim::kPrimPartial)) {
+      MS_LOG(INFO) << "HasIncorporateCall traverse, node is kPrimPartial CNode";
       auto partial_function = cnode->input(kPartialGraphIndex);
       if (!IsValueNode<FuncGraph>(partial_function)) {
         MS_LOG(INFO) << "Partial has indirect call: " << cnode->DebugString();
@@ -1077,6 +1095,7 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
       continue;
     }
     if (IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
+      MS_LOG(INFO) << "HasIncorporateCall traverse, node is kPrimSwitch CNode";
       const auto &switch_inputs = cnode->inputs();
       if (std::any_of(switch_inputs.begin() + kSwitchTrueBranchIndex, switch_inputs.end(), [](const AnfNodePtr &input) {
             return !IsPrimitiveCNode(input, prim::kPrimPartial) && !IsValueNode<FuncGraph>(input);
@@ -1087,6 +1106,7 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
       continue;
     }
     if (IsPrimitiveCNode(cnode, prim::kPrimSwitchLayer)) {
+      MS_LOG(INFO) << "HasIncorporateCall traverse, node is kPrimSwitchLayer CNode";
       auto make_tuple = cnode->input(kSwitchLayerBranchesIndex);
       if (!IsPrimitiveCNode(make_tuple, prim::kPrimMakeTuple)) {
         MS_LOG(INTERNAL_EXCEPTION) << "SwitchLayer input2 should be make_tuple, but got: " << make_tuple->DebugString();
@@ -1101,9 +1121,11 @@ bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
       continue;
     }
     if (HasIncorporateCallNode(cnode)) {
+      MS_LOG(INFO) << "Exit HasIncorporateCall with true.";
       return true;
     }
   }
+  MS_LOG(INFO) << "Exit HasIncorporateCall with false.";
   return false;
 }
 
@@ -1169,6 +1191,8 @@ bool SetModeForControlFlow(const FuncGraphPtr &func_graph, const std::vector<Anf
   auto graphs = func_graph->func_graphs_used_total();
   (void)graphs.insert(func_graph);
   bool exist_control_flow = ExistControlFlow(func_graph);
+  MS_LOG(INFO) << "SetModeForControlFlow exist_control_flow : " << exist_control_flow
+               << ", func_graph : " << func_graph->ToString();
   bool exist_func = exist_control_flow && HasIncorporateCall(all_nodes);
   if (exist_func) {
     if (!pynative_mode) {
@@ -1226,6 +1250,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   graphkernel::GraphKernelFlags::SaveJitConfig(PhaseManager::GetInstance().jit_config());
 
   const bool pynative_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+  MS_LOG(INFO) << "SetRunMode pynative_mode : " << pynative_mode;
   const auto &device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (pynative_mode && device_target != kAscendDevice) {
     return;

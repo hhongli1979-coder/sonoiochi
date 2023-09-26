@@ -48,12 +48,13 @@ class OutputActor : public AbstractActor {
         current_count_(0),
         outputs_num_(outputs_num),
         current_outputs_num_(0) {
+    MS_LOG(INFO) << "Enter construct OutputActor, outputs_num : " << outputs_num << ", ptr : " << this;
     outputs_.resize(outputs_num);
     output_nodes_.resize(outputs_num);
     output_device_tensors_.resize(outputs_num);
     device_contexts_.resize(outputs_num);
   }
-  ~OutputActor() override = default;
+  ~OutputActor() = default;
 
   // The output actor collects loop count when receive the input control of loop count actor.
   void RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) override;

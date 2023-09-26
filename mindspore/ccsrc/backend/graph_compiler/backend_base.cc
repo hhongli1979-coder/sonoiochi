@@ -578,7 +578,7 @@ void UnifyIR(const CNodePtr &cnode) {
 }
 }  // namespace
 
-const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
+const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) { // 后端运行时编图入口，完成func_graph -> kernel_graph -> actorset
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -586,7 +586,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, 1, 0, 0);
   PROF_START(compile_func_graph);
 
-  auto root_graph = WrapPrimitives(func_graph);
+  auto root_graph = WrapPrimitives(func_graph); // 这一步十分复杂，暂时没看懂是什么意思
   MS_EXCEPTION_IF_NULL(root_graph);
   bool pynative_with_jit_call_graph = func_graph->has_flag(kFlagPyNativeWithJitCallGraph);
   if (!pynative_with_jit_call_graph) {
@@ -615,9 +615,9 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
-
   // Current only ascend do need do checkout in PartitionGraph
-  bool all_support = device_context->PartitionGraph(func_graph);
+  bool all_support = device_context->PartitionGraph(func_graph);  // 这个方法当前仅仅是从context中读取几个环境变量, 似乎可以理解为是否支持整图下沉
+  MS_LOG(INFO) << "CompileGraphs: all_support : " << all_support;
   if (all_support) {
     auto run_mode = device_context->GetRunMode(func_graph);
     if (run_mode == device::RunMode::kGraphMode && pynative::GraphAdapter::PyNativeEnableTaskSink(func_graph)) {
@@ -641,6 +641,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
       ((!graph_compiler_info->graphs_.empty()) || graph_compiler_info->control_nodes_.size() > 1)) {
     MS_LOG(DEBUG) << "Start transform";
     // Transform graph to actor DAG, and schedule the actor DAG.
+    // 这里有特殊的优化，蔡福璧对于ascend的参数会做格式转换的优化，这部分在run graph时调用，在该场景下，不应该走入分支
     ParseControlNodes(*graph_compiler_info);
     const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
     runtime::GraphScheduler::GetInstance().Schedule(actor_set);
@@ -765,6 +766,7 @@ void MindRTBackendBase::CompileGraph(const FuncGraphPtr &func_graph, device::Run
 }
 
 void MindRTBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment, device::RunMode run_mode) {
+  MS_LOG(INFO) << "Compile graph, graph id " << segment->graph_id_ << ", segment node size " << segment->nodes_.size();
   MS_EXCEPTION_IF_NULL(segment);
   // Compile the normal nodes, which doesn't contain the cut node.
   if (segment->nodes_.empty()) {
@@ -996,6 +998,7 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args) {
 }
 
 void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
+  MS_LOG(INFO) << "Enter RunGraph, actor_info : " << actor_info;
   MS_EXCEPTION_IF_NULL(root_graph_);
   if (IsGraphOutputValueNodeOrParameter(root_graph_->output(), args, outputs)) {
     return;
@@ -1038,10 +1041,22 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageGetInputs, 1, 0, 1);
   // Release python gil.
   mindspore::ScopedLongRunning long_running;
+  MS_LOG(INFO) << "enter fetch actor set.";
   // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRun, 1, 0, 0);
+  MS_LOG(INFO) << "input_tensors size : " << input_tensors.size();
+  for (auto &vec : input_tensors) {
+    MS_LOG(INFO) << "vec size : " << vec.size();
+    for (auto &v : vec) {
+      MS_LOG(INFO) << "v : " << v->ToString() << ", size : " << v->Size();
+      auto tensor_device_address = std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(v->device_address());
+      if (tensor_device_address != nullptr) {
+        MS_LOG(INFO) << "v tensor device address : " << tensor_device_address->GetSize();
+      }
+    }
+  }
   runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRun, 1, 0, 1);
 

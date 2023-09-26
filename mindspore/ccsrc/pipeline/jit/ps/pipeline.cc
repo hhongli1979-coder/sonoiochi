@@ -1346,7 +1346,7 @@ void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr 
 }
 #endif
 
-void Pipeline::Run() {
+void Pipeline::Run() {  // mindspore入口函数
   MS_LOG(INFO) << "Pipeline run";
   MS_EXCEPTION_IF_NULL(resource_);
   FuncGraphPtr user_graph = nullptr;

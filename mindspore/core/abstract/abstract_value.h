@@ -438,6 +438,7 @@ using AbstractFuncAtomPtr = std::shared_ptr<AbstractFuncAtom>;
 using AbstractFuncAtomPtrList = std::vector<AbstractFuncAtomPtr>;
 
 /// \brief The base class for the abstract value of the function node.
+// 这个函数用于表示node为一个高阶调用，当前对于高阶调用，vm/ge后端需要框架进行拆图后下沉；这里的拆图其实就是split segments
 class MS_CORE_API AbstractFunction : public AbstractBase {
  public:
   /// \brief Constructor of AbstractFunction.

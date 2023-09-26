@@ -584,6 +584,7 @@ bool AscendDeviceAddress::SyncDeviceToDeviceWithDiffFormatType(const DeviceSync 
 }
 
 bool AscendDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) const {
+  MS_LOG(INFO) << "Enter SyncDeviceToDevice, src_device_addr : " << src_device_addr->GetMutablePtr();
   MS_EXCEPTION_IF_NULL(src_device_addr);
   auto src_device_address = dynamic_cast<const AscendDeviceAddress *>(src_device_addr);
   MS_EXCEPTION_IF_NULL(src_device_address);
@@ -598,11 +599,13 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) 
       MS_EXCEPTION_IF_NULL(temp_device_ptr);
       SyncMemory(temp_device_ptr, src_device_address->GetOffloadPtr(), src_device_address->GetSize(),
                  ACL_MEMCPY_HOST_TO_DEVICE);
+      MS_LOG(INFO) << "enter call SyncDeviceToDevice";
       const auto ret = SyncDeviceToDevice(ShapeVector(), src_device_address->GetSize(), src_device_address->type_id(),
                                           temp_device_ptr, src_device_address->format());
       device_context->device_res_manager_->FreeMemory(temp_device_ptr);
       return ret;
     }
+    MS_LOG(INFO) << "enter call SyncDeviceToDevice";
     return SyncDeviceToDevice(ShapeVector(), src_device_address->GetSize(), src_device_address->type_id(),
                               src_device_address->GetPtr(), src_device_address->format());
   } else {
@@ -616,6 +619,7 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) 
 
 bool AscendDeviceAddress::SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
                                              const std::string &format) const {
+  MS_LOG(INFO) << "enter SyncDeviceToDevice";
   bool ret = AsyncDeviceToDevice(shape, size, type, src_ptr, format);
   if (!ret) {
     return ret;
@@ -761,6 +765,8 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &sh
 }
 
 void AscendDeviceAddress::ClearDeviceMemory() {
+  MS_LOG(INFO) << "Enter ClearDeviceMemory, ptr_ : " << ptr_ << ", from_mem_pool_ : " << from_mem_pool_
+               << ", this : " << this;
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   (void)Wait();
   if (offload_ptr_ != nullptr) {
@@ -771,6 +777,7 @@ void AscendDeviceAddress::ClearDeviceMemory() {
   }
   if (ptr_ != nullptr && from_mem_pool_) {
     if (communication_ptr_ != nullptr) {
+      MS_LOG(WARNING) << "communication_ptr_ is : " << communication_ptr_;
       AscendMemoryPool::GetInstance().FreeTensorMem(communication_ptr_);
       communication_ptr_ = nullptr;
     } else {
@@ -778,6 +785,7 @@ void AscendDeviceAddress::ClearDeviceMemory() {
     }
     ptr_ = nullptr;
   }
+  MS_LOG(INFO) << "Exit ClearDeviceMemory, ptr_ : " << ptr_ << ", from_mem_pool_ : " << from_mem_pool_;
 }
 
 void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {

@@ -108,6 +108,7 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGr
   AnfNodePtrToAnfNodePtrMap eqv;
   // Merge CNodes into a AnfGraph that represents a linear instruction segment
   for (const auto &n : lst) {
+    MS_LOG(INFO) << "Transform segment to anf graph, node " << n->ToString();
     MS_EXCEPTION_IF_NULL(n);
     if (!n->isa<CNode>()) {
       MS_LOG(EXCEPTION) << "Inst is not CNode";

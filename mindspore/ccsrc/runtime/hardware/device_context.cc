@@ -24,6 +24,7 @@ void *DeviceResManager::AllocateOffloadMemory(size_t size) const { return offloa
 void DeviceResManager::FreeOffloadMemory(void *ptr) const { offloaded_mem_pool_->FreeHost(ptr); }
 
 bool DeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
+  MS_LOG(INFO) << "Enter AllocateMemory, address : " << address->GetMutablePtr();
   MS_EXCEPTION_IF_NULL(address);
   if (address->GetPtr() != nullptr) {
     MS_LOG(ERROR) << "Memory leak detected!";
@@ -37,10 +38,12 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   }
   address->set_ptr(device_ptr);
   address->set_from_mem_pool(true);
+  MS_LOG(INFO) << "Exit AllocateMemory, device_ptr : " << device_ptr;
   return true;
 }
 
 void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
+  MS_LOG(INFO) << "Enter FreeMemory, address : " << address->GetMutablePtr();
   MS_EXCEPTION_IF_NULL(address);
   if (address->GetPtr() == nullptr) {
     MS_LOG(EXCEPTION) << "Device ptr is null in device address:" << address << " to release!";

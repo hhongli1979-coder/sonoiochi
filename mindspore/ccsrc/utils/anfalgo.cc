@@ -98,6 +98,7 @@ void GetRealOutputRecursively(const AnfNodePtr &node, size_t output_index, std::
 }
 
 std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) {
+  MS_LOG(INFO) << "Enter GetAllOutputWithIndexInner, node : " << node->ToString();
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(DEBUG) << "Output node: " << node->fullname_with_scope();
   std::vector<KernelWithIndex> ret;
@@ -344,10 +345,12 @@ KernelWithIndex AnfAlgo::FetchRealNodeSkipMonadControl(const KernelWithIndex &no
 }
 
 std::vector<AnfNodePtr> AnfAlgo::GetAllOutput(const AnfNodePtr &node, const std::vector<PrimitivePtr> &return_types) {
+  MS_LOG(INFO) << "Enter GetAllOutput, node : " << node->ToString();
   std::vector<AnfNodePtr> ret;
   const auto &output_pair = GetAllOutputIndexByReturnTypes(node, return_types);
   std::transform(output_pair.begin(), output_pair.end(), std::back_inserter(ret),
                  [](const KernelWithIndex &ele) { return ele.first; });
+  MS_LOG(INFO) << "Exit GetAllOutput, ret size : " << ret.size();
   return ret;
 }
 
@@ -412,6 +415,7 @@ std::vector<KernelWithIndex> AnfAlgo::GetAllOutputWithOutMonadAndParameter(const
 }
 
 std::vector<KernelWithIndex> AnfAlgo::GetAllOutputWithIndex(const AnfNodePtr &node) {
+  MS_LOG(INFO) << "Enter GetAllOutputWithIndex, node ptr " << node;
   auto ret = GetAllOutputWithIndexInner(node);
   std::map<AnfNodePtr, size_t> value_node_index;
 
@@ -920,10 +924,11 @@ void DeleteDynamicLen(AnfNode *node) {
 
 void AnfAlgo::SetScalarTupleOutputInferType(const std::vector<TypeId> &types, const std::vector<ShapeVector> &shapes,
                                             const AnfNodePtr &node) {
+  MS_LOG(INFO) << "Enter SetScalarTupleOutputInferType";
   MS_EXCEPTION_IF_NULL(node);
   DeleteDynamicLen(node.get());
   std::vector<abstract::AbstractBasePtr> abstract_list;
-  MS_LOG(DEBUG) << "Set scalar tuple output infer type for node:" << node->fullname_with_scope()
+  MS_LOG(INFO) << "Set scalar tuple output infer type for node:" << node->fullname_with_scope()
                 << " debug string:" << node->DebugString();
   if (node->abstract() != nullptr && node->abstract()->isa<abstract::AbstractSequence>()) {
     const auto &sequence_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
@@ -948,19 +953,20 @@ void AnfAlgo::SetScalarTupleOutputInferType(const std::vector<TypeId> &types, co
       return;
     }
   }
-  MS_LOG(DEBUG) << "Check abs for scalar, type size:" << types.size();
+  MS_LOG(INFO) << "Check abs for scalar, type size:" << types.size();
   for (size_t i = 0; i < types.size(); ++i) {
     abstract::AbstractScalarPtr abstract = std::make_shared<abstract::AbstractScalar>(TypeIdToType(types[i]));
     (void)abstract_list.emplace_back(abstract);
   }
   auto abstract_tuple = std::make_shared<abstract::AbstractTuple>(abstract_list);
-  MS_LOG(DEBUG) << "set abs:" << abstract_tuple->ToString() << " to node:" << node->DebugString();
+  MS_LOG(INFO) << "set abs:" << abstract_tuple->ToString() << " to node:" << node->DebugString();
   node->set_abstract(abstract_tuple);
 }
 
 // set infer shapes and types of anf node
 void AnfAlgo::SetOutputInferTypeAndShape(const std::vector<TypeId> &types, const std::vector<ShapeVector> &shapes,
                                          AnfNode *node, bool disable_dynamic_len) {
+  MS_LOG(INFO) << "Enter SetOutputInferTypeAndShape";
   MS_EXCEPTION_IF_NULL(node);
   if (disable_dynamic_len) {
     DeleteDynamicLen(node);

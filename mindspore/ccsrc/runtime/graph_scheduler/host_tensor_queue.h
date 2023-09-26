@@ -41,6 +41,8 @@ class HostTensorQueue {
 
   void Pop() { buffers_.pop(); }
 
+  const size_t size() const { return buffers_.size(); }
+
  private:
   std::queue<std::vector<TensorPtr>> buffers_;
 };

@@ -416,13 +416,13 @@ void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_ru
   if (task_type == KernelTaskType::kNORMAL_VIEW_TASK) {
     return;
   }
-  MS_LOG(DEBUG) << "Start, task_type:" << task_type;
+  MS_LOG(INFO) << "Start, task_type:" << task_type;
 
   const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
   cur_mind_rt_backend->RunViewKernelTask(op_run_info->base_op_run_info, task_type, enable_async);
 
-  MS_LOG(DEBUG) << "End";
+  MS_LOG(INFO) << "End";
 }
 
 void ForwardExecutor::DispatchViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type) {
@@ -451,6 +451,7 @@ void ForwardExecutor::DispatchBackendTask(const FrontendOpRunInfoPtr &op_run_inf
 void ForwardExecutor::CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr &op_run_info,
                                                       const tensor::TensorPtr &input_tensor, const size_t &input_idx,
                                                       bool enable_async, bool need_wait) {
+  MS_LOG(INFO) << "Enter ForwardExecutor::CreateDeviceAddressForViewInput, input_tensor : " << input_tensor->ToString();
   if (need_wait) {
     auto device_address = input_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_address);
@@ -463,6 +464,7 @@ void ForwardExecutor::CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr
   device_context->Initialize();
 
   auto address_size = GetTypeByte(TypeIdToType(input_tensor->data_type())) * SizeOf(input_tensor->shape());
+  MS_LOG(INFO) << "address_size : " << address_size << ", input_tensor size " << input_tensor->Size();
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, address_size, kOpFormat_DEFAULT, input_tensor->data_type(), input_tensor->shape());
   device_address->set_is_view(true);
@@ -495,6 +497,7 @@ void ForwardExecutor::RunContiguousTask(const tensor::TensorPtr &tensor, bool en
 
 void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info,
                                           const TensorStorageInfoPtrList &storage_infos) {
+  MS_LOG(INFO) << "Enter ForwardExecutor::CreateViewOpOutputs";
   if (op_run_info->op_grad_info->input_value.empty()) {
     MS_LOG(EXCEPTION) << "op_run_info->op_grad_info->input_value is empty";
   }
@@ -504,6 +507,8 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
   MS_EXCEPTION_IF_NULL(view_value);
   auto view_input_tensor = view_value->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(view_input_tensor);
+  MS_LOG(INFO) << "view_input_tensor size " << view_input_tensor->Size();
+  MS_LOG(INFO) << "view_input_tensor device_address " << view_input_tensor->device_address();
 
   // Generate output abs by storage_info.
   if (storage_infos.size() == 1) {
@@ -524,6 +529,7 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
   for (size_t i = 0; i < storage_infos.size(); i++) {
     MS_LOG(INFO) << "View op " << op_run_info->base_op_run_info.op_name << ", i:" << i
                  << ", storage_info:" << storage_infos[i]->ToString();
+    MS_LOG(INFO) << "view_input_tensor size : " << view_input_tensor->Size();
     CreateViewOutputTensor(op_run_info, view_input_tensor, storage_infos[i]);
   }
 
@@ -542,11 +548,12 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
   }
 
   UpdateOutputStubNodeValue(op_run_info);
+  MS_LOG(INFO) << "Exit ForwardExecutor::CreateViewOpOutputs";
 }
 
 bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
                                     const ops::StridesCalcFunc &strides_calc_func) {
-  MS_LOG(DEBUG) << "Start, op:" << op_run_info->base_op_run_info.op_name;
+  MS_LOG(INFO) << "Start, ProcessViewOp op:" << op_run_info->base_op_run_info.op_name;
   auto storage_infos = strides_calc_func(op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_value);
   if (storage_infos.empty()) {
     MS_LOG(DEBUG) << "Not View op " << op_run_info->base_op_run_info.op_name;
@@ -581,7 +588,7 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
     ForwardRunViewKernelTask(op_run_info, task_type, false);
     ForwardOpGradImpl(op_run_info);
   }
-  MS_LOG(DEBUG) << "End";
+  MS_LOG(INFO) << "End ProcessViewOp";
   return true;
 }
 
@@ -1082,6 +1089,7 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,
 
 void ForwardExecutor::CreateInputAddressForViewOp(const tensor::TensorPtr &input_tensor,
                                                   const FrontendOpRunInfoPtr &op_run_info, const size_t &input_idx) {
+  MS_LOG(INFO) << "Enter ForwardExecutor::CreateInputAddressForViewOp, input_tensor : " << input_tensor->ToString();
   MS_EXCEPTION_IF_NULL(input_tensor);
   auto check_view_device_address = [&input_tensor]() {
     if (input_tensor->address_future() == nullptr && input_tensor->device_address() != nullptr) {
@@ -1100,7 +1108,7 @@ void ForwardExecutor::CreateInputAddressForViewOp(const tensor::TensorPtr &input
     return;
   }
 
-  MS_LOG(DEBUG) << "Input_tensor address is nullptr, need create address.";
+  MS_LOG(INFO) << "Input_tensor address is nullptr, need create address.";
   if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
     if (input_tensor->address_future() != nullptr) {
       DispatchAllocateMemTask(op_run_info, input_tensor, input_idx, true);
@@ -1192,10 +1200,17 @@ void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
 void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_info,
                                              const tensor::TensorPtr &input_tensor,
                                              const TensorStorageInfoPtr &storage_info) {
+  MS_LOG(INFO) << "Enter ForwardExecutor::CreateViewOutputTensor";
   MS_EXCEPTION_IF_NULL(input_tensor);
   MS_EXCEPTION_IF_NULL(storage_info);
 
   auto output_tensor = std::make_shared<tensor::Tensor>(input_tensor->data_type(), storage_info->shape);
+  MS_LOG(INFO) << "input_tensor : " << input_tensor->ToString();
+  MS_LOG(INFO) << "input_tensor->data_type() : " << TypeIdToType(input_tensor->data_type())->ToString();
+  MS_LOG(INFO) << "input_tensor->data_type byte : " << GetTypeByte(TypeIdToType(input_tensor->data_type()));
+  MS_LOG(INFO) << "storage_info->shape : " << storage_info->shape;
+  MS_LOG(INFO) << "input_tensor->Size() : " << input_tensor->Size();
+  MS_LOG(INFO) << "output_tensor->Size() : " << output_tensor->Size();
   output_tensor->set_storage_info(storage_info);
   output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
   output_tensor->set_contiguous_callback(
@@ -1206,6 +1221,11 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   if (input_tensor->address_future() != nullptr) {
     output_tensor->set_address_future(input_tensor->address_future());
   } else {
+    MS_LOG(INFO) << "enter output_tensor->set_device_address : " << input_tensor->device_address();
+    auto tensor_device_address = std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(input_tensor->device_address());
+    if (tensor_device_address != nullptr) {
+      MS_LOG(INFO) << "tensor_device_address size : " << tensor_device_address->GetSize();
+    }
     output_tensor->set_device_address(input_tensor->device_address());
   }
   if (op_run_info->requires_grad) {
@@ -1213,6 +1233,7 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
     output_tensor->auto_grad_meta_data()->set_grad_type(TensorGradType::kOpOutput);
   }
   (void)op_run_info->base_op_run_info.output_tensors.emplace_back(output_tensor);
+  MS_LOG(INFO) << "Exit ForwardExecutor::CreateViewOutputTensor";
 }
 
 void ForwardExecutor::PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) const {

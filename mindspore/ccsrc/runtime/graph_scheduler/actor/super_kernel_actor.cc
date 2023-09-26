@@ -200,6 +200,7 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
 }
 
 void SuperKernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Enter SuperKernelActor::SendMemoryAllocReq.";
   MS_EXCEPTION_IF_NULL(context);
   if (device_contexts_.empty() || device_contexts_[0] == nullptr) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context),
@@ -215,6 +216,7 @@ void SuperKernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context
     ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
                           device_contexts_[0], context, GetAID());
   }
+  MS_LOG(INFO) << "Exit SuperKernelActor::SendMemoryAllocReq.";
 }
 
 void SuperKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
@@ -385,6 +387,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
 }
 
 void SuperKernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Enter SendMemoryFreeReq";
   MS_EXCEPTION_IF_NULL(context);
 
   if (device_contexts_.empty() || device_contexts_[0] == nullptr ||
@@ -417,6 +420,7 @@ void SuperKernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context)
       device_contexts_[0]->device_res_manager_->FreeMemory(copy_input_device_tensor.get());
     }
   }
+  MS_LOG(INFO) << "Exit SendMemoryFreeReq.";
 }
 }  // namespace runtime
 }  // namespace mindspore

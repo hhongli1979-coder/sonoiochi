@@ -1082,8 +1082,117 @@ FuncGraphPtr KernelGraph::GetFuncGraph() {
   return nullptr;
 }
 
+void CalcGraphNodeUnusedValueNodesWithManager(const KernelGraph *graph) {
+  MS_LOG(INFO) << "CalcGraphNodeUnusedNodesWithManager for graph : " << graph->ToString();
+  auto manager = graph->manager();
+  std::vector<AnfNodePtr> unused_nodes;
+  const auto &cnodes = graph->execution_order();
+  MS_LOG(INFO) << "CalcGraphNodeUnusedNodes execution_order cnodes size : " << cnodes.size();
+  MS_LOG(INFO) << "manager : " << manager;
+  if (manager != nullptr) {
+    MS_LOG(INFO) << "node_users : " << manager->node_users();
+  }
+  auto node_users = manager->node_users();
+  for (const auto &cnode : cnodes) {
+    std::vector<session::KernelWithIndex> inputs;
+    common::AnfAlgo::GetRealInputs(cnode, &inputs);
+    MS_LOG(INFO) << "cnode : " << cnode->ToString() << ", inputs size : " << inputs.size();
+    for (const auto &input : inputs) {
+      const auto &anf_node = input.first;
+      auto iter = node_users.find(anf_node);
+      if (iter == node_users.end()) {
+        unused_nodes.emplace_back(anf_node);
+      }
+    }
+  }
+  MS_LOG(INFO) << "CalcGraphNodeUnusedNodesWithManager : unused_nodes count : " << unused_nodes.size();
+  for (const auto &node : unused_nodes) {
+    MS_LOG(INFO) << "node : " << node->ToString() << " is unused";
+  }
+}
+
+std::unordered_map<ValueNodePtr, u_int32_t> CalcGraphNodeRefCounts(const KernelGraph *graph) {
+  std::unordered_map<ValueNodePtr, u_int32_t> ref_counts;
+  // Calc graph execution nodes.
+  auto execution_nodes = graph->execution_order();
+  MS_LOG(INFO) << "CalcGraphNodeRefCounts execution_order cnodes size : " << execution_nodes.size();
+  for (auto &cnode : execution_nodes) {
+    std::vector<session::KernelWithIndex> real_inputs;
+    common::AnfAlgo::GetRealInputs(cnode, &real_inputs);
+    for (auto &kernel_index : real_inputs) {
+      if (kernel_index.first != nullptr && kernel_index.first->isa<ValueNode>()) {
+        auto value_node = (kernel_index.first)->cast<ValueNodePtr>();
+        ref_counts[value_node] += 1;
+        MS_LOG(INFO) << "anf_node : " << value_node->ToString()
+                     << " is cnode, current ref count : " << ref_counts[value_node];
+      }
+    }
+  }
+  // Calc graph outputs.
+  auto outputs = common::AnfAlgo::GetAllOutput(graph->output());
+  MS_LOG(INFO) << "CalcGraphNodeRefCounts outputs size : " << outputs.size();
+  for (auto &anf_node : outputs) {
+    if (anf_node != nullptr && anf_node->isa<ValueNode>()) {
+      auto value_node = anf_node->cast<ValueNodePtr>();
+      ref_counts[value_node] += 1;
+      MS_LOG(INFO) << "anf_node : " << value_node->ToString()
+                   << " is cnode, current ref count : " << ref_counts[value_node];
+    }
+  }
+
+  return ref_counts;
+}
+
+void CalcGraphNodeUnusedValueNodes(const KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "CalcGraphNodeUnusedValueNodes for graph : " << graph->ToString();
+  std::unordered_map<ValueNodePtr, u_int32_t> ref_counts = CalcGraphNodeRefCounts(graph);
+  std::vector<ValueNodePtr> unused_nodes;
+  const auto &value_nodes = graph->graph_value_nodes();
+  std::copy_if(value_nodes.begin(), value_nodes.end(), std::back_inserter(unused_nodes),
+               [&ref_counts](ValueNodePtr node) { return ref_counts.count(node) == 0; });
+  MS_LOG(INFO) << "CalcGraphNodeUnusedValueNodes - unused_nodes count : " << unused_nodes.size();
+  for (const auto &node : unused_nodes) {
+    MS_LOG(INFO) << "value node : " << node->ToString() << " is unused";
+  }
+
+  auto manager = graph->manager();
+  auto node_users = manager->node_users();
+  std::vector<ValueNodePtr> unused_inputs;
+  std::copy_if(value_nodes.begin(), value_nodes.end(), std::back_inserter(unused_inputs),
+               [&node_users](ValueNodePtr node) { return node_users.find(node) == node_users.end(); });
+  MS_LOG(INFO) << "CalcGraphNodeUnusedValueNodes node-users - unused_nodes count : " << unused_inputs.size();
+  for (const auto &node : unused_inputs) {
+    MS_LOG(INFO) << "value node : " << node->ToString() << " is unused";
+  }
+
+  const auto &cnodes = graph->execution_order();
+  std::vector<ValueNodePtr> unused_inputs2;
+  MS_LOG(INFO) << "CalcGraphNodeUnusedNodes execution_order cnodes size : " << cnodes.size();
+  for (const auto &cnode : cnodes) {
+    std::vector<session::KernelWithIndex> inputs;
+    common::AnfAlgo::GetRealInputs(cnode, &inputs);
+    for (const auto &input : inputs) {
+      const auto &anf_node = input.first;
+      if (anf_node->isa<ValueNode>()) {
+        auto value_node_ptr = anf_node->cast<ValueNodePtr>();
+        if (ref_counts.count(value_node_ptr) == 0) {
+          unused_inputs2.emplace_back(anf_node->cast<ValueNodePtr>());
+        }
+      }
+    }
+  }
+  MS_LOG(INFO) << "CalcGraphNodeUnusedValueNodes last - unused_nodes count : " << unused_inputs2.size();
+  for (const auto &node : unused_inputs2) {
+    MS_LOG(INFO) << "value node : " << node->ToString() << " is unused";
+  }
+}
+
 void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNodePtr> &backend_outputs,
                                                        const std::vector<AnfNodePtr> &front_outputs) {
+  MS_LOG(INFO) << "Testing";
+  // CalcGraphNodeUnusedValueNodesWithManager(this);
+  // CalcGraphNodeUnusedValueNodes(this);
   MS_LOG(INFO) << "Get graph backend output nodes.";
   std::vector<KernelWithIndex> backend_output_nodes;
   for (auto &backend_output : backend_outputs) {

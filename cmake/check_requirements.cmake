@@ -86,9 +86,9 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
         # arm64: macosx11.x
         # x86_64: macosx10.x, macosx11.x
         if(${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "arm64")
-            set(MACOSX_SDK_REGEX "MacOSX11(\\.\\d+)?")
+            set(MACOSX_SDK_REGEX "MacOSX1[0123](\\.\\d+)?")
         else()
-            set(MACOSX_SDK_REGEX "MacOSX1[01](\\.\\d+)?")
+            set(MACOSX_SDK_REGEX "MacOSX1[0123](\\.\\d+)?")
         endif()
         set(MACOSX_XCODE_SDK_PATH "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs")
         set(MACOSX_CLT_SDK_PATH "/Library/Developer/CommandLineTools/SDKs")

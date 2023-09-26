@@ -108,8 +108,16 @@ bool AbstractActor::CheckRunningCondition(const OpContext<DeviceTensor> *context
 }
 
 void AbstractActor::EraseInput(const OpContext<DeviceTensor> *context) {
+  MS_LOG(INFO) << "Enter EraseInput.";
   MS_EXCEPTION_IF_NULL(context);
   if ((input_datas_num_ != 0) && (!input_op_datas_.empty())) {
+    auto input_vec = input_op_datas_.at(context->sequential_num_);
+    int input_size = input_vec.size();
+    MS_LOG(INFO) << "input_size size : " << input_size;
+    std::for_each(input_vec.begin(), input_vec.end(), [](OpData<device::DeviceAddress> *device_tensor) {
+      MS_LOG(INFO) << "op data device_tensor : " << device_tensor->data_;
+    });
+
     auto ret = input_op_datas_.erase(context->sequential_num_);
     if (ret == 0) {
       std::string error_info = "Erase input data failed: " + GetAID().Name();
@@ -128,11 +136,13 @@ void AbstractActor::EraseInput(const OpContext<DeviceTensor> *context) {
       return;
     }
   }
+  MS_LOG(INFO) << "Exit EraseInput.";
 }
 
 void AbstractActor::FetchInputByTensorStore(std::vector<DeviceTensor *> *const input_device_tensors,
                                             std::vector<DeviceTensor *> *const memory_free_tensors,
                                             OpContext<DeviceTensor> *const context) const {
+  MS_LOG(INFO) << "Enter FetchInputByTensorStore";
   MS_EXCEPTION_IF_NULL(input_device_tensors);
   MS_EXCEPTION_IF_NULL(memory_free_tensors);
   MS_EXCEPTION_IF_NULL(context);
@@ -156,7 +166,7 @@ void AbstractActor::FetchInputByTensorStore(std::vector<DeviceTensor *> *const i
     if ((*input_device_tensors)[device_tensor_store_key.first] != device_tensor) {
       (*input_device_tensors)[device_tensor_store_key.first] = device_tensor;
       (*memory_free_tensors)[device_tensor_store_key.first] = device_tensor;
-      MS_LOG(DEBUG) << "actor:" << GetAID() << " fetch input index:" << device_tensor_store_key.first
+      MS_LOG(INFO) << "actor:" << GetAID() << " fetch input index:" << device_tensor_store_key.first
                     << " device address:" << device_tensor << " ptr:" << device_tensor->GetPtr()
                     << " key node:" << device_tensor_store_key.second->DebugString();
     }

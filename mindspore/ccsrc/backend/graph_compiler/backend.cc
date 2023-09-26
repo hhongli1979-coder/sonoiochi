@@ -188,6 +188,7 @@ void ClearInputDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *d
 }
 
 void ClearInputDeviceAddressDynamic(const KernelGraphPtr &graph, const DeviceContext *device_context) {
+  MS_LOG(INFO) << "Enter ClearInputDeviceAddressDynamic";
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   for (const auto &node : graph->input_nodes()) {
@@ -196,6 +197,7 @@ void ClearInputDeviceAddressDynamic(const KernelGraphPtr &graph, const DeviceCon
       AnfAlgo::SetOutputAddr(nullptr, 0, node.get());
     }
   }
+  MS_LOG(INFO) << "Exit ClearInputDeviceAddressDynamic";
 }
 
 int GetExecutionMode() {
@@ -546,6 +548,7 @@ void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler,
 }
 
 void UpdateOutputAbstract(const VectorRef &outputs, const session::BackendOpRunInfoPtr &op_run_info) {
+  MS_LOG(INFO) << "Enter UpdateOutputAbstract";
   auto output_size = outputs.size();
   if (output_size == 1 && op_run_info->base_op_run_info.op_name != kGetNextOpName) {
     auto output_tensor = utils::cast<tensor::TensorPtr>(outputs[0]);
@@ -562,6 +565,7 @@ void UpdateOutputAbstract(const VectorRef &outputs, const session::BackendOpRunI
     (void)elements.emplace_back(output_tensor->ToAbstract());
   }
   op_run_info->base_op_run_info.abstract = std::make_shared<abstract::AbstractTuple>(elements);
+  MS_LOG(INFO) << "Exit UpdateOutputAbstract";
   MS_LOG(DEBUG) << "Update output abstract of " << op_run_info->base_op_run_info.op_name << " to "
                 << op_run_info->base_op_run_info.abstract->ToString();
 }
@@ -601,6 +605,7 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
 TensorPtr CreateOutputTensorDynamicImpl(const OpCompilerInfoPtr &op_compiler_info, const AnfNodePtr &output_node,
                                         size_t output_index, const std::shared_ptr<device::DeviceAddress> &address,
                                         size_t idx_in_graph_outputs) {
+  MS_LOG(INFO) << "Enter CreateOutputTensorDynamicImpl";
   MS_EXCEPTION_IF_NULL(output_node);
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(op_compiler_info);
@@ -623,6 +628,7 @@ TensorPtr CreateOutputTensorDynamicImpl(const OpCompilerInfoPtr &op_compiler_inf
     // Mode, if the graph contain no CNode after optimization, the tensor need sync to host.
     tensor->data_sync(false);
   }
+  MS_LOG(INFO) << "Exit CreateOutputTensorDynamicImpl";
   return tensor;
 }
 
@@ -692,8 +698,8 @@ runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphComp
   if (no_multi_graph && actor_set->kernel_actors_.size() < kKernelActorThreshold &&
       root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
     // Multithreading can cause spikes in memory usage and performance fluctuations.
-    actor_set->is_multi_thread_execution_ = false;
-    MS_LOG(INFO) << "Actor Multithreading is turned off!";
+    // actor_set->is_multi_thread_execution_ = false;
+    MS_LOG(INFO) << "Actor Multithreading is turned off! But We turned it on again!";
   }
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
 
@@ -853,6 +859,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
 
 void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                                         const VectorRef &args, VectorRef *outputs) {
+  MS_LOG(INFO) << "Enter RunGraphByCondition, actor_info : " << actor_info;
   bool enable_run_graph_by_single_op =
     std::any_of(graph_compiler_info.graphs_.begin(), graph_compiler_info.graphs_.end(),
                 [](const KernelGraphPtr &graph) { return graph->has_flag(kFlagEnableRunGraphBySingleOp); });
@@ -1183,6 +1190,7 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
   UpdateOutputDynamic(op_run_info, op_compiler_info, device_address_list, outputs);
   ClearInputDeviceAddressDynamic(graph, device_context);
   UpdateOutputAbstract(*outputs, op_run_info);
+  MS_LOG(INFO) << "Exit MindRTBackend::RunOpImplDynamic";
 }
 
 void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs) {
@@ -1364,6 +1372,7 @@ void MindRTBackend::UpdateOutputDynamic(const session::BackendOpRunInfoPtr &op_r
                                         const OpCompilerInfoPtr &op_compiler_info,
                                         const vector<device::DeviceAddressPtr> &device_address_list,
                                         VectorRef *const outputs) const {
+  MS_LOG(INFO) << "Enter MindRTBackend::UpdateOutputDynamic";
   MS_EXCEPTION_IF_NULL(op_run_info);
 
   if (!op_run_info->device_sync_promises.empty()) {
@@ -1385,6 +1394,7 @@ void MindRTBackend::UpdateOutputDynamic(const session::BackendOpRunInfoPtr &op_r
                       << " is not equal to outputs_size:" << outputs_size;
   }
 
+  MS_LOG(INFO) << "enter cycle";
   for (size_t i = 0; i < outputs_size; ++i) {
     auto item_with_index = output_nodes[i];
     MS_EXCEPTION_IF_NULL(item_with_index.first);
@@ -1399,6 +1409,7 @@ void MindRTBackend::UpdateOutputDynamic(const session::BackendOpRunInfoPtr &op_r
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
     outputs->emplace_back(output_tensor);
   }
+  MS_LOG(INFO) << "Exit MindRTBackend::UpdateOutputDynamic";
 }
 
 void MindRTBackend::ClearResource() {

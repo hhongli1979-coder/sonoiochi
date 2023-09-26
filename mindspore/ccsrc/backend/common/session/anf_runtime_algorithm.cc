@@ -899,13 +899,16 @@ size_t AnfRuntimeAlgorithm::GetOutputAddressNum(const AnfNodePtr &node) {
 
 // set output device addr of anf_node
 void AnfRuntimeAlgorithm::SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node) {
+  MS_LOG(INFO) << "Enter AnfRuntimeAlgorithm::SetOutputAddr";
   MS_EXCEPTION_IF_NULL(node);
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
+  MS_LOG(INFO) << "enter SetOutputAddr for node : " << node->ToString() << ", addr : " << addr;
   if (!kernel_info->SetOutputAddr(addr, output_idx)) {
     MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set output index:" << output_idx << " fail."
                       << trace::DumpSourceLines(node);
   }
+  MS_LOG(INFO) << "Exit AnfRuntimeAlgorithm::SetOutputAddr";
 }
 
 // set workspace device addr of anf_node

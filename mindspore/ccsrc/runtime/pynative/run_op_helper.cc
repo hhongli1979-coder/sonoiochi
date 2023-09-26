@@ -781,6 +781,7 @@ void ReleaseCacheInfo(const pynative::OpCompilerInfoPtr &op_compiler_info,
 
 void SyncCacheInfoToOutput(const pynative::OpCompilerInfoPtr &op_compiler_info,
                            vector<device::DeviceAddressPtr> *device_address_list) {
+  MS_LOG(INFO) << "Enter SyncCacheInfoToOutput.";
   MS_EXCEPTION_IF_NULL(device_address_list);
   auto outputs_num = device_address_list->size();
   auto &device_context = op_compiler_info->device_context_;

@@ -904,10 +904,15 @@ DeviceSyncPtr Tensor::device_address() const {
     device_sync_->set_original_ref_count(SIZE_MAX);
     device_sync_->ResetRefCount();
   }
+  MS_LOG(INFO) << "enter device_address, size " << Size();
   return device_sync_;
 }
 
 void Tensor::set_device_address(const DeviceSyncPtr &device_sync, bool need_update_ref_count) {
+  MS_LOG(INFO) << "enter set_device_address, tensor_name_ : " << tensor_name_ << ", size : " << Size();
+  if (device_sync != nullptr) {
+    MS_LOG(INFO) << "device_sync : " << device_sync->GetMutablePtr();
+  }
   address_future_ = nullptr;
   device_sync_ = device_sync;
   // To support the old and new runtime coexistence, the output of old runtime may be the input of new runtime, so the

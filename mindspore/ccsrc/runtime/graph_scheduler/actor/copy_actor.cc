@@ -46,12 +46,15 @@ void CopyActor::Init() {
 }
 
 void CopyActor::Run(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Enter CopyActor::Run.";
   MS_EXCEPTION_IF_NULL(context);
   FetchDeviceTensor(context);
   SendMemoryAllocReq(context);
+  MS_LOG(INFO) << "Exit CopyActor::Run.";
 }
 
 void CopyActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "Enter CopyActor::SendMemoryAllocReq.";
   if (ActorDispatcher::is_memory_allocation_sync()) {
     ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &output_device_tensor_,
                               device_contexts_[kOutputDeviceContextIndex], context, GetAID());
@@ -60,6 +63,7 @@ void CopyActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
     ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &output_device_tensor_,
                           device_contexts_[kOutputDeviceContextIndex], context, GetAID());
   }
+  MS_LOG(INFO) << "Exit CopyActor::SendMemoryAllocReq.";
 }
 
 void CopyActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {

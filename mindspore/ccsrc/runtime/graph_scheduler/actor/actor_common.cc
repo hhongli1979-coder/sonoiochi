@@ -229,6 +229,7 @@ bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph)
 }
 
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
+  MS_LOG(INFO) << "Enter Copy";
   MS_EXCEPTION_IF_NULL(dst_device_tensor);
   MS_EXCEPTION_IF_NULL(src_device_tensor);
   if (src_device_tensor->GetSize() != dst_device_tensor->GetSize()) {
@@ -255,6 +256,7 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
 }
 
 void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count) {
+  MS_LOG(INFO) << "Enter UpdateRefCount, device_tensor : " << device_tensor << ", size : " << device_tensor->GetSize();
   MS_EXCEPTION_IF_NULL(device_tensor);
   if (is_max_ref_count) {
     device_tensor->set_original_ref_count(SIZE_MAX);
@@ -262,15 +264,19 @@ void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count) {
     device_tensor->IncreaseOriginalRefCount();
   }
   device_tensor->ResetRefCount();
+  MS_LOG(INFO) << "Exit UpdateRefCount, device_tensor : " << device_tensor;
 }
 
 void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_count) {
+  MS_LOG(INFO) << "Enter UpdateRefCount, node : " << node->ToString() << ", output_idx : " << output_idx;
   MS_EXCEPTION_IF_NULL(node);
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(node, output_idx, false);
   UpdateRefCount(device_tensor.get(), is_max_ref_count);
+  MS_LOG(INFO) << "Exit UpdateRefCount, node : " << node->ToString() << ", output_idx : " << output_idx;
 }
 
 void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceContext *device_context) {
+  MS_LOG(INFO) << "Enter FreeMemoryByDeviceContext, device_tensor : " << device_tensor->GetMutablePtr();
   MS_EXCEPTION_IF_NULL(device_tensor);
   // The device context may be not accurate in the control flow scene, so need fetch by device name and device id.
   if ((device_context == nullptr) || (device_context->GetDeviceType() != device_tensor->GetDeviceType())) {
@@ -284,6 +290,7 @@ void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceCo
 }
 
 void FreeMemoryByValueNode(const std::vector<std::weak_ptr<ValueNode>> &held_by_nodes, DeviceTensor *device_tensor) {
+  MS_LOG(INFO) << "Enter FreeMemoryByValueNode.";
   MS_EXCEPTION_IF_NULL(device_tensor);
   device_tensor->ClearHeldByNodes();
   device_tensor->set_original_ref_count(SIZE_MAX);
@@ -299,6 +306,7 @@ void FreeMemoryByValueNode(const std::vector<std::weak_ptr<ValueNode>> &held_by_
     tensor->set_device_address(nullptr);
     runtime::DeviceTensorStore::GetInstance().Remove(value_node.get());
   }
+  MS_LOG(INFO) << "Exit FreeMemoryByValueNode.";
 }
 
 KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const KernelGraphPtr &graph,

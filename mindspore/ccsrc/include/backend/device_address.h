@@ -192,15 +192,23 @@ class DeviceAddress : public mindspore::DeviceSync {
   }
 
   // The related interface of dynamic reference count operation.
-  void set_dynamic_ref_count(int32_t dynamic_ref_conut) { dynamic_ref_count_ = dynamic_ref_conut; }
+  void set_dynamic_ref_count(int32_t dynamic_ref_conut) {
+    MS_LOG(INFO) << "Enter device_address : " << this
+                 << " set_dynamic_ref_count, dynamic_ref_count : " << dynamic_ref_conut;
+    dynamic_ref_count_ = dynamic_ref_conut;
+  }
   int32_t dynamic_ref_count() const { return dynamic_ref_count_; }
   void IncreaseDynamicRefCount(const std::string &op_object) {
+    MS_LOG(INFO) << "Enter device_address : " << this
+                 << " IncreaseDynamicRefCount, dynamic_ref_count_ : " << dynamic_ref_count_;
     if (dynamic_ref_count_ < INT32_MAX) {
       (void)++dynamic_ref_count_;
       MS_LOG(DEBUG) << op_object << " increases dynamic ref count to:" << dynamic_ref_count_ << " for ptr:" << ptr_;
     }
   }
   void DecreaseDynamicRefCount(const std::string &op_object) {
+    MS_LOG(INFO) << "Enter device_address : " << this
+                 << " DecreaseDynamicRefCount, dynamic_ref_count_ : " << dynamic_ref_count_;
     if (dynamic_ref_count_ <= 0) {
       MS_LOG(EXCEPTION) << "The dynamic reference count is invalid value:" << dynamic_ref_count_;
     }
@@ -268,6 +276,7 @@ class DeviceAddress : public mindspore::DeviceSync {
       return;
     }
     other->ptr_ = ptr_;
+    MS_LOG(WARNING) << "Swap ptr_ : " << ptr_;
     other->from_mem_pool_ = from_mem_pool_;
     other->set_deleter(deleter());
     other->set_sync_user_data_handler(sync_user_data_handler_);

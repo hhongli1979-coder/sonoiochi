@@ -642,6 +642,7 @@ void DeviceAddressUtils::UpdateDeviceAddressForRefNode(const KernelGraphPtr &gra
 
 device::DeviceAddressPtr DeviceAddressUtils::CloneEmptyDeviceAddress(const device::DeviceAddressPtr &old_device_address,
                                                                      const DeviceContext *device_context) {
+  MS_LOG(INFO) << "Enter CloneEmptyDeviceAddress.";
   MS_EXCEPTION_IF_NULL(old_device_address);
   MS_EXCEPTION_IF_NULL(device_context);
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
@@ -654,6 +655,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CloneEmptyDeviceAddress(const devic
   auto node = old_device_address->GetNodeIndex();
   new_device_address->SetNodeIndex(node.first, node.second);
   new_device_address->set_padding_type(old_device_address->padding_type());
+  MS_LOG(INFO) << "Exit CloneEmptyDeviceAddress.";
   return new_device_address;
 }
 }  // namespace runtime

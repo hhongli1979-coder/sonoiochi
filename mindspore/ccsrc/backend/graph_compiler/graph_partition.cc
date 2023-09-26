@@ -191,6 +191,7 @@ std::vector<AnfNodePtr> GetNextNodes(const AnfNodePtr &node, std::map<AnfNodePtr
 }
 
 std::vector<AnfNodePtr> SplitSort(const FuncGraphPtr &graph, const std::string &default_target) {
+  MS_LOG(INFO) << "Enter split sort, func graph : " << graph->ToString();
   MS_EXCEPTION_IF_NULL(graph);
   std::vector<AnfNodePtr> result;
   std::stack<AnfNodePtr> to_visit;
@@ -389,6 +390,7 @@ void ParallelSortVisitNodeEdges(const std::vector<AnfNodePtr> &output_edges, Gra
 
 std::vector<AnfNodePtr> ParallelSort(const FuncGraphPtr &graph, const std::string &default_target,
                                      const std::string &other_target) {
+  MS_LOG(INFO) << "Enter parallel sort, func graph : " << graph->ToString();
   MS_EXCEPTION_IF_NULL(graph);
   auto dependency_info = GetNodesDependencyInfo(graph);
   auto visit_nodes_info = GetVisitNodesInfo(dependency_info, default_target, other_target);
@@ -720,7 +722,7 @@ bool GraphPartition::IsCut(const AnfNodePtr &node) {
       MS_LOG(EXCEPTION) << "Inputs of apply node is empty";
     }
     AnfNodePtr fn = inputs[0];
-    if (!IsValueNode<Primitive>(fn)) {
+    if (!IsValueNode<Primitive>(fn)) {  // 不是value node，如果是jit call，不是cut node，否则是cut node
       // Call node not cut in pynative control for dynamic shape
       if (common::AnfAlgo::HasNodeAttr(kAttrJitCallNode, cnode)) {
         return false;
@@ -767,7 +769,7 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
   MS_EXCEPTION_IF_NULL(graph);
   auto nodes = TopoSort(graph->get_return());
   MS_LOG(DEBUG) << "Split all nodes size:" << nodes.size();
-  bool contain_multi_target = ContainMultiTarget(nodes);
+  bool contain_multi_target = ContainMultiTarget(nodes);  // 查找是否存在异构
   if (multi_target != nullptr) {
     *multi_target = contain_multi_target;
   }
@@ -795,12 +797,15 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
   mindspore::HashMap<AnfNodePtr, std::vector<AnfNodePtr>> close_following;
   for (auto &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
+    MS_LOG(INFO) << "traverse node : " << node->ToString() << ", segments size : " << segments.size();
     if (has_cut.find(node) != has_cut.end()) {
       continue;
     }
     (void)has_cut.insert(node);
     ProcessCloseFollowing(graph, node, &close_following);
-    if (IsCut(node)) {
+    bool is_cut_node = IsCut(node);
+    MS_LOG(INFO) << "is cut node " << is_cut_node;
+    if (is_cut_node) {
       std::vector<AnfNodePtr> need_in_segement;
       for (auto &seg_node : segment_nodes) {
         auto iter = close_following.find(seg_node);

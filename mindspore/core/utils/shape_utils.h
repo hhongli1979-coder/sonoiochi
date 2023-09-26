@@ -36,6 +36,7 @@ inline std::string ShapeVectorToString(const ShapeVector &shape) {
 inline size_t SizeOf(const ShapeVector &shape) {
   size_t data_size = 1;
   for (auto dim : shape) {
+    MS_LOG(INFO) << "dim : " << dim;
     if (dim <= 0) {
       // For dynamic shape which has negative dimensions, data size should be zero.
       return 0;

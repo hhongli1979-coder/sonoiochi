@@ -38,13 +38,16 @@ void ActorPass::Run(const ActorSetPtr &actor_set) {
 }
 
 void ActorSetOptimizer::AddPass(const ActorPassPtr &pass) {
+  MS_LOG(INFO) << "Enter AddPass, pass : " << pass->name();
   MS_EXCEPTION_IF_NULL(pass);
   (void)passes_.emplace_back(pass);
 }
 
 void ActorSetOptimizer::Optimize(const ActorSetPtr &actor_set) {
+  MS_LOG(INFO) << "Enter ActorSetOptimizer::Optimize, actor_set : " << actor_set->name_;
   size_t pass_id = 1;
   for (const auto &pass : passes_) {
+    MS_LOG(INFO) << "enter run pass : " << pass->name();
     MS_EXCEPTION_IF_NULL(pass);
     double start_time = GetTime();
     pass->Run(actor_set);

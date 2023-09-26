@@ -340,6 +340,7 @@ std::multimap<std::string, ParameterPtr> FilterAllParameters(const KernelGraphPt
 
 void SetKernelInfo(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(INFO) << "Enter set kernel info, node : " << node->ToString();
   // If kernel build info has been set up. skip
   std::shared_ptr<device::KernelInfo> kernel_info =
     std::dynamic_pointer_cast<device::KernelInfo>(node->kernel_info_ptr());
@@ -554,9 +555,9 @@ void GeGraphExecutor::AllocFeatureMemory(const transform::RunOptions &options, s
 }
 
 void GeGraphExecutor::AllocParameterMemory(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *memo) const {
+  MS_LOG(INFO) << "Start AllocParameterMemory, kernel graph: " << kernel_graph->ToString();
   // Set Device Type to be same as Host Type, AssignStaticMemoryInput will ignore parameters without DeviceType
   if (memo == nullptr) {
-    MS_LOG(INFO) << "Start AllocParameterMemory, kernel graph: " << kernel_graph->ToString();
     std::set<KernelGraphPtr> memo_set;
     AllocParameterMemory(kernel_graph, &memo_set);
     MS_LOG(INFO) << "AllocParameterMemory finish.";
@@ -773,8 +774,11 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
       return false;
     }
   } else {
+    MS_LOG(INFO) << "Enter ge optimize graph";
     GEGraphOptimization::GetInstance().OptimizeGEGraph(graph);
+    MS_LOG(INFO) << "Enter ge build df graph";
     (void)BuildDFGraph(graph, tensor_order_map, false);
+    MS_LOG(INFO) << "Exit ge build df graph";
   }
   SetDynamicShapeAttr(graph);
   transform::RunOptions run_options;
@@ -784,12 +788,14 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
     MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
   }
   // create loop var
+  MS_LOG(INFO) << "Enter graph run init graph : " << run_options.name;
   RunInitGraph(run_options.name);
   if (!graph->is_dynamic_shape()) {
     ::ge::CompiledGraphSummaryPtr ge_graph_summary = nullptr;
     {
       // Release GIL before calling into (potentially long-running) C++ code
       GilReleaseWithCheck gil_release;
+      MS_LOG(INFO) << "Enter graph runner compile graph";
       auto ret = graph_runner->CompileGraph(run_options, &ge_graph_summary);
       if (ret != transform::Status::SUCCESS) {
         MS_LOG(EXCEPTION) << "Compile graph " << run_options.name << " failed.";
@@ -856,6 +862,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
 
 void SetOutputs(const std::vector<KernelWithIndex> &graph_outputs,
                 const std::vector<transform::GeTensorPtr> &ge_outputs, const std::vector<TypeId> &me_types) {
+  MS_LOG(INFO) << "Enter SetOutputs.";
   for (size_t i = 0; i < graph_outputs.size(); ++i) {
     const auto &[output_node, idx] = common::AnfAlgo::FetchRealNodeSkipMonadControl(graph_outputs[i]);
     const auto &tensor = ge_outputs[i];
@@ -878,6 +885,7 @@ void SetOutputs(const std::vector<KernelWithIndex> &graph_outputs,
       MS_LOG(DEBUG) << "Zero-copy ge tensor " << reinterpret_cast<uintptr_t>(ge_data) << " as aligned with "
                     << kTensorAlignBytes << " types.";
       output_addr->set_is_ptr_persisted(false);
+      MS_LOG(WARNING) << "set_from_mem_pool to false";
       output_addr->set_from_mem_pool(false);
       output_addr->set_deleter(deleter);
       output_addr->set_ptr(ge_data);
@@ -889,6 +897,7 @@ void SetOutputs(const std::vector<KernelWithIndex> &graph_outputs,
     auto actual_shapes = tensor->GetTensorDesc().GetShape().GetDims();
     UpdateOutputNodeShape(output_node, idx, me_types[i], actual_shapes);
   }
+  MS_LOG(INFO) << "Exit SetOutputs.";
 }
 
 size_t GeGraphExecutor::GetGraphFeatureMemory(const FuncGraphPtr &graph) const {
@@ -1076,6 +1085,7 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
 FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
                                            const transform::TensorOrderMap &init_inputs_map, bool export_air) {
   MS_EXCEPTION_IF_NULL(anf_graph);
+  MS_LOG(INFO) << "Enter BuildDFGraph, anf_graph : " << anf_graph->ToString();
 #ifdef ENABLE_DUMP_IR
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
@@ -1103,7 +1113,7 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
     MS_LOG(ERROR) << "Can not found GraphRunner";
     return nullptr;
   }
-
+  MS_LOG(INFO) << "Exit BuildDFGraph";
   return anf_graph;
 }
 
