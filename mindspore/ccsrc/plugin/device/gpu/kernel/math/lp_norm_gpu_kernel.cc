@@ -105,8 +105,6 @@ int LpNormGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
     InitWorkSpaceSizeList();
     return KRET_OK;
   }
-  auto output_shape = outputs.at(kIndex0)->GetShapeVector();
-  (void)std::transform(output_shape.begin(), output_shape.end(), std::back_inserter(output_shape_), LongToSize);
   output_axis_.clear();
   std::vector<size_t> axis;
   int64_t input_rank = SizeToLong(input_shape_.size());
@@ -117,6 +115,7 @@ int LpNormGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
   for (size_t i = 0; i < input_shape_.size(); ++i) {
     if (!axis_set.count(i)) {
       output_axis_.emplace_back(i);
+      (void)output_shape_.emplace_back(input_shape_[i]);
     }
   }
   output_stride_.clear();
