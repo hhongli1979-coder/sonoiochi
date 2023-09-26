@@ -199,6 +199,9 @@ void CodeGenerator::processGraph(Graph *graph, int local_off) {
     }
     pushInstr(i);
   }
+  if ((reinterpret_cast<InstrNode *>(instrs_.back()))->getOpcode() != RETURN_VALUE) {
+    instrs_.push_back(NewInstr(RETURN_VALUE, 0));
+  }
 }
 
 void CodeGenerator::inlineCall(CallNode *call_node, int local_off) {
