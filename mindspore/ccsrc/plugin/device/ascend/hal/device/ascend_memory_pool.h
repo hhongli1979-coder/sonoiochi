@@ -51,6 +51,12 @@ class AscendMemoryPool : public DynamicMemPoolBestFit {
   // Calculate memory block required alloc size when adding the memory block.
   size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem) override;
 
+  const bool IsEnableEagerFree() override;
+  [[nodiscard]] const uint64_t MaxHbmSizeForMs() const override;
+  const bool SyncAllStreams() override;
+  size_t EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size) override;
+  size_t AllocEagerFreeDeviceMem(size_t size, DeviceMemPtr *addr) override;
+
  private:
   AscendMemoryPool() = default;
   std::mutex mutex_;
