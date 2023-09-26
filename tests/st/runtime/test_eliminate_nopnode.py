@@ -133,3 +133,89 @@ def test_ascend_nopnode_eliminate():
     expect = np.array([[4., 4.], [4., 4.], [4., 4.]], dtype=np.float32)
     assert output.shape == (3, 2)
     assert np.allclose(output.asnumpy(), expect)
+
+
+class FusionNet(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.reshape = ops.Reshape()
+        self.relu = ops.ReLU()
+        self.add = ops.Add()
+
+    def construct(self, x, y, z):
+        a = self.reshape(x, (3, 2))
+        b = self.reshape(y, (3, 2))
+        c = self.reshape(z, (3, 2))
+        a = self.relu(a)
+        b = self.relu(b)
+        c = self.relu(c)
+        b = self.add(a, b)
+        c = self.add(b, c)
+        return c
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_ascend_bfs_fusion_actor():
+    """
+    Feature: eliminate nopnode.
+    Description: dynamic shape scene.
+    Expectation: No exception.
+    """
+    x = Tensor(np.ones([6, 1]), mindspore.float32)
+    y = Tensor(np.ones([6, 1]), mindspore.float32)
+    z = Tensor(np.ones([6, 1]), mindspore.float32)
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(save_graphs=True, save_graphs_path="ir")
+    net = FusionNet()
+    output = net(x, y, z)
+    print(output)
+    # expect = np.array([[4., 4.], [4., 4.], [4., 4.]], dtype=np.float32)
+    assert output.shape == (3, 2)
+    # assert np.allclose(output.asnumpy(), expect)
+
+
+class FusionNet2(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.reshape = ops.Reshape()
+        self.relu = ops.ReLU()
+        self.add = ops.Add()
+        self.flatten = ops.Flatten()
+
+    def construct(self, x, y, z):
+        a = self.reshape(x, (3, 2))
+        b = self.reshape(y, (3, 2))
+        c = self.reshape(z, (3, 2))
+        a = self.relu(a)
+        b = self.relu(b)
+        c = self.relu(c)
+        b = self.add(a, b)
+        c = self.add(b, c)
+        c = self.flatten(c)
+        c = self.relu(c)
+        c = self.add(c, b)
+        return c
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_ascend_bfs_fusion_actor2():
+    """
+    Feature: eliminate nopnode.
+    Description: dynamic shape scene.
+    Expectation: No exception.
+    """
+    x = Tensor(np.ones([6, 1]), mindspore.float32)
+    y = Tensor(np.ones([6, 1]), mindspore.float32)
+    z = Tensor(np.ones([6, 1]), mindspore.float32)
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(save_graphs=True, save_graphs_path="ir")
+    net = FusionNet2()
+    output = net(x, y, z)
+    print(output)
+    # expect = np.array([[4., 4.], [4., 4.], [4., 4.]], dtype=np.float32)
+    assert output.shape == (3, 2)
+    # assert np.allclose(output.asnumpy(), expect)
