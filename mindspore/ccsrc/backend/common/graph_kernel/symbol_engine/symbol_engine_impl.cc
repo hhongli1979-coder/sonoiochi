@@ -66,10 +66,10 @@ ShapeArray SymbolEngineImpl::QueryShape(const AnfNodePtr &node) {
     output = ops::builders::OperationBuilder(emitter_.get(), &cache_, {}).RealShape(node);
     MS_EXCEPTION_IF_NULL(output);
   }
+  MS_LOG(DEBUG) << "Query node: " << node->fullname_with_scope() << " output: " << output->ToString();
   if (output->is<IListSymbol>()) {
     return ShapeArray{ToShape(output)};
   }
-  MS_LOG(DEBUG) << "Query node: " << node->fullname_with_scope() << " output: " << output->ToString();
   auto output_arr = output->as<ListSymbol>();
   MS_EXCEPTION_IF_NULL(output_arr);
   ShapeArray ret;
@@ -92,6 +92,9 @@ std::vector<std::string> SymbolEngineImpl::QuerySymbolicShape(const AnfNodePtr &
   }
   auto shape_list = output->as<ListSymbol>();
   MS_EXCEPTION_IF_NULL(shape_list);
+  if (shape_list->size() == 0) {
+    return {"1"};
+  }
   std::vector<std::string> res;
   res.reserve(shape_list->size());
   (void)std::transform(shape_list->symbols().cbegin(), shape_list->symbols().cend(), std::back_inserter(res),

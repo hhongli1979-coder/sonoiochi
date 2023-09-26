@@ -41,6 +41,17 @@ SymbolPtr ScalarAdd::Eval() {
   }
   return GenVInt();
 }
+void ScalarAdd::UpdateMathInfo() {
+  auto lhs = static_cast<int>(input_as<IntSymbol>(0)->generic_math_info());
+  auto rhs = static_cast<int>(input_as<IntSymbol>(1)->generic_math_info());
+  static const MathInfo status[GenericMathInfoMax][GenericMathInfoMax] = {
+    /* lhs \ rhs          kUNK            kGT0            kLT0*/
+    /* kUNK */ {MathInfo::kUNK, MathInfo::kUNK, MathInfo::kUNK},
+    /* kGT0 */ {MathInfo::kUNK, MathInfo::kGT1, MathInfo::kUNK},
+    /* kLT0 */ {MathInfo::kUNK, MathInfo::kUNK, MathInfo::kLTN1},
+  };
+  output_as<IntSymbol>()->SetMathInfo(status[lhs][rhs]);
+}
 
 SymbolPtr ScalarSub::Eval() {
   // only eval on Building
@@ -58,6 +69,17 @@ SymbolPtr ScalarSub::Eval() {
     return input(0);
   }
   return GenVInt();
+}
+void ScalarSub::UpdateMathInfo() {
+  auto lhs = static_cast<int>(input_as<IntSymbol>(0)->generic_math_info());
+  auto rhs = static_cast<int>(input_as<IntSymbol>(1)->generic_math_info());
+  static const MathInfo status[GenericMathInfoMax][GenericMathInfoMax] = {
+    /* lhs \ rhs          kUNK            kGT0            kLT0*/
+    /* kUNK */ {MathInfo::kUNK, MathInfo::kUNK, MathInfo::kUNK},
+    /* kGT0 */ {MathInfo::kUNK, MathInfo::kUNK, MathInfo::kGT1},
+    /* kLT0 */ {MathInfo::kUNK, MathInfo::kLTN1, MathInfo::kUNK},
+  };
+  output_as<IntSymbol>()->SetMathInfo(status[lhs][rhs]);
 }
 
 SymbolPtr ScalarMul::Eval() {
@@ -80,6 +102,19 @@ SymbolPtr ScalarMul::Eval() {
   }
   return GenVInt();
 }
+void ScalarMul::UpdateMathInfo() {
+  auto lhs = static_cast<int>(input_as<IntSymbol>(0)->math_info());
+  auto rhs = static_cast<int>(input_as<IntSymbol>(1)->math_info());
+  static const MathInfo status[MathInfoMax][MathInfoMax] = {
+    /* lhs \ rhs          kUNK            kGT0           kLT0             kGT1            kLTN1 */
+    /* kUNK */ {MathInfo::kUNK, MathInfo::kUNK, MathInfo::kUNK, MathInfo::kUNK, MathInfo::kUNK},
+    /* kGT0 */ {MathInfo::kUNK, MathInfo::kGT0, MathInfo::kLT0, MathInfo::kGT1, MathInfo::kLTN1},
+    /* kLT0 */ {MathInfo::kUNK, MathInfo::kLT0, MathInfo::kGT0, MathInfo::kLTN1, MathInfo::kGT1},
+    /* kGT1 */ {MathInfo::kUNK, MathInfo::kGT1, MathInfo::kLTN1, MathInfo::kGT1, MathInfo::kLTN1},
+    /* kLTN1*/ {MathInfo::kUNK, MathInfo::kLTN1, MathInfo::kGT1, MathInfo::kLTN1, MathInfo::kGT1},
+  };
+  output_as<IntSymbol>()->SetMathInfo(status[lhs][rhs]);
+}
 
 SymbolPtr ScalarDiv::Eval() {
   // only eval on Building
@@ -97,6 +132,17 @@ SymbolPtr ScalarDiv::Eval() {
   }
   return GenVInt();
 }
+void ScalarDiv::UpdateMathInfo() {
+  auto lhs = static_cast<int>(input_as<IntSymbol>(0)->generic_math_info());
+  auto rhs = static_cast<int>(input_as<IntSymbol>(1)->generic_math_info());
+  static const MathInfo status[GenericMathInfoMax][GenericMathInfoMax] = {
+    /* lhs \ rhs          kUNK            kGT0            kLT0*/
+    /* kUNK */ {MathInfo::kUNK, MathInfo::kUNK, MathInfo::kUNK},
+    /* kGT0 */ {MathInfo::kUNK, MathInfo::kGT0, MathInfo::kLT0},
+    /* kLT0 */ {MathInfo::kUNK, MathInfo::kLT0, MathInfo::kGT0},
+  };
+  output_as<IntSymbol>()->SetMathInfo(status[lhs][rhs]);
+}
 
 SymbolPtr ScalarMax::Eval() {
   // only eval on Building
@@ -109,7 +155,30 @@ SymbolPtr ScalarMax::Eval() {
     DoNotEvalOnRun();
     return input(0);
   }
+  auto lhs_info = lhs->generic_math_info();
+  auto rhs_info = rhs->generic_math_info();
+  if (lhs_info == MathInfo::kGT0 && rhs_info == MathInfo::kLT0) {
+    DoNotEvalOnRun();
+    return input(0);
+  }
+  if (lhs_info == MathInfo::kLT0 && rhs_info == MathInfo::kGT0) {
+    DoNotEvalOnRun();
+    return input(1);
+  }
   return GenVInt();
+}
+void ScalarMax::UpdateMathInfo() {
+  auto lhs = static_cast<int>(input_as<IntSymbol>(0)->math_info());
+  auto rhs = static_cast<int>(input_as<IntSymbol>(1)->math_info());
+  static const MathInfo status[MathInfoMax][MathInfoMax] = {
+    /* lhs \ rhs          kUNK            kGT0           kLT0             kGT1            kLTN1 */
+    /* kUNK */ {MathInfo::kUNK, MathInfo::kGT0, MathInfo::kUNK, MathInfo::kGT1, MathInfo::kUNK},
+    /* kGT0 */ {MathInfo::kGT0, MathInfo::kGT0, MathInfo::kGT0, MathInfo::kGT1, MathInfo::kGT0},
+    /* kLT0 */ {MathInfo::kUNK, MathInfo::kGT0, MathInfo::kLT0, MathInfo::kGT1, MathInfo::kLT0},
+    /* kGT1 */ {MathInfo::kGT1, MathInfo::kGT1, MathInfo::kGT1, MathInfo::kGT1, MathInfo::kGT1},
+    /* kLTN1*/ {MathInfo::kUNK, MathInfo::kGT0, MathInfo::kLT0, MathInfo::kGT1, MathInfo::kLTN1},
+  };
+  output_as<IntSymbol>()->SetMathInfo(status[lhs][rhs]);
 }
 
 SymbolPtr ScalarMin::Eval() {
@@ -123,7 +192,30 @@ SymbolPtr ScalarMin::Eval() {
     DoNotEvalOnRun();
     return input(0);
   }
+  auto lhs_info = lhs->generic_math_info();
+  auto rhs_info = rhs->generic_math_info();
+  if (lhs_info == MathInfo::kGT0 && rhs_info == MathInfo::kLT0) {
+    DoNotEvalOnRun();
+    return input(1);
+  }
+  if (lhs_info == MathInfo::kLT0 && rhs_info == MathInfo::kGT0) {
+    DoNotEvalOnRun();
+    return input(0);
+  }
   return GenVInt();
+}
+void ScalarMin::UpdateMathInfo() {
+  auto lhs = static_cast<int>(input_as<IntSymbol>(0)->math_info());
+  auto rhs = static_cast<int>(input_as<IntSymbol>(1)->math_info());
+  static const MathInfo status[MathInfoMax][MathInfoMax] = {
+    /* lhs \ rhs          kUNK            kGT0           kLT0             kGT1            kLTN1 */
+    /* kUNK */ {MathInfo::kUNK, MathInfo::kUNK, MathInfo::kLT0, MathInfo::kUNK, MathInfo::kLTN1},
+    /* kGT0 */ {MathInfo::kUNK, MathInfo::kGT0, MathInfo::kLT0, MathInfo::kGT0, MathInfo::kLTN1},
+    /* kLT0 */ {MathInfo::kLT0, MathInfo::kLT0, MathInfo::kLT0, MathInfo::kLT0, MathInfo::kLTN1},
+    /* kGT1 */ {MathInfo::kUNK, MathInfo::kGT0, MathInfo::kLT0, MathInfo::kGT1, MathInfo::kLTN1},
+    /* kLTN1*/ {MathInfo::kLTN1, MathInfo::kLTN1, MathInfo::kLTN1, MathInfo::kLTN1, MathInfo::kLTN1},
+  };
+  output_as<IntSymbol>()->SetMathInfo(status[lhs][rhs]);
 }
 
 SymbolPtr Product::Eval() {

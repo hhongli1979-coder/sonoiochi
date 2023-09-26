@@ -166,8 +166,8 @@ class ScalarSymbol : public Symbol {
 
  protected:
   void UpdateImpl(const SymbolPtr &s) override;
-  virtual void SetValueByScalar(const ScalarSymbol *s) = 0;
-  virtual void GetValueStr(std::ostringstream &oss) const = 0;
+  virtual void SetValueByScalar(const ScalarSymbol *s) {}
+  virtual void GetValueStr(std::ostringstream &oss) const {}
   bool is_const_;
   bool has_data_;
 };
@@ -208,10 +208,61 @@ class ScalarSymbol : public Symbol {
     vtype value_{};                                                                                         \
   }
 
-DECLARE_SCALAR_CLASS(IntSymbol, int64_t);
 DECLARE_SCALAR_CLASS(BoolSymbol, bool);
 DECLARE_SCALAR_CLASS(FloatSymbol, double);
 #undef DECLARE_SCALAR_CLASS
+
+class IntSymbol : public ScalarSymbol {
+ public:
+  enum class MathInfo : int {
+    kUNK = 0,   // unknown
+    kGT0 = 1,   // greater than 0
+    kLT0 = 2,   // less than 0
+    kGT1 = 3,   // greater than 1
+    kLTN1 = 4,  // less than -1
+    kMathInfoMax
+  };
+  using ScalarSymbol::ScalarSymbol;
+  ~IntSymbol() override = default;
+  MS_DECLARE_PARENT(IntSymbol, ScalarSymbol)
+  static std::shared_ptr<IntSymbol> Make(int64_t val, const OpPtr &op = nullptr);
+  static inline std::shared_ptr<IntSymbol> Make(const OpPtr &op = nullptr) {
+    return std::make_shared<IntSymbol>(false, false, op);
+  }
+  std::string ToExpr() const override { return has_data_ ? std::to_string(value_) : sid(); }
+  std::string ToString() const override;
+  bool operator==(const Symbol &s) const override;
+  void SetValue(int64_t v) {
+    has_data_ = true;
+    value_ = v;
+  }
+  int64_t value() const { return value_; }
+
+  // math info, only used when has_data is false.
+  void SetMathInfo(MathInfo m) { math_info_ = m; }
+  MathInfo math_info() const { return math_info_; }
+  MathInfo generic_math_info() const {
+    switch (math_info_) {
+      case MathInfo::kGT1:
+        return MathInfo::kGT0;
+      case MathInfo::kLTN1:
+        return MathInfo::kLT0;
+      default:
+        return math_info_;
+    }
+  }
+  bool is_positive() const { return has_data_ ? value_ > 0 : generic_math_info() == MathInfo::kGT0; }
+  bool is_gt_one() const { return has_data_ ? value_ > 1 : math_info_ == MathInfo::kGT1; }
+  bool is_negative() const { return has_data_ ? value_ < 0 : generic_math_info() == MathInfo::kLT0; }
+
+ protected:
+  void UpdateImpl(const SymbolPtr &s) override;
+  int64_t value_{0};
+  MathInfo math_info_{MathInfo::kUNK};
+};
+using MathInfo = IntSymbol::MathInfo;
+constexpr int GenericMathInfoMax = 3;
+constexpr int MathInfoMax = static_cast<int>(MathInfo::kMathInfoMax);
 
 std::string SymbolListToStr(const SymbolPtrList &slist, const std::string &pre, const std::string &post,
                             bool expr = false);

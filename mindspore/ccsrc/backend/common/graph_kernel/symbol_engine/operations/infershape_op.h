@@ -26,9 +26,19 @@
 namespace mindspore::graphkernel::symbol {
 namespace ops::infershape {
 inline int64_t NormAxis(int64_t axis, size_t rank) { return axis >= 0 ? axis : axis + static_cast<int64_t>(rank); }
-class RealShape : public Operation {
+
+class InferShapeOp : public Operation {
  public:
-  explicit RealShape(const SymbolPtr &inp) : Operation({inp}) {}
+  using Operation::Operation;
+  ~InferShapeOp() override = default;
+
+ protected:
+  void UpdateMathInfo() override;
+};
+
+class RealShape : public InferShapeOp {
+ public:
+  explicit RealShape(const SymbolPtr &inp) : InferShapeOp({inp}) {}
   ~RealShape() override = default;
   MS_DECLARE_PARENT(RealShape, Operation)
 
@@ -36,9 +46,9 @@ class RealShape : public Operation {
   SymbolPtr Eval() override;
 };
 
-class BinElemwise : public Operation {
+class BinElemwise : public InferShapeOp {
  public:
-  BinElemwise(const SymbolPtr &lhs, const SymbolPtr &rhs) : Operation({lhs, rhs}) {}
+  BinElemwise(const SymbolPtr &lhs, const SymbolPtr &rhs) : InferShapeOp({lhs, rhs}) {}
   ~BinElemwise() override = default;
   MS_DECLARE_PARENT(BinElemwise, Operation)
 
@@ -48,10 +58,10 @@ class BinElemwise : public Operation {
   SymbolPtr Eval() override;
 };
 
-class Reduce : public Operation {
+class Reduce : public InferShapeOp {
  public:
   Reduce(const SymbolPtr &inp, const SymbolPtr &axis, const SymbolPtr &keepdims, const SymbolPtr &skip_mode)
-      : Operation({inp, axis, keepdims, skip_mode}) {}
+      : InferShapeOp({inp, axis, keepdims, skip_mode}) {}
   ~Reduce() override = default;
   MS_DECLARE_PARENT(Reduce, Operation)
 
@@ -60,9 +70,9 @@ class Reduce : public Operation {
   bool GetAxisSet(const SymbolPtr &axis, int64_t rank, bool skip_mode, HashSet<int64_t> *axis_set) const;
 };
 
-class Reshape : public Operation {
+class Reshape : public InferShapeOp {
  public:
-  Reshape(const SymbolPtr &input, const SymbolPtr &shape) : Operation({input, shape}) {}
+  Reshape(const SymbolPtr &input, const SymbolPtr &shape) : InferShapeOp({input, shape}) {}
   ~Reshape() override = default;
   MS_DECLARE_PARENT(Reshape, Operation)
 
@@ -77,9 +87,9 @@ class Reshape : public Operation {
   OpPtrList inner_ops_;
 };
 
-class Transpose : public Operation {
+class Transpose : public InferShapeOp {
  public:
-  Transpose(const SymbolPtr &data, const SymbolPtr &perm) : Operation({data, perm}) {}
+  Transpose(const SymbolPtr &data, const SymbolPtr &perm) : InferShapeOp({data, perm}) {}
   ~Transpose() override = default;
   MS_DECLARE_PARENT(Transpose, Operation)
 
@@ -97,11 +107,11 @@ class Transpose : public Operation {
   }
 };
 
-class MatMul : public Operation {
+class MatMul : public InferShapeOp {
  public:
   MatMul(const SymbolPtr &a, const SymbolPtr &b, const SymbolPtr &transpose_a, const SymbolPtr &transpose_b,
          bool has_batch = false)
-      : Operation({a, b, transpose_a, transpose_b}), has_batch_(has_batch) {}
+      : InferShapeOp({a, b, transpose_a, transpose_b}), has_batch_(has_batch) {}
   ~MatMul() override = default;
   MS_DECLARE_PARENT(MatMul, Operation)
   std::string name() const override { return has_batch_ ? "BatchMatMul" : "MatMul"; }
