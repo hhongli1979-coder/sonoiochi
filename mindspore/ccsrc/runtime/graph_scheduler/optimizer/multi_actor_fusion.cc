@@ -15,6 +15,8 @@
  */
 
 #include "runtime/graph_scheduler/optimizer/multi_actor_fusion.h"
+#include <list>
+#include <map>
 #include <vector>
 #include <queue>
 #include "runtime/graph_scheduler/scheduler_helper.h"
@@ -44,7 +46,7 @@ void MultiActorFusion::Process(ActorSet *const actor_set, AbstractActor *const) 
   }
 
   // Build all the fusion actors.
-  FuseMultiActors(actor_set);
+  BfsFuseMultiActors(actor_set);
 
   // Link fusion actor.
   for (auto &fusion_actor : actor_set->fusion_actors_) {
@@ -142,13 +144,7 @@ bool MultiActorFusion::AddDependency(
 }
 
 namespace {
-bool GetDependentActors(std::vector<AbstractActorPtr> *const output_actors, const AbstractActorPtr &actor,
-                        mindspore::HashMap<std::string, AbstractActorPtr> *const need_processed_actors) {
-  MS_EXCEPTION_IF_NULL(output_actors);
-  MS_EXCEPTION_IF_NULL(actor);
-  MS_EXCEPTION_IF_NULL(need_processed_actors);
-
-  bool is_need_processed = SupportFusion(actor) ? true : false;
+std::vector<std::string> GetOutputActorNames(const AbstractActorPtr &actor) {
   std::vector<std::string> output_actor_names;
   // Get all the output actors by output data.
   for (auto &output_data_arrow : actor->output_data_arrows()) {
@@ -179,6 +175,26 @@ bool GetDependentActors(std::vector<AbstractActorPtr> *const output_actors, cons
       }
     }
   }
+  return output_actor_names;
+}
+
+std::set<std::string> GetOutputActorsNameSet(const AbstractActorPtr &actor) {
+  std::vector<std::string> output_actors = GetOutputActorNames(actor);
+  if (output_actors.empty()) {
+    return std::set<std::string>();
+  }
+  std::set<std::string> output_actors_set(output_actors.begin(), output_actors.end());
+  return output_actors_set;
+}
+
+bool GetDependentActors(std::vector<AbstractActorPtr> *const output_actors, const AbstractActorPtr &actor,
+                        mindspore::HashMap<std::string, AbstractActorPtr> *const need_processed_actors) {
+  MS_EXCEPTION_IF_NULL(output_actors);
+  MS_EXCEPTION_IF_NULL(actor);
+  MS_EXCEPTION_IF_NULL(need_processed_actors);
+
+  bool is_need_processed = SupportFusion(actor) ? true : false;
+  auto output_actor_names = GetOutputActorNames(actor);
 
   for (auto &output_actor_name : output_actor_names) {
     // Skip the repeated output.
@@ -200,6 +216,30 @@ bool GetDependentActors(std::vector<AbstractActorPtr> *const output_actors, cons
   }
 
   return (is_need_processed && (output_actors->size() == 1));
+}
+
+std::vector<FusionActorPtr> BuildFusionActor(const std::vector<AbstractActorPtr> &need_fused_actors) {
+  // Build the fusion actors.
+  std::vector<FusionActorPtr> output_fused_actors;
+  std::vector<AbstractActorPtr> sub_fused_actors;
+  size_t i = 0;
+  for (; i < (need_fused_actors.size() / kActorFusionMaxNum); ++i) {
+    auto first =
+      need_fused_actors.begin() + static_cast<std::vector<AbstractActorPtr>::difference_type>(kActorFusionMaxNum * i);
+    auto end = need_fused_actors.begin() +
+               static_cast<std::vector<AbstractActorPtr>::difference_type>(kActorFusionMaxNum * (i + 1));
+    sub_fused_actors.assign(first, end);
+    (void)output_fused_actors.emplace_back(SchedulerHelper::BuildFusionActor(sub_fused_actors));
+    sub_fused_actors.clear();
+  }
+  sub_fused_actors.assign(
+    need_fused_actors.begin() + static_cast<std::vector<AbstractActorPtr>::difference_type>(kActorFusionMaxNum * i),
+    need_fused_actors.end());
+  if (sub_fused_actors.size() > 1) {
+    (void)output_fused_actors.emplace_back(SchedulerHelper::BuildFusionActor(sub_fused_actors));
+  }
+
+  return output_fused_actors;
 }
 
 std::vector<FusionActorPtr> BuildFusionActorBySeed(
@@ -234,27 +274,7 @@ std::vector<FusionActorPtr> BuildFusionActorBySeed(
     output_actors.clear();
   }
 
-  // Build the fusion actors.
-  std::vector<FusionActorPtr> output_fused_actors;
-  std::vector<AbstractActorPtr> sub_fused_actors;
-  size_t i = 0;
-  for (; i < (need_fused_actors.size() / kActorFusionMaxNum); ++i) {
-    auto first =
-      need_fused_actors.begin() + static_cast<std::vector<AbstractActorPtr>::difference_type>(kActorFusionMaxNum * i);
-    auto end = need_fused_actors.begin() +
-               static_cast<std::vector<AbstractActorPtr>::difference_type>(kActorFusionMaxNum * (i + 1));
-    sub_fused_actors.assign(first, end);
-    (void)output_fused_actors.emplace_back(SchedulerHelper::BuildFusionActor(sub_fused_actors));
-    sub_fused_actors.clear();
-  }
-  sub_fused_actors.assign(
-    need_fused_actors.begin() + static_cast<std::vector<AbstractActorPtr>::difference_type>(kActorFusionMaxNum * i),
-    need_fused_actors.end());
-  if (sub_fused_actors.size() > 1) {
-    (void)output_fused_actors.emplace_back(SchedulerHelper::BuildFusionActor(sub_fused_actors));
-  }
-
-  return output_fused_actors;
+  return BuildFusionActor(need_fused_actors);
 }
 }  // namespace
 
@@ -290,6 +310,95 @@ void MultiActorFusion::FuseMultiActors(ActorSet *const actor_set) const {
       (void)actor_set->fusion_actors_.emplace_back(fusion_actor);
     }
   }
+}
+
+void MultiActorFusion::BfsFuseMultiActors(ActorSet *const actor_set) const {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  auto initial_actor = actor_set->data_prepare_actor_;
+  MS_EXCEPTION_IF_NULL(initial_actor);
+  MS_LOG(DEBUG) << "Enter BfsFuseMultiActors.";
+
+  auto actors = SchedulerHelper::CollectActors(actor_set);
+  mindspore::HashMap<std::string, AbstractActorPtr> need_processed_actors;
+  for (auto &actor : actors) {
+    MS_EXCEPTION_IF_NULL(actor);
+    need_processed_actors[actor->GetAID().Name()] = actor;
+  }
+
+  // Get the initial seed actors from the outputs.
+  (void)need_processed_actors.erase(initial_actor->GetAID().Name());
+  mindspore::HashMap<std::string, std::vector<AbstractActorPtr>> fusion_seed_actors;
+  std::list<std::pair<std::string, AbstractActorPtr>> actor_list;
+  for (const auto &output_control_arrow : initial_actor->output_control_arrows()) {
+    MS_EXCEPTION_IF_NULL(output_control_arrow);
+    auto iter = need_processed_actors.find(output_control_arrow->to_op_id_.Name());
+    if (iter != need_processed_actors.end()) {
+      // Process current seed.
+      auto &actor_ptr = iter->second;
+      actor_list.push_back(std::make_pair(actor_ptr->GetAID().Name(), actor_ptr));
+      (void)need_processed_actors.erase(iter);
+    }
+  }
+
+  std::set<AbstractActorPtr> visited_actors;
+  // Bfs travel actors.
+  while (!actor_list.empty()) {
+    std::list<std::pair<std::string, AbstractActorPtr>> level_actors = std::move(actor_list);
+    std::map<std::string, std::pair<std::string, int32_t>> next_level_actors;
+    for (const auto &[seed_name, actor_ptr] : level_actors) {
+      MS_LOG(DEBUG) << "Seed " << seed_name << ", actor_ptr : " << actor_ptr->GetAID().Name();
+      auto output_actors_set = GetOutputActorsNameSet(actor_ptr);
+      // Process current seed.
+      if (visited_actors.find(actor_ptr) == visited_actors.end() && SupportFusion(actor_ptr)) {
+        (void)visited_actors.emplace(actor_ptr);
+        // Process current seed.
+        MS_LOG(DEBUG) << "Process seed : " << seed_name << ", add actor : " << actor_ptr->GetAID().Name() << ".";
+        if (fusion_seed_actors.count(seed_name) == 0) {
+          (void)fusion_seed_actors.emplace(seed_name, std::vector<AbstractActorPtr>());
+        }
+        (void)fusion_seed_actors.at(seed_name).emplace_back(actor_ptr);
+      }
+      auto no_new_seed = output_actors_set.size() == 1;
+      MS_LOG(DEBUG) << "no_new_seed : " << no_new_seed << ".";
+      // Process output actors.
+      for (auto &actor_name : output_actors_set) {
+        int prev_count = next_level_actors.count(actor_name);
+        // prev_count not equals to 0, indicates that output actor has multiple inputs,
+        // which means this actor cannot fusion.
+        auto next_seed_name = no_new_seed && prev_count == 0 ? seed_name : actor_name;
+        MS_LOG(DEBUG) << "Add output actor : " << actor_name << ", next_seed_name : " << next_seed_name
+                      << ", prev_count : " << prev_count << ".";
+        next_level_actors[actor_name] = std::make_pair(next_seed_name, prev_count + 1);
+      }
+    }
+
+    for (auto &[actor_name, seed_count_pair] : next_level_actors) {
+      MS_LOG(DEBUG) << "Next level actors : " << actor_name << " seed_count_pair : " << seed_count_pair.first << ", "
+                    << seed_count_pair.second << ".";
+      if (need_processed_actors.count(actor_name) == 0) {
+        MS_LOG(WARNING) << "Unknown seed actor : " << actor_name << ".";
+        continue;
+      }
+      auto actor = need_processed_actors.at(actor_name);
+      actor_list.push_back(std::make_pair(seed_count_pair.first, actor));
+    }
+  }
+
+  for (const auto &[name, seed_actors] : fusion_seed_actors) {
+    if (seed_actors.size() < 2) {
+      MS_LOG(DEBUG) << "Seed actor : " << name << " size is less than 2.";
+      continue;
+    }
+    std::string fusion_actor_names = std::accumulate(
+      std::next(seed_actors.begin()), seed_actors.end(), seed_actors[0]->GetAID().Name(),
+      [](std::string &name, const AbstractActorPtr &iter) { return name + "-" + iter->GetAID().Name(); });
+    auto fusion_actors = BuildFusionActor(seed_actors);
+    for (const auto actor : fusion_actors) {
+      (void)actor_set->fusion_actors_.emplace_back(actor);
+    }
+    MS_LOG(INFO) << "Bfs actor, name : " << name << ", fusion actors : " << fusion_actor_names << ".";
+  }
+  MS_LOG(DEBUG) << "Exit BfsFuseMultiActors.";
 }
 }  // namespace runtime
 }  // namespace mindspore
