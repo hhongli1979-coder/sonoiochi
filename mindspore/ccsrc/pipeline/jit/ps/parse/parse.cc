@@ -1740,6 +1740,11 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
       if (args_context.has_interpret_internal) {
         call_cnode->set_interpret_internal_type(true);
       }
+      // Check if is adapter tensor.
+      auto is_adapter_tensor = py::cast<bool>(ast_->CallParserObjMethod(PYTHON_PARSE_IS_ADAPTER_TENSOR, name_id));
+      if (is_adapter_tensor) {
+        call_cnode->set_is_adapter_tensor(true);
+      }
     }
   }
   return call_cnode;

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -265,6 +265,16 @@ class MS_CORE_API AnfNode : public Base {
   /// \param[in] interpret_internal_type Boolean.
   void set_interpret_internal_type(const bool &interpret_internal_type);
 
+  /// \brief Check if there is an adapter tensor node.
+  ///
+  /// \return True if there is an adapter tensor node, otherwise false.
+  bool is_adapter_tensor() const;
+
+  /// \brief Set the flag of adapter tensor.
+  ///
+  /// \param[in] The flag of adapter tensor Boolean.
+  void set_is_adapter_tensor(const bool &is_adapter_tensor);
+
   SeenNum seen_{0};
   SeenNum extra_seen_{0};
 
@@ -284,6 +294,7 @@ class MS_CORE_API AnfNode : public Base {
 
   ScopePtr scope_;
   std::bitset<kNumInterpretFlags> interpret_flags_;
+  bool is_adapter_tensor_{false};
 };
 
 // CNode represents the complex node with a set of arguments.

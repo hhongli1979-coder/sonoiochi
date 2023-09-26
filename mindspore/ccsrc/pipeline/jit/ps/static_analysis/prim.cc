@@ -1846,7 +1846,8 @@ EvalResultPtr GetEvaluatedValueForAdapterTensorAttrOrMethod(const AnalysisEngine
   MS_EXCEPTION_IF_NULL(item_args);
   // Check whether it is AdapterTensor or AdapterParameter.
   auto abs = data_args->cast_ptr<abstract::AbstractTensor>();
-  if (abs == nullptr || !abs->is_adapter()) {
+  if (abs == nullptr || (!data_args->isa<abstract::AbstractTensor>() && !data_args->isa<abstract::AbstractAny>()) ||
+      !abs->is_adapter()) {
     return nullptr;
   }
 
@@ -2521,6 +2522,8 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
         }
         res = any_abstract;
       }
+      // Set is_adapter flag.
+      res->cast<AbstractTensorPtr>()->set_is_adapter(node->is_adapter_tensor());
       auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
       evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
       return infer_result;

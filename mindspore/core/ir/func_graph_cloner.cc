@@ -142,6 +142,7 @@ void Cloner::CloneCNodeWithoutInputs(const AnfNodePtr &node, const FuncGraphPtr 
     scope = ((node->scope() == kDefaultScope) && (this->scope() != nullptr)) ? this->scope() : node->scope();
   }
   new_node->set_scope(scope);
+  new_node->set_is_adapter_tensor(old_node->is_adapter_tensor());
   replicated_node_[node] = new_node;
 }
 
