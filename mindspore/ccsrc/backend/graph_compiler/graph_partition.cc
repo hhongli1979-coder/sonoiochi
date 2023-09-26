@@ -763,16 +763,10 @@ bool IsAnyTypeCut(const AnfNodePtr &node) {
          common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPyExecute) && common::AnfAlgo::IsAnyTypeOutput(node);
 }
 
-std::string GetGraphGroup(const AnfNodePtr &node) {
-  return common::AnfAlgo::HasNodeAttr(device::kAttrGraphSplitGroup, node->cast<CNodePtr>())
-           ? common::AnfAlgo::GetNodeAttr<std::string>(node->cast<CNodePtr>(), device::kAttrGraphSplitGroup)
-           : "";
-}
-
 void ProcessNodeToSegments(const std::string &cur_flag, const std::string &flag, std::vector<AnfNodePtr> *segment_nodes,
                            std::vector<GraphSegmentPtr> *segments,
                            std::map<AnfNodePtr, GraphSegmentPtr> *node_to_segment) {
-  if (cur_flag != flag && !flag.empty()) {
+  if (!flag.empty() && cur_flag != flag) {
     NodesToSegments(*segment_nodes, segments, node_to_segment);
     segment_nodes->clear();
   }
@@ -844,7 +838,7 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
       segment_nodes.clear();
     } else if (node->isa<CNode>()) {
       std::string cur_target = GetCNodeTarget(node);
-      std::string cur_graph_group = GetGraphGroup(node);
+      std::string cur_graph_group = common::AnfAlgo::GetGraphSplitGroup(node);
       ProcessNodeToSegments(cur_target, last_target, &segment_nodes, &segments, &node_to_segment);
       ProcessNodeToSegments(cur_graph_group, graph_group, &segment_nodes, &segments, &node_to_segment);
       graph_group = cur_graph_group;

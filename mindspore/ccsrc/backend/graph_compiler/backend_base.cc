@@ -330,11 +330,11 @@ void MindRTBackendBase::ProcessNotSupportCnode(const FuncGraphPtr &func_graph,
     }
 
     auto cnode = node->cast<CNodePtr>();
-    if (!common::AnfAlgo::HasNodeAttr(device::kAttrNotSupportOpForDevice, cnode)) {
+    if (!common::AnfAlgo::HasNodeAttr(mindspore::kAttrNotSupportOpForDevice, cnode)) {
       continue;
     }
 
-    auto not_support_device = common::AnfAlgo::GetNodeAttr<std::string>(node, device::kAttrNotSupportOpForDevice);
+    auto not_support_device = common::AnfAlgo::GetNodeAttr<std::string>(node, mindspore::kAttrNotSupportOpForDevice);
     if (device::GetDeviceTypeByName(not_support_device) != old_target) {
       continue;
     }
