@@ -67,6 +67,7 @@ class HttpMessageHandler {
 
   std::string GetRequestUri() const;
   std::string GetRequestHost();
+  std::string GetClientIp();
   const char *GetHostByUri() const;
   std::string GetHeadParam(const std::string &key) const;
   std::string GetPathParam(const std::string &key) const;

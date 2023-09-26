@@ -150,6 +150,17 @@ std::string HttpMessageHandler::GetRequestHost() {
   return std::string(host);
 }
 
+std::string HttpMessageHandler::GetClientIp() {
+  MS_EXCEPTION_IF_NULL(event_request_);
+  struct evhttp_connection *conn = evhttp_request_get_connection(event_request_);
+  char *addr;
+  ev_uint16_t port;
+
+  evhttp_connection_get_peer(conn, &addr, &port);
+  MS_EXCEPTION_IF_NULL(addr);
+  return std::string(addr);
+}
+
 const char *HttpMessageHandler::GetHostByUri() const {
   MS_EXCEPTION_IF_NULL(event_uri_);
   const char *host = evhttp_uri_get_host(event_uri_);
