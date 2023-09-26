@@ -18,35 +18,32 @@ import pytest
 
 import mindspore as ms
 import mindspore.nn as nn
+from mindspore import Tensor
 
 
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.embeddinglookup = nn.EmbeddingLookup(4, 2, dtype=ms.int32)
+        self.instance_norm1d = nn.InstanceNorm1d(3, dtype=ms.float16)
 
     def construct(self, x):
-        out = self.embeddinglookup(x)
+        out = self.instance_norm1d(x)
         return out
 
 
 @pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_embeddinglookup_para_customed_dtype(mode):
+def test_instancenorm1d_para_customed_dtype(mode):
     """
-    Feature: EmbeddingLookup
-    Description: Verify the result of EmbeddingLookup specifying customed para dtype.
+    Feature: InstanceNorm1d
+    Description: Verify the result of specifying InstanceNorm1d customed para dtype.
     Expectation: success
     """
     ms.set_context(mode=mode)
     net = Net()
-    x = ms.Tensor(np.array([[1, 0], [3, 2]]), ms.int32)
+    x = Tensor(np.ones([2, 3, 5]), ms.float16)
     output = net(x)
-    expect_output_shape = (2, 2, 2)
+    expect_output_shape = (2, 3, 5)
     assert np.allclose(expect_output_shape, output.shape)
