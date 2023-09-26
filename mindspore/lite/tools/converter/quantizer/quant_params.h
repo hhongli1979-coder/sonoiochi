@@ -25,7 +25,6 @@
 #include "mindspore/core/ops/nn_ops.h"
 #include "schema/inner/model_generated.h"
 #include "src/common/quant_utils.h"
-
 namespace mindspore::lite::quant {
 enum WeightQuantType {
   FIXED_BIT_PER_CHANNEL = 0,
@@ -96,14 +95,6 @@ enum TargetDevice {
   ASCEND,
 };
 
-enum AscendBackend {
-  ASCEND_ALL,  // no special backend
-  ASCEND310,
-  ASCEND710,
-  ASCEND910A,
-  ASCEND910B,
-};
-
 enum DebugMode {
   FAST,
   DETAIL,
@@ -125,15 +116,14 @@ enum DequantStrategy {
   ON_THE_FLY,
 };
 
+enum WeightQuantStrategy {
+  MAX_MIN_ALGORITHM,
+  GPTQ_ALGORITHM,
+};
+
 enum PrecisionMode {
   QUANT,
   FLOAT32,
-};
-
-enum AscendQuantMode {
-  NONE,
-  ACL,
-  GE,
 };
 
 enum DynamicQuantStrategy {
@@ -157,6 +147,7 @@ struct CommonQuantParam {
 
 struct WeightQuantParam {
   DequantStrategy dequant_strategy = DEFAULT;
+  WeightQuantStrategy quant_strategy = MAX_MIN_ALGORITHM;
   bool update_mindir = true;
   int max_segments = 1;
   bool per_channel = true;
@@ -175,15 +166,12 @@ struct FullQuantParam {
   bool bias_correction = true;
   bool per_channel = true;
   TargetDevice target_device = CPU;
+  double smooth_alpha = 0.5f;
+  bool enable_smooth_shift = false;
 };
 
 struct TransformQuantParam {
   PrecisionMode precision_mode = QUANT;
-};
-
-struct AscendQuantParam {
-  AscendQuantMode mode = NONE;
-  AscendBackend ascend_backend = ASCEND_ALL;
 };
 
 struct DynamicQuantParam {
@@ -197,7 +185,7 @@ typedef struct {
 
 typedef struct {
   float inv_norm;
-  MinMax mm;
+  lite::MinMax mm;
 } LayerParam;
 }  // namespace mindspore::lite::quant
 

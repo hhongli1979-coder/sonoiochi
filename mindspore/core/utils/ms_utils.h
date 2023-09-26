@@ -125,8 +125,9 @@ static inline bool UseMPI() {
 }
 
 static inline bool UseDynamicCluster() {
-  // If environment variable 'MS_ROLE' is set, we consider this process is participating in cluster building.
-  return !common::GetEnv("MS_ROLE").empty();
+  // If environment variable 'MS_ROLE' or 'MS_SCHED_HOST' is set, we consider this process is participating in cluster
+  // building.
+  return !common::GetEnv("MS_ROLE").empty() || !common::GetEnv("MS_SCHED_HOST").empty();
 }
 
 // UseDynamicCluster or UseMPI. If false, means use rank table file.
@@ -187,11 +188,19 @@ inline bool IsStrNumeric(const std::string &str) {
   return std::all_of(str.begin(), str.end(), [](char c) { return std::isdigit(c); });
 }
 
+inline bool IsNeedMemoryStatistic() {
+  static const char kMemoryStatistic[] = "MS_MEMORY_STATISTIC";
+  static const auto need_statistic = GetEnv(kMemoryStatistic);
+  return need_statistic == "1";
+}
+
 inline bool IsNeedProfileMemory() {
   static const char kLaunchSkippedEnv[] = "MS_KERNEL_LAUNCH_SKIP";
   static const auto launch_skipped = GetEnv(kLaunchSkippedEnv);
-  return launch_skipped == "all" || launch_skipped == "ALL";
+  static bool skip_launch = (launch_skipped == "all" || launch_skipped == "ALL");
+  return skip_launch && IsNeedMemoryStatistic();
 }
+
 }  // namespace common
 }  // namespace mindspore
 

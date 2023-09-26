@@ -54,7 +54,8 @@ namespace device {
 namespace ascend {
 namespace {
 std::mutex g_tsd_mutex;
-void ConvertObjectToTensors(const py::dict &dict, transform::TensorOrderMap *const tensors, bool is_train) {
+void ConvertObjectToTensors(const py::dict &dict, transform::TensorOrderMap *const tensors,
+                            const FuncGraphPtr &anf_graph) {
   const auto &infer_need_update_parameter_names =
     Singleton<InferNeedUpdateParaNames>::Instance().GetInferParameterNames();
   for (auto item : dict) {
@@ -68,10 +69,16 @@ void ConvertObjectToTensors(const py::dict &dict, transform::TensorOrderMap *con
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     bool enable_ge = context_ptr->backend_policy() == "ge";
+    bool is_train = false;
+    if (anf_graph->has_attr("phase")) {
+      std::string phase = anf_graph->get_attr("phase")->ToString();
+      is_train = phase == "train";
+    }
     if (enable_ge && !is_train) {
       infer = true;
     }
-    if (infer && infer_need_update_parameter_names.find(name) == infer_need_update_parameter_names.end()) {
+    if (infer && infer_need_update_parameter_names.find(name) == infer_need_update_parameter_names.end() &&
+        !common::IsEnableRefMode()) {
       continue;
     }
     if (py::isinstance<py::float_>(item.second.attr("data"))) {
@@ -101,12 +108,7 @@ void GetInputTensor(const FuncGraphPtr &anf_graph, const pybind11::dict &init_pa
                     std::vector<transform::GeTensorPtr> *ge_tensors) {
   MS_EXCEPTION_IF_NULL(anf_graph);
   transform::TensorOrderMap init_input_map;
-  bool is_train = false;
-  if (anf_graph->has_attr("phase")) {
-    std::string phase = anf_graph->get_attr("phase")->ToString();
-    is_train = phase == "train";
-  }
-  ConvertObjectToTensors(init_params, &init_input_map, is_train);
+  ConvertObjectToTensors(init_params, &init_input_map, anf_graph);
   std::vector<tensor::TensorPtr> init_input;
   (void)std::transform(init_input_map.begin(), init_input_map.end(), std::back_inserter(init_input),
                        [](const std::pair<std::string, tensor::TensorPtr> &item) { return item.second; });
@@ -117,7 +119,7 @@ void GetInputTensor(const FuncGraphPtr &anf_graph, const pybind11::dict &init_pa
 void AscendDeprecatedInterface::RunInitGraph(const FuncGraphPtr &anf_graph, const pybind11::dict &init_params) {
   MS_EXCEPTION_IF_NULL(anf_graph);
   transform::RunOptions run_options;
-  run_options.name = "init_subgraph." + anf_graph->ToString();
+  run_options.name = "init_subgraph_" + anf_graph->ToString();
 
   auto graph_runner = transform::CheckAndGetGraphRunner(run_options);
   if (graph_runner == nullptr) {
@@ -264,12 +266,7 @@ void AscendDeprecatedInterface::ExportDFGraph(const std::string &file_name, cons
 FuncGraphPtr AscendDeprecatedInterface::BuildDFGraph(const FuncGraphPtr &anf_graph, const pybind11::dict &init_params) {
   MS_EXCEPTION_IF_NULL(anf_graph);
   transform::TensorOrderMap init_tensors{};
-  bool is_train = false;
-  if (anf_graph->has_attr("phase")) {
-    std::string phase = anf_graph->get_attr("phase")->ToString();
-    is_train = phase == "train";
-  }
-  ConvertObjectToTensors(init_params, &init_tensors, is_train);
+  ConvertObjectToTensors(init_params, &init_tensors, anf_graph);
   return GeGraphExecutor::BuildDFGraph(anf_graph, init_tensors, true);
 }
 
@@ -349,12 +346,12 @@ bool AscendDeprecatedInterface::CloseTsd(const std::shared_ptr<MsContext> &ms_co
     (void)ErrorManagerAdapter::Init();
     uint32_t device_id = ms_context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     auto ret = aclrtResetDevice(static_cast<int32_t>(device_id));
-    if (ret != RT_ERROR_NONE) {
+    if (ret != ACL_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Device " << device_id << " call aclrtResetDevice failed, ret[" << static_cast<int>(ret)
                         << "]. The details refer to 'Ascend Error Message'.";
     }
     ms_context_ptr->set_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT, false);
-    MS_LOG(INFO) << "Call rtDeviceReset, destroy and close tsd successful, ret[" << static_cast<int>(ret) << "]";
+    MS_LOG(INFO) << "Call aclrtResetDevice, destroy and close tsd successful, ret[" << static_cast<int>(ret) << "]";
     (void)DlogReportFinalize();
   } else {
     MS_LOG(DEBUG) << "Acltdt Dataset client is used, no need to close, tsd reference = "
@@ -404,6 +401,55 @@ void AscendDeprecatedInterface::AclLoadModel(Buffer *om_data) {
     MS_LOG(EXCEPTION) << "Invalid input data cannot parse to om.";
   }
 }
+
+#ifdef WITH_BACKEND
+namespace {
+void SetContextSocVersion(MsContext *ctx) {
+  constexpr auto k910AAscendVersion = "ascend910";
+  constexpr auto k910BAscendVersion = "ascend910b";
+  const std::map<std::string, std::string> kAscendSocVersions = {
+    {"Ascend910A", "ascend910"},    {"Ascend910B", "ascend910"},    {"Ascend910PremiumA", "ascend910"},
+    {"Ascend910ProA", "ascend910"}, {"Ascend910ProB", "ascend910"}, {"Ascend910B1", "ascend910b"},
+    {"Ascend910B2", "ascend910b"},  {"Ascend910B3", "ascend910b"},  {"Ascend910B4", "ascend910b"}};
+  // Get default soc version.
+  static std::string version;
+  if (version.empty()) {
+    const int kSocVersionLen = 50;
+    char soc_version[kSocVersionLen] = {0};
+    auto ret = rtGetSocVersion(soc_version, kSocVersionLen);
+    if (ret != RT_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "GetSocVersion failed.";
+    }
+    version = soc_version;
+  }
+  auto iter = kAscendSocVersions.find(version);
+  if (iter == kAscendSocVersions.end()) {
+    MS_LOG(INFO) << "The soc version is not Ascend910 or ascend910b.";
+    return;
+  }
+  if (iter->second == k910BAscendVersion) {
+    ctx->set_ascend_soc_version(k910BAscendVersion);
+  } else if (iter->second == k910AAscendVersion) {
+    ctx->set_ascend_soc_version(k910AAscendVersion);
+  }
+}
+}  // namespace
+
+MSCONTEXT_REGISTER_INIT_FUNC(kAscendDevice, [](MsContext *ctx) -> void {
+  MS_EXCEPTION_IF_NULL(ctx);
+  auto enable_ge = mindspore::common::GetEnv("MS_ENABLE_GE");
+  if (enable_ge == "1") {
+    if (ctx->backend_policy() != "ge") {
+      (void)ctx->set_backend_policy("ge");
+    }
+  } else {
+    if (ctx->backend_policy() != "ms") {
+      (void)ctx->set_backend_policy("ms");
+    }
+  }
+  SetContextSocVersion(ctx);
+});
+#endif
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

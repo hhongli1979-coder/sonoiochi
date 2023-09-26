@@ -22,6 +22,8 @@ import com.mindspore.config.MindsporeLite;
 import com.mindspore.config.DataType;
 
 import java.nio.ByteBuffer;
+import java.nio.LongBuffer;
+import java.nio.FloatBuffer;
 import java.lang.reflect.Array;
 import java.util.HashMap;
 import java.util.logging.Logger;
@@ -40,12 +42,14 @@ public class MSTensor {
     }
 
     private long tensorPtr;
+    private Object buffer;
 
     /**
      * MSTensor construct function.
      */
     public MSTensor() {
         this.tensorPtr = POINTER_DEFAULT_VALUE;
+        this.buffer = null;
     }
 
     /**
@@ -55,6 +59,7 @@ public class MSTensor {
      */
     public MSTensor(long tensorPtr) {
         this.tensorPtr = tensorPtr;
+        this.buffer = null;
     }
 
     /**
@@ -117,12 +122,51 @@ public class MSTensor {
     }
 
     /**
+     * Get output data of MSTensor, data type is the same as the type data is set.
+     *
+     * @return The byte array containing all MSTensor output data.
+     */
+    public Object getData() {
+        Object ret = null;
+        if (this.buffer != null) {
+            return this.buffer;
+        } else {
+            int dataType = this.getDataType();
+            switch(dataType) {
+                case DataType.kNumberTypeFloat32:
+                    ret = this.getFloatData(this.tensorPtr);
+                    break;
+                case DataType.kNumberTypeFloat16:
+                    ret = this.getFloat16Data(this.tensorPtr);
+                    break;
+                case DataType.kNumberTypeInt32:
+                    ret = this.getIntData(this.tensorPtr);
+                    break;
+                case DataType.kNumberTypeInt64:
+                    ret = this.getLongData(this.tensorPtr);
+                    break;
+                default:
+                    LOGGER.warning("Do not support data type: " + dataType + ", would return byte[] data");
+                    ret = this.getByteData(this.tensorPtr);
+            }
+        }
+        return ret;
+    }
+
+    /**
      * Get output data of MSTensor, the data type is byte.
      *
      * @return The byte array containing all MSTensor output data.
      */
     public byte[] getByteData() {
-        return this.getByteData(this.tensorPtr);
+        if (this.buffer == null) {
+            return this.getByteData(this.tensorPtr);
+        }
+        if (this.buffer instanceof byte[]) {
+            return (byte[]) this.buffer;
+        }
+        byte[] ret = new byte[0];
+        return ret;
     }
 
     /**
@@ -131,10 +175,25 @@ public class MSTensor {
      * @return The float array containing all MSTensor output data.
      */
     public float[] getFloatData() {
-        if (this.getDataType() == DataType.kNumberTypeFloat16) {
-            return this.getFloat16Data(this.tensorPtr);
+        if (this.buffer == null) {
+            if (this.getDataType() == DataType.kNumberTypeFloat16) {
+                return this.getFloat16Data(this.tensorPtr);
+            }
+            return this.getFloatData(this.tensorPtr);
         }
-        return this.getFloatData(this.tensorPtr);
+        if (this.buffer instanceof float[]) {
+            return (float[]) this.buffer;
+        }
+        int dataType = this.getDataType();
+        float[] floatArray = new float[0];
+        if (this.buffer instanceof byte[]
+            && (dataType == DataType.kNumberTypeFloat16 || dataType == DataType.kNumberTypeFloat32)) {
+            ByteBuffer byteBuffer = ByteBuffer.wrap((byte[]) this.buffer);
+            FloatBuffer floatBuffer = byteBuffer.asFloatBuffer();
+            floatArray = new float[floatBuffer.remaining()];
+            floatBuffer.get(floatArray);
+        }
+        return floatArray;
     }
 
     /**
@@ -143,7 +202,23 @@ public class MSTensor {
      * @return The int array containing all MSTensor output data.
      */
     public int[] getIntData() {
-        return this.getIntData(this.tensorPtr);
+        if (this.buffer == null) {
+            return this.getIntData(this.tensorPtr);
+        }
+        if (this.buffer instanceof int[]) {
+            return (int[]) this.buffer;
+        }
+        int dataType = this.getDataType();
+        int[] intArray = new int[0];
+        if (this.buffer instanceof byte[]
+            && (dataType == DataType.kNumberTypeInt32)) {
+            byte[] byteArray = (byte[]) this.buffer;
+            intArray = new int[byteArray.length];
+            for (int i = 0; i < byteArray.length; i++) {
+                intArray[i] = byteArray[i] & 0xff;
+            }
+        }
+        return intArray;
     }
 
     /**
@@ -152,7 +227,22 @@ public class MSTensor {
      * @return The long array containing all MSTensor output data.
      */
     public long[] getLongData() {
-        return this.getLongData(this.tensorPtr);
+        if (this.buffer == null) {
+            return this.getLongData(this.tensorPtr);
+        }
+        if (this.buffer instanceof long[]) {
+            return (long[]) this.buffer;
+        }
+        int dataType = this.getDataType();
+        long[] longArray = new long[0];
+        if (this.buffer instanceof byte[]
+            && (dataType == DataType.kNumberTypeFloat16 || dataType == DataType.kNumberTypeFloat32)) {
+            ByteBuffer byteBuffer = ByteBuffer.wrap((byte[]) this.buffer);
+            LongBuffer longBuffer = byteBuffer.asLongBuffer();
+            longArray = new long[longBuffer.remaining()];
+            longBuffer.get(longArray);
+        }
+        return longArray;
     }
 
     /**
@@ -172,6 +262,20 @@ public class MSTensor {
     /**
      * Set the input data of MSTensor.
      *
+     * @param data Input data of ByteBuffer type.
+     * @return whether set data success.
+     */
+    public boolean setData(ByteBuffer data) {
+        if (data == null) {
+            LOGGER.severe("input param null.");
+            return false;
+        }
+        return this.setByteBufferData(this.tensorPtr, data);
+    }
+
+    /**
+     * Set the input data of MSTensor.
+     *
      * @param data Input data of byte[] type.
      * @return whether set data success.
      */
@@ -180,7 +284,11 @@ public class MSTensor {
             LOGGER.severe("input param null.");
             return false;
         }
-        return this.setByteData(this.tensorPtr, data, data.length);
+        if (data.length != this.size()) {
+            return false;
+        }
+        this.buffer = data;
+        return true;
     }
 
     /**
@@ -194,7 +302,16 @@ public class MSTensor {
             LOGGER.severe("input param null.");
             return false;
         }
-        return this.setFloatData(this.tensorPtr, data, data.length);
+        if (this.getDataType() != DataType.kNumberTypeFloat32 &&
+            this.getDataType() != DataType.kNumberTypeFloat16) {
+            LOGGER.severe("Data type is not consistent");
+            return false;
+        }
+        if (data.length != this.elementsNum()) {
+            return false;
+        }
+        this.buffer = data;
+        return true;
     }
 
     /**
@@ -208,7 +325,15 @@ public class MSTensor {
             LOGGER.severe("input param null.");
             return false;
         }
-        return this.setIntData(this.tensorPtr, data, data.length);
+        if (this.getDataType() != DataType.kNumberTypeInt32) {
+            LOGGER.severe("Data type is not consistent");
+            return false;
+        }
+        if (data.length != this.elementsNum()) {
+            return false;
+        }
+        this.buffer = data;
+        return true;
     }
 
     /**
@@ -222,21 +347,15 @@ public class MSTensor {
             LOGGER.severe("input param null.");
             return false;
         }
-        return this.setLongData(this.tensorPtr, data, data.length);
-    }
-
-    /**
-     * Set the input data of MSTensor.
-     *
-     * @param data data Input data of ByteBuffer type
-     * @return whether set data success.
-     */
-    public boolean setData(ByteBuffer data) {
-        if (data == null) {
-            LOGGER.severe("input param null.");
+        if (this.getDataType() != DataType.kNumberTypeInt64) {
+            LOGGER.severe("Data type is not consistent");
             return false;
         }
-        return this.setByteBufferData(this.tensorPtr, data);
+        if (data.length != this.elementsNum()) {
+            return false;
+        }
+        this.buffer = data;
+        return true;
     }
 
     /**
@@ -263,6 +382,7 @@ public class MSTensor {
     public void free() {
         this.free(this.tensorPtr);
         this.tensorPtr = POINTER_DEFAULT_VALUE;
+        this.buffer = null;
     }
 
     /**

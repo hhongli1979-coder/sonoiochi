@@ -13,8 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """ Parse ast.For node """
+import sys
 import ast
-import astunparse
 
 from mindspore.rewrite.api.scoped_value import ScopedValue, ValueType
 from mindspore.rewrite.ast_helpers.ast_modifier import AstModifier
@@ -26,6 +26,11 @@ from .parser_register import reg_parser
 from ..common.event import Event
 from ..node.node_manager import NodeManager
 
+if sys.version_info >= (3, 9):
+    import ast as astunparse # pylint: disable=reimported, ungrouped-imports
+else:
+    import astunparse
+
 EVAL_WHITE_LIST = ("self.", "range(", "zip(", "enumerate(", "reversed(")
 
 
@@ -35,20 +40,20 @@ class ForParser(Parser):
     @staticmethod
     def modify_init_ast(stree, i, obj, iter_var_name):
         """Modify the ast node in init function."""
-        target = f"{iter_var_name.strip()}_{str(i)}"
+        target = f"{iter_var_name.strip()}{str(i)}"
         setattr(stree.get_origin_network(), target, obj)
         stree.get_origin_network().insert_child_to_cell(target, obj)
         AstModifier.insert_assign_to_function(stree.get_init_func_ast(),
                                               targets=[ScopedValue(ValueType.NamingValue, "self", target)],
                                               expr=ScopedValue(ValueType.NamingValue, "", "getattr"),
                                               args=[ScopedValue(ValueType.NamingValue, "", "obj"),
-                                                    ScopedValue(ValueType.StringValue, "", target)])
+                                                    ScopedValue(ValueType.ConstantValue, "", target)])
 
     @staticmethod
     def modify_construct_ast(stree, ast_node, old_name, new_name):
         """Modify the ast node in construct function."""
         node_str: str = astunparse.unparse(ast_node)
-        node_str = node_str.replace(old_name, new_name)
+        node_str = node_str.replace(old_name+'(', new_name+'(')
         module_node = ast.parse(node_str)
         new_node = module_node.body[0]
         return new_node
@@ -60,6 +65,11 @@ class ForParser(Parser):
         """ Process ast.For node """
         if isinstance(node.target, ast.Name):
             targets = node.target.id
+        if isinstance(node.iter, ast.Str) or (isinstance(node.iter, ast.Constant) and
+                                              isinstance(node.iter.val, str)):
+            # Ast.For which has iter with type of str is converted to python node to avoid instruction injection
+            stree.try_append_python_node(node, node)
+            return
         iter_code = astunparse.unparse(node.iter)
         if not iter_code.startswith(EVAL_WHITE_LIST):
             logger.warning(
@@ -79,10 +89,12 @@ class ForParser(Parser):
         iter_var_name = iter_code.split(".")[-1]
         ast_functiondef = node_manager.get_ast_functiondef()
         if not ast_functiondef:
-            raise RuntimeError(f"ast_functiondef is None in node_manager {node_manager.get_manager_name()} "
-                               "when parsing 'for' statement.")
+            logger.info(f"ast_functiondef is None in node_manager {node_manager.get_manager_name()} "
+                        "when parsing 'for' statement.")
+            stree.try_append_python_node(node, node, node_manager)
+            return
         index = ast_functiondef.body.index(node) + 1
-        if isinstance(iter_obj, list):
+        if isinstance(iter_obj, (list, nn.CellList)):
             for obj in iter_obj:
                 if not isinstance(obj, nn.Cell):
                     stree.try_append_python_node(node, node, node_manager)
@@ -90,13 +102,17 @@ class ForParser(Parser):
             for i, obj in enumerate(iter_obj):
                 ForParser.modify_init_ast(stree, i, obj, iter_var_name)
                 for body in node.body:
-                    new_func_name = f"self.{iter_var_name.strip()}_{str(i)}".strip()
+                    new_func_name = f"self.{iter_var_name.strip()}{str(i)}".strip()
                     new_node = ForParser.modify_construct_ast(stree, body, targets, new_func_name)
                     ast_functiondef.body.insert(index, new_node)
                     index += 1
+            # Expand "for" statement and replace the body with Pass
+            for body in node.body:
+                node.body.remove(body)
+            node.body.append(ast.Pass())
+
             if stree.get_ori_cls_name() == "SequentialCell":
                 stree.on_change(Event.CodeChangeEvent)
-            ast_functiondef.body.remove(node)
             return
         if isinstance(iter_obj, range):
             logger.warning("For MindSpore Rewrite, range not support.")

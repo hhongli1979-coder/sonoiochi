@@ -25,9 +25,10 @@
 
 namespace mindspore {
 namespace expander {
-FuncGraphPtr ExpandPackFunc(const PrimitivePtr &prim, const abstract::AbstractBasePtrList &abs_list,
-                            bool pynative_grad = false);
-void ClearAllCache();
+FuncGraphPtr ExpandPackFuncGraph(const PrimitivePtr &prim, const abstract::AbstractBasePtrList &abs_list);
+FuncGraphPtr ExpandPackFuncPynative(const PrimitivePtr &prim, const abstract::AbstractBasePtrList &abs_list,
+                                    bool pynative_grad = false);
+void ClearAllPackCache();
 void ClearCompileAllCache();
 bool IsPackGraph(const FuncGraphPtr &fg);
 void GetPackGraphParams(const FuncGraphPtr &fg, std::vector<AnfNodePtr> *parameters);

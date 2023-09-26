@@ -13,9 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "argmax_with_value.h"
-
-#include "cpu_kernel_utils.h"
+#include "cpu_kernel/ms_kernel/argmax_with_value.h"
+#include <vector>
+#include <string>
+#include <algorithm>
+#include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -28,7 +30,7 @@ const char *kArgMaxWithValue = "ArgMaxWithValue";
 
 namespace aicpu {
 template <class T>
-uint32_t ExecArgMaxWithValue(CpuKernelContext &ctx) {
+uint32_t ExecArgMaxWithValue(const CpuKernelContext &ctx) {
   // Get Tensors
   Tensor *input_tensor = ctx.Input(kFirstInputIndex);
   Tensor *indice_tensor = ctx.Output(kFirstOutputIndex);
@@ -60,7 +62,8 @@ uint32_t ExecArgMaxWithValue(CpuKernelContext &ctx) {
     return KERNEL_STATUS_OK;
   }
   dim = dim < 0 ? input_shape_size + dim : dim;
-  int64_t num_outer = 1, num_inner = 1;
+  int64_t num_outer = 1;
+  int64_t num_inner = 1;
   for (int64_t i = 0; i < input_shape_size; i++) {
     if (i < dim) {
       num_outer *= input_shape[i];

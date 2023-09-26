@@ -32,6 +32,10 @@
 #include "runtime/hardware/deprecated_interface.h"
 #include "runtime/device/auto_mem_offload.h"
 #include "include/backend/optimizer/graph_optimizer.h"
+#include "runtime/pynative/async/task.h"
+#ifdef __APPLE__
+#include "mindrt/include/async/spinlock.h"
+#endif
 
 namespace mindspore {
 namespace device {
@@ -102,6 +106,14 @@ class DeviceContext {
   std::unique_ptr<DeviceResManager> device_res_manager_;
   std::unique_ptr<GraphExecutor> graph_executor_;
 
+ protected:
+#ifdef __APPLE__
+  // There are some problems with using mutex on Mac, use spinlocks instead.
+  inline static SpinLock init_lock_;
+#else
+  inline static std::mutex init_mutex_;
+#endif
+
  private:
   std::shared_ptr<KernelExecutor> kernel_executor_;
   std::shared_ptr<KernelExecutor> dyn_kernel_executor_;
@@ -130,9 +142,19 @@ class BACKEND_EXPORT DeviceResManager {
   virtual void *AllocateMemory(size_t size) const = 0;
   virtual void FreeMemory(void *ptr) const = 0;
 
+  virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+    return;
+  }
+  virtual void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+    return;
+  }
+
   // Relevant function to allocate and free device memory of DeviceAddress.
   virtual bool AllocateMemory(DeviceAddress *const &address) const;
   virtual void FreeMemory(DeviceAddress *const &address) const;
+  virtual size_t GetMaxUsedMemorySize() const { return 0; }
 
   // Allocate host memory with raii and ref count
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {
@@ -159,12 +181,21 @@ class BACKEND_EXPORT DeviceResManager {
                                                const UserDataPtr &user_data = nullptr) const = 0;
 
   // Create a stream with assigning a stream id, the assigned stream id will be written to the parameter '*stream_id'.
-  virtual bool CreateStream(size_t *stream_id) const { return true; }
+  virtual bool CreateStream(size_t *stream_id) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+    return false;
+  }
 
-  virtual void *GetStream(size_t stream_id) const { return nullptr; };
+  virtual void *GetStream(size_t stream_id) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+    return nullptr;
+  };
 
   // Destroy a stream bound to the input parameter "stream_id".
-  virtual bool DestroyStream(size_t stream_id) const { return true; }
+  virtual bool DestroyStream(size_t stream_id) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+    return false;
+  }
 
   // Synchronize stream, device such as GPU and Ascend need stream to launch kernel asynchronously,
   // Using 'SyncStream' to block thread and wait for completing all tasks on specific stream.
@@ -254,6 +285,13 @@ class BACKEND_EXPORT KernelExecutor {
   virtual uint32_t GetRankID() const { return 0; }
 
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
+
+  virtual bool ExecuteKernelTask(const pynative::KernelTaskType &task_type,
+                                 const device::DeviceAddressPtrList &input_addr_list,
+                                 const TensorStorageInfoPtrList &input_storage_list,
+                                 const device::DeviceAddressPtrList &output_addr_list) const {
+    return false;
+  };
 
  protected:
   DeviceContext *device_context_{nullptr};

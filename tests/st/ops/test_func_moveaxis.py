@@ -25,7 +25,7 @@ class Net(nn.Cell):
         return F.moveaxis(x, source=y, destination=z)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -40,7 +40,7 @@ def test_net(mode):
     Expectation: assertion success
     """
     ms.set_context(mode=mode)
-    x = Tensor(np.array([[[-0.3362], [-0.8437]], [[-0.9627], [0.1727]], [[0.5173], [-0.1398]]]))
+    x = Tensor(np.array([[[-0.3362], [-0.8437]], [[-0.9627], [0.1727]], [[0.5173], [-0.1398]]]), ms.float32)
     moveaxis = Net()
     output = moveaxis(x, 1, 0)
     np_out = np.array([[[-0.3362], [-0.9627], [0.5173]], [[-0.8437], [0.1727], [-0.1398]]])

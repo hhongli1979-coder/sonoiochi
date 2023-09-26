@@ -25,7 +25,6 @@ from mindspore.ops import signature as sig
 from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.common.tensor import Tensor
-from mindspore.common._decorator import deprecated
 from mindspore.ops._utils import get_broadcast_shape
 from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 from mindspore._c_expression import Tensor as Tensor_
@@ -91,6 +90,9 @@ class _MathBinaryOp(_BinaryOp):
         """Staticmethod of infer dtype for _MathBinaryOp."""
         args_type = {"x": x_dtype, "y": y_dtype}
         complex_types = [mstype.TensorType(mstype.complex64), mstype.TensorType(mstype.complex128)]
+        if (not isinstance(x_dtype, type(mstype.tensor_type))) or \
+           (not isinstance(y_dtype, type(mstype.tensor_type))):
+            raise TypeError('Only Tensor type support Complex')
         if x_dtype in complex_types or y_dtype in complex_types:
             type_infer_dict = {
                 (mstype.complex64, mstype.complex64): mstype.TensorType(mstype.complex64),
@@ -195,6 +197,7 @@ class Add(_MathBinaryOp):
           [True, Tensor(True, bool\_), Tensor(np.array([True]), bool\_)] are all considered bool type.
         - The two inputs comply with the implicit type conversion rules to make the data types
           consistent.
+        - When input is Tensor, it's dimension should be greater than or equal to 1.
 
     Inputs:
         - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
@@ -435,28 +438,6 @@ class AddV2(Primitive):
     def __init__(self):
         """Initialize AddV2"""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
-
-
-class TensorAdd(_MathBinaryOp):
-    """
-    Same as operator Add. TensorAdd will be deprecated in the future.
-    Please use Add instead.
-    """
-
-    @deprecated("1.1", "Add", True)
-    @prim_attr_register
-    def __init__(self):
-        """Initialize TensorAdd."""
-        _MathBinaryOp.__init__(self)
-
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = x + y
-            out = np.array(out, x.dtype)
-            return Tensor(out)
-        return None
 
 
 class AssignAdd(Primitive):
@@ -1365,7 +1346,8 @@ class CumProd(Primitive):
         reverse (bool): If ``True`` , reverse the result along axis. Default: ``False`` .
 
     Inputs:
-        - **x** (Tensor[Number]) - The input tensor.
+        - **x** (Tensor[Number]) - The input Tensor with shape
+          :math:`(N, *)` where :math:`*` means any number of additional dimensions.
         - **axis** (int) - The dimensions to compute the cumulative product.
           Only constant value is allowed.
 
@@ -1767,7 +1749,8 @@ class CumSum(Primitive):
         reverse (bool): If ``True`` , perform inverse cumulative sum. Default: ``False`` .
 
     Inputs:
-        - **input** (Tensor) - The input tensor to accumulate.
+        - **input** (Tensor) - The input Tensor with shape
+          :math:`(N, *)` where :math:`*` means any number of additional dimensions.
         - **axis**  (int) - The axis to accumulate the tensor's value. Only constant value is allowed.
           Must be in the range [-rank(input), rank(input)).
 
@@ -2011,27 +1994,6 @@ class InplaceUpdateV2(Primitive):
         args = [x, indices, v]
         output = _run_op(self, self.name, args)
         return output
-
-
-class InplaceUpdate(Primitive):
-    r"""
-    The InplaceUpdate interface is deprecated. Please use the :class:`mindspore.ops.InplaceUpdateV2` instead.
-
-    Supported Platforms:
-        Deprecated
-    """
-
-    @deprecated("2.0", "ops.InplaceUpdateV2", False)
-    @prim_attr_register
-    def __init__(self, indices):
-        """Initialize InplaceUpdate"""
-        self.init_prim_io_names(inputs=['x', 'v'], outputs=['y'])
-        self.indices = indices
-        validator.check_value_type("indices", indices, [int, tuple], self.name)
-        if isinstance(indices, int):
-            self.indices = (indices,)
-        for item in self.indices:
-            validator.check_value_type("item of indices", item, [int], self.name)
 
 
 class InplaceAdd(Primitive):
@@ -3196,8 +3158,10 @@ class Erf(Primitive):
     Refer to :func:`mindspore.ops.erf` for more details.
 
     Inputs:
-        - **x** (Tensor) - Input Tensor of Gaussian error function. Its data type
-          must be float16 float32 or float64.
+        - **x** (Tensor) - Input Tensor of Gaussian error function. Supported dtypes:
+
+          - Ascend: float16, float32.
+          - GPU/CPU: float16, float32, float64.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -3229,7 +3193,10 @@ class Erfc(Primitive):
     Refer to :func:`mindspore.ops.erfc` for more details.
 
     Inputs:
-        - **x** (Tensor) - The input tensor with a dtype of float16, float32 or float64.
+        - **x** (Tensor) - The input tensor. Supported dtypes:
+
+          - Ascend: float16, float32.
+          - GPU/CPU: float16, float32, float64.
 
     Outputs:
         Tensor, has the same shape and dtype as `x`.
@@ -3814,8 +3781,10 @@ class Floor(Primitive):
     Refer to :func:`mindspore.ops.floor` for more details.
 
     Inputs:
-        - **x** (Tensor) - The input tensor, its data type must be float16,
-          float32 or float64.
+        - **x** (Tensor) - The input tensor. Supported dtypes:
+
+          - Ascend: float16, float32.
+          - GPU/CPU: float16, float32, float64.
 
     Outputs:
         Tensor, has the same shape as `x`.
@@ -5558,7 +5527,6 @@ class NMSWithMask(PrimitiveWithInfer):
         """Initialize NMSWithMask"""
         validator.check_value_type("iou_threshold", iou_threshold, [float], self.name)
         self.init_prim_io_names(inputs=['bboxes'], outputs=['selected_boxes', 'selected_idx', 'selected_mask'])
-        self.is_ge = context.get_context("enable_ge")
 
     def infer_shape(self, bboxes_shape):
         cls_name = self.name
@@ -6914,7 +6882,10 @@ class Erfinv(Primitive):
     Refer to :func:`mindspore.ops.erfinv` for more details.
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor to compute with, with data type float16, float32 or float64.
+        - **input_x** (Tensor) - The input tensor.  Supported dtypes:
+
+          - Ascend: float16, float32.
+          - GPU/CPU: float16, float32, float64.
 
     Outputs:
         Tensor, has the same shape and dtype as `input_x`.

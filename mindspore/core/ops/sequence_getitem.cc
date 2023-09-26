@@ -49,6 +49,11 @@ AbstractBasePtr SequenceGetItemInnerInfer(const PrimitivePtr &primitive,
   // Inputs: a tuple or list and a scalar whose value is an int32 number.
   constexpr int args_spec_size = 2;
   abstract::CheckArgsSize(op_name, input_args, args_spec_size);
+  auto data_abs = input_args[0];
+  MS_EXCEPTION_IF_NULL(data_abs);
+  if (data_abs->isa<abstract::AbstractAny>()) {
+    return std::make_shared<abstract::AbstractAny>();
+  }
   auto queue = abstract::CheckArg<abstract::AbstractSequence>(op_name, input_args, 0);
   abstract::AbstractScalarPtr index = abstract::CheckArg<abstract::AbstractScalar>(op_name, input_args, 1);
 
@@ -70,11 +75,15 @@ AbstractBasePtr SequenceGetItemInnerInfer(const PrimitivePtr &primitive,
   }
   // Input or index is variable, items shape and type should be same.
   if (index_value == kValueAny) {
+    SetSequenceElementsUseFlagsRecursively(queue, true);
+    if (CheckAndConvertUtils::CheckContainNestedOrIrregularSequence(input_args)) {
+      // Sequence ops with nested or irregular sequence input should be convert to PyExecute node.
+      return std::make_shared<abstract::AbstractAny>();
+    }
     const auto &elements = queue->elements();
     CheckAndConvertUtils::CheckAbstractTypeAndShapeSame(elements, "For " + op_name + ", when index is not constant");
     auto ret = elements[0];
     MS_EXCEPTION_IF_NULL(ret);
-    SetSequenceElementsUseFlagsRecursively(queue, true);
     return abstract::AbstractBroaden(ret);
   }
   // For constant index, return input[index] of sequence.

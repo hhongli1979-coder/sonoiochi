@@ -70,6 +70,7 @@ using mindspore::abstract::AbstractTuplePtr;
 using mindspore::abstract::AbstractUndetermined;
 using mindspore::abstract::EnvSetSparseResultMgr;
 using mindspore::abstract::FuncGraphAbstractClosure;
+using mindspore::abstract::PartialAbstractClosure;
 
 void HyperMap::Init() {
   if (fn_leaf_) {
@@ -337,7 +338,7 @@ AnfNodePtr HyperMap::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_a
     if (is_not_same) {
       std::ostringstream oss;
       oss << "There are " << arg_map.size() << " inputs of `" << name_ << "`, corresponding type info:\n"
-          << trace::GetDebugInfo(func_graph->debug_info()) << "\n";
+          << trace::GetDebugInfoStr(func_graph->debug_info()) << "\n";
       int64_t idx = 0;
       std::string str_index = "first";
       const int64_t diff_index = 2;
@@ -378,26 +379,26 @@ AnfNodePtr HyperMap::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_a
 }
 
 FuncGraphPtr HyperMap::GenerateFromTypes(const TypePtrList &args_abs_list) {
-  FuncGraphPtr ptr_graph = std::make_shared<FuncGraph>();
-  ptr_graph->set_flag(FUNC_GRAPH_FLAG_CORE, true);
-  ptr_graph->set_flag(FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER, true);
-  ptr_graph->debug_info()->set_name("hyper_map");
+  FuncGraphPtr res_fg = std::make_shared<FuncGraph>();
+  res_fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  res_fg->set_flag(FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER, true);
+  res_fg->debug_info()->set_name("hyper_map");
 
-  AnfNodePtr ptrFnArg = nullptr;
+  AnfNodePtr fn_param = nullptr;
   std::size_t i = 0;
   ArgsPairList argmap;
   if (fn_leaf_ == nullptr) {
-    ptrFnArg = ptr_graph->add_parameter();
+    fn_param = res_fg->add_parameter();
     i = 1;
   }
 
   std::size_t size = args_abs_list.size();
   for (; i < size; ++i) {
-    argmap.push_back(std::make_pair(ptr_graph->add_parameter(), args_abs_list[i]));
+    argmap.push_back(std::make_pair(res_fg->add_parameter(), args_abs_list[i]));
   }
 
-  ptr_graph->set_output(Make(ptr_graph, ptrFnArg, argmap));
-  return ptr_graph;
+  res_fg->set_output(Make(res_fg, fn_param, argmap));
+  return res_fg;
 }
 
 abstract::AbstractBasePtrList HyperMap::NormalizeArgs(const AbstractBasePtrList &args_abs_list) const {
@@ -573,9 +574,8 @@ FuncGraphPtr MakeDictGradient::GenerateFuncGraph(const AbstractBasePtrList &args
 FuncGraphPtr PyExecuteGradient::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
   int64_t args_size = SizeToLong(args_abs_list.size());
   constexpr auto py_execute_grad_input_count = 3;
-  constexpr auto op_name = "PyExecuteGradient";
   if (args_size < py_execute_grad_input_count) {
-    MS_LOG(INTERNAL_EXCEPTION) << "The inputs size of " << op_name << " should not less than "
+    MS_LOG(INTERNAL_EXCEPTION) << "The inputs size of PyExecuteGradient should not less than "
                                << py_execute_grad_input_count;
   }
 
@@ -654,8 +654,7 @@ FuncGraphPtr PyExecuteGradient::GenerateFuncGraph(const AbstractBasePtrList &arg
     } else if (args_abs_list[i]->isa<abstract::AbstractIOMonad>()) {
       (void)grads.emplace_back(NewValueNode(kIOMonad));
     } else {
-      MS_LOG(INTERNAL_EXCEPTION) << "The extra input of " << op_name << " should be UMonad or IOMonad, but got "
-                                 << args_abs_list[i]->ToString();
+      (void)grads.emplace_back(NewValueNode(kValueAny));
     }
   }
 
@@ -981,14 +980,14 @@ FuncGraphPtr GradAux::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list
   if (elements.size() < args_least_size) {
     MS_LOG(EXCEPTION) << "When has_aux is True, origin fn requires more than one outputs, but got " << elements.size()
                       << " outputs.\n"
-                      << trace::GetDebugInfo(fg->debug_info());
+                      << trace::GetDebugInfoStr(fg->debug_info());
   }
   fg->set_output(fg->NewCNodeInOrder(elements));
   return fg;
 }
 
 GradOperation::GradOperation(const std::string &name, bool get_all, bool get_by_list, bool sens_param,
-                             bool get_by_position, bool has_aux, bool get_value, bool return_ids)
+                             bool get_by_position, bool has_aux, bool get_value, bool return_ids, bool merge_forward)
     : MetaFuncGraph(name),
       get_all_(get_all),
       get_by_list_(get_by_list),
@@ -996,7 +995,8 @@ GradOperation::GradOperation(const std::string &name, bool get_all, bool get_by_
       get_by_position_(get_by_position),
       has_aux_(has_aux),
       get_value_(get_value),
-      return_ids_(return_ids) {
+      return_ids_(return_ids),
+      merge_forward_(merge_forward) {
   if (get_by_position) {
     signatures_ =
       // def grad(func:read, weight_list:ref, position_list:ref):
@@ -1211,13 +1211,11 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
                       << args_abs_list[0]->ToString();
   }
 
-  // Waiting for implementation.
-  auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
+  auto real_fn = fn->cast_ptr<FuncGraphAbstractClosure>();
   if (real_fn == nullptr) {
     MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
                       << fn->ToString();
   }
-
   FuncGraphPtr forward_graph = real_fn->func_graph();
   MS_EXCEPTION_IF_NULL(forward_graph);
 
@@ -1277,6 +1275,9 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
   inputs.push_back(NewValueNode(prim::kPrimJ));
   inputs.push_back(param_graph);
   auto j = grad_fg->NewCNodeInOrder(inputs);
+  if (merge_forward_) {
+    j->set_user_data<bool>("merge_forward", std::make_shared<bool>(true));
+  }
   // df is checked in GetGrad
   FuncGraphPtr k_child = nullptr;
   {
@@ -1391,7 +1392,10 @@ DebugInfoPtr CheckVmapFunc(const AbstractBasePtr &fn_arg, int *nparam, size_t *c
         MS_LOG(EXCEPTION) << "'VmapOperation' arg0 is a 'CellList', whose elements must be 'Cell', but got "
                           << fn_abs->ToString() << ".";
       }
-
+      auto partial_fn = dyn_cast<PartialAbstractClosure>(fn_abs);
+      if (partial_fn != nullptr) {
+        fn = partial_fn->fn();
+      }
       auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
       if (real_fn == nullptr) {
         MS_LOG(EXCEPTION) << "'VmapOperation' arg0 is a 'CellList', whose element " << fn->ToString()
@@ -1401,8 +1405,8 @@ DebugInfoPtr CheckVmapFunc(const AbstractBasePtr &fn_arg, int *nparam, size_t *c
       FuncGraphPtr orig_graph = real_fn->func_graph();
       MS_EXCEPTION_IF_NULL(orig_graph);
       orig_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
-
-      int fn_nparam = SizeToInt(orig_graph->parameters().size());
+      int fn_nparam =
+        SizeToInt(orig_graph->parameters().size() - (partial_fn != nullptr ? partial_fn->args().size() : 0));
       if (*nparam == -1) {
         origin_graph_info = orig_graph->debug_info();
         *nparam = fn_nparam;
@@ -1415,7 +1419,10 @@ DebugInfoPtr CheckVmapFunc(const AbstractBasePtr &fn_arg, int *nparam, size_t *c
     if (fn == nullptr) {
       MS_LOG(EXCEPTION) << "'VmapOperation' arg0 must be a 'Function' or 'Cell', but got " << fn_arg->ToString() << ".";
     }
-
+    auto partial_fn = dyn_cast<PartialAbstractClosure>(fn);
+    if (partial_fn != nullptr) {
+      fn = partial_fn->fn();
+    }
     auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
     if (real_fn == nullptr) {
       MS_LOG(EXCEPTION) << "'VmapOperation' arg0 " << fn->ToString() << " cast to 'FuncGraphAbstractClosure' failed.";
@@ -1424,7 +1431,7 @@ DebugInfoPtr CheckVmapFunc(const AbstractBasePtr &fn_arg, int *nparam, size_t *c
     FuncGraphPtr orig_graph = real_fn->func_graph();
     MS_EXCEPTION_IF_NULL(orig_graph);
     orig_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
-    *nparam = SizeToInt(orig_graph->parameters().size());
+    *nparam = SizeToInt(orig_graph->parameters().size() - (partial_fn != nullptr ? partial_fn->args().size() : 0));
     origin_graph_info = orig_graph->debug_info();
   }
   return origin_graph_info;
@@ -1782,7 +1789,7 @@ FuncGraphPtr TupleGetItemTensor::GenerateFuncGraph(const AbstractBasePtrList &ar
   auto tuple_abs = abs->cast<abstract::AbstractTuplePtr>();
   MS_EXCEPTION_IF_NULL(tuple_abs);
   if (!tuple_abs->dynamic_len()) {
-    const auto elements = tuple_abs->elements();
+    const auto &elements = tuple_abs->elements();
     if (std::all_of(elements.begin(), elements.end(), [](const AbstractBasePtr &e) {
           MS_EXCEPTION_IF_NULL(e);
           return e->isa<abstract::FuncGraphAbstractClosure>() || e->isa<abstract::PartialAbstractClosure>();

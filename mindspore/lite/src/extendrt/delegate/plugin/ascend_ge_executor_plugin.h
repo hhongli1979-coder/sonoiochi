@@ -34,15 +34,20 @@ class AscendGeExecutorPluginImplBase {
   virtual Status AdaptGraph(FuncGraphPtr graph) const = 0;
   virtual bool AoeTuning(const FuncGraphPtr &graph, const std::shared_ptr<mindspore::Context> &context,
                          const ConfigInfos &config_infos) = 0;
+
+  virtual bool OfflineBuildGraph(const FuncGraphPtr &graph, const std::shared_ptr<mindspore::Context> &context,
+                                 const ConfigInfos &config_infos) = 0;
 };
 
 class MS_API AscendGeExecutorPlugin {
  public:
   static AscendGeExecutorPlugin &GetInstance();
   bool Register();
-  void AdaptGraph(FuncGraphPtr graph);
+  void AdaptGraph(const FuncGraphPtr &graph);
   bool AoeTuning(const FuncGraphPtr &graph, const std::shared_ptr<mindspore::Context> &context,
                  const ConfigInfos &config_infos);
+  bool OfflineBuildGraph(const FuncGraphPtr &graph, const std::shared_ptr<mindspore::Context> &context,
+                         const ConfigInfos &config_infos);
 
  private:
   AscendGeExecutorPlugin();

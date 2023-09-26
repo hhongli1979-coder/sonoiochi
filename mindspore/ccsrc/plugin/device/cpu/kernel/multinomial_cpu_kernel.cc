@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,10 +29,15 @@
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
+#include "kernel/philox_random.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
+constexpr uint32_t kInputNum = 2;
+constexpr uint32_t kWorkspaceNum = 1;
+constexpr uint32_t kOutputNum = 1;
+
 // clang-format off
 #define ADD_KERNEL(prob_dtype, prob_type)                                                                              \
   {KernelAttr().AddInputAttr(kNumberType##prob_dtype).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),  \
@@ -48,7 +53,8 @@ namespace {
 
 bool MultinomialCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                    const std::vector<KernelTensorPtr> &outputs) {
-  kernel_name_ = base_operator->GetPrim()->name();
+  MS_EXCEPTION_IF_NULL(base_operator);
+  kernel_name_ = base_operator->name();
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
     return false;
@@ -63,19 +69,10 @@ bool MultinomialCpuKernelMod::Init(const BaseOperatorPtr &base_operator, const s
   output_dtype_ = outputs[0]->GetDtype();
   input0_dtype_ = inputs[0]->GetDtype();
   input1_dtype_ = inputs[1]->GetDtype();
-  auto kernel_ptr = std::make_shared<ops::Multinomial>(base_operator->GetPrim());
-  seed_ = kernel_ptr->get_seed();
-  seed2_ = kernel_ptr->get_seed2();
-  int64_t RNG_seed = 0;
-  if (seed2_ != 0) {
-    RNG_seed = seed2_;
-  } else if (seed_ != 0) {
-    RNG_seed = seed_;
-  } else {
-    std::random_device rd;
-    RNG_seed = static_cast<int64_t>(rd());
-  }
-  rng_.seed(LongToUlong(RNG_seed));
+  uint64_t seed = static_cast<uint64_t>(GetValue<int64_t>(base_operator->GetAttr("seed")));
+  uint64_t seed2 = static_cast<uint64_t>(GetValue<int64_t>(base_operator->GetAttr("seed2")));
+  uint64_t init_seed = random::GetSeed(seed, seed2);
+  rng_.seed(init_seed);
   return true;
 }
 
@@ -104,9 +101,9 @@ template <typename T_in, typename T_out>
 bool MultinomialCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                            const std::vector<kernel::AddressPtr> &workspace,
                                            const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), 2, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), 1, kernel_name_);
-  CHECK_KERNEL_WORKSPACE_SIZE(workspace.size(), 1, kernel_name_);
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
+  CHECK_KERNEL_WORKSPACE_SIZE(workspace.size(), kWorkspaceNum, kernel_name_);
 
   MS_EXCEPTION_IF_NULL(inputs[0]);
   MS_EXCEPTION_IF_NULL(inputs[1]);

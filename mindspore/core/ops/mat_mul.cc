@@ -40,6 +40,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
@@ -91,6 +92,11 @@ class MatMulInfer : public abstract::OpInferBase {
       return std::make_shared<abstract::Shape>(ret_shape);
     }
 
+    if (x_shp.size() == 1 && y_shp.size() == 1 && x_shp[0] == 0 && y_shp[0] == 0) {
+      ShapeVector ret_shape;
+      return std::make_shared<abstract::Shape>(ret_shape);
+    }
+
     const size_t SHAPE_SIZE = 2;
     if (x_shp.size() != SHAPE_SIZE || y_shp.size() != SHAPE_SIZE) {
       MS_EXCEPTION(ValueError) << "MatMul inputs should have the same dimension size and equal to 2.";
@@ -131,13 +137,7 @@ class MatMulInfer : public abstract::OpInferBase {
     MS_EXCEPTION_IF_NULL(y->element()->GetTypeTrack());
 
     TypePtr x_type = x->element()->GetTypeTrack();
-    if (x_type->type_id() == TypeId::kNumberTypeInt8) {
-      x_type = kInt32;
-    }
     TypePtr y_type = y->element()->GetTypeTrack();
-    if (y_type->type_id() == TypeId::kNumberTypeInt8) {
-      y_type = kInt32;
-    }
 
     if (x_type->type_id() != y_type->type_id()) {
       MS_EXCEPTION(TypeError) << "For '" << op_name
@@ -153,8 +153,17 @@ class MatMulInfer : public abstract::OpInferBase {
       x_type = out_type->cast<TypePtr>();
     }
 
-    const std::set valid_types = {kUInt8,   kInt16,   kInt32,     kInt64,     kFloat16,
-                                  kFloat32, kFloat64, kComplex64, kComplex128};
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    std::set<TypePtr> valid_types;
+    if (device_target == kCPUDevice) {
+      valid_types = {kUInt8, kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+    } else if (device_target == kGPUDevice) {
+      valid_types = {kInt32, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+    } else {
+      valid_types = {kUInt8, kInt32, kInt64, kFloat16, kFloat32, kBFloat16};
+    }
     std::map<std::string, TypePtr> types;
     (void)types.emplace("x", input_args[kInputIndex0]->BuildType());
     (void)types.emplace("y", input_args[kInputIndex1]->BuildType());

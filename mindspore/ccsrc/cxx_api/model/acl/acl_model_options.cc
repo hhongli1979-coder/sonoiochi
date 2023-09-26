@@ -69,6 +69,15 @@ AclModelOptions::AclModelOptions(const std::shared_ptr<Context> &context) {
   soc_version_ = soc_name;
 }
 
+std::string AclModelOptions::GetSocName() {
+  const char *soc_name = aclrtGetSocName();
+  if (soc_name == nullptr) {
+    MS_LOG(WARNING) << "Get soc version failed.";
+    return "";
+  }
+  return soc_name;
+}
+
 void AclModelOptions::RenameInput(const std::vector<std::string> &input_names) {
   if (input_names.size() != input_shape_map_.size()) {
     MS_LOG(INFO) << "Inputs count not match";
@@ -136,6 +145,15 @@ std::tuple<std::map<std::string, std::string>, std::map<std::string, std::string
   // init by config file param
   for (auto item : init_options_map_) {
     MS_LOG(INFO) << "Option " << item.first << " : " << item.second;
+    if (item.first == ge::ir_option::SOC_VERSION) {
+      auto soc_version = item.second;
+      if (soc_version != soc_version_) {
+        MS_LOG(WARNING) << "ge.socVersion: " << soc_version
+                        << " is different with this machine core type: " << soc_version_;
+      }
+      init_options[item.first] = item.second;
+      continue;
+    }
     if (init_options.find(item.first) != init_options.end()) {
       MS_LOG(WARNING) << "the parameters[" << item.first
                       << "] have been set through the API and do not need to be repeated.";
@@ -168,6 +186,34 @@ std::tuple<std::map<std::string, std::string>, std::map<std::string, std::string
   }
 
   return {init_options, build_options};
+}
+
+std::string AclModelOptions::GenAoeOptions(std::vector<std::string> *aoe_modes) {
+  std::string res;
+  std::map<std::string, std::string> aoe_options = aoe_global_options_map_;
+  aoe_options.insert(aoe_tuning_options_map_.begin(), aoe_tuning_options_map_.end());
+  if (aoe_options.find("job_type") != aoe_options.end()) {
+    aoe_modes->clear();
+    (void)aoe_modes->emplace_back(aoe_options.at("job_type"));
+  }
+  if (aoe_modes->empty()) {
+    MS_LOG(WARNING) << "Aoe mode are invalid "
+                    << "; It should be 'subgraph tuning, operator tuning' in aoe_mode, or '1, 2' in job_type";
+  }
+
+  for (auto item : aoe_options) {
+    if (item.first == "job_type" || item.first == "framework" || item.first == "model") {
+      continue;
+    }
+    if (item.second.empty()) {
+      res += " --" + item.first;
+    } else {
+      res += " --" + item.first + "=" + item.second;
+    }
+  }
+
+  MS_LOG(INFO) << "aoe_options: " << res;
+  return res;
 }
 
 std::string AclModelOptions::GenAclOptionsKey() const {

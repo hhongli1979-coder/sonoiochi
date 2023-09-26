@@ -42,6 +42,7 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/parse_config_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/statistic_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../common/func_graph_utils.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../common/custom_ascend_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/parser_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/tf_bidirection_gru_cf_fusion.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unused_node_remove_pass.cc
@@ -70,6 +71,7 @@ add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
 add_subdirectory(parser/onnx)
 add_subdirectory(parser/tf)
+add_subdirectory(parser/om)
 if(ENABLE_CONVERT_PYTORCH_MODEL)
     add_subdirectory(parser/pytorch)
 endif()
@@ -163,11 +165,18 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/litert/huffman_decode.cc
         ${SRC_DIR}/extendrt/delegate/tensorrt/distribution/distribution_base.cc
         ${SRC_DIR}/extendrt/delegate/plugin/tensorrt_executor_plugin.cc
+        ${SRC_DIR}/infer/primitive_type.cc
         ${LITE_DIR}/src/extendrt/mock/lite_runtime/populate/base_operator_populate_register.cc
         ${SRC_DIR}/control_flow/control_flow_scheduler.cc
         ${SRC_DIR}/control_flow/control_subgraph_creator.cc
         ${SRC_DIR}/litert/kernel/ascend/plugin/ascend_kernel_plugin.cc
+        ${SRC_DIR}/extendrt/kernel/ascend/plugin/ascend_allocator_plugin.cc
 )
+
+if(MSLITE_ENABLE_CUSTOM_KERNEL)
+    file(GLOB KERNEL_REG_SRC ${SRC_DIR}/registry/*.cc)
+    set(LITE_SRC ${LITE_SRC} ${KERNEL_REG_SRC})
+endif()
 
 if(NOT ANDROID_NDK_TOOLCHAIN_INCLUDED)
     set(LITE_SRC
@@ -190,26 +199,23 @@ set(MODEL_LOADER_FRAMEWORK_SRC
 )
 
 if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
-add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
-add_compile_definitions(ENABLE_CLOUD_INFERENCE)
-add_compile_definitions(SUPPORT_TRAIN)
-set(SUPPORT_TRAIN on)
+    add_compile_definitions(ENABLE_CLOUD_FUSION_INFERENCE)
+    add_compile_definitions(ENABLE_CLOUD_INFERENCE)
+    add_compile_definitions(SUPPORT_TRAIN)
+    set(SUPPORT_TRAIN on)
 
-# string(REPLACE "-Werror" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
-# string(REPLACE "-Werror" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
+    set(MINDIR_MODEL_SRC
+            ${MINDIR_MODEL_SRC}
+            ${SRC_DIR}/extendrt/mindir_loader/mindir_model/mindir_model.cc
+            ${SRC_DIR}/extendrt/mindir_loader/mindir_model/mindir_model_util.cc
+            ${SRC_DIR}/extendrt/mindir_loader/mindir_model/mindir_model_convertor.cc
+            ${SRC_DIR}/extendrt/mindir_loader/mindir_model/mindir_model_loader.cc
+            ${SRC_DIR}/extendrt/mindir_loader/mindir_model/kernel_mod_util.cc
+            )
 
-set(MINDIR_MODEL_SRC
-        ${MINDIR_MODEL_SRC}
-        ${SRC_DIR}/extendrt/mindir_loader/mindir_model/mindir_model.cc
-        ${SRC_DIR}/extendrt/mindir_loader/mindir_model/mindir_model_util.cc
-        ${SRC_DIR}/extendrt/mindir_loader/mindir_model/mindir_model_convertor.cc
-        ${SRC_DIR}/extendrt/mindir_loader/mindir_model/mindir_model_loader.cc
-        ${SRC_DIR}/extendrt/mindir_loader/mindir_model/kernel_mod_util.cc
-        )
-
-set(MINDIR_KERNEL_SRC
-        ${MINDIR_KERNEL_SRC}
-        ${SRC_DIR}/extendrt/mindir_loader/mindir_model/inner_kernel.cc)
+    set(MINDIR_KERNEL_SRC
+            ${MINDIR_KERNEL_SRC}
+            ${SRC_DIR}/extendrt/mindir_loader/mindir_model/inner_kernel.cc)
 endif()
 
 set(LITE_SRC
@@ -363,6 +369,7 @@ target_link_libraries(mindspore_converter
         tf_parser_mid
         caffe_parser_mid
         onnx_parser_mid
+        om_parser_mid
         lite_exporter_mid
         graph_pass_mid
         fusion_mid

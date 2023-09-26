@@ -281,9 +281,9 @@ KernelWithIndex AnfAlgo::VisitKernelWithReturnType(const AnfNodePtr &anf_node, s
       if (make_tuple_input_index >= make_tuple_inputs.size()) {
         MS_LOG(INTERNAL_EXCEPTION) << "Index[" << make_tuple_input_index << "] out of range["
                                    << make_tuple_inputs.size() << "].\nPlease check node: " << cnode->DebugString()
-                                   << ".\nLine: " << trace::GetDebugInfo(cnode->debug_info())
+                                   << ".\nLine: " << trace::GetDebugInfoStr(cnode->debug_info())
                                    << ".\nAnd check node: " << make_tuple->DebugString()
-                                   << ".\nLine: " << trace::GetDebugInfo(make_tuple->debug_info()) << ".";
+                                   << ".\nLine: " << trace::GetDebugInfoStr(make_tuple->debug_info()) << ".";
       }
       return VisitKernelWithReturnType(make_tuple_inputs[make_tuple_input_index], index, skip_nop_node, return_types);
     }
@@ -294,8 +294,8 @@ KernelWithIndex AnfAlgo::VisitKernelWithReturnType(const AnfNodePtr &anf_node, s
         real_index = 0;
       }
       MS_EXCEPTION_IF_NULL(abs);
-      if (abs->isa<abstract::AbstractTuple>()) {
-        auto tuple_abstract = abs->cast<abstract::AbstractTuplePtr>();
+      if (abs->isa<abstract::AbstractSequence>()) {
+        auto tuple_abstract = abs->cast<abstract::AbstractSequencePtr>();
         MS_EXCEPTION_IF_NULL(tuple_abstract);
         auto sub_abstracts = tuple_abstract->elements();
         if (sub_abstracts.size() <= GetTupleGetItemOutIndex(cnode)) {
@@ -394,6 +394,21 @@ size_t AnfAlgo::GetOutputNumByAbstract(const AbstractBasePtr &node_abstract) {
     result += GetOutputNumByAbstract(sub_abstract);
   }
   return result;
+}
+
+std::vector<KernelWithIndex> AnfAlgo::GetAllOutputWithOutMonadAndParameter(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(node);
+  std::vector<KernelWithIndex> real_output;
+  for (const auto &node_with_index : graph_outputs) {
+    MS_EXCEPTION_IF_NULL(node_with_index.first);
+    if (HasAbstractMonad(node_with_index.first) || node_with_index.first->isa<Parameter>() ||
+        node_with_index.first->isa<ValueNode>()) {
+      continue;
+    }
+    real_output.emplace_back(node_with_index);
+  }
+  return real_output;
 }
 
 std::vector<KernelWithIndex> AnfAlgo::GetAllOutputWithIndex(const AnfNodePtr &node) {
@@ -700,7 +715,7 @@ ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, const abstract:
       return GetShape(b_shp);
     } else if (b_shp->isa<abstract::NoShape>()) {
       return ShapeVector();
-    } else if (b_shp->isa<abstract::TupleShape>()) {
+    } else if (b_shp->isa<abstract::SequenceShape>()) {
       // Usually there is no tuple in tuple for the shape of the kernel graph parameter, but there will be such a
       // scenario when dump ir is in the compilation process, here return an empty shape so that dump ir can work
       // normally.
@@ -908,7 +923,8 @@ void AnfAlgo::SetScalarTupleOutputInferType(const std::vector<TypeId> &types, co
   MS_EXCEPTION_IF_NULL(node);
   DeleteDynamicLen(node.get());
   std::vector<abstract::AbstractBasePtr> abstract_list;
-  MS_LOG(DEBUG) << "Set scalar tuple output infer type for node:" << node->fullname_with_scope();
+  MS_LOG(DEBUG) << "Set scalar tuple output infer type for node:" << node->fullname_with_scope()
+                << " debug string:" << node->DebugString();
   if (node->abstract() != nullptr && node->abstract()->isa<abstract::AbstractSequence>()) {
     const auto &sequence_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(sequence_abs);
@@ -950,11 +966,11 @@ void AnfAlgo::SetOutputInferTypeAndShape(const std::vector<TypeId> &types, const
     DeleteDynamicLen(node);
   }
   auto node_ptr = node->cast<AnfNodePtr>();
+  MS_EXCEPTION_IF_NULL(node_ptr);
   std::string node_name = "";
   if (node_ptr->isa<CNode>()) {
     node_name = GetCNodeName(node_ptr);
   }
-  MS_EXCEPTION_IF_NULL(node_ptr);
   if (types.size() != shapes.size()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Types size " << types.size() << "should be same with shapes size " << shapes.size()
                                << "." << trace::DumpSourceLines(node);
@@ -2014,6 +2030,8 @@ std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr &tensor) {
     fn(reinterpret_cast<double *>(tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeFloat || dtype->type_id() == kNumberTypeFloat32) {
     fn(reinterpret_cast<float *>(tensor->data_c()));
+  } else if (dtype->type_id() == kNumberTypeBFloat16) {
+    fn(reinterpret_cast<bfloat16 *>(tensor->data_c()));
   } else {
     MS_LOG(INTERNAL_EXCEPTION) << "The dtype of the constant input is " << dtype->ToString();
   }
@@ -2119,13 +2137,31 @@ bool AnfAlgo::IsAnyTypeOutput(const AnfNodePtr &node) {
   return false;
 }
 
+namespace {
+bool IsIncludeAny(const abstract::AbstractBasePtr &abstract) {
+  if (abstract == nullptr) {
+    return false;
+  }
+  if (abstract->isa<abstract::AbstractAny>()) {
+    return true;
+  }
+  if (!abstract->isa<abstract::AbstractSequence>()) {
+    return false;
+  }
+  const auto &seq_abstract = abstract->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(seq_abstract);
+  if (std::any_of(seq_abstract->elements().begin(), seq_abstract->elements().end(),
+                  [](const auto &abstract) { return IsIncludeAny(abstract); })) {
+    return true;
+  }
+  return false;
+}
+}  // namespace
+
 bool AnfAlgo::IsAnyTypeInput(const std::vector<AnfNodePtr> &inputs) {
   for (const auto &input : inputs) {
     MS_EXCEPTION_IF_NULL(input);
-    if (input->abstract() == nullptr) {
-      continue;
-    }
-    if (input->abstract()->isa<abstract::AbstractAny>()) {
+    if (IsIncludeAny(input->abstract())) {
       return true;
     }
   }
@@ -2235,6 +2271,25 @@ abstract::AbstractBasePtr AnfAlgo::FetchAbstractByIndex(const AbstractBasePtr &a
     return FetchAbstractByIndex(sub_abstract, real_index);
   }
   MS_LOG(INTERNAL_EXCEPTION) << "Invalid abstract index:" << index << " for abstract:" << abstract->ToString();
+}
+
+std::string AnfAlgo::GetInputName(const CNodePtr &origin_op, size_t input_index) {
+  auto origin_primitive = GetCNodePrimitive(origin_op);
+  MS_EXCEPTION_IF_NULL(origin_primitive);
+  auto input_names = origin_primitive->GetAttr(kAttrInputNames);
+  if (input_names == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "input_names are nullptr in cnode " << origin_op->fullname_with_scope()
+                               << ", debug string:" << origin_op->DebugString()
+                               << ", attr text:" << origin_primitive->GetAttrsText();
+  }
+
+  auto input_names_vec = GetValue<std::vector<std::string>>(input_names);
+  if (input_index >= input_names_vec.size()) {
+    MS_LOG(INFO) << "Input index is invalid. input index: " << input_index << ", input name size "
+                 << input_names_vec.size();
+    return "";
+  }
+  return input_names_vec[input_index];
 }
 }  // namespace common
 }  // namespace mindspore

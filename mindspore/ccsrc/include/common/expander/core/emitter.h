@@ -31,6 +31,7 @@
 #include "ops/array_op_name.h"
 #include "ops/comparison_op_name.h"
 #include "ops/framework_op_name.h"
+#include "ops/arithmetic_op_name.h"
 #include "ops/math_ops.h"
 #include "ops/sequence_ops.h"
 #include "ops/shape_calc.h"
@@ -59,6 +60,10 @@ class COMMON_EXPORT Emitter {
   NodePtr TupleGetItem(const NodePtr &input, size_t i) {
     return Emit(mindspore::kTupleGetItemOpName, {input, Value(static_cast<int64_t>(i))});
   }
+  NodePtr TupleGetItem(const NodePtr &input, const NodePtr &i) { return Emit(kTupleGetItemOpName, {input, i}); }
+  NodePtr Len(const NodePtr &input) { return Emit(kSequenceLenOpName, {input}); }
+  NodePtr ScalarAdd(const NodePtr &lhs, const NodePtr &rhs) { return Emit(kScalarAddOpName, {lhs, rhs}); }
+  NodePtr ScalarSub(const NodePtr &lhs, const NodePtr &rhs) { return Emit(kScalarSubOpName, {lhs, rhs}); }
 
   NodePtr Cast(const NodePtr &node, const TypePtr &type);
   NodePtr Cast(const NodePtr &node, TypeId type_id) { return Cast(node, TypeIdToType(type_id)); }
@@ -125,6 +130,7 @@ class COMMON_EXPORT Emitter {
   }
   NodePtr LogicalAnd(const NodePtr &lhs, const NodePtr &rhs) { return Emit("LogicalAnd", {lhs, rhs}); }
   NodePtr LogicalOr(const NodePtr &lhs, const NodePtr &rhs) { return Emit("LogicalOr", {lhs, rhs}); }
+  NodePtr LogicalNot(const NodePtr &x) { return Emit("LogicalNot", {x}); }
 
   NodePtr OnesLike(const NodePtr &x) { return Emit("OnesLike", {x}); }
   NodePtr UnsortedSegmentSum(const NodePtr &x, const NodePtr &segment_ids, const NodePtr &num_segments) {
@@ -250,6 +256,7 @@ class COMMON_EXPORT Emitter {
   /// \param[in] inputs The input tensors.
   /// \param[in] value_depend If index i exists in 'value_depend', the value of inputs[i] is sent to 'functor'.
   ///                         otherwise the shape of inputs[i] is sent.
+  /// \param[in] valid_func The function to check whether the index and input shape is valid.
   /// \return NodePtrList, the outputs shape list. When inputs are all static-shape tensors, shape vectors are returned.
   /// otherwise CNode tensors are returned.
   NodePtrList ShapeCalc(const ShapeCalcFunctorPtr &functor, const NodePtrList &inputs,

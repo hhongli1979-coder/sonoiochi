@@ -31,6 +31,7 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${CCSRC_DIR}/kernel/ops_utils.cc
                 ${CCSRC_DIR}/kernel/common_utils.cc
                 ${CCSRC_DIR}/kernel/framework_utils.cc
+                ${CCSRC_DIR}/kernel/philox_random.cc
                 ${CCSRC_DIR}/kernel/kash/kernel_pack.cc
                 ${CCSRC_DIR}/kernel/kernel_build_info.cc
                 ${CCSRC_DIR}/kernel/oplib/oplib.cc
@@ -87,6 +88,7 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${TOOLS_DIR}/graph_kernel/common/*.cc
                 ${TOOLS_DIR}/graph_kernel/converter/*.cc
                 ${CCSRC_DIR}/backend/common/graph_kernel/core/*.cc
+                ${CCSRC_DIR}/backend/common/graph_kernel/expander/*.cc
                 ${CCSRC_DIR}/backend/common/graph_kernel/expanders/*.cc
                 ${CCSRC_DIR}/backend/common/graph_kernel/model/*.cc
                 ${CCSRC_DIR}/backend/common/graph_kernel/split_model/*.cc

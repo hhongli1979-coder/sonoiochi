@@ -32,7 +32,7 @@ GeDataTypeImm::GeDataTypeImm(::ge::DataType v) : IntegerImm(kInt32), v_(v) {
 }
 bool GeDataTypeImm::operator==(const Value &other) const {
   if (other.isa<GeDataTypeImm>()) {
-    auto other_ = static_cast<const GeDataTypeImm &>(other);
+    auto &other_ = static_cast<const GeDataTypeImm &>(other);
     return *this == other_;
   } else {
     return false;
@@ -142,6 +142,9 @@ GeDataType ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GEType>) {
     if (kObjectTypeTensorType == me_type) {
       me_type = dyn_cast<TensorType>(type)->element()->type_id();
     }
+  } else if (value->isa<Int32Imm>()) {
+    // type id
+    me_type = static_cast<TypeId>(GetValue<int32_t>(value));
   } else if (value->isa<UInt64Imm>()) {
     // type id
     me_type = static_cast<TypeId>(GetValue<uint64_t>(value));

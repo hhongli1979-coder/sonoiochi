@@ -25,7 +25,7 @@
 
 #include "pybind11/pybind11.h"
 #include "frontend/operator/composite/composite.h"
-
+#include "ir/anf.h"
 #include "mindrt/include/fork_utils.h"
 
 namespace mindspore::pynative {
@@ -72,23 +72,26 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   void GradNet(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
                const py::object &grad_position, const py::args &args) const;
   py::object GradJit(const py::object &out, const py::args &args) const;
-  void SetDynamicInput(const py::object &cell) const;
+  void SetDynamicInput(const py::object &obj, const py::args &args) const;
+  py::object GetDynamicInput(const py::object &actual_input) const;
 
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                              const py::object &grad_hash_id, const py::args &args) const;
   void ClearRes() const;
   // Sync stream
   void Sync() const;
-  void SetLazyBuild(bool enable) const;
   bool IsFirstCell() const;
   void WorkerJoin();
   void SetJitCompileStatus(bool is_compiling, const std::string &phase) const;
+  void WaitBeforeFork();
   void ReinitAfterFork();
+  py::object RunSliceOpStub(const std::vector<ValuePtr> &input_v,
+                            const std::vector<SliceOpInfoPtr> &slice_op_infos) const;
 
  private:
   PyNativeExecutor() {
     // Register fork event callbacks.
-    ForkUtils::GetInstance().RegisterCallbacks(this, static_cast<void (PyNativeExecutor::*)()>(nullptr),
+    ForkUtils::GetInstance().RegisterCallbacks(this, &PyNativeExecutor::WaitBeforeFork,
                                                static_cast<void (PyNativeExecutor::*)()>(nullptr),
                                                &PyNativeExecutor::ReinitAfterFork);
   }

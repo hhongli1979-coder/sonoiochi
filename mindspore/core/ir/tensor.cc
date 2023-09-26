@@ -92,10 +92,11 @@ std::unique_ptr<T[]> NewData(const U *input, size_t size) {
   auto data = std::make_unique<T[]>(size);
   if constexpr (!std::is_same<T, U>::value &&
                 (std::is_same<T, float16>::value || std::is_same<U, float16>::value ||
+                 std::is_same<T, bfloat16>::value || std::is_same<U, bfloat16>::value ||
                  std::is_same<T, ComplexStorage<float>>::value || std::is_same<U, ComplexStorage<float>>::value ||
                  std::is_same<T, ComplexStorage<double>>::value || std::is_same<U, ComplexStorage<double>>::value)) {
-    // Because float16 do not support implicit cast from/to other types,
-    // We can not use std::copy() on array of float16, use a loop here.
+    // Because float16 and bfloat16 do not support implicit cast from/to other types,
+    // We can not use std::copy() on array of float16 and bfloat16, use a loop here.
     for (size_t i = 0; i < size; ++i) {
       data[i] = static_cast<T>(input[i]);
     }
@@ -165,6 +166,12 @@ std::unique_ptr<T[]> CopyData(const ShapeVector &shape, void *const data, TypeId
       auto buf = static_cast<double *>(data);
       return NewData<T>(buf, size);
     }
+#ifndef KERNEL_EXECUTOR_ANDROID
+    case kNumberTypeBFloat16: {
+      auto buf = static_cast<bfloat16 *>(data);
+      return NewData<T>(buf, size);
+    }
+#endif
     case kNumberTypeComplex64: {
       auto buf = static_cast<ComplexStorage<float> *>(data);
       return NewData<T>(buf, size);
@@ -207,7 +214,8 @@ class TensorStringifier {
       std::is_same<T, int16_t>::value || std::is_same<T, int32_t>::value || std::is_same<T, int64_t>::value ||
       std::is_same<T, uint16_t>::value || std::is_same<T, uint32_t>::value || std::is_same<T, uint64_t>::value ||
       std::is_same<T, float16>::value || std::is_same<T, float>::value || std::is_same<T, double>::value ||
-      std::is_same<T, ComplexStorage<float>>::value || std::is_same<T, ComplexStorage<double>>::value;
+      std::is_same<T, ComplexStorage<float>>::value || std::is_same<T, ComplexStorage<double>>::value ||
+      std::is_same<T, bfloat16>::value;
     static_assert(valid, "Type is invalid");
     if (data_size_ == 0) {
       return "";
@@ -629,6 +637,10 @@ TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
       return std::make_shared<ImplClass<float>>(std::forward<Args>(args)...);
     case kNumberTypeFloat64:
       return std::make_shared<ImplClass<double>>(std::forward<Args>(args)...);
+#ifndef KERNEL_EXECUTOR_ANDROID
+    case kNumberTypeBFloat16:
+      return std::make_shared<ImplClass<bfloat16>>(std::forward<Args>(args)...);
+#endif
     case kNumberTypeComplex64:
       return std::make_shared<ImplClass<ComplexStorage<float>>>(std::forward<Args>(args)...);
     case kNumberTypeComplex128:
@@ -672,15 +684,17 @@ Tensor::Tensor(const Tensor &tensor)
       base_shape_ptr_(tensor.base_shape_ptr_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
-      padding_type_(tensor.padding_type()),
       device_event_(tensor.device_event_),
       lazy_callback_(tensor.lazy_callback_),
+      contiguous_callback_(tensor.contiguous_callback_),
       pin_mem_register_(tensor.pin_mem_register_),
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       compression_type_(tensor.compression_type_),
       tensor_name_(tensor.tensor_name_),
-      address_future_(tensor.address_future_) {
+      address_future_(tensor.address_future_),
+      storage_info_(tensor.storage_info_) {
   user_data_ = tensor.user_data_;
+  set_device_info(tensor.device_info());
 }
 
 Tensor::Tensor(const Tensor &tensor, TypeId data_type)
@@ -698,15 +712,17 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       base_shape_ptr_(tensor.base_shape_ptr_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
-      padding_type_(tensor.padding_type()),
       device_event_(tensor.device_event_),
       lazy_callback_(tensor.lazy_callback_),
+      contiguous_callback_(tensor.contiguous_callback_),
       pin_mem_register_(tensor.pin_mem_register_),
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       compression_type_(tensor.compression_type_),
       tensor_name_(tensor.tensor_name_),
-      address_future_(tensor.address_future_) {
+      address_future_(tensor.address_future_),
+      storage_info_(tensor.storage_info_) {
   user_data_ = tensor.user_data_;
+  set_device_info(tensor.device_info());
 }
 
 Tensor &Tensor::operator=(const Tensor &tensor) {
@@ -726,10 +742,10 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
   base_shape_ptr_ = tensor.base_shape_ptr_;
   cache_tensor_ptr_ = tensor.cache_tensor_ptr_;
   hashmap_tensor_ptr_ = tensor.hashmap_tensor_ptr_;
-  padding_type_ = tensor.padding_type();
   device_event_ = tensor.device_event_;
   lazy_callback_ = tensor.lazy_callback_;
   pin_mem_register_ = tensor.pin_mem_register_;
+  contiguous_callback_ = tensor.contiguous_callback_;
   user_data_ = tensor.user_data_;
   auto_grad_meta_data_ = tensor.auto_grad_meta_data_;
   compression_type_ = tensor.compression_type_;
@@ -740,6 +756,7 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
   quant_params_ = tensor.quant_params_;
   updated_by_device_ = tensor.updated_by_device_;
   address_future_ = tensor.address_future_;
+  storage_info_ = tensor.storage_info_;
   return *this;
 }
 
@@ -804,7 +821,12 @@ Tensor::Tensor(float16 input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat16), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
-
+#ifndef KERNEL_EXECUTOR_ANDROID
+Tensor::Tensor(bfloat16 input, const TypePtr &data_type)
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeBFloat16), {}),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
+      id_(MakeId()) {}
+#endif
 Tensor::Tensor(uint64_t input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt64), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
@@ -867,6 +889,12 @@ void Tensor::ExecuteLazyTask() const {
   if (lazy_callback_ != nullptr) {
     lazy_callback_();
   }
+
+  if (storage_info_ != nullptr && contiguous_callback_ != nullptr) {
+    device_sync_ = contiguous_callback_(device_address(), storage_info());
+    address_future_ = nullptr;
+    storage_info_ = nullptr;
+  }
 }
 
 DeviceSyncPtr Tensor::device_address() const {
@@ -895,6 +923,8 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
   if (this != &tensor) {
     lazy_callback_ = tensor.lazy_callback_;
     ExecuteLazyTask();
+    contiguous_callback_ = tensor.contiguous_callback_;
+    storage_info_ = tensor.storage_info_;
     MetaTensor::operator=(tensor);
     address_future_ = nullptr;
     device_sync_ = tensor.device_address();
@@ -915,7 +945,6 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     event_ = tensor.event_;
     need_wait_ = tensor.need_wait_;
     sync_status_ = tensor.sync_status_;
-    padding_type_ = tensor.padding_type_;
     device_event_ = tensor.device_event_;
   }
   return *this;

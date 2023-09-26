@@ -44,15 +44,15 @@ class BpropIRBuilder : public Emitter {
       : Emitter(func_graph, infer, std::make_shared<Scope>(std::string("Bprop/grad") + name)), name_(name) {}
 
   /// \brief Run irbuilder to generate a graph
-  NodePtrList Run(const NodePtrList &inputs, const DAttr &attrs, const BpropHandle &handle,
-                  const std::string &instance_name);
+  NodePtrList Run(const NodePtrList &inputs, const mindspore::HashMap<std::string, ValuePtr> &attrs,
+                  const BpropHandle &handle, const std::string &instance_name);
 
   ValuePtr GetAttr(const std::string &attr) const;
   template <typename S>
   S GetAttr(const std::string &attr) const {
     return GetValue<S>(GetAttr(attr));
   }
-  const DAttr &GetAttrs() const { return *attrs_ptr_; }
+  const mindspore::HashMap<std::string, ValuePtr> &GetAttrs() const { return *attrs_ptr_; }
   NodePtr GetInput(size_t i) const;
   const NodePtrList &GetInputs() const { return *inputs_ptr_; }
 
@@ -60,6 +60,7 @@ class BpropIRBuilder : public Emitter {
 
   // For node that has single output
   ShapeVector GetShape(const NodePtr &node) const { return node->shape(); }
+  size_t GetRank(const NodePtr &node) const { return GetShape(node).size(); }
   // For node that has multiple outputs
   std::vector<ShapeVector> GetShapes(const NodePtr &node) const { return node->shapes(); }
   TypePtr GetDtype(const NodePtr &node) const { return node->dtype(); }
@@ -74,7 +75,10 @@ class BpropIRBuilder : public Emitter {
     return Emit("Range", {start, limit, delta}, {{"maxlen", MakeValue(max_len)}});
   }
 
-  NodePtr TupleToTensor(const NodePtr &node, const TypePtr &dtype = kInt64);
+  NodePtr SequenceToTensor(const NodePtr &node, const TypePtr &dtype = kInt64);
+  NodePtr TensorToSequence(const NodePtr &node, const AbstractBasePtr &abs, const TypePtr &dtype = kInt64);
+  NodePtr SequenceSetItem(const NodePtr &node, const NodePtr &index, const NodePtr &value);
+  NodePtr SequenceSlice(const NodePtr &node, const NodePtr &start, const NodePtr &stop, const NodePtr &step);
 
   std::string name() const { return name_; }
   std::string GetTargetFromContext() const;
@@ -96,7 +100,7 @@ class BpropIRBuilder : public Emitter {
   std::string name_;
   std::string instance_name_;
   const NodePtrList *inputs_ptr_{nullptr};
-  const DAttr *attrs_ptr_{nullptr};
+  const mindspore::HashMap<std::string, ValuePtr> *attrs_ptr_{nullptr};
 };
 
 class BpropIRBuilderFactory {

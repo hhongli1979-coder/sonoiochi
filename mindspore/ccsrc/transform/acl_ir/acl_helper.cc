@@ -23,8 +23,12 @@
 #include "include/common/utils/utils.h"
 #include "include/transform/graph_ir/types.h"
 #include "ops/nn_ops.h"
+#include "ops/array_ops.h"
+#include "ops/conv_pool_ops.h"
 #include "ops/structure_ops.h"
 #include "ops/ascend_op_name.h"
+#include "ops/image_op_name.h"
+#include "ops/math_op_name.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "transform/acl_ir/acl_adapter_info.h"
 #include "transform/acl_ir/ge_adapter_info.h"
@@ -32,6 +36,16 @@
 namespace mindspore {
 namespace transform {
 namespace {
+#define GET_DEFAULT_FORMAT(shape) (shape.size() == kDim4 ? kOpFormat_NCHW : kOpFormat_DEFAULT)
+static const std::set<std::string> kDefaultOutputNode = {
+  // Dynamic output shape kernel.
+  kUniqueOpName, kMaskedSelectOpName, kNonMaxSuppressionV3OpName,
+  // Dropout
+  kDropoutGenMaskOpName, kDropoutGenMaskV3OpName, kStatelessDropOutGenMaskOpName, kDropoutDoMaskOpName,
+  kDropoutDoMaskV3OpName, kDropoutOpName, kDropoutGradOpName, kDropout2DOpName, kDropout3DOpName,
+  // Special Op
+  kAffineGridOpName, kRangeOpName, kBernoulliOpName};
+
 static const std::set<std::string> kHcomOps = {kHcomOpTypeAllReduce,     kHcomOpTypeReduce,    kHcomOpTypeAllGather,
                                                kHcomOpTypeBroadcast,     kHcomOpTypeSend,      kHcomOpTypeReceive,
                                                kHcomOpTypeReduceScatter, kHcomOpTypeAllToAllV, kHcomOpTypeBarrier};
@@ -50,7 +64,8 @@ static const HashMap<GeDataType, TypeId> kGeTypeToMsType = {{GeDataType::DT_BOOL
                                                             {GeDataType::DT_DOUBLE, kNumberTypeFloat64},
                                                             {GeDataType::DT_STRING, kObjectTypeString},
                                                             {GeDataType::DT_COMPLEX64, kNumberTypeComplex64},
-                                                            {GeDataType::DT_COMPLEX128, kNumberTypeComplex128}};
+                                                            {GeDataType::DT_COMPLEX128, kNumberTypeComplex128},
+                                                            {GeDataType::DT_BF16, kNumberTypeBFloat16}};
 
 TypeId ConvertGeType(GeDataType type) {
   if (kGeTypeToMsType.count(type) != 0) {
@@ -61,7 +76,195 @@ TypeId ConvertGeType(GeDataType type) {
 
 bool GLogIsDebug() {
   const std::string &glog = common::GetEnv("GLOG_v");
-  return !glog.empty() && glog[0] == '0';
+  auto is_debug = !glog.empty() && glog[0] == '0';
+
+  auto submodule = common::GetEnv("MS_SUBMODULE_LOG_v");
+  bool is_submodule_debug = false;
+  constexpr std::string_view kKernelSub = "KERNEL";
+  constexpr size_t kKernelPos = 7;
+  if (!submodule.empty() && submodule.find(kKernelSub) != std::string::npos) {
+    auto start_pos = submodule.find(kKernelSub) + kKernelPos;
+    is_submodule_debug = submodule[start_pos] == '0';
+  }
+  return is_debug || is_submodule_debug;
+}
+
+const std::map<std::string, std::vector<std::string>> kNextOpFormatList = {
+  {prim::kPrimConv2D->name(), {kOpFormat_NC1HWC0, kOpFormat_FRAC_Z}}};
+
+std::string GetCastWeightFormat(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  if (!common::AnfAlgo::HasNodeAttr(kAttrPynativeNextIndex, kernel_node) ||
+      !common::AnfAlgo::HasNodeAttr(kAttrPynativeNextOpName, kernel_node)) {
+    MS_LOG(EXCEPTION) << "The node [" << kernel_node->DebugString() << "] attr of " << kAttrPynativeNextIndex << " or "
+                      << kAttrPynativeNextOpName << " has not been set yet!";
+  }
+  auto next_index = common::AnfAlgo::GetNodeAttr<size_t>(kernel_node, kAttrPynativeNextIndex);
+  auto next_op_name = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, kAttrPynativeNextOpName);
+  auto iter = kNextOpFormatList.find(next_op_name);
+  if (iter == kNextOpFormatList.end()) {
+    MS_LOG(INFO) << "The op name " << next_op_name << "has not been set in the next op map ";
+    return "";
+  }
+  if (iter->second.size() < next_index) {
+    MS_LOG(EXCEPTION) << "Next input index " << next_index << "is out of range in the next op map max size is "
+                      << iter->second.size();
+  }
+  if (common::AnfAlgo::GetCNodeName(kernel_node) != prim::kPrimCast->name()) {
+    MS_LOG(INFO) << "Only supported to change the node Cast's build info!!!";
+    return "";
+  }
+  if (next_index == 0) {
+    return "";
+  }
+  return iter->second[next_index];
+}
+
+void SetParameterFormat(const AnfNodePtr &node, const std::string &format, std::string *old_foramt) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<Parameter>()) {
+    return;
+  }
+  const auto &output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(node);
+  std::vector<std::string> output_formats{output_with_indexs.size(), format};
+  auto kernel_info = std::dynamic_pointer_cast<device::KernelInfo>(node->kernel_info_ptr());
+  if (kernel_info == nullptr) {
+    kernel_info = std::make_shared<device::KernelInfo>();
+    node->set_kernel_info(kernel_info);
+  }
+  MS_EXCEPTION_IF_NULL(kernel_info);
+
+  auto build_info = kernel_info->GetMutableSelectKernelBuildInfo();
+  if (build_info == nullptr) {
+    auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+    build_info = builder->Build();
+  }
+  MS_EXCEPTION_IF_NULL(build_info);
+  build_info->SetOutputsFormat(output_formats);
+  kernel_info->set_select_kernel_build_info(build_info);
+  *old_foramt = format;
+}
+
+bool NeedNDInput(const CNodePtr &cnode, const AnfNodePtr &input_node, const std::string &new_format,
+                 std::string *input_format, bool *input_special_flag) {
+  if (AclHelper::IsNopNode(cnode) && !AclHelper::CheckDefaultSupportFormat(*input_format)) {
+    *input_special_flag = true;
+    return true;
+  }
+
+  auto input_cnode = input_node->cast<CNodePtr>();
+  if (input_cnode != nullptr && common::AnfAlgo::HasNodeAttr(kAttrAclSpecialFormat, input_cnode)) {
+    return true;
+  }
+
+  if (!AclHelper::CheckDefaultSupportFormat(*input_format) || AclHelper::CheckDefaultSupportFormat(new_format)) {
+    return false;
+  }
+
+  SetParameterFormat(input_node, new_format, input_format);
+  return false;
+}
+
+bool NeedNDOutput(const CNodePtr &cnode, const size_t input_num, const size_t output_num) {
+  auto name = GetCNodeFuncName(cnode);
+  if (kDefaultOutputNode.count(name) != 0) {
+    return true;
+  }
+
+  if (input_num != output_num) {
+    return true;
+  }
+
+  for (size_t i = 0; i < output_num; ++i) {
+    const auto &shape = common::AnfAlgo::GetOutputInferShape(cnode, i);
+    if (shape.size() <= 1) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+void GetInputBuildInfo(const AnfNodePtr &node, const size_t input_num, const AclAdapterInfo &acl_info,
+                       const GeAdapterInfoPtr &ge_info, std::vector<std::string> *input_formats,
+                       std::vector<std::string> *input_reshape_types) {
+  auto input_info = acl_info.inputs();
+  std::vector<size_t> special_inputs;
+  for (size_t i = 0; i < input_num; ++i) {
+    auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
+    bool input_special_flag = false;
+    std::string input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+    auto prev_shape = common::AnfAlgo::GetOutputInferShape(kernel_with_index.first, kernel_with_index.second);
+    auto cnode = node->cast<CNodePtr>();
+    auto new_format = input_format;
+    if (acl_info.input_selector().count(i) != 0) {
+      auto func = acl_info.input_selector().at(i);
+      auto prev_dtype = common::AnfAlgo::GetOutputInferDataType(kernel_with_index.first, kernel_with_index.second);
+      new_format = func(prev_dtype, {prev_shape});
+    }
+    input_format = NeedNDInput(cnode, kernel_with_index.first, new_format, &input_format, &input_special_flag)
+                     ? GET_DEFAULT_FORMAT(prev_shape)
+                     : input_format;
+
+    (void)input_formats->emplace_back(input_format);
+    if (input_special_flag) {
+      (void)special_inputs.emplace_back(i);
+    }
+
+    // Get reshape type.
+    auto ge_idx = ge_info->GetGeInputByMsInputIndex(i).index;
+    if (ge_idx >= input_info.size()) {
+      continue;
+    }
+    auto special_info = input_info.at(ge_idx);
+    if (!special_info.reshape_type.empty()) {
+      input_reshape_types->at(i) = special_info.reshape_type;
+    }
+  }
+  if (!special_inputs.empty()) {
+    common::AnfAlgo::SetNodeAttr(kAttrAclSpecialInputFormat, MakeValue(special_inputs), node);
+  }
+}
+
+void GetOutputBuildInfo(const AnfNodePtr &node, const size_t output_num, const AclAdapterInfo &acl_info,
+                        const std::vector<std::string> &input_formats, std::vector<std::string> *output_formats) {
+  // First use output func.
+  auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+  if (acl_info.output_selector() != nullptr) {
+    auto data_type = common::AnfAlgo::GetOutputInferDataType(node, 0);
+    std::vector<ShapeVector> input_shapes;
+    for (size_t i = 0; i < input_num; ++i) {
+      (void)input_shapes.emplace_back(common::AnfAlgo::GetPrevNodeOutputInferShape(node, i));
+    }
+    auto func = acl_info.output_selector();
+    for (size_t i = 0; i < output_num; ++i) {
+      const auto &format = func(data_type, input_shapes);
+      (void)output_formats->emplace_back(format);
+    }
+    return;
+  }
+
+  // Second use output format.
+  if (!acl_info.no_special_outputs()) {
+    for (size_t i = 0; i < output_num; ++i) {
+      (void)output_formats->emplace_back(acl_info.output_format(i, input_formats));
+    }
+    return;
+  }
+
+  for (size_t i = 0; i < output_num; ++i) {
+    auto shape = common::AnfAlgo::GetOutputInferShape(node, i);
+    (void)output_formats->emplace_back(GET_DEFAULT_FORMAT(shape));
+  }
+}
+
+void SetOutputIdentityFlag(const AnfNodePtr &node, const std::vector<std::string> &output_formats) {
+  if (common::GetEnv("MS_DEV_FORCE_ACL") != "1") {
+    if (std::any_of(output_formats.begin(), output_formats.end(),
+                    [](const auto &format) { return !AclHelper::CheckDefaultSupportFormat(format); })) {
+      common::AnfAlgo::SetNodeAttr(kAttrAclSpecialFormat, MakeValue(true), node);
+    }
+  }
 }
 }  // namespace
 
@@ -97,6 +300,8 @@ bool AclHelper::GetMoreDataTypeSupported(TypeId data_type, const std::string &op
 }
 
 KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, const std::shared_ptr<GeAdapterInfo> &info) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(info);
   auto input_supported_dtypes = info->input_supported_dtypes();
   size_t num_real_inputs = common::AnfAlgo::GetInputTensorNum(cnode);
   size_t ms_real_idx = 0;  // index of actual input argument
@@ -156,6 +361,8 @@ KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, const std::sh
 }
 
 KernelType AclHelper::GetKernelInfoByOutputs(const AnfNodePtr &node, const std::shared_ptr<GeAdapterInfo> &info) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(info);
   auto output_supported_dtypes = info->output_supported_dtypes();
   auto output_flags = info->GetOutputMappingFlags();
   size_t output_num = ((output_flags & GeTensorInfo::kDynamicParam) == 0) ? info->GetNumOutputsOfMsOpProto()
@@ -193,7 +400,7 @@ KernelType AclHelper::GetKernelInfoByOutputs(const AnfNodePtr &node, const std::
   return ACL_KERNEL;
 }
 
-KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
+KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node, ErrorAclType *err_type) {
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
@@ -201,19 +408,24 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
   static const std::set<std::string> excuded_nodes = {kCTCLossOpName, kGetNextOpName, kPadV3OpName, kPadV3GradOpName};
   std::string name = GetCNodeFuncName(cnode);
   if (excuded_nodes.count(name) != 0) {
+    *err_type = kSpecialOp;
     return KernelType::UNKNOWN_KERNEL_TYPE;
   }
 
   auto info = GeAdapterManager::GetInstance().GetInfo(name, true);
   if (info == nullptr) {
+    *err_type = kUnknownOp;
     MS_LOG(DEBUG) << "Unsupported op type on acl, node name: " << node->fullname_with_scope();
     return UNKNOWN_KERNEL_TYPE;
   }
 
   // check whether all inputs are matched
   if (GetKernelInfoByInputs(cnode, info) == UNKNOWN_KERNEL_TYPE) {
+    *err_type = kInValidType;
     return UNKNOWN_KERNEL_TYPE;
   }
+
+  *err_type = kNormalOp;
   const auto &op_type = info->op_type();
   if (kHcomOps.find(op_type) != kHcomOps.end()) {
     return HCCL_KERNEL;
@@ -221,71 +433,6 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node) {
 
   return ACL_KERNEL;
 }
-
-namespace {
-void GetInputBuildInfo(const AnfNodePtr &node, const size_t input_num, const AclAdapterInfo &acl_info,
-                       const GeAdapterInfoPtr &ge_info, std::vector<std::string> *input_formats,
-                       std::vector<std::string> *input_reshape_types) {
-  auto input_info = acl_info.inputs();
-  for (size_t i = 0; i < input_num; ++i) {
-    auto ge_idx = ge_info->GetGeInputByMsInputIndex(i).index;
-    if (ge_idx >= input_info.size()) {
-      continue;
-    }
-    auto special_info = input_info.at(ge_idx);
-    auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
-    auto input_cnode = kernel_with_index.first->cast<CNodePtr>();
-    auto input_format = (input_cnode != nullptr && common::AnfAlgo::HasNodeAttr(kAttrAclSpecialFormat, input_cnode))
-                          ? kOpFormat_DEFAULT
-                          : AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
-    if (!special_info.dev_format.empty()) {
-      auto iter = std::find(special_info.dev_format.begin(), special_info.dev_format.end(), input_format);
-      if (iter != special_info.dev_format.end()) {
-        input_formats->at(i) = input_format;
-      } else {
-        if (AclHelper::CheckDefaultSupportFormat(input_format)) {
-          input_formats->at(i) = kOpFormat_DEFAULT;
-        } else {
-          MS_LOG(EXCEPTION) << "Acl kernel input not support this format: " << input_format
-                            << ", kernel: " << node->fullname_with_scope() << ", input idx: " << ge_idx;
-        }
-      }
-    } else {
-      if (!AclHelper::CheckDefaultSupportFormat(input_format)) {
-        MS_LOG(EXCEPTION) << "Acl kernel input not support this format: " << input_format
-                          << ", kernel: " << node->fullname_with_scope() << ", input idx: " << ge_idx;
-      }
-    }
-    if (!special_info.reshape_type.empty()) {
-      input_reshape_types->at(i) = special_info.reshape_type;
-    }
-  }
-}
-
-void GetOutputBuildInfo(const AnfNodePtr &node, const size_t output_num, const AclAdapterInfo &acl_info,
-                        std::vector<std::string> *output_formats) {
-  if (acl_info.output_selector() != nullptr) {
-    auto data_type = common::AnfAlgo::GetOutputInferDataType(node, 0);
-    std::vector<ShapeVector> input_shapes;
-    for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(node); ++i) {
-      (void)input_shapes.emplace_back(common::AnfAlgo::GetPrevNodeOutputInferShape(node, i));
-    }
-    auto func = acl_info.output_selector();
-    for (size_t i = 0; i < output_num; ++i) {
-      const auto &format = func(data_type, input_shapes);
-      if (format != kOpFormat_DEFAULT) {
-        common::AnfAlgo::SetNodeAttr(kAttrAclSpecialFormat, MakeValue(true), node);
-      }
-      output_formats->at(i) = format;
-    }
-    return;
-  }
-
-  for (size_t i = 0; i < output_num; ++i) {
-    output_formats->at(i) = kOpFormat_DEFAULT;
-  }
-}
-}  // namespace
 
 void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
                                         std::vector<std::string> *output_formats,
@@ -308,29 +455,57 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   output_reshape_types->clear();
   size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
   size_t output_num = AnfUtils::GetOutputTensorNum(node);
-  input_formats->assign(input_num, kOpFormat_DEFAULT);
-  output_formats->assign(output_num, kOpFormat_DEFAULT);
   input_reshape_types->assign(input_num, "");
   output_reshape_types->assign(output_num, "");
 
+  if (common::AnfAlgo::HasNodeAttr(kAttrPynativeNextOpName, cnode)) {
+    auto cast_format = GetCastWeightFormat(cnode);
+    if (!cast_format.empty()) {
+      (void)input_formats->emplace_back(cast_format);
+      (void)output_formats->emplace_back(cast_format);
+      auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, 0);
+      auto input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+      SetParameterFormat(kernel_with_index.first, cast_format, &input_format);
+      return;
+    }
+  }
+
   if (!AclAdapterManager::GetInstance().CheckAclAdapter(op_type)) {
+    std::vector<size_t> special_inputs;
     for (size_t i = 0; i < input_num; ++i) {
       auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
-      auto input_cnode = kernel_with_index.first->cast<CNodePtr>();
-      auto input_format = (input_cnode != nullptr && common::AnfAlgo::HasNodeAttr(kAttrAclSpecialFormat, input_cnode))
-                            ? kOpFormat_DEFAULT
-                            : AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
-      if (!CheckDefaultSupportFormat(input_format)) {
-        MS_LOG(EXCEPTION) << "Acl kernel input not support this format: " << input_format
-                          << ", kernel: " << node->fullname_with_scope() << ", input idx: " << i;
+      bool input_special_flag = false;
+      auto input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+      auto prev_shape = common::AnfAlgo::GetOutputInferShape(kernel_with_index.first, kernel_with_index.second);
+      input_format = NeedNDInput(cnode, kernel_with_index.first, input_format, &input_format, &input_special_flag)
+                       ? GET_DEFAULT_FORMAT(prev_shape)
+                       : input_format;
+      (void)input_formats->emplace_back(input_format);
+      if (input_special_flag) {
+        (void)special_inputs.emplace_back(i);
       }
+    }
+    // Input and output number same's op forward.
+    if (NeedNDOutput(cnode, input_num, output_num)) {
+      for (size_t i = 0; i < output_num; ++i) {
+        auto shape = common::AnfAlgo::GetOutputInferShape(node, i);
+        (void)output_formats->emplace_back(GET_DEFAULT_FORMAT(shape));
+      }
+    } else {
+      output_formats->assign(input_formats->begin(), input_formats->end());
+      SetOutputIdentityFlag(node, *output_formats);
+    }
+
+    if (!special_inputs.empty()) {
+      common::AnfAlgo::SetNodeAttr(kAttrAclSpecialInputFormat, MakeValue(special_inputs), node);
     }
     return;
   }
 
   auto acl_info = AclAdapterManager::GetInstance().GetOpInfo(op_type);
   GetInputBuildInfo(node, input_num, acl_info, info, input_formats, input_reshape_types);
-  GetOutputBuildInfo(node, output_num, acl_info, output_formats);
+  GetOutputBuildInfo(node, output_num, acl_info, *input_formats, output_formats);
+  SetOutputIdentityFlag(node, *output_formats);
 }
 
 std::string AclHelper::ConvertOriginShapeAndFormat(const std::string &name, size_t idx, const std::string &dev_format,
@@ -401,6 +576,22 @@ std::string AclHelper::GetFormatFromAttr(const PrimitivePtr &primitive) {
   return format;
 }
 
+bool AclHelper::GetDefaultFormatFlagFromAttr(const PrimitivePtr &primitive, bool is_input) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  bool is_default = true;
+  auto key = is_input ? kAttrInputDefaultFormat : kAttrOutputDefaultFormat;
+  auto attrs = primitive->attrs();
+  if (attrs.count(key) != 0) {
+    auto attr_value = attrs.at(key);
+    if (attr_value->isa<BoolImm>()) {
+      is_default = GetValue<bool>(attr_value);
+    } else {
+      MS_LOG(DEBUG) << "The attr: " << key << " is not a valid value.";
+    }
+  }
+  return is_default;
+}
+
 int64_t AclHelper::GetFracZGroupFromAttr(const PrimitivePtr &primitive) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto attrs = primitive->attrs();
@@ -410,10 +601,19 @@ int64_t AclHelper::GetFracZGroupFromAttr(const PrimitivePtr &primitive) {
     if (attr_value->isa<Int64Imm>()) {
       fracz_group = GetValue<int64_t>(attr_value);
     } else {
-      MS_LOG(DEBUG) << "The FracZGroup attr format is not a valid value.";
+      MS_LOG(DEBUG) << "The FracZGroup attr is not a valid value.";
     }
   }
   return fracz_group;
+}
+
+bool AclHelper::IsNopNode(const CNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  static mindspore::HashSet<std::string> nop_nodes = {prim::kPrimReshape->name(), prim::kPrimExpandDims->name(),
+                                                      prim::kPrimSqueeze->name(), prim::kPrimFlatten->name(),
+                                                      prim::kPrimFlattenGrad->name()};
+  auto op_name = common::AnfAlgo::GetCNodeName(node);
+  return (nop_nodes.find(op_name) != nop_nodes.end());
 }
 }  // namespace transform
 }  // namespace mindspore

@@ -54,7 +54,6 @@ using std::vector;
 namespace mindspore {
 namespace {
 static constexpr char kConstantValueNode[] = "Constant";
-static constexpr char kDoSignaturePrimitivePrefix[] = "S-Prim-";
 static constexpr char kQuantParam[] = "quant_param";
 static constexpr char kGraphInputQuantParam[] = "graph_input_quant_param";
 
@@ -83,6 +82,7 @@ static mindspore::HashMap<int, TypeId> kDefaultValueSwitchMap{
   {mind_ir::TensorProto_DataType_UINT32, kNumberTypeUInt32},
   {mind_ir::TensorProto_DataType_UINT64, kNumberTypeUInt64},
   {mind_ir::TensorProto_DataType_FLOAT16, kNumberTypeFloat16},
+  {mind_ir::TensorProto_DataType_BFLOAT16, kNumberTypeBFloat16},
   {mind_ir::TensorProto_DataType_FLOAT, kNumberTypeFloat32},
   {mind_ir::TensorProto_DataType_FLOAT64, kNumberTypeFloat64},
   {mind_ir::TensorProto_DataType_DOUBLE, kNumberTypeFloat64},
@@ -2291,7 +2291,6 @@ AnfNodePtr MSANFModelParser::GetAnfNode(const std::string &node_name) {
   if (it == anfnode_build_map_.end()) {
     return nullptr;
   }
-
   // The FunctionGraph node can't been shared.
   FuncGraphPtr func_graph_ptr = GetValueNode<FuncGraphPtr>(it->second);
   if (func_graph_ptr != nullptr) {
@@ -2362,7 +2361,9 @@ abstract::AbstractBasePtr MSANFModelParser::BuildAbstractFunction(const mind_ir:
         return nullptr;
       }
       auto partial_node = anf_node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(partial_node);
+      if (!IsPrimitiveCNode(partial_node, prim::kPrimPartial)) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Not partial CNode, but got " << partial_node->DebugString();
+      }
       AbstractBasePtrList args_spec_list;
       auto &inputs = partial_node->inputs();
       const size_t kPartial_args_begin_pos = 2;
@@ -2374,13 +2375,18 @@ abstract::AbstractBasePtr MSANFModelParser::BuildAbstractFunction(const mind_ir:
       (void)std::transform(inputs.begin() + kPartial_args_begin_pos, inputs.end(), std::back_inserter(args_spec_list),
                            [](const AnfNodePtr &arg) -> AbstractBasePtr { return arg->abstract(); });
       auto &op_node = inputs[kPartial_fn_pos];
+      MS_EXCEPTION_IF_NULL(op_node);
       abstract::AbstractFuncAtomPtr fn;
       if (op_node->abstract() != nullptr) {
         fn = op_node->abstract()->cast<abstract::AbstractFuncAtomPtr>();
         if (fn == nullptr) {
           MS_LOG(DEBUG) << "Can't get the abstract of partial node: " << op_node->ToString();
           FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(op_node);
-          MS_EXCEPTION_IF_NULL(fg);
+          if (fg == nullptr) {
+            MS_LOG(INTERNAL_EXCEPTION) << "partial_node: " << partial_node->DebugString()
+                                       << ", op_node: " << op_node->DebugString() << ", "
+                                       << op_node->abstract()->ToString();
+          }
           fn = fg->ToAbstract()->cast<abstract::AbstractFuncAtomPtr>();
         }
       } else {

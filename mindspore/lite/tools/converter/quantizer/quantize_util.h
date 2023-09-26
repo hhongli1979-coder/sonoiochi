@@ -45,10 +45,12 @@
 #include "ops/quant_dtype_cast.h"
 
 namespace mindspore::lite::quant {
-int UpdateTensorDataAndSize(const AnfNodePtr &node, const tensor::TensorPtr &weight, void *quant_datas, size_t new_size,
-                            TypeId new_data_type);
+int UpdateTensorDataAndSize(const AnfNodePtr &node, const tensor::TensorPtr &weight, const void *quant_datas,
+                            size_t new_size, TypeId new_data_type);
 
 int GetPreferredDim(const CNodePtr &cnode, int input_index, const std::vector<int> &dims);
+
+int GetFollowedNodePreferredDim(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std::vector<int> &dims);
 
 std::vector<int> ConvertShapeVectorToInt32(const ShapeVector &dims);
 
@@ -88,6 +90,9 @@ int GetBucketAllIndex(const std::vector<int> &dims, int preferred_dim,
 
 bool CheckControlFlowType(const AnfNodePtr &node);
 
+bool CheckFollowedNodeInSet(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                            const std::set<PrimitivePtr> &support_primitive_types);
+
 int CloneFuncGraph(const FuncGraphPtr &func_graph, const std::shared_ptr<ConverterPara> &param,
                    FuncGraphPtr *func_graph_bak);
 
@@ -119,6 +124,10 @@ tensor::TensorPtr GetNodeTensor(const AnfNodePtr &node);
 int RemoveInputNodeQuantParam(const CNodePtr &cnode, size_t index);
 
 std::vector<schema::QuantParamT> CloneQuantParam(const std::vector<schema::QuantParamT> &src);
+
+int CalBiasQuantParams(const std::vector<schema::QuantParamT> &active_params,
+                       const std::vector<schema::QuantParamT> &weight_params,
+                       std::vector<schema::QuantParamT> *bias_params);
 
 template <typename T>
 int DeQuantData(const int8_t *tensor_data, int64_t elements_num, std::vector<mindspore::QuantParam> quant_params,

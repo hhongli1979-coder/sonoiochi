@@ -28,27 +28,26 @@ _sgd_opt = C.MultitypeFuncGraph("sgd_opt")
 def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, accum, stat):
     """Apply sgd optimizer to the weight parameter using Tensor."""
     success = True
-    if weight.requires_grad:
-        success = F.depend(success, opt(weight, gradient, learning_rate, accum, momentum, stat))
+    success = F.depend(success, opt(weight, gradient, learning_rate, accum, momentum, stat))
     return success
 
 
 class SGD(Optimizer):
-    """
+    r"""
     Stochastic Gradient Descent optimizer.
 
     .. math::
-            v_{t+1} = u \ast v_{t} + gradient \ast (1-dampening)
+        v_{t+1} = u \ast v_{t} + gradient \ast (1-dampening)
 
     If nesterov is True:
 
     .. math::
-            p_{t+1} = p_{t} - lr \ast (gradient + u \ast v_{t+1})
+        p_{t+1} = p_{t} - lr \ast (gradient + u \ast v_{t+1})
 
     If nesterov is False:
 
     .. math::
-            p_{t+1} = p_{t} - lr \ast v_{t+1}
+        p_{t+1} = p_{t} - lr \ast v_{t+1}
 
     To be noticed, for the first step, :math:`v_{t+1} = gradient`.
 
@@ -145,3 +144,4 @@ class SGD(Optimizer):
             self.hyper_map(F.partial(_sgd_opt, opt, momentum, lr), grads,
                            self.parameters[start_id: end_id], self.accum[start_id: end_id],
                            self.stat[start_id: end_id])
+        return True

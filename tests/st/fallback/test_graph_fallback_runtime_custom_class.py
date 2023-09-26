@@ -22,7 +22,7 @@ from mindspore import mutable
 ms.set_context(mode=ms.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -89,7 +89,7 @@ class SelfObjectGetattrNet(ms.nn.Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -135,7 +135,7 @@ class GlobalObjectGetattrNet(ms.nn.Cell):
         return x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -156,7 +156,7 @@ def test_call_no_self_other_object_method_runtime():
     assert np.all(result == z)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -219,7 +219,7 @@ class UNet(ms.nn.Cell):
         return out
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -237,7 +237,7 @@ def test_resolve_cust_class():
     assert output == 200
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -274,7 +274,7 @@ class UserDefinedTupleNet:
         return self.value * x, 100
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -302,7 +302,7 @@ class UserDefinedListNet:
         return [self.value * x, 100]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -330,7 +330,7 @@ class UserDefinedDictNet:
         return {"100": self.value * x}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -348,12 +348,11 @@ def test_pyexecute_with_stub_tensor_3():
     assert output["100"] == 100
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.skip(reason="Cast fail from F.zeros_like")
 def test_parser_fallback_nested_class_outer_grad():
     """
     Feature: Syntax getattr.
@@ -385,7 +384,7 @@ def test_parser_fallback_nested_class_outer_grad():
     assert output == 0
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -415,7 +414,7 @@ def test_create_custom_class_default():
     assert out == 6
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -445,7 +444,7 @@ def test_create_custom_class_args():
     assert out == 12
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_getattr_cust_class_const():
@@ -518,3 +517,35 @@ def test_custom_class_jit():
         out = out_net(x)
         print("out:", out)
     assert "Nested execution during JIT execution for 'InnerNet.construct' is not supported" in str(err.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_kwargs_is_custom_class_attr():
+    """
+    Feature: Support the kwargs is any.
+    Description: Graph syntax resolve support custom class input is kwargs.
+    Expectation: No error.
+    """
+    class Config:
+        def __init__(self, **kwargs):
+            self.aaa = kwargs.pop("aaa", 2.0)
+
+    class Model(ms.nn.Cell):
+        def construct(self, input1, input2):
+            return input1 * input2
+
+    class Net(ms.nn.Cell):
+        def __init__(self, net_config):
+            super().__init__()
+            self.config = net_config
+            self.model = Model()
+
+        def construct(self, x):
+            return self.model(input1=x, input2=self.config.aaa)
+
+    config = Config()
+    net = Net(config)
+    output = net(x=ms.Tensor(3))
+    assert output == 6

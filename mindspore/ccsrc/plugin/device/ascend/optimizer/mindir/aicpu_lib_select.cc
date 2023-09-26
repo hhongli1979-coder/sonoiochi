@@ -59,16 +59,24 @@ static const std::unordered_set<std::string> kAICpuOpNames = {kDropoutGenMaskOpN
                                                               kSequenceAddOffsetOpName,
                                                               kSequenceConcatOpName,
                                                               kSequenceStackOpName,
+                                                              kRandomCategoricalOpName,
+                                                              kRandomChoiceWithMaskOpName,
                                                               kRandomShuffleOpName,
                                                               kRangeOpName,
+                                                              kStandardNormalOpName,
+                                                              kStandardLaplaceOpName,
+                                                              kUniformIntOpName,
+                                                              kUniformRealOpName,
                                                               kQuantDTypeCastOpName,
                                                               kFSEDecodeOpName,
                                                               kReshapeOpName,
                                                               kFlattenOpName,
                                                               kSqueezeOpName,
                                                               kUniformCandidateSamplerOpName,
+                                                              kLogUniformCandidateSamplerOpName,
                                                               kExpandDimsOpName,
-                                                              kCastOpName};
+                                                              kCastOpName,
+                                                              kGammaOpName};
 static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kSliceGradOpName,
   mindspore::kAdaptiveAvgPool2DOpName,
@@ -372,6 +380,7 @@ static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
   mindspore::kGluGradOpName,
   mindspore::kBesselI0OpName,
   mindspore::kLuOpName,
+  mindspore::kUniformOpName,
   mindspore::kIndexPutOpName,
   mindspore::kReverseSequenceOpName,
   mindspore::kEpsOpName};

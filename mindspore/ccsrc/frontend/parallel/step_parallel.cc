@@ -41,6 +41,7 @@
 #include "frontend/parallel/graph_util/graph_info.h"
 #include "frontend/parallel/graph_util/node_info.h"
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
+#include "frontend/parallel/graph_util/fold_pipeline_split_utils.h"
 #include "frontend/parallel/graph_util/grad_accumulation_utils.h"
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/parameter_manager.h"
@@ -65,6 +66,8 @@ namespace mindspore {
 namespace parallel {
 static const std::set<std::string> INVALID_LOSS_OPS = {GET_NEXT, VIRTUALLOSS, LOAD, UPDATESTATE};
 static const std::set<std::string> NO_INPUT_TENSOR_OPS = {UNIFORM_REAL, STANDARD_NORMAL};
+// the input is tuple or list
+static const std::set<std::string> INPUT_IS_TUPLE_OR_LIST_OPS = {CONCAT, STACK};
 const uint32_t MAX_BFS_DEPTH = 7;
 
 static void SetAllReduceRecomputeFlag(const std::vector<AnfNodePtr> &new_node_input, const CNodePtr &node) {
@@ -205,6 +208,16 @@ static void InsertNode(const Operator &op, const CNodePtr &node, size_t index, c
     new_node_prim->set_attr("recompute", MakeValue(false));
   } else if (instance_name.find(RECOMPUTE) != std::string::npos) {
     new_node_prim->set_attr("recompute", MakeValue(true));
+  }
+
+  auto primitive = common::AnfAlgo::GetCNodePrimitive(new_node);
+  MS_EXCEPTION_IF_NULL(primitive);
+  if (node->HasPrimalAttr(SEGMENT)) {
+    primitive->AddAttr(SEGMENT, node->GetPrimalAttr(SEGMENT));
+    new_node->AddPrimalAttr(SEGMENT, node->GetPrimalAttr(SEGMENT));
+  }
+  if (node->HasPrimalAttr(MICRO)) {
+    new_node->AddPrimalAttr(MICRO, node->GetPrimalAttr(MICRO));
   }
   new_node->set_scope(scope);
   node_input[0]->set_scope(scope);
@@ -464,8 +477,8 @@ static void Redistribution(const std::pair<AnfNodePtr, int64_t> &node_pair, cons
     MS_LOG(EXCEPTION) << "Failure:tensor_redistribution init failed";
   }
   RedistributionOpListPtr redistribution_oplist_ptr = tensor_redistribution.InferTensorRedistributionOperatorList();
-  redistribution_oplist_ptr =
-    TensorTransform::GetInstance()->OptimizeTensorRedistributionOperatorList(redistribution_oplist_ptr);
+  redistribution_oplist_ptr = TensorTransform::GetInstance()->OptimizeTensorRedistributionOperatorList(
+    redistribution_oplist_ptr, tensor_redistribution.input_shape());
   if (redistribution_oplist_ptr == nullptr) {
     MS_LOG(EXCEPTION) << "Failure:InferTensorRedistribution failed";
   }
@@ -704,11 +717,10 @@ static void StepReplaceOp(OperatorVector replace_op, const CNodePtr &node) {
     PrimitivePtr origin_prim = GetValueNode<PrimitivePtr>(node->input(0));
     SetUserAttrs(origin_prim->attrs(), prim);
     auto origin_prim_attrs = origin_prim->attrs();
-    if (origin_prim_attrs.find(RECOMPUTE_COMM_OP) != origin_prim_attrs.end() &&
-        !GetValue<bool>(origin_prim_attrs[RECOMPUTE_COMM_OP]) &&
-        COMMUNICATION_OPS.find(prim->name()) != COMMUNICATION_OPS.end()) {
+    if (origin_prim_attrs.find(RECOMPUTE_COMM_OP) != origin_prim_attrs.end()) {
+      auto do_recompute = GetValue<bool>(origin_prim_attrs[RECOMPUTE_COMM_OP]);
       MS_LOG(INFO) << "The redistribution node in reshape would not be recomputed.";
-      prim->set_attr("recompute", MakeValue(false));
+      prim->set_attr(RECOMPUTE, MakeValue(do_recompute));
     }
     if (index == replace_op.size() - 1) {
       replace_node->set_user_data<OperatorInfo>(node->user_data<OperatorInfo>());
@@ -1395,6 +1407,7 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
   if (!enable_opt_shard) {
     return;
   }
+  MS_EXCEPTION_IF_NULL(parameter);
   if (ParameterIsCloned(parameter)) {
     return;
   }
@@ -1406,7 +1419,6 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
   }
 
   // set all gather type
-  MS_EXCEPTION_IF_NULL(parameter);
   int64_t grad_accumulation_step = ParallelContext::GetInstance()->grad_accumulation_step();
   std::string op_name = ALL_GATHER;
   if (root->has_flag(kTraining)) {
@@ -1423,9 +1435,9 @@ static void ApplyParallelOptOnParam(const FuncGraphPtr &root, const AnfNodePtr &
 static std::string SetParallelShape(const AnfNodePtr &parameter, const std::pair<AnfNodePtr, int64_t> &res,
                                     const FuncGraphPtr &root) {
   // check null for param and cnode
+  MS_EXCEPTION_IF_NULL(parameter);
   auto param_shape = parameter->Shape();
 
-  MS_EXCEPTION_IF_NULL(parameter);
   MS_EXCEPTION_IF_NULL(param_shape);
 
   CNodePtr cnode = res.first->cast<CNodePtr>();
@@ -1565,10 +1577,10 @@ void SetVirtualDatasetStrategy(const CNodePtr &node) {
         continue;
       }
       Dimensions input_strategy;
-      if (shape_list[0][i][0] % dev_num == 0) {
-        input_strategy.push_back(dev_num);
-      } else {
-        input_strategy.push_back(1);
+      input_strategy.push_back(dev_num);
+      if (shape_list[0][i][0] > 0 && shape_list[0][i][0] % dev_num != 0) {
+        MS_LOG(EXCEPTION) << "the shapes of dataset is " << shape_list[0]
+                          << ", the batch dim can not be evenly div by dev_num " << dev_num;
       }
       for (size_t j = 1; j < shape_list[0][i].size(); j++) {
         input_strategy.push_back(1);
@@ -1668,20 +1680,26 @@ void ExtractInformation(const std::vector<AnfNodePtr> &all_nodes) {
 
 // if reshape's output connect to several primitive, return the first layout found
 static std::shared_ptr<TensorLayout> FindNextLayout(const AnfNodePtr &cnode, bool *next_is_reshape,
-                                                    int make_tuple_index) {
+                                                    mindspore::HashSet<AnfNodePtr> *visit, int make_tuple_index) {
   MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(next_is_reshape);
+  MS_EXCEPTION_IF_NULL(visit);
   MS_EXCEPTION_IF_NULL(cnode->func_graph());
   FuncGraphManagerPtr manager = cnode->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
   AnfNodeIndexSet node_set = manager->node_users()[cnode];
   for (auto &node_pair : node_set) {
     auto use_apply = node_pair.first->cast<CNodePtr>();
+    if (visit->find(use_apply) != visit->end()) {
+      continue;
+    }
+    (void)(visit->insert(use_apply));
     if (IsValueNode<FuncGraph>(use_apply->input(0))) {
       auto fg = GetValueNode<FuncGraphPtr>(use_apply->input(0));
       MS_EXCEPTION_IF_NULL(fg);
       auto fg_parameters = fg->parameters();
       auto param = fg_parameters[IntToSize(node_pair.second - 1)];
-      return FindNextLayout(param, next_is_reshape, -1);
+      return FindNextLayout(param, next_is_reshape, visit, -1);
     }
 
     if (use_apply == nullptr || !IsValueNode<Primitive>(use_apply->input(0))) {
@@ -1696,7 +1714,7 @@ static std::shared_ptr<TensorLayout> FindNextLayout(const AnfNodePtr &cnode, boo
     }
     if (IsPrimitiveCNode(use_apply, prim::kPrimMakeTuple)) {
       make_tuple_index = node_pair.second;
-      return FindNextLayout(use_apply, next_is_reshape, make_tuple_index);
+      return FindNextLayout(use_apply, next_is_reshape, visit, make_tuple_index);
     }
     if (IsParallelCareNode(use_apply) && use_apply->has_user_data<OperatorInfo>()) {
       if (make_tuple_index != -1) {
@@ -1710,7 +1728,7 @@ static std::shared_ptr<TensorLayout> FindNextLayout(const AnfNodePtr &cnode, boo
     MS_LOG(DEBUG) << "FindNextLayout failed node " << use_apply->DebugString() << "  " << IsParallelCareNode(use_apply)
                   << "   " << use_apply->has_user_data<OperatorInfo>();
 
-    auto layout_ptr = FindNextLayout(use_apply, next_is_reshape, -1);
+    auto layout_ptr = FindNextLayout(use_apply, next_is_reshape, visit, -1);
     if (layout_ptr) {
       return layout_ptr;
     }
@@ -1785,9 +1803,66 @@ static RedistributionOpListPtr InferSensRedistribution(const AnfNodePtr &node, c
   return sens_redistribution_list;
 }
 
-static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node) {
+// reshape1 ---> depend ---> call @sub_graph(x, y, z)
+// sub_graph(x, y, z): reshape2(y)
+// find the reshape1 through y
+static AnfNodePtr RefParameterToActualNode(const AnfNodePtr &node) {
+  if (!node->isa<Parameter>()) {
+    return nullptr;
+  }
+  auto node_param_ptr = node->cast<ParameterPtr>();
+  if (node_param_ptr->has_default()) {
+    return node;
+  }
+  auto sub_func_graph = node_param_ptr->func_graph();
+  auto call_cnodes_map = sub_func_graph->func_graph_cnodes_index();
+  auto sub_graph_parameters = sub_func_graph->parameters();
+  auto curr_param_iter = std::find(sub_graph_parameters.begin(), sub_graph_parameters.end(), node);
+  if (curr_param_iter == sub_graph_parameters.end()) {
+    MS_LOG(EXCEPTION) << "Cannot find param " << node_param_ptr->DebugString() << " in current sub_graph";
+  }
+  size_t curr_param_index = static_cast<size_t>(curr_param_iter - sub_graph_parameters.begin());
+  for (const auto &node_pair : call_cnodes_map) {
+    if (!node_pair.first->first->isa<CNode>() || node_pair.first->second > 0) {
+      continue;
+    }
+    auto cnode = node_pair.first->first->cast<CNodePtr>();
+    auto cnode_input = cnode->input(curr_param_index + 1);
+    auto pre_cnode = GetInputNodeWithFilter(cnode_input, [&](const CNodePtr &cnode) {
+      bool filter = IsPrimitiveCNode(cnode, prim::kPrimCast) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
+                    IsPrimitiveCNode(cnode, prim::kPrimDepend);
+      return std::make_pair(filter, 1);
+    });
+    if (pre_cnode) {
+      return pre_cnode;
+    }
+  }
+  return nullptr;
+}
+
+static bool IsCommonOp(const AnfNodePtr &node) {
+  CNodePtr cnode = node->cast<CNodePtr>();
+  bool is_comm_op =
+    IsParallelCareNode(cnode) && cnode->has_user_data<OperatorInfo>() && !IsPrimitiveCNode(node, prim::kPrimReshape);
+  return is_comm_op;
+}
+
+static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool *is_input_param) {
   if (node->isa<Parameter>()) {
-    return CreateParameterLayout(node);
+    auto node_param_ptr = node->cast<ParameterPtr>();
+    if (node_param_ptr->has_default()) {
+      // Only when the real input of Reshape is a parameter that the strategy of Reshape will be assigned to this
+      // parameter.
+      *is_input_param = true;
+      return CreateParameterLayout(node);
+    }
+
+    // the node is parameter of sub-graph
+    auto actual_node = RefParameterToActualNode(node);
+    if (actual_node) {
+      return FindPrevLayout(actual_node, is_input_param);
+    }
+    return nullptr;
   }
   if (!node->isa<CNode>()) {
     return nullptr;
@@ -1799,7 +1874,7 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node) {
     if (!pre_node) {
       return nullptr;
     }
-    return FindPrevLayout(pre_node);
+    return FindPrevLayout(pre_node, is_input_param);
   }
   if (!IsValueNode<Primitive>(cnode->input(0))) {
     return nullptr;
@@ -1807,8 +1882,7 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimReceive)) {
     return cnode->user_data<TensorLayout>();
   }
-  if (IsParallelCareNode(cnode) && cnode->has_user_data<OperatorInfo>() &&
-      !IsPrimitiveCNode(node, prim::kPrimReshape)) {
+  if (IsCommonOp(node)) {
     auto layout_ptr = GetOutputLayoutFromCNode(cnode, 0);
     if (!layout_ptr) {
       MS_LOG(EXCEPTION) << "Failure:GetLayoutFromCNode failed";
@@ -1826,7 +1900,7 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node) {
       if (!pre_node) {
         return nullptr;
       }
-      return FindPrevLayout(pre_node);
+      return FindPrevLayout(pre_node, is_input_param);
     }
     auto layout_ptr = FindPrevParallelCareNodeLayout(cnode->input(1), LongToSize(tuple_index));
     if (!layout_ptr) {
@@ -1840,7 +1914,7 @@ static std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node) {
     if (prim->name() == DEPEND && index != 1) {
       continue;
     }
-    auto layout_ptr = FindPrevLayout(cnode->inputs()[index]);
+    auto layout_ptr = FindPrevLayout(cnode->inputs()[index], is_input_param);
     if (!layout_ptr) {
       continue;
     }
@@ -1869,18 +1943,22 @@ static void ReshapeInit(const std::vector<AnfNodePtr> &all_nodes) {
     if (prim->name() != RESHAPE) {
       continue;
     }
-    auto attrs = prim->attrs();
-    if (StrategyFound(attrs)) {
-      MS_LOG(EXCEPTION) << "Setting strategy for Reshape goes for nothing!";
-    }
-    MS_ASSERT(cnode->inputs().size() == RESHAPE_INPUT_SIZE);
-    auto prev_layout_ptr = FindPrevLayout(cnode->input(1));
+
+    bool is_input_param = false;
+    auto prev_layout_ptr = FindPrevLayout(cnode->input(1), &is_input_param);
     if (prev_layout_ptr) {
       auto reshape_info_ptr = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
       reshape_info_ptr->SetInputLayout(*prev_layout_ptr);
     }
+    auto attrs = prim->attrs();
+    if (StrategyFound(attrs) && !is_input_param) {
+      MS_LOG(EXCEPTION) << "Setting strategy for Reshape goes for nothing!";
+    }
+    MS_ASSERT(cnode->inputs().size() == RESHAPE_INPUT_SIZE);
+
     bool is_next_reshape = false;
-    auto next_layout_ptr = FindNextLayout(cnode, &is_next_reshape, -1);
+    mindspore::HashSet<AnfNodePtr> visit;
+    auto next_layout_ptr = FindNextLayout(cnode, &is_next_reshape, &visit, -1);
     if (next_layout_ptr) {
       auto reshape_info_ptr = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
       reshape_info_ptr->SetOutputLayout(*next_layout_ptr);
@@ -2085,7 +2163,6 @@ static void StepReplace(const std::vector<AnfNodePtr> &all_nodes) {
       }
 
       OperatorInfoPtr distribute_operator = GetDistributeOperator(cnode);
-      MS_EXCEPTION_IF_NULL(distribute_operator);
       // StepReplace
       MS_EXCEPTION_IF_NULL(distribute_operator);
       auto replace_op = distribute_operator->replace_op();
@@ -2528,11 +2605,12 @@ static void HandleForwardMakeTupleAndMakeList(const std::vector<AnfNodePtr> &all
     }
     auto make_tuple_list_next_cnode = make_tuple_list_next_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(make_tuple_list_next_cnode);
-    OperatorInfoPtr op_info = GetDistributeOperator(make_tuple_list_next_cnode);
-    if (op_info == nullptr) {
-      MS_LOG(INFO) << "The cnode has not operator info: " << GetPrimName(make_tuple_list_next_cnode);
+    if (!IsSomePrimitiveList(make_tuple_list_next_cnode, INPUT_IS_TUPLE_OR_LIST_OPS)) {
       continue;
     }
+
+    OperatorInfoPtr op_info = GetDistributeOperator(make_tuple_list_next_cnode);
+    MS_EXCEPTION_IF_NULL(op_info);
     cnode->set_user_data<OperatorInfo>(op_info);
   }
 }
@@ -2554,8 +2632,14 @@ static void ReorderForPipelineSplit(const FuncGraphPtr &root, const FuncGraphMan
                                     int64_t pipeline_stages) {
   if (!root->has_flag(BACKWARD) && pipeline_stages > 1) {
     root->set_flag(BACKWARD, true);
+    auto parallel_context = parallel::ParallelContext::GetInstance();
     if (IsTraining(manager)) {
-      Reorder(root);
+      if (parallel_context->enable_fold_pipeline()) {
+        MS_LOG(INFO) << "Begin Fold Pipeline Reorder. ";
+        FoldPipelineReorder(root);
+      } else {
+        Reorder(root);
+      }
     } else {
       ReorderForPredict(root, manager);
     }
@@ -2565,11 +2649,12 @@ static void ReorderForPipelineSplit(const FuncGraphPtr &root, const FuncGraphMan
 static void ReorderForGradAccumulation(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
   if (!root->has_flag(BACKWARD) && ParallelContext::GetInstance()->grad_accumulation_step() > 1) {
     root->set_flag(BACKWARD, true);
-    const auto &cell_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
-    const bool enable_cell_reuse = cell_reuse_env == "1" || cell_reuse_env == "2";
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    const auto cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
     DumpGraph(root, "before_reorder");
     if (IsTraining(manager)) {
-      if (enable_cell_reuse) {
+      if (cell_reuse) {
         TagMicroBatchBpEndInCellShare(root, manager);
       }
       std::unordered_map<int64_t, std::vector<CNodePtr>> forward_start;
@@ -2613,10 +2698,11 @@ static void MicroBatchPreProcess(const FuncGraphPtr &root, const FuncGraphManage
   }
   TagMicroBatchStart(manager, all_nodes);
   TagMicroBatchEnd(manager, all_nodes);
-  const auto &cell_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
-  const bool enable_cell_reuse = cell_reuse_env == "1" || cell_reuse_env == "2";
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  const auto no_cell_reuse = context->CellReuseLevel() == CellReuseLevel::kNoCellReuse;
   bool enable_grad_accu = ParallelContext::GetInstance()->grad_accumulation_step() > 1;
-  if (!enable_cell_reuse && enable_grad_accu) {
+  if (no_cell_reuse && enable_grad_accu) {
     TagMicroBatchBpEndPrim(root);
     TagMicroBatchBpEnd(root);
   }
@@ -2942,8 +3028,8 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
     // extract shape and strategy, set operator_info
     ExtractInformation(all_nodes);
-    ReshapeInit(all_nodes);
   }
+  ReshapeInit(all_nodes);
 
   SetCastForParamNotRecompute(all_nodes);
 

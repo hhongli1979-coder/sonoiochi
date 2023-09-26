@@ -31,6 +31,9 @@
 #include "ops/cast.h"
 #include "ops/multinomial.h"
 #include "ops/one_hot.h"
+#include "ops/affine_grid.h"
+#include "ops/reverse_v2.h"
+#include "ops/transpose.h"
 #include "include/errorcode.h"
 #include "nnacl/op_base.h"
 #include "tools/common/tensor_util.h"
@@ -343,9 +346,6 @@ STATUS AdjustResize(bool *need_update_manager, const CNodePtr &cnode) {
     MS_LOG(ERROR) << "cnode is invalid.";
     return lite::RET_ERROR;
   }
-  if (resize_prim->GetAttr(ops::kCoordinateTransformMode) == nullptr) {
-    return lite::RET_OK;
-  }
   if (cnode->inputs().size() == opt::kInputSizeFour) {
     auto new_input = cnode->inputs();
     new_input.erase(new_input.begin() + opt::kInputIndexTwo);
@@ -455,7 +455,8 @@ STATUS AdjustGatherD(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_CHECK_TRUE_RET(prim != nullptr, RET_ERROR);
   MS_CHECK_TRUE_RET(prim->GetAttr(ops::kDims) != nullptr, RET_ERROR);
   int32_t dim_val = GetValue<int32_t>(prim->GetAttr(ops::kDims));
-  auto dim_parameter_ptr = mindspore::opt::BuildIntValueParameterNode(func_graph, dim_val, "dim");
+  auto dim_parameter_ptr =
+    mindspore::opt::BuildIntValueParameterNode(func_graph, dim_val, cnode->fullname_with_scope() + "_dim");
   MS_CHECK_TRUE_RET(dim_parameter_ptr != nullptr, RET_ERROR);
   auto attr_index = cnode->input(THIRD_INPUT);
   MS_ASSERT(attr_index != nullptr);
@@ -483,20 +484,7 @@ STATUS AdjustROIAlign(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
     MS_LOG(ERROR) << "Create cast node failed.";
     return RET_ERROR;
   }
-  std::string batch_shape = cast_node->Shape()->ToString();
-
-  batch_shape.erase(std::remove(batch_shape.begin(), batch_shape.end(), '('), batch_shape.end());
-  batch_shape.erase(std::remove(batch_shape.begin(), batch_shape.end(), ')'), batch_shape.end());
-
-  int batch_shape_num;
-  try {
-    batch_shape_num = std::stoi(batch_shape);
-  } catch (const std::exception &e) {
-    MS_LOG(ERROR) << "Get shape of batch_indices failed. " << e.what();
-    return RET_ERROR;
-  }
-
-  std::vector<int> shape = {batch_shape_num, 1};
+  std::vector<int> shape = {-1, 1};
   auto new_reshape_node = opt::GenReshapeNode(func_graph, cast_node, shape, cnode->fullname_with_scope() + "_Reshape");
   if (new_reshape_node == nullptr) {
     MS_LOG(ERROR) << "Create reshape node failed.";
@@ -646,8 +634,6 @@ bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph, const converter::Co
       status = AdjustMultinomial(func_graph, cnode, &need_update_manager);
     } else if (opt::CheckPrimitiveType(node, prim::kPrimOneHot)) {
       status = AdjustOneHot(func_graph, cnode);
-    } else {
-      continue;
     }
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
       MS_LOG(ERROR) << "adjust input pass is failed.";

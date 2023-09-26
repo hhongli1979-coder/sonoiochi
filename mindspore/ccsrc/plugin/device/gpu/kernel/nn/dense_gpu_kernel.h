@@ -58,6 +58,13 @@ class DenseGpuKernelMod : public NativeGpuKernelMod {
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:
+  void ResetSize();
+  void ResetWorkspace();
+  void ResetResource();
+
+  template <typename T>
+  cudaError_t FillBias(T *src, T *dst, cudaStream_t stream);
+
   template <typename T, typename S>
   bool LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs, void *stream_ptr);
@@ -74,6 +81,7 @@ class DenseGpuKernelMod : public NativeGpuKernelMod {
   int ldb_{0};
   int ldc_{0};
   std::string kernel_name_;
+  bool is_empty_tensor_ = false;
 
   cublasHandle_t handle_{nullptr};
   cudaDataType_t dtype_a_{CUDA_R_32F};
@@ -87,6 +95,11 @@ class DenseGpuKernelMod : public NativeGpuKernelMod {
   cublasGemmAlgo_t algo_{CUBLAS_GEMM_DEFAULT};
 
   bool has_bias_{true};
+  bool need_cast_{false};
+  size_t x_size_{0};
+  size_t w_size_{0};
+  size_t b_size_{0};
+  size_t out_size_{0};
 };
 }  // namespace kernel
 }  // namespace mindspore

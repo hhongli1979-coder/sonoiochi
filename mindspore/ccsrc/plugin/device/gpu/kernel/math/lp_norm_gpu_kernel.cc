@@ -123,7 +123,7 @@ int LpNormGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::
   output_stride_.resize(output_axis_.size());
   output_stride_[output_stride_.size() - 1] = 1;
   for (int i = static_cast<int>(output_stride_.size() - 2); i >= 0; --i) {
-    output_stride_[i] = output_stride_[i + 1] * output_shape_[i + 1];
+    output_stride_[i] = output_stride_[i + 1] * input_shape_[output_axis_[i + 1]];
   }
   output_elements_ = std::accumulate(output_shape_.begin(), output_shape_.end(), size_t(1), std::multiplies<size_t>());
   InitWorkSpaceSizeList();

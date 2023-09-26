@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import os
+
 import platform
 import numpy as np
 import pytest
@@ -65,7 +65,7 @@ def func_with_dtype(ms_dtype, np_dtype):
     assert np.allclose(x.asnumpy(), expect.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_pyfunc_single_output():
@@ -75,7 +75,6 @@ def test_pyfunc_single_output():
     Expectation: the result match with numpy result
     """
     context.set_context(mode=context.GRAPH_MODE, device_target='GPU')
-    os.environ['MS_AUTO_DYNAMIC_SHAPE_ENABLE'] = "0"
     func_with_dtype(ms.float16, np.float16)
     func_with_dtype(ms.float32, np.float32)
     func_with_dtype(ms.float64, np.float64)
@@ -83,7 +82,7 @@ def test_pyfunc_single_output():
     func_with_dtype(ms.int64, np.int64)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_pyfunc_multi_output():
@@ -117,7 +116,7 @@ class PyFuncGraph(nn.Cell):
         return self.func(x1, x2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_pyfunc_no_output():
@@ -143,7 +142,7 @@ def test_pyfunc_no_output():
     assert np.allclose(net_output, expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_pyfunc_scalar():
@@ -165,7 +164,7 @@ def test_pyfunc_scalar():
     assert np.allclose(x.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_pyfunc_pynative():

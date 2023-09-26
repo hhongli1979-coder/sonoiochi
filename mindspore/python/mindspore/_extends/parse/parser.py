@@ -24,6 +24,7 @@ import re
 import hashlib
 import inspect
 import types
+from collections import namedtuple
 from typing import NamedTuple
 from textwrap import dedent
 import numpy
@@ -43,7 +44,7 @@ from mindspore.common import mutable
 from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore._checkparam import is_stub_tensor
 from mindspore.ops._tracefunc import _PackSourceBuilder
-from .namespace import Namespace, CellNamespace, ClosureNamespace, ClassMemberNamespace, ClassAttrNamespace
+from .namespace import Namespace, CellNamespace, ClosureNamespace, ClassMemberNamespace
 from .resources import parse_object_map, ops_symbol_map, convert_object_map, convert_class_to_function_map, trope_ns
 from .resources import SYMBOL_UNDEFINE
 from ...common.api import _convert_python_data
@@ -122,8 +123,7 @@ _hybrid_type = (
 
 # Unsupported python builtin type in JIT Fallback.
 _fallback_unsupported_python_builtin_type = (
-    compile, eval, exec, input, open, delattr, setattr, super, staticmethod, classmethod, __import__,
-    memoryview, property,
+    compile, eval, exec
 )
 
 _modules_from_mindspore = (
@@ -522,14 +522,6 @@ def get_module_namespace(obj):
     return mod_namespace
 
 
-def get_class_attr_namespace_symbol(obj):
-    """Get class namespace."""
-    logger.debug("get class namespace, object: %r", obj)
-    class_namespace = ClassAttrNamespace(obj)
-    logger.debug("class namespace: %r", class_namespace)
-    return class_namespace
-
-
 def get_class_member_namespace_symbol(obj):
     """Get obj class member type."""
     logger.debug("get class instance namespace, object: %r", obj)
@@ -613,6 +605,12 @@ def convert_to_ms_csrtensor(data):
 def convert_to_ms_cootensor(data):
     """Convert C++ cootensor to mindspore cootensor."""
     return COOTensor(coo_tensor=data)
+
+
+def convert_to_namedtuple(type_name, key_sequeue, value_sequeue):
+    """Convert C++ namedtuple to python object namedtuple."""
+    logger.debug(f"type_name: {type_name}, key_sequeue: {key_sequeue}, value_sequeue: {value_sequeue}")
+    return namedtuple(type_name, [*key_sequeue])(*value_sequeue)
 
 
 def get_object_description(obj, fname, fline):
@@ -771,14 +769,21 @@ def _convert_stub_tensor(data):
     if is_stub_tensor(data):
         return data.stub_sync()
     if isinstance(data, tuple):
+        # Skip namedtuple since its type is tuple.
+        if hasattr(data, "_fields"):
+            return data
         return tuple(_convert_stub_tensor(x) for x in data)
     if isinstance(data, list):
         # Keep the list object not change.
-        for _, input_data in enumerate(data):
-            input_data = _convert_stub_tensor(input_data)
+        for i in range(len(data)):
+            data[i] = _convert_stub_tensor(data[i])
         return data
     if isinstance(data, dict):
-        return dict((_convert_stub_tensor(key), _convert_stub_tensor(value)) for key, value in data.items())
+        # Keep the dict object not change.
+        keys = tuple(data.keys())
+        for key in keys:
+            data[_convert_stub_tensor(key)] = _convert_stub_tensor(data.pop(key))
+        return data
     return data
 
 
@@ -822,15 +827,9 @@ def get_script_id_attrs(script):
     return res
 
 
-def merge_global_params(global_dict):
-    """Merge the global parameter."""
-    logger.debug(f'merge global_dict: {global_dict}')
-    _global_params.update(global_dict)
-
-
 def get_global_params():
     """Get the global parameter."""
-    logger.debug(f'get global_dict: {_global_params}')
+    logger.debug(f"get global_dict: {_global_params}")
     return _global_params
 
 
@@ -943,10 +942,13 @@ class ThirdPartyLibraryChecker:
         """Check if value is from a third-party library."""
         if inspect.ismodule(value):
             module = value
-        elif inspect.isfunction(value) or inspect.ismethod(value):
+        elif (isinstance(value, types.FunctionType) and not hasattr(value, "__jit_function__")) or \
+            (isinstance(value, types.MethodType) and not hasattr(value.__func__, "__jit_function__")):
             if value in _convert_map():
                 return False
             module = inspect.getmodule(value)
+            if module is None:
+                return False
         else:
             return False
         return self.get_module_source_location(module) == MODULE_FROM_THIRDPARTY
@@ -961,12 +963,12 @@ def is_from_third_party_library(value):
 
 
 def get_const_abs(obj):
-    """get absolute value of const object."""
+    """Get absolute value of const object."""
     return abs(obj)
 
 
 def get_const_round(obj):
-    """get round value of const object."""
+    """Get round value of const object."""
     if isinstance(obj, tuple):
         val = obj[0]
         point_num = obj[1]
@@ -975,7 +977,7 @@ def get_const_round(obj):
 
 
 def get_const_len(obj):
-    """get the length of const object."""
+    """Get the length of const object."""
     return len(obj)
 
 
@@ -1029,6 +1031,8 @@ class Parser:
             if value == item:
                 logger.debug(f"Found unsupported internal type: '{value}'.")
                 return True
+        if ms_adapter_registry.is_registered and value == ms_adapter_registry.tensor:
+            return True
         return False
 
     @staticmethod
@@ -1139,7 +1143,11 @@ class Parser:
         """Get mindspore builtin namespace and symbol."""
         if var in self.closure_namespace:
             logger.debug(f"Found '{var}' in closure_namespace {self.closure_namespace.__str__()}.")
-            return self.closure_namespace, var
+            try:
+                value = self.closure_namespace[var]
+                return self.closure_namespace, var, value
+            except UnboundLocalError:
+                return self.closure_namespace, var, None
         if var in self.global_namespace:
             logger.debug(f"Found '{var}' in global_namespace {self.global_namespace.__str__()}.")
             value = self.global_namespace[var]
@@ -1152,7 +1160,42 @@ class Parser:
             return support_info
 
         logger.debug(f"The name '{var}' is an undefined symbol.")
-        return None, None
+        return None, None, None
+
+    def check_third_party_library_side_effect(self, var, attr):
+        """Check if value is from a third-party library."""
+        logger.debug(f"var '{var}'.")
+        logger.debug(f"attr '{attr}'.")
+        side_effect_attrs = {
+            "numpy": {"load", "save", "savez", "savez_compressed", "loadtxt", "savetxt", "genfromtxt", "fromregex",
+                      "fromstring", "tofile", "memmap", "open_memmap", "open", "exists", "abspath", "DataSource",
+                      "format"},
+            "pandas": {"read_csv", "to_csv", "read_excel", "to_excel", "read_json", "to_json", "read_html", "to_html",
+                       "read_sql", "to_sql", "read_feather", "to_feather", "read_parquet", "to_parquet", "read_pickle",
+                       "to_pickle"},
+            "scipy": {"loadmat", "savemat"},
+            "csv": {"reader", "writer"},
+            "json": {"load", "loads", "dump", "dumps"},
+            "pickle": {"load", "loads", "dump", "dumps"},
+            "h5py": {"File", "Group", "Dataset"},
+            "os": {"listdir", "isfile", "exists", "isdir", "mkdir", "remove", "rmdir", "symlink", "rename"},
+            "shutil": {"copy", "copy2", "copytree", "move", "rmtree"},
+            "pathlib": {"Path", "mkdir", "rmdir", "unlink", "rename", "symlink_to"},
+            "glob": {"glob", "iglob"},
+            "zipfile": {"zipfile", "ZipFile", "write", "extractall"},
+            "troubleshooter": {"save", "load"}}
+        if var in self.global_namespace:
+            logger.debug(f"Found '{var}' in global_namespace {self.global_namespace.__str__()}.")
+            value = self.global_namespace[var]
+            value_str = value.__name__ if hasattr(value, '__name__') else str(value)
+            logger.debug(f"value: {type(value)}, '{value_str}', hasattr(__name__): {hasattr(value, '__name__')}.")
+            value = self.get_convert_object_for_mutable(value)
+            if is_from_third_party_library(value):
+                logger.debug(f"value: '{value}' is from third party library.")
+                # pylint: disable=get-dict-value-exception
+                if value_str in side_effect_attrs and attr in side_effect_attrs[value_str]:
+                    return True
+        return False
 
     def analyze_super(self, class_type_node, subclass_instance):
         """Analyze super and return a class instance."""

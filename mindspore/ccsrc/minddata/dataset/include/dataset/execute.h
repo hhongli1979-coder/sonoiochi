@@ -26,7 +26,7 @@
 #include "include/api/types.h"
 #include "include/dataset/constants.h"
 #include "include/dataset/transforms.h"
-#if (defined(WITH_BACKEND) || defined(ENABLE_ACL)) && defined(ASCEND910B)
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 #endif
@@ -169,7 +169,7 @@ class DATASET_API Execute {
   struct ExtraInfo;
   std::shared_ptr<ExtraInfo> info_;
 
-#if (defined(WITH_BACKEND) || defined(ENABLE_ACL)) && defined(ASCEND910B)
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
   // Ascend910B
   device::DeviceContext *device_context_;
   size_t stream_id_;

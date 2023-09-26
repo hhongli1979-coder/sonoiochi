@@ -44,6 +44,7 @@ namespace ops {
 namespace {
 abstract::TupleShapePtr SparseSoftmaxCrossEntropyWithLogitsV2InferShape(
   const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   auto features_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto labels_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
@@ -60,7 +61,8 @@ abstract::TupleShapePtr SparseSoftmaxCrossEntropyWithLogitsV2InferShape(
 
   auto loss_shape = labels_shape;
   auto backprop_shape = features_shape;
-  abstract::ShapePtr loss_shape_ptr, backprop_shape_ptr;
+  abstract::ShapePtr loss_shape_ptr;
+  abstract::ShapePtr backprop_shape_ptr;
   loss_shape_ptr = std::make_shared<abstract::Shape>(loss_shape);
   backprop_shape_ptr = std::make_shared<abstract::Shape>(backprop_shape);
   return std::make_shared<abstract::TupleShape>(
@@ -69,11 +71,13 @@ abstract::TupleShapePtr SparseSoftmaxCrossEntropyWithLogitsV2InferShape(
 
 TuplePtr SparseSoftmaxCrossEntropyWithLogitsV2InferType(const PrimitivePtr &primitive,
                                                         const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
   auto features_type = input_args[kInputIndex0]->BuildType();
   auto labels_type = input_args[kInputIndex1]->BuildType();
   const std::set<TypePtr> valid_features_types = {kFloat16, kFloat32};
   const std::set<TypePtr> valid_labels_types = {kInt32, kInt64};
-  std::map<std::string, TypePtr> features_args, labels_args;
+  std::map<std::string, TypePtr> features_args;
+  std::map<std::string, TypePtr> labels_args;
   (void)features_args.emplace("logits_type(features_type)", features_type);
   (void)labels_args.emplace("labels_type", labels_type);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(features_args, valid_features_types, primitive->name());

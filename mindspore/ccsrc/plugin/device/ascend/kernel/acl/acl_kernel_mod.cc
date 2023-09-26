@@ -52,9 +52,9 @@ tensor::TensorPtr GetDependValueTensor(const AddressPtr &address, const TypeId t
       MS_LOG(EXCEPTION) << "aclrtMemcpyAsync depend tensor failed! tensor size is " << tensor->Size()
                         << " and address size is " << address->size;
     }
-    auto sync_status = rtStreamSynchronize(stream_ptr);
-    if (sync_status != RT_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "rtStreamSynchronize depend tensor failed! tensor size is " << tensor->Size()
+    auto sync_status = aclrtSynchronizeStreamWithTimeout(stream_ptr, -1);
+    if (sync_status != ACL_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "aclrtSynchronizeStreamWithTimeout depend tensor failed! tensor size is " << tensor->Size()
                         << " and address size is " << address->size;
     }
     return tensor;
@@ -234,6 +234,8 @@ bool AclKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vect
       }
     }
     need_convert_host_tensor_ = false;
+    // need recreate converter when first launch in static shape.
+    CreateAclConverter();
   }
 
   MS_EXCEPTION_IF_NULL(converter_);
@@ -260,20 +262,30 @@ void AclKernelMod::SetDeviceInfo(const std::vector<std::string> &input_device_fo
     MS_LOG(INTERNAL_EXCEPTION) << "Acl kernel's output size is not equal with format's size:"
                                << output_device_formats.size() << " and type's size:" << output_device_types.size();
   }
+
+  if (primitive_ptr_ == nullptr && op_ != nullptr) {
+    primitive_ptr_ = op_->GetPrim();
+  }
+  auto in_def_flag =
+    primitive_ptr_ == nullptr ? true : transform::AclHelper::GetDefaultFormatFlagFromAttr(primitive_ptr_, true);
   input_params_.resize(input_device_formats.size());
   for (size_t i = 0; i < input_device_formats.size(); i++) {
     input_params_[i].data_type = input_device_types[i];
     input_params_[i].dev_format = input_device_formats[i];
-    input_params_[i].is_default = transform::AclHelper::CheckDefaultSupportFormat(input_device_formats[i]);
+    input_params_[i].is_default =
+      in_def_flag && transform::AclHelper::CheckDefaultSupportFormat(input_device_formats[i]);
     input_params_[i].type_size = GetTypeByte(TypeIdToType(input_params_[i].data_type));
   }
   input_size_list_.resize(input_device_formats.size(), 0);
 
+  auto out_def_flag =
+    primitive_ptr_ == nullptr ? true : transform::AclHelper::GetDefaultFormatFlagFromAttr(primitive_ptr_, false);
   output_params_.resize(output_device_formats.size());
   for (size_t i = 0; i < output_device_formats.size(); i++) {
     output_params_[i].data_type = output_device_types[i];
     output_params_[i].dev_format = output_device_formats[i];
-    output_params_[i].is_default = transform::AclHelper::CheckDefaultSupportFormat(output_device_formats[i]);
+    output_params_[i].is_default =
+      out_def_flag && transform::AclHelper::CheckDefaultSupportFormat(output_device_formats[i]);
     output_params_[i].type_size = GetTypeByte(TypeIdToType(output_params_[i].data_type));
   }
   output_size_list_.resize(output_device_formats.size(), 0);

@@ -17,7 +17,6 @@
 #include "pipeline/pynative/forward/do_infer.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "frontend/operator/ops_front_infer_function.h"
-#include "backend/operator/ops_backend_infer_function.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/profiler.h"
 #include "ops/nn_op_name.h"
@@ -171,7 +170,7 @@ void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) cons
   if (op_run_info->base_op_run_info.abstract == nullptr) {
     if (prim->name() == kPackFuncOpName) {
       const auto &func_graph =
-        expander::ExpandPackFunc(prim, op_run_info->op_grad_info->input_abs, op_run_info->requires_grad);
+        expander::ExpandPackFuncPynative(prim, op_run_info->op_grad_info->input_abs, op_run_info->requires_grad);
       MS_EXCEPTION_IF_NULL(func_graph);
       op_run_info->base_op_run_info.abstract = func_graph->output()->abstract();
       prim->set_attr("recent_graph", func_graph);
@@ -188,8 +187,16 @@ void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) cons
 void InferOperation::DoInfer(const FrontendOpRunInfoPtr &op_run_info) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeInfer,
                                      op_run_info->base_op_run_info.op_name, true);
+  if (op_run_info->is_view_op) {
+    if (op_run_info->requires_grad) {
+      SetInputAbstract(op_run_info);
+    }
+    return;
+  }
   SetInputAbstract(op_run_info);
-  InferOutputAbstract(op_run_info);
+  if (!op_run_info->is_view_op) {
+    InferOutputAbstract(op_run_info);
+  }
 }
 
 void InferOperation::SetInputAbstract(const FrontendOpRunInfoPtr &op_run_info) {
@@ -372,6 +379,12 @@ void InferOperation::SaveSpecifiedOutputToCache(const std::string &op_name, cons
 
 void InferOperation::SetNodeAbsCacheById(const std::string &id, const abstract::AbstractBasePtr &abs) {
   SetNodeAbsById(id, PyNativeAlgo::Common::SetAbstractValueToAnyValue(abs));
+}
+
+void InferOperation::UpdateNodeAbsCacheById(const std::string &id, const abstract::AbstractBasePtr &abs) {
+  std::unique_lock lock(abs_mutex_);
+  (void)node_abs_cache_.erase(id);
+  node_abs_cache_[id] = abs;
 }
 
 AbstractBasePtr InferOperation::GetNodeAbsById(const std::string &id) const {

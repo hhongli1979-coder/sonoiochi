@@ -16,8 +16,10 @@
 import pytest
 import numpy as np
 
+from mindspore import ops
 from mindspore import Tensor, jit, context
 from mindspore.common import mutable
+from mindspore.ops.composite import GradOperation
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -42,7 +44,7 @@ def test_sequence_in_with_irregular_sequence():
     assert foo()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -62,7 +64,7 @@ def test_sequence_in_with_irregular_sequence_2():
     assert not foo()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -102,7 +104,7 @@ def test_sequence_in_with_nested_sequence():
     assert foo()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -121,7 +123,7 @@ def test_sequence_in_with_nested_sequence_2():
     assert not foo(Tensor([1, 2, 3]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -161,7 +163,7 @@ def test_sequence_mul_with_irregular_sequence():
     assert ret == ((1, 1), 1, ["m", "n"], (1, 1), 1, ["m", "n"])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -182,7 +184,7 @@ def test_sequence_mul_with_irregular_sequence_2():
     assert ret == [(1, 1), 1, ["m", "n"], (1, 1), 1, ["m", "n"]]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -276,6 +278,58 @@ def test_sequence_mul_used_in_operator():
 
 
 @pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_ops_with_sequence_of_any_input():
+    """
+    Feature: Enable sequence operations with nested or irregular inputs.
+    Description: Sequence operations with nested or irregular inputs should be converted to PyExecute.
+    Expectation: No exception.
+    """
+    class Container():
+        def __init__(self):
+            self.x = Tensor([1])
+
+    obj = Container()
+
+    @jit
+    def foo(x):
+        m = [x, obj.x]
+        return ops.addn(m)
+
+    ret = foo(Tensor([0]))
+    assert ret == Tensor([1])
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_ops_with_sequence_of_any_input_2():
+    """
+    Feature: Enable sequence operations with nested or irregular inputs.
+    Description: Sequence operations with nested or irregular inputs should be converted to PyExecute.
+    Expectation: No exception.
+    """
+    class Container():
+        def __init__(self):
+            self.x = Tensor([1])
+
+    obj = Container()
+
+    @jit
+    def foo(x):
+        m = (x, obj.x)
+        return ops.addn(m)
+
+    ret = foo(Tensor([0]))
+    assert ret == Tensor([1])
+
+
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -299,7 +353,7 @@ def test_sequence_compare_with_operation():
     assert not a4
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -323,7 +377,7 @@ def test_sequence_compare_with_operation_2():
     assert not a4
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -347,7 +401,7 @@ def test_sequence_compare_with_operation_3():
     assert not a4
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -373,7 +427,7 @@ def test_sequence_compare_with_operation_4():
     assert not a4
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -439,7 +493,7 @@ def test_sequence_count_with_operation():
     assert ret == 2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -460,7 +514,7 @@ def test_sequence_count_with_operation_2():
     assert ret == 2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -481,7 +535,7 @@ def test_sequence_count_with_operation_3():
     assert ret == 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -502,7 +556,7 @@ def test_sequence_count_with_operation_4():
     assert ret == 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -522,7 +576,7 @@ def test_sequence_count_with_operation_5():
     assert ret == 2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -562,7 +616,7 @@ def test_sequence_index_with_operation():
     assert ret == 0
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -582,7 +636,7 @@ def test_sequence_index_with_operation_2():
     assert ret == 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -603,7 +657,7 @@ def test_sequence_index_with_operation_3():
     assert ret == 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -625,7 +679,7 @@ def test_sequence_index_with_operation_4():
     assert ret == 0
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -646,7 +700,7 @@ def test_sequence_index_with_operation_5():
     assert ret == 0
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -690,7 +744,7 @@ def test_sequence_getitem_with_tensor_index():
     assert ret2 == 3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -711,7 +765,7 @@ def test_sequence_getitem_with_tensor_index_2():
     assert np.all(ret2 == np.array([1, 2, 3, 4]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -730,3 +784,227 @@ def test_sequence_getitem_with_tensor_index_3():
     ret1, ret2 = foo(Tensor([3]), Tensor([2]))
     assert ret1 == Tensor([3])
     assert ret2 == Tensor([2])
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_sequence_getitem_with_index():
+    """
+    Feature: Enable sequence operations with nested or irregular inputs.
+    Description: Sequence operations with nested or irregular inputs should be converted to PyExecute.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x, y):
+        m = [(x, y), "1", x, np.array([0])]
+        n1 = mutable(0)
+        n2 = mutable(1)
+        n3 = mutable(2)
+        n4 = mutable(3)
+        return m[n1], m[n2], m[n3], m[n4]
+
+
+    ret = foo(Tensor([3]), Tensor([2]))
+    assert isinstance(ret, tuple)
+    assert len(ret) == 4
+    assert ret[0] == (Tensor([3]), Tensor([2]))
+    assert ret[1] == "1"
+    assert ret[2] == Tensor([3])
+    assert ret[3] == np.array([0])
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_sequence_getitem_with_index_2():
+    """
+    Feature: Enable sequence operations with nested or irregular inputs.
+    Description: Sequence operations with nested or irregular inputs should be converted to PyExecute.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        m = (x.asnumpy(), "abcd", x+1, np.array([1, 2, 3, 4]))
+        n1 = mutable(0)
+        n2 = mutable(1)
+        n3 = mutable(2)
+        n4 = mutable(3)
+        return m[n1], m[n2], m[n3], m[n4]
+
+
+    ret = foo(Tensor([4, 3, 2, 1]))
+    assert isinstance(ret, tuple)
+    assert len(ret) == 4
+    assert np.all(ret[0] == np.array([4, 3, 2, 1]))
+    assert ret[1] == "abcd"
+    assert np.all(ret[2].asnumpy() == np.array([5, 4, 3, 2]))
+    assert np.all(ret[3] == np.array([1, 2, 3, 4]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_sequence_getitem_with_slice():
+    """
+    Feature: Enable sequence operations with nested or irregular inputs.
+    Description: Sequence operations with nested or irregular inputs should be converted to PyExecute.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        m = (x.asnumpy(), "abcd", x+1, np.array([1, 2, 3, 4]))
+        n1 = mutable(0)
+        return m[n1:3:2]
+
+
+    ret = foo(Tensor([4, 3, 2, 1]))
+    assert isinstance(ret, tuple)
+    assert len(ret) == 2
+    assert np.all(ret[0] == np.array([4, 3, 2, 1]))
+    assert np.all(ret[1].asnumpy() == np.array([5, 4, 3, 2]))
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_sequence_getitem_with_slice_2():
+    """
+    Feature: Enable sequence operations with nested or irregular inputs.
+    Description: Sequence operations with nested or irregular inputs should be converted to PyExecute.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        m = [x.asnumpy(), "abcd", [1, x+1], np.array([1, 2, 3, 4])]
+        n1 = mutable(0)
+        return m[n1:3:2]
+
+
+    ret = foo(Tensor([4, 3, 2, 1]))
+    assert isinstance(ret, list)
+    assert len(ret) == 2
+    assert np.all(ret[0] == np.array([4, 3, 2, 1]))
+    assert isinstance(ret[1], list)
+    assert len(ret[1]) == 2
+    assert ret[1][0] == 1
+    assert np.all(ret[1][1].asnumpy() == np.array([5, 4, 3, 2]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_sequence_ops_with_grad():
+    """
+    Feature: Enable sequence operations with nested or irregular inputs.
+    Description: Sequence operations with nested or irregular inputs should be converted to PyExecute.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        m = ("1", [1, 2], x, x+1, x)
+        return m.count(x)
+
+    x = Tensor([3])
+    grad = GradOperation()(foo)(x)
+    assert grad == Tensor([0])
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_sequence_ops_with_grad_2():
+    """
+    Feature: Enable sequence operations with nested or irregular inputs.
+    Description: Sequence operations with nested or irregular inputs should be converted to PyExecute.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        m = ("1", [1, 2], x, x+1, x)
+        return m.index(x)
+
+    x = Tensor([3])
+    grad = GradOperation()(foo)(x)
+    assert grad == Tensor([0])
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_sequence_ops_with_grad_3():
+    """
+    Feature: Enable sequence operations with nested or irregular inputs.
+    Description: Sequence operations with nested or irregular inputs should be converted to PyExecute.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        m = ("1", [1, 2], x, x+1, x)
+        return m[x]
+
+    x = Tensor([3])
+    grad = GradOperation()(foo)(x)
+    assert grad == Tensor([0])
+
+
+@pytest.mark.skip(reason="PyExecuteGradient with AbstractAny extra input")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_sequence_ops_with_grad_4():
+    """
+    Feature: Enable sequence operations with nested or irregular inputs.
+    Description: Sequence operations with nested or irregular inputs should be converted to PyExecute.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        m = ("1", [1, 2], x, x+1, x)
+        return m[x]
+
+    x = Tensor([3])
+    context.set_context(mode=context.PYNATIVE_MODE)
+    grad1 = GradOperation()(foo)(x)
+    context.set_context(mode=context.GRAPH_MODE)
+    grad2 = GradOperation()(foo)(x)
+    assert grad1 == grad2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_sequence_getitem_with_abstract_any_input():
+    """
+    Feature: Enable sequence operations with nested or irregular inputs.
+    Description: Sequence operations with nested or irregular inputs should be converted to PyExecute.
+    Expectation: No exception.
+    """
+    @jit
+    def foo():
+        x = ([2, 1], [5, 6], [3, 4])
+        x = mutable(x, True)
+        y = mutable(2)
+        z = mutable(0)
+        return x[y][z]
+
+    ret = foo()
+    assert ret == 3

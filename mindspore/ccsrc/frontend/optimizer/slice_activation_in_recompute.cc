@@ -267,14 +267,24 @@ void SpreadRecomputeDepend(const FuncGraphManagerPtr &manager, const std::vector
 }
 }  // namespace
 
+bool IsCurrentMicro(int64_t micro, int64_t current_micro) {
+  bool tmp_flag = true;
+  if (parallel::ParallelContext::GetInstance()->enable_fold_pipeline()) {
+    tmp_flag = (micro != current_micro);
+  } else {
+    tmp_flag = (micro > current_micro);
+  }
+  return tmp_flag;
+}
 void SliceRecomputedActivationNodes(const FuncGraphPtr &graph) {
   if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel &&
       parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
     return;
   }
-  static const auto graph_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
-  static const auto graph_reuse = (graph_reuse_env == "1" || graph_reuse_env == "2");
-  if (graph_reuse) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  const auto cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
+  if (cell_reuse) {
     return;
   }
   MS_EXCEPTION_IF_NULL(graph);
@@ -310,7 +320,7 @@ void SliceRecomputedActivationNodes(const FuncGraphPtr &graph) {
         MS_LOG(EXCEPTION) << "In pipeline parallel mode, cannot find 'micro' attributes in node.";
       }
       int64_t micro = GetValue<int64_t>(slice_allgather_node->GetPrimalAttr(parallel::MICRO));
-      if (micro > current_micro) {
+      if (IsCurrentMicro(micro, current_micro)) {
         if (current_micro != -1) {
           MS_LOG(INFO) << "Insert allgather depends, micro is: " << current_micro;
           InsertAllGatherDependWithMicroInterleaved(graph, stage_slice_allgathers);

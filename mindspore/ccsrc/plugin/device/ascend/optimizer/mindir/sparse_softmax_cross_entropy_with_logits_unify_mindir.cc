@@ -335,11 +335,11 @@ CNodePtr CreateTile(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_no
       tile_inputs = {NewValueNode(tile_primitive), mul_node->input(kIndex2), shape_node};
     } else {
       auto multiples = MakeValue(batch_size);
-      auto multiples_node = CreateValueNode(multiples, kNumberTypeInt64);
-      MS_EXCEPTION_IF_NULL(multiples_node);
+      std::vector<int64_t> multiples_v = {batch_size};
       auto kernel_graph = graph->cast<KernelGraphPtr>();
       MS_EXCEPTION_IF_NULL(kernel_graph);
-      kernel_graph->AddValueNodeToGraph(multiples_node);
+      auto multiples_node = CreateTensorInput(kernel_graph, NewValueNode(multiples_v));
+      MS_EXCEPTION_IF_NULL(multiples_node);
       tile_inputs = {NewValueNode(tile_primitive), mul_node->input(kIndex2), multiples_node};
     }
   }
@@ -512,8 +512,7 @@ CNodePtr CreateMulInput(const FuncGraphPtr &graph, const CNodePtr &mul_node, con
 }  // namespace
 
 std::vector<std::string> SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::MustExistPrimitiveName() const {
-  std::vector<std::string> ret;
-  ret.emplace_back(prim::kPrimSparseSoftmaxCrossEntropyWithLogits->name());
+  static std::vector<std::string> ret{prim::kPrimSparseSoftmaxCrossEntropyWithLogits->name()};
   return ret;
 }
 
@@ -693,9 +692,7 @@ const AnfNodePtr PynativeSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::Process
 }
 
 std::vector<std::string> PynativeGradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::MustExistPrimitiveName() const {
-  std::vector<std::string> ret;
-  ret.emplace_back(prim::kPrimSparseSoftmaxCrossEntropyWithLogits->name());
-  ret.emplace_back(prim::kPrimMul->name());
+  static std::vector<std::string> ret{prim::kPrimSparseSoftmaxCrossEntropyWithLogits->name(), prim::kPrimMul->name()};
   return ret;
 }
 
@@ -746,10 +743,8 @@ const AnfNodePtr PynativeGradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::Pro
 }
 
 std::vector<std::string> PynativeGradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIRV2::MustExistPrimitiveName() const {
-  std::vector<std::string> ret;
-  ret.emplace_back(prim::kPrimSparseSoftmaxCrossEntropyWithLogits->name());
-  ret.emplace_back(prim::kPrimCast->name());
-  ret.emplace_back(prim::kPrimMul->name());
+  static std::vector<std::string> ret{prim::kPrimSparseSoftmaxCrossEntropyWithLogits->name(), prim::kPrimCast->name(),
+                                      prim::kPrimMul->name()};
   return ret;
 }
 

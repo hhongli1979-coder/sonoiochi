@@ -784,6 +784,47 @@ void HandleParamExistCorrespondFrontendParam(const KernelGraphPtr &graph) {
     }
   }
 }
+
+bool NeedConvertValueNodeToParameter(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->backend_policy() != "ge") {
+    return false;
+  }
+  if (!node->isa<ValueNode>()) {
+    return false;
+  }
+  auto value_node = node->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto value = value_node->value();
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor->is_forward_output()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void ConvertValueNodeToParameter(const KernelGraphPtr &graph, const AnfNodePtr &node,
+                                 std::vector<ParameterPtr> *added_parameters) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(added_parameters);
+  auto graph_inputs = graph->MutableInputs();
+  MS_EXCEPTION_IF_NULL(graph_inputs);
+  auto new_parameter = graph->NewParameter(node->abstract());
+  new_parameter->IncreaseUsedGraphCount();
+  graph_inputs->push_back(new_parameter);
+
+  new_parameter->set_user_data(kForwardOutput, node->cast<ValueNodePtr>()->value());
+  graph->FrontBackendMapAdd(node, new_parameter);
+  (void)added_parameters->emplace_back(new_parameter);
+  MS_LOG(DEBUG) << "Replace ValueNode " << node->DebugString() << " with Parameter " << new_parameter->DebugString();
+}
 }  // namespace
 
 ParamInfoPtr GetParamDefaultValue(const AnfNodePtr &node) {
@@ -832,8 +873,11 @@ ValueNodePtr KernelGraphMgr::CreateNewValueNode(const AnfNodePtr &anf, KernelGra
       MS_LOG(INFO) << "Data sync for Tensor " << tensor->ToString();
     }
   }
-  auto new_value_node = graph->NewValueNode(value_node);
-  graph->FrontBackendMapAdd(anf, new_value_node);
+  auto new_value_node = value_node;
+  if (!graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
+    new_value_node = graph->NewValueNode(value_node);
+    graph->FrontBackendMapAdd(anf, new_value_node);
+  }
   graph->AddValueNodeToGraph(new_value_node);
   return new_value_node;
 }
@@ -873,6 +917,8 @@ void KernelGraphMgr::ClearGraph() {
 void KernelGraphMgr::InitInternalOutputParameter(const AnfNodePtr &out_node, const AnfNodePtr &parameter) const {
   MS_EXCEPTION_IF_NULL(out_node);
   MS_EXCEPTION_IF_NULL(parameter);
+  MS_LOG(DEBUG) << "parameter:" << parameter->DebugString()
+                << " abstract:" << (parameter->abstract() != nullptr ? parameter->abstract()->ToString() : "null");
   auto graph_id = GetGraphIdByNode(out_node);
   if (graph_id == kInvalidGraphId) {
     return;
@@ -913,6 +959,9 @@ void KernelGraphMgr::InitInternalOutputParameter(const AnfNodePtr &out_node, con
     // Update the kernel build info.
     auto format = AnfAlgo::GetOutputFormat(ref_real_node, ref_real_node_index);
     auto type = AnfAlgo::GetOutputDeviceDataType(ref_real_node, ref_real_node_index);
+    if (type == TypeId::kTypeUnknown) {
+      return;
+    }
     kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
     builder.SetOutputsDeviceType({type});
     builder.SetOutputsFormat({format});
@@ -956,7 +1005,7 @@ AnfNodePtr KernelGraphMgr::CreateParameterFromTuple(const AnfNodePtr &node, Kern
     const auto &parameter = parameters[i];
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
-    if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == true) {
+    if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
       // In control flow, if the input of the cnode is a call node, it will be processed as a make_tuple input,
       // which needs to be linked when processing the internal node.
       graph->CacheInternalParameterToFrontNode(parameter, {node, i});
@@ -996,6 +1045,7 @@ ParameterPtr KernelGraphMgr::CreateNewParameterFromParameter(const AnfNodePtr &a
   ParameterPtr new_parameter = nullptr;
   auto func_graph = anf->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
+  bool is_pynative_bprop_kernel_graph = graph->has_flag(kFlagIsPyNativeBpropKernelGraph);
   if (func_graph->manager() != nullptr && func_graph->exist_multi_target() &&
       graph->device_target() == device::DeviceType::kCPU) {
     auto iter = default_param_map_.find(anf);
@@ -1003,35 +1053,45 @@ ParameterPtr KernelGraphMgr::CreateNewParameterFromParameter(const AnfNodePtr &a
       new_parameter = iter->second;
     }
     if (new_parameter != nullptr) {
+      graph_inputs->push_back(new_parameter);
+      MS_LOG(DEBUG) << "create new parameter for parameter:" << anf->DebugString() << " for graph:" << graph->ToString()
+                    << " backend node:" << new_parameter->DebugString();
       return new_parameter;
     }
     TraceGuard trace_guard(std::make_shared<TraceCopy>(anf->debug_info()));
-    new_parameter = graph->NewParameter(anf->cast<ParameterPtr>());
+    new_parameter = anf->cast<ParameterPtr>();
+    if (!is_pynative_bprop_kernel_graph) {
+      new_parameter = graph->NewParameter(new_parameter);
+    }
     graph_inputs->push_back(new_parameter);
     valid_inputs->push_back(true);
     default_param_map_[anf] = new_parameter;
     return new_parameter;
   }
   // if parameter's python parameter has been exist a backend parameter, reuse the exist parameter
-  if (param_value != nullptr) {
-    new_parameter = param_value->parameter();
-  }
-  if (new_parameter == nullptr) {
-    TraceGuard trace_guard(std::make_shared<TraceCopy>(anf->debug_info()));
-    new_parameter = graph->NewParameter(anf->cast<ParameterPtr>());
-
-    auto input_node_iter = partial_parameters_map_.find(anf);
-    if (input_node_iter != partial_parameters_map_.end()) {
-      InitInternalOutputParameter(input_node_iter->second, new_parameter);
-    }
-
+  if (!is_pynative_bprop_kernel_graph) {
     if (param_value != nullptr) {
-      param_value->set_parameter(new_parameter);
+      new_parameter = param_value->parameter();
     }
+    if (new_parameter == nullptr) {
+      TraceGuard trace_guard(std::make_shared<TraceCopy>(anf->debug_info()));
+      new_parameter = graph->NewParameter(anf->cast<ParameterPtr>());
+
+      auto input_node_iter = partial_parameters_map_.find(anf);
+      if (input_node_iter != partial_parameters_map_.end()) {
+        InitInternalOutputParameter(input_node_iter->second, new_parameter);
+      }
+
+      if (param_value != nullptr) {
+        param_value->set_parameter(new_parameter);
+      }
+    }
+    new_parameter->IncreaseUsedGraphCount();
+  } else {
+    new_parameter = anf->cast<ParameterPtr>();
   }
-  new_parameter->IncreaseUsedGraphCount();
-  graph_inputs->push_back(new_parameter);
-  valid_inputs->push_back(true);
+  (void)graph_inputs->emplace_back(new_parameter);
+  (void)valid_inputs->emplace_back(true);
   return new_parameter;
 }
 
@@ -1057,6 +1117,18 @@ void KernelGraphMgr::GetCNodeInfo(const CNodePtr &cnode, std::vector<AnfNodePtr>
   }
 }
 
+ValueNodePtr KernelGraphMgr::GetChildGraph(KernelGraph *graph, const AnfNodePtr &child_func_graph) {
+  MS_EXCEPTION_IF_NULL(child_func_graph);
+  std::vector<KernelGraphPtr> all_graphs;
+  FuncGraphPtr child_graph = common::AnfAlgo::GetValueNodeFuncGraph(child_func_graph);
+  if (front_backend_graph_map_.find(child_graph.get()) == front_backend_graph_map_.end()) {
+    (void)ConstructKernelGraph(child_graph, &all_graphs, graph->device_target());
+  }
+  auto new_value_node = CreateValueNodeKernelGraph(child_func_graph, graph);
+  MS_EXCEPTION_IF_NULL(new_value_node);
+  return new_value_node;
+}
+
 void KernelGraphMgr::GetNewCNodeInputs(const CNodePtr &cnode, KernelGraph *graph, std::vector<AnfNodePtr> *cnode_inputs,
                                        mindspore::HashMap<AnfNodePtr, AnfNodePtr> *other_graph_cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
@@ -1068,31 +1140,41 @@ void KernelGraphMgr::GetNewCNodeInputs(const CNodePtr &cnode, KernelGraph *graph
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   const bool enable_ge = context->backend_policy() == "ge";
+  AnfNodePtr child_func_graph = nullptr;
+  std::vector<AnfNodePtr> params;
   // if has multiple depends,only select first depend as parameter
   for (size_t input_idx = 1; input_idx < origin_inputs.size(); input_idx++) {
     auto anf = origin_inputs[input_idx];
     MS_EXCEPTION_IF_NULL(anf);
     // anf has been created before
     if (graph->GetBackendAnfByFrontAnf(anf) != nullptr) {
-      (void)cnode_inputs->emplace_back(graph->GetBackendAnfByFrontAnf(anf));
+      (void)params.emplace_back(graph->GetBackendAnfByFrontAnf(anf));
       continue;
     } else if ((is_depend && input_idx > kRealInputIndexInDepend && !enable_ge)) {
-      cnode_inputs->push_back(NewValueNode(MakeValue(SizeToInt(input_idx))));
+      (void)params.emplace_back(graph->NewValueNode(std::make_shared<Tensor>(SizeToInt(input_idx))));
       continue;
     } else if (other_graph_cnode->find(anf) != other_graph_cnode->end()) {
-      cnode_inputs->push_back((*other_graph_cnode)[anf]);
+      (void)params.emplace_back((*other_graph_cnode)[anf]);
       continue;
     } else if (anf->isa<ValueNode>() && !IsValueNode<FuncGraph>(anf)) {
       // if input is a value node,
       auto new_value_node = CreateNewValueNode(anf, graph);
       if (new_value_node != nullptr) {
-        (void)cnode_inputs->emplace_back(new_value_node);
+        (void)params.emplace_back(new_value_node);
       }
       continue;
     } else if (anf->isa<Parameter>()) {
       auto new_parameter = CreateNewParameterFromParameter(anf, graph);
-      cnode_inputs->push_back(new_parameter);
+      MS_EXCEPTION_IF_NULL(new_parameter);
+      MS_LOG(DEBUG) << "Create new parameter:" << new_parameter->DebugString()
+                    << " by front parameter:" << anf->DebugString();
+      (void)params.emplace_back(new_parameter);
       graph->FrontBackendMapAdd(anf, new_parameter);
+      continue;
+    } else if (IsValueNode<FuncGraph>(anf) && cnode->HasPrimalAttr(kAttrNotCut)) {
+      MS_EXCEPTION_IF_CHECK_FAIL(input_idx == 1, "Graph input index is not 1, anf: " + anf->DebugString() +
+                                                   ", index: " + std::to_string(input_idx));
+      child_func_graph = anf;
       continue;
     } else {
       // the input node is a cnode from other graph
@@ -1100,15 +1182,26 @@ void KernelGraphMgr::GetNewCNodeInputs(const CNodePtr &cnode, KernelGraph *graph
       if (parameter_from_cnode == nullptr) {
         parameter_from_cnode = NewValueNode(MakeValue(SizeToLong(input_idx)));
       }
+      MS_EXCEPTION_IF_NULL(parameter_from_cnode);
+      MS_LOG(DEBUG) << "graph:" << graph->ToString() << " front node:" << anf->DebugString()
+                    << " abstract:" << (anf->abstract() != nullptr ? anf->abstract()->ToString() : "null")
+                    << " parameter:" << parameter_from_cnode->DebugString() << " abstract:"
+                    << (parameter_from_cnode->abstract() != nullptr ? parameter_from_cnode->abstract()->ToString()
+                                                                    : "null");
       if (parameter_from_cnode->isa<Parameter>() && IsPrimitiveCNode(anf, prim::kPrimLoad)) {
         auto para = parameter_from_cnode->cast<ParameterPtr>();
         auto load_cnode = anf->cast<CNodePtr>();
         para->set_name(load_cnode->fullname_with_scope());
       }
-      cnode_inputs->push_back(parameter_from_cnode);
+      (void)params.emplace_back(parameter_from_cnode);
       (*other_graph_cnode)[anf] = parameter_from_cnode;
     }
   }
+
+  if (child_func_graph != nullptr) {
+    (void)cnode_inputs->emplace_back(GetChildGraph(graph, child_func_graph));
+  }
+  (void)std::copy(params.begin(), params.end(), std::back_inserter(*cnode_inputs));
 }
 
 CNodePtr KernelGraphMgr::CreateNewCNode(const CNodePtr &cnode, KernelGraph *graph,
@@ -1479,7 +1572,9 @@ std::vector<AnfNodePtr> KernelGraphMgr::CreateSwitchOrPartialNode(const CNodePtr
       auto info = kernel_graph_partial_map_[sub_kernel_graph.get()];
       call_node->set_abstract(info.abstract);
       (void)cnode_inputs.emplace_back(info.sub_graph);
-      if (common::GetEnv("MS_DEV_CELL_REUSE") == "2") {
+      auto context = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(context);
+      if (context->CellReuseLevel() == CellReuseLevel::kLazyInline) {
         // call_graph and info.sub_graph need inline when cell reuse.
         sub_kernel_graph->set_need_inline(true);
         auto partial_sub_graph = AnfRuntimeAlgorithm::GetValueNodeKernelGraph(info.sub_graph);
@@ -1796,6 +1891,7 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
     graph->set_flag(kFlagEnableZeroCopyInGraph, true);
   }
   MS_LOG(INFO) << "Create graph: " << graph->graph_id();
+  graph->set_device_target(device_target);
   for (const auto &node : lst) {
     MS_EXCEPTION_IF_NULL(node);
     MS_LOG(DEBUG) << "Start create new cnode, node = " << node->DebugString();
@@ -1804,9 +1900,12 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
     }
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    graph->set_device_target(device_target);
     // create a new cnode object
-    auto new_cnode = CreateNewCNode(cnode, graph.get(), &other_graph_cnode);
+    auto primitive_input = cnode->input(kAnfPrimitiveIndex);
+    auto new_cnode = (IsPrimitiveCNode(primitive_input, prim::kPrimSwitch) && cnode->HasPrimalAttr(kAttrNotCut))
+                       ? CreateNewCNode(cnode, graph.get())
+                       : CreateNewCNode(cnode, graph.get(), &other_graph_cnode);
+
     MS_EXCEPTION_IF_NULL(new_cnode);
     new_cnode->set_abstract(cnode->abstract());
     new_cnode->set_scope(cnode->scope());
@@ -1871,7 +1970,9 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
   MS_EXCEPTION_IF_NULL(all_out_graph);
   auto node_list = TopoSort(func_graph->get_return());
   MS_EXCEPTION_IF_NULL(graph);
-  if (func_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE) && common::GetEnv("MS_DEV_CELL_REUSE") == "2") {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (func_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE) && context->CellReuseLevel() == CellReuseLevel::kLazyInline) {
     MS_LOG(INFO) << "Need backend inline: " << graph->graph_id();
     graph->set_need_inline(true);
   }
@@ -1887,6 +1988,9 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
     graph_inputs->push_back(new_parameter);
     graph->FrontBackendMapAdd(node, new_parameter);
   }
+
+  std::vector<ParameterPtr> added_parameters;
+
   for (const auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<Parameter>()) {
@@ -1895,6 +1999,10 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
     MS_LOG(DEBUG) << "Start create new node, node = " << node->DebugString();
     // Create value node
     if (node->isa<ValueNode>()) {
+      if (NeedConvertValueNodeToParameter(node)) {
+        ConvertValueNodeToParameter(graph, node, &added_parameters);
+        continue;
+      }
       // Create common value node
       if (!IsValueNode<FuncGraph>(node)) {
         (void)CreateNewValueNode(node, graph.get());
@@ -1919,6 +2027,13 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
   }
 
   AddParameterToGraphInputs(func_graph->parameters(), graph.get());
+  // Add ValueNode-Parameter to graph.
+  auto graph_inputs = graph->MutableInputs();
+  MS_EXCEPTION_IF_NULL(graph_inputs);
+  for (auto &parameter : added_parameters) {
+    (void)graph_inputs->emplace_back(parameter);
+  }
+
   FuncGraphManagerPtr manager = MakeManager({graph});
   graph->SetInputNodes();
   SetInputNodeUsage(graph, manager);
@@ -2283,7 +2398,7 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructKernelGraph(std::vector<Ke
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->CanDump(kIntroductory)) {
-    for (auto iter : graphs_) {
+    for (const auto &iter : graphs_) {
       auto dump_name = std::string("loaded_") + iter.second->ToString() + ".ir";
       DumpIR(dump_name, iter.second);
     }
@@ -2571,9 +2686,14 @@ CNodePtr KernelGraphMgr::ConstructOutput(const AnfNodePtrList &outputs, const st
 KernelGraphPtr KernelGraphMgr::NewKernelGraph() {
   auto graph = std::make_shared<KernelGraph>();
   MS_EXCEPTION_IF_NULL(graph);
-  graph->set_graph_id(graph_sum_);
-  graphs_[graph_sum_++] = graph;
+  SetKernelGraphId(graph);
   return graph;
+}
+
+void KernelGraphMgr::SetKernelGraphId(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  kernel_graph->set_graph_id(graph_sum_);
+  graphs_[graph_sum_++] = kernel_graph;
 }
 
 void KernelGraphMgr::UnifyMindIR(const KernelGraphPtr &graph) { opt::CommonUnifyMindIR(graph); }

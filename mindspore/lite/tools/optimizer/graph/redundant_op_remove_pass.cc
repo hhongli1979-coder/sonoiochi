@@ -406,7 +406,7 @@ int RemoveRedundantOpPass::RemoveInvalidTransposeOp(const AnfNodePtr &anf_node, 
     return lite::RET_NO_CHANGE;
   }
   auto index_node = cnode->inputs()[kInputIndexTwo]->cast<ParameterPtr>();
-  if (index_node == nullptr) {
+  if (index_node == nullptr || !index_node->has_default()) {
     return RET_OK;
   }
   auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(index_node->default_param());
@@ -533,7 +533,11 @@ bool RemoveRedundantOpPass::Run(const FuncGraphPtr &func_graph) {
   auto manager = Manage(func_graph, true);
   MS_ASSERT(manager != nullptr);
   if (!is_train_model_) {
-    RemoveUmonad(func_graph, manager);
+    auto ret = RemoveUmonad(func_graph, manager);
+    if (ret != lite::RET_OK) {
+      MS_LOG(ERROR) << "remove umonad.";
+      return false;
+    }
   }
 
   auto node_list = TopoSort(func_graph->get_return());

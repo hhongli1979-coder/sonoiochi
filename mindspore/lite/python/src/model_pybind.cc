@@ -17,42 +17,34 @@
 #include "include/api/model_group.h"
 #include "include/api/model_parallel_runner.h"
 #include "src/common/log_adapter.h"
+#include "mindspore/lite/python/src/common_pybind.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
 #include "pybind11/functional.h"
 
 namespace mindspore::lite {
 namespace py = pybind11;
-using MSTensorPtr = std::shared_ptr<MSTensor>;
 
-std::vector<MSTensorPtr> MSTensorToMSTensorPtr(const std::vector<MSTensor> &tensors) {
-  std::vector<MSTensorPtr> tensors_ptr;
-  std::transform(tensors.begin(), tensors.end(), std::back_inserter(tensors_ptr),
-                 [](auto &item) { return std::make_shared<MSTensor>(item); });
-  return tensors_ptr;
-}
-
-std::vector<MSTensor> MSTensorPtrToMSTensor(const std::vector<MSTensorPtr> &tensors_ptr) {
-  std::vector<MSTensor> tensors;
-  for (auto &item : tensors_ptr) {
-    if (item == nullptr) {
-      MS_LOG(ERROR) << "Tensor object cannot be nullptr";
-      return {};
-    }
-    tensors.push_back(*item);
-  }
-  return tensors;
-}
-
-std::vector<MSTensorPtr> PyModelPredict(Model *model, const std::vector<MSTensorPtr> &inputs_ptr) {
+std::vector<MSTensorPtr> PyModelPredict(Model *model, const std::vector<MSTensorPtr> &inputs_ptr,
+                                        const std::vector<MSTensorPtr> &outputs_ptr) {
   if (model == nullptr) {
     MS_LOG(ERROR) << "Model object cannot be nullptr";
     return {};
   }
   std::vector<MSTensor> inputs = MSTensorPtrToMSTensor(inputs_ptr);
   std::vector<MSTensor> outputs;
+  if (!outputs_ptr.empty()) {
+    outputs = MSTensorPtrToMSTensor(outputs_ptr);
+  }
   if (!model->Predict(inputs, &outputs).IsOk()) {
     return {};
+  }
+  if (!outputs_ptr.empty()) {
+    for (size_t i = 0; i < outputs.size(); i++) {
+      outputs_ptr[i]->SetShape(outputs[i].Shape());
+      outputs_ptr[i]->SetDataType(outputs[i].DataType());
+    }
+    return outputs_ptr;
   }
   return MSTensorToMSTensorPtr(outputs);
 }
@@ -164,6 +156,7 @@ void ModelPyBind(const py::module &m) {
 #ifdef PARALLEL_INFERENCE
 std::vector<MSTensorPtr> PyModelParallelRunnerPredict(ModelParallelRunner *runner,
                                                       const std::vector<MSTensorPtr> &inputs_ptr,
+                                                      const std::vector<MSTensorPtr> &outputs_ptr,
                                                       const MSKernelCallBack &before = nullptr,
                                                       const MSKernelCallBack &after = nullptr) {
   if (runner == nullptr) {
@@ -172,6 +165,9 @@ std::vector<MSTensorPtr> PyModelParallelRunnerPredict(ModelParallelRunner *runne
   }
   std::vector<MSTensor> inputs = MSTensorPtrToMSTensor(inputs_ptr);
   std::vector<MSTensor> outputs;
+  if (!outputs_ptr.empty()) {
+    outputs = MSTensorPtrToMSTensor(outputs_ptr);
+  }
   if (!runner->Predict(inputs, &outputs, before, after).IsOk()) {
     return {};
   }
@@ -232,7 +228,8 @@ void ModelParallelRunnerPyBind(const py::module &m) {
   (void)py::class_<ModelParallelRunner, std::shared_ptr<ModelParallelRunner>>(m, "ModelParallelRunnerBind")
     .def(py::init<>())
     .def("init",
-         py::overload_cast<const std::string &, const std::shared_ptr<RunnerConfig> &>(&ModelParallelRunner::Init))
+         py::overload_cast<const std::string &, const std::shared_ptr<RunnerConfig> &>(&ModelParallelRunner::Init),
+         py::call_guard<py::gil_scoped_release>())
     .def("get_inputs", &PyModelParallelRunnerGetInputs)
     .def("get_outputs", &PyModelParallelRunnerGetOutputs)
     .def("predict", &PyModelParallelRunnerPredict, py::call_guard<py::gil_scoped_release>());

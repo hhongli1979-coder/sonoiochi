@@ -206,7 +206,7 @@ int GetExecutionMode() {
 
 void UpdateTensorAddress(const session::BackendOpRunInfoPtr &op_run_info,
                          const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) {
-  auto &output_tensors = op_run_info->output_tensors;
+  auto &output_tensors = op_run_info->base_op_run_info.output_tensors;
   auto &output_promises = op_run_info->device_sync_promises;
   if (output_tensors.size() != output_nodes.size() || output_tensors.size() != output_promises.size()) {
     MS_LOG(EXCEPTION) << "Output tensors " << output_tensors.size() << " output promises " << output_promises.size()
@@ -225,6 +225,7 @@ void UpdateTensorAddress(const session::BackendOpRunInfoPtr &op_run_info,
     MS_EXCEPTION_IF_NULL(output_promise);
 
     const auto &device_address = AnfAlgo::GetMutableOutputAddr(node_index.first, node_index.second, false);
+    device_address->set_padding_type(AnfAlgo::GetOutputReshapeType(node_index.first, node_index.second));
     output_promise->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
     (void)outputs->emplace_back(output_tensor);
 
@@ -238,7 +239,7 @@ void UpdateTensorAddressDynamic(const session::BackendOpRunInfoPtr &op_run_info,
                                 const OpCompilerInfoPtr &op_compiler_info,
                                 const vector<device::DeviceAddressPtr> &device_address_list, VectorRef *const outputs) {
   MS_EXCEPTION_IF_NULL(op_compiler_info);
-  auto &output_tensors = op_run_info->output_tensors;
+  auto &output_tensors = op_run_info->base_op_run_info.output_tensors;
   auto &output_promises = op_run_info->device_sync_promises;
   auto &output_nodes = op_compiler_info->graph_output_nodes_;
   if (output_tensors.size() != output_nodes.size() || output_tensors.size() != output_promises.size()) {
@@ -255,11 +256,32 @@ void UpdateTensorAddressDynamic(const session::BackendOpRunInfoPtr &op_run_info,
     MS_EXCEPTION_IF_NULL(output_tensor);
     auto &output_promise = output_promises[i];
     MS_EXCEPTION_IF_NULL(output_promise);
+    device_address_list[i]->set_padding_type(op_compiler_info->graph_outputs_padding_type_[i]);
     output_promise->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address_list[i], nullptr));
     (void)outputs->emplace_back(output_tensor);
     if (exec_mode != kPynativeMode) {
       output_tensor->data_sync(false);
     }
+  }
+}
+
+void AllocateMemForTensor(const tensor::TensorPtr &tensor, DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  MS_EXCEPTION_IF_NULL(device_address);
+
+  if ((device_address->GetPtr() == nullptr) &&
+      (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
+    MS_LOG(EXCEPTION) << "Allocate memory failed";
+  }
+
+  auto tensor_size = LongToSize(tensor->data().nbytes());
+  auto tensor_type = tensor->data_type();
+  if (!device_address->SyncHostToDevice(tensor->shape(), tensor_size, tensor_type, tensor->data_c(),
+                                        tensor->device_info().host_format_)) {
+    MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
   }
 }
 }  // namespace
@@ -328,7 +350,7 @@ void MsBackend::CreateOtherSession(const std::string &target) {
   other_device_ = target;
 }
 
-GraphId MsBackend::CompileGraph(NotNull<FuncGraphPtr> fg) {
+GraphId MsBackend::CompileGraph(const NotNull<FuncGraphPtr> &fg) {
   MS_EXCEPTION_IF_NULL(target_sess_);
   return target_sess_->CompileGraph(fg);
 }
@@ -483,6 +505,9 @@ void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler,
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(op_outputs);
   AnfNodePtr front_node = graph->GetFrontAnfByBackendAnf(kernel);
+  if (front_node == nullptr && graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
+    front_node = kernel;
+  }
   MS_EXCEPTION_IF_NULL(front_node);
   if (!front_node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "The front node of bprop_cut is not CNode";
@@ -526,6 +551,8 @@ void UpdateOutputAbstract(const VectorRef &outputs, const session::BackendOpRunI
     auto output_tensor = utils::cast<tensor::TensorPtr>(outputs[0]);
     MS_EXCEPTION_IF_NULL(output_tensor);
     op_run_info->base_op_run_info.abstract = output_tensor->ToAbstract();
+    MS_LOG(DEBUG) << "Update output abstract of " << op_run_info->base_op_run_info.op_name << " to "
+                  << op_run_info->base_op_run_info.abstract->ToString();
     return;
   }
   AbstractBasePtrList elements;
@@ -535,6 +562,8 @@ void UpdateOutputAbstract(const VectorRef &outputs, const session::BackendOpRunI
     (void)elements.emplace_back(output_tensor->ToAbstract());
   }
   op_run_info->base_op_run_info.abstract = std::make_shared<abstract::AbstractTuple>(elements);
+  MS_LOG(DEBUG) << "Update output abstract of " << op_run_info->base_op_run_info.op_name << " to "
+                << op_run_info->base_op_run_info.abstract->ToString();
 }
 
 TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index) {
@@ -548,12 +577,12 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
   auto type_id = common::AnfAlgo::GetOutputInferDataType(output_node, output_index);
   const auto &shape = common::AnfAlgo::GetOutputInferShape(output_node, output_index);
   auto tensor = std::make_shared<tensor::Tensor>(type_id, shape);
-  tensor->set_padding_type(AnfAlgo::GetOutputReshapeType(output_node, output_index));
 
   // Put device tensor into host tensor.
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
   device_tensor->SetNodeIndex(output_node, output_index);
+  device_tensor->set_padding_type(AnfAlgo::GetOutputReshapeType(output_node, output_index));
   tensor->set_device_address(device_tensor);
   tensor->set_sync_status(kNeedSyncDeviceToHost);
 
@@ -579,10 +608,10 @@ TensorPtr CreateOutputTensorDynamicImpl(const OpCompilerInfoPtr &op_compiler_inf
   // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
   // when infer type is not equal to device type.
   auto tensor = std::make_shared<tensor::Tensor>(address->type_id(), address->host_shape());
-  tensor->set_padding_type(op_compiler_info->graph_outputs_padding_type_[idx_in_graph_outputs]);
 
   // Put device tensor into host tensor.
   address->SetNodeIndex(output_node, output_index);
+  address->set_padding_type(op_compiler_info->graph_outputs_padding_type_[idx_in_graph_outputs]);
   tensor->set_device_address(address);
 
   // MindRT is disabled in the multi graphs scenario
@@ -610,7 +639,7 @@ bool DisableRunOpAsync(const OpCompilerInfoPtr &op_compiler_info, const session:
   return true;
 #else
   return op_run_info->base_op_run_info.has_dynamic_output ||  // Infer output is dynamic.
-         op_compiler_info->graph_output_dynamic_ ||           // Graph output is dynamic after IR Pass. (e.g. Dropout)
+         op_compiler_info->need_refresh_abstract_ ||          // Graph output is dynamic after IR Pass. (e.g. Dropout)
          op_compiler_info->need_erase_ ||                     // Random op cache need to be erased.
          GetExecutionMode() == kGraphMode ||                  // Cannot find a wait point before compile graph.
          EnablePyNativeSyncRunning();                         // context.set_context(pynative_synchronize=True)
@@ -628,7 +657,9 @@ runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphComp
     MS_EXCEPTION_IF_NULL(graph);
     graph->set_flag(kFlagPyNativeRunInGraph, true);
     graph->set_flag(kFlagIsPynativeBpropGraph, root_graph_->has_flag(kFlagIsPynativeBpropGraph));
-
+    if (graph->is_any_type_input()) {
+      continue;
+    }
     if (no_multi_graph) {
       MS_LOG(INFO) << "Replace parameter format";
       // The input tensors of heterogeneous graphs or control flow graphs are null.
@@ -638,7 +669,14 @@ runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphComp
     }
     (void)graph_compiler_->CompileGraphImpl(graph, device_contexts[i]);
     pynative::GraphAdapter::RemoveUnusedValueNodes(graph);
-    graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, graph->front_outputs());
+    // PyNative use kernel graph will result in front node and back node is the same; But in pynative task sink, backend
+    // still create new kernel graph
+    if (root_graph_->has_flag(kFlagIsPyNativeBpropKernelGraph) &&
+        !pynative::GraphAdapter::PyNativeEnableTaskSink(root_graph_)) {
+      graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, {graph->output()});
+    } else {
+      graph->CacheGraphOutputToFrontNodeWithIndex({graph->output()}, graph->front_outputs());
+    }
     // Clear front outputs after the outputs is cached.
     graph->set_front_outputs({});
     AnfAlgo::UpdateGraphValidRefPair(graph);
@@ -668,7 +706,7 @@ runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphComp
 
 void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
                                      const VectorRef &args, VectorRef *outputs) {
-  MS_LOG(INFO) << "Start";
+  MS_LOG(INFO) << "Status record: begin run actor: " << actor_info;
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   auto graphs = graph_compiler_info.graphs_;
@@ -707,6 +745,12 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   graph_compiler_->Summary(graph_compiler_info.graphs_);
 
+  auto output = root_graph_->output();
+  MS_LOG(DEBUG) << "Current out " << output->DebugString();
+  if (root_graph_->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
+    MS_EXCEPTION_IF_NULL(output_node_);
+    root_graph_->set_output(output_node_);
+  }
   ConstructOutputs(actor_set, outputs, root_graph_);
 
   runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
@@ -728,7 +772,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
   auto &op_executor = runtime::OpExecutor::GetInstance();
   op_executor.Register([this]() { BatchBuildCallback(); });
 
-  MS_LOG(DEBUG) << "Start";
+  MS_LOG(INFO) << "Status record: begin run graph by single op";
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   const auto &graphs = graph_compiler_info.graphs_;
   auto inputs = GetRunGraphInputs(graph_compiler_info, args);
@@ -803,7 +847,8 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
     }
     WaitTaskFinish();
   }
-  MS_LOG(DEBUG) << "End";
+  python_adapter::PyAdapterCallback::ProcessUnPairedCellHook(true);
+  MS_LOG(INFO) << "Status record: end run graph by single op";
 }
 
 void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
@@ -816,7 +861,6 @@ void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const Graph
   } else {
     RunGraphByActors(actor_info, graph_compiler_info, args, outputs);
   }
-  MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
 
 void MindRTBackend::WaitTaskFinish() const {
@@ -1070,7 +1114,7 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr 
   ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
   ClearInputDeviceAddress(graph, device_context);
 
-  if (op_run_info->base_op_run_info.has_dynamic_output || op_compiler_info->graph_output_dynamic_) {
+  if (op_run_info->base_op_run_info.has_dynamic_output || op_compiler_info->need_refresh_abstract_) {
     UpdateOutputAbstract(*outputs, op_run_info);
   }
   if (op_compiler_info->need_erase_) {
@@ -1171,6 +1215,119 @@ void MindRTBackend::RunOpDynamic(const session::BackendOpRunInfoPtr &op_run_info
   MS_EXCEPTION_IF_NULL(op_compiler_info);
 
   RunOpImplDynamic(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
+}
+
+void MindRTBackend::RunViewKernelTaskAsyncImpl(const pynative::KernelTaskType &task_type, DeviceContext *device_context,
+                                               const device::DeviceAddressPtrList &input_addr_list,
+                                               const TensorStorageInfoPtrList &input_storage_list,
+                                               const device::DeviceAddressPtrList &output_addr_list) {
+  static auto kernel_task_func =
+    [](const pynative::KernelTaskType &task_type, const device::DeviceAddressPtrList &input_addr_list,
+       const TensorStorageInfoPtrList &input_storage_list, const device::DeviceAddressPtrList &output_addr_list,
+       DeviceContext *device_context) {
+      runtime::LaunchKernelTask(task_type, device_context, input_addr_list, input_storage_list, output_addr_list);
+    };
+
+  auto kernel_task = std::make_shared<pynative::KernelDeviceTask>(
+    kernel_task_func, task_type, device_context, input_addr_list, input_storage_list, output_addr_list);
+  auto &op_executor = runtime::OpExecutor::GetInstance();
+  op_executor.PushSimpleOpRunTask(kernel_task);
+}
+
+void MindRTBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_info,
+                                      const pynative::KernelTaskType &task_type, bool enable_async) {
+  device::DeviceAddressPtrList input_addr_list;
+  TensorStorageInfoPtrList input_storage_list;
+  device::DeviceAddressPtrList output_addr_list;
+
+  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {base_op_run_info.device_target, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  for (size_t idx = 0; idx < base_op_run_info.input_tensor.size(); idx++) {
+    auto input_tensor = base_op_run_info.input_tensor[idx];
+    if (input_tensor->device_address() == nullptr) {
+      if (idx == 0) {
+        MS_LOG(EXCEPTION) << "First tensor can not be nullptr";
+      }
+      auto address_size = GetTypeByte(TypeIdToType(input_tensor->data_type())) * SizeOf(input_tensor->shape());
+      auto input_addr = device_context->device_res_manager_->CreateDeviceAddress(
+        nullptr, address_size, kOpFormat_DEFAULT, input_tensor->data_type(), input_tensor->shape());
+
+      input_tensor->set_device_address(input_addr);
+      RunAllocMemTask(device_context, input_tensor, enable_async);
+      (void)input_addr_list.emplace_back(input_addr);
+    } else {
+      (void)input_addr_list.emplace_back(
+        std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address()));
+    }
+    (void)input_storage_list.emplace_back(input_tensor->storage_info());
+  }
+
+  std::transform(base_op_run_info.output_tensors.begin(), base_op_run_info.output_tensors.end(),
+                 std::back_inserter(output_addr_list), [](const auto &tensor) {
+                   return std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+                 });
+
+  if (enable_async) {
+    RunViewKernelTaskAsyncImpl(task_type, device_context, input_addr_list, input_storage_list, output_addr_list);
+  } else {
+    WaitTaskFinish();
+    runtime::LaunchKernelTask(task_type, device_context, input_addr_list, input_storage_list, output_addr_list);
+  }
+}
+
+void MindRTBackend::RunContiguousTask(const tensor::TensorPtr &tensor, bool enable_async) {
+  MS_EXCEPTION_IF_NULL(tensor);
+
+  auto old_storage_info = tensor->storage_info();
+  auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  auto new_device_address = RunContiguousTaskByAddress(old_device_address, old_storage_info, enable_async);
+  MS_EXCEPTION_IF_NULL(new_device_address);
+
+  tensor->set_device_address(new_device_address);
+  tensor->set_storage_info(nullptr);
+}
+
+device::DeviceAddressPtr MindRTBackend::RunContiguousTaskByAddress(const device::DeviceAddressPtr &old_device_address,
+                                                                   const TensorStorageInfoPtr &old_storage_info,
+                                                                   bool enable_async) {
+  MS_EXCEPTION_IF_NULL(old_device_address);
+  MS_EXCEPTION_IF_NULL(old_storage_info);
+
+  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {old_device_address->device_name(), old_device_address->device_id()});
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  auto address_size = GetTypeByte(TypeIdToType(old_device_address->type_id())) * SizeOf(old_storage_info->shape);
+  auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
+    nullptr, address_size, kOpFormat_DEFAULT, old_device_address->type_id(), old_storage_info->shape);
+  new_device_address->set_device_shape(old_storage_info->shape);
+
+  if (enable_async) {
+    RunViewKernelTaskAsyncImpl(pynative::KernelTaskType::kCONTIGUOUS_TASK, device_context, {old_device_address},
+                               {old_storage_info}, {new_device_address});
+  } else {
+    WaitTaskFinish();
+    runtime::LaunchKernelTask(pynative::KernelTaskType::kCONTIGUOUS_TASK, device_context, {old_device_address},
+                              {old_storage_info}, {new_device_address});
+  }
+  return new_device_address;
+}
+
+void MindRTBackend::RunAllocMemTask(DeviceContext *device_context, const tensor::TensorPtr &tensor, bool enable_async) {
+  if (!enable_async) {
+    WaitTaskFinish();
+    return AllocateMemForTensor(tensor, device_context);
+  }
+
+  static auto alloc_mem_func = [](DeviceContext *device_context, const tensor::TensorPtr &tensor) {
+    AllocateMemForTensor(tensor, device_context);
+  };
+
+  auto view_task = std::make_shared<pynative::AllocViewMemDeviceTask>(alloc_mem_func, device_context, tensor);
+  auto &op_executor = runtime::OpExecutor::GetInstance();
+  op_executor.PushSimpleOpRunTask(view_task);
 }
 
 void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const DeviceContext *device_context,

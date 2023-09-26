@@ -46,6 +46,12 @@ OpAdapterPtr FindAdapter(const AnfNodePtr node, bool train) {
       name = GetCNodeTargetFuncName(cnode);
     }
 
+    // Convert TupleGetItem to control edge when it has monad.
+    if (name == kNameTupleGetItem) {
+      if (HasAbstractMonad(node)) {
+        name = kNameUpdateState;
+      }
+    }
     auto it_adpt = OpAdapterMap::get().find(name);
     if (it_adpt != OpAdapterMap::get().end()) {
       return it_adpt->second->Get(train);
@@ -299,8 +305,8 @@ GraphRunnerPtr NewGraphRunner(const GraphRunnerOptions &options) {
 
 void SetGraphRunner(const GraphRunnerPtr &runner) { DfGraphManager::GetInstance().SetGraphRunner(runner); }
 void ClearGraph() { DfGraphManager::GetInstance().ClearGraph(); }
-Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options) {
-  return DfGraphManager::GetInstance().AddGraph(name, graph, options);
+Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options, const bool &is_train) {
+  return DfGraphManager::GetInstance().AddGraph(name, graph, options, is_train);
 }
 void SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr) {
   DfGraphManager::GetInstance().SetAnfGraph(name, anf_graph_ptr);
@@ -330,6 +336,11 @@ void SetTraining(const DfGraphConvertorPtr &converter, bool training) {
   converter->set_training(training);
 }
 
+void SetExportAir(const DfGraphConvertorPtr &converter, bool export_air) {
+  MS_EXCEPTION_IF_NULL(converter);
+  converter->set_export_air(export_air);
+}
+
 void BuildGraph(const std::string &name, const DfGraphConvertorPtr &converter,
                 const std::map<std::string, std::shared_ptr<tensor::Tensor>> &maps) {
   MS_EXCEPTION_IF_NULL(converter);
@@ -347,6 +358,12 @@ void GenerateCheckpointGraph(const DfGraphConvertorPtr &converter) {
 int ErrCode(const DfGraphConvertorPtr &converter) {
   MS_EXCEPTION_IF_NULL(converter);
   return converter->ErrCode();
+}
+
+void GenFakeComputeGraph(const std::string &name, const DfGraphConvertorPtr &converter,
+                         const std::map<std::string, std::shared_ptr<tensor::Tensor>> &maps) {
+  MS_EXCEPTION_IF_NULL(converter);
+  (void)converter->ConvertAllNode().InitParam(maps).GenFakeComputeGraph(name);
 }
 
 DfGraphPtr GenFakeGraph(const std::string &name) { return GenExampleGraph(name); }
@@ -388,6 +405,17 @@ Status RunGraphWithStreamAsync(const std::shared_ptr<GraphRunner> &runner, const
                                const std::vector<GeTensor> &inputs, std::vector<GeTensor> *outputs) {
   MS_EXCEPTION_IF_NULL(runner);
   return runner->RunGraphWithStreamAsync(options, stream, inputs, outputs);
+}
+
+Status RegisterExternalAllocator(const std::shared_ptr<GraphRunner> &runner, const void *const stream,
+                                 GeAllocatorPtr allocator) {
+  MS_EXCEPTION_IF_NULL(runner);
+  return runner->RegisterExternalAllocator(stream, allocator);
+}
+
+Status UnregisterExternalAllocator(const std::shared_ptr<GraphRunner> &runner, const void *const stream) {
+  MS_EXCEPTION_IF_NULL(runner);
+  return runner->UnregisterExternalAllocator(stream);
 }
 
 transform::Status CompileDatasetGraph(const DatasetGraphParam &param, const std::string &phase) {

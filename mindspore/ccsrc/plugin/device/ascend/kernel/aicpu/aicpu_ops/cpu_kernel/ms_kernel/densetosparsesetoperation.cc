@@ -13,20 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "densetosparsesetoperation.h"
+
+#include "cpu_kernel/ms_kernel/densetosparsesetoperation.h"
 #include <algorithm>
 #include <atomic>
 #include <mutex>
 #include <numeric>
 #include <set>
 #include <string>
-#include <vector>
-#include "cpu_kernel_utils.h"
+
+#include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "utils/allocator_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-#include "kernel_log.h"
-#include "status.h"
+#include "common/kernel_log.h"
+#include "common/status.h"
 
 namespace {
 const char *kDenseToSparseSetOperation = "DenseToSparseSetOperation";
@@ -37,6 +38,7 @@ constexpr int64_t kIndex1 = 1;
 constexpr int64_t kIndex2 = 2;
 constexpr int64_t kIndex3 = 3;
 const int64_t kParallelNum{64};
+const size_t kMinDimSize = 2;
 }  // namespace
 // 定义命名空间aicpu
 namespace aicpu {
@@ -51,7 +53,7 @@ const std::vector<int64_t> Strides(const std::vector<int64_t> &shape) {
 }
 
 uint32_t GroupsShape(const std::vector<int64_t> input_shape, std::vector<int64_t> &grouped_shape) {
-  if (input_shape.size() < 2) {
+  if (input_shape.size() < kMinDimSize) {
     return KERNEL_STATUS_PARAM_INVALID;
   }
   // grouped_shape is input_shape[:-1]
@@ -177,10 +179,9 @@ template <typename T>
 uint32_t DenseToSparseSetOperationCpuKernel::OutputSparseTensor(
   DataBank &databank, const std::vector<int64_t> &output_shape, const int64_t num_values,
   const std::map<std::vector<int64_t>, std::set<T>> &sets) {
-  Tensor *out_indices, *out_values, *out_shape;
-  out_indices = databank.result_indices;
-  out_values = databank.result_values;
-  out_shape = databank.result_shape;
+  auto out_indices = databank.result_indices;
+  auto out_values = databank.result_values;
+  auto out_shape = databank.result_shape;
 
   EigenTensor out_indices_t(out_indices, out_indices->GetData());
   auto out_indices_mat = out_indices_t.matrix<int64_t>();
@@ -221,7 +222,7 @@ uint32_t DenseToSparseSetOperationCpuKernel::OutputSparseTensor(
   return KERNEL_STATUS_OK;
 }
 
-uint32_t DenseToSparseSetOperationCpuKernel::NullptrAndMatVecCheck(CpuKernelContext &ctx, DataBank &databank) {
+uint32_t DenseToSparseSetOperationCpuKernel::NullptrAndMatVecCheck(const CpuKernelContext &ctx, DataBank &databank) {
   databank.set1 = ctx.Input(kIndex0);
   databank.set2_indices = ctx.Input(kIndex1);
   databank.set2_values = ctx.Input(kIndex2);
@@ -229,7 +230,7 @@ uint32_t DenseToSparseSetOperationCpuKernel::NullptrAndMatVecCheck(CpuKernelCont
   databank.result_indices = ctx.Output(kIndex0);
   databank.result_values = ctx.Output(kIndex1);
   databank.result_shape = ctx.Output(kIndex2);
-  databank.ctx = &ctx;
+  databank.ctx = &const_cast<CpuKernelContext &>(ctx);
   AttrValue *validate_indices = ctx.GetAttr("validate_indices");
   if (validate_indices == nullptr) {
     databank.validate_indices_ = true;

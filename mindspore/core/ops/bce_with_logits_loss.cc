@@ -85,6 +85,10 @@ abstract::ShapePtr BCEWithLogitsLossInferShape(const PrimitivePtr &primitive,
       << "For '" << op_name
       << "', the two input 'weight' and 'pos_weight' shape can not broadcast to logits and label.";
   }
+  if (!IsDynamic(logits_shape) && !IsDynamic(broadcast_weight_shape)) {
+    CheckAndConvertUtils::Check("label_shape", logits_shape, kEqual, broadcast_weight_shape, op_name);
+  }
+
   // For BCEWithLogitsLoss, if reduction in ('mean', 'sum'), output will be a scalar.
   if (reduction_value != "none") {
     std::vector<int64_t> broadcast_shape;

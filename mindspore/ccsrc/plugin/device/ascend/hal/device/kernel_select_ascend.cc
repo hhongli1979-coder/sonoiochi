@@ -24,32 +24,28 @@
 #include <utility>
 #include <vector>
 #include <tuple>
-#include <algorithm>
 #include <functional>
+#include "include/backend/optimizer/helper.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/backend/debug/profiler/profiling.h"
 #include "ops/ascend_op_name.h"
-#include "ops/nn_optimizer_op_name.h"
 #include "ops/math_op_name.h"
 #include "ops/conv_pool_ops.h"
 #include "ops/other_ops.h"
 #include "ops/nn_ops.h"
 #include "ops/array_ops.h"
 #include "ops/framework_ops.h"
-#include "plugin/device/ascend/kernel/kernel_query.h"
-#include "kernel/oplib/oplib.h"
-#include "kernel/oplib/super_bar.h"
-#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
-#include "plugin/device/ascend/kernel/aicpu/aicpu_attr_to_input_registry.h"
-#include "plugin/device/ascend/kernel/aicpu/aicpu_input_to_attr_registry.h"
-#include "plugin/device/ascend/optimizer/ascend_helper.h"
-#include "include/backend/optimizer/helper.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "frontend/operator/ops.h"
-#include "utils/trace_base.h"
 #include "ops/op_name.h"
 #include "kernel/common_utils.h"
-#include "kernel/kernel_build_info.h"
+#include "kernel/oplib/oplib.h"
+#include "kernel/oplib/super_bar.h"
+#include "plugin/device/ascend/kernel/kernel_query.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_dynamic_shape_util.h"
+#include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "plugin/device/ascend/kernel/aicpu/aicpu_attr_and_input_convert_regist.h"
+#include "frontend/operator/ops.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace device {
@@ -621,7 +617,8 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
   }
   auto selected_kernel_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
   MS_EXCEPTION_IF_NULL(selected_kernel_info);
-  static std::unordered_map<tensor::Tensor *, TypeId> format_type;
+  // tensor id -> type id
+  static std::unordered_map<std::string, TypeId> format_type;
   if (AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown || force_fresh) {
     if (IsValueNode<tensor::Tensor>(real_input_node)) {
       auto host_tensor_ptr = GetValueNode<tensor::TensorPtr>(real_input_node);
@@ -629,7 +626,7 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
       std::vector<string> format = {host_tensor_ptr->device_info().host_format_};
       output_format = format[0] == kOpFormat_DEFAULT ? output_format : format;
       builder->SetOutputsFormat(output_format);
-      auto iter = format_type.find(host_tensor_ptr.get());
+      auto iter = format_type.find(host_tensor_ptr->id());
       if (iter != format_type.end()) {
         std::vector<TypeId> output_type = {iter->second};
         builder->SetOutputsDeviceType(output_type);
@@ -638,7 +635,7 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
         std::vector<TypeId> output_type = {selected_kernel_info->GetInputDeviceType(input_index)};
         builder->SetOutputsDeviceType(output_type);
         AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), real_input_node.get());
-        format_type[host_tensor_ptr.get()] = output_type[0];
+        format_type[host_tensor_ptr->id()] = output_type[0];
       }
     } else {
       builder->SetOutputsFormat(output_format);
@@ -943,8 +940,32 @@ void SetTensorDeviceInfo(const CNodePtr &kernel_node) {
   }
 }
 
+bool CheckFp16(const CNodePtr &cnode, bool check_input) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  // check output
+  for (size_t output_index = 0; output_index < AnfUtils::GetOutputTensorNum(cnode); ++output_index) {
+    if (common::AnfAlgo::GetOutputInferDataType(cnode, output_index) == kNumberTypeFloat16) {
+      return true;
+    }
+  }
+
+  // check input
+  if (check_input) {
+    for (size_t input_index = 0; input_index < common::AnfAlgo::GetInputTensorNum(cnode); ++input_index) {
+      std::vector<TypeId> inputs_type = common::AnfAlgo::GetRealPrevNodesOutputInferDataType(cnode, input_index);
+      if (std::any_of(inputs_type.cbegin(), inputs_type.cend(),
+                      [](const TypeId &type_id) { return type_id == kNumberTypeFloat16; })) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 std::vector<std::shared_ptr<kernel::KernelBuildInfo>> ApplyForceFP32Strategy(
-  const CNodePtr &cnode, const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
+  const CNodePtr &cnode, const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list,
+  bool *raise_fp32) {
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> result;
   static std::string precision_mode;
   if (precision_mode.empty()) {
@@ -963,13 +984,22 @@ std::vector<std::shared_ptr<kernel::KernelBuildInfo>> ApplyForceFP32Strategy(
     }
     return origin_type;
   };
+
+  std::vector<std::shared_ptr<kernel::KernelBuildInfo>> res;
   if (IsCubeKernel(cnode)) {
     // for cube op, select fp16-in & fp32-out first if origin type is fp16
-    return FilteredKernelInfoByDtype(cnode, kernel_info_list, kDefaultOriginTypeConverter, fp32_converter);
+    res = FilteredKernelInfoByDtype(cnode, kernel_info_list, kDefaultOriginTypeConverter, fp32_converter);
+    if (!res.empty() && CheckFp16(cnode, false)) {
+      *raise_fp32 = true;
+    }
   } else {
     // for vector op, select fp32-in & fp32-out first
-    return FilteredKernelInfoByDtype(cnode, kernel_info_list, fp32_converter, fp32_converter);
+    res = FilteredKernelInfoByDtype(cnode, kernel_info_list, fp32_converter, fp32_converter);
+    if (!res.empty() && CheckFp16(cnode, true)) {
+      *raise_fp32 = true;
+    }
   }
+  return res;
 }
 
 KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
@@ -983,21 +1013,24 @@ KernelSelectStatus SetMatchedKernelInfo(const CNodePtr &kernel_node,
   kernel::KernelBuildInfoPtr selected_kernel_info = nullptr;
   // Matched kernel info
   // Apply force_fp32 strategy if it is set in context
-  auto filtered_kernel_info_list = ApplyForceFP32Strategy(kernel_node, kernel_info_list);
-  // Filter kernel info matched with me inferred type
-  if (filtered_kernel_info_list.empty()) {
-    filtered_kernel_info_list = FilteredKernelInfoByDtype(kernel_node, kernel_info_list);
-  }
-  if (filtered_kernel_info_list.empty()) {
-    // selected kernel info using raised precision or reduce precision
-    filtered_kernel_info_list =
-      FilterRaisedOrReducePrecisionMatchedKernelInfo(kernel_node, kernel_info_list, &precision_reduce);
-    if (filtered_kernel_info_list.empty()) {
-      return kNoMatched;
-    }
-    select_status = precision_reduce ? kStatusReducePrecision : kStatusRaisePrecision;
+  bool raise_fp32 = false;
+  auto filtered_kernel_info_list = ApplyForceFP32Strategy(kernel_node, kernel_info_list, &raise_fp32);
+  if (!filtered_kernel_info_list.empty()) {
+    select_status = raise_fp32 ? kStatusRaisePrecision : kStatusAllMatched;
   } else {
-    select_status = kStatusAllMatched;
+    // Filter kernel info matched with me inferred type
+    filtered_kernel_info_list = FilteredKernelInfoByDtype(kernel_node, kernel_info_list);
+    if (filtered_kernel_info_list.empty()) {
+      // selected kernel info using raised precision or reduce precision
+      filtered_kernel_info_list =
+        FilterRaisedOrReducePrecisionMatchedKernelInfo(kernel_node, kernel_info_list, &precision_reduce);
+      if (filtered_kernel_info_list.empty()) {
+        return kNoMatched;
+      }
+      select_status = precision_reduce ? kStatusReducePrecision : kStatusRaisePrecision;
+    } else {
+      select_status = kStatusAllMatched;
+    }
   }
 
   // filter object_type and adjust tuple_unfold condition
@@ -1299,7 +1332,7 @@ std::tuple<KernelSelectStatus, std::string, ExceptionType> SelectKernelInfoWithM
                    << kernel_node->fullname_with_scope() << " in aicpu kernel select.";
     }
 
-    opt::ConvertAttrAndInputBeforeAicpuKernelSelect(kernel_node);
+    kernel::ConvertAttrAndInputBeforeAicpuKernelSelect(kernel_node);
     FallbackOps(kernel_node);
     kernel::AICPUQuery(kernel_node, &aicpu_kernel_info_list);
     select_status = SetMatchedKernelInfo(kernel_node, aicpu_kernel_info_list);

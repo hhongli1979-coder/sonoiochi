@@ -44,13 +44,21 @@ Graph::NodeType MakeNewOperator(const std::vector<std::shared_ptr<OperatorInfo>>
   NewOp.name = ops[iter_ops]->name();
   NewOp.info = InfoType::kApplication;
 
+  auto pos = ops[iter_ops]->name().find("Info");
+  auto name = ops[iter_ops]->name().substr(0, pos);
   auto op_type = ops[iter_ops]->type();
   auto idx = DictOpType.find(op_type);
-  if (idx == DictOpType.end()) {
+  if (idx != DictOpType.end()) {
+    NewOp.apply.op_type = DictOpType.at(op_type);
+  } else if (name == STAND_ALONE) {
+    MS_LOG(INFO) << ops[iter_ops]->type() << ": standalone operator.";
+    NewOp.apply.op_type = OperatorType::kRecStandAlone;
+  } else if (name == BATCH_PARALLEL) {
+    MS_LOG(INFO) << ops[iter_ops]->type() << ": batch parallel operator.";
+    NewOp.apply.op_type = OperatorType::kRecBatchParallel;
+  } else {
     NewOp.apply.op_type = OperatorType::kRecUnknownType;
     MS_LOG(INFO) << ops[iter_ops]->name() << ": Unknown operator type " << op_type;
-  } else {
-    NewOp.apply.op_type = DictOpType.at(op_type);
   }
 
   if (ops[iter_ops]->outputs_shape().size() == SIZE_ZERO) {
@@ -85,7 +93,8 @@ OperatorRec CompleteOperatorInputs(const std::vector<std::shared_ptr<OperatorInf
     input_tensor_size = 1;
   }
   if (input_tensor_size > MAX_INPUT_NUM) {
-    MS_LOG(EXCEPTION) << ops[iter_ops]->name() << " input tensor num exceeds limit.";
+    MS_LOG(EXCEPTION) << ops[iter_ops]->name() << " input tensor " << input_tensor_size << " num exceeds limit("
+                      << MAX_INPUT_NUM << ").";
   }
 
   for (size_t iter_input_tensors = 0; iter_input_tensors < input_tensor_size; iter_input_tensors++) {
@@ -181,6 +190,7 @@ std::shared_ptr<Graph> ParseGraph(const std::vector<std::shared_ptr<OperatorInfo
 
   for (size_t iter_ops = 0; iter_ops < ops.size(); iter_ops++) {
     Graph::NodeType NewOp = MakeNewOperator(ops, iter_ops);
+    NewOp.param_name = ops[iter_ops]->get_involved_param_name();
     graph->nodes.push_back(NewOp);
   }
   MakeEdge(input_tensor_names, graph);
@@ -218,7 +228,14 @@ void Eliminate_Aux(size_t node_index, const std::shared_ptr<Graph> &graph,
   std::vector<size_t> eli;
   eli.push_back(node_index);
   for (size_t i = 0; i < graph->nodes[node_index].node_out.size(); i++) {
-    eli.push_back(graph->nodes[node_index].node_out[i]);
+    auto outgoing_node_idx = graph->nodes[node_index].node_out[i];
+    eli.push_back(outgoing_node_idx);
+    if (!graph->nodes[node_index].param_name.empty() &&
+        graph->nodes[node_index].apply.op_type == OperatorType::kRecCast &&
+        (graph->nodes[outgoing_node_idx].apply.op_type == OperatorType::kRecMatMul ||
+         graph->nodes[outgoing_node_idx].apply.op_type == OperatorType::kRecBatchMatMul)) {
+      graph->nodes[outgoing_node_idx].param_name = graph->nodes[node_index].param_name;
+    }
   }
   eli_list->push_back(eli);
 
@@ -423,7 +440,7 @@ std::shared_ptr<Graph> EliminateGraph(const std::shared_ptr<Graph> &graph,
   MS_EXCEPTION_IF_NULL(graph);
   for (size_t node_index = 0; node_index < graph->nodes.size(); node_index++) {
     auto type = graph->nodes[node_index].apply.op_type;
-    if (ElementWiseOpType.find(type) != ElementWiseOpType.end()) {
+    if (EliminateOpType.find(type) != EliminateOpType.end()) {
       Eliminate_Aux(node_index, graph, eli_list);
     }
   }

@@ -199,6 +199,16 @@ int QuantParamParser::ParseFullQuant(const FullQuantString &full_quant_string, q
     MS_LOG(ERROR) << "INPUT ILLEGAL: per_channel should be true or false.";
     return RET_INPUT_PARAM_INVALID;
   }
+  if (!full_quant_string.smooth_alpha.empty() &&
+      !ConvertDoubleNum(full_quant_string.smooth_alpha, &full_quant->smooth_alpha)) {
+    MS_LOG(ERROR) << "INPUT ILLEGAL: smooth_alpha should be a valid number.";
+    return RET_INPUT_PARAM_INVALID;
+  }
+  if (!full_quant_string.enable_smooth_shift.empty() &&
+      !ConvertBool(full_quant_string.enable_smooth_shift, &full_quant->enable_smooth_shift)) {
+    MS_LOG(ERROR) << "INPUT ILLEGAL: enable_smooth_shift should be true or false.";
+    return RET_INPUT_PARAM_INVALID;
+  }
   return RET_OK;
 }
 
@@ -267,6 +277,16 @@ int QuantParamParser::ParseWeightQuant(const WeightQuantString &weight_quant_str
       return RET_INPUT_PARAM_INVALID;
     }
   }
+  if (!weight_quant_string.quant_strategy.empty()) {
+    if (weight_quant_string.quant_strategy == "GPTQ") {
+      weight_quant->quant_strategy = quant::GPTQ_ALGORITHM;
+    } else if (weight_quant_string.quant_strategy == "MAX_MIN") {
+      weight_quant->quant_strategy = quant::MAX_MIN_ALGORITHM;
+    } else {
+      MS_LOG(ERROR) << "INPUT ILLEGAL: quant_strategy must be GPTQ or MAX_MIN.";
+      return RET_INPUT_PARAM_INVALID;
+    }
+  }
   if (!weight_quant_string.update_mindir.empty() &&
       !ConvertBool(weight_quant_string.update_mindir, &weight_quant->update_mindir)) {
     MS_LOG(ERROR) << "INPUT ILLEGAL: update_mindir should be true or false.";
@@ -311,35 +331,6 @@ int QuantParamParser::ParseTransformQuant(const TransformQuantString &transform_
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Parse precision mode failed.";
       return ret;
-    }
-  }
-  return RET_OK;
-}
-
-int QuantParamParser::ParseAscendQuant(const AscendQuantString &ascend_quant_string,
-                                       quant::AscendQuantParam *ascend_quant) {
-  if (!ascend_quant_string.mode.empty()) {
-    if (ascend_quant_string.mode == "ACL") {
-      ascend_quant->mode = quant::ACL;
-    } else if (ascend_quant_string.mode == "GE") {
-      ascend_quant->mode = quant::GE;
-    } else {
-      MS_LOG(ERROR) << "INPUT ILLEGAL: AscendQuantMode must be ACL|GE.";
-      return RET_INPUT_PARAM_INVALID;
-    }
-  }
-  if (!ascend_quant_string.ascend_backend.empty()) {
-    if (ascend_quant_string.ascend_backend == "ASCEND310") {
-      ascend_quant->ascend_backend = quant::ASCEND310;
-    } else if (ascend_quant_string.ascend_backend == "ASCEND710") {
-      ascend_quant->ascend_backend = quant::ASCEND710;
-    } else if (ascend_quant_string.ascend_backend == "ASCEND910A") {
-      ascend_quant->ascend_backend = quant::ASCEND910A;
-    } else if (ascend_quant_string.ascend_backend == "ASCEND910B") {
-      ascend_quant->ascend_backend = quant::ASCEND910B;
-    } else {
-      MS_LOG(ERROR) << "INPUT ILLEGAL: AscendBackend must be ASCEND310|ASCEND710|ASCEND910A|ASCEND910B.";
-      return RET_INPUT_PARAM_INVALID;
     }
   }
   return RET_OK;

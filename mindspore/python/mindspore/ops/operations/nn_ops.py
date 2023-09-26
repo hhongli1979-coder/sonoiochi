@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -438,7 +438,10 @@ class Softmax(Primitive):
 
     Inputs:
         - **logits** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16, float32 or float64(CPU, GPU) data type.
+          additional dimensions. Supported dtypes:
+
+          - Ascend: float16, float32.
+          - GPU/CPU: float16, float32, float64.
 
     Outputs:
         Tensor, with the same type and shape as the logits.
@@ -517,7 +520,11 @@ class Softplus(Primitive):
         \text{output} = \log(1 + \exp(\text{x}))
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of any dimension, with float16, float32 or float64(CPU, GPU) data type.
+        - **input_x** (Tensor) - Tensor of any dimension.
+          Supported dtypes:
+
+          - GPU/CPU: float16, float32, float64.
+          - Ascend: float16, float32.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
@@ -659,7 +666,11 @@ class Mish(PrimitiveWithInfer):
     Refer to :func:`mindspore.ops.mish` for more details.
 
     Inputs:
-        - **x** (Tensor) - The input Tensor with float16, float32 or float64 data type.
+        - **x** (Tensor) - The input Tensor.
+          Supported dtypes:
+
+          - GPU/CPU: float16, float32, float64.
+          - Ascend: float16, float32.
 
     Outputs:
         Tensor, with the same type and shape as the `x`.
@@ -745,7 +756,9 @@ class ReLU6(PrimitiveWithCheck):
     Refer to :func:`mindspore.ops.relu6` for more details.
 
     Inputs:
-        - **input_x** (Tensor) - Input Tensor of float16 or float32 data type.
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`,
+          where :math:`*` means any number of additional dimensions.
+          Data type must be float16, float32.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
@@ -1214,54 +1227,6 @@ class InstanceNormV2(Primitive):
         validator.check_float_range(epsilon, 0, 1, validator.INC_RIGHT, 'epsilon', self.name)
         validator.check_float_range(momentum, 0, 1, validator.INC_BOTH, 'momentum', self.name)
         validator.check_bool(is_training, "is_training", self.name)
-
-
-class BNTrainingReduce(Primitive):
-    """
-    The BNTrainingReduce interface is deprecated, please use the :class:`mindspore.ops.BatchNorm` instead.
-
-    Supported Platforms:
-        Deprecated
-    """
-
-    @deprecated("1.5", "ops.BatchNorm", False)
-    @prim_attr_register
-    def __init__(self, data_format="NCHW"):
-        """Initialize BNTrainingReduce."""
-        self.init_prim_io_names(inputs=['x'], outputs=['sum', 'square_sum'])
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} and "
-                             f"the platform is {context.get_context('device_target')}.")
-        self.add_prim_attr('data_format', self.format)
-
-
-class BNTrainingUpdate(Primitive):
-    """
-    The BNTrainingUpdate interface is deprecated, please use the :class:`mindspore.ops.BatchNorm` instead.
-
-    Supported Platforms:
-        Deprecated
-    """
-
-    @deprecated("1.5", "ops.BatchNorm", False)
-    @prim_attr_register
-    def __init__(self, isRef=True, epsilon=1e-5, factor=0.1, data_format="NCHW"):
-        """Initialize BNTrainingUpdate."""
-        self.init_prim_io_names(inputs=['x', 'sum', 'square_sum', 'scale', 'b', 'mean', 'variance'],
-                                outputs=['y', 'running_mean', 'running_variance', 'save_mean', 'save_inv_variance'])
-        validator.check_value_type("isRef", isRef, [bool], self.name)
-        validator.check_value_type("epsilon", epsilon, [float], self.name)
-        validator.check_value_type("factor", factor, [float], self.name)
-        self.epsilon = validator.check_float_range(epsilon, 0, 1, validator.INC_RIGHT, 'epsilon', 'BNTrainingUpdate')
-        self.factor = validator.check_float_range(factor, 0, 1, validator.INC_BOTH, 'factor', 'BNTrainingUpdate')
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} and "
-                             f"the platform is {context.get_context('device_target')}.")
-        self.add_prim_attr('data_format', self.format)
 
 
 class BatchNorm(PrimitiveWithInfer):
@@ -1894,7 +1859,10 @@ class MaxPool(_Pool):
 
     Inputs:
         - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
-          Supported dtypes: float16, float32, float64.
+          Supported dtypes:
+
+          - CPU: float16, float32, float64.
+          - GPU/Ascend: float16, float32.
 
     Outputs:
         Tensor, with shape :math:`(N, C_{out}, H_{out}, W_{out})`.
@@ -2021,56 +1989,6 @@ class MaxPoolV1(Primitive):
 
         self.add_prim_attr("kernel_size", kernel_size_adapted)
         self.add_prim_attr("strides", strides_adapted)
-
-
-class MaxPoolWithArgmax(Primitive):
-    r"""
-    :class:`mindspore.ops.MaxPoolWithArgmax` is deprecated from version 2.0 and will be removed in a future version,
-    use :class:`mindspore.ops.MaxPoolWithArgmaxV2` instead.
-
-    Supported Platforms:
-        Deprecated
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.arange(1 * 3 * 3 * 4).reshape((1, 3, 3, 4)), mindspore.float32)
-        >>> maxpool_arg_op = ops.MaxPoolWithArgmax(pad_mode="VALID", kernel_size=2, strides=1)
-        >>> output_tensor, argmax = maxpool_arg_op(x)
-        >>> print(output_tensor)
-        [[[[ 5.  6.  7.]
-           [ 9. 10. 11.]]
-          [[17. 18. 19.]
-           [21. 22. 23.]]
-          [[29. 30. 31.]
-           [33. 34. 35.]]]]
-    """
-
-    @deprecated("2.0", "ops.MaxPoolWithArgmaxV2", False)
-    @prim_attr_register
-    def __init__(self, kernel_size=1, strides=1, pad_mode="valid", data_format="NCHW"):
-        """Initialize MaxPoolWithArgmax."""
-        self.init_prim_io_names(inputs=['x'], outputs=['output', 'mask'])
-        validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
-        validator.check_value_type('strides', strides, [int, tuple], self.name)
-        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
-        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
-        self.add_prim_attr("pad_mode", self.pad_mode)
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} and "
-                             f"the platform is {context.get_context('device_target')}.")
-        self.kernel_size = _check_positive_int_or_tuple(
-            "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
-        self.kernel_size = (1, self.kernel_size[-2], self.kernel_size[-1], 1)
-        self.add_prim_attr("kernel_size", self.kernel_size)
-
-        self.strides = _check_positive_int_or_tuple("strides", strides, self.name, allow_four=False, ret_four=True)
-        self.strides = (1, self.strides[-2], self.strides[-1], 1)
-        self.add_prim_attr("strides", self.strides)
-
 
 class MaxPool3D(Primitive):
     r"""
@@ -2864,9 +2782,13 @@ class BiasAdd(Primitive):
             Default is ``"NCHW"`` .
 
     Inputs:
-        - **input_x** (Tensor) - The input tensor. The shape can be 2-5 dimensions.
+        - **input_x** (Tensor) - The input tensor. The shape can be 2-5 dimensions. Supported dtypes:
+
+          - Ascend/CPU: all Number type.
+          - GPU: float16, float32, int8.
+
         - **bias** (Tensor) - The bias tensor, with shape :math:`(C)`. C must be the same as channel dimension C of
-          `input_x`.
+          `input_x`. It has the same type as `input_x`.
 
     Outputs:
         Tensor, with the same shape and data type as `input_x`.
@@ -2875,7 +2797,7 @@ class BiasAdd(Primitive):
         TypeError: If `data_format` is not a str.
         ValueError: If value of `data_format` is not in the range of ['NHWC','NCHW','NCDHW'].
         TypeError: If `input_x` or `bias` is not a Tensor.
-        TypeError: If dtype of `input_x` or `bias` is inconsistent.
+        TypeError: If dtype of `input_x` and `bias` is inconsistent.
         TypeError: If dimension of `input_x` is not in the range [2, 5].
 
     Supported Platforms:
@@ -2905,7 +2827,7 @@ class NLLLoss(Primitive):
     r"""
     Gets the negative log likelihood loss between logits and labels.
 
-    The nll loss with reduction=none can be described as:
+    The nll loss with :math:`reduction = none` can be described as:
 
     .. math::
 
@@ -2916,7 +2838,7 @@ class NLLLoss(Primitive):
     where :math:`x` is the logits, :math:`t` is the labels, :math:`w` is the weight,
     N is the batch size, :math:`c` belonging to [0, C-1] is class index, where :math:`C` is the number of classes.
 
-    If reduction is not ``'none'`` (default ``'mean'`` ), then
+    If :math:`reduction \neq none` (default ``'mean'`` ), then
 
     .. math::
 
@@ -3835,26 +3757,28 @@ class LayerNorm(Primitive):
 
     Args:
         begin_norm_axis (int): The begin axis of the `input_x` to apply LayerNorm,
-            the value must be in [-1, rank(input)). Default: ``1`` .
+            the value must be in [-1, rank(input_x)). Default: ``1`` .
         begin_params_axis (int): The begin axis of the parameter input (`gamma`, `beta`) to
-            apply LayerNorm, the value must be in [-1, rank(input)). Default: ``1`` .
-        epsilon (float): A value added to the denominator for numerical stability. Default: ``1e-7`` .
+            apply LayerNorm, the value must be in [-1, rank(input_x)). Default: ``1`` .
+        epsilon (float): A value added to the denominator for numerical stability(:math:`\epsilon`). Default: ``1e-7`` .
 
     Inputs:
         - **input_x** (Tensor) - Tensor of shape :math:`(N, \ldots)`.
           The input of LayerNorm. Supported dtypes: float16, float32, float64.
-        - **gamma** (Tensor) - Tensor of shape :math:`(P_0, \ldots, P_\text{begin_params_axis})`.
+        - **gamma** (Tensor) - Tensor of shape :math:`(P_\text{begin_params_axis}, \ldots, P_\text{rank(input_x)-1})`.
           The learnable parameter :math:`\gamma` as the scale on norm. Supported dtypes: float16, float32, float64.
-        - **beta** (Tensor) - Tensor of shape :math:`(P_0, \ldots, P_\text{begin_params_axis})`.
+        - **beta** (Tensor) - Tensor of shape :math:`(P_\text{begin_params_axis}, \ldots, P_\text{rank(input_x)-1})`.
           The learnable parameter :math:`\beta` as the scale on norm. Supported dtypes: float16, float32, float64.
 
     Outputs:
         tuple[Tensor], tuple of 3 tensors, the normalized input and the updated parameters.
 
         - **output_x** (Tensor) - The normalized input, has the same type and shape as the `input_x`.
-          The shape is :math:`(N, C)`.
-        - **mean** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **variance** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **mean** (Tensor) - The first `begin_norm_axis` dimensions of `mean` shape is the same as `input_x`,
+          and the remaining dimensions are 1. Suppose the shape of the `input_x` is :math:`(x_1, x_2, \ldots, x_R)`,
+          the shape of the `mean` is :math:`(x_1, \ldots, x_{begin_params_axis}, 1, \ldots, 1)`
+          (when `begin_params_axis=0`, the shape of `mean` is :math:`(1, \ldots, 1)` ).
+        - **variance** (Tensor) - Shape is the same as `mean` .
 
     Raises:
         TypeError: If `begin_norm_axis` or `begin_params_axis` is not an int.
@@ -3954,38 +3878,6 @@ class L2Normalize(Primitive):
         self.axis = axis
 
 
-class DropoutGenMask(Primitive):
-    """
-    The DropoutGenMask interface is deprecated, please use the :class:`mindspore.ops.Dropout` instead.
-
-    Supported Platforms:
-        Deprecated
-    """
-
-    @deprecated("1.5", "ops.Dropout", False)
-    @prim_attr_register
-    def __init__(self, Seed0=0, Seed1=0):
-        """Initialize DropoutGenMask."""
-        self.init_prim_io_names(inputs=['shape', 'keep_prob'], outputs=['output'])
-        validator.check_value_type("Seed0", Seed0, [int], self.name)
-        validator.check_value_type("Seed1", Seed1, [int], self.name)
-        self.add_prim_attr("side_effect_hidden", True)
-
-
-class DropoutDoMask(Primitive):
-    """
-    The DropoutDoMask interface is deprecated, please use the :class:`mindspore.ops.Dropout` instead.
-
-    Supported Platforms:
-        Deprecated
-    """
-
-    @deprecated("1.5", "ops.Dropout", False)
-    @prim_attr_register
-    def __init__(self):
-        pass
-
-
 class ResizeBilinear(PrimitiveWithInfer):
     r"""
     This API is deprecated, please use the :class:`mindspore.ops.ResizeBilinearV2` instead.
@@ -4026,6 +3918,7 @@ class ResizeBilinear(PrimitiveWithInfer):
     def infer_dtype(self, input_dtype):
         validator.check_tensor_dtype_valid('input_dtype', input_dtype, [mstype.float16, mstype.float32],
                                            self.name)
+        self.add_prim_attr("dtype", input_dtype)
         return input_dtype
 
 
@@ -4124,7 +4017,7 @@ class OneHot(Primitive):
 
     Inputs:
         - **indices** (Tensor) - A tensor of indices. Tensor of shape :math:`(X_0, \ldots, X_n)`.
-          Data type must be uint8, int32 or int64.
+          Data type must be int32 or int64.
         - **depth** (int) - A scalar defining the depth of the one-hot dimension.
         - **on_value** (Tensor) - A value to fill in output when `indices[j] = i`.
         - **off_value** (Tensor) - A value to fill in output when `indices[j] != i`.
@@ -4135,7 +4028,7 @@ class OneHot(Primitive):
 
     Raises:
         TypeError: If `axis` or `depth` is not an int.
-        TypeError: If dtype of `indices` is not uint8, int32 or int64.
+        TypeError: If dtype of `indices` is not int32 or int64.
         TypeError: If `indices`, `on_value` or `off_value` is not a Tensor.
         ValueError: If `axis` is not in range [-1, len(indices_shape)].
         ValueError: If `depth` is less than 0.
@@ -4162,26 +4055,6 @@ class OneHot(Primitive):
         """Initialize OneHot."""
         self.init_prim_io_names(inputs=['indices', 'depth', 'on_value', 'off_value'], outputs=['output'])
         validator.check_value_type("axis", axis, [int], self.name)
-
-
-class Gelu(PrimitiveWithInfer):
-    """
-    Same as operator GeLU. Gelu will be deprecated in the future.
-    Please use GeLU instead.
-    """
-
-    @deprecated("1.1", "GeLU", True)
-    @prim_attr_register
-    def __init__(self):
-        """Initialize Gelu"""
-        self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, input_x):
-        return input_x
-
-    def infer_dtype(self, input_x):
-        validator.check_tensor_dtype_valid("input_x", input_x, (mstype.float16, mstype.float32), self.name)
-        return input_x
 
 
 class GeLU(Primitive):
@@ -4228,26 +4101,6 @@ class GeLU(Primitive):
     def __init__(self):
         """Initialize GeLU"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-
-class FastGelu(PrimitiveWithInfer):
-    """
-    Same as operator FastGeLU. FastGelu will be deprecated in the future.
-    Please use FastGeLU instead.
-    """
-
-    @deprecated("1.1", "FastGeLU", True)
-    @prim_attr_register
-    def __init__(self):
-        """Initialize FastGelu."""
-        self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, input_x):
-        return input_x
-
-    def infer_dtype(self, input_x):
-        validator.check_tensor_dtype_valid("input_x", input_x, (mstype.float16, mstype.float32), self.name)
-        return input_x
 
 
 class FastGeLU(Primitive):
@@ -7293,7 +7146,19 @@ class Dropout(PrimitiveWithCheck):
 
     Outputs:
         - **output** (Tensor) - With the same shape and data type as `x`.
-        - **mask** (Tensor) - With the same shape as `x`.
+        - **mask** (Tensor) - The mask applied to `x`.
+
+          - On GPU and CPU, `mask` has the same shape and data type as `x`.
+          - On Ascend, to achieve a better performance, it is denoted as a 1-D Tensor
+            with Uint8 data type. It has shape :math:`(byte\_counts, )` where :math:`byte\_counts` is the
+            number of bytes needed to mask the input `x`, :math:`byte\_counts` is calculated using the
+            following formula:
+
+            .. math::
+
+                byte\_counts = \text{ceil}(\text{cumprod}(x.shape) / 128) * 16
+
+            If shape of `x` is :math:`(2, 3, 4, 5, 6)`, the shape of `mask` will be :math:`(96, )`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -7315,6 +7180,7 @@ class Dropout(PrimitiveWithCheck):
         self.seed0 = validator.check_value_type("Seed0", Seed0, [int], self.name)
         self.seed1 = validator.check_value_type("Seed1", Seed1, [int], self.name)
         self.keep_prob = validator.check_float_range(keep_prob, 0, 1, validator.INC_RIGHT, "keep_prob", self.name)
+        self.add_prim_attr("side_effect_hidden", True)
 
     def check_shape(self, x_shape):
         validator.check_int(len(x_shape), 1, validator.GE, "x_shape", self.name)
@@ -7521,6 +7387,9 @@ class CTCGreedyDecoder(Primitive):
     Performs greedy decoding on the logits given in inputs.
 
     Refer to :func:`mindspore.ops.ctc_greedy_decoder` for more details.
+
+    Note:
+        On Ascend, 'merge_repeated' can not be set to false.
 
     Args:
         merge_repeated (bool, optional): If ``True`` , merge repeated classes in output. Default: ``True`` .
@@ -8310,28 +8179,28 @@ class Conv3D(Primitive):
         >>> output = conv3d(x, weight)
         >>> print(output.shape)
         (10, 40, 34, 34, 34)
-         >>> # case 5: dilation=(2, 4, 4), other parameters being default.
+         >>> # case 5: dilation=(1, 1, 1), other parameters being default.
         >>> x = Tensor(np.ones([10, 20, 32, 32, 32]), mindspore.float32)
         >>> weight = Tensor(np.ones([40, 20, 3, 3, 3]), mindspore.float32)
-        >>> conv3d = ops.Conv3D(out_channel=40, kernel_size=3, dilation=(2, 4, 4))
+        >>> conv3d = ops.Conv3D(out_channel=40, kernel_size=3, dilation=(1, 1, 1))
         >>> output = conv3d(x, weight)
         >>> print(output.shape)
-        (10, 40, 28, 24, 24)
-        >>> # case 6: group=4, other parameters being default.
-        >>> x = Tensor(np.ones([10, 80, 32, 32, 32]), mindspore.float32)
+        (10, 40, 30, 30, 30)
+        >>> # case 6: group=1, other parameters being default.
+        >>> x = Tensor(np.ones([10, 20, 32, 32, 32]), mindspore.float32)
         >>> weight = Tensor(np.ones([40, 20, 3, 3, 3]), mindspore.float32)
-        >>> conv3d = ops.Conv3D(out_channel=40, kernel_size=3, group=4)
+        >>> conv3d = ops.Conv3D(out_channel=40, kernel_size=3, group=1)
         >>> output = conv3d(x, weight)
         >>> print(output.shape)
         (10, 40, 30, 30, 30)
         >>> # case 7: All parameters are specified.
-        >>> x = Tensor(np.ones([10, 80, 32, 32, 32]), mindspore.float32)
+        >>> x = Tensor(np.ones([10, 20, 32, 32, 32]), mindspore.float32)
         >>> weight = Tensor(np.ones([40, 20, 3, 3, 3]), mindspore.float32)
         >>> conv3d = ops.Conv3D(out_channel=40, kernel_size=3, stride=(1, 2, 3), pad_mode="pad",
-        ...                     pad=2, dilation=(2, 4, 4), group=4)
+        ...                     pad=2, dilation=(1), group=1)
         >>> output = conv3d(x, weight)
         >>> print(output.shape)
-        (10, 40, 32, 14, 10)
+        (10, 40, 34, 17, 12)
     """
 
     @prim_attr_register
@@ -9087,7 +8956,9 @@ class Dilation2D(Primitive):
         self.pad_mode = validator.check_string(pad_mode, ['VALID', 'SAME', 'valid', 'same'], 'pad_mode', self.name)
         self.add_prim_attr('pad_mode', self.pad_mode.upper())
         self.stride = _check_format_stride_or_dilation("stride", stride, self.name, self.data_format)
-        if self.stride[2] < 1 or self.stride[2] > 255 or self.stride[3] < 1 or self.stride[3] > 255:
+        def is_in_range(x):
+            return 1 <= x <= 255
+        if not is_in_range(self.stride[2]) or not is_in_range(self.stride[3]):
             raise ValueError(f'For Dilation2D, size of stride is not supported, '
                              f'stride should be in the range of [1, 255], '
                              f'but got stride_h: `{self.stride[2]}`, stride_w: `{self.stride[3]}`.')
@@ -10550,8 +10421,12 @@ class GridSampler2D(Primitive):
             and output tensors are aligned. When set to ``False`` , it is not aligned. Default: ``False`` .
 
     Inputs:
-        - **input_x** (Tensor) - A 4-D tensor with dtype of float16, float32 or float64 and shape of
-          :math:`(N, C, H_{in}, W_{in})`.
+        - **input_x** (Tensor) - A 4-D tensor with shape
+          :math:`(N, C, H_{in}, W_{in})`. Supported dtypes:
+
+          - Ascend: float16, float32.
+          - GPU/CPU: float16, float32, float64.
+
         - **grid** (Tensor) - A 4-D tensor whose dtype is the same as `input_x` and whose shape is
           :math:`(N, H_{out}, W_{out}, 2)`.
           Used to specify the sampling pixel locations normalized by the input spatial
@@ -11349,20 +11224,24 @@ class Dense(Primitive):
     Applies dense connected operator for the input. The implement of the operation is as:
 
     .. math::
-        output = x * w + b,
+        output = x @ w ^ T + b,
 
     where :math:`x` is the input tensor, :math:`w` is a weight matrix with the same data type as the :math:`x` ,
     and :math:`b` is a bias vector with the same data type as the :math:`x` (only if `b` is not ``None``).
 
     Inputs:
-        - **x** (Tensor) - The shape must meet the following requirement: :math:`len(x.shape)>1` .
-        - **w** (Tensor) - The shape must meet the following requirements: :math:`len(w.shape)=2` .
-          :math:`w.shape[0]=x.shape[-2]` , :math:`w.shape[1]=x.shape[-1]` .
-        - **b** (Union[Tensor, None]) - If `b` is not ``None``, the shape must meet the following
-          requirements: :math:`len(b.shape)=1` , :math:`b.shape[0]=x.shape[-2]` .
+        - **x** (Tensor) - The shape must meet the following requirement: :math:`len(x.shape)>0`.
+        - **w** (Tensor) - The shape must meet the following requirements:
+          If :math:`len(x.shape)>1`, :math:`len(w.shape)=2`. If :math:`len(x.shape)=1`, :math:`len(w.shape)=1`.
+          :math:`w.shape[-1]=x.shape[-1]`.
+        - **b** (Union[Tensor, None]) - If `b` is not ``None``, the shape must meet the following requirements:
+          If :math:`len(x.shape)>1`, :math:`len(b.shape)=0` or :math:`len(b.shape)=1` .
+          If :math:`len(b.shape)=1`, :math:`b.shape[0]=w.shape[0]`.
+          If :math:`len(x.shape)=1`, :math:`len(b.shape)=0`.
 
     Outputs:
-        Tensor of shape :math:`(*x.shape[:-1], w.shape[0])`.
+        If :math:`len(x.shape)>1`, Tensor of shape :math:`(*x.shape[:-1], w.shape[0])`.
+        If :math:`len(x.shape)=1`, Tensor of shape :math:`()`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

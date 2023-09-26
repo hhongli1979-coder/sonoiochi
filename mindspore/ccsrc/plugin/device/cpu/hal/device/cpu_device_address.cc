@@ -164,7 +164,7 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
     IntToLong(host_ptr, ptr_, size / sizeof(int64_t));
   } else {
     MS_LOG(ERROR) << "Types not match. Device type: " << TypeIdLabel(type_id_) << ", host type: " << TypeIdLabel(type)
-                  << "!";
+                  << " device_address:" << this << " !";
     return false;
   }
   return true;
@@ -172,7 +172,7 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
 
 bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId type, const void *host_ptr,
                                         const std::string &) const {
-  if (user_data_ != nullptr) {
+  if (user_data_ != nullptr && user_data_->has(kUserDataType)) {
     return SyncUserDataToDevice(user_data_, host_ptr, size);
   }
 
@@ -201,6 +201,9 @@ bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId
     const size_t kCopySize = 16;
     if (size <= kCopySize || type == kObjectTypeString) {
       return ((memcpy_s(ptr_, size, host_ptr, size) != EOK) ? false : true);
+    }
+    if (is_view_) {
+      return CopySameTypeMem(ptr_, size, host_ptr, size, type);
     }
 
     // Use the tensor host ptr to set the device ptr.

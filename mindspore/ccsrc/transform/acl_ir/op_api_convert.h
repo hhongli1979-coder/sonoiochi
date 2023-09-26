@@ -26,9 +26,9 @@
 #include "ir/tensor.h"
 #include "transform/acl_ir/acl_convert.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/device/ascend/hal/device/ascend_device_address.h"
 
 namespace mindspore::transform {
-using TensorPtr = mindspore::tensor::TensorPtr;
 
 // Api data struct.
 typedef struct aclOpExecutor aclOpExecutor;
@@ -91,6 +91,10 @@ inline void *GetOpApiFunc(const char *api_name) {
   }
 
   auto ascend_path = device::ascend::GetAscendPath();
+  std::vector<std::string> depend_libs = {"libdummy_tls.so", "libnnopbase.so"};
+  for (const auto &dep_lib : depend_libs) {
+    (void)GetOpApiLibHandler(ascend_path + "lib64/" + dep_lib);
+  }
   auto lib_path = ascend_path + GetOpApiLibName();
   static auto handle = GetOpApiLibHandler(lib_path);
   if (handle == nullptr) {
@@ -188,14 +192,14 @@ class OpApiAttrConverter : public AttrHelper<OpApiAttrConverter> {
   inline aclDataType GetDataType(const ValuePtr &value) { return AclConverter::ConvertType(value->type()->type_id()); }
 };
 
-inline aclTensor *ConvertType(const TensorPtr &tensor) {
+inline aclTensor *ConvertType(const device::ascend::AscendDeviceAddressPtr &tensor) {
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
   if (aclCreateTensor == nullptr) {
     return nullptr;
   }
 
-  auto acl_data_type = AclConverter::ConvertType(tensor->data_type());
-  auto shape = tensor->shape();
+  auto acl_data_type = AclConverter::ConvertType(tensor->type_id());
+  auto shape = tensor->host_shape();
   const auto shape_size = shape.size();
   aclFormat format = ACL_FORMAT_ND;
   switch (shape_size) {
@@ -218,9 +222,11 @@ inline aclTensor *ConvertType(const TensorPtr &tensor) {
     strides.erase(strides.begin());
   }
   strides.push_back(1);
-
+  for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
+    strides[i] = strides[i] * strides[i + 1];
+  }
   auto acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
-                                    shape_size, tensor->data_c());
+                                    shape_size, tensor->GetMutablePtr());
   return acl_tensor;
 }
 

@@ -82,7 +82,7 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
     MS_LOG(DEBUG) << "The node is " << node->DebugString(kRecursiveLevel)
                   << "added in the isolated list.\nBlock: " << this << "/"
                   << (func_graph_ ? func_graph_->ToString() : "FG(Null)")
-                  << ", Line: " << trace::GetDebugInfo(node->debug_info(), "", kSourceLineTipDiscard);
+                  << ", Line: " << trace::GetDebugInfoStr(node->debug_info(), "", kSourceLineTipDiscard);
     AddIsolatedNode(node);
     return;
   }
@@ -103,7 +103,7 @@ void FunctionBlock::WriteVariable(const std::string &var_name, const AnfNodePtr 
                    << " is hidden by " << node->DebugString(kRecursiveLevel)
                    << " with the same name, var_name: " << var_name << ", block: " << this << "/"
                    << (func_graph_ ? func_graph_->ToString() : "FG(Null)")
-                   << ", Line: " << trace::GetDebugInfo(hidden_node->debug_info(), "", kSourceLineTipDiscard);
+                   << ", Line: " << trace::GetDebugInfoStr(hidden_node->debug_info(), "", kSourceLineTipDiscard);
       AddIsolatedNode(hidden_node);
     }
     MS_LOG(INFO) << (func_graph_ ? func_graph_->ToString() : "FG(Null)") << " update var `" << var_name
@@ -128,7 +128,7 @@ AnfNodePtr FunctionBlock::ReadLocalVariable(const std::string &var_name) {
   return nullptr;
 }
 
-bool FunctionBlock::CheckhasVariable(const std::string &var_name) {
+bool FunctionBlock::CheckHasVariable(const std::string &var_name) {
   auto node = ReadLocalVariable(var_name);
   if (node != nullptr) {
     return true;
@@ -136,7 +136,7 @@ bool FunctionBlock::CheckhasVariable(const std::string &var_name) {
   if (!prev_blocks_.empty()) {
     auto block = prev_blocks_[0];
     MS_EXCEPTION_IF_NULL(block);
-    return block->CheckhasVariable(var_name);
+    return block->CheckHasVariable(var_name);
   }
   return false;
 }
@@ -275,11 +275,22 @@ AnfNodePtr FunctionBlock::MakeResolveAstOpNameSpace(const py::tuple &namespace_v
   return MakeResolve(name_space, symbol);
 }
 
-// Resolve class member: method, member variable, or self.
-AnfNodePtr FunctionBlock::MakeResolveClassMemberOrSelf(const std::string &attr_or_self) {
+// Resolve class object self.
+AnfNodePtr FunctionBlock::MakeResolveClassObject() {
   auto ast = parser_.ast();
   MS_EXCEPTION_IF_NULL(ast);
+  py::object namespace_var = ast->CallParseModFunction(PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, ast->obj());
+  NameSpacePtr name_space = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_OBJECT, namespace_var);
+  constexpr auto self_name = "self";
+  SymbolPtr symbol = std::make_shared<Symbol>(self_name);  // Must be 'self'.
+  MS_LOG(DEBUG) << "name_space: " << name_space->ToString() << ", symbol: " << symbol->ToString();
+  return MakeResolve(name_space, symbol);
+}
 
+// Resolve class member: method, member variable.
+AnfNodePtr FunctionBlock::MakeResolveClassMember(const std::string &attr_or_self) {
+  auto ast = parser_.ast();
+  MS_EXCEPTION_IF_NULL(ast);
   py::object namespace_var = ast->CallParseModFunction(PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, ast->obj());
   NameSpacePtr name_space = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, namespace_var);
   SymbolPtr symbol = std::make_shared<Symbol>(attr_or_self);
@@ -301,14 +312,14 @@ AnfNodePtr FunctionBlock::HandleNamespaceSymbol(const std::string &var_name) {
   MS_EXCEPTION_IF_NULL(ast);
   const py::tuple &info = ast->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, var_name);
 
-  constexpr size_t closure_info_size = 2;
+  constexpr size_t closure_info_size = 3;
   constexpr size_t global_info_size = 4;
   constexpr size_t namespace_index = 0;
   constexpr size_t symbol_index = 1;
   constexpr size_t value_index = 2;
   constexpr size_t flag_index = 3;
   if (info.size() != closure_info_size && info.size() != global_info_size) {
-    MS_INTERNAL_EXCEPTION(NameError) << "The namespace info size should be 2 or 4, but got " << info.size();
+    MS_INTERNAL_EXCEPTION(NameError) << "The namespace info size should be 3 or 4, but got " << info.size();
   }
   // If namespace is None, the symbol is an undefined name.
   if (info[namespace_index].is_none()) {
@@ -341,16 +352,7 @@ AnfNodePtr FunctionBlock::HandleNamespaceSymbol(const std::string &var_name) {
   AddGlobalPyParam(symbol_name, py_obj);
   MS_LOG(INFO) << "[" << func_graph()->ToString() << "] Added global python symbol: {" << symbol_name << " : "
                << py::str(py_obj) << "}";
-  // List/tuple object should be saved in user_data
-  if (py::isinstance<py::list>(py_obj) || py::isinstance<py::tuple>(py_obj)) {
-    MS_LOG(DEBUG) << "The global object is list/tuple, attach the object to node. The resolved node is: "
-                  << resolved_node->DebugString() << ", list/tuple python id: " << fallback::GetPyObjectPtrStr(py_obj);
-    if (py::isinstance<py::list>(py_obj)) {
-      fallback::SetPySeqObject<AnfNode, py::list>(resolved_node, std::make_shared<py::list>(py::list(py_obj)));
-    } else {
-      fallback::SetPySeqObject<AnfNode, py::tuple>(resolved_node, std::make_shared<py::tuple>(py::tuple(py_obj)));
-    }
-  }
+  fallback::SetPyObjectToNode(resolved_node, py_obj);
   return resolved_node;
 }
 
@@ -373,13 +375,13 @@ AnfNodePtr FunctionBlock::MakeResolveSymbol(const std::string &var_name) {
         return nullptr;
       }
       auto bits_str = var_name.substr(start);
-      auto resolve_node = MakeResolveClassMemberOrSelf(bits_str);
+      auto resolve_node = MakeResolveClassMember(bits_str);
       if (!HasGlobalPyParam(var_name)) {
         UpdateLocalPyParam(var_name, resolve_node);
       }
       return resolve_node;
     } else if (var_name.size() == self_name_len) {  // 'self'
-      auto resolve_node = MakeResolveClassMemberOrSelf(var_name);
+      auto resolve_node = MakeResolveClassObject();
       if (!HasGlobalPyParam(var_name)) {
         UpdateLocalPyParam(var_name, resolve_node);
       }
@@ -692,7 +694,7 @@ void FunctionBlock::Jump(const FunctionBlockPtr &target_block, const std::vector
   }
   if (func_graph_->get_return() != nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Failure: have return node! NodeInfo: "
-                               << trace::GetDebugInfo(func_graph_->get_return()->debug_info());
+                               << trace::GetDebugInfoStr(func_graph_->get_return()->debug_info());
   }
   std::vector<AnfNodePtr> input_nodes;
   input_nodes.emplace_back(NewValueNode(target_block->func_graph()));
@@ -712,9 +714,9 @@ CNodePtr FunctionBlock::ConditionalJump(const AnfNodePtr &cond_node, const AnfNo
   MS_EXCEPTION_IF_NULL(false_block_call);
   if (func_graph_->get_return() != nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Failure: have return node! fg: " << func_graph_->ToString()
-                               << "\nNodeInfo: " << trace::GetDebugInfo(func_graph_->get_return()->debug_info())
+                               << "\nNodeInfo: " << trace::GetDebugInfoStr(func_graph_->get_return()->debug_info())
                                << "\ncond_node: " << cond_node->DebugString()
-                               << "\nNodeInfo: " << trace::GetDebugInfo(cond_node->debug_info());
+                               << "\nNodeInfo: " << trace::GetDebugInfoStr(cond_node->debug_info());
   }
   CNodePtr switch_app =
     func_graph_->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), cond_node, true_block_call, false_block_call});
@@ -740,7 +742,7 @@ void FunctionBlock::SetStateAssign(const AnfNodePtr &target, const AnfNodePtr &s
   const int recursive_level = 2;
   MS_LOG(DEBUG) << "Isolated node found(Assign), assign_node: " << assign_node->DebugString(recursive_level)
                 << ", block: " << this << "/" << func_graph_->ToString()
-                << ", Line: " << trace::GetDebugInfo(assign_node->debug_info(), "", kSourceLineTipDiscard);
+                << ", Line: " << trace::GetDebugInfoStr(assign_node->debug_info(), "", kSourceLineTipDiscard);
   AddIsolatedNode(assign_node);
 }
 
@@ -756,7 +758,7 @@ void FunctionBlock::ConvertUnusedNodesToIsolated(const std::pair<std::string, st
     MS_LOG(INFO) << "Isolated node found(NoUse), node: " << node->DebugString(recursive_level)
                  << ", var_name: " << var_name << ", block: " << this << "/"
                  << (func_graph() ? func_graph()->ToString() : "FG(Null)")
-                 << ", Line: " << trace::GetDebugInfo(node->debug_info(), "", kSourceLineTipDiscard);
+                 << ", Line: " << trace::GetDebugInfoStr(node->debug_info(), "", kSourceLineTipDiscard);
     AddIsolatedNode(node);
   }
 }

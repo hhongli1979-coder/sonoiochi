@@ -520,12 +520,24 @@ class Converter:
             self._converter.set_no_fusion(False)
             self.device = "GPU"
             self.optimize_user_defined = "gpu_oriented"
-        elif optimize == "ascend_oriented":
+        elif "ascend_oriented" in optimize:
             self._converter.set_no_fusion(False)
             self.device = "Ascend"
+            split_str = optimize.split(":")
+            if len(split_str) == 1:
+                chip_name = "default"
+            elif len(split_str) == 2:
+                chip_name = split_str[1]
+            else:
+                raise ValueError(f"chip_name must be single")
+            check_isinstance("chip_name", chip_name, str)
+            if chip_name not in ["default", "910b"]:
+                raise ValueError(f"chip_name must be in [default, 910b], but got {chip_name}.")
+            self._converter.set_chip_name(chip_name)
             self.optimize_user_defined = "ascend_oriented"
         else:
-            raise ValueError(f"optimize must be 'none', 'general', 'gpu_oriented' or 'ascend_oriented'.")
+            raise ValueError(
+                f"optimize must be 'none', 'general', 'gpu_oriented', 'ascend_oriented' or 'ascend_oriented:910b'.")
 
     @property
     def output_data_type(self):
@@ -639,6 +651,54 @@ class Converter:
         """
         check_isinstance("weight_fp16", weight_fp16, bool)
         self._converter.set_weight_fp16(weight_fp16)
+
+    @property
+    def device_id(self):
+        """
+        Get device id of device target.
+
+        Returns:
+            int, device id of device target.
+        """
+        return self._converter.get_device_id()
+
+    @device_id.setter
+    def device_id(self, device_id):
+        """
+        Set device id of device target.
+
+        Args:
+            device_id (int): device id of device target.
+
+        Raises:
+            TypeError: `device_id` is not an int.
+        """
+        check_isinstance("device_id", device_id, int)
+        self._converter.set_device_id(device_id)
+
+    @property
+    def rank_id(self):
+        """
+        Get rank id of device target.
+
+        Returns:
+            int, rank id of device target.
+        """
+        return self._converter.get_rank_id()
+
+    @rank_id.setter
+    def rank_id(self, rank_id):
+        """
+        Set rank id of device target.
+
+        Args:
+            rank_id (int): rank id of device target.
+
+        Raises:
+            TypeError: `rank_id` is not an int.
+        """
+        check_isinstance("rank_id", rank_id, int)
+        self._converter.set_rank_id(rank_id)
 
     def convert(self, fmk_type, model_file, output_file, weight_file="", config_file=""):
         """

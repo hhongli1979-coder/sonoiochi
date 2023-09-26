@@ -18,8 +18,8 @@
  * \file util.h
  * \brief
  */
-#ifndef OPS_BUILT_IN_OP_PROTO_UTIL_UTIL_H_
-#define OPS_BUILT_IN_OP_PROTO_UTIL_UTIL_H_
+#ifndef CUSTOMIZE_OP_PROTO_UTIL_UTIL_H_
+#define CUSTOMIZE_OP_PROTO_UTIL_UTIL_H_
 
 #include <memory.h>
 #include <string>
@@ -77,9 +77,11 @@
 namespace ge {
 // enum type and string type mapping
 const std::map<ge::DataType, std::string> DTYPE_STR_MAP{
-  {ge::DT_FLOAT16, "float16"}, {ge::DT_FLOAT, "float32"}, {ge::DT_INT8, "int8"},   {ge::DT_INT16, "int16"},
-  {ge::DT_INT32, "int32"},     {ge::DT_INT64, "int64"},   {ge::DT_UINT8, "uint8"}, {ge::DT_UINT16, "uint16"},
-  {ge::DT_UINT32, "uint32"},   {ge::DT_UINT64, "uint64"}, {ge::DT_BOOL, "bool"},   {ge::DT_INT4, "int4"},
+  {ge::DT_DOUBLE, "double"},   {ge::DT_COMPLEX64, "complex64"}, {ge::DT_COMPLEX128, "complex128"},
+  {ge::DT_FLOAT16, "float16"}, {ge::DT_FLOAT, "float32"},       {ge::DT_INT8, "int8"},
+  {ge::DT_INT16, "int16"},     {ge::DT_INT32, "int32"},         {ge::DT_INT64, "int64"},
+  {ge::DT_UINT8, "uint8"},     {ge::DT_UINT16, "uint16"},       {ge::DT_UINT32, "uint32"},
+  {ge::DT_UINT64, "uint64"},   {ge::DT_BOOL, "bool"},           {ge::DT_INT4, "int4"},
   {ge::DT_BF16, "bfloat16"}};
 
 // define the input num of shape
@@ -641,4 +643,16 @@ const int32_t INDEX_VALUE5 = 5;
 const int32_t INDEX_VALUE6 = 6;
 const int32_t INDEX_VALUE7 = 7;
 const int32_t INDEX_VALUE8 = 8;
-#endif  // OPS_BUILT_IN_OP_PROTO_UTIL_UTIL_H_
+
+template <typename T>
+inline std::string VectorToString(const std::vector<T> &values) {
+  std::stringstream ss;
+  for (auto iter = values.begin(); iter != values.end(); ++iter) {
+    ss << *iter;
+    if (iter != values.end() - 1) {
+      ss << ", ";
+    }
+  }
+  return ss.str();
+}
+#endif  // CUSTOMIZE_OP_PROTO_UTIL_UTIL_H_

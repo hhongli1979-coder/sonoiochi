@@ -18,6 +18,7 @@
 
 #include <tuple>
 #include <utility>
+#include "include/common/utils/anfalgo.h"
 #include "include/transform/graph_ir/types.h"
 #include "include/transform/graph_ir/utils.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -97,6 +98,7 @@ void GetComputeGraphReuseOptions(const FuncGraphPtr &graph, OptionMap *option) {
   MS_EXCEPTION_IF_NULL(option);
   auto enable_io_reuse = common::GetEnv("MS_ENABLE_IO_REUSE");
   auto enable_fea_refreshable = common::GetEnv("MS_FEA_REFRESHABLE");
+  MS_LOG(INFO) << "Enable io reuse: " << enable_io_reuse << ", refreshable: " << enable_fea_refreshable;
   if (enable_io_reuse != "1" || enable_fea_refreshable != "1" || !common::IsEnableRefMode()) {
     return;
   }
@@ -132,8 +134,10 @@ void GetComputeGraphReuseOptions(const FuncGraphPtr &graph, OptionMap *option) {
   }
 }
 
-bool AddFakeGraph(const FuncGraphPtr &anf_graph) {
+bool AddFakeGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map) {
   MS_EXCEPTION_IF_NULL(anf_graph);
+  auto converter = transform::NewConverter(anf_graph, GetPhasePrefix());
+  transform::GenFakeComputeGraph(anf_graph->ToString(), converter, init_inputs_map);
   auto graph_name = GetGraphName(anf_graph);
   if (!common::IsEnableRefMode()) {
     KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(anf_graph);
@@ -141,14 +145,14 @@ bool AddFakeGraph(const FuncGraphPtr &anf_graph) {
       graph_name = kg->GetFuncGraph()->ToString();
     }
   }
-  std::string init_graph = "init_subgraph." + graph_name;
-  std::string checkpoint_name = "save." + graph_name;
+  std::string init_graph = "init_subgraph_" + graph_name;
+  std::string checkpoint_name = "save_" + graph_name;
   ShapeArray shape_array;
   bool dynamic_shape_inputs = false;
   auto options = GetComputeGraphOptions(shape_array, dynamic_shape_inputs);
   GetComputeGraphReuseOptions(anf_graph, &options);
   MS_LOG(INFO) << "Set options of compute graph: " << graph_name << " to " << MapToString(options);
-  if (transform::AddGraph(graph_name, transform::GenFakeGraph(anf_graph->ToString()), options) !=
+  if (transform::AddGraph(graph_name, transform::GetComputeGraph(converter), options, true) !=
       transform::Status::SUCCESS) {
     return false;
   }
@@ -174,9 +178,12 @@ bool AddFakeGraph(const FuncGraphPtr &anf_graph) {
 bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map, bool export_air) {
   MS_EXCEPTION_IF_NULL(anf_graph);
   auto converter = transform::NewConverter(anf_graph, GetPhasePrefix());
+  bool is_train = true;
   if (export_air) {
     MS_LOG(INFO) << "Set DfGraphConvertor training : false";
     transform::SetTraining(converter, false);
+    transform::SetExportAir(converter, true);
+    is_train = false;
   }
   transform::BuildGraph(anf_graph->ToString(), converter, init_inputs_map);
   transform::GenerateBroadcastGraph(converter, init_inputs_map);
@@ -195,12 +202,12 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
       graph_name = kg->GetFuncGraph()->ToString();
     }
   }
-  std::string init_graph = "init_subgraph." + graph_name;
-  std::string checkpoint_name = "save." + graph_name;
+  std::string init_graph = "init_subgraph_" + graph_name;
+  std::string checkpoint_name = "save_" + graph_name;
   auto options = GetComputeGraphOptions(converter->input_shapes(), converter->dynamic_shape_inputs());
   GetComputeGraphReuseOptions(anf_graph, &options);
   MS_LOG(INFO) << "Set options of compute graph: " << graph_name << " to " << MapToString(options);
-  (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter), options);
+  (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter), options, is_train);
   if (common::IsEnableRefMode()) {
     (void)transform::AddGraph(init_graph, converter->GetInitGraph());
   } else {

@@ -19,12 +19,12 @@ import numpy as np
 import mindspore as ms
 from mindspore import nn
 from mindspore import ops
-from mindspore import Tensor, Parameter
+from mindspore import Tensor, Parameter, jit, jit_class
 
 ms.set_context(mode=ms.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -50,7 +50,7 @@ def test_setattr_self_non_param():
     assert test_net.data == 2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -76,7 +76,7 @@ def test_setattr_self_non_param_2():
     assert test_net.data == [1, 2, 3, 4]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -102,7 +102,7 @@ def test_setattr_self_non_param_3():
     assert np.all(test_net.data == np.array([1, 2, 3, 4]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -131,7 +131,7 @@ def test_setattr_self_repeat():
     assert test_net.data == 3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -157,7 +157,7 @@ def test_setattr_self_non_param_not_used():
     assert test_net.data == 2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -183,7 +183,7 @@ def test_setattr_self_non_param_used_in_operator():
     assert np.all(test_net.data.asnumpy() == np.array([1, 2, 3, 4]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -214,7 +214,7 @@ class AssignTarget:
         self.x = 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -242,7 +242,7 @@ data_obj2 = AssignTarget()
 data_obj2.x = 100
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -266,7 +266,7 @@ def test_setattr_global_obj_attr2():
 data_obj3 = np.array([1, 2, 3, 4])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -298,7 +298,7 @@ class OuterAssignTarget:
         self.a = NestedAssignTarget()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -326,7 +326,7 @@ nested_data_obj2 = OuterAssignTarget()
 nested_data_obj2.a.b.x = 100
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -371,7 +371,7 @@ def test_setattr_local_object_attr():
     assert np.all(res[1] == np.array([[1, 2], [3, 4]]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -400,7 +400,7 @@ def test_setattr_run_multiple_times():
     assert ret3 == 4
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -429,7 +429,7 @@ def test_setattr_run_multiple_times_2():
     assert np.all(ret3.asnumpy() == np.array([4, 5, 6]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -458,7 +458,7 @@ def test_setattr_run_multiple_times_3():
     assert np.all(ret3 == np.array([4, 5, 6]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -492,7 +492,7 @@ def test_setattr_with_augassign():
     assert ret == 13
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -518,7 +518,7 @@ def test_setattr_in_control_flow():
     assert ret == -2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -547,7 +547,7 @@ def test_setattr_in_control_flow_2():
     assert ret == 4
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -571,3 +571,327 @@ def test_setattr_for_parameter():
     with pytest.raises(ValueError) as ex:
         net()
     assert "Do not support to set attribute for a parameter" in str(ex.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_global_getattr_after_setattr_1():
+    """
+    Feature: Feature setattr. Make sure setattr getting correct attr.
+    Description: convert getattrs inside setattr into interpret node
+    Expectation: No exception.
+    """
+    @jit_class
+    class Inner:
+        def __init__(self):
+            self.x = 1
+
+    @jit
+    def foo():
+        obj.x = obj.x + 1
+
+    obj = Inner()
+    assert obj.x == 1
+    foo()
+    assert obj.x == 2
+    foo()
+    assert obj.x == 3
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_global_getattr_after_setattr_2():
+    """
+    Feature: Feature setattr. Make sure setattr getting correct attr.
+    Description: convert getattrs inside setattr into interpret node
+    Expectation: No exception.
+    """
+    class Inner1:
+        def __init__(self):
+            self.x = 1
+
+    class Inner2:
+        def __init__(self):
+            self.x = 1
+
+    @jit
+    def foo():
+        obj2.x = obj1.x + obj2.x
+        obj1.x = obj1.x + obj2.x
+
+    obj1 = Inner1()
+    obj2 = Inner2()
+    assert obj1.x == 1
+    assert obj2.x == 1
+    foo()
+    assert obj1.x == 3
+    assert obj2.x == 2
+    foo()
+    assert obj1.x == 8
+    assert obj2.x == 5
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_global_getattr_after_setattr_3():
+    """
+    Feature: Feature setattr. Make sure setattr getting correct attr.
+    Description: convert getattrs after setattr into interpret node
+    Expectation: No exception.
+    """
+    @jit_class
+    class Inner:
+        def __init__(self):
+            self.x = 1
+
+    @jit
+    def foo():
+        obj.x = obj.x + 1
+        y = obj.x
+        return y
+
+    obj = Inner()
+    assert obj.x == 1
+    res = foo()
+    assert res == 2
+    assert obj.x == 2
+    res = foo()
+    assert res == 3
+    assert obj.x == 3
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_global_getattr_before_setattr():
+    """
+    Feature: Feature setattr. Make sure setattr getting correct attr.
+    Description: convert getattrs before setattr into interpret node
+    Expectation: No exception.
+    """
+    @jit_class
+    class Inner:
+        def __init__(self):
+            self.x = 1
+
+    @jit
+    def foo():
+        y = obj.x
+        obj.x = obj.x + 1
+        return y
+
+    obj = Inner()
+    assert obj.x == 1
+    res = foo()
+    assert res == 1
+    assert obj.x == 2
+    res = foo()
+    assert res == 2
+    assert obj.x == 3
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_global_setattr_in_control_flow():
+    """
+    Feature: Feature setattr. For global variable, the same as setattr(module, var_name, value).
+    Description: Support 'obj.attr = value'.
+    Expectation: No exception.
+    """
+    class SetattrNet(nn.Cell):
+        def __init__(self):
+            super(SetattrNet, self).__init__()
+            self.x = 5
+
+    @jit
+    def foo():
+        while obj.x > 0:
+            obj.x = obj.x -2
+        return obj.x
+
+    obj = SetattrNet()
+    ret = foo()
+    assert ret == -1
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_global_setattr_in_control_flow_2():
+    """
+    Feature: Feature setattr. For global variable, the same as setattr(module, var_name, value).
+    Description: Support 'obj.attr = value'.
+    Expectation: No exception.
+    """
+    class SetattrNet(nn.Cell):
+        def __init__(self):
+            super(SetattrNet, self).__init__()
+            self.x = 4
+
+    @jit
+    def foo():
+        count = 0
+        while obj.x:
+            count += 1
+            obj.x -= 1
+        obj.x = count
+        return obj.x
+    obj = SetattrNet()
+    ret = foo()
+    assert ret == 4
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_setattr_for_attribute_no_exist():
+    """
+    Feature: Feature setattr. For global variable, the same as setattr(module, var_name, value).
+    Description: Support 'obj.attr = value'.
+    Expectation: No exception.
+    """
+    class SetattrNet(nn.Cell):
+        def construct(self):
+            self.x = 4
+            return self.x
+
+    net = SetattrNet()
+    ret = net()
+    assert ret == 4
+    assert net.x == 4
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_setattr_for_attribute_no_exist_2():
+    """
+    Feature: Feature setattr. For global variable, the same as setattr(module, var_name, value).
+    Description: Support 'obj.attr = value'.
+    Expectation: No exception.
+    """
+    @jit_class
+    class Inner:
+        def __init__(self):
+            self.x = 1
+
+    @jit
+    def foo():
+        obj.y = obj.x + 1
+
+    obj = Inner()
+    foo()
+    assert hasattr(obj, "y")
+    assert obj.y == 2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_setattr_for_attribute_no_exist_3():
+    """
+    Feature: Feature setattr. For global variable, the same as setattr(module, var_name, value).
+    Description: Support 'obj.attr = value'.
+    Expectation: No exception.
+    """
+    class Inner:
+        def __init__(self):
+            self.x = 1
+
+    @jit
+    def foo():
+        obj.y = obj.x + 1
+
+    obj = Inner()
+    foo()
+    assert hasattr(obj, "y")
+    assert obj.y == 2
+
+
+class _Plain:
+    def __init__(self):
+        self.x = 1
+
+
+@ms.jit_class
+class _SubJitClass:
+    def __init__(self):
+        self.x = 1
+
+
+class _SubCell(ms.nn.Cell):
+    def __init__(self):
+        super(_SubCell, self).__init__()
+        self.x = 1
+
+    def construct(self):
+        return self.x
+
+
+class _Test(ms.nn.Cell):
+    def __init__(self, choice):
+        super(_Test, self).__init__()
+        if choice == 0:
+            self.attr = _Plain()
+        elif choice == 1:
+            self.attr = _SubJitClass()
+        else:
+            self.attr = _SubCell()
+
+    def construct(self):
+        return self.attr.x
+
+
+@pytest.mark.skip(reason="Unsupported setattr test cases")
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('class_type_choice', [0, 1, 2])
+def test_getattr_assign(class_type_choice):
+    """
+    Feature: Feature setattr.
+    Description: Support "obj.attr.x = value" or "getattr(obj, 'attr').x = value"
+    Expectation: No exception.
+    """
+    test_obj = _Test(class_type_choice)
+
+    @ms.jit
+    def func1():
+        test_obj.attr.x = 2
+        return test_obj.attr.x
+
+    @ms.jit
+    def func2():
+        getattr(test_obj, 'attr').x = 2
+        return getattr(test_obj, 'attr').x
+
+    res1 = func1()
+    print('res1: {res1}')
+    res2 = func2()
+    print('res2: {res2}')
+
+    assert res1 == 2
+    assert res2 == 2

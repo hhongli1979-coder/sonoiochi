@@ -37,6 +37,7 @@
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/common/node_util.h"
 #include "src/common/quant_utils.h"
+#include "tools/converter/quantizer/gptq_quantizer.h"
 
 namespace mindspore::lite::quant {
 namespace {
@@ -98,6 +99,16 @@ int WeightQuantizer::WeightQuantPerCNode(const FuncGraphPtr &func_graph, const C
   if (!CheckNodeInSet(cnode, support_weight_quant_types)) {
     MS_LOG(INFO) << cnode->fullname_with_scope() << " of type: " << primitive->name() << " dont need weight quant.";
     return RET_OK;
+  }
+
+  // Ascend ON_THE_FLY quant only support Gather followed by BatchMatMul or MatMul.
+  if (ascend_backend_ && dequant_strategy_ == ON_THE_FLY && opt::CheckPrimitiveType(cnode, prim::kPrimGather)) {
+    auto support_gather_followed_primitive_types = {prim::kPrimBatchMatMul, prim::kPrimMatMul};
+    if (!CheckFollowedNodeInSet(func_graph, cnode, support_gather_followed_primitive_types)) {
+      MS_LOG(INFO) << "In Ascend ON_THE_FLY quant mode, The Gather followed cnode is not BatchMatMul or MatMul, "
+                   << cnode->fullname_with_scope() << " dont need weight quant";
+      return RET_OK;
+    }
   }
 
   // Init weight quant index.
@@ -197,7 +208,19 @@ int WeightQuantizer::LinearQuant(const FuncGraphPtr &func_graph, const CNodePtr 
       tmp_weight_quant_type = WeightQuantType::FIXED_BIT_PER_LAYER;
     }
     // linear quant
-    auto preferred_dim = GetPreferredDim(cnode, idx - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
+    int preferred_dim;
+    // For MOE Linear, the preferred dim is get by the batch_matmul node, which is followed by gather node.
+    if (ascend_backend_ && dequant_strategy_ == ON_THE_FLY && opt::CheckPrimitiveType(cnode, prim::kPrimGather)) {
+      auto support_gather_followed_primitive_types = {prim::kPrimBatchMatMul, prim::kPrimMatMul};
+      if (!CheckFollowedNodeInSet(func_graph, cnode, support_gather_followed_primitive_types)) {
+        MS_LOG(INFO) << "In Ascend ON_THE_FLY quant mode, The Gather followed cnode is not BatchMatMul or MatMul, "
+                     << cnode->fullname_with_scope() << " dont need weight quant";
+        return RET_OK;
+      }
+      preferred_dim = GetFollowedNodePreferredDim(func_graph, cnode, ConvertShapeVectorToInt32(tensor_info->shape()));
+    } else {
+      preferred_dim = GetPreferredDim(cnode, idx - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
+    }
     if (is_mixed_bit_) {
       status = DoMixBitQuant(cnode, parameter, idx, tensor_info, preferred_dim, tmp_weight_quant_type, symmetric);
     } else {
@@ -339,14 +362,26 @@ int WeightQuantizer::InsertAscendDequantNode(const FuncGraphPtr &func_graph, con
     return RET_ERROR;
   } else {
     MS_LOG(INFO) << tensor_name << " insert Ascend AntiQuant node";
-    auto axis = GetPreferredDim(cnode, idx - kPrimOffset, ConvertShapeVectorToInt32(tensor_info->shape_c()));
+    int axis;
+    // For MOE Linear, the preferred dim is get by the batch_matmul node, which is followed by gather node.
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimGather)) {
+      auto support_gather_followed_primitive_types = {prim::kPrimBatchMatMul, prim::kPrimMatMul};
+      if (!CheckFollowedNodeInSet(func_graph, cnode, support_gather_followed_primitive_types)) {
+        MS_LOG(INFO) << "In Ascend ON_THE_FLY quant mode, The Gather followed cnode is not BatchMatMul or MatMul, "
+                     << cnode->fullname_with_scope() << " dont need weight quant";
+        return RET_OK;
+      }
+      axis = GetFollowedNodePreferredDim(func_graph, cnode, ConvertShapeVectorToInt32(tensor_info->shape()));
+    } else {
+      axis = GetPreferredDim(cnode, idx - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
+    }
     int status;
     if (type_id == kNumberTypeFloat32) {
       status = quant_manager.InsertAscendAntiQuantNode(func_graph, cnode, idx, kNumberTypeInt8, kNumberTypeFloat32,
-                                                       axis, param_->ascendQuantParam.ascend_backend);
+                                                       axis, param_->chip_name);
     } else {
       status = quant_manager.InsertAscendAntiQuantNode(func_graph, cnode, idx, kNumberTypeInt8, kNumberTypeFloat16,
-                                                       axis, param_->ascendQuantParam.ascend_backend);
+                                                       axis, param_->chip_name);
     }
     if (status != RET_OK) {
       MS_LOG(ERROR) << tensor_name << " insert weight quant node failed.";
@@ -383,11 +418,11 @@ int WeightQuantizer::InsertDequantNode(const FuncGraphPtr &func_graph, const CNo
     MS_LOG(INFO) << tensor_name << " insert WeightQuant node";
     auto axis = GetPreferredDim(cnode, idx - kPrimOffset, ConvertShapeVectorToInt32(tensor_info->shape_c()));
     if (type_id == kNumberTypeFloat32) {
-      status =
-        quant_manager.InsertQuantDtypeCastFlyNode(func_graph, cnode, idx, kNumberTypeInt8, kNumberTypeFloat32, axis);
+      status = quant_manager.InsertQuantDtypeCastFlyNode(func_graph, cnode, idx, kNumberTypeInt8, kNumberTypeFloat32,
+                                                         axis, true);
     } else {
-      status =
-        quant_manager.InsertQuantDtypeCastFlyNode(func_graph, cnode, idx, kNumberTypeInt8, kNumberTypeFloat16, axis);
+      status = quant_manager.InsertQuantDtypeCastFlyNode(func_graph, cnode, idx, kNumberTypeInt8, kNumberTypeFloat16,
+                                                         axis, true);
     }
     if (status != RET_OK) {
       MS_LOG(ERROR) << tensor_name << " insert weight quant node failed.";
@@ -454,12 +489,15 @@ int WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
   std::set<PrimitivePtr> support_primitive_types;
   std::set<PrimitivePtr> per_layer_primitive_types;
   if (ascend_backend_) {
-    support_primitive_types = {prim::kPrimMatMulFusion, prim::kPrimBatchMatMul, prim::kPrimMatMul};
+    support_primitive_types = {prim::kPrimMatMulFusion, prim::kPrimBatchMatMul, prim::kPrimMatMul, prim::kPrimGather};
     if (per_channel_) {
       per_layer_primitive_types = {};
     } else {
-      per_layer_primitive_types = {prim::kPrimMatMulFusion, prim::kPrimMatMul, prim::kPrimBatchMatMul};
+      per_layer_primitive_types = {prim::kPrimMatMulFusion, prim::kPrimMatMul, prim::kPrimBatchMatMul,
+                                   prim::kPrimGather};
     }
+  } else if (param_->weightQuantParam.quant_strategy == quant::GPTQ_ALGORITHM) {
+    support_primitive_types = {prim::kPrimMatMulFusion, prim::kPrimBatchMatMul, prim::kPrimMatMul};
   } else {
     support_primitive_types = {prim::kPrimConv2DFusion,  prim::kPrimConv2dTransposeFusion,
                                prim::kPrimMatMulFusion,  prim::kPrimFullConnection,
@@ -469,13 +507,23 @@ int WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
                                prim::kPrimMatMul};
     per_layer_primitive_types = {prim::kPrimAdam, prim::kPrimSGD, prim::kPrimApplyMomentum};
   }
-  auto ret = WeightQuant(func_graph, support_primitive_types, per_layer_primitive_types, {});
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Weight Quant failed.";
-    return ret;
-  }
-  if (dequant_strategy_ != ON_THE_FLY) {
-    return MarkGraphWeightQuantType(func_graph);
+  if (param_->weightQuantParam.quant_strategy == quant::GPTQ_ALGORITHM) {
+    std::set<PrimitivePtr> gptq_support_primitive_types = {prim::kPrimMatMulFusion};
+    auto GPTQ = std::make_unique<GptqQuantizer>(func_graph, param_, gptq_support_primitive_types);
+    CHECK_NULL_RETURN(GPTQ);
+    if (GPTQ->DoQuantize() != RET_OK) {
+      MS_LOG(ERROR) << "GPTQ weight quant failed.";
+      return RET_ERROR;
+    }
+  } else {
+    auto ret = WeightQuant(func_graph, support_primitive_types, per_layer_primitive_types, {});
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Weight Quant failed.";
+      return ret;
+    }
+    if (dequant_strategy_ != ON_THE_FLY) {
+      return MarkGraphWeightQuantType(func_graph);
+    }
   }
   return RET_OK;
 }

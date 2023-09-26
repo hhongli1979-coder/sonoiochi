@@ -30,6 +30,7 @@
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "kernel/graph_kernel/graph_kernel_builder_manager.h"
+#include "backend/common/graph_kernel/adapter/symbol_engine_builder.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -84,11 +85,6 @@ void SafeSplitSchemer::SplitNodes(const FuncGraphPtr &func_graph) {
   for (size_t i = 0; i < topo_valid_nodes.size(); ++i) {
     const auto &node = topo_valid_nodes[i];
     node_group_[node] = i;
-    if (IsPrimitiveCNode(node, prim::kPrimInplaceAssign)) {
-      // Let InplaceAssign and its second input in a same group.
-      auto input2 = node->input(kIndex2);
-      node_group_[input2] = i;
-    }
   }
 
   std::map<size_t, AnfNodePtrList> group_nodes;
@@ -176,6 +172,16 @@ kernel::JsonNodePair GraphKernelBuild::CollectNode(const AnfNodePtr &node) const
   option.get_target_info = true;
   option.save_ptr_address = true;
   GraphKernelJsonGenerator graph_kernel_json_generator(option);
+  if (sub_func_graph->has_attr(kAttrSymbolEngine)) {
+    auto engine = sub_func_graph->get_attr(kAttrSymbolEngine)->cast<SymbolEnginePtr>();
+    MS_EXCEPTION_IF_NULL(engine);
+    graph_kernel_json_generator.set_symbol_engine(engine);
+  } else if (common::AnfAlgo::IsDynamicShape(node)) {
+    auto engine = BuildSymbolEngine(sub_func_graph);
+    MS_EXCEPTION_IF_NULL(engine);
+    sub_func_graph->set_attr(kAttrSymbolEngine, engine);
+    graph_kernel_json_generator.set_symbol_engine(engine);
+  }
   if (!graph_kernel_json_generator.CollectFusedJson(node_list, input_list, output_list)) {
     MS_EXCEPTION(UnknownError) << "Collect op info file failed. op[" << node->fullname_with_scope() << "].";
   }

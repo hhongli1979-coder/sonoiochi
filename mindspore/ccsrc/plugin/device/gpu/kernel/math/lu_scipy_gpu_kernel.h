@@ -55,7 +55,8 @@ class LUGpuKernelMod : public NativeGpuKernelMod {
     int *info_output_addr = GetDeviceAddress<int>(workspace, kDim0);
     T *dev_transpose_work = GetDeviceAddress<T>(workspace, kDim1);
 
-    TransposeInfo info, work_info;
+    TransposeInfo info;
+    TransposeInfo work_info;
     info.input_shape = std::vector<int64_t>{m_, n_};
     info.perm = std::vector<int32_t>{1, 0};
     work_info.input_shape = std::vector<int64_t>{n_, m_};
@@ -111,7 +112,11 @@ class LUGpuKernelMod : public NativeGpuKernelMod {
       CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
         cudaMemcpyAsync(host_pivots.data(), piv_output_addr, sizeof(int) * k_, cudaMemcpyDeviceToHost,
                         reinterpret_cast<cudaStream_t>(stream_ptr)),
-        "cudaMemcpyAsync failed in LUGpuKernelMod::Launch copy pivots to host.");
+        "For 'LuScipy', cudaMemcpyAsync failed in LUGpuKernelMod::Launch copy pivots to host.");
+      if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(stream_ptr)) != cudaSuccess) {
+        CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                           "For 'LuScipy', cuda Stream Sync Failed.");
+      }
 
       // cal pivots && permutation major by row.
       for (size_t i = 0; i < k_; ++i) {

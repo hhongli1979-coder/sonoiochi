@@ -122,6 +122,31 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   return node.first;
 }
 
+py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_values,
+                                            const std::vector<SliceOpInfoPtr> &slice_op_infos) const {
+  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
+  for (auto &input : input_values) {
+    MS_EXCEPTION_IF_NULL(input);
+    if (input->isa<tensor::Tensor>()) {
+      auto tensor = input->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor);
+      tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
+    }
+  }
+
+  auto requires_grad = grad_executor()->RequiresGrad();
+  if (!forward_executor()->EnablePipeline("")) {
+    forward_executor()->WaitForwardTask();
+    auto ret = forward_executor()->RunSliceOpFrontend(input_values, slice_op_infos, requires_grad, nullptr);
+    return PyNativeAlgo::DataConvert::ValueToPyObj(ret);
+  }
+  auto top_type = kTensorType;
+  auto node = stub::MakeTopNode(top_type);
+  GilReleaseWithCheck release_gil;
+  forward_executor()->DispatchSilceOpFrontendTask(input_values, slice_op_infos, requires_grad, node.second);
+  return node.first;
+}
+
 py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args);
   StoreAsyncStatus(op_run_info);
@@ -157,8 +182,8 @@ void PyNativeExecutor::set_kernel_build_server_dir(const py::object &kernel_buil
 }
 
 void PyNativeExecutor::ClearRes() const {
-  forward_executor()->ClearForwardTask();
-  runtime::OpExecutor::GetInstance().Reset();
+  forward_executor()->WaitForwardTask();
+  runtime::OpExecutor::GetInstance().Wait();
   // Clear forward tasks before clear op graphs cache.
   pynative::OpCompiler::GetInstance().ClearAllCache();
   pynative::autograd::ClearPyNativeAutoGradStaticRes();
@@ -218,7 +243,7 @@ py::object PyNativeExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad,
 }
 
 void PyNativeExecutor::NewGraph(const py::object &obj, const py::args &args) const {
-  forward_executor()->ProcessBeforeNewGraph(obj);
+  forward_executor()->ProcessBeforeNewGraph(obj, args);
 
   if (!grad_executor()->RequiresGrad()) {
     MS_LOG(DEBUG) << "Grad flag is false";
@@ -269,9 +294,26 @@ void PyNativeExecutor::SetJitCompileStatus(bool is_compiling, const std::string 
   grad_executor()->jit()->set_graph_phase(phase);
 }
 
-void PyNativeExecutor::SetDynamicInput(const py::object &cell) const {
-  grad_executor()->SaveDynamicInputsCells(cell);
-  MS_LOG(INFO) << "Set dynamic shape by set inputs";
+void PyNativeExecutor::SetDynamicInput(const py::object &obj, const py::args &args) const {
+  grad_executor()->SaveDynamicInputsCells(obj, args);
+  if (grad_executor()->dynamic_shape()->enable_unknown_shape()) {
+    grad_executor()->dynamic_shape()->SetDynamicInput(obj, args);
+  }
+}
+
+py::object PyNativeExecutor::GetDynamicInput(const py::object &actual_input) const {
+  MS_LOG(DEBUG) << "Get dynamic shape for jit";
+  if (grad_executor()->dynamic_shape()->enable_unknown_shape()) {
+    return grad_executor()->dynamic_shape()->GetDynamicInput(actual_input);
+  }
+  return actual_input;
+}
+
+void PyNativeExecutor::WaitBeforeFork() {
+  MS_LOG(INFO) << "fork event detected in main process, PyNativeExecutor will wait for async task finish.";
+  runtime::OpExecutor::GetInstance().WaitAll();
+  grad_executor_->bprop_queue()->Wait();
+  MS_LOG(INFO) << "PyNativeExecutor waits for async task finish done.";
 }
 
 void PyNativeExecutor::ReinitAfterFork() {
@@ -282,6 +324,9 @@ void PyNativeExecutor::ReinitAfterFork() {
   OpCompiler::GetInstance().ClearAllCache();
   // Reset ForwardExecuteor resources
   forward_executor_->ClearRes();
+  // Reinit ForwardExecuteor
+  forward_executor_->ReInit();
+  MS_LOG(INFO) << "PyNativeExecutor resources reinitializing done.";
 }
 
 void RegPyNativeExecutor(const py::module *m) {
@@ -306,6 +351,7 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("set_enable_grad", &PyNativeExecutor::set_enable_grad, py::arg("enable_grad") = py::bool_(true),
          "pynative set enable grad")
     .def("set_dynamic_input", &PyNativeExecutor::SetDynamicInput, "set dynamic input")
+    .def("get_dynamic_input", &PyNativeExecutor::GetDynamicInput, "get dynamic input")
     .def("set_py_exe_path", &PyNativeExecutor::set_py_exe_path, py::arg("py_exe_path") = py::str(""),
          "set python executable path.")
     .def("set_kernel_build_server_dir", &PyNativeExecutor::set_kernel_build_server_dir,

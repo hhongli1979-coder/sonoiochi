@@ -158,8 +158,6 @@ double CostRedisWithAdjacentNode(const std::vector<std::pair<std::string, Strate
     new_redis_cost = tensor_size * REDIS_COEF;
   }
 
-  MS_LOG(INFO) << "redis_cost = " << new_redis_cost;
-
   return new_redis_cost;
 }
 
@@ -185,7 +183,7 @@ StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
   if (node.apply.arguments[0].tensor_str.str_h == 0) {
     MS_LOG(EXCEPTION) << "str_h cannot be 0!";
   }
-  if (LongToSize(edge_i) < SIZE_TWO || edge_i % SIZE_TWO != 0 ||
+  if (edge_i < SizeToLong(SIZE_TWO) || edge_i % SizeToLong(SIZE_TWO) != 0 ||
       (1 / node.apply.arguments[0].tensor_str.str_h >= graph.batch_size && graph.batch_size != 0)) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
@@ -194,14 +192,16 @@ StrategyRec CostMatMul::GetOptimalStr(const Graph::NodeType &node,
   }
 
   // Do not partition the J-axis and K-axis for the same MatMul
-  if (LongToSize(edge_j) < SIZE_TWO || edge_j % SIZE_TWO != 0 || node.apply.arguments[0].tensor_str.str_w < 1) {
+  if (edge_j < SizeToLong(SIZE_TWO) || edge_j % SizeToLong(SIZE_TWO) != 0 ||
+      node.apply.arguments[0].tensor_str.str_w < 1) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{1, 1, 1, 1}, {1, 1, 1, 0.5}, {1, 1, 1, 0.5}};
     cost_op.push_back(cost_if_cut_j + CostRedis(node, node_name_to_strategy, mode, graph));
   }
 
-  if (LongToSize(edge_k) < SIZE_TWO || edge_k % SIZE_TWO != 0 || node.apply.arguments[1].tensor_str.str_w < 1) {
+  if (edge_k < SizeToLong(SIZE_TWO) || edge_k % SizeToLong(SIZE_TWO) != 0 ||
+      node.apply.arguments[1].tensor_str.str_w < 1) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{1, 1, 1, 0.5}, {1, 1, 0.5, 1}, {1, 1, 1, 1}};
@@ -297,40 +297,52 @@ double CostBatchMatMul::cost(Axis a, const Graph::NodeType &node) {
   if (batch_dims_size == 1) {
     mc_ratio = static_cast<double>(NUMBER_ASCEND_CORES);
   } else {
-    mc_ratio = std::max(NUMBER_ASCEND_CORES / static_cast<double>(batch_dims_size) - 1, 0.0);
+    mc_ratio = std::max(NUMBER_ASCEND_CORES / static_cast<double>(batch_dims_size), 0.0);
   }
   double min_size = minNodeSize(node);
+  const auto mem_coef = CostModelContext::GetInstance()->rp_matmul_mem_coef();
 
   switch (a) {
     // Calculate the cost if the Batch-axis of BatchMatMul is cut
     case B:
-      return (mc_ratio * min_size);
+      return (mc_ratio * min_size) * mem_coef;
 
     // Calculate the cost if the Expert-axis of BatchMatMul is cut
     case X:
-      return (mc_ratio * min_size) - 1;
+      return (mc_ratio * min_size);
 
     // Calculate the cost if the I-axis of BatchMatMul is cut
+    // Currently, I dimension is not allowed to cut. Thus, DOUBLE_MAX / 2.0 is added.
     case I:
-      return costOfDistributing(node.apply.arguments[1]);
+      return costOfDistributing(node.apply.arguments[1]) + DOUBLE_MAX / 2.0;
 
     // Calculate the cost if the J-axis of BatchMatMul is cut
+    // Currently, J dimension is not allowed to cut. Thus, DOUBLE_MAX / 2.0 is added.
     case J:
-      return costOfDistributing(node.apply.arguments[0]);
+      return costOfDistributing(node.apply.arguments[0]) + DOUBLE_MAX / 2.0;
 
     // Calculate the cost if the K-axis of BatchMatMul is cut
+    // Currently, J dimension is not allowed to cut. Thus, DOUBLE_MAX / 2.0 is added.
     case K:
-      return costOfDistributing(node.tensor_parm);
+      return costOfDistributing(node.tensor_parm) + DOUBLE_MAX / 2.0;
 
     // Calculate the cost if BatchMatMul is not cut
+    // Currently, J dimension is not allowed to cut. Thus, DOUBLE_MAX / 2.0 is added.
     case R:
-      return min_size * min_size / REPLICATE_BELOW;
+      return min_size * min_size / REPLICATE_BELOW + DOUBLE_MAX / 2.0;
 
     default:
       MS_LOG(EXCEPTION) << "Axis " << a << " is not taken into account";
   }
 
   return 1;
+}
+
+bool SplitOnlyOneDimension(const Graph &graph, float str) {
+  if (graph.dyn_shape_tmp_fix && str < 1) {
+    return true;
+  }
+  return false;
 }
 
 // Get optimal strategy for BatchMatMul
@@ -352,7 +364,7 @@ StrategyRec CostBatchMatMul::GetOptimalStr(
   if (node.apply.arguments[0].tensor_str.str_n == 0) {
     MS_LOG(EXCEPTION) << "str_n cannot be 0!";
   }
-  if (LongToSize(edge_b) < SIZE_TWO || edge_b % SIZE_TWO != 0 ||
+  if (edge_b < SizeToLong(SIZE_TWO) || edge_b % SizeToLong(SIZE_TWO) != 0 ||
       1 / node.apply.arguments[0].tensor_str.str_n >= graph.batch_size) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
@@ -360,28 +372,33 @@ StrategyRec CostBatchMatMul::GetOptimalStr(
     cost_op.push_back(cost(B, node) + CostRedis(node, node_name_to_strategy, mode, graph));
   }
 
-  if (LongToSize(edge_x) < SIZE_TWO || edge_x % SIZE_TWO != 0) {
+  if (edge_x < SizeToLong(SIZE_TWO) || edge_x % SizeToLong(SIZE_TWO) != 0) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{1, 0.5, 1, 1}, {1, 0.5, 1, 1}, {1, 0.5, 1, 1}};
     cost_op.push_back(cost(X, node) + CostRedis(node, node_name_to_strategy, mode, graph));
   }
 
-  if (LongToSize(edge_i) < SIZE_TWO || edge_i % SIZE_TWO != 0) {
+  if (edge_i < SizeToLong(SIZE_TWO) || edge_i % SizeToLong(SIZE_TWO) != 0 ||
+      SplitOnlyOneDimension(graph, node.apply.arguments[0].tensor_str.str_c)) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{1, 1, 0.5, 1}, {1, 1, 1, 1}, {1, 1, 0.5, 1}};
     cost_op.push_back(cost(I, node) + CostRedis(node, node_name_to_strategy, mode, graph));
   }
 
-  if (LongToSize(edge_j) < SIZE_TWO || edge_j % SIZE_TWO != 0 || node.apply.arguments[0].tensor_str.str_w < 1) {
+  if (edge_j < SizeToLong(SIZE_TWO) || edge_j % SizeToLong(SIZE_TWO) != 0 ||
+      node.apply.arguments[0].tensor_str.str_w < 1 ||
+      SplitOnlyOneDimension(graph, node.apply.arguments[0].tensor_str.str_c)) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{1, 1, 1, 1}, {1, 1, 1, 0.5}, {1, 1, 1, 0.5}};
     cost_op.push_back((cost(J, node) + CostRedis(node, node_name_to_strategy, mode, graph)) / BMM_COEF);
   }
 
-  if (LongToSize(edge_k) < SIZE_TWO || edge_k % SIZE_TWO != 0 || node.apply.arguments[1].tensor_str.str_w < 1) {
+  if (edge_k < SizeToLong(SIZE_TWO) || edge_k % SizeToLong(SIZE_TWO) != 0 ||
+      node.apply.arguments[1].tensor_str.str_w < 1 ||
+      SplitOnlyOneDimension(graph, node.apply.arguments[0].tensor_str.str_c)) {
     cost_op.push_back(DOUBLE_MAX);
   } else {
     std::vector<std::vector<float>> mode = {{1, 1, 1, 0.5}, {1, 1, 0.5, 1}, {1, 1, 1, 1}};

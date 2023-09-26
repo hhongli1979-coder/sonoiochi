@@ -14,9 +14,9 @@
 # ============================================================================
 """Node class define of Rewrite. See detail in Node class docstring."""
 from typing import Optional, Union
-import types
 import ast
 import inspect
+from types import FunctionType
 
 from mindspore.nn import Cell
 from mindspore.ops import Primitive
@@ -28,7 +28,6 @@ from ..api.node_type import NodeType
 from ..namespace import is_subtree
 from ..ast_helpers.ast_replacer import AstReplacer
 from ..ast_creator_register import ast_creator_registry
-
 
 PASS_THROUGH_METHOD = ScopedValue.create_naming_value("PassThrough")
 
@@ -159,7 +158,8 @@ class Node:
         return cls(NodeType.Python, ast_node, None, None, [], {}, name, instance)
 
     @classmethod
-    def create_input_node(cls, ast_node: ast.AST, arg_name: str, default: Optional[ScopedValue] = None, name: str = ""):
+    def create_input_node(cls, ast_node: Optional[ast.AST], arg_name: str, default: Optional[ScopedValue] = None,
+                          name: str = ""):
         """
         Class method of Node. Instantiate an instance of node whose type is Input. An Input node represents input of
         SymbolTree which is corresponding to parameters of forward function.
@@ -176,6 +176,8 @@ class Node:
             args = []
         else:
             args = [default]
+        if ast_node is None:
+            ast_node = ast.arg(arg_name)
         return cls(NodeType.Input, ast_node, [target], None, args, {}, name, None)
 
     @classmethod
@@ -235,47 +237,42 @@ class Node:
         return ast_node
 
     @staticmethod
-    def _create_call_function(func, targets, args, kwargs):
+    def _create_call_function(function: FunctionType, targets: [Union[ScopedValue, str]], args: [ScopedValue] = None,
+                              kwargs: {str: ScopedValue}=None):
         """
-        Create a Node object and generate the execution code to insert into the source code.
-        The source code calls the 'func' function with 'args' and' kwargs' as parameters.
+        Create a node that corresponds to a function call.
 
-        Args:
-            func (FunctionType) - The function to be called.
-            targets (list [str]) - indicates the output name. As the output of the node in the source code.
-            args (ParamType) - parameter name of the node. Used as a parameter to a code statement in source
-                code. The default value is None, which means there is no parameter input in the cell.
-            kwargs ({str: ParamType}) - The key type must be str, and the value type must be ParamType. The
-                input parameter name used to describe the formal parameter with a keyword. Enter the name in the source
-                code as the 'kwargs' in the statement expression. The default value is None, which means there is no
-                'kwargs' input.
+       Args:
+            function (FunctionType): The function to be called.
+            targets (list[str]): indicates output names. Used as targets of an assign statement in source code.
+            args (list[ScopedValue]): Indicate input names. Used as args of a call expression of an assign statement in
+                source code. Default: ``None`` , which indicates the `function` has no args inputs.
+            kwargs (dict): Type of key must be `str` and type of value must be `ScopedValue`.
+                Indicate keyword input names. Used as kwargs of a call expression of an assign statement in source
+                code. Default: ``None`` , which indicates the `function` has no kwargs inputs.
 
         Returns:
             An instance of `Node`.
         """
-        if not isinstance(func, types.FunctionType):
-            raise TypeError("The 'func' parameter must be a Function, but got ", type(func))
-
-        _package = func.__globals__['__package__']
-        func_name = ".".join([_package, func.__name__]) if _package else func.__name__
-
-        ast_assign = Node.create_assign_node(targets, func_name, args, kwargs)
-        scope_targets = [ScopedValue.create_naming_value(targets[0])]
-        scope_func = ScopedValue.create_naming_value(func_name, "")
-        call_args = list()
-        for arg in args:
-            if isinstance(arg, Node):
-                call_args.append(ScopedValue.create_variable_value(arg.get_targets()[0].value))
-            else:
-                call_args.append(ScopedValue.create_variable_value(arg))
-        call_kwargs = {}
-        for k, v in kwargs.items():
-            call_kwargs[k] = ScopedValue.create_variable_value(v)
-        return Node.inner_create_call_function(func_name, ast_assign, scope_func, func, scope_targets, call_args,
-                                               call_kwargs)
+        if args is None:
+            args = []
+        if kwargs is None:
+            kwargs = {}
+        targets = Node._handle_targets(targets)
+        _package = None
+        if isinstance(function, FunctionType):
+            _package = function.__globals__['__package__']
+        func_full_name = ".".join([_package, function.__name__]) if _package else function.__name__
+        func_scope = ''
+        func_name = func_full_name.split('.')[-1]
+        if func_full_name.count('.') > 0:
+            func_scope = func_full_name.rsplit('.')[0]
+        func_scope_name = ScopedValue.create_naming_value(func_name, func_scope)
+        node = Node.inner_create_call_function(func_name, None, func_scope_name, function, targets, args, kwargs)
+        return node
 
     @classmethod
-    def inner_create_call_function(cls, node_name, ast_node, func_name, func, targets, args, kwargs):
+    def inner_create_call_function(cls, node_name, ast_node, func_name, function, targets, args, kwargs):
         '''
         Instantiate an instance of node whose type is `CallFunction`.
 
@@ -284,12 +281,12 @@ class Node:
             func_name (str): Name of function.
             ast_node ([ast.AST, optional]): An instance of ast.AST represents corresponding node in ast.
             targets (list[ScopedValue]): A list of instance of `ScopedValue`. See detail in docstring of Node class.
-            func ([ScopedValue, optional]): An instance of `ScopedValue`. See detail in docstring of Node class.
+            function (Object): An instance of function. See detail in docstring of Node class.
             args (list[ScopedValue]): A list of instance of `ScopedValue`. See detail in docstring of Node class.
             kwargs (dict{str: ScopedValue}): A list of instance of `ScopedValue`. See detail in docstring of `Node`
                 class.
         '''
-        return cls(NodeType.CallFunction, ast_node, targets, func_name, args, kwargs, node_name, func)
+        return cls(NodeType.CallFunction, ast_node, targets, func_name, args, kwargs, node_name, function)
 
     @staticmethod
     def create_call_op(op: Union[Cell, Primitive], ast_node: Optional[ast.AST], targets: [Union[ScopedValue, str]],
@@ -340,7 +337,6 @@ class Node:
             return TreeNode.create_tree_node(stree, ast_node, new_targets, func_name, args, kwargs, node_name, op)
 
         return Node.create_call_buildin_op(op, ast_node, new_targets, func_name, args, kwargs, node_name)
-
 
     @classmethod
     def create_call_buildin_op(cls, op: Union[Cell, Primitive], ast_node: Optional[ast.AST], targets: [ScopedValue],
@@ -1023,18 +1019,36 @@ class Node:
     def get_arg_providers(self) -> dict:
         """
         Getter of _arg_providers.
+
+        Return:
+            dict, key is type of int indicating the index of args, and value is type of tuple, which includes
+                the node and the index of node's targets who provides the argument.
         """
         return self._arg_providers
 
     def set_arg_providers(self, index: int, provider: tuple):
         """
         Setter of _arg_providers.
+
+        Args:
+            index (int): Indicating provider of which argument need to be set.
+            provider (tuple): A tuple includes the node and the index of node's targets who provides the argument.
         """
         self._arg_providers[index] = provider
 
     def get_target_users(self, index=-1) -> Union[dict, list]:
         """
         Getter of _target_users.
+
+        Args:
+            index (int): Indicating users of which target need to be got. Default: -1, means all targets's users will
+                be returned.
+
+        Return:
+            Union[dict, list]. When index is not -1, a list of users of specified target will be returned.
+                The type of elements in list is tuple, which includes the user node and the index of node's arguments
+                who uses the target. When index is -1, a dict will be returned. The key is index of targets, and the
+                value is list of users of corresponding target.
         """
         if index == -1:
             return self._target_users
@@ -1045,6 +1059,11 @@ class Node:
     def append_target_users(self, index: int, provider: tuple):
         """
         Setter of _target_users.
+
+        Args:
+            index (int): Indicating users of which target need to be append.
+            provider (tuple): A tuple includes the node and the index of node's argument who uses the target.
+
         """
         if index not in self._target_users.keys():
             self._target_users[index] = []
@@ -1097,9 +1116,9 @@ class Node:
                 self._normalized_args_keys.append(arg_key)
         return normalized_args
 
-##########################################################################################################
-# Synchronize rewrite node args to ast node
-##########################################################################################################
+    ##########################################################################################################
+    # Synchronize rewrite node args to ast node
+    ##########################################################################################################
 
     def _sync_assign_func_to_ast(self):
         """Sync func of ast.Call of ast.Assign from self._name when NodeType is CallCell or CallPrimitive."""
@@ -1142,7 +1161,7 @@ class Node:
             raise RuntimeError("self._targets should have the same length as targets_ast's elts")
         if not isinstance(targets_ast[0], ast.Tuple) and len(self._targets) != len(targets_ast):
             raise RuntimeError("self._targets should have targets_ast same length")
-        for i in range(0, len(self._targets)):
+        for i, _ in enumerate(self._targets):
             target = self._targets[i]
             target_ast = targets_ast[0]
             if isinstance(target_ast, ast.Name):
@@ -1213,8 +1232,8 @@ class Node:
             if len(self._normalized_args_keys) != 1:
                 raise RuntimeError("self._normalized_args_keys should have 1 elements")
             arg = self._normalized_args.get(self._normalized_args_keys[0])
-            if arg.type not in (ValueType.IntValue, ValueType.FloatValue, ValueType.StringValue, ValueType.NoneValue):
-                raise RuntimeError("arg should be an IntValue, FloatValue, StringValue or NoneValue")
+            if arg.type != ValueType.ConstantValue:
+                raise RuntimeError("arg should be an ConstantValue")
             if arg.scope != "":
                 raise RuntimeError("arg.scope should be empty")
             assign_value.value = arg.value
@@ -1328,7 +1347,7 @@ class Node:
 
     def _sync_arg(self):
         """Sync _normalized_args to corresponding ast node when updated."""
-        if self._node_type in (NodeType.CallCell, NodeType.CallPrimitive, NodeType.Tree,\
+        if self._node_type in (NodeType.CallCell, NodeType.CallPrimitive, NodeType.Tree, \
                                NodeType.CellContainer, NodeType.CallFunction):
             self._sync_call_cell_args_to_ast()
         elif self._node_type == NodeType.Output:
@@ -1337,6 +1356,7 @@ class Node:
             self._sync_call_method_args_to_ast()
         elif self._node_type == NodeType.MathOps:
             self._sync_mathops_node_args_to_ast()
+
 
 ##########################################################################################################
 # Child classes

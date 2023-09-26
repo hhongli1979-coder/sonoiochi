@@ -292,20 +292,20 @@ AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
   if (*this == *other) {
     return shared_from_base<AbstractBase>();
   }
-  const auto &type_self = GetTypeTrack();
-  const auto &type_other = other->GetTypeTrack();
-  TypePtr res_type = TypeJoin(type_self, type_other);
+  const auto &this_type = GetTypeTrack();
+  const auto &other_type = other->GetTypeTrack();
+  TypePtr res_type = TypeJoin(this_type, other_type);
   if (res_type == kTypeAny) {
-    TypeJoinLogging(type_self, type_other, shared_from_base<AbstractBase>(), other);
+    TypeJoinLogging(this_type, other_type, shared_from_base<AbstractBase>(), other);
   }
-  const auto &value_self = GetValueTrack();
+  const auto &this_value = GetValueTrack();
   const auto &value_other = other->GetValueTrack();
-  if (other->isa<AbstractNegligible>() && !value_self->isa<ValueAny>()) {
+  if (other->isa<AbstractNegligible>() && !this_value->isa<ValueAny>()) {
     return std::make_shared<AbstractAny>();
   }
 
-  ValuePtr res_value = ValueJoin(value_self, value_other);
-  if (res_value == value_self) {
+  ValuePtr res_value = ValueJoin(this_value, value_other);
+  if (res_value == this_value) {
     return shared_from_base<AbstractBase>();
   }
   return std::make_shared<AbstractScalar>(res_value, res_type);
@@ -326,12 +326,12 @@ AbstractBasePtr AbstractScalar::Clone() const {
 }
 
 AbstractBasePtr AbstractType::Clone() const {
-  ValuePtr value_self = GetValueTrack();
-  if (value_self == nullptr || !value_self->isa<Type>()) {
+  ValuePtr this_value = GetValueTrack();
+  if (this_value == nullptr || !this_value->isa<Type>()) {
     return nullptr;
   }
-  auto type_self = value_self->cast_ptr<Type>();
-  return std::make_shared<AbstractType>(type_self->Clone());
+  auto this_type = this_value->cast_ptr<Type>();
+  return std::make_shared<AbstractType>(this_type->Clone());
 }
 
 bool AbstractType::operator==(const AbstractBase &other) const {
@@ -344,19 +344,30 @@ bool AbstractType::operator==(const AbstractBase &other) const {
 
 std::string AbstractType::ToString() const {
   std::ostringstream buffer;
-  ValuePtr value_self = GetValueTrack();
-  if (value_self == nullptr) {
+  ValuePtr this_value = GetValueTrack();
+  if (this_value == nullptr) {
     buffer << "AbstractType value: nullptr";
     return buffer.str();
   }
-  if (!value_self->isa<Type>()) {
+  if (!this_value->isa<Type>()) {
     buffer << type_name() << "(Value: nullptr)";
     return buffer.str();
   }
-  auto type_self = value_self->cast_ptr<Type>();
+  auto this_type = this_value->cast_ptr<Type>();
   buffer << type_name() << "("
-         << "Value: " << type_self->ToString() << ")";
+         << "Value: " << this_type->ToString() << ")";
   return buffer.str();
+}
+
+AbstractBasePtr AbstractClass::Join(const AbstractBasePtr &other) {
+  MS_EXCEPTION_IF_NULL(other);
+  bool success = (*this == *other);
+  if (!success) {
+    const auto &this_type = GetTypeTrack();
+    const auto &other_type = other->GetTypeTrack();
+    TypeJoinLogging(this_type, other_type, shared_from_base<AbstractBase>(), other);
+  }
+  return shared_from_base<AbstractBase>();
 }
 
 AbstractBasePtr AbstractClass::Clone() const { return std::make_shared<AbstractClass>(GetValueTrack()); }
@@ -371,6 +382,7 @@ bool AbstractClass::operator==(const AbstractBase &other) const {
 std::string AbstractClass::ToString() const {
   std::ostringstream buffer;
   ValuePtr val = GetValueTrack();
+  MS_EXCEPTION_IF_NULL(val);
   buffer << type_name() << "(" << val->ToString() << ")";
   return buffer.str();
 }
@@ -810,7 +822,7 @@ std::string AbstractSequence::ToString() const {
   ss << "{";
   ss << ToStringInternal();
   if (!dynamic_len_ && sequence_nodes() != nullptr && !sequence_nodes()->empty()) {
-    ss << ", " << std::string(" ", space_num_) << "sequence_nodes: {";
+    ss << ", " << std::string(space_num_, ' ') << "sequence_nodes: {";
     for (size_t i = 0; i < sequence_nodes()->size(); ++i) {
       auto sequence_node = (*sequence_nodes())[i].lock();
       if (sequence_node == nullptr) {
@@ -1023,6 +1035,7 @@ bool AbstractSequence::PurifyElements() {
 
 bool AbstractCanJoin(const AbstractBasePtr &abs1, const AbstractBasePtr &abs2) {
   try {
+    MS_LOG_TRY_CATCH_SCOPE;
     (void)abs1->Join(abs2);
   } catch (std::exception &) {
     return false;
@@ -1426,6 +1439,10 @@ bool AbstractList::operator==(const AbstractBase &other) const {
   if (!other.isa<AbstractList>()) {
     return false;
   }
+  auto other_extra_info = static_cast<const AbstractList &>(other).extra_info();
+  if (extra_info_->size() != 0 && other_extra_info->size() != 0 && extra_info_ != other_extra_info) {
+    return false;
+  }
   return AbstractSequence::operator==(static_cast<const AbstractSequence &>(other));
 }
 
@@ -1455,7 +1472,7 @@ AbstractBasePtr AbstractList::Clone() const {
   ret->dyn_len_arg_ = dyn_len_arg_;
   ret->set_dynamic_len(dynamic_len_);
   ret->set_dynamic_len_element_abs(dynamic_len_element_abs_);
-  ret->set_list_user_data(list_user_data_);
+  ret->set_extra_info(extra_info_);
   return ret;
 }
 
@@ -1463,7 +1480,7 @@ AbstractBasePtr AbstractList::Broaden() const {
   auto ret = std::make_shared<AbstractList>(ElementsBroaden(), sequence_nodes());
   ret->set_dynamic_len(dynamic_len_);
   ret->set_dynamic_len_element_abs(dynamic_len_element_abs_);
-  ret->set_list_user_data(list_user_data_);
+  ret->set_extra_info(extra_info_);
   return ret;
 }
 
@@ -1471,7 +1488,7 @@ AbstractBasePtr AbstractList::PartialBroaden() const {
   auto ret = std::make_shared<AbstractList>(ElementsPartialBroaden(), sequence_nodes());
   ret->set_dynamic_len(dynamic_len_);
   ret->set_dynamic_len_element_abs(dynamic_len_element_abs_);
-  ret->set_list_user_data(list_user_data_);
+  ret->set_extra_info(extra_info_);
   return ret;
 }
 
@@ -1484,7 +1501,7 @@ ValuePtr AbstractList::RealBuildValue() const {
 
 void AbstractList::CheckAndConvertToDynamicLenSequence(bool raise_exception) {
   AbstractSequence::CheckAndConvertToDynamicLenSequence(raise_exception);
-  ClearListUserData();
+  ClearExtraInfo();
 }
 
 std::shared_ptr<AbstractSequence> AbstractSequence::DynamicLenSequenceJoin(const AbstractSequencePtr &other) {
@@ -1529,11 +1546,8 @@ AbstractBasePtr AbstractTuple::Join(const AbstractBasePtr &other) {
       return dyn_len_sequence->Join(other_sequence->BroadenToDynamicLenSequence());
     }
   } catch (std::exception &e) {
-    std::ostringstream oss;
-    oss << e.what();
-    oss << "Failed to join abstract sequence: " << ToString()
-        << ", with other abstract sequence: " << other_sequence->ToString();
-    MS_EXCEPTION(TypeError) << oss.str();
+    MS_LOG(ERROR) << e.what();
+    AbstractTypeJoinLogging(shared_from_base<AbstractBase>(), other);
   }
   auto res = dyn_cast<AbstractSequence>(ElementsJoin<AbstractTuple>(other_sequence));
   MS_EXCEPTION_IF_NULL(res);
@@ -1558,7 +1572,7 @@ AbstractBasePtr AbstractList::Join(const AbstractBasePtr &other) {
     }
     if (other_sequence->size() != size()) {
       auto dyn_len_sequence = BroadenToDynamicLenSequence();
-      return dyn_len_sequence->Join(other_sequence->BroadenToDynamicLenSequence());
+      return dyn_len_sequence->DynamicLenSequenceJoin(other_sequence->BroadenToDynamicLenSequence());
     }
   } catch (std::exception &e) {
     MS_LOG(ERROR) << e.what();
@@ -1569,6 +1583,24 @@ AbstractBasePtr AbstractList::Join(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(res);
   res->InsertSequenceNodes(SequenceNodesJoin(other));
   return res;
+}
+
+ValuePtr AbstractNamedTuple::RealBuildValue() const {
+  std::vector<ValuePtr> element_value_list;
+  for (const auto &element : elements_) {
+    MS_EXCEPTION_IF_NULL(element);
+    auto element_value = element->BuildValue();
+    MS_EXCEPTION_IF_NULL(element_value);
+    element_value_list.push_back(element_value);
+  }
+  std::vector<ValuePtr> key_value_list;
+  for (const auto &key : keys_) {
+    MS_EXCEPTION_IF_NULL(key);
+    auto key_value = key->BuildValue();
+    MS_EXCEPTION_IF_NULL(key_value);
+    key_value_list.push_back(key_value);
+  }
+  return std::make_shared<ValueNamedTuple>(type_name_, key_value_list, element_value_list);
 }
 
 TypePtr AbstractSlice::BuildType() const {
@@ -1903,7 +1935,9 @@ AbstractBasePtr AbstractDictionary::Clone() const {
                          MS_EXCEPTION_IF_NULL(item.second);
                          return std::make_pair(item.first->Clone(), item.second->Clone());
                        });
-  return std::make_shared<AbstractDictionary>(kv);
+  auto ret = std::make_shared<AbstractDictionary>(kv);
+  ret->set_extra_info(extra_info_);
+  return ret;
 }
 
 AbstractBasePtr AbstractDictionary::Broaden() const {
@@ -1913,7 +1947,9 @@ AbstractBasePtr AbstractDictionary::Broaden() const {
                          MS_EXCEPTION_IF_NULL(item.second);
                          return std::make_pair(item.first, item.second->Broaden());
                        });
-  return std::make_shared<AbstractDictionary>(kv);
+  auto ret = std::make_shared<AbstractDictionary>(kv);
+  ret->set_extra_info(extra_info_);
+  return ret;
 }
 
 std::string AbstractDictionary::ToString() const {

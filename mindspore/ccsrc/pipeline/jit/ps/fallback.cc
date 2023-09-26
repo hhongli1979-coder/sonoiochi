@@ -22,6 +22,7 @@
 #include <regex>
 #include <string>
 #include <vector>
+#include <utility>
 
 #include "mindspore/core/ops/structure_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
@@ -61,7 +62,7 @@ std::string GetErrorFormatMessage(const AnfNodePtr &node, const std::string &com
   err_buf << "Wrong comment format for JIT type annotation: '" << comment
           << "'.\ne.g. '# @jit.typing: () -> tensor_type[int32]' or:"
           << "\n---\n\tdtype_var = ms.int32\n\t# @jit.typing: () -> tensor_type[{dtype_var}]\n\t...\n---\n\n"
-          << trace::GetDebugInfo(node->debug_info());
+          << trace::GetDebugInfoStr(node->debug_info());
   return err_buf.str();
 }
 
@@ -204,7 +205,7 @@ TypePtr HandleContainerTypeForAnnotation(const std::string &dtype_str, const std
     if (!dtype->isa<Number>()) {
       MS_LOG(EXCEPTION) << "Cannot get dtype for by input string: '" << dtype_str << "', for '" << container_type_str
                         << "'\n"
-                        << trace::GetDebugInfo(node->debug_info());
+                        << trace::GetDebugInfoStr(node->debug_info());
     }
     container_type->cast<TensorTypePtr>()->set_element(dtype);
   } else if (container_type->isa<Tuple>() || container_type->isa<List>()) {  // Handle list_/tuple_ type.
@@ -212,7 +213,7 @@ TypePtr HandleContainerTypeForAnnotation(const std::string &dtype_str, const std
     if (!dtype->isa<Number>() && !dtype->isa<TensorType>()) {
       MS_LOG(EXCEPTION) << "Cannot get element type for by input string: '" << dtype_str << "', for '"
                         << container_type_str << "'\n"
-                        << trace::GetDebugInfo(node->debug_info());
+                        << trace::GetDebugInfoStr(node->debug_info());
     }
     if (container_type->isa<Tuple>()) {
       container_type->cast<TuplePtr>()->set_elements(TypePtrList({dtype}));
@@ -301,32 +302,31 @@ AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string 
 
 AnfNodePtr ConvertPyObjectToPyInterpret(const FuncGraphPtr &fg, const std::string &key, const py::object value,
                                         const AnfNodePtr &node, bool replace) {
-  auto prim = NewValueNode(prim::kPrimPyInterpret);
   auto value_node_key = ConvertRealStrToUnicodeStr(key, 0);
+  // Set the value node into dict firstly.
+  SetPyObjectToLocalVariable(value_node_key, value);
+
+  // Build the script
   std::stringstream script_buffer;
   script_buffer << "__import__('mindspore').common._jit_fallback_utils.get_local_variable(" << value_node_key << ")";
   const std::string &script = script_buffer.str();
   auto script_str = std::make_shared<parse::Script>(script);
   auto script_node = NewValueNode(script_str);
 
+  // Build the global dict.
   py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
   constexpr auto python_get_dict = "get_global_params";
   const auto &global_dict = python_adapter::CallPyModFn(mod, python_get_dict);
-  ValuePtr globals_converted_value = nullptr;
-  if (!parse::ConvertData(global_dict, &globals_converted_value)) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Convert data failed";
-  }
-  auto global_dict_node = NewValueNode(globals_converted_value);
-  // Set the value node into dict firstly.
-  SetPyObjectToLocalVariable(value_node_key, value);
+  parse::PyObjectWrapperPtr interpreted_global_dict = std::make_shared<parse::InterpretedObject>(global_dict);
+  auto global_dict_node = NewValueNode(interpreted_global_dict);
 
-  // Build new CNode for value node.
-  ValuePtrList keys({std::make_shared<StringImm>(value_node_key)});
-  ValuePtrList values({std::make_shared<StringImm>(value_node_key)});
-  auto make_dict_op = NewValueNode(prim::kPrimMakeDict);
-  auto key_tuple = NewValueNode(std::make_shared<ValueTuple>(keys));
-  auto value_tuple = NewValueNode(std::make_shared<ValueTuple>(values));
-  auto local_dict_node = fg->NewCNode({make_dict_op, key_tuple, value_tuple});
+  // Build the local dict.
+  ValuePtrList local_keys({std::make_shared<StringImm>(value_node_key)});
+  ValuePtrList local_values({std::make_shared<StringImm>(value_node_key)});
+  auto local_key_tuple = NewValueNode(std::make_shared<ValueTuple>(local_keys));
+  auto local_value_tuple = NewValueNode(std::make_shared<ValueTuple>(local_values));
+  auto local_dict_node = fg->NewCNode({NewValueNode(prim::kPrimMakeDict), local_key_tuple, local_value_tuple});
+  auto prim = NewValueNode(prim::kPrimPyInterpret);
   auto interpret_node = fg->NewCNode({prim, script_node, global_dict_node, local_dict_node});
   if (replace) {
     fg->ReplaceInOrder(node, interpret_node);
@@ -379,6 +379,27 @@ TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node, const FormatedVa
     return HandleContainerTypeForAnnotation(dtype_str, container_type_str, format_type_func, node, comment);
   }
   return nullptr;
+}
+
+bool GetJitAnnotationSideEffectFromComment(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &debug_info = trace::GetSourceCodeDebugInfo(node->debug_info());
+  const auto &location = debug_info->location();
+  if (location == nullptr) {
+    MS_LOG(DEBUG) << "Location info is null, node: " << node->DebugString();
+    return false;
+  }
+  const auto &comments = location->comments();
+  if (comments.empty()) {
+    return false;
+  }
+  // Only use the last comment.
+  const auto &comment = comments.back();
+  std::regex regex("^#\\s*@jit.typing:\\s*side_effect");
+  if (std::regex_match(comment, regex)) {
+    return true;
+  }
+  return false;
 }
 
 std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index) {
@@ -591,8 +612,8 @@ py::object GeneratePyObj(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
   if (abs->isa<abstract::AbstractList>()) {
     auto abs_list = abs->cast<abstract::AbstractListPtr>();
-    if (abs_list->has_list_py_obj()) {
-      return *abs_list->list_py_obj<py::list>();
+    if (HasObjInExtraInfoHolder(abs_list)) {
+      return GetObjFromExtraInfoHolder(abs_list);
     }
     py::list ret = py::list(abs_list->size());
     const auto &elements = abs_list->elements();
@@ -608,27 +629,134 @@ py::object GeneratePyObj(const abstract::AbstractBasePtr &abs) {
       ret[i] = GeneratePyObj(elements[i]);
     }
     return ret;
+  } else if (abs->isa<abstract::AbstractDictionary>()) {
+    auto abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
+    py::dict ret = py::dict();
+    const auto &key_value_pairs = abs_dict->elements();
+    for (size_t i = 0; i < key_value_pairs.size(); ++i) {
+      py::object key = GeneratePyObj(key_value_pairs[i].first);
+      // The key should be unique.
+      key = py::isinstance<py::none>(key) ? py::str(std::to_string(i)) : key;
+      ret[key] = GeneratePyObj(key_value_pairs[i].second);
+    }
+    return ret;
   }
   return ValueToPyData(abs->BuildValue());
 }
 
-void AttachListObjToAbs(const AbstractBasePtr &abs, const py::object &obj) {
-  // Nested attach list object to corresponding abstract list.
-  // Do not consider dictionary yet.
-  if (!abs->isa<abstract::AbstractSequence>() || abs->isa<abstract::AbstractNamedTuple>()) {
+bool EnableFallbackListDictInplace() {
+  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+  static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST_DICT_INPLACE") != "0";
+  return allow_fallback_runtime && allow_inplace_ops;
+}
+
+void AttachPyObjToExtraInfoHolder(const abstract::AbstractBasePtr &abs, const py::object &obj, bool create_in_graph) {
+  MS_EXCEPTION_IF_NULL(abs);
+  constexpr auto py_object_key = "py_obj_key";
+  constexpr auto create_in_graph_key = "create_in_graph_key";
+  if (abs->isa<abstract::AbstractList>()) {
+    auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    abs_list->SetData<py::object>(py_object_key, std::make_shared<py::object>(obj));
+    abs_list->SetData<bool>(create_in_graph_key, std::make_shared<bool>(create_in_graph));
+    return;
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    auto abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
+    abs_dict->SetData<py::object>(py_object_key, std::make_shared<py::object>(obj));
+    abs_dict->SetData<bool>(create_in_graph_key, std::make_shared<bool>(create_in_graph));
+    return;
+  }
+  MS_INTERNAL_EXCEPTION(TypeError) << "The abstract should be a ExtraInfoHolder but got : " << abs->ToString();
+}
+
+py::object GetObjFromExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  constexpr auto py_object_key = "py_obj_key";
+  if (abs->isa<abstract::AbstractList>()) {
+    auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    return *abs_list->GetData<py::object>(py_object_key);
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    auto abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
+    return *abs_dict->GetData<py::object>(py_object_key);
+  }
+  MS_INTERNAL_EXCEPTION(TypeError) << "The abstract should be a ExtraInfoHolder but got : " << abs->ToString();
+}
+
+bool GetCreateInGraphFromExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  constexpr auto create_in_graph_key = "create_in_graph_key";
+  if (abs->isa<abstract::AbstractList>()) {
+    auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    return *abs_list->GetData<bool>(create_in_graph_key);
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    auto abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
+    return *abs_dict->GetData<bool>(create_in_graph_key);
+  }
+  MS_INTERNAL_EXCEPTION(TypeError) << "The abstract should be a ExtraInfoHolder but got : " << abs->ToString();
+}
+
+bool HasObjInExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  constexpr auto py_object_key = "py_obj_key";
+  if (abs->isa<abstract::AbstractList>()) {
+    auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    return abs_list->HasData(py_object_key);
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    auto abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
+    return abs_dict->HasData(py_object_key);
+  }
+  return false;
+}
+
+// Nested attach list and dict object to corresponding abstract.
+void AttachPyObjToAbs(const AbstractBasePtr &abs, const py::object &obj, bool create_in_graph) {
+  if (!EnableFallbackListDictInplace()) {
+    return;
+  }
+  if (abs->isa<abstract::AbstractNamedTuple>()) {
+    return;
+  }
+  if (!abs->isa<abstract::AbstractSequence>() && !abs->isa<abstract::AbstractDictionary>()) {
+    return;
+  }
+  constexpr auto cell_list_attr = "__cell_as_list__";
+  constexpr auto cell_dict_attr = "__cell_as_dict__";
+  if (py::hasattr(obj, cell_list_attr) || py::hasattr(obj, cell_dict_attr)) {
+    // CellList and CellDict do not support inplace operations, do not need to attach python object.
     return;
   }
   if (abs->isa<abstract::AbstractList>()) {
-    auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    MS_LOG(DEBUG) << "Attach list python" << obj << " to abstract: " << abs->ToString();
     if (!py::isinstance<py::list>(obj)) {
       MS_INTERNAL_EXCEPTION(TypeError) << "Object should be list but got: " << py::str(obj);
     }
+    auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    AttachPyObjToExtraInfoHolder(abs_list, obj, create_in_graph);
     auto list_obj = py::list(obj);
-    abs_list->set_list_py_obj<py::list>(std::make_shared<py::list>(list_obj));
     for (size_t i = 0; i < abs_list->size(); ++i) {
       auto element_abs = abs_list->elements()[i];
       auto element_obj = list_obj[i];
-      AttachListObjToAbs(element_abs, element_obj);
+      AttachPyObjToAbs(element_abs, element_obj, create_in_graph);
+    }
+    return;
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    if (!py::isinstance<py::dict>(obj)) {
+      MS_INTERNAL_EXCEPTION(TypeError) << "Object should be dict but got: " << py::str(obj);
+    }
+    auto abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
+    MS_LOG(DEBUG) << "Attach dict python" << obj << " to abstract: " << abs->ToString();
+    AttachPyObjToExtraInfoHolder(abs_dict, obj, create_in_graph);
+    auto dict_obj = py::dict(obj);
+    auto key_list_obj = py::list(obj);
+    const auto &key_value_pairs = abs_dict->elements();
+    for (size_t i = 0; i < key_value_pairs.size(); ++i) {
+      auto value_abs = key_value_pairs[i].second;
+      auto value_obj = dict_obj[key_list_obj[i]];
+      AttachPyObjToAbs(value_abs, value_obj, create_in_graph);
     }
     return;
   }
@@ -640,7 +768,7 @@ void AttachListObjToAbs(const AbstractBasePtr &abs, const py::object &obj) {
   for (size_t i = 0; i < abs_tuple->size(); ++i) {
     auto element_abs = abs_tuple->elements()[i];
     auto element_obj = tuple_obj[i];
-    AttachListObjToAbs(element_abs, element_obj);
+    AttachPyObjToAbs(element_abs, element_obj, create_in_graph);
   }
 }
 
@@ -650,10 +778,31 @@ std::string GetPyObjectPtrStr(const py::object &obj) {
   return ss.str();
 }
 
-bool EnableFallbackList() {
-  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-  static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") != "0";
-  return allow_fallback_runtime && allow_inplace_ops;
+void SetPyObjectToNode(const AnfNodePtr &node, const py::object &obj) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!EnableFallbackListDictInplace()) {
+    return;
+  }
+  constexpr auto py_obj_str = "__py_object__";
+  if (py::isinstance<py::list>(obj)) {
+    node->set_user_data<py::list>(py_obj_str, std::make_shared<py::list>(py::list(obj)));
+  } else if (py::isinstance<py::tuple>(obj)) {
+    node->set_user_data<py::tuple>(py_obj_str, std::make_shared<py::tuple>(py::tuple(obj)));
+  } else if (py::isinstance<py::dict>(obj)) {
+    node->set_user_data<py::dict>(py_obj_str, std::make_shared<py::dict>(py::dict(obj)));
+  }
+}
+
+bool HasPyObjectInNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  constexpr auto py_obj_str = "__py_object__";
+  return node->has_user_data(py_obj_str);
+}
+
+py::object GetPyObjectFromNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  constexpr auto py_obj_str = "__py_object__";
+  return *node->user_data<py::object>(py_obj_str);
 }
 
 // Convert some CNode to PyExectue, eg:
@@ -891,6 +1040,7 @@ std::string GetExceptionType(const AbstractBasePtr &abs, const AnfNodePtr &node,
   MS_LOG(EXCEPTION) << "The abstract of exception type is not scalar: " << abs->ToString();
 }
 
+namespace {
 bool HasVariableCondition(const FuncGraphPtr &cur_graph, std::vector<FuncGraphPtr> *prev_graph) {
   if (cur_graph == nullptr) {
     return false;
@@ -914,6 +1064,12 @@ bool HasVariableCondition(const FuncGraphPtr &cur_graph, std::vector<FuncGraphPt
     return true;
   }
   return false;
+}
+}  // namespace
+
+bool HasVariableCondition(const FuncGraphPtr &cur_graph) {
+  std::vector<FuncGraphPtr> prev_graph;
+  return HasVariableCondition(cur_graph, &prev_graph);
 }
 }  // namespace raiseutils
 }  // namespace mindspore

@@ -54,11 +54,11 @@ class CellContainer(Node, NodeManager):
         self.insert_node(node, self.get_tail(), False, insert_to_ast)
 
     def erase(self, node):
-        """Erase node form container."""
+        """Erase node from container."""
         self.erase_node(node)
 
     def erase_node(self, node):
-        """Erase node form container."""
+        """Erase node from container."""
         # add code `del self.container_name[node_index]` into __init__ function
         _, init_ast_functiondef = self._get_stree_and_init_ast()
         if not init_ast_functiondef:
@@ -114,15 +114,6 @@ class CellContainer(Node, NodeManager):
                     insert_code = f"{self.get_func_name()}._insert({node_idx + 1}, self.{new_node.get_name()})"
             insert_ast = ast.parse(insert_code).body[0]
             init_ast_functiondef.body.append(insert_ast)
-
-    def replace(self, old_node: Node, new_nodes: [Node]):
-        """Replace an old_node with a node list."""
-        base_node = old_node
-        for node in new_nodes:
-            self.insert_node(node, base_node, False, True)
-            base_node = node
-        self.erase(old_node)
-        return new_nodes[-1]
 
     def set_belong_symbol_tree(self, symbol_tree):
         """Set the symbol tree to which node belongs."""

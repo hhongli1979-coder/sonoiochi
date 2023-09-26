@@ -22,6 +22,7 @@
 #include <chrono>
 #include <string>
 #include <vector>
+#include <utility>
 #include <functional>
 
 #include "actor/log.h"
@@ -94,6 +95,7 @@ constexpr uint32_t kDefaultFinishTimeout = 30;
 constexpr uint32_t kStartPort = 8118;
 constexpr uint32_t kNodePortRangeNum = 4096;
 constexpr char kNodePortRange[] = "node_port_range";
+using ServerPortRange = std::pair<uint32_t, uint32_t>;
 
 constexpr char kDataSyncSrcOpName[] = "DataSyncSrc";
 constexpr char kDataSyncDstOpName[] = "DataSyncDst";
@@ -119,6 +121,9 @@ constexpr uint32_t kMaxRetryPortNum = 10;
 
 // The remote function id which will be increased progressively.
 inline uint32_t kRemoteFuncId = 0;
+
+// Rank list vector, could be [m, n] or [m, m+1, ..., m+n].
+using RankList = std::vector<uint32_t>;
 
 // This macro the current timestamp in milliseconds.
 #define CURRENT_TIMESTAMP_MILLI \

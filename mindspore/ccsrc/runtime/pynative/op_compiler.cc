@@ -19,7 +19,10 @@
 #include <memory>
 #include <algorithm>
 #include <vector>
+#include <unordered_set>
 #include "include/backend/anf_runtime_algorithm.h"
+#include "ops/nn_op_name.h"
+#include "ops/conv_pool_op_name.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "runtime/device/device_address_utils.h"
@@ -27,14 +30,15 @@
 #ifdef ENABLE_D
 #include "transform/acl_ir/acl_adapter_info.h"
 #endif
-#include "pipeline/pynative/pynative_utils.h"
 
 namespace mindspore {
 using runtime::DeviceAddressUtils;
 namespace pynative {
 namespace {
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
-static std::vector<std::string> kNumStrCache;
+mindspore::HashSet<std::string> kExcludedAttr = {"input_names", "output_names", "IsFeatureMapOutput",
+                                                 "IsFeatureMapInputList", "pri_format"};
+std::vector<std::string> kNumStrCache;
 
 inline std::string GetNumString(int n) {
   if (n >= static_cast<int>(kNumStrCache.size())) {
@@ -154,6 +158,7 @@ void CacheForGraphExecuteList(const OpCompilerInfoPtr &op_compiler_info,
   auto device_context = op_compiler_info->device_context_;
   const auto &nodes = graph->execution_order();
   for (auto const &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
     ExecuteKernelInfo exe_kernel_info;
     exe_kernel_info.kernel_ = node;
 
@@ -210,6 +215,11 @@ OpCompiler &OpCompiler::GetInstance() {
   return instance;
 }
 
+bool OpCompiler::IsInvalidInferResultOp(const std::string &op_name) const {
+  static const std::unordered_set<std::string> kInvalidInferResultOp = {kDropoutOpName, kMaxPoolWithArgmaxOpName};
+  return kInvalidInferResultOp.find(op_name) != kInvalidInferResultOp.end();
+}
+
 KernelGraphPtr OpCompiler::GenerateKernelGraph(const session::BackendOpRunInfoPtr &op_run_info,
                                                const device::DeviceContext *device_context) const {
   MS_EXCEPTION_IF_NULL(session_);
@@ -262,6 +272,7 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   // Check if the graph cache exists.
   auto &op_executor = runtime::OpExecutor::GetInstance();
   if (iter != op_compiler_infos_.end()) {
+    MS_EXCEPTION_IF_NULL(iter->second);
     if (op_executor.BuildInQueue(iter->second->graph_id_)) {
       op_executor.Wait();
     }
@@ -307,7 +318,7 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   std::vector<KernelWithIndex> outputs_with_index;
   std::vector<size_t> outputs_tensor_num;
   std::vector<std::string> outputs_padding_type;
-  bool graph_output_dynamic = false;
+  bool need_refresh_abstract = IsInvalidInferResultOp(op_run_info->base_op_run_info.op_name);
   for (auto &node : output_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     const auto &output_with_index = common::AnfAlgo::VisitKernel(node, 0);
@@ -324,14 +335,14 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
     const auto &shape = abstract->BuildShape();
     MS_EXCEPTION_IF_NULL(shape);
     if (shape->IsDynamic()) {
-      graph_output_dynamic = true;
+      need_refresh_abstract = true;
     }
   }
   AnfAlgo::UpdateGraphValidRefPair(graph);
 
   auto op_compiler_info = std::make_shared<OpCompilerInfo>(
     graph_info, graph->graph_id(), graph, device_context, op_run_info->base_op_run_info.need_earse_cache,
-    graph_output_dynamic, outputs_with_index, outputs_tensor_num, outputs_padding_type);
+    need_refresh_abstract, outputs_with_index, outputs_tensor_num, outputs_padding_type);
 
   graph->set_graph_info(graph_info);
   ConvertGraphToExecuteInfo(op_compiler_info);
@@ -342,6 +353,7 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
 void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const DeviceContext *device_context,
                             bool is_dynamic) const {
   MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   // The compilation task may be in a child thread that has not yet set rt_context,
   // but the AICPU.so loading needs to use rt_context
   if (!device_context->device_res_manager_->BindDeviceToCurrentThread(true)) {
@@ -349,6 +361,7 @@ void OpCompiler::BatchBuild(const std::vector<KernelGraphPtr> &graphs, const Dev
   }
   std::vector<CNodePtr> node_to_build;
   for (const auto &graph : graphs) {
+    MS_EXCEPTION_IF_NULL(graph);
     const auto &nodes = graph->execution_order();
     (void)std::copy(nodes.begin(), nodes.end(), std::back_inserter(node_to_build));
   }
@@ -376,23 +389,28 @@ std::string GetGraphInfoForAscendSpecial(const pynative::BaseOpRunInfo &op_info,
   if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice &&
       transform::AclAdapterManager::GetInstance().CheckAclAdapter(op_name)) {
     auto acl_info = transform::AclAdapterManager::GetInstance().GetOpInfo(op_name);
-    if (acl_info.output_selector() != nullptr) {
-      auto func = acl_info.output_selector();
-      MS_EXCEPTION_IF_NULL(func);
+    if (!acl_info.input_selector().empty() || acl_info.output_selector() != nullptr) {
       if (op_info.input_tensor.size() == 0) {
         return ascend_special_info;
       }
-      auto first_tenspr = op_info.input_tensor[0];
-      MS_EXCEPTION_IF_NULL(first_tenspr);
-      auto first_dtype = first_tenspr->data_type();
       std::vector<ShapeVector> input_shapes;
       (void)std::transform(op_info.input_tensor.begin(), op_info.input_tensor.end(), std::back_inserter(input_shapes),
                            [](const auto &tensor) {
                              MS_EXCEPTION_IF_NULL(tensor);
                              return tensor->shape();
                            });
-      auto format = func(first_dtype, input_shapes);
-      ascend_special_info += format;
+
+      auto in_func_map = acl_info.input_selector();
+      for (auto [index, in_func] : in_func_map) {
+        MS_EXCEPTION_IF_NULL(in_func);
+        ascend_special_info += in_func(op_info.input_tensor[index]->data_type(), input_shapes);
+      }
+
+      auto out_func = acl_info.output_selector();
+      if (out_func != nullptr) {
+        auto out_format = out_func(op_info.input_tensor[0]->data_type(), input_shapes);
+        ascend_special_info += out_format;
+      }
     }
   }
   return ascend_special_info;
@@ -438,14 +456,13 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
     // The value of the attribute affects the operator selection
     const auto &attr_map = op_prim->attrs();
     (void)std::for_each(attr_map.begin(), attr_map.end(), [&graph_info](const auto &element) {
-      if (element.first == kAttrInputNames || element.first == kAttrOutputNames) {
+      if (kExcludedAttr.find(element.first) != kExcludedAttr.end()) {
         return;
       }
       MS_EXCEPTION_IF_NULL(element.second);
       graph_info.append(element.second->ToString());
     });
   }
-  auto depend_list = GetInputDependValueList(op_prim);
   for (size_t index = 0; index < op_info.input_tensor.size(); ++index) {
     const auto &input_tensor = op_info.input_tensor[index];
     MS_EXCEPTION_IF_NULL(input_tensor);
@@ -466,15 +483,16 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
     }
 
     graph_info += GetNumString(input_tensor->data_type());
-    graph_info += input_tensor->padding_type();
     // In the case of the same shape, but dtype and format are inconsistent
     auto tensor_addr = input_tensor->device_address();
     if (tensor_addr != nullptr && !has_hidden_side_effect) {
       auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr);
       MS_EXCEPTION_IF_NULL(p_address);
       graph_info += p_address->format();
+      graph_info += p_address->padding_type();
     }
     // For constant input or op depend input value
+    const auto &depend_list = GetInputDependValueList(op_prim);
     if (op_info.input_mask[index] == kValueNodeTensorMask ||
         (!depend_list.empty() && depend_list.find(index) != depend_list.end())) {
       graph_info += common::AnfAlgo::GetTensorValueString(input_tensor);

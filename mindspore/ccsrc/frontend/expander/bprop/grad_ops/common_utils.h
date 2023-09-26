@@ -57,10 +57,7 @@ std::vector<int64_t> ReduceShape(const std::vector<int64_t> &x, const std::vecto
 int64_t CheckRange(int64_t idx, int64_t dim_size);
 
 NodePtrList BinopGradCommon(BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
-                            const NodePtr &dy);
-
-NodePtrList BinopGradCommonWithShift(BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
-                                     const NodePtr &dy, size_t shift);
+                            const NodePtr &dy, size_t shift = 0UL);
 
 std::vector<int64_t> Range(int64_t start, int64_t stop, int64_t step = 1);
 std::vector<int64_t> Range(int64_t stop);
@@ -100,5 +97,7 @@ bool CheckType(const TypePtr &check_type, const std::set<TypePtr> &template_type
 ShapeVector PoolToNHWC(const ShapeVector &v);
 ShapeVector ConvToNHWC(const ShapeVector &v);
 ShapeVector GetShapeByRange(const ShapeVector &v, int64_t begin = 0, int64_t end = -1);
+NodePtr MatrixTranspose(BpropIRBuilder *ib, const NodePtr &x);
+NodePtr Adjoint(BpropIRBuilder *ib, const NodePtr &x);
 }  // namespace mindspore::expander::bprop
 #endif  // MINDSPORE_CCSRC_FRONTEND_EXPANDER_BPROP_GRAD_OPS_COMMON_UTILS_H_

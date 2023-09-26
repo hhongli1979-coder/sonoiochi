@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 #include <map>
 #include "src/extendrt/session/memory_offload_session.h"
@@ -24,17 +25,17 @@
 #include "src/extendrt/session/factory.h"
 #include "src/extendrt/memory_offload/infer_strategy_builder.h"
 #include "src/extendrt/utils/func_graph_utils.h"
+#include "mindspore/lite/src/common/common.h"
 
 namespace mindspore::lite {
-constexpr auto kNameCustomAscend = "CustomAscend";
 Status MemoryOffloadInferSession::Init(const std::shared_ptr<Context> &context, const ConfigInfos &config_info) {
   context_ = context;
   return SingleOpInferSession::Init(context, config_info);
 }
 
-kernel::LiteKernelMod *MemoryOffloadInferSession::BuildCustomAscendKernelImpl(const CNodePtr &cnode,
-                                                                              lite::CompileNode *compile_node) {
-  auto kernel_name = kNameCustomAscend;
+kernel::KernelModKernel *MemoryOffloadInferSession::BuildCustomAscendKernelImpl(
+  const CNodePtr &cnode, const lite::CompileNodePtr &compile_node) {
+  auto kernel_name = lite::kNameCustomAscend;
   std::shared_ptr<kernel::KernelMod> kernel_mod = kernel::Factory<kernel::KernelMod>::Instance().Create(kernel_name);
   if (kernel_mod == nullptr) {
     MS_LOG(ERROR) << "Kernel mod is nullptr, kernel name: " << kernel_name;
@@ -50,8 +51,8 @@ kernel::LiteKernelMod *MemoryOffloadInferSession::BuildCustomAscendKernelImpl(co
   SetCustomAscendOpAttrs(base_operator);
 
   auto lite_kernel_mod =
-    new (std::nothrow) kernel::LiteKernelMod(kernel_mod, base_operator, compile_node->GetCNode(),
-                                             compile_node->GetInputs(), compile_node->GetOutputs(), nullptr);
+    new (std::nothrow) kernel::KernelModKernel(kernel_mod, base_operator, compile_node->GetCNode(),
+                                               compile_node->GetInputs(), compile_node->GetOutputs(), nullptr);
   if (lite_kernel_mod == nullptr) {
     MS_LOG(ERROR) << "new kernel failed " << kernel_name;
     return nullptr;
@@ -68,8 +69,8 @@ kernel::LiteKernelMod *MemoryOffloadInferSession::BuildCustomAscendKernelImpl(co
   return lite_kernel_mod;
 }
 
-Status MemoryOffloadInferSession::BuildCustomAscendKernel(const CNodePtr &cnode, lite::CompileNode *compile_node) {
-  auto kernel = BuildCustomAscendKernelImpl(cnode, compile_node);
+Status MemoryOffloadInferSession::BuildCustomAscendKernel(const CNodePtr &cnode, CompileNodePtr compile_node) {
+  auto kernel = BuildCustomAscendKernelImpl(cnode, std::move(compile_node));
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "Build ascend kernel failed for node: " << cnode->fullname_with_scope();
     return kLiteError;

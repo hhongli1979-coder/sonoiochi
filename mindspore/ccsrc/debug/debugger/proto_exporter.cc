@@ -560,6 +560,8 @@ debugger::DataType GetDebuggerNumberDataType(const TypePtr &type) {
       return debugger::DT_FLOAT32;
     case kNumberTypeFloat64:
       return debugger::DT_FLOAT64;
+    case kNumberTypeBFloat16:
+      return debugger::DT_BFLOAT16;
     case kNumberTypeInt:
       return debugger::DT_BASE_INT;
     case kNumberTypeUInt:
@@ -604,6 +606,7 @@ void DumpConstantInfo(const KernelGraphPtr &graph, const std::string &target_dir
   // Dump constant to npy file
   MS_LOG(INFO) << "Start e2e dump Const values";
   auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
   E2eDump::DumpConstantData(graph.get(), target_dir, debugger.get());
 }
 #else

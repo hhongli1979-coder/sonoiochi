@@ -17,7 +17,6 @@
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include <cstdlib>
 #include "securec/include/securec.h"
-#include "./prof_mgr_core.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
@@ -118,6 +117,14 @@ bool ProfilingManager::IsMsprofiling() {
 bool ProfilingManager::InitProfiling(const std::string &profiling_path, uint32_t device_id) {
   profiling_path_ = profiling_path;
   device_id_ = device_id;
+
+  auto ms_context = MsContext::GetInstance();
+  std::string backend = ms_context->backend_policy();
+  if (backend == "ge") {
+    MS_LOG(INFO) << "Profiling backend is: " << backend;
+    return true;
+  }
+  MS_LOG(INFO) << "Profiling backend is: " << backend;
 
   bool ret = ProfRegisterCtrlCallback();
   if (ret == false) {

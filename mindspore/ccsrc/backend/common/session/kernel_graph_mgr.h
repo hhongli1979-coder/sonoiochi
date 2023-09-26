@@ -85,6 +85,7 @@ class BACKEND_EXPORT KernelGraphMgr {
   virtual ParameterPtr CreateNewParameterFromParameter(const AnfNodePtr &anf, KernelGraph *graph);
   // create a new kernel graph and update the graph sum
   KernelGraphPtr NewKernelGraph();
+  void SetKernelGraphId(const KernelGraphPtr &kernel_graph);
   AnfNodePtr CreateParameterFromTuple(const AnfNodePtr &node, KernelGraph *graph) const;
 
   AnfNodePtr CreateNewParameterFromCNode(const AnfNodePtr &anf, KernelGraph *graph);
@@ -102,6 +103,7 @@ class BACKEND_EXPORT KernelGraphMgr {
   void GetCNodeInfo(const CNodePtr &cnode, std::vector<AnfNodePtr> *cnode_inputs) const;
   void GetNewCNodeInputs(const CNodePtr &cnode, KernelGraph *graph, std::vector<AnfNodePtr> *cnode_inputs,
                          mindspore::HashMap<AnfNodePtr, AnfNodePtr> *other_graph_cnode);
+  ValueNodePtr GetChildGraph(KernelGraph *graph, const AnfNodePtr &child_func_graph);
   void HandleInternalOutput(const AnfNodePtr &input_front_node, const AnfNodePtr &backend_node,
                             const FuncGraphManagerPtr &front_func_graph_manager,
                             const std::shared_ptr<KernelGraph> &backend_graph);

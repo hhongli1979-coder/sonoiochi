@@ -100,6 +100,14 @@ bool IsControlArrowExistForCallNode(const AnfNodePtr &node, const AbstractActor 
   const auto &arrows = arrow_iter->second;
   return std::find(arrows.begin(), arrows.end(), to_actor->GetAID()) != arrows.end();
 }
+
+bool IsNotCut(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  return cnode->HasPrimalAttr(kAttrNotCut);
+}
 }  // namespace
 
 ControlActorSetPtr ControlNodeScheduler::Build(const GraphCompilerInfo &graph_compiler_info,
@@ -898,7 +906,7 @@ void ControlNodeScheduler::LinkArrowFromStackActor(StackActor *const stack_actor
 
     // Fetch the arrow type of input.
     if (to_actor->type_ == KernelTransformType::kExitActor && to_actor->node_ == nullptr && from_node->isa<CNode>() &&
-        (!common::AnfAlgo::IsCallNode(from_node)) &&
+        (!common::AnfAlgo::IsCallNode(from_node) || IsNotCut(from_node)) &&
         (!common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimPartial)) &&
         to_actor->GetAID().Name().find(
           parser->FetchGroupNameByKernelGraph(parser->FetchKernelGraphByFrontNode(from_node))) != std::string::npos) {
@@ -937,7 +945,7 @@ void ControlNodeScheduler::LinkArrowbyFormalParameter(ControlActor *const to_act
   } else if (from_node->isa<Parameter>()) {
     LinkArrowByParameter(from_node, to_actor, real_from_node_with_index, to_node_with_index,
                          graph_compiler_info.control_node_parser_);
-  } else if (common::AnfAlgo::IsCallNode(from_node)) {
+  } else if (common::AnfAlgo::IsCallNode(from_node) && !IsNotCut(from_node)) {
     // Link arrow by call node.
     LinkArrowByCallNode(from_node, to_actor, real_from_node_with_index, to_node_with_index,
                         graph_compiler_info.control_node_parser_);
@@ -1415,6 +1423,20 @@ void ControlNodeScheduler::LinkControlArrowForKernelActor(ActorSet *const actor_
       SchedulerHelper::AddControlArrow(super_actor.get(), to_actor);
     }
   }
+
+  // Link control arrows from no super kernel actor to the corresponding exit actor.
+  for (auto &any_type_kernel_actor : actor_set->any_type_kernel_actors_) {
+    MS_EXCEPTION_IF_NULL(any_type_kernel_actor);
+    if ((any_type_kernel_actor->output_data_arrows_.size() == 0) &&
+        (any_type_kernel_actor->output_control_arrows_.size() == 0)) {
+      auto kernel_graph = any_type_kernel_actor->graph();
+      MS_EXCEPTION_IF_NULL(kernel_graph);
+      auto to_actor_name = parser->FetchGroupNameByKernelGraph(kernel_graph) + kExitActorNameSuffix;
+      auto to_actor = FetchActor(to_actor_name);
+      MS_EXCEPTION_IF_NULL(to_actor);
+      SchedulerHelper::AddControlArrow(any_type_kernel_actor.get(), to_actor);
+    }
+  }
 }
 
 void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, const AnfNodePtr &from_node,
@@ -1435,7 +1457,7 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
     auto graph = parser->FetchKernelGraphByFrontNode(depend_node);
 
     std::vector<AbstractActor *> from_actors;
-    if (common::AnfAlgo::IsCallNode(depend_node)) {
+    if (common::AnfAlgo::IsCallNode(depend_node) && !IsNotCut(depend_node)) {
       // If the actor already exists with control arrow, skip it.
       if (IsControlArrowExistForCallNode(depend_node, to_actor, parser)) {
         MS_LOG(DEBUG) << "Control arrow from call node:" << depend_node << " to actor:" << to_actor->GetAID()
@@ -1666,7 +1688,9 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraphInSinkMode(const KernelGrap
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(parser);
   MS_LOG(DEBUG) << "Link data arrow in sink mode by kernel graph:" << graph->ToString();
-  auto to_actor = FetchActor(KernelTransformType::kSuperKernelActor, "", nullptr, graph);
+  auto to_actor = FetchActor(
+    graph->is_any_type_input() ? KernelTransformType::kAnyTypeKernelActor : KernelTransformType::kSuperKernelActor, "",
+    nullptr, graph);
   MS_EXCEPTION_IF_NULL(to_actor);
   auto super_kernel_actor = dynamic_cast<SuperKernelActor *>(to_actor);
   MS_EXCEPTION_IF_NULL(super_kernel_actor);
@@ -1721,7 +1745,7 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
     from_actor = dynamic_cast<ControlActor *>(actor);
   }
 
-  if (graph->is_graph_run_mode()) {
+  if (graph->is_graph_run_mode() || graph->is_any_type_input()) {
     // Link data arrow in graph mode.
     LinkDataArrowByKernelGraphInSinkMode(graph, from_actor, parser);
     return;

@@ -7,13 +7,16 @@ function Convert() {
   mkfifo ${fifo_file}
   exec 6<>${fifo_file}
   rm -f ${fifo_file}
+  # To mark weather converter_lite failed or not. 
+  fail_file="fail.txt"
+  touch $fail_file
   max_converter_jobs=6
   for ((i = 0; i < ${max_converter_jobs}; i++)); do echo; done >&6
-  fail=0
   local cfg_file_list model_info model_name extra_info model_type cfg_file_name model_file weight_file output_file \
         quant_type config_file train_model in_dtype out_dtype converter_result cfg_file calib_size save_type \
         input_format elapsed_time ret
   cfg_file_list=$1
+  mkdir full_quant_debug
   for cfg_file in ${cfg_file_list[*]}; do
     while read line; do
       if [[ $line == \#* || $line == "" ]]; then
@@ -40,6 +43,7 @@ function Convert() {
         cfg_file_name=${cfg_file##*/}
         quant_config_path="${cfg_file%/*}/quant"
         ascend_config_path="${cfg_file%/*}/"
+        graph_kernel_config_path="${cfg_file%/*}/graph_kernel"
         case $model_type in
           pb)
             model_fmk="TF"
@@ -126,6 +130,18 @@ function Convert() {
           fi
         fi
 
+        if [[ ${cfg_file_name} =~ "_graph_kernel" ]]; then
+          save_type="MINDIR"
+          config_file="${graph_kernel_config_path}/graph_kernel_cpu.cfg"
+          if [[ ${cfg_file_name} =~ "_gpu" ]]; then
+            config_file="${graph_kernel_config_path}/graph_kernel_gpu.cfg"
+            optimize="gpu_oriented"
+          elif [[ ${cfg_file_name} =~ "_ascend" ]]; then
+            config_file="${graph_kernel_config_path}/graph_kernel_ascend.cfg"
+            optimize="ascend_oriented"
+          fi
+        fi
+
         if [[ ${cfg_file_name} =~ "posttraining" || ${cfg_file_name} =~ "posttraining_cloud" ]]; then
           quant_type="PostTraining"
           output_file=${output_file}"_posttraining"
@@ -142,6 +158,18 @@ function Convert() {
         elif [[ ${cfg_file_name} =~ "awaretraining" || ${extra_info} =~ "aware_training" ]]; then
           in_dtype="FLOAT"
           out_dtype="FLOAT"
+        elif [[ ${cfg_file_name} =~ "_ascend_on_the_fly_quant_ge_cloud" ]]; then
+          quant_type="ONTHEFLYQuant"
+          output_file=${output_file}"_on_the_fly_quant"
+          config_file="${quant_config_path}/ascend_on_the_fly_quant_ge_cloud.cfg"
+        elif [[ ${cfg_file_name} =~ "_ascend_fake_model_on_the_fly_quant_ge_cloud" ]]; then
+          quant_type="FakeModelONTHEFLYQuant"
+          output_file=${output_file}"_on_the_fly_quant"
+          config_file="${quant_config_path}/ascend_fake_model_on_the_fly_quant_ge_cloud.cfg"
+        elif [[ ${cfg_file_name} =~ "_ascend_fake_model_full_quant_ge_cloud" ]]; then
+          quant_type="FakeModelFullQuant"
+          output_file=${output_file}"_full_quant"
+          config_file="${quant_config_path}/ascend_fake_model_full_quant_ge_cloud.cfg"
         fi
 
         if [[ ${extra_info} =~ "offline_resize" && ${input_shapes} != "" && ${input_names} != "" ]]; then
@@ -178,7 +206,7 @@ function Convert() {
             ./converter_lite --fmk=${model_fmk} --modelFile=${model_file} --weightFile=${weight_file} --outputFile=${output_file}\
               --inputDataType=${in_dtype} --outputDataType=${out_dtype} --inputShape="${spec_shapes}" --fp16=${fp16_weight}\
               --configFile=${config_file} --saveType=${save_type} --optimize=${optimize} \
-              --inputDataFormat=${input_format} >> "$4" 
+              --inputDataFormat=${input_format} &>> "$4" 
         else
             echo "./converter_lite --fmk=${model_fmk} --modelFile=${model_file} --weightFile=${weight_file} --outputFile=${output_file}\
               --inputDataType=${in_dtype} --outputDataType=${out_dtype} --inputShape=${spec_shapes} --fp16=${fp16_weight}\
@@ -186,7 +214,7 @@ function Convert() {
 
             ./converter_lite --fmk=${model_fmk} --modelFile=${model_file} --weightFile=${weight_file} --outputFile=${output_file}\
               --inputDataType=${in_dtype} --outputDataType=${out_dtype} --inputShape="${spec_shapes}" --fp16=${fp16_weight}\
-              --configFile=${config_file} --trainModel=${train_model} >> "$4"
+              --configFile=${config_file} --trainModel=${train_model} &>> "$4"
             
         fi
         ret=$?
@@ -212,7 +240,7 @@ function Convert() {
                 converter_result='compare_size '${model_type}''${quant_type}' '${output_file##*/}' '${elapsed_time}' failed';echo ${converter_result} >> $5
                 rm -rf ${output_file}
                 if [[ $6 != "ON" ]]; then
-                  fail=1
+                  echo 1 > $fail_file
                 fi
               else
                 converter_result='compare_size '${model_type}''${quant_type}' '${output_file##*/}' '${elapsed_time}' pass';echo ${converter_result} >> $5
@@ -221,7 +249,7 @@ function Convert() {
         else
             converter_result='converter '${model_type}''${quant_type}' '${model_name}' '${elapsed_time}' failed';echo ${converter_result} >> $5
             if [[ $6 != "ON" ]]; then
-              fail=1
+              echo 1 > $fail_file
             fi
         fi
         echo >&6
@@ -230,6 +258,10 @@ function Convert() {
   done
   wait
   exec 6>&-
+  fail=0
+  if [ -s $fail_file ]; then
+    fail=1
+  fi
   return ${fail}
 }
 
@@ -426,8 +458,8 @@ function Run_Benchmark() {
           adb -s $8 shell < adb_run_cmd.txt >> "$4"
         else
           if [[ ${cfg_file_name} =~ "_reconstitution_cloud" ]]; then  #  for reconstitution extendrt
-            echo 'MSLITE_BENCH_INPUT_NAMES=${input_names} ./benchmark --enableParallelPredict='${use_parallel_predict}' --modelFile='${model_file}' --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile='${output_file}' --accuracyThreshold='${acc_limit}' --interOpParallelNum='${inter_op_parallel_num}' --numThreads='${threads}' --modelType='${ms_model_type} --provider=mindrt >> "$4"
-            MSLITE_BENCH_INPUT_NAMES=${input_names} ./benchmark --enableParallelPredict=${use_parallel_predict} --modelFile=${model_file} --inDataFile=${input_files} --inputShapes=${input_shapes} --benchmarkDataFile=${output_file} --accuracyThreshold=${acc_limit} --interOpParallelNum=${inter_op_parallel_num} --numThreads=${threads} --modelType=${ms_model_type} --provider=mindrt >> "$4"
+            echo 'ENABLE_MULTI_BACKEND_RUNTIME=on MSLITE_BENCH_INPUT_NAMES=${input_names} ./benchmark --enableParallelPredict='${use_parallel_predict}' --modelFile='${model_file}' --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile='${output_file}' --accuracyThreshold='${acc_limit}' --interOpParallelNum='${inter_op_parallel_num}' --numThreads='${threads}' --modelType='${ms_model_type} >> "$4"
+            ENABLE_MULTI_BACKEND_RUNTIME=on MSLITE_BENCH_INPUT_NAMES=${input_names} ./benchmark --enableParallelPredict=${use_parallel_predict} --modelFile=${model_file} --inDataFile=${input_files} --inputShapes=${input_shapes} --benchmarkDataFile=${output_file} --accuracyThreshold=${acc_limit} --interOpParallelNum=${inter_op_parallel_num} --numThreads=${threads} --modelType=${ms_model_type} >> "$4"
           else
             echo 'MSLITE_BENCH_INPUT_NAMES=${input_names} ./benchmark --enableParallelPredict='${use_parallel_predict}' --modelFile='${model_file}' --inDataFile='${input_files}' --inputShapes='${input_shapes}' --benchmarkDataFile='${output_file}' --accuracyThreshold='${acc_limit}' --interOpParallelNum='${inter_op_parallel_num}' --numThreads='${threads}' --modelType='${ms_model_type} >> "$4"
             MSLITE_BENCH_INPUT_NAMES=${input_names} ./benchmark --enableParallelPredict=${use_parallel_predict} --modelFile=${model_file} --inDataFile=${input_files} --inputShapes=${input_shapes} --benchmarkDataFile=${output_file} --accuracyThreshold=${acc_limit} --interOpParallelNum=${inter_op_parallel_num} --numThreads=${threads} --modelType=${ms_model_type} >> "$4"
@@ -472,8 +504,8 @@ function Run_Benchmark() {
           adb -s $8 shell < adb_run_cmd.txt >> "$4"
         else
           if [[ ${cfg_file_name} =~ "_reconstitution_cloud_process_only" ]]; then  #  for reconstitution extendrt
-            echo './benchmark --enableParallelPredict='${use_parallel_predict}' --inDataFile='${input_files}' --modelFile='${model_file}' --inputShapes='${input_shapes}' --warmUpLoopCount=0 --loopCount=2 --interOpParallelNum='${inter_op_parallel_num}' --numThreads='${threads} --provider=mindrt >> "$4"
-            ./benchmark --enableParallelPredict=${use_parallel_predict} --inDataFile=${input_files} --modelFile=${model_file} --inputShapes=${input_shapes} --warmUpLoopCount=0 --loopCount=2 --interOpParallelNum=${inter_op_parallel_num} --numThreads=${threads} --provider=mindrt >> "$4"
+            echo 'ENABLE_MULTI_BACKEND_RUNTIME=on ./benchmark --enableParallelPredict='${use_parallel_predict}' --inDataFile='${input_files}' --modelFile='${model_file}' --inputShapes='${input_shapes}' --warmUpLoopCount=0 --loopCount=2 --interOpParallelNum='${inter_op_parallel_num}' --numThreads='${threads} >> "$4"
+            ENABLE_MULTI_BACKEND_RUNTIME=on ./benchmark --enableParallelPredict=${use_parallel_predict} --inDataFile=${input_files} --modelFile=${model_file} --inputShapes=${input_shapes} --warmUpLoopCount=0 --loopCount=2 --interOpParallelNum=${inter_op_parallel_num} --numThreads=${threads} >> "$4"
           else
             echo './benchmark --enableParallelPredict='${use_parallel_predict}' --inDataFile='${input_files}' --modelFile='${model_file}' --inputShapes='${input_shapes}' --warmUpLoopCount=0 --loopCount=2 --interOpParallelNum='${inter_op_parallel_num}' --numThreads='${threads} >> "$4"
             ./benchmark --enableParallelPredict=${use_parallel_predict} --inDataFile=${input_files} --modelFile=${model_file} --inputShapes=${input_shapes} --warmUpLoopCount=0 --loopCount=2 --interOpParallelNum=${inter_op_parallel_num} --numThreads=${threads} >> "$4"

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,16 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "sparse_softmax.h"
 
+#include "cpu_kernel/ms_kernel/sparse_softmax.h"
 #include <securec.h>
+#include <vector>
 #include <iostream>
 #include <stack>
 #include <memory>
-#include "cpu_kernel_utils.h"
-#include "cpu_types.h"
-#include "kernel_log.h"
-#include "status.h"
+#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "cpu_kernel/inc/cpu_types.h"
+#include "common/kernel_log.h"
+#include "cpu_kernel/common/status.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
@@ -68,7 +69,8 @@ inline void CopyIndicesAndValue(int64_t *dst_indices_addr, T *dst_values_addr, c
 template <typename T>
 inline int64_t Partition(int64_t *__restrict indices_addr, T *__restrict values_addr, int64_t *__restrict tmp_indices,
                          const size_t &indices_len, const int64_t &left, const int64_t &right) {
-  int64_t i = left, j = right;
+  int64_t i = left;
+  int64_t j = right;
   T tmp_values = 0;
   const size_t indices_size = indices_len * sizeof(int64_t);
 #define INDICES_OFFSET_ADDR(addr, index, len) (addr) + (index) * (len)
@@ -138,7 +140,7 @@ uint32_t SparseSoftmaxCpuKernel::Compute(CpuKernelContext &ctx) {
   }
   return KERNEL_STATUS_OK;
 }
-uint32_t SparseSoftmaxCpuKernel::SparseSoftmaxCheck(CpuKernelContext &ctx) {
+uint32_t SparseSoftmaxCpuKernel::SparseSoftmaxCheck(const CpuKernelContext &ctx) {
   std::vector<int64_t> shape_indices = ctx.Input(kIndex0)->GetTensorShape()->GetDimSizes();
   std::vector<int64_t> shape_values = ctx.Input(kIndex1)->GetTensorShape()->GetDimSizes();
   std::vector<int64_t> shape_shape = ctx.Input(kIndex2)->GetTensorShape()->GetDimSizes();
@@ -165,7 +167,7 @@ uint32_t SparseSoftmaxCpuKernel::SparseSoftmaxCheck(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 template <typename T>
-uint32_t SparseSoftmaxCpuKernel::SparseSoftmaxCompute(CpuKernelContext &ctx) {
+uint32_t SparseSoftmaxCpuKernel::SparseSoftmaxCompute(const CpuKernelContext &ctx) {
   int64_t data_num = ctx.Input(kIndex1)->NumElements();
 
   auto *indices_t = ctx.Input(kIndex0);

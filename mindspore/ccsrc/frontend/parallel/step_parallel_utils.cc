@@ -59,11 +59,6 @@ size_t TOTAL_OPS = 0;
 // it will be one item in map with key: C, and value: (B, i)
 std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
 
-// maybe the input value is dynamic for these ops
-static const std::set<std::string> CANDIDATE_DYNAMIC_VALUE_OPS = {RESHAPE, STRIDED_SLICE, PAD_V3};
-// split tensor only for first input
-static const std::set<std::string> SPLIT_TENSOR_ONLY_FOR_FIRST_INPUT_OPS = {PAD_V3};
-
 bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
   if (!cnode) {
     return false;
@@ -397,11 +392,11 @@ void RedistributionNextNode(const AnfNodePtr &node, const FuncGraphManagerPtr &m
       }
       auto fg_parameters = fg->parameters();
       auto param = fg_parameters[IntToSize(node_pair.second - 1)];
+      MS_EXCEPTION_IF_NULL(param);
       if (param->has_user_data<OperatorInfo>()) {
         next_nodes->push_back(std::make_pair(node_pair, get_item_index));
         continue;
       }
-      MS_EXCEPTION_IF_NULL(param);
       RedistributionNextNode(param, manager, node_users_map, get_item_index, make_tuple_index, next_nodes);
       for (const auto &next_node : *next_nodes) {
         next_node.first.first->set_user_data<AnfNode>(FUNC_PARAM, param);
@@ -831,7 +826,7 @@ TypePtr FindChildCastWithFP32ToFP16(const CNodePtr &cnode_ptr, const NodeUsersMa
     return nullptr;
   }
   auto source_element_type = source_node_type->cast<mindspore::TensorTypePtr>()->element();
-  MS_EXCEPTION_IF_NULL(input_element_type);
+  MS_EXCEPTION_IF_NULL(source_element_type);
   // We only add cast operation when the source is fp32 type, and the users is fp16 type.
   if (source_element_type->type_id() == kNumberTypeFloat32 && input_element_type->type_id() == kNumberTypeFloat16) {
     return input_element_type;
@@ -931,7 +926,7 @@ bool IsSplittableOperator(const std::string &op_name) {
      POPULATION_COUNT, IDENTITY, BESSELI0, BESSELI1, BESSELJ0, BESSELJ1, CUM_MAX, CUM_MIN, HYPOT, IGAMMA, IGAMMAC,
      LEFT_SHIFT, RIGHT_SHIFT, NEXT_AFTER, ZETA, REVERSEV2, LGAMMA, TRUNC, BETAINC, GCD, CHOLESKY, CONV3D, MAXPOOL_3D,
      AVGPOOL_3D, FILLV2, FAKE_QUANT_PER_LAYER, FAKE_QUANT_PER_CHANNEL, MIN_MAX_UPDATE_PER_LAYER,
-     MIN_MAX_UPDATE_PER_CHANNEL};
+     MIN_MAX_UPDATE_PER_CHANNEL, MOE_FFN};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -948,13 +943,13 @@ bool IsAutoParallelCareNode(const CNodePtr &cnode) {
   if (prim == nullptr) {
     return false;
   }
-  if (prim->name() == SEND || prim->name() == RECEIVE) {
+  if (IsSomePrimitiveList(cnode, {SEND, RECEIVE, MAKE_TUPLE, MAKE_LIST})) {
     return false;
   }
   bool bool_result = IsParallelCareNode(cnode) && !IsSplittableOperator(prim->name());
-  if (bool_result && (prim->name() != MAKE_TUPLE) && (prim->name() != MAKE_LIST)) {
-    MS_LOG(EXCEPTION) << "For 'auto_parallel', missing the implementation of OperatorInfo for: " << prim->name()
-                      << ", please use 'semi_auto_parallel' mode.";
+  if (bool_result) {
+    MS_LOG(INFO) << "For 'auto_parallel', missing the splitable implementation of OperatorInfo for: " << prim->name()
+                 << ", default strategy will be assigned. Network training may deteriorate or malfunction";
   } else if (prim->name() == CAST) {
     if (cnode->fullname_with_scope().find(OPTIMIZER_SUB_STRING) != std::string::npos) {
       // Do not care CASTs from optimizer
@@ -962,7 +957,7 @@ bool IsAutoParallelCareNode(const CNodePtr &cnode) {
     }
     return cnode->in_forward_flag();
   }
-  return IsParallelCareNode(cnode) && IsSplittableOperator(prim->name());
+  return IsParallelCareNode(cnode);
 }
 
 void UpdateMicroBatchInterleavedStatus(const std::vector<AnfNodePtr> &all_nodes) {
@@ -1012,7 +1007,7 @@ OperatorInfoPtr OperatorInstanceByName(const std::string &name, const PrimitiveA
       (attrs.find(KAttrAsLossDivisor) == attrs.end() || attrs.find(KAttrDevMatrixShape) == attrs.end() ||
        attrs.find(KAttrInputsTensorMap) == attrs.end() || attrs.find(KAttrOutputsTensorMap) == attrs.end())) {
     MS_LOG(WARNING) << "The attr for parallelization settings is not found in the custom op."
-                    << "To enable auto parallelization, set the attrs includeing [" << KAttrAsLossDivisor << ", "
+                    << "To enable auto parallelization, set the attrs including [" << KAttrAsLossDivisor << ", "
                     << KAttrDevMatrixShape << ", " << KAttrInputsTensorMap << ", " << KAttrOutputsTensorMap << "]";
     return nullptr;
   }
@@ -1313,13 +1308,18 @@ void ExtendInputArgsAbstractShape(const AbstractBasePtr &args_abstract_item, siz
 }
 
 ShapeVector ToFullShape(const ShapeVector &input_shape, size_t index) {
+  if (input_shape.empty()) {
+    return input_shape;
+  }
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   if (ParallelContext::GetInstance()->dataset_strategy().empty()) {
     auto shape_value = input_shape;
     if (!parallel::ParallelContext::GetInstance()->full_batch()) {
       auto comm_info = parallel::GetCommInfo();
       auto world_rank_size = comm_info.device_num / ParallelContext::GetInstance()->pipeline_stage_split_num();
-      shape_value[0] = shape_value[0] * SizeToLong(world_rank_size);
+      if (shape_value[0] > 0) {
+        shape_value[0] = shape_value[0] * SizeToLong(world_rank_size);  // only for static shape
+      }
     }
     return shape_value;
   }
@@ -1334,7 +1334,11 @@ ShapeVector ToFullShape(const ShapeVector &input_shape, size_t index) {
   }
   ShapeVector shape_value;
   for (size_t i = 0; i < dataset_strategy_item.size(); ++i) {
-    shape_value.push_back(input_shape[i] * dataset_strategy_item[i]);
+    if (input_shape[i] > 0) {
+      shape_value.push_back(input_shape[i] * dataset_strategy_item[i]);
+    } else {
+      shape_value.push_back(input_shape[i]);  // dynamic shape, shape is still -1
+    }
   }
   return shape_value;
 }
@@ -1502,6 +1506,7 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
     auto prev_cnode = prev_node->cast<CNodePtr>();
     PrimitivePtr prev_prim;
     ValueNodePtr prev_prim_anf_node;
+
     bool is_cross = CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
     if (is_cross) {
       name_inputs.push_back(input->UniqueId());
@@ -1525,6 +1530,11 @@ std::vector<std::string> ExtractInputsTensorName(const CNodePtr &node, const std
         output_index = LongToSize(GetValue<int64_t>(GetValueNode(prev_cnode->input(INDEX_TWO))));
         prev_node = prev_cnode->input(1);
         prev_cnode = prev_node->cast<CNodePtr>();
+
+        if (common::AnfAlgo::GetCNodeName(prev_cnode) == kTupleGetItemOpName) {
+          break;
+        }
+
         is_cross = CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
         if (is_cross) {
           name_inputs.push_back(prev_node->UniqueId());
@@ -1742,6 +1752,14 @@ Status ParallelInit(size_t rank_id, const size_t devices) {
   if (device_num % split_stage_num != 0) {
     MS_LOG(ERROR) << "The parameter 'device_num' must be divided by 'split_stage_num', but got the device_num : "
                   << device_num << "and the split_stage_num : " << split_stage_num;
+    return FAILED;
+  }
+
+  int64_t optimizer_weight_shard_size = ParallelContext::GetInstance()->optimizer_weight_shard_size();
+  if (ParallelContext::GetInstance()->enable_parallel_optimizer() && optimizer_weight_shard_size > 0 &&
+      device_num < optimizer_weight_shard_size) {
+    MS_LOG(ERROR) << "When parallel_optimizer is enabled, the optimizer_weight_shard_size "
+                  << optimizer_weight_shard_size << " should not exceed the device num " << device_num << ".";
     return FAILED;
   }
 

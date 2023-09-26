@@ -103,6 +103,7 @@ REG_ADPT_DESC(Expand, "Expand", ADPT_DESC(Expand))
 
 // ExpandDims
 INPUT_MAP(ExpandDims) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(axis)}};
+ATTR_INPUT_MAP(ExpandDims) = {{"axis", "axis"}};
 ATTR_MAP(ExpandDims) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(ExpandDims) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ExpandDims, kNameExpandDims, ADPT_DESC(ExpandDims))
@@ -210,11 +211,11 @@ OUTPUT_MAP(Size) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Size, kNameSize, ADPT_DESC(Size))
 
 // Meshgrid
-INPUT_MAP(Meshgrid) = EMPTY_INPUT_MAP;
-DYN_INPUT_MAP(Meshgrid) = {{1, DYN_INPUT_DESC(x)}};
-ATTR_MAP(Meshgrid) = {{"indexing", ATTR_DESC(indexing, AnyTraits<std::string>())}};
-DYN_OUTPUT_MAP(Meshgrid) = {{0, DYN_OUTPUT_DESC(y)}};
-REG_ADPT_DESC(Meshgrid, prim::kPrimMeshgrid->name(), ADPT_DESC(Meshgrid))
+CUST_INPUT_MAP(Meshgrid) = EMPTY_INPUT_MAP;
+CUST_DYN_INPUT_MAP(Meshgrid) = {{1, DYN_INPUT_DESC(x)}};
+CUST_ATTR_MAP(Meshgrid) = {{"indexing", ATTR_DESC(indexing, AnyTraits<std::string>())}};
+CUST_DYN_OUTPUT_MAP(Meshgrid) = {{0, DYN_OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Meshgrid, prim::kPrimMeshgrid->name(), CUST_ADPT_DESC(Meshgrid))
 
 // SliceGrad
 CUST_INPUT_MAP(SliceGrad) = {{1, INPUT_DESC(dy)}, {2, INPUT_DESC(x)}, {3, INPUT_DESC(begin)}, {4, INPUT_DESC(size)}};
@@ -233,4 +234,108 @@ CUST_INPUT_MAP(GatherDGradV2) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(index)}, {3,
 CUST_ATTR_MAP(GatherDGradV2) = {{"dim", ATTR_DESC(dim, AnyTraits<int64_t>())}};
 CUST_OUTPUT_MAP(GatherDGradV2) = {{0, OUTPUT_DESC(output)}};
 REG_ADPT_DESC(GatherDGradV2, prim::kPrimGatherDGradV2->name(), CUST_ADPT_DESC(GatherDGradV2))
+
+// AsStrided
+INPUT_MAP(AsStrided) = {
+  {1, INPUT_DESC(x)}, {2, INPUT_DESC(size)}, {3, INPUT_DESC(stride)}, {4, INPUT_DESC(storage_offset)}};
+ATTR_INPUT_MAP(AsStrided) = {{"size", "size"}, {"stride", "stride"}, {"storage_offset", "storage_offset"}};
+ATTR_MAP(AsStrided) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(AsStrided) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(AsStrided, kNameAsStrided, ADPT_DESC(AsStrided))
+
+// ViewCopy
+INPUT_MAP(ViewCopy) = {
+  {1, INPUT_DESC(dst)}, {2, INPUT_DESC(dst_size)}, {3, INPUT_DESC(dst_stride)}, {4, INPUT_DESC(dst_storage_offset)},
+  {5, INPUT_DESC(src)}, {6, INPUT_DESC(src_size)}, {7, INPUT_DESC(src_stride)}, {8, INPUT_DESC(src_storage_offset)}};
+ATTR_INPUT_MAP(ViewCopy) = {
+  {"dst_size", "dst_size"}, {"dst_stride", "dst_stride"}, {"dst_storage_offset", "dst_storage_offset"},
+  {"src_size", "src_size"}, {"src_stride", "src_stride"}, {"src_storage_offset", "src_storage_offset"}};
+ATTR_MAP(ViewCopy) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(ViewCopy) = {{0, OUTPUT_DESC(dst)}};
+REG_ADPT_DESC(ViewCopy, kNameViewCopy, ADPT_DESC(ViewCopy))
+
+// CheckNumerics
+INPUT_MAP(CheckNumerics) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(CheckNumerics) = {{"message", ATTR_DESC(message, AnyTraits<std::string>())}};
+OUTPUT_MAP(CheckNumerics) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(CheckNumerics, prim::kPrimCheckNumerics->name(), ADPT_DESC(CheckNumerics));
+
+// HammingWindow
+CUST_INPUT_MAP(HammingWindow) = {{1, INPUT_DESC(length)}};
+CUST_ATTR_MAP(HammingWindow) = {{"periodic", ATTR_DESC(periodic, AnyTraits<bool>())},
+                                {"alpha", ATTR_DESC(alpha, AnyTraits<float>())},
+                                {"beta", ATTR_DESC(beta, AnyTraits<float>())},
+                                {"dtype", ATTR_DESC(dtype, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(HammingWindow) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(HammingWindow, prim::kPrimHammingWindow->name(), CUST_ADPT_DESC(HammingWindow));
+
+// LowerBound
+INPUT_MAP(LowerBound) = {{1, INPUT_DESC(sorted_x)}, {2, INPUT_DESC(values)}};
+ATTR_MAP(LowerBound) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(LowerBound) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(LowerBound, prim::kPrimLowerBound->name(), ADPT_DESC(LowerBound));
+
+// ListDiff
+INPUT_MAP(ListDiff) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(y)}};
+ATTR_MAP(ListDiff) = {{"out_idx", ATTR_DESC(out_idx, AnyTraits<GEType>())}};
+OUTPUT_MAP(ListDiff) = {{0, OUTPUT_DESC(out)}, {1, OUTPUT_DESC(idx)}};
+REG_ADPT_DESC(ListDiff, kNameListDiff, ADPT_DESC(ListDiff));
+
+// IndexFill
+CUST_INPUT_MAP(IndexFill) = {
+  {1, INPUT_DESC(x)}, {2, INPUT_DESC(dim)}, {3, INPUT_DESC(indices)}, {4, INPUT_DESC(value)}};
+CUST_ATTR_MAP(IndexFill) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(IndexFill) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IndexFill, kNameIndexFill, CUST_ADPT_DESC(IndexFill));
+
+// Mvlgamma
+CUST_INPUT_MAP(Mvlgamma) = {{1, INPUT_DESC(x)}};
+CUST_ATTR_MAP(Mvlgamma) = {{"p", ATTR_DESC(p, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(Mvlgamma) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Mvlgamma, prim::kPrimMvlgamma->name(), CUST_ADPT_DESC(Mvlgamma));
+
+// MvlgammaGrad
+CUST_INPUT_MAP(MvlgammaGrad) = {{1, INPUT_DESC(y_grad)}, {2, INPUT_DESC(x)}};
+CUST_ATTR_MAP(MvlgammaGrad) = {{"p", ATTR_DESC(p, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(MvlgammaGrad) = {{0, OUTPUT_DESC(x_grad)}};
+REG_ADPT_DESC(MvlgammaGrad, prim::kPrimMvlgammaGrad->name(), CUST_ADPT_DESC(MvlgammaGrad));
+
+// LogSpace
+CUST_INPUT_MAP(LogSpace) = {{1, INPUT_DESC(start)}, {2, INPUT_DESC(end)}};
+CUST_ATTR_MAP(LogSpace) = {{"steps", ATTR_DESC(steps, AnyTraits<int64_t>())},
+                           {"base", ATTR_DESC(base, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(LogSpace) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(LogSpace, prim::kPrimLogSpace->name(), CUST_ADPT_DESC(LogSpace));
+
+// UniqueConsecutive
+INPUT_MAP(UniqueConsecutive) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(UniqueConsecutive) = {{"return_idx", ATTR_DESC(return_idx, AnyTraits<bool>())},
+                               {"return_counts", ATTR_DESC(return_counts, AnyTraits<bool>())},
+                               {"axis", ATTR_DESC(axis, AnyTraits<int64_t>())}};
+OUTPUT_MAP(UniqueConsecutive) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(idx)}, {2, OUTPUT_DESC(count)}};
+REG_ADPT_DESC(UniqueConsecutive, prim::kPrimUniqueConsecutive->name(), ADPT_DESC(UniqueConsecutive));
+
+// UpperBound
+INPUT_MAP(UpperBound) = {{1, INPUT_DESC(sorted_x)}, {2, INPUT_DESC(values)}};
+ATTR_MAP(UpperBound) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(UpperBound) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UpperBound, prim::kPrimUpperBound->name(), ADPT_DESC(UpperBound));
+
+// UnravelIndex
+INPUT_MAP(UnravelIndex) = {{1, INPUT_DESC(indices)}, {2, INPUT_DESC(dims)}};
+ATTR_MAP(UnravelIndex) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(UnravelIndex) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UnravelIndex, prim::kPrimUnravelIndex->name(), ADPT_DESC(UnravelIndex));
+
+// NoRepeatNGram
+CUST_INPUT_MAP(NoRepeatNGram) = {{1, INPUT_DESC(state_seq)}, {2, INPUT_DESC(log_probs)}};
+CUST_ATTR_MAP(NoRepeatNGram) = {{"ngram_size", ATTR_DESC(ngram_size, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(NoRepeatNGram) = {{0, OUTPUT_DESC(out)}};
+REG_ADPT_DESC(NoRepeatNGram, prim::kPrimNoRepeatNGram->name(), CUST_ADPT_DESC(NoRepeatNGram));
+
+// NonZero
+INPUT_MAP(NonZero) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(NonZero) = {{"transpose", ATTR_DESC(transpose, AnyTraits<bool>())}};
+OUTPUT_MAP(NonZero) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(NonZeroV2, kNameNonZeroV2, ADPT_DESC(NonZero))
 }  // namespace mindspore::transform

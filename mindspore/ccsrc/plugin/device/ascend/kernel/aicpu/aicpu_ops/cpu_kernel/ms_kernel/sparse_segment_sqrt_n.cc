@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2022-2022. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2022-2023. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,10 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "sparse_segment_sqrt_n.h"
-
+#include "cpu_kernel/ms_kernel/sparse_segment_sqrt_n.h"
 #include <math.h>
-
+#include <vector>
 #include "Eigen/Core"
 #include "utils/kernel_util.h"
 
@@ -29,15 +28,15 @@ const char *SparseSegmentSqrtN = "SparseSegmentSqrtN";
   case (DTYPE):                                            \
     if ((DTYPE_1) == DT_INT32) {                           \
       if ((DTYPE_2) == DT_INT32) {                         \
-        return ComputeKernal<TYPE, int32_t, int32_t>(CTX); \
+        return ComputeKernel<TYPE, int32_t, int32_t>(CTX); \
       } else {                                             \
-        return ComputeKernal<TYPE, int32_t, int64_t>(CTX); \
+        return ComputeKernel<TYPE, int32_t, int64_t>(CTX); \
       }                                                    \
     } else {                                               \
       if ((DTYPE_2) == DT_INT32) {                         \
-        return ComputeKernal<TYPE, int64_t, int32_t>(CTX); \
+        return ComputeKernel<TYPE, int64_t, int32_t>(CTX); \
       } else {                                             \
-        return ComputeKernal<TYPE, int64_t, int64_t>(CTX); \
+        return ComputeKernel<TYPE, int64_t, int64_t>(CTX); \
       }                                                    \
     }                                                      \
     break;
@@ -89,21 +88,12 @@ uint32_t SparseSegmentSqrtNCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-template <typename T1, typename T2, typename T3>
-uint32_t SparseSegmentSqrtNCpuKernel::ComputeKernal(CpuKernelContext &ctx) {
-  size_t n = ctx.Input(0)->GetTensorShape()->NumElements() / ctx.Input(0)->GetTensorShape()->GetDimSize(0);
+namespace {
+template <typename T1, typename T2>
+uint32_t CheckParamValidation(const CpuKernelContext &ctx) {
   size_t m = ctx.Input(2)->GetTensorShape()->NumElements();
-  size_t k = ctx.Output(0)->GetTensorShape()->NumElements();
-  auto x_addr = reinterpret_cast<T1 *>(ctx.Input(0)->GetData());
-  auto indices_addr = reinterpret_cast<T2 *>(ctx.Input(1)->GetData());
-  auto segment_ids_addr = reinterpret_cast<T3 *>(ctx.Input(2)->GetData());
-  auto y_addr = reinterpret_cast<T1 *>(ctx.Output(0)->GetData());
-  std::vector<int64_t> x_shape_list = ctx.Input(0)->GetTensorShape()->GetDimSizes();
-  x_shape_list[0] = segment_ids_addr[m - 1] + 1;
-  ctx.Output(0)->GetTensorShape()->SetDimSizes(x_shape_list);
-  for (size_t i = 0; i < k; i++) {
-    y_addr[i] = (T1)0;
-  }
+  auto indices_addr = reinterpret_cast<T1 *>(ctx.Input(1)->GetData());
+  auto segment_ids_addr = reinterpret_cast<T2 *>(ctx.Input(2)->GetData());
   if (segment_ids_addr[0] != 0) {
     KERNEL_LOG_ERROR("segment_ids can't miss ids.");
     return KERNEL_STATUS_PARAM_INVALID;
@@ -123,6 +113,29 @@ uint32_t SparseSegmentSqrtNCpuKernel::ComputeKernal(CpuKernelContext &ctx) {
       KERNEL_LOG_ERROR("indices out of range.");
       return KERNEL_STATUS_PARAM_INVALID;
     }
+  }
+  return KERNEL_STATUS_OK;
+}
+}  // namespace
+
+template <typename T1, typename T2, typename T3>
+uint32_t SparseSegmentSqrtNCpuKernel::ComputeKernel(const CpuKernelContext &ctx) {
+  size_t n = ctx.Input(0)->GetTensorShape()->NumElements() / ctx.Input(0)->GetTensorShape()->GetDimSize(0);
+  size_t m = ctx.Input(2)->GetTensorShape()->NumElements();
+  size_t k = ctx.Output(0)->GetTensorShape()->NumElements();
+  auto x_addr = reinterpret_cast<T1 *>(ctx.Input(0)->GetData());
+  auto indices_addr = reinterpret_cast<T2 *>(ctx.Input(1)->GetData());
+  auto segment_ids_addr = reinterpret_cast<T3 *>(ctx.Input(2)->GetData());
+  auto y_addr = reinterpret_cast<T1 *>(ctx.Output(0)->GetData());
+  std::vector<int64_t> x_shape_list = ctx.Input(0)->GetTensorShape()->GetDimSizes();
+  x_shape_list[0] = segment_ids_addr[m - 1] + 1;
+  ctx.Output(0)->GetTensorShape()->SetDimSizes(x_shape_list);
+  for (size_t i = 0; i < k; i++) {
+    y_addr[i] = (T1)0;
+  }
+  auto ret = CheckParamValidation<T2, T3>(ctx);
+  if (ret != KERNEL_STATUS_OK) {
+    return KERNEL_STATUS_PARAM_INVALID;
   }
   int oldindex = -1;
   int countnum = 0;

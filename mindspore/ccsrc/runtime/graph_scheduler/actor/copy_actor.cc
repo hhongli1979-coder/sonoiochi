@@ -95,6 +95,10 @@ void CopyActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
       std::string error_info = "Copy device tensor failed: " + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
+    output_device_tensor_[0]->SetNodeIndex(input_device_tensor_[0]->node_index().first.lock(),
+                                           input_device_tensor_[0]->node_index().second);
+    output_device_tensor_[0]->set_user_data(input_device_tensor_[0]->user_data());
+    output_device_tensor_[0]->set_sync_user_data_handler(input_device_tensor_[0]->sync_user_data_handler());
   }
 
   PostRun(context);

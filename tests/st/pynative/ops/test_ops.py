@@ -14,10 +14,12 @@
 # ============================================================================
 import pytest
 import numpy as np
+import mindspore.nn as nn
 
 import mindspore as ms
 from mindspore import context
 from mindspore import ops, Tensor, dtype, jit
+from tests.st.pynative.utils import GradOfFirstInput, GradOfAllInputs, allclose_nparray
 
 
 def test_cast():
@@ -63,7 +65,7 @@ def test_tile_eliminate():
     assert out.shape == (1, 1, 448, 448)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -82,7 +84,7 @@ def test_shape_raise():
         ops.shape([tensor0, tensor1])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -102,3 +104,122 @@ def test_primitive_user_data():
     user_data = cast.get_user_data("__user_data__")
     cast(tensor, type_dst)  # Run in PyNative.
     np.testing.assert_almost_equal(user_data.asnumpy(), tensor.asnumpy())
+
+
+class Abs(nn.Cell):
+    def __init__(self):
+        super(Abs, self).__init__()
+        self.abs = ops.Abs()
+
+    def construct(self, inputs):
+        return self.abs(inputs)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_primitive_abs():
+    """
+    Feature: Primitive abs
+    Description: Test ascend for abs grad.
+    Expectation: No exception.
+    """
+    context.set_context(mode=context.PYNATIVE_MODE)
+    inputs = Tensor(np.random.randn(1).astype(np.float32))
+    net = Abs()
+    grad_net = GradOfFirstInput(net, sens_param=False)
+    grad_net(inputs)
+
+
+class Net1(nn.Cell):
+    def __init__(self, ksize=2, strides=1, pad_mode="same", data_format='NCHW', int_type=2, bool_type=True,
+                 none_type=None):
+        super(Net1, self).__init__()
+        self.avgpool = ops.AvgPool(kernel_size=ksize, strides=strides, pad_mode=pad_mode, data_format=data_format)
+        self.int_type = int_type
+        self.bool_type = bool_type
+        self.none_type = none_type
+
+    def construct(self, input_x):
+        if self.bool_type:
+            return self.avgpool(input_x)
+        return self.int_type, self.none_type
+
+
+class Net2(nn.Cell):
+    def __init__(self):
+        super(Net2, self).__init__()
+        self.abs = ops.Abs()
+
+    def construct(self, input_x, kernel_size, strides, int_type, bool_type, none_type):
+        ops_avg = ops.AvgPool(kernel_size=kernel_size, strides=strides, pad_mode="same", data_format='NCHW')
+        out = ops_avg(input_x)
+        if bool_type:
+            return out
+        return int_type, none_type
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_primitive_avgpool():
+    """
+    Feature: Primitive avgpool
+    Description: Test ops avgpool grad.
+    Expectation: No exception.
+    """
+    def test_inner(net_ms1, net_ms2, *inputs):
+        net_ms1.set_grad()
+        net_ms2.set_grad()
+        input_list = inputs
+
+        grad_net1 = GradOfAllInputs(net_ms1)
+        grad_net1.set_train()
+        grad_ms1 = grad_net1(input_list[0], input_list[-1])
+
+        grad_net2 = GradOfAllInputs(net_ms2)
+        grad_net2.set_train()
+        grad_ms2 = grad_net2(*input_list)
+        allclose_nparray(grad_ms1[0].asnumpy(), grad_ms2[0].asnumpy(), 0.001, 0.001)
+
+    context.set_context(mode=context.PYNATIVE_MODE)
+    input_1 = Tensor(np.random.randn(2, 3, 4, 5).astype(np.float32))
+    output_grad = Tensor(np.ones((2, 3, 4, 5)).astype(np.float32))
+    kernel_size = 2
+    strides = 1
+    int_type = 3
+    bool_type = True
+    none_type = None
+    net1 = Net1()
+    net2 = Net2()
+    test_inner(net1, net2, input_1, kernel_size, strides, int_type, bool_type, none_type, output_grad)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_bn_with_special_format():
+    """
+    Feature: PyNative forward RunOp.
+    Description: Test BatchNorm with special format.
+    Expectation: No exception.
+    """
+    data = np.arange(2 * 3).reshape(2, 3).astype(np.float32)
+    ms_bn = ms.ops.BatchNorm(is_training=True, epsilon=1e-05)
+    input_x = ms.Tensor(data)
+    scale = ms.Parameter(ms.ops.ones(3).astype(ms.float32))
+    bias = ms.Parameter(ms.ops.zeros(3).astype(ms.float32))
+    mean = ms.Parameter(ms.ops.zeros(3).astype(ms.float32))
+    variance = ms.Parameter(ms.ops.ones(3).astype(ms.float32))
+
+    out1 = ms_bn(input_x, scale, bias, mean, variance)[0]
+    out1_except = np.array([[-0.9999978, -0.99999774, -0.99999785], [0.9999978, 0.99999785, 0.9999976]],
+                           dtype=np.float32)
+    assert (out1.asnumpy() == out1_except).all()
+
+    # out1 is a Tensor with 5d format.
+    out2 = ms_bn(out1, scale, bias, mean, variance)[0]
+    out2_except = np.array([[-0.99999505, -0.99999505, -0.999995], [0.99999505, 0.99999505, 0.999995]],
+                           dtype=np.float32)
+    assert (out2.asnumpy() == out2_except).all()

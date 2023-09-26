@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@
 #include <vector>
 #include "ops/array_ops.h"
 #include "ops/nn_ops.h"
+#include "ops/image_ops.h"
 
 namespace mindspore::transform {
 // Flatten
@@ -157,4 +158,26 @@ ATTR_MAP(TfIdfVectorizer) = {
   {"weights", ATTR_DESC(weights, AnyTraits<std::vector<float>>())}};
 OUTPUT_MAP(TfIdfVectorizer) = {{0, OUTPUT_DESC(output)}};
 REG_ADPT_DESC(TfIdfVectorizer, kNameTfIdfVectorizer, ADPT_DESC(TfIdfVectorizer))
+
+// AffineGrid
+INPUT_MAP(AffineGrid) = {{1, INPUT_DESC(theta)}, {2, INPUT_DESC(output_size)}};
+ATTR_MAP(AffineGrid) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())}};
+OUTPUT_MAP(AffineGrid) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(AffineGrid, prim::kPrimAffineGrid->name(), ADPT_DESC(AffineGrid));
+
+// AffineGridGrad
+CUST_INPUT_MAP(AffineGridGrad) = {{1, INPUT_DESC(y_grad)}, {2, INPUT_DESC(x_size)}};
+CUST_ATTR_MAP(AffineGridGrad) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())}};
+CUST_OUTPUT_MAP(AffineGridGrad) = {{0, OUTPUT_DESC(x_grad)}};
+REG_ADPT_DESC(AffineGridGrad, prim::kPrimAffineGridGrad->name(), CUST_ADPT_DESC(AffineGridGrad));
+
+// Im2col
+INPUT_MAP(Im2col) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(Im2col) = {{"ksizes", ATTR_DESC(ksizes, AnyTraits<std::vector<int64_t>>())},
+                    {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>())},
+                    {"dilations", ATTR_DESC(dilations, AnyTraits<std::vector<int64_t>>())},
+                    {"padding_mode", ATTR_DESC(padding_mode, AnyTraits<std::string>())},
+                    {"pads", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>())}};
+OUTPUT_MAP(Im2col) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Im2col, kNameIm2Col, ADPT_DESC(Im2col))
 }  // namespace mindspore::transform

@@ -31,12 +31,19 @@
 #include "minddata/dataset/core/ascend_resource.h"
 #include "minddata/dataset/kernels/image/dvpp/utils/CommonDataType.h"
 #include "minddata/dataset/kernels/ir/vision/ascend_vision_ir.h"
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
+#include "minddata/dataset/kernels/image/image_utils.h"
+#endif
 #ifndef BUILD_LITE
 #include "mindspore/core/utils/file_utils.h"
 namespace platform = mindspore;
 #else
 #include "mindspore/lite/src/common/file_utils.h"
 namespace platform = mindspore::lite;
+#endif
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
+#include "minddata/dataset/kernels/image/dvpp/acl_adapter.h"
+#include "minddata/dataset/kernels/image/dvpp/utils/ErrorCode.h"
 #endif
 
 namespace mindspore {
@@ -71,16 +78,9 @@ Status Execute::InitResource(MapTargetDevice device_type, uint32_t device_id) {
     }
 #endif
     device_type_ = device_type;
-#if (defined(WITH_BACKEND) || defined(ENABLE_ACL)) && defined(ASCEND910B)
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
   } else if (device_type == MapTargetDevice::kAscend910B) {
     MS_LOG(INFO) << "InitResource for Ascend910B";
-    auto soc_version = std::string(aclrtGetSocName());
-    if (soc_version.find("Ascend910B") != 0) {
-      std::string err_msg = "The SoC: " + soc_version + " is not Ascend910B";
-      MS_LOG(ERROR) << err_msg;
-      RETURN_STATUS_UNEXPECTED(err_msg);
-    }
-
     auto ms_context = MsContext::GetInstance();
     RETURN_UNEXPECTED_IF_NULL(ms_context);
     device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
@@ -88,6 +88,19 @@ Status Execute::InitResource(MapTargetDevice device_type, uint32_t device_id) {
     RETURN_UNEXPECTED_IF_NULL(device_context_);
     device_context_->Initialize();
     RETURN_UNEXPECTED_IF_NULL(device_context_->device_res_manager_);
+
+    std::string soc_version;
+    auto ret = AclAdapter::GetInstance().GetSocName(&soc_version);
+    if (ret != APP_ERR_OK) {
+      std::string error = "Get Soc Version failed.";
+      RETURN_STATUS_UNEXPECTED(error);
+    }
+    if (soc_version.find("Ascend910B") == std::string::npos) {
+      std::string err_msg = "The SoC: " + soc_version + " is not Ascend910B";
+      MS_LOG(ERROR) << err_msg;
+      RETURN_STATUS_UNEXPECTED(err_msg);
+    }
+
     if (device_context_->device_res_manager_->CreateStream(&stream_id_) != true) {
       std::string err_msg = "Create new stream failed on Ascend910B platform.";
       MS_LOG(ERROR) << err_msg;
@@ -205,13 +218,6 @@ Execute::~Execute() {
     } else {
       MS_LOG(ERROR) << "Device resource is nullptr which is illegal under case Ascend310";
     }
-#if (defined(WITH_BACKEND) || defined(ENABLE_ACL)) && defined(ASCEND910B)
-  } else if (device_type_ == MapTargetDevice::kAscend910B) {
-    if (!device_context_->device_res_manager_->DestroyStream(stream_id_)) {
-      std::string err_msg = "DestroyStream stream id: " + std::to_string(stream_id_) + " failed.";
-      MS_LOG(ERROR) << err_msg;
-    }
-#endif
   }
 }
 
@@ -428,23 +434,54 @@ Status PyExecute::operator()(const std::vector<std::shared_ptr<Tensor>> &input_t
     }
     *out = std::move(de_tensor_list.getRow());
     CHECK_FAIL_RETURN_UNEXPECTED(!out->empty(), "Output Tensor is not valid.");
-#if (defined(WITH_BACKEND) || defined(ENABLE_ACL)) && defined(ASCEND910B)
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
   } else if (device_type_ == MapTargetDevice::kAscend910B) {
     // construct the device tensor list by host tensor
     std::vector<std::shared_ptr<DeviceTensorAscend910B>> device_tensor_list;
     for (auto &item : input_tensor_list) {
       std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-      RETURN_IF_NOT_OK(DeviceTensorAscend910B::CreateDeviceTensor(item, device_context_, stream_id_, &device_tensor));
+      // here we use the first op's IsHWC() to create device tensor
+      RETURN_IF_NOT_OK(DeviceTensorAscend910B::CreateDeviceTensor(item, device_context_, stream_id_, &device_tensor,
+                                                                  transforms_rt_[0]->IsHWC()));
       device_tensor_list.push_back(std::move(device_tensor));
     }
 
     for (auto &t : transforms_rt_) {
       std::vector<std::shared_ptr<DeviceTensorAscend910B>> device_output_list;
+
+      // if the op is Decode, we should get the height and width form JPEG header and create the output tensor first
+      int img_width = 0;
+      int img_height = 0;
+      if (t->Name() == kDvppDecodeOp) {
+        for (int32_t k = 0; k < input_tensor_list.size(); k++) {
+          CHECK_FAIL_RETURN_UNEXPECTED(IsNonEmptyJPEG(input_tensor_list[k]) == true,
+                                       "Invalid image type. Currently only support JPG.");
+          CHECK_FAIL_RETURN_UNEXPECTED(input_tensor_list[k]->type() == DataType::DE_UINT8,
+                                       "Invalid data type. Currently only support uint8.");
+          CHECK_FAIL_RETURN_UNEXPECTED(input_tensor_list[k]->shape().Rank() == 1,
+                                       "Invalid data shape. Currently only support 1D.");
+          RETURN_IF_NOT_OK(GetJpegImageInfo(input_tensor_list[k], &img_width, &img_height));
+          TensorShape shape{1, img_height, img_width, 3};
+          DataType type(DataType::DE_UINT8);
+          std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
+          RETURN_IF_NOT_OK(
+            DeviceTensorAscend910B::CreateDeviceTensor(shape, type, device_tensor_list[k]->GetDeviceContext(),
+                                                       device_tensor_list[k]->GetStreamID(), &device_tensor));
+          device_output_list.push_back(std::move(device_tensor));
+        }
+      }
+
       RETURN_IF_NOT_OK(t->Compute(device_tensor_list, &device_output_list));
+
+      // Because we release the input memory, so we should sync first
+      if (!device_context_->device_res_manager_->SyncStream(stream_id_)) {
+        std::string err_msg = "SyncStream stream id: " + std::to_string(stream_id_) + " failed.";
+        RETURN_STATUS_UNEXPECTED(err_msg);
+      }
 
       // release the input device memory
       for (auto &item : device_tensor_list) {
-        device_context_->device_res_manager_->FreeMemory(item->GetDeviceAddress().get());
+        device_context_->device_res_manager_->FreeMemory(item->GetDeviceAddress());
       }
 
       // For next transform
@@ -462,7 +499,7 @@ Status PyExecute::operator()(const std::vector<std::shared_ptr<Tensor>> &input_t
     CHECK_FAIL_RETURN_UNEXPECTED(!out->empty(), "Output Tensor is not valid.");
 #endif
   } else {
-    std::string err_msg = "Your input device is not supported. (Option: CPU)";
+    std::string err_msg = "Your input device is not supported. (Option: CPU or Ascend910B)";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
@@ -727,7 +764,7 @@ Status Execute::ParseTransforms() {
 Status Execute::ValidateDevice() {
   if (device_type_ != MapTargetDevice::kCpu && device_type_ != MapTargetDevice::kAscend310 &&
       device_type_ != MapTargetDevice::kGpu && device_type_ != MapTargetDevice::kAscend910B) {
-    std::string err_msg = "Your input device is not supported. (Option: CPU or GPU or Ascend310 or Ascend910B).";
+    std::string err_msg = "Your input device is not supported. (Option: CPU, GPU, Ascend310 or Ascend910B).";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_UNEXPECTED(err_msg);
   }

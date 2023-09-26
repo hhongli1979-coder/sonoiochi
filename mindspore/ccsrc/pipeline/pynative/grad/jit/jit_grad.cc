@@ -302,14 +302,20 @@ void Jit::MakeAdjointForJit(const FrontendOpRunInfoPtr &op_run_info, const GradE
   RecordForwardGraphForJit(op_run_info, grad_executor, jit_forward_graph);
   // Connect grad graph of jit to context.
   (void)PyNativeAlgo::Common::SetValueGradInfo(op_run_info->real_out, top_cell, TensorGradType::kOpOutput);
+  MS_EXCEPTION_IF_NULL(jit_forward_graph);
+  if (grad_executor->dynamic_shape()->enable_unknown_shape() &&
+      jit_forward_graph->output()->abstract()->BuildShape()->IsDynamic()) {
+    MS_LOG(DEBUG) << "Set jit unknown shape out to abs cache";
+    grad_executor->dynamic_shape()->SaveUnknownShapeAbsFromJit(op_run_info->real_out,
+                                                               jit_forward_graph->output()->abstract(), 0);
+  }
   auto op_grad_info = std::make_shared<OpGradInfo>();
   op_grad_info->input_value = op_run_info->op_grad_info->input_value;
   op_grad_info->input_abs = op_run_info->op_grad_info->input_abs;
   op_grad_info->out_value = op_run_info->real_out;
   op_grad_info->out_abs = jit_forward_graph->output()->abstract();
   op_grad_info->input_value_grad_type = op_run_info->op_grad_info->input_value_grad_type;
-  auto grad_param = std::make_shared<autograd::GradParam>(op_grad_info, !top_cell->is_high_order_top_cell(),
-                                                          grad_executor->use_dynamic_shape_process());
+  auto grad_param = std::make_shared<GradParam>(op_grad_info, grad_executor->use_dynamic_shape_process());
   grad_param->is_control_flow = compile_info_.is_control_flow_;
 
   grad_param->has_added_v = has_added_v;
@@ -329,10 +335,10 @@ void Jit::MakeAdjointForJit(const FrontendOpRunInfoPtr &op_run_info, const GradE
 }
 
 void Jit::KPynativeWithFProp(const GradExecutor *grad_executor, const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr,
-                             const autograd::GradParamPtr &grad_param) const {
+                             const GradParamPtr &grad_param) const {
   {
     py::gil_scoped_release gil_release;
-    grad_executor->async_executor()->Wait();
+    grad_executor->bprop_queue()->Wait();
   }
   MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr);
   if (!auto_grad_cell_ptr->KPynativeWithFProp(grad_param)) {
@@ -456,7 +462,7 @@ bool Jit::GetJitGradGraph(const pipeline::ResourcePtr &resource) {
   // Control flow not eliminate forward
   auto is_control_flow = PyNativeAlgo::Common::IsControlFlowGraph(jit_forward_graph);
   set_eliminate_forward(!is_control_flow);
-  MS_LOG(DEBUG) << "Run ad grad " << eliminate_forward_;
+  MS_LOG(DEBUG) << "Run ad grad eliminate_forward " << eliminate_forward_;
   auto grad_graph = ad::Grad(is_control_flow ? BasicClone(jit_forward_graph) : jit_forward_graph,
                              opt::Optimizer::MakeEmptyOptimizer(resource));
   MS_EXCEPTION_IF_NULL(grad_graph);

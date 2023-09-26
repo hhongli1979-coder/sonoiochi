@@ -30,12 +30,12 @@ using mindspore::lite::RET_OK;
 
 Flags::Flags() {
   AddFlag(&Flags::fmkIn, "fmk",
-          "Input model framework type. TF | TFLITE | CAFFE | MINDIR | ONNX | PYTORCH | MSLITE. When set MSLITE, micro "
-          "must be enabled.",
+          "Input model framework type. TF | TFLITE | CAFFE | MINDIR | ONNX | OM | PYTORCH | MSLITE."
+          " When set MSLITE, micro must be enabled. When set OM, device must be set to Ascend.",
           "");
   AddFlag(&Flags::modelFile, "modelFile",
           "Input model file. TF: *.pb | TFLITE: *.tflite | CAFFE: *.prototxt | MINDIR: *.mindir | ONNX: *.onnx | "
-          "MSLITE: *.ms",
+          "MSLITE: *.ms | OM: *.om",
           "");
   AddFlag(&Flags::outputFile, "outputFile", "Output model file path.", "");
   AddFlag(&Flags::weightFile, "weightFile", "Input model weight file. Needed when fmk is CAFFE. CAFFE: *.caffemodel",
@@ -93,8 +93,6 @@ Flags::Flags() {
           "Whether to do pre-inference after convert. "
           "true | false",
           "false");
-  AddFlag(&Flags::noFusionStr, "NoFusion",
-          "Avoid fusion optimization true|false. NoFusion is true when saveType is MINDIR.", "");
   AddFlag(&Flags::device, "device",
           "Set the target device, support Ascend, Ascend310 and Ascend310P will be deprecated.", "");
 #if defined(ENABLE_CLOUD_FUSION_INFERENCE) || defined(ENABLE_CLOUD_INFERENCE)
@@ -138,7 +136,7 @@ int Flags::InitFmk() {
   // value check not here, it is in converter c++ API's CheckValueParam method.
   std::map<std::string, FmkType> StrToEnumFmkTypeMap = {
     {"CAFFE", kFmkTypeCaffe}, {"MINDIR", kFmkTypeMs},       {"TFLITE", kFmkTypeTflite}, {"ONNX", kFmkTypeOnnx},
-    {"TF", kFmkTypeTf},       {"PYTORCH", kFmkTypePytorch}, {"MSLITE", kFmkTypeMsLite}};
+    {"TF", kFmkTypeTf},       {"PYTORCH", kFmkTypePytorch}, {"MSLITE", kFmkTypeMsLite}, {"OM", kFmkTypeOM}};
   if (StrToEnumFmkTypeMap.find(this->fmkIn) != StrToEnumFmkTypeMap.end()) {
     this->fmk = StrToEnumFmkTypeMap.at(this->fmkIn);
   } else {
@@ -261,21 +259,9 @@ int Flags::InitPreInference() {
   return RET_OK;
 }
 
-int Flags::InitNoFusion() {
-  if (this->noFusionStr == "true") {
-    this->disableFusion = true;
-  } else if (this->noFusionStr == "false") {
-    this->disableFusion = false;
-  } else if (!this->noFusionStr.empty()) {
-    std::cerr << "INPUT ILLEGAL: NoFusion must be true|false " << std::endl;
-    return RET_INPUT_PARAM_INVALID;
-  }
-  return RET_OK;
-}
-
 int Flags::InitOptimize() {
   // For compatibility of interface, the check will be removed when nofusion is deleted
-  if (!this->noFusionStr.empty() || !this->device.empty()) {
+  if (!this->device.empty()) {
     return RET_OK;
   }
   if (this->optimizeStr == "none") {
@@ -285,9 +271,18 @@ int Flags::InitOptimize() {
   } else if (this->optimizeStr == "gpu_oriented") {
     this->disableFusion = false;
     this->device = "GPU";
-  } else if (this->optimizeStr == "ascend_oriented") {
+  } else if (this->optimizeStr.find("ascend_oriented") != std::string::npos) {
     this->disableFusion = false;
     this->device = "Ascend";
+    auto string_split = lite::StrSplit(this->optimizeStr, std::string(":"));
+    if (string_split.size() == 1) {
+      this->chip_name = "default";
+    } else if (string_split.size() == 2) {
+      this->chip_name = string_split[1];
+    } else {
+      MS_LOG(ERROR) << "not support ascend_oriented has more than one device model";
+      return lite::RET_ERROR;
+    }
   } else if (!this->optimizeStr.empty()) {
     std::cerr << "INPUT ILLEGAL: optimize must be none|general|gpu_oriented|ascend_oriented" << std::endl;
     return RET_INPUT_PARAM_INVALID;
@@ -415,12 +410,6 @@ int Flags::Init(int argc, const char **argv) {
   ret = InitSaveType();
   if (ret != RET_OK) {
     std::cerr << "Init save type failed." << std::endl;
-    return RET_INPUT_PARAM_INVALID;
-  }
-
-  ret = InitNoFusion();
-  if (ret != RET_OK) {
-    std::cerr << "Init no fusion failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
 

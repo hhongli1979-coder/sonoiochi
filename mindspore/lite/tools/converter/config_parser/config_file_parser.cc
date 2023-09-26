@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,9 +37,10 @@ constexpr auto kMicroParam = "micro_param";
 constexpr auto kCpuOptionParam = "cpu_option_cfg_param";
 constexpr auto kCustomOppPath = "custom_opp_path";
 constexpr auto kTransformQuantParam = "transform_quant_param";
-constexpr auto kAscendQuantParam = "ascend_quant_param";
 constexpr auto kDynamicQuantParam = "dynamic_quant_param";
 constexpr auto kGraphKernelParam = "graph_kernel_param";
+constexpr int kNumSize3 = 3;
+constexpr int kNumSize2 = 2;
 }  // namespace
 using ShapeVector = std::vector<int64_t>;
 const int kBatchDim = 0;
@@ -74,7 +75,7 @@ int DynBatchOrDynImage(const mindspore::ProfileConfigs &profile, size_t dynamic_
       MS_LOG(ERROR) << "Dynamic input whose shape is not 4-dimensional is not supported, input shape: " << shape;
       return -1;
     }
-    size_t dynamic_dims_count = std::count_if(shape.begin(), shape.end(), [](int64_t dim) { return dim == kdynDim; });
+    auto dynamic_dims_count = std::count_if(shape.begin(), shape.end(), [](int64_t dim) { return dim == kdynDim; });
     if (shape[kIndex0] != kdynDim && dynamic_dims_count == kHWDimNumber) {
       if (dynamic_type != -1 && dynamic_type != kDynImgSize) {
         MS_LOG(ERROR) << "Only dynamic batch or dynamic image size is supported, hybrid scenarios are not supported";
@@ -269,6 +270,39 @@ int ConfigFileParser::CheckVariableParm(const std::vector<int64_t> &variable_ind
   return RET_OK;
 }
 
+STATUS ConfigFileParser::ParseCustomPattern(const std::shared_ptr<mindspore::ConverterPara> &param,
+                                            std::string custom_pattern_str) {
+  std::vector<std::string> custom_pattern_strs = mindspore::lite::SplitStringToVector(custom_pattern_str, ";");
+  for (auto custom_pattern : custom_pattern_strs) {
+    std::vector<std::string> item = mindspore::lite::SplitStringToVector(custom_pattern, ":");
+    if (item.size() != kNumSize3) {
+      return RET_ERROR;
+    }
+    std::string op_type = item[0];
+    auto names_list = mindspore::lite::SplitStringToVector(item[1], ",");
+    std::string status = item[kNumSize2];
+    if (status == "enable") {
+      if (param->aclModelOptionCfgParam.enable_custom_fusion_pattern.find(op_type) !=
+          param->aclModelOptionCfgParam.enable_custom_fusion_pattern.end()) {
+        MS_LOG(ERROR) << op_type << " has define, can not defined repeat.";
+        return RET_ERROR;
+      }
+      param->aclModelOptionCfgParam.enable_custom_fusion_pattern[op_type] = names_list;
+    } else if (status == "disable") {
+      if (param->aclModelOptionCfgParam.disable_custom_fusion_pattern.find(op_type) !=
+          param->aclModelOptionCfgParam.disable_custom_fusion_pattern.end()) {
+        MS_LOG(ERROR) << op_type << " has define, can not defined repeat.";
+        return RET_ERROR;
+      }
+      param->aclModelOptionCfgParam.disable_custom_fusion_pattern[op_type] = names_list;
+    } else {
+      MS_LOG(ERROR) << "status only support enable or disable";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
 bool ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::ConverterPara> &param,
                                             const std::map<std::string, std::string> &ascend_map) {
   std::string ascend_string = "";
@@ -290,11 +324,34 @@ bool ConfigFileParser::SetParamByConfigfile(const std::shared_ptr<mindspore::Con
   set_option("provider", &param->provider);
 
   if (!(ascend_string = FindInAscendMap(kPluginCustomOps, ascend_map)).empty()) {
+    if (ascend_string != "All" && ascend_string != "None") {
+      MS_LOG(ERROR) << kPluginCustomOps << " must be All or None.";
+      return false;
+    }
     param->ascendGeOptionCfg.plugin_custom_ops = ascend_string;
   } else if (!(ascend_string = FindInAscendMap(kEnableCustomOp, ascend_map)).empty()) {
     param->ascendGeOptionCfg.plugin_custom_ops = ascend_string;
   }
-
+  // parse for ascend custom fusion op
+  auto acl_plugin_custom_ops_string = FindInAscendMap(kPluginCustomOps, ascend_map);
+  if (!acl_plugin_custom_ops_string.empty()) {
+    if (ascend_string != "All" && ascend_string != "None") {
+      MS_LOG(ERROR) << kPluginCustomOps << " must be All or None.";
+      return false;
+    }
+    param->aclModelOptionCfgParam.plugin_custom_ops = acl_plugin_custom_ops_string;
+  }
+  auto custom_fusion_pattern_str = FindInAscendMap("custom_fusion_pattern", ascend_map);
+  if (!custom_fusion_pattern_str.empty()) {
+    auto status = ParseCustomPattern(param, custom_fusion_pattern_str);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "custom fusion pattern wrong, eg:\n"
+                       "custom_fusion_pattern=Fusion_op_type:node_name_1,node_name_2:enable\n"
+                       "or: "
+                       "custom_fusion_pattern=Fusion_op_type:node_name_1,node_name_2:disable";
+      return false;
+    }
+  }
   auto it = ascend_map.find("input_shape");
   if (it != ascend_map.end()) {
     param->aclModelOptionCfgParam.input_shape = RemoveInputShapeBrackets(it->second);
@@ -412,22 +469,18 @@ int ConfigFileParser::ParseConfigParam(std::map<std::string, std::map<std::strin
     MS_LOG(ERROR) << "ParseTransformQuantString failed.";
     return ret;
   }
-  ret = ParseAscendQuantString(*maps);
-  (void)maps->erase(kAscendQuantParam);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "ParseAscendQuantString failed.";
-    return ret;
-  }
   ret = ParseDynamicQuantString(*maps);
   (void)maps->erase(kDynamicQuantParam);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ParseDynamicQuantString failed.";
     return ret;
   }
-  ret = ParseGraphKernelString(*maps);
+  (void)ParseGraphKernelString(*maps);
   (void)maps->erase(kGraphKernelParam);
+  ret = ParseOMConverterString(*maps);
+  (void)maps->erase(kOMConverterOptionsSection);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "ParseGraphKernelString failed.";
+    MS_LOG(ERROR) << "ParseOMConverterString failed.";
     return ret;
   }
   return RET_OK;
@@ -508,6 +561,8 @@ int ConfigFileParser::ParseFullQuantString(const std::map<std::string, std::map<
       {"bias_correction", full_quant_string_.bias_correction},
       {"target_device", full_quant_string_.target_device},
       {"per_channel", full_quant_string_.per_channel},
+      {"smooth_alpha", full_quant_string_.smooth_alpha},
+      {"enable_smooth_shift", full_quant_string_.enable_smooth_shift},
     };
     return SetMapData(map, parse_map, kFullQuantParam);
   }
@@ -564,6 +619,18 @@ int ConfigFileParser::ParseAclOptionCfgString(const std::map<std::string, std::m
       acl_option_cfg_string_.build_options_map.emplace(item.first, item.second);
     }
   }
+  if (maps.find(kAoeGlobalOptionsSection) != maps.end()) {
+    const auto &map = maps.at(kAoeGlobalOptionsSection);
+    for (const auto &item : map) {
+      acl_option_cfg_string_.aoe_global_options_map.emplace(item.first, item.second);
+    }
+  }
+  if (maps.find(kAoeTuningOptionsSection) != maps.end()) {
+    const auto &map = maps.at(kAoeTuningOptionsSection);
+    for (const auto &item : map) {
+      acl_option_cfg_string_.aoe_tuning_options_map.emplace(item.first, item.second);
+    }
+  }
   return RET_OK;
 }
 
@@ -592,7 +659,8 @@ int ConfigFileParser::ParseWeightQuantString(const std::map<std::string, std::ma
                                                    {"update_mindir", weight_quant_string_.update_mindir},
                                                    {"max_segments", weight_quant_string_.max_segments},
                                                    {"per_channel", weight_quant_string_.per_channel},
-                                                   {"bias_correction", weight_quant_string_.bias_correction}};
+                                                   {"bias_correction", weight_quant_string_.bias_correction},
+                                                   {"quant_strategy", weight_quant_string_.quant_strategy}};
     return SetMapData(map, parse_map, kWeightQuantParam);
   }
   return RET_OK;
@@ -624,18 +692,6 @@ int ConfigFileParser::ParseTransformQuantString(const std::map<std::string, std:
   return RET_OK;
 }
 
-int ConfigFileParser::ParseAscendQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps) {
-  if (maps.find(kAscendQuantParam) != maps.end()) {
-    const auto &map = maps.at(kAscendQuantParam);
-    std::map<std::string, std::string &> parse_map{
-      {"mode", ascend_quant_string_.mode},
-      {"ascend_backend", ascend_quant_string_.ascend_backend},
-    };
-    return SetMapData(map, parse_map, kAscendQuantParam);
-  }
-  return RET_OK;
-}
-
 int ConfigFileParser::ParseDynamicQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps) {
   if (maps.find(kDynamicQuantParam) != maps.end()) {
     const auto &map = maps.at(kDynamicQuantParam);
@@ -653,7 +709,26 @@ int ConfigFileParser::ParseGraphKernelString(const std::map<std::string, std::ma
     for (const auto &item : map) {
       std::stringstream oss;
       oss << "--" << item.first << "=" << item.second;
-      graph_kernel_string_.emplace_back(oss.str());
+      (void)graph_kernel_string_.emplace_back(oss.str());
+    }
+  }
+  return RET_OK;
+}
+
+int ConfigFileParser::ParseOMConverterString(const std::map<std::string, std::map<std::string, std::string>> &maps) {
+  if (maps.find(kOMConverterOptionsSection) != maps.end()) {
+    const auto &map = maps.at(kOMConverterOptionsSection);
+    std::map<std::string, std::string &> parse_map{
+      {"input_name_vector", om_converter_string_.input_name_vector},
+      {"input_shape_vector", om_converter_string_.input_shape_vector},
+      {"input_data_type_vector", om_converter_string_.input_data_type_vector},
+      {"output_name_vector", om_converter_string_.output_name_vector},
+      {"output_shape_vector", om_converter_string_.output_shape_vector},
+      {"output_data_type_vector", om_converter_string_.output_data_type_vector}};
+    auto ret = SetMapData(map, parse_map, kOMConverterOptionsSection);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Set map data failed.";
+      return ret;
     }
   }
   return RET_OK;

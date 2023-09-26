@@ -43,43 +43,89 @@ NodePtrList ReturnZeros(BpropIRBuilder *ib) {
 }
 
 namespace {
-static NodePtr ReduceSumWithReshape(BpropIRBuilder *ib, const NodePtr &dx, const std::vector<int64_t> &axis,
-                                    const ShapeVector &shape_x) {
-  auto reduce_x = ib->ReduceSum(dx, axis);
-  return ib->Reshape(reduce_x, shape_x);
+std::pair<std::vector<bool>, std::vector<std::vector<int64_t>>> DynBroadcastGradientArgs(
+  const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape) {
+  auto x_size = x_shape.size();
+  auto y_size = y_shape.size();
+  ShapeVector shape[2] = {x_shape, y_shape};
+  auto n = std::max(x_size, y_size);
+  std::vector<bool> need_shapecalc = {false, false};
+  std::vector<std::vector<int64_t>> reduce_axis(2);
+  if (IsDynamicRank(shape[0]) || IsDynamicRank(shape[1])) {
+    return {{true, true}, reduce_axis};
+  }
+  for (size_t i = n; i >= 1; i--) {
+    int64_t dim_value[2] = {x_size < i ? 1 : shape[0][x_size - i], y_size < i ? 1 : shape[1][y_size - i]};
+    const int64_t reduce_idx = SizeToLong(n - i);
+    if (dim_value[1] == dim_value[0]) {
+      if (dim_value[0] == -1) {
+        need_shapecalc[0] = need_shapecalc[1] = true;
+        break;
+      }
+    } else if (dim_value[1] > 0 && dim_value[0] > 0) {
+      for (size_t j = 0; j < 2; j++) {
+        if (dim_value[j] == 1) {
+          (void)reduce_axis[j].emplace_back(reduce_idx);
+        }
+      }
+    } else {
+      for (size_t j = 0; j < 2; j++) {
+        if (dim_value[j] == -1) {
+          if (dim_value[j ^ 1] == 1) {
+            (void)reduce_axis[j ^ 1].emplace_back(reduce_idx);
+          } else {
+            need_shapecalc[j] = true;
+            if (need_shapecalc[j ^ 1] == need_shapecalc[j]) {
+              break;
+            }
+            (void)reduce_axis[j].emplace_back(reduce_idx);
+          }
+        }
+      }
+    }
+  }
+  return {need_shapecalc, reduce_axis};
 }
 
 NodePtrList DynBinopGradCommon(BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
-                               const NodePtr &dy) {
-  auto broadcast_axes = ib->BroadcastGradientArgs(x, y);
-  auto rx = broadcast_axes[kIndex0];
-  auto ry = broadcast_axes[kIndex1];
-  auto reduce_dx = ib->ReduceSum(dx, rx, false, true);
-  auto reduce_dy = ib->ReduceSum(dy, ry, false, true);
-  reduce_dx = ib->Reshape(reduce_dx, ib->Shape(x));
-  reduce_dy = ib->Reshape(reduce_dy, ib->Shape(y));
-  return {reduce_dx, reduce_dy};
-}
-
-NodePtrList DynBinopGradCommonWithShift(BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
-                                        const NodePtr &dy, size_t shift) {
-  auto broadcast_axes = ib->BroadcastGradientArgs(x, y, shift);
-  auto rx = broadcast_axes[kIndex0];
-  auto ry = broadcast_axes[kIndex1];
-  auto reduce_dx = ib->ReduceSum(dx, rx, false, true);
-  auto reduce_dy = ib->ReduceSum(dy, ry, false, true);
-  reduce_dx = ib->Reshape(reduce_dx, ib->Shape(x));
-  reduce_dy = ib->Reshape(reduce_dy, ib->Shape(y));
-  return {reduce_dx, reduce_dy};
+                               const NodePtr &dy, size_t shift = 0UL) {
+  NodePtr inputs[] = {x, y};
+  NodePtrList reduce = {dx, dy};
+  ShapeVector shape[] = {ib->GetShape(inputs[0]), ib->GetShape(inputs[1])};
+  auto [need_shapecalc, reduce_axis] = DynBroadcastGradientArgs(shape[0], shape[1]);
+  NodePtrList broadcast_axes;
+  if (need_shapecalc[0] || need_shapecalc[1]) {
+    broadcast_axes = ib->BroadcastGradientArgs(inputs[0], inputs[1], shift);
+  }
+  for (size_t i = 0; i < kDim2; i++) {
+    auto dout_shape = ib->GetShape(reduce[i]);
+    if (!need_shapecalc[i] && IsDynamicRank(dout_shape)) {
+      MS_LOG(WARNING) << "The dynamic shape inference of" << reduce[i]->get()->ToString() << " is overly generalized.";
+    }
+    if (!need_shapecalc[i] && !IsDynamicRank(ib->GetShape(reduce[i]))) {
+      if (!reduce_axis[i].empty()) {
+        auto d_rank = dout_shape.size() - shape[i].size();
+        reduce[i] = ib->ReduceSum(reduce[i], ib->Value<ShapeVector>(reduce_axis[i]), d_rank == 0, true);
+        if (reduce_axis[i].size() > d_rank) {
+          reduce[i] = ib->Reshape(reduce[i], ib->Shape(inputs[i]));
+        }
+      }
+    } else {
+      reduce[i] = ib->ReduceSum(reduce[i], broadcast_axes[i], false, true);
+      reduce[i] = ib->Reshape(reduce[i], ib->Shape(inputs[i]));
+    }
+  }
+  return reduce;
 }
 
 TypeId GetOutputDtype(TypeId t1, TypeId t2, bool use_complex = false) {
   static std::unordered_map<TypeId, int> complex_priority_map{
     {kNumberTypeFloat32, 0}, {kNumberTypeFloat32, 1}, {kNumberTypeComplex64, 2}, {kNumberTypeComplex128, 4}};
   static std::unordered_map<TypeId, int> type_priority_map{
-    {kNumberTypeBool, 0},  {kNumberTypeUInt8, 1},   {kNumberTypeInt8, 2},     {kNumberTypeUInt16, 3},
-    {kNumberTypeInt16, 4}, {kNumberTypeUInt32, 5},  {kNumberTypeInt32, 6},    {kNumberTypeUInt64, 7},
-    {kNumberTypeInt64, 8}, {kNumberTypeFloat16, 9}, {kNumberTypeFloat32, 10}, {kNumberTypeFloat64, 11}};
+    {kNumberTypeBool, 0},     {kNumberTypeUInt8, 1},   {kNumberTypeInt8, 2},     {kNumberTypeUInt16, 3},
+    {kNumberTypeInt16, 4},    {kNumberTypeUInt32, 5},  {kNumberTypeInt32, 6},    {kNumberTypeUInt64, 7},
+    {kNumberTypeInt64, 8},    {kNumberTypeFloat16, 9}, {kNumberTypeFloat32, 10}, {kNumberTypeFloat64, 11},
+    {kNumberTypeBFloat16, 12}};
   int priority_1 = 0;
   int priority_2 = 0;
   if (use_complex) {
@@ -251,81 +297,50 @@ std::vector<int64_t> GetIntList(const NodePtr &node) {
 }
 
 NodePtrList BinopGradCommon(BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
-                            const NodePtr &dy) {
-  // Common grad definition for binary operations.
-  // The function is usually used in backprop op to reduce additional dimensions
-  // created by broadcasting.
-  auto shape_x = ib->GetShape(x);
-  auto shape_y = ib->GetShape(y);
-  auto reduce_dx = dx;
-  auto reduce_dy = dy;
-
-  if (shape_x.empty() || shape_y.empty()) {
-    // x or y is scalar
-    if (shape_x.empty()) {
-      reduce_dx = ib->ReduceSum(reduce_dx, std::vector<int64_t>{});
-    }
-    if (shape_y.empty()) {
-      reduce_dy = ib->ReduceSum(reduce_dy, std::vector<int64_t>{});
-    }
-    return {reduce_dx, reduce_dy};
-  }
-
-  if (!IsDynamic(shape_x) && !IsDynamic(shape_y)) {
-    std::vector<std::vector<int64_t>> bc_axis = BroadcastGradientArgs(shape_x, shape_y);
-    if (!bc_axis[0].empty()) {
-      reduce_dx = ReduceSumWithReshape(ib, reduce_dx, bc_axis[0], shape_x);
-    }
-
-    if (!bc_axis[1].empty()) {
-      reduce_dy = ReduceSumWithReshape(ib, reduce_dy, bc_axis[1], shape_y);
-    }
-    return {reduce_dx, reduce_dy};
-  }
-  return DynBinopGradCommon(ib, x, y, reduce_dx, reduce_dy);
-}
-
-NodePtrList BinopGradCommonWithShift(BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dx,
-                                     const NodePtr &dy, size_t shift) {
+                            const NodePtr &dy, size_t shift) {
   // Common grad definition for binary operations with shift.
   // The function is usually used in backprop op to reduce additional dimensions
   // created by broadcasting.
-  auto shape_x = ib->GetShape(x);
-  auto shape_y = ib->GetShape(y);
-  auto reduce_dx = dx;
-  auto reduce_dy = dy;
-
-  if (!IsDynamic(shape_x) && !IsDynamic(shape_y)) {
-    std::vector<int64_t> broadcast_shape_of_x;
-    std::vector<int64_t> broadcast_shape_of_y;
-    for (size_t i = 0; i < shape_x.size() - shift; i++) {
-      broadcast_shape_of_x.push_back(shape_x[i]);
-    }
-    for (size_t i = 0; i < shape_y.size() - shift; i++) {
-      broadcast_shape_of_y.push_back(shape_y[i]);
-    }
-
-    std::vector<std::vector<int64_t>> bc_axis = BroadcastGradientArgs(broadcast_shape_of_x, broadcast_shape_of_y);
-    if (!bc_axis[0].empty()) {
-      reduce_dx = ReduceSumWithReshape(ib, reduce_dx, bc_axis[0], shape_x);
-    }
-
-    if (!bc_axis[1].empty()) {
-      reduce_dy = ReduceSumWithReshape(ib, reduce_dy, bc_axis[1], shape_y);
-    }
-    return {reduce_dx, reduce_dy};
+  NodePtr inputs[] = {x, y};
+  ShapeVector shape[] = {ib->GetShape(inputs[0]), ib->GetShape(inputs[1])};
+  NodePtrList reduce = {dx, dy};
+  if (IsDynamicRank(shape[0]) || IsDynamicRank(shape[1])) {
+    return DynBinopGradCommon(ib, x, y, dx, dy, shift);
   }
-  if (shape_x.empty() || shape_y.empty()) {
-    // x or y is scalar
-    if (shape_x.empty()) {
-      reduce_dx = ib->ReduceSum(reduce_dx, std::vector<int64_t>{});
-    }
-    if (shape_y.empty()) {
-      reduce_dy = ib->ReduceSum(reduce_dy, std::vector<int64_t>{});
-    }
-    return {reduce_dx, reduce_dy};
+  if (shape[kIndex0].size() <= shift && shape[kIndex0].size() == shape[kIndex1].size()) {
+    return reduce;
   }
-  return DynBinopGradCommonWithShift(ib, x, y, reduce_dx, reduce_dy, shift);
+  ShapeVector broadcast_shape[kDim2];
+  for (size_t i = 0; i < kDim2; i++) {
+    broadcast_shape[i] = ShapeVector(shape[i].begin(), shape[i].end() - shift);
+  }
+
+  if (broadcast_shape[0].empty() || broadcast_shape[1].empty()) {
+    for (size_t i = 0; i < kDim2; i++) {
+      if (broadcast_shape[i].empty()) {
+        if (shift) {
+          std::vector<int64_t> axis(broadcast_shape[i ^ 1].size());
+          std::iota(axis.begin(), axis.begin(), 0LL);
+          reduce[i] = ib->ReduceSum(reduce[i], axis);
+        } else {
+          reduce[i] = ib->ReduceSum(reduce[i]);
+        }
+      }
+    }
+  } else if (!IsDynamic(broadcast_shape[0]) && !IsDynamic(broadcast_shape[1])) {
+    std::vector<std::vector<int64_t>> bc_axis = BroadcastGradientArgs(broadcast_shape[0], broadcast_shape[1]);
+    for (size_t i = 0; i < kDim2; i++) {
+      if (!bc_axis[i].empty()) {
+        reduce[i] = ib->ReduceSum(reduce[i], bc_axis[i], ib->GetRank(reduce[i]) == shape[i].size());
+        if (ib->GetRank(reduce[i]) != shape[i].size()) {
+          reduce[i] = ib->Reshape(reduce[i], shape[i]);
+        }
+      }
+    }
+  } else {
+    return DynBinopGradCommon(ib, x, y, dx, dy, shift);
+  }
+  return reduce;
 }
 
 std::vector<int64_t> Range(int64_t start, int64_t stop, int64_t step) {
@@ -376,9 +391,10 @@ int64_t CheckRange(int64_t idx, int64_t dim_size) {
 }
 
 NodePtr GetEps(BpropIRBuilder *ib, const TypePtr &type) {
+  constexpr auto epsilon = 0.000977;
   switch (type->type_id()) {
     case kNumberTypeFloat16:
-      return ib->Tensor(0.000977, type);
+      return ib->Tensor(epsilon, type);
     case kNumberTypeFloat32:
       return ib->Tensor(std::numeric_limits<float>::epsilon(), type);
     case kNumberTypeFloat64:
@@ -582,8 +598,11 @@ NodePtr ArgminOrArgmaxGrad(BpropIRBuilder *ib, const NodePtr &x, const int64_t &
                            const NodePtr &out, const NodePtr &dout, const bool is_max) {
   auto x_shape = ib->GetShape(x);
   int64_t x_axis = axis;
-  if (!IsDynamic(x_shape)) {
+  if (!IsDynamicRank(x_shape)) {
     x_axis = CheckRange(axis, SizeToLong(x_shape.size()));
+  } else if (axis < 0) {
+    MS_LOG_EXCEPTION << "For ArgminOrArgmaxGrad, when axis is negative,"
+                     << "input_x is currently not supported as a dynamic rank.";
   }
   NodePtr dout_expand;
   NodePtr new_out = out;
@@ -721,4 +740,24 @@ ShapeVector GetShapeByRange(const ShapeVector &v, int64_t begin, int64_t end) {
   ShapeVector res(v.begin() + real_begin, v.begin() + real_end);
   return res;
 }
+
+NodePtr MatrixTranspose(BpropIRBuilder *ib, const NodePtr &x) {
+  auto shape = ib->GetShape(x);
+  if (IsDynamicRank(shape)) {
+    MS_LOG_EXCEPTION << "MatrixTranspose doesn't support dynamic rank now";
+  }
+  auto dim = shape.size();
+  if (dim < kDim2) {
+    MS_LOG_EXCEPTION << "To do MatrixTranspose for input a's ndim is not greater or equal to 2, which is invalid: "
+                     << dim;
+  }
+  std::vector<int64_t> perm(dim);
+  for (size_t i = 0; i < dim; i++) {
+    perm[i] = static_cast<int64_t>(i);
+  }
+  std::swap(perm[dim - kIndex2], perm[dim - kIndex1]);
+  return ib->Transpose(x, perm);
+}
+
+NodePtr Adjoint(BpropIRBuilder *ib, const NodePtr &x) { return MatrixTranspose(ib, ib->Conj(x)); }
 }  // namespace mindspore::expander::bprop

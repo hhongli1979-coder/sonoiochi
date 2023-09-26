@@ -17,19 +17,19 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 
 #include <algorithm>
-#include <vector>
 #include <limits>
-#include "ops/sequence_op_name.h"
-#include "ops/array_ops.h"
-#include "include/common/utils/utils.h"
-#include "utils/ms_context.h"
+#include <vector>
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
+#include "include/common/utils/utils.h"
+#include "ops/array_ops.h"
+#include "ops/sequence_op_name.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace expander {
 namespace bprop {
-NodePtrList BpropIRBuilder::Run(const NodePtrList &inputs, const DAttr &attrs, const BpropHandle &handle,
-                                const std::string &instance_name) {
+NodePtrList BpropIRBuilder::Run(const NodePtrList &inputs, const mindspore::HashMap<std::string, ValuePtr> &attrs,
+                                const BpropHandle &handle, const std::string &instance_name) {
   inputs_ptr_ = &inputs;
   attrs_ptr_ = &attrs;
   instance_name_ = instance_name;
@@ -46,19 +46,14 @@ class BroadcastGradientArgsShapeCalc : public ShapeCalcFunctor {
   void FromValue(const ValuePtr &value) override { shift_ = GetValue<size_t>(value); }
   ShapeArray Calc(const ShapeArray &inputs) const override {
     auto shape_x = inputs.at(kIndex0);
-    ShapeVector broadcast_shape_of_x;
-    auto x_shape_num = shape_x.size() > shift_ ? (shape_x.size() - shift_) : 0;
-    for (size_t i = 0; i < x_shape_num; ++i) {
-      broadcast_shape_of_x.push_back(shape_x[i]);
-    }
     auto shape_y = inputs.at(kIndex1);
-    ShapeVector broadcast_shape_of_y;
-    auto y_shape_num = shape_y.size() > shift_ ? (shape_y.size() - shift_) : 0;
-    for (size_t i = 0; i < y_shape_num; ++i) {
-      broadcast_shape_of_y.push_back(shape_y[i]);
+    if (shift_ == 0) {
+      return bprop::BroadcastGradientArgs(shape_x, shape_y);
+    } else {
+      ShapeVector broadcast_shape_of_x(shape_x.begin(), shape_x.end() - shift_);
+      ShapeVector broadcast_shape_of_y(shape_y.begin(), shape_y.end() - shift_);
+      return bprop::BroadcastGradientArgs(broadcast_shape_of_x, broadcast_shape_of_y);
     }
-    auto broadcast_axis = bprop::BroadcastGradientArgs(broadcast_shape_of_x, broadcast_shape_of_y);
-    return broadcast_axis;
   }
   std::vector<int64_t> Infer(const ShapeArray &, const HashSet<size_t> &) const override {
     constexpr int64_t kShapeDimAny = -1;
@@ -72,11 +67,7 @@ REG_FUNCTOR("ShapeCalc_BroadcastGradientArgs", BroadcastGradientArgsShapeCalc);
 
 NodePtrList BpropIRBuilder::BroadcastGradientArgs(const NodePtr &s0, const NodePtr &s1, size_t shift) {
   auto check_shp_valid_func = [shift](size_t, const ShapeVector &shape) -> bool {
-    ShapeVector broadcast_shape;
-    size_t end_idx = shape.size() - std::min(shape.size(), shift);
-    for (size_t i = 0; i < end_idx; ++i) {
-      broadcast_shape.push_back(shape[i]);
-    }
+    ShapeVector broadcast_shape{shape.begin(), shape.end() - shift};
     return !IsDynamic(broadcast_shape);
   };
 
@@ -197,14 +188,53 @@ NodePtr BpropIRBuilder::DynSize(const NodePtr &node) {
   return ShapeCalc(g_dyn_size, {node})[0];
 }
 
-NodePtr BpropIRBuilder::TupleToTensor(const NodePtr &node, const TypePtr &dtype) {
-  if (node->abstract()->isa<abstract::AbstractTuple>()) {
+NodePtr BpropIRBuilder::SequenceToTensor(const NodePtr &node, const TypePtr &dtype) {
+  auto abs = node->abstract();
+  if (abs->isa<abstract::AbstractSequence>()) {
     if (node->isa<ValueNode>()) {
       return Tensor(GetIntList(node), dtype);
     }
-    return Emit(kTupleToTensorOpName, {node, Value(dtype)});
+    if (abs->isa<abstract::AbstractTuple>()) {
+      return Emit(kTupleToTensorOpName, {node, Value(dtype)});
+    } else {
+      return Emit(kListToTensorOpName, {node, Value(dtype)});
+    }
   }
   return node;
+}
+
+NodePtr BpropIRBuilder::TensorToSequence(const NodePtr &node, const AbstractBasePtr &abs, const TypePtr &dtype) {
+  if (node->abstract()->isa<abstract::AbstractTensor>()) {
+    if (abs->isa<abstract::AbstractTuple>()) {
+      if (node->isa<ValueNode>()) {
+        return EmitValue(MakeValue(GetIntList(node)));
+      }
+      return Emit(kTensorToTupleOpName, {node});
+    } else {
+      if (node->isa<ValueNode>()) {
+        auto vec = GetIntList(node);
+        std::vector<ValuePtr> value_list;
+        (void)std::transform(vec.begin(), vec.end(), std::back_inserter(value_list),
+                             [](int64_t ele) { return MakeValue(ele); });
+        return EmitValue(std::make_shared<ValueList>(value_list));
+      }
+      return Emit(kTensorToListOpName, {node});
+    }
+  }
+  return node;
+}
+
+NodePtr BpropIRBuilder::SequenceSetItem(const NodePtr &node, const NodePtr &index, const NodePtr &value) {
+  auto abs = node->abstract();
+  if (abs->isa<abstract::AbstractTuple>()) {
+    return Emit(kTupleSetItemOpName, {node, index, value});
+  }
+  return Emit(kListSetItemOpName, {node, index, value});
+}
+
+NodePtr BpropIRBuilder::SequenceSlice(const NodePtr &node, const NodePtr &start, const NodePtr &stop,
+                                      const NodePtr &step) {
+  return Emit(kSequenceSliceOpName, {node, start, stop, step});
 }
 }  // namespace bprop
 }  // namespace expander

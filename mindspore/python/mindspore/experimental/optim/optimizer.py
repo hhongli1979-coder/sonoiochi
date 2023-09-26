@@ -41,7 +41,7 @@ class Optimizer(Cell):
     Args:
         params (Union[list(Parameter), list(dict)]): an iterable of :class:`mindspore.Parameter` or
             dict. Specifies what Tensors should be optimized.
-        defaults: (dict): a dict containing default values of optimization
+        defaults (dict): a dict containing default values of optimization
             options (used when a parameter group doesn't specify them).
 
     Raises:
@@ -53,6 +53,48 @@ class Optimizer(Cell):
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore import nn, Tensor, Parameter
+        >>> from mindspore import ops
+        >>> from mindspore.experimental import optim
+        >>>
+        >>> class MySGD(optim.Optimizer):
+        ...    def __init__(self, params, lr):
+        ...        defaults = dict(lr=lr)
+        ...        super(MySGD, self).__init__(params, defaults)
+        ...
+        ...    def construct(self, gradients):
+        ...         for group_id, group in enumerate(self.param_groups):
+        ...            id = self.group_start_id[group_id]
+        ...            for i, param in enumerate(group["params"]):
+        ...                next_param = param + gradients[id+i] * group["lr"]
+        ...                ops.assign(param, next_param)
+        >>>
+        >>> net = nn.Dense(8, 2)
+        >>> data = Tensor(np.random.rand(20, 8).astype(np.float32))
+        >>> label = Tensor(np.random.rand(20, 2).astype(np.float32))
+        >>>
+        >>> optimizer = MySGD(net.trainable_params(), 0.01)
+        >>> optimizer.add_param_group({"params": Parameter([0.01, 0.02])})
+        >>>
+        >>> criterion = nn.MAELoss(reduction="mean")
+        >>>
+        >>> def forward_fn(data, label):
+        ...    logits = net(data)
+        ...    loss = criterion(logits, label)
+        ...    return loss, logits
+        >>>
+        >>> grad_fn = mindspore.value_and_grad(forward_fn, None, optimizer.parameters, has_aux=True)
+        >>>
+        >>> def train_step(data, label):
+        ...    (loss, _), grads = grad_fn(data, label)
+        ...    optimizer(grads)
+        ...    print(loss)
+        >>>
+        >>> train_step(data, label)
     """
     def __init__(self, params, defaults):
         super(Optimizer, self).__init__(auto_prefix=False)
@@ -67,9 +109,8 @@ class Optimizer(Cell):
         if not isinstance(param_groups[0], dict):
             param_groups = [{'params': param_groups}]
 
-        for i, param_group in enumerate(param_groups):
-            self.add_param_group(i, param_group)
-            self.group_start_id.append(self.group_start_id[-1] + len(param_group.get("params")))
+        for param_group in param_groups:
+            self.add_param_group(param_group)
         self.parameters = ParameterTuple(self.parameters)
         self.hyper_map = C.HyperMap()
         self.enable_tuple_broaden = True
@@ -87,17 +128,17 @@ class Optimizer(Cell):
         format_string += ')'
         return format_string
 
-    def add_param_group(self, group_id, param_group):
+    def add_param_group(self, param_group):
         r"""
         Add a param group to the `Optimizer.param_groups`.
 
         Args:
-            group_id(int): Specifies the group index.
             param_group (dict): Specifies what Parameters should be optimized along with group
                 specific optimization options.
         """
+        group_id = len(self.param_groups)
         param_group = self._preprocess_param_group(param_group)
-        self.parameters += param_group.get("params")
+        self.parameters += tuple(param_group.get("params"))
 
         for name, default in self.defaults.items():
             if name not in param_group:
@@ -108,6 +149,7 @@ class Optimizer(Cell):
         param_group["lr"] = lr
         param_group["weight_decay"] = weight_decay
         self.param_groups.append(param_group)
+        self.group_start_id.append(self.group_start_id[-1] + len(param_group.get("params")))
 
     @staticmethod
     def _parameters_base_check(parameters, param_info):

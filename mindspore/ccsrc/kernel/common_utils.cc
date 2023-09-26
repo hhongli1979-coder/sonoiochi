@@ -70,9 +70,9 @@ TypeId DtypeToTypeId(const std::string &dtypes) {
 
 std::string Dtype2ShortType(const std::string &dtype) {
   static const std::unordered_map<std::string, std::string> dtype_shortdtype_map = {
-    {"float16", "f16"}, {"float32", "f32"}, {"float64", "f64"}, {"int8", "i8"},    {"int16", "i16"},  {"int32", "i32"},
-    {"int64", "i64"},   {"uint8", "u8"},    {"uint16", "u16"},  {"uint32", "u32"}, {"uint64", "u64"}, {"bool", "bool"},
-  };
+    {"float16", "f16"}, {"float32", "f32"}, {"float64", "f64"},  {"int8", "i8"},    {"int16", "i16"},
+    {"int32", "i32"},   {"int64", "i64"},   {"uint8", "u8"},     {"uint16", "u16"}, {"uint32", "u32"},
+    {"uint64", "u64"},  {"bool", "bool"},   {"bfloat16", "bf16"}};
 
   auto iter = dtype_shortdtype_map.find(dtype);
   if (iter != dtype_shortdtype_map.end()) {
@@ -84,11 +84,11 @@ std::string Dtype2ShortType(const std::string &dtype) {
 
 size_t GetDtypeNbyte(const std::string &dtype) {
   static const std::unordered_map<std::string, size_t> dtype_nbyte_map = {
-    {"float16", sizeof(float) / 2},  {"float32", sizeof(float)},     {"float64", sizeof(float) * 2},
-    {"int8", sizeof(int) / kQuad},   {"int16", sizeof(int) / 2},     {"int32", sizeof(int)},
-    {"int64", sizeof(int) * 2},      {"uint8", sizeof(int) / kQuad}, {"uint16", sizeof(int) / 2},
-    {"uint32", sizeof(int)},         {"uint64", sizeof(int) * 2},    {"bool", sizeof(char)},
-    {"complex64", sizeof(float) * 2}};
+    {"float16", sizeof(float) / 2},   {"float32", sizeof(float)},     {"float64", sizeof(float) * 2},
+    {"int8", sizeof(int) / kQuad},    {"int16", sizeof(int) / 2},     {"int32", sizeof(int)},
+    {"int64", sizeof(int) * 2},       {"uint8", sizeof(int) / kQuad}, {"uint16", sizeof(int) / 2},
+    {"uint32", sizeof(int)},          {"uint64", sizeof(int) * 2},    {"bool", sizeof(char)},
+    {"complex64", sizeof(float) * 2}, {"bfloat16", sizeof(float) / 2}};
 
   auto iter = dtype_nbyte_map.find(dtype);
   if (iter != dtype_nbyte_map.end()) {
@@ -153,6 +153,7 @@ size_t UnitSizeInBytes(const mindspore::TypeId &t) {
     case kNumberTypeInt16:
     case kNumberTypeUInt16:
     case kNumberTypeFloat16:
+    case kNumberTypeBFloat16:
       bytes = sizeof(int16_t);
       break;
     case kNumberTypeInt:
@@ -386,7 +387,12 @@ bool HasOutputElementsKernelObjectType(const std::vector<KernelObjectType> &outp
 
 void SetKernelObjectTypeWithSelectedAttr(const CNodePtr &kernel_node, const kernel::KernelAttr &selected_kernel_attr) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  auto input_kernel_object_types = CalInputKernelObjectTypes(kernel_node, selected_kernel_attr);
+  std::vector<KernelObjectType> input_kernel_object_types;
+  if (selected_kernel_attr.GetRealTuple()) {
+    input_kernel_object_types = kernel::TypeIdToKernelObjectType(AnfAlgo::GetAllInputObjectType(kernel_node));
+  } else {
+    input_kernel_object_types = CalInputKernelObjectTypes(kernel_node, selected_kernel_attr);
+  }
   auto output_kernel_object_types = CalOutputKernelObjectTypes(kernel_node, selected_kernel_attr);
   std::vector<KernelObjectType> output_element_object_types;
   if (HasOutputElementsKernelObjectType(output_kernel_object_types)) {
@@ -426,6 +432,11 @@ KernelAttr &KernelAttr::AddSkipCheckAttr(const bool &skip_check) {
   return *this;
 }
 
+KernelAttr &KernelAttr::AddRealTuple(const bool &is_real_tuple) {
+  is_real_tuple_ = is_real_tuple;
+  return *this;
+}
+
 KernelAttr &KernelAttr::AddOutInRef(size_t output_index, size_t input_index) {
   out_in_ref_map_[output_index] = input_index;
   return *this;
@@ -461,6 +472,12 @@ void KernelAttr::SetOutputAttrList(const std::vector<DataType> &addr_list) {
 std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr) {
   std::stringstream ss;
   ss << "[Kernel Attr] all same: " << kernel_attr.GetAllSame();
+  if (kernel_attr.GetSkipCheck()) {
+    ss << ", skip check: true";
+  }
+  if (kernel_attr.GetRealTuple()) {
+    ss << ", keep tuple target: inputs";
+  }
   size_t input_num = kernel_attr.GetInputSize();
   if (input_num > 0) {
     ss << ", input(";

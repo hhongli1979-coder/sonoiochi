@@ -58,6 +58,7 @@ struct MixedBitWeightQuantString {
 
 struct WeightQuantString {
   std::string dequant_strategy;
+  std::string quant_strategy;
   std::string update_mindir;
   std::string max_segments;  // Define how many segments to use for parallel FSE
                              // It's recommended to use the max number of cores of your device
@@ -70,6 +71,8 @@ struct FullQuantString {
   std::string bias_correction;
   std::string target_device;
   std::string per_channel;
+  std::string smooth_alpha;
+  std::string enable_smooth_shift;
 };
 
 struct RegistryInfoString {
@@ -96,6 +99,8 @@ struct AclOptionCfgString {
   std::string custom_opp_path;
   std::map<std::string, std::string> init_options_map;
   std::map<std::string, std::string> build_options_map;
+  std::map<std::string, std::string> aoe_global_options_map;
+  std::map<std::string, std::string> aoe_tuning_options_map;
 };
 
 struct MicroParamString {
@@ -119,13 +124,17 @@ struct TransformQuantString {
   std::string export_precision_mode;
 };
 
-struct AscendQuantString {
-  std::string mode;
-  std::string ascend_backend;
-};
-
 struct DynamicQuantString {
   std::string quant_strategy;
+};
+
+struct OMConverterString {
+  std::string input_name_vector;
+  std::string input_shape_vector;
+  std::string input_data_type_vector;
+  std::string output_name_vector;
+  std::string output_shape_vector;
+  std::string output_data_type_vector;
 };
 using GraphKernelString = std::vector<std::string>;
 
@@ -146,7 +155,6 @@ class ConfigFileParser {
   MicroParamString GetMicroParamString() { return this->micro_param_string_; }
   CpuOptionCfgString GetCpuOptionCfgString() { return this->cpu_option_cfg_string_; }
   TransformQuantString GetTransformQuantString() const { return this->transform_quant_string_; }
-  AscendQuantString GetAscendQuantString() const { return this->ascend_quant_string_; }
   DynamicQuantString GetDynamicQuantString() const { return this->dynamic_quant_string_; }
   GraphKernelString GetGraphKernelString() const { return this->graph_kernel_string_; }
 
@@ -163,13 +171,14 @@ class ConfigFileParser {
   int ParseMicroParamString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseCpuOptionCfgString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseTransformQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps);
-  int ParseAscendQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseDynamicQuantString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   int ParseGraphKernelString(const std::map<std::string, std::map<std::string, std::string>> &maps);
   void SetVariableParams(const std::shared_ptr<mindspore::ConverterPara> &param,
                          const std::map<std::string, std::string> &ascend_map);
   int ProcessVariableParam(const std::vector<std::string> &variable_param, std::vector<int64_t> &variable_index);
   int CheckVariableParm(const std::vector<int64_t> &variable_index);
+  STATUS ParseCustomPattern(const std::shared_ptr<mindspore::ConverterPara> &param, std::string custom_pattern_str);
+  int ParseOMConverterString(const std::map<std::string, std::map<std::string, std::string>> &maps);
 
  private:
   DataPreProcessString data_pre_process_string_;
@@ -182,11 +191,11 @@ class ConfigFileParser {
   MicroParamString micro_param_string_;
   CpuOptionCfgString cpu_option_cfg_string_;
   TransformQuantString transform_quant_string_;
-  AscendQuantString ascend_quant_string_;
   DynamicQuantString dynamic_quant_string_;
   GraphKernelString graph_kernel_string_;
   std::vector<int64_t> inputs_variable_index_;
   std::vector<int64_t> outputs_variable_index_;
+  OMConverterString om_converter_string_;
 };
 
 }  // namespace lite

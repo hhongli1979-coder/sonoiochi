@@ -24,18 +24,17 @@
 
 namespace mindspore::infer {
 ExecutionPlan::~ExecutionPlan() {
-  FreeInputIsolateMap();
-  FreeOutputIsolateMap();
+  delete input_isolate_map_;
+  delete output_isolate_map_;
 
   for (auto tensor : inputs_) {
-    if (tensor != nullptr) {
-      delete tensor;
-    }
+    delete tensor;
   }
   for (auto tensor : outputs_) {
-    if (tensor != nullptr) {
-      delete tensor;
-    }
+    delete tensor;
+  }
+  for (auto kernel : kernel_list_) {
+    delete kernel;
   }
 }
 
@@ -52,7 +51,7 @@ bool ExecutionPlan::PrepareKernels() {
       auto ret = node->Prepare();
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "ExecutionPlan::PrepareKernels node: " << node->name()
-                      << " prepare failed, type: " << schema::EnumNamePrimitiveType(node->type());
+                      << " prepare failed, type: " << node->type();
         return false;
       }
     }
@@ -73,9 +72,8 @@ bool ExecutionPlan::PrepareKernels() {
 
 bool ExecutionPlan::MallocTensorData(abstract::Kernel *subgraph_kernel) {
   auto subgraph = dynamic_cast<kernel::SubGraphKernel *>(subgraph_kernel);
-  if (subgraph->desc().arch != kernel::KERNEL_ARCH::kCPU) {
-    MS_LOG(ERROR)
-      << "ExecutionPlan::MallocTensorData subgraph target is not CPU, cannot malloc data with default allocator";
+  if (subgraph == nullptr) {
+    MS_LOG(ERROR) << "kernel is not sub graph kernel";
     return false;
   }
   auto kernel_list = subgraph->nodes();

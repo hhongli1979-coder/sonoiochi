@@ -13,13 +13,17 @@
 # limitations under the License.
 # ============================================================================
 """SymbolTree nodes manager."""
+import sys
 from typing import Optional
 import ast
-import astunparse
 from .node import Node
 from .node_topological_manager import TopoManager
 from ..api.node_type import NodeType
 
+if sys.version_info >= (3, 9):
+    import ast as astunparse # pylint: disable=reimported, ungrouped-imports
+else:
+    import astunparse
 
 class NodeManager:
     """
@@ -77,6 +81,8 @@ class NodeManager:
         # update node name
         new_node_name = self._manager_node_namer.get_name(new_node)
         new_node.set_name(new_node_name)
+        if isinstance(new_node, NodeManager):
+            new_node.set_manager_name(new_node_name)
         # insert node to list table
         if base_node is None:
             if self._nodes:
@@ -211,11 +217,8 @@ class NodeManager:
         title (str): A string as a title will be printed before dumping topological relation.
         """
         try:
-            from tabulate import tabulate
+            from tabulate import tabulate # pylint: disable=unused-import,reportMissingModuleSource
         except ImportError:
-            print("`topologival_manager:dump()` relies on the library `tabulate`, "
-                  "which could not be found on this machine. Run `pip "
-                  "install tabulate` to install the library.")
             return ""
         dump_str = "=" * 40 + title + "=" * 40 + '\n'
         node_specs = [[

@@ -34,6 +34,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 #include "include/common/profiler.h"
+#include "backend/common/graph_kernel/symbol_engine/symbol_engine.h"
 
 namespace mindspore {
 namespace opt::dynamic_shape {
@@ -81,18 +82,22 @@ TypeId GetSequenceType(const abstract::AbstractSequencePtr &seq_abs) {
   auto elems = seq_abs->elements();
   MS_EXCEPTION_IF_CHECK_FAIL(elems.size() >= 1, "Element size is less than 1.");
   MS_EXCEPTION_IF_NULL(elems[0]);
-  if (!elems[0]->isa<abstract::AbstractScalar>()) {
-    MS_LOG(EXCEPTION) << "The 0'th element of sequence must be a scalar, but got:" << elems[0]->ToString();
+  if (!elems[0]->isa<abstract::AbstractScalar>() && !elems[0]->isa<abstract::AbstractTensor>()) {
+    MS_LOG(EXCEPTION) << "The 0'th element of sequence must be a scalar, but got:" << seq_abs->ToString();
   }
 
-  auto fixed_type = elems[0]->BuildType()->type_id();
+  auto fixed_type = (elems[0]->isa<abstract::AbstractScalar>()
+                       ? elems[0]->BuildType()->type_id()
+                       : elems[0]->cast<abstract::AbstractTensorPtr>()->element()->BuildType()->type_id());
   for (size_t i = 1; i < elems.size(); i++) {
     MS_EXCEPTION_IF_NULL(elems[i]);
-    if (!elems[i]->isa<abstract::AbstractScalar>()) {
+    if (!elems[i]->isa<abstract::AbstractScalar>() && !elems[i]->isa<abstract::AbstractTensor>()) {
       MS_LOG(EXCEPTION) << "The " << i << "'th element of sequence must be a scalar, but got:" << elems[i]->ToString();
     }
     MS_EXCEPTION_IF_NULL(elems[i]->BuildType());
-    auto follow_type = elems[i]->BuildType()->type_id();
+    auto follow_type = (elems[i]->isa<abstract::AbstractScalar>()
+                          ? elems[i]->BuildType()->type_id()
+                          : elems[i]->cast<abstract::AbstractTensorPtr>()->element()->BuildType()->type_id());
     if (fixed_type != follow_type) {
       MS_LOG(EXCEPTION) << "Different type found between 0'th element[Type: " << fixed_type << "] and " << i
                         << "'th element[Type: " << follow_type << "]";
@@ -120,7 +125,7 @@ tensor::TensorPtr CreateTensorMem(const std::pair<AnfNodePtr, size_t> &input_nod
     auto elem_num = seq_abs->size();
     if (elem_num == 0) {
       MS_LOG(DEBUG) << "Empty sequence for node:" << real_input->fullname_with_scope();
-      return nullptr;
+      return std::make_shared<tensor::Tensor>(TypeId::kNumberTypeInt64, ShapeVector({0}));
     }
     type = GetSequenceType(seq_abs);
     shape = {SizeToLong(elem_num)};
@@ -140,6 +145,9 @@ tensor::TensorPtr CreateTensorMem(const std::pair<AnfNodePtr, size_t> &input_nod
                       << ") is invalid.";
   }
 
+  MS_LOG(DEBUG) << "Create tensor by node:" << input_node_with_index.first->DebugString()
+                << " index:" << input_node_with_index.second << " type:" << type << " shape:" << shape
+                << " abstract:" << abs->ToString();
   return std::make_shared<tensor::Tensor>(type, shape);
 }
 
@@ -148,6 +156,17 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
                                        void *args) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(input_node_with_index.first);
+  if (IsPrimitiveCNode(node, prim::kPrimPyExecute) && input_node_with_index.first->isa<ValueNode>()) {
+    const auto &value_node = input_node_with_index.first->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    const auto &value = value_node->value();
+    MS_EXCEPTION_IF_NULL(value);
+    if (value->isa<tensor::Tensor>()) {
+      return value->cast<tensor::TensorPtr>();
+    } else if (value->isa<Scalar>()) {
+      return ScalarToTensor(value->cast<ScalarPtr>());
+    }
+  }
   auto depended_value = CreateTensorMem(input_node_with_index);
   MS_EXCEPTION_IF_NULL(depended_value);
   // First use the data of args.
@@ -168,6 +187,11 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
         depended_value->set_device_address(out_addr, false);
         return depended_value;
       }
+      MS_LOG(DEBUG) << "Get depend value tensor for node:" << node->DebugString() << " input index:" << i
+                    << " input node:" << input_node_with_index.first->DebugString() << " index"
+                    << input_node_with_index.second << " node addr:" << input_node_with_index.first
+                    << " device_address:" << input_device_address->at(i)
+                    << " type id:" << input_device_address->at(i)->type_id();
       depended_value->data_sync_directly(input_device_address->at(i));
       PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelInferDataSync,
                    node->fullname_with_scope(), true);
@@ -193,6 +217,10 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
                     << ", use user data instead of address.";
       return depended_value;
     }
+    MS_LOG(DEBUG) << "Get depend value tensor for node:" << node->DebugString() << " input index:" << i
+                  << " input node:" << input_node_with_index.first->DebugString() << " index"
+                  << input_node_with_index.second << " node addr:" << input_node_with_index.first
+                  << " sync for device tensor:" << output_addr;
     depended_value->data_sync();
     PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelInferDataSync,
                  node->fullname_with_scope(), true);
@@ -256,6 +284,10 @@ abstract::AbstractBasePtr MakeNewAbstractByScalar(const tensor::TensorPtr &depen
     auto tensor_data = reinterpret_cast<double *>(depended_value->data_c());
     MS_EXCEPTION_IF_NULL(tensor_data);
     new_abs = std::make_shared<abstract::AbstractScalar>(*tensor_data);
+  } else if (type == kNumberTypeBool) {
+    auto tensor_data = reinterpret_cast<bool *>(depended_value->data_c());
+    MS_EXCEPTION_IF_NULL(tensor_data);
+    new_abs = std::make_shared<abstract::AbstractScalar>(*tensor_data);
   } else {
     MS_LOG(EXCEPTION) << "Unsupported type: " << type;
   }
@@ -297,6 +329,10 @@ abstract::AbstractBasePtr MakeNewAbstractBySequence(const tensor::TensorPtr &dep
     }
     case kNumberTypeFloat64: {
       elems = MakeElemsByTensorValue<double>(depended_value->data_c(), depended_value->DataSize());
+      break;
+    }
+    case kNumberTypeBool: {
+      elems = MakeElemsByTensorValue<bool>(depended_value->data_c(), depended_value->DataSize());
       break;
     }
     default: {
@@ -357,10 +393,44 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
   return new_abs;
 }
 
+bool InferShapeForGraphWithSymbolEngine(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
+                                        const AbstractBasePtrList &args_spec_list) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto output = func_graph->output();
+  auto symbol_engine = GetValue<SymbolEnginePtr>(func_graph->get_attr(kAttrSymbolEngine));
+  if (!symbol_engine->Infer(args_spec_list)) {
+    MS_LOG(INFO) << "Infer failed by symbol engine. node " << cnode->fullname_with_scope();
+    return false;
+  }
+  auto out_shapes = symbol_engine->QueryShape(output);
+  BaseShapePtr abs_shape = nullptr;
+  if (out_shapes.size() == 1) {
+    abs_shape = std::make_shared<abstract::Shape>(out_shapes[0]);
+  } else {
+    abstract::BaseShapePtrList shape_list;
+    shape_list.reserve(out_shapes.size());
+    (void)std::transform(out_shapes.cbegin(), out_shapes.cend(), std::back_insert_iterator(shape_list),
+                         [](const ShapeVector &s) { return std::make_shared<abstract::Shape>(s); });
+    abs_shape = std::make_shared<abstract::TupleShape>(shape_list);
+  }
+  auto output_abs = output->abstract();
+  output_abs->set_shape(abs_shape);
+  cnode->set_abstract(output_abs);
+  return true;
+}
+
 void InferShapeForGraph(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
                         const AbstractBasePtrList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(cnode);
+  if (func_graph->has_attr(kAttrSymbolEngine)) {
+    MS_LOG(DEBUG) << "SymbolEngine is found in funcgraph " << func_graph->ToString();
+    if (InferShapeForGraphWithSymbolEngine(cnode, func_graph, args_spec_list)) {
+      return;
+    }
+  }
+  MS_LOG(DEBUG) << "InferShape by primitive for funcgraph " << func_graph->ToString();
   if (args_spec_list.size() != func_graph->parameters().size()) {
     MS_LOG(EXCEPTION)
       << "The args_spec_list size should be the same as that of func_graph parameters, but get args_spec_list: "
@@ -398,6 +468,30 @@ void InferShapeForGraph(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
   return;
 }
 
+TypeId GetTypeIDByAbstract(const AbstractBasePtr &abstract) {
+  if (abstract == nullptr) {
+    return TypeId::kTypeUnknown;
+  } else if (abstract->isa<abstract::AbstractScalar>()) {
+    auto type = abstract->BuildType();
+    MS_EXCEPTION_IF_NULL(type);
+    return type->type_id();
+  } else if (abstract->isa<abstract::AbstractTensor>()) {
+    const auto &tensor_abs = abstract->cast<abstract::AbstractTensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor_abs);
+    MS_EXCEPTION_IF_NULL(tensor_abs->element());
+    return GetTypeIDByAbstract(tensor_abs->element());
+  } else if (abstract->isa<abstract::AbstractSequence>()) {
+    const auto &seq_abs = abstract->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(seq_abs);
+    if (seq_abs->elements().empty() || seq_abs->elements()[0] == nullptr) {
+      return TypeId::kTypeUnknown;
+    }
+    return GetTypeIDByAbstract(seq_abs->elements()[0]);
+  }
+  MS_LOG(INFO) << "Invalid abstract:" << abstract->ToString();
+  return TypeId::kTypeUnknown;
+}
+
 void InferShapeForPrimitive(const CNodePtr &cnode, const PrimitivePtr &primitive,
                             const AbstractBasePtrList &args_spec_list, bool has_py_execute_data) {
   MS_EXCEPTION_IF_NULL(cnode);
@@ -417,6 +511,17 @@ void InferShapeForPrimitive(const CNodePtr &cnode, const PrimitivePtr &primitive
     }
     const auto &abs = cpp_infer_py_handler_(cnode, primitive, args_spec_list);
     cnode->set_abstract(abs);
+    const auto &kernel_info_device = cnode->kernel_info();
+    if (kernel_info_device != nullptr) {
+      auto kernel_info = static_cast<device::KernelInfo *>(kernel_info_device);
+      auto real_type_id = GetTypeIDByAbstract(abs);
+      if (kernel_info != nullptr && kernel_info->GetMutableSelectKernelBuildInfo() != nullptr &&
+          real_type_id != TypeId::kTypeUnknown) {
+        auto build_info = kernel_info->GetMutableSelectKernelBuildInfo();
+        build_info->SetOutputDeviceType(real_type_id, 0);
+        MS_LOG(DEBUG) << "Set output type:" << real_type_id << " for kernel:" << cnode->fullname_with_scope();
+      }
+    }
   }
 }
 
@@ -499,6 +604,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
     MS_LOG(EXCEPTION) << "The first input of the cnode should be either a primitive or a function graph, but get: "
                       << inputs[0]->fullname_with_scope();
   }
+  MS_LOG(DEBUG) << "InferShape end, node:" << cnode->fullname_with_scope();
 }
 
 inline bool IsCpuKernelMod(kernel::KernelModType kernel_mod_type) {

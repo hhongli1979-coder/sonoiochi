@@ -42,6 +42,7 @@ class CPUDeviceContext;
 }  // namespace cpu
 namespace ascend {
 class AscendKernelRuntime;
+class AscendRuntimeCore;
 class AscendMemoryManager;
 class AscendDeviceContext;
 #ifndef ENABLE_SECURITY
@@ -154,15 +155,23 @@ class DeviceAddress : public mindspore::DeviceSync {
   void SetSize(size_t size) { size_ = size; }
 
   const std::string &format() const { return format_; }
+  void set_format(const std::string &format) { format_ = format; }
+  const std::string &padding_type() const { return padding_type_; }
+  void set_padding_type(const std::string &padding_type) { padding_type_ = padding_type; }
   TypeId type_id() const { return type_id_; }
   bool from_mem_pool() const { return from_mem_pool_; }
   void set_from_mem_pool(bool from_mem_pool) { from_mem_pool_ = from_mem_pool; }
   bool is_ptr_persisted() const { return is_ptr_persisted_; }
   void set_is_ptr_persisted(bool is_ptr_persisted) { is_ptr_persisted_ = is_ptr_persisted; }
   void set_host_shape(const ShapeVector &shape) { host_shape_ = shape; }
+  void set_type_id(TypeId type_id) { type_id_ = type_id; }
   ShapeVector host_shape() const { return host_shape_; }
+  void set_device_shape(const ShapeVector &shape) { device_shape_ = shape; }
+  const ShapeVector &device_shape() const { return device_shape_; }
   bool from_persistent_mem() const { return from_persistent_mem_; }
   void set_from_persistent_mem(bool from_persistent_mem) { from_persistent_mem_ = from_persistent_mem; }
+  bool need_recycle() const { return need_recycle_; }
+  void set_need_recycle(bool need_recycle) { need_recycle_ = need_recycle; }
   virtual bool mem_offloaded() const { return false; }
   void set_status(DeviceAddressStatus status) { status_ = status; }
   DeviceAddressStatus status() const { return status_; }
@@ -220,7 +229,20 @@ class DeviceAddress : public mindspore::DeviceSync {
   }
 
   // Return the valid device ptr.
-  virtual void *GetValidPtr(size_t) { return ptr_; }
+  virtual void *GetValidPtr(size_t) {
+    if (user_data_ == nullptr || sync_user_data_handler_ == nullptr) {
+      return ptr_;
+    }
+    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
+    if (sync_user_data_handler_ == nullptr) {
+      return ptr_;
+    }
+    if (sync_user_data_handler_ != nullptr) {
+      sync_user_data_handler_(this);
+    }
+    sync_user_data_handler_ = nullptr;
+    return ptr_;
+  }
 
   // Offload data from device to host and free device memory
   virtual bool Offload(size_t) { MS_LOG(EXCEPTION) << "Not implemented."; }
@@ -250,6 +272,7 @@ class DeviceAddress : public mindspore::DeviceSync {
     other->ptr_ = ptr_;
     other->from_mem_pool_ = from_mem_pool_;
     other->set_deleter(deleter());
+    other->set_sync_user_data_handler(sync_user_data_handler_);
     ptr_ = nullptr;
     from_mem_pool_ = false;
     deleter_ = nullptr;
@@ -271,6 +294,12 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_deleter(const std::function<void(uint8_t *)> &deleter) { deleter_ = deleter; }
   std::function<void(uint8_t *)> deleter() const { return deleter_; }
 
+  using SyncUserDataHandler = void (*)(DeviceAddress *const device_address);
+  // For output of pyexecute kernel, the input data is stored in user data and the handler is used to sync data from
+  // user data to device ptr.
+  SyncUserDataHandler sync_user_data_handler() { return sync_user_data_handler_; }
+  void set_sync_user_data_handler(SyncUserDataHandler handler) { sync_user_data_handler_ = handler; }
+
  protected:
   const void *ptr() const { return ptr_; }
   size_t size() const { return size_; }
@@ -278,10 +307,12 @@ class DeviceAddress : public mindspore::DeviceSync {
   mutable void *ptr_{nullptr};
   size_t size_{0};
   string format_{"DefaultFormat"};
+  std::string padding_type_;
   TypeId type_id_{kNumberTypeFloat16};
   mutable bool from_mem_pool_{false};
   uint8_t *communication_ptr_{nullptr};
   ShapeVector host_shape_{};
+  ShapeVector device_shape_{};
   // {node, out_index}
   std::pair<AnfNodeWeakPtr, size_t> node_index_{AnfNodePtr(nullptr), 0};
   // The DeviceAddress is held by ValueNodes. These ValueNodes are outputs of forward network.
@@ -301,13 +332,15 @@ class DeviceAddress : public mindspore::DeviceSync {
   std::string device_name_{""};
   uint32_t device_id_{0};
   bool from_persistent_mem_{false};
+  bool need_recycle_{false};
 
   // The device address flag.
   size_t flag_{0};
 
   // The flag identify where data is stored
   mutable DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};
-
+  // Handler for sync data from user data.
+  SyncUserDataHandler sync_user_data_handler_{nullptr};
   // The specified deleter to release memory
   std::function<void(uint8_t *)> deleter_;
   friend class KernelRuntime;
@@ -321,6 +354,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   friend class mindspore::device::gpu::GPUMemoryManager;
   friend class mindspore::device::gpu::GPUDeviceContext;
   friend class mindspore::device::ascend::AscendKernelRuntime;
+  friend class mindspore::device::ascend::AscendRuntimeCore;
   friend class mindspore::device::ascend::AscendMemoryManager;
   friend class mindspore::device::ascend::AscendDeviceContext;
 #ifndef ENABLE_SECURITY

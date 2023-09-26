@@ -37,17 +37,63 @@
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "mindspore/core/utils/file_utils.h"
+#include "toolchain/adx_datadump_server.h"
+#include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
 namespace {
-constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
 constexpr auto kOpDebugConfigFile = "ge_op_debug_config.ini";
 constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
+
+bool IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
+  if (func_graph == nullptr) {
+    return false;
+  }
+  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  return std::any_of(nodes.begin(), nodes.end(), [](const AnfNodePtr &node) {
+    if (node == nullptr || common::AnfAlgo::IsCallNode(node)) {
+      return false;
+    }
+    return common::AnfAlgo::IsDynamicShape(node);
+  });
+}
 }  // namespace
 
 bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
+  if (IsDynamicShapeFuncGraph(func_graph)) {
+    bool all_support = true;
+    auto mng = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(mng);
+    const auto &sub_graphs = mng->func_graphs();
+    for (const auto &sub_graph : sub_graphs) {
+      if (sub_graph == nullptr) {
+        continue;
+      }
+      auto nodes = TopoSort(sub_graph->get_return());
+      for (const auto &node : nodes) {
+        if (!node->isa<CNode>()) {
+          continue;
+        }
+        if (GetCNodeTarget(node) != kAscendDevice) {
+          all_support = false;
+          continue;
+        }
+        auto prim = GetCNodePrimitive(node);
+        if (prim == nullptr) {
+          continue;
+        }
+        if (!transform::ConvertCheck(node)) {
+          all_support = false;
+          auto cnode = node->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(cnode);
+          cnode->set_user_data(kAttrPrimitiveTarget, std::make_shared<std::string>(kCPUDevice));
+        }
+      }
+    }
+    return all_support;
+  }
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   return context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
@@ -56,10 +102,27 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
 RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const { return RunMode::kGraphMode; }
 
 void GeDeviceContext::Initialize() {
+  GilReleaseWithCheck gil_release;
+  std::lock_guard<std::mutex> lock(init_mutex_);
   if (initialized_) {
     return;
   }
 
+  MS_LOG(DEBUG) << "Start initialize...";
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  // set overflow mode in ascend910b
+  const auto &soc_version = ms_context->ascend_soc_version();
+  if (soc_version == "ascend910b") {
+    bool is_infnan = (common::GetEnv("MS_ASCEND_CHECK_OVERFLOW_MODE") == "INFNAN_MODE");
+    if (is_infnan) {
+      auto mode = aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_INFNAN;
+      auto ret = aclrtSetDeviceSatMode(mode);
+      if (ret != ACL_SUCCESS) {
+        MS_LOG(EXCEPTION) << "aclrtSetDeviceSatMode failed";
+      }
+    }
+  }
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
   if (common::IsEnableRefMode()) {
@@ -72,13 +135,12 @@ void GeDeviceContext::Initialize() {
     GetKernelExecutor(true)->Initialize();
   }
 
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
   int32_t is_heterogenous = 0;
   (void)rtGetIsHeterogenous(&is_heterogenous);
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, is_heterogenous == 1);
   InitGe(ms_context);
+  InitDump();
   if (ms_context->EnableAoeOnline()) {
     transform::InitializeAoeUtil();
   }
@@ -94,6 +156,7 @@ void GeDeviceContext::Destroy() {
   if (ms_context->EnableAoeOnline()) {
     transform::DestroyAoeUtil();
   }
+  FinalizeDump();
   (void)FinalizeGe(ms_context);
   if (hccl::HcclAdapter::GetInstance().Inited()) {
     (void)hccl::HcclAdapter::GetInstance().FinalizeHccl();
@@ -132,10 +195,10 @@ void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
 void UseOpDebugConfig(std::map<std::string, std::string> *ge_options) {
   auto op_debug_config = common::GetEnv("MS_COMPILER_OP_DEBUG_CONFIG");
   if (!op_debug_config.empty()) {
-    auto config_path = kernel::tbe::TbeUtils::GetOpDebugPath();
+    auto config_path = Common::GetCompilerCachePath();
     DIR *dir = opendir(config_path.c_str());
     if (dir == nullptr) {
-      auto ret = mkdir(config_path.c_str(), S_IRWXG | S_IRWXU);
+      auto ret = mkdir(config_path.c_str(), S_IRWXU);
       if (ret != 0) {
         MS_LOG(INFO) << "kernel dir: " << config_path << "not exist";
         return;
@@ -164,6 +227,7 @@ void UseOpDebugConfig(std::map<std::string, std::string> *ge_options) {
 // ge.exec.allow_hf32 default value is "10"(enable Conv, disable Matmul) set by CANN
 void SetAscendHF32Config(const std::shared_ptr<MsContext> &ms_context_ptr,
                          std::map<std::string, std::string> *ge_options) {
+  MS_EXCEPTION_IF_NULL(ms_context_ptr);
   std::string allow_matmul_hf32 = ms_context_ptr->get_param<std::string>(MS_CTX_MATMUL_ALLOW_HF32);
   std::string allow_conv_hf32 = ms_context_ptr->get_param<std::string>(MS_CTX_CONV_ALLOW_HF32);
   if (allow_matmul_hf32.empty() && allow_conv_hf32.empty()) {
@@ -184,7 +248,19 @@ void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_conte
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
   MS_EXCEPTION_IF_NULL(ge_options);
 
-  (*ge_options)["ge.topoSortingMode"] = "0";
+  std::string topo_sorting_mode = "0";
+  auto topo_sorting_env = common::GetEnv("GE_TOPO_SORTING_MODE");
+  MS_LOG(INFO) << "GE topo sorting mode is: " << topo_sorting_env;
+  if (topo_sorting_env == "bfs") {
+    topo_sorting_mode = "0";
+  } else if (topo_sorting_env == "dfs") {
+    topo_sorting_mode = "1";
+  } else if (topo_sorting_env == "dfs_postorder" ||
+             ms_context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    topo_sorting_mode = "2";
+  }
+
+  (*ge_options)["ge.topoSortingMode"] = topo_sorting_mode;
   (*ge_options)["ge.exec.memoryOptimizationPolicy"] = "MemoryPriority";
   MS_LOG(INFO) << "Set GE topo mode to memory-priority.";
 
@@ -221,27 +297,7 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   if (common::GetEnv("MS_ENABLE_FORMAT_MODE") == "1") {
     (*ge_options)["ge.exec.formatMode"] = "1";
   }
-  // set up dump options
-  auto dump_env = common::GetEnv(kMindsporeDumpConfig);
-  if (!dump_env.empty()) {
-    auto &dump_parser = DumpJsonParser::GetInstance();
-    dump_parser.Parse();
-    (*ge_options)["ge.exec.enableDump"] = std::to_string(static_cast<int>(dump_parser.async_dump_enabled()));
-    (*ge_options)["ge.exec.dumpPath"] = dump_parser.path();
-    // Parse() make sure that input_output is less than 3.
-    (*ge_options)["ge.exec.dumpMode"] = kGeDumpMode[dump_parser.input_output()];
-    // DumpStep is set to "all" by default
-    if (dump_parser.iteration_string() != "all") {
-      (*ge_options)["ge.exec.dumpStep"] = dump_parser.iteration_string();
-    }
-    if (dump_parser.dump_mode() == 1) {
-      (*ge_options)["ge.exec.dumpLayer"] = dump_parser.dump_layer();
-      MS_LOG(INFO) << "Set dumplayer to: " << (*ge_options)["ge.exec.dumpLayer"];
-    }
-    MS_LOG(INFO) << "The enable dump state is " << (*ge_options)["ge.exec.enableDump"] << ", save dump path is "
-                 << (*ge_options)["ge.exec.dumpPath"] << ", dump mode is " << kGeDumpMode[dump_parser.input_output()]
-                 << ", dump step is " << dump_parser.iteration_string() << ".";
-  }
+
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_manager);
   (*ge_options)["ge.exec.profilingMode"] = std::to_string(static_cast<int>(profiler_manager->GetProfilingEnableFlag()));
@@ -260,6 +316,7 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
 
   SetDisableReuseMemoryFlag(ge_options);
   SetHcclOptions(ms_context_ptr, ge_options);
+  SetDumpOptions(ge_options);
 
   auto env_job_id = common::GetEnv("JOB_ID");
   if (!env_job_id.empty()) {
@@ -317,8 +374,55 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
 
   // enable overflow detection
   (*ge_options)["ge.exec.overflow"] = "1";
-
+  // enable deterministic
+  (*ge_options)[::ge::DETERMINISTIC] = ms_context_ptr->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON" ? "1" : "0";
   UseOpDebugConfig(ge_options);
+}
+
+void GeDeviceContext::SetDumpOptions(std::map<std::string, std::string> *ge_options) const {
+  MS_EXCEPTION_IF_NULL(ge_options);
+  // set up dump options
+  auto &dump_parser = DumpJsonParser::GetInstance();
+  dump_parser.Parse();
+  if (dump_parser.async_dump_enabled()) {
+    (*ge_options)["ge.exec.enableDump"] = std::to_string(static_cast<int>(dump_parser.async_dump_enabled()));
+    auto dump_path = FileUtils::CreateNotExistDirs(dump_parser.path());
+    if (!dump_path.has_value()) {
+      MS_LOG(EXCEPTION) << "Invalid dump path: " << dump_parser.path();
+    }
+    (*ge_options)["ge.exec.dumpPath"] = dump_path.value();
+    // Parse() make sure that input_output is less than 3.
+    (*ge_options)["ge.exec.dumpMode"] = kGeDumpMode[dump_parser.input_output()];
+    // DumpStep is set to "all" by default
+    if (dump_parser.iteration_string() != "all") {
+      (*ge_options)["ge.exec.dumpStep"] = dump_parser.iteration_string();
+    }
+    if (dump_parser.dump_mode() == 1) {
+      (*ge_options)["ge.exec.dumpLayer"] = dump_parser.dump_layer();
+      MS_LOG(INFO) << "Set dumplayer to: " << (*ge_options)["ge.exec.dumpLayer"];
+    }
+    if (dump_parser.op_debug_mode() > 0) {
+      (*ge_options)["ge.exec.enableDump"] = "0";
+      (*ge_options)["ge.exec.enableDumpDebug"] = "1";
+      switch (dump_parser.op_debug_mode()) {
+        case 1:
+          (*ge_options)["ge.exec.dumpDebugMode"] = "aicore_overflow";
+          break;
+        case 2:
+          (*ge_options)["ge.exec.dumpDebugMode"] = "atomic_overflow";
+          break;
+        case 3:
+          (*ge_options)["ge.exec.dumpDebugMode"] = "all";
+          break;
+        default:
+          break;
+      }
+    }
+
+    MS_LOG(INFO) << "The enable dump state is " << (*ge_options)["ge.exec.enableDump"] << ", save dump path is "
+                 << (*ge_options)["ge.exec.dumpPath"] << ", dump mode is " << kGeDumpMode[dump_parser.input_output()]
+                 << ", dump step is " << dump_parser.iteration_string() << ".";
+  }
 }
 
 void GeDeviceContext::SetDisableReuseMemoryFlag(std::map<std::string, std::string> *ge_options) const {
@@ -340,8 +444,10 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
   auto env_rank_id = common::GetEnv("RANK_ID");
   auto env_device_id = std::to_string(inst_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   auto env_cluster_info = common::GetEnv("HELP_CLUSTER");
-  if (!(env_table_file.empty() || env_rank_id.empty()) || !(env_cluster_info.empty() || env_rank_id.empty()) ||
-      hccl::HcclAdapter::GetInstance().UseHcclCM()) {
+  auto enable_hccl = inst_context->get_param<bool>(MS_CTX_ENABLE_HCCL);
+  if (enable_hccl &&
+      (!(env_table_file.empty() || env_rank_id.empty()) || !(env_cluster_info.empty() || env_rank_id.empty()) ||
+       hccl::HcclAdapter::GetInstance().UseHcclCM())) {
     MS_LOG(INFO) << "Initialize Ge for distribute parameter";
     if (!env_table_file.empty()) {
       MS_LOG(INFO) << "Use hccl, make sure hccl lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
@@ -398,6 +504,34 @@ bool GeDeviceContext::FinalizeGe(const std::shared_ptr<MsContext> &inst_context)
                  << inst_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
   }
   return true;
+}
+
+void GeDeviceContext::InitDump() const {
+  auto &dump_parser = DumpJsonParser::GetInstance();
+  dump_parser.Parse();
+  if (!dump_parser.async_dump_enabled()) {
+    return;
+  }
+  if (dump_parser.FileFormatIsNpy()) {
+    (void)Adx::AdxRegDumpProcessCallBack(mindspore::ascend::DumpDataCallBack);
+  }
+  if (AdxDataDumpServerInit() != 0) {
+    MS_LOG(EXCEPTION) << "Adx data dump server init failed";
+  }
+}
+
+void GeDeviceContext::FinalizeDump() const {
+  auto &dump_parser = DumpJsonParser::GetInstance();
+  dump_parser.Parse();
+  if (!dump_parser.async_dump_enabled()) {
+    return;
+  }
+  if (dump_parser.FileFormatIsNpy() && dump_parser.IsTensorDump()) {
+    mindspore::ascend::AscendAsyncDumpManager::GetInstance().WaitForWriteFileFinished();
+  }
+  if (AdxDataDumpServerUnInit() != 0) {
+    MS_LOG(EXCEPTION) << "Adx data dump server init failed";
+  }
 }
 
 DeprecatedInterface *GeDeviceContext::GetDeprecatedInterface() {

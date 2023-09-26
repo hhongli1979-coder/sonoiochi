@@ -42,20 +42,6 @@
 namespace mindspore::lite::quant {
 class WeightQuantizer : public Quantizer {
  public:
-  WeightQuantizer() {
-    quant_min_ = QuantMin(bit_num_, false, false);
-    quant_max_ = QuantMax(bit_num_, false);
-    symmetric_quant_min_ = QuantMin(bit_num_, false, true);
-    symmetric_quant_max_ = QuantMax(bit_num_, false);
-    // parse type_id_
-    MS_ASSERT(bit_num_ > 0 && bit_num_ <= k16Bit);
-    if (bit_num_ > 0 && bit_num_ <= k8Bit) {
-      type_id_ = kNumberTypeInt8;
-    } else if (bit_num_ <= k16Bit) {
-      type_id_ = kNumberTypeInt16;
-    }
-  }
-
   explicit WeightQuantizer(const std::shared_ptr<ConverterPara> &param, double init_scale = 0) : Quantizer(param) {
     bit_num_ = param_->commonQuantParam.bit_num;
     enable_encode_ = param_->commonQuantParam.enable_encode;
@@ -92,7 +78,7 @@ class WeightQuantizer : public Quantizer {
     quant_type_ = param_->commonQuantParam.quant_type;
     dequant_strategy_ = param_->weightQuantParam.dequant_strategy;
     max_segments_ = param_->weightQuantParam.max_segments;
-    ascend_backend_ = param_->ascendQuantParam.mode != AscendQuantMode::NONE;
+    ascend_backend_ = param_->device.find("Ascend") != std::string::npos;
     per_channel_ = param_->weightQuantParam.per_channel;
     bias_correction_ = param_->weightQuantParam.bias_correction;
     if (per_channel_) {
@@ -111,8 +97,6 @@ class WeightQuantizer : public Quantizer {
                   bool compression = true);
 
   std::set<tensor::TensorPtr> GetWeightQuantizedTensors() { return this->weight_quantized_tensors_; }
-  int InsertAscendDequantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const ParameterPtr &parameter,
-                              int idx, const tensor::TensorPtr &tensor_info);
 
  private:
   int WeightQuantPerCNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
@@ -131,6 +115,8 @@ class WeightQuantizer : public Quantizer {
                     int preferred_dim, WeightQuantType weight_quant_type, bool symmetric = true);
   int InsertDequantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const ParameterPtr &parameter, int idx,
                         const tensor::TensorPtr &tensor_info);
+  int InsertAscendDequantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const ParameterPtr &parameter,
+                              int idx, const tensor::TensorPtr &tensor_info);
 
  private:
   bool is_auto_tune_{false};

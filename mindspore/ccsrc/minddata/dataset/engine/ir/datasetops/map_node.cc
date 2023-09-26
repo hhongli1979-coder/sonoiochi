@@ -83,7 +83,7 @@ Status MapNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
     }
   }
 
-#if (defined(WITH_BACKEND) || defined(ENABLE_ACL)) && defined(ASCEND910B)
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
   // whether mixing DVPP operators with CPU operators
   bool dvpp_op_flag = false;
   bool cpu_op_flag = false;
@@ -99,7 +99,7 @@ Status MapNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
 
   if (dvpp_op_flag == true && cpu_op_flag == true) {
     MS_LOG(WARNING) << "The dvpp operator(s) and cpu operator(s) are used together which may lead to low efficiency. "
-                    << "The operations are: " << op_names
+                    << "The operator(s) are: " << op_names
                     << "you are advised to use just one or more dvpp operators in the same map operation "
                     << "to achieve higher efficiency.";
   }

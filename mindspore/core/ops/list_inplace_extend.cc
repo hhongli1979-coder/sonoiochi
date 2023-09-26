@@ -69,11 +69,12 @@ AbstractBasePtr ListInplaceExtendInfer(const abstract::AnalysisEnginePtr &, cons
     }
   } else {
     auto target_base_shape = target_abs->BuildShape();
+    MS_EXCEPTION_IF_NULL(target_base_shape);
     if (target_base_shape->isa<abstract::NoShape>()) {
       MS_EXCEPTION(TypeError) << "Cannot iterate over a scalar tensor.";
     }
     auto target_shape = dyn_cast<abstract::Shape>(target_base_shape);
-    MS_EXCEPTION_IF_NULL(target_base_shape);
+    MS_EXCEPTION_IF_NULL(target_shape);
     const auto &target_shape_vec = target_shape->shape();
     if (target_shape_vec.size() != 0) {
       auto new_element_num = target_shape_vec[0];
@@ -91,11 +92,8 @@ AbstractBasePtr ListInplaceExtendInfer(const abstract::AnalysisEnginePtr &, cons
     }
   }
   abstract::AbstractListPtr ret = std::make_shared<abstract::AbstractList>(new_elements);
-
-  if (data_abs->has_list_py_obj()) {
-    ret = AbstractBroaden(ret)->cast<abstract::AbstractListPtr>();
-    ret->set_list_user_data(data_abs->list_user_data());
-  }
+  ret = AbstractBroaden(ret)->cast<abstract::AbstractListPtr>();
+  ret->set_extra_info(data_abs->extra_info());
 
   return ret;
 }

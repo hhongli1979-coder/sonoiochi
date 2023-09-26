@@ -14,42 +14,72 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FLASH_ATTENTION_FUSION_H_
-#define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FLASH_ATTENTION_FUSION_H_
+#ifndef MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FLASH_ATTENTION_BASE_FUSION_H_
+#define MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FLASH_ATTENTION_BASE_FUSION_H_
 
 #include <string>
 #include <memory>
-#include "tools/optimizer/common/pattern_process_pass_extends.h"
-
+#include <vector>
+#include <unordered_map>
+#include "tools/optimizer/common/multiple_pattern_process_pass.h"
 namespace mindspore {
 namespace opt {
-class FlashAttentionFusion : public LitePatternProcessPass {
+/*
+ *
+ * --------------------------------------------------------------------------------------------------------
+ *  Pattern 1:                                      |   Pattern 2:
+ *    transpose input[0] is input[K] -> transpose   |     transpose input[0] is input[K] -> transpose
+ *      matmul  input[0] is input[Q] ->   matmul    |       matmul  input[0] is input[Q] ->   matmul
+ *                                         mul      |                                          mul
+ *                                        cast      |                                        softMax
+ *                                       softMax    |                                         cast
+ *                                        cast      |       matmul  input[0] is input[V] ->  matmul
+ *      matmul  input[0] is input[V] ->  matmul     |
+ * --------------------------------------------------------------------------------------------------------
+ *
+ */
+class FlashAttentionFusion : public MultiplePatternProcessPass {
  public:
-  explicit FlashAttentionFusion(bool multigraph = true, const std::string &name = "FlashAttentionFusion")
-      : LitePatternProcessPass(name, multigraph) {}
+  explicit FlashAttentionFusion(const std::string &name = "FlashAttentionFusion", bool multigraph = true)
+      : MultiplePatternProcessPass(name, multigraph) {}
 
   ~FlashAttentionFusion() override = default;
 
-  const BaseRef DefinePattern() const override;
+  std::unordered_map<std::string, VectorRef> DefinePatterns() const override;
 
-  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &node, const EquivPtr &equiv) const override;
+  AnfNodePtr Process(const std::string &, const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
  private:
-  bool InitVar() const;
-  bool CheckBatchMatmulTranspose(const CNodePtr &batchmm_cnode, const bool expected_transpose_a,
-                                 const bool expected_transpose_b) const;
-  bool CheckInputShape(const CNodePtr &cnode, const uint32_t input_index, const uint32_t expected_rank_num,
-                       const uint32_t expected_seq_len) const;
-  CNodePtr CreateFlashAttentionNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                    const EquivPtr &equiv) const;
+  CNodePtr CreatePromptFlashAttentionCnodeForBNSD(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                                  const AnfNodePtr &q, const AnfNodePtr &k, const AnfNodePtr &v,
+                                                  const AnfNodePtr &atten_mask, int64_t num_heads, int64_t next_token,
+                                                  float scale_value) const;
 
- protected:
-  mutable VarPtr input_0_batchmm_qk_ = nullptr;
-  mutable VarPtr input_1_batchmm_qk_ = nullptr;
-  mutable VarPtr input_1_batchmm_sv_ = nullptr;
-  mutable VarPtr input_0_mul_ = nullptr;
-  mutable bool has_add_cast_ = false;
+  CNodePtr CreatePromptFlashAttentionCnodeForBSH(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                                 const AnfNodePtr &q, const AnfNodePtr &k, const AnfNodePtr &v,
+                                                 const AnfNodePtr &atten_mask, int64_t num_heads, int64_t next_token,
+                                                 float scale_value) const;
+
+  CNodePtr CreateIncreFlashAttentionCnodeForBNSD(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                                 const AnfNodePtr &q, const AnfNodePtr &k, const AnfNodePtr &v,
+                                                 const AnfNodePtr &atten_mask, int64_t num_heads, int64_t next_token,
+                                                 float scale_value) const;
+
+  CNodePtr CreateFlashAttentionNodeForSD(const std::string &pattern_name, const FuncGraphPtr &func_graph,
+                                         const AnfNodePtr &node, const EquivPtr &equiv) const;
+  CNodePtr CreateFlashAttentionNodeForPg(const std::string &pattern_name, const FuncGraphPtr &func_graph,
+                                         const AnfNodePtr &node, const EquivPtr &equiv) const;
+  CNodePtr CreateFlashAttentionNodeForLLAMAPatternV1(const std::string &pattern_name, const FuncGraphPtr &func_graph,
+                                                     const AnfNodePtr &node, const EquivPtr &equiv) const;
+  CNodePtr CreateFlashAttentionNodeForLLAMAPatternV2(const std::string &pattern_name, const FuncGraphPtr &func_graph,
+                                                     const AnfNodePtr &node, const EquivPtr &equiv) const;
+
+  const VectorRef DefineFlashAttentionPatternForSDBNSD() const;
+  const VectorRef DefineFlashAttentionPatternForSDBSH() const;
+  const VectorRef DefineFlashAttentionPatternForPg() const;
+  const VectorRef DefineFlashAttentionPatternForLLAMAPatternV1() const;
+  const VectorRef DefineFlashAttentionPatternForLLAMAPatternV2() const;
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FLASH_ATTENTION_FUSION_H_
+#endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_FLASH_ATTENTION_BASE_FUSION_H_

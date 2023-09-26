@@ -77,13 +77,20 @@ void ModifyOutputAndCallerToMap(const CNodePtr &cnode, const FuncGraphPtr &fg,
   MS_EXCEPTION_IF_NULL(out_caller_map);
   auto inputs = cnode->inputs();
   if (common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
-    auto partial_node = dyn_cast<CNode>(inputs.at(kSwitchBranchIndex));
-    MS_EXCEPTION_IF_NULL(partial_node);
-    const auto &partial_inputs = partial_node->inputs();
-    if (!IsPrimitive(partial_inputs.at(0), prim::kPrimPartial)) {
-      MS_LOG(EXCEPTION) << "Invalid switch node: " << cnode->DebugString();
+    FuncGraphPtr switch_subgraph = nullptr;
+    const auto &node = inputs.at(kSwitchBranchIndex);
+    if (node->isa<CNode>()) {
+      auto partial_node = dyn_cast<CNode>(node);
+      const auto &partial_inputs = partial_node->inputs();
+      if (!IsPrimitive(partial_inputs.at(0), prim::kPrimPartial)) {
+        MS_LOG(EXCEPTION) << "Invalid switch node: " << cnode->DebugString();
+      }
+      switch_subgraph = GetValueNode<FuncGraphPtr>(partial_inputs.at(kPartialArgsIndex));
+    } else if (node->isa<ValueNode>()) {
+      switch_subgraph = GetValueNode<FuncGraphPtr>(node);
+    } else {
+      MS_LOG(EXCEPTION) << "Get unknown cnode: " << cnode->DebugString();
     }
-    auto switch_subgraph = GetValueNode<FuncGraphPtr>(partial_inputs.at(kPartialArgsIndex));
     MS_EXCEPTION_IF_NULL(switch_subgraph);
     if (is_add) {
       (void)(*out_caller_map)[switch_subgraph->output()].insert(cnode);
@@ -143,6 +150,10 @@ std::string GetCNodeKey(const AnfNodePtr &node) {
   }
 }
 
+bool IsNeedUnfoldSubGraph(const FuncGraphPtr &func_graph) {
+  return !func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL) && !func_graph->has_flag(kFlagJitCallGraph);
+}
+
 void GenIndex(const FuncGraphPtr &func_graph, const FuncGraphIndexPtr &func_graph_index) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(func_graph_index);
@@ -188,7 +199,7 @@ void GenIndex(const FuncGraphPtr &func_graph, const FuncGraphIndexPtr &func_grap
     if (IsValueNode<FuncGraph>(node)) {
       auto const_func_graph = GetValueNode<FuncGraphPtr>(node);
       MS_EXCEPTION_IF_NULL(const_func_graph);
-      if (!const_func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
+      if (IsNeedUnfoldSubGraph(const_func_graph)) {
         (void)todo.emplace_back(const_func_graph->output(), const_func_graph);
       }
     } else if (node->isa<CNode>()) {
@@ -332,7 +343,7 @@ bool NodePass::ProcessPass(const FuncGraphPtr &func_graph, const FuncGraphManage
     if (new_node && IsValueNode<FuncGraph>(new_node)) {
       auto const_func_graph = GetValueNode<FuncGraphPtr>(new_node);
       MS_EXCEPTION_IF_NULL(const_func_graph);
-      if (!const_func_graph->has_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)) {
+      if (IsNeedUnfoldSubGraph(const_func_graph)) {
         (void)todo.emplace_back(const_func_graph->output(), const_func_graph);
       }
     } else if (new_node && new_node->isa<CNode>()) {
@@ -365,10 +376,11 @@ bool NodePass::Run(const FuncGraphPtr &func_graph) {
     return ProcessFastPass(func_graph, func_graph_index);
   }
   if (func_graph_index->has_gen_index()) {
-    auto ret = MustExistPrimitiveName();
+    const auto &ret = MustExistPrimitiveName();
     for (const auto &primtive_name : ret) {
-      auto cnode_iter = func_graph_index->name_to_cnode_.find(primtive_name);
+      const auto cnode_iter = func_graph_index->name_to_cnode_.find(primtive_name);
       if (cnode_iter == func_graph_index->name_to_cnode_.end()) {
+        MS_LOG(INFO) << "Prim " << primtive_name << " not exist in name to cnode";
         return false;
       }
     }

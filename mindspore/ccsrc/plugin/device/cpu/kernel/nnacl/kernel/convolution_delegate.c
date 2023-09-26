@@ -219,7 +219,6 @@ int ConvolutionDelegateResize(struct KernelBase *self) {
     (void)ConvBaseUpdateComputeInfo(convolution_delegate->convolution_);
     int ret = convolution_delegate->convolution_->base_.Prepare(&convolution_delegate->convolution_->base_);
     if (ret != NNACL_OK) {
-      self->Release(self);
       return ret;
     }
   }
@@ -227,7 +226,6 @@ int ConvolutionDelegateResize(struct KernelBase *self) {
   (void)ConvBaseUpdateComputeInfo(convolution_delegate->convolution_);
   int ret = convolution_delegate->convolution_->base_.Resize(&convolution_delegate->convolution_->base_);
   if (ret != NNACL_OK) {
-    self->Release(self);
     return ret;
   }
 
@@ -336,6 +334,7 @@ KernelBase *CreateConvolutionDepthwise(ConvParameter *conv_param) {
 
 KernelBase *CreateConv2DFusion(OpParameter *param, int data_type) {
   ConvParameter *conv_param = (ConvParameter *)param;
+  conv_param->thread_num_ = param->thread_num_;
   KernelBase *kernel;
   if (conv_param->group_ == 1) {
     kernel = CreateConvlutionDelegate(conv_param);
@@ -343,6 +342,10 @@ KernelBase *CreateConv2DFusion(OpParameter *param, int data_type) {
     kernel = CreateConvolutionDepthwise(conv_param);
   } else {
     kernel = CreateGroupConvolution(conv_param, data_type);
+  }
+
+  if (kernel == NULL) {
+    return NULL;
   }
 
   ConvolutionBaseStruct *conv = (ConvolutionBaseStruct *)kernel;

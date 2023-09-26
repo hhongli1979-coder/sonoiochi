@@ -583,6 +583,7 @@ constexpr char LIN_SPACE[] = "LinSpace";
 constexpr char SORT[] = "SORT";
 constexpr char FILLV2[] = "FillV2";
 constexpr char WKV[] = "WKV";
+constexpr char MOE_FFN[] = "MoeFFN";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
@@ -593,6 +594,10 @@ constexpr char SRC_RANK[] = "src_rank";
 constexpr char PIPELINE_PARAM[] = "pipeline_param";
 constexpr char PIPELINE_END[] = "pipeline_end";
 constexpr char PIPELINE_BEGIN[] = "pipeline_begin";
+constexpr char SEGMENT[] = "segment";
+constexpr char SEGMENT_MAX[] = "segment_max";
+constexpr char BACKWARD_MICRO_END[] = "backward_micro_end";
+constexpr char FORWARD_END[] = "forward_end";
 constexpr char SLICE_INDEX[] = "slice_index";
 constexpr char MAIN_GRAPH[] = "main_graph";
 constexpr char SR_TAG[] = "sr_tag";

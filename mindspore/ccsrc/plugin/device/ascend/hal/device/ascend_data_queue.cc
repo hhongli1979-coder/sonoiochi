@@ -20,11 +20,15 @@
 #include <utility>
 #include "graph/def_types.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
+#include "include/common/utils/python_adapter.h"
 #include "utils/log_adapter.h"
 #include "ops/structure_op_name.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "plugin/device/ascend/hal/device/ascend_kernel_runtime.h"
+#include "runtime/device/kernel_runtime.h"
+#include "runtime/device/kernel_runtime_manager.h"
 #include "include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"
+#include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
+#include "acl/acl_rt.h"
 
 namespace mindspore {
 namespace device {
@@ -64,7 +68,7 @@ bool GetAclDataType(const std::string &str_type, aclDataType *acl_type) {
 }
 
 void CheckRtRetWithError(rtError_t error, const std::string &msg) {
-  if (error != RT_ERROR_NONE) {
+  if (error != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Rt error: " << msg << " | Error number: " << error;
   }
 }
@@ -141,8 +145,8 @@ bool IsClosed() {
 AscendDataQueueDynamic::AscendDataQueueDynamic(const std::string &channel_name, const size_t capacity)
     : DataQueue(channel_name, capacity), stream_(nullptr), node_info_(nullptr) {
   auto context_key = device_context_->device_context_key();
-  auto runtime_instance = dynamic_cast<ascend::AscendKernelRuntime *>(
-    device::KernelRuntimeManager::Instance().GetKernelRuntime(context_key.device_name_, context_key.device_id_));
+  auto runtime_instance =
+    device::KernelRuntimeManager::Instance().GetKernelRuntime(context_key.device_name_, context_key.device_id_);
   node_info_ = std::make_unique<NodeInfo[]>(capacity);
   stream_ = runtime_instance->compute_stream();
 }
@@ -159,11 +163,12 @@ DataQueueStatus AscendDataQueueDynamic::Push(std::vector<DataQueueItem> data) {
       MS_LOG(ERROR) << "Allocate device memory of data queue failed";
     }
     CheckRtRetWithError(
-      rtMemcpyAsync(addr, item.data_len, item.data_ptr, item.data_len, RT_MEMCPY_HOST_TO_DEVICE, stream_),
+      aclrtMemcpyAsync(addr, item.data_len, item.data_ptr, item.data_len, ACL_MEMCPY_HOST_TO_DEVICE, stream_),
       "Rt Memcpy Error");
     item.device_addr = addr;
   }
-  CheckRtRetWithError(rtStreamSynchronize(stream_), "Call runtime rtStreamSynchronize failed");
+  CheckRtRetWithError(aclrtSynchronizeStreamWithTimeout(stream_, -1),
+                      "Call runtime aclrtSynchronizeStreamWithTimeout failed");
   node_info_[tail_].data_ = std::move(data);
   tail_ = (tail_ + 1) % (capacity_);
   ++size_;
@@ -297,11 +302,6 @@ DataQueueStatus AscendTdtQueue::Push(std::vector<DataQueueItem> data) {
     acltdtDataItem *item0 = acltdtGetDataItem(acl_dataset, 0);
     std::string item_type;
     ParseType(acltdtGetDataTypeFromItem(item0), &item_type);
-    if (!ps::PsDataPrefetch::GetInstance().PrefetchData(channel_name_, acltdtGetDataAddrFromItem(item0),
-                                                        acltdtGetDataSizeFromItem(item0), item_type)) {
-      MS_LOG(ERROR) << "PrefetchData failed in when pre-processing sending data.";
-      return DataQueueStatus::INTERNAL_ERROR;
-    }
   }
   auto status = acltdtSendTensor(acl_handle_, acl_dataset, -1);
   DestroyAclDataset(acl_dataset);
@@ -445,9 +445,9 @@ DataQueueStatus AscendHostQueue::Push(std::vector<DataQueueItem> data) {
 }
 
 bool AscendHostQueue::HostQueueInit() {
-  auto rt_ret = rtSetDevice(device_id_);
+  auto rt_ret = aclrtSetDevice(device_id_);
   if (rt_ret != ACL_RT_SUCCESS) {
-    MS_LOG(ERROR) << "call rtSetDevice failed, ret = " << rt_ret;
+    MS_LOG(ERROR) << "call aclrtSetDevice failed, ret = " << rt_ret;
     return false;
   }
 
@@ -540,9 +540,9 @@ bool AscendHostQueue::LaunchTensor2MBuff(const std::vector<DataQueueItem> &data,
 bool AscendHostQueue::EnqueueData(void *buff, bool *need_resend) {
   MS_EXCEPTION_IF_NULL(need_resend);
   *need_resend = false;
-  auto rt_error = rtSetDevice(device_id_);
+  auto rt_error = aclrtSetDevice(device_id_);
   if (rt_error != ACL_RT_SUCCESS) {
-    MS_LOG(ERROR) << "call rtSetDevice device failed, ret=" << rt_error;
+    MS_LOG(ERROR) << "call aclrtSetDevice device failed, ret=" << rt_error;
     return false;
   }
   rt_error = rtMemQueueEnQueue(device_id_, queue_id_, buff);

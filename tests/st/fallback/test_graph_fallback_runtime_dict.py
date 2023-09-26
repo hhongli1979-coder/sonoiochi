@@ -19,11 +19,12 @@ import mindspore as ms
 from mindspore.common.initializer import TruncatedNormal
 from mindspore import ops, Parameter, Tensor
 import mindspore.common.dtype as mstype
+from mindspore.nn import Cell
 
 ms.set_context(mode=ms.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -46,7 +47,7 @@ def test_dict_return_1():
     assert out == {'y': 'a'}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -66,7 +67,7 @@ def test_return_empty_dict_pyexecute():
     assert x == {}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -90,7 +91,7 @@ def test_dict_return_2():
     assert out == {'a': ms.Tensor(np.array(1), ms.int64)}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -114,7 +115,7 @@ def test_dict_get_2():
     assert out == {'a': ms.Tensor(np.array(1), ms.int64), 'b': 'hello', 'c': 'world'}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -138,7 +139,7 @@ def test_dict_get_3():
     assert out == {'y': ms.Tensor(np.array(1), ms.int64), 'a': 'a', 'b': 'c'}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -190,7 +191,7 @@ def test_multiple_return_contains_dict_2():
     assert out[1][1] == (1, 2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -351,7 +352,7 @@ def test_net_dict_1_grad():
     assert np.all(outputs.asnumpy() == np.zeros((64, 1, 32, 32)))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -402,7 +403,7 @@ def test_net_dict_2():
     assert outputs['fc'].shape == (64, 10)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -483,7 +484,7 @@ def test_net_dict_2_grad():
     assert np.allclose(outputs1.asnumpy(), outputs2.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -509,8 +510,7 @@ def test_return_nested_dict1():
     assert out == {'a': None, 'b': {'a': {'c': 1}}}
 
 
-@pytest.mark.skip(reason="List object can not pass PyExecute output.")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -536,7 +536,7 @@ def test_return_nested_dict2():
     assert out == {'a': None, 'b': [1, 2, {'a': 1}]}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -562,8 +562,7 @@ def test_return_nested_dict3():
     assert out == {'a': None, 'b': (1, 2, {'a': 1})}
 
 
-@pytest.mark.skip('Not support list to PyExecute yet.')
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -615,7 +614,7 @@ def test_nested_dict_with_parameter():
     assert out2 == 2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -643,7 +642,7 @@ def test_return_nested_dict_with_parameter1():
 
 
 @pytest.mark.skip('Not support list to PyExecute yet.')
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -670,7 +669,7 @@ def test_return_nested_dict_with_parameter2():
     assert out == [{'params': [net.x, net.y], 'a': 1, 'b': False}, {'params': net.x, 'a': 2}]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -700,7 +699,7 @@ def test_nested_dict_with_parameter_constant1():
     assert out2 == 2
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -730,7 +729,7 @@ def test_nested_dict_with_parameter_constant2():
     assert out2 == net.x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -757,7 +756,7 @@ def test_return_nested_dict_with_parameter_constant1():
     assert out == [{'params': (net.x, net.y), 'a': 1, 'b': False}, {'params': net.x, 'a': 2}]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -784,7 +783,7 @@ def test_return_nested_dict_with_parameter_constant2():
     assert out == [{'params': [net.x, net.y], 'a': 1, 'b': False}, {'params': net.x, 'a': 2}]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -811,7 +810,7 @@ def test_return_nested_dict_with_parameter_constant3():
     assert out == {'params': (net.x, net.y), 'a': 1, 'b': {'params': net.x, 'a': 2}}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -838,7 +837,7 @@ def test_return_nested_dict_with_parameter_constant4():
     assert out == {'params': [net.x, net.y], 'a': 1, 'b': {'params': net.x, 'a': 2}}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -862,7 +861,7 @@ def test_return_dict_with_dict_values():
     assert out['x'] == x
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -934,7 +933,7 @@ def test_return_dict_in_if_else():
     assert out == {"cba": x, "number": [3, 2, 1]}
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -1045,3 +1044,43 @@ def test_return_dict_with_string_input_grad():
     x = Tensor(2)
     out = ops.grad(dict_net, grad_position=(0, 1))(x, "a")
     assert out == Tensor(1)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_return_dict_with_different_size_branch():
+    """
+    Feature: Support dict return.
+    Description: The if and else branch return dict of different size.
+    Expectation: Return the correct dict.
+    """
+    class InnerNet(Cell):
+        def construct(self, x, y):
+            return [x, y]
+
+    class DictNet(Cell):
+        def __init__(self):
+            super().__init__()
+            self.obj = InnerNet()
+
+        def construct(self, z):
+            x = [1, 2, 3]
+            y = [4, 5, 6]
+            if z >= 0:
+                ret = {k: v for k, v in zip(x, y)}
+            else:
+                d = [[i, sum(self.obj(x, y)[i])] for i in range(2)]
+                ret = {k: v for k, v in d}
+            return ret
+
+    ms_net = DictNet()
+    z = Tensor(0)
+    ms_out = ms_net(z)
+    assert ms_out == {1: 4, 2: 5, 3: 6}
+
+    z = Tensor(-1)
+    ms_out = ms_net(z)
+    assert ms_out == {0: 6, 1: 15}

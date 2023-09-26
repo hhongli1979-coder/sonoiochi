@@ -32,6 +32,7 @@ namespace ops {
 namespace {
 abstract::ShapePtr SparseSoftmaxCrossEntropyWithLogitsInferShape(const PrimitivePtr &primitive,
                                                                  const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
   auto features_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
   auto labels_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
   if (!IsDynamic(features_shape) && !IsDynamic(labels_shape)) {
@@ -62,11 +63,13 @@ abstract::ShapePtr SparseSoftmaxCrossEntropyWithLogitsInferShape(const Primitive
 
 TypePtr SparseSoftmaxCrossEntropyWithLogitsInferType(const PrimitivePtr &primitive,
                                                      const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
   auto features_type = input_args[kInputIndex0]->BuildType();
   auto labels_type = input_args[kInputIndex1]->BuildType();
   const std::set<TypePtr> valid_features_types = {kFloat16, kFloat32};
   const std::set<TypePtr> valid_labels_types = {kInt32, kInt64};
-  std::map<std::string, TypePtr> features_args, labels_args;
+  std::map<std::string, TypePtr> features_args;
+  std::map<std::string, TypePtr> labels_args;
   (void)features_args.insert({"logits_type(features_type)", features_type});
   (void)labels_args.insert({"labels_type", labels_type});
   (void)CheckAndConvertUtils::CheckTensorTypeSame(features_args, valid_features_types, primitive->name());

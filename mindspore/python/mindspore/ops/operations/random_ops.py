@@ -83,15 +83,10 @@ class TruncatedNormal(Primitive):
     Note:
         - The value of `shape` must be greater than zero. The output length can not exceed 1000000.
         - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
+          and the random seed determines the initial value of this random number. If the random seed is the same in two
           separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
+        - Using the Philox algorithm to scramble seed and seed2 to obtain random seed so that the user doesn't need
+          to worry about which seed is more important.
 
     Args:
         seed (int, optional): The operator-level random seed, used to generate random numbers,
@@ -152,15 +147,10 @@ class StandardNormal(Primitive):
 
     Note:
         - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
+          and the random seed determines the initial value of this random number. If the random seed is the same in two
           separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
+        - Using the Philox algorithm to scramble seed and seed2 to obtain random seed so that the user doesn't need
+          to worry about which seed is more important.
 
     Args:
         seed (int, optional): The operator-level random seed, used to generate random numbers,
@@ -208,15 +198,10 @@ class StandardLaplace(Primitive):
 
     Note:
         - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
+          and the random seed determines the initial value of this random number. If the random seed is the same in two
           separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
+        - Using the Philox algorithm to scramble seed and seed2 to obtain random seed so that the user doesn't need
+          to worry about which seed is more important.
 
     Args:
         seed (int, optional): The operator-level random seed, used to generate random numbers,
@@ -266,15 +251,10 @@ class RandomGamma(Primitive):
 
     Note:
         - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
+          and the random seed determines the initial value of this random number. If the random seed is the same in two
           separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
+        - Using the Philox algorithm to scramble seed and seed2 to obtain random seed so that the user doesn't need
+          to worry about which seed is more important.
 
     Args:
         seed (int, optional): The operator-level random seed, used to generate random numbers,
@@ -380,15 +360,10 @@ class Gamma(PrimitiveWithInfer):
 
     Note:
         - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
+          and the random seed determines the initial value of this random number. If the random seed is the same in two
           separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
+        - Using the Philox algorithm to scramble seed and seed2 to obtain random seed so that the user doesn't need
+          to worry about which seed is more important.
 
     Args:
         seed (int, optional): The operator-level random seed, used to generate random numbers,
@@ -468,15 +443,10 @@ class ParameterizedTruncatedNormal(Primitive):
     Note:
         - The value in tensor `min` must be strictly less than `max` at any position after broadcasting.
         - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
+          and the random seed determines the initial value of this random number. If the random seed is the same in two
           separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
+        - Using the Philox algorithm to scramble seed and seed2 to obtain random seed so that the user doesn't need
+          to worry about which seed is more important.
 
     Args:
         seed (int, optional): The operator-level random seed, used to generate random numbers,
@@ -551,15 +521,10 @@ class Poisson(PrimitiveWithInfer):
 
     Note:
         - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
+          and the random seed determines the initial value of this random number. If the random seed is the same in two
           separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
+        - Using the Philox algorithm to scramble seed and seed2 to obtain random seed so that the user doesn't need
+          to worry about which seed is more important.
 
     Args:
         seed (int, optional): The operator-level random seed, used to generate random numbers,
@@ -630,15 +595,10 @@ class RandomPoisson(Primitive):
 
     Note:
         - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
+          and the random seed determines the initial value of this random number. If the random seed is the same in two
           separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
+        - Using the Philox algorithm to scramble seed and seed2 to obtain random seed so that the user doesn't need
+          to worry about which seed is more important.
 
     Args:
         seed (int, optional): The operator-level random seed, used to generate random numbers,
@@ -705,15 +665,10 @@ class UniformInt(Primitive):
     Note:
         - The number in tensor minval must be strictly less than maxval at any position after broadcasting.
         - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
+          and the random seed determines the initial value of this random number. If the random seed is the same in two
           separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
+        - Using the Philox algorithm to scramble seed and seed2 to obtain random seed so that the user doesn't need
+          to worry about which seed is more important.
 
     Args:
         seed (int, optional): The operator-level random seed, used to generate random numbers,
@@ -769,15 +724,16 @@ class UniformReal(Primitive):
 
     Note:
         - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
+          and the random seed determines the initial value of this random number. If the random seed is the same in two
           separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
+        - Using the Philox algorithm to scramble seed and seed2 to obtain random seed so that the user doesn't need
+          to worry about which seed is more important.
+        - Currently, on the Ascend platform, `shape` as a Tensor is not supported.
+          This is supported on CPU/GPU platforms. When the input is a Tensor,
+          the supported data types are as follows:
+
+          - GPU: int32, int64.
+          - CPU: int16, int32, int64.
 
     Args:
         seed (int, optional): The operator-level random seed, used to generate random numbers,
@@ -787,7 +743,6 @@ class UniformReal(Primitive):
 
     Inputs:
         - **shape** (Union[tuple, Tensor]) - The shape of tensor to be generated. Only constant value is allowed.
-          Supported dtypes: int16, int32, int64.
 
     Outputs:
         Tensor. The shape that the input 'shape' denotes. The dtype is float32.
@@ -809,6 +764,7 @@ class UniformReal(Primitive):
         >>> print(result)
         (2, 2)
     """
+
     @prim_attr_register
     def __init__(self, seed=0, seed2=0):
         """Initialize UniformReal"""
@@ -826,15 +782,10 @@ class RandomChoiceWithMask(Primitive):
 
     Note:
         - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
+          and the random seed determines the initial value of this random number. If the random seed is the same in two
           separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
+        - Using the Philox algorithm to scramble seed and seed2 to obtain random seed so that the user doesn't need
+          to worry about which seed is more important.
 
     Args:
         count (int, optional): Number of items expected to get and the number must be greater than 0. Default: ``256`` .
@@ -850,8 +801,8 @@ class RandomChoiceWithMask(Primitive):
     Outputs:
         Two tensors, the first one is the index tensor and the other one is the mask tensor.
 
-        - **index** (Tensor) - The output shape is 2-D.
-        - **mask** (Tensor) - The output shape is 1-D.
+        - **index** (Tensor) - The output shape is 2-D, its shape is :math:`(count, rank of input_x)`.
+        - **mask** (Tensor) - The output shape is 1-D, its shape is :math:`(count)`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -945,15 +896,10 @@ class Multinomial(Primitive):
         - The rows of input do not need to sum to one (in which case we use the values as weights),
           but must be non-negative, finite and have a non-zero sum.
         - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
+          and the random seed determines the initial value of this random number. If the random seed is the same in two
           separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
+        - Using the Philox algorithm to scramble seed and seed2 to obtain random seed so that the user doesn't need
+          to worry about which seed is more important.
 
     Args:
         seed (int, optional): The operator-level random seed, used to generate random numbers,
@@ -1024,8 +970,8 @@ class MultinomialWithReplacement(Primitive):
     Inputs:
         - **x** (Tensor) - the input tensor containing the cumsum of probabilities, must be 1 or 2
           dimensions.
-        - **seed** (Tensor) - If `seed` is set to -1, and `offset` is set to 0, the random number
-          generator is seeded by a random seed. Otherwise, it is seeded by the given seed.
+        - **seed** (Tensor) - If `seed` and 'offset' are both set to 0, the random number generator
+          is seeded by a random seed. Otherwise, it is seeded by the given seed and offset.
           Supported dtype: int64.
         - **offset** (Tensor) - Offset used to avoid seed collision. Supported dtype: int64.
 
@@ -1072,7 +1018,9 @@ class UniformCandidateSampler(Primitive):
         range_max (int): The number of possible classes, must be non-negative.
         seed (int, optional): Used for random number generation, must be non-negative. If seed has a value of 0,
             the seed will be replaced with a randomly generated value. Default: ``0`` .
-        remove_accidental_hits (bool, optional): Whether accidental hit is removed. Default: ``False`` .
+        remove_accidental_hits (bool, optional): Whether accidental hit is removed.
+            Accidental hit is when one of the true classes matches one of the sample classes.
+            Set ``True`` to remove which accidentally sampling the true class as sample class. Default: ``False`` .
 
     Inputs:
         - **true_classes** (Tensor) - A Tensor. The target classes with a Tensor shape of
@@ -1126,7 +1074,6 @@ class UniformCandidateSampler(Primitive):
         Validator.check("value of seed", seed, '', 0, Validator.GE, self.name)
         self.num_sampled = num_sampled
         self.add_prim_attr("side_effect_hidden", True)
-
 
 
 class LogUniformCandidateSampler(Primitive):
@@ -1206,15 +1153,10 @@ class RandomShuffle(Primitive):
 
     Note:
         - Random seed: a set of regular random numbers can be obtained through some complex mathematical algorithms,
-          and the random seed is the initial value of this random number. If the random seed is the same in two
+          and the random seed determines the initial value of this random number. If the random seed is the same in two
           separate calls, the random number generated will not change.
-        - Global random seed and operator-level random seed are not set or both set to 0: behavior is completely random.
-        - Global random seed is set, but operator-level random seed is not set: A global random seed will splice
-          with 0 to generate random number.
-        - Global random seed is not set, operator-level random seed is set: 0
-          splices with the operator-level random seed to generate random number.
-        - Both Global random and operator-level random seed are set: the global random seed will splice with the
-          operator-level random seed to generate random number.
+        - Using the Philox algorithm to scramble seed and seed2 to obtain random seed so that the user doesn't need
+          to worry about which seed is more important.
 
     Args:
         seed (int, optional): The operator-level random seed, used to generate random numbers,

@@ -38,6 +38,12 @@ enum MsBackendPolicy {
   kMsBackendUnknown = 6,
 };
 
+enum AscendSocVersion {
+  k910AAscendVersion = 0,
+  k910BAscendVersion = 1,
+  kNotAscend = 2,
+};
+
 enum DumpLevel : int {
   kIntroductory = 1,
   kAdvanced,
@@ -50,6 +56,8 @@ enum JitSyntaxLevel : int {
   kLax,         // JIT Fallback fully enabled.
 };
 
+enum class CellReuseLevel { kNoCellReuse, kNoInline, kLazyInline };
+
 const int kGraphMode = 0;
 const int kPynativeMode = 1;
 
@@ -57,6 +65,7 @@ const char kDeviceUnDefined[] = "DeviceUnDefined";
 const char kCPUDevice[] = "CPU";
 const char kGPUDevice[] = "GPU";
 const char kAscendDevice[] = "Ascend";
+const char kAscendVM[] = "AscendVM";
 const char kDavinciInferenceDevice[] = "AscendInference";
 const char kDavinciMultiGraphInferenceDevice[] = "AscendMultiGraphInference";
 const char kGpuInferenceDevice[] = "GpuInference";
@@ -197,6 +206,8 @@ class MS_CORE_API MsContext {
   bool CanDump(const DumpLevel &level) const;
   std::string backend_policy() const;
   bool set_backend_policy(const std::string &policy);
+  std::string ascend_soc_version() const;
+  bool set_ascend_soc_version(const std::string &soc_version);
   // _comm_helper.py will try to dlopen libhccl.so, and minddata will try to dlopen libdvpp_utils.so. if load ascend
   // plugin failed on ascend environment, loading above libraries will crush the process.
   bool IsAscendPluginLoaded() const;
@@ -246,6 +257,9 @@ class MS_CORE_API MsContext {
   bool EnableAoeOnline() const;
   bool EnableAoeOffline() const;
 
+  void SetCellReuseLevel(const CellReuseLevel &level) { cell_reuse_level_ = level; }
+  enum CellReuseLevel CellReuseLevel() const { return cell_reuse_level_; }
+
  private:
   void RefreshExecutionMode();
   void RefreshMemoryOffload();
@@ -266,6 +280,7 @@ class MS_CORE_API MsContext {
 
   mutable std::vector<bool> params_read_status_;
   MsBackendPolicy backend_policy_;
+  AscendSocVersion ascend_soc_version_;
   bool default_device_target_ = true;
 
   EnvFunc set_env_ = nullptr;
@@ -273,6 +288,7 @@ class MS_CORE_API MsContext {
 
   static std::map<std::string, InitDeviceTargetAndPolicy> &InitFuncMap();
   static std::map<std::string, std::string> &PluginPathMap();
+  enum CellReuseLevel cell_reuse_level_ = CellReuseLevel::kNoCellReuse;
 };
 
 // set method implementation for type bool/int/uint32_t/float/std::string

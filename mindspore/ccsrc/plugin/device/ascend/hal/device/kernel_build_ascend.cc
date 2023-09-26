@@ -26,13 +26,16 @@
 #include "ops/conv_pool_ops.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
+#ifdef ENABLE_AKG
 #include "plugin/device/ascend/kernel/akg/akg_ascend_kernel_build.h"
+#endif
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_build.h"
 #include "plugin/device/ascend/kernel/bisheng/bisheng_kernel_build.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_build.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
+#include "plugin/device/ascend/kernel/opapi/aclnn_kernel_build.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "include/transform/graph_ir/types.h"
@@ -74,6 +77,10 @@ static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
     }
     case KernelType::ACL_KERNEL: {
       kernel_mod_ptr = kernel::AclOpBuild(anf_node);
+      break;
+    }
+    case KernelType::OPAPI_KERNEL: {
+      kernel_mod_ptr = kernel::AclnnOpBuild(anf_node);
       break;
     }
     default: {
@@ -146,10 +153,14 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
   }
   bool akg_ret = true;
   if (!akg_nodes.empty()) {
+#ifdef ENABLE_AKG
     kernel::AkgAscendKernelBuilder akg_ascend_kernel_builder;
     profiler::CollectHostInfo("Ascend", "Operator Compilation", "CreateAkgKernel_AkgAscendKernelBuild", 0, 0, 0);
     akg_ret = akg_ascend_kernel_builder.SingleOpParallelBuild(akg_nodes);
     profiler::CollectHostInfo("Ascend", "Operator Compilation", "CreateAkgKernel_AkgAscendKernelBuild", 0, 0, 1);
+#else
+    MS_LOG(EXCEPTION) << "Can not compile AKG nodes because ENABLE_AKG is not defined";
+#endif
   }
   for (const auto &anf_node : other_nodes) {
     MS_EXCEPTION_IF_NULL(anf_node);

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -50,11 +50,25 @@ int ScatterArithmeticCpuKernelMod::Resize(const BaseOperatorPtr &base_operator,
                                           const std::vector<KernelTensorPtr> &inputs,
                                           const std::vector<KernelTensorPtr> &outputs,
                                           const std::map<uint32_t, tensor::TensorPtr> &) {
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kScatterArithmeticInputsNum, kernel_name_);
   if (int ret = KernelMod::Resize(base_operator, inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  auto input_shape = inputs[0]->GetShapeVector();
-  auto indices_shape = inputs[1]->GetShapeVector();
+  auto input_shape = inputs[kIndex0]->GetShapeVector();
+  auto indices_shape = inputs[kIndex1]->GetShapeVector();
+  auto updates_shape = inputs[kIndex2]->GetShapeVector();
+  auto input_shape_null = CheckNullInput(input_shape);
+  auto indices_shape_null = CheckNullInput(indices_shape);
+  auto updates_shape_null = CheckNullInput(updates_shape);
+  has_null_input_ = (input_shape_null || indices_shape_null || updates_shape_null);
+  if (has_null_input_) {
+    input_size_list_[kIndex0] = input_shape_null ? 0 : input_size_list_[kIndex0];
+    input_size_list_[kIndex1] = indices_shape_null ? 0 : input_size_list_[kIndex1];
+    input_size_list_[kIndex2] = updates_shape_null ? 0 : input_size_list_[kIndex2];
+    output_size_list_.clear();
+    output_size_list_.push_back(input_size_list_[kIndex0]);
+    return KRET_OK;
+  }
 
   first_dim_size_ = 1;
   if (!input_shape.empty()) {
@@ -78,6 +92,9 @@ template <typename T, typename S>
 bool ScatterArithmeticCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
                                                  const std::vector<kernel::AddressPtr> &,
                                                  const std::vector<kernel::AddressPtr> &outputs) {
+  if (has_null_input_) {
+    return true;
+  }
   static const mindspore::HashMap<std::string, std::function<void(T * a, const T *b)>> scatter_arithmetic_func_map{
     {prim::kPrimScatterMul->name(), [](T *a, const T *b) { *a *= *b; }},
     {prim::kPrimScatterDiv->name(), [](T *a, const T *b) { *a /= *b; }},
@@ -163,28 +180,48 @@ const ScatterArithmeticCpuKernelMod::ScatterSupportListType &ScatterArithmeticCp
   static const ScatterArithmeticCpuKernelMod::ScatterSupportListType func_list = {
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, kNumberTypeInt32, int32_t,
                                      int)},
+    {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeUInt32, kNumberTypeInt32, kNumberTypeUInt32, kNumberTypeUInt32,
+                                     uint32_t, int)},
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt32, kNumberTypeFloat32, kNumberTypeFloat32,
                                      float, int)},
+    {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat64, kNumberTypeInt32, kNumberTypeFloat64, kNumberTypeFloat64,
+                                     double, int)},
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt64, int64_t,
                                      int)},
+    {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeUInt64, kNumberTypeInt32, kNumberTypeUInt64, kNumberTypeUInt64,
+                                     uint64_t, int)},
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeInt8, kNumberTypeInt32, kNumberTypeInt8, kNumberTypeInt8, int8_t, int)},
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeUInt8, kNumberTypeInt32, kNumberTypeUInt8, kNumberTypeUInt8, uint8_t,
                                      int)},
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat16, kNumberTypeInt32, kNumberTypeFloat16, kNumberTypeFloat16,
                                      float16, int)},
+    {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeInt16, kNumberTypeInt32, kNumberTypeInt16, kNumberTypeInt16, int16_t,
+                                     int)},
+    {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeUInt16, kNumberTypeInt32, kNumberTypeUInt16, kNumberTypeUInt16,
+                                     uint16_t, int)},
 
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat16, kNumberTypeInt64, kNumberTypeFloat16, kNumberTypeFloat16,
                                      float16, int64_t)},
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeInt32, kNumberTypeInt64, kNumberTypeInt32, kNumberTypeInt32, int32_t,
                                      int64_t)},
+    {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeUInt32, kNumberTypeInt64, kNumberTypeUInt32, kNumberTypeUInt32,
+                                     uint32_t, int64_t)},
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeInt8, kNumberTypeInt64, kNumberTypeInt8, kNumberTypeInt8, int8_t,
                                      int64_t)},
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat32, kNumberTypeInt64, kNumberTypeFloat32, kNumberTypeFloat32,
                                      float, int64_t)},
+    {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeFloat64, kNumberTypeInt64, kNumberTypeFloat64, kNumberTypeFloat64,
+                                     double, int64_t)},
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeUInt8, kNumberTypeInt64, kNumberTypeUInt8, kNumberTypeUInt8, uint8_t,
                                      int64_t)},
     {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeInt64, kNumberTypeInt64, kNumberTypeInt64, kNumberTypeInt64, int64_t,
                                      int64_t)},
+    {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeUInt64, kNumberTypeInt64, kNumberTypeUInt64, kNumberTypeUInt64,
+                                     uint64_t, int64_t)},
+    {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeInt16, kNumberTypeInt64, kNumberTypeInt16, kNumberTypeInt16, int16_t,
+                                     int64_t)},
+    {SCATTER_ARITHMETIC_CPU_REGISTER(kNumberTypeUInt16, kNumberTypeInt64, kNumberTypeUInt16, kNumberTypeUInt16,
+                                     uint16_t, int64_t)},
   };
   return func_list;
 }

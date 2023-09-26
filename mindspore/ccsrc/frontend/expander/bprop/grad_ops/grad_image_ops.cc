@@ -50,7 +50,7 @@ REG_BPROP_BUILDER("CropAndResize").SetUnusedInputs({i3, i4}).SetBody(BODYFUNC(ib
   if (allowed_types.count(image_type->type_id()) != 0) {
     x = ib->Cast(x, kFloat32);
   }
-  auto image_size = ib->Tensor(ib->GetShape(x), kInt32);
+  auto image_size = ib->Cast(ib->Shape(x, true), TypeId::kNumberTypeInt32);
   const auto max_byte = static_cast<int64_t>(2e9);  // max bytes of image gradient
   auto dimage = ib->Emit("CropAndResizeGradImage", {dout, boxes, box_index, image_size},
                          {{"method", MakeValue(method)}, {"T", image_type}, {"max_Byte", MakeValue(max_byte)}});
@@ -163,6 +163,19 @@ REG_BPROP_BUILDER("RGBToHSV").SetBody(BODYFUNC(ib) {
   auto dh_drgb = ib->Stack({dout_r * dh_dr, dout_r * dh_dg, dout_r * dh_db}, axis);
   auto doutient_input = dv_drgb + ds_drgb + dh_drgb;
   return {doutient_input};
+});
+
+REG_BPROP_BUILDER("ResizeV2").SetUnusedInputs({i3, i4}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto roi = ib->GetInput(kIndex1);
+  auto scales = ib->GetInput(kIndex2);
+  auto sizes = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto input_size = ib->Shape(x, true);
+  auto dx = ib->Emit(
+    "ResizeV2Grad", {dout, roi, scales, input_size},
+    {{"coordinate_transformation_mode", ib->GetAttr("coordinate_transformation_mode")}, {"mode", ib->GetAttr("mode")}});
+  return {dx, ib->OutZeros(roi), ib->OutZeros(scales), ib->OutZeros(sizes)};
 });
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

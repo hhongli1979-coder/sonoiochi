@@ -47,7 +47,8 @@ class GradExecutor {
       : forward_executor_(ForwardExecutorWeakPtr(forward_executor)),
         jit_(std::make_shared<Jit>()),
         dynamic_shape_(std::make_shared<DynamicShape>()),
-        async_executor_(std::make_shared<AsyncHqueue>("grad_queue")) {}
+        bprop_queue_(std::make_shared<AsyncHqueue>("bprop_queue")),
+        assist_queue_(std::make_shared<AsyncHqueue>("assist_queue")) {}
 
   void Init();
   std::function<void(const py::object &, const py::args &)> InitGraph = [this](auto &&PH1, auto &&PH2) {
@@ -82,6 +83,7 @@ class GradExecutor {
     return top_input_args_info_;
   }
 
+  inline bool TopCellHasNotBeenCreate() const { return top_cell_ == nullptr; }
   inline void set_top_cell(TopCellInfoPtr top_cell) { top_cell_ = std::move(top_cell); }
   inline bool grad_flag() const { return grad_flag_; }
   inline void set_grad_flag(bool flag) { grad_flag_ = flag; }
@@ -90,7 +92,8 @@ class GradExecutor {
   inline bool RequiresGrad() const { return enable_grad() && grad_flag(); }
   // Construct grad graph for jit
   inline size_t custom_bprop_cell_count() const { return custom_bprop_cell_count_; }
-  inline AsyncHqueuePtr async_executor() const { return async_executor_; }
+  inline AsyncHqueuePtr bprop_queue() const { return bprop_queue_; }
+  mindspore::OrderedMap<std::string, TopCellInfoPtr> &already_run_top_cell() { return already_run_top_cell_; }
   void SetHookChanged(const py::object &cell) const;
   void GradNetInner(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                     const py::object &grad_position, const py::args &args);
@@ -117,8 +120,8 @@ class GradExecutor {
   void ClearRes();
   void AsyncClearTopCell();
   void AsyncClearAutoGradCell(const TopCellInfoPtr &top_cell);
-  void WorkerJoin() { async_executor_->WorkerJoin(); }
-  void SaveDynamicInputsCells(const py::object &cell);
+  void WorkerJoin();
+  void SaveDynamicInputsCells(const py::object &obj, const py::args &args);
   void SetTopCellDynamicAttr(const py::object &cell);
   bool use_dynamic_shape_process() const {
     if (top_cell_ == nullptr) {
@@ -141,6 +144,10 @@ class GradExecutor {
   inline bool is_cell_has_dynamic_inputs(const std::string &obj_id) const {
     return dynamic_inputs_cells_.count(obj_id) > 0;
   }
+  std::string GetAlreadyRunCellId(const std::string &obj_id) const;
+  void DispatchAssistQueueTask(std::function<void(void)> task) const;
+
+  inline bool is_high_order_top_cell() const { return top_cell_ != nullptr && top_cell_->is_high_order_top_cell(); }
 
  private:
   ForwardExecutorPtr forward() const;
@@ -155,7 +162,6 @@ class GradExecutor {
   void SetBpropGraphJitLevel(const py::object &obj) const;
   void ClearGlobalRes() const;
   void ClearGradRes();
-  std::string GetAlreadyRunCellId(const std::string &cell_id) const;
 
   // Higher derivative
   inline bool IsNestedGrad() const { return grad_order_ > 1; }
@@ -165,9 +171,10 @@ class GradExecutor {
       --grad_order_;
     }
   }
-  inline bool is_high_order_top_cell() const {
+  inline bool GetIsHighOrderTopCellFlag() const {
     return !input_args_info_stack_.empty() && IsNestedGrad() && top_cell()->grad_order() != grad_order_;
   }
+  uint32_t kernel_graph_id_for_control_flow() { return --kernel_graph_id_for_control_flow_; }
   void ClearPreTopCell(const TopCellInfoPtr &new_top_cell, bool is_need_clear_device_mem);
   bool GetTopCellDynamicFlag(const InputArgsInfoPtr &input_args_info, const std::string &obj_id_with_grad_order);
   void SwitchTopCell();
@@ -195,8 +202,8 @@ class GradExecutor {
   void CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info);
   void GetGradGraph(const autograd::GradAttr &grad_attr, const std::vector<tensor::TensorPtr> &w_args,
                     const std::vector<size_t> &p_args);
-  FuncGraphPtr GetBpropGraph(const autograd::GradAttr &grad_attr, const vector<tensor::TensorPtr> &w_args,
-                             const vector<size_t> &p_args);
+  FuncGraphPtr GetBpropGraph(const autograd::GradAttr &grad_attr, const std::vector<tensor::TensorPtr> &w_args,
+                             const std::vector<size_t> &p_args);
   std::vector<tensor::TensorPtr> GetWeightsArgs(const py::object &weights, bool *weight_param_is_tuple) const;
   std::vector<tensor::TensorPtr> GetDefaultWeights() const;
   void CheckParamShapeAndType(const ParameterPtr &param_node, const abstract::AbstractBasePtr &input_abs,
@@ -208,13 +215,15 @@ class GradExecutor {
   AnfNodePtr GetValueSequenceInput(const ValuePtr &v) const;
   AnfNodePtr CreateTupleGetItemNode(const std::string &obj_id,
                                     const std::pair<AnfNodePtr, std::vector<int64_t>> &out) const;
-  void DispatchGradQueueTask(std::function<void(void)> task) const;
-
+  void DispatchGradQueueTask(std::function<void(void)> &&task) const;
+  void WaitBpropTask() const;
+  void ClearBpropTask() const;
   bool init_{false};
   bool grad_flag_{false};
   bool enable_grad_{true};
   bool grad_is_running_{false};
   bool save_graphs_{false};
+  uint32_t kernel_graph_id_for_control_flow_{UINT32_MAX};
   size_t custom_bprop_cell_count_{0};
   size_t obj_order_{0};
   // If grad_order=1, indicate first derivative; grad_order=2, indicate second derivative; ...
@@ -236,7 +245,8 @@ class GradExecutor {
   ForwardExecutorWeakPtr forward_executor_;
   JitPtr jit_;
   DynamicShapePtr dynamic_shape_{nullptr};
-  AsyncHqueuePtr async_executor_;
+  AsyncHqueuePtr bprop_queue_;
+  AsyncHqueuePtr assist_queue_;
   std::set<std::string> dynamic_inputs_cells_;
   std::vector<TopCellInfoPtr> need_gc_top_cell_list_;
   bool forward_use_dynamic_shape_process_{false};

@@ -90,7 +90,7 @@ transform::DfGraphPtr ModelConverter::ConvertFuncGraphToAIR(const FuncGraphPtr &
 #endif
   auto converter = transform::NewConverter(anf_graph);
   std::string net_id = "0";
-  std::string checkpoint_name = "save." + net_id;
+  std::string checkpoint_name = "save_" + net_id;
   std::string compute_graph_name = anf_graph->ToString();
   auto option = options_.lock();
   if (option != nullptr && !option->GetDumpModelName().empty()) {
@@ -109,7 +109,7 @@ transform::DfGraphPtr ModelConverter::ConvertFuncGraphToAIR(const FuncGraphPtr &
   }
   (void)transform::AddGraph(anf_graph->ToString(), transform::GetComputeGraph(converter));
   if (!common::IsEnableRefMode()) {
-    std::string init_graph = "init_subgraph." + net_id;
+    std::string init_graph = "init_subgraph_" + net_id;
     (void)transform::AddGraph(init_graph, transform::GetInitGraph(converter));
   }
   (void)transform::AddGraph(BROADCAST_GRAPH_NAME, transform::GetBroadcastGraph(converter));
@@ -185,13 +185,14 @@ Status ModelConverter::SaveModel(const ge::ModelBufferData &model) const {
 Buffer ModelConverter::LoadMindIR(const FuncGraphPtr &func_graph) {
   MultiProcess multi_process;
   Buffer buffer_ret;
-  auto parent_process = [&func_graph, &buffer_ret, this](MultiProcess *multi_process) -> Status {
+  ClearCurrentRtCtx();
+  auto df_graph = ConvertFuncGraphToAIR(func_graph);
+  if (df_graph == nullptr) {
+    MS_LOG(ERROR) << "Convert FuncGraph to AscendIR failed.";
+    return buffer_ret;
+  }
+  auto parent_process = [&df_graph, &buffer_ret, this](MultiProcess *multi_process) -> Status {
     MS_EXCEPTION_IF_NULL(multi_process);
-    auto df_graph = ConvertFuncGraphToAIR(func_graph);
-    if (df_graph == nullptr) {
-      MS_LOG(ERROR) << "Convert FuncGraph to AscendIR failed.";
-      return kMCFailed;
-    }
     ge::Model model;
     ge::Buffer model_data;
     model.SetGraph(::ge::GraphUtilsEx::GetComputeGraph(*df_graph));
@@ -245,7 +246,6 @@ Buffer ModelConverter::LoadMindIR(const FuncGraphPtr &func_graph) {
     }
     return kSuccess;
   };
-  ClearCurrentRtCtx();
   auto status = multi_process.MainProcess(parent_process, child_process);
   if (status != kSuccess) {
     MS_LOG_ERROR << "Convert MindIR model to OM model failed";
@@ -255,36 +255,9 @@ Buffer ModelConverter::LoadMindIR(const FuncGraphPtr &func_graph) {
   return buffer_ret;
 }
 
-Buffer ModelConverter::LoadMindIRV2(const FuncGraphPtr &func_graph) {
-  Buffer buffer_ret;
-  auto df_graph = ConvertFuncGraphToAIR(func_graph);
-  if (df_graph == nullptr) {
-    MS_LOG(ERROR) << "Convert FuncGraph to AscendIR failed.";
-    return buffer_ret;
-  }
-  ge::Model model;
-  ge::Buffer model_data;
-  model.SetGraph(::ge::GraphUtilsEx::GetComputeGraph(*df_graph));
-  auto ge_ret = model.Save(model_data);
-  if (ge_ret != ge::SUCCESS) {
-    MS_LOG(ERROR) << "Save ge model to buffer failed.";
-    return buffer_ret;
-  }
-  buffer_ret = LoadAscendIRInner(model_data.data(), model_data.size());
-  if (buffer_ret.DataSize() == 0) {
-    MS_LOG(ERROR) << "Convert model from MindIR to OM failed";
-    return buffer_ret;
-  }
-  return buffer_ret;
-}
-
 Buffer ModelConverter::LoadAscendIRInner(const Buffer &model_data) {
-  return LoadAscendIRInner(static_cast<const uint8_t *>(model_data.Data()), model_data.DataSize());
-}
-
-Buffer ModelConverter::LoadAscendIRInner(const uint8_t *data, size_t len) {
   ge::Model load_model = ge::Model("loadmodel", "version2");
-  ge::Status ret = ge::Model::Load(data, len, load_model);
+  ge::Status ret = ge::Model::Load(static_cast<const uint8_t *>(model_data.Data()), model_data.DataSize(), load_model);
   if (ret != ge::GRAPH_SUCCESS) {
     MS_LOG(ERROR) << "Load AscendIR failed, ret = " << ret;
     return Buffer();

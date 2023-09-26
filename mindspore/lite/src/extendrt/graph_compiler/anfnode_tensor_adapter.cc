@@ -25,6 +25,7 @@
 using ShapePtr = mindspore::abstract::ShapePtr;
 using AbstractBasePtr = mindspore::abstract::AbstractBasePtr;
 using AbstractTensorPtr = mindspore::abstract::AbstractTensorPtr;
+using AbstractSequencePtr = mindspore::abstract::AbstractSequencePtr;
 
 namespace mindspore {
 namespace lite {
@@ -86,6 +87,58 @@ InferTensor *TensorAdapter::ToTensor() {
   return tensor;
 }
 
+std::vector<std::unique_ptr<InferTensor>> TensorAdapter::CreateTensorsFromAbstract(const AbstractBasePtr &abstract,
+                                                                                   Format format) {
+  if (abstract == nullptr) {
+    MS_LOG(ERROR) << "Input `abstract` is nullptr.";
+    return {};
+  }
+  std::vector<std::unique_ptr<InferTensor>> results;
+  // multi output abstract
+  if (utils::isa<AbstractSequencePtr>(abstract)) {
+    auto elements = utils::cast<AbstractSequencePtr>(abstract)->elements();
+    for (auto &element : elements) {
+      auto tensor = TensorAdapter::Convert2Tensor(element, format);
+      if (tensor == nullptr) {
+        MS_LOG(ERROR) << "Create tensor from abstract failed, abstract : " << element;
+        return {};
+      }
+      results.emplace_back(std::unique_ptr<InferTensor>(tensor));
+    }
+    return results;
+  }
+  // single output abstract
+  if (utils::isa<AbstractTensorPtr>(abstract)) {
+    auto tensor = TensorAdapter::Convert2Tensor(abstract, format);
+    if (tensor == nullptr) {
+      MS_LOG(ERROR) << "Create tensor from abstract failed, abstract : " << abstract;
+      return {};
+    }
+    results.emplace_back(std::unique_ptr<InferTensor>(tensor));
+    return results;
+  }
+  MS_LOG(ERROR) << "Unsupported abstract: " << abstract;
+  return {};
+}
+
+std::vector<InferTensor *> TensorAdapter::Convert2Tensor(const CNodePtr &cnode, Format format) {
+  if (cnode == nullptr) {
+    MS_LOG(ERROR) << "Input cnode is nullptr.";
+    return {};
+  }
+
+  auto tmp = TensorAdapter::CreateTensorsFromAbstract(cnode->abstract());
+  if (tmp.empty()) {
+    MS_LOG(ERROR) << "Create tensors from output abstract of cnode failed, cnode : " << cnode->fullname_with_scope();
+    return {};
+  }
+  std::vector<InferTensor *> results;
+  results.reserve(tmp.size());
+  std::transform(tmp.begin(), tmp.end(), std::back_inserter(results),
+                 [](std::unique_ptr<InferTensor> &tensor) { return tensor.release(); });
+  return results;
+}
+
 TensorAdapterPtr TensorAdapter::Create(const ParameterPtr &param_node, Format format) {
   if (param_node == nullptr) {
     MS_LOG(ERROR) << "Input parameter is nullptr.";
@@ -121,22 +174,9 @@ TensorAdapterPtr TensorAdapter::Create(const ParameterPtr &param_node, Format fo
     return nullptr;
   }
   adapter->compress_type_ = tensor_info->compression_type();
-  auto data_size = tensor_info->Size();
-  if (data_size > 0) {
-    adapter->data_ = malloc(data_size);
-    if (adapter->data_ == nullptr) {
-      MS_LOG(ERROR) << "malloc const tensor data failed.";
-      return nullptr;
-    }
-    auto ret = memcpy_s(adapter->data_, data_size, tensor_info->data_c(), data_size);
-    if (ret != EOK) {
-      MS_LOG(ERROR) << "memcpy const tensor data failed: " << ret;
-      free(adapter->data_);
-      return nullptr;
-    }
-    adapter->data_len_ = data_size;
-    adapter->own_data_ = true;
-  }
+  adapter->data_ = tensor_info->data_c();
+  adapter->data_len_ = tensor_info->Size();
+  adapter->own_data_ = false;
   return adapter;
 }
 
@@ -164,22 +204,9 @@ TensorAdapterPtr TensorAdapter::CreateFromTensorValueNode(const ValueNodePtr &va
     MS_LOG(ERROR) << "Value of tensor-type value-node is not a Tensor, " << value_node->fullname_with_scope();
     return nullptr;
   }
-  auto data_size = data->Size();
-  if (data_size > 0) {
-    adapter->data_ = malloc(data_size);
-    if (adapter->data_ == nullptr) {
-      MS_LOG(ERROR) << "malloc const tensor data failed.";
-      return nullptr;
-    }
-    auto ret = memcpy_s(adapter->data_, data_size, data->data_c(), data_size);
-    if (ret != EOK) {
-      MS_LOG(ERROR) << "memcpy const tensor data failed: " << ret;
-      free(adapter->data_);
-      return nullptr;
-    }
-    adapter->data_len_ = data_size;
-    adapter->own_data_ = true;
-  }
+  adapter->data_ = data->data_c();
+  adapter->data_len_ = data->Size();
+  adapter->own_data_ = false;
   return adapter;
 }
 

@@ -16,9 +16,11 @@
 
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_DEVICE_TENSOR_ASCEND910B_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_CORE_DEVICE_TENSOR_ASCEND910B_H_
+
 #include <memory>
 #include <utility>
 #include <vector>
+
 #include "include/api/status.h"
 #include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/data_type.h"
@@ -26,9 +28,6 @@
 #include "minddata/dataset/util/status.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "include/backend/device_address.h"
-#include "acl/acl.h"
-#include "aclnn/acl_meta.h"
 
 namespace mindspore {
 namespace dataset {
@@ -36,34 +35,35 @@ class Tensor;
 class DATASET_API DeviceTensorAscend910B {
  public:
   DeviceTensorAscend910B(const TensorShape &shape, const DataType &type, device::DeviceContext *device_context,
-                         const size_t &stream_id);
+                         const size_t &stream_id, bool is_hwc = true);
 
   // create device_tensor by empty
   static Status CreateDeviceTensor(const TensorShape &shape, const DataType &type,
                                    device::DeviceContext *device_context, const size_t &stream_id,
-                                   std::shared_ptr<DeviceTensorAscend910B> *out);
+                                   std::shared_ptr<DeviceTensorAscend910B> *out, bool is_hwc = true);
 
   // create device_tensor by host tensor
   static Status CreateDeviceTensor(std::shared_ptr<Tensor> tensor, device::DeviceContext *device_context,
-                                   const size_t &stream_id, std::shared_ptr<DeviceTensorAscend910B> *out);
+                                   const size_t &stream_id, std::shared_ptr<DeviceTensorAscend910B> *out,
+                                   bool is_hwc = true);
 
-  ~DeviceTensorAscend910B() = default;
+  ~DeviceTensorAscend910B();
 
   device::DeviceContext *GetDeviceContext() { return device_context_; }
 
   size_t GetStreamID() { return stream_id_; }
 
-  void SetDeviceAddress(device::DeviceAddressPtr device_address_ptr) { device_address_ptr_ = device_address_ptr; }
+  void SetDeviceAddress(void *device_address) { device_address_ = device_address; }
 
-  device::DeviceAddressPtr GetDeviceAddress() { return device_address_ptr_; }
+  void *GetDeviceAddress() { return device_address_; }
 
-  void SetDeviceTensor(aclTensor *tensor) { tensor_ = tensor; }
+  void SetDeviceTensor(void *tensor) { tensor_ = tensor; }
 
   TensorShape &GetShape() { return tensor_shape_; }
 
   DataType GetType() { return data_type_; }
 
-  aclTensor *GetDeviceTensor() { return tensor_; }
+  void *GetDeviceTensor() { return tensor_; }
 
   Status ToHostTensor(std::shared_ptr<Tensor> *host_tensor);
 
@@ -71,10 +71,11 @@ class DATASET_API DeviceTensorAscend910B {
   // Ascend910B resource
   device::DeviceContext *device_context_;
   size_t stream_id_;
-  device::DeviceAddressPtr device_address_ptr_;
-  aclTensor *tensor_;
+  void *device_address_;
+  void *tensor_;  // aclTensor
   TensorShape tensor_shape_;
   DataType data_type_;
+  bool is_hwc_;
 };
 
 }  // namespace dataset

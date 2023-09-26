@@ -8,11 +8,8 @@ mindspore.dataset.Schema
     参数：
         - **schema_file** (str) - schema文件的路径。默认值： ``None`` 。
 
-    返回：
-        schema对象，关于数据集的行列配置的策略信息。
-
     异常：
-        - **RuntimeError** - 模式文件加载失败。
+        - **RuntimeError** - schema文件加载失败。
 
     .. py:method:: add_column(name, de_type, shape=None)
 

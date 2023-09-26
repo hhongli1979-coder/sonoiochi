@@ -208,35 +208,37 @@ Status MatMul::CheckInputStrategy(const Shape &mat_a_strategy, const Shape &mat_
     if (!transpose_b_ &&
         (mat_a_strategy.at(SECOND_FROM_END(mat_a_size)) != mat_b_strategy.at(SECOND_FROM_END(mat_b_size)))) {
       // for example: mat_a_strategy:[2,4,16,8], mat_b_strategy:[4,16,32], [16] in the example
-      MS_LOG(ERROR) << name_ << ": Invalid strategy for mat_a " << mat_a_strategy << " and mat_b " << mat_b_strategy
-                    << ". The transpose_a is: " << transpose_a_ << ", and transpose_b is " << transpose_b_
-                    << ", the shard num of first input's row is " << mat_a_strategy.at(SECOND_FROM_END(mat_a_size))
-                    << ", but the shard num of second input's row is "
+      MS_LOG(ERROR) << name_ << ": Invalid strategy for mat_a " << ShapeToString(mat_a_strategy) << " and mat_b "
+                    << ShapeToString(mat_b_strategy) << ". The transpose_a is: " << transpose_a_
+                    << ", and transpose_b is " << transpose_b_ << ", the shard num of first input's row is "
+                    << mat_a_strategy.at(SECOND_FROM_END(mat_a_size)) << ", but the shard num of second input's row is "
                     << mat_b_strategy.at(SECOND_FROM_END(mat_b_size));
       return FAILED;
     } else if (transpose_b_ && (mat_a_strategy.at(SECOND_FROM_END(mat_a_size)) != mat_b_strategy.back())) {
       // for example: mat_a_strategy:[2,4,16,8], mat_b_strategy:[4,32,16], [16] in the example
-      MS_LOG(ERROR) << name_ << ": Invalid strategy for mat_a " << mat_a_strategy << " and mat_b " << mat_b_strategy
-                    << ". The transpose_a is: " << transpose_a_ << ", and transpose_b is " << transpose_b_
-                    << ", the shard num of first input's row is " << mat_a_strategy.at(SECOND_FROM_END(mat_a_size))
+      MS_LOG(ERROR) << name_ << ": Invalid strategy for mat_a " << ShapeToString(mat_a_strategy) << " and mat_b "
+                    << ShapeToString(mat_b_strategy) << ". The transpose_a is: " << transpose_a_
+                    << ", and transpose_b is " << transpose_b_ << ", the shard num of first input's row is "
+                    << mat_a_strategy.at(SECOND_FROM_END(mat_a_size))
                     << ", but the shard num of second input's column is " << mat_b_strategy.back();
       return FAILED;
     }
   } else {
     if (!transpose_b_ && (mat_a_strategy.back() != mat_b_strategy.at(SECOND_FROM_END(mat_b_size)))) {
       // for example: mat_a_strategy:[2,4,8,16], mat_b_strategy:[4,16,32], [16] in the example
-      MS_LOG(ERROR) << name_ << ": Invalid strategy for mat_a " << mat_a_strategy << " and mat_b " << mat_b_strategy
-                    << ". The transpose_a is: " << transpose_a_ << ", and transpose_b is " << transpose_b_
-                    << ", the shard num of first input's column is " << mat_a_strategy.back()
-                    << ", but the shard num of second input's row is "
+      MS_LOG(ERROR) << name_ << ": Invalid strategy for mat_a " << ShapeToString(mat_a_strategy) << " and mat_b "
+                    << ShapeToString(mat_b_strategy) << ". The transpose_a is: " << transpose_a_
+                    << ", and transpose_b is " << transpose_b_ << ", the shard num of first input's column is "
+                    << mat_a_strategy.back() << ", but the shard num of second input's row is "
                     << mat_b_strategy.at(SECOND_FROM_END(mat_b_size));
       return FAILED;
     } else if (transpose_b_ && (mat_a_strategy.back() != mat_b_strategy.back())) {
       // for example: mat_a_strategy:[2,4,8,16], mat_b_strategy:[4,32,16], [16] in the example
-      MS_LOG(ERROR) << name_ << ": Invalid strategy for mat_a " << mat_a_strategy << " and mat_b " << mat_b_strategy
-                    << ". The transpose_a is: " << transpose_a_ << ", and transpose_b is " << transpose_b_
-                    << ", the shard num of first input's column is " << mat_a_strategy.back()
-                    << ", but the shard num of second input's column is " << mat_b_strategy.back();
+      MS_LOG(ERROR) << name_ << ": Invalid strategy for mat_a " << ShapeToString(mat_a_strategy) << " and mat_b "
+                    << ShapeToString(mat_b_strategy) << ". The transpose_a is: " << transpose_a_
+                    << ", and transpose_b is " << transpose_b_ << ", the shard num of first input's column is "
+                    << mat_a_strategy.back() << ", but the shard num of second input's column is "
+                    << mat_b_strategy.back();
       return FAILED;
     }
   }
@@ -482,13 +484,13 @@ Status MatMulBase::InferTensorMap() {
 
   // handle broadcast
   for (size_t i = 0; i < mat_a_tensor_map.size(); ++i) {
-    if (inputs_shape_[0][i] <= 1) {
+    if (inputs_shape_[0][i] == 1) {
       mat_a_tensor_map[i] = MAP_NONE;
     }
   }
 
   for (size_t j = 0; j < mat_b_tensor_map.size(); ++j) {
-    if (inputs_shape_[1][j] <= 1) {
+    if (inputs_shape_[1][j] == 1) {
       mat_b_tensor_map[j] = MAP_NONE;
     }
   }
@@ -519,7 +521,9 @@ Status MatMulBase::InferTensorLayout(TensorLayouts *inputs_layout, TensorLayouts
     }
   }
 
-  TensorLayout mat_a_layout, mat_b_layout, output_layout;
+  TensorLayout mat_a_layout;
+  TensorLayout mat_b_layout;
+  TensorLayout output_layout;
   if ((mat_a_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[0], inputs_shape_[0]) != SUCCESS) ||
       (mat_b_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[1], inputs_shape_[1]) != SUCCESS) ||
       (output_layout.InitFromVector(out_dev_matrix_shape_, outputs_tensor_map_[0], outputs_shape_[0]) != SUCCESS)) {

@@ -3,7 +3,7 @@ import platform
 import pytest
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_julia():
@@ -12,7 +12,6 @@ def test_julia():
     Description: run julia_cases
     Expectation: res == 0
     """
-    os.environ['MS_AUTO_DYNAMIC_SHAPE_ENABLE'] = "0"
     system = platform.system()
     machine = platform.machine()
     if system != 'Linux' or machine != 'x86_64':

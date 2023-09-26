@@ -18,7 +18,6 @@ import os
 import ast
 import sys
 import inspect
-import astunparse
 
 from mindspore import log as logger
 from mindspore.nn import Cell, SequentialCell
@@ -37,6 +36,12 @@ from mindspore.rewrite.ast_transformers.flatten_recursive_stmt import FlattenRec
 from mindspore.rewrite.ast_helpers import AstReplacer
 from ..common import error_str
 
+if sys.version_info >= (3, 9):
+    import ast as astunparse # pylint: disable=reimported, ungrouped-imports
+else:
+    import astunparse
+
+CELL_CONTAINER_WHITE_LIST = [SequentialCell,]
 
 class AssignParser(Parser):
     """Parse ast.Assign in construct function to node of SymbolTree."""
@@ -236,7 +241,7 @@ class AssignParser(Parser):
                 if not isinstance(single_target, ScopedValue) and not isinstance(single_target.value, str):
                     raise RuntimeError(f"For MindSpore Rewrite, only support str target in tuple, but got type "
                                        f"{type(single_target).__name__}")
-                if single_target.type == ValueType.StringValue:
+                if single_target.type == ValueType.ConstantValue and isinstance(single_target.value, str):
                     single_target.type = ValueType.NamingValue
                 targets.append(single_target)
         else:
@@ -267,8 +272,10 @@ class AssignParser(Parser):
         sub_net_opt_name = sub_tree.get_opt_cls_name()
         # Add .to_float(mindspore.float16) if origin subnet has this attribute
         new_code = f"{func_scope}.{func_name} = {sub_net_opt_name}({func_scope}.{func_name})"
-        if hasattr(sub_net_obj, "to_float_fp16") and sub_net_obj.to_float_fp16:
+        if hasattr(sub_net_obj, "fp16") and sub_net_obj.fp16:
             new_code = f"{new_code}.to_float(mindspore.float16)"
+        elif hasattr(sub_net_obj, "bf16") and sub_net_obj.bf16:
+            new_code = f"{new_code}.to_float(mindspore.bfloat16)"
         new_ast = ast.parse(new_code).body[0]
         init_func_ast.body.append(new_ast)
 
@@ -371,7 +378,7 @@ class AssignParser(Parser):
                 ast_root: ast.Module = ast.parse(source_code)
                 stree.get_external_ast().append(ast_root.body[0])
                 return func, ast_root.body[0]
-        logger.warning(f"Cannot get ast of function {func_name} from {file_path}.")
+        logger.info(f"Cannot get ast of function {func_name} from {file_path}.")
         return None, None
 
     def _process_internal_function(self, stree: SymbolTree, func_name):
@@ -390,7 +397,7 @@ class AssignParser(Parser):
         node = CallFunction(targets, func_scope_name, args, kwargs, node_name, ast_assign, ast_functiondef,
                             stree, instance)
         # expand ast codes
-        ast_functiondef = FlattenRecursiveStmt().transform(ast_functiondef, [func_scope_name.value])
+        ast_functiondef = FlattenRecursiveStmt().transform(ast_functiondef, [func_scope_name.value], stree)
         # parse ast codes into CallFunction Node
         parser = ParserRegister.instance().get_parser(ast.FunctionDef)
         parser.process(stree, ast_functiondef, node_manager=node)
@@ -448,7 +455,7 @@ class AssignParser(Parser):
                 node = Node.inner_create_call_function(func_name, ast_assign, func_name, func_inst, targets,
                                                        call_args, call_kwargs)
             return node
-        if isinstance(func_inst, SequentialCell):
+        if isinstance(func_inst, tuple(CELL_CONTAINER_WHITE_LIST)):
             node = AssignParser.cell_container_process(ast_assign, stree, targets, func_scope_name, call_args,
                                                        call_kwargs, func_name, func_inst)
             return node
@@ -599,8 +606,8 @@ class AssignParser(Parser):
                                                     args, {}, "tuple")
                     stree.append_origin_field(node_, node_manager)
                 else:
-                    logger.warning(f"some elements in Tuple of assign({astunparse.unparse(node)}) are not supported "
-                                   "in rewrite, fallback to python")
+                    logger.info(f"some elements in Tuple of assign({astunparse.unparse(node)}) are not supported "
+                                "in rewrite, fallback to python")
                     stree.try_append_python_node(node, node, node_manager)
             elif isinstance(value, (ast.List, ast.Dict)):
                 # add these as callmethod node if necessary

@@ -132,7 +132,13 @@ std::string TbeUtils::GetOpDebugLevel() {
   std::string op_debug_level = std::to_string(OP_DEBUG_LEVEL_3);
   auto env_level = common::GetEnv(kCOMPILER_OP_LEVEL);
   if (!env_level.empty()) {
-    if (!TbeUtils::IsOneOf(value_ranges, std::stoul(env_level.c_str()))) {
+    uint64_t num_env_level;
+    try {
+      num_env_level = std::stoul(env_level.c_str());
+    } catch (const std::exception &e) {
+      MS_LOG(EXCEPTION) << "Invalid argument: " << e.what() << " when parse " << env_level;
+    }
+    if (!TbeUtils::IsOneOf(value_ranges, num_env_level)) {
       MS_LOG(WARNING) << "Invalid environment variable '" << kCOMPILER_OP_LEVEL << "': " << env_level
                       << ", the value should be in [0, 1, 2, 3, 4], now using the default value 3."
                          "Get more detail info at https://www.mindspore.cn/docs/zh-CN/master/note/env_var_list.html";
@@ -258,6 +264,10 @@ void TbeUtils::LoadCache() {
   static bool has_load = false;
   if (!has_load) {
     auto bin_map = KernelMeta::GetInstance();
+    if (bin_map == nullptr) {
+      MS_LOG(INFO) << "Kernel cache is invalid.";
+      return;
+    }
     auto config_path = TbeUtils::GetOpDebugPath();
     auto path = config_path + kCceKernelMeta;
     if (!bin_map->ReadIndex(path)) {
@@ -275,7 +285,7 @@ void TbeUtils::LoadCache() {
 void TbeUtils::UpdateCache(const std::string &kernel_name) {
   KernelMeta *bin_map = KernelMeta::GetInstance();
   if (bin_map == nullptr) {
-    MS_LOG(INFO) << "kernel cache is invalid.";
+    MS_LOG(INFO) << "Kernel cache is invalid.";
     return;
   }
   return bin_map->UpdateCache(kernel_name);
@@ -284,7 +294,10 @@ void TbeUtils::UpdateCache(const std::string &kernel_name) {
 KernelPackPtr TbeUtils::SearchCache(const std::string &kernel_name, const bool is_akg) {
   // search cache.
   KernelMeta *bin_map = KernelMeta::GetInstance();
-  MS_EXCEPTION_IF_NULL(bin_map);
+  if (bin_map == nullptr) {
+    MS_LOG(DEBUG) << "Kernel cache is invalid.";
+    return nullptr;
+  }
   return bin_map->GetKernelPack(kernel_name, is_akg);
 }
 
@@ -406,7 +419,7 @@ KernelMeta *KernelMeta::GetInstance() {
 bool KernelMeta::ReadIndex(const std::string &bin_dir) {
   DIR *dir = opendir(bin_dir.c_str());
   if (dir == nullptr) {
-    auto ret = mkdir(bin_dir.c_str(), S_IRWXG | S_IRWXU);
+    auto ret = mkdir(bin_dir.c_str(), S_IRWXU);
     if (ret != 0) {
       MS_LOG(INFO) << "kernel dir: " << bin_dir << "not exist";
       return false;

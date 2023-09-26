@@ -66,12 +66,6 @@ struct PyExecuteUserDataCatcherRegister {
 }  // namespace pyexecute_user_data_catcher
 }  // namespace abstract
 
-static py::object CallPythonGetGlobalParams() {
-  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-  constexpr auto python_get_dict = "get_global_params";
-  return python_adapter::CallPyModFn(mod, python_get_dict);
-}
-
 bool ContainStubTensor(const py::object &obj) {
   if (py::isinstance<py::list>(obj)) {
     auto list_obj = py::cast<py::list>(obj);
@@ -90,6 +84,24 @@ bool ContainStubTensor(const py::object &obj) {
     });
   }
   return IsStubTensor(obj);
+}
+
+abstract::AbstractBasePtr GenerateAbstractFromPyObject(const py::object &obj) {
+  // This function will be moved to runtime compile pass later.
+  static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST_DICT_INPLACE") != "0";
+  if (!allow_inplace_ops) {
+    return nullptr;
+  }
+  // obj is tuple will add later.
+  if (py::isinstance<py::list>(obj)) {
+    ValuePtr converted_res = nullptr;
+    bool converted = parse::ConvertData(obj, &converted_res);
+    if (converted) {
+      auto ret_list = converted_res->ToAbstract();
+      return fallback::GenerateAbstractSequence(ret_list->BuildShape(), ret_list->BuildType(), false);
+    }
+  }
+  return nullptr;
 }
 
 class PyExecuteInitializer {
@@ -156,9 +168,8 @@ class PyExecuteInitializer {
       }
     }
     const auto &py_script = py::str(script_str->value());
-    const auto &global_dict = CallPythonGetGlobalParams();
     auto params = py::tuple(number_two);
-    params[0] = global_dict;
+    params[0] = py::dict();
     params[1] = local_dict;
     MS_LOG(DEBUG) << "Python script: " << py_script << ", local_dict: " << local_dict;
     try {
@@ -174,18 +185,10 @@ class PyExecuteInitializer {
         const auto &infer_shape = std::make_shared<abstract::Shape>(tensor->shape());
         return tensor->ToAbstract();
       }
-      static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST") != "0";
-      if (allow_inplace_ops && py::isinstance<py::list>(output)) {
-        // Tuple object will infer real abstract later.
-        // Runtime can not handle real operator with nested output.
-        // Hence, the abstract should be AbstractAny for nested sequence.
-        ValuePtr converted_res = nullptr;
-        bool converted = parse::ConvertData(output, &converted_res);
-        if (converted) {
-          auto ret_list = converted_res->ToAbstract();
-          auto filter_ret_list = fallback::GenerateAbstractList(ret_list->BuildShape(), ret_list->BuildType(), false);
-          auto ret = std::make_shared<abstract::AbstractTuple>(filter_ret_list->elements());
-          MS_LOG(DEBUG) << "Result abstract is: " << ret->ToString();
+      static const auto allow_runtime_compile = common::GetEnv("MS_RUNTIME_COMPILE") != "1";
+      if (!allow_runtime_compile) {
+        auto ret = GenerateAbstractFromPyObject(output);
+        if (ret != nullptr) {
           return ret;
         }
       }

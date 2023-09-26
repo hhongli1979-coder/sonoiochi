@@ -323,7 +323,7 @@ void GraphAdapter::ReplaceGraphParameterProperties(const KernelGraphPtr &graph,
       MS_EXCEPTION_IF_NULL(kernel_build_info_builder);
       kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{address->format()});
       kernel_build_info_builder->SetOutputsDeviceType(std::vector<TypeId>{address->type_id()});
-      kernel_build_info_builder->SetOutputsReshapeType({input_tensor->padding_type()});
+      kernel_build_info_builder->SetOutputsReshapeType({address->padding_type()});
       AnfAlgo::SetOutputAddr(address, 0, parameter.get());
       AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), parameter.get());
 
@@ -353,12 +353,17 @@ bool GraphAdapter::IsPynativeGeGraphSink(const GraphCompilerInfo &graph_compiler
 bool GraphAdapter::IsPynativeGeGraphSink(const FuncGraphPtr &func_graph) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!(context_ptr->backend_policy() == "ge")) {
+  if (context_ptr->backend_policy() != "ge" || !context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
+    return false;
+  }
+
+  auto enable_ge = common::GetEnv("MS_PYNATIVE_GE");
+  if (enable_ge != "1") {
     return false;
   }
 
   MS_EXCEPTION_IF_NULL(func_graph);
-  if (func_graph->has_flag(kFlagEnableRunGraphBySingleOp) && !func_graph->has_flag(kFlagIsPynativeBpropGraph)) {
+  if (func_graph->has_flag(kFlagEnableRunGraphBySingleOp)) {
     return false;
   }
 
@@ -375,6 +380,7 @@ bool GraphAdapter::PyNativeEnableTaskSink(const FuncGraphPtr &func_graph) {
 
   MS_EXCEPTION_IF_NULL(func_graph);
   if (GraphAdapter::IsPynativeGeGraphSink(func_graph)) {
+    MS_LOG(DEBUG) << "Enable graph sink for PyNative";
     return true;
   }
 
@@ -423,7 +429,7 @@ void GraphAdapter::UpdateDynamicValueNodeAbstract(const KernelGraphPtr &graph) {
     return;
   }
   MS_LOG(INFO) << "Update dynamic shape value node for graph " << graph->graph_id();
-  auto value_nodes = graph->graph_value_nodes();
+  const auto &value_nodes = graph->graph_value_nodes();
   for (auto &value_node : value_nodes) {
     MS_EXCEPTION_IF_NULL(value_node);
     const auto &value = value_node->value();
@@ -443,7 +449,7 @@ void GraphAdapter::SensTensorToDevice(const KernelGraphPtr &graph, const device:
   if (!graph->is_dynamic_shape()) {
     return;
   }
-  auto value_nodes = graph->graph_value_nodes();
+  const auto &value_nodes = graph->graph_value_nodes();
   for (const auto &value_node : value_nodes) {
     MS_EXCEPTION_IF_NULL(value_node);
     auto value = value_node->value();

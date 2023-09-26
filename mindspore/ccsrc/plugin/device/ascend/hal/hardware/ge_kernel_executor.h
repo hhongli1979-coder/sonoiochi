@@ -24,9 +24,8 @@
 #include <map>
 #include "runtime/hardware/device_context.h"
 #include "runtime/device/memory_manager.h"
-#include "plugin/device/ascend/hal/device/ascend_kernel_runtime.h"
+#include "runtime/device/kernel_runtime.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
-#include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 #include "plugin/device/ascend/hal/hardware/ge_graph_executor.h"
 
 namespace mindspore {
@@ -61,6 +60,10 @@ class GeKernelExecutor : public KernelExecutor {
 
   // Get rank id for distributed training.
   uint32_t GetRankID() const override { return 0; }
+
+  bool ExecuteKernelTask(const pynative::KernelTaskType &task_type, const device::DeviceAddressPtrList &input_addr_list,
+                         const TensorStorageInfoPtrList &input_storage_list,
+                         const device::DeviceAddressPtrList &output_addr_list) const override;
 
  private:
   // Launch device aicpu library

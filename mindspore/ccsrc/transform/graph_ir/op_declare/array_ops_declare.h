@@ -20,6 +20,8 @@
 #include "inc/ops/array_ops.h"
 #include "inc/ops/selection_ops.h"
 #include "transform/graph_ir/custom_op_proto/cust_array_ops.h"
+#include "transform/graph_ir/custom_op_proto/cust_other_ops.h"
+#include "inc/ops/transformation_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "utils/hash_map.h"
 
@@ -106,9 +108,9 @@ DECLARE_OP_USE_OUTPUT(QueueData)
 DECLARE_OP_ADAPTER(Size)
 DECLARE_OP_USE_OUTPUT(Size)
 
-DECLARE_OP_ADAPTER(Meshgrid)
-DECLARE_OP_USE_DYN_INPUT(Meshgrid)
-DECLARE_OP_USE_DYN_OUTPUT(Meshgrid)
+DECLARE_CUST_OP_ADAPTER(Meshgrid)
+DECLARE_CUST_OP_USE_DYN_INPUT(Meshgrid)
+DECLARE_CUST_OP_USE_DYN_OUTPUT(Meshgrid)
 
 DECLARE_CUST_OP_ADAPTER(SliceGrad)
 DECLARE_CUST_OP_USE_OUTPUT(SliceGrad)
@@ -118,4 +120,49 @@ DECLARE_CUST_OP_USE_OUTPUT(MaskedSelectGrad)
 
 DECLARE_CUST_OP_ADAPTER(GatherDGradV2)
 DECLARE_CUST_OP_USE_OUTPUT(GatherDGradV2)
+
+DECLARE_OP_ADAPTER(AsStrided)
+DECLARE_OP_USE_OUTPUT(AsStrided)
+
+DECLARE_OP_ADAPTER(ViewCopy)
+DECLARE_OP_USE_OUTPUT(ViewCopy)
+
+DECLARE_OP_ADAPTER(CheckNumerics)
+DECLARE_OP_USE_OUTPUT(CheckNumerics)
+
+DECLARE_CUST_OP_ADAPTER(HammingWindow)
+DECLARE_CUST_OP_USE_OUTPUT(HammingWindow)
+
+DECLARE_OP_ADAPTER(LowerBound)
+DECLARE_OP_USE_OUTPUT(LowerBound)
+
+DECLARE_OP_ADAPTER(ListDiff)
+DECLARE_OP_USE_OUTPUT(ListDiff)
+
+DECLARE_CUST_OP_ADAPTER(IndexFill)
+DECLARE_CUST_OP_USE_OUTPUT(IndexFill)
+
+DECLARE_CUST_OP_ADAPTER(Mvlgamma)
+DECLARE_CUST_OP_USE_OUTPUT(Mvlgamma)
+
+DECLARE_CUST_OP_ADAPTER(MvlgammaGrad)
+DECLARE_CUST_OP_USE_OUTPUT(MvlgammaGrad)
+
+DECLARE_CUST_OP_ADAPTER(LogSpace)
+DECLARE_CUST_OP_USE_OUTPUT(LogSpace)
+
+DECLARE_OP_ADAPTER(UniqueConsecutive)
+DECLARE_OP_USE_OUTPUT(UniqueConsecutive)
+
+DECLARE_OP_ADAPTER(UpperBound)
+DECLARE_OP_USE_OUTPUT(UpperBound)
+
+DECLARE_OP_ADAPTER(UnravelIndex)
+DECLARE_OP_USE_OUTPUT(UnravelIndex)
+
+DECLARE_CUST_OP_ADAPTER(NoRepeatNGram)
+DECLARE_CUST_OP_USE_OUTPUT(NoRepeatNGram)
+
+DECLARE_OP_ADAPTER(NonZero)
+DECLARE_OP_USE_OUTPUT(NonZero)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_ARRAY_OPS_DECLARE_H_

@@ -21,6 +21,7 @@ import copy
 import functools
 import subprocess
 
+
 from tbe.common.buildcfg import get_current_build_config
 from impl.util.util_select_op_base import gen_param
 from impl.util.util_select_op_base import get_dynamic_param_in_json
@@ -32,6 +33,8 @@ FP16_MAX = 65504
 def copy_shape(shape):
     """Deep copy shape"""
     res = []
+    if isinstance(shape, int):
+        shape = [shape]
     for _, s in enumerate(shape):
         res.append(s)
     return res
@@ -276,7 +279,15 @@ class MatMul(OpInfer):
     """MatMul op."""
 
     def supported_format(self):
-        return ["FRACTAL_NZ,FRACTAL_NZ,FRACTAL_NZ"]
+        input_num = len(self.input_desc)
+        if input_num == 2:
+            return ["FRACTAL_NZ,FRACTAL_NZ,FRACTAL_NZ"]
+        if input_num == 3:
+            bias_shape = self.input_desc[2]["shape"]
+            if len(bias_shape) == 1 and (bias_shape[-1] == 1 or bias_shape[-1] % BLOCK == 0):
+                return ["FRACTAL_NZ,FRACTAL_NZ,ND,FRACTAL_NZ"]
+            return ["ND,ND,ND,ND"]
+        raise ValueError("MatMul only supports 2 or 3 input tensors, but got {} input tensors".format(input_num))
 
     def nd_infer(self, sh0, sh1, trans_a, trans_b):
         """infer shape with nd format"""
@@ -319,8 +330,8 @@ class MatMul(OpInfer):
         self.op_desc["attr"].append({"data_type": "str", "name": "dst_type", "value": self.output_desc[0]["data_type"]})
 
 
-class ReduceSum(OpInfer):
-    """ReduceSum op."""
+class Reduce(OpInfer):
+    """Reduce op."""
 
     @staticmethod
     def _out_nz(rank, axis):
@@ -341,22 +352,31 @@ class ReduceSum(OpInfer):
                 out_shape.append(s)
         return out_shape
 
+    def _get_axis(self, rank):
+        axis_input = self.input_desc[1]["value"]
+        axis = []
+        if isinstance(axis_input, int):
+            axis = [axis_input + rank if axis_input < 0 else axis_input]
+        else:
+            axis = [i + rank if i < 0 else i for i in axis_input]
+        return axis
+
     def supported_type(self):
         in_type = self.input_desc[0]["data_type"]
         if in_type == "float16":
-            return ["float16,float16", "float32,float32"]
+            return ["float16,int64,float16", "float32,int64,float32"]
         if in_type == "float32":
-            return ["float32,float32"]
+            return ["float32,int64,float32"]
         return ",".join([in_type, in_type])
 
     def supported_format(self):
-        supported_formats = ["ND,ND"]
+        supported_formats = ["ND,DefaultFormat,ND"]
         shape = self.input_desc[0]["shape"]
         rank = len(shape)
-        axis = [i if i >= 0 else i + rank for i in self.get_attr("axis")]
+        axis = self._get_axis(rank)
         if self.is_nz(shape):
             if self._out_nz(rank, axis):
-                supported_formats.append("FRACTAL_NZ,FRACTAL_NZ")
+                supported_formats.append("FRACTAL_NZ,DefaultFormat,FRACTAL_NZ")
         return supported_formats
 
     def infer_shape(self):
@@ -365,7 +385,7 @@ class ReduceSum(OpInfer):
             ori_shape, cur_shape = self.input_desc[0]["ori_shape"], self.input_desc[0]["shape"]
             ori_rank = len(ori_shape)
             rank = len(cur_shape)
-            axis = [i + ori_rank if i < 0 else i for i in self.get_attr("axis")]
+            axis = self._get_axis(ori_rank)
             new_axis = []
             for i in axis:
                 if i == ori_rank - 1:
@@ -374,7 +394,8 @@ class ReduceSum(OpInfer):
                     new_axis.extend([rank - 3, rank - 2])
                 else:
                     new_axis.append(i)
-            self.set_attr("axis", new_axis)
+            self.input_desc[1]["value"] = new_axis
+            self.input_desc[1]["shape"] = [len(new_axis)]
             self.output_desc[0]["shape"] = self._reduced_shape(cur_shape, new_axis, self.get_attr("keep_dims"))
         else:
             self.output_desc[0]["shape"] = self.output_desc[0]["ori_shape"]
@@ -382,7 +403,7 @@ class ReduceSum(OpInfer):
     def infer_ori_shape(self):
         shape = self.input_desc[0]["ori_shape"]
         rank = len(shape)
-        axis = [i + rank if i < 0 else i for i in self.get_attr("axis")]
+        axis = self._get_axis(rank)
         self.output_desc[0]["ori_shape"] = self._reduced_shape(shape, axis, self.get_attr("keep_dims"))
 
 
@@ -390,7 +411,7 @@ class Reshape(OpInfer):
     """Reshape op."""
 
     def supported_format(self):
-        return ["ND,ND"]
+        return ["ND,DefaultFormat,ND"]
 
     def infer_shape(self):
         """Reshape keeps ND format, so the output shape will not be changed"""
@@ -398,7 +419,7 @@ class Reshape(OpInfer):
 
     def infer_ori_shape(self):
         shape = self.input_desc[0]["ori_shape"]
-        out_shape = copy_shape(self.get_attr("shape"))
+        out_shape = copy_shape(self.input_desc[1]["value"])
         if -1 in out_shape:
             idx = out_shape.index(-1)
             tmp = []
@@ -416,6 +437,33 @@ class Reshape(OpInfer):
                 item["ori_value"] = item["value"]
                 item["value"] = self.output_desc[0]["shape"]
 
+class ExpandDimAndSqueeze(Reshape):
+    def copy_axis(self, axis):
+        out_axis = []
+        if isinstance(axis, int):
+            out_axis.append(axis)
+        else:
+            out_axis = copy.deepcopy(axis)
+        return out_axis
+
+class Squeeze(ExpandDimAndSqueeze):
+    def infer_ori_shape(self):
+        axis = self.copy_axis(self.input_desc[1]["value"])
+        input_shape = copy_shape(self.input_desc[0]["shape"])
+        for idx in axis:
+            if input_shape[idx] != 1:
+                raise ValueError("The value of attr 'axis' is wrong , the squeezed axis must be 1, but got {}. 'axis': "
+                                 "{}, input shape: {}".format(input_shape[idx], axis, input_shape))
+            input_shape.pop(idx)
+        self.output_desc[0]["ori_shape"] = input_shape
+
+class ExpandDim(ExpandDimAndSqueeze):
+    def infer_ori_shape(self):
+        axis = self.copy_axis(self.input_desc[1]["value"])
+        input_shape = copy_shape(self.input_desc[0]["shape"])
+        for idx in axis:
+            input_shape.insert(idx, 1)
+        self.output_desc[0]["ori_shape"] = input_shape
 
 class BroadcastTo(OpInfer):
     """BroadcastTo op."""
@@ -461,7 +509,7 @@ class Tile(OpInfer):
 
     def infer_ori_shape(self):
         shape = self.input_desc[0]["ori_shape"]
-        multiples = self.get_attr("multiples")
+        multiples = self.input_desc[1]["value"]
         if len(multiples) < len(shape):
             raise ValueError("The length of attr 'multiples' must be >= the length of input shape, but got attr "
                              "'multiples': {}, input shape: {}".format(multiples, shape))
@@ -472,6 +520,13 @@ class Tile(OpInfer):
         self.output_desc[0]["ori_shape"] = out_shape
 
 
+# Ge will convert dtype bool to int8, and ReLU will be expand to Greater op in expander,
+# and the dtype of Greater op is bool, which is incompatible with bool.
+# As a result akg will rise error when parsing Greater op with dtype int8.
+# Expand And Sequeeze op will be expanded into Reshape op in expander,
+# but in dynamic shape scenario, the meaning of -1 in Reshape op different from -1 in Expand And Sequeeze op.
+# So this will lead to infer shape error.
+# To solve these problems we need to cluster these ops in to subgraph and update info file here.
 prims = {
     "Abs": Elemwise,
     "Neg": Elemwise,
@@ -483,15 +538,27 @@ prims = {
     "Add": ElemwiseBinary,
     "Sub": ElemwiseBinary,
     "Mul": ElemwiseBinary,
+    "Div": ElemwiseBinary,
+    "Mod": ElemwiseBinary,
     "RealDiv": ElemwiseBinary,
     "Maximum": ElemwiseBinary,
     "Minimum": ElemwiseBinary,
     "MatMul": MatMul,
     "BatchMatMul": MatMul,
-    "ReduceSum": ReduceSum,
+    "ReduceSum": Reduce,
     "Reshape": Reshape,
+    "ExpandDims": ExpandDim,
+    "Squeeze": Squeeze,
     "BroadcastTo": BroadcastTo,
     "Tile": Tile,
+    "Log": Elemwise,
+    "Exp": Elemwise,
+    "Pow": Elemwise,
+    "Sign": Elemwise,
+    "ReLU": Elemwise,
+    "Tanh": Elemwise,
+    "ReduceMax": Reduce,
+    "ReduceMin": Reduce,
 }
 
 
@@ -605,8 +672,6 @@ def update_akg_info(args, info_path, kernel_name=None):
         desc = json.loads(info_str)
         desc["op_ori"] = desc["op"]
         desc["op"] = kernel_name if kernel_name else desc["op"]
-        if "target_info" in desc:  # to delete
-            del desc["target_info"]
         tensor_desc = {}  # {tensor_name: tensor_desc}
 
         # Update input_desc

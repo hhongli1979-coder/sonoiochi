@@ -37,10 +37,11 @@
 #include "extendrt/utils/tensor_default_impl.h"
 #include "extendrt/utils/func_graph_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "extendrt/utils/tensor_utils.h"
+#include "mindspore/lite/src/common/common.h"
 
 namespace mindspore {
 const size_t tensor_max_size = 0x1000000;
-constexpr auto kNameCustomAscend = "CustomAscend";
 
 Status SingleOpInferSession::AscendInit(const std::shared_ptr<Context> &context) {
   auto device_list = context->MutableDeviceInfo();
@@ -129,7 +130,7 @@ void SingleOpInferSession::SetCustomAscendOpAttrs(const kernel::BaseOperatorPtr 
 
 std::tuple<kernel::KernelModPtr, kernel::KernelArgs> SingleOpInferSession::BuildCustomAscendKernelImpl(
   const CNodePtr &cnode) {
-  auto kernel_name = kNameCustomAscend;
+  auto kernel_name = lite::kNameCustomAscend;
   std::shared_ptr<kernel::KernelMod> kernel_mod = kernel::Factory<kernel::KernelMod>::Instance().Create(kernel_name);
   if (kernel_mod == nullptr) {
     MS_LOG(ERROR) << "Kernel mod is nullptr, kernel name: " << kernel_name;
@@ -237,10 +238,13 @@ Status SingleOpInferSession::InitInputOutputInfos(const FuncGraphPtr &graph) {
   for (size_t i = 0; i < input_tensors.size(); i++) {
     auto &tensor = input_tensors[i];
     auto &kernel_tensor = kernel_args_.inputs[i];
+    MS_CHECK_TRUE_RET(kernel_tensor != nullptr, kCoreFailed);
     auto tensor_name = FuncGraphUtils::GetTensorName(tensor);
     auto data_type = static_cast<DataType>(kernel_tensor->GetDtype());
     auto shape = kernel_tensor->GetShapeVector();
-    inputs_.push_back(std::make_shared<TensorDefaultImpl>(tensor_name, data_type, shape));
+    // when input shape is NOT dynamic, the sizes are known and memory can be pre-alloced (thus set is_acl_host to true)
+    bool is_acl_host = IsDynamicShape(shape) ? false : true;
+    inputs_.push_back(std::make_shared<TensorDefaultImpl>(tensor_name, data_type, shape, is_acl_host));
     input_names_.push_back(FuncGraphUtils::GetTensorName(tensor));
   }
   for (size_t i = 0; i < output_tensors.size(); i++) {
@@ -249,9 +253,12 @@ Status SingleOpInferSession::InitInputOutputInfos(const FuncGraphPtr &graph) {
     auto tensor_name = FuncGraphUtils::GetTensorName(tensor);
     auto data_type = static_cast<DataType>(kernel_tensor->GetDtype());
     auto shape = kernel_tensor->GetShapeVector();
+    if (dyn_outshape_.size() < output_tensors.size()) {
+      dyn_outshape_.push_back(false);
+    }
     if (IsDynamicShape(shape)) {
-      dyn_outshape_ = true;
-      MS_LOG(INFO) << "The output shape is dynamic: " << shape;
+      dyn_outshape_[i] = true;
+      MS_LOG(INFO) << "output " << i << " shape is dynamic: " << shape;
     }
     outputs_.push_back(std::make_shared<TensorDefaultImpl>(tensor_name, data_type, shape));
     output_names_.push_back(FuncGraphUtils::GetTensorName(tensor));
@@ -261,11 +268,11 @@ Status SingleOpInferSession::InitInputOutputInfos(const FuncGraphPtr &graph) {
 
 Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph, const void *data, size_t size, uint32_t *) {
   MS_LOG(INFO) << "SingleOpInferSession::CompileGraph";
-
+  MS_CHECK_TRUE_RET(graph != nullptr, kLiteNullptr);
   auto nodes = graph->TopoSort(graph->get_return());
   if (nodes.empty()) {
     MS_LOG(ERROR) << "There are no nodes in the graph";
-    return mindspore::kLiteNullptr;
+    return kLiteNullptr;
   }
   size_t cnode_count = 0;
   for (const auto &node : nodes) {
@@ -274,14 +281,14 @@ Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph, const void *data, 
       continue;
     }
     std::string kernel_name = common::AnfAlgo::GetCNodeName(cnode);
-    if (kernel_name != kNameCustomAscend) {
-      MS_LOG(ERROR) << "Only support " << kNameCustomAscend << ", but got " << kernel_name << ", node "
+    if (kernel_name != lite::kNameCustomAscend) {
+      MS_LOG(ERROR) << "Only support " << lite::kNameCustomAscend << ", but got " << kernel_name << ", node "
                     << cnode->fullname_with_scope();
       return kLiteError;
     }
     cnode_count += 1;
     if (cnode_count > 1) {
-      MS_LOG(ERROR) << "Only support one " << kNameCustomAscend << " node, but got " << kernel_name << ", node "
+      MS_LOG(ERROR) << "Only support one " << lite::kNameCustomAscend << " node, but got " << kernel_name << ", node "
                     << cnode->fullname_with_scope();
       return kLiteError;
     }
@@ -294,6 +301,10 @@ Status SingleOpInferSession::CompileGraph(FuncGraphPtr graph, const void *data, 
   if (is_multi_model_sharing_mem_prepare_) {
     MS_LOG(INFO) << "is multi model sharing mem prepare";
     return kSuccess;
+  }
+  bool is_registered = kernel::AscendAllocatorPlugin::GetInstance().Register();
+  if (!is_registered) {
+    MS_LOG(WARNING) << "AscendAllocatorPlugin failed to register, acl memory operations will be skipped";
   }
   auto ret = InitInputOutputInfos(graph);
   if (ret != kSuccess) {
@@ -310,13 +321,29 @@ Status SingleOpInferSession::RunGraph(uint32_t graph_id, const std::vector<tenso
 }
 
 void SingleOpInferSession::SetBackOutputIfDynamic(std::vector<tensor::Tensor> *outputs) {
-  if (dyn_outshape_) {
-    for (size_t i = 0; i < kernel_args_.outputs.size(); ++i) {
+  for (size_t i = 0; i < kernel_args_.outputs.size(); ++i) {
+    if (dyn_outshape_[i]) {
+      MS_CHECK_TRUE_RET_VOID(kernel_args_.outputs[i] != nullptr);
       ShapeVector shape = kernel_args_.outputs[i]->GetShapeVector();
       (*outputs)[i].set_shape(shape);
-      kernel::AddressPtr addr = kernel_args_.outputs[i]->GetHostData();
-      TypeId out_type = kernel_args_.outputs[i]->GetDtype();
-      (*outputs)[i] = tensor::Tensor(out_type, shape, addr->addr, addr->size);
+      kernel::AddressPtr host_addr = kernel_args_.outputs[i]->GetHostData();
+      kernel::AddressPtr device_addr = kernel_args_.outputs[i]->GetData();
+      if (device_addr != nullptr) {
+        TypeId out_type = kernel_args_.outputs[i]->GetDtype();
+        (*outputs)[i] = tensor::Tensor(out_type, shape, nullptr, device_addr->size);
+        (*outputs)[i].set_device_address(std::make_shared<LiteDeviceAddress>(device_addr->addr, device_addr->size));
+      } else if (host_addr != nullptr) {
+        TypeId out_type = kernel_args_.outputs[i]->GetDtype();
+        auto elem_num = kernel_args_.outputs[i]->GetSizeInBytes() / abstract::TypeIdSize(out_type);
+        auto acl_mem_deleter = [](uint8_t *data_buf_ptr) {
+          kernel::AscendAllocatorPlugin::GetInstance().FreeHost(static_cast<void *>(data_buf_ptr));
+        };
+        auto ref_tensor_data =
+          std::make_shared<TensorRefData>(host_addr->addr, elem_num, host_addr->size, shape.size(), acl_mem_deleter);
+        (*outputs)[i] = tensor::Tensor(out_type, shape, ref_tensor_data);
+        MS_LOG(DEBUG) << "resetting kernel tensor shape to 0 for the next prediction";
+        kernel_args_.outputs[i]->SetShapeVector({0});
+      }
     }
   }
 }
@@ -330,6 +357,7 @@ Status SingleOpInferSession::InitInputOutputData(const std::vector<tensor::Tenso
   for (size_t i = 0; i < inputs.size(); i++) {
     auto &input = inputs[i];
     auto &kernel_input = kernel_args_.inputs[i];
+    MS_CHECK_TRUE_RET(kernel_input != nullptr, kLiteError);
     if (input.Size() != kernel_input->GetSizeInBytes()) {
       MS_LOG(ERROR) << "Byte size of input " << i << " != the size expected, given size " << input.Size()
                     << ", expected size " << kernel_input->GetSizeInBytes()
@@ -345,6 +373,7 @@ Status SingleOpInferSession::InitInputOutputData(const std::vector<tensor::Tenso
       kernel_args_.inputs[i]->SetHostData(std::make_shared<kernel::Address>(input.data_c(), input.Size()));
       kernel_args_.inputs[i]->SetData(nullptr);
     }
+    kernel_args_.inputs[i]->SetDeviceId(input.device_info().device_id_);
   }
   if (outputs->empty()) {
     std::transform(kernel_args_.outputs.begin(), kernel_args_.outputs.end(), std::back_inserter(*outputs),
@@ -358,7 +387,7 @@ Status SingleOpInferSession::InitInputOutputData(const std::vector<tensor::Tenso
   for (size_t i = 0; i < outputs->size(); i++) {
     auto &output = (*outputs)[i];
     auto &kernel_output = kernel_args_.outputs[i];
-    if (!dyn_outshape_ && output.Size() != kernel_output->GetSizeInBytes()) {
+    if (!dyn_outshape_[i] && output.Size() != kernel_output->GetSizeInBytes()) {
       MS_LOG(ERROR) << "Byte size of output " << i << " != the size expected, given size " << output.Size()
                     << ", expected size " << kernel_output->GetSizeInBytes()
                     << ", output shape: " << kernel_output->GetShapeVector();
@@ -370,9 +399,14 @@ Status SingleOpInferSession::InitInputOutputData(const std::vector<tensor::Tenso
       kernel_args_.outputs[i]->SetData(std::make_shared<kernel::Address>(device_ptr, output.Size()));
       kernel_args_.outputs[i]->SetHostData(nullptr);
     } else {
-      kernel_args_.outputs[i]->SetHostData(std::make_shared<kernel::Address>(output.data_c(), output.Size()));
+      if (output.Size() == 0) {
+        kernel_args_.outputs[i]->SetHostData(std::make_shared<kernel::Address>(nullptr, output.Size()));
+      } else {
+        kernel_args_.outputs[i]->SetHostData(std::make_shared<kernel::Address>(output.data_c(), output.Size()));
+      }
       kernel_args_.outputs[i]->SetData(nullptr);
     }
+    kernel_args_.outputs[i]->SetDeviceId(output.device_info().device_id_);
   }
   return kSuccess;
 }
@@ -428,8 +462,10 @@ Status SingleOpInferSession::OnNewInputShapes(const std::vector<ShapeVector> &ne
       MS_LOG(ERROR) << "New shape of input " << i << " cannot be dynamic, new shape: " << new_shape;
       return kLiteError;
     }
+    MS_CHECK_TRUE_RET(inputs_[i] != nullptr, kLiteError);
     if (inputs_[i]->Shape() != new_shapes[i]) {
       input_changed = true;
+      MS_CHECK_TRUE_RET(kernel_args_.inputs[i] != nullptr, kLiteError);
       kernel_args_.inputs[i]->SetShapeVector(new_shapes[i]);
     }
   }
@@ -444,7 +480,14 @@ Status SingleOpInferSession::OnNewInputShapes(const std::vector<ShapeVector> &ne
   }
   // shapes of inputs and outputs should be updated in CustomAscendKernelMod::Resize
   for (size_t i = 0; i < inputs_.size(); i++) {
-    inputs_[i]->SetShape(kernel_args_.inputs[i]->GetShapeVector());
+    auto input_tensor = std::dynamic_pointer_cast<TensorDefaultImpl>(inputs_[i]);
+    MS_CHECK_TRUE_MSG(input_tensor != nullptr, kLiteNullptr, "cast to TensorDefaultImpl failed");
+    bool is_acl_host = true;
+    input_tensor->SetAclHost(is_acl_host);
+    input_tensor->SetShape(kernel_args_.inputs[i]->GetShapeVector());
+    void *data_buf = kernel::AscendAllocatorPlugin::GetInstance().MallocHost(input_tensor->DataSize());
+    MS_CHECK_TRUE_MSG(data_buf != nullptr, kLiteNullptr, "malloc on host failed");
+    input_tensor->SetData(data_buf, false);
   }
   for (size_t i = 0; i < outputs_.size(); i++) {
     outputs_[i]->SetShape(kernel_args_.outputs[i]->GetShapeVector());

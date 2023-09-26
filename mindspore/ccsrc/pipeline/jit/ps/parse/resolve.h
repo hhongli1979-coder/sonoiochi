@@ -114,8 +114,32 @@ class PyObjectWrapper : public Named {
   MS_DECLARE_PARENT(PyObjectWrapper, Named);
   py::object obj() const { return *obj_; }
 
+  std::size_t hash() const override { return tid(); }
+
+  virtual bool operator==(const PyObjectWrapper &other) const {
+    if (obj().get_type() != other.obj().get_type()) {
+      return false;
+    }
+    try {
+      return obj().equal(other.obj());
+    } catch (const std::exception &e) {
+      // Return false if the comparison is ambiguous. Such as numpy.array.
+      MS_LOG(INFO) << e.what() << "\n"
+                   << "This: {" << py::str(obj()) << ", " << py::str(obj().get_type()) << "}, Other: {"
+                   << py::str(other.obj()) << ", " << py::str(other.obj().get_type()) << "}";
+      return false;
+    }
+  }
+  bool operator==(const Named &other) const override {
+    if (other.isa<PyObjectWrapper>()) {
+      auto &other_py_obj = static_cast<const PyObjectWrapper &>(other);
+      return *this == other_py_obj;
+    }
+    return false;
+  }
+
  private:
-  // the object that needs to be resolved
+  // The object that needs to be resolved
   std::unique_ptr<py::object> obj_;
 };
 using PyObjectWrapperPtr = std::shared_ptr<PyObjectWrapper>;
@@ -140,7 +164,7 @@ using InterpretedObjectPtr = std::shared_ptr<InterpretedObject>;
 
 class MsClassObject final : public PyObjectWrapper {
  public:
-  explicit MsClassObject(const py::object &obj, const std::string &name = "ms class")
+  explicit MsClassObject(const py::object &obj, const std::string &name)
       : PyObjectWrapper(obj, "MsClassObject: \'" + name + "\'") {}
   ~MsClassObject() override = default;
   MS_DECLARE_PARENT(MsClassObject, PyObjectWrapper);
@@ -166,7 +190,7 @@ AnfNodePtr ResolveSymbolWithAttr(const FuncGraphManagerPtr &manager, const AnfNo
                                  const AnfNodePtr &attr_node, const AnfNodePtr &node);
 AnfNodePtr ResolveGetItemWithAttr(const FuncGraphManagerPtr &manager, const AnfNodePtr &getitem_node,
                                   const AnfNodePtr &attr_node, const AnfNodePtr &node);
-AnfNodePtr ResolveMsClassWithAttr(const py::object &cls_obj, const AnfNodePtr &attr, const AnfNodePtr &node);
+AnfNodePtr ResolveClassObjectWithAttr(const py::object &cls_obj, const AnfNodePtr &attr, const AnfNodePtr &node);
 
 AnfNodePtr ResolveInterpretedObjectOfSetAttr(const AnfNodePtr &target_node, const AnfNodePtr &attr_node,
                                              const AnfNodePtr &value_node);

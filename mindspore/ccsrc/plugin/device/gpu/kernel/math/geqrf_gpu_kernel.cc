@@ -155,6 +155,10 @@ void GeqrfGpuKernelMod::RunGeqrf(const size_t m, const size_t n, T *d_a, int *de
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(d_output_y, d_a, sizeof(T) * m_ * n_, cudaMemcpyDeviceToDevice,
                                                      reinterpret_cast<cudaStream_t>(cuda_stream_)),
                                      "cuda memcpy output A failed!");
+  if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(cuda_stream_)) != cudaSuccess) {
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_)),
+                                       "In Geqrf kernel, cuda Stream Sync Failed.");
+  }
   device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_work);
 }
 
@@ -199,7 +203,8 @@ bool GeqrfGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   T *d_input_x = GetDeviceAddress<T>(workspace, kIndex1);
   T *d_output_y = GetDeviceAddress<T>(workspace, kIndex2);
 
-  TransposeInfo x_info, y_info;
+  TransposeInfo x_info;
+  TransposeInfo y_info;
   for (size_t i = 0; i < input_x_dims_; ++i) {
     x_info.input_shape.push_back(static_cast<int64_t>(transpose_input_x_shape_[i]));
     x_info.perm.push_back(static_cast<int32_t>(transpose_input_x_axis_[i]));

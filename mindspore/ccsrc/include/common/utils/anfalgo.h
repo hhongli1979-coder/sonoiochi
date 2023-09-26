@@ -66,6 +66,7 @@ class COMMON_EXPORT AnfAlgo {
                                                                      const std::vector<PrimitivePtr> &return_types = {},
                                                                      bool need_make_tuple = false);
   static std::vector<KernelWithIndex> GetAllOutputWithIndex(const AnfNodePtr &node);
+  static std::vector<KernelWithIndex> GetAllOutputWithOutMonadAndParameter(const AnfNodePtr &node);
   // get cnode primitive
   static AnfNodePtr GetCNodePrimitiveNode(const CNodePtr &node);
   static void SetNodeInput(const CNodePtr &node, const AnfNodePtr &input_node, size_t index);
@@ -312,6 +313,8 @@ class COMMON_EXPORT AnfAlgo {
   static abstract::BaseShapePtr GetDynamicSequenceShape(const AnfNodePtr &node, size_t output_idx);
   // Fetch the sub abstract from the top abstract by the index.
   static abstract::AbstractBasePtr FetchAbstractByIndex(const AbstractBasePtr &abstract, size_t index);
+
+  static std::string GetInputName(const CNodePtr &origin_op, size_t input_index);
 };
 
 inline AnfNodePtr CreateShapeVectorNode(const ShapeVector &value) {

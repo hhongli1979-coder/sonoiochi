@@ -70,8 +70,8 @@ typedef struct KernelsArray {
 class SubGraphKernel : public KernelExec {
  public:
   SubGraphKernel(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
-                 std::vector<KernelExec *> nodes, Kernel *kernel)
-      : KernelExec(std::shared_ptr<Kernel>(kernel)),
+                 std::vector<KernelExec *> nodes, MSKernel *kernel)
+      : KernelExec(std::shared_ptr<MSKernel>(kernel)),
         nodes_(std::move(nodes)),
         in_nodes_(std::move(in_kernels)),
         out_nodes_(std::move(out_kernels)) {
@@ -84,6 +84,10 @@ class SubGraphKernel : public KernelExec {
       delete node;
     }
     nodes_.clear();
+    for (auto *tensor : tensors_) {
+      delete tensor;
+    }
+    tensors_.clear();
   }
 
   bool IsReady(const std::vector<lite::Tensor *> &scope_tensors) override {
@@ -120,13 +124,17 @@ class SubGraphKernel : public KernelExec {
 
   void DropNode(KernelExec *node);
 
-  std::vector<KernelExec *> in_nodes() { return this->in_nodes_; }
+  std::vector<KernelExec *> in_nodes() const { return this->in_nodes_; }
 
-  std::vector<KernelExec *> out_nodes() { return this->out_nodes_; }
+  std::vector<KernelExec *> out_nodes() const { return this->out_nodes_; }
+
+  std::vector<InferTensor *> &tensors() { return this->tensors_; }
 
   void SetInNodes(const std::vector<KernelExec *> &in_nodes) { in_nodes_ = in_nodes; }
 
   void SetOutNodes(const std::vector<KernelExec *> &out_nodes) { out_nodes_ = out_nodes; }
+
+  void SetTensors(const std::vector<InferTensor *> &tensors) { tensors_ = tensors; }
 
   void SetSchemaVersion(int schema_version) { schema_version_ = schema_version; }
 
@@ -156,6 +164,7 @@ class SubGraphKernel : public KernelExec {
   std::vector<KernelExec *> in_nodes_{};
   // exit nodes in nodes
   std::vector<KernelExec *> out_nodes_{};
+  std::vector<InferTensor *> tensors_{};
   mindspore::lite::Executor *executor_ = nullptr;
   int schema_version_ = lite::SCHEMA_VERSION::SCHEMA_CUR;
   bool graph_changed_ = false;
@@ -164,7 +173,7 @@ class SubGraphKernel : public KernelExec {
 class CpuSubGraph : public SubGraphKernel {
  public:
   CpuSubGraph(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
-              std::vector<KernelExec *> nodes, Kernel *kernel)
+              std::vector<KernelExec *> nodes, MSKernel *kernel)
       : SubGraphKernel(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
     subgraph_type_ = kCpuFP32SubGraph;
     desc_.arch = kernel::KERNEL_ARCH::kCPU;
@@ -180,7 +189,7 @@ class CpuSubGraph : public SubGraphKernel {
 class CpuFp32SubGraph : public CpuSubGraph {
  public:
   CpuFp32SubGraph(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
-                  std::vector<KernelExec *> nodes, Kernel *kernel)
+                  std::vector<KernelExec *> nodes, MSKernel *kernel)
       : CpuSubGraph(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
     subgraph_type_ = kCpuFP32SubGraph;
     static std::atomic_int index = {0};
@@ -194,7 +203,7 @@ class CpuFp32SubGraph : public CpuSubGraph {
 class CpuFp16SubGraph : public CpuSubGraph {
  public:
   CpuFp16SubGraph(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
-                  std::vector<KernelExec *> nodes, Kernel *kernel)
+                  std::vector<KernelExec *> nodes, MSKernel *kernel)
       : CpuSubGraph(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
     subgraph_type_ = kCpuFP16SubGraph;
     static std::atomic_int index = 0;
@@ -274,7 +283,7 @@ class CpuFp16SubGraph : public CpuSubGraph {
 class CustomSubGraph : public SubGraphKernel {
  public:
   CustomSubGraph(std::vector<KernelExec *> in_kernels, std::vector<KernelExec *> out_kernels,
-                 std::vector<KernelExec *> nodes, Kernel *kernel)
+                 std::vector<KernelExec *> nodes, MSKernel *kernel)
       : SubGraphKernel(std::move(in_kernels), std::move(out_kernels), std::move(nodes), kernel) {
     subgraph_type_ = kCustomSubGraph;
     desc_.arch = kernel::KERNEL_ARCH::kCustom;

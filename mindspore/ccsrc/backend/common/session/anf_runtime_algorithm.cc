@@ -39,6 +39,7 @@
 #include "kernel/kernel_build_info.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
@@ -858,7 +859,11 @@ bool AnfRuntimeAlgorithm::OutputAddrExist(const AnfNodePtr &node, size_t output_
     return false;
   }
   // Critical path performance optimization: `KernelInfo` is unique subclass of `KernelInfoDevice`
-  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  auto kernel_info_ptr = node->kernel_info();
+  if (kernel_info_ptr == nullptr) {
+    return false;
+  }
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel_info_ptr);
   MS_EXCEPTION_IF_NULL(kernel_info);
   return kernel_info->OutputAddrExist(output_idx);
 }
@@ -1666,17 +1671,23 @@ bool AnfRuntimeAlgorithm::IsNeedUpdateShapeAndTypeAfterLaunch(const AnfNodePtr &
   }
 
   auto kernel_mod = GetKernelMod(node);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
+  if (kernel_mod == nullptr) {
+    return true;
+  }
   return kernel_mod->IsNeedRetrieveOutputShape();
 }
 
 void AnfRuntimeAlgorithm::UpdateOutputAddrSize(device::KernelInfo const *kernel_info, const CNodePtr &kernel) {
   MS_EXCEPTION_IF_NULL(kernel_info);
+  MS_EXCEPTION_IF_NULL(kernel);
   auto &output_addresses = kernel_info->output_address_list();
   for (size_t i = 0; i < output_addresses.size(); ++i) {
     auto output_address = output_addresses[i].get();
     MS_EXCEPTION_IF_NULL(output_address);
     auto output_addr_size = AnfAlgo::GetOutputTensorMemSize(kernel, i);
+    MS_LOG(DEBUG) << "output size:" << output_addr_size << " index:" << i
+                  << " for kernel:" << kernel->fullname_with_scope()
+                  << " abstract:" << (kernel->abstract() == nullptr ? "null" : kernel->abstract()->ToString());
     if (output_addr_size != output_address->GetSize()) {
       output_address->SetSize(output_addr_size);
     }

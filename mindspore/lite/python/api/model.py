@@ -19,6 +19,7 @@ from __future__ import absolute_import
 import os
 import logging
 from enum import Enum
+import numpy
 
 from mindspore_lite._checkparam import check_isinstance
 from mindspore_lite.context import Context
@@ -78,20 +79,36 @@ model_type_cxx_py_map = {
 
 def set_env(func):
     """set env for Ascend custom opp"""
+
     def warpper(*args, **kwargs):
         current_path = os.path.dirname(os.path.abspath(__file__))
-        mslite_ascend_custom_kernel_path = os.path.join(current_path,
-                                                        "custom_kernels",
-                                                        "ascend", "packages", "vendors", "mslite_tbe_and_aicpu")
-        if os.path.exists(mslite_ascend_custom_kernel_path):
+        mslite_ascend_ascendc_custom_kernel_path = os.path.join(current_path,
+                                                                "custom_kernels",
+                                                                "ascend", "ascendc",
+                                                                "packages", "vendors", "mslite_ascendc")
+        mslite_ascend_tbe_custom_kernel_path = os.path.join(current_path,
+                                                            "custom_kernels",
+                                                            "ascend", "tbe_and_aicpu", "packages",
+                                                            "vendors", "mslite_tbe_and_aicpu")
+        if os.path.exists(mslite_ascend_tbe_custom_kernel_path):
             if os.getenv('ASCEND_CUSTOM_OPP_PATH'):
-                os.environ['ASCEND_CUSTOM_OPP_PATH'] = mslite_ascend_custom_kernel_path + ":" + \
-                                                    os.environ['ASCEND_CUSTOM_OPP_PATH']
+                os.environ['ASCEND_CUSTOM_OPP_PATH'] = mslite_ascend_tbe_custom_kernel_path + ":" + \
+                                                       os.environ['ASCEND_CUSTOM_OPP_PATH']
             else:
-                os.environ['ASCEND_CUSTOM_OPP_PATH'] = mslite_ascend_custom_kernel_path
+                os.environ['ASCEND_CUSTOM_OPP_PATH'] = mslite_ascend_tbe_custom_kernel_path
         else:
-            logging.warning("mslite custom kernel path not found")
+            logging.warning(
+                "mslite tbe_and_aicpu custom kernel path not found")
+        if os.path.exists(mslite_ascend_ascendc_custom_kernel_path):
+            if os.getenv('ASCEND_CUSTOM_OPP_PATH'):
+                os.environ['ASCEND_CUSTOM_OPP_PATH'] = mslite_ascend_ascendc_custom_kernel_path + ":" + \
+                                                       os.environ['ASCEND_CUSTOM_OPP_PATH']
+            else:
+                os.environ['ASCEND_CUSTOM_OPP_PATH'] = mslite_ascend_ascendc_custom_kernel_path
+        else:
+            logging.warning("mslite ascendc custom kernel path not found")
         return func(*args, **kwargs)
+
     return warpper
 
 
@@ -132,25 +149,25 @@ class Model(BaseModel):
                 For example, "/home/user/config.txt". Default: ``""``.
 
                 - Usage 1: Set mixed precision inference. The content and description of the configuration file are as
-                      follows:
+                  follows:
 
-                      .. code-block::
+                  .. code-block::
 
-                          [execution_plan]
-                          [op_name1]=data_Type: float16 (The operator named op_name1 sets the data type as Float16)
-                          [op_name2]=data_Type: float32 (The operator named op_name2 sets the data type as Float32)
+                      [execution_plan]
+                      [op_name1]=data_Type: float16 (The operator named op_name1 sets the data type as Float16)
+                      [op_name2]=data_Type: float32 (The operator named op_name2 sets the data type as Float32)
 
                 - Usage 2: When GPU inference, set the configuration of TensorRT. The content and description of the
-                      configuration file are as follows:
+                  configuration file are as follows:
 
-                      .. code-block::
+                  .. code-block::
 
-                          [ms_cache]
-                          serialize_Path=[serialization model path](storage path of serialization model)
-                          [gpu_context]
-                          input_shape=input_Name: [input_dim] (Model input dimension, for dynamic shape)
-                          dynamic_Dims=[min_dim~max_dim] (dynamic dimension range of model input, for dynamic shape)
-                          opt_Dims=[opt_dim] (the optimal input dimension of the model, for dynamic shape)
+                      [ms_cache]
+                      serialize_Path=[serialization model path](storage path of serialization model)
+                      [gpu_context]
+                      input_shape=input_Name: [input_dim] (Model input dimension, for dynamic shape)
+                      dynamic_Dims=[min_dim~max_dim] (dynamic dimension range of model input, for dynamic shape)
+                      opt_Dims=[opt_dim] (the optimal input dimension of the model, for dynamic shape)
 
             config_dict (dict, optional): When you set config in this dict, the priority is higher than the
                 configuration items in config_path.
@@ -203,17 +220,20 @@ class Model(BaseModel):
         check_isinstance("context", context, Context)
         check_isinstance("config_path", config_path, str)
         if not os.path.exists(model_path):
-            raise RuntimeError(f"build_from_file failed, model_path does not exist!")
+            raise RuntimeError(
+                f"build_from_file failed, model_path does not exist!")
         self.model_path_ = model_path
         model_type_ = _c_lite_wrapper.ModelType.kMindIR_Lite
         if model_type is ModelType.MINDIR:
             model_type_ = _c_lite_wrapper.ModelType.kMindIR
         if config_path:
             if not os.path.exists(config_path):
-                raise RuntimeError(f"build_from_file failed, config_path does not exist!")
+                raise RuntimeError(
+                    f"build_from_file failed, config_path does not exist!")
             ret = self._model.load_config(config_path)
             if not ret.IsOk():
-                raise RuntimeError(f"load configuration failed! Error is {ret.ToString()}")
+                raise RuntimeError(
+                    f"load configuration failed! Error is {ret.ToString()}")
 
         if config_dict:
             check_isinstance("config_dict", config_dict, dict)
@@ -229,9 +249,21 @@ class Model(BaseModel):
                     raise RuntimeError(f"update configuration failed! Error is {ret.ToString()}."
                                        f"Setcion is {key}, config is {value}")
 
-        ret = self._model.build_from_file(self.model_path_, model_type_, context._context._inner_context)
+        ret = self._model.build_from_file(
+            self.model_path_, model_type_, context._context._inner_context)
         if not ret.IsOk():
-            raise RuntimeError(f"build_from_file failed! Error is {ret.ToString()}")
+            raise RuntimeError(
+                f"build_from_file failed! Error is {ret.ToString()}")
+
+    def get_outputs(self):
+        """
+        Obtains all output information Tensors of the model.
+
+        Returns:
+            list[TensorMeta], the output TensorMeta list of the model.
+        """
+        # pylint: disable=useless-super-delegation
+        return super(Model, self).get_outputs()
 
     def get_inputs(self):
         """
@@ -249,19 +281,23 @@ class Model(BaseModel):
         # pylint: disable=useless-super-delegation
         return super(Model, self).get_inputs()
 
-    def predict(self, inputs):
+    def predict(self, inputs, outputs=None):
         """
         Inference model.
 
         Args:
             inputs (list[Tensor]): A list that includes all input Tensors in order.
+            outputs (list[Tensor], optional): A list that includes all output Tensors in order,
+                this tensor include output data buffer.
 
         Returns:
             list[Tensor], the output Tensor list of the model.
 
         Raises:
             TypeError: `inputs` is not a list.
+            TypeError: `outputs` is not a list.
             TypeError: `inputs` is a list, but the elements are not Tensor.
+            TypeError: `outputs` is a list, but the elements are not Tensor.
             RuntimeError: predict model failed.
 
         Examples:
@@ -321,7 +357,22 @@ class Model(BaseModel):
             outputs' shape:  (1,1001)
         """
         # pylint: disable=useless-super-delegation
-        return super(Model, self).predict(inputs)
+        if not isinstance(inputs, (list, tuple)):
+            raise TypeError(
+                "inputs must be list or tuple, but got {}.".format(type(inputs)))
+        model_input_tensors = self.get_inputs()
+        if len(model_input_tensors) != len(inputs):
+            raise RuntimeError(f"inputs size is wrong.")
+        inputs_tensor = []
+        for i, in_tensor in enumerate(inputs):
+            if isinstance(in_tensor, numpy.ndarray):
+                model_input_tensors[i].set_data_from_numpy(in_tensor)
+                inputs_tensor.append(model_input_tensors[i])
+            elif isinstance(in_tensor, Tensor):
+                inputs_tensor.append(in_tensor)
+            else:
+                raise TypeError("inputs element must be Tensor, of numpy.")
+        return super(Model, self).predict(inputs_tensor, outputs)
 
     def resize(self, inputs, dims):
         """
@@ -426,15 +477,18 @@ class ModelParallelRunner:
         """
         check_isinstance("model_path", model_path, str)
         if not os.path.exists(model_path):
-            raise RuntimeError(f"ModelParallelRunner's build from file failed, model_path does not exist!")
+            raise RuntimeError(
+                f"ModelParallelRunner's build from file failed, model_path does not exist!")
         self.model_path_ = model_path
         if context is None:
             ret = self._model.init(self.model_path_, None)
         else:
             check_isinstance("context", context, Context)
-            ret = self._model.init(self.model_path_, context.parallel._runner_config)
+            ret = self._model.init(
+                self.model_path_, context.parallel._runner_config)
         if not ret.IsOk():
-            raise RuntimeError(f"ModelParallelRunner's build from file failed! Error is {ret.ToString()}")
+            raise RuntimeError(
+                f"ModelParallelRunner's build from file failed! Error is {ret.ToString()}")
 
     def get_inputs(self):
         """
@@ -460,12 +514,14 @@ class ModelParallelRunner:
             inputs.append(Tensor(_tensor))
         return inputs
 
-    def predict(self, inputs):
+    def predict(self, inputs, outputs=None):
         """
         Inference ModelParallelRunner.
 
         Args:
             inputs (list[Tensor]): A list that includes all input Tensors in order.
+            outputs (list[Tensor], optional): A list that includes all output Tensors in order,
+                this tensor include output data buffer.
 
         Returns:
             list[Tensor], outputs, the model outputs are filled in the container in sequence.
@@ -557,14 +613,25 @@ class ModelParallelRunner:
             >>> print("total run time: ", total_end_time - total_start_time, " s")
         """
         if not isinstance(inputs, (list, tuple)):
-            raise TypeError("inputs must be list or tuple, but got {}.".format(type(inputs)))
+            raise TypeError(
+                "inputs must be list or tuple, but got {}.".format(type(inputs)))
         _inputs = []
         for i, element in enumerate(inputs):
             if not isinstance(element, Tensor):
                 raise TypeError(f"inputs element must be Tensor, but got "
                                 f"{type(element)} at index {i}.")
             _inputs.append(element._tensor)
-        _outputs = self._model.predict(_inputs, None, None)
+        _outputs = []
+        if outputs is not None:
+            if not isinstance(outputs, list):
+                raise TypeError("outputs must be list, bug got {}.".format(type(inputs)))
+            for i, element in enumerate(outputs):
+                if not isinstance(element, Tensor):
+                    raise TypeError(f"outputs element must be Tensor, bug got {type(element)} at index {i}.")
+                # pylint: disable=protected-access
+                _outputs.append(element._tensor)
+
+        _outputs = self._model.predict(_inputs, _outputs, None, None)
         if not isinstance(_outputs, list) or len(_outputs) == 0:
             raise RuntimeError(f"predict failed!")
         predict_outputs = []
@@ -708,6 +775,8 @@ class ModelGroup:
         model_type_ = _c_lite_wrapper.ModelType.kMindIR_Lite
         if model_type is ModelType.MINDIR:
             model_type_ = _c_lite_wrapper.ModelType.kMindIR
-        ret = self._model_group.cal_max_size_of_workspace(model_type_, context._context._inner_context)
+        ret = self._model_group.cal_max_size_of_workspace(
+            model_type_, context._context._inner_context)
         if not ret.IsOk():
-            raise RuntimeError(f"ModelGroup's cal max size of workspace failed.")
+            raise RuntimeError(
+                f"ModelGroup's cal max size of workspace failed.")

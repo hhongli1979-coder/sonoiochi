@@ -87,7 +87,8 @@ Status RenderedSST2Op::PrepareData() {
 Status RenderedSST2Op::LoadTensorRow(row_id_type row_id, TensorRow *trow) {
   RETURN_UNEXPECTED_IF_NULL(trow);
   ImageLabelPair pair_ptr = image_label_pairs_[row_id];
-  std::shared_ptr<Tensor> image, label;
+  std::shared_ptr<Tensor> image;
+  std::shared_ptr<Tensor> label;
   RETURN_IF_NOT_OK(Tensor::CreateScalar(pair_ptr->second, &label));
   RETURN_IF_NOT_OK(Tensor::CreateFromFile(image_prefix_[row_id] + pair_ptr->first, &image));
 
@@ -367,6 +368,19 @@ Status RenderedSST2Op::GetNumClasses(int64_t *num_classes) {
   RETURN_IF_NOT_OK(CountRowsAndClasses(folder_path_, usage_, extensions_, nullptr, num_classes));
   num_classes_ = *num_classes;
   return Status::OK();
+}
+
+Status RenderedSST2Op::InitPullMode() {
+  // to avoid the concurrent and multi end signal in StartAsyncWalk, explicitly set num_workers_ to 1
+  num_workers_ = 1;
+  RETURN_IF_NOT_OK(folder_path_queue_->Register(tree_->AllTasks()));
+  RETURN_IF_NOT_OK(image_name_queue_->Register(tree_->AllTasks()));
+  RETURN_IF_NOT_OK(tree_->AllTasks()->CreateAsyncTask(Name() + "::WalkDir",
+                                                      std::bind(&RenderedSST2Op::StartAsyncWalk, this), nullptr, id()));
+  RETURN_IF_NOT_OK(tree_->LaunchWorkers(num_workers_,
+                                        std::bind(&RenderedSST2Op::PrescanWorkerEntry, this, std::placeholders::_1),
+                                        Name() + "::PrescanWorkerEntry", id()));
+  return PrepareData();
 }
 }  // namespace dataset
 }  // namespace mindspore

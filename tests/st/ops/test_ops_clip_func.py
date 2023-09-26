@@ -163,4 +163,4 @@ def test_ops_clip_by_norm(mode):
     expect_out = np.array([[0.16650201, 0.02712224, 0.00144652],
                            [0.14695495, 0.07773139, 0.0105063],
                            [0.8826814, 0.0554626, 0.40198016]])
-    assert np.allclose(out[0].asnumpy(), expect_out)
+    assert np.allclose(out.asnumpy(), expect_out)

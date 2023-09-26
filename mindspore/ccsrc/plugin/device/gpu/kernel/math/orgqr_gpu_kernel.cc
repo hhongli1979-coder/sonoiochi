@@ -157,7 +157,11 @@ void OrgqrGpuKernelMod::CheckResult(int *dev_info) {
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(info_gpu.data(), dev_info, sizeof(int) * batch_size_, cudaMemcpyDeviceToHost,
                     reinterpret_cast<cudaStream_t>(cuda_stream_)),
-    "Copy device result failed");
+    "For 'Orgqr', Copy device result failed");
+  if (cudaStreamQuery(reinterpret_cast<cudaStream_t>(cuda_stream_)) != cudaSuccess) {
+    CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_)),
+                                       "cuda Stream Sync Failed.");
+  }
   for (size_t i = 0; i < info_gpu.size(); ++i) {
     if (info_gpu[i] != 0) {
       MS_LOG(INFO) << "For '" << kernel_name_ << "', the compute result has wrong value. The " << -info_gpu[i]
@@ -193,7 +197,8 @@ bool OrgqrGpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs, cons
   T *d_input_x = GetDeviceAddress<T>(workspace, kIndex1);
   T *d_output_y = GetDeviceAddress<T>(workspace, kIndex2);
 
-  TransposeInfo x_info, y_info;
+  TransposeInfo x_info;
+  TransposeInfo y_info;
   for (size_t i = 0; i < input_x_dims_; ++i) {
     x_info.input_shape.push_back(static_cast<int64_t>(transpose_input_x_shape_[i]));
     x_info.perm.push_back(static_cast<int32_t>(transpose_input_x_axis_[i]));

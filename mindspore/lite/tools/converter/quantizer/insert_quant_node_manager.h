@@ -50,7 +50,11 @@ class InsertQuantNodeManager {
                              quant::QuantType curr_quant_type);
 
   int InsertQuantDtypeCastFlyNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t input_index,
-                                  TypeId src_dtype, TypeId dst_dtype, int axis);
+                                  TypeId src_dtype, TypeId dst_dtype, int axis, bool is_quant_attribute = false);
+
+  CNodePtr CreateQuantInputCastNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const AnfNodePtr input_node,
+                                    TypeId src_dtype, TypeId dst_dtype,
+                                    const std::vector<schema::QuantParamT> &input_quant_params, int axis);
 
   int InsertFSEDecodeNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t input_index, TypeId dst_dtype);
 
@@ -59,12 +63,16 @@ class InsertQuantNodeManager {
   int InsertAscendDeQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
 
   int InsertAscendAntiQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t input_index,
-                                TypeId src_dtype, TypeId dst_dtype, int axis, AscendBackend ascend_backend);
+                                TypeId src_dtype, TypeId dst_dtype, int axis, const std::string &ascend_backend);
   int InsertTransposeNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t index);
 
   int AdjustTransposeNodeForMatMul(const FuncGraphPtr &func_graph);
 
   int AdjustTransposeNodeForSingleMatMulNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
+
+  CNodePtr NewMulNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_1, const AnfNodePtr &input_2);
+
+  CNodePtr NewAddNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_1, const AnfNodePtr &input_2);
 
  private:
   int InsertAscendQuantNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode, size_t input_index);
@@ -120,13 +128,9 @@ class InsertQuantNodeManager {
 
   CNodePtr NewCastNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, int dst_type);
 
-  CNodePtr NewMulNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_1, const AnfNodePtr &input_2);
-
-  CNodePtr NewAddNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_1, const AnfNodePtr &input_2);
-
   CNodePtr NewAscendAntiQuantCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node, int dst_type);
 
-  int SetParallelStrategy(const CNodePtr &cnode, std::vector<std::vector<int64_t>> in_strategy);
+  int SetParallelStrategy(const CNodePtr &cnode, const std::vector<std::vector<int64_t>> &in_strategy);
 
   std::vector<std::vector<int64_t>> ExtractStrategy(const ValuePtr &stra);
 
@@ -155,7 +159,7 @@ class InsertQuantNodeManager {
       MS_LOG(ERROR) << "shape size is " << tensor_info->shape_c().size();
       return RET_ERROR;
     }
-    T *out_data = new T[tensor_info->DataSize()];
+    T *out_data = new (std::nothrow) T[tensor_info->DataSize()];
     CHECK_NULL_RETURN(out_data);
 
     int strides[2] = {static_cast<int>(tensor_info->shape_c().at(1)), 1};

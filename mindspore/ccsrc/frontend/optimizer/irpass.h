@@ -154,6 +154,9 @@ class OptimizeIRPassLib {
   // Value_Based Eliminate
   SubstitutionPtr value_based_eliminate_;
 
+  // Partial defer inline
+  SubstitutionPtr partial_defer_inline_;
+
   // Switch defer inline
   SubstitutionPtr switch_defer_inline_;
 
@@ -186,7 +189,14 @@ class MetaUnpackPrepareLib {
   SubstitutionPtr meta_unpack_prepare_;
 };
 
-// predicate functions
+class GradPartialPassLib {
+ public:
+  GradPartialPassLib();
+  ~GradPartialPassLib() = default;
+  SubstitutionPtr grad_partial_transform_;
+};
+
+// Predicate functions
 inline bool IsNode(const AnfNodePtr &) { return true; }
 
 inline bool IsCNode(const AnfNodePtr &node) {

@@ -14,13 +14,12 @@
 # ============================================================================
 """SymbolTree class define of Rewrite according to forward function of a network."""
 import stat
-from typing import Optional, Union, Tuple, Any
+from typing import Optional, Union, Tuple, Any, Dict, List
 import os
 import sys
 import ast
 import importlib.util
 import time
-import astunparse
 
 from mindspore.nn import Cell
 from mindspore import log as logger
@@ -36,6 +35,10 @@ from .common.observable import Observable
 from .common.event import Event
 from .node.node_manager import NodeManager
 
+if sys.version_info >= (3, 9):
+    import ast as astunparse # pylint: disable=reimported, ungrouped-imports
+else:
+    import astunparse
 
 class Position:
     """
@@ -79,6 +82,7 @@ class FieldFinder(AstFinder):
     Args:
         scope (ast.AST): An instance of ast node as search scope.
     """
+
     def __init__(self, scope: ast.AST):
         super().__init__(scope)
         self._result = False
@@ -176,6 +180,10 @@ class SymbolTree(Observer, Observable, NodeManager):
         self._tmp_import_strs = []
         self._tmp_unmodified_strees: {type, str} = {}
         self._tmp_replacers = []
+        # Record imported modules and names of each files
+        # The meanings of `module` and `name` are like code: from `module` import `nameA`, `nameB`
+        # Format: {file_path: {module: [name, ...], ...}, ...}
+        self._imported_modules: Dict[str, Dict[str, List[str]]] = {}
 
     def __del__(self):
         for tmp_file in self._tmp_files:
@@ -202,6 +210,72 @@ class SymbolTree(Observer, Observable, NodeManager):
                         i += 1
                     else:
                         body.names.remove(alias)
+
+    @staticmethod
+    def _remove_duplicated_import(module_ast):
+        """Remove duplicated import of 'net'."""
+        imports = set()
+        futures = set()
+        classes = set()
+
+        class TransImportNode(ast.NodeTransformer):
+            """Find all import nodes from input ast node."""
+
+            def visit_ClassDef(self, node: ast.ClassDef) -> Any:
+                class_str = astunparse.unparse(node)
+                if class_str not in classes:
+                    classes.add(node.name)
+                    return node
+                return
+
+            def visit_Try(self, node: ast.Try) -> Any:
+                if isinstance(node.body[0], (ast.Import, ast.ImportFrom)):
+                    import_str = astunparse.unparse(node)
+                    if import_str not in imports:
+                        imports.add(import_str)
+                        return node
+                return
+
+            def visit_Import(self, node: ast.Import) -> Any:
+                import_str = astunparse.unparse(node)
+                if import_str not in imports:
+                    imports.add(import_str)
+                    return node
+                return
+
+            def visit_ImportFrom(self, node: ast.ImportFrom) -> Any:
+                """
+                Once the father class 'A' is defined in the current module, all the next imported class 'A' should
+                be removed. e.g.
+                    def class A():
+                        ...
+                    from xxx import A, B
+                    =>
+                    def class A():
+                        ...
+                    from xxx import B
+                """
+                import_str = astunparse.unparse(node)
+
+                if import_str not in imports:
+                    imports.add(import_str)
+                    # remove "__future__" module
+                    if node.module == '__future__':
+                        futures.add(node.module)
+                        return
+                    # remove modules which have been defined in the code file
+                    # it occurs when class A is a father class and other sub-classes import A
+                    for alias in node.names[:]:
+                        if alias.name in classes:
+                            node.names.remove(alias)
+                    # if the alias(es) in node.names are all removed, this import statement should be removed
+                    if not node.names:
+                        return
+                    return node
+                return
+
+        get_node_handler = TransImportNode()
+        get_node_handler.generic_visit(module_ast)
 
     def finish_build(self):
         """Add Event.TopologicalChangeEvent event when build is finished."""
@@ -327,6 +401,16 @@ class SymbolTree(Observer, Observable, NodeManager):
         """
         return self._modified
 
+    def set_modified_true(self):
+        """
+        Set self._modified true.
+
+        Self._modified is set true when 'if' exists in the original network.
+        In this situation, different original network instance tends to be different.
+        Hence, the class name should be updated.
+        """
+        self._modified = True
+
     def get_import_asts(self):
         """Get _import_asts"""
         return self._import_asts
@@ -338,6 +422,19 @@ class SymbolTree(Observer, Observable, NodeManager):
     def get_father_class_ast(self):
         """Get _father_class_ast"""
         return self._father_class_ast
+
+    def get_imported_modules(self, file_path: str):
+        """Get all modules and module_paths in file of `file_path` ."""
+        return self._imported_modules.get(file_path, {})
+
+    def save_imported_modules(self, file_path: str, module: str, names: List[str]):
+        """Save module and names into _imported_modules."""
+        imported_modules = self.get_imported_modules(file_path)
+        if imported_modules.get(module):
+            imported_modules[module].extend(names)
+        else:
+            imported_modules[module] = names
+        self._imported_modules[file_path] = imported_modules
 
     def get_node_inputs(self, node_or_name: Union[Node, str]) -> [Node]:
         """
@@ -498,6 +595,9 @@ class SymbolTree(Observer, Observable, NodeManager):
                 raise RuntimeError("node_manager and base_node cannot both be None when inserting a node.")
             node_manager = base_node.get_node_manager()
 
+        # set node's _belong_symbol_tree
+        new_node.set_belong_symbol_tree(self)
+
         if node_manager is self:
             NodeManager.insert_node(self, new_node, base_node, before_node)
             if insert_to_ast:
@@ -511,15 +611,6 @@ class SymbolTree(Observer, Observable, NodeManager):
             new_node.symbol_tree.reg_observer(self)
         elif isinstance(new_node, NodeManager):
             new_node.reg_observer(self)
-
-        # set node's _belong_symbol_tree
-        new_node.set_belong_symbol_tree(self)
-
-        # print debug log
-        logger.debug(f"[insert]stree: {self.get_opt_cls_name()}, "
-                     f"node_manager: {node_manager.get_manager_name()}, "
-                     f"code: {astunparse.unparse(new_node.get_ast()).strip()}, "
-                     f"node_name:{new_node.get_name()}")
 
         return new_node
 
@@ -722,16 +813,12 @@ class SymbolTree(Observer, Observable, NodeManager):
             raise RuntimeError("Old node is not belong to current SymbolTree:", old_node)
         # insert new_nodes into node_manager
         node_manager = real_old_node.get_node_manager()
-        if node_manager is self:
-            # insert new_nodes into NodeManager
-            base_node = old_node
-            for node in new_nodes:
-                self.insert_node(node, base_node, False, self, True)
-                base_node = node
-            self.erase_node(old_node)
-        else:
-            node_manager.replace(old_node, new_nodes)
-
+        # insert new_nodes into NodeManager
+        base_node = old_node
+        for node in new_nodes:
+            self.insert_node(node, base_node, False, node_manager, True)
+            base_node = node
+        self.erase_node(old_node)
         return new_nodes[-1]
 
     def set_node_arg(self, node: Union[Node, str], index: int, arg: Union[ScopedValue, str]):
@@ -795,6 +882,15 @@ class SymbolTree(Observer, Observable, NodeManager):
         """Get a unique name in the symboltree"""
         return self._target_namer.get_name(name)
 
+    def unique_func_name(self, name: str):
+        """Get a unique function name in the symboltree"""
+        if not hasattr(self._origin_network, name):
+            return name
+        suffix = 1
+        while hasattr(self._origin_network, f"{name}_{suffix}"):
+            suffix += 1
+        return f"{name}_{suffix}"
+
     def set_node_target(self, node: Union[Node, str], index: int, target: Union[ScopedValue, str]):
         """
         Set target of `node` .
@@ -822,6 +918,47 @@ class SymbolTree(Observer, Observable, NodeManager):
         node.set_targets(targets)
         self._topo_mgr.on_update_target(node, index, old_target, target)
 
+    def all_nodes(self):
+        """
+        Get all nodes including nodes in CallFunction node, CellContainer node and sub symbol tree.
+
+        Returns:
+            A list of nodes.
+        """
+        nodes = []
+        node_managers = [self]
+        while node_managers:
+            node_manager = node_managers.pop()
+            nodes.extend(node_manager.nodes())
+            for node in node_manager.nodes():
+                if isinstance(node, NodeManager):
+                    node_managers.append(node)
+        for tree_node in self.get_tree_nodes():
+            stree = tree_node.symbol_tree
+            nodes.extend(stree.all_nodes())
+        return nodes
+
+    def get_node_from_name(self, node_name: str):
+        """
+        Get node from all NodeManagers in current symbol tree by `node_name`.
+
+        Args:
+            node_name (str): A str represents name of node as key of query.
+
+        Returns:
+            An instance of Node if found else None.
+        """
+        node_managers = [self]
+        while node_managers:
+            node_manager = node_managers.pop()
+            node = node_manager.get_node(node_name)
+            if node:
+                return node
+            for node in node_manager.nodes():
+                if isinstance(node, NodeManager):
+                    node_managers.append(node)
+        return None
+
     def print_node_tabulate(self, all_nodes: bool = False):
         """
         Print nodes information and nodes' topological relations.
@@ -830,6 +967,13 @@ class SymbolTree(Observer, Observable, NodeManager):
             all_nodes (bool): Print nodes out of construct functions, such as nodes in CallFunction
                 nodes, CellContainer nodes and sub symbol trees.
         """
+        try:
+            from tabulate import tabulate # pylint: disable=unused-import,reportMissingModuleSource
+        except ImportError:
+            logger.warning("print_node_tabulate relies on the library `tabulate`, "
+                           "which could not be found on this machine. Run `pip "
+                           "install tabulate` to install the library.")
+            return ""
         print(NodeManager.dump(self, self.get_manager_name()))
         if all_nodes:
             node_managers = [self]
@@ -860,13 +1004,19 @@ class SymbolTree(Observer, Observable, NodeManager):
 
         # Check ClassDef ast node exist by using AstClassFinder
         if isinstance(body, ast.ClassDef):
-            class_finder = AstClassFinder(ast.Module(body=code_bodies))
+            if sys.version_info >= (3, 9):
+                class_finder = AstClassFinder(ast.Module(body=code_bodies, type_ignores=[]))
+            else:
+                class_finder = AstClassFinder(ast.Module(body=code_bodies))
             results = class_finder.find_all(body.name)
             return bool(results)
 
         # Check FunctionDef ast node exist by using AstFunctionFinder
         if isinstance(body, ast.FunctionDef):
-            function_finder = AstFunctionFinder(ast.Module(body=code_bodies))
+            if sys.version_info >= (3, 9):
+                function_finder = AstFunctionFinder(ast.Module(body=code_bodies, type_ignores=[]))
+            else:
+                function_finder = AstFunctionFinder(ast.Module(body=code_bodies))
             results = function_finder.find_all(body.name)
             return bool(results)
 
@@ -889,7 +1039,10 @@ class SymbolTree(Observer, Observable, NodeManager):
             return False
         # Un-modified ast.ClassDef already exist in code_bodies,
         # replace class name to class name of first un-modified ast.ClassDef.
-        replacer = AstReplacer(ast.Module(body=code_bodies))
+        if sys.version_info >= (3, 9):
+            replacer = AstReplacer(ast.Module(body=code_bodies, type_ignores=[]))
+        else:
+            replacer = AstReplacer(ast.Module(body=code_bodies))
         replacer.replace_all(stree.get_class_ast().name, first_cls_name)
         self._tmp_replacers.append(replacer)
         return True
@@ -927,7 +1080,10 @@ class SymbolTree(Observer, Observable, NodeManager):
         for body in reversed(stree.get_father_class_ast()):
             if self.check_body_exist(body, code_bodies):
                 # remove exist ast in old position, then insert ast to upper position
-                exist_ast = AstClassFinder(ast.Module(body=code_bodies)).find_all(body.name)[0]
+                if sys.version_info >= (3, 9):
+                    exist_ast = AstClassFinder(ast.Module(body=code_bodies, type_ignores=[])).find_all(body.name)[0]
+                else:
+                    exist_ast = AstClassFinder(ast.Module(body=code_bodies)).find_all(body.name)[0]
                 code_bodies.remove(exist_ast)
             code_bodies.insert(insert_pos, body)
 
@@ -960,8 +1116,12 @@ class SymbolTree(Observer, Observable, NodeManager):
         self._tmp_replacers.clear()
         code_bodies = []
         self.convert_stree_to_code_bodies(self, code_bodies)
-        gencode_module = ast.Module(body=code_bodies)
+        if sys.version_info >= (3, 9):
+            gencode_module = ast.Module(body=code_bodies, type_ignores=[])
+        else:
+            gencode_module = ast.Module(body=code_bodies)
         SymbolTree._remove_unused_import(gencode_module)
+        SymbolTree._remove_duplicated_import(gencode_module)
         ast.fix_missing_locations(self._module_ast)
         IfFixer().fix(gencode_module)
         code = astunparse.unparse(gencode_module)
@@ -1003,29 +1163,39 @@ class SymbolTree(Observer, Observable, NodeManager):
     def insert_to_ast_while_insert_node(self, new_node: Node, base_node: Node, before_node: bool,
                                         node_manager: NodeManager):
         """ insert_to_ast_while_insert_node. """
-        new_node.set_func_name(ScopedValue.create_naming_value(new_node.get_name(), "self"))
-        ast_assign = new_node.get_ast()
-        if ast_assign is None:
-            ast_assign = new_node.update_ast_node()
-        if not isinstance(ast_assign, ast.Assign):
-            raise RuntimeError(f"Only support insert ast.Assign now, but get {type(ast_assign)}")
-        # Save instance into _origin_network.
-        setattr(self._origin_network, new_node.get_name(), new_node.get_instance())
-        # Insert ast to __init__ function
-        if isinstance(new_node, TreeNode):
-            init_code = f"self.{new_node.get_name()} = "\
-                        f"{new_node.symbol_tree.get_opt_cls_name()}(obj.{new_node.get_name()})"
+        if new_node.get_node_type() == NodeType.Input:
+            # insert a new input
+            self._inputs.append(new_node)
+            ast_construct = self.get_ast_root()
+            arg: str = new_node.get_targets()[0].value
+            ast_arg = ast.arg(arg=arg, annotation=None, type_comment=None)
+            AstModifier.append_arg_to_function(ast_construct, ast_arg)
         else:
-            init_code = f"self.{new_node.get_name()} = obj.{new_node.get_name()}"
-        init_ast = ast.parse(init_code).body[0]
-        AstModifier.insert_assign_ast_to_function(self._init_func_ast, init_ast)
-        # Insert ast to construct_function/class_internal_function
-        ast_base_node = base_node.get_ast() if base_node else None
-        ast_functiondef = node_manager.get_ast_functiondef()
-        if not ast_functiondef:
-            raise RuntimeError(f"ast_functiondef is None in node_manager {node_manager.get_manager_name()} "
-                               "when inserting the ast.")
-        AstModifier.insert_assign_ast_to_function(ast_functiondef, ast_assign, ast_base_node, before_node)
+            # insert a new assign statement
+            ast_assign = new_node.get_ast()
+            if ast_assign is None:
+                func_name = new_node.get_belong_symbol_tree().unique_func_name(new_node.get_name())
+                new_node.set_func_name(ScopedValue.create_naming_value(func_name, "self"))
+                ast_assign = new_node.update_ast_node()
+            if not isinstance(ast_assign, ast.Assign):
+                raise ValueError(f"Only support insert ast.Assign or Input now, but get {type(ast_assign)}")
+            # Save instance into _origin_network.
+            setattr(self._origin_network, new_node.get_name(), new_node.get_instance())
+            # Insert ast to __init__ function
+            if isinstance(new_node, TreeNode):
+                init_code = f"self.{new_node.get_name()} = " \
+                            f"{new_node.symbol_tree.get_opt_cls_name()}(obj.{new_node.get_name()})"
+            else:
+                init_code = f"self.{new_node.get_name()} = obj.{new_node.get_name()}"
+            init_ast = ast.parse(init_code).body[0]
+            AstModifier.insert_assign_ast_to_function(self._init_func_ast, init_ast)
+            # Insert ast to construct_function/class_internal_function
+            ast_base_node = base_node.get_ast() if base_node else None
+            ast_functiondef = node_manager.get_ast_functiondef()
+            if not ast_functiondef:
+                raise RuntimeError(f"ast_functiondef is None in node_manager {node_manager.get_manager_name()} "
+                                   "when inserting the ast.")
+            AstModifier.insert_assign_ast_to_function(ast_functiondef, ast_assign, ast_base_node, before_node)
 
     def _get_real_node(self, node_or_name: Union[Node, str]) -> Optional[Node]:
         if isinstance(node_or_name, str):
@@ -1069,7 +1239,10 @@ class SymbolTree(Observer, Observable, NodeManager):
         file_path = os.getcwd()
         file_path = os.path.join(file_path, "rewritten_network")
         if not os.path.exists(file_path):
-            os.mkdir(file_path)
+            try:
+                os.mkdir(file_path, mode=0o700)
+            except FileExistsError:
+                pass
         file_name = f"{self._opt_cls_name}_{id(self)}.py"
         network_file = os.path.join(file_path, file_name)
         with os.fdopen(os.open(network_file, os.O_WRONLY | os.O_CREAT, stat.S_IRWXU), 'wb') as f:

@@ -29,12 +29,14 @@
 #include "ir/meta_tensor.h"
 #include "utils/log_adapter.h"
 #include "base/float16.h"
+#include "base/bfloat16.h"
 #include "utils/shape_utils.h"
 #include "utils/ms_exception.h"
 #include "ir/device_event.h"
 #include "utils/os.h"
 #include "ir/quantization_param.h"
 #include "ir/meta_grad_data.h"
+#include "ir/tensor_storage_info.h"
 
 // brief mindspore namespace.
 //
@@ -352,6 +354,12 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \param[in] data_type [TypeId] data type.
   explicit Tensor(float16 input, const TypePtr &data_type = nullptr);
 
+  /// \brief Create 0 dimension tensor from a bfloat16 scalar.
+  ///
+  /// \param[in] input [bfloat16] the data for tensor.
+  /// \param[in] data_type [TypeId] data type.
+  explicit Tensor(bfloat16 input, const TypePtr &data_type = nullptr);
+
   /// \brief Create 0 dimension tensor from a uint64 scalar.
   ///
   /// \param[in] input [uint64] the data for tensor.
@@ -578,16 +586,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \param[in] release_device_mem If release_device_mem is ture, the device memory will to be released.
   void set_need_release_device_mem(bool release_device_mem) { need_release_device_mem_ = release_device_mem; }
 
-  /// \brief Set the padding type of this Tensor.
-  ///
-  /// \param[in] padding_type The input padding type.
-  void set_padding_type(const std::string padding_type) { padding_type_ = padding_type; }
-
-  /// \brief Get the padding type of this Tensor.
-  ///
-  /// \return The padding type.
-  std::string padding_type() const { return padding_type_; }
-
   /// \brief Get the id of this Tensor.
   ///
   /// \return The id of this Tensor.
@@ -748,6 +746,14 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \param[in] lazy_callback The callback from backend when lazy build is enabled
   void set_lazy_callback(const std::function<void(void)> &lazy_callback) { lazy_callback_ = lazy_callback; }
 
+  /// \brief Set contiguous callback function to this Tensor
+  ///
+  /// \param[in] contiguous_callback The callback from backend when need to make tensor contiguous.
+  void set_contiguous_callback(
+    const std::function<DeviceSyncPtr(const DeviceSyncPtr &, const TensorStorageInfoPtr &)> &contiguous_callback) {
+    contiguous_callback_ = contiguous_callback;
+  }
+
   /// \brief Get the memory chunk pointer and offset if memory chunk for this tensor exists.
   ///
   /// \return The memory chunk pointer and offset, nullptr and 0 if no memory chunk exists.
@@ -826,6 +832,11 @@ class MS_CORE_API Tensor : public MetaTensor {
     address_future_ = address_future;
   }
 
+  /// \brief Get tensor future.
+  ///
+  /// \return The future to get device address.
+  const std::shared_ptr<FutureBase<DeviceSync>> address_future() const { return address_future_; }
+
   /// \brief Set tensor quant param.
   ///
   /// \param[in] quant_param The tensor quant param.
@@ -847,6 +858,16 @@ class MS_CORE_API Tensor : public MetaTensor {
   ///
   /// \return offload file path, or empty string if tensor has not offload.
   const std::string GetOffloadFilePath() const;
+
+  /// \brief Set tensor storage info.
+  ///
+  /// \param[in] tensors The tensors to be processed.
+  void set_storage_info(const TensorStorageInfoPtr &storage_info) const { storage_info_ = storage_info; }
+
+  /// \brief Get tensor storage info.
+  ///
+  /// \return Tensor storage info, the value is nullptr default.
+  const TensorStorageInfoPtr storage_info() const { return storage_info_; }
 
   /// \brief pin tensor memory.
   ///
@@ -877,16 +898,17 @@ class MS_CORE_API Tensor : public MetaTensor {
   BaseShapePtr base_shape_ptr_{nullptr};
   std::shared_ptr<Tensor> cache_tensor_ptr_{nullptr};
   std::shared_ptr<Tensor> hashmap_tensor_ptr_{nullptr};
-  std::string padding_type_{""};
   TypePtr cast_dtype_{nullptr};
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
   std::function<void(void)> lazy_callback_{nullptr};
+  std::function<DeviceSyncPtr(const DeviceSyncPtr &, const TensorStorageInfoPtr &)> contiguous_callback_{nullptr};
   PinnedMemRegister *pin_mem_register_{nullptr};
   AutoGradMetaDataPtr auto_grad_meta_data_{nullptr};
   TensorCompressionType compression_type_{kNoCompression};
   std::vector<std::shared_ptr<QuantizationParam>> quant_params_;
   std::string tensor_name_;
-  std::shared_ptr<FutureBase<DeviceSync>> address_future_{};
+  mutable std::shared_ptr<FutureBase<DeviceSync>> address_future_{};
+  mutable TensorStorageInfoPtr storage_info_{nullptr};
 };
 
 // CSRTensor entity class

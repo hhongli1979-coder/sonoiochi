@@ -21,6 +21,7 @@
 
 #include "mindspore/core/ops/sequence_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/core/ops/structure_ops.h"
 #include "utils/hash_set.h"
 #include "ir/func_graph_cloner.h"
 #include "abstract/utils.h"
@@ -58,20 +59,31 @@ void EvalFailLogging(const EvaluatorPtr &evaluator, const AbstractBasePtrList &,
     MS_EXCEPTION_IF_NULL(node);
     if (IsValueNode<Primitive>(node)) {
       MS_LOG(ERROR) << "Evaluator " << evaluator->ToString() << " run failed for node " << node->fullname_with_scope()
-                    << ", with debug info: " << trace::GetDebugInfo(node->debug_info());
+                    << ", with debug info: " << trace::GetDebugInfoStr(node->debug_info());
     } else {
       MS_LOG(ERROR) << "Evaluator " << evaluator->ToString() << " run failed for node " << node->DebugString()
-                    << ", with debug info: " << trace::GetDebugInfo(node->debug_info());
+                    << ", with debug info: " << trace::GetDebugInfoStr(node->debug_info());
     }
   }
 }
 
-bool ContainsAnyType(const AbstractBasePtrList &args_abs_list) {
-  // Not check sequence elements.
-  // We suppose all sequential types are reserved.
+bool ContainsAbstractAnyInner(const AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<AbstractSequence>()) {
+    auto abs_list = abs->cast<AbstractSequencePtr>();
+    const auto &elements = abs_list->elements();
+    return std::any_of(elements.begin(), elements.end(), [](const AbstractBasePtr &e) {
+      MS_EXCEPTION_IF_NULL(e);
+      return ContainsAbstractAnyInner(e);
+    });
+  }
+  return abs->isa<AbstractAny>();
+}
+
+bool ContainsAbstractAny(const AbstractBasePtrList &args_abs_list) {
   return std::any_of(args_abs_list.cbegin(), args_abs_list.cend(), [](const AbstractBasePtr &item) {
     MS_EXCEPTION_IF_NULL(item);
-    return item->isa<AbstractAny>();
+    return ContainsAbstractAnyInner(item);
   });
 }
 
@@ -132,6 +144,12 @@ bool IsSideEffectCNode(const AnfNodePtr &node) {
     auto effect_info = GetPrimEffectInfo(primitive);
     if (effect_info.memory || effect_info.io) {
       MS_LOG(DEBUG) << "Side Effect Primitive CNode: " << node->DebugString();
+      return true;
+    }
+  } else if (node->isa<CNode>()) {
+    // Call side effect node.
+    auto first_node = node->cast<CNodePtr>()->input(0);
+    if (first_node->isa<CNode>() && IsSideEffectCNode(first_node)) {
       return true;
     }
   }
@@ -212,9 +230,12 @@ void PresetCertainSideEffect(const FuncGraphPtr &func_graph) {
 }
 }  // namespace
 
+// MakeTuple and MakeList will handle AbstractAny in ops infer.
 const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> ignore_any_type_checking_prims{
-  prim::kPrimReturn,      prim::kPrimDepend, prim::kPrimSwitch,    prim::kPrimSwitchLayer,
-  prim::kPrimUpdateState, prim::kPrimLoad,   prim::kPrimIsConstant};
+  prim::kPrimReturn,         prim::kPrimDepend,       prim::kPrimSwitch,      prim::kPrimSwitchLayer,
+  prim::kPrimUpdateState,    prim::kPrimLoad,         prim::kPrimIsConstant,  prim::kPrimMakeKeywordArg,
+  prim::kPrimIsShapeUnknown, prim::kPrimIsDimUnknown, prim::kPrimListGetItem, prim::kPrimTupleGetItem,
+  prim::kPrimSequenceLen,    prim::kPrimMakeDict,     prim::kPrimMutable};
 
 AbstractBasePtrList EvaluateArguments(const ConfigPtrList &args_conf_list) {
   AbstractBasePtrList args_abs_list;
@@ -370,7 +391,9 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
   const AnfNodePtr &func_node = fg->get_return();
   const auto &all_nodes = TopoSort(func_node, SuccIncoming, [](const AnfNodePtr &node) -> IncludeType {
     MS_EXCEPTION_IF_NULL(node);
-    if (node->isa<ValueNode>() || node->isa<Parameter>()) {
+    static const bool enable_pre_lift = (common::GetEnv("MS_DEV_PRE_LIFT") == "1");
+    if (node->isa<ValueNode>() || node->isa<Parameter>() ||
+        (enable_pre_lift && IsPrimitiveCNode(node, prim::kPrimPartial))) {
       return EXCLUDE;
     }
     return FOLLOW;
@@ -380,7 +403,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
     MS_EXCEPTION_IF_NULL(node);
     AnfNodeConfigPtr node_conf = engine->MakeConfig(node, context, fg);
     MS_LOG(DEBUG) << "Analysis node begin, func graph: " << fg << "/" << fg->ToString()
-                  << ", node_conf: " << node_conf->ToString();
+                  << ", node: " << node->DebugString() << ", node_conf: " << node_conf->ToString();
     EvalResultPtr node_eval_result = nullptr;
     if (always_eval_flag()) {
       MS_LOG(DEBUG) << "Always eval node";
@@ -463,7 +486,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
     MS_EXCEPTION(TypeError) << "The parameters number of the function is " << fg->parameters().size()
                             << ", but the number of provided arguments is " << args_abs_list.size() << ".\n"
                             << "FunctionGraph : " << fg->ToString()
-                            << "\nNodeInfo: " << trace::GetDebugInfo(fg->debug_info());
+                            << "\nNodeInfo: " << trace::GetDebugInfoStr(fg->debug_info());
   }
   MS_LOG(DEBUG) << GetInferThread() << "@" << fg->ToString() << ArgsToString(args_abs_list) << " { ";
   if (parent_context_->func_graph() != nullptr) {
@@ -674,7 +697,9 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
       MS_LOG(INTERNAL_EXCEPTION) << "Evaluator " << evaluator_name << " result is nullptr.";
     }
     MS_LOG(DEBUG) << "[" << this << "/" << evaluator_name
-                  << "] set cache. result: " << eval_result->abstract()->ToString();
+                  << "] set cache. result: " << eval_result->abstract()->ToString()
+                  << ", args_abs_list hash: " << AbstractBasePtrListHash(args_abs_list)
+                  << ", args_abs_list: " << args_abs_list;
     evaluator_cache_mgr_->SetValue(args_abs_list, eval_result);
   } else {
     eval_result = iter->second;
@@ -713,7 +738,7 @@ EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   bool ignore_any_type_checking =
     (standard_prim_eval != nullptr &&
      ignore_any_type_checking_prims.find(standard_prim_eval->prim()) != ignore_any_type_checking_prims.end());
-  if (!ignore_any_type_checking && ContainsAnyType(args_abs_list)) {
+  if (!ignore_any_type_checking && ContainsAbstractAny(args_abs_list)) {
     MS_LOG(INFO) << ToString() << " receives arguments that contain Any.";
     auto any_abstract = std::make_shared<AbstractAny>();
     const auto &dtype = GetArgsUniqueDtype(args_abs_list);
@@ -721,6 +746,12 @@ EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
       MS_EXCEPTION_IF_NULL(any_abstract->element());
       any_abstract->element()->set_type(dtype);
       any_abstract->set_supposed_tensor_dtype(true);
+    }
+    for (const auto &abs : args_abs_list) {
+      MS_EXCEPTION_IF_NULL(abs);
+      if (abs->isa<abstract::AbstractSequence>()) {
+        SetSequenceElementsUseFlagsRecursively(abs, true);
+      }
     }
     res = std::make_shared<EvalResult>(any_abstract, std::make_shared<AttrValueMap>());
   } else {

@@ -6,6 +6,7 @@ mindspore.dataset.PhotoTourDataset
     PhotoTour数据集。
 
     根据给定的 `usage` 配置，生成数据集具有不同的输出列：
+
     - `usage` = 'train'，输出列： `[image, dtype=uint8]` 。
     - `usage` ≠ 'train'，输出列： `[image1, dtype=uint8]` 、 `[image2, dtype=uint8]` 、 `[matches, dtype=uint32]` 。
 
@@ -30,8 +31,8 @@ mindspore.dataset.PhotoTourDataset
         - **RuntimeError** - 指定了 `num_shards` 参数，但是未指定 `shard_id` 参数。
         - **RuntimeError** - 指定了 `shard_id` 参数，但是未指定 `num_shards` 参数。
         - **ValueError** - `dataset_dir` 不存在。
-        - **ValueError** - `usage` 不是 ``"train"`` 或 ``"test"`` 。
-        - **ValueError** - `name` 不是 ``"notredame"`` 、 ``"yosemite"`` 、 ``"liberty"`` 、 ``"notredame_harris"`` 、 ``"yosemite_harris"`` 或 ``"liberty_harris"`` 。
+        - **ValueError** - `usage` 不是 ``'train'`` 或 ``'test'`` 。
+        - **ValueError** - `name` 不是 ``''notredame'`` 、 ``'yosemite'`` 、 ``'liberty'`` 、 ``'notredame_harris'`` 、 ``'yosemite_harris'`` 或 ``'liberty_harris'`` 。
         - **ValueError** - `num_parallel_workers` 参数超过系统最大线程数。
         - **ValueError** - 如果 `shard_id` 取值不在[0, `num_shards` )范围。
 
@@ -39,33 +40,9 @@ mindspore.dataset.PhotoTourDataset
         - `使用数据Pipeline加载 & 处理数据集
           <https://www.mindspore.cn/docs/zh-CN/master/api_python/samples/dataset/dataset_gallery.html>`_
 
-    .. note:: 此数据集可以指定参数 `sampler` ，但参数 `sampler` 和参数 `shuffle` 的行为是互斥的。下表展示了几种合法的输入参数组合及预期的行为。
+    .. note:: 入参 `num_samples` 、 `shuffle` 、 `num_shards` 、 `shard_id` 可用于控制数据集所使用的采样器，其与入参 `sampler` 搭配使用的效果如下。
 
-    .. list-table:: 配置 `sampler` 和 `shuffle` 的不同组合得到的预期排序结果
-       :widths: 25 25 50
-       :header-rows: 1
-
-       * - 参数 `sampler`
-         - 参数 `shuffle`
-         - 预期数据顺序
-       * - None
-         - None
-         - 随机排列
-       * - None
-         - True
-         - 随机排列
-       * - None
-         - False
-         - 顺序排列
-       * - `sampler` 实例
-         - None
-         - 由 `sampler` 行为定义的顺序
-       * - `sampler` 实例
-         - True
-         - 不允许
-       * - `sampler` 实例
-         - False
-         - 不允许
+    .. include:: mindspore.dataset.sampler.rst
 
     **关于PhotoTour数据集：**
 

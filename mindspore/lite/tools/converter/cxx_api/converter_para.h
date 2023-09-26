@@ -25,6 +25,7 @@
 #include "tools/converter/preprocess/preprocess_param.h"
 #include "tools/converter/adapter/acl/common/acl_types.h"
 #include "tools/converter/micro/coder/config.h"
+#include "src/common/config_infos.h"
 
 namespace mindspore {
 enum ParallelSplitType { SplitNo = 0, SplitByUserRatio = 1, SplitByUserAttr = 2 };
@@ -49,8 +50,6 @@ struct AscendGeOptionCfg {
   std::vector<int64_t> inputs_to_variable;
   std::vector<int64_t> outputs_to_variable;
 };
-
-using ConfigInfos = std::map<std::string, std::map<std::string, std::string>>;
 
 struct ConverterPara {
   converter::FmkType fmk_type;
@@ -102,9 +101,9 @@ struct ConverterPara {
   AscendGeOptionCfg ascendGeOptionCfg;
   std::string device;
   std::string provider;
+  std::string chip_name;
   CpuOptionCfg cpuOptionCfgParam;
   lite::quant::TransformQuantParam transformQuantParam;
-  lite::quant::AscendQuantParam ascendQuantParam;
   lite::quant::DynamicQuantParam dynamicQuantParam;
   GraphKernelCfg graphKernelParam;
   // configs parse from config_file

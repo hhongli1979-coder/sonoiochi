@@ -153,11 +153,11 @@ bool RewriterAfterOptAPass(const ResourcePtr &resource) {
   return true;
 }
 
-bool ConvertPyExecuteListInputPass(const ResourcePtr &resource) {
+bool ConvertAfterRewriterPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  (void)opt::ConvertPyExecuteListInput(func_graph, resource);
+  (void)opt::ConvertAfterRewriter(func_graph, resource);
   UpdateArgsSpec(func_graph, resource);
   return true;
 }
@@ -324,6 +324,7 @@ void AddParallelRenormalize(OptPassGroupMap *map_a) {
 
 opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
   return opt::OptPassConfig({
+    irpass.partial_defer_inline_,
     irpass.switch_defer_inline_,
     irpass.switch_layer_defer_inline_,
     irpass.switch_simplify_,
@@ -422,6 +423,11 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig accelerated_algorithm = opt::OptPassConfig({irpass.less_batch_normalization_});
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
   opt::OptPassConfig after_resolve_pass = opt::OptPassConfig({irpass.replace_old_param_});
+  // Disable after_resolve_pass if Pre-Lift is enabled.
+  static const bool enable_pre_lift = (common::GetEnv("MS_DEV_PRE_LIFT") == "1");
+  if (enable_pre_lift) {
+    after_resolve_pass.set_disabled(true);
+  }
   opt::OptPassConfig updatestate_depend_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater());
   opt::OptPassConfig updatestate_assign_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateAssignEliminater());
   opt::OptPassConfig updatestate_loads_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateLoadsEliminater());
@@ -430,6 +436,14 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig cell_reuse_handle_not_recompute_node_pass =
     opt::OptPassConfig({irpass.remove_not_recompute_node_}, false, true);
 
+  opt::OptPassConfig c_1 = opt::OptPassConfig({
+    irpass.switch_call_monad_eliminater_,
+    irpass.partial_eliminate_,
+  });
+  // Disable c_1 if Pre-Lift is not enabled.
+  if (!enable_pre_lift) {
+    c_1.set_disabled(true);
+  }
   // Before adjusting map_a, check GetA1A2() and GetOptPynativeGradEpiloguePhases().
   OptPassGroupMap map_a({{"expand_dump_flag", opt::OptPassConfig(opt::irpass::ExpandDumpFlag())},
                          {"switch_simplify", opt::OptPassConfig({irpass.switch_simplify_})},
@@ -438,6 +452,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"updatestate_depend_eliminate", updatestate_depend_eliminate},
                          {"updatestate_assign_eliminate", updatestate_assign_eliminate},
                          {"updatestate_loads_eliminate", updatestate_loads_eliminate},
+                         {"c_1", c_1},
                          {"parameter_eliminate", opt::OptPassConfig(opt::irpass::ParameterEliminator())},
                          {"a_2", a_2},
                          {"accelerated_algorithm", accelerated_algorithm},
@@ -448,6 +463,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"virtual_dataset", virtual_dataset},
                          {"get_grad_eliminate_", get_grad},
                          {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
+                         {"merge_forward", opt::OptPassConfig(ad::MergeForward)},
                          {"cell_reuse_recompute_pass", opt::OptPassConfig(opt::irpass::AddRecomputeNodes)},
                          {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
                          {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
@@ -465,7 +481,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
 
 OptPassGroupMap GetA1A2(const opt::irpass::OptimizeIRPassLib &irpass) {
   auto opt_a = GetOptPassesA(irpass);
-  constexpr auto a1_a2_len = 9;
+  constexpr auto a1_a2_len = 10;
   OptPassGroupMap a1_a2(opt_a.begin(), opt_a.begin() + a1_a2_len);
   return a1_a2;
 }
@@ -588,6 +604,13 @@ OptPassGroupMap GetMetaUnpackPreparePhases() {
   return prepare_map;
 }
 
+OptPassGroupMap GetGradPartialTransformPhases() {
+  opt::irpass::GradPartialPassLib irpass;
+  auto grad_partial_transform = opt::OptPassConfig({irpass.grad_partial_transform_});
+  opt::OptPassGroupMap grad_partial_transform_map({{"grad_partial_transform", grad_partial_transform}});
+  return grad_partial_transform_map;
+}
+
 OptPassGroupMap GetPreparePhases(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig prepare_group = opt::OptPassConfig({irpass.print_tuple_wrapper_});
   OptPassGroupMap map({{"prepare_group", prepare_group}});
@@ -661,9 +684,9 @@ bool OptPassRNGroup(const ResourcePtr &resource) { return OptPassGroup(resource,
 bool OptPassGradEpilogueGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_grad_epilogue"); }
 
 bool AddRecomputationPass(const ResourcePtr &resource) {
-  static const auto cell_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
-  static const auto cell_reuse = (cell_reuse_env == "1" || cell_reuse_env == "2");
-  if (cell_reuse) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->CellReuseLevel() != CellReuseLevel::kNoCellReuse) {
     return true;
   }
   MS_EXCEPTION_IF_NULL(resource);
@@ -862,6 +885,17 @@ bool MetaUnpackPreparePass(const ResourcePtr &resource) {
   return true;
 }
 
+bool GradPartialTransformPass(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  FuncGraphPtr func_graph = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto grad_partial_transform_map = GetGradPartialTransformPhases();
+  auto grad_partial_transform =
+    opt::Optimizer::MakeOptimizer("grad_partial_transform", resource, grad_partial_transform_map);
+  (void)grad_partial_transform->step(func_graph, false);
+  return true;
+}
+
 bool PackExpandPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
@@ -998,7 +1032,7 @@ std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExec
                                    {"py_interpret_to_execute_after_opt_a", PyInterpretToExecutePass},
                                    {"slice_cell_reuse_recomputed_activation", SliceReuseRecomputedActivationPass},
                                    {"rewriter_after_opt_a", RewriterAfterOptAPass},
-                                   {"convert_pyexecute_list_input", ConvertPyExecuteListInputPass},
+                                   {"convert_after_rewriter", ConvertAfterRewriterPass},
                                    {"order_py_execute_after_rewriter", OrderPyExecuteAfterRewriterPass},
                                    {"opt_b", OptPassBGroup},
                                    {"cconv", CconvPass},

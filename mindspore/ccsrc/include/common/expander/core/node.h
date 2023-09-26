@@ -19,6 +19,7 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <utility>
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "include/common/visible.h"
@@ -26,7 +27,7 @@
 namespace mindspore {
 namespace expander {
 class Emitter;
-using DAttr = mindspore::HashMap<std::string, ValuePtr>;
+using DAttr = std::vector<std::pair<std::string, ValuePtr>>;
 
 class COMMON_EXPORT Node : public std::enable_shared_from_this<Node> {
  public:
@@ -47,6 +48,7 @@ class COMMON_EXPORT Node : public std::enable_shared_from_this<Node> {
   AbstractBasePtr abstract();
 
   void SetValue(const ValuePtr &val) { value_ = val; }
+  ValuePtr Value() { return value_; }
   ValuePtr BuildValue();
 
   std::vector<int64_t> shape();
@@ -56,6 +58,7 @@ class COMMON_EXPORT Node : public std::enable_shared_from_this<Node> {
   std::vector<TypePtr> dtypes();
 
   Emitter *emitter() const { return emitter_; }
+  bool is_used_value() const { return is_used_value_; }
 
  protected:
   // the wrapped anfnode.
@@ -69,6 +72,8 @@ class COMMON_EXPORT Node : public std::enable_shared_from_this<Node> {
   TypePtr type_{nullptr};
   // cache the value of node
   ValuePtr value_{nullptr};
+  // whether use value
+  bool is_used_value_{false};
 };
 using NodePtr = std::shared_ptr<Node>;
 using NodePtrList = std::vector<NodePtr>;

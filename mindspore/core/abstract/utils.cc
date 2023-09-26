@@ -25,11 +25,11 @@
 namespace mindspore {
 namespace abstract {
 const std::map<TypeId, size_t> type_map = {
-  {kNumberTypeBool, 1},       {kNumberTypeInt, 4},     {kNumberTypeInt8, 1},    {kNumberTypeInt16, 2},
-  {kNumberTypeInt32, 4},      {kNumberTypeInt64, 8},   {kNumberTypeUInt, 4},    {kNumberTypeUInt8, 1},
-  {kNumberTypeUInt16, 2},     {kNumberTypeUInt32, 4},  {kNumberTypeUInt64, 8},  {kNumberTypeFloat, 4},
-  {kNumberTypeFloat16, 2},    {kNumberTypeFloat32, 4}, {kNumberTypeFloat64, 8}, {kNumberTypeComplex64, 8},
-  {kNumberTypeComplex128, 16}};
+  {kNumberTypeBool, 1},        {kNumberTypeInt, 4},     {kNumberTypeInt8, 1},    {kNumberTypeInt16, 2},
+  {kNumberTypeInt32, 4},       {kNumberTypeInt64, 8},   {kNumberTypeUInt, 4},    {kNumberTypeUInt8, 1},
+  {kNumberTypeUInt16, 2},      {kNumberTypeUInt32, 4},  {kNumberTypeUInt64, 8},  {kNumberTypeFloat, 4},
+  {kNumberTypeFloat16, 2},     {kNumberTypeFloat32, 4}, {kNumberTypeFloat64, 8}, {kNumberTypeComplex64, 8},
+  {kNumberTypeComplex128, 16}, {kNumberTypeBFloat16, 2}};
 
 ValuePtr ValueJoin(const ValuePtr &value1, const ValuePtr &value2) {
   MS_EXCEPTION_IF_NULL(value1);
@@ -118,24 +118,24 @@ AbstractBasePtr AbstractJoin(const AbstractBasePtrList &args_abs_list) {
   return arg_spec_tmp;
 }
 
-AbstractBasePtrList AbstractJoin(const AbstractBasePtrList &spec1, const AbstractBasePtrList &spec2) {
-  if (spec1.size() != spec2.size()) {
-    MS_LOG(EXCEPTION) << "Join failed as list don't have the same size. spec1: " << ::mindspore::ToString(spec1)
-                      << ", spec2: " << ::mindspore::ToString(spec2);
+AbstractBasePtrList AbstractJoin(const AbstractBasePtrList &lhs, const AbstractBasePtrList &rhs) {
+  if (lhs.size() != rhs.size()) {
+    MS_LOG(EXCEPTION) << "Join failed as list don't have the same size. lhs: " << ::mindspore::ToString(lhs)
+                      << ", rhs: " << ::mindspore::ToString(rhs);
   }
   AbstractBasePtrList joined_list;
   bool changes = false;
-  for (std::size_t i = 0; i < spec1.size(); i++) {
-    MS_EXCEPTION_IF_NULL(spec1[i]);
-    auto joined_elem = spec1[i]->Join(spec2[i]);
+  for (std::size_t i = 0; i < lhs.size(); i++) {
+    MS_EXCEPTION_IF_NULL(lhs[i]);
+    auto joined_elem = lhs[i]->Join(rhs[i]);
     MS_EXCEPTION_IF_NULL(joined_elem);
-    if (joined_elem != spec1[i]) {
+    if (joined_elem != lhs[i]) {
       changes = true;
     }
     joined_list.push_back(joined_elem);
   }
   if (!changes) {
-    return spec1;
+    return lhs;
   }
   return joined_list;
 }
@@ -161,6 +161,17 @@ AbstractBasePtr AbstractBroaden(const AbstractBasePtr &abs) {
       return std::make_shared<AbstractList>(new_elements, sequence_abs->sequence_nodes());
     }
     MS_INTERNAL_EXCEPTION(TypeError) << "Unknown AbstractSequence type:" << abs->ToString();
+  }
+  if (abs->isa<AbstractDictionary>()) {
+    auto abs_dict = abs->cast<AbstractDictionaryPtr>();
+    const auto &origin_kv = abs_dict->elements();
+    std::vector<AbstractElementPair> kv;
+    (void)std::transform(origin_kv.cbegin(), origin_kv.cend(), std::back_inserter(kv),
+                         [](const AbstractElementPair &item) {
+                           MS_EXCEPTION_IF_NULL(item.second);
+                           return std::make_pair(item.first, AbstractBroaden(item.second));
+                         });
+    return std::make_shared<AbstractDictionary>(kv);
   }
   if (abs->isa<AbstractScalar>()) {
     auto arg_type = abs->BuildType();
@@ -297,6 +308,27 @@ AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type
   }
   MS_LOG(INTERNAL_EXCEPTION) << "Evaluator return invalid shape " << base_shape->ToString() << " or type. "
                              << type->ToString();
+}
+
+void SetVariableFlag(const AbstractBasePtr &abs) {
+  if (!abs->isa<abstract::AbstractFunction>()) {
+    return;
+  }
+  const auto func_abs = abs->cast_ptr<abstract::AbstractFunction>();
+  MS_EXCEPTION_IF_NULL(func_abs);
+  abstract::FuncGraphAbstractClosure *closure_abs = nullptr;
+  auto partial_closure_abs = func_abs->cast_ptr<abstract::PartialAbstractClosure>();
+  if (partial_closure_abs != nullptr) {
+    closure_abs = partial_closure_abs->fn()->cast_ptr<abstract::FuncGraphAbstractClosure>();
+  } else {
+    closure_abs = func_abs->cast_ptr<abstract::FuncGraphAbstractClosure>();
+  }
+  if (closure_abs != nullptr) {
+    auto func = closure_abs->func_graph();
+    MS_EXCEPTION_IF_NULL(func);
+    func->set_is_tensor_condition_branch(true);
+    MS_LOG(DEBUG) << "Set is_tensor_condition_branch for func_graph:" << func->ToString();
+  }
 }
 
 namespace {

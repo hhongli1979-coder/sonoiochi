@@ -89,7 +89,6 @@ class ReshapeInfo : public OperatorInfo {
   Status InferDevMatrixShape() override;
   Status InferTensorLayout(TensorLayouts *inputs_layout, TensorLayouts *outputs_layout);
   Status GetAttrs() override { return SUCCESS; }
-  Strategies GetOutputsStrategy();
 
  private:
   Status ComputeReplaceOp();
@@ -98,6 +97,7 @@ class ReshapeInfo : public OperatorInfo {
   void device_number();
   Status InferDefaultLayout(const Shape &shape, TensorLayout *const layout);
   std::vector<int64_t> GetInputShape(const AnfNodePtr &shape_input_node);
+  void ChangeDynamicDstShapeForSkipRedistribution(const AnfNodePtr &shape_input_node);
 
   int64_t dev_num_;
   int64_t pre_operator_index_;

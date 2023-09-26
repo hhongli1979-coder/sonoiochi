@@ -139,6 +139,9 @@ class Parameter(Tensor_):
           If there are two or more `Parameter` objects with the same name in a network,
           will be prompted to set a unique name when defining.
 
+        - When directly printing a `Parameter`, you cannot view the actual values contained inside it.
+          You need to use the `Parameter.asnumpy()` method to access the actual values.
+
     Args:
         default_input (Union[Tensor, int, float, numpy.ndarray, list]): Parameter data,
             to initialize the parameter data.
@@ -832,7 +835,7 @@ class Parameter(Tensor_):
             >>> import numpy as np
             >>> x = Parameter(Tensor(np.array([[1, 2], [3, 4]], dtype=np.float32)), name="param")
             >>> x.set_data(Tensor(np.array([[6, 6], [6, 6]], dtype=np.float32)))
-            Parameter (name=param, shape=(2, 2), dtype=float32, requires=True)
+            Parameter (name=param, shape=(2, 2), dtype=Float32, requires_grad=True)
         """
         if not isinstance(data, (Tensor, int, float)):
             raise TypeError(f"Parameter data must be [`Tensor`, `int`, `float`] or a kind of `Tensor` "

@@ -24,7 +24,7 @@
 
 #include "minddata/dataset/core/device_resource.h"
 #include "minddata/dataset/core/device_tensor.h"
-#if (defined(WITH_BACKEND) || defined(ENABLE_ACL)) && defined(ASCEND910B)
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
 #include "minddata/dataset/core/device_tensor_ascend910b.h"
 #endif
 #include "minddata/dataset/core/tensor.h"
@@ -78,9 +78,14 @@ constexpr char kDvppDecodeResizeCropJpegOp[] = "DvppDecodeResizeCropJpegOp";
 constexpr char kDvppDecodeResizeJpegOp[] = "DvppDecodeResizeJpegOp";
 constexpr char kDvppDecodeJpegOp[] = "DvppDecodeJpegOp";
 constexpr char kDvppDecodePngOp[] = "DvppDecodePngOp";
-constexpr char kDvppNormalizeOp[] = "DvppNormalizeOp";
+constexpr char kDvppNormalizeOp[] = "DvppNormalizeOp";  // used by Ascend310 and Ascend910B
 constexpr char kDvppResizeJpegOp[] = "DvppResizeJpegOp";
 // Ascend910B DVPP used for Python Interface API
+constexpr char kDvppAdjustBrightnessOp[] = "DvppAdjustBrightnessOp";
+constexpr char kDvppAdjustContrastOp[] = "DvppAdjustContrastOp";
+constexpr char kDvppAdjustHueOp[] = "DvppAdjustHueOp";
+constexpr char kDvppAdjustSaturationOp[] = "DvppAdjustSaturationOp";
+constexpr char kDvppDecodeOp[] = "DvppDecodeOp";
 constexpr char kDvppResizeOp[] = "DvppResizeOp";
 constexpr char kEqualizeOp[] = "EqualizeOp";
 constexpr char kEraseOp[] = "EraseOp";
@@ -276,7 +281,7 @@ class TensorOp {
   // @return Status
   virtual Status Compute(const std::shared_ptr<DeviceTensor> &input, std::shared_ptr<DeviceTensor> *output);
 
-#if (defined(WITH_BACKEND) || defined(ENABLE_ACL)) && defined(ASCEND910B)
+#if !defined(BUILD_LITE) && defined(ENABLE_D)
   virtual Status Compute(const std::vector<std::shared_ptr<DeviceTensorAscend910B>> &input,
                          std::vector<std::shared_ptr<DeviceTensorAscend910B>> *output);
 
@@ -326,6 +331,8 @@ class TensorOp {
   virtual Status SetAscendResource(const std::shared_ptr<DeviceResource> &resource);
 
   virtual bool IsDvppOp() { return false; }
+
+  virtual bool IsHWC() { return true; }  // the input of the op is HWC in default
 
  protected:
   bool is_deterministic_{true};

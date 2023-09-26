@@ -39,9 +39,9 @@ void RegCompositeOpsGroup(const py::module *m) {
   // Reg GradOperation
   (void)py::class_<GradOperation, MetaFuncGraph, std::shared_ptr<GradOperation>>(*m, "GradOperation_")
     .def(py::init<std::string &>(), py::arg("fn"))
-    .def(py::init<std::string &, bool, bool, bool, bool, bool, bool, bool>(), py::arg("fn"), py::arg("get_all"),
+    .def(py::init<std::string &, bool, bool, bool, bool, bool, bool, bool, bool>(), py::arg("fn"), py::arg("get_all"),
          py::arg("get_by_list"), py::arg("sens_param"), py::arg("get_by_position"), py::arg("has_aux"),
-         py::arg("get_value"), py::arg("return_ids"));
+         py::arg("get_value"), py::arg("return_ids"), py::arg("merge_forward"));
 
   // Reg VmapOperation
   (void)py::class_<VmapOperation, MetaFuncGraph, std::shared_ptr<VmapOperation>>(*m, "VmapOperation_")
@@ -108,6 +108,10 @@ void RegCompositeOpsGroup(const py::module *m) {
   (void)py::class_<ListExtend, MetaFuncGraph, std::shared_ptr<ListExtend>>(*m, "ListExtend_")
     .def(py::init<const std::string &>());
 
+  // Reg DictSetItem
+  (void)py::class_<DictSetItem, MetaFuncGraph, std::shared_ptr<DictSetItem>>(*m, "DictSetItem_")
+    .def(py::init<const std::string &>());
+
   // Reg DictClear
   (void)py::class_<DictClear, MetaFuncGraph, std::shared_ptr<DictClear>>(*m, "DictClear_")
     .def(py::init<const std::string &>());
@@ -155,6 +159,18 @@ void RegCompositeOpsGroup(const py::module *m) {
 
   // Reg TensorIndexSetitem
   (void)py::class_<TensorIndexSetitem, MetaFuncGraph, std::shared_ptr<TensorIndexSetitem>>(*m, "TensorIndexSetitem_")
+    .def(py::init<std::string &>());
+
+  // Reg HandleEmptySlice
+  (void)py::class_<HandleEmptySlice, MetaFuncGraph, std::shared_ptr<HandleEmptySlice>>(*m, "HandleEmptySlice_")
+    .def(py::init<std::string &>());
+
+  // Reg HandleBoolTensor
+  (void)py::class_<HandleBoolTensor, MetaFuncGraph, std::shared_ptr<HandleBoolTensor>>(*m, "HandleBoolTensor_")
+    .def(py::init<std::string &>());
+
+  // Reg PreSetitemByTuple_
+  (void)py::class_<PreSetitemByTuple, MetaFuncGraph, std::shared_ptr<PreSetitemByTuple>>(*m, "PreSetitemByTuple_")
     .def(py::init<std::string &>());
 }
 }  // namespace prim

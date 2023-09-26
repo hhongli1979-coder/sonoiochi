@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 
-import os
 import numpy as np
 import pytest
 import mindspore.nn as nn
@@ -41,7 +40,7 @@ class NetFractionalMaxPoolGradWithFixedKsize(nn.Cell):
         return self.fractional_max_pool_grad_with_fixed_ksize(origin_input, out_backprop, argmax)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_fractionalmaxpoolwithfixedksize():
@@ -50,7 +49,6 @@ def test_fractionalmaxpoolwithfixedksize():
     Description: Test of input
     Expectation: The results are as expected
     """
-    os.environ['MS_AUTO_DYNAMIC_SHAPE_ENABLE'] = "0"
     context_mode_types = [context.GRAPH_MODE, context.PYNATIVE_MODE]
     types_input1 = [np.float16, np.float32, np.int32, np.int64]
     types_input2 = [np.float16, np.float32]

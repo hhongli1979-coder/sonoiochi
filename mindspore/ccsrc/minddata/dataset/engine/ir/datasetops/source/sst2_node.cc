@@ -93,7 +93,7 @@ Status SST2Node::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) 
   // option to false.
   if (shuffle_ == ShuffleMode::kGlobal) {
     // Inject ShuffleOp
-    std::shared_ptr<DatasetOp> shuffle_op = nullptr;
+    std::shared_ptr<ShuffleOp> shuffle_op = nullptr;
     int64_t num_rows = 0;
 
     // First, get the number of rows in the dataset
@@ -104,6 +104,7 @@ Status SST2Node::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) 
       AddShuffleOp(sorted_dataset_files.size(), num_shards_, num_rows, 0, connector_que_size_, &shuffle_op));
     shuffle_op->SetTotalRepeats(GetTotalRepeats());
     shuffle_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
+    shuffle_op->Skip(skip_steps_);
     node_ops->push_back(shuffle_op);
   }
   sst2_op->SetTotalRepeats(GetTotalRepeats());
@@ -148,7 +149,8 @@ Status SST2Node::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &size_g
     *dataset_size = dataset_size_;
     return Status::OK();
   }
-  int64_t num_rows, sample_size;
+  int64_t num_rows;
+  int64_t sample_size;
   std::vector<std::string> dataset_files;
 
   RETURN_IF_NOT_OK(WalkAllFiles(dataset_dir_, usage_, &dataset_files));

@@ -1,7 +1,5 @@
 approvers:
-- jianghui58 #
-- jpc_chenjianping
-- fangzhou0329
+- jpc_chenjianping #
 
 options:
-  no_parent_owners: true
+  no_parent_owners: false

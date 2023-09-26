@@ -19,14 +19,14 @@ from collections import deque
 import pytest
 import numpy as np
 
-from mindspore import context
+from mindspore import context, nn
 from mindspore import Tensor, jit
 from mindspore.common import mutable
 
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -49,7 +49,7 @@ def test_return_interpret_object():
     assert np.all(output[2] == np.array([1, 2, 3, 4]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -71,8 +71,7 @@ def test_raise_error_in_variable_scene():
     assert output == Tensor([1])
 
 
-@pytest.mark.skip(reason="not support now")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -92,7 +91,7 @@ def test_str_format_in_variable_scene():
     assert output == "[2], [1]"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -113,7 +112,7 @@ def test_numpy_asarray_with_variable_scene():
     assert np.all(output == np.array([1, 2]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -133,7 +132,7 @@ def test_in_with_none():
     assert foo()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -218,7 +217,7 @@ def test_slice_with_mutable_input():
     assert foo() == 1
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -265,7 +264,7 @@ def test_star_to_compress_input():
     assert ret[1] == [2, 3, 4]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -334,7 +333,7 @@ def test_starred_to_unpack_input():
     assert ret == "output is (1, 2, 3, 4)"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -358,7 +357,7 @@ def test_call_third_party_class():
     assert out == deque([4, 3, 2, 1])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -385,7 +384,7 @@ def test_np_ix_with_variable():
     assert (ret == [[0], [1], [2], [3], [4]]).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -407,7 +406,7 @@ def test_generate_tensor_using_variable_numpy_array():
     assert (out == Tensor([0, 1])).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -586,7 +585,6 @@ def test_try_except_in_graph():
     print("out:", test_try_except_out)
 
 
-@pytest.mark.skip(reason="not support now")
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
@@ -654,7 +652,6 @@ def test_set_comprehension_in_graph():
     assert test_set_comprehension_out == {1, 4, 9}
 
 
-@pytest.mark.skip(reason="not support now")
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.env_onecard
@@ -720,3 +717,38 @@ def test_yield_from_in_graph():
     chain_out = list(chain(s, t))
     print("out:", chain_out)
     assert chain_out == ['A', 'B', 'C', 0, 1, 2]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu_training
+@pytest.mark.env_onecard
+def test_assign_class_member():
+    """
+    Feature: Support JIT Fallback runtime feature.
+    Description: Support yield from in graph mode.
+    Expectation: No exception.
+    """
+    class InnerNet(nn.Cell):
+        def __init__(self, x):
+            super(InnerNet, self).__init__()
+            self.x = x
+
+        def construct(self, x):
+            return x + self.x
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.cell_list = nn.CellList()
+            self.net = InnerNet(0)
+            self.cell_list.append(self.net)
+
+        def construct(self, x):
+            self.cell_list[0].x = x
+            return self.cell_list[0].x.shape
+
+    with pytest.raises(RuntimeError, match="In graph mode, only attribute and name of class members can be assigned."):
+        net = Net()
+        x = Tensor([1, 2, 3])
+        out = net(x)
+        print("out:", out)

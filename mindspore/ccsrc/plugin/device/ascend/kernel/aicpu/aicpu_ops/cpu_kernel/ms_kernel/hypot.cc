@@ -13,9 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "hypot.h"
+#include "cpu_kernel/ms_kernel/hypot.h"
 
-#include "cpu_kernel_utils.h"
+#include <algorithm>
+
+#include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -60,7 +62,7 @@ uint32_t HypotCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-uint32_t HypotCpuKernel::HypotParamCheck(CpuKernelContext &ctx) {
+uint32_t HypotCpuKernel::HypotParamCheck(const CpuKernelContext &ctx) {
   Tensor *input_0 = ctx.Input(0);
   Tensor *input_1 = ctx.Input(1);
   Tensor *output = ctx.Output(0);
@@ -79,7 +81,77 @@ uint32_t HypotCpuKernel::HypotParamCheck(CpuKernelContext &ctx) {
 }
 
 template <typename T>
-uint32_t HypotCpuKernel::NoBcastCompute(CpuKernelContext &ctx) {
+uint32_t NoBcastComputeParallel(const CpuKernelContext &ctx, const BcastShapeType &type, T *in0, T *in1, T *out,
+                                const int64_t &data_num) {
+  uint32_t min_core_num = 1;
+  uint32_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - kResvCpuNum);
+
+  if (data_num <= kParallelDataNumSameShapeMid) {
+    max_core_num = std::min(max_core_num, 4U);  // up to 4 cpu cores
+  }
+
+  if (max_core_num > data_num) {
+    max_core_num = data_num;
+  }
+
+  auto sharder_hypot = [&](int64_t start, int64_t end) {
+    switch (type) {
+      case BcastShapeType::SAME_SHAPE:
+        for (int64_t i = start; i < end; ++i) {
+          *(out + i) = hypot(*(in0 + i), *(in1 + i));
+        }
+        break;
+      case BcastShapeType::X_ONE_ELEMENT:
+        for (int64_t i = start; i < end; ++i) {
+          *(out + i) = hypot(*in0, *(in1 + i));
+        }
+        break;
+      case BcastShapeType::Y_ONE_ELEMENT:
+        for (int64_t i = start; i < end; ++i) {
+          *(out + i) = hypot(*(in0 + i), *in1);
+        }
+        break;
+      default:
+        KERNEL_LOG_ERROR("Invalid type [%d]", static_cast<int32_t>(type));
+        break;
+    }
+  };
+  if (max_core_num == 0) {
+    KERNEL_LOG_ERROR("max_core_num could not be 0");
+    return KERNEL_STATUS_PARAM_INVALID;
+  }
+  KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_hypot),
+                      "Hypot Compute failed.");
+  return KERNEL_STATUS_OK;
+}
+
+template <typename T>
+uint32_t NoBcastComputeSingle(const BcastShapeType &type, T *in0, T *in1, T *out, const int64_t &data_num) {
+  switch (type) {
+    case BcastShapeType::SAME_SHAPE:
+      for (int64_t i = static_cast<int64_t>(0); i < data_num; ++i) {
+        *(out + i) = hypot(*(in0 + i), *(in1 + i));
+      }
+      break;
+    case BcastShapeType::X_ONE_ELEMENT:
+      for (int64_t i = static_cast<int64_t>(0); i < data_num; ++i) {
+        *(out + i) = hypot(*in0, *(in1 + i));
+      }
+      break;
+    case BcastShapeType::Y_ONE_ELEMENT:
+      for (int64_t i = static_cast<int64_t>(0); i < data_num; ++i) {
+        *(out + i) = hypot(*(in0 + i), *in1);
+      }
+      break;
+    default:
+      KERNEL_LOG_ERROR("Invalid type [%d]", static_cast<int32_t>(type));
+      return KERNEL_STATUS_PARAM_INVALID;
+  }
+  return KERNEL_STATUS_OK;
+}
+
+template <typename T>
+uint32_t HypotCpuKernel::NoBcastCompute(const CpuKernelContext &ctx) {
   auto in0 = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto in1 = reinterpret_cast<T *>(ctx.Input(1)->GetData());
   auto out = reinterpret_cast<T *>(ctx.Output(0)->GetData());
@@ -95,65 +167,16 @@ uint32_t HypotCpuKernel::NoBcastCompute(CpuKernelContext &ctx) {
   }
 
   if (data_num >= kParallelDataNumSameShape) {
-    uint32_t min_core_num = 1;
-    uint32_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - kResvCpuNum);
-
-    if (data_num <= kParallelDataNumSameShapeMid) {
-      max_core_num = std::min(max_core_num, 4U);  // up to 4 cpu cores
+    uint32_t res = NoBcastComputeParallel<T>(ctx, type, in0, in1, out, data_num);
+    if (res != static_cast<uint32_t>(KERNEL_STATUS_OK)) {
+      KERNEL_LOG_ERROR("Hypot kernel NoBcastComputeParallel failed.");
+      return res;
     }
-
-    if (max_core_num > data_num) {
-      max_core_num = data_num;
-    }
-
-    auto sharder_hypot = [&](int64_t start, int64_t end) {
-      switch (type) {
-        case BcastShapeType::SAME_SHAPE:
-          for (int64_t i = start; i < end; ++i) {
-            *(out + i) = hypot(*(in0 + i), *(in1 + i));
-          }
-          break;
-        case BcastShapeType::X_ONE_ELEMENT:
-          for (int64_t i = start; i < end; ++i) {
-            *(out + i) = hypot(*in0, *(in1 + i));
-          }
-          break;
-        case BcastShapeType::Y_ONE_ELEMENT:
-          for (int64_t i = start; i < end; ++i) {
-            *(out + i) = hypot(*(in0 + i), *in1);
-          }
-          break;
-        default:
-          KERNEL_LOG_ERROR("Invalid type [%d]", static_cast<int32_t>(type));
-          break;
-      }
-    };
-    if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0");
-      return KERNEL_STATUS_PARAM_INVALID;
-    }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_hypot),
-                        "Hypot Compute failed.");
   } else {
-    switch (type) {
-      case BcastShapeType::SAME_SHAPE:
-        for (int64_t i = static_cast<int64_t>(0); i < data_num; ++i) {
-          *(out + i) = hypot(*(in0 + i), *(in1 + i));
-        }
-        break;
-      case BcastShapeType::X_ONE_ELEMENT:
-        for (int64_t i = static_cast<int64_t>(0); i < data_num; ++i) {
-          *(out + i) = hypot(*in0, *(in1 + i));
-        }
-        break;
-      case BcastShapeType::Y_ONE_ELEMENT:
-        for (int64_t i = static_cast<int64_t>(0); i < data_num; ++i) {
-          *(out + i) = hypot(*(in0 + i), *in1);
-        }
-        break;
-      default:
-        KERNEL_LOG_ERROR("Invalid type [%d]", static_cast<int32_t>(type));
-        break;
+    uint32_t res = NoBcastComputeSingle<T>(type, in0, in1, out, data_num);
+    if (res != static_cast<uint32_t>(KERNEL_STATUS_OK)) {
+      KERNEL_LOG_ERROR("Hypot kernel NoBcastComputeSingle failed.");
+      return res;
     }
   }
 
@@ -161,7 +184,7 @@ uint32_t HypotCpuKernel::NoBcastCompute(CpuKernelContext &ctx) {
 }
 
 template <typename T>
-uint32_t HypotCpuKernel::BcastCompute(CpuKernelContext &ctx, Bcast &bcast) {
+uint32_t HypotCpuKernel::BcastCompute(const CpuKernelContext &ctx, const Bcast &bcast) {
   T *in0 = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   T *in1 = reinterpret_cast<T *>(ctx.Input(1)->GetData());
   T *out = reinterpret_cast<T *>(ctx.Output(0)->GetData());
@@ -199,7 +222,7 @@ uint32_t HypotCpuKernel::BcastCompute(CpuKernelContext &ctx, Bcast &bcast) {
 }
 
 template <typename T>
-uint32_t HypotCpuKernel::HypotCompute(CpuKernelContext &ctx) {
+uint32_t HypotCpuKernel::HypotCompute(const CpuKernelContext &ctx) {
   Tensor *input0_tensor = ctx.Input(0);
   auto input0_shape = input0_tensor->GetTensorShape()->GetDimSizes();
   int64_t input0_elements_nums = input0_tensor->NumElements();

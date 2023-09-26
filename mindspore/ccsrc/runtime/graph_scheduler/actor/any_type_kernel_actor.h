@@ -24,6 +24,7 @@
 #include <vector>
 #include "runtime/graph_scheduler/actor/super_kernel_actor.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
+#include "include/common/utils/python_adapter.h"
 #include "ir/anf.h"
 
 namespace mindspore {
@@ -37,7 +38,6 @@ using ControlArrowGroupMap = mindspore::HashMap<std::string, std::vector<AID *>>
 using TransformFunc =
   std::function<std::vector<AbstractActorPtr>(const KernelGraphPtr &, const KernelGraphPtr &, const DeviceContext *)>;
 using ScheduleFunc = std::function<void(const std::vector<AbstractActorPtr> &)>;
-
 // The Any Type kernel actor is used to represent the graph whose data type is uncertain and need compiler when
 // the actor run.
 // The execution is as follows:
@@ -67,8 +67,10 @@ class AnyTypeKernelActor : public SuperKernelActor {
   // 3. compile the corresponding kernel_graph according to the type and generate the corresponding actor_set
   // 4. send graph inputs to kernel actor of current graph
   void RunForGraphInput(OpContext<DeviceTensor> *const context);
-  void UpdataDynamicShapeParameter(OpContext<DeviceTensor> *const context);
+  void FetchInputDeviceTensor(OpContext<DeviceTensor> *const context) override;
+  void UpdataDynamicShapeParameterForGraphInput(OpContext<DeviceTensor> *const context);
   void SendOutput(OpContext<DeviceTensor> *const context) override;
+  void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override;
 
   // Handle the graph output.
   bool CheckGraphOutputRunningCondition(const OpContext<DeviceTensor> *context);
@@ -77,11 +79,12 @@ class AnyTypeKernelActor : public SuperKernelActor {
   void RunForGraphOutput(OpContext<DeviceTensor> *const context);
   void FetchGraphOutput(OpContext<DeviceTensor> *const context);
   void EraseGraphOutput(OpContext<DeviceTensor> *const context);
+  void UpdataDynamicShapeParameterForGraphOutput(OpContext<DeviceTensor> *const context);
   void UpdateOutputData(OpData<DeviceTensor> *const output_data, const DataArrowPtr &data_arrow,
                         const AnfNodePtr &output_node, OpContext<DeviceTensor> *const context) override;
 
  private:
-  friend class GraphScheduler;
+  friend class AnyTypeGraphScheduler;
 
   // When the actor receives the input of the graph, it can determine the data type of the parameter and then compile
   // an executable kernel graph and actors.
@@ -117,10 +120,16 @@ class AnyTypeKernelActor : public SuperKernelActor {
   mindspore::HashMap<int, std::vector<OpData<DeviceTensor> *>> graph_output_op_data_;
   mindspore::HashMap<int, std::vector<AID *>> graph_output_op_control_;
   std::vector<DeviceTensor *> graph_ouput_device_tensors_;
-  size_t graph_output_data_num_{0};
-  size_t graph_output_control_num_{0};
+  // In any type kernel actor, the kernel in the model graph will have fallback scenario, the device type of the
+  // model graph and the real graph will be different. A new device address needs to be created for the model graph
+  // and placed here.
+  std::vector<DeviceTensorPtr> fallback_device_tensors_;
+  mindspore::HashMap<std::string, size_t> graph_output_data_num_;
+  mindspore::HashMap<std::string, size_t> graph_output_control_num_;
 
   AnyTypeKernelActorState actor_state_{kAnyTypeKernelActorInit};
+
+  static std::mutex instance_lock_;
 
   CompileFunc compile_func_;
   TransformFunc transform_func_;

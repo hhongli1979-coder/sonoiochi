@@ -342,13 +342,17 @@ class MS_CORE_API AbstractClass final : public AbstractBase {
   /// \brief Constructor of AbstractClass.
   ///
   /// \param[in] value A class value.
-  explicit AbstractClass(const ValuePtr &value) : AbstractBase(value, kClassType) {}
+  explicit AbstractClass(const ValuePtr &value)
+      : AbstractBase(value, kClassType),
+        hash_(hash_combine({tid(), GetValueTrack()->hash(), GetTypeTrack()->hash()})) {}
 
   /// \brief Destructor of AbstractClass.
   ~AbstractClass() override = default;
   MS_DECLARE_PARENT(AbstractClass, AbstractBase)
 
   std::string ToString() const override;
+
+  std::size_t hash() const override { return hash_; }
 
   bool operator==(const AbstractBase &other) const override;
 
@@ -357,6 +361,11 @@ class MS_CORE_API AbstractClass final : public AbstractBase {
   AbstractBasePtr Clone() const override;
 
   AbstractBasePtr Broaden() const override { return Clone(); }
+
+  AbstractBasePtr Join(const AbstractBasePtr &other) override;
+
+ private:
+  std::size_t hash_;
 };
 using AbstractClassPtr = std::shared_ptr<AbstractClass>;
 
@@ -973,6 +982,8 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
 
   std::shared_ptr<AbstractSequence> BroadenToDynamicLenSequence();
 
+  std::shared_ptr<AbstractSequence> DynamicLenSequenceJoin(const std::shared_ptr<AbstractSequence> &other);
+
   void set_dyn_len_arg();
   bool dyn_len_arg() const;
 
@@ -985,8 +996,6 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   size_t space_num_{0};
   AbstractBasePtr dynamic_len_element_abs_ = nullptr;
   bool dyn_len_arg_ = false;
-
-  std::shared_ptr<AbstractSequence> DynamicLenSequenceJoin(const std::shared_ptr<AbstractSequence> &other);
 };
 using AbstractSequencePtr = std::shared_ptr<AbstractSequence>;
 
@@ -1050,8 +1059,53 @@ class MS_CORE_API AbstractTuple : public AbstractSequence {
 };
 using AbstractTuplePtr = std::shared_ptr<AbstractTuple>;
 
+class MS_CORE_API ExtraInfoHolder {
+ public:
+  ~ExtraInfoHolder() = default;
+
+  /// \brief Set data to ExtraInfoHolder.
+  ///
+  /// \param[in] key The key for data in ExtraInfoHolder.
+  /// \param[in] data The data to store in ExtraInfoHolder.
+  template <typename T>
+  void SetData(const std::string &key, const std::shared_ptr<T> &data) {
+    extra_info_->set<T>(key, data);
+  }
+
+  /// \brief Get data from ExtraInfoHolder using key.
+  ///
+  /// \param[in] key The key for data in ExtraInfoHolder.
+  /// \return The corresponding data.
+  template <typename T>
+  std::shared_ptr<T> GetData(const std::string &key) const {
+    return extra_info_->get<T>(key);
+  }
+
+  /// \brief Check whether ExtraInfoHolder has specific data.
+  ///
+  /// \param[in] key The key for data in ExtraInfoHolder.
+  /// \return True if it exists, otherwise false.
+  bool HasData(const std::string &key) const { return extra_info_->has(key); }
+
+  /// \brief Get corresponding extra info user data.
+  ///
+  /// \return The corresponding extra info user data.
+  UserDataPtr extra_info() const { return extra_info_; }
+
+  /// \brief Set corresponding extra info user data.
+  ///
+  /// \param[in] extra_info The corresponding extra info user data.
+  void set_extra_info(const UserDataPtr &extra_info) { extra_info_ = extra_info; }
+
+  /// \brief Clear corresponding extra info user data.
+  void ClearExtraInfo() { extra_info_ = std::make_shared<UserData>(); }
+
+ protected:
+  UserDataPtr extra_info_ = std::make_shared<UserData>();
+};
+
 /// \brief Class AbstractList describes a list.
-class MS_CORE_API AbstractList final : public AbstractSequence {
+class MS_CORE_API AbstractList final : public AbstractSequence, public ExtraInfoHolder {
  public:
   /// \brief Constructor of AbstractList.
   ///
@@ -1090,77 +1144,48 @@ class MS_CORE_API AbstractList final : public AbstractSequence {
   /// \return A boolean, which indicates whether the other abstract is same.
   bool operator==(const AbstractBase &other) const override;
 
-  /// \brief Set corresponding list user data.
-  ///
-  /// \param[in] value The corresponding user data.
-  template <typename T>
-  void set_list_py_obj(const std::shared_ptr<T> &list_user_data) {
-    list_user_data_->set<T>(py_obj_key, list_user_data);
-  }
-
-  /// \brief Get corresponding list user data.
-  ///
-  /// \return The corresponding list user data.
-  template <typename T>
-  std::shared_ptr<T> list_py_obj() const {
-    return list_user_data_->get<T>(py_obj_key);
-  }
-
-  /// \brief Check whether the AbstractList has list user data.
-  ///
-  /// \return True if it exists, otherwise false.
-  bool has_list_py_obj() const { return list_user_data_->has(py_obj_key); }
-
-  /// \brief Set corresponding list user data.
-  ///
-  /// \param[in] value The corresponding user data.
-  void set_list_user_data(const UserDataPtr &list_user_data) { list_user_data_ = list_user_data; }
-
-  /// \brief Clear corresponding list user data.
-  ///
-  /// \param[in] value The corresponding user data.
-  void ClearListUserData() { list_user_data_ = std::make_shared<UserData>(); }
-
-  /// \brief Get corresponding list user data.
-  ///
-  /// \return The corresponding list user data.
-  UserDataPtr list_user_data() const { return list_user_data_; }
-
   /// \brief Check and convert the list to dynamic length list.
   void CheckAndConvertToDynamicLenSequence(bool raise_exception = true) override;
 
  protected:
   ValuePtr RealBuildValue() const override;
-
- private:
-  UserDataPtr list_user_data_ = std::make_shared<UserData>();
-  const std::string py_obj_key = "py_obj_key";
 };
 using AbstractListPtr = std::shared_ptr<AbstractList>;
 
 /// \brief Class AbstractNamedTuple describes a namedtuple node's abstract value.
-class MS_CORE_API AbstractNamedTuple : public AbstractTuple {
+class MS_CORE_API AbstractNamedTuple final : public AbstractTuple {
  public:
-  /// \brief Constructor of AbstractTuple.
+  /// \brief Constructor of AbstractNamedTuple.
   ///
+  /// \param[in] name The name of a namedtuple.
   /// \param[in] values  A List of data in namedtuple.
   /// \param[in] keys A list of label in namedtuple.
-  explicit AbstractNamedTuple(const AbstractBasePtrList &values, const AbstractBasePtrList &keys)
-      : AbstractTuple(values), keys_(keys) {}
+  AbstractNamedTuple(const std::string &type_name, const AbstractBasePtrList &keys, const AbstractBasePtrList &values)
+      : AbstractTuple(values), type_name_{type_name}, keys_(keys) {}
 
   /// \brief Destructor of  AbstractNamedTuple.
   ~AbstractNamedTuple() override = default;
   MS_DECLARE_PARENT(AbstractNamedTuple, AbstractTuple)
-
+  /// \brief Get the stored label.
+  ///
+  /// \return A vector of label.
   const AbstractBasePtrList &key() const { return keys_; }
+  /// \brief Get the name of namedtuple object.
+  ///
+  /// \return A string of namedtuple's type name.
+  const std::string name() const { return type_name_; }
+
+ protected:
+  ValuePtr RealBuildValue() const override;
 
  private:
+  std::string type_name_;
   AbstractBasePtrList keys_;
 };
 using AbstractNamedTuplePtr = std::shared_ptr<AbstractNamedTuple>;
 
 /// \brief Class AbstractDictionary describes a dictionary node's abstract value.
-class MS_CORE_API AbstractDictionary final : public AbstractBase {
+class MS_CORE_API AbstractDictionary final : public AbstractBase, public ExtraInfoHolder {
  public:
   /// \brief Constructor of AbstractDictionary.
   ///
@@ -1734,11 +1759,47 @@ class MS_CORE_API AbstractMapTensor final : public AbstractBase {
 };
 using AbstractMapTensorPtr = std::shared_ptr<AbstractMapTensor>;
 
-MS_CORE_API std::string ExtractLoggingInfo(const std::string &info);
+// Define attribute value map
+using AttrValueMap = mindspore::HashMap<std::string, ValuePtr>;
+using AttrValueMapPtr = std::shared_ptr<AttrValueMap>;
 
+// The class to save evaluated result: abstract value and modified attribute
+class EvalResult : public Base {
+ public:
+  EvalResult(const AbstractBasePtr &abs, const AttrValueMapPtr &attr)
+      : abstract_(abs), attribute_(attr), has_side_effect_node_(false) {}
+  ~EvalResult() override = default;
+  MS_DECLARE_PARENT(EvalResult, Base);
+  const AbstractBasePtr &abstract() const { return abstract_; }
+  const AttrValueMapPtr &attribute() const { return attribute_; }
+  bool has_side_effect_node() const { return has_side_effect_node_; }
+  void set_has_side_effect_node(bool has_side_effect_node) { has_side_effect_node_ = has_side_effect_node; }
+
+ private:
+  AbstractBasePtr abstract_;
+  // Attribute related to PrimEvaluator;
+  AttrValueMapPtr attribute_;
+
+  bool has_side_effect_node_;
+};
+using EvalResultPtr = std::shared_ptr<EvalResult>;
+
+// Superclass for AnfNodeConfig and VirtualConfig.
+class Config : public Base {
+ public:
+  Config() = default;
+  ~Config() override = default;
+  MS_DECLARE_PARENT(Config, Base);
+  virtual EvalResultPtr ObtainEvalResult() = 0;
+};
+
+// Config will be stored in AnalysisCache
+using ConfigPtr = std::shared_ptr<Config>;
+using ConfigPtrList = std::vector<ConfigPtr>;
+
+MS_CORE_API std::string ExtractLoggingInfo(const std::string &info);
 MS_CORE_API void SynchronizeSequenceElementsUseFlagsRecursively(const AbstractSequencePtr &lhs_sequence,
                                                                 const AbstractSequencePtr &rhs_sequence);
-
 MS_CORE_API ValuePtr GetRefKeyValue(const AbstractBasePtr &abs);
 }  // namespace abstract
 }  // namespace mindspore

@@ -49,11 +49,6 @@ template <typename KeyType, typename ValueType, typename Allocator>
 void EmbeddingStorage<KeyType, ValueType, Allocator>::Initialize(const DeviceAddress *device_address) {
   // 1. Get rank id.
 #if defined(__linux__) && defined(WITH_BACKEND)
-  if (!ps::PSContext::instance()->cache_enable() || !distributed::cluster::ClusterContext::instance()->initialized() ||
-      !ps::PSContext::instance()->is_server()) {
-    return;
-  }
-
   auto node = distributed::cluster::ClusterContext::instance()->node();
   MS_EXCEPTION_IF_NULL(node);
   uint32_t rank_id = node->rank_id();
@@ -109,6 +104,7 @@ template class EmbeddingStorage<int32_t, uint64_t>;
 template class EmbeddingStorage<int32_t, float16>;
 template class EmbeddingStorage<int32_t, float>;
 template class EmbeddingStorage<int32_t, double>;
+template class EmbeddingStorage<int32_t, bfloat16>;
 
 template class EmbeddingStorage<int64_t, bool>;
 template class EmbeddingStorage<int64_t, int8_t>;
@@ -122,6 +118,7 @@ template class EmbeddingStorage<int64_t, uint64_t>;
 template class EmbeddingStorage<int64_t, float16>;
 template class EmbeddingStorage<int64_t, float>;
 template class EmbeddingStorage<int64_t, double>;
+template class EmbeddingStorage<int64_t, bfloat16>;
 
 template class EmbeddingStorage<int32_t, float, std::allocator<uint8_t>>;
 template class EmbeddingStorage<int64_t, float, std::allocator<uint8_t>>;

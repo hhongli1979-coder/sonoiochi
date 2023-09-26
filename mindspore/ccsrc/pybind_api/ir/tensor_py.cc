@@ -113,6 +113,8 @@ static std::string GetPyTypeFormat(TypeId data_type) {
   switch (data_type) {
     case TypeId::kNumberTypeFloat16:
       return "e";
+    case TypeId::kNumberTypeBFloat16:
+      return "f";
     case TypeId::kNumberTypeFloat32:
       return py::format_descriptor<float>::format();
     case TypeId::kNumberTypeFloat64:
@@ -450,6 +452,15 @@ void TensorPy::FlushFromCache(const Tensor &tensor) {
   }
 }
 
+py::bytes TensorPy::GetBytes(const Tensor &tensor) {
+  py::gil_scoped_release gil_release;
+  if (tensor.NeedWait()) {
+    tensor.Wait();
+  }
+  tensor.data_sync();
+  return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
+}
+
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kAsnumpy);
   {
@@ -692,6 +703,19 @@ void RegMetaTensor(const py::module *m) {
                              Examples:
                                  >>> a = np.ones((2, 3))
                                  >>> t = mindspore.Tensor.persistent_data_from_numpy(a, 1)
+                             )mydelimiter")
+    .def("get_bytes", &TensorPy::GetBytes, R"mydelimiter(
+                             Get raw data of tensor with type of bytes.
+
+                             Returns:
+                                 Bytes of tensor.
+
+                             Examples:
+                                 >>> import mindspore as ms
+                                 >>> from mindspore import Tensor
+                                 >>> x = ms.Tensor([1, 2, 3], ms.int16)
+                                 >>> print(x.get_bytes())
+                                 b'\x01\x00\x02\x00\x03\x00'
                              )mydelimiter")
     .def("asnumpy", TensorPy::SyncAsNumpy, R"mydelimiter(
                              Convert tensor to numpy.ndarray.

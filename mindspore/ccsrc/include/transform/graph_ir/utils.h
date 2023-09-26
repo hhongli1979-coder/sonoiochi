@@ -67,7 +67,8 @@ BACKEND_EXPORT void SetGeSession(const std::shared_ptr<::ge::Session> &sess_ptr)
 BACKEND_EXPORT GraphRunnerPtr NewGraphRunner(const GraphRunnerOptions &options);
 BACKEND_EXPORT void SetGraphRunner(const GraphRunnerPtr &runner);
 BACKEND_EXPORT void ClearGraph();
-BACKEND_EXPORT Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options = {});
+BACKEND_EXPORT Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options = {},
+                               const bool &is_train = false);
 BACKEND_EXPORT void SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr);
 BACKEND_EXPORT DfGraphWrapperPtr GetGraphByName(const std::string &name);
 BACKEND_EXPORT void AddOptimizeGraph(const std::string &name);
@@ -78,6 +79,7 @@ FuncGraphPtr GetAnfGraph(uint32_t graph_id);
 BACKEND_EXPORT DfGraphConvertorPtr NewConverter(const FuncGraphPtr &graph, const std::string &phase_prefix = "");
 
 BACKEND_EXPORT void SetTraining(const DfGraphConvertorPtr &converter, bool training);
+BACKEND_EXPORT void SetExportAir(const DfGraphConvertorPtr &converter, bool export_air);
 BACKEND_EXPORT void BuildGraph(const std::string &name, const DfGraphConvertorPtr &converter,
                                const std::map<std::string, std::shared_ptr<tensor::Tensor>> &maps);
 void GenerateBroadcastGraph(const DfGraphConvertorPtr &converter, const TensorOrderMap &tensors);
@@ -85,6 +87,8 @@ BACKEND_EXPORT void GenerateCheckpointGraph(const DfGraphConvertorPtr &converter
 BACKEND_EXPORT int ErrCode(const DfGraphConvertorPtr &converter);
 BACKEND_EXPORT bool ConvertCheck(const AnfNodePtr &node);
 
+BACKEND_EXPORT void GenFakeComputeGraph(const std::string &name, const DfGraphConvertorPtr &converter,
+                                        const std::map<std::string, std::shared_ptr<tensor::Tensor>> &maps);
 BACKEND_EXPORT DfGraphPtr GenFakeGraph(const std::string &name);
 BACKEND_EXPORT DfGraphPtr GetComputeGraph(const DfGraphConvertorPtr &converter);
 BACKEND_EXPORT DfGraphPtr GetInitGraph(const DfGraphConvertorPtr &converter);
@@ -102,6 +106,11 @@ Status RunGraphAsync(const std::shared_ptr<GraphRunner> &runner, const RunOption
 
 Status RunGraphWithStreamAsync(const std::shared_ptr<GraphRunner> &runner, const RunOptions &options, void *stream,
                                const std::vector<GeTensor> &inputs, std::vector<GeTensor> *outputs);
+
+Status RegisterExternalAllocator(const std::shared_ptr<GraphRunner> &runner, const void *const stream,
+                                 GeAllocatorPtr allocator);
+
+Status UnregisterExternalAllocator(const std::shared_ptr<GraphRunner> &runner, const void *const stream);
 
 transform::Status CompileDatasetGraph(const DatasetGraphParam &param, const std::string &phase = "dataset");
 }  // namespace transform

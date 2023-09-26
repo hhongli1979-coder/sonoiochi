@@ -20,17 +20,12 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend/plugin/ascend_kernel_plugin.cc)
 
     set(MSLITE_EXTEND_NNACL_KERNEL_LIB_SRC
-        ${CMAKE_CURRENT_SOURCE_DIR}/../litert/kernel/cpu/nnacl/nnacl_kernel.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../litert/kernel/cpu/nnacl/nnacl_manager.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../litert/kernel/cpu/nnacl/nnacl_matmul.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../litert/kernel/cpu/nnacl/nnacl_reshape.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/../litert/kernel/cpu/nnacl/cxx_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/nnacl/nnacl_lib.cc
         )
 
     set(MSLITE_EXTEND_DEFAULT_KERNEL_LIB_SRC
             ${CMAKE_CURRENT_SOURCE_DIR}/kernel/default/cnode_infer_manager.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/kernel/default/lite_kernel_mod.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/kernel/default/kernel_mod_kernel.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/kernel/default/default_kernel_lib.cc)
 
     file(GLOB DELEGATE_OPS ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ops/*.cc)
@@ -45,6 +40,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/model_manager.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/less_test_kernel_mod.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/transpose_kernel_mod.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/base_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/infer_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/session/single_op_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/session/memory_offload_session.cc
@@ -58,7 +54,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/runtime_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/serialization.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/utils/func_graph_utils.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/delegate/factory.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/comm_group_info.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/tensorrt_executor_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/litert_executor_plugin.cc
@@ -75,7 +70,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_executor/mindrt_graph_executor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/execution_flow.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/execution_plan.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/primitive_type.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/../infer/primitive_type.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/compile_result.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/single_graph_scheduler.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_compiler/compile_result_builder.cc
@@ -98,16 +93,43 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         if(MSLITE_ASCEND_TARGET)
             set(ASCEND_NATIVE_PLUGIN
                 ${CMAKE_CURRENT_SOURCE_DIR}/session/ascend_native_session.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend_native/ascend_native_registration_factory.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend_native/ascend_native_add_kernel.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend_native/ascend_native_matmul_kernel.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend_native/ascend_native_layernorm_kernel.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend_native/ascend_native_gather_kernel.cc
                 ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend_native/ascend_native_composite_kernel.cc
                 ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend_native/ascend_native_copy_kernel.cc
+                ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_registration_factory.cc
+                ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_add_kernel.cc
+                ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_matmul_kernel.cc
+                ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_layernorm_kernel.cc
+                ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_gather_kernel.cc
+                ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_encoder_kernel.cc
+                ${CCSRC_DIR}/plugin/device/ascend/hal/hccl_adapter/hccl_adapter.cc
+                ${CCSRC_DIR}/plugin/device/ascend/hal/hccl_adapter/converter.cc
+                ${CCSRC_DIR}/plugin/device/ascend/hal/hccl_adapter/all_to_all_v_calc_param.cc
+                ${CCSRC_DIR}/utils/config_manager.cc
+                ${CMAKE_CURRENT_SOURCE_DIR}/mock/ge_mock.cc
+                ${CMAKE_CURRENT_SOURCE_DIR}/mock/transform_mock.cc
             )
                 add_library(ascend_native_plugin SHARED ${ASCEND_NATIVE_PLUGIN})
-                target_link_libraries(ascend_native_plugin ascend_native_kernels_impl ascend_native_mid)
+                find_library(ge_graph libgraph.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
+                target_link_libraries(ascend_native_plugin ${ge_graph})
+                target_include_directories(ascend_native_plugin PRIVATE ${CMAKE_BINARY_DIR}/proto/ge)
+                add_subdirectory(delegate/ascend_native)
+                if(TARGET ascend_native_kernels_impl)
+                    set(ASCEND_NATIVE_KERNELS_IMPL ascend_native_kernels_impl)
+                endif()
+                target_link_libraries(ascend_native_plugin ${ASCEND_NATIVE_KERNELS_IMPL} ascend_native_mid)
+                set(ASCEND_TOOLKIT_PLUGIN_PATH ${ASCEND_TOOLKIT_RUNTIME_PATH}/plugin/opskernel)
+                include_directories(${TOP_DIR}/graphengine/910/inc
+                ${TOP_DIR}/graphengine/910/metadef/inc
+                ${TOP_DIR}/graphengine/910/inc/framework
+                ${TOP_DIR}/graphengine/910/inc
+                ${TOP_DIR}/graphengine/910/base
+                ${TOP_DIR}/graphengine/910/metadef/inc/external
+                ${TOP_DIR}/graphengine/910/metadef
+                ${TOP_DIR}/graphengine/910/third_party/fwkacllib
+                ${TOP_DIR}/graphengine/910/third_party/fwkacllib/inc
+                ${TOP_DIR}/graphengine/910/third_party/fwkacllib/inc/aoe
+                ${CCSRC_DIR}/plugin/device/ascend/hal/hccl_adapter)
+                add_subdirectory(${CCSRC_DIR}/plugin/device/ascend/hal/hccl_adapter/plugin build)
         endif()
     endif()
 
@@ -173,9 +195,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         include_directories(${TOP_DIR}/graphengine/910/inc/external)
         add_subdirectory(kernel/ascend)
         add_subdirectory(delegate/ascend_ge)
-        if(MSLITE_ASCEND_TARGET)
-            add_subdirectory(delegate/ascend_native)
-        endif()
     endif()
 
     if(SUPPORT_CUDA)

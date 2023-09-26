@@ -27,18 +27,25 @@ ExecutionFlow::~ExecutionFlow() {
   kernels_.clear();
 }
 
-InferKernel *ExecutionFlow::ConstructFusionKernel() {
+kernel::SubGraphKernel *ExecutionFlow::ConstructFusionKernel() {
   kernel::KernelExecUtil::FindAllInoutKernels(kernels_);
-  kernel::SubGraphType cur_sub_graph_type = kernel::kCpuFP32SubGraph;
+  if (kernels_.size() == 0) {
+    MS_LOG(ERROR) << "CreateSubGraphKernel failed, kernels size is 0";
+    return nullptr;
+  }
+  kernel::SubGraphType cur_sub_graph_type = this->GetSubGraphType(kernels_[0]);
   MS_LOG(INFO) << "cur_sub_graph_type: " << cur_sub_graph_type;
   // SCHEMA_VERSION::SCHEMA_CUR = 0
+  // extendrt subgraph will be implemented later.
   auto subgraph_kernel =
     kernel::KernelExecUtil::CreateSubGraphKernel(kernels_, &inputs_, &outputs_, cur_sub_graph_type, *context_, 0);
   if (subgraph_kernel == nullptr) {
     MS_LOG(ERROR) << "CreateSubGraphKernel failed, cur_sub_graph_type: " << cur_sub_graph_type;
     return nullptr;
   }
+  subgraph_kernel->SetTensors(this->tensors_);
   this->kernels_.clear();
+  this->tensors_.clear();
   return subgraph_kernel;
 }
 
@@ -60,5 +67,47 @@ std::string ExecutionFlow::Dump() const {
   }
   oss << "]" << std::endl;
   return oss.str();
+}
+
+mindspore::kernel::SubGraphType ExecutionFlow::GetSubGraphType(abstract::Kernel *kernel) {
+  if (kernel == nullptr) {
+    return kernel::kNotSubGraph;
+  }
+
+  auto provider = kernel->desc().provider;
+  auto data_type = kernel->desc().data_type;
+  auto arch = kernel->desc().arch;
+
+  if (provider != kernel::kBuiltin) {
+    // if support custom kernel, should return kernel::kCustomSubGraph
+    MS_LOG(ERROR) << "not support non-build-in kernel";
+    return kernel::kNotSubGraph;
+  }
+
+  // normal float compute sub graph
+  switch (arch) {
+    case kernel::kCPU: {
+      if (data_type == kNumberTypeFloat16) {
+        return kernel::kCpuFP16SubGraph;
+      }
+      if (data_type == kNumberTypeFloat32) {
+        return kernel::kCpuFP32SubGraph;
+      }
+      return kernel::kCpuFP32SubGraph;
+    }
+    case kernel::kGPU: {
+      if (data_type == kNumberTypeFloat16) {
+        return kernel::kGpuFp16SubGraph;
+      }
+      if (data_type == kNumberTypeFloat32) {
+        return kernel::kGpuFp32SubGraph;
+      }
+      return kernel::kGpuFp32SubGraph;
+    }
+    case kernel::kACL:
+      return kernel::kAclSubGraph;
+    default:
+      return kernel::kNotSubGraph;
+  }
 }
 }  // namespace mindspore::infer

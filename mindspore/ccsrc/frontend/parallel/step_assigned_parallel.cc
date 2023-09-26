@@ -38,6 +38,7 @@
 #include "frontend/parallel/ops_info/tmp_identity_info.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 #include "ir/anf.h"
@@ -220,9 +221,9 @@ AnfNodePtr NewAllGatherNode(const std::string &name, const std::string &group) {
   ValuePtr attr0_value = MakeValue(group);
   Attr attr0 = std::make_pair(GROUP, attr0_value);
   prim->AddAttr(GROUP, attr0_value);
-  prim->AddAttr("fusion", MakeValue(0));
-  prim->AddAttr("mean_flag", MakeValue(False));
-  prim->AddAttr("no_eliminate", MakeValue(True));
+  prim->AddAttr("fusion", MakeValue(static_cast<int64_t>(0)));
+  prim->AddAttr("mean_flag", MakeValue(false));
+  prim->AddAttr("no_eliminate", MakeValue(true));
   std::vector<unsigned int> rank_list = {};
   auto long_rank_list = parallel::g_device_manager->FindRankListByHashName(group);
   (void)std::transform(long_rank_list.begin(), long_rank_list.end(), std::back_inserter(rank_list),
@@ -252,8 +253,7 @@ static void InsertAllReduceToNodeInput(const CNodePtr &node, const std::string &
   InsertNode(allreduce_op, node, index, node->input(index), func_graph, instance_name);
 }
 
-bool InsertAllReduceOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root,
-                        const FuncGraphManagerPtr &manager, const size_t devices) {
+bool InsertAllReduceOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, const size_t devices) {
   int64_t device_num = devices;
   if (device_num <= 1) {
     return true;
@@ -292,7 +292,6 @@ bool InsertAllReduceOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
           MS_LOG(INFO) << "Here should insert AllReduce Ops: ";
           InsertAllReduceToNodeInput(expect_add, HCCL_WORLD_GROUP, PARALLEL_GLOBALNORM);
           AnfNodePtr expect_reshape = expect_matmul_cnode->input(1);
-
           if (!expect_reshape->isa<CNode>()) {
             continue;
           }
@@ -327,7 +326,7 @@ bool InsertAllReduceOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
 }
 
 bool InsertAllReduceOpsForFFN(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root,
-                              const FuncGraphManagerPtr &manager, const size_t devices) {
+                              const size_t devices) {
   MS_EXCEPTION_IF_NULL(root);
   for (auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
@@ -350,12 +349,10 @@ bool InsertAllReduceOpsForFFN(const std::vector<AnfNodePtr> &all_nodes, const Fu
     MS_EXCEPTION_IF_NULL(batchmatmul_prim);
     if (batchmatmul_prim->HasAttr(IN_STRATEGY)) {
       auto batchmatmul_stra = batchmatmul_prim->GetAttr(IN_STRATEGY);
-      //      MS_LOG(INFO) << "Extract information: matmul strategy " << matmul_stra->ToString();
       if (batchmatmul_stra == nullptr) {
         continue;
       }
       auto batchmatmul_var = GetValue<vector<Shape>>(batchmatmul_stra);
-      //      auto matmul_var = matmul_stra->cast<ValueTuplePtr>();
       if (batchmatmul_var.size() > 0) {
         Dimensions sub_a_strategy = batchmatmul_var.at(0);
         Dimensions sub_b_strategy = batchmatmul_var.at(1);
@@ -370,8 +367,68 @@ bool InsertAllReduceOpsForFFN(const std::vector<AnfNodePtr> &all_nodes, const Fu
   return true;
 }
 
-bool ModifyReshapeOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root,
-                      const FuncGraphManagerPtr &manager, const size_t devices) {
+void ChangeReshape(const AnfNodePtr &node, const size_t devices) {
+  int64_t device_num = devices;
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return;
+  }
+  auto expect_reshape_cnode = node->cast<CNodePtr>();
+  if (!IsSomePrimitive(expect_reshape_cnode, prim::kPrimReshape->name())) {
+    return;
+  }
+  auto reshape_node_input = expect_reshape_cnode->input(2);
+  if (reshape_node_input == nullptr) {
+    return;
+  }
+  MS_LOG(INFO) << "find reshape ops: " << expect_reshape_cnode->DebugString();
+  if (reshape_node_input->isa<ValueNode>()) {
+    Shape origin_dst_shape = GetValue<std::vector<int64_t>>(reshape_node_input->cast<ValueNodePtr>()->value());
+    if (origin_dst_shape.size() != 4) {
+      return;
+    }
+    if (origin_dst_shape[2] % device_num != 0) {
+      return;
+    }
+    Shape new_dst_shape;
+    new_dst_shape.push_back(origin_dst_shape[0]);
+    new_dst_shape.push_back(origin_dst_shape[1]);
+    new_dst_shape.push_back(origin_dst_shape[2] / device_num);
+    new_dst_shape.push_back(origin_dst_shape[3]);
+    for (auto s : new_dst_shape) {
+      MS_LOG(INFO) << "reshape new_dst_shape: " << s;
+    }
+    expect_reshape_cnode->set_input(2, NewValueNode(MakeValue(new_dst_shape)));
+    auto reshape_node_abstract = expect_reshape_cnode->abstract()->Clone();
+    std::shared_ptr<abstract::BaseShape> output_shape = std::make_shared<abstract::Shape>(new_dst_shape);
+    reshape_node_abstract->set_shape(output_shape);
+    MS_LOG(INFO) << "new_dst_shape: " << reshape_node_abstract->ToString();
+    expect_reshape_cnode->set_abstract(reshape_node_abstract);
+
+  } else if (reshape_node_input->isa<CNode>()) {
+    auto expect_maketuple_cnode = reshape_node_input->cast<CNodePtr>();
+    MS_LOG(INFO) << "Before modify reshape maketuple: " << expect_maketuple_cnode->DebugString();
+    if (!IsSomePrimitive(expect_maketuple_cnode, prim::kPrimMakeTuple->name())) {
+      return;
+    }
+    auto maketuple_node_input = expect_maketuple_cnode->input(3);
+    if (maketuple_node_input == nullptr) {
+      return;
+    }
+    if (!maketuple_node_input->isa<ValueNode>()) {
+      return;
+    }
+    int64_t origin_value = GetValue<int64_t>(maketuple_node_input->cast<ValueNodePtr>()->value());
+    if (origin_value % device_num == 0 && !expect_maketuple_cnode->HasAttr("has_modifyed")) {
+      int64_t new_value = origin_value / device_num;
+      expect_maketuple_cnode->set_input(3, NewValueNode(MakeValue(new_value)));
+      expect_maketuple_cnode->AddAttr("has_modifyed", MakeValue(true));
+      MS_LOG(INFO) << "After modify reshape maketuple: " << expect_maketuple_cnode->DebugString();
+    }
+  }
+}
+
+bool ModifyReshapeOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, const size_t devices) {
   int64_t device_num = devices;
   MS_EXCEPTION_IF_NULL(root);
   for (auto &node : all_nodes) {
@@ -382,51 +439,61 @@ bool ModifyReshapeOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphP
     if (!IsSomePrimitive(expect_transpose, prim::kPrimTranspose->name())) {
       continue;
     }
+    auto transpose_prim = GetCNodePrimitive(expect_transpose);
+    MS_EXCEPTION_IF_NULL(transpose_prim);
+    if (!transpose_prim->HasAttr(IN_STRATEGY)) {
+      continue;
+    }
+    auto transpose_stra = transpose_prim->GetAttr(IN_STRATEGY);
+    if (transpose_stra == nullptr) {
+      continue;
+    }
+    auto transpose_var = GetValue<vector<Shape>>(transpose_stra);
+    if (transpose_var.size() > 0) {
+      Dimensions sub_strategy = transpose_var.at(0);
+      bool all_ones = std::all_of(sub_strategy.begin(), sub_strategy.end(), [](int64_t i) { return i == 1; });
+      if (all_ones) {
+        continue;
+      }
+    }
     AnfNodePtr expect_reshape = expect_transpose->input(1);
-    MS_EXCEPTION_IF_NULL(expect_reshape);
-    if (!expect_reshape->isa<CNode>()) {
-      continue;
-    }
-    auto expect_reshape_cnode = expect_reshape->cast<CNodePtr>();
-    if (!IsSomePrimitive(expect_reshape_cnode, prim::kPrimReshape->name())) {
-      continue;
-    }
-    auto reshape_node_input = expect_reshape_cnode->input(2);
-    if (reshape_node_input == nullptr) {
-      continue;
-    }
-    if (!reshape_node_input->isa<ValueNode>()) {
-      continue;
-    }
-    Shape origin_dst_shape = GetValue<std::vector<int64_t>>(reshape_node_input->cast<ValueNodePtr>()->value());
-    if (origin_dst_shape.size() != 4) {
-      continue;
-    }
-    if (origin_dst_shape[2] % device_num != 0) {
-      continue;
-    }
-    Shape new_dst_shape;
-    new_dst_shape.push_back(origin_dst_shape[0]);
-    new_dst_shape.push_back(origin_dst_shape[1]);
-    new_dst_shape.push_back(origin_dst_shape[2] / device_num);
-    new_dst_shape.push_back(origin_dst_shape[3]);
-    for (auto s : new_dst_shape) {
-      MS_LOG(INFO) << "reshape new_dst_shape: " << s;
-    }
-
-    expect_reshape_cnode->set_input(2, NewValueNode(MakeValue(new_dst_shape)));
-
-    auto reshape_node_abstract = expect_reshape_cnode->abstract()->Clone();
-    std::shared_ptr<abstract::BaseShape> output_shape = std::make_shared<abstract::Shape>(new_dst_shape);
-    reshape_node_abstract->set_shape(output_shape);
-    MS_LOG(INFO) << "new_dst_shape: " << reshape_node_abstract->ToString();
-    expect_reshape_cnode->set_abstract(reshape_node_abstract);
+    ChangeReshape(expect_reshape, device_num);
   }
   return true;
 }
 
-bool ModifySoftmaxReshapeOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root,
-                             const FuncGraphManagerPtr &manager, const size_t devices) {
+bool ModifyMakeTupleOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, const size_t devices) {
+  int64_t device_num = devices;
+  MS_EXCEPTION_IF_NULL(root);
+  for (auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto expect_maketuple = node->cast<CNodePtr>();
+    if (!IsSomePrimitive(expect_maketuple, prim::kPrimMakeTuple->name())) {
+      continue;
+    }
+    if (expect_maketuple->inputs().size() != 4) {
+      continue;
+    }
+    if (expect_maketuple->input(1)->isa<CNode>() && expect_maketuple->input(2)->isa<CNode>() &&
+        expect_maketuple->input(3)->isa<ValueNode>()) {
+      if (IsSomePrimitive(expect_maketuple->input(1)->cast<CNodePtr>(), prim::kPrimTupleGetItem->name()) &&
+          IsSomePrimitive(expect_maketuple->input(2)->cast<CNodePtr>(), prim::kPrimTupleGetItem->name())) {
+        auto maketuple_node_input = expect_maketuple->input(3);
+        int64_t origin_value = GetValue<int64_t>(maketuple_node_input->cast<ValueNodePtr>()->value());
+        if (origin_value % device_num == 0) {
+          int64_t new_value = origin_value / device_num;
+          expect_maketuple->set_input(3, NewValueNode(MakeValue(new_value)));
+          MS_LOG(INFO) << "After modify MakeTuple, the shape is : " << expect_maketuple->DebugString();
+        }
+      }
+    }
+  }
+  return true;
+}
+
+bool ModifySoftmaxReshapeOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, const size_t devices) {
   int64_t device_num = devices;
   MS_EXCEPTION_IF_NULL(root);
   for (auto &node : all_nodes) {
@@ -465,7 +532,6 @@ bool ModifySoftmaxReshapeOps(const std::vector<AnfNodePtr> &all_nodes, const Fun
       continue;
     }
     Shape origin_dst_shape = GetValue<std::vector<int64_t>>(reshape_node_input->cast<ValueNodePtr>()->value());
-
     if (origin_dst_shape.size() != 4) {
       continue;
     }
@@ -522,7 +588,8 @@ void InitRefMap(const FuncGraphPtr &root) {
     if ((prim->name() == MAKE_TUPLE) || (prim->name() == MAKE_LIST) || (prim->name() == RECEIVE)) {
       continue;
     }
-    if (IsPrimitiveCNode(node, prim::kPrimSend)) {
+    if (IsPrimitiveCNode(node, prim::kPrimSend) || IsPrimitiveCNode(node, prim::kPrimUpdateState) ||
+        IsPrimitiveCNode(node, prim::kPrimDepend)) {
       continue;
     }
     std::vector<AnfNodePtr> all_inputs = cnode->inputs();
@@ -558,8 +625,7 @@ void InitRefMap(const FuncGraphPtr &root) {
   }
 }
 
-static void SetParallelShape(const AnfNodePtr &parameter, const std::pair<AnfNodePtr, int64_t> &res,
-                             const FuncGraphPtr &root, size_t rank_id) {
+static void SetParallelShape(const AnfNodePtr &parameter, const std::pair<AnfNodePtr, int64_t> &res, size_t rank_id) {
   MS_LOG(INFO) << "Begin set parallel shape";
   // check null for param and cnode
   auto param_shape = parameter->Shape();
@@ -615,7 +681,7 @@ static void DoParameterSliceShape(const FuncGraphPtr &root, size_t rank_id) {
     auto iter = l_RefMap.find(parameter);
     if (iter != l_RefMap.cend()) {
       MS_LOG(INFO) << "SetParallelShape for parameter: " << parameter->ToString();
-      SetParallelShape(parameter, l_RefMap[parameter], root, rank_id);
+      SetParallelShape(parameter, l_RefMap[parameter], rank_id);
       SetSharedParameterFlag(root, parameter);
       continue;
     }
@@ -704,7 +770,7 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
   }
 }
 
-void ExtractGraphInformation(const std::vector<AnfNodePtr> &all_nodes, const size_t devices) {
+void ExtractGraphInformation(const std::vector<AnfNodePtr> &all_nodes) {
   MS_LOG(INFO) << "ExtractInformation";
   SetStridedSliceSplitStrategy(all_nodes);
   for (auto &node : all_nodes) {
@@ -777,8 +843,7 @@ static void StepReplaceGraph(const ReplaceGraphPtr &replace_graph, const CNodePt
   (void)manager->Replace(node, replace_output);
 }
 
-static void ReplaceGatherOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root,
-                             const FuncGraphManagerPtr &manager, const size_t devices) {
+static void ReplaceGatherOps(const std::vector<AnfNodePtr> &all_nodes, const size_t devices) {
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<CNode>()) {
@@ -802,8 +867,7 @@ static void ReplaceGatherOps(const std::vector<AnfNodePtr> &all_nodes, const Fun
   }
 }
 
-static void FixReturnRedistribution(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root,
-                                    const FuncGraphManagerPtr &manager, const size_t devices) {
+static void FixReturnRedistribution(const FuncGraphPtr &root, const size_t devices) {
   MS_LOG(INFO) << "FixReturnRedistribution";
   CNodePtr ret = root->get_return();
   AnfNodePtr expect_matmul = ret->input(1);
@@ -819,13 +883,6 @@ static void FixReturnRedistribution(const std::vector<AnfNodePtr> &all_nodes, co
   MS_LOG(INFO) << "return_input_shapes size" << return_input_shapes.size();
   if (return_input_shapes.size() == 1) {
     MS_LOG(INFO) << "return_input_shapes: " << return_input_shapes[0][0] << return_input_shapes[0][1];
-    auto des_shape = return_input_shapes[0];
-    auto des_size = return_input_shapes[0][1];
-    auto origin_size = des_size / devices;
-    Shape origin_shape;
-    origin_shape.push_back(origin_size);
-    ConstructOperator constructor;
-    constructor.UpdateTensorShape(origin_shape);
     GenerateGraph gen_g = GenerateGraph(expect_matmul->cast<CNodePtr>()->attrs());
     if (gen_g.Init(ret) != SUCCESS) {
       MS_LOG(ERROR) << "MatMul->Return"
@@ -837,25 +894,70 @@ static void FixReturnRedistribution(const std::vector<AnfNodePtr> &all_nodes, co
     OperatorAttrs matmul_attrs = {transpose_a_attr, transpose_b_attr};
     auto matmul = gen_g.PushBack({gen_g.NewOpInst(prim::kPrimMatMul->name(), matmul_attrs), gen_g.virtual_input_node(),
                                   gen_g.virtual_input_node()});
-    auto reshape = gen_g.PushBack({gen_g.NewOpInst(prim::kPrimReshape->name()), matmul, CreateTuple(origin_shape)});
-    auto allgather = gen_g.PushBack({NewAllGatherNode(ALL_GATHER, HCCL_WORLD_GROUP), reshape});
-    auto reshape2 = gen_g.PushBack({gen_g.NewOpInst(prim::kPrimReshape->name()), allgather, CreateTuple(des_shape)});
-    std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(matmul, 1), std::make_pair(matmul, 2)};
-    auto replace_graph = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
-      std::make_pair(input_nodes, reshape2));
-    MS_LOG(INFO) << "StepReplaceGraph " << expect_matmul->ToString();
-    StepReplaceGraph(replace_graph, expect_matmul->cast<CNodePtr>());
-    return;
+
+    if (return_input_shapes[0][0] == 1) {
+      auto des_shape = return_input_shapes[0];
+      auto des_size = return_input_shapes[0][1];
+      auto origin_size = des_size / devices;
+      Shape origin_shape;
+      origin_shape.push_back(origin_size);
+      ConstructOperator constructor;
+      constructor.UpdateTensorShape(origin_shape);
+
+      auto reshape = gen_g.PushBack({gen_g.NewOpInst(prim::kPrimReshape->name()), matmul, CreateTuple(origin_shape)});
+      auto allgather = gen_g.PushBack({NewAllGatherNode(ALL_GATHER, HCCL_WORLD_GROUP), reshape});
+      auto reshape2 = gen_g.PushBack({gen_g.NewOpInst(prim::kPrimReshape->name()), allgather, CreateTuple(des_shape)});
+      std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(matmul, 1), std::make_pair(matmul, 2)};
+      auto replace_graph = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
+        std::make_pair(input_nodes, reshape2));
+      MS_LOG(INFO) << "StepReplaceGraph " << expect_matmul->ToString();
+      StepReplaceGraph(replace_graph, expect_matmul->cast<CNodePtr>());
+      return;
+
+    } else {
+      auto allgather = gen_g.PushBack({NewAllGatherNode(ALL_GATHER, HCCL_WORLD_GROUP), matmul});
+      // split
+      int64_t split_count = devices;
+      Attr split_axis_attr = std::make_pair(AXIS, MakeValue(0));
+      Attr split_count_attr = std::make_pair(OUTPUT_NUM, MakeValue(split_count));
+      OperatorAttrs split_attrs = {split_axis_attr, split_count_attr};
+      auto split = gen_g.PushBack({gen_g.NewOpInst(SPLIT, split_attrs), allgather});
+
+      // tuple get item and make tuple
+      std::vector<AnfNodePtr> maketuple_inputs;
+      maketuple_inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
+      for (int64_t i = 0; i < split_count; ++i) {
+        auto tuple_get_item = gen_g.PushBack({gen_g.NewOpInst(TUPLE_GETITEM), split, CreatInt64Imm(i)});
+        maketuple_inputs.push_back(tuple_get_item);
+      }
+      auto maketuple = gen_g.PushBack(maketuple_inputs);
+
+      // concat
+      Attr concat_axis_attr = std::make_pair(AXIS, MakeValue(1));
+      OperatorAttrs concat_attrs = {concat_axis_attr};
+      auto concat = gen_g.PushBack({gen_g.NewOpInst(CONCAT, concat_attrs), maketuple});
+
+      std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(matmul, 1), std::make_pair(matmul, 2)};
+      auto replace_graph = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
+        std::make_pair(input_nodes, concat));
+      MS_LOG(INFO) << "StepReplaceGraph " << expect_matmul->DebugString();
+      StepReplaceGraph(replace_graph, expect_matmul->cast<CNodePtr>());
+      return;
+    }
   }
   return;
 }
 
 bool StepAssignedParallel(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager, size_t device_num,
-                          size_t rank_id) {
+                          size_t rank_id, bool sapp) {
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(manager);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   // control whether use model_parallel mode
+  if (device_num == 0 || device_num > 8) {
+    MS_LOG(EXCEPTION) << "Error: device_num is <= 0 or > 8.";
+    return false;
+  }
 
   MSLogTime msTime;
   msTime.Start();
@@ -876,28 +978,38 @@ bool StepAssignedParallel(const FuncGraphPtr &root, const FuncGraphManagerPtr &m
   }
 
   MarkForwardCNode(root);
+
+  if (sapp) {
+    if (ParallelStrategyRecSearch(all_nodes, root, rank_id, device_num) != SUCCESS) {
+      MS_LOG(EXCEPTION) << "Auto-parallel strategy search failed when using RP searching mode";
+    }
+    root->set_flag(AUTO_PARALLEL_RUN_ONCE_ONLY, true);
+  }
+
   InitRefMap(root);
   // extract shape and strategy, set operator_info
-  ExtractGraphInformation(all_nodes, device_num);
-  //  ExtractInformation(all_nodes, device_num);
+  ExtractGraphInformation(all_nodes);
 
   MS_LOG(INFO) << "Now Assigned insert AllReduce opsl";
 
-  if (!InsertAllReduceOps(all_nodes, root, manager, device_num)) {
+  if (!InsertAllReduceOps(all_nodes, root, device_num)) {
     MS_LOG(EXCEPTION) << "Assigned insert AllReduce ops failed.";
   }
-  if (!InsertAllReduceOpsForFFN(all_nodes, root, manager, device_num)) {
+  if (!InsertAllReduceOpsForFFN(all_nodes, root, device_num)) {
     MS_LOG(EXCEPTION) << "Assigned insert AllReduce ops failed.";
   }
-  if (!ModifyReshapeOps(all_nodes, root, manager, device_num)) {
+  if (!ModifyReshapeOps(all_nodes, root, device_num)) {
     MS_LOG(EXCEPTION) << "Modify Reshape Ops failed.";
   }
-  if (!ModifySoftmaxReshapeOps(all_nodes, root, manager, device_num)) {
+  if (!ModifyMakeTupleOps(all_nodes, root, device_num)) {
+    MS_LOG(EXCEPTION) << "Modify Reshape Ops failed.";
+  }
+  if (!ModifySoftmaxReshapeOps(all_nodes, root, device_num)) {
     MS_LOG(EXCEPTION) << "Modify Reshape Ops failed.";
   }
 
-  ReplaceGatherOps(all_nodes, root, manager, device_num);
-  FixReturnRedistribution(all_nodes, root, manager, device_num);
+  ReplaceGatherOps(all_nodes, device_num);
+  FixReturnRedistribution(root, device_num);
   DoParameterSliceShape(root, rank_id);
 #ifdef ENABLE_DUMP_IR
   if (context->CanDump(kIntroductory)) {

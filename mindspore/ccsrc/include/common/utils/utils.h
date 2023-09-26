@@ -36,6 +36,7 @@
 namespace mindspore {
 // attr key name
 constexpr auto kAttrNoneList = "none_list";
+constexpr auto kAttrSegment = "segment";
 constexpr auto kAttrAlignCorners = "align_corners";
 constexpr auto kAttrHalfPixelCenters = "half_pixel_centers";
 constexpr auto kAttrInputNames = "input_names";
@@ -45,6 +46,8 @@ constexpr auto kAttrBins = "bins";
 constexpr auto kAttrMin = "min";
 constexpr auto kAttrMax = "max";
 constexpr auto kAttrCopyData = "need_copy";
+constexpr auto kAttrInputDefaultFormat = "input_default_format";
+constexpr auto kAttrOutputDefaultFormat = "output_default_format";
 constexpr auto kAttrConvertAttrNode = "convert_attr_node";
 constexpr auto kAttrNeedCast = "need_cast";
 constexpr auto kAttrIsAiCpuKernel = "is_AICPU_kernel";
@@ -71,6 +74,7 @@ constexpr auto kAttrAxis = "axis";
 constexpr auto kAttrAxes = "axes";
 constexpr auto kAttrAlpha = "alpha";
 constexpr auto kAttrAclSpecialFormat = "acl_special_format";
+constexpr auto kAttrAclSpecialInputFormat = "acl_special_input_format";
 constexpr auto kAttrBatchDims = "batch_dims";
 constexpr auto kAttrKeepDims = "keep_dims";
 constexpr auto kTransposeA = "transpose_a";
@@ -330,15 +334,33 @@ constexpr auto kAttrTupleIndexTypes = "tuple_index_types";
 constexpr auto kAttrTupleIndexAxis = "tuple_index_axis";
 constexpr auto kAttrInitByNone = "init_by_none";
 constexpr auto kAttrExpandDimsCnt = "expand_dims_cnt";
+constexpr auto kAttrEmptyIndicesOut = "empty_indices_out";
+constexpr auto kAttrHasTrue = "has_true";
+constexpr auto kAttrHasSequence = "has_sequence";
+constexpr auto kAttrOriginIndexType = "origin_index_type";
+constexpr auto kIntIndex = "int_index";
+constexpr auto kTensorIndexSequenceIndex = "tensor_index_sequence_index";
+constexpr auto kNoneIndex = "none_index";
+constexpr auto kBoolSequenceIndex = "bool_sequence_index";
+constexpr auto kSliceIndex = "slice_index";
+constexpr auto kEllipsisIndex = "ellipsis_index";
+constexpr auto kSetitemByTupleWithTensor = "setitem_by_tuple_with_tensor";
+constexpr auto kSetitemByTuple = "setitem_by_tuple";
+constexpr auto kPreSetitemByTuple = "pre_setitem_by_tuple";
+constexpr auto kAttrTupleIndexInfoType = "tuple_index_info_type";
+constexpr auto kAttrSimpleSliceInfo = "simple_slice_info";
+constexpr auto kAttrNotCut = "not_cut";
+constexpr const char kAttrNeedAllGather[] = "parallel_optimizer_allgather";
+constexpr const char kAttrNodeCloseFollowing[] = "node_close_following";
+constexpr const char kAttrNodeWithoutOutput[] = "node_without_output";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
 constexpr auto kFlagPyNativeRunInGraph = "pynative_run_in_graph";
 constexpr auto kFlagNeedRenormalize = "need_renormalize";
 constexpr auto kFlagEnableZeroCopyInGraph = "enable_zero_copy_in_graph";
-constexpr auto kPrimCPrimPyMixed = "primc_primpy_mixed";
 constexpr auto kFlagEnableRunGraphBySingleOp = "enable_run_graph_by_single_op";
-constexpr auto kFlagHasControlFlow = "has_control_flow";
+constexpr auto kFlagIsPyNativeBpropKernelGraph = "is_pynative_bprop_kernel_graph";
 constexpr auto kFlagPyNativeWithJitCallGraph = "pynative_with_jit_call_graph";
 constexpr auto kFlagJitCallGraph = "jit_call_graph";
 constexpr auto kFlagJitGraph = "jit_graph";
@@ -354,6 +376,9 @@ constexpr auto kCustomTypeHybrid = "hybrid";
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
+constexpr auto kPrimalAttrBackwardMicroEnd = "backward_micro_end";
+constexpr auto kPrimalAttrForwardEnd = "forward_end";
+constexpr auto kPrimalAttrSegmentMax = "segment_max";
 constexpr auto kPrimalAttrUniqueId = "unique_id";
 constexpr auto kPrimalAttrForwardUniqueId = "forward_unique_id";
 constexpr auto kPrimalAttrForwardCommNodeUniqueId = "forward_comm_node_unique_id";
@@ -517,6 +542,7 @@ constexpr auto kIsLoopCountSink = "is_loop_count_sink";
 constexpr auto kIsDynamicShape = "is_dynamic_shape";
 constexpr auto kInputs = "inputs";
 constexpr auto kParameters = "parameters";
+constexpr auto kForwardOutput = "forward_output";
 constexpr auto kChildGraphResult = "child_graph_result";
 constexpr auto kDeviceTarget = "device_target";
 constexpr auto kRootGraphId = "root_graph_id";
@@ -585,11 +611,13 @@ COMMON_EXPORT bool IsOneOfDynamicShapeConstInputToAttrGPU(const std::string &nam
 COMMON_EXPORT bool IsOneOfComputeDepend(const std::string &name);
 COMMON_EXPORT bool IsOneOfHWSpecialFormat(const std::string &format);
 COMMON_EXPORT bool IsOneOfFormat(const std::string &format);
+COMMON_EXPORT bool IsOneOfDefaultFormat(const std::string &format);
 COMMON_EXPORT bool IsOneOfServerFormatC04(const std::string &format);
 COMMON_EXPORT bool IsOneOfDynRankNeedPadShape(const std::string &format);
 COMMON_EXPORT bool IsOneOfUnsignedType(const TypeId &type_id);
 
 COMMON_EXPORT size_t GetSystemMemorySize(const std::string &key);
+COMMON_EXPORT size_t GetSystemFreeDiskSize(const std::string &path);
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.

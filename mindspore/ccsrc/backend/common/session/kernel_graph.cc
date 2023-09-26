@@ -168,8 +168,8 @@ std::vector<AnfNodePtr> KernelGraph::outputs() const {
 void KernelGraph::SetNodeOutputEdges() {
   node_output_edges_.clear();
   std::queue<AnfNodePtr> to_visit;
-  to_visit.push(get_return());
-  std::set<AnfNodePtr> visited;
+  to_visit.emplace(get_return());
+  auto seen = NewSeenGeneration();
   while (!to_visit.empty()) {
     auto node = to_visit.front();
     to_visit.pop();
@@ -181,26 +181,25 @@ void KernelGraph::SetNodeOutputEdges() {
     MS_EXCEPTION_IF_NULL(cnode);
     for (auto &input : cnode->inputs()) {
       (void)node_output_edges_[input].emplace_back(node);
-      if (visited.find(input) != visited.end()) {
+      if (input->seen_ == seen) {
         continue;
       }
-      to_visit.push(input);
-      (void)visited.insert(input);
+      to_visit.emplace(input);
+      input->seen_ = seen;
     }
   }
 }
 
 void KernelGraph::SetExecOrderByDefault() {
   ExecOrderBuilder builder;
-  execution_order_ = builder.Build(this);
+  builder.Build(this, &execution_order_, &node_output_edges_);
   execution_order_ = SortStartLabelAndEndGoto();
-  SetNodeOutputEdges();
 }
 
 std::vector<CNodePtr> KernelGraph::SortStartLabelAndEndGoto() {
   std::vector<CNodePtr> re_order;
   if (start_label_ != nullptr) {
-    re_order.push_back(start_label_);
+    re_order.emplace_back(start_label_);
   }
   for (auto &node : execution_order_) {
     if (node == start_label_ || node == end_goto_) {
@@ -238,10 +237,10 @@ std::vector<CNodePtr> KernelGraph::SortStartLabelAndEndGoto() {
       }
     }
 
-    re_order.push_back(node);
+    re_order.emplace_back(node);
   }
   if (end_goto_ != nullptr) {
-    re_order.push_back(end_goto_);
+    re_order.emplace_back(end_goto_);
   }
   return re_order;
 }
@@ -260,14 +259,18 @@ CNodePtr KernelGraph::NewCNode(const std::vector<AnfNodePtr> &inputs) {
 
 void KernelGraph::PostNewCNode(const CNodePtr &cnode) const {
   MS_EXCEPTION_IF_NULL(cnode);
-  cnode->set_abstract(std::make_shared<abstract::AbstractNone>());
+  if (cnode->abstract() == nullptr) {
+    cnode->set_abstract(std::make_shared<abstract::AbstractNone>());
+  }
   if (common::AnfAlgo::IsGraphKernel(cnode)) {
     CreateKernelInfoFromNewParameter(cnode);
   }
   if (common::AnfAlgo::GetCNodeName(cnode) == prim::kPrimCast->name()) {
     common::AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(false), cnode);
   }
-  SetKernelInfoForNode(cnode);
+  if (cnode->kernel_info() == nullptr) {
+    SetKernelInfoForNode(cnode);
+  }
   AnfAlgo::SetGraphId(graph_id_, cnode.get());
 }
 
@@ -689,7 +692,7 @@ void KernelGraph::TensorValueNodeMapAdd(const tensor::TensorPtr &tensor, const V
   tensor_to_value_node_map_[tensor] = value_node;
 }
 
-void KernelGraph::AddValueNodeToGraph(const ValueNodePtr &value_node) { (void)graph_value_nodes_.insert(value_node); }
+void KernelGraph::AddValueNodeToGraph(const ValueNodePtr &value_node) { (void)graph_value_nodes_.emplace(value_node); }
 
 bool KernelGraph::IsInRefOutputMap(const AnfWithOutIndex &pair) const { return ref_out_in_map_.count(pair) != 0; }
 
@@ -1277,6 +1280,7 @@ void KernelGraph::UpdateGraphDynamicAttr() {
 void KernelGraph::SetInputNodes() {
   input_nodes_.clear();
   for (const auto &input_node : inputs()) {
+    MS_EXCEPTION_IF_NULL(input_node);
     auto params = common::AnfAlgo::GetAllOutput(input_node);
     auto abs = input_node->abstract();
     MS_EXCEPTION_IF_NULL(abs);
@@ -1284,13 +1288,12 @@ void KernelGraph::SetInputNodes() {
         (abs->isa<abstract::AbstractSequence>() && (!common::AnfAlgo::IsDynamicSequence(input_node))) ||
         abs->isa<abstract::AbstractDictionary>()) {
       if (backend_front_anf_map_.find(input_node) == backend_front_anf_map_.end()) {
-        MS_EXCEPTION_IF_NULL(input_node);
         MS_LOG(WARNING) << "Cannot find input_node: " << input_node->DebugString() << " in backend_front_anf_map.";
         continue;
       }
       auto front_node = backend_front_anf_map_[input_node];
       for (size_t i = 0; i < params.size(); ++i) {
-        FrontBackendlMapUpdate(input_node, params[i]);
+        // Keep the input_node in the map. Otherwise, the SetInputNodes function is not reentrant.
         tuple_backend_front_anf_index_map_[params[i]] = AnfWithOutIndex(front_node, i);
       }
     } else if (params.size() == 1) {
@@ -1419,15 +1422,6 @@ void KernelGraph::InferType() {
     if (!eval_impl.has_value()) {
       MS_LOG(EXCEPTION) << "Failed to get eval impl for primitive:" << primitive->ToString()
                         << " in node:" << cnode->fullname_with_scope();
-    }
-
-    // Infer value.
-    if (eval_impl->IsImplInferValue()) {
-      auto value = eval_impl->InferValue(primitive, abstracts);
-      if (value != nullptr && !value->isa<ValueAny>()) {
-        cnode->set_abstract(value->ToAbstract());
-        continue;
-      }
     }
 
     // Infer shape and type for cnode.

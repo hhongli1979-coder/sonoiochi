@@ -90,7 +90,7 @@ std::string GetMetaFuncGraphText(const MetaFuncGraphPtr &meta_func_graph) {
   }
 
   std::ostringstream oss;
-  oss << meta_func_graph->type_name() << "-" << meta_func_graph->name();
+  oss << meta_func_graph->type_name() << "_" << meta_func_graph->name();
 
   if (meta_func_graph->isa<prim::MultitypeFuncGraph>()) {
     prim::MultitypeFuncGraphPtr mt_func_graph = meta_func_graph->cast<prim::MultitypeFuncGraphPtr>();
@@ -162,36 +162,7 @@ std::string GetPrimitiveText(const PrimitivePtr &prim) {
   return oss.str();
 }
 
-std::string GetSymbolicKeyInstanceText(const FuncGraphPtr &func_graph, const SymbolicKeyInstancePtr &sym_inst,
-                                       const std::shared_ptr<SubGraphIRInfo> &gsub) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(sym_inst);
-  AnfNodePtr sym_node = sym_inst->node();
-  MS_EXCEPTION_IF_NULL(sym_node);
-  std::ostringstream oss;
-  if (sym_node->isa<Parameter>()) {
-    auto idx = -1;
-    if (gsub->local_var_map.find(sym_node) != gsub->local_var_map.end()) {
-      idx = gsub->local_var_map[sym_node];
-    }
-    if (idx < 0) {
-      ParameterPtr p = dyn_cast<Parameter>(sym_node);
-      if (p == nullptr) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Sym_inst's node could not cast to parameter";
-      }
-      MS_LOG(WARNING) << "Can not find SymbolicKeyInstance: " << p->name();
-    }
-    oss << "SymInst(%para" << idx << ")";
-  } else {
-    MS_LOG(WARNING) << "SymbolicKeyInstance does not embed a parameter: " << sym_node->ToString();
-    oss << "SymInst(cnode_" << sym_node->ToString() << ")";
-  }
-
-  return oss.str();
-}
-
-std::string GetSequenceText(const FuncGraphPtr &func_graph, const ValuePtr &value,
-                            const std::shared_ptr<SubGraphIRInfo> &gsub) {
+std::string GetSequenceText(const ValuePtr &value, const std::shared_ptr<SubGraphIRInfo> &gsub) {
   std::ostringstream oss;
   // Output ValueList, ValueTuple
   ValueSequencePtr seq = dyn_cast<ValueSequence>(value);
@@ -206,14 +177,13 @@ std::string GetSequenceText(const FuncGraphPtr &func_graph, const ValuePtr &valu
     } else {
       oss << ", ";
     }
-    oss << GetValueText(func_graph, elem, gsub);
+    oss << GetValueText(elem, gsub);
   }
   oss << (is_tuple ? ")" : "]");
   return oss.str();
 }
 
-std::string GetDictText(const FuncGraphPtr &func_graph, const ValuePtr &value,
-                        const std::shared_ptr<SubGraphIRInfo> &gsub) {
+std::string GetDictText(const ValuePtr &value, const std::shared_ptr<SubGraphIRInfo> &gsub) {
   std::ostringstream oss;
   ValueDictionaryPtr dict = value->cast<ValueDictionaryPtr>();
   oss << "{";
@@ -224,7 +194,7 @@ std::string GetDictText(const FuncGraphPtr &func_graph, const ValuePtr &value,
     } else {
       oss << ", ";
     }
-    oss << "\"" << elem.first->ToString() << "\": " << GetValueText(func_graph, elem.second, gsub);
+    oss << "\"" << elem.first->ToString() << "\": " << GetValueText(elem.second, gsub);
   }
   oss << "}";
   return oss.str();
@@ -239,14 +209,11 @@ std::string GetOtherValueText(const ValuePtr &value) {
 static bool CanUseDumpText(const ValuePtr &value) {
   return (value->isa<RefKey>() || value->isa<Scalar>() || value->isa<StringImm>() || value->isa<tensor::Tensor>() ||
           value->isa<parse::Symbol>() || value->isa<None>() || value->isa<Null>() || value->isa<ValueSlice>() ||
-          value->isa<Type>() || value->isa<KeywordArg>());
+          value->isa<Type>() || value->isa<KeywordArg>() || value->isa<SymbolicKeyInstance>());
 }
 
-std::string GetValueText(const FuncGraphPtr &func_graph, const ValuePtr &value,
-                         const std::shared_ptr<SubGraphIRInfo> &gsub) {
-  if (func_graph == nullptr || value == nullptr) {
-    return "";
-  }
+std::string GetValueText(const ValuePtr &value, const std::shared_ptr<SubGraphIRInfo> &gsub) {
+  MS_EXCEPTION_IF_NULL(value);
   if (value->isa<Primitive>()) {
     return GetPrimitiveText(value->cast<PrimitivePtr>());
   }
@@ -254,14 +221,11 @@ std::string GetValueText(const FuncGraphPtr &func_graph, const ValuePtr &value,
     MetaFuncGraphPtr meta_func_graph = value->cast<MetaFuncGraphPtr>();
     return GetMetaFuncGraphText(meta_func_graph);
   }
-  if (value->isa<SymbolicKeyInstance>()) {
-    return GetSymbolicKeyInstanceText(func_graph, value->cast<SymbolicKeyInstancePtr>(), gsub);
-  }
   if (value->isa<ValueSequence>()) {
-    return GetSequenceText(func_graph, value, gsub);
+    return GetSequenceText(value, gsub);
   }
   if (value->isa<ValueDictionary>()) {
-    return GetDictText(func_graph, value, gsub);
+    return GetDictText(value, gsub);
   }
   if (CanUseDumpText(value)) {
     return value->DumpText();
@@ -371,14 +335,13 @@ void GatherInputAndOutputInferType(std::ostringstream &buffer, const AnfNodePtr 
   buffer << ")";
 }
 
-void DumpGlobalInfoEntry(const FuncGraphPtr &graph, std::ostringstream &buffer,
-                         const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> &sub_graphs) {
+void DumpGlobalInfoEntry(const FuncGraphPtr &graph, std::ostringstream &buffer, size_t sub_graphs_size) {
   if (graph == nullptr) {
     return;
   }
 
   buffer << "# IR entry: @" << graph->ToString() << std::endl;
-  buffer << "# Total subgraphs: " << sub_graphs.size() << std::endl;
+  buffer << "# Total subgraphs: " << sub_graphs_size << std::endl;
   buffer << std::endl;
 
   if (!graph->attrs().empty()) {
@@ -508,7 +471,7 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
       if (value->isa<Primitive>()) {
         gsub->buffer << value->ToString();
       } else {
-        gsub->buffer << GetValueText(node->func_graph(), value, gsub);
+        gsub->buffer << GetValueText(value, gsub);
       }
     }
   } else {
@@ -583,7 +546,7 @@ void DumpOperands(const AnfNodePtr &node, const OrderedMap<AnfNodePtr, int32_t> 
         }
       } else if (in->isa<ValueNode>() && !IsValueNode<FuncGraph>(in)) {
         // ValueNode except FuncGraph.
-        gsub->buffer << GetValueNode(in)->ToString();
+        gsub->buffer << GetValueText(GetValueNode(in), gsub);
       } else if (IsValueNode<FuncGraph>(in)) {
         FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(in);
         gsub->buffer << "@" << fg->ToString();
@@ -726,7 +689,7 @@ void DumpLocationInCurrentScope(const DebugInfoPtr &debug_info, const std::share
   for (const auto &cur_debug_info : need_dump_debug_infos) {
     if (cur_debug_info->location() != nullptr) {
       auto prefix = cur_debug_info->inlined() ? "      # inlined:" : "      # ";
-      auto debug_info_str = trace::GetDebugInfo(cur_debug_info, "", kSourceLineTipDiscard);
+      auto debug_info_str = trace::GetDebugInfoStr(cur_debug_info, "", kSourceLineTipDiscard);
       if (visited_locations.find(debug_info_str) == visited_locations.cend()) {
         gsub->buffer << prefix << debug_info_str << "\n";
         (void)visited_locations.insert(debug_info_str);
@@ -741,7 +704,7 @@ void DumpPrimalDebugInfos(const CNodePtr &node, const std::shared_ptr<SubGraphIR
   if (!primal_debug_infos.empty()) {
     for (const auto &primal_debug_info : primal_debug_infos) {
       std::string lines;
-      auto debug_info_str = trace::GetDebugInfo(primal_debug_info, "      # ", kSourceLineTipDiscard);
+      auto debug_info_str = trace::GetDebugInfoStr(primal_debug_info, "      # ", kSourceLineTipDiscard);
       if (!debug_info_str.empty()) {
         lines += debug_info_str + "\n";
       }
@@ -777,7 +740,7 @@ void DumpDebugInfo(const CNodePtr &node, const std::shared_ptr<SubGraphIRInfo> &
       for (const auto &debug_info : fused_debug_infos) {
         std::string lines;
         gsub->buffer << "      # Corresponding code candidate:\n";
-        auto debug_info_str = trace::GetDebugInfo(debug_info, "      # ", kSourceLineTipDiscard);
+        auto debug_info_str = trace::GetDebugInfoStr(debug_info, "      # ", kSourceLineTipDiscard);
         if (!debug_info_str.empty()) {
           lines += debug_info_str + "\n";
         }
@@ -786,7 +749,7 @@ void DumpDebugInfo(const CNodePtr &node, const std::shared_ptr<SubGraphIRInfo> &
         }
       }
     } else {
-      auto debug_info_str = trace::GetDebugInfo(node->debug_info(), "      # ", kSourceLineTipDiscard);
+      auto debug_info_str = trace::GetDebugInfoStr(node->debug_info(), "      # ", kSourceLineTipDiscard);
       if (!debug_info_str.empty()) {
         gsub->buffer << debug_info_str << "\n";
       }
@@ -928,11 +891,8 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
   }
   for (const auto &sg : *sub_graphs) {
     MS_EXCEPTION_IF_NULL(sg.first);
-    if (*(sg.first->switch_input())) {
-      oss << "switch_input: " << *(sg.first->switch_input()) << "\n";
-    }
-    if (*(sg.first->switch_layer_input())) {
-      oss << "switch_layer_input: " << *(sg.first->switch_layer_input()) << "\n";
+    if (*(sg.first->indirect())) {
+      oss << "indirect: " << *(sg.first->indirect()) << "\n";
     }
     oss << "subgraph attr:" << std::endl;
     for (const auto &attr : sg.first->attrs()) {
@@ -945,11 +905,11 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
       oss << std::endl;
     }
     oss << "subgraph instance: " << sg.first->ToString() << " : " << sg.first.get() << std::endl;
-    if (label_manage::GetGlobalTraceLabelType() == label_manage::TraceLabelType::kWithUniqueId) {
-      oss << trace::GetDebugInfo(sg.first->debug_info(), "# ", kSourceLineTipDiscard) << "#"
-          << label_manage::Label(sg.first->debug_info()) << "\n";
+    if (trace::GetGlobalTraceLabelType() == trace::TraceLabelType::kWithUniqueId) {
+      oss << trace::GetDebugInfoStr(sg.first->debug_info(), "# ", kSourceLineTipDiscard) << "#"
+          << trace::Label(sg.first->debug_info()) << "\n";
     } else {
-      oss << trace::GetDebugInfo(sg.first->debug_info(), "# ", kSourceLineTipDiscard) << "\n";
+      oss << trace::GetDebugInfoStr(sg.first->debug_info(), "# ", kSourceLineTipDiscard) << "\n";
     }
     oss << "subgraph @" << sg.first->ToString();
     if (sg.first->manager() != nullptr && sg.first->parent() != nullptr) {
@@ -1127,7 +1087,7 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
   // Dump ir in each sub graph
   DumpIRInSubgraph(nodes, &para_map, &sub_graphs, total_para, dump_full_name, dump_location);
 
-  DumpGlobalInfoEntry(graph, buffer, sub_graphs);
+  DumpGlobalInfoEntry(graph, buffer, sub_graphs.size());
   buffer << oss.str();
   // Output global info
   fout << buffer.str() << std::endl;
@@ -1141,6 +1101,14 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
   fout.close();
   // Set file mode to read only by user
   ChangeFileMode(realpath.value(), S_IRUSR);
+}
+
+void DumpIRHead(const FuncGraphPtr &top_func, std::ostringstream &ofs) {
+  auto sub_graphs = top_func->func_graphs_used_total();
+  DumpGlobalInfoEntry(top_func, ofs, sub_graphs.size());
+  OrderedMap<AnfNodePtr, int32_t> para_map;
+  (void)DumpParams(top_func, ofs, &para_map);
+  ofs << std::endl;
 }
 
 void DumpIR(std::ostringstream &graph_buffer, const FuncGraphPtr &graph, bool dump_full_name,
@@ -1161,7 +1129,7 @@ void DumpIR(std::ostringstream &graph_buffer, const FuncGraphPtr &graph, bool du
   DumpIRInSubgraph(nodes, &para_map, &sub_graphs, total_para, dump_full_name, dump_location);
 
   // Dump global info
-  DumpGlobalInfoEntry(graph, graph_buffer, sub_graphs);
+  DumpGlobalInfoEntry(graph, graph_buffer, sub_graphs.size());
   graph_buffer << oss.str();
   // Output each sub graph
   DumpSubgraph(&sub_graphs, graph, &para_map, graph_buffer);
@@ -1195,7 +1163,7 @@ void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &graph, bool d
   // Dump ir in each sub graph
   DumpIRInSubgraph(nodes, &para_map, &sub_graphs, total_para, dump_full_name, dump_location);
   // Dump global info
-  DumpGlobalInfoEntry(graph, buffer, sub_graphs);
+  DumpGlobalInfoEntry(graph, buffer, sub_graphs.size());
   // Output global info
   fout << buffer.str() << std::endl;
   buffer.str(std::string());

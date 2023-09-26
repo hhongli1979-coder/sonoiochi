@@ -34,20 +34,6 @@ AbstractBasePtr InferImplReturn(const AnalysisEnginePtr &, const PrimitivePtr &,
   return abs_base;
 }
 
-void SetVariableFlag(const AbstractBasePtr abs) {
-  if (abs->isa<abstract::AbstractFunction>()) {
-    const auto &func_abs = abs->cast<abstract::AbstractFunctionPtr>();
-    MS_EXCEPTION_IF_NULL(func_abs);
-    auto closure_abs = func_abs->cast<abstract::FuncGraphAbstractClosurePtr>();
-    if (closure_abs) {
-      auto func = closure_abs->func_graph();
-      MS_EXCEPTION_IF_NULL(func);
-      func->set_is_tensor_condition_branch(true);
-      MS_LOG(DEBUG) << "Set is_tensor_condition_branch for func_graph:" << func->ToString();
-    }
-  }
-}
-
 void CheckTensorCondValid(const AbstractBasePtr &cond) {
   // Tensor condition must be one element or dynamic shape.
   auto base_shape = cond->BuildShape();
@@ -75,34 +61,34 @@ AbstractBasePtr InferImplSwitch(const AnalysisEnginePtr &, const PrimitivePtr &,
                       << ".";
   }
 
-  auto cond = args_abs_list[0];
-  auto tb = args_abs_list[1];
-  auto fb = args_abs_list[2];
-  MS_EXCEPTION_IF_NULL(cond);
+  auto cond_abstract = args_abs_list[0];
+  auto true_branch = args_abs_list[1];
+  auto false_branch = args_abs_list[2];
+  MS_EXCEPTION_IF_NULL(cond_abstract);
 
-  ValuePtr v = cond->GetValueTrack();
-  MS_EXCEPTION_IF_NULL(v);
+  ValuePtr cond_value = cond_abstract->GetValueTrack();
+  MS_EXCEPTION_IF_NULL(cond_value);
   // If the value of condition is ValueAny or the abstract of condition is AbstractTensor,
   // keeps both true and false branch.
-  if (v->isa<ValueAny>() || cond->isa<AbstractTensor>()) {
-    if (cond->isa<AbstractTensor>()) {
-      CheckTensorCondValid(cond);
+  if (cond_value->isa<ValueAny>() || cond_abstract->isa<AbstractTensor>()) {
+    if (cond_abstract->isa<AbstractTensor>()) {
+      CheckTensorCondValid(cond_abstract);
     }
-    MS_EXCEPTION_IF_NULL(tb);
+    MS_EXCEPTION_IF_NULL(true_branch);
     // Need record two func_graph
-    SetVariableFlag(tb);
-    SetVariableFlag(fb);
-    return tb->Join(fb);
+    SetVariableFlag(true_branch);
+    SetVariableFlag(false_branch);
+    return true_branch->Join(false_branch);
   }
 
-  if (v->isa<Scalar>()) {
-    if (v->cast<ScalarPtr>()->IsOne()) {
-      return tb;
+  if (cond_value->isa<Scalar>()) {
+    if (cond_value->cast<ScalarPtr>()->IsOne()) {
+      return true_branch;
     } else {
-      return fb;
+      return false_branch;
     }
   }
-  MS_LOG(EXCEPTION) << "Not support this condition value: " << cond->GetValueTrack()->ToString();
+  MS_LOG(EXCEPTION) << "Not support this condition value: " << cond_value->ToString();
 }
 
 AbstractBasePtr InferImplSwitchLayer(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -153,53 +139,60 @@ AbstractBasePtr InferImplSwitchLayer(const AnalysisEnginePtr &, const PrimitiveP
   return b;
 }
 
-std::vector<ValuePtr> GetSupportedTargetValue() {
+bool SupportedIsTargetValue(const ValuePtr t) {
   std::vector<ValuePtr> list = {kNone, MakeValue(false), MakeValue(true)};
-  return list;
+  return std::any_of(list.begin(), list.end(), [&t](const ValuePtr &v) { return *v == *t; });
 }
 
-bool SupportedIsTargetValue(const ValuePtr t) {
-  auto list = GetSupportedTargetValue();
-  auto match = std::any_of(list.begin(), list.end(), [&t](const ValuePtr &v) { return *v == *t; });
-  return match;
+bool CheckIfDataIsTarget(const std::string &op_name, const AbstractBasePtr &data_abs,
+                         const AbstractBasePtr &target_abs) {
+  // Check if data and target are both None.
+  if (data_abs->isa<AbstractNone>() || target_abs->isa<AbstractNone>()) {
+    return data_abs->isa<AbstractNone>() && target_abs->isa<AbstractNone>();
+  }
+  const auto &target_value = target_abs->BuildValue();
+  const auto &target_type = target_abs->BuildType();
+  MS_EXCEPTION_IF_NULL(target_value);
+  MS_EXCEPTION_IF_NULL(target_type);
+  if (!SupportedIsTargetValue(target_value) && !target_type->isa<TypeType>()) {
+    MS_LOG(EXCEPTION) << "For syntax like 'a " << op_name << " b', b supports True, False, None and Type, but got "
+                      << target_value->ToString();
+  }
+  const auto &data_value = data_abs->BuildValue();
+  MS_EXCEPTION_IF_NULL(data_value);
+  return *data_value == *target_value;
 }
 
 AbstractBasePtr InferImplIs_(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const AbstractBasePtrList &args_abs_list) {
   // Statement: x is t
   // Inputs: x, t
+  constexpr size_t kInputsNum = 2;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_abs_list, 2);
-  ValuePtr t = args_abs_list[1]->BuildValue();
-  if (!SupportedIsTargetValue(t)) {
-    MS_LOG(EXCEPTION) << "For syntax like 'a is b', b supports True, False and None, but got " << t->ToString();
-  }
-  ValuePtr x = args_abs_list[0]->BuildValue();
-  if (args_abs_list[0]->isa<AbstractNone>() && args_abs_list[1]->isa<AbstractNone>()) {
-    return std::make_shared<AbstractScalar>(true);
-  }
-
-  return std::make_shared<AbstractScalar>(*t == *x);
+  CheckArgsSize(op_name, args_abs_list, kInputsNum);
+  constexpr size_t data_index = 0;
+  constexpr size_t target_index = 1;
+  bool res = CheckIfDataIsTarget("is", args_abs_list[data_index], args_abs_list[target_index]);
+  return std::make_shared<AbstractScalar>(res);
 }
 
 AbstractBasePtr InferImplIsNot(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const AbstractBasePtrList &args_abs_list) {
   // Statement: x is not t
   // Inputs: x, t
+  constexpr size_t kInputsNum = 2;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_abs_list, 2);
-  ValuePtr t = args_abs_list[1]->BuildValue();
-  if (!SupportedIsTargetValue(t)) {
-    MS_LOG(EXCEPTION) << "For syntax like 'a is not b', b supports True, False and None, but got " << t->ToString();
-  }
-  ValuePtr x = args_abs_list[0]->BuildValue();
-
-  return std::make_shared<AbstractScalar>(!(*t == *x));
+  CheckArgsSize(op_name, args_abs_list, kInputsNum);
+  constexpr size_t data_index = 0;
+  constexpr size_t target_index = 1;
+  bool res = CheckIfDataIsTarget("is not", args_abs_list[data_index], args_abs_list[target_index]);
+  return std::make_shared<AbstractScalar>(!res);
 }
 
 bool IsInDict(const PrimitivePtr &primitive, const AbstractBasePtrList &args_abs_list) {
+  constexpr size_t kInputsNum = 2;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_abs_list, 2);
+  CheckArgsSize(op_name, args_abs_list, kInputsNum);
   const auto &key = args_abs_list[0];
   auto dict = CheckArg<AbstractDictionary>(op_name, args_abs_list, 1);
 

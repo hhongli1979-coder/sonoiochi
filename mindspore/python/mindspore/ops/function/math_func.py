@@ -190,6 +190,7 @@ reshape_ = P.Reshape()
 dtype_ = P.DType()
 eps_ = P.Eps()
 
+
 #####################################
 # Element-wise Operation Functions.
 #####################################
@@ -285,6 +286,7 @@ def add(input, other):
           [True, Tensor(True, bool\_), Tensor(np.array([True]), bool\_)] are all considered bool type.
         - The two inputs comply with the implicit type conversion rules to make the data types
           consistent.
+        - When input is Tensor, it's dimension should be greater than or equal to 1.
 
     Args:
         input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
@@ -555,7 +557,7 @@ def bucketize(input, boundaries, *, right=False):
 
     bucketize_op = _get_cache_prim(P.Bucketize)
     epsilon_ = 0. if right else 1.e-6
-    boundaries = [boundary+epsilon_ for boundary in boundaries]
+    boundaries = [boundary + epsilon_ for boundary in boundaries]
     return bucketize_op(boundaries)(input)
 
 
@@ -629,16 +631,13 @@ def argmin(input, axis=None, keepdims=False):
         return Tensor(0)
     is_axis_none = False
     if axis is None:
-        input = P.Reshape()(input, (-1,))
+        input = _get_cache_prim(P.Reshape)()(input, (-1,))
         axis = 0
         is_axis_none = True
     out = _get_cache_prim(P.Argmin)(axis)(input)
     if keepdims and not is_axis_none:
-        out = P.ExpandDims()(out, axis)
+        out = _get_cache_prim(P.ExpandDims)()(out, axis)
     return out
-
-
-neg_tensor = P.Neg()
 
 
 def neg(input):
@@ -670,7 +669,7 @@ def neg(input):
         >>> print(output)
         [-1.  -2.   1.  -2.   0.   3.5]
     """
-    return neg_tensor(input)
+    return _get_cache_prim(P.Neg)()(input)
 
 
 def negative(input):
@@ -680,7 +679,7 @@ def negative(input):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
-    return neg_tensor(input)
+    return _get_cache_prim(P.Neg)()(input)
 
 
 def positive(input):
@@ -771,7 +770,8 @@ def permute(input, axis):
           [ 8. 11.]
           [ 9. 12.]]]
     """
-    return transpose_(input, axis)
+    transpose_op = _get_cache_prim(P.Transpose)()
+    return transpose_op(input, axis)
 
 
 def ceil(input):
@@ -980,7 +980,8 @@ def mul(input, other):
         >>> print(output)
         [ 4. 10. 18.]
     """
-    return tensor_mul(input, other)
+    _multi = _get_cache_prim(P.Mul)()
+    return _multi(input, other)
 
 
 def multiply(input, other):
@@ -1275,7 +1276,7 @@ def pow(input, exponent):
         >>> print(output)
         [ 1. 16. 64.]
     """
-    return tensor_pow(input, exponent)
+    return _get_cache_prim(P.Pow)()(input, exponent)
 
 
 def floor_mod(x, y):
@@ -1429,7 +1430,8 @@ def log(input):
         >>> print(output)
         [0.        0.6931472 1.3862944]
     """
-    return log_(input)
+    log_op = _get_cache_prim(P.Log)()
+    return log_op(input)
 
 
 def logdet(input):
@@ -1437,7 +1439,7 @@ def logdet(input):
     Calculates log determinant of one or a batch of square matrices.
 
     Args:
-        input (Tensor): Input Tensor of any dimension.
+        input (Tensor): Tensor of shape :math:`(*, n, n)` where :math:`*` means zero or more batch dimensions.
 
     Returns:
         Tensor, the log determinant of `input`. If the matrix determinant is smaller than 0, nan will be returned. If
@@ -1850,7 +1852,7 @@ def logical_and(input, other):
         input = input.astype(mstype.bool_)
     if isinstance(other, Tensor) and other.dtype != mstype.bool_:
         other = other.astype(mstype.bool_)
-    return logical_and_(input, other)
+    return _get_cache_prim(P.LogicalAnd)()(input, other)
 
 
 def sign(input):
@@ -2004,7 +2006,8 @@ def sin(input):
         >>> print(output)
         [0.5810352 0.27635565 0.41687083 0.5810352]
     """
-    return sin_(input)
+    _sin = _get_cache_prim(P.Sin)()
+    return _sin(input)
 
 
 def sinc(input):
@@ -2075,7 +2078,8 @@ def cos(input):
         >>> print(output)
         [0.971338 0.6748758 0.95233357 0.9959527]
     """
-    return cos_(input)
+    cos_op = _get_cache_prim(P.Cos)()
+    return cos_op(input)
 
 
 def cosine_similarity(x1, x2, dim=1, eps=1e-08):
@@ -2614,7 +2618,8 @@ def atan(input):
         >>> print(output)
         [0.7853982 0.       ]
     """
-    return atan_(input)
+    atan_op = _get_cache_prim(P.Atan)()
+    return atan_op(input)
 
 
 def sinh(input):
@@ -3232,13 +3237,14 @@ def invert(x):
         out_i = \sim x_{i}
 
     Args:
-        x (Tensor): The input Tensor.
+        x (Tensor): The input Tensor of shape :math:`(x_1, x_2, ..., x_R)`.
+            The data type should be one of the following types: int16, uint16.
 
     Returns:
         Tensor, has the same shape as `x`.
 
     Raises:
-        TypeError: If dtype of `x` is neither int nor uint.
+        TypeError: If dtype of `x` is neither int16 nor uint16.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3264,8 +3270,10 @@ def erf(input):
         erf(x)=\frac{2} {\sqrt{\pi}} \int\limits_0^{x} e^{-t^{2}} dt
 
     Args:
-        input (Tensor): The input tensor of Gaussian error function. Its data type
-            must be float16 float32 or float64.
+        input (Tensor): The input tensor of Gaussian error function. Supported dtypes:
+
+            - Ascend: float16, float32.
+            - GPU/CPU: float16, float32, float64.
 
     Returns:
         Tensor, has the same shape and dtype as the `input`.
@@ -3286,7 +3294,8 @@ def erf(input):
         >>> print(output)
         [-0.8427168   0.          0.8427168   0.99530876  0.99997765]
     """
-    return erf_(input)
+    erf_op = _get_cache_prim(P.Erf)()
+    return erf_op(input)
 
 
 def erfc(input):
@@ -3298,7 +3307,10 @@ def erfc(input):
         erfc(x) = 1 - \frac{2} {\sqrt{\pi}} \int\limits_0^{x} e^{-t^{2}} dt
 
     Args:
-        input (Tensor): The input tensor with a dtype of float16, float32 or float64.
+        input (Tensor): The input tensor. Supported dtypes:
+
+            - Ascend: float16, float32.
+            - GPU/CPU: float16, float32, float64.
 
     Returns:
         Tensor, has the same shape and dtype as `input`.
@@ -3320,7 +3332,6 @@ def erfc(input):
         [1.8427168e+00 1.0000000e+00 1.5728319e-01 4.6912432e-03 2.2351742e-05]
     """
     return erfc_(input)
-
 
 
 def bessel_j0(x):
@@ -4249,7 +4260,8 @@ def less(input, other):
         >>> print(output)
         [False False True]
     """
-    return tensor_lt(input, other)
+    tensor_lt_op = _get_cache_prim(P.Less)()
+    return tensor_lt_op(input, other)
 
 
 def lt(input, other):
@@ -5071,7 +5083,8 @@ def minimum(input, other):
         >>> print(output.dtype)
         Float32
     """
-    return minimum_(input, other)
+    minimum_op = _get_cache_prim(P.Minimum)()
+    return minimum_op(input, other)
 
 
 def median(input, axis=-1, keepdims=False):
@@ -5314,7 +5327,7 @@ def ormqr(input, tau, other, left=True, transpose=False):
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> input = Tensor(np.array([[-114.6, 10.9, 1.1], [-0.304, 38.07, 69.38], [-0.45, -0.17, 62]]),
-        >>>                mindspore.float32)
+        ...                mindspore.float32)
         >>> tau = Tensor(np.array([1.55, 1.94, 3.0]), mindspore.float32)
         >>> other = Tensor(np.array([[-114.6, 10.9, 1.1],
         ...                          [-0.304, 38.07, 69.38],
@@ -5668,7 +5681,7 @@ def vander(x, N=None):
     if N <= 0:
         raise ValueError(
             f"For vander, N must be greater than 0, but got {N}.")
-    exponent = ops.range(Tensor(N-1), Tensor(-1), Tensor(-1))
+    exponent = ops.range(Tensor(N - 1), Tensor(-1), Tensor(-1))
     x = F.expand_dims(x, 1)
     exponent = F.expand_dims(exponent, 0)
     return F.tensor_pow(x, exponent)
@@ -6052,7 +6065,8 @@ def sqrt(x):
         >>> print(output)
         [1. 2. 3.]
     """
-    return sqrt_(x)
+    sqrt_op = _get_cache_prim(P.Sqrt)()
+    return sqrt_op(x)
 
 
 def square(input):
@@ -7095,7 +7109,8 @@ def cumsum(x, axis, dtype=None):
         For the case of dynamic shape, the dtype of `x` only support int32, float16 or float32.
 
     Args:
-        x (Tensor): The input Tensor to accumulate.
+        x (Tensor): The input Tensor of shape :math:`(N,*)` where :math:`*` means, any number
+            of additional dimensions.
         axis (int): Axis along which the cumulative sum is computed.
         dtype (:class:`mindspore.dtype`, optional): The desired dtype of returned Tensor. If specified,
             the input Tensor will be cast to `dtype` before the computation. This is useful for preventing overflows.
@@ -7876,6 +7891,8 @@ def combinations(input, r=2, with_replacement=False):
         raise TypeError(f"For 'combinations', 'x' must be a tensor, but got {type(input)}")
     if input.ndim != 1:
         raise ValueError(f"For 'combinations', the dimension 'x' must be 1, but got {input.ndim}")
+    if not isinstance(r, int):
+        raise TypeError(f"For 'combinations', 'r' must be an integer, but got {type(r)}")
     comb_func = _combinations_with_replacement if with_replacement else _combinations
     ret = comb_func(input, r)
     if ret.size == 0:
@@ -10568,7 +10585,7 @@ def accumulate_n(x):
         ValueError: If there is an input element with a different shape.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> import mindspore
@@ -11078,7 +11095,7 @@ def _einsum_convert_num_to_char(num):
     # pylint: disable=chained-comparison
     if num >= 26 and num < 52:
         return chr(num - 26 + ord('a'))
-    raise ValueError(f"For Einsum, the number in sublist should be in range [0,  52), but got {num}")
+    raise ValueError(f"For Einsum, the number in sublist should be in range [0, 52), but got {num}")
 
 
 def einsum(equation, *operands):
@@ -11199,7 +11216,10 @@ def erfinv(input):
     where :math:`x` is the `input`.
 
     Args:
-        input (Tensor): The input tensor to compute with, with data type float16, float32 or float64.
+        input (Tensor): The input tensor. Supported dtypes:
+
+            - Ascend: float16, float32.
+            - GPU/CPU: float16, float32, float64.
 
     Returns:
         Tensor, has the same shape and dtype as `input`.
@@ -12017,16 +12037,17 @@ def sum(input, dim=None, keepdim=False, *, dtype=None):
          [54.]]]
     """
     if not isinstance(input, Tensor):
-        raise TypeError("For 'sum', 'input' must be Tensor.")
-    if dim is not None:
-        if not isinstance(dim, (int, tuple, list)):
-            raise TypeError("For 'sum', 'dim' must be int, tuple(int), list(int) or None.")
+        raise TypeError(f"For 'sum', 'input' must be Tensor, but got{type(input)}")
+    if dim is not None and not isinstance(dim, (int, tuple, list)):
+        raise TypeError(f"For 'sum', 'dim' must be int, tuple(int), list(int) or None, but got {type(dim)}")
     if not isinstance(keepdim, bool):
-        raise TypeError("For 'sum', 'keepdim' must be bool.")
+        raise TypeError(f"For 'sum', 'keepdim' must be bool, but got {type(keepdim)}")
 
+    if input.dtype == mstype.bool_:
+        input = input.astype(mstype.int64)
     if dtype is not None:
         input = input.astype(dtype)
-    reduce_sum = P.ReduceSum(keep_dims=keepdim)
+    reduce_sum = _get_cache_prim(P.ReduceSum)(keep_dims=keepdim)
     if dim is not None:
         out = reduce_sum(input, dim)
     else:
@@ -12278,7 +12299,7 @@ def _permute_input(input, input_dim, ret_dim):
     for value in ret_dim:
         is_transformed_dim[value] = True
 
-   # partition dim_permute
+    # partition dim_permute
     dim_permute_a, dim_permute_b = [], []
     for i in range(len(dim_permute)):
         value = dim_permute[i]
@@ -12400,7 +12421,7 @@ def _handle_fftwithsize_output(out, input_dim, batch_dims, dim_permute, out_size
 
     type_size = np.dtype(mstype.dtype_to_nptype(out.dtype)).itemsize
     if out.shape != out_sizes or out.strides != out_strides:
-        out = as_strided(out, out_sizes, [int(i/type_size) for i in out_strides])
+        out = as_strided(out, out_sizes, [int(i / type_size) for i in out_strides])
     return out
 
 
@@ -12753,6 +12774,7 @@ def _check_validate_axis(axis, name):
         if isinstance(axis, (tuple, list)):
             for idx, item in enumerate(axis):
                 validator.check_value_type("axis[%d]" % idx, item, [int], name)
+
     _check(axis)
     axis = validator.check_value_type('axis', axis, [int, tuple, list], name)
     return axis
@@ -12895,7 +12917,6 @@ def _axes_int_check(x1_shape, x2_shape, axes, prim_name=None):
         if axes > len(x1_shape) or axes > len(x2_shape):
             raise ValueError(f"{msg_prefix} 'axes' cannot be greater than the length of 'x1_shape' and 'x2_shape', "
                              f"but got 'axes': {axes}, 'x1_shape': {x1_shape}, 'x2_shape': {x2_shape}.")
-
 
     if isinstance(axes, int):
         _check_lt_zero(axes)
@@ -13106,7 +13127,7 @@ def vecdot(x, y, *, axis=-1):
     ndim = x.ndim if x.ndim > y.ndim else y.ndim
     if (axis < -ndim) or (axis >= ndim):
         raise ValueError(f"For vecdot, the dim is out of range.")
-    if (x.dtype == mstype.complex64) or (x.dtype == mstype.complex128):
+    if x.dtype in mstype.complex_type:
         x = x.conj()
     result = x * y
     result = result.sum(axis=axis)
@@ -13238,11 +13259,13 @@ def _get_batch_size(x1_shape, x2_shape, prim_name=None):
     """
     Get batch sizes from two inputs
     """
+
     def _check():
         msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
         if len(x1_shape) < 2 or len(x2_shape) < 2:
             raise ValueError(f"{msg_prefix} inputs x1, x2 should have 'dimension >= 2', "
                              f"but got 'len(x1_shape)': ({len(x1_shape)}) and 'len(x2_shape)': ({len(x2_shape)}).")
+
     _check()
     return x1_shape[0], x2_shape[0]
 

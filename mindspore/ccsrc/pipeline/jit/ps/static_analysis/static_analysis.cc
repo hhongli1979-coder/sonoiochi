@@ -457,6 +457,44 @@ AnalysisContextPtr AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Ana
   return root_context_;
 }
 
+EvalResultPtr ObtainEvalResultFromCache(const AnfNodeConfigPtr &conf) {
+  MS_EXCEPTION_IF_NULL(conf);
+  static AnalysisResultCacheMgr &cache_mgr = AnalysisResultCacheMgr::GetInstance();
+  auto result = cache_mgr.GetValue(conf);
+  if (result != nullptr) {
+    MS_EXCEPTION_IF_NULL(result->abstract());
+    MS_LOG(DEBUG) << "Evaluate cache found for NodeConfig: " << conf->ToString()
+                  << ", result: " << result->abstract().get() << "/" << result->abstract()->ToString();
+    return result;
+  }
+  return nullptr;
+}
+
+EvalResultPtr AnalysisEngine::ObtainEvalResultWithCache(const AnfNodeConfigPtr &conf) {
+  MS_EXCEPTION_IF_NULL(conf);
+  auto result = ObtainEvalResultFromCache(conf);
+  if (result != nullptr) {
+    return result;
+  }
+  MS_LOG(DEBUG) << "Evaluate cache miss for NodeConfig: " << conf->ToString();
+  result = ObtainEvalResultWithoutCache(conf);
+  return result;
+}
+
+EvalResultPtr AnalysisEngine::ObtainEvalResultWithoutCache(const AnfNodeConfigPtr &conf) {
+  MS_EXCEPTION_IF_NULL(conf);
+  EvalResultPtr result = nullptr;
+  result = Eval(conf);
+  if (result == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Evaluate for NodeConfig " << conf->ToString() << " get nullptr";
+  }
+  MS_EXCEPTION_IF_NULL(result->abstract());
+  MS_LOG(DEBUG) << "Always Evaluate node for NodeConfig: " << conf->ToString()
+                << ", result: " << result->abstract().get() << "/" << result->abstract()->ToString();
+  SaveEvalResultInCache(conf, result);
+  return result;
+}
+
 void AnalysisEngine::SaveEvalResultInCache(const AnfNodeConfigPtr &conf, const EvalResultPtr &result) const {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(result);
@@ -530,44 +568,6 @@ void SynchronizeSequenceElementsUseFlagsForFuncGraphArgs(const AnalysisEnginePtr
   }
 }
 
-EvalResultPtr ObtainEvalResultFromCache(const AnfNodeConfigPtr &conf) {
-  MS_EXCEPTION_IF_NULL(conf);
-  static AnalysisResultCacheMgr &cache_mgr = AnalysisResultCacheMgr::GetInstance();
-  auto result = cache_mgr.GetValue(conf);
-  if (result != nullptr) {
-    MS_EXCEPTION_IF_NULL(result->abstract());
-    MS_LOG(DEBUG) << "Evaluate cache found for NodeConfig: " << conf->ToString()
-                  << ", result: " << result->abstract().get() << "/" << result->abstract()->ToString();
-    return result;
-  }
-  return nullptr;
-}
-
-EvalResultPtr AnalysisEngine::ObtainEvalResultWithCache(const AnfNodeConfigPtr &conf) {
-  MS_EXCEPTION_IF_NULL(conf);
-  auto result = ObtainEvalResultFromCache(conf);
-  if (result != nullptr) {
-    return result;
-  }
-  MS_LOG(DEBUG) << "Evaluate cache miss for NodeConfig: " << conf->ToString();
-  result = ObtainEvalResultWithoutCache(conf);
-  return result;
-}
-
-EvalResultPtr AnalysisEngine::ObtainEvalResultWithoutCache(const AnfNodeConfigPtr &conf) {
-  MS_EXCEPTION_IF_NULL(conf);
-  EvalResultPtr result = nullptr;
-  result = Eval(conf);
-  if (result == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Evaluate for NodeConfig " << conf->ToString() << " get nullptr";
-  }
-  MS_EXCEPTION_IF_NULL(result->abstract());
-  MS_LOG(DEBUG) << "Always Evaluate node for NodeConfig: " << conf->ToString()
-                << ", result: " << result->abstract().get() << "/" << result->abstract()->ToString();
-  SaveEvalResultInCache(conf, result);
-  return result;
-}
-
 EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   AnfNodePtr node = conf->node();
@@ -593,7 +593,9 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
   } else if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>();
     trace::TraceEvalCNodeEnter(conf);
+    MS_LOG(DEBUG) << "Begin Eval CNode: " << cnode->DebugString();
     eval_result = EvalCNode(cnode, conf);
+    MS_LOG(DEBUG) << "End Eval CNode: " << cnode->DebugString();
     trace::TraceEvalCNodeLeave();
   } else {
     MS_LOG(INTERNAL_EXCEPTION) << "Illegal AnfNode for evaluating, node: " << node->DebugString()
@@ -881,6 +883,10 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
   if (IsPrimitiveEquals(prim, prim::kPrimPyExecute)) {
     return std::make_shared<PyExecuteEvaluator>();
   }
+  static const bool enable_pre_lift = (common::GetEnv("MS_DEV_PRE_LIFT") == "1");
+  if (enable_pre_lift && IsPrimitiveEquals(prim, prim::kPrimSwitch)) {
+    return std::make_shared<SwitchEvaluator>();
+  }
 
   // Find prim infer function in the prim function map return a standard evaluator
   auto eval_impl_opt = GetFrontendPrimitiveInferImpl(prim);
@@ -946,9 +952,15 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PrimitiveAbs
   }
   auto prim_without_tracking_id = std::make_shared<PrimitiveAbstractClosure>(primitive, 0);
   EvaluatorPtr prim_evaluator = _GetEvaluatorFor(prim_without_tracking_id);
-  auto tracked_evaluator = std::make_shared<TrackedEvaluator>(prim_evaluator);
-  auto result = evaluators_.emplace(func, std::move(tracked_evaluator));
-  return result.first->second;
+  static const bool enable_pre_lift = (common::GetEnv("MS_DEV_PRE_LIFT") == "1");
+  if (enable_pre_lift && IsPrimitiveEquals(primitive, prim::kPrimSwitch)) {
+    auto result = evaluators_.emplace(func, prim_evaluator);
+    return result.first->second;
+  } else {
+    auto tracked_evaluator = std::make_shared<TrackedEvaluator>(prim_evaluator);
+    auto result = evaluators_.emplace(func, std::move(tracked_evaluator));
+    return result.first->second;
+  }
 }
 
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<FuncGraphAbstractClosure> &func) {
@@ -1208,9 +1220,9 @@ std::string JoinBranchesFailedInfo(const AbstractBasePtr &abs, const AbstractBas
       auto true_out = GetFuncGraphFromBranchNode(inputs[kSwitchTrueBranchIndex])->get_return();
       auto false_out = GetFuncGraphFromBranchNode(inputs[kSwitchFalseBranchIndex])->get_return();
       buffer << ", true branch: " << inputs.at(kSwitchTrueBranchIndex)->ToString() << "\n"
-             << trace::GetDebugInfo(true_out->debug_info())
+             << trace::GetDebugInfoStr(true_out->debug_info())
              << "\n, false branch: " << inputs.at(kSwitchFalseBranchIndex)->ToString() << "\n"
-             << trace::GetDebugInfo(false_out->debug_info());
+             << trace::GetDebugInfoStr(false_out->debug_info());
     } else if (IsPrimitiveCNode(cnode, prim::kPrimSwitchLayer)) {
       // {prim::kPrimSwitchLayer, X, {prim::kPrimMakeTuple, branch1, branch2, ...}}
       constexpr int branch_index = 2;
@@ -1221,11 +1233,11 @@ std::string JoinBranchesFailedInfo(const AbstractBasePtr &abs, const AbstractBas
           auto out_node = GetValueNode<FuncGraphPtr>(tuple_inputs.at(i))->get_return();
           MS_EXCEPTION_IF_NULL(out_node);
           buffer << ", branch" << i << ": " << tuple_inputs.at(i)->ToString() << "\n"
-                 << trace::GetDebugInfo(out_node->debug_info());
+                 << trace::GetDebugInfoStr(out_node->debug_info());
         }
       }
     } else {
-      buffer << trace::GetDebugInfo(node->debug_info());
+      buffer << trace::GetDebugInfoStr(node->debug_info());
     }
   }
   buffer << "\n";
@@ -1295,6 +1307,10 @@ EvalResultPtr AnalysisEngine::ProcessEvalResults(const AbstractBasePtrList &out_
       auto joined_any = std::make_shared<AbstractJoinedAny>();
       joined_any->set_exception(AbstractJoinedAny::ExceptionType::kDefault);
       joined_any->set_message(info);
+      // Remove it when the transform form dict to tuple is disabled in Compatible or Lax mode.
+      if (joined_abs->isa<AbstractDictionary>()) {
+        joined_any->set_user_data<bool>("from_dict", std::make_shared<bool>(true));
+      }
       SetUseFlagsForJoinedAny(out_abs_list);
       return std::make_shared<EvalResult>(joined_any, std::make_shared<AttrValueMap>());
     }
@@ -1523,9 +1539,9 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
     auto abs = value->ToAbstract();
     MS_EXCEPTION_IF_NULL(abs);
     // Attach corresponding python sequence object to AbstractSequence.
-    py::object py_list_obj = fallback::HasPySeqObject(anf_node) ? *fallback::GetPySeqObject<AnfNode, py::list>(anf_node)
-                                                                : ValueToPyData(value);
-    fallback::AttachListObjToAbs(abs, py_list_obj);
+    py::object py_list_obj =
+      fallback::HasPyObjectInNode(anf_node) ? fallback::GetPyObjectFromNode(anf_node) : ValueToPyData(value);
+    fallback::AttachPyObjToAbs(abs, py_list_obj, !fallback::HasPyObjectInNode(anf_node));
     MS_LOG(DEBUG) << "Attach python list object " << fallback::GetPyObjectPtrStr(py_list_obj)
                   << " to new abstract: " << abs->ToString();
     // Set sequence node for new AbstractSequence.
@@ -1538,6 +1554,17 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
       (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(anf_node));
       sequence_abs->set_sequence_nodes(sequence_nodes);
     }
+    return abs;
+  }
+  if (value->isa<ValueDictionary>() && anf_node != nullptr) {
+    auto abs = value->ToAbstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    // Attach corresponding python dictionary object to AbstractDictionary.
+    py::object py_dict_obj =
+      fallback::HasPyObjectInNode(anf_node) ? fallback::GetPyObjectFromNode(anf_node) : fallback::GeneratePyObj(abs);
+    fallback::AttachPyObjToAbs(abs, py_dict_obj, !fallback::HasPyObjectInNode(anf_node));
+    MS_LOG(DEBUG) << "Attach python dict object " << fallback::GetPyObjectPtrStr(py_dict_obj)
+                  << " to new abstract: " << abs->ToString();
     return abs;
   }
   return value->ToAbstract();

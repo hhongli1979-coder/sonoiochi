@@ -21,6 +21,7 @@
 #include <utility>
 
 #include "minddata/dataset/core/device_tensor_ascend910b.h"
+#include "minddata/dataset/kernels/image/image_utils.h"
 
 namespace mindspore {
 namespace dataset {
@@ -35,8 +36,8 @@ NpuMapJob::NpuMapJob(std::vector<std::shared_ptr<TensorOp>> operations) : MapJob
 NpuMapJob::~NpuMapJob() = default;
 
 // A function to execute a npu map job
-Status NpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out, device::DeviceContext *device_context,
-                      const size_t &stream_id) {
+Status NpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out,
+                      mindspore::device::DeviceContext *device_context, const size_t &stream_id) {
   RETURN_UNEXPECTED_IF_NULL(out);
   RETURN_UNEXPECTED_IF_NULL(device_context);
   int32_t num_rows = in.size();
@@ -46,8 +47,19 @@ Status NpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out, de
   uint32_t i = 0;
   for (auto &tensor_row : in) {
     for (auto &tensor : tensor_row) {
+      // if the first op is Decode, confirm that it is in jpeg format.
+      if (ops_[0]->Name() == kDvppDecodeOp) {
+        CHECK_FAIL_RETURN_UNEXPECTED(IsNonEmptyJPEG(tensor) == true,
+                                     "[DvppDecode] Invalid image type. Currently only support JPG.");
+        CHECK_FAIL_RETURN_UNEXPECTED(tensor->type() == DataType::DE_UINT8,
+                                     "[DvppDecode] Invalid data type. Currently only support uint8.");
+        CHECK_FAIL_RETURN_UNEXPECTED(tensor->shape().Rank() == 1,
+                                     "[DvppDecode] Invalid data shape. Currently only support 1D.");
+      }
       std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-      RETURN_IF_NOT_OK(DeviceTensorAscend910B::CreateDeviceTensor(tensor, device_context, stream_id, &device_tensor));
+      // here we use the first op's IsHWC() to create device tensor
+      RETURN_IF_NOT_OK(DeviceTensorAscend910B::CreateDeviceTensor(tensor, device_context, stream_id, &device_tensor,
+                                                                  ops_[0]->IsHWC()));
       device_in[i].push_back(std::move(device_tensor));
     }
     i += 1;
@@ -59,6 +71,20 @@ Status NpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out, de
     std::vector<std::shared_ptr<DeviceTensorAscend910B>> input_row = device_in[row];
     std::vector<std::shared_ptr<DeviceTensorAscend910B>> result_row;
     for (size_t i = 0; i < ops_.size(); i++) {
+      // if the op is Decode, we should get the height and width form JPEG header and create the output tensor first
+      int img_width = 0;
+      int img_height = 0;
+      if (i == 0 && ops_[i]->Name() == kDvppDecodeOp) {
+        for (int32_t k = 0; k < in[0].size(); k++) {
+          RETURN_IF_NOT_OK(GetJpegImageInfo(in[0][k], &img_width, &img_height));
+          TensorShape shape{1, img_height, img_width, 3};
+          DataType type(DataType::DE_UINT8);
+          std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
+          RETURN_IF_NOT_OK(DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input_row[k]->GetDeviceContext(),
+                                                                      input_row[k]->GetStreamID(), &device_tensor));
+          result_row.push_back(std::move(device_tensor));
+        }
+      }
       // Call compute function for npu
       Status rc = ops_[i]->Compute(input_row, &result_row);
       if (rc.IsError()) {
@@ -66,9 +92,15 @@ Status NpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out, de
         RETURN_IF_NOT_OK(util::RebuildMapErrorMsg(in[row], op_name, &rc));
       }
 
+      // Because we release the input memory, so we should sync first
+      if (!device_context->device_res_manager_->SyncStream(stream_id)) {
+        std::string err_msg = "SyncStream stream id: " + std::to_string(stream_id) + " failed.";
+        RETURN_STATUS_UNEXPECTED(err_msg);
+      }
+
       // release the device memory first
       for (auto &item : input_row) {
-        device_context->device_res_manager_->FreeMemory(item->GetDeviceAddress().get());
+        device_context->device_res_manager_->FreeMemory(item->GetDeviceAddress());
       }
 
       // Assign result_row to to_process for the next TensorOp processing, except for the last TensorOp in the list.

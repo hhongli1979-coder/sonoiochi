@@ -200,7 +200,9 @@ class MiniStepAllGatherPass : public AnfVisitor {
     std::string group = attrs[parallel::GROUP]->ToString();
     auto fusion = attrs[parallel::FUSION];
     bool contain_recompute = prim->HasAttr(parallel::RECOMPUTE);
+    bool contain_segment = prim->HasAttr(parallel::SEGMENT);
     bool recompute = contain_recompute && GetValue<bool>(attrs[parallel::RECOMPUTE]);
+    ValuePtr segment = contain_segment ? attrs[parallel::SEGMENT] : nullptr;
     parallel::Operator op = parallel::CreateAllGatherOp(group);
     std::vector<AnfNodePtr> node_input =
       parallel::CreateInput(op, inputs[1], parallel::PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE);
@@ -212,9 +214,15 @@ class MiniStepAllGatherPass : public AnfVisitor {
     if (contain_recompute) {
       attrs[parallel::RECOMPUTE] = MakeValue(recompute);
     }
+    if (contain_segment) {
+      attrs[parallel::SEGMENT] = segment;
+    }
     (void)prim->SetAttrs(attrs);
     auto func_graph = inputs[1]->func_graph();
     CNodePtr new_node = func_graph->NewCNode(node_input);
+    if (node->cast<CNodePtr>()->HasPrimalAttr(kAttrSegment)) {
+      new_node->AddPrimalAttr(kAttrSegment, node->cast<CNodePtr>()->GetPrimalAttr(kAttrSegment));
+    }
     return new_node;
   }
 };
@@ -240,7 +248,9 @@ class MicroStepAllGatherPass : public AnfVisitor {
     }
     auto fusion = attrs[parallel::FUSION];
     bool contain_recompute = prim->HasAttr(parallel::RECOMPUTE);
+    bool contain_segment = prim->HasAttr(parallel::SEGMENT);
     bool recompute = contain_recompute && GetValue<bool>(attrs[parallel::RECOMPUTE]);
+    ValuePtr segment = contain_segment ? attrs[parallel::SEGMENT] : nullptr;
     parallel::Operator op = parallel::CreateAllGatherOp(group);
     std::vector<AnfNodePtr> node_input =
       parallel::CreateInput(op, inputs[1], parallel::PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE);
@@ -251,6 +261,9 @@ class MicroStepAllGatherPass : public AnfVisitor {
     attrs[parallel::FUSION] = fusion;
     if (contain_recompute) {
       attrs[parallel::RECOMPUTE] = MakeValue(recompute);
+    }
+    if (contain_segment) {
+      attrs[parallel::SEGMENT] = segment;
     }
     (void)prim->SetAttrs(attrs);
     auto func_graph = inputs[1]->func_graph();
@@ -266,9 +279,10 @@ class ResetDeferInline : public AnfVisitor {
     if (IsValueNode<FuncGraph>(node)) {
       auto fg = GetValueNode<FuncGraphPtr>(node);
       fg->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, false);
-      static const auto cell_reuse_env = common::GetEnv("MS_DEV_CELL_REUSE");
-      static const auto cell_reuse_enable = cell_reuse_env == "1" || cell_reuse_env == "2";
-      if (cell_reuse_enable) {
+      auto context = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(context);
+      const auto cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
+      if (cell_reuse) {
         fg->erase_flag(FUNC_GRAPH_RECOMPUTE_K_GRAPH);
         fg->erase_flag(FUNC_GRAPH_NOT_RECOMPUTE_K_GRAPH);
         fg->erase_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE);
@@ -316,7 +330,7 @@ class ZeroLikeFillZero : public AnfVisitor {
     }
 
     tensor::TensorPtr new_tensor_ptr = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
-    size_t mem_size = GetTypeByte(tensor_type_ptr) * IntToSize(new_tensor_ptr->ElementsNum());
+    size_t mem_size = GetTypeByte(tensor_type_ptr) * LongToSize(new_tensor_ptr->ElementsNum());
     char *data = reinterpret_cast<char *>(new_tensor_ptr->data_c());
     if (memset_s(data, mem_size, 0, mem_size) != EOK) {
       MS_LOG(ERROR) << "Failed to init data memory.";
@@ -341,7 +355,9 @@ class ZeroLikeFillZero : public AnfVisitor {
 class DependValueElim : public OptimizerCaller {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    PatternNode<AnfNodePtr> x, cond, x_user;
+    PatternNode<AnfNodePtr> x;
+    PatternNode cond;
+    PatternNode x_user;
     MATCH_REPLACE_IF(node, PPrimitive(prim::kPrimDepend, x, cond), x, IsVNode(cond.GetNode(node)));
     MATCH_REPLACE_IF(node, PPrimitive(prim::kPrimDepend, x_user, x), x_user,
                      IsUsedByOther(x.GetNode(node), x_user.GetNode(node)));
@@ -464,7 +480,8 @@ class PynativeEliminater : public OptimizerCaller {
   }
 
   void OperatorHandle3(const std::vector<PatternNode<AnfNodePtr>> &args, const AnfNodePtr &node) const {
-    for (size_t i = 0; i < 2; i++) {
+    constexpr size_t args_size = 2;
+    for (size_t i = 0; i < args_size; i++) {
       auto rep = (args[i]).GetNode(node);
       if (rep != nullptr && rep->isa<ValueNode>()) {
         auto value_node = rep->cast<ValueNodePtr>();

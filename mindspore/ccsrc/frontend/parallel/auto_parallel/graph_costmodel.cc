@@ -738,7 +738,8 @@ Status CostGraph::SearchStrategyForMultiNodeFinalGraph(const std::vector<Operato
       u->SetSelectedStrategyAndCost(decision_f->u_strategy_, decision_f->u_cost_);
       MS_LOG(INFO) << "Searching the strategy for the component " << k << " final graph ended.";
     } else if (connected_components[k]->GetOperators().size() == 2) {
-      OperatorInfoPtr u = nullptr, v = nullptr;
+      OperatorInfoPtr u = nullptr;
+      OperatorInfoPtr v = nullptr;
       auto first_op = connected_components[k]->GetOperators()[0];
       auto second_op = connected_components[k]->GetOperators()[1];
       MS_EXCEPTION_IF_NULL(first_op);
@@ -1050,7 +1051,8 @@ std::pair<std::vector<EdgePtr>, std::vector<EdgePtr>> UpdateEdgesIncidentToNodes
       new_edge =
         std::make_shared<Edge>(new_edge_name, op1, ith_edge->next_operator(), output_indexs, input_indexs, true);
     } else {
-      size_t output_index, input_index;
+      size_t output_index;
+      size_t input_index;
       output_index = ith_edge->prev_op_output_index();
       input_index = ith_edge->next_op_input_index();
       new_edge =
@@ -1076,7 +1078,8 @@ std::pair<std::vector<EdgePtr>, std::vector<EdgePtr>> UpdateEdgesIncidentToNodes
       input_indexs = ith_edge->next_op_input_indexs();
       new_edge = std::make_shared<Edge>(new_edge_name, op1, destination, output_indexs, input_indexs, true);
     } else {
-      size_t output_index, input_index;
+      size_t output_index;
+      size_t input_index;
       output_index = ith_edge->prev_op_output_index();
       input_index = ith_edge->next_op_input_index();
       new_edge = std::make_shared<Edge>(new_edge_name, op1, destination, output_index, input_index, false);
@@ -1242,7 +1245,8 @@ std::shared_ptr<Edge> CostGraph::EliminationOp(const OperatorInfoPtr &op) const 
   MS_EXCEPTION_IF_NULL(edge_op_v);
   auto u = edge_u_op->prev_operator();
   auto v = edge_op_v->next_operator();
-  std::vector<size_t> output_indexs, input_indexs;
+  std::vector<size_t> output_indexs;
+  std::vector<size_t> input_indexs;
   size_t output_index, input_index;
   MS_EXCEPTION_IF_NULL(u);
   MS_EXCEPTION_IF_NULL(v);
@@ -1784,10 +1788,21 @@ Status CostGraph::InitReshapeStrategy() {
     if (ops_[i]->IsReshape()) {
       auto reshape_info = std::dynamic_pointer_cast<ReshapeInfo>(ops_[i]);
       auto in_edges = GetOriginalPrevEdges(ops_[i]);
+      auto out_edges = GetOriginalNextEdges(ops_[i]);
+      // deal with consecutive reshape op
+      auto pre_reshape_iter = std::find_if(in_edges.begin(), in_edges.end(), [&](const std::shared_ptr<Edge> &edge) {
+        return edge->prev_operator()->IsReshape();
+      });
+      auto next_reshape_iter = std::find_if(out_edges.begin(), out_edges.end(), [&](const std::shared_ptr<Edge> &edge) {
+        return edge->next_operator()->IsReshape();
+      });
+      if (pre_reshape_iter != in_edges.end() || next_reshape_iter != out_edges.end()) {
+        reshape_info->set_strategy(nullptr);
+        continue;
+      }
       auto pre_iter = std::find_if(in_edges.begin(), in_edges.end(), [&](const std::shared_ptr<Edge> &edge) {
         return edge->prev_operator()->name() == reshape_info->pre_operator_name();
       });
-      auto out_edges = GetOriginalNextEdges(ops_[i]);
       auto next_iter = std::find_if(out_edges.begin(), out_edges.end(), [&](const std::shared_ptr<Edge> &edge) {
         return edge->next_operator()->name() == reshape_info->next_operator_name();
       });

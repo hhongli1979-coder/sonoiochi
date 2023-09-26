@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <unordered_map>
 
 #include "mindspore/core/ops/structure_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
@@ -98,10 +99,10 @@ abstract::AbstractBasePtr MsClassObject::ToAbstract() {
     // Class type as func, such as Net(x, y)
     auto abs_class = std::make_shared<abstract::AbstractClass>(shared_from_base<MsClassObject>());
     AbstractBasePtrList args_abs_list = {abs_class};
-    auto func_ptr = std::make_shared<abstract::PrimitiveAbstractClosure>(prim::kPrimCreateInstance);
-    auto ret_val = std::make_shared<abstract::PartialAbstractClosure>(func_ptr, args_abs_list);
-    ret_val->set_value_desc(ToString());
-    return ret_val;
+    auto func = std::make_shared<abstract::PrimitiveAbstractClosure>(prim::kPrimCreateInstance);
+    auto res_val = std::make_shared<abstract::PartialAbstractClosure>(func, args_abs_list);
+    res_val->set_value_desc(ToString());
+    return res_val;
   } else {
     // Class instance as func, such as net(x, y)
     return std::make_shared<abstract::AbstractClass>(shared_from_base<MsClassObject>());
@@ -128,10 +129,10 @@ abstract::AbstractBasePtr ClassType::ToAbstract() {
   }
   AbstractBasePtrList args_abs_list = {abs_scalar};
 
-  auto func_ptr = std::make_shared<abstract::PrimitiveAbstractClosure>(prim::kPrimCreateInstance);
-  auto ret_val = std::make_shared<abstract::PartialAbstractClosure>(func_ptr, args_abs_list);
-  ret_val->set_value_desc(ToString());
-  return ret_val;
+  auto func = std::make_shared<abstract::PrimitiveAbstractClosure>(prim::kPrimCreateInstance);
+  auto res_val = std::make_shared<abstract::PartialAbstractClosure>(func, args_abs_list);
+  res_val->set_value_desc(ToString());
+  return res_val;
 }
 
 using tensor::MapTensorPtr;
@@ -272,11 +273,13 @@ AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &
     MS_LOG(ERROR) << "Convert data failed";
     return nullptr;
   }
-  if (ContainsParameterConstants(convert_result)) {
-    MS_LOG(WARNING)
-      << "The Parameter in obj '" << py::str(obj)
-      << "' with nested structure is resolved to a constant because we only support single Parameter or tuple/list "
-         "Parameters. Or do you want to use Tensor instead?";
+  if (IS_OUTPUT_ON(mindspore::kInfo)) {
+    if (ContainsParameterConstants(convert_result)) {
+      MS_LOG(INFO)
+        << "The Parameter in obj '" << py::str(obj)
+        << "' with nested structure is resolved to a constant because we only support single Parameter or tuple/list "
+           "Parameters. Or do you want to use Tensor instead?";
+    }
   }
 
   bool interpret_without_internal =
@@ -316,42 +319,62 @@ AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &
   return output;
 }
 
-bool TransformVectorFuncValueNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func_graph,
-                                  const ValuePtr &value, AnfNodePtr *const transformed) {
+AnfNodePtr TransformFuncValueNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func_graph,
+                                  const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
-  const auto &value_vec = GetValue<ValuePtrList>(value);
-  if (value_vec.empty()) {
-    return false;
+  if (value->isa<FuncGraph>()) {
+    auto fg = value->cast<FuncGraphPtr>();
+    manager->AddFuncGraph(fg);
+    return NewValueNode(fg);
   }
-  std::vector<AnfNodePtr> nodes;
-  (void)nodes.emplace_back(NewValueNode(prim::kPrimMakeTuple));
-  bool is_all_func = true;
-  for (auto &elem : value_vec) {
-    MS_EXCEPTION_IF_NULL(elem);
-    AnfNodePtr node = nullptr;
-    if (elem->isa<ValueTuple>() || elem->isa<ValueList>()) {
-      is_all_func = is_all_func && TransformVectorFuncValueNode(manager, func_graph, elem, &node);
-    } else if (elem->isa<FuncGraph>()) {
-      FuncGraphPtr new_fg = elem->cast<FuncGraphPtr>();
-      manager->AddFuncGraph(new_fg);
-      node = NewValueNode(new_fg);
-    } else if (elem->isa<Primitive>()) {
-      node = NewValueNode(elem);
-    } else {
-      is_all_func = false;
+  if (value->isa<Primitive>()) {
+    return NewValueNode(value);
+  }
+  // (1) The CellList or CellDict will be parsed as value_sequence or value_dict of const graph in it,
+  // So if there is graph in list, try to replace the node with make_tuple or make_dict of graph value node.
+  // We do this because the graph manager won't investigate the graph inside value_sequence or value_dict,
+  // change the vector of graph to be make_tuple or make_dict of graph value node.
+  // (2) the primitive value_tuple or value_sequence or value_dict may encounter to abstract error, make it all
+  // independent nodes.
+  if (value->isa<ValueSequence>()) {
+    std::vector<AnfNodePtr> inputs{NewValueNode(prim::kPrimMakeTuple)};
+    bool is_all_func = true;
+    auto value_sequence = value->cast<ValueSequencePtr>();
+    if (value_sequence->size() == 0) {
+      return nullptr;
     }
-    (void)nodes.emplace_back(node);
+    for (auto &elem : value_sequence->value()) {
+      auto node = TransformFuncValueNode(manager, func_graph, elem);
+      if (node == nullptr) {
+        is_all_func = false;
+      }
+      (void)inputs.emplace_back(node);
+    }
+    if (is_all_func) {
+      return func_graph->NewCNode(std::move(inputs));
+    }
+    return nullptr;
   }
-  if (is_all_func) {
-    // (1) The celllist or ordered_cell will be parsed as valuetuple of const graph in it,
-    // So if has graph in list, try to replace the node with make tuple of graph value node.
-    // We do this because the graph manager won't investigate the graph inside valuetuple,
-    // change the vector of graph to be make_tuple of graph value node.
-    // (2) the primitive valuetuple or valuelist may encounter to abstract error, make it all
-    // independent nodes.
-    *transformed = func_graph->NewCNode(std::move(nodes));
+  if (value->isa<ValueDictionary>()) {
+    std::vector<AnfNodePtr> keys{NewValueNode(prim::kPrimMakeTuple)};
+    std::vector<AnfNodePtr> values{NewValueNode(prim::kPrimMakeTuple)};
+    bool is_all_func = true;
+    for (auto &elem : value->cast<ValueDictionaryPtr>()->value()) {
+      (void)keys.emplace_back(NewValueNode(elem.first));
+      auto node = TransformFuncValueNode(manager, func_graph, elem.second);
+      if (node == nullptr) {
+        is_all_func = false;
+      }
+      (void)values.emplace_back(node);
+    }
+    if (is_all_func) {
+      return func_graph->NewCNode({NewValueNode(prim::kPrimMakeDict), func_graph->NewCNode(std::move(keys)),
+                                   func_graph->NewCNode(std::move(values))});
+    }
+    return nullptr;
   }
-  return is_all_func;
+
+  return nullptr;
 }
 
 // Resolve the python obj, and if the resovled node is valuenode with graphs, add the graphs to manager.
@@ -370,10 +393,14 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
   }
 
   // If the constant node is constant of vector of graph, add graph to manager.
-  if (IsValueNode<ValueTuple>(resolved_node) || IsValueNode<ValueList>(resolved_node)) {
+  if (IsValueNode<ValueSequence>(resolved_node) || IsValueNode<ValueDictionary>(resolved_node)) {
     auto value = resolved_node->cast<ValueNodePtr>()->value();
-    (void)TransformVectorFuncValueNode(manager, node->func_graph(), value, &resolved_node);
+    auto new_node = TransformFuncValueNode(manager, node->func_graph(), value);
+    if (new_node != nullptr) {
+      resolved_node = new_node;
+    }
   }
+  fallback::SetPyObjectToNode(resolved_node, obj);
   return resolved_node;
 }
 }  // namespace
@@ -472,12 +499,19 @@ py::object GetSymbolObject(const NameSpacePtr &name_space, const SymbolPtr &symb
   if (node->func_graph() == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Node " << node->DebugString() << " graph is nullptr.";
   }
+  if (name_space->module() == RESOLVE_NAMESPACE_NAME_CLASS_OBJECT) {
+    MS_LOG(DEBUG) << "namespace: " << py::str(name_space->namespace_obj()) << ", symbol: " << symbol;
+    return name_space->namespace_obj();
+  }
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   auto &obj = name_space->namespace_obj();
   if (py::isinstance<py::none>(obj)) {
     MS_EXCEPTION(NameError) << "The name \'" << symbol << "\' is not defined.";
   }
-  return python_adapter::CallPyModFn(mod, PYTHON_MOD_RESOLVE_FUNCTION, obj, common::SafeCStr(symbol->symbol()));
+  const auto &res =
+    python_adapter::CallPyModFn(mod, PYTHON_MOD_RESOLVE_FUNCTION, obj, common::SafeCStr(symbol->symbol()));
+  MS_LOG(DEBUG) << "namespace: " << py::str(obj) << ", symbol: " << symbol << ", result: " << py::str(res);
+  return res;
 }
 
 AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr &name_space, const SymbolPtr &symbol,
@@ -486,9 +520,12 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
   if (manager == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Manager is nullptr.";
   }
+  MS_LOG(DEBUG) << "name_space: " << name_space->ToString() << ", symbol: " << symbol->ToString()
+                << ", loc: " << trace::GetDebugInfoStr(node->debug_info());
   TraceGuard trace_guard(std::make_shared<TraceResolve>(node->debug_info()));
   auto obj = GetSymbolObject(name_space, symbol, node);
   AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
+  fallback::SetPyObjectToNode(resolved_node, obj);
   return resolved_node;
 }
 
@@ -533,8 +570,9 @@ AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::obj
   return CreateResolveNode(obj, attr, get_attr_node);
 }
 
-// Get attribute or method from ms_class obj.
-AnfNodePtr ResolveMsClassWithAttr(const py::object &cls_obj, const AnfNodePtr &attr, const AnfNodePtr &get_attr_node) {
+// Get attribute or method from ms_class obj or cell obj.
+AnfNodePtr ResolveClassObjectWithAttr(const py::object &cls_obj, const AnfNodePtr &attr,
+                                      const AnfNodePtr &get_attr_node) {
   MS_EXCEPTION_IF_NULL(get_attr_node);
   MS_LOG(DEBUG) << "Resolve ms_class obj (" << py::str(cls_obj) << ") with attr " << attr->ToString() << ".";
   TraceGuard trace_guard(std::make_shared<TraceResolve>(get_attr_node->debug_info()));
@@ -567,7 +605,7 @@ AnfNodePtr ResolveSequenceWithAttr(const FuncGraphManagerPtr &manager, const py:
   } else if (count_msclass == sequence_size) {
     // Resolve MsClass instances.
     for (size_t i = 0; i < sequence_size; ++i) {
-      auto res = ResolveMsClassWithAttr(sequence[i], attr, get_attr_node);
+      auto res = ResolveClassObjectWithAttr(sequence[i], attr, get_attr_node);
       (void)inputs.emplace_back(res);
     }
   } else {
@@ -591,8 +629,7 @@ AnfNodePtr ResolveSymbolWithAttr(const FuncGraphManagerPtr &manager, const AnfNo
   MS_EXCEPTION_IF_NULL(symbol);
   auto module_name = name_space->module();
   constexpr std::string_view parse_super_name = "namespace";
-  if (module_name.find(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER) != std::string::npos &&
-      symbol->symbol() != parse_super_name) {
+  if (module_name == RESOLVE_NAMESPACE_NAME_CLASS_MEMBER && symbol->symbol() != parse_super_name) {
     auto symbol_obj = GetSymbolObject(name_space, symbol, get_attr_node);
     return ResolveCellWithAttr(manager, symbol_obj, object_node, attr_node, get_attr_node);
   }
@@ -791,7 +828,7 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
     MS_LOG(EXCEPTION) << "Parameter object should have name attribute";
   }
   auto obj_id = GetPyObjId(obj);
-  static std::vector<std::string> param_obj_ids;
+  static std::unordered_map<std::string, std::string> param_obj_ids;  // param_name : obj_id
   auto param_name = py::cast<std::string>(name_attr);
   auto top_func_graph = Parser::GetTopFuncGraph();
   // If the parameter node has been created , return it.
@@ -809,7 +846,8 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
                       << ", input: " << param_node->DebugString();
       } else {
         // Exist two parameter object which name is the same.
-        if (std::find(param_obj_ids.begin(), param_obj_ids.end(), obj_id) == param_obj_ids.end()) {
+        auto iter = param_obj_ids.find(param_name);
+        if (iter != param_obj_ids.end() && iter->second != obj_id) {
           MS_LOG(EXCEPTION)
             << "The parameter " << param_node->DebugString() << " , its name '" << param_name
             << "' already exists. Please set a unique name for the parameter."
@@ -826,7 +864,7 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
   if (para_node == nullptr) {
     auto value = GetParameterValue(obj);
     para_node = top_func_graph->AddFvParameter(param_name, value);
-    (void)param_obj_ids.emplace_back(obj_id);
+    param_obj_ids[param_name] = obj_id;
     MS_LOG(DEBUG) << "Created a new weight parameter for " << func_graph->ToString()
                   << ", param: " << para_node->DebugString() << ", top_func_graph: " << top_func_graph->ToString();
   }

@@ -240,6 +240,14 @@ bool SocketOperation::GetSockAddr(const std::string &url, SocketAddress *addr) {
   if (result > 0) {
     addr->saIn.sin_family = AF_INET;
     addr->saIn.sin_port = htons(port);
+    if (!common::GetEnv(kEnvWorkerIp).empty()) {
+      std::string ip_addr = common::GetEnv(kEnvWorkerIp);
+      SocketAddress v4_addr;
+      if (inet_pton(AF_INET, ip_addr.c_str(), &v4_addr.saIn.sin_addr) <= 0) {
+        MS_LOG(EXCEPTION) << "User-specified worker address " << ip_addr
+                          << " is not valid, we need to user IPv4 address.";
+      }
+    }
     return true;
   }
 
@@ -251,7 +259,8 @@ bool SocketOperation::GetSockAddr(const std::string &url, SocketAddress *addr) {
       std::string ip_addr = common::GetEnv(kEnvWorkerIp);
       SocketAddress v6_addr;
       if (inet_pton(AF_INET6, ip_addr.c_str(), &(v6_addr.saIn6.sin6_addr)) <= 0) {
-        MS_LOG(EXCEPTION) << "Failed to use user-specified worker IPv6 address " << ip_addr;
+        MS_LOG(EXCEPTION) << "User-specified worker address " << ip_addr
+                          << " is not valid, we need to user IPv6 address.";
       }
       v6_addr.saIn6.sin6_family = AF_INET6;
       std::string if_name = GetInterfaceName(&v6_addr);
@@ -409,9 +418,13 @@ int SocketOperation::Listen(const std::string &url) {
 
   // bind
   if (::bind(listenFd, reinterpret_cast<struct sockaddr *>(&addr), sizeof(SocketAddress)) != 0) {
-    MS_LOG(ERROR) << "Failed to call bind, url: " << url.c_str() << " " << strerror(errno);
+    MS_LOG(WARNING) << "Failed to call bind, url: " << url.c_str() << " " << strerror(errno);
     if (close(listenFd) != 0) {
       MS_LOG(EXCEPTION) << "Failed to close fd:" << listenFd;
+    }
+    // If this address is already in use, return -2 to the caller so it can distinguish from other return value.
+    if (errno == EADDRINUSE) {
+      return kAddressInUseError;
     }
     return -1;
   }

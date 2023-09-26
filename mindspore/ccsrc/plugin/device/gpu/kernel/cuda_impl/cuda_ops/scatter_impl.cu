@@ -72,9 +72,7 @@ __global__ void ScatterDivKernel(S size_limit, const size_t inner_size, const si
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < updates_size; pos += blockDim.x * gridDim.x) {
     const size_t index = pos / inner_size;
     const size_t offset = pos % inner_size;
-    if (indices[index] < 0 || indices[index] >= size_limit) {
-      continue;
-    }
+    CUDA_KERNEL_ASSERT(indices[index] >= 0 && indices[index] < size_limit);
     const size_t current_pos = indices[index] * inner_size + offset;
     MsAtomicDiv(&input[current_pos], updates[pos]);
   }
@@ -85,9 +83,7 @@ __global__ void ScatterDivKernel(int size_limit, const size_t inner_size, const 
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < updates_size; pos += blockDim.x * gridDim.x) {
     const size_t index = pos / inner_size;
     const size_t offset = pos % inner_size;
-    if (indices[index] < 0 || indices[index] >= size_limit) {
-      continue;
-    }
+    CUDA_KERNEL_ASSERT(indices[index] >= 0 && indices[index] < size_limit);
     const size_t current_pos = indices[index] * inner_size + offset;
     ScatterDivComplex(&input[current_pos], updates[pos]);
   }
@@ -98,9 +94,7 @@ __global__ void ScatterDivKernel(int64_t size_limit, const size_t inner_size, co
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < updates_size; pos += blockDim.x * gridDim.x) {
     const size_t index = pos / inner_size;
     const size_t offset = pos % inner_size;
-    if (indices[index] < 0 || indices[index] >= size_limit) {
-      continue;
-    }
+    CUDA_KERNEL_ASSERT(indices[index] >= 0 && indices[index] < size_limit);
     const size_t current_pos = indices[index] * inner_size + offset;
     ScatterDivComplex(&input[current_pos], updates[pos]);
   }
@@ -111,9 +105,7 @@ __global__ void ScatterDivKernel(int size_limit, const size_t inner_size, const 
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < updates_size; pos += blockDim.x * gridDim.x) {
     const size_t index = pos / inner_size;
     const size_t offset = pos % inner_size;
-    if (indices[index] < 0 || indices[index] >= size_limit) {
-      continue;
-    }
+    CUDA_KERNEL_ASSERT(indices[index] >= 0 && indices[index] < size_limit);
     const size_t current_pos = indices[index] * inner_size + offset;
     ScatterDivComplex(&input[current_pos], updates[pos]);
   }
@@ -124,9 +116,7 @@ __global__ void ScatterDivKernel(int64_t size_limit, const size_t inner_size, co
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < updates_size; pos += blockDim.x * gridDim.x) {
     const size_t index = pos / inner_size;
     const size_t offset = pos % inner_size;
-    if (indices[index] < 0 || indices[index] >= size_limit) {
-      continue;
-    }
+    CUDA_KERNEL_ASSERT(indices[index] >= 0 && indices[index] < size_limit);
     const size_t current_pos = indices[index] * inner_size + offset;
     ScatterDivComplex(&input[current_pos], updates[pos]);
   }
@@ -138,9 +128,7 @@ __global__ void ScatterMulKernel(S size_limit, const size_t inner_size, const si
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < updates_size; pos += blockDim.x * gridDim.x) {
     const size_t index = pos / inner_size;
     const size_t offset = pos % inner_size;
-    if (indices[index] < 0 || indices[index] >= size_limit) {
-      continue;
-    }
+    CUDA_KERNEL_ASSERT(indices[index] >= 0 && indices[index] < size_limit);
     const size_t current_pos = indices[index] * inner_size + offset;
     MsAtomicMul(&input[current_pos], updates[pos]);
   }
@@ -151,9 +139,7 @@ __global__ void ScatterMulKernel(int size_limit, const size_t inner_size, const 
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < updates_size; pos += blockDim.x * gridDim.x) {
     const size_t index = pos / inner_size;
     const size_t offset = pos % inner_size;
-    if (indices[index] < 0 || indices[index] >= size_limit) {
-      continue;
-    }
+    CUDA_KERNEL_ASSERT(indices[index] >= 0 && indices[index] < size_limit);
     const size_t current_pos = indices[index] * inner_size + offset;
     ScatterMulComplex(&input[current_pos], updates[pos]);
   }
@@ -164,9 +150,7 @@ __global__ void ScatterMulKernel(int64_t size_limit, const size_t inner_size, co
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < updates_size; pos += blockDim.x * gridDim.x) {
     const size_t index = pos / inner_size;
     const size_t offset = pos % inner_size;
-    if (indices[index] < 0 || indices[index] >= size_limit) {
-      continue;
-    }
+    CUDA_KERNEL_ASSERT(indices[index] >= 0 && indices[index] < size_limit);
     const size_t current_pos = indices[index] * inner_size + offset;
     ScatterMulComplex(&input[current_pos], updates[pos]);
   }
@@ -177,9 +161,7 @@ __global__ void ScatterMulKernel(int size_limit, const size_t inner_size, const 
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < updates_size; pos += blockDim.x * gridDim.x) {
     const size_t index = pos / inner_size;
     const size_t offset = pos % inner_size;
-    if (indices[index] < 0 || indices[index] >= size_limit) {
-      continue;
-    }
+    CUDA_KERNEL_ASSERT(indices[index] >= 0 && indices[index] < size_limit);
     const size_t current_pos = indices[index] * inner_size + offset;
     ScatterMulComplex(&input[current_pos], updates[pos]);
   }
@@ -190,9 +172,7 @@ __global__ void ScatterMulKernel(int64_t size_limit, const size_t inner_size, co
   for (size_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < updates_size; pos += blockDim.x * gridDim.x) {
     const size_t index = pos / inner_size;
     const size_t offset = pos % inner_size;
-    if (indices[index] < 0 || indices[index] >= size_limit) {
-      continue;
-    }
+    CUDA_KERNEL_ASSERT(indices[index] >= 0 && indices[index] < size_limit);
     const size_t current_pos = indices[index] * inner_size + offset;
     ScatterMulComplex(&input[current_pos], updates[pos]);
   }

@@ -67,6 +67,20 @@ STATUS ResizeMapper::Mapper(const CNodePtr &cnode) {
     dst_prim = std::make_shared<acl::ResizeNearestNeighborV2>();
   } else if (method == static_cast<int64_t>(mindspore::ResizeMethod::LINEAR)) {
     dst_prim = std::make_shared<acl::ResizeBilinearV2>();
+  } else if (method == static_cast<int64_t>(mindspore::ResizeMethod::AREA)) {
+    dst_prim = std::make_shared<acl::AdaptiveAvgPool>();
+  } else if (method == static_cast<int64_t>(mindspore::ResizeMethod::CUBIC)) {
+    ops::Resize op_resize;
+    dst_prim = op_resize.GetPrim();
+    dst_prim->set_attr("coordinate_transformation_mode", MakeValue("pytorch_half_pixel"));
+    dst_prim->set_attr("mode", MakeValue("cubic"));
+    auto func_graph = cnode->func_graph();
+    auto roi_node = opt::BuildFloatValueParameterNode(func_graph, 0, cnode->fullname_with_scope() + "_roi");
+    auto scales_node = opt::BuildFloatVecParameterNode(func_graph, {0}, cnode->fullname_with_scope() + "_scales");
+    auto inputs = cnode->inputs();
+    (void)inputs.insert(inputs.begin() + kNameSizeTwo, scales_node);
+    (void)inputs.insert(inputs.begin() + kNameSizeTwo, roi_node);
+    cnode->set_inputs(inputs);
   } else {
     MS_LOG(ERROR) << "Not support resize method " << method << ", cnode " << cnode->fullname_with_scope();
     return RET_ERROR;
@@ -80,6 +94,7 @@ STATUS ResizeMapper::Mapper(const CNodePtr &cnode) {
   if (coordinate_transformation_mode_ptr != nullptr &&
       GetValue<int64_t>(coordinate_transformation_mode_ptr) == mindspore::CoordinateTransformMode::ALIGN_CORNERS) {
     dst_prim->set_attr("align_corners", MakeValue(true));
+    dst_prim->set_attr("coordinate_transformation_mode", MakeValue("align_corners"));
   }
   dst_prim->SetAttrs(src_prim->attrs());
   value_node->set_value(dst_prim);
@@ -124,7 +139,8 @@ STATUS ResizeMapper::ProcScaleInput(const CNodePtr &cnode, const PrimitivePtr &p
     }
     std::vector<int32_t> new_tensor_size = {new_height, new_width};
     auto func_graph = cnode->func_graph();
-    auto param_node = opt::BuildIntVecParameterNode(func_graph, new_tensor_size, scale_input->fullname_with_scope());
+    auto param_node =
+      opt::BuildIntVecParameterNode(func_graph, new_tensor_size, cnode->fullname_with_scope() + "_sizes");
     cnode->set_input(kNameInputNum - 1, param_node);
   }
   return lite::RET_OK;

@@ -19,6 +19,7 @@
 #include <memory>
 #include <vector>
 #include "minddata/dataset/engine/datasetops/map_op/map_job.h"
+#include "runtime/hardware/device_context.h"
 
 namespace mindspore {
 namespace dataset {
@@ -39,7 +40,7 @@ class NpuMapJob : public MapJob {
   }
 
   // A pure virtual run function to execute a npu map job for Ascend910B DVPP
-  Status Run(std::vector<TensorRow> in, std::vector<TensorRow> *out, device::DeviceContext *device_context,
+  Status Run(std::vector<TensorRow> in, std::vector<TensorRow> *out, mindspore::device::DeviceContext *device_context,
              const size_t &stream_id) override;
 
   MapTargetDevice Type() override { return MapTargetDevice::kAscend910B; }

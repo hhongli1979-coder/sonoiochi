@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """test function grad in pynative mode"""
-import os
 import numpy as np
 import pytest
 import mindspore.nn as nn
@@ -118,7 +117,7 @@ def test_grad_single_input_single_output_cell_pynative():
     assert np.allclose(real_grad.asnumpy(), expect_grad.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_single_input_multiple_outputs_cell_pynative():
@@ -134,7 +133,7 @@ def test_grad_single_input_multiple_outputs_cell_pynative():
     assert np.allclose(real_grad.asnumpy(), expect_grad.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_multiple_inputs_single_output_cell_pynative():
@@ -156,7 +155,7 @@ def test_grad_multiple_inputs_single_output_cell_pynative():
     assert np.allclose(real_grad[1].asnumpy(), expect_grad2.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_multiple_inputs_multiple_outputs_cell_pynative():
@@ -178,7 +177,7 @@ def test_grad_multiple_inputs_multiple_outputs_cell_pynative():
     assert np.allclose(real_grad[1].asnumpy(), expect_grad2.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_iteration_function_pynative():
@@ -199,7 +198,7 @@ def test_grad_iteration_function_pynative():
     assert np.allclose(real_grad[1].asnumpy(), expect_grad2.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_wrap_with_msfunction_pynative():
@@ -216,7 +215,7 @@ def test_grad_wrap_with_msfunction_pynative():
     assert np.allclose(real_grad.asnumpy(), expect_grad.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_vmap_pynative():
@@ -245,7 +244,7 @@ def test_grad_vmap_pynative():
     assert np.allclose(outputs.asnumpy(), expect_value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_with_grad_position_twice_pynative():
@@ -286,7 +285,7 @@ def test_grad_with_weights_twice_pynative():
     assert np.allclose(out2[0].asnumpy(), expect2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_with_weights_has_aux_pynative():
@@ -322,7 +321,7 @@ def test_grad_with_weights_has_aux_pynative():
     assert np.allclose(aux[1].asnumpy(), expect_aux2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_if_with_weights_has_aux_pynative():
@@ -361,7 +360,7 @@ def test_grad_if_with_weights_has_aux_pynative():
     assert np.allclose(aux[1].asnumpy(), expect_aux2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -405,7 +404,7 @@ def test_grad_nest_with_weights_has_aux_pynative():
     assert np.allclose(aux[0].asnumpy(), expect_aux)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_value_and_grad_with_weights_has_aux_pynative():
@@ -443,7 +442,7 @@ def test_value_and_grad_with_weights_has_aux_pynative():
     assert np.allclose(gradient[1][1].asnumpy(), expect_grad_weight2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_value_and_grad_nest_with_weights_pynative():
@@ -486,7 +485,7 @@ def test_value_and_grad_nest_with_weights_pynative():
     assert np.allclose(gradient[1][1].asnumpy(), expect_grad_weight2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -532,7 +531,7 @@ def test_value_and_grad_nest_with_weights_has_aux_pynative():
     assert np.allclose(gradient[1][1].asnumpy(), expect_grad_weight2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_single_input_single_output_cell_graph_with_return_ids_pynative():
@@ -549,7 +548,7 @@ def test_grad_single_input_single_output_cell_graph_with_return_ids_pynative():
     assert np.allclose(real_grad[0], expect_grad[0])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_single_input_multiple_outputs_cell_graph_with_return_ids_pynative():
@@ -566,7 +565,7 @@ def test_grad_single_input_multiple_outputs_cell_graph_with_return_ids_pynative(
     assert np.allclose(real_grad[0], expect_grad[0])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_multiple_inputs_single_output_cell_graph_with_return_ids_pynative():
@@ -590,7 +589,7 @@ def test_grad_multiple_inputs_single_output_cell_graph_with_return_ids_pynative(
     assert np.allclose(real_grad[1][0], expect_grad2[0])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_multiple_inputs_multiple_outputs_cell_graph_with_return_ids_pynative():
@@ -615,7 +614,7 @@ def test_grad_multiple_inputs_multiple_outputs_cell_graph_with_return_ids_pynati
     assert np.allclose(real_grad[1][0], expect_grad2[0])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_iteration_function_graph_with_return_ids_pynative():
@@ -641,7 +640,7 @@ def test_grad_iteration_function_graph_with_return_ids_pynative():
     assert np.allclose(real_grad[1][0], expect_grad2[0])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_with_weights_with_return_ids_pynative():
@@ -714,7 +713,7 @@ def test_jit_function_grad_with_weights_return_ids():
     assert res[1][0][0] == weights[0].name
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_construct_grad_with_weights_with_return_ids():
@@ -756,7 +755,7 @@ def test_construct_grad_with_weights_with_return_ids():
     assert res[1][0][0] == weights[0].name
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_get_grad_by_position_pynative():
@@ -776,7 +775,6 @@ def test_get_grad_by_position_pynative():
             res = x * self.w * self.z
             return res, x, self.w
 
-    os.environ['MS_AUTO_DYNAMIC_SHAPE_ENABLE'] = "0"
     x = Tensor(np.array([1, 2]).astype(np.float32))
     net = ParamNetRI()
     weights = net.trainable_params()
@@ -786,7 +784,7 @@ def test_get_grad_by_position_pynative():
     assert np.allclose(grad_out.asnumpy(), expect_grad_input)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_get_grad_with_parameter_pynative():
@@ -815,7 +813,7 @@ def test_get_grad_with_parameter_pynative():
     assert np.allclose(grad_out.asnumpy(), expect_grad_weight1)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_get_grad_not_found_pynative():
@@ -843,7 +841,7 @@ def test_get_grad_not_found_pynative():
         get_grad(res, 1)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_outer_list_weight():
@@ -885,7 +883,7 @@ def test_grad_outer_list_weight():
     assert np.allclose(out[0].asnumpy(), expect_value.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_with_only_input():
@@ -923,7 +921,7 @@ def test_grad_with_only_parameter():
     np.testing.assert_almost_equal(gradients[0].asnumpy(), expect_grad.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_grad_squence_out():

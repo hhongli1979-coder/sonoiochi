@@ -123,6 +123,9 @@ ProfilerRecorder::~ProfilerRecorder() {
   if (!ProfilerAnalyzer::GetInstance().profiler_enable()) {
     return;
   }
+  if (data_ == nullptr) {
+    return;
+  }
   ProfilerAnalyzer::GetInstance().RecordData(
     std::make_shared<ProfilerData>(data_->module_, data_->event_, data_->op_name_, data_->is_inner_event_,
                                    data_->start_time_, ProfilerAnalyzer::GetInstance().GetTimeStamp()));
@@ -162,7 +165,11 @@ void ProfilerAnalyzer::Initialize() {
   profiler_enable_ = true;
   auto top_num_env = common::GetEnv(kRuntimeProfilerTopNum);
   if (top_num_env != std::string()) {
-    show_top_num_ = stoi(top_num_env);
+    try {
+      show_top_num_ = stoi(top_num_env);
+    } catch (const std::exception &e) {
+      MS_LOG(EXCEPTION) << "Invalid argument: " << e.what() << " when parse " << top_num_env;
+    }
   }
 
   auto now_time = std::to_string(GetTimeStamp());

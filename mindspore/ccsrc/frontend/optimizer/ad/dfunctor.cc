@@ -53,15 +53,16 @@ DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBas
     k_graph_ = std::make_shared<FuncGraph>();
   }
   // To keep switch or switch_layer's inputs from being inlined
-  k_graph_->set_switch_input(primal_graph->switch_input());
-  k_graph_->set_switch_layer_input(primal_graph->switch_layer_input());
+  k_graph_->set_indirect(primal_graph->indirect());
   k_graph_->set_stage(primal_graph->stage());
+  k_graph_->set_segment(primal_graph->segment());
 
   {
     TraceGuard guard(std::make_shared<TraceGradBprop>(primal_graph->debug_info()));
     tape_ = std::make_shared<FuncGraph>();
   }
   tape_->set_stage(primal_graph->stage());
+  tape_->set_segment(primal_graph->segment());
 
   dout_ = tape_->add_parameter();
   const auto &info = primal_graph->GetEffectInfo();
@@ -127,7 +128,8 @@ void DFunctor::BackPropagateFv(const AnfNodePtr &fv, const AnfNodePtr &din) {
   }
   auto fv_node = fv_adjoint->second->k();
   auto cached_envitem_iter = anfnode_to_envitem_.find(fv_node);
-  CNodePtr embed_node, default_val_node;
+  CNodePtr embed_node;
+  CNodePtr default_val_node;
   if (cached_envitem_iter != anfnode_to_envitem_.end()) {
     embed_node = cached_envitem_iter->second.first;
     default_val_node = cached_envitem_iter->second.second;
@@ -337,7 +339,8 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
 
 // Map a morphism.
 AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
-  MS_LOG(DEBUG) << "start MapMorphism:" << morph->DebugString(4);
+  constexpr int recursive_level = 4;
+  MS_LOG(DEBUG) << "start MapMorphism:" << morph->DebugString(recursive_level);
   // MapMorphism All type except CNode should already be mapped by MapObject.
   if (!morph->isa<CNode>()) {
     return nullptr;
@@ -559,7 +562,7 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
     if (!bprop_graph->free_variables_nodes().empty()) {
       MS_LOG(EXCEPTION) << "The user defined 'bprop' function in scope " << primal->output()->scope()->name()
                         << " does not support using Parameter.\n"
-                        << trace::GetDebugInfo(bprop_graph->debug_info());
+                        << trace::GetDebugInfoStr(bprop_graph->debug_info());
     }
     // Check the func decorated by @custom_vjp.
     if (g_k_prims.CheckCustomVjp(bprop_graph)) {
@@ -612,6 +615,7 @@ AnfNodePtr DFunctor::MapPrimitiveToK(const CNodePtr &primitive_user, size_t inde
   auto prim = GetValueNode<PrimitivePtr>(value_node);
   if ((prim->Hash() == prim::kPrimStopGradient->Hash() && prim->name() == prim::kPrimStopGradient->name()) ||
       (prim->Hash() == prim::kPrimUpdateState->Hash() && prim->name() == prim::kPrimUpdateState->name()) ||
+      (prim->Hash() == prim::kPrimPyExecute->Hash() && prim->name() == prim::kPrimPyExecute->name()) ||
       StopGradientForScalar(primitive_user)) {
     MS_LOG(DEBUG) << "Should stop gradient for " << prim->ToString();
     need_cut_ = true;
@@ -844,7 +848,7 @@ void DFunctor::BroadCastStopFlag() {
       if (cnode != nullptr && !cnode->stop_gradient()) {
         // Cut off the cnode only when it's not referred any more
         if (cnode->IsApply(prim::kPrimStopGradient) || cnode->IsApply(prim::kPrimUpdateState) ||
-            AllReferencesStopped(cnode) || StopGradientForScalar(cnode)) {
+            AllReferencesStopped(cnode) || StopGradientForScalar(cnode) || cnode->IsApply(prim::kPrimPyExecute)) {
           MS_LOG(DEBUG) << "Set stop gradient flag for " << cnode->ToString() << ".";
           cnode->set_stop_gradient(true);
           // The stop set changed, more cut required
@@ -1011,7 +1015,7 @@ static void RemovePrimalUpdateStates(const FuncGraphManagerPtr &manager, const C
   // Remove UpdateStates by replace them with their monad input.
   for (auto &update_state : update_states) {
     auto &input_monad = update_state->inputs().at(1);
-    manager->Replace(update_state, input_monad);
+    (void)manager->Replace(update_state, input_monad);
   }
 }
 

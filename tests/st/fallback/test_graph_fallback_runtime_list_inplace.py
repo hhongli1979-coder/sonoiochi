@@ -16,7 +16,9 @@
 import pytest
 import numpy as np
 
-from mindspore import Tensor, jit, context
+import mindspore.nn as nn
+from mindspore import context, ops
+from mindspore import Tensor, jit, jit_class
 from mindspore.common import mutable
 from mindspore.ops.operations import _sequence_ops as seq
 
@@ -25,7 +27,7 @@ context.set_context(mode=context.GRAPH_MODE)
 global_list_1 = [1, 2, 3, 4]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -47,7 +49,7 @@ def test_global_list_used_in_graph():
 global_float_list_1 = [1.0, 2.0, 3.0, 4.0]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -69,7 +71,7 @@ def test_global_list_used_in_graph_2():
 global_numpy_list = [np.array([1, 2, 3]), np.array([4, 5, 6])]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -91,7 +93,7 @@ def test_global_numpy_list_used_in_graph():
 global_list_2 = [1, 2, 3, 4, [3, 4], None]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -110,7 +112,7 @@ def test_global_nested_list_getitem_in_graph():
     assert id(res) == id(global_list_2[4])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -129,7 +131,7 @@ def test_global_nested_list_return_in_graph():
     assert id(res) == id(global_list_2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -153,7 +155,7 @@ def test_global_nested_list_return_in_graph_2():
 global_list_3 = [1, 2, 3, (4, [3, 4])]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -172,7 +174,7 @@ def test_global_nested_list_getitem_in_graph_2():
     assert id(res) == id(global_list_3[3][1])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -193,7 +195,7 @@ def test_global_nested_list_return_in_graph_3():
     assert id(res[1]) == id(global_list_3[3][1])
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -216,7 +218,7 @@ def test_return_local_list():
     assert ret == [1, 2, 3, Tensor([1]), 2]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -242,7 +244,7 @@ def test_return_local_list_2():
 global_list_4 = [1, 2]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -265,7 +267,7 @@ def test_return_local_list_3():
     assert id(ret[4]) == id(global_list_4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -286,6 +288,31 @@ def test_return_local_list_4():
     ret = foo(input_a, input_b)
     assert isinstance(ret, list)
     assert ret == [1.0, 2, 3.0, Tensor([1]), 2]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_return_local_list_5():
+    """
+    Feature: Enable list inplace operation
+    Description: List create inside graph should be converted to PyExecute.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(a, b):
+        x = [1.0, 2, 3.0, a, b]
+        return (x,)
+
+    input_a = Tensor([1])
+    input_b = 2
+    ret = foo(input_a, input_b)
+    assert isinstance(ret, tuple)
+    assert len(ret) == 1
+    assert isinstance(ret[0], list)
+    assert ret[0] == [1.0, 2, 3.0, Tensor([1]), 2]
 
 
 @pytest.mark.skip(reason="No need to convert to PyExecute node. SequenceMul execute fail in Ascend.")
@@ -315,7 +342,7 @@ def test_local_sequence_used_in_graph_with_operator():
 global_list_for_reverse = [1, 2, 3, 4]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -338,7 +365,7 @@ def test_list_inplace_reverse():
 global_list_for_reverse_2 = [Tensor([1, 2, 3]), Tensor([1, 2])]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -364,7 +391,7 @@ def test_list_inplace_reverse_2():
 global_list_for_reverse_3 = ["1", np.array([1, 2, 3]), [1, 2], Tensor([1, 2, 3])]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -392,7 +419,7 @@ def test_list_inplace_reverse_3():
 global_list_for_reverse_4 = [[1, 2], [3, 4]]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -414,7 +441,7 @@ def test_list_inplace_reverse_element():
     assert global_list_for_reverse_4 == [[2, 1], [3, 4]]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -438,7 +465,7 @@ def test_list_inplace_reverse_local_list():
     assert out[1] == [3, 2, 1]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -462,7 +489,7 @@ def test_list_inplace_reverse_local_list_2():
 global_list_for_pop = [1, 2, 3, 4]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -488,7 +515,7 @@ def test_list_inplace_pop():
 global_list_for_pop_2 = [1, [2, 3], "4"]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -511,7 +538,7 @@ def test_list_inplace_pop_2():
     assert id(out[1]) == id(global_list_for_pop_2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -536,7 +563,7 @@ def test_list_inplace_pop_local():
     assert out[2] == 3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -561,7 +588,7 @@ def test_list_inplace_pop_local_2():
     assert out[2] == 3
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -585,7 +612,7 @@ def test_list_inplace_pop_local_3():
 global_list_for_pop_extend = [1, 2, 3, 4]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -608,7 +635,7 @@ def test_list_inplace_extend():
 global_list_for_pop_extend_2 = [1, 2, 3, 4]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -626,7 +653,7 @@ def test_list_inplace_extend_no_return():
     assert global_list_for_pop_extend_2 == [1, 2, 3, 4, 1, 2, 3]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -653,7 +680,7 @@ def test_list_inplace_extend_local_list():
 global_list_for_pop_insert = [1, 2, 3, 4]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -673,7 +700,7 @@ def test_list_inplace_insert():
     assert id(out) == id(global_list_for_pop_insert)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -722,7 +749,7 @@ def test_list_inplace_insert_local_list_2():
     assert out[1] == [("a", "b"), 1, 2, 3]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -747,7 +774,7 @@ def test_list_inplace_reverse_with_variable():
     assert np.all(out[1].asnumpy() == np.array([1, 2, 3]))
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -767,7 +794,7 @@ def test_list_inplace_reverse_with_variable_2():
     assert out == [3, 2, 1]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -787,7 +814,7 @@ def test_list_inplace_reverse_with_variable_3():
     assert out == [3, 2, 1]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -809,7 +836,7 @@ def test_dynamic_len_list_inplace_op():
     assert out == [2, 5, 1, 7]
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -833,7 +860,7 @@ def test_dynamic_len_list_inplace_op_2():
 global_list_all_str = ['a', 'b', 'c']
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -856,7 +883,7 @@ def test_list_inplace_with_all_str():
 global_tuple_with_list_all_str = (['a', 'b', 'c'], 1, 2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -877,7 +904,7 @@ def test_list_inplace_with_all_str_2():
     assert global_tuple_with_list_all_str == (['a', 'b', 'c', 'd', 'e'], 1, 2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -901,7 +928,7 @@ def test_list_in_joined_str():
     assert "The input is [1, 2, 3]" in str(raise_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -922,7 +949,7 @@ def test_list_in_joined_str_2():
            in str(raise_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -943,7 +970,7 @@ def test_list_in_joined_str_3():
            " Tensor(shape=[1], dtype=Int64, value= [2])])" in str(raise_info.value)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -984,3 +1011,550 @@ def test_list_in_joined_str_5():
         foo(Tensor([1]))
     assert "[Tensor(shape=[1], dtype=Int64, value= [1]), Tensor(shape=[1], dtype=Int64, value= [2])]" \
            in str(raise_info.value)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_graph_input():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        return x
+
+    x = [1, 2, 3, 4]
+    ret = foo(x)
+    assert id(x) == id(ret)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_graph_input_2():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        return x
+
+    x = ([1, 2, 3, 4], 2, 3)
+    ret = foo(x)
+    assert id(x[0]) == id(ret[0])
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_graph_input_3():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        x.reverse()
+        return x
+
+    x = mutable([1, 2, 3, 4])
+    ret = foo(x)
+    assert id(x) != id(ret)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_graph_input_4():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        x.reverse()
+        return x
+
+    x = [1, 2, 3, 4]
+    ret = foo(x)
+    assert id(ret) == id(x)
+    assert x == [4, 3, 2, 1]
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_graph_input_5():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        x.reverse()
+
+    x = [1, 2, 3, 4]
+    foo(x)
+    assert x == [4, 3, 2, 1]
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_graph_input_6():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(x):
+        y = x[0]
+        y.reverse()
+        return y
+
+    x = ([1, 2, 3, 4], 2, 3)
+    ret = foo(x)
+    assert id(x[0]) == id(ret)
+    assert x == ([4, 3, 2, 1], 2, 3)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_attribute():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self, x):
+            super(Net, self).__init__()
+            self.x = x
+
+        def construct(self):
+            return self.x
+
+    x = [1, 2, 3, 4]
+    net = Net(x)
+    ret = net()
+    assert id(x) == id(ret)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_attribute_2():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self, x):
+            super(Net, self).__init__()
+            self.x = x
+
+        def construct(self):
+            self.x.reverse()
+            return self.x
+
+    x = [1, 2, 3, 4]
+    net = Net(x)
+    ret = net()
+    assert ret == [4, 3, 2, 1]
+    assert id(x) == id(ret)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_attribute_3():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self, x):
+            super(Net, self).__init__()
+            self.x = x
+
+        def construct(self):
+            return self.x[0]
+
+    x = ([1, 2, 3, 4], 5, 6)
+    net = Net(x)
+    ret = net()
+    assert id(x[0]) == id(ret)
+
+
+@pytest.mark.skip(reason="SetItem with AbstractAny input can not convert to pyexecute")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_attribute_4():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self, x):
+            super(Net, self).__init__()
+            self.x = x
+
+        def construct(self):
+            self.x[0].reverse()
+            return self.x[0]
+
+    x = ([1, 2, 3, 4], 5, 6)
+    net = Net(x)
+    ret = net()
+    assert id(x[0]) == id(ret)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_attribute_of_jit_class():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit_class
+    class AttrClass():
+        def __init__(self, x):
+            self.attr = x
+
+    class Net(nn.Cell):
+        def __init__(self, x):
+            super(Net, self).__init__()
+            self.x = x
+
+        def construct(self):
+            return self.x.attr
+
+    x = [1, 2, 3, 4]
+    obj = AttrClass(x)
+    net = Net(obj)
+    ret = net()
+    assert id(x) == id(ret)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_attribute_of_jit_class_2():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit_class
+    class AttrClass():
+        def __init__(self, x):
+            self.attr = x
+
+    class Net(nn.Cell):
+        def __init__(self, x):
+            super(Net, self).__init__()
+            self.x = x
+
+        def construct(self):
+            self.x.attr.reverse()
+
+    x = [1, 2, 3, 4]
+    obj = AttrClass(x)
+    net = Net(obj)
+    net()
+    assert x == [4, 3, 2, 1]
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_attribute_of_jit_class_3():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit_class
+    class AttrClass():
+        def __init__(self, x):
+            self.attr = x
+
+    class Net(nn.Cell):
+        def __init__(self, x):
+            super(Net, self).__init__()
+            self.x = x
+
+        def construct(self):
+            self.x.attr.reverse()
+            return self.x.attr
+
+    x = [1, 2, 3, 4]
+    obj = AttrClass(x)
+    net = Net(obj)
+    ret = net()
+    assert ret == [4, 3, 2, 1]
+    assert id(x) == id(ret)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_attribute_of_jit_class_4():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    class ListNet(nn.Cell):
+        def __init__(self, obj):
+            super().__init__()
+            self.obj = obj
+
+        def construct(self):
+            y = self.obj.pop()
+            self.obj.pop(1)
+            z = self.obj.pop(-1)
+            return self.obj, y, z
+
+    obj = [1, 2, Tensor([3]), "x", (3, 4, 5)]
+    x, y, _ = ListNet(obj)()
+    assert id(obj) == id(x)
+    assert y == (3, 4, 5)
+
+
+@pytest.mark.skip(reason="The pop operation is not converted to inplace operation")
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_attribute_of_jit_class_5():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    class Net(nn.Cell):
+        def __init__(self, x):
+            super(Net, self).__init__()
+            self.x = x
+
+        def construct(self):
+            a = self.x.pop()
+            return a, self.x
+
+    x = [1, 2, 3, 4]
+    net = Net(x)
+    ret1, ret2 = net()
+    assert ret1 == 4
+    assert ret2 == [1, 2, 3]
+    assert id(ret2) == id(x)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_stub_tensor():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    class Net(nn.Cell):
+        def __init__(self, x):
+            super(Net, self).__init__()
+            self.x = x
+
+        @jit
+        def construct(self, index):
+            return self.x[index]
+
+    context.set_context(mode=context.PYNATIVE_MODE)
+    x = [ops.add(Tensor(1), 1), ops.add(Tensor(2), 2)]
+    index = Tensor(0)
+    net = Net(x)
+    ret = net(index)
+    assert ret == Tensor(2)
+    context.set_context(mode=context.GRAPH_MODE)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_any_input():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(m):
+        x = [[2], [3], [4], [5]]
+        x.pop()
+        x.extend(m[Tensor([1])])
+        return x
+
+    ret = foo([[1], [2], [3], [4]])
+    assert ret == [[2], [3], [4], 2]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_any_input_2():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo(m):
+        x = [[2], [3], [4], [5]]
+        while x[1] < [4]:
+            x.extend([[2]])
+            x.insert(2, [6])
+            x.reverse()
+            x.pop()
+            x.extend(m[Tensor(1)])
+        return x
+
+    ret = foo([[1], [2], [3], [4]])
+    assert ret == [[2], [5], [4], [6], [3], 2]
+
+
+empty_global_list_1 = []
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_empty_list():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo():
+        return empty_global_list_1
+
+    ret = foo()
+    assert ret == []
+    assert id(ret) == id(empty_global_list_1)
+
+
+empty_global_list_2 = []
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_empty_list_2():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo():
+        empty_global_list_2.extend([3, 4])
+        return empty_global_list_2
+
+    ret = foo()
+    assert ret == [3, 4]
+    assert id(ret) == id(empty_global_list_2)
+
+
+empty_global_list_3 = []
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_empty_list_3():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    @jit
+    def foo():
+        for i in range(3):
+            empty_global_list_3.extend([i,])
+        return empty_global_list_3
+
+    ret = foo()
+    assert ret == [0, 1, 2]
+    assert id(ret) == id(empty_global_list_3)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_list_inplace_with_same_value_list():
+    """
+    Feature: Enable list used as graph input do inplace operation.
+    Description: support list inplace ops.
+    Expectation: No exception.
+    """
+    class InnerNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.y = [1, 2, 3]
+
+        def construct(self, z):
+            z.reverse()
+            return z
+
+    net = InnerNet()
+
+    @jit
+    def list_func(z):
+        y = net.y
+        y.reverse()
+        return net.y, net(z)
+
+    z = [1, 2, 3]
+    ret1, ret2 = list_func(z)
+    assert id(ret1) == id(net.y)
+    assert id(ret2) == id(z)

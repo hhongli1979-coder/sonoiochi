@@ -23,28 +23,34 @@ class JitConfig:
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        jit_level (str, optional): Option for argument `level` for Optimization of lift graph.
-            Supports ["O0", "O1", "O2", "O3"]. Default: ``"O1"`` .
+        jit_level (str, optional): Used to control the compilation optimization level.
+            Supports ["O0", "O1", "O2"]. Default: ``"O1"`` .
 
-            - "O0": Basic optimization.
-            - "O1": Manual optimization.
-            - "O2": Manual optimization and graph computation fusion.
-            - "O3": Performance optimization, no generalization guaranteed.
+            - ``"O0"``: Except for optimizations that may affect functionality, all other optimizations are turned off.
+            - ``"O1"``: Using commonly used optimizations, recommended to set the O1 level.
+            - ``"O2"``: Activate some experimental level optimizations.
 
-        exc_mode (str, optional): Mode for execute the network.
+        exc_mode (str, optional): Control the execution mode of the model.
             Supports ["auto", "sink", "no_sink"]. Default: ``"auto"`` .
 
-            - "auto": Automatic Policies.
-            - "sink": Build computational graphs with the sink mode.
-            - "no_sink": Build computational graphs with no sink mode.
+            - ``"auto"``: The framework automatically selects the execution method.
+            - ``"sink"``: Support the network to load and load the entire device at once, and then execute it by
+              input driver, without the need to iterate through each operator to achieve better execution performance.
+              This mode is only supported on the Ascend backend.
+            - ``"no_sink"``: The network model is executed asynchronously one by one using a single operator.
 
         jit_syntax_level (str, optional): JIT syntax level for graph compiling.
-            Supports ["STRICT", "LAX"]. Default to an empty string, which means ignore this option.
+            The value must be ``"STRICT"`` , ``"LAX"`` or ``""`` . Default to an empty string, which means that this
+            JitConfig configuration will be ignored and the jit_syntax_level of ms.context will be used.
+            For more details about ms.context, refer to
+            `set_context <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.set_context.html>`_ .
             Default: ``""`` .
 
-            - "STRICT": Only basic syntax is supported, and execution performance is optimal.
-            - "LAX": Compatible with all Python syntax as much as possible. However, execution performance may be
-              affected and not optimal.
+            - ``"STRICT"``: Only basic syntax is supported, and execution performance is optimal. Can be used for MindIR
+              load and export.
+            - ``"LAX"``: Compatible with all Python syntax as much as possible. However, execution performance may be
+              affected and not optimal. Cannot be used for MindIR load and export due to some syntax that may not be
+              able to be exported.
 
         **kwargs (dict): A dictionary of keyword arguments that the class needs.
 
@@ -60,8 +66,8 @@ class JitConfig:
         >>> net.set_jit_config(jitconfig)
     """
     def __init__(self, jit_level="O1", exc_mode="auto", jit_syntax_level="", **kwargs):
-        if jit_level not in ["O0", "O1", "O2", "O3"]:
-            raise ValueError("For 'jit_level' must be one of ['O0', 'O1', 'O2', 'O3'].")
+        if jit_level not in ["O0", "O1", "O2"]:
+            raise ValueError("For 'jit_level' must be one of ['O0', 'O1', 'O2'].")
         if exc_mode not in ['auto', 'sink', 'no_sink']:
             raise ValueError("For 'exc_mode' must be one of '['auto', 'sink', 'no_sink']'.")
         if jit_syntax_level != "" and jit_syntax_level not in ['STRICT', 'COMPATIBLE', 'LAX']:

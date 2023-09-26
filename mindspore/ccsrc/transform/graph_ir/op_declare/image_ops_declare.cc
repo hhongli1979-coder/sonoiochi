@@ -52,11 +52,38 @@ REG_ADPT_DESC(ResizeBilinearV2Grad, kResizeBilinearV2GradOpName, ADPT_DESC(Resiz
 INPUT_MAP(ResizeBilinearV2) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(size)}};
 ATTR_INPUT_MAP(ResizeBilinearV2) = {{"size", "size"}};
 ATTR_MAP(ResizeBilinearV2) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())},
-                              {"half_pixel_centers", ATTR_DESC(half_pixel_centers, AnyTraits<bool>())}};
+                              {"half_pixel_centers", ATTR_DESC(half_pixel_centers, AnyTraits<bool>())},
+                              {"dtype", ATTR_DESC(dtype, AnyTraits<GEType>())}};
 OUTPUT_MAP(ResizeBilinearV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ResizeBilinear, kNameResizeBilinear, ADPT_DESC(ResizeBilinearV2))
 REG_ADPT_DESC(ResizeBilinearV2, kNameResizeBilinearV2, ADPT_DESC(ResizeBilinearV2))
 REG_ADPT_DESC(ResizeBilinearV2D, kResizeBilinearV2DOpName, ADPT_DESC(ResizeBilinearV2))
+
+// ResizeArea
+INPUT_MAP(ResizeArea) = {{1, INPUT_DESC(images)}, {2, INPUT_DESC(size)}};
+ATTR_INPUT_MAP(ResizeArea) = {{"size", "size"}};
+ATTR_MAP(ResizeArea) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())}};
+OUTPUT_MAP(ResizeArea) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(ResizeArea, kNameResizeArea, ADPT_DESC(ResizeArea))
+
+// ResizeBicubic
+INPUT_MAP(ResizeBicubic) = {{1, INPUT_DESC(images)}, {2, INPUT_DESC(size)}};
+ATTR_INPUT_MAP(ResizeBicubic) = {{"size", "size"}};
+ATTR_MAP(ResizeBicubic) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())},
+                           {"half_pixel_centers", ATTR_DESC(half_pixel_centers, AnyTraits<bool>())}};
+OUTPUT_MAP(ResizeBicubic) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(ResizeBicubic, kNameResizeBicubic, ADPT_DESC(ResizeBicubic))
+
+// Reszie
+INPUT_MAP(Resize) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(roi)}, {3, INPUT_DESC(scales)}, {4, INPUT_DESC(sizes)}};
+ATTR_MAP(Resize) = {
+  {"coordinate_transformation_mode", ATTR_DESC(coordinate_transformation_mode, AnyTraits<std::string>())},
+  {"cubic_coeff", ATTR_DESC(cubic_coeff_a, AnyTraits<float>())},
+  {"exclude_outside", ATTR_DESC(exclude_outside, AnyTraits<int32_t>())},
+  {"extrapolation_value", ATTR_DESC(extrapolation_value, AnyTraits<float>())},
+  {"mode", ATTR_DESC(mode, AnyTraits<std::string>())}};
+OUTPUT_MAP(Resize) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Resize, kNameResize, ADPT_DESC(Resize))
 
 // CropAndResize
 INPUT_MAP(CropAndResize) = {
@@ -153,4 +180,48 @@ INPUT_MAP(NonMaxSuppressionV3) = {{1, INPUT_DESC(boxes)},
 ATTR_MAP(NonMaxSuppressionV3) = {{"offset", ATTR_DESC(offset, AnyTraits<int>())}};
 OUTPUT_MAP(NonMaxSuppressionV3) = {{0, OUTPUT_DESC(selected_indices)}};
 REG_ADPT_DESC(NonMaxSuppressionV3, prim::kPrimNonMaxSuppressionV3->name(), ADPT_DESC(NonMaxSuppressionV3))
+
+// AdjustSaturation
+INPUT_MAP(AdjustSaturation) = {{1, INPUT_DESC(images)}, {2, INPUT_DESC(scale)}};
+ATTR_MAP(AdjustSaturation) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(AdjustSaturation) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(AdjustSaturation, prim::kPrimAdjustSaturation->name(), ADPT_DESC(AdjustSaturation));
+
+// AdjustHue
+INPUT_MAP(AdjustHue) = {{1, INPUT_DESC(images)}, {2, INPUT_DESC(delta)}};
+ATTR_MAP(AdjustHue) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(AdjustHue) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(AdjustHue, prim::kPrimAdjustHue->name(), ADPT_DESC(AdjustHue));
+
+// ExtractGlimpse
+INPUT_MAP(ExtractGlimpse) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(size)}, {3, INPUT_DESC(offsets)}};
+ATTR_MAP(ExtractGlimpse) = {{"noise", ATTR_DESC(noise, AnyTraits<std::string>())},
+                            {"normalized", ATTR_DESC(normalized, AnyTraits<bool>())},
+                            {"centered", ATTR_DESC(centered, AnyTraits<bool>())},
+                            {"uniform_noise", ATTR_DESC(uniform_noise, AnyTraits<bool>())}};
+OUTPUT_MAP(ExtractGlimpse) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(ExtractGlimpse, prim::kPrimExtractGlimpse->name(), ADPT_DESC(ExtractGlimpse));
+
+// ScaleAndTranslateGrad
+INPUT_MAP(ScaleAndTranslateGrad) = {
+  {1, INPUT_DESC(grads)}, {2, INPUT_DESC(original_image)}, {3, INPUT_DESC(scale)}, {4, INPUT_DESC(translation)}};
+ATTR_MAP(ScaleAndTranslateGrad) = {{"kernel_type", ATTR_DESC(kernel_type, AnyTraits<std::string>())},
+                                   {"antialias", ATTR_DESC(antialias, AnyTraits<bool>())}};
+OUTPUT_MAP(ScaleAndTranslateGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(ScaleAndTranslateGrad, prim::kPrimScaleAndTranslateGrad->name(), ADPT_DESC(ScaleAndTranslateGrad));
+
+// ResizeBicubicGrad
+INPUT_MAP(ResizeBicubicGrad) = {{1, INPUT_DESC(grads)}, {2, INPUT_DESC(original_image)}};
+ATTR_MAP(ResizeBicubicGrad) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())},
+                               {"half_pixel_centers", ATTR_DESC(half_pixel_centers, AnyTraits<bool>())}};
+OUTPUT_MAP(ResizeBicubicGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(ResizeBicubicGrad, prim::kPrimResizeBicubicGrad->name(), ADPT_DESC(ResizeBicubicGrad));
+
+// ScaleAndTranslate
+INPUT_MAP(ScaleAndTranslate) = {
+  {1, INPUT_DESC(images)}, {2, INPUT_DESC(size)}, {3, INPUT_DESC(scale)}, {4, INPUT_DESC(translation)}};
+ATTR_MAP(ScaleAndTranslate) = {{"kernel_type", ATTR_DESC(kernel_type, AnyTraits<std::string>())},
+                               {"antialias", ATTR_DESC(antialias, AnyTraits<bool>())}};
+OUTPUT_MAP(ScaleAndTranslate) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(ScaleAndTranslate, prim::kPrimScaleAndTranslate->name(), ADPT_DESC(ScaleAndTranslate));
 }  // namespace mindspore::transform
