@@ -12,8 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-import pytest
+import pytest=
 import numpy as np
+import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor, context
 from mindspore.common import dtype as mstype
@@ -58,6 +59,7 @@ def op_log_backward_testcase():
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_op_log_cpu():
     """
     Feature: Log cpu kernel
@@ -71,6 +73,7 @@ def test_op_log_cpu():
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_op_log_gpu():
     """
     Feature: Log gpu kernel
@@ -86,6 +89,7 @@ def test_op_log_gpu():
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_op_log_ascend():
     """
     Feature: Log ascend kernel

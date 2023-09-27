@@ -14,6 +14,7 @@
 # ============================================================================
 import pytest
 import numpy as np
+import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor, context
 from mindspore.ops import auto_generate as P
@@ -32,6 +33,7 @@ class CeluTEST(nn.Cell):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize("data_type", [np.float32, np.float16])
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_celu_op_cpu(data_type):
     """
     Feature: Celu cpu kernel
@@ -50,6 +52,7 @@ def test_celu_op_cpu(data_type):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.parametrize("data_type", [np.float32, np.float16])
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_celu_op_gpu(data_type):
     """
     Feature: Celu gpu kernel

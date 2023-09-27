@@ -13,12 +13,14 @@
 # limitations under the License.
 # ============================================================================
 import pytest
+import mindspore as ms
 import numpy as np
 import mindspore.nn as nn
 from mindspore import Tensor
 import mindspore.context as context
 from mindspore.common import dtype as mstype
 from mindspore.ops import auto_generate as P
+
 
 class CholeskyGradNet(nn.Cell):
     def __init__(self):
@@ -33,6 +35,7 @@ class CholeskyGradNet(nn.Cell):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_cholesky_grad_ascend():
     """
     Feature: Cholesky ascend kernel.

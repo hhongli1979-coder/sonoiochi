@@ -30,6 +30,7 @@ def relu_grad_func(dy, x):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_relu_grad():
     """
     Feature: Ops.
@@ -54,6 +55,7 @@ def test_relu_grad():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_relu_grad_vmap():
     """
     Feature: test vmap function.

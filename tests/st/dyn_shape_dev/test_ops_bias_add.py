@@ -24,6 +24,7 @@ from mindspore import ops
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 #@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 @pytest.mark.env_onecard
 def test_bias_add_4d():
     """
@@ -51,6 +52,7 @@ def test_bias_add_4d():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_bias_add_2d():
     """
     Feature: BiasAdd 2D.
@@ -77,6 +79,7 @@ def test_bias_add_2d():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_bias_add_3d():
     """
     Feature: BiasAdd 3D.
@@ -103,6 +106,7 @@ def test_bias_add_3d():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_bias_add_5d():
     """
     Feature: BiasAdd 5D.
@@ -129,6 +133,7 @@ def test_bias_add_5d():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_bias_add_backward():
     """
     Feature: BiasAdd Grad.
@@ -151,6 +156,7 @@ def test_bias_add_backward():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_bias_add_vmap():
     """
     Feature: biasadd vmap test.

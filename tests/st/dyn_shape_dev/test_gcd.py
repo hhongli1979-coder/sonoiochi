@@ -35,6 +35,7 @@ def gcd_backward_func(x1, x2):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_gcd_forward():
     """
     Feature: Ops.
@@ -54,6 +55,7 @@ def test_gcd_forward():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_gcd_backward():
     """
     Feature: Auto grad.
@@ -71,6 +73,7 @@ def test_gcd_backward():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_gcd_vmap():
     """
     Feature: test vmap function.

@@ -33,6 +33,7 @@ def round_backward_func(x):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_round():
     """
     Feature: Ops.
@@ -54,6 +55,7 @@ def test_round():
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_round_vmap():
     """
     Feature: test vmap function.

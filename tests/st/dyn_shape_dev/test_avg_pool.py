@@ -20,7 +20,6 @@ from mindspore import ops
 import mindspore as ms
 
 
-
 @ms.jit
 def avg_pool_forward_func(x):
     return ops.auto_generate.avg_pool(x, kernel_size=2, strides=2, pad_mode="VALID", data_format="NCHW")
@@ -36,6 +35,7 @@ def avg_pool_backward_func(x):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_avg_pool_forward():
     """
     Feature: Ops.
@@ -53,6 +53,7 @@ def test_avg_pool_forward():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_avg_pool_backward():
     """
     Feature: Auto grad.
@@ -70,6 +71,7 @@ def test_avg_pool_backward():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_avg_pool_vmap():
     """
     Feature: test vmap function.
