@@ -17,14 +17,24 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_MEMORY_ADAPTER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_ASCEND_MEMORY_ADAPTER_H_
 
+#include <pthread.h>
+
+#include <atomic>
 #include <algorithm>
 #include <mutex>
 #include <string>
 #include <memory>
+#include <tuple>
 #include <vector>
 #include <limits>
+
+#include "acl/acl.h"
+#include "runtime/kernel.h"
+#include "utils/dlopen_macro.h"
+#include "utils/hash_map.h"
 #include "utils/ms_context.h"
 #include "ir/anf.h"
+#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 
 namespace mindspore {
 namespace device {
@@ -58,6 +68,7 @@ class AscendMemAdapter {
 
  private:
   AscendMemAdapter() = default;
+
   struct MemoryBlock {
     MemoryBlock(void *ptr, const size_t size, const std::string &tag) {
       mem_ptr = ptr;
@@ -71,9 +82,8 @@ class AscendMemAdapter {
   };
 
   uint8_t *MallocFromRts(size_t size) const;
-  bool FreeToRts(void *devPtr) const;
+  bool FreeToRts(void *devPtr, const size_t size) const;
   size_t GetDeviceMemSizeFromContext() const;
-
   bool initialized_{false};
 
   // Support multi-thread.
