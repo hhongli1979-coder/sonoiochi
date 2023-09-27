@@ -870,8 +870,8 @@ class TensorData : public MetaTensorData {
     ret = ret && other.init_flag_ == init_flag_ && other.is_forward_output_ == is_forward_output_ &&
           /*other.id_.compare(id_) == 0 &&*/ other.graph_output_ == graph_output_ &&
           other.specialized_ == specialized_ && IsBaseShapePtr(other) && IsCastDtype(other) &&
-          other.padding_type_.compare(padding_type_) == 0 && other.compression_type_ == compression_type_ &&
-          other.quant_params_.size() == quant_params_.size() && other.tensor_name_.compare(tensor_name_) == 0;
+          other.compression_type_ == compression_type_ && other.quant_params_.size() == quant_params_.size() &&
+          other.tensor_name_.compare(tensor_name_) == 0;
     if (!ret) {
       return ret;
     }
@@ -902,7 +902,7 @@ class TensorData : public MetaTensorData {
  protected:
   std::string ToStringIntern() override {
     std::string ret = MetaTensorData::ToStringIntern();
-    ret += DESC(padding_type_) + DESC_STRING(is_forward_output_) + DESC_STRING(init_flag_) + DESC_STRING(graph_output_);
+    ret += DESC_STRING(is_forward_output_) + DESC_STRING(init_flag_) + DESC_STRING(graph_output_);
     ret +=
       DESC_TOSTRING(cast_dtype_) + DESC_TOSTRING(base_shape_ptr_) + DESC_STRING(compression_type_) + DESC(tensor_name_);
     for (size_t i = 0; i < quant_params_.size(); ++i) {
@@ -917,7 +917,6 @@ class TensorData : public MetaTensorData {
     id_ = tensor_ptr->id();
     graph_output_ = tensor_ptr->IsGraphOutput();
     base_shape_ptr_ = tensor_ptr->base_shape_ptr() == nullptr ? nullptr : tensor_ptr->base_shape_ptr()->Clone();
-    padding_type_ = tensor_ptr->padding_type();
     cast_dtype_ = (tensor_ptr->cast_dtype() == nullptr) ? nullptr : tensor_ptr->cast_dtype()->Clone();
     compression_type_ = tensor_ptr->compression_type();
     const std::vector<std::shared_ptr<mindspore::QuantizationParam>> &qp = tensor_ptr->quant_params();
@@ -945,7 +944,6 @@ class TensorData : public MetaTensorData {
   mindspore::abstract::BaseShapePtr base_shape_ptr_;
   // std::shared_ptr<Tensor> cache_tensor_ptr_{nullptr};
   // std::shared_ptr<Tensor> hashmap_tensor_ptr_{nullptr};
-  std::string padding_type_;
   mindspore::TypePtr cast_dtype_;
   // std::shared_ptr<DeviceEvent> device_event_{nullptr};
   // UserData user_data_;
