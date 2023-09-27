@@ -286,7 +286,7 @@ class NpuFloatNet(nn.Cell):
         self.shape_op = P.Shape()
         self.select = P.Select()
         self.less = P.Less()
-        self.cast = P.Cast()
+        self._cast = P.Cast()
         self.dtype = P.DType()
         self.reduce_sum = P.ReduceSum(keep_dims=True)
         self.sub = P.Sub()
@@ -301,9 +301,9 @@ class NpuFloatNet(nn.Cell):
         get_status = self.get_status(init)
         init = F.depend(init, get_status) # let reduce_sum depend on get_statusk
         flag_sum = self.reduce_sum(init, (0,))
-        base = self.cast(F.fill(self.dtype(res), self.shape_op(res), 0.0), self.dtype(flag_sum))
+        base = self._cast(F.fill(self.dtype(res), self.shape_op(res), 0.0), self.dtype(flag_sum))
         cond = self.less(base, flag_sum)
-        out = self.select(cond, self.cast(base, self.dtype(res)), res)
+        out = self.select(cond, self._cast(base, self.dtype(res)), res)
         return out
 
 

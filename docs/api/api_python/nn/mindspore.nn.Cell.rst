@@ -59,6 +59,11 @@
             - `Cell与参数 - 自定义Cell反向
               <https://mindspore.cn/tutorials/zh-CN/master/advanced/modules/layer.html#自定义cell反向>`_
 
+    .. py:method:: cast
+        :property:
+
+        返回mindspore.ops.Cast的对象实例。
+
     .. py:method:: cast_inputs(inputs, dst_type)
 
         将输入转换为指定类型。
