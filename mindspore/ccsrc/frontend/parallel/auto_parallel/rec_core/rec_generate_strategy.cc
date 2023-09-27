@@ -1757,7 +1757,7 @@ Dimensions CopyOutgoingOperatorInputStrategy(const std::vector<std::shared_ptr<O
       strategy = PrepareTransposeInputStrategy(ops, iter_ops, outgoing_op_index);
       return strategy;
     } else {
-      for (size_t k = 0; k < ops[iter_ops]->outputs_shape()[0].size(); ++k) {
+      for (size_t k = 0; k < ops[iter_ops]->inputs_shape()[0].size(); ++k) {
         strategy.push_back(ops[outgoing_op_index]->selected_strategy()->GetInputDim()[iter_op_inputs][k]);
       }
     }
@@ -1796,7 +1796,7 @@ Dimensions RecStrategyPropagator::GetDefaultStrategy(size_t i_op) {
 }
 
 bool StopPropAtOP(std::string op_type) {
-  const std::set<std::string> stop_at = {GATHERV2, ASSIGN, EXPAND_DIMS};
+  const std::set<std::string> stop_at = {GATHERV2, ASSIGN, EXPAND_DIMS, RESHAPE};
   return stop_at.find(op_type) != stop_at.end();
 }
 
