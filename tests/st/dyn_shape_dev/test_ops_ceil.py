@@ -35,6 +35,7 @@ def ceil_backward_func(x):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_ceil_forward():
     """
     Feature: Ops.
@@ -53,6 +54,7 @@ def test_ceil_forward():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_ceil_backward():
     """
     Feature: Auto grad.
@@ -71,6 +73,7 @@ def test_ceil_backward():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_ceil_vmap():
     """
     Feature: test vmap function.

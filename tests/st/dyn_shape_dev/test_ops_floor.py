@@ -34,6 +34,7 @@ def floor_backward_func(x):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_floor_forward():
     """
     Feature: Ops.
@@ -51,6 +52,7 @@ def test_floor_forward():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_floor_backward():
     """
     Feature: Auto grad.
@@ -68,6 +70,7 @@ def test_floor_backward():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_floor_vmap():
     """
     Feature: test vmap function.

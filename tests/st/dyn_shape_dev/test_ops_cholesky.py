@@ -14,6 +14,7 @@
 # ============================================================================
 import pytest
 
+import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 import mindspore.context as context
@@ -33,6 +34,7 @@ class CholeskyNet(nn.Cell):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_cholesky_cpu():
     """
     Feature: Cholesky cpu kernel.
@@ -49,6 +51,7 @@ def test_cholesky_cpu():
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_cholesky_gpu():
     """
     Feature: Cholesky gpu kernel.

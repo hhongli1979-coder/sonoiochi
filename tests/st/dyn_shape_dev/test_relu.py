@@ -34,6 +34,7 @@ def relu_backward_func(x):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_relu():
     """
     Feature: Ops.
@@ -61,6 +62,7 @@ def test_relu():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_relu_vmap():
     """
     Feature: test vmap function.

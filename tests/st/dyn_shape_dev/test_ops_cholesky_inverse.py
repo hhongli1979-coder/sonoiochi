@@ -13,12 +13,14 @@
 # limitations under the License.
 # ============================================================================
 import pytest
+import mindspore as ms
 import numpy as np
 import mindspore.nn as nn
 from mindspore import Tensor
 import mindspore.context as context
 from mindspore.ops import auto_generate as P
 from mindspore.common import dtype as mstype
+
 
 class CholeskyInverseNet(nn.Cell):
     def __init__(self, upper):
@@ -28,9 +30,11 @@ class CholeskyInverseNet(nn.Cell):
     def construct(self, x):
         return self.cholesky_inverse(x)
 
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_cholesky_inverse_cpu():
     """
     Feature: Test cholesky_inverse cpu kernel.
@@ -49,6 +53,7 @@ def test_cholesky_inverse_cpu():
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_cholesky_inverse_gpu():
     """
     Feature: Test cholesky_inverse gpu kernel.

@@ -29,6 +29,7 @@ def sigmoid_grad_backward_func(y, dy):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_sigmoid_grad_forward():
     """
     Feature: Ops.
@@ -47,6 +48,7 @@ def test_sigmoid_grad_forward():
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_sigmoid_grad_backward():
     """
     Feature: Ops.

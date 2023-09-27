@@ -32,6 +32,7 @@ class AngleTEST(nn.Cell):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu_training
 @pytest.mark.parametrize("data_type", [np.complex64, np.complex128])
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 def test_Angle_op_cpu(data_type):
     """
     Feature: Angle cpu kernel
