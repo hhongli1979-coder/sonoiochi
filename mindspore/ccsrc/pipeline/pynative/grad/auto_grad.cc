@@ -654,7 +654,7 @@ bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
   (void)ad_param()->variable_adjoint_set_.insert(variable_adjoint);
   SetGradMetaData(grad_param->op_grad_info->out_value, variable_adjoint);
 
-  if (enable_async_) {
+  if (is_multi_thread_on_ && enable_async_) {
     UpdateNextEdgesAsync(variable_adjoint, outputs, grad_param);
   } else {
     UpdateNextEdges(variable_adjoint, outputs, grad_param->op_grad_info->input_value,
@@ -1459,7 +1459,7 @@ void AutoGradCellImpl::UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePt
       new_din->set_abstract(PyNativeAlgo::Common::SetAbstractValueToAnyValue(abs_seq->elements()[i]));
       if (din == fn->fake_dout()) {
         // The new_din's index input is fn->fake_dout()
-        LazyAddUser(fn->fake_dout(), new_din, 1);
+        AddUser(fn->fake_dout(), new_din, 1);
       }
       // Add next edge to fn
       UpdateNextEdge(fn, new_din, sub_value, abs_seq->elements()[i]);
@@ -1650,7 +1650,7 @@ AnfNodePtr AutoGradCellImpl::TraceShape(const FunctionNodePtr &fn, const ValuePt
     auto new_din = ad_param()->tape_->FuncGraph::NewCNode(inputs);
     new_din->set_abstract(out_abs);
     if (index != -1) {
-      LazyAddUser(fn->fake_dout(), new_din, index);
+      AddUser(fn->fake_dout(), new_din, index);
     }
     return new_din;
   }

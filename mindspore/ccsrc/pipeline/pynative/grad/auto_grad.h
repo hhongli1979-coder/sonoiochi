@@ -253,6 +253,7 @@ class AutoGradCellImpl {
   AsyncHqueuePtr assist_queue_{nullptr};
   bool enable_async_{false};
   std::string device_target_;
+  bool is_multi_thread_on_{false};
 };
 using AutoGradCellImplPtr = std::shared_ptr<AutoGradCellImpl>;
 
