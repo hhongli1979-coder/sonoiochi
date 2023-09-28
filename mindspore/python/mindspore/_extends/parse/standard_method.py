@@ -752,6 +752,42 @@ def flatten(x, order='C', *, start_dim=0, end_dim=-1):
     return F.flatten(x, order, start_dim=start_dim, end_dim=end_dim)
 
 
+def unflatten(x, axis, unflattened_size):
+    r"""
+    Unflatten a tensor dim according to `axis` and `unflattened_size`.
+
+    Args:
+        x (Tensor): Input tensor.
+        axis (int): specifies the dimension of the input Tensor to be unflattened.
+        unflattened_size (Union(tuple[int], list[int])): the new shape of the unflattened dimension of
+            the Tensor and it can be a tuple of ints or a list of ints. The product of `unflattened_size`
+            must equal to input_shape[axis].
+
+    Returns:
+        Tensor that has been unflattend.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Raises:
+        TypeError: If `axis` is not int.
+        TypeError: If `unflattened_size` is neither tuple of ints nor list of ints.
+        TypeError: The product of `unflattened_size` does not equal to input_shape[axis].
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor
+        >>> import numpy as np
+        >>> x = Tensor(np.arange(0, 100).reshape(2, 10, 5), mindspore.float32)
+        >>> output = x.unflatten(1, (2, 5))
+        >>> print(f"before unflatten the input shape is {x.shape}")
+        before unflatten the input shape is  (2, 10, 5)
+        >>> print(f"after unflatten the output shape is {output.shape}")
+        after unflatten the output shape is (2, 2, 5, 5)
+    """
+    return F.unflatten(x, axis=axis, unflattened_size=unflattened_size)
+
+
 def scatter(self, axis, index, src):
     """
     Update the value in `src` to tensor according to the specified index.
