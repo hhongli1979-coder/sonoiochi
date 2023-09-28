@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -108,6 +108,10 @@ bool AnfNode::interpret_internal_type() { return interpret_flags_[kInterpretInte
 void AnfNode::set_interpret_internal_type(const bool &interpret_internal_type) {
   interpret_flags_[kInterpretInternalType] = interpret_internal_type;
 }
+
+bool AnfNode::is_adapter_tensor() const { return is_adapter_tensor_; }
+
+void AnfNode::set_is_adapter_tensor(const bool &is_adapter_tensor) { is_adapter_tensor_ = is_adapter_tensor; }
 
 const AbstractBasePtr &AnfNode::abstract() const {
   // cppcheck-suppress unreadVariable

@@ -1220,6 +1220,17 @@ class Parser:
                              f"but got {subclass_instance}.")
         return super(target_father_class, subclass_instance)
 
+    def is_adapter_tensor(self, var: str):
+        """Check if is adapter tensor."""
+        if var in self.global_namespace:
+            logger.debug(f"Found '{var}' in global_namespace {self.global_namespace.__str__()}.")
+            value = self.global_namespace[var]
+            logger.debug(f"value: '{value}'")
+            if ms_adapter_registry.is_registered and value == ms_adapter_registry.tensor:
+                logger.debug(f"value: '{value}' is adapter tensor.")
+                return True
+        return False
+
     def get_jit_comments(self, start_lineno, end_lineno):
         """
         Get the comments at the location, starting with '# @jit'.
