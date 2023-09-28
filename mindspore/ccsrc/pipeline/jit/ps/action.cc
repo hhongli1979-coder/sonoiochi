@@ -610,7 +610,7 @@ bool GraphReusingAction(const ResourcePtr &resource) {
   }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  static const bool enable_ge = context->backend_policy() == "ge";
+  const bool enable_ge = context->backend_policy() == "ge";
   context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   if (cell_reused) {
     const auto cell_reuse_level = enable_ge ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
@@ -1045,7 +1045,7 @@ bool HasIncorporateCallNode(const CNodePtr &cnode) {
     auto input0 = cnode->input(0);
     if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
         IsValueNode<FuncGraph>(input0)) {
-      if (IsCellReuse(input0) && common::IsEnableRefMode()) {
+      if (IsCellReuse(input0) && IsEnableRefMode()) {
         MS_LOG(INFO) << "Use cell reuse when enable ge mode: " << cnode->DebugString();
         return true;
       }

@@ -56,7 +56,7 @@ enum class RefModeFlag {
   kRefModeNone,
   kRefModeVariable,  // Only Variables will be treated as RefData
   kRefModeAll,       // All Parameter including Variables and Constants will be treated as RefData
-  kRefModeEnv        // depend on MS_ENABLE_REF_MODE, when it's 1, ref mode type will be kRefModeAll
+  kRefModeEnv        // depend on REF_MODE, default value is on, ref mode type will be kRefModeAll
 };
 constexpr char kGraphFlagHasGetNext[] = "graph_has_getnext";
 
@@ -98,7 +98,7 @@ class DfGraphConvertor {
       : anf_graph_(anf_graph), extra_variables_names_(extra_variables_names), phase_prefix_(phase_prefix) {
     MS_EXCEPTION_IF_NULL(anf_graph);
     if (ref_mode_type == RefModeFlag::kRefModeEnv) {
-      ref_mode_ = common::IsEnableRefMode();
+      ref_mode_ = IsEnableRefMode();
       ref_mode_type_ = RefModeFlag::kRefModeAll;
     } else {
       ref_mode_ = (ref_mode_type != RefModeFlag::kRefModeNone);
@@ -291,6 +291,12 @@ class DfGraphConvertor {
   void SetGraphOutputs(bool is_main_graph = false);
   std::vector<OutHandler> GetInputHandles(const AnfNodePtr &node, const AnfNodePtr &input);
   void FillEmptyInputsWithNoInputOp(std::vector<Operator> *);
+  bool IsDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt, int *ge_input_size,
+                                       mindspore::HashMap<int, int> *ge_input_to_ms_input);
+  void SetDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt, const CNodePtr &node,
+                                        const std::vector<AnfNodePtr> &inputs, const int &ge_input_size,
+                                        const mindspore::HashMap<int, int> &ge_input_to_ms_input,
+                                        std::vector<int64_t> *dyn_input_sizes);
 
   // Identity Optimization
   void IdentityOptimization();

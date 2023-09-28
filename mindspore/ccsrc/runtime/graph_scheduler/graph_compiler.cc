@@ -100,6 +100,11 @@ bool EnableBackendCompileCache(const FuncGraphPtr &func_graph, const device::Dev
   if (device_type != device::DeviceType::kAscend) {
     return false;
   }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->CellReuseLevel() != CellReuseLevel::kNoCellReuse) {
+    return false;
+  }
   return true;
 }
 
@@ -508,7 +513,7 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
   session_->SetInputNodeUsage(kernel_graph, manager);
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->backend_policy() == "ge" && device_context->GetDeviceType() == device::DeviceType::kAscend &&
-      !common::IsEnableRefMode()) {
+      !IsEnableRefMode()) {
     MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
     if (!device_context->graph_executor_->CompileGraph(kernel_graph, {})) {
       MS_LOG(EXCEPTION) << "Compile kernel_graph failed: " << kernel_graph->graph_id();

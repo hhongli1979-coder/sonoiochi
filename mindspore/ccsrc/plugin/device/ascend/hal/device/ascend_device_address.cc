@@ -22,6 +22,7 @@
 #include <algorithm>
 #include "runtime/mem.h"
 #include "acl/acl_rt.h"
+#include "pybind_api/gil_scoped_long_running.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/kernel_runtime.h"
 #include "runtime/device/memory_manager.h"
@@ -42,6 +43,7 @@
 #include "debug/tensor_load.h"
 #endif
 
+namespace py = pybind11;
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -194,6 +196,17 @@ void AscendDeviceAddress::SyncStream() const {
   MS_LOG(DEBUG) << "SyncStream Finish!";
 }
 
+bool AscendDeviceAddress::SyncStream(size_t stream_id) const {
+  const auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  MS_EXCEPTION_IF_NULL(stream);
+  BindDevice();
+  if (!AscendStreamMng::GetInstance().SyncStream(stream)) {
+    MS_LOG(ERROR) << "Sync default stream failed.";
+    return false;
+  }
+  return true;
+}
+
 bool AscendDeviceAddress::CopyDeviceToHost(void *dst, const void *src, size_t size, bool async,
                                            size_t stream_id) const {
   return CopyBetweenHostDevice(dst, src, size, async, stream_id, false);
@@ -225,7 +238,7 @@ bool AscendDeviceAddress::DeviceToFileDirectly(void *ptr, size_t size, const std
     size_t write_size = (i == count - 1) ? (size % buf_size) : buf_size;
     DeviceToDevice(dargs, static_cast<uint8_t *>(ptr) + ptr_offset, write_size, stream_id);
     size_t w_size = write(nvme_fd, buf, write_size);
-    if (w_size != write_size) {
+    if (w_size != write_size || !SyncStream(stream_id)) {
       MS_LOG(ERROR) << "Write file failed, file name:" << file_name << ", size:" << size;
       close(nvme_fd);
       return false;
@@ -258,7 +271,7 @@ bool AscendDeviceAddress::FileToDeviceDirectly(void *ptr, size_t size, const std
     size_t ptr_offset = i * buf_size;
     size_t read_size = (i == count - 1) ? (size % buf_size) : buf_size;
     size_t r_size = read(nvme_fd, buf, read_size);
-    if (r_size != read_size) {
+    if (r_size != read_size || !SyncStream(stream_id)) {
       MS_LOG(ERROR) << "Read file failed, file name:" << file_name << ", size:" << size;
       close(nvme_fd);
       return false;
@@ -266,11 +279,6 @@ bool AscendDeviceAddress::FileToDeviceDirectly(void *ptr, size_t size, const std
     DeviceToDevice(static_cast<uint8_t *>(ptr) + ptr_offset, dargs, read_size, stream_id);
   }
   close(nvme_fd);
-  auto res = unlink(file_name.c_str());
-  if (res != 0) {
-    MS_LOG(ERROR) << "Delete file failed, file name:" << file_name;
-  }
-  storage_info_.file_name_ = "";
   return true;
 #else
   return false;
@@ -397,8 +405,8 @@ std::shared_ptr<LaunchTransData> AscendDeviceAddress::CreateLaunchTransData(cons
   if (format_ == kOpFormat_FRAC_Z) {
     groups = GetGroupsWithCache();
   }
-  auto launch_trans_data = std::make_shared<LaunchTransData>(stream, static_cast<uint8_t *>(ptr_), type_id_, size_,
-                                                             ori_format, dst_format, host_shape, groups);
+  auto launch_trans_data =
+    std::make_shared<LaunchTransData>(stream, type_id_, size_, ori_format, dst_format, host_shape, groups);
   MS_EXCEPTION_IF_NULL(launch_trans_data);
   return launch_trans_data;
 }
@@ -414,12 +422,15 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const
   }
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   // launch transdata
+  GilReleaseWithCheck release_gil;
+  launch_transdata_->SetInputAddr(ptr_);
   launch_transdata_->LaunchOpKernel();
   SyncStream();
   auto output_addr_vec = launch_transdata_->GetKernelOutputAddr();
   if (output_addr_vec.size() != 1) {
     launch_transdata_->FreeDeviceMem();
-    MS_LOG(EXCEPTION) << "Launch transdata outputs should have only one output";
+    MS_LOG(EXCEPTION) << "Launch transdata outputs should have only one output, actual output size: "
+                      << output_addr_vec.size();
   }
   if (type_id_ == type) {
     SyncMemory(host_ptr, output_addr_vec[0], size, ACL_MEMCPY_DEVICE_TO_HOST);
@@ -432,12 +443,10 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const
     if (!sync_ok) {
       MS_LOG(ERROR) << "Trans data type failed.";
       launch_transdata_->FreeDeviceMem();
-      launch_transdata_ = nullptr;
       return false;
     }
   }
   launch_transdata_->FreeDeviceMem();
-  launch_transdata_ = nullptr;
   return sync_ok;
 }
 
