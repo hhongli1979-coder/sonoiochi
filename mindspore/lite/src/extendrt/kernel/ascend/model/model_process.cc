@@ -460,18 +460,14 @@ bool ModelProcess::CreateDataBuffer(void **data_mem_buffer, size_t buffer_size, 
   auto data_buffer = aclCreateDataBuffer(*data_mem_buffer, buffer_size);
   if (data_buffer == nullptr) {
     MS_LOG(ERROR) << "Create Data Buffer failed";
-    if (data_mem_buffer != nullptr) {
-      free_data_buffer(*data_mem_buffer);
-    }
+    free_data_buffer(*data_mem_buffer);
     aclDestroyDataBuffer(data_buffer);
     return false;
   }
   ret = aclmdlAddDatasetBuffer(dataset, data_buffer);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "add data buffer failed";
-    if (data_mem_buffer != nullptr) {
-      free_data_buffer(*data_mem_buffer);
-    }
+    free_data_buffer(*data_mem_buffer);
     aclDestroyDataBuffer(data_buffer);
     return false;
   }
