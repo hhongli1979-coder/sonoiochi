@@ -21,6 +21,117 @@
 #include "transform/acl_ir/acl_convert.h"
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
+#include "acl/acl.h"
+#include "acl/acl_mdl.h"
+
+namespace {
+/*
+1. contents of acl dump config file `acl.json`
+```json
+{
+  "dump": {
+    "dump_list": [],
+    "dump_path": "/tmp/acl_data_dump",
+    "dump_mode": "all",
+    "dump_op_switch": "on"
+  }
+}
+```
+
+2. set dump env var
+```bash
+export ACL_DUMP_CONFIG=/xxx/acl.json
+```
+
+3. convert acl dump data to numpy
+```bash
+${HOME}/Ascend/CANN-6.3/tools/operator_cmp/compare/msaccucmp.py convert -d data/20230520102032/0/xxx/0/ \
+  -out /tmp/npy_acl_data
+```
+
+4. write a python script file `print_data.py` to display npy data file
+```python
+import sys
+import numpy as np
+
+if len(sys.argv) < 2:
+    print(f"Usage: sys.argv[0] npy_file1 npy_file2 ...")
+
+for npy_file in sys.argv[1:]:
+    data = np.load(npy_file)
+    print(f'content of file {npy_file}:')
+    print(f'dtype: {data.dtype}, shape: {data.shape}')
+    print(data)
+    print("")
+```
+
+5. display contents of numpy data files
+```bash
+python3 print_data.py /tmp/npy_acl_data/xxx*.npy
+```
+*/
+
+bool g_acl_initialized = false;
+std::mutex g_acl_init_mutex;
+
+void InitializeAcl() {
+  std::lock_guard<std::mutex> lock(g_acl_init_mutex);
+  if (g_acl_initialized) {
+    return;
+  }
+
+  if (aclInit(nullptr) != ACL_ERROR_NONE) {
+    MS_LOG(WARNING) << "Call aclInit failed";
+  } else {
+    MS_LOG(WARNING) << "Call aclInit successfully";
+  }
+  g_acl_initialized = true;
+}
+
+class AclDumper {
+ public:
+  AclDumper(AclDumper const &) = delete;             // disable copy constructor
+  AclDumper &operator=(AclDumper const &) = delete;  // disable assignment operator
+
+  // constructor
+  AclDumper() {
+    // acl dump config environment var definition
+    const char *env_acl_dump_cfg = "ACL_DUMP_CONFIG";
+    acl_dump_config_ = ::mindspore::common::GetEnv(env_acl_dump_cfg);
+    if (acl_dump_config_.empty()) {
+      return;
+    }
+
+    // 注意: 在调用 aclmdlInitDump 之前需要调用 aclInit,否则dump不生效,而当前框架从未执行过aclInit,因此这里调用一次
+    InitializeAcl();
+
+    if (aclmdlInitDump() != ACL_ERROR_NONE) {
+      acl_dump_config_ = "";
+      MS_LOG(WARNING) << "Call aclmdlInitDump failed";
+    }
+  }
+
+  // destructor
+  ~AclDumper() {
+    if (acl_dump_config_.empty()) {
+      return;
+    }
+    if (aclmdlFinalizeDump() != ACL_ERROR_NONE) {
+      MS_LOG(WARNING) << "Call aclmdlFinalizeDump failed";
+    }
+  }
+
+  // set dump
+  void SetDump() {
+    if (aclmdlSetDump(acl_dump_config_.c_str()) != ACL_ERROR_NONE) {
+      MS_LOG(WARNING) << "Call aclmdlSetDump '" << acl_dump_config_ << "` failed";
+    }
+  }
+
+ private:
+  std::string acl_dump_config_ = "";
+};
+}  // namespace
 
 namespace mindspore {
 namespace transform {
@@ -176,6 +287,9 @@ void AclRunner::Run(void *stream_ptr, bool is_sync) {
       MS_LOG(EXCEPTION) << "Acl dump graph failed!";
     }
   }
+
+  AclDumper acl_dumper;
+  acl_dumper.SetDump();
 
   MS_LOG(DEBUG) << "Start aclopCompileAndExecute of op_type: " << op_type_;
   if (is_sync) {
