@@ -33,6 +33,7 @@
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/cluster/cluster_context.h"
 #include "include/backend/distributed/ps/ps_context.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 #endif
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/utils/config_manager.h"
@@ -92,6 +93,7 @@ std::string GetCompileCacheDir() {
 std::string GetGraphCacheDir() { return GetCompileCacheDir() + "/" + kGraphCacheSubDir; }
 
 std::string GetRole() {
+  std::string role;
 #if defined(__linux__) && defined(WITH_BACKEND)
   if (distributed::cluster::ClusterContext::instance()->initialized()) {
     auto node = distributed::cluster::ClusterContext::instance()->node();
@@ -99,10 +101,15 @@ std::string GetRole() {
     const auto &cluster_ctx = distributed::cluster::ClusterContext::instance();
     MS_EXCEPTION_IF_NULL(cluster_ctx);
     MS_LOG(INFO) << "Cluster is initialized. This node role is " << cluster_ctx->node_role();
-    return cluster_ctx->node_role();
+    role = cluster_ctx->node_role();
+  }
+  auto collective_mng = distributed::collective::CollectiveManager::instance();
+  MS_EXCEPTION_IF_NULL(collective_mng);
+  if (collective_mng->Initialize()) {
+    role += std::to_string(collective_mng->GetRankId());
   }
 #endif
-  return "";
+  return role;
 }
 
 std::string GetCompileCachePath(size_t idx) {
