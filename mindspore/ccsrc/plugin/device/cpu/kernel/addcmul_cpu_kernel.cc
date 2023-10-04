@@ -21,6 +21,7 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+#include <complex>
 #include "plugin/device/cpu/kernel/addcmul_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32/mul_fp32.h"
@@ -32,9 +33,12 @@ namespace {
 #define F16 kNumberTypeFloat16
 #define U8 kNumberTypeUInt8
 #define I8 kNumberTypeInt8
+#define I16 kNumberTypeInt16
 #define I32 kNumberTypeInt32
 #define I64 kNumberTypeInt64
 #define F64 kNumberTypeFloat64
+#define C64 kNumberTypeComplex64
+#define C128 kNumberTypeComplex128
 const size_t kOutputNum = 1;
 const size_t kInputNum = 4;
 const size_t kInputData = 0;
@@ -91,7 +95,7 @@ bool AddcmulCpuKernelMod::AddcmulCheck(const std::vector<AddressPtr> &inputs, co
     return AddcmulCompute<T, int8_t>(inputs, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the type of 'x' should be float16, float32, float64, int8, uint8, int32, int64, "
+                      << "', the type of 'value' should be float16, float32, float64, int8, uint8, int32, int64, "
                          "but got "
                       << TypeIdLabel(dtype_value_);
   }
@@ -108,7 +112,7 @@ bool AddcmulCpuKernelMod::AddcmulCompute(const std::vector<AddressPtr> &inputs,
   auto *output = static_cast<T1 *>(outputs[kOutputData]->addr);
 
   if ((inputx_shape_size_ + inputy_shape_size_ + value_shape_size_ + data_shape_size_) == 0) {
-    output[0] = input1[0] * input2[0] * static_cast<T1>(input3[0]) + input0[0];
+    output[0] = input1[0] * input2[0] * static_cast<T1>(static_cast<double>(input3[0])) + input0[0];
   } else {
     MultipleBroadcastIterator multi_broadcast_iterator({input_shape0_, input_shape1_, input_shape2_, input_shape3_},
                                                        output_shape_);
@@ -118,7 +122,7 @@ bool AddcmulCpuKernelMod::AddcmulCompute(const std::vector<AddressPtr> &inputs,
       iter.SetPos(start);
       for (size_t i = start; i < end; i++) {
         output[i] = input1[iter.GetInputPos(kIndex1)] * input2[iter.GetInputPos(kIndex2)] *
-                      static_cast<T1>(input3[iter.GetInputPos(kIndex3)]) +
+                      static_cast<T1>(static_cast<double>(input3[iter.GetInputPos(kIndex3)])) +
                     input0[iter.GetInputPos(kIndex0)];
         iter.GenNextPos();
       }
@@ -151,10 +155,16 @@ bool AddcmulCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
     return AddcmulCheck<uint8_t>(inputs, outputs);
   } else if (dtype_ == kNumberTypeInt8) {
     return AddcmulCheck<int8_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeInt16) {
+    return AddcmulCheck<int16_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex64) {
+    return AddcmulCheck<std::complex<float>>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex128) {
+    return AddcmulCheck<std::complex<double>>(inputs, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the type of 'x' should be float16, float32, float64, int8, uint8,int32, int64, "
-                         "but got "
+                      << "', the type of 'x' should be float16, float32, float64, int8, uint8, int16, int32, int64, "
+                         "complex64, complex128, but got "
                       << TypeIdLabel(dtype_);
   }
 }
@@ -209,7 +219,28 @@ std::vector<KernelAttr> AddcmulCpuKernelMod::GetOpSupport() {
     KernelAttr().AddInputAttr(I8).AddInputAttr(I8).AddInputAttr(I8).AddInputAttr(I32).AddOutputAttr(I8),
     KernelAttr().AddInputAttr(I8).AddInputAttr(I8).AddInputAttr(I8).AddInputAttr(U8).AddOutputAttr(I8),
     KernelAttr().AddInputAttr(I8).AddInputAttr(I8).AddInputAttr(I8).AddInputAttr(F64).AddOutputAttr(I8),
-    KernelAttr().AddInputAttr(I8).AddInputAttr(I8).AddInputAttr(I8).AddInputAttr(F32).AddOutputAttr(I8)};
+    KernelAttr().AddInputAttr(I8).AddInputAttr(I8).AddInputAttr(I8).AddInputAttr(I64).AddOutputAttr(I8),
+    KernelAttr().AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(F16).AddOutputAttr(I16),
+    KernelAttr().AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(F32).AddOutputAttr(I16),
+    KernelAttr().AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(I8).AddOutputAttr(I16),
+    KernelAttr().AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(I32).AddOutputAttr(I16),
+    KernelAttr().AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(U8).AddOutputAttr(I16),
+    KernelAttr().AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(F64).AddOutputAttr(I16),
+    KernelAttr().AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(I16).AddInputAttr(I64).AddOutputAttr(I16),
+    KernelAttr().AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(F16).AddOutputAttr(C64),
+    KernelAttr().AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(F32).AddOutputAttr(C64),
+    KernelAttr().AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(I8).AddOutputAttr(C64),
+    KernelAttr().AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(I32).AddOutputAttr(C64),
+    KernelAttr().AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(U8).AddOutputAttr(C64),
+    KernelAttr().AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(F64).AddOutputAttr(C64),
+    KernelAttr().AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(C64).AddInputAttr(I64).AddOutputAttr(C64),
+    KernelAttr().AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(F16).AddOutputAttr(C128),
+    KernelAttr().AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(F32).AddOutputAttr(C128),
+    KernelAttr().AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(I8).AddOutputAttr(C128),
+    KernelAttr().AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(I32).AddOutputAttr(C128),
+    KernelAttr().AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(U8).AddOutputAttr(C128),
+    KernelAttr().AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(F64).AddOutputAttr(C128),
+    KernelAttr().AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(C128).AddInputAttr(I64).AddOutputAttr(C128)};
   return kernel_attr_list;
 }
 

@@ -15,6 +15,7 @@
  */
 #include <vector>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/addcdiv_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 
 // Broadcast comparison
 __device__ __forceinline__ int64_t Index(const int64_t &index, const int64_t &dim) { return dim == 1 ? 0 : index; }
@@ -25,13 +26,32 @@ __global__ void Addcdiv_all_same(const half *input_data, const half *x1, const h
     output[pos] = input_data[pos] + value[pos] * x1[pos] / x2[pos];
   }
 }
+
+
+// template <typename T, typename VT>
+// __global__ void Addcdiv_all_same(const T *input_data, const T *x1, const T *x2, const VT *value, T *output,
+//                                  const int64_t size) {
+//   for (int64_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
+//     output[pos] = static_cast<T>(input_data[pos] + value[pos] * x1[pos] / x2[pos]);
+//   }
+// }
+
 template <typename T, typename VT>
 __global__ void Addcdiv_all_same(const T *input_data, const T *x1, const T *x2, const VT *value, T *output,
                                  const int64_t size) {
-  for (int64_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
-    output[pos] = static_cast<T>(input_data[pos] + value[pos] * x1[pos] / x2[pos]);
+  if constexpr ((std::is_same<T, Complex<float>>::value) || (std::is_same<T, Complex<double>>::value)) {
+    for (int64_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
+      auto real_result = input_data[pos].real() + value[pos] * x1[pos].real() / x2[pos].real();
+      auto imag_result = input_data[pos].imag() + value[pos] * x1[pos].imag() / x2[pos].imag();
+      output[pos] = T(real_result, imag_result);
+    }
+  } else {
+    for (int64_t pos = blockIdx.x * blockDim.x + threadIdx.x; pos < size; pos += blockDim.x * gridDim.x) {
+      output[pos] = input_data[pos] + value[pos] * x1[pos] / x2[pos];
+    }
   }
 }
+
 template <typename T>
 __global__ void Addcdiv_all_same(const T *input_data, const T *x1, const T *x2, const half *value, T *output,
                                  const int64_t size) {
@@ -739,3 +759,48 @@ template CUDA_LIB_EXPORT cudaError_t CalAddcdiv<int64_t, int>(
   const std::vector<int64_t> &input_data_dims, const std::vector<int64_t> &x1_dims, const std::vector<int64_t> &x2_dims,
   const std::vector<int64_t> &value_dims, const std::vector<int64_t> &output_dims, const int64_t *input_data,
   const int64_t *x1, const int64_t *x2, const int *y, int64_t *output, const uint32_t &device_id, cudaStream_t stream);
+
+
+template <typename T>
+using Complex = mindspore::utils::Complex<T>;
+template CUDA_LIB_EXPORT cudaError_t CalAddcdiv<Complex<float>, half>(
+  const std::vector<int64_t> &input_data_dims, const std::vector<int64_t> &x1_dims, const std::vector<int64_t> &x2_dims,
+  const std::vector<int64_t> &value_dims, const std::vector<int64_t> &output_dims, const half *input_data,
+  const Complex<float> *x1, const Complex<float> *x2, const half *value, Complex<float> *output, const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT cudaError_t CalAddcdiv<Complex<float>, double>(
+  const std::vector<int64_t> &input_data_dims, const std::vector<int64_t> &x1_dims, const std::vector<int64_t> &x2_dims,
+  const std::vector<int64_t> &value_dims, const std::vector<int64_t> &output_dims, const Complex<float> *input_data,
+  const Complex<float> *x1, const Complex<float> *x2, const double *value, Complex<float> *output, const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT cudaError_t CalAddcdiv<Complex<float>, float>(
+  const std::vector<int64_t> &input_data_dims, const std::vector<int64_t> &x1_dims, const std::vector<int64_t> &x2_dims,
+  const std::vector<int64_t> &value_dims, const std::vector<int64_t> &output_dims, const half *input_data,
+  const Complex<float> *x1, const Complex<float> *x2, const float *value, Complex<float> *output, const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT cudaError_t CalAddcdiv<Complex<float>, int>(
+  const std::vector<int64_t> &input_data_dims, const std::vector<int64_t> &x1_dims, const std::vector<int64_t> &x2_dims,
+  const std::vector<int64_t> &value_dims, const std::vector<int64_t> &output_dims, const Complex<float> *input_data,
+  const Complex<float> *x1, const Complex<float> *x2, const int *value, Complex<float> *output, const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT cudaError_t CalAddcdiv<Complex<float>, int64_t>(
+  const std::vector<int64_t> &input_data_dims, const std::vector<int64_t> &x1_dims, const std::vector<int64_t> &x2_dims,
+  const std::vector<int64_t> &value_dims, const std::vector<int64_t> &output_dims, const Complex<float> *input_data,
+  const Complex<float> *x1, const Complex<float> *x2, const int64_t *value, Complex<float> *output, const uint32_t &device_id, cudaStream_t stream);
+
+template CUDA_LIB_EXPORT cudaError_t CalAddcdiv<Complex<double>, half>(
+  const std::vector<int64_t> &input_data_dims, const std::vector<int64_t> &x1_dims, const std::vector<int64_t> &x2_dims,
+  const std::vector<int64_t> &value_dims, const std::vector<int64_t> &output_dims, const Complex<double> *input_data,
+  const Complex<double> *x1, const Complex<double> *x2, const Complex<double> *value, Complex<double> *output, const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT cudaError_t CalAddcdiv<Complex<double>, double>(
+  const std::vector<int64_t> &input_data_dims, const std::vector<int64_t> &x1_dims, const std::vector<int64_t> &x2_dims,
+  const std::vector<int64_t> &value_dims, const std::vector<int64_t> &output_dims, const Complex<double> *input_data,
+  const Complex<double> *x1, const Complex<double> *x2, const double *value, Complex<double> *output, const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT cudaError_t CalAddcdiv<Complex<double>, float>(
+  const std::vector<int64_t> &input_data_dims, const std::vector<int64_t> &x1_dims, const std::vector<int64_t> &x2_dims,
+  const std::vector<int64_t> &value_dims, const std::vector<int64_t> &output_dims, const Complex<double> *input_data,
+  const Complex<double> *x1, const Complex<double> *x2, const float *value, Complex<double> *output, const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT cudaError_t CalAddcdiv<Complex<double>, int>(
+  const std::vector<int64_t> &input_data_dims, const std::vector<int64_t> &x1_dims, const std::vector<int64_t> &x2_dims,
+  const std::vector<int64_t> &value_dims, const std::vector<int64_t> &output_dims, const Complex<double> *input_data,
+  const Complex<double> *x1, const Complex<double> *x2, const int *value, Complex<double> *output, const uint32_t &device_id, cudaStream_t stream);
+template CUDA_LIB_EXPORT cudaError_t CalAddcdiv<Complex<double>, int64_t>(
+  const std::vector<int64_t> &input_data_dims, const std::vector<int64_t> &x1_dims, const std::vector<int64_t> &x2_dims,
+  const std::vector<int64_t> &value_dims, const std::vector<int64_t> &output_dims, const Complex<double> *input_data,
+  const Complex<double> *x1, const Complex<double> *x2, const int64_t *value, Complex<double> *output, const uint32_t &device_id, cudaStream_t stream);

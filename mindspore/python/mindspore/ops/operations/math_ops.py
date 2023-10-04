@@ -301,18 +301,18 @@ class Addcdiv(Primitive):
 
     Inputs:
         - **input_data** (Tensor) - The tensor to be added.
-        - **x1** (Tensor) - The numerator tensor.
-        - **x2** (Tensor) - The denominator tensor.
+        - **x1** (Tensor) - The numerator tensor. It has the same dtype as `input_data`.
+        - **x2** (Tensor) - The denominator tensor. It has the same dtype as `input_data`.
         - **value** (Tensor) - The multiplier for tensor x1/x2.
 
     Outputs:
         Tensor, has the same shape and dtype as x1/x2.
 
     Raises:
-        TypeError: If dtype of `x1`, `x2`, `value`, `input_data` is not tensor.
-        TypeError: If dtype of `x1`, `x2`, `value`, `input_data` are not the same.
+        TypeError: If any one of `x1`, `x2`, `value`, `input_data` is not tensor.
+        TypeError: If dtype of `x1`, `x2` and `input_data` are not the same.
         ValueError: If `x1` could not be broadcast to `x2`.
-        ValueError: If `value` could not be broadcast to `x1/x2`.
+        ValueError: If `value` could not broadcast to `x1/x2`.
         ValueError: If `input_data` could not be broadcast to `value*(x1/x2)`.
 
     Supported Platforms:

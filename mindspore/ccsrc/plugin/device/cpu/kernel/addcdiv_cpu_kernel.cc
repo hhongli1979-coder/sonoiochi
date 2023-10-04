@@ -21,6 +21,9 @@
 #include <vector>
 #include <cmath>
 
+#include <iostream>
+#include <typeinfo>
+
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/kernel/arithmetic_cpu_kernel.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
@@ -87,10 +90,15 @@ bool AddcdivCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
     return AddcdivCheck<float16>(inputs, outputs);
   } else if (dtype_ == kNumberTypeInt64) {
     return AddcdivCheck<int64_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex64) {
+    return AddcdivCheck<complex64>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex128) {
+    return AddcdivCheck<complex128>(inputs, outputs);
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the type of 'x' should be float16, float32, float64, int64, but got "
-                      << TypeIdLabel(dtype_);
+    MS_LOG(EXCEPTION)
+      << "For '" << kernel_name_
+      << "', the type of 'x' should be float16, float32, float64, int64, complex64, complex128, but got "
+      << TypeIdLabel(dtype_);
   }
 }
 
@@ -112,10 +120,14 @@ bool AddcdivCpuKernelMod::AddcdivCheck(const std::vector<AddressPtr> &inputs, co
 
 template <typename T>
 T abs(T num) {
-  if (num >= static_cast<T>(0.0)) {
-    return num;
+  if constexpr ((std::is_same_v<T, std::complex<float>>) || (std::is_same_v<T, std::complex<double>>)) {
+    return std::abs(num);
   } else {
-    return -num;
+    if (num >= static_cast<T>(0.0)) {
+      return num;
+    } else {
+      return -num;
+    }
   }
 }
 
@@ -127,23 +139,23 @@ bool AddcdivCpuKernelMod::AddcdivCompute(const std::vector<AddressPtr> &inputs,
   const auto *input2 = static_cast<T1 *>(inputs[kInputX2]->addr);
   const auto *input3 = static_cast<T2 *>(inputs[kInputValue]->addr);
   auto *output = static_cast<T1 *>(outputs[kOutputData]->addr);
-
   if ((inputx_shape_size_ + inputy_shape_size_ + value_shape_size_ + data_shape_size_) == 0) {
     auto eps_if_zero = static_cast<T1>(1e-6);
     auto zero = static_cast<T1>(0);
-    if (abs(input2[0]) <= eps_if_zero) {
-      auto prod = static_cast<T1>(input3[0]) * input1[0];
-      if (abs(prod) <= eps_if_zero) {
+
+    if (abs(input2[0]) <= abs(eps_if_zero)) {
+      auto prod = static_cast<T1>(static_cast<double>(input3[0])) * input1[0];
+      if (abs(prod) <= abs(eps_if_zero)) {
         output[0] = std::numeric_limits<T1>::quiet_NaN();
         return true;
       }
       if (std::numeric_limits<T1>::has_infinity) {
-        output[0] = prod > zero ? std::numeric_limits<T1>::infinity() : -std::numeric_limits<T1>::infinity();
+        output[0] = abs(prod) > abs(zero) ? std::numeric_limits<T1>::infinity() : -std::numeric_limits<T1>::infinity();
       } else {
-        output[0] = prod > zero ? std::numeric_limits<T1>::max() : std::numeric_limits<T1>::min();
+        output[0] = abs(prod) > abs(zero) ? std::numeric_limits<T1>::max() : std::numeric_limits<T1>::min();
       }
     } else {
-      output[0] = static_cast<T1>(input3[0]) * input1[0] / input2[0] + input0[0];
+      output[0] = static_cast<T1>(static_cast<double>(input3[0])) * input1[0] / input2[0] + input0[0];
     }
   } else {
     MultipleBroadcastIterator multi_broadcast_iterator({input_shape0_, input_shape1_, input_shape2_, input_shape3_},
@@ -155,22 +167,22 @@ bool AddcdivCpuKernelMod::AddcdivCompute(const std::vector<AddressPtr> &inputs,
       auto eps_if_zero = static_cast<T1>(1e-6);
       auto zero = static_cast<T1>(0);
       for (size_t i = start; i < end; i++) {
-        if (abs(input2[iter.GetInputPos(kIndex2)]) <= eps_if_zero) {
-          auto prod = static_cast<T1>(input3[iter.GetInputPos(kIndex3)]) * input1[iter.GetInputPos(kIndex1)];
-          if (abs(prod) <= eps_if_zero) {
+        if (abs(input2[iter.GetInputPos(kIndex2)]) <= abs(eps_if_zero)) {
+          auto prod = static_cast<T1>(static_cast<double>(input3[iter.GetInputPos(kIndex3)])) * input1[iter.GetInputPos(kIndex1)];
+          if (abs(prod) <= abs(eps_if_zero)) {
             output[i] = std::numeric_limits<T1>::quiet_NaN();
             iter.GenNextPos();
             continue;
           }
           if (std::numeric_limits<T1>::has_infinity) {
-            output[i] = prod > zero ? std::numeric_limits<T1>::infinity() : -std::numeric_limits<T1>::infinity();
+            output[i] = abs(prod) > abs(zero) ? std::numeric_limits<T1>::infinity() : -std::numeric_limits<T1>::infinity();
           } else {
-            output[i] = prod > zero ? std::numeric_limits<T1>::max() : std::numeric_limits<T1>::min();
+            output[i] = abs(prod) > abs(zero) ? std::numeric_limits<T1>::max() : std::numeric_limits<T1>::min();
           }
           iter.GenNextPos();
           continue;
         } else {
-          output[i] = static_cast<T1>(input3[iter.GetInputPos(kIndex3)]) * input1[iter.GetInputPos(kIndex1)] /
+          output[i] = static_cast<T1>(static_cast<double>(input3[iter.GetInputPos(kIndex3)])) * input1[iter.GetInputPos(kIndex1)] /
                         input2[iter.GetInputPos(kIndex2)] +
                       input0[iter.GetInputPos(kIndex0)];
           iter.GenNextPos();
@@ -188,16 +200,36 @@ bool AddcdivCpuKernelMod::AddcdivCompute(const std::vector<AddressPtr> &inputs,
 
 std::vector<KernelAttr> AddcdivCpuKernelMod::GetOpSupport() {
   static const std::vector<KernelAttr> kernel_attr_list = {
-    ADD_KERNEL(Float32, Float32, Float32, Float16, Float32), ADD_KERNEL(Float32, Float32, Float32, Float32, Float32),
-    ADD_KERNEL(Float32, Float32, Float32, Float64, Float32), ADD_KERNEL(Float32, Float32, Float32, Int32, Float32),
-    ADD_KERNEL(Float32, Float32, Float32, Int64, Float32),   ADD_KERNEL(Float64, Float64, Float64, Float16, Float64),
-    ADD_KERNEL(Float64, Float64, Float64, Float32, Float64), ADD_KERNEL(Float64, Float64, Float64, Float64, Float64),
-    ADD_KERNEL(Float64, Float64, Float64, Int32, Float64),   ADD_KERNEL(Float64, Float64, Float64, Int64, Float64),
-    ADD_KERNEL(Float16, Float16, Float16, Float16, Float16), ADD_KERNEL(Float16, Float16, Float16, Float32, Float16),
-    ADD_KERNEL(Float16, Float16, Float16, Float64, Float16), ADD_KERNEL(Float16, Float16, Float16, Int32, Float16),
-    ADD_KERNEL(Float16, Float16, Float16, Int64, Float16),   ADD_KERNEL(Int64, Int64, Int64, Float16, Int64),
-    ADD_KERNEL(Int64, Int64, Int64, Float32, Int64),         ADD_KERNEL(Int64, Int64, Int64, Float64, Int64),
-    ADD_KERNEL(Int64, Int64, Int64, Int32, Int64),           ADD_KERNEL(Int64, Int64, Int64, Int64, Int64)};
+    ADD_KERNEL(Float16, Float16, Float16, Float16, Float16),
+    ADD_KERNEL(Float16, Float16, Float16, Float32, Float16),
+    ADD_KERNEL(Float16, Float16, Float16, Float64, Float16),
+    ADD_KERNEL(Float16, Float16, Float16, Int32, Float16),
+    ADD_KERNEL(Float16, Float16, Float16, Int64, Float16),
+    ADD_KERNEL(Float32, Float32, Float32, Float16, Float32),
+    ADD_KERNEL(Float32, Float32, Float32, Float32, Float32),
+    ADD_KERNEL(Float32, Float32, Float32, Float64, Float32),
+    ADD_KERNEL(Float32, Float32, Float32, Int32, Float32),
+    ADD_KERNEL(Float32, Float32, Float32, Int64, Float32),
+    ADD_KERNEL(Float64, Float64, Float64, Float16, Float64),
+    ADD_KERNEL(Float64, Float64, Float64, Float32, Float64),
+    ADD_KERNEL(Float64, Float64, Float64, Float64, Float64),
+    ADD_KERNEL(Float64, Float64, Float64, Int32, Float64),
+    ADD_KERNEL(Float64, Float64, Float64, Int64, Float64),
+    ADD_KERNEL(Int64, Int64, Int64, Float16, Int64),
+    ADD_KERNEL(Int64, Int64, Int64, Float32, Int64),
+    ADD_KERNEL(Int64, Int64, Int64, Float64, Int64),
+    ADD_KERNEL(Int64, Int64, Int64, Int32, Int64),
+    ADD_KERNEL(Int64, Int64, Int64, Int64, Int64),
+    ADD_KERNEL(Complex64, Complex64, Complex64, Float16, Complex64),
+    ADD_KERNEL(Complex64, Complex64, Complex64, Float32, Complex64),
+    ADD_KERNEL(Complex64, Complex64, Complex64, Float64, Complex64),
+    ADD_KERNEL(Complex64, Complex64, Complex64, Int32, Complex64),
+    ADD_KERNEL(Complex64, Complex64, Complex64, Int64, Complex64),
+    ADD_KERNEL(Complex128, Complex128, Complex128, Float16, Complex128),
+    ADD_KERNEL(Complex128, Complex128, Complex128, Float32, Complex128),
+    ADD_KERNEL(Complex128, Complex128, Complex128, Float64, Complex128),
+    ADD_KERNEL(Complex128, Complex128, Complex128, Int32, Complex128),
+    ADD_KERNEL(Complex128, Complex128, Complex128, Int64, Complex128)};
   return kernel_attr_list;
 }
 
