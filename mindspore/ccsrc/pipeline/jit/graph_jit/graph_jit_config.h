@@ -48,6 +48,7 @@ class GraphJitConfig {
     kPruneCase,
     kLoopUnrolling,
     kInferPrimitive,
+    kPerfStatistics,
     kEnableOptimizeForAttrItem,
     kEnableEliminateUnusedOperation,
     /* ------------------------------ */
@@ -55,6 +56,8 @@ class GraphJitConfig {
     kMaxInlineDepth,
     kMaxPruneCase,
     kMaxLoopUnrolling,
+    kStaticGraphBytecodeMin,
+    kPerfStatisticsScale10000x,
     kInferPrimitiveMask,
     kInferPrimitiveMax,
     /* ------------------------------ */

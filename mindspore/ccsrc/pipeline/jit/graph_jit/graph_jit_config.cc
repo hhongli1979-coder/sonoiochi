@@ -82,6 +82,7 @@ GraphJitConfig::GraphJitConfig(const py::object &c) {
   bool_conf[kPruneCase - kBoolConf] = CheckConfigBoolValue(c, "prune_case", true);
   bool_conf[kLoopUnrolling - kBoolConf] = CheckConfigBoolValue(c, "loop_unrolling", true);
   bool_conf[kInferPrimitive - kBoolConf] = CheckConfigBoolValue(c, "infer_primitive", true);
+  bool_conf[kPerfStatistics - kBoolConf] = CheckConfigBoolValue(c, "perf_statistics", false);
 
   /*'EnableOptimizeForAttrItem' options must be ensure that multiple calls of the
    *__getattr__, __getitem__ function of the user-defined object do not affect the correctness.
@@ -94,6 +95,8 @@ GraphJitConfig::GraphJitConfig(const py::object &c) {
   int_conf[kMaxLoopUnrolling - kIntConf] = CheckConfigIntValue(c, "MAX_LOOP_UNROLLING", 100);
   int_conf[kInferPrimitiveMask - kIntConf] = CheckConfigIntValue(c, "INFER_PRIMITIVE_MASK", 7);
   int_conf[kInferPrimitiveMax - kIntConf] = CheckConfigIntValue(c, "INFER_PRIMITIVE_MAX", 0);
+  int_conf[kStaticGraphBytecodeMin - kIntConf] = CheckConfigIntValue(c, "STATIC_GRAPH_BYTECODE_MIN", 0);
+  int_conf[kPerfStatisticsScale10000x - kIntConf] = CheckConfigIntValue(c, "PERF_STATISTICS_SCALE_10000X", 1000);
 
   set_conf[kAllowedInlineModules - kStrListConf] = GetAllowedInlineModules(c);
   if (PyDict_Size(c.ptr()) > 0) {

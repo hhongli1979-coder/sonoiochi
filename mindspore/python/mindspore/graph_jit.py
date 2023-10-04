@@ -48,12 +48,15 @@ GraphJit_config_Default = {
     "prune_case": True,
     "loop_unrolling": True,
     "infer_primitive": True,
+    "perf_statistics": True,
     # inilne whitelist, only inline the function of the list,
     # default 'mindspore', the top module of @GraphJit decorated function
     "allowed_inline_modules": ["mindspore"],
     "MAX_INLINE_DEPTH": 10,
     "MAX_PRUNE_CASE": -1,
     "MAX_LOOP_UNROLLING": 30,
+    "STATIC_GRAPH_BYTECODE_MIN": 0,
+    "PERF_STATISTICS_SCALE_10000X": 1000,
     "INFER_PRIMITIVE_MASK": 7,
     "INFER_PRIMITIVE_MAX": 0
 }
