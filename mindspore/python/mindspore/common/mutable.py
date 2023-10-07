@@ -20,23 +20,28 @@ from mindspore._c_expression import Tensor as Tensor_
 
 
 class _Int(int):
-    pass
+    def __init__(self):
+        self.used_as_base = True
 
 
 class _Float(float):
-    pass
+    def __init__(self):
+        self.used_as_base = True
 
 
 class _Tuple(tuple):
-    pass
+    def __init__(self):
+        self.used_as_base = True
 
 
 class _List(list):
-    pass
+    def __init__(self):
+        self.used_as_base = True
 
 
 class _Dict(dict):
-    pass
+    def __init__(self):
+        self.used_as_base = True
 
 
 def _check_element_type(value):

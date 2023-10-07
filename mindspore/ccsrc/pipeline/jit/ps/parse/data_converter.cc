@@ -85,41 +85,60 @@ using ArgsObjSigConvertFunc = std::function<ValuePtr(const py::object &, bool)>;
 using ArgsObjTypeConvertFunc = std::function<ValuePtr(const py::object &, const TypePtr &)>;
 using ArgsObjArgsValueConvertFunc = std::function<ValuePtr(const py::object &, const ValuePtrList &)>;
 
+template <typename T>
+bool CheckIsClass(const py::object &obj) {
+  if (!py::isinstance<T>(obj)) {
+    return false;
+  }
+  // If the object is the subclass of base class, we can not handle it as the base class.
+  if constexpr (std::is_base_of<py::object, T>::value) {
+    constexpr auto used_as_base = "used_as_base";
+    if (py::hasattr(obj, used_as_base)) {
+      return true;
+    }
+    auto data_name = (obj.attr("__class__").attr("__name__")).cast<std::string>();
+    py::object cmp_obj = T();
+    auto cmp_name = (cmp_obj.attr("__class__").attr("__name__")).cast<std::string>();
+    return data_name == cmp_name;
+  }
+  return true;
+}
+
 // Convert the data according to instance type
 template <typename T>
 class ByTypeDataConvertFunc : public DataConvertFunc {
  public:
   explicit ByTypeDataConvertFunc(const InstanceConvertFunc &convert_func)
-      : DataConvertFunc(convert_func), check_func_(py::isinstance<T>) {}
+      : DataConvertFunc(convert_func), check_func_(CheckIsClass<T>) {}
 
   explicit ByTypeDataConvertFunc(const ValuePtr &converted_type)
       : DataConvertFunc([converted_type](const py::object &, bool, const TypePtr &, const ValuePtrList &) -> ValuePtr {
           return converted_type;
         }),
-        check_func_(py::isinstance<T>) {}
+        check_func_(CheckIsClass<T>) {}
 
   explicit ByTypeDataConvertFunc(const ArgsObjConvertFunc &convert_func)
       : DataConvertFunc([convert_func](const py::object &obj, bool, const TypePtr &, const ValuePtrList &) -> ValuePtr {
           return convert_func(obj);
         }),
-        check_func_(py::isinstance<T>) {}
+        check_func_(CheckIsClass<T>) {}
 
   explicit ByTypeDataConvertFunc(const ArgsObjSigConvertFunc &convert_func)
       : DataConvertFunc([convert_func](const py::object &obj, bool use_sig, const TypePtr &,
                                        const ValuePtrList &) -> ValuePtr { return convert_func(obj, use_sig); }),
-        check_func_(py::isinstance<T>) {}
+        check_func_(CheckIsClass<T>) {}
 
   explicit ByTypeDataConvertFunc(const ArgsObjTypeConvertFunc &convert_func)
       : DataConvertFunc([convert_func](const py::object &obj, bool, const TypePtr &dtype,
                                        const ValuePtrList &) -> ValuePtr { return convert_func(obj, dtype); }),
-        check_func_(py::isinstance<T>) {}
+        check_func_(CheckIsClass<T>) {}
 
   explicit ByTypeDataConvertFunc(const ArgsObjArgsValueConvertFunc &convert_func)
       : DataConvertFunc([convert_func](const py::object &obj, bool, const TypePtr &,
                                        const ValuePtrList &args_value_list) -> ValuePtr {
           return convert_func(obj, args_value_list);
         }),
-        check_func_(py::isinstance<T>) {}
+        check_func_(CheckIsClass<T>) {}
 
   ~ByTypeDataConvertFunc() override = default;
 
