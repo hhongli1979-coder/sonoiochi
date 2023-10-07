@@ -43,7 +43,7 @@ void PushPyExecuteOutput(const py::object &output) {
 
 int GetJitSyntaxLevel() {
   // Get jit_syntax_level from environment variable 'MS_DEV_JIT_SYNTAX_LEVEL'.
-  std::string env_level_str = common::GetEnv("MS_DEV_JIT_SYNTAX_LEVEL");
+  static std::string env_level_str = common::GetEnv("MS_DEV_JIT_SYNTAX_LEVEL");
   if (env_level_str.size() == 1) {
     int env_level = -1;
     try {
