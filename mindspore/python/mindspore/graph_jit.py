@@ -40,7 +40,8 @@ GraphJit_config_Default = {
     "not_inline_any_function": False,
     # guard control option
     "enable_guard": True,
-    "specialize_int_float": True,
+    "specialize_scalar": False,
+    "specialize_container": False,
     "specialize_tensor": False,
     "guard_subroutine": False,
     "print_guard": False,

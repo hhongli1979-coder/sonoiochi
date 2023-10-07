@@ -23,34 +23,23 @@
 namespace mindspore {
 namespace jit {
 namespace graph {
-const char *CFG_SPECIALIZE_INT_FLOAT = "specialize_int_float";
-const char *CFG_SPECIALIZE_TENSOR = "specialize_tensor";
+const char kSpecializeScalar[] = "specialize_scalar";
+const char kSpecializeContainer[] = "specialize_container";
+const char kSpecializeTensor[] = "specialize_tensor";
 
 static std::map<std::string, bool> g_mapDefaultConfig = {
-  {CFG_SPECIALIZE_INT_FLOAT, true},
-  {CFG_SPECIALIZE_TENSOR, false},
+  {kSpecializeScalar, false},
+  {kSpecializeContainer, false},
+  {kSpecializeTensor, false},
 };
 
 static GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj, const std::map<std::string, bool> &config);
+static GuardItemPtr GuardOnScalar(TracePtr var, const std::map<std::string, bool> &config);
+static GuardItemPtr GuardOnContainer(TracePtr var, const std::map<std::string, bool> &config);
 static GuardItemPtr GuardOnLiteral(TracePtr var, const std::map<std::string, bool> &config);
 static GuardItemPtr GuardOnTensor(TracePtr var, const std::map<std::string, bool> &config);
-
-class ReprRecursionScope {
- public:
-  explicit ReprRecursionScope(PyObject *v) : v_(v), stat_(Py_ReprEnter(v_)) {}
-  ~ReprRecursionScope() {
-    if (stat_ == 0) {
-      Py_ReprLeave(v_);
-    }
-  }
-  PyObject *v_;
-  int stat_;
-};
-
-static bool CheckScalar(PyObject *obj) {
-  return PyLong_Check(obj) || PyFloat_Check(obj) || PyBool_Check(obj) || PyUnicode_Check(obj) || PyBytes_Check(obj) ||
-         PyComplex_Check(obj);
-}
+static GuardItemPtr GuardOnMutableOrConstObj(TracePtr var);
+static GuardItemPtr GuardOnDynamicLenContainer(TracePtr var);
 
 static bool CheckLiteral(PyObject *obj) {
   if (obj == nullptr) {
@@ -58,8 +47,8 @@ static bool CheckLiteral(PyObject *obj) {
   }
 
   ReprRecursionScope scope(obj);
-  if (scope.stat_ != 0) {
-    return scope.stat_ > 0;
+  if (scope.ReEnterOrError()) {
+    return scope.ReEnter();
   }
   if (CheckScalar(obj)) {
     return true;
@@ -168,13 +157,6 @@ bool OptGuard::GuardOn(TracePtr var, GuardLevel tp, bool needSpecialize, int rec
   }
 }
 
-static bool IsTensorPyObject(PyObject *obj) {
-  return py::isinstance<mindspore::tensor::MapTensor>(obj) || py::isinstance<mindspore::tensor::Tensor>(obj) ||
-         py::isinstance<mindspore::tensor::MetaTensor>(obj) || py::isinstance<mindspore::tensor::CSRTensor>(obj) ||
-         py::isinstance<mindspore::tensor::RowTensor>(obj) || py::isinstance<mindspore::tensor::COOTensor>(obj) ||
-         py::isinstance<mindspore::tensor::TensorData>(obj);
-}
-
 static GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj, const std::map<std::string, bool> &config) {
   GuardItemPtr item = nullptr;
   if (CheckLiteral(obj)) {
@@ -185,9 +167,9 @@ static GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj, const std::map<s
     item = GuardEqual(var, false, 0);
   } else if (PyType_Check(obj)) {
     item = GuardEqual(var, false, 0);
-  } else if (PyList_Check(obj) || PyTuple_Check(obj) || PySet_Check(obj) || PyDict_Check(obj)) {
+  } else if (CheckContainer(obj)) {
     // due to the failure of CheckLiteral, it need check size and element type
-    item = GuardEqual(var, false, 0);
+    item = GuardOnContainer(var, config);
   } else if (PySlice_Check(obj)) {
     item = GuardType(var);
   } else if (py::isinstance<py::array>(obj)) {
@@ -212,16 +194,18 @@ static GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj, const std::map<s
   return item;
 }
 
-static GuardItemPtr GuardOnLiteral(TracePtr var, const std::map<std::string, bool> &config) {
-  GuardItemPtr item = nullptr;
+static GuardItemPtr GuardOnScalar(TracePtr var, const std::map<std::string, bool> &config) {
+  GuardItemPtr item = GuardOnMutableOrConstObj(var);
+  if (item != nullptr) {
+    return item;
+  }
   bool need_specialize = false;
-  auto cfg = config.find(CFG_SPECIALIZE_INT_FLOAT);
+  auto cfg = config.find(kSpecializeScalar);
   if (cfg != config.end()) {
     need_specialize = cfg->second;
   }
-  PyObject *obj = var->GetObject();
-  if ((PyLong_Check(obj) || PyFloat_Check(obj)) && need_specialize) {
-    // need take dynamic symbolic into account
+  // need take dynamic symbolic into account
+  if (need_specialize) {
     if ((var->GetOriginType() == TraceType::Global || var->GetOriginType() == TraceType::BuiltIn) ||
         var->GetOriginType() == TraceType::Param || var->GetTraceType() == TraceType::Item ||
         var->GetTraceType() == TraceType::Attr) {
@@ -235,15 +219,56 @@ static GuardItemPtr GuardOnLiteral(TracePtr var, const std::map<std::string, boo
   return item;
 }
 
-static GuardItemPtr GuardOnTensor(TracePtr var, const std::map<std::string, bool> &config) {
-  GuardItemPtr item = nullptr;
+static GuardItemPtr GuardOnContainer(TracePtr var, const std::map<std::string, bool> &config) {
+  GuardItemPtr item = GuardOnDynamicLenContainer(var);
+  if (item != nullptr) {
+    return item;
+  } else {
+    item = GuardOnMutableOrConstObj(var);
+  }
+  if (item != nullptr) {
+    return item;
+  }
   bool need_specialize = false;
-  auto cfg = config.find(CFG_SPECIALIZE_TENSOR);
+  auto cfg = config.find(kSpecializeContainer);
   if (cfg != config.end()) {
     need_specialize = cfg->second;
   }
-  // Tensor data will be checked for (!is_parameter || param->requires_grad())
-  // to decide whether it need specialize
+  if (need_specialize) {
+    item = GuardEqual(var, true, INT_MAX);
+  } else {
+    item = GuardEqual(var, false, 0);
+  }
+  return item;
+}
+
+static GuardItemPtr GuardOnLiteral(TracePtr var, const std::map<std::string, bool> &config) {
+  GuardItemPtr item = nullptr;
+  PyObject *obj = var->GetObject();
+  if (CheckScalar(obj)) {
+    return GuardOnScalar(var, config);
+  } else if (CheckContainer(obj)) {
+    return GuardOnContainer(var, config);
+  } else {
+    item = GuardOnMutableOrConstObj(var);
+    if (item == nullptr) {
+      item = GuardEqual(var, false, 0);
+    }
+  }
+  return item;
+}
+
+static GuardItemPtr GuardOnTensor(TracePtr var, const std::map<std::string, bool> &config) {
+  GuardItemPtr item = nullptr;
+  bool need_specialize = false;
+  auto cfg = config.find(kSpecializeTensor);
+  if (cfg != config.end()) {
+    need_specialize = cfg->second;
+  }
+  item = GuardOnMutableOrConstObj(var);
+  if (item != nullptr) {
+    return item;
+  }
   if (CheckOwnerIsCell(var)) {
     if (var->GetOriginType() == TraceType::Const) {
       item = GuardId(var);
@@ -256,6 +281,32 @@ static GuardItemPtr GuardOnTensor(TracePtr var, const std::map<std::string, bool
     item = GuardEqual(var, true, INT_MAX);
   } else {
     item = GuardEqual(var, false, INT_MAX);
+  }
+  return item;
+}
+
+static GuardItemPtr GuardOnMutableOrConstObj(TracePtr var) {
+  PyObject *obj = var->GetObject();
+  GuardItemPtr item = nullptr;
+  if (HasMutableOrConstAttr(obj)) {
+    if (CheckMutableOrNonConstAttr(obj)) {
+      item = GuardEqual(var, false, INT_MAX);
+    } else {
+      item = GuardEqual(var, true, INT_MAX);
+    }
+  }
+  return item;
+}
+
+static GuardItemPtr GuardOnDynamicLenContainer(TracePtr var) {
+  PyObject *obj = var->GetObject();
+  GuardItemPtr item = nullptr;
+  if (HasDynamicLength(obj)) {
+    if (CheckDynamicLength(obj)) {
+      item = GuardType(var);
+    } else {
+      item = GuardEqual(var, false, 0);
+    }
   }
   return item;
 }

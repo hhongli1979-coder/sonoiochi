@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "ir/tensor.h"
+#include "ir/map_tensor.h"
 #include "pipeline/jit/graph_jit/utils/utils.h"
 #include "pipeline/jit/graph_jit/pydef.h"
 #include "pybind11/pybind11.h"
@@ -24,6 +26,10 @@ namespace jit {
 namespace graph {
 
 namespace py = pybind11;
+
+static const char kMutableAttr[] = "__ms_mutable__";
+static const char kConstArgAttr[] = "const_arg";
+static const char kDynamicLengthAttr[] = "__ms_dynamic_len__";
 
 std::string GetStopTraceReasonDesc(StopTraceReason res) {
   switch (res) {
@@ -291,6 +297,52 @@ PyFrameObject *Utils::PrepareFrame(PyObject *callable, PyObject *args, PyObject 
   MS_LOG(DEBUG) << "prepare frame for " << std::string(py::str(callable)) << " failed because "
                 << Utils::ReportPythonException();
   return nullptr;
+}
+
+bool HasMutableOrConstAttr(PyObject *obj) {
+  auto pyObj = py::cast<py::object>(obj);
+  return py::hasattr(pyObj, kMutableAttr) || py::hasattr(pyObj, kConstArgAttr);
+}
+
+bool CheckMutableOrNonConstAttr(PyObject *obj) {
+  auto pyObj = py::cast<py::object>(obj);
+  if (py::hasattr(pyObj, kMutableAttr)) {
+    return py::cast<bool>(py::getattr(pyObj, kMutableAttr));
+  } else if (py::hasattr(pyObj, kConstArgAttr)) {
+    return !py::cast<bool>(py::getattr(pyObj, kConstArgAttr));
+  } else {
+    return false;
+  }
+}
+
+bool HasDynamicLength(PyObject *obj) {
+  auto pyObj = py::cast<py::object>(obj);
+  return py::hasattr(pyObj, kDynamicLengthAttr);
+}
+
+bool CheckDynamicLength(PyObject *obj) {
+  auto pyObj = py::cast<py::object>(obj);
+  if (py::hasattr(pyObj, kDynamicLengthAttr) && py::cast<bool>(py::getattr(pyObj, kDynamicLengthAttr))) {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+bool CheckScalar(PyObject *obj) {
+  return PyLong_Check(obj) || PyFloat_Check(obj) || PyBool_Check(obj) || PyUnicode_Check(obj) || PyBytes_Check(obj) ||
+         PyComplex_Check(obj);
+}
+
+bool CheckContainer(PyObject *obj) {
+  return PyList_Check(obj) || PyTuple_Check(obj) || PySet_Check(obj) || PyDict_Check(obj);
+}
+
+bool IsTensorPyObject(PyObject *obj) {
+  return py::isinstance<mindspore::tensor::MapTensor>(obj) || py::isinstance<mindspore::tensor::Tensor>(obj) ||
+         py::isinstance<mindspore::tensor::MetaTensor>(obj) || py::isinstance<mindspore::tensor::CSRTensor>(obj) ||
+         py::isinstance<mindspore::tensor::RowTensor>(obj) || py::isinstance<mindspore::tensor::COOTensor>(obj) ||
+         py::isinstance<mindspore::tensor::TensorData>(obj);
 }
 
 }  // namespace graph

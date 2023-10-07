@@ -377,6 +377,11 @@ AObject *AbstractObjectBase::MergeOperations(AObject *container, std::vector<AOb
   return container;
 }
 
+AbstractObject::AbstractObject(Type type, const py::object &o) : AbstractObjectBase(type), value_(o) {
+  // cache attr
+  (void)GetAttr("__ms_mutable__");
+}
+
 AObject *AbstractObject::GetIter() const {
   if (this->GetType() == kTypeAnyValue) {
     return MakeAObject(kTypeAnyValue);
@@ -994,6 +999,9 @@ AObject *AbstractTuple::GetAttr(const std::string &name) {
   py::object list = (type_ == kTypeList) ? (py::object)py::list() : py::tuple();
   PyObject *attr = PyObject_GetAttrString(list.ptr(), name.c_str());
   CHECK_PYTHON_EXCEPTION(attr);
+  if (attr == nullptr) {
+    FIND_MAP_CACHE(attrs_, name);
+  }
   AObject *res = Convert(attr);
   Py_XDECREF(attr);
   return res;
@@ -1235,6 +1243,17 @@ AObject *AbstractTensor::Binary(AObject *other, int op) {
     PyObject *b = other ? other->GetPyObject().ptr() : nullptr;
     bool cnst = const_object_type_map.find(b) != const_object_type_map.end();
     return cnst ? Convert(Py_False) : MakeAObject(kTypeBool);
+  }
+  if (other != nullptr && ((other->GetType() == kTypeTuple && other->GetTypeObject() != &PyTuple_Type) ||
+                           (other->GetType() == kTypeList && other->GetTypeObject() != &PyList_Type))) {
+    PyObject *r = other->GetPyObject().ptr();
+    if (r == nullptr) {
+      return MakeAObject(kTypeAnyValue);
+    }
+    constexpr char mutable_attr[] = "__ms_mutable__";
+    if (other->GetAttr(mutable_attr)->GetPyObject().ptr() == Py_True) {
+      return MakeAObject(kTypeAnyValue);
+    }
   }
   return MakeAObject(kTypeTensor);
 }

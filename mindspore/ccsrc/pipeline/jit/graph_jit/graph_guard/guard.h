@@ -72,8 +72,9 @@ class OptGuard {
 };
 using OptGuardPtr = std::shared_ptr<OptGuard>;
 
-extern const char *CFG_SPECIALIZE_INT_FLOAT;
-extern const char *CFG_SPECIALIZE_TENSOR;
+extern const char kSpecializeScalar[];
+extern const char kSpecializeTensor[];
+extern const char kSpecializeContainer[];
 
 }  // namespace graph
 }  // namespace jit

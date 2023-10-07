@@ -42,6 +42,8 @@ void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard);
 void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard);
 static void AddGradFlagForParam(bool grad_flag, OptGuardPtr guard);
 static void CollectTraceBack(JitCompileResults *c, const py::object &new_func, bool is_graph_mode);
+static void BackupLocals(PyFrameObject *f, std::vector<PyObject *> *locals);
+static void RestoreLocals(PyFrameObject *f, std::vector<PyObject *> *locals);
 
 // jit compiler initialize
 static void ensureInitialize() {
@@ -293,6 +295,75 @@ JitCompileResults *getJitCompileResults(PyObject *code, bool alloc) {
   return NULL;
 }
 
+static void BackupItem(PyObject *src, PyObject **dst) {
+  if (src != nullptr) {
+    Py_INCREF(src);
+    *dst = src;
+  } else {
+    *dst = nullptr;
+  }
+}
+
+static void BackupLocals(PyFrameObject *f, std::vector<PyObject *> *locals) {
+  int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount;
+  argc += (f->f_code->co_flags & CO_VARARGS) ? 1 : 0;
+  argc += (f->f_code->co_flags & CO_VARKEYWORDS) ? 1 : 0;
+  int total =
+    f->f_code->co_nlocals + PyTuple_GET_SIZE(f->f_code->co_cellvars) + PyTuple_GET_SIZE(f->f_code->co_freevars);
+  locals->resize(total, nullptr);
+
+  // deal arguments
+  for (int i = 0; i < argc; i++) {
+    BackupItem(f->f_localsplus[i], &((*locals)[i]));
+  }
+
+  // deal cell
+  int cell_size = PyTuple_GET_SIZE(f->f_code->co_cellvars);
+  for (int i = 0; i < cell_size; i++) {
+    BackupItem(f->f_localsplus[f->f_code->co_nlocals + i], &((*locals)[f->f_code->co_nlocals + i]));
+  }
+
+  // deal free
+  for (int i = 0; i < PyTuple_GET_SIZE(f->f_code->co_freevars); ++i) {
+    BackupItem(f->f_localsplus[f->f_code->co_nlocals + cell_size + i],
+               &((*locals)[f->f_code->co_nlocals + cell_size + i]));
+  }
+}
+
+static void RestoreItem(PyObject *src, PyObject **dst) {
+  PyObject *cur = *dst;
+  *dst = src;
+  if (cur != nullptr) {
+    Py_DECREF(cur);
+  }
+}
+
+static void RestoreLocals(PyFrameObject *f, std::vector<PyObject *> *locals) {
+  int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount;
+  argc += (f->f_code->co_flags & CO_VARARGS) ? 1 : 0;
+  argc += (f->f_code->co_flags & CO_VARKEYWORDS) ? 1 : 0;
+  int total =
+    f->f_code->co_nlocals + PyTuple_GET_SIZE(f->f_code->co_cellvars) + PyTuple_GET_SIZE(f->f_code->co_freevars);
+  locals->resize(total, nullptr);
+
+  // deal arguments
+  for (int i = 0; i < argc; i++) {
+    RestoreItem((*locals)[i], &(f->f_localsplus[i]));
+  }
+
+  // deal cell
+  int cell_size = PyTuple_GET_SIZE(f->f_code->co_cellvars);
+  for (int i = 0; i < cell_size; i++) {
+    RestoreItem((*locals)[f->f_code->co_nlocals + i], &(f->f_localsplus[f->f_code->co_nlocals + i]));
+  }
+
+  // deal free
+  for (int i = 0; i < PyTuple_GET_SIZE(f->f_code->co_freevars); ++i) {
+    RestoreItem((*locals)[f->f_code->co_nlocals + cell_size + i],
+                &(f->f_localsplus[f->f_code->co_nlocals + cell_size + i]));
+  }
+}
+
 static PyFrameObject *RebuildFrame(PyThreadState *tstate, PyCodeObject *co, const PyFrameObject *f, PyObject *closure,
                                    PyObject *globals) {
   int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount;
@@ -502,8 +573,10 @@ std::string GetFuncGraphPhase(const PyFrameObject &frame, const OptCodePtr &oc) 
 
 void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard) {
   std::map<std::string, bool> cfg;
-  cfg[CFG_SPECIALIZE_INT_FLOAT] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeIntFloat);
-  cfg[CFG_SPECIALIZE_TENSOR] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeTensor);
+  cfg[kSpecializeScalar] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeScalar);
+  cfg[kSpecializeContainer] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeContainer);
+  cfg[kSpecializeTensor] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeTensor);
+  guard->UpdateConfig(cfg);
 }
 
 void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard) {
@@ -646,7 +719,10 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   py::object frame = py::reinterpret_borrow<py::object>(reinterpret_cast<PyObject *>(c->f));
   if (c->stat == JitCompileResults::GRAPH_CANDIDATE) {
     size_t guard_ocs_size = c->codehub->GetOptTarget(OptOption::CreateOptionByPoint(c)).size();
+    std::vector<PyObject *> locals;
+    BackupLocals(c->f, &locals);
     GraphCapture(c);
+    RestoreLocals(c->f, &locals);
     if (c->conf->GetBoolConfig(GraphJitConfig::kEnableGuard)) {
       OptCodeSet ocs = c->codehub->GetOptTarget(OptOption::CreateOptionByPoint(c));
       oc = ocs[guard_ocs_size];
@@ -660,7 +736,11 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     }
   }
   if (c->stat == JitCompileResults::GRAPH_CAPTURED) {
+    auto f = reinterpret_cast<PyFrameObject *>(frame.ptr());
+    std::vector<PyObject *> locals;
+    BackupLocals(f, &locals);
     GraphCompile(c, oc, func, frame);
+    RestoreLocals(f, &locals);
   }
   MS_LOG(DEBUG) << "---compile " << origin_code_name << " successful---";
   if (c->conf->GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
@@ -795,14 +875,19 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c) {
       }
       just_compiled = true;
     /* fallthrough */
-    case JitCompileResults::GRAPH_CALLABLE:
-      if (CheckGuard(c, frame)) {
+    case JitCompileResults::GRAPH_CALLABLE: {
+      std::vector<PyObject *> locals;
+      BackupLocals(frame, &locals);
+      bool check_guard = CheckGuard(c, frame);
+      RestoreLocals(frame, &locals);
+      if (check_guard) {
         return CallCompiledResults(tstate, frame, c);
       }
       if (!just_compiled) {
         c->stat = JitCompileResults::GRAPH_CANDIDATE;
         return CodeHook(tstate, c);
       }
+    }
     /* fallthrough */
     case JitCompileResults::GRAPH_BUILDING:
       MS_LOG(EXCEPTION) << "shouldn't reach here";

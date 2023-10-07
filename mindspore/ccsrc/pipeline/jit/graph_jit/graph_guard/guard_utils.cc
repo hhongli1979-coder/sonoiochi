@@ -1352,76 +1352,63 @@ class UnknownData : public ItemData {
   PyObject *refId_;
 };
 
-static ItemDataPtr CreateTensorData(PyObject *obj, bool need_specialize, int recurse_depth) {
-  ItemDataPtr dp;
-  if (py::isinstance<mindspore::tensor::MapTensor>(obj)) {
-    dp = std::make_shared<MapTensorData>(obj, need_specialize, recurse_depth);
-  } else if (py::isinstance<mindspore::tensor::Tensor>(obj)) {
-    dp = std::make_shared<TensorData>(obj, need_specialize, recurse_depth);
-  } else if (py::isinstance<mindspore::ParamInfo>(obj)) {
-    dp = std::make_shared<ParamInfoData>(obj, need_specialize, recurse_depth);
-  } else if (py::isinstance<mindspore::tensor::MetaTensor>(obj)) {
-    dp = std::make_shared<MetaTensorData>(obj, need_specialize, recurse_depth);
-  } else if (py::isinstance<mindspore::tensor::TensorData>(obj)) {
-    dp = std::make_shared<TensorDataData>(obj, need_specialize, recurse_depth);
-  } else if (py::isinstance<mindspore::tensor::RowTensor>(obj)) {
-    dp = std::make_shared<RowTensorData>(obj, false, recurse_depth);
-  } else if (py::isinstance<mindspore::tensor::COOTensor>(obj)) {
-    dp = std::make_shared<COOTensorData>(obj, false, recurse_depth);
-  } else if (py::isinstance<mindspore::tensor::CSRTensor>(obj)) {
-    dp = std::make_shared<CSRTensorData>(obj, false, recurse_depth);
-  } else if (py::isinstance<mindspore::PrimitivePyAdapter>(obj)) {
-    dp = std::make_shared<PrimitiveData>(obj, need_specialize, recurse_depth);
-  } else if (py::isinstance<mindspore::Cell>(obj)) {
-    dp = std::make_shared<CellData>(obj, need_specialize, recurse_depth);
-  } else {
-    dp = std::make_shared<UnknownData>(obj, need_specialize, recurse_depth);
-  }
-  return dp;
+using CheckPyObjectFunc = bool (*)(PyObject *obj);
+using CreatePyObjectFunc = ItemDataPtr (*)(PyObject *obj, bool need_specialize, int recurse_depth);
+template <typename T>
+ItemDataPtr CreatePyData(PyObject *obj, bool need_specialize, int recurse_depth) {
+  return std::make_shared<T>(obj, need_specialize, recurse_depth);
 }
+template <typename T>
+ItemDataPtr CreateMutablePyData(PyObject *obj, bool need_specialize, int recurse_depth) {
+  return std::make_shared<T>(obj, false, recurse_depth);
+}
+static const std::vector<std::pair<CheckPyObjectFunc, CreatePyObjectFunc>> kFuncPyObjectConverter = {
+  {[](PyObject *obj) -> bool { return PyLong_Check(obj) && !PyBool_Check(obj); }, CreatePyData<IntData>},
+  {[](PyObject *obj) -> bool { return !!PyFloat_Check(obj); }, CreatePyData<FloatData>},
+  {[](PyObject *obj) -> bool { return !!PyBool_Check(obj); }, CreatePyData<BoolData>},
+  {[](PyObject *obj) -> bool { return !!PyBytes_Check(obj); }, CreatePyData<BytesData>},
+  {[](PyObject *obj) -> bool { return !!PyUnicode_Check(obj); }, CreatePyData<StringData>},
+  {[](PyObject *obj) -> bool { return !!PyList_Check(obj); }, CreatePyData<ListData>},
+  {[](PyObject *obj) -> bool { return !!PyTuple_Check(obj); }, CreatePyData<ListData>},
+  {[](PyObject *obj) -> bool { return !!PySet_Check(obj); }, CreatePyData<ListData>},
+  {[](PyObject *obj) -> bool { return !!PyFrozenSet_Check(obj); }, CreatePyData<ListData>},
+  {[](PyObject *obj) -> bool { return !!PyDict_Check(obj); }, CreatePyData<DictData>},
+  {[](PyObject *obj) -> bool { return !!PyComplex_Check(obj); }, CreatePyData<ComplexData>},
+  {[](PyObject *obj) -> bool { return !!PySlice_Check(obj); }, CreatePyData<SliceData>},
+  {[](PyObject *obj) -> bool { return !!PyFunction_Check(obj); }, CreatePyData<FunctionData>},
+  {[](PyObject *obj) -> bool { return !!PyMethod_Check(obj); }, CreatePyData<MethodData>},
+  {[](PyObject *obj) -> bool { return !!PyInstanceMethod_Check(obj); }, CreatePyData<InstanceMethodData>},
+  {[](PyObject *obj) -> bool { return !!PyType_Check(obj); }, CreatePyData<TypeData>},
+  {[](PyObject *obj) -> bool { return py::isinstance<py::array>(obj); }, CreatePyData<NumpyData>},
+  {[](PyObject *obj) -> bool { return py::isinstance<mindspore::Type>(obj); }, CreatePyData<TensorTypeData>},
+  {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::MapTensor>(obj); },
+   CreatePyData<MapTensorData>},
+  {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::Tensor>(obj); }, CreatePyData<TensorData>},
+  {[](PyObject *obj) -> bool { return py::isinstance<mindspore::ParamInfo>(obj); }, CreatePyData<ParamInfoData>},
+  {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::MetaTensor>(obj); },
+   CreatePyData<MetaTensorData>},
+  {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::TensorData>(obj); },
+   CreatePyData<TensorDataData>},
+  {[](PyObject *obj) -> bool { return py::isinstance<mindspore::PrimitivePyAdapter>(obj); },
+   CreatePyData<PrimitiveData>},
+  {[](PyObject *obj) -> bool { return py::isinstance<mindspore::Cell>(obj); }, CreatePyData<CellData>},
+  {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::RowTensor>(obj); },
+   CreateMutablePyData<RowTensorData>},
+  {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::COOTensor>(obj); },
+   CreateMutablePyData<COOTensorData>},
+  {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::CSRTensor>(obj); },
+   CreateMutablePyData<CSRTensorData>},
+};
 
 static ItemDataPtr CreateData(PyObject *obj, bool need_specialize, int recurse_depth) {
-  ItemDataPtr dp;
-  if (PyLong_Check(obj)) {
-    dp = std::make_shared<IntData>(obj, need_specialize, recurse_depth);
-  } else if (PyFloat_Check(obj)) {
-    dp = std::make_shared<FloatData>(obj, need_specialize, recurse_depth);
-  } else if (PyBool_Check(obj)) {
-    dp = std::make_shared<BoolData>(obj, need_specialize, recurse_depth);
-  } else if (PyBytes_Check(obj)) {
-    dp = std::make_shared<BytesData>(obj, need_specialize, recurse_depth);
-  } else if (PyUnicode_Check(obj)) {
-    dp = std::make_shared<StringData>(obj, need_specialize, recurse_depth);
-  } else if (PyList_Check(obj)) {
-    dp = std::make_shared<ListData>(obj, need_specialize, recurse_depth);
-  } else if (PyTuple_Check(obj)) {
-    dp = std::make_shared<ListData>(obj, need_specialize, recurse_depth);
-  } else if (PySet_Check(obj)) {
-    dp = std::make_shared<ListData>(obj, need_specialize, recurse_depth);
-  } else if (PyFrozenSet_Check(obj)) {
-    dp = std::make_shared<ListData>(obj, need_specialize, recurse_depth);
-  } else if (PyDict_Check(obj)) {
-    dp = std::make_shared<DictData>(obj, need_specialize, recurse_depth);
-  } else if (PyComplex_Check(obj)) {
-    dp = std::make_shared<ComplexData>(obj, need_specialize, recurse_depth);
-  } else if (PySlice_Check(obj)) {
-    dp = std::make_shared<SliceData>(obj, need_specialize, recurse_depth);
-  } else if (PyFunction_Check(obj)) {
-    dp = std::make_shared<FunctionData>(obj, need_specialize, recurse_depth);
-  } else if (PyMethod_Check(obj)) {
-    dp = std::make_shared<MethodData>(obj, need_specialize, recurse_depth);
-  } else if (PyInstanceMethod_Check(obj)) {
-    dp = std::make_shared<InstanceMethodData>(obj, need_specialize, recurse_depth);
-  } else if (PyType_Check(obj)) {
-    dp = std::make_shared<TypeData>(obj, need_specialize, recurse_depth);
-  } else if (py::isinstance<py::array>(obj)) {
-    dp = std::make_shared<NumpyData>(obj, need_specialize, recurse_depth);
-  } else if (py::isinstance<mindspore::Type>(obj)) {
-    dp = std::make_shared<TensorTypeData>(obj, need_specialize, recurse_depth);
+  auto tar =
+    std::find_if(kFuncPyObjectConverter.begin(), kFuncPyObjectConverter.end(),
+                 [obj](const std::pair<CheckPyObjectFunc, CreatePyObjectFunc> &func) { return func.first(obj); });
+  if (tar != kFuncPyObjectConverter.end()) {
+    return tar->second(obj, need_specialize, recurse_depth);
   } else {
-    dp = CreateTensorData(obj, need_specialize, recurse_depth);
+    return std::make_shared<UnknownData>(obj, need_specialize, recurse_depth);
   }
-  return dp;
 }
 
 static ItemDataPtr CreateItem(PyObject *obj, bool need_specialize, int recurse_depth) {
@@ -1444,11 +1431,6 @@ static ItemDataPtr CreateItem(PyObject *obj, bool need_specialize, int recurse_d
     if (IsStubTensor(py_obj)) {
       py_obj = python_adapter::CallPyObjMethod(py_obj, "stub_sync");
       obj = py_obj.ptr();
-    }
-    constexpr char mutable_attr[] = "__ms_mutable__";
-    auto pyObj = py::cast<py::object>(obj);
-    if (py::hasattr(pyObj, mutable_attr) && py::cast<bool>(py::getattr(pyObj, mutable_attr))) {
-      need_specialize = false;
     }
     dp = CreateData(obj, need_specialize, recurse_depth);
   } else {

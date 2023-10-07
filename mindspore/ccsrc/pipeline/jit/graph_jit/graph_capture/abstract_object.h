@@ -112,7 +112,7 @@ class AbstractObjectBase {
 
 class AbstractObject : public AbstractObjectBase {
  public:
-  AbstractObject(Type type, const py::object &o) : AbstractObjectBase(type), value_(o) {}
+  AbstractObject(Type type, const py::object &o);
   virtual ~AbstractObject() {}
 
   py::object GetPyObject() override { return value_; }

@@ -74,8 +74,9 @@ GraphJitConfig::GraphJitConfig(const py::object &c) {
   bool_conf[kCompileWithoutCapture - kBoolConf] = CheckConfigBoolValue(c, "compile_without_capture");
   bool_conf[kNotInlineAnyFunction - kBoolConf] = CheckConfigBoolValue(c, "not_inline_any_function");
   bool_conf[kEnableGuard - kBoolConf] = CheckConfigBoolValue(c, "enable_guard", true);
-  bool_conf[kGuardSpecializeIntFloat - kBoolConf] = CheckConfigBoolValue(c, "specialize_int_float", true);
-  bool_conf[kGuardSpecializeTensor - kBoolConf] = CheckConfigBoolValue(c, "specialize_tensor");
+  bool_conf[kGuardSpecializeScalar - kBoolConf] = CheckConfigBoolValue(c, "specialize_scalar", false);
+  bool_conf[kGuardSpecializeContainer - kBoolConf] = CheckConfigBoolValue(c, "specialize_container", false);
+  bool_conf[kGuardSpecializeTensor - kBoolConf] = CheckConfigBoolValue(c, "specialize_tensor", false);
   bool_conf[kGuardSubRoutine - kBoolConf] = CheckConfigBoolValue(c, "guard_subroutine");
   bool_conf[kPrintGuard - kBoolConf] = CheckConfigBoolValue(c, "print_guard");
   bool_conf[kAutoCleanCache - kBoolConf] = CheckConfigBoolValue(c, "auto_clean_cache");

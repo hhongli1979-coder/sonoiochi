@@ -142,6 +142,30 @@ class Utils {
 #else
 #define PRINT_IF_HAS_USER_DEFINED_HOOK(op, hook)
 #endif
+class ReprRecursionScope {
+ public:
+  explicit ReprRecursionScope(PyObject *v) : v_(v), stat_(Py_ReprEnter(v_)) {}
+  ~ReprRecursionScope() {
+    if (stat_ == 0) {
+      Py_ReprLeave(v_);
+    }
+  }
+  bool ErrExist() { return stat_ < 0; }
+  bool ReEnter() { return stat_ > 0; }
+  bool ReEnterOrError() { return ReEnter() || ErrExist(); }
+
+ private:
+  PyObject *v_;
+  int stat_;
+};
+
+bool HasMutableOrConstAttr(PyObject *obj);
+bool CheckMutableOrNonConstAttr(PyObject *obj);
+bool HasDynamicLength(PyObject *obj);
+bool CheckDynamicLength(PyObject *obj);
+bool CheckScalar(PyObject *obj);
+bool CheckContainer(PyObject *obj);
+bool IsTensorPyObject(PyObject *obj);
 
 }  // namespace graph
 }  // namespace jit

@@ -599,7 +599,9 @@ TracePtr CreateOpTrace(PyObject *obj, int opcode, int opargs, TraceVector params
 }
 
 CustomizedTrace::CustomizedTrace(PyObject *obj, RetrieveFunc rfunc, ToStringFunc sfunc)
-    : Trace(obj, nullptr), retrieve_(rfunc), tostring_(sfunc) {}
+    : Trace(obj, nullptr), retrieve_(rfunc), tostring_(sfunc) {
+  curType_ = TraceType::Customized;
+}
 
 PyObject *CustomizedTrace::Retrieve(PTraceContext context) { return retrieve_(context); }
 
