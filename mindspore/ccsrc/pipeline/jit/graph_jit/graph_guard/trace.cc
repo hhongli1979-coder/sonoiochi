@@ -16,6 +16,10 @@
 #include "pipeline/jit/graph_jit/graph_guard/trace.h"
 #include <map>
 #include <vector>
+#include <unordered_map>
+#include <functional>
+#include <utility>
+#include "pipeline/jit/graph_jit/graph_guard/guard_utils.h"
 #include "pybind11/pybind11.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "include/common/utils/convert_utils_py.h"
@@ -369,17 +373,29 @@ bool TypeTrace::operator==(const Trace &trace) {
   return false;
 }
 
-static std::map<int, std::string> g_mapOp = {
-  {LOAD_GLOBAL, "LOAD_GLOBAL"},     {LOAD_CONST, "LOAD_CONST"},       {LOAD_ATTR, "LOAD_ATTR"},
-  {COMPARE_OP, "COMPARE_OP"},       {CONTAINS_OP, "CONTAINS_OP"},     {IS_OP, "IS_OP"},
-  {BUILD_TUPLE, "BUILD_TUPLE"},     {CALL_FUNCTION, "CALL_FUNCTION"}, {BINARY_SUBSCR, "BINARY_SUBSCR"},
-  {LIST_TO_TUPLE, "LIST_TO_TUPLE"}, {LIST_APPEND, "LIST_APPEND"},     {LIST_EXTEND, "LIST_EXTEND"},
-  {BUILD_LIST, "BUILD_LIST"},
-};
-
-OpTrace::OpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, std::string name)
-    : Trace(obj, nullptr), opcode_(opcode), opargs_(opargs), params_(params), name_(name) {
-  curType_ = TraceType::Operation;
+static PyObject *RichCompare(PyObject *left, PyObject *right, int oparg) {
+#if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 9)
+  int stat;
+  switch (oparg) {
+    case PyCmp_IS:
+      return left == right ? Py_True : Py_False;
+    case PyCmp_IS_NOT:
+      return left != right ? Py_True : Py_False;
+    case PyCmp_IN:
+    case PyCmp_NOT_IN:
+      stat = PySequence_Contains(left, right);
+      if (stat < 0) {
+        return nullptr;
+      }
+      stat = oparg == PyCmp_IN ? stat : !stat;
+      return (stat) ? Py_True : Py_False;
+    case PyCmp_EXC_MATCH:
+      return nullptr;
+    default:
+      break;
+  }
+#endif
+  return PyObject_RichCompare(left, right, oparg);
 }
 
 static bool support_infer_primitive(PyObject *obj) {
@@ -408,32 +424,12 @@ static bool support_create_primitive(PyObject *obj) {
   }
 }
 
-static PyObject *RichCompare(PyObject *left, PyObject *right, int oparg) {
-#if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 9)
-  int stat;
-  switch (oparg) {
-    case PyCmp_IS:
-      return left == right ? Py_True : Py_False;
-    case PyCmp_IS_NOT:
-      return left != right ? Py_True : Py_False;
-    case PyCmp_IN:
-    case PyCmp_NOT_IN:
-      stat = PySequence_Contains(left, right);
-      if (stat < 0) {
-        return nullptr;
-      }
-      stat = oparg == PyCmp_IN ? stat : !stat;
-      return (stat) ? Py_True : Py_False;
-    case PyCmp_EXC_MATCH:
-      return nullptr;
-    default:
-      break;
-  }
-#endif
-  return PyObject_RichCompare(left, right, oparg);
+static bool SupportCall(PyObject *func, const std::string &name) {
+  return support_infer_primitive(func) || support_create_primitive(func) ||
+         (name.size() != 0 && PyDict_GetItemString(PyEval_GetBuiltins(), name.c_str()) == func);
 }
 
-static PyObject *DoCall(const std::vector<PyObject *> &params, int op) {
+static PyObject *DoCall(const std::vector<PyObject *> &params, int op, std::string name) {
   if (!Utils::IsCallOp(op) || params.size() < 1) {
     return nullptr;
   }
@@ -446,7 +442,7 @@ static PyObject *DoCall(const std::vector<PyObject *> &params, int op) {
   }
   if (!support_create_primitive(params[0])) {
     // current only for builtin func
-    MS_EXCEPTION_IF_CHECK_FAIL(check_builtin_cfunc(py::cast<py::object>(params[0])),
+    MS_EXCEPTION_IF_CHECK_FAIL(PyDict_GetItemString(PyEval_GetBuiltins(), name.c_str()) == params[0],
                                "not implement guard none builtin function");
   }
 
@@ -466,11 +462,447 @@ static PyObject *DoCall(const std::vector<PyObject *> &params, int op) {
   return nullptr;
 }
 
+using PyObjectArray = std::vector<PyObject *>;
+using PythonBytecodeSupportCheckFunc = std::function<bool(int opargs, const PyObjectArray &objs)>;
+using PythonBytecodeExecuteFunc = std::function<PyObject *(int opargs, const PyObjectArray &objs)>;
+using PythonBytecodeFuncSet = std::pair<PythonBytecodeSupportCheckFunc, PythonBytecodeExecuteFunc>;
+static bool ByteCodeUnsupported(int opargs, const PyObjectArray &objs) { return false; }
+static bool ByteCodeSupported(int opargs, const PyObjectArray &objs) { return true; }
+static std::unordered_map<int, PythonBytecodeFuncSet> kBytecodeExecuter = {
+  {POP_TOP, {ByteCodeUnsupported, nullptr}},
+  {ROT_TWO, {ByteCodeUnsupported, nullptr}},
+  {ROT_THREE, {ByteCodeUnsupported, nullptr}},
+  {DUP_TOP, {ByteCodeUnsupported, nullptr}},
+  {DUP_TOP_TWO, {ByteCodeUnsupported, nullptr}},
+  {NOP, {ByteCodeUnsupported, nullptr}},
+  {UNARY_POSITIVE,
+   {ByteCodeSupported, [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_Positive(objs[0]); }}},
+  {UNARY_NEGATIVE,
+   {ByteCodeSupported, [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_Negative(objs[0]); }}},
+  {UNARY_NOT,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * {
+      auto ret = PyObject_IsTrue(objs[0]) ? Py_True : Py_False;
+      Py_INCREF(ret);
+      return ret;
+    }}},
+  {UNARY_INVERT,
+   {ByteCodeSupported, [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_Invert(objs[0]); }}},
+  {BINARY_MATRIX_MULTIPLY,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_MatrixMultiply(objs[0], objs[1]); }}},
+  {INPLACE_MATRIX_MULTIPLY,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * {
+      return PyNumber_InPlaceMatrixMultiply(objs[0], objs[1]);
+    }}},
+  {BINARY_POWER,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_Power(objs[0], objs[1], Py_None); }}},
+  {BINARY_MULTIPLY,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_Multiply(objs[0], objs[1]); }}},
+  {BINARY_MODULO,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * {
+      if (PyUnicode_CheckExact(objs[0]) && (!PyUnicode_Check(objs[1]) || PyUnicode_CheckExact(objs[1]))) {
+        return PyUnicode_Format(objs[0], objs[1]);
+      } else {
+        return PyNumber_Remainder(objs[0], objs[1]);
+      }
+    }}},
+  {BINARY_ADD,
+   {[](int opargs, const PyObjectArray &objs) -> bool {
+      return !PyUnicode_CheckExact(objs[0]) || !PyUnicode_CheckExact(objs[1]);
+    },
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_Add(objs[0], objs[1]); }}},
+  {BINARY_SUBTRACT,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_Subtract(objs[0], objs[1]); }}},
+  {BINARY_SUBSCR,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyObject_GetItem(objs[0], objs[1]); }}},
+  {BINARY_FLOOR_DIVIDE,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_FloorDivide(objs[0], objs[1]); }}},
+  {BINARY_TRUE_DIVIDE,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_TrueDivide(objs[0], objs[1]); }}},
+  {INPLACE_FLOOR_DIVIDE,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_InPlaceFloorDivide(objs[0], objs[1]); }}},
+  {INPLACE_TRUE_DIVIDE,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_InPlaceTrueDivide(objs[0], objs[1]); }}},
+  {GET_AITER, {ByteCodeUnsupported, nullptr}},
+  {GET_ANEXT, {ByteCodeUnsupported, nullptr}},
+  {BEFORE_ASYNC_WITH, {ByteCodeUnsupported, nullptr}},
+  {INPLACE_ADD,
+   {[](int opargs, const PyObjectArray &objs) -> bool {
+      return !PyUnicode_CheckExact(objs[0]) || !PyUnicode_CheckExact(objs[1]);
+    },
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_InPlaceAdd(objs[0], objs[1]); }}},
+  {INPLACE_SUBTRACT,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_InPlaceSubtract(objs[0], objs[1]); }}},
+  {INPLACE_MULTIPLY,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_InPlaceMultiply(objs[0], objs[1]); }}},
+  {INPLACE_MODULO,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_InPlaceRemainder(objs[0], objs[1]); }}},
+  {STORE_SUBSCR, {ByteCodeUnsupported, nullptr}},
+  {DELETE_SUBSCR, {ByteCodeUnsupported, nullptr}},
+  {BINARY_LSHIFT,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_Lshift(objs[0], objs[1]); }}},
+  {BINARY_RSHIFT,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_Rshift(objs[0], objs[1]); }}},
+  {BINARY_AND,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_And(objs[0], objs[1]); }}},
+  {BINARY_XOR,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_Xor(objs[0], objs[1]); }}},
+  {BINARY_OR,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_Or(objs[0], objs[1]); }}},
+  {INPLACE_POWER,
+   {ByteCodeSupported,
+    [](int opargs,
+       const PyObjectArray &objs) -> PyObject * { return PyNumber_InPlacePower(objs[0], objs[1], Py_None); }}},
+  {GET_ITER, {ByteCodeUnsupported, nullptr}},
+  {GET_YIELD_FROM_ITER, {ByteCodeUnsupported, nullptr}},
+  {PRINT_EXPR, {ByteCodeUnsupported, nullptr}},
+  {LOAD_BUILD_CLASS, {ByteCodeUnsupported, nullptr}},
+  {YIELD_FROM, {ByteCodeUnsupported, nullptr}},
+  {GET_AWAITABLE, {ByteCodeUnsupported, nullptr}},
+  {INPLACE_LSHIFT,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_InPlaceLshift(objs[0], objs[1]); }}},
+  {INPLACE_RSHIFT,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_InPlaceRshift(objs[0], objs[1]); }}},
+  {INPLACE_AND,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_InPlaceAnd(objs[0], objs[1]); }}},
+  {INPLACE_XOR,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_InPlaceXor(objs[0], objs[1]); }}},
+  {INPLACE_OR,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyNumber_InPlaceOr(objs[0], objs[1]); }}},
+  {RETURN_VALUE, {ByteCodeUnsupported, nullptr}},
+  {IMPORT_STAR, {ByteCodeUnsupported, nullptr}},
+  {SETUP_ANNOTATIONS, {ByteCodeUnsupported, nullptr}},
+  {YIELD_VALUE, {ByteCodeUnsupported, nullptr}},
+  {POP_BLOCK, {ByteCodeUnsupported, nullptr}},
+  {POP_EXCEPT, {ByteCodeUnsupported, nullptr}},
+  {HAVE_ARGUMENT, {ByteCodeUnsupported, nullptr}},
+  {STORE_NAME, {ByteCodeUnsupported, nullptr}},
+  {DELETE_NAME, {ByteCodeUnsupported, nullptr}},
+  {UNPACK_SEQUENCE, {ByteCodeUnsupported, nullptr}},
+  {FOR_ITER, {ByteCodeUnsupported, nullptr}},
+  {UNPACK_EX, {ByteCodeUnsupported, nullptr}},
+  {STORE_ATTR, {ByteCodeUnsupported, nullptr}},
+  {DELETE_ATTR, {ByteCodeUnsupported, nullptr}},
+  {STORE_GLOBAL, {ByteCodeUnsupported, nullptr}},
+  {DELETE_GLOBAL, {ByteCodeUnsupported, nullptr}},
+  {LOAD_CONST, {ByteCodeSupported, nullptr}},
+  {LOAD_NAME, {ByteCodeUnsupported, nullptr}},
+  {BUILD_TUPLE,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyObject *tup = PyTuple_New(opargs);
+                                                  while (--opargs >= 0) {
+                                                    Py_INCREF(objs[opargs]);
+                                                    PyTuple_SET_ITEM(tup, opargs, objs[opargs]);
+                                                  }
+                                                  return tup;
+                                                }}},
+  {BUILD_LIST,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyObject *list = PyList_New(opargs);
+                                                  while (--opargs >= 0) {
+                                                    Py_INCREF(objs[opargs]);
+                                                    PyList_SET_ITEM(list, opargs, objs[opargs]);
+                                                  }
+                                                  return list;
+                                                }}},
+  {BUILD_SET,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyObject *set = PySet_New(NULL);
+                                                  for (int i = opargs; i > 0; i--) {
+                                                    PySet_Add(set, objs[opargs - i]);
+                                                  }
+                                                  return set;
+                                                }}},
+  {BUILD_MAP,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyObject *map = _PyDict_NewPresized((Py_ssize_t)opargs);
+                                                  for (Py_ssize_t i = opargs; i > 0; i--) {
+                                                    PyObject *key = objs[2 * (opargs - i)];
+                                                    PyObject *value = objs[2 * (opargs - i) + 1];
+                                                    PyDict_SetItem(map, key, value);
+                                                  }
+                                                  return map;
+                                                }}},
+  {LOAD_ATTR, {ByteCodeSupported, nullptr}},
+  {COMPARE_OP,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject * { return RichCompare(objs[0], objs[1], opargs); }}},
+  {IMPORT_NAME, {ByteCodeUnsupported, nullptr}},
+  {IMPORT_FROM, {ByteCodeUnsupported, nullptr}},
+  {JUMP_FORWARD, {ByteCodeUnsupported, nullptr}},
+  {JUMP_IF_FALSE_OR_POP, {ByteCodeUnsupported, nullptr}},
+  {JUMP_IF_TRUE_OR_POP, {ByteCodeUnsupported, nullptr}},
+  {JUMP_ABSOLUTE, {ByteCodeUnsupported, nullptr}},
+  {POP_JUMP_IF_FALSE, {ByteCodeUnsupported, nullptr}},
+  {POP_JUMP_IF_TRUE, {ByteCodeUnsupported, nullptr}},
+  {LOAD_GLOBAL, {ByteCodeSupported, nullptr}},
+  {SETUP_FINALLY, {ByteCodeUnsupported, nullptr}},
+  {LOAD_FAST, {ByteCodeUnsupported, nullptr}},
+  {STORE_FAST, {ByteCodeUnsupported, nullptr}},
+  {DELETE_FAST, {ByteCodeUnsupported, nullptr}},
+  {RAISE_VARARGS, {ByteCodeUnsupported, nullptr}},
+  {CALL_FUNCTION, {ByteCodeSupported, nullptr}},
+  {MAKE_FUNCTION, {ByteCodeUnsupported, nullptr}},
+  {BUILD_SLICE,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyObject *start, *stop, *step;
+                                                  if (opargs == 3)
+                                                    step = objs[2];
+                                                  else
+                                                    step = nullptr;
+                                                  stop = objs[1];
+                                                  start = objs[0];
+                                                  return PySlice_New(start, stop, step);
+                                                }}},
+  {LOAD_CLOSURE, {ByteCodeUnsupported, nullptr}},
+  {LOAD_DEREF, {ByteCodeUnsupported, nullptr}},
+  {STORE_DEREF, {ByteCodeUnsupported, nullptr}},
+  {DELETE_DEREF, {ByteCodeUnsupported, nullptr}},
+  {CALL_FUNCTION_KW, {ByteCodeSupported, nullptr}},
+  {CALL_FUNCTION_EX, {ByteCodeSupported, nullptr}},
+  {SETUP_WITH, {ByteCodeUnsupported, nullptr}},
+  {EXTENDED_ARG, {ByteCodeUnsupported, nullptr}},
+  {LIST_APPEND,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyList_Append(objs[0], objs[1]);
+                                                  Py_INCREF(objs[0]);
+                                                  return objs[0];
+                                                }}},
+  {SET_ADD,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PySet_Add(objs[0], objs[1]);
+                                                  Py_INCREF(objs[0]);
+                                                  return objs[0];
+                                                }}},
+  {MAP_ADD,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyDict_SetItem(objs[0], objs[2], objs[1]);
+                                                  Py_INCREF(objs[0]);
+                                                  return objs[0];
+                                                }}},
+  {LOAD_CLASSDEREF, {ByteCodeUnsupported, nullptr}},
+  {SETUP_ASYNC_WITH, {ByteCodeUnsupported, nullptr}},
+  {FORMAT_VALUE, {ByteCodeUnsupported, nullptr}},
+  {BUILD_CONST_KEY_MAP,
+   {[](int opargs, const PyObjectArray &objs) -> bool {
+      return PyTuple_CheckExact(objs[opargs]) && PyTuple_GET_SIZE(objs[opargs]) == (Py_ssize_t)opargs;
+    },
+    [](int opargs, const PyObjectArray &objs) -> PyObject * {
+      PyObject *keys = objs[opargs];
+      PyObject *map = _PyDict_NewPresized((Py_ssize_t)opargs);
+      for (Py_ssize_t i = opargs; i > 0; i--) {
+        PyObject *key = PyTuple_GET_ITEM(keys, opargs - i);
+        PyObject *value = objs[opargs - i];
+        PyDict_SetItem(map, key, value);
+      }
+      return map;
+    }}},
+  {BUILD_STRING,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyObject *empty = PyUnicode_New(0, 0);
+                                                  PyObject *str = _PyUnicode_JoinArray(empty, objs.data(), opargs);
+                                                  Py_DECREF(empty);
+                                                  return str;
+                                                }}},
+  {LOAD_METHOD, {ByteCodeUnsupported, nullptr}},
+  {CALL_METHOD, {ByteCodeUnsupported, nullptr}},
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 9)
+  {ROT_FOUR, {ByteCodeUnsupported, nullptr}},
+  {RERAISE, {ByteCodeUnsupported, nullptr}},
+  {WITH_EXCEPT_START, {ByteCodeUnsupported, nullptr}},
+  {END_ASYNC_FOR, {ByteCodeUnsupported, nullptr}},
+  {LOAD_ASSERTION_ERROR, {ByteCodeUnsupported, nullptr}},
+  {LIST_TO_TUPLE,
+   {ByteCodeSupported, [](int opargs, const PyObjectArray &objs) -> PyObject * { return PyList_AsTuple(objs[0]); }}},
+  {IS_OP,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  auto ret = (objs[0] == objs[1]) ^ opargs ? Py_True : Py_False;
+                                                  Py_INCREF(ret);
+                                                  return ret;
+                                                }}},
+  {CONTAINS_OP,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  auto ret = (PySequence_Contains(objs[1], objs[0]) ^ opargs)
+                                                               ? Py_True
+                                                               : Py_False;
+                                                  Py_INCREF(ret);
+                                                  return ret;
+                                                }}},
+  {JUMP_IF_NOT_EXC_MATCH, {ByteCodeUnsupported, nullptr}},
+  {LIST_EXTEND,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  _PyList_Extend(reinterpret_cast<PyListObject *>(objs[0]), objs[1]);
+                                                  Py_INCREF(objs[0]);
+                                                  return objs[0];
+                                                }}},
+  {SET_UPDATE,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  _PySet_Update(objs[0], objs[1]);
+                                                  Py_INCREF(objs[0]);
+                                                  return objs[0];
+                                                }}},
+  {DICT_MERGE,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  _PyDict_MergeEx(objs[0], objs[1], 2);
+                                                  return objs[0];
+                                                }}},
+  {DICT_UPDATE,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyDict_Update(objs[0], objs[1]);
+                                                  return objs[0];
+                                                }}},
+#endif
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 7)
+  {BREAK_LOOP, {ByteCodeUnsupported, nullptr}},
+  {WITH_CLEANUP_START, {ByteCodeUnsupported, nullptr}},
+  {WITH_CLEANUP_FINISH, {ByteCodeUnsupported, nullptr}},
+  {END_FINALLY, {ByteCodeUnsupported, nullptr}},
+  {CONTINUE_LOOP, {ByteCodeUnsupported, nullptr}},
+  {SETUP_LOOP, {ByteCodeUnsupported, nullptr}},
+  {SETUP_EXCEPT, {ByteCodeUnsupported, nullptr}},
+  {BUILD_LIST_UNPACK,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyObject *sum = PyList_New(0);
+                                                  for (int i = opargs; i > 0; i--) {
+                                                    auto none_val = _PyList_Extend(
+                                                      reinterpret_cast<PyListObject *>(sum), objs[opargs - i]);
+                                                    Py_DECREF(none_val);
+                                                  }
+                                                  return sum;
+                                                }}},
+  {BUILD_MAP_UNPACK,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyObject *sum = PyDict_New();
+                                                  for (int i = opargs; i > 0; i--) {
+                                                    PyDict_Update(sum, objs[opargs - i]);
+                                                  }
+                                                  return sum;
+                                                }}},
+  {BUILD_MAP_UNPACK_WITH_CALL,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyObject *sum = PyDict_New();
+                                                  for (int i = opargs; i > 0; i--) {
+                                                    _PyDict_MergeEx(sum, objs[opargs - i], 2);
+                                                  }
+                                                  return sum;
+                                                }}},
+  {BUILD_TUPLE_UNPACK,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyObject *sum = PyList_New(0);
+                                                  for (int i = opargs; i > 0; i--) {
+                                                    auto none_val = _PyList_Extend(
+                                                      reinterpret_cast<PyListObject *>(sum), objs[opargs - i]);
+                                                    Py_DECREF(none_val);
+                                                  }
+                                                  auto ret = PyList_AsTuple(sum);
+                                                  Py_DECREF(sum);
+                                                  return ret;
+                                                }}},
+  {BUILD_SET_UNPACK,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyObject *sum = PySet_New(NULL);
+                                                  for (int i = opargs; i > 0; i--) {
+                                                    _PySet_Update(sum, objs[opargs - i]);
+                                                  }
+                                                  return sum;
+                                                }}},
+  {BUILD_TUPLE_UNPACK_WITH_CALL,
+   {ByteCodeSupported,
+    [](int opargs, const PyObjectArray &objs) -> PyObject
+                                                * {
+                                                  PyObject *sum = PyList_New(0);
+                                                  for (int i = opargs; i > 0; i--) {
+                                                    auto none_val = _PyList_Extend(
+                                                      reinterpret_cast<PyListObject *>(sum), objs[opargs - i]);
+                                                    Py_DECREF(none_val);
+                                                  }
+                                                  auto ret = PyList_AsTuple(sum);
+                                                  Py_DECREF(sum);
+                                                  return ret;
+                                                }}},
+  {EXCEPT_HANDLER, {ByteCodeUnsupported, nullptr}},
+#endif
+};
+
+OpTrace::OpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, std::string name)
+    : Trace(obj, nullptr), opcode_(opcode), opargs_(opargs), params_(params), name_(name) {
+  curType_ = TraceType::Operation;
+}
+
 PyObject *OpTrace::Retrieve(PTraceContext context) {
   PyObject *ret = NULL;
   std::vector<PyObject *> params;
   auto iter = std::find_if(params_.begin(), params_.end(), [&params, &context](const TracePtr &p) {
-    params.push_back(p->Retrieve(context));
+    auto param = p->Retrieve(context);
+    if (py::isinstance<mindspore::tensor::Tensor>(param)) {
+      mindspore::tensor::TensorPtr tensor_ptr = py::cast<mindspore::tensor::TensorPtr>(param);
+      tensor_ptr->data_sync(true);
+    }
+    params.push_back(param);
     return params.back() == nullptr;
   });
   if (iter != params_.end()) {
@@ -478,59 +910,24 @@ PyObject *OpTrace::Retrieve(PTraceContext context) {
     std::for_each(params.begin(), params.end(), [](PyObject *p) { Py_XDECREF(p); });
     return nullptr;
   }
-  switch (opcode_) {
-    case LOAD_ATTR:
-      MS_EXCEPTION_IF_CHECK_FAIL(name_.size(), "check trace");
-      ret = PyObject_GetAttrString(params[0], name_.c_str());
-      break;
-    case COMPARE_OP:
-      ret = RichCompare(params[0], params[1], opargs_);
-      break;
-    case IS_OP:
-      ret = ((params[0] == params[1]) ^ opargs_) ? Py_True : Py_False;
-      Py_INCREF(ret);
-      break;
-    case CONTAINS_OP:
-      ret = (PySequence_Contains(params[1], params[0]) ^ opargs_) ? Py_True : Py_False;
-      if (ret == nullptr) {
-        PyErr_Clear();
-      } else {
-        Py_INCREF(ret);
-      }
-      break;
-    case BINARY_SUBSCR:
-      ret = PyObject_GetItem(params[0], params[1]);
-      break;
-    case CALL_FUNCTION:
-      ret = DoCall(params, opcode_);
-      break;
-    case BUILD_TUPLE:
-    case BUILD_LIST:
-      ret = PyList_New(opargs_);
-      for (Py_ssize_t i = 0; i < opargs_; ++i) {
-        Py_INCREF(params[i]);
-        PyList_SetItem(ret, i, params[i]);
-      }
-      if (opcode_ == BUILD_LIST) {
+  if (kBytecodeExecuter.find(opcode_) != kBytecodeExecuter.end() && kBytecodeExecuter[opcode_].first(opargs_, params) &&
+      kBytecodeExecuter[opcode_].second != nullptr) {
+    ret = kBytecodeExecuter[opcode_].second(opargs_, params);
+  } else {
+    switch (opcode_) {
+      case LOAD_ATTR:
+        MS_EXCEPTION_IF_CHECK_FAIL(name_.size(), "check trace");
+        ret = PyObject_GetAttrString(params[0], name_.c_str());
         break;
-      }
-      Py_SETREF(params[0], ret);
-    /* fall-through */
-    case LIST_TO_TUPLE:
-      ret = PyList_AsTuple(params[0]);
-      break;
-    case LIST_APPEND:
-      PyList_Append(params[0], params[1]);
-      ret = params[0];
-      Py_INCREF(ret);
-      break;
-    case LIST_EXTEND:
-      _PyList_Extend(reinterpret_cast<PyListObject *>(params[0]), params[1]);
-      ret = params[0];
-      Py_INCREF(ret);
-      break;
-    default:
-      break;
+      case CALL_FUNCTION:
+      case CALL_FUNCTION_EX:
+      case CALL_FUNCTION_KW:
+        ret = DoCall(params, opcode_, name_);
+        break;
+      /* fall-through */
+      default:
+        break;
+    }
   }
   for (auto p : params) {
     Py_DECREF(p);
@@ -540,7 +937,13 @@ PyObject *OpTrace::Retrieve(PTraceContext context) {
 
 std::string OpTrace::ToString() {
   std::string ret = "operation ";
-  ret += g_mapOp[opcode_] + "(";
+  ret += Utils::GetOpName(opcode_) + "(";
+  if (name_.size() != 0) {
+    ret += std::string("name:") + name_;
+    if (params_.size() > 0) {
+      ret += ",";
+    }
+  }
   if (params_.size() > 0) {
     for (auto t : params_) {
       ret += t->ToString() + ",";
@@ -569,19 +972,29 @@ bool OpTrace::operator==(const Trace &trace) {
   return ret;
 }
 
-bool SupportCall(PyObject *func, const std::string &name) {
-  return support_infer_primitive(func) || support_create_primitive(func) || name == "len" || name == "isinstance";
-}
-
 TracePtr CreateOpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, std::string module_name,
-                       std::string name, bool print) {
-  if (g_mapOp.find(opcode) == g_mapOp.end()) {
+                       std::string name, bool strict, bool print) {
+  std::vector<PyObject *> vparams;
+  for (auto trace : params) {
+    if (trace == nullptr) {
+      return nullptr;
+    } else if (trace->GetTraceType() == TraceType::Unsupported) {
+      return std::make_shared<UnsupportedTrace>(obj, params);
+    } else {
+      vparams.push_back(trace->GetObject());
+    }
+  }
+  if (kBytecodeExecuter.find(opcode) == kBytecodeExecuter.end() || !kBytecodeExecuter[opcode].first(opargs, vparams)) {
     if (print) {
       GRAPH_JIT_LOG_F("Unsupported bytecode %d args %d!\n", opcode, opargs);
     } else {
       MS_LOG(DEBUG) << "Unsupported bytecode " << opcode << " args " << opargs << "!";
     }
-    return nullptr;
+    if (strict) {
+      return nullptr;
+    } else {
+      return std::make_shared<UnsupportedTrace>(obj, params);
+    }
   }
   switch (opcode) {
     case LOAD_GLOBAL:
@@ -589,8 +1002,14 @@ TracePtr CreateOpTrace(PyObject *obj, int opcode, int opargs, TraceVector params
     case LOAD_CONST:
       return std::make_shared<ConstTrace>(obj, opargs);
     case CALL_FUNCTION:
+    case CALL_FUNCTION_EX:
+    case CALL_FUNCTION_KW:
       if (params.size() < 1 || !SupportCall(params[0]->GetObject(), name)) {
-        return nullptr;
+        if (strict) {
+          return nullptr;
+        } else {
+          return std::make_shared<UnsupportedTrace>(obj, params);
+        }
       }
     default:
       break;
@@ -606,6 +1025,53 @@ CustomizedTrace::CustomizedTrace(PyObject *obj, RetrieveFunc rfunc, ToStringFunc
 PyObject *CustomizedTrace::Retrieve(PTraceContext context) { return retrieve_(context); }
 
 std::string CustomizedTrace::ToString() { return tostring_(); }
+
+UnsupportedTrace::UnsupportedTrace(PyObject *obj, TraceVector params) : Trace(obj, nullptr), params_(params) {
+  curType_ = TraceType::Unsupported;
+}
+
+PyObject *UnsupportedTrace::Retrieve(PTraceContext context) {
+  std::vector<PyObject *> params;
+  bool fail = false;
+  for (auto p : params_) {
+    auto obj = p->Retrieve(context);
+    params.push_back(obj);
+    if (p->GetTraceType() != TraceType::Unsupported) {
+      // compare obj with original obj in trace for inputs of unsupported trace
+      auto orig = p->GetObject();
+      if (!IsPyObjectEqual(obj, orig)) {
+        fail = true;
+        break;
+      }
+    }
+    if (params.back() == nullptr) {
+      MS_LOG(DEBUG) << "Guard Check Retrieve fail for " + p->ToString();
+      fail = true;
+      break;
+    }
+  }
+  for (auto p : params) {
+    Py_XDECREF(p);
+  }
+  if (fail) {
+    return nullptr;
+  } else {
+    return obj_;
+  }
+}
+
+std::string UnsupportedTrace::ToString() {
+  std::string ret = "unsupported(";
+  if (params_.size() > 0) {
+    for (auto t : params_) {
+      ret += t->ToString() + ",";
+    }
+    ret = ret.substr(0, ret.size() - 1);
+  }
+  return ret + ")";
+}
+
+TraceVector UnsupportedTrace::GetParams() { return params_; }
 
 PyObject *GetObjectFromTrace(PyFrameObject *frame, TracePtr trace) {
   TraceContext context = {frame->f_globals, frame->f_builtins, frame->f_locals, frame->f_localsplus, frame->f_code};

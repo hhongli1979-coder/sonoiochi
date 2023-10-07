@@ -814,7 +814,7 @@ static py::object CallCompiledResults(PyThreadState *tstate, const PyFrameObject
     // dump all traceback for the root function
     GRAPH_JIT_LOG_F("%s\n", c->tbs->Dump(true).c_str());
   }
-  if (c->func != nullptr && c->tbs != nullptr) {
+  if (!PyErr_Occurred() && c->func != nullptr && c->tbs != nullptr) {
     c->tbs->Clear();
   }
   return res;

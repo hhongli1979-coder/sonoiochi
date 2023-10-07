@@ -48,6 +48,7 @@ class GraphJitConfig {
     kPruneCase,
     kLoopUnrolling,
     kInferPrimitive,
+    kStrictTrace,
     kEnableOptimizeForAttrItem,
     kEnableEliminateUnusedOperation,
     /* ------------------------------ */

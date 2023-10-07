@@ -45,6 +45,7 @@ static const std::unordered_map<std::string, GraphJitConfig::Options> bool_key_m
   {"prune_case", GraphJitConfig::kPruneCase},
   {"loop_unrolling", GraphJitConfig::kLoopUnrolling},
   {"infer_primitive", GraphJitConfig::kInferPrimitive},
+  {"strict_trace", GraphJitConfig::kStrictTrace},
   // kEnableOptimizeForAttrItem
   // kEnableEliminateUnusedOperation
 };
@@ -77,6 +78,7 @@ GraphJitConfig::GraphJitConfig() {
   bool_conf[kPruneCase - kBoolConf] = true;
   bool_conf[kLoopUnrolling - kBoolConf] = true;
   bool_conf[kInferPrimitive - kBoolConf] = true;
+  bool_conf[kStrictTrace - kBoolConf] = true;
 
   /*'EnableOptimizeForAttrItem' options must be ensure that multiple calls of the
    *__getattr__, __getitem__ function of the user-defined object do not affect the correctness.

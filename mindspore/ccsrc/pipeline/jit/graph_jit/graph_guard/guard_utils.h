@@ -52,6 +52,7 @@ GuardItemPtr GuardEqual(TracePtr obj, bool needSpecialize = true, int recurseDep
 GuardItemPtr GuardType(TracePtr obj);
 GuardItemPtr GuardId(TracePtr obj);
 GuardItemPtr GuardAttr(TracePtr obj);
+bool IsPyObjectEqual(PyObject *src, PyObject *dst);
 
 }  // namespace graph
 }  // namespace jit
