@@ -25,10 +25,7 @@ namespace mindspore {
 namespace ops {
 BaseShapePtr Dropout2DFuncImpl::InferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(primitive);
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   BaseShapePtr base_shape = input_args[kInputIndex0]->GetShape();
-  MS_EXCEPTION_IF_NULL(base_shape);
   auto x_shape = base_shape->GetShapeVector();
   if (IsDynamicRank(x_shape)) {
     abstract::ShapePtr out_shape = std::make_shared<abstract::Shape>(
@@ -40,21 +37,18 @@ BaseShapePtr Dropout2DFuncImpl::InferShape(const PrimitivePtr &primitive,
   MS_CHECK_VALUE(SizeToLong(x_shape.size()) == kValidDimSize,
                  CheckAndConvertUtils::FormatCheckIntegerMsg("dimension of Dropout2D input", SizeToLong(x_shape.size()),
                                                              kEqual, kValidDimSize, primitive));
-  return std::make_shared<abstract::TupleShape>(
-    std::vector<abstract::BaseShapePtr>{base_shape->Clone(), base_shape->Clone()});
+  auto out_shape = std::make_shared<abstract::TensorShape>(x_shape);
+  return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape, out_shape});
 }
 
 TypePtr Dropout2DFuncImpl::InferType(const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto x_type = input_args[kInputIndex0]->GetType();
   return std::make_shared<Tuple>(std::vector<TypePtr>{x_type->Clone(), kBool});
 }
 
 int32_t Dropout2DFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(primitive);
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]);
   auto keep_prob_value = input_args[kInputIndex1]->GetValue();
   auto keep_prob = GetValue<float>(keep_prob_value);
   MS_CHECK_VALUE(

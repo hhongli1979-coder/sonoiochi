@@ -3,29 +3,27 @@ dropout:
         During training, randomly zeroes some of the elements of the input tensor
         with probability :math:`1 - keep\_prob` from a Bernoulli distribution. It plays the
         role of reducing neuron correlation and avoid overfitting.
+    
+            Args:
+                x (Tensor): The input Tensor of shape :math:`(*, N)`, with data type of float16, float32 or float64.
+                keep_prob (float, optional): The keep rate, between 0 and 1, e.g. keep_prob = 0.9,
+                    means dropping out 10% of input units. Default: ``0.5`` .
+                Seed0 (int, optional): Seed0 value for random generating. Default: ``0`` .
+                Seed1 (int, optional): Seed1 value for random generating. Default: ``0`` .
 
-        Refer to :func:`mindspore.ops.dropout` for more details.
+            Returns:
+                - **output** (Tensor) - With the same shape and data type as `x`.
+                - **mask** (Tensor) - With the same shape as `x`.
 
-        Args:
-            x (Tensor): The input Tensor of shape :math:`(*, N)`, with data type of float16, float32 or float64.
-            keep_prob (float, optional): The keep rate, between 0 and 1, e.g. keep_prob = 0.9,
-                means dropping out 10% of input units. Default: ``0.5`` .
-            Seed0 (int, optional): Seed0 value for random generating. Default: ``0`` .
-            Seed1 (int, optional): Seed1 value for random generating. Default: ``0`` .
+            Supported Platforms:
+                ``Ascend`` ``GPU`` ``CPU``
 
-        Returns:
-            - **output** (Tensor) - With the same shape and data type as `x`.
-            - **mask** (Tensor) - With the same shape as `x`.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> import mindspore
-            >>> import numpy as np
-            >>> from mindspore import Tensor, ops
-            >>> x = Tensor(np.ones([1, 2, 3, 4, 5]), mindspore.float32)
-            >>> keep_prob=0.5
-            >>> output, mask = ops.dropout(x, keep_prob)
-            >>> print(output.shape, mask.shape, mask.dtype)
-            (1, 2, 3, 4, 5) (16,) UInt8
+            Examples:
+                >>> import mindspore
+                >>> import numpy as np
+                >>> from mindspore import Tensor, ops
+                >>> x = Tensor(np.ones([1, 2, 3, 4, 5]), mindspore.float32)
+                >>> keep_prob=0.5
+                >>> output, mask = ops.dropout(x, keep_prob)
+                >>> print(output.shape, mask.shape, mask.dtype)
+                (1, 2, 3, 4, 5) (16,) UInt8

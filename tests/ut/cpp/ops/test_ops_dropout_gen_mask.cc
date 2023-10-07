@@ -49,7 +49,7 @@ TEST_P(TestDropoutGenMask, dropout_gen_mask_dyn_shape) {
   auto seed0 = param.seed0->ToAbstract();
   auto seed1 = param.seed1->ToAbstract();
   auto expect_shape = std::make_shared<abstract::Shape>(param.output_shape);
-  auto expect_type = std::make_shared<TensorType>(param.output_type);
+  auto expect_type = param.output_type;
 
   ASSERT_NE(shape, nullptr);
   ASSERT_NE(keep_prob, nullptr);
@@ -77,18 +77,18 @@ INSTANTIATE_TEST_CASE_P(
   TestDropoutGenMask, TestDropoutGenMask,
   testing::Values(
     DropoutGenMaskParams{
-      CreatePyIntTuple({2, 3}), {1}, kFloat16, CreateScalar<int64_t>(2), CreateScalar<int64_t>(1), {16}, kInt8},
+      CreatePyIntTuple({2, 3}), {1}, kFloat16, CreateScalar<int64_t>(2), CreateScalar<int64_t>(1), {16}, kUInt8},
     DropoutGenMaskParams{
-      CreatePyIntTuple({12, 13, 14}), {1}, kFloat32, CreateScalar<int64_t>(1), CreateScalar<int64_t>(2), {288}, kInt8},
+      CreatePyIntTuple({12, 13, 14}), {1}, kFloat32, CreateScalar<int64_t>(1), CreateScalar<int64_t>(2), {288}, kUInt8},
     DropoutGenMaskParams{
-      CreatePyIntTuple({kValueAny, 3}), {1}, kFloat16, CreateScalar<int64_t>(2), CreateScalar<int64_t>(1), {-1}, kInt8},
+      CreatePyIntTuple({kValueAny, 3}), {1}, kFloat16, CreateScalar<int64_t>(2), CreateScalar<int64_t>(1), {-1}, kUInt8},
     DropoutGenMaskParams{CreatePyIntTuple({kValueAny, 3, 4}),
                          {1},
                          kFloat32,
                          CreateScalar<int64_t>(1),
                          CreateScalar<int64_t>(2),
                          {-1},
-                         kInt8},
-    DropoutGenMaskParams{kValueAny, {1}, kFloat16, CreateScalar<int64_t>(2), CreateScalar<int64_t>(1), {-1}, kInt8}));
+                         kUInt8},
+    DropoutGenMaskParams{kValueAny, {1}, kFloat16, CreateScalar<int64_t>(2), CreateScalar<int64_t>(1), {-1}, kUInt8}));
 }  // namespace ops
 }  // namespace mindspore

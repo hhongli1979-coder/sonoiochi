@@ -25,27 +25,21 @@ namespace mindspore {
 namespace ops {
 BaseShapePtr DropoutGradFuncImpl::InferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   auto x_shape = input_args[kIndex0]->GetShape();
-  MS_EXCEPTION_IF_NULL(x_shape);
   return x_shape->Clone();
 }
 
 TypePtr DropoutGradFuncImpl::InferType(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
   auto prim_name = primitive->name();
-  MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
-  MS_EXCEPTION_IF_NULL(input_args[kIndex1]);
   auto x_type = input_args[kIndex0]->GetType();
   auto mask_type = input_args[kIndex1]->GetType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("mask", mask_type, {kTensorType}, prim_name);
-  MS_EXCEPTION_IF_NULL(x_type);
   return x_type->Clone();
 }
 
 int32_t DropoutGradFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(input_args[kInputIndex2]);
   auto keep_prob_value = input_args[kInputIndex2]->GetValue();
   auto keep_prob = GetValue<float>(keep_prob_value);
   MS_CHECK_VALUE(

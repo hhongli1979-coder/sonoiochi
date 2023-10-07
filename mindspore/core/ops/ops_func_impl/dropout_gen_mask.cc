@@ -102,8 +102,6 @@ BaseShapePtr DropoutGenMaskFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                 const std::vector<AbstractBasePtr> &input_args) const {
   auto op_name = primitive->name();
   AbstractBasePtr shape_args = input_args[0];
-  MS_EXCEPTION_IF_NULL(shape_args);
-
   ShapeVector out_shape;
   if (shape_args->isa<abstract::AbstractTensor>()) {
     auto shape_value = shape_args->GetValue();
