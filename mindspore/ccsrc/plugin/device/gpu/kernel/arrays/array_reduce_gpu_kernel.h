@@ -84,7 +84,6 @@ class ArrayReduceGpuKernelMod : public NativeGpuKernelMod {
   TransposeInfo GetTransposeInfo();
 
   std::vector<KernelAttr> GetOpSupport() override;
-
   // std::vector<size_t> GetLaunchIgnoredInputAddressIdx() const override { return {kIndex1}; }
 
   template <typename T>
