@@ -1274,8 +1274,12 @@ void CodeGenerator::BuildGraphParameters(std::unordered_map<ValueNode *, int> *g
     bool has_input = loadValue(interpret_local_map, vargs, &ld, false);
     MS_EXCEPTION_IF_CHECK_FAIL(has_input, "must be has input");
     interpret_load_inputs->insert(nullptr, &ld);
+#if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 9
+    interpret_load_inputs->push_back(NewInstr(BUILD_TUPLE_UNPACK, 2));
+#else
     interpret_load_inputs->push_back(NewInstr(LIST_EXTEND, 1));
     interpret_load_inputs->push_back(NewInstr(LIST_TO_TUPLE, 0));
+#endif
     graph_local_map->insert({vargs, argc++});
   }
   if (inputs.find(kwargs) != inputs.end()) {
