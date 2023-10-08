@@ -1777,6 +1777,7 @@ py::object TensorIndex::GetItemIndexSimpleIndex(const py::object &py_index, cons
 }
 
 bool EnableView(bool is_pack_node) {
+  return false;
   if (is_pack_node || pynative::PyNativeExecutor::GetInstance()->grad_executor()->is_high_order_top_cell()) {
     // 1. pack node will slice failed with view.
     // 2. SelectView and CopyWithSlice has no kernel, can not enable view in high order cell.
