@@ -464,6 +464,11 @@ std::string AnfAlgo::GetCNodeName(const AnfNodePtr &node) {
   return AnfUtils::GetCNodeName(node);
 }
 
+bool AnfAlgo::IsGetNextNode(const AnfNodePtr &node) {
+  auto node_name = AnfUtils::GetCNodeName(node);
+  return node_name == kGetNextOpName || node_name == kDynamicGetNextV2OpName;
+}
+
 std::string AnfAlgo::GetNodeDebugString(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   return node->DebugString();
@@ -1183,7 +1188,7 @@ bool AnfAlgo::IsFusedCommunicationOp(const AnfNodePtr &node) {
 
 bool AnfAlgo::IsGetNext(const NotNull<AnfNodePtr> &node) {
   auto kernel_name = AnfAlgo::GetCNodeName(node);
-  return kernel_name == kGetNextOpName;
+  return kernel_name == kGetNextOpName || kernel_name == kDynamicGetNextV2OpName;
 }
 
 bool AnfAlgo::IsGraphKernel(const AnfNodePtr &node) {
