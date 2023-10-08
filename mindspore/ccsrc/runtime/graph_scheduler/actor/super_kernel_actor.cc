@@ -60,6 +60,7 @@ void SuperKernelActor::Init() {
     MS_EXCEPTION_IF_NULL(output_node);
     if (output_node->isa<CNode>() && (!HasAbstractMonad(output_node))) {
       auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, output_with_index.second, false);
+      MS_LOG(INFO) << "Init for device_address : " << device_address;
       MS_EXCEPTION_IF_NULL(device_address);
       if (device_address->is_ptr_persisted() || graph_->is_dynamic_shape()) {
         continue;
@@ -84,6 +85,7 @@ void SuperKernelActor::Init() {
     const auto &input_node = graph_->input_nodes()[i];
     MS_EXCEPTION_IF_NULL(input_node);
     node_device_tensors_[i] = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
+    MS_LOG(WARNING) << "node_device_tensors_[" << i << "] = " << node_device_tensors_[i];
     if (!common::AnfAlgo::HasAbstractRef(input_node)) {
       is_parameters_need_copy_[i] = false;
       continue;
@@ -323,16 +325,17 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
     DeviceTensorPtr copy_device_tensor = nullptr;
     // If the input is not a persist device address, in a heterogeneous scenario, a new device address needs to
     // be created. And set ptr to node device address to support the zero copy of graph input nodes.
+    MS_LOG(INFO) << "node_device_tensor->is_ptr_persisted() : " << node_device_tensor->is_ptr_persisted();
     if (!node_device_tensor->is_ptr_persisted()) {
       if ((input_device_tensor->GetDeviceType() == node_device_tensor->GetDeviceType()) &&
           AnfAlgo::IsEquivalentFormat(input_device_tensor->format(), node_device_tensor->format())) {
-        MS_LOG(DEBUG) << "Not need copy for device tensor:" << node_device_tensor
-                      << " ptr:" << node_device_tensor->GetPtr() << " index:" << i << " for actor:" << GetAID();
+        MS_LOG(INFO) << "Not need copy for device tensor:" << node_device_tensor
+                     << " ptr:" << node_device_tensor->GetPtr() << " index:" << i << " for actor:" << GetAID();
         // Set the ptr from input_device_tensor and set mem pool false to avoid memory double management for supporting
         // zero copy.
         node_device_tensor->set_ptr(input_device_tensor->GetMutablePtr());
-        MS_LOG(DEBUG) << "set need sync flag from:" << input_device_tensor << " to:" << node_device_tensor
-                      << " sync user data handler:" << node_device_tensor->sync_user_data_handler();
+        MS_LOG(INFO) << "set need sync flag from:" << input_device_tensor << " to:" << node_device_tensor
+                     << " sync user data handler:" << node_device_tensor->sync_user_data_handler();
         node_device_tensor->set_from_mem_pool(false);
         continue;
       }
@@ -347,8 +350,8 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
         copy_input_device_tensors_[i] = device_context->device_res_manager_->CreateDeviceAddress(
           nullptr, node_device_tensor->GetSize(), node_device_tensor->format(), node_device_tensor->type_id(),
           node_device_tensor->host_shape());
-        MS_LOG(DEBUG) << "Create new device tensor:" << copy_input_device_tensors_[i] << " index:" << i
-                      << " for actor:" << GetAID();
+        MS_LOG(INFO) << "Create new device tensor:" << copy_input_device_tensors_[i] << " index:" << i
+                     << " for actor:" << GetAID();
       }
       copy_device_tensor = copy_input_device_tensors_[i];
       MS_EXCEPTION_IF_NULL(copy_device_tensor);
@@ -356,14 +359,13 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
       copy_device_tensor->set_sync_user_data_handler(node_device_tensor->sync_user_data_handler());
       if ((copy_device_tensor->GetPtr() == nullptr) &&
           (!device_context->device_res_manager_->AllocateMemory(copy_device_tensor.get()))) {
-        MS_LOG(ERROR) << "Device(id:" << std::to_string(device_context->device_context_key().device_id_)
-                      << ") memory isn't enough and alloc failed, kernel name: " << GetAID()
-                      << ", alloc size: " + std::to_string(copy_device_tensor->GetSize()) << "B.";
+        MS_LOG(INFO) << "Device(id:" << std::to_string(device_context->device_context_key().device_id_)
+                     << ") memory isn't enough and alloc failed, kernel name: " << GetAID()
+                     << ", alloc size: " + std::to_string(copy_device_tensor->GetSize()) << "B.";
         continue;
       }
-      MS_LOG(DEBUG) << "Alloc memory for device tensor:" << copy_device_tensor
-                    << " ptr:" << copy_device_tensor->GetPtr() << " size:" << copy_device_tensor->GetSize()
-                    << " index:" << i << " for actor:" << GetAID();
+      MS_LOG(INFO) << "Alloc memory for device tensor:" << copy_device_tensor << " ptr:" << copy_device_tensor->GetPtr()
+                   << " size:" << copy_device_tensor->GetSize() << " index:" << i << " for actor:" << GetAID();
       node_device_tensor->set_ptr(copy_device_tensor->GetMutablePtr());
       node_device_tensor->set_from_mem_pool(false);
     } else {

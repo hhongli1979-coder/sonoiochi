@@ -592,6 +592,7 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
 
   for (size_t i = 0; i < graph_inputs.size(); ++i) {
     auto input_node = graph_inputs[i];
+    MS_LOG(INFO) << "add_need_alloc_nodes process for input node : " << input_node->DebugString();
     MS_EXCEPTION_IF_NULL(input_node);
     if (i < graph_valid_input.size() && !graph_valid_input[i]) {
       continue;
@@ -603,12 +604,14 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
         add_need_alloc_nodes(out);
       }
     }
+    MS_LOG(INFO) << "add_need_alloc_nodes add for input node : " << input_node->DebugString();
     add_need_alloc_nodes(input_node);
   }
   std::map<AnfNodePtr, AnfNodePtr> shadow_backend_node_map;
   GetShadowBackendNodeMap(graph, &shadow_backend_node_map);
   for (auto &item : need_alloc_nodes) {
     MS_EXCEPTION_IF_NULL(item);
+    MS_LOG(INFO) << "need_alloc_nodes process for node : " << item->DebugString();
     if (item->has_user_data(kForwardOutput)) {
       MS_LOG(DEBUG) << "Skip allocate memory for forward output parameter " << item->DebugString();
       continue;
@@ -618,6 +621,7 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
       TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(item, index);
       // if graph output is a weight and doesn't link to any cnode, it's data type will be unknown
       if (output_type_id == kTypeUnknown) {
+        MS_LOG(INFO) << "need_alloc_nodes skip for node : " << item->DebugString();
         MS_LOG(INFO) << "It is not suggested to use a lonely weight parameter as the output of graph";
         continue;
       }
@@ -625,6 +629,8 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
       // cnode cannot use the same device address.
       DeviceAddressPtr device_address =
         (graph.has_flag(kFlagEnableZeroCopyInGraph) ? nullptr : GetInternalDeviceAddress(graph, item));
+      MS_LOG(INFO) << "need_alloc_nodes add for node : " << item->DebugString()
+                   << ", GetDeviceAddress : " << device_address;
       GetDeviceAddress(item, shadow_backend_node_map, index, graph, &device_address);
       AnfAlgo::SetOutputAddr(device_address, index, item.get());
     }
