@@ -3353,13 +3353,6 @@ void DfGraphConvertor::ConvertHcomFusionId(const CNodePtr &node) {
     fusion = kHcclFusionDefault;
   }
 
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->CellReuseLevel() != CellReuseLevel::kNoCellReuse) {
-    MS_LOG(INFO) << "cell reuse not support all fusion";
-    fusion = 0;
-  }
-
   (void)op->SetAttr("fusion_id", fusion_id);
   (void)op->SetAttr("fusion", fusion);
   AddCommAttrForHcclNode(node, op);
