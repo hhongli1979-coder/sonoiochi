@@ -1125,21 +1125,14 @@ REG_BPROP_BUILDER("ReduceSum").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   return {dx, ib->OutZeros(axis)};
 });
 
-DEF_PURE_SHAPE_CALC(g_reduce_prod)
+DEF_PURE_SHAPE_CALC(reduce_shape_shape_calc)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
     auto input_shape = inputs.at(0);
-    auto axis = inputs.at(1);
-    auto output_shape_kept_dims = ReduceShape(input_shape, axis);
-    auto tile_scaling = TupleDiv(input_shape, output_shape_kept_dims);
-    auto [pack_shape, perm] = SplitShapeIndex(input_shape, axis);
-    return {output_shape_kept_dims, tile_scaling, pack_shape, perm, InvertPermutation(perm)};
+    auto axis_value = inputs.at(1);
+    return {ReduceShape(input_shape, axis_value)};
   })
-  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
-    if (!unknown_inputs.empty()) {
-      return {-1, -1, 2, -1, -1};
-    }
-    auto size = SizeToLong(inputs.at(0).size());
-    return {size, size, 2, size, size};
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
+    return {IsDynamicRank(inputs.at(0)) ? -1 : static_cast<int64_t>(inputs.at(0).size())};
   });
 REG_BPROP_BUILDER("ReduceProd").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
@@ -1148,22 +1141,14 @@ REG_BPROP_BUILDER("ReduceProd").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
     MS_EXCEPTION(TypeError) << "For 'ReduceProd', gradient not support for complex type currently.";
   }
   auto axis = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex3);
-  if (ib->GetShape(x).empty()) {
-    return {SumGrad(ib, x, axis, dout), ib->OutZeros(axis)};
+  auto grad = dout * out;
+  if (!ib->GetAttr<bool>("keep_dims")) {
+    auto res = ib->ShapeCalc(reduce_shape_shape_calc, {x, axis}, {1});
+    grad = ib->Reshape(grad, res[0]);
   }
-  auto res = ib->ShapeCalc(g_reduce_prod, {x, axis}, {1});
-  dout = ib->Reshape(dout, res[0]);
-  auto grad = ib->Tile(dout, res[1]);
-  auto permuted = ib->Transpose(x, res[3]);
-  auto permuted_shape = ib->Shape(permuted);
-  auto reshaped = ib->Reshape(permuted, res[2]);
-  auto left = ib->CumProd(reshaped, ib->Value<int64_t>(0), true, false);
-  auto right = ib->CumProd(reshaped, ib->Value<int64_t>(0), true, true);
-  auto y = ib->Reshape(ib->Mul(left, right), permuted_shape);
-  auto out = ib->Mul(ib->Transpose(y, res[4]), grad);
-  auto dx = ib->Reshape(out, ib->Shape(x));
-  return {dx, ib->OutZeros(axis)};
+  return {grad / x, ib->OutZeros(axis)};
 });
 
 REG_BPROP_BUILDER("ReduceMax").SetBody(BODYFUNC(ib) {
