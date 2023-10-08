@@ -77,6 +77,7 @@ class COMMON_EXPORT AnfAlgo {
   static FuncGraphPtr GetCNodeFuncGraphPtr(const AnfNodePtr &node);
   // get kernel_name of anf node
   static std::string GetCNodeName(const AnfNodePtr &node);
+  static bool IsGetNextNode(const AnfNodePtr &node);
   // get detail info of anf node
   static std::string GetNodeDebugString(const AnfNodePtr &node);
   // get attr of anf node

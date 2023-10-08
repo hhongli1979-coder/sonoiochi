@@ -103,21 +103,29 @@
     } \
   }
 
-#define INPUT_INDEX(x) \
-  OpProtoStorage::GetInstance().GetOpProto(OpAdapter<OpAdapter::OpType>::getOp()->GetOpType()).GetInputIndexByName(#x)
-#define OUTPUT_INDEX(x) \
-  OpProtoStorage::GetInstance().GetOpProto(OpAdapter<OpAdapter::OpType>::getOp()->GetOpType()).GetOutputIndexByName(#x)
-#define INPUT_OPTIONAL_TYPE(x)                                      \
-  OpProtoStorage::GetInstance()                                     \
-    .GetOpProto(OpAdapter<OpAdapter::OpType>::getOp()->GetOpType()) \
+#define INPUT_INDEX(x)                                                    \
+  OpProtoStorage::GetInstance()                                           \
+    .GetOpProto(OpAdapter<OpAdapter::OpType>::getOpStatic()->GetOpType()) \
+    .GetInputIndexByName(#x)
+#define OUTPUT_INDEX(x)                                                   \
+  OpProtoStorage::GetInstance()                                           \
+    .GetOpProto(OpAdapter<OpAdapter::OpType>::getOpStatic()->GetOpType()) \
+    .GetOutputIndexByName(#x)
+#define INPUT_OPTIONAL_TYPE(x)                                            \
+  OpProtoStorage::GetInstance()                                           \
+    .GetOpProto(OpAdapter<OpAdapter::OpType>::getOpStatic()->GetOpType()) \
     .IsInputOptionalTypeByName(#x)
-#define INPUT_DTYPES(x) \
-  OpProtoStorage::GetInstance().GetOpProto(OpAdapter<OpAdapter::OpType>::getOp()->GetOpType()).GetInputTypesByName(#x)
-#define OUTPUT_DTYPES(x) \
-  OpProtoStorage::GetInstance().GetOpProto(OpAdapter<OpAdapter::OpType>::getOp()->GetOpType()).GetOutputTypesByName(#x)
-#define ATTR_OPTIONAL_TYPE(x)                                       \
-  OpProtoStorage::GetInstance()                                     \
-    .GetOpProto(OpAdapter<OpAdapter::OpType>::getOp()->GetOpType()) \
+#define INPUT_DTYPES(x)                                                   \
+  OpProtoStorage::GetInstance()                                           \
+    .GetOpProto(OpAdapter<OpAdapter::OpType>::getOpStatic()->GetOpType()) \
+    .GetInputTypesByName(#x)
+#define OUTPUT_DTYPES(x)                                                  \
+  OpProtoStorage::GetInstance()                                           \
+    .GetOpProto(OpAdapter<OpAdapter::OpType>::getOpStatic()->GetOpType()) \
+    .GetOutputTypesByName(#x)
+#define ATTR_OPTIONAL_TYPE(x)                                             \
+  OpProtoStorage::GetInstance()                                           \
+    .GetOpProto(OpAdapter<OpAdapter::OpType>::getOpStatic()->GetOpType()) \
     .IsAttrOptionalTypeByName(#x)
 
 #define INPUT_MAP(T) \
@@ -252,16 +260,17 @@
   std::make_shared<OpAdapterDesc>(std::make_shared<OpAdapter<T>>(), std::make_shared<OpAdapter<I>>())
 #define GET_MACRO(_1, _2, DESC, ...) DESC
 #define ADPT_DESC(...) GET_MACRO(__VA_ARGS__, ADPT_DESC_TWO, ADPT_DESC_ONE, ...)(__VA_ARGS__)
-#define REG_ADPT_DESC(name, name_str, adpt_desc) \
-  static struct RegAdptDesc##name {              \
-   public:                                       \
-    RegAdptDesc##name() {                        \
-      (void)ph_;                                 \
-      OpAdapterMap::get()[name_str] = adpt_desc; \
-    }                                            \
-                                                 \
-   private:                                      \
-    int ph_{0};                                  \
+#define REG_ADPT_DESC(name, name_str, adpt_desc)                                                                    \
+  static struct RegAdptDesc##name {                                                                                 \
+   public:                                                                                                          \
+    RegAdptDesc##name() {                                                                                           \
+      (void)ph_;                                                                                                    \
+      OpAdapterMap::get()[name_str] = adpt_desc;                                                                    \
+      OpAdapterCreatorMap::get()[name_str] = []() noexcept -> std::shared_ptr<OpAdapterDesc> { return adpt_desc; }; \
+    }                                                                                                               \
+                                                                                                                    \
+   private:                                                                                                         \
+    int ph_{0};                                                                                                     \
   } g_reg_adpt_desc_##name;
 
 #define DECLARE_CUST_OP_ADAPTER(T) DECLARE_OP_ADAPTER(Cust##T)
