@@ -111,7 +111,7 @@ BaseShapePtr Conv2DBackpropInputInferShape(const PrimitivePtr &primitive,
   auto out_shape = GetShapeValue(primitive, input_size);
   auto ret_shape = std::make_shared<abstract::Shape>(out_shape);
   auto dout_shape =
-    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kConv2DBackpropInputDoutIndex]->BuildShape())[kShape];
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kConv2DBackpropInputDoutIndex]->GetShape())[kShape];
 
   auto format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr(kFormat));
   ShapeVector tmp_shape = {dout_shape[0], dout_shape[2], dout_shape[3], dout_shape[1]};
