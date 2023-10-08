@@ -1,0 +1,14 @@
+#operator resize_nearest_neighbor
+resize_nearest_neighbor:
+    args:
+        image_in:
+            dtype: tensor
+        size:
+            dtype: tuple[int]
+            type_cast: list[int]
+        align_corners:
+            dtype: bool
+            init: False
+    returns:
+        image_out:
+            dtype: tensor

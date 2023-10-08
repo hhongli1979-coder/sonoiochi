@@ -891,9 +891,10 @@ DEF_PURE_SHAPE_CALC(g_resize_nearest_neighbor)
     auto rank = SizeToLong(x.size());
     return {rank > 2 ? (rank - 2) : 0};
   });
-REG_BPROP_BUILDER("ResizeNearestNeighbor").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("ResizeNearestNeighbor").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
-  auto dout = ib->GetInput(kIndex2);
+  auto align_corners = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
   auto x_shape = ib->GetShape(x);
   NodePtr shape;
   if (!IsDynamic(x_shape)) {
@@ -905,7 +906,7 @@ REG_BPROP_BUILDER("ResizeNearestNeighbor").SetUnusedInputs({i0, i1}).SetBody(BOD
   } else {
     shape = ib->ShapeCalc(g_resize_nearest_neighbor, {x})[0];
   }
-  auto out = ib->Emit("ResizeNearestNeighborGrad", {dout, shape}, {{"align_corners", ib->GetAttr("align_corners")}});
+  auto out = ib->Emit("ResizeNearestNeighborGrad", {dout, shape, align_corners}, {});
   return {out};
 });
 
