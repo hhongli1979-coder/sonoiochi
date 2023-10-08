@@ -56,7 +56,7 @@ bool ModelInfer::Init() {
   int32_t device_id = options_->device_id;
   aclError ret = aclrtSetDevice(device_id);
   if (ret != ACL_ERROR_NONE) {
-    MS_LOG(ERROR) << "Acl open device " << device_id << " failed.";
+    MS_LOG(ERROR) << "Acl open device " << device_id << " failed, detail:" << aclGetRecentErrMsg();
     return false;
   }
   MS_LOG(INFO) << "Open device " << device_id << " success.";
