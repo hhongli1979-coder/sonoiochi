@@ -16,17 +16,17 @@
 
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_INSERT_DEPEND_FOR_ALL_GATHER_OUTPUT_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_INSERT_DEPEND_FOR_ALL_GATHER_OUTPUT_H_
-#include <string>
-#include <memory>
 #include <map>
 #include <vector>
+#include <string>
+#include <memory>
 
-#include "include/backend/optimizer/pass.h"
-#include "ir/func_graph.h"
 #include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "include/backend/optimizer/pass.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/backend/optimizer/optimizer.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
+#include "include/backend/optimizer/optimizer.h"
 
 namespace mindspore {
 namespace opt {
