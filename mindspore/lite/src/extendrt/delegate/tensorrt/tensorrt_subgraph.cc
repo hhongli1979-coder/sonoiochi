@@ -660,10 +660,6 @@ int TensorRTSubGraph::OnNewInputShapes(const std::vector<ShapeVector> &new_shape
     if (inputs_[i].Shape() == new_shapes[i]) {
       continue;
     }
-    if (input_batchsize_index_ == -1) {
-      MS_LOG(ERROR) << "current network don't support resize.";
-      return RET_ERROR;
-    }
     inputs_[i].SetShape(new_shapes[i]);
     if (ctx_->network() != nullptr) {
       for (int j = 0; j < ctx_->network()->getNbInputs(); j++) {

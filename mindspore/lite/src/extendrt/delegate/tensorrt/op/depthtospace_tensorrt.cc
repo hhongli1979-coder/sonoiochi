@@ -15,116 +15,70 @@
  */
 
 #include "src/extendrt/delegate/tensorrt/op/depthtospace_tensorrt.h"
-#include <cuda_runtime.h>
 #include <numeric>
-#include <memory>
-#include <vector>
-#include <functional>
-#include <unordered_map>
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
-#include "NvInferRuntimeCommon.h"
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/depthtospace_impl.cuh"
 #include "ops/depth_to_space.h"
 
 namespace mindspore::lite {
 int DepthToSpaceTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,
                                     const std::vector<TensorInfo> &out_tensors) {
-  if (in_tensors.size() != 1) {
-    MS_LOG(ERROR) << "Unsupported input tensor size, size is " << in_tensors.size();
-    return RET_ERROR;
-  }
-
-  if (out_tensors.size() < 1) {
-    MS_LOG(ERROR) << "Unsupported output tensor size, size is " << out_tensors.size();
+  if (in_tensors.size() != 1 || out_tensors.size() != 1) {
+    MS_LOG(ERROR) << "Unsupported input tensor size, size is " << in_tensors.size() << " : " << op_name_;
     return RET_ERROR;
   }
   return RET_OK;
 }
 
 int DepthToSpaceTensorRT::AddInnerOp(TensorRTContext *ctx) {
-  nvinfer1::ITensor *input_tensor = input(ctx, 0).trt_tensor_;
+  auto input0 = input(ctx, 0).trt_tensor_;
   auto op = AsOps<ops::DepthToSpace>();
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op action convert failed";
+    return RET_ERROR;
+  }
   int block_size = op->get_block_size();
+  auto BS = ctx->ConvertTo1DTensor(block_size);
+  auto N = ShapeIndex(ctx, input0, 0);
+  auto C = ShapeIndex(ctx, input0, 1);
+  auto H = ShapeIndex(ctx, input0, 2);
+  auto W = ShapeIndex(ctx, input0, 3);
 
-  auto plugin = std::make_shared<DepthToSpacePlugin>(input_tensor->getName(), block_size, device_id_);
-  if (plugin == nullptr) {
-    MS_LOG(ERROR) << "add depthtospace plugin failed for" << op_name_;
-    return RET_ERROR;
+  auto nC = Div(ctx, Div(ctx, C, BS), BS);
+
+  auto mode = op->get_mode();
+  std::vector<nvinfer1::ITensor *> concat_input;
+
+  if (mode == "CRD") {
+    concat_input = {N, nC, BS, BS, H, W};
+  } else {
+    concat_input = {N, BS, BS, nC, H, W};
   }
-  nvinfer1::ITensor *inputTensors[] = {input_tensor};
-  nvinfer1::IPluginV2Layer *layer = ctx->network()->addPluginV2(inputTensors, 1, *plugin);
-  if (layer == nullptr) {
-    MS_LOG(ERROR) << "add depthtospace op failed for TensorRT.";
-    return RET_ERROR;
+
+  auto first_shape =
+    ctx->network()->addConcatenation(concat_input.data(), static_cast<int>(concat_input.size()))->getOutput(0);
+  auto shuffle_layer = ctx->network()->addShuffle(*input0);
+  shuffle_layer->setInput(1, *first_shape);
+
+  if (mode == "CRD") {
+    shuffle_layer->setSecondTranspose(nvinfer1::Permutation{0, 1, 4, 2, 5, 3});
+  } else {
+    shuffle_layer->setSecondTranspose(nvinfer1::Permutation{0, 3, 4, 1, 5, 2});
   }
-  layer->setName(op_name_.c_str());
-  nvinfer1::ITensor *out_tensor = layer->getOutput(0);
+
+  auto out_tensor = shuffle_layer->getOutput(0);
+
+  auto nH = Mul(ctx, H, BS);
+  auto nW = Mul(ctx, W, BS);
+  std::vector<nvinfer1::ITensor *> concat_input2 = {N, nC, nH, nW};
+  auto final_shape =
+    ctx->network()->addConcatenation(concat_input2.data(), static_cast<int>(concat_input2.size()))->getOutput(0);
+  shuffle_layer = ctx->network()->addShuffle(*out_tensor);
+  shuffle_layer->setInput(1, *final_shape);
+  out_tensor = shuffle_layer->getOutput(0);
+
   ctx->RegisterTensor(ITensorHelper{out_tensor, Format::NCHW, true}, out_tensors_[0].Name());
-  this->layer_ = layer;
+  this->layer_ = shuffle_layer;
   return RET_OK;
 }
-
-REGISTER_TENSORRT_PLUGIN(DepthToSpacePluginCreater);
-template class TensorRTPluginCreater<DepthToSpacePlugin>;
-template <class T>
-nvinfer1::PluginFieldCollection TensorRTPluginCreater<T>::field_collection_{};
-template <class T>
-std::vector<nvinfer1::PluginField> TensorRTPluginCreater<T>::fields_;
-
-int DepthToSpacePlugin::enqueue(const nvinfer1::PluginTensorDesc *inputDesc,
-                                const nvinfer1::PluginTensorDesc *outputDesc, const void *const *inputs,
-                                void *const *outputs, void *workspace, cudaStream_t stream) noexcept {
-  return RunCudaDepthToSpace(inputDesc, inputs, outputs, stream);
-}
-
-int DepthToSpacePlugin::RunCudaDepthToSpace(const nvinfer1::PluginTensorDesc *inputDesc, const void *const *inputs,
-                                            void *const *outputs, cudaStream_t stream) {
-  nvinfer1::Dims input_dims = inputDesc[0].dims;
-  int in = input_dims.d[0];
-  int ic = input_dims.d[1];
-  int ih = input_dims.d[2];
-  int iw = input_dims.d[3];
-  int on = in;
-  int oc = ic / block_size_ / block_size_;
-  int oh = ih * block_size_;
-  int ow = iw * block_size_;
-
-  int size = on * oc * oh * ow;
-
-  CalDepthToSpace<float>(size, static_cast<const float *>(inputs[0]), in, ic, ih, iw, on, oc, oh, ow, block_size_,
-                         static_cast<float *>(outputs[0]), device_id_, stream);
-  return RET_OK;
-}
-
-nvinfer1::IPluginV2DynamicExt *DepthToSpacePlugin::clone() const noexcept {
-  auto *plugin = new (std::nothrow) DepthToSpacePlugin(*this);
-  if (plugin == nullptr) {
-    MS_LOG(ERROR) << "new plugin failed!";
-    return nullptr;
-  }
-  plugin->setPluginNamespace(name_space_.c_str());
-  return plugin;
-}
-
-size_t DepthToSpacePlugin::getSerializationSize() const noexcept { return sizeof(int); }
-
-nvinfer1::DimsExprs DepthToSpacePlugin::getOutputDimensions(int index, const nvinfer1::DimsExprs *inputs,
-                                                            int nbInputDims,
-                                                            nvinfer1::IExprBuilder &exprBuilder) noexcept {
-  nvinfer1::DimsExprs dims;
-  dims.nbDims = inputs[0].nbDims;
-  dims.d[0] = inputs[0].d[0];
-  dims.d[1] = inputs[0].d[1];
-  auto block_size_sqrt = exprBuilder.constant(block_size_ * block_size_);
-  dims.d[1] = exprBuilder.operation(nvinfer1::DimensionOperation::kFLOOR_DIV, *inputs[0].d[1], *block_size_sqrt);
-  auto block_size = exprBuilder.constant(block_size_);
-  dims.d[INPUT_SIZE2] =
-    exprBuilder.operation(nvinfer1::DimensionOperation::kPROD, *inputs[0].d[INPUT_SIZE2], *block_size);
-  dims.d[INPUT_SIZE3] =
-    exprBuilder.operation(nvinfer1::DimensionOperation::kPROD, *inputs[0].d[INPUT_SIZE3], *block_size);
-  return dims;
-}
-
-void DepthToSpacePlugin::serialize(void *buffer) const noexcept { SerializeValue(&buffer, &block_size_, sizeof(int)); }
 REGISTER_TENSORRT_CREATOR(ops::kNameDepthToSpace, DepthToSpaceTensorRT)
 }  // namespace mindspore::lite

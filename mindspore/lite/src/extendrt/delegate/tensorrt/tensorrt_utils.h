@@ -160,7 +160,7 @@ nvinfer1::ITensor *Reshape(TensorRTContext *ctx, nvinfer1::ITensor *input, const
 
 nvinfer1::ITensor *Reshape(TensorRTContext *ctx, nvinfer1::ITensor *input, const nvinfer1::Dims &shape);
 
-nvinfer1::ITensor *ConvertConstantTensor1D(TensorRTContext *ctx, int *weights_vec, nvinfer1::DataType data_type);
+nvinfer1::ITensor *ConvertConstantTensor1D(TensorRTContext *ctx, const void *weights_vec, nvinfer1::DataType data_type);
 
 int ParseData2Vector(const TensorInfo &ms_tensor, std::vector<float> *dst);
 
@@ -169,6 +169,17 @@ void DebugDims(const std::string &key, const nvinfer1::Dims &dims);
 nvinfer1::ITensor *ExpandDim(TensorRTContext *ctx, nvinfer1::ITensor *input_tensor, int axis);
 
 nvinfer1::ITensor *Broadcast(TensorRTContext *ctx, nvinfer1::ITensor *input, nvinfer1::ITensor *shape);
+
+nvinfer1::ITensor *ShapeIndex(TensorRTContext *ctx, nvinfer1::ITensor *input, int index);
+
+#define DEFINE_ELEMEMTWISE_FUNC(FUNC_NAME) \
+  nvinfer1::ITensor *FUNC_NAME(TensorRTContext *ctx, nvinfer1::ITensor *in1, nvinfer1::ITensor *in2)
+DEFINE_ELEMEMTWISE_FUNC(Mul);
+DEFINE_ELEMEMTWISE_FUNC(Div);
+DEFINE_ELEMEMTWISE_FUNC(Sub);
+DEFINE_ELEMEMTWISE_FUNC(Max);
+DEFINE_ELEMEMTWISE_FUNC(Min);
+DEFINE_ELEMEMTWISE_FUNC(FloorDiv);
 
 template <typename T>
 nvinfer1::DataType GetNvinferDataType();
