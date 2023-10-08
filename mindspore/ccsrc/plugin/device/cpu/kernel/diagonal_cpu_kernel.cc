@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kDiagonalInputsNum = 1;
+constexpr size_t kDiagonalInputsNum = 4;
 constexpr size_t kDiagonalOutputsNum = 1;
 constexpr int64_t N2 = 2;
 template <typename T>
@@ -96,9 +96,9 @@ bool DiagonalCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const
     MS_LOG(ERROR) << "For 'Diagonal', it got empty inputs or outputs, which is invalid.";
     return false;
   }
-  offset_ = GetValue<int64_t>(primitive_->GetAttr("offset"));
-  dim1_ = GetValue<int64_t>(primitive_->GetAttr("dim1"));
-  dim2_ = GetValue<int64_t>(primitive_->GetAttr("dim2"));
+  offset_ = inputs[kIndex1]->GetValueWithCheck<int64_t>();
+  dim1_ = inputs[kIndex2]->GetValueWithCheck<int64_t>();
+  dim2_ = inputs[kIndex3]->GetValueWithCheck<int64_t>();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
@@ -200,9 +200,19 @@ bool DiagonalCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &input
 }
 
 std::vector<std::pair<KernelAttr, DiagonalCpuKernelMod::DiagonalLaunchFunc>> DiagonalCpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat32)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeFloat32),
    &DiagonalCpuKernelMod::LaunchKernel<float>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeFloat64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeFloat64),
    &DiagonalCpuKernelMod::LaunchKernel<double>}};
 
 std::vector<KernelAttr> DiagonalCpuKernelMod::GetOpSupport() {
