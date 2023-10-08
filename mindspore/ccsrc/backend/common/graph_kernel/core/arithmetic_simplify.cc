@@ -632,6 +632,72 @@ class RTTPatternTree : public PatternTree {
   }
 };
 
+// StridedSlice(A,B,C,D)=Reshape(A,E)
+class StridedSlicePatternTree : public PatternTree {
+ public:
+  explicit StridedSlicePatternTree(const std::string &pattern_str) : PatternTree(pattern_str) {}
+  ~StridedSlicePatternTree() = default;
+
+  std::shared_ptr<ParaMap> UpdateParameters(const inner::NodePtr &origin_root,
+                                            const std::shared_ptr<ParaMap> &para_to_ref) const override {
+    MS_EXCEPTION_IF_NULL(para_to_ref);
+    inner::GraphBuilder gb("");
+    auto out_shape = origin_root->shape;
+    auto out_shape_tensornode = gb.Tensor(out_shape);
+    (*para_to_ref)['E'] = out_shape_tensornode;
+    (void)para_to_ref->erase('B');
+    (void)para_to_ref->erase('C');
+    (void)para_to_ref->erase('D');
+    return para_to_ref;
+  }
+
+ protected:
+  bool CheckAttributes(const inner::NodePtr &origin_root) const override {
+    auto input_node = origin_root->input(0);
+    MS_EXCEPTION_IF_NULL(input_node);
+    auto input_shape = input_node->shape;
+    auto begin_node = origin_root->input(1);
+    MS_EXCEPTION_IF_NULL(begin_node);
+    auto begin_tensornode = begin_node->As<inner::ConstTensorNode>();
+    MS_EXCEPTION_IF_NULL(begin_tensornode);
+    auto begin_vec = CheckAndConvertUtils::CheckTensorIntValue("begin", begin_tensornode->data(), "StridedSlice");
+    if (std::any_of(begin_vec.begin(), begin_vec.end(), [](ShapeValueDType i){ return i != 0; })) {
+      return false;
+    }
+    auto end_node = origin_root->input(2);
+    MS_EXCEPTION_IF_NULL(end_node);
+    auto end_tensornode = end_node->As<inner::ConstTensorNode>();
+    MS_EXCEPTION_IF_NULL(end_tensornode);
+    auto end_vec = CheckAndConvertUtils::CheckTensorIntValue("end", end_tensornode->data(), "StridedSlice");
+    for (size_t i = 0; i < end_vec.size(); i++) {
+      if (end_vec[i] != input_shape[i]) {
+        return false;
+      }
+    }
+    auto strides_node = origin_root->input(3);
+    MS_EXCEPTION_IF_NULL(strides_node);
+    auto strides_tensornode = strides_node->As<inner::ConstTensorNode>();
+    MS_EXCEPTION_IF_NULL(strides_tensornode);
+    auto strides_vec = CheckAndConvertUtils::CheckTensorIntValue("strideds", strides_tensornode->data(), "StridedSlice");
+    if (std::any_of(strides_vec.begin(), strides_vec.end(), [](ShapeValueDType i){ return i != 1; })) {
+      return false;
+    }
+    auto begin_mask = GetValue<int64_t>(origin_root->attrs().find("begin_mask")->second);
+    auto end_mask = GetValue<int64_t>(origin_root->attrs().find("end_mask")->second);
+    auto ellipsis_mask = GetValue<int64_t>(origin_root->attrs().find("ellipsis_mask")->second);
+    if (begin_mask != 0 || end_mask != 0 || ellipsis_mask != 0) {
+      return false;
+    }
+    auto shrink_axis_mask = GetValue<int64_t>(origin_root->attrs().find("shrink_axis_mask")->second);
+    for (size_t i = 0; i < input_shape.size(); i++) {
+      if( (shrink_axis_mask >> i & 1) != 0 && input_shape[i] != 1) {
+        return false;
+      }
+    }
+    return true;
+  }
+};
+
 class FloatCheckPatternTree : public PatternTree {
  public:
   explicit FloatCheckPatternTree(const std::string &pattern_str) : PatternTree(pattern_str) {}
@@ -755,11 +821,12 @@ static std::vector<Expression> expressions = {
   // lite only
   {63, "LayoutTransform(LayoutTransform(A))=A", EXPR_PATTERN(LayoutTransform1PatternTree)},
   {64, "LayoutTransform(LayoutTransform(A))=LayoutTransform(A)", EXPR_PATTERN(LayoutTransform2PatternTree)},
-  // transpose
+  // patterns that can be transformed to reshape
   {65, "Transpose(A,B)=Reshape(A,C)", EXPR_PATTERN(TransposePatternTree)},
-  // reshape
   {66, "Reshape(Reshape(A,B),C)=Reshape(A,C)", EXPR_PATTERN(ReshapePatternTree)},
-  {67, "Transpose(Transpose(Reshape(A,B),C),D)=Reshape(A,E)", EXPR_PATTERN(RTTPatternTree)}};
+  {67, "Transpose(Transpose(Reshape(A,B),C),D)=Reshape(A,E)", EXPR_PATTERN(RTTPatternTree)},
+  {68, "StridedSlice(A,B,C,D)=Reshape(A,E)", EXPR_PATTERN(StridedSlicePatternTree)},
+  };
 
 mindspore::HashMap<std::string, std::vector<PatternTreePtr>> GetExpressions() {
   const auto &flags = GraphKernelFlags::GetInstance();

@@ -140,7 +140,7 @@ def _compile_akg_v2_task_default(json_strs, attrs, driver):
         if not os.path.isfile(info_path):
             raise FileNotFoundError(f"Can not compile non-existing file \"{info_path}\"")
         # Compile json str with AKG
-        bisheng_cpp_path = os.getenv("BISHENG_CPP_PATH", default="")
+        bisheng_cpp_path = os.getenv("BISHENG_CPP_PATH", default="/home/duxin/BiShengCPP")
         compiler = driver(input_file=info_path, output_dir=kernel_meta_dir, bisheng_tools_dir=bisheng_cpp_path,
                           dynamic_shape=_is_input_shape_dynamic(json_desc))
         try:
@@ -268,7 +268,7 @@ class AkgV2Process(AkgProcessBase):
         if self.argc == 0:
             raise ValueError("In AKG V2 kernel compiling, the number of kernel json that need to be compiled can "
                              "not be zero.")
-        akg_v2_path = os.getenv("AKG_V2_PATH", default="")
+        akg_v2_path = os.getenv("AKG_V2_PATH", default="/disk1/duxin/akg-mlir/python")
         if akg_v2_path == "":
             raise ValueError(
                 "The path to akg v2 compiler is not specified. Set the path to the compiler in AKG_V2_PATH")
