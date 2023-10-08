@@ -24,11 +24,6 @@
 
 namespace mindspore {
 namespace kernel {
-namespace {
-constexpr size_t kFillV2InputsNum = 2;
-constexpr size_t kFillV2OutputsNum = 1;
-}  // namespace
-
 bool FillV2CpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
@@ -57,37 +52,27 @@ bool FillV2CpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> 
   return true;
 }
 
-#define FILL_V2_CPU_REG(MS_T, MS_S, T) \
-  KernelAttr().AddInputAttr(MS_T).AddInputAttr(MS_S).AddOutputAttr(MS_S), &FillV2CpuKernelMod::LaunchKernel<T>
+#define FILL_V2_CPU_REG(MS_T, T)                      \
+  KernelAttr()                                        \
+    .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64) \
+    .AddInputAttr(kObjectTypeNumber, MS_T)            \
+    .AddOutputAttr(MS_T),                             \
+    &FillV2CpuKernelMod::LaunchKernel<T>
 
 std::vector<std::pair<KernelAttr, FillV2CpuKernelMod::FillV2LaunchFunc>> FillV2CpuKernelMod::func_list_ = {
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeBool, bool)},
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeInt8, int8_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeInt16, int16_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeInt32, int32_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeInt64, int64_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeUInt8, uint8_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeUInt16, uint16_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeUInt32, uint32_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeUInt64, uint64_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeFloat16, float16)},
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeFloat32, float)},
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeFloat64, double)},
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeComplex64, std::complex<float>)},
-  {FILL_V2_CPU_REG(kNumberTypeInt32, kNumberTypeComplex128, std::complex<double>)},
-  {FILL_V2_CPU_REG(kNumberTypeInt64, kNumberTypeBool, bool)},
-  {FILL_V2_CPU_REG(kNumberTypeInt64, kNumberTypeInt8, int8_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt64, kNumberTypeInt16, int16_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt64, kNumberTypeInt64, int64_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt64, kNumberTypeUInt8, uint8_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt64, kNumberTypeUInt16, uint16_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt64, kNumberTypeUInt32, uint32_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt64, kNumberTypeUInt64, uint64_t)},
-  {FILL_V2_CPU_REG(kNumberTypeInt64, kNumberTypeFloat16, float16)},
-  {FILL_V2_CPU_REG(kNumberTypeInt64, kNumberTypeFloat32, float)},
-  {FILL_V2_CPU_REG(kNumberTypeInt64, kNumberTypeFloat64, double)},
-  {FILL_V2_CPU_REG(kNumberTypeInt64, kNumberTypeComplex64, std::complex<float>)},
-  {FILL_V2_CPU_REG(kNumberTypeInt64, kNumberTypeComplex128, std::complex<double>)}};
+  {FILL_V2_CPU_REG(kNumberTypeBool, bool)},
+  {FILL_V2_CPU_REG(kNumberTypeInt8, int8_t)},
+  {FILL_V2_CPU_REG(kNumberTypeInt16, int16_t)},
+  {FILL_V2_CPU_REG(kNumberTypeInt64, int64_t)},
+  {FILL_V2_CPU_REG(kNumberTypeUInt8, uint8_t)},
+  {FILL_V2_CPU_REG(kNumberTypeUInt16, uint16_t)},
+  {FILL_V2_CPU_REG(kNumberTypeUInt32, uint32_t)},
+  {FILL_V2_CPU_REG(kNumberTypeUInt64, uint64_t)},
+  {FILL_V2_CPU_REG(kNumberTypeFloat16, float16)},
+  {FILL_V2_CPU_REG(kNumberTypeFloat32, float)},
+  {FILL_V2_CPU_REG(kNumberTypeFloat64, double)},
+  {FILL_V2_CPU_REG(kNumberTypeComplex64, std::complex<float>)},
+  {FILL_V2_CPU_REG(kNumberTypeComplex128, std::complex<double>)}};
 
 std::vector<KernelAttr> FillV2CpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

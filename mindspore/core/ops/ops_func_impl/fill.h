@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,23 +14,24 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_FILL_H_
-#define MINDSPORE_CORE_OPS_FILL_H_
-#include <memory>
-#include "abstract/dshape.h"
-#include "mindapi/base/types.h"
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FILL_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FILL_H_
+
+#include <set>
+#include <vector>
+#include "ops/ops_func_impl/op_func_impl.h"
 #include "ops/base_operator.h"
+#include "ops/op_name.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameFill = "Fill";
-class MIND_API Fill : public BaseOperator {
+class MIND_API FillV2FuncImpl : public OpFuncImpl {
  public:
-  MIND_API_BASE_MEMBER(Fill);
-  Fill() : BaseOperator(kNameFill) { InitIOName({"type", "shape", "value"}, {"y"}); }
-  void Init() const {}
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  std::set<int64_t> GetValueDependArgIndices() const override { return {kInputIndex0}; };
 };
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_FILL_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_FILL_H_
