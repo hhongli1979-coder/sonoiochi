@@ -69,6 +69,7 @@ struct GeTensorInfo {
   // K: MindSpore operator input index, V: GE operator input index and type info
   mindspore::HashMap<int, Ms2GeParamInfo> input_idx_ms2ge;
   mindspore::HashMap<int, Ms2GeParamInfo> output_idx_ms2ge;
+  mindspore::HashMap<int, int> ref_map_;
   // fields for recording the mapping flags of input/output
   unsigned int input_mapping_flags = 0;
   unsigned int output_mapping_flags = 0;
@@ -152,11 +153,13 @@ class GeAdapterInfo {
   }
   void GetGeAttrValueByMsAttrValue(const std::string &attr_name, const ValuePtr &ms_value, ValuePtr *ge_value);
   void GetGeAttrValueByMsInputValue(const uint32_t &input_idx, const ValuePtr &ms_value, ValuePtr *ge_value);
+  const mindspore::HashMap<int, int> &GetRefMappingInfo() const { return info_.ref_map_; }
 
  private:
   void InitOpType();
 
   void InitAclInputsAndOutputs();
+  void InitRefMap();
   template <typename ParamMap, typename DynParamMap>
   void InitParametersMap(const ParamMap &params, const DynParamMap &dyn_params, bool is_input);
 

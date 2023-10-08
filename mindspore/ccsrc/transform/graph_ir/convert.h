@@ -205,6 +205,8 @@ class DfGraphConvertor {
   void set_export_air(bool export_air) { export_air_ = export_air; }
   bool dynamic_shape_inputs() const { return dynamic_shape_inputs_; }
   std::vector<ShapeVector> input_shapes() { return input_shapes_; }
+  const std::vector<size_t> &input_reuse_flags() const { return input_reuse_flags_; }
+  const std::vector<size_t> &output_reuse_flags() const { return output_reuse_flags_; }
 
  protected:
   void InitLoopVar(std::vector<::ge::Operator> *init_input);
@@ -378,6 +380,8 @@ class DfGraphConvertor {
   mindspore::HashMap<size_t, OutHandler> bypass_node_handle_cache_;
   size_t case_call_input_size_ = 0;
   bool is_kernel_graph_ = false;
+  std::vector<size_t> input_reuse_flags_;
+  std::vector<size_t> output_reuse_flags_;
 
   std::string phase_prefix_;
   void AddInputInDataSink(vector<Operator> *inputs);

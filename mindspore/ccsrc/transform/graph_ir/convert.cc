@@ -1693,6 +1693,7 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs, std::vector
         }
       }
       inputs->push_back(*op);
+      input_reuse_flags_.push_back(std::dynamic_pointer_cast<RefData>(op) != nullptr ? 0 : 1);
       input_datas->push_back(op);
     } else if (vars_[name] != nullptr) {
       MS_LOG(INFO) << "add var input " << it->ToString() << ", index " << index;
@@ -1707,6 +1708,7 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs, std::vector
         MS_LOG(EXCEPTION) << "Op " << name << " is invalid type " << op->GetOpType() << " as graph input.";
       }
       inputs->push_back(*op);
+      input_reuse_flags_.push_back(0);
       input_datas->push_back(op);
     }
   }
@@ -1913,6 +1915,7 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph(const std::string &name) {
 
   SetGraphOutputs(true);
   (void)df_graph_->SetOutputs(graph_outputs_);
+  output_reuse_flags_.assign(graph_outputs_.size(), 1);
 
   IdentityOptimization();
   NoOpOptimization();

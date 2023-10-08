@@ -93,7 +93,8 @@ OptionMap GetComputeGraphOptions(const ShapeArray &input_shapes, bool is_dynamic
   return options;
 }
 
-void GetComputeGraphReuseOptions(const FuncGraphPtr &graph, OptionMap *option) {
+void GetComputeGraphReuseOptions(const FuncGraphPtr &graph, const std::vector<size_t> &input_reuse_flags,
+                                 const std::vector<size_t> &output_reuse_flags, OptionMap *option) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(option);
   auto enable_io_reuse = common::GetEnv("MS_ENABLE_IO_REUSE");
@@ -102,35 +103,35 @@ void GetComputeGraphReuseOptions(const FuncGraphPtr &graph, OptionMap *option) {
   if (enable_io_reuse != "1" || enable_fea_refreshable != "1" || !IsEnableRefMode()) {
     return;
   }
-  auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
-  if (!outputs.empty()) {
-    std::string value;
-    for (size_t i = 0; i < outputs.size(); ++i) {
-      auto output = outputs[i];
-      const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
-      auto &output_node = output_with_index.first;
-      MS_EXCEPTION_IF_NULL(output_node);
-      // Parameter and value can not been reused.
-      if (output_node->isa<Parameter>() || output_node->isa<ValueNode>()) {
-        MS_LOG(INFO) << "Output is parameter or value node, not support reuse, index is: " << i;
-        continue;
-      }
+  std::string value;
+  for (size_t i = 0; i < output_reuse_flags.size(); ++i) {
+    if (output_reuse_flags[i] == 1) {
       (void)value.append(std::to_string(i));
       (void)value.append(",");
     }
-    if (!value.empty()) {
-      value.pop_back();
-      MS_LOG(INFO) << "key: ge.exec.outputReuseMemIndexes, value: " << value << ",Graph name: " << graph->ToString();
-      (void)option->insert(std::make_pair("ge.exec.outputReuseMemIndexes", value));
-    }
+  }
+  if (!value.empty()) {
+    value.pop_back();
+    MS_LOG(INFO) << "key: ge.exec.outputReuseMemIndexes, value: " << value << ",Graph name: " << graph->ToString();
+    (void)option->insert(std::make_pair(::ge::OPTION_OUTPUT_REUSE_MEM_INDEXES, value));
   }
 
+  value.clear();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (graph->has_flag(transform::kGraphFlagHasGetNext) || !ms_context->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK)) {
-    MS_LOG(INFO) << "key: ge.exec.inputReuseMemIndexes, value: 0."
-                 << ", Graph name: " << graph->ToString();
-    (void)option->insert(std::make_pair("ge.exec.inputReuseMemIndexes", "0"));
+  // Skip input reuse when loop sink;
+  size_t index =
+    (graph->has_flag(transform::kGraphFlagHasGetNext) && ms_context->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK)) ? 1 : 0;
+  for (size_t i = index; i < input_reuse_flags.size(); ++i) {
+    if (input_reuse_flags[i] == 1) {
+      (void)value.append(std::to_string(i));
+      (void)value.append(",");
+    }
+  }
+  if (!value.empty()) {
+    value.pop_back();
+    MS_LOG(INFO) << "key: ge.exec.inputReuseMemIndexes, value: " << value << ",Graph name: " << graph->ToString();
+    (void)option->insert(std::make_pair(::ge::OPTION_INPUT_REUSE_MEM_INDEXES, value));
   }
 }
 
@@ -150,7 +151,6 @@ bool AddFakeGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap
   ShapeArray shape_array;
   bool dynamic_shape_inputs = false;
   auto options = GetComputeGraphOptions(shape_array, dynamic_shape_inputs);
-  GetComputeGraphReuseOptions(anf_graph, &options);
   MS_LOG(INFO) << "Set options of compute graph: " << graph_name << " to " << MapToString(options);
   if (transform::AddGraph(graph_name, transform::GetComputeGraph(converter), options, true) !=
       transform::Status::SUCCESS) {
@@ -205,7 +205,7 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   std::string init_graph = "init_subgraph_" + graph_name;
   std::string checkpoint_name = "save_" + graph_name;
   auto options = GetComputeGraphOptions(converter->input_shapes(), converter->dynamic_shape_inputs());
-  GetComputeGraphReuseOptions(anf_graph, &options);
+  GetComputeGraphReuseOptions(anf_graph, converter->input_reuse_flags(), converter->output_reuse_flags(), &options);
   MS_LOG(INFO) << "Set options of compute graph: " << graph_name << " to " << MapToString(options);
   (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter), options, is_train);
   if (IsEnableRefMode()) {
