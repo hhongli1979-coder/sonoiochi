@@ -56,7 +56,7 @@ class DropoutNdCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelpe
   std::vector<size_t> output_shape_;
   size_t channels_{1};
   size_t input_elements_{1};
-  float keep_prob_{0.0f};
+  double keep_prob_{0.0};
   float scale_{1.0f};
   std::default_random_engine generator_;
   std::bernoulli_distribution distribution_;

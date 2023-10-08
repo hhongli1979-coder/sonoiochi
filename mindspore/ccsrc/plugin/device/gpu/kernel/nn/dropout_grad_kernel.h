@@ -60,7 +60,7 @@ class DropoutGradBwdGpuKernelMod : public NativeGpuKernelMod {
   DropoutGradFunc kernel_func_;
   bool is_null_input_{false};
   size_t num_count_;
-  float keep_prob_;
+  double keep_prob_;
   size_t dy_size_{0};
   size_t mask_size_{0};
   size_t output_size_{0};

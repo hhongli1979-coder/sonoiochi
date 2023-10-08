@@ -1,0 +1,6 @@
+dropout_do_mask:
+    description: |
+        The DropoutDoMask interface is deprecated, please use the :class:`mindspore.ops.Dropout` instead.
+    
+            Supported Platforms:
+                Deprecated

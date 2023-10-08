@@ -51,7 +51,9 @@ class DropoutCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<
                     const std::vector<kernel::KernelTensor *> &outputs);
 
   ShapeVector input_shape_;
-  float keep_prob_{0.0};
+  double keep_prob_{0.0};
+  int64_t seed0{1};
+  int64_t seed1{1};
   size_t tensor_size_{1};
   std::default_random_engine rng_;
 };

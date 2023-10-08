@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,40 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/dropout_gen_mask.h"
-
-#include <algorithm>
-#include <cstddef>
-#include <iterator>
+#include "ops/ops_func_impl/dropout_gen_mask.h"
 #include <limits>
 #include <memory>
+#include <algorithm>
 #include <set>
-#include <string>
-#include <vector>
-
-#include "abstract/abstract_value.h"
-#include "abstract/dshape.h"
-#include "abstract/ops/op_infer.h"
-#include "abstract/ops/primitive_infer_map.h"
-#include "abstract/utils.h"
-#include "base/base.h"
-#include "ir/anf.h"
-#include "ir/dtype/number.h"
-#include "ir/primitive.h"
-#include "ir/scalar.h"
-#include "ir/tensor.h"
-#include "mindapi/base/shape_vector.h"
-#include "mindapi/src/helper.h"
-#include "mindspore/core/ops/nn_ops.h"
-#include "ops/op_utils.h"
-#include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
-#include "utils/convert_utils_base.h"
-#include "utils/log_adapter.h"
+#include "ops/op_utils.h"
+#include "abstract/dshape.h"
+#include "ops/op_name.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ops {
-namespace {
 const int64_t kDropoutGenMaskMaskConvertLen = 128;
 ShapeVector CalDynamicOutputShape(const PrimitivePtr &primitive, const ValuePtrList value_list) {
   int64_t count = 1;
@@ -119,18 +98,13 @@ ShapeVector CalOutputShape(const PrimitivePtr &primitive, const AbstractBasePtrL
   return shape;
 }
 
-abstract::ShapePtr DropoutGenMaskInferShape(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) {
+BaseShapePtr DropoutGenMaskFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) const {
   auto op_name = primitive->name();
-  const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("infer shape", SizeToLong(input_args.size()), kGreaterEqual, input_num,
-                                           op_name);
   AbstractBasePtr shape_args = input_args[0];
-  MS_EXCEPTION_IF_NULL(shape_args);
-
   ShapeVector out_shape;
   if (shape_args->isa<abstract::AbstractTensor>()) {
-    auto shape_value = shape_args->BuildValue();
+    auto shape_value = shape_args->GetValue();
     MS_EXCEPTION_IF_NULL(shape_value);
     if (shape_value->isa<tensor::Tensor>()) {
       auto mask_shape = CheckAndConvertUtils::CheckTensorIntValue("shape", shape_value, op_name);
@@ -142,21 +116,26 @@ abstract::ShapePtr DropoutGenMaskInferShape(const PrimitivePtr &primitive,
     }
     auto shape_abstract = dyn_cast<abstract::AbstractTensor>(shape_args);
     MS_EXCEPTION_IF_NULL(shape_abstract);
-    auto shape_base = shape_abstract->BuildShape();
+    auto shape_base = shape_abstract->GetShape();
     MS_EXCEPTION_IF_NULL(shape_base);
     auto shape = shape_base->cast<abstract::ShapePtr>();
     MS_EXCEPTION_IF_NULL(shape);
     if (shape->shape().size() != 1) {
-      MS_EXCEPTION(TypeError) << "For '" << op_name
-                              << "', input 'shape' must be a 1-D Tensor, but got: " << shape->shape().size() << ".";
+      MS_EXCEPTION(TypeError) << "For '" << op_name << "', input 'shape' must be a 1-D Tensor, but got "
+                              << shape->shape().size() << "-D Tensor.";
     }
     ShapeVector any_shape{abstract::Shape::kShapeDimAny};
     return std::make_shared<abstract::Shape>(any_shape);
   }
 
-  auto shape_value = shape_args->BuildValue();
+  auto shape_value = shape_args->GetValue();
   MS_EXCEPTION_IF_NULL(shape_value);
-  if (!IsValueKnown(shape_value)) {
+  auto shape_array_opt = GetArrayValue<int64_t>(shape_value);
+  if (!shape_array_opt.has_value()) {
+    return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeDimAny}));
+  }
+  auto shape_array = shape_array_opt.value();
+  if (shape_array.HasUnknownValue()) {
     ShapeVector any_shape{abstract::Shape::kShapeDimAny};
     return std::make_shared<abstract::Shape>(any_shape);
   }
@@ -166,50 +145,15 @@ abstract::ShapePtr DropoutGenMaskInferShape(const PrimitivePtr &primitive,
   out_shape = CalOutputShape(primitive, x_shape_data);
   return std::make_shared<abstract::Shape>(out_shape);
 }
-TypePtr DropoutGenMaskInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+
+TypePtr DropoutGenMaskFuncImpl::InferType(const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) const {
   auto op_name = primitive->name();
-  const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("infer shape", SizeToLong(input_args.size()), kGreaterEqual, input_num,
-                                           op_name);
   const std::set<TypePtr> valid_types = {kFloat32, kFloat16};
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("inputs", input_args[1]->BuildType(), valid_types, op_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("keep_prob", input_args[1]->GetType(), valid_types, op_name);
   return kUInt8;
 }
-}  // namespace
-
-MIND_API_OPERATOR_IMPL(DropoutGenMask, BaseOperator);
-MIND_API_OPERATOR_IMPL(StatelessDropOutGenMask, DropoutGenMask);
-AbstractBasePtr DropoutGenMaskInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  for (auto item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  return abstract::MakeAbstract(DropoutGenMaskInferShape(primitive, input_args),
-                                DropoutGenMaskInferType(primitive, input_args));
-}
-
-// AG means auto generated
-class MIND_API AGDropoutGenMaskInfer : public abstract::OpInferBase {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    return DropoutGenMaskInferShape(primitive, input_args);
-  }
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return DropoutGenMaskInferType(primitive, input_args);
-  }
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override {
-    return DropoutGenMaskInfer(engine, primitive, input_args);
-  }
-
-  std::set<int64_t> GetValueDependArgIndices() const override { return {0}; }
-};
-
-REGISTER_PRIMITIVE_OP_INFER_IMPL(DropoutGenMask, prim::kPrimDropoutGenMask, AGDropoutGenMaskInfer, false);
-REGISTER_PRIMITIVE_OP_INFER_IMPL(StatelessDropOutGenMask, prim::kPrimStatelessDropOutGenMask, AGDropoutGenMaskInfer,
-                                 false);
 }  // namespace ops
 }  // namespace mindspore
+
+// 需要重写

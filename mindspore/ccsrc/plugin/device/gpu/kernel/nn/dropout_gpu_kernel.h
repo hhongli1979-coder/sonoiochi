@@ -59,7 +59,7 @@ class DropoutFwdGpuKernelMod : public NativeGpuKernelMod {
   DropoutFunc kernel_func_;
   bool is_null_input_{false};
   size_t num_count_;
-  float keep_prob_;
+  double keep_prob_;
   bool states_init_{false};
   uint64_t seed_{0};
   uint64_t seed_offset_{0};

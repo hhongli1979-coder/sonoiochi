@@ -52,7 +52,7 @@ class DropoutGradBwdCpuKernelMod : public NativeCpuKernelMod, public MatchKernel
   bool LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                     const std::vector<kernel::KernelTensor *> &outputs);
 
-  float keep_prob_{1.0};
+  double keep_prob_{1.0};
   size_t num_count_{0};
 };
 }  // namespace kernel
