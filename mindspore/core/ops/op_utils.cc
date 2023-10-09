@@ -21,6 +21,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <complex>
 
 #include "abstract/ops/primitive_infer_map.h"
 #include "abstract/param_validator.h"
@@ -1056,5 +1057,7 @@ template std::optional<ArrayValue<uint8_t>> GetArrayValue(const ValuePtr &value)
 template std::optional<ArrayValue<double>> GetArrayValue(const ValuePtr &value);
 template std::optional<ArrayValue<float>> GetArrayValue(const ValuePtr &value);
 template std::optional<ArrayValue<std::string>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<std::complex<float>>> GetArrayValue(const ValuePtr &value);
+template std::optional<ArrayValue<std::complex<double>>> GetArrayValue(const ValuePtr &value);
 }  // namespace ops
 }  // namespace mindspore
