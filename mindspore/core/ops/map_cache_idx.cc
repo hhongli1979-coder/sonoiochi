@@ -69,8 +69,8 @@ abstract::TupleShapePtr MapCacheIdxInferShape(const PrimitivePtr &primitive,
 TuplePtr MapCacheIdxInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
   MS_EXCEPTION_IF_NULL(prim);
-  auto hashmap_type = input_args[0]->BuildType();
-  auto indices_type = input_args[1]->BuildType();
+  auto hashmap_type = input_args[0]->GetType();
+  auto indices_type = input_args[1]->GetType();
 
   const std::set<TypePtr> valid_types = {kInt64, kInt32, kInt16, kInt8};
   std::map<std::string, TypePtr> input_types;

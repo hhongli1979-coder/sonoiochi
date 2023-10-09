@@ -118,9 +118,9 @@ abstract::ShapePtr OrmqrInferShape(const PrimitivePtr &primitive, const std::vec
 TypePtr OrmqrInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   const std::set<TypePtr> valid_types = {kFloat32, kFloat64, kComplex64, kComplex128};
   std::map<std::string, TypePtr> types;
-  auto x_type = input_args[0]->BuildType();
-  auto tau_type = input_args[kInputIndex1]->BuildType();
-  auto other_type = input_args[kInputIndex2]->BuildType();
+  auto x_type = input_args[0]->GetType();
+  auto tau_type = input_args[kInputIndex1]->GetType();
+  auto other_type = input_args[kInputIndex2]->GetType();
   (void)types.emplace("x", x_type);
   (void)types.emplace("tau", tau_type);
   (void)types.emplace("other", other_type);
