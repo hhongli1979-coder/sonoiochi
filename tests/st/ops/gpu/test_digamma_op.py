@@ -17,7 +17,7 @@ import torch
 import pytest
 import mindspore.context as context
 import mindspore.nn as nn
-from mindspore.ops.operations.math_ops import Digamma
+from mindspore.ops.auto_generate import Digamma
 from mindspore import Tensor
 from mindspore.common.api import ms_function
 
