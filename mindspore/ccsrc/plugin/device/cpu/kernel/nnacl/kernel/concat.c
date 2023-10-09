@@ -25,13 +25,14 @@
 
 int DoConcat(ConcatStruct *concat, int task_id) {
   NNACL_CHECK_FALSE(task_id < 0, NNACL_ERR);
-  NNACL_CHECK_FALSE(task_id > concat->block_size_, NNACL_ERR);
+  NNACL_CHECK_FALSE(task_id >= concat->block_size_, NNACL_ERR);
 
+  int64_t *inner_sizes = concat->inner_sizes_;
   int all_bytes = GetSize(concat->base_.out_[FIRST_INPUT]);
   int64_t start = concat->block_splits_[task_id];
   int64_t end = task_id < (concat->block_size_ - 1) ? concat->block_splits_[task_id + 1] : all_bytes;
-  int64_t start_row = start / concat->inner_sizes_[concat->base_.in_size_];
-  int64_t end_row = end / concat->inner_sizes_[concat->base_.in_size_];
+  int64_t start_row = start / inner_sizes[concat->base_.in_size_];
+  int64_t end_row = end / inner_sizes[concat->base_.in_size_];
 
   size_t src_buf_size = concat->base_.in_size_ * sizeof(uint8_t *);
   NNACL_CHECK_MALLOC_SIZE(src_buf_size);
@@ -39,58 +40,60 @@ int DoConcat(ConcatStruct *concat, int task_id) {
   NNACL_MALLOC_CHECK_NULL_RETURN_ERR(src);
   for (size_t i = 0; i < concat->base_.in_size_; ++i) {
     if (concat->is_with_data_[i]) {
-      src[i] = concat->inputs_ptr_[i] + start_row * concat->inner_sizes_[i];
+      src[i] = concat->inputs_ptr_[i] + start_row * inner_sizes[i];
     }
   }
   uint8_t *out = concat->output_ + start;
 
-  int input_index = concat->block_boundary_infos_[task_id].begin_input_;
-  int end_index = concat->block_boundary_infos_[task_id].end_input_;
+  ConcatBlockBoundaryInfo *block_boundary_info = &(concat->block_boundary_infos_[task_id]);
+  int input_index = block_boundary_info->begin_input_;
+  int end_index = block_boundary_info->end_input_;
+  int begin_point = block_boundary_info->begin_point_;
+  int end_point = block_boundary_info->end_point_;
   if (start_row == end_row) {
     if (input_index == end_index) {
-      memcpy(out, src[input_index] + concat->block_boundary_infos_[task_id].begin_point_,
-             concat->block_boundary_infos_[task_id].end_point_ - concat->block_boundary_infos_[task_id].begin_point_);
+      memcpy(out, src[input_index] + begin_point, end_point - begin_point);
       concat->base_.env_->Free(concat->base_.env_->allocator_, src);
       return NNACL_OK;
     }
-    int64_t size = concat->inner_sizes_[input_index] - concat->block_boundary_infos_[task_id].begin_point_;
-    memcpy(out, src[input_index] + concat->block_boundary_infos_[task_id].begin_point_, size);
+    int64_t size = inner_sizes[input_index] - begin_point;
+    memcpy(out, src[input_index] + begin_point, size);
     out += size;
     ++input_index;
     for (; input_index < end_index; ++input_index) {
-      memcpy(out, src[input_index], concat->inner_sizes_[input_index]);
-      out += concat->inner_sizes_[input_index];
+      memcpy(out, src[input_index], inner_sizes[input_index]);
+      out += inner_sizes[input_index];
     }
-    memcpy(out, src[input_index], concat->block_boundary_infos_[task_id].end_point_);
+    memcpy(out, src[input_index], end_point);
     concat->base_.env_->Free(concat->base_.env_->allocator_, src);
     return NNACL_OK;
   }
   for (int i = 0; i < input_index; ++i) {
-    src[i] += concat->inner_sizes_[i];
+    src[i] += inner_sizes[i];
   }
-  int64_t size = concat->inner_sizes_[input_index] - concat->block_boundary_infos_[task_id].begin_point_;
-  memcpy(out, src[input_index] + concat->block_boundary_infos_[task_id].begin_point_, size);
-  src[input_index] += concat->inner_sizes_[input_index];
+  int64_t size = inner_sizes[input_index] - begin_point;
+  memcpy(out, src[input_index] + begin_point, size);
+  src[input_index] += inner_sizes[input_index];
   out += size;
   ++input_index;
   for (; input_index < concat->base_.in_size_; ++input_index) {
-    memcpy(out, src[input_index], concat->inner_sizes_[input_index]);
-    src[input_index] += concat->inner_sizes_[input_index];
-    out += concat->inner_sizes_[input_index];
+    memcpy(out, src[input_index], inner_sizes[input_index]);
+    src[input_index] += inner_sizes[input_index];
+    out += inner_sizes[input_index];
   }
   ++start_row;
   for (; start_row < end_row; ++start_row) {
     for (input_index = 0; input_index < concat->base_.in_size_; ++input_index) {
-      memcpy(out, src[input_index], concat->inner_sizes_[input_index]);
-      src[input_index] += concat->inner_sizes_[input_index];
-      out += concat->inner_sizes_[input_index];
+      memcpy(out, src[input_index], inner_sizes[input_index]);
+      src[input_index] += inner_sizes[input_index];
+      out += inner_sizes[input_index];
     }
   }
   for (input_index = 0; input_index < end_index; ++input_index) {
-    memcpy(out, src[input_index], concat->inner_sizes_[input_index]);
-    out += concat->inner_sizes_[input_index];
+    memcpy(out, src[input_index], inner_sizes[input_index]);
+    out += inner_sizes[input_index];
   }
-  memcpy(out, src[end_index], concat->block_boundary_infos_[task_id].end_point_);
+  memcpy(out, src[end_index], end_point);
 
   concat->base_.env_->Free(concat->base_.env_->allocator_, src);
   return NNACL_OK;
