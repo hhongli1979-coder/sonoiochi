@@ -192,8 +192,9 @@ void KernelGraph::SetNodeOutputEdges() {
 
 void KernelGraph::SetExecOrderByDefault() {
   ExecOrderBuilder builder;
-  builder.Build(this, &execution_order_, &node_output_edges_);
+  execution_order_ = builder.Build(this);
   execution_order_ = SortStartLabelAndEndGoto();
+  SetNodeOutputEdges();
 }
 
 std::vector<CNodePtr> KernelGraph::SortStartLabelAndEndGoto() {

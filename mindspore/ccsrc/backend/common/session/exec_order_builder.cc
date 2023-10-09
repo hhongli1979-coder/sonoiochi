@@ -21,8 +21,6 @@
 #include "utils/ms_context.h"
 
 namespace mindspore::session {
-const size_t kDefaultContainerSize = 5000;
-
 namespace {
 std::string GetNodeGroup(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -50,34 +48,21 @@ bool NeedOptimize(const AnfNodePtr &node, const std::string &optimized_comm_grou
 
 ExecOrderBuilder::~ExecOrderBuilder() {}
 
-void ExecOrderBuilder::Build(FuncGraph *graph, std::vector<CNodePtr> *execution_order, NodeUser *node_user) {
+std::vector<CNodePtr> ExecOrderBuilder::Build(FuncGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(execution_order);
-  MS_EXCEPTION_IF_NULL(node_user);
   graph_ = graph;
-  is_pynative_kernel_graph_ = graph_->has_flag(kFlagIsPyNativeBpropKernelGraph);
-  execution_order_ = execution_order;
-  node_output_edges_ = node_user;
-  node_output_edges_->clear();
   ClearLinkInfo();
   BuildLinkInfo();
   FindIndependentNodes();
-  Build();
+  return Build();
 }
 
 void ExecOrderBuilder::ClearLinkInfo() {
-  if (node_input_num_.empty()) {
-    node_input_num_.reserve(kDefaultContainerSize);
-    node_output_num_.reserve(kDefaultContainerSize);
-    node_input_edges_.reserve(kDefaultContainerSize);
-    trivial_nodes_.reserve(kDefaultContainerSize);
-  } else {
-    node_input_num_.clear();
-    node_output_num_.clear();
-    node_input_edges_.clear();
-    trivial_nodes_.clear();
-    node_output_edges_->clear();
-  }
+  node_input_num_.clear();
+  node_output_num_.clear();
+  node_input_edges_.clear();
+  node_output_edges_.clear();
+  trivial_nodes_.clear();
 }
 
 bool ExecOrderBuilder::IsTrivialNode(const AnfNodePtr &node) {
@@ -86,79 +71,62 @@ bool ExecOrderBuilder::IsTrivialNode(const AnfNodePtr &node) {
     return true;
   }
 
-  const auto iter = trivial_nodes_.find(node);
-  if (iter != trivial_nodes_.end()) {
-    return iter->second;
+  if (AnfUtils::IsRealKernel(node)) {
+    return false;
   }
 
-  if (AnfUtils::IsRealKernel(node)) {
-    (void)trivial_nodes_.emplace(node, false);
-    return false;
+  auto iter = trivial_nodes_.find(node);
+  if (iter != trivial_nodes_.end()) {
+    return true;
   }
 
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (std::all_of(cnode->inputs().begin(), cnode->inputs().end(),
-                  [this](const auto &input) { return IsTrivialNode(input); })) {
-    (void)trivial_nodes_.emplace(node, true);
-    return true;
-  } else {
-    (void)trivial_nodes_.emplace(node, false);
-    return false;
+  for (auto &input : cnode->inputs()) {
+    MS_EXCEPTION_IF_NULL(input);
+    if (!IsTrivialNode(input)) {
+      return false;
+    }
   }
+  (void)trivial_nodes_.insert(node);
+  return true;
 }
 
 void ExecOrderBuilder::BuildLinkInfo() {
   std::queue<AnfNodePtr> to_visit;
-  auto output = graph_->get_return();
-  if (!output->isa<CNode>()) {
-    return;
-  }
-  to_visit.emplace(output);
-  auto seen = NewSeenGeneration();
+  to_visit.push(graph_->get_return());
+  std::set<AnfNodePtr> visited;
   while (!to_visit.empty()) {
     auto node = to_visit.front();
     to_visit.pop();
     MS_EXCEPTION_IF_NULL(node);
+    if (!node->isa<CNode>() || AnfUtils::IsCustomActorNode(node)) {
+      continue;
+    }
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     for (auto &input : cnode->inputs()) {
       MS_EXCEPTION_IF_NULL(input);
-      (void)(*node_output_edges_)[input].emplace_back(node);
       if (IsTrivialNode(input)) {
-        GetTrivialInputNode(input, seen);
         continue;
       }
-      if (!is_pynative_kernel_graph_) {
-        (void)node_input_edges_[node].emplace_back(input);
-      }
+      (void)node_output_edges_[input].emplace_back(node);
+      (void)node_input_edges_[node].emplace_back(input);
       node_input_num_[node] += 1;
       node_output_num_[input] += 1;
-      if (input->seen_ == seen || !input->isa<CNode>() || AnfUtils::IsCustomActorNode(input)) {
+      if (visited.find(input) != visited.end()) {
         continue;
       }
-      to_visit.emplace(input);
-      input->seen_ = seen;
+      to_visit.push(input);
+      (void)visited.insert(input);
     }
   }
 }
 
-void ExecOrderBuilder::GetTrivialInputNode(const AnfNodePtr &node, SeenNum seen) {
-  if (!node->isa<CNode>()) {
-    return;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  for (auto &in : cnode->inputs()) {
-    (void)(*node_output_edges_)[in].emplace_back(node);
-    if (in->seen_ != seen && IsTrivialNode(in)) {
-      GetTrivialInputNode(in, seen);
-      in->seen_ = seen;
-    }
-  }
-}
-
-bool ExecOrderBuilder::CanVisitInput(bool visit_with_refcount, const AnfNodePtr &input, SeenNum seen) {
+bool ExecOrderBuilder::CanVisitInput(bool visit_with_refcount, const AnfNodePtr &input,
+                                     mindspore::HashSet<AnfNodePtr> *visited) {
   MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(visited);
   if (visit_with_refcount) {
     auto output_iter = node_output_num_.find(input);
     if (output_iter != node_output_num_.end()) {
@@ -168,10 +136,10 @@ bool ExecOrderBuilder::CanVisitInput(bool visit_with_refcount, const AnfNodePtr 
       }
     }
   } else {
-    if (input->seen_ == seen) {
+    if (visited->find(input) != visited->end()) {
       return false;
     }
-    input->seen_ = seen;
+    (void)visited->insert(input);
   }
   return true;
 }
@@ -179,14 +147,14 @@ bool ExecOrderBuilder::CanVisitInput(bool visit_with_refcount, const AnfNodePtr 
 void ExecOrderBuilder::FindIndependentNodes() {
   std::queue<AnfNodePtr> to_visit;
   std::queue<AnfNodePtr> vnode_to_visit;
-  vnode_to_visit.emplace(graph_->get_return());
+  mindspore::HashSet<AnfNodePtr> visited;
+  vnode_to_visit.push(graph_->get_return());
   bool visit_with_refcount = true;
   auto ms_context = MsContext::GetInstance();
   auto target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (target == kGPUDevice) {
     visit_with_refcount = false;
   }
-  auto seen = NewSeenGeneration();
   while (!to_visit.empty() || !vnode_to_visit.empty()) {
     AnfNodePtr node;
     if (vnode_to_visit.empty()) {
@@ -218,23 +186,21 @@ void ExecOrderBuilder::FindIndependentNodes() {
       }
       independent = false;
 
-      if (!CanVisitInput(visit_with_refcount, input, seen)) {
+      if (!CanVisitInput(visit_with_refcount, input, &visited)) {
         continue;
       }
 
-      if (AnfUtils::IsRealKernel(input)) {
-        to_visit.emplace(input);
+      if (AnfUtils::IsRealKernel(node)) {
+        to_visit.push(input);
         if (!independent_nodes_.empty() && visit_with_refcount) {
           auto inode = independent_nodes_.top();
-          (void)(*node_output_edges_)[input].emplace_back(inode);
-          if (!is_pynative_kernel_graph_) {
-            (void)node_input_edges_[inode].emplace_back(input);
-          }
+          (void)node_output_edges_[input].emplace_back(inode);
+          (void)node_input_edges_[inode].emplace_back(input);
           node_input_num_[inode] += 1;
           independent_nodes_.pop();
         }
       } else {
-        vnode_to_visit.emplace(input);
+        vnode_to_visit.push(input);
       }
     }
 
@@ -246,10 +212,8 @@ void ExecOrderBuilder::FindIndependentNodes() {
 
 void ExecOrderBuilder::EnqueueReadyNodes(const AnfNodePtr &node, std::deque<AnfNodePtr> *visit_queue, bool comm_first) {
   MS_EXCEPTION_IF_NULL(visit_queue);
-  MS_EXCEPTION_IF_NULL(visit_queue);
-  MS_EXCEPTION_IF_NULL(node_output_edges_);
-  auto it = node_output_edges_->find(node);
-  if (it == node_output_edges_->end()) {
+  auto it = node_output_edges_.find(node);
+  if (it == node_output_edges_.end()) {
     return;
   }
 
@@ -278,10 +242,8 @@ void ExecOrderBuilder::EnqueueReadyNodes(const AnfNodePtr &node, std::deque<AnfN
   (void)std::copy(active_nodes.begin(), active_nodes.end(), std::back_inserter(*visit_queue));
 }
 
-void ExecOrderBuilder::Build() {
-  MS_EXCEPTION_IF_NULL(execution_order_);
-  execution_order_->clear();
-  execution_order_->reserve(kDefaultContainerSize);
+std::vector<CNodePtr> ExecOrderBuilder::Build() {
+  std::vector<CNodePtr> execution_order;
   std::deque<AnfNodePtr> to_visit;
   std::deque<AnfNodePtr> delay_visit;
   std::deque<AnfNodePtr> high_priority_to_visit;
@@ -314,7 +276,7 @@ void ExecOrderBuilder::Build() {
       // add execute node
       MS_EXCEPTION_IF_NULL(node);
       if (node->isa<CNode>() && AnfUtils::IsRealKernel(node)) {
-        (void)execution_order_->emplace_back(node->cast<CNodePtr>());
+        (void)execution_order.emplace_back(node->cast<CNodePtr>());
       }
       // delay execute comm ops that need optimize
       bool is_comm = common::AnfAlgo::IsCommunicationOp(node);
@@ -332,9 +294,8 @@ void ExecOrderBuilder::Build() {
       }
     }
   }
-  if (!is_pynative_kernel_graph_) {
-    CheckLoop();
-  }
+  CheckLoop();
+  return execution_order;
 }
 
 bool ExecOrderBuilder::PrintLoopNodesIfExist(const AnfNodePtr &node, std::set<AnfNodePtr> *visited_nodes,

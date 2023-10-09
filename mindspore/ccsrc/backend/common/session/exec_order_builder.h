@@ -26,15 +26,13 @@
 #include "utils/hash_map.h"
 
 namespace mindspore::session {
-
-using NodeUser = mindspore::HashMap<AnfNodePtr, std::vector<AnfNodePtr>>;
 class ExecOrderBuilder {
  public:
   ExecOrderBuilder() = default;
 
   ~ExecOrderBuilder();
 
-  void Build(FuncGraph *graph, std::vector<CNodePtr> *execution_order, NodeUser *node_user);
+  std::vector<CNodePtr> Build(FuncGraph *graph);
 
  private:
   void ClearLinkInfo();
@@ -43,9 +41,9 @@ class ExecOrderBuilder {
 
   void FindIndependentNodes();
 
-  bool CanVisitInput(bool visit_with_refcount, const AnfNodePtr &input, SeenNum seen);
+  bool CanVisitInput(bool visit_with_refcount, const AnfNodePtr &input, mindspore::HashSet<AnfNodePtr> *visited);
 
-  void Build();
+  std::vector<CNodePtr> Build();
 
   void EnqueueReadyNodes(const AnfNodePtr &node, std::deque<AnfNodePtr> *visit_queue, bool comm_first = true);
 
@@ -55,18 +53,14 @@ class ExecOrderBuilder {
   void CheckLoop();
 
   bool IsTrivialNode(const AnfNodePtr &node);
-  void GetTrivialInputNode(const AnfNodePtr &node, SeenNum seen);
 
-  // If PyNative graph has is_pynative_kernel_graph_ true, means no control flow and no loop need to be checked
-  bool is_pynative_kernel_graph_{false};
-  std::vector<CNodePtr> *execution_order_{nullptr};
   FuncGraph *graph_{nullptr};
   std::stack<AnfNodePtr> independent_nodes_;
   mindspore::HashMap<AnfNodePtr, size_t> node_input_num_;
   mindspore::HashMap<AnfNodePtr, size_t> node_output_num_;
-  NodeUser node_input_edges_;
-  NodeUser *node_output_edges_{nullptr};
-  mindspore::HashMap<AnfNodePtr, bool> trivial_nodes_;
+  mindspore::HashMap<AnfNodePtr, std::vector<AnfNodePtr>> node_input_edges_;
+  mindspore::HashMap<AnfNodePtr, std::vector<AnfNodePtr>> node_output_edges_;
+  std::set<AnfNodePtr> trivial_nodes_;
 };
 }  // namespace mindspore::session
 #endif  // MINDSPORE_CCSRC_BACKEND_COMMON_SESSION_EXEC_ORDER_BUILDER_H
