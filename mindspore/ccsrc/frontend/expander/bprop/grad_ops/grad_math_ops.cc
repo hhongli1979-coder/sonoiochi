@@ -1959,9 +1959,9 @@ REG_BPROP_BUILDER("MatrixTriangularSolve").SetUnusedInputs({i1}).SetBody(BODYFUN
   return {grad_matrix, grad_rhs};
 });
 
-REG_BPROP_BUILDER("NanToNum").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("NanToNum").SetUnusedInputs({i1, i2, i3, i4}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
-  auto dout = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex5);
   auto dx = ib->Mul(dout, (ib->Emit("IsFinite", {x})));
   return {dx};
 });
