@@ -166,34 +166,6 @@ class ReduceAllInfo : public ReduceAnyInfo {
   ~ReduceAllInfo() override = default;
 };
 
-class ArgmaxInfo : public ReduceMethod {
- public:
-  ArgmaxInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-             const PrimitiveAttrs &attrs)
-      : ReduceMethod(name, inputs_shape, outputs_shape, attrs, std::make_shared<ArgmaxCost>()) {
-    reduce_method_ = REDUCE_OP_MAX;
-  }
-
-  ~ArgmaxInfo() override = default;
-
- protected:
-  std::vector<int64_t> reduce_dim() override;
-  Status GetAttrs() override;
-  Status CheckStrategy(const StrategyPtr &strategy) override;
-  Status InferMirrorOps() override;
-};
-
-class ArgminInfo : public ArgmaxInfo {
- public:
-  ArgminInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-             const PrimitiveAttrs &attrs)
-      : ArgmaxInfo(name, inputs_shape, outputs_shape, attrs) {
-    reduce_method_ = REDUCE_OP_MIN;
-  }
-
-  ~ArgminInfo() override = default;
-};
-
 class SquareSumAllInfo : public ReduceMethod {
  public:
   SquareSumAllInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,

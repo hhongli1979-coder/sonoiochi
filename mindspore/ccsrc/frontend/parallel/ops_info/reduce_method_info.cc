@@ -560,97 +560,6 @@ Status ArgMaxWithValueInfo::InferAsLossDivisor() {
   return SUCCESS;
 }
 
-std::vector<int64_t> ArgmaxInfo::reduce_dim() {
-  // get axis from attribution
-  std::vector<int64_t> dim_list;
-  auto iter = attrs_.find(AXIS);
-  if (iter == attrs_.end()) {
-    MS_LOG(EXCEPTION) << name_ << ": Don't have attribution axis.";
-  }
-
-  MS_ASSERT(inputs_shape_.size() == 1);
-  auto input_dim = inputs_shape_.at(0).size();
-  MS_EXCEPTION_IF_NULL(iter->second);
-  if (iter->second->isa<ValueTuple>()) {
-    auto attr_axis = GetValue<std::vector<int64_t>>(iter->second);
-    if (attr_axis.empty()) {
-      for (size_t i = 0; i < input_dim; ++i) {
-        dim_list.push_back(SizeToLong(i));
-      }
-    } else {
-      for (auto &axis : attr_axis) {
-        axis < 0 ? dim_list.push_back(axis + SizeToLong(input_dim)) : dim_list.push_back(axis);
-      }
-    }
-  } else if (iter->second->isa<Int64Imm>()) {
-    int64_t axis = GetValue<int64_t>(iter->second);
-    axis < 0 ? dim_list.push_back(axis + SizeToLong(input_dim)) : dim_list.push_back(axis);
-  } else {
-    MS_LOG(EXCEPTION) << "Axis type is invalid.";
-  }
-
-  return dim_list;
-}
-
-Status ArgmaxInfo::GetAttrs() {
-  // set the keep_dims False as default
-  keepdims_ = false;
-
-  // get attr output_type and cross_batch
-  auto output_type_iter = attrs_.find(OUTPUT_TYPE);
-  if (output_type_iter != attrs_.end()) {
-    MS_EXCEPTION_IF_NULL(output_type_iter->second);
-  }
-
-  auto cross_batch_iter = attrs_.find(CROSS_BATCH);
-  if (cross_batch_iter != attrs_.end()) {
-    MS_EXCEPTION_IF_NULL(cross_batch_iter->second);
-    if (!cross_batch_iter->second->isa<BoolImm>()) {
-      MS_LOG(ERROR) << name_ << ": cross_batch is not a bool.";
-      return FAILED;
-    }
-    cross_batch_ = cross_batch_iter->second->cast<BoolImmPtr>()->value();
-  }
-  auto reducemethodcost = std::dynamic_pointer_cast<ReduceMethodCost>(operator_cost());
-  if (reducemethodcost == nullptr) {
-    MS_LOG(ERROR) << "Cost cast to ReduceMethodCostPtr failed!";
-    return FAILED;
-  }
-  reducemethodcost->set_cross_batch(cross_batch_);
-  return SUCCESS;
-}
-
-Status ArgmaxInfo::CheckStrategy(const StrategyPtr &strategy) {
-  if (ReduceMethod::CheckStrategy(strategy) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": CheckStrategy for parent class ReduceMethod failed";
-    return FAILED;
-  }
-  std::vector<int64_t> dim_list = reduce_dim();
-  MS_ASSERT(dim_list.size() == 1);
-
-  Strategies stra = strategy->GetInputDim();
-  MS_ASSERT(stra.size() == 1);
-  Shape input_strategy = stra.at(0);
-  MS_ASSERT(dim_list.at(0) < input_strategy.size());
-  if (input_strategy.at(LongToSize(dim_list.at(0))) != 1) {
-    MS_LOG(WARNING) << name_
-                    << " CheckStrategy for Argmax/Argmin, the strategy corresponding to axis is not one, real strategy "
-                       "is  "
-                    << input_strategy.at(LongToSize(dim_list.at(0)))
-                    << ", the output index may be not compatible with the stand alone Primitive";
-  }
-  return SUCCESS;
-}
-
-Status ArgmaxInfo::InferMirrorOps() {
-  if (OperatorInfo::InferMirrorOps() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": InferMirrorOps for parent class OperatorInfo failed";
-    return FAILED;
-  }
-
-  return SUCCESS;
-}
-
 std::vector<int64_t> SquareSumAllInfo::reduce_dim() {
   std::vector<int64_t> dim_list;
   auto input_dim = inputs_shape_.at(0).size();
@@ -888,8 +797,6 @@ REGISTER(ReduceAnyInfo);
 REGISTER(ReduceMinInfo);
 REGISTER(ReduceProdInfo);
 REGISTER(ReduceAllInfo);
-REGISTER(ArgmaxInfo);
-REGISTER(ArgminInfo);
 REGISTER(SquareSumAllInfo);
 }  // namespace parallel
 }  // namespace mindspore
