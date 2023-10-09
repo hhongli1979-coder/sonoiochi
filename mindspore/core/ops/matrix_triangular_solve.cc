@@ -123,8 +123,8 @@ abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive
 TypePtr MatrixTriangularSolveInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   std::map<std::string, TypePtr> types;
-  (void)types.emplace("matrix", input_args[0]->BuildType());
-  (void)types.emplace("rhs", input_args[1]->BuildType());
+  (void)types.emplace("matrix", input_args[0]->GetType());
+  (void)types.emplace("rhs", input_args[1]->GetType());
 
   const std::set<TypePtr> valid_types = {kFloat32, kFloat64, kComplex64, kComplex128};
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
