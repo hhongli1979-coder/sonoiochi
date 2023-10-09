@@ -24,6 +24,7 @@
 #include <utility>
 #include "mindspore/core/ops/framework_ops.h"
 #include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/other_ops.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
@@ -40,26 +41,6 @@ constexpr auto kGradientsFlag = "Gradients";
 const size_t node_size_two = 2;
 const size_t node_size_three = 3;
 using interleaved_node_pair_vector = std::vector<std::pair<size_t, std::vector<CNodePtr>>>;
-
-bool IsCellReuseForwardGraph(const FuncGraphPtr &graph) { return graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE); }
-
-FuncGraphPtr GetCellReuseBackwardGraph(const FuncGraphPtr &forward_graph) {
-  AnfNodePtr node = forward_graph->get_return();
-  Pattern patterns = {{prim::kPrimReturn, kIndex1}, {prim::kPrimMakeTuple, kIndex2}, {prim::kPrimPartial, kIndex1}};
-  for (const auto &pattern : patterns) {
-    auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    if (!IsPrimitiveCNode(cnode, pattern.first)) {
-      return nullptr;
-    }
-    auto prev_node_index = pattern.second;
-    if (prev_node_index >= SizeToLong(cnode->inputs().size())) {
-      return nullptr;
-    }
-    node = cnode->input(prev_node_index);
-  }
-  return GetValueNode<FuncGraphPtr>(node);
-}
 
 bool IsForwardNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
@@ -99,7 +80,7 @@ void SpreadFineGrainedInterleavedIndexForForwardCommNodes(const CNodePtr &cnode,
         continue;
       }
       // BFS end search contition
-      if (IsPrimitiveCNode(pre_cnode, prim::kPrimStridedSlice) &&
+      if (IsOneOfPrimitiveCNode(pre_cnode, {prim::kPrimStridedSlice, prim::kPrimSplit}) &&
           GetCNodePrimitive(pre_cnode)->HasAttr(kAttrFineGrainedInterleavedBlockIndex)) {
         pre_cnode->AddAttr("fine_grained_interleaved_border", MakeValue<size_t>(0));
         pre_cnode->AddAttr(parallel::MICRO_INTERLEAVED_INDEX, MakeValue<size_t>(fine_grained_interleaved_index));
@@ -117,7 +98,7 @@ void SpreadFineGrainedInterleavedIndexForForwardCommNodes(const CNodePtr &cnode,
       pre_cnode->AddAttr(FINE_GRAINED_INTERLEAVED_TAG, MakeValue<size_t>(fine_grained_interleaved_index));
       bfs_cnode_queue.push(pre_cnode);
       if (pre_cnode->HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId) &&
-          (parallel::IsSomePrimitiveList(pre_cnode, {ALL_GATHER, ALL_REDUCE, REDUCE_SCATTER}))) {
+          (IsOneOfPrimitiveCNode(pre_cnode, {prim::kPrimAllGather, prim::kPrimAllReduce, prim::kPrimReduceScatter}))) {
         pre_cnode->AddPrimalAttr(parallel::FINE_GRAINED_INTERLEAVED_BLOCK,
                                  MakeValue<int64_t>(fine_grained_block_index));
         pre_cnode->AddAttr(parallel::MICRO_INTERLEAVED_INDEX, MakeValue<size_t>(fine_grained_interleaved_index));
@@ -276,8 +257,10 @@ void LabelFineGrainedInterleavedIndex(const FuncGraphPtr &graph) {
   // 3. 反向对应的通信打上标签
   auto backward_order_cnodes = backward_graph->GetOrderedCnodes();
   CNodePtrList backward_order_cnode_list(backward_order_cnodes.cbegin(), backward_order_cnodes.cend());
-  LabelFineGrainedInterleavedBackWardBeginEnd(backward_order_cnode_list);
-  LabelMicroInterleavedIndexForBackwardCommNodes(backward_order_cnode_list);
+  auto all_cnode_list(forward_order_cnode_list);
+  all_cnode_list.insert(all_cnode_list.end(), backward_order_cnode_list.begin(), backward_order_cnode_list.end());
+  LabelFineGrainedInterleavedBackWardBeginEnd(all_cnode_list);
+  LabelMicroInterleavedIndexForBackwardCommNodes(all_cnode_list);
 }
 }  // namespace parallel
 }  // namespace mindspore

@@ -201,14 +201,14 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
     depend_node1->set_abstract(comm_node_a->abstract()->Clone());
     depend_node1->AddAttr("micro_interleaved_depend1", MakeValue(true));
     MS_EXCEPTION_IF_NULL(depend_node1);
-    manager->SetEdge(comm_node_a_output_node, comm_node_a_node_users.front().second, depend_node1);
+    manager->Replace(comm_node_a, depend_node1);
     // next_comm_node_a_input -> depend -> comm_node_b_output
     std::vector<AnfNodePtr> depend2_inputs{NewValueNode(prim::kPrimDepend), comm_node_b, next_comm_node_a_input_node};
     auto depend_node2 = next_comm_node_a_input_node->func_graph()->NewCNode(depend2_inputs);
     depend_node2->AddAttr("micro_interleaved_depend2", MakeValue(true));
     depend_node2->set_abstract(comm_node_b->abstract()->Clone());
     MS_EXCEPTION_IF_NULL(depend_node2);
-    manager->SetEdge(comm_node_b_output_node, comm_node_b_node_users.front().second, depend_node2);
+    manager->Replace(comm_node_b, depend_node2);
   }
 }
 
@@ -317,21 +317,23 @@ void ExtractFineGrainedBorderNode(const std::vector<CNodePtr> &origin_nodes_topo
   }
 }
 
-std::pair<size_t, std::vector<CNodePtr>> ConvertDataStruct(const FuncGraphPtr &graph, const std::unordered_map<size_t,
-std::vector<CNodePtr>>& map_nodes) { size_t result_order = 0; std::vector<CNodePtr> result_list; if (map_nodes.size() !=
-2) { return {result_order, result_list};
-    }
-    std::vector<AnfNodePtr> make_tuple_inputs0{NewValueNode(prim::kPrimMakeTuple)};
-    (void)std::copy(map_nodes.at(0).begin(), map_nodes.at(0).end(), std::back_inserter(make_tuple_inputs0));
-    std::vector<AnfNodePtr> make_tuple_inputs1{NewValueNode(prim::kPrimMakeTuple)};
-    (void)std::copy(map_nodes.at(1).begin(), map_nodes.at(1).end(), std::back_inserter(make_tuple_inputs1));
-    auto node0 = graph->NewCNode(make_tuple_inputs0);
-    auto node1 = graph->NewCNode(make_tuple_inputs1);
-    result_list.push_back(node0);
-    result_list.push_back(node1);
+std::pair<size_t, std::vector<CNodePtr>> ConvertDataStruct(
+  const FuncGraphPtr &graph, const std::unordered_map<size_t, std::vector<CNodePtr>> &map_nodes) {
+  size_t result_order = 0;
+  std::vector<CNodePtr> result_list;
+  if (map_nodes.size() != 2) {
     return {result_order, result_list};
+  }
+  std::vector<AnfNodePtr> make_tuple_inputs0{NewValueNode(prim::kPrimMakeTuple)};
+  (void)std::copy(map_nodes.at(0).begin(), map_nodes.at(0).end(), std::back_inserter(make_tuple_inputs0));
+  std::vector<AnfNodePtr> make_tuple_inputs1{NewValueNode(prim::kPrimMakeTuple)};
+  (void)std::copy(map_nodes.at(1).begin(), map_nodes.at(1).end(), std::back_inserter(make_tuple_inputs1));
+  auto node0 = graph->NewCNode(make_tuple_inputs0);
+  auto node1 = graph->NewCNode(make_tuple_inputs1);
+  result_list.push_back(node0);
+  result_list.push_back(node1);
+  return {result_order, result_list};
 }
-
 
 void MicroInterleavedOrderControlInBlock(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager,
                                          const std::vector<CNodePtr> &origin_nodes_topological,
@@ -363,23 +365,22 @@ void MicroInterleavedOrderControlInBlock(const FuncGraphPtr &graph, const FuncGr
       MS_LOG(INFO) << "==fp_begin.size():" << fp_begin.size() << ", fp_end.size():" << fp_end.size()
                    << ", bp_begin.size():" << bp_begin.size() << ", bp_end.size():" << bp_end.size();
 
-             if (fp_begin.size() == 2) {
+      if (fp_begin.size() == 2) {
         auto fp_begin_new = ConvertDataStruct(graph, fp_begin);
         micro_interleaved_forward_node_list.insert(micro_interleaved_forward_node_list.begin(), fp_begin_new);
-             }
-             if (fp_end.size() == 2) {
+      }
+      if (fp_end.size() == 2) {
         auto fp_end_new = ConvertDataStruct(graph, fp_end);
         micro_interleaved_forward_node_list.insert(micro_interleaved_forward_node_list.end(), fp_end_new);
-             }
-             if (bp_begin.size() == 2) {
-              auto bp_begin_new = ConvertDataStruct(graph, bp_begin);
+      }
+      if (bp_begin.size() == 2) {
+        auto bp_begin_new = ConvertDataStruct(graph, bp_begin);
         micro_interleaved_backward_node_list.insert(micro_interleaved_backward_node_list.begin(), bp_begin_new);
-             }
-             if (bp_end.size() == 2) {
+      }
+      if (bp_end.size() == 2) {
         auto bp_end_new = ConvertDataStruct(graph, bp_end);
         micro_interleaved_backward_node_list.insert(micro_interleaved_backward_node_list.end(), bp_end_new);
-             }
-
+      }
     }
     MicroInterleavedOrderControlProcess(manager, micro_interleaved_forward_node_list,
                                         micro_interleaved_backward_node_list, origin_nodes_topological, block_id);
