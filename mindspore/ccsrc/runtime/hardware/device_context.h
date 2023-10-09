@@ -46,8 +46,6 @@ using mindspore::kernel::KernelTensor;
 const size_t kDeviceContextsNumOne = 1;
 const size_t kDeviceContextsNumTwo = 2;
 
-constexpr auto kAttrNotSupportOpForDevice = "not_support_op_for_device";
-constexpr auto kAttrGraphSplitGroup = "graph_split_group";
 struct DeviceContextKey {
   // device type name, such as 'GPU' 'Ascend' 'CPU'.
   std::string device_name_;
@@ -77,8 +75,8 @@ class DeviceContext {
   // Analysis the function graph to check whether all nodes are supported, if yes, return true, if no, return false and
   // mark the unsupported node as "NotSupport" through SetCNodeNotSupported()
   // For further usage, each device can add a attribute kAttrGraphSplitGroup to the node, and give different
-  // group_name (the type must be a std::string) to the attribute, which means the continuous nodes with the same group
-  // will be  splited into one subgraph.
+  // group_name (the type must be a std::string, default is 'DefaultGroup') to the attribute, which means the
+  // continuous nodes with the same group_name will be splited into one subgraph.
   virtual bool PartitionGraph(const FuncGraphPtr &func_graph) const { return false; }
 
   // Analysis the function graph and select the appropriate run mode for the graph
