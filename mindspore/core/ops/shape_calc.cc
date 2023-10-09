@@ -49,7 +49,7 @@ class MIND_API ShapeCalcInfer : public abstract::OpInferBase {
     HashSet<size_t> unknown_inputs;
     for (size_t i = 0; i < input_args.size(); ++i) {
       MS_EXCEPTION_IF_NULL(input_args[i]);
-      auto value_ptr = input_args[i]->BuildValue();
+      auto value_ptr = input_args[i]->GetValue();
       MS_EXCEPTION_IF_NULL(value_ptr);
       if (input_args[i]->isa<abstract::AbstractSequence>() || input_args[i]->isa<abstract::AbstractScalar>()) {
         if (IsValueKnown(value_ptr)) {
@@ -104,7 +104,7 @@ class MIND_API ShapeCalcInfer : public abstract::OpInferBase {
 
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
-    return InferShapeAndType(nullptr, primitive, input_args)->BuildShape();
+    return InferShapeAndType(nullptr, primitive, input_args)->GetShape();
   }
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
