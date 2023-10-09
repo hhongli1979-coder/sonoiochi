@@ -32,7 +32,29 @@
 namespace mindspore {
 namespace expander {
 namespace bprop {
-using BpropGraphCacheMap = std::unordered_map<abstract::AbstractBasePtrList, FuncGraphPtr,
+struct SimpleNode {
+  explicit SimpleNode(const AbstractBasePtr &abs) : abs(abs->Clone()) {}
+  SimpleNode(const ValuePtr &value, const AbstractBasePtr &abs) : abs(abs->Clone()), value(value) {}
+  SimpleNode(const PrimitivePtr &prim, const AbstractBasePtr &abs, const std::vector<size_t> &input_indexs)
+      : abs(abs->Clone()), prim(prim->Clone()), input_indexs(std::move(input_indexs)) {}
+  virtual ~SimpleNode() = default;
+  bool is_valuenode() { return value != nullptr; }
+  PrimitivePtr get_primitive() { return prim->Clone(); }
+  AbstractBasePtr get_abstract() { return abs->Clone(); }
+  AbstractBasePtr abs;
+  ValuePtr value;
+  PrimitivePtr prim;
+  std::vector<size_t> input_indexs;
+};
+using SimpleNodePtr = std::shared_ptr<SimpleNode>;
+
+struct SimpleGraph {
+  std::vector<SimpleNodePtr> nodes;
+  std::vector<size_t> output_indexs;
+  std::vector<size_t> input_indexs;
+};
+using SimpleGraphPtr = std::shared_ptr<SimpleGraph>;
+using BpropGraphCacheMap = std::unordered_map<abstract::AbstractBasePtrList, SimpleGraphPtr,
                                               abstract::AbstractBasePtrListHasher, abstract::AbstractBasePtrListEqual>;
 using KernelGraph = session::KernelGraph;
 
@@ -87,106 +109,95 @@ class PynativeIRBuilder : public BpropIRBuilder {
     return output_nodes;
   }
 
-  NodePtrList BuildWithCache(const NodePtrList &input_nodes, const HashMap<std::string, ValuePtr> &attrs,
-                             const BpropHandle &handle, const std::string &instance_name, const PrimitivePtr &prim) {
-    BpropGraphCacheMap &bprop_map = PynativeIRBuilder::bprop_op_graph_map[prim];
+  NodePtrList BuildWithCache(const NodePtrList &input_nodes, const std::vector<ValuePtr> &input_values,
+                             const HashMap<std::string, ValuePtr> &attrs, const BpropHandle &handle,
+                             const std::string &instance_name, const PrimitivePtr &prim) {
     AbstractBasePtrList abs_list;
+    NodePtrList output_nodes;
     abs_list.reserve(input_nodes.size());
     (void)std::transform(input_nodes.cbegin(), input_nodes.cend(), std::back_insert_iterator(abs_list),
-                         [](const NodePtr &no) { return no->abstract()->Clone(); });
-    FuncGraphPtr graph;
-    auto it = bprop_map.find(abs_list);
-    if (it == bprop_map.end()) {
-      bool skip_cache = false;
-      graph = BuildBpropOpGraph(input_nodes, attrs, handle, instance_name, &skip_cache);
-      bprop_map[abs_list] = skip_cache ? nullptr : graph;
-    } else {
-      graph = it->second;
-    }
-    if (graph == nullptr) {
-      return Build(input_nodes, attrs, handle, instance_name);
-    }
-
-    need_infer_ = false;
-    std::unordered_map<AnfNodePtr, NodePtr> node_map;
-    auto parm = graph->parameters();
-    auto output = graph->output();
-    bool is_multi_outputs = graph->has_flag("multi");
-    auto nodes = TopoSort(graph->get_return(), SuccIncoming,
-                          [](const AnfNodePtr &node) { return node->isa<CNode>() ? FOLLOW : EXCLUDE; });
-    nodes.pop_back();
-    for (size_t i = 0; i < input_nodes.size(); i++) {
-      node_map[parm[i]] = input_nodes[i];
-    }
-    for (auto &node : nodes) {
-      auto cnode = node->cast<CNodePtr>();
-      NodePtrList cnode_list;
-      if (node == output && is_multi_outputs) {
-        (void)std::transform(cnode->inputs().cbegin() + 1, cnode->inputs().cend(), std::back_inserter(cnode_list),
-                             [&node_map](const AnfNodePtr &no) { return node_map.at(no); });
-        return cnode_list;
-      }
-      PrimitivePtr primitive = nullptr;
-      for (auto &no : cnode->inputs()) {
-        if (no->isa<ValueNode>()) {
-          auto value = no->cast<ValueNodePtr>()->value();
-          if (value->isa<Primitive>()) {
-            primitive = value->cast<PrimitivePtr>()->Clone();
-          } else {
-            auto value_node = NewValueNode(value);
-            value_node->set_abstract(value->ToAbstract());
-            cnode_list.emplace_back(NewNode(value_node));
-          }
-        } else {
-          cnode_list.emplace_back(node_map.at(no));
-        }
-      }
-      auto new_node = EmitOp(primitive, cnode_list);
-      new_node->get()->set_abstract(node->abstract()->Clone());
-      node_map[node] = new_node;
-    }
-    return NodePtrList{node_map.at(output)};
-  }
-
- protected:
-  FuncGraphPtr BuildBpropOpGraph(const NodePtrList &input_nodes, const HashMap<std::string, ValuePtr> &attrs,
-                                 const BpropHandle &handle, const std::string &instance_name, bool *skip_cache) {
-    // This section of code can have a very long runtime with certain operations, such as the MaskedSelect operator.
-    auto graph = std::make_shared<FuncGraph>();
-    NodePtrList inputs;
-    inputs.reserve(input_nodes.size());
-    std::vector<bool> value_index(input_nodes.size());
-    for (size_t i = 0; i < input_nodes.size(); i++) {
-      auto inp = input_nodes[i];
-      auto p = inputs.emplace_back(NewNode(graph->add_parameter()));
-      p->get()->set_abstract(inp->abstract()->Clone());
-      if (!p->HasAbstractValue()) {
-        p->SetValue(inp->Value());
+                         [](const NodePtr &no) { return no->abstract(); });
+    std::vector<size_t> value_index(input_nodes.size());
+    for (size_t i = 0; i < input_values.size(); ++i) {
+      if (!input_nodes[i]->HasAbstractValue()) {
+        input_nodes[i]->SetValue(input_values[i]);
         value_index[i] = true;
       }
     }
 
-    std::swap(graph, func_graph_);
-    need_record_users_ = false;
-    auto output_nodes = Build(inputs, attrs, handle, instance_name);
-    need_record_users_ = true;
-    std::swap(graph, func_graph_);
-
-    if (output_nodes.size() == 1) {
-      graph->set_output(output_nodes[0]->get());
-    } else {
-      AnfNodePtrList new_outputs{NewValueNode(prim::kPrimMakeTuple)};
-      (void)std::transform(output_nodes.cbegin(), output_nodes.cend(), std::back_inserter(new_outputs),
-                           [](const NodePtr &node) { return node->get(); });
-      auto mt = graph->NewCNode(new_outputs);
-      graph->set_output(mt);
-      graph->set_flag("multi", true);
-    }
-    for (size_t i = 0; i < inputs.size(); i++) {
-      if (value_index[i] && inputs[i]->is_used_value()) {
-        *skip_cache = true;
-        break;
+    BpropGraphCacheMap &bprop_map = PynativeIRBuilder::bprop_op_graph_map[prim];
+    auto it = bprop_map.find(abs_list);
+    if (it == bprop_map.end()) {
+      need_record_nodes_ = true;
+      output_nodes = Build(input_nodes, attrs, handle, instance_name);
+      need_record_nodes_ = false;
+      // need not grad if grad depend input_values.
+      for (size_t i = 0; i < input_nodes.size(); i++) {
+        if (value_index[i] && input_nodes[i]->is_used_value()) {
+          return output_nodes;
+        }
       }
+      bprop_map[abs_list] = BuildBpropOpGraph(input_nodes, output_nodes);
+    } else {
+      SimpleGraphPtr graph = it->second;
+      need_infer_ = false;
+      std::vector<NodePtr> node_map(graph->nodes.size());
+      auto params = graph->input_indexs;
+      for (size_t i = 0; i < params.size(); i++) {
+        node_map[i] = input_nodes[i];
+      }
+      for (size_t i = params.size(); i < graph->nodes.size(); i++) {
+        SimpleNodePtr node = graph->nodes[i];
+        if (!node->is_valuenode()) {
+          NodePtrList cnode_list;
+          for (auto &index : node->input_indexs) {
+            auto no = graph->nodes[index];
+            (void)cnode_list.emplace_back(no->is_valuenode() ? EmitValue(no->value) : node_map[index]);
+          }
+          NodePtr new_node = EmitOp(node->get_primitive(), cnode_list);
+          if (new_node->abstract() == nullptr) {
+            new_node->get()->set_abstract(node->get_abstract());
+          }
+          new_node->get()->set_scope(scope_);
+          node_map[i] = new_node;
+        }
+      }
+      for (size_t i : graph->output_indexs) {
+        (void)output_nodes.emplace_back(node_map[i]);
+      }
+    }
+    return output_nodes;
+  }
+
+ protected:
+  SimpleGraphPtr BuildBpropOpGraph(const NodePtrList &input_nodes, const NodePtrList &output_nodes) {
+    std::map<NodePtr, size_t> node_map;
+    SimpleGraphPtr graph = std::make_shared<SimpleGraph>();
+    for (auto &parm : input_nodes) {
+      node_map[parm] = graph->nodes.size();
+      (void)graph->input_indexs.emplace_back(graph->nodes.size());
+      (void)graph->nodes.emplace_back(std::make_shared<SimpleNode>(parm->abstract()));
+    }
+    for (auto &[node, inputs] : bprop_nodes_) {
+      std::vector<size_t> input_indexs;
+      input_indexs.reserve(inputs.size());
+      for (auto &no : inputs) {
+        auto it = node_map.find(no);
+        if (it == node_map.end()) {
+          auto value = no->get<ValueNodePtr>()->value();
+          node_map[node] = graph->nodes.size();
+          (void)input_indexs.emplace_back(graph->nodes.size());
+          (void)graph->nodes.emplace_back(std::make_shared<SimpleNode>(value, value->ToAbstract()));
+        } else {
+          (void)input_indexs.emplace_back(it->second);
+        }
+      }
+      PrimitivePtr primitive = node->isa<ValueNode>() ? prim::kPrimTupleGetItem : GetCNodePrimitive(node->get());
+      node_map[node] = graph->nodes.size();
+      (void)graph->nodes.emplace_back(std::make_shared<SimpleNode>(primitive, node->abstract(), input_indexs));
+    }
+    for (auto no : output_nodes) {
+      (void)graph->output_indexs.emplace_back(node_map[no]);
     }
     return graph;
   }
@@ -214,6 +225,9 @@ class PynativeIRBuilder : public BpropIRBuilder {
       // if the getitem's real input is a ValueSequence, just return the real Value of that.
       auto getitem_value = EmitGetItemValue(inputs);
       if (getitem_value != nullptr) {
+        if (need_record_nodes_) {
+          (void)bprop_nodes_.emplace_back(getitem_value, std::move(inputs));
+        }
         return getitem_value;
       }
     }
@@ -247,8 +261,8 @@ class PynativeIRBuilder : public BpropIRBuilder {
       }
       infer_->Infer(node);
     }
-    if (!need_record_users_) {
-      return node;
+    if (need_record_nodes_) {
+      (void)bprop_nodes_.emplace_back(node, std::move(inputs));
     }
     // record the users
     for (size_t i = 1; i < cnode_inputs.size(); i++) {
@@ -270,7 +284,8 @@ class PynativeIRBuilder : public BpropIRBuilder {
   UserMap *users_;
   AnfNodePtr dout_;
   bool need_infer_{true};
-  bool need_record_users_{true};
+  bool need_record_nodes_{false};
+  std::vector<std::pair<NodePtr, NodePtrList>> bprop_nodes_;
 };
 
 void ClearBpropOpGraphMap() { PynativeIRBuilder::bprop_op_graph_map.clear(); }
@@ -323,11 +338,6 @@ bool BpropExpander::RunBprop(const CNodePtr &cnode, const std::vector<ValuePtr> 
   input_nodes_.reserve(cnode->size());
   (void)std::transform(cnode->inputs().cbegin() + 1, cnode->inputs().cend(), std::back_inserter(input_nodes_),
                        [&ir_builder](const AnfNodePtr &no) { return std::make_shared<Node>(no, &ir_builder); });
-  if (!input_values.empty()) {
-    for (size_t i = 0; i < input_values.size(); ++i) {
-      input_nodes_[i]->SetValue(input_values[i]);
-    }
-  }
   mindspore::HashMap<std::string, ValuePtr> attrs;
   {
     PrimitiveReadLock read_lock(prim->shared_mutex());
@@ -340,8 +350,11 @@ bool BpropExpander::RunBprop(const CNodePtr &cnode, const std::vector<ValuePtr> 
   }
   static const bool cache_env = (common::GetEnv("MS_DEV_DISABLE_BPROP_CACHE") != "on");
   if (cache_env) {
-    output_nodes_ = ir_builder.BuildWithCache(input_nodes_, attrs, *handle, prim->instance_name(), prim);
+    output_nodes_ = ir_builder.BuildWithCache(input_nodes_, input_values, attrs, *handle, prim->instance_name(), prim);
   } else {
+    for (size_t i = 0; i < input_values.size(); ++i) {
+      input_nodes_[i]->SetValue(input_values[i]);
+    }
     output_nodes_ = ir_builder.Build(input_nodes_, attrs, *handle, prim->instance_name());
   }
   if (output_nodes_.empty()) {
@@ -563,8 +576,6 @@ void RegGradOtherOps();
 void RegGradQuantOps();
 void RegGradScipyOps();
 void RegGradSparseOps();
-void RegGradSequenceOps();
-void RegGradScalarOps();
 
 WinBpropRegister::WinBpropRegister() {
   RegGradArrayOps();
@@ -581,8 +592,6 @@ WinBpropRegister::WinBpropRegister() {
   RegGradQuantOps();
   RegGradScipyOps();
   RegGradSparseOps();
-  RegGradSequenceOps();
-  RegGradScalarOps();
 }
 #endif
 }  // namespace bprop
