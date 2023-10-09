@@ -28,7 +28,7 @@
 #include <map>
 #include <utility>
 #include <complex>
-#include "mindspore/core/ops/heaviside.h"
+#include "mindspore/core/ops/ops_func_impl/heaviside.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/heaviside_helper.h"

@@ -28,7 +28,7 @@
 #include <map>
 #include <utility>
 #include <complex>
-#include "mindspore/core/ops/hypot.h"
+#include "mindspore/core/ops/ops_func_impl/hypot.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/hypot_helper.h"
