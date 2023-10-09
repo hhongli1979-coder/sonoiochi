@@ -354,6 +354,7 @@ bool IgammaCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const s
   }
   return true;
 }
+
 int IgammaCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   int ret = KernelMod::Resize(inputs, outputs);
   if (ret != KRET_OK) {

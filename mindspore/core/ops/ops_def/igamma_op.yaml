@@ -1,0 +1,10 @@
+#operator igamma
+igamma:
+    args:
+        a:
+            dtype: tensor
+        x:
+            dtype: tensor
+    returns:
+        output: 
+            dtype: tensor
