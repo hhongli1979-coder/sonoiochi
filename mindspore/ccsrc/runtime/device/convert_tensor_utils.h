@@ -25,7 +25,9 @@
 namespace mindspore {
 namespace device {
 BACKEND_EXPORT void HalfToFloat(void *dst, const void *src, size_t elem_num);
+BACKEND_EXPORT void BFloatToFloat(void *dst, const void *src, size_t elem_num);
 BACKEND_EXPORT void FloatToHalf(void *dst, const void *src, size_t elem_num);
+BACKEND_EXPORT void FloatToBFloat(void *dst, const void *src, size_t elem_num);
 BACKEND_EXPORT void DoubleToFloat(void *dst, const void *src, size_t elem_num);
 BACKEND_EXPORT void FloatToDouble(void *dst, const void *src, size_t elem_num);
 void ShortToInt(void *dst, const void *src, size_t elem_num);

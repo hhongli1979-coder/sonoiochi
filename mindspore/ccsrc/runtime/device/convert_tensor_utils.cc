@@ -30,6 +30,18 @@ void HalfToFloat(void *dst, const void *src, size_t elem_num) {
   }
 }
 
+void BFloatToFloat(void *dst, const void *src, size_t elem_num) {
+  if (dst == nullptr || src == nullptr) {
+    return;
+  }
+  auto bfloat_data = static_cast<const bfloat16 *>(src);
+  auto float_data = static_cast<float *>(dst);
+  for (size_t i = 0; i < elem_num; ++i) {
+    float tmp = bfloat_to_float(bfloat_data[i]);
+    float_data[i] = tmp;
+  }
+}
+
 void FloatToHalf(void *dst, const void *src, size_t elem_num) {
   if (dst == nullptr || src == nullptr) {
     return;
@@ -38,6 +50,17 @@ void FloatToHalf(void *dst, const void *src, size_t elem_num) {
   auto half_data = static_cast<float16 *>(dst);
   for (size_t i = 0; i < elem_num; ++i) {
     half_data[i] = float16(float_data[i]);
+  }
+}
+
+void FloatToBFloat(void *dst, const void *src, size_t elem_num) {
+  if (dst == nullptr || src == nullptr) {
+    return;
+  }
+  auto float_data = static_cast<const float *>(src);
+  auto bfloat_data = static_cast<bfloat16 *>(dst);
+  for (size_t i = 0; i < elem_num; ++i) {
+    bfloat_data[i] = bfloat16(float_data[i]);
   }
 }
 
