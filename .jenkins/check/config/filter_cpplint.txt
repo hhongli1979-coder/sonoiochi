@@ -54,6 +54,9 @@
 "mindspore/mindspore/ccsrc/minddata/dataset/kernels/image/lite_cv/lite_mat.h"                      "runtime/explicit"
 "mindspore/mindspore/ccsrc/minddata/dataset/kernels/image/resize_cubic_op.h"                       "runtime/references"
 "mindspore/mindspore/ccsrc/minddata/dataset/kernels/image/resize_cubic_op.cc"                      "runtime/references"
+"mindspore/mindspore/core/ops/auto_generate/gen_ops_def.cc"                                        "whitespace/line_length"
+"mindspore/mindspore/core/ops/auto_generate/gen_ops_def.cc"                                        "whitespace/braces"
+"mindspore/mindspore/core/ops/auto_generate/gen_lite_ops.h"                                        "whitespace/line_length"
 
 # Lite
 "mindspore/mindspore/lite/include/lite_utils.h"                                                    "build/include_what_you_use"
