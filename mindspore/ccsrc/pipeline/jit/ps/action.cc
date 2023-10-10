@@ -1063,6 +1063,45 @@ bool HasIncorporateCallNode(const CNodePtr &cnode) {
   return false;
 }
 
+bool HasCallNode(const CNodePtr &cnode) {
+  if (!IsValueNode<Primitive>(cnode->input(0))) {
+    auto input0 = cnode->input(0);
+    if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
+        IsValueNode<FuncGraph>(input0)) {
+      if (IsCellReuse(input0) && common::IsEnableRefMode()) {
+        MS_LOG(INFO) << "Use cell reuse when enable ge mode: " << cnode->DebugString();
+        return true;
+      }
+
+      auto func_graphs = abstract::GetFuncGraphsFromCallNode(cnode);
+      auto graph_has_function_output = [](const FuncGraphPtr &fg) { return HasAbstractFunction(fg->output()->abstract()); };
+      if (std::all_of(func_graphs.cbegin(), func_graphs.cend(), std::not_fn(graph_has_function_output))) {
+        return false;
+      }
+      return true;
+    }
+    
+    if (SupportInlinePartial(input0)) {
+      return false;
+    }
+    MS_LOG(INFO) << "Call has indirect call: " << cnode->DebugString();
+    return true;
+  }
+  return false;
+}
+
+bool HasCall(const std::vector<AnfNodePtr> &all_nodes) {
+  for (const auto &node : all_nodes) {
+    if (node == nullptr || !node->isa<CNode>()) {
+      continue;
+    }
+    if (HasCallNode(cnode)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
   for (const auto &node : all_nodes) {
     if (node == nullptr || !node->isa<CNode>()) {
