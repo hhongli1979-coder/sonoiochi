@@ -460,6 +460,20 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Ker
     }
   }
 
+  // convert parameters from Address to KernelTensor
+  std::vector<kernel::KernelTensorPtr> input_tensors, workspace_tensors, output_tensors;
+  GenKernelTensors(real_inputs, &input_tensors);
+  GenKernelTensors(workspace, &workspace_tensors);
+  GenKernelTensors(outputs, &output_tensors);
+
+  std::vector<kernel::KernelTensor *> input_raw_tensors, workspace_raw_tensors, output_raw_tensors;
+  (void)std::transform(input_tensors.begin(), input_tensors.end(), std::back_inserter(input_raw_tensors),
+                       [](kernel::KernelTensorPtr &ptr) { return ptr.get(); });
+  (void)std::transform(workspace_tensors.begin(), workspace_tensors.end(), std::back_inserter(workspace_raw_tensors),
+                       [](kernel::KernelTensorPtr &ptr) { return ptr.get(); });
+  (void)std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(output_raw_tensors),
+                       [](kernel::KernelTensorPtr &ptr) { return ptr.get(); });
+
   // launch kernel
   if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
     if (!MemoryCopyAsync(kernel, real_inputs, outputs)) {
@@ -468,7 +482,7 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Ker
     }
   } else {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
-    ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
+    ret = kernel_mod->Launch(input_raw_tensors, workspace_raw_tensors, output_raw_tensors, stream);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();

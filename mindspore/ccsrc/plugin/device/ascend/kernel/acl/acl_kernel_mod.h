@@ -30,26 +30,23 @@ using TensorParams = transform::TensorParams;
 
 class AclKernelMod : public AscendKernelMod {
  public:
-  AclKernelMod() {
-    if (converter_ == nullptr) {
-      converter_ = std::make_shared<transform::AclConverter>();
-    }
-  }
   explicit AclKernelMod(const AnfNodePtr &anf_node_ptr) : AscendKernelMod(anf_node_ptr) {
     if (converter_ == nullptr) {
       converter_ = std::make_shared<transform::AclConverter>();
     }
   }
+
   ~AclKernelMod() = default;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
-  std::vector<TaskInfoPtr> GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
-                                   const std::vector<AddressPtr> &, uint32_t) override;
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
+              const std::vector<KernelTensor *> &workspace, void *stream_ptr) override;
 
-  int Resize(
-    const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override;
+  std::vector<TaskInfoPtr> GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+                                   const std::vector<AddressPtr> &, uint32_t) override {
+    MS_LOG(EXCEPTION) << "Acl kernels do not support task sink mode.";
+  }
+
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
   void SetDeviceInfo(const std::vector<std::string> &input_device_formats,
                      const std::vector<std::string> &output_device_formats,
@@ -58,23 +55,26 @@ class AclKernelMod : public AscendKernelMod {
 
   void PackageInput(const size_t idx, const std::string &format, ShapeVector *shape);
   void PackageOutput(const size_t idx, const ShapeVector &shape);
-  void SetPrimitive(const PrimitivePtr &primitive);
   void SetNeedConvertHostTensor(const bool convert_flag) { need_convert_host_tensor_ = convert_flag; }
   void CreateAclConverter();
 
+  std::vector<KernelAttr> GetOpSupport() override { MS_LOG(EXCEPTION) << "This interface is not support in ACL."; }
+
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+    MS_LOG(EXCEPTION) << "This interface is discarded.";
+  }
+
  protected:
   std::string DebugString() const;
-  void SyncOutputShape() override;
-  void GetInputInfo(const std::vector<KernelTensorPtr> &inputs);
-  int GetOutputInfo(const std::vector<KernelTensorPtr> &outputs);
+  void SyncOutputShape();
+  void GetInputInfo(const std::vector<KernelTensor *> &inputs);
+  int GetOutputInfo(const std::vector<KernelTensor *> &outputs);
 
  private:
   std::vector<TensorParams> input_params_;
   std::vector<TensorParams> output_params_;
   transform::AclInputToHost input_to_host_array_;
-
-  PrimitivePtr primitive_ptr_;
-  std::string kernel_name_;
 
   std::vector<std::string> ms_attr_str_;
   transform::AclConverterPtr converter_;
