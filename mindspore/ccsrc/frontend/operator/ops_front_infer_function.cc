@@ -52,8 +52,6 @@
 #include "ops/mod.h"
 #include "ops/sub.h"
 #include "ops/strided_slice.h"
-#include "ops/strided_slice_v2.h"
-#include "ops/grad/strided_slice_v2_grad.h"
 #include "abstract/abstract_function.h"
 #include "utils/ms_context.h"
 #ifdef _MSC_VER
