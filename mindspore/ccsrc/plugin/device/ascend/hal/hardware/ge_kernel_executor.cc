@@ -551,20 +551,6 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
     register_dumper->OpDebugRegisterForStream(kernel);
   }
 #endif
-  // convert parameters from Address to KernelTensor
-  std::vector<kernel::KernelTensorPtr> input_tensors, workspace_tensors, output_tensors;
-  // TODO(fanrui)
-  // GenKernelTensors(inputs, &input_tensors);
-  // GenKernelTensors(workspace, &workspace_tensors);
-  // GenKernelTensors(outputs, &output_tensors);
-
-  std::vector<kernel::KernelTensor *> input_raw_tensors, workspace_raw_tensors, output_raw_tensors;
-  (void)std::transform(input_tensors.begin(), input_tensors.end(), std::back_inserter(input_raw_tensors),
-                       [](kernel::KernelTensorPtr &ptr) { return ptr.get(); });
-  (void)std::transform(workspace_tensors.begin(), workspace_tensors.end(), std::back_inserter(workspace_raw_tensors),
-                       [](kernel::KernelTensorPtr &ptr) { return ptr.get(); });
-  (void)std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(output_raw_tensors),
-                       [](kernel::KernelTensorPtr &ptr) { return ptr.get(); });
 
   // launch kernel
   if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
