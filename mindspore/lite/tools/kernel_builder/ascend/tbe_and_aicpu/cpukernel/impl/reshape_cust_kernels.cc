@@ -5,6 +5,7 @@
 
 #include "./reshape_cust_kernels.h"
 #include <cstring>
+#include <securec.h>
 #include "./cpu_types.h"
 
 namespace {

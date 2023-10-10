@@ -14,6 +14,10 @@ class AcosCpuCpuKernel : public CpuKernel {
  public:
   ~AcosCpuCpuKernel() = default;
   uint32_t Compute(CpuKernelContext &ctx) override;
+
+ private:
+  template <typename T>
+  bool ComputeResult(const Tensor &input, Tensor *output);
 };
 }  // namespace aicpu
 #endif

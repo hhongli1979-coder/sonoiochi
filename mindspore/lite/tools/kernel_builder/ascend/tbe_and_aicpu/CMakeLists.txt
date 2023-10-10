@@ -27,8 +27,10 @@ endif()
 execute_process(COMMAND rm -rf ${CMAKE_CURRENT_BINARY_DIR}/makepkg)
 
 message(STATUS "OP_COMMON_INC=${OP_COMMON_INC}")
-# add sub compile directory open this when aicpu env is ok if(EXISTS
-# "${CMAKE_CURRENT_SOURCE_DIR}/cpukernel") add_subdirectory(cpukernel) endif()
+# add sub compile directory open this when aicpu env is ok
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cpukernel")
+  add_subdirectory(cpukernel)
+endif()
 if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/op_proto")
   add_subdirectory(op_proto)
 endif()
@@ -41,9 +43,10 @@ message(STATUS "operation system is ${CMAKE_HOST_SYSTEM_NAME}")
 if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/op_proto")
   set(ALL_MODULES ${OP_PROTO_TARGET})
 endif()
-# if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cpukernel/CMakeLists.txt")
-# set(ALL_MODULES ${ALL_MODULES} ${AICPU_KERNEL_TARGET}) set(ALL_MODULES
-# ${ALL_MODULES} ${AICPU_CONFIG_JSON_TARGET}) endif()
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cpukernel/CMakeLists.txt")
+ set(ALL_MODULES ${ALL_MODULES} ${AICPU_KERNEL_TARGET})
+ set(ALL_MODULES ${ALL_MODULES} ${AICPU_CONFIG_JSON_TARGET})
+endif()
 message(STATUS "AICPU_CONFIG_INFO_FLAG=${AICPU_CONFIG_INFO_FLAG}")
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tbe/CMakeLists.txt")

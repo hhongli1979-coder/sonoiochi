@@ -16,7 +16,18 @@
 
 #include "./acos_cpu.h"
 namespace ge {
-IMPLEMT_COMMON_INFERFUNC(AcosCpuInferShape) { return GRAPH_SUCCESS; }
+IMPLEMT_COMMON_INFERFUNC(AcosCpuInferShape) {
+  auto input_desc = op.GetInputDescByName("x");
+  auto output_desc = op.GetOutputDescByName("y");
+  output_desc.SetShape(input_desc.GetShape());
+  output_desc.SetDataType(input_desc.GetDataType());
+  output_desc.SetFormat(input_desc.GetFormat());
+  auto ret = op.UpdateOutputDesc("y", output_desc);
+  if (ret != GRAPH_SUCCESS) {
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
+}
 
 IMPLEMT_VERIFIER(AcosCpu, AcosCpuVerify) { return GRAPH_SUCCESS; }
 

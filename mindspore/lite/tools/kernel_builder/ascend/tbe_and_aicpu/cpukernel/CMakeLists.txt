@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.5)
 project(kernel)
 #set(TOOLCHAIN_DIR $ENV{TOOLCHAIN_DIR})
-set(TOOLCHAIN_DIR "${ASCEND_HOME}/toolkit/toolchain/hcc")
+set(TOOLCHAIN_DIR "$ENV{TOOLCHAIN_HOME}/toolchain/hcc")
 set(CMAKE_BUILD_TYPE "Release")
 set(CMAKE_CXX_FLAGS_RELEASE "-fPIC -O2 -Wall -s")
 set(CMAKE_CXX_FLAGS_DEBUG "-fPIC -O0 -g -Wall")
@@ -14,6 +14,7 @@ add_compile_options(
     )
 
 #Specify cross compiler
+add_definitions(-w) # for avoid error when changing ABI
 if(LMIX)
         add_definitions(-D_GLIBCXX_USE_CXX11_ABI=1)
         set(CMAKE_CXX_COMPILER ${TOOLCHAIN_DIR}-g++)
@@ -90,7 +91,7 @@ endif()
 
 add_custom_target(${AICPU_CONFIG_JSON_TARGET} ALL DEPENDS ${OUTPUT_FILES}
     COMMAND mkdir -p ${TF_PLUGIN_TARGET_OUT_DIR}
-    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/cmake/util/merge_aicpu_info_json.sh
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/util/merge_aicpu_info_json.sh
                     ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
 
 # =========================kernel compile============================
@@ -124,7 +125,7 @@ if("x${ASCEND_OPP_PATH}" STREQUAL "x")
 endif()
 
 if(UNIX)
-    set(ASCEND_AICPU_PATH $ENV{ASCEND_HOME})
+    set(ASCEND_AICPU_PATH $ENV{ASCEND_AICPU_PATH})
     if("x${ASCEND_AICPU_PATH}" STREQUAL "x")
             message(FATAL_ERROR "ENV ASCEND_AICPU_PATH is not set")
     endif()

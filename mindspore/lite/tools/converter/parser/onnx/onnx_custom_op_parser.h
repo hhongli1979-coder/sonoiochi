@@ -77,6 +77,14 @@ class OnnxBlendFaceBgPartOneParser : public OnnxNodeParser {
 
   PrimitiveCPtr Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
 };
+
+class OnnxCustomAcosParser : public OnnxNodeParser {
+ public:
+  OnnxCustomAcosParser() : OnnxNodeParser("CustomAcos") {}
+  ~OnnxCustomAcosParser() override = default;
+
+  PrimitiveCPtr Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) override;
+};
 }  // namespace lite
 }  // namespace mindspore
 
