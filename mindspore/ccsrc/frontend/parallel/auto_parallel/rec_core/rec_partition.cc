@@ -163,6 +163,11 @@ StrategyRec PartitionNode(Graph::NodeType node,
         node.apply.str.outputTensor.str_w /= 2.0;
         return node.apply.str;
       }
+      if (node.param_name.find(".attention_norm.weight") != std::string::npos) {
+        node.apply.str.inputTensor[1].str_w /= 2.0;
+        node.apply.str.outputTensor.str_w /= 2.0;
+        return node.apply.str;
+      }
     }
 
     // For MatMul
