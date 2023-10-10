@@ -24,6 +24,7 @@ import numpy as np
 from mindspore import log as logger
 import mindspore.ops as ops
 from mindspore.common import dtype as mstype
+from mindspore.common.dtype import _promote
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
@@ -1101,8 +1102,8 @@ def float_power(input, exponent):
         [2.25 0.   4.  ]
     """
     if not (isinstance(input, Tensor) or isinstance(exponent, Tensor)):
-        raise TypeError("At least one of the types of inputs must be tensor, " + \
-                        f"but the type of 'input' got is {type(input)}, " + \
+        raise TypeError("At least one of the types of inputs must be tensor, " +
+                        f"but the type of 'input' got is {type(input)}, " +
                         f"and the type of 'exponent' is {type(exponent)}.")
     if not isinstance(input, (Tensor, numbers.Number)):
         raise TypeError(f"The type of 'input' must be Tensor or Number, but got {type(input)}.")
@@ -1219,8 +1220,8 @@ def fmod(input, other):
         [-1.5 -1.   0.   1.   1.5]
     """
     if not (isinstance(input, (Tensor, Tensor_)) or isinstance(other, (Tensor, Tensor_))):
-        raise TypeError("At least one of the types of inputs must be tensor, " + \
-                        f"but the type of 'input' got is {type(input)}, " + \
+        raise TypeError("At least one of the types of inputs must be tensor, " +
+                        f"but the type of 'input' got is {type(input)}, " +
                         f"and the type of 'other' is {type(other)}.")
     return input - div(input, other, rounding_mode="trunc") * other
 
@@ -10565,8 +10566,38 @@ def remainder(input, other):
         >>> print(output)
         [2.  1.  0.]
     """
+    if isinstance(input, (Tensor, Tensor_)):
+        input_dtype = input.dtype
+    else:
+        input_dtype = mstype.pytype_to_dtype(type(input))
+        input = Tensor([input], dtype=input_dtype)
 
-    out = input - tensor_floordiv(input, other) * other
+    if isinstance(other, (Tensor, Tensor_)):
+        other_dtype = other.dtype
+    else:
+        other_dtype = mstype.pytype_to_dtype(type(other))
+        other = Tensor([other], dtype=other_dtype)
+
+    out_dtype = _promote(input_dtype, other_dtype)
+    if out_dtype in (mstype.bool_, mstype.uint16, mstype.int16):
+        raise TypeError("The dtypes of the two inputs is not supported. " +
+                        f"The dtype of 'input' got is {input_dtype}, " +
+                        f"and the dtype of 'other' got is {other_dtype}.")
+
+    input_float64 = P.Cast()(input, mstype.float64)
+    other_float64 = P.Cast()(other, mstype.float64)
+
+    zeros_float64 = P.ZerosLike()(other_float64)
+    nan = Tensor(np.nan, dtype=mstype.float64)
+    nans_float64 = zeros_float64 + nan
+    conditions = P.Equal()(other_float64, zeros_float64)
+    other_float64 = P.Select()(conditions, nans_float64, other_float64)
+
+    quotient = tensor_floordiv(input_float64, other_float64)
+    out_float64 = input_float64 - quotient * other_float64
+
+    out = P.Cast()(out_float64, out_dtype)
+
     return out
 
 

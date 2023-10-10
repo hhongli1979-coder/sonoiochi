@@ -176,6 +176,75 @@ _simple_types = {
     np.float64: float64,
 }
 
+_promotion_rule = {
+    (uint8, uint16): uint16,
+    (uint8, uint32): uint32,
+    (uint8, uint64): uint64,
+    (uint16, uint32): uint32,
+    (uint16, uint64): uint64,
+    (uint32, uint64): uint64,
+    (uint8, int8): int16,
+    (uint8, int16): int16,
+    (uint8, int32): int32,
+    (uint8, int64): int64,
+    (uint16, int8): int32,
+    (uint16, int16): int32,
+    (uint16, int32): int32,
+    (uint16, int64): int64,
+    (uint32, int8): int64,
+    (uint32, int16): int64,
+    (uint32, int32): int64,
+    (uint32, int64): int64,
+    (uint64, int8): float64,
+    (uint64, int16): float64,
+    (uint64, int32): float64,
+    (uint64, int64): float64,
+    (uint8, float16): float16,
+    (uint8, float32): float32,
+    (uint8, float64): float64,
+    (uint16, float16): float16,
+    (uint16, float32): float32,
+    (uint16, float64): float32,
+    (uint32, float16): float16,
+    (uint32, float32): float32,
+    (uint32, float64): float64,
+    (uint64, float16): float16,
+    (uint64, float32): float32,
+    (uint64, float64): float64,
+    (int8, int16): int16,
+    (int8, int32): int32,
+    (int8, int64): int64,
+    (int16, int32): int32,
+    (int16, int64): int64,
+    (int32, int64): int64,
+    (int8, float16): float16,
+    (int8, float32): float32,
+    (int8, float64): float64,
+    (int16, float16): float16,
+    (int16, float32): float32,
+    (int16, float64): float64,
+    (int32, float16): float16,
+    (int32, float32): float32,
+    (int32, float64): float64,
+    (int64, float16): float16,
+    (int64, float32): float32,
+    (int64, float64): float64,
+    (float16, float32): float32,
+    (float16, float64): float64,
+    (float32, float64): float64,
+    (bool_, uint8): uint8,
+    (bool_, uint16): uint16,
+    (bool_, uint32): uint32,
+    (bool_, uint64): uint64,
+    (bool_, int8): int8,
+    (bool_, int16): int16,
+    (bool_, int32): int32,
+    (bool_, int64): int64,
+    (bool_, float16): float16,
+    (bool_, float32): float32,
+    (bool_, float64): float64,
+}
+
 
 def pytype_to_dtype(obj):
     """
@@ -326,7 +395,6 @@ def _issubclass_(type_, dtype):
     return typing.is_subclass(type_, dtype)
 
 
-
 def type_size_in_bytes(dtype):
     """
     Return type size in bytes.
@@ -413,3 +481,14 @@ class QuantDtype(enum.Enum):
             115
         """
         return self._value_
+
+
+def _promote(dtype1, dtype2):
+    if dtype1 == dtype2:
+        return dtype1
+    if (dtype1, dtype2) in _promotion_rule:
+        return _promotion_rule.get((dtype1, dtype2))
+    res = _promotion_rule.get((dtype2, dtype1))
+    if res is None:
+        raise TypeError(f"input dtype: {dtype1}, {dtype2} are not all mindspore datatypes.")
+    return res
