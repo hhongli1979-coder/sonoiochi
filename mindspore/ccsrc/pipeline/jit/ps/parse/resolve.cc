@@ -636,6 +636,19 @@ AnfNodePtr ResolveSymbolWithAttr(const FuncGraphManagerPtr &manager, const AnfNo
   return nullptr;
 }
 
+py::object GetFuncObjectFromResolvedNode(const AnfNodePtr &node) {
+  auto [name_space, symbol] = GetNamespaceAndSymbol(node);
+  MS_EXCEPTION_IF_NULL(name_space);
+  MS_EXCEPTION_IF_NULL(symbol);
+  py::object obj = GetSymbolObject(name_space, symbol, node);
+  auto obj_type = data_converter::GetObjType(obj);
+  if (obj_type == RESOLVE_TYPE_FUNCTION || obj_type == RESOLVE_TYPE_METHOD ||
+      (obj_type == RESOLVE_TYPE_CLASS_INSTANCE && py::hasattr(obj, PYTHON_PARSE_METHOD))) {
+    return obj;
+  }
+  return py::none();
+}
+
 // Get python object with index from a list or the whole list if the index is not fixed.
 py::object GetObjectFromSequence(const NameSpacePtr &name_space, const SymbolPtr &symbol, const AnfNodePtr &node,
                                  const AnfNodePtr &index_node) {

@@ -260,7 +260,7 @@ def reduce_user_mul(x):
     return out
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -275,6 +275,56 @@ def test_pyexecute_with_func_graph_input():
     x2 = mutable((1, 2, 3), False)
     ret1 = reduce_user_mul(x1)
     ret2 = reduce_user_mul(x2)
+    assert ret1 == 6
+    assert ret2 == 6
+
+
+@ms.jit
+def reduce_user_mul_2(x):
+    out = reduce(user_mul, *(x,))
+    return out
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_pyexecute_with_func_graph_input_2():
+    """
+    Feature: Fallback runtime.
+    Description: The pyexecute node has FuncGraph input.
+    Expectation: No error.
+    """
+    x1 = (1, 2, 3)
+    x2 = mutable((1, 2, 3), False)
+    ret1 = reduce_user_mul_2(x1)
+    ret2 = reduce_user_mul_2(x2)
+    assert ret1 == 6
+    assert ret2 == 6
+
+
+@ms.jit
+def reduce_user_mul_3(x):
+    out = reduce(*(user_mul, x,))
+    return out
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_pyexecute_with_func_graph_input_3():
+    """
+    Feature: Fallback runtime.
+    Description: The pyexecute node has FuncGraph input.
+    Expectation: No error.
+    """
+    x1 = (1, 2, 3)
+    x2 = mutable((1, 2, 3), False)
+    ret1 = reduce_user_mul_3(x1)
+    ret2 = reduce_user_mul_3(x2)
     assert ret1 == 6
     assert ret2 == 6
 
@@ -755,7 +805,6 @@ def test_fallback_self_variable_as_func_args():
     assert np.allclose(out.asnumpy(), np.array([3], dtype=np.float32))
 
 
-@pytest.mark.skip(reason="ParseCall convert whole script to pyexecute")
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard

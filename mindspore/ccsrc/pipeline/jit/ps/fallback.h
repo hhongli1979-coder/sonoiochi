@@ -68,7 +68,9 @@ TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node,
 bool GetJitAnnotationSideEffectFromComment(const AnfNodePtr &node);
 bool ContainsSequenceAnyType(const AbstractBasePtr &abs);
 
-std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index);
+std::string ConvertRealStrToUnicodeStr(const std::string &target, const std::string &prefix = "",
+                                       const std::string &suffix = "");
+std::string ConvertRealStrToUnicodeStrForPyExecute(const std::string &target, size_t index);
 
 std::string GetPyObjectPtrStr(const py::object &obj);
 bool EnableFallbackListDictInplace();
