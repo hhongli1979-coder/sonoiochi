@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 #include "ops/image_ops.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
 #include "ops/ascend_op_name.h"
 
 namespace mindspore::transform {
