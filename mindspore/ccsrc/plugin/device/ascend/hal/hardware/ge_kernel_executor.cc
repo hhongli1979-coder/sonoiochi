@@ -297,6 +297,9 @@ void GenerateKernelBuildInfo(const AnfNodePtr &kernel, const KernelType &kernel_
 bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
+    if (AnfAlgo::GetKernelMod(kernel)) {
+      continue;
+    }
     kernel::KernelModPtr kernel_mod_ptr = nullptr;
     if (AnfAlgo::GetKernelType(kernel) == KernelType::ACL_KERNEL) {
       kernel_mod_ptr = kernel::AclOpBuild(kernel);
@@ -550,9 +553,10 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
 #endif
   // convert parameters from Address to KernelTensor
   std::vector<kernel::KernelTensorPtr> input_tensors, workspace_tensors, output_tensors;
-  GenKernelTensors(inputs, &input_tensors);
-  GenKernelTensors(workspace, &workspace_tensors);
-  GenKernelTensors(outputs, &output_tensors);
+  // TODO(fanrui)
+  // GenKernelTensors(inputs, &input_tensors);
+  // GenKernelTensors(workspace, &workspace_tensors);
+  // GenKernelTensors(outputs, &output_tensors);
 
   std::vector<kernel::KernelTensor *> input_raw_tensors, workspace_raw_tensors, output_raw_tensors;
   (void)std::transform(input_tensors.begin(), input_tensors.end(), std::back_inserter(input_raw_tensors),
@@ -571,7 +575,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
     kernel_type = RT_KERNEL;
   } else {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
-    bool ret = kernel_mod->Launch(input_raw_tensors, workspace_raw_tensors, output_raw_tensors, stream);
+    bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();

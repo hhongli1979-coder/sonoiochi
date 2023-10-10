@@ -462,9 +462,10 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Ker
 
   // convert parameters from Address to KernelTensor
   std::vector<kernel::KernelTensorPtr> input_tensors, workspace_tensors, output_tensors;
-  GenKernelTensors(real_inputs, &input_tensors);
-  GenKernelTensors(workspace, &workspace_tensors);
-  GenKernelTensors(outputs, &output_tensors);
+  // TODO(fanrui)
+  // GenKernelTensors(real_inputs, &input_tensors);
+  // GenKernelTensors(workspace, &workspace_tensors);
+  // GenKernelTensors(outputs, &output_tensors);
 
   std::vector<kernel::KernelTensor *> input_raw_tensors, workspace_raw_tensors, output_raw_tensors;
   (void)std::transform(input_tensors.begin(), input_tensors.end(), std::back_inserter(input_raw_tensors),

@@ -681,6 +681,7 @@ class BACKEND_EXPORT KernelMod {
   virtual const std::vector<size_t> &GetOutputSizeList() const { return output_size_list_; }
   virtual const std::vector<size_t> &GetWorkspaceSizeList() const { return workspace_size_list_; }
 
+  void SetPrimitive(const PrimitivePtr &primitive) { primitive_ = primitive; }
   const PrimitivePtr &GetPrimitive() const { return primitive_; }
   const std::vector<AddressPtr> &GetInputsAddr() const { return inputs_addr_; }
   const std::vector<AddressPtr> &GetWorkSpacesAddr() const { return workspaces_addr_; }

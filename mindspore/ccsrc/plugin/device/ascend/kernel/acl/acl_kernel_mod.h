@@ -23,28 +23,27 @@
 #include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "transform/acl_ir/acl_convert.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace kernel {
 using TensorParams = transform::TensorParams;
 
-class AclKernelMod : public AscendKernelMod {
+class AclKernelMod : public KernelMod {
  public:
-  explicit AclKernelMod(const AnfNodePtr &anf_node_ptr) : AscendKernelMod(anf_node_ptr) {
+  AclKernelMod() {}
+  explicit AclKernelMod(const AnfNodePtr &anf_node_ptr) : KernelMod() {
     if (converter_ == nullptr) {
       converter_ = std::make_shared<transform::AclConverter>();
     }
+    primitive_ = common::AnfAlgo::GetCNodePrimitive(anf_node_ptr);
+    kernel_name_ = primitive_->name();
   }
 
   ~AclKernelMod() = default;
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
               const std::vector<KernelTensor *> &workspace, void *stream_ptr) override;
-
-  std::vector<TaskInfoPtr> GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
-                                   const std::vector<AddressPtr> &, uint32_t) override {
-    MS_LOG(EXCEPTION) << "Acl kernels do not support task sink mode.";
-  }
 
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 

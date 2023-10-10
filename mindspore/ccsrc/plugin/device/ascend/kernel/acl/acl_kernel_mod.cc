@@ -40,6 +40,7 @@ std::string MsTensorDescString(const TensorParams &param) {
   return ss.str();
 }
 
+#if 0  // TODO(fanrui)
 tensor::TensorPtr GetDependValueTensor(const AddressPtr &address, const TypeId type, const ShapeVector &shape,
                                        void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
@@ -61,6 +62,7 @@ tensor::TensorPtr GetDependValueTensor(const AddressPtr &address, const TypeId t
   }
   return nullptr;
 }
+#endif
 }  // namespace
 
 void AclKernelMod::PackageInput(const size_t idx, const std::string &format, ShapeVector *shape) {
@@ -132,7 +134,10 @@ int AclKernelMod::GetOutputInfo(const std::vector<KernelTensor *> &outputs) {
   for (size_t i = 0; i < output_params_.size(); i++) {
     auto &output = outputs[i];
     MS_EXCEPTION_IF_NULL(output);
-    auto shape = output->GetShapeVector();
+    MS_EXCEPTION_IF_NULL(output->GetShape());
+    auto shape_ptr = output->GetShape()->cast<abstract::ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape_ptr);
+    auto shape = shape_ptr->shape();
     if (!IsValidShape(shape)) {
       shape = output->GetMaxShape();
       if (shape.empty()) {
@@ -203,6 +208,7 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
     return false;
   }
 
+#if 0  // TODO(fanrui)
   if (need_convert_host_tensor_) {
     auto anf_node = anf_node_.lock();
     MS_EXCEPTION_IF_NULL(anf_node);
@@ -224,6 +230,7 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
     // need recreate converter when first launch in static shape.
     CreateAclConverter();
   }
+#endif
 
   MS_EXCEPTION_IF_NULL(converter_);
   converter_->ConvertToAclInput(primitive_, input_to_host_array_, inputs, input_params_);
@@ -250,11 +257,11 @@ void AclKernelMod::SetDeviceInfo(const std::vector<std::string> &input_device_fo
                                << output_device_formats.size() << " and type's size:" << output_device_types.size();
   }
 
-  if (primitive_ptr_ == nullptr && op_ != nullptr) {
-    primitive_ptr_ = op_->GetPrim();
+  if (primitive_ == nullptr && op_ != nullptr) {
+    primitive_ = op_->GetPrim();
   }
   auto in_def_flag =
-    primitive_ptr_ == nullptr ? true : transform::AclHelper::GetDefaultFormatFlagFromAttr(primitive_ptr_, true);
+    primitive_ == nullptr ? true : transform::AclHelper::GetDefaultFormatFlagFromAttr(primitive_, true);
   input_params_.resize(input_device_formats.size());
   for (size_t i = 0; i < input_device_formats.size(); i++) {
     input_params_[i].data_type = input_device_types[i];
@@ -266,7 +273,7 @@ void AclKernelMod::SetDeviceInfo(const std::vector<std::string> &input_device_fo
   input_size_list_.resize(input_device_formats.size(), 0);
 
   auto out_def_flag =
-    primitive_ptr_ == nullptr ? true : transform::AclHelper::GetDefaultFormatFlagFromAttr(primitive_ptr_, false);
+    primitive_ == nullptr ? true : transform::AclHelper::GetDefaultFormatFlagFromAttr(primitive_, false);
   output_params_.resize(output_device_formats.size());
   for (size_t i = 0; i < output_device_formats.size(); i++) {
     output_params_[i].data_type = output_device_types[i];

@@ -35,8 +35,7 @@ constexpr uint64_t kOverflowAddrSize = 512;
 class BACKEND_EXPORT AscendKernelMod : public KernelMod {
  public:
   AscendKernelMod() = default;
-  explicit AscendKernelMod(const AnfNodePtr &anf_node_ptr)
-      : KernelMod(anf_node_ptr->fullname_with_scope(), GetCNodePrimitive(anf_node_ptr)), anf_node_(anf_node_ptr) {
+  explicit AscendKernelMod(const AnfNodePtr &anf_node_ptr) : KernelMod(), anf_node_(anf_node_ptr) {
     auto node = anf_node_ptr->cast<CNodePtr>();
     op_ = CreateOperatorByCNode(node);
     kernel_name_ = primitive_->name();
