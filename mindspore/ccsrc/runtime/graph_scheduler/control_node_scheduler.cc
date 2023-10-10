@@ -19,6 +19,7 @@
 #include "mindspore/core/ops/framework_ops.h"
 #include "runtime/graph_scheduler/control_node_parser.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
+#include "runtime/graph_scheduler/graph_scheduler.h"
 
 namespace mindspore {
 namespace runtime {
@@ -1139,7 +1140,19 @@ void ControlNodeScheduler::LinkArrowByKernel(const AnfNodePtr &kernel, ControlAc
   MS_EXCEPTION_IF_NULL(parser);
   const auto &graph = parser->FetchKernelGraphByFrontNode(from_node);
   MS_LOG(DEBUG) << "Link arrow by kernel, from mode:" << from_node->DebugString() << " to actor:" << to_actor->GetAID();
-  MS_EXCEPTION_IF_NULL(graph);
+  if (graph == nullptr) {
+    MS_LOG(WARNING) << "Graph for kernel is null:" << kernel->DebugString();
+    if (GraphScheduler::GetInstance().graph_output_to_actor().count(from_node_with_index) != 0) {
+      const auto &pair = GraphScheduler::GetInstance().graph_output_to_actor().at(from_node_with_index);
+      MS_LOG(INFO) << "actor:" << (pair.first == nullptr ? " nullptr" : pair.first->GetAID().Name())
+                   << " from node:" << (pair.second.first == nullptr ? " nullptr" : pair.second.first->DebugString());
+      if (pair.second.first != nullptr && pair.second.first->isa<ValueNode>()) {
+        LinkArrowByValueNode(pair.second.first, to_actor, from_node_with_index.second, to_node_with_index.second);
+        return;
+      }
+    }
+    MS_LOG(EXCEPTION) << "Graph for kernel is null:" << kernel->DebugString();
+  }
   const auto &group_name = parser->FetchGroupNameByKernelGraph(graph);
 
   if (to_actor->type_ == KernelTransformType::kExitActor && to_actor->node_ == nullptr &&

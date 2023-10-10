@@ -88,6 +88,10 @@ class BACKEND_EXPORT GraphScheduler {
   RpcNodeScheduler *rpc_node_scheduler() { return rpc_node_scheduler_.get(); }
 #endif
 
+  const std::map<KernelWithIndex, GraphOutputPair, session::KernelWithIndexCmp> &graph_output_to_actor() {
+    return graph_output_to_actor_;
+  }
+
  private:
   GraphScheduler() = default;
   ~GraphScheduler() = default;
