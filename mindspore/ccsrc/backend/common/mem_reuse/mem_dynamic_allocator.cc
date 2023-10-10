@@ -341,6 +341,7 @@ bool DynamicMemPoolBestFit::CmpMemBlock(const DeviceMemPtr &device_addr, const D
 
 DynamicMemBlockPtr DynamicMemPoolBestFit::FindMemBlock(const DeviceMemPtr &device_addr,
                                                        const MemStatusManagerPtr &mem_mng) const {
+  MS_LOG(INFO) << "FindMemBlock device_addr : " << device_addr;
   MS_EXCEPTION_IF_NULL(device_addr);
   MS_EXCEPTION_IF_NULL(mem_mng);
   auto &&iter =

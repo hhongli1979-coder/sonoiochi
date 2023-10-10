@@ -161,8 +161,14 @@ class DeviceAddress : public mindspore::DeviceSync {
   TypeId type_id() const { return type_id_; }
   bool from_mem_pool() const { return from_mem_pool_; }
   void set_from_mem_pool(bool from_mem_pool) { from_mem_pool_ = from_mem_pool; }
-  bool is_ptr_persisted() const { return is_ptr_persisted_; }
-  void set_is_ptr_persisted(bool is_ptr_persisted) { is_ptr_persisted_ = is_ptr_persisted; }
+  bool is_ptr_persisted() const {
+    MS_LOG(INFO) << "is ptr persisted : " << this << ", is_ptr_persisted : " << is_ptr_persisted_;
+    return is_ptr_persisted_;
+  }
+  void set_is_ptr_persisted(bool is_ptr_persisted) {
+    MS_LOG(INFO) << "Set is ptr persisted : " << this << ", is_ptr_persisted : " << is_ptr_persisted;
+    is_ptr_persisted_ = is_ptr_persisted;
+  }
   void set_host_shape(const ShapeVector &shape) { host_shape_ = shape; }
   void set_type_id(TypeId type_id) { type_id_ = type_id; }
   ShapeVector host_shape() const { return host_shape_; }
