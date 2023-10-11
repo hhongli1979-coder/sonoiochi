@@ -336,7 +336,8 @@ void PipelineTransformer::LabelMicroBatch() {
   auto graph = enable_share_cell_ ? shared_cell_ : main_graph_;
   MS_EXCEPTION_IF_NULL(graph);
   if (!LabelParameterStart(graph)) {
-    MS_LOG(EXCEPTION) << "Stage 0 should has at least 1 parameter. but got none.";
+    MS_LOG(EXCEPTION) << "Stage 0 should has at least 1 parameter. but got none. "
+                      << "One possible cause is that the @lazy_inine decorator is misplaced.";
   }
   MS_EXCEPTION_IF_NULL(virtual_dataset_);
   auto node_user_map = manager_->node_users();
