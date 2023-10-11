@@ -645,9 +645,9 @@ ShapeMap CheckAndConvertUtils::ConvertShapePtrToShapeMap(const BaseShapePtr &sha
 abstract::ShapePtr CheckAndConvertUtils::GetTensorInputShape(const std::string &prim_name,
                                                              const std::vector<AbstractBasePtr> &input_args,
                                                              size_t index) {
-  auto abstract = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, index);
+  auto abstract = CheckAndConvertUtils::CheckArgsType(prim_name, input_args, index, kObjectTypeTensorType);
   MS_EXCEPTION_IF_NULL(abstract);
-  auto base_shape = abstract->BuildShape();
+  auto base_shape = abstract->GetShape();
   MS_EXCEPTION_IF_NULL(base_shape);
   if (!base_shape->isa<abstract::Shape>()) {
     MS_LOG(EXCEPTION) << prim_name << " can not get shape for input " << index;
