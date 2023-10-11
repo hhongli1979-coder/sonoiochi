@@ -266,7 +266,8 @@ function(__install_ascend_tbe_and_aicpu)
 endfunction()
 
 function(__install_ascend_ascendc)
-    set(ASCEMDC_CUSTOM_OPP_DIR ${TOP_DIR}/mindspore/lite/build/tools/kernel_builder/ascend/ascendc/makepkg/packages)
+    set(ASCEMDC_CUSTOM_OPP_DIR
+        ${TOP_DIR}/mindspore/lite/build/package/mindspore_lite/custom_kernels/ascend/ascendc/packages)
     set(ASCENDC_OPP_DST_DIR ${RUNTIME_PKG_NAME}/tools/custom_kernels/ascend/ascendc)
     install(DIRECTORY ${ASCEMDC_CUSTOM_OPP_DIR} DESTINATION ${ASCENDC_OPP_DST_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
     install(FILES ${CMAKE_BINARY_DIR}/ascendc_scripts/install.sh DESTINATION
