@@ -117,6 +117,15 @@ bool GraphKernelClusterLite::IsClusterableOp(const AnfNodePtr &node) {
         type_id != kNumberTypeFloat32) {
       return false;
     }
+    if (node_name.find("Mul") != std::string::npos || node_name.find("Add") != std::string::npos) {
+      for (size_t i = 0; i < cnode->size() - 1; i++) {
+        auto shape = cb->GetInputShape(cnode, i);
+        auto shape_size = shape.size();
+        if (!shape.empty() && shape[shape_size - 1] > byte_align && shape[shape_size - 1] % byte_align != 0) {
+          return false;
+        }
+      }
+    }
   }
   // check if the node has dynamic shape
   for (size_t i = 0; i < cnode->size() - 1; i++) {
