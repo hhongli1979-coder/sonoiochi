@@ -94,6 +94,7 @@ bool IsByteAlign(const CNodePtr &cnode, const std::string &node_name) {
         }
       }
     }
+    return true;
 }
 
 bool GraphKernelClusterLite::IsClusterableOp(const AnfNodePtr &node) {
