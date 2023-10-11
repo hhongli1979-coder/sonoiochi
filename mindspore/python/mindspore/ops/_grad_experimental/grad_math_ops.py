@@ -21,7 +21,7 @@ from mindspore.common import dtype as mstype
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore import Tensor
-from mindspore.ops.operations.math_ops import Real, Imag, Complex, Angle
+from mindspore.ops.operations.math_ops import Imag, Complex, Angle
 from mindspore.ops.operations.math_ops import Polar
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations.math_ops import Lgamma
@@ -383,7 +383,7 @@ def get_bprop_nan_to_num(self):
 @bprop_getters.register(Angle)
 def get_bprop_angle(self):
     """Grad definition for `Angle` operation."""
-    real_op = Real()
+    real_op = P.Real()
     imag_op = Imag()
     reciprocal_op = P.Reciprocal()
     complex_op = Complex()
