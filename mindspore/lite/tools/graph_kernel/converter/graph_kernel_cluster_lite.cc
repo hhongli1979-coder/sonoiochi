@@ -81,6 +81,21 @@ std::vector<PrimitivePtr> GraphKernelClusterLite::GetClusterableOpList() {
                               flags.enable_cluster_ops, flags.disable_cluster_ops);
 }
 
+bool IsByteAlign(const CNodePtr &cnode, const std::string &node_name) {
+    constexpr int64_t byte_align = 32;
+    auto cb = Callback::Instance();
+    MS_EXCEPTION_IF_NULL(cb);
+    if (node_name.find("Mul") != std::string::npos || node_name.find("Add") != std::string::npos) {
+      for (size_t i = 0; i < cnode->size() - 1; i++) {
+        auto shape = cb->GetInputShape(cnode, i);
+        auto shape_size = shape.size();
+        if (!shape.empty() && shape[shape_size - 1] > byte_align && shape[shape_size - 1] % byte_align != 0) {
+          return false;
+        }
+      }
+    }
+}
+
 bool GraphKernelClusterLite::IsClusterableOp(const AnfNodePtr &node) {
   if (AnfUtils::IsGraphKernel(node)) {
     return true;
@@ -117,14 +132,8 @@ bool GraphKernelClusterLite::IsClusterableOp(const AnfNodePtr &node) {
         type_id != kNumberTypeFloat32) {
       return false;
     }
-    if (node_name.find("Mul") != std::string::npos || node_name.find("Add") != std::string::npos) {
-      for (size_t i = 0; i < cnode->size() - 1; i++) {
-        auto shape = cb->GetInputShape(cnode, i);
-        auto shape_size = shape.size();
-        if (!shape.empty() && shape[shape_size - 1] > byte_align && shape[shape_size - 1] % byte_align != 0) {
-          return false;
-        }
-      }
+    if (IsByteAlign(cnode, node_name) == false) {
+        return false;
     }
   }
   // check if the node has dynamic shape
