@@ -97,6 +97,8 @@ constexpr size_t kDependFirstInputIdx = 1;
 constexpr size_t kTupleGetItemFirstInputIdx = 1;
 constexpr auto kOpsTransPose = "Transpose";
 
+const std::set<std::string> kSocVersionForAscendCFA = {"Ascend910B1", "Ascend910B2", "Ascend910B3", "Ascend910B4"};
+
 STATUS ModifyCNodeFormat(const FuncGraphPtr &func_graph, Format format) {
   MS_ASSERT(func_graph != nullptr);
   auto node_list = TopoSort(func_graph->get_return());
@@ -591,7 +593,7 @@ STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
     auto soc_version = AclModelOptions::GetSocName();
     MS_LOG(INFO) << "soc_version: " << soc_version;
     MS_LOG(INFO) << "run " << kCustomOpFlashAttentionFusion;
-    if (soc_version == "Ascend910B1" || soc_version == "Ascend910B2") {
+    if (kSocVersionForAscendCFA.find(soc_version) != kSocVersionForAscendCFA.end()) {
       if (!lite::RunOptimizerPass(func_graph, {kCustomOpFlashAttentionFusion})) {
         MS_LOG(ERROR) << kCustomOpFlashAttentionFusion << " op pass failed.";
         return lite::RET_ERROR;
