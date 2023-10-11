@@ -586,34 +586,40 @@ bool GraphReusingAction(const ResourcePtr &resource) {
   const auto &obj_map = parse::data_converter::GetObjGraphs();
   bool cell_reused = false;
   for (const auto &[cell_key, graphs] : obj_map) {
-    MS_LOG(DEBUG) << "Start to handle the reusable graph: " << cell_key << ", size: " << graphs.size();
+    MS_LOG(WARNING) << "Start to handle the reusable graph: " << cell_key << ", size: " << graphs.size();
     const auto &fg = graphs[0];
+
     // fg->parameter_obj_nodes().empty() have been handled by combine like.
+    /*
     if (!fg->parameter_obj_nodes().empty()) {
       MS_LOG(DEBUG) << "Finish handling the reusable graph: " << cell_key;
       continue;
     }
+    */
+    MS_LOG(WARNING) << "graph reusing action step 1.";
     if (cell_key.find("lazy_inline") == cell_key.npos) {
       continue;
     }
+    MS_LOG(WARNING) << "graph reusing action step 2.";
     auto reusing_graph = GenerateReusingGraph(fg);
     if (reusing_graph == nullptr) {
-      MS_LOG(DEBUG) << "Finish handling the reusable graph: " << cell_key;
+      MS_LOG(WARNING) << "Finish handling the reusable graph: " << cell_key;
       continue;
     }
+    MS_LOG(WARNING) << "graph reusing action step 3.";
     // Let the original cell graph call the reusable graph.
     (void)std::for_each(graphs.begin(), graphs.end(), [&reusing_graph](const auto &origin_graph) {
       ReplaceWithReusingGraph(reusing_graph, origin_graph);
     });
     cell_reused = true;
-    MS_LOG(DEBUG) << "Finish handling the reusable graph: " << cell_key;
+    MS_LOG(WARNING) << "Finish handling the reusable graph: " << cell_key;
   }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   const bool enable_ge = context->backend_policy() == "ge";
   context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   if (cell_reused) {
-    MS_LOG(INFO) << "Cell reuse(@lazy_inline) actually takes effect.";
+    MS_LOG(WARNING) << "Cell reuse(@lazy_inline) actually takes effect.";
     const auto cell_reuse_level = enable_ge ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
     context->SetCellReuseLevel(cell_reuse_level);
   }
