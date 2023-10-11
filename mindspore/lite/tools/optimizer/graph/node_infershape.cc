@@ -468,8 +468,10 @@ STATUS NodeInferShape::InferShapeByOps(const CNodePtr &cnode, bool invalid) {
     return RET_ERROR;
   }
   Format ori_format = Format::NHWC;
+  bool prim_has_format = false;
   if (anf_prim->GetAttr(mindspore::ops::kFormat) != nullptr) {
     ori_format = static_cast<Format>(GetValue<int64_t>(anf_prim->GetAttr(mindspore::ops::kFormat)));
+    prim_has_format = true;
   }
   bool changed = false;
   if (ori_format == Format::NHWC) {
@@ -486,7 +488,11 @@ STATUS NodeInferShape::InferShapeByOps(const CNodePtr &cnode, bool invalid) {
     MS_LOG(WARNING) << "InferShapeByOps for op: " << cnode->fullname_with_scope() << " failed. " << e.what();
     throw;
   }
-  (void)anf_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(static_cast<int64_t>(ori_format)));
+  if (prim_has_format) {
+    (void)anf_prim->AddAttr(ops::kFormat, MakeValue<int64_t>(static_cast<int64_t>(ori_format)));
+  } else {
+    (void)anf_prim->DelAttr(ops::kFormat);
+  }
   if (infer_ret == lite::RET_OK) {
     (void)anf_prim->AddAttr(kInferDone, MakeValue<bool>(true));
     auto input_format = NHWC;
