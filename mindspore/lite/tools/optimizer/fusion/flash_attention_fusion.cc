@@ -419,20 +419,13 @@ const VectorRef FlashAttentionFusion::DefineFlashAttentionPatternForLLAMAPattern
   MS_CHECK_TRUE_RET(is_mul != nullptr, {});
   auto mul = VectorRef({is_mul, matmul_1, is_mul_param});
   // ===== attention mask =====
-  // sub
-  auto sub_mask_input_1 = std::make_shared<Var>();  // input attention mask
-  MS_CHECK_TRUE_RET(sub_mask_input_1 != nullptr, {});
-  auto sub_mask_input_2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(sub_mask_input_2 != nullptr, {});
-  auto is_mask_sub = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSub>);
-  MS_CHECK_TRUE_RET(is_mask_sub != nullptr, {});
-  auto mask_sub = VectorRef({is_mask_sub, sub_mask_input_1, sub_mask_input_2});
   // mul
+  auto mask_mul_input = std::make_shared<Var>();  // input attention mask
   auto is_mask_mul_param = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(is_mask_mul_param != nullptr, {});
   auto is_mask_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMul>);
   MS_CHECK_TRUE_RET(is_mask_mul != nullptr, {});
-  auto mask_mul = VectorRef({is_mask_mul, mask_sub, is_mask_mul_param});
+  auto mask_mul = VectorRef({is_mask_mul, mask_mul_input, is_mask_mul_param});
   // ===== end attention mask =====
   // add
   auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAdd>);
@@ -572,8 +565,8 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(const Func
 
   MS_LOG(INFO) << "q name: " << q->fullname_with_scope() << ", k name: " << k->fullname_with_scope()
                << ", v name: " << v->fullname_with_scope();
-  MS_LOG(INFO) << "num heads: " << num_heads << ", input layout: BNSD, next tokens: " << next_token
-               << ", scale value: " << scale_value;
+  MS_LOG(ERROR) << "num heads: " << num_heads << ", input layout: BNSD, next tokens: " << next_token
+                << ", scale value: " << scale_value << ", num_key_value_heads: " << num_key_value_heads;
   auto fa_prim_c = prompt_flash_attention_prim->GetPrim();
   if (fa_prim_c == nullptr) {
     MS_LOG(ERROR) << "fa_prim_c is nullptr.";
@@ -929,12 +922,25 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForLLAMAPatternV2(const s
   MS_CHECK_TRUE_RET(mul != nullptr, nullptr);
   auto matmul_1 = mul->input(kNumIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(matmul_1 != nullptr, nullptr);
+
+  auto k_reshape = matmul_1->input(2)->cast<CNodePtr>();
+  MS_LOG(ERROR) << k_reshape->fullname_with_scope();
+  auto k_tile = k_reshape->input(1)->cast<CNodePtr>();
+  MS_LOG(ERROR) << k_tile->fullname_with_scope();
+  auto k_expend_dim = k_tile->input(1)->cast<CNodePtr>();
+
+  auto v_reshape = matmul_2->input(2)->cast<CNodePtr>();
+  MS_LOG(ERROR) << v_reshape->fullname_with_scope();
+  auto v_tile = v_reshape->input(1)->cast<CNodePtr>();
+  MS_LOG(ERROR) << v_tile->fullname_with_scope();
+  auto v_expend_dim = v_tile->input(1)->cast<CNodePtr>();
+
   // PromptFlashAttention input tensor
   auto q = matmul_1->input(kNumIndex1);
   MS_CHECK_TRUE_RET(q != nullptr, nullptr);
-  auto k = matmul_1->input(kNumIndex2);
+  auto k = k_expend_dim->input(1);
   MS_CHECK_TRUE_RET(k != nullptr, nullptr);
-  auto v = matmul_2->input(kNumIndex2);
+  auto v = v_expend_dim->input(1);
   MS_CHECK_TRUE_RET(v != nullptr, nullptr);
   auto atten_mask = attention_mask_mul->input(1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(atten_mask != nullptr, nullptr);
@@ -944,20 +950,26 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForLLAMAPatternV2(const s
     MS_LOG(ERROR) << "q shape is not 4 dims";
     return nullptr;
   }
-  auto input_tensor_k_shape = GetTensorShape(matmul_1, kNumIndex2);
+  auto input_tensor_k_shape = GetTensorShape(k_expend_dim, 1);
   if (input_tensor_k_shape.size() != kNumDimSize4) {
     MS_LOG(ERROR) << "k shape is not 4 dims";
     return nullptr;
   }
-  auto input_tensor_v_shape = GetTensorShape(matmul_2, kNumIndex2);
+  auto input_tensor_v_shape = GetTensorShape(v_expend_dim, 1);
   if (input_tensor_v_shape.size() != kNumDimSize4) {
     MS_LOG(ERROR) << "v shape is not 4 dims";
     return nullptr;
   }
-  MS_LOG(INFO) << "q name: " << q->fullname_with_scope() << " , k name: " << k->fullname_with_scope()
-               << " , v name: " << v->fullname_with_scope();
-  MS_LOG(INFO) << "q shape: " << input_tensor_q_shape << ", k shape: " << input_tensor_k_shape
-               << ", v shape: " << input_tensor_v_shape;
+  auto atten_mask_input_shape = GetTensorShape(attention_mask_mul, 1);
+  if (input_tensor_v_shape.size() != kNumDimSize4) {
+    MS_LOG(ERROR) << "v shape is not 4 dims";
+    return nullptr;
+  }
+  MS_LOG(ERROR) << "q name: " << q->fullname_with_scope() << " , k name: " << k->fullname_with_scope()
+                << " , v name: " << v->fullname_with_scope()
+                << ", atten mask name: " << atten_mask->fullname_with_scope();
+  MS_LOG(ERROR) << "q shape: " << input_tensor_q_shape << ", k shape: " << input_tensor_k_shape
+                << ", v shape: " << input_tensor_v_shape << ", atten mask shape: " << atten_mask_input_shape;
   // check input shape
   if (input_tensor_q_shape[kNumIndex3] <= 0 || input_tensor_q_shape[kNumIndex1] <= 0) {
     MS_LOG(ERROR) << "D is -1";
@@ -1075,7 +1087,7 @@ AnfNodePtr FlashAttentionFusion::Process(const std::string &patten_name, const F
     return nullptr;
   }
   manager->Replace(node, flash_attention_node);
-  MS_LOG(INFO) << "flash attention node fusion success, node name: " << flash_attention_node->fullname_with_scope();
+  MS_LOG(ERROR) << "flash attention node fusion success, node name: " << flash_attention_node->fullname_with_scope();
   return flash_attention_node;
 }
 
