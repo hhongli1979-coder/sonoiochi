@@ -16,25 +16,20 @@
 #include "ops/view/squeeze_strides_calc.h"
 #include <vector>
 #include <memory>
+#include "utils/check_convert_utils.h"
 
 namespace mindspore::ops {
+constexpr size_t kSqueezeCalcInputsNum = 1;
+constexpr auto kSqueezedDim = 1;
 TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
-  if (inputs.size() != 1) {
-    return {};
-  }
-
-  if (inputs[0] == nullptr) {
-    return {};
-  }
-
-  if (!inputs[0]->isa<tensor::Tensor>()) {
+  if (CheckInputsNull(inputs, kSqueezeCalcInputsNum) || !inputs[0]->isa<tensor::Tensor>()) {
     return {};
   }
 
   auto tensor = inputs[0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor);
   auto value_str = prim->GetAttr(kAxis);
-  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(value_str);
   auto axis = GetValue<std::vector<int64_t>>(value_str);
 
   auto old_tensor_info = GetOldTensorInfo(tensor);
@@ -60,7 +55,16 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
     }
   } else {
     for (int64_t dim : axis) {
+      CheckAndConvertUtils::CheckInRange<int64_t>("element or value of axis", dim, kIncludeLeft, {-ndims, ndims},
+                                                  "Squeeze");
       const auto wrap_dim = DynamicDimWrap(dim, ndims);
+      // If shape dims contain unknown dim, ignore it.
+      if (oldShape[LongToSize(wrap_dim)] != abstract::Shape::kShapeDimAny) {
+        const std::string ith_shape = "input_x.shape[" + std::to_string(wrap_dim) + "]";
+        (void)CheckAndConvertUtils::CheckValue<int64_t>(ith_shape, oldShape[LongToSize(wrap_dim)], kEqual, kSqueezedDim,
+                                                        "Squeeze");
+      }
+      // 输入的axis有重复
       if (seen_dims[wrap_dim]) {
         MS_LOG(EXCEPTION) << "duplicate dims";
       }
@@ -72,7 +76,7 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
   ShapeVector newShape;
   StridesVecotr newStrides;
   for (size_t i = 0; i < ndims; i++) {
-    if (!seen_dims[i] || oldShape[i] != 1) {
+    if (!seen_dims[i] || oldShape[i] != kSqueezedDim) {
       newShape.push_back(oldShape[i]);
       newStrides.push_back(oldStrides[i]);
     }
