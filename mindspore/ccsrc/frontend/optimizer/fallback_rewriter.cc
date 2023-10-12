@@ -2252,6 +2252,9 @@ class AfterOptARewriter : public BaseRewriter {
     MS_EXCEPTION_IF_NULL(value);
     auto value_list = value->cast<ValueListPtr>();
     MS_EXCEPTION_IF_NULL(value_list);
+    if (value_list->size() == 0 && fallback::GetCreateInGraphFromExtraInfoHolder(value_node->abstract())) {
+      return value_node;
+    }
 
     auto abs = value_node->abstract();
     MS_EXCEPTION_IF_NULL(abs);
