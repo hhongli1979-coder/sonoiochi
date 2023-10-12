@@ -27,6 +27,7 @@ bool CPUDeviceSynchronizer::SyncDeviceToHost(void *host_ptr, void *device_ptr, s
   MS_EXCEPTION_IF_NULL(device_ptr);
 
   // For the CPU, device is the Host side, use memcpy_s to copy data.
+  // test.
   auto ret = memcpy_s(host_ptr, size, device_ptr, size);
   if (ret != EOK) {
     MS_LOG(ERROR) << "Memcpy for sync device memory to host side failed, errno[" << ret << "]";

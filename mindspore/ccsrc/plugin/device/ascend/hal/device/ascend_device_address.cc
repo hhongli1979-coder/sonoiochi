@@ -84,7 +84,7 @@ void SyncMemory(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind)
     return;
   }
   if (dst == nullptr) {
-    MS_LOG(EXCEPTION) << "dst ptr is null, please check the address is set correctly.";
+    MS_LOG(EXCEPTION) << "dst ptr is null, please check the address is set correctly.test.";
   }
   if (src == nullptr) {
     MS_LOG(EXCEPTION) << "src ptr is null, please check the address is set correctly.";
