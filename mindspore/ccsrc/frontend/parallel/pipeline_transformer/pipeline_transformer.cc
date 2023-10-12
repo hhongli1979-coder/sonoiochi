@@ -310,9 +310,18 @@ size_t PipelineTransformer::GetBatchAxisForInput(const AnfNodeIndexSet &input_no
     }
   }
   if (batch_axis_count != kSizeOne) {
-    MS_LOG(EXCEPTION)
-      << "For pipeline parallelism, micro_size partitioning of the input along a certain dimension is and "
-      << "is only allowed, but it is found that " << batch_axis_count << " to be partitioned.";
+    if (batch_axis_count == 0) {
+      MS_LOG(EXCEPTION)
+        << "For pipeline parallelism, micro_size partitioning of the input along a certain dimension is and "
+        << "is only allowed, but it is found that " << batch_axis_count << " to be partitioned. "
+        << "Perhaps the 'micro_size' input to 'PipelineCell' is set to 1 but it should be greater than or equal to "
+           "pipeline stage num, please check your script.";
+    } else {
+      MS_LOG(EXCEPTION)
+        << "For pipeline parallelism, micro_size partitioning of the input along a certain dimension is and "
+        << "is only allowed, but it is found that " << batch_axis_count << " to be partitioned. "
+        << "Please check whether multiple dimensions of an input are sliced in `_MicroBatch`.";
+    }
   }
   return batch_axis;
 }
