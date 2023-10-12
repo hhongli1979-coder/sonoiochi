@@ -178,6 +178,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   }
 
   // Constructor of KernelTensor by shape, type, value and device info.
+  // Test.
   KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value,
                mindspore::Format format, void *device_ptr, size_t size, const string &device_name, uint32_t device_id)
       : format_(format), device_ptr_(device_ptr), size_(size), device_name_(device_name), device_id_(device_id) {
