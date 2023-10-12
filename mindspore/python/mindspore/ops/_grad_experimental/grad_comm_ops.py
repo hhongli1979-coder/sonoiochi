@@ -92,7 +92,8 @@ def get_bprop_send(self):
     """Generate bprop for Send."""
     shape = self.get_attr_dict()["shape"]
     dtype = self.get_attr_dict()["dtype"]
-    send_grad = Receive(self.sr_tag, self.rank, shape, dtype, self.group_back)
+    tag = self.get_attr_dict()["sr_tag"]
+    send_grad = Receive(tag, self.rank, shape, dtype, self.group_back)
     virtual_input = Tensor(0.0, dtype)
 
     def bprop(x, out, dout):
@@ -105,7 +106,8 @@ def get_bprop_send(self):
 @bprop_getters.register(Receive)
 def get_bprop_receive(self):
     """Generate bprop for Receive."""
-    receive_grad = Send(self.tag, self.rank, self.group_back)
+    tag = self.get_attr_dict()["sr_tag"]
+    receive_grad = Send(tag, self.rank, self.group_back)
     depend = P.Depend()
     cast = P.Cast()
     out_tensor = Tensor(0.0, mstype.float16)
@@ -142,6 +144,7 @@ def get_bprop_virtual_assign_add(self):
     reduce_scatter = None
     group = self.get_attr_dict().get("group", None)
     fusion = self.get_attr_dict().get("fusion", 0)
+    send_param = self.get_attr_dict().get("pipeline_param", False)
     if group:
         reduce_scatter = ReduceScatter(ReduceOp.SUM, group).add_prim_attr("fusion", fusion)
         if self.instance_name:
@@ -155,6 +158,8 @@ def get_bprop_virtual_assign_add(self):
     def bprop(x, y, out, dout):
         if reduce_scatter:
             dout = reduce_scatter(dout)
+        if send_param:
+            return F.depend((zeros_like(x), cast(out_tensor, dtype(y))), assign_add(y, dout))
         return F.depend((cast(out_tensor, dtype(x)), cast(out_tensor, dtype(y))), assign_add(y, dout))
 
     return bprop
