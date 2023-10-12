@@ -627,10 +627,16 @@ runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphComp
   auto actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
   MS_EXCEPTION_IF_NULL(actor_set);
   constexpr auto kKernelActorThreshold = 5000;
+  constexpr auto kGraphAspectRatio = 10;
   // Turning off multithreading may cause stack overflow in control flow scenarios.
   if (no_multi_graph && actor_set->kernel_actors_.size() < kKernelActorThreshold) {
-    // Multithreading can cause spikes in memory usage and performance fluctuations.
-    actor_set->is_multi_thread_execution_ = false;
+    const auto &graph = graphs[0];
+    auto max_depth = pynative::GraphAdapter::GetGraphMaxDepth(graph);
+    auto execution_node_num = graph->execution_order().size();
+    if (execution_node_num < kGraphAspectRatio * max_depth) {
+      // Multithreading can cause spikes in memory usage and performance fluctuations.
+      actor_set->is_multi_thread_execution_ = false;
+    }
     MS_LOG(INFO) << "Actor Multithreading is turned off!";
   }
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
