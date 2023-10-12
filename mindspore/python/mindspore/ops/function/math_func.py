@@ -5834,35 +5834,6 @@ def std_mean(input, axis=None, ddof=0, keepdims=False):
     return _get_cache_prim(P.Pow)()(output[0], 0.5), output[1]
 
 
-def real(input):
-    r"""
-    Returns a Tensor that is the real part of the input.
-    If input is real, it is returned unchanged.
-
-    Args:
-        input (Tensor): The input tensor to compute to.
-
-    Returns:
-        Tensor, the shape is the same as the `input`.
-
-    Raises:
-       TypeError: If `input` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore as ms
-        >>> import mindspore.ops as ops
-        >>> import numpy as np
-        >>> input = ms.Tensor(np.asarray(np.complex(1.3+0.4j)), ms.complex64)
-        >>> output = ops.real(input)
-        >>> print(output)
-        1.3
-    """
-    return _get_cache_prim(ops.Real)()(input)
-
-
 def reciprocal(input):
     r"""
     Returns reciprocal of a tensor element-wise.
@@ -13519,7 +13490,6 @@ __all__ = [
     'ldexp',
     'rsqrt',
     'reciprocal',
-    'real',
     'sqrt',
     'square',
     't',
