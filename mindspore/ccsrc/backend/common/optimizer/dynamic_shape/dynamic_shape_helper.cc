@@ -17,6 +17,7 @@
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 
 #include <memory>
+#include <chrono>
 #include <stack>
 #include <set>
 #include <string>
@@ -405,8 +406,8 @@ bool InferShapeForGraphWithSymbolEngine(const CNodePtr &cnode, const FuncGraphPt
     return false;
   }
   auto end = std::chrono::high_resolution_clock::now();
-  std::chrono::microseconds duration = end - start;
-  cout << "symbolengine infer time :" << duration << " microseconds";
+  const auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
+  MS_LOG_ERROR << "yyd dev: symbolengine infer time :" << duration.count() << " [microseconds]";
   auto out_shapes = symbol_engine->QueryShape(output);
   BaseShapePtr abs_shape = nullptr;
   if (out_shapes.size() == 1) {
