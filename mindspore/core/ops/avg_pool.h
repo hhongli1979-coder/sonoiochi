@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,17 +24,23 @@
 #include "mindapi/base/format.h"
 #include "mindapi/base/types.h"
 #include "ops/base_operator.h"
-
+#include "utils/hash_map.h"
 namespace mindspore {
 namespace ops {
-constexpr auto kNameAvgPool = "AvgPool";
+const std::string kNameAvgPool = "AvgPool";
+const mindspore::HashMap<std::string, int64_t> inputs_name_map = {
+  {"x", 0}, {"kernel_size", 1}, {"strides", 2}, {"pad_mode", 3}, {"data_format", 4}};
+
+const std::vector<std::string> inputs_name = {"x", "kernel_size", "stride", "pad_mode", "data_format"};
+const std::vector<std::string> outputs_name = {"output"};
+
 /// \brief Average pooling operation. Refer to Python API @ref mindspore.ops.AvgPool for more details.
 class MIND_API AvgPool : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(AvgPool);
   /// \brief Constructor.
-  AvgPool() : BaseOperator(kNameAvgPool) { InitIOName({"x"}, {"output"}); }
-  explicit AvgPool(const std::string k_name) : BaseOperator(k_name) { InitIOName({"x"}, {"output"}); }
+  AvgPool() : BaseOperator(kNameAvgPool) { InitIOName(inputs_name, outputs_name); }
+  explicit AvgPool(const std::string k_name) : BaseOperator(k_name) { InitIOName(inputs_name, outputs_name); }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.AvgPool for the inputs.
   void Init(const std::vector<int64_t> &kernel_size = {1}, const std::vector<int64_t> &stride = {1},
             const PadMode &pad_mode = VALID, const Format &format = NCHW,

@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 #include "./op_name.h"
+#include "utils/hash_map.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/shared_ptr.h"
@@ -129,5 +130,28 @@ constexpr auto kCSRAvgRows = "csr_avg_rows";
 constexpr auto kIsCSR = "is_csr";
 constexpr auto kCSRDenseShape = "dense_shape";
 constexpr auto kCSRAxis = "axis";
+
+using InputIndexMap = mindspore::HashMap<std::string, const mindspore::HashMap<std::string, int64_t>>;
+
+MS_CORE_API const InputIndexMap &GetInputIndexMap();
+MS_CORE_API InputIndexMap *GetInputIndexMapPtr();
+
+// Return the input index by giving the op_name and the input name.
+MS_CORE_API size_t GetInputIndexByName(const std::string &op_name, const std::string &input_name);
+
+class RegisterInputIndexHelper {
+ public:
+  RegisterInputIndexHelper(InputIndexMap *index_map, const std::string &op_name,
+                           const mindspore::HashMap<std::string, int64_t> &inputs_name_to_index) {
+    index_map->emplace(op_name, inputs_name_to_index);
+  }
+  ~RegisterInputIndexHelper() = default;
+};
+
+// Each kernel must regist the input and index in InputIndexMap in their C++ infer.
+// For all the attributes have converted to the inputs, we need define and store the input-index mapping
+// for the usage of get the correct input.
+#define REGISTER_INPUT_TO_INDEX(name, inputs_name_to_index) \
+  const auto helper_input_index_##name = RegisterInputIndexHelper(GetInputIndexMapPtr(), name, inputs_name_to_index);
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_UTILS_H

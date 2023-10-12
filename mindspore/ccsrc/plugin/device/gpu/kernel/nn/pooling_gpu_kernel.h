@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@
 #include <functional>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "mindspore/core/ops/math_ops.h"
+#include "mindspore/core/ops/op_utils."
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/avg_pool3d_helper_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/binary_ops_impl.cuh"
@@ -57,10 +58,8 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
         pad_left_(0),
         n_(0),
         c_(0),
-        divisor_override_(0),
         pad_value_(0),
         is_null_input_(false),
-        ceil_mode_(false),
         kernel_name_("Pooling"),
         input_size_(0),
         output_size_(0),
@@ -122,17 +121,22 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     if (inputs.size() != 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 1, but got " << inputs.size();
     }
-
-    if (kernel_name_ == kAvgPool3D) {
-      divisor_override_ = GetValue<int64_t>(prim->GetAttr("divisor_override"));
-      ceil_mode_ = GetValue<bool>(prim->GetAttr("ceil_mode"));
-      AvgPool3DPadListCheck(base_operator);
+    // 1 common input index
+    kernel_size_idx_ = mindspore::ops::GetInputIndexByName(kernel_name_, "kernel_size");
+    strides_idx_ = mindspore::ops::GetInputIndexByName(kernel_name_, "strides");
+    pad_mode_idx_ = mindspore::ops::GetInputIndexByName(kernel_name_, "pad_mode");
+    data_format_idx_ = mindspore::ops::GetInputIndexByName(kernel_name_, "data_format");
+    // 2 AvgPool3D: pad, ceil_mode, count_include_pad, divisor_override
+    if (kernel_name_ == "AvgPool3D") {
+      pad_idx_ = mindspore::ops::GetInputIndexByName(kernel_name_, "pad");
+      ceil_mode_idx_ = mindspore::ops::GetInputIndexByName(kernel_name_, "ceil_mode");
+      count_include_pad_idx_ = mindspore::ops::GetInputIndexByName(kernel_name_, "count_include_pad");
+      divisor_override_idx_ = mindspore::ops::GetInputIndexByName(kernel_name_, "divisor_override");
     }
-    cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()));
-    data_format_ = mindspore::FormatEnumToString(inputs[0]->GetFormat());
-    auto format_attr = GetValue<std::string>(prim->GetAttr("format"));
-    if (Anyone(format_attr, kOpFormat_NHWC, kOpFormat_NDHWC)) {
-      data_format_ = format_attr;
+    // 3 MaxPool3D: pad_list, ceil_mode
+    if (kernel_name_ == "MaxPool3D") {
+      pad_list_idx_ = mindspore::ops::GetInputIndexByName(kernel_name_, "pad_list");
+      ceil_mode_idx_ = mindspore::ops::GetInputIndexByName(kernel_name_, "ceil_mode");
     }
     return true;
   }
@@ -151,6 +155,53 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     if (is_null_input_) {
       InitSizeLists();
       return true;
+    }
+    // Get attribute from inputs
+    // 1 common inputs: kernel_size, strides, pad_mode
+    auto kernel_size = inputs[kernel_size_idx_]->GetValue<std::vector<int64_t>>();
+    auto strides = inputs[strides_idx_]->GetValue<std::vector<int64_t>>();
+    auto pad_mode = inputs[pad_mode_idx_]->GetValue<mindspore::PadMode>();
+    auto data_format = inputs[data_format_idx_]->GetValue<mindspore::Format>();
+    if (kernel_size.has_value() && strides.has_value() && pad_mode.has_value() && data_format.has_value()) {
+      kernel_size_ = kernel_size.value();
+      strides_ = strides.value();
+      pad_mode_ = pad_mode.value();
+      format_ = data_format.value();
+    } else {
+      return KRET_UNKNOWN_VALUE;
+    }
+    // 2 AvgPool3D: pad, ceil_mode, count_include_pad, divisor_override
+    if (kernel_name_ == "AvgPool3D") {
+      auto pad = inputs[pad_idx_]->GetValue<std::vector<int64_t>>();
+      auto ceil_mode = inputs[ceil_mode_idx_]->GetValue<bool>();
+      auto count_include_pad = inputs[count_include_pad_idx_]->GetValue<bool>();
+      auto divisor_override = inputs[divisor_override_idx_]->GetValue<int64_t>();
+      if (pad.has_value() && ceil_mode.has_value() && count_include.has_value() && divisor_override.has_value()) {
+        pad_ = pad.value();
+        ceil_mode_ = ceil_mode.value();
+        count_include_ = count_include.value();
+        divisor_override_ = divisor_override.value();
+        AvgPool3DPadListCheck();
+      } else {
+        return KRET_UNKNOWN_VALUE;
+      }
+    }
+    // 3 MaxPool3D: pad_list, ceil_mode
+    if (kernel_name_ == "MaxPool3D") {
+      auto pad_list = inputs[pad_list_idx_]->GetValue<int64_t>();
+      auto ceil_mode = inputs[ceil_mode_idx_]->GetValue<bool>();
+      if (pad_list.has_value() && ceil_mode.has_value()) {
+        pad_list_ = pad_list.value();
+        ceil_mode_ = ceil_mode.value();
+      } else {
+        return KRET_UNKNOWN_VALUE;
+      }
+    }
+    cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[0]->GetDtype()));
+    data_format_ = mindspore::FormatEnumToString(inputs[0]->GetFormat());
+    auto format_attr = mindspore::FormatEnumToString(format_);
+    if (Anyone(format_attr, kOpFormat_NHWC, kOpFormat_NDHWC)) {
+      data_format_ = format_attr;
     }
     CheckTensorSize({input_shape, output_shape});
     auto dim = input_shape.size();
@@ -174,13 +225,13 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
       cudnnSetTensorNdDescriptor(output_descriptor_, cudnn_data_type_, dim, dimAout, strideAout),
       "cudnnSetTensorNdDescriptor failed");
-    SetPoolingMode(base_operator);
+    SetPoolingMode();
     if (dim == kDim2DShapeSize) {
-      SetPad(base_operator);
+      SetPad();
     } else if (dim == kDim3DShapeSize) {
-      SetPad3D(base_operator);
+      SetPad3D();
     }
-    edge_kernel_ = GetEdgeKernelSize(base_operator, inputs, outputs);
+    edge_kernel_ = GetEdgeKernelSize(inputs, outputs);
     InitSizeLists();
     return KRET_OK;
   }
@@ -228,13 +279,11 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
   }
 
  private:
-  void SetPoolingMode(const BaseOperatorPtr &base_operator) {
-    auto prim = base_operator->GetPrim();
-    MS_EXCEPTION_IF_NULL(prim);
+  void SetPoolingMode() {
     mode_ = kernel_name_;
     bool include = false;
-    if (prim->HasAttr("count_include_pad")) {
-      include = GetValue<bool>(prim->GetAttr("count_include_pad"));
+    if (mode_ == kAvgPool3D) {
+      include = count_include_pad_;
     }
     if (mode_ == kAvgPool || mode_ == kAvgPool3D) {
       pooling_mode_ =
@@ -246,13 +295,9 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     }
   }
 
-  void SetPad(const BaseOperatorPtr &base_operator) {
-    auto prim = base_operator->GetPrim();
-    MS_EXCEPTION_IF_NULL(prim);
-    pad_mode_ = GetValue<std::string>(prim->GetAttr("pad_mode"));
+  void SetPad() {
     std::vector<int> window;
-    std::vector<int64_t> window_me = GetValue<std::vector<int64_t>>(prim->GetAttr("kernel_size"));
-    (void)std::transform(window_me.begin(), window_me.end(), std::back_inserter(window),
+    (void)std::transform(kernel_size_.begin(), kernel_size_.end(), std::back_inserter(window),
                          [](const int64_t &value) { return static_cast<int>(value); });
     if (window.size() < 4) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'kernel_size' cannot be less than 4, but got "
@@ -260,8 +305,7 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     }
     int window_height = window[2];
     int window_width = window[3];
-    std::vector<int64_t> stride_me = GetValue<std::vector<int64_t>>(prim->GetAttr("strides"));
-    (void)std::transform(stride_me.begin(), stride_me.end(), std::back_inserter(stride_),
+    (void)std::transform(strides_.begin(), strides_.end(), std::back_inserter(stride_),
                          [](const int64_t &value) { return static_cast<int>(value); });
     int windowDimA[2] = {window_height, window_width};
     int paddingA[2] = {0, 0};
@@ -272,7 +316,7 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     int strideA[2] = {stride_[2], stride_[3]};
     int stride_h = stride_[2];
     int stride_w = stride_[3];
-    if (pad_mode_ == kSamePadModeUpperCase || pad_mode_ == kSamePadModeLowerCase) {
+    if (pad_mode_ == mindspore::PadMode::SAME) {
       pad_height_ = GetPad(old_height_, window_height, stride_h);
       pad_width_ = GetPad(old_width_, window_width, stride_w);
       pad_top_ = pad_height_ / 2;
@@ -290,16 +334,12 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
       "cudnnSetPoolingNdDescriptor failed");
   }
 
-  void SetPad3D(const BaseOperatorPtr &base_operator) {
+  void SetPad3D() {
     const int kPadListSize = 6;
     const int kDims = 3;
     const int kPadScale = 2;
-    auto prim = base_operator->GetPrim();
-    MS_EXCEPTION_IF_NULL(prim);
-    pad_mode_ = GetValue<std::string>(prim->GetAttr("pad_mode"));
     std::vector<int> window;
-    std::vector<int64_t> window_me = GetValue<std::vector<int64_t>>(prim->GetAttr("kernel_size"));
-    (void)std::transform(window_me.begin(), window_me.end(), std::back_inserter(window),
+    (void)std::transform(kernel_size_.begin(), kernel_size_.end(), std::back_inserter(window),
                          [](const int64_t &value) { return static_cast<int>(value); });
     if (window.size() < 5) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'kernel_size' cannot be less than 5, but got "
@@ -308,7 +348,6 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     int window_depth = window[2];
     int window_height = window[3];
     int window_width = window[4];
-    std::vector<int64_t> stride_me = GetValue<std::vector<int64_t>>(prim->GetAttr("strides"));
     (void)std::transform(stride_me.begin(), stride_me.end(), std::back_inserter(stride_),
                          [](const int64_t &value) { return static_cast<int>(value); });
     int windowDimA[3] = {window_depth, window_height, window_width};
@@ -321,7 +360,7 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     int stride_d = stride_[2];
     int stride_h = stride_[3];
     int stride_w = stride_[4];
-    if (pad_mode_ == kSamePadModeUpperCase || pad_mode_ == kSamePadModeLowerCase) {
+    if (pad_mode_ == mindspore::PadMode::SAME) {
       pad_depth_ = GetPad(old_depth_, window_depth, stride_d);
       pad_height_ = GetPad(old_height_, window_height, stride_h);
       pad_width_ = GetPad(old_width_, window_width, stride_w);
@@ -331,18 +370,17 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
       paddingA[0] = pad_front_;
       paddingA[1] = pad_top_;
       paddingA[2] = pad_left_;
-    } else if (pad_mode_ == kValidPadModeUpperCase || pad_mode_ == kValidPadModeLowerCase) {
+    } else if (pad_mode_ == mindspore::PadMode::SAME) {
       pad_depth_ = 0;
       pad_height_ = 0;
       pad_width_ = 0;
     } else {
-      const std::vector<int64_t> &pad_list = GetValue<std::vector<int64_t>>(prim->GetAttr("pad_list"));
-      if (pad_list.size() != kPadListSize) {
+      if (pad_list_.size() != kPadListSize) {
         MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'pad_list' must be " << kPadListSize
-                          << ", but got " << pad_list.size();
+                          << ", but got " << pad_list_.size();
       }
       for (size_t idx = 0; idx < kDims; idx++) {
-        paddingA[idx] = pad_list[idx * kPadScale];
+        paddingA[idx] = pad_list_[idx * kPadScale];
       }
     }
     CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
@@ -351,8 +389,7 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
       "cudnnSetPoolingNdDescriptor failed");
   }
 
-  std::vector<int64_t> GetEdgeKernelSize(const BaseOperatorPtr &base_operator,
-                                         const std::vector<KernelTensorPtr> &inputs,
+  std::vector<int64_t> GetEdgeKernelSize(const std::vector<KernelTensorPtr> &inputs,
                                          const std::vector<KernelTensorPtr> &outputs) {
     if (!ceil_mode_ && divisor_override_ == 0) {
       return {};
@@ -364,39 +401,34 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     const size_t kIdxW = 4;
     const size_t kScale = 2;
     std::vector<int64_t> edge_kernel;
-    auto prim = base_operator->GetPrim();
-    MS_EXCEPTION_IF_NULL(prim);
-    std::vector<int64_t> kernel_size = GetValue<std::vector<int64_t>>(prim->GetAttr("kernel_size"));
-    std::vector<int64_t> strides = GetValue<std::vector<int64_t>>(prim->GetAttr("strides"));
-    std::vector<int64_t> pad = GetValue<std::vector<int64_t>>(prim->GetAttr("pad_list"));
-    if (kernel_size.size() != k3dSizeLowerLimit) {
-      MS_LOG(EXCEPTION) << "kernel_size must be " << k3dSizeLowerLimit << "D, but got " << kernel_size.size();
+    if (kernel_size_.size() != k3dSizeLowerLimit) {
+      MS_LOG(EXCEPTION) << "kernel_size must be " << k3dSizeLowerLimit << "D, but got " << kernel_size_.size();
     }
-    if (strides.size() != k3dSizeLowerLimit) {
-      MS_LOG(EXCEPTION) << "strides must be " << k3dSizeLowerLimit << "D, but got " << strides.size();
+    if (strides_.size() != k3dSizeLowerLimit) {
+      MS_LOG(EXCEPTION) << "strides must be " << k3dSizeLowerLimit << "D, but got " << strides_.size();
     }
     auto input_shape = inputs[0]->GetDeviceShapeAdaptively();
     auto output_shape = outputs[0]->GetDeviceShapeAdaptively();
-    kernel_size_ = {kernel_size[kIdxD], kernel_size[kIdxH], kernel_size[kIdxW]};
-    std::vector<int64_t> stride = {strides[kIdxD], strides[kIdxH], strides[kIdxW]};
+    kernel_size_ = {kernel_size_[kIdxD], kernel_size_[kIdxH], kernel_size_[kIdxW]};
+    std::vector<int64_t> stride = {strides_[kIdxD], strides_[kIdxH], strides_[kIdxW]};
     std::vector<int64_t> shape_exclude_nc = {SizeToLong(input_shape[kIdxD]), SizeToLong(input_shape[kIdxH]),
                                              SizeToLong(input_shape[kIdxW])};
     (void)std::transform(output_shape.begin(), output_shape.end(), std::back_inserter(output_shape_exclude_nc_),
                          SizeToLong);
 
     const size_t dim = shape_exclude_nc.size();
-    if (pad.size() != dim * kScale) {
-      MS_LOG(EXCEPTION) << "pad_list must be " << (dim * kScale) << "D, but got " << pad.size() << "D!";
+    if (pad_.size() != dim * kScale) {
+      MS_LOG(EXCEPTION) << "pad_list must be " << (dim * kScale) << "D, but got " << pad_.size() << "D!";
     }
 
     for (size_t i = 0; i < dim; ++i) {
       size_t l_index = kScale * i;
       size_t r_index = kScale * i + 1;
 
-      int64_t len = shape_exclude_nc[i] + pad[l_index] + pad[r_index] - kernel_size_[i];
+      int64_t len = shape_exclude_nc[i] + pad_[l_index] + pad_[r_index] - kernel_size_[i];
       int64_t padding_iv = FloatToLong(std::ceil(LongToFloat(len) / LongToFloat(stride[i]))) * stride[i] - len;
-      int64_t padding_r = pad[r_index] + padding_iv;
-      if (padding_r > pad[r_index] && padding_r < kernel_size_[i]) {
+      int64_t padding_r = pad_[r_index] + padding_iv;
+      if (padding_r > pad_[r_index] && padding_r < kernel_size_[i]) {
         edge_kernel.push_back(kernel_size_[i] - padding_iv);
       } else {
         edge_kernel.push_back(kernel_size_[i]);
@@ -405,28 +437,22 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     return edge_kernel;
   }
 
-  void AvgPool3DPadListCheck(const BaseOperatorPtr &base_operator) {
-    auto prim = base_operator->GetPrim();
-    auto pad_mode = GetValue<std::string>(prim->GetAttr("pad_mode"));
-    if (pad_mode == kSamePadModeUpperCase || pad_mode == kSamePadModeLowerCase || pad_mode == kValidPadModeUpperCase ||
-        pad_mode == kValidPadModeLowerCase) {
+  void AvgPool3DPadListCheck() {
+    if (pad_mode_ == mindspore::PadMode::SAME || pad_mode_ == mindspore::PadMode::VALID) {
       return;
     }
-
-    const std::vector<int64_t> &pad_list = GetValue<std::vector<int64_t>>(prim->GetAttr("pad_list"));
-    if (prim->HasAttr("count_include_pad") && !GetValue<bool>(prim->GetAttr("count_include_pad")) &&
-        base_operator->HasAttr("divisor_override") &&
-        GetValue<int64_t>(base_operator->GetAttr("divisor_override")) != 0 &&
-        std::any_of(pad_list.begin(), pad_list.end(), [](int64_t pad) { return pad > 0; })) {
-      MS_LOG(EXCEPTION) << kernel_name_ << "does not support the scenes while padmode == " << pad_mode
-                        << " && padding > 0 && count_include_pad == False && divisor_override != None";
+    if (kernel_name_ == "AvgPool3D") {  // equal to prim->HasAttr("count_include_pad"), HasAttr("divisor_override")
+      if (count_include_pad_ && divisor_override_ != 0 &&
+          std::any_of(pad_list_.begin(), pad_list_.end(), [](int64_t pad) { return pad > 0; })) {
+        MS_LOG(EXCEPTION) << kernel_name_ << "does not support the scenes while padmode == " << pad_mode
+                          << " && padding > 0 && count_include_pad == False && divisor_override != None";
+      }
     }
-
     const size_t kPadScale = 2;
-    for (size_t idx = 0; idx < pad_list.size(); idx += kPadScale) {
-      if (pad_list[idx] != pad_list[idx + 1]) {
+    for (size_t idx = 0; idx < pad_list_.size(); idx += kPadScale) {
+      if (pad_list_[idx] != pad_list_[idx + 1]) {
         MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", pad[" << idx << "] and pad[" << (idx + 1)
-                          << "] must be equal, but got " << pad_list[idx] << " and " << pad_list[idx + 1];
+                          << "] must be equal, but got " << pad_list_[idx] << " and " << pad_list_[idx + 1];
       }
     }
   }
@@ -437,12 +463,10 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
   cudnnPoolingDescriptor_t pooling_descriptor_;
   cudnnPoolingMode_t pooling_mode_ = CUDNN_POOLING_MAX;
   std::vector<int> stride_;
-  std::vector<int64_t> kernel_size_;
   std::vector<int64_t> shape_exclude_nc_;
   std::vector<int64_t> edge_kernel_;
   std::vector<int64_t> output_shape_exclude_nc_;
   std::string mode_;
-  std::string pad_mode_;
   std::string data_format_ = kOpFormat_NCHW;
 
   cudnnDataType_t cudnn_data_type_;
@@ -458,10 +482,30 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
   int pad_left_;
   int n_;
   int c_;
-  int64_t divisor_override_;
   float pad_value_;
   bool is_null_input_;
-  bool ceil_mode_;
+  size_t kernel_size_idx_ = 0;
+  size_t strides_idx_ = 0;
+  size_t pad_mode_idx_ = 0;
+  size_t data_format_idx_ = 0;
+  size_t pad_idx_ = 0;
+  size_t ceil_mode_idx_ = 0;
+  size_t count_include_pad_idx_ = 0;
+  size_t divisor_override_idx_ = 0;
+  size_t pad_list_idx_ = 0;
+  size_t divisor_override_idx_ = 0;
+  size_t ceil_mode_idx_ = 0;
+  size_t pad_mode_idx_ = 0;
+  std::vector<int64_t> kernel_size_;
+  std::vector<int64_t> strides_;
+  mindspore::PadMode pad_mode_;
+  mindspore::Format format_;
+  std::vector<int64_t> pad_;
+  bool ceil_mode_ = false;
+  bool count_include_ = false;
+  int64_t divisor_override_ = 0;
+  std::vector<int64_t> pad_list_;
+
   std::string kernel_name_;
   size_t input_size_;
   size_t output_size_;

@@ -874,5 +874,31 @@ bool IsValueKnown(const ValuePtr &value) {
 
   return true;
 }
+
+InputIndexMap *GetInputIndexMapPtr() {
+  static InputIndexMap input_index_mapping_map{};
+  return &input_index_mapping_map;
+}
+const InputIndexMap &GetInputIndexMap() { return *GetInputIndexMapPtr(); }
+
+size_t GetInputIndexByName(const std::string &op_name, const std::string &input_name) {
+  // Frist, try to find the Op_name in the InputIndexMap.
+  // Then find the input by the input_name and get the index if found.
+  size_t index = 0;
+  auto iter = GetInputIndexMap().find(op_name);
+  if (iter != GetInputIndexMap().end()) {
+    auto &inputs_name = iter->second;
+    auto input = inputs_name.find(input_name);
+    if (input != inputs_name.end()) {
+      index = input->second;
+      return index;
+    } else {
+      MS_LOG(EXCEPTION) << "Op " << op_name << " has no input named " << input_name << ", the registed input names are "
+                        << inputs_name;
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "Op " << op_name << " does not registed a input-index mapping map.";
+  }
+}
 }  // namespace ops
 }  // namespace mindspore

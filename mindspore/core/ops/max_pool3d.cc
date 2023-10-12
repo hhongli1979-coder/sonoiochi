@@ -39,6 +39,7 @@
 #include "ops/base_operator.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
@@ -327,5 +328,6 @@ class MIND_API AGMaxPool3DInfer : public abstract::OpInferBase {
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(MaxPool3D, prim::kPrimMaxPool3D, AGMaxPool3DInfer, false);
+REGISTER_INPUT_TO_INDEX(kNameMaxPool3D, inputs_name_map);
 }  // namespace ops
 }  // namespace mindspore

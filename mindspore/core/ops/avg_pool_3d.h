@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,10 +23,14 @@
 #include <vector>
 #include "mindapi/base/types.h"
 #include "ops/base_operator.h"
+#include "utils/hash_map.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameAvgPool3D = "AvgPool3D";
+const std::string kNameAvgPool3D = "AvgPool3D";
+const mindspore::HashMap<std::string, int64_t> inputs_name_map = {
+  {"x", 0},         {"kernel_size", 1},       {"strides", 2},          {"pad_mode", 3},   {"pad", 4},
+  {"ceil_mode", 5}, {"count_include_pad", 6}, {"divisor_override", 7}, {"data_format", 8}};
 
 /// \brief 3D Average pooling operation. Refer to Python API @ref mindspore.ops.AvgPool3D for more details.
 class MIND_API AvgPool3D : public BaseOperator {
