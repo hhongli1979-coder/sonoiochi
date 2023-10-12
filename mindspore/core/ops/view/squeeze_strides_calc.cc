@@ -16,6 +16,7 @@
 #include "ops/view/squeeze_strides_calc.h"
 #include <vector>
 #include <memory>
+#include <string>
 #include "utils/check_convert_utils.h"
 
 namespace mindspore::ops {
