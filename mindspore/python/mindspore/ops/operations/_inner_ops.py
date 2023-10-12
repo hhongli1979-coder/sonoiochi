@@ -432,6 +432,7 @@ class Send(PrimitiveWithInfer):
         self.sr_tag = sr_tag
         self.group = group
         self.add_prim_attr("no_eliminate", True)
+        self.add_prim_attr("side_effect_hidden", True)
 
     def infer_shape(self, x_shape):
         self.add_prim_attr("shape", x_shape)

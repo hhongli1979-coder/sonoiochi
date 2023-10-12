@@ -46,6 +46,7 @@
 #include "frontend/parallel/graph_util/grad_accumulation_utils.h"
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/silent_check/silent_check.h"
+#include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/ops_info/matmul_info.h"
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
@@ -54,7 +55,6 @@
 #include "utils/trace_base.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/ms_context.h"
-#include "utils/symbolic.h"
 #include "mindspore/core/utils/parallel_node_check.h"
 #include "frontend/parallel/parallel_optimizer/opt_param_mgr.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
@@ -2349,16 +2349,13 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
         MS_EXCEPTION_IF_NULL(distribute_operator);
       }
 
-      // skip Send Receive
-      if (!cnode->HasPrimalAttr(PIPELINE_PARAM)) {
-        // insert forward ops
-        if (!IsControlFlowNode(cnode)) {
-          InsertForwardOps(distribute_operator, cnode);
-        }
-
-        // insert redistribution ops
-        StepRedistribution(cnode, tensor_redistribution, node_users_map);
+      // insert forward ops
+      if (!IsControlFlowNode(cnode)) {
+        InsertForwardOps(distribute_operator, cnode);
       }
+
+      // insert redistribution ops
+      StepRedistribution(cnode, tensor_redistribution, node_users_map);
       // insert backward ops
       if (!IsControlFlowNode(cnode) && (has_backward || IsPynativeParallel())) {
         BackwardCommunication(root, distribute_operator, cnode, sens_loss_pairs);
@@ -2676,24 +2673,6 @@ bool CreateGroupsByCkptFile(const std::string &file) {
   return true;
 }
 
-static void ReorderForPipelineSplit(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager,
-                                    int64_t pipeline_stages) {
-  if (!root->has_flag(BACKWARD) && pipeline_stages > 1) {
-    root->set_flag(BACKWARD, true);
-    auto parallel_context = parallel::ParallelContext::GetInstance();
-    if (IsTraining(manager)) {
-      if (parallel_context->enable_fold_pipeline()) {
-        MS_LOG(INFO) << "Begin Fold Pipeline Reorder. ";
-        FoldPipelineReorder(root);
-      } else {
-        Reorder(root);
-      }
-    } else {
-      ReorderForPredict(root, manager);
-    }
-  }
-}
-
 static void ReorderForGradAccumulation(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
   if (!root->has_flag(BACKWARD) && ParallelContext::GetInstance()->grad_accumulation_step() > 1) {
     root->set_flag(BACKWARD, true);
@@ -2741,7 +2720,6 @@ static void MicroBatchPreProcess(const FuncGraphPtr &root, const FuncGraphManage
   if (pipeline_stages > 1) {
     HandleMicroBatch(all_nodes, manager);
     ParameterStartNode(all_nodes, manager);
-    LastStageEndNode(all_nodes, manager, root);
     return;
   }
   TagMicroBatchStart(manager, all_nodes);
@@ -2760,7 +2738,7 @@ static void MicroBatchPostProcess(const FuncGraphPtr &root, const std::vector<An
   auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
   if (pipeline_stages > 1) {
     AddVirtualAssignAdd(root);
-    HandleReceiveParam(root, all_nodes);
+    HandleReceiveParam(root);
     LabelGenMaskMicro(root);
     return;
   }
@@ -3051,7 +3029,6 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
                    << ", shard() only valid in [semi_]auto_parallel.";
       root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
     }
-    ReorderForPipelineSplit(root, manager, pipeline_stages);
     ReorderForGradAccumulation(root, manager);
     return changes;
   }
@@ -3124,18 +3101,32 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   if (StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {
     CheckpointStrategy(all_nodes, root);
   }
+
+  std::shared_ptr<PipelinePostProcess> pipeline_processor;
+  if (pipeline_stages > 1) {
+    pipeline_processor = std::make_shared<PipelinePostProcess>(manager, g_device_manager->stage_id(), pipeline_stages, root);
+    pipeline_processor->Init(all_nodes);
+    pipeline_processor->ModifySendRecvAttr(all_nodes);
+  }
   // ForwardCommunication BackwardCommunication TensorRedistribution
   ParallelCommunication(root, all_nodes, manager);
   if (is_apply_adasum) {
     HandleMirrorInAdaSum(root, &adasum_param_tensor_layout_map);
   }
 
+  if (pipeline_stages > 1) {
+    MS_EXCEPTION_IF_NULL(pipeline_processor);
+    pipeline_processor->GraphPartition(all_nodes);
+    pipeline_processor->ElimGraphStage();
+    pipeline_processor->ModifyParameterList();
+    MarkForwardCNode(root);
+  }
   MicroBatchPostProcess(root, all_nodes);
-
   auto comm_group = FindCommonMirrorGroup(root);
   StrategyCheckpoint::GetInstance().set_common_mirror_group(comm_group);
   HandleGlobalNormScale(root, manager);
   MoveMicroMirrorOutCallFunc(root);
+  HandleSendParam(root);
   DumpGraph(root, std::string(STEP_PARALLEL_END));
 
   // step parallel only run once

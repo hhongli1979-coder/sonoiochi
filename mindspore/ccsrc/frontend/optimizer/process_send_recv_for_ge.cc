@@ -206,82 +206,6 @@ bool IsClosure(const AnfNodePtr &node) {
   return false;
 }
 
-void FindFollowing(const AnfNodePtr &send_node, std::map<AnfNodePtr, std::set<AnfNodePtr>> *clouse_to_send) {
-  std::queue<AnfNodePtr> node_queue;
-  auto seen = NewSeenGeneration();
-  node_queue.push(send_node);
-  send_node->seen_ = seen;
-  while (!node_queue.empty()) {
-    auto top_node = node_queue.front();
-    node_queue.pop();
-    if (IsClosure(top_node)) {
-      (void)(*clouse_to_send)[top_node].insert(send_node);
-    }
-    auto top_cnode = dyn_cast_ptr<CNode>(top_node);
-    if (top_cnode == nullptr) {
-      continue;
-    }
-    for (auto &next : top_cnode->inputs()) {
-      if (next->seen_ == seen) {
-        continue;
-      }
-      next->seen_ = seen;
-      node_queue.push(next);
-    }
-  }
-}
-
-void AddSendClosureDepend(const FuncGraphPtr &graph) {
-  std::set<AnfNodePtr> has_processed;
-  // send is must exec after clouse
-  std::map<AnfNodePtr, std::set<AnfNodePtr>> clouse_to_send;
-  std::vector<AnfNodePtr> all_send;
-  MS_EXCEPTION_IF_NULL(graph);
-  AnfNodePtr return_node = graph->get_return();
-  MS_EXCEPTION_IF_NULL(return_node);
-  std::vector<AnfNodePtr> all_nodes = TopoSort(return_node);
-
-  for (auto &node : all_nodes) {
-    if (!IsPrimitiveCNode(node, prim::kPrimSend)) {
-      continue;
-    }
-    FindFollowing(node, &clouse_to_send);
-    all_send.push_back(node);
-  }
-
-  auto manager = graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  for (auto &node : all_nodes) {
-    if (IsClosure(node)) {
-      auto iter = clouse_to_send.find(node);
-      if (iter == clouse_to_send.end()) {
-        continue;
-      }
-      for (auto &send_node : all_send) {
-        // must exec after clouse, can not add depend
-        auto send_iter = iter->second.find(send_node);
-        if (send_iter != iter->second.end()) {
-          continue;
-        }
-        // has processed send node, need not add depend
-        auto processed_iter = has_processed.find(send_node);
-        if (processed_iter != has_processed.end()) {
-          continue;
-        }
-        auto cnode = node->cast<CNodePtr>();
-        MS_EXCEPTION_IF_CHECK_FAIL(cnode->inputs().size() >= 1,
-                                   "CNode inputs size is less equal than 1, cnode: " + cnode->DebugString());
-        auto before_input = cnode->input(1);
-        std::vector<AnfNodePtr> input = {NewValueNode(prim::kPrimDepend), before_input, send_node};
-        auto new_depend = graph->NewCNode(input);
-        new_depend->set_abstract(before_input->abstract());
-        manager->SetEdge(cnode, 1, new_depend);
-        (void)has_processed.insert(send_node);
-      }
-    }
-  }
-}
-
 void ProcessSpecialNodes(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &all_nodes, size_t send_cnt) {
   size_t now_send_cnt = 0;
   for (auto &node : all_nodes) {
@@ -328,8 +252,6 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
   }
   // pipeline optimizer allgather exec before micro 0 recv;
   AddAllGatherRecvDepend(graph);
-  // prev micro send exec before closure
-  AddSendClosureDepend(graph);
 
   AnfNodePtr last_need_depend = nullptr;
   MS_EXCEPTION_IF_NULL(graph);

@@ -27,8 +27,8 @@
 #include "include/common/utils/comm_manager.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
-#include "frontend/parallel/pipeline_transformer/fold_pipeline_transformer.h"
 #include "frontend/parallel/step_parallel.h"
+#include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/parameter_manager.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
@@ -39,33 +39,6 @@
 
 namespace mindspore {
 namespace pipeline {
-static int64_t GetRank() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto world_group = mindspore::parallel::GetWorldGroup();
-  int64_t global_rank = parallel::ParallelContext::GetInstance()->global_rank();
-  uint32_t rank_id = 0;
-  if (!parallel::ParallelContext::GetInstance()->global_rank_is_set()) {
-    if (!CommManager::GetInstance().GetRankID(world_group, &rank_id)) {
-      MS_LOG(EXCEPTION) << "Get rank id failed.";
-    }
-    global_rank = UintToInt(rank_id);
-  }
-  return global_rank;
-}
-
-static int64_t InferStage(int64_t rank_id, int64_t stage_num, int64_t device_num) {
-  if (stage_num == 0) {
-    MS_LOG(EXCEPTION) << "stage_num is zero";
-  }
-  if (device_num % stage_num != 0) {
-    MS_LOG(EXCEPTION) << "Device_num must be divisible by the stage_num, got device_num: " << device_num
-                      << "stage_num: " << stage_num;
-  }
-  auto per_stage_rank_num = device_num / stage_num;
-  return rank_id / per_stage_rank_num;
-}
-
 bool HasVirtualDataset(const std::vector<AnfNodePtr> &all_nodes) {
   for (auto &node : all_nodes) {
     if (IsPrimitiveCNode(node, prim::kPrimVirtualDataset)) {
@@ -244,35 +217,12 @@ bool PipelineSplit(const ResourcePtr &res) {
   if (!HasVirtualDataset(all_nodes)) {
     InsertVirtualDataset(root, all_nodes);
   }
-  auto global_rank = GetRank();
-  auto world_group = mindspore::parallel::GetWorldGroup();
-  uint32_t world_rank_size = 0;
-  int64_t device_num = 0;
-  if (!parallel::ParallelContext::GetInstance()->device_num_is_set()) {
-    if (!CommManager::GetInstance().GetRankSize(world_group, &world_rank_size)) {
-      MS_LOG(EXCEPTION) << "Get rank size failed";
-    }
-    device_num = UintToInt(world_rank_size);
-    MS_LOG(INFO) << "Get device num from communication model, the device num is  " << device_num;
-  } else {
-    device_num = parallel::ParallelContext::GetInstance()->device_num();
-  }
 
-  if (device_num < 1) {
-    MS_LOG(ERROR) << "For 'PipelineSplit', the argument 'device_num' must be positive, "
-                     "but got the value of device_num: "
-                  << device_num;
-  }
-  if (global_rank < 0) {
-    MS_LOG(ERROR) << "For 'PipelineSplit', the argument 'global_rank' must be nonnegative, "
-                     "but got the value of global_rank: "
-                  << global_rank;
-  }
   static const auto gen_mask_not_fusion = (common::GetEnv("GENMASK_NOT_FUSION") == "1");
   auto stage_num = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
   if (stage_num <= 1) {
     MS_LOG(INFO) << "The parameter 'stage_num' is: " << stage_num << ". No need Pipeline split.";
-    auto tmp_transformer = std::make_shared<parallel::PipelineTransformer>(manager, 0, root, global_rank, global_rank);
+    auto tmp_transformer = std::make_shared<parallel::PipelineTransformer>(manager, 0, root);
     if (!tmp_transformer->MainGraph()) {
       return true;
     }
@@ -282,20 +232,15 @@ bool PipelineSplit(const ResourcePtr &res) {
     return true;
   }
 
-  auto stage = InferStage(global_rank, stage_num, device_num);
-  auto per_stage_rank_num = device_num / stage_num;
+  auto stage = parallel::InferStage();
   if (parallel::ParallelInit() != parallel::SUCCESS) {
     MS_LOG(EXCEPTION) << "parallel init failed.";
   }
   auto transformer =
-    std::make_shared<parallel::PipelineTransformer>(manager, stage, root, global_rank, per_stage_rank_num);
+    std::make_shared<parallel::PipelineTransformer>(manager, stage, root);
   auto parallel_context = parallel::ParallelContext::GetInstance();
-  if (parallel_context->enable_fold_pipeline()) {
-    MS_LOG(INFO) << "Begin Fold Pipeline Transformer ";
-    transformer =
-      std::make_shared<parallel::FoldPipelineTransformer>(manager, stage, root, global_rank, per_stage_rank_num);
-  }
   // step1: Do color graph
+  transformer->Init();
   transformer->Coloring();
   if (!transformer->MainGraph()) {
     MS_LOG(EXCEPTION) << "Cannot find main graph with virtual_dataset in pipeline parallel";
@@ -310,10 +255,8 @@ bool PipelineSplit(const ResourcePtr &res) {
   // step3: Handle shared parameters
   transformer->ParameterColoring();
   // step4: Cut Graph
-  transformer->CutGraph();
-  // step5: Elim Graph stages and no used parameter
-  transformer->ModifyParameterList();
-  transformer->ElimGraphStage();
+  transformer->CutBorder();
+  transformer->ElimParameter();
   return true;
 }
 }  // namespace pipeline
