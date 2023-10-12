@@ -939,6 +939,10 @@ bool GPUKernelExecutor::ExecuteKernelTask(const pynative::KernelTaskType &task_t
                                           const device::DeviceAddressPtrList &input_addr_list,
                                           const TensorStorageInfoPtrList &input_storage_list,
                                           const device::DeviceAddressPtrList &output_addr_list) const {
+  if (!res_manager_->BindDeviceToCurrentThread(false)) {
+    return false;
+  }
+
   auto stream = GPUDeviceManager::GetInstance().default_stream();
   MS_EXCEPTION_IF_NULL(stream);
 
