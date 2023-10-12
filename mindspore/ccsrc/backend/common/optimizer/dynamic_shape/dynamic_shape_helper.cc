@@ -399,10 +399,14 @@ bool InferShapeForGraphWithSymbolEngine(const CNodePtr &cnode, const FuncGraphPt
   MS_EXCEPTION_IF_NULL(cnode);
   auto output = func_graph->output();
   auto symbol_engine = GetValue<SymbolEnginePtr>(func_graph->get_attr(kAttrSymbolEngine));
+  auto start = std::chrono::high_resolution_clock::now();
   if (!symbol_engine->Infer(args_spec_list)) {
     MS_LOG(INFO) << "Infer failed by symbol engine. node " << cnode->fullname_with_scope();
     return false;
   }
+  auto end = std::chrono::high_resolution_clock::now();
+  std::chrono::microseconds duration = end - start;
+  cout << "symbolengine infer time :" << duration << " microseconds";
   auto out_shapes = symbol_engine->QueryShape(output);
   BaseShapePtr abs_shape = nullptr;
   if (out_shapes.size() == 1) {
