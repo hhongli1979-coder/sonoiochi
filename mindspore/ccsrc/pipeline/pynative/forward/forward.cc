@@ -317,10 +317,6 @@ void EmplaceSliceInputs(const FrontendOpRunInfoPtr &op_run_info, const std::vect
 }
 
 bool EnableView(const FrontendOpRunInfoPtr &op_run_info) {
-  if (op_run_info->base_op_run_info.device_target != kAscendDevice) {
-    return true;
-  }
-
   if (op_run_info->op_grad_info->input_value.empty()) {
     MS_LOG(EXCEPTION) << "input_value is empty.";
   }
