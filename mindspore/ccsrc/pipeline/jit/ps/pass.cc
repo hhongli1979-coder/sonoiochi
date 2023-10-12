@@ -39,6 +39,9 @@
 #include "include/common/fallback.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel.h"
+#include "frontend/parallel/graph_util/pipeline_split_utils.h"
+#include "frontend/parallel/pipeline_transformer/pipeline_scheduler.h"
+#include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/pass/merge_comm.h"
 #include "frontend/parallel/cache_embedding/cache_embedding.h"
@@ -488,7 +491,6 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
                          {"auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator())},
                          {"cse", opt::OptPassConfig(opt::CSEPass(false))},
                          {"a_3", a_3}});
-  AddParallelRenormalize(&map_a);
   return map_a;
 }
 
@@ -904,6 +906,18 @@ bool CconvPass(const ResourcePtr &resource) {
 
 bool PipelineSplitPass(const ResourcePtr &resource) { return PipelineSplit(resource); }
 
+bool PipelineParallelScheduler(const ResourcePtr &resource) {
+  auto manager = resource->manager();
+  auto root = resource->func_graph();
+  auto stage_num = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
+  auto stage = parallel::InferStage();
+  auto scheduler = std::make_shared<parallel::InterleavedScheduler>(manager, root, stage, stage_num);
+  scheduler->GetBorderNode();
+  scheduler->Reorder();
+  opt::ProcessSendRecvForGE(root);
+  return true;
+}
+
 bool AutoParallelPass(const ResourcePtr &resource) {
   auto func_graph = resource->func_graph();
   auto opt = opt::Optimizer::MakeEmptyOptimizer(resource);
@@ -1097,13 +1111,11 @@ std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExec
                                    {"reorder_send_recv_between_fp_bp", ReorderSendRecvBetweenFpBpPass},
                                    {"comm_op_add_attrs", CommOpAddAttrs},
                                    {"add_comm_op_reuse_tag", AddCommOpReusePass},
-                                   {"overlap_opt_shard_in_pipeline", OverlapOptShardInPipelinePass},
                                    {"grouped_pairwise_exchange_alltoall", GroupedPairwiseExchangeAllToAllPass},
                                    {"overlap_recompute_and_grad_model_parallel", OverlapRecomputeAndGradModelParallel},
                                    {"overlap_grad_matmul_and_grad_allreduce", OverlapGradMatmulAndGradAllreduce},
                                    {"split_matmul_comm_elemetwise", SplitMatmulCommElementwiseOpFpPass},
                                    {"split_layernorm_comm", SplitLayerNormCommFpPass},
-                                   {"process_send_recv_for_ge", ProcessSendRecvForGE},
                                    // The pass cache hccl group, so the hccl group should be created before the pass
                                    {"handle_group_info", HandleGroupInfoPass}};
 

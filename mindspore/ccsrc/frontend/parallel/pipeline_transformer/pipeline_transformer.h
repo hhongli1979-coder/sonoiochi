@@ -42,79 +42,33 @@ typedef struct {
 
 class PipelineTransformer {
  public:
-  PipelineTransformer(const FuncGraphManagerPtr &manager, int stage, const FuncGraphPtr &root, int64_t global_rank,
-                      int64_t per_stage_rank_num)
+  PipelineTransformer(const FuncGraphManagerPtr &manager, int stage, const FuncGraphPtr &root)
       : manager_(manager),
         stage_(stage),
         root_(root),
         main_graph_(nullptr),
-        virtual_dataset_(nullptr),
-        global_rank_(global_rank),
-        per_stage_rank_num_(per_stage_rank_num) {}
+        virtual_dataset_(nullptr) {}
   virtual ~PipelineTransformer() = default;
-  virtual void Coloring();
-  virtual void BroadCastColoring();
-  virtual void CutGraph();
+  void Init();
+  void Coloring();
+  void BroadCastColoring();
+  void CutBorder();
   void LabelGenMaskFusion();
   bool MainGraph();
   void LabelMicroBatch();
   void ParameterColoring();
-  void ElimGraphStage();
-  void ModifyParameterList();
-
-  AnfNodePtr GetArgumentsByParameter(const AnfNodePtr &parameter);
-  void RemoveMonadNode();
+  void ElimParameter();
   bool HasNoUpdateParameter();
-  AnfNodePtr CreateTupleZeroTensor(const AnfNodePtr &node, size_t index);
-  std::vector<AnfNodePtr> GetLoadNodeByParam(const AnfNodePtr &param) const;
-  AnfNodePtr ActualOp(const AnfNodePtr &node);
-  bool IsParameterGraph(const AnfNodePtr &node) const;
-  virtual AnfNodePtr HandleParameterGraph(const AnfNodePtr &node, const AnfNodePtr &use_node, int64_t stage,
-                                          int64_t user_stage, const ValuePtr &micro, size_t pos,
-                                          const std::vector<AnfNodePtr> &ops);
-  AnfNodeIndexSet GetParameterLoadUsers(const AnfNodePtr &node, const NodeUsersMap &node_users_map) const;
-  ValuePtr SetMicroBatch(const AnfNodePtr &node, int64_t micro_size, size_t batch_axis) const;
-  virtual std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> HandleSharedParameter();
-  SendAttr InsertSend(const AnfNodePtr &parameter, int64_t user_node_stage, int64_t node_stage, const ValuePtr &value);
-  AnfNodePtr InsertReceive(const FuncGraphPtr &graph, const AnfNodePtr &node, const AnfNodePtr &use_node, int index,
-                           int64_t user_node_stage, int64_t node_stage, const ValuePtr &value,
-                           const AnfNodePtr &graph_param);
-  virtual std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> CutBorder(const FuncGraphPtr &graph);
-  void CutBorderForNode(const FuncGraphPtr &graph, const AnfNodePtr &node, std::vector<AnfNodePtr> *send_ops,
-                        std::vector<AnfNodePtr> *receive_ops);
-  AnfNodePtr Reuse(const AnfNodePtr &node, int64_t stage, const std::vector<AnfNodePtr> &out_input,
-                   const std::string &tag) const;
-  AnfNodePtr FindPipelineCareNode(const AnfNodePtr &node) const;
-  std::pair<OperatorInfoPtr, int> GetOpInfo(const AnfNodePtr &node);
-  TensorInfo GetTensorInfo(const std::pair<OperatorInfoPtr, int> &op_info_pair, bool is_param);
-  std::pair<OperatorInfoPtr, int> GetParameterPair(const AnfNodePtr &node);
-  OperatorInfoPtr CreateOpInfo(const CNodePtr &cnode, int tuple_index);
-  bool LabelParameterStart(const FuncGraphPtr &graph);
-  bool NeedGrad(const CNodePtr &cnode);
-  CNodePtr GraphOutNode(const AnfNodePtr &node, int tuple_index);
-  bool IsPipelineCareNode(const CNodePtr &cnode) const;
+
+ private:
   void RedundancyNode(const AnfNodePtr &node, mindspore::HashMap<CNodePtr, std::vector<AnfNodePtr>> *make_tuple_map);
   bool IsRedundancyParameter(const AnfNodePtr &parameter, const std::vector<AnfNodePtr> &non_cloned_parameters);
-  void ElimParameter();
+  void InsertSendReceive(const AnfNodePtr &node, const AnfNodePtr &user_node, int64_t order);
+  void RemoveMonadNode();
+  std::vector<AnfNodePtr> GetLoadNodeByParam(const AnfNodePtr &param) const;
+  ValuePtr SetMicroBatch(const AnfNodePtr &node, int64_t micro_size, size_t batch_axis) const;
   void FreezeGradient();
-  tensor::TensorPtr CreateZeroseOutput(const AnfNodePtr &node, size_t index);
-  AnfNodePtr GetZeroOutputs(const FuncGraphPtr &graph);
-
-  std::pair<OperatorInfoPtr, int> GetOpInfoPair(const AnfNodePtr &node, const AnfNodePtr &graph_param,
-                                                AnfNodePtr *care_node, bool *is_param);
-  void SetNodeAbstract(const std::vector<AnfNodePtr> &nodes);
-  std::vector<AnfNodePtr> FetchSend(const AnfNodePtr &node, bool pipeline_param, bool single_pipeline_end,
-                                    size_t end_index);
-  AnfNodePtr GenNewSendFromOld(const AnfNodePtr &node, const AnfNodePtr &send_input, const ValuePtr &value);
-  void HandleGraphOutputs(const std::vector<AnfNodePtr> &nodes);
-
-  std::vector<AnfNodePtr> FetchRecv(const AnfNodePtr &node, bool pipeline_param);
-  AnfNodePtr GenNewRecvFromOld(const AnfNodePtr &node, const AnfNodePtr &input, const ValuePtr &value);
-  void ResetSharedCellParamAndArgu(const std::vector<std::vector<AnfNodePtr>> &pipeline_begins_fetched,
-                                   const std::vector<AnfNodePtr> &newly_added_params,
-                                   const std::vector<AnfNodePtr> &reserved_inputs);
-  // set shared_cell_ parameters, and call_input
-  void HandleGraphInputs(const std::vector<AnfNodePtr> &recv_ops);
+  void CutBorderForNode(const FuncGraphPtr &graph, const AnfNodePtr &node, int64_t *order);
   bool GetStageByArgument(const CNodePtr &node, size_t index, const std::vector<AnfNodePtr> &parameters,
                           const NodeUsersMap &node_users_map, std::set<int64_t> *const parameter_stage);
   size_t GetBatchAxisForInput(const AnfNodeIndexSet &input_node_users) const;
@@ -123,36 +77,61 @@ class PipelineTransformer {
   FuncGraphPtr root_;
   FuncGraphPtr main_graph_;
   FuncGraphPtr shared_cell_;
-  AnfNodePtr virtual_dataset_;
-  int64_t global_rank_;
-  int64_t per_stage_rank_num_;
-  TypePtr type_ptr_;
-  ValueListPtr shape_;
-  AnfNodePtr virtual_param_;
+  AnfNodePtr virtual_dataset_;;
   int64_t micro_size_ = 0;
   mindspore::HashMap<AnfNodePtr, std::set<int64_t>> parameter_color_map_ = {};
-  bool is_train_{true};
-  std::vector<AnfNodePtr> shared_cell_users_;
-  bool enable_share_cell_ = false;
   std::string world_group_;
+  bool is_train_{true};
+  int64_t global_rank_;
+  int64_t per_stage_rank_num_ = 0;
 };
-
-bool IsInWhiteList(const CNodePtr &cnode);
-std::pair<ValueListPtr, TypePtr> GetShapeType(const AnfNodePtr &node, const Shape &shape, size_t index);
 
 class NodeStageInfo {
  public:
-  explicit NodeStageInfo(int64_t stage) : stage_(stage) {}
+  explicit NodeStageInfo(int64_t stage, int64_t chunk = 0) : stage_(stage), chunk_(chunk) {}
   ~NodeStageInfo() = default;
 
   int64_t stage() const { return stage_; }
+  int64_t chunk() const { return chunk_; }
+  void set_chunk(int64_t chunk) { chunk_ = chunk; }
 
   // Key for user data.
   constexpr static char key[] = "NodeStageInfo";
 
  private:
   int64_t stage_;
+  int64_t chunk_;
 };
+
+class PipelinePostProcess {
+ public:
+  explicit PipelinePostProcess(const FuncGraphManagerPtr &manager, int64_t stage, int64_t stage_num, FuncGraphPtr root)
+      : manager_(manager), stage_(stage), stage_num_(stage_num), root_(root) {}
+  virtual ~PipelinePostProcess() = default;
+
+  void Init(const std::vector<AnfNodePtr> &nodes);
+  void ModifySendRecvAttr(const std::vector<AnfNodePtr> &all_nodes);
+  void GraphPartition(const std::vector<AnfNodePtr> &all_nodes);
+  void ElimGraphStage();
+  void ModifyParameterList();
+
+ private:
+  std::vector<AnfNodePtr> PartitionChunkGraph(const FuncGraphPtr &fg, int64_t chunk);
+  void SetNodeAbstract(const std::vector<AnfNodePtr> &nodes);
+  AnfNodePtr GetZeroOutputs(const FuncGraphPtr &graph);
+  AnfNodePtr GenNewNodeFromOld(const AnfNodePtr &node, const AnfNodePtr &input, int64_t micro);
+  std::vector<AnfNodePtr> GenerateMainGraphSend(const std::vector<AnfNodePtr> &nodes, const AnfNodePtr &node, const ValuePtr &micro);
+  AnfNodePtr GenerateMainGraphRecv(const AnfNodePtr &fg_node, const AnfNodePtr &recv);
+  FuncGraphManagerPtr manager_;
+  int64_t stage_;
+  int64_t stage_num_;
+  FuncGraphPtr root_;
+  int64_t chunk_num_ = 1;
+  FuncGraphPtr main_graph_;
+  FuncGraphPtr shared_cell_;
+  std::vector<AnfNodePtr> shared_cell_users_;
+};
+
 bool IsolatedNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer);
 }  // namespace parallel
 }  // namespace mindspore
