@@ -513,7 +513,7 @@ class TransposePatternTree : public PatternTree {
       MS_LOG(DEBUG) << "Skip dynamic rank case";
       return false;
     }
-    auto perm_tensornode = std::dynamic_pointer_cast<inner::ConstTensorNode>(origin_root->input(1));
+    auto perm_tensornode = origin_root->input(1)->As<inner::ConstTensorNode>();
     MS_EXCEPTION_IF_NULL(perm_tensornode);
     auto perm =
       CheckAndConvertUtils::CheckTensorIntValue(perm_tensornode->format, perm_tensornode->data(), "Transpose");
@@ -521,26 +521,25 @@ class TransposePatternTree : public PatternTree {
       MS_LOG(DEBUG) << "The length of input shape " << input_shape << " and perm " << perm << " is not same";
       return false;
     }
-    std::vector<std::pair<int64_t, int64_t>> exchange_axes;
     auto rank = SizeToLong(input_shape.size());
+    // If the axes which have dimension size greater than 1 keep ascending order in permutation, then this transpose can
+    // be replaced by reshape
+    ShapeValueDType prev_non_one_axis = -1;
     for (size_t i = 0; i < input_shape.size(); ++i) {
       if (perm[i] < -rank || perm[i] >= rank) {
         MS_LOG(DEBUG) << "perm[" << i << "] is " << perm[i] << ", which is out of range[-" << rank << ", " << rank
                       << ")";
         return false;
       }
-      auto perm_i = perm[i] < 0 ? (perm[i] + rank) : perm[i];
-      auto i_v = static_cast<int64_t>(i);
-      if (perm_i != i_v) {
-        (void)exchange_axes.emplace_back(i_v, perm_i);
-      }
-    }
-    // if there is only 1 non-one shape value within the perm indices, then Transpose --> Reshape is ok
-    for (const auto &axes : exchange_axes) {
-      auto l = axes.first < axes.second ? axes.first : axes.second;
-      auto r = axes.first < axes.second ? axes.second : axes.first;
-      if (std::count_if(input_shape.begin() + l, input_shape.begin() + r + 1, [](int64_t s) { return s != 1; }) > 1) {
-        return false;
+      perm[i] = perm[i] < 0 ? (perm[i] + rank) : perm[i];
+      if (input_shape[perm[i]] > 1) {
+        if (perm[i] < prev_non_one_axis) {
+          MS_LOG(DEBUG) << "perm[" << i << "] is axis " << perm[i]
+                        << ", which is greater than the previous non-one axis " << prev_non_one_axis
+                        << ", replace failed";
+          return false;
+        }
+        prev_non_one_axis = perm[i];
       }
     }
     return true;
@@ -629,6 +628,70 @@ class RTTPatternTree : public PatternTree {
     auto attrs_map = PatternTree::SetAttributes(origin_root);
     attrs_map[this->rhs_root()] = {{"format", MakeValue(origin_root->format)}};
     return attrs_map;
+  }
+};
+
+// StridedSlice(A,B,C,D)=Reshape(A,E)
+class StridedSlicePatternTree : public PatternTree {
+ public:
+  explicit StridedSlicePatternTree(const std::string &pattern_str) : PatternTree(pattern_str) {}
+  ~StridedSlicePatternTree() = default;
+
+  std::shared_ptr<ParaMap> UpdateParameters(const inner::NodePtr &origin_root,
+                                            const std::shared_ptr<ParaMap> &para_to_ref) const override {
+    MS_EXCEPTION_IF_NULL(para_to_ref);
+    inner::GraphBuilder gb("");
+    auto out_shape = origin_root->shape;
+    auto out_shape_tensornode = gb.Tensor(out_shape);
+    (*para_to_ref)['E'] = out_shape_tensornode;
+    (void)para_to_ref->erase('B');
+    (void)para_to_ref->erase('C');
+    (void)para_to_ref->erase('D');
+    return para_to_ref;
+  }
+
+ protected:
+  const ShapeVector GetInputVec(const inner::NodePtr &origin_root, size_t input_idx, const std::string &node_name,
+                                const std::string &input_name) const {
+    auto input_node = origin_root->input(input_idx);
+    MS_EXCEPTION_IF_NULL(input_node);
+    MS_EXCEPTION_IF_CHECK_FAIL(input_node->NodeType() == inner::NType::Tensor, "input must be a Tensor");
+    auto input_tensornode = input_node->As<inner::ConstTensorNode>();
+    auto input_vec = CheckAndConvertUtils::CheckTensorIntValue(input_name, input_tensornode->data(), node_name);
+    return input_vec;
+  }
+
+  bool CheckAttributes(const inner::NodePtr &origin_root) const override {
+    auto input_node = origin_root->input(0);
+    MS_EXCEPTION_IF_NULL(input_node);
+    auto input_shape = input_node->shape;
+    const ShapeVector &begin_vec = GetInputVec(origin_root, 1, "StridedSlice", "begin");
+    if (std::any_of(begin_vec.begin(), begin_vec.end(), [](ShapeValueDType i) { return i != 0; })) {
+      return false;
+    }
+    const ShapeVector &end_vec = GetInputVec(origin_root, 2, "StridedSlice", "end");
+    for (size_t i = 0; i < end_vec.size(); i++) {
+      if (end_vec[i] != input_shape[i]) {
+        return false;
+      }
+    }
+    const ShapeVector &strides_vec = GetInputVec(origin_root, 3, "StridedSlice", "strideds");
+    if (std::any_of(strides_vec.begin(), strides_vec.end(), [](ShapeValueDType i) { return i != 1; })) {
+      return false;
+    }
+    auto begin_mask = GetValue<int64_t>(origin_root->attrs().find("begin_mask")->second);
+    auto end_mask = GetValue<int64_t>(origin_root->attrs().find("end_mask")->second);
+    auto ellipsis_mask = GetValue<int64_t>(origin_root->attrs().find("ellipsis_mask")->second);
+    if (begin_mask != 0 || end_mask != 0 || ellipsis_mask != 0) {
+      return false;
+    }
+    auto shrink_axis_mask = GetValue<int64_t>(origin_root->attrs().find("shrink_axis_mask")->second);
+    for (size_t i = 0; i < input_shape.size(); i++) {
+      if ((shrink_axis_mask >> i & 1) != 0 && input_shape[i] != 1) {
+        return false;
+      }
+    }
+    return true;
   }
 };
 
@@ -755,11 +818,12 @@ static std::vector<Expression> expressions = {
   // lite only
   {63, "LayoutTransform(LayoutTransform(A))=A", EXPR_PATTERN(LayoutTransform1PatternTree)},
   {64, "LayoutTransform(LayoutTransform(A))=LayoutTransform(A)", EXPR_PATTERN(LayoutTransform2PatternTree)},
-  // transpose
+  // patterns that can be transformed to reshape
   {65, "Transpose(A,B)=Reshape(A,C)", EXPR_PATTERN(TransposePatternTree)},
-  // reshape
   {66, "Reshape(Reshape(A,B),C)=Reshape(A,C)", EXPR_PATTERN(ReshapePatternTree)},
-  {67, "Transpose(Transpose(Reshape(A,B),C),D)=Reshape(A,E)", EXPR_PATTERN(RTTPatternTree)}};
+  {67, "Transpose(Transpose(Reshape(A,B),C),D)=Reshape(A,E)", EXPR_PATTERN(RTTPatternTree)},
+  {68, "StridedSlice(A,B,C,D)=Reshape(A,E)", EXPR_PATTERN(StridedSlicePatternTree)},
+};
 
 mindspore::HashMap<std::string, std::vector<PatternTreePtr>> GetExpressions() {
   const auto &flags = GraphKernelFlags::GetInstance();
