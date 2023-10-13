@@ -89,10 +89,13 @@ void FloatStatusAddNFusion::ProcessFloatStatusAddN(const FuncGraphPtr &main_grap
   }
 
   // Create broadcast node.
-  InplaceAssignerInfo op_info = SubGraphSignleOutput(addn->input(1));
+  auto floatstatus_kernel = addn->input(1)->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(floatstatus_kernel);
+  InplaceAssignerInfo op_info = SubGraphSignleOutput(floatstatus_kernel);
   auto out_type = GetType(op_info.op_node)->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(out_type);
-  auto broadcast_to_node = CreateCleanCompositeNode(op_info, main_graph, out_type->element()->type_id());
+  auto arg_input = floatstatus_kernel->input(1);
+  auto broadcast_to_node = CreateMemClearNode(op_info, arg_input, main_graph, out_type->element()->type_id());
 
   // Insert extra input(broadcast node output) to composite node, and make elemany inplace-assign to it.
   for (size_t i = 1; i < addn->inputs().size(); i++) {

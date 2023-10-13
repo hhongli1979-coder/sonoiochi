@@ -150,6 +150,7 @@ REG_OP_SYMBOL_BUILDER("Log").SetBuildShape(TransparentShape<1>);
 REG_OP_SYMBOL_BUILDER("Neg").SetBuildShape(TransparentShape<1>);
 REG_OP_SYMBOL_BUILDER("Sqrt").SetBuildShape(TransparentShape<1>);
 REG_OP_SYMBOL_BUILDER("ReLU").SetBuildShape(TransparentShape<1>);
+REG_OP_SYMBOL_BUILDER("Assign").SetBuildShape(TransparentShape<1>);
 REG_OP_SYMBOL_BUILDER("Softmax").SetBuildShape(TransparentShape<1>);
 REG_OP_SYMBOL_BUILDER("BiasAdd").SetBuildShape({DependOn::kShape, DependOn::kNone}, TransparentShape<1>);
 REG_OP_SYMBOL_BUILDER("Pow").SetBuildShape(BinElemwiseShape);
