@@ -49,8 +49,8 @@ class InplaceAssignBuilder : public opt::Pass {
  protected:
   virtual void CorrectKernelBuildInfo(const AnfNodePtr &composite_node,
                                       const std::vector<std::pair<InplaceAssignerInfo, AnfNodePtr>> &inplace_infos);
-  virtual CNodePtr CreateCleanCompositeNode(const InplaceAssignerInfo &op_info, const FuncGraphPtr &main_graph,
-                                            TypeId dst_type);
+  virtual CNodePtr CreateMemClearNode(const InplaceAssignerInfo &op_info, const AnfNodePtr &real_input,
+                                      const FuncGraphPtr &main_graph, TypeId dst_type);
   void CreateAssignNodeAndCorrectReturn(
     const FuncGraphPtr &sub_graph,
     const std::vector<std::pair<InplaceAssignerInfo, AnfNodePtr>> &parameters_infos) const;
