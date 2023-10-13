@@ -142,7 +142,7 @@ struct InterProcessEdgeWithIndex {
   bool operator<(const InterProcessEdgeWithIndex &e) const { return to_string() < e.to_string(); }
 
   std::string to_string() const {
-    return src_label.to_string() + "->" + dst_label.to_string() + "_" + std::to_string(index);
+    return src_label.to_string() + "to" + dst_label.to_string() + "_" + std::to_string(index);
   }
 };
 
