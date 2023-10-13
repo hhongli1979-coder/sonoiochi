@@ -2226,10 +2226,10 @@ bool MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto, const std::
     const auto &graph_proto = model_proto.functions(i);
     FuncGraphPtr graph = GetValueNode<FuncGraphPtr>(anfnode_build_map_[graph_proto.name()]);
     if (!ImportNodesForGraph(graph, graph_proto)) {
-      MS_LOG(ERROR) << "Build funcgraph " << graph_proto.name() << " value node and cnode failed.";
+      MS_LOG(ERROR) << "Build funcgraph " << graph_proto.name() << " value_node and cnode failed.";
       return false;
     } else {
-      MS_LOG(DEBUG) << "Parse pb to build FuncGraph Success! graph: " << graph_build.name();
+      MS_LOG(DEBUG) << "Build FuncGraph Success! graph: " << graph_build.name();
     }
   }
   TrytoBuildCNodeAbstract();

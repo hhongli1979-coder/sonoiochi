@@ -531,6 +531,10 @@ bool CommunicationOpFusion::DoFusion(const FuncGraphPtr &func_graph, const Commu
 
 bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
+  auto disable = common::GetEnv("MS_DEV_DISABLE_COMM_FUSION");
+  if (disable == "1") {
+    return false;
+  }
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto threshold = parallel_context->dp_fusion_threshold_mb();
