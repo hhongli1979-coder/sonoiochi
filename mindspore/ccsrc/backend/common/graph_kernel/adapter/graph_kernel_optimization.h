@@ -20,6 +20,7 @@
 #include "include/backend/kernel_graph.h"
 #include "include/backend/optimizer/optimizer.h"
 #include "include/backend/optimizer/pass_manager.h"
+#include "backend/common/graph_kernel/graph_kernel_flags.h"
 
 namespace mindspore::graphkernel {
 using opt::PassManagerPtr;
@@ -48,6 +49,8 @@ class GraphKernelOptimizer {
   bool is_gpu{false};
   bool is_ascend{false};
   bool is_cpu{false};
+  unsigned int dynamic_shape_fusion_enable{OptLevel_MAX};
+  unsigned int dynamic_shape_fusion_disable{OptLevel_MAX};
 };
 
 BACKEND_EXPORT void GraphKernelOptimize(const KernelGraphPtr &kernel_graph);

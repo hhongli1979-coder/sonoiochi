@@ -238,13 +238,30 @@ void AtomicCleanInserter::InsertAtomicClean(const FuncGraphPtr &main_graph, cons
                                             const FuncGraphManagerPtr &mng) {
   auto origin_composite_node = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(origin_composite_node);
-
+  auto sub_graph = GetCNodeFuncGraph(origin_composite_node);
+  MS_EXCEPTION_IF_NULL(sub_graph);
   // Create broadcast node.
   std::vector<std::pair<InplaceAssignerInfo, AnfNodePtr>> info_and_inplace_assignee_addr;
   for (auto atomic_add_info : atomic_add_infos) {
     auto out_type = GetType(atomic_add_info.op_node)->cast<TensorTypePtr>();
     MS_EXCEPTION_IF_NULL(out_type);
-    auto broadcast_to_node = CreateCleanCompositeNode(atomic_add_info, main_graph, out_type->element()->type_id());
+    auto reducesum_input = atomic_add_info.op_node->input(1);
+    auto representative_input = reducesum_input;
+    while (!representative_input->isa<Parameter>()) {
+      auto cnode = representative_input->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      representative_input = cnode->input(1);
+    }
+    auto params = sub_graph->parameters();
+    size_t i = 0;
+    for (; i < params.size(); i++) {
+      if (params[i] == representative_input) {
+        break;
+      }
+    }
+    MS_EXCEPTION_IF_CHECK_FAIL(i < params.size(), "must find param_input in parameters");
+    auto arg_input = origin_composite_node->input(i + 1);
+    auto broadcast_to_node = CreateMemClearNode(atomic_add_info, arg_input, main_graph, out_type->element()->type_id());
     (void)info_and_inplace_assignee_addr.emplace_back(atomic_add_info, broadcast_to_node);
   }
 

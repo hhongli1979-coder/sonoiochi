@@ -177,6 +177,7 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() const {
   auto pm = std::make_shared<GraphKernelPassManager>(4, "highlevelopt2");
 
   auto &flags = GraphKernelFlags::GetInstance();
+  pm->Add(std::make_shared<DynamicShapeCluster>(), dynamic_shape_fusion_enable, is_cpu || is_gpu);
   // Auto recompute according to local memory burst.
   auto recompute_lv = GetPassLevelByFlag(flags.recompute_increment_threshold > 0 ||
                                          flags.recompute_peak_threshold > 0 || flags.enable_csr_fusion);
@@ -203,7 +204,6 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() const {
   pm->Add(std::make_shared<UssAtomicAdd>(), OptLevel_1, is_gpu);
   pm->Add(std::make_shared<CsrAtomicAdd>(), OptLevel_1, is_gpu);
 
-  // Replace Assign with InplaceAssign, and replace original output with overridden parameters
   pm->Add(std::make_shared<OptimizeAssign>(), OptLevel_2);
   pm->Add(std::make_shared<ExtendOutputForUpdateState>(), std::min(recompute_lv, OptLevel_2));
   pm->Add(std::make_shared<MergeOutputForUpdateState>(), std::min(recompute_lv, OptLevel_2));
@@ -218,7 +218,8 @@ PassManagerPtr GraphKernelOptimizer::Combine() const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  auto level = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_parallel_fusion);
+  auto parallel_fusion_level = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_parallel_fusion);
+  auto level = std::max(parallel_fusion_level, dynamic_shape_fusion_disable);
   // Atomic-add GraphKernel node may be linked directly to UpdateState, it should be spread before parallel fusion!
   pm->Add(std::make_shared<SpreadUpdateState>(), level);
   pm->Add(std::make_shared<ParallelOpFusion>(target, ParallelConfig(PARALLEL_OPS_LIMIT)), level, is_gpu || is_ascend);
@@ -232,12 +233,9 @@ PassManagerPtr GraphKernelOptimizer::Build() const {
   auto pm = std::make_shared<GraphKernelPassManager>(6, "build");
   pm->Add(std::make_shared<ExtendOutputForUpdateState>(), OptLevel_1);
   // Reduce fake output memory.
-  auto only_static_shape_fusion = GetPassLevelByFlag(!GraphKernelFlags::GetInstance().enable_dynamic_shape_fusion);
-  pm->Add(std::make_shared<ReduceFakeOutMem>(), only_static_shape_fusion);
+  pm->Add(std::make_shared<ReduceFakeOutMem>(), dynamic_shape_fusion_disable);
   // Compile graph kernel nodes, and inline nodes if compile failed.
-  auto enable_dyn_level = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_dynamic_shape_fusion);
-  pm->Add(std::make_shared<DynamicShapeCluster>(), enable_dyn_level, is_cpu || is_gpu);
-  pm->Add(std::make_shared<SymbolEngineBuilder>(), enable_dyn_level, is_cpu || is_gpu);
+  pm->Add(std::make_shared<SymbolEngineBuilder>(), dynamic_shape_fusion_enable, is_cpu || is_gpu);
 #ifdef ENABLE_AKG
   pm->Add(std::make_shared<GraphKernelBuild>(), OptLevel_1);
 #endif
@@ -267,6 +265,8 @@ void GraphKernelOptimizer::Run(const KernelGraphPtr &kernel_graph) {
   is_gpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
   is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
   is_cpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+  dynamic_shape_fusion_disable = GetPassLevelByFlag(!GraphKernelFlags::GetInstance().enable_parallel_fusion);
+  dynamic_shape_fusion_enable = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_parallel_fusion);
 
   auto parent_graph = kernel_graph->parent_graph().lock();
   FuncGraphManagerPtr parent_manager = nullptr;

@@ -17,6 +17,7 @@
 #include "backend/common/graph_kernel/inplace_assign_builder.h"
 #include <algorithm>
 #include <map>
+#include <unordered_set>
 #include <memory>
 #include <set>
 #include <string>
@@ -26,11 +27,14 @@
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/utils.h"
+#include "mindspore/core/ir/functor.h"
 #include "mindspore/core/ops/array_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
 #include "mindspore/core/ops/nn_optimizer_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
 #include "utils/log_adapter.h"
+#include "kernel/framework_utils.h"
+
 
 namespace mindspore::graphkernel {
 namespace {
@@ -118,12 +122,69 @@ void InplaceAssignBuilder::CreateAssignNodeAndCorrectReturn(
   }
 }
 
-CNodePtr InplaceAssignBuilder::CreateCleanCompositeNode(const InplaceAssignerInfo &op_info,
-                                                        const FuncGraphPtr &main_graph, TypeId dst_type) {
+void SetShapeCalcOpBuildInfo(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto input_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 0);
+  kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
+  builder.SetInputsFormat({kOpFormat_DEFAULT});
+  builder.SetInputsDeviceType({input_type});
+  builder.SetOutputsFormat({kOpFormat_DEFAULT});
+  builder.SetOutputsDeviceType({kNumberTypeInt64});
+  builder.SetKernelType(UNKNOWN_KERNEL_TYPE);
+  builder.SetProcessor(kernel::Processor::UNKNOWN);
+  AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), node.get());
+}
+
+class ReduceSumShapeCalc : public ShapeCalcFunctor {
+ public:
+  // cppcheck-suppress unknownMacro
+  DECLARE_SHAPE_CALC("ShapeCalc_ReduceSum", ReduceSumShapeCalc)
+  explicit ReduceSumShapeCalc(bool keep_dims, std::vector<int64_t> axis)
+      : ShapeCalcFunctor("ShapeCalc_ReduceSum"), keep_dims_(keep_dims) {
+    for (auto i : axis) {
+      axis_.insert(i);
+    }
+  }
+  ValuePtr ToValue() const override { return MakeValue(keep_dims_); }
+  void FromValue(const ValuePtr &value) override { keep_dims_ = GetValue<bool>(value); }
+  ShapeArray Calc(const ShapeArray &inputs) const override {
+    auto x_shape = inputs.at(0);
+    ShapeVector out_shape;
+    if (keep_dims_) {
+      for (size_t i = 0; i < x_shape.size(); i++) {
+        if (axis_.find(i) != axis_.end()) {
+          out_shape.push_back(1);
+        } else {
+          out_shape.push_back(x_shape[i]);
+        }
+      }
+    } else {
+      for (size_t i = 0; i < x_shape.size(); i++) {
+        if (axis_.find(i) == axis_.end()) {
+          out_shape.push_back(x_shape[i]);
+        }
+      }
+    }
+    return {out_shape};
+  }
+
+  std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override {
+    auto shape_size = keep_dims_ ? inputs.at(0).size() : inputs.at(0).size() - axis_.size();
+    return {static_cast<int64_t>(shape_size)};
+  }
+
+ protected:
+  std::unordered_set<int64_t> axis_;
+  bool keep_dims_;
+};
+REG_FUNCTOR("ShapeCalc_ReduceSum", ReduceSumShapeCalc);
+
+CNodePtr InplaceAssignBuilder::CreateMemClearNode(const InplaceAssignerInfo &op_info, const AnfNodePtr &real_input,
+                                                  const FuncGraphPtr &main_graph, TypeId dst_type) {
   std::set<TypeId> data_support = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64};
 
   if (!std::any_of(data_support.cbegin(), data_support.cend(), [&dst_type](TypeId type) { return dst_type == type; })) {
-    MS_LOG(EXCEPTION) << "For CreateCleanCompositeNode, the data type: " << TypeIdToString(dst_type, true)
+    MS_LOG(EXCEPTION) << "For CreateMemClearNode, the data type: " << TypeIdToString(dst_type, true)
                       << " is not in supported list: [float16, float32, float64].";
   }
 
@@ -139,37 +200,63 @@ CNodePtr InplaceAssignBuilder::CreateCleanCompositeNode(const InplaceAssignerInf
       CreateScalarTensorValueNode<double>({format, {1}, TypeIdToType(dtype)}, static_cast<double>(0), sizeof(double));
   }
 
-  // Create composite op's sub-graph.
-  auto new_sub_graph = std::make_shared<FuncGraph>();
-
-  AnfNodePtr broadcast_input_node;
+  AnfNodePtr mem_clear_input_node;
   if (dst_type == kNumberTypeFloat16) {
     AnfNodePtrList cast_inputs = {NewValueNode(prim::kPrimCast), value_node};
-    auto cast_node_inner = CreateCNode(cast_inputs, new_sub_graph, {format, {1}, TypeIdToType(dst_type)});
-    SetNodeAttrSafely("dst_type", kFloat32, cast_node_inner);
-    broadcast_input_node = cast_node_inner;
+    auto cast_node = main_graph->NewCNode(cast_inputs);
+    std::vector<TypeId> cast_out_types = {dst_type};
+    std::vector<ShapeVector> cast_out_shapes = {{1}};
+    common::AnfAlgo::SetOutputInferTypeAndShape(cast_out_types, cast_out_shapes, cast_node.get());
+    Callback::Instance()->ResetKernelInfo(cast_node);
+    SetNodeAttrSafely("dst_type", kFloat32, cast_node);
+    mem_clear_input_node = cast_node;
   } else {
-    broadcast_input_node = value_node;
+    mem_clear_input_node = value_node;
   }
 
-  // Create broadcast basic op.
   auto dst_shape_vec = GetShape(op_info.op_node);
-  AnfNodePtrList clean_inputs = {NewValueNode(prim::kPrimBroadcastTo), broadcast_input_node};
-  auto broadcast_to_node_inner =
-    CreateCNode(clean_inputs, new_sub_graph, {format, dst_shape_vec, GetType(op_info.op_node)});
-  SetNodeAttrSafely("shape", MakeValue(GetDeviceShape(op_info.op_node)), broadcast_to_node_inner);
+  AnfNodePtr shape_input = nullptr;
+  if (std::any_of(dst_shape_vec.begin(), dst_shape_vec.end(), [](ShapeValueDType i) { return i == -1; })) {
+    auto keep_dims_value = GetCNodePrimitive(op_info.op_node)->GetAttr("keep_dims");
+    MS_EXCEPTION_IF_NULL(keep_dims_value);
+    auto keep_dims = GetValue<bool>(keep_dims_value);
 
-  // Makeup sub-graph.
-  new_sub_graph->set_output(broadcast_to_node_inner);
-  auto broadcast_to_composite_node = main_graph->NewCNode({NewValueNode(new_sub_graph)});
-  broadcast_to_composite_node->set_abstract(broadcast_to_node_inner->abstract());
-  SetNewKernelInfo(broadcast_to_composite_node, new_sub_graph, {}, {broadcast_to_node_inner});
-  auto graph_attr =
-    GkUtils::ExtractGraphKernelName(TopoSort(new_sub_graph->get_return()), "", "inplace_assign_builder");
-  new_sub_graph->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(graph_attr));
-  new_sub_graph->set_attr("composite_type", MakeValue("inplace_assign_builder"));
+    AnfNodePtrList shape_inputs = {NewValueNode(prim::kPrimShapeCalc), real_input};
+    auto axis_input = op_info.op_node->input(2);
+    auto axis_valuenode = axis_input->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(axis_valuenode);
+    auto axis_tensor = axis_valuenode->value();
+    auto axis = CheckAndConvertUtils::CheckTensorIntValue("axis", axis_tensor, "ReduceSum");
 
-  return broadcast_to_composite_node;
+    auto shape_node = main_graph->NewCNode(shape_inputs);
+    SetNodeAttrSafely("functor", std::make_shared<ReduceSumShapeCalc>(keep_dims, axis), shape_node);
+    SetNodeAttrSafely("value_depend", MakeValue(std::vector<bool>{false}), shape_node);
+    SetNodeAttrSafely(kAttrKernelBackoffWithFailureInfo, MakeValue("ShapeCalc"), shape_node);
+    SetNodeAttrSafely(kAttrKernelBackoffWithFailureType,
+                      MakeValue(static_cast<int32_t>(ExceptionType::DeviceProcessError)), shape_node);
+    std::vector<TypeId> shape_out_types = {kNumberTypeInt64};
+    auto src_shape_vec = GetShape(real_input);
+    auto shape_size = keep_dims ? src_shape_vec.size() : src_shape_vec.size() - axis.size();
+    std::vector<ShapeVector> shape_out_shapes{ShapeVector{static_cast<ShapeValueDType>(shape_size)}};
+    common::AnfAlgo::SetOutputInferTypeAndShape(shape_out_types, shape_out_shapes, shape_node.get());
+    SetShapeCalcOpBuildInfo(shape_node);
+    shape_input = shape_node;
+  } else {
+    auto dst_shape_tensor = std::make_shared<tensor::Tensor>(dst_shape_vec);
+    auto dst_shape_node = NewValueNode(dst_shape_tensor);
+    dst_shape_node->set_abstract(dst_shape_tensor->ToAbstract());
+    auto kernel_info = std::make_shared<device::KernelInfo>();
+    dst_shape_node->set_kernel_info(kernel_info);
+    shape_input = dst_shape_node;
+  }
+  // use dynamic broadcastto op to clear the memory
+  AnfNodePtrList clean_inputs = {NewValueNode(prim::kPrimDynamicBroadcastTo), mem_clear_input_node, shape_input};
+  auto mem_clear_node = main_graph->NewCNode(clean_inputs);
+  std::vector<TypeId> types = {dtype};
+  std::vector<ShapeVector> shapes = {dst_shape_vec};
+  common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, mem_clear_node.get());
+  Callback::Instance()->ResetKernelInfo(mem_clear_node);
+  return mem_clear_node;
 }
 
 void InplaceAssignBuilder::ProcessOriginCNode(
