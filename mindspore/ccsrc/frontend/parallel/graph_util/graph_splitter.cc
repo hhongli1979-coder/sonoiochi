@@ -1635,9 +1635,6 @@ void GraphSplitter::Run() {
   }
   if (mode_ == distributed::DistExecutionMode::kParallelMode) {
     for (const auto &fg : all_fgs_) {
-      if (fg->has_attr(kAttrRankList)) {
-        fg->erase_flag(kAttrRankList);
-      }
       // Add StopGradient operator so that the grad op of Send/Recv will not be generated.
       for (const auto &n : FuncGraph::TopoSort(fg->get_return())) {
         if (IsPrimitiveCNode(n, prim::kPrimRpcSend) || IsPrimitiveCNode(n, prim::kPrimRpcRecv)) {

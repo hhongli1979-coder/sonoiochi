@@ -165,7 +165,7 @@ struct InterProcessOpEdge {
                   [&src_rank_list_str](uint32_t rank) { src_rank_list_str += std::to_string(rank) + "_"; });
     std::for_each(dst_rank_label.rank_list.begin(), dst_rank_label.rank_list.end(),
                   [&dst_rank_list_str](uint32_t rank) { dst_rank_list_str += std::to_string(rank) + "_"; });
-    return src_node->fullname_with_scope() + "_" + src_label.to_string() + "_" + src_rank_list_str + "->" +
+    return src_node->fullname_with_scope() + "_" + src_label.to_string() + "_" + src_rank_list_str + "to" +
            dst_node->fullname_with_scope() + "_" + dst_label.to_string() + "_" + dst_rank_list_str;
   }
 };
@@ -184,7 +184,7 @@ struct InterProcessEdgeWithIndex {
   bool operator<(const InterProcessEdgeWithIndex &e) const { return to_string() < e.to_string(); }
 
   std::string to_string() const {
-    return src_label.to_string() + "->" + dst_label.to_string() + "_" + std::to_string(index);
+    return src_label.to_string() + "to" + dst_label.to_string() + "_" + std::to_string(index);
   }
 };
 

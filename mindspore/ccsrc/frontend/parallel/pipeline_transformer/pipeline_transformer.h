@@ -57,12 +57,14 @@ class PipelineTransformer {
   virtual void CutGraph();
   void LabelGenMaskFusion();
   bool MainGraph();
+  bool MainGraph_MPMD();
   void LabelMicroBatch();
   void ParameterColoring();
   void ElimGraphStage();
   void ModifyParameterList();
 
   void CreateForwardGroup();
+  void CreateMPMDForwardGroup();
   AnfNodePtr GetArgumentsByParameter(const AnfNodePtr &parameter);
   void RemoveMonadNode();
   AnfNodePtr CreateTupleZeroTensor(const AnfNodePtr &node, size_t index);

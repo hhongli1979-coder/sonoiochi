@@ -103,9 +103,85 @@ static void SeparateParamBorder(const std::vector<AnfNodePtr> &nodes, bool send,
   }
 }
 
+bool PipelineTransformer::MainGraph_MPMD() {
+  if (!is_train_) {
+    main_graph_ = root_;
+    return true;
+  }
+  bool find_main_graph = false;
+  for (auto &fg : manager_->func_graphs()) {
+      if(fg->has_attr(kAttrRankList)) {
+      main_graph_ = fg;
+      main_graph_->set_flag(MAIN_GRAPH, true);
+      find_main_graph = true;
+      break;
+      }
+    if (find_main_graph) {
+      break;
+    }
+  }
+  if (!find_main_graph) {
+    MS_LOG(WARNING) << "Can't find main graph, possible reason is can't find virtual dataset.";
+    return false;
+  }
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  bool temp_enable_share_cell_ = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
+  enable_share_cell_ = true;
+  auto value_nodes = main_graph_->value_nodes();
+  for (auto value_pair = value_nodes.cbegin(); value_pair != value_nodes.cend(); ++value_pair) {
+    auto node = (*value_pair).first;
+    if (!IsValueNode<FuncGraph>(node)) {
+      continue;
+    }
+    auto temp_func = GetValueNode<FuncGraphPtr>(node);
+    if(temp_func->ToString().find("mindspore_nn_wrap_cell_wrapper__MicroBatch_construct")!=string::npos) {
+      continue;
+    }
+    shared_cell_ = temp_func;
+    // adapter lazy inline
+    if (temp_enable_share_cell_) {
+      for(auto cr_node:temp_func->value_nodes()) {
+        if(IsValueNode<FuncGraph>(cr_node.first) ){
+          shared_cell_ = GetValueNode<FuncGraphPtr>(cr_node.first);
+          break ;
+        }
+      }
+    }
+
+    auto node_users = manager_->node_users()[node];
+    for (auto &temp_node : main_graph_->nodes()) {
+      if (!temp_node->isa<CNode>()) {
+        continue;
+      }
+
+      auto may_shared_cell_user = temp_node->cast<CNodePtr>();
+      if (may_shared_cell_user && !IsValueNode<FuncGraph>(may_shared_cell_user->input(0))) {
+        continue;
+      }
+
+      if (GetValueNode<FuncGraphPtr>(may_shared_cell_user->input(0)) == temp_func) {
+        shared_cell_users_.push_back(may_shared_cell_user);
+      }
+    }
+    MS_LOG(INFO) << "shared_cell_users_ size is:" << shared_cell_users_.size();
+    return true;
+  }
+  if (shared_cell_ == nullptr) {
+    MS_LOG(WARNING) << "Can't find reused cell, but exist at least a cell marked with lazy_inline.";
+    return false;
+  }
+  return true;
+}
+
 bool PipelineTransformer::MainGraph() {
   if (!is_train_) {
     main_graph_ = root_;
+    return true;
+  }
+  bool use_mpmd = true;
+  if(use_mpmd) {
+    MainGraph_MPMD();
     return true;
   }
   bool find_main_graph = false;
@@ -147,6 +223,7 @@ bool PipelineTransformer::MainGraph() {
         shared_cell_users_.push_back(user);
       }
     }
+    MS_LOG(INFO) << "shared_cell_users_ size" << shared_cell_users_.size();
     return true;
   }
   if (shared_cell_ == nullptr) {
@@ -252,6 +329,7 @@ bool PipelineTransformer::LabelParameterStart(const FuncGraphPtr &graph) {
   for (auto node = orders.cbegin(); node != orders.cend(); ++node) {
     auto cnode = (*node)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
+    MS_LOG(ERROR) << cnode->DebugString();
     auto stage_info = cnode->user_data<NodeStageInfo>();
     if (stage_info != nullptr && stage_info->stage() > 0) {
       continue;
@@ -334,9 +412,19 @@ void PipelineTransformer::LabelMicroBatch() {
   }
   auto graph = enable_share_cell_ ? shared_cell_ : main_graph_;
   MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(ERROR) << graph->ToString();
   if (!LabelParameterStart(graph)) {
     MS_LOG(EXCEPTION) << "Stage 0 should has at least 1 parameter. but got none.";
   }
+
+  bool use_mpmd = true;
+  if (use_mpmd) {
+    shared_cell_users_[0]->cast<CNodePtr>()->AddPrimalAttr(MICRO, MakeValue(SizeToLong(0)));
+    shared_cell_users_[1]->cast<CNodePtr>()->AddPrimalAttr(MICRO, MakeValue(SizeToLong(1)));
+    micro_size_ = shared_cell_users_.size();
+    return;
+  }
+
   MS_EXCEPTION_IF_NULL(virtual_dataset_);
   auto node_user_map = manager_->node_users();
   auto node_users = node_user_map[virtual_dataset_];
@@ -355,6 +443,17 @@ void PipelineTransformer::LabelMicroBatch() {
                    << GetSerialNumberString(
                         GetValue<int64_t>(GetValueNode(node_user.first->cast<CNodePtr>()->input(kIndex2))))
                    << "input, batch axis is " << batch_axis << ", micro size is : " << micro_size;
+      for (auto &fg : manager_->func_graphs()) {
+        for (auto &node : fg->nodes()) {
+          if (IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
+            auto micro = SetMicroBatch(node, micro_size, batch_axis);
+            SetStridedSliceStrategy(node);
+            auto cnode = node->cast<CNodePtr>();
+            BroadCastMicroBatch(cnode, &node_user_map, micro, 0);
+          }
+        }
+      }
+
       for (auto &data_user : data_users) {
         if (!IsPrimitiveCNode(data_user.first, prim::kPrimStridedSlice)) {
           continue;
@@ -372,6 +471,7 @@ void PipelineTransformer::CreateForwardGroup() {
   std::vector<int64_t> rank_list = g_device_manager->GetDeviceListBetweenStage();
   auto dev_list = g_device_manager->CreateDeviceListByRankList(rank_list);
   Group g;
+  MS_LOG(ERROR) << "rank_list:" << rank_list;
   if (g_device_manager->CreateGroup(rank_list, &g) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Create forward communication group between all pipeline stages failed, the rank_list is: "
                       << rank_list;
@@ -438,6 +538,8 @@ void PipelineTransformer::Coloring() {
         for (auto &user_pair : node_users) {
           auto user_node = user_pair.first->cast<CNodePtr>();
           user_node->set_user_data<NodeStageInfo>(std::make_shared<NodeStageInfo>(graph->stage()));
+          MS_LOG(ERROR) << "node:" << node->DebugString() << " stage:" << graph->stage();
+          MS_LOG(ERROR) << "user_node:" << user_node->DebugString();
           auto user_node_graph = user_node->func_graph();
           if (graph->stage() == stage_ && user_node_graph->stage() == -1) {
             user_node_graph->set_stage(graph->stage());
@@ -1043,7 +1145,7 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
   recv->set_user_data<int64_t>(NODE_STAGE, std::make_shared<int64_t>(node_stage));
   recv->set_user_data<Type>(SLICE_DTYPE, shape_type_pair.second);
   recv->set_user_data<Shape>(SLICE_SHAPE, std::make_shared<Shape>(slice_shape));
-
+  MS_LOG(ERROR) << recv->DebugString();
   manager_->SetEdge(use_node, index, recv);
   return recv;
 }
@@ -1142,6 +1244,11 @@ void PipelineTransformer::CutBorderForNode(const FuncGraphPtr &graph, const AnfN
       continue;
     }
     auto user_node_stage = user_stage_info->stage();
+    MS_LOG(ERROR) << "------------------";
+    MS_LOG(ERROR) << stage_;
+    MS_LOG(ERROR) << node_stage;
+    MS_LOG(ERROR) << user_node_stage;
+    MS_LOG(ERROR) << "------------------";
     if (node_stage != stage_ && user_node_stage != stage_) {
       continue;
     }
@@ -1170,6 +1277,7 @@ void PipelineTransformer::CutBorderForNode(const FuncGraphPtr &graph, const AnfN
         send_out.depend->set_user_data<Type>(DTYPE, send_out.type);
         send_out.depend->set_user_data<ValueList>(SHAPE, send_out.shape);
       } else {
+
         if (!receive) {
           if (IsParameterGraph(node)) {
             receive = HandleParameterGraph(node, user_node, node_stage, user_node_stage, micro,
@@ -1179,6 +1287,8 @@ void PipelineTransformer::CutBorderForNode(const FuncGraphPtr &graph, const AnfN
             }
             receive_ops->push_back(receive);
           } else {
+            MS_LOG(ERROR) << node->DebugString();
+            MS_LOG(ERROR) << user_node->DebugString();
             receive = InsertReceive(graph, node, user_node, user_pair.second, user_node_stage, node_stage, micro, node);
             receive_ops->push_back(receive);
           }
@@ -1213,6 +1323,8 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer:
     }
     // Modify for lizard cyclomatic complexity.
     CutBorderForNode(graph, node, &send_ops, &receive_ops);
+    MS_LOG(ERROR) << ToString(send_ops);
+    MS_LOG(ERROR) << ToString(receive_ops);
   }
   RemoveMonadNode();
   return std::make_pair(send_ops, receive_ops);
@@ -1664,10 +1776,13 @@ void PipelineTransformer::CutGraph() {
   auto send_recv_shared_param = HandleSharedParameter();
   auto graph = enable_share_cell_ ? shared_cell_ : main_graph_;
   MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(ERROR) << graph->ToString();
   auto send_recv_cut_border = CutBorder(graph);
   std::vector<AnfNodePtr> send_ops;
   (void)(send_ops.insert(send_ops.end(), send_recv_shared_param.first.begin(), send_recv_shared_param.first.end()));
   (void)(send_ops.insert(send_ops.end(), send_recv_cut_border.first.begin(), send_recv_cut_border.first.end()));
+  MS_LOG(ERROR) << IsLastStage();
+  MS_LOG(ERROR) << enable_share_cell_;
   if (IsLastStage() && !enable_share_cell_) {
     return;
   }
@@ -1701,6 +1816,9 @@ void PipelineTransformer::ElimGraphStage() {
   for (auto &fg : manager_->func_graphs()) {
     fg->set_stage(-1);
     fg->set_segment(-1);
+    if (fg->has_attr(kAttrRankList)) {
+      fg->erase_flag(kAttrRankList);
+    }
   }
 }
 
@@ -1798,6 +1916,7 @@ void PipelineTransformer::ElimParameter() {
     auto new_make_tuple = fg->NewCNode(new_inputs);
     (void)manager_->Replace(make_tuple, new_make_tuple);
   }
+
 }
 
 void PipelineTransformer::ModifyParameterList() {

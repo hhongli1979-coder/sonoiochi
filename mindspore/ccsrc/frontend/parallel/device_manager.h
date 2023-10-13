@@ -47,7 +47,7 @@ extern DeviceManagerPtr g_device_manager;
 
 // This method is used for initializing the global DeviceManager 'g_device_manager',
 // arguments including 'device_num' and 'global_rank'
-bool InitDevice(int64_t device_num, int64_t global_rank, const std::string &backend, const std::vector<int64_t> &stage);
+bool InitDevice(int64_t device_num, int64_t global_rank, const std::string &backend, const std::vector<int64_t> &stage, const std::vector<int64_t> &local_rank_list);
 
 void CheckGlobalDeviceManager();
 

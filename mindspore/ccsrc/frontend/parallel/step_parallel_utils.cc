@@ -1722,7 +1722,7 @@ ParameterMap NodeParameterName(const CNodePtr &node, int64_t index, size_t curr_
   return param_names;
 }
 
-Status ParallelInit(size_t rank_id, const size_t devices) {
+Status ParallelInit(size_t rank_id, const size_t devices, const std::vector<int64_t> &local_rank_list) {
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   int32_t split_stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
 
@@ -1737,13 +1737,16 @@ Status ParallelInit(size_t rank_id, const size_t devices) {
   std::string backend;
   if (devices == 0) {
     auto comm_info = GetCommInfo();
-    device_num = comm_info.device_num;
     global_rank = comm_info.global_rank;
+    device_num = comm_info.device_num;
     backend = comm_info.communication_backend;
   } else {
     device_num = devices;
     global_rank = rank_id;
     backend = HCCL_BACKEND;
+  }
+  if (!local_rank_list.empty()) {
+    device_num = local_rank_list.size();
   }
 
   if ((device_num <= 0) || (device_num > MAX_DEVICE_NUM)) {
@@ -1767,11 +1770,14 @@ Status ParallelInit(size_t rank_id, const size_t devices) {
                   << optimizer_weight_shard_size << " should not exceed the device num " << device_num << ".";
     return FAILED;
   }
-
-  if ((global_rank < 0) || (global_rank >= device_num)) {
-    MS_LOG(ERROR) << "The parameter 'global_rank' must be  greater than 0 and less equal 'device num', "
+  int64_t valid_max_global_rank = device_num - 1;
+  if (!local_rank_list.empty()) {
+    valid_max_global_rank = local_rank_list[local_rank_list.size()-1];
+  }
+  if ((global_rank < 0) || (global_rank >valid_max_global_rank)) {
+    MS_LOG(ERROR) << "The parameter 'global_rank' must be  greater than 0 and less equal 'max_global_rank', "
                      "but got the global_rank : "
-                  << global_rank << "and the device_num : " << device_num;
+                  << global_rank << " and the max_global_rank : " << valid_max_global_rank;
     return FAILED;
   }
 
@@ -1789,7 +1795,7 @@ Status ParallelInit(size_t rank_id, const size_t devices) {
     return FAILED;
   }
 
-  if (!InitDevice(device_num, global_rank, backend, stages)) {
+  if (!InitDevice(device_num, global_rank, backend, stages, local_rank_list)) {
     MS_LOG(ERROR) << "Init device failed";
     return FAILED;
   }

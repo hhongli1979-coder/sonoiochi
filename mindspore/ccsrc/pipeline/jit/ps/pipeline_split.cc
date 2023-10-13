@@ -68,6 +68,26 @@ static int64_t GetRank() {
   return global_rank;
 }
 
+std::vector<int64_t> GetFuncGraphRankList(const FuncGraphManagerPtr &manager) {
+  for (auto &fg : manager->func_graphs()) {
+    MS_EXCEPTION_IF_NULL(fg);
+    if (fg->get_attr(kAttrRankList) != nullptr) {
+      auto rank_list = GetValue<std::vector<uint32_t>>(fg->get_attr(kAttrRankList));
+      if (!rank_list.empty()) {
+        MS_LOG(INFO) << "'rank_list' of graph " << fg->ToString() << " is " << rank_list;
+        int64_t begin = rank_list[0];
+        int64_t end = rank_list[rank_list.size()-1];
+        std::vector<int64_t> new_rank_list;
+        for (int64_t i=begin; i<=end; i++) {
+          new_rank_list.emplace_back(i);
+        }
+        return new_rank_list;
+      }
+    }
+  }
+  return {};
+}
+
 static int64_t InferStage(int64_t rank_id, int64_t stage_num, int64_t device_num) {
   if (stage_num == 0) {
     MS_LOG(EXCEPTION) << "stage_num is zero";
@@ -259,10 +279,14 @@ bool PipelineSplit(const ResourcePtr &res) {
     InsertVirtualDataset(root, all_nodes);
   }
   auto global_rank = GetRank();
+  auto local_rank_list = GetFuncGraphRankList(manager);
+
   auto world_group = GetWorldGroup();
   uint32_t world_rank_size = 0;
   int64_t device_num = 0;
-  if (!parallel::ParallelContext::GetInstance()->device_num_is_set()) {
+  if (!local_rank_list.empty()) {
+    device_num = local_rank_list.size();
+  } else if (!parallel::ParallelContext::GetInstance()->device_num_is_set()) {
     if (!CommManager::GetInstance().GetRankSize(world_group, &world_rank_size)) {
       MS_LOG(EXCEPTION) << "Get rank size failed";
     }
@@ -273,62 +297,70 @@ bool PipelineSplit(const ResourcePtr &res) {
   }
 
   if (device_num < 1) {
-    MS_LOG(ERROR) << "For 'PipelineSplit', the argument 'device_num' must be positive, "
-                     "but got the value of device_num: "
-                  << device_num;
-  }
-  if (global_rank < 0) {
-    MS_LOG(ERROR) << "For 'PipelineSplit', the argument 'global_rank' must be nonnegative, "
-                     "but got the value of global_rank: "
-                  << global_rank;
-  }
-  static const auto gen_mask_not_fusion = (common::GetEnv("GENMASK_NOT_FUSION") == "1");
-  auto stage_num = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
-  if (stage_num <= 1) {
-    MS_LOG(INFO) << "The parameter 'stage_num' is: " << stage_num << ". No need Pipeline split.";
-    auto tmp_transformer = std::make_shared<parallel::PipelineTransformer>(manager, 0, root, global_rank, global_rank);
-    if (!tmp_transformer->MainGraph()) {
+      MS_LOG(ERROR) << "For 'PipelineSplit', the argument 'device_num' must be positive, "
+                       "but got the value of device_num: "
+                    << device_num;
+    }
+    if (global_rank < 0) {
+      MS_LOG(ERROR) << "For 'PipelineSplit', the argument 'global_rank' must be nonnegative, "
+                       "but got the value of global_rank: "
+                    << global_rank;
+    }
+    static const auto gen_mask_not_fusion = (common::GetEnv("GENMASK_NOT_FUSION") == "1");
+    auto stage_num = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
+    if (stage_num <= 1) {
+      MS_LOG(INFO) << "The parameter 'stage_num' is: " << stage_num << ". No need Pipeline split.";
+      auto tmp_transformer = std::make_shared<parallel::PipelineTransformer>(manager, 0, root, global_rank, global_rank);
+      if (!tmp_transformer->MainGraph()) {
+        return true;
+      }
+      if (!gen_mask_not_fusion) {
+        tmp_transformer->LabelGenMaskFusion();
+      }
       return true;
     }
-    if (!gen_mask_not_fusion) {
-      tmp_transformer->LabelGenMaskFusion();
+
+    auto local_rank = global_rank;
+    if (!local_rank_list.empty()) {
+      local_rank = local_rank - local_rank_list[0];
     }
+    auto stage = InferStage(local_rank, stage_num, device_num);
+    auto per_stage_rank_num = device_num / stage_num;
+    if (parallel::ParallelInit(global_rank, device_num, local_rank_list) != parallel::SUCCESS) {
+      MS_LOG(EXCEPTION) << "parallel init failed.";
+    }
+
+    auto transformer =
+      std::make_shared<parallel::PipelineTransformer>(manager, stage, root, global_rank, per_stage_rank_num);
+    auto parallel_context = parallel::ParallelContext::GetInstance();
+    if (parallel_context->enable_fold_pipeline()) {
+      MS_LOG(INFO) << "Begin Fold Pipeline Transformer ";
+      transformer =
+        std::make_shared<parallel::FoldPipelineTransformer>(manager, stage, root, global_rank, per_stage_rank_num);
+    }
+    // step1: Do color graph
+    transformer->Coloring();
+
+    if (!transformer->MainGraph()) {
+      MS_LOG(EXCEPTION) << "Cannot find main graph with virtual_dataset in pipeline parallel";
+    }
+
+    // step2: Do color broadcast
+    transformer->BroadCastColoring();
+    if (!gen_mask_not_fusion) {
+      transformer->LabelGenMaskFusion();
+    }
+    transformer->LabelMicroBatch();
+    // step3: Handle shared parameters
+    transformer->ParameterColoring();
+    // step4: Cut Graph
+    transformer->CutGraph();
+    // step5: Elim Graph stages and no used parameter
+    transformer->ModifyParameterList();
+    transformer->ElimGraphStage();
     return true;
-  }
 
-  auto stage = InferStage(global_rank, stage_num, device_num);
-  auto per_stage_rank_num = device_num / stage_num;
-  if (parallel::ParallelInit() != parallel::SUCCESS) {
-    MS_LOG(EXCEPTION) << "parallel init failed.";
-  }
-  auto transformer =
-    std::make_shared<parallel::PipelineTransformer>(manager, stage, root, global_rank, per_stage_rank_num);
-  auto parallel_context = parallel::ParallelContext::GetInstance();
-  if (parallel_context->enable_fold_pipeline()) {
-    MS_LOG(INFO) << "Begin Fold Pipeline Transformer ";
-    transformer =
-      std::make_shared<parallel::FoldPipelineTransformer>(manager, stage, root, global_rank, per_stage_rank_num);
-  }
-  // step1: Do color graph
-  transformer->Coloring();
-  if (!transformer->MainGraph()) {
-    MS_LOG(EXCEPTION) << "Cannot find main graph with virtual_dataset in pipeline parallel";
-  }
 
-  // step2: Do color broadcast
-  transformer->BroadCastColoring();
-  if (!gen_mask_not_fusion) {
-    transformer->LabelGenMaskFusion();
-  }
-  transformer->LabelMicroBatch();
-  // step3: Handle shared parameters
-  transformer->ParameterColoring();
-  // step4: Cut Graph
-  transformer->CutGraph();
-  // step5: Elim Graph stages and no used parameter
-  transformer->ModifyParameterList();
-  transformer->ElimGraphStage();
-  return true;
 }
 }  // namespace pipeline
 }  // namespace mindspore

@@ -448,7 +448,7 @@ static void Redistribution(const std::pair<AnfNodePtr, int64_t> &node_pair, cons
   }
   MS_EXCEPTION_IF_NULL(next_distribute_operator);
 
-  MS_LOG(DEBUG) << "Redistribution for pre_node: " << pre_cnode->DebugString()
+  MS_LOG(ERROR) << "Redistribution for pre_node: " << pre_cnode->DebugString()
                 << " next_node: " << next_cnode->DebugString();
   // extract tensor layout in and out
   if (distribute_operator->outputs_tensor_info().empty()) {
@@ -1035,6 +1035,14 @@ static bool CheckInsertMirrorOps(const MirrorOps &mirror_ops, const CNodePtr &no
     return false;
   }
 
+  if ((node->inputs().size() == kSingleArgCNodeSize) && AnfNodeIsPrimitive(node->input(1), prim::kPrimVirtualPipelineEnd->name())) {
+    auto virtual_pipeline_end_node = node->input(1)->cast<CNodePtr>();
+    if (AnfNodeIsPrimitive(virtual_pipeline_end_node->input(1), MAKE_TUPLE) || AnfNodeIsPrimitive(virtual_pipeline_end_node->input(1), MAKE_LIST)) {
+      MS_LOG(INFO) << "The mirror for " << GetPrimName(node) << " has handle by make_tuple node";
+      return false;
+    }
+  }
+
   if (mirror_ops.size() != node_size - 1) {
     MS_LOG(EXCEPTION) << "For " << node->fullname_with_scope() << ", the Mirrorops's size is wrong! mirror_ops size is "
                       << mirror_ops.size() << ", node_size is " << (node_size - 1);
@@ -1190,8 +1198,8 @@ static void BackwardCommunication(const FuncGraphPtr &root, const OperatorInfoPt
   MirrorOps mirror_ops = distribute_operator->mirror_ops();
   VirtualDivOp virtual_div_op = distribute_operator->virtual_div_op();
   // insert mirror op
+//  mirror_ops.clear();
   if (!mirror_ops.empty()) {
-    MS_LOG(INFO) << "insert mirror op for " << distribute_operator->name();
     InsertMirrorOps(root, mirror_ops, node);
   }
   // insert virtual div op
@@ -2329,6 +2337,9 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<CNode>()) {
+//      if (IsPrimitiveCNode(node, prim::kPrimVirtualDataset)) {
+//        continue;
+//      }
       auto cnode = node->cast<CNodePtr>();
       if (IsValueNode<FuncGraph>(cnode->input(0))) {
         StepRedistribution(cnode, tensor_redistribution, node_users_map);
@@ -2343,12 +2354,13 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
         distribute_operator = GetDistributeOperator(cnode);
         MS_EXCEPTION_IF_NULL(distribute_operator);
       }
+      MS_LOG(ERROR) <<"distribute_operator:" << distribute_operator->name();
 
       // skip Send Receive
       if (!cnode->HasPrimalAttr(PIPELINE_PARAM)) {
         // insert forward ops
         if (!IsControlFlowNode(cnode)) {
-          InsertForwardOps(distribute_operator, cnode);
+            InsertForwardOps(distribute_operator, cnode);
         }
 
         // insert redistribution ops
@@ -2358,11 +2370,14 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
       if (!IsControlFlowNode(cnode) && (has_backward || IsPynativeParallel())) {
         BackwardCommunication(root, distribute_operator, cnode, sens_loss_pairs);
       }
+
       if (!IsControlFlowNode(cnode)) {
         distribute_operator->ReplaceNodeInputOrAttrs();
       }
     } else if (IsValueNode<Tensor>(node) || IsValueNode<ValueList>(node) || IsValueNode<ValueTuple>(node)) {
-      StepSplitTensor(node, manager);
+//      if (false) {
+        StepSplitTensor(node, manager);
+//      }
     }
   }
   // StepReplace
@@ -2660,7 +2675,8 @@ static void ReorderForPipelineSplit(const FuncGraphPtr &root, const FuncGraphMan
   if (!root->has_flag(BACKWARD) && pipeline_stages > 1) {
     root->set_flag(BACKWARD, true);
     auto parallel_context = parallel::ParallelContext::GetInstance();
-    if (IsTraining(manager)) {
+    bool is_mpmd = true;
+    if (IsTraining(manager) && !is_mpmd) {
       if (parallel_context->enable_fold_pipeline()) {
         MS_LOG(INFO) << "Begin Fold Pipeline Reorder. ";
         FoldPipelineReorder(root);
@@ -3090,19 +3106,23 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     CheckpointStrategy(all_nodes, root);
   }
   // ForwardCommunication BackwardCommunication TensorRedistribution
+  DumpGraph(root, std::string("BeforeParallelCommunication"));
+  MS_LOG(WARNING) << "ParallelCommunication Before";
   ParallelCommunication(root, all_nodes, manager);
+  DumpGraph(root, std::string("AfterParallelCommunication"));
+  MS_LOG(WARNING) << "ParallelCommunication Done";
   if (is_apply_adasum) {
     HandleMirrorInAdaSum(root, &adasum_param_tensor_layout_map);
   }
 
   MicroBatchPostProcess(root, all_nodes);
-
+  MS_LOG(WARNING) << "MicroBatchPostProcess Done";
   auto comm_group = FindCommonMirrorGroup(root);
   StrategyCheckpoint::GetInstance().set_common_mirror_group(comm_group);
   HandleGlobalNormScale(root, manager);
   MoveMicroMirrorOutCallFunc(root);
   DumpGraph(root, std::string(STEP_PARALLEL_END));
-
+  MS_LOG(WARNING) << "DumpGraph Done";
   // step parallel only run once
   root->set_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY, true);
   res->SetResult(pipeline::kStepParallelGraph, root);

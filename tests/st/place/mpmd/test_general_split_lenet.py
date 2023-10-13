@@ -39,7 +39,7 @@ device_target = cluster_args.device_target
 
 
 set_seed(2)
-context.set_context(mode=context.GRAPH_MODE, device_target=device_target, save_graphs=True)
+context.set_context(mode=context.GRAPH_MODE, device_target=device_target, save_graphs=3)
 
 use_origin_pp = False
 use_pp = True

@@ -135,8 +135,9 @@ class Linear(nn.Cell):
         self.l1 = fc_with_initialize(in_channels, 1024)
         self.l2 = fc_with_initialize(1024, out_channels)
         self.relu = nn.ReLU()
-        self.l1.matmul.shard(((2, 2), (1, 2)))
-        self.l2.matmul.shard(((2, 4), (1, 4)))
+        self.l1.matmul.shard(((1, 2), (1, 2)))
+        self.l2.matmul.shard(((1, 2), (1, 2)))
+        self.relu.relu.shard(((1, 1),))
 
         # 局部通信域内使用PP,存在报错。
         self.l1.pipeline_stage = 0
