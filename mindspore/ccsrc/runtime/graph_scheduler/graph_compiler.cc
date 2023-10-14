@@ -87,6 +87,10 @@ bool EnableBackendCompileCache(const FuncGraphPtr &func_graph, const device::Dev
   if (!CompileCacheEnable()) {
     return false;
   }
+  auto disable_cache = common::GetEnv("MS_DEV_DISABLE_BACKEND_COMPILE_CACHE");
+  if (disable_cache == "1") {
+    return false;
+  }
   auto &context = CompileCacheContext::GetInstance();
   if (context.FrontGraph() != func_graph) {
     return false;
