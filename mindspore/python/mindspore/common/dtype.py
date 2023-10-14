@@ -348,7 +348,7 @@ class QuantDtype(enum.Enum):
     """
     An enum for quant datatype, contains `INT1` ~ `INT16`, `UINT1` ~ `UINT16`.
 
-    `QuantDtype` is defined in `dtype.py <https://gitee.com/mindspore/mindspore/tree/master/mindspore/python/mindspore/
+    `QuantDtype` is defined in `dtype.py <https://gitee.com/mindspore/mindspore/tree/r2.2/mindspore/python/mindspore/
     common/dtype.py>`_, use command below to import:
 
     .. code-block::
@@ -357,7 +357,7 @@ class QuantDtype(enum.Enum):
 
     Tutorial Examples:
         - `Quantization algorithm in Golden Stick
-          <https://www.mindspore.cn/golden_stick/docs/en/master/quantization/slb.html
+          <https://www.mindspore.cn/golden_stick/docs/en/r0.3/quantization/slb.html
           #applying-the-quantization-algorithm>`_
     """
     INT1 = 0
