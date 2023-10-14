@@ -303,7 +303,6 @@ std::vector<opt::PassPtr> InitFusions(const std::shared_ptr<ConverterPara> &para
                                     std::make_shared<opt::GLUFusion>(),
                                     std::make_shared<opt::ResizeFusion1>(),
                                     std::make_shared<opt::ResizeFusion2>(),
-                                    std::make_shared<opt::ConstFoldPass>(param->fmk_type, param->train_model),
                                     std::make_shared<opt::AffineFusion>(),
                                     std::make_shared<opt::AffineActivationFusion>(),
                                     std::make_shared<opt::ConvConvFusion>(),
@@ -333,6 +332,10 @@ std::vector<opt::PassPtr> InitFusions(const std::shared_ptr<ConverterPara> &para
 }
 
 int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param) {
+  if (!RunOptimizerPass(old_graph, {"ToNCHWFormat", "DecreaseTransposeAlgo"})) {
+    MS_LOG(ERROR) << "Run ToNCHWFormat pass failed";
+    return RET_ERROR;
+  }
   auto status = MarkTrainOp(old_graph);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "MarkTrainOp failed.";
@@ -377,6 +380,10 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const std::shared
       MS_LOG(ERROR) << pass->name() << " running failed.";
       return RET_ERROR;
     }
+  }
+  if (!RunOptimizerPass(old_graph, {"ToNHWCFormat", "DecreaseTransposeAlgo"})) {
+    MS_LOG(ERROR) << "Run ToNHWCFormat pass failed";
+    return RET_ERROR;
   }
   return RET_OK;
 }

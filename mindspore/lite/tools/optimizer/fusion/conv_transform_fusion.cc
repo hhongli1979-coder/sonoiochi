@@ -81,36 +81,15 @@ void GenerateNewWeightConv2DTranspose(float *dst_weight, const float *scale_weig
   if (group <= 0 || kernel_num <= 0) {
     return;
   }
-  MS_ASSERT(weight_tensor->data_c() != nullptr);
-  auto weight_data = reinterpret_cast<float *>(weight_tensor->data_c());
-  auto cin_group = weight_tensor->shape()[0] / group;
-  int64_t area_size = weight_tensor->shape()[kNHWC_H] * weight_tensor->shape()[kNHWC_W];
-  for (int64_t k = 0; k < cin_group; ++k) {
-    for (int64_t j = 0; j < area_size; j++) {
-      for (int64_t i = 0; i < kernel_num; ++i) {
-        dst_weight[i + j * kernel_num + k * area_size * kernel_num] =
-          weight_data[i + j * kernel_num + k * area_size * kernel_num] * scale_weight[i];
-      }
-    }
-  }
-}
-
-// this function should replace GenerateNewWeightConv2DTranspose after all fusions support NCHW
-void GenerateNewWeightConv2DTranspose_NCHW(float *dst_weight, const float *scale_weight,
-                                           const tensor::TensorPtr &weight_tensor, int64_t group, int kernel_num) {
-  MS_ASSERT(dst_weight != nullptr && scale_weight != nullptr && weight_tensor != nullptr);
-  if (group <= 0 || kernel_num <= 0) {
-    return;
-  }
   auto cin_group = weight_tensor->shape()[0] / group;
   MS_ASSERT(weight_tensor->data_c() != nullptr);
   auto weight_data = reinterpret_cast<float *>(weight_tensor->data_c());
   int64_t area_size = weight_tensor->shape()[kNHWC_H] * weight_tensor->shape()[kNHWC_W];
   for (int64_t k = 0; k < cin_group; ++k) {
-    for (int64_t i = 0; i < kernel_num; ++i) {   // output channel num -> C
-      for (int64_t j = 0; j < area_size; j++) {  // HW
-        dst_weight[i * area_size + j + k * area_size * kernel_num] =
-          weight_data[i * area_size + j + k * area_size * kernel_num] * scale_weight[i];
+    for (int64_t j = 0; j < kernel_num; ++j) {   // output channel num -> C
+      for (int64_t i = 0; i < area_size; i++) {  // HW
+        dst_weight[i + j * area_size + k * area_size * kernel_num] =
+          weight_data[i + j * area_size + k * area_size * kernel_num] * scale_weight[j];
       }
     }
   }
@@ -122,7 +101,7 @@ const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, co
   if (func_graph == nullptr || node == nullptr) {
     return nullptr;
   }
-  // transform node means scale,bn
+  // transform node means scale, bn
   auto transform_node = node->cast<CNodePtr>();
   if (transform_node == nullptr || transform_node->size() < kInputSizeTwo) {
     return nullptr;
@@ -142,7 +121,7 @@ const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, co
   if (!AdjustActivationType(conv_node, transform_node)) {
     return nullptr;
   }
-  auto abstr = transform_node->abstract();
+  auto abstract = transform_node->abstract();
   int kernel_nums = static_cast<int>(GetOutChannels(conv_node));
   if (kernel_nums <= 0) {
     MS_LOG(INFO) << "Unsupported conv node, " << conv_node->DebugString();
@@ -173,7 +152,7 @@ const AnfNodePtr ConvTransformFusion::Process(const FuncGraphPtr &func_graph, co
   }
   delete[] trans_bias;
   delete[] trans_scale;
-  pre_node->set_abstract(abstr);
+  pre_node->set_abstract(abstract);
   return pre_node;
 }
 
@@ -355,11 +334,7 @@ int ConvTransformFusion::CalNewWeightTensor(const CNodePtr &conv_node, const ten
     auto conv2d_prim_c = conv2d_prim->GetPrim();
     MS_ASSERT(conv2d_prim_c != nullptr);
     auto group = conv2d_prim_c->GetAttr(ops::kGroup) == nullptr ? 1 : conv2d_prim->get_group();
-    if (!nchw_format_) {
-      GenerateNewWeightConv2DTranspose(tmp_weight_data, trans_scale, weight_tensor, group, kernel_num);
-    } else {
-      GenerateNewWeightConv2DTranspose_NCHW(tmp_weight_data, trans_scale, weight_tensor, group, kernel_num);
-    }
+    GenerateNewWeightConv2DTranspose(tmp_weight_data, trans_scale, weight_tensor, group, kernel_num);
   }
   auto ret = memcpy_s(weight_data, weight_tensor->Size(), tmp_weight_data, data_size);
   delete[] tmp_weight_data;

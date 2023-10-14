@@ -27,6 +27,13 @@
 
 namespace mindspore {
 namespace opt {
+/* fuse prelu into one operator
+ *      tensor   const_data:slope
+ *       \  \     /                         tensor
+ *        \   mul               ====>         |
+ *         \   /                            PRelu
+ *          max
+ */
 class PReluFusion : public LitePatternProcessPass {
  public:
   explicit PReluFusion(const std::string &name = "PReluFusion", bool multigraph = true)
