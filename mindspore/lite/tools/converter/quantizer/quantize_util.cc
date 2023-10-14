@@ -34,7 +34,6 @@
 #include "tools/common/tensor_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "ops/fusion/mat_mul_fusion.h"
-#include "ops/batch_matmul.h"
 #include "ops/fusion/conv2d_transpose_fusion.h"
 #include "ops/gather.h"
 #include "ops/op_utils.h"
@@ -539,7 +538,7 @@ int GetPreferredDim(const CNodePtr &cnode, int input_index, const std::vector<in
   auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
   CHECK_NULL_RETURN(primitive);
   if (primitive->name() == ops::kNameMatMulFusion || primitive->name() == ops::kNameMatMul ||
-      primitive->name() == ops::kNameBatchMatMul) {
+      primitive->name() == mindspore::kBatchMatMulOpName) {
     return GetMatMulPreferredDim(primitive, input_index, dims);
   } else if (primitive->name() == ops::kNameConv2dTransposeFusion) {
     return GetDeConvPreferredDim(primitive, dims);

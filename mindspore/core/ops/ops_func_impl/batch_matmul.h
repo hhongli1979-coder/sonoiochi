@@ -16,26 +16,19 @@
 
 #ifndef MINDSPORE_CORE_OPS_BATCH_MATMUL_H_
 #define MINDSPORE_CORE_OPS_BATCH_MATMUL_H_
-#include <memory>
+
+#include <set>
 #include <vector>
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
-#include "ops/mat_mul.h"
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameBatchMatMul = "BatchMatMul";
-
-/// \brief Computes matrix multiplication between two tensors by batch.
-/// Refer to Python API @ref mindspore.ops.BatchMatmul for more details.
-class MIND_API BatchMatMul : public MatMul {
+class MIND_API BatchMatMulFuncImpl : public OpFuncImpl {
  public:
-  MIND_API_BASE_MEMBER(BatchMatMul);
-  /// \brief Constructor.
-  BatchMatMul() : MatMul(kNameBatchMatMul) { InitIOName({"x1", "x2"}, {"output"}); }
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
-MIND_API abstract::AbstractBasePtr BatchMatmulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                    const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

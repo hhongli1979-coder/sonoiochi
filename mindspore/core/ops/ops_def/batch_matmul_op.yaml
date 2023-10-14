@@ -1,0 +1,19 @@
+batch_matmul:
+    args:
+        x:
+            dtype: tensor
+        y:
+            dtype: tensor
+        transpose_a:
+            dtype: bool
+            init: False
+        transpose_b:
+            dtype: bool
+            init: False
+    returns:
+        output:
+            dtype: tensor
+    function:
+        name: batch_matmul
+    class:
+        name: BatchMatMul

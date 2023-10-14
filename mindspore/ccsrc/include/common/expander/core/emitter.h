@@ -28,10 +28,10 @@
 #include "include/common/utils/utils.h"
 #include "ir/func_graph.h"
 #include "ir/functor.h"
+#include "ops/arithmetic_op_name.h"
 #include "ops/array_op_name.h"
 #include "ops/comparison_op_name.h"
 #include "ops/framework_op_name.h"
-#include "ops/arithmetic_op_name.h"
 #include "ops/math_ops.h"
 #include "ops/sequence_ops.h"
 #include "ops/shape_calc.h"
@@ -97,6 +97,7 @@ class COMMON_EXPORT Emitter {
   NodePtr Pow(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kPowOpName, lhs, rhs); }
   NodePtr MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a = false, bool transpose_b = false);
   NodePtr BatchMatMul(const NodePtr &a, const NodePtr &b, bool transpose_a = false, bool transpose_b = false);
+  NodePtr BatchMatMul(const NodePtr &a, const NodePtr &b, const NodePtr &transpose_a, const NodePtr &transpose_b);
   NodePtr Maximum(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kMaximumOpName, lhs, rhs); }
   NodePtr Minimum(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kMinimumOpName, lhs, rhs); }
   NodePtr FloorDiv(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit("FloorDiv", lhs, rhs); }

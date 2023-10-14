@@ -16,11 +16,11 @@
 #include <unordered_set>
 
 #include "frontend/expander/bprop/bprop_irbuilder.h"
-#include "include/common/utils/utils.h"
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
-#include "utils/ms_context.h"
+#include "include/common/utils/utils.h"
 #include "ir/functor.h"
 #include "ops/math_ops.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::expander::bprop {
 NodePtrList AddnGradFunc(BpropIRBuilder *ib) {
@@ -1869,28 +1869,41 @@ REG_BPROP_BUILDER("Einsum").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
-REG_BPROP_BUILDER("BatchMatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
-  auto ta = GetValue<bool>(ib->GetAttr("transpose_a"));
-  auto tb = GetValue<bool>(ib->GetAttr("transpose_b"));
+REG_BPROP_BUILDER("BatchMatMul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex3);
+  auto ta = ib->GetInput(kIndex2);
+  auto tb = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto true_value_node = ib->Value(true);
+  auto false_value_node = ib->Value(false);
 
-  NodePtr dx;
-  if (ta) {
-    dx = ib->BatchMatMul(w, dout, tb, true);
-  } else {
-    dx = ib->BatchMatMul(dout, w, false, !tb);
-  }
+  // control flow for dx
+  auto dx_true_branch = [&dout, &w, &true_value_node, &tb](Emitter *e) -> NodePtrList {
+    auto ret = e->BatchMatMul(w, dout, tb, true_value_node);
+    return {ret};
+  };
+  auto dx_false_branch = [&dout, &w, &false_value_node, &tb](Emitter *e) -> NodePtrList {
+    auto ret = e->BatchMatMul(dout, w, false_value_node, e->Emit("BoolNot", {tb}));
+    return {ret};
+  };
+  auto cond_out_dx = ib->Conditional(ta, dx_true_branch, dx_false_branch);
+  auto dx = ib->TensorGetItem(cond_out_dx, 0);
 
-  NodePtr dw;
-  if (tb) {
-    dw = ib->BatchMatMul(dout, x, true, ta);
-  } else {
-    dw = ib->BatchMatMul(x, dout, !ta, false);
-  }
+  // control flow for dw
+  auto dw_true_branch = [&dout, &x, &true_value_node, &ta](Emitter *e) -> NodePtrList {
+    auto ret = e->BatchMatMul(dout, x, true_value_node, ta);
+    return {ret};
+  };
+  auto dw_false_branch = [&x, &dout, &ta, &false_value_node](Emitter *e) -> NodePtrList {
+    auto ret = e->BatchMatMul(x, dout, e->Emit("BoolNot", {ta}), false_value_node);
+    return {ret};
+  };
+  auto cond_out_dw = ib->Conditional(tb, dw_true_branch, dw_false_branch);
+  auto dw = ib->TensorGetItem(cond_out_dw, 0);
 
-  return BinopGradCommon(ib, x, w, dx, dw, 2);
+  auto reduce = BinopGradCommon(ib, x, w, dx, dw, 2);
+  return {reduce[0], reduce[1], ib->OutZeros(ta), ib->OutZeros(tb)};
 });
 
 REG_BPROP_BUILDER("Eps").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);

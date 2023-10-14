@@ -20,18 +20,18 @@
 #include <functional>
 #include <unordered_set>
 #include <utility>
-#include "ops/sequence_ops.h"
-#include "ops/math_ops.h"
-#include "ops/array_ops.h"
-#include "ops/framework_ops.h"
 #include "include/common/utils/convert_utils.h"
 #include "ir/functor.h"
+#include "ir/primitive.h"
+#include "ops/array_ops.h"
+#include "ops/framework_ops.h"
+#include "ops/math_ops.h"
+#include "ops/op_def.h"
 #include "ops/primitive_c.h"
+#include "ops/sequence_ops.h"
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
-#include "ops/op_def.h"
-#include "ir/primitive.h"
 
 namespace mindspore {
 namespace expander {
@@ -203,6 +203,12 @@ NodePtr Emitter::BatchMatMul(const NodePtr &a, const NodePtr &b, bool transpose_
                             {"adj_x2", MakeValue(transpose_b)},
                             {"transpose_a", MakeValue(transpose_a)},
                             {"transpose_b", MakeValue(transpose_b)}});
+}
+
+NodePtr Emitter::BatchMatMul(const NodePtr &a, const NodePtr &b, const NodePtr &transpose_a,
+                             const NodePtr &transpose_b) {
+  auto [lhs, rhs] = UnifyDtype2(a, b);
+  return Emit(prim::kPrimBatchMatMul->name(), {lhs, rhs, transpose_a, transpose_b});
 }
 
 NodePtr Emitter::Transpose(const NodePtr &node, const NodePtr &perm) {

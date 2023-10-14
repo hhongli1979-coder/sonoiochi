@@ -23,7 +23,6 @@
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/quantizer/quantize_util.h"
-#include "ops/batch_matmul.h"
 #include "ops/op_name.h"
 #include "ops/op_utils.h"
 #include "nnacl/op_base.h"
@@ -92,8 +91,7 @@ STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
     dst_prim = mat_mul.GetPrim();
     value_node->set_value(dst_prim);
   } else if (cnode->size() == kInputSizeWithoutBias) {
-    ops::BatchMatMul mat_mul;
-    dst_prim = mat_mul.GetPrim();
+    dst_prim = prim::kPrimBatchMatMul;
     value_node->set_value(dst_prim);
   } else {
     auto func_graph = cnode->func_graph();
@@ -109,8 +107,7 @@ STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
     auto x1_input = cnode->input(kInputX1Idx);
     auto x2_input = cnode->input(kInputX2Idx);
     auto bias_input = cnode->input(kInputBiasIdx);
-    ops::BatchMatMul batch_mat_mul;
-    dst_prim = batch_mat_mul.GetPrim();
+    dst_prim = prim::kPrimBatchMatMul;
     auto batch_matmul = NewCNode(cnode, dst_prim, {x1_input, x2_input}, cnode->abstract()->Clone(),
                                  cnode->fullname_with_scope() + "_batch_matmul");
     if (batch_matmul == nullptr) {
