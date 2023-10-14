@@ -15,15 +15,14 @@
  */
 
 #include "plugin/device/gpu/kernel/math/matmul_gpu_kernel.h"
-#include <map>
 #include <algorithm>
-#include <utility>
+#include <map>
 #include <memory>
-#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
-#include "ops/batch_matmul.h"
+#include <utility>
 #include "ops/math_op_name.h"
-#include "utils/ms_context.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "plugin/device/gpu/kernel/math/matmul/matmul_wrapper.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace kernel {

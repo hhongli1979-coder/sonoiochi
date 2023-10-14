@@ -284,10 +284,9 @@ def get_add_n_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(P.MatMul)
-@vmap_rules_getters.register(P.BatchMatMul)
+@vmap_rules_getters.register("MatMul")
 def get_matmul_vmap_rule(prim, axis_size):
-    """VmapRule for `*MatMul` operation."""
+    """VmapRule for `MatMul` operation."""
     if isinstance(prim, str):
         prim = Primitive(prim)
         transpose_a = False
@@ -308,6 +307,27 @@ def get_matmul_vmap_rule(prim, axis_size):
         b = _bdim_at_front(b, b_dim, axis_size)
 
         out = batch_matmul(a, b)
+        return out, 0
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register("BatchMatMul")
+def get_batch_matmul_vmap_rule(prim, axis_size):
+    """VmapRule for `BatchMatMul` operation."""
+    def vmap_rule(a_bdim, b_bdim, ta_bdim, tb_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, a_bdim, b_bdim, ta_bdim, tb_bdim)
+        if is_all_none:
+            return result
+
+        a, a_dim = a_bdim
+        b, b_dim = b_bdim
+        ta, _ = ta_bdim
+        tb, _ = tb_bdim
+        a = _bdim_at_front(a, a_dim, axis_size)
+        b = _bdim_at_front(b, b_dim, axis_size)
+
+        out = prim(a, b, ta, tb)
         return out, 0
 
     return vmap_rule
