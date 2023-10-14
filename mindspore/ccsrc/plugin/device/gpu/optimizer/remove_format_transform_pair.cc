@@ -66,6 +66,8 @@ const AnfNodePtr RemoveFormatTransformPair::Process(const FuncGraphPtr &graph, c
                      "transpose, can't remove this transpose pair.";
     return nullptr;
   }
+  MS_EXCEPTION_IF_NULL(perm1);
+  MS_EXCEPTION_IF_NULL(perm2);
   auto perm1 = common::AnfAlgo::GetInputNode(transpose1, 1);
   auto perm2 = common::AnfAlgo::GetInputNode(transpose2, 1);
   auto perm1_node = perm1->cast<ValueNodePtr>();
