@@ -638,12 +638,12 @@ class PipelineCell(Cell):
         >>> net = LeNet5()
         >>> net = nn.PipelineCell(net, 4)
     """
-    def __init__(self, network, micro_size):
+    def __init__(self, network, micro_size, outputs_aggr="add"):
         super(PipelineCell, self).__init__(auto_prefix=False)
         self.network = network
         self.micro_inputs = nn.CellList()
         self.micro_size = micro_size
-        self.add_list = []
+        self.aggr_list = []
         if not isinstance(network, Cell):
             raise TypeError("For 'PipelineCell', the argument 'network' must cell type, "
                             "but got the type : {}.".format(type(network)))
@@ -653,12 +653,18 @@ class PipelineCell(Cell):
         if micro_size <= 0:
             raise ValueError("For 'PipelineCell', the argument 'micro_size' must be large than 0, "
                              "but got {}.".format(micro_size))
+        self._get_attr_from_cell(network)
+
+        aggr_methods={
+            "add": P.Add,
+            "concat": P.Concat
+        }
         for i in range(micro_size):
             micro_input = _MicroBatch(micro_size)
             self.micro_inputs.append(micro_input)
-            self.add = P.Add().add_prim_attr("pipeline_end", i)
-            self.add_list.append(self.add)
-        self._get_attr_from_cell(network)
+            self.aggr = aggr_methods[outputs_aggr]().add_prim_attr("pipeline_end", i)
+            self.aggr_list.append(self.aggr)
+        
 
     def construct(self, *inputs):
         ret = None
@@ -666,7 +672,7 @@ class PipelineCell(Cell):
             micro_input = self.micro_inputs[i](i, *inputs)
             output = self.network(*micro_input)
             if ret is not None:
-                ret = self.add_list[i](ret, output)
+                ret = self.aggr_list[i]((ret, output))
             else:
                 ret = output
         return ret

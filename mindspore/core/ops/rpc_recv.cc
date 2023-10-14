@@ -33,8 +33,12 @@ AbstractBasePtr RpcRecvInfer(const abstract::AnalysisEnginePtr &, const Primitiv
   if (input_args.empty()) {
     MS_LOG(EXCEPTION) << "The input size of RpcRecv is 0.";
   }
+  if (input_args.size() < static_cast<size_t>(kDim1)) {
+    MS_LOG(EXCEPTION) << "Input number of rpc recv node must be greater than or equal to 1.";
+  }
+
   if (input_args.size() == static_cast<size_t>(kDim1)) {
-    return input_args[kInputIndex0];
+    return input_args[kIndex0]->Clone();
   } else {
     abstract::AbstractTuplePtr rpc_recv_abs = std::make_shared<abstract::AbstractTuple>(input_args);
     MS_EXCEPTION_IF_NULL(rpc_recv_abs);
