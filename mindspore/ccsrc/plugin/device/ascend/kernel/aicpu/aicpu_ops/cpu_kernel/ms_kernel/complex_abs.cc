@@ -26,6 +26,7 @@
 #include "common/kernel_log.h"
 #include "common/status.h"
 #include "utils/kernel_util.h"
+#include "utils/cust_cpu_utils.h"
 
 namespace {
 const std::uint32_t kComplexAbsInputNum{1u};
@@ -88,6 +89,7 @@ inline std::uint32_t ExtraCheckComplexAbs(const CpuKernelContext &ctx) {
 }
 
 inline std::uint32_t ComputeComplexAbs(const CpuKernelContext &ctx) {
+  CUST_AICPU_LOGE(ctx.GetWorkspaceInfo(), "===== cust complexabs log");
   DataType input_type{ctx.Input(0)->GetDataType()};
   switch (input_type) {
     case DT_COMPLEX64:

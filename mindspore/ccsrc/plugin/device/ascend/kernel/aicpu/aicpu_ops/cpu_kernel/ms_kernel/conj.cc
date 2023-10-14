@@ -22,6 +22,7 @@
 #include "cpu_kernel/common/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
+#include "utils/cust_cpu_utils.h"
 
 namespace {
 const uint32_t kOutputNum = 1;
@@ -42,6 +43,7 @@ constexpr int64_t kParallelDataNums = 512 * 1024;
 
 namespace aicpu {
 uint32_t ConjCpuKernel::Compute(CpuKernelContext &ctx) {
+  CUST_AICPU_LOGE(ctx.GetWorkspaceInfo(), "===== cust conj log");
   KERNEL_HANDLE_ERROR(NormalCheck(const_cast<CpuKernelContext &>(ctx), kInputNum, kOutputNum),
                       "[%s] check input and output failed.", kConj);
   DataType dataType = ctx.Input(0)->GetDataType();
