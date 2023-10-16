@@ -66,8 +66,8 @@ class SparseApplyAdagradV2GpuKernelMod : public NativeGpuKernelMod {
 
   void *cuda_stream_{nullptr};
   bool is_null_input_{false};
-  float lr_;
-  float epsilon_;
+  double lr_;
+  double epsilon_;
   bool update_slots_;
   int unit_size_;
   size_t input_elements_;

@@ -37,15 +37,9 @@ bool SparseApplyAdagradV2GpuKernelMod::Init(const std::vector<KernelTensor *> &i
     return false;
   }
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SparseApplyAdagradV2>(primitive_);
-  MS_EXCEPTION_IF_NULL(kernel_ptr);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "SparseApplyAdagradV2 ops failed!";
-    return false;
-  }
-  lr_ = kernel_ptr->get_lr();
-  epsilon_ = kernel_ptr->get_epsilon();
-  update_slots_ = kernel_ptr->get_update_slots();
+  lr_ = GetValue<double>(primitive_->GetAttr(kAttrLr));
+  epsilon_ = GetValue<double>(primitive_->GetAttr(kAttrEpsilon));
+  update_slots_ = GetValue<bool>(primitive_->GetAttr(kAttrUpdateSlots));
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
@@ -69,8 +63,8 @@ int SparseApplyAdagradV2GpuKernelMod::Resize(const std::vector<KernelTensor *> &
     return ret;
   }
 
-  if (input_size_list_.size() != kSparseApplyAdagradV2InputsNum) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' input size must be equal 4 but got " << input_size_list_.size();
+  if (inputs.size() != kSparseApplyAdagradV2InputsNum) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "' input size must be equal 4 but got " << inputs.size();
     return KRET_RESIZE_FAILED;
   }
   std::vector<int64_t> var_shape = inputs[kVarIndex]->GetShapeVector();
@@ -117,7 +111,7 @@ int SparseApplyAdagradV2GpuKernelMod::Resize(const std::vector<KernelTensor *> &
     return KRET_RESIZE_FAILED;
   }
 
-  input_elements_ = input_size_list_[0] / unit_size_;
+  input_elements_ = inputs[0]->size() / unit_size_;
   return ret;
 }
 

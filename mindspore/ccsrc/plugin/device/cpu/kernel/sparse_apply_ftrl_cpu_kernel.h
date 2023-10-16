@@ -47,10 +47,10 @@ class BACKEND_EXPORT FusedSparseFtrlCpuKernelMod : public SparseOptimizerCpuKern
  protected:
   void ResetResource() noexcept;
 
-  float lr_{0.0};
-  float l1_{0.0};
-  float l2_{0.0};
-  float lr_power_{0.0};
+  double lr_{0.0};
+  double l1_{0.0};
+  double l2_{0.0};
+  double lr_power_{0.0};
 
  private:
   template <typename T>
@@ -84,10 +84,10 @@ class BACKEND_EXPORT SparseApplyFtrlCpuKernelMod : public SparseOptimizerCpuKern
  protected:
   void ResetResource() noexcept;
 
-  float lr_{0.0};
-  float l1_{0.0};
-  float l2_{0.0};
-  float lr_power_{0.0};
+  double lr_{0.0};
+  double l1_{0.0};
+  double l2_{0.0};
+  double lr_power_{0.0};
 
  private:
   int64_t batch_rank_{0};

@@ -65,9 +65,9 @@ class SparseApplyRMSPropGpuKernelMod : public NativeGpuKernelMod,
   bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                     const std::vector<KernelTensor *> &outputs);
   void *cuda_stream_{nullptr};
-  float rho_;
-  float momentum_;
-  float epsilon_;
+  double rho_;
+  double momentum_;
+  double epsilon_;
   ShapeVector var_shape_;
   bool is_null_input_{false};
   size_t var_first_dim_size_;

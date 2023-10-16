@@ -42,15 +42,7 @@ bool SparseApplyCenteredRMSPropGpuKernelMod::Init(const std::vector<KernelTensor
                   << kernel_name_;
     return false;
   }
-
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SparseApplyCenteredRMSProp>(primitive_);
-  MS_EXCEPTION_IF_NULL(kernel_ptr);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "SparseApplyCenteredRMSProp ops failed!";
-    return false;
-  }
-  use_locking_ = kernel_ptr->get_use_locking();
-
+  use_locking_ = GetValue<bool>(primitive_->GetAttr(ops::kUseLocking));
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
@@ -72,8 +64,8 @@ int SparseApplyCenteredRMSPropGpuKernelMod::Resize(const std::vector<KernelTenso
   if (ret != 0) {
     return ret;
   }
-  if (input_size_list_.size() != kSparseApplyCenteredRMSPropInputsNum) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' input size must be equal 10 but got " << input_size_list_.size();
+  if (inputs.size() != kSparseApplyCenteredRMSPropInputsNum) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "' input size must be equal 10 but got " << inputs.size();
     return KRET_RESIZE_FAILED;
   }
   std::vector<int64_t> var_shape = inputs[kVarIndex]->GetShapeVector();
@@ -157,7 +149,7 @@ int SparseApplyCenteredRMSPropGpuKernelMod::Resize(const std::vector<KernelTenso
                   << grad_shape[0] << ", and the first dimension value of 'indices': " << indices_size;
     return KRET_RESIZE_FAILED;
   }
-  input_elements_ = input_size_list_[0] / unit_size_;
+  input_elements_ = inputs[0]->size() / unit_size_;
   return ret;
 }
 

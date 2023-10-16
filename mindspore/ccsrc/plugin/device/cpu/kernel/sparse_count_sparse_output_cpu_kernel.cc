@@ -128,9 +128,9 @@ int SparseCountSparseOutputCpuKernelMod::Resize(const std::vector<KernelTensor *
   }
   values_size_ = LongToSize(values_shape_[0]);
   if (ret == KRET_UNKNOWN_OUT_SHAPE) {
-    if (input_size_list_.size() != kSparseCountSparseOutputInputsNum) {
+    if (inputs.size() != kSparseCountSparseOutputInputsNum) {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "', Input size list should be " << kSparseCountSparseOutputInputsNum
-                    << ", but got " << input_size_list_.size() << ".";
+                    << ", but got " << inputs.size() << ".";
       return KRET_RESIZE_FAILED;
     }
     output_size_list_.clear();

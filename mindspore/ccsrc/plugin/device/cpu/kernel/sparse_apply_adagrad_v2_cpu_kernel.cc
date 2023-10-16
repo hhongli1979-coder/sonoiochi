@@ -56,8 +56,8 @@ bool SparseApplyAdagradV2CpuKernelMod::Init(const std::vector<KernelTensor *> &i
                   << ", but got " << inputs.size();
     return false;
   }
-  lr_ = GetValue<float>(primitive_->GetAttr(kAttrLr));
-  epsilon_ = GetValue<float>(primitive_->GetAttr(ops::kEpsilon));
+  lr_ = GetValue<double>(primitive_->GetAttr(kAttrLr));
+  epsilon_ = GetValue<double>(primitive_->GetAttr(ops::kEpsilon));
   update_slots_ = GetValue<bool>(primitive_->GetAttr(ops::kUpdateSlots));
   batch_rank_ = GetValue<int64_t>(primitive_->GetAttr(ops::kBatchRank));
   if (lr_ <= 0) {
@@ -75,7 +75,7 @@ bool SparseApplyAdagradV2CpuKernelMod::Init(const std::vector<KernelTensor *> &i
 }
 
 void SparseApplyAdagradV2CpuKernelMod::ResetResource() noexcept {
-  input_size_list_.clear();
+  // input_size_list_.clear();
   output_size_list_.clear();
   workspace_size_list_.clear();
   indices_data_type_ = kNumberTypeInt32;

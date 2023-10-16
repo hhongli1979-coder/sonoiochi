@@ -128,7 +128,7 @@ bool SparseApplyRMSPropCpuKernelMod::ResizedOutputSize(const std::vector<KernelT
 }
 
 void SparseApplyRMSPropCpuKernelMod::ResetResource() noexcept {
-  input_size_list_.clear();
+  // input_size_list_.clear();
   output_size_list_.clear();
   indices_size_ = 0;
   var_first_dim_size_ = 0;
@@ -154,20 +154,20 @@ int SparseApplyRMSPropCpuKernelMod::Resize(const std::vector<KernelTensor *> &in
 
 bool SparseApplyRMSPropCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                           const std::vector<KernelTensor *> &outputs) {
-  rho_ = GetValue<float>(primitive_->GetAttr(ops::kRho));
+  rho_ = GetValue<double>(primitive_->GetAttr(ops::kRho));
   if (rho_ > 1 || rho_ < 0) {
     MS_EXCEPTION(ValueError) << "For '" << kKernelName
                              << "', the argument rho should be between 0 and 1, but got the value of rho: " << rho_;
     return false;
   }
-  momentum_ = GetValue<float>(primitive_->GetAttr(ops::kMomentum));
+  momentum_ = GetValue<double>(primitive_->GetAttr(ops::kMomentum));
   if (momentum_ < 0) {
     MS_EXCEPTION(ValueError) << "For '" << kKernelName
                              << "', the argument momentum should be no less than 0, but got the value of momentum: "
                              << momentum_;
     return false;
   }
-  epsilon_ = GetValue<float>(primitive_->GetAttr(ops::kEpsilon));
+  epsilon_ = GetValue<double>(primitive_->GetAttr(ops::kEpsilon));
   if (epsilon_ <= 0) {
     MS_EXCEPTION(ValueError) << "For '" << kKernelName
                              << "', the argument momentum should be greater than 0, but got the value of epsilon: "
