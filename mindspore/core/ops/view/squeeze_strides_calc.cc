@@ -39,56 +39,52 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
 
   if (ndims == 0) {
     // 无需变换，直接return
-    if (axis.empty()) {
-      return {};
-    }
     bool is_contiguous = IsContiguous(oldShape, oldStrides);
     auto newStorageInfo = std::make_shared<TensorStorageInfo>(
       oldShape, oldStrides, oldStorageOffset, old_tensor_info->ori_shape, old_tensor_info->ori_strides, is_contiguous);
     return {newStorageInfo};
   }
 
-  // std::vector<bool> seen_dims(ndims, false);
+  std::vector<bool> seen_dims(ndims, false);
 
-  // if (axis.empty()) {
-  //   for (size_t i = 0; i < ndims; i++) {
-  //     seen_dims[i] = true;
-  //   }
-  // } else {
-  //   for (int64_t dim : axis) {
-  //     CheckAndConvertUtils::CheckInRange<int64_t>("element or value of axis", dim, kIncludeLeft, {-ndims, ndims},
-  //                                                 "Squeeze");
-  //     int64_t wrap_dim = DynamicDimWrap(dim, ndims);
-  //     // If shape dims contain unknown dim, ignore it.
-  //     if (oldShape[LongToSize(wrap_dim)] != abstract::Shape::kShapeDimAny) {
-  //       const std::string ith_shape = "input_x.shape[" + std::to_string(wrap_dim) + "]";
-  //       (void)CheckAndConvertUtils::CheckValue<int64_t>(ith_shape, oldShape[LongToSize(wrap_dim)], kEqual,
-  //       kSqueezedDim,
-  //                                                       "Squeeze");
-  //     }
-  //     // 输入的axis有重复
-  //     if (seen_dims[wrap_dim]) {
-  //       MS_LOG(EXCEPTION) << "duplicate dims";
-  //     }
-  //     seen_dims[wrap_dim] = true;
-  //   }
-  // }
+  if (axis.empty()) {
+    for (size_t i = 0; i < ndims; i++) {
+      seen_dims[i] = true;
+    }
+  } else {
+    for (int64_t dim : axis) {
+      CheckAndConvertUtils::CheckInRange<int64_t>("element or value of axis", dim, kIncludeLeft, {-ndims, ndims},
+                                                  "Squeeze");
+      int64_t wrap_dim = DynamicDimWrap(dim, ndims);
+      // // If shape dims contain unknown dim, ignore it.
+      // if (oldShape[LongToSize(wrap_dim)] != abstract::Shape::kShapeDimAny) {
+      //   const std::string ith_shape = "input_x.shape[" + std::to_string(wrap_dim) + "]";
+      //   (void)CheckAndConvertUtils::CheckValue<int64_t>(ith_shape, oldShape[LongToSize(wrap_dim)], kEqual,
+      //   kSqueezedDim,
+      //                                                   "Squeeze");
+      // }
+      // 输入的axis有重复
+      if (seen_dims[wrap_dim]) {
+        MS_LOG(EXCEPTION) << "duplicate dims";
+      }
+      seen_dims[wrap_dim] = true;
+    }
+  }
 
-  // // 开始删除可见维度中维度为1的shape
-  // ShapeVector newShape;
-  // StridesVecotr newStrides;
-  // for (size_t i = 0; i < ndims; i++) {
-  //   if (!seen_dims[i] || oldShape[i] != kSqueezedDim) {
-  //     newShape.push_back(oldShape[i]);
-  //     newStrides.push_back(oldStrides[i]);
-  //   }
-  // }
+  // 开始删除可见维度中维度为1的shape
+  ShapeVector newShape;
+  StridesVecotr newStrides;
+  for (size_t i = 0; i < ndims; i++) {
+    if (!seen_dims[i] || oldShape[i] != kSqueezedDim) {
+      newShape.push_back(oldShape[i]);
+      newStrides.push_back(oldStrides[i]);
+    }
+  }
 
-  // bool is_contiguous = IsContiguous(newShape, newStrides);
-  // auto newStorageInfo = std::make_shared<TensorStorageInfo>(
-  //   newShape, newStrides, oldStorageOffset, old_tensor_info->ori_shape, old_tensor_info->ori_strides, is_contiguous);
-  // return {newStorageInfo};
-  return {};
+  bool is_contiguous = IsContiguous(newShape, newStrides);
+  auto newStorageInfo = std::make_shared<TensorStorageInfo>(
+    newShape, newStrides, oldStorageOffset, old_tensor_info->ori_shape, old_tensor_info->ori_strides, is_contiguous);
+  return {newStorageInfo};
 }
 REG_VIEW_STRIDES_CALC_FUN(Squeeze, SqueezeCalc);
 }  // namespace mindspore::ops
