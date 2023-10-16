@@ -202,9 +202,9 @@ std::vector<PrimitivePtr> GraphKernelExpanderLite::InitOpList() {
     {kAscendDevice, OpLevel_0, prim::kPrimSquaredDifference},
     {kAscendDevice, OpLevel_0, prim::kPrimSquareSumAll},
     {kAscendDevice, OpLevel_1, prim::kPrimSoftsign},
+    {kAllTarget, OpLevel_1, prim::kPrimExpandDims},
+    {kAllTarget, OpLevel_1, prim::kPrimSqueeze},
     // cpu device
-    {kCPUDevice, OpLevel_1, prim::kPrimExpandDims},
-    {kCPUDevice, OpLevel_1, prim::kPrimSqueeze},
     {kCPUDevice, OpLevel_1, prim::kPrimTranspose},
     {kCPUDevice, OpLevel_1, prim::kPrimReshape},
     {kCPUDevice, OpLevel_1, prim::kPrimGather},

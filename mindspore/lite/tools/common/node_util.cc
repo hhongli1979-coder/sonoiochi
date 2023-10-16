@@ -425,5 +425,31 @@ int UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type) {
   abstract_tensor->element()->set_type(TypeIdToType(new_data_type));
   return RET_OK;
 }
+
+CNodePtr NewCNode(const CNodePtr &cnode, const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs,
+                  const abstract::AbstractBasePtr &abstract, const std::string &name) {
+  auto fg = cnode->func_graph();
+  if (fg == nullptr) {
+    MS_LOG(ERROR) << "Failed to NewCNode, funcGraph cannot be nullptr";
+    return nullptr;
+  }
+  auto manager = fg->manager();
+  if (manager == nullptr) {
+    MS_LOG(ERROR) << "Failed to NewCNode, FuncGraph manager cannot be nullptr";
+    return nullptr;
+  }
+  auto new_node = fg->NewCNode(primitive, inputs);
+  if (new_node == nullptr) {
+    MS_LOG(ERROR) << "Failed to create node " << name << " for node " << cnode->fullname_with_scope();
+    return nullptr;
+  }
+  new_node->set_fullname_with_scope(name);
+  for (size_t i = 0; i < inputs.size(); i++) {
+    manager->SetEdge(new_node, i + 1, inputs[i]);
+  }
+  new_node->set_abstract(abstract);
+  return new_node;
+}
+
 }  // namespace lite
 }  // namespace mindspore

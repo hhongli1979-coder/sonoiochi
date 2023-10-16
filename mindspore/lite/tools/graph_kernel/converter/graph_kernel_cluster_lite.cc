@@ -51,8 +51,6 @@ std::vector<PrimitivePtr> GraphKernelClusterLite::GetClusterableOpList() {
     {kAllTarget, OpLevel_0, prim::kPrimRealDiv},
     {kAllTarget, OpLevel_0, prim::kPrimReciprocal},
     {kAllTarget, OpLevel_0, prim::kPrimRsqrt},
-    {kAllTarget, OpLevel_0, prim::kPrimExpandDims},
-    {kAllTarget, OpLevel_0, prim::kPrimSqueeze},
     {kAllTarget, OpLevel_0, prim::kPrimLeakyRelu},
     {kAllTarget, OpLevel_0, prim::kPrimSign},
     {kAllTarget, OpLevel_0, prim::kPrimMod},

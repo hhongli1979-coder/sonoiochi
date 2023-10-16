@@ -28,6 +28,7 @@
 #include "ops/fusion/max_pool_fusion.h"
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
 #include "src/common/log_util.h"
+#include "tools/common/node_util.h"
 
 namespace mindspore {
 namespace lite {
@@ -283,27 +284,7 @@ STATUS PrimitiveMapper::AdjustAttrFormat(const PrimitivePtr &prim, const std::st
 CNodePtr PrimitiveMapper::NewCNode(const CNodePtr &cnode, const PrimitivePtr &primitive,
                                    const std::vector<AnfNodePtr> &inputs, const abstract::AbstractBasePtr &abstract,
                                    const std::string &name) const {
-  auto func_graph = cnode->func_graph();
-  if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "Failed to NewCNode, funcGraph cannot be nullptr";
-    return nullptr;
-  }
-  auto manager = func_graph->manager();
-  if (manager == nullptr) {
-    MS_LOG(ERROR) << "Failed to NewCNode, FuncGraph manager cannot be nullptr";
-    return nullptr;
-  }
-  auto new_node = func_graph->NewCNode(primitive, inputs);
-  if (new_node == nullptr) {
-    MS_LOG(ERROR) << "Failed to create node " << name << " for node " << cnode->fullname_with_scope();
-    return nullptr;
-  }
-  new_node->set_fullname_with_scope(name);
-  for (size_t i = 0; i < inputs.size(); i++) {
-    manager->SetEdge(new_node, i + 1, inputs[i]);
-  }
-  new_node->set_abstract(abstract);
-  return new_node;
+  return lite::NewCNode(cnode, primitive, inputs, abstract, name);
 }
 
 CNodePtr PrimitiveMapper::NewCNode(const CNodePtr &cnode, const PrimitivePtr &primitive,

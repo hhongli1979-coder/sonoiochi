@@ -43,37 +43,12 @@
 namespace mindspore::lite {
 namespace {
 
-CNodePtr NewCNode(const CNodePtr &cnode, const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs,
-                  const abstract::AbstractBasePtr &abstract, const std::string &name) {
-  auto func_graph = cnode->func_graph();
-  if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "Failed to NewCNode, funcGraph cannot be nullptr";
-    return nullptr;
-  }
-  auto manager = func_graph->manager();
-  if (manager == nullptr) {
-    MS_LOG(ERROR) << "Failed to NewCNode, FuncGraph manager cannot be nullptr";
-    return nullptr;
-  }
-  auto new_node = func_graph->NewCNode(primitive, inputs);
-  if (new_node == nullptr) {
-    MS_LOG(ERROR) << "Failed to create node " << name << " for node " << cnode->fullname_with_scope();
-    return nullptr;
-  }
-  new_node->set_fullname_with_scope(name);
-  for (size_t i = 0; i < inputs.size(); i++) {
-    manager->SetEdge(new_node, i + 1, inputs[i]);
-  }
-  new_node->set_abstract(abstract);
-  return new_node;
-}
-
 STATUS AdjustRot90(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool *need_update_manager) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   auto reversev2_op = std::make_shared<ops::ReverseV2>();
   MS_CHECK_TRUE_RET(reversev2_op != nullptr, RET_ERROR);
   auto inputs = cnode->inputs();
-  MS_CHECK_TRUE_RET(inputs.size() == 3, RET_ERROR);
+  MS_CHECK_TRUE_RET(inputs.size() == kInputSize2, RET_ERROR);
   auto primitive_c = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_CHECK_TRUE_RET(primitive_c != nullptr, RET_ERROR);
   auto kernel_ptr = std::dynamic_pointer_cast<Rot90>(primitive_c);
@@ -105,7 +80,7 @@ STATUS AdjustRot90(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool *
 STATUS AdjustRandomUniformLike(const FuncGraphPtr &func_graph, const CNodePtr &cnode, bool *need_update_manager) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   auto &inputs = cnode->inputs();
-  MS_CHECK_TRUE_RET(inputs.size() == 2, RET_ERROR);
+  MS_CHECK_TRUE_RET(inputs.size() == kInputSize1, RET_ERROR);
   auto primitive_c = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_CHECK_TRUE_RET(primitive_c != nullptr, RET_ERROR);
   auto kernel_ptr = std::dynamic_pointer_cast<RandomUniformLike>(primitive_c);
