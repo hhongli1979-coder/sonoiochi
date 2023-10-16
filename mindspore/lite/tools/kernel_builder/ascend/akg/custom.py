@@ -435,8 +435,11 @@ class Reshape(OpInfer):
         self.input_desc[1]["ori_value"] = self.input_desc[1]["value"]
         self.input_desc[1]["value"] = self.output_desc[0]["shape"]
 
+
 class ExpandDimAndSqueeze(Reshape):
+    """ExpandDimAndSqueeze."""
     def copy_axis(self, axis):
+        """copy axis."""
         out_axis = []
         if isinstance(axis, int):
             out_axis.append(axis)
@@ -444,7 +447,9 @@ class ExpandDimAndSqueeze(Reshape):
             out_axis = copy.deepcopy(axis)
         return out_axis
 
+
 class Squeeze(ExpandDimAndSqueeze):
+    """Squeeze."""
     def infer_ori_shape(self):
         axis = self.copy_axis(self.input_desc[1]["value"])
         input_shape = copy_shape(self.input_desc[0]["shape"])
@@ -455,13 +460,16 @@ class Squeeze(ExpandDimAndSqueeze):
             input_shape.pop(idx)
         self.output_desc[0]["ori_shape"] = input_shape
 
+
 class ExpandDim(ExpandDimAndSqueeze):
+    """ExpandDim."""
     def infer_ori_shape(self):
         axis = self.copy_axis(self.input_desc[1]["value"])
         input_shape = copy_shape(self.input_desc[0]["shape"])
         for idx in axis:
             input_shape.insert(idx, 1)
         self.output_desc[0]["ori_shape"] = input_shape
+
 
 class BroadcastTo(OpInfer):
     """BroadcastTo op."""
