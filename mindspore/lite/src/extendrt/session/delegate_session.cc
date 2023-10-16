@@ -146,7 +146,8 @@ Status GraphSinkSession::InitGraphInfo(DelegateGraphInfo *graph_info_ptr, uint32
 
 Status GraphSinkSession::InitGraphInputsOutputs(const FuncGraphPtr &graph, DelegateGraphInfo *graph_info_ptr) {
   auto &info = *graph_info_ptr;
-  std::vector<tensor::TensorPtr> graph_inputs, graph_outputs;
+  std::vector<tensor::TensorPtr> graph_inputs;
+  std::vector<tensor::TensorPtr> graph_outputs;
   {
     std::unique_lock<std::mutex> l(kernel_graph_mutex);
     FuncGraphReuseManager::GetInstance()->GetInOut(config_infos_, &graph_inputs, &graph_outputs, &info.input_names,
