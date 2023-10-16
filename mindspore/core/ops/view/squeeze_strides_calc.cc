@@ -35,7 +35,7 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
   auto oldShape = old_tensor_info->old_shape;
   auto oldStrides = old_tensor_info->old_strides;
   auto oldStorageOffset = old_tensor_info->old_offset;
-  int64_t ndims = oldShape.size();
+  const auto ndims = oldShape.size();
 
   if (ndims == 0) {
     // 无需变换，直接return
@@ -55,18 +55,17 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
     for (int64_t dim : axis) {
       CheckAndConvertUtils::CheckInRange<int64_t>("element or value of axis", dim, kIncludeLeft, {-ndims, ndims},
                                                   "Squeeze");
-      int64_t wrap_dim = DynamicDimWrap(dim, ndims);
-      // // If shape dims contain unknown dim, ignore it.
-      // if (oldShape[LongToSize(wrap_dim)] != abstract::Shape::kShapeDimAny) {
-      //   const std::string ith_shape = "input_x.shape[" + std::to_string(wrap_dim) + "]";
-      //   (void)CheckAndConvertUtils::CheckValue<int64_t>(ith_shape, oldShape[LongToSize(wrap_dim)], kEqual,
-      //   kSqueezedDim,
-      //                                                   "Squeeze");
-      // }
+      const auto wrap_dim = DynamicDimWrap(dim, ndims);
+      // If shape dims contain unknown dim, ignore it.
+      if (oldShape[LongToSize(wrap_dim)] != abstract::Shape::kShapeDimAny) {
+        const std::string ith_shape = "input_x.shape[" + std::to_string(wrap_dim) + "]";
+        (void)CheckAndConvertUtils::CheckValue<int64_t>(ith_shape, oldShape[LongToSize(wrap_dim)], kEqual, kSqueezedDim,
+                                                        "Squeeze");
+      }
       // 输入的axis有重复
-      // if (seen_dims[wrap_dim]) {
-      //   MS_LOG(EXCEPTION) << "duplicate dims";
-      // }
+      if (seen_dims[wrap_dim]) {
+        MS_LOG(EXCEPTION) << "duplicate dims";
+      }
       seen_dims[wrap_dim] = true;
     }
   }
