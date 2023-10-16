@@ -61,6 +61,7 @@
 #include "frontend/optimizer/irpass/mutable_eliminate.h"
 #include "frontend/optimizer/irpass/switch_or_switch_layer_defer_inline.h"
 #include "frontend/optimizer/irpass/call_graph_tuple_transform.h"
+#include "frontend/optimizer/irpass/addn_eliminate.h"
 #include "frontend/optimizer/irpass/recompute_prepare.h"
 #include "frontend/optimizer/irpass/real_op_eliminate.h"
 #include "frontend/optimizer/irpass/convert_tensor_eliminate.h"
@@ -74,6 +75,7 @@
 #include "frontend/optimizer/irpass/bprop_mindir/do_signature_resolve.h"
 #include "frontend/optimizer/irpass/bprop_mindir/resolve_node_resolve.h"
 #include "frontend/optimizer/irpass/bprop_mindir/reslove_primitive_attr.h"
+
 
 namespace mindspore {
 namespace opt {
@@ -240,6 +242,9 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   virtual_dataset_eliminate_ = MakeSubstitution(std::make_shared<VirtualDatasetEliminater>(),
                                                 "virtual_dataset_eliminate", prim::kPrimVirtualDataset);
 
+  // AddN Eliminate
+  addn_eliminater_ = MakeSubstitution(std::make_shared<AddNEliminater>(),
+                                      "addn_eliminater", prim::kPrimAddN);
   // Virtual Output
   virtual_output_eliminate_ =
     MakeSubstitution(std::make_shared<VirtualOutputEliminater>(), "virtual_output_eliminate", prim::kPrimVirtualOutput);

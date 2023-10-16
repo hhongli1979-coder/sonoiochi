@@ -127,6 +127,9 @@ class OptimizeIRPassLib {
   // virtual dataset
   SubstitutionPtr virtual_dataset_eliminate_;
 
+  // Addn
+  SubstitutionPtr addn_eliminater_;
+
   // virtual output
   SubstitutionPtr virtual_output_eliminate_;
 
