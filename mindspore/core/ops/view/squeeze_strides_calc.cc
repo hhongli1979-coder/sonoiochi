@@ -26,25 +26,25 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
   if (CheckInputsNull(inputs, kSqueezeCalcInputsNum) || !inputs[0]->isa<tensor::Tensor>()) {
     return {};
   }
-  // auto tensor = inputs[0]->cast<tensor::TensorPtr>();
-  // MS_EXCEPTION_IF_NULL(tensor);
-  // auto value_str = prim->GetAttr(kAxis);
-  // MS_EXCEPTION_IF_NULL(value_str);
-  // auto axis = GetValue<std::vector<int64_t>>(value_str);
-  // auto old_tensor_info = GetOldTensorInfo(tensor);
-  // auto oldShape = old_tensor_info->old_shape;
-  // auto oldStrides = old_tensor_info->old_strides;
-  // auto oldStorageOffset = old_tensor_info->old_offset;
-  // const auto ndims = oldShape.size();
+  auto tensor = inputs[0]->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto value_str = prim->GetAttr(kAxis);
+  MS_EXCEPTION_IF_NULL(value_str);
+  auto axis = GetValue<std::vector<int64_t>>(value_str);
+  auto old_tensor_info = GetOldTensorInfo(tensor);
+  auto oldShape = old_tensor_info->old_shape;
+  auto oldStrides = old_tensor_info->old_strides;
+  auto oldStorageOffset = old_tensor_info->old_offset;
+  const auto ndims = oldShape.size();
 
-  // if (ndims == 0) {
-  //   // 无需变换，直接return
-  //   bool is_contiguous = IsContiguous(oldShape, oldStrides);
-  //   auto newStorageInfo = std::make_shared<TensorStorageInfo>(
-  //     oldShape, oldStrides, oldStorageOffset, old_tensor_info->ori_shape, old_tensor_info->ori_strides,
-  //     is_contiguous);
-  //   return {newStorageInfo};
-  // }
+  if (ndims == 0) {
+    // 无需变换，直接return
+    bool is_contiguous = IsContiguous(oldShape, oldStrides);
+    auto newStorageInfo = std::make_shared<TensorStorageInfo>(
+      oldShape, oldStrides, oldStorageOffset, old_tensor_info->ori_shape, old_tensor_info->ori_strides,
+      is_contiguous);
+    return {newStorageInfo};
+  }
 
   // std::vector<bool> seen_dims(ndims, false);
 
