@@ -17,11 +17,11 @@
 #include <algorithm>
 #include <numeric>
 #include <vector>
-#include "ops/array_op_name.h"
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
 #include "ir/functor.h"
+#include "ops/array_op_name.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore::expander::bprop {
@@ -603,13 +603,13 @@ NodePtrList BinopGatherDGradCommon(BpropIRBuilder *ib, const std::string &op_nam
 class SortShapeCalc1 : public ShapeCalcFunctor {
  public:
   DECLARE_SHAPE_CALC("ShapeCalc_Sort_1", SortShapeCalc1)
-  explicit SortShapeCalc1(int64_t axis) : ShapeCalcFunctor("ShapeCalc_Sort_1"), axis_(axis) {}
-  ValuePtr ToValue() const override { return MakeValue(axis_); }
-  void FromValue(const ValuePtr &value) override { axis_ = GetValue<int64_t>(value); }
+  ValuePtr ToValue() const override { return nullptr; }
+  void FromValue(const ValuePtr &value) override {}
   ShapeArray Calc(const ShapeArray &inputs) const override {
     auto x_shape = inputs[0];
     auto x_rank = x_shape.size();
-    auto recorrect_axis = NormalizeAxis(axis_, x_rank);
+    auto axis = inputs.at(1)[0];
+    auto recorrect_axis = NormalizeAxis(axis, x_rank);
     ShapeVector transposition;
     ShapeVector invert_perm;
     if (LongToSize(recorrect_axis + 1) == x_rank) {
@@ -634,9 +634,6 @@ class SortShapeCalc1 : public ShapeCalcFunctor {
     auto x_rank = SizeToLong(x.size());
     return {1, x_rank, x_rank};
   }
-
- protected:
-  int64_t axis_{0};
 };
 REG_FUNCTOR("ShapeCalc_Sort_1", SortShapeCalc1);
 
@@ -743,12 +740,13 @@ DEF_PURE_SHAPE_CALC(g_sort_2)
     return {SizeToLong(top_k_input_rank), 2, 1, 1, 1};
   });
 
-REG_BPROP_BUILDER("Sort").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
-  auto axis = GetValue<int64_t>(ib->GetAttr("axis"));
-  auto descending = GetValue<bool>(ib->GetAttr("descending"));
+REG_BPROP_BUILDER("Sort").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
-  auto dout = ib->GetInput(kIndex2);
-  auto res1 = ib->ShapeCalc(std::make_shared<SortShapeCalc1>(axis), {input_x});
+  auto axis = ib->GetInput(kIndex1);
+  auto descending = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+
+  auto res1 = ib->ShapeCalc(std::make_shared<SortShapeCalc1>(), {input_x, axis}, {1});
   auto k = res1[0];
   if (k->abstract()->isa<abstract::AbstractSequence>()) {
     if (k->isa<ValueNode>()) {
@@ -761,10 +759,16 @@ REG_BPROP_BUILDER("Sort").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto transposition = ib->SequenceToTensor(res1[1]);
   auto invert_perm = ib->SequenceToTensor(res1[2]);
   auto dvalue = ib->TupleGetItem(dout, 0);
-  if (!descending) {
-    input_x = ib->Neg(input_x);
-    dvalue = ib->Neg(dvalue);
-  }
+
+  auto true_branch = [&input_x, &dvalue](Emitter *e) -> NodePtrList { return {input_x, dvalue}; };
+  auto false_branch = [&input_x, &dvalue](Emitter *e) -> NodePtrList {
+    auto ret_input = e->Neg(input_x);
+    auto ret_dvalue = e->Neg(dvalue);
+    return {ret_input, ret_dvalue};
+  };
+  auto cond_out = ib->Conditional(descending, true_branch, false_branch);
+  input_x = ib->TupleGetItem(cond_out, 0);
+  dvalue = ib->TupleGetItem(cond_out, 1);
 
   auto top_k_input = ib->Transpose(input_x, transposition);
   auto tmp = ib->Emit("TopK", {top_k_input, k}, {{"sorted", MakeValue(true)}});
@@ -772,9 +776,8 @@ REG_BPROP_BUILDER("Sort").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto res = ib->ShapeCalc(g_sort_2, {indices, top_k_input});
   auto indices_dtype = ib->GetDtype(indices);
   ShapeVector a = {};
-  auto range_flatten_index = ib->Cast(ib->Range(ib->Tensor(0, kInt64), ib->Reshape(ib->SequenceToTensor(res[4]), a),
-                                                ib->Reshape(ib->SequenceToTensor(res[2]), a)),
-                                      indices_dtype);
+  auto range_flatten_index =
+    ib->Cast(ib->Range(ib->Value(0), ib->TupleGetItem(res[4], 0), ib->TupleGetItem(res[2], 0)), indices_dtype);
   range_flatten_index = ib->ExpandDims(range_flatten_index, -1);
   auto ind_2d = ib->Reshape(indices, res[1]);
   auto ind = ib->Reshape(ib->Add(ind_2d, range_flatten_index), {-1});
@@ -783,12 +786,16 @@ REG_BPROP_BUILDER("Sort").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto ind_expand = ib->ExpandDims(ind, -1);
   auto scatter = ib->ScatterNd(ind_expand, ib->Reshape(dvalue, {-1}), res[3]);
   auto out_grad = ib->Reshape(scatter, res[0]);
-  auto dx = ib->Transpose(out_grad, invert_perm);
 
-  if (!descending) {
-    dx = ib->Neg(dx);
-  }
-  return NodePtrList{dx};
+  auto dx = ib->Transpose(out_grad, invert_perm);
+  auto cond_out_dx = ib->Conditional(
+    descending, [&dx](Emitter *e) -> NodePtrList { return {dx}; },
+    [&dx](Emitter *e) -> NodePtrList {
+      auto neg_dx = e->Neg(dx);
+      return {neg_dx};
+    });
+
+  return {ib->TupleGetItem(cond_out_dx, 0), ib->OutZeros(axis), ib->OutZeros(descending)};
 });
 
 REG_BPROP_BUILDER("Identity").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {

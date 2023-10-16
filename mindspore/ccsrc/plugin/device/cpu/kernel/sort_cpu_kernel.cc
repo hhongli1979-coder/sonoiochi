@@ -15,11 +15,10 @@
  */
 #include "plugin/device/cpu/kernel/sort_cpu_kernel.h"
 #include <algorithm>
-#include <utility>
 #include <map>
 #include <memory>
+#include <utility>
 #include "include/common/thread_pool.h"
-#include "mindspore/core/ops/sort.h"
 
 namespace mindspore {
 namespace kernel {
@@ -30,7 +29,6 @@ bool SortCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSortInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSortOutputsNum, kernel_name_);
 
-  descending_ = GetValue<bool>(primitive_->GetAttr(ops::kDescending));
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
