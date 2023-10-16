@@ -34,6 +34,7 @@ from mindspore.rewrite.api.scoped_value import ScopedValue, ValueType
 from mindspore.rewrite.symbol_tree_builder import SymbolTreeBuilder
 from mindspore.rewrite.ast_transformers.flatten_recursive_stmt import FlattenRecursiveStmt
 from mindspore.rewrite.ast_helpers import AstReplacer
+from mindspore.rewrite.parsers.module_parser import ModuleParser
 from ..common import error_str
 
 if sys.version_info >= (3, 9):
@@ -364,24 +365,22 @@ class AssignParser(Parser):
     def process_external_function(stree, func_name, file_path):
         """
         Process external function.
-        Ast of external function defined in specifical file_path will be saved to generate codes.
+        File path where external function is defined will be imported in generated codes.
         """
-        for k, m in sys.modules.items():
-            if k in ("_ast", "ast"):
-                continue
-            if hasattr(m, func_name):
-                func = getattr(m, func_name)
-                if not inspect.isfunction(func):
-                    continue
-                func_source_code_file = inspect.getfile(func)
-                if func_source_code_file != file_path:
-                    continue
-                source_code = inspect.getsource(func)
-                ast_root: ast.Module = ast.parse(source_code)
-                stree.get_external_ast().append(ast_root.body[0])
-                return func, ast_root.body[0]
-        logger.info(f"Cannot get ast of function {func_name} from {file_path}.")
-        return None, None
+        sys.path.append(os.path.dirname(file_path))
+        file_name = os.path.basename(file_path).split('.')[0]
+        curr_module = __import__(file_name)
+        if not hasattr(curr_module, func_name):
+            logger.warning(f"Cannot get ast of function {func_name} from {file_path}.")
+            return None
+        func_inst = getattr(curr_module, func_name)
+        if not inspect.isfunction(func_inst):
+            logger.warning(f"func_name {func_name} is not a function in {file_path}.")
+            return None
+        ModuleParser.save_file_path_to_sys(stree, 0, file_path)
+        stree.get_import_asts().append(ast.ImportFrom(module=file_name, names=[ast.alias(name=func_name, asname=None)],
+                                                      level=0))
+        return func_inst
 
     def _process_internal_function(self, stree: SymbolTree, func_name):
         """Process internal function."""
@@ -453,7 +452,7 @@ class AssignParser(Parser):
                 if not os.path.exists(origin_net_file):
                     raise RuntimeError(f"For MindSpore Rewrite, in assign parser, origin_net_file "
                                        f"{origin_net_file} not exist")
-                func_inst, ast_functiondef = AssignParser.process_external_function(stree, func_name, origin_net_file)
+                func_inst = AssignParser.process_external_function(stree, func_name, origin_net_file)
                 node = Node.inner_create_call_function(func_name, ast_assign, func_name, func_inst, targets,
                                                        call_args, call_kwargs)
             return node

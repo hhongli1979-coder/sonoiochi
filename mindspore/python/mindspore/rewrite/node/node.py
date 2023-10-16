@@ -821,7 +821,7 @@ class Node:
             ValueError: If `node` has multi-outputs while `out_idx` is None or `out_idx` is not offered.
         """
         Validator.check_value_type("node", node, [Node], "Node")
-        Validator.check_int_range(arg_idx, 0, self._args_num, Validator.INC_LEFT, "arg_idx")
+        Validator.check_int_range(arg_idx, 0, self._args_num + self._kwargs_num, Validator.INC_LEFT, "arg_idx")
         if out_idx is None:
             if len(node.get_targets()) != 1:
                 raise RuntimeError("node should has one output when out_idx is not provided")
@@ -843,7 +843,7 @@ class Node:
         Raises:
             ValueError: If `index` is out of range.
         """
-        Validator.check_int_range(index, 0, self._args_num, Validator.INC_LEFT, "index")
+        Validator.check_int_range(index, 0, self._args_num + self._kwargs_num, Validator.INC_LEFT, "index")
         Validator.check_value_type("arg", arg, [ScopedValue, str], "Node")
         if isinstance(arg, str):
             arg = ScopedValue.create_naming_value(arg)
