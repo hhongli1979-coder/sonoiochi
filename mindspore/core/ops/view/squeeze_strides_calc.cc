@@ -41,8 +41,7 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
     // 无需变换，直接return
     bool is_contiguous = IsContiguous(oldShape, oldStrides);
     auto newStorageInfo = std::make_shared<TensorStorageInfo>(
-      oldShape, oldStrides, oldStorageOffset, old_tensor_info->ori_shape, old_tensor_info->ori_strides,
-      is_contiguous);
+      oldShape, oldStrides, oldStorageOffset, old_tensor_info->ori_shape, old_tensor_info->ori_strides, is_contiguous);
     return {newStorageInfo};
   }
 
