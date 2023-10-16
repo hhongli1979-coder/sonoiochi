@@ -128,6 +128,7 @@ from .array_func import (
     broadcast_to,
     unsorted_segment_sum,
     col2im,
+    clone,
     split,
     tensor_split,
     vsplit,

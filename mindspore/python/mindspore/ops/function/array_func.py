@@ -900,6 +900,34 @@ def chunk(input, chunks, axis=0):
     return res
 
 
+def clone(input):
+    """
+    Return the clone of `input` .
+
+    Args:
+        input (Tensor): The input Tensor.
+
+    Returns:
+        Tensor, a clone of `input`.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, ops
+        >>> input = Tensor([[0, 1], [2, 1]], dtype=mindspore.int32)
+        >>> output = ops.clone(input)
+        >>> print(output)
+        [[0 1]
+         [2 1]]
+    """
+    return deepcopy(input)
+
+
 def fills(x, value):
     """
     `fills` is deprecated, please use `ops.fill` instead.
@@ -7734,6 +7762,7 @@ __all__ = [
     'meshgrid',
     'broadcast_to',
     'col2im',
+    'clone',
     'split',
     'tensor_split',
     'vsplit',
