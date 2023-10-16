@@ -46,11 +46,7 @@ bool BiasDropoutAddGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
     return false;
   }
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::BiasDropoutAdd>(primitive_);
-  if (kernel_ptr == nullptr) {
-    MS_LOG(ERROR) << "Cast BiasDropoutAdd failed!";
-    return false;
-  }
+  
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());

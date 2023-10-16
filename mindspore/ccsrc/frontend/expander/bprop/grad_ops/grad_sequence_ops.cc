@@ -85,7 +85,7 @@ REG_BPROP_BUILDER("SequenceSlice").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("SequenceIndex").SetBody(ReturnZeros);
 REG_BPROP_BUILDER("InSequence").SetBody(ReturnZeros);
 REG_BPROP_BUILDER("tuple_equal").SetBody(ReturnZeros);
-REG_BPROP_BUILDER("list_equal").SetBody(ReturnZeros);
+REG_BPROP_BUILDER("ListEqual").SetBody(ReturnZeros);
 REG_BPROP_BUILDER("shape_mul").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
@@ -147,12 +147,12 @@ REG_BPROP_BUILDER("SequenceMax").SetBody(SequenceMaxMinGrad);
 REG_BPROP_BUILDER("SequenceMin").SetBody(SequenceMaxMinGrad);
 REG_BPROP_BUILDER("tuple_le").SetBody(ReturnZeros);
 REG_BPROP_BUILDER("tuple_lt").SetBody(ReturnZeros);
-REG_BPROP_BUILDER("list_le").SetBody(ReturnZeros);
-REG_BPROP_BUILDER("list_lt").SetBody(ReturnZeros);
+REG_BPROP_BUILDER("ListLessEqual").SetBody(ReturnZeros);
+REG_BPROP_BUILDER("ListLessThan").SetBody(ReturnZeros);
 REG_BPROP_BUILDER("tuple_greater_than").SetBody(ReturnZeros);
-REG_BPROP_BUILDER("list_greater_than").SetBody(ReturnZeros);
+REG_BPROP_BUILDER("ListGreaterThan").SetBody(ReturnZeros);
 REG_BPROP_BUILDER("tuple_greater_equal").SetBody(ReturnZeros);
-REG_BPROP_BUILDER("list_greater_equal").SetBody(ReturnZeros);
+REG_BPROP_BUILDER("ListGreaterEqual").SetBody(ReturnZeros);
 REG_BPROP_BUILDER("DictInplaceSetItem").SetBody(ReturnZeros);
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

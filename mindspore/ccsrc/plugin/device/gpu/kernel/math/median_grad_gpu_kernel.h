@@ -78,12 +78,7 @@ class MedianGradGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::MedianGrad>(primitive_);
-    if (kernel_ptr == nullptr) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "' cast Median ops failed!";
-      return false;
-    }
-    if (((inputs.size() != kInputsNum4) && (inputs.size() != kInputsNum3)) || outputs.size() > kMedianOutputsNum) {
+        if (((inputs.size() != kInputsNum4) && (inputs.size() != kInputsNum3)) || outputs.size() > kMedianOutputsNum) {
       MS_LOG(ERROR) << kernel_name_ << ": input size should be 4 or 3"
                     << "but get " << inputs.size() << " and output size should be 1, but get " << outputs.size();
       return false;

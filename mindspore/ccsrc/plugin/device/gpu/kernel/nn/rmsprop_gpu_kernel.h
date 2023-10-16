@@ -160,7 +160,7 @@ class RMSPropGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::ApplyRMSProp>(primitive_);
+    
 
     batch_rank_ = kernel_ptr->get_batch_rank();
     if (kernel_name_ == "ApplyCenteredRMSProp") {

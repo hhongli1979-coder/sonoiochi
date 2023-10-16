@@ -20,7 +20,6 @@
 
 #include "mindapi/src/helper.h"
 #include "mindspore/core/ops/sequence_ops.h"
-#include "ops/list_greater.h"
 #include "ops/op_utils.h"
 #include "ops/tuple_greater.h"
 #include "utils/check_convert_utils.h"
@@ -123,13 +122,9 @@ class SequenceGreaterEqualInfer : public abstract::OpInferBase {
 };
 
 MIND_API_OPERATOR_IMPL(tuple_greater_than, BaseOperator);
-MIND_API_OPERATOR_IMPL(list_greater_than, BaseOperator);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(tuple_greater_than, prim::kPrimTupleGreaterThan, SequenceGreaterThanInfer, false);
-REGISTER_PRIMITIVE_OP_INFER_IMPL(list_greater_than, prim::kPrimListGreaterThan, SequenceGreaterThanInfer, false);
 
 MIND_API_OPERATOR_IMPL(tuple_greater_equal, BaseOperator);
-MIND_API_OPERATOR_IMPL(list_greater_equal, BaseOperator);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(tuple_greater_equal, prim::kPrimTupleGreaterEqual, SequenceGreaterEqualInfer, false);
-REGISTER_PRIMITIVE_OP_INFER_IMPL(list_greater_equal, prim::kPrimListGreaterEqual, SequenceGreaterEqualInfer, false);
 }  // namespace ops
 }  // namespace mindspore

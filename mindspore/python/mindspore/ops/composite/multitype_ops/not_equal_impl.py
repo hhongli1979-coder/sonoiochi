@@ -18,6 +18,7 @@
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.composite import base
 from mindspore.ops import functional as F
+from mindspore.ops.auto_generate.gen_ops_def import list_equal
 
 
 not_equal = base.MultitypeFuncGraph("not_equal", True)
@@ -174,7 +175,7 @@ def _not_euqal_list(x, y):
     Returns:
        bool, if x and y are not equal by element return true, else return false.
    """
-    return not F.list_equal(x, y)
+    return not list_equal(x, y)
 
 
 @not_equal.register("Tuple", "None")

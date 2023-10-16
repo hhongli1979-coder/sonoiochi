@@ -94,8 +94,8 @@ const std::vector<conv3dtransPair> &Conv3dTransposeFwdGpuKernelMod::GetFuncList(
 
 bool Conv3dTransposeFwdGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                           const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Conv3DTranspose>(primitive_);
-  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
+  
+  
 
   InitResource();
 
@@ -126,8 +126,8 @@ bool Conv3dTransposeFwdGpuKernelMod::Init(const std::vector<KernelTensor *> &inp
 
 int Conv3dTransposeFwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
                                            const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Conv3DTranspose>(primitive_);
-  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
+  
+  
   int ret = KRET_OK;
   if ((ret = KernelMod::Resize(inputs, outputs)) != 0) {
     return ret;

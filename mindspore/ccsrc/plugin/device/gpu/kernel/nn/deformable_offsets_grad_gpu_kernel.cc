@@ -88,11 +88,7 @@ bool DeformableOffsetsGradGpuKernelMod::Init(const std::vector<KernelTensor *> &
     return false;
   }
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::DeformableOffsetsGrad>(primitive_);
-  if (kernel_ptr == nullptr) {
-    MS_LOG(ERROR) << "Cast DeformableOffsetsGrad failed!";
-    return false;
-  }
+  
   data_format_ = kernel_ptr->get_format();
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);

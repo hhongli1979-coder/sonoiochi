@@ -30,8 +30,6 @@ constexpr int kInputsNum = 2;
 constexpr int kOutputsNum = 1;
 constexpr auto kTupleLe = "tuple_le";
 constexpr auto kTupleLt = "tuple_lt";
-constexpr auto kListLe = "list_le";
-constexpr auto kListLt = "list_lt";
 }  // namespace
 
 template <typename T, typename S>
@@ -123,8 +121,8 @@ bool SequenceLessCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &i
       &SequenceLessCpuKernelMod::LaunchKernel<x_type, y_type> \
   }
 
-const std::vector<std::pair<KernelAttr, SequenceLessCpuKernelMod::KernelRunFunc>>
-  &SequenceLessCpuKernelMod::GetFuncList() const {
+const std::vector<std::pair<KernelAttr, SequenceLessCpuKernelMod::KernelRunFunc>> &
+SequenceLessCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, SequenceLessCpuKernelMod::KernelRunFunc>> func_list = {
     ADD_KERNEL(Float64, Float32, double, float), ADD_KERNEL(Float64, Float64, double, double),
     ADD_KERNEL(Float64, Int32, double, int),     ADD_KERNEL(Float64, Int64, double, int64_t),
@@ -144,7 +142,7 @@ const std::vector<std::pair<KernelAttr, SequenceLessCpuKernelMod::KernelRunFunc>
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, tuple_le, SequenceLessCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, tuple_lt, SequenceLessCpuKernelMod);
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, list_le, SequenceLessCpuKernelMod);
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, list_lt, SequenceLessCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ListLessEqual, SequenceLessCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ListLessThan, SequenceLessCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

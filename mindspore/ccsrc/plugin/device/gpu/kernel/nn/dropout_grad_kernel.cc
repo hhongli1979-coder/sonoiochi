@@ -28,11 +28,7 @@ constexpr size_t kDropoutGradOutputNum = 1;
 
 bool DropoutGradBwdGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                       const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::DropoutGrad>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast DropoutGrad ops failed!";
-    return false;
-  }
+  
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kDropoutGradInputNum, kernel_ptr->name());
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kDropoutGradOutputNum, kernel_ptr->name());
 

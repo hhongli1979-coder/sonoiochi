@@ -44,9 +44,9 @@ bool ApplyAdamWithAmsgradGpuKernelMod::Init(const std::vector<KernelTensor *> &i
                   << outputs.size();
     return false;
   }
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::ApplyAdamWithAmsgrad>(primitive_);
+
   batch_rank_ = kernel_ptr->get_batch_rank();
-  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
+
   beta1_ = kernel_ptr->get_beta1();
   beta2_ = kernel_ptr->get_beta2();
   epsilon_ = kernel_ptr->get_epsilon();

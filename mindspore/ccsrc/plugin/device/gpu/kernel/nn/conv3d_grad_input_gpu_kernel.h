@@ -104,11 +104,7 @@ class Conv3dGradInputGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::Conv3DBackpropInput>(primitive_);
-    if (kernel_ptr == nullptr) {
-      MS_EXCEPTION(ValueError)
-        << "For primitive[Conv3DBackpropInput], cast op from BaseOperator to Conv3DBackpropInput failed.";
-    }
+    
 
     InitResource();
 
@@ -127,11 +123,7 @@ class Conv3dGradInputGpuKernelMod : public NativeGpuKernelMod {
   }
 
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::Conv3DBackpropInput>(primitive_);
-    if (kernel_ptr == nullptr) {
-      MS_EXCEPTION(ValueError)
-        << "For primitive[Conv3DBackpropInput], cast op from BaseOperator to Conv3DBackpropInput failed.";
-    }
+    
     int ret = KernelMod::Resize(inputs, outputs);
     if (ret != KRET_OK) {
       return ret;

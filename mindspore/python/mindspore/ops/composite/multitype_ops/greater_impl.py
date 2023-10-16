@@ -18,7 +18,9 @@
 from mindspore.ops.composite import base
 from mindspore.ops import functional as F
 from mindspore.ops.operations import _inner_ops as inner
-from ...operations._sequence_ops import tuple_greater_than, list_greater_than
+from ...operations._sequence_ops import tuple_greater_than
+from mindspore.ops.auto_generate.gen_ops_def import list_greater_than
+
 
 # greater is a metafuncgraph object which will determine if two objects are greater according to input type
 # using ".register" decorator
@@ -101,4 +103,4 @@ def _greater_than_list(x, y):
     Returns:
        bool, if x > y return true in python logic, x <= y return false.
    """
-    return list_greater_than()(x, y)
+    return list_greater_than(x, y)

@@ -25,7 +25,7 @@ constexpr const size_t k1DElementNum = 4;
 
 bool DataFormatVecPermuteGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                             const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::DataFormatVecPermute>(primitive_);
+  
 
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";

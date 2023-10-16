@@ -1,0 +1,11 @@
+#operator list_greater_than
+list_greater_than:
+  args:
+    x:
+      dtype: list[any]
+    y:
+      dtype: list[any]
+  returns:
+    output:
+      dtype: bool
+  class:

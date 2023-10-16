@@ -34,7 +34,7 @@ bool InstanceNormGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                       "For 'InstanceNormGpuKernelMod', it create y desc failed");
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&scale_bias_mean_var_desc_),
                                       "For 'InstanceNormGpuKernelMod', it create para desc failed");
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::InstanceNorm>(primitive_);
+  
   batch_rank_ = kernel_ptr->get_batch_rank();
   epsilon_ = kernel_ptr->get_epsilon();
   exp_avg_factor_ = kernel_ptr->get_momentum();

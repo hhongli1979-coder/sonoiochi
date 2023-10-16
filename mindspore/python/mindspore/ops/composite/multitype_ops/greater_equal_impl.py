@@ -17,7 +17,9 @@
 from mindspore.ops.composite import base
 from mindspore.ops import functional as F
 from mindspore.ops.operations import _inner_ops as inner
-from ...operations._sequence_ops import tuple_greater_equal, list_greater_equal
+from ...operations._sequence_ops import tuple_greater_equal
+from mindspore.ops.auto_generate.gen_ops_def import list_greater_equal
+
 
 # greater_equal is a metagraph object which will determine if two objects are greater_equal according to input type
 # using ".register" decorator
@@ -100,4 +102,4 @@ def _greater_equal_list(x, y):
     Returns:
        bool, if x >= y return true in python logic, x < y return false.
    """
-    return list_greater_equal()(x, y)
+    return list_greater_equal(x, y)

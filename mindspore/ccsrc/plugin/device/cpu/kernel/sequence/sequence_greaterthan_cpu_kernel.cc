@@ -89,8 +89,8 @@ bool SequenceGreaterThanCpuKernelMod::LaunchKernel(const std::vector<KernelTenso
       &SequenceGreaterThanCpuKernelMod::LaunchKernel<x_type, y_type> \
   }
 
-const std::vector<std::pair<KernelAttr, SequenceGreaterThanCpuKernelMod::KernelRunFunc>>
-  &SequenceGreaterThanCpuKernelMod::GetFuncList() const {
+const std::vector<std::pair<KernelAttr, SequenceGreaterThanCpuKernelMod::KernelRunFunc>> &
+SequenceGreaterThanCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, SequenceGreaterThanCpuKernelMod::KernelRunFunc>> func_list = {
     ADD_KERNEL(Float32, Float32, float, float), ADD_KERNEL(Float32, Float64, float, double),
     ADD_KERNEL(Float32, Int32, float, int),     ADD_KERNEL(Float32, Int64, float, int64_t),
@@ -108,6 +108,6 @@ const std::vector<std::pair<KernelAttr, SequenceGreaterThanCpuKernelMod::KernelR
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, tuple_greater_than, SequenceGreaterThanCpuKernelMod);
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, list_greater_than, SequenceGreaterThanCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ListGreaterThan, SequenceGreaterThanCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

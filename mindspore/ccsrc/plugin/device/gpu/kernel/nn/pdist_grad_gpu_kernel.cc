@@ -23,7 +23,7 @@ constexpr size_t kOneindex = 1;
 constexpr size_t kTwoindex = 2;
 bool PDistGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                  const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::PdistGrad>(primitive_);
+  
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
     return false;

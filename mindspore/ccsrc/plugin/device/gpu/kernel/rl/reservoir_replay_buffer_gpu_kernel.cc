@@ -34,11 +34,7 @@ ReservoirReplayBufferCreateGpuKernel::~ReservoirReplayBufferCreateGpuKernel() {
 
 bool ReservoirReplayBufferCreateGpuKernel::Init(const std::vector<KernelTensor *> &inputs,
                                                 const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::ReservoirReplayBufferCreate>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast ReservoirReplayBufferCreate ops failed!";
-    return false;
-  }
+  
 
   const std::vector<int64_t> &schema = kernel_ptr->get_schema();
   const int64_t &seed0 = kernel_ptr->get_seed0();
@@ -95,11 +91,7 @@ ReservoirReplayBufferPushGpuKernel::~ReservoirReplayBufferPushGpuKernel() {
 
 bool ReservoirReplayBufferPushGpuKernel::Init(const std::vector<KernelTensor *> &inputs,
                                               const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::ReservoirReplayBufferPush>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast ReservoirReplayBufferPush ops failed!";
-    return false;
-  }
+  
 
   handle_ = kernel_ptr->get_handle();
   reservior_replay_buffer_ = ReservoirReplayBufferFactory::GetInstance().GetByHandle(handle_);
@@ -140,11 +132,7 @@ std::vector<KernelAttr> ReservoirReplayBufferPushGpuKernel::GetOpSupport() {
 
 bool ReservoirReplayBufferSampleGpuKernel::Init(const std::vector<KernelTensor *> &inputs,
                                                 const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::ReservoirReplayBufferSample>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast ReservoirReplayBufferSample ops failed!";
-    return false;
-  }
+  
 
   handle_ = kernel_ptr->get_handle();
   batch_size_ = kernel_ptr->get_batch_size();
@@ -174,11 +162,7 @@ std::vector<KernelAttr> ReservoirReplayBufferSampleGpuKernel::GetOpSupport() {
 
 bool ReservoirReplayBufferDestroyGpuKernel::Init(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::ReservoirReplayBufferDestroy>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "Cast ReservoirReplayBufferDestroy ops failed!";
-    return false;
-  }
+  
 
   handle_ = kernel_ptr->get_handle();
   output_size_list_.push_back(sizeof(handle_));

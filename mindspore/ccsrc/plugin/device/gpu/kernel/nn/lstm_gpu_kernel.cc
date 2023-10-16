@@ -42,11 +42,7 @@ bool LstmGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std
   InitResource();
   cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[kIndex0]->dtype_id()));
   type_size_ = GetTypeByte(TypeIdToType(inputs[kIndex0]->dtype_id()));
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::LSTM>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "Cast LSTM ops failed!";
-    return false;
-  }
+  
   bidirectional_ = kernel_ptr->get_bidirectional();
   input_size_ = kernel_ptr->get_input_size();
   hidden_size_ = kernel_ptr->get_hidden_size();

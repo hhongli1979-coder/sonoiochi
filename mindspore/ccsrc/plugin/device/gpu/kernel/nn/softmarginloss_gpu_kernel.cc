@@ -50,7 +50,7 @@ bool SoftMarginLossGpuKernelMod::Launch(const std::vector<KernelTensor *> &input
 
 bool SoftMarginLossGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                       const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SoftMarginLoss>(primitive_);
+  
 
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
 

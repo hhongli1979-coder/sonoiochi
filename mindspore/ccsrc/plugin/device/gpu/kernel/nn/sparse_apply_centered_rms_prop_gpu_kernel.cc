@@ -43,8 +43,8 @@ bool SparseApplyCenteredRMSPropGpuKernelMod::Init(const std::vector<KernelTensor
     return false;
   }
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SparseApplyCenteredRMSProp>(primitive_);
-  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  
+  
   if (!kernel_ptr) {
     MS_LOG(ERROR) << "SparseApplyCenteredRMSProp ops failed!";
     return false;

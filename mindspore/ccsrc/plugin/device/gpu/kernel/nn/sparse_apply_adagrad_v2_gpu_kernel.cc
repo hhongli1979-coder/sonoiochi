@@ -37,8 +37,8 @@ bool SparseApplyAdagradV2GpuKernelMod::Init(const std::vector<KernelTensor *> &i
     return false;
   }
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SparseApplyAdagradV2>(primitive_);
-  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  
+  
   if (!kernel_ptr) {
     MS_LOG(ERROR) << "SparseApplyAdagradV2 ops failed!";
     return false;

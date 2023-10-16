@@ -44,8 +44,8 @@ bool DeformableOffsetsGpuKernelMod::Launch(const std::vector<KernelTensor *> &in
 
 bool DeformableOffsetsGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::DeformableOffsets>(primitive_);
-  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  
+  
 
   if (inputs.size() != kInputNum || outputs.size() != kOutputNum) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', it should get two inputs and one output, but got " << inputs.size()

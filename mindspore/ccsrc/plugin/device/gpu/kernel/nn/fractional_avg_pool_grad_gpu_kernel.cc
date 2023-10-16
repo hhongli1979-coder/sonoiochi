@@ -79,7 +79,7 @@ bool FractionalAvgPoolGradGpuKernelMod::Launch(const std::vector<KernelTensor *>
 
 bool FractionalAvgPoolGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                              const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::FractionalAvgPoolGrad>(primitive_);
+  
 
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());

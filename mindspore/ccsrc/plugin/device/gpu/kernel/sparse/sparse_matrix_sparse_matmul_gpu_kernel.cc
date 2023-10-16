@@ -46,8 +46,7 @@ bool SparseMatrixSparseMatMulGpuKernelMod::Init(const std::vector<KernelTensor *
 
   cusparseCreateCsrgemm2Info(&info);
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SparseMatrixSparseMatMul>(primitive_);
-  transpose_a = kernel_ptr->get_transpose_a();
+    transpose_a = kernel_ptr->get_transpose_a();
   transpose_b = kernel_ptr->get_transpose_b();
   adjoint_a = kernel_ptr->get_adjoint_a();
   adjoint_b = kernel_ptr->get_adjoint_b();

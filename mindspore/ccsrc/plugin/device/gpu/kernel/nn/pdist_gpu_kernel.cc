@@ -21,7 +21,7 @@ namespace kernel {
 constexpr size_t kColindex = 1;
 constexpr size_t kRowindex = 2;
 bool PDistGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Pdist>(primitive_);
+  
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
     return false;

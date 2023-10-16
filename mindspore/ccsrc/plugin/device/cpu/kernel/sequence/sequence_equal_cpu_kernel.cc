@@ -85,8 +85,8 @@ bool SequenceEqualCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &
       &SequenceEqualCpuKernelMod::LaunchKernel<x_type, y_type> \
   }
 
-const std::vector<std::pair<KernelAttr, SequenceEqualCpuKernelMod::KernelRunFunc>>
-  &SequenceEqualCpuKernelMod::GetFuncList() const {
+const std::vector<std::pair<KernelAttr, SequenceEqualCpuKernelMod::KernelRunFunc>> &
+SequenceEqualCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, SequenceEqualCpuKernelMod::KernelRunFunc>> func_list = {
     ADD_KERNEL(Float32, Float32, float, float), ADD_KERNEL(Float32, Float64, float, double),
     ADD_KERNEL(Float32, Int32, float, int),     ADD_KERNEL(Float32, Int64, float, int64_t),
@@ -104,6 +104,6 @@ const std::vector<std::pair<KernelAttr, SequenceEqualCpuKernelMod::KernelRunFunc
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, tuple_equal, SequenceEqualCpuKernelMod);
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, list_equal, SequenceEqualCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ListEqual, SequenceEqualCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

@@ -22,11 +22,6 @@ namespace mindspore {
 namespace kernel {
 bool MirrorPadGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                  const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::MirrorPad>(primitive_);
-  if (kernel_ptr == nullptr) {
-    MS_LOG(EXCEPTION) << "cast ExtractVolumePatches ops failed!";
-  }
-
   size_t input_num = inputs.size();
   if (input_num != kInputNum) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be 2, but got " << input_num;

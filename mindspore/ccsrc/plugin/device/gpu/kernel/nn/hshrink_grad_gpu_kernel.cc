@@ -37,11 +37,7 @@ bool HShrinkGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
     return false;
   }
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::HShrinkGrad>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "Cast HShrinkGrad ops failed!";
-    return false;
-  }
+  
   lambd_ = kernel_ptr->get_lambd();
 
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
