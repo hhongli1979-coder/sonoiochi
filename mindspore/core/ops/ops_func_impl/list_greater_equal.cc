@@ -14,24 +14,21 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_LIST_LT_H_
-#define MINDSPORE_CORE_OPS_LIST_LT_H_
-#include "mindspore/core/ops/sequence_ops.h"
-
-#include "ops/base_operator.h"
+#include "ops/ops_func_impl/list_greater_equal.h"
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
-/// \brief list less than operation.
-class MIND_API list_lt : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(list_lt);
-  /// \brief Constructor.
-  list_lt() : BaseOperator(kListLtOpName) {}
-  /// \brief Init function.
-  void Init() const {}
-};
+BaseShapePtr ListGreaterEqualFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                  const std::vector<AbstractBasePtr> &input_args) const {
+  return abstract::kNoShape;
+}
+
+TypePtr ListGreaterEqualFuncImpl::InferType(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) const {
+  // Valid types: kBool.
+  return kBool;
+}
 }  // namespace ops
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CORE_OPS_LIST_LT_H_

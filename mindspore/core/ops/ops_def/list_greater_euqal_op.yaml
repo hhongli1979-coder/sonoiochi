@@ -1,0 +1,10 @@
+#operator list_greater_equal
+list_greater_equal:
+  args:
+    x:
+      dtype: list[any]
+    y:
+      dtype: list[any]
+  returns:
+    output:
+      dtype: bool

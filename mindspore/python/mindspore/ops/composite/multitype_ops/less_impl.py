@@ -21,6 +21,8 @@ from mindspore.ops.composite import base
 from mindspore.ops import functional as F
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations import _sequence_ops as _seq
+from mindspore.ops.auto_generate.gen_ops_def import list_less_than
+
 
 # less is a metafuncgraph object which will determine if two objects are less according to input type
 # using ".register" decorator
@@ -103,4 +105,4 @@ def _less_list(x, y):
     Returns:
        bool, if x < y return true in python logic, x >= y return false.
    """
-    return _seq.list_lt()(x, y)
+    return list_less_than(x, y)

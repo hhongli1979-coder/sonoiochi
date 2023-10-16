@@ -30,8 +30,6 @@ constexpr int kInputsNum = 2;
 constexpr int kOutputsNum = 1;
 constexpr auto kTupleLe = "tuple_le";
 constexpr auto kTupleLt = "tuple_lt";
-constexpr auto kListLe = "list_le";
-constexpr auto kListLt = "list_lt";
 }  // namespace
 
 template <typename T, typename S>
@@ -98,8 +96,10 @@ bool SequenceLessCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &i
                                             const std::vector<KernelTensor *> &,
                                             const std::vector<KernelTensor *> &outputs) {
   using InequalityImplFunc = std::function<void(const T *, const S *, bool *, const size_t, const size_t)>;
-  std::unordered_map<std::string, InequalityImplFunc> func_map = {
-    {kTupleLt, LtImpl<T, S>}, {kTupleLe, LeImpl<T, S>}, {kListLt, LtImpl<T, S>}, {kListLe, LeImpl<T, S>}};
+  std::unordered_map<std::string, InequalityImplFunc> func_map = {{kTupleLt, LtImpl<T, S>},
+                                                                  {kTupleLe, LeImpl<T, S>},
+                                                                  {kListLessThanOpName, LtImpl<T, S>},
+                                                                  {kListLessEqualOpName, LeImpl<T, S>}};
   auto iter = func_map.find(kernel_name_);
   if (iter == func_map.end()) {
     MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "' don't support. Only support [Le, Lt]";
@@ -144,7 +144,7 @@ const std::vector<std::pair<KernelAttr, SequenceLessCpuKernelMod::KernelRunFunc>
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, tuple_le, SequenceLessCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, tuple_lt, SequenceLessCpuKernelMod);
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, list_le, SequenceLessCpuKernelMod);
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, list_lt, SequenceLessCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ListLessEqual, SequenceLessCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ListLessThan, SequenceLessCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

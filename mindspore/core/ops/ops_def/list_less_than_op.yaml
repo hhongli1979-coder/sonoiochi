@@ -1,0 +1,10 @@
+#operator list_less_than
+list_less_than:
+  args:
+    x:
+      dtype: list[any]
+    y:
+      dtype: list[any]
+  returns:
+    output:
+      dtype: bool

@@ -1,0 +1,20 @@
+list_less_equal:
+    description: |
+        Support list less equal operation 'less_equal(target)'.
+
+        .. note::
+            This it is only for internal used.
+            This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+        Inputs:
+            - **input_0** ([List]) - The first sequence.
+            - **input_1** ([List]) - The second sequence, dtype and shape should be same as 'input_0'.
+
+        Outputs:
+            A bool value to indicate whether every element in 'input_0' is less equal element in 'input_1' correspondingly.
+
+        Raises:
+            TypeError: The 'input_0' or 'input_1' is not list.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
