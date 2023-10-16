@@ -54,7 +54,7 @@ TypePtr DigammaInferType(const PrimitivePtr &primitive, const std::vector<Abstra
   auto prim_name = primitive->name();
   const int64_t input_num = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   auto input = input_args[0]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input", input, valid_types, prim_name);
   return input;

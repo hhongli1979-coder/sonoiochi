@@ -59,7 +59,7 @@ TypePtr SqrtGradInferType(const PrimitivePtr &primitive, const std::vector<Abstr
   std::map<std::string, TypePtr> types;
   (void)types.emplace("y", input_args[kInputIndex0]->BuildType());
   (void)types.emplace("dy", input_args[kInputIndex1]->BuildType());
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kComplex128, kComplex64};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kComplex128, kComplex64};
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
   return input_args[kInputIndex0]->BuildType();
 }

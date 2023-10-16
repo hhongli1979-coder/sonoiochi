@@ -111,7 +111,7 @@ TypePtr TensorScatterArithmeticInferType(const PrimitivePtr &primitive,
    * Neg do not support int8 and uint8 currently */
   if (prim_name == prim::kPrimTensorScatterDiv->name()) {
     const std::set<TypePtr> tensor_scatter_div_data_type = {kInt16,  kInt32,   kInt64,   kUInt16, kUInt32,
-                                                            kUInt64, kFloat16, kFloat32, kFloat64};
+                                                            kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64};
     return CheckAndConvertUtils::CheckTensorTypeSame(type_dict, tensor_scatter_div_data_type, prim_name);
   }
 

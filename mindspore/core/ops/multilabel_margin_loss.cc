@@ -77,7 +77,7 @@ abstract::TupleShapePtr MultilabelMarginLossInferShape(const PrimitivePtr &primi
 
 TuplePtr MultilabelMarginLossInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
-  const std::set<TypePtr> valid_types1 = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types1 = {kFloat16, kBFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> valid_types2 = {kInt32};
   auto x = input_args[kInputIndex0]->BuildType();
   auto target = input_args[kInputIndex1]->BuildType();

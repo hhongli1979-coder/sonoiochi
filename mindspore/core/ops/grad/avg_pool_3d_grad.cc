@@ -116,12 +116,12 @@ TypePtr AvgPool3DGradInferType(const PrimitivePtr &primitive, const std::vector<
     MS_EXCEPTION_IF_NULL(item);
   }
   auto grad_dtype = input_args.back()->BuildType();
-  std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
   if (is_gpu) {
-    valid_types = {kFloat16, kFloat32, kFloat64};
+    valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   }
   return CheckAndConvertUtils::CheckTensorTypeValid("grad", grad_dtype, valid_types, op_name);
 }

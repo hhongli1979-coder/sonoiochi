@@ -4822,6 +4822,24 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         return Tensor_._offload(self)
 
 
+    def _raw_data(self):
+        r"""
+        Return raw data of tensor.
+
+        Supported Platforms:
+            ``CPU`` ``GPU`` ``Ascend``
+
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> x = ms.Tensor([1, 2, 3], ms.int16)
+            >>> print(x._raw_data())
+            b'\x01\x00\x02\x00\x03\x00'
+        """
+        self._init_check()
+        return Tensor_._raw_data(self)
+
+
 def _vm_compare(*args):
     """Implement `vm_compare` for tensor."""
     if args:

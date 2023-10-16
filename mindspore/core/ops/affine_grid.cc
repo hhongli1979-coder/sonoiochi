@@ -128,7 +128,7 @@ TypePtr AffineGridInferType(const PrimitivePtr &prim, const std::vector<Abstract
   CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, kInputIndex0);
   auto theta_type = input_args[kInputIndex0]->BuildType();
   MS_EXCEPTION_IF_NULL(theta_type);
-  const std::set<TypePtr> theta_valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> theta_valid_types = {kFloat16, kBFloat16, kFloat32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("theta", theta_type, theta_valid_types, op_name);
   auto output_size_type = input_args[kInputIndex1]->BuildType();
   MS_EXCEPTION_IF_NULL(output_size_type);

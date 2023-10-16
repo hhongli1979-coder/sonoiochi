@@ -140,8 +140,8 @@ TuplePtr InstanceNormV2GradInferType(const PrimitivePtr &primitive, const std::v
   const auto save_mean = input_args[kInstanceNomrV2GradInSaveMeanIndex]->BuildType();
   const auto save_variance = input_args[kInstanceNomrV2GradInSaveVarianceIndex]->BuildType();
 
-  (void)CheckAndConvertUtils::CheckTypeValid("input dy", dy, {kFloat16, kFloat32}, prim_name);
-  (void)CheckAndConvertUtils::CheckTypeValid("input x", x, {kFloat16, kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTypeValid("input dy", dy, {kFloat16, kBFloat16, kFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTypeValid("input x", x, {kFloat16, kBFloat16, kFloat32}, prim_name);
   const std::map<std::string, TypePtr> types = {
     {"gamma", gamma},
     {"mean", mean},

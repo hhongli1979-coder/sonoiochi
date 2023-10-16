@@ -60,8 +60,8 @@ TypePtr AddcdivInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
     MS_EXCEPTION_IF_NULL(item);
   }
   auto op_name = prim->name();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kInt64};
-  const std::set<TypePtr> value_types = {kFloat16, kFloat32, kFloat64, kInt64, kInt32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kInt64};
+  const std::set<TypePtr> value_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kInt64, kInt32};
   auto input_data_type = input_args[kInputIndex0]->BuildType();
   auto x1_type = input_args[kInputIndex1]->BuildType();
   auto x2_type = input_args[kInputIndex2]->BuildType();

@@ -71,7 +71,7 @@ TypePtr AdaptiveMaxPool3DGradInferType(const PrimitivePtr &primitive, const std:
   auto x_dtype = input_args[1]->BuildType();
   auto argmax_dtype = input_args[2]->BuildType();
   const std::set<TypePtr> common_valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
-                                                kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
+                                                kUInt32, kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> argmax_valid_types = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, common_valid_types, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_grad", input_grad_dtype, common_valid_types, prim_name);

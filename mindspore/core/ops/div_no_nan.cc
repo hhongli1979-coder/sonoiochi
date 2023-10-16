@@ -72,7 +72,7 @@ abstract::ShapePtr DivNoNanInferShape(const PrimitivePtr &primitive, const std::
 
 TypePtr DivNoNanInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   std::map<std::string, TypePtr> types;
-  const std::set<TypePtr> valid_types = {kInt8,    kInt32,   kInt64,     kUInt8,     kFloat16,
+  const std::set<TypePtr> valid_types = {kInt8,    kInt32,   kInt64,     kUInt8,     kFloat16, kBFloat16,
                                          kFloat32, kFloat64, kComplex64, kComplex128};
   (void)types.emplace("x1", input_args[0]->BuildType());
   (void)types.emplace("x2", input_args[1]->BuildType());

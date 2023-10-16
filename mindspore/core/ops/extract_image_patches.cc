@@ -171,7 +171,7 @@ class ExtractImagePatchesInfer : public abstract::OpInferBase {
     for (const auto &item : input_args) {
       MS_EXCEPTION_IF_NULL(item);
     }
-    const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kInt8,   kInt16,     kInt32,      kInt64,
+    const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kInt8,   kInt16,     kInt32,      kInt64,
                                            kUInt8,   kUInt16,  kUInt32,  kUInt64, kComplex64, kComplex128, kBool};
     return CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types, prim->name());
   }

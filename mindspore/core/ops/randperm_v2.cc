@@ -153,7 +153,7 @@ TypePtr RandpermV2InferType(const PrimitivePtr &prim, const std::vector<Abstract
     MS_EXCEPTION(TypeError) << "For RandpermV2, the dtype of " << prim_name << "is invalid!";
   }
   auto output_type = dtype_value->cast<TypePtr>();
-  const std::set<TypePtr> valid_output_types = {kInt32, kInt64, kInt16, kInt8, kUInt8, kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_output_types = {kInt32, kInt64, kInt16, kInt8, kUInt8, kFloat16, kBFloat16, kFloat32, kFloat64};
   return CheckAndConvertUtils::CheckSubClass("dtype", output_type, valid_output_types, prim_name);
 }
 }  // namespace

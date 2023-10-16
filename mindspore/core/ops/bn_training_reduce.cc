@@ -81,7 +81,7 @@ abstract::TupleShapePtr BNTrainingReduceInferShape(const PrimitivePtr &primitive
 TypePtr BNTrainingReduceInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto input_type = input_args[0]->BuildType();
-  std::set<TypePtr> check_list = {kFloat16, kFloat32};
+  std::set<TypePtr> check_list = {kFloat16, kBFloat16, kFloat32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_type, check_list, primitive->name());
   return std::make_shared<Tuple>(std::vector<TypePtr>{input_type, input_type});
 }

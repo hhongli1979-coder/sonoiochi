@@ -73,9 +73,9 @@ TypePtr InvGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
   bool is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
   std::set<TypePtr> valid_types{};
   if (is_gpu || is_cpu) {
-    valid_types = {kInt8, kInt32, kInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+    valid_types = {kInt8, kInt32, kInt64, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   } else {
-    valid_types = {kFloat16, kFloat32, kInt32, kInt8};
+    valid_types = {kFloat16, kBFloat16, kFloat32, kInt32, kInt8};
   }
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim->name());
   (void)CheckAndConvertUtils::CheckTensorTypeValid("grad", grad_type, valid_types, prim->name());

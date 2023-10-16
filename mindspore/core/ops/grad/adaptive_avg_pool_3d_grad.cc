@@ -86,7 +86,7 @@ TypePtr AdaptiveAvgPool3DGradInferType(const PrimitivePtr &primitive, const std:
   auto prim_name = primitive->name();
   auto input_grad_dtype = input_args[0]->BuildType();
   auto orig_input_shape_dtype = input_args[1]->BuildType();
-  const std::set<TypePtr> input_grad_valid = {kInt8, kInt16, kInt32, kInt64, kUInt8, kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> input_grad_valid = {kInt8, kInt16, kInt32, kInt64, kUInt8, kFloat16, kBFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> orig_inputs_valid = {kInt32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_grad", input_grad_dtype, input_grad_valid, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("orig_input_shape", orig_input_shape_dtype, orig_inputs_valid,

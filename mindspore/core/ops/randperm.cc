@@ -157,7 +157,7 @@ class RandpermInfer : public abstract::OpInferBase {
 
     auto dtype = GetValue<TypePtr>(prim->GetAttr("dtype"));
     const std::set<TypePtr> valid_types_dtype = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
-                                                 kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
+                                                 kUInt32, kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64};
     auto out_type = CheckAndConvertUtils::CheckTypeValid("dtype", dtype->cast<TypePtr>(), valid_types_dtype, prim_name);
     return out_type;
   }

@@ -81,7 +81,7 @@ class InTopKInfer : public abstract::OpInferBase {
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     auto prim_name = primitive->name();
-    const std::set<TypePtr> x1_valid_types = {kFloat16, kFloat32};
+    const std::set<TypePtr> x1_valid_types = {kFloat16, kBFloat16, kFloat32};
     (void)CheckAndConvertUtils::CheckTensorTypeValid("x1", input_args[kInputIndex0]->BuildType(), x1_valid_types,
                                                      prim_name);
     const std::set<TypePtr> x2_valid_types = {kInt32, kInt64};

@@ -68,7 +68,7 @@ abstract::ShapePtr NPUGetFloatStatusInferShape(const PrimitivePtr &, const std::
 
 TypePtr NPUGetFloatStatusInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   std::map<std::string, TypePtr> types;
-  std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   TypePtr input_x_type = input_args[0]->BuildType();
   (void)types.emplace("input_x", input_x_type);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());

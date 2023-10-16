@@ -63,7 +63,7 @@ std::vector<TypePtr> DeformableOffsetsGradInferType(const PrimitivePtr &prim,
   auto x_type = input_args[kDeformableOffsetsGradInputInputIndex]->BuildType();
   auto offsets_type = input_args[kDeformableOffsetsGradInputOffsetsIndex]->BuildType();
 
-  std::set<TypePtr> valid_type = {kFloat16, kFloat32};
+  std::set<TypePtr> valid_type = {kFloat16, kBFloat16, kFloat32};
   (void)CheckAndConvertUtils::CheckTypeValid("dout", dout_type, valid_type, prim_name);
   auto x_elem_type = CheckAndConvertUtils::CheckTypeValid("x", x_type, valid_type, prim_name);
   auto offset_elem_type = CheckAndConvertUtils::CheckTypeValid("offsets_type", offsets_type, valid_type, prim_name);

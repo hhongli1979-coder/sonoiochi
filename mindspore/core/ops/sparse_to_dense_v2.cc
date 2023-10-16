@@ -124,7 +124,7 @@ TypePtr SparseToDenseV2InferType(const PrimitivePtr &prim, const std::vector<Abs
   (void)types.emplace("output_shape", infer_type_output_shape);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
   const std::set<TypePtr> valid_types_value = {kInt64, kInt32,   kInt16,   kInt8,    kUInt16,
-                                               kUInt8, kFloat16, kFloat32, kFloat64, kBool};
+                                               kUInt8, kFloat16, kBFloat16, kFloat32, kFloat64, kBool};
   std::map<std::string, TypePtr> types_value;
   (void)types_value.emplace("values", infer_type_values);
   (void)types_value.emplace("default_value", infer_type_default_value);

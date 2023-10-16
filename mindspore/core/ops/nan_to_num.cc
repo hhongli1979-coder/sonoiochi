@@ -58,7 +58,7 @@ TypePtr NanToNumInferType(const PrimitivePtr &prim, const std::vector<AbstractBa
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, kInputIndex0);
   auto x_dtype = input_args[kInputIndex0]->BuildType();
   MS_EXCEPTION_IF_NULL(x_dtype);
-  const std::set<TypePtr> x_valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> x_valid_types = {kFloat16, kBFloat16, kFloat32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, x_valid_types, op_name);
   return x_dtype;
 }

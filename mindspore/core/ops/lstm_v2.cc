@@ -152,7 +152,7 @@ abstract::TupleShapePtr LSTMV2InferShape(const PrimitivePtr &primitive,
 }
 
 TuplePtr LSTMV2InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   auto op_name = prim->name();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("seq_lengths", input_args[kInputSeqLengthIndex]->BuildType(),
                                                    {kInt32}, op_name);

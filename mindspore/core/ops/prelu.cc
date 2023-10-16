@@ -66,7 +66,7 @@ TypePtr PReLUInferType(const PrimitivePtr &primitive, const std::vector<Abstract
   auto prim_name = primitive->name();
   auto x_type = input_args[kInputIndex0]->BuildType();
   auto weight_type = input_args[kInputIndex1]->BuildType();
-  auto valid_types = {kFloat16, kFloat32};
+  auto valid_types = {kFloat16, kBFloat16, kFloat32};
 
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("weight", weight_type, valid_types, prim_name);

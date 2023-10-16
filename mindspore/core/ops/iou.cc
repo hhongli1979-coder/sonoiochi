@@ -99,7 +99,7 @@ class IOUInfer : public abstract::OpInferBase {
     (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex0);
     (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, kInputIndex1);
 
-    const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
+    const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
     std::map<std::string, TypePtr> types;
     (void)types.emplace("x", input_args[kInputIndex0]->BuildType());
     (void)types.emplace("y", input_args[kInputIndex1]->BuildType());

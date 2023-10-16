@@ -86,7 +86,7 @@ abstract::ShapePtr SmoothL1LossGradInferShape(const PrimitivePtr &primitive,
 TypePtr SmoothL1LossGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   // Infer type
   const std::set<TypePtr> valid_types = {kBool,   kInt,    kInt8,   kInt16, kInt32,   kInt64,   kUInt,    kUInt8,
-                                         kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kFloat32, kFloat64, kComplex64};
+                                         kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64};
   std::map<std::string, TypePtr> args;
   (void)args.emplace("prediction", input_args[kInputIndex0]->BuildType());
   (void)args.emplace("target", input_args[kInputIndex1]->BuildType());

@@ -112,7 +112,7 @@ TypePtr MaxPoolGradWithArgmaxV2InferType(const PrimitivePtr &prim,
                                                      op_name);
   }
   const std::set<TypePtr> valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
-                                         kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
+                                         kUInt32, kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[kInputIndex0]->BuildType(), valid_types, op_name);
   return input_args[0]->BuildType();
 }

@@ -42,7 +42,7 @@ class ReLU6Infer : public abstract::OpInferBase {
   }
 
   TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
-    const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+    const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
     if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr &a) { return a == nullptr; })) {
       MS_LOG(EXCEPTION) << "For '" << prim->name()
                         << ", the input args used for infer shape and type is necessary, but missing it.";

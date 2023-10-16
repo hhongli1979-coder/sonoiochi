@@ -85,7 +85,7 @@ TypePtr MatrixSolveInferType(const PrimitivePtr &primitive, const std::vector<Ab
   auto rhs_dtype = input_args[kInputIndex1]->BuildType();
 
   const std::map<std::string, TypePtr> type_dict = {{"matrix type", matrix_dtype}, {"rhs type", rhs_dtype}};
-  return CheckAndConvertUtils::CheckTensorTypeSame(type_dict, {kFloat16, kFloat32, kFloat64, kComplex64, kComplex128},
+  return CheckAndConvertUtils::CheckTensorTypeSame(type_dict, {kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128},
                                                    prim_name);
 }
 }  // namespace

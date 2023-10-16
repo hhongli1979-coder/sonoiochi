@@ -55,7 +55,7 @@ class LayerNormGradGradInfer : public abstract::OpInferBase {
     MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);  // x
     MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]);  // dy
     MS_EXCEPTION_IF_NULL(input_args[kInputIndex4]);  // gamma
-    const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+    const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
     std::map<std::string, TypePtr> types;
     (void)types.emplace("x", input_args[kInputIndex0]->BuildType());
     (void)types.emplace("dy", input_args[kInputIndex1]->BuildType());

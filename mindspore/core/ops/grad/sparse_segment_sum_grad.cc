@@ -106,7 +106,7 @@ TypePtr SparseSegmentSumGradInferType(const PrimitivePtr &prim, const std::vecto
   auto indices_type = input_args[kInputIndex1]->BuildType();
   auto segment_ids_type = input_args[kInputIndex2]->BuildType();
   auto output_dim0_type = input_args[kInputIndex3]->BuildType();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> common_valid_types = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("grad", grad_type, valid_types, prim->name());
   std::map<std::string, TypePtr> types;

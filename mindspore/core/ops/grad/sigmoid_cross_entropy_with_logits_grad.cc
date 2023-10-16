@@ -72,7 +72,7 @@ TypePtr SigmoidCrossEntropyWithLogitsGradInferType(const PrimitivePtr &primitive
   auto y_type = input_args[1]->BuildType();
   auto dout_type = input_args[2]->BuildType();
   const std::set<TypePtr> valid_types = {kBool,   kInt,    kInt8,   kInt16, kInt32,   kInt64,   kUInt,    kUInt8,
-                                         kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kFloat32, kFloat64, kComplex64};
+                                         kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64};
   std::map<std::string, TypePtr> args;
   (void)args.emplace("x_type", x_type);
   (void)args.emplace("y_type", y_type);

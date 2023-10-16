@@ -110,7 +110,7 @@ TypePtr NonMaxSuppressionV3InferType(const PrimitivePtr &prim, const std::vector
   auto iou_threshold_type = input_args[3]->BuildType();
   auto score_threshold_type = input_args[4]->BuildType();
   // boxes and scores must have same type
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   std::map<std::string, TypePtr> args;
   (void)args.insert({"boxes_type", boxes_type});
   (void)args.insert({"scores_type", scores_type});

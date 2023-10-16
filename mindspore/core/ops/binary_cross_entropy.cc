@@ -100,7 +100,7 @@ class BinaryCrossEntropyInfer : public abstract::OpInferBase {
     auto prim_name = prim->name();
     const int64_t input_num = SizeToLong(input_args.size());
     CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
-    std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+    std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
     std::map<std::string, TypePtr> types1;
     std::map<std::string, TypePtr> types2;
     (void)types1.emplace("logits", input_args[kInputIndex0]->BuildType());

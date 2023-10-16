@@ -73,7 +73,7 @@ class SoftmaxCrossEntropyWithLogitsInfer : public abstract::OpInferBase {
     CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
     auto logits_type = input_args[0]->BuildType();
     auto label_type = input_args[1]->BuildType();
-    const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+    const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
     std::map<std::string, TypePtr> args;
     (void)args.insert(std::make_pair("logits_type", logits_type));
     (void)args.insert(std::make_pair("label_type", label_type));

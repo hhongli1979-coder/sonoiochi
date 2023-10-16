@@ -173,7 +173,7 @@ abstract::ShapePtr DeformableConv2dInferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr DeformableConv2dInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   return CheckAndConvertUtils::CheckTypeValid("x", input_args[0]->BuildType(), valid_types, prim->name());
 }
 }  // namespace
@@ -249,7 +249,7 @@ AbstractBasePtr DeformableConv2dInfer(const abstract::AnalysisEnginePtr &, const
   constexpr int64_t input_num = 2;
   (void)CheckAndConvertUtils::CheckInteger("DeformableConv2d infer", SizeToLong(input_args.size()), kGreaterEqual,
                                            input_num, primitive->name());
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[0]->BuildType());
   (void)types.emplace("offsets", input_args[1]->BuildType());

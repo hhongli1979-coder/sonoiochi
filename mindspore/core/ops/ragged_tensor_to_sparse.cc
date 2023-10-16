@@ -87,7 +87,7 @@ abstract::TupleShapePtr RaggedTensorToSparseInferShape(const PrimitivePtr &primi
 TuplePtr RaggedTensorToSparseInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
   const std::set<TypePtr> valid_types = {kBool,  kInt8,   kInt16,   kInt32,   kInt64,
-                                         kUInt8, kUInt16, kFloat16, kFloat32, kFloat64};
+                                         kUInt8, kUInt16, kFloat16, kBFloat16, kFloat32, kFloat64};
   auto sparse_values_type =
     CheckAndConvertUtils::CheckTensorTypeValid("rt_dense_values", input_args[1]->BuildType(), valid_types, op_name);
   auto t_splits_type = GetValue<TypePtr>(primitive->GetAttr("Tsplits"));

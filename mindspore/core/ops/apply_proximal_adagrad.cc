@@ -94,7 +94,7 @@ TuplePtr ApplyProximalAdagradInferType(const PrimitivePtr &primitive, const std:
   auto l1_type = input_args[kInputIndex3]->BuildType();
   auto l2_type = input_args[kInputIndex4]->BuildType();
   auto grad_type = input_args[kInputIndex5]->BuildType();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   // var, accum and grad must have the same type
   std::map<std::string, TypePtr> args;
   (void)args.insert(std::make_pair("var", var_type));

@@ -52,7 +52,7 @@ abstract::ShapePtr AdaptiveAvgPool2DGradInferShape(const PrimitivePtr &primitive
 
 TypePtr AdaptiveAvgPool2DGradInferType(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) {
   auto input_grad_dtype = input_args[0]->BuildType();
-  const std::set<TypePtr> input_grad_valid = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> input_grad_valid = {kFloat16, kBFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_grad", input_grad_dtype, input_grad_valid,
                                                    kNameAdaptiveAvgPool2DGrad);
   return input_grad_dtype;

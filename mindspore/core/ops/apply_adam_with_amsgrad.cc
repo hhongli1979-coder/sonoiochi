@@ -104,7 +104,7 @@ TuplePtr ApplyAdamWithAmsgradInferType(const PrimitivePtr &prim, const std::vect
   auto beta2_power_type = input_args[5]->BuildType();
   auto lr_type = input_args[6]->BuildType();
   auto grad_type = input_args[7]->BuildType();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   // var, m, v, vhat, grad valid and must has the same type
   std::map<std::string, TypePtr> args;
   (void)args.insert(std::make_pair("var_type", var_type));

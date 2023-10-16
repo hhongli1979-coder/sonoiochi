@@ -113,7 +113,7 @@ TypePtr InplaceOpV2InferType(const PrimitivePtr &prim, const std::vector<Abstrac
     MS_LOG(EXCEPTION) << "For '" << prim->name()
                       << ", the input args used for infer shape and type is necessary, but missing it.";
   }
-  const std::set<TypePtr> valid_types = {kInt32, kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kInt32, kFloat16, kBFloat16, kFloat32};
   std::map<std::string, TypePtr> args = {
     {"x", input_args[0]->BuildType()},
     {"v", input_args[2]->BuildType()},

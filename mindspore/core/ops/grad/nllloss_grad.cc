@@ -124,7 +124,7 @@ TypePtr NLLLossGradInferType(const PrimitivePtr &primitive, const std::vector<Ab
   const int64_t input_num = 5;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim_name);
   // check
-  std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   auto x_dtype = input_args[kInputIndex0]->BuildType();
   auto y_grad_dtype = input_args[kInputIndex1]->BuildType();
   auto t_dtype = input_args[kInputIndex2]->BuildType();

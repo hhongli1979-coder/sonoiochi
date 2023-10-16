@@ -50,7 +50,7 @@ class FminInfer : public abstract::OpInferBase {
     auto op_name = primitive->name();
     const int64_t kInputNum = 2;
     CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, op_name);
-    const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kInt32, kInt64};
+    const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kInt32, kInt64};
     auto type_x = input_args[0]->BuildType();
     auto type_y = input_args[1]->BuildType();
     MS_EXCEPTION_IF_NULL(type_x);

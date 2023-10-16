@@ -74,7 +74,7 @@ TypePtr LrnInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
   TypePtr input_type = input_args[0]->BuildType();
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_type);
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat16, kFloat32}, op_name);
+  return CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat16, kBFloat16, kFloat32}, op_name);
 }
 }  // namespace
 

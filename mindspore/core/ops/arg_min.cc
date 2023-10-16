@@ -107,7 +107,7 @@ TensorTypePtr ArgMinInferType(const PrimitivePtr &prim, const std::vector<Abstra
     MS_LOG(EXCEPTION) << "For '" << prim->name()
                       << ", the input args used for infer shape and type is necessary, but missing it.";
   }
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kUInt8, kUInt16, kUInt32,
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kUInt8, kUInt16, kUInt32,
                                          kUInt64,  kInt8,    kInt16,   kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types, prim->name());
   const std::set<TypePtr> out_valid_types = {kInt32, kInt64};

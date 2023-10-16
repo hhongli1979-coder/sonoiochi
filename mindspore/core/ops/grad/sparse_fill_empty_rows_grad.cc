@@ -79,7 +79,7 @@ TypePtr SparseFillEmptyRowsGradInferType(const PrimitivePtr &primitive,
   auto op_name = primitive->name();
   const std::set<TypePtr> common_valid_types_with_bool_and_complex = {
     kInt8,   kInt16,   kInt32,   kInt64,   kUInt8, kUInt16,    kUInt32,
-    kUInt64, kFloat16, kFloat32, kFloat64, kBool,  kComplex64, kComplex128};
+    kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64, kBool,  kComplex64, kComplex128};
   auto reverse_index_map_type = input_args[kInputIndex0]->BuildType();
   auto grad_values_type = input_args[kInputIndex1]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("reverse_index_map", reverse_index_map_type, {kInt64}, op_name);

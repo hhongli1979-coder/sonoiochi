@@ -84,7 +84,7 @@ TypePtr PolygammaInferType(const PrimitivePtr &primitive, const std::vector<Abst
   auto a_type = input_args[kInputIndex0]->BuildType();
   auto x_type = input_args[kInputIndex1]->BuildType();
   const std::set<TypePtr> a_valid_types = {kInt32, kInt64};
-  const std::set<TypePtr> x_valid_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> x_valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("a", a_type, a_valid_types, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, x_valid_types, prim_name);
   return x_type;

@@ -126,7 +126,7 @@ class SpaceToBatchInfer : public abstract::OpInferBase {
     auto input_type = input_args[0]->BuildType();
     MS_EXCEPTION_IF_NULL(input_type);
     const std::set<TypePtr> number_type = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,   kUInt32,
-                                           kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex64};
+                                           kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex64};
     (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_type, number_type, prim_name);
     return input_type;
   }

@@ -110,7 +110,7 @@ TypePtr CumSumInferType(const PrimitivePtr &primitive, const std::vector<Abstrac
   // First input.
   std::set<TypePtr> valid_x_types;
   if (is_ascend) {
-    valid_x_types = {kInt8, kUInt8, kInt32, kFloat16, kFloat32, kFloat64};
+    valid_x_types = {kInt8, kUInt8, kInt32, kFloat16, kBFloat16, kFloat32, kFloat64};
   } else {
     valid_x_types = common_valid_types_with_complex;
   }

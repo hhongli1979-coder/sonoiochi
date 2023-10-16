@@ -88,7 +88,7 @@ abstract::TupleShapePtr QrInferShape(const PrimitivePtr &primitive, const std::v
 }
 
 TuplePtr QrInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   MS_EXCEPTION_IF_NULL(prim);
   const int64_t input_num = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim->name());

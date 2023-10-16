@@ -134,12 +134,12 @@ TypePtr PadV3GradInferType(const PrimitivePtr &prim, const std::vector<AbstractB
   if (mode == kConstant) {
     return CheckAndConvertUtils::CheckTensorTypeSame(args,
                                                      {kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kUInt32, kUInt64,
-                                                      kFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBool},
+                                                      kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBool},
                                                      prim->name());
   } else {
     return CheckAndConvertUtils::CheckTensorTypeSame(args,
                                                      {kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kUInt32, kUInt64,
-                                                      kFloat16, kFloat32, kFloat64, kComplex64, kComplex128},
+                                                      kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64, kComplex128},
                                                      prim->name());
   }
 }

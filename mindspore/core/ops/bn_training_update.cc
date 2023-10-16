@@ -123,7 +123,7 @@ TuplePtr BNTrainingUpdateInferType(const PrimitivePtr &primitive, const std::vec
   auto offset_type = input_args[kInputIndex4]->BuildType();
   auto mean_type = input_args[kInputIndex5]->BuildType();
   auto variance_type = input_args[kInputIndex6]->BuildType();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   // input_x type must be valid
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x type", input_x_type, valid_types, prim_name);
   // sum type must be valid

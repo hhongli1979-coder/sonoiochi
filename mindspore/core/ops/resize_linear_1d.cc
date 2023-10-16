@@ -91,7 +91,7 @@ TypePtr ResizeLinear1DInferType(const PrimitivePtr &primitive, const std::vector
   }
 
   auto x_type = input_args[kInputIndex0]->BuildType();
-  const std::set<TypePtr> valid0_types = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid0_types = {kFloat16, kBFloat16, kFloat32, kFloat64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("images", x_type, valid0_types, prim_name);
 
   auto size_type = input_args[kInputIndex1]->BuildType();

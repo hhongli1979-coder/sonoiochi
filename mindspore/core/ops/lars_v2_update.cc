@@ -106,7 +106,7 @@ TypePtr LARSUpdateInferType(const PrimitivePtr &primitive, const std::vector<Abs
   (void)types.emplace("gradient dtype", input_args[1]->BuildType());
   (void)types.emplace("norm weight dtype", input_args[2]->BuildType());
   (void)types.emplace("norm gradient dtype", input_args[3]->BuildType());
-  const std::set<TypePtr> valid_types = {kInt16, kInt32, kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kInt16, kInt32, kFloat16, kBFloat16, kFloat32};
   (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(types, valid_types, primitive->name(), true);
   return types["Weight dtype"];
 }

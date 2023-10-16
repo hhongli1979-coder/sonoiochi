@@ -108,7 +108,7 @@ TuplePtr AdaptiveMaxPool3DInferType(const PrimitivePtr &primitive, const std::ve
   auto x_dtype = input_args[0]->BuildType();
   auto output_size_dtype = input_args[1]->BuildType();
   const std::set<TypePtr> x_valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,  kUInt16,
-                                           kUInt32, kUInt64, kFloat16, kFloat32, kFloat64};
+                                           kUInt32, kUInt64, kFloat16, kBFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> output_size_valid_types = {kInt32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, x_valid_types, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("output_size", output_size_dtype, output_size_valid_types,

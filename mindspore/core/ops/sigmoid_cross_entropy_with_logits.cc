@@ -73,7 +73,7 @@ class SigmoidCrossEntropyWithLogitsInfer : public abstract::OpInferBase {
     auto logits_type = input_args[kInputIndex0]->BuildType();
     auto label_type = input_args[kInputIndex1]->BuildType();
     const std::set<TypePtr> valid_types = {kBool,   kInt,    kInt8,   kInt16, kInt32,   kInt64,   kUInt,    kUInt8,
-                                           kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kFloat32, kFloat64, kComplex64};
+                                           kUInt16, kUInt32, kUInt64, kFloat, kFloat16, kBFloat16, kFloat32, kFloat64, kComplex64};
     std::map<std::string, TypePtr> args;
     (void)args.insert(std::make_pair("logits_type", logits_type));
     (void)args.insert(std::make_pair("label_type", label_type));

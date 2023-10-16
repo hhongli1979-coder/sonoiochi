@@ -137,7 +137,7 @@ class AdamInfer : public abstract::OpInferBase {
     std::map<std::string, TypePtr> type_dict1;
     (void)type_dict1.emplace("var", var_type);
     (void)type_dict1.emplace("grad", grad_type);
-    std::set<TypePtr> num_type = {kFloat16, kFloat32};
+    std::set<TypePtr> num_type = {kFloat16, kBFloat16, kFloat32};
     (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(type_dict1, num_type, prim_name, true);
     return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, m_type, v_type});
   }

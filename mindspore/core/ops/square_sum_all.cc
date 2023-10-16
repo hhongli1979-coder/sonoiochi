@@ -84,7 +84,7 @@ TuplePtr SquareSumAllInferType(const PrimitivePtr &prim, const std::vector<Abstr
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_x_type);
   (void)types.emplace("y", input_y_type);
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim_name);
   auto output_type = input_x_type->cast<TensorTypePtr>();
   return std::make_shared<Tuple>(std::vector<TypePtr>{output_type, output_type});

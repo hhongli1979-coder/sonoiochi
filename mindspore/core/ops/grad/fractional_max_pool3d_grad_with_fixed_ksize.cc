@@ -166,7 +166,7 @@ TypePtr FractionalMaxPool3DGradWithFixedKsizeInferType(const PrimitivePtr &primi
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set<TypePtr> out_backprop_valid_types = {kFloat16, kFloat32, kFloat64, kInt32, kInt64};
+  const std::set<TypePtr> out_backprop_valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kInt32, kInt64};
   const std::set<TypePtr> argmax_valid_types = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("origin_input", input_args[kInputIndex0]->BuildType(),
                                                    out_backprop_valid_types, op_name);

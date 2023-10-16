@@ -64,7 +64,7 @@ abstract::ShapePtr MultilabelMarginLossGradInferShape(const PrimitivePtr &primit
 TypePtr MultilabelMarginLossGradInferType(const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
-  const std::set<TypePtr> valid_types1 = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types1 = {kFloat16, kBFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> valid_types2 = {kInt32};
   std::map<std::string, TypePtr> types;
   (void)types.emplace("y_grad", input_args[kInputIndex0]->BuildType());

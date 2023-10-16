@@ -111,7 +111,7 @@ TypePtr ParameterizedTruncatedNormalInferType(const PrimitivePtr &primitive,
   auto input_type_max = input_args[kInputIndex4]->BuildType();
   const std::set<TypePtr> valid_types = {kInt32, kInt64};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("shape", input_type_shape, valid_types, prim_name);
-  const std::set<TypePtr> valid_types_mean = {kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> valid_types_mean = {kFloat16, kBFloat16, kFloat32, kFloat64};
   std::map<std::string, TypePtr> types;
   (void)types.emplace("mean", input_type_mean);
   (void)types.emplace("stdevs", input_type_stdevs);

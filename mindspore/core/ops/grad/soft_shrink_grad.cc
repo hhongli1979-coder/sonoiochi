@@ -75,7 +75,7 @@ TypePtr SoftShrinkGradInferType(const PrimitivePtr &prim, const std::vector<Abst
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   std::map<std::string, TypePtr> types;
   (void)types.emplace("input_grad", input_args[0]->BuildType());
   (void)types.emplace("input_x", input_args[1]->BuildType());

@@ -144,7 +144,7 @@ TypePtr ScaleAndTranslateInferType(const PrimitivePtr &prim, const std::vector<A
   auto size_type = input_args[kInputIndex1]->BuildType();
   auto scale_type = input_args[kInputIndex2]->BuildType();
   auto translation_type = input_args[kInputIndex3]->BuildType();
-  const std::set<TypePtr> images_valid_types = {kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64};
+  const std::set<TypePtr> images_valid_types = {kInt8, kInt16, kInt32, kInt64, kFloat16, kBFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> size_valid_types = {kInt32};
   const std::set<TypePtr> valid_types = {kFloat32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("images", images_type, images_valid_types, prim_name);

@@ -89,7 +89,7 @@ TypePtr InplaceOpInferType(const PrimitivePtr &prim, const std::vector<AbstractB
     {"v", input_args[1]->BuildType()},
   };
   if (prim_name == prim::kPrimInplaceUpdate->name()) {
-    const std::set<TypePtr> update_valid_types = {kInt32, kFloat16, kFloat32, kFloat64};
+    const std::set<TypePtr> update_valid_types = {kInt32, kFloat16, kBFloat16, kFloat32, kFloat64};
     return CheckAndConvertUtils::CheckTensorTypeSame(args, update_valid_types, prim_name);
   }
   return CheckAndConvertUtils::CheckTensorTypeSame(args, common_valid_types, prim_name);

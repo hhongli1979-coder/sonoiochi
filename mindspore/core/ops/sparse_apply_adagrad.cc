@@ -106,7 +106,7 @@ TuplePtr SparseApplyAdagradInferType(const PrimitivePtr &prim, const std::vector
   auto accum_type = input_args[1]->BuildType();
   auto grad_type = input_args[2]->BuildType();
   auto indices_type = input_args[3]->BuildType();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32};
   // Args accum and grad must have the same type as var
   std::map<std::string, TypePtr> args;
   args.insert({"var", var_type});

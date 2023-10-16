@@ -61,7 +61,7 @@ TypePtr MaskedScatterInferType(const PrimitivePtr &prim, const std::vector<Abstr
   const int64_t input_num = 3;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, op_name);
   std::set<TypePtr> valid_types;
-  valid_types = {kFloat16, kFloat32, kFloat64, kUInt8, kInt8, kInt16, kInt32, kInt64, kBool};
+  valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kUInt8, kInt8, kInt16, kInt32, kInt64, kBool};
   auto x_type = input_args[kInputIndex0]->BuildType();
   auto updates_type = input_args[kInputIndex2]->BuildType();
   std::map<std::string, TypePtr> types;

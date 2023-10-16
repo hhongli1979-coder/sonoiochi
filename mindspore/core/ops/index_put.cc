@@ -107,7 +107,7 @@ abstract::ShapePtr IndexPutInferShape(const PrimitivePtr &primitive, const std::
 TypePtr IndexPutInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kUInt8, kUInt16,    kUInt32,    kUInt64,
+  const std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kUInt8, kUInt16,    kUInt32,    kUInt64,
                                          kInt8,    kInt16,   kInt32,   kInt64, kComplex64, kComplex128};
   const std::set<TypePtr> idx_valid_types = {kInt32, kInt64};
   auto x1_type = input_args[kInputIndex0]->BuildType();

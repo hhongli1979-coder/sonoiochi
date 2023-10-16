@@ -229,7 +229,7 @@ abstract::ShapePtr SparseTensorDenseMatmulInferShape(const PrimitivePtr &primiti
 TypePtr SparseTensorDenseMatmulInferType(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   std::map<std::string, TypePtr> types;
-  std::set<TypePtr> valid_types = {kFloat16, kFloat32, kFloat64, kInt32, kInt64, kComplex64, kComplex128};
+  std::set<TypePtr> valid_types = {kFloat16, kBFloat16, kFloat32, kFloat64, kInt32, kInt64, kComplex64, kComplex128};
   TypePtr indices_type = input_args[0]->BuildType();
   TypePtr values_type = input_args[1]->BuildType();
   TypePtr shape_type = input_args[2]->BuildType();

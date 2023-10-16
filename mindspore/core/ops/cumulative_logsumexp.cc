@@ -48,7 +48,7 @@ abstract::ShapePtr CumulativeLogsumexpInferShape(const PrimitivePtr &primitive,
 
 TypePtr CumulativeLogsumexpInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
-  const std::set<TypePtr> valid_types = {kFloat32, kFloat16, kFloat64};
+  const std::set<TypePtr> valid_types = {kFloat32, kFloat16, kBFloat16, kFloat64};
   auto x_type = input_args[kInputIndex0]->BuildType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, valid_types, prim_name);
   const std::set<TypePtr> axis_valid_types = {kInt64, kInt32, kInt16};

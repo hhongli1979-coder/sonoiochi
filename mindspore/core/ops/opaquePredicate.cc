@@ -52,7 +52,7 @@ TypePtr OpaquePredicateInferType(const PrimitivePtr &prim, const std::vector<Abs
   auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim->name(), input_args, 0);
   auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim->name(), input_args, 1);
   (void)abstract::CheckDtypeSame(prim->name(), x, y);
-  const std::set<TypePtr> valid_types = {kInt8,    kInt16, kInt32, kInt64,     kFloat,      kFloat16, kUInt16,
+  const std::set<TypePtr> valid_types = {kInt8,    kInt16, kInt32, kInt64,     kFloat,      kFloat16, kBFloat16, kUInt16,
                                          kFloat64, kUInt8, kBool,  kComplex64, kComplex128, kUInt32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types, prim->name());
   (void)CheckAndConvertUtils::CheckTensorTypeValid("y", input_args[1]->BuildType(), valid_types, prim->name());
