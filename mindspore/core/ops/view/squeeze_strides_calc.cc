@@ -52,10 +52,10 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
       seen_dims[i] = true;
     }
   } else {
-    for (int64_t dim : axis) {
-      CheckAndConvertUtils::CheckInRange<int64_t>("element or value of axis", dim, kIncludeLeft, {-ndims, ndims},
+    for (size_t i = 0; i < axis.size(); i++) {
+      CheckAndConvertUtils::CheckInRange<int64_t>("element or value of axis", axis[i], kIncludeLeft, {-ndims, ndims},
                                                   "Squeeze");
-      const auto wrap_dim = DynamicDimWrap(dim, ndims);
+      const auto wrap_dim = DynamicDimWrap(axis[i], ndims);
       // If shape dims contain unknown dim, ignore it.
       if (oldShape[LongToSize(wrap_dim)] != abstract::Shape::kShapeDimAny) {
         const std::string ith_shape = "input_x.shape[" + std::to_string(wrap_dim) + "]";
