@@ -229,13 +229,17 @@ bool ViewCopyFunc(const AddressAndStorageInfoPtr &src_addr_info, const AddressAn
   auto src_storage = src_addr_info->storage;
   MS_EXCEPTION_IF_NULL(src_storage);
 
-  auto input = MallocMemoryForDeviceAddressWithOffset(src_addr_info, device_context);
-  auto output = MallocMemoryForDeviceAddressWithOffset(dst_addr_info, device_context);
-  if (dst_addr_info->GetSize() == 0) {
+  if (src_addr_info->GetSize() == 0) {
+    if (dst_addr_info->GetSize() != 0) {
+      MS_LOG(EXCEPTION) << "src_addr_info size is 0, dst_addr_info size is " << dst_addr_info->GetSize();
+    }
     MS_LOG(DEBUG) << "dst_addr_info is 0";
+    MallocMemoryForDeviceAddressWithOffset(dst_addr_info, device_context);
     return true;
   }
 
+  auto input = MallocMemoryForDeviceAddressWithOffset(src_addr_info, device_context);
+  auto output = MallocMemoryForDeviceAddressWithOffset(dst_addr_info, device_context);
   auto prim = std::make_shared<Primitive>(transform::kNameViewCopy);
   SetStridesAndShapeForViewCopy(prim, src_addr_info, dst_addr_info);
 
