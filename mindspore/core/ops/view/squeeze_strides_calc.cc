@@ -57,10 +57,10 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
                                                   "Squeeze");
       // const auto wrap_dim = DynamicDimWrap(axis[i], ndims);
       // If shape dims contain unknown dim, ignore it.
-      if (oldShape[LongToSize(dim)] != abstract::Shape::kShapeDimAny) {
-        const std::string ith_shape = "input_x.shape[" + std::to_string(dim) + "]";
-        (void)CheckAndConvertUtils::CheckValue<int64_t>(ith_shape, oldShape[dim], kEqual, kSqueezedDim, "Squeeze");
-      }
+      // if (oldShape[LongToSize(dim)] != abstract::Shape::kShapeDimAny) {
+      //   const std::string ith_shape = "input_x.shape[" + std::to_string(dim) + "]";
+      //   (void)CheckAndConvertUtils::CheckValue<int64_t>(ith_shape, oldShape[dim], kEqual, kSqueezedDim, "Squeeze");
+      // }
       // 输入的axis有重复
       if (seen_dims[dim]) {
         MS_LOG(EXCEPTION) << "duplicate dims";
