@@ -38,6 +38,7 @@ class BACKEND_EXPORT AscendKernelMod : public KernelMod {
   explicit AscendKernelMod(const AnfNodePtr &anf_node_ptr) : KernelMod(), anf_node_(anf_node_ptr) {
     auto node = anf_node_ptr->cast<CNodePtr>();
     op_ = CreateOperatorByCNode(node);
+    kernel_name_ = primitive_->name();
   }
   virtual std::vector<TaskInfoPtr> GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                            const std::vector<AddressPtr> &, uint32_t) = 0;

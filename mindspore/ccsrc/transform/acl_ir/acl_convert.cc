@@ -137,6 +137,11 @@ void DumpAclString(const aclDataType data_type, const ShapeVector &ori_shape, co
     dump->tensor_type = AclDumpString::TensorType::kHostTensor;
   }
 }
+
+AddressPtr GetAddrPtr(mindspore::kernel::KernelTensor *ptr) {
+  MS_EXCEPTION_IF_NULL(ptr);
+  return std::make_shared<mindspore::kernel::Address>(ptr->device_ptr(), ptr->size());
+}
 }  // namespace
 
 template <typename ConvertType>
@@ -244,7 +249,7 @@ void AttrHelper<ConvertType>::GetValueSequenceDataTypeAndShape(const ValuePtrLis
 }
 
 void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const AclInputToHost &host_inputs,
-                                     const std::vector<AddressPtr> &inputs,
+                                     const std::vector<mindspore::kernel::KernelTensor *> &inputs,
                                      const std::vector<TensorParams> &input_params) {
   auto &prim_name = prim->name();
   auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
@@ -271,7 +276,7 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const AclInputToH
     if (ms_real_idx >= inputs.size()) {
       MS_LOG(EXCEPTION) << "Failed to find input " << ms_proto_idx << " for " << prim->name();
     }
-    return {inputs[ms_real_idx], nullptr};
+    return {GetAddrPtr(inputs[ms_real_idx]), nullptr};
   };
 
   // NOTE: num of real inputs params may less than `info->GetNumInputsOfMsOpProto()`, e.g. Conv2D without bias
@@ -325,7 +330,8 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const AclInputToH
   }
 }
 
-void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std::vector<AddressPtr> &outputs,
+void AclConverter::ConvertToAclOutput(const std::string &kernel_name,
+                                      const std::vector<mindspore::kernel::KernelTensor *> &outputs,
                                       const std::vector<TensorParams> &output_params) {
   // Get output real index
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
@@ -376,8 +382,8 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
 
       size_t acl_real_output_idx = ge_start_idx + i;
       MS_LOG(DEBUG) << "Fill acl real output " << acl_real_output_idx << " use ms real output " << ms_real_idx;
-      auto [acl_desc, acl_data] =
-        ConvertTensorToAclDesc(outputs[ms_real_idx], output_params[ms_real_idx], arg_name, dump_str_pointer);
+      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(GetAddrPtr(outputs[ms_real_idx]), output_params[ms_real_idx],
+                                                         arg_name, dump_str_pointer);
       runner_.SetOutput(acl_real_output_idx, acl_desc, acl_data);
       if (transform::AclHelper::IsPrintDebugString()) {
         output_str_[acl_real_output_idx] = dump_str;
