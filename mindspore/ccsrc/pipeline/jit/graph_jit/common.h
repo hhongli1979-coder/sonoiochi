@@ -114,8 +114,6 @@ typedef struct CodeExtra {
   bool sub_routine;
 
   bool ms_mode_;
-
-  bool output_modified;
 } JitCompileResults;
 
 JitCompileResults *getJitCompileResults(PyObject *code, bool alloc = true);

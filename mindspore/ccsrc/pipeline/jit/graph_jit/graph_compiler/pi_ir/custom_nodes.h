@@ -911,7 +911,16 @@ class LoadNode : public NaryOperation {
   /**
    * \brief The constructor of load node.
    *
-   * \param[in] opnds the operand of load node.
+   * \param[in] opnd the operand of load node.
+   *
+   * \return The instance of load node.
+   */
+  LoadNode(OpCode op, const NodePtr &opnd) : NaryOperation(op, {opnd}) {}
+
+  /**
+   * \brief The constructor of load node.
+   *
+   * \param[in] opnds the operands of load node.
    *
    * \return The instance of load node.
    */

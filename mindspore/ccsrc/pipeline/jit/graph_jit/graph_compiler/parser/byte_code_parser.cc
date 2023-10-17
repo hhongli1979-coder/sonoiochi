@@ -720,18 +720,16 @@ void ByteCodeParser::ParseReturnValue(const InstrPtr &instr) {
 
 void ByteCodeParser::ParseLoadConst(const InstrPtr &instr) {
   py::object opnd = py::cast<py::object>(PyTuple_GET_ITEM(code_.co_consts, instr->GetArg()));
-  ir::ValuePtr arg = std::make_shared<ir::Value>(opnd, ir::kScopeConst);
-  ir::NodePtrList args = {arg};
-  ir::NodePtr node = std::make_shared<ir::LoadNode>(instr->GetOpCode(), args);
+  ir::ValuePtr arg = std::make_shared<ir::Value>(opnd, py::str(opnd), ir::kScopeConst);
+  ir::NodePtr node = std::make_shared<ir::LoadNode>(instr->GetOpCode(), arg);
   node->SetLineNo(instr->GetStartsLine());
   PushStack(node);
 }
 
 void ByteCodeParser::ParseLoadName(const InstrPtr &instr) {
   py::object name = py::cast<py::object>(PyTuple_GET_ITEM(code_.co_names, instr->GetArg()));
-  ir::ValuePtr arg = std::make_shared<ir::Value>(name, ir::kScopeName);
-  ir::NodePtrList args = {arg};
-  ir::NodePtr node = std::make_shared<ir::LoadNode>(instr->GetOpCode(), args);
+  ir::ValuePtr arg = std::make_shared<ir::Value>(name, name.cast<std::string>(), ir::kScopeName);
+  ir::NodePtr node = std::make_shared<ir::LoadNode>(instr->GetOpCode(), arg);
   node->SetLineNo(instr->GetStartsLine());
   PushStack(node);
 }
@@ -791,9 +789,9 @@ void ByteCodeParser::ParseBuild(const InstrPtr &instr) {
 
 void ByteCodeParser::ParseLoadAttr(const InstrPtr &instr) {
   auto attr_name = py::cast<py::object>(PyTuple_GET_ITEM(code_.co_names, instr->GetArg()));
-  ir::ValuePtr attr = std::make_shared<ir::Value>(attr_name, ir::kScopeName);
+  ir::ValuePtr attr = std::make_shared<ir::Value>(attr_name, attr_name.cast<std::string>(), ir::kScopeName);
   auto top = PopStack();
-  ir::NodePtrList opnds = {attr, top};
+  ir::NodePtrList opnds = {top, attr};
   if (instr->GetOpCode() == IMPORT_NAME) {
     opnds.push_back(PopStack());
   }
@@ -804,12 +802,11 @@ void ByteCodeParser::ParseLoadAttr(const InstrPtr &instr) {
 
 void ByteCodeParser::ParseLoadGlobal(const InstrPtr &instr) {
   py::object name = py::cast<py::object>(PyTuple_GET_ITEM(code_.co_names, instr->GetArg()));
-  ir::ValuePtr key = std::make_shared<ir::Value>(name, ir::kScopeName);
   bool is_global = globals_.contains(name);
   py::object global = is_global ? globals_[name] : builtins_[name];
-  ir::ValuePtr value = std::make_shared<ir::Value>(global, (is_global ? ir::kScopeGlobal : ir::kScopeBuiltIn));
-  ir::NodePtrList opnds = {key, value};
-  ir::NodePtr node = std::make_shared<ir::LoadNode>(instr->GetOpCode(), opnds);
+  ir::Scope scope = is_global ? ir::kScopeGlobal : ir::kScopeBuiltIn;
+  ir::ValuePtr value = std::make_shared<ir::Value>(global, name.cast<std::string>(), scope);
+  ir::NodePtr node = std::make_shared<ir::LoadNode>(instr->GetOpCode(), value);
   node->SetLineNo(instr->GetStartsLine());
   PushStack(node);
 }
@@ -832,9 +829,8 @@ void ByteCodeParser::ParseContainsOp(const InstrPtr &instr) {
 
 void ByteCodeParser::ParseLoadFast(const InstrPtr &instr) {
   auto name = py::cast<py::object>(PyTuple_GET_ITEM(code_.co_varnames, instr->GetArg()));
-  ir::ValuePtr value = std::make_shared<ir::Value>(name, ir::kScopeLocal);
-  ir::NodePtrList opnds = {value};
-  ir::NodePtr node = std::make_shared<ir::LoadNode>(instr->GetOpCode(), opnds);
+  ir::ValuePtr value = std::make_shared<ir::Value>(name, name.cast<std::string>(), ir::kScopeLocal);
+  ir::NodePtr node = std::make_shared<ir::LoadNode>(instr->GetOpCode(), value);
   node->SetLineNo(instr->GetStartsLine());
   PushStack(node);
 }
@@ -908,22 +904,18 @@ void ByteCodeParser::ParseCallFunction(const InstrPtr &instr) {
 void ByteCodeParser::ParseLoadClosure(const InstrPtr &instr) {
   size_t cell_var_size = PyTuple_GET_SIZE(code_.co_cellvars);
   size_t index = instr->GetArg();
-  ir::NodePtrList opnds;
+  ir::NodePtr opnd;
   // if index is less than the length of co_cellvars, then closure is co_cellvars[index]
   // else closure is co_freevars[index - len(co_cellvars)]
   if (cell_var_size > index) {
     auto name = py::cast<py::object>(PyTuple_GET_ITEM(code_.co_cellvars, index));
-    ir::ValuePtr key = std::make_shared<ir::Value>(name, ir::kScopeCellVar);
-    opnds.push_back(key);
+    opnd = std::make_shared<ir::Value>(name, name.cast<std::string>(), ir::kScopeCellVar);
   } else {
     index -= cell_var_size;
-    auto name = py::cast<py::object>(PyTuple_GET_ITEM(code_.co_freevars, index));
-    ir::ValuePtr key = std::make_shared<ir::Value>(name, ir::kScopeFreeVar);
-    opnds.push_back(key);
-    ir::ValuePtr value = std::make_shared<ir::Value>(clousre_[index], py::cast<std::string>(name), ir::kScopeClousre);
-    opnds.push_back(value);
+    auto name = py::cast<std::string>(PyTuple_GET_ITEM(code_.co_freevars, index));
+    opnd = std::make_shared<ir::Value>(clousre_[index], name, ir::kScopeClousre);
   }
-  ir::NodePtr node = std::make_shared<ir::LoadNode>(instr->GetOpCode(), opnds);
+  ir::NodePtr node = std::make_shared<ir::LoadNode>(instr->GetOpCode(), opnd);
   node->SetLineNo(instr->GetStartsLine());
   PushStack(node);
 }
@@ -960,10 +952,10 @@ void ByteCodeParser::ParseFormatValue(const InstrPtr &instr) {
 }
 
 void ByteCodeParser::ParseLoadMethod(const InstrPtr &instr) {
-  py::object name = py::cast<py::object>(PyTuple_GET_ITEM(code_.co_names, instr->GetArg()));
-  ir::ValuePtr method = std::make_shared<ir::Value>(name, ir::kScopeName);
+  auto name = py::cast<py::object>(PyTuple_GET_ITEM(code_.co_names, instr->GetArg()));
+  ir::ValuePtr method = std::make_shared<ir::Value>(name, name.cast<std::string>(), ir::kScopeName);
   auto top = PopStack();
-  ir::NodePtrList opnds = {method, top};
+  ir::NodePtrList opnds = {top, method};
   ir::NodePtr node = std::make_shared<ir::LoadNode>(instr->GetOpCode(), opnds);
   node->SetLineNo(instr->GetStartsLine());
   PushStack(node);

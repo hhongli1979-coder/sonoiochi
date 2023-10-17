@@ -18,6 +18,7 @@
 #define MINDSPORE_JIT_GRAPH_BYTE_CODE_GENERATOR_H_
 
 #include <Python.h>
+#include <map>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -101,7 +102,7 @@ class ByteCodeGenerator : public ir::IRVisitor {
   py::dict globals_;
   py::dict builtins_;
   py::list co_consts_;
-  std::unordered_map<PyObject *, int> co_consts_map_;
+  std::unordered_map<std::string, int> co_consts_map_;
   py::list co_var_names_;
   std::unordered_map<std::string, int> co_var_names_map_;
   py::list co_names_;
@@ -114,6 +115,17 @@ class ByteCodeGenerator : public ir::IRVisitor {
   std::unordered_map<std::string, int> clousre_map_;
   py::list defaults_;
   py::dict kwdefaults_;
+  const std::map<ir::Scope, std::unordered_map<std::string, int> *> scope_inquire_map_ = {
+    {ir::kScopeConst, &co_consts_map_},      {ir::kScopeLocal, &co_var_names_map_},
+    {ir::kScopeName, &co_names_map_},        {ir::kScopeFreeVar, &co_free_vars_map_},
+    {ir::kScopeCellVar, &co_cell_vars_map_}, {ir::kScopeClousre, &co_free_vars_map_},
+    {ir::kScopeBuiltIn, &co_names_map_},     {ir::kScopeGlobal, &co_names_map_}};
+  const std::map<ir::Scope, py::list> scope_name_list_ = {
+    {ir::kScopeClousre, co_free_vars_}, {ir::kScopeBuiltIn, co_names_}, {ir::kScopeGlobal, co_names_}};
+  const std::map<ir::Scope, py::list> scope_value_list_ = {
+    {ir::kScopeConst, co_consts_},      {ir::kScopeLocal, co_var_names_},   {ir::kScopeName, co_names_},
+    {ir::kScopeFreeVar, co_free_vars_}, {ir::kScopeCellVar, co_cell_vars_}, {ir::kScopeClousre, clousre_},
+    {ir::kScopeBuiltIn, builtins_},     {ir::kScopeGlobal, globals_}};
   int cell_var_cnt_{0};
 };
 

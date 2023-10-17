@@ -105,16 +105,16 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::RefNodePtr &node) {
 }
 
 ir::NodePtr FuncGraphBuilder::Mutate_(const ir::ParameterPtr &node) {
+  auto name = node->GetName();
+  auto index = node->GetIndex();
+  param_name_to_index_[name] = index;
   if (!func_->NeedGenParameters()) {
-    auto index = node->GetIndex();
-    auto name = node->GetName();
     MS_EXCEPTION_IF_CHECK_FAIL(static_cast<size_t>(index) < args_.size(), "Invalid paramete[" + name + "].");
     assigned_vars_[name] = args_[index];
     return node;
   }
   auto param = std::make_shared<Parameter>(func_graph_);
   MS_EXCEPTION_IF_NULL(param);
-  std::string name = node->GetName();
   param->set_name(name);
   MS_EXCEPTION_IF_NULL(param->debug_info());
   param->debug_info()->set_name(name);
@@ -402,7 +402,7 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::UpdateNodePtr &node) {
 ir::NodePtr FuncGraphBuilder::Mutate_(const ir::LoadNodePtr &node) {
   AnfNodePtr n = GetAnfNode(node->GetArg(0));
   ir::OpCode op_code = node->GetOpCode();
-  if (op_code == LOAD_CONST) {
+  if (op_code == LOAD_CONST || op_code == LOAD_GLOBAL || op_code == LOAD_CLOSURE) {
     // no need to do anything
   } else if (op_code == LOAD_FAST) {
     MS_EXCEPTION_IF_CHECK_FAIL(IsValueNode<StringImm>(n), "Invalid var name.");
@@ -410,16 +410,20 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::LoadNodePtr &node) {
     auto found = assigned_vars_.find(key);
     MS_EXCEPTION_IF_CHECK_FAIL(found != assigned_vars_.end(), "Found not define var " + key + ".");
     n = assigned_vars_[key];
-  } else if (op_code == LOAD_GLOBAL || op_code == LOAD_CLOSURE) {
-    n = GetAnfNode(node->GetArg(1));
   } else if (op_code == LOAD_DEREF || op_code == LOAD_CLASSDEREF) {
     auto arg = node->GetArg(1);
     MS_EXCEPTION_IF_CHECK_FAIL(arg->isa<ir::Value>(), "Excepted a python object as arg of load_closure.");
     auto cell = arg->cast<ir::ValuePtr>()->GetValue();
     n = GraphUtils::ConvertPythonObjectToAnfNode(py::cast<py::object>(PyCell_Get(cell.ptr())));
   } else {
-    auto base = GetAnfNode(node->GetArg(1));
-    auto attr = GetAnfNode(node->GetArg(0));
+    auto base = n;
+    if (base->isa<Parameter>()) {
+      auto name = base->cast<ParameterPtr>()->name();
+      auto iter = param_name_to_index_.find(name);
+      MS_EXCEPTION_IF_CHECK_FAIL(iter != param_name_to_index_.end(), name + " is not a parameter.");
+      base = args_[param_name_to_index_.at(name)];
+    }
+    auto attr = GetAnfNode(node->GetArg(1));
     MS_EXCEPTION_IF_CHECK_FAIL(IsValueNode<StringImm>(attr), "Excepted attr/name.");
     n = func_graph_->NewCNodeInOrder(prim::kPrimGetAttr, {base, attr});
   }

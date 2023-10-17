@@ -124,12 +124,19 @@ CallableGraph Compiler::Compile(const PyFunctionObject &func, const PyFrameObjec
     tuple = EliminateSelf(tuple, name);
     tuple = EliminateStubTensor(tuple);
     tuple = EliminateInvalidArgs(tuple, enable_tuple_broaden);
-    py::object ret = mindspore::pipeline::GraphExecutorPy::GetInstance()->Run(tuple, py::str(phase));
+    auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
+    MS_EXCEPTION_IF_NULL(graph_executor);
+    py::object ret = graph_executor->Run(tuple, py::str(phase));
     int mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
     auto executor = pynative::PyNativeExecutor::GetInstance();
     if (mode == kPynativeMode && executor->grad_flag()) {
       executor->grad_executor()->jit()->set_graph_phase(phase);
       executor->GradJit(ret, tuple);
+    }
+    FuncGraphPtr ms_func_graph = graph_executor->GetFuncGraph(phase);
+    MS_EXCEPTION_IF_NULL(ms_func_graph);
+    if (ms_func_graph->modify_output()) {
+      ret = py::cast<py::tuple>(ret)[0];
     }
     ret = python_adapter::CallPyFn("mindspore.common.api", "_convert_python_data", ret);
     ret.inc_ref();
@@ -159,8 +166,8 @@ CallableGraph Compiler::Compile(const PyFunctionObject &func, const PyFrameObjec
   if (graph == nullptr) {
     return nullptr;
   }
-  args = EliminateSelf(args, name);
   args = ExpandVariableArgs(args, *code);
+  args = EliminateSelf(args, name);
   (void)graph_executor->CompileInner(graph, args, kwargs, phase, true);
 
   return callable;

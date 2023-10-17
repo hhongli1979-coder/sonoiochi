@@ -245,7 +245,6 @@ static JitCompileResults *allocJitCompileResults() {
   JitCompileResults *c = new JitCompileResults();
   c->codehub = std::make_shared<OptCodeHub>();
   c->sub_routine = false;
-  c->output_modified = false;
   c->ms_mode_ = false;
   return c;
 }
@@ -633,11 +632,6 @@ static void CallGraphCompiler(JitCompileResults *jcr, PyFunctionObject *func, Py
                               const std::string &phase) {
   MS_LOG(DEBUG) << "Phase is " << phase << "!";
   CallableGraph callable = mindspore::jit::graph::Compiler::Compile(*func, *frame, phase);
-  auto executor = pipeline::GraphExecutorPy::GetInstance();
-  MS_EXCEPTION_IF_NULL(executor);
-  FuncGraphPtr ms_func_graph = executor->GetFuncGraph(phase);
-  MS_EXCEPTION_IF_NULL(ms_func_graph);
-  jcr->output_modified = ms_func_graph->modify_output();
   jcr->compiled.cFunc = callable;
   jcr->stat = JitCompileResults::GRAPH_CALLABLE;
   CollectTraceBack(jcr, py::cast<py::object>(reinterpret_cast<PyObject *>(func)), true);
@@ -785,14 +779,6 @@ static std::vector<py::object> PackArgs(const PyFrameObject *frame) {
 
 static py::object CallGraph(const JitCompileResults *c, const py::object &args, const py::object &kwvargs) {
   PyObject *res = c->compiled.cFunc(args.ptr(), kwvargs.ptr());
-  if (c->output_modified) {
-    // new_output_abs = {original_output_abs, added_output_abs}
-    // original_output_abs : AbstractTuple | AbstractTensor | AbstractScalar
-    // added_output_abs : AbstractTuple
-    bool is_valid = PyTuple_Check(res) && (PyTuple_Size(res) == 2) && PyTuple_Check(PyTuple_GetItem(res, 1));
-    MS_EXCEPTION_IF_CHECK_FAIL(is_valid, "The return value is invalid.");
-    REPLACE_PY_MEMBER(res, PyTuple_GET_ITEM(res, 0));
-  }
   if (res == NULL && !PyErr_Occurred()) {
     PyErr_SetString(PyExc_RuntimeError, "compiled graph execute failed");
   }
