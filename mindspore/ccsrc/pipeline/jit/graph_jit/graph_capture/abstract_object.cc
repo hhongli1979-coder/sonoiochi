@@ -1126,12 +1126,14 @@ bool AbstractTuple::Update(const std::vector<AObject *> &item) {
 
 bool AbstractTuple::Update() {
   if (!this->IsElementValid()) {
+    this->element_valid_ = kTypeAnyValue;
     return false;
   }
+  this->element_valid_ = kTypeNone;
   // copy it
   PyObject *c = (this->type_ == kTypeTuple) ? PyTuple_New(items_.size()) : PyList_New(items_.size());
   value_ = py::reinterpret_steal<py::object>(c);
-  for (Py_ssize_t i = items_.size() - 1; i >= 0; --i) {
+  for (size_t i = 0; i < items_.size(); i++) {
     py::object item = (items_[i] != nullptr) ? items_[i]->GetPyObject() : py::object();
     if (item.ptr() == nullptr) {
       value_ = py::object();

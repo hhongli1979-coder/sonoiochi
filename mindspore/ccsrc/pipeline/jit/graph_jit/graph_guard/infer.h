@@ -70,7 +70,6 @@ bool IsCellTypeOrSubType(PyTypeObject *tp);
 bool IsPrimitiveTypeOrSubType(PyTypeObject *tp);
 bool IsMetaFuncGraphTypeOrSubType(PyTypeObject *tp);
 
-py::object FindTensorMethodMap(const std::string &name);
 bool CheckTensorDataInitialized(const py::object &tensor);
 
 }  // namespace graph

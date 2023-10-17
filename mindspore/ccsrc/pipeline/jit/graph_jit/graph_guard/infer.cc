@@ -507,24 +507,6 @@ bool IsMetaFuncGraphTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubTy
 
 #undef TYPE_CHECK
 
-py::object FindTensorMethodMap(const std::string &name) {
-  const auto &tensor_meth_map = mindspore::pipeline::GetMethodMap().find(TypeId::kObjectTypeTensorType)->second;
-  auto iter = tensor_meth_map.find(name);
-  if (iter == tensor_meth_map.end()) {
-    return py::object();
-  }
-  const mindspore::Any &any = iter->second;
-  if (any.is<std::string>()) {
-    const std::string &method_name = any.cast<std::string>();
-    py::object func = Utils::GetModuleAttr(parse::kStandardMethodModelName, method_name.c_str(), false, true);
-    return func;
-  }
-  if (any.is<PrimitivePtr>()) {
-    return py::object();
-  }
-  return py::object();
-}
-
 bool CheckTensorDataInitialized(const py::object &py_tensor) {
   if (py::isinstance<mindspore::tensor::Tensor>(py_tensor)) {
     auto tensor = py_tensor.cast<mindspore::tensor::TensorPtr>();

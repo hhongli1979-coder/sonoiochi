@@ -36,7 +36,6 @@
 #include "pipeline/jit/graph_jit/graph_compiler/pi_ir/ir_mutator.h"
 #include "pipeline/jit/graph_jit/graph_compiler/utils.h"
 #include "frontend/operator/composite/unpack_call.h"
-#include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "pipeline/jit/ps/parse/parse.h"
 #include "pipeline/jit/ps/parse/resolve.h"
@@ -68,6 +67,9 @@ FuncGraphPtr FuncGraphBuilder::BuildFuncGraph(const ir::FunctionNodePtr &func, c
   auto builder = std::make_shared<FuncGraphBuilder>(func, args, kwargs);
   auto func_graph = GetValueNode<FuncGraphPtr>(builder->Mutate(func)->cast<MindNodePtr>()->GetAnfNode());
   parse::Parser::UpdateTopFuncGraph(func_graph);
+  // clean up the relationship between the func_graph and manager
+  // prevent unused node in the func_graph from being deleted when manager is destroyed.
+  func_graph->manager()->Clear();
   return func_graph;
 }
 
@@ -176,17 +178,6 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::FunctionNodePtr &node) {
   return std::make_shared<MindNode>(NewValueNode(func_graph_));
 }
 
-bool IsGraphCell(const py::object &node) {
-  if (!py::hasattr(node, "__class__")) {
-    return false;
-  }
-  auto cls = py::getattr(node, "__class__");
-  if (!py::hasattr(cls, "__name__")) {
-    return false;
-  }
-  return py::cast<std::string>(py::getattr(cls, "__name__")) == "GraphCell";
-}
-
 ir::NodePtr FuncGraphBuilder::Mutate_(const ir::ValuePtr &node) {
   auto obj = node->GetValue();
   auto dict = python_adapter::GetPyObjAttr(python_adapter::GetPyModule("mindspore._extends.parse.resources"),
@@ -196,9 +187,6 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::ValuePtr &node) {
     obj = py::cast<py::object>(special_obj);
   }
   auto value = GraphUtils::ConvertPythonObjectToAnfNode(obj);
-  if (IsValueNode<FuncGraph>(value) && IsGraphCell(obj)) {
-    GetValueNode<FuncGraphPtr>(value)->set_flag("is_load", true);
-  }
   return std::make_shared<MindNode>(value);
 }
 
@@ -397,17 +385,16 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::CompareNodePtr &node) {
 ir::NodePtr FuncGraphBuilder::Mutate_(const ir::UpdateNodePtr &node) {
   auto left = GetAnfNode(node->GetLeftArg());
   auto right = GetAnfNode(node->GetRightArg());
-  AnfNodePtrList array = {left, right};
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 7)
   if (node->GetOpCode() == MAP_ADD) {
-    std::reverse(array.begin(), array.end());
+    left.swap(right);
   }
 #endif  // #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 7)
-  CNodePtr n = nullptr;
+  AnfNodePtr n = nullptr;
   if (node->GetOpCode() == LIST_EXTEND) {
-    n = MergeList(array);
+    n = MergeList(left, right);
   } else {
-    n = MergeDict(array);
+    n = MergeDict(left, right);
   }
   return std::make_shared<MindNode>(n);
 }
@@ -487,42 +474,12 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::BuildNodePtr &node) {
 
 ir::NodePtr FuncGraphBuilder::Mutate_(const ir::CallNodePtr &node) {
   AnfNodePtrList nodes;
-  size_t index = 0;
   if (node->GetOpCode() == CALL_FUNCTION_KW || node->GetOpCode() == CALL_FUNCTION_EX) {
     nodes.push_back(NewValueNode(std::make_shared<prim::UnpackCall>("unpack_call")));
-    index++;
   }
   std::transform(node->GetArgs().begin(), node->GetArgs().end(), std::back_inserter(nodes),
                  [&](const ir::NodePtr &arg) { return GetAnfNode(arg); });
-  if (IsValueNode<FuncGraph>(nodes[index])) {
-    auto func_graph = GetValueNode<FuncGraphPtr>(nodes[index]);
-    if (func_graph->has_flag("is_load")) {
-      func_graph_mgr_->AddFuncGraph(func_graph);
-      GraphUtils::ResolveFuncGraph(func_graph);
-    }
-  }
-  auto arg = nodes.back();
-  if (node->GetOpCode() == CALL_FUNCTION_EX && !IsPrimitiveCNode(arg, prim::kPrimMakeDict) && !arg->isa<KeywordArg>()) {
-    nodes.erase(nodes.begin());
-    nodes.resize(1);
-    if (arg->isa<Parameter>()) {
-      auto iter = std::find_if(func_graph_->parameters().begin(), func_graph_->parameters().end(),
-                               [&arg](const AnfNodePtr &param) { return arg == param; });
-      auto dis = std::distance(func_graph_->parameters().begin(), iter);
-      MS_EXCEPTION_IF_CHECK_FAIL(static_cast<size_t>(dis) < args_.size(), "Invalid Parameter " + arg->DebugString());
-      arg = args_[dis];
-    }
-    if (IsValueNode<ValueSequence>(arg)) {
-      auto inputs = GetValueNode<ValueSequencePtr>(arg)->value();
-      std::transform(inputs.begin(), inputs.end(), std::back_inserter(nodes),
-                     [](const ValuePtr &input) { return NewValueNode(input); });
-    } else {
-      MS_EXCEPTION_IF_CHECK_FAIL(IsPrimitiveCNode(arg, prim::kPrimMakeTuple), "Expected tuple node.");
-      auto inputs = arg->cast<CNodePtr>()->inputs();
-      std::transform(inputs.begin() + 1, inputs.end(), std::back_inserter(nodes),
-                     [](const AnfNodePtr &input) { return input; });
-    }
-  }
+
   if (node->GetOpCode() == CALL_FUNCTION_KW) {
     MS_EXCEPTION_IF_CHECK_FAIL(IsValueNode<ValueTuple>(nodes.back()), "Expected tuple node.");
     auto keys_tuple = GetValueNode<ValueTuplePtr>(nodes.back());
@@ -571,57 +528,64 @@ AnfNodePtr FuncGraphBuilder::GetAnfNode(const ir::NodePtr &node) {
   return GetAnfNode(Mutate(node));
 }
 
-CNodePtr FuncGraphBuilder::MergeList(const AnfNodePtrList &nodes) {
-  MS_EXCEPTION_IF_CHECK_FAIL(IsValueNode<ValueTuple>(nodes.back()), "Invalid args of list extend.");
-  AnfNodePtrList list;
-  for (size_t index = 0; index < nodes.size() - 1; index++) {
-    MS_EXCEPTION_IF_CHECK_FAIL(IsPrimitiveCNode(nodes[index], prim::kPrimMakeList),
-                               "Invalid args of list extend target.");
-    auto inputs = nodes[index]->cast<CNodePtr>()->inputs();
-    list.insert(list.end(), inputs.begin() + 1, inputs.end());
-  }
-  auto valueTuple = GetValuePtr<ValueTuple>(nodes.back());
-  std::transform(valueTuple->value().begin(), valueTuple->value().end(), std::back_inserter(list),
-                 [](const ValuePtr &value) { return NewValueNode(value); });
-  return func_graph_->NewCNodeInOrder(prim::kPrimMakeList, list);
+AnfNodePtr FuncGraphBuilder::MergeList(const AnfNodePtr &left, const AnfNodePtr &right) {
+  MS_EXCEPTION_IF_CHECK_FAIL(IsPrimitiveCNode(left, prim::kPrimMakeList), "Invalid args of list extend target.");
+  MS_EXCEPTION_IF_CHECK_FAIL(IsValueNode<ValueTuple>(right), "Invalid args of list extend.");
+  auto inputs = left->cast<CNodePtr>()->inputs();
+  AnfNodePtrList values(inputs.begin() + 1, inputs.end());
+  auto valueTuple = GetValuePtr<ValueTuple>(right);
+  std::for_each(valueTuple->value().begin(), valueTuple->value().end(),
+                [&](const ValuePtr &value) { return values.push_back(NewValueNode(value)); });
+  return func_graph_->NewCNodeInOrder(prim::kPrimMakeTuple, values);
 }
 
-CNodePtr FuncGraphBuilder::ConvertValueDictionaryToCNode(const AnfNodePtr &node) {
-  bool is_make_dict_node = IsPrimitiveCNode(node, prim::kPrimMakeDict);
-  bool is_param = node->isa<Parameter>();
-  MS_EXCEPTION_IF_CHECK_FAIL((is_make_dict_node || is_param || IsValueNode<ValueDictionary>(node)),
-                             "Can't convert non-dictionary to dict node.");
-  if (is_make_dict_node) {
-    return node->cast<CNodePtr>();
-  }
-  if (is_param) {
-    auto value = node->abstract()->BuildValue();
-    return ConvertValueDictionaryToCNode(NewValueNode(value));
-  }
-  auto dict = GetValueNode<ValueDictionaryPtr>(node);
+std::pair<AnfNodePtrList, AnfNodePtrList> FuncGraphBuilder::GetKeysAndValueOfDict(const AnfNodePtr &node) {
   AnfNodePtrList keys;
-  keys.push_back(NewValueNode(prim::kPrimMakeTuple));
   AnfNodePtrList values;
-  values.push_back(NewValueNode(prim::kPrimMakeTuple));
-  for (auto &[key, value] : dict->value()) {
-    keys.push_back(NewValueNode(key));
-    values.push_back(NewValueNode(value));
+  if (node->isa<Parameter>()) {
+    auto param = node->cast<ParameterPtr>();
+    return GetKeysAndValueOfDict(assigned_vars_.at(param->name()));
+  } else if (IsPrimitiveCNode(node, prim::kPrimMakeDict)) {
+    auto key_tuple = node->cast<CNodePtr>()->input(1)->cast<CNodePtr>()->inputs();
+    keys.assign(key_tuple.begin() + 1, key_tuple.end());
+    auto value_tuple = node->cast<CNodePtr>()->input(2)->cast<CNodePtr>()->inputs();
+    values.assign(value_tuple.begin() + 1, value_tuple.end());
+  } else {
+    MS_EXCEPTION_IF_CHECK_FAIL(IsValueNode<ValueDictionary>(node), "Can't convert non-dictionary to dict node.");
+    auto dict = GetValueNode<ValueDictionaryPtr>(node);
+    std::for_each(dict->value().begin(), dict->value().end(), [&](const auto &kv) {
+      keys.push_back(NewValueNode(kv.first));
+      values.push_back(NewValueNode(kv.second));
+    });
   }
-  CNodePtr keys_cnode = func_graph_->NewCNodeInOrder(std::move(keys));
-  CNodePtr values_cnode = func_graph_->NewCNodeInOrder(std::move(values));
-  return func_graph_->NewCNodeInOrder({NewValueNode(prim::kPrimMakeDict), keys_cnode, values_cnode});
+  return std::make_pair(keys, values);
 }
 
-CNodePtr FuncGraphBuilder::MergeDict(const AnfNodePtrList &nodes) {
-  AnfNodePtrList keys;
-  AnfNodePtrList values;
-  std::for_each(nodes.begin(), nodes.end(), [&](const AnfNodePtr &node) {
-    auto cnode = ConvertValueDictionaryToCNode(node);
-    auto inputs = cnode->input(1)->cast<CNodePtr>()->inputs();
-    keys.insert(keys.end(), inputs.begin() + 1, inputs.end());
-    inputs = cnode->input(2)->cast<CNodePtr>()->inputs();
-    values.insert(values.end(), inputs.begin() + 1, inputs.end());
-  });
+bool IsEmptyTuple(const AnfNodePtr &node) {
+  return (IsValueNode<ValueTuple>(node) && GetValueNode<ValueTuplePtr>(node)->size() == 0) ||
+         (IsPrimitiveCNode(node, prim::kPrimMakeTuple) && node->cast<CNodePtr>()->size() == 1);
+}
+
+bool IsEmptyDict(const AnfNodePtr &node) {
+  return (IsValueNode<ValueDictionary>(node) && GetValueNode<ValueDictionaryPtr>(node)->size() == 0) ||
+         (IsPrimitiveCNode(node, prim::kPrimMakeDict) &&
+          (node->cast<CNodePtr>()->size() == 1 || IsEmptyTuple(node->cast<CNodePtr>()->input(1))));
+}
+
+AnfNodePtr FuncGraphBuilder::MergeDict(const AnfNodePtr &left, const AnfNodePtr &right) {
+  MS_EXCEPTION_IF_CHECK_FAIL(IsPrimitiveCNode(left, prim::kPrimMakeDict), "Invalid args of dict merge target.");
+  if (IsEmptyDict(left)) {
+    return right;
+  }
+  if (IsEmptyDict(right)) {
+    return left;
+  }
+  auto kv = GetKeysAndValueOfDict(left);
+  AnfNodePtrList keys(kv.first.begin(), kv.first.end());
+  AnfNodePtrList values(kv.second.begin(), kv.second.end());
+  kv = GetKeysAndValueOfDict(right);
+  keys.insert(keys.end(), kv.first.begin(), kv.first.end());
+  values.insert(values.end(), kv.second.begin(), kv.second.end());
   CNodePtr keys_cnode = func_graph_->NewCNodeInOrder(prim::kPrimMakeTuple, keys);
   CNodePtr values_cnode = func_graph_->NewCNodeInOrder(prim::kPrimMakeTuple, values);
   return func_graph_->NewCNodeInOrder({NewValueNode(prim::kPrimMakeDict), keys_cnode, values_cnode});

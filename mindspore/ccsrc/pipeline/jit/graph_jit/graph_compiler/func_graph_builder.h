@@ -20,6 +20,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include "ir/func_graph.h"
 #include "ir/value.h"
 #include "pipeline/jit/graph_jit/graph_compiler/pi_ir/ir_mutator.h"
@@ -100,9 +101,9 @@ class FuncGraphBuilder : public ir::IRMutator {
 
  private:
   AnfNodePtr GetAnfNode(const ir::NodePtr &node);
-  CNodePtr MergeList(const AnfNodePtrList &nodes);
-  CNodePtr ConvertValueDictionaryToCNode(const AnfNodePtr &node);
-  CNodePtr MergeDict(const AnfNodePtrList &nodes);
+  AnfNodePtr MergeList(const AnfNodePtr &left, const AnfNodePtr &right);
+  std::pair<AnfNodePtrList, AnfNodePtrList> GetKeysAndValueOfDict(const AnfNodePtr &node);
+  AnfNodePtr MergeDict(const AnfNodePtr &left, const AnfNodePtr &right);
 
   const ir::FunctionNodePtr func_;
   AnfNodePtrList args_;

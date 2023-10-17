@@ -482,19 +482,14 @@ static bool check_TensorMethod(const py::object &func) {
 
 static bool infer_TensorMethod(CallNode *call_node) {
   AObject *callable = call_node->input(0)->getVobj();
-  PyObject *func = callable->GetPyObject().ptr();
+  auto func = callable->GetPyObject();
   // 'check_TensorMethod' ensure the func is function or boundmethod
-  if (PyMethod_Check(func)) {
-    func = PyMethod_GET_FUNCTION(func);
+  if (PyMethod_Check(func.ptr())) {
+    func = py::cast<py::object>(PyMethod_GET_FUNCTION(func.ptr()));
   }
-  PyObject *func_name = reinterpret_cast<PyFunctionObject *>(func)->func_name;
-  py::object standard_func = FindTensorMethodMap(PyUnicode_AsUTF8(func_name));
-  if (standard_func.ptr() == nullptr || !PyFunction_Check(standard_func.ptr())) {
-    call_node->setVobj(AObject::MakeAObject(AObject::kTypeAnyValue));
-    return false;
-  }
+  PyObject *func_name = reinterpret_cast<PyFunctionObject *>(func.ptr())->func_name;
   MS_LOG(DEBUG) << "find 'Tensor." << PyUnicode_AsUTF8(func_name) << "' map to 'standard_method."
-                << std::string(py::str(standard_func.ptr())) << "'";
+                << std::string(py::str(func)) << "'";
   // standard method result
   std::vector<AObject *> args;
   if (callable->GetType() == AObject::kTypeBoundMethod) {
@@ -503,7 +498,7 @@ static bool infer_TensorMethod(CallNode *call_node) {
   }
   std::transform(call_node->getInputs().begin() + 1, call_node->getInputs().end(), std::back_inserter(args),
                  [](ValueNode *n) { return n->getVobj(); });
-  AObject *res = InferFuncResult(standard_func, args, call_node->getOpcode(), call_node->GetGraph()->Config(), true);
+  AObject *res = InferFuncResult(func, args, call_node->getOpcode(), call_node->GetGraph()->Config(), true);
   if (res) {
     call_node->setVobj(res);
     call_node->setSubGraph(nullptr);
