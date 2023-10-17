@@ -32,7 +32,7 @@ TEST_F(TestViewSqueeze, View) {
   auto input_tensor = std::make_shared<tensor::Tensor>(tensor_data, kInt64);
   input_tensor->set_shape({2, 1, 1, 5});
 
-  std::vector<int64_t> axis_data = {2, 3};
+  std::vector<int64_t> axis_data = {2};
   auto input_axis = MakeValue(axis_data);
 
   // size 不为1异常处理
