@@ -147,12 +147,6 @@ abstract::ShapePtr Resize2DInferShape(const PrimitivePtr &primitive, const std::
   const int64_t size_size = 2;
   (void)CheckAndConvertUtils::CheckInteger("the dimension of size", SizeToLong(size_value.size()), kEqual, size_size,
                                            prim_name);
-  if (!IsDynamic(size_value)) {
-    const int64_t kNumZero = 0;
-    for (size_t i = 0; i < size_value.size(); ++i) {
-      (void)CheckAndConvertUtils::CheckInteger("size", size_value[i], kGreaterThan, kNumZero, prim_name);
-    }
-  }
   output_shape[kInputIndex2] = size_value[kInputIndex0];
   output_shape[kInputIndex3] = size_value[kInputIndex1];
 

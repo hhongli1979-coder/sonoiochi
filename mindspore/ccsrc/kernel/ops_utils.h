@@ -193,6 +193,19 @@ inline void ComputeSourceIndexAndLambda(int64_t *const input_index0, int64_t *co
   }
 }
 
+inline bool CheckShapeValid(const ShapeVector &shape, const size_t rank = 4) {
+  if (shape.size() != rank) {
+    return false;
+  }
+  static const kValueZero = 0;
+  for (size_t i = 0; i < rank; ++i) {
+    if (shape[i] < kValueZero) {
+      return false;
+    }
+  }
+  return true;
+}
+
 BACKEND_EXPORT void CheckSliceValid(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
                                     const std::vector<int64_t> &step, const std::vector<int64_t> &input_shape);
 BACKEND_EXPORT size_t CalOffset(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
