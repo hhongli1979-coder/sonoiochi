@@ -62,9 +62,9 @@ TensorStorageInfoPtrList SqueezeCalc(const PrimitivePtr &prim, const std::vector
       //   (void)CheckAndConvertUtils::CheckValue<int64_t>(ith_shape, oldShape[dim], kEqual, kSqueezedDim, "Squeeze");
       // }
       // 输入的axis有重复
-      if (seen_dims[dim]) {
-        MS_LOG(EXCEPTION) << "duplicate dims";
-      }
+      // if (seen_dims[dim]) {
+      //   MS_LOG(EXCEPTION) << "duplicate dims";
+      // }
       seen_dims[dim] = true;
     }
   }
