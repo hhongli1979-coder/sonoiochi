@@ -449,6 +449,11 @@ def create_instance(cls_type, params=None):
     return obj
 
 
+def get_obj_class_name(py_obj):
+    if hasattr(py_obj, "__class__"):
+        return py_obj.__class__.__name__
+    return py_obj.__name__
+
 def convert_class_to_function(cls_str, cls_obj):
     """Convert class to function."""
     if issubclass(cls_obj, (Parameter, ops.MultitypeFuncGraph)):
