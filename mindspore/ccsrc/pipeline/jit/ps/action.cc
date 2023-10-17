@@ -590,7 +590,7 @@ bool GraphReusingAction(const ResourcePtr &resource) {
     const auto &fg = graphs[0];
     // fg->parameter_obj_nodes().empty() have been handled by combine like.
     if (!fg->parameter_obj_nodes().empty()) {
-      MS_LOG(DEBUG) << "Finish handling the reusable graph: " << cell_key;
+      MS_LOG(INFO) << "Finish handling the reusable graph: " << cell_key;
       continue;
     }
     if (cell_key.find("lazy_inline") == cell_key.npos) {
@@ -598,7 +598,7 @@ bool GraphReusingAction(const ResourcePtr &resource) {
     }
     auto reusing_graph = GenerateReusingGraph(fg);
     if (reusing_graph == nullptr) {
-      MS_LOG(DEBUG) << "Finish handling the reusable graph: " << cell_key;
+      MS_LOG(WARNING) << "Failed to generate reused graph for cell_key: " << cell_key;
       continue;
     }
     // Let the original cell graph call the reusable graph.
@@ -1315,7 +1315,7 @@ void SetRunMode(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) && common::GetEnv("DISABLE_ASCEND_MINDRT") != "1") {
+  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     SetRunMode(resource->func_graph(), resource->GetBackend().get());
   } else {
     OriginSetRunMode(resource);

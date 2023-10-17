@@ -851,13 +851,13 @@ FunctionBlockPtr Parser::ParseStatements(const FunctionBlockPtr &block, const py
     if (sub_block != block && sub_block->is_return_statement_inside()) {
       MS_LOG(DEBUG) << "Sub block: " << sub_block->ToString()
                     << " has return statement inside, propagate flag back to block: " << block->ToString();
-      block->SetReturnStatementInside();
+      block->set_is_return_statement_inside();
     }
     // Propagate flag of break or continue statement back;
     if (sub_block != block && sub_block->is_break_continue_statement_inside()) {
       MS_LOG(DEBUG) << "Sub block: " << sub_block->ToString()
                     << " has break or continue statement inside, propagate flag back to block: " << block->ToString();
-      block->SetBreakContinueStatementInside();
+      block->set_break_continue_statement_inside();
     }
     sub_block = next_block;
 
@@ -879,10 +879,13 @@ FunctionBlockPtr Parser::ParseStatements(const FunctionBlockPtr &block, const py
         // Skip statements after 'return' (or 'break', 'continue').
         break;
       }
-    } else {
-      if (sub_block->func_graph()->get_return() != nullptr && i != count - 1) {
-        sub_block->func_graph()->set_return(nullptr);
-      }
+    }
+    // If the current block has multi return statements,
+    // only parse the statements before first return statement.
+    // Statements after the continue and break statements are also not parsed.
+    if (ast_->GetNodeType(node)->node_name() == "Break" || ast_->GetNodeType(node)->node_name() == "Continue" ||
+        ast_->GetNodeType(node)->node_name() == "Return") {
+      break;
     }
   }
   return sub_block;
@@ -1128,7 +1131,7 @@ FunctionBlockPtr Parser::ParseReturn(const FunctionBlockPtr &block, const py::ob
   CNodePtr return_cnode = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), return_expr_node});
   func_graph->set_return(return_cnode);
   MS_LOG(DEBUG) << "Inside the block has return statement, block: " << block->ToString();
-  block->SetReturnStatementInside();
+  block->set_is_return_statement_inside();
   return block;
 }
 
@@ -1883,6 +1886,7 @@ AnfNodePtr Parser::ParseMsTensor(const FunctionBlockPtr &block, const py::object
       // The module of Tensor imported from MsAdapter could be:
       // module 'msadapter' or module 'msadapter.pytorch' and so on.
       if (module_str.find("module 'mindspore'") != std::string::npos ||
+          module_str.find("module 'mindtorch") != std::string::npos ||
           module_str.find("module 'msadapter") != std::string::npos) {
         std::string script_text = py::cast<std::string>(ast()->GetAstNodeText(node));
         AnfNodePtr interpret_node = MakeInterpretNode(block, value_node, script_text);
@@ -2550,7 +2554,7 @@ void Parser::CheckControlFlowAlterationInIf(std::pair<FunctionBlockPtr, Function
     MS_LOG(DEBUG)
       << "Inside the branch block has return statement, ignore for transformation to parallel-if call, branch block:"
       << branch_block->ToString() << ", block: " << block->ToString();
-    block->SetReturnStatementInside();
+    block->set_is_return_statement_inside();
     return;
   }
   if (branch_block->is_break_continue_statement_inside()) {
@@ -2560,7 +2564,7 @@ void Parser::CheckControlFlowAlterationInIf(std::pair<FunctionBlockPtr, Function
                   << ", block: " << block->ToString();
     MS_LOG(DEBUG) << "Propagate flag of break or continue statement from branch block to block, branch block:"
                   << branch_block->ToString() << ", block: " << block->ToString();
-    block->SetBreakContinueStatementInside();
+    block->set_break_continue_statement_inside();
   } else if (branch_end->func_graph()->get_return() != nullptr) {
     // Currently, this can only happen with raise statement inside. As try/expect is not supported now,
     // and contional for raise will be evaluated in Compile time. If raise condition is met, it will
@@ -2878,7 +2882,7 @@ void Parser::CheckReturnInLoop(const FunctionBlockPtr &block, const FunctionBloc
   if (body_block->is_return_statement_inside()) {
     MS_LOG(DEBUG) << "Propagate flag of return statement in body_block back, body_block: " << body_block->ToString()
                   << ", block: " << block->ToString();
-    block->SetReturnStatementInside();
+    block->set_is_return_statement_inside();
   }
 }
 
@@ -4038,48 +4042,55 @@ bool Parser::CheckNeedConvertInterpret(const FunctionBlockPtr &block, const AnfN
   return true;
 }
 
-// Remove space character, newline character, tab character, carriage character
-string ProcessRStrip(const string &str) {
-  const string &chars = " \n\r\t";
+// Remove space character, newline character, tab character, carriage character, so on.
+string ProcessStrip(const string &str) {
+  const string &chars = " \n\r\t\\+";
+  constexpr int64_t str_len = 2;
   size_t end = str.find_last_not_of(chars);
   if (end == std::string::npos) {
     return "";
   }
-  return str.substr(0, end + 1);
+  auto remove_str = str.substr(0, end + 1);
+  if ((remove_str.substr(0, 1) == "\"" && remove_str.substr(remove_str.size() - 1, 1) == "\"") ||
+      (remove_str.substr(0, 1) == "'" && remove_str.substr(remove_str.size() - 1, 1) == "'")) {
+    remove_str = remove_str.substr(1, remove_str.size() - str_len);
+  }
+
+  end = remove_str.find_first_not_of(chars);
+  if (end == std::string::npos) {
+    return "";
+  }
+  remove_str = remove_str.substr(end);
+  if ((remove_str.substr(0, 1) == "\"" && remove_str.substr(remove_str.size() - 1, 1) == "\"") ||
+      (remove_str.substr(0, 1) == "'" && remove_str.substr(remove_str.size() - 1, 1) == "'")) {
+    remove_str = remove_str.substr(1, remove_str.size() - str_len);
+  }
+  return remove_str;
 }
 
 string RemoveExcessFString(const string &script_text, int64_t begin, int64_t end) {
   string update_str = "";
-  const int64_t str_len = 2;
+  constexpr int64_t str_len = 2;
   if (begin == 0 && begin < end) {
     update_str = script_text.substr(begin + str_len, end - begin);
   } else if (begin > 0 && begin < end) {
-    update_str = ProcessRStrip(script_text.substr(0, begin - 1)) + script_text.substr(begin + str_len, end - begin);
+    auto temp_str = script_text.substr(0, begin);
+    auto remove_str = ProcessStrip(temp_str);
+    update_str = remove_str + script_text.substr(begin + str_len, end - begin);
   }
   if (end + str_len < SizeToLong(script_text.size())) {
-    update_str = update_str + script_text.substr(end + str_len + 1, script_text.size() - end - str_len - 1);
+    auto temp_str = script_text.substr(end + str_len + 1, script_text.size() - end - str_len - 1);
+    auto remove_str = ProcessStrip(temp_str);
+    update_str = update_str + remove_str;
   }
   return update_str;
 }
 
-size_t GetSubStrNum(const string &script_text, const string &sub) {
-  size_t count = 0;
-  size_t pos = script_text.find(sub);
-  while (pos != string::npos) {
-    count++;
-    pos = script_text.find(sub, pos + 1);
-  }
-  return count;
-}
-
 string ProcessIndentationInScript(const string &script_text) {
-  const size_t f_string_num = 2;
-  size_t num1 = GetSubStrNum(script_text, "f'");
-  size_t num2 = GetSubStrNum(script_text, "f\"");
-  if (num1 + num2 < f_string_num) {
+  if (script_text.find("\n") == string::npos) {
     return script_text;
   }
-  string old_script = script_text;
+  const string &old_script = script_text;
   string new_script = script_text;
   const size_t str_len = 2;
   while (new_script.find("f'") != string::npos) {
@@ -4104,10 +4115,10 @@ AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNod
                                      const string &script_text) {
   MS_EXCEPTION_IF_NULL(block);
   MS_EXCEPTION_IF_NULL(value_node);
-  string new_script_text = ProcessIndentationInScript(script_text);
-  if (!CheckNeedConvertInterpret(block, value_node, new_script_text)) {
+  if (!CheckNeedConvertInterpret(block, value_node, script_text)) {
     return value_node;
   }
+  string new_script_text = ProcessIndentationInScript(script_text);
 
   // Prepare global parameters.
   PyObjectWrapperPtr interpreted_global_dict = std::make_shared<InterpretedObject>(block->global_py_params());
@@ -4238,7 +4249,7 @@ FunctionBlockPtr Parser::ParseBreak(const FunctionBlockPtr &block, const py::obj
     TraceGuard trace_guard(std::make_shared<TraceLoopEnd>(block->func_graph()->debug_info()));
     loop.end = MakeFunctionBlock();
   }
-  block->SetBreakContinueStatementInside();
+  block->set_break_continue_statement_inside();
   MS_LOG(DEBUG) << "Inside the block has break statement, block: " << block->ToString();
 
   // Jump to the end_block.
@@ -4257,7 +4268,7 @@ FunctionBlockPtr Parser::ParseContinue(const FunctionBlockPtr &block, const py::
   if (loop.iterator != nullptr) {
     (void)args.emplace_back(loop.iterator);
   }
-  block->SetBreakContinueStatementInside();
+  block->set_break_continue_statement_inside();
   MS_LOG(DEBUG) << "Inside the block has continue statement, block: " << block->ToString();
 
   block->Jump(loop.header, args);

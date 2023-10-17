@@ -39,6 +39,7 @@
 #include "mindspore/core/utils/file_utils.h"
 #include "toolchain/adx_datadump_server.h"
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
+#include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
 
 namespace mindspore {
 namespace device {
@@ -63,6 +64,7 @@ bool IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
 
 bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
   if (IsDynamicShapeFuncGraph(func_graph)) {
+    opt::GEDynamicUnifyMindIR(func_graph);
     bool all_support = true;
     auto mng = func_graph->manager();
     MS_EXCEPTION_IF_NULL(mng);
@@ -73,22 +75,29 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
       }
       auto nodes = TopoSort(sub_graph->get_return());
       for (const auto &node : nodes) {
-        if (!node->isa<CNode>()) {
+        if (!node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) {
           continue;
         }
         if (GetCNodeTarget(node) != kAscendDevice) {
           all_support = false;
           continue;
         }
-        auto prim = GetCNodePrimitive(node);
-        if (prim == nullptr) {
+        if (GetCNodePrimitive(node) == nullptr) {
           continue;
         }
         if (!transform::ConvertCheck(node)) {
           all_support = false;
-          auto cnode = node->cast<CNodePtr>();
-          MS_EXCEPTION_IF_NULL(cnode);
-          cnode->set_user_data(kAttrPrimitiveTarget, std::make_shared<std::string>(kCPUDevice));
+          common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue<std::string>(kCPUDevice), node);
+          continue;
+        }
+        if (!transform::DynamicShapeSupportCheck(node)) {
+          all_support = false;
+          common::AnfAlgo::SetNodeAttr(kAttrGraphSplitGroup, MakeValue<std::string>(kKernelGroup), node);
+          continue;
+        }
+        if (!transform::SinkGraphCheck(node)) {
+          all_support = false;
+          common::AnfAlgo::SetNodeAttr(kAttrGraphSplitGroup, MakeValue<std::string>(kKernelGroup), node);
         }
       }
     }
@@ -315,12 +324,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   }
 
   (*ge_options)["rank_table_file"] = "";
-  auto env_ddk_version = common::GetEnv("DDK_VERSION");
-  if (!env_ddk_version.empty()) {
-    (*ge_options)["ge.DDK_version"] = env_ddk_version;
-  } else {
-    (*ge_options)["ge.DDK_version"] = "1.60.T17.B830";
-  }
   (*ge_options)["graphType"] = "1";
 
   SetDisableReuseMemoryFlag(ge_options);
@@ -333,18 +336,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   } else {
     (*ge_options)["ge.exec.jobId"] = "0";
     MS_LOG(INFO) << "JOB_ID is not set in ENV. Now set to default value 0";
-  }
-
-  auto env_fe_flag = common::GetEnv("FE_FLAG");
-  if (!env_fe_flag.empty()) {
-    (*ge_options)["ge.feFlag"] = env_fe_flag;
-    MS_LOG(INFO) << "Use FE, make sure fe lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
-  }
-
-  auto env_aicpu_flag = common::GetEnv("AICPU_FLAG");
-  if (!env_aicpu_flag.empty()) {
-    (*ge_options)["ge.aicpuFlag"] = env_aicpu_flag;
-    MS_LOG(INFO) << "Use AICPU, make sure aicpu lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
   }
 
   if (CompileCacheEnable()) {
@@ -449,7 +440,10 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
                                      std::map<std::string, std::string> *ge_options) {
   MS_EXCEPTION_IF_NULL(inst_context);
   MS_EXCEPTION_IF_NULL(ge_options);
-  auto env_table_file = common::GetEnv("RANK_TABLE_FILE");
+  auto env_table_file = common::GetEnv("MINDSPORE_HCCL_CONFIG_PATH");
+  if (env_table_file.empty()) {
+    env_table_file = common::GetEnv("RANK_TABLE_FILE");
+  }
   auto env_rank_id = common::GetEnv("RANK_ID");
   auto env_device_id = std::to_string(inst_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   auto env_cluster_info = common::GetEnv("HELP_CLUSTER");
@@ -476,15 +470,7 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
     // device id is still needed for non-distribute case
     (*ge_options)["ge.exec.deviceId"] = env_device_id;
     MS_LOG(INFO) << "No hccl mode. "
-                 << "If use hccl, make sure [RANK_TABLE_FILE,RANK_ID,DEVICE_ID,DEPLOY_MODE] all be set in ENV.";
-  }
-
-  auto env_deploy_mode = common::GetEnv("DEPLOY_MODE");
-  if (!env_deploy_mode.empty()) {
-    (*ge_options)["ge.exec.deployMode"] = env_deploy_mode;
-  } else {
-    (*ge_options)["ge.exec.deployMode"] = "0";
-    MS_LOG(INFO) << "DEPLOY_MODE is not set in ENV. Now set to default value 0";
+                 << "If use hccl, make sure [RANK_TABLE_FILE,RANK_ID,DEVICE_ID] all be set in ENV.";
   }
 }
 

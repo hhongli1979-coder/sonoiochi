@@ -187,7 +187,8 @@ class DfGraphConvertor {
   void SetOpAttrToInput(const OpAdapterPtr &adpt, const CNodePtr &node);
   void SetupBroadcast(const std::shared_ptr<HcomBroadcast> &broadcast, const std::vector<GeTensorDesc> &broadcast_desc,
                       const DfGraphPtr &broadcast_graph, std::vector<::ge::Operator> broadcast_input);
-  void SetupParamInitSubGraph(const TensorOrderMap &tensors, const std::vector<::ge::Operator> *init_input);
+  void SetupParamInitSubGraph(const TensorOrderMap &tensors, const std::vector<::ge::Operator> *init_input,
+                              bool is_sink_size_repeat);
   void SetupParamInitSubGraph();
   void DrawParamInitSubGraph(const std::string &name, const AnfNodePtr &it);
 
@@ -208,7 +209,7 @@ class DfGraphConvertor {
   std::vector<ShapeVector> input_shapes() { return input_shapes_; }
 
  protected:
-  void InitLoopVar(std::vector<::ge::Operator> *init_input);
+  bool InitLoopVar(std::vector<::ge::Operator> *init_input);
 
  private:
   std::ostringstream compute_sout_;
@@ -218,7 +219,6 @@ class DfGraphConvertor {
   mindspore::HashMap<AnfNode *, std::string> op_draw_name_;
   std::map<std::string, std::string> param_format_;
 
-  AnfNodePtr TraceTupleGetItem(const CNodePtr &node, uint64_t *index);
   OutHandler GetHandler(const AnfNodePtr &node);
   OperatorPtr Convert(AnfNodePtr node);
   OperatorPtr ConvertCNode(CNodePtr node);
@@ -233,6 +233,7 @@ class DfGraphConvertor {
   AnfNodePtr CreateCast(const AnfNodePtr &input, const TypePtr &dst_type) const;
   void ConvertReshape(const CNodePtr &node);
   void ConvertPrint(const CNodePtr &node);
+  void ConvertLoad(const CNodePtr &node);
   void ConvertHcomFusionId(const CNodePtr &node);
   void ConvertHcclNode(const CNodePtr &node);
   void ConvertAllToAllv(const CNodePtr &node);

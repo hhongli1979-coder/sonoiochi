@@ -322,8 +322,8 @@ GraphRunnerPtr NewGraphRunner(const GraphRunnerOptions &options) {
 
 void SetGraphRunner(const GraphRunnerPtr &runner) { DfGraphManager::GetInstance().SetGraphRunner(runner); }
 void ClearGraph() { DfGraphManager::GetInstance().ClearGraph(); }
-Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options, const bool &is_train) {
-  return DfGraphManager::GetInstance().AddGraph(name, graph, options, is_train);
+Status AddGraph(const std::string &name, const DfGraphPtr &graph, const OptionMap &options) {
+  return DfGraphManager::GetInstance().AddGraph(name, graph, options);
 }
 void SetAnfGraph(const std::string &name, const AnfGraphPtr &anf_graph_ptr) {
   DfGraphManager::GetInstance().SetAnfGraph(name, anf_graph_ptr);
@@ -381,7 +381,7 @@ int ErrCode(const DfGraphConvertorPtr &converter) {
 void GenFakeComputeGraph(const std::string &name, const DfGraphConvertorPtr &converter,
                          const std::map<std::string, std::shared_ptr<tensor::Tensor>> &maps) {
   MS_EXCEPTION_IF_NULL(converter);
-  (void)converter->InitParam(maps).GenFakeComputeGraph(name);
+  (void)converter->ConvertAllNode().InitParam(maps).GenFakeComputeGraph(name);
 }
 
 DfGraphPtr GenFakeGraph(const std::string &name) { return GenExampleGraph(name); }
@@ -447,6 +447,27 @@ bool ConvertCheck(const AnfNodePtr &node) {
   PrimitivePtr prim = common::AnfAlgo::GetCNodePrimitive(node);
   auto &adapter_map = OpAdapterMap::get();
   return adapter_map.find(prim->name()) != adapter_map.end();
+}
+
+bool DynamicShapeSupportCheck(const AnfNodePtr &node, bool train) {
+  auto adpt = FindAdapter(node, train);
+  MS_EXCEPTION_IF_NULL(adpt);
+  return adpt->GetDynamicShapeSupport();
+}
+
+bool SinkGraphCheck(const AnfNodePtr &node, bool train) {
+  PrimitivePtr prim = common::AnfAlgo::GetCNodePrimitive(node);
+  auto adpt = FindAdapter(prim->name(), train);
+  MS_EXCEPTION_IF_NULL(adpt);
+  auto input_attr_map = adpt->getInputAttrMap();
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  for (auto &it : input_attr_map) {
+    if (!cnode->input(it.first)->isa<ValueNode>()) {
+      return false;
+    }
+  }
+  return true;
 }
 }  // namespace transform
 }  // namespace mindspore
