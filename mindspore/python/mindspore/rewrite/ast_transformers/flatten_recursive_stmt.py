@@ -46,10 +46,10 @@ class FlattenRecursiveStmt(ast.NodeTransformer):
             ast.BoolOp: ["values"],
             ast.UnaryOp: ["operand"],
             ast.Compare: ["left", "comparators"],
-            ast.If: ["test"]
+            ast.If: ["test"],
+            ast.For: ["iter"]
         }
         self._transform_functions = []
-        self._transform_if = False
         self._symbol_tree = None # Used to get unique name
 
     @staticmethod
@@ -239,29 +239,30 @@ class FlattenRecursiveStmt(ast.NodeTransformer):
         self._visit_ast_bodies(node.body)
         return node
 
-    def visit_If(self, node: ast.If) -> Any: # pylint: disable=invalid-name
-        """Traverse nodes in if node and flatten recursive nodes."""
-        if not self._transform_if:
-            return node
-        self._visit_ast_bodies(node.body)
-        if node.orelse:
-            self._visit_ast_bodies(node.orelse)
-        return node
-
     def transform(self, ast_root, transform_functions=None, stree=None):
         """Interface of FlattenRecursiveStmt."""
         self._transform_functions = transform_functions if transform_functions else ["construct"]
-        self._transform_if = False
         self._symbol_tree = stree
         ast_root = self.visit(ast_root)
         ast_root = ast.fix_missing_locations(ast_root)
         return ast_root
 
-    def transform_if(self, ast_if, stree=None):
+    def transform_if(self, ast_if: ast.If, stree=None):
         """Interface of FlattenRecursiveStmt."""
         self._transform_functions = []
-        self._transform_if = True
         self._symbol_tree = stree
-        ast_if = self.visit(ast_if)
+        self._visit_ast_bodies(ast_if.body)
+        if ast_if.orelse:
+            self._visit_ast_bodies(ast_if.orelse)
         ast_if = ast.fix_missing_locations(ast_if)
         return ast_if
+
+    def transform_for(self, ast_for: ast.For, stree=None):
+        """Interface of FlattenRecursiveStmt."""
+        self._transform_functions = []
+        self._symbol_tree = stree
+        self._visit_ast_bodies(ast_for.body)
+        if ast_for.orelse:
+            self._visit_ast_bodies(ast_for.orelse)
+        ast_for = ast.fix_missing_locations(ast_for)
+        return ast_for
