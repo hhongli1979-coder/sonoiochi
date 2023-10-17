@@ -21,7 +21,7 @@ namespace kernel {
 bool HammingWindowGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs) {
   auto kernel_ptr_ = std::dynamic_pointer_cast<ops::HammingWindow>(primitive_);
-  MS_ERROR_IF_NULL(kernel_ptr_);
+  
 
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";

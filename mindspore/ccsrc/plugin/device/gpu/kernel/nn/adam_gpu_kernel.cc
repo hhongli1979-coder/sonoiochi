@@ -45,7 +45,7 @@ bool AdamGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std
     use_nesterov_ = GetValue<bool>(prim->GetAttr("use_nesterov"));
   }
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Adam>(primitive_);
+  
   batch_rank_ = kernel_ptr->get_batch_rank();
   constexpr size_t input_num = 10;
   constexpr size_t output_num = 3;

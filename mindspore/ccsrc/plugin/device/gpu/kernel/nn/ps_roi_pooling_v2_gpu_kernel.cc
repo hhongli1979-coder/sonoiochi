@@ -101,7 +101,7 @@ int PSROIPoolingV2GpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs
   rois_num_ = static_cast<int32_t>(rois_shape[kNumberIndex]);
   output_n_ = batch_size_ * rois_num_;
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::PSROIPooling>(primitive_);
+  
   auto spatial_scale_ptr = kernel_ptr->GetAttr("spatial_scale");
   MS_EXCEPTION_IF_NULL(spatial_scale_ptr);
   spatial_scale_ = GetValue<float>(spatial_scale_ptr);

@@ -72,8 +72,8 @@ const std::vector<conv3dPair> &Conv3dGpuKernelMod::GetFuncList() const {
 }
 
 bool Conv3dGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Conv3D>(primitive_);
-  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
+  
+  
 
   InitResource();
   size_t input_num = inputs.size();
@@ -97,8 +97,8 @@ bool Conv3dGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const s
 }
 
 int Conv3dGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Conv3D>(primitive_);
-  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
+  
+  
   int ret = KRET_OK;
   if ((ret = KernelMod::Resize(inputs, outputs)) != 0) {
     return ret;

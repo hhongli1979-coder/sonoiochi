@@ -33,7 +33,7 @@ constexpr size_t kGradIndex = 5;
 
 bool ApplyProximalAdagradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                             const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::ApplyProximalAdagrad>(primitive_);
+  
   batch_rank_ = kernel_ptr->get_batch_rank();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());

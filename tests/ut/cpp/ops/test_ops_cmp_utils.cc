@@ -120,5 +120,61 @@ void TestOpFuncImplWithMultiInputOpParams(const OpFuncImplPtr &infer_impl, const
   ShapeCompare(infer_shape, expect_shape);
   TypeCompare(infer_type, expect_type);
 }
+
+void TestOpFuncImplWithSeqComparsionOpParams(const OpFuncImplPtr &infer_impl, const std::string &prim_name,
+                                             const SeqComparsionOpParams &param) {
+  auto primitive = std::make_shared<Primitive>(prim_name);
+  AbstractBasePtrList list1;
+  if (!param.is_input_tensor) {
+    for (auto elem : param.x1[0]) {
+      auto s_elem = std::make_shared<abstract::AbstractScalar>(elem);
+      list1.push_back(s_elem);
+    }
+  } else {
+    for (auto elem : param.x1) {
+      auto t_elem = std::make_shared<abstract::AbstractTensor>(param.x1_type, elem);
+      list1.push_back(t_elem);
+    }
+  }
+
+  AbstractBasePtrList list2;
+  if (!param.is_input_tensor) {
+    for (auto elem : param.x2[0]) {
+      auto s_elem = std::make_shared<abstract::AbstractScalar>(elem);
+      list2.push_back(s_elem);
+    }
+  } else {
+    for (auto elem : param.x2) {
+      auto t_elem = std::make_shared<abstract::AbstractTensor>(param.x2_type, elem);
+      list2.push_back(t_elem);
+    }
+  }
+
+  abstract::AbstractSequencePtr input_1, input_2;
+  if (param.is_input_list) {
+    input_1 = std::make_shared<abstract::AbstractList>(list1);
+    input_2 = std::make_shared<abstract::AbstractList>(list2);
+  } else {
+    input_1 = std::make_shared<abstract::AbstractTuple>(list1);
+    input_2 = std::make_shared<abstract::AbstractTuple>(list2);
+  }
+
+  if (param.is_input_dyn_len) {
+    input_1->CheckAndConvertToDynamicLenSequence();
+    input_2->CheckAndConvertToDynamicLenSequence();
+  }
+
+  auto expect_shape = abstract::kNoShape;
+  auto expect_type = kBool;
+
+  ASSERT_NE(infer_impl, nullptr);
+  auto infer_shape = infer_impl->InferShape(primitive, {input_1, input_2});
+  ASSERT_NE(infer_shape, nullptr);
+  auto infer_type = infer_impl->InferType(primitive, {input_1, input_2});
+  ASSERT_NE(infer_type, nullptr);
+
+  ShapeCompare(infer_shape, expect_shape);
+  TypeCompare(infer_type, expect_type);
+}
 }  // namespace ops
 }  // namespace mindspore

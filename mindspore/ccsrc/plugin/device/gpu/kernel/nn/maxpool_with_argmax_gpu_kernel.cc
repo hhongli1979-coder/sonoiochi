@@ -92,8 +92,8 @@ int MaxPoolWithArgmaxGpuKernelMod::Resize(const std::vector<KernelTensor *> &inp
   output_height_ = LongToInt(output_shape[kOutputIndexForH]);
   output_width_ = LongToInt(output_shape[kOutputIndexForW]);
   std::vector<int> window;
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::MaxPoolWithArgmax>(primitive_);
-  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  
+  
   std::vector<int64_t> window_me = kernel_ptr->get_kernel_size();
   (void)std::transform(window_me.begin(), window_me.end(), std::back_inserter(window),
                        [](const int64_t &value) { return static_cast<int>(value); });

@@ -704,35 +704,6 @@ class tuple_equal(Primitive):
         return x == y
 
 
-class list_equal(Primitive):
-    r"""
-    Support sequence equal operation 'equal(target)'.
-
-    .. note::
-        This it is only for internal used.
-        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
-
-    Inputs:
-        - **x** (Union[List]) - The list.
-        - **y** (Union[List]) - The list.
-
-    Outputs:
-        Bool.
-
-    Raises:
-        TypeError: The 'x' is not list.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-    """
-    @prim_attr_register
-    def __init__(self):
-        """Initialize list_equal"""
-
-    def __call__(self, x, y):
-        return x == y
-
-
 class sequence_len(Primitive):
     r"""
     Returns length of Sequence.
@@ -1000,68 +971,6 @@ class tuple_greater_equal(Primitive):
         return x >= y
 
 
-class list_greater_than(Primitive):
-    r"""
-    Support list_greater_than operation 'greater_than(target)'.
-
-    .. note::
-        This it is only for internal used.
-        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
-
-    Inputs:
-        - **input_0** (Union[List]) - The first list.
-        - **input_1** (Union[List]) - The second list.
-
-    Outputs:
-        A bool value to indicate whether list 'input_0' is greater than list 'input_1'.
-
-    Raises:
-        TypeError: The 'input_0' or 'input_1' is not list or list.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-    """
-    @prim_attr_register
-    def __init__(self):
-        """Initialize list_greater_than"""
-        self.init_prim_io_names(
-            inputs=['input_0', 'input_1'], outputs=['output_data'])
-
-    def __call__(self, x, y):
-        return x > y
-
-
-class list_greater_equal(Primitive):
-    r"""
-    Support list_greater_equal  operation 'greater_equal(target)'.
-
-    .. note::
-        This it is only for internal used.
-        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
-
-    Inputs:
-        - **input_0** (Union[List]) - The first list.
-        - **input_1** (Union[List]) - The second list.
-
-    Outputs:
-        A bool value to indicate whether list 'input_0' is greater than or equal to list 'input_1'.
-
-    Raises:
-        TypeError: The 'input_0' or 'input_1' is not list or list.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-    """
-    @prim_attr_register
-    def __init__(self):
-        """Initialize list_greater_equal"""
-        self.init_prim_io_names(
-            inputs=['input_0', 'input_1'], outputs=['output_data'])
-
-    def __call__(self, x, y):
-        return x >= y
-
-
 class tuple_lt(Primitive):
     r"""
     Support tuple less_than operation 'less_than(target)'.
@@ -1093,37 +1002,6 @@ class tuple_lt(Primitive):
         return x < y
 
 
-class list_lt(Primitive):
-    r"""
-    Support list less_than operation 'less_than(target)'.
-
-    .. note::
-        This it is only for internal used.
-        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
-
-    Inputs:
-        - **input_0** (Union[List]) - The first sequence.
-        - **input_1** (Union[List]) - The second sequence, dtype and shape should be same as 'input_0'.
-
-    Outputs:
-        A bool value to indicate whether every element in 'input_0' is less than element in 'input_1' correspondingly.
-
-    Raises:
-        TypeError: The 'input_0' or 'input_1' is not list.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-    """
-    @prim_attr_register
-    def __init__(self):
-        """Initialize list_lt"""
-        self.init_prim_io_names(
-            inputs=['input_0', 'input_1'], outputs=['output_data'])
-
-    def __call__(self, x, y):
-        return x < y
-
-
 class tuple_le(Primitive):
     r"""
     Support tuple less_equal operation 'less_equal(target)'.
@@ -1148,37 +1026,6 @@ class tuple_le(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize tuple_le"""
-        self.init_prim_io_names(
-            inputs=['input_0', 'input_1'], outputs=['output_data'])
-
-    def __call__(self, x, y):
-        return x <= y
-
-
-class list_le(Primitive):
-    r"""
-    Support list less equal operation 'less_equal(target)'.
-
-    .. note::
-        This it is only for internal used.
-        This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
-
-    Inputs:
-        - **input_0** (Union[List]) - The first sequence.
-        - **input_1** (Union[List]) - The second sequence, dtype and shape should be same as 'input_0'.
-
-    Outputs:
-        A bool value to indicate whether every element in 'input_0' is less equal element in 'input_1' correspondingly.
-
-    Raises:
-        TypeError: The 'input_0' or 'input_1' is not list.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-    """
-    @prim_attr_register
-    def __init__(self):
-        """Initialize list_le"""
         self.init_prim_io_names(
             inputs=['input_0', 'input_1'], outputs=['output_data'])
 

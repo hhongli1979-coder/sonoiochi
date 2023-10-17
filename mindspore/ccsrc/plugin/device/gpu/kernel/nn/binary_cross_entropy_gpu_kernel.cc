@@ -58,11 +58,7 @@ void BinaryCrossEntropyGpuKernelMod::LaunchKernel(const std::vector<KernelTensor
 
 bool BinaryCrossEntropyGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                           const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::BinaryCrossEntropy>(primitive_);
-  if (kernel_ptr == nullptr) {
-    MS_LOG(ERROR) << "cast BinaryCrossEntropy ops failed!";
-    return false;
-  }
+  
 
   const auto reduction = kernel_ptr->get_reduction();
   if (reduction == Reduction::NONE) {

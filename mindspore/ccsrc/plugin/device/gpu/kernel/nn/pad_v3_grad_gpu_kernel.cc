@@ -103,8 +103,8 @@ bool PadV3GradGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
 
 bool PadV3GradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                  const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::PadV3Grad>(primitive_);
-  MS_ERROR_IF_NULL(kernel_ptr);
+  
+  
 
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());
@@ -131,8 +131,8 @@ int PadV3GradGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
     return ret;
   }
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::PadV3Grad>(primitive_);
-  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, KRET_RESIZE_FAILED);
+  
+  
 
   std::vector<int64_t> paddings_arg;
   std::vector<int64_t> paddings_val;

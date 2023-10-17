@@ -34,11 +34,7 @@ PriorityReplayBufferCreateGpuKernel::~PriorityReplayBufferCreateGpuKernel() {
 
 bool PriorityReplayBufferCreateGpuKernel::Init(const std::vector<KernelTensor *> &inputs,
                                                const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::PriorityReplayBufferCreate>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast PriorityReplayBufferCreate ops failed!";
-    return false;
-  }
+  
 
   const int64_t &capacity = kernel_ptr->get_capacity();
   const float &alpha = kernel_ptr->get_alpha();
@@ -96,11 +92,7 @@ PriorityReplayBufferPushGpuKernel::~PriorityReplayBufferPushGpuKernel() {
 
 bool PriorityReplayBufferPushGpuKernel::Init(const std::vector<KernelTensor *> &inputs,
                                              const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::PriorityReplayBufferPush>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast PriorityReplayBufferPush ops failed!";
-    return false;
-  }
+  
 
   handle_ = kernel_ptr->get_handle();
   prioriory_replay_buffer_ = PriorityReplayBufferFactory::GetInstance().GetByHandle(handle_);
@@ -146,11 +138,7 @@ std::vector<KernelAttr> PriorityReplayBufferPushGpuKernel::GetOpSupport() {
 
 bool PriorityReplayBufferSampleGpuKernel::Init(const std::vector<KernelTensor *> &inputs,
                                                const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::PriorityReplayBufferSample>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast PriorityReplayBufferSample ops failed!";
-    return false;
-  }
+  
 
   handle_ = kernel_ptr->get_handle();
   batch_size_ = kernel_ptr->get_batch_size();
@@ -196,11 +184,7 @@ PriorityReplayBufferUpdateGpuKernel::~PriorityReplayBufferUpdateGpuKernel() {
 
 bool PriorityReplayBufferUpdateGpuKernel::Init(const std::vector<KernelTensor *> &inputs,
                                                const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::PriorityReplayBufferUpdate>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast PriorityReplayBufferUpdate ops failed!";
-    return false;
-  }
+  
 
   auto indices_shape = inputs[0]->GetShapeVector();
   MS_EXCEPTION_IF_CHECK_FAIL(indices_shape.size() == 1, "The indices rank should be 1.");
@@ -248,11 +232,7 @@ std::vector<KernelAttr> PriorityReplayBufferUpdateGpuKernel::GetOpSupport() {
 
 bool PriorityReplayBufferDestroyGpuKernel::Init(const std::vector<KernelTensor *> &inputs,
                                                 const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::PriorityReplayBufferDestroy>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast PriorityReplayBufferDestroy ops failed!";
-    return false;
-  }
+  
 
   handle_ = kernel_ptr->get_handle();
   output_size_list_.push_back(sizeof(handle_));

@@ -111,7 +111,7 @@ bool FractionalMaxPool3DGradWithFixedKsizeGpuKernelMod::Launch(const std::vector
 
 bool FractionalMaxPool3DGradWithFixedKsizeGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                                              const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::FractionalMaxPool3DGradWithFixedKsize>(primitive_);
+  
 
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());

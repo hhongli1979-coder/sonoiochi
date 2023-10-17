@@ -1,0 +1,20 @@
+list_equal:
+    description: |
+        Support sequence equal operation 'equal(target)'.
+
+        .. note::
+            This it is only for internal used.
+            This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+        Inputs:
+            - **x** (Union[List]) - The list.
+            - **y** (Union[List]) - The list.
+
+        Outputs:
+            Bool.
+
+        Raises:
+            TypeError: The 'x' is not list.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``

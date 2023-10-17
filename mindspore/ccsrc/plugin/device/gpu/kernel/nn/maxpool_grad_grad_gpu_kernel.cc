@@ -39,11 +39,7 @@ bool MaxPoolGradGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs
     return false;
   }
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::MaxPoolGradGrad>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "Cast MaxPoolGradGrad ops failed!";
-    return false;
-  }
+  
   kernels_ = kernel_ptr->get_kernel_size();
   strides_ = kernel_ptr->get_strides();
   pad_mode_ = kernel_ptr->get_pad_mode();

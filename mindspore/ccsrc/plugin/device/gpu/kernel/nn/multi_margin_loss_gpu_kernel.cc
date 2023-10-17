@@ -29,11 +29,7 @@ namespace mindspore {
 namespace kernel {
 bool MultiMarginLossGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                        const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::MultiMarginLoss>(primitive_);
-  if (kernel_ptr == nullptr) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' cast Cdist ops failed!";
-    return false;
-  }
+  
 
   p_ = kernel_ptr->get_p();
   if (p_ != p_num_1 && p_ != p_num_2) {

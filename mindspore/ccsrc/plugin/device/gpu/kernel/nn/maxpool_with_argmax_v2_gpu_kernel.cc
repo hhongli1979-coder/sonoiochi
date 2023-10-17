@@ -58,7 +58,7 @@ std::vector<int> GetAttrFromOpsPrim(const std::vector<int64_t> &attr) {
 
 bool MaxPoolWithArgmaxV2FwdGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                               const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::MaxPoolWithArgmaxV2>(primitive_);
+  
   auto ksize = kernel_ptr->get_kernel_size();
   auto strides = kernel_ptr->get_strides();
   auto pads = kernel_ptr->get_pads();

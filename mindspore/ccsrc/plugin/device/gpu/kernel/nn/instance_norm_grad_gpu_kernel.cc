@@ -36,7 +36,7 @@ bool InstanceNormGradGpuKernelMod::Init(const std::vector<KernelTensor *> &input
                                       "For 'InstanceNormGradGpuKernelMod', it create dx desc failed");
   CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(cudnnCreateTensorDescriptor(&scale_bias_diff_desc_),
                                       "For 'InstanceNormGradGpuKernelMod', it create para desc failed");
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::InstanceNormGrad>(primitive_);
+  
   batch_rank_ = kernel_ptr->get_batch_rank();
   epsilon_ = kernel_ptr->get_epsilon();
   beta_data_diff_ = kernel_ptr->get_inplace_algo() == "cover" ? 0 : 1;

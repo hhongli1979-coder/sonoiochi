@@ -26,11 +26,7 @@ constexpr size_t kDropoutOutputNum = 2;
 
 bool DropoutFwdGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Dropout>(primitive_);
-  if (!kernel_ptr) {
-    MS_LOG(ERROR) << "cast Dropout ops failed!";
-    return false;
-  }
+  
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kDropoutInputNum, kernel_ptr->name());
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kDropoutOutputNum, kernel_ptr->name());
 
@@ -50,7 +46,7 @@ bool DropoutFwdGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
 int DropoutFwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &outputs) {
   ResetResource();
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::Dropout>(primitive_);
+  
   input_shape_ = inputs[kIndex0]->GetShapeVector();
   if (!(CHECK_SHAPE_POSITIVE(input_shape_))) {
     is_null_input_ = true;

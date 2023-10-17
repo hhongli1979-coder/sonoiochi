@@ -77,7 +77,7 @@ void AdagradV2GpuKernelMod::InOutputResize(const std::vector<KernelTensor *> &in
 
 bool AdagradV2GpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                  const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::ApplyAdagradV2>(primitive_);
+  
 
   epsilon_ = kernel_ptr->get_epsilon();
   update_slots_ = kernel_ptr->get_update_slots();

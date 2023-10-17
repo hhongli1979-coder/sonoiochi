@@ -40,8 +40,8 @@ bool SparseApplyMomentumGpuKernelMod::Init(const std::vector<KernelTensor *> &in
     return false;
   }
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SparseApplyMomentum>(primitive_);
-  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  
+  
   if (!kernel_ptr) {
     MS_LOG(ERROR) << "SparseApplyMomentum ops failed!";
     return false;

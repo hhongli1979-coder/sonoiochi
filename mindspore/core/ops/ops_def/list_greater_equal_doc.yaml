@@ -1,0 +1,20 @@
+list_greater_equal:
+    description: |
+        Support list_greater_equal  operation 'greater_equal(target)'.
+
+        .. note::
+            This it is only for internal used.
+            This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+        Inputs:
+            - **input_0** (Union[List]) - The first list.
+            - **input_1** (Union[List]) - The second list.
+
+        Outputs:
+            A bool value to indicate whether list 'input_0' is greater than or equal to list 'input_1'.
+
+        Raises:
+            TypeError: The 'input_0' or 'input_1' is not list or list.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``

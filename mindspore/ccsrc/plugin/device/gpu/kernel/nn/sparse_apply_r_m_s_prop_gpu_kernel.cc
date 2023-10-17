@@ -127,8 +127,8 @@ bool SparseApplyRMSPropGpuKernelMod::Init(const std::vector<KernelTensor *> &inp
     return false;
   }
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SparseApplyRMSProp>(primitive_);
-  MS_EXCEPTION_IF_NULL(kernel_ptr);
+  
+  
   rho_ = kernel_ptr->get_rho();
   if (rho_ > 1 || rho_ < 0) {
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_
@@ -160,11 +160,7 @@ int SparseApplyRMSPropGpuKernelMod::Resize(const std::vector<KernelTensor *> &in
   if (ret != 0) {
     return ret;
   }
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SparseApplyRMSProp>(primitive_);
-  if (kernel_ptr == nullptr) {
-    MS_LOG(ERROR) << "Cast op from BaseOperator to SparseApplyRMSProp failed.";
-    return KRET_RESIZE_FAILED;
-  }
+  
   if (!ResizedInputSize(inputs)) {
     return KRET_RESIZE_FAILED;
   }

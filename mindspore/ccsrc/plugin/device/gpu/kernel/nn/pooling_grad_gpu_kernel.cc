@@ -41,10 +41,10 @@ bool PoolingGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
   stride_me_ = pool_grad_ptr->get_strides();
   window_me_ = pool_grad_ptr->get_kernel_size();
   if (kernel_name_ == kMaxPool3DGrad) {
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::MaxPool3DGrad>(primitive_);
+    
     pad_list_ = kernel_ptr->get_pad_list();
   } else if (kernel_name_ == kAvgPool3DGrad) {
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::AvgPool3DGrad>(primitive_);
+    
     pad_list_ = kernel_ptr->get_pad_list();
     divisor_override_ = kernel_ptr->get_divisor_override();
     ceil_mode_ = kernel_ptr->get_ceil_mode();

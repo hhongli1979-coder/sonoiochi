@@ -36,8 +36,8 @@ bool UniformCandidateSamplerGpuKernelMod::Init(const std::vector<KernelTensor *>
   }
   kernel_func_ = func_list_[index].second;
 
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::UniformCandidateSampler>(primitive_);
-  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
+  
+  
 
   // getting attrs
   num_true_ = kernel_ptr->get_num_true();
