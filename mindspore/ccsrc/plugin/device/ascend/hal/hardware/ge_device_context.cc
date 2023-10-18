@@ -108,7 +108,15 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
   return context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
 }
 
-RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const { return RunMode::kGraphMode; }
+RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
+  if (common::GetEnv("GRAPH_OP_RUN") == "1") {
+    MS_LOG(INFO) << "RunMode::kKernelMode";
+    return RunMode::kKernelMode;
+  } else {
+    MS_LOG(INFO) << "RunMode::kGraphMode";
+    return RunMode::kGraphMode;
+  }
+}
 
 void GeDeviceContext::Initialize() {
   GilReleaseWithCheck gil_release;
