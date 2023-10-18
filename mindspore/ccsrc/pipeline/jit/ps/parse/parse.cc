@@ -1090,42 +1090,12 @@ void Parser::MakeConditionBlocks(const FunctionBlockPtr &pre_block, const Functi
   false_block->UpdateGlobalPyParam(pre_block->global_py_params());
 }
 
-AnfNodePtr Parser::HandelReturnExprNode(const FunctionBlockPtr &block, const AnfNodePtr &return_expr_node,
-                                        const py::object &value_object) {
-  MS_EXCEPTION_IF_NULL(return_expr_node);
-  // Handle the case of returning tuple.
-  py::object obj = python_adapter::GetPyObjAttr(value_object, "elts");
-  if (!py::isinstance<py::none>(obj)) {
-    auto elts = py::cast<py::tuple>(obj);
-    if (!elts.empty()) {
-      auto cnode = return_expr_node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(cnode);
-      // The first input of cnode is MakeTuple.
-      if (cnode->size() != elts.size() + 1) {
-        MS_LOG(INTERNAL_EXCEPTION) << "The size of make_tuple's inputs must be equal to " << (elts.size() + 1) << ".";
-      }
-      for (size_t i = 0; i < elts.size(); i++) {
-        auto input = cnode->input(i + 1);
-        if (input->interpret()) {
-          auto interpreted_node = HandleInterpret(block, input, elts[i]);
-          cnode->set_input(i + 1, interpreted_node);
-        }
-      }
-      return cnode;
-    }
-  }
-
-  // Handle the case of a single return value.
-  return HandleInterpret(block, return_expr_node, value_object);
-}
-
 FunctionBlockPtr Parser::ParseReturn(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast return";
   MS_EXCEPTION_IF_NULL(block);
   // Parse the return Statements value.
   py::object value_object = python_adapter::GetPyObjAttr(node, "value");
   AnfNodePtr return_expr_node = ParseExprNode(block, value_object);
-  return_expr_node = HandelReturnExprNode(block, return_expr_node, value_object);
   // Create the `return` CNode.
   auto func_graph = block->func_graph();
   CNodePtr return_cnode = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), return_expr_node});
@@ -1164,7 +1134,7 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
   MS_EXCEPTION_IF_NULL(block->func_graph());
   AnfNodePtr new_node = block->func_graph()->NewCNodeInOrder({op_node, left_node, right_node});
   UpdateInterpretForUserNode(new_node, {left_node, right_node});
-  new_node = HandleInterpret(block, new_node, node);
+  // new_node = HandleInterpret(block, new_node, node);
   // Handling % symbol in formatted string values by JIT Fallback.
   // The string AnfNode may be created by ParseJoinedStr or ParseStr.
   // For example, string % var, f"The string is: %s." % str  or "The number is: %d." % num
@@ -1801,7 +1771,6 @@ void Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args
     } else {
       MS_LOG(DEBUG) << "args[" << i << "]: " << py::str(args[i]);
       AnfNodePtr node = ParseExprNode(block, args[i]);
-      node = HandleInterpret(block, node, args[i]);
       auto internal = node->interpret_internal_type();
       auto interpret_without_internal =
         ((node->interpret() || IsPrimitiveCNode(node, prim::kPrimPyInterpret)) && !internal);
