@@ -2,6 +2,85 @@
 
 [View English](./RELEASE.md)
 
+## MindSpore 2.2.0 Release Notes
+
+### 主要特性和增强
+
+#### DataSet
+- [STABLE] 使能910B系列硬件DVPP能力，目前支持 下列数据增强算子：Decode、Resize、Normalize、AdjustBrightness、AdjustContrast、AdjustHue、AdjustSaturation。
+- [STABLE] 数据操作map/batch的`row_size`参数扩展支持传入list，代表[输入共享内存, 输出共享内存]，以便在多进程模式时灵活控制共享内存的大小。
+- [STABLE] 为官网API文档页面mindspore.dataset、mindspore.dataset.transforms、mindspore.mindrecord的所有API补充完善样例，方便用户参考。
+- [STABLE] ConcatDataset支持全局采样能力，即使用concat操作组合多来源数据后，可以对数据进行全局随机采样以增强数据多样性。
+- [STABLE] 使用model.train接口训练时，支持通过TimeMonitor(.., data_time=True)实时监控数据处理性能。
+- [STABLE] 引入jemalloc库，解决在极端场景下，因内存碎片回收不及时导致内存缓慢上涨问题。
+
+#### FrontEnd
+- [STABLE] 支持添加@lazy_inline装饰器来标注Cell生成的子图延迟inline，从而有效提升编译性能。
+- [STABLE] 新增CellDict数据结构，支持构建Dict类型的Cell对象，完善构建网络能力。
+- [STABLE] 混合精度功能优化，ReWrite支持类函数、分支语句的语法解析，扩展O1功能。
+- [STABLE] 新增MultiStepLR等API；get_lr方法与global_step解耦，扩展优化器模块功能。
+- [STABLE] 优化API代码样例、API差异表以及高阶函数使用教程。
+
+#### 算子
+- [STABLE] 新增算子原语`mindspore.ops.Dense`。
+- [STABLE] 新增随机数算子状态管理功能，使随机数算子可以保存随机数状态，并在模型并行、重计算等场景稳定复现。当前仅支持CPU/GPU平台，涉及的随机数算子包括：`mindspore.ops.Multinomial`、`mindspore.ops.MultinomialWithReplacement`、`mindspore.ops.ParameterizedTruncatedNormal`、`mindspore.ops.StandardLaplace`、`mindspore.ops.StandardLaplace`、`mindspore.ops.Uniform`、`mindspore.ops.UniformInt`、`mindspore.ops.UniformReal`、`mindspore.ops.UniformInt`、`mindspore.ops.Dropout`、`mindspore.ops.RandomChoiceWithMask`、`mindspore.ops.RandomCategorical`、`mindspore.ops.RandomShuffle`、`mindspore.ops.RandamGamma`、`mindspore.ops.RandomPoisson`、`mindspore.ops.TruncatedNormal`。
+- [STABLE] 当GPU算子遇到非法输入场景，支持在算子的CUDA核函数中异步打印报错日志到Host侧，并中断当前CUDA Stream的执行，提高用户算子问题的定位效率。
+
+
+#### PyNative
+- [STABLE] PyNative模式下支持View机制。
+- [STABLE] PyNative模式下功能增强：sens支持dict类型输入。
+
+#### Ascend
+
+- [Stable] 支持用户可配置算子高精度/高性能模式，用户可以通过`context.set_context(ascend_config={"op_precision_mode": "/path/to/op_precision_config_file"})`对部分TBE算子配置高精度/高性能模式。
+- [Beta] 支持用户可配置fp16进fp32出的算子，用户可以通过`context.set_context(ascend_config={"precision_mode": "force_fp32"})`对TBE Cube算子配置fp16进fp32出。
+- [Beta] 在Ascend 910B环境运行网络时无需再设置MS_ENABLE_GE和MS_GE_TRAIN环境变量。
+- [Beta] 去除jit level "O3"与GE流程强绑定，用户在执行GE流程时无需再设置`jit_level="O3"`。
+
+#### Parallel
+
+- [Stable] 支持半自动/全自动模式下，非流水线并行场景的梯度累加特性，用户可以通过`net = GradAccumulationCell(net, micro_size)`方式，对网络使能梯度累加。梯度累加特性同样支持LazyInline编译加速。
+
+#### 推理
+
+自2.2版本起MindSpore主发布包不再提供配套310的推理接口使能，如需使用请切换安装MindSpore Lite发布包或下载MindSpore2.0之前的版本。MindSpore lite的安装部署与用法详见 <https://www.mindspore.cn/lite>。昇腾（Ascend）310是面向边缘场景的高能效高集成度AI处理器，支持对MindIR格式模型进行推理。原先MindSpore提供了两种在Ascend 310硬件上的推理使能用法：
+
+1. 由MindSpore主发布包提供配套Ascend 310的版本，支持C++推理接口。
+2. 由MindSpore Lite发布包提供配套Ascend的版本，支持C++/Java两种语言进行推理。
+
+这两种方案提供的C++ API基本一致，后续不再构建和维护两套接口，而是归一使用MindSpore Lite。原有基于MindSpore主发布包构建的310推理业务，可以少量修改切换到MindSpore Lite，详见 <https://www.mindspore.cn/docs/zh-CN/master/faq/inference.html>。
+
+
+### Bug fixes
+- [I7Q9RX] 昇腾平台支持不同硬件类型自适应识别。
+- [I7SDA0] 修复了昇腾平台上CRNN网络精度劣化的问题。
+- [I6QYCD] 修复了昇腾平台上maskrcnn网络精度劣化问题。
+- [I7T4QK] 修复了昇腾平台上wgan网络推理精度劣化问题。
+- [I7TJ8Z] 修复了昇腾平台上lgtm网络推理精度劣化问题。
+- [I7M58O] 修复了昇腾平台上ASR-dynamic网络训练core-dump的问题
+- [I7L6B6] 修复了dataset多进程模式时，子进程在某些场景不退出的问题。
+- [I7L7AE] 修复了dataset处理中包含repeat操作，且dataset.batch中使用动态batch时，batchinfo.get_epoch_num()计算不正确的问题。
+- [I7UY7G] 修复OBSMindDataset中对于文件权限修改的异常的报错。
+
+## MindSpore Lite 2.2.0 Release Notes
+
+### 主要特性和增强
+
+#### 支持FlashAttention算子融合
+- [STABLE] 在910B系列硬件上，支持LLAMA、stable diffusion系列模型的FlashAttention大算子融合。
+
+
+### 贡献者
+
+感谢以下人员做出的贡献:
+
+changzherui,chenfei_mindspore,chenjianping,chenkang,chenweifeng,chujinjin,fangwenyi,GuoZhibin,guozhijian,hangq,hanhuifeng,haozhang,hedongdong,尤澍,zhoufeng,代宇鑫
+
+
+
+欢迎以任何形式对项目提供贡献！
+
 ## MindSpore 2.1.1 Release Notes
 
 ### Bug fixes
