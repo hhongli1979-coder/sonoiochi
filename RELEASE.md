@@ -7,7 +7,8 @@
 ### Major Features and Improvements
 
 #### DataSet
-- [STABLE] Enable the 1980B hardware DVPP capability to accelerate data processing, support tranformation list: Decode, Resize, Normalize, AdjustBrightness, AdjustContrast, AdjustHue, and AdjustSaturation operators are supported.
+
+- [STABLE] Enable the Ascend 910B hardware DVPP capability to accelerate data processing, support tranformation list: Decode, Resize, Normalize, AdjustBrightness, AdjustContrast, AdjustHue, and AdjustSaturation operators are supported.
 - [STABLE] The `row_size` parameter of data operation map/batch is extended to support passing list, which stands for [Input Shared Memory, Output Shared Memory], so as to flexibly control the size of shared memory in multi-process mode.
 - [STABLE] Provide 100% mindspore.dataset and mindspore.dataset.transforms samples for reference.
 - [STABLE] ConcatDataset supports global sampling. After combining data from multiple sources using concat operation, data can be globally sampled randomly to enhance data diversity.
@@ -17,17 +18,19 @@
 #### FrontEnd
 
 - [STABLE] Support adding decorator @lazy_inline to make a graph generated from cell being inlined lazily, which can improve the compilation performance effectively.
-- [STABLE] Added the CellDict data structure, supporting the construction of Dict type Cell objects, and improving network building capabilities.
+- [STABLE] Optimize the function of mixed precision training, support automatic rewriting of Python scripts through rewrite to achieve mixed precision strategies, and support automatic parsing of functions, branch statements, and other syntax.
 - [STABLE] Mixed precision function optimization, ReWrite supports syntax parsing of class functions and branch statements, and extends O1 functionality.
-- [STABLE] Added APIs such as MultiStepLR; Get_ Lr method and global_ Step decoupling, extending the optimizer module functionality.
+- [STABLE] Optimize the dynamic learning rate function and add APIs such as MultiStepLR; function get_lr and global_step decoupling, extending optimizer module functionality.
 - [STABLE] Optimize API code samples, API difference tables, and tutorials for using higher-order functions.
 
 #### Operator
+
 - [STABLE] Add new operator primitive `mindspore.ops.Dense`.
 - [STABLE] Add the random number operator state management feature, which allows the random number operator to save the state of the random number, and can be stably reproduced in scenarios such as model parallelism and recalculation. Currently, it only supports CPU/GPU platforms, and the involved random number operators include: `mindspore.ops.Multinomial`, `mindspore.ops.MultinomialWithReplacement`, `mindspore.ops.ParameterizedTruncatedNormal`, `mindspore.ops.StandardLaplace`, `mindspore.ops.StandardLaplace`, `mindspore.ops.Uniform`, `mindspore.ops.UniformInt`, `mindspore.ops.UniformReal`, `mindspore.ops.UniformInt`, `mindspore.ops.Dropout`, `mindspore.ops.RandomChoiceWithMask`, `mindspore.ops.RandomCategorical`, `mindspore.ops.RandomShuffle`, `mindspore.ops.RandamGamma`, `mindspore.ops.RandomPoisson` and `mindspore.ops.TruncatedNormal`.
 - [STABLE] When a GPU operator encounters an illegal input scenario, it supports asynchronously printing error logs in the CUDA kernel of the operator to the Host side and interrupting the execution of the current CUDA Stream, improving the efficiency of user operator problem positioning.
 
 #### PyNative
+
 - [STABLE] Support viewing mechanism in PyNative mode.
 - [STABLE] Function enhancement in PyNative mode: sens supports dict input type.
 
@@ -37,6 +40,7 @@
 - [Beta] Supports user configurable operators for fp16-in and fp32-out, users can use `context.set_context(ascend_config={"precision_mode": "force_fp32"})` to configure fp16-in and fp32-out for the TBE Cube operators.
 - [Beta] No need to set up MS_ENABLE_GE and MS_GE_TRAIN environment variable when running the network in the Ascend 910B platform.
 - [Beta] Remove the strong binding between `jit_level="O3"` and GE processes, so users no longer need to set `jit_level="O3"` when executing GE processes.
+- [Beta] Supports the use of NAN/INF overflow detection mode in the Ascend 910B environment, which can be achieved by setting the environment variable MS_ASCEND_CHECK_OVERFLOW_MODE="INFNAN-MODE".
 
 #### Parallel
 
@@ -52,6 +56,7 @@ Since version 2.2, the MindSpore main release package does not provide the infer
 The C++ APIs provided by the two solutions are basically the same. In the future, MindSpore Lite is used instead of building and maintaining two sets of interfaces. The original 310 inference service built based on the MindSpore main release package can be switched to MindSpore Lite with a few modifications. For details, see <https://www.mindspore.cn/docs/en/master/faq/inference.html>.
 
 ### Bug fixes
+
 - [I7Q9RX] The Ascend platform supports adaptive identification of different hardware types.
 - [I7SDA0] Fixed an issue where the accuracy of the CRNN network deteriorates on the NES platform.
 - [I6QYCD] Fixed an issue where the precision of the maskrcnn network deteriorates on the OptiX OSN 8800 platform.
@@ -62,22 +67,20 @@ The C++ APIs provided by the two solutions are basically the same. In the future
 - [I7L7AE] Fixed an issue where dataset pipeline contains repeat operations and dynamic batchinfo.get_epoch_num() is incorrectly used in dataset.batch.
 - [I7UY7G] Rectify the file permission modification error in OBSMindDataset.
 
+### Contributors
+
+Thanks goes to these wonderful people:
+bantao,Bingliang,BJ-WANG,Brian-K,caifubi,ccsszz,changzherui,chenfei_mindspore,chengfeng27,chenhaozhe,chenjianping,chenkang,chenweifeng,chuht,chujinjin,CShu0507,Cynthia叶,DeshiChen,douzhixing,Erpim,Etienne,fary86,fengxun,fengyixing,gaoshuanglong,Gaoxiong,gaoyong10,GaoZhenlong,Greatpan,GuoZhibin,guozhijian,hangq,hanhuifeng,haozhang,hedongdong,Henry Shi,HighCloud,Hongxing,huangbingjian,huanghui,huangxinjing,huangziling,hujiahui8,huoxinyou,HWalkingMan,jianghui58,jiangshanfeng,jiaorui,jijiarong,jjfeing,JuiceZ,jxl,KevinYi,kisnwang,KXiong,lanzhineng,Li Qingguo,LiangZhibo,lianliguang,ligan,lihao,Lihoon,limingqi107,ling,linqingke,liruyu,liubuyu,liuchao,liujunzhu,liuluobin,liupeng303,liutongtong9,liyan2022,liyejun,looop5,luochao60,luojianing,luoyang,machenggui,maning202007,Margaret_wangrui,MaZhiming,mengyuanli,moran,NaCN,nomindcarry,panshaowu,panzhihui,qinzheng,qiuzhongya,r1chardf1d0,shaojunsong,shenwei41,shenyaxin,shenzhangyi,Shira Zaloshinski,shunyuanhan,tangdezhi_123,tanghuikang,tan-wei-cheng,tan-wei-cheng-3260,TronZhang,TuDouNi,VectorSL,wang_ziqi,wanghenchang,wangpingan,wangshaocong,wangtongyu6,wtcheng,wujueying,XianglongZeng,xiaotianci,xiaoxin_zhang,xiaoxiongzhu,xiaoyao,xiaoyuanyuan,XinDu,xujinliang,xupan,yanghaoran,yangluhang,yangruoqi713,yangsijia,yangzhenzhang,yangzishuo,yanjiaming,Yanzhi_YI,yao_yf,yefeng,yeyunpeng2020,yide12,YijieChen,YingLai Lin,YingtongHu,yonibaehr,youshu,yuchaojie,YuJianfeng,zangqx,zhaizhiqiang,zhangbuxue,zhangchunlei,zhangdanyang,zhangdong,zhanghaibo,zhangminli,zhangqi,zhangqinghua,zhangyanhui,zhangyifan,zhangyongxian,zhangzhen,zhangzheng,zhanzhan,zhengzuohe,ZhihaoLi,zhoufeng,zhouyaqiang0,zhuguodong,zhupuxu,zichun_ye,zjun,ZPaC,zuochuanyong,zyli2020,陈宇,程超,范吉斌,冯浩,冯一航,胡彬,宦晓玲,黄勇,雷元哲,黎冠新,李良灿,李林杰,刘崇鸣,刘力力,刘思铭,刘勇琪,吕浩宇,没有窗户的小巷,沈竞兴,王禹程,王振邦,徐安越,徐永飞,俞涵,张澍坤,周超,朱家兴
+
+Contributions of any kind are welcome!
 
 ## MindSpore Lite 2.2.0 Release Notes
 
 ### Major Features and Improvements
 
 #### FlashAttention operator fusion
-- [STABLE] The OptiX OSN 1980B series supports the FlashAttention large operator fusion of the LLAMA and stable diffusion models
+- [STABLE] The OptiX OSN Ascend 910B series supports the FlashAttention large operator fusion of the LLAMA and stable diffusion models
 
-
-### Contributors
-
-Thanks goes to these wonderful people:
-
-changzherui,chenfei_mindspore,chenjianping,chenkang,chenweifeng,chujinjin,fangwenyi,GuoZhibin,guozhijian,hangq,hanhuifeng,haozhang,hedongdong, You Shu, Zhou Feng, Dai Yuxin
-
-Contributions of any kind are welcome!
 
 ## MindSpore 2.1.1 Release Notes
 
