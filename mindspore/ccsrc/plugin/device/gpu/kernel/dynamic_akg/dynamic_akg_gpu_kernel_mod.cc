@@ -42,6 +42,8 @@ const int AKG_KERNEL_MOD_BZ_IDX = 2;
 const int AKG_KERNEL_MOD_TX_IDX = 3;
 const int AKG_KERNEL_MOD_TY_IDX = 4;
 const int AKG_KERNEL_MOD_TZ_IDX = 5;
+static constexpr int kDouble = 2;
+
 constexpr auto kBlockIdxX = "blockIdx.x";
 constexpr auto kBlockIdxY = "blockIdx.y";
 constexpr auto kBlockIdxZ = "blockIdx.z";
@@ -54,6 +56,37 @@ constexpr auto kDeviceShapes = "deviceShapes";
 constexpr auto kRuntimeVars = "runtimeVars";
 constexpr auto kRemove = -100000;
 constexpr auto kKeep = -99999;
+
+static std::pair<int, int> GetProposalParallelSize(int problemSize, const std::string &device_target) {
+  GpuInfo &gpu_info = GpuInfo::GetInstance(device_target);
+  int proposedGrid = 1;
+  int proposedBlock = 1;
+  auto numSm = gpu_info.GetNumSm();
+  auto threadCoef = gpu_info.GetThreadCoef();
+  auto warpSizes = gpu_info.GetWarpSizes();
+  auto activeBlocksPerSm = gpu_info.GetActiveBlocksPerSm();
+  auto totalBlocks = gpu_info.GetTotalAvailableBlocks();
+  if (problemSize <= warpSizes) {
+    proposedBlock = warpSizes;
+  } else if (problemSize <= warpSizes * numSm) {
+    proposedBlock = warpSizes;
+    proposedGrid = numSm;
+  } else if (problemSize <= warpSizes * threadCoef.first * numSm * activeBlocksPerSm.first) {
+    proposedBlock = warpSizes * threadCoef.first;
+    proposedGrid = numSm * activeBlocksPerSm.first;
+  } else if (problemSize <= warpSizes * threadCoef.second * numSm * activeBlocksPerSm.second) {
+    proposedBlock = warpSizes * threadCoef.second;
+    proposedGrid = numSm * activeBlocksPerSm.second;
+  } else if (problemSize <= warpSizes * threadCoef.second * numSm * activeBlocksPerSm.second * numSm) {
+    proposedBlock = totalBlocks;
+    proposedGrid = numSm * activeBlocksPerSm.second;
+  } else {
+    // extremely large shape
+    proposedBlock = totalBlocks;
+    proposedGrid = numSm * activeBlocksPerSm.second * kDouble;
+  }
+  return std::make_pair(proposedGrid, proposedBlock);
+}
 
 struct RuntimeVarCompare {
   bool operator()(const std::pair<uint32_t, RuntimeVarPtr> &a, const std::pair<uint32_t, RuntimeVarPtr> &b) const {
@@ -148,7 +181,7 @@ void DynamicAkgGpuKernelMod::InitJsonShapeInformation() {
     (void)device_shape_list_.emplace_back(device_tensor_shape);
   }
   // Record map <symbol, host_loc>
-  for (size_t i = 0; i < parsed_js_[kHostShapes].size(); i++) {
+  for (int i = static_cast<int>(parsed_js_[kHostShapes].size()) - 1; i >= 0; i--) {
     for (size_t j = 0; j < parsed_js_[kHostShapes][i].size(); j++) {
       string shape_str = parsed_js_[kHostShapes][i][j];
       if ((!std::all_of(shape_str.begin(), shape_str.end(), [](char c) { return std::isdigit(c); })) &&
@@ -215,6 +248,9 @@ void DynamicAkgGpuKernelMod::InitJsonMappingInformation() {
     }
   }
 
+  if (runtime_vars_.empty()) {
+    return;
+  }
   for (auto it = parsed_js_.begin(); it != parsed_js_.end(); ++it) {
     std::string key = it.key();
     if (key.find(kLocalPrefix) != std::string::npos && parsed_js_[key].is_array() && parsed_js_[key].size() == 2 &&
@@ -238,7 +274,7 @@ void DynamicAkgGpuKernelMod::UpdateShapeList(const vector<KernelTensorPtr> &inpu
     auto out_shape = outputs[i]->GetShapeVector();
     (void)shape_list_.emplace_back(out_shape);
   }
-  MS_LOG(INFO) << "Done UpdateShapeList for " << kernel_name_;
+  MS_LOG(INFO) << "Done UpdateShapeList for " << kernel_name_ << " shape_list_ = " << shape_list_;
 }
 
 void DynamicAkgGpuKernelMod::GetDeviceArgSizeVec(const size_t inputs_num) {
@@ -250,7 +286,7 @@ void DynamicAkgGpuKernelMod::GetDeviceArgSizeVec(const size_t inputs_num) {
     auto host_loc = item.second;
     device_shape[device_loc.first][device_loc.second] = shape_list_[host_loc.first][host_loc.second];
   }
-
+  problem_size_ = 1;
   for (size_t i = 0; i < device_shape.size(); i++) {
     if (i < inputs_num) {
       MS_LOG(DEBUG) << "For " << kernel_name_ << ", input[" << i << "]: host_shape = " << shape_list_[i]
@@ -263,6 +299,7 @@ void DynamicAkgGpuKernelMod::GetDeviceArgSizeVec(const size_t inputs_num) {
     arg_size_vec_.push_back(kKeep);    // data ptr
     arg_size_vec_.push_back(0);        // offset
     auto device_tensor_shape = device_shape[i];
+    int64_t tensor_size = 1;
     for (auto item : device_tensor_shape) {
       if (item <= 0) {
         MS_EXCEPTION(RuntimeError) << "Shape still have negative value for kernel: " << kernel_name_
@@ -270,7 +307,9 @@ void DynamicAkgGpuKernelMod::GetDeviceArgSizeVec(const size_t inputs_num) {
                                    << i << "] = " << device_tensor_shape;
       }
       arg_size_vec_.push_back(item);
+      tensor_size *= item;
     }
+    problem_size_ = std::max<int64_t>(problem_size_, tensor_size);
     vector<int64_t> strides(device_tensor_shape.size(), 1);
     for (int j = SizeToInt(device_tensor_shape.size()) - 2; j >= 0; j--) {
       strides[j] = strides[j + 1] * device_tensor_shape[j + 1];
@@ -285,8 +324,13 @@ void DynamicAkgGpuKernelMod::GetDeviceArgSizeVec(const size_t inputs_num) {
 
 void DynamicAkgGpuKernelMod::InitBeforeMapping() {
   thread_info_ = init_mapping_;
-  solved_map_loc_.clear();
-  curr_mapping_info_ = init_mapping_info_;
+  if (!runtime_vars_.empty()) {
+    solved_map_loc_.clear();
+    curr_mapping_info_ = init_mapping_info_;
+    auto [g, b] = GetProposalParallelSize(problem_size_, device_target_);
+    curr_mapping_info_.proposal_grid = g;
+    curr_mapping_info_.proposal_block = b;
+  }
 }
 
 void DynamicAkgGpuKernelMod::UpdateDynamicShapeTilingInfo() {
@@ -294,7 +338,6 @@ void DynamicAkgGpuKernelMod::UpdateDynamicShapeTilingInfo() {
     MS_LOG(DEBUG) << "Static Tile " << kernel_name_;
     return;
   }
-
   UpdateRuntimeVarUpperBound();
 
   for (auto curr_id : curr_mapping_info_.solve_order_id) {
@@ -328,6 +371,22 @@ void DynamicAkgGpuKernelMod::UpdateRuntimeVarUpperBound() {
     auto dim_size = shape_list_[host_loc.first][host_loc.second];
     runtime_vars_[prime]->upper_bound = dim_size;
   }
+}
+
+int64_t DynamicAkgGpuKernelMod::TileSizeOpt(const RuntimeVarPtr &var, int64_t dyn_tile_size) {
+  // Currently we only optimize tile size for elementwise ops based on problem size.
+  bool map_outer_grid = var->curr_map_id >= AKG_KERNEL_MOD_BX_IDX && var->curr_map_id <= AKG_KERNEL_MOD_BZ_IDX;
+  if (map_outer_grid) {
+    auto rest_grid = std::max<int64_t>(1, curr_mapping_info_.proposal_grid / curr_mapping_info_.total_alloc_grid);
+    dyn_tile_size = std::min<int64_t>(dyn_tile_size, rest_grid);
+  } else {
+    auto rest_block = std::max<int64_t>(1, curr_mapping_info_.proposal_block / curr_mapping_info_.total_alloc_block);
+    if (var->curr_map_id == AKG_KERNEL_MOD_TY_IDX && var->upper_bound % rest_block != 0) {
+      rest_block = 1;
+    }
+    dyn_tile_size = std::min<int64_t>(dyn_tile_size, rest_block);
+  }
+  return dyn_tile_size;
 }
 
 void DynamicAkgGpuKernelMod::SolveDynamicTiling(size_t curr_id) {
@@ -383,6 +442,7 @@ void DynamicAkgGpuKernelMod::SolveDynamicTiling(size_t curr_id) {
     }
   }
   dyn_tile_size = std::min<int64_t>(dyn_tile_size, upper_bound);
+  dyn_tile_size = TileSizeOpt(var, dyn_tile_size);
   Update(curr_id, dyn_tile_size, prime);
 }
 

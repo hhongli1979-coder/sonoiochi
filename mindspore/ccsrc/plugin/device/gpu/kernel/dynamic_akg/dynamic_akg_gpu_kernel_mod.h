@@ -30,6 +30,10 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr auto kV100Device = "v100";
+constexpr auto kA100Device = "a100";
+constexpr auto kSharedMem = "shared_mem";
+constexpr auto kRegMem = "reg_mem";
 struct GpuKernelMeta {
   CUfunction func_addr_;
   CUmodule module_;
@@ -71,6 +75,92 @@ struct PairHash {
   }
 };
 
+enum GpuMemScope {
+  // global
+  MEM_SCOPE_GM = 0,
+  // gpu
+  MEM_SCOPE_SHARED,
+  MEM_SCOPE_LOCAL,
+  // end
+  MEM_SCOPE_BULK,
+};
+class GpuInfo {
+ public:
+  GpuInfo(const GpuInfo &) = delete;
+  GpuInfo &operator=(const GpuInfo &) = delete;
+  ~GpuInfo() {}
+  static GpuInfo &GetInstance(const std::string &device_type) {
+    static GpuInfo hardware_info(device_type);
+    return hardware_info;
+  }
+
+  int64_t GetMemoryLimitInScope(int scope_idx) {
+    if (scope_idx > MEM_SCOPE_BULK) {
+      MS_EXCEPTION(RuntimeError) << "scope_idx should be less than " << MEM_SCOPE_BULK << ", but got " << scope_idx
+                                 << "\n";
+      return 0;
+    }
+    return gpuMemLimit[scope_idx];
+  }
+
+  int GetWarpSizes() { return warpSize; }
+  int GetNumSm() { return numSm; }
+  std::pair<int, int> GetActiveBlocksPerSm() { return activeBlocksPerSm; }
+  std::pair<int, int> GetThreadCoef() { return threadCoef; }
+  int GetMinElemForIoBound() { return minElemForIoBound; }
+  int GetMaxElemForIoBound() { return maxElemForIoBound; }
+  int GetTotalAvailableBlocks() { return totalAvailableBlocks; }
+  std::vector<int64_t> GetMaxGrids() { return {maxGridX, maxGridYZ, maxGridYZ}; }
+  std::vector<int64_t> GetMaxBlocks() { return {maxBlockXY, maxBlockXY, maxBlockZ}; }
+
+ private:
+  explicit GpuInfo(const std::string &device_type) {
+    InitGpuMemoryLimit(device_type);
+    InitGpuComputeCapability(device_type);
+  }
+  int64_t gpuMemLimit[MEM_SCOPE_BULK]{0};
+  int numSm{80};
+  int warpSize{32};
+  int minElemForIoBound{2};
+  int maxElemForIoBound{32};
+  int totalAvailableBlocks{1024};
+  std::pair<int, int> threadCoef{8, 16};
+  std::pair<int, int> activeBlocksPerSm{5, 6};
+  int64_t maxGridX = 2147483647;
+  int64_t maxGridYZ = 65535;
+  int64_t maxBlockXY = 1024;
+  int64_t maxBlockZ = 64;
+
+  void InitGpuMemoryLimit(const std::string &device_type) {
+    auto CollectLimit = [this, &device_type](const std::string &scope, GpuMemScope mem) {
+      if (device_type == kV100Device) {
+        if (scope == kSharedMem) {
+          gpuMemLimit[mem] = 48 * 1024;
+        } else if (scope == kRegMem) {
+          gpuMemLimit[mem] = 64 * 1024;
+        }
+      } else if (device_type == kA100Device) {
+        if (scope == kSharedMem) {
+          gpuMemLimit[mem] = 64 * 1024;
+        } else if (scope == kRegMem) {
+          gpuMemLimit[mem] = 64 * 1024;
+        }
+      }
+    };
+    CollectLimit(kSharedMem, MEM_SCOPE_SHARED);
+    CollectLimit(kRegMem, MEM_SCOPE_LOCAL);
+    gpuMemLimit[MEM_SCOPE_GM] = 0;
+  }
+
+  void InitGpuComputeCapability(const std::string &device_type) {
+    if (device_type == kV100Device) {
+      numSm = 80;
+    } else if (device_type == kA100Device) {
+      numSm = 108;
+    }
+  }
+};
+
 struct MappingInfo {
   uint32_t total_alloc_grid{1};
   uint32_t total_alloc_block{1};
@@ -79,6 +169,8 @@ struct MappingInfo {
   uint32_t max_grid[3]{2147483647, 65535, 65535};
   uint32_t max_block[3]{1024, 1024, 64};
   uint32_t max_total_block{1024};
+  int64_t proposal_grid{1};
+  int64_t proposal_block{1};
   std::vector<size_t> solve_order_id;
   uint32_t GetMapLimit(size_t id);
   void UpdateCurrMapSize(size_t id, uint32_t map_size);
@@ -183,7 +275,11 @@ class DynamicAkgGpuKernelMod : public GpuKernelMod {
   // Used to solve dynamic tiling size during resize
   void UpdateRuntimeVarUpperBound();
   void SolveDynamicTiling(size_t curr_id);
+  int64_t TileSizeOpt(const RuntimeVarPtr &var, int64_t dyn_tile_size);
+
   size_t max_shape_rank_ = 0;
+  int64_t problem_size_ = 1;
+  std::string device_target_{kV100Device};
   std::unordered_set<size_t> solved_map_loc_;
   RuntimeVarsMap runtime_vars_;
   std::vector<std::pair<uint32_t, RuntimeVarPtr>> sorted_runtime_vars_;
