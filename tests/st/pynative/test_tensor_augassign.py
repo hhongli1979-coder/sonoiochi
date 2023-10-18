@@ -18,6 +18,7 @@ import pytest
 
 from mindspore import Tensor, context
 from mindspore import dtype as mstype
+from mindspore.common.api import _pynative_executor
 
 
 def setup_module():
@@ -25,7 +26,7 @@ def setup_module():
 
 
 # GPU: does not supported op "FloorMod"
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -70,6 +71,7 @@ def test_tesnsor_augassign_by_slice():
 
     with pytest.raises(ValueError):
         input_tensor_3d[index_slice_8] /= value_list_much_ele
+        _pynative_executor.sync()
 
 
 # GPU: does not supported op "FloorMod"
