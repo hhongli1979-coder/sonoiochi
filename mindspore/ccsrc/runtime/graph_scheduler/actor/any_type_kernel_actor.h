@@ -69,6 +69,7 @@ class AnyTypeKernelActor : public SuperKernelActor {
   void RunForGraphInput(OpContext<DeviceTensor> *const context);
   void FetchInputDeviceTensor(OpContext<DeviceTensor> *const context) override;
   void UpdataDynamicShapeParameterForGraphInput(OpContext<DeviceTensor> *const context);
+  void ParamVerify(OpContext<DeviceTensor> *const context);
   void SendOutput(OpContext<DeviceTensor> *const context) override;
   void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override;
 
