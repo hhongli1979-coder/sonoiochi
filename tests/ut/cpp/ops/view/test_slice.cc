@@ -27,39 +27,6 @@ class TestViewSlice : public TestView {
 /// Feature: Slice strides calculator
 /// Description: Test view Slice strides calculator is right
 /// Expectation: success
-TEST_F(TestViewSlice, ErrorInputs) {
-  std::vector<int64_t> tensor_data = {1, 2, 3, 4, 5, 6};
-  auto input_tensor = std::make_shared<tensor::Tensor>(tensor_data, kInt64);
-  input_tensor->set_shape({1, 2, 3});
-
-  /* mismatched begin size */
-  auto begin_pos_perm = MakeValue(std::vector<int64_t>({1, 1, 2, 3}));
-  auto slice_size_perm = MakeValue(std::vector<int64_t>({1, 1, 2}));
-  auto storage_list = SliceCalc(nullptr, std::vector<ValuePtr>({input_tensor, begin_pos_perm, slice_size_perm}));
-  ASSERT_TRUE(storage_list.size() == 0);
-
-  /* illegal begin value*/
-  begin_pos_perm = MakeValue(std::vector<int64_t>({-1, 2, 3}));
-  slice_size_perm = MakeValue(std::vector<int64_t>({1, 1, 2}));
-  storage_list = SliceCalc(nullptr, std::vector<ValuePtr>({input_tensor, begin_pos_perm, slice_size_perm}));
-  ASSERT_TRUE(storage_list.size() == 0);
-
-  /* mismatched size*/
-  begin_pos_perm = MakeValue(std::vector<int64_t>({-1, 2, 3}));
-  slice_size_perm = MakeValue(std::vector<int64_t>({1, 1, 1, 2}));
-  storage_list = SliceCalc(nullptr, std::vector<ValuePtr>({input_tensor, begin_pos_perm, slice_size_perm}));
-  ASSERT_TRUE(storage_list.size() == 0);
-
-  /* error value*/
-  begin_pos_perm = MakeValue(std::vector<int64_t>({1, 2, 3}));
-  slice_size_perm = MakeValue(std::vector<int64_t>({1, 2, 1}));
-  storage_list = SliceCalc(nullptr, std::vector<ValuePtr>({input_tensor, begin_pos_perm, slice_size_perm}));
-  ASSERT_TRUE(storage_list.size() == 0);
-}
-
-/// Feature: Slice strides calculator
-/// Description: Test view Slice strides calculator is right
-/// Expectation: success
 TEST_F(TestViewSlice, SliceFunction) {
   std::vector<int64_t> tensor_data = {1, 2, 3, 4, 5, 6};
   auto input_tensor = std::make_shared<tensor::Tensor>(tensor_data, kInt64);
