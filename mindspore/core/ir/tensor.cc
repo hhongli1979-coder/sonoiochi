@@ -910,6 +910,25 @@ bool Tensor::is_contiguous() const {
   return storage_info == nullptr || storage_info->is_contiguous;
 }
 
+std::vector<int64_t> Tensor::strides() {
+  auto storage_info = storage_info_;
+  if (storage_info != nullptr) {
+    return storage_info->strides;
+  }
+
+  if (shape_.empty()) {
+    return {};
+  }
+  std::vector<int64_t> ret(shape_.size(), 1);
+  int64_t stride = 1;
+  for (size_t i = shape_.size() - 1; i > 0; --i) {
+    stride *= shape_[i];
+    ret[i - 1] = stride;
+  }
+
+  return ret;
+}
+
 DeviceSyncPtr Tensor::device_address() const {
   if (address_future_ != nullptr) {
     device_sync_ = address_future_->Get();
