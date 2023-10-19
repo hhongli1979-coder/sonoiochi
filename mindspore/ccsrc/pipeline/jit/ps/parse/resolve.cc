@@ -135,6 +135,11 @@ abstract::AbstractBasePtr ClassType::ToAbstract() {
   return res_val;
 }
 
+abstract::AbstractBasePtr CellPyObjectWrapper::ToAbstract() {
+  return std::make_shared<abstract::AbstractScalar>(shared_from_base<CellPyObjectWrapper>(),
+                                                    std::make_shared<TypeType>());
+}
+
 using tensor::MapTensorPtr;
 // Get parameter value from a python parameter object.
 // If it is a map parameter, return the map tensor value in it,
@@ -524,7 +529,12 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
                 << ", loc: " << trace::GetDebugInfoStr(node->debug_info());
   TraceGuard trace_guard(std::make_shared<TraceResolve>(node->debug_info()));
   auto obj = GetSymbolObject(name_space, symbol, node);
-  AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
+  AnfNodePtr resolved_node;
+  if (data_converter::IsCellInstance(obj)) {
+    resolved_node = NewValueNode(std::make_shared<CellPyObjectWrapper>(obj, py::str(obj)));
+  } else {
+    resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
+  }
   fallback::SetPyObjectToNode(resolved_node, obj);
   return resolved_node;
 }

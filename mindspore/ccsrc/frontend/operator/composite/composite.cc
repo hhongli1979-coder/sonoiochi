@@ -1205,18 +1205,36 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
     MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell' type "
                       << "object, but got object with jit_class type" << obj_name << ".";
   }
-  AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(fn_abs);
-  if (fn == nullptr) {
-    MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
-                      << args_abs_list[0]->ToString();
-  }
+  FuncGraphPtr forward_graph = nullptr;
+  if (fn_abs->isa<AbstractScalar>()) {
+    auto val = fn_abs->BuildValue();
+    MS_EXCEPTION_IF_NULL(val);
+    if (val->isa<parse::CellPyObjectWrapper>()) {
+      ValuePtr converted_res = nullptr;
+      bool converted = parse::ConvertData(val->cast<parse::CellPyObjectWrapperPtr>()->obj(), &converted_res, true);
+      if (!converted) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Convert the python object failed";
+      }
+      MS_EXCEPTION_IF_NULL(converted_res);
+      if (!converted_res->isa<FuncGraph>()) {
+        MS_LOG(EXCEPTION) << "The converted result should be a func_graph, but got " << converted_res->ToString();
+      }
+      forward_graph = converted_res->cast<FuncGraphPtr>();
+    }
+  } else {
+    AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(fn_abs);
+    if (fn == nullptr) {
+      MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
+                        << args_abs_list[0]->ToString();
+    }
 
-  auto real_fn = fn->cast_ptr<FuncGraphAbstractClosure>();
-  if (real_fn == nullptr) {
-    MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
-                      << fn->ToString();
+    auto real_fn = fn->cast_ptr<FuncGraphAbstractClosure>();
+    if (real_fn == nullptr) {
+      MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
+                        << fn->ToString();
+    }
+    forward_graph = real_fn->func_graph();
   }
-  FuncGraphPtr forward_graph = real_fn->func_graph();
   MS_EXCEPTION_IF_NULL(forward_graph);
 
   if (has_aux_) {

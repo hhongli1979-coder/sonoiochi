@@ -183,6 +183,17 @@ class ClassType final : public PyObjectWrapper {
 };
 using ClassTypePtr = std::shared_ptr<ClassType>;
 
+// CellPyObjectWrapper class wrappers the python obj of cell.
+class CellPyObjectWrapper final : public PyObjectWrapper {
+ public:
+  explicit CellPyObjectWrapper(const py::object &obj, const std::string &name = "Cell python object wrapper")
+      : PyObjectWrapper(obj, name) {}
+  ~CellPyObjectWrapper() override = default;
+  MS_DECLARE_PARENT(CellPyObjectWrapper, PyObjectWrapper);
+  abstract::AbstractBasePtr ToAbstract() override;
+};
+using CellPyObjectWrapperPtr = std::shared_ptr<CellPyObjectWrapper>;
+
 // Resolve symbol in namespace.
 AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr &name_space, const SymbolPtr &symbol,
                          const AnfNodePtr &node);

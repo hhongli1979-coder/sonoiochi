@@ -2094,6 +2094,15 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
     }
   }
 
+  if (data_args->isa<AbstractScalar>()) {
+    auto val = data_args->BuildValue();
+    MS_EXCEPTION_IF_NULL(val);
+    if (val->isa<parse::CellPyObjectWrapper>()) {
+      auto wrapper = val->cast<parse::CellPyObjectWrapperPtr>();
+      return GetClassAttrFromPyObject(wrapper->obj(), wrapper->name(), args_abs_list, out_conf);
+    }
+  }
+
   auto res = GetFuncAbstractAttr(data_args->cast<AbstractFunctionPtr>(), args_abs_list, out_conf);
   if (res != nullptr) {
     return res;
@@ -2967,6 +2976,14 @@ class CreateInstanceEvaluator : public TransitionPrimEvaluator {
       MS_LOG(EXCEPTION) << "Create python object `" << py::str(class_type)
                         << "` failed, only support to create \'Cell\', \'Primitive\' or "
                         << "user-defined Class decorated with \'jit_class\'.";
+    }
+
+    if (parse::data_converter::IsCellInstance(obj)) {
+      auto res = std::make_shared<abstract::AbstractScalar>(
+        std::make_shared<parse::CellPyObjectWrapper>(obj, py::str(obj)), std::make_shared<TypeType>());
+      auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
+      evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
+      return infer_result;
     }
 
     // Process the object.
