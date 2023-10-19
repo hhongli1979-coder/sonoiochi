@@ -35,7 +35,7 @@ _cast = arrays.Cast()
 _transpose = arrays.Transpose()
 
 _conj = math.Conj()
-_reciprocal = math.Reciprocal()
+_reciprocal = P.Reciprocal()
 
 _k_0 = Tensor(0, mindspore.int32)
 
