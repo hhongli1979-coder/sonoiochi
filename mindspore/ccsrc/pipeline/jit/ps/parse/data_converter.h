@@ -29,6 +29,7 @@
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "include/common/utils/python_adapter.h"
 #include "utils/log_adapter.h"
+#include "ops/op_def.h"
 
 namespace mindspore {
 namespace parse {
@@ -63,10 +64,10 @@ void ClearObjectCache();
 class DataConverter {
  public:
   DataConverter(ValuePtrList args_value_list, bool use_signature)
-      : args_value_list_(std::move(args_value_list)),
-        use_signature_(use_signature),
-        dtype_(nullptr),
-        forbid_reuse_(false) {}
+    : args_value_list_(std::move(args_value_list)),
+      use_signature_(use_signature),
+      dtype_(nullptr),
+      forbid_reuse_(false) {}
 
   virtual ~DataConverter() = default;
 
@@ -80,7 +81,21 @@ class DataConverter {
 };
 
 FuncGraphPtr ConvertToBpropCut(const py::object &obj);
+// using OpDefConvertFunc = std::function<ValuePtr(const py::object &obj)>;
+typedef ValuePtr (*OpDefConvertFunc)(const py::object &);
+OpDefConvertFunc GetConverterByType(int32_t dtype);
+ValuePtr ConvertTensor(const py::object &obj);
+
+template <typename TS, typename TD, OpDefConvertFunc func>
+ValuePtr ConvertSequence(const py::object &obj);
+inline int32_t CombineTypesForTypeCast(const mindspore::ops::OP_DTYPE &src, const mindspore::ops::OP_DTYPE &dst) {
+  constexpr int32_t kShift = 15;
+  return (static_cast<int32_t>(src) << kShift) | static_cast<int32_t>(dst);
+}
 }  // namespace parse
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_PIPELINE_JIT_PARSE_DATA_CONVERTER_H_
+
+
+
