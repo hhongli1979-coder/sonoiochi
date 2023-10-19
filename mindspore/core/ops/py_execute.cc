@@ -58,7 +58,7 @@ AbstractBasePtr PyExecuteInfer::InferShapeAndType(const abstract::AnalysisEngine
   return InferPy(primitive, input_args);
 }
 
-std::set<int64_t> PyExecuteInfer::GetValueDependArgIndices() const { return {-1}; }
+std::set<int64_t> PyExecuteInfer::GetValueDependArgIndices() const { return {3}; }
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(PyExecute, prim::kPrimPyExecute, PyExecuteInfer, false);
 }  // namespace ops

@@ -65,40 +65,9 @@ bool CheckScalarValid(const AbstractBasePtr &input_abstract) {
   return false;
 }
 
-bool CheckNeedAddToDependList(const AbstractBasePtr &input_abstract) {
-  auto is_tensor = input_abstract->isa<abstract::AbstractTensor>();
-  bool is_integer = false;
-  bool is_tuple_scalar_or_tensor = false;
-  is_integer = CheckScalarValid(input_abstract);
-  if (input_abstract->isa<abstract::AbstractTuple>()) {
-    auto tuple_abs = input_abstract->cast_ptr<abstract::AbstractTuple>();
-    auto elements = tuple_abs->elements();
-    is_tuple_scalar_or_tensor = std::all_of(elements.begin(), elements.end(), [](const AbstractBasePtr &element) {
-      return (CheckScalarValid(element)) || element->isa<abstract::AbstractTensor>();
-    });
-  }
-  return is_tensor || is_integer || is_tuple_scalar_or_tensor;
-}
-
-std::set<int64_t> RectifyDependListFromDynamicInputAttr(const CNodePtr &cnode, const PrimitivePtr &primitive,
+std::set<int64_t> RectifyDependListFromDynamicInputAttr(const PrimitivePtr &primitive,
                                                         const std::set<int64_t> &ori_depend_list) {
   std::set<int64_t> rec_depend_list = {};
-  constexpr auto all_tensor_inputs = -1;
-  if (ori_depend_list.size() == 1 && *(ori_depend_list.cbegin()) == all_tensor_inputs) {
-    for (size_t i = 1; i < cnode->size(); ++i) {
-      const auto &input = cnode->inputs()[i];
-      const auto &input_abstract = input->abstract();
-      if (input_abstract != nullptr) {
-        auto need_add_to_depend_list = CheckNeedAddToDependList(input_abstract);
-        if (need_add_to_depend_list) {
-          (void)rec_depend_list.emplace(SizeToLong(i - 1));
-        }
-      }
-    }
-    return rec_depend_list;
-  }
-
-  const auto &inputs = cnode->inputs();
   auto attr = primitive->GetAttr(kAttrDynInputSizes);
   if (attr == nullptr) {
     return ori_depend_list;
@@ -126,14 +95,8 @@ std::set<int64_t> RectifyDependListFromDynamicInputAttr(const CNodePtr &cnode, c
     }
     while (dyn_size >= 0) {
       auto depend_index = start_index + dyn_size;
-      // skip primitive input
-      const auto &input = inputs.at(LongToSize(depend_index + 1));
-      MS_EXCEPTION_IF_NULL(input);
-      const auto &input_abs = input->abstract();
-      if (input_abs != nullptr && input_abs->isa<abstract::AbstractTensor>()) {
-        (void)rec_depend_list.emplace(depend_index);
-        MS_LOG(DEBUG) << "Rectify dynamic input " << start_index + dyn_size;
-      }
+      (void)rec_depend_list.emplace(depend_index);
+      MS_LOG(DEBUG) << "Rectify dynamic input " << start_index + dyn_size;
       --dyn_size;
     }
   }
@@ -177,7 +140,7 @@ std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode) {
 
   (void)std::copy_if(ori.begin(), ori.end(), std::inserter(res, res.begin()),
                      [&](int64_t idx) { return idx < SizeToLong(input_num); });
-  return RectifyDependListFromDynamicInputAttr(cnode, primitive, res);
+  return RectifyDependListFromDynamicInputAttr(primitive, res);
 }
 
 PrimitiveEvalImplMap *GetPrimitiveInferMapPtr() {
