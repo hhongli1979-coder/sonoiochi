@@ -62,8 +62,12 @@ uint32_t UniformCpuKernel::Compute(CpuKernelContext &ctx) {
 
 template <typename T>
 uint32_t UniformCpuKernel::DoCompute(const CpuKernelContext &ctx, Tensor *input, Tensor *output) {
+  KERNEL_CHECK_NULLPTR(input, KERNEL_STATUS_PARAM_INVALID, "input tensor ptr should not be null")
+  KERNEL_CHECK_NULLPTR(output, KERNEL_STATUS_PARAM_INVALID, "output tensor ptr should not be null")
   T *inputData = reinterpret_cast<T *>(input->GetData());
+  KERNEL_CHECK_NULLPTR(inputData, KERNEL_STATUS_PARAM_INVALID, "Get input failed")
   T *outputData = reinterpret_cast<T *>(output->GetData());
+  KERNEL_CHECK_NULLPTR(outputData, KERNEL_STATUS_PARAM_INVALID, "Get output failed")
 
   // get attrs
   AttrValue *from_ptr = ctx.GetAttr("from");
