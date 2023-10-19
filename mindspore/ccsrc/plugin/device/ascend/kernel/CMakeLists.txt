@@ -27,8 +27,13 @@ file(GLOB_RECURSE D_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         list(REMOVE_ITEM D_SRC_LIST "rts/profiling_kernel_mod.cc")
     endif()
 
-    if(ENABLE_AKG AND ${CMAKE_SYSTEM_NAME} MATCHES "Linux" AND ENABLE_D)
-        file(GLOB_RECURSE AKG_D_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "akg/*.cc")
+if(ENABLE_AKG AND ${CMAKE_SYSTEM_NAME} MATCHES "Linux" AND ENABLE_D)
+  file(GLOB_RECURSE AKG_D_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "akg/*.cc")
+  set(MS_PY_DIR ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore)
+  set(GEN_CUSTOM_PY ${MS_PY_DIR}/_extends/parallel_compile/akg_compiler/gen_custom_op_files.py)
+  set(AKG_CONFIG_DIR ${CMAKE_BINARY_DIR}/ms_akg/op_impl/ai_core/tbe/config)
+  set(AKG_DSL_DIR ${CMAKE_BINARY_DIR}/ms_akg/op_impl/ai_core/tbe/ms_akg_impl)
+  execute_process(COMMAND ${Python3_EXECUTABLE} ${GEN_CUSTOM_PY} ${AKG_CONFIG_DIR} ${AKG_DSL_DIR})
 endif()
 
 file(GLOB_RECURSE SRC_IN_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
