@@ -16,11 +16,14 @@
 
 #include "ops/view/broadcast_to_strides_calc.h"
 #include <memory>
+#include "utils/check_convert_utils.h"
 
 namespace mindspore::ops {
 constexpr size_t kBroadCastToInputsNum = 1;
 bool BroadcastToCheck(const std::string &prim_name, const std::vector<int64_t> &input_x,
                       const std::vector<int64_t> &x_shape) {
+  CheckAndConvertUtils::Check("x shape", SizeToLong(x_shape.size()), kLessEqual, SizeToLong(input_x.size()),
+                              "BroadcastTo");
   bool is_empty_shape_input =
     std::any_of(input_x.begin(), input_x.end(), [](const auto &element) { return element == 0; });
   bool is_empty_shape_x = std::any_of(x_shape.begin(), x_shape.end(), [](const auto &element) { return element == 0; });
