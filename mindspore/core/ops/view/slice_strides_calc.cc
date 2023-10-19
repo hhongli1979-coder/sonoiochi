@@ -38,8 +38,7 @@ bool SliceInputsCheck(const std::vector<int64_t> &tensor_shape, const std::vecto
     }
 
     if (size[idx] < -1) {
-      MS_EXCEPTION(RuntimeError) << "For Slice, the value in size should not be less than -1, but got "
-                                 << size[idx];
+      MS_EXCEPTION(RuntimeError) << "For Slice, the value in size should not be less than -1, but got " << size[idx];
       return false;
     }
     if (begin[idx] + size[idx] > tensor_shape[idx]) {
