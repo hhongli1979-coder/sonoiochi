@@ -342,6 +342,7 @@ constexpr char GELU[] = "GeLU";
 constexpr char FAST_GELU[] = "FastGeLU";
 constexpr char TANH[] = "Tanh";
 constexpr char RECEIVE[] = "Receive";
+constexpr char SEQ_LEN_AXIS[] = "seq_len_axis";
 constexpr char SEND[] = "Send";
 constexpr char SHAPE_OP[] = "Shape";
 constexpr char SOFTMAX[] = "Softmax";
