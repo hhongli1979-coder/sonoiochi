@@ -44,6 +44,7 @@ class AscendMemoryManager : public MemoryManager {
   std::vector<void *> MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list) override {
     return AscendMemoryPool::GetInstance().AllocContinuousTensorMem(size_list);
   }
+  void DumpMemory() const override;
 
   void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) override;
   void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) override;

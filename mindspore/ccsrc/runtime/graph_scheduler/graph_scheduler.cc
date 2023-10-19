@@ -612,6 +612,12 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   // Some exception could happen after one step is completed, need to check exception at the beginning to avoid thread
   // hanging.
   MsException::Instance().CheckException();
+  // const auto &context_map = device::DeviceContextManager::GetInstance().device_contexts();
+  // for (const auto &entry : context_map) {
+  //   auto device_context = entry.second;
+  //   auto &device_res_manager = device_context->device_res_manager_;
+  //   device_res_manager->DumpMemory();
+  // }
 
   // Check the actor set state.
   if (actor_set->is_execution_failed_) {

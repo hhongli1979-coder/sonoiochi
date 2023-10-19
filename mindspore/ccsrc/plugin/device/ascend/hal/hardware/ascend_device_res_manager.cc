@@ -127,6 +127,8 @@ bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address) const
   return true;
 }
 
+void AscendDeviceResManager::DumpMemory() const { mem_manager_->DumpMemory(); }
+
 std::vector<void *> AscendDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   MS_EXCEPTION_IF_NULL(mem_manager_);

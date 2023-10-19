@@ -59,6 +59,8 @@ class BACKEND_EXPORT DeviceContextManager {
   std::string GetErrorMsg() const;
   void BindDeviceCtx() const;
 
+  std::map<std::string, DeviceContextPtr> &device_contexts() { return device_contexts_; }
+
  private:
   DeviceContextManager() = default;
   ~DeviceContextManager() = default;
