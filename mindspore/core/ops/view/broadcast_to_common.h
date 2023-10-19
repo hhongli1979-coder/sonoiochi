@@ -17,6 +17,7 @@
 #define MINDSPORE_CORE_OPS_VIEW_BROADCAST_TO_COMMON_H
 
 #include <vector>
+#include <string>
 #include "ops/view/view_strides_calculator.h"
 
 namespace mindspore {

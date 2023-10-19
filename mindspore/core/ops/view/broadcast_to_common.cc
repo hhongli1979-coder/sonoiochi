@@ -15,7 +15,6 @@
  */
 
 #include <memory>
-#include <string>
 #include "ops/view/broadcast_to_common.h"
 
 namespace mindspore {
