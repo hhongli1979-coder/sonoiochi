@@ -1156,6 +1156,11 @@ CNodePtr InsertQuantNodeManager::NewMulNode(const FuncGraphPtr &func_graph, cons
     return nullptr;
   }
   cnode->set_fullname_with_scope(input_1->fullname_with_scope() + "-" + input_2->fullname_with_scope() + "-Mul");
+  ShapeVector input1_shape;
+  ShapeVector input2_shape;
+  opt::FetchShapeFromAbstract(input_1->abstract(), &input1_shape);
+  opt::FetchShapeFromAbstract(input_2->abstract(), &input2_shape);
+  MS_LOG(INFO) << cnode->fullname_with_scope() << " shape is " << input1_shape << " " << input2_shape;
   cnode->set_abstract(input_1->abstract()->Clone());
   return cnode;
 }
