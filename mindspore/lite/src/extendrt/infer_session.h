@@ -51,6 +51,16 @@ class InferSession : public std::enable_shared_from_this<InferSession> {
   /// \return Status.
   virtual Status Init(const std::shared_ptr<Context> &context, const ConfigInfos &config_info) = 0;
 
+  /// \brief Init environment.
+  ///
+  /// \return bool.
+  virtual bool InitEnv() { return true; }
+
+  /// \brief Finalize environment.
+  ///
+  /// \return bool.
+  virtual bool FinalizeEnv() { return true; }
+
   /// \brief Compile Model Graph.
   ///
   /// \param[in] graph Define FuncGraph pointer reprenst model.

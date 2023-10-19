@@ -23,6 +23,7 @@
 #include "src/common/log_adapter.h"
 #include "src/extendrt/delegate/tensorrt/distribution/distribution_base.h"
 #include "src/extendrt/delegate_graph_executor.h"
+#include "src/extendrt/infer_session.h"
 
 namespace mindspore {
 constexpr auto kModelOptionCpuEnableFP16 = "mindspore.option.cpu.enable_fp16";
@@ -216,6 +217,46 @@ std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {
     return empty;
   }
   return data_->device_info_list;
+}
+
+bool Init(const std::shared_ptr<Context> &context) {
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "The context is nullptr.";
+    return false;
+  }
+  auto device_infos = context->MutableDeviceInfo();
+  for (auto device_info : device_infos) {
+    if (device_info != nullptr && device_info->GetDeviceType() == DeviceType::kAscend) {
+      ConfigInfos config_info;
+      auto session = InferSession::CreateSession(context, config_info);
+      if (session == nullptr) {
+        MS_LOG(ERROR) << "Create session failed.";
+        return false;
+      }
+      return session->InitEnv();
+    }
+  }
+  return true;
+}
+
+bool Finalize(const std::shared_ptr<Context> &context) {
+  if (context == nullptr) {
+    MS_LOG(ERROR) << "The context is nullptr.";
+    return false;
+  }
+  auto device_infos = context->MutableDeviceInfo();
+  for (auto device_info : device_infos) {
+    if (device_info != nullptr && device_info->GetDeviceType() == DeviceType::kAscend) {
+      ConfigInfos config_info;
+      auto session = InferSession::CreateSession(context, config_info);
+      if (session == nullptr) {
+        MS_LOG(ERROR) << "Create session failed.";
+        return false;
+      }
+      return session->FinalizeEnv();
+    }
+  }
+  return true;
 }
 
 DeviceInfoContext::DeviceInfoContext() : data_(std::make_shared<Data>()) {}

@@ -165,6 +165,16 @@ class MS_API Context {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Initialize environment.
+///
+/// \return Bool value that indicates whether init successfully.
+MS_API bool Init(const std::shared_ptr<Context> &context);
+
+/// \brief Finalize environment.
+///
+/// \return Bool value that indicates whether finalize successfully.
+MS_API bool Finalize(const std::shared_ptr<Context> &context);
+
 /// \brief DeviceInfoContext defines different device contexts.
 class MS_API DeviceInfoContext : public std::enable_shared_from_this<DeviceInfoContext> {
  public:

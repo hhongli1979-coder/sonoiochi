@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "include/api/types.h"
+#include "include/api/context.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/numpy.h"
 #include "pybind11/stl.h"
@@ -54,5 +55,7 @@ PYBIND11_MODULE(_c_lite_wrapper, m) {
   m.def("create_tensor", &create_tensor);
   m.def("create_tensor_by_tensor", &create_tensor_by_tensor);
   m.def("create_tensor_by_numpy", &create_tensor_by_numpy);
+  m.def("init", &Init);
+  m.def("finalize", &Finalize);
 }
 }  // namespace mindspore::lite

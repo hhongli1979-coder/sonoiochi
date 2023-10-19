@@ -30,6 +30,8 @@ class SingleOpInferSession : public InferSession {
  public:
   SingleOpInferSession() = default;
   ~SingleOpInferSession() override = default;
+  bool InitEnv() override;
+  bool FinalizeEnv() override;
   Status Init(const std::shared_ptr<Context> &context, const ConfigInfos &config_info = {}) override;
   Status AscendInit(const std::shared_ptr<Context> &context);
   Status CompileGraph(FuncGraphPtr graph, const void *data = nullptr, size_t size = 0,

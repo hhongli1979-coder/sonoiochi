@@ -35,6 +35,8 @@ class CustomAscendKernelMod : public kernel::KernelMod {
  public:
   CustomAscendKernelMod();
   ~CustomAscendKernelMod() override;
+  bool InitEnv() override;
+  bool FinalizeEnv() override;
 
   bool Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;
