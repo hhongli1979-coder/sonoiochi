@@ -124,7 +124,8 @@ class Block {
     kTrackHasOpsPrimitive,
     kTrackBreak,
     kHasGlobalSideEffect,
-    kHasAttrSideEffect
+    kHasAttrSideEffect,
+    kHasClosureSideEffect,
   };
   Block() = default;
   ~Block() = default;
@@ -163,6 +164,7 @@ class Block {
   bool HasTensor() const { return track_result_ & (1 << kTrackHasTensor); }
   bool HasUnresolvedSideEffect() const { return track_result_ & (1 << kHasGlobalSideEffect); }
   bool HasAttrSideEffect() const { return track_result_ & (1 << kHasAttrSideEffect); }
+  bool HasClosureSideEffect() const { return track_result_ & (1 << kHasClosureSideEffect); }
   void SetTrackResult(TrackResult r) { track_result_ = (track_result_ & ~(1 << kNotTrack)) | (1 << r); }
 
   void AddNode(AbstractNode *n);

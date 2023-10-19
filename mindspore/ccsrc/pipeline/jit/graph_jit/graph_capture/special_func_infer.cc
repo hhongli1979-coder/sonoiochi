@@ -25,6 +25,7 @@
 #include "pipeline/jit/graph_jit/external.h"
 #include "pipeline/jit/graph_jit/graph_capture/graph_build.h"
 #include "pipeline/jit/graph_jit/graph_guard/infer.h"
+#include "pipeline/jit/graph_jit/ms_adapter/infer.h"
 
 namespace mindspore {
 namespace jit {
@@ -76,13 +77,6 @@ static constexpr const char *kMindsporeNamePrimitive = "Primitive_";
 static constexpr const char *kMindsporeNameMetaFuncGraph = "MetaFuncGraph_";
 static constexpr const char *kMindsporeNameMsCell = "mindspore.nn.Cell";
 static constexpr const char *kMindsporeNameTensorMethod = "Tensor.__method__";
-/**
- * standard method
- * except_module = ['mindspore.ops.operations', 'mindspore.ops.functional', 'mindspore.ops.composite', \
- *                  'mindspore._extends.parse.standard_method']
- * any([True for x in except_module if func.__module__.startswith(x)])
- */
-static constexpr const char *kMindsporeNameStandardFunction = "mindspore.P.C.F.standard";
 /**
  * convert function map
  * refer to convert_object_map in mindspore._extends.parse.resources.py
@@ -469,42 +463,34 @@ static bool check_TensorMethod(const py::object &func) {
   if (PyMethod_Check(src)) {
     src = PyMethod_GET_FUNCTION(src);
   }
+  if (PyInstanceMethod_Check(src)) {
+    src = PyInstanceMethod_GET_FUNCTION(src);
+  }
   if (!PyFunction_Check(src)) {
     return false;
   }
-  py::object cls = Utils::GetModuleAttr("mindspore", "Tensor");
-  PyObject *tar = PyObject_GetAttr(cls.ptr(), reinterpret_cast<PyFunctionObject *>(src)->func_name);
-  bool is_tensor_method = tar && PyFunction_Check(tar) && PyFunction_GET_CODE(tar) == PyFunction_GET_CODE(src);
-  Py_XDECREF(tar);
-  PyErr_Clear();
-  return is_tensor_method;
+  src = PyFunction_GET_CODE(src);
+  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(src);
+  std::string file = PyUnicode_AsUTF8(co->co_filename);
+  constexpr const char except1[] = "mindspore/common/tensor.py";
+  constexpr const char except2[] = "msadapter/pytorch/tensor.py";
+  constexpr int except1_size = sizeof(except1) - 1;
+  constexpr int except2_size = sizeof(except2) - 1;
+  // check function is defined in excepted file, file.endWith
+  return !file.compare(file.size() - except1_size, except1_size, except1) ||
+         !file.compare(file.size() - except2_size, except2_size, except2);
 }
 
 static bool infer_TensorMethod(CallNode *call_node) {
   AObject *callable = call_node->input(0)->getVobj();
-  auto func = callable->GetPyObject();
-  // 'check_TensorMethod' ensure the func is function or boundmethod
-  if (PyMethod_Check(func.ptr())) {
-    func = py::cast<py::object>(PyMethod_GET_FUNCTION(func.ptr()));
-  }
-  PyObject *func_name = reinterpret_cast<PyFunctionObject *>(func.ptr())->func_name;
-  MS_LOG(DEBUG) << "find 'Tensor." << PyUnicode_AsUTF8(func_name) << "' map to 'standard_method."
-                << std::string(py::str(func)) << "'";
-  // standard method result
   std::vector<AObject *> args;
-  if (callable->GetType() == AObject::kTypeBoundMethod) {
-    // replace method call with function call. must unpack self to func
-    args.push_back(callable->GetAttr(GraphBuilder::ID___self__));
-  }
   std::transform(call_node->getInputs().begin() + 1, call_node->getInputs().end(), std::back_inserter(args),
                  [](ValueNode *n) { return n->getVobj(); });
-  AObject *res = InferFuncResult(func, args, call_node->getOpcode(), call_node->GetGraph()->Config(), true);
-  if (res) {
-    call_node->setVobj(res);
-    call_node->setSubGraph(nullptr);
-    return false;
-  }
-  return SetCallResType<AObject::kTypeTensor>(call_node);
+  AObject *res =
+    InferFuncResult(callable->GetPyObject(), args, call_node->getOpcode(), call_node->GetGraph()->Config(), true);
+  call_node->setSubGraph(nullptr);
+  call_node->setVobj(res);
+  return false;
 }
 
 /**
@@ -626,7 +612,7 @@ void HandleGradFuncCall(CallNode *call_node, AObject *decorated, bool sens_param
   }
 
   AObject *res = InferGradFuncResult(func, args, kwargs, call_node->GetGraph()->Config());
-  if (res == nullptr) {
+  if (res == nullptr || !res->IsMindSporeSupportedType()) {
     call_node->setInlineReason(InlineReason::kInlineInfer_Fail);
     grad_func_node->getVobj()->ClearMsFlag(except_flag);
     return;
@@ -688,67 +674,45 @@ static bool check_JitFunc(const py::object &o) {
   return size > except_size && !strncmp(file + (size - except_size), except_file, except_size);
 }
 
-static bool check_StandardFunction(const py::object &func) {
-  if (func.ptr() == nullptr || !PyFunction_Check(func.ptr())) {
-    return false;
-  }
-  static const std::vector<std::string> except_module = {"mindspore.ops.", "mindspore._extends.parse.standard_method"};
-  PyObject *func_module = reinterpret_cast<PyFunctionObject *>(func.ptr())->func_module;
-  if (func_module == nullptr || !PyUnicode_Check(func_module)) {
-    return false;
-  }
-  std::string module_name = PyUnicode_AsUTF8(func_module);
-  auto iter = std::find_if(except_module.begin(), except_module.end(), [&module_name](const std::string &tar) {
-    return module_name.size() > tar.size() && module_name.substr(0, tar.size()) == tar;
-  });
-  return iter != except_module.end();
+static bool check_Cell(const py::object &callable_info) {
+  PyTypeObject *tp = PyType_Check(callable_info.ptr()) ? reinterpret_cast<PyTypeObject *>(callable_info.ptr())
+                                                       : Py_TYPE(callable_info.ptr());
+  return IsCellTypeOrSubType(tp);
 }
 
-static bool infer_StandardFunction(CallNode *call_node) {
-  AObject *func_info = call_node->input(0)->getVobj();
-  call_node->setSubGraph(nullptr);
-  func_info->SetMsFlag(AObject::kMsFlagStandardFunc);
-  py::object func = func_info->GetPyObject();
-  MS_LOG(DEBUG) << "infer " << std::string(py::str(PyFunction_GET_CODE(func.ptr())));
-  int op = call_node->getOpcode();
-  const auto &conf = call_node->GetGraph()->Config();
-  std::vector<AObject *> args;
-  std::transform(call_node->getInputs().begin() + 1, call_node->getInputs().end(), std::back_inserter(args),
-                 [](ValueNode *n) { return n->getVobj(); });
-  AObject *res = InferFuncResult(func, args, op, conf, true);
-  call_node->setVobj(res);
-  return false;
-}
-
-static bool check_MsCell(const py::object &cell) { return IsCellTypeOrSubType(Py_TYPE(cell.ptr())); }
-
-static bool infer_MsCell(CallNode *call_node) {
-  py::object cell = call_node->getVobj()->GetPyObject();
-  py::object tp = py::cast<py::object>(reinterpret_cast<PyObject *>(Py_TYPE(cell.ptr())));
+static bool infer_Cell(CallNode *call_node) {
+  AObject *vo = call_node->input(0)->getVobj();
+  PyTypeObject *cell_type = vo->GetTypeObject();
+  py::object tp = py::cast<py::object>(reinterpret_cast<PyObject *>(cell_type));
   std::string m = tp.attr("__module__").cast<std::string>();
-  static const char *except = "mindspore.";
-  if (!m.compare(0, strlen(except), except)) {
+  constexpr const char except1[] = "mindspore.";
+  constexpr const char except2[] = "msadapter.";
+  constexpr int except1_size = sizeof(except1) - 1;
+  constexpr int except2_size = sizeof(except2) - 1;
+  if (!m.compare(0, except1_size, except1) || !m.compare(0, except2_size, except2)) {
     // mindspore cell
     return SetCallResType<AObject::kTypeTensor>(call_node);
   }
 
   // user defined cell
   const auto &conf = call_node->GetGraph()->Config();
-  py::object func = tp.attr("construct");
+  py::object func;
+  if (IsMSAdapterModuleType(cell_type, true)) {
+    func = tp.attr("forward");
+  } else {
+    func = tp.attr("construct");
+  }
+
   std::vector<AObject *> args;
   std::transform(call_node->getInputs().begin(), call_node->getInputs().end(), std::back_inserter(args),
                  [](ValueNode *n) { return n->getVobj(); });
   AObject *res = InferFuncResult(func, args, call_node->getOpcode(), conf, true);
-  if (res == nullptr) {
-    call_node->setVobj(AObject::MakeAObject(AObject::kTypeTensor));
-  } else {
-    call_node->setVobj(res);
-  }
+  call_node->setVobj(res);
 
   // mark to compile
-  (void)graph_jit_should_compile(func, py::dict());
-  auto jcr = getJitCompileResults(PyFunction_GET_CODE(func.ptr()));
-  *jcr->conf = conf;
+  if (getJitCompileResults(PyFunction_GET_CODE(func.ptr()), false) == nullptr) {
+    (void)graph_jit_should_compile(func, py::dict());
+  }
 
   call_node->setSubGraph(nullptr);
   return false;
@@ -763,8 +727,7 @@ static const std::unordered_map<std::string, SpecialAction> kFuncWhiteListMap = 
   {kMindsporeNameMetaFuncGraph, {check_MetaFunc_, infer_MetaFunc_}},
   {kMindsporeNameGradFunc, {check_GradFunc, infer_GradFunc}},
   {kMindsporeNameTensorMethod, {check_TensorMethod, infer_TensorMethod}},
-  {kMindsporeNameStandardFunction, {check_StandardFunction, infer_StandardFunction}},
-  {kMindsporeNameMsCell, {check_MsCell, infer_MsCell}},
+  {kMindsporeNameMsCell, {check_Cell, infer_Cell}},
   // name match
   {kMindsporeNameJitFunc, {check_JitFunc, SetCallResType<AObject::kTypeTensor>}},
   {kMindsporeNameGetCachePrim, {check__get_cache_prim, infer__get_cache_prim}},
@@ -792,8 +755,7 @@ static const std::vector<std::pair<CheckFunc, std::string>> kFuncWhiteListFuzzyM
   {check_GradFunc, kMindsporeNameGradFunc},
   // guard these call by short traces
   // {check_TensorMethod, kMindsporeNameTensorMethod},
-  // {check_StandardFunction, kMindsporeNameStandardFunction},
-  // {check_MsCell, kMindsporeNameMsCell},
+  // {check_Cell, kMindsporeNameMsCell},
   {check_ConvertMap, kMindsporeNameConvertMap},
 };
 

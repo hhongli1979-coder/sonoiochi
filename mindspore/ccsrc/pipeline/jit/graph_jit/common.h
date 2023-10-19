@@ -27,7 +27,6 @@
 #include <utility>
 #include "pybind11/pybind11.h"
 #include "pipeline/jit/graph_jit/pydef.h"
-#include "utils/log_adapter.h"
 #include "pipeline/jit/graph_jit/graph_guard/cache.h"
 #include "pipeline/jit/graph_jit/graph_jit_config.h"
 #include "pipeline/jit/graph_jit/utils/utils.h"

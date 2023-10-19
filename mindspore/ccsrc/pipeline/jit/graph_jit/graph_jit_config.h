@@ -30,15 +30,14 @@ class GraphJitConfig {
   enum Options {
     kBoolConf = 0,
     kReplaceNNCellByConstruct,
+    kCapturedMSadapterForward,
     kPrintAfterAll,
     kPrintTraceback,
     kPrintBB,
     kPrintCFG,
-    kPrintLastFrameIfBreakGraph,
     kInterpretCapturedCode,
     kCompileWithoutCapture,
-    kNotInlineAnyFunction,
-    kDebugGraphBreakAtUnsupportedOperations,
+    kCompileWithTry,
     kEnableGuard,
     kGuardSubRoutine,
     kGuardSpecializeScalar,
@@ -63,7 +62,7 @@ class GraphJitConfig {
     kAllowedInlineModules,
     kOptionsCount
   };
-  GraphJitConfig() {}
+  GraphJitConfig();
   explicit GraphJitConfig(const py::object &c);
   bool GetBoolConfig(Options o) const { return o > kBoolConf && o < kIntConf ? bool_conf[o - kBoolConf] : false; }
   int getIntConfig(Options o) const { return o > kIntConf && o < kStrListConf ? int_conf[o - kIntConf] : 0; }
@@ -71,11 +70,20 @@ class GraphJitConfig {
     return o > kStrListConf && o < kOptionsCount ? &set_conf[o - kStrListConf] : nullptr;
   }
 
+  void AddAllowedInlineModules(PyObject *list);
+  void AddAllowedInlineModules(const std::string &module_name);
+
  private:
+  bool SetBool(const char *, PyObject *v);
+  bool SetInt(const char *, PyObject *v);
+
   bool bool_conf[kIntConf - kBoolConf];
   int int_conf[kStrListConf - kIntConf];
   std::set<std::string> set_conf[kOptionsCount - kStrListConf];
 };
+
+extern GraphJitConfig kPIJitConfigDefault;
+
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore

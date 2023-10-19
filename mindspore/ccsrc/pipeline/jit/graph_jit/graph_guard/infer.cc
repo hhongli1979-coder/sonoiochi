@@ -498,7 +498,7 @@ bool IsVmapOperationTypeOrSubType(PyTypeObject *tp) {
   return IsPybindTypeOrSubType<mindspore::prim::VmapOperation>(tp);
 }
 bool IsShardTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubType<mindspore::prim::Shard>(tp); }
-bool IsStubTensorType(PyTypeObject *tp) { TYPE_CHECK("mindspore.common._stub_tensor", "StubTensor", false); }
+bool IsStubTensorType(PyTypeObject *tp) { TYPE_CHECK("mindspore.common._stub_tensor", "StubTensor", true); }
 bool IsTensorTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubType<mindspore::tensor::MetaTensor>(tp); }
 bool IsCellListType(PyTypeObject *tp) { TYPE_CHECK("mindspore.nn", "CellList", false); }
 bool IsCellTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubType<mindspore::Cell>(tp); }

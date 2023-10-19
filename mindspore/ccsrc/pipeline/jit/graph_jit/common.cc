@@ -32,6 +32,7 @@
 #include "pipeline/jit/graph_jit/utils/utils.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "pipeline/pynative/pynative_utils.h"
+#include "pipeline/jit/graph_jit/ms_adapter/infer.h"
 
 namespace mindspore {
 namespace jit {
@@ -222,8 +223,7 @@ static void freeJitCompileResults(void *jitCompileResults) {
   }
   // called after code object freed
   JitCompileResults *c = reinterpret_cast<JitCompileResults *>(jitCompileResults);
-  Py_XDECREF(c->compiled.callable);
-  c->compiled.callable = nullptr;
+  Py_CLEAR(c->compiled.callable);
   c->codehub.reset();
   MS_LOG(DEBUG) << __FUNCTION__ << " " << c;
   if (c->sub_routine) {
@@ -710,7 +710,13 @@ static void GraphCompile(JitCompileResults *jcr, OptCodePtr oc, py::object func_
   }
 }
 
+extern bool UnsupportedCodeTypeCheck(PyCodeObject *co);
 static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
+  if (UnsupportedCodeTypeCheck(c->f->f_code)) {
+    PyErr_SetString(PyExc_TypeError, "unsupported function type");
+    return false;
+  }
+
   const char *origin_code_name = PyUnicode_AsUTF8(c->f->f_code->co_name);
   MS_LOG(DEBUG) << "---start compile " << origin_code_name << "---";
 
@@ -854,9 +860,31 @@ static bool CheckGuard(JitCompileResults *c, PyFrameObject *f) {
   return valid_res;
 }
 
+static bool JitCompileWithTry(PyThreadState *tstate, JitCompileResults *c) {
+  bool compiled = false;
+  try {
+    compiled = JitCompile(tstate, c);
+  } catch (std::exception &e) {
+    PyErr_SetString(PyExc_RuntimeError, e.what());
+  }
+  if (PyErr_Occurred()) {
+    compiled = false;
+  }
+  if (!compiled) {
+    MS_LOG(ERROR) << "compiled failed with" << py::error_already_set().what() << " at "
+                  << std::string(py::str(reinterpret_cast<PyObject *>(c->f->f_code)));
+    c->stat = JitCompileResults::NEVER_COMPILE;
+    Py_CLEAR(c->compiled.callable);
+    c->compiled.cFunc = nullptr;
+    PyErr_Clear();
+  }
+  return compiled;
+}
+
 static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c) {
   PyFrameObject *frame = c->f;
   bool just_compiled = false;
+  bool compiled = false;
   switch (c->stat) {
     case JitCompileResults::NEVER_COMPILE:
       break;
@@ -869,7 +897,12 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c) {
       if (c->conf->GetBoolConfig(GraphJitConfig::kCompileWithoutCapture)) {
         c->stat = JitCompileResults::GRAPH_CAPTURED;
       }
-      if (!JitCompile(tstate, c)) {
+      if (c->conf->GetBoolConfig(GraphJitConfig::kCompileWithTry)) {
+        compiled = JitCompileWithTry(tstate, c);
+      } else {
+        compiled = JitCompile(tstate, c);
+      }
+      if (!compiled) {
         c->stat = JitCompileResults::NEVER_COMPILE;
         break;
       }
@@ -905,6 +938,10 @@ PyObject *EvalFrame(PyFrameObject *f, int exc) {
 PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
 #endif
 
+  if (kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kCapturedMSadapterForward)) {
+    SpecializeForMSAdapterModule(f);
+  }
+
   PyObject *code = reinterpret_cast<PyObject *>(f->f_code);
   JitCompileResults *c = getJitCompileResults(code, false);
   if (c == nullptr || exc) {
@@ -915,6 +952,9 @@ PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
   try {
     res = CodeHook(tstate, c);
   } catch (py::error_already_set &e) {
+    MS_LOG(ERROR) << "execute failed with" << e.what() << " at "
+                  << std::string(py::str(reinterpret_cast<PyObject *>(f->f_code)));
+
     e.restore();
   }
   if (PyErr_Occurred()) {
@@ -973,6 +1013,8 @@ py::bool_ graph_jit_should_compile(const py::object &funcHandle, const py::objec
   } else if (PyMethod_Check(func)) {
     func = PyMethod_GET_FUNCTION(func);
     code = PyFunction_GET_CODE(func);
+  } else if (PyCode_Check(func)) {
+    code = func;
   } else {
     return false;
   }
@@ -981,10 +1023,10 @@ py::bool_ graph_jit_should_compile(const py::object &funcHandle, const py::objec
     return false;
   }
   c->stat = mindspore::jit::graph::JitCompileResults::GRAPH_CANDIDATE;
-  c->func = func;
+  c->func = PyCode_Check(func) ? nullptr : func;
   std::string raw_func_name = "";
   if (func != nullptr && PyFunction_Check(func)) {
-    raw_func_name = mindspore::jit::graph::Utils::GetPyName(reinterpret_cast<PyFunctionObject *>(func)->func_name);
+    raw_func_name = mindspore::jit::graph::Utils::GetPyName(reinterpret_cast<PyFunctionObject *>(func)->func_qualname);
   }
   std::string raw_func_info_name = "";
   int raw_code_size = 0;
@@ -1001,6 +1043,12 @@ py::bool_ graph_jit_should_compile(const py::object &funcHandle, const py::objec
   c->conf = new mindspore::jit::graph::GraphJitConfig(tag);
   c->tbs = new mindspore::jit::graph::Tracebackes(raw_func_name, raw_func_info_name, raw_code_size);
   c->sub_routine = false;
+  if (PyFunction_Check(func)) {
+    const char *module_name = PyUnicode_AsUTF8(PyFunction_GET_MODULE(func));
+    const char *s = strchr(module_name, '.');
+    std::string top_module = s ? std::string(module_name, s - module_name) : module_name;
+    mindspore::jit::graph::kPIJitConfigDefault.AddAllowedInlineModules(top_module);
+  }
   return true;
 }
 #else

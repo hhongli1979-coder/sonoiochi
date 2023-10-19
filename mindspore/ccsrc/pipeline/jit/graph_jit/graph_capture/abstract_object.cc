@@ -113,17 +113,16 @@ AbstractObjectBase::Type AbstractObjectBase::GetPyType(PyTypeObject *tp) {
   FIND_MAP_CACHE(exact_type_map, tp);
   // fast sub type check
   // __builtin_clz(tp->tp_flags & fast_type_mask), or std::countl_zero
+  /**
+   * sub-class int, float, list, tuple, str, is mindspore unsupported
+   */
   switch (tp->tp_flags & fast_type_mask) {
     case Py_TPFLAGS_LONG_SUBCLASS:
-      return kTypeInt;
     case Py_TPFLAGS_LIST_SUBCLASS:
-      return kTypeList;
     case Py_TPFLAGS_TUPLE_SUBCLASS:
-      return kTypeTuple;
     case Py_TPFLAGS_UNICODE_SUBCLASS:
-      return kTypeString;
     case Py_TPFLAGS_DICT_SUBCLASS:
-      return kTypeDict;
+      return kTypeAnyValue;
     case Py_TPFLAGS_TYPE_SUBCLASS:
       return kTypeType;
     default:
@@ -180,7 +179,6 @@ AObject *AbstractObjectBase::MakeAObject(AObject::Type type, PyTypeObject *tp, P
       break;
     case kTypeString:
       res = aobject_mem_pool_.New<AbstractSequence>(kTypeString, h);
-      res->SetTypeObject(&PyUnicode_Type);
       break;
     case kTypeNNCellList:
       res = aobject_mem_pool_.New<AbstractSequence>(kTypeNNCellList, h);
@@ -708,7 +706,7 @@ AObject *AbstractType::BuildAbstractInstance(const std::vector<AObject *> &args,
         res->Update(args);
         return res;
       }
-      if (args[0]->GetType() == kTypeTuple || args[0]->GetType() == kTypeList) {
+      if (args[0] && (args[0]->GetType() == kTypeTuple || args[0]->GetType() == kTypeList)) {
         res->Update(static_cast<AbstractTuple *>(args[0])->items());
         return res;
       }
@@ -822,11 +820,9 @@ AObject *AbstractTuple::Unary(int op) const {
 AbstractTuple::AbstractTuple(Type type, py::object seq, RecMap *rec)
     : AbstractSequence(type, seq), items_(), element_type_(kTypeAnyValue), element_valid_(false), modify_(false) {
   if (!seq.ptr()) {
-    this->SetTypeObject(type == kTypeList ? &PyList_Type : &PyTuple_Type);
     return;
   }
   element_valid_ = true;
-  this->SetTypeObject(Py_TYPE(seq.ptr()));
   MS_EXCEPTION_IF_CHECK_FAIL(GetPyType(seq.ptr()) == type, std::string("convert ") + GetTypeDesc(type) + " but got " +
                                                              GetTypeDesc(GetPyType(seq.ptr())));
   PyObject *o = seq.ptr();
@@ -853,11 +849,9 @@ AbstractDict::AbstractDict(Type type, py::object seq, RecMap *rec)
       element_valid_(false),
       modify_(false) {
   if (!seq.ptr()) {
-    this->SetTypeObject(&PyDict_Type);
     return;
   }
   element_valid_ = true;
-  this->SetTypeObject(Py_TYPE(seq.ptr()));
   MS_EXCEPTION_IF_CHECK_FAIL(GetPyType(seq.ptr()) == type, std::string("convert ") + GetTypeDesc(type) + ", but got " +
                                                              GetTypeDesc(GetPyType(seq.ptr())));
   PyObject *m = dict_.ptr();
@@ -1330,11 +1324,11 @@ static PyObject *GetUninitializedTensor() {
 }
 
 AbstractTensor::AbstractTensor(const py::object &o, bool is_stub) : AbstractObject(kTypeTensor, o), is_stub_(is_stub) {
-  PyTypeObject *tp = o.ptr() == nullptr ? Py_TYPE(GetUninitializedTensor()) : Py_TYPE(o.ptr());
-  this->SetTypeObject(tp);
   // cache it
-  (void)GetAttr("shape");
-  (void)GetAttr("dtype");
+  if (o.ptr()) {
+    (void)GetAttr("shape");
+    (void)GetAttr("dtype");
+  }
 }
 
 AObject *AbstractTensor::GetAttr(const std::string &name) {
@@ -1342,7 +1336,18 @@ AObject *AbstractTensor::GetAttr(const std::string &name) {
     return this->AbstractObject::GetAttr(name);
   }
 
-  // known @property type
+  PyObject *tmp = GetUninitializedTensor();
+  if (type_object_ != Py_TYPE(tmp)) {
+    // tensor subclass or StubTensor and it's subclass
+    // generic attribute
+    AObject *attr = this->AbstractObjectBase::GetAttr(name);
+    attrs_[name] = attr;
+    return attr;
+  }
+  // get attribute for exact mindspore.Tensor,
+  // not MetaTensor, not mindspore._c_expression.Tensor, not StubTensor
+
+  // known @property attribute
   auto iter = tensor_attr_type.find(name);
   if (iter != tensor_attr_type.end()) {
     AObject *attr = MakeAObject(iter->second);
@@ -1353,15 +1358,14 @@ AObject *AbstractTensor::GetAttr(const std::string &name) {
     return attr;
   }
 
-  // generic attribute
-  PyObject *op = PyObject_GetAttrString(GetUninitializedTensor(), name.c_str());
+  // know function attribute
+  PyObject *op = PyObject_GetAttrString(tmp, name.c_str());
   AObject *attr = Convert(op);
   if (op == nullptr) {
     PyErr_Clear();
   } else {
     Py_DECREF(op);
   }
-
   if (attr->GetType() == kTypeBoundMethod) {
     attr->SetAttr("__self__", this);
     Py_INCREF(Py_None);

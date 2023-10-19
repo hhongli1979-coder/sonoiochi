@@ -648,11 +648,13 @@ bool GraphBuilder::DoCellAccess(const Instr &instr) {
       node = NewValueNode(nullptr, instr, {value});
       frame_.Closure(oparg)->setValue(value);
       frame_.Closure(oparg)->addCellOper(node);
+      current_block_->SetTrackResult(Block::kHasClosureSideEffect);
       break;
     case DELETE_DEREF:
       node = NewValueNode(nullptr, instr, {});
       frame_.Closure(oparg)->setValue(&ValueNode::UnboundLocal);
       frame_.Closure(oparg)->addCellOper(node);
+      current_block_->SetTrackResult(Block::kHasClosureSideEffect);
       break;
     default:
       return false;
@@ -1216,7 +1218,7 @@ py::object GraphBuilder::FindPyFunc(AObject *vobj) {
     default:
       break;
   }
-  py::object func = vobj->GetPyObject();
+  py::object func = vobj ? vobj->GetPyObject() : py::object();
 
   if (func.ptr() == nullptr) {
     PyErr_Clear();
@@ -1289,21 +1291,27 @@ bool GraphBuilder::WhiteListFuncCheckAndInfer(CallNode *call_node, const py::obj
 
   // set node info before return
   AObject::Type vobj_type = call_node->input(0)->getVobj()->GetType();
-  bool cell_inline = conf.GetBoolConfig(GraphJitConfig::kReplaceNNCellByConstruct);
-  if (vobj_type == AObject::kTypePrimitive || (vobj_type == AObject::kTypeCell && !cell_inline)) {
+  if (vobj_type == AObject::kTypePrimitive) {
     call_node->setVobj(AObject::MakeAObject(AObject::kTypeTensor));
     call_node->setInlineReason(InlineReason::kInlineGraphSupportedByMS);
     current_block_->SetTrackResult(Block::kTrackHasOpsPrimitive);
     return true;
   }
 
-  std::string m = GetTopModule(callable);
-  const auto &l = *conf.getSetConfig(GraphJitConfig::kAllowedInlineModules);
-  bool allow_inline = l.find(m) != l.end() || vobj_type == AObject::kTypeCell;
-  if (!allow_inline) {
-    call_node->setInlineReason(InlineReason::kInlineDisabledInCfg);
+  bool cell_inline = conf.GetBoolConfig(GraphJitConfig::kReplaceNNCellByConstruct);
+  if (vobj_type == AObject::kTypeCell) {
+    std::string module_name = GetTopModule(callable);
+    if (!module_name.empty()) {
+      kPIJitConfigDefault.AddAllowedInlineModules(module_name);
+    }
+    if (!cell_inline) {
+      call_node->setVobj(AObject::MakeAObject(AObject::kTypeTensor));
+      call_node->setInlineReason(InlineReason::kInlineGraphSupportedByMS);
+      current_block_->SetTrackResult(Block::kTrackHasOpsPrimitive);
+      return true;
+    }
   }
-  return !allow_inline;
+  return false;
 }
 
 bool GraphBuilder::RecursionCheck(PyCodeObject *co) {
@@ -1314,10 +1322,28 @@ bool GraphBuilder::RecursionCheck(PyCodeObject *co) {
   return rec;
 }
 
-static bool UnsupportedCodeTypeCheck(PyCodeObject *co) {
+bool UnsupportedCodeTypeCheck(PyCodeObject *co) {
   if (co->co_flags & (CO_GENERATOR | CO_COROUTINE | CO_ASYNC_GENERATOR)) {
     MS_LOG(DEBUG) << "generator not inline";
     return true;
+  }
+  /**
+   * skip super call
+   * >>>def super_wrapper(self):
+   * ...    __class__=type(self)
+   * ...    def super_init(self):
+   * ...        return super()
+   * ...    return super_init(self)
+   * >>>assert super(int, 1).__hash__() == super_wrapper(1).__hash__()
+   */
+  PyObject *frees = co->co_freevars;
+  const Py_ssize_t size = PyTuple_GET_SIZE(frees);
+  for (Py_ssize_t i = 0; i < size; ++i) {
+    const char *name = PyUnicode_AsUTF8(PyTuple_GET_ITEM(frees, i));
+    if (!strcmp("__class__", name)) {
+      MS_LOG(INFO) << ("unimplemented super call");
+      return true;
+    }
   }
   return false;
 }
@@ -1818,7 +1844,14 @@ py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *s
     call_node->setInlineReason(InlineReason::kInlineCFunction_Unsupported);
     return callable_info;
   }
-  return callable_info;
+
+  std::string m = GetTopModule(callable_info);
+  const auto &l = *kPIJitConfigDefault.getSetConfig(GraphJitConfig::kAllowedInlineModules);
+  bool allow_inline = l.find(m) != l.end();
+  if (!allow_inline) {
+    call_node->setInlineReason(InlineReason::kInlineDisabledInCfg);
+  }
+  return allow_inline ? callable_info : py::object();
 }
 
 void GraphBuilder::ResolveClosure(const py::object &func_info, ValueNode *callable_node, FrameStates *frame) {
@@ -1856,11 +1889,6 @@ StopTraceReason GraphBuilder::HandleCall(int depth) {
   MS_EXCEPTION_IF_CHECK_FAIL(seek(0)->getType() == ValueNode::Call, "must be call node");
   CallNode *call_node = reinterpret_cast<CallNode *>(seek(0));
   call_node->setStackSize(frame_.GetStacks().size() - 1 + call_node->getInputs().size());
-
-  if (root_->graph_->Config().GetBoolConfig(GraphJitConfig::kNotInlineAnyFunction)) {
-    call_node->setInlineReason(InlineReason::kInlineDisabledInCfg);
-    return StopTraceReason::kNonStopTrace;
-  }
   if (depth > root_->graph_->Config().getIntConfig(GraphJitConfig::kMaxInlineDepth)) {
     call_node->setInlineReason(InlineReason::kInlineTooDeep);
     return StopTraceReason::kNonStopTrace;
@@ -1877,11 +1905,11 @@ StopTraceReason GraphBuilder::HandleCall(int depth) {
   PyCodeObject *co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(callable_info.ptr()));
   if (UnsupportedCodeTypeCheck(co)) {
     call_node->setInlineReason(InlineReason::kInlineFunc_Type_Unsupported);
-    return StopTraceReason::kStopTraceFunc_Type_Unsupported;
+    return StopTraceReason::kNonStopTrace;
   }
   if (RecursionCheck(co)) {
     call_node->setInlineReason(InlineReason::kInlineRecurse_Unsupported);
-    return StopTraceReason::kStopTraceRecurse_Unsupported;
+    return StopTraceReason::kNonStopTrace;
   }
 
   PyObject *globals = PyFunction_GET_GLOBALS(callable_info.ptr());

@@ -25,7 +25,6 @@ cfg = {
     "replace_nncell_by_construct": True,
     "print_after_all": False,
     "print_bb": False,
-    "print_last_frame_if_break_graph": False,
     "MAX_INLINE_DEPTH": 10,
     "allowed_inline_modules": ["mindspore"],  # buildsubgraph
 }

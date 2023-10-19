@@ -15,92 +15,158 @@
  */
 #include "pipeline/jit/graph_jit/graph_jit_config.h"
 #include <string>
+#include <unordered_map>
 #include "utils/log_adapter.h"
+#include "pipeline/jit/graph_jit/external.h"
 
 namespace mindspore {
 namespace jit {
 namespace graph {
 
-static py::object GetConfig(const py::object &dict, const std::string &key) {
-  PyObject *value = _PyDict_Pop(dict.ptr(), py::str(key).ptr(), Py_None);
-  return py::reinterpret_steal<py::object>(value);
-}
+GraphJitConfig kPIJitConfigDefault;
 
-static bool CheckConfigBoolValue(const py::object &c, const std::string &key, bool default_value = false) {
-  py::object o = GetConfig(c, key);
-  PyObject *value = o.ptr();
-  if (value == Py_None) {
-    return default_value;
-  }
-  return value == Py_True;
-}
+static const std::unordered_map<std::string, GraphJitConfig::Options> bool_key_map = {
+  {"replace_nncell_by_construct", GraphJitConfig::kReplaceNNCellByConstruct},
+  {"capture_msadapter_forward", GraphJitConfig::kCapturedMSadapterForward},
+  {"print_after_all", GraphJitConfig::kPrintAfterAll},
+  {"print_tb", GraphJitConfig::kPrintTraceback},
+  {"print_bb", GraphJitConfig::kPrintBB},
+  {"print_cfg", GraphJitConfig::kPrintCFG},
+  {"interpret_captured_code", GraphJitConfig::kInterpretCapturedCode},
+  {"compile_without_capture", GraphJitConfig::kCompileWithoutCapture},
+  {"compile_with_try", GraphJitConfig::kCompileWithTry},
+  {"enable_guard", GraphJitConfig::kEnableGuard},
+  {"guard_subroutine", GraphJitConfig::kGuardSubRoutine},
+  {"specialize_scalar", GraphJitConfig::kGuardSpecializeScalar},
+  {"specialize_container", GraphJitConfig::kGuardSpecializeContainer},
+  {"specialize_tensor", GraphJitConfig::kGuardSpecializeTensor},
+  {"print_guard", GraphJitConfig::kPrintGuard},
+  {"auto_clean_cache", GraphJitConfig::kAutoCleanCache},
+  {"prune_case", GraphJitConfig::kPruneCase},
+  {"loop_unrolling", GraphJitConfig::kLoopUnrolling},
+  {"infer_primitive", GraphJitConfig::kInferPrimitive},
+  // kEnableOptimizeForAttrItem
+  // kEnableEliminateUnusedOperation
+};
 
-static int CheckConfigIntValue(const py::object &c, const std::string &key, int default_value = 0) {
-  py::object o = GetConfig(c, key);
-  PyObject *value = o.ptr();
-  if (value == Py_None) {
-    return default_value;
-  }
-  int res = PyLong_AsLong(value);
-  if (PyErr_Occurred()) {
-    PyErr_Clear();
-    return default_value;
-  }
-  return res;
-}
+static const std::unordered_map<std::string, GraphJitConfig::Options> int_key_map = {
+  {"MAX_INLINE_DEPTH", GraphJitConfig::kMaxInlineDepth},
+  {"MAX_PRUNE_CASE", GraphJitConfig::kMaxPruneCase},
+  {"MAX_LOOP_UNROLLING", GraphJitConfig::kMaxLoopUnrolling},
+  {"INFER_PRIMITIVE_MASK", GraphJitConfig::kInferPrimitiveMask},
+  {"INFER_PRIMITIVE_MAX", GraphJitConfig::kInferPrimitiveMax},
+};
 
-static std::set<std::string> GetAllowedInlineModules(const py::object &c) {
-  std::set<std::string> modules = {"mindspore"};
-  py::object l = GetConfig(c, "allowed_inline_modules");
-  if (l.ptr() == Py_None) {
-    return modules;
-  }
-  for (const auto &i : py::iter(l)) {
-    if (PyUnicode_Check(i.ptr())) {
-      modules.insert(PyUnicode_AsUTF8(i.ptr()));
-    }
-  }
-  return modules;
-}
-
-GraphJitConfig::GraphJitConfig(const py::object &c) {
-  bool_conf[kReplaceNNCellByConstruct - kBoolConf] = CheckConfigBoolValue(c, "replace_nncell_by_construct");
-  bool_conf[kPrintAfterAll - kBoolConf] = CheckConfigBoolValue(c, "print_after_all");
-  bool_conf[kPrintTraceback - kBoolConf] = CheckConfigBoolValue(c, "print_tb");
-  bool_conf[kPrintBB - kBoolConf] = CheckConfigBoolValue(c, "print_bb");
-  bool_conf[kPrintCFG - kBoolConf] = CheckConfigBoolValue(c, "print_cfg");
-  bool_conf[kPrintLastFrameIfBreakGraph - kBoolConf] = CheckConfigBoolValue(c, "print_last_frame_if_break_graph");
-  bool_conf[kInterpretCapturedCode - kBoolConf] = CheckConfigBoolValue(c, "interpret_captured_code");
-  bool_conf[kCompileWithoutCapture - kBoolConf] = CheckConfigBoolValue(c, "compile_without_capture");
-  bool_conf[kNotInlineAnyFunction - kBoolConf] = CheckConfigBoolValue(c, "not_inline_any_function");
-  bool_conf[kEnableGuard - kBoolConf] = CheckConfigBoolValue(c, "enable_guard", true);
-  bool_conf[kGuardSpecializeScalar - kBoolConf] = CheckConfigBoolValue(c, "specialize_scalar", false);
-  bool_conf[kGuardSpecializeContainer - kBoolConf] = CheckConfigBoolValue(c, "specialize_container", false);
-  bool_conf[kGuardSpecializeTensor - kBoolConf] = CheckConfigBoolValue(c, "specialize_tensor", false);
-  bool_conf[kGuardSubRoutine - kBoolConf] = CheckConfigBoolValue(c, "guard_subroutine");
-  bool_conf[kPrintGuard - kBoolConf] = CheckConfigBoolValue(c, "print_guard");
-  bool_conf[kAutoCleanCache - kBoolConf] = CheckConfigBoolValue(c, "auto_clean_cache");
-  bool_conf[kPruneCase - kBoolConf] = CheckConfigBoolValue(c, "prune_case", true);
-  bool_conf[kLoopUnrolling - kBoolConf] = CheckConfigBoolValue(c, "loop_unrolling", true);
-  bool_conf[kInferPrimitive - kBoolConf] = CheckConfigBoolValue(c, "infer_primitive", true);
+GraphJitConfig::GraphJitConfig() {
+  bool_conf[kReplaceNNCellByConstruct - kBoolConf] = false;
+  bool_conf[kCapturedMSadapterForward - kBoolConf] = true;
+  bool_conf[kPrintAfterAll - kBoolConf] = false;
+  bool_conf[kPrintTraceback - kBoolConf] = false;
+  bool_conf[kPrintBB - kBoolConf] = false;
+  bool_conf[kPrintCFG - kBoolConf] = false;
+  bool_conf[kInterpretCapturedCode - kBoolConf] = false;
+  bool_conf[kCompileWithoutCapture - kBoolConf] = false;
+  bool_conf[kCompileWithTry - kBoolConf] = false;
+  bool_conf[kEnableGuard - kBoolConf] = true;
+  bool_conf[kGuardSubRoutine - kBoolConf] = false;
+  bool_conf[kGuardSpecializeScalar - kBoolConf] = false;
+  bool_conf[kGuardSpecializeContainer - kBoolConf] = false;
+  bool_conf[kGuardSpecializeTensor - kBoolConf] = false;
+  bool_conf[kPrintGuard - kBoolConf] = false;
+  bool_conf[kAutoCleanCache - kBoolConf] = false;
+  bool_conf[kPruneCase - kBoolConf] = true;
+  bool_conf[kLoopUnrolling - kBoolConf] = true;
+  bool_conf[kInferPrimitive - kBoolConf] = true;
 
   /*'EnableOptimizeForAttrItem' options must be ensure that multiple calls of the
    *__getattr__, __getitem__ function of the user-defined object do not affect the correctness.
    */
-  bool_conf[kEnableOptimizeForAttrItem - kBoolConf] = CheckConfigBoolValue(c, "EnableOptimizeForAttrItem", true);
+  bool_conf[kEnableOptimizeForAttrItem - kBoolConf] = true;
+  bool_conf[kEnableEliminateUnusedOperation - kBoolConf] = false;
 
-  int inline_depth = CheckConfigIntValue(c, "MAX_INLINE_DEPTH", 8);
-  int_conf[kMaxInlineDepth - kIntConf] = inline_depth < 0 ? 8 : inline_depth;
-  int_conf[kMaxPruneCase - kIntConf] = CheckConfigIntValue(c, "MAX_PRUNE_CASE", -1);
-  int_conf[kMaxLoopUnrolling - kIntConf] = CheckConfigIntValue(c, "MAX_LOOP_UNROLLING", 100);
-  int_conf[kInferPrimitiveMask - kIntConf] = CheckConfigIntValue(c, "INFER_PRIMITIVE_MASK", 7);
-  int_conf[kInferPrimitiveMax - kIntConf] = CheckConfigIntValue(c, "INFER_PRIMITIVE_MAX", 0);
+  int_conf[kMaxInlineDepth - kIntConf] = 8;
+  int_conf[kMaxPruneCase - kIntConf] = -1;
+  int_conf[kMaxLoopUnrolling - kIntConf] = 100;
+  int_conf[kInferPrimitiveMask - kIntConf] = 7;
+  int_conf[kInferPrimitiveMax - kIntConf] = 0;
 
-  set_conf[kAllowedInlineModules - kStrListConf] = GetAllowedInlineModules(c);
-  if (PyDict_Size(c.ptr()) > 0) {
-    MS_LOG(WARNING) << "unknown PIJit jit_config options: " << std::string(py::str(c));
+  set_conf[kAllowedInlineModules - kStrListConf] = {"mindspore"};
+}
+
+bool GraphJitConfig::SetBool(const char *k, PyObject *value) {
+  auto b_iter = bool_key_map.find(k);
+  if (b_iter == bool_key_map.end()) {
+    return false;
+  }
+  bool_conf[b_iter->second - kBoolConf] = value == Py_True;
+  return true;
+}
+
+bool GraphJitConfig::SetInt(const char *k, PyObject *value) {
+  auto i_iter = int_key_map.find(k);
+  if (i_iter == int_key_map.end()) {
+    return false;
+  }
+  int res = PyLong_AsLong(value);
+  if (PyErr_Occurred()) {
+    PyErr_Clear();
+    return false;
+  }
+  int_conf[i_iter->second - kIntConf] = res;
+  return true;
+}
+
+void GraphJitConfig::AddAllowedInlineModules(PyObject *list) {
+  py::object l = py::reinterpret_borrow<py::object>(list);
+  for (const auto &i : py::iter(l)) {
+    const char *name = nullptr;
+    if (PyUnicode_Check(i.ptr())) {
+      name = PyUnicode_AsUTF8(i.ptr());
+    } else if (PyModule_Check(i.ptr())) {
+      name = PyModule_GetName(i.ptr());
+    } else {
+      continue;
+    }
+    if (name == nullptr) {
+      PyErr_Clear();
+      continue;
+    }
+    AddAllowedInlineModules(name);
   }
 }
+
+void GraphJitConfig::AddAllowedInlineModules(const std::string &module_name) {
+  set_conf[kAllowedInlineModules - kStrListConf].insert(module_name);
+}
+
+GraphJitConfig::GraphJitConfig(const py::object &c) {
+  *this = kPIJitConfigDefault;
+  (void)c.cast<py::dict>();
+  PyObject *key, *value;
+  Py_ssize_t pos = 0;
+  while (PyDict_Next(c.ptr(), &pos, &key, &value)) {
+    if (PyUnicode_Check(key)) {
+      const char *k = PyUnicode_AsUTF8(key);
+      if (SetBool(k, value)) {
+        continue;
+      }
+      if (SetInt(k, value)) {
+        continue;
+      }
+      if (!strcmp(k, "allowed_inline_modules")) {
+        AddAllowedInlineModules(value);
+        continue;
+      }
+    }
+    MS_LOG(WARNING) << "unknown PIJit options: " << std::string(py::str(key)) << ":" << std::string(py::str(value));
+  }
+}
+
 }  // namespace graph
 }  // namespace jit
+
+void update_pijit_default_config(const py::kwargs &conf) {
+  mindspore::jit::graph::kPIJitConfigDefault = mindspore::jit::graph::GraphJitConfig(conf);
+}
+
 }  // namespace mindspore

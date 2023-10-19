@@ -29,7 +29,6 @@ GraphJit_config_Default = {
     "print_after_all": False,
     # print the traceback for a @Graphjit decorated function
     "print_tb": False,
-    "print_last_frame_if_break_graph": False,
     "print_bb": False,
     "print_cfg": False,
     # interpret new bytecode if True, not compile
@@ -49,9 +48,6 @@ GraphJit_config_Default = {
     "prune_case": True,
     "loop_unrolling": True,
     "infer_primitive": True,
-    # inilne whitelist, only inline the function of the list,
-    # default 'mindspore', the top module of @GraphJit decorated function
-    "allowed_inline_modules": ["mindspore"],
     "MAX_INLINE_DEPTH": 10,
     "MAX_PRUNE_CASE": -1,
     "MAX_LOOP_UNROLLING": 30,
@@ -121,11 +117,6 @@ def GraphJit(fn=None, **kwvargs):
         if isinstance(tag, dict):
             if tag.get("test_graph_code_gen"):
                 return TestGraphIRCodeGen(fn)
-            for k, v in tag.items():
-                if GraphJit_config_Default.get(k) is None:
-                    raise Exception("unkonw options {}".format(k))
-                if k == "allowed_inline_modules":
-                    v.extend(GraphJit_config_Default.get(k))
             config.update(tag)
 
         func_obj = None
@@ -136,9 +127,6 @@ def GraphJit(fn=None, **kwvargs):
         else:
             warnings.warn('unkonw function {}'.format(fn))
             return fn
-
-        top_module = fn.__module__.split('.')[0]
-        config.get("allowed_inline_modules").append(top_module)
 
         # cpython use this flag mark the optimization that replace
         # variable name dictionary with fast local (PyFrameObject->f_localsplus)

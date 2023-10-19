@@ -755,9 +755,6 @@ void CodeGenerator::CutoffBytecodesIfGraphBreak() {
   bool is_loop = false;
   auto f = buildLastFrame(this->graph_, &stop_trace_at, &is_loop);
 
-  if (this->graph_->Config().GetBoolConfig(GraphJitConfig::kPrintLastFrameIfBreakGraph)) {
-    f.print();
-  }
   f.ResizeLocal(nlocals_);
 
   // no operations captured, break at code start
@@ -1404,10 +1401,7 @@ AbstractNodeList CodeGenerator::reshapeCapturedBytecodes(const FrameStates &last
   std::unordered_map<ValueNode *, int> local_map;
   // prepare local_map
   for (auto i : this->graph_->GetFrame(0).GetLocals()) {
-    if (i->getType() != AbstractNode::Param) {
-      continue;
-    }
-    local_map.insert({i, i->getOparg()});
+    local_map.insert({i, local_map.size()});
   }
   // produce interpret values
   AbstractNodeList res = buildValues(&local_map, nodes.ordered_escaped_locals);
