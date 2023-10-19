@@ -61,19 +61,28 @@ void LoopFinder::FormSimpleLoopInfo() {
     }
     LoopInfo *loop = alloc_.NewLoopInfo<LoopInfo>();
     loop->set_header(bb);
-    loop->InsertExit(bb->GetJumpBB());
     for (Block *pred : bb->pred_bbs()) {
       if (pred->instrs().front().bci() > bb->instrs().front().bci()) {
         loop->InsertBackedge(pred);
       }
     }
+    Block *exitBB = bb->GetJumpBB();
+    // find head's jump BB or find the BB after the max backend edge
+    for (Block *pred : loop->backedges()) {
+      if (pred->id() + 1 < cfg->bb_pool().size()) {
+        if (cfg->bb_pool()[pred->id() + 1].get()->instrs().front().bci() > exitBB->instrs().front().bci()) {
+          exitBB = cfg->bb_pool()[pred->id() + 1].get();
+        }
+      }
+    }
+    loop->InsertExit(exitBB);
     if (loops_ == nullptr) {
       loops_ = loop;
     } else {
       tail_loop->set_next(loop);
       loop->set_prev(tail_loop);
     }
-    for (uint32_t i = bb->id(); i < bb->GetJumpBB()->id(); ++i) {
+    for (uint32_t i = bb->id(); i < exitBB->id(); ++i) {
       loop->InsertLoopMembers(cfg->bb_pool()[i].get());
     }
     tail_loop = loop;

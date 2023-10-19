@@ -854,6 +854,7 @@ void CodeGenerator::breakAtIf(InstrNode *stop_trace_at, const FrameStates &last_
 static AbstractNode *FindLoopEnd(AbstractNode *loop_begin) {
   AbstractNode *loop_exit = loop_begin;
   AbstractNode *target = nullptr;
+  AbstractNode *result = nullptr;
   // find loop last exit
   for (; loop_exit != target; loop_exit = loop_exit->getNext()) {
     if (loop_exit->getJump() == nullptr) {
@@ -864,8 +865,18 @@ static AbstractNode *FindLoopEnd(AbstractNode *loop_begin) {
       target = loop_exit->getJump();
     }
   }
+  loop_exit = loop_begin;
+  for (; loop_exit != nullptr; loop_exit = loop_exit->getNext()) {
+    if (loop_exit->getJump() == loop_begin) {
+      result = loop_exit;
+    }
+  }
   // get last exit target node, it is loop blocks end
-  AbstractNode *result = target->getPres().size() ? target->getPres()[0] : nullptr;
+  if (target->getPres().size()) {
+    if (!result || result->marker_ < target->getPres()[0]->marker_) {
+      return target->getPres()[0];
+    }
+  }
   return result;
 }
 
