@@ -36,7 +36,7 @@ TensorStorageInfoPtrList DynamicBroadcastToCalc(const PrimitivePtr &prim, const 
   auto old_tensor_info = GetOldTensorInfo(input_tensor);
   MS_EXCEPTION_IF_NULL(old_tensor_info);
 
-  return CalcBroadcastToStorageInfo(old_tensor_info, input_shape);
+  return CalcBroadcastToStorageInfo(primitive->name(), old_tensor_info, input_shape);
 }
 REG_VIEW_STRIDES_CALC_FUN(DynamicBroadcastTo, DynamicBroadcastToCalc);
 }  // namespace mindspore::ops

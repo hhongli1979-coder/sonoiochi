@@ -32,7 +32,7 @@ TensorStorageInfoPtrList BroadcastToCalc(const PrimitivePtr &prim, const std::ve
   auto input_x = GetValue<std::vector<int64_t>>(value_ptr);
   auto old_tensor_info = GetOldTensorInfo(input_tensor);
 
-  return CalcBroadcastToStorageInfo(old_tensor_info, input_x);
+  return CalcBroadcastToStorageInfo(primitive->name(), old_tensor_info, input_x);
 }
 
 REG_VIEW_STRIDES_CALC_FUN(BroadcastTo, BroadcastToCalc);

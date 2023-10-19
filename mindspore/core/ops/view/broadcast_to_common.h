@@ -22,7 +22,8 @@
 namespace mindspore {
 namespace ops {
 
-TensorStorageInfoPtrList CalcBroadcastToStorageInfo(const OldTensorInfoPtr &input_tensor_info,
+TensorStorageInfoPtrList CalcBroadcastToStorageInfo(const std::string &prim_name,
+                                                    const OldTensorInfoPtr &input_tensor_info,
                                                     const std::vector<int64_t> &x_shape);
 
 }  // namespace ops
