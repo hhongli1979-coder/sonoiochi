@@ -93,6 +93,7 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
   bool ConvertFormatAndSyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr) const;
   bool SyncDeviceToHostAndConvertFormatBasedOnTransData(const ShapeVector &host_shape, size_t size,
                                                         mindspore::TypeId type, void *host_ptr) const;
+  bool SyncHostToDeviceByACL(const ShapeVector &shape, const void *host_ptr, size_t size) const;
   bool SyncDeviceToDeviceWithDiffFormatType(const DeviceSync *src_device_addr) const;
   void SyncStream() const;
   bool SyncStream(size_t stream_id) const;

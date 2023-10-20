@@ -58,6 +58,8 @@ class AscendKernelRuntime : public KernelRuntime {
   void SetContext() override;
   void SetContextForce() override;
   void ResetStreamAndCtx() override;
+  ShapeVector ComputeDeviceShape(const ShapeVector &shape, const std::string &format, const TypeId &type,
+                                 int64_t groups) override;
   const void *context() const override { return rt_context_; }
   DeviceAddressPtr GetInternalDeviceAddress(const session::KernelGraph &graph, const AnfNodePtr &node) override;
   void GetShadowBackendNodeMap(const session::KernelGraph &graph,
