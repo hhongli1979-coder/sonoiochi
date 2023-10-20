@@ -16,6 +16,9 @@
 
 #include "kernel/pyboost/op_register.h"
 #include "kernel/pyboost/op/baddbmm.h"
+#include "kernel/pyboost/op/add.h"
+#include "kernel/pyboost/op/mul.h"
+#include "kernel/pyboost/op/batch_matmul.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,6 +38,9 @@ std::shared_ptr<T> OpFactory<T>::Create(const string &name, const string &device
   return iter->second();
 }
 template class OpFactory<Baddbmm>;
+template class OpFactory<Add>;
+template class OpFactory<Mul>;
+template class OpFactory<BatchMatmul>;
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
