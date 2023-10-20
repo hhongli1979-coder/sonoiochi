@@ -406,10 +406,12 @@ bool CompileCacheManager::CheckDepFilesHashConsistency() {
     MS_LOG(ERROR) << "Get the compilation dependency files hash from " << realpath.value() << " failed.";
     return false;
   }
+/*
   if (checkpoint_hash != compile_cache_dep_files_hash_) {
     MS_LOG(WARNING) << "The compilation dependency files are changed.";
     return false;
   }
+*/
   return true;
 }
 
