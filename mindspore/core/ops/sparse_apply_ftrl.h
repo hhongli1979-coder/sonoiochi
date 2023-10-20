@@ -37,34 +37,34 @@ class MIND_API SparseApplyFtrl : public BaseOperator {
     InitIOName({"var", "accum", "linear", "grad", "indices"}, {"var", "accum", "linear"});
   }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.SparseApplyFtrl for the inputs.
-  void Init(float lr, float l1, float l2, float lr_power, bool use_locking = false);
+  void Init(double lr, double l1, double l2, double lr_power, bool use_locking = false);
   /// \brief Set lr.
-  void set_lr(float lr);
+  void set_lr(double lr);
   /// \brief Get lr.
   ///
   /// \return lr.
-  float get_lr() const;
+  double get_lr() const;
 
   /// \brief Set l1.
-  void set_l1(float l1);
+  void set_l1(double l1);
   /// \brief Get l1.
   ///
   /// \return l1.
-  float get_l1() const;
+  double get_l1() const;
 
   /// \brief Set l2.
-  void set_l2(float l2);
+  void set_l2(double l2);
   /// \brief Get l2.
   ///
   /// \return l2.
-  float get_l2() const;
+  double get_l2() const;
 
   /// \brief Set lr_power.
-  void set_lr_power(float lr_power);
+  void set_lr_power(double lr_power);
   /// \brief Get lr_power.
   ///
   /// \return lr_power.
-  float get_lr_power() const;
+  double get_lr_power() const;
 
   /// \brief Set use_locking.
   void set_use_locking(bool use_locking);

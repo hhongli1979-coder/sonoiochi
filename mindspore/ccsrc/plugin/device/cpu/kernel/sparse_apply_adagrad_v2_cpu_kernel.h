@@ -46,8 +46,8 @@ class SparseApplyAdagradV2CpuKernelMod : public SparseOptimizerCpuKernelMod,
   void ResetResource() noexcept;
 
  protected:
-  float lr_;
-  float epsilon_;
+  double lr_;
+  double epsilon_;
   bool update_slots_{true};
 
  private:

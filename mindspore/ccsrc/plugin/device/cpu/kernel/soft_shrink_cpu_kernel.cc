@@ -68,7 +68,7 @@ bool SoftShrinkCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
     return false;
   }
 
-  lambd_ = GetValue<float>(primitive_->GetAttr(ops::kLambd));
+  lambd_ = GetValue<double>(primitive_->GetAttr(ops::kLambd));
 
   if (auto ret = MatchKernelFunc(kernel_name_, inputs, outputs); !ret) {
     return ret;

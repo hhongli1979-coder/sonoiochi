@@ -94,17 +94,12 @@ tensor::TensorPtr InferValueWithAbstract(const PrimitivePtr &prim, const Abstrac
 
 std::pair<PrimitivePtr, AbstractBasePtrList> PrimOp::GenPrimAndAbstract(const NodePtrList &inputs,
                                                                         const DAttrs &attrs) const {
-  const auto &op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
-  const auto iter = op_primc_fns.find(op_);
-  if (iter == op_primc_fns.end()) {
-    return std::pair<PrimitivePtr, AbstractBasePtrList>(nullptr, {});
-  }
-  auto primc = iter->second();
+  auto primc = std::make_shared<Primitive>(op_);
   (void)primc->SetAttrs(attrs);
   AbstractBasePtrList abs_list(inputs.size());
   (void)std::transform(inputs.cbegin(), inputs.cend(), abs_list.begin(),
                        [](const NodePtr &node) { return node->ToAbstract(); });
-  return std::make_pair(primc->cast<PrimitivePtr>(), abs_list);
+  return std::make_pair(primc, abs_list);
 }
 
 std::vector<DShape> PrimOp::InferShape(const NodePtrList &inputs, const DAttrs &attrs) {

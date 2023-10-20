@@ -95,32 +95,32 @@ TypePtr SparseApplyFtrlInferType(const PrimitivePtr &prim, const std::vector<Abs
 }
 }  // namespace sparse_apply_ftrl
 
-void SparseApplyFtrl::set_lr(float lr) { (void)this->AddAttr(kLr, api::MakeValue(lr)); }
+void SparseApplyFtrl::set_lr(double lr) { (void)this->AddAttr(kLr, api::MakeValue(lr)); }
 
-float SparseApplyFtrl::get_lr() const {
+double SparseApplyFtrl::get_lr() const {
   auto value_ptr = GetAttr(kLr);
-  return GetValue<float>(value_ptr);
+  return GetValue<double>(value_ptr);
 }
 
-void SparseApplyFtrl::set_l1(float l1) { (void)this->AddAttr(kL1, api::MakeValue(l1)); }
+void SparseApplyFtrl::set_l1(double l1) { (void)this->AddAttr(kL1, api::MakeValue(l1)); }
 
-float SparseApplyFtrl::get_l1() const {
+double SparseApplyFtrl::get_l1() const {
   auto value_ptr = GetAttr(kL1);
-  return GetValue<float>(value_ptr);
+  return GetValue<double>(value_ptr);
 }
 
-void SparseApplyFtrl::set_l2(float l2) { (void)this->AddAttr(kL2, api::MakeValue(l2)); }
+void SparseApplyFtrl::set_l2(double l2) { (void)this->AddAttr(kL2, api::MakeValue(l2)); }
 
-float SparseApplyFtrl::get_l2() const {
+double SparseApplyFtrl::get_l2() const {
   auto value_ptr = GetAttr(kL2);
-  return GetValue<float>(value_ptr);
+  return GetValue<double>(value_ptr);
 }
 
-void SparseApplyFtrl::set_lr_power(float lr_power) { (void)this->AddAttr(kLrPower, api::MakeValue(lr_power)); }
+void SparseApplyFtrl::set_lr_power(double lr_power) { (void)this->AddAttr(kLrPower, api::MakeValue(lr_power)); }
 
-float SparseApplyFtrl::get_lr_power() const {
+double SparseApplyFtrl::get_lr_power() const {
   auto value_ptr = GetAttr(kLrPower);
-  return GetValue<float>(value_ptr);
+  return GetValue<double>(value_ptr);
 }
 
 void SparseApplyFtrl::set_use_locking(bool use_locking) {
@@ -132,7 +132,7 @@ bool SparseApplyFtrl::get_use_locking() const {
   return GetValue<bool>(value_ptr);
 }
 
-void SparseApplyFtrl::Init(float lr, float l1, float l2, float lr_power, bool use_locking) {
+void SparseApplyFtrl::Init(double lr, double l1, double l2, double lr_power, bool use_locking) {
   set_lr(lr);
   set_l1(l1);
   set_l2(l2);
@@ -148,15 +148,17 @@ AbstractBasePtr SparseApplyFtrlInfer(const abstract::AnalysisEnginePtr &, const 
   }
   auto op_name = primitive->name();
   // float lr, float l1, float l2, float lr_power
-  auto lr = GetValue<float>(primitive->GetAttr(kLr));
-  auto l1 = GetValue<float>(primitive->GetAttr(kL1));
-  auto l2 = GetValue<float>(primitive->GetAttr(kL2));
-  auto lr_power = GetValue<float>(primitive->GetAttr(kLrPower));
+  std::cout << "====================0 " << std::endl;
+  auto lr = GetValue<double>(primitive->GetAttr(kLr));
+  auto l1 = GetValue<double>(primitive->GetAttr(kL1));
+  auto l2 = GetValue<double>(primitive->GetAttr(kL2));
+  auto lr_power = GetValue<double>(primitive->GetAttr(kLrPower));
+  std::cout << "====================1 "  << std::endl;
 
-  (void)CheckAndConvertUtils::CheckValue(kLr, lr, kGreaterThan, 0.0f, op_name);
-  (void)CheckAndConvertUtils::CheckValue(kL1, l1, kGreaterEqual, 0.0f, op_name);
-  (void)CheckAndConvertUtils::CheckValue(kL2, l2, kGreaterEqual, 0.0f, op_name);
-  (void)CheckAndConvertUtils::CheckValue(kLrPower, lr_power, kLessEqual, 0.0f, op_name);
+  (void)CheckAndConvertUtils::CheckValue(kLr, lr, kGreaterThan, 0.0, op_name);
+  (void)CheckAndConvertUtils::CheckValue(kL1, l1, kGreaterEqual, 0.0, op_name);
+  (void)CheckAndConvertUtils::CheckValue(kL2, l2, kGreaterEqual, 0.0, op_name);
+  (void)CheckAndConvertUtils::CheckValue(kLrPower, lr_power, kLessEqual, 0.0, op_name);
   (void)CheckAndConvertUtils::CheckInteger("input numbers",
                                            SizeToLong(CheckAndConvertUtils::GetRemoveMonadAbsNum(input_args)), kEqual,
                                            SizeToLong(sparse_apply_ftrl::kSparseApplyFtrlInputNum), op_name);

@@ -51,9 +51,9 @@ class SparseApplyRMSPropCpuKernelMod : public SparseOptimizerCpuKernelMod,
   bool LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs, const std::vector<kernel::KernelTensor *> &,
                     const std::vector<kernel::KernelTensor *> &);
 
-  float rho_{-1};
-  float momentum_{-1};
-  float epsilon_{-1};
+  double rho_{-1};
+  double momentum_{-1};
+  double epsilon_{-1};
   ShapeVector var_shape_;
 };
 }  // namespace kernel

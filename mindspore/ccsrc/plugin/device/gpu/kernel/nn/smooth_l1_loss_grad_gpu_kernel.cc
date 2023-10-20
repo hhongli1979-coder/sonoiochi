@@ -30,8 +30,8 @@ namespace mindspore {
 namespace kernel {
 bool SmoothL1LossGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SmoothL1LossGrad>(primitive_);
-  MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
+  // auto kernel_ptr = std::dynamic_pointer_cast<ops::SmoothL1LossGrad>(primitive_);
+  // MS_ERROR_IF_NULL_W_RET_VAL(kernel_ptr, false);
 
   if (inputs.size() != kSmoothL1LossGradInputsNum || outputs.size() != kSmoothL1LossGradOutputsNum) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', input and output size must be " << kSmoothL1LossGradInputsNum
@@ -40,13 +40,13 @@ bool SmoothL1LossGradGpuKernelMod::Init(const std::vector<KernelTensor *> &input
     return false;
   }
 
-  beta_ = kernel_ptr->get_beta();
+  beta_ = GetValue<double>(primitive_->GetAttr(ops::kBeta));
   if (beta_ == 0.0) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << ", the 'beta' can not be 0.";
     return false;
   }
 
-  std::string reduction = kernel_ptr->get_reduction();
+  std::string reduction = GetValue<std::string>(primitive_->GetAttr(ops::kReduction));
   if (reduction == "none") {
     reduction_ = SmoothL1LossReductionMode::NONE;
   } else if (reduction == "mean") {

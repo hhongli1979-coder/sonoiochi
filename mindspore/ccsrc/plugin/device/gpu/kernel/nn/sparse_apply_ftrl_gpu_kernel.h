@@ -61,13 +61,27 @@ class SparseFtrlGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-    auto kernel_ptr = std::dynamic_pointer_cast<ops::SparseApplyFtrl>(primitive_);
-    MS_EXCEPTION_IF_NULL(kernel_ptr);
-    lr_ = kernel_ptr->get_lr();
-    l1_ = kernel_ptr->get_l1();
-    l2_ = kernel_ptr->get_l2();
-    lr_power_ = kernel_ptr->get_lr_power();
-    use_locking_ = kernel_ptr->get_use_locking();
+    lr_ = GetValue<double>(primitive_->GetAttr(kAttrLr));
+    if (lr_ <= 0) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', 'lr' must be a positive scalar, but got " << lr_;
+      return false;
+    }
+    l1_ = GetValue<double>(primitive_->GetAttr(ops::kL1));
+    if (l1_ < 0) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', 'l1' must be a non-negative scalar, but got " << l1_;
+      return false;
+    }
+    l2_ = GetValue<double>(primitive_->GetAttr(ops::kL2));
+    if (l2_ < 0) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', 'l2' must be a non-negative scalar, but got " << l2_;
+      return false;
+    }
+    lr_power_ = GetValue<double>(primitive_->GetAttr(ops::kLrPower));
+    if (lr_power_ > 0) {
+      MS_LOG(ERROR) << "For '" << kernel_name_ << "', 'lr_power' must be a non-negative scalar, but got " << lr_power_;
+      return false;
+    }
+    use_locking_ = GetValue<bool>(primitive_->GetAttr(kAttrUseLocking));
     return true;
   }
 
@@ -103,10 +117,10 @@ class SparseFtrlGpuKernelMod : public NativeGpuKernelMod {
 
  protected:
   void ResetResource() noexcept {
-    lr_ = 0.0f;
-    l1_ = 0.0f;
-    l2_ = 0.0f;
-    lr_power_ = 0.0f;
+    lr_ = 0.0;
+    l1_ = 0.0;
+    l2_ = 0.0;
+    lr_power_ = 0.0;
     use_locking_ = false;
     num_index_ = 0;
     n_stride_ = 1;
@@ -116,10 +130,10 @@ class SparseFtrlGpuKernelMod : public NativeGpuKernelMod {
   size_t variable_size_;
   size_t accumulation_size_;
   size_t linear_size_;
-  float lr_;
-  float l1_;
-  float l2_;
-  float lr_power_;
+  double lr_;
+  double l1_;
+  double l2_;
+  double lr_power_;
   bool use_locking_;
   int num_index_;
   size_t n_stride_;

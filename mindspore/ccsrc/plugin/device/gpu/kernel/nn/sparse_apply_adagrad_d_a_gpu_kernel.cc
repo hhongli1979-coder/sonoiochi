@@ -54,12 +54,8 @@ std::map<size_t, std::string> OutputNames = {{kVarIndex, "var"}};
 
 bool SparseApplyAdagradDAGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                             const std::vector<KernelTensor *> &outputs) {
-  auto kernel_ptr = std::dynamic_pointer_cast<ops::SparseApplyAdagradDA>(primitive_);
-  if (kernel_ptr == nullptr) {
-    MS_LOG(ERROR) << "Cast SparseApplyAdagradDA ops failed!";
-    return false;
-  }
-  batch_rank_ = kernel_ptr->get_batch_rank();
+
+  batch_rank_ = GetValue<int64_t>(primitive_->GetAttr(ops::kBatchRank));
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(ERROR) << "For'" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
     return false;
@@ -161,7 +157,7 @@ int SparseApplyAdagradDAGpuKernelMod::Resize(const std::vector<KernelTensor *> &
     return KRET_RESIZE_FAILED;
   }
 
-  input_elements_ = input_size_list_[0] / unit_var_size_;
+  input_elements_ = inputs[0]->size() / unit_var_size_;
   indices_size_ = 1;
   for (size_t i = 0; i < indices.size(); i++) {
     indices_size_ *= indices[i];

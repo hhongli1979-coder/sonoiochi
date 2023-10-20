@@ -90,7 +90,7 @@ bool SmoothL1LossCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
     return false;
   }
 
-  beta_ = GetValue<float>(primitive_->GetAttr(ops::kBeta));
+  beta_ = GetValue<double>(primitive_->GetAttr(ops::kBeta));
   if (beta_ < 0.0) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << ", the 'beta' can not be less than 0.";
     return false;
