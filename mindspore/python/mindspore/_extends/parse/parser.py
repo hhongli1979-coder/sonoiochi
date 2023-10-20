@@ -764,6 +764,11 @@ def get_args(node):
     return args
 
 
+def get_lambda_obj(lambda_expr):
+    """Get lambda python object according to lambda expression"""
+    return eval(lambda_expr)
+
+
 def _convert_stub_tensor(data):
     """Convert stub tensor output to tensor"""
     if is_stub_tensor(data):

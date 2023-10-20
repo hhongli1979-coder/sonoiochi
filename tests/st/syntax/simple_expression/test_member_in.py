@@ -56,7 +56,7 @@ def test_ms_syntax_operator_int_in_int():
     Description: test in operator.
     Expectation: No exception
     """
-    with pytest.raises(TypeError, match="argument of type 'int' is not iterable."):
+    with pytest.raises(TypeError, match="argument of type 'int' is not iterable"):
         net = MemberIn()
         ret = net(1, 2)
         print(ret)
