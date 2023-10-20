@@ -976,7 +976,7 @@ FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::obje
     if (py::len(expand_info) == expect_size) {
       // list_x.pop(a) does not write the return value of pop.
       // -->  list_x = list_x.pop(a) need renew the list_x.
-      if (IsPopOperation(call_node)) {
+      if (call_node->isa<CNode>() && IsPopOperation(call_node->cast<CNodePtr>()->input(0))) {
         if (ast_->target_type() == PARSE_TARGET_OBJECT_INSTANCE && ast_->IsClassMemberOfSelf(list_pop_target_obj_)) {
           // self.list_x = [xx, xx]
           // self.list_x.pop()
@@ -2064,12 +2064,21 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
     // If setattr before, should make the getattr call into PyExecute also.
     if (getattr_node != nullptr) {
       return getattr_node;
-    } else {
-      // if getting attr from other obj, but did not find setattr before getattr, convert getattr later
-      (void)getattr_nodes_map_[GetLocation(value_body)->expr_src()][attr_str].emplace_back(attr_cnode);
     }
+    // if getting attr from other obj, but did not find setattr before getattr, convert getattr later
+    (void)getattr_nodes_map_[GetLocation(value_body)->expr_src()][attr_str].emplace_back(attr_cnode);
   }
-  return attr_cnode;
+  if (!IsPopOperation(attr_cnode)) {
+    return attr_cnode;
+  }
+  AnfNodePtr op_getitem = block->MakeResolveOperation(NAMED_PRIMITIVE_GETITEM);
+  auto call_node = cur_fg->NewCNodeInOrder({attr_cnode});
+  auto new_list = cur_fg->NewCNodeInOrder({op_getitem, call_node, NewValueNode(SizeToLong(0))});
+  auto pop_node = cur_fg->NewCNodeInOrder({op_getitem, call_node, NewValueNode(SizeToLong(1))});
+  if (!(ast_->target_type() == PARSE_TARGET_OBJECT_INSTANCE && ast_->IsClassMemberOfSelf(list_pop_target_obj_))) {
+    WriteAssignVars(block, list_pop_target_obj_, new_list);
+  }
+  return pop_node;
 }
 
 // Process comparison expression : a == b. a > b  etc.
@@ -4150,13 +4159,8 @@ AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNod
 }
 
 bool Parser::IsPopOperation(const AnfNodePtr &node) const {
-  auto cnode = node->cast<CNodePtr>();
-  if (cnode == nullptr) {
-    return false;
-  }
-  auto attr_node = cnode->input(0);
-  if (IsPrimitiveCNode(attr_node, prim::kPrimGetAttr)) {
-    auto attr_cnode = attr_node->cast<CNodePtr>();
+  if (IsPrimitiveCNode(node, prim::kPrimGetAttr)) {
+    auto attr_cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(attr_cnode);
     constexpr size_t attr_cnode_size = 3;
     constexpr size_t member_index = 2;
@@ -4188,7 +4192,7 @@ FunctionBlockPtr Parser::ParseAssign(const FunctionBlockPtr &block, const py::ob
 
   // b = list_x.pop(a)
   // -->  list_x, b = list_x.pop(a) need renew the list_x.
-  if (IsPopOperation(value_node)) {
+  if (value_node->isa<CNode>() && IsPopOperation(value_node->cast<CNodePtr>()->input(0))) {
     auto func_graph = block->func_graph();
     MS_EXCEPTION_IF_NULL(func_graph);
     auto new_list =
