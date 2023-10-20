@@ -540,41 +540,23 @@ void ReplaceWithReusingGraph(const FuncGraphPtr &reusing_graph, const FuncGraphP
   origin_graph->erase_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE);
 }
 
-void SetCalledSubGraphMixedPrecisionFlag(const FuncGraphPtr &func_graph) {
-  FuncGraphPtr fp16_mixed_precision_fg;
-  FuncGraphPtr fp32_mixed_precision_fg;
-  FuncGraphPtr bf16_mixed_precision_fg;
-  // Find the first subgraph which has mixed precision flag.
-  for (auto &item : func_graph->func_graphs_used()) {
-    if (item.first->has_flag(GRAPH_FLAG_MIX_PRECISION_FP16)) {
-      fp16_mixed_precision_fg = item.first;
-    }
-    if (item.first->has_flag(GRAPH_FLAG_MIX_PRECISION_FP32)) {
-      fp32_mixed_precision_fg = item.first;
-    }
-    if (item.first->has_flag(GRAPH_FLAG_MIX_PRECISION_BF16)) {
-      bf16_mixed_precision_fg = item.first;
-    }
-    if ((fp32_mixed_precision_fg != nullptr) || (fp16_mixed_precision_fg != nullptr) ||
-        (bf16_mixed_precision_fg != nullptr)) {
-      break;
-    }
-  }
-
-  // Add mixed precision flag to new subgraph which call subgraph in set.
-  if (fp16_mixed_precision_fg != nullptr) {
-    for (auto sub_fg : fp16_mixed_precision_fg->func_graphs_used_total()) {
-      sub_fg->set_flag(GRAPH_FLAG_MIX_PRECISION_FP16, true);
-    }
-  }
-  if (fp32_mixed_precision_fg != nullptr) {
-    for (auto sub_fg : fp32_mixed_precision_fg->func_graphs_used_total()) {
-      sub_fg->set_flag(GRAPH_FLAG_MIX_PRECISION_FP32, true);
-    }
-  }
-  if (bf16_mixed_precision_fg != nullptr) {
-    for (auto sub_fg : bf16_mixed_precision_fg->func_graphs_used_total()) {
-      sub_fg->set_flag(GRAPH_FLAG_MIX_PRECISION_BF16, true);
+void SetMixedPrecisionFlagRecursively(const FuncGraphPtr &func_graph) {
+  OrderedSet<FuncGraphPtr> func_graphs = func_graph->func_graphs_used_total();
+  func_graphs.push_front(func_graph);
+  for (auto &fg : func_graphs) {
+    bool fp16_flag = fg->has_flag(GRAPH_FLAG_MIX_PRECISION_FP16);
+    bool fp32_flag = fg->has_flag(GRAPH_FLAG_MIX_PRECISION_FP32);
+    bool bf16_flag = fg->has_flag(GRAPH_FLAG_MIX_PRECISION_BF16);
+    for (auto &item : fg->func_graphs_used()) {
+      // Ignore if current func_graph already has mixed precision flags.
+      if (item.first->has_flag(GRAPH_FLAG_MIX_PRECISION_FP16) || item.first->has_flag(GRAPH_FLAG_MIX_PRECISION_FP32) ||
+          item.first->has_flag(GRAPH_FLAG_MIX_PRECISION_BF16)) {
+        continue;
+      }
+      // Update sub func_graph's mixed precision flags.
+      item.first->set_flag(GRAPH_FLAG_MIX_PRECISION_FP16, fp16_flag);
+      item.first->set_flag(GRAPH_FLAG_MIX_PRECISION_FP32, fp32_flag);
+      item.first->set_flag(GRAPH_FLAG_MIX_PRECISION_BF16, bf16_flag);
     }
   }
 }
@@ -713,7 +695,7 @@ bool SetMixedPrecisionAction(const ResourcePtr &resource) {
   if (func_graph == nullptr) {
     MS_LOG(EXCEPTION) << "SetMixedPrecisionAction error, graph is null";
   }
-  SetCalledSubGraphMixedPrecisionFlag(func_graph);
+  SetMixedPrecisionFlagRecursively(func_graph);
   MS_LOG(DEBUG) << "Finish set mixed Precision flag in subgraph. ";
   return true;
 }
@@ -1583,7 +1565,6 @@ static std::vector<ActionItem> CommonPipeline() {
     (void)actions.emplace_back(std::make_pair(kSymbolResolve, SymbolResolveAction));
   }
 
-  // Notice: Temporary solution, to be implemented using Python Rewriter in the future.
   // Set mixed Precision flag in subgraph.
   static bool enable_set_mixed_precision_flag = (common::GetEnv("MS_DEV_AMP_ENABLE_ALL_FG") == "1");
   if (enable_set_mixed_precision_flag) {
