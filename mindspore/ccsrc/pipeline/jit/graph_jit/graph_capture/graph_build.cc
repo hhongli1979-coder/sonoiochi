@@ -311,6 +311,15 @@ void GraphBuilder::mergeFrameState(Block *tar_block) {
   graph_->SetFrame(target_bci, tar);
 }
 
+static bool CheckValueValid(AObject *obj) {
+  if (obj->GetType() == AObject::kTypeTensor) {
+    AbstractTensor *tensor = static_cast<AbstractTensor *>(obj);
+    return tensor->IsStubTensor() || CheckTensorDataInitialized(obj->GetPyObject());
+  } else {
+    return true;
+  }
+}
+
 int CondIsTrue(ValueNode *cond) {
   // if cond is tensor attrs, infer tensor attrs
   // if tensor is return node of cell, if tensor is return node of primitive
@@ -321,12 +330,7 @@ int CondIsTrue(ValueNode *cond) {
     return ret;
   }
   py::object value = cond_value->GetPyObject();
-  bool call_bool = true;
-  if (cond_value->GetType() == AObject::kTypeTensor) {
-    AbstractTensor *tensor = static_cast<AbstractTensor *>(cond_value);
-    call_bool = tensor->IsStubTensor() || CheckTensorDataInitialized(value);
-  }
-  if (call_bool) {
+  if (CheckValueValid(cond_value)) {
     ret = PyObject_IsTrue(value.ptr());
     PyErr_Clear();
   }
@@ -343,10 +347,10 @@ bool GraphBuilder::PruneBranch(const Instr &instr) {
   }
   ValueNode *cond = frame_.GetCondition();
   int limit_prune = conf.getIntConfig(GraphJitConfig::kMaxPruneCase);
+  int ret = CondIsTrue(cond);
 
-  if ((limit_prune < 0 || limit_prune > graph_->GetPruneBranchCount()) && graph_->GuardValueNode(cond)) {
+  if ((limit_prune < 0 || limit_prune > graph_->GetPruneBranchCount()) && ret != -1 && graph_->GuardValueNode(cond)) {
     graph_->SetPruneBranchCount(graph_->GetPruneBranchCount() + 1);
-    int ret = CondIsTrue(cond);
     if (ret == 0 || ret == 1) {
       bool fall_through = (ret == 1 && opcode == POP_JUMP_IF_FALSE) || (ret == 0 && opcode == POP_JUMP_IF_TRUE);
       graph_->setInstr(cur_bci_, NewInstrNode(POP_TOP, 0));
@@ -890,7 +894,7 @@ bool GraphBuilder::DoCompare(const Instr &instr) {
   AObject *o = AObject::MakeAObject(AObject::kTypeBool);
   PyObject *left = l->getVobj() ? l->getVobj()->GetPyObject().ptr() : nullptr;
   PyObject *right = r->getVobj() ? r->getVobj()->GetPyObject().ptr() : nullptr;
-  if (left && right) {
+  if (left && right && CheckValueValid(l->getVobj()) && CheckValueValid(r->getVobj())) {
     o = AObject::Convert(PyObject_RichCompare(left, right, oparg));
     PyErr_Clear();
   }

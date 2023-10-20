@@ -41,6 +41,7 @@ typedef enum _TraceType {
   Type,
   Operation,
   Customized,
+  Unsupported,
 } TraceType;
 
 typedef struct _TraceContext {
@@ -167,7 +168,7 @@ class OpTrace : public Trace {
 };
 using OpTracePtr = std::shared_ptr<OpTrace>;
 TracePtr CreateOpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, std::string module_name = "",
-                       std::string name = "", bool print = false);
+                       std::string name = "", bool strict = false, bool print = false);
 
 /// \brief retrieve the PyObject with ref count plus 1 which will be minus outside
 typedef std::function<PyObject *(PTraceContext context)> RetrieveFunc;
@@ -184,6 +185,19 @@ class CustomizedTrace : public Trace {
   ToStringFunc tostring_;
 };
 using CustomizedTracePtr = std::shared_ptr<CustomizedTrace>;
+
+class UnsupportedTrace : public Trace {
+ public:
+  UnsupportedTrace(PyObject *obj, TraceVector params);
+  virtual ~UnsupportedTrace() = default;
+  virtual PyObject *Retrieve(PTraceContext context);
+  virtual std::string ToString();
+  virtual TraceVector GetParams();
+
+ protected:
+  TraceVector params_;
+};
+using UnsupportedTracePtr = std::shared_ptr<UnsupportedTrace>;
 
 /// \brief Get the reference for the object by Py_INCREF and call Py_DECREF by yourself.
 PyObject *GetObjectFromTrace(PyFrameObject *frame, TracePtr trace);

@@ -496,7 +496,8 @@ static bool infer_TensorMethod(CallNode *call_node) {
 /**
  * find first free variable in names from function
  */
-static py::object FindClosure(const py::object &o, const std::vector<std::string> &names, TracePtr *trace = nullptr) {
+static py::object FindClosure(const py::object &o, const std::vector<std::string> &names, TracePtr *trace, bool strict,
+                              bool print) {
   PyObject *func = o.ptr();
   if (PyMethod_Check(func)) {
     func = PyMethod_GET_FUNCTION(func);
@@ -519,9 +520,10 @@ static py::object FindClosure(const py::object &o, const std::vector<std::string
   PyObject *cell = PyTuple_GET_ITEM(closure, idx);
   PyObject *content = PyCell_GET(cell);
   if (trace) {
-    TracePtr attr = CreateOpTrace(closure, LOAD_ATTR, 0, {*trace}, "", "__closure__");
-    TracePtr cc = CreateOpTrace(cell, BINARY_SUBSCR, 0, {attr, std::make_shared<ConstTrace>(py::int_(idx).ptr(), -1)});
-    *trace = CreateOpTrace(content, LOAD_ATTR, 0, {cc}, "", "cell_contents");
+    TracePtr attr = CreateOpTrace(closure, LOAD_ATTR, 0, {*trace}, "", "__closure__", strict, print);
+    TracePtr cc = CreateOpTrace(cell, BINARY_SUBSCR, 0, {attr, std::make_shared<ConstTrace>(py::int_(idx).ptr(), -1)},
+                                "", "", strict, print);
+    *trace = CreateOpTrace(content, LOAD_ATTR, 0, {cc}, "", "cell_contents", strict, print);
   }
   return py::cast<py::object>(content);
 }
@@ -531,9 +533,9 @@ static py::object FindClosure(const py::object &o, const std::vector<std::string
  * \param after_grad _Grad.__call__.<locals>.after_grad
  * \return decorated object
  */
-static py::object GetGradDecorated(const py::object &after_grad, TracePtr *trace) {
+static py::object GetGradDecorated(const py::object &after_grad, TracePtr *trace, bool strict, bool print) {
   MS_ASSERT(PyFunction_Check(after_grad.ptr()));
-  py::object decorated = FindClosure(after_grad, {"fn", "fn_"}, trace);
+  py::object decorated = FindClosure(after_grad, {"fn", "fn_"}, trace, strict, print);
   MS_EXCEPTION_IF_CHECK_FAIL(decorated.ptr() != nullptr, "can't find decorated function 'fn' or 'fn_' from " +
                                                            std::string(py::str(after_grad.ptr())));
   if (!PyFunction_Check(decorated.ptr())) {
@@ -541,7 +543,7 @@ static py::object GetGradDecorated(const py::object &after_grad, TracePtr *trace
   }
   std::string decorated_name = PyUnicode_AsUTF8(reinterpret_cast<PyFunctionObject *>(decorated.ptr())->func_qualname);
   if (decorated_name == "_Grad.__call__.<locals>.aux_fn") {
-    decorated = FindClosure(decorated, {"fn"}, trace);
+    decorated = FindClosure(decorated, {"fn"}, trace, strict, print);
     MS_EXCEPTION_IF_CHECK_FAIL(decorated.ptr() != nullptr, "can't find decorated function 'fn' from " + decorated_name);
   }
   return decorated;
@@ -622,8 +624,12 @@ void HandleGradFuncCall(CallNode *call_node, AObject *decorated, bool sens_param
 }
 
 static void HandleGradFunc(CallNode *call_node, const py::object &after_grad, TracePtr *trace) {
-  py::object decorated_func = GetGradDecorated(after_grad, trace);
-  py::object grad = FindClosure(after_grad, {"grad_", "self"});
+  auto config = call_node->GetGraph()->Config();
+  bool strict = config.GetBoolConfig(GraphJitConfig::kStrictTrace);
+  bool print = config.GetBoolConfig(GraphJitConfig::kPrintGuard);
+  py::object decorated_func = GetGradDecorated(after_grad, trace, strict, print);
+  TracePtr ptr = *trace;
+  py::object grad = FindClosure(after_grad, {"grad_", "self"}, &ptr, strict, print);
   MS_EXCEPTION_IF_CHECK_FAIL(grad.ptr() != nullptr,
                              "can't find 'grad_' object from " + std::string(py::str(after_grad.ptr())));
   bool sens_param = grad.attr("sens_param").ptr() == Py_True;

@@ -75,6 +75,19 @@ class Tracebackes {
   int FindMaxNameLength(const std::list<Tracebacke> &tbs) const;
   std::string Dump(bool is_all = false) const;
   std::string DumpSummary() const;
+  std::string GetStopTrace() {
+    std::string res;
+    for (auto item : stop_trace_res_) {
+      std::string item_str;
+      if (res.size() == 0) {
+        res += std::string("\"") + item.first + "\":" + std::to_string(static_cast<int>(item.second));
+      } else {
+        res += std::string("\"") + item.first + "\":" + std::to_string(static_cast<int>(item.second));
+      }
+    }
+    res = std::string("{") + res + std::string("}");
+    return res;
+  }
 
  private:
   std::string raw_func_name_;

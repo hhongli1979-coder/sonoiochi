@@ -57,29 +57,29 @@ InferEnginePtr InferEngine::GetInstance() {
 
 InferEngine::InferEngine() {}
 
-static PyObject *g_ms_module = NULL;
-static PyObject *g_ms_type = NULL;
-static PyObject *g_tensor_type = NULL;
+static PyObject *g_ms_module = nullptr;
+static PyObject *g_ms_type = nullptr;
+static PyObject *g_tensor_type = nullptr;
 
 static bool InitMsModule() {
-  if (g_ms_module == NULL) {
-    g_ms_module = PyImport_ImportModule("mindspore._c_expression");
+  if (g_ms_module == nullptr) {
+    g_ms_module = PyImport_ImportModule("mindspore");
   }
-  return g_ms_module != NULL && g_ms_module != Py_None;
+  return g_ms_module != nullptr && g_ms_module != Py_None;
 }
 
 static bool InitMsType() {
-  if (g_ms_type == NULL) {
+  if (g_ms_type == nullptr) {
     g_ms_type = PyImport_ImportModule("mindspore.common.dtype");
   }
-  return g_ms_type != NULL && g_ms_type != Py_None;
+  return g_ms_type != nullptr && g_ms_type != Py_None;
 }
 
 static bool InitMsTensor() {
-  if (g_tensor_type == NULL && InitMsModule()) {
-    g_tensor_type = PyObject_GetAttrString(g_ms_module, "MetaTensor");
+  if (g_tensor_type == nullptr && InitMsModule()) {
+    g_tensor_type = PyObject_GetAttrString(g_ms_module, "Tensor");
   }
-  return g_tensor_type != NULL && g_tensor_type != Py_None && PyType_Check(g_tensor_type);
+  return g_tensor_type != nullptr && g_tensor_type != Py_None && PyType_Check(g_tensor_type);
 }
 
 bool InferEngine::Init() {
@@ -91,15 +91,9 @@ bool InferEngine::Init() {
 
 bool InferEngine::Deinit() {
   if (bInit_) {
-    if (!g_tensor_type) {
-      Py_DECREF(g_tensor_type);
-    }
-    if (!g_ms_type) {
-      Py_DECREF(g_ms_type);
-    }
-    if (!g_ms_module) {
-      Py_DECREF(g_ms_module);
-    }
+    Py_XDECREF(g_tensor_type);
+    Py_XDECREF(g_ms_type);
+    Py_XDECREF(g_ms_module);
     bInit_ = false;
   }
   return bInit_;
@@ -132,7 +126,8 @@ static py::object CreateMetaTensor(const ShapeVector &shape, const mindspore::Ty
    * NOTE: here create a lazy initialized tensor, avoid allocate data
    */
   auto tensor = std::make_shared<mindspore::tensor::Tensor>(dtype->type_id(), shape);
-  return py::cast(tensor);
+  py::object pytensor = py::reinterpret_borrow<py::object>(g_tensor_type);
+  return pytensor(py::cast(tensor));
 }
 
 static py::object CreateMetaTensor(const mindspore::abstract::ShapePtr &shape, const mindspore::TypePtr &type) {

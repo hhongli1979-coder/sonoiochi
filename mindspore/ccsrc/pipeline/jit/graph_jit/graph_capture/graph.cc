@@ -120,7 +120,22 @@ int Graph::GetStackSize() const {
   return c ? (c->co_stacksize + 2 + ((c->co_flags & CO_VARKEYWORDS) ? 1 : 0)) : 0;
 }
 
-static TracePtr getTrace(ValueNode *node, bool print, int depth = 0) {
+static TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth);
+static bool PrepareTraceParam(std::vector<ValueNode *> *inputs, TraceVector *tv, int depth, bool *has_unsupported,
+                              bool strict, bool print) {
+  for (auto it : *inputs) {
+    auto t = GetTrace(it, strict, print, depth + 1);
+    if (t == nullptr) {
+      return false;
+    } else if (t->GetTraceType() == TraceType::Unsupported) {
+      *has_unsupported = true;
+    }
+    tv->push_back(t);
+  }
+  return true;
+}
+
+static TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth = 0) {
   if (depth > 8) {
     MS_LOG(DEBUG) << "too deep trace for guard";
     return nullptr;
@@ -129,33 +144,41 @@ static TracePtr getTrace(ValueNode *node, bool print, int depth = 0) {
     case AbstractNode::Type::Value: {
       ValueNode *p = reinterpret_cast<ValueNode *>(node);
       TraceVector tv;
-      for (auto it : p->getInputs()) {
-        auto t = getTrace(it, print, depth + 1);
-        if (t == nullptr) {
-          return nullptr;
-        }
-        tv.push_back(t);
+      bool has_unsupported = false;
+      if (!PrepareTraceParam(&(p->getInputs()), &tv, depth, &has_unsupported, strict, print)) {
+        return nullptr;
       }
-      return CreateOpTrace(p->getVobj()->GetPyObject().ptr(), p->getOpcode(), p->getOparg(), tv,
-                           node->GetGraph()->getModuleName(), p->getName(), print);
+      TracePtr ret = nullptr;
+      if (!has_unsupported) {
+        ret = CreateOpTrace(p->getVobj()->GetPyObject().ptr(), p->getOpcode(), p->getOparg(), tv,
+                            node->GetGraph()->getModuleName(), p->getName(), strict, print);
+      }
+      if (ret == nullptr && !strict) {
+        ret = std::make_shared<UnsupportedTrace>(p->getVobj()->GetPyObject().ptr(), tv);
+      }
+      return ret;
     } break;
     case AbstractNode::Type::Call: {
       CallNode *p = reinterpret_cast<CallNode *>(node);
       TraceVector tv;
-      for (auto it : p->getInputs()) {
-        auto t = getTrace(it, print, depth + 1);
-        if (t == nullptr) {
-          return nullptr;
+      bool has_unsupported = false;
+      if (!PrepareTraceParam(&(p->getInputs()), &tv, depth, &has_unsupported, strict, print)) {
+        return nullptr;
+      }
+      TracePtr ret = nullptr;
+      if (!has_unsupported) {
+        if (p->getOpcode() == CALL_FUNCTION) {
+          ret = CreateOpTrace(p->getVobj()->GetPyObject().ptr(), p->getOpcode(), p->getOparg(), tv,
+                              node->GetGraph()->getModuleName(), p->getInputs()[0]->getName(), strict, print);
+        } else {
+          ret = CreateOpTrace(p->getVobj()->GetPyObject().ptr(), p->getOpcode(), p->getOparg(), tv,
+                              node->GetGraph()->getModuleName(), p->getName(), strict, print);
         }
-        tv.push_back(t);
       }
-      if (p->getOpcode() == CALL_FUNCTION) {
-        return CreateOpTrace(p->getVobj()->GetPyObject().ptr(), p->getOpcode(), p->getOparg(), tv,
-                             node->GetGraph()->getModuleName(), p->getInputs()[0]->getName(), print);
-      } else {
-        return CreateOpTrace(p->getVobj()->GetPyObject().ptr(), p->getOpcode(), p->getOparg(), tv,
-                             node->GetGraph()->getModuleName(), p->getName(), print);
+      if (ret == nullptr && !strict) {
+        ret = std::make_shared<UnsupportedTrace>(p->getVobj()->GetPyObject().ptr(), tv);
       }
+      return ret;
     } break;
     case AbstractNode::Type::Merged:
       break;
@@ -183,7 +206,8 @@ bool Graph::GuardValueNode(ValueNode *node) {
   if (guard_ == nullptr || !vo || vo->GetPyObject().ptr() == nullptr) {
     return false;
   }
-  TracePtr t = getTrace(node, Config().GetBoolConfig(GraphJitConfig::kPrintGuard));
+  TracePtr t = GetTrace(node, Config().GetBoolConfig(GraphJitConfig::kStrictTrace),
+                        Config().GetBoolConfig(GraphJitConfig::kPrintGuard), 0);
   if (t != nullptr) {
     return guard_->GetGuard()->GuardOn(t, mindspore::jit::graph::GuardLevel::GEqual);
   }
@@ -195,7 +219,8 @@ TracePtr Graph::TraceValueNode(ValueNode *node) {
   if (guard_ == nullptr || !vo || vo->GetPyObject().ptr() == nullptr) {
     return nullptr;
   }
-  return getTrace(node, Config().GetBoolConfig(GraphJitConfig::kPrintGuard));
+  return GetTrace(node, Config().GetBoolConfig(GraphJitConfig::kStrictTrace),
+                  Config().GetBoolConfig(GraphJitConfig::kPrintGuard), 0);
 }
 
 void Graph::print(int depth) const {

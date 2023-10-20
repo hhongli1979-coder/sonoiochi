@@ -1661,6 +1661,15 @@ GuardItemPtr GuardAttr(TracePtr obj) {
     return std::make_shared<AttrGuard>(obj);
   }
 }
+
+bool IsPyObjectEqual(PyObject *src, PyObject *dst) {
+  if (src == dst) {
+    return true;
+  }
+  ItemDataPtr src_item = CreateItem(src, true, INT_MAX);
+  ItemDataPtr dst_item = CreateItem(dst, true, INT_MAX);
+  return *src_item == *dst_item;
+}
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore
