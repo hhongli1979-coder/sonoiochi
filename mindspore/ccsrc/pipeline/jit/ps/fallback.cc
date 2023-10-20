@@ -66,39 +66,6 @@ std::string GetErrorFormatMessage(const AnfNodePtr &node, const std::string &com
   return err_buf.str();
 }
 
-std::string ConvertUnicodeStrToRealStr(const std::string &target) {
-  constexpr size_t non_script_size = 3;
-  size_t sub_target_len = target.size() - std::strlen(kPyExecPrefix) - non_script_size;
-  auto sub_target = target.substr(std::strlen(kPyExecPrefix) + 2, sub_target_len);
-  std::stringstream script_buffer;
-  sub_target = sub_target + "_";
-  auto pos = sub_target.find("_");
-  constexpr size_t base_16 = 16;
-  while (pos != std::string::npos) {
-    auto cur_str = sub_target.substr(0, pos);
-    if (cur_str.size() == 0) {
-      break;
-    }
-    if (cur_str.substr(0, std::strlen(kHexPrefix)) == kHexPrefix) {
-      try {
-        script_buffer << char(std::stoll(cur_str, nullptr, base_16));
-      } catch (std::invalid_argument &) {
-        MS_LOG(EXCEPTION) << "Invalid argument";
-      } catch (std::out_of_range const &) {
-        MS_LOG(EXCEPTION) << "Out of range";
-      } catch (...) {
-        MS_LOG(EXCEPTION) << "Other unexpected error";
-      }
-    } else {
-      script_buffer << cur_str;
-    }
-    sub_target = sub_target.substr(pos + 1);
-    pos = sub_target.find("_");
-  }
-  auto real_str = script_buffer.str();
-  return real_str;
-}
-
 std::string ConvertToRealStr(const std::string &target) {
   if (target.find(kPyExecPrefix) == string::npos) {
     return target;
@@ -415,6 +382,42 @@ bool GetJitAnnotationSideEffectFromComment(const AnfNodePtr &node) {
   return false;
 }
 
+std::string ConvertUnicodeStrToRealStr(const std::string &target) {
+  if (target.substr(0, std::strlen(kPyExecPrefix)) != kPyExecPrefix) {
+    return target;
+  }
+  constexpr size_t non_script_size = 3;
+  size_t sub_target_len = target.size() - std::strlen(kPyExecPrefix) - non_script_size;
+  auto sub_target = target.substr(std::strlen(kPyExecPrefix) + 2, sub_target_len);
+  std::stringstream script_buffer;
+  sub_target = sub_target + "_";
+  auto pos = sub_target.find("_");
+  constexpr size_t base_16 = 16;
+  while (pos != std::string::npos) {
+    auto cur_str = sub_target.substr(0, pos);
+    if (cur_str.size() == 0) {
+      break;
+    }
+    if (cur_str.substr(0, std::strlen(kHexPrefix)) == kHexPrefix) {
+      try {
+        script_buffer << char(std::stoll(cur_str, nullptr, base_16));
+      } catch (std::invalid_argument &) {
+        MS_LOG(EXCEPTION) << "Invalid argument";
+      } catch (std::out_of_range const &) {
+        MS_LOG(EXCEPTION) << "Out of range";
+      } catch (...) {
+        MS_LOG(EXCEPTION) << "Other unexpected error";
+      }
+    } else {
+      script_buffer << cur_str;
+    }
+    sub_target = sub_target.substr(pos + 1);
+    pos = sub_target.find("_");
+  }
+  auto real_str = script_buffer.str();
+  return real_str;
+}
+
 std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index) {
   std::stringstream script_buffer;
   script_buffer << kPyExecPrefix << std::to_string(index);
@@ -446,6 +449,28 @@ std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index) 
   return script_buffer.str();
 }
 
+int GetFormatStrIndex(const std::string &script) {
+  if (script.substr(0, std::strlen(kPyExecPrefix)) != kPyExecPrefix ||
+      script.substr(script.size() - std::strlen(kPyExecSuffix)) != kPyExecSuffix) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Wrong format script: " << script;
+  }
+  auto script_no_prefix = script.substr(std::strlen(kPyExecPrefix));
+  auto index_end_pos = script_no_prefix.find_first_of('_');
+  if (index_end_pos == string::npos) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Get index failed from script: " << script;
+  }
+  auto index_str = script_no_prefix.substr(0, index_end_pos);
+  if (index_str.size() == 0) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Can not convert empty string to index number.";
+  }
+  for (const auto &c : index_str) {
+    if (!std::isdigit(c)) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Can not convert " << index_str << " to index number.";
+    }
+  }
+  return std::stoi(index_str);
+}
+
 std::vector<std::string> GetPyExecuteInputFromUnicodeStr(const std::string &script) {
   // Get substr from script, substr start with kPyExecPrefix and end with kPyExecSuffix.
   std::vector<std::string> res;
@@ -467,6 +492,105 @@ std::vector<std::string> GetPyExecuteInputFromUnicodeStr(const std::string &scri
     end_pos = script.find(kPyExecSuffix, start_pos + std::strlen(kPyExecPrefix));
   }
   return res;
+}
+
+namespace {
+AnfNodePtr RebuildFuncGraphInputNode(const FuncGraphPtr &fg, const AnfNodePtr &node) {
+  auto func_graph = GetValueNode<FuncGraphPtr>(node);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto fg_debug_info = func_graph->debug_info();
+  MS_EXCEPTION_IF_NULL(fg_debug_info);
+  const auto &name = fg_debug_info->name();
+  const std::string lambda_suffix = "_lambda_";
+  if (name.size() >= lambda_suffix.size() && name.substr(name.size() - lambda_suffix.size()) == lambda_suffix) {
+    auto location = fg_debug_info->location();
+    MS_EXCEPTION_IF_NULL(location);
+    auto expr = location->expr_src();
+    parse::PyObjectWrapperPtr interpreted_global_dict = std::make_shared<parse::InterpretedObject>(py::dict());
+    auto global_dict_node = NewValueNode(interpreted_global_dict);
+    auto local_dict_key = fg->NewCNode({NewValueNode(prim::kPrimMakeTuple)});
+    auto local_dict_value = fg->NewCNode({NewValueNode(prim::kPrimMakeTuple)});
+    auto local_dict_node = fg->NewCNode({NewValueNode(prim::kPrimMakeDict), local_dict_key, local_dict_value});
+    auto script = std::make_shared<parse::Script>(expr);
+    auto script_node = NewValueNode(script);
+    return fg->NewCNodeInOrder({NewValueNode(prim::kPrimPyInterpret), script_node, global_dict_node, local_dict_node});
+  }
+  return node;
+}
+
+AnfNodePtr RebuildInputNode(const FuncGraphPtr &fg, const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(fg);
+  if (IsValueNode<FuncGraph>(node)) {
+    return RebuildFuncGraphInputNode(fg, node);
+  }
+  if (!IsPrimitiveCNode(node, prim::kPrimResolve)) {
+    return node;
+  }
+  py::object obj = parse::GetFuncObjectFromResolvedNode(node);
+  if (py::isinstance<py::none>(obj)) {
+    return node;
+  }
+  return NewValueNode(std::make_shared<parse::InterpretedObject>(obj));
+}
+
+AnfNodePtr RebuildArgsInputNode(const FuncGraphPtr &fg, const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(fg);
+  if (!node->isa<CNode>()) {
+    return node;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  const auto &inputs = cnode->inputs();
+  AnfNodePtrList new_inputs = {inputs[0]};
+  bool need_convert = false;
+  for (size_t i = 1; i < inputs.size(); ++i) {
+    auto cur_input = inputs[i];
+    auto new_cur_input = RebuildInputNode(fg, cur_input);
+    new_inputs.push_back(new_cur_input);
+    if (!need_convert && new_cur_input != cur_input) {
+      need_convert = true;
+    }
+  }
+  if (!need_convert) {
+    return node;
+  }
+  return fg->NewCNode(new_inputs);
+}
+
+AnfNodePtr RebuildKwargsInputNode(const FuncGraphPtr &fg, const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(fg);
+  if (!node->isa<CNode>()) {
+    return node;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  const auto &cnode_inputs = cnode->inputs();
+  constexpr size_t prim_index = 0;
+  constexpr size_t keys_index = 1;
+  constexpr size_t values_index = 2;
+  auto value_node = cnode_inputs[values_index];
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto new_value_node = RebuildArgsInputNode(fg, value_node);
+  AnfNodePtrList new_inputs = {cnode_inputs[prim_index], cnode_inputs[keys_index], new_value_node};
+  return fg->NewCNode(new_inputs);
+}
+}  // namespace
+
+AnfNodePtr ConvertNodeOfCallableObject(const FuncGraphPtr &fg, const AnfNodePtr &node, const std::string &script) {
+  MS_EXCEPTION_IF_NULL(node);
+  const std::string index_str = std::to_string(GetFormatStrIndex(script));
+  // Handle object in args input.
+  const std::string args_input_str = kPyExecPrefix + index_str + kUnderLine + kArgsStr;
+  if (script.substr(0, args_input_str.size()) == args_input_str) {
+    return RebuildArgsInputNode(fg, node);
+  }
+  // Handle object in kwargs input.
+  const std::string kwargs_input_str = kPyExecPrefix + index_str + kUnderLine + kKeywordArgsStr;
+  if (script.substr(0, kwargs_input_str.size()) == kwargs_input_str) {
+    return RebuildKwargsInputNode(fg, node);
+  }
+  return RebuildInputNode(fg, node);
 }
 
 AnfNodePtr GeneratePyInterpretNodeWithScriptSrc(const FuncGraphPtr &func_graph, const TypePtrList &types,

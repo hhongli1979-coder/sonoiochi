@@ -2114,6 +2114,13 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
   return GetEvaluatedValueForNameSpace(args_abs_list, out_conf);
 }
 
+bool CheckKeyValueMatch(const std::string &key_str, const std::string &target_str) {
+  if (key_str == target_str) {
+    return true;
+  }
+  return fallback::ConvertUnicodeStrToRealStr(key_str) == target_str;
+}
+
 TypePtr GetAnnotationType(const AnfNodePtr &node, const AbstractBasePtrList &args_abs_list) {
   MS_EXCEPTION_IF_NULL(node);
   fallback::FormatedVariableTypeFunc func = [&node, &args_abs_list](const std::string &type_var_str) -> TypePtr {
@@ -2131,7 +2138,7 @@ TypePtr GetAnnotationType(const AnfNodePtr &node, const AbstractBasePtrList &arg
       for (; i < keys->value().size(); ++i) {
         const auto &key = dyn_cast<StringImm>(keys->value()[i]);
         MS_EXCEPTION_IF_NULL(key);
-        if (key->value() == type_var_str) {
+        if (CheckKeyValueMatch(key->value(), type_var_str)) {
           found = true;
           break;
         }
@@ -2170,7 +2177,7 @@ TypePtr GetAnnotationType(const AnfNodePtr &node, const AbstractBasePtrList &arg
         if (key == nullptr || !key->isa<StringImm>()) {
           continue;
         }
-        if (key->cast<StringImmPtr>()->value() == type_var_str) {
+        if (CheckKeyValueMatch(key->cast<StringImmPtr>()->value(), type_var_str)) {
           MS_EXCEPTION_IF_NULL(element.second);
           type_value = element.second->BuildValue();
           break;
@@ -2536,17 +2543,7 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
       return infer_result;
     }
 
-    ValuePtr converted_val = nullptr;
-    // converted_val could be a InterpretedObject.
-    bool converted = parse::ConvertData(obj, &converted_val, true);
-    if (!converted) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Convert the python object failed";
-    }
-    MS_EXCEPTION_IF_NULL(converted_val);
-    if (converted_val->isa<tensor::Tensor>() && HasConstArgAttr(obj)) {
-      MS_LOG(WARNING) << "The tensor " << converted_val->ToString()
-                      << " which is not used for network input argument should not be set const.";
-    }
+    ValuePtr converted_val = ConvertPythonResult(obj);
     if (converted_val->isa<parse::InterpretedObject>()) {
       const auto interpreted_value = dyn_cast<parse::InterpretedObject>(converted_val);
       MS_LOG(DEBUG) << "The InterpretedObject(" << converted_val->ToString() << ") is converted by PyInterpret"
@@ -2558,6 +2555,25 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
     evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
     return infer_result;
+  }
+
+  ValuePtr ConvertPythonResult(const py::object &obj) const {
+    if (py::hasattr(obj, "__name__") && py::getattr(obj, "__name__").cast<std::string>() == "<lambda>") {
+      MS_LOG(DEBUG) << "Converting the lambda function: " << py::str(obj);
+      return std::make_shared<parse::InterpretedObject>(obj);
+    }
+    ValuePtr converted_val = nullptr;
+    // converted_val could be a InterpretedObject.
+    bool converted = parse::ConvertData(obj, &converted_val, true);
+    if (!converted) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Convert the python object failed";
+    }
+    MS_EXCEPTION_IF_NULL(converted_val);
+    if (converted_val->isa<tensor::Tensor>() && HasConstArgAttr(obj)) {
+      MS_LOG(WARNING) << "The tensor " << converted_val->ToString()
+                      << " which is not used for network input argument should not be set const.";
+    }
+    return converted_val;
   }
 
   void CheckInterpretInput(const AbstractDictionaryPtr &abstract_dict, const std::string &script) const {
