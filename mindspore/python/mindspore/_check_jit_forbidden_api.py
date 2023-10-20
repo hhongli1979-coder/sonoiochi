@@ -77,7 +77,7 @@ def get_jit_forbidden_method():
 
 def get_obj_module_and_name_info(obj):
     """Return the description of the object whose type is class, function or method."""
-    if not hasattr(obj, "__module__"):
+    if not hasattr(obj, "__module__") or obj.__module__ is None:
         return None
     if isinstance(obj, (types.FunctionType, types.MethodType)):
         return obj.__module__, obj.__qualname__, "method or function"
