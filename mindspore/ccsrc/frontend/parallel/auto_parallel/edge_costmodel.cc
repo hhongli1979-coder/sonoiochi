@@ -459,7 +459,7 @@ int64_t Edge::GetReshapeSWCIndexByNextOpStrategy(const StrategyPtr &next_op_stra
     MS_LOG(EXCEPTION) << "The edge: " << edge_name_ << "'s prev_op is not a Reshape.";
   }
   if (next_op_->IsReshape()) {
-    MS_LOG(EXCEPTION) << "The edge: " << edge_name_ << " has two Reshapes, which is not supported currently.";
+    return -1;
   }
   const auto &reshape_output_layout = next_op_->GetInputLayoutFromSWCByStrategy(next_op_stra, next_op_input_index_);
   MS_LOG(INFO) << prev_op_->name() << "'s output layout: " << reshape_output_layout.ToString();
@@ -484,7 +484,7 @@ int64_t Edge::GetReshapeSWCIndexByPrevOpStrategy(const StrategyPtr &prev_op_stra
     MS_LOG(EXCEPTION) << "The edge: " << edge_name_ << "'s next_op is not a Reshape.";
   }
   if (prev_op_->IsReshape()) {
-    MS_LOG(EXCEPTION) << "The edge: " << edge_name_ << " has two Reshapes, which is not supported currently.";
+    return -1;
   }
   const auto &reshape_input_lyt = prev_op_->GetOutputLayoutFromSWCByStrategy(prev_op_stra, prev_op_output_index_);
   MS_LOG(INFO) << next_op_->name() << "'s input layout: " << reshape_input_lyt.ToString();
