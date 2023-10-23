@@ -90,6 +90,11 @@ class AclConverter {
   static aclDataType ConvertType(TypeId type);
   static aclFormat ConvertFormat(const std::string &format);
 
+  static std::pair<aclTensorDesc *, aclDataBuffer *> CreateTensorDesc(const tensor::TensorPtr &tensor,
+                                                                      const ShapeVector &dev_shape,
+                                                                      const std::string &dev_format,
+                                                                      const std::string &desc_name);
+
  private:
   friend class AttrConverter;
   std::pair<aclTensorDesc *, aclDataBuffer *> ConvertTensorToAclDesc(const AddressPtr &address,
