@@ -140,7 +140,7 @@ from .manually_defined import (Rank,)
 from ..auto_generate import (Exp, Expm1, Erf, Erfc, Elu, Equal, Eye, Floor, FloorDiv, FloorMod, Flatten, Gather,
                              GatherD, GatherNd, HSigmoid, Mul, Range, TensorShape, ZerosLike, RealDiv, Sin, Sinc, Sinh,
                              Assign, PReLU, RandpermV2, Real, BiasAdd, Reciprocal, MaskedFill, ResizeBilinearV2,
-                             ResizeBilinearGrad, ReverseV2, Roll, Minimum)
+                             ResizeBilinearGrad, ReverseV2, Roll, Minimum, Less, LessEqual)
 
 
 __all__ = [
