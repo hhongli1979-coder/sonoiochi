@@ -24,9 +24,9 @@ ValueNode ValueNode::UnboundLocal(ValueNode::Unbound, nullptr, 0, 0);
 
 // these value node not in locals
 bool IsNonLocalValue(ValueNode *i) {
-  int op = i->getOpcode();
-  return op == LOAD_CONST || op == LOAD_GLOBAL || i->getType() == ValueNode::CellVar ||
-         i->getType() == ValueNode::FreeVar;
+  int op = i->GetOpcode();
+  return op == LOAD_CONST || op == LOAD_GLOBAL || i->GetType() == ValueNode::CellVar ||
+         i->GetType() == ValueNode::FreeVar;
 }
 
 void AbstractNodeList::erase(AbstractNode *tar) {
@@ -37,19 +37,19 @@ void AbstractNodeList::erase(AbstractNode *tar) {
     head_ = nullptr;
     back_ = nullptr;
   } else if (tar == head_) {
-    head_ = tar->getNext();
-    head_->getPres().clear();
+    head_ = tar->GetNext();
+    head_->GetPres().clear();
   } else if (tar == back_) {
-    back_ = tar->getPres()[0];
-    back_->setNext(nullptr);
+    back_ = tar->GetPres()[0];
+    back_->SetNext(nullptr);
   } else {
-    auto p = tar->getPres()[0];
-    auto n = tar->getNext();
-    p->setNext(n);
-    n->getPres()[0] = p;
+    auto p = tar->GetPres()[0];
+    auto n = tar->GetNext();
+    p->SetNext(n);
+    n->GetPres()[0] = p;
   }
-  tar->getPres().clear();
-  tar->setNext(nullptr);
+  tar->GetPres().clear();
+  tar->SetNext(nullptr);
 }
 
 void AbstractNodeList::push_back(AbstractNode *n) {
@@ -79,7 +79,7 @@ bool AbstractNodeList::insert(AbstractNode *pos, AbstractNodeList *l) {
     back_ = l->back();
     return true;
   }
-  if (l->head()->getPres().size() || l->back()->getNext()) {
+  if (l->head()->GetPres().size() || l->back()->GetNext()) {
     MS_LOG(EXCEPTION) << "bad list insert";
     return false;
   }
@@ -88,16 +88,16 @@ bool AbstractNodeList::insert(AbstractNode *pos, AbstractNodeList *l) {
     back_ = l->back();
     return true;
   }
-  auto pre = pos->getPres().size() ? pos->getPres()[0] : nullptr;
+  auto pre = pos->GetPres().size() ? pos->GetPres()[0] : nullptr;
   if (pre) {
-    pre->setNext(l->head());
-    l->head()->addPre(pre);
-    pos->getPres()[0] = l->back();
+    pre->SetNext(l->head());
+    l->head()->AddPre(pre);
+    pos->GetPres()[0] = l->back();
   } else {
     head_ = l->head();
-    pos->addPre(l->back());
+    pos->AddPre(l->back());
   }
-  l->back()->setNext(pos);
+  l->back()->SetNext(pos);
   return true;
 }
 
@@ -107,9 +107,9 @@ void AbstractNodeList::cutList(AbstractNode *pos, AbstractNodeList *second_half)
     return;
   }
   *second_half = {pos, back_};
-  back_ = pos->getPres()[0];
-  second_half->head()->getPres().clear();
-  back_->setNext(nullptr);
+  back_ = pos->GetPres()[0];
+  second_half->head()->GetPres().clear();
+  back_->SetNext(nullptr);
 }
 
 // return ture if object is mindspore support
@@ -124,7 +124,7 @@ void MergeNode::AddInput(ValueNode *node) {
   MS_ASSERT(predecessor_index_.size() == getInputs().size());
   int i = node->GetOutputs().size();
   node->AddOutput(this);
-  this->ValueNode::addInput(node);
+  this->ValueNode::AddInput(node);
   predecessor_index_.push_back(i);
 }
 
@@ -146,13 +146,13 @@ std::string MergeNode::to_str() const {
     auto b = input(i)->GetBlock();
     s << input(i) << ":[b:" << (b ? b->id() : -1) << ']';
   }
-  s << "} vobj " << (getVobj() ? getVobj()->ToString() : "(nil)");
+  s << "} vobj " << (GetVobj() ? GetVobj()->ToString() : "(nil)");
   return s.str();
 }
 
 std::string ParamNode::to_str() const {
   std::stringstream s;
-  s << getOparg() << ":" << getVobj()->ToString() << '<' << this << '>';
+  s << GetOparg() << ":" << GetVobj()->ToString() << '<' << this << '>';
   return s.str();
 }
 
@@ -186,8 +186,8 @@ std::string ValueNode::to_str() const {
 
 std::string InstrNode::to_str() const {
   std::stringstream s;
-  s << this->AbstractNode::to_str() << " bci " << bci() << " lno " << getLineNo() << ' '
-    << Utils::GetOpName(getOpcode()) << ' ' << getOparg() << ' ' << getName();
+  s << this->AbstractNode::to_str() << " bci " << bci() << " lno " << GetLineNo() << ' '
+    << Utils::GetOpName(GetOpcode()) << ' ' << GetOparg() << ' ' << GetName();
   return s.str();
 }
 

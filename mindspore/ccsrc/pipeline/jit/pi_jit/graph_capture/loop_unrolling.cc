@@ -107,7 +107,7 @@ LoopUnrollingReason LoopUnrolling::AnalyzeForItem() {
     return kCanNotUnroll;
   }
   loop_value_ = iter_node->getInputs()[0];
-  AObject *loop_vobj = iter_node->getInputs()[0]->getVobj();
+  AObject *loop_vobj = iter_node->getInputs()[0]->GetVobj();
   if (!loop_vobj) {
     return kCanNotUnroll;
   }
@@ -140,21 +140,21 @@ LoopUnrollingReason LoopUnrolling::CheckLoopUnrollingSideeffect() {
   if (unrolling_count_ <= 0 || unrolling_count_ > graph_.Config().getIntConfig(GraphJitConfig::kMaxLoopUnrolling)) {
     return kCanNotMaxCount;
   }
-  if (loop_value_ == nullptr && loop_value_->getVobj()) {
+  if (loop_value_ == nullptr && loop_value_->GetVobj()) {
     return res_;
   }
-  PyObject *loop_ao = loop_value_->getVobj()->GetPyObject().ptr();
+  PyObject *loop_ao = loop_value_->GetVobj()->GetPyObject().ptr();
   // Check if loop_value is called by CFunction, e.g. list.append()
   for (Block *bb : *graph_.GetCFG()) {
     for (AbstractNode *node : bb->GetNodes()) {
       ValueNode *value = static_cast<ValueNode *>(node);
-      if (!value->getVobj() || value->getVobj()->GetType() != AObject::kTypeCFunction) {
+      if (!value->GetVobj() || value->GetVobj()->GetType() != AObject::kTypeCFunction) {
         continue;
       }
       if (value->getInputs().empty()) {
         continue;
       }
-      AObject *o = value->input(0)->getVobj();
+      AObject *o = value->input(0)->GetVobj();
       if (!o || o->GetPyObject().ptr() == loop_ao) {
         return kCanNotSideeffect;
       }
@@ -330,7 +330,7 @@ void LoopUnrolling::FixupInstr() {
 std::string LoopUnrolling::DumpLoopUnrolling() {
   std::ostringstream os;
   os << "*** Dump info after loop unrolling on ["
-     << py::str(reinterpret_cast<PyObject *>(graph_.getCodeObj())).cast<std::string>() << "] ***\n";
+     << py::str(reinterpret_cast<PyObject *>(graph_.GetCodeObj())).cast<std::string>() << "] ***\n";
   os << "loop unrolling reason: " << GetLoopUnrollingReasonDesc(res_) << '\n';
   if (loop_ != nullptr) {
     os << "loop header: " << loop_->header()->Dump(false);

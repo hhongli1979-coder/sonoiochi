@@ -174,7 +174,7 @@ class GraphBuilder {
 
   // create merge node
   ValueNode *merge(ValueNode *a, ValueNode *b, Block *tar_block);
-  void mergeFrameState(Block *tar_block);
+  void MergeFrameState(Block *tar_block);
 
   // frame operation
   ValueNode *&seek(int p) { return frame_.Peek(p); }

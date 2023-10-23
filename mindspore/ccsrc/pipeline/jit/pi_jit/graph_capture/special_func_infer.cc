@@ -88,8 +88,8 @@ static py::object GetGradClass() { return Utils::GetModuleAttr("mindspore._c_exp
 
 template <AObject::Type type>
 bool SetCallResType(CallNode *call_node) {
-  call_node->setVobj(AObject::MakeAObject(type));
-  call_node->setSubGraph(nullptr);
+  call_node->SetVobj(AObject::MakeAObject(type));
+  call_node->SetSubGraph(nullptr);
   return false;
 }
 
@@ -107,29 +107,29 @@ static bool check_ConvertMap(const py::object &func) {
 }
 
 static bool infer_ConvertMap(CallNode *call_node) {
-  AObject *func_info = call_node->input(0)->getVobj();
+  AObject *func_info = call_node->input(0)->GetVobj();
   func_info->SetMsFlag(AObject::kMsFlagStandardFunc);
   py::object func = func_info->GetPyObject();
   py::object tmp = Utils::GetModuleAttr("mindspore._extends.parse.resources", "convert_object_map");
   auto dict_obj = py::cast<py::dict>(tmp);
   auto infer_obj = dict_obj[func];
   AObject *res = nullptr;
-  call_node->setSubGraph(nullptr);
+  call_node->SetSubGraph(nullptr);
   SetCallResType<AObject::kTypeTensor>(call_node);
   if (PyFunction_Check(infer_obj.ptr())) {
     MS_LOG(DEBUG) << "infer function " << std::string(py::str(PyFunction_GET_CODE(infer_obj.ptr())));
-    int op = call_node->getOpcode();
+    int op = call_node->GetOpcode();
     const auto &conf = call_node->GetGraph()->Config();
     std::vector<AObject *> args;
     std::transform(call_node->getInputs().begin() + 1, call_node->getInputs().end(), std::back_inserter(args),
-                   [](ValueNode *n) { return n->getVobj(); });
+                   [](ValueNode *n) { return n->GetVobj(); });
     res = InferFuncResult(func, {args.begin() + 1, args.end()}, op, conf, true);
   } else if (IsPrimitiveTypeOrSubType(Py_TYPE(infer_obj.ptr()))) {
     MS_LOG(DEBUG) << "infer primitive " << std::string(py::str(infer_obj));
     std::vector<PyObject *> list;
     bool infer_fail = false;
     for (size_t i = 1; !infer_fail && i < call_node->getInputs().size(); i++) {
-      AObject *p = call_node->input(i)->getVobj();
+      AObject *p = call_node->input(i)->GetVobj();
       PyObject *o = p ? p->GetPyObject().ptr() : nullptr;
       list.push_back(o);
       infer_fail = o == nullptr;
@@ -150,7 +150,7 @@ static bool infer_ConvertMap(CallNode *call_node) {
     return false;
   }
   if (res) {
-    call_node->setVobj(res);
+    call_node->SetVobj(res);
   }
   return false;
 }
@@ -161,16 +161,16 @@ bool check__get_cache_prim(const py::object &f) {
 }
 
 bool infer__get_cache_prim(CallNode *n) {
-  Graph *g = n->getSubGraph();
-  n->setVobj(n->input(1)->getVobj());
-  g->setRetVal(n->input(1));
+  Graph *g = n->GetSubGraph();
+  n->SetVobj(n->input(1)->GetVobj());
+  g->SetRetVal(n->input(1));
 
   // extract operation
   auto &alloc = g->allocator();
   AbstractNodeList b = {nullptr, nullptr};
   b.push_back(alloc.NewInstrNode(ROT_TWO, 0));
   b.push_back(alloc.NewInstrNode(POP_TOP, 0));
-  n->setExtraOper(reinterpret_cast<InstrNode *>(b.head()));
+  n->SetExtraOper(reinterpret_cast<InstrNode *>(b.head()));
   return true;
 }
 
@@ -190,10 +190,10 @@ bool check_builtin_cfunc(const py::object &f) {
 }
 
 bool infer_builtin_len(CallNode *n) {
-  auto g = n->getSubGraph();
-  n->setSubGraph(nullptr);
-  n->setVobj(AObject::MakeAObject(AObject::kTypeInt));
-  AObject *arg = n->input(1)->getVobj();
+  auto g = n->GetSubGraph();
+  n->SetSubGraph(nullptr);
+  n->SetVobj(AObject::MakeAObject(AObject::kTypeInt));
+  AObject *arg = n->input(1)->GetVobj();
   if (!arg) {
     return false;
   }
@@ -218,48 +218,48 @@ bool infer_builtin_len(CallNode *n) {
     return false;
   }
   AObject *res = AObject::Convert(py::int_(siz));
-  n->setVobj(res);
+  n->SetVobj(res);
   if (g->GuardValueNode(n)) {
-    n->setSubGraph(g);
+    n->SetSubGraph(g);
     auto &alloc = g->allocator();
     auto retVal = alloc.NewValueNode(res, LOAD_CONST, -1, {});
-    retVal->setGraph(n->GetGraph());
-    g->addInstr(retVal);
-    g->addInstr(alloc.NewInstrNode(RETURN_VALUE, 0));
-    g->setRetVal(retVal);
-    n->setInlineReason(kInline);
+    retVal->SetGraph(n->GetGraph());
+    g->AddInstr(retVal);
+    g->AddInstr(alloc.NewInstrNode(RETURN_VALUE, 0));
+    g->SetRetVal(retVal);
+    n->SetInlineReason(kInline);
 
     AbstractNodeList b = {nullptr, nullptr};
     b.push_back(n->GetGraph()->allocator().NewInstrNode(POP_TOP, 0));
     b.push_back(n->GetGraph()->allocator().NewInstrNode(POP_TOP, 0));
-    n->setExtraOper(reinterpret_cast<InstrNode *>(b.head()));
+    n->SetExtraOper(reinterpret_cast<InstrNode *>(b.head()));
     return true;
   }
   return false;
 }
 
 bool infer_builtin_getattr(CallNode *call_node) {
-  call_node->setSubGraph(nullptr);
+  call_node->SetSubGraph(nullptr);
   ValueNode *load_name = call_node->input(2);
-  PyObject *pyname = load_name->getVobj()->GetPyObject().ptr();
+  PyObject *pyname = load_name->GetVobj()->GetPyObject().ptr();
   if (!pyname || !PyUnicode_Check(pyname)) {
     // has a python exceptions, do nothing
     return false;
   }
   const char *name = PyUnicode_AsUTF8(pyname);
   AObject *attr = call_node->input(1)->get_attr(name);
-  call_node->setVobj(attr);
+  call_node->SetVobj(attr);
   return false;
 }
 
 static inline bool InferBuiltinOneArg(CallNode *call_node, PyCFunction cpython_func) {
-  auto &arg = call_node->input(1)->getVobj();
+  auto &arg = call_node->input(1)->GetVobj();
   if (arg && arg->GetPyObject().ptr() && arg->GetType() != AObject::kTypeAnyValue) {
     py::object res = py::reinterpret_steal<py::object>(cpython_func(nullptr, arg->GetPyObject().ptr()));
-    call_node->setVobj(AObject::Convert(res));
+    call_node->SetVobj(AObject::Convert(res));
     PyErr_Clear();
   }
-  call_node->setSubGraph(nullptr);
+  call_node->SetSubGraph(nullptr);
   return false;
 }
 
@@ -283,19 +283,19 @@ bool InferBuiltinGlobals(CallNode *call_node) {
   const char *key = "globals()";
   call_node->GetGraph()->InstallToGlobal(key, global);
 
-  auto g = call_node->getSubGraph();
+  auto g = call_node->GetSubGraph();
   auto &alloc = g->allocator();
   auto retVal = alloc.NewValueNode(res, LOAD_GLOBAL, -1, {});
-  retVal->setName(key);
-  retVal->setGraph(call_node->GetGraph());
-  g->addInstr(retVal);
-  g->addInstr(alloc.NewInstrNode(RETURN_VALUE, 0));
-  g->setRetVal(retVal);
-  call_node->setInlineReason(kInline);
+  retVal->SetName(key);
+  retVal->SetGraph(call_node->GetGraph());
+  g->AddInstr(retVal);
+  g->AddInstr(alloc.NewInstrNode(RETURN_VALUE, 0));
+  g->SetRetVal(retVal);
+  call_node->SetInlineReason(kInline);
 
   AbstractNodeList b = {nullptr, nullptr};
   b.push_back(call_node->GetGraph()->allocator().NewInstrNode(POP_TOP, 0));
-  call_node->setExtraOper(reinterpret_cast<InstrNode *>(b.head()));
+  call_node->SetExtraOper(reinterpret_cast<InstrNode *>(b.head()));
 
   return true;
 }
@@ -303,11 +303,11 @@ bool InferBuiltinGlobals(CallNode *call_node) {
 using InstanceSubclassCheckFunc = int (*)(PyObject *, PyObject *);
 template <InstanceSubclassCheckFunc pyfunc>
 bool InferBuiltinInstanceSubclassCheck(CallNode *call_node) {
-  Graph *g = call_node->getSubGraph();
-  call_node->setVobj(AObject::MakeAObject(AObject::kTypeBool));
-  call_node->setSubGraph(nullptr);
-  auto &arg1 = call_node->input(1)->getVobj();
-  auto &arg2 = call_node->input(2)->getVobj();
+  Graph *g = call_node->GetSubGraph();
+  call_node->SetVobj(AObject::MakeAObject(AObject::kTypeBool));
+  call_node->SetSubGraph(nullptr);
+  auto &arg1 = call_node->input(1)->GetVobj();
+  auto &arg2 = call_node->input(2)->GetVobj();
   if (arg1 == nullptr || arg2 == nullptr || arg1->GetPyObject().ptr() == nullptr ||
       arg2->GetPyObject().ptr() == nullptr) {
     return false;
@@ -318,22 +318,22 @@ bool InferBuiltinInstanceSubclassCheck(CallNode *call_node) {
     return false;
   }
   AObject *res = AObject::Convert(py::bool_(stat));
-  call_node->setVobj(res);
+  call_node->SetVobj(res);
   if (g->GuardValueNode(call_node)) {
-    call_node->setSubGraph(g);
+    call_node->SetSubGraph(g);
     auto &alloc = g->allocator();
     auto retVal = alloc.NewValueNode(res, LOAD_CONST, -1, {});
-    retVal->setGraph(call_node->GetGraph());
-    g->addInstr(retVal);
-    g->addInstr(alloc.NewInstrNode(RETURN_VALUE, 0));
-    g->setRetVal(retVal);
-    call_node->setInlineReason(kInline);
+    retVal->SetGraph(call_node->GetGraph());
+    g->AddInstr(retVal);
+    g->AddInstr(alloc.NewInstrNode(RETURN_VALUE, 0));
+    g->SetRetVal(retVal);
+    call_node->SetInlineReason(kInline);
 
     AbstractNodeList b = {nullptr, nullptr};
     b.push_back(call_node->GetGraph()->allocator().NewInstrNode(POP_TOP, 0));
     b.push_back(call_node->GetGraph()->allocator().NewInstrNode(POP_TOP, 0));
     b.push_back(call_node->GetGraph()->allocator().NewInstrNode(POP_TOP, 0));
-    call_node->setExtraOper(reinterpret_cast<InstrNode *>(b.head()));
+    call_node->SetExtraOper(reinterpret_cast<InstrNode *>(b.head()));
     return true;
   }
   return false;
@@ -360,23 +360,23 @@ bool infer_primitive(CallNode *call_node) {
     {"Prim[DType]", AObject::kTypeAnyValue},
     {"Prim[Partial]<side_effect_propagate=1>", AObject::kTypeAnyValue},
   };
-  call_node->setVobj(AObject::MakeAObject(AObject::kTypeTensor));
-  call_node->setSubGraph(nullptr);
-  PyObject *prim = call_node->input(0)->getVobj()->GetPyObject().ptr();
+  call_node->SetVobj(AObject::MakeAObject(AObject::kTypeTensor));
+  call_node->SetSubGraph(nullptr);
+  PyObject *prim = call_node->input(0)->GetVobj()->GetPyObject().ptr();
   std::string prim_key = std::string(py::str(prim));
   if (prim_key == "Prim[_get_grad_op]<constexpr_prim=True>") {
     AbstractType *type = static_cast<AbstractType *>(AObject::Convert(GetGradClass()));
     AObject *res = type != nullptr ? type->BuildAbstractInstance({}, CALL_FUNCTION)
                                    : AObject::MakeAObject(AObject::kTypeMetaFuncGraph);
-    call_node->setVobj(res);
+    call_node->SetVobj(res);
     return false;
   }
 
   auto iter = not_ret_tensor_prim.find(prim_key);
   if (iter != not_ret_tensor_prim.end()) {
-    call_node->setVobj(AObject::MakeAObject(iter->second));
+    call_node->SetVobj(AObject::MakeAObject(iter->second));
   } else {
-    call_node->setVobj(AObject::MakeAObject(AObject::kTypeTensor));
+    call_node->SetVobj(AObject::MakeAObject(AObject::kTypeTensor));
   }
   if (!support_infer_primitive(prim)) {
     return false;
@@ -385,7 +385,7 @@ bool infer_primitive(CallNode *call_node) {
   std::vector<PyObject *> list;
   bool infer_fail = false;
   for (size_t i = 1; !infer_fail && i < call_node->getInputs().size(); i++) {
-    AObject *p = call_node->input(i)->getVobj();
+    AObject *p = call_node->input(i)->GetVobj();
     PyObject *o = p ? p->GetPyObject().ptr() : nullptr;
     list.push_back(o);
     infer_fail = o == nullptr;
@@ -409,17 +409,17 @@ bool infer_primitive(CallNode *call_node) {
   }
   AObject::Type type = AObject::GetPyType(ret);
   AObject *type_info = is_abstract ? AObject::MakeAObject(type) : AObject::Convert(ret);
-  call_node->setVobj(type_info);
+  call_node->SetVobj(type_info);
   Py_DECREF(ret);
   return false;
 }
 
 bool InferGradOperation(CallNode *call_node, AObject::MindsporeFlag f) {
-  call_node->setSubGraph(nullptr);
+  call_node->SetSubGraph(nullptr);
   AObject *grad_func = AObject::MakeAObject(AObject::kTypeFunction);
   grad_func->SetMsFlag(f);
-  call_node->setVobj(grad_func);
-  py::object func = GraphBuilder::FindPyFunc(call_node->input(1)->getVobj());
+  call_node->SetVobj(grad_func);
+  py::object func = GraphBuilder::FindPyFunc(call_node->input(1)->GetVobj());
   if (func.ptr() == nullptr) {
     return false;
   }
@@ -435,8 +435,8 @@ static bool check_MetaFunc_(const py::object &o) {
 }
 
 static bool infer_MetaFunc_(CallNode *call_node) {
-  call_node->setSubGraph(nullptr);
-  const auto &vo = call_node->input(0)->getVobj();
+  call_node->SetSubGraph(nullptr);
+  const auto &vo = call_node->input(0)->GetVobj();
   if (vo->GetType() == AObject::kTypeType) {
     GraphBuilder::HandleCallClass(call_node);
     return false;
@@ -482,14 +482,14 @@ static bool check_TensorMethod(const py::object &func) {
 }
 
 static bool infer_TensorMethod(CallNode *call_node) {
-  AObject *callable = call_node->input(0)->getVobj();
+  AObject *callable = call_node->input(0)->GetVobj();
   std::vector<AObject *> args;
   std::transform(call_node->getInputs().begin() + 1, call_node->getInputs().end(), std::back_inserter(args),
-                 [](ValueNode *n) { return n->getVobj(); });
+                 [](ValueNode *n) { return n->GetVobj(); });
   AObject *res =
-    InferFuncResult(callable->GetPyObject(), args, call_node->getOpcode(), call_node->GetGraph()->Config(), true);
-  call_node->setSubGraph(nullptr);
-  call_node->setVobj(res);
+    InferFuncResult(callable->GetPyObject(), args, call_node->GetOpcode(), call_node->GetGraph()->Config(), true);
+  call_node->SetSubGraph(nullptr);
+  call_node->SetVobj(res);
   return false;
 }
 
@@ -585,19 +585,19 @@ void HandleGradFuncCall(CallNode *call_node, AObject *decorated, bool sens_param
   // prepare parameters
   bool param_ready = decorated->GetPyObject().ptr() != nullptr;
   for (size_t i = 1; param_ready && i < call_node->getInputs().size(); ++i) {
-    AObject *tmp = call_node->input(i)->getVobj();
+    AObject *tmp = call_node->input(i)->GetVobj();
     stack_args.emplace_back(tmp != nullptr ? tmp->GetPyObject() : py::object());
     param_ready = stack_args.back().ptr() != nullptr;
   }
   if (param_ready) {
-    auto pair = Utils::PackCallStackArgs(stack_args, call_node->getOpcode());
+    auto pair = Utils::PackCallStackArgs(stack_args, call_node->GetOpcode());
     args = pair.first;
     kwargs = pair.second;
     param_ready = pair.first.ptr() != nullptr;
   }
   if (!param_ready) {
-    call_node->setInlineReason(InlineReason::kInlineInfer_Fail);
-    grad_func_node->getVobj()->ClearMsFlag(except_flag);
+    call_node->SetInlineReason(InlineReason::kInlineInfer_Fail);
+    grad_func_node->GetVobj()->ClearMsFlag(except_flag);
     return;
   }
   if (sens_param) {
@@ -615,12 +615,12 @@ void HandleGradFuncCall(CallNode *call_node, AObject *decorated, bool sens_param
 
   AObject *res = InferGradFuncResult(func, args, kwargs, call_node->GetGraph()->Config());
   if (res == nullptr || !res->IsMindSporeSupportedType()) {
-    call_node->setInlineReason(InlineReason::kInlineInfer_Fail);
-    grad_func_node->getVobj()->ClearMsFlag(except_flag);
+    call_node->SetInlineReason(InlineReason::kInlineInfer_Fail);
+    grad_func_node->GetVobj()->ClearMsFlag(except_flag);
     return;
   }
-  call_node->setInlineReason(InlineReason::kInlineGraphSupportedByMS);
-  call_node->setVobj(res);
+  call_node->SetInlineReason(InlineReason::kInlineGraphSupportedByMS);
+  call_node->SetVobj(res);
 }
 
 static void HandleGradFunc(CallNode *call_node, const py::object &after_grad, TracePtr *trace) {
@@ -637,7 +637,7 @@ static void HandleGradFunc(CallNode *call_node, const py::object &after_grad, Tr
 
   auto guard = call_node->GetGraph()->GetGuard()->GetGuard();
   guard->GuardOn(*trace, mindspore::jit::graph::GuardLevel::GEqual);
-  call_node->setSubGraph(nullptr);
+  call_node->SetSubGraph(nullptr);
   HandleGradFuncCall(call_node, AObject::Convert(decorated_func), sens_param);
 }
 
@@ -651,13 +651,13 @@ static bool check_GradFunc(const py::object &f) {
 }
 
 static bool infer_GradFunc(CallNode *call_node) {
-  AObject *vo = call_node->input(0)->getVobj();
+  AObject *vo = call_node->input(0)->GetVobj();
   vo->SetMsFlag(AObject::kMsFlagGradFunc);
   py::object after_grad = vo->GetPyObject();
   TracePtr trace = call_node->GetGraph()->TraceValueNode(call_node->input(0));
   if (trace == nullptr) {
     vo->ClearMsFlag(AObject::kMsFlagGradFunc);
-    call_node->setSubGraph(nullptr);
+    call_node->SetSubGraph(nullptr);
     return false;
   }
   HandleGradFunc(call_node, after_grad, &trace);
@@ -687,7 +687,7 @@ static bool check_Cell(const py::object &callable_info) {
 }
 
 static bool infer_Cell(CallNode *call_node) {
-  AObject *vo = call_node->input(0)->getVobj();
+  AObject *vo = call_node->input(0)->GetVobj();
   PyTypeObject *cell_type = vo->GetTypeObject();
   py::object tp = py::cast<py::object>(reinterpret_cast<PyObject *>(cell_type));
   std::string m = tp.attr("__module__").cast<std::string>();
@@ -711,16 +711,16 @@ static bool infer_Cell(CallNode *call_node) {
 
   std::vector<AObject *> args;
   std::transform(call_node->getInputs().begin(), call_node->getInputs().end(), std::back_inserter(args),
-                 [](ValueNode *n) { return n->getVobj(); });
-  AObject *res = InferFuncResult(func, args, call_node->getOpcode(), conf, true);
-  call_node->setVobj(res);
+                 [](ValueNode *n) { return n->GetVobj(); });
+  AObject *res = InferFuncResult(func, args, call_node->GetOpcode(), conf, true);
+  call_node->SetVobj(res);
 
   // mark to compile
   if (getJitCompileResults(PyFunction_GET_CODE(func.ptr()), false) == nullptr) {
     (void)pi_jit_should_compile(func, py::dict());
   }
 
-  call_node->setSubGraph(nullptr);
+  call_node->SetSubGraph(nullptr);
   return false;
 }
 

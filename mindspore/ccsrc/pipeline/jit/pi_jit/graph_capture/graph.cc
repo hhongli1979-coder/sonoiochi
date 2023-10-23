@@ -140,7 +140,7 @@ static TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth = 0
     MS_LOG(DEBUG) << "too deep trace for guard";
     return nullptr;
   }
-  switch (node->getType()) {
+  switch (node->GetType()) {
     case AbstractNode::Type::Value: {
       ValueNode *p = reinterpret_cast<ValueNode *>(node);
       TraceVector tv;
@@ -150,11 +150,11 @@ static TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth = 0
       }
       TracePtr ret = nullptr;
       if (!has_unsupported) {
-        ret = CreateOpTrace(p->getVobj()->GetPyObject().ptr(), p->getOpcode(), p->getOparg(), tv,
-                            node->GetGraph()->getModuleName(), p->getName(), strict, print);
+        ret = CreateOpTrace(p->GetVobj()->GetPyObject().ptr(), p->GetOpcode(), p->GetOparg(), tv,
+                            node->GetGraph()->GetModuleName(), p->GetName(), strict, print);
       }
       if (ret == nullptr && !strict) {
-        ret = std::make_shared<UnsupportedTrace>(p->getVobj()->GetPyObject().ptr(), tv);
+        ret = std::make_shared<UnsupportedTrace>(p->GetVobj()->GetPyObject().ptr(), tv);
       }
       return ret;
     } break;
@@ -167,16 +167,16 @@ static TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth = 0
       }
       TracePtr ret = nullptr;
       if (!has_unsupported) {
-        if (p->getOpcode() == CALL_FUNCTION) {
-          ret = CreateOpTrace(p->getVobj()->GetPyObject().ptr(), p->getOpcode(), p->getOparg(), tv,
-                              node->GetGraph()->getModuleName(), p->getInputs()[0]->getName(), strict, print);
+        if (p->GetOpcode() == CALL_FUNCTION) {
+          ret = CreateOpTrace(p->GetVobj()->GetPyObject().ptr(), p->GetOpcode(), p->GetOparg(), tv,
+                              node->GetGraph()->GetModuleName(), p->getInputs()[0]->GetName(), strict, print);
         } else {
-          ret = CreateOpTrace(p->getVobj()->GetPyObject().ptr(), p->getOpcode(), p->getOparg(), tv,
-                              node->GetGraph()->getModuleName(), p->getName(), strict, print);
+          ret = CreateOpTrace(p->GetVobj()->GetPyObject().ptr(), p->GetOpcode(), p->GetOparg(), tv,
+                              node->GetGraph()->GetModuleName(), p->GetName(), strict, print);
         }
       }
       if (ret == nullptr && !strict) {
-        ret = std::make_shared<UnsupportedTrace>(p->getVobj()->GetPyObject().ptr(), tv);
+        ret = std::make_shared<UnsupportedTrace>(p->GetVobj()->GetPyObject().ptr(), tv);
       }
       return ret;
     } break;
@@ -184,14 +184,14 @@ static TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth = 0
       break;
     case AbstractNode::Type::Param: {
       ParamNode *p = reinterpret_cast<ParamNode *>(node);
-      return std::make_shared<RootTrace>(p->getVobj()->GetPyObject().ptr(), mindspore::jit::graph::TraceType::Param,
-                                         p->getOparg(), p->getName());
+      return std::make_shared<RootTrace>(p->GetVobj()->GetPyObject().ptr(), mindspore::jit::graph::TraceType::Param,
+                                         p->GetOparg(), p->GetName());
     }
     case AbstractNode::Type::CellVar:
     case AbstractNode::Type::FreeVar: {
       CellVarNode *p = reinterpret_cast<CellVarNode *>(node);
-      return std::make_shared<RootTrace>(p->getVobj()->GetPyObject().ptr(), mindspore::jit::graph::TraceType::Param,
-                                         p->getOparg(), p->getName());
+      return std::make_shared<RootTrace>(p->GetVobj()->GetPyObject().ptr(), mindspore::jit::graph::TraceType::Param,
+                                         p->GetOparg(), p->GetName());
     }
     case AbstractNode::Type::Unbound:
       break;
@@ -202,7 +202,7 @@ static TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth = 0
 }
 
 bool Graph::GuardValueNode(ValueNode *node) {
-  AObject *vo = node->getVobj();
+  AObject *vo = node->GetVobj();
   if (guard_ == nullptr || !vo || vo->GetPyObject().ptr() == nullptr) {
     return false;
   }
@@ -215,7 +215,7 @@ bool Graph::GuardValueNode(ValueNode *node) {
 }
 
 TracePtr Graph::TraceValueNode(ValueNode *node) {
-  AObject *vo = node->getVobj();
+  AObject *vo = node->GetVobj();
   if (guard_ == nullptr || !vo || vo->GetPyObject().ptr() == nullptr) {
     return nullptr;
   }
@@ -246,25 +246,25 @@ void Graph::print(int depth) const {
     GRAPH_JIT_LOG_F("\n%s--- %s ---\n", prefix.c_str(), b->Dump(false).c_str());
     for (auto i : b->GetNodes()) {
       GRAPH_JIT_LOG_F("%s%s\n", prefix.c_str(), i->to_str().c_str());
-      if (i->getType() != AbstractNode::Call) {
+      if (i->GetType() != AbstractNode::Call) {
         continue;
       }
       CallNode *node = reinterpret_cast<CallNode *>(i);
-      bool has_sub_graph = node->getSubGraph();
-      PyCodeObject *co = has_sub_graph ? node->getSubGraph()->getCodeObj() : nullptr;
+      bool has_sub_graph = node->GetSubGraph();
+      PyCodeObject *co = has_sub_graph ? node->GetSubGraph()->GetCodeObj() : nullptr;
       std::string code_name = co ? py::str(reinterpret_cast<PyObject *>(co)) : "";
       GRAPH_JIT_LOG_F("%s{--inline %s stat %s --\n", prefix.c_str(), code_name.c_str(),
-                      GetInlineReasonDesc(node->getInlineReason()).c_str());
+                      GetInlineReasonDesc(node->GetInlineReason()).c_str());
       if (!has_sub_graph) {
         GRAPH_JIT_LOG_F("%s}\n", prefix.c_str());
         continue;
       }
-      node->getSubGraph()->print(depth + 1);
+      node->GetSubGraph()->print(depth + 1);
       GRAPH_JIT_LOG_F("%s}--inlined--\n", prefix.c_str());
     }
   }
   GRAPH_JIT_LOG_F("\n%s return: %s\n", prefix.c_str(),
-                  getRetVal() ? getRetVal()->to_str().c_str() : "track break or no return");
+                  GetRetVal() ? GetRetVal()->to_str().c_str() : "track break or no return");
   GRAPH_JIT_LOG_F("%s%s\n", prefix.c_str(), GetStopTraceReasonDesc(stop_trace_info_.reason).c_str());
   GRAPH_JIT_LOG_F("%sbreak bci: %d\n", prefix.c_str(), stop_trace_info_.bci);
   GRAPH_JIT_LOG_F("\n\n");
