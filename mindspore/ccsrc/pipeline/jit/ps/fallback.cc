@@ -288,7 +288,7 @@ void SetPyObjectToLocalVariable(const std::string &key, const py::object &value)
 
 AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string &key, const py::object value,
                                       const AnfNodePtr &node, bool replace) {
-  auto value_node_key = ConvertRealStrToUnicodeStr(key, 0);
+  auto value_node_key = ConvertRealStrToUnicodeStrForPyExecute(key, 0);
   // Set the value node into dict firstly.
   SetPyObjectToLocalVariable(value_node_key, value);
 
@@ -315,7 +315,7 @@ AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string 
 
 AnfNodePtr ConvertPyObjectToPyInterpret(const FuncGraphPtr &fg, const std::string &key, const py::object value,
                                         const AnfNodePtr &node, bool replace) {
-  auto value_node_key = ConvertRealStrToUnicodeStr(key, 0);
+  auto value_node_key = ConvertRealStrToUnicodeStrForPyExecute(key, 0);
   // Set the value node into dict firstly.
   SetPyObjectToLocalVariable(value_node_key, value);
 
@@ -415,32 +415,42 @@ bool GetJitAnnotationSideEffectFromComment(const AnfNodePtr &node) {
   return false;
 }
 
-std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index) {
+std::string ConvertRealStrToUnicodeStrForPyExecute(const std::string &target, size_t index) {
+  auto prefix = kPyExecPrefix + std::to_string(index);
+  return ConvertRealStrToUnicodeStr(target, prefix, kPyExecSuffix);
+}
+
+std::string ConvertRealStrToUnicodeStr(const std::string &target, const std::string &prefix,
+                                       const std::string &suffix) {
   std::stringstream script_buffer;
-  script_buffer << kPyExecPrefix << std::to_string(index);
+  script_buffer << prefix;
   std::vector<size_t> convert_pos;
   for (size_t i = 0; i < target.size(); ++i) {
     auto c = target[i];
-    if (!std::isalnum(c)) {
+    if (!std::isalnum(c) && c != '_') {
       convert_pos.push_back(i);
     }
   }
-  size_t start = 0;
-  for (auto end : convert_pos) {
-    std::string sub_non_convert = target.substr(start, end - start);
-    if (sub_non_convert.size() != 0) {
-      script_buffer << kUnderLine << sub_non_convert;
+  if (!convert_pos.empty()) {
+    size_t start = 0;
+    for (auto end : convert_pos) {
+      std::string sub_non_convert = target.substr(start, end - start);
+      if (sub_non_convert.size() != 0) {
+        script_buffer << kUnderLine << sub_non_convert;
+      }
+      char sub_convert = target[end];
+      std::stringstream hex_s;
+      hex_s << kUnderLine << kHexPrefix << std::hex << static_cast<int>(sub_convert);
+      script_buffer << hex_s.str();
+      start = end + 1;
     }
-    char sub_convert = target[end];
-    std::stringstream hex_s;
-    hex_s << kUnderLine << kHexPrefix << std::hex << static_cast<int>(sub_convert);
-    script_buffer << hex_s.str();
-    start = end + 1;
+    if (target.substr(start).size() != 0) {
+      script_buffer << kUnderLine << target.substr(start);
+    }
+  } else {
+    script_buffer << target;
   }
-  if (target.substr(start).size() != 0) {
-    script_buffer << kUnderLine << target.substr(start);
-  }
-  script_buffer << kPyExecSuffix;
+  script_buffer << suffix;
   auto unicode_str = script_buffer.str();
   MS_LOG(DEBUG) << "Get Unicode str: " << unicode_str;
   return script_buffer.str();
@@ -485,7 +495,7 @@ AnfNodePtr GeneratePyInterpretNodeWithScriptSrc(const FuncGraphPtr &func_graph, 
     }
     if (input_str_list.size() == 1 && types.size() > 1 && types[1]->isa<AnyType>()) {
       // The script is subscript, and slice input is PyExecute node.
-      auto new_slice_str = ConvertRealStrToUnicodeStr("__slice__", 1);
+      auto new_slice_str = ConvertRealStrToUnicodeStrForPyExecute("__slice__", 1);
       script_str = input_str_list[0] + "[" + new_slice_str + "]";
       input_str_list = {input_str_list[0], new_slice_str};
     }
@@ -563,8 +573,8 @@ std::string GeneratePyInterpretScriptForBinOrComp(const std::string &left, const
                                                   const std::string &op) {
   auto real_left = ConvertToRealStr(left);
   auto real_right = ConvertToRealStr(right);
-  auto unicode_left = ConvertRealStrToUnicodeStr(real_left, 0);
-  auto unicode_right = ConvertRealStrToUnicodeStr(real_right, 1);
+  auto unicode_left = ConvertRealStrToUnicodeStrForPyExecute(real_left, 0);
+  auto unicode_right = ConvertRealStrToUnicodeStrForPyExecute(real_right, 1);
   auto res = unicode_left + " " + op + " " + unicode_right;
   MS_LOG(DEBUG) << "Generate new script for BinOp/Compare: " << res;
   return res;
@@ -572,7 +582,7 @@ std::string GeneratePyInterpretScriptForBinOrComp(const std::string &left, const
 
 std::string GeneratePyInterpretScriptForUnary(const std::string &operand, const std::string &op) {
   auto real_operand = ConvertToRealStr(operand);
-  auto unicode_operand = ConvertRealStrToUnicodeStr(real_operand, 0);
+  auto unicode_operand = ConvertRealStrToUnicodeStrForPyExecute(real_operand, 0);
   auto res = op + " " + unicode_operand;
   MS_LOG(DEBUG) << "Generate new script for UnaryOp: " << res;
   return res;
@@ -580,12 +590,12 @@ std::string GeneratePyInterpretScriptForUnary(const std::string &operand, const 
 
 std::string GeneratePyInterpretScriptForSubscript(const std::string &value, const std::string &slice, bool is_slice) {
   auto real_value = ConvertToRealStr(value);
-  auto unicode_value = ConvertRealStrToUnicodeStr(real_value, 0);
+  auto unicode_value = ConvertRealStrToUnicodeStrForPyExecute(real_value, 0);
   std::string res;
   if (is_slice) {
     res = unicode_value + kPyExecuteSlice;
   } else {
-    auto unicode_slice = ConvertRealStrToUnicodeStr(slice, 1);
+    auto unicode_slice = ConvertRealStrToUnicodeStrForPyExecute(slice, 1);
     res = unicode_value + "[" + unicode_slice + "]";
   }
   MS_LOG(DEBUG) << "Generate new script for SubScript: " << res;
@@ -600,7 +610,7 @@ std::string GeneratePyInterpretScriptForCallNode(const AnfNodePtr &call_node, co
     auto call_input = call_cnode->input(index);
     auto str = GetNodeExprSrc(call_input);
     auto real_str = ConvertToRealStr(str);
-    auto unicode_str = ConvertRealStrToUnicodeStr(real_str, index);
+    auto unicode_str = ConvertRealStrToUnicodeStrForPyExecute(real_str, index);
     if (index != call_cnode->inputs().size() - 1) {
       new_expr_src += unicode_str + ", ";
     } else {
@@ -844,14 +854,14 @@ AnfNodePtr ConvertCNodeToPyExecuteForPrim(const CNodePtr &cnode, const string &n
   std::vector<AnfNodePtr> keys_tuple_node_inputs{NewValueNode(prim::kPrimMakeTuple)};
   std::vector<AnfNodePtr> values_tuple_node_inputs{NewValueNode(prim::kPrimMakeTuple)};
   for (size_t index = 1; index < arg_nums; ++index) {
-    internal_arg = fallback::ConvertRealStrToUnicodeStr(name, index);
+    internal_arg = fallback::ConvertRealStrToUnicodeStrForPyExecute(name, index);
     script = script + internal_arg + ", ";
     auto key_node = NewValueNode(std::make_shared<StringImm>(internal_arg));
     auto value_node = cnode->input(index);
     (void)keys_tuple_node_inputs.emplace_back(key_node);
     (void)values_tuple_node_inputs.emplace_back(value_node);
   }
-  string last_input = fallback::ConvertRealStrToUnicodeStr(name, arg_nums);
+  string last_input = fallback::ConvertRealStrToUnicodeStrForPyExecute(name, arg_nums);
   script = script + last_input + ")";
   (void)keys_tuple_node_inputs.emplace_back(NewValueNode(std::make_shared<StringImm>(last_input)));
   (void)values_tuple_node_inputs.emplace_back(cnode->input(arg_nums));

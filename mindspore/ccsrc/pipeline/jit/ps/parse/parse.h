@@ -275,9 +275,19 @@ class Parser {
   AnfNodePtr ConvertInterpretIterNodeToList(const FunctionBlockPtr &block, const AnfNodePtr &iter_node,
                                             const py::object &iter_obj);
   // Check if the node need interpreting.
+  void GetKeysAndValuesForScript(const FunctionBlockPtr &block, const std::string &script,
+                                 const std::shared_ptr<AnfNodePtrList> &keys,
+                                 const std::shared_ptr<AnfNodePtrList> &values);
   AnfNodePtr HandleInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
                              const py::object &value_object, bool force_interpret = false);
-
+  AnfNodePtr HandleInterpretForCall(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
+                                    const py::object &value_object, bool need_unpack);
+  std::string PrepareLocalParamForCall(const py::object &value_object, const CNodePtr &cnode,
+                                       const std::shared_ptr<AnfNodePtrList> &keys,
+                                       const std::shared_ptr<AnfNodePtrList> &values);
+  std::string PrepareLocalParamForUnpackedCall(const py::object &value_object, const CNodePtr &cnode,
+                                               const std::shared_ptr<AnfNodePtrList> &keys,
+                                               const std::shared_ptr<AnfNodePtrList> &values);
   AnfNodePtr HandleCondInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
                                  const py::object &value_object);
   bool CheckNeedConvertInterpret(const FunctionBlockPtr &block, const AnfNodePtr &node,

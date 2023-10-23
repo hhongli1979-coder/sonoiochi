@@ -91,3 +91,20 @@ def test_fallback_map_with_numpy_and_tensor_2():
 
     out = foo()
     assert operator.eq(out, (2, 3, 4, 5))
+
+
+def test_fallback_map_with_numpy_and_tensor_3():
+    """
+    Feature: JIT Fallback
+    Description: Test map in graph mode with numpy.
+    Expectation: No exception.
+    """
+    @jit
+    def foo():
+        x = np.array([1, 2, 3, 4])
+        y = Tensor([1, 1, 1, 1])
+        ret = map(lambda x, y: x + y, *(x, y))
+        return tuple(ret)
+
+    out = foo()
+    assert operator.eq(out, (2, 3, 4, 5))
