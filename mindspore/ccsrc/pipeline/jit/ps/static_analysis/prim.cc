@@ -45,6 +45,7 @@
 #include "ops/sequence_ops.h"
 #include "ops/structure_ops.h"
 #include "ops/array_op_name.h"
+#include "ops/math_ops.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
@@ -3496,6 +3497,7 @@ void InitBuiltinPrimEvaluatorConstructors() {
   constructor[prim::kPrimInnerAbs] = std::make_shared<InnerAbsEvaluator>();
   constructor[prim::kPrimInnerRound] = std::make_shared<InnerRoundEvaluator>();
   constructor[prim::kPrimInnerLen] = std::make_shared<InnerLenEvaluator>();
+  constructor[prim::kPrimMax] = std::make_shared<MaxEvaluator>();
 }
 }  // namespace
 

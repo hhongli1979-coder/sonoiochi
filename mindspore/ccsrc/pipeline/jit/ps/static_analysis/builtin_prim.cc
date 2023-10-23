@@ -17,7 +17,7 @@
  */
 
 #include "pipeline/jit/ps/static_analysis/builtin_prim.h"
-
+#include <vector>
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/fallback.h"
 #include "mindspore/core/ops/math_ops.h"
@@ -248,6 +248,106 @@ EvalResultPtr InnerLenEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const
   }
   AnfNodeConfigPtr fn_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
   return engine->ForwardConfig(out_conf, fn_conf);
+}
+
+AbstractBasePtr GetAbstractFromPyObject(py::object data) {
+  AbstractBasePtr res = nullptr;
+  if (py::isinstance<py::int_>(data) || py::isinstance<py::float_>(data) || py::isinstance<py::str>(data)) {
+    ValuePtr max_value = parse::data_converter::PyDataToValue(data);
+    res = std::make_shared<AbstractScalar>(max_value);
+  } else if (py::isinstance<py::tuple>(data)) {
+    std::vector<AbstractBasePtr> elements;
+    py::tuple data_tuple = data.cast<py::tuple>();
+    for (size_t i = 0; i < data_tuple.size(); ++i) {
+      elements.push_back(GetAbstractFromPyObject(data_tuple[i]));
+    }
+    res = std::make_shared<AbstractTuple>(elements);
+  } else if (py::isinstance<py::list>(data)) {
+    std::vector<AbstractBasePtr> elements;
+    py::list data_list = data.cast<py::list>();
+    for (size_t i = 0; i < data_list.size(); ++i) {
+      elements.push_back(GetAbstractFromPyObject(data_list[i]));
+    }
+    res = std::make_shared<AbstractList>(elements);
+  }
+  return res;
+}
+
+EvalResultPtr MaxEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
+                                     const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
+  // max([1, 2]) = 2
+  if (args_abs_list.empty()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "max() requires 1 argument at least.";
+  }
+  MS_EXCEPTION_IF_NULL(out_conf->node());
+  auto cnode = out_conf->node()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+
+  bool all_input_is_constant = true;
+  size_t any_index = 0;
+  for (size_t index = 0; index < args_abs_list.size(); ++index) {
+    if (fallback::ContainsSequenceAnyType(args_abs_list[index])) {
+      all_input_is_constant = false;
+      any_index = index;
+      break;
+    }
+  }
+  if (!all_input_is_constant) {
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    // Convert pyexecute.
+    if (allow_fallback_runtime) {
+      auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, "max");
+      MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
+      AnfNodeConfigPtr fn_conf = engine->MakeConfig(pyexecute_node, out_conf->context(), out_conf->func_graph());
+      return engine->ForwardConfig(out_conf, fn_conf);
+    } else {
+      MS_EXCEPTION(TypeError) << "The input of max() only support Tensor, List, Tuple, constant Scalar in JIT "
+                              << "kStrict mode, but got " << args_abs_list[any_index]->ToString() << ".";
+    }
+  }
+  // Process constants.
+  py::tuple args(args_abs_list.size());
+  size_t dict_input_num = 0;
+  for (size_t index = 0; index < args_abs_list.size(); ++index) {
+    auto const_value = args_abs_list[index]->BuildValue();
+    MS_EXCEPTION_IF_NULL(const_value);
+    auto const_type = args_abs_list[index]->BuildType();
+    MS_EXCEPTION_IF_NULL(const_type);
+    if (const_value == kValueAny) {
+      MS_EXCEPTION(TypeError) << "The input of max() only support Tensor, List, Tuple, constant Scalar, "
+                                 "but got variable "
+                              << const_type->ToString();
+    }
+    auto py_x_data = ValueToPyData(const_value);
+    if (py::isinstance<py::dict>(py_x_data)) {
+      py::dict dict_data = py_x_data.cast<py::dict>();
+      size_t dict_len = dict_data.size();
+      py::tuple keys(dict_len);
+      size_t i = 0;
+      for (auto data : dict_data) {
+        keys[i++] = data.first;
+      }
+      args = keys;
+      dict_input_num++;
+    } else {
+      args[index] = py_x_data;
+    }
+  }
+  if ((dict_input_num > 1) || (dict_input_num != 0 && args_abs_list.size() != dict_input_num)) {
+    MS_EXCEPTION(TypeError) << "If input of max() has dict, only support one dict.";
+  }
+  py::object max_data;
+  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+  if (args.size() == 1) {
+    max_data = python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_GET_CONST_MAX, args[0]);
+  } else {
+    max_data = python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_GET_CONST_MAX, args);
+  }
+  auto res = GetAbstractFromPyObject(max_data);
+  MS_EXCEPTION_IF_NULL(res);
+  auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
+  evaluator_cache_mgr_->SetValue(args_abs_list, infer_result);
+  return infer_result;
 }
 }  // namespace abstract
 }  // namespace mindspore

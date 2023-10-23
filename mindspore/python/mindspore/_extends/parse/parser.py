@@ -48,6 +48,8 @@ from .namespace import Namespace, CellNamespace, ClosureNamespace, ClassMemberNa
 from .resources import parse_object_map, ops_symbol_map, convert_object_map, convert_class_to_function_map, trope_ns
 from .resources import SYMBOL_UNDEFINE
 from ...common.api import _convert_python_data
+from ...ops.primitive import constexpr
+from ... import _checkparam as validator
 
 # Define resolve type
 RESOLVE_TYPE_NONE = 0                   # Resolve None.
@@ -136,6 +138,7 @@ _modules_from_mindspore = (
 
 _global_params = {}
 
+max_ = constexpr(validator.max_)
 
 def _convert_map():
     """Get convert object map"""
@@ -982,6 +985,11 @@ def get_const_round(obj):
 def get_const_len(obj):
     """Get the length of const object."""
     return len(obj)
+
+
+def get_const_max(obj):
+    """Get the max of const object."""
+    return max_(obj)
 
 
 class Parser:
