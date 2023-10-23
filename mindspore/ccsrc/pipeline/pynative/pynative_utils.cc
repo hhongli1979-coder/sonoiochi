@@ -911,6 +911,11 @@ void ParseOpInputByOpDef(const ops::OpDefPtr &op_def, const py::list &op_inputs,
 }
 
 void PyParser::ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, const py::list &op_inputs, bool stub) {
+  std::stringstream real_init_arg_ss;
+  std::stringstream real_input_arg_ss;
+  for (size_t i = 0; i < op_inputs.size(); i++) {
+    std::cout << "===========py_list item ===========" << BuilidPyInputTypeString(op_inputs[i]) << std::endl;
+  }
   MS_EXCEPTION_IF_NULL(op_run_info);
   op_run_info->input_size = op_inputs.size();
   op_run_info->op_grad_info->input_abs.resize(op_run_info->input_size);

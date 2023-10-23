@@ -1,0 +1,19 @@
+#operator cumsum
+cumsum:
+  args:
+    x:
+      dtype: tensor
+    axis:
+      dtype: int
+      type_cast: tensor
+    exclusive:
+      dtype: bool
+      init: False
+    reverse:
+      dtype: bool
+      init: False
+  returns:
+    output:
+      dtype: tensor
+  class:
+      name: CumSum

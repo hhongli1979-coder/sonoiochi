@@ -45,7 +45,7 @@ std::mutex PyNativeExecutor::instance_lock_;
 namespace {
 enum class AsyncRunOpArgsEnum : size_t { PY_PRIM = 0, PY_INPUTS, PY_ARGS_NUM };
 template <typename T, typename... Args>
-T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &... args) {
+T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &...args) {
   const auto &inst = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
   MS_EXCEPTION_IF_NULL(method);
@@ -93,8 +93,71 @@ void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info)
   op_run_info->async_status.custom_bprop_cell_count = grad_executor()->custom_bprop_cell_count();
 }
 
+static std::string BuilidPyInputTypeString1(const py::object &obj) {
+  if (py::isinstance<py::int_>(obj)) {
+    return "int";
+  }
+
+  if (py::isinstance<py::float_>(obj)) {
+    return "float";
+  }
+
+  if (py::isinstance<py::bool_>(obj)) {
+    return "bool";
+  }
+
+  if (py::isinstance<py::str>(obj)) {
+    return "string";
+  }
+
+  if (py::isinstance<py::none>(obj)) {
+    return "None";
+  }
+
+  if (py::isinstance<mindspore::tensor::Tensor>(obj)) {
+    return "Tensor";
+  }
+
+  if (IsStubTensor(obj)) {
+    return "Tensor";
+  }
+
+  if (py::isinstance<py::tuple>(obj)) {
+    std::stringstream ss;
+    ss << "tuple<";
+    auto tuple = obj.cast<py::tuple>();
+    for (size_t i = 0; i < tuple.size(); i++) {
+      ss << BuilidPyInputTypeString1(tuple[i]) << ", ";
+    }
+    ss << ">";
+    auto str = ss.str();
+    str.replace(str.end() - 3, str.end() - 1, "");
+    return str;
+  }
+
+  if (py::isinstance<py::list>(obj)) {
+    std::stringstream ss;
+    ss << "list<";
+    auto list = obj.cast<py::list>();
+    for (size_t i = 0; i < list.size(); i++) {
+      ss << BuilidPyInputTypeString1(list[i]) << ", ";
+    }
+    ss << ">";
+    auto str = ss.str();
+    str.replace(str.end() - 3, str.end() - 1, "");
+    return str;
+  }
+
+  MS_LOG(EXCEPTION) << "Unsupported python type: ";
+}
+
 py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
+  auto inputs = args[2].cast<py::list>();
+  for (size_t i = 0; i < inputs.size(); i++) {
+    py::print(inputs[i]);
+    std::cout << "==============RunOpStub=============" << inputs[i].get_type() << std::endl;
+  }
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args, true);
   SetCallbackForInputTensor(op_run_info);
 
