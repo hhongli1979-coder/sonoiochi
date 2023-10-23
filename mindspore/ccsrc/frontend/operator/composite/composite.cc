@@ -1040,7 +1040,7 @@ FuncGraphPtr GradOperation::GetGrad(const AnfNodePtr &j, const AnfNodePtr &weigh
 
 CNodePtr GradOperation::SetNodeByParameter(const CNodePtr &grad, const FuncGraphPtr &fg) const {
   CNodePtr fv_bprop;
-  if (!weight_value_->isa<AbstractTuple>()) {
+  if (!weight_value_->isa<AbstractSequence>()) {
     auto weight_ref = dyn_cast<abstract::AbstractRefTensor>(weight_value_);
     if (weight_ref != nullptr) {
       auto weight_key = weight_ref->ref_key_value()->cast<RefKeyPtr>();
@@ -1052,16 +1052,16 @@ CNodePtr GradOperation::SetNodeByParameter(const CNodePtr &grad, const FuncGraph
     }
   } else {
     std::vector<AnfNodePtr> params;
-    AbstractTuplePtr weight_tuple = weight_value_->cast<AbstractTuplePtr>();
-    const AbstractBasePtrList &elements = weight_tuple->elements();
+    auto weight_seq = weight_value_->cast<AbstractSequencePtr>();
+    const AbstractBasePtrList &elements = weight_seq->elements();
     params.push_back(NewValueNode(prim::kPrimMakeTuple));
-    for (size_t i = 0; i < weight_tuple->size(); i++) {
+    auto prim = weight_value_->isa<AbstractTuple>() ? prim::kPrimTupleGetItem : prim::kPrimListGetItem;
+    for (size_t i = 0; i < weight_seq->size(); i++) {
       auto weight_ref = dyn_cast<abstract::AbstractRefTensor>(elements[i]);
       if (weight_ref != nullptr) {
         auto weight_key = weight_ref->ref_key_value()->cast<RefKeyPtr>();
         auto param_name = weight_key->value();
-        auto grad_value =
-          fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), grad, NewValueNode(static_cast<int64_t>(i))});
+        auto grad_value = fg->NewCNodeInOrder({NewValueNode(prim), grad, NewValueNode(static_cast<int64_t>(i))});
         fv_bprop = fg->NewCNodeInOrder({NewValueNode(kPrimMakeTuple), NewValueNode(param_name), grad_value});
         params.push_back(fv_bprop);
       } else {
