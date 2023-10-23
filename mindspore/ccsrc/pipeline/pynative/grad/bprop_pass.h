@@ -30,7 +30,6 @@ class AutoGradCellImpl;
 namespace bprop_pass {
 constexpr auto kIsKNode = "is_knode";
 
-void ConvertValueNodeValueToTensor(const AnfNodePtr &din);
 void ConvertMakeTupleInputToDynamicInput(const AnfNodePtr &node, autograd::AutoGradCellImpl *auto_grad_cell_ptr);
 CNodePtr ConvertConstInputToAttr(const CNodePtr &cnode, const std::string &device_target, bool is_dynamic_shape,
                                  bool grad_by_value);
