@@ -23,22 +23,6 @@ namespace kernel {
 namespace pyboost {
 void BiasAdd::CastInput() {}
 
-void BiasAdd::InferOutput(const tensor::TensorPtr &input_x, const tensor::TensorPtr &bias) {
-  auto eval_impl = abstract::GetPrimitiveInferImpl(primitive_);
-  if (!eval_impl.has_value()) {
-    MS_LOG(EXCEPTION) << "Not found infer func for Baddbmm";
-  }
-  std::vector<AbstractBasePtr> input_abs = {input_x->ToAbstract(), bias->ToAbstract()};
-  auto output_abs = eval_impl->InferShapeAndType(nullptr, primitive_, input_abs);
-
-  std::vector<tensor::TensorPtr> outputs;
-  PyBoostUtils::CreateOutputTensor(output_abs, &outputs);
-  if (outputs.empty()) {
-    MS_LOG(EXCEPTION) << "Cannot create output tensor for Baddbmm";
-  }
-  output_ = outputs[0];
-}
-
 tensor::TensorPtr BiasAdd::Call(const tensor::TensorPtr &input_x, const tensor::TensorPtr &bias) {
   // TODO: kernel_mod->launch
   return mindspore::tensor::TensorPtr();
