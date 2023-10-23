@@ -20,7 +20,6 @@
 #include "pipeline/jit/pi_jit/graph_compiler/func_graph_builder.h"
 #include "pipeline/jit/pi_jit/graph_compiler/utils.h"
 #include "include/common/utils/convert_utils_py.h"
-#include "include/common/debug/anf_ir_dump.h"
 #include "ir/func_graph.h"
 #include "pipeline/jit/pi_jit/graph_compiler/parser/byte_code_parser.h"
 #include "pipeline/jit/ps/pipeline.h"
@@ -45,6 +44,25 @@ bool IsValidRunArg(const py::object &obj, bool enable_tuple_broaden) {
   }
   return GraphUtils::IsMutable(obj) || GraphUtils::IsGradForScalar(obj) ||
          (enable_tuple_broaden && GraphUtils::IsTupleCanBroaden(obj));
+}
+
+bool CanbeMutable(const py::object &arg) {
+  if (GraphUtils::IsConst(arg)) {
+    return false;
+  }
+  // not necessary
+  if (GraphUtils::IsMutable(arg)) {
+    return false;
+  }
+  return py::isinstance<py::dict>(arg);
+}
+
+void MarkArgmentMutable(const py::tuple &args) {
+  for (size_t idx = 0; idx < args.size(); idx++) {
+    if (CanbeMutable(args[idx])) {
+      args[idx] = python_adapter::CallPyFn("mindspore.common", "mutable", args[idx]);
+    }
+  }
 }
 
 py::tuple MergeAllArgments(PyObject *args, PyObject *kwargs) {
@@ -77,11 +95,15 @@ py::tuple EliminateSelf(const py::tuple &args, const std::string &name) {
   return args;
 }
 
-py::tuple EliminateInvalidArgs(const py::tuple &args, bool enable_tuple_broaden) {
+py::tuple EliminateInvalidArgs(const py::tuple &args, const PyCodeObject &code, bool enable_tuple_broaden) {
   py::list new_args;
   for (size_t idx = 0; idx < args.size(); idx++) {
     if (IsValidRunArg(args[idx], enable_tuple_broaden)) {
-      new_args.append(args[idx]);
+      if ((idx < (args.size() - 1) || (code.co_flags & CO_VARKEYWORDS) == 0) && py::isinstance<py::dict>(args[idx])) {
+        new_args.append(py::reinterpret_steal<py::tuple>(PyDict_Values(args[idx].ptr())));
+      } else {
+        new_args.append(args[idx]);
+      }
     }
   }
   return py::cast<py::tuple>(new_args);
@@ -123,7 +145,8 @@ CallableGraph Compiler::Compile(const PyFunctionObject &func, const PyFrameObjec
     std::string name = py::cast<std::string>(code->co_name);
     tuple = EliminateSelf(tuple, name);
     tuple = EliminateStubTensor(tuple);
-    tuple = EliminateInvalidArgs(tuple, enable_tuple_broaden);
+    MarkArgmentMutable(tuple);
+    tuple = EliminateInvalidArgs(tuple, *code, enable_tuple_broaden);
     auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
     MS_EXCEPTION_IF_NULL(graph_executor);
     py::object ret = graph_executor->Run(tuple, py::str(phase));
@@ -168,6 +191,7 @@ CallableGraph Compiler::Compile(const PyFunctionObject &func, const PyFrameObjec
   }
   args = ExpandVariableArgs(args, *code);
   args = EliminateSelf(args, name);
+  MarkArgmentMutable(args);
   (void)graph_executor->CompileInner(graph, args, kwargs, phase, true);
 
   return callable;

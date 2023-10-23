@@ -70,7 +70,7 @@ GraphJitConfig::GraphJitConfig() {
   bool_conf[kCompileWithTry - kBoolConf] = false;
   bool_conf[kEnableGuard - kBoolConf] = true;
   bool_conf[kGuardSubRoutine - kBoolConf] = false;
-  bool_conf[kGuardSpecializeScalar - kBoolConf] = false;
+  bool_conf[kGuardSpecializeScalar - kBoolConf] = true;
   bool_conf[kGuardSpecializeContainer - kBoolConf] = false;
   bool_conf[kGuardSpecializeTensor - kBoolConf] = false;
   bool_conf[kPrintGuard - kBoolConf] = false;
