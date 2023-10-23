@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ops/moe_f_f_n.h"
+#include "ops/f_f_n.h"
 #include <string>
 #include <map>
 #include <set>
@@ -42,8 +42,8 @@ void CheckInputsNum(const PrimitivePtr &primitive, const std::vector<AbstractBas
 }
 }  // namespace
 
-MIND_API_OPERATOR_IMPL(MoeFFN, BaseOperator);
-class MoeFFNInfer : public abstract::OpInferBase {
+MIND_API_OPERATOR_IMPL(FFN, BaseOperator);
+class FFNInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
@@ -53,20 +53,23 @@ class MoeFFNInfer : public abstract::OpInferBase {
     auto real_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shape)[kShape];
     (void)CheckAndConvertUtils::CheckInteger("x shape rank", SizeToLong(real_shape.size()), kEqual, kXShapeRank,
                                              primitive->name());
-    auto w1_shape = input_args[kIndex2]->BuildShape();
+    auto w1_shape = input_args[kIndex1]->BuildShape();
     auto real_w1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(w1_shape)[kShape];
     (void)CheckAndConvertUtils::CheckInteger("w1 shape rank", SizeToLong(real_w1_shape.size()), kEqual, kW1ShapeRank,
                                              primitive->name());
 
-    auto bias1_shape = input_args[kIndex3]->BuildShape();
-    auto real_bias1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(bias1_shape)[kShape];
-    (void)CheckAndConvertUtils::CheckInteger("bais1 shape rank", SizeToLong(real_bias1_shape.size()), kEqual,
-                                             kBiasShapeRank, primitive->name());
-
-    auto w2_shape = input_args[kIndex4]->BuildShape();
+    auto w2_shape = input_args[kIndex2]->BuildShape();
     auto real_w2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(w2_shape)[kShape];
     (void)CheckAndConvertUtils::CheckInteger("w2 shape rank", SizeToLong(real_w2_shape.size()), kEqual, kW2ShapeRank,
                                              primitive->name());
+
+    if (input_args.size() > kIndex4) {
+      auto bias1_shape = input_args[kIndex4]->BuildShape();
+      auto real_bias1_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(bias1_shape)[kShape];
+      (void)CheckAndConvertUtils::CheckInteger("bais1 shape rank", SizeToLong(real_bias1_shape.size()), kEqual,
+                                               kBiasShapeRank, primitive->name());
+    }
+
     ShapeVector out_shape = {real_shape[kIndex0], real_shape[kIndex1]};
     return std::make_shared<abstract::Shape>(out_shape);
   }
@@ -81,14 +84,14 @@ class MoeFFNInfer : public abstract::OpInferBase {
     return kFloat16;
   }
 };
-abstract::AbstractBasePtr MoeFFNInferFunc(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                          const std::vector<abstract::AbstractBasePtr> &input_args) {
+abstract::AbstractBasePtr FFNInferFunc(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                       const std::vector<abstract::AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  MoeFFNInfer moe_f_f_n_infer;
-  auto type = moe_f_f_n_infer.InferType(primitive, input_args);
-  auto shape = moe_f_f_n_infer.InferShape(primitive, input_args);
+  FFNInfer f_f_n_infer;
+  auto type = f_f_n_infer.InferType(primitive, input_args);
+  auto shape = f_f_n_infer.InferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);
 }
-REGISTER_PRIMITIVE_OP_INFER_IMPL(MoeFFN, prim::kPrimMoeFFN, MoeFFNInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(FFN, prim::kPrimFFN, FFNInfer, false);
 }  // namespace ops
 }  // namespace mindspore

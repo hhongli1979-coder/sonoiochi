@@ -29,7 +29,29 @@ DECLARE_OP_USE_OUTPUT(KVCacheMgr)
 DECLARE_OP_ADAPTER(FlashAttention)
 DECLARE_OP_USE_OUTPUT(FlashAttention)
 
-DECLARE_OP_ADAPTER(MoeFFN)
-DECLARE_OP_USE_OUTPUT(MoeFFN)
+#include "graph/operator_reg.h"
+#include "graph/operator.h"
+
+/* clang-format off */
+namespace ge {
+REG_OP(FFN)
+  .INPUT(x, TensorType({DT_INT8, DT_FLOAT16}))
+  .INPUT(weight1, TensorType({DT_INT8, DT_FLOAT16}))
+  .INPUT(weight2, TensorType({DT_INT8, DT_FLOAT16}))
+  .OPTIONAL_INPUT(expert_tokens, TensorType({DT_INT64}))
+  .OPTIONAL_INPUT(bias1, TensorType({DT_INT32, DT_FLOAT16}))
+  .OPTIONAL_INPUT(bias2, TensorType({DT_INT32, DT_FLOAT16}))
+  .OPTIONAL_INPUT(scale, TensorType({DT_FLOAT}))
+  .OPTIONAL_INPUT(offset, TensorType({DT_FLOAT}))
+  .OPTIONAL_INPUT(deq_scale1, TensorType({DT_UINT64}))
+  .OPTIONAL_INPUT(deq_scale2, TensorType({DT_UINT64}))
+  .OUTPUT(y, TensorType({DT_INT8, DT_FLOAT16}))
+  .REQUIRED_ATTR(activation, String)
+  .ATTR(inner_precise, Int, 0)
+  .OP_END_FACTORY_REG(FFN);
+}  // namespace ge
+
+DECLARE_OP_ADAPTER(FFN)
+DECLARE_OP_USE_OUTPUT(FFN)
 
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_TRANSFORM_FUSION_OPS_DECLARE_H_

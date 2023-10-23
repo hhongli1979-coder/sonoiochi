@@ -25,21 +25,21 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameMoeFFN = "MoeFFN";
-class MIND_API MoeFFN : public BaseOperator {
+constexpr auto kNameFFN = "FFN";
+class MIND_API FFN : public BaseOperator {
  public:
-  MIND_API_BASE_MEMBER(MoeFFN);
+  MIND_API_BASE_MEMBER(FFN);
   /// \brief Constructor.
-  MoeFFN() : BaseOperator(kNameMoeFFN) {
+  FFN() : BaseOperator(kNameFFN) {
     InitIOName(
-      {"x", "expert_tokens", "weight1", "bias1", "weight2", "bias2", "scale", "offset", "deq_scale1", "deq_scale2"},
+      {"x", "weight1", "weight2", "expert_tokens", "bias1", "bias2", "scale", "offset", "deq_scale1", "deq_scale2"},
       {"y"});
   }
   /// \brief Init.
   void Init() const {}
 };
-MIND_API abstract::AbstractBasePtr MoeFFNInferFunc(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                   const std::vector<abstract::AbstractBasePtr> &input_args);
+MIND_API abstract::AbstractBasePtr FFNInferFunc(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
