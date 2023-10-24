@@ -89,8 +89,8 @@ class CodeGenerator {
 
   bool IsCodeChanged() const { return code_changed_; }
   auto &GetGlobals() { return used_globals_; }
-  int getNcells() const { return cell2arg_.size(); }
-  int getNfrees() const { return closure_.size(); }
+  int GetNcells() const { return cell2arg_.size(); }
+  int GetNfrees() const { return closure_.size(); }
 
   // NOTE: if break graph, do this in CutoffBytecodesIfGraphBreak
   // return true if must be interpret these code
@@ -98,20 +98,20 @@ class CodeGenerator {
 
   // NOTE: graph inputs will passed by globals for mindspore
   // should produce guard for mindspore
-  static std::string getGraphInputsKey(const ValueNode *v);
+  static std::string GetGraphInputsKey(const ValueNode *v);
 
   /**
    * use list to generate code info, update co_co_names, co_consts, so LOAD_CONST node and LOAD_GLOBAL node
    * must has value. will optimize list, e.g delete NOP, delete jump to next instruction
    * return used globals
    **/
-  static py::object generateCode(const AbstractNodeList &list, Code *);
+  static py::object GenerateCode(const AbstractNodeList &list, Code *);
 
   // debug function
   static void Print(const AbstractNode *list_beg, const char *marker_info);
 
   // alloc id to code object
-  static void setId(Code *c) {
+  static void SetId(Code *c) {
     static int id = 0;
     char buf[16];
     snprintf(buf, sizeof(buf), "%d_", id++);
@@ -125,25 +125,25 @@ class CodeGenerator {
    * fix local index after inlined function
    * return true if should insert this InstrNode
    **/
-  bool fixInstr(Graph *, InstrNode *, int local_off);
+  bool FixInstr(Graph *, InstrNode *, int local_off);
 
-  void inlineCall(CallNode *, int local_off);
+  void InlineCall(CallNode *, int local_off);
 
   // generate graph to instrs list
-  void processGraph(Graph *, int local_off = 0);
+  void ProcessGraph(Graph *, int local_off = 0);
 
-  void pushInstr(InstrNode *n) {
-    n->getPres().clear();
-    n->setNext(nullptr);
+  void PushInstr(InstrNode *n) {
+    n->GetPres().clear();
+    n->SetNext(nullptr);
     instrs_.push_back(n);
   }
 
   InstrNode *NewInstr(int op, int arg = 0) { return alloc_.NewInstrNode(op, arg); }
 
   // NOTE: will modify node->marker_ for link jump node
-  AbstractNodeList copyInstrList(const AbstractNodeList &instrs);
+  AbstractNodeList CopyInstrList(const AbstractNodeList &instrs);
 
-  int addClosure(const py::object &o) {
+  int AddClosure(const py::object &o) {
     auto pos = closure_.find(o.ptr());
     if (pos != closure_.end()) {
       return pos->second;
@@ -155,40 +155,40 @@ class CodeGenerator {
 
   // break graph actions
 
-  void breakAtUnsupportedOperation(InstrNode *, const FrameStates &f);
-  void breakAtIf(InstrNode *, const FrameStates &);
-  bool breakAtInterpretBlocks(InstrNode *, const FrameStates &f, bool is_loop);
+  void BreakAtUnsupportedOperation(InstrNode *, const FrameStates &f);
+  void BreakAtIf(InstrNode *, const FrameStates &);
+  bool BreakAtInterpretBlocks(InstrNode *, const FrameStates &f, bool is_loop);
 
   // return make function bytecodes, generate code object for LOAD_CONST instruction node
   AbstractNodeList GenerateMakeFunc(Code *ccode, const std::set<int> &freevars, JitCompileResults::State);
 
   // copy instruction node and rewrite local index, cell index, add load actions for inputs and outputs
-  AbstractNodeList generateNewInstrs(const AbstractNodeList &list, int in_stack, int out_stack,
+  AbstractNodeList GenerateNewInstrs(const AbstractNodeList &list, int in_stack, int out_stack,
                                      const std::set<int> &inputs, const std::set<int> &output,
                                      const std::set<int> &visit_cells, Code *ccode);
 
   // return unpack operations, container = [stack1, stakc2,...,local1, local3,...]
   // assume container is top of stack
-  AbstractNodeList unpackToStackAndLocal(int tmp_local, int stack, const std::set<int> &locals);
+  AbstractNodeList UnpackToStackAndLocal(int tmp_local, int stack, const std::set<int> &locals);
 
   // return call operations bytecodes
-  AbstractNodeList callSubList(const AbstractNodeList &list, int in_stack, int out_stack, const std::set<int> &inputs,
+  AbstractNodeList CallSubList(const AbstractNodeList &list, int in_stack, int out_stack, const std::set<int> &inputs,
                                const std::set<int> &output, const std::set<int> &deletes,
                                const std::set<int> &visit_cells, JitCompileResults::State t);
 
   // return call operations bytecodes, not outputs and end with return
-  AbstractNodeList callSubListWithReturn(const AbstractNodeList &list, int stack_off, const FrameStates &f);
+  AbstractNodeList CallSubListWithReturn(const AbstractNodeList &list, int stack_off, const FrameStates &f);
 
-  // special version of callSubList, will handle mindspore unsupported operation
+  // special version of CallSubList, will handle mindspore unsupported operation
   // return call action bytecodes
-  AbstractNodeList reshapeCapturedBytecodes(const FrameStates &last_frame, const std::set<int> &outputs,
+  AbstractNodeList ReshapeCapturedBytecodes(const FrameStates &last_frame, const std::set<int> &outputs,
                                             ValueNode *ret = nullptr);
 
   // NOTE: use ValueNode::marker_ as usage count
-  bool loadValue(std::unordered_map<ValueNode *, int> *local_map, ValueNode *n, AbstractNodeList *res, bool = true);
-  void buildValue(std::unordered_map<ValueNode *, int> *local_map, ValueNode *n, int order, AbstractNodeList *res);
+  bool LoadValue(std::unordered_map<ValueNode *, int> *local_map, ValueNode *n, AbstractNodeList *res, bool = true);
+  void BuildValue(std::unordered_map<ValueNode *, int> *local_map, ValueNode *n, int order, AbstractNodeList *res);
 
-  AbstractNodeList buildValues(std::unordered_map<ValueNode *, int> *local_map, const std::vector<ValueNode *> &);
+  AbstractNodeList BuildValues(std::unordered_map<ValueNode *, int> *local_map, const std::vector<ValueNode *> &);
 
   void BuildGraphParameters(std::unordered_map<ValueNode *, int> *graph_local_map,
                             std::unordered_map<ValueNode *, int> *interpret_local_map,
@@ -196,7 +196,7 @@ class CodeGenerator {
                             int *code_flag);
 
   // build mindspore operation
-  AbstractNodeList reshapeGraphBytecodes(std::unordered_map<ValueNode *, int> *graph_local_map,
+  AbstractNodeList ReshapeGraphBytecodes(std::unordered_map<ValueNode *, int> *graph_local_map,
                                          std::unordered_map<ValueNode *, int> *interpret_local_map,
                                          std::unordered_map<ValueNode *, int> *graph_outputs);
 

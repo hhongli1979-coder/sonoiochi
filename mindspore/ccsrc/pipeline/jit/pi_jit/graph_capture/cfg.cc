@@ -40,7 +40,7 @@ std::string NameRelatedInstr::Dump(const std::string &prefix) const { return thi
 
 void Block::AddNode(AbstractNode *n) {
   nodes_.push_back(n);
-  n->setGraph(this->GetGraph());
+  n->SetGraph(this->GetGraph());
   n->SetBlock(this);
 }
 

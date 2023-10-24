@@ -54,15 +54,15 @@ class AbstractNode {
     return true;
   }
 
-  Type getType() const { return type_; }
-  std::vector<AbstractNode *> &getPres() { return pre_; }
-  void addPre(AbstractNode *n) { pre_.push_back(n); }
-  AbstractNode *getNext() const { return next_; }
-  void setNext(AbstractNode *v) { next_ = v; }
-  AbstractNode *getJump() const { return jump_; }
-  void setJump(AbstractNode *v) { jump_ = v; }
+  Type GetType() const { return type_; }
+  std::vector<AbstractNode *> &GetPres() { return pre_; }
+  void AddPre(AbstractNode *n) { pre_.push_back(n); }
+  AbstractNode *GetNext() const { return next_; }
+  void SetNext(AbstractNode *v) { next_ = v; }
+  AbstractNode *GetJump() const { return jump_; }
+  void SetJump(AbstractNode *v) { jump_ = v; }
   Graph *GetGraph() const { return owner_; }
-  void setGraph(Graph *g) { owner_ = g; }
+  void SetGraph(Graph *g) { owner_ = g; }
   virtual std::string to_str() const;
 
   Block *GetBlock() { return block_; }
@@ -83,14 +83,14 @@ class InstrNode : public AbstractNode {
  public:
   InstrNode(int op, int arg) : AbstractNode(kInstr), op_(op), arg_(arg) {}
   virtual ~InstrNode() {}
-  int getOpcode() const { return op_; }
-  int getOparg() const { return arg_; }
-  int getLineNo() const { return line_; }
-  void setOparg(int arg) { this->arg_ = arg; }
-  void setOpcode(int op) { this->op_ = op; }
-  void setLineNo(int l) { this->line_ = l; }
-  void setName(const char *n) { name_ = n ? n : ""; }
-  const char *getName() const { return name_.c_str(); }
+  int GetOpcode() const { return op_; }
+  int GetOparg() const { return arg_; }
+  int GetLineNo() const { return line_; }
+  void SetOparg(int arg) { this->arg_ = arg; }
+  void SetOpcode(int op) { this->op_ = op; }
+  void SetLineNo(int l) { this->line_ = l; }
+  void SetName(const char *n) { name_ = n ? n : ""; }
+  const char *GetName() const { return name_.c_str(); }
   std::string to_str() const override;
 
   int bci() const { return bci_; }
@@ -118,11 +118,11 @@ class ValueNode : public InstrNode {
   std::vector<ValueNode *> &getInputs() { return inputs_; }
   const std::vector<ValueNode *> &getInputs() const { return inputs_; }
   ValueNode *input(int i) const { return inputs_[i]; }
-  void addInput(ValueNode *v) { inputs_.push_back(v); }
-  void clearInputs() { inputs_.clear(); }
+  void AddInput(ValueNode *v) { inputs_.push_back(v); }
+  void ClearInputs() { inputs_.clear(); }
 
-  void setVobj(AObject *vobj) { vobj_ = vobj; }
-  const auto &getVobj() const { return vobj_; }
+  void SetVobj(AObject *vobj) { vobj_ = vobj; }
+  const auto &GetVobj() const { return vobj_; }
 
   void store_attr(const char *nam, ValueNode *v) { attr_ = true; }
   void del_attr(const char *nam) {}
@@ -130,7 +130,7 @@ class ValueNode : public InstrNode {
 
   void store_subscr(ValueNode *sub, ValueNode *v) { subscr_ = true; }
   void del_subscr(ValueNode *sub) {}
-  AObject *binary_subscr(ValueNode *sub) { return (!subscr_ && vobj_) ? vobj_->GetItem(sub->getVobj()) : nullptr; }
+  AObject *binary_subscr(ValueNode *sub) { return (!subscr_ && vobj_) ? vobj_->GetItem(sub->GetVobj()) : nullptr; }
 
   MergeNode *GetOutput(int i) const { return outputs_[i]; }
   void SetOutput(int i, MergeNode *n) { outputs_[i] = n; }
@@ -157,14 +157,14 @@ class ValueNode : public InstrNode {
 class CellVarNode : public ValueNode {
  public:
   explicit CellVarNode(Type t) : ValueNode(t, nullptr, -1, CO_CELL_NOT_AN_ARG), val_(nullptr) {}
-  void setFromParam(int i) { setOparg(i); }
-  int getFromParam() const { return getOparg(); }
-  void setIndex(int i) { return setOpcode(i); }
-  int getIndex() const { return getOpcode(); }
-  auto getValue() const { return val_; }
-  void setValue(ValueNode *v) { val_ = v; }
-  const auto &getCellOper() const { return cell_oper_; }
-  void addCellOper(InstrNode *i) { cell_oper_.push_back(i); }
+  void SetFromParam(int i) { SetOparg(i); }
+  int GetFromParam() const { return GetOparg(); }
+  void SetIndex(int i) { return SetOpcode(i); }
+  int GetIndex() const { return GetOpcode(); }
+  auto GetValue() const { return val_; }
+  void SetValue(ValueNode *v) { val_ = v; }
+  const auto &GetCellOper() const { return cell_oper_; }
+  void AddCellOper(InstrNode *i) { cell_oper_.push_back(i); }
   virtual ~CellVarNode() {}
   std::string to_str() const override;
 
@@ -186,15 +186,15 @@ class CallNode : public ValueNode {
       : ValueNode(Call, nullptr, opcode, oparg, inputs), sub_graph_(nullptr), extra_oper_(nullptr), stack_size_(0) {}
   virtual ~CallNode() {}
 
-  Graph *getSubGraph() const { return sub_graph_; }
-  void setSubGraph(Graph *n) { sub_graph_ = n; }
-  InstrNode *getExtraOper() const { return extra_oper_; }
-  void setExtraOper(InstrNode *root) { extra_oper_ = root; }
-  void setStackSize(int i) { stack_size_ = i; }
-  int getStackSize() const { return stack_size_; }
+  Graph *GetSubGraph() const { return sub_graph_; }
+  void SetSubGraph(Graph *n) { sub_graph_ = n; }
+  InstrNode *GetExtraOper() const { return extra_oper_; }
+  void SetExtraOper(InstrNode *root) { extra_oper_ = root; }
+  void SetStackSize(int i) { stack_size_ = i; }
+  int GetStackSize() const { return stack_size_; }
   std::string to_str() const override;
-  void setInlineReason(InlineReason r) { reason_ = r; }
-  InlineReason getInlineReason() { return reason_; }
+  void SetInlineReason(InlineReason r) { reason_ = r; }
+  InlineReason GetInlineReason() { return reason_; }
 
   void AddParam(ValueNode *p) { params_.push_back(p); }
   const auto &GetParams() const { return params_; }

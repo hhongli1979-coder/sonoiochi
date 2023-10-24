@@ -29,7 +29,7 @@ static bool IsRepeatWithoutSideEffect(ValueNode *v, bool repeat_attr_item_access
 
 static bool CheckBuildTupleRepeatable(ValueNode *value, bool repeat_attr_item_access) {
   for (auto i : value->getInputs()) {
-    if (i->getOpcode() == BUILD_TUPLE || !IsRepeatWithoutSideEffect(i, repeat_attr_item_access)) {
+    if (i->GetOpcode() == BUILD_TUPLE || !IsRepeatWithoutSideEffect(i, repeat_attr_item_access)) {
       return false;
     }
   }
@@ -38,7 +38,7 @@ static bool CheckBuildTupleRepeatable(ValueNode *value, bool repeat_attr_item_ac
 
 static bool CheckBuildSliceRepeatable(const std::vector<ValueNode *> &inputs, bool repeat_attr_item_access) {
   for (auto i : inputs) {
-    if (i->getOpcode() != LOAD_CONST) {
+    if (i->GetOpcode() != LOAD_CONST) {
       return false;
     }
   }
@@ -50,7 +50,7 @@ static bool IsRepeatWithoutSideEffect(ValueNode *v, bool repeat_attr_item_access
   if (IsNonLocalValue(v)) {
     return true;
   }
-  int op = v->getOpcode();
+  int op = v->GetOpcode();
   if ((op == LOAD_ATTR || op == BINARY_SUBSCR) && repeat_attr_item_access) {
     return true;
   }
@@ -96,7 +96,7 @@ bool GraphAnalyzer::ProduceInterpretValue(ValueNode *v) {
 }
 
 bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
-  int op = v->getOpcode();
+  int op = v->GetOpcode();
   bool repeat_op = Config().GetBoolConfig(GraphJitConfig::kEnableOptimizeForAttrItem);
   bool attr_access = op == LOAD_ATTR || op == BINARY_SUBSCR;
   if (attr_access && (!repeat_op || !v->GetBlock() || v->GetBlock()->HasAttrSideEffect())) {
@@ -105,8 +105,8 @@ bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
     return false;
   }
 
-  if (Utils::IsCallOp(v->getOpcode())) {
-    AObject *f = v->input(0)->getVobj();
+  if (Utils::IsCallOp(v->GetOpcode())) {
+    AObject *f = v->input(0)->GetVobj();
     if (f == nullptr) {
       return false;
     }
@@ -125,7 +125,7 @@ bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
     bool produced_in_graph = values.find(i) != values.end() || IsNonLocalValue(i);
     MS_EXCEPTION_IF_CHECK_FAIL(produced_in_graph || locals.find(i) != locals.end(),
                                "check values order, all input must be generate before this value " + i->to_str());
-    AObject::Type type = i->getVobj() ? i->getVobj()->GetType() : AObject::kTypeAnyValue;
+    AObject::Type type = i->GetVobj() ? i->GetVobj()->GetType() : AObject::kTypeAnyValue;
     if (type == AObject::kTypeAnyValue) {
       // don't pass unknown object to graph
       return false;
@@ -150,11 +150,11 @@ void GraphAnalyzer::AddToEscaped(ValueNode *v) {
 
 bool GraphAnalyzer::TryToCapture(AbstractNode *n) {
   ValueNode *v = static_cast<ValueNode *>(n);
-  AObject *o = v->getVobj();
+  AObject *o = v->GetVobj();
   if (IsNonLocalValue(v)) {
     return true;
   }
-  if (Utils::IsMsUnsupported(v->getOpcode()) || !v->IsMindsporeSupportedOperation()) {
+  if (Utils::IsMsUnsupported(v->GetOpcode()) || !v->IsMindsporeSupportedOperation()) {
     // if mindspore unsupported, must be interpret
   } else if (AddToCaptured(v)) {
     return true;
@@ -181,27 +181,27 @@ bool GraphAnalyzer::TryToCapture(AbstractNode *n) {
 
 bool GraphAnalyzer::AnalyzeCall(CallNode *call_node) {
   Graph *g = call_node->GetGraph();
-  if (call_node->getInlineReason() == InlineReason::kInline ||
-      call_node->getInlineReason() == InlineReason::kInlinePartial) {
+  if (call_node->GetInlineReason() == InlineReason::kInline ||
+      call_node->GetInlineReason() == InlineReason::kInlinePartial) {
     for (ValueNode *i : call_node->GetParams()) {
       TryToCapture(i);  // first captured
       i->set_bci(-1);
     }
-    if (!AnalyzeRecursive(call_node->getSubGraph())) {
-      g->stopTraceAt(call_node->bci(), call_node->getSubGraph()->GetStopTraceReason());
+    if (!AnalyzeRecursive(call_node->GetSubGraph())) {
+      g->StopTraceAt(call_node->bci(), call_node->GetSubGraph()->GetStopTraceReason());
       return false;
     }
     return true;
   }
   // class build in graph if it's life cycle only in graph
-  g->stopTraceAt(call_node->bci(), call_node->getSubGraph()->GetStopTraceReason());
+  g->StopTraceAt(call_node->bci(), call_node->GetSubGraph()->GetStopTraceReason());
   return false;
 }
 
 bool GraphAnalyzer::AnalyzeBlock(Block *b) {
   auto stop_trace = b->GetGraph()->GetStopTraceAt();
   for (auto n : b->GetNodes()) {
-    if (n->getType() == AbstractNode::Call && (reinterpret_cast<CallNode *>(n))->getSubGraph()) {
+    if (n->GetType() == AbstractNode::Call && (reinterpret_cast<CallNode *>(n))->GetSubGraph()) {
       if (!AnalyzeCall(reinterpret_cast<CallNode *>(n))) {
         return false;
       }
@@ -211,7 +211,7 @@ bool GraphAnalyzer::AnalyzeBlock(Block *b) {
       return false;
     }
     if (!TryToCapture(n)) {
-      b->GetGraph()->stopTraceAt((reinterpret_cast<InstrNode *>(n))->bci(),
+      b->GetGraph()->StopTraceAt((reinterpret_cast<InstrNode *>(n))->bci(),
                                  StopTraceReason::kStopTraceDataDependsOnGraphOut);
       return false;
     }
@@ -244,15 +244,15 @@ bool GraphAnalyzer::AnalyzeRecursive(Graph *g) {
   } while (true);
   // break at unsupported bytecode
   if (stop_trace && stop_trace->bci() <= b->instrs().back().bci()) {
-    if (Utils::IsIfJump(stop_trace->getOpcode()) &&
+    if (Utils::IsIfJump(stop_trace->GetOpcode()) &&
         g->GetStopTraceReason() != StopTraceReason::kStopTraceLoop_Unsupported) {
-      g->stopTraceAt(stop_trace->bci(), StopTraceReason::kStopTraceIf_Unsupported);
+      g->StopTraceAt(stop_trace->bci(), StopTraceReason::kStopTraceIf_Unsupported);
     }
     return false;
   }
   // break at branch
   if (b && (b->GetJumpBB() || b->GetFallBB()) && !b->is_loop_head()) {
-    g->stopTraceAt(b->instrs().back().bci(), StopTraceReason::kStopTraceIf_Unsupported);
+    g->StopTraceAt(b->instrs().back().bci(), StopTraceReason::kStopTraceIf_Unsupported);
     return false;
   }
   return true;
@@ -286,8 +286,8 @@ void GraphAnalyzer::Analyze() {
 bool GraphAnalyzer::HasTensorOperation() const {
   bool has_tensor_cal = false;
   for (auto i : info_.captured_locals.values) {
-    AObject *value = i->getVobj();
-    int op = i->getOpcode();
+    AObject *value = i->GetVobj();
+    int op = i->GetOpcode();
     if (Utils::IsCallOp(op)) {
       return true;
     }

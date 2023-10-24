@@ -109,25 +109,25 @@ class Graph {
 
   void Init();
   const std::map<int, Instr *> &instr_map() const { return instrs_; }
-  const std::vector<InstrNode *> &getInstrs() const { return instr_nodes_; }
-  void setInstr(int bci, InstrNode *n) { instr_nodes_[bci] = (n); }
-  void addInstr(InstrNode *n) { instr_nodes_.push_back(n); }
+  const std::vector<InstrNode *> &GetInstrs() const { return instr_nodes_; }
+  void SetInstr(int bci, InstrNode *n) { instr_nodes_[bci] = (n); }
+  void AddInstr(InstrNode *n) { instr_nodes_.push_back(n); }
   Block *GetBlockByBci(int bci) const;
 
-  void setRetVal(ValueNode *v) { ret_val_ = v; }
-  ValueNode *getRetVal() const { return ret_val_; }
-  PyCodeObject *getCodeObj() const { return reinterpret_cast<PyCodeObject *>(co_.ptr()); }
+  void SetRetVal(ValueNode *v) { ret_val_ = v; }
+  ValueNode *GetRetVal() const { return ret_val_; }
+  PyCodeObject *GetCodeObj() const { return reinterpret_cast<PyCodeObject *>(co_.ptr()); }
   const py::object &GetGlobals() const { return f_globals_; }
 
-  void stopTraceAt(int bci, StopTraceReason reason) { stop_trace_info_ = {bci, reason}; }
+  void StopTraceAt(int bci, StopTraceReason reason) { stop_trace_info_ = {bci, reason}; }
   auto GetStopTraceAt() const { return stop_trace_info_.bci == -1 ? nullptr : instr_nodes_[stop_trace_info_.bci]; }
-  bool getLoopInfo() const { return stop_trace_info_.reason == StopTraceReason::kStopTraceLoop_Unsupported; }
+  bool GetLoopInfo() const { return stop_trace_info_.reason == StopTraceReason::kStopTraceLoop_Unsupported; }
   StopTraceReason GetStopTraceReason() const { return stop_trace_info_.reason; }
-  const FrameStates &getLastFrame() const { return GetFrame(stop_trace_info_.bci); }
-  const char *getModuleName() const { return module_name_; }
+  const FrameStates &GetLastFrame() const { return GetFrame(stop_trace_info_.bci); }
+  const char *GetModuleName() const { return module_name_; }
 
-  int getNlocals() const { return co_.ptr() ? reinterpret_cast<PyCodeObject *>(co_.ptr())->co_nlocals + 1 : 0; }
-  int getExtraLocalIndex() const { return co_.ptr() ? reinterpret_cast<PyCodeObject *>(co_.ptr())->co_nlocals : 0; }
+  int GetNlocals() const { return co_.ptr() ? reinterpret_cast<PyCodeObject *>(co_.ptr())->co_nlocals + 1 : 0; }
+  int GetExtraLocalIndex() const { return co_.ptr() ? reinterpret_cast<PyCodeObject *>(co_.ptr())->co_nlocals : 0; }
 
   int GetStackSize() const;
   auto &GetCFG() { return cfg_; }
