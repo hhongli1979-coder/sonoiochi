@@ -126,6 +126,7 @@ static const std::unordered_set<PrimitivePtr> kNNACLToOpsInfer = {
   prim::kPrimLogGrad,
   prim::kPrimMaximumGrad,
   prim::kPrimMinimumGrad,
+  prim::kPrimMulGrad,
   prim::kPrimNegGrad,
   prim::kPrimRsqrtGrad,
   prim::kPrimSqrtGrad,

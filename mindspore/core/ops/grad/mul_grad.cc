@@ -17,11 +17,39 @@
 #include "ops/grad/mul_grad.h"
 #include "mindapi/src/helper.h"
 #include "ops/primitive_c.h"
+#include "ops/math_ops.h"
+#include "ops/op_name.h"
 #include "utils/log_adapter.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "utils/check_convert_utils.h"
+#include "ops/grad/elewise_grad_infer_shape.h"
 
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(MulGrad, BaseOperator);
-REGISTER_PRIMITIVE_C(kNameMulGrad, MulGrad);
+
+class MulGradInferBase : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(primitive);
+    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, kSize3,
+                                             primitive->name());
+    MS_EXCEPTION_IF_NULL(input_args[1]);
+    MS_EXCEPTION_IF_NULL(input_args[2]);
+    return std::make_shared<abstract::TupleShape>(
+      std::vector<abstract::BaseShapePtr>{input_args[1]->BuildShape(), input_args[2]->BuildShape()});
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(primitive);
+    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, kSize3,
+                                             primitive->name());
+    MS_EXCEPTION_IF_NULL(input_args[0]);
+    return std::make_shared<Tuple>(std::vector<TypePtr>(2, input_args[0]->BuildType()));
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(MulGrad, prim::kPrimMulGrad, MulGradInferBase, false);
 }  // namespace ops
 }  // namespace mindspore

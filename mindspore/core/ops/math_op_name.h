@@ -34,6 +34,7 @@ constexpr auto kSubOpName = "Sub";
 constexpr auto kMedianOpName = "Median";
 constexpr auto kMedianGradOpName = "MedianGrad";
 constexpr auto kMulOpName = "Mul";
+constexpr auto kMulGradOpName = "MulGrad";
 constexpr auto kMulNoNanOpName = "MulNoNan";
 constexpr auto kACosOpName = "ACos";
 constexpr auto kACosGradOpName = "ACosGrad";

@@ -18,11 +18,33 @@
 
 #include "mindapi/src/helper.h"
 #include "ops/primitive_c.h"
+#include "ops/math_ops.h"
+#include "ops/op_name.h"
 #include "utils/log_adapter.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "utils/check_convert_utils.h"
+#include "ops/grad/elewise_grad_infer_shape.h"
 
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(NegGrad, BaseOperator);
-REGISTER_PRIMITIVE_C(kNameNegGrad, NegGrad);
+
+class NegGradInferBase : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    return ElewiseGradInferShape(primitive, input_args);
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(primitive);
+    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, kSize1,
+                                             primitive->name());
+    MS_EXCEPTION_IF_NULL(input_args[0]);
+    return input_args[0]->BuildType();
+  }
+};
+
+REGISTER_PRIMITIVE_OP_INFER_IMPL(NegGrad, prim::kPrimNegGrad, NegGradInferBase, false);
 }  // namespace ops
 }  // namespace mindspore
