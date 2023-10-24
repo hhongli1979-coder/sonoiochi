@@ -305,6 +305,7 @@ bool ParseAttrDefaultValue(const std::string &type, const std::string &value, nl
 
 std::string TbeJsonCreator::GetCoreType(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
+
   std::string core_type;
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   if (kernel_info != nullptr && kernel_info->select_kernel_build_info() != nullptr) {
