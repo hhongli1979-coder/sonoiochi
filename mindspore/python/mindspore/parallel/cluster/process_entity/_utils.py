@@ -51,17 +51,18 @@ def _is_local_ip(ip_address):
                     return True
     return False
 
-def _send_scale_num(url, scale_num):
+def _send_scale_num(url, is_scale_in, scale_num):
     """
     Send an HTTP request to a specified URL, informing scale_num.
 
     """
     try:
-        response = requests.post(url, data={"scale_num": scale_num}, timeout=100)
+        session = requests.Session()
+        session.trust_env = False
+        response = session.post(url, json={"is-scale-in": is_scale_in, "scale-num": scale_num}, timeout=30)
         response.raise_for_status()
         response_data = response.json()
-        response_bool = bool(response_data)
-        return response_bool
+        return response_data
     except requests.exceptions.RequestException:
         return None
 
@@ -71,12 +72,11 @@ def _get_status_and_params(url):
 
     """
     try:
-        response = requests.get(url, timeout=100)
+        session = requests.Session()
+        session.trust_env = False
+        response = session.get(url, timeout=10)
         response.raise_for_status()
         response_data = response.json()
-        network_changed = response_data.get("network_changed")
-        total_nodes = response_data.get("total_nodes")
-        local_nodes = response_data.get("local_nodes")
-        return network_changed, total_nodes, local_nodes
+        return response_data
     except requests.exceptions.RequestException:
         return None

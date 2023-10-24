@@ -198,6 +198,7 @@ setup(
     entry_points={
         'console_scripts': [
             'cache_admin=mindspore.dataset.engine.cache_admin:main',
+            'msrun=mindspore.parallel.cluster._run:main',
         ],
     },
     python_requires='>=3.7',

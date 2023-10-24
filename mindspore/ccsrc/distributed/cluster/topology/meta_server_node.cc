@@ -33,6 +33,13 @@ namespace mindspore {
 namespace distributed {
 namespace cluster {
 namespace topology {
+
+using ps::core::HttpMessageHandler;
+using ps::core::HttpServer;
+using ps::core::OnRequestReceive;
+using ps::core::RequestProcessResult;
+using ps::core::RequestProcessResultCode;
+
 // The keys for the persisted metadata of compute node states.
 constexpr char kComputeNodeStates[] = "compute_node_states";
 constexpr char kNodeId[] = "node_id";
@@ -56,6 +63,9 @@ bool MetaServerNode::Initialize() {
 
   // Init the TCP server.
   RETURN_IF_FALSE_WITH_LOG(InitTCPServer(), "Failed to create the TCP server.");
+
+  // Init the HTTP server.
+  RETURN_IF_FALSE_WITH_LOG(InitElasticHTTPServer(), "Failed to create the HTTP server.");
 
   // The meta server node is restarted and the metadata of cluster needs to be recovered.
   if (recovery::IsEnableRecovery()) {
@@ -98,6 +108,17 @@ bool MetaServerNode::Finalize(bool force) {
     if (topo_monitor_.joinable()) {
       topo_monitor_.join();
     }
+
+    // Stop the HTTP server
+    MS_LOG(INFO) << "Scheduler stop https server.";
+    if (!http_server_->Stop()) {
+      MS_LOG(WARNING) << "Scheduler stop https server failed.";
+    }
+    // Stop the elastic restfull thread.
+    if (restful_thread_ != nullptr && restful_thread_->joinable()) {
+      restful_thread_->join();
+    }
+
     if (force) {
       MS_LOG(INFO) << "The meta server node is forced to finalized.";
     }
@@ -400,6 +421,125 @@ MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const messag
   return response.release();
 }
 
+RequestProcessResult MetaServerNode::CheckAndSetLocalNodeNum(const std::string &host, int32_t scale_num,
+                                                             bool *host_existed) {
+  RequestProcessResult result(RequestProcessResultCode::kSuccess);
+  if ((each_host_node_num_.find(host) != each_host_node_num_.end() && (each_host_node_num_[host] > 0))) {
+    MS_LOG(INFO) << "The " << host << " can be find in the host map.";
+    *host_existed = true;
+    if ((each_host_node_num_[host] + scale_num) < 0) {
+      ERROR_STATUS(result, RequestProcessResultCode::kInvalidInputs, "Host existed, but illegal scale_num value.");
+      return result;
+    }
+    each_host_node_num_[host] += scale_num;
+  } else {
+    *host_existed = false;
+    if (scale_num < 0) {
+      ERROR_STATUS(result, RequestProcessResultCode::kInvalidInputs, "New host, but illegal scale_num value.");
+      return result;
+    }
+    each_host_node_num_[host] = scale_num;
+    MS_LOG(INFO) << "The " << host << "'s node num have set to " << scale_num << ".";
+  }
+  return result;
+}
+
+RequestProcessResult MetaServerNode::GetLocalNodeNum(const std::string &host, size_t *local_node_num) {
+  RequestProcessResult result(RequestProcessResultCode::kSuccess);
+  if (each_host_node_num_.find(host) == each_host_node_num_.end()) {
+    ERROR_STATUS(result, RequestProcessResultCode::kInvalidInputs, "Host existed, but illegal scale_num value.");
+    return result;
+  }
+  *local_node_num = each_host_node_num_[host];
+  return result;
+}
+
+void MetaServerNode::ProcessScaleRequestForElastic(const std::shared_ptr<HttpMessageHandler> &resp) {
+  MS_LOG(INFO) << "Receive the elastic post request from " << resp->GetClientIp() << ".";
+  MS_EXCEPTION_IF_NULL(resp);
+  RequestProcessResult status(RequestProcessResultCode::kSuccess);
+  status = resp->ParsePostMessageToJson();
+  if (status != RequestProcessResultCode::kSuccess) {
+    resp->ErrorResponse(HTTP_BADREQUEST, status);
+    return;
+  }
+
+  bool host_existed = false;
+
+  if ((state_for_elastic_ == ElasticState::kListening) || (state_for_elastic_ == ElasticState::kWaitingScale)) {
+    uint32_t is_scale_in = 0;
+    status = resp->ParseValueFromKey("is-scale-in", &is_scale_in);
+    if (status != RequestProcessResultCode::kSuccess) {
+      resp->ErrorResponse(HTTP_BADREQUEST, status);
+      return;
+    }
+    uint32_t scale_num = 0;
+    status = resp->ParseValueFromKey("scale-num", &scale_num);
+    if (status != RequestProcessResultCode::kSuccess) {
+      resp->ErrorResponse(HTTP_BADREQUEST, status);
+      return;
+    }
+
+    if (is_scale_in) {
+      scale_num = -scale_num;
+    }
+
+    std::unique_lock<std::shared_mutex> lock(elastic_mutex_);
+    status = MetaServerNode::CheckAndSetLocalNodeNum(resp->GetClientIp(), scale_num, &host_existed);
+    if (status != RequestProcessResultCode::kSuccess) {
+      resp->ErrorResponse(HTTP_BADREQUEST, status);
+      return;
+    }
+
+    // The HTTP server have got the scale request and is waiting the true scale.
+    if (state_for_elastic_ == ElasticState::kListening) {
+      state_for_elastic_ = ElasticState::kWaitingScale;
+    }
+
+    total_node_num_for_elastic_ += scale_num;
+    MS_LOG(INFO) << "After scale out, the total node num:" << total_node_num_for_elastic_;
+  }
+  nlohmann::json js;
+  js["host-existed"] = host_existed;
+  js["elastic-state"] = static_cast<int>(state_for_elastic_);
+  resp->AddRespString(js.dump());
+  resp->AddRespHeadParam("Content-Type", "application/json");
+
+  resp->SetRespCode(HTTP_OK);
+  resp->SendResponse();
+}
+
+void MetaServerNode::ProcessListenStateForElastic(const std::shared_ptr<HttpMessageHandler> &resp) {
+  MS_LOG(INFO) << "Receive the elastic get request.";
+  MS_EXCEPTION_IF_NULL(resp);
+  RequestProcessResult status(RequestProcessResultCode::kSuccess);
+  size_t local_node_num = 0;
+  if ((state_for_elastic_ == ElasticState::kListening) || (state_for_elastic_ == ElasticState::kWaitingScale) ||
+      (state_for_elastic_ == ElasticState::kScaling)) {
+    std::shared_lock<std::shared_mutex> lock(elastic_mutex_);
+
+    if (state_for_elastic_ == ElasticState::kWaitingScale) {
+      // If get the first listen request, the state change to scaling.
+      state_for_elastic_ = ElasticState::kScaling;
+    }
+    status = MetaServerNode::GetLocalNodeNum(resp->GetClientIp(), &local_node_num);
+    if (status != RequestProcessResultCode::kSuccess) {
+      resp->ErrorResponse(HTTP_BADREQUEST, status);
+      return;
+    }
+  }
+
+  nlohmann::json js;
+  js["elastic-state"] = static_cast<int>(state_for_elastic_);
+  js["total-node-num"] = total_node_num_for_elastic_;
+  js["local-node-num"] = local_node_num;
+  resp->AddRespString(js.dump());
+  resp->AddRespHeadParam("Content-Type", "application/json");
+
+  resp->SetRespCode(HTTP_OK);
+  resp->SendResponse();
+}
+
 void MetaServerNode::UpdateTopoState() {
   try {
     while (enable_monitor_) {
@@ -475,6 +615,9 @@ bool MetaServerNode::TransitionToInitialized() {
     }
     topo_state_ = TopoState::kInitialized;
     MS_LOG(INFO) << "The cluster topology has been constructed successfully.";
+    // The HTTP can start waiting the request.
+    state_for_elastic_ = ElasticState::kListening;
+    total_node_num_for_elastic_ = SizeToUint(total_node_num_);
     return true;
   }
   return false;
@@ -482,14 +625,13 @@ bool MetaServerNode::TransitionToInitialized() {
 
 void MetaServerNode::AssignPortRange() {
   MS_LOG(DEBUG) << "Start assigning port range for nodes...";
-  std::unordered_map<std::string, uint32_t> each_host_node_num;
   std::unordered_map<std::string, uint32_t> node_index_map;
+  std::unique_lock<std::shared_mutex> lock(elastic_mutex_);
   // Assign computing graph nodes' port range according to their hosts.
   for (const auto &n : nodes_) {
     std::string node_id = n.first;
     const auto &node_info = n.second;
-
-    uint32_t &host_node_num = each_host_node_num[node_info->host_name];
+    uint32_t &host_node_num = each_host_node_num_[node_info->host_ip];
     node_index_map[node_info->node_id] = host_node_num;
     host_node_num++;
   }
@@ -499,7 +641,7 @@ void MetaServerNode::AssignPortRange() {
     std::string node_id = n.first;
     const auto &node_info = n.second;
     uint32_t node_index = node_index_map[node_id];
-    uint32_t each_node_range = kNodePortRangeNum / each_host_node_num[node_info->host_name];
+    uint32_t each_node_range = kNodePortRangeNum / each_host_node_num_[node_info->host_ip];
     uint32_t min_port = kStartPort + each_node_range * node_index;
     uint32_t max_port = min_port + each_node_range - 1;
     PortRange range;
@@ -668,6 +810,41 @@ bool MetaServerNode::RegisterMessageHandler(
   message_handlers_[name] = handler;
   return true;
 }
+
+void MetaServerNode::RegisterElasticRequestHandle() {
+  OnRequestReceive request_post =
+    std::bind(&MetaServerNode::ProcessScaleRequestForElastic, this, std::placeholders::_1);
+  request_url_handlers_["/scalerequest"] = request_post;
+
+  OnRequestReceive request_get = std::bind(&MetaServerNode::ProcessListenStateForElastic, this, std::placeholders::_1);
+  request_url_handlers_["/listenstate"] = request_get;
+}
+
+bool MetaServerNode::InitElasticHTTPServer() {
+  MS_LOG(INFO) << "Scheduler start https server.";
+
+  http_server_ = std::make_shared<HttpServer>(meta_server_addr_.ip, meta_server_addr_.port + 2, 10);
+  MS_EXCEPTION_IF_NULL(http_server_);
+
+  MetaServerNode::RegisterElasticRequestHandle();
+
+  for (auto &url_handler : request_url_handlers_) {
+    http_server_->RegisterRoute(url_handler.first, &url_handler.second);
+  }
+
+  if (!http_server_->InitServer()) {
+    MS_LOG(EXCEPTION) << "The scheduler init http server failed.";
+  }
+
+  if (!http_server_->Start()) {
+    MS_LOG(EXCEPTION) << "The scheduler start http server failed.";
+  }
+  restful_thread_ = std::make_unique<std::thread>([&]() { http_server_->Wait(); });
+  MS_EXCEPTION_IF_NULL(restful_thread_);
+
+  return true;
+}
+
 }  // namespace topology
 }  // namespace cluster
 }  // namespace distributed

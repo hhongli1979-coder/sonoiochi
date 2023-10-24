@@ -26,12 +26,21 @@
 #include "include/backend/distributed/rpc/tcp/tcp_server.h"
 #include "distributed/recovery/configuration.h"
 #include "include/backend/distributed/cluster/topology/node_base.h"
+#include "ps/core/communicator/http_request_handler.h"
+#include "ps/core/communicator/http_server.h"
 
 namespace mindspore {
 namespace distributed {
 namespace cluster {
 namespace topology {
-// Indicates the state of compute graph node.
+
+using ps::core::HttpMessageHandler;
+using ps::core::HttpServer;
+using ps::core::OnRequestReceive;
+using ps::core::RequestProcessResult;
+using ps::core::RequestProcessResultCode;
+
+// Indicates the state of  cluster elastic.
 enum class NodeState {
   // This node is newly created and unauthenticated.
   kNew = 0,
@@ -44,6 +53,21 @@ enum class NodeState {
 
   // This node has timed out because there's no heartbeat message after `kNodeTimeout`.
   kTimeout
+};
+
+// Indicates the state of compute graph node.
+enum class ElasticState {
+  // Netwarking,
+  kInitializing = 0,
+
+  //  Initialized and waiting request, if there are no scale request, the state will keep on kListening.
+  kListening,
+
+  //  Received the scale request, and wait for the heartbeat request to start the true scale.
+  kWaitingScale,
+
+  // Received the heartbeat request and start to scale.
+  kScaling
 };
 
 // Record the state of the compute graph node.
@@ -140,6 +164,8 @@ class MetaServerNode : public NodeBase {
                           uint64_t node_timeout = kDefaultNodeTimeout)
       : NodeBase(node_id, role),
         total_node_num_(node_num),
+        total_node_num_for_elastic_(0),
+        state_for_elastic_(ElasticState::kInitializing),
         abnormal_node_num_(0),
         enable_monitor_(true),
         node_timeout_(node_timeout) {}
@@ -149,6 +175,7 @@ class MetaServerNode : public NodeBase {
   bool Initialized() override;
 
   bool Finalize(bool force = false) override;
+  bool FinalizeWithOutElastic(bool force = false);
 
   // Get the current topology state.
   TopoState TopologyState() const;
@@ -163,6 +190,9 @@ class MetaServerNode : public NodeBase {
  private:
   // Create and init the tcp server.
   bool InitTCPServer();
+
+  // Create, init and start the elastic HTTP server.
+  bool InitElasticHTTPServer();
 
   // Handle the message received by the tcp server.
   MessageBase *const HandleMessage(MessageBase *const message);
@@ -183,6 +213,19 @@ class MetaServerNode : public NodeBase {
 
   // Gather all the hostname of registered compute graph nodes.
   MessageBase *const ProcessGetHostNames(MessageBase *const message);
+
+  // for elastic
+  void RegisterElasticRequestHandle();
+
+  // for elastic
+  void ProcessScaleRequestForElastic(const std::shared_ptr<HttpMessageHandler> &resp);
+
+  // for elastic
+  void ProcessListenStateForElastic(const std::shared_ptr<HttpMessageHandler> &resp);
+
+  RequestProcessResult CheckAndSetLocalNodeNum(const std::string &host, int32_t scale_num, bool *host_existed);
+
+  RequestProcessResult GetLocalNodeNum(const std::string &host, size_t *local_node_num);
 
   // Maintain the state which is type of `TopoState` of this cluster topology.
   void UpdateTopoState();
@@ -212,6 +255,10 @@ class MetaServerNode : public NodeBase {
   // The TCP server is used to process messages sent from compute graph nodes.
   std::unique_ptr<rpc::TCPServer> tcp_server_;
 
+  // The HTTP server is used to process request from manager
+  std::shared_ptr<HttpServer> http_server_;
+  std::unique_ptr<std::thread> restful_thread_;
+
   // All the handlers for compute graph node's system messages processing.
   // The `system` means the built-in messages used for cluster topology construction.
   std::map<MessageName, MessageHandler> system_msg_handlers_;
@@ -220,6 +267,9 @@ class MetaServerNode : public NodeBase {
   // The `user-defined` means that this kind of message is user defined and has customized message handler.
   std::map<std::string, std::shared_ptr<std::function<std::string(const std::string &)>>> message_handlers_;
 
+  // Callbacks for elastic.
+  std::unordered_map<std::string, OnRequestReceive> request_url_handlers_;
+
   // Stores the registered compute graph nodes.
   std::map<std::string, std::shared_ptr<NodeInfo>> nodes_;
 
@@ -227,6 +277,17 @@ class MetaServerNode : public NodeBase {
 
   // The total legal number of compute graph nodes.
   size_t total_node_num_;
+
+  //  The total number of compute graph nodes for next dynamic networking.
+  uint32_t total_node_num_for_elastic_;
+
+  // Maintain the state of the elastic.
+  ElasticState state_for_elastic_;
+
+  //  Record the number of nodes corresponding to each host.
+  std::unordered_map<std::string, uint32_t> each_host_node_num_;
+
+  mutable std::shared_mutex elastic_mutex_;
 
   // The total number of abnormal(eg. timeout) compute graph nodes.
   size_t abnormal_node_num_;
