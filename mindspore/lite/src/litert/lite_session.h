@@ -245,6 +245,7 @@ class MS_API LiteSession {
   int is_infershape_{RET_ERROR};
   bool is_control_flow_ = false;
   bool keep_model_buf_ = false;
+  bool use_provider_kernel_ = false;
   std::unique_ptr<SchedulerCb> sched_cb_;
   std::shared_ptr<Delegate> delegate_ = nullptr;
   int delegate_device_type_ = -1;  // -1: not specified; 0: CPU; 1: GPU; 2: NPU

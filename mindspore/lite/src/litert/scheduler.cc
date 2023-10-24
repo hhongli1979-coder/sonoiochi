@@ -1170,6 +1170,7 @@ kernel::KernelExec *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
   kernel::KernelExec *kernel = nullptr;
   auto status = FindProviderKernel(in_tensors, out_tensors, node, data_type, &kernel);
   if (status == RET_OK && kernel != nullptr) {
+    *use_provider_kernel_ = true;
     return kernel;
   }
   MS_ASSERT(!node->output_indices_.empty());

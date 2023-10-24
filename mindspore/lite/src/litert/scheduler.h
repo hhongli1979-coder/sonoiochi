@@ -39,7 +39,7 @@ class Scheduler {
  public:
   Scheduler(InnerContext *ctx, const mindspore::Context *ms_ctx, Model *src_model, std::vector<Tensor *> *src_tensors,
             std::vector<Tensor *> *input_tensors, std::vector<Tensor *> *output_tensors, bool is_train_session,
-            int *is_infershape, bool *is_control_flow, bool *infer_along_running,
+            int *is_infershape, bool *is_control_flow, bool *infer_along_running, bool *use_provider_kernel,
             std::map<std::string, TypeId> *executions, std::shared_ptr<Delegate> delegate = nullptr,
             int delegate_device_type = -1)
       : context_(ctx),
@@ -52,6 +52,7 @@ class Scheduler {
         is_control_flow_(is_control_flow),
         infer_along_running_(infer_along_running),
         is_infershape_(is_infershape),
+        use_provider_kernel_(use_provider_kernel),
         delegate_(delegate),
         delegate_device_type_(delegate_device_type),
         execution_plan_(executions) {}
@@ -161,6 +162,7 @@ class Scheduler {
   bool *is_control_flow_ = nullptr;
   bool *infer_along_running_ = nullptr;
   int *is_infershape_ = nullptr;
+  bool *use_provider_kernel_ = nullptr;
   std::unique_ptr<SchedulerCb> sched_cb_;
   std::map<kernel::Kernel *, const schema::Primitive *> primitives_;
   std::shared_ptr<Delegate> delegate_ = nullptr;
