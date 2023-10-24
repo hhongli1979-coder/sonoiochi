@@ -23,7 +23,7 @@
 namespace mindspore::lite {
 NPUOp *NPUPassUtils::CreateNchw2NhwcOp(const std::vector<mindspore::MSTensor> &in_tensors,
                                        const std::vector<mindspore::MSTensor> &out_tensors, const std::string &name) {
-  std::vector<int> perm = {0, 2, 3, 1};
+  std::vector<int64_t> perm = {0, 2, 3, 1};
   auto npu_op = new (std::nothrow) TransposeNPUOp(in_tensors, out_tensors, perm, name);
   if (npu_op == nullptr) {
     MS_LOG(ERROR) << "New Nchw2Nhwc NPUOp failed.";
@@ -34,7 +34,7 @@ NPUOp *NPUPassUtils::CreateNchw2NhwcOp(const std::vector<mindspore::MSTensor> &i
 
 NPUOp *NPUPassUtils::CreateNhwc2NchwOp(const std::vector<mindspore::MSTensor> &in_tensors,
                                        const std::vector<mindspore::MSTensor> &out_tensors, const std::string &name) {
-  std::vector<int> perm = {0, 3, 1, 2};
+  std::vector<int64_t> perm = {0, 3, 1, 2};
   auto npu_op = new (std::nothrow) TransposeNPUOp(in_tensors, out_tensors, perm, name);
   if (npu_op == nullptr) {
     MS_LOG(ERROR) << "New Nhwc2Nchw NPUOp failed.";

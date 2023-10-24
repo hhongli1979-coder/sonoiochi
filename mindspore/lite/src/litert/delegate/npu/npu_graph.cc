@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -139,6 +139,24 @@ int NPUGraph::FindValidSubgraphInOps(std::queue<NPUOp *> *valid_in_ops, std::que
       continue;
     }
     if (cur_op->type() == schema::PrimitiveType_Transpose) {
+      /*
+       * For NPU, this is hiai::op::Permute.
+       * And this NPU op only change the shape of input, but in MindSpore,
+       * the format of input also should be changed in some condition, which can not be achieved in this NPU op.
+       * */
+      auto transpose_op = reinterpret_cast<TransposeNPUOp *>(cur_op);
+      if (transpose_op == nullptr) {
+        MS_LOG(ERROR) << "Node is not Transpose.";
+        return RET_ERROR;
+      }
+      auto perm = transpose_op->GetPerm();
+      std::vector<int> perm_nhwc2nchw = {0, 3, 1, 2};
+      std::vector<int> perm_nchw2nhwc = {0, 2, 3, 1};
+      if (perm != perm_nhwc2nchw && perm != perm_nchw2nhwc) {
+        // Not Change format, use NPU op.
+        valid_in_ops->push(cur_op);
+        continue;
+      }
       auto transpose_kernel = CreateNPUTransposeKernel(cur_op);
       if (transpose_kernel == nullptr) {
         MS_LOG(DEBUG) << "New NPU transpose kernel failed.";

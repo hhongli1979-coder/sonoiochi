@@ -22,6 +22,63 @@
 namespace mindspore::lite {
 constexpr int ARITHMETIC_INPUT_NUM = 2;
 constexpr int MAX_HW_SIZE = 1664;
+
+bool ArithmeticNPUOp::BroadCastInput(const std::vector<int64_t> &in_shape, std::vector<int64_t> *in_shape_broadcast) {
+  switch (in_shape.size()) {
+    case DIMENSION_0D:
+      *in_shape_broadcast = {1, 1, 1, 1};
+      break;
+    case DIMENSION_1D:
+      *in_shape_broadcast = {1, in_shape[0], 1, 1};
+      break;
+    case DIMENSION_2D:
+      *in_shape_broadcast = {1, in_shape[0], in_shape[1], 1};
+      break;
+    case DIMENSION_3D:
+      *in_shape_broadcast = {1, in_shape[0], in_shape[1], in_shape[2]};
+      break;
+    case DIMENSION_4D:
+      *in_shape_broadcast = in_shape;
+      break;
+    default:
+      MS_LOG(ERROR) << "Invalid in_shape: " << in_shape << " to be broadcast.";
+      return false;
+  }
+  return true;
+}
+
+bool ArithmeticNPUOp::IsAddFusionSupport(const std::vector<int64_t> &in_shape_0,
+                                         const std::vector<int64_t> &in_shape_1) {
+  /*
+   * Inputs shape rules from HIAI api.
+   * 1. The input shape can be 1D - 4D.
+   *   1D: 1 element is added to the front and 2 elements are added in the back.
+   *       For example, 5 is padded into 1,5,1,1.
+   *   2D: 1 element is added to the front and back.
+   *       For example, 5,5 is padded into 1,5,5,1.
+   *   3D: 1 element is added to the front.
+   *       For example, 5,5,5 is padded into 1,5,5,5.
+   * 2. For the two inputs, the corresponding dimensions must have the same value, or one of the is 1.
+   * */
+  std::vector<int64_t> in_shape_broadcast_0;
+  std::vector<int64_t> in_shape_broadcast_1;
+  if (!BroadCastInput(in_shape_0, &in_shape_broadcast_0) || !BroadCastInput(in_shape_1, &in_shape_broadcast_1)) {
+    MS_LOG(WARNING) << "AddNpuOp only supports input with dimension from 0 to 4.";
+    return false;
+  }
+  if (in_shape_broadcast_0.size() != in_shape_broadcast_1.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < in_shape_broadcast_0.size(); ++i) {
+    if ((in_shape_broadcast_0[i] != in_shape_broadcast_1[i]) &&
+        (in_shape_broadcast_0[i] != 1 && in_shape_broadcast_1[i] != 1)) {
+      MS_LOG(WARNING) << "AddNpuOp does not support tow inputs with shape: " << in_shape_0 << " and " << in_shape_1;
+      return false;
+    }
+  }
+  return true;
+}
+
 int ArithmeticNPUOp::IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                                const std::vector<mindspore::MSTensor> &out_tensors) {
   CHECK_LESS_RETURN(in_tensors.size(), ARITHMETIC_INPUT_NUM);
@@ -42,6 +99,9 @@ int ArithmeticNPUOp::IsSupport(const schema::Primitive *primitive, const std::ve
         return RET_NOT_SUPPORT;
       }
     }
+  } else if (type_ == schema::PrimitiveType_AddFusion && !IsAddFusionSupport(in_shape_0, in_shape_1)) {
+    MS_LOG(WARNING) << "Op[" << name_ << "] does not support Npu op Add.";
+    return RET_NOT_SUPPORT;
   } else {
     if (in_shape_0.size() != 0 && in_shape_1.size() != 0 && in_shape_0.size() != in_shape_1.size()) {
       MS_LOG(WARNING) << name_
@@ -252,12 +312,45 @@ ge::Operator *ArithmeticNPUOp::GetNPUOp() {
 int ArithmeticNPUOp::HandleAxisAndConstantInputs(std::vector<mindspore::MSTensor *> *all_tensors) {
   for (size_t i = 0; i < inputs_.size(); i++) {
     auto in_tensor = inputs_.at(i);
-    if (!in_tensor.IsConst() || in_tensor.Shape().size() != DIMENSION_4D) {
+    if (!in_tensor.IsConst()) {
       continue;
     }
     auto shape = in_tensor.Shape();
-    CHECK_LESS_RETURN(shape.size(), DIMENSION_4D);
-    auto new_shape = {shape.at(NHWC_N), shape.at(NHWC_C), shape.at(NHWC_H), shape.at(NHWC_W)};
+    std::vector<int64_t> new_shape;
+    if (type_ == schema::PrimitiveType_AddFusion) {
+      std::vector<int64_t> broadcast_shape;
+      if (!BroadCastInput(shape, &broadcast_shape)) {
+        MS_LOG(ERROR) << "Invalid shape for node: " << name_;
+        return RET_ERROR;
+      }
+      new_shape = {broadcast_shape.at(NHWC_N), broadcast_shape.at(NHWC_C), broadcast_shape.at(NHWC_H),
+                   broadcast_shape.at(NHWC_W)};
+      switch (shape.size()) {
+        case DIMENSION_0D:
+        case DIMENSION_1D:
+          new_shape = {broadcast_shape.at(NHWC_H)};
+          break;
+        case DIMENSION_2D:
+          new_shape = {broadcast_shape.at(NHWC_H), broadcast_shape.at(NHWC_W)};
+          break;
+        case DIMENSION_3D:
+          new_shape = {broadcast_shape.at(NHWC_C), broadcast_shape.at(NHWC_H), broadcast_shape.at(NHWC_W)};
+          break;
+        case DIMENSION_4D:
+          new_shape = {broadcast_shape.at(NHWC_N), broadcast_shape.at(NHWC_C), broadcast_shape.at(NHWC_H),
+                       broadcast_shape.at(NHWC_W)};
+          break;
+        default:
+          MS_LOG(ERROR) << "AddNpuOp does not supports input with dimension: " << shape.size();
+          return RET_ERROR;
+      }
+    } else {
+      if (shape.size() != DIMENSION_4D) {
+        continue;
+      }
+      CHECK_LESS_RETURN(shape.size(), DIMENSION_4D);
+      new_shape = {shape.at(NHWC_N), shape.at(NHWC_C), shape.at(NHWC_H), shape.at(NHWC_W)};
+    }
     auto nh2nc_tensor =
       mindspore::MSTensor::CreateTensor(in_tensor.Name() + "_nh2nc", in_tensor.DataType(), new_shape, nullptr, 0);
     if (nh2nc_tensor == nullptr) {
@@ -268,7 +361,8 @@ int ArithmeticNPUOp::HandleAxisAndConstantInputs(std::vector<mindspore::MSTensor
     MS_CHECK_TRUE_RET(dst_data != nullptr, RET_ERROR);
     // transpose dst_data to nchw.
     CHECK_NULL_RETURN(in_tensor.Data());
-    PackNHWCToNCHWFp32(in_tensor.MutableData(), dst_data, shape[NHWC_N], shape[NHWC_H] * shape[NHWC_W], shape[NHWC_C]);
+    PackNHWCToNCHWFp32(in_tensor.MutableData(), dst_data, new_shape[NHWC_N], new_shape[NHWC_H] * new_shape[NHWC_W],
+                       new_shape[NHWC_C]);
     nh2nc_tensor->SetFormat(NCHW);
     inputs_.at(i) = *nh2nc_tensor;
     all_tensors->push_back(nh2nc_tensor);

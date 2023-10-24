@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,15 +45,30 @@ class MatMulNPUOp : public NPUOp {
   int SetActivation(const ge::Operator *input);
 
  private:
+  bool IsMatMulSupport(const schema::Primitive *primitive);
+
+  bool IsBatchMatMulSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors);
+
+  void BroadCastInputsToSameDimension();
+
+  hiai::op::Const *CreateConstNPUOpWithBroadCast(const MSTensor &in_tensor,
+                                                 const std::vector<int64_t> &broadcast_shape);
+
+ private:
   bool has_bias_ = false;
   bool use_batch_matmul_ = false;
   ge::Operator *actual_matmul_ = nullptr;
   hiai::op::BatchMatMul *batch_matmul_ = nullptr;
   hiai::op::MatMul *matmul_ = nullptr;
+  hiai::op::Const *const_input_ = nullptr;
   hiai::op::Add *add_op_ = nullptr;
   hiai::op::Const *bias_ = nullptr;
   hiai::op::Activation *act_op_ = nullptr;
   schema::ActivationType act_type_ = schema::ActivationType_NO_ACTIVATION;
+  std::vector<int64_t> x1_shape_{};
+  std::vector<int64_t> x2_shape_{};
+  std::vector<int64_t> broadcast_x1_shape_{};
+  std::vector<int64_t> broadcast_x2_shape_{};
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_DELEGATE_NPU_OP_MATMUL_NPU_H_

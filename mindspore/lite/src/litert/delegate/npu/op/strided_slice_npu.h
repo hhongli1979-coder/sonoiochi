@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,9 +52,20 @@ class StridedSliceNPUOp : public NPUOp {
   int HandleAxisAndConstantInputs(std::vector<mindspore::MSTensor *> *all_tensors) override;
 
  private:
+  hiai::op::Const *CreateConstNPUOp(const std::vector<int> &data_vec, const std::string &name);
+
+  bool CreateConstNPUOpsWithAxes(const std::vector<MSTensor> &in_tensors);
+
+ private:
+  std::vector<int64_t> x_shape_{};
   hiai::op::StridedSlice *strided_slice_ = nullptr;
   hiai::op::CastT *in_cast_ = nullptr;
   hiai::op::CastT *out_cast_ = nullptr;
+  hiai::op::Const *begin_ = nullptr;
+  hiai::op::Const *end_ = nullptr;
+  hiai::op::Const *strides_ = nullptr;
+  std::vector<int> axes_{};
+  bool axes_is_continuous_ = true;
   bool need_cast_ = false;
   int begins_mask_ = 0;
   int ends_mask_ = 0;

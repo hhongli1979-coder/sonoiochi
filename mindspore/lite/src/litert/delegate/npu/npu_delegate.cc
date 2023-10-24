@@ -55,6 +55,10 @@
 #include "src/litert/delegate/npu/op/flatten_npu.h"
 #include "src/litert/delegate/npu/op/broadcast_to_npu.h"
 #include "src/litert/delegate/npu/op/unpack_npu.h"
+#include "src/litert/delegate/npu/op/layer_norm_npu.h"
+#include "src/litert/delegate/npu/op/glu_npu.h"
+#include "src/litert/delegate/npu/op/prelu_npu.h"
+#include "src/litert/delegate/npu/op/power_npu.h"
 #include "src/litert/delegate/npu/npu_graph.h"
 #include "src/litert/delegate/delegate_utils.h"
 #include "src/litert/delegate/npu/pass/npu_transform_pass.h"
@@ -193,6 +197,10 @@ Status NPUDelegate::Init() {
     {schema::PrimitiveType_Flatten, GetNPUOp<FlattenNPUOp>},
     {schema::PrimitiveType_BroadcastTo, GetNPUOp<BroadcastToNPUOp>},
     {schema::PrimitiveType_Unstack, GetNPUOp<UnpackNPUOp>},
+    {schema::PrimitiveType_LayerNormFusion, GetNPUOp<LayerNormNPUOp>},
+    {schema::PrimitiveType_GLU, GetNPUOp<GluNPUOp>},
+    {schema::PrimitiveType_PReLUFusion, GetNPUOp<PReLuNPUOp>},
+    {schema::PrimitiveType_PowFusion, GetNPUOp<PowerNPUOp>},
   };
   return mindspore::kSuccess;
 }

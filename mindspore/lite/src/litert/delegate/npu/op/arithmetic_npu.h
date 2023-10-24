@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -50,6 +50,8 @@ class ArithmeticNPUOp : public NPUOp {
   int HandleAxisAndConstantInputs(std::vector<mindspore::MSTensor *> *all_tensors) override;
 
  private:
+  bool IsAddFusionSupport(const std::vector<int64_t> &in_shape_0, const std::vector<int64_t> &in_shape_1);
+  bool BroadCastInput(const std::vector<int64_t> &in_shape, std::vector<int64_t> *in_shape_broadcast);
   int SetActivation();
   schema::ActivationType act_type_ = schema::ActivationType_NO_ACTIVATION;
   ge::Operator *op_ = nullptr;
