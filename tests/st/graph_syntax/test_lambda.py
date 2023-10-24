@@ -16,6 +16,11 @@
 import os
 import pytest
 import mindspore as ms
+import mindspore.nn as nn
+from mindspore import context
+
+context.set_context(mode=context.GRAPH_MODE)
+
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
@@ -27,6 +32,7 @@ def test_map_lambda_with_fv():
     Expectation: No exception.
     """
     os.environ['MS_DEV_PRE_LIFT'] = '1'
+
     @ms.jit()
     def map_lambda_with_fv(x, y, z):
         number_add = lambda x, y: x + y + z
@@ -35,3 +41,73 @@ def test_map_lambda_with_fv():
     res = map_lambda_with_fv(1, 5, 9)
     del os.environ['MS_DEV_PRE_LIFT']
     assert res == (15,)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_lambda_in_net_init():
+    """
+    Feature: Support lambda in net __init__.
+    Description: Support lambda in net __init__.
+    Expectation: No exception.
+    """
+
+    class LambdaNet(nn.Cell):
+        def __init__(self, combine_fn=lambda x: x + 1):
+            super(LambdaNet, self).__init__()
+            self.combine_fn = combine_fn
+
+        def construct(self, x):
+            return self.combine_fn(x)
+
+    net = LambdaNet()
+    out = net(4)
+    assert out == 5
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_lambda_in_net_init_no_default():
+    """
+    Feature: Support lambda in net __init__.
+    Description: Support lambda in net __init__.
+    Expectation: No exception.
+    """
+
+    class LambdaNet(nn.Cell):
+        def __init__(self, lambda_input1=lambda x: (x + 1)):
+            super(LambdaNet, self).__init__()
+            self.combine_fn = lambda_input1
+
+        def construct(self, x):
+            return self.combine_fn(x)
+
+    net = LambdaNet(lambda x: (x + 2))
+    out = net(4)
+    assert out == 6
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_lambda_in_net_init_twice():
+    """
+    Feature: Support lambda in net __init__.
+    Description: Support lambda in net __init__.
+    Expectation: No exception.
+    """
+
+    class LambdaNet(nn.Cell):
+        def __init__(self, lambda_input1=lambda x: (x + 1), lambda_input2=lambda x: (x + 2)):
+            super(LambdaNet, self).__init__()
+            self.combine_fn = lambda_input1
+            self.combine_fn2 = lambda_input2
+
+        def construct(self, x):
+            return self.combine_fn(x) + self.combine_fn2(x)
+
+    net = LambdaNet()
+    out = net(4)
+    assert out == 11
