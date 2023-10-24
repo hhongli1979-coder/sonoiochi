@@ -36,9 +36,11 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/graph_util/node_info.h"
 #include "utils/parallel_node_check.h"
-
 namespace mindspore {
 namespace parallel {
+int64_t fw_start_idx = 2;
+int64_t fw_end_idx = 3;
+
 const std::set<PrimitivePtr> END_NODE_BLACK_LIST = {
   prim::kPrimDepend,    prim::kPrimTupleGetItem, prim::kPrimAdd,    prim::kPrimSoftmaxCrossEntropyWithLogits,
   prim::kPrimMakeTuple, prim::kPrimUpdateState,  prim::kPrimReshape};
@@ -84,7 +86,6 @@ bool CompFuncBySegAscending(const AnfNodePtr &node1, const AnfNodePtr &node2) {
       MS_EXCEPTION_IF_NULL(seg);
       return GetValue<int64_t>(seg);
     };
-
     if (get_value_func(node1) != get_value_func(node2)) {
       return get_value_func(node1) < get_value_func(node2);
     }
@@ -103,7 +104,6 @@ bool CompFuncBySegDescending(const AnfNodePtr &node1, const AnfNodePtr &node2) {
       MS_EXCEPTION_IF_NULL(seg);
       return GetValue<int64_t>(seg);
     };
-
     if (get_value_func(node1) != get_value_func(node2)) {
       return get_value_func(node1) > get_value_func(node2);
     }
@@ -191,18 +191,18 @@ void ReorderForFoldPipelineForward(const std::vector<PipelinePair> &pair_vector,
 
   auto stage_num = g_device_manager->stage_num();
   auto stage_id = g_device_manager->stage_id();
-  *start_of_forward = pair_vector[2].first[0];
-  for (size_t i = 1; i < pair_vector[2].first.size(); ++i) {
+  *start_of_forward = pair_vector[fw_start_idx].first[0];
+  for (size_t i = 1; i < pair_vector[fw_start_idx].first.size(); ++i) {
     auto prior_node_begin = pair_vector[3].first[i - 1];
     auto prior_node_end = pair_vector[3].second[i - 1];
     auto post_node_begin = pair_vector[2].first[i];
     auto post_node_end = pair_vector[2].second[i];
-    if (IsFirstStage() && (i > (size_t)micro_max)) {
+    if (IsFirstStage() && (i > static_cast<size_t>(micro_max))) {
       auto receive_node = post_node_begin;
       post_node_begin = FindNodeFirstUser(root, post_node_begin);
 
       MS_EXCEPTION_IF_NULL(post_node_begin);
-      auto insert_idx = i - (micro_max + 1) + (stage_num - 1);
+      auto insert_idx = static_cast<int64_t>(i) - (micro_max + 1) + (stage_num - 1);
       auto send_node_begin = pair_vector[3].first[insert_idx];
       auto send_node_end = pair_vector[3].second[insert_idx];
       InsertDepend(post_node_end, send_node_begin, manager, root);
@@ -212,12 +212,12 @@ void ReorderForFoldPipelineForward(const std::vector<PipelinePair> &pair_vector,
 
       InsertDepend(before_send_node, receive_node, manager, root);
     }
-    if (enable_1f1b && ComputeLastSegForwardEndIdx(pair_vector[2], i, micro_max, stage_num, stage_id)) {
+    if (enable_1f1b && ComputeLastSegForwardEndIdx(pair_vector[fw_start_idx], i, micro_max, stage_num, stage_id)) {
       continue;
     }
 
     InsertDepend(prior_node_end, post_node_begin, manager, root);
-    *end_of_forward = pair_vector[3].second[i];
+    *end_of_forward = pair_vector[fw_end_idx].second[i];
   }
   (*end_of_forward)->cast<CNodePtr>()->AddPrimalAttr(FORWARD_END, MakeValue(true));
   (*end_of_forward)->cast<CNodePtr>()->AddPrimalAttr(SEGMENT_MAX, MakeValue(seg_max));
@@ -275,12 +275,12 @@ void ReorderForBackwardLastSeg(const std::vector<PipelinePair> &pair_vector, con
   if (micro_max + 1 > cur_stage_fwd_max_idx) {
     for (size_t i = LongToSize(cur_stage_fwd_max_idx); i < LongToSize(micro_max + 1); ++i) {
       if (!IsLastStage()) {
-        auto prior_node1 = pair_vector[3].second[last_seg_index + i];
+        auto prior_node1 = pair_vector[3].second[last_seg_index + static_cast<int64_t>(i)];
         auto post_node1 = pair_vector[0].first[LongToSize(SizeToLong(i) - cur_stage_fwd_max_idx + 1)];
         InsertDepend(prior_node1, post_node1, manager, root);
       }
       std::shared_ptr<AnfNode> post_node2;
-      post_node2 = FindNodeFirstUser(root, pair_vector[2].first[last_seg_index + i]);
+      post_node2 = FindNodeFirstUser(root, pair_vector[fw_start_idx].first[last_seg_index + i]);
       auto prior_node2 = pair_vector[1].second[LongToSize(SizeToLong(i) - cur_stage_fwd_max_idx)];
       InsertDepend(prior_node2, post_node2, manager, root);
     }
@@ -301,9 +301,9 @@ void ReorderForBackwardLastSeg(const std::vector<PipelinePair> &pair_vector, con
   if (!IsLastStage()) {
     std::shared_ptr<AnfNode> prior_node5;
     if ((micro_max + 1 > cur_stage_fwd_max_idx)) {
-      prior_node5 = pair_vector[3].second[LongToSize(last_seg_index + cur_stage_fwd_max_idx - 1)];
+      prior_node5 = pair_vector[fw_end_idx].second[LongToSize(last_seg_index + cur_stage_fwd_max_idx - 1)];
     } else {
-      prior_node5 = pair_vector[3].second[LongToSize(last_seg_index + micro_max)];
+      prior_node5 = pair_vector[fw_end_idx].second[LongToSize(last_seg_index + micro_max)];
     }
     auto post_node5 = pair_vector[0].first[0];
     InsertDepend(prior_node5, post_node5, manager, root);
@@ -322,7 +322,7 @@ void ReorderForBackwardOtherSeg(const PipelinePair &backward_start_pair, const P
                                 int64_t micro_max, int64_t stage_num, const FuncGraphPtr &root) {
   MS_EXCEPTION_IF_NULL(root);
   auto manager = root->manager();
-  for (size_t i = micro_max + 1; i < backward_start_pair.first.size(); ++i) {
+  for (size_t i = static_cast<size_t>(micro_max) + 1; i < backward_start_pair.first.size(); ++i) {
     auto prior_node_begin = backward_end_pair.first[i - 1];
     auto prior_node_end = backward_end_pair.second[i - 1];
     auto post_node_begin = backward_start_pair.first[i];
@@ -409,7 +409,7 @@ void ReorderForFoldPipelineBackward(const std::vector<PipelinePair> &pair_vector
     if (IsLastStage() && (i > (size_t)micro_max)) {
       auto receive_node = post_node_begin;
       post_node_begin = FindNodeFirstUser(root, post_node_begin);
-      auto insert_idx = i - (micro_max + 1) + (stage_num - 1);
+      auto insert_idx = static_cast<int64_t>(i) - (micro_max + 1) + (stage_num - 1);
       auto send_node_begin = pair_vector[1].first[insert_idx];
       auto send_node_end = pair_vector[1].second[insert_idx];
 
@@ -524,7 +524,8 @@ void FoldPipelineReorder(const FuncGraphPtr &root) {
           InsertDepend(pre_end_of_backward, start_of_forward, root->manager(), root);
         }
         pre_end_of_backward = end_of_backward;
-        ReorderForParams(backward_params_pair, forward_params_pair, sub_pair_vector[1][s], sub_pair_vector[2][s], root);
+        ReorderForParams(backward_params_pair, forward_params_pair, sub_pair_vector[1][s],
+                         sub_pair_vector[fw_start_idx][s], root);
       }
     } else {
       ReorderForFoldPipelineForward(pair_vector, seg_max, micro_max, root, &start_of_forward, &end_of_forward,
@@ -545,7 +546,8 @@ void FoldPipelineReorder(const FuncGraphPtr &root) {
           InsertDepend(pre_end_of_backward, start_of_forward, root->manager(), root);
         }
         pre_end_of_backward = end_of_backward;
-        ReorderForParams(backward_params_pair, forward_params_pair, sub_pair_vector[1][s], sub_pair_vector[2][s], root);
+        ReorderForParams(backward_params_pair, forward_params_pair, sub_pair_vector[1][s],
+                         sub_pair_vector[fw_start_idx][s], root);
       }
     } else {
       ReorderForFoldPipelineForward(pair_vector, seg_max, micro_max, root, &start_of_forward, &end_of_forward,

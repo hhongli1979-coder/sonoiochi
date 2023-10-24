@@ -197,7 +197,7 @@ SendAttr FoldPipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_
   auto dest_rank = global_rank_ + (user_node_stage - node_stage) * per_stage_rank_num_;
   int64_t send_tag;
   auto stage_num = g_device_manager->stage_num();
-  if (node_stage == 0 && user_node_stage > 1 && stage_num > 2) {
+  if (node_stage == 0 && user_node_stage > 1 && stage_num > fw_start_idx) {
     if (fold_recv_tag_map.find(dest_rank) != fold_recv_tag_map.end()) {
       send_tag = fold_recv_tag_map[dest_rank] + 1;
       fold_recv_tag_map[dest_rank] += 1;
@@ -218,14 +218,14 @@ SendAttr FoldPipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_
   Attr attr_rank = std::make_pair(DEST_RANK, MakeValue(user_node_stage));
   Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
   Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
-  if (stage_num > 2) {
+  if (stage_num > fw_start_idx) {
     auto next = (user_node_stage == 0) ? 0 : 1;
     attr_rank = std::make_pair(DEST_RANK, MakeValue(next));
     attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
     attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[0]));
   }
 
-  if (node_stage == 0 && user_node_stage > 1 && stage_num > 2) {
+  if (node_stage == 0 && user_node_stage > 1 && stage_num > fw_start_idx) {
     attr_group = std::make_pair(GROUP, MakeValue(group_[1]));
     attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
     attr_rank = std::make_pair(DEST_RANK, MakeValue(1));
@@ -281,7 +281,7 @@ SendAttr FoldPipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_
 int64_t FoldPipelineTransformer::ComputeRecvTag(int64_t node_stage, int64_t user_node_stage, int64_t stage_num,
                                                 int64_t src_rank) {
   int64_t recv_tag;
-  if (node_stage == 0 && user_node_stage > 1 && stage_num > 2) {
+  if (node_stage == 0 && user_node_stage > 1 && stage_num > fw_start_idx) {
     if (fold_send_tag_map.find(src_rank) != fold_send_tag_map.end()) {
       recv_tag = fold_send_tag_map[src_rank] + 1;
       fold_send_tag_map[src_rank] += 1;
@@ -313,7 +313,7 @@ AnfNodePtr FoldPipelineTransformer::InsertReceive(const FuncGraphPtr &graph, con
   Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
   Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
 
-  if (stage_num > 2) {
+  if (stage_num > fw_start_idx) {
     auto next = (user_node_stage == 0) ? 1 : 0;
     attr_rank = std::make_pair(SRC_RANK, MakeValue(next));
     attr_group = std::make_pair(GROUP, MakeValue(group_[1]));
@@ -328,7 +328,7 @@ AnfNodePtr FoldPipelineTransformer::InsertReceive(const FuncGraphPtr &graph, con
   auto shape_type_pair = GetShapeType(node, slice_shape, 0);
   Attr attr_shape = std::make_pair(SHAPE, shape_type_pair.first);
   Attr attr_dtype = std::make_pair(DTYPE, shape_type_pair.second);
-  if (node_stage == 0 && user_node_stage > 1 && stage_num > 2) {
+  if (node_stage == 0 && user_node_stage > 1 && stage_num > fw_start_idx) {
     attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
     attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[0]));
     attr_rank = std::make_pair(SRC_RANK, MakeValue(0));
@@ -408,7 +408,7 @@ AnfNodePtr FoldPipelineTransformer::Reuse(const AnfNodePtr &node, int64_t stage,
       continue;
     }
     if (IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
-      cnode = cnode->input(2)->cast<CNodePtr>();
+      cnode = cnode->input(fw_start_idx)->cast<CNodePtr>();
     }
     if (cnode->input(1) == node) {
       auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));

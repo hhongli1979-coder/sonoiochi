@@ -35,6 +35,8 @@ bool CompFuncBySegDescending(const AnfNodePtr &node1, const AnfNodePtr &node2);
 AnfNodePtr GetPreNode(const AnfNodePtr &node);
 PipelinePair Deduplicate(const std::vector<AnfNodePtr> &node_vector, const FuncGraphPtr &root, int64_t micro_max,
                          int64_t seg_max, bool is_train);
+extern int64_t fw_start_idx;
+extern int64_t fw_end_idx;
 }  // namespace parallel
 }  // namespace mindspore
 

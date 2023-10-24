@@ -38,6 +38,7 @@ constexpr auto kAttrDefaultGroup = "default_group";
 constexpr auto kAttrDefaultOp = "default_op";
 constexpr size_t kAlignSize = 2 << 9;
 constexpr int64_t kDefaultThresholdMb2Byte = 262144;
+constexpr int64_t fw_start_idx = 2;
 
 kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const CommunicationOpInfo &communication_op_info, size_t start_index,
                                                    size_t end_index) {
@@ -104,7 +105,7 @@ std::string GetFusionGroupKey(const AnfNodePtr &node) {
         auto segment_info = GetValue<int64_t>(prim->GetAttr(kAttrSegment));
         MS_LOG(INFO) << "Cnode : " << cnode->fullname_with_scope() << ", instance_name: " << prim->instance_name()
                      << ", segment: " << segment_info;
-        fusion = segment_info + 2;
+        fusion = segment_info + fw_start_idx;
         prim->AddAttr(kAttrFusion, MakeValue(std::make_shared<Int64Imm>(fusion)));
         MS_LOG(INFO) << "Now cnode : " << cnode->fullname_with_scope()
                      << ", fusion: " << GetValue<int64_t>(prim->GetAttr(kAttrFusion));
