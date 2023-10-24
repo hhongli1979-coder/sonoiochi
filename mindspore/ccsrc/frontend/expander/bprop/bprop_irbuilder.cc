@@ -55,9 +55,15 @@ class BroadcastGradientArgsShapeCalc : public ShapeCalcFunctor {
       return bprop::BroadcastGradientArgs(broadcast_shape_of_x, broadcast_shape_of_y);
     }
   }
-  std::vector<int64_t> Infer(const ShapeArray &, const HashSet<size_t> &) const override {
+  std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override {
     constexpr int64_t kShapeDimAny = -1;
-    return {kShapeDimAny, kShapeDimAny};
+    for (const auto &item : inputs) {
+      if (IsDynamic(item)) {
+        return {kShapeDimAny, kShapeDimAny};
+      }
+    }
+    auto out = Calc(inputs);
+    return {SizeToLong(out[0].size()), SizeToLong(out[1].size())};
   }
 
  protected:
