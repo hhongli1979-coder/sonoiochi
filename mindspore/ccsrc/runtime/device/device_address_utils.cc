@@ -175,6 +175,11 @@ void DeviceAddressUtils::CreateDeviceAddressForTensorValue(const DeviceContext *
   } else {
     TensorValueToTensor(node_value, &tensors);
   }
+
+  if (tensors.size() > 1) {
+    MS_LOG(EXCEPTION) << "value tuple error:" << tensors.size() << " for node:" << value_node->fullname_with_scope();
+  }
+
   for (const auto &tensor : tensors) {
     if (tensor == nullptr) {
       MS_LOG(WARNING) << "Tensor is null";

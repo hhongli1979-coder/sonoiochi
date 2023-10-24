@@ -694,6 +694,11 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
   } else {
     TensorValueToTensor(node_value, &tensors);
   }
+
+  if (tensors.size() > 1) {
+    MS_LOG(EXCEPTION) << "value tuple error:" << tensors.size() << " for node:" << node->fullname_with_scope();
+  }
+
   for (size_t i = 0; i < tensors.size(); i++) {
     const auto &tensor = tensors[i];
     if (tensor == nullptr) {
