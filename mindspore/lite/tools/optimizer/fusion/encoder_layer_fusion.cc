@@ -429,7 +429,8 @@ VectorRef EncoderLayerFusion::DefinePatternEncoderSigma(bool moe = false, bool u
                                                         bool distributed = false, bool is_layer_norm = false,
                                                         bool query_layer = false, bool multi_batch = false,
                                                         bool first_encoder = false, bool gelu = false) const {
-  VectorRef input, q_input;
+  VectorRef input;
+  VectorRef q_input;
   if (first_encoder) {
     input = DefineFirstEncoder();
   }
@@ -598,65 +599,65 @@ VectorRef EncoderLayerFusion::DefineFirstEncoder() const {
 VectorRef EncoderLayerFusion::DefinePatternEncoderLayer(bool post_layernorm = true, bool layernorm_fusion = false,
                                                         bool is_position_bias = false, bool mask = true,
                                                         bool is_layer_norm = false) const {
-  VectorRef tuple, tuple2, tuple3, reshape2, matmul1, inputs, layer_norm2;
   auto is_reshape1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReshape), "reshape-encoder");
   MS_CHECK_TRUE_RET(is_reshape1 != nullptr, {});
   auto var1 = std::make_shared<Var>("var1");
   MS_CHECK_TRUE_RET(var1 != nullptr, {});
   auto reshape1 = VectorRef({is_reshape1, input_, var1});
   if (!is_position_bias) {
-    inputs = VectorRef({is_attention_, getTuple(post_layernorm, layernorm_fusion, is_position_bias),
-                        getTuple(post_layernorm, layernorm_fusion, is_position_bias),
-                        getTuple(post_layernorm, layernorm_fusion, is_position_bias), weight_attn_qkv_, weight_attn_o_,
-                        bias_attn_qkv_, bias_attn_o_});
+    inputs_vector_ = VectorRef({is_attention_, getTuple(post_layernorm, layernorm_fusion, is_position_bias),
+                                getTuple(post_layernorm, layernorm_fusion, is_position_bias),
+                                getTuple(post_layernorm, layernorm_fusion, is_position_bias), weight_attn_qkv_,
+                                weight_attn_o_, bias_attn_qkv_, bias_attn_o_});
   } else {
-    inputs = VectorRef({is_attention_, getTuple(post_layernorm, layernorm_fusion, is_position_bias),
-                        getTuple(post_layernorm, layernorm_fusion, is_position_bias),
-                        getTuple(post_layernorm, layernorm_fusion, is_position_bias), weight_attn_qkv_, weight_attn_o_,
-                        position_bias_});
+    inputs_vector_ = VectorRef({is_attention_, getTuple(post_layernorm, layernorm_fusion, is_position_bias),
+                                getTuple(post_layernorm, layernorm_fusion, is_position_bias),
+                                getTuple(post_layernorm, layernorm_fusion, is_position_bias), weight_attn_qkv_,
+                                weight_attn_o_, position_bias_});
   }
-  if (mask) inputs.push_back(mask_);
-  auto attention = VectorRef(inputs);
+  if (mask) inputs_vector_.push_back(mask_);
+  auto attention = VectorRef(inputs_vector_);
   if (!is_position_bias) {
     auto is_tuple = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTupleGetItem), "tuple_get_itme");
     auto var_tuple = std::make_shared<Var>("var_tuple");
-    tuple = VectorRef({is_tuple, attention, var_tuple});
+    tuple_vector_ = VectorRef({is_tuple, attention, var_tuple});
   } else {
-    tuple = attention;
+    tuple_vector_ = attention;
   }
   auto is_add = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimAddFusion), "is_add");
   auto add = (is_position_bias && post_layernorm)
-               ? VectorRef({is_add, getTuple(post_layernorm, layernorm_fusion, is_position_bias), tuple})
-               : VectorRef({is_add, reshape1, tuple});
+               ? VectorRef({is_add, getTuple(post_layernorm, layernorm_fusion, is_position_bias), tuple_vector_})
+               : VectorRef({is_add, reshape1, tuple_vector_});
   auto is_reshape2 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReshape), "reshape-encoder2");
   MS_CHECK_TRUE_RET(is_reshape2 != nullptr, {});
   auto var2 = std::make_shared<Var>("var2");
   MS_CHECK_TRUE_RET(var2 != nullptr, {});
   if (layernorm_fusion) {
-    layer_norm2 = VectorRef({is_layernorm2_, add, gamma2_, beta2_});
+    auto layer_norm2 = VectorRef({is_layernorm2_, add, gamma2_, beta2_});
     auto is_tuple2 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTupleGetItem), "tuple_get_item2");
     auto var_tuple2 = std::make_shared<Var>("var_tuple2");
-    tuple2 = VectorRef({is_tuple2, layer_norm2, var_tuple2});
+    tuple2_vector_ = VectorRef({is_tuple2, layer_norm2, var_tuple2});
   } else {
-    tuple2 = DefineLayerNorm(is_position_bias, add, gamma2_, beta2_, eps2_);
+    tuple2_vector_ = DefineLayerNorm(is_position_bias, add, gamma2_, beta2_, eps2_);
   }
   auto is_matmul1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMatMulFusion), "is_matmul1");
   MS_CHECK_TRUE_RET(is_matmul1 != nullptr, {});
   if (is_position_bias) {
-    reshape2 = (post_layernorm) ? VectorRef({is_reshape2, tuple2, var2}) : VectorRef({is_reshape2, add, var2});
-    matmul1 = VectorRef({is_matmul1, tuple2, weight_m_});
+    reshape2_vector_ =
+      (post_layernorm) ? VectorRef({is_reshape2, tuple2_vector_, var2}) : VectorRef({is_reshape2, add, var2});
+    matmul1_vector_ = VectorRef({is_matmul1, tuple2_vector_, weight_m_});
   } else if (post_layernorm || !layernorm_fusion) {
-    reshape2 = VectorRef({is_reshape2, tuple2, var2});
-    matmul1 = VectorRef({is_matmul1, tuple2, weight_m_, bias_m_});
+    reshape2_vector_ = VectorRef({is_reshape2, tuple2_vector_, var2});
+    matmul1_vector_ = VectorRef({is_matmul1, tuple2_vector_, weight_m_, bias_m_});
   } else {
-    reshape2 = VectorRef({is_reshape2, add, var2});
-    matmul1 = VectorRef({is_matmul1, tuple2, weight_m_, bias_m_});
+    reshape2_vector_ = VectorRef({is_reshape2, add, var2});
+    matmul1_vector_ = VectorRef({is_matmul1, tuple2_vector_, weight_m_, bias_m_});
   }
-  auto act = VectorRef({is_act_, matmul1});
+  auto act = VectorRef({is_act_, matmul1_vector_});
   auto is_matmul2 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMatMulFusion), "is_matmul2");
   MS_CHECK_TRUE_RET(is_matmul2 != nullptr, {});
-  auto matmul2 =
-    (is_position_bias) ? VectorRef({is_matmul2, matmul1, weight_p_}) : VectorRef({is_matmul2, act, weight_p_, bias_p_});
+  auto matmul2 = (is_position_bias) ? VectorRef({is_matmul2, matmul1_vector_, weight_p_})
+                                    : VectorRef({is_matmul2, act, weight_p_, bias_p_});
 
   auto is_reshape3 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReshape), "reshape-encoder3");
   MS_CHECK_TRUE_RET(is_reshape3 != nullptr, {});
@@ -664,7 +665,7 @@ VectorRef EncoderLayerFusion::DefinePatternEncoderLayer(bool post_layernorm = tr
   MS_CHECK_TRUE_RET(var3 != nullptr, {});
   auto reshape3 = VectorRef({is_reshape3, matmul2, var3});
   auto is_add3 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimAddFusion), "is_add3");
-  auto add3 = VectorRef({is_add3, reshape2, reshape3});
+  auto add3 = VectorRef({is_add3, reshape2_vector_, reshape3});
   if (is_layer_norm) return DefineLayerNorm(is_position_bias, add3, gamma3_, beta3_, eps3_);
   if (!post_layernorm || !layernorm_fusion) return add3;
   auto is_reshape4 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReshape), "reshape-encoder");
@@ -676,15 +677,15 @@ VectorRef EncoderLayerFusion::DefinePatternEncoderLayer(bool post_layernorm = tr
     auto layer_norm = VectorRef({is_layernorm1_, reshape4, gamma1_, beta1_});
     auto is_tuple3 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTupleGetItem), "tuple_get_item3");
     auto var_tuple3 = std::make_shared<Var>("var_tuple3");
-    tuple3 = VectorRef({is_tuple3, layer_norm, var_tuple3});
+    tuple3_vector_ = VectorRef({is_tuple3, layer_norm, var_tuple3});
   } else {
-    tuple3 = DefineLayerNorm(is_position_bias, reshape4, gamma1_, beta1_, eps1_);
+    tuple3_vector_ = DefineLayerNorm(is_position_bias, reshape4, gamma1_, beta1_, eps1_);
   }
   auto is_reshape5 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimReshape), "reshape-encoder");
   MS_CHECK_TRUE_RET(is_reshape5 != nullptr, {});
   auto var5 = std::make_shared<Var>("var5");
   MS_CHECK_TRUE_RET(var5 != nullptr, {});
-  auto reshape5 = VectorRef({is_reshape5, tuple3, var5});
+  auto reshape5 = VectorRef({is_reshape5, tuple3_vector_, var5});
   return reshape5;
 }
 
@@ -990,12 +991,8 @@ std::shared_ptr<ops::EncoderLayer> EncoderLayerFusion::CreatePrim(const FuncGrap
   return encoder_layer_prim;
 }
 
-STATUS EncoderLayerFusion::InitAttributes(AnfNodePtr k_past, AnfNodePtr begin_expert_ids, AnfNodePtr weight_m,
-                                          AnfNodePtr expert_capacity_node, int *ffn_hidden_size, int *expert_num,
-                                          int *expert_offset, float *capacity_factor) const {
-  MS_ASSERT(k_past != nullptr && begin_expert_ids != nullptr && weight_m != nullptr && expert_capacity_node != nullptr);
-  MS_ASSERT(ffn_hidden_size != nullptr && expert_num != nullptr && expert_offset != nullptr &&
-            capacity_factor != nullptr);
+STATUS EncoderLayerFusion::InitAttributes(AnfNodePtr k_past, AnfNodePtr weight_m, int *ffn_hidden_size, int *expert_num,
+                                          int *expert_offset, float *capacity_factor, const EquivPtr &equiv) const {
   auto base_shape_ptr = weight_m->Shape();
   MS_CHECK_TRUE_RET(base_shape_ptr != nullptr, RET_ERROR);
   auto input_shape_ptr = base_shape_ptr->cast<abstract::ShapePtr>();
@@ -1003,6 +1000,8 @@ STATUS EncoderLayerFusion::InitAttributes(AnfNodePtr k_past, AnfNodePtr begin_ex
   auto input_shape = input_shape_ptr->shape();
   MS_CHECK_TRUE_RET(input_shape.size() > C2NUM, RET_ERROR);
   if (is_moe_) {
+    auto begin_expert_ids = utils::cast<AnfNodePtr>((*equiv)[begin_expert_ids_]);
+    auto expert_capacity_node = utils::cast<AnfNodePtr>((*equiv)[expert_capacity_]);
     auto begin_expert_ids_node = begin_expert_ids->cast<ValueNodePtr>();
     MS_CHECK_TRUE_RET(begin_expert_ids_node != nullptr, RET_ERROR);
     *expert_num = (int64_t)input_shape[0];
@@ -1033,29 +1032,21 @@ CNodePtr EncoderLayerFusion::CreateMaskedEncoderLayerFusionNode(const FuncGraphP
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(equiv != nullptr);
   MS_ASSERT(node != nullptr);
-  AnfNodePtr v_past, k_past, batch_valid_length, embedding_table, expert_ids, begin_expert_ids, expert_capacity_node,
-    position_ids, embedding_table_input, input_ids, current_index, embedding_table_pos;
   auto input = utils::cast<AnfNodePtr>((*equiv)[input_]);
-  if (is_moe_) {
-    expert_ids = utils::cast<AnfNodePtr>((*equiv)[expert_ids_]);
-    begin_expert_ids = utils::cast<AnfNodePtr>((*equiv)[begin_expert_ids_]);
-    expert_capacity_node = utils::cast<AnfNodePtr>((*equiv)[expert_capacity_]);
-  }
-  if (is_use_past_) {
-    k_past = utils::cast<AnfNodePtr>((*equiv)[k_past_]);
-    v_past = utils::cast<AnfNodePtr>((*equiv)[v_past_]);
-  }
   auto weight_qkv = utils::cast<AnfNodePtr>((*equiv)[weight_attn_qkv_]);
   auto weight_attn_o = utils::cast<AnfNodePtr>((*equiv)[weight_attn_o_]);
   auto weight_m = utils::cast<AnfNodePtr>((*equiv)[weight_m_]);
   auto weight_p = utils::cast<AnfNodePtr>((*equiv)[weight_p_]);
   auto gamma1 = utils::cast<AnfNodePtr>((*equiv)[gamma1_]);
   auto gamma2 = utils::cast<AnfNodePtr>((*equiv)[gamma2_]);
+  AnfNodePtr k_past = (is_use_past_) ? utils::cast<AnfNodePtr>((*equiv)[k_past_]) : nullptr;
+  AnfNodePtr v_past = (is_use_past_) ? utils::cast<AnfNodePtr>((*equiv)[v_past_]) : nullptr;
   AnfNodePtr input_mask = mask ? utils::cast<AnfNodePtr>((*equiv)[mask_]) : nullptr;
-  int ffn_hidden_size, expert_num = 1, expert_offset = 0;
+  int ffn_hidden_size;
+  int expert_num = 1;
+  int expert_offset = 0;
   float capacity_factor = 0;
-  if (InitAttributes(k_past, begin_expert_ids, weight_m, expert_capacity_node, &ffn_hidden_size, &expert_num,
-                     &expert_offset, &capacity_factor)) {
+  if (InitAttributes(k_past, weight_m, &ffn_hidden_size, &expert_num, &expert_offset, &capacity_factor, equiv)) {
     MS_LOG(ERROR) << "Init Attributes failed.";
     return nullptr;
   }
@@ -1090,7 +1081,10 @@ CNodePtr EncoderLayerFusion::CreateMaskedEncoderLayerFusionNode(const FuncGraphP
       }
       if (mask) new_node_inputs.push_back(input_mask);
       new_node_inputs.insert(new_node_inputs.end(), {weight_attn_o, bias_attn_o, gamma2, beta2});
-      if (is_moe_) new_node_inputs.push_back(expert_ids);
+      if (is_moe_) {
+        auto expert_ids = utils::cast<AnfNodePtr>((*equiv)[expert_ids_]);
+        new_node_inputs.push_back(expert_ids);
+      }
       new_node_inputs.insert(new_node_inputs.end(), {weight_m, bias_m, weight_p, bias_p});
     } else {
       new_node_inputs.insert(new_node_inputs.end(), {weight_qkv, bias_attn_qkv});
@@ -1107,14 +1101,14 @@ CNodePtr EncoderLayerFusion::CreateMaskedEncoderLayerFusionNode(const FuncGraphP
   auto inputs = func_graph->get_inputs();
   MS_CHECK_TRUE_RET(inputs.size() > C2NUM, nullptr);
   if (is_query_layer_) {
-    embedding_table_pos = utils::cast<AnfNodePtr>((*equiv)[embedding_table_pos_]);
-    embedding_table = utils::cast<AnfNodePtr>((*equiv)[embedding_table_]);
+    auto embedding_table_pos = utils::cast<AnfNodePtr>((*equiv)[embedding_table_pos_]);
+    auto embedding_table = utils::cast<AnfNodePtr>((*equiv)[embedding_table_]);
     new_node_inputs.insert(new_node_inputs.end(), {embedding_table, embedding_table_pos, inputs.end()[-2],
                                                    inputs.end()[-3], inputs.end()[-1]});
   } else if (is_use_past_) {  // temporary solution
     if (is_embedding_layer_) {
-      embedding_table_input = utils::cast<AnfNodePtr>((*equiv)[embedding_table_input_]);
-      embedding_table_pos = utils::cast<AnfNodePtr>((*equiv)[embedding_table_pos_]);
+      auto embedding_table_input = utils::cast<AnfNodePtr>((*equiv)[embedding_table_input_]);
+      auto embedding_table_pos = utils::cast<AnfNodePtr>((*equiv)[embedding_table_pos_]);
       new_node_inputs.insert(new_node_inputs.end(), {embedding_table_input, embedding_table_pos});
     }
     new_node_inputs.insert(new_node_inputs.end(), {inputs.end()[-3], inputs.end()[-1]});

@@ -115,9 +115,8 @@ class EncoderLayerFusion : public MultiplePatternProcessPass {
   VectorRef DefineDependKV(VectorRef input_layernorm, VectorRef deppend_v_input, bool moe) const;
   VectorRef DefineFfn(VectorRef input) const;
   VectorRef DefineFirstEncoder() const;
-  lite::STATUS InitAttributes(AnfNodePtr k_past, AnfNodePtr begin_expert_ids, AnfNodePtr weight_m,
-                              AnfNodePtr expert_capacity_node, int *ffn_hidden_size, int *expert_num,
-                              int *expert_offset, float *capacity_factor) const;
+  lite::STATUS InitAttributes(AnfNodePtr k_past, AnfNodePtr weight_m, int *ffn_hidden_size, int *expert_num,
+                              int *expert_offset, float *capacity_factor, const EquivPtr &equiv) const;
   void InitParams(bool post_layernorm, bool layernorm_fusion, bool is_position_bias, bool mask, bool is_layer_norm,
                   bool use_past, bool query_layer, bool sigma, bool distributed, bool moe) const;
   bool IsUsePast(const std::string &pattern_name) const;
@@ -185,6 +184,13 @@ class EncoderLayerFusion : public MultiplePatternProcessPass {
   mutable bool is_distributed_{false};
   mutable bool is_fast_gelu_{false};
   mutable bool is_embedding_layer_{false};
+
+  mutable VectorRef tuple_vector_;
+  mutable VectorRef tuple2_vector_;
+  mutable VectorRef tuple3_vector_;
+  mutable VectorRef reshape2_vector_;
+  mutable VectorRef matmul1_vector_;
+  mutable VectorRef inputs_vector_;
 };
 }  // namespace opt
 }  // namespace mindspore

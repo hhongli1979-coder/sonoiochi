@@ -22,8 +22,6 @@
 #include "extendrt/delegate/ascend_native/ops/ascend_native_composite.h"
 #include "ops/primitive_c.h"
 #include "src/train/opt_allocator.h"
-
-#define DPRN() std::cout
 namespace mindspore::kernel {
 using mindspore::ops::AscendNativeComposite;
 
@@ -73,7 +71,6 @@ std::shared_ptr<AscendNativeBaseKernel> AscendNativeCompositeKernel::CreateKerne
   auto node_type = primitive.base_operator->name();
   // step III - Create Ascend native Kernel
   auto &plugin_factory = kernel::AscendNativeRegistrationFactory::Get();
-  // TODO(nizzan) :: remove stub patch
   if (!plugin_factory.HasKey(node_type)) node_type = "AscendNativeStub";
   if (plugin_factory.HasKey(node_type)) {
     kernel::AscendNativeBaseKernel *ascend_native_op =
@@ -108,7 +105,6 @@ std::shared_ptr<AscendNativeBaseKernel> AscendNativeCompositeKernel::CreateKerne
         }
       }
     }
-    // TODO(nizzan) :: remove if
     if (node_type == "AscendNativeStub") {
       ker->set_name(primitive.base_operator->name());
     }
@@ -230,14 +226,15 @@ void AscendNativeCompositeKernel::CreateOutputKernelTensors(const CNodePtr &cnod
           if (IsPrimitiveCNode(outc->input(i), prim::kPrimTupleGetItem)) {
             auto get_item = outc->input(i)->cast<CNodePtr>();
             auto tuple_idx = common::AnfAlgo::GetTupleGetItemOutIndex(get_item);
-            if ((get_item->input(SECOND_INPUT) == cnode) && (tuple_idx == output_idx)) {
-              out_tensors_[i - 1]->set_device_data(
-                ascend_native::MallocDevice(out_tensors_[i - 1]->Size(), const_cast<void *>(stream_)));
-              out_tensors_[i - 1]->ResetRefCount();
-              allocated_tensors_.insert(out_tensors_[i - 1]);
-              output_tensors->push_back(out_tensors_[i - 1]);
-              output_found = true;
+            if (!(get_item->input(SECOND_INPUT) == cnode) && (tuple_idx == output_idx)) {
+              continue;
             }
+            out_tensors_[i - 1]->set_device_data(
+              ascend_native::MallocDevice(out_tensors_[i - 1]->Size(), const_cast<void *>(stream_)));
+            out_tensors_[i - 1]->ResetRefCount();
+            allocated_tensors_.insert(out_tensors_[i - 1]);
+            output_tensors->push_back(out_tensors_[i - 1]);
+            output_found = true;
           } else if (outc->input(i) == cnode) {
             out_tensors_[i - 1]->set_device_data(
               ascend_native::MallocDevice(out_tensors_[i - 1]->Size(), const_cast<void *>(stream_)));

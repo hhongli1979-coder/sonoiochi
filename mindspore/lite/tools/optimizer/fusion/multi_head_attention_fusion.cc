@@ -208,14 +208,13 @@ VectorRef MultiHeadAttentionFusion::DefineEmbedding(const BaseRef &input, const 
 }
 
 VectorRef MultiHeadAttentionFusion::DefineMPWithMaskPattern(bool mask) const {
-  VectorRef k_embedding, v_embedding;
   auto q_transpose = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTranspose));
   MS_CHECK_TRUE_RET(q_transpose != nullptr, {});
   auto q_embedding = DefineEmbedding(input_q_, weight_q_, bias_q_, reshape_axis_, q_transpose, true);
   MS_CHECK_TRUE_RET(!q_embedding.empty(), {});
-  k_embedding = DefineEmbedding(input_k_, weight_k_, bias_k_, reshape_axis_, k_transpose_, true);
+  auto k_embedding = DefineEmbedding(input_k_, weight_k_, bias_k_, reshape_axis_, k_transpose_, true);
   MS_CHECK_TRUE_RET(!k_embedding.empty(), {});
-  v_embedding = DefineEmbedding(input_v_, weight_v_, bias_v_, reshape_axis_, v_transpose_);
+  auto v_embedding = DefineEmbedding(input_v_, weight_v_, bias_v_, reshape_axis_, v_transpose_);
   MS_CHECK_TRUE_RET(!v_embedding.empty(), {});
   auto is_matmul1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMatMulFusion), "is_matmul1");
   MS_CHECK_TRUE_RET(is_matmul1 != nullptr, {});
@@ -263,14 +262,13 @@ VectorRef MultiHeadAttentionFusion::DefineMPWithMaskPattern(bool mask) const {
 }
 
 VectorRef MultiHeadAttentionFusion::DefineMPWithMaskPatternT5() const {
-  VectorRef k_embedding, v_embedding;
   auto q_transpose = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTranspose), "q_transpose");
   MS_CHECK_TRUE_RET(q_transpose != nullptr, {});
   auto q_embedding = DefineEmbedding(input_q_, weight_q_, bias_q_, reshape_axis_, q_transpose, true, false);
   MS_CHECK_TRUE_RET(!q_embedding.empty(), {});
-  k_embedding = DefineEmbedding(input_k_, weight_k_, bias_k_, reshape_k_, k_transpose_, true);
+  auto k_embedding = DefineEmbedding(input_k_, weight_k_, bias_k_, reshape_k_, k_transpose_, true);
   MS_CHECK_TRUE_RET(!k_embedding.empty(), {});
-  v_embedding = DefineEmbedding(input_v_, weight_v_, bias_v_, reshape_v_, v_transpose_, false, false);
+  auto v_embedding = DefineEmbedding(input_v_, weight_v_, bias_v_, reshape_v_, v_transpose_, false, false);
   MS_CHECK_TRUE_RET(!v_embedding.empty(), {});
   auto is_matmul1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMatMulFusion), "matmul1");
   MS_CHECK_TRUE_RET(is_matmul1 != nullptr, {});
@@ -308,10 +306,10 @@ VectorRef MultiHeadAttentionFusion::DefineMPWithMaskPatternT5() const {
 }
 
 VectorRef MultiHeadAttentionFusion::DefineMPWithMaskPatternT5New(bool transpose, bool no_div_flag) const {
-  VectorRef k_embedding, v_embedding;
+  VectorRef k_embedding;
+  VectorRef q_embedding;
   auto q_transpose = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTranspose), "q_transpose");
   MS_CHECK_TRUE_RET(q_transpose != nullptr, {});
-  VectorRef q_embedding;
   if (transpose) {
     if (no_div_flag) {
       q_embedding = DefineEmbedding(input_q_, weight_q_, reshape_axis_, q_transpose, false, true);
@@ -328,7 +326,7 @@ VectorRef MultiHeadAttentionFusion::DefineMPWithMaskPatternT5New(bool transpose,
     k_embedding = DefineEmbedding(input_k_, weight_k_, reshape_k_, k_transpose_, true, true);
   }
   MS_CHECK_TRUE_RET(!k_embedding.empty(), {});
-  v_embedding = DefineEmbedding(input_v_, weight_v_, reshape_v_, v_transpose_, false, true);
+  auto v_embedding = DefineEmbedding(input_v_, weight_v_, reshape_v_, v_transpose_, false, true);
   MS_CHECK_TRUE_RET(!v_embedding.empty(), {});
   auto is_matmul1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMatMulFusion), "matmul1");
   MS_CHECK_TRUE_RET(is_matmul1 != nullptr, {});
@@ -348,7 +346,8 @@ VectorRef MultiHeadAttentionFusion::DefineMPWithMaskPatternT5New(bool transpose,
   auto reshape1 = VectorRef({is_reshape1, add2, var1});
   auto is_softmax = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimSoftmax), "softmax");
   MS_CHECK_TRUE_RET(is_softmax != nullptr, {});
-  VectorRef softmax, matmul2;
+  VectorRef softmax;
+  VectorRef matmul2;
   if (no_div_flag) {
     softmax = VectorRef({is_softmax, add2});
   } else {
@@ -388,14 +387,13 @@ VectorRef MultiHeadAttentionFusion::DefineMPWithMaskPatternT5New(bool transpose,
 }
 
 VectorRef MultiHeadAttentionFusion::DefineMPWithMaskPatternPA(bool mask) const {
-  VectorRef k_embedding, v_embedding;
   auto q_transpose = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTranspose));
   MS_CHECK_TRUE_RET(q_transpose != nullptr, {});
   auto q_embedding = DefineEmbedding(input_q_, weight_q_, bias_q_, reshape_axis_, q_transpose, true, true, false);
   MS_CHECK_TRUE_RET(!q_embedding.empty(), {});
-  k_embedding = DefineEmbedding(input_k_, weight_k_, bias_k_, reshape_k_, k_transpose_, true);
+  auto k_embedding = DefineEmbedding(input_k_, weight_k_, bias_k_, reshape_k_, k_transpose_, true);
   MS_CHECK_TRUE_RET(!k_embedding.empty(), {});
-  v_embedding = DefineEmbedding(input_v_, weight_v_, bias_v_, reshape_v_, v_transpose_);
+  auto v_embedding = DefineEmbedding(input_v_, weight_v_, bias_v_, reshape_v_, v_transpose_);
   MS_CHECK_TRUE_RET(!v_embedding.empty(), {});
   auto is_matmul1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMatMulFusion));
   MS_CHECK_TRUE_RET(is_matmul1 != nullptr, {});
@@ -435,14 +433,13 @@ VectorRef MultiHeadAttentionFusion::DefineMPWithMaskPatternPA(bool mask) const {
 }
 
 VectorRef MultiHeadAttentionFusion::DefineMPPatternSwin(bool flag) const {
-  VectorRef k_embedding, v_embedding;
   auto q_transpose = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimTranspose));
   MS_CHECK_TRUE_RET(q_transpose != nullptr, {});
   auto q_embedding = DefineEmbedding(input_q_, weight_q_, bias_q_, reshape_axis_, q_transpose, false, true, true);
   MS_CHECK_TRUE_RET(!q_embedding.empty(), {});
-  k_embedding = DefineEmbedding(input_k_, weight_k_, bias_k_, reshape_k_, k_transpose_, false, true);
+  auto k_embedding = DefineEmbedding(input_k_, weight_k_, bias_k_, reshape_k_, k_transpose_, false, true);
   MS_CHECK_TRUE_RET(!k_embedding.empty(), {});
-  v_embedding = DefineEmbedding(input_v_, weight_v_, bias_v_, reshape_v_, v_transpose_);
+  auto v_embedding = DefineEmbedding(input_v_, weight_v_, bias_v_, reshape_v_, v_transpose_);
   MS_CHECK_TRUE_RET(!v_embedding.empty(), {});
   auto is_matmul1 = std::make_shared<CondVar>(std::bind(IsOpType, p1, prim::kPrimMatMulFusion));
   MS_CHECK_TRUE_RET(is_matmul1 != nullptr, {});
@@ -863,7 +860,8 @@ bool MultiHeadAttentionFusion::IsCross(const EquivPtr &equiv) const {
   auto input_q = utils::cast<AnfNodePtr>((*equiv)[input_q_]);
   auto input_v = utils::cast<AnfNodePtr>((*equiv)[input_v_]);
 
-  ShapeVector inputq_shape, inputv_shape;
+  ShapeVector inputq_shape;
+  ShapeVector inputv_shape;
   auto ret = FetchShapeFromAbstract(input_q->abstract(), &inputq_shape);
   MS_CHECK_TRUE_RET(ret == RET_OK, false);
   ret = FetchShapeFromAbstract(input_v->abstract(), &inputv_shape);
@@ -940,9 +938,11 @@ CNodePtr MultiHeadAttentionFusion::CreateMaskedMultiHeadAttentionNode(const Func
   bool cross = IsCross(equiv);
   std::vector<AnfNodePtr> redundant;
   auto [weight_o, weight_q_tensor, weight_k_tensor, weight_v_tensor] = GetAttentionNodeWeights(equiv, &redundant);
-  AnfNodePtr bias_q, bias_o;
+  AnfNodePtr bias_q;
+  AnfNodePtr bias_o;
   ParameterPtr c_bias_param;
-  std::shared_ptr<tensor::Tensor> c_bias, bias_q_tensor;
+  std::shared_ptr<tensor::Tensor> c_bias;
+  std::shared_ptr<tensor::Tensor> bias_q_tensor;
   if (!t5_x_) {
     bias_q = utils::cast<AnfNodePtr>((*equiv)[bias_q_]);
     auto bias_k = utils::cast<AnfNodePtr>((*equiv)[bias_k_]);
@@ -962,14 +962,15 @@ CNodePtr MultiHeadAttentionFusion::CreateMaskedMultiHeadAttentionNode(const Func
       return nullptr;
     }
   }
-  AnfNodePtr vnode, knode;
-  knode = utils::cast<AnfNodePtr>((*equiv)[k_transpose_]);
+  AnfNodePtr vnode;
+  auto knode = utils::cast<AnfNodePtr>((*equiv)[k_transpose_]);
   auto it_vnode = (*equiv).find(v_transpose_);
   if (it_vnode != (*equiv).end() && !t5_x_) vnode = utils::cast<AnfNodePtr>(it_vnode->second);
   if (!cross && !t5_x_) {
     redundant.push_back(bias_q);
   }
-  tensor::TensorPtr c_weights, q_weight_t;
+  tensor::TensorPtr c_weights;
+  tensor::TensorPtr q_weight_t;
   if (cross) {
     c_weights = ConcatTensors({weight_k_tensor, weight_v_tensor}, true);
     q_weight_t = ConcatTensors({weight_q_tensor}, true);
