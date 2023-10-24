@@ -22,9 +22,11 @@
 #include <unordered_map>
 #include <map>
 #include <memory>
+
 #include "kernel/kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_mod.h"
 #include "kernel/common_utils.h"
+#include "kernel/graph_kernel/dynamic_infer_mod.h"
 
 namespace mindspore {
 namespace kernel {
@@ -59,11 +61,13 @@ class DynamicAkgGpuKernelManager {
 };
 using DynamicAkgGpuKernelManagerPtr = std::shared_ptr<DynamicAkgGpuKernelManager>;
 
-class DynamicAkgGpuKernelMod : public GpuKernelMod {
+class DynamicAkgGpuKernelMod : public GpuKernelMod, public DynamicInferMod {
  public:
   explicit DynamicAkgGpuKernelMod(const KernelPackPtr &kernel_pack);
   virtual ~DynamicAkgGpuKernelMod() {}
 
+  DynamicInferStatus InferShape(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
+                                const AbstractBasePtrList &inputs_abs) override;
   bool Init(const BaseOperatorPtr & /* base_operator */, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override {
     return true;
