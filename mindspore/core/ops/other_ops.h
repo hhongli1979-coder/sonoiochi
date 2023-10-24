@@ -101,6 +101,7 @@ GVAR_DEF(PrimitivePtr, kPrimNPUClearFloatStatus, std::make_shared<Primitive>("NP
 GVAR_DEF(PrimitivePtr, kPrimNPUGetFloatStatusV2, std::make_shared<Primitive>("NPUGetFloatStatusV2"));
 GVAR_DEF(PrimitivePtr, kPrimNPUClearFloatStatusV2, std::make_shared<Primitive>("NPUClearFloatStatusV2"));
 GVAR_DEF(PrimitivePtr, kPrimNPUAntiQuant, std::make_shared<Primitive>("AscendAntiQuant"));
+GVAR_DEF(PrimitivePtr, kPrimNPUQuant, std::make_shared<Primitive>("Quant"));
 
 // Fusion Inference OP
 GVAR_DEF(PrimitivePtr, kPrimMoeFFN, std::make_shared<Primitive>("MoeFFN"));
