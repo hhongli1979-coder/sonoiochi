@@ -100,6 +100,7 @@ class FuncGraphBuilder : public ir::IRMutator {
   ir::NodePtr Mutate_(const ir::AttrNodePtr &node) override;
 
  private:
+  AnfNodePtr ConvertListOrTupleToCNode(const py::object &obj);
   AnfNodePtr GetAnfNode(const ir::NodePtr &node);
   AnfNodePtr MergeList(const AnfNodePtr &left, const AnfNodePtr &right);
   std::pair<AnfNodePtrList, AnfNodePtrList> GetKeysAndValueOfDict(const AnfNodePtr &node);
