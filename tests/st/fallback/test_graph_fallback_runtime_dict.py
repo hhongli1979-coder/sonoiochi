@@ -1084,3 +1084,27 @@ def test_return_dict_with_different_size_branch():
     z = Tensor(-1)
     ms_out = ms_net(z)
     assert ms_out == {0: 6, 1: 15}
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_subclass_of_dict_object():
+    """
+    Feature: Support dict return.
+    Description: Object which belongs to subclass of dict should not be converted to dict.
+    Expectation: No Error.
+    """
+    class CusDict(dict):
+        def __init__(self):
+            self.x = 100
+
+    obj = CusDict({"aaa": 1})
+
+    @jit
+    def foo():
+        return obj.aaa
+
+    assert foo() == 1
