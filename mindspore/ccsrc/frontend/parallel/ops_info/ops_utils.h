@@ -305,6 +305,8 @@ constexpr char CONSTANT[] = "constant";
 constexpr char CHANNEL_AXIS[] = "channel_axis";
 constexpr char EMA[] = "ema";
 constexpr char EMA_DECAY[] = "ema_decay";
+constexpr char PERM[] = "perm";
+constexpr char BATCH_DIM[] = "batch_dim";
 
 // Operator
 constexpr char VIRTUAL_DIV[] = "_VirtualDiv";
