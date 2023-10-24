@@ -209,7 +209,7 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
       forward_shape_to_algo_cache_ptr_ =
         std::make_shared<LRUCache<std::vector<int64_t>, cudnnConvolutionFwdAlgo_t, VectorLongHash>>(kAlgoCacheSize);
     }
-    if (!forward_shape_to_algo_cache_ptr_->Get(input_shape, &forward_algo_)) {
+    if (!forward_shape_to_algo_cache_ptr_->Exists(input_shape)) {
       forward_algo_ = SelectForwardAlgorithm(cudnn_handle_, cudnn_data_type_, real_desc, filter_desc_, conv_desc_,
                                              tensor1_desc_, conv_args->group);
       if (forward_shape_to_algo_cache_ptr_->IsFull()) {
@@ -217,7 +217,11 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
         forward_shape_to_algo_cache_ptr_->TryEvict(2, &left);
       }
       forward_shape_to_algo_cache_ptr_->Put(input_shape, forward_algo_);
+    } else {
+      auto p_forward_algo = &forward_algo_;
+      *p_forward_algo = forward_shape_to_algo_cache_ptr_->Get(input_shape);
     }
+
     InitSizeLists(conv_args, input_size_list, output_size_list, workspace_size_list);
     return KRET_OK;
   }
@@ -321,7 +325,7 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
       input_grad_shape_to_algo_cache_ptr_ =
         std::make_shared<LRUCache<std::vector<int64_t>, cudnnConvolutionBwdDataAlgo_t, VectorLongHash>>(kAlgoCacheSize);
     }
-    if (!input_grad_shape_to_algo_cache_ptr_->Get(input_shape, &input_grad_algo_)) {
+    if (!input_grad_shape_to_algo_cache_ptr_->Exists(input_shape)) {
       input_grad_algo_ = SelectBackwardDataAlgorithm(cudnn_handle_, cudnn_data_type_, filter_desc_, tensor0_desc_,
                                                      conv_desc_, real_desc, conv_args->group);
       if (input_grad_shape_to_algo_cache_ptr_->IsFull()) {
@@ -329,6 +333,9 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
         input_grad_shape_to_algo_cache_ptr_->TryEvict(2, &left);
       }
       input_grad_shape_to_algo_cache_ptr_->Put(input_shape, input_grad_algo_);
+    } else {
+      auto p_input_grad_algo_ = &input_grad_algo_;
+      *p_input_grad_algo_ = input_grad_shape_to_algo_cache_ptr_->Get(input_shape);
     }
   }
 
@@ -392,7 +399,7 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
         std::make_shared<LRUCache<std::vector<int64_t>, cudnnConvolutionBwdFilterAlgo_t, VectorLongHash>>(
           kAlgoCacheSize);
     }
-    if (!filter_grad_shape_to_algo_cache_ptr_->Get(input_shape, &filter_grad_algo_)) {
+    if (!filter_grad_shape_to_algo_cache_ptr_->Exists(input_shape)) {
       filter_grad_algo_ = SelectBackwardFilterAlgorithm(cudnn_handle_, cudnn_data_type_, real_desc, tensor0_desc_,
                                                         conv_desc_, filter_desc_, conv_args->group);
       if (filter_grad_shape_to_algo_cache_ptr_->IsFull()) {
@@ -400,6 +407,9 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
         filter_grad_shape_to_algo_cache_ptr_->TryEvict(2, &left);
       }
       filter_grad_shape_to_algo_cache_ptr_->Put(input_shape, filter_grad_algo_);
+    } else {
+      auto p_filter_grad_algo_ = &filter_grad_algo_;
+      *p_filter_grad_algo_ = filter_grad_shape_to_algo_cache_ptr_->Get(input_shape);
     }
 
     InitSizeLists(conv_args, input_size_list, output_size_list, workspace_size_list);

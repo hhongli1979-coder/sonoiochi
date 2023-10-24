@@ -302,6 +302,11 @@ DataQueueStatus AscendTdtQueue::Push(std::vector<DataQueueItem> data) {
     acltdtDataItem *item0 = acltdtGetDataItem(acl_dataset, 0);
     std::string item_type;
     ParseType(acltdtGetDataTypeFromItem(item0), &item_type);
+    if (!ps::PsDataPrefetch::GetInstance().PrefetchData(channel_name_, acltdtGetDataAddrFromItem(item0),
+                                                        acltdtGetDataSizeFromItem(item0), item_type)) {
+      MS_LOG(ERROR) << "PrefetchData failed in when pre-processing sending data.";
+      return DataQueueStatus::INTERNAL_ERROR;
+    }
   }
   auto status = acltdtSendTensor(acl_handle_, acl_dataset, -1);
   DestroyAclDataset(acl_dataset);
