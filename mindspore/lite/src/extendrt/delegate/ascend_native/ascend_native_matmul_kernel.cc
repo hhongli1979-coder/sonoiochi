@@ -48,12 +48,12 @@ int AscendNativeMatmulKernel::Run() {
   bool transpose_b = primitive->get_transpose_b();
   auto shape_a = in_tensors.at(FIRST_INPUT)->shape();
   auto shape_b = in_tensors.at(SECOND_INPUT)->shape();
-  if (shape_a.size() != shape_b.size() || shape_a.size() < 2) {
+  if (shape_a.size() != shape_b.size() || shape_a.size() < Num2) {
     std::cout << "AscendNativeBatchMatMulKernel::Execute Error -- tensors have different dims or too short\n";
     return kLiteInputTensorError;
   }
   size_t tiles = 1;
-  for (size_t i = 0; i < shape_a.size() - 2; i++) {
+  for (size_t i = 0; i < shape_a.size() - Num2; i++) {
     if (shape_a.at(i) != shape_b.at(i)) {
       std::cout << "AscendNativeBatchMatMulKernel::Execute Error -- tensors have different shapes\n";
       return kLiteInputTensorError;
