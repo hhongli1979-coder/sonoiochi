@@ -186,7 +186,6 @@ class MS_API LiteSession {
  private:
   int IsolateOutputTensor();
   bool IsIsolatedSubGraph(const kernel::KernelExec *kernel);
-  void UpdateGraphOutputMap(const std::vector<kernel::KernelExec *> &kernel);
   void UpdateLinkInfoForIsolateOutput();
   void SynIsolateInOutputDataType();
   std::unordered_map<Tensor *, Tensor *> isolate_graph_output_map_; /* <calculate-tensor,  graph-output-tensor> */

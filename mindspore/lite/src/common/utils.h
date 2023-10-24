@@ -63,6 +63,17 @@ int GetCoreNum();
 uint32_t getHwCap(int hwcap_type);
 #endif
 
+template <typename father, typename child,
+          typename std::enable_if<std::is_base_of<father, child>::value, child>::type * = nullptr>
+std::vector<father *> VecPtrTransform(const std::vector<child *> &origin) {
+  std::vector<father *> ret;
+  ret.reserve(origin.size());
+  for (auto *sc : origin) {
+    ret.emplace_back(sc);
+  }
+  return ret;
+}
+
 template <typename T>
 bool IsContain(const std::vector<T> &vec, T element) {
   for (auto iter = vec.begin(); iter != vec.end(); iter++) {

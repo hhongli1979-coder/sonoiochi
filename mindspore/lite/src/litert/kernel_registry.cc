@@ -184,7 +184,7 @@ int KernelRegistry::GetCustomKernel(const std::vector<Tensor *> &in_tensors, con
   auto base_kernel = creator(LiteTensorsToMSTensors(in_tensors), LiteTensorsToMSTensors(out_tensors),
                              static_cast<const schema::Primitive *>(primitive), ms_ctx);
   if (base_kernel != nullptr) {
-    auto *kernel_exec = new (std::nothrow) kernel::KernelExec(base_kernel);
+    auto *kernel_exec = new (std::nothrow) kernel::LiteRTKernelExec(base_kernel);
     if (kernel_exec != nullptr) {
       constexpr auto kArchCPU = "CPU";
       constexpr auto kArchGPU = "GPU";
@@ -263,7 +263,7 @@ int KernelRegistry::GetKernelExec(const std::vector<Tensor *> &in_tensors, const
   auto lite_kernel = GetLiteKernel(in_tensors, out_tensors, ctx, &modify_key, parameter);
   if (lite_kernel != nullptr) {
     std::shared_ptr<kernel::Kernel> shared_kernel(lite_kernel);
-    auto *kernel_exec = new (std::nothrow) kernel::KernelExec(shared_kernel);
+    auto *kernel_exec = new (std::nothrow) kernel::LiteRTKernelExec(shared_kernel);
     if (kernel_exec != nullptr) {
       kernel_exec->set_desc(modify_key);
       kernel_exec->set_context(ctx);

@@ -41,7 +41,7 @@
 #include "src/infer/context.h"
 
 namespace mindspore::lite {
-using KernelCallBack = std::function<bool(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs,
+using KernelCallBack = std::function<bool(std::vector<InferTensor *> inputs, std::vector<InferTensor *> outputs,
                                           const MSCallBackParam &opInfo)>;
 }
 
@@ -83,7 +83,7 @@ enum SubGraphType {
 
 class KernelExec {
  public:
-  KernelExec() {
+  KernelExec(std::string name, const PrimitiveType &type) : name_(std::move(name)), op_type_(type) {
     this->in_kernels_.clear();
     this->out_kernels_.clear();
   }
@@ -91,6 +91,11 @@ class KernelExec {
   explicit KernelExec(std::shared_ptr<MSKernel> kernel) : kernel_(std::move(kernel)) {
     this->in_kernels_.clear();
     this->out_kernels_.clear();
+  }
+
+  void set_kernel(const std::shared_ptr<MSKernel> &kernel) {
+    this->kernel_ = kernel;
+    this->name_ = this->kernel_->name();
   }
 
   virtual ~KernelExec() = default;
@@ -145,53 +150,6 @@ class KernelExec {
   void set_name(const std::string &name) {
     MS_ASSERT(kernel_ != nullptr);
     kernel_->set_name(name);
-  }
-
-  virtual int Train() {
-    MS_ASSERT(kernel_ != nullptr);
-    if (desc_.provider == kBuiltin) {
-      return std::static_pointer_cast<Abstractkernel>(kernel_)->Train();
-    }
-    return mindspore::lite::RET_OK;
-  }
-
-  virtual bool IsTrain() const {
-    MS_ASSERT(kernel_ != nullptr);
-    if (desc_.provider == kBuiltin) {
-      return std::static_pointer_cast<Abstractkernel>(kernel_)->IsTrain();
-    }
-    return false;
-  }
-
-  virtual int Eval() {
-    MS_ASSERT(kernel_ != nullptr);
-    if (desc_.provider == kBuiltin) {
-      return std::static_pointer_cast<Abstractkernel>(kernel_)->Eval();
-    }
-    return mindspore::lite::RET_OK;
-  }
-
-  virtual bool IsEval() const {
-    MS_ASSERT(kernel_ != nullptr);
-    if (desc_.provider == kBuiltin) {
-      return std::static_pointer_cast<Abstractkernel>(kernel_)->IsEval();
-    }
-    return false;
-  }
-
-  virtual void SetTrainable(bool trainable = true) {
-    MS_ASSERT(kernel_ != nullptr);
-    if (desc_.provider == kBuiltin) {
-      std::static_pointer_cast<Abstractkernel>(kernel_)->SetTrainable(trainable);
-    }
-  }
-
-  virtual bool IsTrainable() const {
-    MS_ASSERT(kernel_ != nullptr);
-    if (desc_.provider == kBuiltin) {
-      return std::static_pointer_cast<Abstractkernel>(kernel_)->IsTrainable();
-    }
-    return false;
   }
 
   int DoExecute();
@@ -316,7 +274,7 @@ class KernelExec {
     }
   }
 
-  std::vector<size_t> FindAllInTensorIndex(const lite::Tensor *tensor) {
+  std::vector<size_t> FindAllInTensorIndex(const InferTensor *tensor) {
     std::vector<size_t> indexes;
     for (size_t i = 0; i < in_tensors().size(); i++) {
       if (tensor == in_tensors().at(i)) {
@@ -326,7 +284,7 @@ class KernelExec {
     return indexes;
   }
 
-  size_t FindOutTensorIndex(const lite::Tensor *tensor) {
+  size_t FindOutTensorIndex(const InferTensor *tensor) {
     size_t index = 0;
     for (size_t i = 0; i < out_tensors().size(); i++) {
       if (tensor == out_tensors().at(i)) {
@@ -349,7 +307,7 @@ class KernelExec {
 
   const std::vector<KernelExec *> &out_kernels() const { return this->out_kernels_; }
 
-  virtual bool IsReady(const std::vector<lite::Tensor *> &in_tensor);
+  virtual bool IsReady(const std::vector<InferTensor *> &in_tensor);
 
   virtual void InitOutTensorInitRefCount(const std::vector<KernelExec *> *mask_kernels = nullptr);
 
@@ -359,56 +317,28 @@ class KernelExec {
 
   SubGraphType subgraph_type() const { return this->subgraph_type_; }
 
-  void set_context(const lite::InnerContext *context) { context_ = context; }
+  void set_context(const InferContext *context) { context_ = context; }
 
-  const lite::InnerContext *Context() const { return context_; }
+  const InferContext *Context() const { return context_; }
 
   virtual std::string ToString() const;
 
   MSKernel *kernel() const { return kernel_.get(); }
 
-  void SetOpenGLTextureEnable(bool enable) { enable_gl_texture_ = enable; }
-
-  bool GetOpenGLTextureEnable() const { return enable_gl_texture_; }
-
  protected:
-  Kernel *get_schema_primitive_kernel() const { return reinterpret_cast<Kernel *>(kernel_.get()); }
-
   std::shared_ptr<MSKernel> kernel_ = nullptr;
   KernelKey desc_;
+  std::string name_{};
+  kernel::PrimitiveType op_type_{};
   // tensor will free in ~lite_session()
   std::vector<KernelExec *> in_kernels_;
   std::vector<KernelExec *> out_kernels_;
-  mutable std::vector<lite::Tensor *> mutable_in_tensors_;
-  mutable std::vector<lite::Tensor *> mutable_out_tensors_;
+  mutable std::vector<InferTensor *> mutable_in_tensors_;
+  mutable std::vector<InferTensor *> mutable_out_tensors_;
   bool is_model_output_ = false;
   SubGraphType subgraph_type_ = kNotSubGraph;
-  const lite::InnerContext *context_ = nullptr;
-  bool enable_gl_texture_ = false;
+  const InferContext *context_ = nullptr;
 };
-
-typedef LiteKernel *(*KernelCreator)(const std::vector<lite::Tensor *> &inputs,
-                                     const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                     const lite::InnerContext *ctx, const KernelKey &desc);
-
-template <class T>
-LiteKernel *LiteKernelCreator(const std::vector<lite::Tensor *> &inputs, const std::vector<lite::Tensor *> &outputs,
-                              OpParameter *parameter, const lite::InnerContext *ctx, const kernel::KernelKey &desc) {
-  if (parameter == nullptr) {
-    MS_LOG(ERROR) << "parameter is nullptr.";
-    return nullptr;
-  }
-  if (desc.data_type == kTypeUnknown) {
-    MS_LOG(WARNING) << "desc data_type is unknown.";
-  }
-  auto *kernel = new (std::nothrow) T(parameter, inputs, outputs, ctx);
-  if (kernel == nullptr) {
-    MS_LOG(ERROR) << "kernel: " << parameter->name_ << "is nullptr.";
-    free(parameter);
-    return nullptr;
-  }
-  return kernel;
-}
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_RUNTIME_KERNEL_EXEC_H_

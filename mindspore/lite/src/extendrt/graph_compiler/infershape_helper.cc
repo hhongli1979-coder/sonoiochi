@@ -242,7 +242,7 @@ int InferShapeByNNACL(const CompileNodePtr &node, OpParameter *op_parameter, For
       TransposeShape(&inputs, kNCHW2NHWC);
       TransposeShape(&outputs, kNCHW2NHWC);
     }
-    infer_ret = KernelInferShape(node->GetInputs(), node->GetOutputs(), op_parameter, context->allocator);
+    infer_ret = KernelInferShape(inputs, outputs, op_parameter, context->allocator);
     if (format == NCHW) {
       TransposeShape(&inputs, kNHWC2NCHW);
       TransposeShape(&outputs, kNHWC2NCHW);

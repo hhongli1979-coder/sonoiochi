@@ -95,7 +95,7 @@ int GetHighAccuracyKernel(const std::vector<Tensor *> &in_tensors, const std::ve
       }
       lite_kernel->set_registry_data_type(key.data_type);
       std::shared_ptr<kernel::Kernel> shared_kernel(lite_kernel);
-      auto *kernel_exec = new (std::nothrow) kernel::KernelExec(shared_kernel);
+      auto *kernel_exec = new (std::nothrow) kernel::LiteRTKernelExec(shared_kernel);
       if (kernel_exec == nullptr) {
         MS_LOG(ERROR) << "new KernelExec failed.";
         return lite::RET_ERROR;
