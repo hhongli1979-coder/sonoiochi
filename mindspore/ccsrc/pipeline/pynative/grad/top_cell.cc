@@ -52,6 +52,10 @@ void TopCellInfo::ClearDeviceMemory() const {
     MS_LOG(DEBUG) << "No need to clear device address when run in CPU device.";
     return;
   }
+  if (resource_ == nullptr) {
+    MS_LOG(DEBUG) << "resource has been destroyed!";
+    return;
+  }
   // Get all tensors obj in value node of running graph
   std::vector<tensor::TensorPtr> tensors_in_bprop_graph;
   MS_EXCEPTION_IF_NULL(resource_);
