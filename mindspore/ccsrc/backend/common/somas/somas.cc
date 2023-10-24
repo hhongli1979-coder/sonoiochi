@@ -1966,13 +1966,9 @@ void Somas::DumpParameters(std::ostringstream &oss) const {
 }
 
 void Somas::DumpSomasModelInfo(const string &tag, uint32_t graph_id) const {
-#ifndef ENABLE_SECURITY
-  if (save_debug_info_) {
-    std::string file_path =
-      GetSaveGraphsPathName("/" + device_name_ + "_" + tag + "_" + std::to_string(graph_id) + ".ir", debug_info_path_);
-    (void)Common::SaveStringToFile(file_path, SomasInfo());
-  }
-#endif
+  std::string file_path =
+    GetSaveGraphsPathName("/" + device_name_ + "_" + tag + "_" + std::to_string(graph_id) + ".ir", debug_info_path_);
+  (void)Common::SaveStringToFile(file_path, SomasInfo());
 }
 
 std::string Somas::Offline() const {
