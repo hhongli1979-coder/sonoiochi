@@ -29,7 +29,7 @@
 
 namespace mindspore {
 namespace abstract {
-// Sotre all root dummy contexts here.
+// Store all root dummy contexts here.
 std::vector<AnalysisContextPtr> AnalysisContext::dummy_contexts_;
 
 // Special equal function for 'while' header:

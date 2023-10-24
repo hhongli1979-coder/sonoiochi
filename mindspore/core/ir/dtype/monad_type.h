@@ -67,4 +67,4 @@ MS_CORE_API extern const TypePtr kIOMonadType;
 MS_CORE_API extern const TypePtr kUMonadType;
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_IR_DTYPE_MONDA_H_
+#endif  // MINDSPORE_CORE_IR_DTYPE_MONAD_H_
