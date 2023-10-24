@@ -45,6 +45,17 @@
 #ifndef LOG_HDR_FILE_REL_PATH
 #define LOG_HDR_FILE_REL_PATH "mindspore/core/utils/log_adapter.h"
 #endif
+
+#ifndef MS_UNLIKELY
+#ifdef _MSC_VER
+#define MS_UNLIKELY(x) (x)
+#define MS_LIKELY(x) (x)
+#else
+#define MS_LIKELY(x) __builtin_expect(!!(x), 1)
+#define MS_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#endif
+#endif
+
 // Get start index of file relative path in __FILE__
 static constexpr size_t GetRelPathPos() noexcept {
   return sizeof(__FILE__) > sizeof(LOG_HDR_FILE_REL_PATH) ? sizeof(__FILE__) - sizeof(LOG_HDR_FILE_REL_PATH) : 0;
@@ -308,10 +319,10 @@ class MS_CORE_API LogWriter {
   bool is_internal_exception_;
 };
 
-#define MSLOG_IF(level, condition, excp_type)                                                                          \
-  !(condition) ? void(0)                                                                                               \
-               : mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), level, SUBMODULE_ID, \
-                                      excp_type) < mindspore::LogStream()
+#define MSLOG_IF(level, condition, excp_type)                                                                       \
+  MS_LIKELY(!(condition)) ? void(0)                                                                                 \
+                          : mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), level, \
+                                                 SUBMODULE_ID, excp_type) < mindspore::LogStream()
 
 #define MSLOG_THROW(excp_type, is_internal_exception)                                                     \
   mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), mindspore::kException, \
@@ -319,8 +330,8 @@ class MS_CORE_API LogWriter {
     mindspore::LogStream()
 
 inline bool IS_OUTPUT_ON(enum MsLogLevel level) noexcept(true) {
-  return (static_cast<int>(level) >= mindspore::g_ms_submodule_log_levels[SUBMODULE_ID] &&
-          static_cast<int>(level) <= static_cast<int>(mindspore::this_thread_max_log_level));
+  return MS_UNLIKELY(static_cast<int>(level) >= mindspore::g_ms_submodule_log_levels[SUBMODULE_ID] &&
+                     static_cast<int>(level) <= static_cast<int>(mindspore::this_thread_max_log_level));
 }
 
 #define MS_LOG(level) MS_LOG_##level
@@ -345,7 +356,7 @@ inline bool IS_OUTPUT_ON(enum MsLogLevel level) noexcept(true) {
 
 #define MS_EXCEPTION_IF_NULL(ptr)                                           \
   do {                                                                      \
-    if ((ptr) == nullptr) {                                                 \
+    if (MS_UNLIKELY((ptr) == nullptr)) {                                    \
       MS_LOG(INTERNAL_EXCEPTION) << "The pointer[" << #ptr << "] is null."; \
     }                                                                       \
   } while (0)
