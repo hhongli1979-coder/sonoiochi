@@ -228,6 +228,8 @@ class BACKEND_EXPORT KernelMod {
   KernelMod() {}
   explicit KernelMod(const BaseOperatorPtr &op) : op_(op) {}
   virtual ~KernelMod() = default;
+  virtual bool InitEnv() { return true; }
+  virtual bool FinalizeEnv() { return true; }
   // Initialization for the kernel mod.
   inline bool Init_(const BaseOperatorPtr &op, const std::vector<KernelTensorPtr> &inputs,
                     const std::vector<KernelTensorPtr> &outputs) {

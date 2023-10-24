@@ -257,6 +257,10 @@ std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {
   return data_->device_info_list;
 }
 
+bool Init(const std::shared_ptr<Context> &context) { return true; }
+
+bool Finalize(const std::shared_ptr<Context> &context) { return true; }
+
 DeviceInfoContext::DeviceInfoContext() : data_(std::make_shared<Data>()) {}
 
 std::vector<char> DeviceInfoContext::GetProviderChar() const {

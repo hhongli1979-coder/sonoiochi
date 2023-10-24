@@ -539,6 +539,26 @@ MutableTensorImplPtr SingleOpInferSession::GetInputByTensorName(uint32_t, const 
   return nullptr;
 }
 
+bool SingleOpInferSession::InitEnv() {
+  auto kernel_name = lite::kNameCustomAscend;
+  std::shared_ptr<kernel::KernelMod> kernel_mod = kernel::Factory<kernel::KernelMod>::Instance().Create(kernel_name);
+  if (kernel_mod == nullptr) {
+    MS_LOG(ERROR) << "Create kernel mod failed: " << kernel_name;
+    return false;
+  }
+  return kernel_mod->InitEnv();
+}
+
+bool SingleOpInferSession::FinalizeEnv() {
+  auto kernel_name = lite::kNameCustomAscend;
+  std::shared_ptr<kernel::KernelMod> kernel_mod = kernel::Factory<kernel::KernelMod>::Instance().Create(kernel_name);
+  if (kernel_mod == nullptr) {
+    MS_LOG(ERROR) << "Create kernel mod failed: " << kernel_name;
+    return false;
+  }
+  return kernel_mod->FinalizeEnv();
+}
+
 static std::shared_ptr<InferSession> SingleOpSessionCreator(const std::shared_ptr<Context> &ctx,
                                                             const ConfigInfos &config_infos) {
   auto session = std::make_shared<SingleOpInferSession>();

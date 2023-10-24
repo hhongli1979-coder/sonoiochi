@@ -21,7 +21,7 @@ import os
 from mindspore_lite._checkparam import check_isinstance, check_list_of_element
 from mindspore_lite.lib import _c_lite_wrapper
 
-__all__ = ['Context']
+__all__ = ['Context', 'init', 'finalize']
 
 
 class Context:
@@ -277,6 +277,58 @@ class Context:
         if need_cpu_backup:
             self._context.append_device_info(self.cpu)
         self._target = target
+
+
+def init(context):
+    """
+        Init MindSporeLite context.
+
+        Args:
+            context (Context, optional): Define the context used to transfer options during execution.
+                Default: ``None``. ``None`` means the Context with cpu target.
+
+        Raises:
+            TypeError: `context` is neither a Context nor ``None``.
+            RuntimeError: init MindSporeLite failed.
+
+        Examples:
+            >>> # Testcase 1: build from file with default cpu context.
+            >>> import mindspore_lite as mslite
+            >>> context = mslite.Context()
+            >>> # set context with ascend target.
+            >>> context.target = ["ascend"]
+            >>> model = mslite.init(context)
+    """
+    check_isinstance("context", context, Context)
+    ret = _c_lite_wrapper.init(context._context._inner_context)
+    if not ret:
+        raise RuntimeError(f"init mslite failed.")
+
+
+def finalize(context):
+    """
+        Finalize MindSporeLite context.
+
+        Args:
+            context (Context, optional): Define the context used to transfer options during execution.
+                Default: ``None``. ``None`` means the Context with cpu target.
+
+        Raises:
+            TypeError: `context` is neither a Context nor ``None``.
+            RuntimeError: finalize MindSporeLite failed.
+
+        Examples:
+            >>> # Testcase 1: build from file with default cpu context.
+            >>> import mindspore_lite as mslite
+            >>> context = mslite.Context()
+            >>> # set context with ascend target.
+            >>> context.target = ["ascend"]
+            >>> model = mslite.init(context)
+    """
+    check_isinstance("context", context, Context)
+    ret = _c_lite_wrapper.finalize(context._context._inner_context)
+    if not ret:
+        raise RuntimeError(f"finalize mslite failed.")
 
 
 class _InnerContext:
