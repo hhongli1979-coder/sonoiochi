@@ -28,7 +28,9 @@
 #include "common/kernel_log.h"
 #include "proto/aicpu_tensor.pb.h"
 
+#define CUST_AICPU_KERNEL
 namespace aicpu {
+static WorkspaceInfo __attribute__((unused)) * gWorkspaceInfoPtr;
 class KernelBase {
  public:
   explicit KernelBase(const std::string &kernel_name);
@@ -56,6 +58,8 @@ class KernelBase {
 
   uint32_t ParseExtOutputShape(FWKAdapter::ExtInfo *ext_info);
 
+  uint32_t ParseExtWorkSpaceInfo(FWKAdapter::ExtInfo *ext_info);
+
   void UpdateInputShape();
 
   void UpdateOutputShape();
@@ -78,6 +82,8 @@ class KernelBase {
   aicpuops::NodeDef node_def_;
   std::vector<FWKAdapter::ShapeAndType *> input_shape_and_type_;
   std::vector<FWKAdapter::ShapeAndType *> output_shape_and_type_;
+  void *workspace_addr_;
+  uint64_t workspace_size_;
 };
 }  // namespace aicpu
 #endif  // AICPU_OPS_AICPU_COMMON_KERNEL_BASE_H_
