@@ -45,7 +45,7 @@ class IfParser(Parser):
         # expand codes in ast.if
         ast_if = FlattenRecursiveStmt().transform_if(node, stree)
         # parse ast codes of if branch into ControlFlow Node
-        if_node = ControlFlow("if_node", ast_if.body, stree)
+        if_node = ControlFlow("if_node", ast_if, ast_if.body, False, stree)
         for body in ast_if.body:
             parser: Parser = ParserRegister.instance().get_parser(type(body))
             if parser is None:
@@ -55,7 +55,7 @@ class IfParser(Parser):
         stree.append_origin_field(if_node, node_manager)
         # parse ast codes of else branch into ControlFlow Node
         if ast_if.orelse:
-            else_node = ControlFlow("else_node", ast_if.orelse, stree)
+            else_node = ControlFlow("else_node", ast_if, ast_if.orelse, True, stree)
             for body in ast_if.orelse:
                 parser: Parser = ParserRegister.instance().get_parser(type(body))
                 if parser is None:

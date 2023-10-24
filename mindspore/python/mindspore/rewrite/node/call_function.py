@@ -19,6 +19,7 @@ from .node_manager import NodeManager
 from ..api.scoped_value import ScopedValue
 from ..api.node_type import NodeType
 from ..ast_helpers import AstModifier
+from .control_flow import ControlFlow
 
 
 class CallFunction(Node, NodeManager):
@@ -53,7 +54,11 @@ class CallFunction(Node, NodeManager):
         """Erase node from CallFunction."""
         NodeManager.erase_node(self, node)
         # erase asts
-        ret = AstModifier.erase_ast_from_function(self.get_ast_functiondef(), node.get_ast())
+        if isinstance(node, ControlFlow):
+            ret = AstModifier.earse_ast_of_control_flow(self.get_ast_functiondef().body,
+                                                        node.get_ast(), node.is_orelse)
+        else:
+            ret = AstModifier.erase_ast_from_function(self.get_ast_functiondef(), node.get_ast())
         if not ret:
             raise ValueError(f"erase node failed, node {node.get_name()} not in function ast tree.")
 

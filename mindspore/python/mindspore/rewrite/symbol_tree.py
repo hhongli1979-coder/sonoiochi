@@ -23,7 +23,7 @@ import time
 
 from mindspore.nn import Cell
 from mindspore import log as logger
-from .node.node import Node, TreeNode
+from .node import Node, TreeNode, ControlFlow
 from .api.node_type import NodeType
 from .ast_helpers import AstModifier, AstReplacer, StrChecker, AstFinder, AstClassFinder, AstFunctionFinder
 from .api.scoped_value import ScopedValue, ValueType
@@ -785,7 +785,10 @@ class SymbolTree(Observer, Observable, NodeManager):
 
         if node_manager is self:
             NodeManager.erase_node(self, node)
-            ret = AstModifier.erase_ast_from_function(self._root_ast, node.get_ast())
+            if isinstance(node, ControlFlow):
+                ret = AstModifier.earse_ast_of_control_flow(self._root_ast.body, node.get_ast(), node.is_orelse)
+            else:
+                ret = AstModifier.erase_ast_from_function(self._root_ast, node.get_ast())
             if not ret:
                 raise RuntimeError(f"erase node failed, node {node.get_name()} not in function ast tree.")
         else:
@@ -1188,14 +1191,14 @@ class SymbolTree(Observer, Observable, NodeManager):
             else:
                 init_code = f"self.{new_node.get_name()} = obj.{new_node.get_name()}"
             init_ast = ast.parse(init_code).body[0]
-            AstModifier.insert_assign_ast_to_function(self._init_func_ast, init_ast)
+            AstModifier.insert_ast_to_function(self._init_func_ast, init_ast)
             # Insert ast to construct_function/class_internal_function
             ast_base_node = base_node.get_ast() if base_node else None
             ast_functiondef = node_manager.get_ast_functiondef()
             if not ast_functiondef:
                 raise RuntimeError(f"ast_functiondef is None in node_manager {node_manager.get_manager_name()} "
                                    "when inserting the ast.")
-            AstModifier.insert_assign_ast_to_function(ast_functiondef, ast_assign, ast_base_node, before_node)
+            AstModifier.insert_ast_to_function(ast_functiondef, ast_assign, ast_base_node, before_node)
 
     def _get_real_node(self, node_or_name: Union[Node, str]) -> Optional[Node]:
         if isinstance(node_or_name, str):

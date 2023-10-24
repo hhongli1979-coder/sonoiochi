@@ -39,7 +39,7 @@ class ForParser(Parser):
         # expand codes in ast.for
         ast_for = FlattenRecursiveStmt().transform_for(node, stree)
         # parse ast codes of for branch into ControlFlow Node
-        for_node = ControlFlow("for_node", ast_for.body, stree)
+        for_node = ControlFlow("for_node", ast_for, ast_for.body, False, stree)
         for body in ast_for.body:
             parser: Parser = ParserRegister.instance().get_parser(type(body))
             if parser is None:
@@ -49,7 +49,7 @@ class ForParser(Parser):
         stree.append_origin_field(for_node, node_manager)
         # parse ast codes of else branch into ControlFlow Node
         if ast_for.orelse:
-            for_else_node = ControlFlow("for_else_node", ast_for.orelse, stree)
+            for_else_node = ControlFlow("for_else_node", ast_for, True, ast_for.orelse, stree)
             for body in ast_for.orelse:
                 parser: Parser = ParserRegister.instance().get_parser(type(body))
                 if parser is None:
