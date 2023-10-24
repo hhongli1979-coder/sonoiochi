@@ -1422,7 +1422,7 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
     GetIndexOfOpsSharingInputTensor(param_users_uniqueid_list, input_tensor_names);
   std::shared_ptr<std::vector<std::vector<size_t>>> eli_list = std::make_shared<std::vector<std::vector<size_t>>>();
   std::shared_ptr<std::vector<size_t>> index_list = std::make_shared<std::vector<size_t>>();
-  graph = EliminateGraph(graph, eli_list, index_list);
+  graph = EliminateGraph(graph, eli_list, index_list, dyn_shape_tmp_fix);
   graph->dyn_shape_tmp_fix = dyn_shape_tmp_fix;
 
   CalculateRealBatchSize(graph, root);
