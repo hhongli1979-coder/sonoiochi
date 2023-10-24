@@ -2628,6 +2628,8 @@ def ms_max_one_element(x):
 
 def ms_max(*data):
     """Implementation of `max`."""
+    if F.exist_any(*data):
+        return F.pyexecute_max(*data)
     len_data = get_max_min_data_len(data)
     if len_data <= 0:
         const_utils.raise_type_error("max() requires 1 argument at least.")

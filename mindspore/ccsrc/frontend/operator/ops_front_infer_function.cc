@@ -471,6 +471,23 @@ AbstractBasePtr InferImplIsInstance(const AnalysisEnginePtr &, const PrimitivePt
   return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(result), kBool);
 }
 
+AbstractBasePtr InferImplExistAny(const AnalysisEnginePtr &, const PrimitivePtr &,
+                                  const AbstractBasePtrList &args_abs_list) {
+  bool has_any = false;
+  for (auto arg : args_abs_list) {
+    if (fallback::ContainsSequenceAnyType(arg)) {
+      has_any = true;
+      break;
+    }
+  }
+  return std::make_shared<AbstractScalar>(has_any);
+}
+
+AbstractBasePtr InferImplPyExecuteMax(const AnalysisEnginePtr &, const PrimitivePtr &,
+                                      const AbstractBasePtrList &args_abs_list) {
+  return std::make_shared<AbstractAny>();
+}
+
 bool CompareShape(const std::vector<ValuePtr> &x_shape, const std::vector<ValuePtr> &y_shape) {
   if (x_shape.size() != y_shape.size()) {
     return false;
@@ -1100,6 +1117,8 @@ REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(TypeOf, prim::kPrimTypeOf, InferImplTypeof, n
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(TopTypeOf, prim::kPrimTopTypeOf, InferImplTopTypeof, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(HasType, prim::kPrimHasType, InferImplHasType, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(IsInstance, prim::kPrimIsInstance, InferImplIsInstance, nullptr);
+REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ExistAny, prim::kPrimExistAny, InferImplExistAny, nullptr);
+REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ExecuteMax, prim::kPrimPyExecuteMax, InferImplPyExecuteMax, nullptr);
 // Shape
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(ReducedShape, prim::kPrimReducedShape, InferImplReduceShape, nullptr);
 // Auto-Grad
