@@ -134,7 +134,7 @@ STATUS ReduceFusionMapper::AdjustInput(const CNodePtr &cnode, const PrimitivePtr
     CHECK_NULL_RETURN(func_graph);
     auto attr_name = mode != static_cast<int64_t>(ReduceMode::Reduce_Prod) ? ops::kAxes : ops::kKeepDims;
     auto ret = mode != static_cast<int64_t>(ReduceMode::Reduce_Prod)
-                 ? AddIntVecAttrToInput(func_graph, cnode, prim, attr_name)
+                 ? AddIntVec2DAttrToInput(func_graph, cnode, prim, attr_name)
                  : AddIntAttrToInput(func_graph, cnode, prim, attr_name, true);
     if (ret != lite::RET_OK) {
       MS_LOG(ERROR) << "Add attr " << attr_name << " failed for cnode: " << cnode->fullname_with_scope();
