@@ -30,6 +30,7 @@
 #include "distributed/embedding_cache/cache_strategy/lru_cache.h"
 
 using mindspore::distributed::LRUCache;
+const size_t kTwoNum = 2;
 namespace mindspore {
 namespace kernel {
 template <typename T>
@@ -214,7 +215,7 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
                                              tensor1_desc_, conv_args->group);
       if (forward_shape_to_algo_cache_ptr_->IsFull()) {
         std::vector<LRUCache<std::vector<int64_t>, cudnnConvolutionFwdAlgo_t, VectorLongHash>::Element> left;
-        forward_shape_to_algo_cache_ptr_->TryEvict(2, &left);
+        forward_shape_to_algo_cache_ptr_->TryEvict(kTwoNum, &left);
       }
       forward_shape_to_algo_cache_ptr_->Put(input_shape, forward_algo_);
     }
@@ -326,7 +327,7 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
                                                      conv_desc_, real_desc, conv_args->group);
       if (input_grad_shape_to_algo_cache_ptr_->IsFull()) {
         std::vector<LRUCache<std::vector<int64_t>, cudnnConvolutionBwdDataAlgo_t, VectorLongHash>::Element> left;
-        input_grad_shape_to_algo_cache_ptr_->TryEvict(2, &left);
+        input_grad_shape_to_algo_cache_ptr_->TryEvict(kTwoNum, &left);
       }
       input_grad_shape_to_algo_cache_ptr_->Put(input_shape, input_grad_algo_);
     }
@@ -397,7 +398,7 @@ class ConvolutionCudnnGpuKernel : public AbstractConvolutionGpuKernel {
                                                         conv_desc_, filter_desc_, conv_args->group);
       if (filter_grad_shape_to_algo_cache_ptr_->IsFull()) {
         std::vector<LRUCache<std::vector<int64_t>, cudnnConvolutionBwdFilterAlgo_t, VectorLongHash>::Element> left;
-        filter_grad_shape_to_algo_cache_ptr_->TryEvict(2, &left);
+        filter_grad_shape_to_algo_cache_ptr_->TryEvict(kTwoNum, &left);
       }
       filter_grad_shape_to_algo_cache_ptr_->Put(input_shape, filter_grad_algo_);
     }
