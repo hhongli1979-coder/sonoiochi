@@ -19,8 +19,6 @@
 #include <utility>
 #include "frontend/optimizer/ad/grad.h"
 #include "ops/structure_op_name.h"
-#include "ops/other_op_name.h"
-#include "ops/nn_optimizer_op_name.h"
 #include "ops/framework_op_name.h"
 #include "ops/sequence_ops.h"
 #include "pipeline/pynative/pynative_utils.h"
