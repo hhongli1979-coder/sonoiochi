@@ -35,7 +35,7 @@ class RankFrontendFuncImpl : public OpFrontendFuncImpl {
   ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     auto input_shape_vec = input_args[kInputIndex0]->GetShape()->GetShapeVector();
     if (IsDynamic(input_shape_vec)) {
-      return kValueAny;
+      return nullptr;
     }
     auto x_shape_rank = SizeToLong(input_shape_vec.size());
     ValuePtr res = MakeValue(x_shape_rank);

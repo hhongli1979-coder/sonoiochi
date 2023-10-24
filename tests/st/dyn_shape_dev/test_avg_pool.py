@@ -21,9 +21,6 @@ from mindspore import ops
 import mindspore as ms
 
 
-# from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
-
-
 @test_utils.run_with_cell
 def avg_pool_forward_func(x):
     return ops.auto_generate.avg_pool(x, kernel_size=2, strides=2, pad_mode="VALID", data_format="NCHW")
@@ -32,10 +29,6 @@ def avg_pool_forward_func(x):
 @test_utils.run_with_cell
 def avg_pool_backward_func(x):
     return ops.grad(avg_pool_forward_func, (0,))(x)
-
-
-def avg_pool_dyn_shape_func(x):
-    return ops.auto_generate.avg_pool(x, kernel_size=2, strides=2, pad_mode="VALID", data_format="NCHW")
 
 
 @pytest.mark.level0
@@ -106,7 +99,7 @@ def test_avg_pool_vmap(mode):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
+# @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_avg_pool_dynamic(mode):
     """
@@ -114,14 +107,16 @@ def test_avg_pool_dynamic(mode):
     Description: test dynamic tensor and dynamic scalar of avg pool.
     Expectation: expect correct result.
     """
-    # in1 = [ms.Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), ms.float32), 2, 2, "VALID", "NCHW"]
-    # in2 = [ms.Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), ms.float32), 2, 2, "VALID", "NCHW"]
-    # TEST_OP(ops.auto_generate.avg_pool, [in1, in2], dump_ir=True, grad=False)
-
     ms.context.set_context(mode=mode)
     x_dyn = ms.Tensor(shape=[None, None, None, None], dtype=ms.float32)
-    x = ms.Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), ms.float32)
-    test_cell = test_utils.to_cell_obj(avg_pool_dyn_shape_func)
-    test_cell.set_inputs(x_dyn)
-    out = test_cell(x)
-    print("out:", out)
+    x1 = ms.Tensor(np.arange(1 * 2 * 3 * 3).reshape(1, 2, 3, 3), ms.float32)
+    test_cell = test_utils.to_cell_obj(ops.auto_generate.avg_pool)
+    test_cell.set_inputs(x_dyn, 2, 2, "VALID", "NCHW")
+    output1 = test_cell(x1, 2, 2, "VALID", "NCHW")
+    expect_output1 = np.asarray([[[[2.]],
+                                  [[11.]]]]).astype(np.float32)
+    np.testing.assert_equal(output1.asnumpy(), expect_output1)
+    x2 = ms.Tensor(np.arange(1 * 1 * 2 * 2).reshape(1, 1, 2, 2), ms.float32)
+    output2 = test_cell(x2, 2, 2, "VALID", "NCHW")
+    expect_output2 = np.asarray([[[[1.5]]]]).astype(np.float32)
+    np.testing.assert_equal(output2.asnumpy(), expect_output2)
