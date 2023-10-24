@@ -26,6 +26,7 @@ namespace kernel {
 namespace {
 constexpr size_t kResizeNearestNeighborV2InputsNum = 2;
 constexpr size_t kResizeNearestNeighborV2OutputNum = 1;
+constexpr size_t expectRank = 4;
 }  // namespace
 
 bool ResizeNearestNeighborV2CpuKernelMod::Init(const BaseOperatorPtr &base_operator,
@@ -59,6 +60,11 @@ int ResizeNearestNeighborV2CpuKernelMod::Resize(const BaseOperatorPtr &base_oper
   }
   x_shape_ = inputs[kIndex0]->GetDeviceShapeAdaptively();
   y_shape_ = outputs[kIndex0]->GetDeviceShapeAdaptively();
+  if (!CheckShapeValid(x_shape_, expectRank) || !CheckShapeValid(y_shape_, expectRank)) {
+    MS_EXCEPTION(RuntimeError) << "For " << kernel_name_ << ", the input and output should be all 4-D Tensor,"
+                               << " and its' shape should be all positive, but got input shape: " << x_shape_
+                               << ", output shape: " << y_shape_ << ".";
+  }
   return KRET_OK;
 }
 

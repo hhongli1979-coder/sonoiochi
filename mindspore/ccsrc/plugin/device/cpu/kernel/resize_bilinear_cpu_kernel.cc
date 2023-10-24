@@ -29,6 +29,7 @@ namespace {
 constexpr size_t kResizeBilinearInputsNum = 1;
 constexpr size_t kResizeBilinearV2InputsNum = 2;
 constexpr size_t kResizeBilinearOutputsNum = 1;
+constexpr size_t expectRank = 4;
 }  // namespace
 
 using FuncVec = const std::vector<std::pair<KernelAttr, ResizeBilinearCpuKernelMod::KernelRunFunc>>;
@@ -75,8 +76,15 @@ int ResizeBilinearCpuKernelMod::Resize(const BaseOperatorPtr &base_operator, con
   if (auto ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost); ret != KRET_OK) {
     return ret;
   }
-  shape_ = Convert2SizeTClipNeg(inputs.at(kIndex0)->GetShapeVector());
-  output_shape_ = Convert2SizeTClipNeg(outputs.at(kIndex0)->GetShapeVector());
+  auto in_shape = inputs.at(kIndex0)->GetShapeVector();
+  auto out_shape = outputs.at(kIndex0)->GetShapeVector();
+  if (!CheckShapeValid(in_shape, expectRank) || !CheckShapeValid(out_shape, expectRank)) {
+    MS_EXCEPTION(RuntimeError) << "For " << kernel_name_ << ", the input and output should be all 4-D Tensor,"
+                               << " and its' shape should be all positive, but got input shape: " << in_shape
+                               << ", output shape: " << out_shape << ".";
+  }
+  output_shape_ = Convert2SizeTClipNeg(out_shape);
+  shape_ = Convert2SizeTClipNeg(in_shape);
   is_null_input_ = (std::accumulate(shape_.begin(), shape_.end(), size_t(1), std::multiplies<size_t>()) == 0);
   is_null_input_ = is_null_input_ || (std::accumulate(output_shape_.begin(), output_shape_.end(), size_t(1),
                                                       std::multiplies<size_t>()) == 0);
