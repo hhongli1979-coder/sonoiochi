@@ -126,6 +126,7 @@ class DATASET_API Tensor {
   /// \param[out] out Created tensor
   /// \return Status Code
   static Status CreateFromNpArray(const py::array &arr, TensorPtr *out);
+  static Status CreateFromPyArray(const TensorShape &shape, const DataType &type, const py::array &arr, TensorPtr *out);
 
   /// Helper function to create a tensor from a Python dictionary object
   /// \param[in] obj pybind11 wrapper for Python dictionary object
@@ -839,6 +840,8 @@ class DATASET_API Tensor {
   TensorShape shape_;
   /// data type of tensor
   DataType type_;
+  /// Flag indicating whether data copy is not required
+  bool is_copy_ = false;
   /// pointer to the start of the physical data
   unsigned char *data_;
   /// An allocator for data_
