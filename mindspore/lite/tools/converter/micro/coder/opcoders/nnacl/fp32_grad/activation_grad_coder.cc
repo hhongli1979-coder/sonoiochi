@@ -45,6 +45,12 @@ int ActivationGradCoder::DoCode(CoderContext *const context) {
     case schema::ActivationType_ELU:
       code.CodeFunction("EluGrad", input0, input1, count, output_tensor_, activation_parameter->alpha_);
       break;
+    case schema::ActivationType_SIGMOID:
+      code.CodeFunction("SigmoidGrad", input0, input1, count, output_tensor_);
+      break;
+    case schema::ActivationType_TANH:
+      code.CodeFunction("TanhGrad", input0, input1, count, output_tensor_);
+      break;
     default:
       MS_LOG(ERROR) << "Activation type error";
       return RET_ERROR;

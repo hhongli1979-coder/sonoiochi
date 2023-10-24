@@ -38,21 +38,11 @@ using mindspore::schema::PrimitiveType_Cos;
 
 using mindspore::schema::PrimitiveType_DivFusion;
 
-using mindspore::schema::PrimitiveType_Equal;
-
 using mindspore::schema::PrimitiveType_Floor;
 
 using mindspore::schema::PrimitiveType_FloorDiv;
 
 using mindspore::schema::PrimitiveType_FloorMod;
-
-using mindspore::schema::PrimitiveType_Greater;
-
-using mindspore::schema::PrimitiveType_GreaterEqual;
-
-using mindspore::schema::PrimitiveType_Less;
-
-using mindspore::schema::PrimitiveType_LessEqual;
 
 using mindspore::schema::PrimitiveType_Log;
 
@@ -67,8 +57,6 @@ using mindspore::schema::PrimitiveType_Maximum;
 using mindspore::schema::PrimitiveType_Minimum;
 
 using mindspore::schema::PrimitiveType_MulFusion;
-
-using mindspore::schema::PrimitiveType_NotEqual;
 
 using mindspore::schema::PrimitiveType_RealDiv;
 

@@ -20,6 +20,7 @@
 #include <vector>
 #include "coder/opcoders/op_coder.h"
 #include "nnacl/base/tile_base.h"
+#include "nnacl/kernel/tile.h"
 
 namespace mindspore::lite::micro::nnacl {
 class TileFP32Coder final : public OperatorCoder {
@@ -35,8 +36,10 @@ class TileFP32Coder final : public OperatorCoder {
 
  private:
   void ComputeStrides(const int *shape, int *strides, int ndim) const;
-  int Resize();
+  int TileDoubleInputScenes();
+  int TileFillOneDimTileParam();
   TileStruct tile_struct_;
+  TileParameter *tile_param_{nullptr};
 };
 }  // namespace mindspore::lite::micro::nnacl
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_MICRO_CODER_OPCODERS_NNACL_FP32_TILE_FP32_CODER_H_

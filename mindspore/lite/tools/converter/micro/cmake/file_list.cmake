@@ -113,6 +113,7 @@ set(CODER_OPCODERS_SRC
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/activation_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/addn_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/arithmetic_fp32_coder.cc
+        ${MICRO_DIR}/coder/opcoders/nnacl/fp32/arithmetic_compare_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/arithmetic_self_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/assign_add_fp32_coder.cc
         ${MICRO_DIR}/coder/opcoders/nnacl/fp32/batchnorm_fp32_coder.cc
