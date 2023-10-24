@@ -101,7 +101,7 @@ MSLITE_DEVICE:
     mindspore/lite/examples/transfer_learning
     mindspore/lite/src/litert/kernel/gpu
 
-# No task match below rules yet:
+# No task match below rules:
 # MSLITE_CPU:
 #     mindspore/lite/src/extendrt/kernel/cpu
 # MSLITE_GPU:
