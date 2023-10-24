@@ -319,6 +319,13 @@ bool InsertAllReduceOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
           MS_LOG(INFO) << "new_dst_shape: " << reshape_node_abstract->ToString();
           expect_reshape_cnode->set_abstract(reshape_node_abstract);
         }
+
+        if (sub_a_strategy.size() == 2 && sub_b_strategy.size() == 2 &&
+            (sub_a_strategy[1] == sub_b_strategy[0] || sub_a_strategy[1] == sub_b_strategy[1]) &&
+            sub_a_strategy[1] > 1) {
+          MS_LOG(INFO) << "Here should insert AllReduce Ops: ";
+          InsertAllReduceToNodeInput(expect_add, HCCL_WORLD_GROUP, PARALLEL_GLOBALNORM);
+        }
       }
     }
   }
@@ -458,6 +465,71 @@ bool ModifyReshapeOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphP
     }
     AnfNodePtr expect_reshape = expect_transpose->input(1);
     ChangeReshape(expect_reshape, device_num);
+  }
+  return true;
+}
+
+bool MOdifyReshapeOps2(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, const size_t devices) {
+  int64_t device_num = devices;
+  if (device_num <= 1) {
+    return true;
+  }
+  MS_EXCEPTION_IF_NULL(root);
+  for (auto &expect_matmul : all_nodes) {
+    MS_EXCEPTION_IF_NULL(expect_matmul);
+    if (!expect_matmul->isa<CNode>()) {
+      continue;
+    }
+    auto expect_matmul_cnode = expect_matmul->cast<CNodePtr>();
+    if (!IsSomePrimitive(expect_matmul_cnode, prim::kPrimMatMul->name())) {
+      continue;
+    }
+    auto matmul_prim = GetCNodePrimitive(expect_matmul_cnode);
+    MS_EXCEPTION_IF_NULL(matmul_prim);
+    if (matmul_prim->HasAttr(IN_STRATEGY)) {
+      auto matmul_stra = matmul_prim->GetAttr(IN_STRATEGY);
+      if (matmul_stra == nullptr) {
+        continue;
+      }
+      auto matmul_var = GetValue<vector<Shape>>(matmul_stra);
+      if (matmul_var.size() > 0) {
+        Dimensions sub_a_strategy = matmul_var.at(0);
+        Dimensions sub_b_strategy = matmul_var.at(1);
+        if (sub_a_strategy.size() == 2 && sub_b_strategy.size() == 2 && sub_a_strategy[1] == sub_b_strategy[1] &&
+            sub_a_strategy[1] > 1) {
+          AnfNodePtr expect_reshape = expect_matmul_cnode->input(1);
+          if (!expect_reshape->isa<CNode>()) {
+            continue;
+          }
+          auto expect_reshape_cnode = expect_reshape->cast<CNodePtr>();
+          if (!IsSomePrimitive(expect_reshape_cnode, prim::kPrimReshape->name())) {
+            continue;
+          }
+          if (!expect_reshape_cnode->input(2)->isa<ValueNode>()) {
+            continue;
+          }
+          Shape origin_dst_shape =
+            GetValue<std::vector<int64_t>>(expect_reshape_cnode->input(2)->cast<ValueNodePtr>()->value());
+          if (origin_dst_shape.size() == 1 && origin_dst_shape[0] == -1) {
+            continue;
+          }
+          Shape new_dst_shape;
+          new_dst_shape.push_back(origin_dst_shape[0]);
+          new_dst_shape.push_back(origin_dst_shape[1] / device_num);
+          for (auto s : new_dst_shape) {
+            MS_LOG(INFO) << "new_dst_shape: " << s;
+          }
+
+          expect_reshape_cnode->set_input(2, NewValueNode(MakeValue(new_dst_shape)));
+
+          auto reshape_node_abstract = expect_reshape_cnode->abstract()->Clone();
+          std::shared_ptr<abstract::BaseShape> output_shape = std::make_shared<abstract::Shape>(new_dst_shape);
+          reshape_node_abstract->set_shape(output_shape);
+          MS_LOG(INFO) << "new_dst_shape: " << reshape_node_abstract->ToString();
+          expect_reshape_cnode->set_abstract(reshape_node_abstract);
+        }
+      }
+    }
   }
   return true;
 }
@@ -612,11 +684,28 @@ void InitRefMap(const FuncGraphPtr &root) {
           }
           auto &node_set = iter->second;
           const auto node_set_back = node_set.back().first->cast<CNodePtr>();
+          std::pair<AnfNodePtr, int64_t> next_cnode_pair;
           if (node_set_back != nullptr && IsSomePrimitive(node_set_back, prim::kPrimMakeTuple->name())) {
-            l_RefMap[param_node] = node_set.front();
+            next_cnode_pair = node_set.front();
           } else {
-            l_RefMap[param_node] = node_set.back();
+            next_cnode_pair = node_set.back();
           }
+          while (IsInTrivialNodeList(next_cnode_pair.first->cast<CNodePtr>()) ||
+                 IsSomePrimitive(next_cnode_pair.first->cast<CNodePtr>(), prim::kPrimLoad->name())) {
+            auto next_iter = node_users.find(next_cnode_pair.first->cast<CNodePtr>());
+            if (next_iter == node_users.end()) {
+              MS_LOG(ERROR) << "Can not find the parameter used node.";
+            }
+
+            auto &next_node_set = next_iter->second;
+            const auto next_node_set_back = next_node_set.back().first->cast<CNodePtr>();
+            if (next_node_set_back != nullptr && IsSomePrimitive(next_node_set_back, prim::kPrimMakeTuple->name())) {
+              next_cnode_pair = next_node_set.front();
+            } else {
+              next_cnode_pair = next_node_set.back();
+            }
+          }
+          l_RefMap[param_node] = next_cnode_pair;
         } else {
           l_RefMap[param_node] = node_pair;
         }
@@ -999,6 +1088,9 @@ bool StepAssignedParallel(const FuncGraphPtr &root, const FuncGraphManagerPtr &m
     MS_LOG(EXCEPTION) << "Assigned insert AllReduce ops failed.";
   }
   if (!ModifyReshapeOps(all_nodes, root, device_num)) {
+    MS_LOG(EXCEPTION) << "Modify Reshape Ops failed.";
+  }
+  if (!MOdifyReshapeOps2(all_nodes, root, device_num)) {
     MS_LOG(EXCEPTION) << "Modify Reshape Ops failed.";
   }
   if (!ModifyMakeTupleOps(all_nodes, root, device_num)) {
