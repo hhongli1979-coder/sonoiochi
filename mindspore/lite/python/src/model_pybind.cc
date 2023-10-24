@@ -32,9 +32,17 @@ std::vector<MSTensorPtr> PyModelPredict(Model *model, const std::vector<MSTensor
     return {};
   }
   std::vector<MSTensor> inputs = MSTensorPtrToMSTensor(inputs_ptr);
+  if (inputs.empty()) {
+    MS_LOG(ERROR) << "Failed to get inputs Tensor";
+    return {};
+  }
   std::vector<MSTensor> outputs;
   if (!outputs_ptr.empty()) {
     outputs = MSTensorPtrToMSTensor(outputs_ptr);
+    if (outputs.empty()) {
+      MS_LOG(ERROR) << "Failed to get outputs Tensor";
+      return {};
+    }
   }
   if (!model->Predict(inputs, &outputs).IsOk()) {
     return {};
@@ -56,6 +64,10 @@ Status PyModelResize(Model *model, const std::vector<MSTensorPtr> &inputs_ptr,
     return kLiteError;
   }
   auto inputs = MSTensorPtrToMSTensor(inputs_ptr);
+  if (inputs.empty()) {
+    MS_LOG(ERROR) << "Failed to get inputs Tensor";
+    return kLiteError;
+  }
   return model->Resize(inputs, new_shapes);
 }
 
@@ -164,9 +176,17 @@ std::vector<MSTensorPtr> PyModelParallelRunnerPredict(ModelParallelRunner *runne
     return {};
   }
   std::vector<MSTensor> inputs = MSTensorPtrToMSTensor(inputs_ptr);
+  if (inputs.empty()) {
+    MS_LOG(ERROR) << "Failed to get inputs Tensor";
+    return {};
+  }
   std::vector<MSTensor> outputs;
   if (!outputs_ptr.empty()) {
     outputs = MSTensorPtrToMSTensor(outputs_ptr);
+    if (outputs.empty()) {
+      MS_LOG(ERROR) << "Failed to get outputs Tensor";
+      return {};
+    }
   }
   if (!runner->Predict(inputs, &outputs, before, after).IsOk()) {
     return {};
