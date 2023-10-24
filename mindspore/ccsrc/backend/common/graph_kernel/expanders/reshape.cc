@@ -19,7 +19,26 @@
 #include "backend/common/graph_kernel/expanders/op_desc_registry.h"
 
 namespace mindspore::graphkernel::expanders {
-class ExpandDims : public OpDesc {
+
+class ReshapeTypeOp : public OpDesc {
+  // Only support static shape and one dynamic axis. Does not suppory dynamic rank.
+  bool CheckInputs() override {
+    const auto &x = inputs_info_[0];
+    auto x_shape = x.shape;
+    if (IsDynamicRank(x_shape)) {
+      MS_LOG(INFO) << "Skip dynamic rank case";
+      return false;
+    }
+    size_t dynamic_axis_num = std::count_if(x_shape.begin(), x_shape.end(), [](ShapeValueDType s) { return s < 0; });
+    if (dynamic_axis_num > 1) {
+      MS_LOG(INFO) << "Skip more than one dynamic axis case";
+      return false;
+    }
+    return true;
+  }
+};
+
+class ExpandDims : public ReshapeTypeOp {
  public:
   ExpandDims() {
     std::initializer_list<std::string> attrs{"axis"};
@@ -55,7 +74,7 @@ class ExpandDims : public OpDesc {
 EXPANDER_OP_DESC_REGISTER("ExpandDims", ExpandDims);
 EXPANDER_OP_DESC_REGISTER("Unsqueeze", ExpandDims);
 
-class Squeeze : public OpDesc {
+class Squeeze : public ReshapeTypeOp {
  public:
   Squeeze() {
     std::initializer_list<std::string> attrs{"axis"};

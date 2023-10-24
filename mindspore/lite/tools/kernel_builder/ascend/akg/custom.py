@@ -440,7 +440,10 @@ class Reshape(OpInfer):
 
 
 class ExpandDimAndSqueeze(Reshape):
-    def copy_axis(self, axis):
+    """ExpandDimAndSqueeze."""
+    @staticmethod
+    def copy_axis(axis):
+        """copy axis."""
         out_axis = []
         if isinstance(axis, int):
             out_axis.append(axis)
@@ -450,6 +453,7 @@ class ExpandDimAndSqueeze(Reshape):
 
 
 class Squeeze(ExpandDimAndSqueeze):
+    """Squeeze."""
     def infer_ori_shape(self):
         axis = self.copy_axis(self.input_desc[1]["value"])
         input_shape = copy_shape(self.input_desc[0]["shape"])
@@ -462,6 +466,7 @@ class Squeeze(ExpandDimAndSqueeze):
 
 
 class ExpandDim(ExpandDimAndSqueeze):
+    """ExpandDim."""
     def infer_ori_shape(self):
         axis = self.copy_axis(self.input_desc[1]["value"])
         input_shape = copy_shape(self.input_desc[0]["shape"])
