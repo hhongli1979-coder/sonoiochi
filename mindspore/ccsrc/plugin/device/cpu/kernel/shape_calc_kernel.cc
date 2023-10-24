@@ -105,10 +105,12 @@ std::vector<KernelAttr> ShapeCalcCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 
-void ShapeCalcCpuKernelMod::SyncOutputShape() {
+void ShapeCalcCpuKernelMod::UpdateOutputShapeAndSize(const std::vector<KernelTensor *> &inputs,
+                                                     const std::vector<KernelTensor *> &outputs) {
   for (size_t i = 0; i < outs_shape_.size(); ++i) {
     ShapeVector shape{static_cast<int64_t>(outs_shape_[i].size())};
-    outputs_[i]->SetShapeVector(shape);
+    outputs[i]->SetShapeVector(shape);
+    outputs[i]->set_size(outs_shape_[i].size() * UnitSizeInBytes(outputs[i]->dtype_id()));
   }
 }
 
