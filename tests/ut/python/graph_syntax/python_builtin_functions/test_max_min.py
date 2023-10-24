@@ -96,6 +96,24 @@ def test_fallback_max_with_one_input_dict():
     assert out == 'c'
 
 
+def test_fallback_max_with_two_input_dict():
+    """
+    Feature: JIT Fallback
+    Description: Test max() in graph mode with two input dict.
+    Expectation: No exception.
+    """
+    @jit
+    def foo():
+        dict_x = {'a': 1, 'b': 2, 'c': 3}
+        x = max(dict_x, dict_x)
+        return x
+
+    info = "If input of max() has dict, only support one dict."
+    with pytest.raises(TypeError, match=re.escape(info)):
+        out = foo()
+        print("out:", out)
+
+
 def test_fallback_max_with_one_input_numpy_array():
     """
     Feature: JIT Fallback
