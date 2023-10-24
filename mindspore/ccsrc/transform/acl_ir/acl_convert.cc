@@ -18,9 +18,9 @@
 #include <map>
 #include <algorithm>
 #include "transform/acl_ir/acl_adapter_info.h"
-#include "transform/graph_ir/op_adapter_util.h"
 #include "include/common/utils/convert_utils.h"
 #include "transform/acl_ir/acl_helper.h"
+#include "include/transform/graph_ir/utils.h"
 
 namespace mindspore::transform {
 namespace {
@@ -184,7 +184,13 @@ void AttrHelper<ConvertType>::ConvertListAttr(const ValuePtr &value, T trans_str
   const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
   ShapeVector shape;
   TypePtr type_ptr = nullptr;
-  GetValueSequenceDataTypeAndShape(value_sequence, &type_ptr, &shape);
+  bool is_ge_datatype = false;
+  auto sub_converter = static_cast<ConvertType *>(this);
+  GetValueSequenceDataTypeAndShape(value_sequence, &type_ptr, &shape, &is_ge_datatype);
+  if (is_ge_datatype) {
+    sub_converter->ConvertValue(value, AttrDeclType<std::vector<::ge::DataType>>(), trans_struct);
+    return;
+  }
   if (type_ptr == nullptr) {
     return;
   }
@@ -196,7 +202,6 @@ void AttrHelper<ConvertType>::ConvertListAttr(const ValuePtr &value, T trans_str
     trans_struct->dev_shape = shape;
   }
 
-  auto sub_converter = static_cast<ConvertType *>(this);
   if (shape.size() > 1) {
     if (type_id == TypeId::kNumberTypeInt64) {
       sub_converter->ConvertValue(value, AttrDeclType<std::vector<std::vector<int64_t>>>(), shape, trans_struct);
@@ -226,7 +231,7 @@ void AttrHelper<ConvertType>::ConvertListAttr(const ValuePtr &value, T trans_str
 
 template <typename ConvertType>
 void AttrHelper<ConvertType>::GetValueSequenceDataTypeAndShape(const ValuePtrList &value_sequence, TypePtr *data_type,
-                                                               ShapeVector *shape) {
+                                                               ShapeVector *shape, bool *is_ge_datatype) {
   MS_EXCEPTION_IF_NULL(data_type);
   MS_EXCEPTION_IF_NULL(shape);
   if (value_sequence.size() == 0) {
@@ -235,20 +240,42 @@ void AttrHelper<ConvertType>::GetValueSequenceDataTypeAndShape(const ValuePtrLis
   }
   (void)shape->push_back(value_sequence.size());
   auto val = value_sequence[0];
+  if (val->isa<GeDataTypeImm>()) {
+    *is_ge_datatype = true;
+    return;
+  }
   if (val->isa<Scalar>()) {
     *data_type = val->type();
   }
   if (val->isa<ValueSequence>()) {
     const auto &sub_sequence = val->cast<ValueSequencePtr>()->value();
-    GetValueSequenceDataTypeAndShape(sub_sequence, data_type, shape);
+    GetValueSequenceDataTypeAndShape(sub_sequence, data_type, shape, is_ge_datatype);
   }
+}
+
+// NOTE: Key of `input_params` is input index of mindspore operator prototype in MS->GE op adapter
+// this lambda function is used to process operator not containing dynamic input
+std::pair<AddressPtr, tensor::TensorPtr> GetInputPara(const std::vector<AddressPtr> &inputs,
+                                                      const AclInputToHost &host_inputs, const PrimitivePtr &prim,
+                                                      size_t ms_proto_idx, size_t ms_real_idx) {
+  auto host_input_tensor = host_inputs.get(ms_proto_idx);
+  if (host_input_tensor != nullptr) {
+    return {nullptr, host_input_tensor};
+  }
+  if (ms_real_idx >= inputs.size()) {
+    MS_LOG(EXCEPTION) << "Failed to find input " << ms_proto_idx << " for " << prim->name();
+  }
+  return {inputs[ms_real_idx], nullptr};
 }
 
 void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const AclInputToHost &host_inputs,
                                      const std::vector<AddressPtr> &inputs,
                                      const std::vector<TensorParams> &input_params) {
   auto &prim_name = prim->name();
-  auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
+  if (ge_adpt_info_ == nullptr) {
+    ge_adpt_info_ = GetInfoWithNewAdpt(prim_name, true);
+  }
+  auto info(ge_adpt_info_);
   MS_EXCEPTION_IF_NULL(info);
   auto flags = info->GetInputMappingFlags();
   if ((flags & GeTensorInfo::kEmptyParam) != 0) {
@@ -260,20 +287,6 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const AclInputToH
   if (AclAdapterManager::GetInstance().CheckAclAdapter(info->op_type())) {
     set_const = AclAdapterManager::GetInstance().GetOpInfo(info->op_type()).is_const_input();
   }
-
-  // NOTE: Key of `input_params` is input index of mindspore operator prototype in MS->GE op adapter
-  // this lambda function is used to process operator not containing dynamic input
-  auto get_input_param = [&inputs, &host_inputs, &prim](
-                           size_t ms_proto_idx, size_t ms_real_idx) -> std::pair<AddressPtr, tensor::TensorPtr> {
-    auto host_input_tensor = host_inputs.get(ms_proto_idx);
-    if (host_input_tensor != nullptr) {
-      return {nullptr, host_input_tensor};
-    }
-    if (ms_real_idx >= inputs.size()) {
-      MS_LOG(EXCEPTION) << "Failed to find input " << ms_proto_idx << " for " << prim->name();
-    }
-    return {inputs[ms_real_idx], nullptr};
-  };
 
   // NOTE: num of real inputs params may less than `info->GetNumInputsOfMsOpProto()`, e.g. Conv2D without bias
   size_t num_real_inputs = inputs.size();
@@ -305,7 +318,7 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const AclInputToH
     AclDumpString *dump_str_pointer = transform::AclHelper::IsPrintDebugString() ? &dump_str : nullptr;
 
     for (size_t i = 0; i < count; i++) {
-      auto [dev_address, host_tensor] = get_input_param(ms_idx, ms_real_idx);
+      auto [dev_address, host_tensor] = GetInputPara(inputs, host_inputs, prim, ms_idx, ms_real_idx);
       std::string arg_name =
         (ge_input_info.type == Ms2GeParamInfo::DYNAMIC ? ge_input_info.name + std::to_string(i) : ge_input_info.name);
       size_t acl_real_input_idx = ge_start_idx + i;
@@ -329,7 +342,10 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const AclInputToH
 void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std::vector<AddressPtr> &outputs,
                                       const std::vector<TensorParams> &output_params) {
   // Get output real index
-  auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+  if (ge_adpt_info_ == nullptr) {
+    ge_adpt_info_ = GetInfoWithNewAdpt(kernel_name, true);
+  }
+  auto info(ge_adpt_info_);
   MS_EXCEPTION_IF_NULL(info);
   auto flags = info->GetOutputMappingFlags();
 
@@ -392,7 +408,10 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
                                          const std::string &kernel_name, AclInputToHost *inputs_on_host) {
   MS_LOG(DEBUG) << "Start convert attr to acl input";
   MS_EXCEPTION_IF_NULL(inputs_on_host);
-  auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+  if (ge_adpt_info_ == nullptr) {
+    ge_adpt_info_ = GetInfoWithNewAdpt(kernel_name, true);
+  }
+  auto info(ge_adpt_info_);
   MS_EXCEPTION_IF_NULL(info);
   for (const auto &[input_idx, ms_attr_name] : info->attr_input_map()) {
     auto iter = attrs.find(ms_attr_name);
@@ -448,7 +467,10 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
 
 void AclConverter::ConvertInputToAclAttr(const AclInputToHost &inputs, const std::string &kernel_name) {
   MS_LOG(DEBUG) << "Start convert input to acl attr";
-  auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+  if (ge_adpt_info_ == nullptr) {
+    ge_adpt_info_ = GetInfoWithNewAdpt(kernel_name, true);
+  }
+  auto info(ge_adpt_info_);
   MS_EXCEPTION_IF_NULL(info);
   for (const auto &[input_idx, attr_name] : info->input_attr_map()) {
     auto input_tensor = inputs.get(input_idx);
@@ -469,7 +491,10 @@ void AclConverter::ConvertInputToAclAttr(const AclInputToHost &inputs, const std
 void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs,
                                     const std::string &prim_name, std::vector<std::string> *ms_attr_str) {
   MS_LOG(DEBUG) << "Start convert mindspore attr to acl attr";
-  auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
+  if (ge_adpt_info_ == nullptr) {
+    ge_adpt_info_ = GetInfoWithNewAdpt(prim_name, true);
+  }
+  auto info(ge_adpt_info_);
   MS_EXCEPTION_IF_NULL(info);
   auto &ms_ge_attr_map = info->attr_map();
 
@@ -495,7 +520,10 @@ void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValueP
 }
 
 void AclConverter::ConvertToAclOpType(const std::string &prim_name) {
-  auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
+  if (ge_adpt_info_ == nullptr) {
+    ge_adpt_info_ = GetInfoWithNewAdpt(prim_name, true);
+  }
+  auto info(ge_adpt_info_);
   MS_EXCEPTION_IF_NULL(info);
   auto op_type = info->op_type();
   runner_.SetName(op_type);
@@ -504,7 +532,10 @@ void AclConverter::ConvertToAclOpType(const std::string &prim_name) {
 void AclConverter::ResizeAclOpInputs(const PrimitivePtr &prim) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
+  if (ge_adpt_info_ == nullptr) {
+    ge_adpt_info_ = GetInfoWithNewAdpt(prim_name, true);
+  }
+  auto info(ge_adpt_info_);
   MS_EXCEPTION_IF_NULL(info);
   auto flags = info->GetInputMappingFlags();
   size_t num_max_inputs = info->GetNumInputsOfMsOpProto();
@@ -669,7 +700,10 @@ std::string AclConverter::DebugString() const {
 
 void AclConverter::ProcessRunnerSpecialInfo(const std::string &prim_name,
                                             const std::vector<TensorParams> &output_params) {
-  auto opinfo = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
+  if (ge_adpt_info_ == nullptr) {
+    ge_adpt_info_ = GetInfoWithNewAdpt(prim_name, true);
+  }
+  auto opinfo(ge_adpt_info_);
   MS_EXCEPTION_IF_NULL(opinfo);
   auto op_type = opinfo->op_type();
   if (!AclAdapterManager::GetInstance().CheckAclAdapter(op_type)) {
@@ -703,6 +737,21 @@ void AclConverter::SetRunnerSpecialInfo() {
     runner_.SetStaticMode();
   }
   runner_.SetPrecisionMode(precision_mode_);
+}
+
+GeAdapterInfoPtr AclConverter::GetInfoWithNewAdpt(const std::string &prim_name, bool is_training = true) {
+  OpAdapterPtr adpt = GetNewAclAdapter(prim_name, is_training);
+  if (adpt == nullptr) {
+    MS_LOG(DEBUG) << "The current name '" << prim_name << "' needs to add adapter.";
+    return nullptr;
+  }
+  if (prim_name != adpt->getOpType()) {
+    MS_LOG(DEBUG) << "Note: primitive name is difference with adapter: prim name: " << prim_name
+                  << ", ge name: " << adpt->getOpType();
+  }
+  auto info_ptr = std::make_shared<GeAdapterInfo>(adpt);
+  info_ptr->InitInfo();
+  return info_ptr;
 }
 
 void AclConverter::Run(void *stream_ptr) { runner_.Run(stream_ptr, is_need_retrieve_output_shape_); }

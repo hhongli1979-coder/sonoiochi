@@ -492,10 +492,16 @@ constexpr const char kNameEnvironGet[] = "EnvironGet";
 constexpr const char kNameEnvironSet[] = "EnvironSet";
 
 class OpAdapterDesc;
+using RegCreatorFunc = std::function<std::shared_ptr<OpAdapterDesc>()>;
 
 class OpAdapterMap {
  public:
   static mindspore::HashMap<std::string, std::shared_ptr<OpAdapterDesc>> &get();
+};
+
+class OpAdapterCreatorMap {
+ public:
+  static mindspore::HashMap<std::string, RegCreatorFunc> &get();
 };
 }  // namespace transform
 }  // namespace mindspore

@@ -15,6 +15,7 @@
  */
 #include "transform/graph_ir/op_adapter_map.h"
 #include <memory>
+#include <map>
 #include "graph/operator.h"
 #include "transform/graph_ir/op_adapter_desc.h"
 
@@ -23,6 +24,8 @@ namespace transform {
 namespace {
 mindspore::HashMap<std::string, OpAdapterDescPtr> adpt_map_ = {
   {kNameCustomOp, std::make_shared<OpAdapterDesc>(std::make_shared<OpAdapter<Operator>>())}};
+mindspore::HashMap<std::string, RegCreatorFunc> adpt_creator_map_ = {
+  {kNameCustomOp, []() { return std::make_shared<OpAdapterDesc>(std::make_shared<OpAdapter<Operator>>()); }}};
 }  // namespace
 
 template <>
@@ -31,5 +34,6 @@ template <>
 mindspore::HashMap<std::string, std::map<int, std::string>> OpAdapter<::ge::Operator>::cus_output_map_{};
 
 mindspore::HashMap<std::string, OpAdapterDescPtr> &OpAdapterMap::get() { return adpt_map_; }
+mindspore::HashMap<std::string, RegCreatorFunc> &OpAdapterCreatorMap::get() { return adpt_creator_map_; }
 }  // namespace transform
 }  // namespace mindspore

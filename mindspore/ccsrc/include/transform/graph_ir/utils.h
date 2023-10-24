@@ -35,6 +35,7 @@ using OpAdapterPtr = std::shared_ptr<transform::BaseOpAdapter>;
 using GraphRunnerPtr = std::shared_ptr<transform::GraphRunner>;
 using DfGraphConvertorPtr = std::shared_ptr<transform::DfGraphConvertor>;
 OpAdapterPtr FindAdapter(const std::string &op_name, bool train = false);
+OpAdapterPtr GetNewAclAdapter(const std::string &op_name, bool train = false);
 OpAdapterPtr FindAdapter(AnfNodePtr node, bool train = false);
 
 bool IsPartialSuccNode(const AnfNodePtr node);

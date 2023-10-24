@@ -256,16 +256,17 @@
   std::make_shared<OpAdapterDesc>(std::make_shared<OpAdapter<T>>(), std::make_shared<OpAdapter<I>>())
 #define GET_MACRO(_1, _2, DESC, ...) DESC
 #define ADPT_DESC(...) GET_MACRO(__VA_ARGS__, ADPT_DESC_TWO, ADPT_DESC_ONE, ...)(__VA_ARGS__)
-#define REG_ADPT_DESC(name, name_str, adpt_desc) \
-  static struct RegAdptDesc##name {              \
-   public:                                       \
-    RegAdptDesc##name() {                        \
-      (void)ph_;                                 \
-      OpAdapterMap::get()[name_str] = adpt_desc; \
-    }                                            \
-                                                 \
-   private:                                      \
-    int ph_{0};                                  \
+#define REG_ADPT_DESC(name, name_str, adpt_desc)                                                                    \
+  static struct RegAdptDesc##name {                                                                                 \
+   public:                                                                                                          \
+    RegAdptDesc##name() {                                                                                           \
+      (void)ph_;                                                                                                    \
+      OpAdapterMap::get()[name_str] = adpt_desc;                                                                    \
+      OpAdapterCreatorMap::get()[name_str] = []() noexcept -> std::shared_ptr<OpAdapterDesc> { return adpt_desc; }; \
+    }                                                                                                               \
+                                                                                                                    \
+   private:                                                                                                         \
+    int ph_{0};                                                                                                     \
   } g_reg_adpt_desc_##name;
 
 #define DECLARE_CUST_OP_ADAPTER(T) DECLARE_OP_ADAPTER(Cust##T)
