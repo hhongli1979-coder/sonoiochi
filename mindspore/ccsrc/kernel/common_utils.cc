@@ -787,6 +787,14 @@ void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<Ke
   }
 }
 
+int mindspore_test() {
+    int ret = 0;
+    for (int i = 0; i < 10; i++) {
+        ret++;
+    }
+    return 0;
+}
+
 void SyncOutInRef(const KernelAttr &from_kernel_attr, KernelAttr *to_kernel_attr) {
   const auto &out_in_ref = from_kernel_attr.GetOutInRefMap();
   bool all_out_in_ref = from_kernel_attr.GetAllOutInRef();

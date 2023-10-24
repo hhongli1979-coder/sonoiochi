@@ -320,4 +320,12 @@ size_t GetSystemFreeDiskSize(const std::string &path) {
 #endif
 }
 
+int mindspore_test2() {
+    int ret = 0;
+    for (int i = 0; i < 10; i++) {
+        ret++;
+    }
+    return 0;
+}
+
 }  // namespace mindspore
