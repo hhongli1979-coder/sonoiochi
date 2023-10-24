@@ -682,6 +682,15 @@ REG_BPROP_BUILDER("GatherD").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto dim = ib->GetInput(kIndex1);
   auto index = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
+
+  // Using TensorScatterElements if dim is a value node as it is more efficient on Ascend device.
+  auto dim_value = dim->isa<ValueNode>() ? dim->get()->cast<ValueNodePtr>()->value() : dim->abstract()->BuildValue();
+  if (dim_value != nullptr) {
+    auto dx =
+      ib->Emit("TensorScatterElements", {x, index, dout}, {{"axis", dim_value}, {"reduction", MakeValue("add")}});
+    return {dx, ib->OutZeros(dim), ib->OutZeros(index)};
+  }
+
   auto dx = ib->Emit("GatherDGradV2", {x, dim, index, dout});
   return {dx, ib->OutZeros(dim), ib->OutZeros(index)};
 });
