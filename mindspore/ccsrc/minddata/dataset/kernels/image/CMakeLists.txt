@@ -20,6 +20,7 @@ add_library(kernels-image OBJECT
     decode_op.cc
     equalize_op.cc
     erase_op.cc
+    exif_utils.cc
     gaussian_blur_op.cc
     horizontal_flip_op.cc
     hwc_to_chw_op.cc

@@ -32,6 +32,7 @@
 #include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/kernels/data/data_utils.h"
 #include "minddata/dataset/kernels/image/affine_op.h"
+#include "minddata/dataset/kernels/image/exif_utils.h"
 #include "minddata/dataset/kernels/image/invert_op.h"
 #include "minddata/dataset/kernels/image/math_utils.h"
 #include "minddata/dataset/kernels/image/posterize_op.h"
@@ -339,8 +340,11 @@ bool IsNonEmptyPNG(const std::shared_ptr<Tensor> &input) {
 Status Decode(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   RETURN_IF_NOT_OK(CheckUnsupportedImage(input));
 
+  mindspore::dataset::ExifInfo result;
+  int32_t orientation = result.parseOrientation(input->GetBuffer(), input->SizeInBytes());
+
   Status ret;
-  if (IsNonEmptyJPEG(input)) {
+  if (IsNonEmptyJPEG(input) && !orientation) {
     ret = JpegCropAndDecode(input, output);
   } else {
     ret = DecodeCv(input, output);
@@ -359,7 +363,7 @@ Status DecodeCv(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
     RETURN_STATUS_UNEXPECTED("[Internal ERROR] Decode: load image failed.");
   }
   try {
-    cv::Mat img_mat = cv::imdecode(input_cv->mat(), cv::IMREAD_COLOR | cv::IMREAD_IGNORE_ORIENTATION);
+    cv::Mat img_mat = cv::imdecode(input_cv->mat(), cv::IMREAD_COLOR);
     if (img_mat.data == nullptr) {
       std::string err = "Decode: image decode failed.";
       RETURN_STATUS_UNEXPECTED(err);
