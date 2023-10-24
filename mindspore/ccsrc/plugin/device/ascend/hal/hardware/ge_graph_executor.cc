@@ -720,7 +720,7 @@ void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) cons
     }
     need_alloc_output_cnt++;
   }
-
+  size_t out_idx = 0;
   for (const auto &output : outputs) {
     const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
     auto &output_node = output_with_index.first;
@@ -756,8 +756,13 @@ void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) cons
       output_device_addr->set_from_persistent_mem(true);
       output_device_addr->set_need_recycle(true);
     }
+    MS_LOG(WARNING) << "alloc output memory for node: " << output_node->fullname_with_scope()
+                    << ", debug str: " << output_node->DebugString()
+                    << ", ptr: " << output_node.get() << ", index: " << index
+	            << ", graph output index: " << out_idx;
+    MS_LOG(WARNING) << "Output addr " << output_device_addr->GetMutablePtr();
     AnfAlgo::SetOutputAddr(output_device_addr, index, output_node.get());
-
+    out_idx++;
     // When both the input and output of NopNode are used as outputs, different memory needs to be allocated for them.
   }
   MS_LOG(INFO) << "AllocOutputMemory finish.";
@@ -783,6 +788,7 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
   MS_LOG(INFO) << "ge graph executor compile graph " << graph->ToString();
   std::map<std::string, ShapeVector> m_origin_shape;
   const auto &tensor_order_map = GetParams(graph, &m_origin_shape);
+  GEGraphOptimization::GetInstance().OptimizeGEGraph(graph);
   auto &compile_cache_context = CompileCacheContext::GetInstance();
   auto use_compile_cache = compile_cache_context.UseCompileCache();
   if (use_compile_cache) {
@@ -791,7 +797,6 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
       return false;
     }
   } else {
-    GEGraphOptimization::GetInstance().OptimizeGEGraph(graph);
     (void)BuildDFGraph(graph, tensor_order_map, false);
   }
   SetDynamicShapeAttr(graph);
@@ -847,15 +852,15 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     MS_EXCEPTION_IF_NULL(kg);
     std::map<std::string, ShapeVector> m_origin_shape;
     const auto &tensor_order_map = GetParams(graph, &m_origin_shape);
+    GEGraphOptimization::GetInstance().OptimizeGEGraph(kg);
     auto &compile_cache_context = CompileCacheContext::GetInstance();
     auto use_compile_cache = compile_cache_context.UseCompileCache();
     if (use_compile_cache) {
       MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
-      if (!BuildFakeGraph(graph, tensor_order_map)) {
+      if (!BuildFakeGraph(kg, tensor_order_map)) {
         return false;
       }
     } else {
-      GEGraphOptimization::GetInstance().OptimizeGEGraph(kg);
       (void)BuildDFGraph(kg, tensor_order_map, false);
     }
     SetDynamicShapeAttr(kg);
@@ -1229,6 +1234,7 @@ std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphP
       idx < ge_outputs.size(),
       "GenerateOutputGeTensor idx is greater equal than ge_outputs size, idx: " + std::to_string(idx) +
         ", ge outputs size: " + std::to_string(ge_outputs.size()) + ", kernel graph: " + kernel_graph->ToString());
+    MS_LOG(WARNING) << "output node " << output_node->DebugString() << ", ptr: " << output_node.get() << ", index: " << idx;
     auto output_device_addr = AnfAlgo::GetMutableOutputAddr(output_node, index, false);
     MS_LOG(INFO) << "Output addr " << output_device_addr->GetMutablePtr();
     if (output_device_addr->GetMutablePtr() == nullptr) {
