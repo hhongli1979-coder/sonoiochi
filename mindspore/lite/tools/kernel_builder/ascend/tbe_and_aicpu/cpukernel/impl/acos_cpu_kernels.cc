@@ -16,30 +16,39 @@ uint32_t AcosCpuCpuKernel::Compute(CpuKernelContext &ctx) {
   Tensor *output = ctx.Output(0);
 
   if (input == nullptr || output == nullptr) {
-    return 1;
-  }
-
-  auto inputData = static_cast<double *>(input->GetData());
-  auto outputData = static_cast<double *>(output->GetData());
-  if (inputData == nullptr || outputData == nullptr) {
-    return 1;
+    return -1;
   }
 
   DataType inputType = input->GetDataType();
   switch (inputType) {
+    case DT_FLOAT:
+      if (!ComputeResult<float>(*input, output)) {
+        return -1;
+      }
+      break;
     case DT_DOUBLE:
+      if (!ComputeResult<double>(*input, output)) {
+        return -1;
+      }
       break;
     default:
-      return 1;
+      return -1;
   }
-
-  auto num = input->NumElements();
-  for (int64_t i = 0; i < num; i++) {
-    outputData[i] = std::acos(inputData[i]);
-  }
-
   return 0;
 }
 
+template <typename T>
+bool AcosCpuCpuKernel::ComputeResult(const Tensor &input, Tensor *output) {
+  auto inputData = reinterpret_cast<T *>(input.GetData());
+  auto outputData = reinterpret_cast<T *>(output->GetData());
+  if (inputData == nullptr || outputData == nullptr) {
+    return false;
+  }
+  auto num = input.NumElements();
+  for (int64_t i = 0; i < num; i++) {
+    outputData[i] = std::acos(inputData[i]);
+  }
+  return true;
+}
 REGISTER_CPU_KERNEL(ACOS_CPU, AcosCpuCpuKernel);
 }  // namespace aicpu

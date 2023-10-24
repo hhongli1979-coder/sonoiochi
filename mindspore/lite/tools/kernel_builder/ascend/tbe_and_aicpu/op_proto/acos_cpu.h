@@ -18,6 +18,9 @@
 #define GE_OP_ACOS_CPU_H
 #include "graph/operator_reg.h"
 namespace ge {
-REG_OP(AcosCpu).INPUT(x, TensorType({DT_DOUBLE})).OUTPUT(y, TensorType({DT_DOUBLE})).OP_END_FACTORY_REG(AcosCpu)
+REG_OP(AcosCpu)
+  .INPUT(x, TensorType({DT_FLOAT, DT_DOUBLE}))
+  .OUTPUT(y, TensorType({DT_FLOAT, DT_DOUBLE}))
+  .OP_END_FACTORY_REG(AcosCpu)
 }
 #endif  // GE_OP_ACOS_CPU_H

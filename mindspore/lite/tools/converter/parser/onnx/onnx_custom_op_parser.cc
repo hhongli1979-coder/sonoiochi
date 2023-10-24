@@ -26,6 +26,7 @@
 #include "ops/logical_not.h"
 #include "ops/xlogy.h"
 #include "ops/op_name.h"
+#include "ops/custom.h"
 
 namespace mindspore {
 namespace lite {
@@ -136,6 +137,18 @@ PrimitiveCPtr OnnxBlendFaceBgPartOneParser::Parse(const onnx::GraphProto &onnx_g
   return prim;
 }
 
+PrimitiveCPtr OnnxCustomAcosParser::Parse(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node) {
+  auto prim = std::make_unique<ops::Custom>();
+  MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
+  std::vector<std::string> input_name = {"x"};
+  std::vector<std::string> output_name = {"y"};
+  prim->AddAttr("input_names", api::MakeValue(input_name));
+  prim->AddAttr("output_names", api::MakeValue(output_name));
+  prim->set_type("AcosCpu");
+  prim->AddAttr("reg_op_name", api::MakeValue("AcosCpu"));
+  return prim->GetPrim();
+}
+
 OnnxNodeRegistrar g_onnxAffineGridParser("affine_grid", new OnnxAffineGridParser());
 OnnxNodeRegistrar g_onnxHistogramParser("histc", new OnnxHistogramParser());
 OnnxNodeRegistrar g_onnxLogicalNotParser("logical_not", new OnnxLogicalNotParser());
@@ -143,5 +156,6 @@ OnnxNodeRegistrar g_onnxRot90Parser("rot90", new OnnxRot90Parser());
 OnnxNodeRegistrar g_onnxXlogyParser("xlogy", new OnnxXlogyParser());
 OnnxNodeRegistrar g_onnxRandomUniformLikeParser("RandomUniformLike", new OnnxRandomUniformLikeParser());
 OnnxNodeRegistrar g_onnxBlendFaceBgPartOneParser("BlendFaceBgPartOne", new OnnxBlendFaceBgPartOneParser());
+OnnxNodeRegistrar g_onnxCustomAcosParser("Acos", new OnnxCustomAcosParser());
 }  // namespace lite
 }  // namespace mindspore
