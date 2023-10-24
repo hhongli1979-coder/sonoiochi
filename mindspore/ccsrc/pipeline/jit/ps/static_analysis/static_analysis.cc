@@ -730,6 +730,10 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
     }
   }
 
+  if (possible_func->isa<AbstractAny>()) {
+    return std::make_shared<EvalResult>(std::make_shared<AbstractAny>(), std::make_shared<AttrValueMap>());
+  }
+
   auto func = dyn_cast_ptr<AbstractFunction>(possible_func);
   if (func == nullptr) {
     MS_LOG(ERROR) << "Can not cast to a AbstractFunction from " << possible_func->ToString() << ".";

@@ -99,36 +99,6 @@ std::string ConvertUnicodeStrToRealStr(const std::string &target) {
   return real_str;
 }
 
-std::string ConvertToRealStr(const std::string &target) {
-  if (target.find(kPyExecPrefix) == string::npos) {
-    return target;
-  }
-  std::string real_str = "";
-  size_t pos = 0;
-  size_t start_pos = target.find(kPyExecPrefix, pos);
-  if (start_pos != std::string::npos) {
-    size_t end_pos = target.find(kPyExecSuffix, start_pos + std::strlen(kPyExecPrefix));
-
-    while (end_pos != std::string::npos) {
-      if (start_pos > pos) {
-        real_str += target.substr(pos, start_pos - pos);
-      }
-      auto substr = target.substr(start_pos, end_pos - start_pos + std::strlen(kPyExecSuffix));
-      pos = end_pos + std::strlen(kPyExecSuffix);
-      real_str += ConvertUnicodeStrToRealStr(substr);
-      start_pos = target.find(kPyExecPrefix, pos);
-      if (start_pos == std::string::npos) {
-        break;
-      }
-      end_pos = target.find(kPyExecSuffix, start_pos + std::strlen(kPyExecPrefix));
-    }
-  }
-  if (pos < target.size()) {
-    real_str += target.substr(pos);
-  }
-  return real_str;
-}
-
 TypePtr HandleBaseTypeForAnnotation(const std::string &dtype_str, const std::string &container_type_str,
                                     const FormatedVariableTypeFunc &format_type_func, const AnfNodePtr &node,
                                     const std::string &comment) {
@@ -415,6 +385,36 @@ bool GetJitAnnotationSideEffectFromComment(const AnfNodePtr &node) {
   return false;
 }
 
+std::string ConvertToRealStr(const std::string &target) {
+  if (target.find(kPyExecPrefix) == string::npos) {
+    return target;
+  }
+  std::string real_str = "";
+  size_t pos = 0;
+  size_t start_pos = target.find(kPyExecPrefix, pos);
+  if (start_pos != std::string::npos) {
+    size_t end_pos = target.find(kPyExecSuffix, start_pos + std::strlen(kPyExecPrefix));
+
+    while (end_pos != std::string::npos) {
+      if (start_pos > pos) {
+        real_str += target.substr(pos, start_pos - pos);
+      }
+      auto substr = target.substr(start_pos, end_pos - start_pos + std::strlen(kPyExecSuffix));
+      pos = end_pos + std::strlen(kPyExecSuffix);
+      real_str += ConvertUnicodeStrToRealStr(substr);
+      start_pos = target.find(kPyExecPrefix, pos);
+      if (start_pos == std::string::npos) {
+        break;
+      }
+      end_pos = target.find(kPyExecSuffix, start_pos + std::strlen(kPyExecPrefix));
+    }
+  }
+  if (pos < target.size()) {
+    real_str += target.substr(pos);
+  }
+  return real_str;
+}
+
 std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index) {
   std::stringstream script_buffer;
   script_buffer << kPyExecPrefix << std::to_string(index);
@@ -469,19 +469,38 @@ std::vector<std::string> GetPyExecuteInputFromUnicodeStr(const std::string &scri
   return res;
 }
 
+AnfNodePtr GeneratePyExecuteNodeForCallObj(const FuncGraphPtr &func_graph, const std::string &variable_name,
+                                           const AnfNodePtr &node) {
+  py::module mod = python_adapter::GetPyModule("mindspore.common._jit_fallback_utils");
+  constexpr auto python_merge_dict = "get_metafg_objs";
+  py::object meta_obj = python_adapter::CallPyModFn(mod, python_merge_dict, py::str(ConvertToRealStr(variable_name)));
+  if (py::isinstance<py::none>(meta_obj)) {
+    return nullptr;
+  }
+  auto res = fallback::ConvertPyObjectToPyExecute(func_graph, variable_name, meta_obj, node, false);
+  return res;
+}
+
 AnfNodePtr GeneratePyInterpretNodeWithScriptSrc(const FuncGraphPtr &func_graph, const TypePtrList &types,
                                                 const AnfNodePtrList &node_inputs, std::string script_str) {
   // Pack local parameters keys.
   auto input_str_list = GetPyExecuteInputFromUnicodeStr(script_str);
+  std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+  std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
   if (input_str_list.empty()) {
-    MS_LOG(ERROR) << "Not found PyExecute input. script: " << script_str;
+    MS_LOG(DEBUG) << "Not found PyExecute input. script: " << script_str;
     return nullptr;
   }
   if (input_str_list.size() != node_inputs.size()) {
     if (script_str.find(kPyExecuteSlice) == string::npos) {
-      MS_LOG(ERROR) << "Input string size is " << input_str_list.size()
-                    << " and input node size is: " << node_inputs.size() << ". Size not match.";
-      return nullptr;
+      AnfNodePtr call_node = GeneratePyExecuteNodeForCallObj(func_graph, input_str_list[0], node_inputs[0]);
+      if (call_node != nullptr && input_str_list.size() >= node_inputs.size()) {
+        (void)key_value_list.emplace_back(call_node);
+      } else {
+        MS_LOG(ERROR) << "Input string size is " << input_str_list.size()
+                      << " and input node size is: " << node_inputs.size() << ". Size not match.";
+        return nullptr;
+      }
     }
     if (input_str_list.size() == 1 && types.size() > 1 && types[1]->isa<AnyType>()) {
       // The script is subscript, and slice input is PyExecute node.
@@ -491,9 +510,10 @@ AnfNodePtr GeneratePyInterpretNodeWithScriptSrc(const FuncGraphPtr &func_graph, 
     }
   }
 
-  std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
-  for (size_t i = 0; i < node_inputs.size(); ++i) {
-    if (types[i]->isa<Slice>()) {
+  auto input_index = input_str_list.size() - node_inputs.size();
+
+  for (size_t i = 0; i < input_str_list.size(); ++i) {
+    if (i >= input_index && types[i - input_index]->isa<Slice>()) {
       (void)key_value_names_list.emplace_back(NewValueNode("__start__"));
       (void)key_value_names_list.emplace_back(NewValueNode("__stop__"));
       (void)key_value_names_list.emplace_back(NewValueNode("__step__"));
@@ -506,7 +526,6 @@ AnfNodePtr GeneratePyInterpretNodeWithScriptSrc(const FuncGraphPtr &func_graph, 
 
   // Pack the local parameters values.
   bool has_list_dict = false;
-  std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
   for (size_t i = 0; i < node_inputs.size(); ++i) {
     auto input = node_inputs[i];
     if (types[i]->isa<Slice>()) {
@@ -590,6 +609,12 @@ std::string GeneratePyInterpretScriptForSubscript(const std::string &value, cons
   }
   MS_LOG(DEBUG) << "Generate new script for SubScript: " << res;
   return res;
+}
+
+std::string GeneratePyExecuteScriptForFuncNode(const std::string &func_str) {
+  auto real_func_str = ConvertToRealStr(func_str);
+  auto unicode_func_str = ConvertRealStrToUnicodeStr(real_func_str, 0);
+  return unicode_func_str;
 }
 
 std::string GeneratePyInterpretScriptForCallNode(const AnfNodePtr &call_node, const std::string &name_id) {
@@ -865,18 +890,32 @@ AnfNodePtr ConvertCNodeToPyExecuteForPrim(const CNodePtr &cnode, const string &n
   return pyexecute_node;
 }
 
-AnfNodePtr GenerateOnesOrZerosLikeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
-                                       const std::string &type) {
-  auto str_value = std::make_shared<StringImm>("__import__('mindspore').common._utils." + type + "(key)");
-  auto script_node = NewValueNode(str_value);
-
-  std::vector<ValuePtr> key_value{std::make_shared<StringImm>("key")};
-  const auto key_tuple = std::make_shared<ValueTuple>(key_value);
-  auto key_tuple_node = NewValueNode(key_tuple);
-  auto values_tuple_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), input});
-  AnfNodePtr template_node = fallback::CreatePyExecuteCNodeInOrder(func_graph, script_node, key_tuple_node,
-                                                                   values_tuple_node, values_tuple_node->debug_info());
-  return template_node;
+AnfNodePtr GenerateMetafgNodeWithNoScript(const FuncGraphPtr &func_graph, const AnfNodePtrList &node_inputs,
+                                          const std::string &type) {
+  std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+  std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+  std::stringstream script_buffer;
+  auto node_inputs_size = node_inputs.size();
+  script_buffer << "__import__('mindspore').ops.composite.multitype_ops." << type << "(";
+  for (size_t i = 0; i < node_inputs_size; i++) {
+    std::stringstream input_key;
+    input_key << "__input_key_" << i << "__";
+    (void)key_value_names_list.push_back(NewValueNode(input_key.str()));
+    (void)key_value_list.emplace_back(node_inputs[i]);
+    script_buffer << input_key.str();
+    if (i != node_inputs_size) {
+      script_buffer << ",";
+    }
+  }
+  script_buffer << ")";
+  const auto script_str = script_buffer.str();
+  const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
+  const auto key_value_tuple = func_graph->NewCNode(key_value_list);
+  // Build the PyExecute node.
+  auto res = CreatePyExecuteCNodeInOrder(func_graph, NewValueNode(script_str), key_value_name_tuple, key_value_tuple,
+                                         key_value_name_tuple->debug_info());
+  MS_LOG(DEBUG) << "Generate PyExecute node: " << res;
+  return res;
 }
 }  // namespace fallback
 
