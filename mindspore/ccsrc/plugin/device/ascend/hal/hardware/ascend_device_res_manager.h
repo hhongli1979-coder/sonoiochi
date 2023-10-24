@@ -48,6 +48,7 @@ class AscendDeviceResManager : public DeviceResManager {
   void *AllocateMemory(size_t size) const override;
   void FreeMemory(void *ptr) const override;
   bool AllocateMemory(DeviceAddress *const &address) const override;
+  void DumpMemory() const override;
 
   // Allocate continuous device memory according to size list.
   // Communication operators may need continuous memory for input and output
