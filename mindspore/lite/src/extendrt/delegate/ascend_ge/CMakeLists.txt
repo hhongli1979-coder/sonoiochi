@@ -25,6 +25,17 @@ file(GLOB GE_EXECUTOR_SRC
     ${TOP_DIR}/mindspore/lite/tools/converter/adapter/acl/common/utils.cc
     )
 list(APPEND GE_EXECUTOR_SRC $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>)
+if(DEFINED ENV{ENABLE_MULTI_BACKEND_RUNTIME})
+    list(APPEND GE_EXECUTOR_SRC
+            ${CMAKE_CURRENT_SOURCE_DIR}/kernels/ascend_ge_subgraph_kernel.cc
+            )
+else()
+    list(REMOVE_ITEM GE_EXECUTOR_SRC
+            ${CMAKE_CURRENT_SOURCE_DIR}/delegate.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/ge_delegate_plugin_impl.cc
+            )
+endif()
+list(APPEND GE_EXECUTOR_SRC $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>)
 
 
 add_library(ascend_ge_plugin SHARED ${GE_EXECUTOR_SRC})

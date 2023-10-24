@@ -101,34 +101,6 @@ std::vector<MSTensor> LiteInferSession::GetLiteSessionOutputs() {
   return res;
 }
 
-std::vector<int32_t> LiteInferSession::TruncateShape(const std::vector<int64_t> &shape, TypeId type, size_t data_len,
-                                                     bool verify_size) {
-  std::vector<int32_t> empty;
-  if (shape.empty()) {
-    return empty;
-  }
-  std::vector<int32_t> truncated_shape;
-  truncated_shape.resize(shape.size());
-  size_t element_size = lite::DataTypeSize(type);
-  for (size_t i = 0; i < shape.size(); i++) {
-    auto dim = shape[i];
-    if (dim < 0 || dim > INT_MAX || (dim != 0 && element_size > INT_MAX / static_cast<size_t>(dim))) {
-      MS_LOG(ERROR) << "Invalid shape!dim: " << dim << ", element_size: " << element_size;
-      return empty;
-    } else {
-      element_size *= static_cast<size_t>(dim);
-      truncated_shape[i] = static_cast<int32_t>(dim);
-    }
-  }
-  if (verify_size) {
-    if (element_size != data_len) {
-      MS_LOG(ERROR) << "Invalid data size!element_size: " << element_size << ", data_len: " << data_len;
-      return empty;
-    }
-  }
-  return truncated_shape;
-}
-
 Status LiteInferSession::RunGraph(uint32_t, const std::vector<tensor::Tensor> &inputs,
                                   std::vector<tensor::Tensor> *outputs) {
   MS_LOG(INFO) << "SingleOpInferSession::RunGraph with input and outputs";
@@ -136,62 +108,16 @@ Status LiteInferSession::RunGraph(uint32_t, const std::vector<tensor::Tensor> &i
   MS_EXCEPTION_IF_NULL(lite_session_);
 
   auto input_tensors = lite_session_->GetInputs();
-  if (input_tensors.empty()) {
-    MS_LOG(EXCEPTION) << "Failed to get input tensor.";
+  auto ret = TensorUtils::SyncTensorsToLiteTensors(inputs, &input_tensors);
+  if (ret != lite::RET_OK) {
+    MS_LOG(ERROR) << "DefaultInferSession::RunGraph Copy Data Pointer to input tensors failed";
+    return kLiteError;
   }
-  if (input_tensors.size() != inputs.size()) {
-    MS_LOG(EXCEPTION) << "Wrong input size.";
-  }
-  std::vector<void *> old_data;
-  for (size_t i = 0; i < inputs.size(); i++) {
-    auto input = input_tensors.at(i);
-    auto user_input = &inputs[i];
-    if (user_input->data_type() != input->data_type()) {
-      ResetTensorData(old_data, input_tensors);
-      MS_LOG(EXCEPTION) << "Tensor " << user_input->id() << " has a different data type from input"
-                        << input->tensor_name() << ".";
-    }
-    if (user_input->data_c() == nullptr) {
-      ResetTensorData(old_data, input_tensors);
-      MS_LOG(EXCEPTION) << "Tensor " << user_input->id() << " has no data.";
-    }
-    old_data.push_back(input->data());
-    if (input->data_type() == kObjectTypeString) {
-#ifndef STRING_KERNEL_CLIP
-      std::vector<int32_t> shape =
-        TruncateShape(user_input->shape_c(), input->data_type(), user_input->DataSize(), false);
-      if (shape.empty() && !(user_input->shape_c().empty())) {
-        ResetTensorData(old_data, input_tensors);
-        MS_LOG(EXCEPTION) << "Input dims of tensor " << user_input->id() << " is invalid.";
-      }
-      input->set_shape(shape);
-      input->set_data(user_input->data_c());
-#else
-      MS_LOG(ERROR) << unsupport_string_tensor_log;
-      return kLiteError;
-#endif
-    } else {
-      if (user_input->data_c() != input->data()) {
-        if (input->Size() != user_input->Size()) {
-          ResetTensorData(old_data, input_tensors);
-#ifndef ENABLE_LITE_ACL
-          MS_LOG(EXCEPTION) << "Tensor " << user_input->id() << " has wrong data size.";
-#else
-          MS_LOG(WARNING) << "Please check tensor " << user_input->id()
-                          << " has been modified data size by DVPP method.";
-          std::vector<int> truncate_shape = {static_cast<int>(user_input->DataSize())};
-          input->set_shape(truncate_shape);
-#endif
-        }
-        input->set_data(user_input->data_c());
-      }
-    }
-  }
-  auto ret = static_cast<StatusCode>(lite_session_->RunGraph());
-  ResetTensorData(old_data, input_tensors);
-  if (ret != kSuccess) {
+  ret = lite_session_->RunGraph();
+  // todo need?  ResetTensorData(old_data, input_tensors);
+  if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "Run graph failed.";
-    return ret;
+    return kLiteError;
   }
   MS_LOG(DEBUG) << "Run graph success.";
   auto res = GetLiteSessionOutputs();

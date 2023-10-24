@@ -45,19 +45,19 @@ class AscendNativeDelegate : public ExtendDelegate {
                                                    const std::vector<InferTensor *> &outputs,
                                                    const InferContext *ctx) const override;
 
-  void set_ascend_native_ctx(std::shared_ptr<kernel::InferContext> ascend_native_ctx) {
+  void set_ascend_native_ctx(std::shared_ptr<InferContext> ascend_native_ctx) {
     this->ascend_native_ctx_ = ascend_native_ctx;
   }
 
  private:
-  void CreateInputKernelTensors(const CNodePtr &cnode, std::vector<kernel::InferTensor *> *input_tensors,
+  void CreateInputKernelTensors(const CNodePtr &cnode, std::vector<InferTensor *> *input_tensors,
                                 std::shared_ptr<DelegateAllocator> allocator);
-  void CreateOutputKernelTensors(const CNodePtr &cnode, std::vector<kernel::InferTensor *> *output_tensors,
+  void CreateOutputKernelTensors(const CNodePtr &cnode, std::vector<InferTensor *> *output_tensors,
                                  std::shared_ptr<DelegateAllocator> allocator);
   bool IsSupport(const CNodePtr &cnode);
   void ReplaceSubGraph(const std::shared_ptr<FuncGraph> &graph, int idx);
   std::vector<KernelWithIndexAndTensor> kernel_list_;
-  std::shared_ptr<kernel::InferContext> ascend_native_ctx_ = nullptr;
+  std::shared_ptr<InferContext> ascend_native_ctx_ = nullptr;
   void DrawGraph(const std::string &file_name, const std::shared_ptr<FuncGraph> &graph);
   void CopyTensors(InferTensor *t_src, InferTensor *t_dst, const void *stream) const;
   std::shared_ptr<SubGraphHelper> helper_;

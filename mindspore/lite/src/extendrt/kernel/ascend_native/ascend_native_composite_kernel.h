@@ -47,8 +47,8 @@ class AscendNativeCompositeKernel : public AscendNativeBaseKernel {
 
  private:
   std::shared_ptr<kernel::AscendNativeBaseKernel> CreateKernel(const AnfNodePtr &node);
-  void CreateInputKernelTensors(const CNodePtr &cnode, std::vector<kernel::InferTensor *> *input_tensors);
-  void CreateOutputKernelTensors(const CNodePtr &cnode, std::vector<kernel::InferTensor *> *output_tensors);
+  void CreateInputKernelTensors(const CNodePtr &cnode, std::vector<InferTensor *> *input_tensors);
+  void CreateOutputKernelTensors(const CNodePtr &cnode, std::vector<InferTensor *> *output_tensors);
   int GetIdxFromString(std::string str);
   int AllocateGraphTensors();
   int AllocTensors();
@@ -63,8 +63,8 @@ class AscendNativeCompositeKernel : public AscendNativeBaseKernel {
   std::vector<std::shared_ptr<kernel::AscendNativeBaseKernel>> kernels_;
   void *device_memory_base_addr_ = nullptr;
   size_t device_mem_size_ = 0;
-  std::set<kernel::InferTensor *> allocated_tensors_;
-  std::unordered_map<kernel::InferTensor *, size_t> offset_map_;
+  std::set<InferTensor *> allocated_tensors_;
+  std::unordered_map<InferTensor *, size_t> offset_map_;
   size_t ws_size_{0};
 
   static constexpr size_t max_ws_size_ = static_cast<size_t>(2100) * (1 << 20);

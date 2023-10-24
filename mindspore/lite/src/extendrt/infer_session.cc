@@ -21,6 +21,7 @@
 #include "extendrt/delegate/plugin/tensorrt_executor_plugin.h"
 #include "extendrt/delegate/plugin/litert_executor_plugin.h"
 #include "extendrt/delegate/plugin/ascend_ge_executor_plugin.h"
+#include "extendrt/delegate/plugin/ascend_ge_delegate_plugin.h"
 #include "extendrt/delegate/plugin/ascend_native_executor_plugin.h"
 #include "extendrt/kernel/ascend/plugin/ascend_kernel_plugin.h"
 #include "plugin/device/cpu/kernel/nnacl/op_base.h"
@@ -30,13 +31,21 @@ namespace {
 void AscendPluginRegistration(const std::shared_ptr<AscendDeviceInfo> &ascend_device, bool use_experimental_rts) {
   constexpr auto default_npu_provider = "ge";
   auto provider = ascend_device->GetProvider();
-  if (provider == default_npu_provider) {
-    if (!lite::AscendGeExecutorPlugin::GetInstance().Register()) {
-      MS_LOG(WARNING) << "Failed to register AscendGe plugin";
-      return;
+  if (MS_LIKELY(!use_experimental_rts)) {
+    if (provider == default_npu_provider) {
+      if (!lite::AscendGeExecutorPlugin::GetInstance().Register()) {
+        MS_LOG(WARNING) << "Failed to register AscendGe plugin";
+        return;
+      }
     }
-  }
-  if (use_experimental_rts) {
+  } else {
+    if (provider == default_npu_provider) {
+      if (!lite::AscendGeDelegatePlugin::GetInstance().Register()) {
+        MS_LOG(WARNING) << "Failed to register AscendGeDelegate plugin";
+        return;
+      }
+    }
+
     constexpr auto default_acl_provider = "acl";
     constexpr auto default_ascend_native_provider = "ascend_native";
     if (provider == default_ascend_native_provider) {

@@ -32,6 +32,7 @@
 #include "extendrt/delegate/ascend_ge/ge_device_context.h"
 #include "extendrt/delegate/ascend_ge/ge_memory_manager.h"
 #include "extendrt/delegate/ascend_ge/ge_context_manager.h"
+#include "src/infer/tensor.h"
 
 namespace mindspore {
 struct RefDataInfo {
@@ -71,6 +72,8 @@ class GeGraphExecutor : public LiteGraphExecutor {
 
   bool RunGraph(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs,
                 const std::map<string, string> &compile_options) override;
+
+  bool RunGraph(uint32_t graph_id, const std::vector<InferTensor *> &inputs, std::vector<InferTensor *> *outputs);
 
   bool Resize(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs,
               const std::vector<ShapeVector> &dims) override {

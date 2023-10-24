@@ -52,6 +52,8 @@
 #include "mindspore/lite/tools/common/custom_ascend_utils.h"
 #include "inc/ops/array_ops.h"
 #include "inc/ops/elewise_calculation_ops.h"
+#include "tools/mindir_exporter/mindir_serializer.h"
+#include "tools/converter/cxx_api/converter_para.h"
 
 namespace mindspore {
 namespace {
@@ -817,6 +819,23 @@ bool GeGraphExecutor::InitRefDataContext(const std::vector<std::pair<std::string
 
 transform::DfGraphPtr GeGraphExecutor::CreateGeGraphOnline(const FuncGraphPtr &anf_graph,
                                                            std::map<std::string, std::string> *ge_options_ptr) {
+  {
+    auto param = std::make_shared<ConverterPara>();
+    param->output_file = "";
+    mindspore::lite::MindIRSerializer serializer;
+    serializer.SetRemoveVariableDir(false);
+    auto ret = serializer.Save(param, anf_graph);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "---------hgq MindIR serialize fail";
+    } else {
+      void *buff;
+      size_t size;
+      ret = serializer.GetBuffAndSize(&buff, &size);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "---------hgq MindIR GetBuffAndSize fail";
+      }
+    }
+  }
   transform::TensorOrderMap params_vals;
   GetParams(anf_graph, &params_vals);
 

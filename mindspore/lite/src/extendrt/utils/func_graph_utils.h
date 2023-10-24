@@ -41,6 +41,7 @@ class FuncGraphUtils {
   static tensor::TensorPtr GetConstNodeValue(AnfNodePtr input_node);
   static std::vector<common::KernelWithIndex> GetNodeInputs(const AnfNodePtr &anf_node);
 
+  static kernel::BaseOperatorPtr GetCNodeOperator(const CNodePtr &cnode);
   static bool GetCNodeOperator(const CNodePtr &cnode, BaseOperatorPtr *base_operator);
 
   static bool GetCNodeInputsOutputs(const CNodePtr &cnode, std::vector<AnfWithOutIndex> *input_tensors,

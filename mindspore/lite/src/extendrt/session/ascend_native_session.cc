@@ -100,8 +100,8 @@ void AscendNativeSession::InitializeTensorRefrenceCnt() {
 
 Status AscendNativeSession::AllocTensors() {
   OptAllocator allocator;
-  std::unordered_map<kernel::InferTensor *, int> ref_count;
-  std::unordered_map<kernel::InferTensor *, size_t> offset_map;
+  std::unordered_map<InferTensor *, int> ref_count;
+  std::unordered_map<InferTensor *, size_t> offset_map;
   auto device_elem_size = context_->IsNpuFloat16Enabled() ? C2NUM : C4NUM;
   for (auto &kernel : kernels_) {
     // malloc Graph inputs

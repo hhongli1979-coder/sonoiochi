@@ -46,16 +46,21 @@ class TensorAdapter {
   static TensorAdapterPtr Create(const mindspore::abstract::AbstractTensorPtr &abstract,
                                  Format format = DEFAULT_FORMAT);
   static TensorAdapterPtr Create(const mindspore::abstract::AbstractBasePtr &abstract, Format format = DEFAULT_FORMAT);
+  static TensorAdapterPtr Create(const AnfNodePtr &anode, Format format = DEFAULT_FORMAT);
 
   static std::vector<std::unique_ptr<InferTensor>> CreateTensorsFromAbstract(const AbstractBasePtr &abstract,
                                                                              Format format = Format::DEFAULT_FORMAT);
-  static std::vector<InferTensor *> Convert2Tensor(const CNodePtr &cnode, Format format = DEFAULT_FORMAT);
-  static InferTensor *Convert2Tensor(const ParameterPtr &param_node, Format format = DEFAULT_FORMAT);
-  static InferTensor *Convert2Tensor(const ValueNodePtr &value_node, Format format = DEFAULT_FORMAT);
-  static InferTensor *Convert2Tensor(const mindspore::abstract::AbstractTensorPtr &abstract,
-                                     Format format = DEFAULT_FORMAT);
-  static InferTensor *Convert2Tensor(const mindspore::abstract::AbstractBasePtr &abstract,
-                                     Format format = DEFAULT_FORMAT);
+  static std::vector<InferTensor *> Convert2Tensors(const CNodePtr &cnode, Format format = DEFAULT_FORMAT);
+
+  template <typename AnfTypePtr>
+  static InferTensor *Convert2Tensor(const AnfTypePtr &anf_type_node, Format format = DEFAULT_FORMAT) {
+    auto adapter = TensorAdapter::Create(anf_type_node, format);
+    if (adapter == nullptr) {
+      MS_LOG(ERROR) << "Create TensorAdapter failed from : " << anf_type_node;
+      return nullptr;
+    }
+    return adapter->ToTensor();
+  }
 
   static StatusCode GetDTAndShapeFromAbTensor(const mindspore::abstract::AbstractTensorPtr &abstract, TypeId *data_type,
                                               ShapeVector *shape_vector);

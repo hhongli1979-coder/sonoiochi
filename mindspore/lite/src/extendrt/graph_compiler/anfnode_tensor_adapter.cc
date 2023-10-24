@@ -29,42 +29,6 @@ using AbstractSequencePtr = mindspore::abstract::AbstractSequencePtr;
 
 namespace mindspore {
 namespace lite {
-InferTensor *TensorAdapter::Convert2Tensor(const ParameterPtr &param_node, Format format) {
-  auto adapter = TensorAdapter::Create(param_node, format);
-  if (adapter == nullptr) {
-    MS_LOG(ERROR) << "Create tensor-adapter from parameter failed, parameter : " << param_node;
-    return nullptr;
-  }
-  return adapter->ToTensor();
-}
-
-InferTensor *TensorAdapter::Convert2Tensor(const ValueNodePtr &value_node, Format format) {
-  auto adapter = TensorAdapter::Create(value_node, format);
-  if (adapter == nullptr) {
-    MS_LOG(ERROR) << "Create tensor-adapter from value-node failed, value-node : " << value_node;
-    return nullptr;
-  }
-  return adapter->ToTensor();
-}
-
-InferTensor *TensorAdapter::Convert2Tensor(const AbstractTensorPtr &abstract, Format format) {
-  auto adapter = TensorAdapter::Create(abstract, format);
-  if (adapter == nullptr) {
-    MS_LOG(ERROR) << "Create tensor-adapter from abstracttensor failed, abstract : " << abstract;
-    return nullptr;
-  }
-  return adapter->ToTensor();
-}
-
-InferTensor *TensorAdapter::Convert2Tensor(const AbstractBasePtr &abstract, Format format) {
-  auto adapter = TensorAdapter::Create(abstract, format);
-  if (adapter == nullptr) {
-    MS_LOG(ERROR) << "Create tensor-adapter from abstractbase failed, abstract : " << abstract;
-    return nullptr;
-  }
-  return adapter->ToTensor();
-}
-
 InferTensor *TensorAdapter::ToTensor() {
   std::vector<int32_t> int32_shape;
   if (std::any_of(shape_.begin(), shape_.end(),
@@ -121,7 +85,7 @@ std::vector<std::unique_ptr<InferTensor>> TensorAdapter::CreateTensorsFromAbstra
   return {};
 }
 
-std::vector<InferTensor *> TensorAdapter::Convert2Tensor(const CNodePtr &cnode, Format format) {
+std::vector<InferTensor *> TensorAdapter::Convert2Tensors(const CNodePtr &cnode, Format format) {
   if (cnode == nullptr) {
     MS_LOG(ERROR) << "Input cnode is nullptr.";
     return {};
@@ -432,6 +396,24 @@ TensorAdapterPtr TensorAdapter::Create(const AbstractTensorPtr &abs_tensor, Form
   adapter->shape_ = shape_vector;
   adapter->format_ = format;
   return adapter;
+}
+
+TensorAdapterPtr TensorAdapter::Create(const AnfNodePtr &anode, Format format) {
+  if (utils::isa<ParameterPtr>(anode)) {
+    return TensorAdapter::Create(utils::cast<ParameterPtr>(anode), format);
+  } else if (utils::isa<ValueNodePtr>(anode)) {
+    return TensorAdapter::Create(utils::cast<ValueNodePtr>(anode), format);
+  } else if (utils::isa<CNodePtr>(anode)) {
+    auto cnode = utils::cast<CNodePtr>(anode);
+    if (cnode == nullptr) {
+      MS_LOG(INFO) << "Cast anode to cnode failed.";
+      return nullptr;
+    }
+    return TensorAdapter::Create(cnode->abstract(), format);
+  } else {
+    MS_LOG(INFO) << "Unsupported anode: " << anode;
+    return nullptr;
+  }
 }
 
 StatusCode TensorAdapter::GetDTAndShapeFromAbTensor(const AbstractTensorPtr &abstract, TypeId *data_type,
