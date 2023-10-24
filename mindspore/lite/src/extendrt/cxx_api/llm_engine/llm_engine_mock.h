@@ -22,7 +22,7 @@
 #include <atomic>
 #include <map>
 #include "ge/ge_ir_build.h"
-#include "external/llm_engine_types.h"
+#include "ge/ge_api_types.h"
 #include "common/ge_common/ge_inner_error_codes.h"
 
 namespace ge {
@@ -31,6 +31,43 @@ GE_ERRORNO_COMMON(LLM_NOT_RECV_KV_CACHE_LITE, 103, "not receive kv cache!");
 }  // namespace ge
 
 namespace llm {
+struct LLMEngineStatus {
+  uint64_t empty_max_prompt_kv;  // 全量集群可容纳的KV
+};
+class LLMReq {
+ public:
+  LLMReq() = default;
+  ~LLMReq() = default;
+
+  void SetReqId(const int64_t req_id) { req_id_ = req_id; }
+
+  int64_t GetReqId() const { return req_id_; }
+
+  void SetPromptLength(const uint64_t prompt_length) { prompt_length_ = prompt_length; }
+
+  uint64_t GetPromptLength() const { return prompt_length_; }
+
+  void SetPromptClusterId(const uint64_t prompt_cluster_id) { prompt_cluster_id_ = prompt_cluster_id; }
+
+  uint64_t GetPromptClusterId() const { return prompt_cluster_id_; }
+
+  void SetDecoderClusterId(const uint64_t decoder_cluster_id) { decoder_cluster_id_ = decoder_cluster_id; }
+
+  uint64_t GetDecoderClusterId() const { return decoder_cluster_id_; }
+
+  void SetPrefixId(const int64_t prefix_id) { prefix_id_ = prefix_id; }
+  int64_t GetPrefixId() { return prefix_id_; }
+
+ private:
+  int64_t req_id_{-1L};
+  // 请求prompt的句子长度，做完padding的值， 用于申请prompt的KVCache
+  uint64_t prompt_length_{0UL};
+  uint64_t prompt_cluster_id_{0UL};  // in/out， runPrompt的输出， runecoder的输入
+  uint64_t decoder_cluster_id_{0UL};
+  int64_t prefix_id_{-1L};
+  int8_t reserved_[128];
+};
+
 class DecoderManager;
 class PromptManager;
 class LLMEngine {
@@ -50,6 +87,9 @@ class LLMEngine {
 
   ge::Status LLMReqComplete(const LLMReq &);
   ge::Status LLMEngineFinalize();
+
+  ge::Status PreloadPromptPrefix(const LLMReq &, const std::vector<ge::Tensor> &);
+  ge::Status ReleasePromptPrefix(const LLMReq &);
 
  private:
   std::shared_ptr<PromptManager> prompt_manager_;
