@@ -24,6 +24,7 @@
 #include "common/kernel_errcode.h"
 #include "common/kernel_log.h"
 #include "common/random_utils.h"
+#include "common/status.h"
 
 namespace aicpu {
 namespace {
@@ -81,11 +82,13 @@ uint32_t StandardNormalKernel::ParseKernelParam() {
   }
   if (shape_dt == aicpuops::DataType::MS_INT32) {
     auto input0 = reinterpret_cast<int32_t *>(io_addrs_[0]);
+    KERNEL_CHECK_NULLPTR(input0, KERNEL_STATUS_PARAM_INVALID, "input0 should not be null")
     for (uint64_t index = 0; index < tmp_count; index++) {
       out_count_ *= input0[index];
     }
   } else {
     auto input0 = reinterpret_cast<int64_t *>(io_addrs_[0]);
+    KERNEL_CHECK_NULLPTR(input0, KERNEL_STATUS_PARAM_INVALID, "input0 should not be null")
     for (uint64_t index = 0; index < tmp_count; index++) {
       out_count_ *= input0[index];
     }
