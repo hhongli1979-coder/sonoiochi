@@ -9,8 +9,8 @@ include(${PROJECT_SOURCE_DIR}/cmake/config.cmake)
 include(${PROJECT_SOURCE_DIR}/cmake/func.cmake)
 include(${PROJECT_SOURCE_DIR}/cmake/intf.cmake)
 
-execute_process(COMMAND mkdir -p ${PKG_PATH})
-execute_process(COMMAND mkdir -p ${PKG_PATH}/packages)
+set(RUNTIME_PKG_NAME ${PKG_NAME_PREFIX}-${RUNTIME_COMPONENT_NAME})
+set(PKG_PATH ${RUNTIME_PKG_NAME}/tools/custom_kernels/ascend/ascendc)
 
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/op_host)
   add_subdirectory(op_host)
