@@ -99,7 +99,11 @@ def test_model_inference_cpu(model_path, in_data_path, input_shapes):
     context.target = ["cpu"]
     context.cpu.thread_num = 2
     context.cpu.thread_affinity_mode = 0
-    model_common_predict(context, model_path, in_data_path, input_shapes)
+    try:
+        model_common_predict(context, model_path, in_data_path, input_shapes)
+    except (RuntimeError, TypeError, ValueError):
+        print("CPU inference failed")
+        exit(1)
 
 
 # ============================ gpu inference ============================
@@ -109,7 +113,11 @@ def test_model_inference_gpu(model_path, in_data_path, input_shapes):
     context.gpu.device_id = 0
     context.cpu.thread_num = 2
     context.cpu.thread_affinity_mode = 0
-    model_common_predict(context, model_path, in_data_path, input_shapes)
+    try:
+        model_common_predict(context, model_path, in_data_path, input_shapes)
+    except (RuntimeError, TypeError, ValueError):
+        print("GPU inference failed")
+        exit(1)
 
 
 # ============================ ascend inference ============================
@@ -119,7 +127,11 @@ def test_model_inference_ascend(model_path, in_data_path, input_shapes):
     context.ascend.device_id = 0
     context.cpu.thread_num = 2
     context.cpu.thread_affinity_mode = 0
-    model_common_predict(context, model_path, in_data_path, input_shapes)
+    try:
+        model_common_predict(context, model_path, in_data_path, input_shapes)
+    except (RuntimeError, TypeError, ValueError):
+        print("Ascend inference failed")
+        exit(1)
 
 
 # ============================ cpu server inference ============================
@@ -129,7 +141,11 @@ def test_parallel_inference_cpu(model_path, in_data_path, input_shapes):
     context.cpu.thread_num = 2
     context.cpu.thread_affinity_mode = 0
     context.parallel.workers_num = 2
-    runner_common_predict(context, model_path, in_data_path, input_shapes)
+    try:
+        runner_common_predict(context, model_path, in_data_path, input_shapes)
+    except (RuntimeError, TypeError, ValueError):
+        print("CPU runner inference failed")
+        exit(1)
 
 
 # ============================ gpu server inference ============================
@@ -140,7 +156,11 @@ def test_parallel_inference_gpu(model_path, in_data_path, input_shapes):
     context.cpu.thread_num = 2
     context.cpu.thread_affinity_mode = 0
     context.parallel.workers_num = 2
-    runner_common_predict(context, model_path, in_data_path, input_shapes)
+    try:
+        runner_common_predict(context, model_path, in_data_path, input_shapes)
+    except (RuntimeError, TypeError, ValueError):
+        print("GPU runner inference failed")
+        exit(1)
 
 
 # ============================ ascend server inference ============================
@@ -151,7 +171,11 @@ def test_parallel_inference_ascend(model_path, in_data_path, input_shapes):
     context.cpu.thread_num = 2
     context.cpu.thread_affinity_mode = 0
     context.parallel.workers_num = 2
-    runner_common_predict(context, model_path, in_data_path, input_shapes)
+    try:
+        runner_common_predict(context, model_path, in_data_path, input_shapes)
+    except (RuntimeError, TypeError, ValueError):
+        print("Ascend runner inference failed")
+        exit(1)
 
 
 def test_model_group_for_ascend(model_path, in_data_path, input_shapes):

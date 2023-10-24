@@ -437,8 +437,16 @@ int QuickStart(int argc, const char **argv) {
     std::cerr << "Build model error " << build_ret << std::endl;
     return -1;
   }
-  TestHostDeviceInput(&model, 1);
-  TestHostDeviceOutput(&model, 1);
+  auto ret = TestHostDeviceInput(&model, 1);
+  if (ret != 0) {
+    std::cerr << "TestHostDeviceInput failed!" << std::endl;
+    return -1;
+  }
+  ret = TestHostDeviceOutput(&model, 1);
+  if (ret != 0) {
+    std::cerr << "TestHostDeviceOutput failed!" << std::endl;
+    return -1;
+  }
   return 0;
 }
 
