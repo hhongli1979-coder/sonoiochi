@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import numpy as np
 import pytest
 import mindspore.context as context
@@ -76,5 +77,21 @@ def test_basic_gpu():
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_basic_ascend():
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    test_basic()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_basic_ascend_ge():
+    """
+    Feature: test graph kernel fusion on GE.
+    Description: GE backend.
+    Expectation: output matches with expect.
+    """
+    os.environ['MS_ENABLE_GE'] = '1'
+    os.environ['MS_DEV_FORCE_ACL'] = '1'
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     test_basic()

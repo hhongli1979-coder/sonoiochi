@@ -128,6 +128,12 @@ package_data = {
         'include/*/*',
         'include/*/*/*',
         'include/*/*/*/*',
+        'ms_akg/*',
+        'ms_akg/*/*',
+        'ms_akg/*/*/*',
+        'ms_akg/*/*/*/*',
+        'ms_akg/*/*/*/*/*',
+        'ms_akg/*/*/*/*/*/*',
         'Third_Party_Open_Source_Software_Notice'
     ]
 }

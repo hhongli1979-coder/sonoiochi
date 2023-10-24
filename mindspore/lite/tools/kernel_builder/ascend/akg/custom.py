@@ -20,6 +20,7 @@ import json
 import copy
 import functools
 import subprocess
+import shutil
 
 from tbe.common.buildcfg import get_current_build_config
 from impl.util.util_select_op_base import gen_param
@@ -113,7 +114,9 @@ class OpInfer:
 
     def infer_type(self):
         """infer data type"""
-        self.output_desc[0]["data_type"] = self.input_desc[0]["data_type"]
+        fixed_out_type_ops = ["Equal", "Less", "LessEqual", "Greater", "GreaterEqual"]
+        if self.name not in fixed_out_type_ops:
+            self.output_desc[0]["data_type"] = self.input_desc[0]["data_type"]
 
     def infer_format(self):
         """infer format"""
@@ -161,6 +164,19 @@ class Elemwise(OpInfer):
 
     def infer_ori_shape(self):
         self.output_desc[0]["ori_shape"] = self.input_desc[0]["ori_shape"]
+
+
+class Cast(Elemwise):
+    """Cast op."""
+
+    def supported_type(self):
+        in_type = self.input_desc[0]["data_type"]
+        out_type = self.output_desc[0]["data_type"]
+        io_type = ",".join([in_type, out_type])
+        return [io_type]
+
+    def infer_type(self):
+        self.output_desc[0]["data_type"] = self.output_desc[0]["data_type"]
 
 
 class ElemwiseBinaryNoBroadcast(OpInfer):
@@ -355,7 +371,6 @@ class Reduce(OpInfer):
 
     def _get_axis(self, rank):
         axis_input = self.input_desc[1]["value"]
-        axis = []
         if isinstance(axis_input, int):
             axis = [axis_input + rank if axis_input < 0 else axis_input]
         else:
@@ -539,6 +554,14 @@ prims = {
     "Rsqrt": Elemwise,
     "Reciprocal": Elemwise,
     "FastGeLU": Elemwise,
+    "Log": Elemwise,
+    "Exp": Elemwise,
+    "Pow": Elemwise,
+    "Sign": Elemwise,
+    "ReLU": Elemwise,
+    "Tanh": Elemwise,
+    "Round": Elemwise,
+    "Cast": Cast,
     "Assign": ElemwiseBinaryNoBroadcast,
     "Add": ElemwiseBinary,
     "Sub": ElemwiseBinary,
@@ -551,19 +574,13 @@ prims = {
     "MatMul": MatMul,
     "BatchMatMul": MatMul,
     "ReduceSum": Reduce,
+    "ReduceMax": Reduce,
+    "ReduceMin": Reduce,
     "Reshape": Reshape,
     "ExpandDims": ExpandDim,
     "Squeeze": Squeeze,
     "BroadcastTo": BroadcastTo,
     "Tile": Tile,
-    "Log": Elemwise,
-    "Exp": Elemwise,
-    "Pow": Elemwise,
-    "Sign": Elemwise,
-    "ReLU": Elemwise,
-    "Tanh": Elemwise,
-    "ReduceMax": Reduce,
-    "ReduceMin": Reduce,
 }
 
 
@@ -573,24 +590,36 @@ def convert_to_default_format(desc):
     for _, input_desc in enumerate(desc["input_desc"]):
         if input_desc[0]["format"] in default_format:
             input_desc[0]["format"] = "DefaultFormat"
+        if not input_desc[0]["shape"]:
+            input_desc[0]["shape"] = [1]
     for _, op_desc in enumerate(desc["op_desc"]):
         for _, input_desc in enumerate(op_desc["input_desc"]):
             if input_desc[0]["format"] in default_format:
                 input_desc[0]["format"] = "DefaultFormat"
+            if not input_desc[0]["shape"]:
+                input_desc[0]["shape"] = [1]
         for _, output_desc in enumerate(op_desc["output_desc"]):
             if output_desc["format"] in default_format:
                 output_desc["format"] = "DefaultFormat"
+            if not output_desc["shape"]:
+                output_desc["shape"] = [1]
     for _, output_desc in enumerate(desc["output_desc"]):
         if output_desc["format"] in default_format:
             output_desc["format"] = "DefaultFormat"
+        if not output_desc["shape"]:
+            output_desc["shape"] = [1]
 
 
 def update_global_input_desc(info_desc, args):
     """Update the global input of the fused info file"""
 
-    def _convert_tbe_type(tbe_type):
+    def _convert_tbe_type(tbe_type, ori_type):
         if tbe_type == "float":
             return "float32"
+        if tbe_type == "int8" and ori_type == "bool":
+            # GE pass int8 here if data type is bool, but we must return bool back to GE, otherwise GE will
+            # raise an error "current op does not support bool"
+            return ori_type
         return tbe_type
 
     def _covert_tbe_shape(tbe_shape):
@@ -601,7 +630,7 @@ def update_global_input_desc(info_desc, args):
     if isinstance(info_desc.get("input_desc"), list):
         for i, desc in enumerate(info_desc["input_desc"]):
             desc[0]["ori_data_type"] = desc[0]["data_type"]
-            desc[0]["data_type"] = _convert_tbe_type(args[i]["dtype"])
+            desc[0]["data_type"] = _convert_tbe_type(args[i]["dtype"], desc[0]["ori_data_type"])
             desc[0]["ori_format"] = args[i].get("ori_format", desc[0]["format"])
             desc[0]["format"] = args[i]["format"]
             desc[0]["ori_shape"] = _covert_tbe_shape(args[i].get("ori_shape", desc[0]["shape"]))
@@ -702,6 +731,64 @@ def update_akg_info(args, info_path, kernel_name=None):
         convert_to_default_format(desc)
 
         return desc
+
+
+def save_updated_akg_info(*args):
+    """Save the updated akg info."""
+    info_path = args[-2]
+    kernel_name = args[-1]
+    if not isinstance(info_path, str):
+        # in this case, kernel_name is not passed by GE, skip compiling
+        return ""
+    updated_desc = update_akg_info(args, info_path, kernel_name)
+    real_info_path = os.path.join(os.path.realpath(os.path.dirname(info_path)), kernel_name + ".info")
+    # Save the updated info file
+    save(real_info_path, json.dumps(updated_desc))
+    return real_info_path
+
+
+def create_dirs(*dirs):
+    """Create directories."""
+    for d in dirs:
+        if not os.path.isdir(d):
+            try:
+                os.makedirs(d)
+            except OSError as err:
+                # File exists
+                if err.errno == 17:
+                    pass
+                else:
+                    raise err
+
+
+def copy_file(src_path, dst_path):
+    """Copy file to dst."""
+    try:
+        if os.path.isfile(dst_path):
+            os.remove(dst_path)
+    except OSError:
+        pass
+
+    try:
+        shutil.copy(src_path, dst_path)
+    except PermissionError:
+        # If dst_path already exits and only has READ permission
+        pass
+
+
+def _compile_subprocess(kernel_meta_dirs, info_path, is_lite=True, compile_backend=None, attrs=None):
+    """Use a new process to compile info."""
+    kernel_meta_parent_dir, kernel_meta_dir = kernel_meta_dirs
+    my_env = os.environ
+    my_env["MS_COMPILER_CACHE_PATH"] = kernel_meta_parent_dir
+    my_env["KERNEL_META_DIR"] = kernel_meta_dir
+    compiler = os.path.join(os.path.split(os.path.realpath(__file__))[0], "compiler.py")
+    if is_lite:
+        run_args = [sys.executable, compiler, info_path]
+    else:
+        run_args = [sys.executable, compiler, info_path, compile_backend, attrs, kernel_meta_parent_dir]
+    compile_result = subprocess.run(run_args, text=True, check=False, capture_output=True, env=my_env)
+    return compile_result
 
 
 def search_supported_types_formats(info):
@@ -821,22 +908,57 @@ def op_select_format(*args, **kwags):
 
 def custom(*args, **kwags):
     """Entrance for akg info compiling, will invoked by GE"""
-    info_path = args[-2]
     kernel_name = args[-1]
-    if not isinstance(info_path, str):
-        # in this case, kernel_name is not passed by GE, skip compiling
+    real_info_path = save_updated_akg_info(*args)
+    if not real_info_path:
         return
-    updated_desc = update_akg_info(args, info_path, kernel_name)
-    real_info_path = os.path.join(os.path.realpath(os.path.dirname(info_path)), kernel_name + ".info")
-    # Save the updated info file which will be compiled by AKG
-    save(real_info_path, json.dumps(updated_desc))
-    my_env = os.environ
-    my_env["MS_COMPILER_CACHE_PATH"] = get_current_build_config("kernel_meta_parent_dir")
-    my_env["KERNEL_META_DIR"] = "kernel_meta"
-    compiler = os.path.join(os.path.split(os.path.realpath(__file__))[0], "compiler.py")
-    compile_result = subprocess.run([sys.executable, compiler, real_info_path], text=True, check=False,
-                                    capture_output=True, env=my_env)
-    json_path = os.path.join(my_env["MS_COMPILER_CACHE_PATH"], my_env["KERNEL_META_DIR"], kernel_name + ".json")
+    kernel_meta_parent_dir = get_current_build_config("kernel_meta_parent_dir")
+    kernel_meta_dir = "kernel_meta"
+    compile_result = _compile_subprocess([kernel_meta_parent_dir, kernel_meta_dir], real_info_path, is_lite=True)
+    json_path = os.path.join(kernel_meta_parent_dir, kernel_meta_dir, kernel_name + ".json")
     if compile_result.returncode or not os.path.exists(json_path):
         raise RuntimeError("Compile {} failed! Detailed compile message: {}, {}"
                            .format(kernel_name, compile_result.stdout.strip(), compile_result.stderr.strip()))
+
+
+def custom_train(*args, **kwags):
+    """Entrance for akg info compiling, will invoked by GE"""
+    info_path = args[-2]
+    kernel_name = args[-1]
+    real_info_path = save_updated_akg_info(*args)
+    if not real_info_path:
+        return
+    info_dir = os.path.realpath(os.path.dirname(info_path))
+    kernel_meta_parent_dir = get_current_build_config("kernel_meta_parent_dir")
+    kernel_meta = "kernel_meta"
+    kernel_meta_dir = os.path.join(kernel_meta_parent_dir, kernel_meta)
+    akg_compile_dir = os.path.join(info_dir, "akg")
+    tbe_compile_dir = os.path.join(info_dir, "tbe")
+    composite_graph_dir = os.path.join(info_dir, "composite")  # save akg optimized info
+    akg_kernel_meta_dir = os.path.join(akg_compile_dir, kernel_meta)  # save akg compile result
+    tbe_kernel_meta_dir = os.path.join(tbe_compile_dir, kernel_meta)  # save tbe compile result
+    create_dirs(kernel_meta_dir, composite_graph_dir, akg_kernel_meta_dir, tbe_kernel_meta_dir)
+    # Compile with AKG
+    attr = {"dump_composite_graph": composite_graph_dir, "optimize_for_tbe": True}
+    attrs = json.dumps(attr)
+    akg_compile_result = _compile_subprocess([akg_compile_dir, kernel_meta], real_info_path,
+                                             is_lite=False, compile_backend="AKG", attrs=attrs)
+    json_path = os.path.join(akg_kernel_meta_dir, kernel_name + ".json")
+    o_path = os.path.join(akg_kernel_meta_dir, kernel_name + ".o")
+    if not os.path.exists(json_path):
+        # Compile with TBE
+        optimized_info_path = os.path.join(composite_graph_dir, kernel_name + ".info")
+        if not os.path.isfile(optimized_info_path):
+            optimized_info_path = real_info_path
+        tbe_compile_result = _compile_subprocess([tbe_compile_dir, kernel_meta], optimized_info_path,
+                                                 is_lite=False, compile_backend="TBE", attrs=attrs)
+        json_path = os.path.join(tbe_kernel_meta_dir, kernel_name + ".json")
+        o_path = os.path.join(tbe_kernel_meta_dir, kernel_name + ".o")
+        if not os.path.exists(json_path):
+            raise RuntimeError("Compile {} failed! Detailed akg compile message: {}, {}\n"
+                               "Detailed tbe compile message: {}, {}"
+                               .format(kernel_name,
+                                       akg_compile_result.stdout.strip(), akg_compile_result.stderr.strip(),
+                                       tbe_compile_result.stdout.strip(), tbe_compile_result.stderr.strip()))
+    copy_file(json_path, os.path.join(kernel_meta_dir, kernel_name + ".json"))
+    copy_file(o_path, os.path.join(kernel_meta_dir, kernel_name + ".o"))
