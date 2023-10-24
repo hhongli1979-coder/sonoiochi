@@ -323,9 +323,17 @@ class AscendEnvChecker(EnvChecker):
             os.environ[env_name] = env_value + ":" + os.environ[env_name]
 
     @staticmethod
-    def _check_and_set_env(env_name, env_value, is_append=False):
+    def _check_and_set_env(env_name, env_value, is_append=False, skip_if_set=False):
         """check and set environment variable by its name"""
         if env_value is None:
+            return True
+
+        if skip_if_set and env_name in os.environ:
+            if not Path(os.environ[env_name]).is_dir():
+                logger.error(
+                    f"No such directory: {os.environ[env_name]}. Please check if Ascend AI software package"
+                    "(Ascend Data Center Solution) is installed correctly.")
+                return False
             return True
 
         if not Path(env_value).is_dir():
@@ -443,11 +451,11 @@ class AscendEnvChecker(EnvChecker):
                 "Center Solution) is installed correctly.")
             return
 
-        if not AscendEnvChecker._check_and_set_env('PATH', self.cce_path, True):
+        if not AscendEnvChecker._check_and_set_env('PATH', self.cce_path, is_append=True):
             return
-        if not AscendEnvChecker._check_and_set_env('ASCEND_OPP_PATH', self.op_path):
+        if not AscendEnvChecker._check_and_set_env('ASCEND_OPP_PATH', self.op_path, skip_if_set=True):
             return
-        if not AscendEnvChecker._check_and_set_env('ASCEND_AICPU_PATH', self.aicpu_path):
+        if not AscendEnvChecker._check_and_set_env('ASCEND_AICPU_PATH', self.aicpu_path, skip_if_set=True):
             return
 
     def _check_env(self):
