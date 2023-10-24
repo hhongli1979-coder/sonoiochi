@@ -184,7 +184,8 @@ void CodeCortexSetWorkspace(std::ofstream &ofs, const std::unique_ptr<CoderConte
   MicroTensor **output_tensors = (MicroTensor **)micro_model->outputs.handle_list;
 )RAW";
   ofs << "  int i;\n"
-      << "  for (i = 0; i < GRAPH_INPUTS_SIZE; i++) {\n";
+      << "  i = 0;\n"
+      << "  {\n";
   std::vector<Tensor *> inputs = ctx->graph_inputs();
   for (size_t i = 0; i < inputs.size(); ++i) {
     ofs << "    input_tensors[i] = (MicroTensor *)&buf[buffer_size];\n"
@@ -192,11 +193,13 @@ void CodeCortexSetWorkspace(std::ofstream &ofs, const std::unique_ptr<CoderConte
         << "    buffer_size = UP_ROUND(buffer_size,4);\n";
     ofs << "    input_tensors[i]->shape = (int64_t *)&buf[buffer_size];\n"
         << "    buffer_size += " << inputs[i]->shape().size() * sizeof(int64_t) << ";\n"
-        << "    buffer_size = UP_ROUND(buffer_size,4);\n";
+        << "    buffer_size = UP_ROUND(buffer_size,4);\n"
+        << "    i++;\n";
   }
   ofs << "  }\n";
 
-  ofs << "  for (i = 0; i < GRAPH_OUTPUTS_SIZE; i++) {\n";
+  ofs << "  i = 0;\n"
+      << "  {\n";
   std::vector<Tensor *> outputs = ctx->graph_outputs();
   for (size_t i = 0; i < outputs.size(); ++i) {
     ofs << "    output_tensors[i] = (MicroTensor *)&buf[buffer_size];\n"
@@ -204,7 +207,8 @@ void CodeCortexSetWorkspace(std::ofstream &ofs, const std::unique_ptr<CoderConte
         << "    buffer_size = UP_ROUND(buffer_size,4);\n";
     ofs << "    output_tensors[i]->shape = (int64_t *)&buf[buffer_size];\n"
         << "    buffer_size += " << outputs[i]->shape().size() * sizeof(int64_t) << ";\n"
-        << "    buffer_size = UP_ROUND(buffer_size,4);\n";
+        << "    buffer_size = UP_ROUND(buffer_size,4);\n"
+        << "    i++;\n";
   }
   ofs << "  }\n";
   ofs << "  if (buffer_size > workspace_size) {\n"
