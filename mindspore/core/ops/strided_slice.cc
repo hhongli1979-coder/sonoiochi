@@ -345,11 +345,15 @@ bool CheckAndGetDynamicSlice(const AbstractBasePtr &input_arg, const std::string
       // slice is ValueAny
       is_dynamic = true;
       auto tuple_arg = input_arg->cast<abstract::AbstractTuplePtr>();
-      if (tuple_arg->dynamic_len()) {
-        *dyn_tuple = true;
-      } else {
+      // if (tuple_arg->dynamic_len()) {
+      //   *dyn_tuple = true;
+      // } else {
+      //   *slice_len = tuple_arg->size();
+      // }
+      if (!tuple_arg->dynamic_len()) {
         *slice_len = tuple_arg->size();
       }
+      *dyn_tuple = true;
     }
   } else if (input_arg->isa<abstract::AbstractTensor>()) {
     (void)CheckAndConvertUtils::CheckTensorTypeValid(arg_name, input_arg->BuildType(), {kInt32, kInt64},
