@@ -46,6 +46,8 @@ const int LEN_B = 25;
 namespace aicpu {
 uint32_t BesselI0CpuKernel::Compute(CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kBesselI0);
+  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   uint32_t ret;
   switch (data_type) {

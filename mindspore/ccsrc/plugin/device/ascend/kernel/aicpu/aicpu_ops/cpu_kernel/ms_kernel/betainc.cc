@@ -45,6 +45,10 @@ namespace aicpu {
 uint32_t BetaincCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Betainc check input and output number failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(INPUT_NUM0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input0 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(INPUT_NUM1)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input1 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(INPUT_NUM2)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input2 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.");
   auto a_shape = ctx.Input(0)->GetTensorShape();
   auto b_shape = ctx.Input(1)->GetTensorShape();
   auto x_shape = ctx.Input(2)->GetTensorShape();

@@ -37,10 +37,14 @@ uint32_t BiasAddCpuKernel::Compute(CpuKernelContext &ctx) {
     return KERNEL_STATUS_PARAM_INVALID;
   }
   Tensor *input_0 = ctx.Input(kFirstInputIndex);
+  KERNEL_CHECK_NULLPTR(input_0, KERNEL_STATUS_PARAM_INVALID, "Get input0 data failed.");
   Tensor *input_1 = ctx.Input(kSecondInputIndex);
+  KERNEL_CHECK_NULLPTR(input_1, KERNEL_STATUS_PARAM_INVALID, "Get input1 data failed.");
   auto data_type = static_cast<DataType>(ctx.Input(kFirstInputIndex)->GetDataType());
   auto input_shape_X = input_0->GetTensorShape();
+  KERNEL_CHECK_NULLPTR(input_shape_X, KERNEL_STATUS_PARAM_INVALID, "Get input_shape_X data failed.");
   auto input_shape_B = input_1->GetTensorShape();
+  KERNEL_CHECK_NULLPTR(input_shape_B, KERNEL_STATUS_PARAM_INVALID, "Get input_shape_B data failed.");
   if (input_shape_B->GetDims() != 1) {
     KERNEL_LOG_ERROR("bias should be 1-D.");
     return KERNEL_STATUS_PARAM_INVALID;
@@ -112,6 +116,10 @@ uint32_t BiasAddCpuKernel::BiasAddCompute(const CpuKernelContext &ctx) {
   calc_info.input_0 = ctx.Input(kFirstInputIndex);
   calc_info.input_1 = ctx.Input(kSecondInputIndex);
   calc_info.output = ctx.Output(kFirstOutputIndex);
+  KERNEL_CHECK_NULLPTR(calc_info.output, KERNEL_STATUS_PARAM_INVALID, "Get output data failed.");
+  KERNEL_CHECK_NULLPTR(calc_info.input_0->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input_x data failed.");
+  KERNEL_CHECK_NULLPTR(calc_info.input_1->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input_bias data failed.");
+  KERNEL_CHECK_NULLPTR(calc_info.input_0->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output_y data failed.");
   auto attr_data_format = ctx.GetAttr("data_format");
   std::string str_format = (attr_data_format == nullptr) ? "NHWC" : (attr_data_format->GetString());
   auto dims = ctx.Input(0)->GetTensorShape()->GetDimSizes();

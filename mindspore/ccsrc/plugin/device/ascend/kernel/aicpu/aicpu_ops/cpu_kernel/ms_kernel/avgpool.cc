@@ -46,6 +46,8 @@ namespace aicpu {
 uint32_t AvgPoolCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "AvgPool check input and output number failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.");
   KERNEL_HANDLE_ERROR(AvgPoolParamCheck(ctx), "AvgPool check params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {

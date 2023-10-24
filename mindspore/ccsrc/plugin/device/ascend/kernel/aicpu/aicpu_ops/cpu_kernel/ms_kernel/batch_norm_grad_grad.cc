@@ -27,7 +27,11 @@
 
 namespace {
 const uint32_t kInputNum = 8;
+const int64_t kCpuCoreNum = 4;
 const uint32_t kOutputNum = 3;
+const int64_t kOutputNum0 = 0;
+const int64_t kOutputNum1 = 1;
+const int64_t kOutputNum2 = 2;
 
 // when size of 1D tensor is more than kParallelDataNum, use Parallel func
 const int kParallelDataNum = 4;
@@ -51,6 +55,17 @@ uint32_t BatchNormGradGradCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum),
                       "BatchNormGradGrad check input and output number failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(INPUT_NUM0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input0 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(INPUT_NUM1)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input1 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(INPUT_NUM2)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input2 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(INPUT_NUM3)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input3 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(INPUT_NUM4)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input4 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(INPUT_NUM5)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input5 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(INPUT_NUM6)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input6 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Input(INPUT_NUM7)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input7 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Output(kOutputNum0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output0 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Output(kOutputNum1)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output1 data failed.");
+  KERNEL_CHECK_NULLPTR(ctx.Output(kOutputNum2)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output2 data failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     BATCHNORMGRADGRAD_COMPUTE_CASE(DT_FLOAT16, Eigen::half, ctx)
@@ -95,7 +110,7 @@ uint32_t BatchNormGradGradCpuKernel::ParallelCompute(const CpuKernelContext &ctx
       int64_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - kResvCpuNum);
 
       if (C_num <= kParallelDataNumMid) {
-        max_core_num = std::min(max_core_num, static_cast<int64_t>(4));  // up to 4 cpu cores
+        max_core_num = std::min(max_core_num, static_cast<int64_t>(kCpuCoreNum));  // up to 4 cpu cores
       }
 
       if (max_core_num > C_num) {
