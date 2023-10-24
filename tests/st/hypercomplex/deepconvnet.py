@@ -1,83 +1,72 @@
+import importlib
 from mindspore import nn
 from mindspore.common.tensor import Tensor
-from mindspore.ops import operations as P
-import mindspore.hypercomplex.dual as ops
+from mindspore import ops as P
 
 
 class DeepConvNet(nn.Cell):
-    def __init__(self):
+    def __init__(self, ops: 'module'):
         super(DeepConvNet, self).__init__()
+        importlib.import_module(ops.__name__)
 
-        self.conv1 = ops.Conv1d(1, 16, kernel_size=6, stride=2, padding=2, pad_mode='pad')
-        self.bn1 = ops.BatchNorm1d(16)
+        self.cbn1 = ops.ConvBn1d(1, 16, kernel_size=6, stride=2, padding=2, pad_mode='pad')
         self.avg_pool1 = ops.AvgPool1d(kernel_size=2, stride=2)
-        self.pad1 = nn.Pad(paddings=((0, 0), (0, 0), (0, 0), (0, 2)), mode='CONSTANT')
+        paddings = ((0, 0), (0, 0), (0, 2)) if ops.__name__ == 'mindspore.nn' else ((0, 0), (0, 0), (0, 0), (0, 2))
+        self.pad1 = nn.Pad(paddings, mode='CONSTANT')
 
-        self.conv2 = ops.Conv1d(16, 32, kernel_size=3, stride=2, padding=0)
-        self.bn2 = ops.BatchNorm1d(32)
+        self.cbn2 = ops.ConvBn1d(16, 32, kernel_size=3, stride=2, padding=0)
         self.avg_pool2 = ops.AvgPool1d(kernel_size=2, stride=2)
 
-        self.conv3 = ops.Conv1d(32, 64, kernel_size=3, stride=1, padding=1, pad_mode='pad')
-        self.bn3 = ops.BatchNorm1d(64)
+        self.cbn3 = ops.ConvBn1d(32, 64, kernel_size=3, stride=1, padding=1, pad_mode='pad')
         self.avg_pool3 = ops.AvgPool1d(kernel_size=2, stride=2)
 
-        self.conv4 = ops.Conv1d(64, 64, kernel_size=3, stride=1, padding=1, pad_mode='pad')
-        self.bn4 = ops.BatchNorm1d(64)
+        self.cbn4 = ops.ConvBn1d(64, 64, kernel_size=3, stride=1, padding=1, pad_mode='pad')
         self.avg_pool4 = ops.AvgPool1d(kernel_size=2, stride=2)
 
         self.conv5 = ops.Conv1d(64, 128, kernel_size=3, stride=1, padding=1, pad_mode='pad')
-        self.conv6 = ops.Conv1d(128, 128, kernel_size=3, stride=1, padding=1, pad_mode='pad')
-        self.bn6 = ops.BatchNorm1d(128)
+        self.cbn6 = ops.ConvBn1d(128, 128, kernel_size=3, stride=1, padding=1, pad_mode='pad')
         self.avg_pool6 = ops.AvgPool1d(kernel_size=2, stride=2)
 
-        self.shape_op = P.Shape()
-        self.reshape = P.Reshape()
-        self.permute = P.Transpose()
-        self.flatten = P.Flatten()
-
         self.fc1 = ops.Dense(4096, 1024)
-        self.fc2 = nn.Dense(2048, 84)
+        self.fc2 = nn.Dense(1024 if ops.__name__ == 'mindspore.nn' else 2048, 84)
 
         self.relu = ops.ReLU()
-        self.sigmoid = nn.Sigmoid()
 
-    def construct(self, u: Tensor) -> Tensor:
-        u = self.conv1(u)
-        u = self.bn1(u)
-        u = self.relu(u)
-        u = self.avg_pool1(u)
-        u = self.pad1(u)
+    def construct(self, x: Tensor) -> Tensor:
+        x = self.cbn1(x)
+        x = self.relu(x)
+        x = self.avg_pool1(x)
+        x = self.pad1(x)
 
-        u = self.conv2(u)
-        u = self.bn2(u)
-        u = self.relu(u)
-        u = self.avg_pool2(u)
+        x = self.cbn2(x)
+        x = self.relu(x)
+        x = self.avg_pool2(x)
 
-        u = self.conv3(u)
-        u = self.bn3(u)
-        u = self.relu(u)
-        u = self.avg_pool3(u)
+        x = self.cbn3(x)
+        x = self.relu(x)
+        x = self.avg_pool3(x)
 
-        u = self.conv4(u)
-        u = self.bn4(u)
-        u = self.relu(u)
-        u = self.avg_pool4(u)
+        x = self.cbn4(x)
+        x = self.relu(x)
+        x = self.avg_pool4(x)
 
-        u = self.conv5(u)
-        u = self.relu(u)
+        x = self.conv5(x)
+        x = self.relu(x)
 
-        u = self.conv6(u)
-        u = self.bn6(u)
-        u = self.relu(u)
-        u = self.avg_pool6(u)
+        x = self.cbn6(x)
+        x = self.relu(x)
+        x = self.avg_pool6(x)
 
-        u_shape = self.shape_op(u)
-        u = self.reshape(u, (u_shape[0], u_shape[1], -1))
-        u = self.fc1(u)
-        u = self.relu(u)
+        sh = P.shape(x)
+        sh = [x.shape[i] for i in range(P.rank(x) - 2)] + [-1]
+        x = P.reshape(x, tuple(sh))
+        x = self.fc1(x)
+        x = self.relu(x)
 
-        u = self.permute(u, (1, 0, 2))
-        x = self.flatten(u)
+        if P.rank(x) == 3:
+            x = P.transpose(x, (1, 0, 2))
+            x = P.reshape(x, (x.shape[0], -1))
         x = self.fc2(x)
-        x = self.sigmoid(x)
+        x = P.sigmoid(x)
+
         return x

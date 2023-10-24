@@ -17,7 +17,7 @@ import numbers
 from typing import TypeVar, Type, Union
 
 import mindspore
-import mindspore.nn as nn
+from mindspore.nn.cell import Cell
 from mindspore import _checkparam as Validator
 from mindspore.common.initializer import initializer, Initializer
 from mindspore.common.parameter import Parameter
@@ -26,11 +26,10 @@ from mindspore import ops as P
 from mindspore.hypercomplex.hypercomplex._hc_dense_impl import _DenseImpl as DenseImpl
 from mindspore.hypercomplex.utils import get_x_and_y, to_2channel
 
-
 TDenseImpl = TypeVar('TDenseImpl', bound=DenseImpl)
 
 
-class Dense(nn.Cell):
+class Dense(Cell):
     r"""
     The abstract part of dense connected layer.
 
@@ -97,64 +96,19 @@ class Dense(nn.Cell):
                  has_bias: bool = True) -> None:
         """Initialize Dense."""
         super(Dense, self).__init__()
-        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
-        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
-        self.has_bias = Validator.check_bool(has_bias, "has_bias", self.cls_name)
         self.dtype = None
-
         self.weight_x = None
         self.weight_y = None
-        if isinstance(weight_init, Tensor):
-            self.dtype = weight_init.dtype
-            if self.dtype in [mindspore.float16, mindspore.float32] and ( \
-                    weight_init.ndim != 3
-                    or weight_init.shape[0] != 2 \
-                    or weight_init.shape[1] != out_channels \
-                    or weight_init.shape[2] != in_channels):
-                raise ValueError(f"For '{self.cls_name}', weight init shape error. The ndim of 'weight_init' must "
-                                 f"be equal to 3, and the first dim must be equal to 2, and the second dim must be "
-                                 f"equal to 'out_channels', and the third dim must be equal to 'in_channels'. But got "
-                                 f"'weight_init': {weight_init}, 'out_channels': {out_channels}, 'in_channels': "
-                                 f"{in_channels}.")
-            if self.dtype == mindspore.complex64 and ( \
-                    weight_init.ndim != 2 \
-                    or weight_init.shape[0] != out_channels \
-                    or weight_init.shape[1] != in_channels):
-                raise ValueError(f"For '{self.cls_name}', weight init shape error. The ndim of 'weight_init' must "
-                                 f"be equal to 2, and the first dim must be equal to 'out_channels', "
-                                 f"and the second dim must be equal to 'in_channels'. But got "
-                                 f"'weight_init': {weight_init}, 'out_channels': {out_channels}, 'in_channels': "
-                                 f"{in_channels}.")
-
-        self.dense_impl = dense_impl(weight_init, [out_channels, in_channels])
-
         self.bias_x = None
         self.bias_y = None
-        if self.has_bias:
-            if isinstance(bias_init, Tensor):
-                if self.dtype is None:
-                    self.dtype = bias_init.dtype
-                elif self.dtype != bias_init.dtype:
-                    raise TypeError("Data type of weight init tensor and the bias init tensor must be equal, "
-                                    f"but got weight_init.dtype={self.dtype} and bias_init.dtype={bias_init.dtype}")
-                if self.dtype in [mindspore.float16, mindspore.float32] and ( \
-                        bias_init.ndim != 2 \
-                        or bias_init.shape[0] != 2 \
-                        or bias_init.shape[1] != out_channels):
-                    raise ValueError(f"For '{self.cls_name}', bias init shape error. The ndim of 'bias_init' must "
-                                     f"be equal to 2, and the second dim must be equal to 'out_channels'. But got "
-                                     f"'bias_init': {bias_init}, 'out_channels': {out_channels}.")
-                if self.dtype == mindspore.complex64 and ( \
-                        bias_init.ndim != 1 \
-                        or bias_init.shape[0] != out_channels):
-                    raise ValueError(f"For '{self.cls_name}', bias init shape error. The ndim of 'bias_init' must "
-                                     f"be equal to 1, and the only dim must be equal to 'out_channels'. But got "
-                                     f"'bias_init': {bias_init}, 'out_channels': {out_channels}.")
-                bias_init_x, bias_init_y = get_x_and_y(bias_init)
-            else:
-                bias_init_x = bias_init_y = bias_init
-            self.bias_x = Parameter(initializer(bias_init_x, [out_channels]), name="bias_x")
-            self.bias_y = Parameter(initializer(bias_init_y, [out_channels]), name="bias_y")
+        self._check_set_param(
+            in_channels,
+            out_channels,
+            weight_init,
+            bias_init,
+            has_bias
+        )
+        self.dense_impl = dense_impl(weight_init, [out_channels, in_channels])
 
     def check_dense_input_shape(self, x: Tensor, x_dtype):
         """check input shape of dense"""
@@ -193,3 +147,73 @@ class Dense(nn.Cell):
         if self.has_bias:
             s += ', has_bias={}'.format(self.has_bias)
         return s
+
+    def _check_set_param(self,
+                         in_channels: int,
+                         out_channels: int,
+                         weight_init: Union[Tensor, str, Initializer, numbers.Number] = 'normal',
+                         bias_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
+                         has_bias: bool = True) -> None:
+        """Check and set parameters"""
+        self.in_channels = Validator.check_positive_int(in_channels, "in_channels", self.cls_name)
+        self.out_channels = Validator.check_positive_int(out_channels, "out_channels", self.cls_name)
+        self.has_bias = Validator.check_bool(has_bias, "has_bias", self.cls_name)
+        self._check_weight(in_channels, out_channels, weight_init)
+        if self.has_bias:
+            self._check_set_bias(out_channels, bias_init)
+
+    def _check_weight(self,
+                      in_channels: int,
+                      out_channels: int,
+                      weight_init: Union[Tensor, str, Initializer, numbers.Number] = 'normal') -> None:
+        """check and set weights"""
+        if isinstance(weight_init, Tensor):
+            self.dtype = weight_init.dtype
+            if self.dtype in [mindspore.float16, mindspore.float32] and ( \
+                    weight_init.ndim != 3
+                    or weight_init.shape[0] != 2 \
+                    or weight_init.shape[1] != out_channels \
+                    or weight_init.shape[2] != in_channels):
+                raise ValueError(f"For '{self.cls_name}', weight init shape error. The ndim of 'weight_init' must "
+                                 f"be equal to 3, and the first dim must be equal to 2, and the second dim must be "
+                                 f"equal to 'out_channels', and the third dim must be equal to 'in_channels'. But got "
+                                 f"'weight_init': {weight_init}, 'out_channels': {out_channels}, 'in_channels': "
+                                 f"{in_channels}.")
+            if self.dtype == mindspore.complex64 and ( \
+                    weight_init.ndim != 2 \
+                    or weight_init.shape[0] != out_channels \
+                    or weight_init.shape[1] != in_channels):
+                raise ValueError(f"For '{self.cls_name}', weight init shape error. The ndim of 'weight_init' must "
+                                 f"be equal to 2, and the first dim must be equal to 'out_channels', "
+                                 f"and the second dim must be equal to 'in_channels'. But got "
+                                 f"'weight_init': {weight_init}, 'out_channels': {out_channels}, 'in_channels': "
+                                 f"{in_channels}.")
+
+    def _check_set_bias(self,
+                        out_channels: int,
+                        bias_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros') -> None:
+        """check and set bias"""
+        if isinstance(bias_init, Tensor):
+            if self.dtype is None:
+                self.dtype = bias_init.dtype
+            elif self.dtype != bias_init.dtype:
+                raise TypeError("Data type of weight init tensor and the bias init tensor must be equal, "
+                                f"but got weight_init.dtype={self.dtype} and bias_init.dtype={bias_init.dtype}")
+            if self.dtype in [mindspore.float16, mindspore.float32] and ( \
+                    bias_init.ndim != 2 \
+                    or bias_init.shape[0] != 2 \
+                    or bias_init.shape[1] != out_channels):
+                raise ValueError(f"For '{self.cls_name}', bias init shape error. The ndim of 'bias_init' must "
+                                 f"be equal to 2, and the second dim must be equal to 'out_channels'. But got "
+                                 f"'bias_init': {bias_init}, 'out_channels': {out_channels}.")
+            if self.dtype == mindspore.complex64 and ( \
+                    bias_init.ndim != 1 \
+                    or bias_init.shape[0] != out_channels):
+                raise ValueError(f"For '{self.cls_name}', bias init shape error. The ndim of 'bias_init' must "
+                                 f"be equal to 1, and the only dim must be equal to 'out_channels'. But got "
+                                 f"'bias_init': {bias_init}, 'out_channels': {out_channels}.")
+            bias_init_x, bias_init_y = get_x_and_y(bias_init)
+        else:
+            bias_init_x = bias_init_y = bias_init
+        self.bias_x = Parameter(initializer(bias_init_x, [out_channels]), name="bias_x")
+        self.bias_y = Parameter(initializer(bias_init_y, [out_channels]), name="bias_y")

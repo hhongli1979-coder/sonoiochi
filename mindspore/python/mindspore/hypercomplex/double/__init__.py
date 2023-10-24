@@ -12,11 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""Double Operators"""
+"""Double Operators and Functions"""
+from mindspore.hypercomplex.double.double_functions import matmul
 from mindspore.hypercomplex.double.double_operators import Conv1d, Conv2d, Conv3d
 from mindspore.hypercomplex.double.double_operators import BatchNorm1d, BatchNorm2d, BatchNorm3d
+from mindspore.hypercomplex.double.double_operators import ConvBn1d, ConvBn2d
 from mindspore.hypercomplex.double.double_operators import Dense
-from mindspore.hypercomplex.double.double_operators import ReLU
+from mindspore.hypercomplex.double.double_relu import J1J2ReLU as ReLU
 
 from mindspore.hypercomplex.hypercomplex.hc_pool import MaxPool1d, MaxPool2d, \
     AvgPool1d, AvgPool2d, AdaptiveAvgPool1d, AdaptiveAvgPool2d, \

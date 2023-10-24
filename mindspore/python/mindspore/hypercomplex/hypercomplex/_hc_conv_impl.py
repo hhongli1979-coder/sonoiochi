@@ -14,16 +14,17 @@
 # ============================================================================
 """Hypercomplex Convolution Implementation"""
 import numbers
+from abc import abstractmethod
 from typing import Callable, Union, Tuple
 
 from mindspore.common.initializer import initializer, Initializer
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
-from mindspore import nn
+from mindspore.nn.cell import Cell
 from mindspore.hypercomplex.utils import get_x_and_y
 
 
-class _ConvImpl(nn.Cell):
+class _ConvImpl(Cell):
     r"""
     The interface of the implementor part of convolution layer on second-order hypercomplex numbers.
 
@@ -126,3 +127,32 @@ class _BaseConvImpl(_ConvImpl):
             weight_init_x = weight_init_y = weight_init
         self.weight_x = Parameter(initializer(weight_init_x, shape=weight_shape), name='weight_x')
         self.weight_y = Parameter(initializer(weight_init_y, shape=weight_shape), name='weight_y')
+
+    def construct(self,
+                  conv_fn: Callable,
+                  x: Tensor,
+                  y: Tensor,
+                  pad_mode: str,
+                  padding: Tuple[int, ...],
+                  stride: Tuple[int, ...],
+                  dilation: Tuple[int, ...],
+                  group: int) -> Tuple[Tensor, Tensor]:
+        return self.do_conv(
+            conv_fn, x, y, self.weight_x, self.weight_y,
+            pad_mode, padding, stride, dilation, group
+        )
+
+    @abstractmethod
+    def do_conv(self,
+                conv_fn: Callable,
+                x: Tensor,
+                y: Tensor,
+                w_x: Tensor,
+                w_y: Tensor,
+                pad_mode: str,
+                padding: Tuple[int, ...],
+                stride: Tuple[int, ...],
+                dilation: Tuple[int, ...],
+                groups: int) -> Tuple[Tensor, Tensor]:
+        """Initiates basic convolution implementation"""
+        raise NotImplementedError()

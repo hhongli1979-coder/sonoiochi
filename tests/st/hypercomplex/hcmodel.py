@@ -2,15 +2,14 @@ from mindspore import nn
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
 from mindspore.hypercomplex.utils import get_x_and_y, to_2channel
-import mindspore.hypercomplex.dual as ops
+import mindspore.hypercomplex.double as ops
 
 
 class HCModel(nn.Cell):
 
     def __init__(self):
         super(HCModel, self).__init__()
-        self.conv1 = ops.Conv2d(1, 10, kernel_size=3)
-        self.bn1 = ops.BatchNorm2d(10)
+        self.convbn1 = ops.ConvBn2d(1, 10, kernel_size=3)
         self.max_pool = ops.MaxPool2d(2)
         self.relu = ops.ReLU()
         self.fc1 = ops.Dense(7290, 256)
@@ -19,8 +18,7 @@ class HCModel(nn.Cell):
 
     def construct(self, u: Tensor) -> Tensor:
         u = to_2channel(u[:, :1], u[:, 1:])
-        u = self.conv1(u)
-        u = self.bn1(u)
+        u = self.convbn1(u)
         u = self.relu(u)
         u = self.max_pool(u)
         u = u.view(2, u.shape[1], -1)

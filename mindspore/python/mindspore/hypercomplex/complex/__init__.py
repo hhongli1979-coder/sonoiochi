@@ -12,10 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""Complex Operators"""
+"""Complex Operators and Functions"""
+from mindspore.hypercomplex.complex.complex_functions import matmul, exp, fft, ifft
 from mindspore.hypercomplex.complex.complex_relu import ReLU
 from mindspore.hypercomplex.complex.complex_operators import Conv1d, Conv2d, Conv3d
 from mindspore.hypercomplex.complex.complex_operators import BatchNorm1d, BatchNorm2d, BatchNorm3d
+from mindspore.hypercomplex.complex.complex_operators import ConvBn1d, ConvBn2d
 from mindspore.hypercomplex.complex.complex_operators import Dense
 
 from mindspore.hypercomplex.hypercomplex.hc_pool import MaxPool1d, MaxPool2d, \

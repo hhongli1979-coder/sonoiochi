@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""complex convolution implementation"""
+"""Complex convolution implementation"""
 import numbers
 from typing import Callable, Tuple, Union
 
@@ -62,23 +62,25 @@ class _ConvImpl(BaseConvImpl):
         ``Ascend`` ``GPU`` ``CPU``
     """
 
-    def construct(self,
-                  conv_fn: Callable,
-                  real: Tensor,
-                  imag: Tensor,
-                  pad_mode: str,
-                  padding: Tuple[int, ...],
-                  stride: Tuple[int, ...],
-                  dilation: Tuple[int, ...],
-                  group: int) -> Tuple[Tensor, Tensor]:
-
-        out_rr = conv_fn(real, self.weight_x, pad_mode=pad_mode, padding=padding,
+    def do_conv(self,
+                conv_fn: Callable,
+                real: Tensor,
+                imag: Tensor,
+                w_x: Tensor,
+                w_y: Tensor,
+                pad_mode: str,
+                padding: Tuple[int, ...],
+                stride: Tuple[int, ...],
+                dilation: Tuple[int, ...],
+                group: int) -> Tuple[Tensor, Tensor]:
+        """Applies basic convolution implementation"""
+        out_rr = conv_fn(real, w_x, pad_mode=pad_mode, padding=padding,
                          stride=stride, dilation=dilation, group=group)
-        out_ii = conv_fn(imag, self.weight_y, pad_mode=pad_mode, padding=padding,
+        out_ii = conv_fn(imag, w_y, pad_mode=pad_mode, padding=padding,
                          stride=stride, dilation=dilation, group=group)
-        out_ri = conv_fn(real, self.weight_y, pad_mode=pad_mode, padding=padding,
+        out_ri = conv_fn(real, w_y, pad_mode=pad_mode, padding=padding,
                          stride=stride, dilation=dilation, group=group)
-        out_ir = conv_fn(imag, self.weight_x, pad_mode=pad_mode, padding=padding,
+        out_ir = conv_fn(imag, w_x, pad_mode=pad_mode, padding=padding,
                          stride=stride, dilation=dilation, group=group)
 
         out_r = out_rr - out_ii
@@ -128,21 +130,23 @@ class _KaratsubaConvImpl(BaseConvImpl):
         ``Ascend`` ``GPU`` ``CPU``
     """
 
-    def construct(self,
-                  conv_fn: Callable,
-                  real: Tensor,
-                  imag: Tensor,
-                  pad_mode: str,
-                  padding: Tuple[int, ...],
-                  stride: Tuple[int, ...],
-                  dilation: Tuple[int, ...],
-                  group: int) -> Tuple[Tensor, Tensor]:
-
-        c1 = conv_fn(real, self.weight_x, pad_mode=pad_mode, padding=padding,
+    def do_conv(self,
+                conv_fn: Callable,
+                real: Tensor,
+                imag: Tensor,
+                w_x: Tensor,
+                w_y: Tensor,
+                pad_mode: str,
+                padding: Tuple[int, ...],
+                stride: Tuple[int, ...],
+                dilation: Tuple[int, ...],
+                group: int) -> Tuple[Tensor, Tensor]:
+        """Applies Karatsuba complex convolution implementation"""
+        c1 = conv_fn(real, w_x, pad_mode=pad_mode, padding=padding,
                      stride=stride, dilation=dilation, group=group)
-        c2 = conv_fn(imag, self.weight_y, pad_mode=pad_mode, padding=padding,
+        c2 = conv_fn(imag, w_y, pad_mode=pad_mode, padding=padding,
                      stride=stride, dilation=dilation, group=group)
-        c3 = conv_fn(real + imag, self.weight_x + self.weight_y, pad_mode=pad_mode, padding=padding,
+        c3 = conv_fn(real + imag, w_x + w_y, pad_mode=pad_mode, padding=padding,
                      stride=stride, dilation=dilation, group=group)
 
         out_r = c1 - c2
@@ -204,20 +208,22 @@ class _ReImConvImpl(BaseConvImpl):
         if self.c_idx < 0:
             raise ValueError(f"Data format {data_format} is unsupported")
 
-    def construct(self,
-                  conv_fn: Callable,
-                  real: Tensor,
-                  imag: Tensor,
-                  pad_mode: str,
-                  padding: Tuple[int, ...],
-                  stride: Tuple[int, ...],
-                  dilation: Tuple[int, ...],
-                  group: int) -> Tuple[Tensor, Tensor]:
-
+    def do_conv(self,
+                conv_fn: Callable,
+                real: Tensor,
+                imag: Tensor,
+                w_x: Tensor,
+                w_y: Tensor,
+                pad_mode: str,
+                padding: Tuple[int, ...],
+                stride: Tuple[int, ...],
+                dilation: Tuple[int, ...],
+                group: int) -> Tuple[Tensor, Tensor]:
+        """Applies efficient Real-Imaginary complex convolution implementation"""
         inp = P.concat([real, imag], axis=self.c_idx)
-        weight_y_neg = P.neg(self.weight_y)
-        w1 = P.concat([self.weight_x, weight_y_neg], axis=self.c_idx)
-        w2 = P.concat([self.weight_y, self.weight_x], axis=self.c_idx)
+        w_y_neg = P.neg(w_y)
+        w1 = P.concat([w_x, w_y_neg], axis=self.c_idx)
+        w2 = P.concat([w_y, w_x], axis=self.c_idx)
         out_r = conv_fn(inp, w1, pad_mode=pad_mode, padding=padding,
                         stride=stride, dilation=dilation, group=group)
         out_i = conv_fn(inp, w2, pad_mode=pad_mode, padding=padding,

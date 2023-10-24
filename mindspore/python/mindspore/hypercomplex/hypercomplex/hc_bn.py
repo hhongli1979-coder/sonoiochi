@@ -14,15 +14,15 @@
 # ============================================================================
 """Hypercomplex batchnorm"""
 import numbers
-from typing import TypeVar, Type, Union, Any
+from typing import TypeVar, Type, Union, Any, Optional
 from abc import abstractmethod
 
 import numpy as np
 import mindspore
 import mindspore.context as context
-import mindspore.nn as nn
 import mindspore.ops as P
-from mindspore import _checkparam as validator
+from mindspore.nn.cell import Cell
+from mindspore import _checkparam as Validator
 from mindspore.common.parameter import Parameter
 from mindspore.common.initializer import initializer, Initializer
 from mindspore.common.tensor import Tensor
@@ -33,7 +33,7 @@ from mindspore.hypercomplex.utils import get_x_and_y, to_2channel
 TBatchNormImpl = TypeVar('TBatchNormImpl', bound=BatchNormImpl)
 
 
-class _BatchNorm(nn.Cell):
+class _BatchNorm(Cell):
     r"""
     The base class of the abstract part of Batch Normalization layer over a second-order hypercomplex input
     of some number of dimensions.
@@ -85,7 +85,7 @@ class _BatchNorm(nn.Cell):
             - If None, the use_batch_statistics is automatically set to True or False according to the training
               and evaluation mode. During training, the parameter is set to True, and during evaluation, the
               parameter is set to False. Default: None.
-        data_format (str): The optional value for data format, is 'NHWC' or 'NCHW'. Default: 'NCHW'.
+        data_format (str): The optional value for data format, is 'NCL', 'NHWC' or 'NCHW', or 'NCDHW'. Default: 'NCHW'.
 
     Inputs:
         - **inp** (Tensor) - Tensor of shape :math:`(2, N, C, *, ..., *)` if data_format is 'NCHW', or
@@ -98,7 +98,7 @@ class _BatchNorm(nn.Cell):
     Outputs:
         Tensor, the normalized, scaled, offset tensor of the same data type and shape as :math:`inp`:
         :math:`(2, N, C, *, ..., *)` if data_format is 'NCHW', or :math:`(2, N, *, ..., *, C)` if data_format is 'NHWC',
-        with float16 or float32 data type. Or, :math:`(N, C, *, ..., *)` if data_format is 'NCHW', or
+        with float16 or float32 data type. Or, :math:`(N, C, *, ..., *)` if data_format is 'NCL', 'NCHW' or 'NCDHW', or
         :math:`(N, *, ..., *, C)` if data_format is 'NHWC', with complex64 data type.
 
     Raises:
@@ -122,25 +122,25 @@ class _BatchNorm(nn.Cell):
                  beta_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  moving_mean_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  moving_var_init: Union[Tensor, str, Initializer, numbers.Number] = 'ones',
-                 use_batch_statistics: bool = None,
+                 use_batch_statistics: Optional[bool] = None,
                  data_format: str = 'NCHW') -> None:
         """Initialize _BatchNorm."""
         super(_BatchNorm, self).__init__()
-        validator.check_value_type('num_features', num_features, [int], self.cls_name)
+        Validator.check_value_type('num_features', num_features, [int], self.cls_name)
         if num_features < 1:
             raise ValueError(f"For '{self.cls_name}', the 'num_features' must be at least 1, but got {num_features}.")
 
         if momentum < 0 or momentum > 1:
             raise ValueError(f"For '{self.cls_name}', the 'momentum' must be a number in range [0, 1], "
                              f"but got {momentum}.")
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.cls_name)
+        self.format = Validator.check_string(data_format, ['NCL', 'NCHW', 'NHWC', 'NCDHW'], 'format', self.cls_name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError(f"For '{self.cls_name}', the 'NHWC' format only support in GPU target, but got device "
                              f"target {context.get_context('device_target')}.")
-        self.use_batch_statistics = use_batch_statistics
-        if self.use_batch_statistics is not None and not isinstance(self.use_batch_statistics, bool):
+        if use_batch_statistics is not None and not isinstance(use_batch_statistics, bool):
             raise ValueError(f"For '{self.cls_name}', the 'use_batch_statistics' must be a boolean value or None,"
                              f" but got {use_batch_statistics}.")
+        self.use_batch_statistics = use_batch_statistics
         self.num_features = num_features
         self.eps = eps
         self.beta_init = beta_init
@@ -158,14 +158,16 @@ class _BatchNorm(nn.Cell):
             initializer(moving_mean_init, (num_features)), name="mean_y", requires_grad=False
         )
         self.moving_sigma2 = Parameter(
-            initializer(moving_var_init, num_features), name="sigma2", requires_grad=False
+            initializer(moving_var_init, (num_features)), name="sigma2", requires_grad=False
         )
+        if affine:
+            self._update_infer_params()
 
         self.parallel_mode = context.get_auto_parallel_context("parallel_mode")
 
         self._target = context.get_context("device_target")
         self.is_graph_mode = context.get_context("mode") == context.GRAPH_MODE
-        self.momentum = 1.0 - momentum
+        self.momentum = momentum
 
         self.features_dim = data_format.lower().find('c')
 
@@ -181,7 +183,7 @@ class _BatchNorm(nn.Cell):
             hc_axis = 0
             feature_axis = self.features_dim + 1
 
-        if self.training or not self.use_batch_statistics:
+        if (self.use_batch_statistics is None and self.training) or self.use_batch_statistics:
             ndim = u.ndim
             sh = np.arange(ndim)
             sh = sh[sh != hc_axis]
@@ -200,20 +202,22 @@ class _BatchNorm(nn.Cell):
             ndim = norma2.ndim
             mean_dims = np.arange(ndim)
             mean_dims = mean_dims[mean_dims != norma_feature_axis]
-            sigma2 = P.mean(norma2, mean_dims.tolist(), keep_dims=False) + self.eps
+            sigma2 = P.mean(norma2, mean_dims.tolist(), keep_dims=False)
             result = self._calculate_bn(u_centered, sigma2, feature_axis)
 
-            if self.use_batch_statistics:
-                momentum = self.momentum
-                mu = mu.squeeze()
-                mu_x, mu_y = get_x_and_y(mu)
-                momentum_suppl = 1 - momentum
-                self.moving_mean_x *= momentum_suppl
-                self.moving_mean_x += mu_x * momentum
-                self.moving_mean_y *= momentum_suppl
-                self.moving_mean_y += mu_y * momentum
-                self.moving_sigma2 *= momentum_suppl
-                self.moving_sigma2 += sigma2 * momentum
+            momentum = self.momentum
+            momentum_suppl = 1 - momentum
+            mu = mu.squeeze()
+            mu_x, mu_y = get_x_and_y(mu)
+            self.moving_mean_x *= momentum
+            self.moving_mean_x += mu_x * momentum_suppl
+            self.moving_mean_y *= momentum
+            self.moving_mean_y += mu_y * momentum_suppl
+            self.moving_sigma2 *= momentum
+            self.moving_sigma2 += sigma2 * momentum_suppl
+            result = P.depend(result, self.moving_sigma2)
+            result = P.depend(result, self.moving_mean_x)
+            result = P.depend(result, self.moving_mean_y)
         elif self.affine:
             result = self._calculate_infer_bn(u, axis=feature_axis)
         else:
@@ -227,12 +231,19 @@ class _BatchNorm(nn.Cell):
             result = self._calculate_bn(inference_centered, self.moving_sigma2, feature_axis)
         return result
 
+    def add_flags_recursive(self, **flags) -> Cell:
+        super(_BatchNorm, self).add_flags_recursive(**flags)
+        train_mode = flags.get('training', None)
+        if train_mode is not None and not train_mode and self.affine:
+            self._update_infer_params()
+        return self
+
     def _calculate_bn(self,
                       u_centered: Tensor,
                       sigma2: Tensor,
                       axis: int) -> Tensor:
         """_calculate_bn, implement the abstract function"""
-        sigma = P.sqrt(sigma2)
+        sigma = P.sqrt(sigma2 + self.eps)
         ndim = u_centered.ndim
         u_shape = list(np.arange(ndim))
         u_shape[ndim - 1] = axis
@@ -248,30 +259,34 @@ class _BatchNorm(nn.Cell):
         out = P.transpose(out, u_shape)
         return out
 
+    def _update_infer_params(self):
+        self.bn_impl.update_infer_params(
+            self.moving_mean_x,
+            self.moving_mean_y,
+            P.sqrt(self.moving_sigma2 + self.eps)
+        )
+        return None
+
     def _calculate_infer_bn(self,
                             u: Tensor,
                             axis: int) -> Tensor:
         """_calculate_infer_bn, implement the abstract function"""
         ndim = u.ndim
         shape = list(np.arange(ndim))
-        shape[ndim-1] = axis
+        shape[ndim - 1] = axis
         shape[axis] = ndim - 1
         shape = tuple(int(i) for i in shape)
 
         out = P.transpose(u, shape)
         out_x, out_y = get_x_and_y(out)
-        out_x, out_y = self.bn_impl.calculate_infer_bn(self.moving_mean_x,
-                                                       self.moving_mean_y,
-                                                       P.sqrt(self.moving_sigma2),
-                                                       out_x,
-                                                       out_y)
+        out_x, out_y = self.bn_impl.calculate_infer_bn(out_x, out_y)
         out = to_2channel(out_x, out_y, dtype=u.dtype)
         out = P.transpose(out, shape)
         return out
 
     @abstractmethod
     def _check_input_dim(self, shape: tuple, dtype: Any):
-        raise NotImplementedError
+        raise NotImplementedError()
 
 
 class BatchNorm1d(_BatchNorm):
@@ -325,6 +340,8 @@ class BatchNorm1d(_BatchNorm):
             - If None, the use_batch_statistics is automatically set to True or False according to the training
               and evaluation mode. During training, the parameter is set to True, and during evaluation, the
               parameter is set to False. Default: None.
+        data_format (str): The optional value for data format. Only 'NCL' format is supported as of now.
+            Default: 'NCL'.
 
     Inputs:
         - **inp** (Tensor) - Tensor of shape :math:`(2, N, C, W)` or :math:`(2, N, C)`, with float16 or float32 data
@@ -360,19 +377,22 @@ class BatchNorm1d(_BatchNorm):
                  beta_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  moving_mean_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  moving_var_init: Union[Tensor, str, Initializer, numbers.Number] = 'ones',
-                 use_batch_statistics: bool = None) -> None:
+                 use_batch_statistics: Optional[bool] = None,
+                 data_format: str = 'NCL') -> None:
         """Initialize _BatchNorm."""
-
-        super(BatchNorm1d, self).__init__(bn_impl,
-                                          num_features,
-                                          eps,
-                                          momentum,
-                                          affine,
-                                          gamma_init,
-                                          beta_init,
-                                          moving_mean_init,
-                                          moving_var_init,
-                                          use_batch_statistics)
+        super(BatchNorm1d, self).__init__(
+            bn_impl,
+            num_features=num_features,
+            eps=eps,
+            momentum=momentum,
+            affine=affine,
+            gamma_init=gamma_init,
+            beta_init=beta_init,
+            moving_mean_init=moving_mean_init,
+            moving_var_init=moving_var_init,
+            use_batch_statistics=use_batch_statistics,
+            data_format=data_format
+        )
 
     def _check_input_dim(self, shape: tuple, dtype: Any):
         dim = len(shape)
@@ -478,9 +498,10 @@ class BatchNorm2d(_BatchNorm):
                 raise ValueError(f"For '{self.cls_name}', the in_shape must have 4 dims, but got {dim}.")
         else:
             raise TypeError(f"Only float16, float32 and complex64 data types are supported, but got {dtype}.")
+        return None
 
 
-class BatchNorm3d(nn.Cell):
+class BatchNorm3d(Cell):
     r"""
     The class of the abstract part of Batch Normalization layer over a second-order hypercomplex input
     of six dimensions, including three spatial dimensions.
@@ -570,22 +591,24 @@ class BatchNorm3d(nn.Cell):
                  beta_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  moving_mean_init: Union[Tensor, str, Initializer, numbers.Number] = 'zeros',
                  moving_var_init: Union[Tensor, str, Initializer, numbers.Number] = 'ones',
-                 use_batch_statistics: bool = None,
+                 use_batch_statistics: Optional[bool] = None,
                  data_format: str = 'NCDHW') -> None:
         """Initialize _BatchNorm."""
         super(BatchNorm3d, self).__init__()
-        self.format = validator.check_string(data_format, ['NCDHW'], 'format', self.cls_name)
-        self.bn2d = BatchNorm2d(bn_impl=bn_impl,
-                                num_features=num_features,
-                                eps=eps,
-                                momentum=momentum,
-                                affine=affine,
-                                gamma_init=gamma_init,
-                                beta_init=beta_init,
-                                moving_mean_init=moving_mean_init,
-                                moving_var_init=moving_var_init,
-                                use_batch_statistics=use_batch_statistics,
-                                data_format="NCHW")
+        self.format = Validator.check_string(data_format, ['NCDHW'], 'format', self.cls_name)
+        self.bn2d = BatchNorm2d(
+            bn_impl=bn_impl,
+            num_features=num_features,
+            eps=eps,
+            momentum=momentum,
+            affine=affine,
+            gamma_init=gamma_init,
+            beta_init=beta_init,
+            moving_mean_init=moving_mean_init,
+            moving_var_init=moving_var_init,
+            use_batch_statistics=use_batch_statistics,
+            data_format='NCHW'
+        )
 
     def construct(self, u: Tensor) -> Tensor:
         """construct"""

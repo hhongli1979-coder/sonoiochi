@@ -19,11 +19,11 @@ from typing import Union, Tuple
 from mindspore.common.initializer import initializer, Initializer
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
-from mindspore import nn
+from mindspore.nn.cell import Cell
 from mindspore.hypercomplex.utils import get_x_and_y
 
 
-class _DenseImpl(nn.Cell):
+class _DenseImpl(Cell):
     r"""
     The interface of the implementor part of dense connected layer on second-order hypercomplex numbers.
 

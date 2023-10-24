@@ -17,7 +17,7 @@ from typing import Tuple
 from abc import abstractmethod
 import mindspore.context as context
 import mindspore.nn as nn
-from mindspore import _checkparam as validator
+from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore.ops import functional as F
@@ -88,12 +88,12 @@ class _PoolNd(nn.Cell):
                  data_format: str = "NCHW") -> None:
         """Initialize _PoolNd."""
         super(_PoolNd, self).__init__()
-        validator.check_value_type('pad_mode', pad_mode, [str], self.cls_name)
-        self.pad_mode = validator.check_string(pad_mode.upper(),
+        Validator.check_value_type('pad_mode', pad_mode, [str], self.cls_name)
+        self.pad_mode = Validator.check_string(pad_mode.upper(),
                                                ['VALID', 'SAME'],
                                                'pad_mode',
                                                self.cls_name)
-        self.format = validator.check_string(data_format,
+        self.format = Validator.check_string(data_format,
                                              ['NCHW', 'NHWC'],
                                              'format',
                                              self.cls_name)
@@ -102,7 +102,7 @@ class _PoolNd(nn.Cell):
                              f"target {context.get_context('device_target')}.")
 
         def _check_int_or_tuple(arg_name, arg_value):
-            validator.check_value_type(arg_name, arg_value, [int, tuple], self.cls_name)
+            Validator.check_value_type(arg_name, arg_value, [int, tuple], self.cls_name)
             error_msg = f'For \'{self.cls_name}\' the {arg_name} should be an positive int number or ' \
                         f'a tuple of two positive int numbers, but got {arg_value}'
             if isinstance(arg_value, int):
@@ -295,15 +295,15 @@ class MaxPool1d(_PoolNd):
                  pad_mode: str = "valid") -> None:
         """Initialize MaxPool1d."""
         super(MaxPool1d, self).__init__(kernel_size, stride, pad_mode)
-        validator.check_value_type('kernel_size', kernel_size, [int], self.cls_name)
-        validator.check_value_type('stride', stride, [int], self.cls_name)
-        validator.check_value_type('pad_mode', pad_mode, [str], self.cls_name)
-        self.pad_mode = validator.check_string(pad_mode.upper(),
+        Validator.check_value_type('kernel_size', kernel_size, [int], self.cls_name)
+        Validator.check_value_type('stride', stride, [int], self.cls_name)
+        Validator.check_value_type('pad_mode', pad_mode, [str], self.cls_name)
+        self.pad_mode = Validator.check_string(pad_mode.upper(),
                                                ['VALID', 'SAME'],
                                                'pad_mode',
                                                self.cls_name)
-        validator.check_int(kernel_size, 1, validator.GE, "kernel_size", self.cls_name)
-        validator.check_int(stride, 1, validator.GE, "stride", self.cls_name)
+        Validator.check_int(kernel_size, 1, Validator.GE, "kernel_size", self.cls_name)
+        Validator.check_int(stride, 1, Validator.GE, "stride", self.cls_name)
         self.kernel_size = (1, kernel_size)
         self.stride = (1, stride)
         self.max_pool = P.MaxPool(kernel_size=self.kernel_size,
@@ -492,15 +492,15 @@ class AvgPool1d(_PoolNd):
                  stride: _size_1_t = 1,
                  pad_mode: str = "valid") -> None:
         """Initialize AvgPool1d."""
-        validator.check_value_type('kernel_size', kernel_size, [int], self.cls_name)
-        validator.check_value_type('stride', stride, [int], self.cls_name)
-        validator.check_value_type('pad_mode', pad_mode, [str], self.cls_name)
-        self.pad_mode = validator.check_string(pad_mode.upper(),
+        Validator.check_value_type('kernel_size', kernel_size, [int], self.cls_name)
+        Validator.check_value_type('stride', stride, [int], self.cls_name)
+        Validator.check_value_type('pad_mode', pad_mode, [str], self.cls_name)
+        self.pad_mode = Validator.check_string(pad_mode.upper(),
                                                ['VALID', 'SAME'],
                                                'pad_mode',
                                                self.cls_name)
-        validator.check_int(kernel_size, 1, validator.GE, "kernel_size", self.cls_name)
-        validator.check_int(stride, 1, validator.GE, "stride", self.cls_name)
+        Validator.check_int(kernel_size, 1, Validator.GE, "kernel_size", self.cls_name)
+        Validator.check_int(stride, 1, Validator.GE, "stride", self.cls_name)
         super(AvgPool1d, self).__init__(kernel_size, stride, pad_mode)
         self.kernel_size = (1, kernel_size)
         self.stride = (1, stride)
@@ -659,7 +659,7 @@ class AdaptiveAvgPool1d(_AdaptivePoolNd):
     def __init__(self, output_size: int) -> None:
         """Initialize AdaptiveAvgPool1d."""
         super(AdaptiveAvgPool1d, self).__init__(output_size)
-        validator.check_int(output_size, 1, validator.GE, "output_size", self.cls_name)
+        Validator.check_int(output_size, 1, Validator.GE, "output_size", self.cls_name)
 
     def _construct(self,
                    x: Tensor,
@@ -884,8 +884,8 @@ class AdaptiveMaxPool1d(_AdaptivePoolNd):
     def __init__(self, output_size: int) -> None:
         """Initialize AdaptiveMaxPool1d."""
         super(AdaptiveMaxPool1d, self).__init__(output_size)
-        validator.check_value_type('output_size', output_size, [int], self.cls_name)
-        validator.check_int(output_size, 1, validator.GE, "output_size", self.cls_name)
+        Validator.check_value_type('output_size', output_size, [int], self.cls_name)
+        Validator.check_int(output_size, 1, Validator.GE, "output_size", self.cls_name)
 
     def _construct(self,
                    x: Tensor,
