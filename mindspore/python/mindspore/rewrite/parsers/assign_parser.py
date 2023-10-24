@@ -20,7 +20,7 @@ import sys
 import inspect
 
 from mindspore import log as logger
-from mindspore.nn import Cell, SequentialCell
+from mindspore.nn import Cell, SequentialCell, CellList
 from mindspore.ops import Primitive
 from mindspore.rewrite.parsers.parser_register import ParserRegister, reg_parser
 from mindspore.rewrite.namespace import is_subtree, is_functional, get_functional
@@ -53,12 +53,12 @@ class AssignParser(Parser):
         return ast.Assign
 
     @staticmethod
-    def _create_scopedvalue_from_tuple_ast(node: ast.Tuple) -> ScopedValue:
+    def _create_scopedvalue_from_tuple_ast(node: Union[ast.List, ast.Tuple]) -> ScopedValue:
         """
         Create ScopedValue from a tuple ast node.
 
         Args:
-            node (ast.Tuple): A tuple node.
+            node (Union[ast.List, ast.Tuple]): A list node or a tuple node.
 
         Returns:
             An instance of ScopedValue.
@@ -105,7 +105,7 @@ class AssignParser(Parser):
                                              f"ast.Attribute, but got ast type '{type(scope).__name__}'",
                                              child_node=scope, father_node=node))
             return ScopedValue.create_naming_value(node.attr, scope.id)
-        if isinstance(node, ast.Tuple):
+        if isinstance(node, (ast.List, ast.Tuple)):
             return AssignParser._create_scopedvalue_from_tuple_ast(node)
         if isinstance(node, (ast.Constant, ast.NameConstant)):
             return ScopedValue.create_variable_value(node.value)
@@ -336,7 +336,7 @@ class AssignParser(Parser):
         """ parse cell container object."""
         cell_container = CellContainer(ast_assign, targets, func_scope_name, call_args, call_kwargs,
                                        op_name, stree, container_obj)
-        first_node_inputs = AssignParser._create_inputs_for_cell_container(ast_assign)
+        # first_node_inputs = AssignParser._create_inputs_for_cell_container(ast_assign)
         for i, cell in enumerate(container_obj):
             cell_name = type(cell).__name__
             is_sub_tree = is_subtree(cell)
@@ -353,11 +353,11 @@ class AssignParser(Parser):
             cell_container.append(sub_node, False)
             # set node inputs, those input nodes are NOT inserted in container, only
             # topological relationship is updated.
-            if i == 0:
-                for idx, arg_provider in enumerate(first_node_inputs):
-                    sub_node.set_arg_providers(idx, (arg_provider, 0))
-            else:
-                sub_node.set_arg_providers(0, (cell_container.node_list[i-1], 0))
+            # if i == 0:
+            #     for idx, arg_provider in enumerate(first_node_inputs):
+            #         sub_node.set_arg_providers(idx, (arg_provider, 0))
+            # else:
+            #     sub_node.set_arg_providers(0, (cell_container.node_list[i-1], 0))
         return cell_container
 
     @staticmethod
@@ -548,6 +548,52 @@ class AssignParser(Parser):
         name = name.lower()
         return Node.create_mathops_node(ast_assign, targets, op_type, args, ops, name)
 
+    @staticmethod
+    def _convert_ast_constant_to_node(ast_constant: Union[ast.Constant, ast.NameConstant, ast.Num,
+                                                          ast.Bytes, ast.Str],
+                                      ast_assign: ast.Assign) -> Node:
+        """
+        Convert ast node of constant types (ast.Constant, ast.NameConstant, ast.Num, ast.Bytes, ast.Str) to
+        a symbol tree node.
+        """
+        node_name = f"{type(ast_constant).__name__.lower()}_assign"
+        targets = AssignParser._get_targets(AssignParser._create_scopedvalue(ast_assign.targets[0]))
+        call_args = [AssignParser._create_scopedvalue(ast_constant)]
+        node = Node.create_call_pass_through_method(ast_assign, targets, call_args, {}, node_name)
+        return node
+
+    @staticmethod
+    def _get_inst_and_name(ast_value: ast.Attribute, stree: SymbolTree):
+        """
+        Try to get instance object of ast_value from network.
+        """
+        if not isinstance(ast_value, ast.Attribute):
+            return None
+        value_str = astunparse.unparse(ast_value).strip()
+        value_scope, value_str = value_str.split('.', 1)
+        if value_scope != 'self':
+            return None, value_str
+        if not hasattr(stree.get_network(), value_str):
+            return None, value_str
+        return getattr(stree.get_network(), value_str), value_str
+
+    @staticmethod
+    def _convert_ast_name_to_node(ast_value: Union[ast.Name, ast.Attribute], ast_assign: ast.Assign,
+                                  stree: SymbolTree) -> Node:
+        """
+        Convert ast node of ast.Name and ast.Attribute to a symbol tree node.
+        """
+        targets = AssignParser._get_targets(AssignParser._create_scopedvalue(ast_assign.targets[0]))
+        value_inst, value_str = AssignParser._get_inst_and_name(ast_value, stree)
+        if value_inst and isinstance(value_inst, CellList):
+            node = AssignParser.cell_container_process(ast_assign, stree, targets, value_str, None,
+                                                       None, value_str, value_inst)
+            return node
+        node_name = f"{type(ast_value).__name__.lower()}_assign"
+        call_args = [AssignParser._create_scopedvalue(ast_value)]
+        node = Node.create_call_pass_through_method(ast_assign, targets, call_args, {}, node_name)
+        return node
+
     def process(self, stree: SymbolTree, node: ast.Assign, node_manager: NodeManager):
         """
         Parse ast.Assign and create a node in symbol tree.
@@ -583,19 +629,11 @@ class AssignParser(Parser):
                 logger.info(f"ops-call({astunparse.unparse(node)}) in assign will be supported in near feature, "
                             f"ignored as a python node now")
                 stree.try_append_python_node(node, node, node_manager)
-            elif isinstance(value, (ast.Name, ast.Constant, ast.Attribute, ast.Num, ast.NameConstant,
-                                    ast.Bytes, ast.Str)):
-                if isinstance(value, ast.Name):
-                    node_name = "name_assign"
-                elif isinstance(value, ast.Constant):
-                    node_name = "constant_assign"
-                elif isinstance(value, ast.Attribute):
-                    node_name = "attribute_assign"
-                else:
-                    node_name = "other_assign"
-                targets = AssignParser._get_targets(AssignParser._create_scopedvalue(node.targets[0]))
-                call_args = [AssignParser._create_scopedvalue(value)]
-                node_ = Node.create_call_pass_through_method(node, targets, call_args, {}, node_name)
+            elif isinstance(value, (ast.Constant, ast.NameConstant, ast.Num, ast.Bytes, ast.Str)):
+                node_ = AssignParser._convert_ast_constant_to_node(value, node)
+                stree.append_origin_field(node_, node_manager)
+            elif isinstance(value, (ast.Name, ast.Attribute)):
+                node_ = AssignParser._convert_ast_name_to_node(value, node, stree)
                 stree.append_origin_field(node_, node_manager)
             elif isinstance(value, ast.Tuple):
                 if AssignParser._tuple_elts_support_scopledvalue(value):

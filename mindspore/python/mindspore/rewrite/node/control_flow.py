@@ -24,7 +24,7 @@ from ..ast_helpers import AstModifier
 
 class ControlFlow(Node, NodeManager):
     """ControlFlow node is used for statements like loops and `if` ."""
-    def __init__(self, node_name: str, ast_body: List[ast.AST], stree):
+    def __init__(self, node_name: str, ast_node: ast.AST, ast_body: List[ast.AST], is_orelse: bool, stree):
         """
         Constructor of ControlFlow.
 
@@ -33,19 +33,25 @@ class ControlFlow(Node, NodeManager):
                 SymbolTree. Name of node also used as field name in network class.
             ast_node (ast.AST): An instance of ast.AST represents control flow statements, can be one of ast.If,
                 ast.Ifexp, ast.For, ast.While.
+            ast_body (List[ast.AST]): Ast.body of corresponding branch.
             is_orelse (bool): Whether process else branch of node.
             stree (SymbolTree): Symbol tree used to get node_namer.
         """
-        Node.__init__(self, NodeType.ControlFlow, ast_body, None, node_name, [], [], node_name, None)
+        Node.__init__(self, NodeType.ControlFlow, ast_node, None, node_name, [], [], node_name, None)
         NodeManager.__init__(self, stree.get_node_namer())
         NodeManager.set_manager_name(self, node_name)
+        self.ast_node = ast_node
         self.ast_body = ast_body
+        self.is_orelse = is_orelse
 
     def erase_node(self, node):
         """Erase node from container."""
         NodeManager.erase_node(self, node)
         # erase node's ast
-        ret = AstModifier.erase_ast_from_bodies(self.ast_body, node.get_ast())
+        if isinstance(node, ControlFlow):
+            ret = AstModifier.earse_ast_of_control_flow(self.ast_body, node.get_ast(), node.is_orelse)
+        else:
+            ret = AstModifier.erase_ast_from_bodies(self.ast_body, node.get_ast())
         if not ret:
             raise ValueError(f"Erase node failed, node {node.get_name()} is not in ControlFlow ast tree.")
 
@@ -76,7 +82,7 @@ class ControlFlow(Node, NodeManager):
             else:
                 init_code = f"self.{new_node.get_name()} = obj.{new_node.get_name()}"
             init_ast = ast.parse(init_code).body[0]
-            AstModifier.insert_assign_ast_to_function(stree.get_init_func_ast(), init_ast)
+            AstModifier.insert_ast_to_function(stree.get_init_func_ast(), init_ast)
             # Insert ast_assign to bodies
             ast_base_node = base_node.get_ast() if base_node else None
             AstModifier.insert_assign_ast_to_bodies(self.ast_body, ast_assign, ast_base_node, before_node)
@@ -86,3 +92,14 @@ class ControlFlow(Node, NodeManager):
         self._belong_tree = symbol_tree
         for node in self.nodes():
             node.set_belong_symbol_tree(symbol_tree)
+
+    def flatten_nodes(self):
+        """Flatten nodes in current branch."""
+        symbol_tree = self._belong_tree
+        self.set_belong_symbol_tree(None)
+        base_node = self
+        for node in self.nodes():
+            symbol_tree.insert_node(node, base_node, False, self.get_node_manager(), False)
+            base_node = node
+        symbol_tree.erase_node(self)
+
