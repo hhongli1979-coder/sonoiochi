@@ -1,7 +1,9 @@
 #!/bin/bash
 source ./scripts/base_functions.sh
 echo "Running mslite test script : run_benchmark_asan.sh"
-
+echo "++++++++++++env+++++++++++++++"
+env
+echo "++++++++++++env+++++++++++++++"
 # Run converter on x86 platform:
 function Run_Converter() {
     # Unzip x86 runtime and converter
@@ -130,6 +132,7 @@ fi
 if [[ $backend == "all" || $backend == "x86_asan" ]]; then
     wait ${Run_x86_asan_PID}
     Run_x86_asan_status=$?
+    echo "${Run_x86_asan_PID} Run_x86_asan_status: ${Run_x86_asan_status}"
 
     # Check benchmark result and return value
     if [[ ${Run_x86_asan_status} != 0 ]];then
