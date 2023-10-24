@@ -88,6 +88,8 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
       return std::make_shared<abstract::Shape>(
         ShapeVector(tuple_abs->elements().size(), abstract::Shape::kShapeDimAny));
     } else {
+      auto multiples_shape_map = CheckAndConvertUtils::ConvertShapePtrTiShapeMap(input_args[1]->BuildShape());
+      auto multiples_shape = multiples_shape_map[kShape];
       multiples_v = CheckAndConvertUtils::CheckTupleInt("input[multiples]", multiple_value, prim_name);
     }
   }
