@@ -27,9 +27,23 @@
 #include "ops/array_op_name.h"
 
 namespace mindspore::device::ascend {
-std::vector<uint8_t *> LaunchTransData::GetKernelOutputAddr() { return outputs_addr_; }
+std::vector<void *> LaunchTransData::GetKernelOutputAddr() { return outputs_addr_; }
 
 void LaunchTransData::SetInputAddr(void *input_addr) { input_addr_ = input_addr; }
+
+void LaunchTransData::SetOutputAddr(void *output_addr) {
+  outputs_addr_.clear();
+  (void)outputs_addr_.emplace_back(output_addr);
+  external_ = true;
+}
+
+void *LaunchTransData::CreateTmpDeviceAddress() { return AllocDeviceMem(total_size_); }
+
+void LaunchTransData::FreeDeviceMem(void *ptr) {
+  MS_EXCEPTION_IF_NULL(ptr);
+  AscendMemoryPool::GetInstance().FreeTensorMem(ptr);
+  external_ = false;
+}
 
 void LaunchTransData::FreeDeviceMem() {
   input_addr_ = nullptr;
@@ -46,10 +60,8 @@ void LaunchTransData::SetKernelBuildInfo() {
   if (!kernel_graph_->execution_order().empty()) {
     auto new_op = kernel_graph_->execution_order()[0];
     std::vector<TypeId> device_type = {dtype_};
-    auto input_format = (src_format_ == kOpFormat_NCHW) ? kOpFormat_DEFAULT : src_format_;
-    auto output_format = (dst_format_ == kOpFormat_NCHW) ? kOpFormat_DEFAULT : dst_format_;
-    std::vector<std::string> inputs_format = {input_format};
-    std::vector<std::string> outputs_format = {output_format};
+    std::vector<std::string> inputs_format = {src_format_};
+    std::vector<std::string> outputs_format = {dst_format_};
     std::vector<kernel::KernelObjectType> input_object_types = {kernel::KernelObjectType::TENSOR};
     std::vector<kernel::KernelObjectType> output_object_types{kernel::KernelObjectType::TENSOR};
     // set build info
@@ -65,8 +77,8 @@ void LaunchTransData::SetKernelBuildInfo() {
     builder->SetOutputsReshapeType({});
     AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), new_op.get());
     // set attr
-    bool in_def_flag = IsOneOfDefaultFormat(input_format);
-    bool out_def_flag = IsOneOfDefaultFormat(output_format);
+    bool in_def_flag = IsOneOfDefaultFormat(src_format_);
+    bool out_def_flag = IsOneOfDefaultFormat(dst_format_);
     common::AnfAlgo::SetNodeAttr(kAttrInputDefaultFormat, MakeValue(in_def_flag), new_op);
     common::AnfAlgo::SetNodeAttr(kAttrOutputDefaultFormat, MakeValue(out_def_flag), new_op);
     common::AnfAlgo::SetNodeAttr(kAttrSrcFormat, MakeValue(src_format_), new_op);
@@ -87,17 +99,30 @@ void LaunchTransData::ConstructKernelGraph() {
   MS_EXCEPTION_IF_NULL(kernel_graph_);
 }
 
-uint8_t *LaunchTransData::AllocDeviceMem(size_t size) {
+void *LaunchTransData::AllocDeviceMem(size_t size) {
   auto device_memory = AscendMemoryPool::GetInstance().AllocTensorMem(size);
   if (device_memory == nullptr) {
     MS_LOG(EXCEPTION) << "Fail to alloc memory, size: " << size << "B.";
   }
-  return static_cast<uint8_t *>(device_memory);
+  return device_memory;
+}
+
+std::vector<kernel::AddressPtr> LaunchTransData::CreateOutputAddr() {
+  std::vector<kernel::AddressPtr> output_address;
+  for (size_t i = 0; i < outputs_addr_.size(); i++) {
+    auto address = std::make_shared<kernel::Address>();
+    MS_EXCEPTION_IF_NULL(address);
+    address->addr = outputs_addr_[i];
+    MS_EXCEPTION_IF_NULL(address->addr);
+    address->size = total_size_;
+    output_address.push_back(address);
+  }
+  return output_address;
 }
 
 std::vector<kernel::AddressPtr> LaunchTransData::CreateOutputAddr(const std::vector<size_t> &outputs_list) {
   // init output_addr_
-  outputs_addr_ = std::vector<uint8_t *>(outputs_list.size(), nullptr);
+  outputs_addr_ = std::vector<void *>(outputs_list.size(), nullptr);
   std::vector<kernel::AddressPtr> output_address;
   if (outputs_addr_.size() < outputs_list.size()) {
     MS_LOG_EXCEPTION << "Error addr size!";
@@ -138,7 +163,7 @@ void LaunchTransData::LaunchOpKernel() {
   input->size = total_size_;
   kernel_inputs.push_back(input);
   // outputs
-  auto kernel_outputs = CreateOutputAddr(kernel_mod_->GetOutputSizeList());
+  auto kernel_outputs = external_ ? CreateOutputAddr() : CreateOutputAddr(kernel_mod_->GetOutputSizeList());
   // workspaces
   std::vector<kernel::AddressPtr> kernel_workspace;
   // launch

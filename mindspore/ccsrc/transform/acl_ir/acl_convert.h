@@ -42,6 +42,7 @@ struct TensorParams {
   std::string ori_format{kOpFormat_DEFAULT};
   std::string dev_format{kOpFormat_DEFAULT};
   size_t type_size;
+  int64_t groups = 1;
   bool is_default;
   bool all_fp32;
 };

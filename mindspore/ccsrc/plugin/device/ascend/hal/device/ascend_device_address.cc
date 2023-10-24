@@ -705,6 +705,35 @@ bool AscendDeviceAddress::AsyncDeviceToHost(const ShapeVector & /* shape */, siz
   return true;
 }
 
+bool AscendDeviceAddress::SyncHostToDeviceByACL(const ShapeVector &shape, const void *host_ptr, size_t size) const {
+  try {
+    // 1. create identity op
+    const std::string src_format = kOpFormat_NCHW;
+    if (launch_transdata_ == nullptr) {
+      launch_transdata_ = CreateLaunchTransData(shape, src_format, format_);
+      MS_EXCEPTION_IF_NULL(launch_transdata_);
+    }
+    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
+    GilReleaseWithCheck release_gil;
+    // 2. create a tmp_device_ptr as input_device_ptr
+    auto tmp_ptr = launch_transdata_->CreateTmpDeviceAddress();
+    MS_EXCEPTION_IF_NULL(tmp_ptr);
+    // 3. copy host_ptr to input_device_ptr
+    SyncMemory(tmp_ptr, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE);
+    // 4. launch identity
+    launch_transdata_->SetInputAddr(tmp_ptr);
+    launch_transdata_->SetOutputAddr(ptr_);
+    launch_transdata_->LaunchOpKernel();
+    SyncStream();
+    // 5. free input_device_ptr
+    launch_transdata_->FreeDeviceMem(tmp_ptr);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Sync data by acl failed, msg: " << e.what();
+    return false;
+  }
+  return true;
+}
+
 bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &shape, size_t size,
                                                            mindspore::TypeId type, const void *host_ptr) const {
   bool sync_ok = false;
@@ -725,6 +754,7 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &sh
     host_shape = trans::PaddingShape(host_shape, format_);
     device_shape = trans::TransShapeToDevice(host_shape, format_, node_index.first, node_index.second, type_id_);
   }
+  MS_LOG(DEBUG) << "Get device shape: " << device_shape;
   if (type_id_ != type) {
     auto shape_size = abstract::ShapeSize(host_shape);
     const trans::TypeIdArgs type_args{host_ptr, shape_size, type, type_id_, size};
@@ -734,24 +764,17 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &sh
       MS_LOG(ERROR) << "Trans data type failed.";
       return false;
     }
-    const trans::FormatArgs format_args{host_tmp.data(), size_,        kOpFormat_NCHW, format_,
-                                        host_shape,      device_shape, type_id_};
-    auto dst_tmp = std::vector<uint8_t>(size_);
-    sync_ok = trans::TransFormat(format_args, dst_tmp.data(), node_index.first, node_index.second);
+    sync_ok = SyncHostToDeviceByACL(host_shape, host_tmp.data(), size);
     if (!sync_ok) {
       MS_LOG(ERROR) << "Trans format failed.";
       return false;
     }
-    CopyHostToDevice(dst_tmp.data(), size_);
   } else {
-    const trans::FormatArgs format_args{host_ptr, size_, kOpFormat_NCHW, format_, host_shape, device_shape, type_id_};
-    auto host_tmp = std::vector<uint8_t>(size_);
-    sync_ok = trans::TransFormat(format_args, host_tmp.data(), node_index.first, node_index.second);
+    sync_ok = SyncHostToDeviceByACL(host_shape, host_ptr, size);
     if (!sync_ok) {
       MS_LOG(ERROR) << "Trans format failed.";
       return false;
     }
-    CopyHostToDevice(host_tmp.data(), size_);
   }
   return sync_ok;
 }

@@ -16,11 +16,14 @@
 
 #include "transform/acl_ir/acl_convert.h"
 #include <map>
+#include <vector>
+#include <unordered_set>
 #include <algorithm>
 #include "transform/acl_ir/acl_adapter_info.h"
 #include "transform/graph_ir/op_adapter_util.h"
 #include "include/common/utils/convert_utils.h"
 #include "transform/acl_ir/acl_helper.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore::transform {
 namespace {
@@ -72,6 +75,55 @@ static const std::map<aclFormat, std::string> kAclFormatToStr = {
   {ACL_FORMAT_NC1HWC0, "NC1HWC0"}, {ACL_FORMAT_FRACTAL_Z, "FRACTAL_Z"}, {ACL_FORMAT_NC1HWC0_C04, "NC1HWC0_C04"},
   {ACL_FORMAT_HWCN, "HWCN"},       {ACL_FORMAT_NDHWC, "NDHWC"},         {ACL_FORMAT_FRACTAL_NZ, "FRACTAL_NZ"},
   {ACL_FORMAT_NCDHW, "NCDHW"},     {ACL_FORMAT_NDC1HWC0, "NDC1HWC0"},   {ACL_FRACTAL_Z_3D, "FRACTAL_Z_3D"}};
+
+const int32_t kC0PowerDefValue = 4;
+static const std::unordered_set<std::string> kNanoSocVersionSet = {"Ascend305"};
+static const std::vector<int32_t> kDtypeC0PowerVec = {
+  kC0PowerDefValue,      // DT_FLOAT = 0,
+  kC0PowerDefValue,      // DT_FLOAT16 = 1,
+  kC0PowerDefValue + 1,  // DT_INT8 = 2,
+  kC0PowerDefValue,      // DT_INT32 = 3,
+  kC0PowerDefValue + 1,  // DT_UINT8 = 4,
+  kC0PowerDefValue,
+  kC0PowerDefValue,      // DT_INT16 = 6,
+  kC0PowerDefValue,      // DT_UINT16 = 7,
+  kC0PowerDefValue,      // DT_UINT32 = 8,
+  kC0PowerDefValue,      // DT_INT64 = 9,
+  kC0PowerDefValue,      // DT_UINT64 = 10,
+  kC0PowerDefValue,      // DT_DOUBLE = 11,
+  kC0PowerDefValue,      // DT_BOOL = 12,
+  kC0PowerDefValue,      // DT_DUAL = 13,
+  kC0PowerDefValue,      // DT_DUAL_SUB_INT8 = 14,
+  kC0PowerDefValue,      // DT_DUAL_SUB_UINT8 = 15,
+  kC0PowerDefValue,      // DT_COMPLEX64 = 16,
+  kC0PowerDefValue,      // DT_COMPLEX128 = 17,
+  kC0PowerDefValue,      // DT_QINT8 = 18,
+  kC0PowerDefValue,      // DT_QINT16 = 19,
+  kC0PowerDefValue,      // DT_QINT32 = 20,
+  kC0PowerDefValue,      // DT_QUINT8 = 21,
+  kC0PowerDefValue,      // DT_QUINT16 = 22,
+  kC0PowerDefValue,      // DT_RESOURCE = 23,
+  kC0PowerDefValue,      // DT_STRING_REF = 24,
+  kC0PowerDefValue,      // DT_DUAL = 25,
+  kC0PowerDefValue,      // DT_VARIANT = 26,
+  kC0PowerDefValue,      // DT_BF16 = 27,
+  kC0PowerDefValue,      // DT_UNDEFINED,
+  kC0PowerDefValue + 2,  // DT_INT4 = 29,
+  kC0PowerDefValue + 4,  // DT_UINT1 = 30,
+  kC0PowerDefValue + 3,  // DT_INT2 = 31,
+  kC0PowerDefValue + 3   // DT_UINT2 = 32,
+};
+
+static const int32_t GetC0BitByDataType(const ::ge::DataType &type) {
+  int32_t c0_power_val = kC0PowerDefValue;
+  if (static_cast<size_t>(type) < kDtypeC0PowerVec.size()) {
+    c0_power_val = kDtypeC0PowerVec.at(static_cast<size_t>(type));
+  }
+  if (kNanoSocVersionSet.count(device::ascend::GetSocVersion()) != 0) {
+    --c0_power_val;
+  }
+  return c0_power_val + 1;
+}
 
 std::string aclDatatypeToStr(aclDataType type) {
   auto iter = kAclDatatypeToStr.find(type);
@@ -578,6 +630,18 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
     auto acl_data_type = ConvertType(params.data_type);
     auto acl_ori_format = ConvertFormat(params.ori_format);
     auto acl_dev_format = ConvertFormat(params.dev_format);
+
+    if (params.groups != 1) {
+      auto new_format = static_cast<::ge::Format>(
+        ::ge::GetFormatFromSub(static_cast<::ge::Format>(acl_dev_format), LongToInt(params.groups)));
+      auto dst_sub_format = static_cast<::ge::Format>(::ge::GetSubFormat(static_cast<int32_t>(new_format)));
+      auto dst_primary_format = static_cast<::ge::Format>(::ge::GetPrimaryFormat(static_cast<int32_t>(new_format)));
+      auto ge_type = transform::TransformUtil::ConvertDataType(params.data_type);
+      int32_t co_bit_val = GetC0BitByDataType(static_cast<::ge::DataType>(ge_type));
+      acl_dev_format =
+        static_cast<aclFormat>(::ge::GetFormatFromSubAndC0(dst_primary_format, dst_sub_format, co_bit_val));
+    }
+
     acl_desc = tensor.Create(acl_data_type, params.ori_shape, acl_ori_format)
                  .SetShape(params.dev_shape)
                  .SetFormat(acl_dev_format)

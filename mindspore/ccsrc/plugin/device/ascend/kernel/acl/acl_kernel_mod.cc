@@ -77,6 +77,7 @@ void AclKernelMod::PackageInput(const size_t idx, const std::string &format, Sha
   if (!params.is_default) {
     auto groups = transform::AclHelper::GetFracZGroupFromAttr(primitive_ptr_);
     params.dev_shape = trans::TransShapeToDevice(*shape, params.dev_format, params.data_type, groups);
+    params.groups = groups;
   } else {
     params.dev_shape = *shape;
   }
@@ -91,6 +92,7 @@ void AclKernelMod::PackageOutput(const size_t idx, const ShapeVector &shape) {
   if (!params.is_default) {
     auto groups = transform::AclHelper::GetFracZGroupFromAttr(primitive_ptr_);
     dev_shape = trans::TransShapeToDevice(shape, params.dev_format, params.data_type, groups);
+    params.groups = groups;
   } else {
     dev_shape = shape;
   }

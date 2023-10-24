@@ -20,6 +20,7 @@
 #include <numeric>
 #include <utility>
 #include <algorithm>
+#include "runtime/device/kernel_runtime_manager.h"
 
 namespace mindspore {
 namespace trans {
@@ -423,6 +424,18 @@ bool DataTypeTransfer::TransDataType(const TypeIdArgs &args, void *result) const
   return true;
 }
 
+#if defined(ASCEND_910) || defined(ASCEND_910B)
+ShapeVector ComputeDeviceShape(const ShapeVector &shape, const std::string &format, const TypeId &type,
+                               int64_t groups) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+  MS_EXCEPTION_IF_NULL(runtime_instance);
+  return runtime_instance->ComputeDeviceShape(shape, format, type, groups);
+}
+#endif
+
 /**###################### DATA SHAPE TRANS ################################*/
 ShapeVector DeviceShapeTransfer::GetDeviceShapeByFormat(const ShapeVector &shape, const std::string &format,
                                                         const AnfNodePtr &node, size_t index, const TypeId &type,
@@ -435,6 +448,10 @@ ShapeVector DeviceShapeTransfer::GetDeviceShapeByFormat(const ShapeVector &shape
   if (format == kOpFormat_FRAC_Z) {
     groups = common::AnfAlgo::GetAttrGroups(node, index);
   }
+#if defined(ASCEND_910) || defined(ASCEND_910B)
+  return ComputeDeviceShape(shape, format, type, groups);
+#endif
+
   ShapeVector input_hidden_size = {kAlign16, kAlign16};
   if (format == kOpFormat_FRACTAL_ZN_RNN || format == kOpFormat_ND_RNN_BIAS) {
     input_hidden_size = GetAttrInputAndHiddenSize(node);
@@ -449,6 +466,9 @@ ShapeVector DeviceShapeTransfer::GetDeviceShapeByFormat(const ShapeVector &shape
 ShapeVector DeviceShapeTransfer::GetDeviceShapeByFormat(const ShapeVector &shape, const std::string &format,
                                                         const TypeId &type, int64_t groups,
                                                         const ShapeVector &input_hidden_size) const {
+#if defined(ASCEND_910) || defined(ASCEND_910B)
+  return ComputeDeviceShape(shape, format, type, groups);
+#endif
   return TransCore(shape, format, type, groups, input_hidden_size);
 }
 

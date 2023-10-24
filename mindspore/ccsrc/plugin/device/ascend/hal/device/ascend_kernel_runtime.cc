@@ -29,6 +29,9 @@
 #include "runtime/rt.h"
 #include "acl/acl_rt.h"
 #include "acl/acl.h"
+#include "graph/types.h"
+#include "third_party/transformer/inc/transfer_shape_according_to_format.h"
+#include "mindspore/ccsrc/transform/graph_ir/transform_util.h"
 #include "plugin/device/ascend/hal/device/ascend_runtime_manager.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -192,6 +195,24 @@ void AscendKernelRuntime::ResetStreamAndCtx() {
     MS_LOG(EXCEPTION) << "Call aclrtCreateContext failed, ret: " << ret;
   }
   CreateDefaultStream();
+}
+
+ShapeVector AscendKernelRuntime::ComputeDeviceShape(const ShapeVector &shape, const std::string &format,
+                                                    const TypeId &type, int64_t groups) {
+  ::ge::Format ori_format = shape.size() == kDim4 ? (::ge::FORMAT_NCHW) : (::ge::FORMAT_ND);
+  ::ge::Format target_format = format == kOpFormat_FRAC_Z
+                                 ? static_cast<::ge::Format>(::ge::GetFormatFromSub(
+                                     static_cast<int32_t>(::ge::FORMAT_FRACTAL_Z), LongToInt(groups)))
+                                 : transform::TransformUtil::ConvertFormat(format, shape.size());
+  ::ge::DataType ge_type = transform::TransformUtil::ConvertDataType(type);
+  ::ge::GeShape ge_shape(shape);
+  ::transformer::ShapeAndFormat shape_format_info{ge_shape, ori_format, target_format, ge_type};
+  ::transformer::ShapeTransferAccordingToFormat transfer;
+  auto ret = transfer.GetShapeAccordingToFormat(shape_format_info);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Trans device failed";
+  }
+  return ge_shape.GetDims();
 }
 
 void *AscendKernelRuntime::GetModelStream(uint32_t graph_id) const {

@@ -38,16 +38,20 @@ class LaunchTransData {
 
   ~LaunchTransData() = default;
   void LaunchOpKernel();
-  std::vector<uint8_t *> GetKernelOutputAddr();
+  std::vector<void *> GetKernelOutputAddr();
   void SetInputAddr(void *input_addr);
+  void SetOutputAddr(void *output_addr);
   void FreeDeviceMem();
+  void *CreateTmpDeviceAddress();
+  void FreeDeviceMem(void *ptr);
 
  private:
   void AclKernelBuild();
   void ConstructKernelGraph();
   void SetKernelBuildInfo();
-  uint8_t *AllocDeviceMem(size_t size);
+  void *AllocDeviceMem(size_t size);
   std::vector<kernel::AddressPtr> CreateOutputAddr(const std::vector<size_t> &outputs_list);
+  std::vector<kernel::AddressPtr> CreateOutputAddr();
   void *stream_;
   TypeId dtype_;
   size_t total_size_;
@@ -56,8 +60,9 @@ class LaunchTransData {
   ShapeVector shape_;
   int64_t groups_;
   kernel::KernelModPtr kernel_mod_{nullptr};
-  std::vector<uint8_t *> outputs_addr_;
+  std::vector<void *> outputs_addr_;
   void *input_addr_{nullptr};
+  bool external_ = false;
   KernelGraphPtr kernel_graph_;
 };
 
