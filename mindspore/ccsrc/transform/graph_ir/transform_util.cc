@@ -299,6 +299,8 @@ GeTensorPtr ConvertStringTensor(const MeTensorPtr &tensor, const std::string &fo
     for (size_t i = 0; i < string_length; i++) {
       string_element[i] = data_ptr[i];
     }
+
+
     std::string string_to_add(string_element, string_length);
     tensor_ptr = make_shared<GeTensor>(*desc);
     (void)tensor_ptr->SetData(string_to_add);
