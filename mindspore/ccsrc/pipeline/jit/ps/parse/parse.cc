@@ -1991,6 +1991,10 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
       // if processing class value 'self', but did not find setattr before getattr, convert getattr later
     } else {
       auto ret_node = ProcessAttributeWithClassMember(block, node);
+      auto ret_cnode = ret_node->cast<CNodePtr>();
+      if (ret_cnode != nullptr) {
+        ret_cnode->set_has_side_effect_node(true);
+      }
       (void)getattr_nodes_map_["self"][attr_str].emplace_back(ret_node);
       return ret_node;
     }
@@ -2016,13 +2020,17 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   }
   // Create the apply node
   AnfNodePtr attr_cnode = cur_fg->NewCNodeInOrder({op_node, value_node, attr_node});
-
+  MS_EXCEPTION_IF_NULL(attr_cnode->cast<CNodePtr>());
+  attr_cnode->cast<CNodePtr>()->set_has_side_effect_node(true);
   // Directly resolve the symbol.
   if (IsValueNode<parse::NameSpace>(value_node)) {
     auto name_space = GetValueNode<parse::NameSpacePtr>(value_node);
     MS_EXCEPTION_IF_NULL(name_space);
     auto symbol = std::make_shared<parse::Symbol>(attr_str);
     attr_cnode = block->DoResolve(attr_cnode, name_space, symbol);
+    if (attr_cnode->cast<CNodePtr>() != nullptr) {
+      attr_cnode->cast<CNodePtr>()->set_has_side_effect_node(true);
+    }
   }
 
   // Check whether it is constant, constant does not need interpret.
@@ -2063,6 +2071,8 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
     AnfNodePtr getattr_node = MakeGetAttrWithInterpret(obj_name, attr_str, getattr_obj, cur_fg);
     // If setattr before, should make the getattr call into PyExecute also.
     if (getattr_node != nullptr) {
+      MS_EXCEPTION_IF_NULL(getattr_node->cast<CNodePtr>());
+      getattr_node->cast<CNodePtr>()->set_has_side_effect_node(true);
       return getattr_node;
     } else {
       // if getting attr from other obj, but did not find setattr before getattr, convert getattr later
