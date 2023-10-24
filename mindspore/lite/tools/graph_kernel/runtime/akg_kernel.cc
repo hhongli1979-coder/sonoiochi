@@ -163,16 +163,20 @@ int AkgKernel::Prepare() {
     return lite::RET_ERROR;
   }
   auto akg_kernel_path = kernle_meta + "/" + akg_kernel_so;
+  auto akg_kernel_real_path = lite::RealPath(akg_kernel_path.c_str());
+  if (!akg_kernel_real_path.empty()) {
+    MS_LOG(INFO) << "Akg kerel exists, removing " << akg_kernel_so;
+    std::remove(akg_kernel_path.c_str());
+  }
   if (lite::WriteToBin(akg_kernel_path, akg_lib_ptr, akg_lib_tensor->Size())) {
     MS_LOG(ERROR) << "write data to " << akg_kernel_so << " failed.";
     return lite::RET_ERROR;
   }
-  auto real_path = lite::RealPath(akg_kernel_path.c_str());
-  if (real_path.empty()) {
-    MS_LOG(ERROR) << "cannot access file:" << real_path << ".please check file if exists and file mod";
+  if (akg_kernel_real_path.empty()) {
+    MS_LOG(ERROR) << "cannot access file:" << akg_kernel_real_path << ".please check file if exists and file mod";
     return lite::RET_ERROR;
   }
-  lib_handle_ = dlopen(real_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
+  lib_handle_ = dlopen(akg_kernel_real_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
   if (lib_handle_ == nullptr) {
     MS_LOG(ERROR) << "Load library from tensor failed. Kernel name is  [" << akg_kernel_so << "]";
     return RET_ERROR;
