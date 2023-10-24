@@ -312,7 +312,7 @@ void DynamicShapeConvertPass(const std::shared_ptr<session::KernelGraph> &kernel
   if (context_ptr->CanDump(kIntroductory)) {
     std::string file_name =
       "hwopt_d_before_dynamic_shape_convert_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_name, kernel_graph);
+    DumpIR(file_name, kernel_graph, true);
   }
 #endif
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
@@ -325,7 +325,7 @@ void DynamicShapeConvertPass(const std::shared_ptr<session::KernelGraph> &kernel
   if (context_ptr->CanDump(kIntroductory)) {
     std::string file_name =
       "hwopt_d_after_dynamic_shape_convert_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_name, kernel_graph);
+    DumpIR(file_name, kernel_graph, true);
   }
 #endif
 }
