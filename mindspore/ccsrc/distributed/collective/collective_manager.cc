@@ -391,6 +391,8 @@ void CollectiveManager::set_global_rank_id(uint32_t global_rank_id) { global_ran
 
 void CollectiveManager::set_global_rank_size(uint32_t global_rank_size) { global_rank_size_ = global_rank_size; }
 
+uint32_t CollectiveManager::global_rank_id() const { return global_rank_id_; }
+
 uint32_t CollectiveManager::local_rank_id() const { return local_rank_id_; }
 
 bool CollectiveManager::InitHostCommlib() {
@@ -478,7 +480,8 @@ bool CollectiveManager::AssignLocalRank() {
     return false;
   }
   all_host_hashs_[global_rank_id_] = host_hash;
-  // some case, call init("hccl"), though is one card case and DEVICE_ID is set by user.
+  // On Ascend platform, maybe only one card is used and user can set DEVICE_ID to specify which device to use. In this
+  // case, we read local_rank_id_ from context.
   if (global_rank_size_ <= 1) {
     local_rank_id_ = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     return true;

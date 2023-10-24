@@ -85,6 +85,10 @@ class BACKEND_EXPORT CollectiveManager {
   void set_global_rank_id(uint32_t global_rank_id);
   void set_global_rank_size(uint32_t global_rank_size);
 
+  // Returns global rank id of this process. It's the rank id in global group.
+  uint32_t global_rank_id() const;
+
+  // Returns local rank id which normally represents the device id this process occupies.
   uint32_t local_rank_id() const;
 
   bool need_init() const { return need_init_.load(); }
