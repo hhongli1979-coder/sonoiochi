@@ -126,6 +126,11 @@ int InsertScaleForActivation(const FuncGraphPtr &func_graph, const CNodePtr &cno
     }
     scale_ratio = opt::BuildFloatVecParameterNode(func_graph, smooth_scales_fp32, cnode_name + "_scales");
   }
+  ShapeVector shape_vector;
+  shape_vector.push_back(1);
+  shape_vector.push_back(smooth_scales.size());
+  auto shape_ptr = std::make_shared<abstract::Shape>(abstract::Shape(shape_vector));
+  scale_ratio->abstract()->set_shape(shape_ptr);
   // Insert scale node
   InsertQuantNodeManager insert_manager;
   auto mul_cnode = insert_manager.NewMulNode(func_graph, cnode->input(kInputIndex + kPrimOffset), scale_ratio);
@@ -162,6 +167,11 @@ int InsertShiftForActivation(const FuncGraphPtr &func_graph, const CNodePtr &cno
     }
     shift_node = opt::BuildFloatVecParameterNode(func_graph, shift_fp32, cnode_name + "_scales");
   }
+  ShapeVector shape_vector;
+  shape_vector.push_back(1);
+  shape_vector.push_back(smooth_shift.size());
+  auto shape_ptr = std::make_shared<abstract::Shape>(abstract::Shape(shape_vector));
+  shift_node->abstract()->set_shape(shape_ptr);
   // Insert scale node
   InsertQuantNodeManager insert_manager;
   auto mul_cnode = insert_manager.NewAddNode(func_graph, cnode->input(kInputIndex + kPrimOffset), shift_node);
