@@ -106,7 +106,6 @@ Status AscendNativeSession::AllocTensors() {
   for (auto &kernel : kernels_) {
     // malloc Graph inputs
     for (auto &tensor : kernel->in_tensors()) {
-      // TBD - when is allowed to free input ??
       if (tensor->category() == lite::GRAPH_INPUT) {
         size_t elem_num = tensor->ElementsNum();
         if (offset_map.find(tensor) == offset_map.end()) {
@@ -271,7 +270,7 @@ Status AscendNativeSession::FindGraphOutputs(const std::vector<AnfNodePtr> &node
       continue;
     }
     if (node == graph_output) {
-      for (auto &output : kernels_[kernel_id]->out_tensors()) {  // TBD do kernel hash map
+      for (auto &output : kernels_[kernel_id]->out_tensors()) {
         this->outputs_.emplace_back(output);
         output->set_category(lite::GRAPH_OUTPUT);
       }

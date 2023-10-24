@@ -255,7 +255,6 @@ std::shared_ptr<kernel::BaseKernel> AscendNativeDelegate::CreateKernel(const std
   primitive.cnode = cnode;
   auto kernel_name = cnode->fullname_with_scope();
   auto node_type = primitive.base_operator->name();
-
   if (node_type == ops::kNameAscendNativeComposite) {
     auto kernel = std::make_shared<kernel::AscendNativeCompositeKernel>(input_tensors, output_tensors, primitive,
                                                                         ascend_native_ctx_.get(), stream, kernel_name);

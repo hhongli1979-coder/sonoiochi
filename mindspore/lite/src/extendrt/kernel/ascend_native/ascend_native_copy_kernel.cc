@@ -217,11 +217,11 @@ int AscendNativeCopyKernel::PostProcess() {
       break;
     }
     case ops::Copy::CopyFormatType::NONE: {
-      MS_LOG(WARNING) << "Ascend native copy kernel type is none. Kernel is redundant.";
+      MS_LOG(WARNING) << "Kernel is redundant.";
       break;
     }
     default: {
-      MS_LOG(ERROR) << "Ascend native copy kernel execute - copy type not supported.";
+      MS_LOG(ERROR) << "copy type not supported.";
       return lite::RET_ERROR;
     }
   }
