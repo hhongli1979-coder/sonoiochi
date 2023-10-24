@@ -30,12 +30,16 @@ def gather_backward_func(input_params, input_indices, axis, batch_dims=0):
     return ops.grad(gather_forward_func, (0,))(input_params, input_indices, axis, batch_dims)
 
 
+def gather_dyn_shape_func(input_params, input_indices, axis, batch_dims=0):
+    return ops.auto_generate.gather(input_params, input_indices, axis, batch_dims)
+
+
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_gather_forward(mode):
     """
     Feature: Ops.
@@ -57,7 +61,7 @@ def test_gather_forward(mode):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_gather_backward(mode):
     """
     Feature: Auto grad.
@@ -75,7 +79,10 @@ def test_gather_backward(mode):
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_gather_vmap(mode):
     """
     Feature: test vmap function.
@@ -90,3 +97,40 @@ def test_gather_vmap(mode):
     output = nest_vmap(x, indices, axis)
     expect = np.array([[1, 2], [5, 6]]).astype(np.float32)
     assert np.allclose(output.asnumpy(), expect)
+
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+def test_gather_dynamic_shape(mode):
+    """
+    Feature: test dynamic shape.
+    Description: test gather op dynamic shape.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=mode)
+    x1 = Tensor(np.array([[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]), ms.float32)
+    indices_1 = Tensor(np.array([0, 2, 1]), ms.int32)
+    axis = 1
+    batch_dims = 1
+    expect_out1 = [-0.1, 0.5]
+    x_dyn1 = ms.Tensor(shape=[None, None], dtype=ms.float32)
+    indices_dyn1 = ms.Tensor(shape=[None], dtype=ms.int32)
+    test_cell = test_utils.to_cell_obj(gather_dyn_shape_func)
+    test_cell.set_inputs(x_dyn1, indices_dyn1, axis, batch_dims)
+    out1 = test_cell(x1, indices_1)
+    assert np.allclose(out1.numpy(), expect_out1.numpy())
+
+    x2 = Tensor(np.array([[-0.2, 0.4, 0.5], [0.6, -0.7, 0.8]]), ms.float32)
+    indices_2 = Tensor(np.array([[0, 2], [1, 1]]), ms.int32)
+    batch_dims = 0
+    expect_out2 = [[-0.2, 0.5], [-0.7, -0.7]]
+    x_dyn2 = ms.Tensor(shape=[None, None], dtype=ms.float32)
+    indices_dyn2 = ms.Tensor(shape=[None, None], dtype=ms.int32)
+    test_cell.set_inputs(x_dyn2, indices_dyn2, axis, batch_dims)
+    out2 = test_cell(x2, indices_2)
+    print("=====", out2)
+    assert np.allclose(out2.numpy(), expect_out2.numpy())

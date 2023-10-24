@@ -30,10 +30,15 @@ def gather_nd_backward_func(input_x, indices):
     return ops.grad(gather_nd_forward_func, (0,))(input_x, indices)
 
 
+def gather_nd_dyn_shape_func(input_x, indices):
+    return ops.auto_generate.gather_nd(input_x, indices)
+
+
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
 def test_gather_nd_forward(mode):
     """
@@ -52,6 +57,8 @@ def test_gather_nd_forward(mode):
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
 def test_gather_nd_backward(mode):
     """
@@ -67,9 +74,11 @@ def test_gather_nd_backward(mode):
     assert np.allclose(output.asnumpy(), expect, rtol=0.001)
 
 
-
 @pytest.mark.level0
 @pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
 def test_gather_nd_vmap(mode):
     """
@@ -84,3 +93,34 @@ def test_gather_nd_vmap(mode):
     output = nest_vmap(input_x, indices)
     expect = [[[-0.1, 0.5]]]
     assert np.allclose(output.asnumpy(), expect, rtol=0.001)
+
+
+@pytest.mark.level0
+@pytest.mark.env_onecard
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+def test_gather_nd_dynamic_shape(mode):
+    """
+    Feature: test dynamic shape.
+    Description: test gather_nd op dynamic shape.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=mode)
+    x1 = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), ms.float32)
+    indices1 = Tensor(np.array([[0, 0], [1, 1]]), ms.int32)
+    expect_out1 = [-0.1, 0.5]
+    x_dyn1 = ms.Tensor(shape=[None, None], dtype=ms.float32)
+    test_cell = test_utils.to_cell_obj(gather_nd_dyn_shape_func)
+    test_cell.set_inputs(x_dyn1)
+    out1 = test_cell(x1, indices1)
+    assert np.allclose(out1.numpy(), expect_out1.numpy())
+
+    x2 = Tensor(np.array([[-0.2, 0.4], [0.6, 0.8]]), ms.float32)
+    indices2 = Tensor(np.array([[0, 1], [1, 0]]), ms.int32)
+    expect_out2 = [0.4, 0.6]
+    x_dyn2 = ms.Tensor(shape=[None, None], dtype=ms.float32)
+    test_cell.set_inputs(x_dyn2)
+    out2 = test_cell(x2, indices2)
+    assert np.allclose(out2.numpy(), expect_out2.numpy())
