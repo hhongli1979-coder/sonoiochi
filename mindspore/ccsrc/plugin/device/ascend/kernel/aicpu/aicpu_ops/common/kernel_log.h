@@ -23,15 +23,27 @@
 #include "common/kernel_errcode.h"
 #include "toolchain/slog.h"
 
+#include "cpu_kernel/utils/cust_cpu_utils.h"
+
 inline int64_t GetTid(void) {
   thread_local static const int64_t tid = syscall(__NR_gettid);
   return tid;
 }
-
 namespace aicpu {
 #define AICPU_MODULE_NAME static_cast<int32_t>(AICPU)
 #define KERNEL_MODULE "AICPU"
 
+#ifdef CUST_CUST_CPU_KERNEL
+#define AICPU_LOGD(fmt, ...) CUST_AICPU_LOGD(*gWorkspacePtr, fmt, ##__VA_ARGS__)
+#define AICPU_LOGI(fmt, ...) CUST_AICPU_LOGI(*gWorkspacePtr, fmt, ##__VA_ARGS__)
+#define AICPU_LOGW(fmt, ...) CUST_AICPU_LOGW(*gWorkspacePtr, fmt, ##__VA_ARGS__)
+#define AICPU_LOGE(fmt, ...) CUST_AICPU_LOGE(*gWorkspacePtr, fmt, ##__VA_ARGS__)
+#elif defined(CUST_AICPU_KERNEL)
+#define AICPU_LOGD(fmt, ...) CUST_AICPU_LOGE(*gWorkspacePtr, fmt, ##__VA_ARGS__)
+#define AICPU_LOGI(fmt, ...) CUST_AICPU_LOGI(*gWorkspacePtr, fmt, ##__VA_ARGS__)
+#define AICPU_LOGW(fmt, ...) CUST_AICPU_LOGW(*gWorkspacePtr, fmt, ##__VA_ARGS__)
+#define AICPU_LOGE(fmt, ...) CUST_AICPU_LOGE(*gWorkspacePtr, fmt, ##__VA_ARGS__)
+#else
 #define AICPU_LOGD(fmt, ...)                                                                                  \
   dlog_debug(AICPU_MODULE_NAME, "[%s][%s:%d][tid:%lu]:" fmt, KERNEL_MODULE, __FUNCTION__, __LINE__, GetTid(), \
              ##__VA_ARGS__);
@@ -44,6 +56,7 @@ namespace aicpu {
 #define AICPU_LOGE(fmt, ...)                                                                                  \
   dlog_error(AICPU_MODULE_NAME, "[%s][%s:%d][tid:%lu]:" fmt, KERNEL_MODULE, __FUNCTION__, __LINE__, GetTid(), \
              ##__VA_ARGS__);
+#endif
 #define AICPU_LOGEVENT(fmt, ...)                                                                              \
   dlog_event(AICPU_MODULE_NAME, "[%s][%s:%d][tid:%lu]:" fmt, KERNEL_MODULE, __FUNCTION__, __LINE__, GetTid(), \
              ##__VA_ARGS__);
