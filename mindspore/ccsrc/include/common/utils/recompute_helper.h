@@ -25,9 +25,11 @@
 #include "include/common/visible.h"
 
 namespace mindspore {
-bool CanNotRecomputed(const CNodePtr &node);
+COMMON_EXPORT bool CanNotRecomputed(const CNodePtr &node);
 
-bool IsBpropNode(const AnfNodePtr &node);
+COMMON_EXPORT bool CanNotDeepcopy(const CNodePtr &node);
+
+COMMON_EXPORT bool IsBpropNode(const AnfNodePtr &node);
 
 ValuePtr GetRecomputeCNodeAttr(const AnfNodePtr &node);
 
@@ -63,6 +65,20 @@ COMMON_EXPORT std::vector<CNodePtr> FindCandidateRecomputedNodes(const FuncGraph
 
 COMMON_EXPORT void GetMaxSubGraph(const FuncGraphManagerPtr &mng, mindspore::HashSet<CNodePtr> *recomputed_nodes,
                                   bool get_inputs, bool get_outputs);
+
+COMMON_EXPORT void GetCheckpoints(const FuncGraphManagerPtr &mng, const mindspore::HashSet<CNodePtr> &recomputed_nodes,
+                                  mindspore::HashSet<CNodePtr> *checkpoints);
+
+COMMON_EXPORT void CreateNewCheckpoints(const FuncGraphPtr &graph,
+                                        const mindspore::HashSet<CNodePtr> &recomputed_or_target_nodes,
+                                        const mindspore::HashSet<CNodePtr> &checkpoints_sub_graph,
+                                        mindspore::HashMap <CNodePtr, CNodePtr> *origin_tow_new_checkpoints);
+
+COMMON_EXPORT void CreateNewCheckpoints(const FuncGraphPtr &graph,
+                                        const mindspore::HashSet<CNodePtr> &recomputed_nodes,
+                                        const mindspore::HashSet<CNodePtr> &target_nodes,
+                                        const mindspore::HashSet<CNodePtr> &checkpoints_sub_graph,
+                                        mindspore::HashMap <CNodePtr, CNodePtr > *origin_tow_new_checkpoints);
 
 COMMON_EXPORT void GetOriginRecomputeAndTargetNodes(const FuncGraphManagerPtr &mng,
                                                     const mindspore::HashSet<CNodePtr> &max_recomputed_sub_graph,
