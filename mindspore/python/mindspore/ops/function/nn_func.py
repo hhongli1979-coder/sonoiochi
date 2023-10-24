@@ -3781,18 +3781,17 @@ def cross_entropy(input, target, weight=None, ignore_index=-100, reduction='mean
     check_non_negative_float_const(label_smoothing, 'label_smoothing', "cross_entropy_loss")
     check_string_const(reduction, ['none', 'mean', 'sum'], 'reduction', "cross_entropy_loss")
     class_dim = 0 if input.ndim == 1 else 1
+    ce_inputs = _innner_log_softmax(input, class_dim)
     if target.dtype in [mstype.float32, mstype.float16]:
-        return _cross_entropy(input, target, class_dim, weight, reduction, label_smoothing)
-    return nll_loss(_innner_log_softmax(input, class_dim), target, weight, ignore_index, reduction, label_smoothing)
+        return _cross_entropy(ce_inputs, target, class_dim, weight, reduction, label_smoothing)
+    return nll_loss(ce_inputs, target, weight, ignore_index, reduction, label_smoothing)
 
 
 def _cross_entropy(inputs, target, target_dim, weight=None, reduction='mean', label_smoothing=0.0):
     """cross entropy inner function"""
     _ones_like = _get_cache_prim(P.OnesLike)()
 
-    class_dim = 0 if inputs.ndim == 1 else 1
-    n_classes = inputs.shape[class_dim]
-    inputs = _innner_log_softmax(inputs, class_dim)
+    n_classes = inputs.shape[target_dim]
     if label_smoothing > 0.0:
         target = target * (1 - label_smoothing) + label_smoothing / n_classes
 
@@ -3807,7 +3806,7 @@ def _cross_entropy(inputs, target, target_dim, weight=None, reduction='mean', la
         return -(inputs * target * weight).sum() / (inputs.size / n_classes)
     if reduction == 'sum':
         return -(inputs * target * weight).sum()
-    return -(inputs * target * weight).sum(class_dim)
+    return -(inputs * target * weight).sum(target_dim)
 
 
 def nll_loss(inputs, target, weight=None, ignore_index=-100, reduction='mean', label_smoothing=0.0):
