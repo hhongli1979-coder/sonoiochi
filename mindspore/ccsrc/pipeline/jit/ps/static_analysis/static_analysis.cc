@@ -722,8 +722,13 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
     MS_EXCEPTION_IF_NULL(val);
     if (val->isa<parse::ClassType>()) {
       return ConvertClassTypeToFunc(cnode, possible_func, conf);
-    }
-    if (val->isa<parse::InterpretedObject>()) {
+    } else if (val->isa<Scalar>()) {
+      const auto call_node = NewValueNode(val);
+      AnalysisEnginePtr eng = conf->engine();
+      MS_EXCEPTION_IF_NULL(eng);
+      AnfNodeConfigPtr fn_conf = eng->MakeConfig(call_node, conf->context(), conf->func_graph());
+      return eng->ForwardConfig(conf, fn_conf);
+    } else if (val->isa<parse::InterpretedObject>()) {
       MS_LOG(ERROR) << "Do not support " << val->ToString() << " as a function.\n"
                     << "If it is a function from a module outside the project root directory and it needs to be run as "
                     << "a static computation graph, try setting: 'export MS_JIT_MODULES=module1_name,module2_name,...'";
