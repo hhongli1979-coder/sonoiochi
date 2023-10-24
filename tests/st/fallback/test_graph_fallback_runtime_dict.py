@@ -1084,3 +1084,26 @@ def test_return_dict_with_different_size_branch():
     z = Tensor(-1)
     ms_out = ms_net(z)
     assert ms_out == {0: 6, 1: 15}
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_multiple_return_contains_dict_grad_in_pynative():
+    """
+    Feature: Return multiple outputs including dict.
+    Description: Support grad for dict return.
+    Expectation: Get expected gradient.
+    """
+
+    @ms.jit
+    def dict_net_2(a):
+        x = {'a': a, 'b': 2}
+        return a, (x, (1, 2))
+
+    ms.set_context(mode=ms.PYNATIVE_MODE)
+    out = ops.grad(dict_net_2)(ms.Tensor([1]))
+    assert out == 2
+    ms.set_context(mode=ms.GRAPH_MODE)

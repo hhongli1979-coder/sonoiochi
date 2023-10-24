@@ -253,9 +253,11 @@ FuncGraphPtr JitBpropGraphPass(const ResourcePtr &resource, bool need_renormaliz
     irpass.ad_related_special_op_eliminate_,
   });
   opt::OptPassConfig fill_zeros_like = opt::OptPassConfig{irpass.zero_like_fill_zero_};
+  opt::OptPassConfig pyexecute_eliminater = opt::OptPassConfig{irpass.pyexecute_eliminater_};
   OptPassGroupMap map({
     {"grad_graph_opt", grad_graph_opt},
     {"zeros_like", fill_zeros_like},
+    {"pyexecute_eliminater", pyexecute_eliminater},
   });
   if (need_renormalize) {
     (void)map.emplace_back(std::make_pair("renormalize", opt::OptPassConfig::Renormalize()));

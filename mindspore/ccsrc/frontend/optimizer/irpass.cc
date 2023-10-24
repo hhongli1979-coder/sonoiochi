@@ -35,6 +35,7 @@
 #include "frontend/optimizer/irpass/inline.h"
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 #include "frontend/optimizer/irpass/load_eliminate.h"
+#include "frontend/optimizer/irpass/pyexecute_eliminate.h"
 #include "frontend/optimizer/irpass/stopgrad_eliminate.h"
 #include "frontend/optimizer/irpass/incorporate_call.h"
 #include "frontend/optimizer/irpass/item_tuple_or_list_eliminate.h"
@@ -218,6 +219,10 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 
   // Load eliminate
   load_eliminater_ = MakeSubstitution(std::make_shared<LoadEliminater>(), "load_eliminater", prim::kPrimLoad);
+
+  // PyExecute eliminate
+   pyexecute_eliminater_ =
+    MakeSubstitution(std::make_shared<PyExecuteEliminater>(), "pyexecute_eliminater", prim::kPrimPyExecute);
 
   // StopGradient eliminate
   stopgrad_eliminater_ =
