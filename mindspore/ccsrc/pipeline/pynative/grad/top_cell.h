@@ -131,6 +131,7 @@ class TopCellInfo {
   inline size_t op_index() const { return op_index_; }
   inline void IncreaseOpIndex() { ++op_index_; }
   inline size_t initial_graph_param_size() const { return initial_graph_param_size_; }
+  void set_initial_graph_param_size(size_t size) { initial_graph_param_size_ = size; }
   const TensorReplaceInfo &replace_info() { return replace_info_; }
   inline InputArgsInfoPtr input_args_info() { return input_args_info_; }
   inline void set_input_args_info(const InputArgsInfoPtr &input_args_info) { input_args_info_ = input_args_info; }

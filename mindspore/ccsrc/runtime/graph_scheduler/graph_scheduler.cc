@@ -1144,6 +1144,24 @@ std::vector<CustomActorPtr> GraphScheduler::BuildCustomActor(const GraphCompiler
   return custom_actors;
 }
 
+void SetKernelActorInputTensors(const CNodePtr &node, const KernelActorPtr &kernel_actor) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(kernel_actor);
+  std::vector<KernelWithIndex> inputs;
+  common::AnfAlgo::GetRealInputs(node, &inputs);
+
+  std::vector<TensorPtr> input_tensors;
+  for (auto &input : inputs) {
+    auto tensor = AnfAlgo::GetForwardOutputTensorFromParameter(input.first);
+    if (tensor != nullptr && tensor->has_user_data(kUserDataTensorRefInfo)) {
+      (void)input_tensors.emplace_back(tensor);
+    }
+  }
+  if (!input_tensors.empty()) {
+    kernel_actor->set_input_tensor(input_tensors);
+  }
+}
+
 std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompilerInfo &graph_compiler_info) {
   std::vector<KernelActorPtr> kernel_actors;
 
@@ -1177,6 +1195,7 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
           kernel_actor = std::make_shared<KernelActor>(kernel->fullname_with_scope(), kernel, real_device_context,
                                                        memory_manager_aid_, debug_aid_, recorder_aid_, strategy,
                                                        ref_input_indexes, ref_output_indexes);
+          SetKernelActorInputTensors(kernel, kernel_actor);
         }
         MS_EXCEPTION_IF_NULL(kernel_actor);
         // Set the member of kernel actor.

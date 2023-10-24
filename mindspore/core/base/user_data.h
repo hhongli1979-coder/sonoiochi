@@ -89,6 +89,8 @@ class UserData {
 // User data key name.
 constexpr auto kUserDataData = "user_data_data";
 constexpr auto kUserDataType = "user_data_type";
+constexpr auto kUserDataForwardOutput = "forward_output";
+constexpr auto kUserDataTensorRefInfo = "tensor_ref_info";
 // User data key for hash table.
 constexpr auto kHashTableKeyType = "hash_table_key_type";
 constexpr auto kHashTableValueType = "hash_table_value_type";

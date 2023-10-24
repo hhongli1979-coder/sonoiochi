@@ -699,7 +699,7 @@ runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphComp
 
   for (auto &graph : graphs) {
     pynative::GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(graph);
-    pynative::GraphAdapter::GenerateRefCountForBpropValueNode(graph);
+    pynative::GraphAdapter::GenerateRefCountForBpropParameter(graph);
   }
   return actor_set;
 }
@@ -726,7 +726,7 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
 
   if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
     for (size_t i = 0; i < graphs.size(); ++i) {
-      pynative::GraphAdapter::UpdateForwardOutputInBpropGraph(graphs[i], device_contexts[i], no_multi_graph);
+      pynative::GraphAdapter::ResetForwardOutputRefCountInBpropGraph(graphs[i], no_multi_graph);
       pynative::GraphAdapter::UpdateDynamicValueNodeAbstract(graphs[i]);
     }
   }

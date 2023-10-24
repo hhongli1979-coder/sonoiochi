@@ -733,6 +733,18 @@ void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
     SendMemoryFreeReq(context);
   }
 
+  if (!input_tensors_.empty()) {
+    for (const auto &tensor : input_tensors_) {
+      const auto &ref_info = tensor->user_data<tensor::TensorRefInfo>(kUserDataTensorRefInfo);
+      MS_EXCEPTION_IF_NULL(ref_info);
+      ref_info->DecreaseRefCount();
+      if (ref_info->ref_count() == 0) {
+        tensor->set_device_address(nullptr);
+        MS_LOG(DEBUG) << "Clear device address of Tensor " << tensor->id();
+      }
+    }
+  }
+
   if (strategy_ == GraphExecutionStrategy::kPipeline) {
     SendOutput(context);
   }

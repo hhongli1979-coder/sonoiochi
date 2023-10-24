@@ -258,6 +258,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static void UpdateValueNodeShape(const AnfNodePtr &node);
   static bool HasSelectKernelBuildInfo(const AnfNodePtr &node);
   static bool NeedEraseCache(const PrimitivePtr &prim);
+  static tensor::TensorPtr GetForwardOutputTensorFromParameter(const AnfNodePtr &node);
 };
 }  // namespace session
 

@@ -2309,4 +2309,21 @@ bool AnfRuntimeAlgorithm::NeedEraseCache(const PrimitivePtr &prim) {
   MS_EXCEPTION_IF_NULL(random_cache_value);
   return !GetValue<bool>(random_cache_value);
 }
+
+tensor::TensorPtr AnfRuntimeAlgorithm::GetForwardOutputTensorFromParameter(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<Parameter>()) {
+    return nullptr;
+  }
+  auto parameter = node->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(parameter);
+  if (!parameter->has_user_data(kUserDataForwardOutput)) {
+    return nullptr;
+  }
+  auto value = parameter->user_data<Value>(kUserDataForwardOutput);
+  MS_EXCEPTION_IF_NULL(value);
+  auto tensor = value->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(tensor);
+  return tensor;
+}
 }  // namespace mindspore::session

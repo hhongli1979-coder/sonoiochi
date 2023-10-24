@@ -93,6 +93,7 @@ class KernelActor : public DebugAwareActor {
   bool is_launch_skipped() const { return is_launch_skipped_; }
   bool inputs_continuous_memory() const { return inputs_continuous_memory_; }
   SomasInfo *somas_info() const { return somas_info_; }
+  void set_input_tensor(const std::vector<tensor::TensorPtr> &input_tensors) { input_tensors_ = input_tensors; }
 
  protected:
   void Init() override;
@@ -127,6 +128,8 @@ class KernelActor : public DebugAwareActor {
   std::vector<DeviceTensor *> memory_free_list_;
   // The device tensor of external reference is not the real data of this kernel, but need add to the memory_free_list_.
   std::vector<DeviceTensor *> external_reference_tensors_;
+
+  std::vector<tensor::TensorPtr> input_tensors_;
 
  private:
   friend class GraphScheduler;

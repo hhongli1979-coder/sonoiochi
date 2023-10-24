@@ -249,6 +249,29 @@ class FutureBase {
   std::shared_ptr<tensor::FutureData<T>> future_data_;
 };
 
+class TensorRefInfo {
+ public:
+  explicit TensorRefInfo(size_t origin_ref_count) : origin_ref_count_(origin_ref_count) {
+    ref_count_ = origin_ref_count;
+  }
+  ~TensorRefInfo() = default;
+
+  size_t ref_count() const { return ref_count_; }
+
+  void ResetRefCount() { ref_count_ = origin_ref_count_; }
+
+  void DecreaseRefCount() {
+    if (ref_count_ == 0) {
+      MS_LOG(EXCEPTION) << "Current ref count is already 0, cannot decrease anymore";
+    }
+    ref_count_ -= 1;
+  }
+
+ private:
+  size_t origin_ref_count_;
+  size_t ref_count_;
+};
+
 // Tensor entity class
 class MS_CORE_API Tensor : public MetaTensor {
  public:
