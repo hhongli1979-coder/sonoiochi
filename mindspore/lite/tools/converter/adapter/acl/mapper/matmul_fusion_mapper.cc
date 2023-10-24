@@ -92,8 +92,7 @@ STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
     dst_prim = mat_mul.GetPrim();
     value_node->set_value(dst_prim);
   } else if (cnode->size() == kInputSizeWithoutBias) {
-    ops::BatchMatMul mat_mul;
-    dst_prim = mat_mul.GetPrim();
+    dst_prim = std::make_shared<acl::BatchMatMulV2>();
     value_node->set_value(dst_prim);
   } else {
     auto func_graph = cnode->func_graph();
@@ -109,8 +108,7 @@ STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
     auto x1_input = cnode->input(kInputX1Idx);
     auto x2_input = cnode->input(kInputX2Idx);
     auto bias_input = cnode->input(kInputBiasIdx);
-    ops::BatchMatMul batch_mat_mul;
-    dst_prim = batch_mat_mul.GetPrim();
+    dst_prim = std::make_shared<acl::BatchMatMulV2>();
     auto batch_matmul = NewCNode(cnode, dst_prim, {x1_input, x2_input}, cnode->abstract()->Clone(),
                                  cnode->fullname_with_scope() + "_batch_matmul");
     if (batch_matmul == nullptr) {
