@@ -2907,6 +2907,50 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         self._init_check()
         return tensor_operator_registry.get('diagonal')(self, offset, axis1, axis2)
 
+    def clone(self):
+        """
+        For details, please refer to :func:`mindspore.ops.diagonal`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get("clone")
+
+    def new_full(self, size, fill_value, *, dtype=None):
+        """
+        Returns a Tensor with the shape `size` and the filling value `fill_value` .
+
+        Args:
+            size (Union[int, tuple, list]): An int, list or tuple of integers defining the shape of output Tensor.
+            fill_value (scalar): A filling value.
+
+        Keyword Args:
+            dtype (mindspore.dtype, optional): The desired dtype of the output tensor. If None, the returned tensor has
+                thesame dtype as `self`. Default: ``None``.
+
+        Returns:
+            Tensor, shape, fill value, and dtype are defined by the input.
+
+        Raises:
+            TypeError: If `size` is not an int, list or tuple of integers.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([1, 2, 3]), mindspore.float32)
+            >>> output = x.new_full((2, 2), 2)
+            >>> print(output)
+            [[2. 2.]
+             [2. 2.]]
+        """
+        self._init_check()
+        if dtype is None:
+            dtype = self.dtype
+        fill_value = tensor_operator_registry.get("cast")(fill_value, dtype)
+        return tensor_operator_registry.get("fillv2")(size, fill_value)
+
     def diagonal_scatter(self, src, offset=0, dim1=0, dim2=1):
         r"""
         For details, please refer to :func:`mindspore.ops.diagonal_scatter`.
