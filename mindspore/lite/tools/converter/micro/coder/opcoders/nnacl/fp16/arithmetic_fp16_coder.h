@@ -33,10 +33,12 @@ class ArithmeticFP16Coder final : public ArithmeticFP32Coder {
 
   int DoCode(CoderContext *const context) override;
 
+  int ReSize() override;
+
  private:
   int Prepare(CoderContext *const context) override;
 
-  int ReSize(CoderContext *const context) override;
+  int InitWeight(CoderContext *const context) override;
 
   void InitFunTable() override;
 

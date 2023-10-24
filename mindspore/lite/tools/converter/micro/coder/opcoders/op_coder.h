@@ -86,6 +86,8 @@ class OperatorCoder {
   // context
   virtual int Prepare(CoderContext *const context) = 0;
 
+  virtual int ReSize() { return RET_OK; }
+
   virtual int DoCode(CoderContext *const context) = 0;
 
   virtual ~OperatorCoder();

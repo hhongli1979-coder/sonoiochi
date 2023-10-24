@@ -91,7 +91,7 @@ void ArithmeticFP32Coder::InitRunFunction(int primitive_type) {
   }
 }
 
-int ArithmeticFP32Coder::ReSize(CoderContext *const context) {
+int ArithmeticFP32Coder::ReSize() {
   CalcMultiplesAndStrides(arithmetic_parameter_);
   if (arithmetic_parameter_->broadcasting_) {
     outside_ = 1;
@@ -107,11 +107,14 @@ int ArithmeticFP32Coder::ReSize(CoderContext *const context) {
       outside_ *= arithmetic_parameter_->out_shape_[i];
     }
   }
-  int ret = RET_OK;
+  return RET_OK;
+}
+
+int ArithmeticFP32Coder::InitWeight(CoderContext *const context) {
   if (!IsScalarClac() && !IsBatchScalarCalc() && !IsBiasCalc()) {
-    ret = ConstTensorBroadCast(context);
+    return ConstTensorBroadCast(context);
   }
-  return ret;
+  return RET_OK;
 }
 
 int ArithmeticFP32Coder::CheckDataType() {
@@ -268,7 +271,8 @@ int ArithmeticFP32Coder::Prepare(CoderContext *const context) {
     }
   }
   InitRunFunction(primitive_type);
-  MS_CHECK_RET_CODE(ReSize(context), "do arithmetic ReSize fail!");
+  MS_CHECK_RET_CODE(ReSize(), "do arithmetic ReSize fail!");
+  MS_CHECK_RET_CODE(InitWeight(context), "do arithmetic InitWeights fail!");
   return RET_OK;
 }
 

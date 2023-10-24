@@ -67,7 +67,7 @@ int ArithmeticFP16Coder::Prepare(CoderContext *const context) {
   return ArithmeticFP32Coder::Prepare(context);
 }
 
-int ArithmeticFP16Coder::ReSize(CoderContext *const context) {
+int ArithmeticFP16Coder::ReSize() {
   CalcMultiplesAndStrides(arithmetic_parameter_);
   if (input_tensor_->shape() != output_tensor_->shape() && filter_tensor_->shape() != output_tensor_->shape()) {
     broadcast_temp_ = allocator_->Malloc(kNumberTypeFloat16, output_tensor_->Size(), kWorkspace);
@@ -75,6 +75,8 @@ int ArithmeticFP16Coder::ReSize(CoderContext *const context) {
   }
   return RET_OK;
 }
+
+int ArithmeticFP16Coder::InitWeight(CoderContext *const context) { return RET_OK; }
 
 int ArithmeticFP16Coder::ExecuteCode(const std::string &input0, const std::string &input1, const std::string &output,
                                      int size, CoderContext *const context, NNaclFp32Serializer *const code) {
