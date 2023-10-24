@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_KV_CACHE_MGR_H_
-#define MINDSPORE_CORE_OPS_KV_CACHE_MGR_H_
+#ifndef MINDSPORE_CORE_OPS_FUSION_KV_CACHE_MGR_H_
+#define MINDSPORE_CORE_OPS_FUSION_KV_CACHE_MGR_H_
 #include <vector>
 #include <memory>
 
@@ -33,9 +33,25 @@ class MIND_API KVCacheMgr : public BaseOperator {
 
   /// \brief Method to init the op's attributes.
   ///
-  /// \param[in] shifts
-  void Init() const;
+  /// \param[in] reduce, axis
+  void Init(const std::string reduce, const int32_t axis);
+
+  /// \brief Method to set reduce.
+  ///
+  /// \param[in] reduce.
+  void set_reduce(const std::string reduce);
+
+  /// \brief Method to get reduce.
+  std::string get_reduce() const;
+
+  /// \brief Method to set axis.
+  ///
+  /// \param[in] axis.
+  void set_axis(const int32_t axis);
+
+  /// \brief Method to get axis.
+  int32_t get_axis() const;
 };
 }  // namespace mindspore::ops
 
-#endif  // MINDSPORE_CORE_OPS_KV_CACHE_MGR_H_
+#endif  // MINDSPORE_CORE_OPS_FUSION_KV_CACHE_MGR_H_
