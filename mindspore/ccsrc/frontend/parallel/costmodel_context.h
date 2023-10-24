@@ -156,6 +156,9 @@ class CostModelContext {
   void set_dp_algo_single_loop(bool single_loop);
   bool dp_algo_single_loop() const { return dp_algo_single_loop_; }
 
+  void set_pipeline_balancing_config_file(const std::string &file);
+  std::string pipeline_balancing_config_file() const { return pipeline_balancing_config_file_; }
+
  private:
   CostModelContext();
   static std::shared_ptr<CostModelContext> cm_context_inst_;
@@ -230,6 +233,9 @@ class CostModelContext {
 
   // ELEMENTWISE_OP_STRA_FOLLOW
   bool elementwise_stra_follow_;
+
+  // PIPELINE_BALANCING_CONFIG_FILE
+  std::string pipeline_balancing_config_file_;
 };
 }  // namespace parallel
 }  // namespace mindspore

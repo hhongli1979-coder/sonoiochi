@@ -31,6 +31,7 @@
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/parameter_manager.h"
+#include "frontend/parallel/auto_parallel/rec_core/pipeline_balancing.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/util.h"
 #include "include/backend/distributed/ps/ps_context.h"
@@ -308,6 +309,10 @@ bool PipelineSplit(const ResourcePtr &res) {
     MS_LOG(INFO) << "Begin Fold Pipeline Transformer ";
     transformer =
       std::make_shared<parallel::FoldPipelineTransformer>(manager, stage, root, global_rank, per_stage_rank_num);
+  }
+  // Pipeline Balancing
+  if (!mindspore::parallel::CostModelContext::GetInstance()->pipeline_balancing_config_file().empty()) {
+    mindspore::parallel::PipelineBalancingStep(manager);
   }
   // step1: Do color graph
   transformer->Coloring();

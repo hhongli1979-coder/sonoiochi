@@ -1,0 +1,42 @@
+[
+    {
+        "name": "Bloom_mindformers",
+        "predefinedCell": {
+            "LayerNorm": -1,
+            "EmbeddingLayer": 0,
+            "BloomHead": -1
+        },
+        "autoPartitionCell": "BloomBlock"
+    },
+    {
+        "name": "Llama_mindformers",
+        "predefinedCell": {
+            "LlamaEmbedding": 0,
+            "LlamaRMSNorm": -1,
+            "Linear": -1
+        },
+        "autoPartitionCell": "DecodeLayer"
+    },
+    {
+        "name": "Pangu_model_zoo",
+        "predefinedCell": {
+            "VocabEmbedding": -1,
+            "EmbeddingLayer": 0,
+            "QueryLayer": -1,
+            "LayerNorm": -1,
+            "PanGuHead": -1
+        },
+        "autoPartitionCell": "TransformerEncoderLayer"
+    },
+    {
+        "name": "Pangu_mindformers",
+        "predefinedCell": {
+            "VocabEmbedding": -1,
+            "EmbeddingLayer": 0,
+            "QueryLayer": -1,
+            "LayerNorm": -1,
+            "PanguAlphaHead": -1
+        },
+        "autoPartitionCell": "TransformerEncoderLayer"
+    }
+]
