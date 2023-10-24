@@ -22,6 +22,7 @@
 #include <map>
 #include <unordered_map>
 #include "utils/overload.h"
+#include "include/api/log_register.h"
 
 #ifdef MS_COMPILE_OHOS
 #define LOG_DOMAIN 0x2102
@@ -44,6 +45,8 @@ namespace mindspore {
 #define LITE_FILE_NAME                                                                          \
   (sizeof(__FILE__) > GetRealPathPos() ? static_cast<const char *>(__FILE__) + GetRealPathPos() \
                                        : static_cast<const char *>(__FILE__))
+
+logFuncType &GetLogInstance();
 
 struct LiteLocationInfo {
   LiteLocationInfo(const char *file, int line, const char *func) : file_(file), line_(line), func_(func) {}

@@ -27,6 +27,16 @@ namespace mindspore {
 constexpr const char *ANDROID_LOG_TAG = "MS_LITE";
 #endif
 
+logFuncType &GetLogInstance() {
+  static logFuncType log = nullptr;
+  return log;
+}
+int RegisterLog(logFuncType log) {
+  auto &logPtr = GetLogInstance();
+  logPtr = log;
+  return 0;
+}
+
 int StrToInt(const char *env) {
   if (env == nullptr) {
     return 2;
@@ -109,8 +119,19 @@ void LiteLogWriter::OutputLog(const std::ostringstream &msg) const {
 #elif defined(MS_COMPILE_OHOS)
     PrintHiLog(log_level_, location_.file_, location_.line_, location_.func_, msg.str().c_str());
 #else
-    printf("%s [%s:%d] %s] %s\n", EnumStrForMsLogLevel(log_level_), location_.file_, location_.line_, location_.func_,
-           msg.str().c_str());
+    auto &log = GetLogInstance();
+    if (log == nullptr) {
+      printf("%s [%s:%d] %s] %s\n", EnumStrForMsLogLevel(log_level_), location_.file_, location_.line_, location_.func_,
+             msg.str().c_str());
+    } else {
+      RegisterLogInfo registerlog;
+      registerlog.level_ = EnumStrForMsLogLevel(log_level_);
+      registerlog.file_ = location_.file_;
+      registerlog.func_ = location_.func_;
+      registerlog.msg_ = msg.str().c_str();
+      registerlog.line_ = location_.line_;
+      log(registerlog);
+    }
 #endif
   }
 }
