@@ -311,12 +311,6 @@ bool IsMonad(const AnfNodePtr &node) {
   return IsValueNode<UMonad>(node) || IsValueNode<IOMonad>(node) || HasAbstractMonad(node);
 }
 
-bool IsOverFlowNode(const AnfNodePtr &node, const AnfNodePtr &input) {
-  return IsPrimitiveCNode(input, prim::kPrimNPUClearFloatStatusV2) ||
-         IsPrimitiveCNode(node, prim::kPrimNPUClearFloatStatusV2) ||
-         IsPrimitiveCNode(node, prim::kPrimNPUGetFloatStatusV2);
-}
-
 std::string SelectParamOriFormat(const FuncGraphManagerPtr &manager, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(manager);
   MS_EXCEPTION_IF_NULL(node);
@@ -2313,12 +2307,6 @@ bool DfGraphConvertor::IsDataInput(const AnfNodePtr &node, const AnfNodePtr &inp
 
   // Ge Operator of HcomReceive has no input.
   if (IsPrimitiveCNode(node, prim::kPrimReceive)) {
-    return false;
-  }
-
-  // The NPUClearFloatStatusV2 of GE has no input and output, and the NPUGetFloatStatusV2 has no input.
-  // The extra data edges of MindSpore need to be converted to control edges of GE.
-  if (IsOverFlowNode(node, input)) {
     return false;
   }
 
