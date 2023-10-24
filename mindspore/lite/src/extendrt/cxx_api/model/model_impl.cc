@@ -132,19 +132,31 @@ std::unordered_map<std::string, mindspore::Format> kStr2FormatMap{{"DEFAULT_FORM
                                                                   {"NC8HW8", mindspore::Format::NC8HW8}};
 
 Status PrimitivePyToC(const FuncGraphPtr &func_graph) {
-  MS_ASSERT(func_graph != nullptr);
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "func_graph cannot be nullptr";
+    return kLiteError;
+  }
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
-    MS_ASSERT(node != nullptr);
+    if (node == nullptr) {
+      MS_LOG(ERROR) << "node cannot be nullptr";
+      return kLiteError;
+    }
     if (!utils::isa<CNodePtr>(node)) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
-    MS_ASSERT(cnode != nullptr);
+    if (cnode == nullptr) {
+      MS_LOG(ERROR) << "Failed to cast to CNode";
+      return kLiteError;
+    }
 
     // judge if primitive is PrimitivePy
     auto primpy_ptr = GetValueNode<PrimitivePtr>(cnode->input(0));
-    MS_EXCEPTION_IF_NULL(primpy_ptr);
+    if (primpy_ptr == nullptr) {
+      MS_LOG(ERROR) << "Failed to get primitive of CNode " << cnode->fullname_with_scope();
+      return kLiteError;
+    }
     if (!utils::isa<PrimitivePy>(primpy_ptr)) {
       continue;
     }
@@ -485,7 +497,10 @@ Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
 }
 
 Status ModelImpl::ConvertGraphOnline(const FuncGraphPtr &func_graph, const std::shared_ptr<Context> &model_context) {
-  MS_ASSERT(func_graph != nullptr);
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "func_graph cannot be nullptr";
+    return kLiteError;
+  }
   auto device_list = model_context->MutableDeviceInfo();
   for (const auto &device_info : device_list) {
     if (device_info == nullptr) {

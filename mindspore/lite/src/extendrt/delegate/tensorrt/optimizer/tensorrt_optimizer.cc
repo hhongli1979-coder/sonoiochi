@@ -237,7 +237,7 @@ bool TensorRtOptimizer::OptResizeHeightWidth(const FuncGraphPtr &func_graph, con
 }
 
 void TensorRtOptimizer::RunOptimizer(const FuncGraphPtr &func_graph) {
-  MS_ASSERT(func_graph != nullptr);
+  MS_CHECK_PTR_IF_NULL(func_graph);
   auto node_list = TopoSort(func_graph->get_return());
   constexpr size_t resize_input_size = 2;
   for (auto &node : node_list) {
