@@ -67,6 +67,8 @@ inline std::string FindFileWithRecursion(const std::string &parent_dir, const st
   return "";
 }
 
+constexpr auto kEnvLDLIBRARYPATHKey = "LD_LIBRARY_PATH";
+
 inline Status FindSoPath(const std::string &parent_dir, const std::string &target_so, std::string *target_so_path) {
   if (target_so_path == nullptr) {
     return Status(kMEFailed, "Input target_so_path is nullptr.");
@@ -101,8 +103,27 @@ inline Status DLSoPath(const std::vector<std::string> &so_names, const std::stri
   if (pos == std::string::npos) {
     return Status(kMEFailed, "Could not find target so " + target_so + " in check path " + cur_so_path);
   }
+
   std::string parent_dir = cur_so_path.substr(0, pos);
-  return FindSoPath(parent_dir, target_so, target_so_path);
+  if (FindSoPath(parent_dir, target_so, target_so_path) != kSuccess) {
+    // find target so from LD_LIBRARY_PATH env
+    auto ld_library_path_env = std::string(getenv(kEnvLDLIBRARYPATHKey));
+    auto split_token = ":";
+    auto ld_library_path_str = ld_library_path_env + split_token;
+    auto pos = ld_library_path_str.find(split_token);
+    std::vector<std::string> ld_library_paths;
+    while (pos != ld_library_path_str.npos) {
+      auto ld_library_path = ld_library_path_str.substr(0, pos) + "/";
+      if (FindSoPath(ld_library_path, target_so, target_so_path) == kSuccess) {
+        MS_LOG(WARNING) << "load " << target_so << " from " << kEnvLDLIBRARYPATHKey
+                        << " env path, please make sure this so is what you want to load";
+        return kSuccess;
+      }
+      ld_library_path_str = ld_library_path_str.substr(pos + 1, ld_library_path_str.size());
+      pos = ld_library_path_str.find(split_token);
+    }
+  }
+  return kSuccess;
 }
 
 inline Status DLSoOpen(const std::string &dl_path, const std::string &func_name, void **handle, void **function,
