@@ -953,3 +953,60 @@ def test_setattr_in_loop():
     obj = Inner()
     res = foo()
     assert res == 6
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_setattr_self_by_func_call():
+    """
+    Feature: Enable setattr for class non-param attribute.
+    Description: Support self.attr=target when self.attr is not parameter.
+    Expectation: No exception.
+    """
+    class TestNet(nn.Cell):
+        def __init__(self, origin_input):
+            super(TestNet, self).__init__()
+            self.data = origin_input
+
+        def construct(self):
+            setattr(self, "data", 2)
+            return self.data
+
+    test_net = TestNet(1)
+    ret = test_net()
+    assert ret == 2
+    assert test_net.data == 2
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_setattr_self_by_func_call():
+    """
+    Feature: Enable setattr for class non-param attribute.
+    Description: Support self.attr=target when self.attr is not parameter.
+    Expectation: No exception.
+    """
+    class TestNet(nn.Cell):
+        def __init__(self, origin_input1, origin_input2, origin_input3):
+            super(TestNet, self).__init__()
+            self.data1 = origin_input1
+            self.data2 = origin_input2
+            self.data3 = origin_input3
+
+        def construct(self):
+            res = 0
+            for i in range(1, 4):
+                setattr(self, "data%d" % i, i+1)
+                res += getattr(self, "data%d" % i)
+            return res
+
+    test_net = TestNet(1, 2, 3)
+    ret = test_net()
+    assert ret == 9
+    assert test_net.data1 == 2
