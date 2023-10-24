@@ -1924,6 +1924,12 @@ FuncGraphPtr LoadMindIR(const std::string &file_name, const char *dec_key, const
     DumpIR("load.ir", func_graph);
   }
 #endif
+  if (dec_key != nullptr) {
+    auto ret = memset_s(const_cast<char *>(dec_key), key_len, 0, key_len);
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "memset_s error, errno: " << ret;
+    }
+  }
   return func_graph;
 }
 
@@ -2338,6 +2344,10 @@ py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_le
   size_t encrypt_len;
   auto encrypt_data = mindspore::Encrypt(&encrypt_len, reinterpret_cast<Byte *>(plain_data), plain_len,
                                          reinterpret_cast<Byte *>(key), key_len, enc_mode);
+  auto ret = memset_s(const_cast<char *>(key), key_len, 0, key_len);
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "memset_s error, errno: " << ret;
+  }
   if (encrypt_data == nullptr) {
     MS_EXCEPTION(ValueError) << "Encrypt failed";
   }
@@ -2349,6 +2359,10 @@ py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_
   size_t decrypt_len;
   auto decrypt_data =
     mindspore::Decrypt(&decrypt_len, encrypt_data_path, reinterpret_cast<Byte *>(key), key_len, dec_mode);
+  auto ret = memset_s(const_cast<char *>(key), key_len, 0, key_len);
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "memset_s error, errno: " << ret;
+  }
   if (decrypt_data == nullptr) {
     MS_LOG(ERROR) << "Decrypt failed";
     return py::none();
