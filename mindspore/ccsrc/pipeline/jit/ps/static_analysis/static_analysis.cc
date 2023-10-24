@@ -723,6 +723,21 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
     if (val->isa<parse::ClassType>()) {
       return ConvertClassTypeToFunc(cnode, possible_func, conf);
     }
+    if (val->isa<parse::CellPyObjectWrapper>()) {
+      MS_EXCEPTION_IF_NULL(conf->node());
+      TraceGuard guard(std::make_shared<TraceResolve>(conf->node()->debug_info()));
+      ValuePtr converted_res = nullptr;
+      bool converted = parse::ConvertData(val->cast<parse::CellPyObjectWrapperPtr>()->obj(), &converted_res, true);
+      if (!converted) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Convert the python object failed";
+      }
+      MS_EXCEPTION_IF_NULL(converted_res);
+      if (!converted_res->isa<FuncGraph>()) {
+        MS_LOG(EXCEPTION) << "The converted result should be a func_graph, but got " << converted_res->ToString();
+      }
+      func_graph_manager_->AddFuncGraph(converted_res->cast<FuncGraphPtr>());
+      possible_func = ToAbstract(converted_res, AnalysisContext::DummyContext(), conf);
+    }
     if (val->isa<parse::InterpretedObject>()) {
       MS_LOG(ERROR) << "Do not support " << val->ToString() << " as a function.\n"
                     << "If it is a function from a module outside the project root directory and it needs to be run as "
