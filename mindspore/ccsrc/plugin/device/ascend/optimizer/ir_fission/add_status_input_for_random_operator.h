@@ -27,7 +27,6 @@ inline const std::set<std::string> kRandomNodeWhiteList = {kDropoutGenMaskOpName
                                                            kMultinomialOpName,
                                                            kParameterizedTruncatedNormalOpName,
                                                            kRandomCategoricalOpName,
-                                                           kRandomChoiceWithMaskOpName,
                                                            kRandomPoissonOpName,
                                                            kRandomShuffleOpName,
                                                            kStandardLaplaceOpName,
