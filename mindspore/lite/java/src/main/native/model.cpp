@@ -469,7 +469,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_mindspore_Model_runStep(JNIEnv *e
           release_ptr_to_java(env, ptr_array, jarr_inputs);
           return (jboolean) false;
         }
-        std::memcpy(local_data, java_data, ms_tensor.DataSize());
+        memcpy_s(local_data, java_data, ms_tensor.DataSize());
     }
     auto *lite_model_ptr = static_cast<mindspore::Model *>(pointer);
     auto status = lite_model_ptr->RunStep(nullptr, nullptr);
