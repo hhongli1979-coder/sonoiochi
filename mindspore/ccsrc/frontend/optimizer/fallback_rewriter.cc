@@ -32,6 +32,7 @@
 #include "ops/array_ops.h"
 #include "ops/arithmetic_ops.h"
 #include "ops/framework_ops.h"
+#include "ops/math_ops.h"
 #include "abstract/abstract_value.h"
 #include "base/base.h"
 #include "pipeline/jit/ps/debug/trace.h"
@@ -1813,6 +1814,22 @@ class AfterOptARewriter : public BaseRewriter {
     return pyexecute_node;
   }
 
+  AnfNodePtr ConvertMax(const CNodePtr &cnode) const {
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    if (!allow_fallback_runtime) {
+      MS_EXCEPTION(TypeError) << "The max() only supports types such as Tensor, list, tuple, dict, scalar in JIT "
+                              << "kStrict mode, but got " << cnode->DebugString() << ".";
+    }
+    const auto &fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    if (!CheckInputsHasAnyType(cnode) && !HasPyExecuteInput(cnode)) {
+      return nullptr;
+    }
+    auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, "max");
+    MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
+    return pyexecute_node;
+  }
+
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &) const;
   using ConverterMap = std::unordered_map<PrimitivePtr, Converter, PrimitiveHasher, PrimitiveEqual>;
   static inline const ConverterMap converters_{
@@ -1848,7 +1865,8 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimJoinedStr, &ThisClass::ConvertJoinedStr},
     {prim::kPrimPrint, &ThisClass::ConvertPrint},
     {prim::kPrimFormat, &ThisClass::ConvertFormat},
-    {prim::kPrimMakeRange, &ThisClass::ConvertMakeRange}};
+    {prim::kPrimMakeRange, &ThisClass::ConvertMakeRange},
+    {prim::kPrimPyExecuteMax, &ThisClass::ConvertMax}};
 
   static inline const PrimitiveSet seq_prim_set_{
     prim::kPrimInSequence,      prim::kPrimSequenceMul,       prim::kPrimSequenceCount,    prim::kPrimSequenceIndex,
