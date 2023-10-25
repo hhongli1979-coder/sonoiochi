@@ -161,7 +161,7 @@ class PynativeIRBuilder : public BpropIRBuilder {
       auto p = inputs.emplace_back(NewNode(graph->add_parameter()));
       p->get()->set_abstract(inp->abstract()->Clone());
       auto value = p->BuildValue();
-      if ((value == nullptr || value == kValueAny) && p->Value()) {
+      if ((value == nullptr || value->ContainsValueAny()) && p->Value()) {
         p->SetValue(inp->Value());
         value_index[i] = true;
       }
