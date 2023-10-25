@@ -106,6 +106,8 @@ struct ArgsContext {
 
   std::vector<AnfNodePtr> packed_arguments;
   std::vector<AnfNodePtr> group_arguments;
+  size_t args_num = 0;
+  size_t kwargs_num = 0;
   ArgsContext() {}
   ~ArgsContext() = default;
 };
@@ -270,14 +272,18 @@ class Parser {
   void UpdateInterpretForUserNode(const AnfNodePtr &user_node, const AnfNodePtr &node) const;
   void UpdateInterpretForUserNode(const AnfNodePtr &user_node, const std::vector<AnfNodePtr> &nodes) const;
   // Make interpret node.
+  AnfNodePtr MakeInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
+                           const std::shared_ptr<AnfNodePtrList> &keys, const std::shared_ptr<AnfNodePtrList> &values,
+                           const std::string &script);
   AnfNodePtr MakeInterpretNode(const FunctionBlockPtr &block, const AnfNodePtr &value_node, const string &script_text);
+  AnfNodePtr MakeInterpretNodeWithUnicodeStr(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
+                                             const std::string &format_str);
   // Convert interpret iter node to list.
   AnfNodePtr ConvertInterpretIterNodeToList(const FunctionBlockPtr &block, const AnfNodePtr &iter_node,
                                             const py::object &iter_obj);
   // Check if the node need interpreting.
   AnfNodePtr HandleInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
-                             const py::object &value_object, bool force_interpret = false);
-
+                             const py::object &value_object, const std::string &format_str = "");
   AnfNodePtr HandleCondInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
                                  const py::object &value_object);
   bool CheckNeedConvertInterpret(const FunctionBlockPtr &block, const AnfNodePtr &node,
@@ -399,6 +405,9 @@ class Parser {
                    bool *bool_res) const;
   bool CompareLessEqual(const FunctionBlockPtr &block, const py::object &left_obj, const py::object &comparator_obj,
                         bool *bool_res) const;
+
+  std::string FormatScriptForCall(const FunctionBlockPtr &block, const py::object &value_object,
+                                  const AnfNodePtr &value_node, const ArgsContext &args_context) const;
 
   // The shared_ptr will be hold by GraphManager, so just hold a weak ref here.
   static FuncGraphWeakPtr top_func_graph_;

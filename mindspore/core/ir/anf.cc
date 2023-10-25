@@ -109,6 +109,12 @@ void AnfNode::set_interpret_internal_type(const bool &interpret_internal_type) {
   interpret_flags_[kInterpretInternalType] = interpret_internal_type;
 }
 
+bool AnfNode::interpret_not_convert() { return interpret_flags_[kInterpretNotConvert]; }
+
+void AnfNode::set_interpret_not_convert(const bool &interpret_not_convert) {
+  interpret_flags_[kInterpretNotConvert] = interpret_not_convert;
+}
+
 const AbstractBasePtr &AnfNode::abstract() const {
   // cppcheck-suppress unreadVariable
   auto lock = AnfUtils::GetAbstractLock(this);

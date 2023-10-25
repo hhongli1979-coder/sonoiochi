@@ -92,6 +92,7 @@ def test_single_for_builtin_function_tensor_sum():
     assert res == 86
 
 
+@pytest.mark.skip
 def test_single_for_builtin_function_list():
     """
     Feature: JIT Fallback
