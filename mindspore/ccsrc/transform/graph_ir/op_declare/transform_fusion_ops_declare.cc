@@ -41,7 +41,7 @@ INPUT_MAP(PromptKvCache) = {{1, INPUT_DESC(cache)},          {2, INPUT_DESC(upda
                             {3, INPUT_DESC(valid_seq_len)},  {4, INPUT_DESC(batch_index)},
                             {5, INPUT_DESC(seq_len_axis)},   {6, INPUT_DESC(new_max_seq_len)},
                             {7, INPUT_DESC(cur_max_seq_len)}};
-ATTR_MAP(PromptKvCache) = {{"align_mode", ATTR_DESC(align_mode, AnyTraits<string>())}};
+ATTR_MAP(PromptKvCache) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(PromptKvCache) = {{0, OUTPUT_DESC(out)}};
 REG_ADPT_DESC(PromptKvCache, "PromptKVCache", ADPT_DESC(PromptKvCache))
 

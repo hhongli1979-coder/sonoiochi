@@ -51,7 +51,6 @@ REG_OP(PromptKvCache)
   .INPUT(new_max_seq_len, TensorType({DT_INT64}))
   .INPUT(cur_max_seq_len, TensorType({DT_INT64}))
   .OUTPUT(out, TensorType({DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_FLOAT16, DT_FLOAT, DT_INT32}))
-  .REQUIRED_ATTR(align_mode, String)
   .OP_END_FACTORY_REG(PromptKvCache)
 
 REG_CUST_OP(NoRepeatNGram)
