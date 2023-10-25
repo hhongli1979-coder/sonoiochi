@@ -360,7 +360,7 @@ int TensorRTSubGraph::GetInputIndexByName(const std::string &name) {
 }
 
 int TensorRTSubGraph::BuildTensorRTGraph() {
-  MS_ASSERT(!all_ops_.empty());
+  MS_CHECK_TRUE_MSG(!all_ops_.empty(), RET_ERROR, "all_ops_ cannot be empty");
   int ret;
   if (engine_ != nullptr) {
     return ParseInputsProfile();

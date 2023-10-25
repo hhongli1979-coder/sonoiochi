@@ -22,7 +22,10 @@ namespace mindspore {
 namespace lite {
 OpParameter *PopulateTriuParameter(const void *prim) {
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  MS_ASSERT(primitive != nullptr);
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "Primitive cannot be nullptr";
+    return nullptr;
+  }
 
   auto *param = reinterpret_cast<TriuParameter *>(malloc(sizeof(TriuParameter)));
   if (param == nullptr) {
@@ -39,7 +42,10 @@ REG_POPULATE(PrimitiveType_Triu, PopulateTriuParameter, SCHEMA_CUR)
 
 OpParameter *PopulateTrilParameter(const void *prim) {
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  MS_ASSERT(primitive != nullptr);
+  if (primitive == nullptr) {
+    MS_LOG(ERROR) << "Primitive cannot be nullptr";
+    return nullptr;
+  }
 
   auto *param = reinterpret_cast<TrilParameter *>(malloc(sizeof(TrilParameter)));
   if (param == nullptr) {
