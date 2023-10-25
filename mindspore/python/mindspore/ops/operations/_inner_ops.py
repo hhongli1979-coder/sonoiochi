@@ -2795,6 +2795,10 @@ class DecoderKVCache(Primitive):
     r"""
     DecoderKVCache ops
     """
+    __mindspore_signature__ = (
+        sig.make_sig('cache', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('update', dtype=sig.sig_dtype.T),
+    )
     @prim_attr_register
     def __init__(self):
         """Initialize DecoderKVCache."""
@@ -2808,6 +2812,10 @@ class PromptKVCache(Primitive):
     r"""
     PromptKVCache ops
     """
+    __mindspore_signature__ = (
+        sig.make_sig('cache', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('update', dtype=sig.sig_dtype.T),
+    )
     @prim_attr_register
     def __init__(self, padding_mode="right"):
         """Initialize PromptKVCache."""

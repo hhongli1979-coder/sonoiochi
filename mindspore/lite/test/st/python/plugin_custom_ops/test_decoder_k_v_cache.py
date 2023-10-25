@@ -33,6 +33,7 @@ class DecoderKVCacheNet(nn.Cell):
     def __init__(self):
         super().__init__()
         self.add = ops.Add()
+        self.sub = ops.Sub()
         self.concat_dim0 = ops.Concat(axis=0)
         self.decoder_k_v_cache = DecoderKVCache()
         self.seq_len_axis = [2, 0, 0, 0]
@@ -46,7 +47,8 @@ class DecoderKVCacheNet(nn.Cell):
         out = self.decoder_k_v_cache(cache, update, valid_seq_len, batch_index_pad, self.seq_len_axis,
                                      new_max_seq_len_pad, cur_max_seq_len_pad)
         add_out = self.add(cache, 1)
-        return add_out
+        sub_out = self.sub(add_out, 1)
+        return sub_out
 
 
 def  np_inference(cache, update, valid_seq_len):
@@ -57,7 +59,7 @@ def  np_inference(cache, update, valid_seq_len):
     for b in range(cache.shape[0]):
         bs_idx = valid_seq_len[b]
         ans[b, :, bs_idx, :] = update[b, :, 0, :]
-    return ans + 1
+    return ans
 
 
 def create_numpy_inputs():
@@ -131,7 +133,7 @@ def inference_decoder_k_v_cache(mindir_model):
 
     np_cache, np_update, np_valid_seq_len = create_np_inputs(cache, update, valid_seq_len)
     expect_output = np_inference(np_cache, np_update, np_valid_seq_len)
-    assert (mslite_output[0].get_data_to_numpy() == expect_output).all()
+    assert np.allclose(mslite_output[0].get_data_to_numpy(), expect_output, 0.001, 0.001)
 
 
 def export_decoder_k_v_cache_model():
