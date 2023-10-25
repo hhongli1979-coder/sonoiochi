@@ -215,15 +215,25 @@ Status LLMEnginePlugin::Run(llm::LLMReq *llm_req, const std::vector<::ge::Tensor
 Status LLMEnginePlugin::Run(llm::LLMReq *llm_req, const std::vector<::ge::Tensor> &ge_inputs,
                             std::vector<::ge::Tensor> *outputs) {
   auto time_start = std::chrono::system_clock::now();
-
+  Status failed_status = kSuccess;
   bool is_finished = false;
   std::promise<void> promise;
-  auto call_back = [outputs, &is_finished, &promise](ge::Status ge_status, const std::vector<ge::Tensor> &ge_outputs) {
+  auto call_back = [outputs, &is_finished, &promise, &failed_status](ge::Status ge_status,
+                                                                     const std::vector<ge::Tensor> &ge_outputs) {
     if (ge_status == ge::GRAPH_SUCCESS) {
       *outputs = ge_outputs;
       is_finished = true;
+    }
+    if (ge_status == ge::LLM_WAIT_PROC_TIMEOUT_LITE) {
+      MS_LOG(WARNING) << "RunPromptAsync or RunDecoderAsync failed, receive LLM_WAIT_PROC_TIMEOUT";
+      failed_status = kLiteLLMWaitProcessTMOut;
+    }
+    if (ge_status == ge::LLM_NOT_RECV_KV_CACHE_LITE) {
+      MS_LOG(WARNING) << "RunPromptAsync or RunDecoderAsync failed, receive LLM_NOT_RECV_KV_CACHE";
+      failed_status = kLiteLLMFetchKVCacheTMOut;
     } else {
       MS_LOG(ERROR) << "RunPromptAsync or RunDecoderAsync failed, status: " << ge_status;
+      failed_status = kLiteError;
     }
     promise.set_value();
     return;
@@ -245,11 +255,16 @@ Status LLMEnginePlugin::Run(llm::LLMReq *llm_req, const std::vector<::ge::Tensor
   }
   auto future = promise.get_future();
   future.wait();
-
   auto time_cost =
     std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now() - time_start).count();
-  MS_LOG(INFO) << "Call LLMEngine RunPromptAsync or RunDecoderAsync Success in " << time_cost << " us, role "
-               << (role_ == LLMRole::kLLMRolePrompt ? "Prompt" : "Decoder") << ", outputs num is: " << outputs->size();
+  auto role = (role_ == LLMRole::kLLMRolePrompt ? "Prompt" : "Decoder");
+  if (failed_status != kSuccess) {
+    MS_LOG(WARNING) << "Call LLMEngine RunPromptAsync or RunDecoderAsync Failed, time cost " << time_cost
+                    << " us, role " << role;
+    return failed_status;
+  }
+  MS_LOG(INFO) << "Call LLMEngine RunPromptAsync or RunDecoderAsync Success in " << time_cost << " us, role " << role
+               << ", outputs num is: " << outputs->size();
   return kSuccess;
 }
 #endif
