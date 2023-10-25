@@ -22,7 +22,6 @@
 #include <vector>
 #include <string>
 #include <random>
-#include <limits>
 #include <utility>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"

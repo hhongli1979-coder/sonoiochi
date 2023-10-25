@@ -44,12 +44,14 @@ constexpr size_t k2DHeightIndexNCHW = 2;
 constexpr size_t k2DHeightIndexNHWC = 1;
 constexpr size_t kAlgoCacheSize = 100;
 constexpr int64_t kHashMagicNum = 0x9e3779b9;
+const size_t kTwoNum = 2;
+const size_t kSixNum = 6;
 
 struct VectorLongHash {
   std::size_t operator()(const std::vector<int64_t> &v) const {
     std::size_t seed = v.size();
     for (auto &i : v) {
-      seed ^= i + kHashMagicNum + (seed << 6) + (seed >> 2);
+      seed ^= i + kHashMagicNum + (seed << kSixNum) + (seed >> kTwoNum);
     }
     return seed;
   }

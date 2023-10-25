@@ -24,7 +24,6 @@
 #include "ir/anf.h"
 #include "include/common/utils/utils.h"
 #include "ops/array_op_name.h"
-#include "ops/ascend_op_name.h"
 #include "ops/framework_op_name.h"
 #include "ops/other_op_name.h"
 
