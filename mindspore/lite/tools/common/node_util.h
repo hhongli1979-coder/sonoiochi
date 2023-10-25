@@ -432,6 +432,10 @@ inline bool IsGraphInput(const AnfNodePtr &cnode) {
 }
 
 int UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type);
+
+CNodePtr NewCNode(const CNodePtr &cnode, const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &inputs,
+                  const abstract::AbstractBasePtr &abstract, const std::string &name);
+
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_COMMON_NODE_UTIL_H_
