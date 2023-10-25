@@ -46,7 +46,7 @@ T Sign(T num) {
 template <typename T>
 uint32_t RangeKernel::RangeTask() {
   if (io_addrs_.size() != kAddressSize) {
-    AICPU_LOGE("RangeKernel's address is invalid");
+    CUST_AICPU_LOGE(workspace_info_, "RangeKernel's address is invalid");
     return kAicpuKernelStateFailed;
   }
   auto start = reinterpret_cast<T *>(io_addrs_[kDim0])[0];

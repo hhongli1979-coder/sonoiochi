@@ -30,7 +30,7 @@ namespace dataset {
 uint32_t FlattenKernel::DoCompute() {
   size_t type_size = GetDataTypeSize(matrix_info_.matrix_type);
   if (type_size < 1) {
-    AICPU_LOGE("don't support input tensor types");
+    CUST_AICPU_LOGE(workspace_info_, "don't support input tensor types");
     return kAicpuKernelStateFailed;
   }
   int ret = memcpy_s(reinterpret_cast<void *>(io_addrs_[1]), input_size_ * type_size,
@@ -42,7 +42,7 @@ uint32_t FlattenKernel::DoCompute() {
 }
 
 uint32_t FlattenKernel::ParseKernelParam() {
-  AICPU_LOGI("aicpu FlattenKernel");
+  CUST_AICPU_LOGI(workspace_info_, "aicpu FlattenKernel");
 
   aicpuops::Tensor input_tensor = node_def_.inputs(0);
   aicpuops::TensorShape input_shape = input_tensor.tensor_shape();

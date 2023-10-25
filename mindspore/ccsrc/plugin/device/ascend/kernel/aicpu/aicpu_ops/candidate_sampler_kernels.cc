@@ -42,11 +42,11 @@ uint32_t CandidateSamplerKernel::ParseKernelParam() {
   }
 
   if (x_shape_.size() != 2) {
-    AICPU_LOGE("true_classes must be a matrix");
+    CUST_AICPU_LOGE(workspace_info_, "true_classes must be a matrix");
     return kAicpuKernelStateFailed;
   }
   if (x_shape_[1] != num_true_) {
-    AICPU_LOGE(
+    CUST_AICPU_LOGE(workspace_info_, 
       "true_classes must have "
       "num_true columns, expected: ",
       x_shape_[1], " was: ", num_true_);
@@ -55,7 +55,7 @@ uint32_t CandidateSamplerKernel::ParseKernelParam() {
 
   batch_size_ = x_shape.dim(0).size();
   if (x_dtype_ != ::aicpuops::DataType::MS_INT64 && x_dtype_ != ::aicpuops::DataType::MS_INT32) {
-    AICPU_LOGE("invalid type of x_dtype_: %d", x_dtype_);
+    CUST_AICPU_LOGE(workspace_info_, "invalid type of x_dtype_: %d", x_dtype_);
     return kAicpuKernelStateFailed;
   }
 
@@ -63,7 +63,7 @@ uint32_t CandidateSamplerKernel::ParseKernelParam() {
   ::aicpuops::Tensor true_expected_count_tensor = node_def_.outputs(1);
   true_expected_count_dtype_ = static_cast<::aicpuops::DataType>(true_expected_count_tensor.tensor_type());
   if (true_expected_count_dtype_ != ::aicpuops::DataType::MS_FLOAT32) {
-    AICPU_LOGE("invalid type of true_expected_count_dtype_: %d", true_expected_count_dtype_);
+    CUST_AICPU_LOGE(workspace_info_, "invalid type of true_expected_count_dtype_: %d", true_expected_count_dtype_);
     return kAicpuKernelStateFailed;
   }
   return kAicpuKernelStateSucess;
@@ -94,7 +94,7 @@ uint32_t CandidateSamplerKernel::DoComputeForEachType() {
   set_sampler(new RangeSamplerType(range_max_));
 
   if (unique_ && num_sampled_ > sampler_->range()) {
-    AICPU_LOGE("For AICPU ops ", kernel_name_, ", the sampler's range is too small.");
+    CUST_AICPU_LOGE(workspace_info_, "For AICPU ops ", kernel_name_, ", the sampler's range is too small.");
     return kAicpuKernelStateFailed;
   }
 
@@ -113,7 +113,7 @@ uint32_t CandidateSamplerKernel::DoComputeForEachType() {
     memcpy_s(reinterpret_cast<void *>(io_addrs_[5]), num_sampled_ * sizeof(float),
              reinterpret_cast<void *>(&sampled_expected_count.front()), sampled_expected_count.size() * sizeof(float));
   if (ret1 < 0 || ret2 < 0 || ret3 < 0) {
-    AICPU_LOGE("memcpy_s failed!");
+    CUST_AICPU_LOGE(workspace_info_, "memcpy_s failed!");
     return kAicpuKernelStateFailed;
   }
 
@@ -132,7 +132,7 @@ uint32_t CandidateSamplerKernel::CandidateSamplerCompute() {
       break;
     }
     default: {
-      AICPU_LOGE("CandidateSampler op doesn't support input tensor types.");
+      CUST_AICPU_LOGE(workspace_info_, "CandidateSampler op doesn't support input tensor types.");
       return kAicpuKernelStateFailed;
     }
   }
