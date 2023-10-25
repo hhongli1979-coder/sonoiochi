@@ -34,6 +34,10 @@ void DoFuncImplInferAndCompare(const std::string &prim_name, const abstract::Abs
   auto prim = std::make_shared<Primitive>(prim_name);
   auto inferred_shape = infer_impl->InferShape(prim, input_args);
   auto inferred_type = infer_impl->InferType(prim, input_args);
+  std::cout << "inferred_shape: "  << inferred_shape->ToString() << std::endl;
+  std::cout << "expect_shape: "  << expect_shape->ToString() << std::endl;
+  std::cout << "inferred_type: "  << inferred_type->ToString() << std::endl;
+  std::cout << "expect_type: "  << expect_type->ToString() << std::endl;
   ShapeCompare(inferred_shape, expect_shape);
   TypeCompare(inferred_type, expect_type);
 }

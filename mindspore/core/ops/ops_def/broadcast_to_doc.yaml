@@ -1,0 +1,31 @@
+broadcast_to:
+    description: |
+        Broadcasts input tensor to a given shape.
+
+            Args:
+                - **input_x** (Tensor) - The input tensor of any dimension.
+                - **shape** (tuple) - The target shape to broadcast. Can be fully specified, or have -1 in one position
+                  where it will be substituted by the input tensor's shape in that position, see example.
+
+            Returns:
+                Tensor, with the given `shape` and the same data type as `input_x`.
+
+            Supported Platforms:
+                ``Ascend`` ``GPU`` ``CPU``
+
+            Examples:
+                >>> import numpy as np
+                >>> from mindspore import Tensor, ops
+                >>> shape = (2, 3)
+                >>> x = Tensor(np.array([1, 2, 3]).astype(np.float32))
+                >>> output = ops.broadcast_to(x, shape)
+                >>> print(output)
+                [[1. 2. 3.]
+                 [1. 2. 3.]]
+                >>>
+                >>> shape = (-1, 2)
+                >>> x = Tensor(np.array([[1], [2]]).astype(np.float32))
+                >>> output = ops.broadcast_to(shape=shape)(x)
+                >>> print(output)
+                [[1. 1.]
+                 [2. 2.]]
