@@ -21,7 +21,7 @@ from mindspore.ops import functional as F
 from mindspore.ops.operations import _sequence_ops as seq
 from mindspore.ops.primitive import Primitive
 
-zeros_like_leaf = base.MultitypeFuncGraph('zeros_like_leaf', True)
+zeros_like_leaf = base.MultitypeFuncGraph('zeros_like', True)
 """
 `zeros_like_leaf` is a metafuncgraph object which will generate a tensor filled with one according to its input type
 using ".register" decorator.

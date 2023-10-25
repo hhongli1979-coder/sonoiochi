@@ -179,3 +179,13 @@ def _tensor_div_list(x, y):
     """
     y = utils.sequence_to_tensor(y, x.dtype)
     return F.tensor_div(x, y)
+
+
+def default_div(x, y):
+    """
+    Default function for div.
+   """
+    return x / y
+
+
+div.default_func = default_div

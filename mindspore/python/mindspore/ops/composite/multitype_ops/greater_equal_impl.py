@@ -101,3 +101,13 @@ def _greater_equal_list(x, y):
        bool, if x >= y return true in python logic, x < y return false.
    """
     return list_greater_equal()(x, y)
+
+
+def default_greater_equal(x, y):
+    """
+    Default function for greater equal.
+   """
+    return x >= y
+
+
+greater_equal.default_func = default_greater_equal
