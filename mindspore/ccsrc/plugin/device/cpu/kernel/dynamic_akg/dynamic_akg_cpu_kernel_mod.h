@@ -22,6 +22,8 @@
 #include <map>
 #include <utility>
 #include <unordered_map>
+
+#include "kernel/graph_kernel/dynamic_infer_mod.h"
 #include "plugin/device/cpu/kernel/akg/akg_cpu_kernel_manager.h"
 #include "plugin/device/cpu/kernel/cpu_kernel_mod.h"
 
@@ -37,11 +39,14 @@ class DynamicAkgCpuKernelManager : public AkgCpuKernelManagerAbs {
                                 std::string *fn_kernel) const override;
 };
 using DynamicAkgCpuKernelManagerPtr = std::shared_ptr<DynamicAkgCpuKernelManager>;
-class DynamicAkgCpuKernelMod : public CpuKernelMod {
+class DynamicAkgCpuKernelMod : public CpuKernelMod, public DynamicInferMod {
  public:
   explicit DynamicAkgCpuKernelMod(const std::string &kernel_name);
   explicit DynamicAkgCpuKernelMod(const KernelPackPtr &kernel_pack);
   ~DynamicAkgCpuKernelMod() = default;
+
+  DynamicInferStatus InferShape(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
+                                const AbstractBasePtrList &inputs_abs) override;
 
   bool Init(const BaseOperatorPtr & /* base_operator */, const std::vector<KernelTensorPtr> &inputs,
             const std::vector<KernelTensorPtr> &outputs) override;

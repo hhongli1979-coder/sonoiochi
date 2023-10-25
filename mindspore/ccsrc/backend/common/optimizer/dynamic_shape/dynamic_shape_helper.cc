@@ -34,7 +34,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 #include "include/common/profiler.h"
-#include "backend/common/graph_kernel/symbol_engine/symbol_engine.h"
+#include "kernel/graph_kernel/dynamic_infer_mod.h"
 
 namespace mindspore {
 namespace opt::dynamic_shape {
@@ -393,43 +393,10 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
   return new_abs;
 }
 
-bool InferShapeForGraphWithSymbolEngine(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
-                                        const AbstractBasePtrList &args_spec_list) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto output = func_graph->output();
-  auto symbol_engine = GetValue<SymbolEnginePtr>(func_graph->get_attr(kAttrSymbolEngine));
-  if (!symbol_engine->Infer(args_spec_list)) {
-    MS_LOG(INFO) << "Infer failed by symbol engine. node " << cnode->fullname_with_scope();
-    return false;
-  }
-  auto out_shapes = symbol_engine->QueryShape(output);
-  BaseShapePtr abs_shape = nullptr;
-  if (out_shapes.size() == 1) {
-    abs_shape = std::make_shared<abstract::Shape>(out_shapes[0]);
-  } else {
-    abstract::BaseShapePtrList shape_list;
-    shape_list.reserve(out_shapes.size());
-    (void)std::transform(out_shapes.cbegin(), out_shapes.cend(), std::back_insert_iterator(shape_list),
-                         [](const ShapeVector &s) { return std::make_shared<abstract::Shape>(s); });
-    abs_shape = std::make_shared<abstract::TupleShape>(shape_list);
-  }
-  auto output_abs = output->abstract();
-  output_abs->set_shape(abs_shape);
-  cnode->set_abstract(output_abs);
-  return true;
-}
-
 void InferShapeForGraph(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
                         const AbstractBasePtrList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(cnode);
-  if (func_graph->has_attr(kAttrSymbolEngine)) {
-    MS_LOG(DEBUG) << "SymbolEngine is found in funcgraph " << func_graph->ToString();
-    if (InferShapeForGraphWithSymbolEngine(cnode, func_graph, args_spec_list)) {
-      return;
-    }
-  }
   MS_LOG(DEBUG) << "InferShape by primitive for funcgraph " << func_graph->ToString();
   if (args_spec_list.size() != func_graph->parameters().size()) {
     MS_LOG(EXCEPTION)
@@ -524,7 +491,6 @@ void InferShapeForPrimitive(const CNodePtr &cnode, const PrimitivePtr &primitive
     }
   }
 }
-
 void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *depend_tensor_map, void *args) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(depend_tensor_map);
@@ -599,7 +565,15 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
     (void)primitive->AddAttr(kAttrListStartIndex, MakeValue(list_start_index));
     InferShapeForPrimitive(cnode, primitive, args_spec_list, has_py_execute_data);
   } else if (auto func_graph = GetValueNode<FuncGraphPtr>(inputs[0])) {
-    InferShapeForGraph(cnode, func_graph, args_spec_list);
+    auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+    auto dynamic_infer_mod = dynamic_cast<kernel::DynamicInferMod *>(kernel_mod);
+    MS_EXCEPTION_IF_NULL(dynamic_infer_mod);
+    auto status = dynamic_infer_mod->InferShape(cnode, func_graph, args_spec_list);
+    if (status == kernel::DynamicInferStatus::kSymbolEngineFailure) {
+      InferShapeForGraph(cnode, func_graph, args_spec_list);
+    } else if (status == kernel::DynamicInferStatus::kUnexpectedError) {
+      MS_LOG(EXCEPTION) << "Infershape for graph kernel: " << cnode->fullname_with_scope() << " failed";
+    }
   } else {
     MS_LOG(EXCEPTION) << "The first input of the cnode should be either a primitive or a function graph, but get: "
                       << inputs[0]->fullname_with_scope();

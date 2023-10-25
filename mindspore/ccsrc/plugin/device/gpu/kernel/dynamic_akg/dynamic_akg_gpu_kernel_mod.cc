@@ -15,10 +15,14 @@
  */
 
 #include "plugin/device/gpu/kernel/dynamic_akg/dynamic_akg_gpu_kernel_mod.h"
+
 #include <fstream>
 #include <algorithm>
 #include <map>
+
 #include "nlohmann/json.hpp"
+#include "backend/common/graph_kernel/symbol_engine/symbol_engine.h"
+#include "ir/func_graph.h"
 #include "utils/ms_utils.h"
 #include "kernel/framework_utils.h"
 #include "mindspore/ccsrc/include/common/debug/common.h"
@@ -114,6 +118,32 @@ CUresult DynamicAkgGpuKernelManager::GetFunction(const KernelPackPtr &kernel_pac
   }
   infotable_[fn] = std::make_shared<GpuKernelMeta>(*func, module, *thread_info);
   return result;
+}
+
+DynamicInferStatus DynamicAkgGpuKernelMod::InferShape(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
+                                                      const AbstractBasePtrList &inputs_abs) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto output = func_graph->output();
+  auto symbol_engine = GetValue<SymbolEnginePtr>(func_graph->get_attr(kAttrSymbolEngine));
+  MS_EXCEPTION_IF_NULL(symbol_engine);
+  if (!symbol_engine->Infer(inputs_abs)) {
+    MS_LOG(WARNING) << "Infer failed by symbol engine in DynamicAkgGpuKernelMod. node " << cnode->fullname_with_scope();
+    return DynamicInferStatus::kSymbolEngineFailure;
+  }
+  auto out_shapes = symbol_engine->QueryShape(output);
+  abstract::AbstractBasePtr out_abs = cnode->abstract();
+  if (out_abs->isa<abstract::AbstractTuple>()) {
+    auto &elements = out_abs->cast<abstract::AbstractTuplePtr>()->elements();
+    for (size_t i = 0; i < elements.size(); ++i) {
+      auto shape = elements[i]->GetShapeTrack()->cast<abstract::ShapePtr>();
+      shape->set_shape(out_shapes[i]);
+    }
+  } else {
+    auto shape = out_abs->GetShapeTrack()->cast<abstract::ShapePtr>();
+    shape->set_shape(out_shapes.front());
+  }
+  return DynamicInferStatus::kSuccess;
 }
 
 void DynamicAkgGpuKernelMod::InitMappingInfo() {
