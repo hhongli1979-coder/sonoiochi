@@ -1266,6 +1266,6 @@ ARITHMETIC_SELF_CPU_REGISTER(Softplus, kSoftplus);
 ARITHMETIC_SELF_CPU_REGISTER(Mish, kMish);
 ARITHMETIC_SELF_CPU_REGISTER(Sigmoid, kSigmoid);
 
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Identity, IdentityCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Identitys, IdentityCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

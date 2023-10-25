@@ -84,6 +84,6 @@ const std::vector<std::pair<KernelAttr, IdentityGpuKernelMod::KernelRunFunc>> &I
   return func_list;
 }
 
-MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, Identity, IdentityGpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeGpuKernelMod, Identitys, IdentityGpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

@@ -22,7 +22,7 @@ from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 from mindspore.ops.operations._pyfunc_registry import add_pyfunc
 from mindspore._c_expression import typing
-from mindspore.ops.operations.array_ops import Identity
+from mindspore.ops.auto_generate import Identitys
 from mindspore.ops._primitive_cache import _get_cache_prim
 from ..auto_generate import Assign
 
@@ -48,7 +48,7 @@ class Load(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['ref', 'u'], outputs=['output'])
 
     def __call__(self, *args):
-        return _get_cache_prim(Identity)()(args[0])
+        return _get_cache_prim(Identitys)()(args[0])
 
     def check_dtype(self, variable):
         if variable != mstype.type_refkey:
