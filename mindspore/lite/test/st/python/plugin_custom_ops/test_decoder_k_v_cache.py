@@ -32,8 +32,10 @@ class DecoderKVCacheNet(nn.Cell):
     """
     def __init__(self):
         super().__init__()
+        self.add = ops.Add()
         self.concat_dim0 = ops.Concat(axis=0)
         self.decoder_k_v_cache = DecoderKVCache()
+        self.seq_len_axis = [2, 0, 0, 0]
 
     def construct(self, cache, update, valid_seq_len, batch_index, seq_len_axis, new_max_seq_len, cur_max_seq_len):
         pad_tensor = ops.zeros((3), mstype.int64)
@@ -41,9 +43,10 @@ class DecoderKVCacheNet(nn.Cell):
         seq_len_axis_pad = self.concat_dim0((seq_len_axis, pad_tensor))
         new_max_seq_len_pad = self.concat_dim0((new_max_seq_len, pad_tensor))
         cur_max_seq_len_pad = self.concat_dim0((cur_max_seq_len, pad_tensor))
-        out = self.decoder_k_v_cache(cache, update, valid_seq_len, batch_index_pad, seq_len_axis_pad,
+        out = self.decoder_k_v_cache(cache, update, valid_seq_len, batch_index_pad, self.seq_len_axis,
                                      new_max_seq_len_pad, cur_max_seq_len_pad)
-        return out
+        add_out = self.add(cache, 1)
+        return add_out
 
 
 def  np_inference(cache, update, valid_seq_len):
@@ -54,19 +57,19 @@ def  np_inference(cache, update, valid_seq_len):
     for b in range(cache.shape[0]):
         bs_idx = valid_seq_len[b]
         ans[b, :, bs_idx, :] = update[b, :, 0, :]
-    return ans
+    return ans + 1
 
 
 def create_numpy_inputs():
     """
     create inputs
     """
-    cache = np.random.rand(4, 2, 8, 2).astype(np.float16)
-    update = np.random.rand(4, 2, 1, 2).astype(np.float16)
-    valid_seq_len = np.array([3, 5, 2, 4]).astype(np.int64)
+    cache = np.random.rand(4, 1, 4, 32).astype(np.float16)
+    update = np.random.rand(4, 1, 1, 32).astype(np.float16)
+    valid_seq_len = np.array([0, 1, 2, 3]).astype(np.int64)
     batch_index = np.array([1]).astype(np.int64)
     seq_len_axis = np.array([2]).astype(np.int64)
-    new_max_seq_len = np.array([1]).astype(np.int64)
+    new_max_seq_len = np.array([4]).astype(np.int64)
     cur_max_seq_len = np.array([1]).astype(np.int64)
     return (cache, update, valid_seq_len, batch_index, seq_len_axis, new_max_seq_len, cur_max_seq_len)
 
@@ -87,19 +90,17 @@ def create_ms_inputs():
             ms_new_max_seq_len, ms_cur_max_seq_len)
 
 
-def create_np_inputs():
+def create_np_inputs(cache, update, valid_seq_len):
     """
     create_np_inputs
     """
-    cache, update, valid_seq_len, _, _, _ = create_numpy_inputs()
     return (cache, update, valid_seq_len)
 
 
-def create_lite_inputs():
+def create_lite_inputs(cache, update, valid_seq_len, batch_index, seq_len_axis, new_max_seq_len, cur_max_seq_len):
     """
     create_lite_inputs
     """
-    cache, update, valid_seq_len, batch_index, seq_len_axis, new_max_seq_len, cur_max_seq_len = create_numpy_inputs()
     cache = mslite.Tensor(cache)
     update = mslite.Tensor(update)
     valid_seq_len = mslite.Tensor(valid_seq_len)
@@ -114,6 +115,8 @@ def inference_decoder_k_v_cache(mindir_model):
     """
     inference model
     """
+    cache, update, valid_seq_len, batch_index, seq_len_axis, new_max_seq_len, cur_max_seq_len = create_numpy_inputs()
+
     lite_ctx1 = mslite.Context()
     lite_ctx1.target = ["ascend"]
     lite_ctx1.ascend.device_id = 1
@@ -122,10 +125,11 @@ def inference_decoder_k_v_cache(mindir_model):
     model = mslite.Model()
     model.build_from_file(mindir_model, mslite.ModelType.MINDIR, lite_ctx1, "", {})
 
-    input_lists = list(create_lite_inputs())
+    input_lists = list(create_lite_inputs(cache, update, valid_seq_len, batch_index, seq_len_axis,
+                                          new_max_seq_len, cur_max_seq_len))
     mslite_output = model.predict(input_lists)
 
-    np_cache, np_update, np_valid_seq_len = create_np_inputs()
+    np_cache, np_update, np_valid_seq_len = create_np_inputs(cache, update, valid_seq_len)
     expect_output = np_inference(np_cache, np_update, np_valid_seq_len)
     assert (mslite_output[0].get_data_to_numpy() == expect_output).all()
 

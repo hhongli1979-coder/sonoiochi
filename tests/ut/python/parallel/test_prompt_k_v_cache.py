@@ -41,7 +41,7 @@ def test_prompt_k_v_cache_net():
     """
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy = ((4, 1, 1, 1,), (4, 1, 1, 1,), (4,), (1,), (1,), (1,), (1,))
-    padding_mode="right"
+    padding_mode = "right"
     net = PromptKVCacheNet(padding_mode, strategy)
     cache = Parameter(Tensor(np.ones([4, 40, 1024, 128]), dtype=ms.float16), "cache")
     update = Parameter(Tensor(np.ones([4, 40, 1, 128]), dtype=ms.float16), "update")

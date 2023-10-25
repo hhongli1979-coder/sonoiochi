@@ -32,6 +32,8 @@ class PromptKVCacheNet(nn.Cell):
     """
     def __init__(self, padding_mode):
         super().__init__()
+        self.sub = ops.Sub()
+        self.add = ops.Add()
         self.concat_dim0 = ops.Concat(axis=0)
         self.prompt_k_v_cache = PromptKVCache(padding_mode)
 
@@ -43,7 +45,9 @@ class PromptKVCacheNet(nn.Cell):
         cur_max_seq_len_pad = self.concat_dim0((cur_max_seq_len, pad_tensor))
         out = self.prompt_k_v_cache(cache, update, valid_seq_len, batch_index_pad, seq_len_axis_pad,
                                     new_max_seq_len_pad, cur_max_seq_len_pad)
-        return out
+        add_out = self.add(cache, 1)
+        sub_out = self.sub(add_out, 1)
+        return sub_out
 
 
 def  np_inference(cache, update, valid_seq_len):
@@ -61,12 +65,12 @@ def create_numpy_inputs():
     """
     create inputs
     """
-    cache = np.random.rand(4, 2, 8, 2).astype(np.float16)
-    update = np.random.rand(4, 2, 1, 2).astype(np.float16)
-    valid_seq_len = np.array([3, 5, 2, 4]).astype(np.int64)
+    cache = np.random.rand(4, 1, 4, 32).astype(np.float16)
+    update = np.random.rand(4, 1, 1, 32).astype(np.float16)
+    valid_seq_len = np.array([0, 1, 2, 3]).astype(np.int64)
     batch_index = np.array([1]).astype(np.int64)
     seq_len_axis = np.array([2]).astype(np.int64)
-    new_max_seq_len = np.array([1]).astype(np.int64)
+    new_max_seq_len = np.array([4]).astype(np.int64)
     cur_max_seq_len = np.array([1]).astype(np.int64)
     return (cache, update, valid_seq_len, batch_index, seq_len_axis, new_max_seq_len, cur_max_seq_len)
 
@@ -87,19 +91,17 @@ def create_ms_inputs():
             ms_new_max_seq_len, ms_cur_max_seq_len)
 
 
-def create_np_inputs():
+def create_np_inputs(cache, update, valid_seq_len):
     """
     create_np_inputs
     """
-    cache, update, valid_seq_len, _, _, _ = create_numpy_inputs()
     return (cache, update, valid_seq_len)
 
 
-def create_lite_inputs():
+def create_lite_inputs(cache, update, valid_seq_len, batch_index, seq_len_axis, new_max_seq_len, cur_max_seq_len):
     """
     create_lite_inputs
     """
-    cache, update, valid_seq_len, batch_index, seq_len_axis, new_max_seq_len, cur_max_seq_len = create_numpy_inputs()
     cache = mslite.Tensor(cache)
     update = mslite.Tensor(update)
     valid_seq_len = mslite.Tensor(valid_seq_len)
@@ -114,20 +116,23 @@ def inference_prompt_k_v_cache(mindir_model):
     """
     inference model
     """
+    cache, update, valid_seq_len, batch_index, seq_len_axis, new_max_seq_len, cur_max_seq_len = create_numpy_inputs()
+
     lite_ctx1 = mslite.Context()
     lite_ctx1.target = ["ascend"]
     lite_ctx1.ascend.device_id = 1
     lite_ctx1.ascend.provider = "ge"
 
+    input_lists = list(create_lite_inputs(cache, update, valid_seq_len, batch_index, seq_len_axis,
+                                          new_max_seq_len, cur_max_seq_len))
     model = mslite.Model()
     model.build_from_file(mindir_model, mslite.ModelType.MINDIR, lite_ctx1, "", {})
 
-    input_lists = list(create_lite_inputs())
     mslite_output = model.predict(input_lists)
 
-    np_cache, np_update, np_valid_seq_len = create_np_inputs()
+    np_cache, np_update, np_valid_seq_len = create_np_inputs(cache, update, valid_seq_len)
     expect_output = np_inference(np_cache, np_update, np_valid_seq_len)
-    assert (mslite_output[0].get_data_to_numpy() == expect_output).all()
+    assert np.allclose(mslite_output[0].get_data_to_numpy(), expect_output, 0.001, 0.001)
 
 
 def export_prompt_k_v_cache_model():
