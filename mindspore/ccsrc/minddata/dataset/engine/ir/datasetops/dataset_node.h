@@ -465,6 +465,9 @@ class NonMappableSourceNode : public DatasetNode {
 
   void SetSkipSteps(int64_t skip_steps) { skip_steps_ = skip_steps; }
 
+  /// \brief Num sample setter for early stop
+  virtual void SetNumSamples(int64_t num_samples) = 0;
+
  protected:
   int64_t skip_steps_ = 0;
 };

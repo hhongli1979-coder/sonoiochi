@@ -90,6 +90,10 @@ class MindDataNode : public MappableSourceNode {
   /// \return SamplerObj of the current node
   std::shared_ptr<SamplerObj> Sampler() override { return sampler_; }
 
+  /// \brief Origin Sampler getter, since sampler_ is not contructed until Build
+  /// \return SamplerObj of the current node
+  std::shared_ptr<SamplerObj> OriSampler() { return input_sampler_; }
+
   /// \brief Sampler setter
   void SetSampler(std::shared_ptr<SamplerObj> sampler) override { sampler_ = sampler; }
 

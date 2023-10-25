@@ -79,6 +79,9 @@ class PennTreebankNode : public NonMappableSourceNode {
   ShuffleMode Shuffle() const { return shuffle_; }
   const std::string &Usage() const { return usage_; }
 
+  /// \brief Sample setter
+  void SetNumSamples(int64_t num_samples) override { num_samples_ = num_samples; }
+
   /// \brief Get the arguments of node
   /// \param[out] out_json JSON string of all attributes
   /// \return Status of the function

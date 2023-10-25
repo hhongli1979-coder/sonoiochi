@@ -126,6 +126,9 @@ class TFRecordNode : public NonMappableSourceNode {
   int32_t NumShards() const { return num_shards_; }
   bool ShardEqualRows() const { return shard_equal_rows_; }
 
+  /// \brief Sample setter
+  void SetNumSamples(int64_t num_samples) override { num_samples_ = num_samples; }
+
   /// \brief Get the arguments of node
   /// \param[out] out_json JSON string of all attributes
   /// \return Status of the function

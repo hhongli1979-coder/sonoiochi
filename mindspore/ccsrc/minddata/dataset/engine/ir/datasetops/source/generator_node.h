@@ -103,6 +103,9 @@ class GeneratorNode : public MappableSourceNode {
   /// \brief Sampler setter
   void SetSampler(std::shared_ptr<SamplerObj> sampler) override { sampler_ = sampler; }
 
+  /// \brief length setter
+  void SetSourceLen(int64_t length) { source_len_ = length; }
+
   bool IsMappableSource() { return sampler_ != nullptr; }
 
  private:

@@ -113,6 +113,9 @@ class Multi30kNode : public NonMappableSourceNode {
   const std::string &Usage() const { return usage_; }
   const std::vector<std::string> &LanguagePair() const { return language_pair_; }
 
+  /// \brief Sample setter
+  void SetNumSamples(int64_t num_samples) override { num_samples_ = num_samples; }
+
   /// \brief Generate a list of read file names according to usage.
   /// \param[in] usage Part of dataset of Multi30k.
   /// \param[in] dataset_dir Path to the root directory that contains the dataset.
