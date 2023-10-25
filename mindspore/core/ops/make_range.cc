@@ -51,7 +51,7 @@ bool CheckMakeRangeInput(const std::vector<AbstractBasePtr> &input_args, const s
     auto element = input_args[i];
     MS_EXCEPTION_IF_NULL(element);
     auto element_type = element->GetType();
-    if (element->GetValue() == kValueAny) {
+    if (element->GetValue()->ContainsValueAny()) {
       return true;
     }
   }
