@@ -1,0 +1,12 @@
+#operator broadcast_to
+broadcast_to:
+    args:
+        input_x:
+            dtype: tensor
+        shape:
+            dtype: tuple[int]
+    returns:
+        output:
+            dtype: tensor
+    function:
+        name: broadcast_to_
