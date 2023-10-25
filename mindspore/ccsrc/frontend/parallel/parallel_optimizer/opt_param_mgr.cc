@@ -32,6 +32,9 @@ class OptParamMgrImpl : public OptParamMgr {
   virtual ~OptParamMgrImpl() = default;
   std::string ShardOptGroup(const AnfNodePtr &parameter, TensorLayout *const tensor_layout,
                             const OperatorInfoPtr &distribute_operator) const override {
+    MS_EXCEPTION_IF_NULL(parameter);
+    MS_EXCEPTION_IF_NULL(tensor_layout);
+    MS_EXCEPTION_IF_NULL(distribute_operator);
     if (!SplitParam(parameter)) {
       return "";
     }
@@ -93,6 +96,7 @@ class OptParamMgrImpl : public OptParamMgr {
   }
 
   bool SplitParam(const AnfNodePtr &parameter) const {
+    MS_EXCEPTION_IF_NULL(parameter);
     if (!ParallelContext::GetInstance()->enable_parallel_optimizer()) {
       MS_LOG(INFO) << "Parallel optimizer: feature is not enabled. Skipped.";
       return false;
@@ -131,8 +135,8 @@ class OptParamMgrImpl : public OptParamMgr {
   }
 
   FuncGraphPtr root_;
-  size_t DEFAULT_VAL = 64;  // unit: KB
-  size_t KB_SIZE = 1024;
+  const size_t DEFAULT_VAL = 64;  // unit: KB
+  const size_t KB_SIZE = 1024;
 };
 
 std::unique_ptr<OptParamMgr> createOptParamMgr(const FuncGraphPtr &root) {

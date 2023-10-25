@@ -493,6 +493,7 @@ void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &ten
 }
 
 void SliceTensorObj(const ParameterPtr &parameter, const TensorLayoutPtr &tensor_layout, size_t rank_id) {
+  MS_EXCEPTION_IF_NULL(parameter);
   auto param = parameter->default_param();
   MS_EXCEPTION_IF_NULL(param);
   auto p_tensor = param->cast<tensor::TensorPtr>();
@@ -1469,6 +1470,9 @@ static std::shared_ptr<TensorLayout> GenerateTensorLayoutForParamReshapeWithStra
   MS_EXCEPTION_IF_ZERO("dev_num", dev_num);
 
   Shapes inputs_shape = GetNodeShape(node);
+  if (inputs_shape.empty()) {
+    MS_EXCEPTION(ValueError) << "For the node " << node->DebugString() << "Inputs shape is empty";
+  }
   Shape param_shape = inputs_shape[0];
 
   Shape param_dev_matrix_shape(input_stra.size() + 1, 0);
