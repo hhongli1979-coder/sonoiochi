@@ -120,6 +120,14 @@ class LLMRole(Enum):
     Decoder = 1
 
 
+class LLMFetchKVCacheTMOut(RuntimeError):
+    pass
+
+
+class LLMWaitProcessTMOut(RuntimeError):
+    pass
+
+
 class LLMEngine:
     """
     The `LLMEngine` class defines a MindSpore Lite's LLMEngine, used to load and manage Large Language Mode,
@@ -234,7 +242,12 @@ class LLMEngine:
             # pylint: disable=protected-access
             _inputs.append(element._tensor)
         # pylint: disable=protected-access
-        outputs = self.engine_.predict(llm_req.llm_request_, _inputs)
+        outputs, status = self.engine_.predict(llm_req.llm_request_, _inputs)
+        status_code = status.StatusCode()
+        if status_code == "kLiteLLMWaitProcessTMOut":
+            raise LLMWaitProcessTMOut("Wait to be processed failed")
+        if status_code == "kLiteLLMFetchKVCacheTMOut":
+            raise LLMFetchKVCacheTMOut("Fetch kv cache time out")
         if not outputs:
             raise RuntimeError(f"predict failed!")
         predict_outputs = []
