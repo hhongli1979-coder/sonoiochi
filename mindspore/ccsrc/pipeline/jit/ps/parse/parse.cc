@@ -435,6 +435,47 @@ bool CheckMiddleGraphOutputPyInterpret(
 
   return false;
 }
+
+size_t GetSubStrNum(const string &script_text, const string &sub) {
+  size_t count = 0;
+  size_t pos = script_text.find(sub);
+  while (pos != string::npos) {
+    count++;
+    pos = script_text.find(sub, pos + 1);
+  }
+  return count;
+}
+
+std::string UpdateString(const string &str) {
+  string temp = "";
+  std::string new_string = "";
+  for (size_t i = 0; i < str.length(); i++) {
+    if (str[i] != '\n') {
+      temp += str[i];
+    } else {
+      if (temp[temp.length() - 1] != '\\') {
+        temp += "+\\";
+      }
+      auto pos = temp.find_first_not_of(" ");
+      temp = temp.substr(pos) + '\n';
+      new_string += temp;
+      temp = "";
+    }
+  }
+  auto pos = temp.find_first_not_of(" ");
+  new_string += temp.substr(pos);
+  return new_string;
+}
+
+string ProcessIndentationInScript(const string &script_text) {
+  const size_t f_string_num = 2;
+  size_t num1 = GetSubStrNum(script_text, "f'");
+  size_t num2 = GetSubStrNum(script_text, "f\"");
+  if (script_text.find("\n") == string::npos || num1 + num2 < f_string_num) {
+    return script_text;
+  }
+  return UpdateString(script_text);
+}
 }  // namespace
 
 // Transform tail call to parallel call.
@@ -784,7 +825,8 @@ FunctionBlockPtr Parser::ParseLambdaFunction(const py::object &node, const Funct
   MS_EXCEPTION_IF_NULL(ast_);
   ScopePtr scope = GetScopeForParseFunction();
   ScopeGuard scope_guard(scope);
-  TraceGuard trace_guard(std::make_shared<TraceParse>(std::make_shared<DebugInfo>(GetLocation(node))));
+  auto node_location = GetLocation(node);
+  TraceGuard trace_guard(std::make_shared<TraceParse>(std::make_shared<DebugInfo>(node_location)));
   FunctionBlockPtr func_block = MakeFunctionBlock();
   MS_EXCEPTION_IF_NULL(func_block);
   if (block != nullptr) {
@@ -831,6 +873,13 @@ FunctionBlockPtr Parser::ParseLambdaFunction(const py::object &node, const Funct
   }
 
   GenerateArgsDefaultValueForFunction(func_block, node);
+
+  // Generate python object for lambda expression.
+  const auto &lambda_expr = node_location->expr_src();
+  py::object lambda_func_obj = python_adapter::CallPyModFn(ast_->module(), PYTHON_PARSE_GET_LAMBDA_OBJ, lambda_expr);
+  PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(lambda_func_obj, "graph python obj");
+  current_fg->set_python_obj(python_obj);
+
   return func_block;
 }
 
@@ -1686,6 +1735,59 @@ py::object Parser::GetPyObjForAstAttr(const FunctionBlockPtr &block, const py::o
                                      py::str(attr_name));
 }
 
+std::string Parser::FormatScriptForCall(const FunctionBlockPtr &block, const py::object &value_object,
+                                        const AnfNodePtr &value_node, const ArgsContext &args_context) const {
+  auto cnode = value_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &cnode_inputs = cnode->inputs();
+  std::stringstream script_buffer;
+  py::object function_ast_node = python_adapter::GetPyObjAttr(value_object, "func");
+  const auto func_text = py::cast<std::string>(ast()->GetAstNodeText(function_ast_node));
+  script_buffer << func_text << "(";
+  if (args_context.need_unpack) {
+    size_t cur_index = 1;
+    if (args_context.args_num + args_context.kwargs_num + 2 != cnode_inputs.size()) {
+      MS_LOG(INTERNAL_EXCEPTION) << "The number of args is " << args_context.args_num << " and the number of kwargs is "
+                                 << args_context.kwargs_num << ", the input number can not match the node input size "
+                                 << cnode_inputs.size();
+    }
+    for (size_t i = 0; i < args_context.args_num; ++i) {
+      cur_index += 1;
+      script_buffer << "*" << fallback::kPyExecPrefix << std::to_string(cur_index) << fallback::kUnderLine
+                    << fallback::kArgsStr << fallback::kPyExecSuffix << ", ";
+    }
+    for (size_t i = 0; i < args_context.kwargs_num; ++i) {
+      cur_index += 1;
+      script_buffer << "**" << fallback::kPyExecPrefix << std::to_string(cur_index) << fallback::kUnderLine
+                    << fallback::kKeywordArgsStr << fallback::kPyExecSuffix << ", ";
+    }
+  } else {
+    // Handle script with no unpack call.
+    py::list args_ast_list = python_adapter::GetPyObjAttr(value_object, "args");
+    if (py::len(args_ast_list) + 1 != cnode_inputs.size()) {
+      MS_LOG(INTERNAL_EXCEPTION) << "The number of input in ast is " << py::len(args_ast_list)
+                                 << " and the input number of cnode is " << cnode_inputs.size() - 1
+                                 << " the size do not match.";
+    }
+
+    for (size_t i = 0; i < py::len(args_ast_list); ++i) {
+      auto cur_node = cnode_inputs[i + 1];
+      MS_EXCEPTION_IF_NULL(cur_node);
+      auto cur_node_debug_info = cur_node->debug_info();
+      MS_EXCEPTION_IF_NULL(cur_node_debug_info);
+      auto cur_node_debug_location = cur_node_debug_info->location();
+      MS_EXCEPTION_IF_NULL(cur_node_debug_location);
+      const auto cur_arg_text = cur_node_debug_location->expr_src();
+      const auto cur_arg_unicode = fallback::ConvertRealStrToUnicodeStr(cur_arg_text, i + 1);
+      script_buffer << cur_arg_unicode << ",";
+    }
+  }
+  script_buffer << ")";
+  std::string unicode_script = script_buffer.str();
+  MS_LOG(DEBUG) << "The generated unicode script for call is: " << unicode_script;
+  return unicode_script;
+}
+
 // Process function call, eg : f1(x, y) ...
 AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Call";
@@ -1712,6 +1814,7 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
 
   auto call_cnode = GenerateAnfNodeForCall(block, call_function_node, args_context);
   UpdateInterpretForUserNode(call_cnode, call_function_node);
+  const std::string format_script = FormatScriptForCall(block, node, call_cnode, args_context);
   MS_EXCEPTION_IF_NULL(call_cnode);
   MS_LOG(DEBUG) << "call_cnode: " << call_cnode->DebugString()
                 << ", call_function_node: " << call_function_node->DebugString();
@@ -1732,7 +1835,7 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
           // Ensure the order of print
           call_cnode = fallback::ConvertCNodeToPyExecuteForPrim(call_cnode->cast<CNodePtr>(), name_id);
         } else {
-          call_cnode = HandleInterpret(block, call_cnode, node);
+          call_cnode = HandleInterpret(block, call_cnode, node, format_script);
         }
       }
       auto new_expr_src = fallback::GeneratePyInterpretScriptForCallNode(call_cnode, name_id);
@@ -1740,7 +1843,7 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
       return call_cnode;
     } else if (syntax_support != SYNTAX_SUPPORTED) {
       call_cnode->set_interpret(true);
-      call_cnode = HandleInterpret(block, call_cnode, node);
+      call_cnode = HandleInterpret(block, call_cnode, node, format_script);
       // For the unsupported type function, if the input to the function contains tensor, the return value of
       // the function should be graph node too.
       if (args_context.has_interpret_internal) {
@@ -1796,10 +1899,27 @@ void Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args
     if (arg_node == AST_SUB_TYPE_STARRED) {
       if (!args_context->group_arguments.empty()) {
         args_context->packed_arguments.push_back(GenerateMakeTuple(block, args_context->group_arguments));
+        args_context->args_num += 1;
       }
-      args_context->packed_arguments.push_back(ParseExprNode(block, python_adapter::GetPyObjAttr(args[i], "value")));
+      auto group_node = ParseExprNode(block, python_adapter::GetPyObjAttr(args[i], "value"));
+      MS_EXCEPTION_IF_NULL(group_node);
+      args_context->packed_arguments.push_back(group_node);
+      args_context->args_num += 1;
       args_context->group_arguments.clear();
       args_context->need_unpack = true;
+      if (!args_context->has_interpret_without_internal && group_node->isa<CNode>()) {
+        auto group_cnode = group_node->cast<CNodePtr>();
+        const auto &group_cnode_inputs = group_cnode->inputs();
+        for (auto input : group_cnode_inputs) {
+          MS_EXCEPTION_IF_NULL(input);
+          bool interpret_without_internal = ((input->interpret() || IsPrimitiveCNode(input, prim::kPrimPyInterpret)) &&
+                                             !input->interpret_internal_type());
+          if (interpret_without_internal) {
+            args_context->has_interpret_without_internal = true;
+            break;
+          }
+        }
+      }
     } else {
       MS_LOG(DEBUG) << "args[" << i << "]: " << py::str(args[i]);
       AnfNodePtr node = ParseExprNode(block, args[i]);
@@ -1817,6 +1937,7 @@ void Parser::ParseArgsInCall(const FunctionBlockPtr &block, const py::list &args
   }
   if (!args_context->group_arguments.empty()) {
     args_context->packed_arguments.push_back(GenerateMakeTuple(block, args_context->group_arguments));
+    args_context->args_num += 1;
   }
 }
 
@@ -1833,6 +1954,7 @@ void Parser::ParseKeywordsInCall(const FunctionBlockPtr &block, const py::object
       auto kw_value = python_adapter::GetPyObjAttr(keywords[index], "value");
       if (py::isinstance<py::none>(kw_key)) {
         args_context->packed_arguments.push_back(ParseExprNode(block, kw_value));
+        args_context->kwargs_num += 1;
       } else {
         auto kw_key_c = kw_key.cast<std::string>();
         keys.push_back(NewValueNode(kw_key_c));
@@ -1848,6 +1970,7 @@ void Parser::ParseKeywordsInCall(const FunctionBlockPtr &block, const py::object
       std::vector<AnfNodePtr> make_dict_nodes = {make_dict_op, keys_tuple, values_tuple};
       MS_EXCEPTION_IF_NULL(block->func_graph());
       args_context->packed_arguments.push_back(block->func_graph()->NewCNodeInOrder(std::move(make_dict_nodes)));
+      args_context->kwargs_num += 1;
     }
   }
 }
@@ -2098,7 +2221,7 @@ AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object 
     (first_compare_node->interpret() || IsPrimitiveCNode(first_compare_node, prim::kPrimPyInterpret)) &&
     !first_compare_node->interpret_internal_type();
   if (interpret_without_internal) {
-    return HandleInterpret(block, first_compare_node, node, false);
+    return HandleInterpret(block, first_compare_node, node);
   }
   if (ops.size() == 1) {
     // For single compare, such as x < y.
@@ -2117,7 +2240,7 @@ AnfNodePtr Parser::ParseCompare(const FunctionBlockPtr &block, const py::object 
       (cur_compare_node->interpret() || IsPrimitiveCNode(cur_compare_node, prim::kPrimPyInterpret)) &&
       !cur_compare_node->interpret_internal_type();
     if (interpret_without_internal) {
-      return HandleInterpret(block, cur_compare_node, node, false);
+      return HandleInterpret(block, cur_compare_node, node);
     }
     (void)compare_nodes.emplace_back(cur_compare_node);
   }
@@ -2135,9 +2258,9 @@ AnfNodePtr Parser::ParseSingleCompare(const FunctionBlockPtr &block, const py::o
   MS_LOG(DEBUG) << "Process ast Compare with single comparators";
 
   AnfNodePtr left_node = ParseExprNode(block, left);
-  left_node = HandleInterpret(block, left_node, left, false);
+  left_node = HandleInterpret(block, left_node, left);
   AnfNodePtr right_node = ParseExprNode(block, right);
-  right_node = HandleInterpret(block, right_node, right, false);
+  right_node = HandleInterpret(block, right_node, right);
 
   MS_EXCEPTION_IF_NULL(block);
   const auto &ns = block->GetAstOpNameSpace(compare_op);
@@ -4009,13 +4132,40 @@ bool Parser::IsScriptInParams(const std::string &script_text, const py::dict &gl
 }
 
 AnfNodePtr Parser::HandleInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
-                                   const py::object &value_object, bool force_interpret) {
+                                   const py::object &value_object, const std::string &format_str) {
   MS_EXCEPTION_IF_NULL(value_node);
-  if (!value_node->interpret() && !force_interpret) {
+  if (!value_node->interpret()) {
     return value_node;
   }
-  const auto script_text = py::cast<std::string>(ast()->GetAstNodeText(value_object));
-  return MakeInterpretNode(block, value_node, script_text);
+  if (format_str == "") {
+    const auto script_text = py::cast<std::string>(ast()->GetAstNodeText(value_object));
+    return MakeInterpretNode(block, value_node, script_text);
+  }
+  return MakeInterpretNodeWithUnicodeStr(block, value_node, format_str);
+}
+
+AnfNodePtr Parser::MakeInterpretNodeWithUnicodeStr(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
+                                                   const std::string &format_str) {
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto cnode = value_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  std::shared_ptr<AnfNodePtrList> filter_keys = std::make_shared<AnfNodePtrList>();
+  std::shared_ptr<AnfNodePtrList> filter_values = std::make_shared<AnfNodePtrList>();
+  const auto &input_nodes = cnode->inputs();
+  const auto &new_format_str = ProcessIndentationInScript(format_str);
+  const auto &input_unicode_list = fallback::GetPyExecuteInputFromUnicodeStr(new_format_str);
+  for (const auto &input_unicode : input_unicode_list) {
+    int index = fallback::GetFormatStrIndex(input_unicode);
+    if (index >= SizeToInt(input_nodes.size())) {
+      MS_LOG(INTERNAL_EXCEPTION) << "When building inetrpret node, index out of range. Current index: " << index
+                                 << ", node inputs size: " << input_nodes.size();
+    }
+    (void)filter_keys->emplace_back(NewValueNode(input_unicode));
+    auto cur_input = input_nodes[index];
+    auto new_cur_input = fallback::ConvertNodeOfCallableObject(block->func_graph(), cur_input, input_unicode);
+    (void)filter_values->emplace_back(new_cur_input);
+  }
+  return MakeInterpret(block, value_node, filter_keys, filter_values, new_format_str);
 }
 
 AnfNodePtr Parser::HandleCondInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
@@ -4047,94 +4197,27 @@ bool Parser::CheckNeedConvertInterpret(const FunctionBlockPtr &block, const AnfN
   return true;
 }
 
-size_t GetSubStrNum(const string &script_text, const string &sub) {
-  size_t count = 0;
-  size_t pos = script_text.find(sub);
-  while (pos != string::npos) {
-    count++;
-    pos = script_text.find(sub, pos + 1);
-  }
-  return count;
-}
-
-std::string UpdateString(const string &str) {
-  string temp = "";
-  std::string new_string = "";
-  for (size_t i = 0; i < str.length(); i++) {
-    if (str[i] != '\n') {
-      temp += str[i];
-    } else {
-      if (temp[temp.length() - 1] != '\\') {
-        temp += "+\\";
-      }
-      auto pos = temp.find_first_not_of(" ");
-      temp = temp.substr(pos) + '\n';
-      new_string += temp;
-      temp = "";
-    }
-  }
-  auto pos = temp.find_first_not_of(" ");
-  new_string += temp.substr(pos);
-  return new_string;
-}
-
-string ProcessIndentationInScript(const string &script_text) {
-  const size_t f_string_num = 2;
-  size_t num1 = GetSubStrNum(script_text, "f'");
-  size_t num2 = GetSubStrNum(script_text, "f\"");
-  if (script_text.find("\n") == string::npos || num1 + num2 < f_string_num) {
-    return script_text;
-  }
-  return UpdateString(script_text);
-}
-
-AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
-                                     const string &script_text) {
-  MS_EXCEPTION_IF_NULL(block);
-  MS_EXCEPTION_IF_NULL(value_node);
-  if (!CheckNeedConvertInterpret(block, value_node, script_text)) {
-    return value_node;
-  }
-  string new_script_text = ProcessIndentationInScript(script_text);
-
+AnfNodePtr Parser::MakeInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
+                                 const std::shared_ptr<AnfNodePtrList> &keys,
+                                 const std::shared_ptr<AnfNodePtrList> &values, const std::string &script) {
   // Prepare global parameters.
   PyObjectWrapperPtr interpreted_global_dict = std::make_shared<InterpretedObject>(block->global_py_params());
   auto global_dict_node = NewValueNode(interpreted_global_dict);
-  // Prepare local parameters. Select the needed local parameters for script.
-  auto [keys, values] = block->local_py_params();
-  std::vector<AnfNodePtr> filter_keys;
-  std::vector<AnfNodePtr> filter_values;
-  try {
-    const py::set &ids = data_converter::GetPythonScriptIdAttrs(py::str(new_script_text));
-    for (const auto &id : ids) {
-      const auto &id_str = py::str(id);
-      const auto &iter = values.find(id_str);
-      if (iter != values.end()) {
-        (void)filter_keys.emplace_back(keys[iter->first]);
-        auto &val_node = iter->second;
-        // '__py_interpret_local_value_flag__' is used by 'ConvertInterpretedObjForResolve' not to convert PyExecute.
-        val_node->set_user_data("__py_interpret_local_value_flag__", std::make_shared<bool>(true));
-        (void)filter_values.emplace_back(val_node);
-      }
-    }
-  } catch (const std::exception &e) {
-    MS_LOG(INTERNAL_EXCEPTION) << "GetPythonScriptIdAttrs failed, script: " << py::str(new_script_text) << ".\n"
-                               << e.what();
-  }
+  // Prepare local parameters.
+  const auto &local_keys = std::get<0>(block->local_py_params());
   constexpr auto self_text = "self";
-  if (keys.find(self_text) == keys.end() && new_script_text.find(self_text) != std::string::npos) {
+  if (local_keys.find(self_text) == local_keys.end() && script.find(self_text) != std::string::npos) {
     py::object self_namespace = ast()->CallParseModFunction(PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, ast()->obj());
     auto self_value = std::make_shared<InterpretedObject>(self_namespace);
-    (void)filter_keys.emplace_back(NewValueNode(MakeValue(self_text)));
-    (void)filter_values.emplace_back(NewValueNode(self_value));
+    (void)keys->emplace_back(NewValueNode(MakeValue(self_text)));
+    (void)values->emplace_back(NewValueNode(self_value));
   }
-
-  auto local_dict_node = ParseDictByKeysAndValues(block, filter_keys, filter_values);
+  auto local_dict_node = ParseDictByKeysAndValues(block, *keys, *values);
   // Update the valued node if it need interpreting.
   constexpr int recursive_level = 2;
   MS_EXCEPTION_IF_NULL(block->func_graph());
-  AnfNodePtr interpreted_node = block->MakeInterpret(new_script_text, global_dict_node, local_dict_node, value_node);
-  MS_LOG(INFO) << "[" << block->func_graph()->ToString() << "] script_text: `" << new_script_text
+  AnfNodePtr interpreted_node = block->MakeInterpret(script, global_dict_node, local_dict_node, value_node);
+  MS_LOG(INFO) << "[" << block->func_graph()->ToString() << "] script_text: `" << script
                << "`,\nvalue_node: " << value_node->DebugString(recursive_level)
                << ",\nglobal_dict_node: " << global_dict_node->ToString()
                << ",\nlocal_dict_node: " << local_dict_node->DebugString(recursive_level)
@@ -4147,6 +4230,41 @@ AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNod
                << line_info;
   InterpretNodeRecorder::GetInstance().PushPyInterpretNode(value_node);
   return interpreted_node;
+}
+
+AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
+                                     const string &script_text) {
+  MS_EXCEPTION_IF_NULL(block);
+  MS_EXCEPTION_IF_NULL(value_node);
+  if (!CheckNeedConvertInterpret(block, value_node, script_text)) {
+    return value_node;
+  }
+  const auto &new_script_text = ProcessIndentationInScript(script_text);
+  // Prepare global parameters.
+  PyObjectWrapperPtr interpreted_global_dict = std::make_shared<InterpretedObject>(block->global_py_params());
+  auto global_dict_node = NewValueNode(interpreted_global_dict);
+  // Prepare local parameters. Select the needed local parameters for script.
+  auto [keys, values] = block->local_py_params();
+  std::shared_ptr<AnfNodePtrList> filter_keys = std::make_shared<AnfNodePtrList>();
+  std::shared_ptr<AnfNodePtrList> filter_values = std::make_shared<AnfNodePtrList>();
+  try {
+    const py::set &ids = data_converter::GetPythonScriptIdAttrs(py::str(new_script_text));
+    for (const auto &id : ids) {
+      const auto &id_str = py::str(id);
+      const auto &iter = values.find(id_str);
+      if (iter != values.end()) {
+        (void)filter_keys->emplace_back(keys[iter->first]);
+        auto &val_node = iter->second;
+        // '__py_interpret_local_value_flag__' is used by 'ConvertInterpretedObjForResolve' not to convert PyExecute.
+        val_node->set_user_data("__py_interpret_local_value_flag__", std::make_shared<bool>(true));
+        (void)filter_values->emplace_back(val_node);
+      }
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(INTERNAL_EXCEPTION) << "GetPythonScriptIdAttrs failed, script: " << py::str(new_script_text) << ".\n"
+                               << e.what();
+  }
+  return MakeInterpret(block, value_node, filter_keys, filter_values, new_script_text);
 }
 
 bool Parser::IsPopOperation(const AnfNodePtr &node) const {

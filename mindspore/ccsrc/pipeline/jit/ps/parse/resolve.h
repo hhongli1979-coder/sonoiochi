@@ -207,6 +207,7 @@ bool ResolveFuncGraph(const FuncGraphPtr &func_graph, const pipeline::ResourceBa
 bool ResolveAll(const FuncGraphManagerPtr &manager);
 
 py::object GetSymbolObject(const NameSpacePtr &name_space, const SymbolPtr &symbol, const AnfNodePtr &node);
+py::object GetFuncObjectFromResolvedNode(const AnfNodePtr &node);
 bool ResolveObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, AnfNodePtr *const node);
 ValuePtr GetParameterValue(const py::object &param_obj);
 }  // namespace parse
