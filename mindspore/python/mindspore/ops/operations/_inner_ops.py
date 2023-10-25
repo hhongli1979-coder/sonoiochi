@@ -2789,3 +2789,38 @@ class MoeFFN(Primitive):
                                         "deq_scale2"],
                                 outputs=["y"])
         self.activation = activation
+
+
+class DecoderKVCache(Primitive):
+    r"""
+    DecoderKVCache ops
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('cache', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('update', dtype=sig.sig_dtype.T),
+    )
+    @prim_attr_register
+    def __init__(self):
+        """Initialize DecoderKVCache."""
+        self.init_prim_io_names(inputs=["cache", "update", "valid_seq_len", "batch_index", "seq_len_axis"
+                                        "new_max_seq_len", "cur_max_seq_len"],
+                                outputs=["out"])
+        self.add_prim_attr('side_effect_mem', True)
+
+
+class PromptKVCache(Primitive):
+    r"""
+    PromptKVCache ops
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('cache', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+        sig.make_sig('update', dtype=sig.sig_dtype.T),
+    )
+    @prim_attr_register
+    def __init__(self, padding_mode="right"):
+        """Initialize PromptKVCache."""
+        self.init_prim_io_names(inputs=["cache", "update", "valid_seq_len", "batch_index", "seq_len_axis"
+                                        "new_max_seq_len", "cur_max_seq_len"],
+                                outputs=["out"])
+        self.add_prim_attr('side_effect_mem', True)
+        self.padding_mode = padding_mode
