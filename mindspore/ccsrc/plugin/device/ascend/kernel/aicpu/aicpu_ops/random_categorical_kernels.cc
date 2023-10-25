@@ -16,7 +16,6 @@
 #include "plugin/device/ascend/kernel/aicpu/aicpu_ops/random_categorical_kernels.h"
 
 #include <memory.h>
-#include <time.h>
 #include <cfloat>
 #include <ctime>
 #include <random>
@@ -34,6 +33,8 @@ namespace aicpu {
 namespace {
 const uint32_t kCountsIndex = 3;
 const uint32_t kStatesIndex = 4;
+const int64_t kThousand = 1000;
+const int64_t kTwoNum = 2;
 }  // namespace
 uint32_t RandomCategoricalKernel::DoCompute() {
   switch (input_type_) {
@@ -89,7 +90,8 @@ uint32_t RandomCategoricalKernel::DoComputeWithOutputType(T input_type) {
 
 template <typename T, typename S>
 uint32_t RandomCategoricalKernel::DoComputeForEachType(T input_type, S output_type) {
-  clock_t start, end;
+  clock_t start;
+  clock_t end;
   start = clock();
 
   // start categorical
@@ -97,9 +99,9 @@ uint32_t RandomCategoricalKernel::DoComputeForEachType(T input_type, S output_ty
   int64_t batch_size = batch_size_;
   int num_classes = num_classes_;
   // input
-  Eigen::TensorMap<Eigen::Tensor<T, 2, Eigen::RowMajor>> input_map(reinterpret_cast<T *>(io_addrs_[0]), batch_size,
-                                                                   num_classes);
-  const auto &logits = Eigen::Tensor<T, 2, Eigen::RowMajor>(input_map);
+  Eigen::TensorMap<Eigen::Tensor<T, kTwoNum, Eigen::RowMajor>> input_map(reinterpret_cast<T *>(io_addrs_[0]),
+                                                                         batch_size, num_classes);
+  const auto &logits = Eigen::Tensor<T, kTwoNum, Eigen::RowMajor>(input_map);
   int num_samples = *reinterpret_cast<int *>(io_addrs_[1]);
   int seed = *reinterpret_cast<int *>(io_addrs_[2]);
 
@@ -153,13 +155,14 @@ uint32_t RandomCategoricalKernel::DoComputeForEachType(T input_type, S output_ty
   // end categorical
 
   end = clock();
-  AICPU_LOGI("=====compute use time %fms=====", (float)(end - start) * 1000 / CLOCKS_PER_SEC);
+  AICPU_LOGI("=====compute use time %fms=====", (float)(end - start) * kThousand / CLOCKS_PER_SEC);
 
   return kAicpuKernelStateSucess;
 }
 
 uint32_t RandomCategoricalKernel::ParseKernelParam() {
-  clock_t start, end;
+  clock_t start;
+  clock_t end;
   start = clock();
 
   // start random categorical
@@ -174,7 +177,7 @@ uint32_t RandomCategoricalKernel::ParseKernelParam() {
   // end random categorical
 
   end = clock();
-  AICPU_LOGI("=====parse use time %fms=====", (float)(end - start) * 1000 / CLOCKS_PER_SEC);
+  AICPU_LOGI("=====parse use time %fms=====", (float)(end - start) * kThousand / CLOCKS_PER_SEC);
 
   return kAicpuKernelStateSucess;
 }

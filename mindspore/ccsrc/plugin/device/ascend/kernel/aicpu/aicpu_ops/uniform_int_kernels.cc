@@ -15,8 +15,8 @@
  */
 #include "plugin/device/ascend/kernel/aicpu/aicpu_ops/uniform_int_kernels.h"
 
-#include <stdlib.h>
 #include <memory.h>
+#include <cstdlib>
 #include <cfloat>
 #include <string>
 
