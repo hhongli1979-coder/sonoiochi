@@ -265,6 +265,9 @@ class MS_CORE_API AnfNode : public Base {
   /// \param[in] interpret_internal_type Boolean.
   void set_interpret_internal_type(const bool &interpret_internal_type);
 
+  bool interpret_not_convert();
+  void set_interpret_not_convert(const bool &interpret_not_convert);
+
   SeenNum seen_{0};
   SeenNum extra_seen_{0};
 
@@ -279,7 +282,8 @@ class MS_CORE_API AnfNode : public Base {
  private:
   static constexpr size_t kInterpret = 0;
   static constexpr size_t kInterpretInternalType = 1;
-  static constexpr size_t kNumInterpretFlags = 2;
+  static constexpr size_t kInterpretNotConvert = 2;
+  static constexpr size_t kNumInterpretFlags = 3;
   static constexpr auto kKernelInfoKey = "kernel_info";
 
   ScopePtr scope_;
