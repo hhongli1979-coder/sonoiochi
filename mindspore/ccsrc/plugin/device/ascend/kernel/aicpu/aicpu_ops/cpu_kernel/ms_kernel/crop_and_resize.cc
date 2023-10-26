@@ -28,6 +28,7 @@
 #include "utils/kernel_util.h"
 #include "utils/sparse_tensor.h"
 
+namespace aicpu {
 namespace {
 const char *kCropAndResize = "CropAndResize";
 const size_t kInputNum = 4;
@@ -116,7 +117,6 @@ void BilinearV2Resize(T *input_image, float y1, float x1, float y2, float x2, in
 }
 }  // namespace
 
-namespace aicpu {
 uint32_t CropAndResizeCpuKernel::GetInputAndCheck(CpuKernelContext &ctx) {
   KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "ResizeBicubic check params failed.");
   Tensor *image = ctx.Input(0);

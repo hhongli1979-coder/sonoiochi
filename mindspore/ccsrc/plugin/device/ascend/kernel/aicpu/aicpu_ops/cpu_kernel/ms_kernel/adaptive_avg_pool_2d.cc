@@ -60,6 +60,9 @@ struct AdaptiveCalcArgs {
 }  // namespace
 
 namespace aicpu {
+
+void TestFunc() { KERNEL_LOG_ERROR("Test Func"); }
+
 template <typename SCALAR_T>
 SCALAR_T ComputeSum(int64_t span_h, int64_t span_w, SCALAR_T *in_point, const AdaptiveCalcArgs<SCALAR_T> &args) {
   SCALAR_T sum = static_cast<SCALAR_T>(0.);
@@ -102,6 +105,7 @@ void ComputeSingleThread(int64_t start, int64_t end, AdaptiveCalcArgs<SCALAR_T> 
 
 template <typename SCALAR_T>
 uint32_t AdaptiveAvgPool2dOutFrame(const CpuKernelContext &ctx, AdaptiveCalcArgs<SCALAR_T> args, int64_t num) {
+  TestFunc();
   auto shard_frame = [&](int64_t start, int64_t end) { ComputeSingleThread(start, end, args); };
   SWITCH_PARALLEL(shard_frame, args.size_d, num);
   return KERNEL_STATUS_OK;

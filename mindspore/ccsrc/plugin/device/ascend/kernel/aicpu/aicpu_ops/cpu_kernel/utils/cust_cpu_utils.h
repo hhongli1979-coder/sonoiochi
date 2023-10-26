@@ -29,6 +29,80 @@
   CustCpuKernelUtils::CustLogError(workspace_info, "[%s:%d][%s:%d]:" fmt, __FILE__, __LINE__, __FUNCTION__, __LINE__, \
                                    ##__VA_ARGS__)
 
+#define CUST_AICPU_CHK_STATUS_RET(workspace_info, expr...) \
+  do {                                                     \
+    const uint32_t status = (expr);                        \
+    if (status != kAicpuKernelStateSucess) {               \
+      return status;                                       \
+    }                                                      \
+  } while (0);
+
+#define CUST_AICPU_CHECK_NULLPTR_VOID(workspace_info, value, logText...) \
+  if (value == nullptr) {                                                \
+    CUST_AICPU_LOGE(workspace_info, logText);                            \
+    return;                                                              \
+  }
+
+#define CUST_AICPU_CHECK_FALSE(workspace_info, condition, errorCode, logText...) \
+  if (!(condition)) {                                                            \
+    CUST_AICPU_LOGE(workspace_info, logText);                                    \
+    return errorCode;                                                            \
+  }
+
+#define CUST_AICPU_CHECK_NULLPTR(workspace_info, value, errorCode, logText...) \
+  if (value == nullptr) {                                                      \
+    CUST_AICPU_LOGE(workspace_info, logText);                                  \
+    return errorCode;                                                          \
+  }
+
+#define CUST_KERNEL_LOG_DEBUG(workspace_info, fmt, ...) CUST_AICPU_LOGD(workspace_info, fmt, ##__VA_ARGS__)
+#define CUST_KERNEL_LOG_INFO(workspace_info, fmt, ...) CUST_AICPU_LOGI(workspace_info, fmt, ##__VA_ARGS__)
+#define CUST_KERNEL_LOG_WARN(workspace_info, fmt, ...) CUST_AICPU_LOGW(workspace_info, fmt, ##__VA_ARGS__)
+#define CUST_KERNEL_LOG_ERROR(workspace_info, fmt, ...) CUST_AICPU_LOGE(workspace_info, fmt, ##__VA_ARGS__)
+
+#define CUST_KERNEL_CHECK_NULLPTR_VOID(workspace_info, value, logText...) \
+  if (value == nullptr) {                                                 \
+    CUST_AICPU_LOGE(workspace_info, logText);                             \
+    return;                                                               \
+  }
+
+#define CUST_KERNEL_CHECK_FALSE(workspace_info, condition, errorCode, logText...) \
+  if (!(condition)) {                                                             \
+    CUST_AICPU_LOGE(workspace_info, logText);                                     \
+    return errorCode;                                                             \
+  }
+
+#define CUST_KERNEL_CHECK_NULLPTR(workspace_info, value, errorCode, logText...) \
+  if (value == nullptr) {                                                       \
+    CUST_AICPU_LOGE(workspace_info, logText);                                   \
+    return errorCode;                                                           \
+  }
+
+#define CUST_KERNEL_CHECK_ASSIGN_64S_MULTI(workspace_info, A, B, result, errorCode)              \
+  do {                                                                                           \
+    if ((A) != 0 && (B) != 0 && ((INT64_MAX) / (A)) <= (B)) {                                    \
+      CUST_AICPU_LOGE(workspace_info, "Integer reversed multiA: %llu * multiB: %llu", (A), (B)); \
+      return errorCode;                                                                          \
+    }                                                                                            \
+    (result) = ((A) * (B));                                                                      \
+  } while (0)
+
+#define CUST_KERNEL_CHECK_FALSE_VOID(workspace_info, condition, logText...) \
+  if (!(condition)) {                                                       \
+    CUST_AICPU_LOGE(workspace_info, logText);                               \
+    return;                                                                 \
+  }
+
+#define CUST_KERNEL_HANDLE_ERROR(workspace_info, expression, logText...) \
+  ;                                                                      \
+  do {                                                                   \
+    uint32_t ret = expression;                                           \
+    if (ret != static_cast<uint32_t>(KERNEL_STATUS_OK)) {                \
+      CUST_AICPU_LOGE(workspace_info, logText);                          \
+      return ret;                                                        \
+    }                                                                    \
+  } while (0)
+
 namespace aicpu {
 struct WorkspaceInfo {
   void *workspace_addr;
