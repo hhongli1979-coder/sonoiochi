@@ -337,6 +337,11 @@ int CondIsTrue(ValueNode *cond) {
   return ret;
 }
 
+bool isSatisfyPruneLimit(GraphJitConfig conf, int ret, Graph *graph_, ValueNode *cond) {
+  int limit_prune = conf.getIntConfig(GraphJitConfig::kMaxPruneCase);
+  return (limit_prune < 0 || limit_prune > graph_->GetPruneBranchCount()) && ret != -1 && graph_->GuardValueNode(cond);
+}
+
 bool GraphBuilder::PruneBranch(const Instr &instr) {
   int opcode = instr.op();
   int oparg = instr.arg();
@@ -346,10 +351,9 @@ bool GraphBuilder::PruneBranch(const Instr &instr) {
     return false;
   }
   ValueNode *cond = frame_.GetCondition();
-  int limit_prune = conf.getIntConfig(GraphJitConfig::kMaxPruneCase);
   int ret = CondIsTrue(cond);
 
-  if ((limit_prune < 0 || limit_prune > graph_->GetPruneBranchCount()) && ret != -1 && graph_->GuardValueNode(cond)) {
+  if (isSatisfyPruneLimit(conf, ret, graph_, cond)) {
     graph_->SetPruneBranchCount(graph_->GetPruneBranchCount() + 1);
     if (ret == 0 || ret == 1) {
       bool fall_through = (ret == 1 && opcode == POP_JUMP_IF_FALSE) || (ret == 0 && opcode == POP_JUMP_IF_TRUE);
@@ -358,7 +362,7 @@ bool GraphBuilder::PruneBranch(const Instr &instr) {
       Block *target_block = fall_through ? current_block_->GetFallBB() : current_block_->GetJumpBB();
       Block *prune_bb = fall_through ? current_block_->GetJumpBB() : current_block_->GetFallBB();
       // avoid being remove again after loop unrolling
-      if (prune_bb != nullptr) {
+      if (prune_bb != target_block && prune_bb != nullptr) {
         current_block_->RemoveEdge(prune_bb);
         graph_->GetCFG()->MarkDeadBB();
       }
