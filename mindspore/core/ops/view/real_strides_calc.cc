@@ -16,11 +16,22 @@
 #include "ops/view/real_strides_calc.h"
 #include <vector>
 #include <memory>
+#include <set>
+#include "utils/check_convert_utils.h"
 
 namespace mindspore::ops {
+constexpr size_t kRealInputsNum = 1;
 TensorStorageInfoPtrList RealCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  if (CheckInputsNull(inputs, kRealInputsNum)) {
+    MS_LOG(EXCEPTION) << "inputs num is invalid, num:" << inputs.size();
+  }
   auto tensor = inputs[0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor);
+  auto input_type = tensor->Dtype();
+  const std::set<TypePtr> all_types_with_complex = {kBool,    kInt,     kInt8,    kInt16,     kInt32,     kInt64,
+                                                    kUInt,    kUInt8,   kUInt16,  kUInt32,    kUInt64,    kFloat,
+                                                    kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+  (void)CheckAndConvertUtils::CheckTypeValid("input", input_type, all_types_with_complex, prim->name());
 
   auto old_tensor_info = GetOldTensorInfo(tensor);
   auto old_shape = old_tensor_info->old_shape;
