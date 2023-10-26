@@ -24,7 +24,9 @@
 #include <vector>
 #include "base/base.h"
 #include "frontend/operator/ops.h"
+#include "include/common/utils/python_adapter.h"
 #include "ir/anf.h"
+#include "ir/tensor.h"
 #include "ir/value.h"
 #include "ops/framework_ops.h"
 #include "ops/math_ops.h"
@@ -65,8 +67,8 @@ FuncGraphPtr FuncGraphBuilder::BuildFuncGraph(const ir::FunctionNodePtr &func, c
 FuncGraphPtr FuncGraphBuilder::BuildFuncGraph(const ir::FunctionNodePtr &func, const AnfNodePtrList &args,
                                               const AnfNodePtr &kwargs) {
   auto builder = std::make_shared<FuncGraphBuilder>(func, args, kwargs);
+  parse::Parser::UpdateTopFuncGraph(builder->func_graph_);
   auto func_graph = GetValueNode<FuncGraphPtr>(builder->Mutate(func)->cast<MindNodePtr>()->GetAnfNode());
-  parse::Parser::UpdateTopFuncGraph(func_graph);
   // clean up the relationship between the func_graph and manager
   // prevent unused node in the func_graph from being deleted when manager is destroyed.
   func_graph->manager()->Clear();
@@ -178,6 +180,25 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::FunctionNodePtr &node) {
   return std::make_shared<MindNode>(NewValueNode(func_graph_));
 }
 
+AnfNodePtr FuncGraphBuilder::ConvertListOrTupleToCNode(const py::object &obj) {
+  MS_EXCEPTION_IF_CHECK_FAIL((py::isinstance<py::list>(obj) || py::isinstance<py::tuple>(obj)),
+                             "Should be a list or tuple.");
+  auto tuple = py::cast<py::tuple>(obj);
+  auto parameter = python_adapter::GetPyObjAttr(python_adapter::GetPyModule("mindspore"), "Parameter");
+  auto prim = py::isinstance<py::list>(obj) ? prim::kPrimMakeList : prim::kPrimMakeTuple;
+  CNodePtr cnode = func_graph_->NewCNodeInOrder(prim, {});
+  for (size_t idx = 0; idx < tuple.size(); idx++) {
+    if (py::isinstance(tuple[idx], parameter)) {
+      cnode->add_input(parse::ResolveParameterObj(func_graph_, tuple[idx]));
+    } else if (py::isinstance<py::list>(tuple[idx]) || py::isinstance<py::tuple>(tuple[idx])) {
+      cnode->add_input(ConvertListOrTupleToCNode(tuple[idx]));
+    } else {
+      cnode->add_input(GraphUtils::ConvertPythonObjectToAnfNode(tuple[idx]));
+    }
+  }
+  return cnode;
+}
+
 ir::NodePtr FuncGraphBuilder::Mutate_(const ir::ValuePtr &node) {
   auto obj = node->GetValue();
   auto dict = python_adapter::GetPyObjAttr(python_adapter::GetPyModule("mindspore._extends.parse.resources"),
@@ -186,7 +207,8 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::ValuePtr &node) {
   if (special_obj != nullptr) {
     obj = py::cast<py::object>(special_obj);
   }
-  auto value = GraphUtils::ConvertPythonObjectToAnfNode(obj);
+  bool is_list_or_tuple = (py::isinstance<py::list>(obj) || py::isinstance<py::tuple>(obj));
+  auto value = is_list_or_tuple ? ConvertListOrTupleToCNode(obj) : GraphUtils::ConvertPythonObjectToAnfNode(obj);
   return std::make_shared<MindNode>(value);
 }
 
@@ -485,14 +507,10 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::CallNodePtr &node) {
                  [&](const ir::NodePtr &arg) { return GetAnfNode(arg); });
 
   if (node->GetOpCode() == CALL_FUNCTION_KW) {
-    MS_EXCEPTION_IF_CHECK_FAIL(IsValueNode<ValueTuple>(nodes.back()), "Expected tuple node.");
-    auto keys_tuple = GetValueNode<ValueTuplePtr>(nodes.back());
+    MS_EXCEPTION_IF_CHECK_FAIL(IsPrimitiveCNode(nodes.back(), prim::kPrimMakeTuple), "Expected tuple node.");
+    CNodePtr keys_cnode = nodes.back()->cast<CNodePtr>();
+    size_t args_cnt = nodes.size() - keys_cnode->size();
     nodes.pop_back();
-    AnfNodePtrList keys;
-    std::transform(keys_tuple->value().begin(), keys_tuple->value().end(), std::back_inserter(keys),
-                   [](const ValuePtr &key) { return NewValueNode(key); });
-    CNodePtr keys_cnode = func_graph_->NewCNodeInOrder(prim::kPrimMakeTuple, std::move(keys));
-    size_t args_cnt = nodes.size() - keys_tuple->size();
     AnfNodePtrList values(nodes.begin() + args_cnt, nodes.end());
     nodes.resize(args_cnt);
     if (args_cnt > 2) {
