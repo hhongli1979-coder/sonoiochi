@@ -30,6 +30,10 @@ std::vector<MSTensorPtr> PyLLMEnginePredict(LLMEngine *llm_engine, const LLMReq 
     return {};
   }
   std::vector<MSTensor> inputs = MSTensorPtrToMSTensor(inputs_ptr);
+  if (inputs.empty()) {
+    MS_LOG(ERROR) << "Failed to get inputs Tensor";
+    return {};
+  }
   std::vector<MSTensor> outputs;
   if (!llm_engine->Predict(req, inputs, &outputs).IsOk()) {
     return {};
