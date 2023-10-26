@@ -44,6 +44,9 @@ constexpr auto kSupportInfo = "SupportInfo";
 constexpr auto kReduceSizeStatic = "ReduceSizeStatic";
 constexpr auto kDynAlgorithm = "DynAlgorithm";
 constexpr auto kEnableAtomic = "EnableAtomic";
+constexpr auto kRedOutputIdxs = "ReductionOutputIdxs";
+constexpr auto kRedDtypes = "RedDtypes";
+constexpr auto kRedInitValues = "RedInitValues";
 
 constexpr auto kBlockIdxX = "blockIdx.x";
 constexpr auto kBlockIdxY = "blockIdx.y";
@@ -418,6 +421,13 @@ void AkgKernelImplInfo::preprocessDynamicReduceTiling() {
 
   enable_atomic_ = parsed_js_[kSupportInfo][kEnableAtomic];
   dyn_algorithm_ = AkgKernelImplInfo::algo_to_int_[parsed_js_[kSupportInfo][kDynAlgorithm]];
+
+  // clear output buffer related
+  if (enable_atomic_) {
+    red_out_idxs_ = parsed_js_[kSupportInfo][kRedOutputIdxs];
+    red_out_dtypes_ = parsed_js_[kSupportInfo][kRedDtypes];
+    red_out_values_ = parsed_js_[kSupportInfo][kRedInitValues];
+  }
 }
 
 void AkgKernelImplInfo::InitBeforeMapping() {

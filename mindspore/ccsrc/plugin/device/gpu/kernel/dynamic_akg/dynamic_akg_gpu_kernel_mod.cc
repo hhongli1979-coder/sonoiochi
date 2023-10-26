@@ -212,6 +212,40 @@ AkgKernelImplInfoPtr DynamicAkgGpuKernelMod::SelectKernelImpl() {
   return kernel_map_[kernel_name_];
 }
 
+void DynamicAkgGpuKernelMod::ClearBufferForAtomicReduction(const size_t &input_num, const vector<AddressPtr> &outputs,
+                                                           cudaStream_t stream) {
+  size_t num = kernel_impl_->red_out_idxs_.size();
+  if (num == 0 || !kernel_impl_->enable_atomic_) return;
+  for (size_t i = 0; i < num; i++) {
+    auto out_idx = kernel_impl_->red_out_idxs_[i] - input_num;
+    auto &shp = shape_list_[kernel_impl_->red_out_idxs_[i]];
+    int product = std::accumulate(shp.begin(), shp.end(), 1, std::multiplies<int>());
+    if (kernel_impl_->red_out_dtypes_[i] == "f16") {
+      half value = kernel_impl_->red_out_values_[i];
+      CudaClearBuffer<half>(outputs[out_idx]->addr, product, value, stream);
+    } else if (kernel_impl_->red_out_dtypes_[i] == "f32") {
+      float value = kernel_impl_->red_out_values_[i];
+      CudaClearBuffer<float>(outputs[out_idx]->addr, product, value, stream);
+    }
+    if (kernel_impl_->red_out_dtypes_[i] == "f64") {
+      double value = kernel_impl_->red_out_values_[i];
+      CudaClearBuffer<double>(outputs[out_idx]->addr, product, value, stream);
+    }
+    if (kernel_impl_->red_out_dtypes_[i] == "i32") {
+      int value = static_cast<int>(kernel_impl_->red_out_values_[i]);
+      CudaClearBuffer<int>(outputs[out_idx]->addr, product, value, stream);
+    }
+    if (kernel_impl_->red_out_dtypes_[i] == "i64") {
+      long long int value = static_cast<long long int>(kernel_impl_->red_out_values_[i]);
+      CudaClearBuffer<long long int>(outputs[out_idx]->addr, product, value, stream);
+    }
+    if (kernel_impl_->red_out_dtypes_[i] == "i1") {
+      bool value = static_cast<bool>(kernel_impl_->red_out_values_[i]);
+      CudaClearBuffer<bool>(outputs[out_idx]->addr, product, value, stream);
+    }
+  }
+}
+
 int DynamicAkgGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const vector<KernelTensorPtr> &inputs,
                                    const vector<KernelTensorPtr> &outputs,
                                    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
@@ -272,6 +306,7 @@ bool DynamicAkgGpuKernelMod::Launch(const vector<AddressPtr> &inputs, const vect
         runtimeargs.push_back(value_ptr);
       }
     }
+    ClearBufferForAtomicReduction(inum, outputs, reinterpret_cast<cudaStream_t>(stream_ptr));
   } else {
     runtimeargs.reserve(inputs.size() + outputs.size() + workspace.size());
     (void)std::transform(std::begin(inputs), std::end(inputs), std::back_inserter(runtimeargs),
