@@ -114,7 +114,7 @@ void Parser::Parse(py::list python_args) {
   }
 }
 
-TensorPtr Parser::ToTensor(size_t i) {
+ValuePtr Parser::ToTensor(size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (*python_args_)[i];
   TensorPtr tensor = ConvertTensor(obj);
