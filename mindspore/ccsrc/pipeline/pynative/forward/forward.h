@@ -55,6 +55,7 @@ class ForwardExecutor {
   void DispatchBackendTask(const FrontendOpRunInfoPtr &op_run_info,
                            const session::BackendOpRunInfoPtr &backend_op_run_info);
   void DispatchFrontendTask(const FrontendOpRunInfoPtr &op_run_info);
+  void DispatchAnyFrontendTask(std::function<void(void)> &&task);
   void RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info);
   // If sub is true, this function will not convert StubTensor to Tensor.
   // Used to reduce the overhead of StubTensor WaitValue.
@@ -105,9 +106,11 @@ class ForwardExecutor {
   std::string GetCurrentDeviceTarget(const PrimitivePtr &op_prim) const;
   void ReInit();
   void RunContiguousTaskForTensor(const tensor::TensorPtr &tensor);
+  void ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info);
+  GradExecutorPtr grad() const;
+  void InitOpRunInfo(const FrontendOpRunInfoPtr &op_run_info);
 
  private:
-  GradExecutorPtr grad() const;
   compile::MindRTBackendPtr GetMindRtBackend(const string &cur_device_target);
   inline CastOperationPtr cast_operation() const {
     MS_EXCEPTION_IF_NULL(cast_operation_);
@@ -136,7 +139,6 @@ class ForwardExecutor {
   void DispatchViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type);
   void ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type,
                                 bool enable_async);
-  void ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info);
 
   bool ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const ops::StridesCalcFunc &func_info,
                      bool is_tuple_output);

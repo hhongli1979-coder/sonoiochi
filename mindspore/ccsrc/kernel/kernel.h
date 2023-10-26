@@ -123,6 +123,8 @@ class BACKEND_EXPORT KernelTensor {
     host_data_ = copy_tensor.host_data_;
     device_id_ = copy_tensor.device_id_;
   }
+  KernelTensor(const tensor::TensorPtr &tensor);
+  KernelTensor(const ScalarPtr &scalar);
   KernelTensor &operator=(const KernelTensor &copy_tensor) {
     if (&copy_tensor == this) {
       return *this;
