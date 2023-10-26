@@ -818,13 +818,6 @@ void CodeGenerator::CutoffBytecodesIfGraphBreak() {
 void CodeGenerator::BreakAtUnsupportedOperation(InstrNode *stop_trace_at, const FrameStates &f) {
   int opcode = stop_trace_at->GetOpcode();
   int oparg = stop_trace_at->GetOparg();
-#if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION == 9)
-  if (stop_trace_at->GetType() != ValueNode::Value && stop_trace_at->GetType() != ValueNode::Call &&
-      opcode != UNPACK_SEQUENCE && opcode != UNPACK_EX) {
-    MS_LOG(EXCEPTION) << "unimplemented break graph at " << Utils::GetOpName(stop_trace_at->GetOpcode());
-    return;
-  }
-#endif
   AbstractNodeList untracked;
   instrs_.cutList(stop_trace_at->GetNext(), &untracked);
 
@@ -1142,9 +1135,14 @@ static bool no_side_effect_op(ValueNode *v) {
   if (Utils::IsNoSideEffectOp(op)) {
     return true;
   }
-  if ((op == BUILD_MAP || op == BUILD_CONST_KEY_MAP || op == BUILD_SET) && v->GetOparg() == 0) {
+  if (op == BUILD_MAP || op == BUILD_CONST_KEY_MAP) {
     // BUILD_MAP will call __hash__
-    return true;
+    if (v->GetOparg() == 0) {
+      return true;
+    }
+    if (v->GetVobj()) {
+      return static_cast<AbstractDict *>(v->GetVobj())->KeyType() != AObject::kTypeAnyValue;
+    }
   }
   return false;
 }
@@ -1195,8 +1193,7 @@ AbstractNodeList CodeGenerator::BuildValues(std::unordered_map<ValueNode *, int>
   }
   AbstractNodeList res;
   for (size_t i = 0; i < values.size(); ++i) {
-    bool is_unused = values[i]->marker_ == 0;
-    if (is_unused && no_side_effect_op(values[i])) {
+    if (no_side_effect_op(values[i])) {
       continue;
     }
     AbstractNodeList op;
@@ -1213,7 +1210,7 @@ AbstractNodeList CodeGenerator::BuildValues(std::unordered_map<ValueNode *, int>
  */
 static bool IsPassedByParameter(ValueNode *param) {
   AObject *value_info = param->GetVobj();
-  return value_info->IsMindSporeSupportedType();
+  return value_info ? value_info->IsMindSporeSupportedType() : false;
 }
 
 void CodeGenerator::BuildGraphParameters(std::unordered_map<ValueNode *, int> *graph_local_map,

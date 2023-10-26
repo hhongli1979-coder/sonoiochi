@@ -124,7 +124,7 @@ static bool infer_ConvertMap(CallNode *call_node) {
     std::transform(call_node->getInputs().begin() + 1, call_node->getInputs().end(), std::back_inserter(args),
                    [](ValueNode *n) { return n->GetVobj(); });
     res = InferFuncResult(func, {args.begin() + 1, args.end()}, op, conf, true);
-  } else if (IsPrimitiveTypeOrSubType(Py_TYPE(infer_obj.ptr()))) {
+  } else if (IsPrimitiveType<true>(Py_TYPE(infer_obj.ptr()))) {
     MS_LOG(DEBUG) << "infer primitive " << std::string(py::str(infer_obj));
     std::vector<PyObject *> list;
     bool infer_fail = false;
@@ -343,7 +343,7 @@ static bool support_infer_primitive(PyObject *obj) {
   if (obj == nullptr) {
     return false;
   }
-  if (IsPrimitiveTypeOrSubType(Py_TYPE(obj))) {
+  if (IsPrimitiveType<true>(Py_TYPE(obj))) {
     auto inst = mindspore::jit::graph::InferEngine::GetInstance();
     return inst->SupportInfer(obj);
   }
@@ -431,7 +431,7 @@ bool InferGradOperation(CallNode *call_node, AObject::MindsporeFlag f) {
 
 static bool check_MetaFunc_(const py::object &o) {
   PyTypeObject *tp = PyType_Check(o.ptr()) ? reinterpret_cast<PyTypeObject *>(o.ptr()) : Py_TYPE(o.ptr());
-  return IsMetaFuncGraphTypeOrSubType(tp);
+  return IsMetaFuncGraphType<true>(tp);
 }
 
 static bool infer_MetaFunc_(CallNode *call_node) {
@@ -442,13 +442,13 @@ static bool infer_MetaFunc_(CallNode *call_node) {
     return false;
   }
   PyTypeObject *tp = vo->GetTypeObject();
-  if (IsGradOperationTypeOrSubType(tp)) {
+  if (IsGradOperationType<true>(tp)) {
     // set grad flag
     return InferGradOperation(call_node, AObject::MindsporeFlag::kMsFlagGradFunc);
-  } else if (IsVmapOperationTypeOrSubType(tp)) {
+  } else if (IsVmapOperationType<true>(tp)) {
     // set vmap flag
     return InferGradOperation(call_node, AObject::MindsporeFlag::kMsFlagVmapFunc);
-  } else if (IsShardTypeOrSubType(tp)) {
+  } else if (IsShardType<true>(tp)) {
     // set shard flag
     return InferGradOperation(call_node, AObject::MindsporeFlag::kMsFlagShardFunc);
   }
@@ -683,7 +683,7 @@ static bool check_JitFunc(const py::object &o) {
 static bool check_Cell(const py::object &callable_info) {
   PyTypeObject *tp = PyType_Check(callable_info.ptr()) ? reinterpret_cast<PyTypeObject *>(callable_info.ptr())
                                                        : Py_TYPE(callable_info.ptr());
-  return IsCellTypeOrSubType(tp);
+  return IsCellType<true>(tp);
 }
 
 static bool infer_Cell(CallNode *call_node) {

@@ -183,15 +183,13 @@ class ParamNode : public ValueNode {
 class CallNode : public ValueNode {
  public:
   CallNode(int opcode, int oparg, const std::vector<ValueNode *> &inputs)
-      : ValueNode(Call, nullptr, opcode, oparg, inputs), sub_graph_(nullptr), extra_oper_(nullptr), stack_size_(0) {}
+      : ValueNode(Call, nullptr, opcode, oparg, inputs), sub_graph_(nullptr), extra_oper_(nullptr) {}
   virtual ~CallNode() {}
 
   Graph *GetSubGraph() const { return sub_graph_; }
   void SetSubGraph(Graph *n) { sub_graph_ = n; }
   InstrNode *GetExtraOper() const { return extra_oper_; }
   void SetExtraOper(InstrNode *root) { extra_oper_ = root; }
-  void SetStackSize(int i) { stack_size_ = i; }
-  int GetStackSize() const { return stack_size_; }
   std::string to_str() const override;
   void SetInlineReason(InlineReason r) { reason_ = r; }
   InlineReason GetInlineReason() { return reason_; }
@@ -209,8 +207,6 @@ class CallNode : public ValueNode {
    */
   InstrNode *extra_oper_;  // handle parameters by bytecode
 
-  // current stack size, must greater than inputs.size()
-  int stack_size_;
   InlineReason reason_ = InlineReason::kInlineUnknown;
 
   std::vector<ValueNode *> params_;  // handle parameters by bytecode

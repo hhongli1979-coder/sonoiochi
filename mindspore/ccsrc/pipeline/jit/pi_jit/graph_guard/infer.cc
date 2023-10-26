@@ -486,19 +486,49 @@ bool InferEngine::SupportInfer(PyObject *primitive) {
   }                                                                                 \
   return check_res;
 
-bool IsGradOperationTypeOrSubType(PyTypeObject *tp) {
-  return IsPybindTypeOrSubType<mindspore::prim::GradOperation>(tp);
+
+// sub-type check
+template <>
+bool IsGradOperationType<true>(PyTypeObject *tp) {
+  return IsPybindType<mindspore::prim::GradOperation, true>(tp);
 }
-bool IsVmapOperationTypeOrSubType(PyTypeObject *tp) {
-  return IsPybindTypeOrSubType<mindspore::prim::VmapOperation>(tp);
+template <>
+bool IsVmapOperationType<true>(PyTypeObject *tp) {
+  return IsPybindType<mindspore::prim::VmapOperation, true>(tp);
 }
-bool IsShardTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubType<mindspore::prim::Shard>(tp); }
-bool IsStubTensorType(PyTypeObject *tp) { TYPE_CHECK("mindspore.common._stub_tensor", "StubTensor", true); }
-bool IsTensorTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubType<mindspore::tensor::MetaTensor>(tp); }
-bool IsCellListType(PyTypeObject *tp) { TYPE_CHECK("mindspore.nn", "CellList", false); }
-bool IsCellTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubType<mindspore::Cell>(tp); }
-bool IsPrimitiveTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubType<mindspore::PrimitivePyAdapter>(tp); }
-bool IsMetaFuncGraphTypeOrSubType(PyTypeObject *tp) { return IsPybindTypeOrSubType<mindspore::MetaFuncGraph>(tp); }
+template <>
+bool IsShardType<true>(PyTypeObject *tp) {
+  return IsPybindType<mindspore::prim::Shard, true>(tp);
+}
+template <>
+bool IsStubTensorType<true>(PyTypeObject *tp) {
+  TYPE_CHECK("mindspore.common._stub_tensor", "StubTensor", true);
+}
+template <>
+bool IsTensorType<true>(PyTypeObject *tp) {
+  return IsPybindType<mindspore::tensor::MetaTensor, true>(tp);
+}
+template <>
+bool IsCellType<true>(PyTypeObject *tp) {
+  return IsPybindType<mindspore::Cell, true>(tp);
+}
+template <>
+bool IsPrimitiveType<true>(PyTypeObject *tp) {
+  return IsPybindType<mindspore::PrimitivePyAdapter, true>(tp);
+}
+template <>
+bool IsMetaFuncGraphType<true>(PyTypeObject *tp) {
+  return IsPybindType<mindspore::MetaFuncGraph, true>(tp);
+}
+template <>
+bool IsMSDTypeType<true>(PyTypeObject *tp) {
+  return IsPybindType<mindspore::Type, true>(tp);
+}
+// exact type check
+template <>
+bool IsCellListType<false>(PyTypeObject *tp) {
+  TYPE_CHECK("mindspore.nn", "CellList", false);
+}
 
 #undef TYPE_CHECK
 
@@ -508,6 +538,15 @@ bool CheckTensorDataInitialized(const py::object &py_tensor) {
     return tensor->data().const_data() != nullptr;
   }
   return false;
+}
+
+bool FindTensorName(const std::string &name) {
+  const auto &meth = pipeline::GetMethodMap().find(kObjectTypeTensorType)->second;
+  if (meth.find(name) != meth.end()) {
+    return true;
+  }
+  const auto &attr = pipeline::GetAttrMap().find(kObjectTypeTensorType)->second;
+  return attr.find(name) != attr.end();
 }
 
 }  // namespace graph
