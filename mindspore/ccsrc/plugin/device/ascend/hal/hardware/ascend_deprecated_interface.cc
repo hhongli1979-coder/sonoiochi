@@ -440,14 +440,14 @@ void SetContextSocVersion(MsContext *ctx) {
 
 MSCONTEXT_REGISTER_INIT_FUNC(kAscendDevice, [](MsContext *ctx) -> void {
   MS_EXCEPTION_IF_NULL(ctx);
-  auto enable_ge = mindspore::common::GetEnv("MS_ENABLE_GE");
-  if (enable_ge == "1") {
-    if (ctx->backend_policy() != "ge") {
-      (void)ctx->set_backend_policy("ge");
-    }
-  } else {
+  auto enable_vm = mindspore::common::GetEnv("MS_ENABLE_VM");
+  if (enable_vm == "1") {
     if (ctx->backend_policy() != "ms") {
       (void)ctx->set_backend_policy("ms");
+    }
+  } else {
+    if (ctx->backend_policy() != "ge") {
+      (void)ctx->set_backend_policy("ge");
     }
   }
   SetContextSocVersion(ctx);
