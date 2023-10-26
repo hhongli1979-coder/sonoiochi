@@ -27,6 +27,7 @@
 #include "ops/sequence_ops.h"
 #include "ops/framework_ops.h"
 #include "ir/anf.h"
+#include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/parallel_context.h"
@@ -930,11 +931,16 @@ const KernelTensorPtr &AnfRuntimeAlgorithm::GetOrCreateOutputKernelTensor(const 
   if (node->isa<ValueNode>()) {
     auto value_node = node->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
-    const abstract::AbstractBasePtr &abs = node->abstract();
+    value = value_node->value();
+    auto abs = node->abstract();
+    if (abs == nullptr) {
+      MS_EXCEPTION_IF_NULL(value);
+      abs = value->ToAbstract();
+      value_node->set_abstract(abs);
+    }
     MS_EXCEPTION_IF_NULL(abs);
     shape = abs->GetShape();
     type = abs->GetType();
-    value = value_node->value();
   } else {
     const auto &abs = common::AnfAlgo::GetNodeAbstractByIndex(node, output_idx);
     MS_EXCEPTION_IF_NULL(abs);
