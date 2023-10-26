@@ -34,16 +34,22 @@ constexpr auto kPyExecSuffix = "__";
 constexpr auto kUnderLine = "_";
 constexpr auto kHexPrefix = "0x";
 constexpr auto kPyExecuteSlice = "[__start__:__stop__:__step__]";
+constexpr auto kFuncStr = "func";
+constexpr auto kArgsStr = "args";
+constexpr auto kKeywordArgsStr = "kwargs";
 
 AnfNodePtr GeneratePyInterpretNodeWithScriptSrc(const FuncGraphPtr &func_graph, const TypePtrList &types,
                                                 const AnfNodePtrList &node_inputs, std::string script_str);
 void SetNodeExprSrc(const AnfNodePtr &node, const std::string &expr_src);
 std::string GetNodeExprSrc(const AnfNodePtr &node);
+int GetFormatStrIndex(const std::string &script);
+std::vector<std::string> GetPyExecuteInputFromUnicodeStr(const std::string &script);
 std::string GeneratePyInterpretScriptForBinOrComp(const std::string &left, const std::string &right,
                                                   const std::string &op);
 std::string GeneratePyInterpretScriptForUnary(const std::string &operand, const std::string &op);
 std::string GeneratePyInterpretScriptForSubscript(const std::string &value, const std::string &slice, bool is_slice);
 std::string GeneratePyInterpretScriptForCallNode(const AnfNodePtr &call_node, const std::string &name_id);
+AnfNodePtr ConvertNodeOfCallableObject(const FuncGraphPtr &fg, const AnfNodePtr &node, const std::string &script);
 
 // Create a PyExecute CNode by old node or debug_info.
 CNodePtr CreatePyExecuteCNode(const FuncGraphPtr &fg, const AnfNodePtr &script, const AnfNodePtr &keys,
@@ -73,6 +79,7 @@ bool GetJitAnnotationSideEffectFromComment(const AnfNodePtr &node);
 bool ContainsSequenceAnyType(const AbstractBasePtr &abs);
 
 std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index);
+std::string ConvertUnicodeStrToRealStr(const std::string &target);
 
 std::string GetPyObjectPtrStr(const py::object &obj);
 bool EnableFallbackListDictInplace();
