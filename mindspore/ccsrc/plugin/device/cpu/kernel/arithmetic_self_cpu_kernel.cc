@@ -300,7 +300,7 @@ void ComplexAtan(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size
 
 template <typename T>
 void Sin(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
-  if constexpr (std::is_same_v<T, float>) {
+  if constexpr (std::is_same_v<T, double>) {
     auto task = [&in, &out](size_t start, size_t end) { (void)ElementSin(in, out, end - start); };
     ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
   } else {
