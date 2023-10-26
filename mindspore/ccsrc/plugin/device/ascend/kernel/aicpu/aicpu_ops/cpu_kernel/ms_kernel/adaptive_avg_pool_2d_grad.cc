@@ -71,7 +71,7 @@ uint32_t AdaptiveAvgPool2dGradOutFrame(const CpuKernelContext &ctx, AdaptiveCalc
       args.output_data[c] = 0;
     }
   };
-  KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, total_size, total_size / max_core_num_total, shard_init),
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, total_size, total_size / max_core_num_total, shard_init),
                       "AdaptiveAvgPool2DGrad Compute failed.");
 
   int64_t in_size_db = args.in_size_d * args.in_size_b;
@@ -106,7 +106,7 @@ uint32_t AdaptiveAvgPool2dGradOutFrame(const CpuKernelContext &ctx, AdaptiveCalc
       }
     }
   };
-  KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, in_size_db, in_size_db / max_core_num, shard_work),
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, in_size_db, in_size_db / max_core_num, shard_work),
                       "AdaptiveAvgPool2DGrad Compute failed.");
   return KERNEL_STATUS_OK;
 }
@@ -116,11 +116,11 @@ uint32_t AdaptiveAvgPool2dGradOutCpuTemplate(const CpuKernelContext &ctx) {
   Tensor &input = *(ctx.Input(kFirstInputIndex));
 
   auto input_shape_ptr = input.GetTensorShape();
-  KERNEL_CHECK_NULLPTR(input_shape_ptr, KERNEL_STATUS_PARAM_INVALID, "Get dout shape failed.");
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input_shape_ptr, KERNEL_STATUS_PARAM_INVALID, "Get dout shape failed.");
   int32_t input_dims = input_shape_ptr->GetDims();
 
   for (int32_t i = 0; i < input_dims; i++) {
-    KERNEL_CHECK_FALSE((input_shape_ptr->GetDimSize(i) > 0), KERNEL_STATUS_PARAM_INVALID,
+    CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input_shape_ptr->GetDimSize(i) > 0), KERNEL_STATUS_PARAM_INVALID,
                        "AdaptiveAvgPool2DGrad: expected input to have non-empty spatial "
                        "dimensions, "
                        "but input has sizes [%d] with dimension [%d] being empty.",
@@ -131,7 +131,7 @@ uint32_t AdaptiveAvgPool2dGradOutCpuTemplate(const CpuKernelContext &ctx) {
   auto orig_input_shape_data = reinterpret_cast<int64_t *>(ctx.Input(1)->GetData());
   auto orig_input_shape_rank = ctx.Input(1)->NumElements();
   std::vector<int64_t> orig_input_size(orig_input_shape_data, orig_input_shape_data + orig_input_shape_rank);
-  KERNEL_CHECK_FALSE(
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), 
     (orig_input_shape_rank == k3D || orig_input_shape_rank == k4D), KERNEL_STATUS_PARAM_INVALID,
     "AdaptiveAvgPool2DGrad: internal error, the second input shape rank should be 3 or 4, but got [%lld].",
     orig_input_shape_rank);
@@ -146,7 +146,7 @@ uint32_t AdaptiveAvgPool2dGradOutCpuTemplate(const CpuKernelContext &ctx) {
 
   args.out_size_h = orig_input_size[dim_h];
   args.out_size_w = orig_input_size[dim_w];
-  KERNEL_CHECK_FALSE((args.out_size_h != 0 && args.out_size_w != 0), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (args.out_size_h != 0 && args.out_size_w != 0), KERNEL_STATUS_PARAM_INVALID,
                      "AdaptiveAvgPool2DGrad: internal error, output_size H "
                      "or W can not be zero, "
                      "now H is [%lld], W is [%lld].",
@@ -173,11 +173,11 @@ uint32_t AdaptiveAvgPool2dGradOutCpuTemplate(const CpuKernelContext &ctx) {
 
 uint32_t AdaptiveAvgPool2dGrad::Compute(CpuKernelContext &ctx) {
   Tensor *input_0 = ctx.Input(kFirstInputIndex);
-  KERNEL_CHECK_NULLPTR(input_0, KERNEL_STATUS_PARAM_INVALID, "Get input tensor failed.");
-  KERNEL_CHECK_NULLPTR(input_0->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.");
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input_0, KERNEL_STATUS_PARAM_INVALID, "Get input tensor failed.");
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input_0->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.");
   Tensor *output_0 = ctx.Output(kFirstOutputIndex);
-  KERNEL_CHECK_NULLPTR(output_0, KERNEL_STATUS_PARAM_INVALID, "Get output tensor failed.");
-  KERNEL_CHECK_NULLPTR(output_0->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.");
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), output_0, KERNEL_STATUS_PARAM_INVALID, "Get output tensor failed.");
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), output_0->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.");
 
   auto data_type = static_cast<DataType>(input_0->GetDataType());
   // Compute by data_type
@@ -189,7 +189,7 @@ uint32_t AdaptiveAvgPool2dGrad::Compute(CpuKernelContext &ctx) {
     case DT_FLOAT16:
       return AdaptiveAvgPool2dGradOutCpuTemplate<Eigen::half>(ctx);
     default:
-      KERNEL_LOG_ERROR("AdaptiveAvgPool2DGrad kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "AdaptiveAvgPool2DGrad kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }

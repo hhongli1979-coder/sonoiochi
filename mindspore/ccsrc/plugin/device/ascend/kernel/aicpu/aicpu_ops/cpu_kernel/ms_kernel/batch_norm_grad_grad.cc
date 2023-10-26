@@ -39,7 +39,7 @@ const char *const kBatchNormGradGrad = "BatchNormGradGrad";
   case (DTYPE): {                                                   \
     uint32_t result = ParallelCompute<TYPE>(CTX);                   \
     if (result != KERNEL_STATUS_OK) {                               \
-      KERNEL_LOG_ERROR("BatchNormGradGrad kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "BatchNormGradGrad kernel compute failed."); \
       return result;                                                \
     }                                                               \
     break;                                                          \
@@ -49,14 +49,14 @@ const char *const kBatchNormGradGrad = "BatchNormGradGrad";
 namespace aicpu {
 uint32_t BatchNormGradGradCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum),
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum),
                       "BatchNormGradGrad check input and output number failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     BATCHNORMGRADGRAD_COMPUTE_CASE(DT_FLOAT16, Eigen::half, ctx)
     BATCHNORMGRADGRAD_COMPUTE_CASE(DT_FLOAT, float, ctx)
     default:
-      KERNEL_LOG_ERROR("BatchNormGradGrad kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "BatchNormGradGrad kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -76,7 +76,7 @@ uint32_t BatchNormGradGradCpuKernel::ParallelCompute(const CpuKernelContext &ctx
   auto reserve_space_2 = reinterpret_cast<float *>(ctx.Input(4)->GetData());  // fp32
   for (int j = 0; j < C_num; j++) {
     if (*(reserve_space_2 + j) < 0) {
-      KERNEL_LOG_ERROR("'reserve_space_2' must be no less than zero");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "'reserve_space_2' must be no less than zero");
       return KERNEL_STATUS_PARAM_INVALID;
     }
   }
@@ -110,7 +110,7 @@ uint32_t BatchNormGradGradCpuKernel::ParallelCompute(const CpuKernelContext &ctx
         }
       };
 
-      KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, C_num, C_num / max_core_num, sharder_BNGG),
+      CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, C_num, C_num / max_core_num, sharder_BNGG),
                           "BatchNormGradGrad Compute failed.");
     } else {
       if (is_training) {

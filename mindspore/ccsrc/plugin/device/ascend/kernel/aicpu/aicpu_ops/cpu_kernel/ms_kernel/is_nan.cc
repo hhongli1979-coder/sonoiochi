@@ -37,7 +37,7 @@ constexpr int64_t kParallelDataNumsDouble = 256 * 1024;
   case (DTYPE): {                                       \
     uint32_t result = IsNanCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                   \
-      KERNEL_LOG_ERROR("IsNan kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "IsNan kernel compute failed."); \
       return result;                                    \
     }                                                   \
     break;                                              \
@@ -46,23 +46,23 @@ constexpr int64_t kParallelDataNumsDouble = 256 * 1024;
 
 namespace aicpu {
 uint32_t IsNanCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", KIsNan)
-  KERNEL_HANDLE_ERROR(IsNanCheck(ctx), "[%s] check params failed.", KIsNan);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", KIsNan)
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), IsNanCheck(ctx), "[%s] check params failed.", KIsNan);
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     ISNAN_COMPUTE_CASE(DT_FLOAT16, Eigen::half, ctx)
     ISNAN_COMPUTE_CASE(DT_FLOAT, float, ctx)
     ISNAN_COMPUTE_CASE(DT_DOUBLE, double, ctx)
     default:
-      KERNEL_LOG_ERROR("IsNan kernel data type [%s] not supports.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "IsNan kernel data type [%s] not supports.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
 }
 
 uint32_t IsNanCpuKernel::IsNanCheck(const CpuKernelContext &ctx) const {
-  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.")
-  KERNEL_CHECK_NULLPTR(ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.")
   return KERNEL_STATUS_OK;
 }
 
@@ -93,7 +93,7 @@ uint32_t IsNanCpuKernel::IsNanCompute(const CpuKernelContext &ctx) const {
         *(output + index) = Eigen::numext::isnan(*(input + index));
       }
     };
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_isinf),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_isinf),
                         "IsInf Compute failed.");
   }
 

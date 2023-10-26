@@ -39,7 +39,7 @@ const char *kSpaceToDepth = "SpaceToDepth";
   case (DTYPE): {                                              \
     uint32_t result = DoCompute<TYPE>(CTX);                    \
     if (result != KERNEL_STATUS_OK) {                          \
-      KERNEL_LOG_ERROR("SpaceToDepth kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "SpaceToDepth kernel compute failed."); \
       return result;                                           \
     }                                                          \
     break;                                                     \
@@ -72,7 +72,7 @@ uint32_t SpaceToDepthCpuKernel::DoCompute(const CpuKernelContext &ctx) {
 
   std::vector<int64_t> output_dims;
   if (data_format_ == "NHWC") {
-    KERNEL_CHECK_FALSE((input_dims[h_nhwc] % block_size == zero || input_dims[w_nhwc] % block_size == zero),
+    CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input_dims[h_nhwc] % block_size == zero || input_dims[w_nhwc] % block_size == zero),
                        KERNEL_STATUS_PARAM_INVALID, "Height and Weight must can be divided by block_size.");
     output_dims = {input_dims[n_nhwc], input_dims[h_nhwc] / block_size, input_dims[w_nhwc] / block_size,
                    input_dims[c_nhwc] * block_size * block_size};
@@ -80,7 +80,7 @@ uint32_t SpaceToDepthCpuKernel::DoCompute(const CpuKernelContext &ctx) {
     input_dims = {input_dims[n_nhwc], input_dims[c_nhwc], input_dims[h_nhwc], input_dims[w_nhwc]};
     output_dims = {output_dims[n_nhwc], output_dims[c_nhwc], output_dims[h_nhwc], output_dims[w_nhwc]};
   } else if (data_format_ == "NCHW") {
-    KERNEL_CHECK_FALSE((input_dims[h_nchw] % block_size == 0 || input_dims[w_nchw] % block_size == 0),
+    CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input_dims[h_nchw] % block_size == 0 || input_dims[w_nchw] % block_size == 0),
                        KERNEL_STATUS_PARAM_INVALID, "Height and Weight must can be divided by block_size.");
     output_dims = {input_dims[n_nchw], input_dims[c_nchw] * block_size * block_size, input_dims[h_nchw] / block_size,
                    input_dims[w_nchw] / block_size};
@@ -124,9 +124,9 @@ uint32_t SpaceToDepthCpuKernel::STDParamCheck(const CpuKernelContext &ctx) {
   auto input = ctx.Input(0);
   auto output = ctx.Output(0);
 
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "SpaceToDepth check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "SpaceToDepth check input and output number failed.");
 
-  KERNEL_LOG_DEBUG(
+  CUST_KERNEL_LOG_DEBUG(ctx.GetWorkspaceInfo(), 
     "SpaceToDepthCpuKernel[%s], input0: size[%llu];"
     "output: size[%llu].",
     ctx.GetOpType().c_str(), input->GetDataSize(), output->GetDataSize());
@@ -135,19 +135,19 @@ uint32_t SpaceToDepthCpuKernel::STDParamCheck(const CpuKernelContext &ctx) {
   AttrValue *attr_data_format = ctx.GetAttr("data_format");
   data_format_ = (attr_data_format == nullptr) ? "NHWC" : (attr_data_format->GetString());
 
-  KERNEL_CHECK_FALSE((data_format_ == "NHWC" || data_format_ == "NCHW"), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (data_format_ == "NHWC" || data_format_ == "NCHW"), KERNEL_STATUS_PARAM_INVALID,
                      "The data_format must be NCHW, NHWC or NCHW_VECT_C, but got: [%s]", data_format_);
 
   // check block_size
   const int64_t min_block_size = 2;
   int64_t block_size = ctx.GetAttr("block_size")->GetInt();
-  KERNEL_CHECK_FALSE((block_size >= min_block_size), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (block_size >= min_block_size), KERNEL_STATUS_PARAM_INVALID,
                      "The value of block_size must be greater than 2");
   return KERNEL_STATUS_OK;
 }
 
 uint32_t SpaceToDepthCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(STDParamCheck(ctx), "SpaceToDepth check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), STDParamCheck(ctx), "SpaceToDepth check params failed.");
   Tensor *input0_tensor = ctx.Input(0);
   auto input_data_type = input0_tensor->GetDataType();
 
@@ -169,7 +169,7 @@ uint32_t SpaceToDepthCpuKernel::Compute(CpuKernelContext &ctx) {
     SPACETODEPTH_COMPUTE_CASE(DT_QINT16, int16_t, ctx)
     SPACETODEPTH_COMPUTE_CASE(DT_QINT32, int32_t, ctx)
     default:
-      KERNEL_LOG_ERROR("SpaceToDepth kernel data type[%s] not support.", DTypeStr(input_data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "SpaceToDepth kernel data type[%s] not support.", DTypeStr(input_data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;

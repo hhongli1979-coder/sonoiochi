@@ -31,7 +31,7 @@ const char *kCumprod = "Cumprod";
   case (DTYPE): {                                         \
     uint32_t result = CumprodCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                     \
-      KERNEL_LOG_ERROR("Cumprod kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Cumprod kernel compute failed."); \
       return result;                                      \
     }                                                     \
     break;                                                \
@@ -41,10 +41,10 @@ const char *kCumprod = "Cumprod";
 namespace aicpu {
 uint32_t CumprodCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kCumprodInputNum, kCumprodOutputNum), "[%s] check input and output failed.",
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kCumprodInputNum, kCumprodOutputNum), "[%s] check input and output failed.",
                       kCumprod);
   // parse params
-  KERNEL_HANDLE_ERROR(CumprodCheck(ctx), "[%s] check params failed.", kCumprod);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CumprodCheck(ctx), "[%s] check params failed.", kCumprod);
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     CUMPROD_COMPUTE_CASE(DT_FLOAT16, Eigen::half, ctx)
@@ -61,32 +61,32 @@ uint32_t CumprodCpuKernel::Compute(CpuKernelContext &ctx) {
     CUMPROD_COMPUTE_CASE(DT_COMPLEX64, std::complex<float>, ctx)
     CUMPROD_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>, ctx)
     default:
-      KERNEL_LOG_ERROR("Cumprod kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Cumprod kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
 }
 uint32_t CumprodCpuKernel::CumprodCheck(const CpuKernelContext &ctx) {
-  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "get input failed.");
-  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get input tensor shape failed.")
-  KERNEL_CHECK_NULLPTR(ctx.GetAttr("exclusive"), KERNEL_STATUS_PARAM_INVALID, "get exclusive failed.");
-  KERNEL_CHECK_NULLPTR(ctx.GetAttr("reverse"), KERNEL_STATUS_PARAM_INVALID, "get reverse failed.");
-  KERNEL_CHECK_FALSE((ctx.Input(1)->GetDataType() == DT_INT32 || ctx.Input(1)->GetDataType() == DT_INT64),
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "get input failed.");
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), ctx.Input(0)->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get input tensor shape failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), ctx.GetAttr("exclusive"), KERNEL_STATUS_PARAM_INVALID, "get exclusive failed.");
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), ctx.GetAttr("reverse"), KERNEL_STATUS_PARAM_INVALID, "get reverse failed.");
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (ctx.Input(1)->GetDataType() == DT_INT32 || ctx.Input(1)->GetDataType() == DT_INT64),
                      KERNEL_STATUS_PARAM_INVALID,
                      "Data type of axis is not support, axis data type is [%u], only support int32 or int64.",
                      ctx.Input(1)->GetDataType());
-  KERNEL_CHECK_FALSE(ctx.Input(1)->NumElements() == 1, KERNEL_STATUS_PARAM_INVALID, "axis is out of shape")
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), ctx.Input(1)->NumElements() == 1, KERNEL_STATUS_PARAM_INVALID, "axis is out of shape")
   auto axis_data = reinterpret_cast<int32_t *>(ctx.Input(1)->GetData());
   int32_t axis = *axis_data;
-  KERNEL_CHECK_FALSE((axis < ctx.Input(0)->GetTensorShape()->GetDims()), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (axis < ctx.Input(0)->GetTensorShape()->GetDims()), KERNEL_STATUS_PARAM_INVALID,
                      "axis is larger than input dims - 1");
-  KERNEL_CHECK_FALSE((axis >= -ctx.Input(0)->GetTensorShape()->GetDims()), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (axis >= -ctx.Input(0)->GetTensorShape()->GetDims()), KERNEL_STATUS_PARAM_INVALID,
                      "axis is lower than -input dims");
   std::vector<int64_t> shape_input = ctx.Input(0)->GetTensorShape()->GetDimSizes();
   std::vector<int64_t> shape_output = ctx.Output(0)->GetTensorShape()->GetDimSizes();
-  KERNEL_CHECK_FALSE((shape_input.size() != 0), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (shape_input.size() != 0), KERNEL_STATUS_PARAM_INVALID,
                      "Input must be at least rank 1, got [%zu].", shape_input.size())
-  KERNEL_CHECK_FALSE((shape_input.size() == shape_output.size()), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (shape_input.size() == shape_output.size()), KERNEL_STATUS_PARAM_INVALID,
                      "The output shape size should be same as the output shape size")
   return KERNEL_STATUS_OK;
 }
@@ -194,9 +194,9 @@ uint32_t CumprodCpuKernel::CumprodCompute(const CpuKernelContext &ctx) {
       max_core_num = outer;
     }
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0");
     }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, outer, outer / max_core_num, shard_cumprod),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, outer, outer / max_core_num, shard_cumprod),
                         "Cumprod Compute failed.");
   }
   return KERNEL_STATUS_OK;

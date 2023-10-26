@@ -117,7 +117,7 @@ uint32_t AdaptiveAvgPool3dOutFrame(const CpuKernelContext &ctx, AdaptiveCalcArgs
       shard_frame(i, i + 1);
     }
   } else {
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, args.size_d, 1, shard_frame),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, args.size_d, 1, shard_frame),
                         "AdaptiveAvgPool3d shard_frame Compute failed.");
   }
   return KERNEL_STATUS_OK;
@@ -130,11 +130,11 @@ uint32_t AdaptiveAvgPool3dOutTemplate(const CpuKernelContext &ctx) {
   auto input_shape_ptr = input.GetTensorShape();
   int32_t input_dims = input_shape_ptr->GetDims();
 
-  KERNEL_CHECK_FALSE((input_dims == kFourDim || input_dims == kFiveDim), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input_dims == kFourDim || input_dims == kFiveDim), KERNEL_STATUS_PARAM_INVALID,
                      "Non-empty [4D] or [5D] (batch mode) tensor expected for input 0.");
 
   for (int32_t i = 0; i < input_dims; i++) {
-    KERNEL_CHECK_FALSE((input_shape_ptr->GetDimSize(i) > 0), KERNEL_STATUS_PARAM_INVALID,
+    CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input_shape_ptr->GetDimSize(i) > 0), KERNEL_STATUS_PARAM_INVALID,
                        "Adaptive_avg_pool3d: expected input to have non-empty spatial "
                        "dimensions, "
                        "but input 0 has sizes [%d] with dimension [%d] being empty.",
@@ -189,7 +189,7 @@ uint32_t AdaptiveAvgPool3dOutTemplate(const CpuKernelContext &ctx) {
         shard_template(i, i + 1);
       }
     } else {
-      KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, input_dim_sizes[0], 1, shard_template),
+      CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, input_dim_sizes[0], 1, shard_template),
                           "AdaptiveAvgPool3d shard_template Compute failed.");
     }
   }
@@ -198,7 +198,7 @@ uint32_t AdaptiveAvgPool3dOutTemplate(const CpuKernelContext &ctx) {
 
 uint32_t AdaptiveAvgPool3d::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output number failed.",
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output number failed.",
                       kAdaptiveAvgPool3d);
 
   Tensor *input_0 = ctx.Input(kFirstInputIndex);
@@ -222,7 +222,7 @@ uint32_t AdaptiveAvgPool3d::Compute(CpuKernelContext &ctx) {
     case DT_FLOAT16:
       return AdaptiveAvgPool3dOutTemplate<Eigen::half>(ctx);
     default:
-      KERNEL_LOG_ERROR("AdaptiveAvgPool3d kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "AdaptiveAvgPool3d kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;

@@ -31,7 +31,7 @@ const char *kLowerBound = "LowerBound";
   case (DTYPE): {                                            \
     uint32_t result = LowerBoundCompute<TYPE1, TYPE2>(CTX);  \
     if (result != KERNEL_STATUS_OK) {                        \
-      KERNEL_LOG_ERROR("LowerBound kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "LowerBound kernel compute failed."); \
       return result;                                         \
     }                                                        \
     break;                                                   \
@@ -51,7 +51,7 @@ const char *kLowerBound = "LowerBound";
 
 namespace aicpu {
 uint32_t LowerBoundCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "LowerBound check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "LowerBound check input and output number failed.");
   Tensor *sorted_x_data = ctx.Input(0);
   Tensor *values_data = ctx.Input(1);
   Tensor *output_data = ctx.Output(0);
@@ -59,7 +59,7 @@ uint32_t LowerBoundCpuKernel::Compute(CpuKernelContext &ctx) {
   auto sorted_x_type = sorted_x_data->GetDataType();
   auto values_type = values_data->GetDataType();
   if (sorted_x_type != values_type) {
-    KERNEL_LOG_ERROR("Input[0] data type[%s] must be same with Input[1] data type[%s]", DTypeStr(sorted_x_type).c_str(),
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[0] data type[%s] must be same with Input[1] data type[%s]", DTypeStr(sorted_x_type).c_str(),
                      DTypeStr(values_type).c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
@@ -68,7 +68,7 @@ uint32_t LowerBoundCpuKernel::Compute(CpuKernelContext &ctx) {
       switch (sorted_x_type) {
         LOWERBOUND_COMPUTE_CASE_ALL(int32_t, ctx)
         default:
-          KERNEL_LOG_ERROR("Input data type[%s] not supported.", DTypeStr(sorted_x_type).c_str());
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input data type[%s] not supported.", DTypeStr(sorted_x_type).c_str());
           return KERNEL_STATUS_PARAM_INVALID;
       }
       break;
@@ -76,12 +76,12 @@ uint32_t LowerBoundCpuKernel::Compute(CpuKernelContext &ctx) {
       switch (sorted_x_type) {
         LOWERBOUND_COMPUTE_CASE_ALL(int64_t, ctx)
         default:
-          KERNEL_LOG_ERROR("Input data type[%s] not supported.", DTypeStr(sorted_x_type).c_str());
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input data type[%s] not supported.", DTypeStr(sorted_x_type).c_str());
           return KERNEL_STATUS_PARAM_INVALID;
       }
       break;
     default:
-      KERNEL_LOG_ERROR("Output data type[%s] not supported.", DTypeStr(output_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Output data type[%s] not supported.", DTypeStr(output_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -101,7 +101,7 @@ uint32_t LowerBoundCpuKernel::LowerBoundCompute(const CpuKernelContext &ctx) {
   Tensor *output_data = ctx.Output(0);
   auto output_data_addr = reinterpret_cast<T2 *>(output_data->GetData());
   if (sorted_x_data_shape_dims[0] != values_data_shape_dims[0]) {
-    KERNEL_LOG_ERROR("The number of rows of Input[0]:([%d]) should be consistent with that of Input[1]:([%d]).",
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "The number of rows of Input[0]:([%d]) should be consistent with that of Input[1]:([%d]).",
                      sorted_x_data_shape_dims[0], values_data_shape_dims[0]);
     return KERNEL_STATUS_PARAM_INVALID;
   }
@@ -144,7 +144,7 @@ uint32_t LowerBoundCpuKernel::LowerBoundCompute(const CpuKernelContext &ctx) {
         output_data_addr[i] = low - seq_row * sorted_x_data_column;
       }
     };
-    KERNEL_HANDLE_ERROR(
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), 
       CpuKernelUtils::ParallelFor(ctx, values_data_num, values_data_num / sum_core_num, shard_compute),
       "LowerBound Compute failed.");
   }

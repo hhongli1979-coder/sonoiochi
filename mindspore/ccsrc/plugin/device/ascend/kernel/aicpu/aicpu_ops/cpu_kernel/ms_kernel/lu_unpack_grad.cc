@@ -39,7 +39,7 @@ const uint32_t kInputThird = 2;
 
 namespace aicpu {
 uint32_t LuUnpackGradCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Lu Unpack Grad check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "Lu Unpack Grad check input and output number failed.");
   // choose compute function depend on dataType
   auto input_type = static_cast<DataType>(ctx.Input(kInputThird)->GetDataType());
   switch (input_type) {
@@ -60,7 +60,7 @@ uint32_t LuUnpackGradCpuKernel::Compute(CpuKernelContext &ctx) {
     case DT_UINT8:
       return LuUnpackGradCompute<uint8_t>(ctx);
     default:
-      KERNEL_LOG_ERROR("[%s] Data type of input is not support, input data type is [%s].", ctx.GetOpType().c_str(),
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[%s] Data type of input is not support, input data type is [%s].", ctx.GetOpType().c_str(),
                        DTypeStr(input_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
@@ -173,9 +173,9 @@ uint32_t LuUnpackGradCpuKernel::LuUnpackGradCompute(const CpuKernelContext &ctx)
       }
     };
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0.");
     }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, matrix_num, matrix_num / max_core_num, sharder),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, matrix_num, matrix_num / max_core_num, sharder),
                         "LuUnpackGrad Compute failed.");
   }
 

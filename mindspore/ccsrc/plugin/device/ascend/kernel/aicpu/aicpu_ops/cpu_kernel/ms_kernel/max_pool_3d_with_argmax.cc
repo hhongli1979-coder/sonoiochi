@@ -36,7 +36,7 @@ const char *kMaxPool3DWithArgmax = "MaxPool3DWithArgmax";
   case (DTYPE): {                                                        \
     uint32_t result = MaxPool3DWithArgmaxCompute<INTYPE, OUTTYPE>(CTX);  \
     if (result != KERNEL_STATUS_OK) {                                    \
-      KERNEL_LOG_ERROR("MaxPool3DWithArgmax kernel compute failed.");    \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "MaxPool3DWithArgmax kernel compute failed.");    \
       return result;                                                     \
     }                                                                    \
     break;                                                               \
@@ -47,15 +47,15 @@ namespace aicpu {
 uint32_t MaxPool3DWithArgmaxCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
   std::vector<std::string> attr_names = {"ksize", "strides", "pads"};
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum, attr_names),
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum, attr_names),
                       "MaxPool3DWithArgmax check input and output number failed.");
-  KERNEL_HANDLE_ERROR(MaxPool3DWithArgmaxParamCheck(ctx), "MaxPool3DWithArgmax check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), MaxPool3DWithArgmaxParamCheck(ctx), "MaxPool3DWithArgmax check params failed.");
   auto in_data_type = ctx.Input(0)->GetDataType();
   auto out_data_type = ctx.Output(1)->GetDataType();
   std::string argmax_type =
     (ctx.GetAttr("argmax_type") == nullptr) ? "bitmask" : ctx.GetAttr("argmax_type")->GetString();
   if (argmax_type == "bitmask") {
-    KERNEL_LOG_ERROR("Bitmask is not supported now.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Bitmask is not supported now.");
     return KERNEL_STATUS_PARAM_INVALID;
   } else {
     if (out_data_type == DT_INT32) {
@@ -72,7 +72,7 @@ uint32_t MaxPool3DWithArgmaxCpuKernel::Compute(CpuKernelContext &ctx) {
         MAX_POOL3D_WITH_ARGMAX_COMPUTE_CASE(DT_FLOAT, float, int32_t, ctx)
         MAX_POOL3D_WITH_ARGMAX_COMPUTE_CASE(DT_DOUBLE, double, int32_t, ctx)
         default:
-          KERNEL_LOG_ERROR("MaxPool3DWithArgmax kernel input data type [%s] not support.",
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "MaxPool3DWithArgmax kernel input data type [%s] not support.",
                            DTypeStr(in_data_type).c_str());
           return KERNEL_STATUS_PARAM_INVALID;
       }
@@ -90,12 +90,12 @@ uint32_t MaxPool3DWithArgmaxCpuKernel::Compute(CpuKernelContext &ctx) {
         MAX_POOL3D_WITH_ARGMAX_COMPUTE_CASE(DT_FLOAT, float, int64_t, ctx)
         MAX_POOL3D_WITH_ARGMAX_COMPUTE_CASE(DT_DOUBLE, double, int64_t, ctx)
         default:
-          KERNEL_LOG_ERROR("MaxPool3DWithArgmax kernel input data type [%s] not support.",
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "MaxPool3DWithArgmax kernel input data type [%s] not support.",
                            DTypeStr(in_data_type).c_str());
           return KERNEL_STATUS_PARAM_INVALID;
       }
     } else {
-      KERNEL_LOG_ERROR(
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), 
         "MaxPool3DWithArgmax kernel output_argmax data type [%s] not "
         "support.",
         DTypeStr(out_data_type).c_str());
@@ -112,17 +112,17 @@ uint32_t MaxPool3DWithArgmaxCpuKernel::MaxPool3DWithArgmaxParamCheck(const CpuKe
   auto output_argmax_info = ctx.Output(1);
   DataType input_type = input_info->GetDataType();
   DataType output_y_type = output_y_info->GetDataType();
-  KERNEL_CHECK_FALSE((input_type == output_y_type), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input_type == output_y_type), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of input x [%s] need be same with "
                      "output y [%s].",
                      DTypeStr(input_type).c_str(), DTypeStr(output_y_type).c_str())
   DataType output_argmax_type = output_argmax_info->GetDataType();
-  KERNEL_CHECK_FALSE((output_argmax_type == DT_INT32) || (output_argmax_type == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (output_argmax_type == DT_INT32) || (output_argmax_type == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of output argmax:[%s] should be a int32 or int64. ",
                      DTypeStr(output_argmax_type).c_str())
 
   constexpr size_t kSize = 5;
-  KERNEL_CHECK_FALSE(input_info->GetTensorShape()->GetDimSizes().size() == kSize, KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), input_info->GetTensorShape()->GetDimSizes().size() == kSize, KERNEL_STATUS_PARAM_INVALID,
                      "The dim of input:[%d] should be 5.", input_info->GetTensorShape()->GetDimSizes().size())
 
   const size_t DIM_SIZE1 = 1;
@@ -130,23 +130,23 @@ uint32_t MaxPool3DWithArgmaxCpuKernel::MaxPool3DWithArgmaxParamCheck(const CpuKe
   const size_t DIM_SIZE5 = 5;
   AttrValue *attr_ksize = ctx.GetAttr("ksize");
   std::vector<int64_t> ksizeList = attr_ksize->GetListInt();
-  KERNEL_CHECK_FALSE(ksizeList.size() == DIM_SIZE1 || ksizeList.size() == DIM_SIZE3, KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), ksizeList.size() == DIM_SIZE1 || ksizeList.size() == DIM_SIZE3, KERNEL_STATUS_PARAM_INVALID,
                      "The size of ksize:[%d] should be 1 or 3.", ksizeList.size())
   AttrValue *attr_strides = ctx.GetAttr("strides");
   std::vector<int64_t> stridesList = attr_strides->GetListInt();
-  KERNEL_CHECK_FALSE(stridesList.size() == DIM_SIZE1 || stridesList.size() == DIM_SIZE3, KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), stridesList.size() == DIM_SIZE1 || stridesList.size() == DIM_SIZE3, KERNEL_STATUS_PARAM_INVALID,
                      "The size of strides:[%d] should be 1 or 3.", stridesList.size())
   AttrValue *attr_pads = ctx.GetAttr("pads");
   std::vector<int64_t> padsList = attr_pads->GetListInt();
-  KERNEL_CHECK_FALSE(padsList.size() == DIM_SIZE1 || padsList.size() == DIM_SIZE3, KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), padsList.size() == DIM_SIZE1 || padsList.size() == DIM_SIZE3, KERNEL_STATUS_PARAM_INVALID,
                      "The size of pads:[%d] should be 1 or 3.", padsList.size())
   AttrValue *attr_dilation = ctx.GetAttr("dilation");
   std::vector<int64_t> initList = {1, 1, 1, 1, 1};
   std::vector<int64_t> dilationList = (attr_dilation == nullptr) ? initList : attr_dilation->GetListInt();
-  KERNEL_CHECK_FALSE(
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), 
     dilationList.size() == DIM_SIZE1 || dilationList.size() == DIM_SIZE3 || dilationList.size() == DIM_SIZE5,
     KERNEL_STATUS_PARAM_INVALID, "The size of dilation:[%d] should be 1, 3 or 5.", dilationList.size())
-  KERNEL_LOG_DEBUG(
+  CUST_KERNEL_LOG_DEBUG(ctx.GetWorkspaceInfo(), 
     "MaxPool3sWithArgmaxCpuKernel[%s], input x: size[%llu];"
     "output y: size[%llu], output argmax: size[%llu].",
     ctx.GetOpType().c_str(), input_info->GetDataSize(), output_y_info->GetDataSize(),
@@ -285,7 +285,7 @@ uint32_t MaxPool3DWithArgmaxCpuKernel::MaxPool3DWithArgmaxCompute(const CpuKerne
   const int64_t d_width = dilationTempList[2];
   const int64_t d_height = dilationTempList[1];
   const int64_t d_depth = dilationTempList[0];
-  KERNEL_CHECK_FALSE(k_width / 2 >= p_width && k_height / 2 >= p_height && k_depth / 2 >= p_depth,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), k_width / 2 >= p_width && k_height / 2 >= p_height && k_depth / 2 >= p_depth,
                      KERNEL_STATUS_PARAM_INVALID, "pads should be smaller than or equal to half of kernel size.");
 
   int64_t data_num = ctx.Input(0)->NumElements();
@@ -312,9 +312,9 @@ uint32_t MaxPool3DWithArgmaxCpuKernel::MaxPool3DWithArgmaxCompute(const CpuKerne
     };
 
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0.");
     }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, batch, batch / max_core_num, sharder_max_pool3d_with_argmax),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, batch, batch / max_core_num, sharder_max_pool3d_with_argmax),
                         "MaxPool3DWithArgmax Compute failed.");
 
   } else {

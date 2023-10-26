@@ -35,7 +35,7 @@ const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
   case (DTYPE): {                                           \
     uint32_t result = HeavisideCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                       \
-      KERNEL_LOG_ERROR("Heaviside kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Heaviside kernel compute failed."); \
       return result;                                        \
     }                                                       \
     break;                                                  \
@@ -49,8 +49,8 @@ T heaviside(T a, T b) {
 }
 
 uint32_t HeavisideCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Heaviside check input and output number failed.");
-  KERNEL_HANDLE_ERROR(HeavisideParamCheck(ctx), "Heaviside check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "Heaviside check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), HeavisideParamCheck(ctx), "Heaviside check params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     HEAVISIDE_COMPUTE_CASE(DT_DOUBLE, double, ctx)
@@ -65,7 +65,7 @@ uint32_t HeavisideCpuKernel::Compute(CpuKernelContext &ctx) {
     HEAVISIDE_COMPUTE_CASE(DT_UINT64, uint64_t, ctx)
     HEAVISIDE_COMPUTE_CASE(DT_UINT8, uint8_t, ctx)
     default:
-      KERNEL_LOG_ERROR("Heaviside kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Heaviside kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -78,11 +78,11 @@ uint32_t HeavisideCpuKernel::HeavisideParamCheck(const CpuKernelContext &ctx) {
   Tensor *output = ctx.Output(0);
   DataType input0_type = input_0->GetDataType();
   DataType input1_type = input_1->GetDataType();
-  KERNEL_CHECK_FALSE((input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of input0 [%s] need be same with "
                      "input1 [%s].",
                      DTypeStr(input0_type).c_str(), DTypeStr(input1_type).c_str())
-  KERNEL_LOG_DEBUG(
+  CUST_KERNEL_LOG_DEBUG(ctx.GetWorkspaceInfo(), 
     "HeavisideCpuKernel[%s], input0: size[%llu];"
     "input1: size[%llu], output: size[%llu].",
     ctx.GetOpType().c_str(), input_0->GetDataSize(), input_1->GetDataSize(), output->GetDataSize());
@@ -122,21 +122,21 @@ uint32_t NoBcastComputeParallel(const CpuKernelContext &ctx, const BcastShapeTyp
         }
         break;
       default:
-        KERNEL_LOG_ERROR("Invalid type [%d]", static_cast<int32_t>(type));
+        CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Invalid type [%d]", static_cast<int32_t>(type));
         break;
     }
   };
 
   if (max_core_num == 0) {
-    KERNEL_LOG_ERROR("max_core_num could not be 0");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0");
   }
-  KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_heaviside),
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_heaviside),
                       "Heaviside Compute failed.");
   return KERNEL_STATUS_OK;
 }
 
 template <typename T>
-void NoBcastComputeSingle(const BcastShapeType &type, T *in0, T *in1, T *out, const int64_t &data_num) {
+void NoBcastComputeSingle(const CpuKernelContext &ctx, const BcastShapeType &type, T *in0, T *in1, T *out, const int64_t &data_num) {
   switch (type) {
     case BcastShapeType::SAME_SHAPE:
       for (int64_t i = static_cast<int64_t>(0); i < data_num; ++i) {
@@ -154,7 +154,7 @@ void NoBcastComputeSingle(const BcastShapeType &type, T *in0, T *in1, T *out, co
       }
       break;
     default:
-      KERNEL_LOG_WARN("Invalid type [%d]", static_cast<int32_t>(type));
+      CUST_KERNEL_LOG_WARN(ctx.GetWorkspaceInfo(), "Invalid type [%d]", static_cast<int32_t>(type));
       break;
   }
 }
@@ -178,11 +178,11 @@ uint32_t HeavisideCpuKernel::NoBcastCompute(const CpuKernelContext &ctx) {
   if (data_num >= kParallelDataNumSameShape) {
     uint32_t res = NoBcastComputeParallel<T>(ctx, type, in0, in1, out, data_num);
     if (res != static_cast<uint32_t>(KERNEL_STATUS_OK)) {
-      KERNEL_LOG_ERROR("Heaviside kernel NoBcastComputeParallel failed.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Heaviside kernel NoBcastComputeParallel failed.");
       return res;
     }
   } else {
-    NoBcastComputeSingle<T>(type, in0, in1, out, data_num);
+    NoBcastComputeSingle<T>(ctx, type, in0, in1, out, data_num);
   }
   return KERNEL_STATUS_OK;
 }
@@ -212,9 +212,9 @@ uint32_t HeavisideCpuKernel::BcastCompute(const CpuKernelContext &ctx, const Bca
     };
 
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0");
     }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_heaviside),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_heaviside),
                         "Heaviside Compute failed.");
   } else {
     for (int64_t i = 0; i < data_num; ++i) {
@@ -240,7 +240,7 @@ uint32_t HeavisideCpuKernel::HeavisideCompute(const CpuKernelContext &ctx) {
   } else {
     Bcast bcast(input0_shape, input1_shape);
     if (!bcast.IsValid()) {
-      KERNEL_LOG_ERROR("[%s] broadcast failed.", ctx.GetOpType().c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[%s] broadcast failed.", ctx.GetOpType().c_str());
       return KERNEL_STATUS_PARAM_INVALID;
     }
 

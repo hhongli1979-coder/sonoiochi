@@ -34,7 +34,7 @@ const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
   case (DTYPE): {                                           \
     uint32_t result = NextAfterCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                       \
-      KERNEL_LOG_ERROR("NextAfter kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "NextAfter kernel compute failed."); \
       return result;                                        \
     }                                                       \
     break;                                                  \
@@ -44,14 +44,14 @@ const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
 namespace aicpu {
 uint32_t NextAfterCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "NextAfter check input and output number failed.");
-  KERNEL_HANDLE_ERROR(NextAfterParamCheck(ctx), "NextAfter check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "NextAfter check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NextAfterParamCheck(ctx), "NextAfter check params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     NEXTAFTER_COMPUTE_CASE(DT_FLOAT, float, ctx)
     NEXTAFTER_COMPUTE_CASE(DT_DOUBLE, double, ctx)
     default:
-      KERNEL_LOG_ERROR("NextAfter kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "NextAfter kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -65,11 +65,11 @@ uint32_t NextAfterCpuKernel::NextAfterParamCheck(CpuKernelContext &ctx) {
   Tensor *output = ctx.Output(0);
   DataType input0_type = input_0->GetDataType();
   DataType input1_type = input_1->GetDataType();
-  KERNEL_CHECK_FALSE((input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of input0 [%s] need be same with "
                      "input1 [%s].",
                      DTypeStr(input0_type).c_str(), DTypeStr(input1_type).c_str())
-  KERNEL_LOG_DEBUG(
+  CUST_KERNEL_LOG_DEBUG(ctx.GetWorkspaceInfo(), 
     "NextAfterCpuKernel[%s], input0: size[%llu];"
     "input1: size[%llu], output: size[%llu].",
     ctx.GetOpType().c_str(), input_0->GetDataSize(), input_1->GetDataSize(), output->GetDataSize());
@@ -85,7 +85,7 @@ special compute is used in the following situations.
 4. the shapes of input1 and input2 are different
 */
 template <typename T>
-void NextAfterCpuKernel::SpecialCompute(BcastShapeType type, int64_t start, int64_t end, const T *input1,
+void NextAfterCpuKernel::SpecialCompute(const CpuKernelContext &ctx, BcastShapeType type, int64_t start, int64_t end, const T *input1,
                                         const T *input2, T *output) {
   switch (type) {
     case BcastShapeType::SAME_SHAPE:
@@ -104,7 +104,7 @@ void NextAfterCpuKernel::SpecialCompute(BcastShapeType type, int64_t start, int6
       }
       break;
     default:
-      KERNEL_LOG_WARN("Invalid type [%d]", static_cast<int32_t>(type));
+      CUST_KERNEL_LOG_WARN(ctx.GetWorkspaceInfo(), "Invalid type [%d]", static_cast<int32_t>(type));
       break;
   }
 }
@@ -133,12 +133,12 @@ uint32_t NextAfterCpuKernel::NoBcastCompute(CpuKernelContext &ctx) {
       max_core_num = data_num;
     }
 
-    auto sharder_nextafter = [&](int64_t start, int64_t end) { SpecialCompute<T>(type, start, end, in0, in1, out); };
+    auto sharder_nextafter = [&](int64_t start, int64_t end) { SpecialCompute<T>(ctx, type, start, end, in0, in1, out); };
 
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_nextafter),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_nextafter),
                         "NextAfter Compute failed.");
   } else {
-    SpecialCompute<T>(type, 0, data_num, in0, in1, out);
+    SpecialCompute<T>(ctx, type, 0, data_num, in0, in1, out);
   }
 
   return KERNEL_STATUS_OK;
@@ -169,7 +169,7 @@ uint32_t NextAfterCpuKernel::BcastCompute(CpuKernelContext &ctx, Bcast &bcast) {
       }
     };
 
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_nextafter),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_nextafter),
                         "NextAfter Compute failed.");
   } else {
     for (int64_t i = 0; i < data_num; ++i) {
@@ -195,7 +195,7 @@ uint32_t NextAfterCpuKernel::NextAfterCompute(CpuKernelContext &ctx) {
   } else {
     Bcast bcast(input0_shape, input1_shape);
     if (!bcast.IsValid()) {
-      KERNEL_LOG_ERROR("[%s] broadcast failed.", ctx.GetOpType().c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[%s] broadcast failed.", ctx.GetOpType().c_str());
       return KERNEL_STATUS_PARAM_INVALID;
     }
 

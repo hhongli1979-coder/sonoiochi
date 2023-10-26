@@ -34,7 +34,7 @@ class FractionalMaxPoolWithFixedKsize : public CpuKernel {
                                                   const int output_h, const int output_w, const int pool_h,
                                                   const int pool_w, CpuKernelContext &ctx);
   template <typename T, typename SType>
-  uint32_t ComputeSingleBatch(T *x_addr, SType *random_samples_addr, T *y_addr, int64_t *argmax_addr, const int input_c,
+  uint32_t ComputeSingleBatch(const CpuKernelContext &ctx, T *x_addr, SType *random_samples_addr, T *y_addr, int64_t *argmax_addr, const int input_c,
                               const int input_h, const int input_w, const int output_h, const int output_w,
                               const int pool_h, const int pool_w);
   template <typename SType>

@@ -156,7 +156,7 @@ uint32_t DiagonalCpuKernel::DoComputeType(CpuKernelContext &ctx) {
       };
       if (max_core_num != 0) {
         int64_t per_unit = task_num / max_core_num;
-        KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, task_num, per_unit, sharder_diagonal), "Diagonal failed.");
+        CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, task_num, per_unit, sharder_diagonal), "Diagonal failed.");
       }
     } else {
       for (int64_t j = 0; j < task_num; j++) {
@@ -178,13 +178,13 @@ uint32_t DiagonalCpuKernel::DoComputeType(CpuKernelContext &ctx) {
 
 uint32_t DiagonalCpuKernel::Compute(CpuKernelContext &ctx) {
   // Check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Diagonal check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "Diagonal check input and output number failed.");
   // Get the inuput
   Tensor *input_x = ctx.Input(0);
   auto input_size = input_x->GetTensorShape()->GetDims();
   // Check the input dims
   if (input_size < N2) {
-    KERNEL_LOG_ERROR("[Diagonal]: the input tensor must is at least 2-dimensional.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[Diagonal]: the input tensor must is at least 2-dimensional.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
   // Get the attr
@@ -198,7 +198,7 @@ uint32_t DiagonalCpuKernel::Compute(CpuKernelContext &ctx) {
   int64_t max_d = input_size - 1;
   // Check the attr
   if (dim1_ < min_d || dim1_ > max_d || dim2_ < min_d || dim2_ > max_d) {
-    KERNEL_LOG_ERROR(
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), 
       "[Diagonal]: Dimension out of range (expected to be in range of [%d, "
       "%d]).",
       min_d, max_d);
@@ -208,7 +208,7 @@ uint32_t DiagonalCpuKernel::Compute(CpuKernelContext &ctx) {
   dim1_ = maybe_wrap_dim(dim1_, input_size);
   dim2_ = maybe_wrap_dim(dim2_, input_size);
   if (dim1_ == dim2_) {
-    KERNEL_LOG_ERROR("[Diagonal]:Diagonal dimensions cannot be identical.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[Diagonal]:Diagonal dimensions cannot be identical.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -219,7 +219,7 @@ uint32_t DiagonalCpuKernel::Compute(CpuKernelContext &ctx) {
     case DT_DOUBLE:
       return DoComputeType<double>(ctx);
     default:
-      KERNEL_LOG_ERROR("[Diagonal]: Diagonal kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[Diagonal]: Diagonal kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }

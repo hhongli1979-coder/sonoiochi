@@ -52,7 +52,7 @@ const int64_t kParallelDataNumSameShape = 100 * 1024;
       ONE_HOT_OUTPUT_COMPUTE_CASE(DTYPE, TYPE, DT_BOOL, bool, CTX)                                                \
       ONE_HOT_OUTPUT_COMPUTE_CASE(DTYPE, TYPE, DT_STRING, std::string, CTX)                                       \
       default:                                                                                                    \
-        KERNEL_LOG_ERROR("OneHot kernel output data type [%s] not support.", DTypeStr(output_data_type).c_str()); \
+        CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "OneHot kernel output data type [%s] not support.", DTypeStr(output_data_type).c_str()); \
         return KERNEL_STATUS_PARAM_INVALID;                                                                       \
     }                                                                                                             \
     break;                                                                                                        \
@@ -62,7 +62,7 @@ const int64_t kParallelDataNumSameShape = 100 * 1024;
   case (ODTYPE): {                                                   \
     uint32_t result = OneHotCompute<OTYPE, TYPE>(CTX);               \
     if (result != KERNEL_STATUS_OK) {                                \
-      KERNEL_LOG_ERROR("OneHot kernel compute failed.");             \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "OneHot kernel compute failed.");             \
       return result;                                                 \
     }                                                                \
     break;                                                           \
@@ -71,7 +71,7 @@ const int64_t kParallelDataNumSameShape = 100 * 1024;
 
 namespace aicpu {
 uint32_t OneHotCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "OneHot check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "OneHot check input and output number failed.");
   auto input_data_type = ctx.Input(0)->GetDataType();
   auto output_data_type = ctx.Output(0)->GetDataType();
   switch (input_data_type) {
@@ -79,7 +79,7 @@ uint32_t OneHotCpuKernel::Compute(CpuKernelContext &ctx) {
     ONE_HOT_INPUT_COMPUTE_CASE(DT_INT32, int32_t, output_data_type, ctx);
     ONE_HOT_INPUT_COMPUTE_CASE(DT_INT64, int64_t, output_data_type, ctx);
     default:
-      KERNEL_LOG_ERROR("OneHot kernel input data type [%s] not support.", DTypeStr(input_data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "OneHot kernel input data type [%s] not support.", DTypeStr(input_data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;

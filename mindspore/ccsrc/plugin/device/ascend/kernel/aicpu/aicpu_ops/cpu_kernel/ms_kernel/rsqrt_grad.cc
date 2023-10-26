@@ -36,7 +36,7 @@ uint32_t RsqrtGradCpuKernel::Compute(CpuKernelContext &ctx) {
   Tensor *input_0 = ctx.Input(kFirstInputIndex);
   Tensor *input_1 = ctx.Input(kSecondInputIndex);
   if ((input_0->GetDataSize() == 0) || (input_1->GetDataSize() == 0)) {
-    KERNEL_LOG_INFO("[%s] Input is empty tensor.", ctx.GetOpType().c_str());
+    CUST_KERNEL_LOG_INFO(ctx.GetWorkspaceInfo(), "[%s] Input is empty tensor.", ctx.GetOpType().c_str());
     return KERNEL_STATUS_OK;
   }
   // choose compute function depend on dataType
@@ -57,7 +57,7 @@ uint32_t RsqrtGradCpuKernel::Compute(CpuKernelContext &ctx) {
     case DT_COMPLEX64:
       return RsqrtGradComputeComplex<std::complex<float>>(ctx);
     default:
-      KERNEL_LOG_ERROR("[%s] Data type of input is not support, input data type is [%s].", ctx.GetOpType().c_str(),
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[%s] Data type of input is not support, input data type is [%s].", ctx.GetOpType().c_str(),
                        aicpu::DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
@@ -99,9 +99,9 @@ uint32_t RsqrtGradCpuKernel::RsqrtGradCompute(const CpuKernelContext &ctx) {
   Tensor *dy = ctx.Input(1);
   Tensor *z = ctx.Output(0);
 
-  KERNEL_CHECK_NULLPTR(z->GetData(), KERNEL_STATUS_PARAM_INVALID, "[%s] Get output data failed",
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), z->GetData(), KERNEL_STATUS_PARAM_INVALID, "[%s] Get output data failed",
                        ctx.GetOpType().c_str())
-  KERNEL_LOG_INFO(
+  CUST_KERNEL_LOG_INFO(ctx.GetWorkspaceInfo(), 
     "[%s] Input[0] data size is [%llu], input[1] data size is [%llu], output "
     "data size is [%llu].",
     ctx.GetOpType().c_str(), y->GetDataSize(), dy->GetDataSize(), z->GetDataSize());
@@ -132,9 +132,9 @@ uint32_t RsqrtGradCpuKernel::RsqrtGradComputeComplex(const CpuKernelContext &ctx
   Tensor *dy = ctx.Input(1);
   Tensor *z = ctx.Output(0);
 
-  KERNEL_CHECK_NULLPTR(z->GetData(), KERNEL_STATUS_PARAM_INVALID, "[%s] Get output data failed",
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), z->GetData(), KERNEL_STATUS_PARAM_INVALID, "[%s] Get output data failed",
                        ctx.GetOpType().c_str())
-  KERNEL_LOG_INFO(
+  CUST_KERNEL_LOG_INFO(ctx.GetWorkspaceInfo(), 
     "[%s] Input[0] data size is [%llu], input[1] data size is [%llu], output "
     "data size is [%llu].",
     ctx.GetOpType().c_str(), y->GetDataSize(), dy->GetDataSize(), z->GetDataSize());

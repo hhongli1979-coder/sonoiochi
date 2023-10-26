@@ -30,7 +30,7 @@ const char *const kZerosLike = "ZerosLike";
   case (DTYPE): {                                           \
     uint32_t result = ZerosLikePartCompute<TYPE>(CTX);      \
     if (result != KERNEL_STATUS_OK) {                       \
-      KERNEL_LOG_ERROR("ZerosLike kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "ZerosLike kernel compute failed."); \
       return result;                                        \
     }                                                       \
     break;                                                  \
@@ -40,8 +40,8 @@ const char *const kZerosLike = "ZerosLike";
 namespace aicpu {
 uint32_t ZerosLikeCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kZerosLike);
-  KERNEL_HANDLE_ERROR(ZerosLikeCheck(ctx), "[%s] check params failed.", kZerosLike);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kZerosLike);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), ZerosLikeCheck(ctx), "[%s] check params failed.", kZerosLike);
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     ZEROSLIKE_COMPUTE_CASE(DT_BOOL, bool, ctx)
@@ -59,7 +59,7 @@ uint32_t ZerosLikeCpuKernel::Compute(CpuKernelContext &ctx) {
     ZEROSLIKE_COMPUTE_CASE(DT_COMPLEX64, std::complex<float>, ctx)
     ZEROSLIKE_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>, ctx)
     default:
-      KERNEL_LOG_ERROR("ZerosLike kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "ZerosLike kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -68,9 +68,9 @@ uint32_t ZerosLikeCpuKernel::Compute(CpuKernelContext &ctx) {
 uint32_t ZerosLikeCpuKernel::ZerosLikeCheck(const CpuKernelContext &ctx) const {
   auto input = ctx.Input(0);
   auto output = ctx.Output(0);
-  KERNEL_CHECK_NULLPTR(input->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.")
-  KERNEL_CHECK_NULLPTR(output->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed")
-  KERNEL_CHECK_NULLPTR(input->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get input tensor shape failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), output->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get input tensor shape failed.")
   return KERNEL_STATUS_OK;
 }
 
@@ -81,7 +81,7 @@ uint32_t ZerosLikeCpuKernel::ZerosLikePartCompute(const CpuKernelContext &ctx) {
   auto y_addr = y->GetData();
   auto ret = memset_s(y_addr, data_num * sizeof(T), 0, data_num * sizeof(T));
   if (ret != EOK) {
-    KERNEL_LOG_ERROR("memset_s error, ret=%d", ret);
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "memset_s error, ret=%d", ret);
   }
   return KERNEL_STATUS_OK;
 }

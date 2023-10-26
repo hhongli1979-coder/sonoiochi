@@ -42,7 +42,7 @@ const char *kSparseSoftmax = "SparseSoftmax";
   case (DTYPE): {                                            \
     uint32_t result = SparseSoftmaxCompute<TYPE>(CTX);       \
     if (result != KERNEL_STATUS_OK) {                        \
-      KERNEL_LOG_ERROR("SparseSoft kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "SparseSoft kernel compute failed."); \
       return result;                                         \
     }                                                        \
     break;                                                   \
@@ -126,16 +126,16 @@ void QuickSortIndicesAndValues(int64_t *__restrict indices_addr, T *__restrict v
 namespace aicpu {
 uint32_t SparseSoftmaxCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kSparseSoftmaxInputNum, kSparseSoftmaxOutputNum),
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kSparseSoftmaxInputNum, kSparseSoftmaxOutputNum),
                       "[%s] check input and output failed.", kSparseSoftmax);
   // parse params
-  KERNEL_HANDLE_ERROR(SparseSoftmaxCheck(ctx), "[%s] check params failed.", kSparseSoftmax);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), SparseSoftmaxCheck(ctx), "[%s] check params failed.", kSparseSoftmax);
   auto data_type = ctx.Input(1)->GetDataType();
   switch (data_type) {
     SPARSESOFTMAX_COMPUTE_CASE(DT_FLOAT, float, ctx)
     SPARSESOFTMAX_COMPUTE_CASE(DT_DOUBLE, double, ctx)
     default:
-      KERNEL_LOG_ERROR("SparseSoftmax kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "SparseSoftmax kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -145,25 +145,25 @@ uint32_t SparseSoftmaxCpuKernel::SparseSoftmaxCheck(const CpuKernelContext &ctx)
   std::vector<int64_t> shape_values = ctx.Input(kIndex1)->GetTensorShape()->GetDimSizes();
   std::vector<int64_t> shape_shape = ctx.Input(kIndex2)->GetTensorShape()->GetDimSizes();
   std::vector<int64_t> shape_output = ctx.Output(kIndex0)->GetTensorShape()->GetDimSizes();
-  KERNEL_CHECK_FALSE((shape_indices.size() == kSize2), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (shape_indices.size() == kSize2), KERNEL_STATUS_PARAM_INVALID,
                      "Indices must be rank 2D, got [%zu].", shape_indices.size())
-  KERNEL_CHECK_FALSE((shape_values.size() == kSize1), KERNEL_STATUS_PARAM_INVALID, "values must be rank 1D, got [%zu].",
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (shape_values.size() == kSize1), KERNEL_STATUS_PARAM_INVALID, "values must be rank 1D, got [%zu].",
                      shape_values.size())
-  KERNEL_CHECK_FALSE((shape_shape.size() == kSize1), KERNEL_STATUS_PARAM_INVALID, "shape must be rank 1D, got [%zu].",
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (shape_shape.size() == kSize1), KERNEL_STATUS_PARAM_INVALID, "shape must be rank 1D, got [%zu].",
                      shape_shape.size())
-  KERNEL_CHECK_FALSE((ctx.Input(kIndex2)->GetTensorShape()->NumElements() >= kSize2), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (ctx.Input(kIndex2)->GetTensorShape()->NumElements() >= kSize2), KERNEL_STATUS_PARAM_INVALID,
                      "shape number must be more than 1, got [%zu].", shape_shape.size())
-  KERNEL_CHECK_FALSE((shape_values.size() == shape_output.size()), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (shape_values.size() == shape_output.size()), KERNEL_STATUS_PARAM_INVALID,
                      "The input shape size should be same as the output shape size")
   const int64_t nnz = shape_indices[0];
   const int64_t data_num = ctx.Input(kIndex1)->NumElements();
-  KERNEL_CHECK_FALSE((nnz == data_num), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (nnz == data_num), KERNEL_STATUS_PARAM_INVALID,
                      "The values number should be same as the indices_size(0)");
   auto data_type_indices = ctx.Input(kIndex0)->GetDataType();
   auto data_type_shape = ctx.Input(kIndex2)->GetDataType();
-  KERNEL_CHECK_FALSE((data_type_indices == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (data_type_indices == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
                      "data type of indices should be int64");
-  KERNEL_CHECK_FALSE((data_type_shape == DT_INT64), KERNEL_STATUS_PARAM_INVALID, "data type of shape should be int64");
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (data_type_shape == DT_INT64), KERNEL_STATUS_PARAM_INVALID, "data type of shape should be int64");
   return KERNEL_STATUS_OK;
 }
 template <typename T>
@@ -194,7 +194,7 @@ uint32_t SparseSoftmaxCpuKernel::SparseSoftmaxCompute(const CpuKernelContext &ct
                             reinterpret_cast<T *>(values_t->GetData()), shape_t->NumElements(), 0, data_num - 1);
 
   if (st.CreateSparseTensor(indices_t, values_t, shape_flat, order) != KERNEL_STATUS_OK) {
-    KERNEL_LOG_ERROR("Create sparse tensor failed.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Create sparse tensor failed.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
 

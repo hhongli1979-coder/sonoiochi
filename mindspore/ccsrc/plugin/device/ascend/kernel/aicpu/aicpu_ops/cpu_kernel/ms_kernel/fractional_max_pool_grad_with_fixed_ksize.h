@@ -34,7 +34,7 @@ class FractionalMaxPoolGradWithFixedKsize : public CpuKernel {
                                                       const int input_w, const int output_h, const int output_w,
                                                       CpuKernelContext &ctx);
   template <typename T>
-  uint32_t ComputeSingleBatch(T *out_backprop_single_batch_addr, int64_t *argmax_single_batch_addr,
+  uint32_t ComputeSingleBatch(const CpuKernelContext &ctx, T *out_backprop_single_batch_addr, int64_t *argmax_single_batch_addr,
                               T *y_single_batch_addr, const int c_size, const int input_h, const int input_w,
                               const int output_h, const int output_w);
 };

@@ -29,7 +29,7 @@ constexpr int64_t kParallelDataNums = 128 * 1024;
   case (DTYPE): {                                            \
     uint32_t result = SignCompute<TYPE>(CTX);                \
     if (result != static_cast<uint32_t>(KERNEL_STATUS_OK)) { \
-      KERNEL_LOG_ERROR("Sign kernel compute failed.");       \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Sign kernel compute failed.");       \
       return result;                                         \
     }                                                        \
     break;                                                   \
@@ -39,7 +39,7 @@ constexpr int64_t kParallelDataNums = 128 * 1024;
   case (DTYPE): {                                            \
     uint32_t result = SignComputeComplex<TYPE>(CTX);         \
     if (result != static_cast<uint32_t>(KERNEL_STATUS_OK)) { \
-      KERNEL_LOG_ERROR("Sign kernel compute failed.");       \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Sign kernel compute failed.");       \
       return result;                                         \
     }                                                        \
     break;                                                   \
@@ -48,8 +48,8 @@ constexpr int64_t kParallelDataNums = 128 * 1024;
 
 namespace aicpu {
 uint32_t SignCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kSign);
-  KERNEL_HANDLE_ERROR(static_cast<uint32_t>(SignCheck(ctx)), "[%s] check params failed.", kSign);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kSign);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), static_cast<uint32_t>(SignCheck(ctx)), "[%s] check params failed.", kSign);
   DataType data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     SIGN_COMPUTE_CASE(DT_FLOAT16, Eigen::half, ctx)
@@ -60,7 +60,7 @@ uint32_t SignCpuKernel::Compute(CpuKernelContext &ctx) {
     SIGN_COMPUTE_CASE2(DT_COMPLEX64, std::complex<float>, ctx)
     SIGN_COMPUTE_CASE2(DT_COMPLEX128, std::complex<double>, ctx)
     default:
-      KERNEL_LOG_ERROR("Sign kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Sign kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
   }
   return static_cast<uint32_t>(KERNEL_STATUS_OK);
@@ -69,9 +69,9 @@ uint32_t SignCpuKernel::Compute(CpuKernelContext &ctx) {
 KernelStatus SignCpuKernel::SignCheck(const CpuKernelContext &ctx) const {
   auto input_0 = ctx.Input(0);
   auto output_0 = ctx.Output(0);
-  KERNEL_CHECK_NULLPTR(input_0->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.")
-  KERNEL_CHECK_NULLPTR(output_0->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed")
-  KERNEL_CHECK_NULLPTR(input_0->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get input tensor shape failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input_0->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), output_0->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input_0->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get input tensor shape failed.")
   return KERNEL_STATUS_OK;
 }
 
@@ -108,7 +108,7 @@ uint32_t SignCpuKernel::SignCompute(const CpuKernelContext &ctx) {
         }
       }
     };
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_sign),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_sign),
                         "Sign Compute failed.");
   }
   return static_cast<uint32_t>(KERNEL_STATUS_OK);
@@ -143,7 +143,7 @@ uint32_t SignCpuKernel::SignComputeComplex(const CpuKernelContext &ctx) {
         }
       }
     };
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_sign),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_sign),
                         "Sign Compute failed.");
   }
   return static_cast<uint32_t>(KERNEL_STATUS_OK);

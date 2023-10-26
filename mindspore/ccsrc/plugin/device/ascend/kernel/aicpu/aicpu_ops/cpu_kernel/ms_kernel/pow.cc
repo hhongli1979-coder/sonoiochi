@@ -35,7 +35,7 @@ const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
   case (DTYPE): {                                     \
     uint32_t result = PowCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                 \
-      KERNEL_LOG_ERROR("Pow kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Pow kernel compute failed."); \
       return result;                                  \
     }                                                 \
     break;                                            \
@@ -45,8 +45,8 @@ const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
 namespace aicpu {
 uint32_t PowCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Pow check input and output number failed.");
-  KERNEL_HANDLE_ERROR(PowParamCheck(ctx), "Pow check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "Pow check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), PowParamCheck(ctx), "Pow check params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     POW_COMPUTE_CASE(DT_INT8, int8_t, ctx)
@@ -58,7 +58,7 @@ uint32_t PowCpuKernel::Compute(CpuKernelContext &ctx) {
     POW_COMPUTE_CASE(DT_COMPLEX64, std::complex<float>, ctx)
     POW_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>, ctx)
     default:
-      KERNEL_LOG_ERROR("Pow kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Pow kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -73,13 +73,13 @@ uint32_t PowCpuKernel::PowParamCheck(CpuKernelContext &ctx) {
   DataType input1_type = input_1->GetDataType();
   auto input0_Shape = input_0->GetTensorShape();
   auto input1_Shape = input_1->GetTensorShape();
-  KERNEL_CHECK_NULLPTR(input0_Shape, KERNEL_STATUS_PARAM_INVALID, "Get input0_Shape failed.")
-  KERNEL_CHECK_NULLPTR(input1_Shape, KERNEL_STATUS_PARAM_INVALID, "Get input1_Shape failed.")
-  KERNEL_CHECK_FALSE((input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input0_Shape, KERNEL_STATUS_PARAM_INVALID, "Get input0_Shape failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input1_Shape, KERNEL_STATUS_PARAM_INVALID, "Get input1_Shape failed.")
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of input0 [%s] need be same with "
                      "input1 [%s].",
                      DTypeStr(input0_type).c_str(), DTypeStr(input1_type).c_str())
-  KERNEL_LOG_DEBUG(
+  CUST_KERNEL_LOG_DEBUG(ctx.GetWorkspaceInfo(), 
     "PowCpuKernel[%s], input0: size[%llu];"
     "input1: size[%llu], output: size[%llu].",
     ctx.GetOpType().c_str(), input_0->GetDataSize(), input_1->GetDataSize(), output->GetDataSize());
@@ -134,7 +134,7 @@ uint32_t PowCpuKernel::NoBcastCompute(CpuKernelContext &ctx) {
 
     auto sharder_pow = [&](size_t start, size_t end) { SpecialCompute<T>(type, start, end, in0, in1, out); };
 
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_pow),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_pow),
                         "Pow Compute failed.");
   } else {
     SpecialCompute<T>(type, 0, data_num, in0, in1, out);
@@ -170,7 +170,7 @@ uint32_t PowCpuKernel::BcastCompute(CpuKernelContext &ctx, Bcast &bcast) {
       }
     };
 
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_pow),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_pow),
                         "Pow Compute failed.");
   } else {
     for (int64_t i = 0; i < data_num; i++) {

@@ -34,7 +34,7 @@ const int64_t kParallelDataNumSameShape = 7 * 1024;
     uint32_t result;                                      \
     result = SetSizeCompute<TYPE>(CTX, ST);               \
     if (result != KERNEL_STATUS_OK) {                     \
-      KERNEL_LOG_ERROR("SetSize kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "SetSize kernel compute failed."); \
       return result;                                      \
     }                                                     \
     break;                                                \
@@ -48,22 +48,22 @@ uint32_t SetSizeCpuKernel::Compute(CpuKernelContext &ctx) {
   int64_t input_index = 2;
   set_shape_ = ctx.Input(input_index);
   output_ = ctx.Output(0);
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "SetSize check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "SetSize check input and output number failed.");
   // check dim
-  KERNEL_CHECK_FALSE((set_indices_->GetTensorShape()->GetDims() == input_index), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (set_indices_->GetTensorShape()->GetDims() == input_index), KERNEL_STATUS_PARAM_INVALID,
                      "Indices tensor dim size equal to 2, got size [%d].", set_indices_->GetTensorShape()->GetDims())
-  KERNEL_CHECK_FALSE((set_values_->GetTensorShape()->GetDims() == 1), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (set_values_->GetTensorShape()->GetDims() == 1), KERNEL_STATUS_PARAM_INVALID,
                      "Values tensor dim size equal to 1, got size [%d].", set_values_->GetTensorShape()->GetDims())
-  KERNEL_CHECK_FALSE((set_shape_->GetTensorShape()->GetDims() == 1), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (set_shape_->GetTensorShape()->GetDims() == 1), KERNEL_STATUS_PARAM_INVALID,
                      "Shape tensor dim size equal to 1, got size [%d].", set_shape_->GetTensorShape()->GetDims())
   auto data_type_0 = set_indices_->GetDataType();
   auto data_type_1 = set_values_->GetDataType();
   auto data_type_2 = set_shape_->GetDataType();
-  KERNEL_CHECK_FALSE((data_type_0 == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (data_type_0 == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of input0 requested dtype int64 for Tensor "
                      "with dtype [%s]",
                      DTypeStr(data_type_0).c_str())
-  KERNEL_CHECK_FALSE((data_type_2 == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (data_type_2 == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of input2 requested dtype int64 for Tensor "
                      "with dtype [%s]",
                      DTypeStr(data_type_2).c_str())
@@ -72,7 +72,7 @@ uint32_t SetSizeCpuKernel::Compute(CpuKernelContext &ctx) {
   validate_indices_ = (validate_indices == nullptr) ? true : (validate_indices->GetBool());
   SparseTensor st;
   if (SparseTensorFromContext(ctx, validate_indices->GetBool(), st) != KERNEL_STATUS_OK) {
-    KERNEL_LOG_ERROR("Create sparse tensor failed.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Create sparse tensor failed.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
   switch (data_type_1) {
@@ -86,12 +86,12 @@ uint32_t SetSizeCpuKernel::Compute(CpuKernelContext &ctx) {
       uint32_t result;
       result = SetSizeCompute_string(ctx, st);
       if (result != KERNEL_STATUS_OK) {
-        KERNEL_LOG_ERROR("SetSize kernel compute failed.");
+        CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "SetSize kernel compute failed.");
         return result;
       }
       break;
     default:
-      KERNEL_LOG_ERROR(
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), 
         "Value passed to parameter 'set_values_' has DataType [%s] not in "
         "list of allowed values: int8, int16, int32, int64, uint8, uint16, "
         "string.",
@@ -136,7 +136,7 @@ uint32_t SetSizeCpuKernel::IndicesValid(const CpuKernelContext &ctx, SparseTenso
     auto invalid_setsize = [&](int64_t start, int64_t end) {
       for (int64_t i = start; i < end; ++i) {
         if (st.EigenTensorIndicesValid<int64_t>(ctx) != KERNEL_STATUS_OK) {
-          KERNEL_LOG_ERROR("Indices valid failed.");
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Indices valid failed.");
           return KERNEL_STATUS_PARAM_INVALID;
         }
       }
@@ -145,12 +145,12 @@ uint32_t SetSizeCpuKernel::IndicesValid(const CpuKernelContext &ctx, SparseTenso
     if (max_core_num == 0) {
       return KERNEL_STATUS_PARAM_INVALID;
     }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, dim_size, dim_size / max_core_num, invalid_setsize),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, dim_size, dim_size / max_core_num, invalid_setsize),
                         "SetSize Compute failed.");
   } else {
     for (int64_t n = 0; n < dim_size; ++n) {
       if (st.EigenTensorIndicesValid<int64_t>(ctx) != KERNEL_STATUS_OK) {
-        KERNEL_LOG_ERROR("Indices valid failed.");
+        CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Indices valid failed.");
         return KERNEL_STATUS_PARAM_INVALID;
       }
     }
@@ -165,10 +165,10 @@ uint32_t SetSizeCpuKernel::CheckGroup(const CpuKernelContext &ctx, const Group &
   const auto indices_t = reinterpret_cast<int64_t *>(ctx.Input(0)->GetData());
   for (int32_t j = 0; j < dims_; ++j) {
     const auto dim_size = sparse_tensor_shape[j];
-    KERNEL_CHECK_FALSE((dim_size > 0), KERNEL_STATUS_PARAM_INVALID, "Invalid dim_size [%d] = [%d].", j, dim_size)
+    CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (dim_size > 0), KERNEL_STATUS_PARAM_INVALID, "Invalid dim_size [%d] = [%d].", j, dim_size)
     for (int64_t i = 0; i < num_values; ++i) {
       const auto index = *(indices_t + (i * dims_) + j);
-      KERNEL_CHECK_FALSE((dim_size > 0), KERNEL_STATUS_PARAM_INVALID, "indices[%d, %d] expected < %d, got %d.", i, j,
+      CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (dim_size > 0), KERNEL_STATUS_PARAM_INVALID, "indices[%d, %d] expected < %d, got %d.", i, j,
                          dim_size, index)
     }
   }
@@ -200,7 +200,7 @@ uint32_t SetSizeCpuKernel::PopulateFromSparseGroup(const CpuKernelContext &ctx, 
     if (max_core_num == 0) {
       return KERNEL_STATUS_PARAM_INVALID;
     }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, dim_size, dim_size / max_core_num, group_value_setsize),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, dim_size, dim_size / max_core_num, group_value_setsize),
                         "SetSize Compute failed.");
   } else {
     for (int64_t i = 0; i < group_values.size(); ++i) {
@@ -233,7 +233,7 @@ uint32_t SetSizeCpuKernel::SetSizeCompute(const CpuKernelContext &ctx, SparseTen
   for (const auto &group : st.group(group_ix)) {
     uint32_t result = PopulateFromSparseGroup<T>(ctx, group, shape_, &group_set);
     if (result != KERNEL_STATUS_OK) {
-      KERNEL_LOG_ERROR("SetSize kernel compute failed.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "SetSize kernel compute failed.");
       return result;
     }
     const auto group_key = group.group();

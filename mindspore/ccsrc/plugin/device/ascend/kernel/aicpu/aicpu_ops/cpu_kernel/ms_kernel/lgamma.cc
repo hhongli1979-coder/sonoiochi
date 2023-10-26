@@ -70,14 +70,14 @@ template <typename Tin, typename Tout>
 inline std::uint32_t ComputeLgamma(const CpuKernelContext &ctx) {
   std::uint32_t result{ComputeLgammaKernel<Tin, Tout>(ctx)};
   if (result != KERNEL_STATUS_OK) {
-    KERNEL_LOG_ERROR("Lgamma compute failed.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Lgamma compute failed.");
   }
   return result;
 }
 
 inline std::uint32_t ExtraCheckLgamma(const CpuKernelContext &ctx) {
   if (ctx.Input(0)->GetDataSize() != ctx.Output(0)->GetDataSize()) {
-    KERNEL_LOG_ERROR(
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), 
       "The data size of the input [%llu] need be the same as the output "
       "[%llu].",
       ctx.Input(0)->GetDataSize(), ctx.Output(0)->GetDataSize());
@@ -102,7 +102,7 @@ inline std::uint32_t ComputeLgamma(const CpuKernelContext &ctx) {
     case DT_INT32:
       return ComputeLgamma<std::int32_t, std::float_t>(ctx);
     default:
-      KERNEL_LOG_ERROR("Unsupported input data type [%s].", DTypeStr(input_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Unsupported input data type [%s].", DTypeStr(input_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }

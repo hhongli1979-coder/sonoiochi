@@ -44,7 +44,7 @@ const char *CSRSparseMatrixToDense = "CSRSparseMatrixToDense";
         (FLAG) = DoCompute<int64_t, VALUE_T>(CTX);                                                         \
         break;                                                                                             \
       default:                                                                                             \
-        KERNEL_LOG_ERROR("CSRSparseMatrixToDense index type [%s] not support.", DTypeStr(_IDX_T).c_str()); \
+        CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "CSRSparseMatrixToDense index type [%s] not support.", DTypeStr(_IDX_T).c_str()); \
         return KERNEL_STATUS_PARAM_INVALID;                                                                \
     }                                                                                                      \
     break;
@@ -53,7 +53,7 @@ const char *CSRSparseMatrixToDense = "CSRSparseMatrixToDense";
 
 namespace aicpu {
 uint32_t CSRSparseMatrixToDenseCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "CSRSparseMatrixToDense normal check failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "CSRSparseMatrixToDense normal check failed.");
   DataType indice_type = ctx.Input(0)->GetDataType();
   DataType value_type = ctx.Input(4)->GetDataType();
   uint32_t status = 0;
@@ -63,10 +63,10 @@ uint32_t CSRSparseMatrixToDenseCpuKernel::Compute(CpuKernelContext &ctx) {
     SWITCH_CASE(indice_type, DT_COMPLEX64, std::complex<float_t>, status, ctx)
     SWITCH_CASE(indice_type, DT_COMPLEX128, std::complex<double_t>, status, ctx)
     default:
-      KERNEL_LOG_ERROR("CSRSparseMatrixToDense values type [%s] not support.", DTypeStr(value_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "CSRSparseMatrixToDense values type [%s] not support.", DTypeStr(value_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
-  KERNEL_HANDLE_ERROR(status, "CSRSparseMatrixToDense compute failed!");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), status, "CSRSparseMatrixToDense compute failed!");
   return KERNEL_STATUS_OK;
 }
 
@@ -95,7 +95,7 @@ uint32_t CSRSparseMatrixToDenseCpuKernel::DoCompute(const CpuKernelContext &ctx)
   uint32_t max_core = std::max(min_core, aicpu::CpuKernelUtils::GetCPUNum(ctx) - 2);
   max_core = std::min(max_core, (uint32_t)batch_size);
   if (max_core == 0) {
-    KERNEL_LOG_ERROR("Max core num cannot be zero.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Max core num cannot be zero.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
   auto shard = [&](int64_t start, int64_t end) {
@@ -116,7 +116,7 @@ uint32_t CSRSparseMatrixToDenseCpuKernel::DoCompute(const CpuKernelContext &ctx)
       }
     }
   };
-  KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, batch_size, batch_size / max_core, shard),
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, batch_size, batch_size / max_core, shard),
                       "CSRSparseMatrixToDense Compute failed.");
   return KERNEL_STATUS_OK;
 }

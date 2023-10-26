@@ -27,7 +27,7 @@ const char *kSparseDenseCwiseDiv = "SparseDenseCwiseDiv";
   case (DTYPE): {                                                     \
     uint32_t result = SparseDenseCwiseOpCompute<TYPE>(CTX);           \
     if (result != KERNEL_STATUS_OK) {                                 \
-      KERNEL_LOG_ERROR("SparseDenseCwiseDiv kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "SparseDenseCwiseDiv kernel compute failed."); \
       return result;                                                  \
     }                                                                 \
     break;                                                            \
@@ -35,7 +35,7 @@ const char *kSparseDenseCwiseDiv = "SparseDenseCwiseDiv";
 }  // namespace
 
 uint32_t SparseDenseCwiseDivKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(CheckParams(ctx), "SparseDenseCwiseADiv check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CheckParams(ctx), "SparseDenseCwiseADiv check params failed.");
 
   auto data_type = ctx.Input(1)->GetDataType();
   switch (data_type) {
@@ -53,7 +53,7 @@ uint32_t SparseDenseCwiseDivKernel::Compute(CpuKernelContext &ctx) {
     SPARSE_DENSE_CWISE_DIV_COMPUTE_CASE(DT_COMPLEX64, std::complex<float>, ctx)
     SPARSE_DENSE_CWISE_DIV_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>, ctx)
     default:
-      KERNEL_LOG_ERROR("SparseDenseCwiseDiv kernel data type %s not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "SparseDenseCwiseDiv kernel data type %s not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 

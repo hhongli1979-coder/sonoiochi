@@ -48,7 +48,7 @@ constexpr int64_t kParallelDataNumsMid = 7 * 1024;
     if (max_core_num > end_num) {                                                                 \
       max_core_num = end_num;                                                                     \
     }                                                                                             \
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, end_num, end_num / max_core_num, SHARD), \
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, end_num, end_num / max_core_num, SHARD), \
                         "HammingWindow #SHARD Compute failed.");                                  \
   } else {                                                                                        \
     SHARD(0, end_num);                                                                            \
@@ -57,7 +57,7 @@ constexpr int64_t kParallelDataNumsMid = 7 * 1024;
 
 namespace aicpu {
 uint32_t HammingWindowCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "HammingWindow check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "HammingWindow check input and output number failed.");
   int64_t dtype = 0;
   AttrValue *dtype_attr = ctx.GetAttr("dtype");
   if (dtype_attr != nullptr) {
@@ -73,7 +73,7 @@ uint32_t HammingWindowCpuKernel::Compute(CpuKernelContext &ctx) {
     case DT_DOUBLE:
       return HammingWindowCompute<double>(ctx);
     default:
-      KERNEL_LOG_ERROR(
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), 
         "Attribute dtype only supports floating point types, "
         "but got:[%s].",
         DTypeStr(data_type).c_str());
@@ -95,10 +95,10 @@ uint32_t HammingWindowCpuKernel::HammingWindowCompute(const CpuKernelContext &ct
     WINDOW_LENGTH_CASE(DT_UINT32, uint32_t, length, ctx)
     WINDOW_LENGTH_CASE(DT_UINT64, uint64_t, length, ctx)
     default:
-      KERNEL_LOG_ERROR("HammingWindow input data type [%s] not support.", DTypeStr(input_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "HammingWindow input data type [%s] not support.", DTypeStr(input_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
-  KERNEL_CHECK_FALSE((length >= 0), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (length >= 0), KERNEL_STATUS_PARAM_INVALID,
                      "Input window length cannot be negative, bug got [%d].", length);
 
   Tensor *y_tensor = ctx.Output(0);

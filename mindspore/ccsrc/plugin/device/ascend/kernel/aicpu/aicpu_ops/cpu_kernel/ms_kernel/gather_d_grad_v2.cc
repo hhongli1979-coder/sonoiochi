@@ -73,7 +73,7 @@ static uint32_t GatherGrad(const T *index, const S *grad, S *output, int64_t dim
   };
 
   const int64_t per_unit_size = number / std::thread::hardware_concurrency();
-  KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, number, per_unit_size, shard_gather_grad),
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, number, per_unit_size, shard_gather_grad),
                       "GatherDGradV2 compute failed.");
   if (status) {
     return KERNEL_STATUS_INNER_ERROR;
@@ -117,7 +117,7 @@ uint32_t GatherDGradV2Kernel::GatherDGradV2Task(CpuKernelContext &ctx) {
 }
 
 uint32_t GatherDGradV2Kernel::ParseKernelParam(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "GatherDGradV2 check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "GatherDGradV2 check input and output number failed.");
   // ori input
   input_shape_ = ctx.Input(kDim0)->GetTensorShape()->GetDimSizes();
 

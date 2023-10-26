@@ -33,7 +33,7 @@ constexpr int64_t kDoubleDataNums = 16 * 128 * 1024;
       case (DT_FLOAT): {                                                                                 \
         uint32_t result = ImagCompute<IN_TYPE, float>(CTX);                                              \
         if (result != KERNEL_STATUS_OK) {                                                                \
-          KERNEL_LOG_ERROR("Imag kernel compute failed.");                                               \
+          CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Imag kernel compute failed.");                                               \
           return result;                                                                                 \
         }                                                                                                \
         break;                                                                                           \
@@ -41,13 +41,13 @@ constexpr int64_t kDoubleDataNums = 16 * 128 * 1024;
       case (DT_DOUBLE): {                                                                                \
         uint32_t result = ImagCompute<IN_TYPE, double>(CTX);                                             \
         if (result != KERNEL_STATUS_OK) {                                                                \
-          KERNEL_LOG_ERROR("Imag kernel compute failed.");                                               \
+          CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Imag kernel compute failed.");                                               \
           return result;                                                                                 \
         }                                                                                                \
         break;                                                                                           \
       }                                                                                                  \
       default:                                                                                           \
-        KERNEL_LOG_ERROR("Imag kernel output data type [%s] not support.", DTypeStr(OUT_DTYPE).c_str()); \
+        CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Imag kernel output data type [%s] not support.", DTypeStr(OUT_DTYPE).c_str()); \
         return KERNEL_STATUS_PARAM_INVALID;                                                              \
     }                                                                                                    \
     break;                                                                                               \
@@ -56,12 +56,12 @@ constexpr int64_t kDoubleDataNums = 16 * 128 * 1024;
 
 namespace aicpu {
 uint32_t ImagCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kImag);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kImag);
   DataType input_type = ctx.Input(0)->GetDataType();
   switch (input_type) {
     Imag_COMPUTE_CASE(DT_COMPLEX64, std::complex<float>, DT_FLOAT, ctx)
       Imag_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>, DT_DOUBLE, ctx) default
-        : KERNEL_LOG_ERROR("Imag kernel input data type [%s] not support.", DTypeStr(input_type).c_str());
+        : CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Imag kernel input data type [%s] not support.", DTypeStr(input_type).c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -91,7 +91,7 @@ uint32_t ImagCpuKernel::ImagCompute(const CpuKernelContext &ctx) {
         *(output + index) = (*(input + index)).imag();
       }
     };
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_imag),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_imag),
                         "imag Compute failed");
   }
   return KERNEL_STATUS_OK;

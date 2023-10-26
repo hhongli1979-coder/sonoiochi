@@ -31,7 +31,7 @@ const char *kMaximumGradGrad = "MaximumGradGrad";
   case (DTYPE): {                                                 \
     uint32_t result = MaximumGradGradCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                             \
-      KERNEL_LOG_ERROR("MaximumGradGrad kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "MaximumGradGrad kernel compute failed."); \
       return result;                                              \
     }                                                             \
     break;                                                        \
@@ -41,16 +41,16 @@ const char *kMaximumGradGrad = "MaximumGradGrad";
 namespace aicpu {
 uint32_t MaximumGradGradCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kMaximumGradGradInputNum, kMaximumGradGradOutputNum),
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kMaximumGradGradInputNum, kMaximumGradGradOutputNum),
                       "MaximumGradGrad check input and output number failed.");
-  KERNEL_HANDLE_ERROR(MaximumGradGradParamCheck(ctx), "MaximumGradGrad check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), MaximumGradGradParamCheck(ctx), "MaximumGradGrad check params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     MAXIMUMGRADGRAD_COMPUTE_CASE(DT_INT32, int32_t, ctx)
     MAXIMUMGRADGRAD_COMPUTE_CASE(DT_FLOAT, float, ctx)
     MAXIMUMGRADGRAD_COMPUTE_CASE(DT_FLOAT16, Eigen::half, ctx)
     default:
-      KERNEL_LOG_ERROR("The data type of input is not support, input data type is [%s].", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "The data type of input is not support, input data type is [%s].", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -67,7 +67,7 @@ uint32_t MaximumGradGradCpuKernel::MaximumGradGradParamCheck(const CpuKernelCont
   DataType grad_y2_type = grad_y2->GetDataType();
   DataType x1_type = x1->GetDataType();
   DataType x2_type = x2->GetDataType();
-  KERNEL_CHECK_FALSE(((grad_y1_type == grad_y2_type) && (grad_y2_type == x1_type) && (x1_type == x2_type)),
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), ((grad_y1_type == grad_y2_type) && (grad_y2_type == x1_type) && (x1_type == x2_type)),
                      KERNEL_STATUS_PARAM_INVALID,
                      "The data type of grad_y1 [%s], grad_y2 [%s], x1 [%s] and "
                      "x2 [%s] need to be same.",
@@ -78,8 +78,8 @@ uint32_t MaximumGradGradCpuKernel::MaximumGradGradParamCheck(const CpuKernelCont
   auto grad_y2_shape = grad_y2->GetTensorShape()->GetDimSizes();
   auto x1_shape = x1->GetTensorShape()->GetDimSizes();
   auto x2_shape = x2->GetTensorShape()->GetDimSizes();
-  KERNEL_CHECK_FALSE(grad_y1_shape == x1_shape, KERNEL_STATUS_PARAM_INVALID, "Mismatch in shape of grad_y1 and x1.");
-  KERNEL_CHECK_FALSE(grad_y2_shape == x2_shape, KERNEL_STATUS_PARAM_INVALID, "Mismatch in shape of grad_y2 and x2.");
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), grad_y1_shape == x1_shape, KERNEL_STATUS_PARAM_INVALID, "Mismatch in shape of grad_y1 and x1.");
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), grad_y2_shape == x2_shape, KERNEL_STATUS_PARAM_INVALID, "Mismatch in shape of grad_y2 and x2.");
   return KERNEL_STATUS_OK;
 }
 
@@ -93,7 +93,7 @@ uint32_t MaximumGradGradCpuKernel::MaximumGradGradCompute(const CpuKernelContext
 
   Bcast bcast(input0_shape, input1_shape);
   if (!bcast.IsValid()) {
-    KERNEL_LOG_ERROR("[%s] broadcast failed.", ctx.GetOpType().c_str());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[%s] broadcast failed.", ctx.GetOpType().c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   return BcastCompute<T>(ctx, bcast);

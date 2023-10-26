@@ -38,7 +38,7 @@ const char *kLogit = "Logit";
   case (DTYPE): {                                       \
     uint32_t result = LogitCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                   \
-      KERNEL_LOG_ERROR("Logit kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Logit kernel compute failed."); \
       return result;                                    \
     }                                                   \
     break;                                              \
@@ -47,14 +47,14 @@ const char *kLogit = "Logit";
 
 namespace aicpu {
 uint32_t LogitCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kLogit);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kLogit);
   DataType data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     LOGIT_COMPUTE_CASE(DT_DOUBLE, double, ctx)
     LOGIT_COMPUTE_CASE(DT_FLOAT16, Eigen::half, ctx)
     LOGIT_COMPUTE_CASE(DT_FLOAT, float, ctx)
     default:
-      KERNEL_LOG_ERROR("Logit kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Logit kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -100,10 +100,10 @@ uint32_t LogitCpuKernel::LogitCompute(const CpuKernelContext &ctx) {
       }
     };
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max core num is 0");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max core num is 0");
       return KERNEL_STATUS_PARAM_INVALID;
     }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shared_less),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shared_less),
                         "Logit Compute failed.");
   } else {
     T one = T(1);

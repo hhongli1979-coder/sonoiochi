@@ -76,7 +76,7 @@ constexpr std::array<double, total_n_degs> thetas_double = {2.220446049250313e-1
   case (DTYPE): {                                           \
     uint32_t result = MatrixExpCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                       \
-      KERNEL_LOG_ERROR("MatrixExp kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "MatrixExp kernel compute failed."); \
       return result;                                        \
     }                                                       \
     break;                                                  \
@@ -86,7 +86,7 @@ constexpr std::array<double, total_n_degs> thetas_double = {2.220446049250313e-1
   case (DTYPE): {                                           \
     uint32_t result = MatrixExpDiffTypeCompute<TYPE>(CTX);  \
     if (result != KERNEL_STATUS_OK) {                       \
-      KERNEL_LOG_ERROR("MatrixExp kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "MatrixExp kernel compute failed."); \
       return result;                                        \
     }                                                       \
     break;                                                  \
@@ -95,9 +95,9 @@ constexpr std::array<double, total_n_degs> thetas_double = {2.220446049250313e-1
 
 namespace aicpu {
 uint32_t MatrixExpCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kMatrixExpInputNum, kMatrixExpOutputNum),
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kMatrixExpInputNum, kMatrixExpOutputNum),
                       "[%s] check input and output number failed.", kMatrixExp);
-  KERNEL_HANDLE_ERROR(MatrixExpCheck(ctx), "[%s] check params failed.", kMatrixExp);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), MatrixExpCheck(ctx), "[%s] check params failed.", kMatrixExp);
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     MATRIX_EXP_COMPUTE_CASE(DT_FLOAT, float, ctx)
@@ -106,7 +106,7 @@ uint32_t MatrixExpCpuKernel::Compute(CpuKernelContext &ctx) {
     MATRIX_EXP_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>, ctx)
     MATRIX_EXP_COMPUTE_DIFF_CASE(DT_FLOAT16, Eigen::half, ctx)
     default:
-      KERNEL_LOG_ERROR("MatrixExp kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "MatrixExp kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -116,11 +116,11 @@ uint32_t MatrixExpCpuKernel::MatrixExpCheck(const CpuKernelContext &ctx) {
   auto input_0 = ctx.Input(0);
   std::vector<int64_t> shape_x = input_0->GetTensorShape()->GetDimSizes();
   size_t shape_size_x = shape_x.size();
-  KERNEL_CHECK_FALSE((shape_size_x > 1), KERNEL_STATUS_PARAM_INVALID, "Input x must be at least rank 2, got [%zu].",
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (shape_size_x > 1), KERNEL_STATUS_PARAM_INVALID, "Input x must be at least rank 2, got [%zu].",
                      shape_size_x)
-  KERNEL_CHECK_FALSE((shape_x[shape_size_x - 1] > 0), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (shape_x[shape_size_x - 1] > 0), KERNEL_STATUS_PARAM_INVALID,
                      "Input x's last dimension must be at least 1.")
-  KERNEL_CHECK_FALSE((shape_x[shape_size_x - kIndexTwo] == shape_x[shape_size_x - 1]), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (shape_x[shape_size_x - kIndexTwo] == shape_x[shape_size_x - 1]), KERNEL_STATUS_PARAM_INVALID,
                      "Input x's last two dimensions must be equal, but are [%lld] and [%lld].",
                      shape_x[shape_size_x - kIndexTwo], shape_x[shape_size_x - 1])
   return KERNEL_STATUS_OK;
@@ -256,7 +256,7 @@ uint32_t MatrixExpCpuKernel::MatrixExpCompute(const CpuKernelContext &ctx) {
         }
       }
     };
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, matrix_num, matrix_num / max_core_num, shard_work),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, matrix_num, matrix_num / max_core_num, shard_work),
                         "MatrixExp Compute failed.");
   }
   return KERNEL_STATUS_OK;
@@ -314,7 +314,7 @@ uint32_t MatrixExpCpuKernel::MatrixExpDiffTypeCompute(const CpuKernelContext &ct
         TyepChangeForFp16(i, m, input_x, output_y, ctx);
       }
     };
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, matrix_num, matrix_num / max_core_num, shard_work),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, matrix_num, matrix_num / max_core_num, shard_work),
                         "MatrixExp Compute failed.");
   }
   // }

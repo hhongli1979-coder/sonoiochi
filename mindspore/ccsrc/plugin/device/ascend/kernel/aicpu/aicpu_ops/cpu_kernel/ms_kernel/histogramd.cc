@@ -43,7 +43,7 @@ const int64_t kParallelDataNumMid = 35 * 1024;
   case (DTYPE): {                                            \
     uint32_t result = DoCompute<TYPE, TYPE_C>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                        \
-      KERNEL_LOG_ERROR("HistogramD kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "HistogramD kernel compute failed."); \
       return result;                                         \
     }                                                        \
     break;                                                   \
@@ -65,11 +65,11 @@ const int64_t kParallelDataNumMid = 35 * 1024;
 namespace aicpu {
 uint32_t HistogramDCpuKernel::ParamCheck(CpuKernelContext &ctx) {
   // check input number and output number
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kHistogramDInputNum, kHistogramDOutputNum), "[%s] check params failed.",
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kHistogramDInputNum, kHistogramDOutputNum), "[%s] check params failed.",
                       kHistogramD);
   const Tensor *x = ctx.Input(0);
   const Tensor *y = ctx.Output(0);
-  KERNEL_LOG_DEBUG("HistogramDCpuKernel[%s], input x: size[%llu]; output y: size[%llu].", ctx.GetOpType().c_str(),
+  CUST_KERNEL_LOG_DEBUG(ctx.GetWorkspaceInfo(), "HistogramDCpuKernel[%s], input x: size[%llu]; output y: size[%llu].", ctx.GetOpType().c_str(),
                    x->GetDataSize(), y->GetDataSize());
   return KERNEL_STATUS_OK;
 }
@@ -91,10 +91,10 @@ uint32_t HistogramDCpuKernel::DoCompute(const CpuKernelContext &ctx) {
   }
   if (ctx.GetAttr("bins")) {
     bins = ctx.GetAttr("bins")->GetInt();
-    KERNEL_CHECK_FALSE((bins > 0), KERNEL_STATUS_PARAM_INVALID, "The attr value 'bins' should greater than 0.");
+    CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (bins > 0), KERNEL_STATUS_PARAM_INVALID, "The attr value 'bins' should greater than 0.");
   }
 
-  KERNEL_CHECK_FALSE((bins == y_num), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (bins == y_num), KERNEL_STATUS_PARAM_INVALID,
                      "The attr value 'bins' should equal to the shape of 'y'.");
 
   // initial y as all zero
@@ -103,7 +103,7 @@ uint32_t HistogramDCpuKernel::DoCompute(const CpuKernelContext &ctx) {
   double leftmost_edge = static_cast<double>(min_attr);
   double rightmost_edge = static_cast<double>(max_attr);
   // min and max attr check
-  KERNEL_CHECK_FALSE((leftmost_edge <= rightmost_edge), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (leftmost_edge <= rightmost_edge), KERNEL_STATUS_PARAM_INVALID,
                      "The attr value 'max' should greater or equal 'min'.");
 
   auto min_max = std::minmax_element(x_data, x_data + x_num);
@@ -122,7 +122,7 @@ uint32_t HistogramDCpuKernel::DoCompute(const CpuKernelContext &ctx) {
   }
   if (std::isinf(leftmost_edge) || std::isinf(rightmost_edge) || std::isnan(leftmost_edge) ||
       std::isnan(rightmost_edge)) {
-    KERNEL_LOG_ERROR("For HistogramD, range of [%lf, %lf] is not finite.", leftmost_edge, rightmost_edge);
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "For HistogramD, range of [%lf, %lf] is not finite.", leftmost_edge, rightmost_edge);
   }
 
   const InterType step = static_cast<InterType>(rightmost_edge) - static_cast<InterType>(leftmost_edge);
@@ -135,7 +135,7 @@ uint32_t HistogramDCpuKernel::DoCompute(const CpuKernelContext &ctx) {
       max_core_num = std::min(max_core_num, 4U);
     }
     std::mutex hist_mutex;
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, x_num, x_num / max_core_num,
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, x_num, x_num / max_core_num,
                                                     [&](int64_t start, int64_t end) {
                                                       // Allocates a tensor for the thread's local results
                                                       std::vector<int32_t> hist_local(y_num, 0);
@@ -153,7 +153,7 @@ uint32_t HistogramDCpuKernel::DoCompute(const CpuKernelContext &ctx) {
 }
 
 uint32_t HistogramDCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(ParamCheck(ctx), "HistogramDCpuKernel check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), ParamCheck(ctx), "HistogramDCpuKernel check params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     HISTOGRAMD_COMPUTE_CASE(DT_FLOAT16, Eigen::half, float, ctx)
@@ -162,7 +162,7 @@ uint32_t HistogramDCpuKernel::Compute(CpuKernelContext &ctx) {
     HISTOGRAMD_COMPUTE_CASE(DT_INT64, int64_t, double, ctx)
     HISTOGRAMD_COMPUTE_CASE(DT_DOUBLE, double, double, ctx)
     default:
-      KERNEL_LOG_ERROR("HistogramD kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "HistogramD kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
