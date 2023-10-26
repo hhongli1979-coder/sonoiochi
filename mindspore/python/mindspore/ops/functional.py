@@ -48,7 +48,7 @@ tensor_range = P.Range()
 tensor_scatter_update = P.TensorScatterUpdate()
 scatter_nd_update = P.ScatterNdUpdate()
 mixed_precision_cast = _inner_ops.MixedPrecisionCast()
-pyinterpret = other_ops.PyInterpret()
+_py_interpret = other_ops.PyInterpret()
 
 # Dynamic shape
 is_sequence_value_unknown = Primitive("IsShapeUnKnown")

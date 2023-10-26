@@ -91,7 +91,7 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> UnzipGlobalDict(cons
   // Process the PyInterpret operator defined by the frontend and its global information is empty.
   if (IsValueNode<ValueDictionary>(dict_node)) {
     auto dict_input = GetValueNode<ValueDictionaryPtr>(dict_node);
-    if (dict_input->value().size() == 0) {
+    if (dict_input->value().empty()) {
       return std::make_pair(keys, values);
     }
   }
