@@ -2602,7 +2602,7 @@ def ms_max_one_element(x):
             raise TypeError("max() cannot contain both tensor and non-tensor type.")
         if exist_tensor(x):
             raise TypeError("max() cannot support tensor in list or tuple nested now.")
-    return F.pyinterpret("max(x)", {}, {"x": x})
+    return F._py_interpret("max(x)", {}, {"x": x})
 
 
 def ms_max(*data):
@@ -2623,7 +2623,7 @@ def ms_max(*data):
         # exist tensor in list/tuple
         if exist_tensor(data):
             raise ValueError("The truth value of an array with more than one element is ambiguous.")
-    return F.pyinterpret("max(data)", {}, {"data": data})
+    return F._py_interpret("max(data)", {}, {"data": data})
 
 
 def min_tensor(*data):
@@ -2676,7 +2676,7 @@ def ms_min_one_element(x):
             raise TypeError("min() cannot contain both tensor and non-tensor type.")
         if exist_tensor(x):
             raise TypeError("min() cannot support tensor in list or tuple nested now.")
-    return F.pyinterpret("min(x)", {}, {"x": x})
+    return F._py_interpret("min(x)", {}, {"x": x})
 
 
 def ms_min(*data):
@@ -2697,7 +2697,7 @@ def ms_min(*data):
         # exist tensor in list/tuple
         if exist_tensor(data):
             raise ValueError("The truth value of an array with more than one element is ambiguous.")
-    return F.pyinterpret("min(data)", {}, {"data": data})
+    return F._py_interpret("min(data)", {}, {"data": data})
 
 
 def ms_sum(*data):
