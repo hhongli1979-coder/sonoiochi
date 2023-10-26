@@ -100,7 +100,7 @@ bool GraphAnalyzer::ProduceInterpretValue(ValueNode *v) {
 // can't reorder attr access op, must be interpret all attr, item access operation
 static bool CheckAttrItemSupport(ValueNode *v, bool repeat_op) {
   int op = v->GetOpcode();
-  bool can_access = repeat_op && v->GetBlock() && v->GetBlock()->HasAttrSideEffect();
+  bool can_access = repeat_op && v->GetBlock() && !v->GetBlock()->HasAttrSideEffect();
   AObject::Type type = v->GetVobj() ? v->GetVobj()->GetType() : AObject::kTypeAnyValue;
   // item access
   if (op == BINARY_SUBSCR) {

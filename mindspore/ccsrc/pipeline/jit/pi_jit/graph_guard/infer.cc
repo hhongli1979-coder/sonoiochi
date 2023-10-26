@@ -486,7 +486,6 @@ bool InferEngine::SupportInfer(PyObject *primitive) {
   }                                                                                 \
   return check_res;
 
-
 // sub-type check
 template <>
 bool IsGradOperationType<true>(PyTypeObject *tp) {

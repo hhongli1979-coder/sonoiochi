@@ -236,6 +236,11 @@ def test_builtin_func():
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('intep', [True, False])
 def test_attr(intep):
+    """
+    Feature: Tensor and method attribute access test
+    Description: For user defined tensor attribute and method attribute is PSJit unsupported
+    Expectation: The results should match for both modes.
+    """
     @jit(mode="PIJit", jit_config={"interpret_captured_code": intep})
     def attr_access(x):
         return relu(x), x.astype.__self__, x.attr
@@ -244,15 +249,15 @@ def test_attr(intep):
     x = Tensor(1)
     x.attr = x
     x1, x2, x3 = attr_access(x)
-    print(x, x1, x2, x3, id(x), id(x1), id(x2), id(x3))
     if intep:
         assert x == x1 and x is x2 and x is x3
     assert x == x1 and x == x2 and x == x3
 
 
 class MyDict:
-    def __init__(self, value={}):
-        self.__dict__ = {**value}
+    def __init__(self, value=None):
+        if value is not None:
+            self.__dict__ = {**value}
 
     def __getitem__(self, k):
         return self.__dict__[k]
@@ -301,7 +306,11 @@ class MyTuple(MyDict):
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('test_user_defined_dict', [True, False])
 def test_unpack_call(test_user_defined_dict):
-    global args, kwargs
+    """
+    Feature: Test unpack call
+    Description: For user defined dict and tuple, support break graph to avoid unpack the sequence
+    Expectation: The results should match for both modes.
+    """
     kwargs = MyDict()
     kwargs.k1 = "keyword1"
     kwargs.k2 = "keyword2"
@@ -313,11 +322,11 @@ def test_unpack_call(test_user_defined_dict):
         args = tuple(args)
         kwargs = dict(kwargs)
 
-    def func(a, b, c, d, k1, k2, k3, k4):
+    def results_offer(a, b, c, d, k1, k2, k3, k4):
         return {a: k1, b: k2, c: k3, d: k4}
 
     def forward2(*args, **kwargs):
-        return func(*args, **kwargs)
+        return results_offer(*args, **kwargs)
 
     def forward1(*args, **kwargs):
         return forward2(*args, **kwargs)

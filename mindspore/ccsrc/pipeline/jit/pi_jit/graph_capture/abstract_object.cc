@@ -1077,7 +1077,7 @@ bool AbstractDict::DictUpdate(AObject *o) { return DictMerge(o, 1); }
 bool AbstractDict::MapAdd(AObject *k, AObject *v) {
   if (v == nullptr) {
     MarkElementInValid();
-    return true;  // asume it success
+    return true;  // assume it success
   }
   if (size() == 0) {
     this->k_type_ = k->GetType();

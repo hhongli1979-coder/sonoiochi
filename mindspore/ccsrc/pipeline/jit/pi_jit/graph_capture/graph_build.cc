@@ -747,7 +747,9 @@ static ValueNode *TupleDictItemAccess(ValueNode *container, ValueNode *index) {
   }
   if (container->GetOpcode() == BUILD_MAP && PyUnicode_Check(o)) {
     std::string k = PyUnicode_AsUTF8(o);
-    for (size_t i = 0; i < container->getInputs().size(); ++i) {
+    MS_EXCEPTION_IF_CHECK_FAIL(container->GetOparg() * 2 == static_cast<int>(container->getInputs().size()),
+                               "check BUILD_MAP oparg");
+    for (int i = 0; i < container->GetOparg(); ++i) {
       AObject *tmp = container->input(i * 2)->GetVobj();
       PyObject *str = tmp ? tmp->GetPyObject().ptr() : nullptr;
       if (str == nullptr || !PyUnicode_Check(str) || k != PyUnicode_AsUTF8(str)) {
@@ -1645,9 +1647,7 @@ bool GraphBuilder::PackKwParams(const py::object &func, std::vector<ValueNode *>
 
   // extra operations for generate kwvargs dictionary
   dict_gen->push_back(NewInstrNode(POP_TOP, 0));  // pop const keys
-  if (co->co_flags & CO_VARKEYWORDS) {
-    dict_gen->push_back(NewInstrNode(BUILD_MAP, 0));
-  }
+  dict_gen->push_back(NewInstrNode(BUILD_MAP, 0));
 
   // for each kw argument
   for (int i = k_cnt - 1; i >= 0; --i) {
@@ -1715,6 +1715,7 @@ bool GraphBuilder::HandleKWParams(const py::object &func, std::vector<ValueNode 
   extra_oper->insert(nullptr, &dict_gen);
   if (!(co->co_flags & CO_VARKEYWORDS)) {
     // kw_2_p_cnt == k_cnt, all kw arguments is positions arguments
+    extra_oper->push_back(NewInstrNode(POP_TOP, 0));
     return true;
   }
 
@@ -2057,9 +2058,7 @@ static std::unique_ptr<GraphBuilder> GenerateRootGraph(const py::object &callabl
     return nullptr;
   }
   auto jcr = getJitCompileResults(reinterpret_cast<PyObject *>(frame->f_code));
-  if (jcr->conf == nullptr) {
-    jcr->conf = new GraphJitConfig(conf);
-  }
+  *jcr->conf = conf;
   auto res = std::make_unique<GraphBuilder>(frame);
 
   auto code = res->GetGraph()->GetGuard();
