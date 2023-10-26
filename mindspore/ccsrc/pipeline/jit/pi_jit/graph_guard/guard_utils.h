@@ -51,6 +51,7 @@ using GuardItemPtr = std::shared_ptr<GuardItem>;
 GuardItemPtr GuardEqual(TracePtr obj, bool needSpecialize = true, int recurseDepth = INT_MAX);
 GuardItemPtr GuardType(TracePtr obj);
 GuardItemPtr GuardId(TracePtr obj);
+GuardItemPtr GuardRepr(TracePtr obj);
 GuardItemPtr GuardAttr(TracePtr obj);
 bool IsPyObjectEqual(PyObject *src, PyObject *dst);
 

@@ -760,8 +760,8 @@ static const std::vector<std::pair<CheckFunc, std::string>> kFuncWhiteListFuzzyM
   {check_MetaFunc_, kMindsporeNameMetaFuncGraph},
   {check_GradFunc, kMindsporeNameGradFunc},
   // guard these call by short traces
-  // {check_TensorMethod, kMindsporeNameTensorMethod},
-  // {check_Cell, kMindsporeNameMsCell},
+  {check_TensorMethod, kMindsporeNameTensorMethod},
+  {check_Cell, kMindsporeNameMsCell},
   {check_ConvertMap, kMindsporeNameConvertMap},
 };
 

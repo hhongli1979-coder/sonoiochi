@@ -137,7 +137,7 @@ bool OptGuard::GuardOn(TracePtr var, GuardLevel tp, bool needSpecialize, int rec
     if (tp == GuardLevel::GDeduce) {
       item = GuardOnGDeduce(var, obj, config_);
     } else if (tp == GuardLevel::GId) {
-      item = GuardId(var);
+      item = GuardType(var);
     } else if (tp == GuardLevel::GType) {
       item = GuardType(var);
     } else if (tp == GuardLevel::GAttr) {
@@ -185,7 +185,7 @@ static GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj, const std::map<s
       item = GuardType(var);
     }
   } else if (py::isinstance<mindspore::Cell>(obj)) {
-    item = GuardId(var);
+    item = GuardRepr(var);
   } else if (py::isinstance<mindspore::ParamInfo>(obj)) {
     item = GuardEqual(var, true, INT_MAX);
   } else {

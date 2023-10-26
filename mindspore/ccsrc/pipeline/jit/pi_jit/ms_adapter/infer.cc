@@ -23,6 +23,8 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 
+extern std::vector<py::object> PackArgs(const PyFrameObject *frame);
+
 bool IsMSAdapterModuleType(PyTypeObject *tp, bool sub_type) {
   py::object type = Utils::GetModuleAttr("msadapter.pytorch.nn.modules", "Module");
   PyTypeObject *tar = reinterpret_cast<PyTypeObject *>(type.ptr());
@@ -64,13 +66,13 @@ std::string GetTopModule(PyFrameObject *f) {
   return res;
 }
 
-void SpecializeForMSAdapterModule(PyFrameObject *f) {
+PyObject* SpecializeForMSAdapterModule(PyFrameObject *f) {
   if (!IsMSAdapterModuleForwardCall(f)) {
-    return;
+    return nullptr;
   }
   PyObject *code = reinterpret_cast<PyObject *>(f->f_code);
   if (getJitCompileResults(code, false) != nullptr) {
-    return;
+    return nullptr;
   }
   py::dict conf;
   std::string top_module = GetTopModule(f);
@@ -79,8 +81,21 @@ void SpecializeForMSAdapterModule(PyFrameObject *f) {
     modules.append(py::str(top_module));
     conf["allowed_inline_modules"] = modules;
   }
+  if (top_module == "msadapter") {
+    std::vector<py::object> args = PackArgs(f);
+    py::object func;
+    py::object self = py::cast<py::object>(f->f_localsplus[0]);
+    func = self.attr("forward").attr("__func__");
+    func = Utils::GetModuleAttr("mindspore", "jit", false, true)(func);
+    if (args[1].ptr() != nullptr) {
+      _PyList_Extend(reinterpret_cast<PyListObject *>(args[0].ptr()), args[1].ptr());
+    }
+    PyObject *res = PyObject_Call(func.ptr(), py::cast<py::tuple>(args[0]).ptr(), args[2].ptr());
+    return res;
+  }
   MS_LOG(INFO) << "captured forward at" << std::string(py::str(reinterpret_cast<PyObject *>(f->f_code)));
   (void)pi_jit_should_compile(py::cast<py::object>(code), conf);
+  return nullptr;
 }
 
 }  // namespace graph

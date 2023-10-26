@@ -1816,7 +1816,6 @@ static void SetGradFuncInfo(mindspore::jit::graph::CallNode *call_node);
 py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) {
   AObject *callable = call_node->input(0)->GetVobj();
   py::object callable_info;
-  *stop_reason = StopTraceReason::kStopTraceInfer_Fail;
   call_node->SetInlineReason(InlineReason::kInlineInfer_Fail);
   if (!callable) {
     return callable_info;

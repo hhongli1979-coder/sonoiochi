@@ -25,7 +25,7 @@ namespace graph {
 namespace py = pybind11;
 bool IsMSAdapterModuleForwardCall(PyFrameObject *f);
 bool IsMSAdapterModuleType(PyTypeObject *tp, bool sub_type);
-void SpecializeForMSAdapterModule(PyFrameObject *f);
+PyObject* SpecializeForMSAdapterModule(PyFrameObject *f);
 
 }  // namespace graph
 }  // namespace jit

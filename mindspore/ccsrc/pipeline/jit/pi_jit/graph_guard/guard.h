@@ -66,6 +66,8 @@ class OptGuard {
   virtual std::string GetDescript();
   virtual void UpdateConfig(const std::map<std::string, bool> &config);
 
+  virtual bool IsEmpty() { return guardList_.size() == 0; }
+
  protected:
   std::vector<GuardItemPtr> guardList_;
   std::map<std::string, bool> config_;

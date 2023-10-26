@@ -469,7 +469,9 @@ static void HandleBreakGraph(JitCompileResults *jcr, const OptCodePtr &oc) {
   CollectTraceBack(jcr, py::cast<py::object>(new_func), false);
   if (conf.GetBoolConfig(GraphJitConfig::kEnableGuard)) {
     oc->SetPythonCallable(new_func);
-    GuardForFrame(jcr->f, oc, conf);
+    if (!oc->GetGuard()->IsEmpty()) {
+      GuardForFrame(jcr->f, oc, conf);
+    }
   }
 }
 
@@ -707,7 +709,6 @@ static void GraphCompile(JitCompileResults *jcr, OptCodePtr oc, py::object func_
 extern bool UnsupportedCodeTypeCheck(PyCodeObject *co);
 static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   if (UnsupportedCodeTypeCheck(c->f->f_code)) {
-    PyErr_SetString(PyExc_TypeError, "unsupported function type");
     return false;
   }
 
@@ -750,7 +751,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   return true;
 }
 
-static std::vector<py::object> PackArgs(const PyFrameObject *frame) {
+std::vector<py::object> PackArgs(const PyFrameObject *frame) {
   const Py_ssize_t argc = frame->f_code->co_argcount + frame->f_code->co_kwonlyargcount;
   bool has_varg = frame->f_code->co_flags & CO_VARARGS;
   py::list args(argc);
@@ -822,7 +823,6 @@ static py::object CallCompiledResults(PyThreadState *tstate, const PyFrameObject
 
 static bool CheckGuard(JitCompileResults *c, PyFrameObject *f) {
   bool is_guard = c->conf->GetBoolConfig(GraphJitConfig::kEnableGuard);
-  is_guard &= !c->sub_routine || c->conf->GetBoolConfig(GraphJitConfig::kGuardSubRoutine);
   if (!is_guard) {
     ValidateCompiledResults(c);
     return true;
@@ -925,7 +925,13 @@ PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
 #endif
 
   if (kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kCapturedMSadapterForward)) {
-    SpecializeForMSAdapterModule(f);
+    PyObject* r = SpecializeForMSAdapterModule(f);
+    if (r) {
+      return r;
+    }
+    if (PyErr_Occurred()) {
+      return nullptr;
+    }
   }
 
   PyObject *code = reinterpret_cast<PyObject *>(f->f_code);

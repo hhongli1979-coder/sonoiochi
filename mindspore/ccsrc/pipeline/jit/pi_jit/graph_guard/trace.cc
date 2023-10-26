@@ -66,6 +66,16 @@ TraceType Trace::GetTraceType() { return curType_; }
 
 TraceType Trace::GetOriginType() { return originType_; }
 
+void Trace::Detach() {
+  if (obj_ != Py_None && obj_ != nullptr) {
+    Py_DECREF(obj_);
+    obj_ = nullptr;
+  }
+  if (origin_ != nullptr) {
+    origin_->Detach();
+  }
+}
+
 void Trace::Replace(std::shared_ptr<Trace> dst, std::shared_ptr<Trace> src) {
   if (origin_ != nullptr) {
     if (*origin_ == *src) {
@@ -199,6 +209,13 @@ ItemTrace::ItemTrace(PyObject *pObj, TracePtr pOrigin, TracePtr pItem) : Trace(p
 
 TracePtr ItemTrace::GetItem() { return item_; }
 
+void ItemTrace::Detach() {
+  Trace::Detach();
+  if (item_ != nullptr) {
+    item_->Detach();
+  }
+}
+
 void ItemTrace::Replace(std::shared_ptr<Trace> dst, std::shared_ptr<Trace> src) {
   Trace::Replace(dst, src);
   if (item_ != nullptr) {
@@ -299,6 +316,9 @@ ConstTrace::ConstTrace(PyObject *pObj, int iIndex) : Trace(pObj, nullptr), index
 }
 
 int ConstTrace::GetIndex() { return index_; }
+
+void ConstTrace::Detach() {
+}
 
 PyObject *ConstTrace::Retrieve(PTraceContext context) {
   PyObject *ret = NULL;
@@ -953,6 +973,13 @@ std::string OpTrace::ToString() {
   return ret + ")";
 }
 
+void OpTrace::Detach() {
+  Trace::Detach();
+  for (auto t : params_) {
+    t->Detach();
+  }
+}
+
 bool OpTrace::operator==(const Trace &trace) {
   bool ret = false;
   if (Trace::operator==(trace)) {
@@ -1060,6 +1087,13 @@ PyObject *UnsupportedTrace::Retrieve(PTraceContext context) {
   }
 }
 
+void UnsupportedTrace::Detach() {
+  Trace::Detach();
+  for (auto t : params_) {
+    t->Detach();
+  }
+}
+
 std::string UnsupportedTrace::ToString() {
   std::string ret = "unsupported(";
   if (params_.size() > 0) {
@@ -1083,6 +1117,7 @@ PyObject *GetObjectFromTrace(PyFrameObject *frame, TracePtr trace) {
     py::object py_obj = py::reinterpret_borrow<py::object>(obj);
     if (IsStubTensor(py_obj)) {
       py_obj = python_adapter::CallPyObjMethod(py_obj, "stub_sync");
+      Py_DECREF(obj);
       obj = py_obj.ptr();
       Py_INCREF(obj);
     }
