@@ -154,7 +154,9 @@ class GraphBuilder {
                             FrameStates *frame);
 
   // build subgraph, return stop trace reason
-  StopTraceReason BuildSubGraph(CallNode *call_node, int depth, GraphBuilder *subgraph);
+  StopTraceReason BuildSubGraph(CallNode *call_node, int depth, const py::object &func, GraphBuilder *subgraph);
+
+  bool ReplaceCall(CallNode *call_node, const py::object &func);
 
   // return false if has unsupported bytecode
   bool DoByteCode(const Instr &instr);

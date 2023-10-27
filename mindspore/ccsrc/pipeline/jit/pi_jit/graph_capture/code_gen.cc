@@ -361,19 +361,24 @@ static void insert_EXTENDED_ARG(InstrNode *list_beg) {
 }
 
 static void SetGlobal(InstrNode *n, const py::dict &used_globals) {
-  MS_EXCEPTION_IF_CHECK_FAIL(strlen(n->GetName()) && n->GetGraph(), "check LOAD_GLOBAL node" + n->to_str());
+  MS_EXCEPTION_IF_CHECK_FAIL(!n->GetName().empty() && n->GetGraph(), "check LOAD_GLOBAL node" + n->to_str());
   PyObject *dict = n->GetGraph()->GetGlobals().ptr();
-  PyObject *val = PyDict_GetItemString(dict, n->GetName());
+  PyObject *val = PyDict_GetItemString(dict, n->GetName().c_str());
   if (val == nullptr) {
     return;
   }
-  char buf[20];
-  snprintf(buf, sizeof(buf), "%p", val);  // hex string
-  n->SetName(buf);
-  py::str key(buf);
-  if (!used_globals.contains(key)) {
-    used_globals[key] = val;
-  }
+  std::stringstream name;
+  size_t len = std::min(n->GetName().size(), 20ul);
+  name << n->GetName().substr(0, len) << "<" << val << ">";
+
+  n->SetName(name.str().c_str());
+  py::str key(n->GetName());
+
+  PyObject *old = PyDict_GetItem(used_globals.ptr(), key.ptr());
+  MS_EXCEPTION_IF_CHECK_FAIL(old == nullptr || old == val, "duplicate global value " + std::string(py::str(key)) + ":" +
+                                                             std::string(py::str(old)) + "->" +
+                                                             std::string(py::str(val)));
+  PyDict_SetItem(used_globals.ptr(), key.ptr(), val);
 }
 
 py::object CodeGenerator::GenerateCode(const AbstractNodeList &list, Code *ccode) {
@@ -390,7 +395,7 @@ py::object CodeGenerator::GenerateCode(const AbstractNodeList &list, Code *ccode
       SetGlobal(n, used_globals);
     }
     if (Utils::IsNameRelated(op)) {
-      MS_EXCEPTION_IF_CHECK_FAIL(strlen(n->GetName()), "check");
+      MS_EXCEPTION_IF_CHECK_FAIL(!n->GetName().empty(), "check");
       ccode->co_names.insert({n->GetName(), ccode->co_names.size()});
       n->SetOparg(ccode->co_names[n->GetName()]);
     }

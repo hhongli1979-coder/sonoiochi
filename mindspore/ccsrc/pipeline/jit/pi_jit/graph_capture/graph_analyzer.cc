@@ -101,7 +101,7 @@ bool GraphAnalyzer::ProduceInterpretValue(ValueNode *v) {
 static bool CheckAttrItemSupport(ValueNode *v, bool repeat_op) {
   int op = v->GetOpcode();
   bool can_access = repeat_op && v->GetBlock() && !v->GetBlock()->HasAttrSideEffect();
-  AObject::Type type = v->GetVobj() ? v->GetVobj()->GetType() : AObject::kTypeAnyValue;
+  AObject::Type type = v->input(0)->GetVobj() ? v->input(0)->GetVobj()->GetType() : AObject::kTypeAnyValue;
   // item access
   if (op == BINARY_SUBSCR) {
     return type != AObject::kTypeAnyValue && can_access;

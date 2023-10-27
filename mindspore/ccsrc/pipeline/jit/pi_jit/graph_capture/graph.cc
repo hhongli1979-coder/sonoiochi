@@ -148,6 +148,9 @@ static TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth = 0
       if (!PrepareTraceParam(&(p->getInputs()), &tv, depth, &has_unsupported, strict, print)) {
         return nullptr;
       }
+      if (p->GetVobj() == nullptr) {
+        return strict ? nullptr : std::make_shared<UnsupportedTrace>(p->GetVobj()->GetPyObject().ptr(), tv);
+      }
       TracePtr ret = nullptr;
       if (!has_unsupported) {
         ret = CreateOpTrace(p->GetVobj()->GetPyObject().ptr(), p->GetOpcode(), p->GetOparg(), tv,
@@ -164,6 +167,9 @@ static TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth = 0
       bool has_unsupported = false;
       if (!PrepareTraceParam(&(p->getInputs()), &tv, depth, &has_unsupported, strict, print)) {
         return nullptr;
+      }
+      if (p->GetVobj() == nullptr) {
+        return strict ? nullptr : std::make_shared<UnsupportedTrace>(p->GetVobj()->GetPyObject().ptr(), tv);
       }
       TracePtr ret = nullptr;
       if (!has_unsupported) {

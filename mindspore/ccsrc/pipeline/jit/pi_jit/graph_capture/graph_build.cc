@@ -25,6 +25,7 @@
 #include "pipeline/jit/pi_jit/graph_capture/loop_unrolling.h"
 #include "pipeline/jit/pi_jit/graph_capture/special_func_infer.h"
 #include "pipeline/jit/pi_jit/graph_guard/infer.h"
+#include "pipeline/jit/pi_jit/external.h"
 
 namespace mindspore {
 namespace jit {
@@ -38,6 +39,7 @@ static const int infer_primitive_create = 1;
 static const int infer_primitive_object = 2;
 static const int infer_primitive_func = 4;
 static int infer_func_count = 0;
+static constexpr const char *kPIJitCopyFuncKey = ".<pijit>";
 
 const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> GraphBuilder::bytecode_meth_map_ = {
   {POP_TOP, &GraphBuilder::DoStackOp},
@@ -1449,7 +1451,7 @@ static bool ApplyInlinePolicy(Graph *g) {
       return false;
     }
     if (i->IsTrackBreak()) {
-      return true;  // inline partition
+      return false;
     }
   }
   return true;
@@ -1511,14 +1513,118 @@ bool GraphBuilder::HandleCallClass(CallNode *call_node) {
   return instance != nullptr;
 }
 
+// NOTE: must be copy __code__, copy.deepcopy do nothing for code object
+static py::object CopyPyFunc(const py::object &o, const std::string &parent) {
+  MS_EXCEPTION_IF_CHECK_FAIL(PyFunction_Check(o.ptr()), "must be function");
+  PyFunctionObject *func = reinterpret_cast<PyFunctionObject *>(o.ptr());
+  PyCodeObject *code = reinterpret_cast<PyCodeObject *>(func->func_code);
+  PyObject *new_name = PyUnicode_FromFormat("%s.<pijit>.%U", parent.c_str(), func->func_qualname);
+  PyCodeObject *new_code =
+    PyCode_New(code->co_argcount, code->co_kwonlyargcount, code->co_nlocals, code->co_stacksize, code->co_flags,
+               code->co_code, code->co_consts, code->co_names, code->co_varnames, code->co_freevars, code->co_cellvars,
+               code->co_filename, code->co_name, code->co_firstlineno, code->co_lnotab);
+  if (new_code == nullptr || new_name == nullptr) {
+    throw py::error_already_set();
+  }
+  PyObject *new_func = PyFunction_NewWithQualName(reinterpret_cast<PyObject *>(new_code), func->func_globals, new_name);
+  PyFunctionObject *new_ff = reinterpret_cast<PyFunctionObject *>(new_func);
+  REPLACE_PY_MEMBER(new_ff->func_closure, func->func_closure);
+  REPLACE_PY_MEMBER(new_ff->func_defaults, func->func_defaults);
+  REPLACE_PY_MEMBER(new_ff->func_kwdefaults, func->func_kwdefaults);
+  REPLACE_PY_MEMBER(new_ff->func_annotations, func->func_annotations);
+
+  Py_DECREF(new_name);
+  Py_DECREF(new_code);
+  return py::reinterpret_steal<py::object>(new_func);
+}
+
+bool GraphBuilder::ReplaceCall(CallNode *call_node, const py::object &new_func) {
+  if (call_node->GetOpcode() == CALL_FUNCTION_EX && call_node->input(1)->GetOpcode() != BUILD_TUPLE) {
+    // dynamic length variable arguments, user-defined unpack sequence
+    return false;
+  }
+
+  auto &nodes = current_block_->GetNodes();
+  MS_EXCEPTION_IF_CHECK_FAIL(nodes.back() == call_node, "CallNode must be last when build sub graph");
+
+  std::stringstream key;
+  key << std::string(py::str(new_func.ptr())) << "." << new_func.ptr();
+
+  // new func node
+  ValueNode *func_node = this->NewValueNode(AObject::Convert(new_func), LOAD_GLOBAL, -1, {});
+  func_node->SetName(key.str().c_str());
+  this->graph_->InstallToGlobal(func_node->GetName(), new_func);
+  nodes.insert(nodes.end() - 1, func_node);
+
+  ValueNode *self = nullptr;
+  AObject::Type func_type = call_node->input(0)->GetVobj()->GetType();
+  if (func_type == AObject::kTypeBoundMethod) {
+    // new self node
+    AObject *self_info = call_node->input(0)->GetVobj()->GetAttr(ID___self__);
+    self = this->NewValueNode(self_info, LOAD_ATTR, -1, {call_node->input(0)});
+    self->SetName(GraphBuilder::ID___self__);
+    self->set_bci(call_node->bci());
+    self->SetLineNo(call_node->GetLineNo());
+    nodes.insert(nodes.end() - 1, self);
+  } else if (func_type == AObject::kTypeCell || AObject::kTypeAnyValue) {
+    self = call_node->input(0);
+  }
+
+  // replace node
+  this->graph_->SetInstr(call_node->bci(), nullptr);
+  call_node->getInputs()[0] = func_node;
+  if (self == nullptr) {
+    return true;
+  }
+
+  // append self to args
+  if (call_node->GetOpcode() != CALL_FUNCTION_EX) {
+    call_node->getInputs().insert(call_node->getInputs().begin() + 1, self);
+    call_node->SetOparg(call_node->GetOparg() + 1);
+    return true;
+  }
+
+  // append self to variable arguments
+  ValueNode *args_node = call_node->input(1);
+  ValueNode *tuple = this->NewValueNode(args_node->GetVobj(), BUILD_TUPLE, 0, args_node->getInputs());
+  tuple->getInputs().insert(tuple->getInputs().begin(), self);
+  tuple->SetOparg(args_node->GetOparg() + 1);
+  tuple->set_bci(call_node->bci());
+  tuple->SetLineNo(call_node->GetLineNo());
+  nodes.insert(nodes.end() - 1, tuple);
+  call_node->getInputs()[1] = tuple;
+  return true;
+}
+
 // build sub-graph
-StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, GraphBuilder *subgraph) {
+StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, const py::object &func,
+                                            GraphBuilder *subgraph) {
   StopTraceReason break_graph = subgraph->BuildGraph(depth + 1);
 
   if (!ApplyInlinePolicy(subgraph->GetGraph())) {
+    call_node->SetInlineReason(InlineReason::kInlinePolicyDisabled);
     if (subgraph->GetGraph()->GetRetVal()) {
       call_node->SetVobj(subgraph->GetGraph()->GetRetVal()->GetVobj());
     }
+    if (break_graph == StopTraceReason::kNonStopTrace) {
+      return StopTraceReason::kNonStopTrace;
+    }
+    if (getJitCompileResults(func.ptr(), false) != nullptr) {
+      return StopTraceReason::kNonStopTrace;
+    }
+    std::string func_name = PyUnicode_AsUTF8(subgraph->GetGraph()->GetCodeObj()->co_name);
+    if (func_name != "construct") {
+      return StopTraceReason::kNonStopTrace;
+    }
+    // check code is marked to compile
+    // NOTE: recursive call compiler if mark the function that compiler called to compile
+    if (!py::hasattr(func, kPIJitCopyFuncKey)) {
+      py::object func_copy = CopyPyFunc(func, PyUnicode_AsUTF8(graph_->GetCodeObj()->co_name));
+      (void)pi_jit_should_compile(func_copy, py::dict());
+      *getJitCompileResults(func_copy.ptr(), false)->conf = root_->GetGraph()->Config();
+      func.attr(kPIJitCopyFuncKey) = func_copy;
+    }
+    ReplaceCall(call_node, func.attr(kPIJitCopyFuncKey));
     return StopTraceReason::kNonStopTrace;
   }
 
@@ -1546,7 +1652,7 @@ bool GraphBuilder::UnpackCallExDict(std::vector<ValueNode *> *params, AbstractNo
     return UnpackDynamicLengthDictByBytecode();
   }
   if (dict_node->GetOparg() == 0) {
-    dict_unpack.push_back(this->NewInstrNode(POP_TOP, 0));
+    extra_oper->push_back(this->NewInstrNode(POP_TOP, 0));
     return true;
   }
   py::tuple keys(dict_node->GetOparg());
@@ -2039,7 +2145,7 @@ StopTraceReason GraphBuilder::HandleCall(int depth) {
   }
 
   // build sub-graph
-  stop_reason = BuildSubGraph(call_node, depth, &subgraph);
+  stop_reason = BuildSubGraph(call_node, depth, callable_info, &subgraph);
   CollectInlineInfo(call_node, depth);
   return stop_reason;
 }

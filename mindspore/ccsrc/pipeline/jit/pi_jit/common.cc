@@ -479,7 +479,17 @@ static void ValidateCompiledResults(JitCompileResults *c) {
 
 static py::object MakeFunctionFromCodeGen(CodeGenerator *cg, PyObject *builtins, PyObject *default_globals) {
   PyObject *new_code = reinterpret_cast<PyObject *>(cg->MakeCodeObj());
-  PyDict_Merge(default_globals, cg->GetGlobals().ptr(), 0);
+  PyObject *used_globals = cg->GetGlobals().ptr();
+  PyObject *key, *value;
+  Py_ssize_t pos = 0;
+  while (PyDict_Next(used_globals, &pos, &key, &value)) {
+    PyObject *old = PyDict_GetItem(default_globals, key);
+    MS_EXCEPTION_IF_CHECK_FAIL(old == nullptr || old == value, "duplicate global value " + std::string(py::str(key)) +
+                                                                 ":" + std::string(py::str(old)) + "->" +
+                                                                 std::string(py::str(value)));
+    PyDict_SetItem(default_globals, key, value);
+  }
+
   PyObject *new_func = PyFunction_New(new_code, default_globals);
   Py_DECREF(new_code);
   Py_XSETREF(PyFunction_GET_CLOSURE(new_func), cg->GetClosure().inc_ref().ptr());
@@ -495,6 +505,8 @@ static void GraphCapture(JitCompileResults *jcr) {
   GraphBuilder g(jcr->f);
   (void)g.BuildGraph();
   oc = g.GetGraph()->GetGuard();
+
+  // check graph has primitive call
 
   GraphAnalyzer analyzer(g.GetGraph());
   analyzer.Analyze();
@@ -656,7 +668,6 @@ static void GuardForGraph(JitCompileResults *c, const std::string &graph_phase, 
 }
 
 static void GraphCompile(JitCompileResults *jcr, OptCodePtr oc, py::object func_handle, py::object frame_handle) {
-  jcr->stat = JitCompileResults::GRAPH_BUILDING;
   const auto &conf = *jcr->conf;
   PyFunctionObject *func = reinterpret_cast<PyFunctionObject *>(func_handle.ptr());
   PyFrameObject *frame = reinterpret_cast<PyFrameObject *>(frame_handle.ptr());
@@ -697,7 +708,6 @@ static void GraphCompile(JitCompileResults *jcr, OptCodePtr oc, py::object func_
 extern bool UnsupportedCodeTypeCheck(PyCodeObject *co);
 static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   if (UnsupportedCodeTypeCheck(c->f->f_code)) {
-    PyErr_SetString(PyExc_TypeError, "unsupported function type");
     return false;
   }
 
@@ -708,6 +718,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   py::object func = py::reinterpret_borrow<py::object>(c->func);
   py::object frame = py::reinterpret_borrow<py::object>(reinterpret_cast<PyObject *>(c->f));
   if (c->stat == JitCompileResults::GRAPH_CANDIDATE) {
+    c->stat = JitCompileResults::GRAPH_BUILDING;
     size_t guard_ocs_size = c->codehub->GetOptTarget(OptOption::CreateOptionByPoint(c)).size();
     std::vector<PyObject *> locals;
     BackupLocals(c->f, &locals);
@@ -726,6 +737,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     }
   }
   if (c->stat == JitCompileResults::GRAPH_CAPTURED) {
+    c->stat = JitCompileResults::GRAPH_BUILDING;
     auto f = reinterpret_cast<PyFrameObject *>(frame.ptr());
     std::vector<PyObject *> locals;
     BackupLocals(f, &locals);
@@ -857,8 +869,7 @@ static bool JitCompileWithTry(PyThreadState *tstate, JitCompileResults *c) {
   return compiled;
 }
 
-static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c) {
-  PyFrameObject *frame = c->f;
+static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c, PyFrameObject *frame) {
   bool just_compiled = false;
   bool compiled = false;
   switch (c->stat) {
@@ -870,6 +881,8 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c) {
       }
     /* fallthrough */
     case JitCompileResults::GRAPH_CANDIDATE:
+      MS_EXCEPTION_IF_CHECK_FAIL(c->f == nullptr || c->f == frame, "check recursive call compiling function");
+      c->f = frame;
       if (c->conf->GetBoolConfig(GraphJitConfig::kCompileWithoutCapture)) {
         c->stat = JitCompileResults::GRAPH_CAPTURED;
       }
@@ -890,16 +903,19 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c) {
       bool check_guard = CheckGuard(c, frame);
       RestoreLocals(frame, &locals);
       if (check_guard) {
+        c->f = nullptr;
         return CallCompiledResults(tstate, frame, c);
       }
       if (!just_compiled) {
         c->stat = JitCompileResults::GRAPH_CANDIDATE;
-        return CodeHook(tstate, c);
+        return CodeHook(tstate, c, frame);
       }
+      MS_LOG(EXCEPTION) << "shouldn't reach here";
     }
     /* fallthrough */
     case JitCompileResults::GRAPH_BUILDING:
-      MS_LOG(EXCEPTION) << "shouldn't reach here";
+      MS_LOG(WARNING) << "recursive call, compiler call the code "
+                      << std::string(py::str(reinterpret_cast<PyObject *>(frame->f_code))) << " which is compiling";
       break;
   }
   PyObject *res = _PyEval_EvalFrameDefault(tstate, frame, 0);
@@ -945,10 +961,9 @@ PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
   if (c == nullptr) {
     return _PyEval_EvalFrameDefault(tstate, f, exc);
   }
-  c->f = f;
   py::object res;
   try {
-    res = CodeHook(tstate, c);
+    res = CodeHook(tstate, c, f);
   } catch (py::error_already_set &e) {
     MS_LOG(ERROR) << "execute failed with" << e.what() << " at "
                   << std::string(py::str(reinterpret_cast<PyObject *>(f->f_code)));
@@ -958,7 +973,6 @@ PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
   if (PyErr_Occurred()) {
     res = py::object();
   }
-  c->f = nullptr;
   return res.inc_ref().ptr();
 }
 }  // namespace graph
