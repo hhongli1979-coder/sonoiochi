@@ -1340,7 +1340,7 @@ int InsertQuantNodeManager::InsertAscendDeQuantNode(const FuncGraphPtr &func_gra
     auto abstract = cnode->abstract()->Clone();
     quant_cast_cnode->set_abstract(abstract);
     if (quant::UpdateDataType(quant_cast_cnode, dtype) != RET_OK) {
-      MS_LOG(ERROR) << "UpdateDataType failed, cnode name: " << quant_cast_cnode->fullname_with_scope();
+      MS_LOG(ERROR) << "UpdateDataType failed1, cnode name: " << quant_cast_cnode->fullname_with_scope();
       return RET_ERROR;
     }
   } else {
