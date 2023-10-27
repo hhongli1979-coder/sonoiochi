@@ -1449,7 +1449,9 @@ def get_gather_nd_vmap_rule(prim, axis_size):
         x = _bdim_at_front(x, x_dim, axis_size)
         indices = _bdim_at_front(indices, indices_dim, axis_size)
         indices_shape = F.shape(indices)
-        prefix = _get_prefix(indices_shape, axis_size, F.dtype(indices))
+        indices_type = F.dtype(indices)
+        prefix = _get_prefix(indices_shape, axis_size, indices_type)
+        prefix = P.Cast()(prefix, indices_type)
         indices = concat((prefix, indices))
         out = prim(x, indices)
         return out, 0
@@ -1609,6 +1611,7 @@ def get_gather_vmap_rule(prim, axis_size):
 
         x = _bdim_at_front(x, x_dim, axis_size)
         indices = _bdim_at_front(indices, indices_dim, axis_size)
+        indices_dtype = F.dtype(indices)
 
         axis = process_axis(axis, x_shape_len, True, True)
 
@@ -1629,8 +1632,8 @@ def get_gather_vmap_rule(prim, axis_size):
 
         indices = F.add(indices, counts)
         indices = F.add(indices, indices_out_of_bound)
-
-        output = prim(x, indices, axis, batch_dims)
+        org_indices = P.Cast()(indices, indices_dtype)
+        output = prim(x, org_indices, axis, batch_dims)
 
         return output, axis
 

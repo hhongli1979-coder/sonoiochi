@@ -100,7 +100,10 @@ bool ConcatV2FwdGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
   }
 
   ori_axis_ = GetValue<int64_t>(primitive_->GetAttr("axis"));
-  origin_data_format_ = GetValue<std::string>(primitive_->GetAttr("operator_origin_format"));
+  if (primitive_->HasAttr("format")) {
+    origin_data_format_ = GetValue<std::string>(primitive_->GetAttr("format"));
+    std::cout << "===========origin_data_format_: " << origin_data_format_ << std::endl;
+  }
   len_axis_.resize(inputs.size());
   return true;
 }

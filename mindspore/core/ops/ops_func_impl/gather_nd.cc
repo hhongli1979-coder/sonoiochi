@@ -43,10 +43,9 @@ BaseShapePtr GatherNdFuncImpl::InferShape(const PrimitivePtr &primitive,
     return std::make_shared<abstract::TensorShape>(ShapeVector{abstract::Shape::kShapeRankAny});
   }
 
-  MS_CHECK_VALUE(
-    SizeToLong(input_x_rank) >= indices_end_value,
-    CheckAndConvertUtils::FormatCheckIntegerMsg("In GatherNd, the input of indices data", SizeToLong(input_x_rank),
-                                                kGreaterEqual, indices_end_value, primitive));
+  MS_CHECK_VALUE(indices_end_value <= SizeToLong(input_x_rank),
+    CheckAndConvertUtils::FormatCheckIntegerMsg("In GatherNd, the last dimension of indices", indices_end_value,
+                                                kLessEqual, SizeToLong(input_x_rank), primitive));
 
   std::vector<int64_t> output_shape;
   for (size_t i = 0; i < indices_rank - 1; ++i) {
