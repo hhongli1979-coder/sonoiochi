@@ -32,7 +32,6 @@
 #include "pipeline/jit/pi_jit/utils/utils.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "pipeline/pynative/pynative_utils.h"
-#include "pipeline/jit/pi_jit/ms_adapter/infer.h"
 
 namespace mindspore {
 namespace jit {
@@ -907,6 +906,25 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c) {
   return py::reinterpret_steal<py::object>(res);
 }
 
+static void ApplyAutoJit(PyFrameObject *f) {
+  if (!kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kAutoJit)) {
+    return;
+  }
+
+  PyObject *code = reinterpret_cast<PyObject *>(f->f_code);
+  if (getJitCompileResults(code, false) != nullptr) {
+    return;
+  }
+
+  // first reached this code
+  // allocate for all code while auto jit
+  (void)getJitCompileResults(code, true);
+  if (!kPIJitConfigDefault.ShouldAutoJit(f)) {
+    return;
+  }
+  (void)pi_jit_should_compile(py::cast<py::object>(code), py::dict());
+}
+
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION < 9)
 PyObject *EvalFrame(PyFrameObject *f, int exc) {
   PyThreadState *tstate = PyThreadState_Get();
@@ -915,13 +933,16 @@ PyObject *EvalFrame(PyFrameObject *f, int exc) {
 PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
 #endif
 
-  if (kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kCapturedMSadapterForward)) {
-    SpecializeForMSAdapterModule(f);
+  // exception handler
+  if (exc) {
+    return _PyEval_EvalFrameDefault(tstate, f, exc);
   }
+
+  ApplyAutoJit(f);
 
   PyObject *code = reinterpret_cast<PyObject *>(f->f_code);
   JitCompileResults *c = getJitCompileResults(code, false);
-  if (c == nullptr || exc) {
+  if (c == nullptr) {
     return _PyEval_EvalFrameDefault(tstate, f, exc);
   }
   c->f = f;
