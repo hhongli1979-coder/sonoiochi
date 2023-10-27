@@ -14,23 +14,19 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_SCALAR_LT_H_
-#define MINDSPORE_CORE_OPS_SCALAR_LT_H_
-#include "mindspore/core/ops/comparison_ops.h"
-#include "ops/base_operator.h"
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCALAR_POW_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCALAR_POW_H_
+
+#include "ops/ops_func_impl/scalar_arithmetic.h"
 
 namespace mindspore {
 namespace ops {
-/// \brief scalar_lt op is used to judge less between variable scalar.
-class MIND_API scalar_lt : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(scalar_lt);
-  /// \brief Constructor.
-  scalar_lt() : BaseOperator(kScalarLtOpName) {}
-  /// \brief Init.
-  void Init() const {}
-};
+class MIND_API ScalarPowFuncImpl : public ScalarArithmeticFuncImpl {};
+
+class ScalarPowFrontendFuncImpl : public ScalarArithmeticFrontendFuncImpl {};
+
+REGISTER_PRIMITIVE_FUNCTION_FRONTEND_FUNC_IMPL("ScalarPow", ScalarPowFrontendFuncImpl);
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_SCALAR_LT_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCALAR_POW_H_
