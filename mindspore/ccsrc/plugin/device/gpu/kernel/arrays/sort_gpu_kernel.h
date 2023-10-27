@@ -24,7 +24,6 @@
 #include <utility>
 #include <vector>
 
-#include "mindspore/core/ops/sort.h"
 #include "plugin/device/gpu/kernel/arrays/fast_sort_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/elementwise/eltwise_ops_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/topk_impl.cuh"
@@ -34,7 +33,7 @@
 
 namespace mindspore {
 namespace kernel {
-constexpr int kSortInputsNum = 1;
+constexpr int kSortInputsNum = 3;
 constexpr int kSortOutputsNum = 2;
 
 template <typename K, typename V>
@@ -63,8 +62,8 @@ class SortGpuKernelMod : public NativeGpuKernelMod {
                     << ", but got " << input_rank_;
       return KRET_RESIZE_FAILED;
     }
-    descending_ = GetValue<int64_t>(primitive_->GetAttr("descending"));
-    axis_ = GetValue<int64_t>(primitive_->GetAttr("axis"));
+    axis_ = inputs[kIndex1]->GetValueWithCheck<int64_t>();
+    descending_ = inputs[kIndex2]->GetValueWithCheck<bool>();
     if (axis_ < 0) {
       axis_ += input_rank_;
     }
