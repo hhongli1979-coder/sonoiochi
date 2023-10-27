@@ -526,6 +526,7 @@ void ModelProcess::DestroyOutputsBuffer() {
 }
 
 bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
+  auto t_start = lite::GetTimeUs();
   if (loaded_) {
     MS_LOG(INFO) << "Model has been loaded";
     return true;
@@ -537,7 +538,10 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
   MS_LOG(INFO) << "multi_model_sharing_mem_prepare: " << options_->multi_model_sharing_mem_prepare;
   MS_LOG(INFO) << "multi_model_sharing_mem: " << options_->multi_model_sharing_mem;
   if (options_->multi_model_sharing_mem_prepare) {
+    auto t1 = lite::GetTimeUs();
     auto acl_ret = aclmdlQuerySizeFromMem(om_data, om_data_size, &work_size, &weight_size);
+    auto t2 = lite::GetTimeUs();
+    MS_LOG(ERROR) << "aclmdlQuerySizeFromMem time: " << t2 - t1 << " us";
     if (acl_ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Call aclmdlQuerySizeFromMem failed, ret = " << acl_ret;
       return false;
@@ -547,7 +551,10 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
     return true;
   } else if (options_->multi_model_sharing_mem) {
     MS_LOG(INFO) << "using sharing mem by model group.";
+    auto t3 = lite::GetTimeUs();
     auto acl_ret = aclmdlQuerySizeFromMem(om_data, om_data_size, &work_size, &weight_size);
+    auto t4 = lite::GetTimeUs();
+    MS_LOG(ERROR) << "aclmdlQuerySizeFromMem time: " << t4 - t3 << " us";
     if (acl_ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Call aclmdlQuerySizeFromMem failed, ret = " << acl_ret;
       return false;
@@ -563,15 +570,21 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
       MS_LOG(ERROR) << "aclrtMalloc failed, error_ret = " << acl_ret;
       return false;
     }
+    auto t5 = lite::GetTimeUs();
     acl_ret = aclmdlLoadFromMemWithMem(om_data, om_data_size, &model_id_, acl_work_mem_info.mem_addr, work_size,
                                        weight_ptr_, weight_size);
+    auto t6 = lite::GetTimeUs();
+    MS_LOG(ERROR) << "aclmdlLoadFromMemWithMem time: " << t6 - t5 << " us";
     if (acl_ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Call aclmdlLoadFromMemWithMem failed, ret = " << acl_ret;
       return lite::RET_ERROR;
     }
     is_sharing_workspace_ = true;
   } else {
+    auto t7 = lite::GetTimeUs();
     auto acl_ret = aclmdlLoadFromMem(om_data, om_data_size, &model_id_);
+    auto t8 = lite::GetTimeUs();
+    MS_LOG(ERROR) << "aclmdlLoadFromMem time: " << t8 - t7 << " us";
     if (acl_ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "Call aclmdlLoadFromMem failed, ret = " << acl_ret;
       return false;
@@ -583,6 +596,8 @@ bool ModelProcess::Load(const void *om_data, size_t om_data_size) {
     MS_LOG(ERROR) << "Pre init model resource failed.";
     return false;
   }
+  auto t_end = lite::GetTimeUs();
+  MS_LOG(ERROR) << "load time: " << t_end - t_start << " us";
   loaded_ = true;
   MS_LOG(INFO) << "Load model model success.";
   return true;

@@ -27,6 +27,7 @@
 #include "plugin/factory/ms_factory.h"
 #include "src/common/log_util.h"
 #include "src/common/common.h"
+#include "src/common/utils.h"
 #include "common/log_adapter.h"
 
 namespace mindspore::kernel {
@@ -110,6 +111,7 @@ AclModelOptionsPtr CustomAscendKernelMod::GenAclOptions(const BaseOperatorPtr &b
 
 bool CustomAscendKernelMod::Init(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
                                  const std::vector<KernelTensorPtr> &outputs) {
+  auto t0 = lite::GetTimeUs();
   if (load_model_) {
     MS_LOG(INFO) << "Om has been loaded in custom kernel.";
     return true;
@@ -153,6 +155,8 @@ bool CustomAscendKernelMod::Init(const BaseOperatorPtr &base_operator, const std
   UpdateOutputKernelTensorInfo();
   MS_LOG(INFO) << "Load om data success.";
   load_model_ = true;
+  auto t1 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "custom ascend kernel init time: " << t1 - t0 << " us";
   return true;
 }
 

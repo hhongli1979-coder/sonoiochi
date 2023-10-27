@@ -332,6 +332,7 @@ void ModelImpl::UpdateProvider() {
 
 Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, ModelType model_type,
                                     const std::shared_ptr<Context> &model_context, const std::string &model_path) {
+  auto t1 = lite::GetTimeUs();
   if (model_buff == nullptr) {
     MS_LOG(ERROR) << "The input model buffer is nullptr.";
     return kLiteError;
@@ -361,6 +362,7 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
     MS_LOG(ERROR) << "UpdateSharingWorkspaceConfig failed.";
     return kLiteError;
   }
+  auto t2 = lite::GetTimeUs();
   session_ = InferSession::CreateSession(model_context, config_info_);
   if (session_ == nullptr) {
     MS_LOG(ERROR) << "Create session failed.";
@@ -375,6 +377,7 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
     }
     return kSuccess;
   }
+  auto t3 = lite::GetTimeUs();
   // for model pool
   FuncGraphPtr func_graph = FuncGraphReuseManager::GetInstance()->GetSharedFuncGraph(config_info_);
   if (func_graph != nullptr) {
@@ -403,16 +406,23 @@ Status ModelImpl::BuildByBufferImpl(const void *model_buff, size_t model_size, M
       return kLiteError;
     }
   }
+  auto t4 = lite::GetTimeUs();
   ret = session_->CompileGraph(func_graph, nullptr, 0, &graph_id_);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "compile graph failed.";
     return ret;
   }
+  auto t5 = lite::GetTimeUs();
+
   std::shared_lock<std::shared_mutex> build_lock(g_model_converter_lock);
-  return FuncGraphReuseManager::GetInstance()->StoreFuncGraph(func_graph, config_info_);
+  ret = FuncGraphReuseManager::GetInstance()->StoreFuncGraph(func_graph, config_info_);
+  auto t6 = lite::GetTimeUs();
+  MS_LOG(ERROR) << t2 - t1 << " " << t3 - t2 << " " << t4 - t3 << " " << t5 - t4 << " " << t6 - t5;
+  return ret;
 }
 
 Status ModelImpl::Build(const FuncGraphPtr &func_graph, const std::shared_ptr<Context> &model_context) {
+  auto t1 = lite::GetTimeUs();
   std::lock_guard<std::recursive_mutex> lock(mutex_);
   if (session_) {
     MS_LOG(ERROR) << "Model has been called Build";
@@ -457,7 +467,10 @@ Status ModelImpl::Build(const FuncGraphPtr &func_graph, const std::shared_ptr<Co
     return ret;
   }
   std::shared_lock<std::shared_mutex> build_lock(g_model_converter_lock);
-  return FuncGraphReuseManager::GetInstance()->StoreFuncGraph(func_graph, config_info_);
+  auto status = FuncGraphReuseManager::GetInstance()->StoreFuncGraph(func_graph, config_info_);
+  auto t2 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "model impl build time: " << t2 - t1 << " us.";
+  return status;
 }
 
 Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType model_type,
@@ -467,6 +480,7 @@ Status ModelImpl::Build(const void *model_data, size_t data_size, ModelType mode
 
 Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
                         const std::shared_ptr<Context> &model_context) {
+  auto t1 = lite::GetTimeUs();
   if (model_path.empty()) {
     MS_LOG(ERROR) << "Model path cannot be empty";
     return kLiteError;
@@ -476,7 +490,11 @@ Status ModelImpl::Build(const std::string &model_path, ModelType model_type,
     MS_LOG(ERROR) << "Failed to read buffer from model file: " << model_path;
     return kLiteError;
   }
-  return BuildByBufferImpl(buffer.Data(), buffer.DataSize(), model_type, model_context, model_path);
+  auto t2 = lite::GetTimeUs();
+  auto ret = BuildByBufferImpl(buffer.Data(), buffer.DataSize(), model_type, model_context, model_path);
+  auto t3 = lite::GetTimeUs();
+  MS_LOG(ERROR) << "read model buf time: " << t2 - t1 << " us, model impl build time: " << t3 - t2 << " us.";
+  return ret;
 }
 
 Status ModelImpl::ConvertGraphOnline(const FuncGraphPtr &func_graph, const std::shared_ptr<Context> &model_context) {
