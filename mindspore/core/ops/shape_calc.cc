@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,7 +52,7 @@ class MIND_API ShapeCalcInfer : public abstract::OpInferBase {
       auto value_ptr = input_args[i]->GetValue();
       MS_EXCEPTION_IF_NULL(value_ptr);
       if (CheckAndConvertUtils::IsSequence(input_args[i]) || CheckAndConvertUtils::IsScalar(input_args[i])) {
-        if (IsValueKnown(value_ptr)) {
+        if (!value_ptr->ContainsValueAny()) {
           args[i] = CheckAndConvertUtils::CheckIntOrTupleInt(std::to_string(i), value_ptr, prim_name);
         } else {
           (void)unknown_inputs.insert(i);
@@ -60,7 +60,7 @@ class MIND_API ShapeCalcInfer : public abstract::OpInferBase {
       } else if (CheckAndConvertUtils::IsTensor(input_args[i])) {
         if (std::find(value_depend.begin(), value_depend.end(), SizeToLong(i)) != value_depend.end()) {
           // value tensor
-          if (IsValueKnown(value_ptr)) {
+          if (!value_ptr->ContainsValueAny()) {
             args[i] = CheckAndConvertUtils::CheckTensorIntValue(std::to_string(i), value_ptr, prim_name);
           } else {
             (void)unknown_inputs.insert(i);
