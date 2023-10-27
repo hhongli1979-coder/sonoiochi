@@ -65,15 +65,15 @@ INSTANTIATE_TEST_CASE_P(
 
                   BroadcastToParams{{2, 3}, kFloat32, kValueAny, {-2}, kFloat32},
                   BroadcastToParams{{-1, -1}, kFloat32, CreatePyIntTuple({4, 3, 2}), {4, 3, 2}, kFloat32},
-                  BroadcastToParams{{-1, -1}, kFloat32, CreatePyIntTuple({-1, 3, 2}), {-1, 3, 2}, kFloat32},
+                  BroadcastToParams{{-1, -1}, kFloat32, CreatePyIntTuple({1, 1, 3, 2}), {1, 1, 3, 2}, kFloat32},
                   BroadcastToParams{{-1, -1}, kFloat32, CreatePyIntTuple({kValueAny, 2}), {-1, 2}, kFloat32},
                   BroadcastToParams{{-1, -1}, kFloat32, CreatePyIntTuple({kValueAny, kValueAny}), {-1, -1}, kFloat32},
                   BroadcastToParams{{-1, -1}, kFloat32, kValueAny, {-2}, kFloat32},
-                  BroadcastToParams{{-2}, kFloat32, CreatePyIntTuple({4, 3, 2}), {4, 3, 2}, kFloat32},
-                  BroadcastToParams{{-2}, kFloat32, CreatePyIntTuple({-1, 3, 2}), {-1, 3, 2}, kFloat32},
-                  BroadcastToParams{{-2}, kFloat32, CreatePyIntTuple({kValueAny, 2}), {-1, 2}, kFloat32},
-                  BroadcastToParams{{-2}, kFloat32, CreatePyIntTuple({kValueAny, kValueAny}), {-1, -1}, kFloat32},
-                  BroadcastToParams{{-2}, kFloat32, CreatePyIntTuple({kValueAny}), {-1}, kFloat32},
+                  BroadcastToParams{{-2}, kFloat32, CreatePyIntTuple({4, 3, 2}), {4, 3, 2}, kFloat32}, //
+                  BroadcastToParams{{-2}, kFloat32, CreatePyIntTuple({-1, 3, 2}), {-1, 3, 2}, kFloat32}, //
+                  BroadcastToParams{{-2}, kFloat32, CreatePyIntTuple({kValueAny, 2}), {-1, 2}, kFloat32}, //
+                  BroadcastToParams{{-2}, kFloat32, CreatePyIntTuple({kValueAny, kValueAny}), {-1, -1}, kFloat32}, //
+                  BroadcastToParams{{-2}, kFloat32, CreatePyIntTuple({kValueAny}), {-1}, kFloat32}, //
                   BroadcastToParams{{-2}, kFloat32, kValueAny, {-2}, kFloat32}
 
     // // dynamic shape

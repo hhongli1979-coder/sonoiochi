@@ -5,6 +5,8 @@ broadcast_to:
             dtype: tensor
         shape:
             dtype: tuple[int]
+            type_cast: tensor
+            init: NO_VALUE
     returns:
         output:
             dtype: tensor

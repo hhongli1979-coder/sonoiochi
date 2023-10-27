@@ -43,7 +43,7 @@ int BroadcastToGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   if (inp_shape.size() > SHAPE_SIZE || out_shape.size() > SHAPE_SIZE) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input and output cannot be greater than "
                       << SHAPE_SIZE << ", but got the dimension of input: " << inp_shape.size()
-                      << ", the dimension of output: " << out_shape.size();
+                      << ", the dimension of output: " << out_shape.size() << ".";
   }
   SimplifyBroadcastToShape(inp_shape, out_shape, &simplified_inp_shape_, &simplified_out_shape_);
   is_broadcast_ = IsBinaryBroadcast(simplified_inp_shape_, simplified_out_shape_);
@@ -98,6 +98,7 @@ std::vector<std::pair<KernelAttr, BroadcastToGpuKernelMod::BroadcastToLaunchFunc
      &BroadcastToGpuKernelMod::LaunchKernel<utils::Complex<float>>},
     {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
      &BroadcastToGpuKernelMod::LaunchKernel<utils::Complex<double>>},
+    // target shape is tensor
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
      &BroadcastToGpuKernelMod::LaunchKernel<double>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
@@ -160,6 +161,7 @@ std::vector<std::pair<KernelAttr, BroadcastToGpuKernelMod::BroadcastToLaunchFunc
        .AddInputAttr(kNumberTypeInt64)
        .AddOutputAttr(kNumberTypeComplex128),
      &BroadcastToGpuKernelMod::LaunchKernel<utils::Complex<double>>},
+    // target shape is tuple
     {KernelAttr()
        .AddInputAttr(kNumberTypeFloat64)
        .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)

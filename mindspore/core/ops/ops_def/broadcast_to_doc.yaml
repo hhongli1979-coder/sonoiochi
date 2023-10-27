@@ -3,8 +3,8 @@ broadcast_to:
         Broadcasts input tensor to a given shape.
 
             Args:
-                - **input_x** (Tensor) - The input tensor of any dimension.
-                - **shape** (tuple) - The target shape to broadcast. Can be fully specified, or have -1 in one position
+                input_x (Tensor): The input tensor of any dimension.
+                shape (tuple): The target shape to broadcast. Can be fully specified, or have -1 in compatible position
                   where it will be substituted by the input tensor's shape in that position, see example.
 
             Returns:
@@ -25,7 +25,7 @@ broadcast_to:
                 >>>
                 >>> shape = (-1, 2)
                 >>> x = Tensor(np.array([[1], [2]]).astype(np.float32))
-                >>> output = ops.broadcast_to(shape=shape)(x)
+                >>> output = ops.broadcast_to(x, shape)
                 >>> print(output)
                 [[1. 1.]
                  [2. 2.]]

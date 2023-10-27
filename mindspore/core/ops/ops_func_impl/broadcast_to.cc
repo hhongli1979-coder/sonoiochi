@@ -25,14 +25,31 @@ BaseShapePtr BroadcastToFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto x_shape_vec = x_shape_ptr->GetShapeVector();
   auto shape_value_ptr = input_args[kIndex1]->GetValue();
   auto shape_value_opt = GetArrayValue<int64_t>(shape_value_ptr);
-  if (!shape_value_opt.has_value() || IsDynamicRank(x_shape_vec)) {
+
+  // if (!shape_value_opt.has_value() || IsDynamicRank(x_shape_vec)) {
+  // target shape is Any
+  if (!shape_value_opt.has_value()) {
     return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
   }
+  // input shape is [-2], inferred shape is determined by target shape.
+  if (x_shape_vec.size() == 1 && x_shape_vec.front() == -2) {
+    ShapeVector output_shape;
+    auto shape_array = shape_value_opt.value();
+    for (size_t i = 0; i < shape_array.size(); i++) {
+      if (shape_array.IsValueUnknown(i)) {
+        output_shape.push_back(abstract::Shape::kShapeDimAny);
+      } else {
+        output_shape.push_back(shape_array[i]);
+      }
+    }
+    return std::make_shared<abstract::Shape>(output_shape);
+  }
+
   auto shape_array = shape_value_opt.value();
   auto offset = shape_array.size() - x_shape_vec.size();
   if (offset < 0) {
     MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: " << x_shape_vec
-                             << ", target shape: " << shape_array.ToString();
+                             << ", target shape: " << shape_array.ToString() << ".";
   }
   // first part: cannot contain -1
   for (size_t i = 0; i < offset; i++) {
@@ -43,8 +60,8 @@ BaseShapePtr BroadcastToFuncImpl::InferShape(const PrimitivePtr &primitive,
       MS_EXCEPTION(ValueError) << "For '" << prim_name
                                << "', -1 in init shape is in an incompatible "
                                   "location with given input tensor, -1 index in init shape: "
-                               << i << " but -1 can only be in index" << x_shape_vec.size()
-                               << "onwards for this input.";
+                               << i << " but -1 can only be in index " << x_shape_vec.size()
+                               << " onwards for this input.";
     }
   }
 
