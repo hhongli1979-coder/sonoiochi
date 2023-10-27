@@ -179,7 +179,6 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
   }
   // Set the memory address for the tensors which use the somas.
   SetSomasMemory(context);
-  PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name(), false);
 
   // Allocate the memory address for other tensors which don't use the somas.
   if (!memory_alloc_list_.empty()) {
@@ -187,6 +186,7 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
   } else {
     OnMemoryAllocFinish(context);
   }
+  PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name(), false);
 }
 
 void KernelActor::FetchWorkspaceDeviceTensor() {

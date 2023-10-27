@@ -47,15 +47,17 @@ enum class ProfilerStage {
   kCompileGradGraph,
   kWaitPipeline,
   kSyncStream,
+  kPool
 };
 
-enum class ProfilerModule { kDefault, kRuntime, kPynative, kKernel, kPython, kOther };
+enum class ProfilerModule { kDefault, kRuntime, kPynative, kKernel, kPython, kOther, kPool };
 
 enum class ProfilerEvent {
   kDefault,
   kKernelInfer,
   kKernelResize,
   kKernelLaunch,
+  kActorKernelLaunch,
   kKernelUpdate,
   kGraphLaunch,
   kInputProcess,
@@ -87,6 +89,11 @@ enum class ProfilerEvent {
   kPyNativeGradUpdateSens,
   kPyNativeGradClearTopCell,
   kPyNativeGradClearAutoGradCell,
+
+  kPoolCycle,
+  kActorCycle,
+  kActorRun,
+  kActorPull
 };
 
 #define PROFILER_START(start_time)                                          \

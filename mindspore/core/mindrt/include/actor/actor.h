@@ -18,6 +18,7 @@
 #define MINDSPORE_CORE_MINDRT_INCLUDE_ACTOR_ACTOR_H
 
 #include <functional>
+#include <iostream>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -205,6 +206,8 @@ class MS_CORE_API ActorBase {
 
   void Spawn(const std::shared_ptr<ActorBase>, std::unique_ptr<MailBox> mailbox);
 
+  // std::atomic<std::unique_ptr<MessageBase>> msg_ref_;
+
   std::unique_ptr<MailBox> mailbox;
   std::atomic_bool terminating_{false};
 
@@ -216,7 +219,34 @@ class MS_CORE_API ActorBase {
 
   ActorThreadPool *pool_{nullptr};
   std::shared_ptr<ActorMgr> actor_mgr_;
+
+public:
+  std::mutex execution_lock_;
 };
 using ActorReference = std::shared_ptr<ActorBase>;
+
+struct ActorTask {
+  ActorTask(const ActorReference &actor, std::unique_ptr<MessageBase> msg) : actor_(actor), msg_(std::move(msg)) {
+    start_time_ = GetTime();
+  }
+
+  ~ActorTask() {
+    msg_.release();
+  }
+
+  inline int64_t GetTime() {
+    auto now = std::chrono::steady_clock::now();
+    return std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch()).count();
+  }
+
+  const ActorReference actor_;
+  std::unique_ptr<MessageBase> msg_;
+  int64_t start_time_;
+  void apply() {
+    auto cost = GetTime() - start_time_;
+    std::cout << "msg cost : " << cost << std::endl;
+    std::lock_guard<std::mutex> locker(actor_.get()->execution_lock_);
+    msg_.get()->Run(actor_.get()); }
+};
 };  // namespace mindspore
 #endif

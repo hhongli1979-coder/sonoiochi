@@ -145,11 +145,12 @@ bool ParallelWorker::RunLocalKernelTask() { return parallel_pool_->RunParallel()
 
 bool ParallelWorker::RunQueueActorTask() {
   if (worker_id_ < parallel_pool_->tasks_size()) {
-    auto actor = parallel_pool_->PopActorFromQueue();
-    if (actor == nullptr) {
+    auto actor_task = parallel_pool_->PopActorFromQueue();
+    if (actor_task == nullptr) {
       return false;
     }
-    actor->Run();
+    actor_task->apply();
+    delete actor_task;
     return true;
   }
   return false;

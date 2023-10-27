@@ -295,8 +295,11 @@ ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
     host_shape = common::AnfAlgo::GetOutputInferShape(node, index);
   }
   auto format = AnfAlgo::GetOutputFormat(node, index);
+  MS_LOG(INFO) << "format - format : " << format << ", host_shape : " << host_shape << ".";
   if (IsNeedPadding(format, host_shape)) {
+    MS_LOG(WARNING) << "format - Need padding.";
     host_shape = PaddingShape(host_shape, format, AnfAlgo::GetOutputReshapeType(node, index), node);
+    MS_LOG(WARNING) << "format - After padding, host_shape : " << host_shape << ".";
   }
   return host_shape;
 }
