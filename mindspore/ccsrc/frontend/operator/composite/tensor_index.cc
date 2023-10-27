@@ -834,7 +834,7 @@ void TensorIndexSetitem::SetItemBySlice(const AnfNodePtr &data_node, const AnfNo
     new_value_node = res_graph_->NewCNode({cast_vnode, value_node, NewValueNode(type_id)});
   } else if (value->isa<abstract::AbstractScalar>()) {
     new_value_node = res_graph_->NewCNode(
-      {NewValueNode(prim::kPrimFill), NewValueNode(type_id), NewValueNode(ShapeVector()), value_node});
+      {NewValueNode(prim::kPrimFillV2), NewValueNode(type_id), NewValueNode(ShapeVector()), value_node});
   } else if (value->isa<abstract::AbstractSequence>()) {
     auto sequence_to_tensor =
       prim::GetPythonOps("sequence_to_tensor", "mindspore.ops.composite.multitype_ops._compile_utils");
