@@ -36,7 +36,6 @@
 #include "ops/reshape.h"
 #include "ops/strided_slice.h"
 #include "ops/fusion/topk_fusion.h"
-#include "ops/broadcast_to.h"
 
 namespace mindspore::lite {
 TensorRTSubGraph::TensorRTSubGraph(std::vector<TensorRTOp *> ops, const std::vector<TensorInfo> &inputs,
