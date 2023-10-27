@@ -1496,7 +1496,7 @@ void CheckObjAttrValid(const TypePtr &data_type, const std::string &item_name, c
   }
 }
 
-EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, const AnfNodeConfigPtr &out_conf) {
+/*EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, const AnfNodeConfigPtr &out_conf) {
   MS_EXCEPTION_IF_NULL(out_conf);
   auto out_node = out_conf->node();
   MS_EXCEPTION_IF_NULL(out_node);
@@ -1586,14 +1586,66 @@ EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, con
   } else if (getattr_pos != std::string::npos ||
              (point_pos != std::string::npos && getattr_pos != std::string::npos && getattr_pos < point_pos)) {
     // Convert getattr(x, 'xxx', default) to PyExecute("getattr(x, 'xxx', default)", local_keys, local_values).
-    auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, get_attr_expr);
-    MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
+    auto obj_change = cnode->user_data<bool>(kObjectAttrChange);
+    AnfNodePtr res;
+    if (obj_change != nullptr && *obj_change) {
+      res = fallback::ConvertCNodeToPyExecuteForPrim(cnode, get_attr_expr);
+    } else {
+      res = fallback::MakeInterpretNodeWithUnicodeStr(fg, cnode, fallback::GetNodeExprSrc(cnode));
+    }
+    MS_LOG(ERROR) << "Convert: " << cnode->DebugString() << " -> " << res->DebugString();
     auto eng = out_conf->engine();
     MS_EXCEPTION_IF_NULL(eng);
-    auto fn_conf = eng->MakeConfig(pyexecute_node, out_conf->context(), out_conf->func_graph());
+    auto fn_conf = eng->MakeConfig(res, out_conf->context(), out_conf->func_graph());
     return eng->ForwardConfig(out_conf, fn_conf);
   }
   MS_LOG(INTERNAL_EXCEPTION) << "The getattr expression is wrong: " << expr;
+}*/
+
+EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, const AnfNodeConfigPtr &out_conf) {
+  MS_EXCEPTION_IF_NULL(out_conf);
+  auto out_node = out_conf->node();
+  MS_EXCEPTION_IF_NULL(out_node);
+  const auto cnode = dyn_cast<CNode>(out_node);
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto fg = cnode->func_graph();
+
+  auto data_args = args_abs_list[0];
+  MS_EXCEPTION_IF_NULL(data_args);
+  // Not check if the data is from PyExecute CNode.
+  // Do not check the validity of the attribute in the variable scenario.
+  if (!IsPyExecuteData(data_args) && !raiseutils::HasVariableCondition(fg)) {
+    TypePtr data_type = data_args->BuildType();
+    MS_EXCEPTION_IF_NULL(data_type);
+    auto item_args = args_abs_list[1];
+    MS_EXCEPTION_IF_NULL(item_args);
+    ValuePtr item_value = item_args->BuildValue();
+    auto item_str = item_value->cast_ptr<StringImm>();
+    MS_EXCEPTION_IF_NULL(item_str);
+    std::string item_name = item_str->value();
+    CheckObjAttrValid(data_type, item_name, data_args);
+  }
+
+  const auto &expr = fallback::HandleGetattrFormatStr(fallback::GetNodeExprSrc(cnode));
+  auto obj_change = cnode->user_data<bool>(kObjectAttrChange);
+  AnfNodePtr getattr_node;
+  if (obj_change != nullptr && *obj_change) {
+    // The object is changed by setattr node, directly convert it to PyExecute node.
+    getattr_node = fallback::MakePyExecuteNodeWithUnicodeStr(fg, cnode, expr);
+    constexpr auto args_size = 3;
+    if (args_abs_list.size() == args_size) {  // Has setattr node as input.
+      auto getattr_cnode = getattr_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(getattr_cnode);
+      getattr_cnode->add_input(cnode->input(args_size));
+    }
+  } else {
+    getattr_node = fallback::MakeInterpretNodeWithUnicodeStr(fg, cnode, expr);
+  }
+  MS_LOG(ERROR) << "Convert: " << cnode->DebugString() << " -> " << getattr_node->DebugString(3);
+  auto eng = out_conf->engine();
+  MS_EXCEPTION_IF_NULL(eng);
+  auto fn_conf = eng->MakeConfig(getattr_node, out_conf->context(), out_conf->func_graph());
+  return eng->ForwardConfig(out_conf, fn_conf);
 }
 
 EvalResultPtr InterpretSetAttrNode(const AbstractBasePtrList &args_abs_list, const AnfNodeConfigPtr &out_conf) {
