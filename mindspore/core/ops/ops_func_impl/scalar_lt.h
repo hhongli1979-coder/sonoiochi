@@ -14,23 +14,19 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_SCALAR_DIV_H_
-#define MINDSPORE_CORE_OPS_SCALAR_DIV_H_
-#include "mindspore/core/ops/arithmetic_ops.h"
-#include "ops/base_operator.h"
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCALAR_LT_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCALAR_LT_H_
+
+#include "ops/ops_func_impl/scalar_arithmetic.h"
 
 namespace mindspore {
 namespace ops {
-/// \brief ScalarDiv op is used to div between variable scalar.
-class MIND_API ScalarDiv : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(ScalarDiv);
-  /// \brief Constructor.
-  ScalarDiv() : BaseOperator(kScalarDivOpName) {}
-  /// \brief Init.
-  void Init() const {}
-};
+class MIND_API ScalarLtFuncImpl : public ScalarArithmeticFuncImpl {};
+
+class ScalarLtFrontendFuncImpl : public ScalarArithmeticFrontendFuncImpl {};
+
+REGISTER_PRIMITIVE_FUNCTION_FRONTEND_FUNC_IMPL("ScalarLt", ScalarLtFrontendFuncImpl);
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_SCALAR_DIV_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCALAR_LT_H_

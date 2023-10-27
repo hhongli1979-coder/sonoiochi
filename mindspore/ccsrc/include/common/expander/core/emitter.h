@@ -62,8 +62,8 @@ class COMMON_EXPORT Emitter {
   }
   NodePtr TupleGetItem(const NodePtr &input, const NodePtr &i) { return Emit(kTupleGetItemOpName, {input, i}); }
   NodePtr Len(const NodePtr &input) { return Emit(kSequenceLenOpName, {input}); }
-  NodePtr ScalarAdd(const NodePtr &lhs, const NodePtr &rhs) { return Emit(kScalarAddOpName, {lhs, rhs}); }
-  NodePtr ScalarSub(const NodePtr &lhs, const NodePtr &rhs) { return Emit(kScalarSubOpName, {lhs, rhs}); }
+  NodePtr ScalarAdd(const NodePtr &lhs, const NodePtr &rhs) { return Emit("ScalarAdd", {lhs, rhs}); }
+  NodePtr ScalarSub(const NodePtr &lhs, const NodePtr &rhs) { return Emit("ScalarSub", {lhs, rhs}); }
 
   NodePtr Cast(const NodePtr &node, const TypePtr &type);
   NodePtr Cast(const NodePtr &node, TypeId type_id) { return Cast(node, TypeIdToType(type_id)); }
@@ -128,7 +128,7 @@ class COMMON_EXPORT Emitter {
     if (abs->isa<abstract::AbstractTensor>()) {
       return CmpOpWithCast(kEqualOpName, lhs, rhs, dst_type);
     } else if (abs->isa<abstract::AbstractScalar>()) {
-      return CmpOpWithCast(kScalarEqOpName, lhs, rhs, dst_type);
+      return CmpOpWithCast("ScalarEq", lhs, rhs, dst_type);
     }
     MS_LOG(EXCEPTION) << "'Equal' only support [Tensor] or [Scalar] input, but got: " << abs->ToString();
   }
