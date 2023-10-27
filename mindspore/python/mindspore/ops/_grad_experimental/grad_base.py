@@ -23,6 +23,7 @@ from mindspore.common import dtype as mstype
 from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
 from mindspore.ops import functional as F
 from mindspore.ops.operations import _sequence_ops as seq_op
+from mindspore.ops.operations.manually_defined import _inner as inner_def
 import mindspore as ms
 shape_op = P.Shape()
 cast = P.Cast()
@@ -100,7 +101,7 @@ def convert_to_tensor(data):
         return False, data
     if isinstance(data, tuple):
         if F.is_sequence_value_unknown(data):
-            data_tensor = seq_op.TupleToTensor()(data, ms.int64)
+            data_tensor = inner_def.TupleToTensor()(data, ms.int64)
             return True, data_tensor
         return False, data
     if isinstance(data, int):

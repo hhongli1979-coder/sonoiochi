@@ -32,6 +32,7 @@ from mindspore.ops.operations.math_ops import Roll
 from mindspore.ops.composite.math_ops import mm
 from mindspore.ops.function.math_func import dot
 from mindspore.ops import auto_generate
+from mindspore.ops.operations.manually_defined._inner import TupleToTensor
 
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
@@ -124,7 +125,7 @@ reduced_shape = Primitive("reduced_shape")
 # shape_mul:input must be shape multiply elements in tuple(shape)
 shape_mul = _sequence_ops.shape_mul()
 
-tensor_operator_registry.register('tuple_to_tensor', _sequence_ops.TupleToTensor)
+tensor_operator_registry.register('tuple_to_tensor', TupleToTensor)
 tensor_operator_registry.register('add', P.Add)
 tensor_operator_registry.register('addr', addr)
 tensor_operator_registry.register('addcdiv', P.Addcdiv)

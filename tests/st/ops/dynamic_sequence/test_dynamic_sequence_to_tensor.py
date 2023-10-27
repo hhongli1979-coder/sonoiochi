@@ -17,7 +17,7 @@ import pytest
 
 import mindspore.common.dtype as mstype
 import mindspore.nn as nn
-from mindspore.ops.operations import _sequence_ops as seq
+from mindspore.ops.operations.manually_defined._inner import TupleToTensor
 import mindspore.ops as ops
 from mindspore import context
 from mindspore.common import mutable
@@ -30,7 +30,7 @@ context_prepare()
 class Net(nn.Cell):
     def __init__(self):
         super().__init__()
-        self.tuple_to_tensor = seq.TupleToTensor()
+        self.tuple_to_tensor = TupleToTensor()
         self.scalar_to_tensor = ops.ScalarToTensor()
 
     def construct(self, x, y):

@@ -38,7 +38,7 @@ from mindspore.ops.operations.nn_ops import WKV
 from mindspore.ops.operations._grad_ops import WKVGrad
 from mindspore.ops.operations.nn_ops import GLU
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool3D
-from mindspore.ops.operations._sequence_ops import TupleToTensor
+from mindspore.ops.operations.manually_defined._inner import TupleToTensor
 from mindspore.ops.operations import _rl_inner_ops as rl_ops
 
 

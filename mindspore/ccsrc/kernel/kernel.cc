@@ -371,40 +371,6 @@ TypeId KernelTensor::GetDtype() const {
   return kTypeUnknown;
 }
 
-ShapeVector GetSequenceFlattenShape(const abstract::AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(abs);
-  if (!abs->isa<abstract::AbstractSequence>()) {
-    return {};
-  }
-  auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();
-  MS_EXCEPTION_IF_NULL(seq_abs);
-  if (seq_abs->dynamic_len()) {
-    return {-1};
-  }
-  if (seq_abs->elements().empty() || seq_abs->elements()[0] == nullptr) {
-    MS_LOG(INFO) << "Empty sequence abstract:" << seq_abs->ToString();
-    return {0};
-  }
-  auto type_ptr = seq_abs->elements()[0]->BuildType();
-  MS_EXCEPTION_IF_NULL(type_ptr);
-  if (!type_ptr->isa<TensorType>()) {
-    return {(int64_t)seq_abs->elements().size()};
-  }
-  // for tuple of tensor, the tensors shape must be same
-  ShapeVector flatten_shp;
-  (void)flatten_shp.emplace_back(seq_abs->elements().size());
-  if (seq_abs->elements().empty()) {
-    return flatten_shp;
-  }
-  auto tensor_shp_ptr = seq_abs->elements()[0]->BuildShape();
-  MS_EXCEPTION_IF_NULL(tensor_shp_ptr);
-  MS_LOG(DEBUG) << "tensor shape:" << tensor_shp_ptr->ToString() << " for abstract:" << abs->ToString();
-  MS_EXCEPTION_IF_NULL(tensor_shp_ptr->cast<abstract::ShapePtr>());
-  auto shape = tensor_shp_ptr->cast<abstract::ShapePtr>()->shape();
-  (void)flatten_shp.insert(flatten_shp.end(), shape.begin(), shape.end());
-  return flatten_shp;
-}
-
 ShapeVector KernelTensor::GetMaxShape() const {
   if (meta_type_ != kObjectTypeTensorType) {
     return {};

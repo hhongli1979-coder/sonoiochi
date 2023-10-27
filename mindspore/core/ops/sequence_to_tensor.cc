@@ -35,7 +35,6 @@
 #include "ops/base_operator.h"
 #include "ops/list_to_tensor.h"
 #include "ops/primitive_c.h"
-#include "ops/tuple_to_tensor.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
@@ -207,8 +206,6 @@ class SequenceToTensorInfer : public abstract::OpInferBase {
   }
 };
 MIND_API_OPERATOR_IMPL(ListToTensor, BaseOperator);
-MIND_API_OPERATOR_IMPL(TupleToTensor, BaseOperator);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(ListToTensor, prim::kPrimListToTensor, SequenceToTensorInfer, true);
-REGISTER_PRIMITIVE_OP_INFER_IMPL(TupleToTensor, prim::kPrimTupleToTensor, SequenceToTensorInfer, true);
 }  // namespace ops
 }  // namespace mindspore

@@ -28,7 +28,6 @@ namespace kernel {
 namespace {
 constexpr auto kTupleToTensor = "TupleToTensor";
 constexpr auto kScalarToTensor = "ScalarToTensor";
-}  // namespace
 
 template <typename T, typename S>
 void Cast(const T *in, S *out, size_t length) {
@@ -36,6 +35,7 @@ void Cast(const T *in, S *out, size_t length) {
     out[i] = static_cast<S>(in[i]);
   }
 }
+}  // namespace
 
 bool SeqToTensorCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &outputs) {
@@ -51,19 +51,6 @@ bool SeqToTensorCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
     kernel_func_ = seq_func_list_[index].second;
   }
   return true;
-}
-
-int SeqToTensorCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
-                                    const std::vector<KernelTensor *> &outputs) {
-  int ret = KernelMod::Resize(inputs, outputs);
-  if (ret != 0) {
-    return ret;
-  }
-  auto tuple_shape = inputs[0]->GetShapeVector();
-  if (tuple_shape.size() != 1 && !tuple_shape.empty()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input_x element must be scalar or noshape tensor";
-  }
-  return KRET_OK;
 }
 
 template <typename T, typename S>
@@ -82,10 +69,13 @@ bool SeqToTensorCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &in
   return true;
 }
 
-#define ADD_TUPLE_KERNEL(x_dtype, out_dtype, in_type, out_type)                                              \
-  {                                                                                                          \
-    KernelAttr().AddInputAttr(kObjectTypeTuple, kNumberType##x_dtype).AddOutputAttr(kNumberType##out_dtype), \
-      &SeqToTensorCpuKernelMod::LaunchKernel<in_type, out_type>                                              \
+#define ADD_TUPLE_KERNEL(x_dtype, out_dtype, in_type, out_type) \
+  {                                                             \
+    KernelAttr()                                                \
+      .AddInputAttr(kObjectTypeTuple, kNumberType##x_dtype)     \
+      .AddInputAttr(kNumberTypeInt64)                           \
+      .AddOutputAttr(kNumberType##out_dtype),                   \
+      &SeqToTensorCpuKernelMod::LaunchKernel<in_type, out_type> \
   }
 
 #define ADD_SCALAR_KERNEL(x_dtype, out_dtype, in_type, out_type)                                              \

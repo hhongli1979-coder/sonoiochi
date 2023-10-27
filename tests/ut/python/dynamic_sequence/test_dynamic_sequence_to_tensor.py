@@ -16,6 +16,7 @@
 from mindspore.common import mutable
 import mindspore.common.dtype as mstype
 from mindspore.ops.operations import _sequence_ops as seq
+from mindspore.ops.operations.manually_defined._inner import TupleToTensor
 from mindspore import Tensor
 from mindspore import jit
 from mindspore import context
@@ -28,7 +29,7 @@ class SeqNet(nn.Cell):
     def __init__(self):
         super(SeqNet, self).__init__()
         self.list_to_tensor = seq.ListToTensor()
-        self.tuple_to_tensor = seq.TupleToTensor()
+        self.tuple_to_tensor = TupleToTensor()
 
     def construct(self, x, y):
         return self.list_to_tensor(x, mstype.int32), self.tuple_to_tensor(y, mstype.int32)

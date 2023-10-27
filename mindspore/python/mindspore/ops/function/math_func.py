@@ -80,7 +80,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore._c_expression import Tensor as Tensor_
 import mindspore.ops.function as F
-from mindspore.ops.operations._sequence_ops import TupleToTensor
+from mindspore.ops.operations.manually_defined._inner import TupleToTensor
 
 
 @constexpr
