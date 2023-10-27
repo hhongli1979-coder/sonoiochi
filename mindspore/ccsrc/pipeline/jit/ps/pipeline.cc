@@ -536,6 +536,11 @@ void ClearArgCache(const py::object &obj) {
 
 void GraphExecutorPy::ClearCurConvertInput() { cur_convert_input_.clear(); }
 
+void GraphExecutorPy::WaitBeforeFork() {
+  MS_LOG(INFO) << "fork event detected in main process, GraphExecutorPy will wait for async task finish.";
+  abstract::AnalysisSchedule::GetInstance().Wait();
+}
+
 py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple &inputs) {
   MS_LOG(DEBUG) << "Verify args size:" << inputs.size();
   if (inputs.size() != input_signature.size()) {
