@@ -65,7 +65,14 @@ FuncGraphPtr MetaFuncGraph::GenerateFuncGraph(const abstract::AbstractBasePtrLis
                        });
   // filter unsafe characters in log print since name_ is from outside
   auto iter = cache_.find(types);
-  if (iter == cache_.end()) {
+  // TODO: Need to override == for abstract any.
+  bool has_any_input = (args_abs_list.begin(), args_abs_list.end(), [](const AbstractBasePtr &abs) {
+    return abs->isa<abstract::AbstractAny>();
+  });
+  for (auto abs : args_abs_list) {
+    SetSequenceElementsUseFlagsRecursively(abs, true);
+  }
+  if (has_any_input || iter == cache_.end()) {
     FuncGraphPtr fg = GenerateFromTypes(types);
     MS_EXCEPTION_IF_NULL(fg);
     MS_LOG(INFO) << "MetaFuncgraph: cache miss for types: " << mindspore::ToString(args_abs_list)

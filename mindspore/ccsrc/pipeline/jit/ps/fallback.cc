@@ -66,39 +66,6 @@ std::string GetErrorFormatMessage(const AnfNodePtr &node, const std::string &com
   return err_buf.str();
 }
 
-std::string ConvertUnicodeStrToRealStr(const std::string &target) {
-  constexpr size_t non_script_size = 3;
-  size_t sub_target_len = target.size() - std::strlen(kPyExecPrefix) - non_script_size;
-  auto sub_target = target.substr(std::strlen(kPyExecPrefix) + 2, sub_target_len);
-  std::stringstream script_buffer;
-  sub_target = sub_target + "_";
-  auto pos = sub_target.find("_");
-  constexpr size_t base_16 = 16;
-  while (pos != std::string::npos) {
-    auto cur_str = sub_target.substr(0, pos);
-    if (cur_str.size() == 0) {
-      break;
-    }
-    if (cur_str.substr(0, std::strlen(kHexPrefix)) == kHexPrefix) {
-      try {
-        script_buffer << char(std::stoll(cur_str, nullptr, base_16));
-      } catch (std::invalid_argument &) {
-        MS_LOG(EXCEPTION) << "Invalid argument";
-      } catch (std::out_of_range const &) {
-        MS_LOG(EXCEPTION) << "Out of range";
-      } catch (...) {
-        MS_LOG(EXCEPTION) << "Other unexpected error";
-      }
-    } else {
-      script_buffer << cur_str;
-    }
-    sub_target = sub_target.substr(pos + 1);
-    pos = sub_target.find("_");
-  }
-  auto real_str = script_buffer.str();
-  return real_str;
-}
-
 TypePtr HandleBaseTypeForAnnotation(const std::string &dtype_str, const std::string &container_type_str,
                                     const FormatedVariableTypeFunc &format_type_func, const AnfNodePtr &node,
                                     const std::string &comment) {
@@ -236,6 +203,19 @@ CNodePtr CreatePyExecuteCNodeInOrder(const AnfNodePtr &orig_node, const AnfNodeP
   return interpreted_cnode;
 }
 
+CNodePtr CreatePyInterpretCNode(const FuncGraphPtr &fg, const std::string &script_text,
+                                const py::object &global_dict_obj, const AnfNodePtr &local_dict_node,
+                                const NodeDebugInfoPtr &debug_info) {
+  auto script = std::make_shared<parse::Script>(script_text);
+  auto script_node = NewValueNode(script);
+  parse::PyObjectWrapperPtr global_dict_wrapper = std::make_shared<parse::InterpretedObject>(global_dict_obj);
+  auto global_dict_node = NewValueNode(global_dict_wrapper);
+  auto node =
+    fg->NewCNode({NewValueNode(prim::kPrimPyInterpret), script_node, global_dict_node, local_dict_node});
+  node->set_debug_info(debug_info);
+  return node;
+}
+
 CNodePtr CreatePyInterpretCNodeInOrder(const FuncGraphPtr &fg, const std::string &script_text,
                                        const py::object &global_dict_obj, const AnfNodePtr &local_dict_node,
                                        const NodeDebugInfoPtr &debug_info) {
@@ -322,7 +302,8 @@ AnfNodePtr ConvertMsClassObjectToPyExecute(const FuncGraphPtr &fg, const ValuePt
   if (ms_class_value == nullptr) {
     return nullptr;
   }
-  return ConvertPyObjectToPyExecute(fg, ms_class_value->name(), ms_class_value->obj(), node, true);
+  const std::string &key = fallback::GetPyObjectPtrStr(ms_class_value->obj());
+  return ConvertPyObjectToPyExecute(fg, key, ms_class_value->obj(), node, true);
 }
 
 TypePtr GetJitAnnotationTypeFromComment(const AnfNodePtr &node, const FormatedVariableTypeFunc &format_type_func) {
@@ -385,36 +366,6 @@ bool GetJitAnnotationSideEffectFromComment(const AnfNodePtr &node) {
   return false;
 }
 
-std::string ConvertToRealStr(const std::string &target) {
-  if (target.find(kPyExecPrefix) == string::npos) {
-    return target;
-  }
-  std::string real_str = "";
-  size_t pos = 0;
-  size_t start_pos = target.find(kPyExecPrefix, pos);
-  if (start_pos != std::string::npos) {
-    size_t end_pos = target.find(kPyExecSuffix, start_pos + std::strlen(kPyExecPrefix));
-
-    while (end_pos != std::string::npos) {
-      if (start_pos > pos) {
-        real_str += target.substr(pos, start_pos - pos);
-      }
-      auto substr = target.substr(start_pos, end_pos - start_pos + std::strlen(kPyExecSuffix));
-      pos = end_pos + std::strlen(kPyExecSuffix);
-      real_str += ConvertUnicodeStrToRealStr(substr);
-      start_pos = target.find(kPyExecPrefix, pos);
-      if (start_pos == std::string::npos) {
-        break;
-      }
-      end_pos = target.find(kPyExecSuffix, start_pos + std::strlen(kPyExecPrefix));
-    }
-  }
-  if (pos < target.size()) {
-    real_str += target.substr(pos);
-  }
-  return real_str;
-}
-
 std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index) {
   std::stringstream script_buffer;
   script_buffer << kPyExecPrefix << std::to_string(index);
@@ -446,185 +397,16 @@ std::string ConvertRealStrToUnicodeStr(const std::string &target, size_t index) 
   return script_buffer.str();
 }
 
-std::vector<std::string> GetPyExecuteInputFromUnicodeStr(const std::string &script) {
-  // Get substr from script, substr start with kPyExecPrefix and end with kPyExecSuffix.
-  std::vector<std::string> res;
-  size_t pos = 0;
-  size_t start_pos = script.find(kPyExecPrefix, pos);
-  if (start_pos == string::npos) {
-    return res;
-  }
-  size_t end_pos = script.find(kPyExecSuffix, start_pos + std::strlen(kPyExecPrefix));
-  while (end_pos != string::npos) {
-    auto substr = script.substr(start_pos, end_pos - start_pos + std::strlen(kPyExecSuffix));
-    pos = end_pos + std::strlen(kPyExecSuffix);
-    res.push_back(substr);
-    MS_LOG(DEBUG) << "Found input: " << substr;
-    start_pos = script.find(kPyExecPrefix, pos);
-    if (start_pos == string::npos) {
-      return res;
-    }
-    end_pos = script.find(kPyExecSuffix, start_pos + std::strlen(kPyExecPrefix));
-  }
-  return res;
-}
-
-AnfNodePtr GeneratePyInterpretNodeWithScriptSrc(const FuncGraphPtr &func_graph, const TypePtrList &types,
-                                                const AnfNodePtrList &node_inputs, std::string script_str) {
-  // Pack local parameters keys.
-  auto input_str_list = GetPyExecuteInputFromUnicodeStr(script_str);
-  if (input_str_list.empty()) {
-    MS_LOG(ERROR) << "Not found PyExecute input. script: " << script_str;
-    return nullptr;
-  }
-  if (input_str_list.size() != node_inputs.size()) {
-    if (script_str.find(kPyExecuteSlice) == string::npos) {
-      MS_LOG(ERROR) << "Input string size is " << input_str_list.size()
-                    << " and input node size is: " << node_inputs.size() << ". Size not match.";
-      return nullptr;
-    }
-    if (input_str_list.size() == 1 && types.size() > 1 && types[1]->isa<AnyType>()) {
-      // The script is subscript, and slice input is PyExecute node.
-      auto new_slice_str = ConvertRealStrToUnicodeStr("__slice__", 1);
-      script_str = input_str_list[0] + "[" + new_slice_str + "]";
-      input_str_list = {input_str_list[0], new_slice_str};
-    }
-  }
-
-  std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
-  for (size_t i = 0; i < node_inputs.size(); ++i) {
-    if (types[i]->isa<Slice>()) {
-      (void)key_value_names_list.emplace_back(NewValueNode("__start__"));
-      (void)key_value_names_list.emplace_back(NewValueNode("__stop__"));
-      (void)key_value_names_list.emplace_back(NewValueNode("__step__"));
-    } else {
-      auto input_str = input_str_list[i];
-      (void)key_value_names_list.emplace_back(NewValueNode(input_str));
-    }
-  }
-  const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
-
-  // Pack the local parameters values.
-  bool has_list_dict = false;
-  std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
-  for (size_t i = 0; i < node_inputs.size(); ++i) {
-    auto input = node_inputs[i];
-    if (types[i]->isa<Slice>()) {
-      auto start_node = func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem), input, NewValueNode("start")});
-      auto end_node = func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem), input, NewValueNode("stop")});
-      auto step_node = func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem), input, NewValueNode("step")});
-      (void)key_value_list.emplace_back(start_node);
-      (void)key_value_list.emplace_back(end_node);
-      (void)key_value_list.emplace_back(step_node);
-    } else {
-      (void)key_value_list.emplace_back(input);
-    }
-    if (!has_list_dict && (types[i]->isa<List>() || types[i]->isa<Dictionary>())) {
-      has_list_dict = true;
-    }
-  }
-  const auto key_value_tuple = func_graph->NewCNode(key_value_list);
-
-  if (has_list_dict) {
-    // If the multitype-fg has list or dict input, they may include inplace operation.
-    // So, we directly convert it to PyExecute.
-    auto res = CreatePyExecuteCNodeInOrder(func_graph, NewValueNode(script_str), key_value_name_tuple, key_value_tuple,
-                                           key_value_name_tuple->debug_info());
-    MS_LOG(DEBUG) << "Generate PyExecute node: " << res->DebugString();
-    return res;
-  }
-
-  // Generate PyInterpret node with
-  auto local_dict = func_graph->NewCNode({NewValueNode(prim::kPrimMakeDict), key_value_name_tuple, key_value_tuple});
-  auto res =
-    CreatePyInterpretCNodeInOrder(func_graph, script_str, py::dict(), local_dict, key_value_name_tuple->debug_info());
-  MS_LOG(DEBUG) << "Generate PyInterpret node: " << res->DebugString();
-  return res;
-}
-
 AnfNodePtr GeneratePyExecuteNodeForCallObj(const FuncGraphPtr &func_graph, const py::object &meta_obj,
                                            const AnfNodePtr &node, const std::string &name) {
   if (py::isinstance<py::none>(meta_obj)) {
     return nullptr;
   }
-  auto res = fallback::ConvertPyObjectToPyInterpret(func_graph, name, meta_obj, node, false);
+  auto new_name = name + "_" + fallback::GetPyObjectPtrStr(meta_obj);
+  auto res = fallback::ConvertPyObjectToPyInterpret(func_graph, new_name, meta_obj, node, false);
   // '__keep_metafg_obj_flag__' is to keep metafg obj rather than convert to prim.
   res->set_user_data("__keep_metafg_obj_flag__", std::make_shared<bool>(true));
   return res;
-}
-
-void SetNodeExprSrc(const AnfNodePtr &node, const std::string &expr_src) {
-  auto node_debug_info = node->debug_info();
-  MS_EXCEPTION_IF_NULL(node_debug_info);
-  auto node_location = node_debug_info->location();
-  MS_EXCEPTION_IF_NULL(node_location);
-  node_location->set_expr_src(expr_src);
-  MS_LOG(DEBUG) << "Set new expr src '" << expr_src << "' for node: " << node->DebugString();
-}
-
-std::string GetNodeExprSrc(const AnfNodePtr &node) {
-  auto node_debug_info = node->debug_info();
-  MS_EXCEPTION_IF_NULL(node_debug_info);
-  auto node_location = node_debug_info->location();
-  MS_EXCEPTION_IF_NULL(node_location);
-  return node_location->expr_src();
-}
-
-std::string GeneratePyInterpretScriptForBinOrComp(const std::string &left, const std::string &right,
-                                                  const std::string &op) {
-  auto real_left = ConvertToRealStr(left);
-  auto real_right = ConvertToRealStr(right);
-  auto unicode_left = ConvertRealStrToUnicodeStr(real_left, 0);
-  auto unicode_right = ConvertRealStrToUnicodeStr(real_right, 1);
-  auto res = unicode_left + " " + op + " " + unicode_right;
-  MS_LOG(DEBUG) << "Generate new script for BinOp/Compare: " << res;
-  return res;
-}
-
-std::string GeneratePyInterpretScriptForUnary(const std::string &operand, const std::string &op) {
-  auto real_operand = ConvertToRealStr(operand);
-  auto unicode_operand = ConvertRealStrToUnicodeStr(real_operand, 0);
-  auto res = op + " " + unicode_operand;
-  MS_LOG(DEBUG) << "Generate new script for UnaryOp: " << res;
-  return res;
-}
-
-std::string GeneratePyInterpretScriptForSubscript(const std::string &value, const std::string &slice, bool is_slice) {
-  auto real_value = ConvertToRealStr(value);
-  auto unicode_value = ConvertRealStrToUnicodeStr(real_value, 0);
-  std::string res;
-  if (is_slice) {
-    res = unicode_value + kPyExecuteSlice;
-  } else {
-    auto unicode_slice = ConvertRealStrToUnicodeStr(slice, 1);
-    res = unicode_value + "[" + unicode_slice + "]";
-  }
-  MS_LOG(DEBUG) << "Generate new script for SubScript: " << res;
-  return res;
-}
-
-std::string GeneratePyExecuteScriptForFuncNode(const std::string &func_str) {
-  auto real_func_str = ConvertToRealStr(func_str);
-  auto unicode_func_str = ConvertRealStrToUnicodeStr(real_func_str, 0);
-  return unicode_func_str;
-}
-
-std::string GeneratePyInterpretScriptForCallNode(const AnfNodePtr &call_node, const std::string &name_id) {
-  auto call_cnode = call_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(call_cnode);
-  std::string new_expr_src = name_id + "(";
-  for (size_t index = 1; index < call_cnode->inputs().size(); ++index) {
-    auto call_input = call_cnode->input(index);
-    auto str = GetNodeExprSrc(call_input);
-    auto real_str = ConvertToRealStr(str);
-    auto unicode_str = ConvertRealStrToUnicodeStr(real_str, index);
-    if (index != call_cnode->inputs().size() - 1) {
-      new_expr_src += unicode_str + ", ";
-    } else {
-      new_expr_src += unicode_str + ")";
-    }
-  }
-  return new_expr_src;
 }
 
 bool ContainsSequenceAnyType(const AbstractBasePtr &abs) {
@@ -713,6 +495,20 @@ void AttachPyObjToExtraInfoHolder(const abstract::AbstractBasePtr &abs, const py
   MS_INTERNAL_EXCEPTION(TypeError) << "The abstract should be a ExtraInfoHolder but got : " << abs->ToString();
 }
 
+bool HasObjInExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  constexpr auto py_object_key = "py_obj_key";
+  if (abs->isa<abstract::AbstractList>()) {
+    auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    return abs_list->HasData(py_object_key);
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    auto abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
+    return abs_dict->HasData(py_object_key);
+  }
+  return false;
+}
+
 py::object GetObjFromExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
   constexpr auto py_object_key = "py_obj_key";
@@ -727,6 +523,20 @@ py::object GetObjFromExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
   MS_INTERNAL_EXCEPTION(TypeError) << "The abstract should be a ExtraInfoHolder but got : " << abs->ToString();
 }
 
+bool HasCreateInGraphInExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  constexpr auto create_in_graph_key = "create_in_graph_key";
+  if (abs->isa<abstract::AbstractList>()) {
+    auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    return abs_list->HasData(create_in_graph_key);
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    auto abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
+    return abs_dict->HasData(create_in_graph_key);
+  }
+  return false;
+}
+
 bool GetCreateInGraphFromExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
   constexpr auto create_in_graph_key = "create_in_graph_key";
@@ -739,20 +549,6 @@ bool GetCreateInGraphFromExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
     return *abs_dict->GetData<bool>(create_in_graph_key);
   }
   MS_INTERNAL_EXCEPTION(TypeError) << "The abstract should be a ExtraInfoHolder but got : " << abs->ToString();
-}
-
-bool HasObjInExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(abs);
-  constexpr auto py_object_key = "py_obj_key";
-  if (abs->isa<abstract::AbstractList>()) {
-    auto abs_list = abs->cast<abstract::AbstractListPtr>();
-    return abs_list->HasData(py_object_key);
-  }
-  if (abs->isa<abstract::AbstractDictionary>()) {
-    auto abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
-    return abs_dict->HasData(py_object_key);
-  }
-  return false;
 }
 
 // Nested attach list and dict object to corresponding abstract.
@@ -912,28 +708,47 @@ AnfNodePtr GeneratePyInterpretNodeFromMetaFuncGraph(const FuncGraphPtr &func_gra
   const auto script_str = script_buffer.str();
   const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
   const auto key_value_tuple = func_graph->NewCNode(key_value_list);
-  bool has_list_dict = false;
-  for (size_t i = 0; i < node_inputs.size(); ++i) {
-    if (!has_list_dict && (types[i]->isa<List>() || types[i]->isa<Dictionary>())) {
-      has_list_dict = true;
-    }
-  }
-
-  if (has_list_dict) {
-    // If the multitype-fg has list or dict input, they may include inplace operation.
-    // So, we directly convert it to PyExecute.
-    auto res = CreatePyExecuteCNodeInOrder(func_graph, NewValueNode(script_str), key_value_name_tuple, key_value_tuple,
-                                           key_value_name_tuple->debug_info());
-    MS_LOG(DEBUG) << "Generate PyExecute node: " << res->DebugString();
-    return res;
-  }
 
   // Generate PyInterpret node with
   auto local_dict = func_graph->NewCNode({NewValueNode(prim::kPrimMakeDict), key_value_name_tuple, key_value_tuple});
   auto res =
-    CreatePyInterpretCNodeInOrder(func_graph, script_str, py::dict(), local_dict, key_value_name_tuple->debug_info());
+    CreatePyInterpretCNode(func_graph, script_str, py::dict(), local_dict, key_value_name_tuple->debug_info());
+  res->set_user_data("__check_list_dict__", std::make_shared<bool>(true));
   MS_LOG(DEBUG) << "Generate PyInterpret node: " << res->DebugString();
   return res;
+}
+
+
+// Convert node to pyinterpret with specific function name.
+//    ConvertCNodeToPyInterpretForPrim(prim(x1, x2), func_name)
+//    --->
+//    PyInterpret("func_name(__input1__, __input2__)", global_dict, {"__input1__": x1, "__input2__": x2})
+AnfNodePtr ConvertCNodeToPyInterpretForPrim(const CNodePtr &cnode, const string &name) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &fg = cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  std::stringstream script_buffer;
+  script_buffer << name << "(";
+  const auto &inputs = cnode->inputs();
+  std::vector<AnfNodePtr> keys_tuple_node_inputs{NewValueNode(prim::kPrimMakeTuple)};
+  std::vector<AnfNodePtr> values_tuple_node_inputs{NewValueNode(prim::kPrimMakeTuple)};
+  for (size_t index = 1; index < inputs.size(); ++index) {
+    const auto &internal_arg = fallback::ConvertRealStrToUnicodeStr(name, index);
+    script_buffer << internal_arg << ", ";
+    auto key_node = NewValueNode(std::make_shared<StringImm>(internal_arg));
+    auto value_node = inputs[index];
+    (void)keys_tuple_node_inputs.emplace_back(key_node);
+    (void)values_tuple_node_inputs.emplace_back(value_node);
+  }
+  script_buffer << ")";
+  const std::string &script = script_buffer.str();
+  auto keys_tuple_node = fg->NewCNodeInOrder(keys_tuple_node_inputs);
+  auto values_tuple_node = fg->NewCNodeInOrder(values_tuple_node_inputs);
+  auto local_dict_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeDict), keys_tuple_node, values_tuple_node});
+  auto pyinterpret_node =
+    fallback::CreatePyInterpretCNode(fg, script, py::dict(), local_dict_node, cnode->debug_info());
+  MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyinterpret_node->DebugString();
+  return pyinterpret_node;
 }
 }  // namespace fallback
 

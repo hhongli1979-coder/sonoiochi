@@ -25,6 +25,7 @@
 #include "frontend/operator/cc_implementations.h"
 #include "ir/anf.h"
 #include "frontend/optimizer/opt.h"
+#include "pipeline/jit/ps/fallback.h"
 #include "include/common/pybind_api/api_register.h"
 
 namespace mindspore {
@@ -47,12 +48,11 @@ FuncGraphPtr UnpackCall::GenerateFuncGraph(const AbstractBasePtrList &args_abs_l
   if (arg_length < min_args_size) {
     MS_LOG(INTERNAL_EXCEPTION) << "The UnpackCall operator requires arguments >=2, but got " << arg_length << ".";
   }
-
-  // No need to check, check will be done in infer.
   auto res_graph = std::make_shared<FuncGraph>();
   res_graph->set_flag(FUNC_GRAPH_FLAG_CORE, true);
   res_graph->debug_info()->set_name("UnpackCall");
 
+  // No need to check, check will be done in infer.
   AnfNodePtr fn_node = res_graph->add_parameter();
   std::vector<AnfNodePtr> elems;
   elems.push_back(fn_node);

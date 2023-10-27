@@ -102,3 +102,25 @@ def test_len_tensor():
     x = Tensor(np.array([[1, 2, 3], [0, 0, 0]]))
     out = foo(x)
     assert out[0] == out[1] == 2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_len_for_variable_numpy():
+    """
+    Feature: Graph len syntax.
+    Description: Graph syntax len support tensor.
+    Expectation: No exception.
+    """
+
+    @jit
+    def foo(x):
+        x_np = x.asnumpy()
+        return len(x_np)
+
+    x = Tensor([1, 2, 3, 4])
+    out = foo(x)
+    assert out == 4

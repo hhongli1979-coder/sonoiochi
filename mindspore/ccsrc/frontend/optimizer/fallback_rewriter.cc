@@ -2010,7 +2010,8 @@ class AfterOptARewriter : public BaseRewriter {
     }
     if (value->isa<parse::InterpretedObject>()) {
       const auto interpreted_value = dyn_cast<parse::InterpretedObject>(value);
-      const std::string &key = interpreted_value->name();
+      // const std::string &key = interpreted_value->name();
+      const std::string &key = fallback::GetPyObjectPtrStr(interpreted_value->obj());
       return fallback::ConvertPyObjectToPyExecute(fg, key, interpreted_value->obj(), value_node, true);
     }
     if (value->isa<ValueTuple>()) {
@@ -2278,7 +2279,8 @@ class AfterOptARewriter : public BaseRewriter {
   AnfNodePtr ConvertInterpretedObjectValue(const ValueNodePtr &node, const parse::InterpretedObjectPtr &value) const {
     // Convert InterpretedObject value node to PyExecute CNode.
     const auto interpreted_value = dyn_cast<parse::InterpretedObject>(value);
-    const std::string &key = interpreted_value->name();
+    // const std::string &key = interpreted_value->name();
+    const std::string &key = fallback::GetPyObjectPtrStr(interpreted_value->obj());
     return fallback::ConvertPyObjectToPyExecute(root_graph_, key, interpreted_value->obj(), node, true);
   }
 

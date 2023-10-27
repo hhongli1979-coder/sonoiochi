@@ -16,6 +16,8 @@
 # ============================================================================
 """common _jit_fallback_utils."""
 
+from mindspore.ops import functional as F
+
 _local_value_nodes = {}
 
 
@@ -108,3 +110,21 @@ def dict_inplace_setitem(dict_obj, key, target):
     """Inplace dictionary setitem operation for dict_obj."""
     dict_obj[key] = target
     return dict_obj
+
+
+def ms_next_func(iter):
+    """Calculate next for iter"""
+    if isinstance(iter, dict):
+        keys = iter.keys()
+        new_keys = F.make_list()
+        new_values = F.make_list()
+        for i in range(1, len(keys)):
+            new_keys.append(keys[i])
+            new_values.append(iter[keys[i]])
+        new_dict = {}
+        return keys[0], new_dict.fromkeys(new_keys, new_values)
+    return iter[0], iter[1:]
+
+def ms_has_next_func(iter):
+    """Calculate has next for iter"""
+    return len(iter) > 0;

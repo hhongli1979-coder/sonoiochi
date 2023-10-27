@@ -232,7 +232,8 @@ AnfNodePtr ConvertInterpretedObjForResolve(const AnfNodePtr &origin_node, const 
     constexpr auto recursive_level = 2;
     MS_LOG(DEBUG) << "Convert InterpretedObj for resolve, node: " << origin_node->DebugString(recursive_level);
     auto interpreted_value = dyn_cast<InterpretedObject>(convert_result);
-    const auto &key = interpreted_value->name();
+    //const auto &key = interpreted_value->name();
+    const std::string &key = fallback::GetPyObjectPtrStr(interpreted_value->obj());
     if (interpreted_value->has_converted()) {
       return fallback::ConvertPyObjectToPyExecute(func_graph, key, interpreted_value->obj(), origin_node, true);
     }
@@ -282,22 +283,9 @@ AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &
     }
   }
 
-  bool interpret_without_internal =
-    (IsPrimitiveCNode(origin_node, prim::kPrimPyInterpret) && !origin_node->interpret_internal_type()) ||
-    origin_node->interpret();
-  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
-  MS_EXCEPTION_IF_NULL(convert_result);
-  if (allow_fallback_runtime) {
-    AnfNodePtr interpreted_output = ConvertInterpretedObjForResolve(origin_node, convert_result, func_graph);
-    if (interpreted_output != nullptr) {
-      return interpreted_output;
-    }
-  } else if (!interpret_without_internal && convert_result->isa<InterpretedObject>()) {
-    auto type_str = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_PARSE_GET_TYPE, obj);
-    MS_EXCEPTION(TypeError) << "Do not support to convert " << py::str(type_str) << " object into graph node."
-                            << ".\nFor more details, please refer to "
-                            << "https://mindspore.cn/docs/zh-CN/master/search.html?q=Do+not+support+to+convert+object"
-                            << "+into+graph+node&check_keywords=yes&area=default\n";
+  AnfNodePtr interpreted_output = ConvertInterpretedObjForResolve(origin_node, convert_result, func_graph);
+  if (interpreted_output != nullptr) {
+    return interpreted_output;
   }
 
   if (convert_result->isa<FuncGraph>() && has_recompute_scope) {

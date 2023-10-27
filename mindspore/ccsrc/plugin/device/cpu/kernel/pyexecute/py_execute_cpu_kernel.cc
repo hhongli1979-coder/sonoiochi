@@ -130,10 +130,12 @@ bool PyExecuteCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const 
   const auto &input0_value = input0_abstract_scalar->BuildValue();
   MS_EXCEPTION_IF_NULL(input0_value);
   const auto &input0_str = dyn_cast<StringImm>(input0_value);
-  MS_LOG(DEBUG) << "Script: " << input0_str->ToString();
+  const auto &script = input0_str->ToString();
+  MS_LOG(DEBUG) << "Script: " << script;
+  const auto &fullname = kernel_node_->fullname_with_scope();
   // Check if output exists created by 'CppInferShapeAndType'.
-  if (fallback::HasPyExecuteOutput()) {
-    const auto &output = fallback::PopPyExecuteOutput();
+  if (fallback::HasPyExecuteOutput(fullname)) {
+    const auto &output = fallback::PopPyExecuteOutput(fullname);
     const auto &output_type = py::str(output.get_type());
     MS_LOG(DEBUG) << "Python *prebuilt* output type: " << output_type << ", output: " << output;
     MS_EXCEPTION_IF_NULL(kernel_node_);

@@ -20,6 +20,7 @@ import os
 import math
 import ctypes
 import functools
+from collections import Iterable
 
 from mindspore import log as logger
 from mindspore.common import dtype as mstype
@@ -94,6 +95,13 @@ def _jit_fallback_set_attr(class_obj, attr_name, target_obj):
     """Set attr for object and return the object for jit fallback."""
     setattr(class_obj, attr_name, target_obj)
     return target_obj
+
+
+def _jit_fallback_len_func(obj):
+    """Calculate length for obj"""
+    if isinstance(obj, Iterable):
+        return len(tuple(obj))
+    return len(obj)
 
 
 def load_lib(lib_path):
