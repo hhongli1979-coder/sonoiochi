@@ -1489,7 +1489,7 @@ def _get_merged_param_data(net, parameter_layout_dict, param_name, param_data, i
     return param_data
 
 
-def export(net, *inputs, file_name, file_format, **kwargs):
+def export(net, *inputs, file_name, file_format, choice_func=None, **kwargs):
     """
     Export the MindSpore network into an offline model in the specified format.
 
@@ -1514,6 +1514,8 @@ def export(net, *inputs, file_name, file_format, **kwargs):
             - ONNX: Open Neural Network eXchange. An open format built to represent machine learning models.
             - MINDIR: MindSpore Native Intermediate Representation for Anf. An intermediate representation format
               for MindSpore models.
+        choice_func (function): Functions for custom defined export policies. This function will be used to customize
+                                the model during network export. Default: ``None`` .
 
         kwargs (dict): Configuration options dictionary.
 
@@ -1595,7 +1597,7 @@ def export(net, *inputs, file_name, file_format, **kwargs):
     file_name = os.path.abspath(file_name)
     if 'enc_key' in kwargs.keys():
         kwargs['enc_key'], kwargs['enc_mode'] = _check_key_mode_type(file_format, **kwargs)
-    _export(net, file_name, file_format, *inputs, **kwargs)
+    _export(net, file_name, file_format, choice_func, *inputs, **kwargs)
 
     context.set_context(jit_syntax_level=old_ms_jit_value)
 
@@ -1639,7 +1641,7 @@ def _get_funcgraph(net, *inputs):
     return func_graph
 
 
-def _export(net, file_name, file_format, *inputs, **kwargs):
+def _export(net, file_name, file_format, choice_func, *inputs, **kwargs):
     """
     It is an internal conversion function. Export the MindSpore prediction model to a file in the specified format.
     """
@@ -1651,7 +1653,7 @@ def _export(net, file_name, file_format, *inputs, **kwargs):
     elif file_format == 'ONNX':
         _save_onnx(net, file_name, *inputs, **kwargs)
     elif file_format == 'MINDIR':
-        _save_mindir(net, file_name, *inputs, **kwargs)
+        _save_mindir(net, file_name, choice_func, *inputs, **kwargs)
 
 
 def _check_key_mode_type(file_format, **kwargs):
@@ -1899,7 +1901,7 @@ def _set_obfuscate_config(**kwargs):
     _executor.obfuscate_config = {'obf_ratio': obf_ratio, 'obf_random_seed': obf_random_seed}
 
 
-def _save_mindir(net, file_name, *inputs, **kwargs):
+def _save_mindir(net, file_name, choice_func, *inputs, **kwargs):
     """Save MindIR format file."""
     # set obfuscate configs
     if 'obf_config' in kwargs.keys():
@@ -1917,6 +1919,8 @@ def _save_mindir(net, file_name, *inputs, **kwargs):
     else:
         mindir_stream, net_dict = _cell_info(net, incremental, *inputs)
     model.ParseFromString(mindir_stream)
+    if choice_func is not None:
+        model = choice_func(model)
 
     if kwargs.get('dataset'):
         check_input_data(kwargs.get('dataset'), data_class=mindspore.dataset.Dataset)
