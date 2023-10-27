@@ -14,24 +14,19 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_SCALAR_BOOL_H_
-#define MINDSPORE_CORE_OPS_SCALAR_BOOL_H_
-#include "mindspore/core/ops/comparison_ops.h"
-#include "ops/base_operator.h"
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCALAR_MUL_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCALAR_MUL_H_
+
+#include "ops/ops_func_impl/scalar_arithmetic.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameScalarBool = "ScalarBool";
-/// \brief ScalarBool op is used to calculate the input true or false.
-class MIND_API ScalarBool : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(ScalarBool);
-  /// \brief Constructor.
-  ScalarBool() : BaseOperator(kNameScalarBool) {}
-  /// \brief Init.
-  void Init() const {}
-};
+class MIND_API ScalarMulFuncImpl : public ScalarArithmeticFuncImpl {};
+
+class ScalarMulFrontendFuncImpl : public ScalarArithmeticFrontendFuncImpl {};
+
+REGISTER_PRIMITIVE_FUNCTION_FRONTEND_FUNC_IMPL("ScalarMul", ScalarMulFrontendFuncImpl);
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_SCALAR_BOOL_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCALAR_MUL_H_

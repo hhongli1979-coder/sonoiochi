@@ -64,7 +64,7 @@ def get_bprop_scalar_div(self):
     return bprop
 
 
-@bprop_getters.register(_scalar_ops.ScalarFloordiv)
+@bprop_getters.register(_scalar_ops.ScalarFloorDiv)
 def get_bprop_scalar_floordiv(self):
     """Grad definition for `ScalarFloorDiv` operation."""
 
@@ -86,11 +86,11 @@ def get_bprop_scalar_mod(self):
     return bprop
 
 
-@bprop_getters.register(_scalar_ops.scalar_eq)
-@bprop_getters.register(_scalar_ops.scalar_le)
-@bprop_getters.register(_scalar_ops.scalar_lt)
-@bprop_getters.register(_scalar_ops.scalar_ge)
-@bprop_getters.register(_scalar_ops.scalar_gt)
+@bprop_getters.register(_scalar_ops.ScalarEq)
+@bprop_getters.register(_scalar_ops.ScalarLe)
+@bprop_getters.register(_scalar_ops.ScalarLt)
+@bprop_getters.register(_scalar_ops.ScalarGe)
+@bprop_getters.register(_scalar_ops.ScalarGt)
 @bprop_getters.register(_scalar_ops.bit_and)
 @bprop_getters.register(_scalar_ops.bit_or)
 def get_bprop_scalar_logic(self):
