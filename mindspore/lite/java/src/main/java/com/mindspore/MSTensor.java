@@ -284,11 +284,7 @@ public class MSTensor {
             LOGGER.severe("input param null.");
             return false;
         }
-        if (data.length != this.size()) {
-            return false;
-        }
-        this.buffer = data;
-        return true;
+        return this.setByteData(this.tensorPtr, data, data.length);
     }
 
     /**
