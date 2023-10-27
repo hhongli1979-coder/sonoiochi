@@ -333,6 +333,7 @@ REG_OP_SYMBOL_BUILDER("Log").SetShapeFunc(TransparentShape<1>);
 REG_OP_SYMBOL_BUILDER("Neg").SetShapeFunc(TransparentShape<1>);
 REG_OP_SYMBOL_BUILDER("Sqrt").SetShapeFunc(TransparentShape<1>);
 REG_OP_SYMBOL_BUILDER("ReLU").SetShapeFunc(TransparentShape<1>);
+REG_OP_SYMBOL_BUILDER("Assign").SetShapeFunc(TransparentShape<1>);
 REG_OP_SYMBOL_BUILDER("ReluGrad").SetShapeDepend({DependOn::kShape, DependOn::kNone}).SetShapeFunc(TransparentShape<1>);
 REG_OP_SYMBOL_BUILDER("Reciprocal").SetShapeFunc(TransparentShape<1>);
 REG_OP_SYMBOL_BUILDER("Softmax").SetShapeFunc(TransparentShape<1>);
