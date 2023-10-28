@@ -37,7 +37,7 @@ namespace device {
 // The status of memory buf.
 enum class DynamicMemBufStatus : int { kMemBufIdle, kMemBufUsed, kMemBufEagerFree };
 // Memory allocator type is used to record the memory classification statistics information.
-enum class AllocatorType : int { kWeight, kConstantValue, kKernelOutput, kOther };
+enum class AllocatorType : int { kWeight, kConstantValue, kKernelOutput, kWorkspace, kOther };
 constexpr int kAllocatorTypeNum = 4;
 // Alloc memory aligned according to 512 bytes.
 constexpr size_t kDynamicMemAlignSize = 512;

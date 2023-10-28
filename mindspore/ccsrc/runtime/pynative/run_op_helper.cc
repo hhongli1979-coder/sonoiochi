@@ -158,6 +158,10 @@ void UpdateRefNodeOutputDeviceAddress(const KernelGraphPtr &graph) {
   }
 }
 
+inline void SetMemoryDebugInfo(const AnfNodePtr &node, AllocatorType allocator_type) {
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), allocator_type)
+}
+
 void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &node,
                             const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(tensor);
@@ -165,6 +169,7 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_CHECK_FAIL(device_address != nullptr, "Tensor device address is nullptr, id is " + tensor->id());
+  SetMemoryDebugInfo(node, device::AllocatorType::kConstantValue);
   if ((device_address->GetPtr() == nullptr) &&
       (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
@@ -213,6 +218,7 @@ void CopyValueNodeStringToDevice(const ValueNodePtr &node, const device::DeviceC
     return;
   }
 
+  SetMemoryDebugInfo(node, device::AllocatorType::kConstantValue);
   if (!device_context->device_res_manager_->AllocateMemory(node_address.get())) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
   }
@@ -336,6 +342,7 @@ bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
     MS_EXCEPTION_IF_NULL(kernel_mod);
     kernel_mod->set_input_user_data(input_address->user_data().get(), i);
     MS_EXCEPTION_IF_NULL(input_address);
+    SetMemoryDebugInfo(node, device::AllocatorType::kConstantValue);
     if (input_address->GetPtr() == nullptr &&
         !device_context->device_res_manager_->AllocateMemory(input_address.get())) {
       return false;
@@ -378,10 +385,12 @@ bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, c
         device_address->SetSize(kernel_out_size_list[i]);
       }
     }
-    if (device_address->GetPtr() == nullptr &&
-        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-      MS_LOG(ERROR) << "Allocate output memory failed, node:" << node->fullname_with_scope();
-      return false;
+    if (device_address->GetPtr() == nullptr) {
+      SetMemoryDebugInfo(node, device::AllocatorType::kKernelOutput);
+      if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+        MS_LOG(ERROR) << "Allocate output memory failed, node:" << node->fullname_with_scope();
+        return false;
+      }
     }
   }
   return true;
@@ -446,9 +455,11 @@ kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRunt
   for (size_t i = 0; i < workspace_size && i < workspace_sizes.size(); ++i) {
     auto device_address = runtime_info->GetWorkspaceDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(device_address);
-    if (device_address->GetPtr() == nullptr &&
-        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-      MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
+    if (device_address->GetPtr() == nullptr) {
+      SetMemoryDebugInfo(kernel, device::AllocatorType::kWorkspace);
+      if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+        MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
+      }
     }
     (void)workspaces.emplace_back(
       std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
@@ -458,9 +469,11 @@ kernel::AddressPtrList CreateKernelWorkspaceAddress(const std::shared_ptr<OpRunt
   for (size_t i = workspace_size; i < workspace_sizes.size(); ++i) {
     auto device_address = add_workspaces[i];
     MS_EXCEPTION_IF_NULL(device_address);
-    if (device_address->GetPtr() == nullptr &&
-        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-      MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
+    if (device_address->GetPtr() == nullptr) {
+      SetMemoryDebugInfo(kernel, device::AllocatorType::kWorkspace);
+      if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+        MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
+      }
     }
     (void)workspaces.emplace_back(
       std::make_shared<kernel::Address>(device_address->GetMutablePtr(), device_address->GetSize()));
@@ -483,9 +496,11 @@ kernel::AddressPtrList CreateKernelWorkspaceAddressDynamic(
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, workspace_sizes[i], "",
                                                                                    kTypeUnknown, ShapeVector());
     MS_EXCEPTION_IF_NULL(device_address);
-    if (device_address->GetPtr() == nullptr &&
-        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-      MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
+    if (device_address->GetPtr() == nullptr) {
+      SetMemoryDebugInfo(kernel, device::AllocatorType::kWorkspace);
+      if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+        MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
+      }
     }
     MS_EXCEPTION_IF_NULL(workspace_device_address);
     (void)workspace_device_address->emplace_back(device_address);
@@ -566,8 +581,8 @@ kernel::AddressPtrList MallocInputMemoryForDeviceAddress(
 }
 
 kernel::AddressPtrList MallocOutputMemoryForDeviceAddress(
-  const std::vector<device::DeviceAddressPtr> &device_addressess, const device::DeviceContext *device_context,
-  std::vector<device::DeviceAddressPtr> *alloc_output_device_address) {
+  const CNodePtr &kernel, const std::vector<device::DeviceAddressPtr> &device_addressess,
+  const device::DeviceContext *device_context, std::vector<device::DeviceAddressPtr> *alloc_output_device_address) {
   kernel::AddressPtrList ret;
   for (auto &device_address : device_addressess) {
     MS_EXCEPTION_IF_NULL(device_address);
@@ -576,6 +591,7 @@ kernel::AddressPtrList MallocOutputMemoryForDeviceAddress(
       (void)alloc_output_device_address->emplace_back(device_address);
       MS_EXCEPTION_IF_NULL(device_context);
       MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+      SetMemoryDebugInfo(kernel, device::AllocatorType::kKernelOutput);
       if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
         MS_LOG(EXCEPTION) << "Allocate device memory failed!";
       }
@@ -605,6 +621,7 @@ device::DeviceAddressPtr CreateTensorDeviceAddressWithTensorAndCachedInfo(
   MS_EXCEPTION_IF_NULL(new_device_address);
   new_device_address->set_from_persistent_mem(tensor->is_parameter());
   if (!skip_sync) {
+    SetMemoryDebugInfo(node, device::AllocatorType::kConstantValue);
     if (!device_context->device_res_manager_->AllocateMemory(new_device_address.get())) {
       MS_LOG(EXCEPTION) << "Device(id:" << device_context->device_context_key().device_id_
                         << ") memory isn't enough and alloc failed, kernel name: " << node->DebugString()
@@ -982,7 +999,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
     UpdateOutputDeviceInfo(execute_kernel.outputs_device_address_, kernel);
 
     // Malloc output tensor memory
-    auto outputs = MallocOutputMemoryForDeviceAddress(execute_kernel.outputs_device_address_, device_context,
+    auto outputs = MallocOutputMemoryForDeviceAddress(kernel, execute_kernel.outputs_device_address_, device_context,
                                                       &alloc_output_device_address);
 
     // Launch kernel
