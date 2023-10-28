@@ -24,6 +24,17 @@ def _install_custom():
     """install custom op files"""
     if platform.system() != "Linux":
         return
+    current_path = os.path.dirname(os.path.abspath(__file__))
+    # graph kernel custom op
+    ms_akg_path = os.path.join(current_path, "ms_akg")
+    if os.path.isdir(ms_akg_path):
+        if not os.environ.get("ASCEND_CUSTOM_OPP_PATH"):
+            os.environ["ASCEND_CUSTOM_OPP_PATH"] = ms_akg_path
+        else:
+            paths = os.environ["ASCEND_CUSTOM_OPP_PATH"].split(':')
+            if ms_akg_path not in paths:
+                os.environ["ASCEND_CUSTOM_OPP_PATH"] = ms_akg_path + ':' + os.environ["ASCEND_CUSTOM_OPP_PATH"]
+    # user defined custom op
     custom_op_path = os.environ.get("MS_DEV_CUSTOM_OPP_PATH")
     if not custom_op_path:
         return
