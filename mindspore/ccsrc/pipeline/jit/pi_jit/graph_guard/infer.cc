@@ -25,6 +25,7 @@
 #include "frontend/operator/composite/composite.h"
 #include "ir/cell.h"
 #include "pipeline/jit/ps/resource.h"
+#include "pipeline/jit/pi_jit/pydef.h"
 
 namespace mindspore {
 namespace parse {

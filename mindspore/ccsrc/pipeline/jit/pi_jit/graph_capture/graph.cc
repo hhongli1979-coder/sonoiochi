@@ -140,18 +140,16 @@ static TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth = 0
     MS_LOG(DEBUG) << "too deep trace for guard";
     return nullptr;
   }
+  TraceVector tv;
+  bool has_unsupported = false;
+  if (node->GetVobj() == nullptr ||
+      !PrepareTraceParam(&(node->getInputs()), &tv, depth, &has_unsupported, strict, print)) {
+    return strict ? nullptr : std::make_shared<UnsupportedTrace>(nullptr, tv);
+  }
+  ValueNode *p = node;
+  TracePtr ret = nullptr;
   switch (node->GetType()) {
     case AbstractNode::Type::Value: {
-      ValueNode *p = reinterpret_cast<ValueNode *>(node);
-      TraceVector tv;
-      bool has_unsupported = false;
-      if (!PrepareTraceParam(&(p->getInputs()), &tv, depth, &has_unsupported, strict, print)) {
-        return nullptr;
-      }
-      if (p->GetVobj() == nullptr) {
-        return strict ? nullptr : std::make_shared<UnsupportedTrace>(p->GetVobj()->GetPyObject().ptr(), tv);
-      }
-      TracePtr ret = nullptr;
       if (!has_unsupported) {
         ret = CreateOpTrace(p->GetVobj()->GetPyObject().ptr(), p->GetOpcode(), p->GetOparg(), tv,
                             node->GetGraph()->GetModuleName(), p->GetName(), strict, print);
@@ -162,16 +160,6 @@ static TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth = 0
       return ret;
     } break;
     case AbstractNode::Type::Call: {
-      CallNode *p = reinterpret_cast<CallNode *>(node);
-      TraceVector tv;
-      bool has_unsupported = false;
-      if (!PrepareTraceParam(&(p->getInputs()), &tv, depth, &has_unsupported, strict, print)) {
-        return nullptr;
-      }
-      if (p->GetVobj() == nullptr) {
-        return strict ? nullptr : std::make_shared<UnsupportedTrace>(p->GetVobj()->GetPyObject().ptr(), tv);
-      }
-      TracePtr ret = nullptr;
       if (!has_unsupported) {
         if (p->GetOpcode() == CALL_FUNCTION) {
           ret = CreateOpTrace(p->GetVobj()->GetPyObject().ptr(), p->GetOpcode(), p->GetOparg(), tv,
@@ -186,19 +174,16 @@ static TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth = 0
       }
       return ret;
     } break;
-    case AbstractNode::Type::Merged:
-      break;
     case AbstractNode::Type::Param: {
-      ParamNode *p = reinterpret_cast<ParamNode *>(node);
       return std::make_shared<RootTrace>(p->GetVobj()->GetPyObject().ptr(), mindspore::jit::graph::TraceType::Param,
                                          p->GetOparg(), p->GetName());
     }
     case AbstractNode::Type::CellVar:
     case AbstractNode::Type::FreeVar: {
-      CellVarNode *p = reinterpret_cast<CellVarNode *>(node);
       return std::make_shared<RootTrace>(p->GetVobj()->GetPyObject().ptr(), mindspore::jit::graph::TraceType::Param,
                                          p->GetOparg(), p->GetName());
     }
+    case AbstractNode::Type::Merged:
     case AbstractNode::Type::Unbound:
       break;
     default:

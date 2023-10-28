@@ -694,8 +694,7 @@ static bool check_JitForbidden(const py::object &func) {
   if (PyMethod_Check(func_info)) {
     func_info = PyMethod_GET_FUNCTION(func_info);
   }
-  if (!PyFunction_Check(func_info) && !PyCFunction_Check(func_info) && !PyCMethod_Check(func_info) &&
-      !PyType_Check(func_info)) {
+  if (!PyFunction_Check(func_info) && !PyCFunction_Check(func_info) && !PyType_Check(func_info)) {
     func_info = reinterpret_cast<PyObject *>(Py_TYPE(func_info));
   }
   MS_LOG(DEBUG) << "func " << std::string(py::str(func_info)) << (forbidden ? " is forbidden to" : " will ")
