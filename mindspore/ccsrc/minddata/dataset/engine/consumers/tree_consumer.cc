@@ -351,11 +351,13 @@ Status TreeConsumer::Reset(int64_t step) {
   MS_LOG(INFO) << "Terminating pipeline with UUID:" << tree_adapter_->tree_->GetUniqueId();
   std::shared_ptr<DatasetNode> old_root = tree_adapter_->input_ir_;
   RETURN_IF_NOT_OK(this->Stop());
+  MS_LOG(INFO) << "Resetting TreeConsumer Stop end";
   {
 #ifdef ENABLE_PYTHON
     py::gil_scoped_release gil_release;  // release GIL to allow python threads to terminate.
 #endif
     RETURN_IF_NOT_OK(this->Terminate());
+    MS_LOG(INFO) << "Resetting TreeConsumer Terminate end";
   }
 #ifdef WITH_BACKEND
   RETURN_UNEXPECTED_IF_NULL(MsContext::GetInstance());
@@ -372,6 +374,7 @@ Status TreeConsumer::Reset(int64_t step) {
 #endif
   tree_adapter_ = std::make_unique<TreeAdapter>(TreeAdapter::UsageFlag::kDeReset);
   RETURN_IF_NOT_OK(tree_adapter_->Compile(old_root, num_epochs_, step));
+  MS_LOG(INFO) << "Resetting TreeConsumer Compile end";
   RETURN_IF_NOT_OK(tree_adapter_->Launch());
   MS_LOG(INFO) << "Launched a new pipeline after reset. UUID: " << tree_adapter_->tree_->GetUniqueId();
   std::shared_ptr<DatasetOp> root2 = std::shared_ptr<DatasetOp>(tree_adapter_->GetRoot());

@@ -182,6 +182,7 @@ bool AscendStreamMng::SyncStream(size_t stream_id) const {
 
 bool AscendStreamMng::SyncStream(rtStream_t stream) const {
   MS_EXCEPTION_IF_NULL(stream);
+  MS_LOG(INFO) << "SyncStream recovery in";
   if (rtStreamSynchronize(stream) != RT_ERROR_NONE) {  // o for switch stream
     MS_LOG(ERROR) << "Call runtime rtStreamSynchronize error.";
     return false;
@@ -190,6 +191,7 @@ bool AscendStreamMng::SyncStream(rtStream_t stream) const {
 }
 
 bool AscendStreamMng::SyncAllStreams() const {
+  MS_LOG(INFO) << "SyncAllStreams recovery in";
   for (size_t i = 0; i < streams_.size(); ++i) {
     const auto stream = streams_[i];
     if (stream != nullptr && !SyncStream(stream)) {

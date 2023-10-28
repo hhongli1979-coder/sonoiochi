@@ -57,6 +57,8 @@ class ModelRunner {
 
   void RunModel(uint32_t model_id);
 
+  void AbortModel();
+
  private:
   ModelRunner() = default;
   ~ModelRunner() = default;

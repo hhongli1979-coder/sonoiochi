@@ -98,6 +98,8 @@ class BACKEND_EXPORT RecoveryContext {
   // successful checkpoint in each training process, and then take the minimum value as the final reset position.
   void ObtainGlobalLatestCkptInfo();
 
+  void AbortModel();
+
   // Get the persistent json file pointer.
   const std::shared_ptr<JsonUtils> &persistent_json();
 

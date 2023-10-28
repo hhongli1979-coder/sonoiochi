@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/device/ge_runtime/task/hccl_task.h"
+#include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include <algorithm>
 #include "plugin/device/ascend/hal/device/ge_runtime/task/task_factory.h"
 #include "common/opskernel/ops_kernel_info_store.h"
@@ -54,6 +55,10 @@ void HcclTask::Distribute() {
   // Get privateDef and opsKernelStorePtr
   MS_LOG(INFO) << "Distribute hccl task start.";
   void *ops_kernel_store = task_info_->ops_kernel_store();
+  MS_LOG(INFO) << "ops kernel info from taskinfo: " << ops_kernel_store;
+  auto infostore = hccl::HcclAdapter::GetInstance().GetHcclOpsKernelInfoStore();
+  MS_LOG(INFO) << "ops kernel info from HcclAdapter: " << infostore;
+  ops_kernel_store = infostore;
   ::ge::OpsKernelInfoStore *ops_kernel_info_store = static_cast<::ge::OpsKernelInfoStore *>(ops_kernel_store);
   MS_EXCEPTION_IF_NULL(ops_kernel_info_store);
 

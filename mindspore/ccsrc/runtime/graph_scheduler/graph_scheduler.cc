@@ -214,7 +214,7 @@ void SendFinishTransform(const std::string &actor_set_name) {
   MS_LOG(INFO) << "The transform finish info has been reported to the meta server for rank: " << cgn->rank_id()
                << " sub graph: " << actor_set_name;
 }
-
+/*
 bool QueryFinishTransform(const std::string &actor_set_name) {
   auto node = ClusterContext::instance()->node();
   MS_EXCEPTION_IF_NULL(node);
@@ -242,26 +242,27 @@ bool QueryFinishTransform(const std::string &actor_set_name) {
   }
   return success;
 }
-
+*/
 void DoDisasterRecovery(const std::string &actor_set_name) {
   if (RecoveryContext::GetInstance()->enable_recovery() && CollectiveManager::instance()->need_reinit()) {
     MS_LOG(INFO) << "Begin reinitialize collective communication for recovery.";
-    bool ret = false;
-    while (!ret) {
-      while (!CollectiveManager::instance()->Initialize()) {
-        MS_LOG(WARNING) << "ReInitialize collective communication failed, retrying...";
-      }
-      MS_LOG(INFO) << "Finish reinitialize collective communication for recovery.";
+    RecoveryContext::GetInstance()->ObtainGlobalLatestCkptInfo();
+    // bool ret = false;
+    // while (!ret) {
+    //   while (!CollectiveManager::instance()->Initialize()) {
+    //     MS_LOG(WARNING) << "ReInitialize collective communication failed, retrying...";
+    //   }
+    //   MS_LOG(INFO) << "Finish reinitialize collective communication for recovery.";
 
-      RecoveryContext::GetInstance()->ObtainGlobalLatestCkptInfo();
+    //   RecoveryContext::GetInstance()->ObtainGlobalLatestCkptInfo();
 
-      SendFinishTransform(actor_set_name);
-      ret = QueryFinishTransform(actor_set_name);
-      if (!ret) {
-        CollectiveManager::instance()->set_need_reinit(true);
-        (void)CollectiveManager::instance()->Finalize();
-      }
-    }
+    //   SendFinishTransform(actor_set_name);
+    //   ret = QueryFinishTransform(actor_set_name);
+    //   if (!ret) {
+    //     CollectiveManager::instance()->set_need_reinit(true);
+    //     (void)CollectiveManager::instance()->Finalize();
+    //   }
+    // }
 
     RecoveryContext::GetInstance()->set_need_reset(true);
     RecoveryContext::GetInstance()->set_need_sync_weight_to_device(true);
@@ -629,7 +630,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     (void)thread_blocker.wait_for(locker, std::chrono::seconds(kTimeToWait));
     // May set exception in the wait time, need throw the exception to avoid affecting the next execution.
     MsException::Instance().CheckException();
-    MS_LOG(EXCEPTION) << op_context.error_info_;
+    MS_LOG(ERROR) << op_context.error_info_;
   }
 
   double end_time = GetTime();

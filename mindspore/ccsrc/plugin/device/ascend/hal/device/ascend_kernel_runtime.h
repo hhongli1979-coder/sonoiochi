@@ -43,6 +43,7 @@ class AscendKernelRuntime : public KernelRuntime {
   AscendKernelRuntime() = default;
   ~AscendKernelRuntime() override;
   bool Init() override;
+  void AbortModel() override;
   bool LoadData(const session::KernelGraph &graph) override;
   bool GenTask(const session::KernelGraph &graph);
   void GenKernelEvents(const session::KernelGraph &graph) override;
@@ -80,6 +81,8 @@ class AscendKernelRuntime : public KernelRuntime {
   void ReleaseDeviceRes() override;
   uint64_t GetMsUsedHbmSize() const;
   void SetReuseCommunicationAddress(const session::KernelGraph &graph);
+  static bool HcclInit();
+  static bool DestroyHccl();
 
  protected:
   DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
@@ -94,9 +97,9 @@ class AscendKernelRuntime : public KernelRuntime {
   bool InitDevice();
   void SetRtDevice(uint32_t device_id);
   bool ResetDevice(uint32_t device_id);
-  static bool HcclInit();
+  // static bool HcclInit();
   static bool NeedDestroyHccl();
-  static bool DestroyHccl();
+  // static bool DestroyHccl();
   void SetCurrentContext();
 
   void ClearGraphModelMap();

@@ -435,6 +435,10 @@ std::string RecoveryContext::latest_ckpt_file() {
 
   return latest_ckpt_file_;
 }
+
+void RecoveryContext::AbortModel() {
+  
+}
 }  // namespace recovery
 }  // namespace distributed
 }  // namespace mindspore

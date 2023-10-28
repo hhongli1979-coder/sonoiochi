@@ -37,6 +37,7 @@ class AscendGraphExecutor : public GraphExecutor {
 
   void Initialize();
   void Destroy();
+  void AbortModel();
 
   // Launch graph, device such as Ascend support the whole graph sink to the device executing.
   bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,

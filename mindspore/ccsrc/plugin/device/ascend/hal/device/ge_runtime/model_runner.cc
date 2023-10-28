@@ -129,4 +129,11 @@ void ModelRunner::RunModel(uint32_t model_id) {
   MS_EXCEPTION_IF_NULL(model_iter->second);
   model_iter->second->Run();
 }
+
+void ModelRunner::AbortModel() {
+  for (const auto &model_iter: runtime_models_) {
+    MS_EXCEPTION_IF_NULL(model_iter.second);
+    model_iter.second->AbortModel();
+  }
+}
 }  // namespace mindspore::ge::model_runner

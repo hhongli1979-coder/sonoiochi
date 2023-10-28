@@ -39,6 +39,8 @@
 #include "backend/common/session/kernel_build_client.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "distributed/collective/collective_manager.h"
+#include "distributed/recovery/recovery_context.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
@@ -431,6 +433,12 @@ bool AscendKernelRuntime::Init() {
   return true;
 }
 
+void AscendKernelRuntime::AbortModel() {
+  MS_LOG(INFO) << "AscendKernelRuntime::AbortModel in";
+  ModelRunner::Instance().AbortModel();
+  MS_LOG(INFO) << "AscendKernelRuntime::AbortModel out";
+}
+
 bool AscendKernelRuntime::LoadData(const session::KernelGraph & /* graph */) {
 #ifdef ENABLE_DEBUGGER
   MS_LOG(INFO) << "Start load step";
@@ -699,6 +707,7 @@ void AscendKernelRuntime::TaskFailCallback(rtExceptionInfo *task_fail_info) {
       }
     }
   } else {
+    MS_LOG(INFO) << "TaskFailCallback errorcode=" << task_fail_info->retcode;
     task_fail_infoes_.push_back(*task_fail_info);
   }
 }
@@ -1079,8 +1088,30 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
   }
 
   try {
+    if (distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+        (common::GetEnv("MS_RELOAD_TASK") == "1")) {
+      // // test when hccl task timeout reload tasks
+      // MS_LOG(INFO) << "run task exception, start reload task.";
+      // // Destroy hccl fisrt
+      // (void)DestroyHccl();
+      // MS_LOG(INFO) << "Destroy hccl success.";
+
+      // if (!HcclInit()) {
+      //   MS_LOG(ERROR) << "HcclInit failed.";
+      // }
+      // MS_LOG(INFO) << "HcclInit success.";
+
+      // reload tasks
+      if (!LoadTask(graph)) {
+        MS_LOG(ERROR) << "reLoadTask failed.";
+      }
+      MS_LOG(INFO) << "reLoadTask success.";
+
+      common::SetEnv("MS_RELOAD_TASK", "0");
+    }
     ModelRunner::Instance().RunModel(graph.graph_id());
   } catch (const std::exception &) {
+    return false;
     const auto &exec_order = graph.execution_order();
     for (const auto &node : exec_order) {
       if (!IsPrimitiveCNode(node, prim::kPrimLabelSwitch)) {

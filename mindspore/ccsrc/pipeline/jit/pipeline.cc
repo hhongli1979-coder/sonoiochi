@@ -1702,6 +1702,20 @@ void InitPipeline() {
 #endif
 }
 
+void AbortModel() {
+  MS_LOG(INFO) << "pipeline abort model in";
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  mindspore::python_adapter::set_python_env_flag(true);
+  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  if (ms_context->backend_policy() == "ms" && device_name == kAscendDevice) {
+    auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(device_name, device_id);
+    MS_EXCEPTION_IF_NULL(runtime_instance);
+    runtime_instance->AbortModel();
+  }
+}
+
 void FinalizeBackend() { CloseTsd(); }
 
 void MemoryRecycle() {
