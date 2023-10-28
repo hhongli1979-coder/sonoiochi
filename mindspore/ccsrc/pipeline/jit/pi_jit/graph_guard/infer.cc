@@ -411,35 +411,13 @@ PyObject *InferEngine::InferPrimitive(PyObject *primitive, const std::vector<PyO
 
 PyObject *InferEngine::InferSpecialPrimitive(PyObject *primitive, const std::vector<PyObject *> &arglist,
                                              const PrimitivePyPtr &prim) {
-  if (prim->name() == "Shape" && arglist.size() == 1 && py::isinstance<mindspore::tensor::MetaTensor>(arglist[0])) {
-    auto pyObj = py::cast<py::object>(arglist[0]);
-    auto tensor_ptr = pyObj.cast<mindspore::tensor::MetaTensorPtr>();
-    auto shape = tensor_ptr->shape();
-    PyObject *tuple = PyTuple_New(shape.size());
-    for (size_t it = 0; it < shape.size(); ++it) {
-      py::int_ ss(shape[it]);
-      Py_INCREF(ss.ptr());
-      PyTuple_SetItem(tuple, it, ss.ptr());
+  if ((prim->name() == "Shape" || prim->name() == "DType" || prim->name() == "Rank") && arglist.size() == 1) {
+    PyObject *res = PyObject_CallOneArg(primitive, arglist[0]);
+    if (res == nullptr) {
+      MS_LOG(ERROR) << py::error_already_set().what();
+      PyErr_Clear();
     }
-    return tuple;
-  } else if (prim->name() == "DType" && arglist.size() == 1 &&
-             py::isinstance<mindspore::tensor::MetaTensor>(arglist[0])) {
-    auto pyObj = py::cast<py::object>(arglist[0]);
-    auto tensor_ptr = pyObj.cast<mindspore::tensor::MetaTensorPtr>();
-    mindspore::TypePtr type = tensor_ptr->Dtype();
-    PyObject *dtype = nullptr;
-    if (g_type2attr.find(type->type_id()) != g_type2attr.end()) {
-      dtype = PyObject_GetAttrString(g_ms_type, g_type2attr[type->type_id()].c_str());
-    } else {
-      MS_LOG(EXCEPTION) << "Cannot find suitable type for " << type->ToString();
-      return nullptr;
-    }
-    return dtype;
-  } else if (prim->name() == "Rank" && arglist.size() == 1 &&
-             py::isinstance<mindspore::tensor::MetaTensor>(arglist[0])) {
-    auto pyObj = py::cast<py::object>(arglist[0]);
-    auto tensor_ptr = pyObj.cast<mindspore::tensor::MetaTensorPtr>();
-    return PyLong_FromSize_t(tensor_ptr->shape().size());
+    return res;
   } else if (prim->name() == "TileSize" && arglist.size() == 3) {
     py::tuple tuple(3);
     tuple[0] = py::cast<py::object>(arglist[0]);

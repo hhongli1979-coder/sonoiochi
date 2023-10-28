@@ -59,6 +59,7 @@ static const std::unordered_map<std::string, bool (GraphJitConfig::*)(PyObject *
   {"INFER_PRIMITIVE_MAX", &GraphJitConfig::SetInt<GraphJitConfig::kInferPrimitiveMax>},
   {"allowed_inline_modules", &GraphJitConfig::AddAllowedInlineModules},
   {"strict_mode_cells", &GraphJitConfig::AddPSJitStrictCells},
+  {"jit_forbidden", &GraphJitConfig::AddJitForbidden},
 };
 
 GraphJitConfig::GraphJitConfig() {
@@ -173,10 +174,40 @@ bool GraphJitConfig::ShouldAutoJit(PyFrameObject *f) {
   if (PyErr_Occurred()) {
     MS_LOG(ERROR) << "***" << py::error_already_set().what() << "*** at " << std::string(py::str(filter)) << " ignored";
     PyErr_Clear();
+    (void)SetBool<kAutoJit>(Py_False);
     return false;
   }
   Py_DECREF(res);
   return res == Py_True;
+}
+
+static std::string GetCodeKey(PyCodeObject *co) {
+  std::stringstream s;
+  s << co << PyUnicode_AsUTF8(co->co_name);
+  return s.str();
+}
+
+bool GraphJitConfig::AddJitForbidden(PyObject *list) {
+  for (const py::handle &i : py::iter(list)) {
+    py::object code = GetPyCodeObject(py::cast<py::object>(i));
+    PyCodeObject *co = reinterpret_cast<PyCodeObject *>(code.ptr());
+    if (co == nullptr) {
+      MS_LOG(WARNING) << "config options 'jit_forbidden', can't find the code of " << std::string(py::str(i));
+      return false;
+    }
+    set_conf[kJitForbidden - kStrListConf].insert(GetCodeKey(co));
+  }
+  return true;
+}
+
+bool GraphJitConfig::CheckJitForbidden(const py::object &code) {
+  py::object h = GetPyCodeObject(code);
+  PyCodeObject *co = reinterpret_cast<PyCodeObject *>(h.ptr());
+  if (co == nullptr) {
+    return false;
+  }
+  const auto &s = set_conf[kJitForbidden - kStrListConf];
+  return s.find(GetCodeKey(co)) != s.end();
 }
 
 GraphJitConfig::GraphJitConfig(const py::object &c) {

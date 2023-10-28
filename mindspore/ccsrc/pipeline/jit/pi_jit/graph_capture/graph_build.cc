@@ -1347,22 +1347,6 @@ py::object GraphBuilder::GetFuncInfo(ValueNode *func_node) {
   return FindPyFunc(vobj);
 }
 
-static std::string GetTopModule(const py::object &o) {
-  PyObject *mod = PyObject_GetAttrString(o.ptr(), "__module__");
-  const char *module_name = "";
-  if (mod == nullptr) {
-    PyErr_Clear();
-  } else if (PyModule_Check(mod)) {
-    module_name = PyModule_GetName(mod);
-  } else if (PyUnicode_Check(mod)) {
-    module_name = PyUnicode_AsUTF8(mod);
-  }
-  const char *s = strchr(module_name, '.');
-  std::string res = s ? std::string(module_name, s - module_name) : module_name;
-  Py_XDECREF(mod);
-  return res;
-}
-
 bool GraphBuilder::WhiteListFuncCheckAndInfer(CallNode *call_node, const py::object &callable) {
   const auto &conf = call_node->GetGraph()->Config();
 
@@ -1391,7 +1375,7 @@ bool GraphBuilder::WhiteListFuncCheckAndInfer(CallNode *call_node, const py::obj
     call_node->GetSubGraph()->SetGuard(root_->GetGraph()->GetGuard());
     bool has_sub_graph = HandleFuncInWhiteList(special_func_key, call_node);
     if (!has_sub_graph) {
-      call_node->SetInlineReason(InlineReason::kInlineGraphSupportedByMS);
+      call_node->SetInlineReason(InlineReason::kInlineFuncSpecialize);
       MS_ASSERT(!call_node->GetSubGraph());  // check infer function
       return true;
     }
@@ -2064,16 +2048,8 @@ py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *s
   callable_info = GetFuncInfo(call_node->input(0));
   if (callable_info.ptr() == nullptr) {
     call_node->SetInlineReason(InlineReason::kInlineCFunction_Unsupported);
-    return callable_info;
   }
-
-  std::string m = GetTopModule(callable_info);
-  const auto &l = *kPIJitConfigDefault.getSetConfig(GraphJitConfig::kAllowedInlineModules);
-  bool allow_inline = l.find(m) != l.end();
-  if (!allow_inline) {
-    call_node->SetInlineReason(InlineReason::kInlineDisabledInCfg);
-  }
-  return allow_inline ? callable_info : py::object();
+  return callable_info;
 }
 
 void GraphBuilder::ResolveClosure(const py::object &func_info, ValueNode *callable_node, FrameStates *frame) {

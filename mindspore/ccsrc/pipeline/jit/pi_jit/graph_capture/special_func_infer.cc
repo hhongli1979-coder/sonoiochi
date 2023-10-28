@@ -82,6 +82,8 @@ static constexpr const char *kMindsporeNameMsCell = "mindspore.nn.Cell";
 static constexpr const char *kMindsporeNameConvertMap = "mindspore._extends.parse.resources.convert_object_map";
 // ------------------------------mindspore functions-------------------------------
 
+static constexpr const char *kJitForbidden = ".jit_forbidden";
+
 static py::object GetGradClass() { return Utils::GetModuleAttr("mindspore._c_expression", "GradOperation_"); }
 
 template <AObject::Type type>
@@ -682,6 +684,25 @@ static bool infer_Cell(CallNode *call_node) {
   return false;
 }
 
+static bool check_JitForbidden(const py::object &func) {
+  std::string m = GetTopModule(func);
+  const auto &l = *kPIJitConfigDefault.getSetConfig(GraphJitConfig::kAllowedInlineModules);
+  bool allow_inline = l.find(m) != l.end();
+  bool forbidden = !allow_inline || kPIJitConfigDefault.CheckJitForbidden(func);
+
+  PyObject *func_info = func.ptr();
+  if (PyMethod_Check(func_info)) {
+    func_info = PyMethod_GET_FUNCTION(func_info);
+  }
+  if (!PyFunction_Check(func_info) && !PyCFunction_Check(func_info) && !PyCMethod_Check(func_info) &&
+      !PyType_Check(func_info)) {
+    func_info = reinterpret_cast<PyObject *>(Py_TYPE(func_info));
+  }
+  MS_LOG(DEBUG) << "func " << std::string(py::str(func_info)) << (forbidden ? " is forbidden to" : " will ")
+                << " Analyze, module is " << m;
+  return forbidden;
+}
+
 // special function list
 // special function that mindspore support and not inline,
 // the return values or type can be infer
@@ -711,6 +732,7 @@ static const std::unordered_map<std::string, SpecialAction> kFuncWhiteListMap = 
   {kBuiltinNameHasattr, {check_builtin_cfunc, SetCallResType<AObject::kTypeBool>}},
   // object convert map
   {kMindsporeNameConvertMap, {check_ConvertMap, infer_ConvertMap}},
+  {kJitForbidden, {check_JitForbidden, SetCallResType<AObject::kTypeAnyValue>}},
 };
 
 static const std::vector<std::pair<CheckFunc, std::string>> kFuncWhiteListFuzzyMatcher = {
@@ -719,6 +741,7 @@ static const std::vector<std::pair<CheckFunc, std::string>> kFuncWhiteListFuzzyM
   // guard these call by short traces
   {check_Cell, kMindsporeNameMsCell},
   {check_ConvertMap, kMindsporeNameConvertMap},
+  {check_JitForbidden, kJitForbidden},
 };
 
 static const char *GetFuncName(const py::object &f) {

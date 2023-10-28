@@ -62,6 +62,7 @@ class GraphJitConfig {
     kStrListConf,
     kAllowedInlineModules,
     kPSJitStrictCells,
+    kJitForbidden,
     kOptionsCount
   };
   GraphJitConfig();
@@ -73,9 +74,12 @@ class GraphJitConfig {
   }
 
   bool ShouldAutoJit(PyFrameObject *f);
+  bool CheckJitForbidden(const py::object &callable);
+
   void AddAllowedInlineModules(const std::string &module_name);
   void AddPSJitStrictCells(const std::string &type_str);
 
+  bool AddJitForbidden(PyObject *callable_list);
   bool AddAllowedInlineModules(PyObject *list);
   bool AddPSJitStrictCells(PyObject *list);
   bool SetAutoJitFilter(PyObject *callable);
