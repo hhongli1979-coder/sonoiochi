@@ -30,11 +30,13 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/comm_manager.h"
 #include "ops/sequence_ops.h"
+#include "ops/nn_optimizer_ops.h"
 
 namespace mindspore {
 namespace parallel {
 namespace {
 using Pattern = std::vector<std::pair<PrimitivePtr, int64_t>>;
+constexpr size_t kIndexNotFound = 0;
 
 bool IsForwardNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
@@ -42,6 +44,49 @@ bool IsForwardNode(const CNodePtr &cnode) {
 }
 
 bool IsCellReuseForwardGraph(const FuncGraphPtr &graph) { return graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE); }
+
+bool IsGradMatmulForWeight(const CNodePtr &matmul_cnode) {
+  MS_EXCEPTION_IF_NULL(matmul_cnode);
+  if (!IsPrimitiveCNode(matmul_cnode, prim::kPrimMatMul)) {
+    return false;
+  }
+  auto func_graph = matmul_cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto node_users = manager->node_users()[matmul_cnode];
+  return node_users.size() == 1 && IsPrimitiveCNode(node_users.front().first, prim::kPrimAssignAdd);
+}
+
+size_t GetCommNodeIndexFromGradMatmulInputs(const CNodePtr matmul_cnode) {
+  MS_EXCEPTION_IF_NULL(matmul_cnode);
+  if (!IsPrimitiveCNode(matmul_cnode, prim::kPrimMatMul)) {
+    return kIndexNotFound;
+  }
+  auto input_nodes = matmul_cnode->inputs();
+  for (size_t i = 1; i < input_nodes.size(); ++i) {
+    auto input_cnode = input_nodes[i]->cast<CNodePtr>();
+    if (input_cnode != nullptr && input_cnode->HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)) {
+      return i;
+    }
+  }
+  return kIndexNotFound;
+}
+
+size_t GetNotCommNodeIndexFromGradMatmulInputs(const CNodePtr matmul_cnode) {
+  MS_EXCEPTION_IF_NULL(matmul_cnode);
+  if (!IsPrimitiveCNode(matmul_cnode, prim::kPrimMatMul)) {
+    return kIndexNotFound;
+  }
+  auto input_nodes = matmul_cnode->inputs();
+  for (size_t i = 1; i < input_nodes.size(); ++i) {
+    auto input_cnode = input_nodes[i]->cast<CNodePtr>();
+    if (input_cnode == nullptr || !input_cnode->HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)) {
+      return i;
+    }
+  }
+  return kIndexNotFound;
+}
 
 FuncGraphPtr GetCellReuseBackwardGraph(const FuncGraphPtr &forward_graph) {
   AnfNodePtr node = forward_graph->get_return();
@@ -110,17 +155,21 @@ void ExtractBackwardNodes(const std::vector<CNodePtr> &origin_nodes_topological,
         forward_matmul_unique_id_list.end()) {
       continue;
     }
-    auto pre_cnode = RealInputNode(matmul_cnode, 1)->cast<CNodePtr>();
-    if (pre_cnode == nullptr || !pre_cnode->HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)) {
+    if (IsGradMatmulForWeight(matmul_cnode)) {
       (*backward_matmul_list).push_back(matmul_cnode);
       continue;
     }
 
+    auto pre_comm_cnode_index = GetCommNodeIndexFromGradMatmulInputs(matmul_cnode);
+    if (pre_comm_cnode_index == kIndexNotFound) {
+      continue;
+    }
+    auto pre_comm_cnode = matmul_cnode->input(pre_comm_cnode_index)->cast<CNodePtr>();
     auto pre_cnode_forward_comm_unique_id =
-      GetValue<std::string>(pre_cnode->GetPrimalAttr(kPrimalAttrForwardCommNodeUniqueId));
+      GetValue<std::string>(pre_comm_cnode->GetPrimalAttr(kPrimalAttrForwardCommNodeUniqueId));
     if (std::find(forward_comm_node_unique_id_list.begin(), forward_comm_node_unique_id_list.end(),
                   pre_cnode_forward_comm_unique_id) != forward_comm_node_unique_id_list.end()) {
-      (*backward_comm_node_list).push_back(pre_cnode);
+      (*backward_comm_node_list).push_back(pre_comm_cnode);
     }
   }
   std::sort(
@@ -206,14 +255,15 @@ void OverlapGradMatmulAndGradAllreduce(const FuncGraphPtr &graph) {
       }
     }
     auto comm_i1_input = comm_i1->input(1);
-    auto matmul_i_input = matmul_i->input(1);
+    auto matmul_i_input_index = GetNotCommNodeIndexFromGradMatmulInputs(matmul_i);
+    auto matmul_i_input = matmul_i->input(matmul_i_input_index);
     std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), matmul_i_input, comm_i1_input};
     auto depend_node1 = matmul_i_input->func_graph()->NewCNode(depend1_inputs);
     depend_node1->set_abstract(matmul_i_input->abstract()->Clone());
     depend_node1->AddAttr("matmul_grad_depend1", MakeValue(true));
     depend_node1->AddAttr(kAttrCommInputDepend, MakeValue(true));
     MS_EXCEPTION_IF_NULL(depend_node1);
-    manager->SetEdge(matmul_i, 1, depend_node1);
+    manager->SetEdge(matmul_i, matmul_i_input_index, depend_node1);
 
     auto comm_i1_output = manager->node_users()[comm_i1].front().first;
     std::vector<AnfNodePtr> depend2_inputs{NewValueNode(prim::kPrimDepend), comm_i1, matmul_i};
