@@ -78,6 +78,15 @@ OpAdapterPtr FindAdapter(const std::string &name, bool train) {
   return nullptr;
 }
 
+OpAdapterPtr GetNewAclAdapter(const std::string &name, bool train) {
+  auto it = OpAdapterCreatorMap::get().find(name);
+  if (it != OpAdapterCreatorMap::get().end()) {
+    return it->second()->Get(train);
+  }
+  MS_LOG(WARNING) << "Can't find OpAdapter for " << name;
+  return nullptr;
+}
+
 void ClearGeSessionAndRunner() {
   DfGraphManager::GetInstance().DeleteGraphRunner();
   DfGraphManager::GetInstance().DeleteGeSession();

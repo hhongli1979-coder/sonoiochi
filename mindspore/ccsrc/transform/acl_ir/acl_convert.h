@@ -24,6 +24,7 @@
 #include <algorithm>
 #include "transform/acl_ir/acl_utils.h"
 #include "kernel/kernel.h"
+#include "transform/graph_ir/op_adapter_util.h"
 
 namespace mindspore {
 namespace transform {
@@ -106,6 +107,7 @@ class AclConverter {
   template <typename T>
   void AclRunnerAddAttr(const std::string &attrName, T value);
 
+  GeAdapterInfoPtr GetInfoWithNewAdpt(const std::string &prim_name, bool is_training);
   AclRunner runner_;
 
   std::vector<AclDumpString> input_str_;
@@ -116,6 +118,7 @@ class AclConverter {
   bool is_dynamic_ = false;
   AclPrecisionMode precision_mode_ = FORCE_FP32;
   bool is_need_retrieve_output_shape_ = false;
+  GeAdapterInfoPtr ge_adpt_info_ = nullptr;
 };
 
 using AclConverterPtr = std::shared_ptr<AclConverter>;
