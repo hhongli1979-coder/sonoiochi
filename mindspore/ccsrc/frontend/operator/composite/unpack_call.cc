@@ -25,6 +25,7 @@
 #include "frontend/operator/cc_implementations.h"
 #include "ir/anf.h"
 #include "frontend/optimizer/opt.h"
+#include "pipeline/jit/ps/fallback.h"
 #include "include/common/pybind_api/api_register.h"
 
 namespace mindspore {
@@ -47,12 +48,27 @@ FuncGraphPtr UnpackCall::GenerateFuncGraph(const AbstractBasePtrList &args_abs_l
   if (arg_length < min_args_size) {
     MS_LOG(INTERNAL_EXCEPTION) << "The UnpackCall operator requires arguments >=2, but got " << arg_length << ".";
   }
-
-  // No need to check, check will be done in infer.
   auto res_graph = std::make_shared<FuncGraph>();
   res_graph->set_flag(FUNC_GRAPH_FLAG_CORE, true);
   res_graph->debug_info()->set_name("UnpackCall");
 
+  auto convert_to_pyinterpret = std::any_of(args_abs_list.begin(), args_abs_list.end(), [](const AbstractBasePtr &abs) {
+    return fallback::ContainsExternalOrAnyAbs(abs);
+  });
+
+  if (convert_to_pyinterpret) {
+    AnfNodePtrList fake_input_list{NewValueNode("fake_prim")};
+    for (auto abs : args_abs_list) {
+      fake_input_list.push_back(res_graph->add_parameter());
+    }
+    auto fake_node = res_graph->NewCNode(fake_input_list);
+    auto pyinterpret_call_node = fallback::MakeInterpretNodeWithUnicodeStr(res_graph, fake_node, node_expr_src_);
+    MS_LOG(DEBUG) << "pyinterpret_call_node: " << pyinterpret_call_node->DebugString(2);
+    res_graph->set_output(pyinterpret_call_node);
+    return res_graph;
+  }
+
+  // No need to check, check will be done in infer.
   AnfNodePtr fn_node = res_graph->add_parameter();
   std::vector<AnfNodePtr> elems;
   elems.push_back(fn_node);
