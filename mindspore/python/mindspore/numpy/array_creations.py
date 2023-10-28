@@ -110,7 +110,8 @@ def array(obj, dtype=None, copy=True, ndmin=0):
 @constexpr
 def asarray_const(a, dtype=None):
     """Converts the input to tensor. Note here `a` cannot be tensor itself."""
-    _check_input_for_asarray(a)
+    if not isinstance(a, onp.ndarray):
+        _check_input_for_asarray(a)
 
     if dtype is not None:
         dtype = _check_dtype(dtype)
