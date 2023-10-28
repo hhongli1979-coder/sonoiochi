@@ -185,8 +185,8 @@ bool ConvertDataset2Tensor(acltdtDataset *acl_dataset) {
     }
 
     if (acl_data_type == ACL_STRING) {
-      std::string data(reinterpret_cast<const char *>(acl_data), acl_data_size);
-      buf << data << std::endl;
+      std::string data(reinterpret_cast<const char *>(acl_data + 1), acl_data_size);
+      buf << data.c_str() << std::endl;
     } else {
       if ((tensor_shape.size() == 1 && tensor_shape[0] == 0) || tensor_shape.size() == 0) {
         if (!judgeLengthValid(acl_data_size, acl_data_type)) {
@@ -250,8 +250,8 @@ bool SaveDataset2File(acltdtDataset *acl_dataset, const std::string &print_file_
     }
 
     if (acl_data_type == ACL_STRING) {
-      std::string data(reinterpret_cast<const char *>(acl_data), acl_data_size);
-      value->set_desc(data);
+      std::string data(reinterpret_cast<const char *>(acl_data + 1), acl_data_size);
+      value->set_desc(data.c_str());
     } else {
       if ((tensor_shape.size() == 1 && tensor_shape[0] == 0) || tensor_shape.size() == 0) {
         if (!judgeLengthValid(acl_data_size, acl_data_type)) {
