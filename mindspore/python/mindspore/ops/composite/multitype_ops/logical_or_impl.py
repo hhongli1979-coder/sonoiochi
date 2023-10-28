@@ -53,3 +53,13 @@ def _logical_or_tensor(x, y):
        Tensor, Return logical operation or result of x and y.
    """
     return F.logical_or(x, y)
+
+
+def default_logical_or(x, y):
+    """
+    Default function for logical or.
+   """
+    return x or y
+
+
+logical_or.default_func = default_logical_or

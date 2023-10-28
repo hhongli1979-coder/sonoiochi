@@ -327,3 +327,13 @@ def _string_equal_number(x, y):
        bool, return false.
    """
     return False
+
+
+def default_equal(x, y):
+    """
+    Default function for equal.
+   """
+    return x == y
+
+
+equal.default_func = default_equal

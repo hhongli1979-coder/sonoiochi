@@ -188,3 +188,13 @@ def _mstype_in_tuple(x, y):
        bool, if x in y return true, x not in y return false.
    """
     return const_utils.check_in_sequence(x, y)
+
+
+def default_in(x, y):
+    """
+    Default function for in.
+   """
+    return x in y
+
+
+in_.default_func = default_in
