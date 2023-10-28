@@ -51,7 +51,6 @@ def test_call_interpret_obj_in_jit_function():
         a = AnyCallable(Tensor([1, 2, 4]))
         return a(x)
 
-
     a = func(Tensor([1, 2]))
     assert a == ms.int64
 
