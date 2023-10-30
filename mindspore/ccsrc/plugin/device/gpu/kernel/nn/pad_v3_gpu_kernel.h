@@ -24,7 +24,6 @@
 #include <algorithm>
 #include <map>
 #include <functional>
-#include "mindspore/core/ops/pad_v3.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_class/pad_v3_helper.h"

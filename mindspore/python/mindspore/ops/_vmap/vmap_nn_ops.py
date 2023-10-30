@@ -1061,32 +1061,29 @@ def get_pad_v3_vmap_rule(prim, axis_size):
     """VmapRule for `PadV3` operation."""
     pad_pair = 2
     input_max_dim = 4
-    mode = prim.mode
 
     def vmap_rule(*params_bdim):
         is_all_none, result = vmap_general_preprocess(
             prim, params_bdim)
         if is_all_none:
             return result
-        if len(params_bdim) < 2:
-            _raise_value_error("The input params in `PadV3` must >= 2, "
+        if len(params_bdim) != 5:
+            _raise_value_error("The input params in `PadV3` must >= 5, "
                                "but got {}.".format(len(params_bdim)))
         input_x, input_x_dim = params_bdim[0]
         paddings, paddings_dim = params_bdim[1]
-        values = None
+        values, values_dim = params_bdim[2]
+        mode, mode_dim = params_bdim[3]
+        paddings_contiguous, paddings_contiguous_dim = params_bdim[4]
         out = None
         x = _bdim_at_front(input_x, input_x_dim, axis_size)
         if paddings_dim is not None:
             _raise_value_error("The source axis of `paddings` in `PadV3` must be None, "
                                "but got {}.".format(paddings_dim))
-        if mode == "constant":
-            if len(params_bdim) != 3:
-                _raise_value_error("The input params in `PadV3` of constant mode must be 3, "
-                                   "but got {}.".format(len(params_bdim)))
-            values, values_dim = params_bdim[2]
-            if values_dim is not None:
-                _raise_value_error("The source axis of `values_dim` in `PadV3` must be None, "
-                                   "but got {}.".format(values_dim))
+        if values_dim is not None:
+            _raise_value_error("The source axis of `values_dim` in `PadV3` must be None, "
+                                "but got {}.".format(values_dim))
+
         if isinstance(paddings, Tensor):
             pad_dim = F.shape(paddings)[0] / pad_pair
         else:
@@ -1094,10 +1091,7 @@ def get_pad_v3_vmap_rule(prim, axis_size):
         x_ndim = F.rank(x)
         # pylint: disable=chained-comparison
         if pad_dim < x_ndim and x_ndim < input_max_dim:
-            if mode == "constant":
-                out = prim(x, paddings, values)
-            else:
-                out = prim(x, paddings)
+            out = prim(x, paddings, values, mode, paddings_contiguous)
         elif x_ndim >= input_max_dim:
             # reshape to 4 dims
             x_shape = F.shape(x)
@@ -1107,10 +1101,7 @@ def get_pad_v3_vmap_rule(prim, axis_size):
                 first_shape *= x_shape[i]
             input_shape = (first_shape,) + x_shape[(-input_max_dim + 1):]
             x = F.reshape(x, input_shape)
-            if mode == "constant":
-                out = prim(x, paddings, values)
-            else:
-                out = prim(x, paddings)
+            out = prim(x, paddings, values, mode, paddings_contiguous)
             out_shape = F.shape(out)
             real_out_shape = x_shape[:diff_dim + 1] + out_shape[1:]
             out = F.reshape(out, real_out_shape)

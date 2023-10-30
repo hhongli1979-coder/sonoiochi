@@ -26,6 +26,7 @@
 #include <utility>
 #include <vector>
 #include <map>
+#include "ops/auto_generate/gen_enum_def.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
@@ -84,7 +85,7 @@ class PadV3GradCpuKernelMod : public NativeCpuKernelMod {
   TypeId dtype_{kTypeUnknown};
   TypeId pad_dtype_{kTypeUnknown};
   bool paddings_contiguous_;
-  std::string mode_ = "reflect";
+  ops::PadFillingMode mode_ = ops::PadFillingMode::REFLECT;
   std::vector<int64_t> paddings_{0, 0, 0, 0, 0, 0};
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> output_shape_;

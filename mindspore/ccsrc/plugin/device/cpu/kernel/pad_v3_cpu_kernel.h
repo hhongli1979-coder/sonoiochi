@@ -27,6 +27,7 @@
 #include <utility>
 #include <vector>
 #include <map>
+#include "ops/auto_generate/gen_enum_def.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
 
@@ -82,7 +83,7 @@ class PadV3CpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<Pa
   int64_t parallelSliceNum_{1};
   int64_t paddings_num_{0};
   int64_t input_dim_{0};
-  std::string mode_ = "constant";
+  ops::PadFillingMode mode_ = ops::PadFillingMode::CONSTANT;
   std::vector<int64_t> paddings_;
   std::vector<int64_t> input_shape_;
   std::vector<int64_t> output_shape_;

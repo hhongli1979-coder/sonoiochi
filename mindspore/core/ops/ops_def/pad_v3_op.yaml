@@ -1,0 +1,19 @@
+#operator pad_v3
+pad_v3:
+    args:
+        x:
+            dtype: tensor
+        paddings:
+            dtype: tensor
+        constant_value:
+            dtype: tensor
+        mode:
+            dtype: int
+            init: "'constant'"
+            arg_handler: pad_filling_mode_to_enum
+        paddings_contiguous:
+            dtype: bool
+            init: True
+    returns:
+        y:
+            dtype: tensor
