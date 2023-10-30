@@ -15,7 +15,7 @@ py::object ${func_name}(const py::args &args) {
       // stub tensor to tensor.
       ${convert_stub}
 
-      auto op = CREATE_PYBOOST_OP(${op_name}, op_run_info->base_op_run_info.device_target);
+      auto op = CREATE_PYBOOST_OP(kernel::pyboost::${op_name}, op_run_info->base_op_run_info.device_target);
       op->set_primitive(op_run_info->op_grad_info->op_prim);
       (void)op->Call(${call_args});
 

@@ -28,6 +28,7 @@
 #include "include/backend/visible.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "kernel/pyboost/py_boost_utils.h"
+#include "kernel/pyboost/op_create.h"
 
 namespace mindspore {
 namespace kernel {
@@ -40,7 +41,12 @@ class BACKEND_EXPORT Op {
   Op() = default;
   virtual ~Op() = default;
   void set_grad_func(const GradFunc &grad_func) { grad_func_ = grad_func; }
-  void DoGrad(const std::vector<ValuePtr> &inputs);
+
+  void DoGrad(const std::vector<ValuePtr> &inputs) {
+    if (grad_func_ != nullptr) {
+      grad_func_(inputs, outputs_, input_abs_, output_abs_);
+    }
+  }
   void set_primitive(const PrimitivePtr &primitive) { primitive_ = primitive; }
   const PrimitivePtr &primitive() const { return primitive_; }
 
@@ -68,6 +74,7 @@ class BACKEND_EXPORT Op {
     outputs_.clear();
     PyBoostUtils::CreateOutputTensor(output_abs_, &outputs_);
   }
+
   tensor::TensorPtr Contiguous(const tensor::TensorPtr &input_tensor) { return ContiguousTensor(input_tensor); }
 
   template <typename... T>
@@ -86,36 +93,11 @@ class BACKEND_EXPORT Op {
   DeviceContext *device_context_{nullptr};
 };
 
-template <typename T>
-class BACKEND_EXPORT OpFactory {
- public:
-  using OpCreater = std::function<std::shared_ptr<T>()>;
-  static OpFactory<T> &Get();
-  void Register(const std::string &name, const std::string &device, OpCreater &&func) {
-    MS_LOG(DEBUG) << "Reg for op " << name << " on device " << device;
-    auto ret = op_creater_.try_emplace(device, func);
-    if (!ret.second) {
-      MS_LOG(WARNING) << "Duplicate op creater for " << name << " on device " << device;
-    }
-  }
-
-  std::shared_ptr<T> Create(const std::string &name, const std::string &device);
-
-  bool IsRegistered(const std::string &device) const { return op_creater_.find(device) != op_creater_.end(); }
-
- private:
-  OpFactory() = default;
-  ~OpFactory() = default;
-  DISABLE_COPY_AND_ASSIGN(OpFactory);
-  std::map<std::string, OpCreater> op_creater_;
-};
-
-template <typename T>
+template <class T>
 class OpRegister {
  public:
-  using OpCreater = std::function<std::shared_ptr<T>()>;
-  OpRegister(const std::string &name, const std::string &device, OpCreater &&fun) {
-    OpFactory<T>::Get().Register(name, device, std::move(fun));
+  OpRegister(const std::string &name, const std::string &device, std::function<std::shared_ptr<T>(void)> &&fun) {
+    OpFactory::Get().Register<T>(name, device, std::move(fun));
   }
   ~OpRegister() = default;
 };
@@ -129,9 +111,6 @@ class OpRegister {
   });
 
 #define MS_REG_PYBOOST_OP(DEVICE, clazz) MS_REG_PYBOOST_OP_REG(DEVICE, clazz)
-
-#define CREATE_PYBOOST_OP(NAME, DEVICE) \
-  mindspore::kernel::pyboost::OpFactory<mindspore::kernel::pyboost::NAME>::Get().Create(#NAME, DEVICE);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
