@@ -425,7 +425,7 @@ void MicroInterleavedOrderControl(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  if (common::GetEnv("MS_ENABLE_FRONTEND_SCHEDULING_OPTIMIZATION") == "1") {
+  if (common::GetEnv("DISABLE_MICRO_INTERLEAVED") == "1") {
     return;
   }
   auto context = MsContext::GetInstance();
