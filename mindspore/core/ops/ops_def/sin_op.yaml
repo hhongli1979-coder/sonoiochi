@@ -1,0 +1,11 @@
+#operator sin
+sin:
+  args:
+    input:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: Sin
+  pyboost: True
