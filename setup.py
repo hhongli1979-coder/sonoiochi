@@ -18,6 +18,7 @@
 import os
 import stat
 import platform
+import sys
 
 from setuptools import setup, find_packages
 from setuptools.command.egg_info import egg_info
