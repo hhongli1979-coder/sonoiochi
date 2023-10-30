@@ -64,9 +64,9 @@ uint32_t LcmIOTypeCheck(const CpuKernelContext &ctx, int32_t *dual_types) {
   auto x1_type = x1->GetDataType();
   auto x2_type = x2->GetDataType();
   auto y_type = y->GetDataType();
-  KERNEL_CHECK_FALSE(supported_types.count(x1_type) != 0, KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), supported_types.count(x1_type) != 0, KERNEL_STATUS_PARAM_INVALID,
                      "[Lcm] input x1 data type [%s] is not supported.", DTypeStr(x1_type).c_str());
-  KERNEL_CHECK_FALSE(supported_types.count(x2_type) != 0, KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), supported_types.count(x2_type) != 0, KERNEL_STATUS_PARAM_INVALID,
                      "[Lcm] input x2 data type [%s] is not supported.", DTypeStr(x2_type).c_str());
   int32_t x1_is_i32 = static_cast<int32_t>(x1_type == DT_INT32) << 1;
   int32_t x2_is_i32 = static_cast<int32_t>(x2_type == DT_INT32);
@@ -75,17 +75,17 @@ uint32_t LcmIOTypeCheck(const CpuKernelContext &ctx, int32_t *dual_types) {
     case kInput_64_64:
     case kInput_64_32:
     case kInput_32_64:
-      KERNEL_CHECK_FALSE(y_type == DT_INT64, KERNEL_STATUS_PARAM_INVALID,
+      CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), y_type == DT_INT64, KERNEL_STATUS_PARAM_INVALID,
                          "[Lcm] output y data type [%s] is not supported.", DTypeStr(y_type).c_str());
       *dual_types = _dual_types;
       break;
     case kInput_32_32:
-      KERNEL_CHECK_FALSE(y_type == DT_INT32, KERNEL_STATUS_PARAM_INVALID,
+      CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), y_type == DT_INT32, KERNEL_STATUS_PARAM_INVALID,
                          "[Lcm] output y data type [%s] is not supported.", DTypeStr(y_type).c_str());
       *dual_types = _dual_types;
       break;
     default:
-      KERNEL_LOG_ERROR("[Lcm] input data type tuple is not supported.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[Lcm] input data type tuple is not supported.");
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -112,12 +112,12 @@ uint32_t LcmElewiseCompute(const CpuKernelContext &ctx, const T1 *x1_ptr, const 
       max_core_num = data_num;
     }
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("[Lcm] max_core_num is 0, please check the cpu num.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[Lcm] max_core_num is 0, please check the cpu num.");
       return KERNEL_STATUS_PARAM_INVALID;
     }
     uint32_t ret = CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, lcm_shard);
     if (ret != KERNEL_STATUS_OK) {
-      KERNEL_LOG_ERROR("[Lcm] Lcm Compute failed.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[Lcm] Lcm Compute failed.");
       return ret;
     }
   } else {
@@ -141,16 +141,16 @@ uint32_t LcmCompute(const CpuKernelContext &ctx) {
   if (bcast.IsValid()) {
     return LcmElewiseCompute<T1, T2, T3>(ctx, x1_ptr, x2_ptr, y_ptr, bcast);
   } else {
-    KERNEL_LOG_ERROR("[Lcm] broadcast failed.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[Lcm] broadcast failed.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
 }
 
 uint32_t LcmCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kLcmInputNum, kLcmOutputNum), "[Lcm] check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kLcmInputNum, kLcmOutputNum), "[Lcm] check input and output number failed.");
   int32_t dual_types = static_cast<int32_t>(-1);
-  KERNEL_HANDLE_ERROR(LcmIOTypeCheck(ctx, &dual_types), "[Lcm] check data type failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), LcmIOTypeCheck(ctx, &dual_types), "[Lcm] check data type failed.");
   switch (dual_types) {
     case kInput_64_64:
       return LcmCompute<int64_t, int64_t, int64_t>(ctx);
@@ -165,7 +165,7 @@ uint32_t LcmCpuKernel::Compute(CpuKernelContext &ctx) {
       return LcmCompute<int32_t, int32_t, int32_t>(ctx);
       break;
     default:
-      KERNEL_LOG_ERROR("[Lcm] input data type tuple is not supported.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[Lcm] input data type tuple is not supported.");
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;

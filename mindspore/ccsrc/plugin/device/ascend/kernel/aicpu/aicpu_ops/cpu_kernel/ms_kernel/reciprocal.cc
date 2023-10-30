@@ -36,14 +36,14 @@ namespace aicpu {
 uint32_t ReciprocalCpuKernel::Compute(CpuKernelContext &ctx) {
   Tensor *x = ctx.Input(0);
   Tensor *y = ctx.Output(0);
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kReciprocalOutputNum, kReciprocalInputNum), "Check Reciprocal params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kReciprocalOutputNum, kReciprocalInputNum), "Check Reciprocal params failed.");
   if (x->GetDataType() != y->GetDataType()) {
-    KERNEL_LOG_ERROR("The data type of the input [%s] need be the same as the output [%s]",
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "The data type of the input [%s] need be the same as the output [%s]",
                      DTypeStr(x->GetDataType()).c_str(), DTypeStr(y->GetDataType()).c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (x->GetDataSize() != y->GetDataSize()) {
-    KERNEL_LOG_ERROR(
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), 
       "The data size of the input [%llu] need be the same as the output "
       "[%llu]",
       x->GetDataSize(), y->GetDataSize());
@@ -71,7 +71,7 @@ uint32_t ReciprocalCpuKernel::Compute(CpuKernelContext &ctx) {
       res = ReciprocalComputeComplex<std::complex<double>>(x, y, data_num, ctx);
       break;
     default:
-      KERNEL_LOG_ERROR("Reciprocal kernel data type [%s] not support", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Reciprocal kernel data type [%s] not support", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   if (res != KERNEL_STATUS_OK) {
@@ -87,7 +87,7 @@ uint32_t ReciprocalCpuKernel::ReciprocalCompute(Tensor *x, Tensor *y, uint64_t d
   if (data_num <= kParallelDataNums) {
     for (size_t i = 0; i < data_num; i++) {
       if (input_x[i] == static_cast<T>(0)) {
-        KERNEL_LOG_ERROR("Reciprocal kernel input[%d] cannot be 0", i);
+        CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Reciprocal kernel input[%d] cannot be 0", i);
         return KERNEL_STATUS_INNER_ERROR;
       }
       output_y[i] = static_cast<T>(1) / (input_x[i]);
@@ -102,7 +102,7 @@ uint32_t ReciprocalCpuKernel::ReciprocalCompute(Tensor *x, Tensor *y, uint64_t d
     auto shared_reciprocal = [&](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
         if (input_x[i] == static_cast<T>(0)) {
-          KERNEL_LOG_ERROR("Reciprocal kernel input[%d] cannot be 0", i);
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Reciprocal kernel input[%d] cannot be 0", i);
           return KERNEL_STATUS_INNER_ERROR;
         }
         output_y[i] = static_cast<T>(1) / (input_x[i]);
@@ -110,14 +110,14 @@ uint32_t ReciprocalCpuKernel::ReciprocalCompute(Tensor *x, Tensor *y, uint64_t d
       return KERNEL_STATUS_OK;
     };
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0.");
     }
     uint32_t ret = CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shared_reciprocal);
     if (ret != KERNEL_STATUS_OK) {
-      KERNEL_LOG_ERROR("CpuKernelUtils::ParallelFor failed");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "CpuKernelUtils::ParallelFor failed");
       return KERNEL_STATUS_INNER_ERROR;
     }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shared_reciprocal),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shared_reciprocal),
                         "Reciprocal Compute failed.");
   }
   return KERNEL_STATUS_OK;
@@ -145,14 +145,14 @@ uint32_t ReciprocalCpuKernel::ReciprocalComputeComplex(Tensor *x, Tensor *y, uin
       }
     };
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0.");
     }
     uint32_t ret = CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shared_reciprocal);
     if (ret != KERNEL_STATUS_OK) {
-      KERNEL_LOG_ERROR("CpuKernelUtils::ParallelFor failed");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "CpuKernelUtils::ParallelFor failed");
       return KERNEL_STATUS_INNER_ERROR;
     }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shared_reciprocal),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shared_reciprocal),
                         "Reciprocal Compute failed.");
   }
   return KERNEL_STATUS_OK;

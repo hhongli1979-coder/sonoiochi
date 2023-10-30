@@ -36,7 +36,7 @@ constexpr int64_t kParallelDataNums = 1 * 1024;
   case (DTYPE): {                                               \
     uint32_t result = MatrixInverseCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                           \
-      KERNEL_LOG_ERROR("MatrixInverse kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "MatrixInverse kernel compute failed."); \
       return result;                                            \
     }                                                           \
     break;                                                      \
@@ -46,7 +46,7 @@ constexpr int64_t kParallelDataNums = 1 * 1024;
 namespace aicpu {
 uint32_t MatrixInverseCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "MatrixInverse check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "MatrixInverse check input and output number failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     MATRIXINVERSE_COMPUTE_CASE(DT_FLOAT, float, ctx)
@@ -54,7 +54,7 @@ uint32_t MatrixInverseCpuKernel::Compute(CpuKernelContext &ctx) {
     MATRIXINVERSE_COMPUTE_CASE(DT_COMPLEX64, std::complex<float>, ctx)
     MATRIXINVERSE_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>, ctx)
     default:
-      KERNEL_LOG_ERROR("MatrixInverse kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "MatrixInverse kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -70,7 +70,7 @@ uint32_t MatrixInverseCpuKernel::MatrixInverseCompute(const CpuKernelContext &ct
   auto shape = input->GetTensorShape();
   uint64_t data_size = input->GetDataSize();
   std::vector<int64_t> dims = shape->GetDimSizes();
-  KERNEL_CHECK_FALSE((dims.size() >= 2 && (*(dims.end() - 1) == *(dims.end() - 2))), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (dims.size() >= 2 && (*(dims.end() - 1) == *(dims.end() - 2))), KERNEL_STATUS_PARAM_INVALID,
                      "Input Shape is wrong");
   auto last_dimsize = *(dims.end() - 1);
   // Output length
@@ -119,7 +119,7 @@ uint32_t MatrixInverseCpuKernel::MatrixInverseCompute(const CpuKernelContext &ct
         eigen_output = lu.inverse();
       }
     };
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, matrix_num, matrix_num / max_core_num, sharedcompute),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, matrix_num, matrix_num / max_core_num, sharedcompute),
                         "Compute failed.");
   }
   return KERNEL_STATUS_OK;

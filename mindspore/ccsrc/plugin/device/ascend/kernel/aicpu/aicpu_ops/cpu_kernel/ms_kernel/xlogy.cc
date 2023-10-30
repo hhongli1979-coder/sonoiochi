@@ -34,7 +34,7 @@ const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
   case (DTYPE): {                                       \
     uint32_t result = XlogyCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                   \
-      KERNEL_LOG_ERROR("Xlogy kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Xlogy kernel compute failed."); \
       return result;                                    \
     }                                                   \
     break;                                              \
@@ -43,16 +43,16 @@ const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
 
 namespace aicpu {
 uint32_t XlogyCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kXlogy);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kXlogy);
   BCalcInfo calc_info;
-  KERNEL_HANDLE_ERROR(XlogyParamCheck(ctx), "Xlogy check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), XlogyParamCheck(ctx), "Xlogy check params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     XLOGY_COMPUTE_CASE(DT_FLOAT16, Eigen::half, ctx)
     XLOGY_COMPUTE_CASE(DT_FLOAT, float, ctx)
     XLOGY_COMPUTE_CASE(DT_DOUBLE, double, ctx)
     default:
-      KERNEL_LOG_ERROR("Xlogy kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Xlogy kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -65,11 +65,11 @@ uint32_t XlogyCpuKernel::XlogyParamCheck(CpuKernelContext &ctx) {
   Tensor *output = ctx.Output(0);
   DataType input0_type = input_0->GetDataType();
   DataType input1_type = input_1->GetDataType();
-  KERNEL_CHECK_FALSE((input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of input0 [%s] need be same with "
                      "input1 [%s].",
                      DTypeStr(input0_type).c_str(), DTypeStr(input1_type).c_str())
-  KERNEL_LOG_DEBUG(
+  CUST_KERNEL_LOG_DEBUG(ctx.GetWorkspaceInfo(), 
     "XlogyCpuKernel[%s], input0: size[%llu];"
     "input1: size[%llu], output: size[%llu].",
     ctx.GetOpType().c_str(), input_0->GetDataSize(), input_1->GetDataSize(), output->GetDataSize());
@@ -78,7 +78,7 @@ uint32_t XlogyCpuKernel::XlogyParamCheck(CpuKernelContext &ctx) {
 }
 
 template <typename T>
-uint32_t XlogyCpuKernel::SpecialCompute(BcastShapeType type, int64_t start, int64_t end, const T *input1,
+uint32_t XlogyCpuKernel::SpecialCompute(const CpuKernelContext &ctx, BcastShapeType type, int64_t start, int64_t end, const T *input1,
                                         const T *input2, T *output) {
   auto zero = T(0);
   switch (type) {
@@ -122,7 +122,7 @@ uint32_t XlogyCpuKernel::SpecialCompute(BcastShapeType type, int64_t start, int6
       }
       break;
     default:
-      KERNEL_LOG_WARN("Invalid type [%d]", static_cast<int32_t>(type));
+      CUST_KERNEL_LOG_WARN(ctx.GetWorkspaceInfo(), "Invalid type [%d]", static_cast<int32_t>(type));
       break;
   }
   return KERNEL_STATUS_OK;
@@ -145,14 +145,14 @@ uint32_t XlogyCpuKernel::NoBcastCompute(CpuKernelContext &ctx) {
     if (data_num <= kParallelDataNumSameShapeMid) {
       max_core_num = std::min(max_core_num, 4U);  // up to 4 cpu cores
     }
-    auto sharder_div = [&](int64_t start, int64_t end) { SpecialCompute<T>(type, start, end, in0, in1, out); };
+    auto sharder_div = [&](int64_t start, int64_t end) { SpecialCompute<T>(ctx, type, start, end, in0, in1, out); };
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0.");
     }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_div),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_div),
                         "Xlogy Compute failed.");
   } else {
-    SpecialCompute<T>(type, 0, data_num, in0, in1, out);
+    SpecialCompute<T>(ctx, type, 0, data_num, in0, in1, out);
   }
   return KERNEL_STATUS_OK;
 }
@@ -178,9 +178,9 @@ uint32_t XlogyCpuKernel::BcastCompute(CpuKernelContext &ctx, Bcast &bcast) {
       }
     };
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0.");
     }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_div),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_div),
                         "Xlogy Compute failed.");
   } else {
     for (int64_t i = 0; i < data_num; ++i) {
@@ -205,7 +205,7 @@ uint32_t XlogyCpuKernel::XlogyCompute(CpuKernelContext &ctx) {
   } else {
     Bcast bcast(input0_shape, input1_shape);
     if (!bcast.IsValid()) {
-      KERNEL_LOG_ERROR("[%s] broadcast failed.", ctx.GetOpType().c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[%s] broadcast failed.", ctx.GetOpType().c_str());
       return KERNEL_STATUS_PARAM_INVALID;
     }
     return BcastCompute<T>(ctx, bcast);

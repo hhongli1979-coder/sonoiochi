@@ -47,7 +47,7 @@ uint32_t RandomShuffleKernel::ScalarShuffle() {
   auto ret =
     memcpy_s(reinterpret_cast<void *>(io_addrs_[3]), input_size, reinterpret_cast<void *>(io_addrs_[0]), input_size);
   if (ret != EOK) {
-    AICPU_LOGE("memcpy_s() failed: %d.", ret);
+    CUST_AICPU_LOGE(workspace_info_, "memcpy_s() failed: %d.", ret);
     return kAicpuKernelStateInternalError;
   }
 
@@ -69,7 +69,7 @@ uint32_t RandomShuffleKernel::TensorShuffle() {
     auto input_offset = reinterpret_cast<uint8_t *>(io_addrs_[0]) + permutation[i] * size;
     auto ret = memcpy_s(reinterpret_cast<void *>(output_offset), size, reinterpret_cast<void *>(input_offset), size);
     if (ret != EOK) {
-      AICPU_LOGE("memcpy_s() failed: %d.", ret);
+      CUST_AICPU_LOGE(workspace_info_, "memcpy_s() failed: %d.", ret);
       return kAicpuKernelStateInternalError;
     }
   }
@@ -84,7 +84,7 @@ uint32_t RandomShuffleKernel::ParseKernelParam() {
 
   const size_t &num_input = node_def_.inputs_size();
   if (num_input != 3) {
-    AICPU_LOGE("For RandomShuffle: input num should be 3.");
+    CUST_AICPU_LOGE(workspace_info_, "For RandomShuffle: input num should be 3.");
     return kAicpuKernelStateInvalid;
   }
 
@@ -114,7 +114,7 @@ uint32_t RandomShuffleKernel::DoCompute() {
     auto ret = memcpy_s(reinterpret_cast<void *>(io_addrs_[3]), size_in_bytes, reinterpret_cast<void *>(io_addrs_[0]),
                         size_in_bytes);
     if (ret != EOK) {
-      AICPU_LOGE("memcpy_s() failed: %d.", ret);
+      CUST_AICPU_LOGE(workspace_info_, "memcpy_s() failed: %d.", ret);
       return kAicpuKernelStateInternalError;
     }
   }

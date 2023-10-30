@@ -36,7 +36,7 @@ const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
   case (DTYPE): {                                            \
     uint32_t result = LessEqualCompute<TYPE>(CTX);           \
     if (result != KERNEL_STATUS_OK) {                        \
-      KERNEL_LOG_ERROR("Less Equal kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Less Equal kernel compute failed."); \
       return result;                                         \
     }                                                        \
     break;                                                   \
@@ -46,8 +46,8 @@ const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
 namespace aicpu {
 uint32_t LessEqualCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Less Equal check input and output number failed.");
-  KERNEL_HANDLE_ERROR(LessEqualParamCheck(ctx), "Less Equal check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "Less Equal check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), LessEqualParamCheck(ctx), "Less Equal check params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     LESS_EQUAL_COMPUTE_CASE(DT_INT8, int8_t, ctx)
@@ -62,7 +62,7 @@ uint32_t LessEqualCpuKernel::Compute(CpuKernelContext &ctx) {
     LESS_EQUAL_COMPUTE_CASE(DT_FLOAT, float, ctx)
     LESS_EQUAL_COMPUTE_CASE(DT_DOUBLE, double, ctx)
     default:
-      KERNEL_LOG_ERROR("Less Equal kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Less Equal kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -76,11 +76,11 @@ uint32_t LessEqualCpuKernel::LessEqualParamCheck(CpuKernelContext &ctx) {
   Tensor *output = ctx.Output(0);
   DataType input0_type = input_0->GetDataType();
   DataType input1_type = input_1->GetDataType();
-  KERNEL_CHECK_FALSE((input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of input0 [%s] need be same with "
                      "input1 [%s].",
                      DTypeStr(input0_type).c_str(), DTypeStr(input1_type).c_str())
-  KERNEL_LOG_DEBUG(
+  CUST_KERNEL_LOG_DEBUG(ctx.GetWorkspaceInfo(), 
     "LessEqualCpuKernel[%s], input0: size[%llu];"
     "input1: size[%llu], output: size[%llu].",
     ctx.GetOpType().c_str(), input_0->GetDataSize(), input_1->GetDataSize(), output->GetDataSize());
@@ -94,7 +94,7 @@ uint32_t LessEqualCpuKernel::LessEqualParamCheck(CpuKernelContext &ctx) {
 // 3. input2 is a 1D tensor with only one element or input2 is scalar
 // 4. the shapes of input1 and input2 are different
 template <typename T>
-void LessEqualCpuKernel::SpecialCompute(BcastShapeType type, int64_t start, int64_t end, const T *input1,
+void LessEqualCpuKernel::SpecialCompute(const CpuKernelContext &ctx, BcastShapeType type, int64_t start, int64_t end, const T *input1,
                                         const T *input2, bool *output) {
   switch (type) {
     case BcastShapeType::SAME_SHAPE:
@@ -113,7 +113,7 @@ void LessEqualCpuKernel::SpecialCompute(BcastShapeType type, int64_t start, int6
       }
       break;
     default:
-      KERNEL_LOG_WARN("Invalid type [%d]", static_cast<int32_t>(type));
+      CUST_KERNEL_LOG_WARN(ctx.GetWorkspaceInfo(), "Invalid type [%d]", static_cast<int32_t>(type));
       break;
   }
 }
@@ -142,16 +142,16 @@ uint32_t LessEqualCpuKernel::NoBcastCompute(const CpuKernelContext &ctx) {
       max_core_num = data_num;
     }
 
-    auto sharder_less = [&](int64_t start, int64_t end) { SpecialCompute<T>(type, start, end, in0, in1, out); };
+    auto sharder_less = [&](int64_t start, int64_t end) { SpecialCompute<T>(ctx, type, start, end, in0, in1, out); };
 
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num can not be zero");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num can not be zero");
     } else {
-      KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_less),
+      CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_less),
                           "Less Equal Compute failed.");
     }
   } else {
-    SpecialCompute<T>(type, 0, data_num, in0, in1, out);
+    SpecialCompute<T>(ctx, type, 0, data_num, in0, in1, out);
   }
 
   return KERNEL_STATUS_OK;
@@ -182,9 +182,9 @@ uint32_t LessEqualCpuKernel::BcastCompute(const CpuKernelContext &ctx, const Bca
     };
 
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num can not be zero");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num can not be zero");
     } else {
-      KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_less),
+      CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_less),
                           "Less Equal Compute failed.");
     }
   } else {
@@ -211,7 +211,7 @@ uint32_t LessEqualCpuKernel::LessEqualCompute(const CpuKernelContext &ctx) {
   } else {
     Bcast bcast(input0_shape, input1_shape);
     if (!bcast.IsValid()) {
-      KERNEL_LOG_ERROR("[%s] broadcast failed.", ctx.GetOpType().c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[%s] broadcast failed.", ctx.GetOpType().c_str());
       return KERNEL_STATUS_PARAM_INVALID;
     }
 

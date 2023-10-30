@@ -41,9 +41,9 @@ constexpr int32_t kRank = 2;
 namespace aicpu {
 uint32_t SparseToDenseCpuKernel::SparseToDense(const CpuKernelContext &ctx, SparseTensor *st, const Tensor *indices,
                                                Tensor *output) {
-  KERNEL_LOG_INFO("Start to execute SparseToDense");
+  CUST_KERNEL_LOG_INFO(ctx.GetWorkspaceInfo(), "Start to execute SparseToDense");
   if (indices == nullptr || output == nullptr) {
-    KERNEL_LOG_ERROR("Indices or output tensor is nullptr.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Indices or output tensor is nullptr.");
     return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
   }
 
@@ -70,13 +70,13 @@ uint32_t SparseToDenseCpuKernel::SparseToDense(const CpuKernelContext &ctx, Spar
     case DT_DOUBLE:
       return EigenSparseToDense<double>(ctx, st, indices, output);
     default:
-      KERNEL_LOG_ERROR("Sparse to dense can't support this data type [%d].", static_cast<int32_t>(dt));
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Sparse to dense can't support this data type [%d].", static_cast<int32_t>(dt));
       return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
   }
 }
 
 KernelStatus SparseToDenseCpuKernel::ValidParam(const CpuKernelContext &ctx) {
-  KERNEL_LOG_INFO("Start to execute ValidParam");
+  CUST_KERNEL_LOG_INFO(ctx.GetWorkspaceInfo(), "Start to execute ValidParam");
   // valid input and output nullptr
   Tensor *indices_tensor = ctx.Input(0);
   Tensor *shape_tensor = ctx.Input(1);
@@ -86,7 +86,7 @@ KernelStatus SparseToDenseCpuKernel::ValidParam(const CpuKernelContext &ctx) {
   bool validNull = ((output_tensor == nullptr) || default_value_tensor == nullptr || (sparse_values == nullptr) ||
                     (indices_tensor == nullptr) || (shape_tensor == nullptr));
   if (validNull) {
-    KERNEL_LOG_ERROR("Got input or output param is nullptr.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Got input or output param is nullptr.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -98,13 +98,13 @@ KernelStatus SparseToDenseCpuKernel::ValidParam(const CpuKernelContext &ctx) {
   bool validShapeNull = ((default_value_shape == nullptr) || values_shape == nullptr || (output_shape == nullptr) ||
                          (indices_shape == nullptr));
   if (validShapeNull) {
-    KERNEL_LOG_ERROR("Got input shape is nullptr.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Got input shape is nullptr.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
 
   // sparse_indices
   if (indices_shape->GetDims() > kRank) {
-    KERNEL_LOG_ERROR(
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), 
       "Sparse_indices should be a scalar, vector, or matrix, got dim "
       "size [%d].",
       indices_shape->GetDims());
@@ -115,11 +115,11 @@ KernelStatus SparseToDenseCpuKernel::ValidParam(const CpuKernelContext &ctx) {
 
   // output_shape
   if (output_shape->GetDims() != 1) {
-    KERNEL_LOG_ERROR("Output_shape should be a vector, and got dim size [%d].", output_shape->GetDims());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Output_shape should be a vector, and got dim size [%d].", output_shape->GetDims());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (shape_tensor->NumElements() != dims_num) {
-    KERNEL_LOG_ERROR("Output_shape has incorrect number of elements [%lld], should be [%lld]",
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Output_shape has incorrect number of elements [%lld], should be [%lld]",
                      shape_tensor->NumElements(), dims_num);
     return KERNEL_STATUS_PARAM_INVALID;
   }
@@ -130,7 +130,7 @@ KernelStatus SparseToDenseCpuKernel::ValidParam(const CpuKernelContext &ctx) {
   bool validIndiceType = ((IndiceType != DT_INT32) && (IndiceType != DT_INT64));
   bool validShapeType = ((outShapeType != DT_INT32) && (outShapeType != DT_INT64));
   if (validShapeType || validIndiceType) {
-    KERNEL_LOG_ERROR(
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), 
       "Valid indice or output shape data type failed, indiceType [%d], "
       "shapeType [%d].",
       static_cast<int>(IndiceType), static_cast<int>(outShapeType));
@@ -140,21 +140,21 @@ KernelStatus SparseToDenseCpuKernel::ValidParam(const CpuKernelContext &ctx) {
   // sparse_values
   int32_t values_dims_size = values_shape->GetDims();
   if ((values_dims_size != 0) && (values_dims_size != 1)) {
-    KERNEL_LOG_ERROR("Values_shape should be a scalar or a vector, got dim size [%d].", values_shape->GetDims());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Values_shape should be a scalar or a vector, got dim size [%d].", values_shape->GetDims());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if ((values_dims_size == 1) && (sparse_values->NumElements() != elems_num)) {
-    KERNEL_LOG_ERROR("Values_shape has incorrect number of elements [%lld], should be [%lld]",
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Values_shape has incorrect number of elements [%lld], should be [%lld]",
                      sparse_values->NumElements(), elems_num);
     return KERNEL_STATUS_PARAM_INVALID;
   }
 
   // default_value
   if (default_value_shape->GetDims() != 0 && default_value_tensor->NumElements() != 1) {
-    KERNEL_LOG_ERROR("Default_value should be a scalar, and got dim size [%d].", default_value_shape->GetDims());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Default_value should be a scalar, and got dim size [%d].", default_value_shape->GetDims());
     return KERNEL_STATUS_PARAM_INVALID;
   }
-  KERNEL_LOG_INFO("Execute ValidParam end.");
+  CUST_KERNEL_LOG_INFO(ctx.GetWorkspaceInfo(), "Execute ValidParam end.");
   return KERNEL_STATUS_OK;
 }
 
@@ -198,7 +198,7 @@ uint32_t SparseToDenseCpuKernel::SetDefaultValue(const CpuKernelContext &ctx, co
                                                  const Tensor *output_tensor, int64_t output_size) {
   auto type_size = GetSizeByDataType(static_cast<DataType>(output_tensor->GetDataType()));
   if (type_size < 1) {
-    KERNEL_LOG_ERROR("Don't support output tensor types");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Don't support output tensor types");
     return KERNEL_STATUS_PARAM_INVALID;
   }
   char *default_value_addr = reinterpret_cast<char *>(default_value_tensor->GetData());
@@ -233,20 +233,20 @@ uint32_t SparseToDenseCpuKernel::SetDefaultValue(const CpuKernelContext &ctx, co
 }
 uint32_t SparseToDenseCpuKernel::Compute(CpuKernelContext &ctx) {
   if (ValidParam(ctx) != KERNEL_STATUS_OK) {
-    KERNEL_LOG_ERROR("Valid sparse to dense param error.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Valid sparse to dense param error.");
     return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
   }
   Tensor *indices_tensor = ctx.Input(kInput0);
-  KERNEL_CHECK_NULLPTR(indices_tensor, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID), "Indices_tensor is null")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), indices_tensor, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID), "Indices_tensor is null")
   Tensor *shape_tensor = ctx.Input(kInput1);
-  KERNEL_CHECK_NULLPTR(shape_tensor, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID), "Shape_tensor is null")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), shape_tensor, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID), "Shape_tensor is null")
   Tensor *sparse_values = ctx.Input(kInput2);
-  KERNEL_CHECK_NULLPTR(sparse_values, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID), "Sparse_values is null")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), sparse_values, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID), "Sparse_values is null")
   Tensor *default_value_tensor = ctx.Input(kInput3);
-  KERNEL_CHECK_NULLPTR(default_value_tensor, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID),
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), default_value_tensor, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID),
                        "Default_value_tensor is null")
   Tensor *output_tensor = ctx.Output(kOutput0);
-  KERNEL_CHECK_NULLPTR(output_tensor, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID), "Output_tensor is null")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), output_tensor, static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID), "Output_tensor is null")
 
   auto output_shape = shape_tensor->GetTensorShape();
   std::vector<int64_t> dense_shape;
@@ -270,29 +270,29 @@ uint32_t SparseToDenseCpuKernel::Compute(CpuKernelContext &ctx) {
   SparseTensor st;
   if (st.CreateSparseTensor(indices_tensor, sparse_values, dense_shape, order) !=
       static_cast<uint32_t>(KERNEL_STATUS_OK)) {
-    KERNEL_LOG_ERROR("Create sparse tensor failed.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Create sparse tensor failed.");
     return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
   }
   AttrValue *validate_indices = ctx.GetAttr("validate_indices");
   if (validate_indices == nullptr) {
-    KERNEL_LOG_ERROR("Get attr:validate_indices failed.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Get attr:validate_indices failed.");
     return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
   }
   if (validate_indices->GetBool()) {
     if (st.IndicesValid(ctx) != static_cast<uint32_t>(KERNEL_STATUS_OK)) {
-      KERNEL_LOG_ERROR("Indices is valid.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Indices is valid.");
       return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
     }
   }
 
   if (SetDefaultValue(ctx, default_value_tensor, output_tensor, output_size) !=
       static_cast<uint32_t>(KERNEL_STATUS_OK)) {
-    KERNEL_LOG_ERROR("Sparse_to_dense set default value failed.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Sparse_to_dense set default value failed.");
     return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
   }
 
   if (SparseToDense(ctx, &st, indices_tensor, output_tensor) != static_cast<uint32_t>(KERNEL_STATUS_OK)) {
-    KERNEL_LOG_ERROR("Sparse_to_dense execute failed.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Sparse_to_dense execute failed.");
     return static_cast<uint32_t>(KERNEL_STATUS_PARAM_INVALID);
   }
   return static_cast<uint32_t>(KERNEL_STATUS_OK);

@@ -40,7 +40,7 @@ const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
   case (DTYPE): {                                          \
     uint32_t result = SqrtGradCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                      \
-      KERNEL_LOG_ERROR("SqrtGrad kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "SqrtGrad kernel compute failed."); \
       return result;                                       \
     }                                                      \
     break;                                                 \
@@ -50,7 +50,7 @@ const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
   case (DTYPE): {                                          \
     uint32_t result = SqrtGradComputeComplex<TYPE>(CTX);   \
     if (result != KERNEL_STATUS_OK) {                      \
-      KERNEL_LOG_ERROR("SqrtGrad kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "SqrtGrad kernel compute failed."); \
       return result;                                       \
     }                                                      \
     break;                                                 \
@@ -60,8 +60,8 @@ const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
 namespace aicpu {
 uint32_t SqrtGradCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kSqrtGrad);
-  KERNEL_HANDLE_ERROR(SqrtGradParamCheck(ctx), "[%s] check params failed.", kSqrtGrad);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kSqrtGrad);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), SqrtGradParamCheck(ctx), "[%s] check params failed.", kSqrtGrad);
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     SQRTGRAD_COMPUTE_COMPLEX_CASE(DT_COMPLEX64, std::complex<float>, ctx)
@@ -71,7 +71,7 @@ uint32_t SqrtGradCpuKernel::Compute(CpuKernelContext &ctx) {
     SQRTGRAD_COMPUTE_CASE(DT_DOUBLE, double, ctx)
 
     default:
-      KERNEL_LOG_ERROR("SqrtGrad kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "SqrtGrad kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -86,11 +86,11 @@ uint32_t SqrtGradCpuKernel::SqrtGradParamCheck(const CpuKernelContext &ctx) {
 
   DataType input0_type = input_0->GetDataType();
   DataType input1_type = input_1->GetDataType();
-  KERNEL_CHECK_FALSE((input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of input0 [%s] need be same with "
                      "input1 [%s].",
                      DTypeStr(input0_type).c_str(), DTypeStr(input1_type).c_str())
-  KERNEL_LOG_DEBUG(
+  CUST_KERNEL_LOG_DEBUG(ctx.GetWorkspaceInfo(), 
     "SqrtGradCpuKernel[%s], input0: size[%llu];"
     "input1: size[%llu], output: size[%llu].",
     ctx.GetOpType().c_str(), input_0->GetDataSize(), input_1->GetDataSize(), output->GetDataSize());
@@ -106,7 +106,7 @@ special compute is used in the following situations.
 4. the shapes of input1 and input2 are different
 */
 template <typename T>
-void SqrtGradCpuKernel::SpecialCompute(int64_t start, int64_t end, T *input1, T *input2, T *output) {
+void SqrtGradCpuKernel::SpecialCompute(const CpuKernelContext &ctx, int64_t start, int64_t end, T *input1, T *input2, T *output) {
   int flag = 0;
   for (int64_t i = start; i < end; ++i) {
     if (*(input2 + i) == static_cast<T>(0)) {
@@ -118,11 +118,11 @@ void SqrtGradCpuKernel::SpecialCompute(int64_t start, int64_t end, T *input1, T 
     *(output + i) = *(input2 + i) * static_cast<T>(0.5) / *(input1 + i);
   }
 
-  if (flag == 1) KERNEL_LOG_WARN("divide by zero encountered");
+  if (flag == 1) CUST_KERNEL_LOG_WARN(ctx.GetWorkspaceInfo(), "divide by zero encountered");
 }
 
 template <typename T>
-void SqrtGradCpuKernel::SpecialComputeComplex(int64_t start, int64_t end, T *input1, T *input2, T *output) {
+void SqrtGradCpuKernel::SpecialComputeComplex(const CpuKernelContext &ctx, int64_t start, int64_t end, T *input1, T *input2, T *output) {
   int flag = 0;
   for (int64_t i = start; i < end; ++i) {
     if (*(input2 + i) == static_cast<T>(0)) {
@@ -140,7 +140,7 @@ void SqrtGradCpuKernel::SpecialComputeComplex(int64_t start, int64_t end, T *inp
       *(output + i) = *(input2 + i) * static_cast<T>(0.5) / in1_conj;
     }
   }
-  if (flag == 1) KERNEL_LOG_WARN("divide by zero encountered");
+  if (flag == 1) CUST_KERNEL_LOG_WARN(ctx.GetWorkspaceInfo(), "divide by zero encountered");
 }
 
 template <typename T>
@@ -163,12 +163,12 @@ uint32_t SqrtGradCpuKernel::NoBcastCompute(const CpuKernelContext &ctx) {
       max_core_num = data_num;
     }
 
-    auto sharder_sqrtgrad = [&](size_t start, size_t end) { SpecialCompute<T>(0, data_num, in0, in1, out); };
+    auto sharder_sqrtgrad = [&](size_t start, size_t end) { SpecialCompute<T>(ctx, 0, data_num, in0, in1, out); };
 
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_sqrtgrad),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_sqrtgrad),
                         "SqrtGrad Compute failed.");
   } else {
-    SpecialCompute<T>(0, data_num, in0, in1, out);
+    SpecialCompute<T>(ctx, 0, data_num, in0, in1, out);
   }
   return KERNEL_STATUS_OK;
 }
@@ -193,12 +193,12 @@ uint32_t SqrtGradCpuKernel::NoBcastComputeComplex(const CpuKernelContext &ctx) {
       max_core_num = data_num;
     }
 
-    auto sharder_sqrtgrad = [&](size_t start, size_t end) { SpecialComputeComplex<T>(0, data_num, in0, in1, out); };
+    auto sharder_sqrtgrad = [&](size_t start, size_t end) { SpecialComputeComplex<T>(ctx, 0, data_num, in0, in1, out); };
 
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_sqrtgrad),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_sqrtgrad),
                         "SqrtGrad Compute failed.");
   } else {
-    SpecialComputeComplex<T>(0, data_num, in0, in1, out);
+    SpecialComputeComplex<T>(ctx, 0, data_num, in0, in1, out);
   }
   return KERNEL_STATUS_OK;
 }
@@ -212,7 +212,7 @@ uint32_t SqrtGradCpuKernel::SqrtGradCompute(const CpuKernelContext &ctx) {
   int64_t input1_elements_nums = input1_tensor->NumElements();
 
   if (input0_elements_nums != input1_elements_nums) {
-    KERNEL_LOG_WARN("Invalid element numbers, got[%d] and [%d]", static_cast<int32_t>(input0_elements_nums),
+    CUST_KERNEL_LOG_WARN(ctx.GetWorkspaceInfo(), "Invalid element numbers, got[%d] and [%d]", static_cast<int32_t>(input0_elements_nums),
                     static_cast<int32_t>(input1_elements_nums));
     return KERNEL_STATUS_PARAM_INVALID;
   } else {
@@ -230,7 +230,7 @@ uint32_t SqrtGradCpuKernel::SqrtGradComputeComplex(const CpuKernelContext &ctx) 
   int64_t input1_elements_nums = input1_tensor->NumElements();
 
   if (input0_elements_nums != input1_elements_nums) {
-    KERNEL_LOG_WARN("Invalid element numbers, got[%d] and [%d]", static_cast<int32_t>(input0_elements_nums),
+    CUST_KERNEL_LOG_WARN(ctx.GetWorkspaceInfo(), "Invalid element numbers, got[%d] and [%d]", static_cast<int32_t>(input0_elements_nums),
                     static_cast<int32_t>(input1_elements_nums));
     return KERNEL_STATUS_PARAM_INVALID;
   } else {

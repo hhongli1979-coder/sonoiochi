@@ -37,7 +37,7 @@ const std::uint64_t kFloatSize = 4;
 namespace aicpu {
 namespace detail {
 template <typename T>
-inline void AdjustContrastv2(T *image, T *image_out, std::float_t contrast_factor, std::int64_t channel_count,
+inline void AdjustContrastv2(const CpuKernelContext &ctx, T *image, T *image_out, std::float_t contrast_factor, std::int64_t channel_count,
                              std::int64_t per_batch_elements) {
   for (std::int64_t j = 0; j < channel_count; j++) {
     std::float_t sum{0.0f};
@@ -45,7 +45,7 @@ inline void AdjustContrastv2(T *image, T *image_out, std::float_t contrast_facto
       sum += static_cast<std::float_t>(image[i + j]);
     }
     if (per_batch_elements == 0 || channel_count == 0) {
-      KERNEL_LOG_ERROR("per_batch_elements or channel_count is 0.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "per_batch_elements or channel_count is 0.");
       return;
     }
     std::float_t mean{sum / (per_batch_elements / channel_count)};
@@ -78,7 +78,7 @@ inline std::uint32_t ComputeAdjustContrastv2Kernel(const CpuKernelContext &ctx) 
   std::int64_t per_unit_size{total / std::min(std::max(1L, cores - 2L), total)};
   return ParallelForAdjustContrastv2(ctx, total, per_unit_size, [&](std::int64_t begin, std::int64_t end) {
     for (std::int64_t i = begin; i < end; i++) {
-      AdjustContrastv2(&(input[i * per_batch_elements]), &(output[i * per_batch_elements]), contrast_factor[0],
+      AdjustContrastv2(ctx, &(input[i * per_batch_elements]), &(output[i * per_batch_elements]), contrast_factor[0],
                        x_dim_sizes[n - 1], per_batch_elements);
     }
   });
@@ -88,31 +88,31 @@ template <typename T>
 inline std::uint32_t ComputeAdjustContrastv2(const CpuKernelContext &ctx) {
   std::uint32_t result{ComputeAdjustContrastv2Kernel<T>(ctx)};
   if (result != KERNEL_STATUS_OK) {
-    KERNEL_LOG_ERROR("AdjustContrastv2 compute failed.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "AdjustContrastv2 compute failed.");
   }
   return result;
 }
 
 inline std::uint32_t ExtraCheckAdjustContrastv2(const CpuKernelContext &ctx) {
   if (ctx.Input(0)->GetDataType() != ctx.Output(0)->GetDataType()) {
-    KERNEL_LOG_ERROR("The data type of the input [%s] need be the same as the output [%s].",
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "The data type of the input [%s] need be the same as the output [%s].",
                      DTypeStr(ctx.Input(0)->GetDataType()).c_str(), DTypeStr(ctx.Output(0)->GetDataType()).c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (ctx.Input(0)->GetDataSize() != ctx.Output(0)->GetDataSize()) {
-    KERNEL_LOG_ERROR(
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), 
       "The data size of the input [%llu] need be the same as the output "
       "[%llu].",
       ctx.Input(0)->GetDataSize(), ctx.Output(0)->GetDataSize());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (ctx.Input(1)->GetDataType() != aicpu::DataType::DT_FLOAT) {
-    KERNEL_LOG_ERROR("The data type of the input [%s] need be [%s].", DTypeStr(ctx.Input(1)->GetDataType()).c_str(),
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "The data type of the input [%s] need be [%s].", DTypeStr(ctx.Input(1)->GetDataType()).c_str(),
                      DTypeStr(aicpu::DataType::DT_FLOAT).c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (ctx.Input(1)->GetDataSize() != kFloatSize) {
-    KERNEL_LOG_ERROR("The data size of the input [%llu] need be [%llu].", ctx.Input(1)->GetDataSize(), kFloatSize);
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "The data size of the input [%llu] need be [%llu].", ctx.Input(1)->GetDataSize(), kFloatSize);
     return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -133,7 +133,7 @@ inline std::uint32_t ComputeAdjustContrastv2(const CpuKernelContext &ctx) {
     case DT_FLOAT:
       return ComputeAdjustContrastv2<std::float_t>(ctx);
     default:
-      KERNEL_LOG_ERROR("Unsupported input data type [%s].", DTypeStr(input_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Unsupported input data type [%s].", DTypeStr(input_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }

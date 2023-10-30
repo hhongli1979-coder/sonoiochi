@@ -44,12 +44,12 @@ constexpr auto kDim1 = 1;
 
 uint32_t SequenceStackKernel::ParseKernelParam() {
   if (node_def_.inputs_size() != kSequenceStackInputNum) {
-    AICPU_LOGE("For 'SequenceStack', input number must be 1, but got %d", node_def_.inputs_size());
+    CUST_AICPU_LOGE(workspace_info_, "For 'SequenceStack', input number must be 1, but got %d", node_def_.inputs_size());
     return kAicpuKernelStateInvalid;
   }
 
   if (node_def_.outputs_size() != kSequenceStackOutputNum) {
-    AICPU_LOGE("For 'SequenceStack', output number must be 1, but got %d", node_def_.outputs_size());
+    CUST_AICPU_LOGE(workspace_info_, "For 'SequenceStack', output number must be 1, but got %d", node_def_.outputs_size());
     return kAicpuKernelStateInvalid;
   }
   aicpuops::Tensor input_tensor = node_def_.inputs(0);
@@ -81,7 +81,7 @@ uint32_t SequenceStackKernel::SequenceStackTask() {
   auto element_size = output_data_size_ / sizeof(T);
   auto cp_ret = memset_s(output_addr, output_data_size_, 0x0, output_data_size_);
   if (cp_ret != EOK) {
-    AICPU_LOGE("For 'SequenceStack',  memset for output error, errorno: %d, size: %d.", cp_ret, output_data_size_);
+    CUST_AICPU_LOGE(workspace_info_, "For 'SequenceStack',  memset for output error, errorno: %d, size: %d.", cp_ret, output_data_size_);
     return kAicpuKernelStateInvalid;
   }
   size_t element_index_size =
@@ -92,7 +92,7 @@ uint32_t SequenceStackKernel::SequenceStackTask() {
   auto tasks = [&](size_t start, size_t end) {
     for (size_t pos = start; pos < end; ++pos) {
       if (element_num == 0) {
-        AICPU_LOGE("For 'SequenceStack',  the element of inputs must be greater than 0, but got: %d.", element_num);
+        CUST_AICPU_LOGE(workspace_info_, "For 'SequenceStack',  the element of inputs must be greater than 0, but got: %d.", element_num);
       }
       size_t cur_input_index = pos % element_num;
       size_t local_idx = pos / element_num;
@@ -128,7 +128,7 @@ uint32_t SequenceStackKernel::DoCompute() {
     case aicpuops::DataType::MS_BOOL:
       return SequenceStackTask<bool>();
     default:
-      AICPU_LOGE("SequenceStack kernel data type [%s] not support.", input_data_type_);
+      CUST_AICPU_LOGE(workspace_info_, "SequenceStack kernel data type [%s] not support.", input_data_type_);
       return kAicpuKernelStateInvalid;
   }
 }

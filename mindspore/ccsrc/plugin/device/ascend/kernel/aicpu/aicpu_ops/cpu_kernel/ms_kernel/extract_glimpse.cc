@@ -32,8 +32,8 @@ const char *kExtractGlimpse = "ExtractGlimpse";
 }  // namespace
 namespace aicpu {
 uint32_t ExtractGlimpseCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "ExtractGlimpse check input and output number failed.");
-  KERNEL_HANDLE_ERROR(ExtractGlimpseCheck(ctx), "ExtractGlimpse check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "ExtractGlimpse check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), ExtractGlimpseCheck(ctx), "ExtractGlimpse check params failed.");
   Tensor *x = ctx.Input(0);
   Tensor *ss = ctx.Input(1);
   Tensor *offsets = ctx.Input(2);
@@ -48,7 +48,7 @@ uint32_t ExtractGlimpseCpuKernel::Compute(CpuKernelContext &ctx) {
   float *y_data = (float *)y->GetData();
   uint64_t offsets_cnt = offsets->GetTensorShape()->GetDimSize(0);
   uint64_t batch_cnt = x->GetTensorShape()->GetDimSize(0);
-  KERNEL_CHECK_FALSE(offsets_cnt == batch_cnt, KERNEL_STATUS_PARAM_INVALID, "offsets should equal to batches")
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), offsets_cnt == batch_cnt, KERNEL_STATUS_PARAM_INVALID, "offsets should equal to batches")
   int64_t image_height = x->GetTensorShape()->GetDimSize(1);
   int64_t image_width = x->GetTensorShape()->GetDimSize(2);
   int64_t channels = x->GetTensorShape()->GetDimSize(3);
@@ -94,7 +94,7 @@ uint32_t ExtractGlimpseCpuKernel::Compute(CpuKernelContext &ctx) {
               else if (noise->GetString() == "gaussian")
                 y_data[pos_y + u] = max(0.0f, dis_normal(gen));
               else {
-                KERNEL_LOG_ERROR("noise type [%s] unsupported.", noise->GetString().c_str());
+                CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "noise type [%s] unsupported.", noise->GetString().c_str());
                 return KERNEL_STATUS_PARAM_INVALID;
               }
             }
@@ -108,7 +108,7 @@ uint32_t ExtractGlimpseCpuKernel::Compute(CpuKernelContext &ctx) {
       }
       return KERNEL_STATUS_OK;
     };
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, batch_cnt, batch_cnt / max_core, fun),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, batch_cnt, batch_cnt / max_core, fun),
                         "ExtractGlimpse Compute failed.");
   } else {
     for (uint64_t i = 0; i < batch_cnt; i++) {
@@ -141,7 +141,7 @@ uint32_t ExtractGlimpseCpuKernel::Compute(CpuKernelContext &ctx) {
               else if (noise->GetString() == "gaussian")
                 y_data[pos_y + u] = max(0.0f, dis_normal(gen));
               else {
-                KERNEL_LOG_ERROR("noise type [%s] unsupported.", noise->GetString().c_str());
+                CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "noise type [%s] unsupported.", noise->GetString().c_str());
                 return KERNEL_STATUS_PARAM_INVALID;
               }
             }
@@ -172,7 +172,7 @@ uint32_t ExtractGlimpseCpuKernel::Compute(CpuKernelContext &ctx) {
                 else if (noise->GetString() == "gaussian")
                   y_data[pos_y + u] = max(0.0f, dis_normal(gen));
                 else {
-                  KERNEL_LOG_ERROR("noise type [%s] unsupported.", noise->GetString().c_str());
+                  CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "noise type [%s] unsupported.", noise->GetString().c_str());
                   return KERNEL_STATUS_PARAM_INVALID;
                 }
               continue;
@@ -184,7 +184,7 @@ uint32_t ExtractGlimpseCpuKernel::Compute(CpuKernelContext &ctx) {
           }
           return KERNEL_STATUS_OK;
         };
-        KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, g_size, g_size / max_core, fun),
+        CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, g_size, g_size / max_core, fun),
                             "ExtractGlimpse Compute failed.");
       }
     }
@@ -200,19 +200,19 @@ uint32_t ExtractGlimpseCpuKernel::ExtractGlimpseCheck(CpuKernelContext &ctx) {
   AttrValue *normalized = ctx.GetAttr("normalized");
   AttrValue *uniform_noise = ctx.GetAttr("uniform_noise");
   AttrValue *noise = ctx.GetAttr("noise");
-  KERNEL_CHECK_NULLPTR(x, KERNEL_STATUS_PARAM_INVALID, "Get input 0 failed.")
-  KERNEL_CHECK_NULLPTR(ss, KERNEL_STATUS_PARAM_INVALID, "Get input 1 failed.")
-  KERNEL_CHECK_NULLPTR(offsets, KERNEL_STATUS_PARAM_INVALID, "Get input 2 failed.")
-  KERNEL_CHECK_NULLPTR(y, KERNEL_STATUS_PARAM_INVALID, "Get output 0 failed.")
-  KERNEL_CHECK_NULLPTR(centered, KERNEL_STATUS_PARAM_INVALID, "Get attribute centered failed.")
-  KERNEL_CHECK_NULLPTR(normalized, KERNEL_STATUS_PARAM_INVALID, "Get attribute normalized failed.")
-  KERNEL_CHECK_NULLPTR(uniform_noise, KERNEL_STATUS_PARAM_INVALID, "Get attribute uniform_noise failed.")
-  KERNEL_CHECK_NULLPTR(noise, KERNEL_STATUS_PARAM_INVALID, "Get attribute noise failed.")
-  KERNEL_CHECK_NULLPTR(x->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input 0 data failed.")
-  KERNEL_CHECK_NULLPTR(ss->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input 1 data failed.")
-  KERNEL_CHECK_NULLPTR(offsets->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input 2 data failed.")
-  KERNEL_CHECK_NULLPTR(y->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output 0 data failed.")
-  KERNEL_CHECK_FALSE(x->GetDataType() == DT_FLOAT && ss->GetDataType() == DT_INT32 &&
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), x, KERNEL_STATUS_PARAM_INVALID, "Get input 0 failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), ss, KERNEL_STATUS_PARAM_INVALID, "Get input 1 failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), offsets, KERNEL_STATUS_PARAM_INVALID, "Get input 2 failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), y, KERNEL_STATUS_PARAM_INVALID, "Get output 0 failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), centered, KERNEL_STATUS_PARAM_INVALID, "Get attribute centered failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), normalized, KERNEL_STATUS_PARAM_INVALID, "Get attribute normalized failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), uniform_noise, KERNEL_STATUS_PARAM_INVALID, "Get attribute uniform_noise failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), noise, KERNEL_STATUS_PARAM_INVALID, "Get attribute noise failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), x->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input 0 data failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), ss->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input 1 data failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), offsets->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input 2 data failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), y->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output 0 data failed.")
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), x->GetDataType() == DT_FLOAT && ss->GetDataType() == DT_INT32 &&
                        offsets->GetDataType() == DT_FLOAT && y->GetDataType() == DT_FLOAT,
                      KERNEL_STATUS_PARAM_INVALID, "data type error.")
   return KERNEL_STATUS_OK;

@@ -42,7 +42,7 @@ const char *kSparseApplyMomentum = "SparseApplyMomentum";
       ret = DoCompute<TYPE, int64_t>(CTX);                            \
     }                                                                 \
     if (ret != KERNEL_STATUS_OK) {                                    \
-      KERNEL_LOG_ERROR("SparseApplyMomentum kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "SparseApplyMomentum kernel compute failed."); \
       return ret;                                                     \
     }                                                                 \
     break;                                                            \
@@ -73,7 +73,7 @@ uint32_t SparseApplyMomentumCpuKernel::ValidParam(const CpuKernelContext &ctx) {
   tensor_types.insert({"momentum", momentum_tensor});
   tensor_types.insert({"output var", output_tensor});
   for (auto iter = tensor_types.begin(); iter != tensor_types.end(); iter++) {
-    KERNEL_CHECK_FALSE(var_tensor->GetDataType() == iter->second->GetDataType(), KERNEL_STATUS_PARAM_INVALID,
+    CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), var_tensor->GetDataType() == iter->second->GetDataType(), KERNEL_STATUS_PARAM_INVALID,
                        "The data type of %s [%s] need be same with var [%s].", iter->first.c_str(),
                        DTypeStr(iter->second->GetDataType()).c_str(), DTypeStr(var_tensor->GetDataType()).c_str());
   }
@@ -83,7 +83,7 @@ uint32_t SparseApplyMomentumCpuKernel::ValidParam(const CpuKernelContext &ctx) {
   tensor_shapes.insert({"grad", grad_shape});
   tensor_shapes.insert({"output var", output_shape});
   for (auto iter = tensor_shapes.begin(); iter != tensor_shapes.end(); iter++) {
-    KERNEL_CHECK_FALSE(var_shape->GetDimSizes() == iter->second->GetDimSizes(), KERNEL_STATUS_PARAM_INVALID,
+    CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), var_shape->GetDimSizes() == iter->second->GetDimSizes(), KERNEL_STATUS_PARAM_INVALID,
                        "The %s shape size should be same as the input var shape size.", iter->first.c_str());
   }
 
@@ -91,18 +91,18 @@ uint32_t SparseApplyMomentumCpuKernel::ValidParam(const CpuKernelContext &ctx) {
   scalar_shapes.insert({"lr", lr_shape});
   scalar_shapes.insert({"momentum", momentum_shape});
   for (auto iter = scalar_shapes.begin(); iter != scalar_shapes.end(); iter++) {
-    KERNEL_CHECK_FALSE(iter->second->GetDims() <= 1, KERNEL_STATUS_PARAM_INVALID,
+    CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), iter->second->GetDims() <= 1, KERNEL_STATUS_PARAM_INVALID,
                        "The input %s should be a scalar, got dim size [%d].", iter->first.c_str(),
                        iter->second->GetDims());
   }
 
-  KERNEL_CHECK_FALSE(var_shape->GetDims() >= 1, KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), var_shape->GetDims() >= 1, KERNEL_STATUS_PARAM_INVALID,
                      "The input var must be at least 1 dimensional, got dims [%d].", var_shape->GetDims());
 
-  KERNEL_CHECK_FALSE(indices_shape->GetDims() == 1, KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), indices_shape->GetDims() == 1, KERNEL_STATUS_PARAM_INVALID,
                      "The input indices must be one-dimensional, but got dims [%d].", indices_shape->GetDims());
 
-  KERNEL_CHECK_FALSE(grad_shape->GetDimSize(0) == indices_shape->GetDimSize(0), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), grad_shape->GetDimSize(0) == indices_shape->GetDimSize(0), KERNEL_STATUS_PARAM_INVALID,
                      "The input grad must be the same size as indices in the first dimension.");
 
   AttrValue *use_nesterov = ctx.GetAttr("use_nesterov");
@@ -112,11 +112,11 @@ uint32_t SparseApplyMomentumCpuKernel::ValidParam(const CpuKernelContext &ctx) {
 }
 
 uint32_t SparseApplyMomentumCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "SparseApplyMomentum check input or output is failed.");
-  KERNEL_HANDLE_ERROR(ValidParam(ctx), "[%s] check params failed.", kSparseApplyMomentum);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "SparseApplyMomentum check input or output is failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), ValidParam(ctx), "[%s] check params failed.", kSparseApplyMomentum);
   auto data_type = ctx.Input(0)->GetDataType();
   auto data_type_indices = ctx.Input(4)->GetDataType();
-  KERNEL_CHECK_FALSE((data_type_indices == DT_INT32 || data_type_indices == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (data_type_indices == DT_INT32 || data_type_indices == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
                      "indices data type[%s] is unsupported", DTypeStr(data_type_indices).c_str());
   switch (data_type) {
     DO_COMPUTE_CASE(DT_FLOAT16, Eigen::half, data_type_indices, ctx);
@@ -131,7 +131,7 @@ uint32_t SparseApplyMomentumCpuKernel::Compute(CpuKernelContext &ctx) {
     DO_COMPUTE_CASE(DT_UINT32, uint32_t, data_type_indices, ctx);
     DO_COMPUTE_CASE(DT_UINT64, uint64_t, data_type_indices, ctx);
     default:
-      KERNEL_LOG_ERROR("SparseApplyMomentum kernel data type[%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "SparseApplyMomentum kernel data type[%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -175,7 +175,7 @@ uint32_t SparseApplyMomentumCpuKernel::DoCompute(const CpuKernelContext &ctx) {
 
     for (TI i = 0; i < N; i++) {
       const TI index = SubtleMustCopy(indices_vec(i));
-      KERNEL_CHECK_FALSE(index < first_dim_size, KERNEL_STATUS_PARAM_INVALID,
+      CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), index < first_dim_size, KERNEL_STATUS_PARAM_INVALID,
                          "Index [%d] at offset [%d] in indices is out of range[%d].", index, i, first_dim_size);
       auto a = accum_flat.template chip<0>(index);
       auto g = grad_flat.template chip<0>(i);
@@ -192,7 +192,7 @@ uint32_t SparseApplyMomentumCpuKernel::DoCompute(const CpuKernelContext &ctx) {
   auto output_data = ctx.Output(0)->GetData();
   auto copy_size = var->GetDataSize();
   auto mem_ret = memcpy_s(output_data, copy_size, var_data, copy_size);
-  KERNEL_CHECK_FALSE(mem_ret == EOK, KERNEL_STATUS_INNER_ERROR, "Memcpy size[%zu] from input var to output var failed.",
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), mem_ret == EOK, KERNEL_STATUS_INNER_ERROR, "Memcpy size[%zu] from input var to output var failed.",
                      copy_size);
   return KERNEL_STATUS_OK;
 }

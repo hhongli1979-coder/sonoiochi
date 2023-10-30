@@ -40,7 +40,7 @@ const int64_t kParallelDataNumSameShape = 7 * 1024;
 
 template <typename Op>
 uint32_t SparseDenseCwiseOpKernel<Op>::CheckParams(const CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum_SparseDenseCwiseOp, kOutputNum_SparseDenseCwiseOp),
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum_SparseDenseCwiseOp, kOutputNum_SparseDenseCwiseOp),
                       "SparseDenseCwise%s normal check failed.", Op::Name().c_str());
 
   Tensor *x1_indices = ctx.Input(0);
@@ -54,15 +54,15 @@ uint32_t SparseDenseCwiseOpKernel<Op>::CheckParams(const CpuKernelContext &ctx) 
   DataType x1_shape_type = x1_shape->GetDataType();
   DataType x2_type = x2->GetDataType();
   DataType y_type = y->GetDataType();
-  KERNEL_CHECK_FALSE((x1_indices_type == x1_shape_type), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (x1_indices_type == x1_shape_type), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of x1_indices_type [%s] need be same with "
                      "x1_shape [%s].",
                      DTypeStr(x1_indices_type).c_str(), DTypeStr(x1_shape_type).c_str())
-  KERNEL_CHECK_FALSE(((x1_values_type == x2_type) && (x1_values_type == y_type)), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), ((x1_values_type == x2_type) && (x1_values_type == y_type)), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of x1_values_type [%s] need be same with "
                      "x2_type[%s] and y_type [%s].",
                      DTypeStr(x1_values_type).c_str(), DTypeStr(x2_type).c_str(), DTypeStr(y_type).c_str())
-  KERNEL_CHECK_FALSE((x1_indices_type == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (x1_indices_type == DT_INT64), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of x1_indices_type [%s] need be int_64.", DTypeStr(x1_indices_type).c_str())
   int32_t input0_dims = x1_indices->GetTensorShape()->GetDims();
   int32_t input1_dims = x1_values->GetTensorShape()->GetDims();
@@ -72,13 +72,13 @@ uint32_t SparseDenseCwiseOpKernel<Op>::CheckParams(const CpuKernelContext &ctx) 
   int64_t shape_elements_nums = x1_shape->GetTensorShape()->NumElements();
   int64_t indices_0 = x1_indices->GetTensorShape()->GetDimSize(0);
   int64_t value_0 = x1_values->GetTensorShape()->GetDimSize(0);
-  KERNEL_CHECK_FALSE((int(input0_dims) == 2), KERNEL_STATUS_PARAM_INVALID, "The dims of input0 need be 2.")
-  KERNEL_CHECK_FALSE((input1_dims == 1), KERNEL_STATUS_PARAM_INVALID, "The dims of input1 need be 1 .")
-  KERNEL_CHECK_FALSE((input2_dims == 1), KERNEL_STATUS_PARAM_INVALID, "The dims of input2 need be 1.")
-  KERNEL_CHECK_FALSE((output_dims == 1), KERNEL_STATUS_PARAM_INVALID, "The dims of output need be 1.")
-  KERNEL_CHECK_FALSE((input3_dims <= shape_elements_nums), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (int(input0_dims) == 2), KERNEL_STATUS_PARAM_INVALID, "The dims of input0 need be 2.")
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input1_dims == 1), KERNEL_STATUS_PARAM_INVALID, "The dims of input1 need be 1 .")
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input2_dims == 1), KERNEL_STATUS_PARAM_INVALID, "The dims of input2 need be 1.")
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (output_dims == 1), KERNEL_STATUS_PARAM_INVALID, "The dims of output need be 1.")
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input3_dims <= shape_elements_nums), KERNEL_STATUS_PARAM_INVALID,
                      "The dims of DenseTensor  is large than sparseTensor.")
-  KERNEL_CHECK_FALSE((indices_0 == value_0), KERNEL_STATUS_PARAM_INVALID, "The num of indices  is not equal to value.")
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (indices_0 == value_0), KERNEL_STATUS_PARAM_INVALID, "The num of indices  is not equal to value.")
 
   int64_t indices_num = x1_indices->GetTensorShape()->GetDimSize(0);
   int64_t dims = x1_indices->GetTensorShape()->GetDimSize(1);
@@ -86,7 +86,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::CheckParams(const CpuKernelContext &ctx) 
   auto x1_shape_data = reinterpret_cast<int64_t *>(x1_shape->GetData());
   for (int64_t i = 0; i < indices_num; ++i) {
     for (int64_t j = 0; j < dims; ++j) {
-      KERNEL_CHECK_FALSE((x1_indices_data[i * dims + j] >= 0 && x1_indices_data[i * dims + j] < x1_shape_data[j]),
+      CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (x1_indices_data[i * dims + j] >= 0 && x1_indices_data[i * dims + j] < x1_shape_data[j]),
                          KERNEL_STATUS_PARAM_INVALID, "For SparseDenseCwise%s, indices go out of bounds.",
                          Op::Name().c_str());
     }
@@ -121,7 +121,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialCompute(BcastSha
     uint32_t min_core_num = 1;
     uint32_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - kResvCpuNum);
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0");
     }
     if (max_core_num > value_nums) {
       max_core_num = value_nums;
@@ -145,7 +145,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialCompute(BcastSha
               output_data[i] = sparse_values_vec[i] + dense_data[index];
             } else if (name == "Div") {
               if (fabs(double(dense_data[index])) < 1e-6) {
-                KERNEL_LOG_ERROR("Cannot be divided by 0");
+                CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Cannot be divided by 0");
                 return KERNEL_STATUS_PARAM_INVALID;
               } else {
                 output_data[i] = sparse_values_vec[i] / dense_data[index];
@@ -163,7 +163,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialCompute(BcastSha
               output_data[i] = sparse_values_data[i] + *(dense_data);
             } else if (name == "Div") {
               if (fabs(double(*(dense_data))) < 1e-6) {
-                KERNEL_LOG_ERROR("Cannot be divided by 0");
+                CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Cannot be divided by 0");
                 return KERNEL_STATUS_PARAM_INVALID;
               } else {
                 output_data[i] = sparse_values_data[i] / *(dense_data);
@@ -174,13 +174,13 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialCompute(BcastSha
           }
           break;
         default:
-          KERNEL_LOG_WARN("Invalid type [%d]", static_cast<int32_t>(type));
+          CUST_KERNEL_LOG_WARN(ctx.GetWorkspaceInfo(), "Invalid type [%d]", static_cast<int32_t>(type));
           break;
       }
       return KERNEL_STATUS_OK;
     };
 
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, value_nums, value_nums / max_core_num, sharder_Op),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, value_nums, value_nums / max_core_num, sharder_Op),
                         "Op Compute failed.");
   } else {
     switch (type) {
@@ -200,7 +200,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialCompute(BcastSha
             output_data[i] = sparse_values_vec[i] + dense_data[index];
           } else if (name == "Div") {
             if (fabs(double(dense_data[index])) < 1e-6) {
-              KERNEL_LOG_ERROR("Cannot be divided by 0");
+              CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Cannot be divided by 0");
               return KERNEL_STATUS_PARAM_INVALID;
             } else {
               output_data[i] = sparse_values_vec[i] / dense_data[index];
@@ -218,7 +218,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialCompute(BcastSha
             output_data[i] = sparse_values_data[i] + *(dense_data);
           } else if (name == "Div") {
             if (fabs(double(*(dense_data))) < 1e-6) {
-              KERNEL_LOG_ERROR("Cannot be divided by 0");
+              CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Cannot be divided by 0");
               return KERNEL_STATUS_PARAM_INVALID;
             } else {
               output_data[i] = sparse_values_data[i] / *(dense_data);
@@ -229,7 +229,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialCompute(BcastSha
         }
         break;
       default:
-        KERNEL_LOG_WARN("Invalid type [%d]", static_cast<int32_t>(type));
+        CUST_KERNEL_LOG_WARN(ctx.GetWorkspaceInfo(), "Invalid type [%d]", static_cast<int32_t>(type));
         break;
     }
   }
@@ -294,7 +294,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpBcastCompute(const CpuK
     uint32_t min_core_num = 1;
     uint32_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - kResvCpuNum);
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0");
     }
     if (max_core_num > value_nums) {
       max_core_num = value_nums;
@@ -315,7 +315,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpBcastCompute(const CpuK
           output_data[i] = sparse_values_vec[i] + Dense[index];
         } else if (name == "Div") {
           if (fabs(double(Dense[index])) < 1e-6) {
-            KERNEL_LOG_ERROR("Cannot be divided by 0");
+            CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Cannot be divided by 0");
             return KERNEL_STATUS_PARAM_INVALID;
           } else {
             output_data[i] = sparse_values_vec[i] / Dense[index];
@@ -327,7 +327,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpBcastCompute(const CpuK
       return KERNEL_STATUS_OK;
     };
 
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, value_nums, value_nums / max_core_num, sharder_Op),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, value_nums, value_nums / max_core_num, sharder_Op),
                         "Op Compute failed.");
   } else {
     for (int64_t i = 0; i < value_nums; i++) {
@@ -345,7 +345,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpBcastCompute(const CpuK
         output_data[i] = sparse_values_vec[i] + Dense[index];
       } else if (name == "Div") {
         if (fabs(double(Dense[index])) < 1e-6) {
-          KERNEL_LOG_ERROR("Cannot be divided by 0");
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Cannot be divided by 0");
           return KERNEL_STATUS_PARAM_INVALID;
         } else {
           output_data[i] = sparse_values_vec[i] / Dense[index];
@@ -391,7 +391,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpCompute(const CpuKernel
     case DT_COMPLEX128:
       return ComputeOpComplex<std::complex<double>>(ctx);
     default:
-      KERNEL_LOG_ERROR("sparse_dense_cwise kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "sparse_dense_cwise kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }
@@ -489,7 +489,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialComputeComplex(B
     uint32_t min_core_num = 1;
     uint32_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - kResvCpuNum);
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0");
     }
     if (max_core_num > value_nums) {
       max_core_num = value_nums;
@@ -513,7 +513,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialComputeComplex(B
               output_data[i] = sparse_values_vec[i] + dense_data[index];
             } else if (name == "Div") {
               if (fabs(dense_data[index]) < 1e-6) {
-                KERNEL_LOG_ERROR("Cannot be divided by 0");
+                CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Cannot be divided by 0");
                 return KERNEL_STATUS_PARAM_INVALID;
               } else {
                 output_data[i] = sparse_values_vec[i] / dense_data[index];
@@ -531,7 +531,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialComputeComplex(B
               output_data[i] = sparse_values_data[i] + *(dense_data);
             } else if (name == "Div") {
               if (fabs(*(dense_data)) < 1e-6) {
-                KERNEL_LOG_ERROR("Cannot be divided by 0");
+                CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Cannot be divided by 0");
                 return KERNEL_STATUS_PARAM_INVALID;
               } else {
                 output_data[i] = sparse_values_data[i] / *(dense_data);
@@ -542,13 +542,13 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialComputeComplex(B
           }
           break;
         default:
-          KERNEL_LOG_WARN("Invalid type [%d]", static_cast<int32_t>(type));
+          CUST_KERNEL_LOG_WARN(ctx.GetWorkspaceInfo(), "Invalid type [%d]", static_cast<int32_t>(type));
           break;
       }
       return KERNEL_STATUS_OK;
     };
 
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, value_nums, value_nums / max_core_num, sharder_Op),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, value_nums, value_nums / max_core_num, sharder_Op),
                         "Op Compute failed.");
   } else {
     switch (type) {
@@ -568,7 +568,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialComputeComplex(B
             output_data[i] = sparse_values_vec[i] + dense_data[index];
           } else if (name == "Div") {
             if (fabs(dense_data[index]) < 1e-6) {
-              KERNEL_LOG_ERROR("Cannot be divided by 0");
+              CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Cannot be divided by 0");
               return KERNEL_STATUS_PARAM_INVALID;
             } else {
               output_data[i] = sparse_values_vec[i] / dense_data[index];
@@ -586,7 +586,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialComputeComplex(B
             output_data[i] = sparse_values_data[i] + *(dense_data);
           } else if (name == "Div") {
             if (fabs(*(dense_data)) < 1e-6) {
-              KERNEL_LOG_ERROR("Cannot be divided by 0");
+              CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Cannot be divided by 0");
               return KERNEL_STATUS_PARAM_INVALID;
             } else {
               output_data[i] = sparse_values_data[i] / *(dense_data);
@@ -597,7 +597,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpSpecialComputeComplex(B
         }
         break;
       default:
-        KERNEL_LOG_WARN("Invalid type [%d]", static_cast<int32_t>(type));
+        CUST_KERNEL_LOG_WARN(ctx.GetWorkspaceInfo(), "Invalid type [%d]", static_cast<int32_t>(type));
         break;
     }
   }
@@ -664,7 +664,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpBcastComputeComplex(con
     uint32_t min_core_num = 1;
     uint32_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - kResvCpuNum);
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0");
     }
     if (max_core_num > value_nums) {
       max_core_num = value_nums;
@@ -686,7 +686,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpBcastComputeComplex(con
           output_data[i] = sparse_values_vec[i] + Dense[index];
         } else if (name == "Div") {
           if (fabs(Dense[index]) < 1e-6) {
-            KERNEL_LOG_ERROR("Cannot be divided by 0");
+            CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Cannot be divided by 0");
             return KERNEL_STATUS_PARAM_INVALID;
           } else {
             output_data[i] = sparse_values_vec[i] / Dense[index];
@@ -698,7 +698,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpBcastComputeComplex(con
       return KERNEL_STATUS_OK;
     };
 
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, value_nums, value_nums / max_core_num, sharder_Op),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, value_nums, value_nums / max_core_num, sharder_Op),
                         "Op Compute failed.");
   } else {
     for (int64_t i = 0; i < value_nums; i++) {
@@ -716,7 +716,7 @@ uint32_t SparseDenseCwiseOpKernel<Op>::SparseDenseCwiseOpBcastComputeComplex(con
         output_data[i] = sparse_values_vec[i] + Dense[index];
       } else if (name == "Div") {
         if (fabs(Dense[index]) < 1e-6) {
-          KERNEL_LOG_ERROR("Cannot be divided by 0");
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Cannot be divided by 0");
           return KERNEL_STATUS_PARAM_INVALID;
         } else {
           output_data[i] = sparse_values_vec[i] / Dense[index];

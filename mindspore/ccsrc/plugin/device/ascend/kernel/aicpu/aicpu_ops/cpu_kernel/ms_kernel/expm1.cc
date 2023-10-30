@@ -32,7 +32,7 @@ const char *kExpm1 = "Expm1";
   case (DTYPE): {                                       \
     uint32_t result = Expm1Compute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                   \
-      KERNEL_LOG_ERROR("Expm1 kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Expm1 kernel compute failed."); \
       return result;                                    \
     }                                                   \
     break;                                              \
@@ -42,7 +42,7 @@ const char *kExpm1 = "Expm1";
   case (DTYPE): {                                       \
     uint32_t result = Expm1Compute2<TYPE>(CTX);         \
     if (result != KERNEL_STATUS_OK) {                   \
-      KERNEL_LOG_ERROR("Expm1 kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Expm1 kernel compute failed."); \
       return result;                                    \
     }                                                   \
     break;                                              \
@@ -52,7 +52,7 @@ const char *kExpm1 = "Expm1";
   case (DTYPE): {                                       \
     uint32_t result = Expm1Compute3<TYPE>(CTX);         \
     if (result != KERNEL_STATUS_OK) {                   \
-      KERNEL_LOG_ERROR("Expm1 kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Expm1 kernel compute failed."); \
       return result;                                    \
     }                                                   \
     break;                                              \
@@ -61,8 +61,8 @@ const char *kExpm1 = "Expm1";
 
 namespace aicpu {
 uint32_t Expm1CpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kExpm1);
-  KERNEL_HANDLE_ERROR(Expm1Check(ctx), "[%s] check params failed.", kExpm1);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kExpm1);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), Expm1Check(ctx), "[%s] check params failed.", kExpm1);
   DataType data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     EXPM1_COMPUTE_CASE2(DT_FLOAT16, Eigen::half, ctx)
@@ -71,15 +71,15 @@ uint32_t Expm1CpuKernel::Compute(CpuKernelContext &ctx) {
     EXPM1_COMPUTE_CASE(DT_COMPLEX64, std::complex<float>, ctx)
     EXPM1_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>, ctx)
     default:
-      KERNEL_LOG_ERROR("Expm1 kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Expm1 kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
 }
 
 uint32_t Expm1CpuKernel::Expm1Check(CpuKernelContext &ctx) {
-  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.")
-  KERNEL_CHECK_NULLPTR(ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.")
   return KERNEL_STATUS_OK;
 }
 
@@ -108,7 +108,7 @@ uint32_t Expm1CpuKernel::Expm1Compute(CpuKernelContext &ctx) {
         (*(output_y + i)) = Eigen::numext::exp(*(input_x + i)) + num0;
       }
     };
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_expm1),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_expm1),
                         "Expm1 Compute failed.");
   }
   return KERNEL_STATUS_OK;
@@ -136,7 +136,7 @@ uint32_t Expm1CpuKernel::Expm1Compute2(CpuKernelContext &ctx) {
         *(output_y + i) = exp(*(input_x + i)) + num0;
       }
     };
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_expm1),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_expm1),
                         "Expm1 Compute failed.");
   }
   return KERNEL_STATUS_OK;
@@ -164,7 +164,7 @@ uint32_t Expm1CpuKernel::Expm1Compute3(CpuKernelContext &ctx) {
         *(output_y + i) = expm1(*(input_x + i));
       }
     };
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_expm1),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_expm1),
                         "Expm1 Compute failed.");
   }
   return KERNEL_STATUS_OK;

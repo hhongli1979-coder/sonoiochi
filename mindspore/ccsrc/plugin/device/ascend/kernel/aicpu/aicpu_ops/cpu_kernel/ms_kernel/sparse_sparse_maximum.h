@@ -54,7 +54,7 @@ class SparseMaximumCpuKernel : public CpuKernel {
                                           std::vector<std::pair<bool, int64_t>> *entries_to_copy);
 
   template <typename T>
-  uint32_t EigenedSparseMax(const DataBank &databank);
+  uint32_t EigenedSparseMax(const CpuKernelContext &ctx, const DataBank &databank);
 
   static uint32_t NullptrAndMatVecCheck(const CpuKernelContext &ctx, DataBank &calc_info);
 };

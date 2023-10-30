@@ -31,7 +31,7 @@ class FloorDivCpuKernel : public CpuKernel {
   uint32_t FloorDivParamCheck(const CpuKernelContext &ctx) const;
 
   template <typename T>
-  uint32_t SpecialCompute(BcastShapeType type, int64_t start, int64_t end, const T *input1, const T *input2, T *output);
+  uint32_t SpecialCompute(const CpuKernelContext &ctx, BcastShapeType type, int64_t start, int64_t end, const T *input1, const T *input2, T *output);
 
   template <typename T>
   uint32_t NoBcastCompute(const CpuKernelContext &ctx);

@@ -34,7 +34,7 @@ uint32_t SelfAdjointEigCpuKernel::Compute(CpuKernelContext &ctx) {
   }
   Tensor *input0 = ctx.Input(0);
   if ((input0->GetDataSize() == 0)) {
-    KERNEL_LOG_INFO("[%s] Input is empty tensor.", ctx.GetOpType().c_str());
+    CUST_KERNEL_LOG_INFO(ctx.GetWorkspaceInfo(), "[%s] Input is empty tensor.", ctx.GetOpType().c_str());
     return KERNEL_STATUS_OK;
   }
   uint32_t ret = KERNEL_STATUS_OK;
@@ -53,7 +53,7 @@ uint32_t SelfAdjointEigCpuKernel::Compute(CpuKernelContext &ctx) {
       ret = SelfAdjointEigCompute<std::complex<double>>(ctx);
       break;
     default:
-      KERNEL_LOG_ERROR("[%s] Data type of input is not support, input data type is [%s].", ctx.GetOpType().c_str(),
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[%s] Data type of input is not support, input data type is [%s].", ctx.GetOpType().c_str(),
                        DTypeStr(data_type).c_str());
       ret = KERNEL_STATUS_PARAM_INVALID;
   }

@@ -60,8 +60,9 @@ uint32_t SparseFillEmptyRowsGradCpuKernel::ComputeSparseFillEmptyRowsGrad(const 
   if (N <= kParallelNum) {
     for (int64_t i = 0; i < N; ++i) {
       int64_t reverse_index = reverse_index_map(i);
-      KERNEL_CHECK_FALSE(0 <= reverse_index && reverse_index < N_full, KERNEL_STATUS_PARAM_INVALID,
-                         "Elements in reverse index must be in [0, [%d]) but got [%d]", N_full, reverse_index)
+      CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), 0 <= reverse_index && reverse_index < N_full,
+                              KERNEL_STATUS_PARAM_INVALID,
+                              "Elements in reverse index must be in [0, [%d]) but got [%d]", N_full, reverse_index)
       y_value(i) = grad_values(reverse_index);
       visited[reverse_index] = true;
     }
@@ -72,13 +73,15 @@ uint32_t SparseFillEmptyRowsGradCpuKernel::ComputeSparseFillEmptyRowsGrad(const 
     uint32_t ret = CpuKernelUtils::ParallelFor(ctx, total, per_unit_size, [&](int64_t begin, int64_t end) {
       for (int64_t i = begin; i < end; ++i) {
         int64_t reverse_index = reverse_index_map(i);
-        KERNEL_CHECK_FALSE_VOID(0 <= reverse_index && reverse_index < N_full,
-                                "Elements in reverse index must be in [0, [%d]) but got [%d]", N_full, reverse_index);
+        CUST_KERNEL_CHECK_FALSE_VOID(ctx.GetWorkspaceInfo(), 0 <= reverse_index && reverse_index < N_full,
+                                     "Elements in reverse index must be in [0, [%d]) but got [%d]", N_full,
+                                     reverse_index);
         y_value(i) = grad_values(reverse_index);
         visited[reverse_index] = true;
       }
     });
-    KERNEL_CHECK_FALSE((ret == KERNEL_STATUS_OK), KERNEL_STATUS_INNER_ERROR, "SparseFillEmptyRowsGrad compute failed.");
+    CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (ret == KERNEL_STATUS_OK), KERNEL_STATUS_INNER_ERROR,
+                            "SparseFillEmptyRowsGrad compute failed.");
   }
   for (int64_t j = 0; j < N_full; ++j) {
     if (!visited[j]) {
@@ -95,18 +98,19 @@ uint32_t SparseFillEmptyRowsGradCpuKernel::NullptrAndMatVecCheck(const CpuKernel
   databank.grad_values = ctx.Input(1);
   databank.y_value = ctx.Output(0);
   databank.y_default_value = ctx.Output(1);
-  KERNEL_CHECK_FALSE(isVector(databank.reverse_index_map->GetTensorShape()), KERNEL_STATUS_PARAM_INVALID,
-                     "Inputs reverse_index_map should be vectors")
-  KERNEL_CHECK_FALSE(isVector(databank.grad_values->GetTensorShape()), KERNEL_STATUS_PARAM_INVALID,
-                     "Inputs grad_values should be vectors")
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), isVector(databank.reverse_index_map->GetTensorShape()),
+                          KERNEL_STATUS_PARAM_INVALID, "Inputs reverse_index_map should be vectors")
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), isVector(databank.grad_values->GetTensorShape()),
+                          KERNEL_STATUS_PARAM_INVALID, "Inputs grad_values should be vectors")
   return KERNEL_STATUS_OK;
 }
 
 uint32_t SparseFillEmptyRowsGradCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum),
-                      "SparseFillEmptyRowsGrad check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum),
+                           "SparseFillEmptyRowsGrad check input and output number failed.");
   DataBank databank;
-  KERNEL_HANDLE_ERROR(NullptrAndMatVecCheck(ctx, databank), "SparseFillEmptyRowsGrad check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NullptrAndMatVecCheck(ctx, databank),
+                           "SparseFillEmptyRowsGrad check params failed.");
   DataType dt = static_cast<DataType>(databank.y_value->GetDataType());
 
   uint32_t KERNEL_STATUS;
@@ -157,11 +161,12 @@ uint32_t SparseFillEmptyRowsGradCpuKernel::Compute(CpuKernelContext &ctx) {
       KERNEL_STATUS = ComputeSparseFillEmptyRowsGrad<std::complex<double>>(ctx, databank);
       break;
     default:
-      KERNEL_LOG_ERROR("SparseFillEmptyRowsGrad can't support this data type [%s].", DTypeStr(dt).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "SparseFillEmptyRowsGrad can't support this data type [%s].",
+                            DTypeStr(dt).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   if (KERNEL_STATUS != KERNEL_STATUS_OK) {
-    KERNEL_LOG_ERROR("SparseFillEmptyRowsGrad failed.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "SparseFillEmptyRowsGrad failed.");
     return KERNEL_STATUS;
   }
   return KERNEL_STATUS_OK;

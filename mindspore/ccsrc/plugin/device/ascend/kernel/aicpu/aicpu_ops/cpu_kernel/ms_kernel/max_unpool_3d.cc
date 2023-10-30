@@ -35,7 +35,7 @@ const char *kMaxUnpool3D = "MaxUnpool3D";
       SHARD(i, i + 1);                                                                                              \
     }                                                                                                               \
   } else {                                                                                                          \
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, end_num, 1, SHARD), "MaxUnpool3D #SHARD Compute failed."); \
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, end_num, 1, SHARD), "MaxUnpool3D #SHARD Compute failed."); \
   }
 
 }  // namespace
@@ -50,15 +50,15 @@ uint32_t MaxUnpool3DCpuKernel::MaxUnpool3D_COMPUTE_CASE(const CpuKernelContext &
     case DT_INT64:
       return MaxUnpool3DCompute<DATA_T, int64_t>(ctx);
     default:
-      KERNEL_LOG_ERROR("indices_type [%s] must be in [{DT_INT32, DT_INT64}].", DTypeStr(indices_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "indices_type [%s] must be in [{DT_INT32, DT_INT64}].", DTypeStr(indices_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }
 
 uint32_t MaxUnpool3DCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "MaxUnpool3D check input and output number failed.");
-  KERNEL_HANDLE_ERROR(MaxUnpool3DCheck(ctx), "MaxUnpool3D check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "MaxUnpool3D check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), MaxUnpool3DCheck(ctx), "MaxUnpool3D check params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   auto indices_type = ctx.Input(1)->GetDataType();
   switch (data_type) {
@@ -85,7 +85,7 @@ uint32_t MaxUnpool3DCpuKernel::Compute(CpuKernelContext &ctx) {
     case DT_DOUBLE:
       return MaxUnpool3D_COMPUTE_CASE<double>(ctx, indices_type);
     default:
-      KERNEL_LOG_ERROR("MaxUnpool3D kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "MaxUnpool3D kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -95,12 +95,12 @@ uint32_t MaxUnpool3DCpuKernel::Compute(CpuKernelContext &ctx) {
 uint32_t MaxUnpool3DCpuKernel::MaxUnpool3DCheck(const CpuKernelContext &ctx) {
   DataType input0Type = ctx.Input(0)->GetDataType();
   DataType outputType = ctx.Output(0)->GetDataType();
-  KERNEL_CHECK_FALSE((input0Type == outputType), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input0Type == outputType), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of output [%d] need be same with "
                      "input0 [%d].",
                      outputType, input0Type)
 
-  KERNEL_LOG_INFO(
+  CUST_KERNEL_LOG_INFO(ctx.GetWorkspaceInfo(), 
     "MaxUnpool3DCpuKernel[%s], input0: size[%llu];"
     "input1: size[%llu], output: size[%llu].",
     ctx.GetOpType().c_str(), ctx.Input(0)->GetDataSize(), ctx.Input(1)->GetDataSize(), ctx.Output(0)->GetDataSize());
@@ -165,7 +165,7 @@ uint32_t MaxUnpool3DCpuKernel::MaxUnpool3DCompute(const CpuKernelContext &ctx) {
                                j * numChannels + k];
                 if (maxp < 0 || maxp >= odepth * owidth * oheight) {
                   error = true;
-                  KERNEL_LOG_ERROR(
+                  CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), 
                     "MaxUnpool3D:  output_size D_out * H_out * W_out "
                     "should be bigger than argmax, now D_out is [%ld], H_out "
                     "is [%ld], and W_out is [%ld], but one of the values in "
@@ -224,7 +224,7 @@ uint32_t MaxUnpool3DCpuKernel::MaxUnpool3DCompute(const CpuKernelContext &ctx) {
                 maxp = ind_p_k[t * inputHeight * inputWidth + i * inputWidth + j];
                 if (maxp < 0 || maxp >= odepth * owidth * oheight) {
                   error = true;
-                  KERNEL_LOG_ERROR(
+                  CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), 
                     "MaxUnpool3D:  output_size D_out * H_out * W_out "
                     "should be bigger than argmax, now D_out is [%ld], H_out "
                     "is [%ld], and W_out is [%ld], but one of the values in "

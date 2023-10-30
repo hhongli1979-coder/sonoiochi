@@ -106,7 +106,7 @@ uint32_t MeshgridKernel::ParseKernelParam() {
     aicpuops::Tensor input_tensor = node_def_.inputs(n);
     aicpuops::TensorShape input_shape = input_tensor.tensor_shape();
     if (input_shape.dim().size() != 1) {
-      AICPU_LOGE("input tensor should be 1-D.");
+      CUST_AICPU_LOGE(workspace_info_, "input tensor should be 1-D.");
     }
     bcast_[n] = input_shape.dim(0).size();
   }

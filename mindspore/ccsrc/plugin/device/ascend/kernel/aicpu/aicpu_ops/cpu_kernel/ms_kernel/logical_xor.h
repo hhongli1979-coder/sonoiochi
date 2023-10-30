@@ -34,7 +34,7 @@ class LogicalXorCpuKernel : public CpuKernel {
   static uint32_t LogicalXorCheck(const CpuKernelContext &ctx);
 
   template <typename T>
-  void SpecialCompute(BcastShapeType type, int64_t start, int64_t end, const T *input1, const T *input2, bool *output);
+  void SpecialCompute(const CpuKernelContext &ctx, BcastShapeType type, int64_t start, int64_t end, const T *input1, const T *input2, bool *output);
 
   template <typename T>
   uint32_t NoBcastCompute(const CpuKernelContext &ctx);

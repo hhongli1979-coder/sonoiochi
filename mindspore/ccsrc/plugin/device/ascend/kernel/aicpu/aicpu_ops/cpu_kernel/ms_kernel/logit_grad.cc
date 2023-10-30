@@ -39,7 +39,7 @@ const char *kLogitGrad = "LogitGrad";
   case (DTYPE): {                                           \
     uint32_t result = LogitGradCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                       \
-      KERNEL_LOG_ERROR("LogitGrad kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "LogitGrad kernel compute failed."); \
       return result;                                        \
     }                                                       \
     break;                                                  \
@@ -48,14 +48,14 @@ const char *kLogitGrad = "LogitGrad";
 
 namespace aicpu {
 uint32_t LogitGradCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kLogitGrad);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kLogitGrad);
   DataType data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     LOGITGRAD_COMPUTE_CASE(DT_FLOAT16, Eigen::half, ctx)
     LOGITGRAD_COMPUTE_CASE(DT_FLOAT, float, ctx)
     LOGITGRAD_COMPUTE_CASE(DT_DOUBLE, double, ctx)
     default:
-      KERNEL_LOG_ERROR("LogitGrad kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "LogitGrad kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -106,7 +106,7 @@ uint32_t LogitGradCpuKernel::LogitGradCompute(const CpuKernelContext &ctx) {
         }
       }
     };
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shared_less),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shared_less),
                         "LogitGrad Compute failed.");
   } else {
     T one = T(1);

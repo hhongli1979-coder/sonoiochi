@@ -54,7 +54,7 @@ uint32_t RandomCategoricalKernel::DoCompute() {
       break;
     }
     default: {
-      AICPU_LOGE("RandomCategorical op don't support input tensor types");
+      CUST_AICPU_LOGE(workspace_info_, "RandomCategorical op don't support input tensor types");
       return kAicpuKernelStateInvalid;
     }
   }
@@ -80,7 +80,7 @@ uint32_t RandomCategoricalKernel::DoComputeWithOutputType(T input_type) {
       break;
     }
     default: {
-      AICPU_LOGE("RandomCategorical op don't support output tensor types");
+      CUST_AICPU_LOGE(workspace_info_, "RandomCategorical op don't support output tensor types");
       return kAicpuKernelStateInvalid;
     }
   }
@@ -153,7 +153,7 @@ uint32_t RandomCategoricalKernel::DoComputeForEachType(T input_type, S output_ty
   // end categorical
 
   end = clock();
-  AICPU_LOGI("=====compute use time %fms=====", (float)(end - start) * 1000 / CLOCKS_PER_SEC);
+  CUST_AICPU_LOGI(workspace_info_, "=====compute use time %fms=====", (float)(end - start) * 1000 / CLOCKS_PER_SEC);
 
   return kAicpuKernelStateSucess;
 }
@@ -174,7 +174,7 @@ uint32_t RandomCategoricalKernel::ParseKernelParam() {
   // end random categorical
 
   end = clock();
-  AICPU_LOGI("=====parse use time %fms=====", (float)(end - start) * 1000 / CLOCKS_PER_SEC);
+  CUST_AICPU_LOGI(workspace_info_, "=====parse use time %fms=====", (float)(end - start) * 1000 / CLOCKS_PER_SEC);
 
   return kAicpuKernelStateSucess;
 }

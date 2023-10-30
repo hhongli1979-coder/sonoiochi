@@ -32,7 +32,7 @@ constexpr int64_t kParallelDataNums = 128 * 1024;
   case (DTYPE): {                                      \
     uint32_t result = TanhCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                  \
-      KERNEL_LOG_ERROR("Tanh kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Tanh kernel compute failed."); \
       return result;                                   \
     }                                                  \
     break;                                             \
@@ -42,13 +42,13 @@ constexpr int64_t kParallelDataNums = 128 * 1024;
 namespace aicpu {
 uint32_t TanhCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kTanh);
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kTanh);
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     Tanh_COMPUTE_CASE(DT_COMPLEX64, std::complex<float>, ctx)
       Tanh_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>, ctx) Tanh_COMPUTE_CASE(DT_FLOAT, float, ctx)
         Tanh_COMPUTE_CASE(DT_FLOAT16, Eigen::half, ctx) Tanh_COMPUTE_CASE(DT_DOUBLE, double, ctx) default
-        : KERNEL_LOG_ERROR("Tanh kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+        : CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Tanh kernel data type [%s] not support.", DTypeStr(data_type).c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -75,7 +75,7 @@ uint32_t TanhCpuKernel::TanhCompute(const CpuKernelContext &ctx) {
         *(output_y + i) = tanh_op((*x_idx));
       }
     };
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_Tanh),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shard_Tanh),
                         "Tanh Compute failed.");
   }
   return KERNEL_STATUS_OK;

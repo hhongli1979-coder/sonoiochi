@@ -31,7 +31,7 @@ const char *kTile = "Tile";
   case (DTYPE): {                                      \
     uint32_t result = TileCompute<TYPE1, TYPE2>(CTX);  \
     if (result != KERNEL_STATUS_OK) {                  \
-      KERNEL_LOG_ERROR("Tile kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Tile kernel compute failed."); \
       return result;                                   \
     }                                                  \
     break;                                             \
@@ -56,19 +56,19 @@ const char *kTile = "Tile";
 namespace aicpu {
 uint32_t TileCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Tile check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "Tile check input and output number failed.");
   Tensor *input_x0 = ctx.Input(0);
   Tensor *input_x1 = ctx.Input(1);
   Tensor *output = ctx.Output(0);
   auto size_0 = ctx.Input(0)->GetTensorShape()->GetDims();
   auto size_1 = ctx.Input(1)->GetTensorShape()->GetDims();
-  KERNEL_CHECK_FALSE((size_0 >= 1), KERNEL_STATUS_PARAM_INVALID, "Dimension of x must be 1 or higher, but got[%zu].",
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (size_0 >= 1), KERNEL_STATUS_PARAM_INVALID, "Dimension of x must be 1 or higher, but got[%zu].",
                      size_0);
-  KERNEL_CHECK_FALSE((size_1 == 1), KERNEL_STATUS_PARAM_INVALID, "Dimension of multiples must be 1, but got[%zu].",
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (size_1 == 1), KERNEL_STATUS_PARAM_INVALID, "Dimension of multiples must be 1, but got[%zu].",
                      size_1);
-  KERNEL_CHECK_FALSE((size_0 == input_x1->NumElements()), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (size_0 == input_x1->NumElements()), KERNEL_STATUS_PARAM_INVALID,
                      "Multiples length must be the same as the number of dimensions in x.");
-  KERNEL_LOG_DEBUG(
+  CUST_KERNEL_LOG_DEBUG(ctx.GetWorkspaceInfo(), 
     "TileCpuKernel[%s], inputx0: size[%llu];"
     "inputx1: size[%llu], output: size[%llu].",
     ctx.GetOpType().c_str(), input_x0->GetDataSize(), input_x1->GetDataSize(), output->GetDataSize());
@@ -80,7 +80,7 @@ uint32_t TileCpuKernel::Compute(CpuKernelContext &ctx) {
       switch (data_type) {
         TILE_COMPUTE_CASE_ALL(int32_t, ctx)
         default:
-          KERNEL_LOG_ERROR("Input[0] data type[%s] not supported.", DTypeStr(data_type).c_str());
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[0] data type[%s] not supported.", DTypeStr(data_type).c_str());
           return KERNEL_STATUS_PARAM_INVALID;
       }
       break;
@@ -88,12 +88,12 @@ uint32_t TileCpuKernel::Compute(CpuKernelContext &ctx) {
       switch (data_type) {
         TILE_COMPUTE_CASE_ALL(int64_t, ctx)
         default:
-          KERNEL_LOG_ERROR("Input[0] data type[%s] not supported.", DTypeStr(data_type).c_str());
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[0] data type[%s] not supported.", DTypeStr(data_type).c_str());
           return KERNEL_STATUS_PARAM_INVALID;
       }
       break;
     default:
-      KERNEL_LOG_ERROR("Input[1] data type[%s] not supported.", DTypeStr(multiples_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[1] data type[%s] not supported.", DTypeStr(multiples_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;

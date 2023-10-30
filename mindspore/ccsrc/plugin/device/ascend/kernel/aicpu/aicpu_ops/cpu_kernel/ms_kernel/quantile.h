@@ -34,7 +34,7 @@ class QuantileCpuKernel : public CpuKernel {
   uint32_t GetInputAndCheck(const CpuKernelContext &ctx);
   template <typename T>
   uint32_t QuantileCompute(const CpuKernelContext &ctx);
-  uint32_t MaybeWrapDim(int64_t dim, int64_t dim_post_expr);
+  uint32_t MaybeWrapDim(const CpuKernelContext &ctx, int64_t dim, int64_t dim_post_expr);
   template <typename T>
   void QuantileComputeSerialFunc(int64_t last_shape_size, std::vector<T> *sorted);
   template <typename T>

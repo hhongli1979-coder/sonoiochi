@@ -34,7 +34,7 @@ const int64_t kParallelDataNumSameShapeMid = 35 * 1024;
   case (DTYPE): {                                       \
     uint32_t result = HypotCompute<TYPE>(CTX);          \
     if (result != KERNEL_STATUS_OK) {                   \
-      KERNEL_LOG_ERROR("Hypot kernel compute failed."); \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Hypot kernel compute failed."); \
       return result;                                    \
     }                                                   \
     break;                                              \
@@ -48,14 +48,14 @@ T hypot(T a, T b) {
 }
 
 uint32_t HypotCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Hypot check input and output number failed.");
-  KERNEL_HANDLE_ERROR(HypotParamCheck(ctx), "Hypot check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum), "Hypot check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), HypotParamCheck(ctx), "Hypot check params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     HYPOT_COMPUTE_CASE(DT_FLOAT, float_t, ctx)
     HYPOT_COMPUTE_CASE(DT_DOUBLE, double_t, ctx)
     default:
-      KERNEL_LOG_ERROR("Hypot kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Hypot kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -68,11 +68,11 @@ uint32_t HypotCpuKernel::HypotParamCheck(const CpuKernelContext &ctx) {
   Tensor *output = ctx.Output(0);
   DataType input0_type = input_0->GetDataType();
   DataType input1_type = input_1->GetDataType();
-  KERNEL_CHECK_FALSE((input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input0_type == input1_type), KERNEL_STATUS_PARAM_INVALID,
                      "The data type of input0 [%s] need be same with "
                      "input1 [%s].",
                      DTypeStr(input0_type).c_str(), DTypeStr(input1_type).c_str())
-  KERNEL_LOG_DEBUG(
+  CUST_KERNEL_LOG_DEBUG(ctx.GetWorkspaceInfo(), 
     "HypotCpuKernel[%s], input0: size[%llu];"
     "input1: size[%llu], output: size[%llu].",
     ctx.GetOpType().c_str(), input_0->GetDataSize(), input_1->GetDataSize(), output->GetDataSize());
@@ -112,21 +112,21 @@ uint32_t NoBcastComputeParallel(const CpuKernelContext &ctx, const BcastShapeTyp
         }
         break;
       default:
-        KERNEL_LOG_ERROR("Invalid type [%d]", static_cast<int32_t>(type));
+        CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Invalid type [%d]", static_cast<int32_t>(type));
         break;
     }
   };
   if (max_core_num == 0) {
-    KERNEL_LOG_ERROR("max_core_num could not be 0");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0");
     return KERNEL_STATUS_PARAM_INVALID;
   }
-  KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_hypot),
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_hypot),
                       "Hypot Compute failed.");
   return KERNEL_STATUS_OK;
 }
 
 template <typename T>
-uint32_t NoBcastComputeSingle(const BcastShapeType &type, T *in0, T *in1, T *out, const int64_t &data_num) {
+uint32_t NoBcastComputeSingle(const CpuKernelContext &ctx, const BcastShapeType &type, T *in0, T *in1, T *out, const int64_t &data_num) {
   switch (type) {
     case BcastShapeType::SAME_SHAPE:
       for (int64_t i = static_cast<int64_t>(0); i < data_num; ++i) {
@@ -144,7 +144,7 @@ uint32_t NoBcastComputeSingle(const BcastShapeType &type, T *in0, T *in1, T *out
       }
       break;
     default:
-      KERNEL_LOG_ERROR("Invalid type [%d]", static_cast<int32_t>(type));
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Invalid type [%d]", static_cast<int32_t>(type));
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -169,13 +169,13 @@ uint32_t HypotCpuKernel::NoBcastCompute(const CpuKernelContext &ctx) {
   if (data_num >= kParallelDataNumSameShape) {
     uint32_t res = NoBcastComputeParallel<T>(ctx, type, in0, in1, out, data_num);
     if (res != static_cast<uint32_t>(KERNEL_STATUS_OK)) {
-      KERNEL_LOG_ERROR("Hypot kernel NoBcastComputeParallel failed.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Hypot kernel NoBcastComputeParallel failed.");
       return res;
     }
   } else {
-    uint32_t res = NoBcastComputeSingle<T>(type, in0, in1, out, data_num);
+    uint32_t res = NoBcastComputeSingle<T>(ctx, type, in0, in1, out, data_num);
     if (res != static_cast<uint32_t>(KERNEL_STATUS_OK)) {
-      KERNEL_LOG_ERROR("Hypot kernel NoBcastComputeSingle failed.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Hypot kernel NoBcastComputeSingle failed.");
       return res;
     }
   }
@@ -208,10 +208,10 @@ uint32_t HypotCpuKernel::BcastCompute(const CpuKernelContext &ctx, const Bcast &
     };
 
     if (max_core_num == 0) {
-      KERNEL_LOG_ERROR("max_core_num could not be 0");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "max_core_num could not be 0");
       return KERNEL_STATUS_PARAM_INVALID;
     }
-    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_hypot),
+    CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_hypot),
                         "Hypot Compute failed.");
   } else {
     for (int64_t i = 0; i < data_num; ++i) {
@@ -237,7 +237,7 @@ uint32_t HypotCpuKernel::HypotCompute(const CpuKernelContext &ctx) {
   } else {
     Bcast bcast(input0_shape, input1_shape);
     if (!bcast.IsValid()) {
-      KERNEL_LOG_ERROR("[%s] broadcast failed.", ctx.GetOpType().c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[%s] broadcast failed.", ctx.GetOpType().c_str());
       return KERNEL_STATUS_PARAM_INVALID;
     }
 
