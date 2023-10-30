@@ -132,6 +132,7 @@ auto GenerateExecutor(const std::string &aclnn_api, const Args &... args) {
     init_mem_func(nullptr, false);
   }
   auto converted_params = ConvertTypes(args..., workspace_size_addr, executor_addr);
+
   static auto get_workspace_size_func = ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);
   auto workspace_status = call(get_workspace_size_func, converted_params);
   if (workspace_status != 0) {
