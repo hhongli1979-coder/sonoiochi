@@ -69,7 +69,6 @@ int MatMulCpuKernelFunc::Resize(const std::vector<KernelTensor *> &inputs, const
   for (size_t i = 0; i < rank - kIndexOffset; ++i) {
     batch *= a_shape[i];
   }
-
   int64_t dim_m = o_shape[rank - kIndexOffset];
   int64_t dim_n = o_shape[rank - 1];
   int64_t dim_k = 1;
