@@ -39,8 +39,9 @@ void Transpose::PyboostProcessView(const tensor::TensorPtr &input, const vector<
     storage_info_list[0]->data_type = input->data_type();
     runtime::DeviceAddressUtils::CreateInputTensorAddress(device_context, input, "input");
     PyBoostUtils::CreateOutputTensor(input, storage_info_list[0], &outputs_);
+    output_abs_ = output(0)->ToAbstract();
   } else {
-    MS_LOG_EXCEPTION << "View Unsupported" << primitive_->name();
+    MS_LOG_EXCEPTION << "View unsupported:" << primitive_->name();
   }
 }
 }  // namespace pyboost
