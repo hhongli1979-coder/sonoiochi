@@ -80,6 +80,7 @@ std::vector<StrategyPtr> FillV2Info::GenerateOpStrategies(int64_t stage_id) {
 }
 
 void FillV2Info::ReplaceNodeInputOrAttrs() {
+  return;
   for (auto &cnode : cnodes_) {
     MS_EXCEPTION_IF_NULL(cnode);
     auto input_shape = inputs_shape_.at(kIndex0);
