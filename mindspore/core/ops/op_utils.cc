@@ -96,7 +96,7 @@ abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::ve
   auto y_shape = GetShapeFromTensor(input_args[1]);
 
   auto broadcast_shape = CalBroadCastShape(x_shape, y_shape, op_name);
-  return std::make_shared<abstract::Shape>(broadcast_shape);
+  return std::make_shared<abstract::TensorShape>(broadcast_shape);
 }
 
 BaseShapePtr EltwiseGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {

@@ -33,13 +33,13 @@
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "ops/op_utils.h"
+#include "ops/base_operator.h"
 #include "ops/ops_func_impl/mul.h"
-#include "ops/sub.h"
+#include "ops/ops_func_impl/sub.h"
 #include "ops/ops_func_impl/real_div.h"
 #include "ops/ops_func_impl/add.h"
 #include "ops/ops_func_impl/sqrt.h"
 #include "ops/nn_optimizer_ops.h"
-
 namespace mindspore {
 namespace ops {
 namespace {
@@ -54,6 +54,12 @@ auto SqrtInfer = [](const abstract::AnalysisEnginePtr &, const PrimitivePtr &pri
                     const AbstractBasePtrList &input_args) {
   auto add_op = SqrtFuncImpl();
   return abstract::MakeAbstract(add_op.InferShape(primitive, input_args), add_op.InferType(primitive, input_args));
+};
+
+auto SubInfer = [](const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                   const AbstractBasePtrList &input_args) {
+  auto subOp = SubFuncImpl();
+  return abstract::MakeAbstract(subOp.InferShape(primitive, input_args), subOp.InferType(primitive, input_args));
 };
 
 abstract::AbstractBasePtr MulInfer(const PrimitivePtr &primitive, const abstract::AbstractBasePtr &x,
@@ -92,7 +98,7 @@ std::vector<AbstractBasePtr> InferOutputs(const PrimitivePtr &primitive,
   auto infer_type = infer_impl->InferType(primitive, {add0, add2});
   auto true_div0 = MakeAbstract(infer_shape, infer_type);
   auto mul4 = ops::MulInfer(primitive, input4, true_div0);
-  auto sub0 = ops::SubInfer(nullptr, primitive, {input3, mul4});
+  auto sub0 = SubInfer(nullptr, primitive, {input3, mul4});
   return {add1, add0, sub0};
 }
 }  // namespace
