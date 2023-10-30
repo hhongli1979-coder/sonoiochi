@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <map>
+#include <unordered_map>
 #include <memory>
 #include <set>
 #include <string>
@@ -1057,5 +1058,6 @@ template std::optional<ArrayValue<double>> GetArrayValue(const ValuePtr &value);
 template std::optional<ArrayValue<float>> GetArrayValue(const ValuePtr &value);
 template std::optional<ArrayValue<bool>> GetArrayValue(const ValuePtr &value);
 template std::optional<ArrayValue<std::string>> GetArrayValue(const ValuePtr &value);
+
 }  // namespace ops
 }  // namespace mindspore

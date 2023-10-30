@@ -93,6 +93,7 @@ int32_t SplitFuncImpl::CheckValidation(const PrimitivePtr &primitive,
   auto op_name = primitive->name();
   int32_t check_status = OP_CHECK_SUCCESS;
   // Check output_num valid.
+  std::cout << "input_args[2]=========: " << input_args[2]->ToString() << std::endl;
   auto output_num_ptr = input_args[2]->GetValue();
   auto output_num_opt = GetScalarValue<int64_t>(output_num_ptr);
 
