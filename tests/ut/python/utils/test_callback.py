@@ -333,6 +333,42 @@ def test_checkpoint_save_ckpt_with_encryption():
         ckpt_cb2.step_end(run_context)
 
 
+def gen_file_name(cb_params):
+    file_name = "test_"
+    file_name += str(cb_params.cur_step_num)
+    file_name += "/rank_0"
+    return file_name
+
+
+def test_checkpoint_custom_file_name():
+    """
+    Feature: callback
+    Description: Test checkpoint save ckpt with custom file name
+    Expectation: run success
+    """
+    train_config = CheckpointConfig(
+        save_checkpoint_steps=16,
+        save_checkpoint_seconds=100,
+        keep_checkpoint_max=0,
+        keep_checkpoint_per_n_minutes=1,
+        file_name_func=gen_file_name)
+    ckpt_cb = ModelCheckpoint(config=train_config)
+    cb_params = _InternalCallbackParam()
+    net = Net()
+    loss = nn.SoftmaxCrossEntropyWithLogits()
+    optim = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
+    network_ = WithLossCell(net, loss)
+    _train_network = TrainOneStepCell(network_, optim)
+    cb_params.train_network = _train_network
+    cb_params.epoch_num = 10
+    cb_params.cur_epoch_num = 4
+    cb_params.cur_step_num = 128
+    cb_params.batch_num = 32
+    run_context = RunContext(cb_params)
+    ckpt_cb.begin(run_context)
+    ckpt_cb.step_end(run_context)
+
+
 def test_callbackmanager():
     """
     Feature: callback
