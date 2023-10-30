@@ -1,0 +1,11 @@
+#operator silu
+silu:
+  args:
+    x:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: SiLU
+  pyboost: True
