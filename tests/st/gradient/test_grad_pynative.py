@@ -695,7 +695,7 @@ def test_jit_function_grad_with_weights_return_ids():
             return outputs, x, self.w
 
     net = ParamMultipleInputNet()
-    weights = net.trainable_params()
+    weights = tuple(net.trainable_params())
 
     @jit
     def user_fn(x, y):

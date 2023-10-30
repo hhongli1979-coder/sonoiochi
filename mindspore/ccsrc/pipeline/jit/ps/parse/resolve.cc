@@ -439,9 +439,12 @@ bool ResolveObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, A
     *node = output;
     return true;
   } else if ((py::isinstance<py::tuple>(obj) || py::isinstance<py::list>(obj)) && py::len(obj) != 0) {
+    // If the obj is list cast to tuple, and use as a tuple.
+    // just like  a = [1, 2, 3, 4];  x = tuple(a);
     auto tuple = obj.cast<py::tuple>();
     std::vector<AnfNodePtr> args;
-    args.push_back(NewValueNode(prim::kPrimMakeTuple));
+    auto prim = py::isinstance<py::tuple>(obj) ? prim::kPrimMakeTuple : prim::kPrimMakeList;
+    args.push_back(NewValueNode(prim));
     bool all_parameter_sequence = true;
     for (size_t i = 0; i < tuple.size(); ++i) {
       if (!py::hasattr(tuple[i], "__parameter__") || !py::isinstance<tensor::MetaTensor>(tuple[i])) {
