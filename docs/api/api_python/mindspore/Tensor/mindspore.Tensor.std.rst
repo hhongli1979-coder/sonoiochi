@@ -1,5 +1,5 @@
 mindspore.Tensor.std
-====================
+=========================
 
 .. py:method:: mindspore.Tensor.std(axis=None, ddof=0, keepdims=False)
 
