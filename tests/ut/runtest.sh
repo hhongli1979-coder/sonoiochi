@@ -35,7 +35,7 @@ else
     cd ${CURR_PATH}/python
     bash runtest.sh $2
 
-    # Run cpp testcases
+    # start Run cpp testcases
     cd ${CURR_PATH}/cpp
     bash runtest.sh
 fi
