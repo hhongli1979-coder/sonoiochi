@@ -38,8 +38,7 @@ std::vector<D> CastVector(std::vector<T> src) {
 }
 
 tensor::TensorPtr CastValueTensor(const tensor::TensorPtr &src, const TypePtr &dst_type) {
-  auto src_type = src->type();
-  TypeId src_type_id = src_type->type_id();
+  TypeId src_type_id = src->data_type();
   TypeId dst_type_id = dst_type->type_id();
   if (src_type_id == kNumberTypeInt64 && dst_type_id == kNumberTypeInt32) {
     auto vec = TensorValueToVector<int64_t>(src);
