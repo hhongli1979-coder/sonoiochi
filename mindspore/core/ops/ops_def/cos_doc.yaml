@@ -1,0 +1,22 @@
+sin:
+  description: |  
+    Cosine element-wise.
+    
+    Note:
+      Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and `extobj` are
+      not supported.
+    
+    Args:
+      self (Tensor): Input tensor.
+    
+    Returns:
+      Tensor.
+    
+    Supported Platforms:
+      ``Ascend`` ``GPU`` ``CPU``
+    
+    Examples:
+      >>> import mindspore.numpy as np
+      >>> x = np.arange(5).astype('float32')
+      >>> print(np.cos(x))
+      [ 1.          0.5403023  -0.41614684 -0.9899925  -0.6536436 ]
