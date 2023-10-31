@@ -1,0 +1,34 @@
+# all pyboost ops
+- func: Baddbmm
+  CPU: BaddbmmAssemble
+  GPU: BaddbmmAssemble
+
+- func: AddExt
+
+- func: Mul
+
+- func: BatchMatmul
+
+- func: BiasAdd
+
+- func: Matmul
+
+- func: Linear
+
+- func: Square
+
+- func: Transpose
+
+- func: View
+
+- func: Bmm
+
+- func: Exp
+
+- func: Erf
+
+- func: SiLU
+
+- func: Cos
+
+- func: Sin
