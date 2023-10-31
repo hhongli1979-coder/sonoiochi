@@ -35,32 +35,35 @@ def test_ge_resnet50_boost_imagenet2012_ascend():
     Expectation: Success
     """
     os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
-    os.environ['MS_ENABLE_GE'] = '1'
     current_path = os.path.dirname(os.path.abspath(__file__))
     model_path = "{}/../../../../tests/models/official/cv".format(current_path)
-    model = "resnet"
+    model = "ResNet"
     utils.copy_files(model_path, current_path, model)
-    cur_model_path = os.path.join(current_path, "resnet")
+    cur_model_path = os.path.join(current_path, "ResNet")
     list_old = ["config.epoch_size - config.pretrain_epoch_size", "=dataset.get_dataset_size()", "=dataset_sink_mode",
                 "\\\"total_steps\\\""]
     list_new = ["1", "=1", "=True", r"\\\"param_groups\\\"\: 2, \\\"total_steps\\\""]
     utils.exec_sed_command(list_old, list_new, os.path.join(cur_model_path, "train.py"))
-    old_list = ["from mindspore._checkparam import Validator"]
-    new_list = ["from mindspore import _checkparam as Validator"]
-    utils.exec_sed_command(old_list, new_list, os.path.join(cur_model_path, "src/momentum.py"))
     dataset = os.path.join(utils.data_root, "imagenet/imagenet_original/train")
     # Do not execute ckpt graph
     config = os.path.join(cur_model_path, "config", "resnet50_imagenet2012_Boost_config.yaml")
     list_old = ["save_checkpoint: True"]
     list_new = ["save_checkpoint: False"]
     utils.exec_sed_command(list_old, list_new, config)
-    exec_network_shell = "cd {}/resnet/scripts; bash run_standalone_train.sh {} {}" \
+    exec_network_shell = "cd {}/ResNet/scripts; bash run_standalone_train.sh {} {}" \
         .format(current_path, dataset, config)
     os.system(exec_network_shell)
     cmd = "ps -ef | grep python | grep train.py | grep -v grep"
     result = utils.process_check(120, cmd)
     os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
     assert result
-    log_file = os.path.join(cur_model_path, "scripts/train/log")
-    loss_list = utils.get_loss_data_list(log_file)
+    log_file = os.path.join(cur_model_path, "scripts/train/log.txt")
+    loss_value_cmd = """ grep 'loss:' {} """.format(log_file) + """| awk '{print $5}' | sed 's/.$//' """
+    result = os.popen("{}".format(loss_value_cmd))
+    stdout = result.read().strip().split("\n")
+    loss_list = list(map(float, stdout))
+    if not loss_list:
+        cmd = "cat {}".format(log_path)
+        os.system(cmd)
+        raise RuntimeError("loss_list is empty")
     assert round(loss_list[-1]) <= 7
