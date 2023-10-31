@@ -14,30 +14,23 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_GRAD_LAYER_NORM_GRAD_H_
-#define MINDSPORE_CORE_OPS_GRAD_LAYER_NORM_GRAD_H_
-#include <memory>
-#include <string>
-#include <vector>
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_GRAD_LAYER_NORM_GRAD_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_GRAD_LAYER_NORM_GRAD_H_
 
+#include <memory>
+#include <vector>
 #include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameLayerNormGrad = "LayerNormGrad";
-class MIND_API LayerNormGrad : public BaseOperator {
+class MIND_API LayerNormGradFuncImpl : public OpFuncImpl {
  public:
-  MIND_API_BASE_MEMBER(LayerNormGrad);
-  LayerNormGrad() : BaseOperator(kNameLayerNormGrad) {}
-  explicit LayerNormGrad(const std::string k_name) : BaseOperator(k_name) {}
-  void Init(const int64_t begin_norm_axis = 1, const int64_t begin_params_axis = 1);
-  void set_begin_norm_axis(const int64_t begin_norm_axis);
-  void set_begin_params_axis(const int64_t begin_params_axis);
-  int64_t get_begin_norm_axis() const;
-  int64_t get_begin_params_axis() const;
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
+
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_GRAD_LAYER_NORM_GRAD_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_GRAD_LAYER_NORM_GRAD_H_
