@@ -19,14 +19,12 @@
 #include "mindspore/core/ops/array_ops.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "mindspore/core/ops/op_name.h"
-#include "mindspore/core/ops/pad_v3.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
 constexpr auto kPadV3 = "PadV3";
-constexpr const size_t kConstantInputsNum = 3;
-constexpr const size_t kOtherInputsNum = 2;
+constexpr const size_t kInputsNum = 5;
 constexpr const size_t kOutputsNum = 1;
 constexpr int64_t kPadding1D = 2;
 constexpr int64_t kPadding2D = 4;
@@ -34,26 +32,13 @@ constexpr int64_t kPadding3D = 6;
 constexpr int64_t kNum2 = 2;
 constexpr int64_t kNum3 = 3;
 constexpr int64_t kNum4 = 4;
-const std::vector<std::string> mode_list = {ops::kConstant, ops::kReflect, ops::kEdge, ops::kCircular};
+const std::vector<ops::PadFillingMode> mode_list = {ops::PadFillingMode::CONSTANT, ops::PadFillingMode::REFLECT,
+                                                    ops::PadFillingMode::EDGE, ops::PadFillingMode::CIRCULAR};
 }  // namespace
 
 bool PadV3CpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  mode_ = GetValue<std::string>(primitive_->GetAttr(ops::kMode));
-  const bool is_mode_available = std::find(mode_list.begin(), mode_list.end(), mode_) != mode_list.end();
-  if (is_mode_available == false) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'mode' should be 'constant', 'reflect' or 'edge', but got "
-                  << mode_;
-    return false;
-  }
-  if (mode_ == "constant" || inputs.size() == kConstantInputsNum) {
-    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kConstantInputsNum, kernel_name_);
-  } else {
-    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kOtherInputsNum, kernel_name_);
-  }
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
-
-  paddings_contiguous_ = GetValue<bool>(primitive_->GetAttr("paddings_contiguous"));
-
   return MatchKernelFunc(kernel_name_, inputs, outputs);
 }
 
@@ -71,6 +56,14 @@ int PadV3CpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   } else {
     paddings_num_ = SizeToLong(padding_shape[0]);
   }
+  mode_ = static_cast<ops::PadFillingMode>(inputs[kIndex3]->GetValueWithCheck<int64_t>());
+  const bool is_mode_available = std::find(mode_list.begin(), mode_list.end(), mode_) != mode_list.end();
+  if (is_mode_available == false) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'mode' should be 'constant', 'reflect' or 'edge', but got "
+                  << mode_;
+    return KRET_RESIZE_FAILED;
+  }
+  paddings_contiguous_ = inputs[kIndex4]->GetValueWithCheck<bool>();
   return KRET_OK;
 }
 
@@ -280,21 +273,21 @@ int64_t PadV3CpuKernelMod::IndexCalculate(int64_t pad_value, int64_t pad_end, in
                                           int64_t o_start, int64_t i_start) const {
   int64_t ip = 0;
   if (now < pad_value) {
-    if (mode_ == ops::kReflect) {
+    if (mode_ == ops::PadFillingMode::REFLECT) {
       ip = pad_value + pad_value - now;
-    } else if (mode_ == ops::kEdge) {
+    } else if (mode_ == ops::PadFillingMode::EDGE) {
       ip = pad_value;
-    } else if (mode_ == ops::kCircular) {
+    } else if (mode_ == ops::PadFillingMode::CIRCULAR) {
       ip = input_value + now + std::min(int64_t(0), pad_end);
     }
   } else if (now >= pad_value && now < input_value + pad_value) {
     ip = now;
   } else {
-    if (mode_ == ops::kReflect) {
+    if (mode_ == ops::PadFillingMode::REFLECT) {
       ip = (input_value + pad_value - 1) + (input_value + pad_value - 1) - now;
-    } else if (mode_ == ops::kEdge) {
+    } else if (mode_ == ops::PadFillingMode::EDGE) {
       ip = input_value + pad_value - 1;
-    } else if (mode_ == ops::kCircular) {
+    } else if (mode_ == ops::PadFillingMode::CIRCULAR) {
       ip = now - input_value - std::min(int64_t(0), pad_value);
     }
   }
@@ -310,7 +303,7 @@ bool PadV3CpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs, 
   }
   auto input_ptr = static_cast<T *>(inputs[0]->device_ptr());
   auto output_ptr = static_cast<T *>(outputs[0]->device_ptr());
-  if (mode_ == ops::kConstant) {
+  if (mode_ == ops::PadFillingMode::CONSTANT) {
     T constant_values = *(static_cast<T *>(inputs[2]->device_ptr()));
     for (int64_t i = 0; i < input_dim_ / kNum2; ++i) {
       int64_t u = paddings_[i * kNum2];
@@ -332,74 +325,47 @@ bool PadV3CpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs, 
   return true;
 }
 
-#define PAD_V3_GRAD_CPU_TWO_INPUTS_REG(MS_T, MS_S, T, S) \
-  KernelAttr().AddInputAttr(MS_T).AddInputAttr(MS_S).AddOutputAttr(MS_T), &PadV3CpuKernelMod::LaunchKernel<T, S>
-
-#define PAD_V3_GRAD_CPU_THREE_INPUTS_REG(MS_T, MS_S, T, S)                                   \
-  KernelAttr().AddInputAttr(MS_T).AddInputAttr(MS_S).AddInputAttr(MS_T).AddOutputAttr(MS_T), \
+#define PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(MS_T, MS_S, T, S) \
+  KernelAttr()                                            \
+    .AddInputAttr(MS_T)                                   \
+    .AddInputAttr(MS_S)                                   \
+    .AddInputAttr(MS_T)                                   \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)    \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)     \
+    .AddOutputAttr(MS_T),                                 \
     &PadV3CpuKernelMod::LaunchKernel<T, S>
 
 const std::vector<std::pair<KernelAttr, PadV3CpuKernelMod::KernelRunFunc>> &PadV3CpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, PadV3CpuKernelMod::KernelRunFunc>> func_list = {
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeFloat16, kNumberTypeInt64, float16, int64_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeFloat32, kNumberTypeInt64, float, int64_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeFloat64, kNumberTypeInt64, double, int64_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeInt8, kNumberTypeInt64, int8_t, int64_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeInt16, kNumberTypeInt64, int16_t, int64_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeInt32, kNumberTypeInt64, int32_t, int64_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeInt64, kNumberTypeInt64, int64_t, int64_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeUInt8, kNumberTypeInt64, uint8_t, int64_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeUInt16, kNumberTypeInt64, uint16_t, int64_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeUInt32, kNumberTypeInt64, uint32_t, int64_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeUInt64, kNumberTypeInt64, uint64_t, int64_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeComplex64, kNumberTypeInt64, std::complex<float>, int64_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeComplex128, kNumberTypeInt64, std::complex<double>, int64_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeBool, kNumberTypeInt64, bool, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeFloat16, kNumberTypeInt64, float16, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeFloat32, kNumberTypeInt64, float, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeFloat64, kNumberTypeInt64, double, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeInt8, kNumberTypeInt64, int8_t, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeInt16, kNumberTypeInt64, int16_t, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeInt32, kNumberTypeInt64, int32_t, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeInt64, kNumberTypeInt64, int64_t, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeUInt8, kNumberTypeInt64, uint8_t, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeUInt16, kNumberTypeInt64, uint16_t, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeUInt32, kNumberTypeInt64, uint32_t, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeUInt64, kNumberTypeInt64, uint64_t, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeComplex64, kNumberTypeInt64, std::complex<float>, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeComplex128, kNumberTypeInt64, std::complex<double>, int64_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeBool, kNumberTypeInt64, bool, int64_t)},
 
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeFloat16, kNumberTypeInt32, float16, int32_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeFloat32, kNumberTypeInt32, float, int32_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeFloat64, kNumberTypeInt32, double, int32_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeInt8, kNumberTypeInt32, int8_t, int32_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeInt16, kNumberTypeInt32, int16_t, int32_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeInt32, kNumberTypeInt32, int32_t, int32_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeInt64, kNumberTypeInt32, int64_t, int32_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeUInt8, kNumberTypeInt32, uint8_t, int32_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeUInt16, kNumberTypeInt32, uint16_t, int32_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeUInt32, kNumberTypeInt32, uint32_t, int32_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeUInt64, kNumberTypeInt32, uint64_t, int32_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeComplex64, kNumberTypeInt32, std::complex<float>, int32_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeComplex128, kNumberTypeInt32, std::complex<double>, int32_t)},
-    {PAD_V3_GRAD_CPU_TWO_INPUTS_REG(kNumberTypeBool, kNumberTypeInt32, bool, int32_t)},
-
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeFloat16, kNumberTypeInt64, float16, int64_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeFloat32, kNumberTypeInt64, float, int64_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeFloat64, kNumberTypeInt64, double, int64_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeInt8, kNumberTypeInt64, int8_t, int64_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeInt16, kNumberTypeInt64, int16_t, int64_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeInt32, kNumberTypeInt64, int32_t, int64_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeInt64, kNumberTypeInt64, int64_t, int64_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeUInt8, kNumberTypeInt64, uint8_t, int64_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeUInt16, kNumberTypeInt64, uint16_t, int64_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeUInt32, kNumberTypeInt64, uint32_t, int64_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeUInt64, kNumberTypeInt64, uint64_t, int64_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeComplex64, kNumberTypeInt64, std::complex<float>, int64_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeComplex128, kNumberTypeInt64, std::complex<double>, int64_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeBool, kNumberTypeInt64, bool, int64_t)},
-
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeFloat16, kNumberTypeInt32, float16, int32_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeFloat32, kNumberTypeInt32, float, int32_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeFloat64, kNumberTypeInt32, double, int32_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeInt8, kNumberTypeInt32, int8_t, int32_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeInt16, kNumberTypeInt32, int16_t, int32_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeInt32, kNumberTypeInt32, int32_t, int32_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeInt64, kNumberTypeInt32, int64_t, int32_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeUInt8, kNumberTypeInt32, uint8_t, int32_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeUInt16, kNumberTypeInt32, uint16_t, int32_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeUInt32, kNumberTypeInt32, uint32_t, int32_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeUInt64, kNumberTypeInt32, uint64_t, int32_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeComplex64, kNumberTypeInt32, std::complex<float>, int32_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeComplex128, kNumberTypeInt32, std::complex<double>, int32_t)},
-    {PAD_V3_GRAD_CPU_THREE_INPUTS_REG(kNumberTypeBool, kNumberTypeInt32, bool, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeFloat16, kNumberTypeInt32, float16, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeFloat32, kNumberTypeInt32, float, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeFloat64, kNumberTypeInt32, double, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeInt8, kNumberTypeInt32, int8_t, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeInt16, kNumberTypeInt32, int16_t, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeInt32, kNumberTypeInt32, int32_t, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeInt64, kNumberTypeInt32, int64_t, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeUInt8, kNumberTypeInt32, uint8_t, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeUInt16, kNumberTypeInt32, uint16_t, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeUInt32, kNumberTypeInt32, uint32_t, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeUInt64, kNumberTypeInt32, uint64_t, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeComplex64, kNumberTypeInt32, std::complex<float>, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeComplex128, kNumberTypeInt32, std::complex<double>, int32_t)},
+    {PAD_V3_GRAD_CPU_FIVE_INPUTS_REG(kNumberTypeBool, kNumberTypeInt32, bool, int32_t)},
   };
   return func_list;
 }

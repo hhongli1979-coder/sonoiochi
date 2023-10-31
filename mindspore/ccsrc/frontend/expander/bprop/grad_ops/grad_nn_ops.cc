@@ -17,6 +17,7 @@
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
 #include "ir/value.h"
+#include "ops/auto_generate/gen_enum_def.h"
 #include "ops/conv_pool_op_name.h"
 #include "ops/nn_op_name.h"
 #include "ops/nn_optimizer_op_name.h"
@@ -1955,30 +1956,33 @@ REG_BPROP_BUILDER("SparseSoftmaxCrossEntropyWithLogitsV2").SetUnusedInputs({i1})
   return {grad, ib->OutZeros(labels)};
 });
 
-REG_BPROP_BUILDER("PadV3").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("PadV3").SetUnusedInputs({i0, i5}).SetBody(BODYFUNC(ib) {
   auto paddings = ib->GetInput(kIndex1);
-  bool has_constant_values = ib->GetInputs().size() == kDim5;
-  auto dout = has_constant_values ? ib->GetInput(kIndex4) : ib->GetInput(kIndex3);
-  auto mode = GetValue<std::string>(ib->GetAttr("mode"));
+  auto constant_values = ib->GetInput(kIndex2);
+  auto mode = ib->GetInput(kIndex3);
+  auto paddings_contiguous = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
   NodePtr dx;
 
-  if (mode == "constant") {
+  auto true_branch = [&ib, &paddings, &dout, &constant_values, &mode,
+                      &paddings_contiguous](const Emitter *e) -> NodePtrList {
     MS_EXCEPTION_IF_NULL(paddings);
-    auto pad_value = GetIntList(paddings);
-    (void)std::transform(pad_value.begin(), pad_value.end(), pad_value.begin(), [](const int64_t &c) { return -c; });
-    auto constant_values = ib->GetInput(kIndex2);
-    dx = ib->Emit("PadV3", {dout, ib->Tensor(pad_value), ib->ZerosLike(constant_values)},
-                  {{"mode", ib->GetAttr("mode")}, {"paddings_contiguous", ib->GetAttr("paddings_contiguous")}});
-  } else {
-    dx = ib->Emit("PadV3Grad", {dout, paddings},
-                  {{"mode", ib->GetAttr("mode")}, {"paddings_contiguous", ib->GetAttr("paddings_contiguous")}});
-  }
-  if (has_constant_values) {
-    auto constant_values = ib->GetInput(kIndex2);
-    return {dx, ib->OutZeros(paddings), ib->OutZeros(constant_values)};
-  } else {
-    return {dx, ib->OutZeros(paddings)};
-  }
+    NodePtr pad_tensor;
+    if (paddings->BuildValue()->isa<ValueAny>()) {
+      pad_tensor = ib->Emit("Neg", {paddings});
+    } else {
+      auto pad_value = GetIntList(paddings);
+      (void)std::transform(pad_value.begin(), pad_value.end(), pad_value.begin(), [](const int64_t &c) { return -c; });
+      pad_tensor = ib->Tensor(pad_value);
+    }
+    return {ib->Emit("PadV3", {dout, pad_tensor, ib->ZerosLike(constant_values), mode, paddings_contiguous})};
+  };
+  auto false_branch = [&ib, &paddings, &dout, &mode, &paddings_contiguous](const Emitter *e) -> NodePtrList {
+    return {ib->Emit("PadV3Grad", {dout, paddings, mode, paddings_contiguous})};
+  };
+  auto cond = ib->Equal(mode, ib->Value<int64_t>(ops::PadFillingMode::CONSTANT));
+  auto cond_block = ib->Conditional(cond, true_branch, false_branch);
+  return {cond_block, ib->OutZeros(paddings), ib->OutZeros(constant_values)};
 });
 
 REG_BPROP_BUILDER("WKV").SetBody(BODYFUNC(ib) {

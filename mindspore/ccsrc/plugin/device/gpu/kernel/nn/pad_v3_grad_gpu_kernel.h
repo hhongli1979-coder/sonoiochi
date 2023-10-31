@@ -24,7 +24,6 @@
 #include <algorithm>
 #include <map>
 #include <functional>
-#include "mindspore/core/ops/grad/pad_v3_grad.h"
 #include "ops/op_name.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"

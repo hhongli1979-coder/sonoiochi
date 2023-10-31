@@ -16,11 +16,15 @@
 
 #include "plugin/device/gpu/kernel/nn/pad_v3_gpu_kernel.h"
 #include "kernel/kernel_get_value.h"
+#include "ops/auto_generate/gen_enum_def.h"
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kPadV3ConstantModeInputsNum = 3;
-
+constexpr size_t kPadV3InputsNum = 5;
+const std::map<ops::PadFillingMode, std::string> mode_list = {{ops::PadFillingMode::CONSTANT, "constant"},
+                                                              {ops::PadFillingMode::REFLECT, "reflect"},
+                                                              {ops::PadFillingMode::EDGE, "edge"},
+                                                              {ops::PadFillingMode::CIRCULAR, "circular"}};
 template <typename T, typename S>
 std::unique_ptr<cukernel::GpuKernelHelperBase> CreatePadV3KernelPtr(const std::string &kernel_name,
                                                                     const uint32_t &device_id) {
@@ -29,38 +33,32 @@ std::unique_ptr<cukernel::GpuKernelHelperBase> CreatePadV3KernelPtr(const std::s
 using PadV3PtrCreatorFunc =
   std::function<std::unique_ptr<cukernel::GpuKernelHelperBase>(const std::string &, const uint32_t &)>;
 
-#define REG_PAD_V3_TWO_INTPUT_INT32_KERNEL(INPUT_T, T, S)                                     \
-  {                                                                                           \
-    KernelAttr().AddInputAttr(INPUT_T).AddInputAttr(kNumberTypeInt32).AddOutputAttr(INPUT_T), \
-      CreatePadV3KernelPtr<T, S>                                                              \
+#define REG_PAD_V3_FIVE_INTPUT_INT32_KERNEL(INPUT_T, T, S) \
+  {                                                        \
+    KernelAttr()                                           \
+      .AddInputAttr(INPUT_T)                               \
+      .AddInputAttr(kNumberTypeInt32)                      \
+      .AddInputAttr(INPUT_T)                               \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)   \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)    \
+      .AddOutputAttr(INPUT_T),                             \
+      CreatePadV3KernelPtr<T, S>                           \
   }
 
-#define REG_PAD_V3_TWO_INTPUT_INT64_KERNEL(INPUT_T, T, S)                                     \
-  {                                                                                           \
-    KernelAttr().AddInputAttr(INPUT_T).AddInputAttr(kNumberTypeInt64).AddOutputAttr(INPUT_T), \
-      CreatePadV3KernelPtr<T, S>                                                              \
+#define REG_PAD_V3_FIVE_INTPUT_INT64_KERNEL(INPUT_T, T, S) \
+  {                                                        \
+    KernelAttr()                                           \
+      .AddInputAttr(INPUT_T)                               \
+      .AddInputAttr(kNumberTypeInt64)                      \
+      .AddInputAttr(INPUT_T)                               \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)   \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)    \
+      .AddOutputAttr(INPUT_T),                             \
+      CreatePadV3KernelPtr<T, S>                           \
   }
-
-#define REG_PAD_V3_TWO_INTPUT_KERNEL(INPUT_T, T, S) \
-  REG_PAD_V3_TWO_INTPUT_INT32_KERNEL(INPUT_T, T, S), REG_PAD_V3_TWO_INTPUT_INT64_KERNEL(INPUT_T, T, S)
-
-#define REG_PAD_V3_THREE_INTPUT_INT32_KERNEL(INPUT_T, T, S)                                                         \
-  {                                                                                                                 \
-    KernelAttr().AddInputAttr(INPUT_T).AddInputAttr(kNumberTypeInt32).AddInputAttr(INPUT_T).AddOutputAttr(INPUT_T), \
-      CreatePadV3KernelPtr<T, S>                                                                                    \
-  }
-
-#define REG_PAD_V3_THREE_INTPUT_INT64_KERNEL(INPUT_T, T, S)                                                         \
-  {                                                                                                                 \
-    KernelAttr().AddInputAttr(INPUT_T).AddInputAttr(kNumberTypeInt64).AddInputAttr(INPUT_T).AddOutputAttr(INPUT_T), \
-      CreatePadV3KernelPtr<T, S>                                                                                    \
-  }
-
-#define REG_PAD_V3_THREE_INTPUT_KERNEL(INPUT_T, T, S) \
-  REG_PAD_V3_THREE_INTPUT_INT32_KERNEL(INPUT_T, T, S), REG_PAD_V3_THREE_INTPUT_INT64_KERNEL(INPUT_T, T, S)
 
 #define REG_PAD_V3_KERNEL(INPUT_T, T, S) \
-  REG_PAD_V3_TWO_INTPUT_KERNEL(INPUT_T, T, S), REG_PAD_V3_THREE_INTPUT_KERNEL(INPUT_T, T, S)
+  REG_PAD_V3_FIVE_INTPUT_INT32_KERNEL(INPUT_T, T, S), REG_PAD_V3_FIVE_INTPUT_INT64_KERNEL(INPUT_T, T, S)
 
 const std::vector<std::pair<KernelAttr, PadV3PtrCreatorFunc>> kernel_attr = {
   REG_PAD_V3_KERNEL(kNumberTypeFloat64, double, int64_t),
@@ -92,14 +90,22 @@ bool PadV3GpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const 
 }
 
 bool PadV3GpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kPadV3InputsNum, kernel_name_);
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());
   if (!is_match) {
     return false;
   }
   MS_ERROR_IF_NULL(attr_ptr_);
-  attr_ptr_->mode = GetValue<std::string>(primitive_->GetAttr(ops::kMode));
-  attr_ptr_->paddings_contiguous = GetValue<bool>(primitive_->GetAttr("paddings_contiguous"));
+  auto mode = static_cast<ops::PadFillingMode>(inputs[kIndex3]->GetValueWithCheck<int64_t>());
+  auto mode_iter = mode_list.find(mode);
+  if (mode_iter == mode_list.end()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the 'mode' should be 'constant ''reflect', 'edge' or 'circular', but got " << mode;
+    return false;
+  }
+  attr_ptr_->mode = mode_iter->second;
+  attr_ptr_->paddings_contiguous = inputs[kIndex4]->GetValueWithCheck<bool>();
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
   return true;
@@ -111,18 +117,22 @@ int PadV3GpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
     return ret;
   }
 
-  std::vector<int64_t> paddings_arg;
   std::vector<int64_t> paddings_val;
-  paddings_arg = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
-
-  int64_t paddings_size = SizeToLong(paddings_arg.size());
-  for (int64_t i = 0; i < paddings_size; ++i) {
-    paddings_val.push_back(int64_t(paddings_arg[LongToSize(i)]));
+  auto paddings_type = inputs[kIndex1]->dtype_id();
+  if (paddings_type == kNumberTypeInt32) {
+    std::vector<int32_t> paddings_arg = inputs[kIndex1]->GetValueWithCheck<std::vector<int32_t>>();
+    for (int64_t i = 0; i < SizeToLong(paddings_arg.size()); ++i) {
+      paddings_val.push_back(int64_t(paddings_arg[LongToSize(i)]));
+    }
+  } else if (paddings_type == kNumberTypeInt64) {
+    paddings_val = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
+  } else {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the 'paddings value type' should be 'int64 ' or 'int32', but got "
+                  << paddings_type;
+    return KRET_RESIZE_FAILED;
   }
-
-  auto prim = primitive_;
-  MS_EXCEPTION_IF_NULL(prim);
-  if (!GetValue<bool>(prim->GetAttr("paddings_contiguous"))) {
+  int64_t paddings_size = SizeToLong(paddings_val.size());
+  if (!inputs[kIndex4]->GetValueWithCheck<bool>()) {
     constexpr int64_t nTwo = 2;
     std::vector<int64_t> tmp = paddings_val;
     for (int64_t i = 0; i < paddings_size; ++i) {
@@ -139,15 +149,12 @@ int PadV3GpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   std::vector<std::vector<int64_t>> output_shapes;
   std::vector<int64_t> x_shape = inputs[0]->GetShapeVector();
   std::vector<int64_t> padding_shape = inputs[1]->GetShapeVector();
+  std::vector<int64_t> constant_value_shape = inputs[2]->GetShapeVector();
   std::vector<int64_t> out_shape = outputs[0]->GetShapeVector();
   input_shapes.emplace_back(x_shape);
   input_shapes.emplace_back(padding_shape);
+  input_shapes.emplace_back(constant_value_shape);
   output_shapes.emplace_back(out_shape);
-  if (attr_ptr_->mode == ops::kConstant) {
-    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kPadV3ConstantModeInputsNum, kernel_name_);
-    std::vector<int64_t> constant_value_shape = inputs[2]->GetShapeVector();
-    input_shapes.emplace_back(constant_value_shape);
-  }
   if (helper_ptr_->CalMemSize(input_shapes, output_shapes) == -1) {
     return KRET_RESIZE_FAILED;
   }
