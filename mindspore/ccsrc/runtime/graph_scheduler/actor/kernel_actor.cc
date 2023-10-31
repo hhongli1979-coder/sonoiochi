@@ -179,14 +179,13 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
   }
   // Set the memory address for the tensors which use the somas.
   SetSomasMemory(context);
-
+  PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name(), false);
   // Allocate the memory address for other tensors which don't use the somas.
   if (!memory_alloc_list_.empty()) {
     SendMemoryAllocReq(context);
   } else {
     OnMemoryAllocFinish(context);
   }
-  PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name(), false);
 }
 
 void KernelActor::FetchWorkspaceDeviceTensor() {
@@ -411,7 +410,10 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   if (IsRunningFailed(context)) {
     return;
   }
+  uint64_t start_time;
+  PROFILER_START(start_time);
   PreLaunchKernel(context);
+  PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kBeforeLaunch, GetAID().Name(), false);
 
   try {
     if (RecoveryContext::GetInstance()->enable_recovery() && CollectiveManager::instance()->need_reinit()) {
@@ -434,13 +436,16 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
   }
 
+  PROFILER_START(start_time);
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
     SendDebugReq(context);
+    PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kAfterLaunch, GetAID().Name(), false);
     return;
   }
 
   PostLaunchKernel(context);
+  PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kAfterLaunch, GetAID().Name(), false);
 }
 
 void KernelActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
