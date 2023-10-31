@@ -35,6 +35,11 @@ mindspore.ops.KLDivLoss
           - 在GPU平台上， `reduction` 的可选值为 ``'mean'`` 、 ``'none'`` 或 ``'sum'`` 。
           - 在CPU平台上， `reduction` 的可选值为 ``'mean'`` 、 ``'batchmean'`` 、 ``'none'`` 或 ``'sum'`` 。
 
+          - ``"none"``：不应用规约方法。
+          - ``"mean"``：计算输出元素的平均值。
+          - ``"sum"``：计算输出元素的总和。
+          - ``'batchmean'``：计算批次的平均损失，类似于mean模式。
+
     输入：
         - **logits** (Tensor) - 数据类型支持float16、float32或float64。
         - **labels** (Tensor) - 标签Tensor，与 `logits` 的shape和数据类型相同。
