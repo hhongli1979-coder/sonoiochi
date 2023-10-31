@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,19 +23,22 @@
 #include "mindapi/base/macros.h"
 #include "ops/base_operator.h"
 
-namespace mindspore {
-namespace ops {
+namespace mindspore::ops {
 constexpr auto kAttrValueDepend = "value_depend";
 constexpr auto kNameShapeCalc = "ShapeCalc";
+constexpr auto kAttrInputShapesArray = "InputShapesArray";
+constexpr auto kAttrInputPosIdx = "InputPosIdx";
 class MIND_API ShapeCalc : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ShapeCalc);
   ShapeCalc() : BaseOperator(kNameShapeCalc) { InitIOName({"inputs"}, {"outputs"}); }
 
-  ShapeCalcFunctorPtr get_functor() const;
+  ShapeCalcBaseFunctorPtr get_functor() const;
   std::vector<int64_t> get_value_depend() const;
 };
-}  // namespace ops
-}  // namespace mindspore
+
+MS_CORE_API bool TryGetShapeArg(const AbstractBasePtr &abs, ShapeArray *args,
+                                std::vector<std::vector<size_t>> *pos_idx);
+}  // namespace mindspore::ops
 
 #endif  // MINDSPORE_CORE_OPS_SHAPE_CALC_H_
