@@ -255,6 +255,8 @@ const std::map<std::string, std::string> kAscendSocVersions = {
 // for unify 1980 and 1980b, when the function throw exception, it means the 910b soc version is not available.
 const bool SelectAscendPlugin = []() -> bool {
   // for 1951, if is_heterogenous, return true
+  common::SetEnv("MS_ENABLE_GE", "1");
+  common::SetEnv("MS_ENABLE_REF_MODE", "1");
   int32_t is_heterogenous = 0;
   (void)rtGetIsHeterogenous(&is_heterogenous);
   if (is_heterogenous == 1) {
