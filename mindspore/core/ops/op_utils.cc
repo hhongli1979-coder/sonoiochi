@@ -107,6 +107,21 @@ abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::ve
   auto broadcast_shape = CalBroadCastShape(x_shape, y_shape, op_name);
   return std::make_shared<abstract::Shape>(broadcast_shape);
 }
+
+abstract::ShapePtr BroadCastInferShapeWithoutCheckAndDynamicRank(const std::string &op_name,
+                                                                 const std::vector<AbstractBasePtr> &input_args) {
+  auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack());
+  auto y_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->GetShapeTrack());
+  auto x_shape = x_shape_map[kShape];
+  auto y_shape = y_shape_map[kShape];
+
+  if (x_shape == y_shape) {
+    return std::make_shared<abstract::Shape>(x_shape);
+  }
+  auto broadcast_shape = CalBroadCastShape(x_shape, y_shape, op_name);
+  return std::make_shared<abstract::Shape>(broadcast_shape);
+}
+
 void ReduceFuncCheckAxisInferImpl(const PrimitivePtr &prim, std::vector<int64_t> *axis, const size_t dim) {
   MS_EXCEPTION_IF_NULL(axis);
   int64_t dim_ = static_cast<int64_t>(dim);
