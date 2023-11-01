@@ -43,17 +43,7 @@ BaseShapePtr AddInferShape(const PrimitivePtr &primitive, const std::vector<Abst
   auto prim_name = primitive->name();
   constexpr int64_t input_num = 3;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim_name);
-  auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack());
-  auto y_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->GetShapeTrack());
-  auto x_shape = x_shape_map[kShape];
-  auto y_shape = y_shape_map[kShape];
-
-  if (x_shape == y_shape) {
-    return std::make_shared<abstract::Shape>(x_shape);
-  }
-  auto broadcast_shape = CalBroadCastShape(x_shape, y_shape, prim_name);
-  auto output_shape_ptr = std::make_shared<abstract::Shape>(broadcast_shape);
-  return output_shape_ptr;
+  return BroadCastInferShapeWithoutCheckAndDynamicRank(prim_name, input_args);
 }
 
 TypePtr AddInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
