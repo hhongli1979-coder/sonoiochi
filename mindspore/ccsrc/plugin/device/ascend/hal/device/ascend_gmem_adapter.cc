@@ -14,15 +14,14 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/device/ascend_gmem_adapter.h"
-
 #include <pthread.h>
 #include <sys/types.h>
-#include <sys/stat.h>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
 #include <tuple>
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace device {
@@ -30,6 +29,7 @@ namespace ascend {
 static constexpr const char kGMemLibName[] = "libgmem.so";
 static constexpr const char kMsEnableGmem[] = "MS_ENABLE_GMEM";
 constexpr uint64_t kAscendMmapAlignSize = 1 << 21;
+constexpr int kMapPeerShared = 0x8000000;
 
 void *callback_thread_func(void *data);
 
@@ -45,7 +45,7 @@ struct CallbackThread {
 
   int create() {
     flag_.store(true);
-    return pthread_create(&thread_, NULL, &callback_thread_func, this);
+    return pthread_create(&thread_, nullptr, &callback_thread_func, this);
   }
 
   pthread_t thread_;
@@ -100,7 +100,7 @@ size_t AscendGmemAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size
     return 0;
   }
   size_t real_size = end_addr - from_addr;
-  int ret = free_eager_(from_addr, real_size, nullptr);
+  int ret = free_eager_(from_addr, SizeToUlong(real_size), nullptr);
   return ret != 0 ? 0 : real_size;
 }
 
@@ -154,8 +154,7 @@ uint8_t *AscendGmemAdapter::MmapMemory(size_t size, void *addr) const {
     return nullptr;
   }
 
-#define MAP_PEER_SHARED 0x8000000
-  int flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_PEER_SHARED;
+  int flags = MAP_PRIVATE | MAP_ANONYMOUS | kMapPeerShared;
   int prot = PROT_READ | PROT_WRITE;
   void *mapped_addr = mmap(addr, size, prot, flags, -1, 0);
   if (mapped_addr == MAP_FAILED) {
@@ -200,8 +199,6 @@ void AscendGmemAdapter::UnloadGMemLib() noexcept {
       MS_LOG(ERROR) << "Close GMem lib failed, detail : " << dlerror() << ".";
     }
     gmem_handle_ = nullptr;
-  } else {
-    MS_LOG(WARNING) << "GMem handle is nullptr : " << gmem_handle_ << ".";
   }
 }
 }  // namespace ascend

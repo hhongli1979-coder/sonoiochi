@@ -161,7 +161,7 @@ def _tuple_getitem_by_slice(data, slice_index):
         if start is None:
             start = 0 if step >= 1 else -1
         if stop is None:
-            stop = (2**31-1) if step >= 1 else -(2**31-1)
+            stop = (2**31 - 1) if step >= 1 else -(2**31 - 1)
         return sequence_slice(data, start, stop, step)
     return _tuple_slice(data, slice_index)
 
@@ -236,7 +236,7 @@ def _list_getitem_by_slice(data, slice_index):
         if start is None:
             start = 0 if step >= 1 else -1
         if stop is None:
-            stop = (2**31-1) if step >= 1 else -(2**31-1)
+            stop = (2**31 - 1) if step >= 1 else -(2**31 - 1)
         return sequence_slice(data, start, stop, step)
     return _list_slice(data, slice_index)
 
@@ -392,3 +392,11 @@ def _map_tensor_getitem(map_tensor, key_tensor):
         Tensor, value tensor according the key tensor.
     """
     return _map_tensor_ops.MapTensorGet(True)(map_tensor, key_tensor)
+
+
+@getitem.register_default()
+def default_getitem(x, y):
+    """
+    Default function for getitem.
+   """
+    return x[y]
