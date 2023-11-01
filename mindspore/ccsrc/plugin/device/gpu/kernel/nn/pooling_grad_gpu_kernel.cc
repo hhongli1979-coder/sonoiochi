@@ -21,6 +21,7 @@
 #include "mindspore/core/ops/grad/pool_grad.h"
 #include "mindspore/core/ops/grad/avg_pool_3d_grad.h"
 #include "mindspore/core/ops/grad/max_pool_3d_grad.h"
+#include "mindspore/core/ops/op_utils.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/binary_ops_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/avg_pool3d_helper_impl.cuh"
 #include "ops/op_name.h"
@@ -63,29 +64,27 @@ constexpr size_t kMax3DDataFormatIdx = 8;
 
 bool PoolingGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &outputs) {
-  // avgpool3dgrad input
-  if (kernel_name_ == kAvgPool3DGradOpName) {
-    format_attr_ = static_cast<mindspore::Format>(inputs[kAvg3DDataFormatIdx]->GetValueWithCheck<int64_t>());
-    pad_mode_ = static_cast<mindspore::PadMode>(inputs[kAvg3DPadModeIdx]->GetValueWithCheck<int64_t>());
-    stride_me_ = inputs[kAvg3DStridesIdx]->GetValueWithCheck<std::vector<int64_t>>();
-    window_me_ = inputs[kAvg3DKernelSizeIdx]->GetValueWithCheck<std::vector<int64_t>>();
-    pad_list_ = inputs[kAvg3DPadsIdx]->GetValueWithCheck<std::vector<int64_t>>();
-    divisor_override_ = inputs[kAvg3DDivisorOverrideIdx]->GetValueWithCheck<int64_t>();
-    ceil_mode_ = inputs[kAvg3DCeilModeIdx]->GetValueWithCheck<bool>();
-    include_ = inputs[kAvg3DCountIncludePadIdx]->GetValueWithCheck<bool>();
+  if (kernel_name_ != kAvgPoolGradOpName) {
+    format_attr_ =
+      static_cast<mindspore::Format>(ops::FormatStringToInt(GetValue<string>(primitive_->GetAttr(ops::kFormat))));
+    pad_mode_ =
+      static_cast<mindspore::PadMode>(ops::PadModeStringToInt(GetValue<string>(primitive_->GetAttr(ops::kPadMode))));
+    stride_me_ = GetValue<std::vector<int64_t>>(primitive_->GetAttr(ops::kStrides));
+    window_me_ = GetValue<std::vector<int64_t>>(primitive_->GetAttr(ops::kKernelSize));
+    if (kernel_name_ == kMaxPool3DGrad) {
+      pad_list_ = GetValue<std::vector<int64_t>>(primitive_->GetAttr(ops::kPadList));
+    } else if (kernel_name_ == kAvgPool3DGrad) {
+      pad_list_ = GetValue<std::vector<int64_t>>(primitive_->GetAttr(ops::kPadList));
+      divisor_override_ = GetValue<int64_t>(primitive_->GetAttr(ops::kDivisorOverride));
+      ceil_mode_ = GetValue<bool>(primitive_->GetAttr(ops::kCeilMode));
+      include_ = GetValue<bool>(primitive_->GetAttr(ops::kCountIncludePad));
+    }
   } else {
-    // avgpoolgrad, maxpoolgrad and maxpool3dgrad input
     format_attr_ = static_cast<mindspore::Format>(inputs[kDataFormatIdx]->GetValueWithCheck<int64_t>());
     pad_mode_ = static_cast<mindspore::PadMode>(inputs[kPadModeIdx]->GetValueWithCheck<int64_t>());
     stride_me_ = inputs[kStridesIdx]->GetValueWithCheck<std::vector<int64_t>>();
     window_me_ = inputs[kKernelSizeIdx]->GetValueWithCheck<std::vector<int64_t>>();
-    // pad_list and format of maxpool3dgrad are different index.
-    if (kernel_name_ == kMaxPool3DGradOpName) {
-      pad_list_ = inputs[kMax3DPadsIdx]->GetValueWithCheck<std::vector<int64_t>>();
-      format_attr_ = static_cast<mindspore::Format>(inputs[kMax3DDataFormatIdx]->GetValueWithCheck<int64_t>());
-    }
   }
-
   SetFirstInputIndex(inputs.size());
   cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[first_input_index_]->dtype_id()));
   SetPoolingMode();
@@ -531,79 +530,31 @@ std::map<std::string, std::vector<std::pair<KernelAttr, PoolingGradGpuKernelMod:
      {{KernelAttr()
          .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
          .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // kernel_size
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // strides
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // pad_mode
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // pads
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)   // ceil_mode
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)   // count_include_pad
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // divisor_override
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // data_format
          .AddOutputAttr(kNumberTypeFloat64),
        &PoolingGradGpuKernelMod::LaunchKernel<double>},
       {KernelAttr()
          .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
          .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // kernel_size
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // strides
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // pad_mode
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // pads
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)   // ceil_mode
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)   // count_include_pad
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // divisor_override
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // data_format
          .AddOutputAttr(kNumberTypeFloat32),
        &PoolingGradGpuKernelMod::LaunchKernel<float>},
       {KernelAttr()
          .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
          .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // kernel_size
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // strides
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // pad_mode
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // pads
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)   // ceil_mode
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)   // count_include_pad
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // divisor_override
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // data_format
          .AddOutputAttr(kNumberTypeFloat16),
        &PoolingGradGpuKernelMod::LaunchKernel<half>},
       {KernelAttr()
          .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
          .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // kernel_size
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // strides
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // pad_mode
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // pads
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)   // ceil_mode
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)   // count_include_pad
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // divisor_override
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // data_format
          .AddOutputAttr(kNumberTypeFloat64),
        &PoolingGradGpuKernelMod::LaunchKernel<double>},
       {KernelAttr()
          .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
          .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // kernel_size
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // strides
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // pad_mode
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // pads
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)   // ceil_mode
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)   // count_include_pad
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // divisor_override
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // data_format
          .AddOutputAttr(kNumberTypeFloat32),
        &PoolingGradGpuKernelMod::LaunchKernel<float>},
       {KernelAttr()
          .AddInputAttr(kObjectTypeTuple, kNumberTypeInt32)
          .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // kernel_size
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // strides
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // pad_mode
-         .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)   // pads
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)   // ceil_mode
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)   // count_include_pad
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // divisor_override
-         .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)  // data_format
          .AddOutputAttr(kNumberTypeFloat16),
        &PoolingGradGpuKernelMod::LaunchKernel<half>}}}};
 
