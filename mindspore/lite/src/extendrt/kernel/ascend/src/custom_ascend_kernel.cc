@@ -105,6 +105,11 @@ AclModelOptionsPtr CustomAscendKernelMod::GenAclOptions(const BaseOperatorPtr &b
   }
   acl_options_ptr->device_id = static_cast<int32_t>(device_id_);
   MS_LOG(INFO) << "Set device id " << device_id_;
+  // check is guard model indicating whether to finalize acl context.
+  auto finalize_guard = prim->GetAttr(lite::kFinalize);
+  if (finalize_guard != nullptr) {
+    acl_options_ptr->finalize_guard = GetValue<bool>(finalize_guard);
+  }
   return acl_options_ptr;
 }
 

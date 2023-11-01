@@ -43,11 +43,13 @@ class AclEnvGuard {
   AclEnvGuard();
   explicit AclEnvGuard(std::string_view cfg_file);
   ~AclEnvGuard();
+  static void Finalize(bool finalize);
   aclError GetErrno() const { return errno_; }
   static std::shared_ptr<AclEnvGuard> GetAclEnv();
   static std::shared_ptr<AclEnvGuard> GetAclEnv(std::string_view cfg_file);
 
  private:
+  static bool need_finalize_;
   static std::shared_ptr<AclEnvGuard> global_acl_env_;
   static std::mutex global_acl_env_mutex_;
 

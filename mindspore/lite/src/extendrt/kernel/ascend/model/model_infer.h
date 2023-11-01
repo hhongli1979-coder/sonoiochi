@@ -53,6 +53,7 @@ class ModelInfer {
 
  private:
   bool init_flag_;
+  bool finalize_guard_;
   std::string device_type_;
   aclrtContext context_;
   aclrtStream stream_;
