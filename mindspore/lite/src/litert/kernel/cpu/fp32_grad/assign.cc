@@ -58,6 +58,11 @@ int AssignRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 }
 
 int AssignCPUKernel::Run() {
+  virtual_batch_idx_++;
+  if (virtual_batch_idx_ < virtual_batch_multiplier_) {
+    return RET_OK;
+  }
+  virtual_batch_idx_ = 0;
   int error_code = ParallelLaunch(this->ms_context_, AssignRun, this, thread_count_);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "Assign function error error_code[" << error_code << "]";
@@ -72,6 +77,13 @@ int AssignCPUKernel::Prepare() {
   CHECK_NULL_RETURN(in_tensors_.at(0));
   CHECK_NULL_RETURN(in_tensors_.at(1));
   CHECK_NULL_RETURN(out_tensors_.at(0));
+  return RET_OK;
+}
+
+int AssignCPUKernel::SetupVirtualBatch(int virtual_batch_multiplier, int param) {
+  if (virtual_batch_multiplier > 0) {
+    virtual_batch_multiplier_ = virtual_batch_multiplier;
+  }
   return RET_OK;
 }
 

@@ -120,6 +120,7 @@ class TrainSession : virtual public lite::LiteSession {
   bool IsOptimizer(kernel::KernelExec *kernel) const;
   bool IsMaskOutput(kernel::KernelExec *kernel) const;
   bool IsBN(kernel::KernelExec *kernel) const;
+  bool IsAssign(kernel::KernelExec *kernel) const;
 
   virtual std::vector<CreatorOp> ReplaceOps();
   virtual void RestoreOps(const std::vector<CreatorOp> &restore);

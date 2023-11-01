@@ -32,9 +32,12 @@ class AssignCPUKernel : public LiteKernel {
   int ReSize() override;
   int Run() override;
   int DoExecute(int task_id);
+  int SetupVirtualBatch(int virtual_batch_multiplier, int param) override;
 
  protected:
   int thread_count_ = 1;
+  int virtual_batch_idx_ = 0;
+  int virtual_batch_multiplier_ = 0;
 };
 }  // namespace mindspore::kernel
 
