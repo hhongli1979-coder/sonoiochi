@@ -3045,6 +3045,7 @@ CNodePtr GenerateInterpretGetItem(const FuncGraphPtr &fg, const AnfNodePtr &iter
   auto prim = NewValueNode(prim::kPrimPyInterpret);
   auto interpret_get_item = fg->NewCNodeInOrder({prim, script_node, empty_global_dict_node, local_dict_node});
   interpret_get_item->set_debug_info(iter_node->debug_info());
+  InterpretNodeRecorder::GetInstance().PushPyInterpretNode(interpret_get_item);
   return interpret_get_item;
 }
 
