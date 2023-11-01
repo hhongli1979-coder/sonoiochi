@@ -23,8 +23,10 @@
 #include <memory>
 #include <sstream>
 #include <algorithm>
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "utils/log_adapter.h"
 #include "pybind11/pybind11.h"
+#endif
 
 namespace mindspore {
 namespace device {
@@ -96,6 +98,7 @@ using CommunicationGroupPtr = std::shared_ptr<CommunicationGroup>;
 }  // namespace device
 }  // namespace mindspore
 
+#ifndef MSLITE_DISABLE_PYBIND11
 #define CHECK_RET(expression, result, message)                                                     \
   do {                                                                                             \
     auto ret = (expression);                                                                       \
@@ -115,4 +118,23 @@ using CommunicationGroupPtr = std::shared_ptr<CommunicationGroup>;
       pybind11::pybind11_fail(oss.str());                                                                \
     }                                                                                                    \
   } while (0)
+#else
+#define CHECK_RET(expression, result, message)                                                     \
+  do {                                                                                             \
+    auto ret = (expression);                                                                       \
+    if (ret != (result)) {                                                                         \
+      std::ostringstream oss;                                                                      \
+      oss << "Error in file " << __FILE__ << " | Error on line " << __LINE__ << ": " << (message); \
+    }                                                                                              \
+  } while (0)
+
+#define CHECK_IF_NULL(ptr)                                                                               \
+  do {                                                                                                   \
+    if ((ptr) == nullptr) {                                                                              \
+      std::ostringstream oss;                                                                            \
+      oss << "Error in file " << __FILE__ << " | Error on line " << __LINE__ << ": The pointer[" << #ptr \
+          << "] is null.";                                                                               \
+    }                                                                                                    \
+  } while (0)
+#endif
 #endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_COLLECTIVE_COMMUNICATION_GROUP_H_
