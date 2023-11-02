@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 #include "tools/converter/parser/onnx/onnx_im2col_parser.h"
-#include "ops/im2col.h"
+#include "ops/ops_func_impl/im2col.h"
 
 namespace mindspore {
 namespace lite {

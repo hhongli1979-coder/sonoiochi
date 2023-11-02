@@ -60,6 +60,20 @@ static inline ValuePtr CreateTuple(const std::vector<NumberContainer> &values) {
   return std::make_shared<ValueTuple>(value_vec);
 }
 
+static inline ValuePtr CreateTupleInt(const std::vector<NumberContainer> &values) {
+  std::vector<ValuePtr> value_vec;
+  for (const auto &v : values) {
+    auto value = v.value_;
+    if (value->isa<Int32Imm>()) {
+      auto x = std::make_shared<Int64Imm>(static_cast<int64_t>(value->cast<Int32ImmPtr>()->value()));
+      value_vec.push_back(std::move(x));
+    } else {
+      value_vec.push_back(std::move(value));
+    }
+  }
+  return std::make_shared<ValueTuple>(std::move(value_vec));
+}
+
 static inline ValuePtr CreateList(const std::vector<NumberContainer> &values) {
   std::vector<ValuePtr> value_vec;
   value_vec.reserve(values.size());

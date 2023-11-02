@@ -28,7 +28,7 @@ namespace mindspore {
 namespace opt {
 const BaseRef Im2ColFusion::DefinePattern() const {
   VarPtr Xs = std::make_shared<SeqVar>();
-  return VectorRef({prim::kPrimIm2Col, Xs});
+  return VectorRef({std::make_shared<Primitive>("Im2Col"), Xs});
 }
 
 const AnfNodePtr Im2ColFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const {

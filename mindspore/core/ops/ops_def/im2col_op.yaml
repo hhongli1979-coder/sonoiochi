@@ -1,0 +1,26 @@
+#operator im2col
+im2col:
+    args:
+        x:
+            dtype: tensor
+        ksizes:
+            dtype: tuple[int]
+            init: NO_VALUE
+            type_cast: int, list[int]
+        strides:
+            dtype: tuple[int]
+            init: 1
+            type_cast: int, list[int]
+        dilations:
+            dtype: tuple[int]
+            init: 1
+            type_cast: int, list[int]
+        pads:
+            dtype: tuple[int]
+            init: 0
+            type_cast: int, list[int]
+    returns:
+        output: 
+            dtype: tensor
+    class:
+        name: Im2Col
