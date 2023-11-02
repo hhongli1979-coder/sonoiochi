@@ -74,3 +74,4 @@ if [ ${RET} -ne 0 ]; then
   exit ${RET}
 fi
 echo "test_plugin_custom_ops success"
+exit 1
