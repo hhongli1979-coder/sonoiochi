@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -243,6 +243,7 @@ class Parser {
                               const py::object &node, const py::object &generator_node);
   AnfNodePtr ParseJoinedStr(const FunctionBlockPtr &block, const py::object &node);
   AnfNodePtr ParseFormattedValue(const FunctionBlockPtr &block, const py::object &node);
+  AnfNodePtr ParseStarred(const FunctionBlockPtr &block, const py::object &node);
   std::vector<AnfNodePtr> HandleException(const FunctionBlockPtr &block, const py::list &args, const std::string &name);
   std::vector<AnfNodePtr> ParseRaiseCall(const FunctionBlockPtr &block, const py::object &node);
   void HandleStrInError(const FunctionBlockPtr &block, const py::list &args, std::vector<AnfNodePtr> *str_nodes);
@@ -327,9 +328,16 @@ class Parser {
   // Assign value to single variable name.
   void HandleAssignName(const FunctionBlockPtr &block, const py::object &target, const AnfNodePtr &assigned_node) const;
 
+  // Assign value to starred expression.
+  void HandleAssignStarred(const FunctionBlockPtr &block, const py::object &target, const AnfNodePtr &assigned_node);
+
   // Assign value to tuple.
   void HandleAssignTupleOrList(const FunctionBlockPtr &block, const py::object &target,
                                const AnfNodePtr &assigned_node);
+
+  // Assign value to tuple with starred expression.
+  void HandleAssignTupleWithStarredExpression(const FunctionBlockPtr &block, const py::object &target,
+                                              const AnfNodePtr &assigned_node, const std::vector<int64_t> &positions);
 
   // Assign value to class Parameter member. Return false if not a Parameter member.
   bool HandleAssignClassParameterMember(const FunctionBlockPtr &block, const py::object &target,
