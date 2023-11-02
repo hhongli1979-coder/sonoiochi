@@ -58,6 +58,8 @@ def tuple_to_tensor(data):
 def list_to_tensor(data):
     return ops.tuple_to_array(tuple(data))
 
+# type
+PY_DT_TYPE = OpDtype.PY_DT_TYPE.value
 
 # scalar
 PY_DT_INT = OpDtype.PY_DT_INT.value
