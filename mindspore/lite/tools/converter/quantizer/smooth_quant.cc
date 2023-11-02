@@ -159,13 +159,13 @@ int InsertShiftForActivation(const FuncGraphPtr &func_graph, const CNodePtr &cno
     for (size_t i = 0; i < smooth_shift.size(); ++i) {
       shift_fp16[i] = static_cast<float16>(-smooth_shift[i]);
     }
-    shift_node = opt::BuildFloat16VecParameterNode(func_graph, shift_fp16, cnode_name + "_scales");
+    shift_node = opt::BuildFloat16VecParameterNode(func_graph, shift_fp16, cnode_name + "_shift");
   } else {
     std::vector<float> shift_fp32(smooth_shift.size());
     for (size_t i = 0; i < smooth_shift.size(); ++i) {
       shift_fp32[i] = -smooth_shift[i];
     }
-    shift_node = opt::BuildFloatVecParameterNode(func_graph, shift_fp32, cnode_name + "_scales");
+    shift_node = opt::BuildFloatVecParameterNode(func_graph, shift_fp32, cnode_name + "_shift");
   }
   ShapeVector shape_vector;
   shape_vector.push_back(1);
