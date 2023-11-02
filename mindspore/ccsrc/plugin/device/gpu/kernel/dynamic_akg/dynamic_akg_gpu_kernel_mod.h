@@ -95,7 +95,7 @@ class DynamicAkgGpuKernelMod : public GpuKernelMod {
   void UpdateStaticShapeMappingInfo();
   void UpdateShapeList(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs);
   void SetKernelDynamicStatus(bool is_dynamic) { is_dynamic_ = is_dynamic; }
-
+  void ClearBufferForAtomicReduction(const size_t &input_num, const vector<AddressPtr> &outputs, cudaStream_t stream);
   enum KernelModType GetKernelModType() const override { return KernelModType::DynamicAkgCpuKernelMod; }
 
   static DynamicAkgGpuKernelManagerPtr kernel_manager_;

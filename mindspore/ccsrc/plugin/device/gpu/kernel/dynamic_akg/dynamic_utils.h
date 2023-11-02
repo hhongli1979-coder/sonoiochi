@@ -214,6 +214,9 @@ class AkgKernelImplInfo {
   bool enable_atomic_{false};
   int dyn_algorithm_{0};
   static std::unordered_map<std::string, int> algo_to_int_;
+  std::vector<size_t> red_out_idxs_;
+  std::vector<std::string> red_out_dtypes_;
+  std::vector<double> red_out_values_;  // cast to proper dtype in runtime
 
   void preprocessDynamicReduceTiling();
   void InitJsonShapeInformation();
