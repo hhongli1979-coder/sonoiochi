@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "nnacl/infer/conv2d_infer.h"
 #include "nnacl/infer/infer_register.h"
 #include "nnacl/tensor_c_utils.h"
