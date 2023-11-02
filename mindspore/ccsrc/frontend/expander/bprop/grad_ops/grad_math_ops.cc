@@ -2114,5 +2114,61 @@ REG_BPROP_BUILDER("Zeta").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
     ib->Mul((ib->Mul((ib->Neg(x)), (ib->Emit("Zeta", {ib->Add(x, (ib->Tensor(1, ib->GetDtype(x)))), q})))), dout);
   return {ib->OutZeros(x), dq};
 });
+
+REG_BPROP_BUILDER("Diagonal").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto offset = GetValue<int64_t>(ib->GetAttr("offset"));
+  auto dim1 = GetValue<int64_t>(ib->GetAttr("dim1"));
+  auto dim2 = GetValue<int64_t>(ib->GetAttr("dim2"));
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto x_shape = ib->GetShape(x);
+  if (IsDynamicRank(x_shape)) {
+    MS_LOG_EXCEPTION << "Diagonal doesn't support dynamic rank now, because it need rank of x to do transpose";
+  }
+  auto x_dtype = ib->GetDtype(x);
+  auto x_dim = ib->GetRank(x);
+  if (dim1 < 0) {
+    dim1 += x_dim;
+  }
+  if (dim2 < 0) {
+    dim2 += x_dim;
+  }
+  auto true_case = [offset, dim1, dim2, &x, &out, &dout, &x_shape, &x_dtype, x_dim](Emitter *ib) -> NodePtrList {
+    auto dx_trans_shape = ib->ShapeCalc(std::make_shared<DiagonalShapeCalc>(dim1, dim2), {x, out})[0];
+    auto value = ib->Tensor(0, x_dtype);
+    auto dx = ib->Emit("FillV2", {dx_trans_shape, value});
+    auto k = ib->Tensor(offset, kInt32);
+    constexpr int64_t max_length = 200000000;
+    dx = ib->Emit("MatrixSetDiagV3", {dx, dout, k},
+                  {{"align", MakeValue("LEFT_RIGHT")}, {"max_length", MakeValue(max_length)}});
+    int64_t dim = 0;
+    ShapeVector perm(x_dim, 0);
+    for (size_t i = 0; i < x_dim; ++i) {
+      if (i == static_cast<size_t>(dim1)) {
+        perm[i] = static_cast<int64_t>(x_dim - i2);
+      } else if (i == static_cast<size_t>(dim2)) {
+        perm[i] = static_cast<int64_t>(x_dim - i1);
+      } else {
+        perm[i] = dim;
+        dim++;
+      }
+    }
+    dx = ib->Transpose(dx, perm);
+    return {dx};
+  };
+  auto false_case = [&x](Emitter *ib) -> NodePtrList { return {ib->ZerosLike(x)}; };
+  if (IsDynamic(ib->GetShape(out))) {
+    auto out_size = ib->Emit("Size", {out});
+    auto cond = ib->Emit("scalar_eq", {out_size, ib->Value<int64_t>(0)});
+    auto dx = ib->Conditional(cond, false_case, true_case);
+    return {dx};
+  }
+  if (ib->GetSize(out) > 0) {
+    return true_case(ib);
+  } else {
+    return false_case(ib);
+  }
+});
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop
