@@ -113,6 +113,7 @@ static const char *const kProvider = "provider";
 static const char *const kAscendProviderGe = "ge";
 static const char *const kParameterAsRefData = "parameter_as_refdata";
 static const char *const kModelCacheMode = "model_cache_mode";
+static const char *const kFinalize = "finalize";
 // ge options
 static const char *const kGeSessionOptionsSection = "ge_session_options";
 static const char *const kGeGraphOptionsSection = "ge_graph_options";

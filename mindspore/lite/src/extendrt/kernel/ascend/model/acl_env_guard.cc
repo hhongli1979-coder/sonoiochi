@@ -20,6 +20,7 @@
 
 namespace mindspore::kernel {
 namespace acl {
+bool AclEnvGuard::need_finalize_ = false;
 std::shared_ptr<AclEnvGuard> AclEnvGuard::global_acl_env_ = nullptr;
 std::mutex AclEnvGuard::global_acl_env_mutex_;
 
@@ -77,6 +78,20 @@ AclEnvGuard::AclEnvGuard(std::string_view cfg_file) : errno_(AclInitAdapter::Get
     return;
   }
   MS_LOG(INFO) << "Execute aclInit success.";
+}
+
+void AclEnvGuard::Finalize(bool finalize) {
+  std::lock_guard<std::mutex> lock(global_acl_env_mutex_);
+  need_finalize_ = finalize ? finalize : need_finalize_;
+  if (!need_finalize_ || global_acl_env_.use_count() > 1) {
+    MS_LOG(INFO) << "There is activate models, and will not call aclFinalize.";
+    return;
+  }
+  auto ret = AclInitAdapter::GetInstance().AclFinalize();
+  if (ret != ACL_ERROR_NONE && errno_ != ACL_ERROR_REPEAT_FINALIZE) {
+    MS_LOG(WARNING) << "Execute AclFinalize failed.";
+  }
+  MS_LOG(INFO) << "Execute AclFinalize success.";
 }
 
 AclEnvGuard::~AclEnvGuard() {

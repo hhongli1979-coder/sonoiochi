@@ -82,6 +82,7 @@ bool ModelInfer::Init() {
     MS_LOG(ERROR) << "Acl create stream failed";
     return false;
   }
+  finalize_guard_ = options_->finalize_guard;
   MS_LOG(INFO) << "Init model success, device id " << device_id;
   init_flag_ = true;
   return true;
@@ -128,6 +129,7 @@ bool ModelInfer::Finalize() {
   }
   MS_LOG(INFO) << "End to reset device " << options_->device_id;
   acl_env_ = nullptr;
+  AclEnvGuard::Finalize(finalize_guard_);
   init_flag_ = false;
   return true;
 }

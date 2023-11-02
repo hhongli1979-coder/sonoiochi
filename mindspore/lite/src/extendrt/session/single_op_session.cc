@@ -132,6 +132,10 @@ void SingleOpInferSession::SetCustomAscendOpAttrs(const kernel::BaseOperatorPtr 
     auto dump_path = ascend_context[lite::kDumpPathKey];
     dst_prim->AddAttr(lite::kDumpPathKey, MakeValue(dump_path));
   }
+  if (ascend_context.find(lite::kFinalize) != ascend_context.end()) {
+    bool finalize = ascend_context[lite::kFinalize] == "true";
+    dst_prim->AddAttr(lite::kFinalize, MakeValue(finalize));
+  }
 }
 
 std::tuple<kernel::KernelModPtr, kernel::KernelArgs> SingleOpInferSession::BuildCustomAscendKernelImpl(
