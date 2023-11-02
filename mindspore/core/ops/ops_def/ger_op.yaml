@@ -1,0 +1,10 @@
+#operator ger
+ger: 
+    args:
+        x1: 
+            dtype: tensor
+        x2:
+            dtype: tensor
+    returns:
+        y: 
+            dtype: tensor

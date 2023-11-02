@@ -39,7 +39,7 @@ from ..auto_generate import (Add, Addcdiv, Addcmul, ReduceMean, ReduceSum, Reduc
                              LogicalXor, Cos, ACos, Sin, Asin, Abs, Round, Atan, Atanh, Atan2,
                              LinSpace, MatrixDeterminant, LogMatrixDeterminant, Erfinv, Conj,
                              Real, Complex, Angle, MatrixExp, CholeskyInverse, Trace, Cholesky,
-                             FFTWithSize, NextAfter, NanToNum, Eig, Qr, Roll, Maximum, Div, CumProd,
+                             FFTWithSize, NextAfter, Ger, NanToNum, Eig, Qr, Roll, Maximum, Div, CumProd,
                              CumSum, Less, LessEqual)
 
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
@@ -152,45 +152,6 @@ class _BitwiseBinaryOp(_MathBinaryOp):
 
     def infer_dtype(self, x1_type, x2_type):
         return _BitwiseBinaryOp._check_bitwise_op_input_type(x1_type, x2_type, self.name)
-
-
-class Ger(Primitive):
-    r"""
-    Ger product of `x1` and `x2`. Calculate the outer product of two arrays. If `x1` is a 1D Tensor of
-    shape :math:`(m,)` and `x2` is a 1D Tensor of shape :math:`(n,)`, then `output` must be a 2D Tensor of shape
-    :math:`(m, n)`.
-
-    Refer to :func:`mindspore.ops.ger` for more details.
-
-    Inputs:
-        - **x1** - (Tensor) - 1-D input Tensor.
-        - **x2** - (Tensor) - 1-D input Tensor, has the same dtype as `x1`.
-
-    Outputs:
-        Tensor, output matrix with the same dtype as inputs.With `x1` shape :math:`(m,)` and
-        `x2` shape of :math:`(n,)`,the `output` has shape :math:`(m, n)`.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> from mindspore import Tensor, ops
-        >>> x1 = Tensor([1., 2., 3., 4.], mindspore.float32)
-        >>> x2 = Tensor([1., 2., 3.], mindspore.float32)
-        >>> ger = ops.Ger()
-        >>> output = ger(x1, x2)
-        >>> print(output)
-        [[ 1.  2.  3.]
-         [ 2.  4.  6.]
-         [ 3.  6.  9.]
-         [ 4.  8. 12.]]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize Ger"""
-        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
 
 
 class AddV2(Primitive):

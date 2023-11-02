@@ -1,0 +1,31 @@
+ger:
+    description: |
+        Ger product of `x1` and `x2`. Calculate the outer product of two arrays. If `x1` is a 1D Tensor of
+        shape :math:`(m,)` and `x2` is a 1D Tensor of shape :math:`(n,)`, then `output` must be a 2D Tensor of shape
+        :math:`(m, n)`.
+
+            Refer to :func:`mindspore.ops.ger` for more details.
+
+            Args:
+                - **x1** - (Tensor) - 1-D input Tensor.
+                - **x2** - (Tensor) - 1-D input Tensor, has the same dtype as `x1`.
+
+            Returns:
+                Tensor, output matrix with the same dtype as inputs.With `x1` shape :math:`(m,)` and
+                `x2` shape of :math:`(n,)`,the `output` has shape :math:`(m, n)`.
+
+            Supported Platforms:
+                ``Ascend`` ``GPU`` ``CPU``
+
+            Examples:
+                >>> import mindspore
+                >>> from mindspore import Tensor, ops
+                >>> x1 = Tensor([1., 2., 3., 4.], mindspore.float32)
+                >>> x2 = Tensor([1., 2., 3.], mindspore.float32)
+                >>> ger = ops.ger()
+                >>> output = ger(x1, x2)
+                >>> print(output)
+                [[ 1.  2.  3.]
+                [ 2.  4.  6.]
+                [ 3.  6.  9.]
+                [ 4.  8. 12.]]
