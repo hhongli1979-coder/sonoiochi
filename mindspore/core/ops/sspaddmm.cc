@@ -41,6 +41,7 @@
 #include "mindapi/src/helper.h"
 #include "mindspore/core/ops/sparse_ops.h"
 #include "ops/op_name.h"
+#include "ops/op_utils.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
@@ -52,9 +53,18 @@ namespace {
 const int64_t MAX_LEN = 1000000;
 
 template <typename T>
-int64_t compute_output_indices_unique_size(const T *indices, size_t size) {
+std::vector<T> GetValueVector(const AbstractBasePtr &abs) {
+  auto array_value = GetArrayValue<T>(abs->GetValue());
+  if (!array_value.has_value() || array_value.value().HasUnknownValue()) {
+    MS_EXCEPTION(ValueError) << "For Sspaddmm, the array value should be known, but got " << array_value->ToString();
+  }
+  return array_value.value().ToVector();
+}
+
+template <typename T>
+int64_t compute_output_indices_unique_size(const std::vector<T> &indices) {
   std::set<T> mat1_indices_set;
-  size_t half_size = size / 2;
+  size_t half_size = indices.size() / 2;
   for (size_t i = 0; i < half_size; i++) {
     (void)mat1_indices_set.insert(indices[i]);
   }
@@ -67,33 +77,43 @@ enum DimNum : size_t {
   dim2Num,
 };
 
-int64_t GetInt64AlphaDataOther(void *values, TypeId tid, const TypePtr expect_dtype, float real) {
+int64_t GetInt64AlphaDataOther(const AbstractBasePtr &abs, TypeId tid, const TypePtr expect_dtype, float real) {
   int64_t compute_val = 0;
   bool flag1 = expect_dtype->type_id() == kNumberTypeUInt8 ? true : false;
   bool flag2 = false;
   switch (tid) {
-    case kNumberTypeFloat16:
-      flag2 = (flag1 && (reinterpret_cast<float16 *>(values)[0] < static_cast<float16>(0))) ? true : false;
-      compute_val = static_cast<int64_t>(reinterpret_cast<float16 *>(values)[0]);
+    case kNumberTypeFloat16: {
+      auto values = GetValueVector<float16>(abs);
+      flag2 = (flag1 && (values[0] < static_cast<float16>(0))) ? true : false;
+      compute_val = static_cast<int64_t>(values[0]);
       break;
-    case kNumberTypeFloat32:
-      flag2 = (flag1 && (reinterpret_cast<float *>(values)[0] < 0)) ? true : false;
-      compute_val = static_cast<int64_t>(reinterpret_cast<float *>(values)[0]);
+    }
+    case kNumberTypeFloat32: {
+      auto values = GetValueVector<float>(abs);
+      flag2 = (flag1 && (values[0] < 0)) ? true : false;
+      compute_val = static_cast<int64_t>(values[0]);
       break;
-    case kNumberTypeFloat64:
-      flag2 = (flag1 && (reinterpret_cast<double *>(values)[0] < 0)) ? true : false;
-      compute_val = static_cast<int64_t>(reinterpret_cast<double *>(values)[0]);
+    }
+    case kNumberTypeFloat64: {
+      auto values = GetValueVector<double>(abs);
+      flag2 = (flag1 && (values[0] < 0)) ? true : false;
+      compute_val = static_cast<int64_t>(values[0]);
       break;
-    case kNumberTypeBool:
-      compute_val = static_cast<int64_t>(reinterpret_cast<bool *>(values)[0]);
+    }
+    case kNumberTypeBool: {
+      auto values = GetValueVector<bool>(abs);
+      compute_val = static_cast<int64_t>(values[0]);
       break;
+    }
     case kNumberTypeComplex64:
-    case kNumberTypeComplex128:
+    case kNumberTypeComplex128: {
       compute_val = static_cast<int64_t>(real);
       break;
-    default:
+    }
+    default: {
       MS_EXCEPTION(TypeError) << "For Sspaddmm, alpha dtype is not support, only support"
                               << " number type and bool, complex64, complex128. ";
+    }
   }
   if (flag2) {
     MS_EXCEPTION(ValueError) << "For Sspaddmm, alpha value cannot be converted to type uint8 without overflow. ";
@@ -101,36 +121,53 @@ int64_t GetInt64AlphaDataOther(void *values, TypeId tid, const TypePtr expect_dt
   return compute_val;
 }
 
-int64_t GetInt64AlphaData(void *values, TypeId tid, const TypePtr expect_dtype, float real) {
+int64_t GetInt64AlphaData(const AbstractBasePtr &abs, TypeId tid, const TypePtr expect_dtype, float real) {
   int64_t compute_val = 0;
   switch (tid) {
-    case kNumberTypeUInt8:
-      compute_val = static_cast<int64_t>(reinterpret_cast<uint8_t *>(values)[0]);
+    case kNumberTypeUInt8: {
+      auto values = GetValueVector<uint8_t>(abs);
+      compute_val = static_cast<int64_t>(values[0]);
       break;
-    case kNumberTypeUInt16:
-      compute_val = static_cast<int64_t>(reinterpret_cast<uint16_t *>(values)[0]);
+    }
+    case kNumberTypeUInt16: {
+      auto values = GetValueVector<uint16_t>(abs);
+      compute_val = static_cast<int64_t>(values[0]);
       break;
-    case kNumberTypeUInt32:
-      compute_val = static_cast<int64_t>(reinterpret_cast<uint32_t *>(values)[0]);
+    }
+    case kNumberTypeUInt32: {
+      auto values = GetValueVector<uint32_t>(abs);
+      compute_val = static_cast<int64_t>(values[0]);
       break;
-    case kNumberTypeUInt64:
-      compute_val = static_cast<int64_t>(reinterpret_cast<uint64_t *>(values)[0]);
+    }
+    case kNumberTypeUInt64: {
+      auto values = GetValueVector<uint64_t>(abs);
+      compute_val = static_cast<int64_t>(values[0]);
       break;
-    case kNumberTypeInt8:
-      compute_val = static_cast<int64_t>(reinterpret_cast<int8_t *>(values)[0]);
+    }
+    case kNumberTypeInt8: {
+      auto values = GetValueVector<int8_t>(abs);
+      compute_val = static_cast<int64_t>(values[0]);
       break;
-    case kNumberTypeInt16:
-      compute_val = static_cast<int64_t>(reinterpret_cast<int16_t *>(values)[0]);
+    }
+    case kNumberTypeInt16: {
+      auto values = GetValueVector<int16_t>(abs);
+      compute_val = static_cast<int64_t>(values[0]);
       break;
-    case kNumberTypeInt32:
-      compute_val = static_cast<int64_t>(reinterpret_cast<int32_t *>(values)[0]);
+    }
+    case kNumberTypeInt32: {
+      auto values = GetValueVector<int16_t>(abs);
+      compute_val = static_cast<int64_t>(values[0]);
       break;
-    case kNumberTypeInt64:
-      compute_val = static_cast<int64_t>(reinterpret_cast<int64_t *>(values)[0]);
+    }
+    case kNumberTypeInt64: {
+      auto values = GetValueVector<int64_t>(abs);
+      compute_val = static_cast<int64_t>(values[0]);
       break;
-    default:
-      compute_val = GetInt64AlphaDataOther(values, tid, expect_dtype, real);
+    }
+    default: {
+      compute_val = GetInt64AlphaDataOther(abs, tid, expect_dtype, real);
       break;
+    }
   }
   return compute_val;
 }
@@ -259,12 +296,12 @@ void CheckInputTensor(const std::vector<AbstractBasePtr> &input_args) {
 }
 
 template <typename T>
-void IndicesBoundCheck(const T *indices_val, size_t indices_num, const T *shape_val, const std::string &name) {
+void IndicesBoundCheck(const std::vector<T> &indices_val, const std::vector<T> &shape_val, const std::string &name) {
   if (shape_val[0] <= 0 || shape_val[1] <= 0) {
     MS_EXCEPTION(ValueError) << "For Sspaddmm, " << name << "_shape should be positive, "
                              << "while got shape [" << shape_val[0] << ", " << shape_val[1] << "].";
   }
-  size_t half_num = indices_num / dim2Num;
+  size_t half_num = indices_val.size() / dim2Num;
   for (size_t i = 0; i < half_num; i++) {
     if ((indices_val[i] < 0) || (indices_val[i] >= shape_val[0])) {
       MS_EXCEPTION(ValueError) << "For Sspaddmm, " << name << "_indices row index should between [0, " << shape_val[0]
@@ -278,56 +315,32 @@ void IndicesBoundCheck(const T *indices_val, size_t indices_num, const T *shape_
 }
 
 void CheckIndices(const std::vector<AbstractBasePtr> &input_args) {
-  if ((input_args[kInputIndex0]->isa<abstract::AbstractTensor>() &&
-       input_args[kInputIndex0]->GetValue()->isa<tensor::Tensor>()) &&
-      (input_args[kInputIndex2]->isa<abstract::AbstractTensor>() &&
-       input_args[kInputIndex2]->GetValue()->isa<tensor::Tensor>())) {
-    auto x1_indices_abstract = input_args[kInputIndex0]->cast<abstract::AbstractTensorPtr>();
-    MS_EXCEPTION_IF_NULL(x1_indices_abstract);
-    auto x1_indices_value_ptr = x1_indices_abstract->GetValue();
-    MS_EXCEPTION_IF_NULL(x1_indices_value_ptr);
-    auto x1_indices_tensor = x1_indices_value_ptr->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(x1_indices_tensor);
-    auto x1_shape_abstract = input_args[kInputIndex2]->cast<abstract::AbstractTensorPtr>();
-    MS_EXCEPTION_IF_NULL(x1_shape_abstract);
-    auto x1_shape_value_ptr = x1_shape_abstract->GetValue();
-    MS_EXCEPTION_IF_NULL(x1_shape_value_ptr);
-    auto x1_shape_tensor = x1_shape_value_ptr->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(x1_shape_tensor);
-    if (TypeId(x1_indices_tensor->data_type_c()) == kNumberTypeInt32) {
-      IndicesBoundCheck<int32_t>(reinterpret_cast<int32_t *>(x1_indices_tensor->data_c()),
-                                 x1_indices_tensor->DataSize(), reinterpret_cast<int32_t *>(x1_shape_tensor->data_c()),
-                                 "x1");
+  if (input_args[kInputIndex0]->GetType()->object_type() == kObjectTypeTensorType &&
+      input_args[kInputIndex2]->GetType()->object_type() == kObjectTypeTensorType) {
+    auto x1_indices_type = input_args[kInputIndex0]->GetType()->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(x1_indices_type);
+    if (x1_indices_type->element()->type_id() == kNumberTypeInt32) {
+      auto x1_indices_vec = GetValueVector<int32_t>(input_args[kInputIndex0]);
+      auto x1_shape_vec = GetValueVector<int32_t>(input_args[kInputIndex2]);
+      IndicesBoundCheck<int32_t>(x1_indices_vec, x1_shape_vec, "x1");
     } else {
-      IndicesBoundCheck<int64_t>(reinterpret_cast<int64_t *>(x1_indices_tensor->data_c()),
-                                 x1_indices_tensor->DataSize(), reinterpret_cast<int64_t *>(x1_shape_tensor->data_c()),
-                                 "x1");
+      auto x1_indices_vec = GetValueVector<int64_t>(input_args[kInputIndex0]);
+      auto x1_shape_vec = GetValueVector<int64_t>(input_args[kInputIndex2]);
+      IndicesBoundCheck<int64_t>(x1_indices_vec, x1_shape_vec, "x1");
     }
   }
-  if ((input_args[kInputIndex3]->isa<abstract::AbstractTensor>() &&
-       input_args[kInputIndex3]->GetValue()->isa<tensor::Tensor>()) &&
-      (input_args[kInputIndex5]->isa<abstract::AbstractTensor>() &&
-       input_args[kInputIndex5]->GetValue()->isa<tensor::Tensor>())) {
-    auto x2_indices_abstract = input_args[kInputIndex3]->cast<abstract::AbstractTensorPtr>();
-    MS_EXCEPTION_IF_NULL(x2_indices_abstract);
-    auto x2_indices_value_ptr = x2_indices_abstract->GetValue();
-    MS_EXCEPTION_IF_NULL(x2_indices_value_ptr);
-    auto x2_indices_tensor = x2_indices_value_ptr->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(x2_indices_tensor);
-    auto x2_shape_abstract = input_args[kInputIndex5]->cast<abstract::AbstractTensorPtr>();
-    MS_EXCEPTION_IF_NULL(x2_shape_abstract);
-    auto x2_shape_value_ptr = x2_shape_abstract->GetValue();
-    MS_EXCEPTION_IF_NULL(x2_shape_value_ptr);
-    auto x2_shape_tensor = x2_shape_value_ptr->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(x2_shape_tensor);
-    if (TypeId(x2_indices_tensor->data_type_c()) == kNumberTypeInt32) {
-      IndicesBoundCheck<int32_t>(reinterpret_cast<int32_t *>(x2_indices_tensor->data_c()),
-                                 x2_indices_tensor->DataSize(), reinterpret_cast<int32_t *>(x2_shape_tensor->data_c()),
-                                 "x2");
+  if (input_args[kInputIndex3]->GetType()->object_type() == kObjectTypeTensorType &&
+      input_args[kInputIndex5]->GetType()->object_type() == kObjectTypeTensorType) {
+    auto x2_indices_type = input_args[kInputIndex3]->GetType()->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(x2_indices_type);
+    if (x2_indices_type->element()->type_id() == kNumberTypeInt32) {
+      auto x2_indices_vec = GetValueVector<int32_t>(input_args[kInputIndex3]);
+      auto x2_shape_vec = GetValueVector<int32_t>(input_args[kInputIndex5]);
+      IndicesBoundCheck<int32_t>(x2_indices_vec, x2_shape_vec, "x2");
     } else {
-      IndicesBoundCheck<int64_t>(reinterpret_cast<int64_t *>(x2_indices_tensor->data_c()),
-                                 x2_indices_tensor->DataSize(), reinterpret_cast<int64_t *>(x2_shape_tensor->data_c()),
-                                 "x2");
+      auto x2_indices_vec = GetValueVector<int64_t>(input_args[kInputIndex3]);
+      auto x2_shape_vec = GetValueVector<int64_t>(input_args[kInputIndex5]);
+      IndicesBoundCheck<int64_t>(x2_indices_vec, x2_shape_vec, "x2");
     }
   }
 }
@@ -382,27 +395,21 @@ abstract::TupleShapePtr SspaddmmInferShape(const PrimitivePtr &primitive,
   auto op_name = primitive->name();
   CheckInputTensor(input_args);
   CheckIndices(input_args);
-  if (input_args[kInputIndex7]->isa<abstract::AbstractTensor>() &&
-      input_args[kInputIndex7]->GetValue()->isa<tensor::Tensor>()) {
-    auto alpha_abstract = input_args[kInputIndex7]->cast<abstract::AbstractTensorPtr>();
-    auto alpha_value_ptr = alpha_abstract->GetValue();
-    MS_EXCEPTION_IF_NULL(alpha_value_ptr);
-    auto alpha_tensor = alpha_value_ptr->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(alpha_tensor);
+  if (input_args[kInputIndex7]->GetType()->object_type() == kObjectTypeTensorType) {
     auto alpha_dtype = input_args[kInputIndex7]->GetType();
     MS_EXCEPTION_IF_NULL(alpha_dtype);
     auto alpha_type_id = alpha_dtype->cast<TensorTypePtr>();
     MS_EXCEPTION_IF_NULL(alpha_type_id);
-    auto expect_dtype = input_args[kInputIndex1]->GetType()->cast<TensorTypePtr>()->element();
     auto alpha_type_element = alpha_type_id->element();
+    auto expect_dtype = input_args[kInputIndex1]->GetType()->cast<TensorTypePtr>()->element();
     float real = 0;
     int32_t imag = 0;
     if (alpha_type_element->type_id() == kNumberTypeComplex64) {
-      auto value = reinterpret_cast<std::complex<float> *>(alpha_tensor->data_c());
+      auto value = GetValueVector<std::complex<float>>(input_args[kInputIndex7]);
       real = value[0].real();
       imag = value[0].imag();
     } else if (alpha_type_element->type_id() == kNumberTypeComplex128) {
-      auto value = reinterpret_cast<std::complex<double> *>(alpha_tensor->data_c());
+      auto value = GetValueVector<std::complex<double>>(input_args[kInputIndex7]);
       real = value[0].real();
       imag = value[0].imag();
     }
@@ -413,7 +420,7 @@ abstract::TupleShapePtr SspaddmmInferShape(const PrimitivePtr &primitive,
     }
     if (!(expect_dtype->type_id() == kNumberTypeFloat32 || expect_dtype->type_id() == kNumberTypeFloat64)) {
       int64_t compute_val =
-        GetInt64AlphaData(alpha_tensor->data_c(), alpha_type_element->type_id(), expect_dtype, real);
+        GetInt64AlphaData(input_args[kInputIndex7], alpha_type_element->type_id(), expect_dtype, real);
       if (GetDtypeMinAndMaxAndCheckOverFlow(expect_dtype, compute_val)) {
         PrintAlphaValueError(alpha_type_element->type_id(), expect_dtype, compute_val, real, imag);
       }
@@ -422,15 +429,8 @@ abstract::TupleShapePtr SspaddmmInferShape(const PrimitivePtr &primitive,
   auto x1_indices_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->GetShape())[kShape];
   auto x3_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex6]->GetShape())[kShape];
   int64_t x2_indices_shape_right = -1;
-  if (input_args[kInputIndex3]->isa<abstract::AbstractTensor>() &&
-      input_args[kInputIndex3]->GetValue()->isa<tensor::Tensor>() && !IsDynamic(x3_shape) &&
+  if (input_args[kInputIndex3]->GetType()->object_type() == kObjectTypeTensorType && !IsDynamic(x3_shape) &&
       !IsDynamic(x1_indices_shape)) {
-    auto x2_indices_abstract = input_args[kInputIndex3]->cast<abstract::AbstractTensorPtr>();
-    MS_EXCEPTION_IF_NULL(x2_indices_abstract);
-    auto x2_indices_value_ptr = x2_indices_abstract->GetValue();
-    MS_EXCEPTION_IF_NULL(x2_indices_value_ptr);
-    auto x2_indices_tensor = x2_indices_value_ptr->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(x2_indices_tensor);
     auto x2_indices_type = input_args[kInputIndex3]->GetType();
     MS_EXCEPTION_IF_NULL(x2_indices_type);
     auto x2_indices_type_id = x2_indices_type->cast<TensorTypePtr>();
@@ -439,11 +439,11 @@ abstract::TupleShapePtr SspaddmmInferShape(const PrimitivePtr &primitive,
     MS_EXCEPTION_IF_NULL(x2_indices_type_element);
     int64_t x2_indices_unique_size = 0;
     if (x2_indices_type_element->type_id() == kNumberTypeInt32) {
-      x2_indices_unique_size = compute_output_indices_unique_size<int32_t>(
-        reinterpret_cast<int32_t *>(x2_indices_tensor->data_c()), x2_indices_tensor->DataSize());
+      auto x2_indices_vec = GetValueVector<int32_t>(input_args[kInputIndex3]);
+      x2_indices_unique_size = compute_output_indices_unique_size<int32_t>(x2_indices_vec);
     } else {
-      x2_indices_unique_size = compute_output_indices_unique_size<int64_t>(
-        reinterpret_cast<int64_t *>(x2_indices_tensor->data_c()), x2_indices_tensor->DataSize());
+      auto x2_indices_vec = GetValueVector<int64_t>(input_args[kInputIndex3]);
+      x2_indices_unique_size = compute_output_indices_unique_size<int64_t>(x2_indices_vec);
     }
     x2_indices_shape_right = x2_indices_unique_size * x3_shape[1] + x1_indices_shape[1];
   }
