@@ -1,17 +1,17 @@
 #operator add_ext
 add_ext:
   args:
-    x:
+    input:
       dtype: tensor
       type_cast: number
-    y:
+    other:
       dtype: tensor
       type_cast: number
     alpha:
       dtype: number
       init: 1
   args_signature:
-    same_type: (x, y)
+    dtype_group: (input, other),(alpha)
   returns:
     output:
       dtype: tensor
