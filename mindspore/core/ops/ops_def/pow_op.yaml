@@ -1,0 +1,15 @@
+#operator pow
+pow:
+  args:
+    input:
+      dtype: tensor
+    exponent:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: Pow
+  pyboost: True
+
+
