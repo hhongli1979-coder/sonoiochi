@@ -310,7 +310,7 @@ VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const s
   auto ms_context = MsContext::GetInstance();
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
   if (pynative_mode) {
-    exe_session->RunOpsInGraph(g, inputs, &outputs);
+    MS_LOG(EXCEPTION) << "Deprecated!";
   } else {
     exe_session->RunGraphAsync(g, inputs, &outputs);
   }

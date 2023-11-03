@@ -319,31 +319,6 @@ void UpdateOutputAddrSize(const AnfNodePtr &node, const std::shared_ptr<OpRuntim
   }
 }
 
-bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
-                          const device::DeviceContext *device_context, const CNodePtr &node) {
-  auto kernel_mod = AnfAlgo::GetKernelMod(node);
-  MS_EXCEPTION_IF_NULL(runtime_info);
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-  auto input_size = runtime_info->GetInputSize();
-  for (size_t i = 0; i < input_size; ++i) {
-    if (common::AnfAlgo::IsNoneInput(node, i)) {
-      MS_EXCEPTION_IF_NULL(node);
-      MS_LOG(DEBUG) << "Input [" << i << "] of " << node->fullname_with_scope() << " is None.";
-      continue;
-    }
-    auto input_address = runtime_info->GetInputDeviceAddress(i);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    kernel_mod->set_input_user_data(input_address->user_data().get(), i);
-    MS_EXCEPTION_IF_NULL(input_address);
-    if (input_address->GetPtr() == nullptr &&
-        !device_context->device_res_manager_->AllocateMemory(input_address.get())) {
-      return false;
-    }
-  }
-  return true;
-}
-
 bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, const AnfNodePtr &node,
                            const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(runtime_info);
@@ -1024,9 +999,6 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     auto runtime_info = node->user_data<runtime::OpRuntimeInfo>();
     MS_EXCEPTION_IF_NULL(runtime_info);
 
-    if (!MallocForKernelInput(runtime_info, device_context, node)) {
-      MS_LOG(EXCEPTION) << "Malloc for kernel input failed, Memory isn't enough, node:" << node->fullname_with_scope();
-    }
     auto inputs = CreateKernelInputAddress(runtime_info, node);
     if (is_dynamic_shape) {
       InferNodeRealShape(node);
