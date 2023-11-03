@@ -250,11 +250,7 @@ class BatchNorm1d(_BatchNorm):
     @staticmethod
     @_primexpr
     def _check_input_dim(shape, cls_name):
-        def _check(dim):
-            if dim not in (2, 3):
-                raise ValueError(f"For '{cls_name}', the must have 2 dims or 3 dims, but got {dim}.")
-        dim = len(shape)
-        _check(dim)
+        pass
 
 
 class BatchNorm2d(_BatchNorm):
@@ -353,8 +349,7 @@ class BatchNorm2d(_BatchNorm):
     @staticmethod
     @_primexpr
     def _check_input_dim(shape, cls_name):
-        dim = len(shape)
-        _check_dim(dim, 4, cls_name)
+        pass
 
 
 class BatchNorm3d(Cell):
@@ -454,16 +449,8 @@ class BatchNorm3d(Cell):
         self.shape = P.Shape()
         self.reshape = P.Reshape()
 
-    @staticmethod
-    @_primexpr
-    def _check_input_dim(shape, cls_name):
-        dim = len(shape)
-        _check_dim(dim, 5, cls_name)
-
-
     def construct(self, x):
         x_shape = self.shape(x)
-        self._check_input_dim(x_shape, self.cls_name)
         x = self.reshape(x, (x_shape[0], x_shape[1], x_shape[2] * x_shape[3], x_shape[4]))
         bn2d_out = self.bn2d(x)
         bn3d_out = self.reshape(bn2d_out, x_shape)
@@ -652,11 +639,7 @@ class SyncBatchNorm(_BatchNorm):
     @staticmethod
     @_primexpr
     def _check_input_dim(shape, cls_name):
-        def _check(dim):
-            if dim not in (2, 4):
-                raise ValueError(f"For '{cls_name}', the must have 2 dims or 4 dims, but got {dim}.")
-        dim = len(shape)
-        _check(dim)
+        pass
 
 
     def _check_rank_ids(self, process_groups, rank_size):
@@ -901,8 +884,7 @@ class InstanceNorm1d(_InstanceNorm):
     @staticmethod
     @_primexpr
     def _check_input_dim(shape, cls_name):
-        dim = len(shape)
-        _check_dim(dim, 3, cls_name)
+        pass
 
 
 
@@ -979,8 +961,7 @@ class InstanceNorm2d(_InstanceNorm):
     @staticmethod
     @_primexpr
     def _check_input_dim(shape, cls_name):
-        dim = len(shape)
-        _check_dim(dim, 4, cls_name)
+        pass
 
 
 class InstanceNorm3d(_InstanceNorm):
@@ -1056,8 +1037,7 @@ class InstanceNorm3d(_InstanceNorm):
     @staticmethod
     @_primexpr
     def _check_input_dim(shape, cls_name):
-        dim = len(shape)
-        _check_dim(dim, 5, cls_name)
+        pass
 
 
 class GroupNorm(Cell):
@@ -1150,7 +1130,6 @@ class GroupNorm(Cell):
     def _cal_output(self, x):
         """calculate groupnorm output"""
         batch, channel, height, width = F.shape(x)
-        self._channel_check(channel, self.num_channels, self.cls_name)
         x = F.reshape(x, (batch, self.num_groups, -1))
         mean = self.reduce_mean(x, 2)
         var = F.div(self.reduce_sum(F.square(F.sub(x, mean)), 2), (channel * height * width / self.num_groups))
@@ -1161,22 +1140,6 @@ class GroupNorm(Cell):
         return output
 
     @staticmethod
-    @_primexpr
-    def _check_input_dim(shape, cls_name):
-        dim = len(shape)
-        _check_dim(dim, 4, cls_name)
-
-    @staticmethod
-    @_primexpr
-    def _channel_check(channel, num_channel, prim_name=None):
-        def _check():
-            msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
-            if channel != num_channel:
-                raise ValueError(f"{msg_prefix} channel(the second dim of the input 'x') must be equal to "
-                                 f"num_channels, but got channel: {channel}, num_channels: {num_channel}.")
-        _check()
-
-    @staticmethod
     @constexpr
     def _check_dtype(dtype, valid_dtypes, prim_name=None):
         validator.check_type_name("input", dtype, valid_dtypes, prim_name)
@@ -1185,7 +1148,6 @@ class GroupNorm(Cell):
         return 'num_groups={}, num_channels={}'.format(self.num_groups, self.num_channels)
 
     def construct(self, x):
-        self._check_input_dim(F.shape(x), self.cls_name)
         self._check_dtype(x.dtype, [mstype.float16, mstype.float32], self.cls_name)
         output = self._cal_output(x)
         return output
