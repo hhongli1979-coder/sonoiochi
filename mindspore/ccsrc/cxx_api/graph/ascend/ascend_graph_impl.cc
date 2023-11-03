@@ -428,6 +428,9 @@ AscendGraphImpl::MsEnvGuard::MsEnvGuard(uint32_t device_id) : device_id_(device_
   if (!env_hccl_mode.empty() && env_hccl_mode != std::to_string(0)) {
     MS_LOG(INFO) << "Enable hccl parallel mode.";
     ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
+    MS_LOG(INFO) << "xxx set env MS_CTX_ENABLE_HCCL: " << true;
+  } else {
+    MS_LOG(INFO) << "xxx not set env MS_CTX_ENABLE_HCCL";
   }
 
   ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
