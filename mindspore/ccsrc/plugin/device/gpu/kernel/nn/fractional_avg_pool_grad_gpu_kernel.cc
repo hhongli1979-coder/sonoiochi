@@ -30,6 +30,7 @@ constexpr size_t kOutputIndex = 0;
 template <typename T>
 std::unique_ptr<cukernel::GpuKernelHelperBase> CreateFractionalAvgPoolGradKernelPtr(const std::string &kernel_name,
                                                                                     const uint32_t &device_id) {
+  MS_LOG(ERROR) << "==========" << kernel_name;
   return std::make_unique<cukernel::FractionalPoolGradHelperGpuKernel<T>>(kernel_name, device_id);
 }
 using FractionalAvgPoolGradPtrCreatorFunc =
@@ -68,38 +69,49 @@ const std::vector<std::pair<KernelAttr, FractionalAvgPoolGradPtrCreatorFunc>> ke
 bool FractionalAvgPoolGradGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
                                                const std::vector<KernelTensor *> &workspace,
                                                const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   if (helper_ptr_->Process(input_ptrs, output_ptrs, work_ptrs, stream_ptr) != 0) {
     return false;
   }
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   return true;
 }
 
 bool FractionalAvgPoolGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                              const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   if (!is_match) {
     return false;
   }
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   attr_ptr_->overlapping = GetValue<bool>(primitive_->GetAttr("overlapping"));
   helper_ptr_ = std::move(kernel_attr[index].second(kernel_name_, device_id_));
   helper_ptr_->SetKernelParam(attr_ptr_);
 
   Resize(inputs, outputs);
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   return true;
 }
 
 int FractionalAvgPoolGradGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
                                               const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   for (const auto &input : inputs) {
     auto input_shape = input->GetShapeVector();
     if (!IsValidShape(input_shape)) {
       return KRET_UNKNOWN_SHAPE;
     }
   }
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   std::vector<std::vector<int64_t>> input_shapes;
   std::vector<std::vector<int64_t>> output_shapes;
   std::vector<int64_t> orig_input_shape = inputs[kOrigInputIndex]->GetShapeVector();
@@ -107,18 +119,19 @@ int FractionalAvgPoolGradGpuKernelMod::Resize(const std::vector<KernelTensor *> 
   std::vector<int64_t> row_shape = inputs[kInputRowPoolingSequenceIndex]->GetShapeVector();
   std::vector<int64_t> col_shape = inputs[kInputColPoolingSequenceIndex]->GetShapeVector();
   std::vector<int64_t> out_shape = outputs[kOutputIndex]->GetShapeVector();
-
+MS_LOG(ERROR) << "==========" << kernel_name_;
   input_shapes.emplace_back(orig_input_shape);
   input_shapes.emplace_back(out_backprop_shape);
   input_shapes.emplace_back(row_shape);
   input_shapes.emplace_back(col_shape);
   output_shapes.emplace_back(out_shape);
-
+MS_LOG(ERROR) << "==========" << kernel_name_;
   if (helper_ptr_->CalMemSize(input_shapes, output_shapes) == -1) {
     return KRET_RESIZE_FAILED;
   }
   output_size_list_ = helper_ptr_->GetOutputSizeList();
   workspace_size_list_ = helper_ptr_->GetWorkSizeList();
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   return KRET_OK;
 }
 

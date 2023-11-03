@@ -892,7 +892,9 @@ bool GPUKernelExecutor::DoLaunchKernel(const CNodePtr &kernel, const std::vector
 
   uint64_t start_time = 0;
   PROFILER_START(start_time);
+  MS_LOG(ERROR) << "==========kernel_name" << kernel_mod->kernel_name();
   auto ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
+  MS_LOG(ERROR) << "==========kernel_name" << kernel_mod->kernel_name();
   // Sync running.
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);

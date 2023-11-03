@@ -230,32 +230,35 @@ class FractionalPoolHelperGpuKernel : public GpuKernelHelperBase {
     }
     auto cuda_ret = cudaMemcpy(row_pooling_sequence, height_cum_seq.data(),
                                sizeof(int64_t) * (output_shape_[kOutputShapeIndexH] + 1), cudaMemcpyHostToDevice);
+    MS_LOG(ERROR) << "==========" << kernel_name_;
     if (cuda_ret != 0) {
       MS_LOG(ERROR) << "copy mem failed,ret " << cudaGetErrorName(cuda_ret);
       return -1;
     }
+    MS_LOG(ERROR) << "==========" << kernel_name_;
     cuda_ret = cudaMemcpy(col_pooling_sequence, width_cum_seq.data(),
                           sizeof(int64_t) * (output_shape_[kOutputShapeIndexW] + 1), cudaMemcpyHostToDevice);
+    MS_LOG(ERROR) << "==========" << kernel_name_;
     if (cuda_ret != 0) {
       MS_LOG(ERROR) << "copy mem failed,ret " << cudaGetErrorName(cuda_ret);
       return -1;
     }
-    int64_t dims = static_cast<int64_t>(output_shape_.size());
-    int64_t outer_size = 1;
-    for (int64_t i = dims - 1; i >= 0; i--) {
-      outer_size *= output_shape_[i];
     }
+    MS_LOG(ERROR) << "==========" << kernel_name_;
     cudaError_t status = cudaErrorNotReady;
     if (kernel_name_.find("FractionalMaxPool") != std::string::npos) {
       status = CalFractionalmaxpool(input_ptr, output_ptr, row_pooling_sequence, col_pooling_sequence, input_shape_,
                                     output_shape_, overlapping_, outer_size, device_id_,
                                     reinterpret_cast<cudaStream_t>(cuda_stream));
+      MS_LOG(ERROR) << "==========" << kernel_name_;
     } else {
       status = CalFractionalavgpool(input_ptr, output_ptr, row_pooling_sequence, col_pooling_sequence, input_shape_,
                                     output_shape_, overlapping_, outer_size, device_id_,
                                     reinterpret_cast<cudaStream_t>(cuda_stream));
+      MS_LOG(ERROR) << "==========" << kernel_name_;
     }
     CHECK_CUDA_STATUS(status, kernel_name_);
+    MS_LOG(ERROR) << "==========" << kernel_name_;
     return 0;
   }
 
@@ -312,7 +315,7 @@ class FractionalPoolGradHelperGpuKernel : public GpuKernelHelperBase {
       return inp_flag;
     }
   }
-
+/////////////////////////////////
   virtual ~FractionalPoolGradHelperGpuKernel() = default;
   int CalMemSize(const std::vector<std::vector<int64_t>> &input_shapes,
                  const std::vector<std::vector<int64_t>> &output_shapes) override {
@@ -400,6 +403,7 @@ class FractionalPoolGradHelperGpuKernel : public GpuKernelHelperBase {
         CalFractionalmaxpoolgrad(orig_input_ptr, orig_output_ptr, out_backprop_ptr, row_pooling_sequence,
                                  col_pooling_sequence, output_ptr, out_backprop_shape_, output_shape_, overlapping_,
                                  backprop_size, outer_size, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream));
+      MS_LOG(ERROR) << "==========" << kernel_name_;
       CHECK_CUDA_STATUS(status, kernel_name_);
     } else {
       int64_t *orig_input_ptr = nullptr;
@@ -414,6 +418,7 @@ class FractionalPoolGradHelperGpuKernel : public GpuKernelHelperBase {
       if (flag != 0) {
         return flag;
       }
+      MS_LOG(ERROR) << "==========" << kernel_name_;
 
       flag = GetDeviceAddress<T>(input_ptrs, kAvgGradOutBackpropIndex, kernel_name_, &out_backprop_ptr);
       if (flag != 0) {
@@ -429,22 +434,21 @@ class FractionalPoolGradHelperGpuKernel : public GpuKernelHelperBase {
       if (flag != 0) {
         return flag;
       }
-      flag = GetDeviceAddress<T>(output_ptrs, kOutputIndex, kernel_name_, &output_ptr);
-      if (flag != 0) {
-        return flag;
       }
       int64_t dims = static_cast<int64_t>(output_shape_.size());
       int64_t backprop_size = 1;
+      MS_LOG(ERROR) << "==========" << kernel_name_;
+      MS_LOG(ERROR) << "==========dims: " << dims << "out_backprop_shape_.size():  " << out_backprop_shape_.size();
       for (int64_t i = dims - 1; i >= 0; i--) {
+        MS_LOG(ERROR) << "==========" << out_backprop_shape_[i];
         backprop_size *= out_backprop_shape_[i];
+        MS_LOG(ERROR) << "==========" << backprop_size;
       }
       int64_t outer_size = 1;
       for (int64_t i = dims - 1; i >= 0; i--) {
-        outer_size *= output_shape_[i];
-      }
-      CalFractionalavgpoolgrad(orig_input_ptr, out_backprop_ptr, row_pooling_sequence, col_pooling_sequence, output_ptr,
                                out_backprop_shape_, output_shape_, overlapping_, backprop_size, outer_size, device_id_,
                                reinterpret_cast<cudaStream_t>(cuda_stream));
+      MS_LOG(ERROR) << "==========" << kernel_name_;
     }
 
     return 0;

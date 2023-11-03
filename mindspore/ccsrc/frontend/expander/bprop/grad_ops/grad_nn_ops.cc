@@ -1096,9 +1096,45 @@ REG_BPROP_BUILDER("BiasAddGrad").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) 
   return {tiled_grad, ib->OutZeros(format)};
 });
 
+
+// #operator extract_image_patches
+// extract_image_patches:
+//   args:
+//     input_x:
+//       dtype: tensor
+//     ksizes:
+//       dtype: tuple[int]
+//       type_cast: list[int]
+//       init: NO_VALUE
+//       arg_handler: to_kernel_size
+//     strides:
+//       dtype: tuple[int]
+//       type_cast: list[int]
+//       init: NO_VALUE
+//       arg_handler: to_strides
+//     rates:
+//       dtype: tuple[int]
+//       type_cast: list[int]
+//       init: NO_VALUE
+//       arg_handler: to_rates
+//     padding:
+//       dtype: int
+//       init: "'VALID'"
+//       arg_handler: pad_mode_to_enum
+//   returns:
+//     output:
+//       dtype: tensor
+
+
 REG_BPROP_BUILDER("ExtractImagePatches").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
-  auto ksizes_row = GetValue<std::vector<int64_t>>(ib->GetAttr("ksizes"))[2];
-  auto ksizes_col = GetValue<std::vector<int64_t>>(ib->GetAttr("ksizes"))[3];
+  MS_LOG(ERROR) << "==========" << "ExtractImagePatches";
+  // auto ksizes_row = GetValue<std::vector<int64_t>>(ib->GetAttr("ksizes"))[2];
+  auto ksizes_row = GetValue<std::vector<int64_t>>(ib->GetInput(kIndex1)->BuildValue())[2];
+
+  MS_LOG(ERROR) << "==========" << "ExtractImagePatches";
+  // auto ksizes_col = GetValue<std::vector<int64_t>>(ib->GetAttr("ksizes"))[3];
+  auto ksizes_col = GetValue<std::vector<int64_t>>(ib->GetInput(kIndex1)->BuildValue())[3];
+  MS_LOG(ERROR) << "==========" << "ExtractImagePatches";
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
