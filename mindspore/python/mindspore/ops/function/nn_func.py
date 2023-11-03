@@ -299,9 +299,6 @@ def avg_pool1d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
     if not isinstance(input_x, (Tensor, Tensor_)):
         raise TypeError("For avg_pool1d, the input input_x must be tensor")
 
-    if len(input_x.shape) != 3:
-        raise ValueError(f"For avg_pool1d, input must have 3 dim, but got {len(input_x.shape)}.")
-
     _check_avgpool_1d_type_and_int(kernel_size, stride, ceil_mode, count_include_pad)
     if isinstance(padding, int):
         check_non_negative_int(padding, 'padding', 'avg_pool1d')
@@ -460,9 +457,6 @@ def avg_pool2d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
     if not isinstance(input_x, (Tensor, Tensor_)):
         raise TypeError("For avg_pool2d, the input input_x must be tensor")
 
-    if len(input_x.shape) != 4:
-        raise ValueError(f"For avg_pool2d, input must have 4 dim, but got {len(input_x.shape)}.")
-
     kernel_size = _check_avgpool_2d_kernel_size(kernel_size)
     stride = _check_avgpool_2d_stride(stride)
     padding = _check_avgpool_2d_padding(padding)
@@ -563,9 +557,6 @@ def avg_pool3d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
     """
     if not isinstance(input_x, (Tensor, Tensor_)):
         raise TypeError("For avg_pool3d, the input input_x must be tensor")
-
-    if len(input_x.shape) != 5:
-        raise ValueError(f"For avg_pool3d, input must have 5 dim, but got {len(input_x.shape)}.")
 
     _check_avg_pool3d_padding(padding)
 
@@ -815,18 +806,6 @@ def adaptive_max_pool3d(input, output_size, return_indices=False):
     return output
 
 
-def check_shape(x_shape, indices_shape, func_name):
-    """
-    :param x_shape: the shape of x.
-    :param indices_shape: the shape of indices.
-    :param func_name: the name of function.
-    :return:
-    """
-    if x_shape != indices_shape:
-        raise ValueError(f"For {func_name}, the x shape and indices shape must be equal, but got input "
-                         f"shape {x_shape} and indices shape {indices_shape}.")
-
-
 def max_unpool1d(x, indices, kernel_size, stride=None, padding=0, output_size=None):
     r"""
     Computes the inverse of `max_pool1d`.
@@ -888,11 +867,7 @@ def max_unpool1d(x, indices, kernel_size, stride=None, padding=0, output_size=No
 
     shape = P.Shape()
     x_shape = shape(x)
-    indices_shape = shape(indices)
     x_dim = len(x_shape)
-    check_shape(x_shape, indices_shape, "max_unpool1d")
-    if x_dim not in (2, 3):
-        raise ValueError(f"For max_unpool1d, the x shape must have 2 or 3 dims, but got {x_dim}.")
 
     if output_size is None:
         output_size = ()
@@ -1012,11 +987,7 @@ def max_unpool2d(x, indices, kernel_size, stride=None, padding=0, output_size=No
 
     shape = P.Shape()
     x_shape = shape(x)
-    indices_shape = shape(indices)
     x_dim = len(x_shape)
-    check_shape(x_shape, indices_shape, "max_unpool2d")
-    if x_dim not in (3, 4):
-        raise ValueError(f"For max_unpool2d, the x shape must have 3 or 4 dims, but got {x_dim}.")
 
     if output_size is None:
         output_size = ()
@@ -1120,11 +1091,7 @@ def max_unpool3d(x, indices, kernel_size, stride=None, padding=0, output_size=No
         stride = kernel_size
 
     x_shape = P.Shape()(x)
-    indices_shape = P.Shape()(indices)
     x_dim = len(x_shape)
-    check_shape(x_shape, indices_shape, "max_unpool3d")
-    if x_dim not in (4, 5):
-        raise ValueError(f"For max_unpool3d, the x shape must have 4 or 5 dims, but got {x_dim}.")
 
     if output_size is None:
         output_size = ()
@@ -1409,7 +1376,7 @@ def dropout1d(input, p=0.5, training=True):
         out, _ = dropout_2d_op(input)
         out = out.squeeze(-1)
     else:
-        raise ValueError(f"For dropout1d, input shape should be 2D or 3D, but got {len(input.shape)}.")
+        out, _ = dropout_2d_op(input)
     return out
 
 
@@ -3038,15 +3005,6 @@ def _check_dense_add_bias_shape(input_shape, output_shape, bias_shape):
         raise ValueError(f"For dense, the bias shape {bias_shape} does not match the input shape {input_shape}.")
 
 
-@_primexpr
-def check_dense_inputs_same_shape(input1_shape, input2_shape, prim_name=None):
-    """check bidense input Tensors' shape"""
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
-    if input1_shape[:-1] != input2_shape[:-1]:
-        raise ValueError(f"{msg_prefix} dimensions except the last of 'input1' must be same as 'input2', but got "
-                         f"{input1_shape} of 'input1' and {input2_shape} of 'input2'")
-
-
 def bidense(input1, input2, weight, bias=None):
     r"""
     Applies bilinear dense connected layer for `input1` and `input2`. The bilinear dense function is defined as:
@@ -3116,17 +3074,17 @@ def bidense(input1, input2, weight, bias=None):
     _check_is_tensor("bias", bias, "bidense")
     input1_shape = input1.shape
     input2_shape = input2.shape
-    check_dense_inputs_same_shape(input1_shape, input2_shape, "bidense")
 
     if len(input1_shape) != 2:
         input1 = input1.reshape((-1, input1_shape[-1]))
         input2 = input2.reshape((-1, input2_shape[-1]))
     batch_size = input1.shape[0]
     matmul_ = P.MatMul()
-    output = matmul_(input1, weight.transpose(1, 2, 0).view(input1_shape[-1], -1))
+    output = matmul_(input1, ops.transpose(weight, (1, 2, 0)).view(input1_shape[-1], -1))
     output = output.view(batch_size, input2_shape[-1], weight.shape[0])
-    output = output.transpose(2, 0, 1) * input2
-    output = output.sum(2).swapaxes(0, 1)
+    output = ops.transpose(output, (2, 0, 1)) * input2
+    output = ops.sum(output, 2)
+    output = ops.transpose(output, (1, 0))
     if bias is not None:
         bias_add_ = P.BiasAdd()
         output = bias_add_(output, bias)
@@ -4332,13 +4290,6 @@ def check_input_shape(param_name1, input_data1, param_name2, input_data2, cls_na
                          f'but got {param_name1} shape:{input_data1.shape}, {param_name2} shape:{input_data2.shape}.')
 
 
-def _check_type_and_shape_same(param_name1, input_data1, param_name2, input_data2, cls_name):
-    """check input1 and input2 type and shape same"""
-    check_input_dtype(param_name1, input_data1, param_name2, input_data2, cls_name)
-    check_input_shape(param_name1, input_data1, param_name2, input_data2, cls_name)
-    return 0
-
-
 def margin_ranking_loss(input1, input2, target, margin=0.0, reduction='mean'):
     r"""
     MarginRankingLoss creates a criterion that measures the loss.
@@ -4394,16 +4345,8 @@ def margin_ranking_loss(input1, input2, target, margin=0.0, reduction='mean'):
     _check_is_tensor('input2', input2, "margin_ranking_loss")
     _check_is_tensor('target', target, "margin_ranking_loss")
     maximum = P.Maximum()
-    _check_type_and_shape_same('input1', input1, 'input2', input2, 'margin_ranking_loss')
-    _check_type_and_shape_same('target', target, 'input1', input1, 'margin_ranking_loss')
     x = maximum(-target * (input1 - input2) + margin, 0)
     return _get_loss(x, reduction, "margin_ranking_loss")
-
-
-@_primexpr
-def _check_reduced_shape_valid(ori_shape, reduced_shape, axis, cls_name, arg_name1, arg_name2):
-    """Internal function, used to check whether the reduced shape meets the requirements."""
-    validator.check_reduce_shape(ori_shape, reduced_shape, axis, cls_name, arg_name1, arg_name2)
 
 
 def cosine_embedding_loss(input1, input2, target, margin=0.0, reduction="mean"):
@@ -4459,9 +4402,6 @@ def cosine_embedding_loss(input1, input2, target, margin=0.0, reduction="mean"):
     _check_is_tensor('input1', input1, "ops.cosine_embedding_loss")
     _check_is_tensor('input2', input2, "ops.cosine_embedding_loss")
     _check_is_tensor('target', target, "ops.cosine_embedding_loss")
-    _check_type_and_shape_same('input1', input1, 'input2', input2, 'ops.cosine_embedding_loss')
-    _check_reduced_shape_valid(ops.shape(input1), ops.shape(target), (1,),
-                               "ops.cosine_embedding_loss", "input1", "target")
     if input1.dtype in (mstype.int32, mstype.int64):
         input1 = input1.astype(mstype.float32)
     if input2.dtype in (mstype.int32, mstype.int64):
@@ -4825,11 +4765,6 @@ def gaussian_nll_loss(x, target, var, full=False, eps=1e-6, reduction='mean'):
     if not x.shape == var.shape:
         if x.shape[:-1] == var.shape:
             var = var.unsqueeze(dim=-1)
-        # Heterosclerotic case
-        elif x.shape[:-1] == var.shape[:-1] and var.shape[-1] == 1:
-            pass
-        else:
-            raise ValueError(f"For 'gaussian_nll_loss', 'var' must be able to correctly broadcast to 'x' and 'target'.")
     max_op = P.Maximum()
     log_op = P.Log()
     square_op = P.Square()
@@ -4843,12 +4778,6 @@ def gaussian_nll_loss(x, target, var, full=False, eps=1e-6, reduction='mean'):
     elif reduction == 'sum':
         loss = loss.sum()
     return loss
-
-
-@_primexpr
-def _check_hinge_embedding_loss(shape, shape2):
-    if shape2 != shape:
-        raise ValueError(f"For 'HingeEmbeddingLoss' the input tensor and the labels must have the same shape.")
 
 
 @_primexpr
@@ -4936,9 +4865,6 @@ def hinge_embedding_loss(inputs, targets, margin=1.0, reduction='mean'):
     inputs_dtype = inputs.dtype
     targets_dtype = targets.dtype
     _check_hinge_embedding_loss_type(inputs_dtype, targets_dtype, inputs, targets, margin, reduction)
-    _shape = inputs.shape
-    _t_shape = targets.shape
-    _check_hinge_embedding_loss(_shape, _t_shape)
 
     min_val = Tensor(0, inputs_dtype)
     pos_index = targets > 0
@@ -6038,18 +5964,6 @@ def _check_positive_int(arg_value, arg_name=None, prim_name=None):
     validator.check_positive_int(arg_value, arg_name=arg_name, prim_name=prim_name)
 
 
-@_primexpr
-def _check_pxiel_shuffle_valid(num, factor):
-    if num % factor ** 2 != 0:
-        raise ValueError("For 'pixel_shuffle', the length of third to last dimension is not divisible"
-                         "by `upscale_factor` squared.")
-
-
-def _check_pixel_shuffle_unshuffle_input_shape(input, cls_name):
-    """Internal function, used to check whether the shape of pixel shuffle or unshuffle input meets the requirements."""
-    if input.ndim < 3:
-        raise ValueError(f"For {cls_name}, the dimension of `input` should be larger than 2, but got {input.ndim}.")
-
 
 def pixel_shuffle(input, upscale_factor):
     r"""
@@ -6091,12 +6005,10 @@ def pixel_shuffle(input, upscale_factor):
     """
     _check_positive_int(upscale_factor, "upscale_factor")
     _check_is_tensor("input", input, "pixel_shuffle")
-    _check_pixel_shuffle_unshuffle_input_shape(input, "pixel_shuffle")
     idx = P.Shape()(input)
     length = input.ndim
     pre = idx[:-3]
     c, h, w = idx[-3:]
-    _check_pxiel_shuffle_valid(c, upscale_factor)
     c = c // upscale_factor ** 2
     input_perm = (pre + (c, upscale_factor, upscale_factor, h, w))
     reshape = _get_cache_prim(P.Reshape)()
@@ -6108,13 +6020,6 @@ def pixel_shuffle(input, upscale_factor):
     input = transpose(input, input_perm)
     input = reshape(input, (pre + (c, upscale_factor * h, upscale_factor * w)))
     return input
-
-
-@_primexpr
-def _check_pxiel_unshuffle_valid(num1, num2, factor):
-    if num1 % factor != 0 or num2 % factor != 0:
-        raise ValueError("For 'pixel_unshuffle', the length of second to last 2 dimension should be divisible "
-                         "by downscale_factor.")
 
 
 def pixel_unshuffle(input, downscale_factor):
@@ -6156,12 +6061,10 @@ def pixel_unshuffle(input, downscale_factor):
     """
     _check_positive_int(downscale_factor, "downscale_factor")
     _check_is_tensor("input", input, "pixel_unshuffle")
-    _check_pixel_shuffle_unshuffle_input_shape(input, "pixel_unshuffle")
     idx = P.Shape()(input)
     length = input.ndim
     pre = idx[:-3]
     c, h, w = idx[-3:]
-    _check_pxiel_unshuffle_valid(h, w, downscale_factor)
     h = h // downscale_factor
     w = w // downscale_factor
     input_perm = (pre + (c, h, downscale_factor, w, downscale_factor))
@@ -6211,8 +6114,6 @@ def glu(x, axis=-1):
         [[0.05744425 0.11973753]
          [0.33409387 0.41398472]]
     """
-    if not isinstance(x, Tensor) or x.size == 0:
-        raise TypeError("glu does not support scalars because halving size must be even")
 
     spilt = _get_cache_prim(P.Split)(axis=axis, output_num=2)
     x, y = spilt(x)
@@ -6409,11 +6310,6 @@ def multilabel_soft_margin_loss(input, target, weight=None, reduction='mean'):
     cls_name = "multilabel_soft_margin_loss"
     _check_is_tensor('input', input, cls_name)
     _check_is_tensor('target', target, cls_name)
-    if input.ndim != 2 or target.ndim != 2:
-        raise ValueError(
-            "For 'MultiLabelSoftMarginLoss', the inputs must be 2d tensor, but got dims: "
-            f"input: {input.ndim}, target: {target.ndim} "
-        )
 
     mul_op = _get_cache_prim(P.Mul)()
     exp_op = _get_cache_prim(P.Exp)()
@@ -6591,13 +6487,6 @@ def channel_shuffle(x, groups):
     return y
 
 
-@_primexpr
-def _shape_check(in_shape, dim_list, prim_name=None):
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
-    if len(in_shape) not in dim_list:
-        raise ValueError(f"{msg_prefix} input must has dim in {dim_list}, but got {len(in_shape)}")
-
-
 def lp_pool1d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
     r"""
     Applying 1D LPPooling operation on an input Tensor can be regarded as forming a 1D input plane.
@@ -6659,7 +6548,6 @@ def lp_pool1d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
           [51. 54.]
           [63. 66.]]]
     """
-    _shape_check(x.shape, [2, 3], "lp_pool1d")
     if isinstance(norm_type, (float, int)):
         norm_type = float(norm_type)
     else:
@@ -6752,7 +6640,6 @@ def lp_pool2d(x, norm_type, kernel_size, stride=None, ceil_mode=False):
            [ 999. 1008. 1017.]]]]
 
     """
-    _shape_check(x.shape, [4], "lp_pool2d")
     if isinstance(norm_type, (float, int)):
         norm_type = float(norm_type)
     else:
@@ -7115,20 +7002,13 @@ def multi_head_attention_forward(query, key, value, embed_dim_to_check, num_head
         _kpm_dtype = key_padding_mask.dtype
         if _kpm_dtype != mstype.bool_ and not ops.is_floating_point(key_padding_mask):
             raise ValueError("The `key_padding_mask` only supports bool and floating dtypes.")
-    if embed_dim != embed_dim_to_check:
-        raise ValueError(f"The `embed_dim` should be {embed_dim_to_check}, but got {embed_dim}.")
 
     head_dim = embed_dim // num_heads
-    if head_dim * num_heads != embed_dim:
-        raise ValueError(f"The `embed_dim` {embed_dim} can not be divisible by `num_heads` {num_heads}.")
     if use_separate_proj_weight:
         # allow MHA to have different embedding dims when separate projection weights are used
         if key.shape[:2] != value.shape[:2]:
             raise ValueError(f"The sequence length and batch dims of `key`: {key.shape[:2]} do not match "
                              f"`value`: {value.shape[:2]}.")
-    else:
-        if key.shape != value.shape:
-            raise ValueError(f"The shape of `key` {key.shape} does not match `value` {value.shape}.")
 
     # compute in-projection
     if not use_separate_proj_weight:
@@ -7158,10 +7038,6 @@ def multi_head_attention_forward(query, key, value, embed_dim_to_check, num_head
                                  f"but got not {attn_mask.dtype}.")
         # ensure attn_mask's ndim is 3
         if attn_mask.ndim == 2:
-            correct_2d_size = (tgt_len, src_len)
-            if attn_mask.shape != correct_2d_size:
-                raise ValueError(f"The shape of the `attn_mask` should be {correct_2d_size}, "
-                                 f"but got {attn_mask.shape}.")
             attn_mask = attn_mask.expand_dims(0)
         elif attn_mask.ndim == 3:
             correct_3d_size = (bsz * num_heads, tgt_len, src_len)
