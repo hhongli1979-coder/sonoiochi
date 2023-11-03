@@ -26,6 +26,8 @@ endif()
 include(${PROJECT_SOURCE_DIR}/cmake/config.cmake)
 include(${PROJECT_SOURCE_DIR}/cmake/func.cmake)
 include(${PROJECT_SOURCE_DIR}/cmake/intf.cmake)
+include_directories(${ASCEND_CANN_PACKAGE_PATH}/x86_64-linux/include)
+
 
 execute_process(COMMAND mkdir -p ${PKG_PATH})
 execute_process(COMMAND mkdir -p ${PKG_PATH}/packages)

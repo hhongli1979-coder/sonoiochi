@@ -496,7 +496,7 @@ bool GeGraphExecutor::UpdateGraphInputs(const FuncGraphPtr &graph) {
                   << " in AscendDeviceInfo or config file " << input_shapes.size();
     return false;
   }
-  for (size_t i = 0; i < input_shapes.size(); i++) {
+  for (size_t i = 0; i < inputs.size(); i++) {
     auto node = inputs[i];
     MS_CHECK_TRUE_RET(node != nullptr, false);
     auto input_shape = input_shapes[i];
@@ -518,7 +518,7 @@ bool GeGraphExecutor::UpdateGraphInputs(const FuncGraphPtr &graph) {
     }
     ShapeVector shape;
     std::transform(it->shape.begin(), it->shape.end(), std::back_inserter(shape), [](auto &dim) { return dim.dim; });
-    MS_LOG(INFO) << "Update shape of input " << i << " to " << shape;
+    MS_LOG(INFO) << "Update shape of input_" << i << " " << para->name() << " to " << shape;
     abstract->set_shape(std::make_shared<abstract::Shape>(shape));
   }
   return true;
@@ -576,6 +576,7 @@ bool GeGraphExecutor::InitMemoryContextManager() {
 }
 
 bool GeGraphExecutor::InitRefDataDeviceTensor() {
+  MS_LOG(INFO) << "InitRefDataDeviceTensor start.";
   if (ref_data_infos_.empty()) {
     MS_LOG(INFO) << "There is not ref data, no need to init ref data device data";
     return true;
@@ -596,7 +597,16 @@ bool GeGraphExecutor::InitRefDataDeviceTensor() {
       item.ge_tensor = ref_it->second.ge_tensor;
       continue;
     }
-    auto desc = transform::TransformUtil::GetGeTensorDesc(tensor->shape_c(), tensor->data_type(), kOpFormat_NCHW);
+    ShapeVector ref_data_shape = tensor->shape_c();
+    if (batch_size_dyn) {
+      ref_data_shape[Index0] = abstract::Shape::kShapeDimAny;
+      MS_LOG(INFO) << "for " << item.name << " update batch size to dyn.";
+    }
+    if (seq_length_dyn) {
+      ref_data_shape[Index2] = abstract::Shape::kShapeDimAny;
+      MS_LOG(INFO) << "for " << item.name << " update seq len to dyn.";
+    }
+    auto desc = transform::TransformUtil::GetGeTensorDesc(ref_data_shape, tensor->data_type(), kOpFormat_NCHW);
     if (desc == nullptr) {
       MS_LOG(ERROR) << "Failed to get Tensor Desc";
       return false;
@@ -612,6 +622,7 @@ bool GeGraphExecutor::InitRefDataDeviceTensor() {
     ref_data_total_size += ALIGN_UP_REF_DATA(tensor->Size());
     new_param_tensor_map[item.name] = tensor;
   }
+
   if (ref_data_total_size != 0) {
     auto device_memory = memory_manager_->MallocDeviceMemory("RefData input", ref_data_total_size);
     if (device_memory == nullptr) {
@@ -753,6 +764,58 @@ bool GeGraphExecutor::InitInOutDeviceBuffer(const std::string &name, const Shape
   return true;
 }
 
+bool GeGraphExecutor::UpdateGraphDynamicDims(
+  const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors,
+  std::map<std::string, std::string> *ge_options_ptr) {
+  if (!dynamic_kv_cache_) {
+    MS_LOG(INFO) << "Static ref data.";
+    return true;
+  }
+
+  if (ge_options_ptr == nullptr) {
+    MS_LOG(ERROR) << "Input argument ge_options_ptr cannot be nullptr";
+    return false;
+  }
+  std::string new_dynamic_dims_str;
+  std::vector<std::vector<int64_t>> config_dynamic_dims;
+  if (!GeDynamicUtils::GetDynamicDims(context_, config_infos_, &config_dynamic_dims)) {
+    MS_LOG(ERROR) << "Failed to get dynamic dims from AscendDeviceInfo or config file";
+    return false;
+  }
+  if (config_dynamic_dims.empty()) {
+    MS_LOG(INFO) << "Not found input shape in AscendDeviceInfo or config file";
+    return true;
+  }
+
+  if (config_dynamic_dims.size() != dynamic_kv_cache_dims_.size()) {
+    MS_LOG(ERROR) << "ge.dynamicDims num:" << config_dynamic_dims.size()
+                  << ", dynamic_kv_cache_dims num: " << dynamic_kv_cache_dims_.size();
+    return true;
+  }
+
+  for (size_t i = 0; i < config_dynamic_dims.size(); i++) {
+    auto input_dims = config_dynamic_dims[i];
+    for (auto dim : input_dims) {
+      new_dynamic_dims_str += std::to_string(dim) + ",";
+    }
+
+    auto ref_dims = dynamic_kv_cache_dims_[i];
+    for (int64_t i = 0; i < dyn_ref_num; i++) {
+      for (auto dim : ref_dims) {
+        new_dynamic_dims_str += std::to_string(dim) + ",";
+      }
+    }
+    new_dynamic_dims_str.erase(new_dynamic_dims_str.end() - 1);
+    new_dynamic_dims_str += ";";
+  }
+  new_dynamic_dims_str.erase(new_dynamic_dims_str.end() - 1);
+
+  GeDynamicUtils::UpdateGraphDynamicDims(context_, &config_infos_, new_dynamic_dims_str);
+  (*ge_options_ptr)["ge.dynamicDims"] = new_dynamic_dims_str;
+  MS_LOG(INFO) << "Update ge.dynamicDims to " << new_dynamic_dims_str;
+  return true;
+}
+
 bool GeGraphExecutor::UpdateInputShapeOption(
   const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors,
   std::map<std::string, std::string> *ge_options_ptr) {
@@ -786,7 +849,16 @@ bool GeGraphExecutor::UpdateInputShapeOption(
     shape_map[item.name] = item.shape_str;
   }
   for (auto &item : ref_data_tensors) {
-    shape_map[item.first] = shape_str(item.second->shape_c());
+    ShapeVector ref_dyn_shape = item.second->shape_c();
+    if (batch_size_dyn) {
+      ref_dyn_shape[Index0] = abstract::Shape::kShapeDimAny;
+      MS_LOG(INFO) << "for " << item.first << " update batch size to dyn for ge_option.";
+    }
+    if (seq_length_dyn) {
+      ref_dyn_shape[Index2] = abstract::Shape::kShapeDimAny;
+      MS_LOG(INFO) << "for " << item.first << " update batch size to dyn for ge_option.";
+    }
+    shape_map[item.first] = shape_str(ref_dyn_shape);
   }
   size_t index = 0;
   for (auto &item : shape_map) {
@@ -806,6 +878,10 @@ bool GeGraphExecutor::InitRefDataContext(const std::vector<std::pair<std::string
                                          std::map<std::string, std::string> *ge_options_ptr) {
   if (!UpdateInputShapeOption(ref_data_tensors, ge_options_ptr)) {
     MS_LOG(ERROR) << "Failed to update input shape option";
+    return false;
+  }
+  if (!UpdateGraphDynamicDims(ref_data_tensors, ge_options_ptr)) {
+    MS_LOG(ERROR) << "Failed to update dynamic dims option";
     return false;
   }
   if (!InitRefDataList(ref_data_tensors)) {
@@ -982,10 +1058,67 @@ transform::DfGraphPtr GeGraphExecutor::CompileGraphCommon(const FuncGraphPtr &an
   return df_graph;
 }
 
+void GeGraphExecutor::SetDynamicKVCache() {
+  auto section_it = config_infos_.find(lite::kAscendContextSection);
+  if (section_it == config_infos_.end()) {
+    MS_LOG(INFO) << "no dynamic_kv_cache info";
+    return;
+  }
+
+  MS_LOG(INFO) << "dynamic_kv_cache info setted.";
+  auto &options = section_it->second;
+  auto option_it = options.find("dynamic_kv_cache");
+  if (option_it != options.end()) {
+    MS_LOG(INFO) << "Find [ascend_context] dynamic_kv_cache : " << option_it->second;
+    if (option_it->second == "seq") {
+      dynamic_kv_cache_ = true;
+      seq_length_dyn = true;
+    } else if (option_it->second == "bs") {
+      dynamic_kv_cache_ = true;
+      batch_size_dyn = true;
+    } else if (option_it->second == "both") {
+      dynamic_kv_cache_ = true;
+      seq_length_dyn = true;
+      batch_size_dyn = true;
+    }
+  }
+
+  MS_LOG(INFO) << "set dynamic_kv_cache_ : " << dynamic_kv_cache_;
+  MS_LOG(INFO) << "set batch_size_dyn : " << batch_size_dyn;
+  MS_LOG(INFO) << "set seq_length_dyn : " << seq_length_dyn;
+
+  option_it = options.find("dynamic_kv_cache_dims");
+  dynamic_kv_cache_dims_.clear();
+  if (option_it != options.end()) {
+    std::string dyn_ref_dims_str = option_it->second;
+    MS_LOG(INFO) << "Find [ascend_context] dynamic_kv_cache_dims : " << dyn_ref_dims_str;
+    auto dyn_ref_dims = lite::StrSplit(dyn_ref_dims_str, ";");
+    for (auto &item : dyn_ref_dims) {
+      std::vector<int64_t> real_dims;
+      if (!lite::ParseShapeStr(item, &real_dims)) {
+        MS_LOG(ERROR) << "Invalid dyn_ref_dims " << dyn_ref_dims;
+        return;
+      }
+      dynamic_kv_cache_dims_.push_back(real_dims);
+    }
+  }
+  MS_LOG(INFO) << "set dynamic_kv_cache_dims_ : " << dynamic_kv_cache_dims_;
+
+  option_it = options.find("dynamic_kv_cache_num");
+  if (option_it != options.end()) {
+    std::string dynamic_kv_cache_num_str = option_it->second;
+    MS_LOG(INFO) << "Find [ascend_context] dynamic_kv_cache_num : " << dynamic_kv_cache_num_str;
+    dyn_ref_num = std::stoi(dynamic_kv_cache_num_str);
+  }
+  MS_LOG(INFO) << "set dyn_ref_num : " << dyn_ref_num;
+  return;
+}
+
 bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &anf_graph, const std::map<string, string> &,
                                    uint32_t *graph_id) {
   MS_CHECK_TRUE_RET(graph_id != nullptr, false);
   std::map<std::string, std::string> ge_options;
+  SetDynamicKVCache();
   GetGeGraphOptions(anf_graph, &ge_options);
 
   uint32_t compute_graph_id = 0;
@@ -1213,6 +1346,15 @@ bool GeGraphExecutor::RunDataFlowGraphAsync(uint32_t graph_id, const std::vector
   return true;
 }
 
+bool GeGraphExecutor::SetGeTensorShape(GeTensor *ge_tensor, ShapeVector shape) {
+  auto ge_desc = ge_tensor->GetTensorDesc();
+  ge::Shape ori_ge_shape(shape);
+  ge_desc.Update(ori_ge_shape);
+  ge_tensor->SetTensorDesc(ge_desc);
+  MS_LOG(INFO) << "In SetGeTensorShape update ge shape to :" << shape;
+  return true;
+}
+
 bool GeGraphExecutor::InitInputDataTensor(const std::vector<tensor::Tensor> &inputs,
                                           std::vector<::ge::Tensor> *ge_inputs, std::vector<::ge::Tensor> *ge_outputs) {
   if (ge_inputs == nullptr || ge_outputs == nullptr) {
@@ -1233,21 +1375,59 @@ bool GeGraphExecutor::InitInputDataTensor(const std::vector<tensor::Tensor> &inp
                  << input.data_type();
     auto tensor_size = input.Size();
     auto &input_info = inputs_buffer_infos_[i];
-    if (input_info.max_size != tensor_size) {
-      MS_LOG(ERROR) << "Input " << i << " data size not match, graph size " << input_info.max_size << ", given size "
+    if (input_info.max_size < tensor_size) {
+      MS_LOG(ERROR) << "Input " << i << " data size invalid, graph size " << input_info.max_size << ", given size "
                     << tensor_size;
       return false;
     }
     if (!memory_manager_->MemcpyHost2Device(input_info.device_addr, input_info.max_size, input.data_c(), tensor_size)) {
       return false;
     }
+    SetGeTensorShape(&input_info.ge_tensor, input.shape_c());
     ge_inputs->push_back(input_info.ge_tensor);
   }
   for (auto &item : ref_data_infos_) {
+    ShapeVector ref_real_shape = transform::TransformUtil::ConvertGeShape(item.ge_tensor.GetTensorDesc().GetShape());
+    if (batch_size_dyn) {
+      ref_real_shape[Index0] = real_batch_size;
+    }
+    if (seq_length_dyn) {
+      ref_real_shape[Index2] = real_seq_len_size;
+    }
+    SetGeTensorShape(&item.ge_tensor, ref_real_shape);
     ge_inputs->push_back(item.ge_tensor);
   }
   for (auto &output : outputs_buffer_infos_) {
     ge_outputs->push_back(output.ge_tensor);
+  }
+  return true;
+}
+
+bool GeGraphExecutor::InitInputDeviceTensor(const FuncGraphPtr &anf_graph) {
+  MS_LOG(INFO) << "Call InitInputDeviceTensor start.";
+  // ref data input memories have been allocated
+  // for input data memory
+  auto inputs = anf_graph->get_inputs();
+  inputs_buffer_infos_.resize(inputs.size());
+  for (size_t i = 0; i < inputs.size(); i++) {
+    auto &input_info = inputs_buffer_infos_[i];
+    auto shape = FuncGraphUtils::GetTensorShape({inputs[i], 0});
+
+    /* set max_batch size and max_seq_len for dyn shape */
+    std::vector<int64_t> new_shape;
+    for (size_t j = 0; j < shape.size(); j++) {
+      if (shape[j] == abstract::Shape::kShapeDimAny) {
+        new_shape.push_back(max_seq_len_size);
+      } else {
+        new_shape.push_back(shape[j]);
+      }
+    }
+
+    MS_LOG(INFO) << "Init input_" << i << " buffer for ge, change shape: " << shape << " -> " << new_shape;
+    auto dtype = static_cast<TypeId>(FuncGraphUtils::GetTensorDataType({inputs[i], 0}));
+    if (!InitInOutDeviceBuffer("Input " + std::to_string(i), new_shape, dtype, &input_info)) {
+      return false;
+    }
   }
   return true;
 }
@@ -1264,42 +1444,47 @@ bool GeGraphExecutor::BuildGraphRefMode(const FuncGraphPtr &anf_graph, uint32_t 
     MS_LOG(INFO) << "Converter offline mode, skip device resource allocate";
     return true;
   }
+
   if (!InitMemoryContextManager()) {
+    MS_LOG(ERROR) << "Call InitMemoryContextManager Failed.";
     return false;
   }
-  if (!InitConstantFeatureDeviceMemory(graph_id)) {
-    MS_LOG(ERROR) << "Failed to init constant and feature device memory";
-    return false;
-  }
+
   if (!InitRefDataDeviceTensor()) {
     MS_LOG(ERROR) << "Failed to init ref data device data";
     return false;
   }
-  // ref data input memories have been allocated
-  // for input data memory
-  auto inputs = anf_graph->get_inputs();
-  inputs_buffer_infos_.resize(inputs.size());
-  for (size_t i = 0; i < inputs.size(); i++) {
-    auto &input_info = inputs_buffer_infos_[i];
-    auto shape = FuncGraphUtils::GetTensorShape({inputs[i], 0});
-    auto dtype = static_cast<TypeId>(FuncGraphUtils::GetTensorDataType({inputs[i], 0}));
-    if (!InitInOutDeviceBuffer("Input " + std::to_string(i), shape, dtype, &input_info)) {
-      return false;
-    }
+
+  if (!InitInputDeviceTensor(anf_graph)) {
+    MS_LOG(ERROR) << "Failed to init input data device data";
+    return false;
   }
 
-  // for output memory
+  // init empty outputs tensor
   std::vector<AnfWithOutIndex> outputs;
   if (!FuncGraphUtils::GetFuncGraphOutputs(anf_graph, &outputs)) {
     MS_LOG(ERROR) << "Failed to get func graph outputs";
     return false;
   }
+  outputs_buffer_infos_.resize(outputs.size());
+
+  ge_graph_static_ = ge_session_->GetCompiledGraphSummary(graph_id)->IsStatic();
+  MS_LOG(INFO) << "Init ge graph IsStatic: " << ge_graph_static_;
+  if (!ge_graph_static_) {
+    return true;
+  }
+
+  if (!InitConstantFeatureDeviceMemory(graph_id)) {
+    MS_LOG(ERROR) << "Failed to init constant and feature device memory";
+    return false;
+  }
+
+  // for output memory
   if (outputs.size() != runtime_info_.output_shapes.size()) {
     MS_LOG(ERROR) << "Output count got from graph " << outputs.size() << " != that "
                   << runtime_info_.output_shapes.size() << " got from GE";
     return false;
   }
-  outputs_buffer_infos_.resize(outputs.size());
   for (size_t i = 0; i < outputs.size(); i++) {
     auto &output_info = outputs_buffer_infos_[i];
     auto shape = runtime_info_.output_shapes[i];
@@ -1311,21 +1496,54 @@ bool GeGraphExecutor::BuildGraphRefMode(const FuncGraphPtr &anf_graph, uint32_t 
   return true;
 }
 
+void GeGraphExecutor::InitRealShapeParam(const std::vector<tensor::Tensor> &inputs) {
+  auto &input_0 = inputs[0];
+  real_batch_size = input_0.shape_c().at(Index0);
+  MS_LOG(INFO) << "Real batch size : " << real_batch_size;
+  real_seq_len_size = input_0.shape_c().at(Index1);
+  MS_LOG(INFO) << "Real seq length size : " << real_seq_len_size;
+  return;
+}
+
 bool GeGraphExecutor::RunGraphRefMode(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs,
                                       std::vector<tensor::Tensor> *outputs) {
   std::vector<::ge::Tensor> ge_inputs;
   std::vector<::ge::Tensor> ge_outputs;
+  InitRealShapeParam(inputs);
+
   if (!InitInputDataTensor(inputs, &ge_inputs, &ge_outputs)) {
+    MS_LOG(ERROR) << "Init input tensor failed in run graph.";
     return false;
   }
   auto stream = context_manager_->GetDefaultStream();
   if (!RunGraphWithStreamAsync(graph_id, stream, ge_inputs, &ge_outputs)) {
+    MS_LOG(ERROR) << "Failed in run graph with stream async.";
     return false;
   }
-  return SyncDeviceOutputsToHost(outputs);
+  if (!SyncDeviceOutputsToHost(outputs)) {
+    MS_LOG(ERROR) << "Failed in sync device output to host.";
+    return false;
+  }
+  return true;
+}
+
+void GeGraphExecutor::UpdateOutputShapeInfo() {
+  MS_LOG(INFO) << "Update output dtype and shape.";
+  for (size_t i = 0; i < outputs_buffer_infos_.size(); i++) {
+    auto &output_info = outputs_buffer_infos_[i];
+    auto ge_tensor_desc = output_info.ge_tensor.GetTensorDesc();
+    output_info.shape = transform::TransformUtil::ConvertGeShape(ge_tensor_desc.GetShape());
+    output_info.dtype = transform::TransformUtil::ConvertGeDataType(ge_tensor_desc.GetDataType());
+    output_info.max_size = SizeOf(output_info.shape) * GetDataTypeSize(output_info.dtype);
+    output_info.device_addr = output_info.ge_tensor.GetData();
+    MS_LOG(INFO) << "Update output_" << i << " dtype: " << output_info.dtype << ", shape: " << output_info.shape;
+  }
+  return;
 }
 
 bool GeGraphExecutor::SyncDeviceOutputsToHost(std::vector<tensor::Tensor> *outputs) {
+  UpdateOutputShapeInfo();
+
   if (!outputs->empty()) {
     if (outputs->size() != outputs_buffer_infos_.size()) {
       MS_LOG(ERROR) << "Invalid output size, outputs' size " << outputs->size() << "ge tensor size "
@@ -1376,6 +1594,11 @@ bool GeGraphExecutor::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, c
   MS_EXCEPTION_IF_NULL(outputs);
 
   MS_LOG(INFO) << "Run the graph in GE with " << inputs.size() << " inputs";
+  for (auto ge_input : inputs) {
+    MS_LOG(INFO) << "GE_INPUT : "
+                 << tensor::ShapeToString(
+                      transform::TransformUtil::ConvertGeShape(ge_input.GetTensorDesc().GetShape()));
+  }
   struct timeval start_time;
   (void)gettimeofday(&start_time, nullptr);
 

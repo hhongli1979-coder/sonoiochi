@@ -187,10 +187,14 @@ std::shared_ptr<GeTensorDesc> TransformUtil::GetGeTensorDesc(const ShapeVector &
     MS_LOG(ERROR) << "Create GeTensorDesc failed!";
     return nullptr;
   }
-  // set ori shape and format.
-  desc->SetOriginShape(ori_ge_shape);
-  desc->SetOriginFormat(ori_ge_format);
   desc->SetDataType(data_type);
+
+  // set ori shape and format in static shape.
+  if (!std::any_of(ori_shape.cbegin(), ori_shape.cend(), [](const auto &dim) { return dim < 0; })) {
+    MS_LOG(INFO) << "Set ge tensor desc origin shape and origin format";
+    desc->SetOriginShape(ori_ge_shape);
+    desc->SetOriginFormat(ori_ge_format);
+  }
 
   // set device shape and format, if value is empty, use ori shape and format replace.
   auto dev_ge_shape = dev_shape.empty() ? ori_ge_shape : GeShape(dev_shape);
