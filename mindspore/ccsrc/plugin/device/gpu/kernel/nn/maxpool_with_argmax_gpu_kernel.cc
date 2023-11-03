@@ -92,7 +92,12 @@ int MaxPoolWithArgmaxGpuKernelMod::Resize(const std::vector<KernelTensor *> &inp
   output_height_ = LongToInt(output_shape[kOutputIndexForH]);
   output_width_ = LongToInt(output_shape[kOutputIndexForW]);
   std::vector<int> window;
+<<<<<<< HEAD
+=======
+  MS_LOG(ERROR) << "==========95 kernel_name'" << kernel_name_;
+>>>>>>> fix kernel tensor adaptation bugs lv1 gpu
   std::vector<int64_t> window_me = GetValue<std::vector<int64_t>>(primitive_->GetAttr("kernel_size"));
+  MS_LOG(ERROR) << "==========96 kernel_name'" << kernel_name_;
   (void)std::transform(window_me.begin(), window_me.end(), std::back_inserter(window),
                        [](const int64_t &value) { return static_cast<int>(value); });
   if (window.size() < Index3) {
@@ -103,7 +108,9 @@ int MaxPoolWithArgmaxGpuKernelMod::Resize(const std::vector<KernelTensor *> &inp
   window_width_ = window[Index2];
 
   std::vector<int> stride;
+  MS_LOG(ERROR) << "==========97 kernel_name'" << kernel_name_;
   std::vector<int64_t> stride_me = GetValue<std::vector<int64_t>>(primitive_->GetAttr("strides"));
+  MS_LOG(ERROR) << "==========98 kernel_name'" << kernel_name_;
   (void)std::transform(stride_me.begin(), stride_me.end(), std::back_inserter(stride),
                        [](const int64_t &value) { return static_cast<int>(value); });
   if (stride.size() < Index3) {
@@ -113,6 +120,7 @@ int MaxPoolWithArgmaxGpuKernelMod::Resize(const std::vector<KernelTensor *> &inp
   stride_height_ = stride[1];
   stride_width_ = stride[Index2];
   auto mode_str = GetValue<std::string>(primitive_->GetAttr("pad_mode"));
+  MS_LOG(ERROR) << "==========100 kernel_name'" << kernel_name_;
   (void)std::transform(mode_str.begin(), mode_str.end(), mode_str.begin(), ::toupper);
   MS_EXCEPTION_IF_CHECK_FAIL((mode_str == "SAME" || mode_str == "VALID"),
                              "MaxPoolGradGrad only supports pad mode same or valid, but get " + mode_str);

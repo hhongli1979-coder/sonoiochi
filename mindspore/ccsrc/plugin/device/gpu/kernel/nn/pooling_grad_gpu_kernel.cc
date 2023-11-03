@@ -65,6 +65,7 @@ constexpr size_t kMax3DDataFormatIdx = 8;
 
 bool PoolingGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "==========68 kernel_name pooling_gpu: '" << kernel_name_;
   if (kernel_name_ != kAvgPoolGradOpName) {
     format_attr_ = GetFormatFromStrToEnum(GetValue<string>(primitive_->GetAttr(ops::kFormat)));
     pad_mode_ =
@@ -101,6 +102,7 @@ bool PoolingGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
 
 int PoolingGradGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "==========105 kernel_name pooling_gpu: '" << kernel_name_;
   int ret = KernelMod::Resize(inputs, outputs);
   if (ret != KRET_OK) {
     return ret;
@@ -143,6 +145,7 @@ template <typename T>
 bool PoolingGradGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
                                            const std::vector<kernel::KernelTensor *> &workspace,
                                            const std::vector<kernel::KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "==========148 kernel_name pooling_gpu: '" << kernel_name_;
   T *x_data = nullptr;
   T *y = nullptr;
   T *dy = nullptr;
