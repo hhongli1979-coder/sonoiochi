@@ -471,6 +471,10 @@ void AscendGraphOptimization::HardWareOptimization(const KernelGraphPtr &graph) 
   if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
     graphkernel::GraphKernelOptimize(graph);
     graph->SetExecOrderByDefault();
+    // During the graph kernel optimization, some kernels may be split and inlined into
+    // main graph. Therefore ascend op adaptation should be called again to convert these
+    // inputs to attrs.
+    opt::AscendOpAdaptation(graph);
   }
   MS_LOG(INFO) << "Status record: end hardware optimize. graph id: " << graph->graph_id();
 }
