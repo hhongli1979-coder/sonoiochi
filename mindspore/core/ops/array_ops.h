@@ -160,6 +160,8 @@ GVAR_DEF(PrimitivePtr, kPrimTensorScatterMin, std::make_shared<Primitive>("Tenso
 GVAR_DEF(PrimitivePtr, kPrimTensorCopySlices, std::make_shared<Primitive>("TensorCopySlices"));
 GVAR_DEF(PrimitivePtr, kPrimMapUniform, std::make_shared<Primitive>("MapUniform"));
 GVAR_DEF(PrimitivePtr, kPrimSplit, std::make_shared<Primitive>("Split"));
+GVAR_DEF(PrimitivePtr, kPrimSplitTensor, std::make_shared<Primitive>("SplitTensor"));
+GVAR_DEF(PrimitivePtr, kPrimSplitWithSize, std::make_shared<Primitive>("SplitWithSize"));
 GVAR_DEF(PrimitivePtr, kPrimSplitD, std::make_shared<Primitive>("SplitD"));
 GVAR_DEF(PrimitivePtr, kPrimSplitV, std::make_shared<Primitive>(kSplitVOpName));
 GVAR_DEF(PrimitivePtr, kPrimSplitVD, std::make_shared<Primitive>("SplitVD"));
