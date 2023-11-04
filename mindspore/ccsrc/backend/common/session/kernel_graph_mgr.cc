@@ -147,7 +147,7 @@ bool CheckPath(const std::optional<std::string> &path) {
 bool LoadJson(const std::string &filename, nlohmann::json *graph_json) {
   std::ifstream json_fs(filename);
   if (!json_fs.is_open()) {
-    MS_LOG(ERROR) << "Open json file: " << filename << " error, backend graph cache Missed.";
+    MS_LOG(WARNING) << "Open json file: " << filename << " error, backend graph cache Missed.";
     return false;
   }
   try {
@@ -319,8 +319,8 @@ std::string GetAnfUniqueCacheName(const AnfNodePtr &node, bool must_have_unique_
   MS_EXCEPTION_IF_NULL(node);
   const auto &name = node->user_data<std::string>(kUniqueCacheName);
   if (must_have_unique_name && name == nullptr) {
-    MS_LOG(EXCEPTION) << "The node " << node->DebugString()
-                      << " has not unique name, indicating that it is not exported to mindir.";
+    MS_LOG(INTERNAL_EXCEPTION) << "The node " << node->DebugString() << ", " << node->ToString()
+                               << " has not unique name, indicating that it is not exported to mindir.";
   }
   return name != nullptr ? *name : "";
 }
@@ -331,7 +331,27 @@ nlohmann::json SaveAnfToAnfMap(const HashMap<AnfNodePtr, AnfNodePtr> &save_map) 
     const auto &first_name = GetAnfUniqueCacheName(i.first, false);
     const auto &second_name = GetAnfUniqueCacheName(i.second, false);
     // allow some node not to be exported to mindir.
-    if (first_name.empty() || second_name.empty()) {
+    // if (first_name.empty() || second_name.empty()) {
+    if (first_name.empty() || !(i.first->isa<CNode>())) {
+      MS_LOG(INFO) << "TEST SaveAnfToAnfMap exception, backend name : " << first_name
+                   << ", front name : " << second_name << ", backend : " << i.first->DebugString()
+                   << ", front : " << i.second->DebugString();
+      continue;
+    }
+    ret[first_name] = second_name;
+  }
+  return ret;
+}
+
+nlohmann::json SaveAnfToAnfStringMap(const HashMap<AnfNodePtr, std::string> &save_map) {
+  nlohmann::json ret;
+  for (const auto &i : save_map) {
+    const auto &first_name = GetAnfUniqueCacheName(i.first, false);
+    const auto &second_name = i.second;
+    if (first_name.empty() || !(i.first->isa<CNode>())) {
+      MS_LOG(INFO) << "TEST SaveAnfToAnfMap exception, backend name : " << first_name
+                   << ", front name : " << second_name << ", backend : " << i.first->DebugString()
+                   << ", front : " << i.second->DebugString();
       continue;
     }
     ret[first_name] = second_name;
@@ -456,6 +476,7 @@ void SaveKernelInfoRuntimeCache(KernelInfoDevice *kernel_info, nlohmann::json *c
 }
 
 nlohmann::json SaveAnfKernelInfo(const AnfNodePtr &node) {
+  MS_LOG(DEBUG) << "Save anf kernel info for node : " << node->DebugString() << ".";
   nlohmann::json single_json;
   if (AnfUtils::IsRealKernel(node)) {
     single_json[kOriginDataFormat] = AnfAlgo::GetOriginDataFormat(node);
@@ -580,13 +601,18 @@ void SaveNodesKernelInfoAndParamsName(const KernelGraphPtr &kg, const std::vecto
   (void)(std::set_difference(params.begin(), params.end(), nodes.begin(), nodes.end(),
                              std::back_inserter(isolated_params)));
   (void)(nodes.insert(nodes.end(), isolated_params.begin(), isolated_params.end()));
+  // Now, nodes contains topo order nodes, parameters in kernel graph and isolated nodes.
   nlohmann::json param_unique_name_to_name;
   for (const auto &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
     if (node->kernel_info() == nullptr && !node->isa<Parameter>()) {
       continue;
     }
-    const auto &name = GetAnfUniqueCacheName(node);
+    const auto &name = GetAnfUniqueCacheName(node, false);
+    if (name.empty()) {
+      MS_LOG(ERROR) << "SaveNodesKernelInfoAndParamsName failed : " << node->DebugString();
+      continue;
+    }
     if (node->isa<Parameter>()) {
       auto param = node->cast<ParameterPtr>();
       param_unique_name_to_name[name] = param->name();
@@ -620,9 +646,10 @@ std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pa
   return ret_json;
 }
 
-nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<AnfNodePtr> &isolated_nodes) {
+nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<AnfNodePtr> &isolated_nodes,
+                                  bool is_ge = true) {
+  MS_LOG(DEBUG) << "Generate json for kernel graph : " << kg->ToString() << ".";
   nlohmann::json kg_json;
-  SaveNodesKernelInfoAndParamsName(kg, isolated_nodes, &kg_json);
   kg_json[kGraphId] = kg->graph_id();
   kg_json[kRunMode] = kg->RunMode();
   kg_json[kIsLoopCountSink] = kg->is_loop_count_sink();
@@ -630,6 +657,7 @@ nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<An
   kg_json[kDeviceTarget] = kg->device_target();
   kg_json[kRootGraphId] = kg->root_graph_id();
   kg_json[kExecutable] = kg->executable();
+  MS_LOG(WARNING) << "kernel graph : " << kg->ToString() << ", kExecutable : " << kg->executable();
   kg_json[kHasRecursiveCall] = kg->recursive_call();
   kg_json[kHasSubgraphMultiCall] = kg->subgraph_multi_call();
   kg_json[kNeedInline] = kg->need_inline();
@@ -663,25 +691,29 @@ nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<An
   if (!inputs_json.empty()) {
     kg_json[kInputs] = inputs_json;
   }
+  // inputs nodes may from root graph, so kernel info serilization needs after inputs serilization.
+  SaveNodesKernelInfoAndParamsName(kg, isolated_nodes, &kg_json);
   const auto &parameters_json = SaveAnfVec(kg->parameters());
   if (!parameters_json.empty()) {
     kg_json[kParameters] = parameters_json;
   }
-  const auto &child_graph_result_json = SaveAnfVec(kg->child_graph_result());
-  if (!child_graph_result_json.empty()) {
-    kg_json[kChildGraphResult] = child_graph_result_json;
-  }
-  const auto &child_graph_order_json = SaveGraphVec(kg->child_graph_order());
-  if (!child_graph_order_json.empty()) {
-    kg_json[kChildGraphOrder] = child_graph_order_json;
-  }
-  const auto &start = kg->get_start_label();
-  if (start) {
-    kg_json[kStartLabel] = GetAnfUniqueCacheName(start);
-  }
-  const auto &end = kg->get_end_goto();
-  if (end) {
-    kg_json[kEndGoto] = GetAnfUniqueCacheName(end);
+  if (is_ge) {
+    const auto &child_graph_result_json = SaveAnfVec(kg->child_graph_result());
+    if (!child_graph_result_json.empty()) {
+      kg_json[kChildGraphResult] = child_graph_result_json;
+    }
+    const auto &child_graph_order_json = SaveGraphVec(kg->child_graph_order());
+    if (!child_graph_order_json.empty()) {
+      kg_json[kChildGraphOrder] = child_graph_order_json;
+    }
+    const auto &start = kg->get_start_label();
+    if (start) {
+      kg_json[kStartLabel] = GetAnfUniqueCacheName(start);
+    }
+    const auto &end = kg->get_end_goto();
+    if (end) {
+      kg_json[kEndGoto] = GetAnfUniqueCacheName(end);
+    }
   }
   const auto &valid_inputs = kg->valid_inputs();
   if (!valid_inputs.empty()) {
@@ -705,8 +737,17 @@ nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<An
     kg_json[kSummaryNodes] = summary_nodes_json;
   }
 #endif
-  auto &context = CompileCacheContext::GetInstance();
-  auto front_graph = context.GetFrontendGraphByBackendGraph(kg);
+  const auto &condition_switch_json = SaveAnfToAnfMap(kg->condition_gather_to_switch());
+  if (!condition_switch_json.empty()) {
+    kg_json[kConditionGatherToSwitch] = condition_switch_json;
+  }
+  const auto &inline_sub_graph_json = SaveAnfToAnfStringMap(kg->inline_sub_graph_kernels());
+  if (!inline_sub_graph_json.empty()) {
+    kg_json[kInlineSubGraphKernels] = inline_sub_graph_json;
+  }
+
+  auto &cache_context = CompileCacheContext::GetInstance();
+  auto front_graph = cache_context.GetFrontendGraphByBackendGraph(kg);
   if (front_graph) {
     kg_json[kCorrespondFrontendGraph] = front_graph->ToString();
   }
@@ -722,6 +763,13 @@ bool DumpKernelGraphJson(const KernelGraphPtr &root_graph, const std::set<Kernel
   for (const auto &graph : child_graphs) {
     kg_json[graph->ToString()] = GenKernelGraphJson(graph, isolated_nodes_map.find(graph)->second);
   }
+  return Common::SaveStringToFile(path, kg_json.dump());
+}
+
+bool DumpKernelGraphJson(const KernelGraphPtr &kernel_graph, const std::vector<AnfNodePtr> &isolated_nodes,
+                         const std::string &path) {
+  nlohmann::json kg_json;
+  kg_json[kernel_graph->ToString()] = GenKernelGraphJson(kernel_graph, isolated_nodes, false);
   return Common::SaveStringToFile(path, kg_json.dump());
 }
 
@@ -780,6 +828,8 @@ void HandleParamExistCorrespondFrontendParam(const KernelGraphPtr &graph) {
     }
     auto iter = std::find(front_params.begin(), front_params.end(), front_param);
     if (iter != front_params.end()) {
+      MS_LOG(WARNING) << "HandleParamExistCorrespondFrontendParam insert backend param gen from front end param : "
+                      << param->DebugString();
       context.InsertBackendParamGenFromFrontendParam(param);
     }
   }
@@ -858,6 +908,7 @@ HashMap<std::string, std::weak_ptr<AnfNode>> KernelGraphMgr::name_to_params_ =
   HashMap<std::string, std::weak_ptr<AnfNode>>();
 
 ValueNodePtr KernelGraphMgr::CreateNewValueNode(const AnfNodePtr &anf, KernelGraph *graph) const {
+  MS_LOG(INFO) << "CreateNewValueNode node : " << anf->DebugString();
   MS_EXCEPTION_IF_NULL(anf);
   MS_EXCEPTION_IF_NULL(graph);
   auto value_node = anf->cast<ValueNodePtr>();
@@ -1119,6 +1170,7 @@ void KernelGraphMgr::GetCNodeInfo(const CNodePtr &cnode, std::vector<AnfNodePtr>
 }
 
 AnfNodePtr KernelGraphMgr::GetChildGraph(KernelGraph *graph, const AnfNodePtr &child_func_graph) {
+  MS_LOG(ERROR) << "GetChildGraph";
   MS_EXCEPTION_IF_NULL(child_func_graph);
   std::vector<KernelGraphPtr> all_graphs;
   FuncGraphPtr child_graph = common::AnfAlgo::GetValueNodeFuncGraph(child_func_graph);
@@ -1182,8 +1234,8 @@ void KernelGraphMgr::GetNewCNodeInputs(const CNodePtr &cnode, KernelGraph *graph
     } else if (anf->isa<Parameter>()) {
       auto new_parameter = CreateNewParameterFromParameter(anf, graph);
       MS_EXCEPTION_IF_NULL(new_parameter);
-      MS_LOG(DEBUG) << "Create new parameter:" << new_parameter->DebugString()
-                    << " by front parameter:" << anf->DebugString();
+      MS_LOG(INFO) << "Create new parameter:" << new_parameter->DebugString()
+                   << " by front parameter:" << anf->DebugString();
       (void)params.emplace_back(new_parameter);
       graph->FrontBackendMapAdd(anf, new_parameter);
       continue;
@@ -1199,11 +1251,11 @@ void KernelGraphMgr::GetNewCNodeInputs(const CNodePtr &cnode, KernelGraph *graph
         parameter_from_cnode = NewValueNode(MakeValue(SizeToLong(input_idx)));
       }
       MS_EXCEPTION_IF_NULL(parameter_from_cnode);
-      MS_LOG(DEBUG) << "graph:" << graph->ToString() << " front node:" << anf->DebugString()
-                    << " abstract:" << (anf->abstract() != nullptr ? anf->abstract()->ToString() : "null")
-                    << " parameter:" << parameter_from_cnode->DebugString() << " abstract:"
-                    << (parameter_from_cnode->abstract() != nullptr ? parameter_from_cnode->abstract()->ToString()
-                                                                    : "null");
+      MS_LOG(INFO) << "graph:" << graph->ToString() << " front node:" << anf->DebugString()
+                   << " abstract:" << (anf->abstract() != nullptr ? anf->abstract()->ToString() : "null")
+                   << " parameter:" << parameter_from_cnode->DebugString() << " abstract:"
+                   << (parameter_from_cnode->abstract() != nullptr ? parameter_from_cnode->abstract()->ToString()
+                                                                   : "null");
       if (parameter_from_cnode->isa<Parameter>() && IsPrimitiveCNode(anf, prim::kPrimLoad)) {
         auto para = parameter_from_cnode->cast<ParameterPtr>();
         auto load_cnode = anf->cast<CNodePtr>();
@@ -1225,6 +1277,7 @@ CNodePtr KernelGraphMgr::CreateNewCNode(const CNodePtr &cnode, KernelGraph *grap
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(other_graph_cnode);
+  MS_LOG(INFO) << "Create new cnode : " << cnode->DebugString();
   auto primitive_input = cnode->input(kAnfPrimitiveIndex);
   // control flow sink to GE
   bool need_control_flow_sink =
@@ -1236,11 +1289,13 @@ CNodePtr KernelGraphMgr::CreateNewCNode(const CNodePtr &cnode, KernelGraph *grap
     MS_EXCEPTION_IF_NULL(fn);
     if (IsValueNode<FuncGraph>(fn)) {
       // Need to create a new kernel graph
+      MS_LOG(ERROR) << "need to create a new kernel graph";
       (void)GetChildGraph(graph, fn);
     }
   }
   if (need_control_flow_sink || need_backend_inline) {
     auto new_cnode = CreateNewCNode(cnode, graph);
+    MS_LOG(ERROR) << "CreateNewCNode " << cnode->DebugString();
     MS_EXCEPTION_IF_NULL(new_cnode);
     FlattenTuple(new_cnode);
     if (need_backend_inline) {
@@ -1254,12 +1309,14 @@ CNodePtr KernelGraphMgr::CreateNewCNode(const CNodePtr &cnode, KernelGraph *grap
   GetNewCNodeInputs(cnode, graph, &cnode_inputs, other_graph_cnode);
   TraceGuard trace_guard(std::make_shared<TraceCopy>(cnode->debug_info()));
   auto new_cnode = graph->NewCNodeWithInfos(cnode_inputs, cnode);
+  MS_LOG(INFO) << "NewCNodeWithInfos : " << new_cnode->DebugString();
   return new_cnode;
 }
 
 CNodePtr KernelGraphMgr::CreateNewCNode(const CNodePtr &cnode, KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "CreateNewCNode cnode : " << cnode->DebugString() << ", graph : " << graph->ToString();
   std::vector<AnfNodePtr> cnode_inputs;
   auto attr_input = cnode->input(kAnfPrimitiveIndex);
   MS_EXCEPTION_IF_NULL(attr_input);
@@ -1361,6 +1418,7 @@ void KernelGraphMgr::CacheKernelGraph(const KernelGraphPtr &kg) {
 #endif
   std::vector<AnfNodePtr> temp_nodes;
   std::map<KernelGraphPtr, std::vector<AnfNodePtr>> isolated_nodes_map;
+  // Record parameters in kernel graph from func graph.
   HandleParamExistCorrespondFrontendParam(kg);
   GetIsolatedNodes(kg, &temp_nodes);
   isolated_nodes_map[kg] = temp_nodes;
@@ -1391,6 +1449,65 @@ void KernelGraphMgr::CacheKernelGraph(const KernelGraphPtr &kg) {
   }
   context.Clear();
   MS_LOG(INFO) << "Cache kernel graph " << kg->ToString() << " success.";
+}
+
+void KernelGraphMgr::CacheKernelGraph(const FuncGraphPtr &func_graph, int segment_id,
+                                      const KernelGraphPtr &kernel_graph) {
+  auto &cache_context = CompileCacheContext::GetInstance();
+  cache_context.SetFrontGraph(func_graph);
+  // Dump func graph and kernel graph.
+  // #ifdef ENABLE_DUMP_IR
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  // if (ms_context->CanDump(kFully)) {
+  DumpIR("compile_cache_func_graph_" + func_graph->ToString() + ".ir", func_graph);
+  DumpIR("compile_cache_kernel_graph_" + func_graph->ToString() + ".ir", kernel_graph);
+
+  DumpIR("compile_cache_func_graph_k_" + kernel_graph->ToString() + "_" + func_graph->ToString() + ".ir", func_graph);
+  DumpIR("compile_cache_kernel_graph_k_" + kernel_graph->ToString() + "_" + func_graph->ToString() + ".ir",
+         kernel_graph);
+  // }
+  // #endif
+  // Add mapping between kernel graph and func graph into cache context.
+  cache_context.AddBackendGraphToFrontendGraph(kernel_graph, func_graph.get());
+  // Record nodes from kernel graph exists in func graph into backend_param_gen_from_frontend_param_.
+  HandleParamExistCorrespondFrontendParam(kernel_graph);
+  // Record nodes from kernel graph that in execution order but not in topo order.
+  std::vector<AnfNodePtr> isolated_nodes;
+  GetIsolatedNodes(kernel_graph, &isolated_nodes);
+  // Process generated nodes
+  // const auto &backend_front_anf_map = kernel_graph->backend_front_anf_map();
+  // for (const auto &[backend_node, front_node] : backend_front_anf_map) {
+  //   if (backend_node->isa<CNode>()) {
+  //     MS_LOG(INFO) << "Emplace back backend_node cnode : " << backend_node->DebugString()
+  //                  << ", front_node : " << front_node->DebugString();
+  //     isolated_nodes.emplace_back(backend_node);
+  //   }
+  // }
+  // Process tuple_parameter_to_make_tuple_map, but replace pass had been removed, not work currently.
+  auto &tuple_parameter_to_make_tuple_map = kernel_graph->tuple_parameter_to_make_tuple_map();
+  for (const auto &[anf_node, tuple_node] : tuple_parameter_to_make_tuple_map) {
+    MS_LOG(INFO) << "Add tuple node : " << tuple_node->DebugString() << ", anf_node : " << anf_node->DebugString()
+                 << ".";
+    isolated_nodes.push_back(tuple_node);
+  }
+  // Export kernel graph nodes info into json, isolated nodes records execution nodes not from func graph.
+  auto cache_path = cache_context.GetBackendCompileCachePathWithoutExtension(std::to_string(segment_id));
+  const std::string &mindir_path = cache_path + kMindIrSuffix;
+  if (!DumpBinaryProtoForKernelGraph(kernel_graph, isolated_nodes, mindir_path)) {
+    MS_LOG(ERROR) << "Failed to cache kernel graph to mindir: " << kernel_graph->ToString() << ".";
+    return;
+  }
+  // Export kernel graph extra info into json.
+  const std::string &json_path = cache_path + kJsonSuffix;
+  MS_LOG(ERROR) << "Dump json path : " << json_path << ", kernel graph : " << kernel_graph->ToString()
+                << ", segment_id : " << segment_id;
+  if (!DumpKernelGraphJson(kernel_graph, isolated_nodes, json_path)) {
+    MS_LOG(ERROR) << "Failed to cache kernel graph to json.";
+    return;
+  }
+  cache_context.Clear();
+  MS_LOG(INFO) << "Cache kernel graph : " << kernel_graph->ToString() << " success.";
 }
 
 std::vector<AnfNodePtr> KernelGraphMgr::CreateCallSwitchInputs(const CNodePtr &cnode, KernelGraph *graph) const {
@@ -1713,6 +1830,7 @@ void KernelGraphMgr::CreateCNodeInputs(const CNodePtr &cnode, KernelGraph *graph
 }
 
 ValueNodePtr KernelGraphMgr::CreateValueNodeKernelGraph(const AnfNodePtr &anf, KernelGraph *graph) {
+  MS_LOG(INFO) << "CreateValueNodeKernelGraph anf : " << anf->DebugString() << ", graph : " << graph->ToString();
   MS_EXCEPTION_IF_NULL(anf);
   MS_EXCEPTION_IF_NULL(graph);
   auto value_node = anf->cast<ValueNodePtr>();
@@ -1948,7 +2066,7 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
   graph->set_device_target(device_target);
   for (const auto &node : lst) {
     MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(DEBUG) << "Start create new cnode, node = " << node->DebugString();
+    MS_LOG(INFO) << "Start create new cnode, node = " << node->DebugString();
     if (!node->isa<CNode>()) {
       MS_LOG(EXCEPTION) << "Node " << node->DebugString() << " is not CNode";
     }
@@ -2039,7 +2157,7 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
   // Create parameter
   for (const auto &node : func_graph->parameters()) {
     MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(DEBUG) << "Start create new node, node = " << node->DebugString();
+    MS_LOG(INFO) << "Start create new node, node = " << node->DebugString();
     auto graph_inputs = graph->MutableInputs();
     MS_EXCEPTION_IF_NULL(graph_inputs);
     auto new_parameter = CreateNewParameter(node, graph.get());
@@ -2054,7 +2172,7 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
     if (node->isa<Parameter>()) {
       continue;
     }
-    MS_LOG(DEBUG) << "Start create new node, node = " << node->DebugString();
+    MS_LOG(INFO) << "Start create new node, node = " << node->DebugString();
     // Create value node
     if (node->isa<ValueNode>()) {
       if (NeedConvertValueNodeToParameter(node)) {
@@ -2132,7 +2250,7 @@ void HandleGraphInputsOutputs(const nlohmann::json &graph_json, KernelGraph *gra
     }
     graph->set_parameters(parameters);
   }
-
+  MS_LOG(DEBUG) << "Start to handle valid inputs.";
   if (graph_json.contains(kValidInputs)) {
     const auto &valid_inputs_json = graph_json[kValidInputs];
     auto mutable_valid_inputs = graph->MutableValidInputs();
@@ -2142,8 +2260,14 @@ void HandleGraphInputsOutputs(const nlohmann::json &graph_json, KernelGraph *gra
     *mutable_valid_inputs = valid_inputs;
   }
   const auto &front_graph_name = graph_json[kCorrespondFrontendGraph];
-  const auto &front_graph_node = context.FindFrontNodeByFrontName(front_graph_name);
-  FuncGraphPtr front_graph = GetValueNode<FuncGraphPtr>(front_graph_node);
+  MS_LOG(INFO) << "Start to process front_graph_name : " << front_graph_name << ".";
+  FuncGraphPtr front_graph = nullptr;
+  if (context.front_graph_map().count(front_graph_name) != 0) {
+    front_graph = context.front_graph_map().at(front_graph_name);
+  } else {
+    const auto &front_graph_node = context.FindFrontNodeByFrontName(front_graph_name);
+    front_graph = GetValueNode<FuncGraphPtr>(front_graph_node);
+  }
   MS_EXCEPTION_IF_NULL(front_graph);
   graph->FrontBackendMapAdd(front_graph->get_return(), graph->get_return());
 }
@@ -2237,19 +2361,57 @@ void HandleAttrAboutOtherGraph(const mindspore::HashMap<GraphId, std::shared_ptr
   }
 }
 
+void HandleGraphForInline(const mindspore::HashMap<GraphId, std::shared_ptr<KernelGraph>> &graphs,
+                          const nlohmann::json &graph_json, KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto &context = CompileCacheContext::GetInstance();
+  MS_LOG(INFO) << "Handle graph " << graph->ToString() << " inline attr.";
+  if (graph_json.contains(kConditionGatherToSwitch)) {
+    const auto &condition_gather_switch_json = graph_json[kConditionGatherToSwitch];
+    MS_LOG(INFO) << "Start to process kConditionGatherToSwitch.";
+    for (const auto &[gather_anf, switch_anf] : condition_gather_switch_json.items()) {
+      auto gather_node = context.FindBackNodeByBackName(gather_anf);
+      MS_EXCEPTION_IF_NULL(gather_node);
+      auto switch_node = context.FindBackNodeByBackName(switch_anf);
+      MS_EXCEPTION_IF_NULL(switch_node);
+      graph->AddConditionGatherSwitchPair(gather_node, switch_node);
+    }
+  } else {
+    MS_LOG(WARNING) << "Graph json does not contains [condition_gather_to_switch].";
+  }
+  if (graph_json.contains(kInlineSubGraphKernels)) {
+    const auto &inline_sub_graph_json = graph_json[kInlineSubGraphKernels];
+    MS_LOG(INFO) << "Start to process kInlineSubGraphKernels.";
+    for (const auto &[node_anf, graph_name] : inline_sub_graph_json.items()) {
+      auto node = context.FindBackNodeByBackName(node_anf);
+      MS_EXCEPTION_IF_NULL(node);
+      graph->AddInlineSubgraphKernel(node, graph_name);
+    }
+  } else {
+    MS_LOG(WARNING) << "Graph json does not contains [inline_sub_graph_kernels].";
+  }
+}
+
 void HandleGraphComplexAttr(const mindspore::HashMap<GraphId, std::shared_ptr<KernelGraph>> &graphs,
                             const nlohmann::json &graph_json, KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Handle graph " << graph->ToString() << " complex attr.";
   auto &context = CompileCacheContext::GetInstance();
-  std::vector<CNodePtr> execution_order;
-  const auto &execution_order_json = graph_json[kExecutionOrder];
-  for (const auto &order : execution_order_json) {
-    auto node = context.FindBackNodeByBackName(order);
-    MS_EXCEPTION_IF_NULL(node);
-    execution_order.push_back(node->cast<CNodePtr>());
+  const auto executable = graph_json[kExecutable];
+  graph->set_executable(executable);
+  if (!executable) {
+    MS_LOG(WARNING) << "Graph is not executable.";
+  } else {
+    std::vector<CNodePtr> execution_order;
+    const auto &execution_order_json = graph_json[kExecutionOrder];
+    for (const auto &order : execution_order_json) {
+      auto node = context.FindBackNodeByBackName(order);
+      MS_EXCEPTION_IF_NULL(node);
+      execution_order.push_back(node->cast<CNodePtr>());
+    }
+    graph->set_execution_order(execution_order);
   }
-  graph->set_execution_order(execution_order);
+
   if (graph_json.contains(kCommSubGraphIds)) {
     const auto &comm_sub_grpah_ids_json = graph_json[kCommSubGraphIds];
     for (const auto &iter : comm_sub_grpah_ids_json) {
@@ -2316,36 +2478,52 @@ void HandleGraphComplexAttr(const mindspore::HashMap<GraphId, std::shared_ptr<Ke
     graph->set_summary_nodes(summary_nodes);
   }
 #endif
+  HandleGraphForInline(graphs, graph_json, graph);
   MS_LOG(INFO) << "Handle graph " << graph->ToString() << " complex attr success.";
 }
 
 bool KernelGraphMgr::ParseKernelGraphNodesAndAttrs(const nlohmann::json &model_json) {
   auto &context = CompileCacheContext::GetInstance();
   for (auto &[graph_name, graph_json] : model_json.items()) {
-    MS_LOG(DEBUG) << "Parse graph " << graph_name << " nodes and attrs.";
+    MS_LOG(INFO) << "Parse graph " << graph_name << " nodes and attrs.";
     KernelGraphPtr graph = graphs_.at(graph_json[kGraphId]);
     MS_EXCEPTION_IF_NULL(graph);
     HandleGraphInputsOutputs(graph_json, graph.get());
-    const auto &back_to_front = graph_json[kBackendFrontAnf];
-    for (const auto &[back_node_name, front_node_name] : back_to_front.items()) {
-      auto back_node = context.FindBackNodeByBackName(back_node_name);
-      if (!back_node) {
-        MS_LOG(EXCEPTION) << "The backend node is nullptr, its unique name is " << back_node_name;
-      }
-      auto front_node = context.FindFrontNodeByFrontName(front_node_name);
-      if (!front_node) {
-        MS_LOG(EXCEPTION) << "The frontend node is nullptr, its unique name is " << front_node_name;
-      }
-      if (graph->FrontendNodeExistInFrontBackendMap(front_node)) {
-        if (graph->BackendNodeExistInFrontBackendMap(back_node)) {
-          continue;
+    if (graph_json.contains(kBackendFrontAnf)) {
+      const auto &back_to_front = graph_json[kBackendFrontAnf];
+      MS_LOG(INFO) << "Start to process back to front.";
+      for (const auto &[back_node_name, front_node_name] : back_to_front.items()) {
+        auto front_node = context.FindFrontNodeByFrontName(front_node_name);
+        if (!front_node) {
+          MS_LOG(EXCEPTION) << "The frontend node is nullptr, its unique name is " << front_node_name;
         }
-        auto old_back_node = graph->GetBackendAnfByFrontAnf(front_node);
-        graph->FrontBackendMapAdd(old_back_node, back_node);
-      } else {
-        graph->FrontBackendMapAdd(front_node, back_node);
+        AnfNodePtr back_node = nullptr;
+        if (!back_node_name.empty()) {
+          MS_LOG(INFO) << "back_node_name : " << back_node_name;
+          back_node = context.FindBackNodeByBackName(back_node_name);
+        } else {
+          MS_LOG(ERROR) << "The backend node is nullptr, try to recreate back_node with front node : "
+                        << front_node->DebugString();
+          continue;
+          if (front_node->isa<CNode>()) {
+            back_node = CreateNewCNode(front_node->cast<CNodePtr>(), graph.get());
+          }
+        }
+        // Fix cache for front node and back node.
+        if (graph->FrontendNodeExistInFrontBackendMap(front_node)) {
+          if (graph->BackendNodeExistInFrontBackendMap(back_node)) {
+            continue;
+          }
+          auto old_back_node = graph->GetBackendAnfByFrontAnf(front_node);
+          graph->FrontBackendMapAdd(old_back_node, back_node);
+        } else {
+          graph->FrontBackendMapAdd(front_node, back_node);
+        }
       }
+    } else {
+      MS_LOG(WARNING) << "Graph json does not contains [back_to_front].";
     }
+
     HandleGraphSimpleAttr(graph_json, graph.get());
     HandleGraphComplexAttr(graphs_, graph_json, graph.get());
 
@@ -2372,6 +2550,100 @@ void ResetGetNextSharedName(const FuncGraphPtr &graph) {
       break;
     }
   }
+}
+
+KernelGraphPtr KernelGraphMgr::ConstructKernelGraphWithCompliationCache(const FuncGraphPtr &func_graph,
+                                                                        const GraphSegmentPtr &segment) {
+  MS_LOG(WARNING) << "Use compile cache to construct kernel graph, be aware of correctness risks, segment : "
+                  << segment->segment_id_ << ", func_graph : " << func_graph->ToString() << ".";
+  auto &cache_context = CompileCacheContext::GetInstance();
+  if (!cache_context.UseCompileCache()) {
+    MS_LOG(WARNING) << "Compile cache is not enabled.";
+    // return nullptr;
+  }
+
+  auto cache_graph_path_name = std::to_string(segment->segment_id_);
+  auto cache_path = cache_context.GetBackendCompileCachePathWithoutExtension(cache_graph_path_name);
+  std::string json_path = cache_path + kJsonSuffix;
+  nlohmann::json model_json;
+  auto load_json_success = LoadJson(json_path, &model_json);
+  if (!load_json_success) {
+    MS_LOG(WARNING) << "Load json file " << json_path << " failed.";
+    return nullptr;
+  }
+  // Construct kernel graph and its params that exist correspond frontend param.
+  mindspore::HashMap<std::string, AnfNodePtr> node_in_func_graph;
+  KernelGraphPtr kernel_graph;
+  for (size_t i = 0; i < model_json.size(); i++) {
+    kernel_graph = NewKernelGraph();
+    const auto &graph_name = kernel_graph->ToString();
+    // Here kernel graph is constructed with determined order each time.
+    if (!model_json.contains(graph_name)) {
+      MS_LOG(WARNING) << "Load graph " << graph_name << " from json failed.";
+      return nullptr;
+    }
+    auto &graph_json = model_json[graph_name];
+    if (!graph_json.contains(kCorrespondFrontendGraph)) {
+      // graph json must contains front graph.
+      MS_LOG(WARNING) << "Graph json not contains : " << kCorrespondFrontendGraph << ".";
+      return nullptr;
+    }
+    front_backend_graph_map_[func_graph.get()] = kernel_graph;
+    if (graph_json.contains(kBackendParamToFrontendParamIndex)) {
+      const auto &backend_param_to_frontend_param_index = graph_json[kBackendParamToFrontendParamIndex];
+      const auto &frontend_graph_params = func_graph->parameters();
+      for (const auto &[param_unique_name, index] : backend_param_to_frontend_param_index.items()) {
+        const auto front_param = frontend_graph_params.at(index);
+        MS_LOG(INFO) << "Start create new node, front node : " << front_param->DebugString()
+                     << ", param unique name : " << param_unique_name;
+        auto new_parameter = CreateNewParameter(front_param, kernel_graph.get());
+        kernel_graph->FrontBackendMapAdd(front_param, new_parameter);
+        node_in_func_graph[param_unique_name] = new_parameter;
+      }
+    } else {
+      MS_LOG(INFO) << "Graph json not contains " << kBackendParamToFrontendParamIndex << ".";
+    }
+  }
+
+  std::vector<FuncGraphPtr> graphs_for_load{kernel_graph};
+  std::string mindir_path = cache_path + kMindIrSuffix;
+  auto real_path = Common::CreatePrefixPath(mindir_path, true);
+  MS_LOG(DEBUG) << "Start to load mindir_path : " << mindir_path << ", real load path : " << real_path.value() << ".";
+  if (!CheckPath(real_path)) {
+    MS_LOG(WARNING) << "The mindir path is " << mindir_path << ", and it is a invalid path!";
+    return nullptr;
+  }
+  MindIRLoader mindir_loader;
+  if (!mindir_loader.LoadMindIR(real_path.value(), graphs_for_load, &node_in_func_graph)) {
+    MS_LOG(WARNING) << "Load mindir from " << real_path.value() << " failed.";
+    return nullptr;
+  }
+  // Prepare data for front-back/back-front nodes.
+  for (const auto &[name, node] : node_in_func_graph) {
+    cache_context.InsertFrontNameToFrontNode(name, node);
+    cache_context.InsertBackNameToBackNode(name, node);
+  }
+
+  ResetGetNextSharedName(kernel_graph);
+  MS_LOG(INFO) << "Start to ParseKernelGraphNodesAndAttrs.";
+  if (!ParseKernelGraphNodesAndAttrs(model_json)) {
+    MS_LOG(WARNING) << "Parse kernel graph nodes and attrs failed.";
+    return nullptr;
+  }
+#ifdef ENABLE_DUMP_IR
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->CanDump(kIntroductory)) {
+    for (const auto &iter : graphs_) {
+      auto dump_name = std::string("loaded_") + iter.second->ToString() + ".ir";
+      DumpIR(dump_name, iter.second);
+    }
+  }
+#endif
+  MS_LOG(INFO) << "Use compile cache to construct kernel graph success.";
+  cache_context.ClearForSegments();
+  cache_context.SetUseCompileCache(true);
+  return kernel_graph;
 }
 
 std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructKernelGraph(std::vector<KernelGraphPtr> *all_out_graph) {
@@ -2427,16 +2699,15 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructKernelGraph(std::vector<Ke
     }
   }
 
-  std::vector<FuncGraphPtr> graphs_for_load;
-  (void)(std::transform(all_out_graph->begin(), all_out_graph->end(), std::back_inserter(graphs_for_load),
-                        [](const KernelGraphPtr &g) { return g; }));
-
-  MindIRLoader mindir_loader;
   std::string mindir_path = cache_path + kMindIrSuffix;
   auto real_path = Common::CreatePrefixPath(mindir_path, true);
   if (!CheckPath(real_path)) {
     MS_LOG(EXCEPTION) << "The mindir path is " << mindir_path << ", and it is a invalid path!";
   }
+  std::vector<FuncGraphPtr> graphs_for_load;
+  (void)(std::transform(all_out_graph->begin(), all_out_graph->end(), std::back_inserter(graphs_for_load),
+                        [](const KernelGraphPtr &g) { return g; }));
+  MindIRLoader mindir_loader;
   if (!mindir_loader.LoadMindIR(real_path.value(), graphs_for_load, &name_to_node)) {
     MS_LOG(EXCEPTION) << "Load mindir from " << real_path.value() << " failed.";
   }
@@ -2464,8 +2735,8 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructKernelGraph(std::vector<Ke
     }
   }
 #endif
-  MS_LOG(WARNING)
-    << "Use the compile cache to construct kernel graph success, and will execute the preprocess before run directly.";
+  MS_LOG(WARNING) << "Use the compile cache to construct kernel graph success, and will execute the preprocess "
+                     "before run directly.";
   return all_out_graph->front();
 }
 
@@ -2597,7 +2868,8 @@ std::string KernelGraphMgr::AddPartialParametersMap(const AnfNodePtr &partial_no
   auto partial_cnode = partial_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(partial_cnode);
   auto partial_graph = GetValueNode<FuncGraphPtr>(partial_cnode->input(kFirstDataInputIndex));
-  // If graph is nullptr, it means that the funcgraph in the partial node is a deadnode, and the processing is skipped.
+  // If graph is nullptr, it means that the funcgraph in the partial node is a deadnode, and the processing is
+  // skipped.
   if (partial_graph == nullptr) {
     return kNoTarget;
   }
@@ -2806,7 +3078,7 @@ void CopyCNodeInfo(const FuncGraphPtr &func_graph, const uint32_t &target_graph_
       common::AnfAlgo::SetNodeAttr(kAttrOriFusionName, MakeValue(ori_full_name), new_node);
     }
     common::AnfAlgo::SetNodeAttr(kAttrNeedInline, MakeValue(ori_node->fullname_with_scope()), new_node);
-    common::AnfAlgo::SetNodeAttr(kAttrPreKernelGraph, MakeValue(func_graph), new_node);
+    common::AnfAlgo::SetNodeAttr(kAttrPreKernelGraph, MakeValue(func_graph->ToString()), new_node);
   }
 }
 }  // namespace
