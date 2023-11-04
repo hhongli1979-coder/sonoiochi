@@ -1484,6 +1484,7 @@ void GraphExecutorPy::GeFirstInitParams() {
 #endif
 
 py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &phase_obj) {
+  MS_LOG(ERROR) << "run inner start";
   // Init for dynamic-obfuscated model infer
   (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().init_calling_count();
   // Mindspore debugger notify main thread to exit after one step, and will not run next step
@@ -1570,7 +1571,9 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   MS_EXCEPTION_IF_NULL(output_abs);
   BaseRef value;
   for (int64_t i = 0; i < vm_loop; i++) {
+    MS_LOG(ERROR) << "run start : " << i;
     value = (*run)(execute_info->arg_list);
+    MS_LOG(ERROR) << "run end : " << i;
     bool need_recovery = distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
                          distributed::recovery::RecoveryContext::GetInstance()->need_reset();
     if (need_recovery) {
@@ -1580,7 +1583,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
     res = BaseRefToPyDataWithUserData(value, output_abs);
   }
 
-  MS_LOG(DEBUG) << "Run end";
+  MS_LOG(ERROR) << "Run inner end";
   return res;
 }  // namespace pipeline
 

@@ -484,6 +484,7 @@ void DataPrepareActor::SetInitTensorsIfNeeded(const std::vector<std::vector<Tens
 
 void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                    OpContext<DeviceTensor> *const context, GraphExecutionStrategy real_strategy) {
+  MS_LOG(ERROR) << "prepare data start";
   MS_EXCEPTION_IF_NULL(context);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
                                      GetAID().Name());
@@ -509,7 +510,9 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     SyncTensorTrunk(input_tensors);
     SetInitTensorsIfNeeded(input_tensors);
     try {
+      MS_LOG(ERROR) << "prepare data for device tensor store";
       PrepareDataForDeviceTensorStore(input_tensors, context);
+      MS_LOG(ERROR) << "prepare data for host tensor queue";
       PrepareDataForHostTensorQueue(input_tensors, context);
     } catch (const std::exception &e) {
       std::string error_info = e.what();
@@ -532,12 +535,14 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     return;
   }
 
+  MS_LOG(ERROR) << "prepare data is ending";
   // Allocate continuous memory and send output to trigger the step running.
   if (continuous_memory_alloc_list_list_.size() > 0) {
     SendMemoryAllocReq(context);
   } else {
     PostRun(context);
   }
+  MS_LOG(ERROR) << "prepare data end";
 }
 
 void DataPrepareActor::SendDebugReq(OpContext<DeviceTensor> *const context) {

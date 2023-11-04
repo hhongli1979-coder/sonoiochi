@@ -993,10 +993,11 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
     return;
   }
 
-  MS_LOG(INFO) << "Status record: start run actor: " << actor_info;
+  MS_LOG(ERROR) << "Status record: start run actor: " << actor_info;
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRunGraph, 1, 0, 0);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageGetInputs, 1, 0, 0);
   auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
+  MS_LOG(ERROR) << "get run graph inputs end";
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageGetInputs, 1, 0, 1);
   // Release python gil.
   mindspore::ScopedLongRunning long_running;
